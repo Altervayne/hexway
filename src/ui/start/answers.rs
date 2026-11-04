@@ -1,6 +1,7 @@
 //! Offline answers to what is typed: arithmetic (`+ - * / ^` and brackets),
 //! `N% of M`, colours (HEX, `rgb()`, `hsl()`, `hsv()` and `cmyk()` into each
-//! other, in `colours`), units (`10 km in mi`, in `units`), dates (`days until 24 Dec`, in `dates`) and the time in
+//! other, in `colours`), units (`10 km in mi`, in `units`), whole numbers in another base (`255 in hex`, in `bases`), dates
+//! (`days until 24 Dec`, in `dates`) and the time in
 //! a place (`time in Tokyo`, in `place_times`). Evaluation runs on the UI
 //! thread as the person types, so it is bounded: a capped input, one linear
 //! pass, a capped nesting depth, and a capped exponent. Numbers read and show
@@ -10,6 +11,9 @@
 //! no answer, never a guess. Colours stay CSS in every language.
 
 // Submodules.
+mod bases;
+#[cfg(test)]
+mod bases_tests;
 mod colours;
 #[cfg(test)]
 mod colours_tests;
@@ -17,11 +21,22 @@ mod date_reading;
 mod dates;
 #[cfg(test)]
 mod dates_tests;
+mod joins;
 mod moment;
 mod number_reading;
 mod place_times;
+mod unit_figures;
+mod unit_names;
 mod unit_table;
+#[cfg(test)]
+mod unit_forms_tests;
+#[cfg(test)]
+mod unit_table_tests;
 mod units;
+#[cfg(test)]
+mod units_catalog_tests;
+#[cfg(test)]
+mod units_pins_tests;
 #[cfg(test)]
 mod units_tests;
 
@@ -72,6 +87,9 @@ pub(super) fn answer(query: &str, catalog: &Catalog) -> Option<Answer> {
         };
         catalog.fill(ECHO, [&expression])
     };
+    if let Some(found) = bases::conversion(query, catalog) {
+        return Some(found);
+    }
     if let Some(found) = units::conversion(query, catalog) {
         return Some(found);
     }
@@ -134,7 +152,7 @@ fn percent_value(query: &str, catalog: &Catalog, comma_decimal: bool) -> Option<
 /// billion, as six figures times a power of ten past that.
 pub(super) fn number_text(value: f64, catalog: &Catalog) -> String {
     if value != 0.0 && !(1e-6..1e15).contains(&value.abs()) {
-        return units::shown_number(value, catalog);
+        return unit_figures::shown_number(value, catalog);
     }
     catalog.decimal_text(&format_number(value))
 }

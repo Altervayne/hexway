@@ -3,8 +3,8 @@
 //! says of its units, and the questions that get no answer.
 
 use super::answer;
-use super::unit_table::UNITS;
-use super::units::{Figures, normalized, significant};
+use super::unit_figures::{Figures, significant};
+use super::unit_table::units;
 use crate::locale::{Catalog, offered_languages};
 
 fn english(query: &str) -> Option<String> {
@@ -95,7 +95,7 @@ fn a_shared_name_a_mismatch_or_an_unknown_unit_gives_no_answer() {
         "2 pints to ml",
         "1 ton in kg",
         "10 km in kg",
-        "10 km in parsecs",
+        "10 km in blorps",
         "10 in",
         "km in mi",
         "1,5 km in mi",
@@ -110,7 +110,7 @@ fn a_shared_name_a_mismatch_or_an_unknown_unit_gives_no_answer() {
 fn every_unit_has_its_symbol_and_names_in_every_language() {
     for tag in offered_languages() {
         let catalog = Catalog::bundled(tag).expect("bundled");
-        for unit in &UNITS {
+        for unit in units() {
             let line = catalog.text(unit.line());
             let (symbol, names) = line.split_once('|').expect("a symbol and names");
             assert!(!symbol.trim().is_empty(), "{tag}: {line}");
@@ -118,52 +118,6 @@ fn every_unit_has_its_symbol_and_names_in_every_language() {
                 names.split(',').all(|name| !name.trim().is_empty()),
                 "{tag}: {line}"
             );
-        }
-    }
-}
-
-#[test]
-fn only_the_names_meant_to_be_shared_name_two_units() {
-    let meant = [
-        "fl oz",
-        "fluid ounce",
-        "fluid ounces",
-        "pt",
-        "pint",
-        "pints",
-        "gal",
-        "gallon",
-        "gallons",
-        "ton",
-        "tons",
-        "once liquide",
-        "onces liquides",
-        "pinte",
-        "pintes",
-    ];
-    // A name written after = compares as written; any other folded.
-    let compared = |name: &str| match name.trim().strip_prefix('=') {
-        Some(exact) => format!("={exact}"),
-        None => normalized(name),
-    };
-    for tag in offered_languages() {
-        let catalog = Catalog::bundled(tag).expect("bundled");
-        let mut seen: Vec<(String, usize)> = Vec::new();
-        for language in [catalog, Catalog::english()] {
-            for (index, unit) in UNITS.iter().enumerate() {
-                let line = language.text(unit.line());
-                let names = line.split_once('|').map_or("", |(_, names)| names);
-                for name in names.split(',').map(compared) {
-                    let other = seen.iter().find(|(held, at)| *held == name && *at != index);
-                    if let Some((held, _)) = other {
-                        assert!(
-                            meant.contains(&held.as_str()),
-                            "{tag}: {held} names two units"
-                        );
-                    }
-                    seen.push((name, index));
-                }
-            }
         }
     }
 }

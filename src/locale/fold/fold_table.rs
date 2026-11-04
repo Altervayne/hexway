@@ -1,13 +1,14 @@
 //! The fold table: each lower-case character with a diacritic, ligature or
 //! typographic variant, and the plain letters it searches and sorts as. Latin-1
-//! Supplement, Latin Extended-A, the typographic apostrophes and spaces, and the
-//! Latin ligatures of the Alphabetic Presentation Forms; a language needing
+//! Supplement, Latin Extended-A, the micro sign and Greek mu, the typographic apostrophes and spaces,
+//! and the Latin ligatures of the Alphabetic Presentation Forms; a language needing
 //! more adds its rows.
 //! Sorted by character for a binary search, and every target is ASCII.
 
 /// `(character, what it folds to)`, sorted.
-pub(super) const FOLDS: [(char, &str); 117] = [
+pub(super) const FOLDS: [(char, &str); 119] = [
     ('\u{a0}', " "),
+    ('\u{b5}', "u"),
     ('\u{df}', "ss"),
     ('\u{e0}', "a"),
     ('\u{e1}', "a"),
@@ -106,6 +107,7 @@ pub(super) const FOLDS: [(char, &str); 117] = [
     ('\u{17e}', "z"),
     ('\u{17f}', "s"),
     ('\u{2bc}', "'"),
+    ('\u{3bc}', "u"),
     ('\u{2007}', " "),
     ('\u{2010}', "-"),
     ('\u{2011}', "-"),
