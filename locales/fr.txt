@@ -1558,6 +1558,7 @@ echo_note = {expression} ({note}) =
 decimal_units = unités décimales
 binary_units = unités binaires
 mixed_units = unités décimales et binaires
+cmyk_note = approx., sans profil d'impression
 power = {mantissa} x 10^{exponent}
 until_words = jours avant le, jours avant, jours jusqu'au, jusqu'au
 in_word = dans

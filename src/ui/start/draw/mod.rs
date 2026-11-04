@@ -9,6 +9,7 @@
 // Submodules.
 mod add_tile;
 mod all_apps;
+mod answer_swatch;
 mod context_menu;
 mod controls;
 #[cfg(test)]
@@ -17,6 +18,7 @@ mod drag_cue;
 mod edit_marks;
 mod folder_panel;
 mod footer_line;
+mod format_line;
 mod group;
 mod header;
 mod icon;

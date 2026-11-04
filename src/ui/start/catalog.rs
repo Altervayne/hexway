@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::Start;
-use super::answers::{Answer, Moment, answer, moment_answer};
+use super::answers::{Answer, Moment, answer, colour_answers, moment_answer};
 use super::app_faces::shown_face;
 use super::app_results::app_entries;
 use super::apps::{AppList, StartApp};
@@ -25,6 +25,7 @@ use crate::locale::{Catalog, TextKey, folded_needle};
 use crate::ui::widget::QuickAction;
 
 pub(super) const ANSWER_HEIGHT: f32 = 80.0;
+pub(super) const FORMAT_HEIGHT: f32 = 32.0;
 pub(super) const HEADER_HEIGHT: f32 = 32.0;
 pub(super) const ROW_HEIGHT: f32 = 44.0;
 pub(super) const CONFIRM_ROW_HEIGHT: f32 = 76.0;
@@ -68,6 +69,9 @@ pub(super) struct Entry {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum ResultLine {
     Answer(Answer),
+    /// A colour in one more format, as a compact line under its card, with
+    /// the note that qualifies the value, if any.
+    Format(Answer, Option<TextKey>),
     Header(TextKey),
     Entry(Entry),
 }
@@ -76,6 +80,7 @@ impl ResultLine {
     pub(super) fn height(&self) -> f32 {
         match self {
             ResultLine::Answer(_) => ANSWER_HEIGHT,
+            ResultLine::Format(..) => FORMAT_HEIGHT,
             ResultLine::Header(_) => HEADER_HEIGHT,
             ResultLine::Entry(_) => ROW_HEIGHT,
         }
@@ -131,8 +136,19 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
     } = *searched;
     let mut lines = Vec::new();
     let timely = moment.and_then(|moment| moment_answer(query, catalog, moment));
-    if let Some(found) = timely.or_else(|| answer(query, catalog)) {
+    if let Some(found) = timely {
         lines.push(ResultLine::Answer(found));
+    } else {
+        // A colour answers once per format: the card, then a compact line
+        // for each other format. Anything else answers with one card.
+        let mut colours = colour_answers(query, catalog).into_iter();
+        match colours.next() {
+            Some((card, _)) => {
+                lines.push(ResultLine::Answer(card));
+                lines.extend(colours.map(|(format, note)| ResultLine::Format(format, note)));
+            }
+            None => lines.extend(answer(query, catalog).map(ResultLine::Answer)),
+        }
     }
     let needle = folded_needle(query);
     if needle.is_empty() {

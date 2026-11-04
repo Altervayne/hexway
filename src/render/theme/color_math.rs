@@ -56,15 +56,36 @@ impl Rgb8 {
     /// short of 360. Worked in integers, so a part exactly between two
     /// whole numbers always rounds up, as a hand count does.
     pub fn hsl_text(self) -> String {
+        let (hue, saturation, lightness) = self.hsl_parts();
+        format!("hsl({hue}, {saturation}%, {lightness}%)")
+    }
+
+    /// `hsv(30, 83%, 95%)`, rounded as `hsl_text` is.
+    pub fn hsv_text(self) -> String {
+        let (hue, saturation, value) = self.hsv_parts();
+        format!("hsv({hue}, {saturation}%, {value}%)")
+    }
+
+    /// `cmyk(0%, 42%, 83%, 5%)`: the naive device-independent formula, each
+    /// part a whole percent, half up. Black is `cmyk(0%, 0%, 0%, 100%)`.
+    pub fn cmyk_text(self) -> String {
+        let (cyan, magenta, yellow, key) = self.cmyk_parts();
+        format!("cmyk({cyan}%, {magenta}%, {yellow}%, {key}%)")
+    }
+
+    /// The channels widened, and the highest and lowest of them.
+    fn wide(self) -> (i64, i64, i64, i64, i64) {
         let (red, green, blue) = (i64::from(self.red), i64::from(self.green), i64::from(self.blue));
-        let (high, low) = (red.max(green).max(blue), red.min(green).min(blue));
-        let (spread, sum) = (high - low, high + low);
-        let lightness = rounded(100 * sum, 510);
+        (red, green, blue, red.max(green).max(blue), red.min(green).min(blue))
+    }
+
+    /// The hue in whole degrees below 360, 0 for a grey.
+    fn hue_degrees(self) -> i64 {
+        let (red, green, blue, high, low) = self.wide();
+        let spread = high - low;
         if spread == 0 {
-            return format!("hsl(0, 0%, {lightness}%)");
+            return 0;
         }
-        let room = if sum <= 255 { sum } else { 510 - sum };
-        let saturation = rounded(100 * spread, room);
         let (toward, turn) = if high == red {
             (green - blue, 0)
         } else if high == green {
@@ -72,8 +93,36 @@ impl Rgb8 {
         } else {
             (red - green, 240)
         };
-        let hue = rounded((60 * toward + turn * spread).rem_euclid(360 * spread), spread) % 360;
-        format!("hsl({hue}, {saturation}%, {lightness}%)")
+        rounded((60 * toward + turn * spread).rem_euclid(360 * spread), spread) % 360
+    }
+
+    /// Hue in degrees, saturation and lightness in percent.
+    pub(super) fn hsl_parts(self) -> (i64, i64, i64) {
+        let (_, _, _, high, low) = self.wide();
+        let (spread, sum) = (high - low, high + low);
+        let lightness = rounded(100 * sum, 510);
+        if spread == 0 {
+            return (0, 0, lightness);
+        }
+        let room = if sum <= 255 { sum } else { 510 - sum };
+        (self.hue_degrees(), rounded(100 * spread, room), lightness)
+    }
+
+    /// Hue in degrees, saturation and value in percent.
+    pub(super) fn hsv_parts(self) -> (i64, i64, i64) {
+        let (_, _, _, high, low) = self.wide();
+        let saturation = if high == 0 { 0 } else { rounded(100 * (high - low), high) };
+        (self.hue_degrees(), saturation, rounded(100 * high, 255))
+    }
+
+    /// Cyan, magenta, yellow and key in percent.
+    pub(super) fn cmyk_parts(self) -> (i64, i64, i64, i64) {
+        let (red, green, blue, high, _) = self.wide();
+        if high == 0 {
+            return (0, 0, 0, 100);
+        }
+        let ink = |channel: i64| rounded(100 * (high - channel), high);
+        (ink(red), ink(green), ink(blue), rounded(100 * (255 - high), 255))
     }
 
     pub fn to_hsl(self) -> Hsl {

@@ -1,6 +1,6 @@
 //! Offline answers to what is typed: arithmetic (`+ - * / ^` and brackets),
-//! `N% of M`, colours (`#RRGGBB` to `rgb(...)` and back), units (`10 km in
-//! mi`, in `units`), dates (`days until 24 Dec`, in `dates`) and the time in
+//! `N% of M`, colours (HEX, `rgb()`, `hsl()`, `hsv()` and `cmyk()` into each
+//! other, in `colours`), units (`10 km in mi`, in `units`), dates (`days until 24 Dec`, in `dates`) and the time in
 //! a place (`time in Tokyo`, in `place_times`). Evaluation runs on the UI
 //! thread as the person types, so it is bounded: a capped input, one linear
 //! pass, a capped nesting depth, and a capped exponent. Numbers read and show
@@ -10,6 +10,9 @@
 //! no answer, never a guess. Colours stay CSS in every language.
 
 // Submodules.
+mod colours;
+#[cfg(test)]
+mod colours_tests;
 mod date_reading;
 mod dates;
 #[cfg(test)]
@@ -24,9 +27,9 @@ mod units_tests;
 
 // -- Crate Imports --
 use crate::locale::{Catalog, TemplateKey, TextKey};
-use crate::render::theme::Rgb8;
 use number_reading::{Parser, read_number_prefix, whole_number_value};
 
+pub(super) use colours::colour_answers;
 pub use moment::AnswerSources;
 pub(super) use moment::Moment;
 #[cfg(test)]
@@ -43,12 +46,13 @@ const PERCENT_OF_ENGLISH: &str = "of";
 /// The longest query evaluated.
 const MAXIMUM_LENGTH: usize = 128;
 
-/// An answer: what was understood, the value, and a colour to show beside it.
+/// An answer: what was understood, the value, and a colour to show beside it
+/// as red, green, blue and alpha.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Answer {
     pub(super) echo: String,
     pub(super) value: String,
-    pub(super) swatch: Option<(u8, u8, u8)>,
+    pub(super) swatch: Option<(u8, u8, u8, u8)>,
 }
 
 /// The answer to `query`, if it is a question Start can answer, in
@@ -68,9 +72,6 @@ pub(super) fn answer(query: &str, catalog: &Catalog) -> Option<Answer> {
         };
         catalog.fill(ECHO, [&expression])
     };
-    if let Some(found) = colour_answer(query) {
-        return Some(found);
-    }
     if let Some(found) = units::conversion(query, catalog) {
         return Some(found);
     }
@@ -129,39 +130,6 @@ fn percent_value(query: &str, catalog: &Catalog, comma_decimal: bool) -> Option<
     value.is_finite().then_some(value)
 }
 
-/// `#RRGGBB` gives `rgb(r, g, b)`; `rgb(r, g, b)` gives `#RRGGBB`.
-fn colour_answer(query: &str) -> Option<Answer> {
-    let hex = query
-        .strip_prefix('#')
-        .filter(|digits| digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    if let Some(digits) = hex {
-        let channel = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
-        let (red, green, blue) = (channel(0)?, channel(2)?, channel(4)?);
-        return Some(Answer {
-            echo: query.to_ascii_uppercase(),
-            value: Rgb8::new(red, green, blue).rgb_text(),
-            swatch: Some((red, green, blue)),
-        });
-    }
-    let inner = query
-        .to_ascii_lowercase()
-        .strip_prefix("rgb(")?
-        .strip_suffix(')')?
-        .to_owned();
-    let channels: Vec<u8> = inner
-        .split(',')
-        .map(|part| part.trim().parse::<u8>().ok())
-        .collect::<Option<_>>()?;
-    let [red, green, blue] = channels[..] else {
-        return None;
-    };
-    Some(Answer {
-        echo: query.to_owned(),
-        value: Rgb8::new(red, green, blue).hex_text(),
-        swatch: Some((red, green, blue)),
-    })
-}
-
 /// `value` in `catalog`'s numbers: plainly from a millionth up to a million
 /// billion, as six figures times a power of ten past that.
 pub(super) fn number_text(value: f64, catalog: &Catalog) -> String {
@@ -187,16 +155,23 @@ pub(super) fn format_number(value: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{PERCENT_OF, answer, format_number};
+    use super::{PERCENT_OF, answer, colour_answers, format_number};
     use crate::locale::{Catalog, PSEUDO_TAG, offered_languages};
 
+    /// The first answer Start gives: a colour's rows, else any other answer.
+    fn first(query: &str, catalog: &Catalog) -> Option<String> {
+        match colour_answers(query, catalog).into_iter().next() {
+            Some((found, _)) => Some(found.value),
+            None => answer(query, catalog).map(|answer| answer.value),
+        }
+    }
+
     fn value(query: &str) -> Option<String> {
-        answer(query, Catalog::english()).map(|answer| answer.value)
+        first(query, Catalog::english())
     }
 
     fn french(query: &str) -> Option<String> {
-        let catalog = Catalog::bundled("fr").expect("bundled");
-        answer(query, catalog).map(|answer| answer.value)
+        first(query, Catalog::bundled("fr").expect("bundled"))
     }
 
     #[test]
@@ -275,9 +250,9 @@ mod tests {
     #[test]
     fn percentages_and_colours_answer() {
         assert_eq!(value("15% of 80"), Some("12".to_owned()));
-        let colour = answer("#f28c28", Catalog::english()).expect("a colour");
+        let (colour, _) = colour_answers("#f28c28", Catalog::english()).remove(0);
         assert_eq!(colour.value, "rgb(242, 140, 40)");
-        assert_eq!(colour.swatch, Some((242, 140, 40)));
+        assert_eq!(colour.swatch, Some((242, 140, 40, 255)));
         assert_eq!(value("rgb(242, 140, 40)"), Some("#F28C28".to_owned()));
         assert_eq!(format_number(0.1 + 0.2), "0.3");
     }

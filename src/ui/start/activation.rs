@@ -24,7 +24,7 @@ impl Start {
     pub(super) fn activate_line(&mut self, index: usize, began: Instant) -> StartOutcome {
         let run = match self.lines.get(index) {
             // A unit keeps to its number on screen; the copy takes a plain space.
-            Some(ResultLine::Answer(answer)) => StartRun::Copy(answer.value.replace('\u{a0}', " ")),
+            Some(ResultLine::Answer(answer) | ResultLine::Format(answer, _)) => StartRun::Copy(answer.value.replace('\u{a0}', " ")),
             // An action a policy turns off says why on its line and runs nothing.
             Some(ResultLine::Entry(entry)) if entry.off => return StartOutcome::unchanged(),
             Some(ResultLine::Entry(entry)) => match &entry.run {

@@ -38,6 +38,7 @@ action.terminal_keywords = shell console command prompt powershell cmd bash wsl
 action.tray_icons = Tray icons
 action.windows_settings = Windows Settings
 answer.binary_units = binary units
+answer.cmyk_note = approximate, no printer profile
 answer.convert_into = in, to
 answer.date = {weekday_short} {day} {month_short} {year}
 answer.date_echo = {date} =

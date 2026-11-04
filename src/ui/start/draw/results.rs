@@ -9,9 +9,10 @@
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
+    Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
+use super::answer_swatch::draw_answer_swatch;
 use crate::ui::controls::draw_keycap;
 use crate::ui::copy::KEY_ENTER;
 use crate::ui::start::catalog::{CONFIRM_ROW_HEIGHT, Entry, ResultLine};
@@ -20,7 +21,7 @@ use crate::ui::start::geometry::{RESULTS_PADDING, SIDE_INSET, StartGeometry};
 use crate::ui::start::start_copy::ENTER_TO_COPY;
 use crate::ui::start::{Start, Target};
 
-const ROW_INSET: f32 = 8.0;
+pub(super) const ROW_INSET: f32 = 8.0;
 
 impl Start {
     pub(super) fn draw_results(
@@ -62,11 +63,9 @@ impl Start {
                         let echo = LogicalRect { left: card.left + 16.0, top: card.top + 10.0, right: card.right - 16.0, bottom: card.top + 26.0 };
                         context.draw_text(&answer.echo, TextStyle::Caption, echo, palette.text_secondary, TextAlignment::Leading)?;
                         let mut value_left = card.left + 16.0;
-                        if let Some((red, green, blue)) = answer.swatch {
+                        if let Some(colour) = answer.swatch {
                             let swatch = LogicalRect { left: value_left, top: card.top + 36.0, right: value_left + 24.0, bottom: card.top + 60.0 };
-                            let swatch_shape = Shape::RoundedRect { bounds: swatch, radius: 6.0 };
-                            context.fill_shape(&swatch_shape, Fill::Solid(Color::from_rgb8(red, green, blue)))?;
-                            context.outline_shape(&swatch_shape, palette.stroke_strong)?;
+                            draw_answer_swatch(context, palette, swatch, colour)?;
                             value_left += 32.0;
                         }
                         let keycap = draw_keycap(context, palette, self.style, self.text(KEY_ENTER), card.right - 16.0, card.top + 48.0, true)?;
@@ -75,6 +74,10 @@ impl Start {
                         context.draw_text(hint_text, TextStyle::Label, LogicalRect { left: hint_left, top: card.top + 40.0, right: hint_right, bottom: card.top + 56.0 }, palette.text_tertiary, TextAlignment::Trailing)?;
                         context.draw_text(&answer.value, TextStyle::Answer, LogicalRect { left: value_left, top: card.top + 30.0, right: (card.right - 140.0).min(hint_left - 8.0), bottom: card.top + 66.0 }, palette.text_primary, TextAlignment::Leading)?;
                         hits.push((card, Target::Row(index)));
+                    }
+                    ResultLine::Format(format, note) => {
+                        self.draw_format_line(context, palette, (format, *note), bounds, selected, Target::Row(index))?;
+                        hits.push((bounds, Target::Row(index)));
                     }
                     ResultLine::Entry(entry) => {
                         let row = LogicalRect { bottom: bounds.top + 44.0, ..bounds };
@@ -168,48 +171,7 @@ impl Start {
     ) -> Result<(), RenderError> {
         let middle = (row.top + row.bottom) / 2.0;
         if selected {
-            let wash = if self.pressed == Some(target) {
-                palette.accent_wash_strong
-            } else {
-                palette.accent_wash
-            };
-            let plate = LogicalRect {
-                left: row.left + ROW_INSET,
-                right: row.right - ROW_INSET,
-                ..row
-            };
-            match self.style {
-                BarStyle::Premium => {
-                    context.fill_shape(
-                        &Shape::RoundedRect {
-                            bounds: plate,
-                            radius: 6.0,
-                        },
-                        Fill::Solid(wash),
-                    )?;
-                    let rail = LogicalRect {
-                        left: row.left + 12.0,
-                        top: middle - 8.0,
-                        right: row.left + 15.0,
-                        bottom: middle + 8.0,
-                    };
-                    context.fill_shape(
-                        &Shape::RoundedRect {
-                            bounds: rail,
-                            radius: 1.5,
-                        },
-                        Fill::Solid(palette.accent),
-                    )?;
-                }
-                BarStyle::Console => {
-                    let pointed = Shape::LeadingPoint {
-                        bounds: plate,
-                        point_depth: 12.0,
-                    };
-                    context.fill_shape(&pointed, Fill::Solid(wash))?;
-                    context.outline_shape(&pointed, palette.accent)?;
-                }
-            }
+            self.draw_row_selection(context, palette, row, target)?;
         }
         let icon = LogicalRect {
             left: row.left + 20.0,

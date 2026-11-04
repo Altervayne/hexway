@@ -2120,6 +2120,8 @@ echo_note = {expression} ({note}) =
 decimal_units = decimal units
 binary_units = binary units
 mixed_units = decimal and binary units
+# Beside a CMYK colour line: no printer profile is applied.
+cmyk_note = approximate, no printer profile
 # A number too large or too small to show plainly. {mantissa}: six figures; {exponent}: the power of ten.
 power = {mantissa} x 10^{exponent}
 # Date answers. The words that ask how many days until a date, as in "days until 24 Dec",

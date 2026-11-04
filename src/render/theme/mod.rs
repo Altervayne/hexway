@@ -5,6 +5,12 @@
 
 // Submodules.
 mod color_math;
+#[cfg(test)]
+mod colour_exact_tests;
+mod colour_formats;
+mod colour_parse;
+#[cfg(test)]
+mod colour_tests;
 mod derive;
 mod guards;
 mod object_colours;
@@ -17,6 +23,8 @@ mod surfaces;
 mod theme_tests;
 
 pub use color_math::{Hsl, Rgb8, contrast_ratio};
+pub use colour_formats::{ColourFormat, OPAQUE};
+pub use colour_parse::parse_colour;
 pub use derive::{AccentChoice, ThemeChoice};
 #[cfg(test)]
 use guards::accent_verdict;
