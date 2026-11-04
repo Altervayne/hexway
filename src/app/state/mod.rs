@@ -6,8 +6,6 @@ mod account;
 mod account_edits;
 mod actions;
 mod apps_list;
-#[cfg(test)]
-mod apps_list_tests;
 mod arranger;
 mod arranger_notices;
 mod bar_history;
@@ -26,8 +24,6 @@ mod chip_place;
 mod close_routing;
 mod command_content;
 mod drag_hover;
-#[cfg(test)]
-mod drag_hover_tests;
 mod drag_window;
 mod event_handler;
 mod flyout;
@@ -130,8 +126,6 @@ mod surface_exit;
 mod takeover;
 mod tick_work;
 mod timers;
-#[cfg(test)]
-mod timers_tests;
 mod topology;
 mod tray;
 mod unmatched_monitors;

@@ -4,7 +4,7 @@
 //! while it shows, so a click between islands reaches the window under them.
 //! The region decides hits only; it is no GPU state and costs nothing to
 //! change. The pointer's place and buttons are read once at an event, never
-//! watched.
+//! watched; a screen tool moves the pointer for a keyboard nudge.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::POINT;
@@ -12,7 +12,7 @@ use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, HGD
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
 };
-use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
 
 // -- Crate Imports --
 use super::input::PhysicalPoint;
@@ -56,6 +56,14 @@ pub fn cursor_position() -> Option<PhysicalPoint> {
         x: point.x,
         y: point.y,
     })
+}
+
+/// Move the pointer to `point` on the desktop, in physical pixels. Returns
+/// false when Windows refuses, as it does while another desktop is in front.
+#[expect(dead_code, reason = "no screen tool nudges the pointer yet")]
+pub fn set_cursor_position(point: PhysicalPoint) -> bool {
+    // SAFETY: a plain request with two coordinates.
+    unsafe { SetCursorPos(point.x, point.y) }.is_ok()
 }
 
 /// Whether a mouse button is held down now, whichever hand it is set for.

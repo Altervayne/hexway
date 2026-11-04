@@ -59,7 +59,7 @@ fn quitting_for_a_setup_with_get_started_open_writes_no_settings_file() {
 
 #[test]
 fn the_host_s_quit_request_reaches_quit_for_setup() {
-    let procedure = include_str!("../../../platform/window_procedure.rs");
+    let procedure = include_str!("../../../platform/system_messages.rs");
     assert!(procedure.contains("message if is_quit_for_setup(message) => {"));
     assert!(procedure.contains("receive_system_broadcast(window, SystemEvent::QuitForSetup,"));
     let routing = include_str!("../tick_work.rs");

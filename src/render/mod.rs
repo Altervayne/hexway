@@ -10,9 +10,11 @@ use std::fmt::{self, Display, Formatter};
 // Submodules.
 mod color;
 mod composition;
+mod context_text;
 mod device;
 mod fill;
 mod frame;
+mod frame_image;
 mod geometry;
 mod glyph;
 mod image;

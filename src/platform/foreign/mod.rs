@@ -45,7 +45,7 @@ pub use window_enumeration::{
     Foreground, WindowReading, enumerate_windows, foreground, is_hexway_window, read_window,
 };
 pub use window_icon::window_icon;
-pub(in crate::platform) use foreign_window::{class_of, process_start};
+pub(in crate::platform) use foreign_window::{class_of, process_of, process_start};
 pub(in crate::platform) use window_identity::read_text;
 pub(in crate::platform) use window_enumeration::{check_badge_window, tracked_handles};
 pub(in crate::platform) use window_icon::icon_pixels;

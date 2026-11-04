@@ -1,13 +1,14 @@
-//! The drawing handle a frame lends to `ui`: text, snapped fills, shapes,
-//! outlines, strokes, clips and shadows in bar-local logical DIPs, with no
-//! windows-rs type in sight. Every call translates by the bar's atlas offset;
-//! the input path never does (see `WindowSurface::to_bar_local`).
+//! The drawing handle a frame lends to `ui`: text (`context_text`), snapped
+//! fills, shapes, outlines, strokes, lines, clips and shadows in bar-local
+//! logical DIPs, with no windows-rs type in sight. Every call translates by
+//! the bar's atlas offset; the input path never does (see
+//! `WindowSurface::to_bar_local`).
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D1_COLOR_F};
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_DRAW_TEXT_OPTIONS_NONE,
-    ID2D1Bitmap1, ID2D1Brush, ID2D1DeviceContext, ID2D1Geometry, ID2D1StrokeStyle1,
+    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, ID2D1Bitmap1, ID2D1Brush,
+    ID2D1DeviceContext, ID2D1Geometry, ID2D1StrokeStyle1,
 };
 use windows::core::Interface;
 use windows_numerics::{Matrix3x2, Vector2};
@@ -18,7 +19,6 @@ use super::color::Color;
 use super::device::{RenderDevice, hresult_code};
 use super::geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 use super::shape::{Fill, Shape};
-use super::text_style::{TextAlignment, TextStyle};
 
 /// The Direct2D color a `Color` draws as, channel for channel.
 pub(super) const fn to_direct2d_color(color: Color) -> D2D1_COLOR_F {
@@ -69,63 +69,6 @@ impl RenderContext<'_> {
     /// The frame's scale, for primitives that snap to its device pixels.
     pub fn dpi_scale(&self) -> DpiScale {
         self.scale
-    }
-
-    /// Measure `text` in `style`, in DIPs. A failure measures as nothing.
-    pub fn measure_text(&self, text: &str, style: TextStyle) -> LogicalSize {
-        self.device
-            .text_core()
-            .measure_context()
-            .measure_text(text, style)
-    }
-
-    /// The x of each caret stop of `text` in `style`, from before its first
-    /// character to after its last, measured from its start. A failure
-    /// measures every stop at the start.
-    pub fn caret_stops(&self, text: &str, style: TextStyle) -> Vec<f32> {
-        self.device
-            .text_core()
-            .measure_context()
-            .caret_stops(text, style)
-    }
-
-    /// The line height of text in `style`, and its baseline from the line's
-    /// top: where `draw_text`'s line sits, centred on its bounds' height.
-    pub fn text_line(&self, style: TextStyle) -> (f32, f32) {
-        self.device.text_core().line_metrics(style)
-    }
-
-    /// Draw `text` in `style`, aligned within `bounds` (bar-local DIPs) and
-    /// centred on its height, filled with `color`. Text too long for the bounds
-    /// ends in an ellipsis.
-    pub fn draw_text(
-        &mut self,
-        text: &str,
-        style: TextStyle,
-        bounds: LogicalRect,
-        color: Color,
-        alignment: TextAlignment,
-    ) -> Result<(), Error> {
-        let brush = self.solid_brush(color)?;
-        let bounds_size = LogicalSize {
-            width: bounds.width().max(0.0),
-            height: bounds.height().max(0.0),
-        };
-        let layout =
-            self.device
-                .text_core()
-                .create_draw_layout(text, style, bounds_size, alignment)?;
-        let origin = Vector2 {
-            X: self.bar_origin.x + bounds.left,
-            Y: self.bar_origin.y + bounds.top,
-        };
-        // SAFETY: draws the configured layout within the clipped target. Origins
-        // stay snapped (no `NO_SNAP`), so glyphs sit on the pixel grid.
-        unsafe {
-            self.context
-                .DrawTextLayout(origin, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
-        }
-        Ok(())
     }
 
     /// Fill `bounds` (bar-local DIPs) with a solid `color`, snapped to device
@@ -227,6 +170,28 @@ impl RenderContext<'_> {
         body_result
     }
 
+    /// Stroke a straight line `width` DIPs wide from `from` to `to` (window
+    /// DIPs), antialiased, its ends cut square at the two points. A level or
+    /// upright hairline is crisper as a `fill_rect`.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool draws a measured line yet"))]
+    pub fn draw_line(&mut self, from: LogicalPoint, to: LogicalPoint, width: f32, color: Color) -> Result<(), Error> {
+        let brush = self.solid_brush(color)?;
+        let start = Vector2 {
+            X: self.bar_origin.x + from.x,
+            Y: self.bar_origin.y + from.y,
+        };
+        let end = Vector2 {
+            X: self.bar_origin.x + to.x,
+            Y: self.bar_origin.y + to.y,
+        };
+        // SAFETY: a stroke on the bound device context, under the frame's
+        // per-primitive antialiasing.
+        unsafe {
+            self.context.DrawLine(start, end, &brush, width, self.device.glyph_style());
+        }
+        Ok(())
+    }
+
     // ===================
     //  Brushes and placement.
     // ===================
@@ -272,5 +237,26 @@ impl RenderContext<'_> {
             self.context.SetTransform(&Matrix3x2::identity());
         }
         Ok(())
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use crate::render::{Color, LogicalPoint, RenderDevice};
+
+    #[test]
+    fn a_slanted_line_is_antialiased() {
+        let device = RenderDevice::new().expect("a render device");
+        let white = Color::from_rgb8(255, 255, 255);
+        let from = LogicalPoint { x: 2.0, y: 2.0 };
+        let to = LogicalPoint { x: 14.0, y: 9.0 };
+        let drawn = device.draw_pixels(16, 96, |context| context.draw_line(from, to, 1.0, white)).expect("drawn");
+        let alphas: Vec<u8> = drawn.bytes().chunks_exact(4).map(|pixel| pixel[3]).collect();
+        assert!(alphas.iter().any(|alpha| *alpha > 0 && *alpha < 255), "partly covered pixels along the edge");
+        assert_eq!(alphas[15 * 16], 0, "nothing far from it");
     }
 }

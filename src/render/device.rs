@@ -33,8 +33,9 @@ use windows::core::Interface;
 
 // -- Crate Imports --
 use super::Error;
-use super::opacity::SurfaceOpacity;
+use super::frame_image::FrameBitmap;
 use super::image_cache::ImageCache;
+use super::opacity::SurfaceOpacity;
 use super::shape_cache::ShapeCache;
 use super::surface::WindowSurface;
 use super::text::TextCore;
@@ -56,6 +57,8 @@ pub struct RenderDevice {
     shape_cache: RefCell<ShapeCache>,
     /// The images uploaded to this device; a rebuilt device starts with none.
     images: RefCell<ImageCache<ID2D1Bitmap1>>,
+    /// The frozen screen frames, outside the cache's budget.
+    frames: RefCell<Vec<FrameBitmap>>,
     /// Always one device pixel wide: island and plate borders.
     hairline_style: ID2D1StrokeStyle1,
     /// Miter joins and flat caps, scaled with the frame: console glyphs and
@@ -111,6 +114,7 @@ impl RenderDevice {
             d2d_factory,
             shape_cache: RefCell::new(ShapeCache::new()),
             images: RefCell::new(ImageCache::new()),
+            frames: RefCell::new(Vec::new()),
             hairline_style,
             glyph_style,
             round_style,
@@ -159,6 +163,10 @@ impl RenderDevice {
 
     pub(super) fn images(&self) -> &RefCell<ImageCache<ID2D1Bitmap1>> {
         &self.images
+    }
+
+    pub(super) fn frames(&self) -> &RefCell<Vec<FrameBitmap>> {
+        &self.frames
     }
 
     pub(super) fn hairline_style(&self) -> &ID2D1StrokeStyle1 {

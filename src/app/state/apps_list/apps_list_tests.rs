@@ -2,7 +2,7 @@
 //! that fold alike still sort the same way every time.
 
 // -- Crate Imports --
-use super::apps_list::sort_apps;
+use super::sort_apps;
 use crate::platform::InstalledApp;
 
 fn app(display_name: &str, parsing_name: &str) -> InstalledApp {

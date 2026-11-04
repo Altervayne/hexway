@@ -5,7 +5,9 @@
 //! taskbar list counts while it is in front on the bar's screen, whatever it
 //! covers. The rule is checked again whenever the window in front changes,
 //! and every bar rejoins the topmost band when the shell says the fullscreen
-//! window closed.
+//! window closed. A window of this process never counts: a screen tool's
+//! overlay covers its screen and takes the foreground, and is no fullscreen
+//! app.
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
@@ -15,12 +17,14 @@ use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
 };
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowRect, HWND_BOTTOM,
     HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
 };
 
 // -- Crate Imports --
+use super::foreign::process_of;
 use super::monitor::ScreenRectangle;
 use super::window::WindowHandle;
 use super::window_state::window_state_mut;
@@ -80,7 +84,8 @@ fn marked_in_front_on_screen_of(window: HWND) -> bool {
     unsafe {
         let foreground = GetForegroundWindow();
         let marked = MARKED.with(|marked| marked.borrow().contains(&(foreground.0 as isize)));
-        marked && MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST)
+        let same_screen = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        counts_as_fullscreen(process_of(foreground), GetCurrentProcessId(), marked && same_screen)
     }
 }
 
@@ -105,7 +110,8 @@ fn foreground_covers_screen_of(window: HWND) -> bool {
         if !GetMonitorInfoW(monitor, &mut information).as_bool() {
             return false;
         }
-        covers(rectangle(frame), rectangle(information.rcMonitor))
+        let fills = covers(rectangle(frame), rectangle(information.rcMonitor));
+        counts_as_fullscreen(process_of(foreground), GetCurrentProcessId(), fills)
     }
 }
 
@@ -120,7 +126,8 @@ fn rectangle(rect: RECT) -> ScreenRectangle {
 
 /// Whether the foreground window covers the whole screen it is on: what the
 /// Windows key hook stands aside for (WK-7). Plain queries only; the hook
-/// calls this on Windows key and chord presses.
+/// calls this on Windows key and chord presses. With a screen tool's overlay
+/// in front the hook keeps taking the key, as over any window of Hexway's.
 pub fn foreground_covers_any_screen() -> bool {
     // SAFETY: plain queries; the shell and the desktop never count as in front.
     unsafe {
@@ -140,8 +147,16 @@ pub fn foreground_covers_any_screen() -> bool {
         if !GetMonitorInfoW(monitor, &mut information).as_bool() {
             return false;
         }
-        covers(rectangle(frame), rectangle(information.rcMonitor))
+        let fills = covers(rectangle(frame), rectangle(information.rcMonitor));
+        counts_as_fullscreen(process_of(foreground), GetCurrentProcessId(), fills)
     }
+}
+
+/// Whether a window in front that fills or was marked for a screen
+/// (`fills_screen`) counts as fullscreen there: never when it belongs to this
+/// process. A process that cannot be read counts as another's.
+pub(super) fn counts_as_fullscreen(foreground_process: Option<u32>, own_process: u32, fills_screen: bool) -> bool {
+    fills_screen && foreground_process != Some(own_process)
 }
 
 /// Whether `frame` covers all of `screen`.
@@ -158,7 +173,7 @@ pub(super) fn covers(frame: ScreenRectangle, screen: ScreenRectangle) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::covers;
+    use super::{counts_as_fullscreen, covers};
     use crate::platform::ScreenRectangle;
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
@@ -179,5 +194,15 @@ mod tests {
         assert!(!covers(rect(0, 0, 1920, 1080), screen), "the other screen");
         assert!(!covers(rect(1920, 40, 3840, 1080), screen), "short of the top");
         assert!(!covers(rect(1960, 0, 3840, 1080), screen), "short of the left");
+    }
+
+    #[test]
+    fn a_window_of_this_process_never_counts_as_fullscreen() {
+        let own = 4120;
+        assert!(counts_as_fullscreen(Some(7316), own, true), "another app filling the screen");
+        assert!(!counts_as_fullscreen(Some(own), own, true), "a screen tool's overlay");
+        assert!(counts_as_fullscreen(None, own, true), "an owner that cannot be read");
+        assert!(!counts_as_fullscreen(Some(7316), own, false), "another app short of the screen");
+        assert!(!counts_as_fullscreen(Some(own), own, false));
     }
 }

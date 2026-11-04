@@ -1,12 +1,13 @@
 //! What each Hexway window is for, and the creator for each role. Every role
 //! shares the one class and window procedure; only the extended styles differ.
 //! None of them has a redirection surface: each shows only what its
-//! composition visual holds.
+//! composition visual holds. The click-through roles' creators are in
+//! `click_through_windows`.
 
 // -- Windows Imports --
 use windows::Win32::UI::WindowsAndMessaging::{
-    WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -49,6 +50,9 @@ pub(super) enum WindowRole {
     /// The settings window: an ordinary app window that activates, resizes,
     /// minimizes, and shows on taskbars and in Alt+Tab.
     Settings,
+    /// A screen tool's overlay over one whole screen: activated by a click,
+    /// a cross pointer over its client area, left out of screen captures.
+    Overlay,
 }
 
 impl WindowRole {
@@ -64,6 +68,7 @@ impl WindowRole {
                 | WindowRole::Outline
                 | WindowRole::Chip
                 | WindowRole::Flyout
+                | WindowRole::Overlay
         )
     }
 }
@@ -97,97 +102,6 @@ pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> 
         WS_POPUP,
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Start"),
-        placement,
-    )
-}
-
-/// Create the window that carries Start's outer shadow, placed directly
-/// beneath Start. Layered and transparent, so the system passes every click
-/// through it to whatever lies below; with no redirection surface it still
-/// shows its composition content without any layered attributes.
-pub fn create_shadow_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(
-        WindowRole::Shadow,
-        WS_POPUP,
-        WS_EX_TOOLWINDOW
-            | WS_EX_NOACTIVATE
-            | WS_EX_TOPMOST
-            | WS_EX_NOREDIRECTIONBITMAP
-            | WS_EX_LAYERED
-            | WS_EX_TRANSPARENT,
-        w!("Hexway Start Shadow"),
-        placement,
-    )
-}
-
-/// Create the window a dragged tile rides in while Start holds the pointer.
-/// Click-through like the shadow window, so whatever happens to the drag it
-/// never catches a click; Hexway places it above Start at each drag.
-pub fn create_drag_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(
-        WindowRole::Drag,
-        WS_POPUP,
-        WS_EX_TOOLWINDOW
-            | WS_EX_NOACTIVATE
-            | WS_EX_TOPMOST
-            | WS_EX_NOREDIRECTIONBITMAP
-            | WS_EX_LAYERED
-            | WS_EX_TRANSPARENT,
-        w!("Hexway Drag"),
-        placement,
-    )
-}
-
-/// Create the window that shows where a hive's windows land on one screen.
-/// Click-through like the drag window, and never activated, so a click aimed
-/// at a window under an outline reaches that window.
-pub fn create_outline_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(
-        WindowRole::Outline,
-        WS_POPUP,
-        WS_EX_TOOLWINDOW
-            | WS_EX_NOACTIVATE
-            | WS_EX_TOPMOST
-            | WS_EX_NOREDIRECTIONBITMAP
-            | WS_EX_LAYERED
-            | WS_EX_TRANSPARENT,
-        w!("Hexway Outline"),
-        placement,
-    )
-}
-
-/// Create the volume popup's window: click-through like the outlines and
-/// never activated, so a turn of the wheel over the bar never takes a click
-/// or the focus from the window under it.
-pub fn create_volume_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(
-        WindowRole::Outline,
-        WS_POPUP,
-        WS_EX_TOOLWINDOW
-            | WS_EX_NOACTIVATE
-            | WS_EX_TOPMOST
-            | WS_EX_NOREDIRECTIONBITMAP
-            | WS_EX_LAYERED
-            | WS_EX_TRANSPARENT,
-        w!("Hexway Volume"),
-        placement,
-    )
-}
-
-/// Create the hover card's window: click-through and never activated, so a
-/// card over the bar or a face never takes the pointer, a click or the focus
-/// from what is under it.
-pub fn create_card_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(
-        WindowRole::Outline,
-        WS_POPUP,
-        WS_EX_TOOLWINDOW
-            | WS_EX_NOACTIVATE
-            | WS_EX_TOPMOST
-            | WS_EX_NOREDIRECTIONBITMAP
-            | WS_EX_LAYERED
-            | WS_EX_TRANSPARENT,
-        w!("Hexway Card"),
         placement,
     )
 }
@@ -231,6 +145,27 @@ pub fn create_status_window(placement: ScreenRectangle) -> Result<Window, Error>
         w!("Hexway Status"),
         placement,
     )
+}
+
+/// Create a screen tool's overlay at `placement`, a whole screen's bounds
+/// (physical pixels), so it is born at that screen's DPI and never moves. Not
+/// layered: it takes every click, and a click activates it, so its keys
+/// arrive here. Never in Alt+Tab. It is left out of screen captures, so a
+/// grab taken while it shows sees the desktop under it; on a Windows that
+/// cannot leave a window out, it shows in such a grab.
+#[cfg_attr(not(test), expect(dead_code, reason = "no screen tool opens an overlay yet"))]
+pub fn create_overlay_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    let window = create_hexway_window(
+        WindowRole::Overlay,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
+        w!("Hexway Overlay"),
+        placement,
+    )?;
+    // SAFETY: a window this thread just created; the affinity is a plain
+    // flag on it.
+    let _ = unsafe { SetWindowDisplayAffinity(window.handle().hwnd(), WDA_EXCLUDEFROMCAPTURE) };
+    Ok(window)
 }
 
 /// Create the never-shown host window: the stable target for worker wakeups and
@@ -294,4 +229,32 @@ pub fn create_settings_window(
     )?;
     window.handle().refresh_frame();
     Ok(window)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{WindowRole, create_overlay_window};
+    use crate::platform::ScreenRectangle;
+    use crate::platform::window_state::window_role;
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowDisplayAffinity, IsWindowVisible, WDA_EXCLUDEFROMCAPTURE};
+
+    #[test]
+    fn an_overlay_is_made_hidden_in_its_role_and_left_out_of_captures() {
+        let placement = ScreenRectangle { left: 0, top: 0, right: 2, bottom: 2 };
+        let overlay = create_overlay_window(placement).expect("an overlay window");
+        let window = overlay.handle().hwnd();
+        assert_eq!(window_role(window), Some(WindowRole::Overlay));
+        let mut affinity = 0u32;
+        // SAFETY: plain reads of a window this thread made and never showed.
+        let visible = unsafe {
+            GetWindowDisplayAffinity(window, &mut affinity).expect("the affinity reads");
+            IsWindowVisible(window).as_bool()
+        };
+        assert_eq!(affinity, WDA_EXCLUDEFROMCAPTURE.0);
+        assert!(!visible, "shown only once its first frame is drawn");
+    }
 }

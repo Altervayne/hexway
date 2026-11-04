@@ -1,0 +1,113 @@
+//! The creators of the click-through windows: layered and transparent, so the
+//! system passes every click through them to whatever lies below, and never
+//! activated. With no redirection surface each still shows its composition
+//! content without any layered attributes.
+
+// -- Windows Imports --
+use windows::Win32::UI::WindowsAndMessaging::{
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT, WS_POPUP,
+};
+use windows::core::w;
+
+// -- Crate Imports --
+use super::Error;
+use super::monitor::ScreenRectangle;
+use super::window::Window;
+use super::window_class::create_hexway_window;
+use super::window_roles::WindowRole;
+
+// ############
+// # Creators #
+// ############
+
+/// Create the window that carries Start's outer shadow, placed directly
+/// beneath Start. Layered and transparent, so the system passes every click
+/// through it to whatever lies below; with no redirection surface it still
+/// shows its composition content without any layered attributes.
+pub fn create_shadow_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Shadow,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Start Shadow"),
+        placement,
+    )
+}
+
+/// Create the window a dragged tile rides in while Start holds the pointer.
+/// Click-through like the shadow window, so whatever happens to the drag it
+/// never catches a click; Hexway places it above Start at each drag.
+pub fn create_drag_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Drag,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Drag"),
+        placement,
+    )
+}
+
+/// Create the window that shows where a hive's windows land on one screen.
+/// Click-through like the drag window, and never activated, so a click aimed
+/// at a window under an outline reaches that window.
+pub fn create_outline_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Outline,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Outline"),
+        placement,
+    )
+}
+
+/// Create the volume popup's window: click-through like the outlines and
+/// never activated, so a turn of the wheel over the bar never takes a click
+/// or the focus from the window under it.
+pub fn create_volume_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Outline,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Volume"),
+        placement,
+    )
+}
+
+/// Create the hover card's window: click-through and never activated, so a
+/// card over the bar or a face never takes the pointer, a click or the focus
+/// from what is under it.
+pub fn create_card_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Outline,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Card"),
+        placement,
+    )
+}

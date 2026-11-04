@@ -5,6 +5,8 @@
 
 // Submodules.
 pub(super) mod surface_timers;
+#[cfg(test)]
+mod timers_tests;
 
 // -- Std Imports --
 use std::time::Duration;

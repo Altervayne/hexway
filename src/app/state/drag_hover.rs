@@ -11,6 +11,8 @@
 //! window the model knows.
 
 // Submodules.
+#[cfg(test)]
+mod drag_hover_tests;
 mod drag_picker;
 
 // -- Crate Imports --

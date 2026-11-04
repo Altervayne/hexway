@@ -13,6 +13,8 @@
 //! the folder of the program a button stands for (`slot_location`).
 
 // Submodules.
+#[cfg(test)]
+mod apps_list_tests;
 pub(super) mod program_names;
 mod shown_apps;
 mod slot_location;

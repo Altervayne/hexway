@@ -19,6 +19,8 @@ mod fullscreen;
 mod argument_quoter;
 mod bounded_wait;
 mod callback_guard;
+mod capture;
+mod click_through_windows;
 mod clipboard;
 mod com;
 mod consent;
@@ -76,6 +78,7 @@ mod sound;
 mod system_caret;
 mod system_panel;
 mod system_event;
+mod system_messages;
 mod taskbar;
 mod taskbar_created;
 mod time_zone;
@@ -208,9 +211,11 @@ pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};
 pub use window_roles::{
-    create_bar_window, create_chip_window, create_drag_window, create_flyout_window,
-    create_host_window, create_outline_window, create_popup_window, create_settings_window,
-    create_card_window, create_shadow_window, create_status_window, create_volume_window,
+    create_bar_window, create_chip_window, create_flyout_window, create_host_window, create_popup_window,
+    create_settings_window, create_status_window,
+};
+pub use click_through_windows::{
+    create_card_window, create_drag_window, create_outline_window, create_shadow_window, create_volume_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 

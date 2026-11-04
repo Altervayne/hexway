@@ -23,6 +23,7 @@ mod line_cap;
 mod locale;
 mod platform;
 mod render;
+mod screen_tools;
 mod tray;
 mod ui;
 

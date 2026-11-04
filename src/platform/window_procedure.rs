@@ -4,49 +4,37 @@
 //! request never destroys a window: the window's own close command and a
 //! `WM_CLOSE` from outside both surface as `on_close_requested`, told apart by
 //! `CloseSource`. System broadcasts surface only through the host window, as
-//! `on_system_event`.
+//! `on_system_event` (`system_messages`).
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
-    WM_ACTIVATE, WM_CLOSE, WM_INPUTLANGCHANGE, WM_POWERBROADCAST, WM_DISPLAYCHANGE, WM_DPICHANGED,
-    WM_ENDSESSION, WM_HOTKEY, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_PAINT, WM_QUERYENDSESSION,
-    WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMECHANGE, SPI_SETWORKAREA, WM_TIMER,
-    WM_WINDOWPOSCHANGED,
+    WM_ACTIVATE, WM_CLOSE, WM_DPICHANGED, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_SYSCOMMAND,
+    WM_TIMER, WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
 use super::activation_messages::handle_activation;
 use super::appbar::{handle_appbar_callback, handle_appbar_reassert, report_appbar_moved};
 use super::deferred_operation::run_deferred_operations;
-use super::foreign::{is_shell_hook, receive_shell_hook};
-use super::held_chord::note_hotkey_chord;
-use super::hotkey::{ESCAPE_HOTKEY_ID, START_HOTKEY_ID, note_numbered_hotkey, numbered_hotkey};
 use super::input::messages::handle_input_message;
 use super::message_loop::{CloseSource, with_current_handler};
-use super::motion_settings::is_animation_setting;
 use super::mouse_activation::answer_mouse_activate;
-use super::power_status::receive_power_broadcast;
-use super::quit_for_setup::is_quit_for_setup;
-use super::region_calendar::is_time_or_region_change;
 use super::reserved_messages::{
     APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE, SHELL_CHANGE_MESSAGE,
     WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
 };
-use super::session_end::run_session_end_action;
 use super::shell_change::release_shell_change;
-use super::single_instance::{is_show_settings, remove_started_mark};
-use super::system_event::{SystemEvent, note_system_event};
-use super::taskbar_created::{is_taskbar_created, take_own_taskbar_created};
-use super::taskbar::reread_taskbar_badges;
+use super::single_instance::remove_started_mark;
+use super::system_event::SystemEvent;
+use super::system_messages::{handle_system_message, receive_system_broadcast};
 use super::tray::trace_bar_message;
 use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_frame::handle_settings_message;
 use super::window_roles::WindowRole;
-use super::window_state::{free_window_state, is_host_window, window_role};
-use super::win_key;
+use super::window_state::{free_window_state, window_role};
 use super::worker_wakeup::WorkerMessage;
 
 // ####################
@@ -201,100 +189,10 @@ pub(super) extern "system" fn window_procedure(
             // SAFETY: default processing for the final lifetime message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
         }
-        WM_DISPLAYCHANGE => receive_system_broadcast(window, SystemEvent::DisplayChanged, message, wparam, lparam),
-        WM_HOTKEY if wparam.0 == START_HOTKEY_ID as usize => {
-            // The low word of `lparam` names the chord's modifiers.
-            note_hotkey_chord((lparam.0 & 0xFFFF) as u32);
-            receive_system_broadcast(window, SystemEvent::StartHotkeyPressed, message, wparam, lparam)
-        }
-        WM_HOTKEY if wparam.0 == ESCAPE_HOTKEY_ID as usize => {
-            receive_system_broadcast(window, SystemEvent::EscapePressed, message, wparam, lparam)
-        }
-        // The masking chord the hook injects: its press granted the
-        // foreground; consuming the message is all it asks.
-        WM_HOTKEY if wparam.0 == win_key::WIN_KEY_MASK_HOTKEY_ID as usize => LRESULT(0),
-        WM_HOTKEY if is_host_window(window) => {
-            if let Some(number) = numbered_hotkey(wparam.0) {
-                note_numbered_hotkey(number);
-            }
-            receive_system_broadcast(window, SystemEvent::HotkeyPressed, message, wparam, lparam)
-        }
-        WM_SETTINGCHANGE if is_animation_setting(wparam.0) => {
-            receive_system_broadcast(window, SystemEvent::MotionSettingChanged, message, wparam, lparam)
-        }
-        WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETWORKAREA.0 => {
-            receive_system_broadcast(window, SystemEvent::AppbarLayout, message, wparam, lparam)
-        }
-        // Windows' badge switch: the tray's wake carries it to the bars, and
-        // a time or region change in the same message is still heard.
-        WM_SETTINGCHANGE if is_host_window(window) && reread_taskbar_badges() => {
-            note_system_event(SystemEvent::TrayChanged);
-            let time = is_time_or_region_change(message, lparam);
-            let event = if time { SystemEvent::TimeChanged } else { SystemEvent::TrayChanged };
-            receive_system_broadcast(window, event, message, wparam, lparam)
-        }
-        WM_TIMECHANGE | WM_SETTINGCHANGE if is_time_or_region_change(message, lparam) => {
-            receive_system_broadcast(window, SystemEvent::TimeChanged, message, wparam, lparam)
-        }
-        WM_POWERBROADCAST => receive_power_broadcast(window, wparam, lparam),
-        // Whichever window hears it, the indicator reads the language again.
-        WM_INPUTLANGCHANGE => {
-            note_system_event(SystemEvent::InputLanguageChanged);
-            with_current_handler(|_| {});
-            // SAFETY: default processing, which passes it on to the children.
-            unsafe { DefWindowProcW(window, message, wparam, lparam) }
-        }
-        // Hexway never blocks a sign-out.
-        WM_QUERYENDSESSION => LRESULT(1),
-        WM_ENDSESSION => {
-            if wparam.0 != 0 && is_host_window(window) {
-                run_session_end_action();
-            }
-            LRESULT(0)
-        }
-        // Registered messages have no compile-time id, so they are matched by
-        // guard. The shell hook marks its window before any guard can drop it.
-        message if is_shell_hook(message) && is_host_window(window) => {
-            receive_shell_hook(wparam.0, lparam);
-            LRESULT(0)
-        }
-        message if is_show_settings(message) => {
-            receive_system_broadcast(window, SystemEvent::SettingsRequested, message, wparam, lparam)
-        }
-        message if is_quit_for_setup(message) => {
-            receive_system_broadcast(window, SystemEvent::QuitForSetup, message, wparam, lparam)
-        }
-        message if is_taskbar_created(message) => {
-            // Hexway's own broadcast, holding the tray role, is no Explorer
-            // restart: every reservation still stands.
-            if is_host_window(window) && take_own_taskbar_created() {
-                return LRESULT(0);
-            }
-            receive_system_broadcast(window, SystemEvent::ShellRestarted, message, wparam, lparam)
-        }
-        _ => {
+        _ => handle_system_message(window, message, wparam, lparam).unwrap_or_else(|| {
             trace_bar_message(|| window_role(window) == Some(WindowRole::Bar), message, wparam, lparam);
             // SAFETY: default processing for every unhandled message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
-        }
+        }),
     }
-}
-
-/// Note a system broadcast or worker signal received by the host and deliver it
-/// now when no handler is on the stack. Every other window hears the same
-/// broadcast and leaves it to the default processing.
-fn receive_system_broadcast(
-    window: HWND,
-    event: SystemEvent,
-    message: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
-    if !is_host_window(window) {
-        // SAFETY: default processing for a broadcast only the host acts on.
-        return unsafe { DefWindowProcW(window, message, wparam, lparam) };
-    }
-    note_system_event(event);
-    with_current_handler(|_| {});
-    LRESULT(0)
 }

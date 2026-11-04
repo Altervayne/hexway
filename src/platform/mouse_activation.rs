@@ -92,14 +92,15 @@ pub(super) fn never_activates(role: WindowRole, no_activate_style: bool) -> bool
         | WindowRole::Shadow
         | WindowRole::Host => true,
         WindowRole::Flyout => no_activate_style,
-        WindowRole::Popup | WindowRole::Settings => false,
+        WindowRole::Popup | WindowRole::Settings | WindowRole::Overlay => false,
     }
 }
 
 /// The answer to a click on a window of `role` while the bars are `armed`:
-/// a bar activates only while armed, and anything else answers as before.
+/// a bar activates only while armed, an overlay always, so its keys arrive
+/// there, and anything else answers as before.
 pub(super) fn click_answer(role: WindowRole, no_activate_style: bool, armed: Option<ShellSurfaceKind>) -> ClickAnswer {
-    if role == WindowRole::Bar && armed.is_some() {
+    if (role == WindowRole::Bar && armed.is_some()) || role == WindowRole::Overlay {
         ClickAnswer::Activate
     } else if never_activates(role, no_activate_style) {
         ClickAnswer::NoActivate
@@ -224,9 +225,9 @@ pub fn window_before_shell() -> Option<isize> {
 }
 
 /// `MA_NOACTIVATE` for a window that never activates, `MA_ACTIVATE` for a bar
-/// while the bars are armed, or `None` for the default answer. The style is
-/// never touched here: Windows has already decided whether the click takes
-/// the foreground.
+/// while the bars are armed and for an overlay, or `None` for the default
+/// answer. The style is never touched here: Windows has already decided
+/// whether the click takes the foreground.
 pub(super) fn answer_mouse_activate(window: HWND) -> Option<LRESULT> {
     let role = window_role(window)?;
     // SAFETY: reads this thread's own window's extended style.
@@ -234,7 +235,7 @@ pub(super) fn answer_mouse_activate(window: HWND) -> Option<LRESULT> {
     let no_activate_style = style & WS_EX_NOACTIVATE.0 as isize != 0;
     let armed = ARMED.get();
     let answer = click_answer(role, no_activate_style, armed);
-    if answer == ClickAnswer::Activate {
+    if answer == ClickAnswer::Activate && role == WindowRole::Bar {
         CLICK_IN_FLIGHT.set(armed);
     }
     trace_mouse_activate(window, answer, armed);
@@ -255,7 +256,7 @@ mod tests {
     use crate::platform::foreign::ShellSurfaceKind;
     use crate::platform::window_roles::WindowRole;
 
-    const ROLES: [WindowRole; 9] = [
+    const ROLES: [WindowRole; 10] = [
         WindowRole::Bar,
         WindowRole::Popup,
         WindowRole::Shadow,
@@ -265,6 +266,7 @@ mod tests {
         WindowRole::Outline,
         WindowRole::Host,
         WindowRole::Settings,
+        WindowRole::Overlay,
     ];
     const FRONTS: [Option<ShellSurfaceKind>; 5] = [
         None,
@@ -275,7 +277,7 @@ mod tests {
     ];
 
     #[test]
-    fn a_click_never_activates_the_strips_and_activates_start_settings_and_menus() {
+    fn a_click_never_activates_the_strips_and_activates_start_settings_menus_and_overlays() {
         for role in [
             WindowRole::Bar,
             WindowRole::Chip,
@@ -288,22 +290,25 @@ mod tests {
         }
         assert!(!never_activates(WindowRole::Popup, false));
         assert!(!never_activates(WindowRole::Settings, false));
+        assert!(!never_activates(WindowRole::Overlay, false));
         assert!(!never_activates(WindowRole::Flyout, false));
         assert!(never_activates(WindowRole::Flyout, true), "a hover preview");
     }
 
     #[test]
-    fn only_an_armed_bar_activates_and_every_other_answer_stands() {
+    fn only_an_armed_bar_or_an_overlay_activates_and_every_other_answer_stands() {
         for role in ROLES {
             for armed in FRONTS {
                 for style in [false, true] {
                     let before = if never_activates(role, style) { ClickAnswer::NoActivate } else { ClickAnswer::Default };
-                    let wanted = if role == WindowRole::Bar && armed.is_some() { ClickAnswer::Activate } else { before };
+                    let activates = (role == WindowRole::Bar && armed.is_some()) || role == WindowRole::Overlay;
+                    let wanted = if activates { ClickAnswer::Activate } else { before };
                     assert_eq!(click_answer(role, style, armed), wanted, "{role:?} armed {armed:?}, style {style}");
                 }
             }
         }
         assert_eq!(click_answer(WindowRole::Bar, true, None), ClickAnswer::NoActivate, "a bar never activates unarmed");
+        assert_eq!(click_answer(WindowRole::Overlay, false, None), ClickAnswer::Activate, "an overlay takes its keys");
     }
 
     #[test]

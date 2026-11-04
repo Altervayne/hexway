@@ -10,6 +10,7 @@ use windows::Win32::Graphics::Direct2D::Common::{
 use windows::Win32::Graphics::Direct2D::{
     D2D1_BITMAP_BRUSH_PROPERTIES1, D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_PROPERTIES1,
     D2D1_BRUSH_PROPERTIES, D2D1_EXTEND_MODE_CLAMP, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+    ID2D1Bitmap1,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows_numerics::Matrix3x2;
@@ -25,6 +26,16 @@ use crate::platform::ImagePixels;
 impl RenderDevice {
     /// Upload `pixels` as the image under `key`, replacing an older one.
     pub fn upload_image(&self, key: u64, pixels: &ImagePixels) -> Result<(), Error> {
+        let bitmap = self.create_bitmap(pixels)?;
+        self.images()
+            .borrow_mut()
+            .insert(key, bitmap, pixels.width(), pixels.height());
+        Ok(())
+    }
+
+    /// A bitmap of this device holding `pixels`, stored at 96 DPI so one of
+    /// its pixels is one DIP.
+    pub(super) fn create_bitmap(&self, pixels: &ImagePixels) -> Result<ID2D1Bitmap1, Error> {
         let properties = D2D1_BITMAP_PROPERTIES1 {
             pixelFormat: D2D1_PIXEL_FORMAT {
                 format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -41,7 +52,7 @@ impl RenderDevice {
         };
         // SAFETY: the bytes are `width x height` premultiplied BGRA pixels,
         // four bytes each, as the pitch says; Direct2D copies them.
-        let bitmap = unsafe {
+        unsafe {
             self.device_context().CreateBitmap(
                 size,
                 Some(pixels.bytes().as_ptr() as *const core::ffi::c_void),
@@ -49,11 +60,7 @@ impl RenderDevice {
                 &properties,
             )
         }
-        .map_err(draw_error)?;
-        self.images()
-            .borrow_mut()
-            .insert(key, bitmap, pixels.width(), pixels.height());
-        Ok(())
+        .map_err(draw_error)
     }
 
     /// Whether the image under `key` is on the device.
