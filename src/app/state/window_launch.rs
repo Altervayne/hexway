@@ -3,8 +3,8 @@
 //! name, else the running program's own image path with no arguments; both
 //! are exempt from trust, since nothing stored steers them. A pinned app with
 //! no window launches its pin (`slot_launch` decides): an `app:` pin like a
-//! Start app tile, a program through the trust ask (shown in Start), which a
-//! pin made from Hexway's own menu answered as it was made. The
+//! Start app tile, a program through the trust ask (Start opens only to show
+//! it), which a pin made from Hexway's own menu answered as it was made. The
 //! single-instance apps among them may bring their running window forward, so
 //! each of the app's processes is allowed the foreground first.
 
@@ -135,7 +135,8 @@ impl AppState {
     }
 
     /// A path pin runs through the trust ask, shown in Start opened from the
-    /// main bar, when it is not trusted yet; otherwise it runs at once.
+    /// main bar, when it is not trusted yet; otherwise it runs at once, with
+    /// Start left shut.
     fn run_pin_through_trust(&mut self, run: StartRun) {
         let bar = self
             .bars
@@ -155,6 +156,13 @@ impl AppState {
             },
             seam_center: None,
         });
+        let run = self.terminal_command(run);
+        if runs_with_start_shut(self.start.visible, self.ask_before(&run).is_none()) {
+            // Nothing to ask: Start stays shut, and the chip sits by this bar.
+            self.runs.started_from = Some(window);
+            self.run_from_start(run);
+            return;
+        }
         if !self.start.visible {
             self.open_start(StartSource::Bar { window, anchor });
         }
@@ -193,5 +201,25 @@ impl AppState {
     /// Whether a complete list of the installed apps has arrived.
     fn apps_known(&self) -> bool {
         !self.apps.list().is_empty()
+    }
+}
+
+/// Whether a pinned run goes ahead with Start left shut: only when Start is
+/// not already showing and there is nothing to ask. With Start showing, the
+/// run takes the usual path, which hands over and closes it.
+fn runs_with_start_shut(start_visible: bool, nothing_to_ask: bool) -> bool {
+    !start_visible && nothing_to_ask
+}
+
+#[cfg(test)]
+mod tests {
+    use super::runs_with_start_shut;
+
+    #[test]
+    fn a_pinned_run_skips_start_only_when_start_is_shut_and_nothing_is_asked() {
+        assert!(runs_with_start_shut(false, true));
+        assert!(!runs_with_start_shut(false, false));
+        assert!(!runs_with_start_shut(true, true), "Start showing: the usual path closes it");
+        assert!(!runs_with_start_shut(true, false));
     }
 }

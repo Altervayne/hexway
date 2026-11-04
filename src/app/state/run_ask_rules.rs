@@ -85,3 +85,46 @@ pub(super) fn untrusted_of(
         _ => Vec::new(),
     }
 }
+
+/// A pin that needs no ask runs with Start left shut; one that asks opens it.
+#[cfg(test)]
+mod tests {
+    use super::{ask_of, untrusted_of};
+    use crate::config::{TileTarget, store_from_text};
+    use crate::locale::Catalog;
+    use crate::ui::StartRun;
+
+    /// The pin `pin.x`'s run, plain and as administrator.
+    fn pin_runs() -> [StartRun; 2] {
+        let target = TileTarget::Path("C:\\Windows\\System32\\winver.exe".to_owned());
+        let (label, record) = ("winver".to_owned(), Some("pin.x".to_owned()));
+        [
+            StartRun::Open { target: target.clone(), label: label.clone(), record: record.clone() },
+            StartRun::OpenElevated { target, label, record },
+        ]
+    }
+
+    #[test]
+    fn a_trusted_pin_needs_no_ask_so_start_stays_shut() {
+        let store = store_from_text("[pin.x]\ntarget = path:C:\\Windows\\System32\\winver.exe\n");
+        for run in pin_runs() {
+            let new = untrusted_of(store.start(), store.pins(), &run, &|_, _| false);
+            assert_eq!(new.len(), 1, "a new pin asks");
+            let fingerprint = new[0].1.clone();
+            let trusted = |name: &str, seen: &str| name == "pin.x" && seen == fingerprint;
+            let untrusted = untrusted_of(store.start(), store.pins(), &run, &trusted);
+            assert!(untrusted.is_empty());
+            assert!(ask_of(&run, "winver", Vec::new(), false, untrusted, Catalog::english()).is_none());
+        }
+    }
+
+    #[test]
+    fn an_untrusted_pin_asks_so_start_opens_for_it() {
+        let store = store_from_text("[pin.x]\ntarget = path:C:\\Windows\\System32\\winver.exe\n");
+        for run in pin_runs() {
+            let untrusted = untrusted_of(store.start(), store.pins(), &run, &|_, _| false);
+            let ask = ask_of(&run, "winver", Vec::new(), false, untrusted, Catalog::english());
+            assert!(ask.expect("an untrusted pin asks").offers_trust);
+        }
+    }
+}
