@@ -2,10 +2,12 @@
 //! order that settles a chord two of them name: the earlier keeps it. Start
 //! comes first and keeps its own registration; each hive's and each
 //! routine's row stands for one shortcut per hive or routine, in the order
-//! their store keeps them.
+//! their store keeps them. Hexsnap's Print Screen is a switch: no chord names
+//! Print Screen alone, so it never settles a clash, and it keeps its own
+//! registration.
 
 // -- Crate Imports --
-use super::def::{Binding, KeyFile, Owner, Rebindable, Scope, ShortcutDef};
+use super::def::{Binding, Combo, KeyFile, KeyRef, Owner, Rebindable, Scope, ShortcutDef, Switch};
 use crate::config::{HotkeySetting, SettingKey};
 
 /// Which global shortcut a row of `GLOBALS` is.
@@ -21,6 +23,9 @@ pub(crate) enum GlobalShortcut {
     Measure,
     /// Hexpick's.
     Pick,
+    /// Hexsnap's Print Screen: taken while its switch is on and Windows'
+    /// own screen capture does not hold the key.
+    Snap,
     /// Each hive's.
     Hive,
     /// Each routine's: registered only while the routine can run.
@@ -34,14 +39,17 @@ pub(crate) struct GlobalDef {
     pub(crate) def: ShortcutDef,
 }
 
-/// Every global shortcut, in registration order.
-pub(crate) const GLOBALS: [GlobalDef; 8] = [
+/// Every global shortcut: the chords in the order that settles a clash, and
+/// Print Screen's switch after Pick, which registers on its own after the
+/// chords and settles nothing.
+pub(crate) const GLOBALS: [GlobalDef; 9] = [
     global(GlobalShortcut::Start, "hexway.start", Owner::Hexway, KeyFile::Hexway, HotkeySetting::DEFAULT, Some(SettingKey::StartHotkey)),
     global(GlobalShortcut::PutBack, "hexway.put_back", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::HivePutBackHotkey)),
     global(GlobalShortcut::Quiet, "hexway.quiet", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::QuietHotkey)),
     global(GlobalShortcut::Tray, "hexway.tray", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::TrayHotkey)),
     global(GlobalShortcut::Measure, "hexpick.measure", Owner::Hexpick, KeyFile::Hexpick, HotkeySetting::Off, None),
     global(GlobalShortcut::Pick, "hexpick.pick", Owner::Hexpick, KeyFile::Hexpick, HotkeySetting::Off, None),
+    switch(GlobalShortcut::Snap, "hexsnap.print_screen", Owner::Hexsnap, KeyFile::Hexsnap, false, &PRINT_SCREEN),
     global(GlobalShortcut::Hive, "hive", Owner::Hives, KeyFile::Hexway, HotkeySetting::Off, None),
     global(GlobalShortcut::Routine, "routine", Owner::Routines, KeyFile::Hexway, HotkeySetting::Off, None),
 ];
@@ -56,4 +64,19 @@ const fn global(
 ) -> GlobalDef {
     let binding = Binding::Rebindable(Rebindable { file, default, lock });
     GlobalDef { shortcut, def: ShortcutDef { id, owner, scope: Scope::Global, keys: &[], binding, hint: None } }
+}
+
+/// Print Screen alone.
+const PRINT_SCREEN: [Combo; 1] = [Combo::bare(KeyRef::PrintScreen)];
+
+const fn switch(
+    shortcut: GlobalShortcut,
+    id: &'static str,
+    owner: Owner,
+    file: KeyFile,
+    default: bool,
+    keys: &'static [Combo],
+) -> GlobalDef {
+    let binding = Binding::Switch(Switch { file, default });
+    GlobalDef { shortcut, def: ShortcutDef { id, owner, scope: Scope::Global, keys, binding, hint: None } }
 }

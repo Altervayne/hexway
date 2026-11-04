@@ -21,8 +21,34 @@ use store::HexsnapStore;
 use super::diagnostic::{FilePolicy, report_lines};
 use super::settings::{SettingsPaths, StoreSource, read_settings_bytes};
 
+// Re-exported for the Print Screen switch and the tables' tests.
+#[cfg(test)]
+pub use keys::{HexsnapKey, HexsnapSettings};
+pub use paths::hexsnap_settings_paths;
+
 /// How reports name the file, apart from Hexway's own `settings.ini`.
 const REPORTED_FILE_NAME: &str = r"Hexsnap\settings.ini";
+
+/// Whether the Print Screen switch is on in Hexsnap's `settings.ini` at
+/// `paths`, read and never written: off where the file is absent or cannot
+/// be read. With `say_faults`, each value that does not read is said as a
+/// load says it, so a file read again says nothing twice; the folders are
+/// checked where captures are saved, not here.
+pub fn read_print_screen_switch(paths: Option<&SettingsPaths>, say_faults: bool) -> bool {
+    let Some(bytes) = paths.and_then(|paths| read_settings_bytes(&paths.settings_file).ok().flatten()) else {
+        return false;
+    };
+    let mut diagnostics = Vec::new();
+    let Ok(store) = HexsnapStore::from_bytes(Some(&bytes), &mut diagnostics) else {
+        return false;
+    };
+    if say_faults {
+        for line in report_lines(REPORTED_FILE_NAME, FilePolicy::SettingsFile, diagnostics) {
+            eprintln!("{line}");
+        }
+    }
+    store.settings().capture.print_screen
+}
 
 /// Load Hexsnap's `settings.ini` and the bytes it was read from, the
 /// baseline of its first save. Nothing is written: a missing file stays
@@ -68,7 +94,7 @@ pub fn load_hexsnap_settings(paths: Option<&SettingsPaths>) -> (HexsnapStore, Op
 
 #[cfg(test)]
 mod tests {
-    use super::load_hexsnap_settings;
+    use super::{load_hexsnap_settings, read_print_screen_switch};
     use crate::config::scratch::ScratchDirectory;
     use crate::config::settings::{SettingsPaths, StoreSource};
 
@@ -99,5 +125,25 @@ mod tests {
         std::fs::write(&paths.settings_file, [0xFF, 0xFE, 0x00, 0x00]).unwrap();
         assert_eq!(load_hexsnap_settings(Some(&paths)).0.source(), StoreSource::FailedToLoad);
         assert_eq!(load_hexsnap_settings(None).0.source(), StoreSource::Unavailable);
+    }
+
+    #[test]
+    fn the_print_screen_switch_is_off_until_the_file_turns_it_on_and_reading_writes_nothing() {
+        let scratch = ScratchDirectory::new("hexsnap_print_screen");
+        let paths = paths(&scratch);
+        assert!(!read_print_screen_switch(Some(&paths), true), "no file");
+        assert!(!read_print_screen_switch(None, true), "no %APPDATA%");
+        assert!(!paths.settings_file.parent().unwrap().exists(), "no folder is created");
+
+        std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+        let on = b"[hexsnap]\r\nschema = 1\r\n[capture]\r\nprint_screen = true\r\n";
+        std::fs::write(&paths.settings_file, on).unwrap();
+        assert!(read_print_screen_switch(Some(&paths), true));
+        assert_eq!(std::fs::read(&paths.settings_file).unwrap(), on, "read, never written");
+
+        std::fs::write(&paths.settings_file, b"[hexsnap]\r\nschema = 1\r\n[capture]\r\nprint_screen = maybe\r\n").unwrap();
+        assert!(!read_print_screen_switch(Some(&paths), true), "a value that does not read is off");
+        std::fs::write(&paths.settings_file, [0xFF, 0xFE, 0x00, 0x00]).unwrap();
+        assert!(!read_print_screen_switch(Some(&paths), true), "a file that cannot be read is off");
     }
 }

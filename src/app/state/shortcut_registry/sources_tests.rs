@@ -11,6 +11,7 @@ use crate::app::state::hive_state::HotkeyUse;
 use crate::config::{
     ConfigFile, HexpickSettings, HotkeyChord, HotkeyKey, HotkeySetting, ScreenFacts, ThemeRules, resolve, store_from_text,
 };
+use crate::platform::PrintScreenOwner;
 use crate::ui::HotkeyTarget;
 
 const SCREENS: [ScreenFacts<'static>; 1] = [ScreenFacts {
@@ -43,7 +44,13 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
     let effective = resolve(store.look(), &ConfigFile::default(), &SCREENS, ThemeRules::UNCHECKED).settings;
     let mut hexpick = HexpickSettings::default();
     hexpick.ruler.hotkey = set(b'N');
-    let live = LiveFacts { tray_held: false, measure: Some(chord(b'M')), pick: Some(chord(b'K')) };
+    let live = LiveFacts {
+        tray_held: false,
+        measure: Some(chord(b'M')),
+        pick: Some(chord(b'K')),
+        print_screen: true,
+        print_screen_owner: PrintScreenOwner::Free,
+    };
     let sources = ShortcutSources::gather(&effective, &store, live, &hexpick);
     let expected = ShortcutSources {
         start: set(b'S'),
@@ -55,6 +62,8 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
         pick_registered: Some(chord(b'K')),
         measure_stored: set(b'N'),
         pick_stored: HotkeySetting::Off,
+        print_screen: true,
+        print_screen_owner: PrintScreenOwner::Free,
         hives: vec![("work", set(b'W')), ("music", HotkeySetting::Off)],
         routines: vec![
             RoutineSource { id: "ready", hotkey: set(b'R'), usable: true },

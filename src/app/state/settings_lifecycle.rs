@@ -205,7 +205,8 @@ impl AppState {
     }
 
     /// A settings or editor window gained or lost the foreground: a shortcut
-    /// being recorded in one that lost it ends.
+    /// being recorded in one that lost it ends, and the Print Screen switch
+    /// and Windows' option are read again.
     pub(super) fn on_settings_activation_changed(&mut self) {
         for pane in Pane::ALL {
             let Some(instance) = self.settings_app.pane_mut(pane) else {
@@ -219,6 +220,7 @@ impl AppState {
             self.draw_pane(pane);
         }
         self.refresh_window_lists();
+        self.sync_print_screen_key();
     }
 
     /// The acting window's outcome when it is open, for a closure that works

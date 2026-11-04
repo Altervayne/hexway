@@ -2,7 +2,8 @@
 //! which keys it answers, and whether a setting can change them. A global
 //! shortcut's chord is a setting, read through `HotkeySetting` as every
 //! settings file writes it, so the tables name where that setting lives and
-//! its default rather than a chord of their own.
+//! its default rather than a chord of their own. A switch is the other kind
+//! of global: its key is fixed, and a setting only turns it on or off.
 
 // -- Crate Imports --
 use crate::config::{HotkeySetting, SettingKey};
@@ -14,8 +15,8 @@ pub(crate) struct ShortcutDef {
     pub(crate) id: &'static str,
     pub(crate) owner: Owner,
     pub(crate) scope: Scope,
-    /// The keys a fixed shortcut answers, each one alone; empty for a
-    /// rebindable one, whose chord is its setting.
+    /// The keys a fixed shortcut or a switch answers, each one alone; empty
+    /// for a rebindable one, whose chord is its setting.
     pub(crate) keys: &'static [Combo],
     pub(crate) binding: Binding,
     /// Where a tool's hint list shows it; `None` when it is not shown.
@@ -31,6 +32,7 @@ pub(crate) enum Owner {
     Hives,
     /// Each routine's own, one per routine.
     Routines,
+    Hexsnap,
 }
 
 /// Where a shortcut works.
@@ -59,6 +61,16 @@ pub(crate) enum Binding {
     #[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
     Fixed,
     Rebindable(Rebindable),
+    /// Fixed keys a setting turns on or off.
+    Switch(Switch),
+}
+
+/// Fixed keys taken only while a setting kept in a settings file is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Switch {
+    pub(crate) file: KeyFile,
+    /// Whether it is on when no file sets it.
+    pub(crate) default: bool,
 }
 
 /// A chord kept in a settings file.
@@ -71,13 +83,15 @@ pub(crate) struct Rebindable {
     pub(crate) lock: Option<SettingKey>,
 }
 
-/// The settings file a rebindable chord is kept in.
+/// The settings file a rebindable chord or a switch is kept in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum KeyFile {
     /// Hexway's `settings.ini`.
     Hexway,
     /// Hexpick's own `settings.ini`.
     Hexpick,
+    /// Hexsnap's own `settings.ini`.
+    Hexsnap,
 }
 
 /// A key with its modifiers, as a fixed shortcut answers it.
@@ -123,10 +137,11 @@ impl Mods {
     pub(crate) const SHIFT: Mods = Mods { control: false, alt: false, shift: true };
 }
 
-/// A key a fixed shortcut names.
+/// A key a fixed shortcut or a switch names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
 pub(crate) enum KeyRef {
+    PrintScreen,
     Escape,
     Enter,
     Tab,

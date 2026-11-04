@@ -2,9 +2,10 @@
 //! settings, the screen tools and the store into one entry per shortcut, in
 //! the order that settles a clash (`entries`); who holds a chord, for
 //! registration or for a chord being recorded (`holder`); where each stands,
-//! refusals included (`status`); and the hotkeys' sync over a host the state
-//! lends it (`sync`). Registration numbers and dispatch stay with the
-//! hotkeys' own files.
+//! refusals included (`status`); the hotkeys' sync over a host the state
+//! lends it (`sync`); and Print Screen's switch, its rule and its sync
+//! (`switch`). Registration numbers and dispatch stay with the hotkeys' own
+//! files.
 
 // Submodules.
 mod entries;
@@ -16,8 +17,11 @@ mod holder;
 #[cfg(test)]
 mod oracle;
 #[cfg(test)]
+mod rows_tests;
+#[cfg(test)]
 mod sources_tests;
 mod status;
+mod switch;
 mod sync;
 #[cfg(test)]
 mod sync_tests;
@@ -28,7 +32,8 @@ use super::AppState;
 // Re-exported for the hotkeys' sync, dispatch and clash checks.
 pub(super) use entries::{LiveFacts, ShortcutSources, target_of};
 pub(super) use holder::{Gate, holder_of, registrable};
-pub(super) use status::RefusalBook;
+pub(super) use status::{Refusal, RefusalBook};
+pub(super) use switch::{SwitchHost, print_screen_entry, sync_switch};
 pub(super) use sync::{HeldHotkey, NumberedHost, RefusalHost, StartHost, sync_numbered, sync_start};
 
 /// The state lent to the hotkeys' sync as its host.
@@ -41,6 +46,8 @@ impl AppState {
             tray_held: self.tray.role.holds(),
             measure: self.screen_tool.hotkey(),
             pick: self.screen_tool.pick_hotkey(),
+            print_screen: self.hives.print_screen.switch(),
+            print_screen_owner: self.hives.print_screen.owner(),
         };
         ShortcutSources::gather(&self.settings.effective, self.settings.session.store(), live, &self.hexpick_settings())
     }

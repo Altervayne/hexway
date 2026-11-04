@@ -46,6 +46,8 @@ pub enum SystemEvent {
     /// loss that lands inside a handler call is still heard.
     FlyoutDeactivated,
     /// A numbered hotkey was pressed: its number waits in the hotkey queue.
+    /// Print Screen's press, while Hexway holds the key, waits in its own
+    /// flag (`take_print_screen_press`).
     HotkeyPressed,
     /// A drag from another app moved over a bar, rested, left or dropped:
     /// what it did waits in the drag-hover state.
@@ -104,6 +106,9 @@ pub enum SystemEvent {
     /// A bar became the active window with no click of its own in flight and
     /// no button held: the focus it took goes back to the app.
     BarActivatedUnasked,
+    /// The key that holds Windows' Print Screen option changed: a worker's
+    /// signal. The option is read again.
+    PrintScreenOptionChanged,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,
@@ -111,7 +116,7 @@ pub enum SystemEvent {
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 32] = [
+    const ALL: [SystemEvent; 33] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -143,6 +148,7 @@ impl SystemEvent {
         SystemEvent::WinKeyHookBack,
         SystemEvent::WinKeyHookGone,
         SystemEvent::BarActivatedUnasked,
+        SystemEvent::PrintScreenOptionChanged,
         SystemEvent::QuitForSetup,
     ];
 
@@ -179,7 +185,8 @@ impl SystemEvent {
             SystemEvent::WinKeyHookBack => 1 << 28,
             SystemEvent::WinKeyHookGone => 1 << 29,
             SystemEvent::BarActivatedUnasked => 1 << 30,
-            SystemEvent::QuitForSetup => 1 << 31,
+            SystemEvent::PrintScreenOptionChanged => 1 << 31,
+            SystemEvent::QuitForSetup => 1 << 32,
         }
     }
 

@@ -59,6 +59,8 @@ mod path_probe;
 mod power_status;
 mod picture_rules;
 mod presentation;
+mod print_screen;
+mod print_screen_watch;
 mod program_identity;
 mod quit_for_setup;
 mod reassert_budget;
@@ -103,8 +105,14 @@ pub use fullscreen::{
     set_marked_fullscreen,
 };
 pub use window_region::{cursor_position, mouse_button_held, set_cursor_position};
-pub use capture::{GrabFailure, flush_composition, grab_screen, hdr_screens};
+pub use capture::{
+    GrabFailure, default_screenshots_folder, encode_image, flush_composition, grab_screen, hdr_screens, scale_image,
+};
+#[expect(unused_imports, reason = "nothing copies an image or names the recordings folder yet")]
+pub use capture::{CopyFailure, copy_image, default_recordings_folder};
 pub use clipboard::{copy_text, paste_text};
+#[expect(unused_imports, reason = "nothing copies recognized text yet")]
+pub use clipboard::copy_text_local;
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
 pub use com::{ComApartment, OleSession};
@@ -122,7 +130,7 @@ pub use foreign::{
     stack_behind, WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     return_focus, switch_back, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
-    minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits,
+    minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits, WindowHit, windows_at_freeze,
     WindowPresence, switch_target_presence, window_presence, window_presence_bits,
 };
 pub use foreign::{ShellSurfaceKind, traced_foreground, traced_window_of};
@@ -167,6 +175,8 @@ pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
 pub use picture_rules::{PictureFit, PictureRefusal};
 pub use presentation::{exclusive_fullscreen_now, presenting_now};
+pub use print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press};
+pub use print_screen_watch::PrintScreenWatch;
 pub use program_identity::{HEXWAY, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{

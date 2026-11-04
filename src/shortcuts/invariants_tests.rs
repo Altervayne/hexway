@@ -1,13 +1,14 @@
 //! The tables' invariants: ids are unique, the global order is the one that
 //! settles a clash, each rebindable default and lock is the one the settings
-//! code applies, a global chord is never bare, and no tool hears one key for
-//! two shortcuts.
+//! code applies, a global chord is never bare and the one bare global key is
+//! Print Screen's switch, and no tool hears one key for two shortcuts.
 
 // -- Crate Imports --
+use super::def::{Combo, Switch};
 use super::{Binding, GLOBALS, GlobalShortcut, KeyFile, KeyRef, Rebindable, Scope, ShortcutDef, TOOL_KEYS, ToolScope};
 use crate::config::{
-    ConfigFile, EffectiveSettings, HexpickKey, HexpickSettings, HotkeyKey, HotkeySetting, ScreenFacts, SettingKey,
-    ThemeRules, reload_config_file, resolve, store_from_text,
+    ConfigFile, EffectiveSettings, HexpickKey, HexpickSettings, HexsnapKey, HexsnapSettings, HotkeyKey, HotkeySetting,
+    ScreenFacts, SettingKey, ThemeRules, reload_config_file, resolve, store_from_text,
 };
 
 const SCREENS: [ScreenFacts<'static>; 1] = [ScreenFacts {
@@ -25,12 +26,23 @@ fn rebindable(def: &ShortcutDef) -> Rebindable {
     match def.binding {
         Binding::Rebindable(rebindable) => rebindable,
         Binding::Fixed => panic!("{} is a global shortcut with fixed keys", def.id),
+        Binding::Switch(_) => panic!("{} is a switch, not a chord", def.id),
     }
 }
 
+fn row(shortcut: GlobalShortcut) -> &'static ShortcutDef {
+    &GLOBALS.iter().find(|row| row.shortcut == shortcut).expect("every global shortcut has a row").def
+}
+
 fn global(shortcut: GlobalShortcut) -> Rebindable {
-    let row = GLOBALS.iter().find(|row| row.shortcut == shortcut).expect("every global shortcut has a row");
-    rebindable(&row.def)
+    rebindable(row(shortcut))
+}
+
+fn switch(shortcut: GlobalShortcut) -> Switch {
+    match row(shortcut).binding {
+        Binding::Switch(switch) => switch,
+        _ => panic!("{} is not a switch", row(shortcut).id),
+    }
 }
 
 fn heard_by_one_tool(first: ToolScope, second: ToolScope) -> bool {
@@ -57,6 +69,7 @@ fn the_globals_run_in_the_order_that_settles_a_clash() {
             GlobalShortcut::Tray,
             GlobalShortcut::Measure,
             GlobalShortcut::Pick,
+            GlobalShortcut::Snap,
             GlobalShortcut::Hive,
             GlobalShortcut::Routine,
         ]
@@ -64,12 +77,17 @@ fn the_globals_run_in_the_order_that_settles_a_clash() {
 }
 
 #[test]
-fn a_global_is_a_chord_kept_in_a_file_and_a_tool_key_is_fixed() {
+fn a_global_is_a_chord_kept_in_a_file_or_print_screens_switch_and_a_tool_key_is_fixed() {
     for row in &GLOBALS {
         assert_eq!(row.def.scope, Scope::Global, "{}", row.def.id);
-        assert!(row.def.keys.is_empty(), "{}: its chord is its setting", row.def.id);
         assert!(row.def.hint.is_none(), "{}", row.def.id);
-        rebindable(&row.def);
+        if row.shortcut == GlobalShortcut::Snap {
+            switch(row.shortcut);
+            assert_eq!(row.def.keys, [Combo::bare(KeyRef::PrintScreen)], "{}: Print Screen alone", row.def.id);
+        } else {
+            assert!(row.def.keys.is_empty(), "{}: its chord is its setting", row.def.id);
+            rebindable(&row.def);
+        }
     }
     for def in &TOOL_KEYS {
         assert!(matches!(def.scope, Scope::Tool(_)), "{}", def.id);
@@ -93,11 +111,15 @@ fn each_default_is_the_one_the_settings_code_applies() {
     assert_eq!(global(GlobalShortcut::Pick).default, written(HexpickKey::PickerHotkey));
     assert_eq!(global(GlobalShortcut::Hive).default, HotkeySetting::Off);
     assert_eq!(global(GlobalShortcut::Routine).default, HotkeySetting::Off);
+    let print_screen = switch(GlobalShortcut::Snap).default;
+    assert!(!print_screen, "Print Screen stays Windows' until the switch is turned on");
+    assert_eq!(print_screen, HexsnapSettings::default().capture.print_screen);
+    assert_eq!(print_screen.to_string(), HexsnapKey::PrintScreen.default_text());
 }
 
 #[test]
 fn a_global_default_is_never_a_bare_key() {
-    for row in &GLOBALS {
+    for row in GLOBALS.iter().filter(|row| row.shortcut != GlobalShortcut::Snap) {
         let HotkeySetting::Chord(chord) = rebindable(&row.def).default else {
             continue;
         };
@@ -116,7 +138,8 @@ fn only_the_four_config_ini_can_set_are_locked_and_each_by_its_own_key() {
     ))
     .expect("the file reads");
     let settings = settings_under(&config_file);
-    let locks: Vec<SettingKey> = GLOBALS.iter().filter_map(|row| rebindable(&row.def).lock).collect();
+    let chords = GLOBALS.iter().filter(|row| !matches!(row.def.binding, Binding::Switch(_)));
+    let locks: Vec<SettingKey> = chords.filter_map(|row| rebindable(&row.def).lock).collect();
     assert_eq!(
         locks,
         [SettingKey::StartHotkey, SettingKey::HivePutBackHotkey, SettingKey::QuietHotkey, SettingKey::TrayHotkey]
@@ -128,13 +151,14 @@ fn only_the_four_config_ini_can_set_are_locked_and_each_by_its_own_key() {
 }
 
 #[test]
-fn the_screen_tools_chords_are_kept_in_hexpicks_file_and_the_rest_in_hexways() {
+fn the_screen_tools_chords_are_kept_in_hexpicks_file_print_screen_in_hexsnaps_and_the_rest_in_hexways() {
     for row in &GLOBALS {
-        let expected = match row.shortcut {
-            GlobalShortcut::Measure | GlobalShortcut::Pick => KeyFile::Hexpick,
-            _ => KeyFile::Hexway,
+        let (expected, file) = match row.shortcut {
+            GlobalShortcut::Measure | GlobalShortcut::Pick => (KeyFile::Hexpick, rebindable(&row.def).file),
+            GlobalShortcut::Snap => (KeyFile::Hexsnap, switch(row.shortcut).file),
+            _ => (KeyFile::Hexway, rebindable(&row.def).file),
         };
-        assert_eq!(rebindable(&row.def).file, expected, "{}", row.def.id);
+        assert_eq!(file, expected, "{}", row.def.id);
     }
 }
 

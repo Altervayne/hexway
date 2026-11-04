@@ -17,6 +17,7 @@ use super::hotkey::{ESCAPE_HOTKEY_ID, START_HOTKEY_ID, note_numbered_hotkey, num
 use super::message_loop::with_current_handler;
 use super::motion_settings::is_animation_setting;
 use super::power_status::receive_power_broadcast;
+use super::print_screen::{PRINT_SCREEN_HOTKEY_ID, note_print_screen_press};
 use super::quit_for_setup::is_quit_for_setup;
 use super::region_calendar::is_time_or_region_change;
 use super::session_end::run_session_end_action;
@@ -43,6 +44,10 @@ pub(super) fn handle_system_message(window: HWND, message: u32, wparam: WPARAM, 
         }
         WM_HOTKEY if wparam.0 == ESCAPE_HOTKEY_ID as usize => {
             receive_system_broadcast(window, SystemEvent::EscapePressed, message, wparam, lparam)
+        }
+        WM_HOTKEY if wparam.0 == PRINT_SCREEN_HOTKEY_ID as usize => {
+            note_print_screen_press();
+            receive_system_broadcast(window, SystemEvent::HotkeyPressed, message, wparam, lparam)
         }
         // The masking chord the hook injects: its press granted the
         // foreground; consuming the message is all it asks.

@@ -104,6 +104,8 @@ pub(super) struct HiveState {
     /// Why each hotkey refused at its last try could not register, Start's
     /// included.
     pub(super) refusals: super::shortcut_registry::RefusalBook,
+    /// Hexsnap's Print Screen key, held beside the numbered hotkeys.
+    pub(super) print_screen: super::print_screen_key::PrintScreenKey,
     pub(super) line_undo: Option<LineUndo>,
     /// Windows put back maximized while not in front, with their own
     /// records: each maximizes when it next comes forward.

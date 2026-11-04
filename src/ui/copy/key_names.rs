@@ -15,6 +15,8 @@ pub const KEY_SPACE: TextKey = TextKey::new("key.space");
 pub const KEY_ESCAPE: TextKey = TextKey::new("key.escape");
 pub const KEY_ENTER: TextKey = TextKey::new("key.enter");
 pub const KEY_UP_DOWN: TextKey = TextKey::new("key.up_down");
+#[expect(dead_code, reason = "nothing shows Hexsnap's Print Screen switch yet")]
+pub const KEY_PRINT_SCREEN: TextKey = TextKey::new("key.print_screen");
 const KEY_FUNCTION: TemplateKey<1> = TemplateKey::new("key.function", ["number"]);
 /// Between a chord's keys.
 const KEY_JOIN: &str = "+";

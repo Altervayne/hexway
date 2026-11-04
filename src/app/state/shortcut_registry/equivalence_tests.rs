@@ -1,19 +1,20 @@
 //! The registry against the lookups it replaces, over a hand-made fixture and
 //! many generated settings states: registration asks for the same hotkeys in
-//! the same order, a chord being recorded names the same holder, of two
-//! entries naming one chord the earlier is the one that registers, and each
-//! global row names the file its chord is committed to.
+//! the same order, and for Print Screen exactly when the reference does, a
+//! chord being recorded names the same holder, of two entries naming one
+//! chord the earlier is the one that registers, and Print Screen's switch
+//! moves no chord.
 
 // -- Crate Imports --
 use super::entries::{RoutineSource, ShortcutSources, target_of};
 use super::holder::{Gate, holder_of, registrable};
 use super::oracle;
+use super::switch::print_screen_entry;
 use super::sync::sync_numbered;
 use super::sync_tests::FakeHost;
-use crate::app::state::hexpick_files::{SettingsFile, file_of};
 use crate::app::state::hive_state::HotkeyUse;
 use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting};
-use crate::shortcuts::{Binding, GLOBALS, GlobalShortcut, KeyFile};
+use crate::platform::PrintScreenOwner;
 use crate::ui::HotkeyTarget;
 
 const fn chord(letter: u8) -> HotkeyChord {
@@ -51,6 +52,11 @@ fn setting(index: usize) -> HotkeySetting {
     }
 }
 
+/// Windows' screen capture for 0, else free.
+fn owner(index: usize) -> PrintScreenOwner {
+    if index == 0 { PrintScreenOwner::Windows } else { PrintScreenOwner::Free }
+}
+
 fn chord_of(setting: HotkeySetting) -> Option<HotkeyChord> {
     match setting {
         HotkeySetting::Chord(chord) => Some(chord),
@@ -84,14 +90,17 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
         pick_registered: chord_of(if agree { pick_stored } else { pick_read }),
         measure_stored,
         pick_stored,
+        print_screen: noise.below(2) == 0,
+        print_screen_owner: owner(noise.below(2)),
         hives,
         routines,
     }
 }
 
-/// Start at its default, every other kind bound, three hives and two
-/// routines, one of which cannot run; Quiet, a hive and the unusable routine
-/// share one chord, and Pick shares Start's.
+/// Start at its default, every other kind bound, Print Screen's switch on
+/// and the key free, three hives and two routines, one of which cannot run;
+/// Quiet, a hive and the unusable routine share one chord, and Pick shares
+/// Start's.
 fn fixture(tray_held: bool) -> ShortcutSources<'static> {
     let shared = HotkeySetting::Chord(chord(b'Q'));
     ShortcutSources {
@@ -104,6 +113,8 @@ fn fixture(tray_held: bool) -> ShortcutSources<'static> {
         pick_registered: Some(HotkeyChord::DEFAULT),
         measure_stored: HotkeySetting::Chord(chord(b'M')),
         pick_stored: HotkeySetting::DEFAULT,
+        print_screen: true,
+        print_screen_owner: PrintScreenOwner::Free,
         hives: vec![("work", HotkeySetting::Chord(chord(b'W'))), ("music", shared), ("mail", HotkeySetting::Off)],
         routines: vec![
             RoutineSource { id: "morning", hotkey: shared, usable: false },
@@ -125,6 +136,7 @@ fn registered(sources: &ShortcutSources, wanted: Vec<(HotkeyUse, HotkeyChord)>) 
 fn assert_equivalent(sources: &ShortcutSources) {
     let wanted = oracle::wanted_hive_hotkeys(sources);
     assert_eq!(registrable(sources), wanted, "registration order in {sources:?}");
+    assert_eq!(print_screen_entry(sources).live, oracle::wants_print_screen(sources), "Print Screen in {sources:?}");
     let mut chords: Vec<HotkeyChord> = POOL.into_iter().chain([NOBODYS, HotkeyChord::DEFAULT]).collect();
     chords.extend(wanted.iter().map(|(_, chord)| *chord));
     for chord in chords {
@@ -180,10 +192,11 @@ fn a_chord_being_recorded_names_the_first_holder_gates_or_not() {
 #[test]
 fn every_mix_of_hexways_own_chords_and_both_gates_agrees_with_the_old_lookups() {
     // Every combination of Start, put back, Quiet, the tray, one hive and one
-    // routine, with both gates; the screen tools' slots reuse those values.
+    // routine, with both gates and every Print Screen switch and owner; the
+    // screen tools' slots reuse those values.
     let options = POOL.len() + 1;
     let mut count = 0;
-    for index in 0..options.pow(6) * 4 {
+    for index in 0..options.pow(6) * 16 {
         let digit = |place: u32| setting(index / options.pow(place) % options);
         let flags = index / options.pow(6);
         let tools = setting(index % 3);
@@ -197,13 +210,39 @@ fn every_mix_of_hexways_own_chords_and_both_gates_agrees_with_the_old_lookups() 
             pick_registered: chord_of(digit(1)),
             measure_stored: tools,
             pick_stored: digit(2),
+            print_screen: flags & 4 == 0,
+            print_screen_owner: owner(flags & 8),
             hives: vec![("work", digit(4))],
             routines: vec![RoutineSource { id: "morning", hotkey: digit(5), usable: flags & 2 == 0 }],
         };
         assert_equivalent(&sources);
         count += 1;
     }
-    assert_eq!(count, 16_384);
+    assert_eq!(count, 65_536);
+}
+
+#[test]
+fn print_screens_switch_and_windows_option_move_no_chord() {
+    let mut noise = Noise(0x5EED_C0FF_EE00_0002);
+    let states: Vec<ShortcutSources> = [fixture(true), fixture(false)]
+        .into_iter()
+        .chain((0..2_000).map(|_| generated(&mut noise)))
+        .collect();
+    let chords: Vec<HotkeyChord> = POOL.into_iter().chain([NOBODYS, HotkeyChord::DEFAULT]).collect();
+    for sources in &states {
+        let owners = [PrintScreenOwner::Windows, PrintScreenOwner::Free];
+        for (print_screen, print_screen_owner) in [false, true].into_iter().flat_map(|on| owners.map(|owner| (on, owner))) {
+            let switched = ShortcutSources { print_screen, print_screen_owner, ..sources.clone() };
+            assert_eq!(registrable(&switched), registrable(sources), "{switched:?}");
+            for (chord, gate) in chords.iter().flat_map(|chord| [Gate::Live, Gate::Bound].map(|gate| (*chord, gate))) {
+                assert_eq!(holder_of(&switched, chord, gate), holder_of(sources, chord, gate), "{chord} in {switched:?}");
+            }
+        }
+    }
+    let on = print_screen_entry(&fixture(true));
+    assert!(on.live && on.inactive.is_none(), "on, and free");
+    let held = print_screen_entry(&ShortcutSources { print_screen_owner: PrintScreenOwner::Windows, ..fixture(true) });
+    assert_eq!((held.live, held.inactive), (false, Some(super::status::Inactive::HeldByWindows)));
 }
 
 #[test]
@@ -211,63 +250,6 @@ fn generated_states_with_many_hives_and_routines_agree_with_the_old_lookups() {
     let mut noise = Noise(0x5EED_C0FF_EE00_0001);
     for _ in 0..20_000 {
         assert_equivalent(&generated(&mut noise));
-    }
-}
-
-/// The global table's row for `target`. No arm is a wildcard, so a new
-/// target does not compile until it is given a row.
-fn row_of(target: &HotkeyTarget) -> GlobalShortcut {
-    match target {
-        HotkeyTarget::Start => GlobalShortcut::Start,
-        HotkeyTarget::PutBack => GlobalShortcut::PutBack,
-        HotkeyTarget::Quiet => GlobalShortcut::Quiet,
-        HotkeyTarget::Tray => GlobalShortcut::Tray,
-        HotkeyTarget::Measure => GlobalShortcut::Measure,
-        HotkeyTarget::Pick => GlobalShortcut::Pick,
-        HotkeyTarget::Hive(_) => GlobalShortcut::Hive,
-        HotkeyTarget::Routine(_) => GlobalShortcut::Routine,
-    }
-}
-
-fn every_target() -> [HotkeyTarget; 8] {
-    [
-        HotkeyTarget::Start,
-        HotkeyTarget::PutBack,
-        HotkeyTarget::Quiet,
-        HotkeyTarget::Tray,
-        HotkeyTarget::Measure,
-        HotkeyTarget::Pick,
-        HotkeyTarget::Hive("work".to_owned()),
-        HotkeyTarget::Routine("morning".to_owned()),
-    ]
-}
-
-#[test]
-fn every_hotkey_target_has_one_global_row_and_every_row_a_target() {
-    for target in every_target() {
-        let rows = GLOBALS.iter().filter(|row| row.shortcut == row_of(&target)).count();
-        assert_eq!(rows, 1, "{target:?}");
-    }
-    for row in &GLOBALS {
-        assert!(every_target().iter().any(|target| row_of(target) == row.shortcut), "{} has no target", row.def.id);
-    }
-    let order: Vec<GlobalShortcut> = every_target().iter().map(row_of).collect();
-    let rows: Vec<GlobalShortcut> = GLOBALS.iter().map(|row| row.shortcut).collect();
-    assert_eq!(order, rows, "the entries come out in the table's order");
-}
-
-#[test]
-fn each_global_rows_file_is_the_one_its_chord_is_committed_to() {
-    for target in every_target() {
-        let row = GLOBALS.iter().find(|row| row.shortcut == row_of(&target)).expect("every target has a row");
-        let Binding::Rebindable(rebindable) = row.def.binding else {
-            panic!("{} is rebindable", row.def.id);
-        };
-        let file = match rebindable.file {
-            KeyFile::Hexway => SettingsFile::Hexway,
-            KeyFile::Hexpick => SettingsFile::Hexpick,
-        };
-        assert_eq!(file, file_of(&target), "{}", row.def.id);
     }
 }
 

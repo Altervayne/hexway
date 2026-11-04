@@ -70,6 +70,9 @@ pub use hexpick::{
     hexpick_history_path, hexpick_settings_paths, load_hexpick_settings, load_history, read_hexpick_settings,
     save_hexpick_snapshot, save_history,
 };
+pub use hexsnap::{hexsnap_settings_paths, read_print_screen_switch};
+#[cfg(test)]
+pub use hexsnap::{HexsnapKey, HexsnapSettings};
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
     LONGEST_HIVE_NAME, PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
@@ -90,6 +93,7 @@ pub use images::{
     default_images_folder, image_file, image_names_in, image_reference, image_reference_text,
     store_image,
 };
+pub(crate) use images::write_once;
 use paths::hexway_folder;
 pub use paths::{default_config_path, default_settings_paths};
 pub use settings_reload::settings_changed_on_disk;

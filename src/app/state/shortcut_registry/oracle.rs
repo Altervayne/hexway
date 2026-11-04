@@ -1,14 +1,16 @@
 //! The registry's reference, spelled out by hand over the same sources: the
-//! hotkeys registration asks for, in order and behind the two gates; the
-//! hotkey a chord being recorded clashes with, gates ignored; and the row a
-//! hotkey heard while recording is for. The tests hold the table-driven
-//! lookups to these, case by case.
+//! hotkeys registration asks for, in order and behind the two gates, and
+//! whether it asks for Print Screen, which follows Pick; the hotkey a chord
+//! being recorded clashes with, gates ignored; and the row a hotkey heard
+//! while recording is for. The tests hold the table-driven lookups to these,
+//! case by case.
 
 // -- Crate Imports --
 use super::entries::ShortcutSources;
 use crate::app::state::hive_hotkeys::tray_chord;
 use crate::app::state::hive_state::HotkeyUse;
 use crate::config::{HotkeyChord, HotkeySetting};
+use crate::platform::PrintScreenOwner;
 use crate::ui::HotkeyTarget;
 
 /// The put-back and hive hotkeys the settings ask for.
@@ -29,6 +31,7 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
     if let Some(chord) = sources.pick_registered {
         wanted.push((HotkeyUse::Pick, chord));
     }
+    // Print Screen comes here, as `wants_print_screen` says: no chord.
     for (id, hotkey) in &sources.hives {
         if let HotkeySetting::Chord(chord) = *hotkey {
             wanted.push((HotkeyUse::Hive((*id).to_owned()), chord));
@@ -40,6 +43,12 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
         }
     }
     wanted
+}
+
+/// Whether registration asks for Print Screen: Hexsnap's switch is on and
+/// Windows' option does not give the key to its screen capture.
+pub(super) fn wants_print_screen(sources: &ShortcutSources) -> bool {
+    sources.print_screen && sources.print_screen_owner == PrintScreenOwner::Free
 }
 
 /// The chord one of Hexway's own six hotkeys holds now.

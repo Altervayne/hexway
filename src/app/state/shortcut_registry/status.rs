@@ -18,6 +18,8 @@ pub(in crate::app::state) enum Inactive {
     TrayNotHeld,
     /// The routine cannot run.
     NotUsable,
+    /// Windows' own screen capture holds Print Screen.
+    HeldByWindows,
 }
 
 /// Why a chord asked for could not be registered.
@@ -34,6 +36,7 @@ pub(in crate::app::state) enum Refusal {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing shows a shortcut's status yet"))]
 pub(in crate::app::state) enum ShortcutStatus {
+    /// No chord is set, or the switch is off.
     Unbound,
     Inactive(Inactive),
     Active,

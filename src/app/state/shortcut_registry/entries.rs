@@ -3,13 +3,15 @@
 //! table's order. Each carries the chord its setting holds and the chord
 //! registration asks for, which differ where a gate holds a bound chord back:
 //! the tray's while Hexway does not hold the tray, a routine's while it
-//! cannot run.
+//! cannot run. Print Screen's switch binds no chord and has no entry here
+//! (`switch`).
 
 // -- Crate Imports --
 use super::status::Inactive;
 use crate::app::state::hive_hotkeys::tray_chord;
 use crate::app::state::hive_state::HotkeyUse;
 use crate::config::{EffectiveSettings, HexpickSettings, HotkeyChord, HotkeySetting, SettingsStore};
+use crate::platform::PrintScreenOwner;
 use crate::shortcuts::{GLOBALS, GlobalShortcut};
 use crate::ui::HotkeyTarget;
 
@@ -29,19 +31,24 @@ pub(in crate::app::state) struct ShortcutSources<'state> {
     /// being recorded is checked against.
     pub(in crate::app::state) measure_stored: HotkeySetting,
     pub(in crate::app::state) pick_stored: HotkeySetting,
+    /// Hexsnap's Print Screen switch, and who Windows' option gives the key.
+    pub(in crate::app::state) print_screen: bool,
+    pub(in crate::app::state) print_screen_owner: PrintScreenOwner,
     /// Each hive's id and chord, in store order.
     pub(in crate::app::state) hives: Vec<(&'state str, HotkeySetting)>,
     pub(in crate::app::state) routines: Vec<RoutineSource<'state>>,
 }
 
 /// What registration reads beyond the settings files: whether Hexway holds
-/// the tray, and Hexspan's and Hexpick's chords as the screen tools last read
-/// them.
+/// the tray, Hexspan's and Hexpick's chords as the screen tools last read
+/// them, and Print Screen's switch and Windows' option as last read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app::state) struct LiveFacts {
     pub(in crate::app::state) tray_held: bool,
     pub(in crate::app::state) measure: Option<HotkeyChord>,
     pub(in crate::app::state) pick: Option<HotkeyChord>,
+    pub(in crate::app::state) print_screen: bool,
+    pub(in crate::app::state) print_screen_owner: PrintScreenOwner,
 }
 
 impl<'state> ShortcutSources<'state> {
@@ -63,6 +70,8 @@ impl<'state> ShortcutSources<'state> {
             pick_registered: live.pick,
             measure_stored: hexpick.ruler.hotkey,
             pick_stored: hexpick.picker.hotkey,
+            print_screen: live.print_screen,
+            print_screen_owner: live.print_screen_owner,
             hives: store.hives().iter().map(|hive| (hive.id.as_str(), hive.hotkey)).collect(),
             routines: store
                 .start()
@@ -112,6 +121,8 @@ pub(in crate::app::state) fn entries(sources: &ShortcutSources) -> Vec<ShortcutE
                 entries.push(tool(HotkeyTarget::Measure, sources.measure_stored, sources.measure_registered));
             }
             GlobalShortcut::Pick => entries.push(tool(HotkeyTarget::Pick, sources.pick_stored, sources.pick_registered)),
+            // Print Screen alone is no chord: it neither holds nor takes one.
+            GlobalShortcut::Snap => {}
             GlobalShortcut::Hive => entries.extend(
                 sources.hives.iter().map(|(id, hotkey)| plain(HotkeyTarget::Hive((*id).to_owned()), *hotkey)),
             ),

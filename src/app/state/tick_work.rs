@@ -122,7 +122,10 @@ impl AppState {
                 self.on_status_deactivated();
             }
             SystemEvent::BarActivatedUnasked => self.focus_back_to_app(),
-            SystemEvent::HotkeyPressed => self.on_numbered_hotkeys(),
+            SystemEvent::HotkeyPressed => {
+                self.on_numbered_hotkeys();
+                self.on_print_screen_key();
+            }
             SystemEvent::DragHovered => self.on_drag_hovered(),
             SystemEvent::SettingsRequested => self.open_settings(SettingsOpening::Requested),
             SystemEvent::SettingsActivationChanged => self.on_settings_activation_changed(),
@@ -148,6 +151,7 @@ impl AppState {
             SystemEvent::WinChordPressed => self.on_win_chords(),
             SystemEvent::WinKeyHookBack => self.on_win_key_hook_back(),
             SystemEvent::WinKeyHookGone => self.on_win_key_hook_gone(),
+            SystemEvent::PrintScreenOptionChanged => self.sync_print_screen_key(),
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }

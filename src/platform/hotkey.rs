@@ -279,8 +279,24 @@ impl StandardError for HotkeyError {}
 
 #[cfg(test)]
 mod tests {
-    use super::{MOST_NUMBERED_HOTKEYS, numbered_hotkey, virtual_key};
+    use super::{
+        ESCAPE_HOTKEY_ID, MOST_NUMBERED_HOTKEYS, NUMBERED_HOTKEY_BASE, PROBE_HOTKEY_ID, START_HOTKEY_ID,
+        numbered_hotkey, virtual_key,
+    };
     use crate::config::HotkeyKey;
+    use crate::platform::print_screen::PRINT_SCREEN_HOTKEY_ID;
+    use crate::platform::win_key::WIN_KEY_MASK_HOTKEY_ID;
+
+    #[test]
+    fn the_fixed_ids_are_distinct_and_below_the_numbered_ones() {
+        let fixed = [START_HOTKEY_ID, PROBE_HOTKEY_ID, ESCAPE_HOTKEY_ID, WIN_KEY_MASK_HOTKEY_ID, PRINT_SCREEN_HOTKEY_ID];
+        for (index, id) in fixed.iter().enumerate() {
+            assert!(!fixed[index + 1..].contains(id), "the id {id} is used twice");
+            assert!(*id > 0 && *id < NUMBERED_HOTKEY_BASE, "the id {id} is outside the fixed range");
+            assert_eq!(numbered_hotkey(*id as usize), None, "the id {id} reads as a numbered hotkey");
+        }
+        assert_eq!(NUMBERED_HOTKEY_BASE, 0x100);
+    }
 
     #[test]
     fn each_key_maps_to_its_virtual_key() {

@@ -31,6 +31,8 @@ pub const KEYS_NOT_KEPT: TextKey = TextKey::new("settings.reason.keys_not_kept")
 pub const NOTHING_TO_MOVE: TextKey = TextKey::new("settings.reason.nothing_to_move");
 pub const TRAY_BESIDE: TextKey = TextKey::new("settings.reason.tray_beside");
 pub const HIVE_HOTKEYS_EMPTY: TextKey = TextKey::new("settings.reason.hive_hotkeys_empty");
+#[expect(dead_code, reason = "nothing shows Hexsnap's Print Screen switch yet")]
+pub const PRINT_SCREEN_WINDOWS: TextKey = TextKey::new("settings.reason.print_screen_windows");
 
 // The headings of the cards the pages gained.
 pub const GROUP_READY: TextKey = TextKey::new("settings.group.ready");

@@ -1,10 +1,11 @@
-//! Every hotkey kept in step with the settings at once: Start's, put back's
-//! and each hive's. Each registration no longer wanted is let go before any
-//! new one is made, so a chord moving from one of Hexway's hotkeys to another
-//! is free when its new holder asks for it. At startup a chord can still be
-//! held for a moment by a Hexway that is ending itself, so what could not be
-//! registered is tried again 1 s and 3 s later, quietly, and said only when
-//! the last try fails too.
+//! Every hotkey kept in step with the settings at once: Start's, put back's,
+//! each hive's and Print Screen's. Each registration no longer wanted is let
+//! go before any new one is made, so a chord moving from one of Hexway's
+//! hotkeys to another is free when its new holder asks for it. At startup a
+//! chord can still be held for a moment by a Hexway that is ending itself, so
+//! what could not be registered is tried again 1 s and 3 s later, quietly,
+//! and said only when the last try fails too. Print Screen keeps out of those
+//! tries: another app holding it is said at once.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -171,6 +172,7 @@ impl AppState {
         }
         self.sync_start_hotkey(released_start);
         self.sync_hive_hotkeys();
+        self.sync_print_screen_key();
         // The exclusion list the settings resolve to feeds the hook too.
         self.sync_win_key_hook();
     }

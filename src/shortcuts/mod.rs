@@ -1,7 +1,8 @@
 //! Every shortcut Hexway and its modules answer, as static tables, pure std
 //! over the settings types: no window, no drawing, no state. The global
 //! table (`globals`) holds the chords registered with Windows in the order
-//! that settles a clash; the tool table (`tools`) holds the keys the screen
+//! that settles a clash, and the Print Screen switch among them; the tool
+//! table (`tools`) holds the keys the screen
 //! tools hear while open. What a shortcut holds now, and whether it is
 //! registered, is the application's to resolve from these.
 

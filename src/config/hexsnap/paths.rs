@@ -16,7 +16,6 @@ const STATE_FILE_NAME: &str = "state.ini";
 
 /// `%APPDATA%\Hexsnap\settings.ini`, with its save points in
 /// `%LOCALAPPDATA%\Hexsnap\backups`. `None` when `%APPDATA%` is unset.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app reads Hexsnap's files yet"))]
 pub fn hexsnap_settings_paths() -> Option<SettingsPaths> {
     Some(SettingsPaths {
         settings_file: product_folder("APPDATA", HEXSNAP_FOLDER)?.join(SETTINGS_FILE_NAME),
