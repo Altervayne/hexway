@@ -7,16 +7,16 @@
 
 // Submodules.
 mod favourites;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app reads or writes the pick history yet"))]
 mod history;
 mod keys;
 mod paths;
 mod store;
 mod tokens;
 
-pub use keys::RulerSettings;
-pub use paths::hexpick_settings_paths;
-pub use tokens::{RulerMode, RulerUnit};
+pub use history::{HistoryChange, HistoryNotSaved, save_history};
+pub use keys::HexpickSettings;
+pub use paths::{hexpick_history_path, hexpick_settings_paths};
+pub use tokens::{CopyFormat, RulerMode, RulerUnit};
 
 // -- Crate Imports --
 use store::HexpickStore;
@@ -55,11 +55,11 @@ pub fn load_hexpick_settings(paths: Option<&SettingsPaths>) -> (HexpickStore, Op
     }
 }
 
-/// The ruler's keys in Hexpick's `settings.ini` at `paths`, read and never
-/// written: the defaults where the file is absent or cannot be read, and
-/// each faulty value reported as a load reports it.
-pub fn read_ruler_settings(paths: Option<&SettingsPaths>) -> RulerSettings {
-    load_hexpick_settings(paths).0.settings().ruler
+/// The picker's and the ruler's keys in Hexpick's `settings.ini` at `paths`,
+/// read and never written: the defaults where the file is absent or cannot
+/// be read, and each faulty value reported as a load reports it.
+pub fn read_hexpick_settings(paths: Option<&SettingsPaths>) -> HexpickSettings {
+    *load_hexpick_settings(paths).0.settings()
 }
 
 // #########
@@ -68,8 +68,7 @@ pub fn read_ruler_settings(paths: Option<&SettingsPaths>) -> RulerSettings {
 
 #[cfg(test)]
 mod tests {
-    use super::keys::HexpickSettings;
-    use super::{RulerMode, RulerSettings, RulerUnit, load_hexpick_settings, read_ruler_settings};
+    use super::{CopyFormat, HexpickSettings, RulerMode, RulerUnit, load_hexpick_settings, read_hexpick_settings};
     use crate::config::scratch::ScratchDirectory;
     use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting};
     use crate::config::settings::{SettingsPaths, StoreSource};
@@ -104,21 +103,27 @@ mod tests {
     }
 
     #[test]
-    fn the_ruler_reads_its_keys_or_its_defaults_and_writes_nothing() {
+    fn the_tools_read_their_keys_or_their_defaults_and_write_nothing() {
         let scratch = ScratchDirectory::new("hexpick_ruler");
         let paths = paths(&scratch);
-        let defaults: RulerSettings = HexpickSettings::default().ruler;
-        assert_eq!(read_ruler_settings(Some(&paths)), defaults, "no file: the defaults");
-        assert_eq!(read_ruler_settings(None), defaults, "no folder to read");
+        let defaults = HexpickSettings::default();
+        assert_eq!(read_hexpick_settings(Some(&paths)), defaults, "no file: the defaults");
+        assert_eq!(read_hexpick_settings(None), defaults, "no folder to read");
         std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
-        let text = "[hexpick]\nschema = 1\n[ruler]\nmode = box\nunit = dip\nsnap = off\nhotkey = alt+shift+m\n";
+        let text = "[hexpick]\nschema = 1\n[ruler]\nmode = box\nunit = dip\nsnap = off\nhotkey = alt+shift+m\n\
+                    [picker]\ncopy_format = hsl\nzoom = 12\nsample_size = 3\nhotkey = ctrl+shift+p\n";
         std::fs::write(&paths.settings_file, text).unwrap();
-        let ruler = read_ruler_settings(Some(&paths));
+        let read = read_hexpick_settings(Some(&paths));
+        let ruler = read.ruler;
         assert_eq!((ruler.mode, ruler.unit, ruler.snap), (RulerMode::Box, RulerUnit::Dip, false));
         let chord = HotkeyChord { control: false, alt: true, shift: true, key: HotkeyKey::Letter(b'M') };
         assert_eq!(ruler.hotkey, HotkeySetting::Chord(chord));
+        let picker = read.picker;
+        assert_eq!((picker.copy_format, picker.zoom, picker.sample_size), (CopyFormat::Hsl, 12, 3));
+        let chord = HotkeyChord { control: true, alt: false, shift: true, key: HotkeyKey::Letter(b'P') };
+        assert_eq!(picker.hotkey, HotkeySetting::Chord(chord));
         assert_eq!(std::fs::read_to_string(&paths.settings_file).unwrap(), text, "read, never written");
         std::fs::write(&paths.settings_file, [0xFF, 0xFE, 0x00, 0x00]).unwrap();
-        assert_eq!(read_ruler_settings(Some(&paths)), defaults, "unreadable: the defaults");
+        assert_eq!(read_hexpick_settings(Some(&paths)), defaults, "unreadable: the defaults");
     }
 }

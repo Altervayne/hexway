@@ -98,9 +98,12 @@ mod worker_wakeup;
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::PopOutRefusal;
-pub use fullscreen::{follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen};
+pub use fullscreen::{
+    exclusive_fullscreen_front_cached, follow_fullscreen, foreground_covers_any_screen, refresh_exclusive_front,
+    set_marked_fullscreen,
+};
 pub use window_region::{cursor_position, mouse_button_held, set_cursor_position};
-pub use capture::{GrabFailure, flush_composition, grab_screen};
+pub use capture::{GrabFailure, flush_composition, grab_screen, hdr_screens};
 pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
@@ -204,7 +207,7 @@ pub use taskbar::{hide_windows_taskbars, machine_guid, own_process, process_runs
 pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use time_zone::WindowsZones;
-pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, press_thumb_button};
+pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button};
 pub(crate) use tray::{
     TRAY_THREAD_NAMES, explorer_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };

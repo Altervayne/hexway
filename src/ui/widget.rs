@@ -86,6 +86,9 @@ pub enum QuickAction {
     /// Freeze the screens and measure on them with Hexspan, or close it
     /// while it is open.
     Measure,
+    /// Freeze the screens and pick a colour from them with Hexpick, or close
+    /// it while it is open.
+    PickColour,
     /// Sign out, restart, or shut down: each confirmed first.
     SignOut,
     Restart,

@@ -144,7 +144,7 @@ impl SpanTool {
                 }
                 SpanAction::Redraw
             }
-            Intent::Nothing | Intent::Close(_) => SpanAction::Nothing,
+            Intent::Nothing | Intent::Press { .. } | Intent::Close(_) => SpanAction::Nothing,
         }
     }
 

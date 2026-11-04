@@ -1,0 +1,329 @@
+//! The pick history's writer: a thread that adds picks to `history.ini` off
+//! the UI thread, where a slow or redirected drive can block. A burst of
+//! picks is debounced into one write: the writer saves once 500 ms pass with
+//! no newer pick, or 2 s after the first unsaved one. The file's writer lock
+//! refuses at once when another program holds it, so a save that finds it
+//! held waits a moment and tries again, a few times. A save that is still
+//! refused is told to the UI thread, which says so, and dropped; picks in
+//! hand are always saved before the thread ends. Nothing here reads a
+//! personal path into a message.
+
+// -- Std Imports --
+use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::request_worker::OutcomeQueue;
+use super::workers::WorkerSpawnError;
+use crate::config::{HexColour, HistoryChange, HistoryNotSaved, save_history};
+
+/// How the writer waits: for a quiet spell before it saves, at most this long
+/// after the first unsaved pick, and between and among its attempts when the
+/// file's lock is held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Timing {
+    pub(super) quiet: Duration,
+    pub(super) longest: Duration,
+    pub(super) pause: Duration,
+    pub(super) attempts: u32,
+}
+
+impl Timing {
+    pub(super) const STANDARD: Timing = Timing {
+        quiet: Duration::from_millis(500),
+        longest: Duration::from_secs(2),
+        pause: Duration::from_millis(50),
+        attempts: 5,
+    };
+}
+
+/// A pick to add, with the size the history is kept to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Pick {
+    colour: HexColour,
+    size: u32,
+}
+
+enum Command {
+    Pick(Pick),
+    Stop,
+}
+
+/// The running writer. Dropping it stops it, which saves the picks in hand,
+/// and joins the thread.
+pub(in crate::app) struct HistoryWriter {
+    commands: Sender<Command>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl HistoryWriter {
+    /// Start the writer for the history at `path`. A save that stays
+    /// refused is queued to `refused` and announced through `notify`.
+    pub(in crate::app) fn spawn(
+        path: PathBuf,
+        refused: OutcomeQueue<HistoryNotSaved>,
+        notify: impl Fn() + Send + 'static,
+    ) -> Result<HistoryWriter, WorkerSpawnError> {
+        HistoryWriter::spawn_timed(path, Timing::STANDARD, refused, notify)
+    }
+
+    pub(super) fn spawn_timed(
+        path: PathBuf,
+        timing: Timing,
+        refused: OutcomeQueue<HistoryNotSaved>,
+        notify: impl Fn() + Send + 'static,
+    ) -> Result<HistoryWriter, WorkerSpawnError> {
+        let (commands, receiver) = channel::<Command>();
+        let thread = thread::Builder::new()
+            .name("history-writer".to_owned())
+            .spawn(move || write_until_stopped(&receiver, &path, timing, &refused, &notify))
+            .map_err(|error| WorkerSpawnError::ThreadCreationFailed {
+                worker_name: "history-writer".to_owned(),
+                reason: error.to_string(),
+            })?;
+        Ok(HistoryWriter { commands, thread: Some(thread) })
+    }
+
+    /// Add `colour` to the history, kept to `size` colours. Returns false
+    /// when the writer has stopped.
+    pub(in crate::app) fn pick(&self, colour: HexColour, size: u32) -> bool {
+        self.commands.send(Command::Pick(Pick { colour, size })).is_ok()
+    }
+}
+
+impl Drop for HistoryWriter {
+    fn drop(&mut self) {
+        let _ = self.commands.send(Command::Stop);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// Serve picks until told to stop: wait for one, gather the burst it starts,
+/// save it, say when that was refused.
+fn write_until_stopped(
+    commands: &Receiver<Command>,
+    path: &Path,
+    timing: Timing,
+    refused: &OutcomeQueue<HistoryNotSaved>,
+    notify: &dyn Fn(),
+) {
+    loop {
+        let first = match commands.recv() {
+            Ok(Command::Pick(pick)) => pick,
+            Ok(Command::Stop) | Err(_) => return,
+        };
+        let (burst, stopped) = gather_burst(commands, first, timing);
+        if let Err(not_saved) = save_burst(path, &burst, timing) {
+            eprintln!("hexway: {not_saved}");
+            refused.lock().unwrap_or_else(PoisonError::into_inner).push(not_saved);
+            notify();
+        }
+        if stopped {
+            return;
+        }
+    }
+}
+
+/// `first` and every pick that follows before a quiet spell of `timing.quiet`
+/// or `timing.longest` since `first`, oldest first, and whether a stop came.
+fn gather_burst(commands: &Receiver<Command>, first: Pick, timing: Timing) -> (Vec<Pick>, bool) {
+    let started = Instant::now();
+    let mut burst = vec![first];
+    loop {
+        let left = timing.longest.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            return (burst, false);
+        }
+        match commands.recv_timeout(timing.quiet.min(left)) {
+            Ok(Command::Pick(pick)) => burst.push(pick),
+            Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return (burst, true),
+            Err(RecvTimeoutError::Timeout) => return (burst, false),
+        }
+    }
+}
+
+/// Write `burst` to the history at `path` in one save, trying again while the
+/// file's lock is held, up to `timing.attempts` times. The history is kept to
+/// the newest pick's size; a size of 0 keeps none, so nothing is written.
+fn save_burst(path: &Path, burst: &[Pick], timing: Timing) -> Result<(), HistoryNotSaved> {
+    let Some(newest) = burst.last() else {
+        return Ok(());
+    };
+    if newest.size == 0 {
+        return Ok(());
+    }
+    let change = HistoryChange::Picked(burst.iter().map(|pick| pick.colour).collect());
+    let mut attempt = 1;
+    loop {
+        match save_history(path, &change, newest.size) {
+            Ok(_) => return Ok(()),
+            Err(not_saved) if not_saved.is_busy() && attempt < timing.attempts => {
+                attempt += 1;
+                thread::sleep(timing.pause);
+            }
+            Err(not_saved) => return Err(not_saved),
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{Command, HistoryWriter, Pick, Timing, gather_burst, save_burst};
+    use crate::app::request_worker::outcome_queue;
+    use crate::config::HexColour;
+    use crate::config::scratch::ScratchDirectory;
+    use std::fs::OpenOptions;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, mpsc};
+    use std::time::Duration;
+
+    const QUICK: Timing = Timing {
+        quiet: Duration::from_millis(60),
+        longest: Duration::from_millis(400),
+        pause: Duration::from_millis(30),
+        attempts: 6,
+    };
+
+    /// A throwaway folder, removed on drop, with a history file's path in it.
+    struct Scratch(ScratchDirectory);
+
+    impl Scratch {
+        fn new(name: &str) -> Scratch {
+            Scratch(ScratchDirectory::new(&format!("history_writer_{name}")))
+        }
+
+        fn history(&self) -> PathBuf {
+            self.0.path.join("history.ini")
+        }
+    }
+
+    fn pick(text: &str, size: u32) -> Pick {
+        Pick { colour: HexColour::parse(text).expect("a fixture colour"), size }
+    }
+
+    /// The writer lock of `history` held, as another program holding it would.
+    fn hold_lock(history: &Path) -> std::fs::File {
+        let mut name = history.as_os_str().to_owned();
+        name.push(".lock");
+        OpenOptions::new().write(true).create(true).truncate(false).share_mode(0).open(name).expect("the lock opens")
+    }
+
+    fn colours_in(history: &Path) -> String {
+        std::fs::read_to_string(history).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_burst_of_picks_is_gathered_into_one_batch_and_a_quiet_spell_ends_it() {
+        let (sender, receiver) = mpsc::channel();
+        for text in ["#222222", "#333333"] {
+            sender.send(Command::Pick(pick(text, 50))).unwrap();
+        }
+        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK);
+        assert_eq!(burst.len(), 3, "the first and the two that followed at once");
+        assert!(!stopped, "a quiet spell, not a stop");
+        sender.send(Command::Stop).unwrap();
+        let (last, stopped) = gather_burst(&receiver, pick("#444444", 50), QUICK);
+        assert_eq!((last.len(), stopped), (1, true), "a stop ends the burst at once");
+    }
+
+    #[test]
+    fn a_steady_stream_is_cut_after_the_longest_wait() {
+        let (sender, receiver) = mpsc::channel();
+        let feeder = std::thread::spawn(move || {
+            for _ in 0..40 {
+                if sender.send(Command::Pick(pick("#555555", 50))).is_err() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let started = std::time::Instant::now();
+        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK);
+        assert!(!stopped && burst.len() > 1);
+        assert!(started.elapsed() < Duration::from_millis(900), "cut at the longest wait, not carried on for the whole stream");
+        drop(receiver);
+        feeder.join().unwrap();
+    }
+
+    #[test]
+    fn a_save_waits_for_a_lock_that_comes_free_and_says_so_when_it_does_not() {
+        let scratch = Scratch::new("lock");
+        let history = scratch.history();
+        let held = hold_lock(&history);
+        let releaser = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(40));
+            drop(held);
+        });
+        let burst = [pick("#111111", 50), pick("#222222", 50)];
+        save_burst(&history, &burst, QUICK).expect("saved once the lock came free");
+        releaser.join().unwrap();
+        assert!(colours_in(&history).contains("#222222, #111111"), "newest first: {}", colours_in(&history));
+
+        let stuck = hold_lock(&history);
+        let refused = save_burst(&history, &[pick("#999999", 50)], QUICK).expect_err("the lock stays held");
+        assert!(refused.is_busy());
+        assert!(!colours_in(&history).contains("#999999"), "nothing was written");
+        drop(stuck);
+    }
+
+    #[test]
+    fn a_history_of_size_zero_writes_nothing() {
+        let scratch = Scratch::new("zero");
+        save_burst(&scratch.history(), &[pick("#111111", 0)], QUICK).expect("nothing to save");
+        assert!(!scratch.history().exists());
+    }
+
+    #[test]
+    fn the_writer_saves_a_burst_once_and_what_is_in_hand_when_it_stops() {
+        let scratch = Scratch::new("writer");
+        let announced = Arc::new(AtomicU32::new(0));
+        let refused = outcome_queue();
+        let writer = {
+            let announced = Arc::clone(&announced);
+            HistoryWriter::spawn_timed(scratch.history(), QUICK, Arc::clone(&refused), move || {
+                announced.fetch_add(1, Ordering::SeqCst);
+            })
+            .expect("spawned")
+        };
+        for text in ["#111111", "#222222", "#333333"] {
+            assert!(writer.pick(HexColour::parse(text).unwrap(), 50));
+        }
+        drop(writer);
+        assert!(colours_in(&scratch.history()).contains("#333333, #222222, #111111"));
+        assert_eq!(announced.load(Ordering::SeqCst), 0, "no refusal to announce");
+        assert!(refused.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_refused_save_is_queued_and_announced() {
+        let scratch = Scratch::new("refused");
+        let stuck = hold_lock(&scratch.history());
+        let announced = Arc::new(AtomicU32::new(0));
+        let refused = outcome_queue();
+        let writer = {
+            let announced = Arc::clone(&announced);
+            HistoryWriter::spawn_timed(scratch.history(), QUICK, Arc::clone(&refused), move || {
+                announced.fetch_add(1, Ordering::SeqCst);
+            })
+            .expect("spawned")
+        };
+        assert!(writer.pick(HexColour::parse("#123456").unwrap(), 50));
+        drop(writer);
+        drop(stuck);
+        assert_eq!(announced.load(Ordering::SeqCst), 1);
+        let queued = refused.lock().unwrap();
+        assert_eq!(queued.len(), 1);
+        assert!(queued[0].is_busy());
+    }
+}

@@ -6,12 +6,12 @@ use std::path::PathBuf;
 
 /// A uniquely named scratch directory. Tests run in parallel in one process, so
 /// the name carries both the process id and the test name.
-pub(super) struct ScratchDirectory {
-    pub(super) path: PathBuf,
+pub(crate) struct ScratchDirectory {
+    pub(crate) path: PathBuf,
 }
 
 impl ScratchDirectory {
-    pub(super) fn new(test_name: &str) -> ScratchDirectory {
+    pub(crate) fn new(test_name: &str) -> ScratchDirectory {
         let path = std::env::temp_dir().join(format!(
             "hexway-config-test-{}-{test_name}",
             std::process::id()
@@ -21,7 +21,7 @@ impl ScratchDirectory {
         ScratchDirectory { path }
     }
 
-    pub(super) fn write(&self, file_name: &str, bytes: &[u8]) -> PathBuf {
+    pub(crate) fn write(&self, file_name: &str, bytes: &[u8]) -> PathBuf {
         let file_path = self.path.join(file_name);
         std::fs::write(&file_path, bytes).expect("scratch file is writable");
         file_path

@@ -1,0 +1,199 @@
+//! Hexpick's input and what a pick does. A click, Enter or Space picks the
+//! colour under the pointer: it is copied to the clipboard in the copy
+//! format, unless the setting keeps it off, handed to the history writer, and
+//! kept to be said on the run chip with its swatch (and the HDR line on an
+//! HDR screen) once the session ends. Shift+click picks and stays. R, or the
+//! bar's Refresh, freezes the screens again.
+
+// -- Std Imports --
+use std::sync::Arc;
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::active_tool::ActiveTool;
+use super::overlay::virtual_rect;
+use crate::app::history_writer::HistoryWriter;
+use crate::app::request_worker::take_outcomes;
+use crate::config::{HexColour, hexpick_history_path};
+use crate::platform::{Key, KeyEvent, SystemEvent, hdr_screens};
+use crate::screen_tools::{PickAction, Pixel, SessionInput, VirtualPoint};
+use crate::ui::copy::{HEXPICK_COPIED, HEXPICK_HDR, HEXPICK_PICKED, HISTORY_NOT_SAVED, Phrase};
+use crate::ui::{PickControl, colour_text};
+
+/// The last pick of a session, for the line the run chip says at its end.
+pub(super) struct KeptPick {
+    /// The colour in the copy format, as copied.
+    text: String,
+    colour: Pixel,
+    /// Whether it went to the clipboard.
+    copied: bool,
+    /// Whether the screen it was picked on shows HDR.
+    hdr: bool,
+}
+
+impl KeptPick {
+    /// What the chip says: the line, the swatch before it, and the note under
+    /// it: that the history was not saved when `refused`, else the HDR line
+    /// on an HDR screen.
+    fn lines(self, refused: bool) -> (Phrase, (u8, u8, u8), Option<Phrase>) {
+        let line = match self.copied {
+            true => Phrase::new(HEXPICK_COPIED).with("value", self.text),
+            false => Phrase::new(HEXPICK_PICKED).with("value", self.text),
+        };
+        let swatch = (self.colour.red, self.colour.green, self.colour.blue);
+        let note = match (refused, self.hdr) {
+            (true, _) => Some(Phrase::new(HISTORY_NOT_SAVED)),
+            (false, true) => Some(Phrase::new(HEXPICK_HDR)),
+            (false, false) => None,
+        };
+        (line, swatch, note)
+    }
+}
+
+impl AppState {
+    /// A key only Hexpick hears: Enter or Space picks, R freezes again.
+    pub(super) fn on_pick_key(&mut self, event: KeyEvent) {
+        match event {
+            KeyEvent::Pressed { key: Key::Enter, .. } | KeyEvent::Character(' ') => self.pick_under_pointer(),
+            KeyEvent::Character('r' | 'R') => self.request_refreeze(),
+            _ => {}
+        }
+    }
+
+    /// A click on Hexpick's bar's control.
+    pub(super) fn on_pick_control(&mut self, control: PickControl) {
+        match control {
+            PickControl::Refresh => self.request_refreeze(),
+            PickControl::Close => self.feed_session(SessionInput::CloseButton),
+        }
+    }
+
+    /// Enter or Space: pick the colour at the pointer now, and close.
+    fn pick_under_pointer(&mut self) {
+        let action = match self.screen_tool.session.as_ref().map(|session| &session.tool) {
+            Some(ActiveTool::Pick(tool)) => tool.pick_here(true),
+            _ => return,
+        };
+        if let PickAction::Picked { colour, at, close } = action {
+            self.commit_pick(colour, at, close);
+        }
+    }
+
+    /// A colour was picked at `at`: copy it, add it to the history, keep what
+    /// the chip will say, and end the session when `close`.
+    pub(super) fn commit_pick(&mut self, colour: Pixel, at: VirtualPoint, close: bool) {
+        let start = self.screen_tool.picker;
+        let text = colour_text(start.format, colour);
+        if start.copy_on_pick {
+            self.copy_to_clipboard(self.host.handle(), text.clone());
+        }
+        self.add_to_history(colour, start.history_size);
+        let hdr = self.screen_is_hdr(at);
+        if let Some(session) = self.screen_tool.session.as_mut() {
+            session.kept = Some(KeptPick { text, colour, copied: start.copy_on_pick, hdr });
+        }
+        if close {
+            self.feed_session(SessionInput::Finished);
+        }
+    }
+
+    /// Whether the screen at `at` is showing HDR. DXGI is asked once for the
+    /// session, at its first pick.
+    fn screen_is_hdr(&mut self, at: VirtualPoint) -> bool {
+        let Some(session) = self.screen_tool.session.as_mut() else {
+            return false;
+        };
+        let screens = session.hdr_screens.get_or_insert_with(|| hdr_screens().into_iter().map(virtual_rect).collect());
+        screens.iter().any(|screen| screen.contains(at))
+    }
+
+    /// Hand `colour` to the history writer, started with the first pick.
+    fn add_to_history(&mut self, colour: Pixel, size: u32) {
+        if size == 0 {
+            return;
+        }
+        let Some(path) = hexpick_history_path() else {
+            eprintln!("hexway: %LOCALAPPDATA% is unset; the colour history is not saved");
+            return;
+        };
+        if self.screen_tool.history.is_none() {
+            let poster = self.host.handle().worker_poster();
+            let notify = move || {
+                if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
+                    eprintln!("hexway: the history writer could not be heard: {error}");
+                }
+            };
+            let refusals = Arc::clone(&self.screen_tool.history_refusals);
+            match HistoryWriter::spawn(path, refusals, notify) {
+                Ok(writer) => self.screen_tool.history = Some(writer),
+                Err(error) => return eprintln!("hexway: {error}"),
+            }
+        }
+        let colour = HexColour { red: colour.red, green: colour.green, blue: colour.blue };
+        if !self.screen_tool.history.as_ref().is_some_and(|writer| writer.pick(colour, size)) {
+            eprintln!("hexway: the history writer stopped");
+            self.screen_tool.history = None;
+        }
+    }
+
+    /// Say the last pick on the run chip, with its swatch.
+    pub(super) fn say_kept_pick(&mut self, kept: KeptPick) {
+        let refused = !take_outcomes(&self.screen_tool.history_refusals).is_empty();
+        let (line, swatch, note) = kept.lines(refused);
+        self.say_colour_line(line, swatch, note);
+    }
+
+    /// Say it when the history writer could not save a pick. While a session
+    /// is open the refusal waits: the chip is hidden under the overlays, and
+    /// the session's end says it with the last pick's line.
+    pub(super) fn say_refused_history_saves(&mut self) {
+        if self.screen_tool.session.is_some() {
+            return;
+        }
+        if !take_outcomes(&self.screen_tool.history_refusals).is_empty() {
+            self.say_screen_tool_line(Phrase::new(HISTORY_NOT_SAVED));
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::KeptPick;
+    use crate::locale::Catalog;
+    use crate::screen_tools::Pixel;
+
+    fn kept(copied: bool, hdr: bool) -> KeptPick {
+        KeptPick { text: "#F28C28".to_owned(), colour: Pixel { red: 242, green: 140, blue: 40 }, copied, hdr }
+    }
+
+    #[test]
+    fn the_chip_says_what_was_copied_with_the_swatch_and_the_hdr_line_only_on_an_hdr_screen() {
+        let english = Catalog::english();
+        let (line, swatch, note) = kept(true, false).lines(false);
+        assert_eq!(line.render(english), "Copied #F28C28");
+        assert_eq!((swatch, note), ((242, 140, 40), None));
+        let (_, _, note) = kept(true, true).lines(false);
+        assert_eq!(note.map(|note| note.render(english)).as_deref(), Some("HDR screen: the value is the standard-range colour."));
+        let french = Catalog::bundled("fr").expect("bundled");
+        assert_eq!(kept(true, false).lines(false).0.render(french), "#F28C28 copi\u{e9}e", "the colour is code; the verb follows the language");
+    }
+
+    #[test]
+    fn a_pick_kept_off_the_clipboard_says_it_was_picked_not_copied() {
+        let (line, _, _) = kept(false, false).lines(false);
+        assert_eq!(line.render(Catalog::english()), "Picked #F28C28");
+    }
+
+    #[test]
+    fn a_refused_history_save_rides_under_the_pick_line_and_wins_the_note_over_hdr() {
+        let english = Catalog::english();
+        let (line, _, note) = kept(true, true).lines(true);
+        assert_eq!(line.render(english), "Copied #F28C28", "the pick is still said");
+        let said = note.map(|note| note.render(english));
+        assert_eq!(said.as_deref(), Some("The colour history could not be saved."));
+    }
+}

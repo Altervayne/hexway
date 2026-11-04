@@ -39,7 +39,7 @@ mod record_span;
 mod records;
 mod resolve;
 #[cfg(test)]
-mod scratch;
+pub(crate) mod scratch;
 mod screens;
 mod section_class;
 mod settings;
@@ -64,7 +64,10 @@ pub(crate) use decode::split_text_lines;
 pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
 pub use self::{docking::DockEdge, environment::expand_environment_variables, file_location::location_of};
-pub use hexpick::{RulerMode, RulerSettings, RulerUnit, hexpick_settings_paths, read_ruler_settings};
+pub use hexpick::{
+    CopyFormat, HexpickSettings, HistoryChange, HistoryNotSaved, RulerMode, RulerUnit, hexpick_history_path,
+    hexpick_settings_paths, read_hexpick_settings, save_history,
+};
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
     LONGEST_HIVE_NAME, PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
@@ -152,6 +155,7 @@ pub use status::{
     StatusIcons, WORLD_CLOCK_SLOTS, WorldClock, calendar_file_name, calendar_paths, hexway_folders,
 };
 pub use tray::{TrayIconRecord, TrayIdentity, TrayPlace, TraySlot, parse_guid, tray_default_operations, tray_move_operations, tray_record_for};
+pub(crate) use tray::{reads_as_version, versions_apart};
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub(crate) use trust::sha256_hex;
 pub use windows::{BarAlignment, PinRecord, PinStep, WindowButtons, WindowExpand, WindowGrouping, WindowScope};

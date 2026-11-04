@@ -87,6 +87,7 @@ lock = Verrouiller
 show_desktop = Bureau
 snip = Capture
 measure = Mesurer
+pick_colour = Pipette
 settings = Paramètres Windows
 hexway_config = config.ini
 hexway_settings = Paramètres Hexway
@@ -3236,6 +3237,13 @@ too_small = Un panneau à onglets ne peut pas être plus petit que ce que ses on
 empty_tab = Onglet vide. Glissez des vignettes ici en modifiant Démarrer.
 more_tabs = Autres onglets
 too_small_for = Trop petit pour l'onglet {tab}
+
+[hexpick]
+hint = Cliquez pour prélever. Flèches : un pixel. Échap pour annuler.
+copied = {value} copiée
+picked = {value} prélevée
+hdr = Écran HDR : la valeur est celle de la plage standard.
+history_not_saved = L'historique des couleurs n'a pas pu être enregistré.
 
 [hexspan]
 spacing = Écarts

@@ -27,6 +27,7 @@ mod render_context;
 mod shadow;
 mod shape;
 mod shape_cache;
+mod shape_clip;
 mod surface;
 mod text;
 #[cfg(test)]

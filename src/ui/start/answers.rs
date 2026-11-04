@@ -24,6 +24,7 @@ mod units_tests;
 
 // -- Crate Imports --
 use crate::locale::{Catalog, TemplateKey, TextKey};
+use crate::render::theme::Rgb8;
 use number_reading::{Parser, read_number_prefix, whole_number_value};
 
 pub use moment::AnswerSources;
@@ -138,7 +139,7 @@ fn colour_answer(query: &str) -> Option<Answer> {
         let (red, green, blue) = (channel(0)?, channel(2)?, channel(4)?);
         return Some(Answer {
             echo: query.to_ascii_uppercase(),
-            value: format!("rgb({red}, {green}, {blue})"),
+            value: Rgb8::new(red, green, blue).rgb_text(),
             swatch: Some((red, green, blue)),
         });
     }
@@ -156,7 +157,7 @@ fn colour_answer(query: &str) -> Option<Answer> {
     };
     Some(Answer {
         echo: query.to_owned(),
-        value: format!("#{red:02X}{green:02X}{blue:02X}"),
+        value: Rgb8::new(red, green, blue).hex_text(),
         swatch: Some((red, green, blue)),
     })
 }
@@ -220,6 +221,15 @@ mod tests {
         let catalog = Catalog::bundled("fr").expect("bundled");
         let echoed = answer("1.500 * 2", catalog).expect("an answer");
         assert_eq!(echoed.echo, "1,500 * 2 =");
+    }
+
+    #[test]
+    fn colour_answers_are_the_exact_texts_hexpick_copies() {
+        let orange = crate::render::theme::Rgb8::new(242, 140, 40);
+        assert_eq!(value("#F28C28"), Some(orange.rgb_text()));
+        assert_eq!(value("#f28c28"), Some(orange.rgb_text()), "either case in, one form out");
+        assert_eq!(value(&orange.rgb_text()), Some(orange.hex_text()));
+        assert_eq!(french("#F28C28"), Some(orange.rgb_text()), "code in every language");
     }
 
     #[test]

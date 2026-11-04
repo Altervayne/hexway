@@ -14,6 +14,10 @@ use crate::ui::copy::{JUMP_REMOVE, seconds_text};
 /// The chip's height, its width while a step runs, and the margin around it
 /// its elevation is drawn in.
 pub(super) const HEIGHT: f32 = 32.0;
+/// Its height while a line carries a note under it.
+pub(super) const NOTE_HEIGHT: f32 = 48.0;
+/// A colour line's swatch.
+pub(super) const SWATCH: f32 = 16.0;
 const RUNNING_WIDTH: f32 = 360.0;
 pub(super) const MARGIN: f32 = 8.0;
 /// The narrowest an end line makes it.
@@ -126,7 +130,15 @@ impl RunChip {
     /// wide: the chip and the margin around it.
     pub fn window_size(&self, measure: &MeasureContext<'_>, maximum_width: f32) -> (f32, f32) {
         let chip = self.chip_width(measure).min(maximum_width - MARGIN * 2.0);
-        (chip + MARGIN * 2.0, HEIGHT + MARGIN * 2.0)
+        (chip + MARGIN * 2.0, self.chip_height() + MARGIN * 2.0)
+    }
+
+    /// How tall the chip itself is: a line with a note under it takes two.
+    pub(super) fn chip_height(&self) -> f32 {
+        match self.view.as_ref().map(|view| &view.mode) {
+            Some(WordedMode::Ended { note: Some(_), .. }) => NOTE_HEIGHT,
+            _ => HEIGHT,
+        }
     }
 
     /// How wide the chip itself is.
@@ -143,11 +155,13 @@ impl RunChip {
                 let count_down = caption(&seconds_text(LONGEST_COUNT_DOWN, catalog));
                 12.0 + 10.0 + GAP + caption(notice) + GAP + buttons + count_down + 12.0
             }
-            Some(WordedMode::Ended { line, failed, offer }) => {
+            Some(WordedMode::Ended { line, failed, offer, swatch, note }) => {
                 let pip = if *failed { 10.0 + GAP } else { 0.0 };
+                let swatch = if swatch.is_some() { SWATCH + GAP } else { 0.0 };
                 let label = |offer| caption(catalog.text(offer_label(offer))) + BUTTON_PADDING * 2.0 + GAP;
                 let button = offer.map_or(0.0, label);
-                12.0 + pip + caption(line) + GAP + button + CLOSE_SIDE + 4.0
+                let words = caption(line).max(note.as_deref().map_or(0.0, caption));
+                12.0 + pip + swatch + words + GAP + button + CLOSE_SIDE + 4.0
             }
         };
         width.max(MINIMUM_WIDTH).ceil()

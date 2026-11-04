@@ -2,13 +2,13 @@
 //! device is lost or the displays are settling, saying so on the error
 //! stream only, and over an app in exclusive fullscreen, where no top-most
 //! window may show over it: the run chip says why on a bar of another
-//! screen, and on a desk of one screen nothing shows. Hexpick's ruler keys
+//! screen, and on a desk of one screen nothing shows. Hexpick's keys
 //! are read again. Then Hexway's passing surfaces hide at once, with no fade
 //! that could land in the frame.
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::RulerStart;
+use super::read_starts;
 use crate::platform::{active_monitor, exclusive_fullscreen_now};
 use crate::ui::copy::{NOT_OVER_FULLSCREEN, Phrase};
 
@@ -16,15 +16,15 @@ impl AppState {
     /// Whether the trigger stops here, before anything hides.
     pub(super) fn trigger_refused(&mut self) -> bool {
         if self.render_device_lost {
-            eprintln!("hexway: the render device is being rebuilt, so Hexspan stays closed");
+            eprintln!("hexway: the render device is being rebuilt, so the screen tool stays closed");
             return true;
         }
         if self.topology_settling {
-            eprintln!("hexway: the screens are still settling, so Hexspan stays closed");
+            eprintln!("hexway: the screens are still settling, so the screen tool stays closed");
             return true;
         }
         if exclusive_fullscreen_now() {
-            eprintln!("hexway: an app runs in exclusive fullscreen, so Hexspan stays closed");
+            eprintln!("hexway: an app runs in exclusive fullscreen, so the screen tool stays closed");
             self.say_beside_fullscreen();
             return true;
         }
@@ -46,12 +46,14 @@ impl AppState {
         self.runs.started_from = started_from;
     }
 
-    /// Read Hexpick's ruler keys again, as a session starts: its mode, unit
-    /// and snapping open it, and a changed hotkey is registered anew.
-    pub(super) fn read_ruler_settings(&mut self) {
-        let read = RulerStart::read();
-        let hotkey_changed = std::mem::replace(&mut self.screen_tool.ruler, read).hotkey != read.hotkey;
-        if hotkey_changed {
+    /// Read Hexpick's keys again, as a session starts: the ruler's mode, unit
+    /// and snapping and the picker's format, zoom and sample open the tools,
+    /// and a changed hotkey is registered anew.
+    pub(super) fn read_tool_settings(&mut self) {
+        let (ruler, picker) = read_starts();
+        let ruler_changed = std::mem::replace(&mut self.screen_tool.ruler, ruler).hotkey != ruler.hotkey;
+        let picker_changed = std::mem::replace(&mut self.screen_tool.picker, picker).hotkey != picker.hotkey;
+        if ruler_changed || picker_changed {
             self.sync_hive_hotkeys();
         }
     }

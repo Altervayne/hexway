@@ -52,6 +52,8 @@ pub(super) enum HotkeyUse {
     Tray,
     /// Open Hexspan, or close it while it is open.
     Measure,
+    /// Open Hexpick, or close it while it is open.
+    Pick,
 }
 
 /// A registered hive or put-back hotkey.

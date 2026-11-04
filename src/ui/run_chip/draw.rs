@@ -6,13 +6,13 @@
 
 // -- Crate Imports --
 use super::buttons::{inset, row};
-use super::chip::{BUTTON_PADDING, GAP, HEIGHT, MARGIN, PAUSE_BUTTONS, RunChip, offer_label};
+use super::chip::{BUTTON_PADDING, GAP, MARGIN, PAUSE_BUTTONS, RunChip, SWATCH, offer_label};
 use super::marks::{draw_critical_pip, draw_stations};
 use super::{LineOffer, RunChipAction, WordedMode};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
+    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
 use crate::ui::copy::seconds_text;
@@ -39,7 +39,7 @@ impl RunChip {
             left: MARGIN,
             top: MARGIN,
             right: size.width - MARGIN,
-            bottom: MARGIN + HEIGHT,
+            bottom: MARGIN + self.chip_height(),
         };
         self.plate = chip;
         let plate = match style {
@@ -69,7 +69,7 @@ impl RunChip {
             palette.stroke_subtle
         };
         context.outline_shape(&plate, frame)?;
-        let center = chip.top + HEIGHT / 2.0;
+        let center = (chip.top + chip.bottom) / 2.0;
         match &view.mode {
             WordedMode::Running { line } => {
                 let finish = self.finish();
@@ -177,11 +177,21 @@ impl RunChip {
                     TextAlignment::Leading,
                 )?;
             }
-            WordedMode::Ended { line, failed, offer } => {
+            WordedMode::Ended { line, failed, offer, swatch, note } => {
                 let mut left = chip.left + 12.0;
                 if *failed {
                     draw_critical_pip(context, palette, left, center)?;
                     left += 10.0 + GAP;
+                }
+                if let Some((red, green, blue)) = *swatch {
+                    let bounds = LogicalRect { left, top: center - SWATCH / 2.0, right: left + SWATCH, bottom: center + SWATCH / 2.0 };
+                    let shape = match style {
+                        BarStyle::Premium => Shape::RoundedRect { bounds, radius: 3.0 },
+                        BarStyle::Console => Shape::Rect(bounds),
+                    };
+                    context.fill_shape(&shape, Fill::Solid(Color::from_rgb8(red, green, blue)))?;
+                    context.outline_shape(&shape, palette.stroke_strong)?;
+                    left += SWATCH + GAP;
                 }
                 let mut right = if offer.is_none_or(LineOffer::closable) {
                     self.button(context, palette, chip.right - 4.0, center, Some(RunChipAction::Close))?
@@ -204,13 +214,23 @@ impl RunChip {
                     self.text_button(context, palette, bounds, label, offer.action())?;
                     right = bounds.left;
                 }
+                let line_centre = if note.is_some() { center - 8.0 } else { center };
                 context.draw_text(
                     line,
                     TextStyle::Caption,
-                    row(left, right - GAP, center),
+                    row(left, right - GAP, line_centre),
                     palette.text_primary,
                     TextAlignment::Leading,
                 )?;
+                if let Some(note) = note {
+                    context.draw_text(
+                        note,
+                        TextStyle::Caption,
+                        row(left, right - GAP, center + 8.0),
+                        palette.text_secondary,
+                        TextAlignment::Leading,
+                    )?;
+                }
             }
         }
         Ok(())

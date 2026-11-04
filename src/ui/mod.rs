@@ -7,6 +7,7 @@ mod bar;
 mod controls;
 pub mod copy;
 mod glyphs;
+mod hexpick;
 mod hexspan;
 mod hover_card;
 mod installer;
@@ -92,7 +93,10 @@ pub use settings::{
     TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use glyphs::{LogoState, paint_own_icon};
-pub use hexspan::{SpanControl, SpanOverlay, SpanPainter, SpanScreen};
+pub use hexpick::{PickControl, PickPainter, PickScreen, colour_text, pick_control};
+pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control};
+pub use instruments::bar_state::{BarControl, BarState};
+pub use instruments::loupe::LoupeShown;
 pub use installer::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE,
     InstallerAction, InstallerFacts, InstallerFlow, InstallerModel, InstallerOutcome, InstallerPage, InstallerProgram,

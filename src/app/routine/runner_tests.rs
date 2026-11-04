@@ -605,6 +605,25 @@ mod tests {
     }
 
     #[test]
+    fn a_colour_line_wears_its_swatch_and_its_note_and_a_plain_line_wears_neither() {
+        let now = Instant::now();
+        let mut runner = RoutineRunner::default();
+        let note = Some(Phrase::verbatim("HDR screen"));
+        runner.note_colour_line((Phrase::verbatim("Copied #F28C28"), (242, 140, 40), note), Duration::from_secs(5), now);
+        match runner.chip_view(now).map(|view| view.mode) {
+            Some(RunChipMode::Ended { line, failed: false, offer: None, swatch, note }) => {
+                assert_eq!(english(&line), "Copied #F28C28");
+                assert_eq!(swatch, Some((242, 140, 40)));
+                assert_eq!(note.map(|note| english(&note)), Some("HDR screen".to_owned()));
+            }
+            other => panic!("expected the colour line, got {other:?}"),
+        }
+        runner.note_line(Phrase::verbatim("Copied 300 x 120"), None, Duration::from_secs(5), now);
+        let plain = runner.chip_view(now).map(|view| view.mode);
+        assert!(matches!(plain, Some(RunChipMode::Ended { swatch: None, note: None, .. })), "{plain:?}");
+    }
+
+    #[test]
     fn the_live_ticket_follows_the_attempt_and_ends_with_the_run() {
         let now = Instant::now();
         let mut runner = RoutineRunner::default();

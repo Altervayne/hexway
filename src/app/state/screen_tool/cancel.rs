@@ -75,7 +75,7 @@ impl AppState {
                 return;
             }
         }
-        eprintln!("hexway: the screens were not frozen in time, so Hexspan stays closed");
+        eprintln!("hexway: the screens were not frozen in time, so the screen tool stays closed");
         self.drop_waiting_grab();
         self.say_screen_tool_line(Phrase::new(GRAB_TOO_SLOW));
     }

@@ -41,8 +41,9 @@ pub enum RunChipMode<Text = Phrase> {
     Paused { notice: Text, seconds_left: u32 },
     /// The run ended, or a line with no run: how. A line may offer one button:
     /// undo the change it names, keep Bluetooth off, or try turning it back
-    /// on.
-    Ended { line: Text, failed: bool, offer: Option<LineOffer> },
+    /// on. A line about a colour wears its swatch first, and may carry a
+    /// second line of its own under it.
+    Ended { line: Text, failed: bool, offer: Option<LineOffer>, swatch: Option<(u8, u8, u8)>, note: Option<Text> },
 }
 
 /// What the chip says once worded.
@@ -74,10 +75,12 @@ impl RunChipView {
                 notice: notice.render(catalog),
                 seconds_left: *seconds_left,
             },
-            RunChipMode::Ended { line, failed, offer } => WordedMode::Ended {
+            RunChipMode::Ended { line, failed, offer, swatch, note } => WordedMode::Ended {
                 line: line.render(catalog),
                 failed: *failed,
                 offer: *offer,
+                swatch: *swatch,
+                note: note.as_ref().map(|note| note.render(catalog)),
             },
         };
         RunChipView {
@@ -203,7 +206,7 @@ mod tests {
                 name: Phrase::default(),
                 stations: Vec::new(),
                 step: 0,
-                mode: RunChipMode::Ended { line: Phrase::new(REPLACE_KEPT_BADGES), failed: false, offer: None },
+                mode: RunChipMode::Ended { line: Phrase::new(REPLACE_KEPT_BADGES), failed: false, offer: None, swatch: None, note: None },
                 pulsing: false,
             };
             let mut chip = RunChip::default();
@@ -212,6 +215,36 @@ mod tests {
             let (shown, _) = chip.window_size(&measure, smallest_screen);
             assert_eq!(shown, needed, "{tag}: the note is cut at {smallest_screen} wide");
         }
+    }
+
+    #[test]
+    fn a_colour_line_with_a_note_is_taller_and_a_swatch_widens_it() {
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let ended = |swatch, note: Option<&str>| RunChipView {
+            name: Phrase::default(),
+            stations: Vec::new(),
+            step: 0,
+            mode: RunChipMode::Ended {
+                line: Phrase::verbatim("Copied #F28C28, a colour line long enough to clear the narrowest chip"),
+                failed: false,
+                offer: None,
+                swatch,
+                note: note.map(Phrase::verbatim),
+            },
+            pulsing: false,
+        };
+        let sized = |view| {
+            let mut chip = RunChip::default();
+            chip.set_view(Some(view), BarStyle::Premium, Catalog::english());
+            chip.window_size(&measure, 100_000.0)
+        };
+        let (plain_width, plain_height) = sized(ended(None, None));
+        let (swatch_width, swatch_height) = sized(ended(Some((242, 140, 40)), None));
+        let (_, note_height) = sized(ended(Some((242, 140, 40)), Some("HDR screen: the value is the standard-range colour.")));
+        assert_eq!(swatch_height, plain_height, "a swatch fits the one line");
+        assert!(swatch_width >= plain_width + 24.0, "16 for the swatch and 8 before the words");
+        assert_eq!(note_height - plain_height, 16.0, "a second line adds one line of Caption");
     }
 
     #[test]

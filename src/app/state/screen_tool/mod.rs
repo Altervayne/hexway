@@ -1,31 +1,39 @@
-//! Hexway's side of the screen tools: Hexspan opened by its action, its side
-//! panel item, a routine step or its hotkey. A trigger, unless refused,
-//! hides Hexway's own passing surfaces at once (`before_grab`), waits for
-//! the desktop to compose without them,
-//! and grabs every screen on the capture worker; with the frames back, one
-//! overlay per screen shows them, and the one under the pointer takes the
-//! keyboard (`session_host`). The overlays' input folds into the session and
-//! the tool (`input`). It ends on a copy, Esc, Close, Alt+F4, the hotkey
+//! Hexway's side of the screen tools: Hexspan and Hexpick, each opened by
+//! its action, its side panel item, a routine step or its hotkey. A trigger,
+//! unless refused, hides Hexway's own passing surfaces at once
+//! (`before_grab`), waits for the desktop to compose without them, and grabs
+//! every screen on the capture worker; with the frames back, one overlay per
+//! screen shows them, and the one under the pointer takes the keyboard
+//! (`session_host`). The overlays' input folds into the session and the tool
+//! (`input`, with Hexpick's picks and its new freeze in `pick_input` and
+//! `refreeze`). It ends on a copy or a pick, Esc, Close, Alt+F4, the hotkey
 //! again, a lost focus or a change of screens (`cancel`), and the focus goes
 //! back to the window the person was in. While it is open the bars hold
 //! still under it (`holds`).
 
 // Submodules.
+mod active_tool;
 mod before_grab;
 mod cancel;
 mod capture;
 mod holds;
 mod input;
+mod open_session;
 mod overlay;
+mod pick_input;
+mod refreeze;
 mod session_host;
 
 // -- Crate Imports --
+use crate::app::history_writer::HistoryWriter;
+use crate::app::request_worker::{OutcomeQueue, outcome_queue};
 use crate::config::{
-    HotkeyChord, HotkeySetting, RulerMode, RulerSettings, RulerUnit, hexpick_settings_paths, read_ruler_settings,
+    CopyFormat, HexpickSettings, HistoryNotSaved, HotkeyChord, HotkeySetting, RulerMode, RulerUnit,
+    hexpick_settings_paths, read_hexpick_settings,
 };
 use crate::platform::WindowHandle;
 use crate::render::{Error as RenderError, RenderDevice};
-use crate::screen_tools::{Mode, Unit};
+use crate::screen_tools::{Mode, Unit, Zoom};
 
 /// How Hexspan opens, and the hotkey that opens it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +46,8 @@ pub(super) struct RulerStart {
 
 impl RulerStart {
     /// Hexspan as Hexpick's `[ruler]` keys set it.
-    fn from_settings(ruler: RulerSettings) -> RulerStart {
+    fn from_settings(settings: HexpickSettings) -> RulerStart {
+        let ruler = settings.ruler;
         RulerStart {
             mode: match ruler.mode {
                 RulerMode::Spacing => Mode::Spacing,
@@ -47,17 +56,53 @@ impl RulerStart {
             },
             unit: unit_of(ruler.unit),
             snapping: ruler.snap,
-            hotkey: match ruler.hotkey {
-                HotkeySetting::Chord(chord) => Some(chord),
-                HotkeySetting::Off => None,
-            },
+            hotkey: chord_of(ruler.hotkey),
         }
     }
+}
 
-    /// Read Hexpick's `settings.ini` now, writing nothing: its defaults where
-    /// it is absent or cannot be read.
-    pub(super) fn read() -> RulerStart {
-        RulerStart::from_settings(read_ruler_settings(hexpick_settings_paths().as_ref()))
+/// How Hexpick picks, and the hotkey that opens it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct PickStart {
+    pub(super) format: CopyFormat,
+    /// Whether a pick goes to the clipboard.
+    pub(super) copy_on_pick: bool,
+    /// The side of the square of pixels a pick averages.
+    pub(super) sample_size: u8,
+    /// The loupe's zoom, for both tools.
+    pub(super) zoom: Zoom,
+    /// How many picks the history keeps; none when 0.
+    pub(super) history_size: u32,
+    pub(super) hotkey: Option<HotkeyChord>,
+}
+
+impl PickStart {
+    /// Hexpick as its `[picker]` keys set it. The stored zoom is a cell size
+    /// in DIPs, taken as the nearest step of the loupe's ladder.
+    fn from_settings(settings: HexpickSettings) -> PickStart {
+        let picker = settings.picker;
+        PickStart {
+            format: picker.copy_format,
+            copy_on_pick: picker.copy_on_pick,
+            sample_size: picker.sample_size,
+            zoom: Zoom::nearest(picker.zoom),
+            history_size: picker.history_size,
+            hotkey: chord_of(picker.hotkey),
+        }
+    }
+}
+
+/// Read Hexpick's `settings.ini` now, writing nothing: both tools' starts,
+/// the defaults where it is absent or cannot be read.
+pub(super) fn read_starts() -> (RulerStart, PickStart) {
+    let settings = read_hexpick_settings(hexpick_settings_paths().as_ref());
+    (RulerStart::from_settings(settings), PickStart::from_settings(settings))
+}
+
+fn chord_of(setting: HotkeySetting) -> Option<HotkeyChord> {
+    match setting {
+        HotkeySetting::Chord(chord) => Some(chord),
+        HotkeySetting::Off => None,
     }
 }
 
@@ -70,12 +115,18 @@ fn unit_of(unit: RulerUnit) -> Unit {
 }
 
 /// What `AppState` keeps for the screen tools. Field order is drop order:
-/// the session's overlays go before the worker.
+/// the session's overlays go before the workers.
 pub(super) struct ScreenTool {
     session: Option<session_host::Session>,
     /// The grab under way, from the trigger until its frames are back.
     waiting: Option<session_host::Waiting>,
+    /// A new freeze under way inside an open session.
+    refreezing: Option<capture::GrabTicket>,
     capture: Option<capture::CaptureWorker>,
+    /// The picks waiting to be written to the history.
+    history: Option<HistoryWriter>,
+    /// The saves it could not make, for the UI thread to say.
+    history_refusals: OutcomeQueue<HistoryNotSaved>,
     /// Each trigger's number, so a grab answered after its session is
     /// dropped.
     serial: u64,
@@ -83,17 +134,23 @@ pub(super) struct ScreenTool {
     /// session, keeping what they say.
     chips_hidden: bool,
     ruler: RulerStart,
+    picker: PickStart,
 }
 
 impl ScreenTool {
     pub(super) fn new() -> ScreenTool {
+        let (ruler, picker) = read_starts();
         ScreenTool {
             session: None,
             waiting: None,
+            refreezing: None,
             capture: None,
+            history: None,
+            history_refusals: outcome_queue(),
             serial: 0,
             chips_hidden: false,
-            ruler: RulerStart::read(),
+            ruler,
+            picker,
         }
     }
 
@@ -112,6 +169,11 @@ impl ScreenTool {
         self.ruler.hotkey
     }
 
+    /// The chord that opens Hexpick, when one is set.
+    pub(super) fn pick_hotkey(&self) -> Option<HotkeyChord> {
+        self.picker.hotkey
+    }
+
     /// Move every overlay's surface onto `render_device`; their frames go on
     /// it again once it replaces the old one.
     pub(super) fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), RenderError> {
@@ -126,19 +188,27 @@ impl ScreenTool {
 
 #[cfg(test)]
 mod tests {
-    use super::RulerStart;
-    use crate::config::{HotkeyChord, HotkeySetting, RulerMode, RulerSettings, RulerUnit};
+    use super::{PickStart, RulerStart};
+    use crate::config::{CopyFormat, HexpickSettings, HotkeyChord, HotkeySetting, RulerMode, RulerUnit};
     use crate::screen_tools::{Mode, Unit};
 
-    fn ruler(hotkey: HotkeySetting) -> RulerSettings {
-        RulerSettings { mode: RulerMode::Line, unit: RulerUnit::Dip, snap: false, hotkey }
+    fn ruler(hotkey: HotkeySetting) -> HexpickSettings {
+        let mut settings = HexpickSettings::default();
+        settings.ruler.mode = RulerMode::Line;
+        settings.ruler.unit = RulerUnit::Dip;
+        settings.ruler.snap = false;
+        settings.ruler.hotkey = hotkey;
+        settings
     }
 
     #[test]
     fn hexpick_s_ruler_keys_set_how_hexspan_opens() {
         let start = RulerStart::from_settings(ruler(HotkeySetting::Off));
         assert_eq!((start.mode, start.unit, start.snapping), (Mode::Line, Unit::ScaledPixels, false));
-        let px = RulerStart::from_settings(RulerSettings { mode: RulerMode::Box, unit: RulerUnit::Px, ..ruler(HotkeySetting::Off) });
+        let mut settings = ruler(HotkeySetting::Off);
+        settings.ruler.mode = RulerMode::Box;
+        settings.ruler.unit = RulerUnit::Px;
+        let px = RulerStart::from_settings(settings);
         assert_eq!((px.mode, px.unit), (Mode::Box, Unit::ScreenPixels));
     }
 
@@ -147,5 +217,24 @@ mod tests {
         assert_eq!(RulerStart::from_settings(ruler(HotkeySetting::Off)).hotkey, None, "none: nothing registers");
         let set = RulerStart::from_settings(ruler(HotkeySetting::Chord(HotkeyChord::DEFAULT)));
         assert_eq!(set.hotkey, Some(HotkeyChord::DEFAULT));
+        let mut settings = HexpickSettings::default();
+        assert_eq!(PickStart::from_settings(settings).hotkey, None, "Hexpick has none by default");
+        settings.picker.hotkey = HotkeySetting::Chord(HotkeyChord::DEFAULT);
+        assert_eq!(PickStart::from_settings(settings).hotkey, Some(HotkeyChord::DEFAULT));
+    }
+
+    #[test]
+    fn hexpick_s_picker_keys_set_how_it_picks_and_the_zoom_opens_on_the_nearest_step() {
+        let mut settings = HexpickSettings::default();
+        let defaults = PickStart::from_settings(settings);
+        assert_eq!((defaults.format, defaults.copy_on_pick, defaults.sample_size), (CopyFormat::Hex, true, 1));
+        assert_eq!((defaults.zoom.cell_dips(), defaults.history_size), (8, 50));
+        settings.picker.zoom = 14;
+        settings.picker.copy_format = CopyFormat::Hsl;
+        settings.picker.history_size = 0;
+        let start = PickStart::from_settings(settings);
+        assert_eq!((start.zoom.cell_dips(), start.format, start.history_size), (16, CopyFormat::Hsl, 0));
+        settings.picker.zoom = 2;
+        assert_eq!(PickStart::from_settings(settings).zoom.cell_dips(), 4, "a stored 2 opens on the smallest cell");
     }
 }

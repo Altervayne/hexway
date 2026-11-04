@@ -1,13 +1,13 @@
-//! A Hexspan session from its trigger to its close. The trigger reads the
-//! window the person is in, hides Hexway's passing surfaces at once (no fade
-//! may land in the frame), holds the bars still, waits for the desktop to
-//! compose without them and asks the capture worker for every screen. With
-//! the frames back, one overlay per screen draws its first frame, opaque,
-//! and shows; the one under the pointer takes the keyboard, and when Windows
-//! refuses it the foreground, Esc is taken as a hotkey for the session. At
-//! the close the focus goes back first, then the overlays go, their frames
-//! with them, and the holds are let go. Frames that are not back within the
-//! grab's deadline are given up on, and an answer after it is dropped.
+//! A screen tool's session from its trigger to its close. The trigger reads
+//! the window the person is in, hides Hexway's passing surfaces at once (no
+//! fade may land in the frame), holds the bars still, waits for the desktop
+//! to compose without them and asks the capture worker for every screen
+//! (`open_session` takes it from there: the overlays, their first frame, the
+//! keyboard). At the close the focus goes back first, then the overlays go,
+//! their frames with them, and the holds are let go. Frames that are not back
+//! within the grab's deadline are given up on, and an answer after it is
+//! dropped. A trigger of the tool already open closes it; another tool's is
+//! ignored.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -15,32 +15,39 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::timers::GRAB_DEADLINE_TIMER;
+use super::active_tool::{ActiveTool, ToolKind};
 use super::capture::{CaptureWorker, GRAB_DEADLINE, GrabRequest, GrabTicket};
 use super::overlay::OverlayInstance;
+use super::pick_input::KeptPick;
 use crate::platform::{
-    EscapeHotkey, ForeignWindow, GrabFailure, ImagePixels, Monitor, cursor_position, enumerate_monitors,
-    flush_composition, mouse_button_held, return_focus,
+    EscapeHotkey, ForeignWindow, ImagePixels, Monitor, enumerate_monitors, flush_composition, mouse_button_held,
+    return_focus,
 };
-use crate::screen_tools::{CloseReason, Frame, FrameSet, SessionInput, SessionState, SpanTool, VirtualPoint, drag_threshold};
+use crate::screen_tools::{CloseReason, FrameSet, Loupe, SessionInput, SessionState, VirtualPoint, VirtualRect};
 use crate::ui::copy::{Phrase, SCREENS_CHANGED};
 
 /// How long a screen tool's line stays on the run chip.
 const LINE_SHOWN_FOR: Duration = Duration::from_secs(5);
 
 /// A grab under way: the screens asked for, the window to give the focus
-/// back to, and whether a button was held at the trigger.
+/// back to, whether a button was held at the trigger, and the tool it is for.
 pub(super) struct Waiting {
     pub(super) ticket: GrabTicket,
-    monitors: Vec<Monitor>,
-    return_to: Option<ForeignWindow>,
-    held_at_open: bool,
+    pub(super) monitors: Vec<Monitor>,
+    pub(super) return_to: Option<ForeignWindow>,
+    pub(super) held_at_open: bool,
+    pub(super) kind: ToolKind,
 }
 
 /// A session on screen. Field order is drop order: the overlays go before
 /// the Esc hotkey.
 pub(super) struct Session {
     pub(super) state: SessionState,
-    pub(super) tool: SpanTool,
+    pub(super) tool: ActiveTool,
+    /// The loupe: Hexpick's always shows, Hexspan's when it is turned on.
+    pub(super) loupe: Loupe,
+    /// The pixel the pointer last said it was on.
+    pub(super) pointer: Option<VirtualPoint>,
     /// Every screen's frame, kept for the tool and to upload again on a new
     /// render device.
     pub(super) frames: FrameSet<ImagePixels>,
@@ -55,6 +62,10 @@ pub(super) struct Session {
     pub(super) bar_on: usize,
     /// The first frames are drawing: the bar fades in.
     pub(super) entering: bool,
+    /// The screens showing HDR, asked for at the first pick.
+    pub(super) hdr_screens: Option<Vec<VirtualRect>>,
+    /// The last pick, said on the run chip when the session ends.
+    pub(super) kept: Option<KeptPick>,
 }
 
 impl Waiting {
@@ -64,22 +75,27 @@ impl Waiting {
     }
 }
 
-/// The device key of one screen's frame in one session.
-fn frame_key(serial: u64, index: usize) -> u64 {
-    (serial << 8) | index as u64
-}
-
 impl AppState {
-    /// Hexspan's action, side panel item, routine step and hotkey: open it,
-    /// or close it while it is open or on its way.
+    /// Hexspan's action, side panel item, routine step and hotkey.
     pub(in crate::app::state) fn toggle_measure(&mut self) {
-        if self.screen_tool.session.is_some() {
-            return self.feed_session(SessionInput::OwnHotkey);
+        self.toggle_tool(ToolKind::Span);
+    }
+
+    /// Hexpick's action, side panel item, routine step and hotkey.
+    pub(in crate::app::state) fn toggle_pick(&mut self) {
+        self.toggle_tool(ToolKind::Pick);
+    }
+
+    /// Open the tool `kind`, or close it while it is open or on its way.
+    fn toggle_tool(&mut self, kind: ToolKind) {
+        if let Some(open) = self.screen_tool.session.as_ref().map(|session| session.tool.kind()) {
+            let input = if open == kind { SessionInput::OwnHotkey } else { SessionInput::OtherToolHotkey };
+            return self.feed_session(input);
         }
         if self.drop_waiting_grab() || self.trigger_refused() {
             return;
         }
-        self.read_ruler_settings();
+        self.read_tool_settings();
         let return_to = match self.start.visible {
             true => self.start.return_to,
             false => self.return_window(self.press_active_now().previous),
@@ -95,14 +111,8 @@ impl AppState {
                 return self.abandon_grab(return_to);
             }
         };
-        if self.screen_tool.capture.is_none() {
-            match CaptureWorker::spawn(self.host.handle().worker_poster()) {
-                Ok(worker) => self.screen_tool.capture = Some(worker),
-                Err(error) => {
-                    eprintln!("hexway: {error}");
-                    return self.abandon_grab(return_to);
-                }
-            }
+        if !self.ensure_capture_worker() {
+            return self.abandon_grab(return_to);
         }
         self.screen_tool.serial += 1;
         let serial = self.screen_tool.serial;
@@ -113,15 +123,29 @@ impl AppState {
             return self.abandon_grab(return_to);
         }
         let ticket = GrabTicket::new(serial, Instant::now());
-        self.screen_tool.waiting = Some(Waiting { ticket, monitors, return_to, held_at_open: mouse_button_held() });
+        self.screen_tool.waiting = Some(Waiting { ticket, monitors, return_to, held_at_open: mouse_button_held(), kind });
         if self.host.handle().start_interval_timer(GRAB_DEADLINE_TIMER, GRAB_DEADLINE).is_err() {
             eprintln!("hexway: the wait for the frozen screens has no deadline");
         }
     }
 
+    /// The capture worker is running, started now when it is not. Returns
+    /// whether it is.
+    pub(super) fn ensure_capture_worker(&mut self) -> bool {
+        if self.screen_tool.capture.is_some() {
+            return true;
+        }
+        match CaptureWorker::spawn(self.host.handle().worker_poster()) {
+            Ok(worker) => self.screen_tool.capture = Some(worker),
+            Err(error) => eprintln!("hexway: {error}"),
+        }
+        self.screen_tool.capture.is_some()
+    }
+
     /// The capture worker answered: the grab still waited on opens its
-    /// session, in time; one asked for by a trigger already gone, or late,
-    /// is dropped.
+    /// session, in time, and one asked for by an open session replaces its
+    /// frames; one asked for by a trigger already gone, or late, is dropped.
+    /// The saves of the pick history that were refused are said too.
     pub(in crate::app::state) fn drain_screen_grabs(&mut self) {
         let answered = self.screen_tool.capture.as_ref().map(CaptureWorker::answered).unwrap_or_default();
         for outcome in answered {
@@ -129,105 +153,26 @@ impl AppState {
             if let Some(waiting) = self.screen_tool.waiting.take_if(|waiting| waiting.ticket.takes(outcome.serial, now)) {
                 self.host.handle().stop_timer(GRAB_DEADLINE_TIMER);
                 self.open_session(waiting, outcome.frames);
+            } else if self.screen_tool.refreezing.is_some_and(|ticket| ticket.takes(outcome.serial, now)) {
+                self.screen_tool.refreezing = None;
+                self.replace_frames(outcome.frames);
             }
         }
         self.on_grab_deadline();
-    }
-
-    /// Make an overlay per frame, draw each one's first frame, show them all
-    /// and give the one under the pointer the keyboard. With the render
-    /// device lost nothing could draw: the trigger is given up.
-    fn open_session(&mut self, waiting: Waiting, grabbed: Vec<Result<ImagePixels, GrabFailure>>) {
-        let Waiting { ticket, monitors, return_to, held_at_open } = waiting;
-        let serial = ticket.serial;
-        if self.render_device_lost {
-            eprintln!("hexway: the render device is lost, so Hexspan stays closed");
-            return self.abandon_grab(return_to);
-        }
-        let mut frames = Vec::with_capacity(monitors.len());
-        for (monitor, grab) in monitors.iter().zip(grabbed) {
-            let origin = VirtualPoint { x: monitor.bounds.left, y: monitor.bounds.top };
-            let pixels = match grab {
-                Ok(pixels) => pixels,
-                Err(failure) => {
-                    eprintln!("hexway: a screen could not be frozen: {failure}");
-                    return self.abandon_grab(return_to);
-                }
-            };
-            let (width, height) = (pixels.width(), pixels.height());
-            match Frame::new(origin, width, height, monitor.dpi, pixels) {
-                Some(frame) => frames.push(frame),
-                None => {
-                    eprintln!("hexway: a frozen screen was not whole");
-                    return self.abandon_grab(return_to);
-                }
-            }
-        }
-        let frames = FrameSet::new(frames);
-        let mut overlays: Vec<OverlayInstance> = Vec::with_capacity(monitors.len());
-        for (index, (monitor, frame)) in monitors.iter().zip(frames.frames()).enumerate() {
-            match OverlayInstance::new(&self.render_device, monitor, frame_key(serial, index), frame.pixels()) {
-                Ok(overlay) => overlays.push(overlay),
-                Err(error) => {
-                    eprintln!("hexway: an overlay could not be made: {error}");
-                    overlays.iter().for_each(|overlay| self.render_device.release_frame(overlay.frame_key));
-                    self.render_device.release_frame(frame_key(serial, index));
-                    return self.abandon_grab(return_to);
-                }
-            }
-        }
-        let pointer = cursor_position().map(|point| VirtualPoint { x: point.x, y: point.y });
-        let bar_on = pointer.and_then(|at| overlays.iter().position(|overlay| overlay.screen().contains(at))).unwrap_or(0);
-        let ruler = self.screen_tool.ruler;
-        self.screen_tool.session = Some(Session {
-            state: SessionState::new(held_at_open, drag_threshold(overlays[bar_on].dpi)),
-            tool: SpanTool::new(ruler.mode, ruler.unit, ruler.snapping),
-            frames,
-            overlays,
-            return_to,
-            escape: None,
-            activated: false,
-            bar_on,
-            entering: true,
-        });
-        if let Some(point) = pointer {
-            self.feed_session(SessionInput::Moved { point, buttons_held: held_at_open });
-        }
-        for index in 0..monitors.len() {
-            self.draw_overlay(index);
-        }
-        self.show_overlays();
-    }
-
-    /// Show every overlay, the one the bar is on last and activated.
-    fn show_overlays(&mut self) {
-        let host = self.host.handle();
-        let Some(session) = self.screen_tool.session.as_mut() else {
-            return;
-        };
-        session.entering = false;
-        for (index, overlay) in session.overlays.iter().enumerate() {
-            if index != session.bar_on {
-                overlay.window.show();
-            }
-        }
-        let front = &session.overlays[session.bar_on];
-        front.window.show_activated();
-        front.handle.take_keyboard_focus();
-        session.activated = front.handle.is_foreground();
-        if !session.activated {
-            session.escape = EscapeHotkey::register(host).ok();
-            eprintln!("hexway: the overlay could not take the focus; the pointer, Close and Esc still close it");
-        }
+        self.say_refused_history_saves();
     }
 
     /// End the session for `reason`: the focus goes back first unless
     /// another window took it, then the overlays and their frames go, and
-    /// the holds are let go. A change of screens is said on the run chip.
+    /// the holds are let go. The last pick is said on the run chip, even when
+    /// a change of screens ended the session, since it was copied; a change
+    /// of screens with no pick says nothing was copied. A history save
+    /// refused meanwhile is said last.
     pub(in crate::app::state) fn end_screen_tool(&mut self, reason: CloseReason) {
-        let Some(session) = self.screen_tool.session.take() else {
+        let Some(mut session) = self.screen_tool.session.take() else {
             return;
         };
+        self.screen_tool.refreezing = None;
         if reason != CloseReason::FocusLost {
             session.return_to.into_iter().for_each(return_focus);
         }
@@ -235,16 +180,20 @@ impl AppState {
             overlay.window.hide();
             self.render_device.release_frame(overlay.frame_key);
         }
+        let kept = session.kept.take();
         drop(session);
         self.release_screen_tool_holds();
-        if reason == CloseReason::ScreensChanged {
+        if let Some(kept) = kept {
+            self.say_kept_pick(kept);
+        } else if reason == CloseReason::ScreensChanged {
             self.say_screen_tool_line(Phrase::new(SCREENS_CHANGED));
         }
+        self.say_refused_history_saves();
     }
 
     /// The grab failed before any overlay showed, as the error stream just
     /// said: give the focus back and let go of the holds.
-    fn abandon_grab(&mut self, return_to: Option<ForeignWindow>) {
+    pub(super) fn abandon_grab(&mut self, return_to: Option<ForeignWindow>) {
         return_to.into_iter().for_each(return_focus);
         self.release_screen_tool_holds();
     }
@@ -254,20 +203,11 @@ impl AppState {
         self.runs.runner.note_line(line, None, LINE_SHOWN_FOR, Instant::now());
         self.after_runner_input(Vec::new());
     }
-}
 
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::frame_key;
-
-    #[test]
-    fn each_screen_of_each_session_has_its_own_frame_key() {
-        assert_ne!(frame_key(1, 0), frame_key(1, 1));
-        assert_ne!(frame_key(1, 0), frame_key(2, 0));
-        assert_eq!(frame_key(3, 2), 0x302);
+    /// Say `line` on the run chip with a colour's `swatch` before it and
+    /// `note` under it.
+    pub(super) fn say_colour_line(&mut self, line: Phrase, swatch: (u8, u8, u8), note: Option<Phrase>) {
+        self.runs.runner.note_colour_line((line, swatch, note), LINE_SHOWN_FOR, Instant::now());
+        self.after_runner_input(Vec::new());
     }
 }

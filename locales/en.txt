@@ -128,6 +128,8 @@ show_desktop = Show desktop
 snip = Snip
 # Hexspan, the screen ruler, from the side panel or a routine step.
 measure = Measure
+# Hexpick, the colour picker, from the side panel or a routine step.
+pick_colour = Pick colour
 # The Windows Settings app.
 settings = Windows Settings
 # The person's own config.ini. A file name.
@@ -4353,6 +4355,20 @@ more_tabs = More tabs
 # Under a tab panel's size readout, while it is dragged smaller than a tab's
 # items allow. {tab}: the tab's name.
 too_small_for = Too small for the {tab} tab
+
+[hexpick]
+# Hexpick, the colour picker, over the frozen screens. The words in its bar.
+hint = Click to pick. Arrows move one pixel. Esc cancels.
+# On the run chip once a colour is picked. {value}: the colour in the copy
+# format, code that never changes with the language ("#F28C28").
+copied = Copied {value}
+# The same, when the setting keeps a pick off the clipboard. {value}: the
+# colour in the copy format, code that never changes with the language.
+picked = Picked {value}
+# Under that line when the screen shows HDR: a grab holds the standard range.
+hdr = HDR screen: the value is the standard-range colour.
+# On the run chip: the pick could not be added to the colour history.
+history_not_saved = The colour history could not be saved.
 
 [hexspan]
 # Hexspan, the screen ruler, over the frozen screens. Its modes, on its bar.

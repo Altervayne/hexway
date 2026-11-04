@@ -42,7 +42,7 @@ impl HexColour {
 
     /// `#RRGGBB` in uppercase.
     pub fn canonical_text(self) -> String {
-        format!("#{:02X}{:02X}{:02X}", self.red, self.green, self.blue)
+        crate::hex_text::hex_text(self.red, self.green, self.blue)
     }
 }
 

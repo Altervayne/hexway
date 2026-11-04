@@ -117,6 +117,7 @@ pub fn builtin_name(token: &str) -> Option<TextKey> {
         "show_desktop" => TextKey::new("builtin.show_desktop"),
         "snip" => TextKey::new("builtin.snip"),
         "measure" => TextKey::new("builtin.measure"),
+        "pick_colour" => TextKey::new("builtin.pick_colour"),
         "settings" => TextKey::new("builtin.settings"),
         "hexway_config" => TextKey::new("builtin.hexway_config"),
         "hexway_settings" => TextKey::new("builtin.hexway_settings"),

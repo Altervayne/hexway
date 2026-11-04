@@ -85,6 +85,8 @@ impl RoutineRunner {
                     line: notice.line.clone(),
                     failed: notice.failed,
                     offer: notice.offer,
+                    swatch: notice.swatch,
+                    note: notice.note.clone(),
                 },
                 pulsing: false,
             });
@@ -120,6 +122,8 @@ impl RoutineRunner {
                 line: line.clone(),
                 failed: *failed,
                 offer: None,
+                swatch: None,
+                note: None,
             },
         };
         Some(RunChipView {

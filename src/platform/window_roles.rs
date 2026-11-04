@@ -151,9 +151,10 @@ pub fn create_status_window(placement: ScreenRectangle) -> Result<Window, Error>
 /// (physical pixels), so it is born at that screen's DPI and never moves. Not
 /// layered: it takes every click, and a click activates it, so its keys
 /// arrive here. Never in Alt+Tab. It is left out of screen captures, so a
-/// grab taken while it shows sees the desktop under it; on a Windows that
-/// cannot leave a window out, it shows in such a grab.
-pub fn create_overlay_window(placement: ScreenRectangle) -> Result<Window, Error> {
+/// grab taken while it shows sees the desktop under it. The flag returned
+/// says whether Windows took that: on one that cannot leave a window out, it
+/// is false and the overlay shows in such a grab.
+pub fn create_overlay_window(placement: ScreenRectangle) -> Result<(Window, bool), Error> {
     let window = create_hexway_window(
         WindowRole::Overlay,
         WS_POPUP,
@@ -163,8 +164,8 @@ pub fn create_overlay_window(placement: ScreenRectangle) -> Result<Window, Error
     )?;
     // SAFETY: a window this thread just created; the affinity is a plain
     // flag on it.
-    let _ = unsafe { SetWindowDisplayAffinity(window.handle().hwnd(), WDA_EXCLUDEFROMCAPTURE) };
-    Ok(window)
+    let excluded = unsafe { SetWindowDisplayAffinity(window.handle().hwnd(), WDA_EXCLUDEFROMCAPTURE) }.is_ok();
+    Ok((window, excluded))
 }
 
 /// Create the never-shown host window: the stable target for worker wakeups and
@@ -244,7 +245,8 @@ mod tests {
     #[test]
     fn an_overlay_is_made_hidden_in_its_role_and_left_out_of_captures() {
         let placement = ScreenRectangle { left: 0, top: 0, right: 2, bottom: 2 };
-        let overlay = create_overlay_window(placement).expect("an overlay window");
+        let (overlay, excluded) = create_overlay_window(placement).expect("an overlay window");
+        assert!(excluded, "this Windows leaves the window out of captures");
         let window = overlay.handle().hwnd();
         assert_eq!(window_role(window), Some(WindowRole::Overlay));
         let mut affinity = 0u32;

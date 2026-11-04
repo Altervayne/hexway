@@ -32,6 +32,9 @@ impl AppState {
         if let Some(chord) = self.screen_tool.hotkey() {
             wanted.push((HotkeyUse::Measure, chord));
         }
+        if let Some(chord) = self.screen_tool.pick_hotkey() {
+            wanted.push((HotkeyUse::Pick, chord));
+        }
         for hive in self.settings.session.store().hives() {
             if let HotkeySetting::Chord(chord) = hive.hotkey {
                 wanted.push((HotkeyUse::Hive(hive.id.clone()), chord));
@@ -99,6 +102,7 @@ impl AppState {
             HotkeyUse::Quiet => self.catalog().text(copy::HOLDER_QUIET).to_owned(),
             HotkeyUse::Tray => self.catalog().text(copy::HOLDER_TRAY).to_owned(),
             HotkeyUse::Measure => builtin_name("measure").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
+            HotkeyUse::Pick => builtin_name("pick_colour").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
             HotkeyUse::Hive(id) => self.hive_named(id).map_or_else(
                 || format!("hive.{id}"),
                 |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
@@ -157,7 +161,7 @@ impl AppState {
                     Some(HotkeyUse::Routine(id)) => {
                         self.hotkey_heard_while_recording(HotkeyTarget::Routine(id))
                     }
-                    Some(HotkeyUse::Measure) | None => {}
+                    Some(HotkeyUse::Measure | HotkeyUse::Pick) | None => {}
                 }
                 continue;
             }
@@ -175,6 +179,7 @@ impl AppState {
                 }
                 Some(HotkeyUse::Routine(id)) => self.run_record(&format!("routine.{id}")),
                 Some(HotkeyUse::Measure) => self.toggle_measure(),
+                Some(HotkeyUse::Pick) => self.toggle_pick(),
                 None => {}
             }
         }

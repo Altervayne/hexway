@@ -4,8 +4,16 @@
 //! to DIPs by its scale. Marks are laid out in these pixels, chrome in DIPs.
 
 // -- Crate Imports --
-use crate::render::{DpiScale, LogicalPoint, LogicalRect};
-use crate::screen_tools::VirtualPoint;
+use crate::render::{DpiScale, Error as RenderError, LogicalPoint, LogicalRect, RenderContext};
+use crate::screen_tools::{VirtualPoint, VirtualRect};
+
+/// What draws part of a screen's frozen frame onto the overlay: the part, as
+/// pixels of the frame from its top-left; the overlay DIPs where its first
+/// pixel's corner lands; and the device pixels each frame pixel covers. The
+/// frame lives on the render device under a key the application holds, so
+/// `ui` is handed this instead.
+pub type FrameDrawer<'a> =
+    &'a mut dyn FnMut(&mut RenderContext<'_>, VirtualRect, LogicalPoint, u32) -> Result<(), RenderError>;
 
 /// One overlay's pixels: its screen's top-left on the desktop and its scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,6 +48,18 @@ impl FrameSpace {
             right: corner.x + (right - left) as f32 * pixel,
             bottom: corner.y + (bottom - top) as f32 * pixel,
         }
+    }
+
+    /// `point` in the overlay's own pixels, from its top-left.
+    pub(in crate::ui) fn local(self, point: VirtualPoint) -> (i32, i32) {
+        (point.x - self.origin.x, point.y - self.origin.y)
+    }
+
+    /// The overlay's own pixels `left` to `right` and `top` to `bottom`,
+    /// right and bottom exclusive, as DIPs.
+    pub(in crate::ui) fn local_rect(self, left: i32, top: i32, right: i32, bottom: i32) -> LogicalRect {
+        let dips = |pixels: i32| self.scale.physical_to_logical(pixels);
+        LogicalRect { left: dips(left), top: dips(top), right: dips(right), bottom: dips(bottom) }
     }
 
     /// The top-left corner of the desktop pixel at `point`, in DIPs.

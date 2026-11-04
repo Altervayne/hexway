@@ -68,7 +68,6 @@ pub enum SessionInput {
     /// The tool's own hotkey, pressed again.
     OwnHotkey,
     /// Another screen tool's hotkey.
-    #[cfg_attr(not(test), expect(dead_code, reason = "Hexspan is the one screen tool with a hotkey, so no other tool's reaches a session"))]
     OtherToolHotkey,
     FocusLost,
     ScreensChanged,
@@ -83,6 +82,9 @@ pub enum Intent {
     Nothing,
     /// The tool aims at `at`: redraw what follows the pointer.
     Aim { at: VirtualPoint },
+    /// The main button went down while aiming, before anything says whether
+    /// it will drag.
+    Press { at: VirtualPoint, shift: bool },
     /// A press and release with no drag between.
     Click { at: VirtualPoint, shift: bool },
     DragStarted { from: VirtualPoint, to: VirtualPoint },
@@ -127,10 +129,11 @@ impl SessionState {
             // While waiting, a press is ignored too: the button held before
             // may be another one, still down under it.
             SessionInput::Pressed { point, shift } => {
-                if self.phase == Phase::Aiming {
-                    self.phase = Phase::Pressed { at: point, shift };
+                if self.phase != Phase::Aiming {
+                    return Intent::Nothing;
                 }
-                Intent::Nothing
+                self.phase = Phase::Pressed { at: point, shift };
+                Intent::Press { at: point, shift }
             }
             SessionInput::Released { point, buttons_held } => self.released(point, buttons_held),
             SessionInput::RightClicked | SessionInput::Escape | SessionInput::CloseAsked => self.escaped(),
@@ -266,7 +269,8 @@ mod tests {
     fn a_press_that_stays_within_the_threshold_is_a_click() {
         let mut session = SessionState::new(false, THRESHOLD);
         assert_eq!(session.handle(moved(10, 10, false)), Intent::Aim { at: point(10, 10) });
-        session.handle(SessionInput::Pressed { point: point(10, 10), shift: true });
+        let press = session.handle(SessionInput::Pressed { point: point(10, 10), shift: true });
+        assert_eq!(press, Intent::Press { at: point(10, 10), shift: true }, "the press is heard as it happens");
         assert_eq!(session.handle(moved(14, 6, true)), Intent::Nothing, "four pixels is still a click");
         let released = session.handle(released(14, 6));
         assert_eq!(released, Intent::Click { at: point(10, 10), shift: true });

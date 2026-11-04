@@ -12,7 +12,6 @@ use crate::config::paths::{SETTINGS_FILE_NAME, product_folder};
 
 /// The folder name under `%APPDATA%` and `%LOCALAPPDATA%`.
 const HEXPICK_FOLDER: &str = "Hexpick";
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app reads the pick history yet"))]
 const HISTORY_FILE_NAME: &str = "history.ini";
 
 /// `%APPDATA%\Hexpick\settings.ini`, with its save points in
@@ -25,7 +24,6 @@ pub fn hexpick_settings_paths() -> Option<SettingsPaths> {
 }
 
 /// `%LOCALAPPDATA%\Hexpick\history.ini`.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app reads the pick history yet"))]
 pub fn hexpick_history_path() -> Option<PathBuf> {
     Some(product_folder("LOCALAPPDATA", HEXPICK_FOLDER)?.join(HISTORY_FILE_NAME))
 }

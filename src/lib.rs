@@ -17,6 +17,7 @@ mod app;
 mod calendar;
 mod config;
 mod error;
+mod hex_text;
 mod jump;
 #[cfg(test)]
 mod line_cap;

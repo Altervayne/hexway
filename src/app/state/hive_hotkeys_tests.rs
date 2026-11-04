@@ -39,16 +39,17 @@ mod tests {
         // Registered in the order the settings ask for them, each taking the
         // lowest number free, as the sync does.
         let mut held: Vec<(HotkeyUse, u16)> = Vec::new();
-        for usage in [HotkeyUse::Hive("work".to_owned()), HotkeyUse::Measure, HotkeyUse::Hive("music".to_owned())] {
+        let usages = [HotkeyUse::Hive("work".to_owned()), HotkeyUse::Measure, HotkeyUse::Pick, HotkeyUse::Hive("music".to_owned())];
+        for usage in usages {
             let number = free_number(held.iter().map(|(_, number)| *number));
             held.push((usage, number));
         }
         let numbers: Vec<u16> = held.iter().map(|(_, number)| *number).collect();
-        assert_eq!(numbers, [0, 1, 2], "no two share a number");
+        assert_eq!(numbers, [0, 1, 2, 3], "no two share a number");
         held.retain(|(usage, _)| *usage != HotkeyUse::Measure);
         assert_eq!(free_number(held.iter().map(|(_, number)| *number)), 1, "the one let go is used again");
         held.push((HotkeyUse::Routine("morning".to_owned()), 1));
-        assert_eq!(free_number(held.iter().map(|(_, number)| *number)), 3);
+        assert_eq!(free_number(held.iter().map(|(_, number)| *number)), 4);
     }
 
     #[test]

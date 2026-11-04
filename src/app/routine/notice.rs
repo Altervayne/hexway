@@ -19,6 +19,9 @@ pub(in crate::app) struct Notice {
     pub(super) until: Instant,
     pub(super) failed: bool,
     pub(super) offer: Option<LineOffer>,
+    /// A line about a colour: its swatch, and a second line under it.
+    pub(super) swatch: Option<(u8, u8, u8)>,
+    pub(super) note: Option<Phrase>,
 }
 
 impl RoutineRunner {
@@ -31,6 +34,8 @@ impl RoutineRunner {
             until: now + ENDED_SHOWN_FOR,
             failed: true,
             offer: None,
+            swatch: None,
+            note: None,
         });
     }
 
@@ -49,7 +54,24 @@ impl RoutineRunner {
             until: now + shown_for,
             failed: false,
             offer,
+            swatch: None,
+            note: None,
         });
+    }
+
+    /// Show a line about a colour for `shown_for` while no run shows: the
+    /// colour's swatch before it, and `note` under it when there is one.
+    pub(in crate::app) fn note_colour_line(
+        &mut self,
+        (line, swatch, note): (Phrase, (u8, u8, u8), Option<Phrase>),
+        shown_for: Duration,
+        now: Instant,
+    ) {
+        self.note_line(line, None, shown_for, now);
+        if let Some(notice) = self.notice.as_mut() {
+            notice.swatch = Some(swatch);
+            notice.note = note;
+        }
     }
 
     /// Show a line saying something failed, with the critical pip, as

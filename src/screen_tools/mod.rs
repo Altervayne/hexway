@@ -3,16 +3,20 @@
 //! a function of those pixels and testable without a screen. The shared
 //! session (`session`) holds the frames and folds the overlays' input into
 //! intents its host carries out; Hexspan, the screen ruler (`span`), measures
-//! on the frames.
+//! on the frames, and Hexpick, the colour picker (`pick`), reads colours from
+//! them.
 
 // Submodules.
+mod pick;
 mod session;
 mod span;
 #[cfg(test)]
 mod test_support;
 
 // Re-exported for the overlays' host in `app` and their drawing in `ui`.
-pub(crate) use session::frame_set::{Frame, FrameSet, VirtualPoint, VirtualRect};
+pub(crate) use pick::pick_tool::{PickAction, PickTool};
+pub(crate) use pick::zoom::{Loupe, Zoom};
+pub(crate) use session::frame_set::{Frame, FrameSet, Pixel, VirtualPoint, VirtualRect};
 pub(crate) use session::session_state::{CloseReason, Intent, Phase, SessionInput, SessionState, drag_threshold};
 pub(crate) use span::edges::{Axis, Run};
 pub(crate) use span::measure::{LineMeasure, Reading};

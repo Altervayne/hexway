@@ -37,6 +37,7 @@ pub(in crate::app::state) fn action_named(token: &str) -> Option<QuickAction> {
         "show_desktop" => QuickAction::ShowDesktop,
         "snip" => QuickAction::Snip,
         "measure" => QuickAction::Measure,
+        "pick_colour" => QuickAction::PickColour,
         "settings" => QuickAction::OpenSettings,
         "hexway_config" => QuickAction::OpenHexwayConfig,
         "hexway_settings" => QuickAction::OpenHexwaySettings,

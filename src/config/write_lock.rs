@@ -7,8 +7,6 @@
 //! ends, so a crash leaves no stale lock. The lock file stays empty and is
 //! never read; deleting it is harmless.
 
-#![cfg_attr(not(test), expect(dead_code, reason = "only Hexpick's and Hexsnap's files take the lock, and nothing in the app saves them yet"))]
-
 // -- Std Imports --
 use std::fs::{File, OpenOptions};
 use std::io;

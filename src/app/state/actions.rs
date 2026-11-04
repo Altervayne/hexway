@@ -76,6 +76,7 @@ impl AppState {
             }
             QuickAction::Snip => self.request_launch("Snip", LaunchRequest::open("ms-screenclip:")),
             QuickAction::Measure => self.toggle_measure(),
+            QuickAction::PickColour => self.toggle_pick(),
             QuickAction::Restart | QuickAction::ShutDown => {
                 if let Some(run) = dispatched_power(quick) {
                     self.run_power(run);

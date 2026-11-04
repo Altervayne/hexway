@@ -9,6 +9,11 @@ use crate::render::color::Color;
 // # Rgb8 #
 // ########
 
+/// `numerator` over `denominator` (both positive) rounded half up.
+fn rounded(numerator: i64, denominator: i64) -> i64 {
+    (2 * numerator + denominator) / (2 * denominator)
+}
+
 /// An opaque 8-bit sRGB colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgb8 {
@@ -35,6 +40,40 @@ impl Rgb8 {
             channel(color.green),
             channel(color.blue),
         )
+    }
+
+    /// `#RRGGBB`, upper case: the one stored and copied HEX form.
+    pub fn hex_text(self) -> String {
+        crate::hex_text::hex_text(self.red, self.green, self.blue)
+    }
+
+    /// `rgb(242, 140, 40)`.
+    pub fn rgb_text(self) -> String {
+        format!("rgb({}, {}, {})", self.red, self.green, self.blue)
+    }
+
+    /// `hsl(30, 89%, 55%)`: each part rounded half up, the hue a whole turn
+    /// short of 360. Worked in integers, so a part exactly between two
+    /// whole numbers always rounds up, as a hand count does.
+    pub fn hsl_text(self) -> String {
+        let (red, green, blue) = (i64::from(self.red), i64::from(self.green), i64::from(self.blue));
+        let (high, low) = (red.max(green).max(blue), red.min(green).min(blue));
+        let (spread, sum) = (high - low, high + low);
+        let lightness = rounded(100 * sum, 510);
+        if spread == 0 {
+            return format!("hsl(0, 0%, {lightness}%)");
+        }
+        let room = if sum <= 255 { sum } else { 510 - sum };
+        let saturation = rounded(100 * spread, room);
+        let (toward, turn) = if high == red {
+            (green - blue, 0)
+        } else if high == green {
+            (blue - red, 120)
+        } else {
+            (red - green, 240)
+        };
+        let hue = rounded((60 * toward + turn * spread).rem_euclid(360 * spread), spread) % 360;
+        format!("hsl({hue}, {saturation}%, {lightness}%)")
     }
 
     pub fn to_hsl(self) -> Hsl {
@@ -135,4 +174,65 @@ pub fn contrast_ratio(first: Rgb8, second: Rgb8) -> f32 {
 pub fn hue_distance_degrees(first: f32, second: f32) -> f32 {
     let difference = (first - second).rem_euclid(360.0);
     difference.min(360.0 - difference)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::Rgb8;
+
+    #[test]
+    fn a_colour_is_written_as_code_in_each_copy_format() {
+        let orange = Rgb8::new(242, 140, 40);
+        assert_eq!(orange.hex_text(), "#F28C28");
+        assert_eq!(orange.rgb_text(), "rgb(242, 140, 40)");
+        assert_eq!(orange.hsl_text(), "hsl(30, 89%, 55%)");
+        assert_eq!(Rgb8::new(0, 0, 0).hex_text(), "#000000");
+        assert_eq!(Rgb8::new(0, 0, 0).hsl_text(), "hsl(0, 0%, 0%)");
+        assert_eq!(Rgb8::new(255, 255, 255).hsl_text(), "hsl(0, 0%, 100%)");
+    }
+
+    #[test]
+    fn a_part_exactly_between_two_whole_numbers_rounds_up() {
+        // Hue 197.5 degrees: a float pass can land either side of it.
+        assert_eq!(Rgb8::new(0x00, 0xAA, 0xF0).hsl_text(), "hsl(198, 100%, 47%)");
+    }
+
+    /// The textbook formulas over exact whole-number inputs, in `f64`, where a
+    /// quotient of small integers is exact at a tie and never within a
+    /// thousandth of one otherwise.
+    fn reference(red: u32, green: u32, blue: u32) -> String {
+        let (r, g, b) = (f64::from(red) / 255.0, f64::from(green) / 255.0, f64::from(blue) / 255.0);
+        let (high, low) = (r.max(g).max(b), r.min(g).min(b));
+        let lightness = (high + low) / 2.0;
+        let chroma = high - low;
+        let half_up = |value: f64| (value + 0.5 + 1e-9).floor() as u32;
+        if chroma == 0.0 {
+            return format!("hsl(0, 0%, {}%)", half_up(lightness * 100.0));
+        }
+        let saturation = chroma / (1.0 - (2.0 * lightness - 1.0).abs());
+        let sector = if high == r { ((g - b) / chroma).rem_euclid(6.0) } else if high == g { (b - r) / chroma + 2.0 } else { (r - g) / chroma + 4.0 };
+        format!("hsl({}, {}%, {}%)", half_up(sector * 60.0) % 360, half_up(saturation * 100.0), half_up(lightness * 100.0))
+    }
+
+    #[test]
+    fn every_fifth_colour_matches_the_exact_maths() {
+        for red in (0..=255).step_by(5) {
+            for green in (0..=255).step_by(5) {
+                for blue in (0..=255).step_by(5) {
+                    let colour = Rgb8::new(red as u8, green as u8, blue as u8);
+                    assert_eq!(colour.hsl_text(), reference(red, green, blue), "{}", colour.hex_text());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_hue_that_rounds_to_a_whole_turn_reads_as_zero() {
+        // 359.7 degrees of hue: red with a trace of blue.
+        assert_eq!(Rgb8::new(255, 0, 1).hsl_text(), "hsl(0, 100%, 50%)");
+    }
 }

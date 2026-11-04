@@ -1,9 +1,10 @@
 //! Hexspan's overlay on one screen. The base is the screen's frozen frame,
 //! one to one and opaque from the first frame, the quiet mark round it, and
-//! what the tool measures or aims at on this screen. On the screen under the
-//! pointer the instrument bar and its hint ride a layer above, which fades
-//! in with the session's first frame and hides while a drag is under way.
-//! The bar reads Spacing, Line and Box, the snap toggle, the unit and Close.
+//! what the tool measures or aims at on this screen, with the loupe beside
+//! the pointer when it is on. On the screen under the pointer the instrument
+//! bar and its hint ride a layer above, which fades in with the session's
+//! first frame and hides while a drag is under way. The bar reads Spacing,
+//! Line and Box, the snap toggle, the unit, the loupe toggle and Close.
 
 // -- Crate Imports --
 use super::measure_line::{MarkKit, draw_box_measure, draw_guides, draw_line_measure};
@@ -13,17 +14,18 @@ use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec, LogicalPoint, LogicalRect,
-    RenderContext,
+    Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalPoint, LogicalRect, RenderContext,
 };
 use crate::screen_tools::{Measured, Mode, SpanTool, Unit, VirtualPoint, VirtualRect};
 use crate::ui::copy::{SPAN_BOX, SPAN_HINT_BOX, SPAN_HINT_LINE, SPAN_HINT_SPACING, SPAN_LINE, SPAN_ONE_SCREEN, SPAN_SPACING};
 use crate::ui::glyphs::glyph_edit::{CLOSE, PLUS};
 use crate::ui::glyphs::glyph_instruments::{BOX, RULER, SNAP};
-use crate::ui::instruments::frame_space::FrameSpace;
-use crate::ui::instruments::instrument_bar::{BarControl, BarPart, BarPlaced, InstrumentBar, draw_bar, place_bar};
+use crate::ui::glyphs::glyph_set::SEARCH;
+use crate::ui::instruments::bar_state::{BarControl, BarState};
+use crate::ui::instruments::frame_space::{FrameDrawer, FrameSpace};
+use crate::ui::instruments::instrument_bar::{BarPart, InstrumentBar, draw_bar, place_bar};
+use crate::ui::instruments::loupe::{LoupeKit, LoupeShown, draw_loupe};
 use crate::ui::instruments::screen_mark::draw_screen_mark;
-use crate::ui::motion::INSTRUMENTS;
 
 /// The bar's layer, and its gap under the top of the work area.
 const BAR_LAYER: LayerKey = LayerKey(1);
@@ -32,7 +34,8 @@ const BAR_TOP_GAP: f32 = 16.0;
 const MODES_PART: usize = 0;
 const SNAP_PART: usize = 2;
 const UNITS_PART: usize = 3;
-const CLOSE_PART: usize = 4;
+const LOUPE_PART: usize = 4;
+const CLOSE_PART: usize = 5;
 /// The units, in the order the bar shows them.
 const UNITS: [Unit; 2] = [Unit::ScreenPixels, Unit::ScaledPixels];
 
@@ -42,14 +45,17 @@ pub enum SpanControl {
     Mode(Mode),
     Snap,
     Unit(Unit),
+    Loupe,
     Close,
 }
 
-fn control_of(control: BarControl) -> Option<SpanControl> {
+/// What a click on `control` of Hexspan's bar asks for.
+pub fn span_control(control: BarControl) -> Option<SpanControl> {
     match control.part {
         MODES_PART => Mode::ALL.get(control.option).map(|mode| SpanControl::Mode(*mode)),
         SNAP_PART => Some(SpanControl::Snap),
         UNITS_PART => UNITS.get(control.option).map(|unit| SpanControl::Unit(*unit)),
+        LOUPE_PART => Some(SpanControl::Loupe),
         CLOSE_PART => Some(SpanControl::Close),
         _ => None,
     }
@@ -61,68 +67,27 @@ pub struct SpanScreen<'a> {
     /// The screen on the desktop, in its pixels.
     pub bounds: VirtualRect,
     pub tool: &'a SpanTool,
+    /// Whether the loupe is on, which the bar's toggle shows.
+    pub loupe_on: bool,
+    /// The loupe, on the screen the pointer is on.
+    pub loupe: Option<LoupeShown<'a>>,
     /// The screen's work area, while the bar shows on this screen.
     pub work_area: Option<VirtualRect>,
     /// The session's first frame: the bar fades in.
     pub entering: bool,
 }
 
-/// One overlay's bar across its frames: where its controls sit, and the
-/// one the pointer is on or pressed.
-#[derive(Debug, Default)]
-pub struct SpanOverlay {
-    placed: Option<BarPlaced>,
-    hovered: Option<BarControl>,
-    pressed: Option<BarControl>,
-}
-
-impl SpanOverlay {
-    /// Whether `point` (overlay DIPs) is on the bar or its hint.
-    pub fn on_bar(&self, point: LogicalPoint) -> bool {
-        self.placed.as_ref().is_some_and(|placed| placed.plate.contains(point) || placed.hint.contains(point))
-    }
-
-    fn control(&self, point: LogicalPoint) -> Option<BarControl> {
-        self.placed.as_ref()?.control_at(point)
-    }
-
-    /// The pointer is at `point`, or off the overlay: returns whether the
-    /// bar draws again.
-    pub fn hover(&mut self, point: Option<LogicalPoint>) -> bool {
-        let hovered = point.and_then(|point| self.control(point));
-        std::mem::replace(&mut self.hovered, hovered) != hovered
-    }
-
-    /// A press at `point`: whether the bar takes it, which it then keeps
-    /// until the release.
-    pub fn press(&mut self, point: LogicalPoint) -> bool {
-        self.pressed = self.control(point);
-        self.on_bar(point)
-    }
-
-    /// Whether the bar holds a press.
-    pub fn holds_press(&self) -> bool {
-        self.pressed.is_some()
-    }
-
-    /// The release ending a press the bar kept: what a click on one control
-    /// asks for.
-    pub fn release(&mut self, point: LogicalPoint) -> Option<SpanControl> {
-        let pressed = self.pressed.take()?;
-        (self.control(point) == Some(pressed)).then(|| control_of(pressed)).flatten()
-    }
-}
-
 /// Paints one overlay: its base, and the bar's layer on the screen under the
 /// pointer.
 pub struct SpanPainter<'a> {
-    pub overlay: &'a mut SpanOverlay,
+    pub bar: &'a mut BarState,
     pub screen: SpanScreen<'a>,
     pub palette: &'a Palette,
     pub style: BarStyle,
     pub catalog: &'static Catalog,
-    /// Draws the frozen frame, one to one, over the whole overlay.
-    pub frame: &'a mut dyn FnMut(&mut RenderContext<'_>) -> Result<(), RenderError>,
+    /// Draws the frozen frame, one to one, over the whole overlay, and the
+    /// loupe's part of it magnified.
+    pub frame: FrameDrawer<'a>,
 }
 
 impl SpanPainter<'_> {
@@ -141,6 +106,7 @@ impl SpanPainter<'_> {
             BarPart::Divider,
             BarPart::Toggle { glyph: &SNAP, on: tool.snapping() },
             BarPart::Choice { options: &units, chosen: chosen_unit, small: true },
+            BarPart::Toggle { glyph: &SEARCH, on: self.screen.loupe_on },
             BarPart::Button { glyph: &CLOSE, side: 12.0 },
         ];
         let hint = match (tool.clamped(), tool.mode()) {
@@ -153,8 +119,8 @@ impl SpanPainter<'_> {
             parts: &parts,
             hint: catalog.text(hint),
             warn: tool.clamped(),
-            hovered: self.overlay.hovered,
-            pressed: self.overlay.pressed,
+            hovered: self.bar.hovered,
+            pressed: self.bar.pressed,
         })
     }
 
@@ -192,75 +158,34 @@ impl SpanPainter<'_> {
 
 impl LayerPainter for SpanPainter<'_> {
     fn paint_base(&mut self, context: &mut RenderContext<'_>) -> Result<(), RenderError> {
-        (self.frame)(context)?;
+        let bounds = self.screen.bounds;
+        let whole = VirtualRect { left: 0, top: 0, right: bounds.right - bounds.left, bottom: bounds.bottom - bounds.top };
+        (self.frame)(context, whole, LogicalPoint { x: 0.0, y: 0.0 }, 1)?;
         draw_screen_mark(context, self.palette)?;
-        let origin = VirtualPoint { x: self.screen.bounds.left, y: self.screen.bounds.top };
+        let origin = VirtualPoint { x: bounds.left, y: bounds.top };
         let space = FrameSpace::new(origin, context.dpi_scale());
         self.paint_marks(context, space)?;
+        if let Some(shown) = self.screen.loupe {
+            let kit = LoupeKit { space, palette: self.palette, style: self.style };
+            draw_loupe(context, kit, shown, &mut *self.frame)?;
+        }
         let placed = self.screen.work_area.map(|work| {
             let work_area = space.rect(work.left, work.top, work.right, work.bottom);
             self.with_bar(|bar| place_bar(context, bar, work_area, BAR_TOP_GAP))
         });
-        if placed.is_none() {
-            self.overlay.hovered = None;
-            self.overlay.pressed = None;
-        }
-        self.overlay.placed = placed;
+        self.bar.placed_now(placed);
         Ok(())
     }
 
     fn scene(&mut self) -> LayerScene {
-        let Some(placed) = &self.overlay.placed else {
-            return LayerScene::default();
-        };
-        let motion = match self.screen.entering {
-            true => LayerMotion::From { opacity: 0.0, offset: LogicalPoint { x: 0.0, y: 0.0 }, timing: INSTRUMENTS.enter },
-            false => LayerMotion::None,
-        };
-        LayerScene { layers: vec![LayerSpec::painted(BAR_LAYER, placed.bounds(), true).with_motion(motion)] }
+        self.bar.scene(BAR_LAYER, self.screen.entering)
     }
 
     fn paint_layer(&mut self, key: LayerKey, context: &mut RenderContext<'_>) -> Result<(), RenderError> {
-        let Some(placed) = self.overlay.placed.clone().filter(|_| key == BAR_LAYER) else {
+        let Some(placed) = self.bar.placed.clone().filter(|_| key == BAR_LAYER) else {
             return Ok(());
         };
         let (palette, style) = (self.palette, self.style);
         self.with_bar(|bar| draw_bar(context, (palette, style), bar, &placed))
-    }
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::{CLOSE_PART, SNAP_PART, SpanControl, SpanOverlay};
-    use crate::render::{LogicalPoint, LogicalRect};
-    use crate::ui::instruments::instrument_bar::{BarControl, BarPlaced};
-
-    fn at(x: f32, y: f32) -> LogicalPoint {
-        LogicalPoint { x, y }
-    }
-
-    /// A bar with the snap toggle at 0 to 32 and Close at 40 to 72.
-    fn overlay() -> SpanOverlay {
-        let control = |part, left| (BarControl { part, option: 0 }, LogicalRect { left, top: 0.0, right: left + 32.0, bottom: 32.0 });
-        let placed = BarPlaced::with_controls(vec![control(SNAP_PART, 0.0), control(CLOSE_PART, 40.0)]);
-        SpanOverlay { placed: Some(placed), ..SpanOverlay::default() }
-    }
-
-    #[test]
-    fn a_click_chooses_a_control_only_when_it_ends_on_the_one_it_began_on() {
-        let mut overlay = overlay();
-        assert!(overlay.press(at(10.0, 10.0)), "the bar keeps a press on it");
-        assert_eq!(overlay.release(at(50.0, 10.0)), None, "released on Close: nothing");
-        assert!(!overlay.holds_press(), "the press is over either way");
-        overlay.press(at(10.0, 10.0));
-        assert_eq!(overlay.release(at(12.0, 20.0)), Some(SpanControl::Snap));
-        overlay.press(at(50.0, 10.0));
-        assert_eq!(overlay.release(at(50.0, 10.0)), Some(SpanControl::Close));
-        assert!(!overlay.press(at(200.0, 300.0)), "off the bar the session takes it");
-        assert_eq!(overlay.release(at(200.0, 300.0)), None);
     }
 }

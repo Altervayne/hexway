@@ -38,7 +38,9 @@ pub struct PickHistory {
 pub enum HistoryChange {
     /// Colours picked, oldest first, each put at the front in turn.
     Picked(Vec<HexColour>),
+    #[cfg_attr(not(test), expect(dead_code, reason = "the colour history window removes a colour"))]
     Removed(HexColour),
+    #[cfg_attr(not(test), expect(dead_code, reason = "the colour history window clears the list"))]
     Cleared,
 }
 
@@ -63,7 +65,15 @@ impl std::fmt::Display for HistoryNotSaved {
     }
 }
 
+impl HistoryNotSaved {
+    /// Whether another writer held the file: a save worth trying again.
+    pub fn is_busy(&self) -> bool {
+        matches!(self, HistoryNotSaved::Locked(LockRefused::Held))
+    }
+}
+
 impl PickHistory {
+    #[cfg_attr(not(test), expect(dead_code, reason = "the colour history window lists the colours"))]
     pub fn colours(&self) -> &[HexColour] {
         &self.colours
     }
@@ -121,6 +131,7 @@ impl PickHistory {
 
 /// Read the history at `path`, at most `size` colours. A missing file holds
 /// nothing; one that cannot be read or decoded holds nothing too, said once.
+#[cfg_attr(not(test), expect(dead_code, reason = "the colour history window reads the list"))]
 pub fn load_history(path: Option<&Path>, size: u32) -> PickHistory {
     let read = match path.map(read_settings_bytes) {
         Some(Ok(Some(bytes))) => PickHistory::from_bytes(&bytes, size),
@@ -269,7 +280,10 @@ mod tests {
         let lock = WriteLock::take(&path).expect("taken");
         let locked = save_history(&path, &picked(&["#FFFFFF"]), 50);
         assert!(matches!(locked, Err(HistoryNotSaved::Locked(LockRefused::Held))), "{locked:?}");
-        let said = locked.unwrap_err().to_string();
+        let refusal = locked.unwrap_err();
+        assert!(refusal.is_busy(), "a held lock is worth waiting for");
+        assert!(!HistoryNotSaved::Failed("no room".to_owned()).is_busy());
+        let said = refusal.to_string();
         assert_eq!(said, "history.ini was not saved: another writer holds the file");
         let failed = HistoryNotSaved::Failed("no room".to_owned()).to_string();
         assert_eq!(failed, "history.ini was not saved: no room");

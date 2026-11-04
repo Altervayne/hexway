@@ -48,7 +48,7 @@ impl SideItem {
     /// row of its own, every other entry with its name. Its menu switches it.
     pub fn offered(entry: BandEntry) -> SideItem {
         match &entry {
-            BandEntry::Builtin(token) if token == "measure" => SideItem::Icons(vec![entry]),
+            BandEntry::Builtin(token) if token == "measure" || token == "pick_colour" => SideItem::Icons(vec![entry]),
             _ => SideItem::Action(entry),
         }
     }
@@ -196,11 +196,14 @@ mod tests {
     }
 
     #[test]
-    fn measure_is_added_as_an_icon_and_every_other_entry_with_its_name() {
+    fn the_screen_tools_are_added_as_icons_and_every_other_entry_with_its_name() {
         assert_eq!(SideItem::offered(builtin("measure")), SideItem::Icons(vec![builtin("measure")]));
+        assert_eq!(SideItem::offered(builtin("pick_colour")), SideItem::Icons(vec![builtin("pick_colour")]));
         assert_eq!(SideItem::offered(builtin("snip")), SideItem::Action(builtin("snip")));
         assert_eq!(SideItem::offered(BandEntry::Command("c1".to_owned())), SideItem::Action(BandEntry::Command("c1".to_owned())));
-        assert!(!SideItem::default_items().iter().any(|item| item.entries().contains(&builtin("measure"))), "not in the default set");
+        for token in ["measure", "pick_colour"] {
+            assert!(!SideItem::default_items().iter().any(|item| item.entries().contains(&builtin(token))), "{token}: not in the default set");
+        }
     }
 
     #[test]
