@@ -170,7 +170,7 @@ pub fn reserve_appbar_space(
     }
     reposition_appbar(raw, stored, RepositionMode::Forced);
     // A bar built while a fullscreen window covers its screen starts aside.
-    follow_fullscreen(window.handle());
+    follow_fullscreen(window.handle(), false);
 
     Ok(AppbarReservation { window: raw })
 }
@@ -231,7 +231,7 @@ pub(super) fn handle_appbar_callback(window: HWND, wparam: WPARAM, lparam: LPARA
         }
         ABN_FULLSCREENAPP => {
             note_fullscreen(lparam.0 != 0);
-            follow_fullscreen(WindowHandle::from_raw(window));
+            follow_fullscreen(WindowHandle::from_raw(window), false);
             note_system_event(SystemEvent::FullscreenChanged);
         }
         _ => {}

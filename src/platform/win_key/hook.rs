@@ -1,14 +1,14 @@
 //! The Windows key hook on its own thread (Sable 6.3): a low-level keyboard
 //! hook decides in its callback, never waits on the UI (WK-13), lets a taken
 //! Windows key release through only masked by an injected chord whose hotkey
-//! grants Hexway the foreground (the WK-3 fix), stands aside in fullscreen
-//! apps and excluded ones (WK-7, WK-8), ignores only Hexway's own injected
-//! keys (WK-14), and is reinstalled once when Windows silently removes it
-//! (WK-12).
+//! grants Hexway the foreground (the WK-3 fix), stands aside in exclusive
+//! fullscreen and for excluded apps (WK-7, WK-8), never takes a Win press
+//! Windows did not register (a game's own hook swallowed it), ignores only
+//! Hexway's own injected keys (WK-14), and is reinstalled once when Windows
+//! silently removes it (WK-12).
 
 // -- Std Imports --
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -23,6 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
+use super::gate::{gate_allows, win_held_from};
 use super::inject;
 use super::rules::{
     HookDirective, HookGate, HookKey, HookRules, VK_LWIN, VK_RWIN, WinChord, WinKeyConfig,
@@ -37,16 +38,6 @@ const HEALTH_CHECK: Duration = Duration::from_secs(30);
 /// A second removal inside this window leaves the hook off until the next
 /// start (WK-12).
 const REMOVAL_GRACE: Duration = Duration::from_secs(60);
-
-/// The fullscreen-front flag, set on the UI side where the shell's fullscreen
-/// reports are delivered.
-static FULLSCREEN_FRONT: AtomicBool = AtomicBool::new(false);
-
-/// Note whether a fullscreen window is in front, for the hook's stand-aside
-/// (WK-7).
-pub fn note_fullscreen_front(open: bool) {
-    FULLSCREEN_FRONT.store(open, Ordering::Relaxed);
-}
 
 /// The chords pressed and not yet taken, oldest first. The hook thread notes
 /// them and the UI thread takes them, so the queue is shared, never per thread.
@@ -239,8 +230,11 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     }
     let ours = event.flags.0 & LLKHF_INJECTED.0 != 0 && inject::is_own_injection(event.vkCode);
     // Windows' own key state is read only for a tracked hold, where it proves
-    // the hold is real: a Win release lost to the lock screen never clears it.
-    let win_held = is_win || ours || inject::windows_key_down();
+    // the hold is real: a Win release lost to the lock screen never clears it,
+    // and a Win press another hook swallowed is never taken. A Win press and
+    // Hexway's own keys need no read.
+    let tracked = RULES.with(|rules| rules.borrow().win_down());
+    let win_held = win_held_from(ours, is_win, tracked, wparam_is_down(wparam), inject::windows_key_down);
     if !win_held {
         trace_win_key(|| {
             let pending = RULES.with(|rules| rules.borrow().pending_label());
@@ -249,7 +243,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     }
     let key = HookKey {
         vk: event.vkCode,
-        down: matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN),
+        down: wparam_is_down(wparam),
         ours,
         win_held,
     };
@@ -277,20 +271,21 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     }
 }
 
-/// Whether the hook takes anything now: a switch is on, no fullscreen window
-/// is in front (WK-7), and no excluded app is (WK-8).
+/// Whether the message is a key press, not a release.
+fn wparam_is_down(wparam: WPARAM) -> bool {
+    matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN)
+}
+
+/// Whether the hook takes anything now: a switch is on, no app in exclusive
+/// fullscreen is in front (WK-7), and no excluded app is (WK-8).
 fn gate_open(config: &WinKeyConfig) -> bool {
-    if !config.takes_anything() || fullscreen_front() {
+    // The cached flag only: a shell query in this callback is slow enough for
+    // Windows to remove the hook.
+    if !gate_allows(config.takes_anything(), crate::platform::exclusive_fullscreen_front_cached()) {
         return false;
     }
     let excluded = &config.exclusions;
     excluded.is_empty() || !inject::foreground_excluded(excluded)
-}
-
-/// Whether a fullscreen window is in front: the shell reported one, and the
-/// foreground covers the screen it is on.
-fn fullscreen_front() -> bool {
-    FULLSCREEN_FRONT.load(Ordering::Relaxed) && crate::platform::fullscreen::foreground_covers_any_screen()
 }
 
 // #########

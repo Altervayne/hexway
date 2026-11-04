@@ -57,12 +57,16 @@ impl AppState {
             StartSource::Hotkey | StartSource::WinTaskbar => self.hotkey_source(),
             bar => Some(bar),
         };
+        // Over a fullscreen app the bars rejoin the topmost band now, so they
+        // sit beneath Start's shadow, not above it.
+        self.follow_fullscreen_for_hexway();
         if let Some(StartSource::Bar { window, .. }) = source {
             self.show_bar_for_start(window);
         }
         let (frame, seam, flush_edge, opened_from, edge) = match source {
             Some(StartSource::Bar { window, anchor }) => {
                 let Some(bar) = self.bars.iter().find(|bar| bar.handle == window) else {
+                    self.follow_fullscreen();
                     return;
                 };
                 let (dpi, edge) = (bar.dpi, bar.spec.edge);
@@ -90,6 +94,7 @@ impl AppState {
             }
             _ => {
                 let Some(monitor) = self.hotkey_monitor() else {
+                    self.follow_fullscreen();
                     return;
                 };
                 let frame = StartFrame::centred(monitor.work_area, monitor.dpi, self.start.main_rows);
@@ -155,6 +160,7 @@ impl AppState {
         if let Err(error) = resized {
             self.note_render_failure("Start surface resize failed", &error);
             self.hide_start_now();
+            self.follow_fullscreen();
             return;
         }
 
@@ -164,6 +170,7 @@ impl AppState {
         instance.handle.take_keyboard_focus();
         if !instance.handle.is_foreground() {
             self.hide_start_now();
+            self.follow_fullscreen();
             eprintln!("hexway: Windows did not let Start take the foreground, so it stays closed");
             // Start never opens without the keyboard (WK-3): say so where the
             // press that asked for it can be seen.
@@ -198,6 +205,7 @@ impl AppState {
         if let Err(error) = revealed {
             self.note_render_failure("Start draw failed", &error);
             self.hide_start_now();
+            self.follow_fullscreen();
             return;
         }
         self.start.visible = true;

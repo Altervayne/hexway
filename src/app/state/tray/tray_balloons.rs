@@ -118,7 +118,7 @@ impl AppState {
         if due {
             self.tray.balloons.look_at = None;
             let waiting = std::mem::take(&mut self.tray.balloons.waiting);
-            let fullscreen = self.tray_bar().is_some_and(|index| follow_fullscreen(self.bars[index].handle));
+            let fullscreen = self.tray_bar().is_some_and(|index| follow_fullscreen(self.bars[index].handle, false));
             let held = self.status.quiet.calm.is_on() || fullscreen;
             for (icon, serial, looks) in waiting {
                 let Some(landed) = self.tray.role.host().map(|host| host.balloon_landed(serial)) else {

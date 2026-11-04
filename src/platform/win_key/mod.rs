@@ -3,17 +3,19 @@
 //! Win+1 to 9, Win+T, Win+B to Hexway's bar, only while Hexway holds the
 //! Windows taskbar's place and only by the person's choice in `state.ini`
 //! `[shell]`. The pure rules live in `rules`, the thread and its injection in
-//! `hook`. Ctrl+Esc is never taken; the hook stands aside in fullscreen apps
-//! and the excluded ones; Windows' own behaviour returns the moment the hook
+//! `hook`. Ctrl+Esc is never taken; the hook stands aside in exclusive
+//! fullscreen and for the excluded apps, and never takes a Win press Windows
+//! did not register; Windows' own behaviour returns the moment the hook
 //! ends or the UI hangs.
 
 // Submodules.
 mod chords;
+mod gate;
 mod hook;
 mod inject;
 mod rules;
 
-pub use hook::{WinKeyHook, note_fullscreen_front, set_config, start};
+pub use hook::{WinKeyHook, set_config, start};
 pub use rules::{WinChord, WinChordMods, WinKeyConfig};
 
 /// The id the masking chord is registered under on the host: an injected

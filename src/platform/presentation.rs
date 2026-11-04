@@ -9,7 +9,8 @@ use windows::Win32::Graphics::Gdi::{
     DISPLAY_DEVICE_ACTIVE, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP, DISPLAY_DEVICEW, EnumDisplayDevicesW,
 };
 use windows::Win32::UI::Shell::{
-    QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
+    QUERY_USER_NOTIFICATION_STATE, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+    SHQueryUserNotificationState,
 };
 use windows::core::PCWSTR;
 
@@ -64,7 +65,13 @@ pub fn presenting_now() -> bool {
 /// Windows does not answer reads as none.
 pub fn exclusive_fullscreen_now() -> bool {
     // SAFETY: a query with no arguments.
-    unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_RUNNING_D3D_FULL_SCREEN)
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(is_d3d_exclusive)
+}
+
+/// Whether `state` is an app in exclusive Direct3D fullscreen. A borderless
+/// fullscreen window, a presentation and a busy screen are not.
+fn is_d3d_exclusive(state: QUERY_USER_NOTIFICATION_STATE) -> bool {
+    state == QUNS_RUNNING_D3D_FULL_SCREEN
 }
 
 // #########
@@ -73,7 +80,19 @@ pub fn exclusive_fullscreen_now() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::duplicated;
+    use super::{duplicated, is_d3d_exclusive};
+    use windows::Win32::UI::Shell::{
+        QUNS_ACCEPTS_NOTIFICATIONS, QUNS_APP, QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE,
+        QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN,
+    };
+
+    #[test]
+    fn only_exclusive_direct3d_fullscreen_is_exclusive() {
+        assert!(is_d3d_exclusive(QUNS_RUNNING_D3D_FULL_SCREEN));
+        for state in [QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_APP, QUNS_ACCEPTS_NOTIFICATIONS, QUNS_NOT_PRESENT, QUNS_QUIET_TIME] {
+            assert!(!is_d3d_exclusive(state), "{state:?}");
+        }
+    }
 
     #[test]
     fn a_source_on_two_monitors_is_a_duplicate_and_extended_screens_are_not() {

@@ -51,8 +51,9 @@ pub struct HookKey {
     pub win_held: bool,
 }
 
-/// Whether the hook takes anything right now: false while a fullscreen window
-/// is in front (WK-7) or an excluded app is (WK-8), and while a switch is off.
+/// Whether the hook takes anything right now: false while an app in exclusive
+/// fullscreen is in front (WK-7) or an excluded app is (WK-8), and while a
+/// switch is off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HookGate {
     pub take: bool,
@@ -143,7 +144,9 @@ impl HookRules {
             return HookDirective::Pass;
         }
         self.win_down = false;
-        if !gate.take {
+        // Windows never registered this press (another hook swallowed it), so
+        // its release is no tap and no chord of Hexway's.
+        if !gate.take || !key.win_held {
             return match self.pending.take() {
                 Some(pending) => HookDirective::FlushInject(InjectedKey { vk: pending.vk() }),
                 None => HookDirective::Pass,
@@ -513,20 +516,41 @@ mod tests {
     }
 
     #[test]
-    fn a_win_event_never_drops_a_hold_and_a_stale_release_of_the_pending_key_passes() {
+    fn an_unregistered_win_release_flushes_the_pending_key_and_a_stale_release_of_it_passes() {
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
         rules.on_key(down(VK_B), &both(), HookGate { take: TAKE });
         let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false };
         assert_eq!(
             rules.on_key(win_up, &both(), HookGate { take: TAKE }),
-            HookDirective::TakeChord(vec![WinChord::Tray])
+            HookDirective::FlushInject(InjectedKey { vk: VK_B }),
+            "Windows never saw the press: the held-back key goes back"
         );
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
         rules.on_key(down(VK_B), &both(), HookGate { take: TAKE });
         assert_eq!(rules.on_key(after_release_up(VK_B), &both(), HookGate { take: TAKE }), PASS);
         assert!(!rules.win_down());
+    }
+
+    #[test]
+    fn a_win_press_windows_never_registered_is_never_a_tap_or_a_chord() {
+        let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false };
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(win_up, &both(), HookGate { take: TAKE }), PASS, "no Start");
+        assert!(!rules.win_down());
+        for (vk, expected) in [(VK_B, 0x42), (VK_T, 0x54), (VK_X, 0x58), (0x33, 0x33)] {
+            let mut rules = fresh();
+            rules.on_key(down(VK_RWIN), &both(), HookGate { take: TAKE });
+            assert_eq!(rules.on_key(down(vk), &both(), HookGate { take: TAKE }), SWALLOW);
+            assert_eq!(
+                rules.on_key(win_up, &both(), HookGate { take: TAKE }),
+                HookDirective::FlushInject(InjectedKey { vk: expected }),
+                "{vk:#x}"
+            );
+            assert!(!rules.win_down());
+        }
     }
 
     #[test]

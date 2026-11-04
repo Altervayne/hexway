@@ -9,7 +9,7 @@
 use super::super::AppState;
 use super::PopOut;
 use crate::config::BarVisibility;
-use crate::platform::{PopOutRefusal, follow_fullscreen};
+use crate::platform::{PopOutRefusal, follow_fullscreen, refresh_exclusive_front};
 
 impl AppState {
     /// Pop the bar at `index` out, or keep it in, as its screen's settings
@@ -78,12 +78,24 @@ impl AppState {
     /// shows one steps aside, and a popped-out one there neither shows its
     /// line nor hears its edge.
     pub(in crate::app::state) fn follow_fullscreen(&mut self) {
+        self.follow_fullscreen_with(false);
+    }
+
+    /// The same, with a Hexway surface about to take the foreground: no bar
+    /// steps aside for it, so the bars are in place before it shows.
+    pub(in crate::app::state) fn follow_fullscreen_for_hexway(&mut self) {
+        self.follow_fullscreen_with(true);
+    }
+
+    fn follow_fullscreen_with(&mut self, hexway_front: bool) {
+        // The hook reads this answer; the shell is asked here, never there.
+        refresh_exclusive_front();
         // A screen tool's overlay in front holds the bars where they stand.
         if self.screen_tool.holds_bars() {
             return self.keep_overlays_on_top();
         }
         for index in 0..self.bars.len() {
-            let aside = follow_fullscreen(self.bars[index].handle);
+            let aside = follow_fullscreen(self.bars[index].handle, hexway_front);
             let Some(pop) = self.bars[index].pop.as_mut() else {
                 continue;
             };
