@@ -14,7 +14,8 @@
 //! elevation probe falling back to `WM_NULL`, and each call that minimizes,
 //! closes or restores a window run as administrator, with how it ended and
 //! what the look at the result found, and the Windows key hook dropping a
-//! stale hold or reinstalling after a silent removal. A known copy kind is
+//! stale hold or reinstalling after a silent removal, and each grant of the
+//! foreground to a process, with whether Windows took it. A known copy kind is
 //! said once. It reads and writes nothing but stderr, and never changes how
 //! a message is answered. The tray thread and the UI thread share one
 //! limiter, so the trace stays within 50 lines a second across both.
@@ -104,6 +105,17 @@ pub(in crate::platform) fn trace_win_key(line: impl FnOnce() -> String) {
     }
     if let Some(mut state) = trace_state() {
         write_admitted(&mut state, || format!("hexway: trace: win key: {}", line()));
+    }
+}
+
+/// Trace one line about a grant of the foreground to a process: whose it is,
+/// the file it runs, and whether Windows took the grant.
+pub(in crate::platform) fn trace_foreground_grant(line: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Some(mut state) = trace_state() {
+        write_admitted(&mut state, || format!("hexway: trace: foreground grant: {}", line()));
     }
 }
 

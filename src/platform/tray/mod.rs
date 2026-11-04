@@ -31,7 +31,7 @@ mod tray_thread;
 mod tray_window;
 
 pub(crate) use badge_events::BadgeSnapshot;
-pub(crate) use callbacks::{deliver_tray_gesture, press_thumb_button};
+pub(crate) use callbacks::{deliver_tray_gesture, grant_icon_owner, press_thumb_button};
 pub(crate) use tray_exchange::{TrayError, TrayOrder, TraySnapshot};
 
 /// The tray's two threads: the one that owns Hexway's tray window, and the
@@ -42,7 +42,7 @@ pub(crate) const TRAY_THREAD_NAMES: [&str; 2] = ["tray", "tray-forward"];
 pub(in crate::platform) use shell_trace::trace_bar_message;
 pub(crate) use shell_trace::{trace_click, trace_jump_list, trace_menu_hold};
 pub(in crate::platform) use shell_trace::{
-    trace_elevation_probe, trace_foreground_change, trace_win_key, trace_window_request,
+    trace_elevation_probe, trace_foreground_change, trace_foreground_grant, trace_win_key, trace_window_request,
     watch_foreground_in_trace,
 };
 pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};

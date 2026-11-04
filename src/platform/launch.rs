@@ -24,11 +24,12 @@ use windows::Win32::UI::Shell::{
     SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
     ShellExecuteExW,
 };
-use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, SW_SHOWNORMAL};
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::argument_quoter::shell_parameters;
+use super::foreign::grant_foreground;
 use super::most_recent_error_code;
 use crate::config::expand_environment_variables;
 
@@ -241,7 +242,7 @@ fn launch_through_shell(
     // null. On failure the shell sets the thread's last-error.
     match unsafe { ShellExecuteExW(&mut execute_info) } {
         Ok(()) => LaunchOutcome::Launched {
-            process_id: take_launched_process(execute_info.hProcess),
+            process_id: take_launched_process(execute_info.hProcess, target),
         },
         Err(_) => LaunchOutcome::Failed {
             code: most_recent_error_code(),
@@ -251,23 +252,25 @@ fn launch_through_shell(
 
 /// The id of the process a shell launch started, allowed to take the
 /// foreground so its first window can come forward; the handle is closed
-/// here. `None` when
+/// here, with `target` named in the trace. `None` when
 /// the shell handed the launch to a running process.
-fn take_launched_process(process: HANDLE) -> Option<u32> {
+fn take_launched_process(process: HANDLE, target: &str) -> Option<u32> {
     if process.is_invalid() || process.0.is_null() {
         return None;
     }
     // SAFETY: the handle the shell returned for this launch, read and closed
-    // once; the grant names that one process.
-    unsafe {
+    // once.
+    let process_id = unsafe {
         let process_id = GetProcessId(process);
         let _ = CloseHandle(process);
-        if process_id == 0 {
-            return None;
-        }
-        let _ = AllowSetForegroundWindow(process_id);
-        Some(process_id)
+        process_id
+    };
+    if process_id == 0 {
+        return None;
     }
+    // The grant names that one process; the trace says how it went.
+    grant_foreground(process_id, "launched process", target);
+    Some(process_id)
 }
 
 /// A program with no window and closed standard streams. Without the closed

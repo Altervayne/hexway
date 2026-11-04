@@ -21,6 +21,7 @@ mod tray_balloons;
 mod tray_blink;
 mod tray_drag;
 mod tray_input;
+mod tray_launch_grant;
 mod tray_menu;
 mod tray_panel;
 mod tray_pictures;

@@ -6,7 +6,9 @@
 //! Start app tile, a program through the trust ask (Start opens only to show
 //! it), which a pin made from Hexway's own menu answered as it was made. The
 //! single-instance apps among them may bring their running window forward, so
-//! each of the app's processes is allowed the foreground first.
+//! each of the app's processes is allowed the foreground first, and the owner
+//! of each tray icon that runs the pin's program at the click (an app with no
+//! window has no other process to grant).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -63,6 +65,7 @@ impl AppState {
                 self.launch_target(&target, elevated && !packaged, label, None);
             }
             SlotLaunch::PinThroughTrust(target) => {
+                self.allow_running_tray_apps(&target, pin);
                 let (label, record) = (label(), pin.map(|pin| pin.record_name()));
                 let run = if elevated {
                     StartRun::OpenElevated { target, label, record }
@@ -73,6 +76,7 @@ impl AppState {
                 self.run_pin_through_trust(run);
             }
             SlotLaunch::Pin(target) => {
+                self.allow_running_tray_apps(&target, pin);
                 let label = label();
                 let serial = self.note_starting(slot.key);
                 self.launch_target(&target, elevated, &label, Some((slot.key, serial)));

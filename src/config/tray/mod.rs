@@ -17,6 +17,7 @@ pub(in crate::config) use tray_icon::read_tray_icons;
 pub use tray_keys::{EffectiveTray, TrayLayer};
 pub(in crate::config) use tray_keys::{KEY_TRAY_HOTKEY, SECTION_TRAY, read_tray_section};
 pub use tray_match::{TrayIdentity, tray_record_for};
+pub(crate) use tray_match::{reads_as_version, versions_apart};
 
 // #########
 // # Tests #

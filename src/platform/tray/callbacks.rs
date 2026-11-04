@@ -12,7 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_COMMAND};
 
 // -- Crate Imports --
 use super::tray_facts::handle_bits;
-use crate::platform::foreign::{allow_foreground, window_owner, window_process};
+use crate::platform::foreign::{allow_foreground, grant_foreground, window_owner, window_process};
 use crate::platform::{ForeignWindow, PostedRequest};
 use crate::tray::{CallbackPost, ProcessStamp};
 
@@ -48,6 +48,17 @@ pub(crate) fn deliver_tray_gesture(
         }
     }
     PostedRequest::Posted
+}
+
+/// Let the app that owns an icon take the foreground, before a launch of its
+/// program is posted, so it may bring its running window forward. Granted only
+/// while `process` still owns the window `owner`, so a reused process id is
+/// never granted; `program` is the file it runs, for the trace. Returns
+/// whether the grant was made.
+pub(crate) fn grant_icon_owner(owner: u32, process: ProcessStamp, program: &str) -> bool {
+    let still_owned = window_owner(handle_bits(owner))
+        .is_some_and(|now| now.process_id == process.id && now.process_start == process.started);
+    still_owned && grant_foreground(process.id, "tray owner", program)
 }
 
 /// Tell `window`'s app the person clicked its toolbar button `id`, as the

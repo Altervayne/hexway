@@ -6,7 +6,8 @@
 //! IDLE over pythonw) never claims a plain window of it. The same rule says
 //! which Start targets open a window and which windows a bar pin holds. A
 //! window's app is launched again only by its own AppUserModelID or its own
-//! program, never by a shortcut found by target.
+//! program, never by a shortcut found by target. A Squirrel program in its
+//! versioned folder belongs to the app whose shortcut runs the folder's stub.
 
 // -- Std Imports --
 use std::collections::HashMap;
@@ -17,6 +18,7 @@ use super::identity::{
     relaunch_program, runs_as_program,
 };
 use super::model::WindowEntry;
+use super::squirrel::squirrel_stub;
 use crate::config::{PinRecord, TileTarget, same_target_text};
 use crate::platform::{InstalledApp, expand_environment_variables};
 
@@ -94,7 +96,14 @@ impl AppLookup {
         if let Some(id) = app_user_model_id(entry) {
             return self.app_named(id);
         }
-        self.app_of_program(program_path(entry))
+        let path = program_path(entry);
+        self.app_of_program(path).or_else(|| self.app_of_squirrel(path))
+    }
+
+    /// The installed app whose shortcut runs the stub of the Squirrel program
+    /// at `path`, a versioned `app-<version>` folder's.
+    pub(in crate::app) fn app_of_squirrel(&self, path: &str) -> Option<&InstalledApp> {
+        self.app_of_program(&squirrel_stub(path)?)
     }
 
     /// The installed app whose one shortcut runs the program at `path`.

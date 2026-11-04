@@ -44,7 +44,7 @@ pub fn tray_record_for<'a>(records: &'a [TrayIconRecord], identity: &TrayIdentit
 }
 
 /// Whether two program paths name one program in two versioned folders.
-fn versions_apart(one: &str, two: &str) -> bool {
+pub(crate) fn versions_apart(one: &str, two: &str) -> bool {
     let segments = |path: &str| -> Vec<String> {
         expand_environment_variables(path.trim())
             .replace('/', "\\")
@@ -65,7 +65,7 @@ fn versions_apart(one: &str, two: &str) -> bool {
 }
 
 /// `app-` then digits and dots, or digits and dots alone with a dot.
-fn reads_as_version(segment: &str) -> bool {
+pub(crate) fn reads_as_version(segment: &str) -> bool {
     let digits_and_dots = |text: &str| {
         !text.is_empty()
             && text.chars().all(|character| character.is_ascii_digit() || character == '.')

@@ -25,7 +25,7 @@ use windows::core::w;
 // -- Crate Imports --
 use super::foreign_window::{ForeignWindow, is_cloaked};
 use super::window_requests::{PostedRequest, trace_call};
-use crate::platform::tray::trace_elevation_probe;
+use crate::platform::tray::{trace_elevation_probe, trace_foreground_grant};
 
 // ##############
 // # Activation #
@@ -162,6 +162,34 @@ pub fn allow_foreground(process_id: u32) {
     }
 }
 
+/// Let `process_id` take the foreground as `allow_foreground` does, and say in
+/// the shell trace how it went: `role` is whose process it is and `program`
+/// the file it runs. A process of higher integrity refuses the grant, and the
+/// trace carries the system's error. Returns whether the grant was made.
+pub(in crate::platform) fn grant_foreground(process_id: u32, role: &str, program: &str) -> bool {
+    // SAFETY: names one process; fails harmlessly when the right is gone.
+    let granted = unsafe { AllowSetForegroundWindow(process_id) };
+    let error = granted.err().map(|error| win32_code(error.code().0 as u32));
+    trace_foreground_grant(|| grant_line(process_id, role, program, error));
+    error.is_none()
+}
+
+/// The Win32 error inside an `HRESULT` the windows crate built from one
+/// (`0x8007xxxx`); any other value as it is.
+fn win32_code(hresult: u32) -> u32 {
+    if hresult >> 16 == 0x8007 { hresult & 0xFFFF } else { hresult }
+}
+
+/// The trace line for one grant: the process, whose it is, the file it runs,
+/// and whether Windows took the grant.
+fn grant_line(process_id: u32, role: &str, program: &str, error: Option<u32>) -> String {
+    let file = program.rsplit(['\\', '/']).next().unwrap_or(program);
+    match error {
+        None => format!("{role} pid {process_id} ({file}): allowed"),
+        Some(code) => format!("{role} pid {process_id} ({file}): refused, error {code}"),
+    }
+}
+
 // ############
 // # Requests #
 // ############
@@ -224,11 +252,27 @@ pub(super) fn is_refusal(posted: bool, error: WIN32_ERROR) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Restoration, is_refusal, probe_accepts, restore_minimized, switch_unless_hung};
+    use super::{Restoration, grant_line, win32_code, is_refusal, probe_accepts, restore_minimized, switch_unless_hung};
     use std::cell::Cell;
     use windows::Win32::Foundation::{
         ERROR_ACCESS_DENIED, ERROR_INVALID_WINDOW_HANDLE, WIN32_ERROR,
     };
+
+    #[test]
+    fn a_grant_error_is_the_win32_code_inside_the_hresult() {
+        assert_eq!(win32_code(0x8007_0005), 5, "access denied");
+        assert_eq!(win32_code(0x8000_4005), 0x8000_4005, "not a Win32 error");
+    }
+
+    #[test]
+    fn a_grant_line_names_the_process_the_file_and_the_outcome() {
+        let path = r"C:\Users\a\AppData\Local\Discord\app-1.0.9266\Discord.exe";
+        assert_eq!(grant_line(42, "tray owner", path, None), "tray owner pid 42 (Discord.exe): allowed");
+        assert_eq!(
+            grant_line(42, "launched process", path, Some(5)),
+            "launched process pid 42 (Discord.exe): refused, error 5"
+        );
+    }
 
     #[test]
     fn the_probe_flags_a_window_only_when_access_is_denied() {

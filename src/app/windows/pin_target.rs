@@ -15,6 +15,7 @@
 use super::app_lookup::{AppLookup, FRAME_HOST, relaunch_of};
 use super::identity::{CommandLine, app_user_model_id, normalized_path, program_path, read_command};
 use super::model::WindowEntry;
+use super::squirrel::squirrel_stub;
 use crate::config::TileTarget;
 use crate::platform::expand_environment_variables;
 
@@ -44,10 +45,7 @@ pub(in crate::app) fn pin_target_of(
         let target_path = matches!(target, TileTarget::App(_))
             .then(|| program_path(entry).to_owned())
             .filter(|path| !path.is_empty());
-        return Ok(PinTarget {
-            target,
-            target_path,
-        });
+        return Ok(squirrel_app(&target, lookup).unwrap_or(PinTarget { target, target_path }));
     }
     // An AppUserModelID no installed app has: its relaunch command, else
     // its own program.
@@ -85,6 +83,18 @@ pub(in crate::app) fn pin_target_of(
                 .ok_or(PinRefusal::NoProgram)
         }
     }
+}
+
+/// The pin of a Squirrel program in its versioned folder, which the next update
+/// moves: the installed app whose shortcut runs the folder's stub, with the
+/// stub as its program. `None` for any other target, or with no such app.
+fn squirrel_app(target: &TileTarget, lookup: &AppLookup) -> Option<PinTarget> {
+    let TileTarget::Path(path) = target else {
+        return None;
+    };
+    let stub = squirrel_stub(path)?;
+    let app = lookup.app_of_program(&stub)?;
+    Some(PinTarget { target: TileTarget::App(app.parsing_name.clone()), target_path: Some(stub) })
 }
 
 /// Whether `path` names a program wherever it runs from: a drive path, a
@@ -135,6 +145,46 @@ mod tests {
             target: TileTarget::Path(program.to_owned()),
             target_path: None,
         }
+    }
+
+    #[test]
+    fn a_squirrel_program_pins_as_its_start_app_with_the_root_stub_only_when_listed() {
+        const VERSIONED: &str = r"C:\Users\a\AppData\Local\Discord\app-1.0.9266\Discord.exe";
+        const STUB: &str = r"C:\Users\a\AppData\Local\Discord\Discord.exe";
+        let discord = InstalledApp {
+            display_name: "Discord".to_owned(),
+            parsing_name: r"{F1B32785}\Discord Inc\Discord.lnk".to_owned(),
+            app_user_model_id: None,
+            link_target: Some(STUB.to_owned()),
+        };
+        let window = entry_of(7, VERSIONED);
+        let lookup = AppLookup::new(std::slice::from_ref(&discord));
+        assert_eq!(
+            pin_target_of(&window, &lookup),
+            Ok(PinTarget { target: TileTarget::App(discord.parsing_name.clone()), target_path: Some(STUB.to_owned()) })
+        );
+        assert_eq!(pin_target_of(&window, &AppLookup::new(&[])), Ok(path(VERSIONED)), "not listed: as before");
+        let store = store_from_text(&format!("[pin.d]\norder = 1\ntarget = app:{}\ntarget_path = {STUB}\n", discord.parsing_name));
+        assert!(pin_holds(&store.pins()[0], &window, &lookup), "the new pin holds its window");
+        assert_eq!(pin_target_of(&entry_of(8, STUB), &lookup), Ok(path(STUB)), "the stub itself: unchanged");
+        let loose = entry_of(9, r"C:\Tools\tool.exe");
+        assert_eq!(pin_target_of(&loose, &lookup), Ok(path(r"C:\Tools\tool.exe")), "no app-<version> folder: unchanged");
+    }
+
+    #[test]
+    fn a_stub_two_shortcuts_share_leaves_the_squirrel_pin_a_path() {
+        use super::squirrel_app;
+        const STUB: &str = r"C:\Local\Chat\Chat.exe";
+        let shortcut = |parsing: &str| InstalledApp {
+            display_name: "Chat".to_owned(),
+            parsing_name: parsing.to_owned(),
+            app_user_model_id: None,
+            link_target: Some(STUB.to_owned()),
+        };
+        let target = TileTarget::Path(r"C:\Local\Chat\app-2.0.1\Chat.exe".to_owned());
+        assert!(squirrel_app(&target, &AppLookup::new(&[shortcut(r"{A}\Chat.lnk")])).is_some());
+        let shared = AppLookup::new(&[shortcut(r"{A}\Chat.lnk"), shortcut(r"{B}\Chat.lnk")]);
+        assert_eq!(squirrel_app(&target, &shared), None);
     }
 
     #[test]

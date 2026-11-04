@@ -26,6 +26,7 @@ mod window_watch;
 pub use activation::{
     Activation, accepts_messages, allow_foreground, bring_forward, return_focus, switch_back,
 };
+pub(in crate::platform) use activation::grant_foreground;
 pub use window_requests::{
     PostAnswer, PostedRequest, minimize_async, request_close, request_minimize, trace_look, window_cloaked,
     window_hidden, window_hidden_bits,
