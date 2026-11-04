@@ -1,8 +1,9 @@
 //! What keeps a popped-out bar out: Start opened from it, its window list
 //! surface, a status panel opened from it, a drag on it, a file dragged over
-//! it, a change on its screen waiting to be kept, the bar being moved, and
-//! the pointer on it. When the last of those goes, the linger before it hides
-//! starts. Also the timers a popped-out bar runs on its own window.
+//! it, a change on its screen waiting to be kept, the bar being moved, a
+//! screen tool open, and the pointer on it. When the last of those goes, the
+//! linger before it hides starts. Also the timers a popped-out bar runs on
+//! its own window.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -19,6 +20,7 @@ impl AppState {
             || self.status_open_on(handle)
             || self.bars[index].bar.is_dragging()
             || self.bars[index].pop.as_ref().is_some_and(|pop| pop.dragged_over)
+            || self.screen_tool.holds_bars()
             || self
                 .screens
                 .holds_bar(handle, &self.bars[index].monitor_device_name)

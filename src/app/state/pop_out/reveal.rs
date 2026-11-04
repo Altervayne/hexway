@@ -15,9 +15,11 @@ use super::{HIDE_TIMER, LEAVE, REST_TIMER, SHOW, SLID_TIMER};
 use crate::render::{MotionScale, Presence};
 
 impl AppState {
-    /// Show the popped-out bar at `index`, from wherever it is.
+    /// Show the popped-out bar at `index`, from wherever it is; never under
+    /// a screen tool, which holds every bar as it stands.
     pub(in crate::app::state) fn show_popped(&mut self, index: usize) {
-        let Some(pop) = self.bars[index].pop.as_mut() else {
+        let held = self.screen_tool.holds_bars();
+        let Some(pop) = self.bars[index].pop.as_mut().filter(|_| !held) else {
             return;
         };
         if pop.layered {

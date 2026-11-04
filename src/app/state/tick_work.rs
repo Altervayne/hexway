@@ -62,6 +62,7 @@ impl AppState {
             TimerTick::VolumeChip => self.on_volume_chip_timer(),
             TimerTick::BandCheck => self.on_band_check_timer(),
             TimerTick::RestoreCheck => self.on_restore_check_timer(),
+            TimerTick::GrabDeadline => self.on_grab_deadline(),
             TimerTick::Surface(tick) => self.run_surface_tick(tick),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),
@@ -99,6 +100,7 @@ impl AppState {
         match event {
             SystemEvent::ShellRestarted => self.renew_after_shell_restart(),
             SystemEvent::DisplayChanged => {
+                self.screen_tool_screens_changed();
                 self.begin_topology_settle();
                 self.read_presenting();
             }
@@ -134,7 +136,7 @@ impl AppState {
             SystemEvent::PowerChanged => self.on_power_changed(),
             SystemEvent::Resumed => self.on_resumed(),
             SystemEvent::EscapePressed => {
-                if !self.cancel_button_drag() && !self.cancel_tray_drag() {
+                if !self.escape_screen_tool() && !self.cancel_button_drag() && !self.cancel_tray_drag() {
                     self.on_move_bar_escape();
                 }
             }

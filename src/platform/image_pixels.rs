@@ -41,6 +41,14 @@ impl ImagePixels {
     }
 }
 
+/// The bytes alone, so a frame of the screen tools holds the pixels as they
+/// were grabbed.
+impl AsRef<[u8]> for ImagePixels {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+
 // #########
 // # Alpha #
 // #########

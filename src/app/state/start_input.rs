@@ -103,6 +103,7 @@ impl AppState {
         self.drain_picked();
         self.drain_picked_path();
         self.drain_setup_io();
+        self.drain_screen_grabs();
         self.drain_window_facts();
         self.drain_jump_lists();
         self.drain_arranger();

@@ -29,7 +29,6 @@ pub struct Run {
 
 impl Run {
     /// How many pixels the run holds.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
     pub fn length(self) -> u32 {
         (self.end - self.start + 1) as u32
     }
@@ -82,7 +81,6 @@ pub fn run_through(source: &impl PixelSource, point: VirtualPoint, axis: Axis) -
 /// (`Horizontal` for an edge between two columns). From `at` the run grows
 /// while the pixels on the two sides still differ, so it covers the edge's
 /// own length, not the whole screen.
-#[cfg_attr(not(test), expect(dead_code, reason = "no snapped edge is drawn yet"))]
 pub fn edge_run(source: &impl PixelSource, axis: Axis, inside: i32, outside: i32, at: i32) -> Run {
     let point_at = |line: i32, position: i32| match axis {
         Axis::Horizontal => VirtualPoint { x: line, y: position },

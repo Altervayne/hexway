@@ -201,7 +201,7 @@ impl SettingsView {
         };
         self.close_band_menu();
         let at = self.model.settings.start_side_items.len();
-        let edit = SideEdit::Insert { at, item: SideItem::Action(offer.choice.entry) };
+        let edit = SideEdit::Insert { at, item: SideItem::offered(offer.choice.entry) };
         self.edit_band(&edit, Landing::Line(usize::MAX))
     }
 

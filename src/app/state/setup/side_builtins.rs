@@ -16,7 +16,7 @@ pub(in crate::app::state) const SIDE_PLACES: [&str; 9] = [
 ];
 
 /// The tools Start's "+ Add" offers the side panel, in its order.
-pub(in crate::app::state) const SIDE_TOOLS: [&str; 13] = [
+pub(in crate::app::state) const SIDE_TOOLS: [&str; 14] = [
     "control_panel",
     "terminal",
     "terminal_admin",
@@ -25,6 +25,7 @@ pub(in crate::app::state) const SIDE_TOOLS: [&str; 13] = [
     "task_manager",
     "show_desktop",
     "snip",
+    "measure",
     "lock",
     "calculator",
     "clipboard_history",
@@ -34,7 +35,7 @@ pub(in crate::app::state) const SIDE_TOOLS: [&str; 13] = [
 
 /// The built-in actions a side panel item can run, in the order the editors
 /// offer them: the person's places, then the tools.
-pub(in crate::app::state) const SIDE_BUILTINS: [&str; 23] = [
+pub(in crate::app::state) const SIDE_BUILTINS: [&str; 24] = [
     "this_pc",
     "file_explorer",
     "user_folder",
@@ -47,6 +48,7 @@ pub(in crate::app::state) const SIDE_BUILTINS: [&str; 23] = [
     "lock",
     "show_desktop",
     "snip",
+    "measure",
     "settings",
     "hexway_settings",
     "task_manager",

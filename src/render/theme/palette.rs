@@ -86,6 +86,16 @@ pub(super) const TEXT_SELECTION_ALPHA: f32 = 0.35;
 pub const HOVER_VEIL_ON_SURFACE: f32 = 0.075;
 pub const HOVER_VEIL_ON_PLATE: f32 = 0.042;
 
+/// What keeps a mark readable over any screen content: `surface_base` at
+/// these behind a halo hairline's core and under a contrast plate's text,
+/// and the accent at the last for the frame round a frozen screen.
+pub const HALO_ALPHA: f32 = 0.60;
+pub const PLATE_ALPHA: f32 = 0.86;
+pub const FROZEN_MARK_ALPHA: f32 = 0.35;
+
+/// The band behind a picture tile's name: `surface_base` at this.
+pub const TILE_SCRIM_ALPHA: f32 = 0.86;
+
 impl Palette {
     /// The brand palette.
     pub const CORRIDOR: Palette = Palette {

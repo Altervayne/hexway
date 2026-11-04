@@ -6,6 +6,7 @@
 pub(super) mod account_glyphs;
 pub(super) mod battery_glyph;
 pub(super) mod glyph_edit;
+pub(super) mod glyph_instruments;
 pub(super) mod glyph_set;
 pub(super) mod glyph_settings;
 pub(super) mod glyph_tools;

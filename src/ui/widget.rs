@@ -83,6 +83,9 @@ pub enum QuickAction {
     ShowDesktop,
     /// Start a screen snip.
     Snip,
+    /// Freeze the screens and measure on them with Hexspan, or close it
+    /// while it is open.
+    Measure,
     /// Sign out, restart, or shut down: each confirmed first.
     SignOut,
     Restart,

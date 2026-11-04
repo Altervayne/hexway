@@ -231,7 +231,7 @@ impl AppState {
     }
 
     /// Every banner goes, the tray with them, each fading out in place.
-    pub(super) fn close_all_banners(&mut self) {
+    pub(in crate::app::state) fn close_all_banners(&mut self) {
         let side = std::mem::take(&mut self.tray.balloons);
         side.windows.into_iter().for_each(|banner| self.let_banner_go(Some(banner)));
         self.host.handle().stop_timer(BALLOON_TIMER);

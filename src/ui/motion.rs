@@ -65,6 +65,15 @@ pub const CHIP: MotionToken = MotionToken {
     exit_travel: 0,
 };
 
+/// A screen tool's chrome over its frozen frame: a fade in place, while the
+/// frame itself shows at once.
+pub const INSTRUMENTS: MotionToken = MotionToken {
+    enter: Timing::new(150, Easing::Decelerate),
+    enter_travel: 0,
+    exit: Timing::new(120, Easing::Accelerate),
+    exit_travel: 0,
+};
+
 impl MotionToken {
     /// The entry's travel, in DIPs.
     pub fn enter_distance(self) -> f32 {

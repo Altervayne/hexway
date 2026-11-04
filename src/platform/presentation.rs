@@ -8,7 +8,9 @@
 use windows::Win32::Graphics::Gdi::{
     DISPLAY_DEVICE_ACTIVE, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP, DISPLAY_DEVICEW, EnumDisplayDevicesW,
 };
-use windows::Win32::UI::Shell::{QUNS_PRESENTATION_MODE, SHQueryUserNotificationState};
+use windows::Win32::UI::Shell::{
+    QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
+};
 use windows::core::PCWSTR;
 
 /// The most display sources and monitors per source read.
@@ -55,6 +57,14 @@ pub fn presenting_now() -> bool {
     // SAFETY: a query with no arguments.
     let mode = unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_PRESENTATION_MODE);
     mode || duplicated(&active_monitors_per_source())
+}
+
+/// Whether an app runs in exclusive fullscreen, as its notification state
+/// says: a top-most window over it would knock it out of its mode. A state
+/// Windows does not answer reads as none.
+pub fn exclusive_fullscreen_now() -> bool {
+    // SAFETY: a query with no arguments.
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_RUNNING_D3D_FULL_SCREEN)
 }
 
 // #########

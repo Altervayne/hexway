@@ -8,7 +8,6 @@ use super::measure::Reading;
 use super::units::{Unit, in_unit, number_text};
 
 /// The text that copies `reading`, taken on a screen of `dpi`, in `unit`.
-#[cfg_attr(not(test), expect(dead_code, reason = "no measurement is copied yet"))]
 pub fn copy_text(reading: Reading, unit: Unit, dpi: u32) -> String {
     let number = |pixels: f64| number_text(in_unit(pixels, unit, dpi), reading.decimals(), '.');
     match reading {

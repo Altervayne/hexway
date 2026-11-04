@@ -99,7 +99,8 @@ mod worker_wakeup;
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::PopOutRefusal;
 pub use fullscreen::{follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen};
-pub use window_region::{cursor_position, mouse_button_held};
+pub use window_region::{cursor_position, mouse_button_held, set_cursor_position};
+pub use capture::{GrabFailure, flush_composition, grab_screen};
 pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
@@ -131,7 +132,7 @@ pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,
 };
-pub use input::key_decode::shift_held;
+pub use input::key_decode::{modifiers_held, shift_held};
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use jump_lists::{
@@ -161,7 +162,7 @@ pub use path_probe::{DriveKind, PathPresence, drive_kind, probe_path};
 pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
 pub use picture_rules::{PictureFit, PictureRefusal};
-pub use presentation::presenting_now;
+pub use presentation::{exclusive_fullscreen_now, presenting_now};
 pub use program_identity::{HEXWAY, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{
@@ -212,7 +213,7 @@ pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_flyout_window, create_host_window, create_popup_window,
-    create_settings_window, create_status_window,
+    create_overlay_window, create_settings_window, create_status_window,
 };
 pub use click_through_windows::{
     create_card_window, create_drag_window, create_outline_window, create_shadow_window, create_volume_window,

@@ -44,6 +44,15 @@ pub enum SideItem {
 }
 
 impl SideItem {
+    /// How "+ Add" puts `entry` on the panel: a screen tool as an icon on a
+    /// row of its own, every other entry with its name. Its menu switches it.
+    pub fn offered(entry: BandEntry) -> SideItem {
+        match &entry {
+            BandEntry::Builtin(token) if token == "measure" => SideItem::Icons(vec![entry]),
+            _ => SideItem::Action(entry),
+        }
+    }
+
     /// The side panel Start shows when no file sets one.
     pub fn default_items() -> Vec<SideItem> {
         DEFAULT_SIDE_ITEMS.iter().map(|text| SideItem::parse(text)).collect()
@@ -184,6 +193,14 @@ mod tests {
 
     fn builtin(token: &str) -> BandEntry {
         BandEntry::Builtin(token.to_owned())
+    }
+
+    #[test]
+    fn measure_is_added_as_an_icon_and_every_other_entry_with_its_name() {
+        assert_eq!(SideItem::offered(builtin("measure")), SideItem::Icons(vec![builtin("measure")]));
+        assert_eq!(SideItem::offered(builtin("snip")), SideItem::Action(builtin("snip")));
+        assert_eq!(SideItem::offered(BandEntry::Command("c1".to_owned())), SideItem::Action(BandEntry::Command("c1".to_owned())));
+        assert!(!SideItem::default_items().iter().any(|item| item.entries().contains(&builtin("measure"))), "not in the default set");
     }
 
     #[test]

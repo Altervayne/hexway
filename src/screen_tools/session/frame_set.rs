@@ -81,7 +81,6 @@ pub struct Frame<Pixels> {
 impl<Pixels: AsRef<[u8]>> Frame<Pixels> {
     /// A frame of `width` by `height` pixels with its top-left at `origin`,
     /// or `None` when `pixels` is not four bytes for every pixel.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool freezes a screen yet"))]
     pub fn new(origin: VirtualPoint, width: u32, height: u32, dpi: u32, pixels: Pixels) -> Option<Frame<Pixels>> {
         let whole = pixels.as_ref().len() == width as usize * height as usize * 4;
         (whole && width > 0 && height > 0 && dpi > 0).then_some(Frame {
@@ -103,13 +102,11 @@ impl<Pixels: AsRef<[u8]>> Frame<Pixels> {
         }
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool reads a frame's scale yet"))]
     pub fn dpi(&self) -> u32 {
         self.dpi
     }
 
     /// The frame's bytes, for the device to upload.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool uploads a frame yet"))]
     pub fn pixels(&self) -> &Pixels {
         &self.pixels
     }
@@ -163,19 +160,16 @@ pub struct FrameSet<Pixels> {
 }
 
 impl<Pixels: AsRef<[u8]>> FrameSet<Pixels> {
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool freezes a screen yet"))]
     pub fn new(frames: Vec<Frame<Pixels>>) -> FrameSet<Pixels> {
         FrameSet { frames }
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool draws its frames yet"))]
     pub fn frames(&self) -> &[Frame<Pixels>] {
         &self.frames
     }
 
     /// The frame of the screen `point` is on, or `None` in a gap between
     /// screens: the one a measurement starting there stays on.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool measures yet"))]
     pub fn frame_holding(&self, point: VirtualPoint) -> Option<&Frame<Pixels>> {
         self.frames.iter().find(|frame| frame.bounds().contains(point))
     }

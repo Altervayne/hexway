@@ -5,3 +5,6 @@
 // Submodules.
 mod dwm_flush;
 mod screen_grab;
+
+pub use dwm_flush::flush_composition;
+pub use screen_grab::{GrabFailure, grab_screen};

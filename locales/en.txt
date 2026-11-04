@@ -126,6 +126,8 @@ restart = &Restart
 lock = Lock
 show_desktop = Show desktop
 snip = Snip
+# Hexspan, the screen ruler, from the side panel or a routine step.
+measure = Measure
 # The Windows Settings app.
 settings = Windows Settings
 # The person's own config.ini. A file name.
@@ -4351,3 +4353,34 @@ more_tabs = More tabs
 # Under a tab panel's size readout, while it is dragged smaller than a tab's
 # items allow. {tab}: the tab's name.
 too_small_for = Too small for the {tab} tab
+
+[hexspan]
+# Hexspan, the screen ruler, over the frozen screens. Its modes, on its bar.
+spacing = Spacing
+line = Line
+box = Box
+# The line under the bar, one per mode.
+hint_spacing = Move to measure to the nearest edges. Click to copy. Esc cancels.
+hint_line = Drag to measure. Shift keeps it straight. Esc cancels.
+hint_box = Drag a box to measure it. Esc cancels.
+# The same line, while an end is dragged past the edge of the screen it
+# began on.
+one_screen = Measures one screen at a time.
+# A measurement's second line on a scaled screen. {value}: the measurement
+# in the other pixel unit, written as code ("200 x 80"); {scale}: the
+# screen's scale, in percent.
+at_scale = {value} at {scale} %
+# On the run chip once a measurement is copied. {value}: what was copied,
+# code that never changes with the language ("300 x 120").
+copied = Copied {value}
+
+[screen_tool]
+# On the run chip: a screen was plugged, unplugged or rescaled while a
+# screen tool was open, so it closed.
+screens_changed = The screens changed, so nothing was copied.
+# On the run chip: the screens did not freeze quickly enough, so the
+# screen tool did not open.
+grab_too_slow = The screens could not be frozen in time, so nothing opened.
+# On the run chip: a screen tool cannot open over an app in exclusive
+# fullscreen, such as a game.
+not_over_fullscreen = Not over a fullscreen app.

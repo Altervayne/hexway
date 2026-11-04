@@ -9,7 +9,6 @@ pub const STANDARD_DPI: u32 = 96;
 
 /// The unit a measurement reads in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
 pub enum Unit {
     /// The screen's own pixels.
     ScreenPixels,
@@ -26,14 +25,12 @@ pub fn in_unit(pixels: f64, unit: Unit, dpi: u32) -> f64 {
 }
 
 /// A screen's scale in percent, as Windows names it: 120 DPI is 125.
-#[cfg_attr(not(test), expect(dead_code, reason = "no readout names a screen's scale yet"))]
 pub fn scale_percent(dpi: u32) -> u32 {
     (dpi * 100 + STANDARD_DPI / 2) / STANDARD_DPI
 }
 
 /// How many decimals a length shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
 pub enum Decimals {
     /// Whole when its tenth is zero, else one: sizes and level or upright
     /// lines, so an exact length in either unit stays whole.

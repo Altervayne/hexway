@@ -4,7 +4,8 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::app::state::hive_hotkeys::{clash_of, tray_chord};
+    use crate::app::state::hive_hotkeys::{clash_of, free_number, tray_chord};
+    use crate::app::state::hive_state::HotkeyUse;
     use crate::config::{HotkeyChord, HotkeySetting};
 
     fn other() -> HotkeyChord {
@@ -31,6 +32,23 @@ mod tests {
             Some("the hotkey for Writing already uses it".to_owned())
         );
         assert_eq!(clash_of(HotkeyChord::DEFAULT, None, &taken), None);
+    }
+
+    #[test]
+    fn hive_and_screen_tool_hotkeys_draw_distinct_numbers_from_one_allocator() {
+        // Registered in the order the settings ask for them, each taking the
+        // lowest number free, as the sync does.
+        let mut held: Vec<(HotkeyUse, u16)> = Vec::new();
+        for usage in [HotkeyUse::Hive("work".to_owned()), HotkeyUse::Measure, HotkeyUse::Hive("music".to_owned())] {
+            let number = free_number(held.iter().map(|(_, number)| *number));
+            held.push((usage, number));
+        }
+        let numbers: Vec<u16> = held.iter().map(|(_, number)| *number).collect();
+        assert_eq!(numbers, [0, 1, 2], "no two share a number");
+        held.retain(|(usage, _)| *usage != HotkeyUse::Measure);
+        assert_eq!(free_number(held.iter().map(|(_, number)| *number)), 1, "the one let go is used again");
+        held.push((HotkeyUse::Routine("morning".to_owned()), 1));
+        assert_eq!(free_number(held.iter().map(|(_, number)| *number)), 3);
     }
 
     #[test]

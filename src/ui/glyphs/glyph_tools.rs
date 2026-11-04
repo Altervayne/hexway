@@ -202,6 +202,7 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::Lock => &glyph_set::LOCK,
         QuickAction::ShowDesktop => &place_glyphs::SHOW_DESKTOP,
         QuickAction::Snip => &glyph_set::SNIP,
+        QuickAction::Measure => &super::glyph_instruments::RULER,
         QuickAction::OpenSettings => &glyph_set::SETTINGS,
         QuickAction::SignOut => &glyph_set::SIGN_OUT,
         QuickAction::Restart => &glyph_set::RESTART,

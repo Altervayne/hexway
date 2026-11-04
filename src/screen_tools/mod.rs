@@ -11,6 +11,15 @@ mod span;
 #[cfg(test)]
 mod test_support;
 
+// Re-exported for the overlays' host in `app` and their drawing in `ui`.
+pub(crate) use session::frame_set::{Frame, FrameSet, VirtualPoint, VirtualRect};
+pub(crate) use session::session_state::{CloseReason, Intent, Phase, SessionInput, SessionState, drag_threshold};
+pub(crate) use span::edges::{Axis, Run};
+pub(crate) use span::measure::{LineMeasure, Reading};
+pub(crate) use span::shown::{Measured, SnappedEdge};
+pub(crate) use span::span_tool::{Mode, Modifiers, SpanAction, SpanTool};
+pub(crate) use span::units::{Unit, in_unit, number_text, scale_percent};
+
 // ##############
 // # Line guard #
 // ##############

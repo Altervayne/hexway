@@ -65,6 +65,11 @@ impl NoticeWindow {
         })
     }
 
+    /// Hide the chip's window, or show it again, keeping what it says.
+    pub(in crate::app::state) fn set_shown(&self, shown: bool) {
+        if shown { self.window.show() } else { self.window.hide() }
+    }
+
     /// Place the chip by `bar`'s Start button, or the bar's middle, and draw
     /// it; it shows with this frame.
     pub(in crate::app::state) fn place_and_draw(

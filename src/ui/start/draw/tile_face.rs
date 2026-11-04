@@ -7,7 +7,7 @@
 // -- Crate Imports --
 use super::tile::line;
 use crate::config::{BarStyle, IconShape, StartTile, TileIcon, TileSize};
-use crate::render::theme::{Palette, label_colour_on, object_colour};
+use crate::render::theme::{Palette, TILE_SCRIM_ALPHA, label_colour_on, object_colour};
 use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
@@ -190,7 +190,7 @@ impl Start {
             ..bounds
         };
         let clear = palette.surface_base.with_alpha(0.0);
-        let scrim = palette.surface_base.with_alpha(0.86);
+        let scrim = palette.surface_base.with_alpha(TILE_SCRIM_ALPHA);
         context.fill_shape(
             &Shape::Rect(feather),
             Fill::VerticalGradient {

@@ -60,7 +60,6 @@ pub fn cursor_position() -> Option<PhysicalPoint> {
 
 /// Move the pointer to `point` on the desktop, in physical pixels. Returns
 /// false when Windows refuses, as it does while another desktop is in front.
-#[expect(dead_code, reason = "no screen tool nudges the pointer yet")]
 pub fn set_cursor_position(point: PhysicalPoint) -> bool {
     // SAFETY: a plain request with two coordinates.
     unsafe { SetCursorPos(point.x, point.y) }.is_ok()

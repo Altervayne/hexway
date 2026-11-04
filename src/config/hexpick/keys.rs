@@ -58,6 +58,7 @@ const KEYS: [(HexpickKey, &str, &str, &str); 10] = [
 pub const ZOOM_RANGE: (u32, u32) = (2, 32);
 pub const HISTORY_SIZE_RANGE: (u32, u32) = (0, 500);
 
+#[cfg_attr(not(test), expect(dead_code, reason = "no Settings row edits Hexpick's keys yet"))]
 impl HexpickKey {
     fn row(self) -> (HexpickKey, &'static str, &'static str, &'static str) {
         *KEYS.iter().find(|row| row.0 == self).expect("every key has a row")

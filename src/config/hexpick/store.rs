@@ -32,6 +32,7 @@ const SUPPORTED_SCHEMA: &str = "1";
 // What a faulted `[hexpick]` reports as its schema.
 const UNREADABLE_SCHEMA: &str = "unreadable";
 
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
 const FRESH_FILE_LINES: [&str; 4] = [
     "; Hexpick settings. Hexpick saves changes made in the app here, and keeps your own edits and comments.",
     "",
@@ -45,6 +46,7 @@ const FRESH_FILE_LINES: [&str; 4] = [
 
 /// Why a save is not attempted. The file on disk was not touched.
 #[derive(Debug)]
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
 pub enum HexpickRefused {
     FailedToLoad,
     NoSettingsPath,
@@ -72,6 +74,7 @@ enum HeaderFault {
 
 /// The lines of Hexpick's `settings.ini` and what they say.
 #[derive(Clone, Debug)]
+#[cfg_attr(not(test), expect(dead_code, reason = "the app reads the settings; nothing saves them or shows the favourites yet"))]
 pub struct HexpickStore {
     source: StoreSource,
     encoding: TextEncoding,
@@ -120,6 +123,7 @@ impl HexpickStore {
         }
     }
 
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
     pub fn source(&self) -> StoreSource {
         self.source
     }
@@ -130,12 +134,14 @@ impl HexpickStore {
     }
 
     /// The favourites' palettes, in order.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app shows the favourites yet"))]
     pub fn palettes(&self) -> &[Palette] {
         &self.palettes
     }
 
     /// A copy of this store with `operations` applied in order, all of them
     /// or none. A store with no file starts from the lines of a fresh file.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app edits Hexpick's settings yet"))]
     pub fn with_operations(&self, operations: &[StoreOperation]) -> Result<HexpickStore, EditRefused> {
         let mut editor = LineEditor::new(self.encoding, self.lines_to_write());
         for operation in operations {
@@ -146,6 +152,7 @@ impl HexpickStore {
     }
 
     /// Why this store may not be saved; `None` when it may.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
     pub fn save_refusal(&self) -> Option<HexpickRefused> {
         match self.source {
             StoreSource::FailedToLoad => return Some(HexpickRefused::FailedToLoad),
@@ -164,6 +171,7 @@ impl HexpickStore {
 
     /// The lines a save starts from: a new file's gain the header, after
     /// the comments it already holds.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
     fn lines_to_write(&self) -> Vec<DecodedLine> {
         let line = |text: &str| DecodedLine::from_text(text.to_owned());
         if self.lines.is_empty() {
@@ -180,6 +188,7 @@ impl HexpickStore {
 
     /// The file as Hexpick writes it, UTF-8 with CRLF line ends, against
     /// `baseline`, the bytes last read or written.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
     fn snapshot(&self, baseline: Option<Vec<u8>>) -> SaveSnapshot {
         let lines: Vec<String> = self.lines_to_write().into_iter().map(|line| line.text).collect();
         let mut bytes = Vec::new();
@@ -236,6 +245,7 @@ fn header_fault(document: &IniDocument) -> Option<HeaderFault> {
 /// Save `store` to `paths` through the shipped sequence, keeping a save
 /// point of the file it replaces, under the writer lock. `baseline` is the
 /// file's bytes as last read or written; `now` stamps the save point.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
 pub fn save_hexpick_settings(
     paths: &SettingsPaths,
     store: &HexpickStore,

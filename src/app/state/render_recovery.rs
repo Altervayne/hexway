@@ -69,6 +69,7 @@ impl AppState {
             || self.status.card.rebind(&render_device).is_err()
             || self.rebind_notices(&render_device).is_err()
             || self.rebind_banners(&render_device).is_err()
+            || self.screen_tool.rebind(&render_device).is_err()
             || self
                 .settings_app
                 .instance
@@ -112,6 +113,7 @@ impl AppState {
             self.place_and_draw_status();
         }
         self.redraw_floating_surfaces();
+        self.restore_screen_tool_frames();
         self.restack_banners();
         self.pay_owed_reconcile();
     }

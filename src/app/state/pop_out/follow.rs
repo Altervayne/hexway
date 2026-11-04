@@ -78,6 +78,10 @@ impl AppState {
     /// shows one steps aside, and a popped-out one there neither shows its
     /// line nor hears its edge.
     pub(in crate::app::state) fn follow_fullscreen(&mut self) {
+        // A screen tool's overlay in front holds the bars where they stand.
+        if self.screen_tool.holds_bars() {
+            return self.keep_overlays_on_top();
+        }
         for index in 0..self.bars.len() {
             let aside = follow_fullscreen(self.bars[index].handle);
             let Some(pop) = self.bars[index].pop.as_mut() else {

@@ -152,6 +152,9 @@ pub enum Key {
     Minus,
     /// An upper-case ASCII letter, with Ctrl held.
     Letter(char),
+    /// A top-row number key, 0 to 9, by its place whatever the layout types
+    /// on it; in a screen tool's overlay only.
+    Digit(u8),
     /// Back and Forward from a mouse's side buttons or a keyboard's Browser
     /// keys, in the settings window only.
     GoBack,

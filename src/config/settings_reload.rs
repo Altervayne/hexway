@@ -4,7 +4,7 @@
 // -- Crate Imports --
 use super::diagnostic::FilePolicy;
 use super::paths::SETTINGS_FILE_NAME;
-use super::print_report;
+use super::loaders::print_report;
 use super::settings::{DiskChange, EditRefused, SettingsSession};
 
 /// Bring the session up to date with `settings.ini` as it is on disk now,

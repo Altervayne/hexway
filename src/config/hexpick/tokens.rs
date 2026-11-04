@@ -49,6 +49,7 @@ pub(super) fn parse_token<Value: Copy>(
 }
 
 /// The token a value is written as.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexpick's keys yet"))]
 fn token_of<Value: PartialEq>(tokens: &[(Value, &'static str)], value: &Value) -> &'static str {
     tokens
         .iter()
@@ -56,18 +57,21 @@ fn token_of<Value: PartialEq>(tokens: &[(Value, &'static str)], value: &Value) -
         .map_or("", |(_, token)| token)
 }
 
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexpick's keys yet"))]
 impl CopyFormat {
     pub fn token(self) -> &'static str {
         token_of(&COPY_FORMATS, &self)
     }
 }
 
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexpick's keys yet"))]
 impl RulerMode {
     pub fn token(self) -> &'static str {
         token_of(&RULER_MODES, &self)
     }
 }
 
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexpick's keys yet"))]
 impl RulerUnit {
     pub fn token(self) -> &'static str {
         token_of(&RULER_UNITS, &self)

@@ -18,7 +18,7 @@ use super::super::mouse_activation::settle_click_activation;
 use super::click_trace::{trace_focus_message, trace_mouse_message, trace_press_activation};
 use super::MouseEvent;
 use super::key_capture::handle_captured_key;
-use super::key_decode::{decode_key_down, decode_key_up, decode_system_key_down};
+use super::key_decode::{decode_key_down, decode_key_up, decode_overlay_key_down, decode_system_key_down};
 use super::super::message_loop::with_current_handler;
 use super::mouse_decode::{decode_mouse_message, is_mouse_message};
 use super::pointer_shape::answer_set_cursor;
@@ -69,6 +69,9 @@ pub(in crate::platform) fn handle_input_message(
         return Some(LRESULT(0));
     }
     let key = match message {
+        WM_KEYDOWN if window_role(window) == Some(WindowRole::Overlay) => {
+            decode_overlay_key_down(wparam.0 as u16, lparam.0)
+        }
         WM_KEYDOWN => decode_key_down(wparam.0 as u16, lparam.0),
         // Every Alt chord this does not take keeps its default, so Alt+F4 still
         // closes.

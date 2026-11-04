@@ -50,6 +50,8 @@ pub(super) enum HotkeyUse {
     Quiet,
     /// Open the tray's icons in the panel the keyboard uses.
     Tray,
+    /// Open Hexspan, or close it while it is open.
+    Measure,
 }
 
 /// A registered hive or put-back hotkey.

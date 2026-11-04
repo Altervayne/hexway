@@ -11,6 +11,14 @@
 // -- Crate Imports --
 use super::frame_set::VirtualPoint;
 
+/// How far, in DIPs, a press travels before it is a drag.
+const DRAG_THRESHOLD: u32 = 4;
+
+/// The drag threshold on a screen of `dpi`, in its pixels.
+pub fn drag_threshold(dpi: u32) -> i32 {
+    ((DRAG_THRESHOLD * dpi + 48) / 96) as i32
+}
+
 /// Why a session closed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CloseReason {
@@ -43,7 +51,6 @@ pub enum Phase {
 
 /// What the overlays heard, in desktop pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no overlay passes its input to a session yet"))]
 pub enum SessionInput {
     /// The pointer moved; `buttons_held` says whether any button is down now.
     Moved { point: VirtualPoint, buttons_held: bool },
@@ -61,6 +68,7 @@ pub enum SessionInput {
     /// The tool's own hotkey, pressed again.
     OwnHotkey,
     /// Another screen tool's hotkey.
+    #[cfg_attr(not(test), expect(dead_code, reason = "Hexspan is the one screen tool with a hotkey, so no other tool's reaches a session"))]
     OtherToolHotkey,
     FocusLost,
     ScreensChanged,
@@ -97,7 +105,6 @@ pub struct SessionState {
 
 impl SessionState {
     /// A session opening with a button `held_at_open` or not.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool opens a session yet"))]
     pub fn new(held_at_open: bool, drag_threshold: i32) -> SessionState {
         let phase = if held_at_open { Phase::WaitingForRelease } else { Phase::Aiming };
         SessionState {
@@ -106,13 +113,11 @@ impl SessionState {
         }
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool opens a session yet"))]
     pub fn phase(&self) -> Phase {
         self.phase
     }
 
     /// Fold `input` into the session and say what the host does.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool opens a session yet"))]
     pub fn handle(&mut self, input: SessionInput) -> Intent {
         if matches!(self.phase, Phase::Closed(_)) {
             return Intent::Nothing;
@@ -202,7 +207,7 @@ impl SessionState {
 
 #[cfg(test)]
 mod tests {
-    use super::{CloseReason, Intent, Phase, SessionInput, SessionState};
+    use super::{CloseReason, Intent, Phase, SessionInput, SessionState, drag_threshold};
     use crate::screen_tools::test_support::point;
 
     const THRESHOLD: i32 = 4;
@@ -307,6 +312,11 @@ mod tests {
         assert_eq!(session.handle(SessionInput::OwnHotkey), Intent::Nothing, "a closed session hears nothing");
         let mut aiming = SessionState::new(false, THRESHOLD);
         assert_eq!(aiming.handle(SessionInput::CloseButton), Intent::Close(CloseReason::Cancelled));
+    }
+
+    #[test]
+    fn a_press_becomes_a_drag_past_four_dip_at_the_screen_s_own_scale() {
+        assert_eq!((drag_threshold(96), drag_threshold(120), drag_threshold(144), drag_threshold(192)), (4, 5, 6, 8));
     }
 
     #[test]

@@ -173,7 +173,7 @@ impl Start {
             .filter(|offer| offer.list == list)
             .filter_map(|offer| {
                 let face = self.side_face(&offer.target)?;
-                let edit = SideEdit::Insert { at, item: SideItem::Action(offer.entry.clone()) };
+                let edit = SideEdit::Insert { at, item: SideItem::offered(offer.entry.clone()) };
                 let landing = Some(SideLanding::Place(at));
                 let row = MenuRow::new(&face.label, Some(face.glyph), MenuAction::Side { edit, landing });
                 Some(match face.off {

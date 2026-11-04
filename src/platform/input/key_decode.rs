@@ -35,6 +35,12 @@ pub fn shift_held() -> bool {
     held_modifiers().shift
 }
 
+/// The modifiers held as of the message being processed: for a pointer
+/// move, which carries none of its own.
+pub fn modifiers_held() -> KeyModifiers {
+    held_modifiers()
+}
+
 /// Decode a `WM_KEYDOWN`'s virtual key, reading the modifiers as they were when
 /// this message was posted. Bit 30 of its `lparam` marks an auto-repeat: the
 /// key was already down.
@@ -63,6 +69,25 @@ pub(in crate::platform) fn decode_system_key_down(
         modifiers,
         repeat: is_auto_repeat(lparam),
     })
+}
+
+/// Decode a `WM_KEYDOWN` in a screen tool's overlay: the top row's number
+/// keys are commands there by their place, so the ampersand, e-acute and
+/// quote keys on AZERTY work as 1 to 3 do; every other key decodes as
+/// anywhere else.
+pub(in crate::platform) fn decode_overlay_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEvent> {
+    let modifiers = held_modifiers();
+    match overlay_digit(virtual_key, modifiers) {
+        Some(key) => Some(KeyEvent::Pressed { key, modifiers, repeat: is_auto_repeat(lparam) }),
+        None => decode_key_down(virtual_key, lparam),
+    }
+}
+
+/// A top-row number key, with Shift or without; never with Ctrl or Alt,
+/// AltGr among them, which type a character on it.
+fn overlay_digit(virtual_key: u16, modifiers: KeyModifiers) -> Option<Key> {
+    let digit = (0x30..=0x39).contains(&virtual_key) && !modifiers.control && !modifiers.alt;
+    digit.then(|| Key::Digit((virtual_key - 0x30) as u8))
 }
 
 /// Whether a key-down `lparam` marks an auto-repeat (its previous-state bit).
@@ -135,7 +160,7 @@ pub(in crate::platform) fn system_command_key(
 
 #[cfg(test)]
 mod tests {
-    use super::{command_key, is_auto_repeat, system_command_key};
+    use super::{command_key, is_auto_repeat, overlay_digit, system_command_key};
     use crate::platform::input::{Key, KeyModifiers};
 
     const NONE: KeyModifiers = KeyModifiers {
@@ -166,6 +191,19 @@ mod tests {
         assert_eq!(command_key(0x20, NONE), None);
         assert_eq!(command_key(0xBB, CONTROL), Some(Key::Plus));
         assert_eq!(command_key(0x6D, CONTROL), Some(Key::Minus));
+    }
+
+    #[test]
+    fn an_overlay_reads_the_top_row_by_place_whatever_the_layout_types() {
+        // VK_1 to VK_3: 1 2 3 on QWERTY, ampersand, e-acute and quote on
+        // AZERTY, with Shift or not.
+        assert_eq!(overlay_digit(0x31, NONE), Some(Key::Digit(1)));
+        assert_eq!(overlay_digit(0x33, KeyModifiers { shift: true, ..NONE }), Some(Key::Digit(3)));
+        assert_eq!(overlay_digit(0x30, NONE), Some(Key::Digit(0)));
+        assert_eq!(overlay_digit(0x32, ALT_GR), None, "AltGr types a character there");
+        assert_eq!(overlay_digit(0x32, CONTROL), None);
+        assert_eq!(overlay_digit(0x61, NONE), None, "the number pad is not the top row");
+        assert_eq!(command_key(0x31, NONE), None, "anywhere else a number key is text");
     }
 
     #[test]

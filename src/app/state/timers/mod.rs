@@ -120,6 +120,8 @@ pub(super) const BAND_CHECK_TIMER: TimerId = TimerId(43);
 /// The one-shot look at a minimized window run as administrator that a click
 /// asked to come back.
 pub(super) const RESTORE_CHECK_TIMER: TimerId = TimerId(49);
+/// The one-shot end of the wait for a screen tool's frozen screens.
+pub(super) const GRAB_DEADLINE_TIMER: TimerId = TimerId(50);
 
 // #################
 // # Timer routing #
@@ -200,6 +202,8 @@ pub(super) enum TimerTick {
     BandCheck,
     /// A minimized window run as administrator is due a look at its restore.
     RestoreCheck,
+    /// A screen tool's frozen screens may be late.
+    GrabDeadline,
     /// A timer of the hover card's or the tray's own surfaces.
     Surface(surface_timers::SurfaceTick),
     /// No timer of ours: an unknown id or a tick on another window; ignored.
@@ -249,6 +253,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         VOLUME_CHIP_TIMER => TimerTick::VolumeChip,
         BAND_CHECK_TIMER => TimerTick::BandCheck,
         RESTORE_CHECK_TIMER => TimerTick::RestoreCheck,
+        GRAB_DEADLINE_TIMER => TimerTick::GrabDeadline,
         other => surface_timers::surface_tick(other).map_or(TimerTick::Unrecognized, TimerTick::Surface),
     }
 }

@@ -102,6 +102,7 @@ impl AppState {
             icons: IconState::default(),
             render_device,
             start,
+            screen_tool: super::screen_tool::ScreenTool::new(),
             drag_window,
             runs,
             windows: WindowTracking::default(),

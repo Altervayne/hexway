@@ -46,7 +46,6 @@ impl SnappedPoint {
         }
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is drawn yet"))]
     pub fn is_snapped(self) -> bool {
         self.snapped_x.is_some() || self.snapped_y.is_some()
     }
@@ -54,7 +53,6 @@ impl SnappedPoint {
 
 /// What a measurement reads, in screen pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
 pub enum Reading {
     /// A width by a height: Spacing and Box.
     Size { width: u32, height: u32 },
@@ -78,7 +76,6 @@ impl Reading {
 // ############
 
 /// How near an edge a dragged end snaps on a screen of `dpi`, in its pixels.
-#[cfg_attr(not(test), expect(dead_code, reason = "no measurement is dragged yet"))]
 pub fn snap_reach(dpi: u32) -> i32 {
     ((SNAP_REACH * dpi + STANDARD_DPI / 2) / STANDARD_DPI) as i32
 }
@@ -93,7 +90,6 @@ pub struct DraggedEnd {
 /// The end for a pointer at `pointer`: kept on `screen`, the screen the
 /// measurement began on, then snapped within `reach` pixels of an edge
 /// unless snapping is off (`None`).
-#[cfg_attr(not(test), expect(dead_code, reason = "no measurement is dragged yet"))]
 pub fn drag_end(source: &impl PixelSource, screen: VirtualRect, pointer: VirtualPoint, reach: Option<i32>) -> DraggedEnd {
     let (point, clamped) = screen.clamp(pointer);
     let end = match reach {
@@ -147,7 +143,6 @@ pub struct Spacing {
 }
 
 impl Spacing {
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
     pub fn reading(self) -> Reading {
         Reading::Size {
             width: self.horizontal.length(),
@@ -157,7 +152,6 @@ impl Spacing {
 }
 
 /// The spacing around `point`, or `None` where the source holds no pixel.
-#[cfg_attr(not(test), expect(dead_code, reason = "no measurement is drawn yet"))]
 pub fn spacing_at(source: &impl PixelSource, point: VirtualPoint) -> Option<Spacing> {
     Some(Spacing {
         horizontal: run_through(source, point, Axis::Horizontal)?,
@@ -176,20 +170,17 @@ impl LineMeasure {
     /// The line from `from` to `to`. With `lock` (Shift held), `to` turns to
     /// the nearest 0, 45 or 90 degrees about `from`, shortened to stay on
     /// `screen`, and no longer counts as snapped.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is dragged yet"))]
     pub fn new(from: SnappedPoint, to: SnappedPoint, lock: bool, screen: VirtualRect) -> LineMeasure {
         let to = if lock { SnappedPoint::free(locked_end(from.point, to.point, screen)) } else { to };
         LineMeasure { from, to }
     }
 
     /// Whether the line is level or upright.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
     pub fn is_straight(self) -> bool {
         self.from.point.x == self.to.point.x || self.from.point.y == self.to.point.y
     }
 
     /// The pixels the line spans across and down, ends included.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
     pub fn spans(self) -> (u32, u32) {
         (
             self.from.point.x.abs_diff(self.to.point.x) + 1,
@@ -197,7 +188,6 @@ impl LineMeasure {
         )
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
     pub fn reading(self) -> Reading {
         let (across, down) = self.spans();
         if self.is_straight() {
@@ -255,7 +245,6 @@ pub struct BoxMeasure {
 
 impl BoxMeasure {
     /// The box whose opposite corner pixels are `from` and `to`, both inside.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is dragged yet"))]
     pub fn between(from: VirtualPoint, to: VirtualPoint) -> BoxMeasure {
         BoxMeasure {
             area: VirtualRect {
@@ -267,7 +256,6 @@ impl BoxMeasure {
         }
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "no measurement is read yet"))]
     pub fn reading(self) -> Reading {
         Reading::Size {
             width: (self.area.right - self.area.left) as u32,

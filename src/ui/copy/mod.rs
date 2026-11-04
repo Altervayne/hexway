@@ -17,6 +17,7 @@ mod french_wrap_tests;
 mod glyph_tests;
 mod key_names;
 mod menu_names;
+mod overlay_words;
 mod panel_words;
 mod phrase;
 mod places;
@@ -49,6 +50,7 @@ pub use menu_names::{
     PIN_ALREADY, PIN_NO_PROGRAM, PIN_TO_BAR, PIN_TO_START, PIN_WITH_OPTIONS, TASK_MANAGER, UNPIN_FROM_BAR,
     OPEN_FILE_LOCATION, UPDATE_PIN,
 };
+pub use overlay_words::*;
 pub use panel_words::tab_name;
 pub use phrase::Phrase;
 pub use places::{PLACES, offset_hours, place_name, world_clock_name, zone_name};

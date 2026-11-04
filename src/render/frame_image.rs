@@ -29,7 +29,6 @@ pub(super) struct FrameBitmap {
 impl RenderDevice {
     /// Upload `pixels` as the frozen frame under `key`, replacing an older
     /// one. It is dropped only by `release_frame`, never for room.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool freezes a screen yet"))]
     pub fn upload_frame(&self, key: u64, pixels: &ImagePixels) -> Result<(), Error> {
         let bitmap = self.create_bitmap(pixels)?;
         let mut frames = self.frames().borrow_mut();
@@ -44,7 +43,6 @@ impl RenderDevice {
     }
 
     /// Let the frozen frame under `key` go; any other frame stays.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool freezes a screen yet"))]
     pub fn release_frame(&self, key: u64) {
         self.frames().borrow_mut().retain(|frame| frame.key != key);
     }
@@ -62,7 +60,6 @@ impl RenderContext<'_> {
     /// device pixel), each frame pixel a square `magnification` device pixels
     /// a side. The part of `source` past the frame's edges draws nothing.
     /// Returns false, and draws nothing, when the device holds no such frame.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool draws a frozen frame yet"))]
     pub fn draw_image_region(
         &mut self,
         key: u64,

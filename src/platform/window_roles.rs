@@ -153,7 +153,6 @@ pub fn create_status_window(placement: ScreenRectangle) -> Result<Window, Error>
 /// arrive here. Never in Alt+Tab. It is left out of screen captures, so a
 /// grab taken while it shows sees the desktop under it; on a Windows that
 /// cannot leave a window out, it shows in such a grab.
-#[cfg_attr(not(test), expect(dead_code, reason = "no screen tool opens an overlay yet"))]
 pub fn create_overlay_window(placement: ScreenRectangle) -> Result<Window, Error> {
     let window = create_hexway_window(
         WindowRole::Overlay,

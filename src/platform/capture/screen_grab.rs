@@ -47,7 +47,6 @@ impl Display for GrabFailure {
 
 /// The pixels of `area` (physical desktop pixels, one screen's bounds),
 /// opaque, top row first.
-#[cfg_attr(not(test), expect(dead_code, reason = "no screen tool grabs a screen yet"))]
 pub fn grab_screen(area: ScreenRectangle) -> Result<ImagePixels, GrabFailure> {
     let width = area.right - area.left;
     let height = area.bottom - area.top;

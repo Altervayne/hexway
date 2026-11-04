@@ -17,7 +17,7 @@ use std::sync::OnceLock;
 /// The names one program owns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProgramIdentity {
-    /// The product token: `Hexway`, `Hexpick`.
+    /// The product token: `Hexway`, `Hexpick`, `Hexsnap`.
     pub product: &'static str,
     /// The title of the never-shown host window, which launches search for.
     pub host_title: &'static str,
@@ -54,6 +54,17 @@ pub const HEXPICK: ProgramIdentity = ProgramIdentity {
     run_value_name: "Hexpick",
 };
 
+/// Hexsnap, the screenshot tool.
+#[cfg_attr(not(test), expect(dead_code, reason = "no program runs as Hexsnap yet"))]
+pub const HEXSNAP: ProgramIdentity = ProgramIdentity {
+    product: "Hexsnap",
+    host_title: "Hexsnap Host",
+    started_mark: "Hexsnap.Started",
+    busy_mark: "Hexsnap.Busy",
+    second_launch_message: "Hexsnap.Show",
+    run_value_name: "Hexsnap",
+};
+
 // ######################
 // # This process's own #
 // ######################
@@ -80,7 +91,7 @@ pub(super) fn program_identity() -> ProgramIdentity {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEXPICK, HEXWAY, ProgramIdentity, program_identity, set_program_identity};
+    use super::{HEXPICK, HEXSNAP, HEXWAY, ProgramIdentity, program_identity, set_program_identity};
     use crate::platform::run_at_sign_in::{SIGN_IN_APPROVED, SIGN_IN_RUN};
     use crate::platform::window_class::{HEXWAY_WINDOW_CLASS, HEXWAY_WINDOW_CLASS_NAME};
     use windows::core::{HSTRING, w};
@@ -126,6 +137,28 @@ mod tests {
         }
         for name in names(&HEXPICK) {
             assert!(name.starts_with("Hexpick"), "{name}");
+        }
+    }
+
+    #[test]
+    fn hexsnap_shares_no_name_with_hexway_or_hexpick() {
+        assert_eq!(
+            names(&HEXSNAP),
+            ["Hexsnap Host", "Hexsnap.Started", "Hexsnap.Busy", "Hexsnap.Show", "Hexsnap"]
+        );
+        for other in [&HEXWAY, &HEXPICK] {
+            assert_ne!(HEXSNAP.product, other.product);
+            for (own, theirs) in names(&HEXSNAP).into_iter().zip(names(other)) {
+                assert!(!own.eq_ignore_ascii_case(theirs), "{own}");
+            }
+            for own in names(&HEXSNAP) {
+                for theirs in names(other) {
+                    assert!(!own.eq_ignore_ascii_case(theirs), "{own} against {theirs}");
+                }
+            }
+        }
+        for name in names(&HEXSNAP) {
+            assert!(name.starts_with("Hexsnap"), "{name}");
         }
     }
 

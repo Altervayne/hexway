@@ -45,7 +45,8 @@ impl AppState {
     pub(super) fn finish_topology_settle(&mut self) {
         self.host.handle().stop_timer(TOPOLOGY_SETTLE_TIMER);
         self.topology_settling = false;
-        hold_appbar_reasserts(false);
+        // A screen tool still open keeps the bars' re-asserts held.
+        hold_appbar_reasserts(self.screen_tool.holds_bars());
         self.reconcile(ReconcileCause::DisplayChange);
         self.catch_up_settings();
         self.reconcile_windows();

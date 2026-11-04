@@ -1,7 +1,7 @@
 //! Hive hotkeys: one per hive that names a `hotkey`, and the `[hives]`
 //! "Put windows back" hotkey, none by default, registered on the host and
-//! kept in step with the settings; Quiet mode's, a routine's, and the tray's
-//! panel's, that one only while Hexway holds the tray. A press grants Hexway the foreground as a
+//! kept in step with the settings; Quiet mode's, a routine's, Hexspan's, and
+//! the tray's panel's, that one only while Hexway holds the tray. A press grants Hexway the foreground as a
 //! click does, so a hive's hotkey brings it forward lead first, and pressing
 //! the active hive's own puts the windows back. A chord Start, another hive
 //! or another app holds is said once, naming which, and left unregistered.
@@ -13,6 +13,7 @@ use super::hive_words::SUGGESTED_NAME;
 use crate::config::{HotkeyChord, HotkeySetting};
 use crate::platform::{HotkeyError, HotkeyRegistration, take_pressed_hotkeys};
 use crate::ui::HotkeyTarget;
+use crate::ui::copy::builtin_name;
 use crate::ui::settings_copy as copy;
 
 impl AppState {
@@ -27,6 +28,9 @@ impl AppState {
         }
         if let Some(chord) = tray_chord(self.settings.effective.tray.hotkey, self.tray.role.holds()) {
             wanted.push((HotkeyUse::Tray, chord));
+        }
+        if let Some(chord) = self.screen_tool.hotkey() {
+            wanted.push((HotkeyUse::Measure, chord));
         }
         for hive in self.settings.session.store().hives() {
             if let HotkeySetting::Chord(chord) = hive.hotkey {
@@ -72,15 +76,7 @@ impl AppState {
                 self.say_hotkey_refused(&usage, chord, &reason);
                 continue;
             }
-            let number = (0..)
-                .find(|number| {
-                    !self
-                        .hives
-                        .hotkeys
-                        .iter()
-                        .any(|hotkey| hotkey.number == *number)
-                })
-                .unwrap_or(0);
+            let number = free_number(self.hives.hotkeys.iter().map(|hotkey| hotkey.number));
             match HotkeyRegistration::register_numbered(self.host.handle(), number, chord) {
                 Ok(registration) => {
                     taken.push((self.hotkey_owner(&usage), chord));
@@ -102,6 +98,7 @@ impl AppState {
             HotkeyUse::PutBack => self.catalog().text(copy::HOLDER_PUT_BACK).to_owned(),
             HotkeyUse::Quiet => self.catalog().text(copy::HOLDER_QUIET).to_owned(),
             HotkeyUse::Tray => self.catalog().text(copy::HOLDER_TRAY).to_owned(),
+            HotkeyUse::Measure => builtin_name("measure").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
             HotkeyUse::Hive(id) => self.hive_named(id).map_or_else(
                 || format!("hive.{id}"),
                 |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
@@ -160,7 +157,7 @@ impl AppState {
                     Some(HotkeyUse::Routine(id)) => {
                         self.hotkey_heard_while_recording(HotkeyTarget::Routine(id))
                     }
-                    None => {}
+                    Some(HotkeyUse::Measure) | None => {}
                 }
                 continue;
             }
@@ -177,10 +174,17 @@ impl AppState {
                     }
                 }
                 Some(HotkeyUse::Routine(id)) => self.run_record(&format!("routine.{id}")),
+                Some(HotkeyUse::Measure) => self.toggle_measure(),
                 None => {}
             }
         }
     }
+}
+
+/// The lowest number no held hotkey has: one allocator for every numbered
+/// hotkey, a hive's, a routine's or a screen tool's.
+pub(super) fn free_number(held: impl Iterator<Item = u16> + Clone) -> u16 {
+    (0..u16::MAX).find(|number| !held.clone().any(|taken| taken == *number)).unwrap_or(0)
 }
 
 /// Why `chord` cannot be registered before Windows is even asked: Start's

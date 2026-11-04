@@ -90,6 +90,7 @@ mod run_asks_tests;
 mod run_chip;
 mod run_words;
 mod runs;
+mod screen_tool;
 mod screens;
 mod session_actions;
 mod settings_commits;
@@ -203,6 +204,8 @@ pub struct AppState {
     /// Start: a create-once popup and its shadow window, hidden until the Start
     /// button or the hotkey opens it. Its surfaces share the one `RenderDevice`.
     start: StartInstance,
+    /// The screen tools' session, its overlays and the capture worker.
+    screen_tool: screen_tool::ScreenTool,
     /// The click-through window a dragged tile rides in, above Start.
     drag_window: DragWindow,
     /// Quick commands and routines: the runner and its chip, trust, history.

@@ -2,7 +2,8 @@
 //! notice chip up now (a new screen's, the first pop-out line, keep or
 //! revert, Move bar's and the takeover's) moves onto it and draws again by
 //! its bar; Identify's numbers start over on it while they show, and go
-//! while they fade; a popped-out bar's edge line is made again on it.
+//! while they fade; a popped-out bar's edge line is made again on it. The
+//! notice chips also hide, and show again, around a screen tool's session.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -37,6 +38,20 @@ impl AppState {
             notice.surface.rebind(device)?;
         }
         Ok(())
+    }
+
+    /// Hide every notice chip up now, or show them again, each keeping what
+    /// it says: a screen tool's frozen frame never holds one.
+    pub(in crate::app::state) fn show_notices(&mut self, shown: bool) {
+        let screens = &self.screens;
+        let notices = [
+            screens.new_screen_notice.as_ref(),
+            screens.pop_out_line.as_ref(),
+            screens.guard.as_ref().and_then(|guard| guard.chip.as_ref()),
+            screens.moving.as_ref().and_then(|moving| moving.chip.as_ref()),
+            self.takeover.chip.as_ref(),
+        ];
+        notices.into_iter().flatten().for_each(|notice| notice.set_shown(shown));
     }
 
     /// Draw every notice chip up now again by its bar, Identify's numbers

@@ -1,0 +1,119 @@
+//! What ends a session from outside it: the foreground going to a window
+//! that is no overlay, a display plugged, unplugged, rotated or rescaled
+//! (the frames no longer match the desktop), frames not back by the grab's
+//! deadline, and Start opening, which sits
+//! over the window the person was in, never over a frozen screen. Esc taken
+//! as a hotkey and a close asked of an overlay go to the session as its own
+//! keys would.
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::super::timers::GRAB_DEADLINE_TIMER;
+use crate::platform::WindowHandle;
+use crate::screen_tools::{CloseReason, SessionInput};
+use crate::ui::copy::{GRAB_TOO_SLOW, Phrase};
+
+impl AppState {
+    /// An overlay gained or lost activation: whether `window` is one. A loss
+    /// to a window that is no overlay ends the session, once one held the
+    /// foreground.
+    pub(in crate::app::state) fn on_overlay_activation(
+        &mut self,
+        window: WindowHandle,
+        becoming_active: bool,
+        other: Option<WindowHandle>,
+    ) -> bool {
+        if !self.screen_tool.owns(window) {
+            return false;
+        }
+        let to_overlay = other.is_some_and(|other| self.screen_tool.owns(other));
+        let Some(session) = self.screen_tool.session.as_mut() else {
+            return true;
+        };
+        if becoming_active {
+            session.activated = true;
+            session.escape = None;
+        } else if session.activated && !to_overlay {
+            self.feed_session(SessionInput::FocusLost);
+        }
+        true
+    }
+
+    /// The displays changed: a grab under way is dropped, and an open
+    /// session ends and says so.
+    pub(in crate::app::state) fn screen_tool_screens_changed(&mut self) {
+        self.drop_waiting_grab();
+        self.feed_session(SessionInput::ScreensChanged);
+    }
+
+    /// Drop a grab under way, if any, before its overlays show: the focus
+    /// goes back and the holds go. Returns whether one was.
+    pub(super) fn drop_waiting_grab(&mut self) -> bool {
+        let Some(waiting) = self.screen_tool.waiting.take() else {
+            return false;
+        };
+        self.host.handle().stop_timer(GRAB_DEADLINE_TIMER);
+        waiting.give_focus_back();
+        self.release_screen_tool_holds();
+        true
+    }
+
+    /// The grab's deadline may have passed: a grab still waited on then is
+    /// given up on and the run chip says so; one not yet due is waited for
+    /// again until it is.
+    pub(in crate::app::state) fn on_grab_deadline(&mut self) {
+        let now = Instant::now();
+        let Some(ticket) = self.screen_tool.waiting.as_ref().map(|waiting| waiting.ticket) else {
+            return self.host.handle().stop_timer(GRAB_DEADLINE_TIMER);
+        };
+        if !ticket.expired(now) {
+            let wait = ticket.remaining(now).max(Duration::from_millis(1));
+            if self.host.handle().start_interval_timer(GRAB_DEADLINE_TIMER, wait).is_ok() {
+                return;
+            }
+        }
+        eprintln!("hexway: the screens were not frozen in time, so Hexspan stays closed");
+        self.drop_waiting_grab();
+        self.say_screen_tool_line(Phrase::new(GRAB_TOO_SLOW));
+    }
+
+    /// Whether the screen under the overlay at `index` took another scale,
+    /// which ends the session.
+    pub(super) fn overlay_rescaled(&mut self, index: usize) -> bool {
+        let overlay = self.screen_tool.session.as_ref().and_then(|session| session.overlays.get(index));
+        let rescaled = overlay.is_some_and(|overlay| overlay.handle.dpi() != overlay.dpi);
+        if rescaled {
+            self.feed_session(SessionInput::ScreensChanged);
+        }
+        rescaled
+    }
+
+    /// Start is opening: a session ends first and gives the focus back.
+    pub(in crate::app::state) fn end_screen_tool_for_start(&mut self) {
+        self.drop_waiting_grab();
+        self.end_screen_tool(CloseReason::Cancelled);
+    }
+
+    /// Esc came as the hotkey taken while no overlay could hold the focus:
+    /// whether a session heard it.
+    pub(in crate::app::state) fn escape_screen_tool(&mut self) -> bool {
+        let held = self.screen_tool.session.as_ref().is_some_and(|session| session.escape.is_some());
+        if held {
+            self.feed_session(SessionInput::Escape);
+        }
+        held
+    }
+
+    /// Alt+F4, or a close asked from outside: whether `window` is an
+    /// overlay, whose session heard it.
+    pub(in crate::app::state) fn close_overlay_asked(&mut self, window: WindowHandle) -> bool {
+        let owned = self.screen_tool.owns(window);
+        if owned {
+            self.feed_session(SessionInput::CloseAsked);
+        }
+        owned
+    }
+}

@@ -173,7 +173,6 @@ impl RenderContext<'_> {
     /// Stroke a straight line `width` DIPs wide from `from` to `to` (window
     /// DIPs), antialiased, its ends cut square at the two points. A level or
     /// upright hairline is crisper as a `fill_rect`.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no screen tool draws a measured line yet"))]
     pub fn draw_line(&mut self, from: LogicalPoint, to: LogicalPoint, width: f32, color: Color) -> Result<(), Error> {
         let brush = self.solid_brush(color)?;
         let start = Vector2 {

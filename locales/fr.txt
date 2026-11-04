@@ -86,6 +86,7 @@ restart = &Redémarrer
 lock = Verrouiller
 show_desktop = Bureau
 snip = Capture
+measure = Mesurer
 settings = Paramètres Windows
 hexway_config = config.ini
 hexway_settings = Paramètres Hexway
@@ -3235,3 +3236,19 @@ too_small = Un panneau à onglets ne peut pas être plus petit que ce que ses on
 empty_tab = Onglet vide. Glissez des vignettes ici en modifiant Démarrer.
 more_tabs = Autres onglets
 too_small_for = Trop petit pour l'onglet {tab}
+
+[hexspan]
+spacing = Écarts
+line = Ligne
+box = Cadre
+hint_spacing = Déplacez le pointeur pour mesurer jusqu'aux bords. Cliquez pour copier. Échap pour annuler.
+hint_line = Faites glisser pour mesurer. Maj garde la ligne droite. Échap pour annuler.
+hint_box = Faites glisser un cadre pour le mesurer. Échap pour annuler.
+one_screen = Mesure un seul écran à la fois.
+at_scale = {value} à {scale} %
+copied = {value} copié
+
+[screen_tool]
+grab_too_slow = Les écrans n'ont pas pu être figés à temps : rien ne s'est ouvert.
+screens_changed = Les écrans ont changé : rien n'a été copié.
+not_over_fullscreen = Indisponible au-dessus d'une application en plein écran.

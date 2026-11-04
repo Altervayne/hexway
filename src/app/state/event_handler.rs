@@ -35,7 +35,7 @@ impl WindowEventHandler for AppState {
             self.redraw_run_chip();
             return;
         }
-        if self.redraw_notice(window) {
+        if self.redraw_notice(window) || self.redraw_overlay(window) {
             return;
         }
         if window == self.flyout.handle || window == self.flyout.submenu.handle() {
@@ -119,6 +119,8 @@ impl WindowEventHandler for AppState {
             self.on_status_mouse_input(event);
         } else if self.is_settings_window(window) {
             self.on_settings_mouse_input(window, event);
+        } else if self.screen_tool.owns(window) {
+            self.on_overlay_mouse(window, event);
         } else {
             self.on_notice_mouse(window, event);
         }
@@ -130,7 +132,8 @@ impl WindowEventHandler for AppState {
 
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
         // Only Start (never while it leaves), the window list surface, the status
-        // window and the settings window take focus; a stray key is ignored.
+        // window, the settings window and an overlay take focus; a stray key is
+        // ignored.
         if window == self.start.handle && start_takes_input(self.start.visible, self.start.closing) {
             self.on_start_key(event);
         } else if window == self.flyout.handle && self.flyout.visible {
@@ -139,6 +142,8 @@ impl WindowEventHandler for AppState {
             self.on_status_key(event);
         } else if self.is_settings_window(window) {
             self.on_settings_key(window, event);
+        } else if self.screen_tool.owns(window) {
+            self.on_overlay_key(event);
         }
     }
 
@@ -152,6 +157,9 @@ impl WindowEventHandler for AppState {
         // in front, and a fade over it would catch its clicks. Activation
         // handed to one of our own bars leaves Start to that bar's pointer
         // routing, which hides, toggles, or moves it.
+        if self.on_overlay_activation(window, becoming_active, other) {
+            return;
+        }
         if window == self.flyout.handle && !becoming_active {
             self.on_flyout_deactivated();
             return;
@@ -174,6 +182,9 @@ impl WindowEventHandler for AppState {
     fn on_close_requested(&mut self, window: WindowHandle, source: CloseSource) {
         // An exit only ends the loop; the windows are torn down as `AppState`
         // drops.
+        if self.close_overlay_asked(window) {
+            return;
+        }
         match route_close_request(self.surface_of(window), source) {
             CloseAction::HideStart => {
                 // Alt+F4 on a rebuild's own ask is its Cancel.

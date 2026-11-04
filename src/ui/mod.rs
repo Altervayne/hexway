@@ -7,8 +7,10 @@ mod bar;
 mod controls;
 pub mod copy;
 mod glyphs;
+mod hexspan;
 mod hover_card;
 mod installer;
+mod instruments;
 pub mod motion;
 mod overlays;
 mod popups;
@@ -90,6 +92,7 @@ pub use settings::{
     TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use glyphs::{LogoState, paint_own_icon};
+pub use hexspan::{SpanControl, SpanOverlay, SpanPainter, SpanScreen};
 pub use installer::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE,
     InstallerAction, InstallerFacts, InstallerFlow, InstallerModel, InstallerOutcome, InstallerPage, InstallerProgram,
