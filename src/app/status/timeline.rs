@@ -50,8 +50,60 @@ pub(in crate::app) fn anchor_of(
     })
 }
 
+/// The anchor to show: a fresh one with a length wins, otherwise the kept one
+/// stands when it had a length. A player can blank its end around a seek, and
+/// the length it had is still the track's.
+pub(in crate::app) fn hold_good(kept: Option<TimelineAnchor>, fresh: Option<TimelineAnchor>) -> Option<TimelineAnchor> {
+    match (kept, fresh) {
+        (_, Some(fresh)) if fresh.duration.is_some() => Some(fresh),
+        (Some(kept), _) if kept.duration.is_some() => Some(kept),
+        _ => fresh,
+    }
+}
+
+/// A held `anchor` made to follow the session's playback: frozen where it
+/// stands at `now` while the session does not play, moving again at the
+/// player's `rate` (the anchor's own when that is unusable) once it does.
+pub(in crate::app) fn follow_playback(
+    anchor: TimelineAnchor,
+    playing: bool,
+    rate: f64,
+    now: Instant,
+) -> TimelineAnchor {
+    let wanted = if !playing {
+        0.0
+    } else if rate.is_finite() && rate > 0.0 {
+        rate.min(FASTEST_RATE) as f32
+    } else if anchor.rate > 0.0 {
+        anchor.rate
+    } else {
+        1.0
+    };
+    if wanted == anchor.rate {
+        return anchor;
+    }
+    TimelineAnchor {
+        rate: wanted,
+        ..rebased(anchor, anchor.elapsed_at(now), now)
+    }
+}
+
+/// `anchor` moved to `elapsed` at `now`, with the same rate and length.
+pub(in crate::app) fn rebased(anchor: TimelineAnchor, elapsed: Duration, now: Instant) -> TimelineAnchor {
+    TimelineAnchor {
+        at: now,
+        elapsed: anchor.duration.map_or(elapsed, |duration| elapsed.min(duration)),
+        ..anchor
+    }
+}
+
 fn seconds(ticks: f64) -> Duration {
     Duration::try_from_secs_f64((ticks / TICKS_PER_SECOND).max(0.0)).unwrap_or(Duration::MAX)
+}
+
+/// A span of 100 ns ticks as a duration, zero when negative.
+pub(in crate::app) fn ticks_span(ticks: i64) -> Duration {
+    seconds(ticks as f64)
 }
 
 // #########
@@ -60,8 +112,9 @@ fn seconds(ticks: f64) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::anchor_of;
+    use super::{anchor_of, follow_playback, hold_good, rebased};
     use crate::platform::TimelineReading;
+    use crate::ui::TimelineAnchor;
     use std::time::{Duration, Instant};
 
     const SECOND: i64 = 10_000_000;
@@ -122,5 +175,65 @@ mod tests {
         assert_eq!(wild.map(|anchor| anchor.elapsed), Some(Duration::from_secs(8)));
         let broken = anchor_of(&reading(0, 180 * SECOND, 1_000 * SECOND, f64::NAN), true, 1_001 * SECOND, now);
         assert_eq!(broken.map(|anchor| anchor.elapsed), Some(Duration::from_secs(1)));
+    }
+
+    fn anchor(elapsed: u64, duration: Option<u64>, rate: f32, now: Instant) -> TimelineAnchor {
+        TimelineAnchor {
+            at: now,
+            elapsed: Duration::from_secs(elapsed),
+            duration: duration.map(Duration::from_secs),
+            rate,
+        }
+    }
+
+    #[test]
+    fn a_fresh_timeline_without_a_length_never_replaces_a_good_one() {
+        let now = Instant::now();
+        let good = anchor(30, Some(180), 1.0, now);
+        assert_eq!(hold_good(Some(good), None), Some(good), "a blank reading");
+        assert_eq!(hold_good(Some(good), Some(anchor(0, None, 1.0, now))), Some(good), "a lost length");
+        assert_eq!(hold_good(None, None), None, "nothing held, nothing shown");
+        let live = anchor(90, None, 1.0, now);
+        assert_eq!(hold_good(None, Some(live)), Some(live), "a live stream stays live");
+        assert_eq!(hold_good(Some(live), Some(live)), Some(live));
+    }
+
+    #[test]
+    fn a_fresh_timeline_with_a_length_replaces_it() {
+        let now = Instant::now();
+        let fresh = anchor(5, Some(240), 1.0, now);
+        assert_eq!(hold_good(Some(anchor(30, Some(180), 1.0, now)), Some(fresh)), Some(fresh));
+        assert_eq!(hold_good(None, Some(fresh)), Some(fresh));
+    }
+
+    #[test]
+    fn a_held_anchor_freezes_while_paused_and_moves_again_on_resume() {
+        let now = Instant::now();
+        let at = |seconds: u64| now + Duration::from_secs(seconds);
+        let playing = anchor(30, Some(180), 1.0, now);
+        let still = playing;
+        assert_eq!(follow_playback(still, true, 1.0, at(10)), playing, "still playing advances as before");
+        let frozen = follow_playback(playing, false, 1.0, at(10));
+        assert_eq!((frozen.elapsed, frozen.rate, frozen.at), (Duration::from_secs(40), 0.0, at(10)));
+        let second = follow_playback(frozen, false, 1.0, at(20));
+        assert_eq!(second, frozen, "a second read keeps it still");
+        assert_eq!(second.elapsed_at(at(50)), Duration::from_secs(40));
+        let resumed = follow_playback(frozen, true, 1.0, at(60));
+        assert_eq!((resumed.elapsed, resumed.rate), (Duration::from_secs(40), 1.0));
+        assert_eq!(resumed.elapsed_at(at(65)), Duration::from_secs(45));
+        assert_eq!(follow_playback(frozen, true, f64::NAN, at(60)).rate, 1.0, "an unusable rate falls back");
+        let fast = anchor(30, Some(180), 1.5, now);
+        assert_eq!(follow_playback(fast, true, f64::NAN, at(10)), fast, "a NaN rate keeps the held anchor's own");
+        assert_eq!(follow_playback(fast, true, 0.0, at(10)), fast, "so does a rate of 0");
+    }
+
+    #[test]
+    fn a_rebased_anchor_keeps_its_rate_and_duration() {
+        let now = Instant::now();
+        let later = now + Duration::from_secs(3);
+        let moved = rebased(anchor(30, Some(180), 1.5, now), Duration::from_secs(100), later);
+        assert_eq!(moved, anchor(100, Some(180), 1.5, later));
+        let past = rebased(anchor(30, Some(180), 1.0, now), Duration::from_secs(999), later);
+        assert_eq!(past.elapsed, Duration::from_secs(180), "held to the end");
     }
 }

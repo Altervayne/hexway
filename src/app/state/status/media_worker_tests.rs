@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use super::media_worker::{self, MediaInput, MediaLoop, MediaSystem};
 use crate::app::status::{MediaCommand, MediaState};
 use crate::platform::{ArtReading, MediaAction, MediaReading, PlaybackState, SessionReading, TimelineReading};
+use crate::ui::TimelineAnchor;
 
 /// A stand-in session manager.
 #[derive(Default)]
@@ -91,6 +92,113 @@ fn the_media_loop_keeps_an_unchanged_anchor_and_retries_a_silent_manager() {
     media.reading.sessions[0].timeline.position = 20_000_000;
     let moved = media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 300, now);
     assert_ne!(first, moved, "a new report anchors again");
+}
+
+fn anchor_of_first(media: &MediaState) -> Option<TimelineAnchor> {
+    match media {
+        MediaState::Sessions { sessions, .. } => sessions[0].timeline,
+        _ => None,
+    }
+}
+
+fn one_session(token: u64) -> MediaReading {
+    MediaReading {
+        current_app: Some("Player.exe".to_owned()),
+        sessions: vec![playing(token, "Player.exe", 10_000_000, None)],
+    }
+}
+
+#[test]
+fn a_read_that_loses_the_length_keeps_the_anchor_but_a_new_track_does_not() {
+    let mut media = FakeMedia {
+        answers: true,
+        reading: one_session(4),
+        ..FakeMedia::default()
+    };
+    let mut state = MediaLoop::default();
+    let now = Instant::now();
+    let first = anchor_of_first(&media_worker::serve(&mut media, &mut state, &[], 200, now));
+    assert!(first.is_some_and(|anchor| anchor.duration.is_some()));
+    media.reading.sessions[0].timeline = TimelineReading::default();
+    let blank = media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 300, now);
+    assert_eq!(anchor_of_first(&blank), first, "an end of 0 and a position of 0 keep the anchor");
+    media.reading.sessions[0].timeline.position = 5_000_000;
+    let lost = media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 300, now);
+    assert_eq!(anchor_of_first(&lost), first, "a position without an end keeps the anchor");
+    media.reading.sessions[0].title = "Next".to_owned();
+    media.reading.sessions[0].timeline = TimelineReading::default();
+    let next = media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 300, now);
+    assert_eq!(anchor_of_first(&next), None, "a new track drops the old length");
+}
+
+#[test]
+fn a_held_anchor_stays_still_while_paused_with_a_blank_end_and_moves_on_resume() {
+    let mut media = FakeMedia {
+        answers: true,
+        reading: one_session(4),
+        ..FakeMedia::default()
+    };
+    let mut state = MediaLoop::default();
+    let now = Instant::now();
+    let at = |seconds: u64| now + Duration::from_secs(seconds);
+    media_worker::serve(&mut media, &mut state, &[], 200, now);
+    media.reading.sessions[0].state = PlaybackState::Paused;
+    media.reading.sessions[0].timeline.end = 0;
+    let first = anchor_of_first(&media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 200, at(10)));
+    let first = first.expect("an anchor");
+    assert_eq!((first.rate, first.duration.is_some()), (0.0, true));
+    media.reading.sessions[0].timeline.position = 1;
+    let second = anchor_of_first(&media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 200, at(20)));
+    assert_eq!(second.map(|anchor| anchor.elapsed_at(at(30))), Some(first.elapsed_at(at(10))), "still across two reads");
+    media.reading.sessions[0].state = PlaybackState::Playing;
+    let resumed = anchor_of_first(&media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 200, at(40)));
+    let resumed = resumed.expect("an anchor");
+    assert_eq!(resumed.rate, 1.0);
+    assert!(resumed.elapsed_at(at(45)) > resumed.elapsed_at(at(40)));
+}
+
+#[test]
+fn a_session_that_never_had_a_length_stays_live() {
+    let mut media = FakeMedia {
+        answers: true,
+        reading: one_session(4),
+        ..FakeMedia::default()
+    };
+    media.reading.sessions[0].timeline.end = 0;
+    let mut state = MediaLoop::default();
+    let live = media_worker::serve(&mut media, &mut state, &[], 200, Instant::now());
+    assert_eq!(anchor_of_first(&live).map(|anchor| anchor.duration), Some(None));
+    media.reading.sessions[0].timeline.rate = 0.0;
+    let still = media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 300, Instant::now());
+    assert_eq!(anchor_of_first(&still).map(|anchor| anchor.rate), Some(0.0), "a live stream at rate 0 stays still");
+}
+
+#[test]
+fn a_seek_moves_the_held_anchor_and_schedules_one_more_read() {
+    let mut media = FakeMedia {
+        answers: true,
+        reading: one_session(4),
+        ..FakeMedia::default()
+    };
+    let mut state = MediaLoop::default();
+    let now = Instant::now();
+    media_worker::serve(&mut media, &mut state, &[], 200, now);
+    assert_eq!(state.wait(), None);
+    let seek = [MediaInput::Command(MediaCommand { token: 4, action: MediaAction::Seek(600_000_000) })];
+    let later = now + Duration::from_secs(1);
+    let seeked = anchor_of_first(&media_worker::serve(&mut media, &mut state, &seek, 300, later)).expect("an anchor");
+    assert_eq!(seeked.elapsed, Duration::from_secs(60));
+    assert_eq!(seeked.at, later);
+    assert_eq!(seeked.duration, Some(Duration::from_secs(180)));
+    assert_eq!(state.wait(), Some(Duration::from_millis(400)));
+    let nudged = later + Duration::from_millis(100);
+    media_worker::serve(&mut media, &mut state, &[MediaInput::Changed], 300, nudged);
+    assert_eq!(state.wait(), Some(Duration::from_millis(300)), "a nudge does not postpone it");
+    let again = [MediaInput::Command(MediaCommand { token: 4, action: MediaAction::Seek(900_000_000) })];
+    media_worker::serve(&mut media, &mut state, &again, 300, nudged);
+    assert_eq!(state.wait(), Some(Duration::from_millis(400)), "a second seek resets it");
+    media_worker::serve(&mut media, &mut state, &[], 300, nudged + Duration::from_millis(400));
+    assert_eq!(state.wait(), None, "it is cleared once it fires");
 }
 
 #[test]

@@ -94,7 +94,7 @@ impl HotkeyRegistration {
 }
 
 /// The masking chord the Windows key hook injects around a taken Windows key
-/// release: Ctrl+Alt+Shift+F24. The injection both keeps Explorer from seeing
+/// release: Ctrl+Alt+F24. The injection both keeps Explorer from seeing
 /// a solo release and fires this hotkey, whose press grants Hexway the
 /// foreground (WK-3). Registered while the hook runs; consumed silently by
 /// the window procedure.

@@ -46,7 +46,7 @@ pub(in crate::app) use snapshot::{
     Art, MediaSession, MediaState, MixerSession, NetworkState, SoundState, StatusSection, StatusSlot, StatusSnapshot,
     newer_than, next_epoch, publish_indicators, publish_media, publish_network, publish_sound, status_slot,
 };
-pub(in crate::app) use timeline::anchor_of;
+pub(in crate::app) use timeline::{anchor_of, follow_playback, hold_good, rebased, ticks_span};
 pub(in crate::app) use toggle_press::{PanelToggle, PressEffect, ReleaseEffect};
 pub(in crate::app) use watch_rules::{Listed, WATCH_LIMIT, Watch, WatchFired, WatchUntil};
 pub(in crate::app) use wheel_volume::{

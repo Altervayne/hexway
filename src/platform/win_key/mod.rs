@@ -8,6 +8,7 @@
 //! ends or the UI hangs.
 
 // Submodules.
+mod chords;
 mod hook;
 mod inject;
 mod rules;
@@ -16,7 +17,7 @@ pub use hook::{WinKeyHook, note_fullscreen_front, set_config, start};
 pub use rules::{WinChord, WinChordMods, WinKeyConfig};
 
 /// The id the masking chord is registered under on the host: an injected
-/// Ctrl+Alt+Shift+F24 both masks the swallowed Windows key release and grants
+/// Ctrl+Alt+F24 both masks the swallowed Windows key release and grants
 /// Hexway the foreground (WK-3), as a `WM_HOTKEY` the procedure consumes.
 pub(super) const WIN_KEY_MASK_HOTKEY_ID: i32 = 4;
 

@@ -19,7 +19,7 @@ use super::super::AppState;
 use crate::app::loop_worker::{LoopInput, LoopWorker, serve_batches};
 use crate::app::status::{
     Art, MediaCommand, MediaSession, MediaState, StatusSection, StatusSlot, anchor_of, coalesce_media, current_token,
-    next_epoch, publish_media,
+    follow_playback, hold_good, next_epoch, publish_media, rebased, ticks_span,
 };
 use crate::error::Error;
 use crate::platform::{
@@ -51,19 +51,40 @@ pub(super) trait MediaSystem {
     fn command(&mut self, token: u64, action: MediaAction) -> bool;
 }
 
+/// How long after a seek the sessions are read once more, for a player that
+/// publishes its new timeline late.
+const SEEK_REREAD: Duration = Duration::from_millis(400);
+
+/// A session's last reading and the anchor made of it.
+struct Kept {
+    token: u64,
+    timeline: TimelineReading,
+    playback: PlaybackState,
+    title: String,
+    artist: String,
+    anchor: Option<TimelineAnchor>,
+}
+
 /// What the loop keeps between batches.
 #[derive(Default)]
 pub(super) struct MediaLoop {
     opened: bool,
     tries: usize,
-    /// Each session's last timeline and playback, and the anchor made of
-    /// them.
-    anchors: Vec<(u64, TimelineReading, PlaybackState, Option<TimelineAnchor>)>,
+    anchors: Vec<Kept>,
+    /// When the extra read after a seek is due.
+    reread: Option<Instant>,
+    /// When the last batch was served, which the reread is counted from.
+    served: Option<Instant>,
 }
 
 impl MediaLoop {
     pub(super) fn wait(&self) -> Option<Duration> {
-        (!self.opened).then(|| RETRIES.get(self.tries.saturating_sub(1)).copied()).flatten()
+        let retry = (!self.opened).then(|| RETRIES.get(self.tries.saturating_sub(1)).copied()).flatten();
+        let reread = self.reread.zip(self.served).map(|(due, served)| due.saturating_duration_since(served));
+        match (retry, reread) {
+            (Some(retry), Some(reread)) => Some(retry.min(reread)),
+            (retry, reread) => retry.or(reread),
+        }
     }
 }
 
@@ -84,6 +105,10 @@ pub(super) fn serve(
             MediaInput::Changed => None,
         })
         .collect();
+    state.served = Some(now);
+    if state.reread.is_some_and(|due| now >= due) {
+        state.reread = None;
+    }
     if !state.opened {
         state.opened = system.open();
         state.tries = if state.opened || !commands.is_empty() { 0 } else { state.tries + 1 };
@@ -93,11 +118,14 @@ pub(super) fn serve(
     }
     for command in coalesce_media(&commands) {
         system.command(command.token, command.action);
+        if let MediaAction::Seek(target) = command.action {
+            move_to_seek(state, command.token, target, now);
+        }
     }
     let Some(reading) = system.read() else {
         return MediaState::Unavailable;
     };
-    state.anchors.retain(|(token, ..)| reading.sessions.iter().any(|session| session.token == *token));
+    state.anchors.retain(|kept| reading.sessions.iter().any(|session| session.token == kept.token));
     let sessions = reading
         .sessions
         .iter()
@@ -114,22 +142,45 @@ pub(super) fn serve(
     }
 }
 
-/// A session as the snapshot holds it.
+/// Moves a session's held anchor to a seek's target, so the thumb stays at the
+/// click until the player reports, and schedules one more read.
+fn move_to_seek(state: &mut MediaLoop, token: u64, target: i64, now: Instant) {
+    state.reread = Some(now + SEEK_REREAD);
+    if let Some(kept) = state.anchors.iter_mut().find(|kept| kept.token == token) {
+        let elapsed = ticks_span(target.saturating_sub(kept.timeline.start));
+        kept.anchor = kept.anchor.map(|anchor| rebased(anchor, elapsed, now));
+    }
+}
+
+/// A session as the snapshot holds it. A reading that lost its length keeps
+/// the anchor held for the same track.
 fn shown_session(state: &mut MediaLoop, reading: &SessionReading, now_ticks: i64, now: Instant) -> MediaSession {
     let playing = reading.state == PlaybackState::Playing;
-    let kept = state
-        .anchors
-        .iter()
-        .find(|(token, timeline, playback, _)| {
-            *token == reading.token && *timeline == reading.timeline && *playback == reading.state
-        })
-        .map(|(.., anchor)| *anchor);
-    let timeline = kept.unwrap_or_else(|| {
-        let anchor = anchor_of(&reading.timeline, playing, now_ticks, now);
-        state.anchors.retain(|(token, ..)| *token != reading.token);
-        state.anchors.push((reading.token, reading.timeline, reading.state, anchor));
-        anchor
-    });
+    let held = state.anchors.iter().find(|kept| kept.token == reading.token);
+    let same_track = held.filter(|kept| kept.title == reading.title && kept.artist == reading.artist);
+    let same_reading = same_track.filter(|kept| kept.timeline == reading.timeline && kept.playback == reading.state);
+    let timeline = match same_reading {
+        Some(kept) => kept.anchor,
+        None => {
+            let fresh = anchor_of(&reading.timeline, playing, now_ticks, now);
+            let before = same_track.and_then(|kept| kept.anchor);
+            let anchor = hold_good(before, fresh);
+            let anchor = match anchor {
+                Some(held) if before == Some(held) => Some(follow_playback(held, playing, reading.timeline.rate, now)),
+                other => other,
+            };
+            state.anchors.retain(|kept| kept.token != reading.token);
+            state.anchors.push(Kept {
+                token: reading.token,
+                timeline: reading.timeline,
+                playback: reading.state,
+                title: reading.title.clone(),
+                artist: reading.artist.clone(),
+                anchor,
+            });
+            anchor
+        }
+    };
     MediaSession {
         token: reading.token,
         app_id: ShownText::clean(&reading.app_id),

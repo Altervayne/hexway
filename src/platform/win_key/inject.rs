@@ -10,11 +10,12 @@ use std::time::{Duration, Instant};
 
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VK_F24, VIRTUAL_KEY,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VK_F24,
+    VIRTUAL_KEY,
 };
 
 // -- Crate Imports --
-use super::rules::InjectedKey;
+use super::rules::{InjectedKey, VK_LWIN, VK_RWIN};
 
 const VK_LCONTROL: u32 = 0xA2;
 const VK_LMENU: u32 = 0xA4;
@@ -47,6 +48,13 @@ pub(super) fn is_own_injection(vk: u32) -> bool {
             None => false,
         }
     })
+}
+
+/// Whether Windows itself reports a Windows key down. In the hook it reflects
+/// every earlier event, and Hexway never swallows a Win press.
+pub(super) fn windows_key_down() -> bool {
+    // SAFETY: reads the system's key state; no pointers.
+    unsafe { GetAsyncKeyState(VK_LWIN as i32) < 0 || GetAsyncKeyState(VK_RWIN as i32) < 0 }
 }
 
 /// A key press and release, with Hexway's mark.

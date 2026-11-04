@@ -28,6 +28,7 @@ use super::rules::{
     HookDirective, HookGate, HookKey, HookRules, VK_LWIN, VK_RWIN, WinChord, WinKeyConfig,
 };
 use crate::platform::SystemEvent;
+use crate::platform::tray::trace_win_key;
 use crate::platform::worker_wakeup::WorkerPoster;
 
 /// How often the hook's health is proven, so a silent removal is noticed
@@ -183,6 +184,16 @@ fn hook_main(config: Arc<RwLock<WinKeyConfig>>, poster: WorkerPoster, id_sender:
             match unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_hook), None, 0) } {
                 Ok(rehooked) => {
                     hook = rehooked;
+                    // A release may have been lost in the gap, unless Windows
+                    // says Win is still down: then the hold keeps its chord.
+                    // The routine rehook below keeps its state too.
+                    let held = inject::windows_key_down();
+                    if !held {
+                        RULES.with(|rules| *rules.borrow_mut() = HookRules::default());
+                    }
+                    trace_win_key(|| {
+                        format!("hook reinstalled after a silent removal, Windows key held: {held}, rules reset: {}", !held)
+                    });
                     CONTEXT.with(|context| {
                         if let Some(context) = context.borrow().as_ref() {
                             let _ = context.poster.post_signal(SystemEvent::WinKeyHookBack);
@@ -222,17 +233,25 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     let Some(config) = config else {
         return unsafe { CallNextHookEx(None, code, wparam, lparam) };
     };
-    let tracked = event.vkCode == VK_LWIN
-        || event.vkCode == VK_RWIN
-        || RULES.with(|rules| rules.borrow().win_down());
-    if !tracked {
+    let is_win = event.vkCode == VK_LWIN || event.vkCode == VK_RWIN;
+    if !is_win && !RULES.with(|rules| rules.borrow().win_down()) {
         return unsafe { CallNextHookEx(None, code, wparam, lparam) };
     }
     let ours = event.flags.0 & LLKHF_INJECTED.0 != 0 && inject::is_own_injection(event.vkCode);
+    // Windows' own key state is read only for a tracked hold, where it proves
+    // the hold is real: a Win release lost to the lock screen never clears it.
+    let win_held = is_win || ours || inject::windows_key_down();
+    if !win_held {
+        trace_win_key(|| {
+            let pending = RULES.with(|rules| rules.borrow().pending_label());
+            format!("hold dropped: Windows reports the Windows key up; pending {pending}")
+        });
+    }
     let key = HookKey {
         vk: event.vkCode,
         down: matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN),
         ours,
+        win_held,
     };
     let gate = HookGate { take: gate_open(&config) };
     let directive = RULES.with(|rules| rules.borrow_mut().on_key(key, &config, gate));

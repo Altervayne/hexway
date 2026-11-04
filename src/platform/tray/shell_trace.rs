@@ -13,10 +13,11 @@
 //! `TaskbarButtonCreated` (the windows left unasked past the cap too), the
 //! elevation probe falling back to `WM_NULL`, and each call that minimizes,
 //! closes or restores a window run as administrator, with how it ended and
-//! what the look at the result found. A known copy kind is said once. It
-//! reads and writes nothing but stderr, and never changes how a message is
-//! answered. The tray thread and the UI thread share one limiter, so the
-//! trace stays within 50 lines a second across both.
+//! what the look at the result found, and the Windows key hook dropping a
+//! stale hold or reinstalling after a silent removal. A known copy kind is
+//! said once. It reads and writes nothing but stderr, and never changes how
+//! a message is answered. The tray thread and the UI thread share one
+//! limiter, so the trace stays within 50 lines a second across both.
 
 // -- Std Imports --
 use std::io::Write;
@@ -92,6 +93,17 @@ pub(in crate::platform) fn trace_elevation_probe(line: impl FnOnce() -> String) 
     }
     if let Some(mut state) = trace_state() {
         write_admitted(&mut state, || format!("hexway: trace: elevation probe: {}", line()));
+    }
+}
+
+/// Trace one line about the Windows key hook: a stale hold dropped or a
+/// reinstall after a silent removal, never a typed key.
+pub(in crate::platform) fn trace_win_key(line: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Some(mut state) = trace_state() {
+        write_admitted(&mut state, || format!("hexway: trace: win key: {}", line()));
     }
 }
 

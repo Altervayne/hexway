@@ -5,16 +5,16 @@
 //! untouched, Ctrl+Esc first. Only the hook's own injected keys are ignored;
 //! an on-screen keyboard's keys count like real ones.
 
+// -- Crate Imports --
+pub use super::chords::{WinChord, WinChordMods};
+use super::chords::{DIGIT_BASE, PendingKey, VK_B, VK_T, VK_X};
+
 /// `VK_LWIN` / `VK_RWIN`.
 pub const VK_LWIN: u32 = 0x5B;
 pub const VK_RWIN: u32 = 0x5C;
 const VK_SHIFT: u32 = 0x10;
 const VK_CONTROL: u32 = 0x11;
 const VK_MENU: u32 = 0x12;
-const VK_B: u32 = 0x42;
-const VK_T: u32 = 0x54;
-const VK_X: u32 = 0x58;
-const DIGIT_BASE: u32 = 0x31;
 
 /// Which of the two switches takes what, and the apps that keep the key.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -39,37 +39,16 @@ impl WinKeyConfig {
     }
 }
 
-/// The modifiers held with a taken chord, at the chord key's press.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct WinChordMods {
-    pub shift: bool,
-    pub control: bool,
-    pub alt: bool,
-}
-
-/// What a taken chord asks of the app.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WinChord {
-    /// A solo Win tap: open (or toggle) Hexway's Start.
-    Start,
-    /// Win+number, with the modifiers held at the digit's press.
-    Number(u8, WinChordMods),
-    /// Win+B: the tray's keyboard panel.
-    Tray,
-    /// Win+T: Start's Windows section.
-    Taskbar,
-    /// Win+X, alone: the Quick Link menu on Start.
-    QuickLink,
-}
-
 /// One key event, as the hook decodes it. `ours` marks Hexway's own injected
 /// keys (matched by virtual key and a short window, so an on-screen
-/// keyboard's injected keys still count).
+/// keyboard's injected keys still count). `win_held` is whether Windows itself
+/// reports a Windows key down at this event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HookKey {
     pub vk: u32,
     pub down: bool,
     pub ours: bool,
+    pub win_held: bool,
 }
 
 /// Whether the hook takes anything right now: false while a fullscreen window
@@ -97,26 +76,6 @@ pub enum HookDirective {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InjectedKey {
     pub vk: u32,
-}
-
-/// A chord key swallowed while Win is held.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PendingKey {
-    Digit(u8),
-    Tray,
-    Taskbar,
-    QuickLink,
-}
-
-impl PendingKey {
-    fn vk(self) -> u32 {
-        match self {
-            PendingKey::Digit(number) => DIGIT_BASE + u32::from(number) - 1,
-            PendingKey::Tray => VK_B,
-            PendingKey::Taskbar => VK_T,
-            PendingKey::QuickLink => VK_X,
-        }
-    }
 }
 
 /// The hook's state between key events.
@@ -150,6 +109,9 @@ impl HookRules {
         if key.ours {
             return HookDirective::Pass;
         }
+        if self.win_down && !is_win(key.vk) && !key.win_held {
+            self.drop_stale_hold();
+        }
         if is_modifier(key.vk) {
             self.track_modifier(key);
             return HookDirective::Pass;
@@ -169,6 +131,7 @@ impl HookRules {
             // never arrives, so each hold starts clear, and a repeat keeps it.
             if !self.win_down {
                 self.modifiers = WinChordMods::default();
+                self.flushed_up = None;
             }
             self.win_down = true;
             self.win_vk = key.vk;
@@ -266,6 +229,18 @@ impl HookRules {
         }
     }
 
+    /// Forget a hold whose Win release never arrived (the lock screen takes
+    /// it). The pending key was a chord, not text, so it is dropped, not
+    /// flushed.
+    fn drop_stale_hold(&mut self) {
+        *self = HookRules { win_vk: self.win_vk, ..HookRules::default() };
+    }
+
+    /// The pending chord key's name for the trace: `None` or `Some(Tray)`.
+    pub fn pending_label(&self) -> String {
+        format!("{:?}", self.pending)
+    }
+
     /// Which Windows key a masked release re-injects.
     pub fn win_vk(&self) -> u32 {
         self.win_vk
@@ -305,11 +280,21 @@ mod tests {
     const TAKE: bool = true;
 
     fn down(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false }
+        HookKey { vk, down: true, ours: false, win_held: true }
     }
 
     fn up(vk: u32) -> HookKey {
-        HookKey { vk, down: false, ours: false }
+        HookKey { vk, down: false, ours: false, win_held: true }
+    }
+
+    /// A key event after Windows' own state lost the Windows key (its release
+    /// went to the lock screen).
+    fn after_release(vk: u32) -> HookKey {
+        HookKey { vk, down: true, ours: false, win_held: false }
+    }
+
+    fn after_release_up(vk: u32) -> HookKey {
+        HookKey { vk, down: false, ours: false, win_held: false }
     }
 
     fn fresh() -> HookRules {
@@ -492,10 +477,85 @@ mod tests {
     fn hexways_own_injected_keys_are_ignored_and_never_count() {
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
-        let ours = HookKey { vk: VK_CONTROL, down: true, ours: true };
+        let ours = HookKey { vk: VK_CONTROL, down: true, ours: true, win_held: true };
         assert_eq!(rules.on_key(ours, &both(), HookGate { take: TAKE }), PASS);
         assert_eq!(rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
             HookDirective::TakeChord(vec![WinChord::Start]),
             "the mask's injected modifiers did not make the tap a chord");
+    }
+
+    #[test]
+    fn a_win_release_lost_to_the_lock_screen_never_swallows_b_t_x_or_digits() {
+        for vk in [VK_B, VK_T, VK_X, 0x33] {
+            let mut rules = fresh();
+            rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+            rules.on_key(down(0x4C), &both(), HookGate { take: TAKE });
+            assert_eq!(rules.on_key(after_release(vk), &both(), HookGate { take: TAKE }), PASS, "{vk:#x}");
+            assert_eq!(rules.on_key(after_release_up(vk), &both(), HookGate { take: TAKE }), PASS, "{vk:#x}");
+            assert!(!rules.win_down(), "{vk:#x}");
+        }
+    }
+
+    #[test]
+    fn a_stale_hold_drops_its_pending_key_instead_of_typing_it() {
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(VK_B), &both(), HookGate { take: TAKE }), SWALLOW);
+        assert_eq!(rules.pending_label(), "Some(Tray)");
+        assert_eq!(rules.on_key(after_release(0x41), &both(), HookGate { take: TAKE }), PASS, "not flushed");
+        assert_eq!(rules.pending_label(), "None");
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(
+            rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
+            HookDirective::TakeChord(vec![WinChord::Start]),
+            "the next solo tap is a plain Start"
+        );
+    }
+
+    #[test]
+    fn a_win_event_never_drops_a_hold_and_a_stale_release_of_the_pending_key_passes() {
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(down(VK_B), &both(), HookGate { take: TAKE });
+        let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false };
+        assert_eq!(
+            rules.on_key(win_up, &both(), HookGate { take: TAKE }),
+            HookDirective::TakeChord(vec![WinChord::Tray])
+        );
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(down(VK_B), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(after_release_up(VK_B), &both(), HookGate { take: TAKE }), PASS);
+        assert!(!rules.win_down());
+    }
+
+    #[test]
+    fn a_stale_hold_clears_its_modifiers() {
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(down(0xA0), &both(), HookGate { take: TAKE });
+        rules.on_key(after_release(0x41), &both(), HookGate { take: TAKE });
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(
+            rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }),
+            SWALLOW,
+            "Quick Link, not Win+Shift+X"
+        );
+    }
+
+    #[test]
+    fn a_new_hold_forgets_an_old_flushed_release() {
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(down(0x31), &both(), HookGate { take: TAKE });
+        rules.on_key(up(0x31), &both(), HookGate { take: TAKE });
+        assert_eq!(
+            rules.on_key(down(0x45), &both(), HookGate { take: TAKE }),
+            HookDirective::FlushInject(InjectedKey { vk: 0x31 })
+        );
+        rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(0x31), &both(), HookGate { take: TAKE }), PASS);
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(up(0x31), &both(), HookGate { take: TAKE }), PASS, "its release is not swallowed");
     }
 }
