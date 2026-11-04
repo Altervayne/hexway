@@ -1,0 +1,196 @@
+//! The Screen tools page: Hexpick's shortcut and copy format, and Hexspan's
+//! shortcut, unit and edge snapping. Ordinary rows on the settings frame whose
+//! keys live in Hexpick's own file: a choice here makes a change to that file
+//! through Hexpick's key table and never a key of Hexway's `settings.ini`,
+//! and its Undo walks the history of that file alone.
+
+// -- Crate Imports --
+use super::SettingsView;
+use super::copy;
+use super::model::SettingsModel;
+use super::outcome::{HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
+use super::rows::{Control, ON_OFF, RowId, RowSpec, row, spec_of};
+use super::target::Target;
+use super::values::choice_step;
+use crate::config::{CopyFormat, HexpickKey, HotkeySetting, RulerUnit};
+use crate::ui::copy::Phrase;
+
+/// The copy formats, in the row's order.
+const FORMATS: [CopyFormat; 3] = [CopyFormat::Hex, CopyFormat::Rgb, CopyFormat::Hsl];
+/// The units, in the row's order.
+const UNITS: [RulerUnit; 2] = [RulerUnit::Px, RulerUnit::Dip];
+
+pub(super) const SCREEN_TOOLS: &[RowSpec] = &[
+    row(RowId::PickHotkey, copy::PICK_HOTKEY, None, Control::Hotkey),
+    row(RowId::CopyFormat, copy::COPY_FORMAT, None, Control::Segmented(copy::COPY_FORMAT_CHOICES)),
+    row(RowId::MeasureHotkey, copy::MEASURE_HOTKEY, None, Control::Hotkey),
+    row(RowId::RulerUnit, copy::RULER_UNIT, None, Control::Segmented(copy::RULER_UNIT_CHOICES)),
+    row(RowId::SnapToEdges, copy::SNAP_TO_EDGES, None, ON_OFF),
+];
+
+/// Whether `id` is a row of this page.
+pub(in crate::ui) fn is_screen_tools_row(id: RowId) -> bool {
+    SCREEN_TOOLS.iter().any(|spec| spec.id == id)
+}
+
+/// The option chosen in `id`'s segmented control.
+pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
+    let settings = &model.screen_tools.settings;
+    match id {
+        RowId::CopyFormat => FORMATS.iter().position(|format| *format == settings.picker.copy_format),
+        RowId::RulerUnit => UNITS.iter().position(|unit| *unit == settings.ruler.unit),
+        _ => None,
+    }
+}
+
+/// Whether `id`'s switch is on.
+pub(super) fn toggled(model: &SettingsModel, id: RowId) -> bool {
+    id == RowId::SnapToEdges && model.screen_tools.settings.ruler.snap
+}
+
+/// The shortcut `id` holds.
+pub(super) fn hotkey_of(model: &SettingsModel, id: RowId) -> HotkeySetting {
+    let settings = &model.screen_tools.settings;
+    match id {
+        RowId::PickHotkey => settings.picker.hotkey,
+        RowId::MeasureHotkey => settings.ruler.hotkey,
+        _ => HotkeySetting::Off,
+    }
+}
+
+/// The hotkey `id` records.
+pub(super) fn hotkey_target(id: RowId) -> Option<HotkeyTarget> {
+    match id {
+        RowId::PickHotkey => Some(HotkeyTarget::Pick),
+        RowId::MeasureHotkey => Some(HotkeyTarget::Measure),
+        _ => None,
+    }
+}
+
+impl SettingsView {
+    /// What activating a control of this page does: a change to Hexpick's
+    /// file, named for its history. `None` for a target of another page.
+    pub(super) fn screen_tools_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
+        let (row, change) = match target {
+            Target::History(history) => return Some(self.history_activate(history)),
+            Target::Segment(row, index) if is_screen_tools_row(row) => (row, self.choice_change(row, index)),
+            Target::Toggle(row) if is_screen_tools_row(row) => (row, self.toggle_change(row)),
+            _ => return None,
+        };
+        Some(match change {
+            Some((label, operation)) => SettingsOutcome::action(SettingsAction::ScreenTool {
+                label,
+                operation,
+                coalesce: Some(StepRow(row)),
+            }),
+            None => SettingsOutcome::redraw(true),
+        })
+    }
+
+    /// The change choosing option `index` of `row` makes; `None` when it is
+    /// the option chosen already.
+    fn choice_change(&self, row: RowId, index: usize) -> Option<(Phrase, crate::config::StoreOperation)> {
+        if chosen(&self.model, row) == Some(index) {
+            return None;
+        }
+        let spec = spec_of(row)?;
+        let Control::Segmented(labels) = spec.control else {
+            return None;
+        };
+        let operation = match row {
+            RowId::CopyFormat => HexpickKey::CopyFormat.operation(FORMATS.get(index)?.token()),
+            RowId::RulerUnit => HexpickKey::RulerUnit.operation(UNITS.get(index)?.token()),
+            _ => return None,
+        };
+        Some((choice_step(spec.step?).with_copy("choice", *labels.get(index)?), operation))
+    }
+
+    /// The change flipping `row`'s switch makes.
+    fn toggle_change(&self, row: RowId) -> Option<(Phrase, crate::config::StoreOperation)> {
+        let on = !toggled(&self.model, row);
+        let spec = spec_of(row)?;
+        let operation = match row {
+            RowId::SnapToEdges => HexpickKey::Snap.operation(if on { "true" } else { "false" }),
+            _ => return None,
+        };
+        let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
+        Some((Phrase::new(step).with_copy("setting", spec.step?), operation))
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{SCREEN_TOOLS, is_screen_tools_row};
+    use crate::config::{BarStyle, CopyFormat, HotkeySetting, RulerUnit, StoreOperation};
+    use crate::locale::Catalog;
+    use crate::ui::settings::outcome::{HotkeyTarget, SettingsAction};
+    use crate::ui::settings::pages::Page;
+    use crate::ui::settings::rows::{RowId, page_rows};
+    use crate::ui::settings::target::Target;
+    use crate::ui::settings::{SettingsView, test_model};
+    use std::time::Instant;
+
+    fn view() -> SettingsView {
+        SettingsView::new(test_model::model(), BarStyle::Premium, Catalog::english())
+    }
+
+    fn operation(action: SettingsAction) -> (String, StoreOperation) {
+        match action {
+            SettingsAction::ScreenTool { label, operation, .. } => (label.render(Catalog::english()), operation),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_page_holds_the_five_rows_of_the_two_tools_after_keyboard_and_none_writes_hexways_file() {
+        assert_eq!(page_rows(Page::ScreenTools), SCREEN_TOOLS);
+        assert_eq!(SCREEN_TOOLS.len(), 5);
+        assert!(SCREEN_TOOLS.iter().all(|spec| spec.key.is_none()), "no key of Hexway's own");
+        assert!(Page::ScreenTools.keys().is_empty(), "no reset of the page takes a Hexway key");
+        let keyboard = Page::ALL.iter().position(|page| *page == Page::Keyboard).unwrap();
+        assert_eq!(Page::ALL[keyboard + 1], Page::ScreenTools);
+        assert!(is_screen_tools_row(RowId::SnapToEdges) && !is_screen_tools_row(RowId::StartHotkey));
+    }
+
+    #[test]
+    fn a_choice_makes_a_change_to_hexpicks_key_and_the_option_chosen_already_makes_none() {
+        let mut view = view();
+        let now = Instant::now();
+        let (words, set) = operation(view.activate(Target::Segment(RowId::CopyFormat, 1), now).action);
+        assert_eq!(words, "Copy format to RGB");
+        assert_eq!(set, crate::config::HexpickKey::CopyFormat.operation("rgb"));
+        let (_, unit) = operation(view.activate(Target::Segment(RowId::RulerUnit, 1), now).action);
+        assert_eq!(unit, crate::config::HexpickKey::RulerUnit.operation("dip"));
+        let same = view.activate(Target::Segment(RowId::CopyFormat, 0), now);
+        assert_eq!(same.action, SettingsAction::None, "HEX is chosen already");
+    }
+
+    #[test]
+    fn the_switch_flips_snapping_and_the_page_reads_the_model_it_is_given() {
+        let mut model = test_model::model();
+        model.screen_tools.settings.ruler.snap = false;
+        model.screen_tools.settings.picker.copy_format = CopyFormat::Hsl;
+        model.screen_tools.settings.ruler.unit = RulerUnit::Dip;
+        let mut view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
+        let (words, snap) = operation(view.activate(Target::Toggle(RowId::SnapToEdges), Instant::now()).action);
+        assert_eq!(words, "Snap to edges on");
+        assert_eq!(snap, crate::config::HexpickKey::Snap.operation("true"));
+        assert_eq!(view.chosen(RowId::CopyFormat), Some(2));
+        assert_eq!(view.chosen(RowId::RulerUnit), Some(1));
+    }
+
+    #[test]
+    fn the_hotkey_rows_record_for_the_screen_tools_and_read_their_chords() {
+        let mut model = test_model::model();
+        model.screen_tools.settings.picker.hotkey = HotkeySetting::Chord(crate::config::HotkeyChord::DEFAULT);
+        let view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
+        assert_eq!(view.hotkey_target(RowId::PickHotkey), Some(HotkeyTarget::Pick));
+        assert_eq!(view.hotkey_target(RowId::MeasureHotkey), Some(HotkeyTarget::Measure));
+        assert_eq!(view.hotkey_of(RowId::PickHotkey), HotkeySetting::Chord(crate::config::HotkeyChord::DEFAULT));
+        assert_eq!(view.hotkey_of(RowId::MeasureHotkey), HotkeySetting::Off);
+    }
+}
