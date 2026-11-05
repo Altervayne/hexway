@@ -4400,6 +4400,95 @@ screens_changed = Les écrans ont changé : rien n'a été copié.
 not_over_fullscreen = Indisponible au-dessus d'une application en plein écran.
 tip_close = Fermer
 
+[hexsnap]
+photo = Photo
+video = Vidéo
+region = Région
+window = Fenêtre
+screen = Écran
+all_screens = Tous les écrans
+text = Texte
+delay = Délai
+delay_short = {seconds} s
+no_delay = Aucun délai
+delay_seconds = {seconds} secondes
+area = Zone
+colour_box = Bloc de couleur
+control = Contrôle
+desktop = Bureau
+display = Écran {number}
+screens = {screens} écrans
+kind_window = fenêtre
+kind_control = contrôle
+kind_area = zone
+kind_screen = écran
+copied_saved = Copiée et enregistrée
+copied = Copiée
+save_off = L'enregistrement des captures est désactivé.
+not_saved = Non enregistrée
+on_clipboard = Elle est dans le presse-papiers.
+not_copied = Non copiée
+clipboard_busy = Le presse-papiers est occupé.
+clipboard_refused = Le presse-papiers l'a refusée.
+saved_to = Enregistrée dans {folder}.
+not_copied_either = Elle n'a pas pu être copiée non plus.
+privacy = L'application {app} masque sa fenêtre aux captures : elle apparaît en noir.
+fullscreen = Écran entier capturé. Une application en plein écran est au premier plan.
+screens_changed = Les écrans ont changé : capture annulée.
+capturing_in = Capture dans {seconds} s
+open = Ouvrir
+show_in_folder = Afficher dans le dossier
+choose_folder = Choisir un dossier...
+folder_refused = Les captures ne sont pas enregistrées dans les dossiers de Hexway.
+not_taken = La capture n'a pas pu être copiée ni enregistrée.
+untitled = Fenêtre sans titre
+
+[hint]
+take_window = Prendre cette fenêtre
+take_control = Prendre ce contrôle
+smaller_larger = Plus petit ou plus grand
+change_level = Changer de niveau
+draw_area = Dessiner une zone
+skip_snap = Maintenir pour ignorer l'aimantation
+snap_off = Aimantation suspendue
+move_area = Maintenir pour déplacer la zone
+capture = Capturer
+capture_window = Capturer cette fenêtre
+capture_screen = Capturer cet écran
+capture_all_screens = Capturer tous les écrans
+select_text = Sélectionner le texte à copier
+
+[key]
+page_up = Page Up
+page_down = Page Down
+
+[settings.shortcut_list]
+group_hexsnap = Hexsnap
+holder_snap = Hexsnap : Capturer
+snap_hotkey = Ouvrir Hexsnap
+snap_hotkey_help = Se règle dans le fichier de réglages propre à Hexsnap.
+snap_cancel = Annuler et fermer Hexsnap
+help_snap_cancel = Aussi clic droit et Alt+F4. Menu, coin ou glissement d'abord.
+snap_capture = Prendre ce qui est éclairé ou dessiné
+snap_previous_mode = Mode précédent
+snap_mode = Mode à cette place dans la barre
+snap_kind = Photo ou vidéo
+snap_level = Une partie plus petite ou plus grande de la fenêtre
+snap_skip_snap = Maintenir pour ignorer l'aimantation
+snap_anchor = Poser un coin ou déplacer la zone
+snap_click_window = Prendre la fenêtre ou la partie sous le pointeur
+snap_click_control = Prendre le contrôle sous le pointeur
+snap_click_whole_window = Capturer la fenêtre sous le pointeur
+snap_click_screen = Capturer l'écran sous le pointeur
+snap_click_all_screens = Capturer tous les écrans
+snap_drag_text = Sélectionner le texte à copier
+snap_wheel = Une partie plus petite ou plus grande de la fenêtre
+snap_drag = Dessiner une zone
+
+[settings.hotkey]
+held_by_snap = {chord} ouvre déjà Hexsnap.
+snap_step = Hexsnap
+
 [hexpick.history]
 title = Historique des couleurs
 pick = Prélever
@@ -4444,6 +4533,22 @@ echo_note = {from} = {to} ({note})
 hint_copy = copier
 hint_swap = inverser
 hint_close = fermer
+hint_category = catégorie
+
+[converter.rail]
+everyday = Courant
+science = Sciences
+radiation = Rayonnement
+light = Lumière
+tools = Outils
+colour = Couleur
+bases = Bases numériques
+dose_equivalent = Dose équivalente
+fuel_economy = Consommation
+search = Chercher
+categories = Catégories
+units = Unités
+no_match = Aucun résultat
 
 [settings.page]
 screen_tools = Outils d'écran

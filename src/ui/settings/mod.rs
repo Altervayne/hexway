@@ -20,6 +20,11 @@ mod content_draw;
 mod control_size;
 mod converter_input;
 mod converter_mode;
+mod converter_rail_input;
+#[cfg(test)]
+mod converter_rail_tests;
+#[cfg(test)]
+mod converter_search_tests;
 #[cfg(test)]
 mod converter_window_tests;
 pub mod copy;
@@ -36,6 +41,7 @@ mod head_layout;
 mod header_draw;
 mod history;
 mod history_mode;
+mod hotkey_target;
 mod inline_confirm;
 mod keys;
 mod language_row;
