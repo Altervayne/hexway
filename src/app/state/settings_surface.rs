@@ -23,6 +23,9 @@ impl AppState {
         if let Some(instance) = &self.settings_app.history_window {
             instance.handle.set_title(self.catalog().text(crate::ui::settings_copy::HISTORY_TITLE));
         }
+        if let Some(instance) = &self.settings_app.converter_window {
+            instance.handle.set_title(self.catalog().text(crate::ui::CONVERTER_TITLE));
+        }
     }
 
     /// Whether `window` is the settings window, the editor window or the

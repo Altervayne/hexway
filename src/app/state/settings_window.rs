@@ -25,19 +25,20 @@ pub(super) struct LastStep {
 }
 
 /// One of the windows built from the settings window's parts: the settings
-/// window, the editor window holding one record, or Hexpick's colour
-/// history window.
+/// window, the editor window holding one record, Hexpick's colour history
+/// window, or the converter window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Pane {
     #[default]
     Settings,
     Record,
     History,
+    Converter,
 }
 
 impl Pane {
     /// Every window, whether it is open or not.
-    pub(super) const ALL: [Pane; 3] = [Pane::Settings, Pane::Record, Pane::History];
+    pub(super) const ALL: [Pane; 4] = [Pane::Settings, Pane::Record, Pane::History, Pane::Converter];
 }
 
 /// The settings app's part of the application state.
@@ -49,6 +50,10 @@ pub(super) struct SettingsApp {
     pub(super) record: Option<SettingsInstance>,
     /// Hexpick's colour history window, while it is open.
     pub(super) history_window: Option<SettingsInstance>,
+    /// The converter window, while it is open, and what the converter
+    /// remembers for the session once it closes.
+    pub(super) converter_window: Option<SettingsInstance>,
+    pub(super) converter_memory: crate::ui::ConverterMemory,
     pub(super) acting: Pane,
     /// The editor window's title as last given.
     pub(super) record_title: String,
@@ -77,6 +82,7 @@ impl SettingsApp {
             Pane::Settings => self.instance.as_mut(),
             Pane::Record => self.record.as_mut(),
             Pane::History => self.history_window.as_mut(),
+            Pane::Converter => self.converter_window.as_mut(),
         }
     }
 
@@ -85,6 +91,7 @@ impl SettingsApp {
             Pane::Settings => self.instance.as_ref(),
             Pane::Record => self.record.as_ref(),
             Pane::History => self.history_window.as_ref(),
+            Pane::Converter => self.converter_window.as_ref(),
         }
     }
 

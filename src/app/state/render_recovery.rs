@@ -80,6 +80,11 @@ impl AppState {
                 .history_window
                 .as_mut()
                 .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
+            || self
+                .settings_app
+                .converter_window
+                .as_mut()
+                .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
         {
             return;
         }
@@ -112,6 +117,7 @@ impl AppState {
         self.redraw_run_chip();
         self.draw_settings_now();
         self.draw_pane(super::settings_window::Pane::History);
+        self.draw_pane(super::settings_window::Pane::Converter);
         if self.flyout.visible {
             self.place_and_draw_flyout();
         }

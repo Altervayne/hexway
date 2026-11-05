@@ -17,7 +17,8 @@ use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, GlyphFinish, LogicalRect, MotionScale, RenderContext, Shape, TextAlignment, TextStyle,
+    Error as RenderError, Fill, Glyph, GlyphFinish, LogicalRect, MotionScale, RenderContext, Shape, TextAlignment,
+    TextStyle,
 };
 use crate::ui::glyphs::glyph_edit::PIN;
 use crate::ui::glyphs::glyph_instruments::EYEDROPPER;
@@ -68,14 +69,17 @@ impl SettingsView {
         }
     }
 
-    /// Where the caption's parts sit, for the colour history window: Keep on
-    /// top as a control, Minimize and Close; no maximize cell.
-    pub(super) fn history_caption_layout(&self) -> CaptionLayout {
+    /// Where the caption's parts sit, for the colour history window and the
+    /// converter window: Keep on top as a control, Minimize and Close; no
+    /// maximize cell.
+    pub(super) fn fixed_caption_layout(&self) -> CaptionLayout {
         let cells = self.regions().caption_cells();
         let controls = self
             .hits
             .iter()
-            .filter(|(_, target)| matches!(target, Target::History(HistoryTarget::Pin)))
+            .filter(|(_, target)| {
+                matches!(target, Target::History(HistoryTarget::Pin) | Target::Converter(crate::ui::converter::ConverterTarget::Pin))
+            })
             .map(|(bounds, _)| *bounds)
             .collect();
         CaptionLayout { height: super::geometry::TITLE_HEIGHT, buttons: [cells[1], LogicalRect::default(), cells[2]], controls }
@@ -84,7 +88,9 @@ impl SettingsView {
     /// Draw the whole window.
     pub(super) fn draw_colour_history(&mut self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {
         let regions = self.regions();
-        self.draw_history_title(context, palette, regions.title)?;
+        let title = self.catalog.text(copy::HISTORY_TITLE);
+        let pin = (Target::History(HistoryTarget::Pin), self.keeps_on_top());
+        self.draw_fixed_title(context, palette, regions.title, (&EYEDROPPER, title), pin)?;
         let Some(state) = self.history_state.clone() else {
             return Ok(());
         };
@@ -114,26 +120,31 @@ impl SettingsView {
         self.draw_thumb(context, palette)
     }
 
-    /// The title bar: the dropper, the window's name, Keep on top, Minimize
-    /// and Close.
-    fn draw_history_title(&mut self, context: &mut RenderContext<'_>, palette: &Palette, bounds: LogicalRect) -> Result<(), RenderError> {
+    /// The title bar of a window of a fixed size: its glyph, its name, Keep
+    /// on top (`pin`, and whether it is on), Minimize and Close.
+    pub(super) fn draw_fixed_title(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        bounds: LogicalRect,
+        (glyph, name): (&Glyph, &str),
+        (pin, on): (Target, bool),
+    ) -> Result<(), RenderError> {
         context.fill_rect(bounds, palette.surface_base)?;
         let ink = if self.active { palette.text_secondary } else { palette.text_tertiary };
         let icon = LogicalRect { left: 16.0, top: 10.0, right: 36.0, bottom: 30.0 };
-        context.stroke_glyph(&EYEDROPPER, icon, palette.accent, GlyphFinish::Round)?;
+        context.stroke_glyph(glyph, icon, palette.accent, GlyphFinish::Round)?;
         let title = LogicalRect { left: 48.0, right: bounds.right / 2.0, ..bounds };
-        context.draw_text(self.catalog.text(copy::HISTORY_TITLE), TextStyle::Caption, title, ink, TextAlignment::Leading)?;
+        context.draw_text(name, TextStyle::Caption, title, ink, TextAlignment::Leading)?;
         let cells = self.regions().caption_cells();
-        let pin = Target::History(HistoryTarget::Pin);
-        let on = self.keeps_on_top();
         let hot = self.hover == Some(pin) || self.pressed == Some(pin);
         if on || hot {
             let fill = if on { palette.accent_wash } else { palette.surface_control };
             context.fill_rect(cells[0], fill)?;
         }
         let pin_ink = if on { palette.accent } else if hot { palette.text_primary } else { ink };
-        let glyph = LogicalRect { left: cells[0].left + 15.0, top: 12.0, right: cells[0].left + 31.0, bottom: 28.0 };
-        context.stroke_glyph(&PIN, glyph, pin_ink, GlyphFinish::Round)?;
+        let pin_box = LogicalRect { left: cells[0].left + 15.0, top: 12.0, right: cells[0].left + 31.0, bottom: 28.0 };
+        context.stroke_glyph(&PIN, pin_box, pin_ink, GlyphFinish::Round)?;
         self.hits.push((cells[0], pin));
         for (cell, command) in [(cells[1], CaptionCommand::Minimize), (cells[2], CaptionCommand::Close)] {
             self.draw_caption_button(context, palette, cell, command)?;
@@ -198,6 +209,12 @@ impl SettingsView {
                 SettingsOutcome::action(SettingsAction::Colour(ColourAction::ClearHistory))
             }
         }
+    }
+
+    /// Whether a copied row's wash is held: it fades now, or faded since it
+    /// was last let go, so the window owes a frame.
+    pub fn history_flash_held(&self) -> bool {
+        self.history_state.as_ref().is_some_and(|state| state.flash.is_some())
     }
 
     /// Whether a copied row's wash still fades at `now`; once it has, it is
@@ -326,6 +343,18 @@ mod tests {
         let swapped = view.activate(Target::History(HistoryTarget::Swap), now);
         assert_eq!(swapped.action, SettingsAction::None);
         assert_eq!(view.history_state.as_ref().and_then(|state| state.current), Some(colour("#E8E6E2")));
+    }
+
+    #[test]
+    fn the_window_owes_frames_only_while_a_copied_rows_wash_is_held() {
+        let mut view = window("en", &PICKS, &[]);
+        let now = Instant::now();
+        assert!(!view.history_flash_held(), "no copy, no frame owed");
+        view.activate(Target::History(HistoryTarget::Format(0)), now);
+        assert!(view.history_flash_held());
+        assert!(view.history_flash_running(now));
+        assert!(!view.history_flash_running(now + std::time::Duration::from_secs(10)), "faded");
+        assert!(!view.history_flash_held(), "let go: nothing more to draw");
     }
 
     #[test]

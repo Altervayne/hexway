@@ -28,8 +28,8 @@ const ACTION_WIDEST: f32 = 280.0;
 impl SettingsView {
     /// Where the caption's parts sit.
     pub fn caption_layout(&self) -> CaptionLayout {
-        if self.is_colour_history() {
-            return self.history_caption_layout();
+        if self.is_colour_history() || self.is_converter() {
+            return self.fixed_caption_layout();
         }
         let regions = self.regions();
         let controls = self

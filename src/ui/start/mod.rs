@@ -79,6 +79,7 @@ use crate::config::{BarStyle, DockEdge, PanelSide, StartLayout};
 use crate::locale::Catalog;
 use crate::render::{LogicalRect, LogicalSize, MotionScale};
 pub(in crate::ui) use catalog::action_glyph;
+pub(in crate::ui) use answers::converter_core;
 use catalog::ResultLine;
 use confirm::Confirm;
 pub(in crate::ui) use confirm::Arming;

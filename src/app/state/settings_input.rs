@@ -105,6 +105,7 @@ impl AppState {
                 self.commit_hexpick_change(label, vec![operation], coalesce);
             }
             SettingsAction::Colour(action) => self.act_on_colour(action),
+            SettingsAction::Converter(action) => self.act_on_converter(action),
             SettingsAction::UndoStep(serial) => self.undo_settings_step(serial),
             SettingsAction::Caption(command) => self.post_caption_command(command),
             SettingsAction::OpenStart => self.open_start(StartSource::Hotkey),

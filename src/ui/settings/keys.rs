@@ -7,7 +7,8 @@
 //! and Forward, Ctrl+F and F3 go to the search, and Ctrl+Z and Ctrl+Y walk
 //! the history; in the editor window, which has no search, Up and Down walk
 //! the step rows (Alt moves the step) and Delete removes the one focused. Esc cancels the
-//! innermost thing open and never closes the window or navigates.
+//! innermost thing open and never closes the window or navigates. The
+//! converter window answers its own keys (`converter_input`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -24,6 +25,9 @@ use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 impl SettingsView {
     /// Fold one key in.
     pub fn on_key(&mut self, event: StartKeyEvent, now: Instant) -> SettingsOutcome {
+        if self.is_converter() {
+            return self.converter_key(event, now);
+        }
         self.fresh = false;
         if self.field.is_none() {
             self.text_menu = None;

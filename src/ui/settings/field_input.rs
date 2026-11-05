@@ -35,6 +35,9 @@ impl SettingsView {
     /// account's name keeps its first line, any other field takes its lines
     /// joined by spaces.
     pub fn paste(&mut self, text: &str) -> SettingsOutcome {
+        if self.is_converter() {
+            return self.converter_paste(text);
+        }
         match self.field.as_ref().map(|field| field.row) {
             Some(Some(RowId::AccountName)) => self.insert_into_field(first_line(text)),
             Some(_) => self.insert_into_field(&pasted_line(text)),
@@ -61,12 +64,16 @@ impl SettingsView {
     /// Whether `point` rests on a field that takes typing (the search, a
     /// row's text field, an editor's), where a press would land in it.
     pub fn takes_text_at(&self, point: LogicalPoint) -> bool {
-        matches!(self.hit_at(point), Some(Target::Search | Target::Field(_)))
+        use crate::ui::converter::ConverterTarget;
+        matches!(self.hit_at(point), Some(Target::Search | Target::Field(_) | Target::Converter(ConverterTarget::Field(_))))
     }
 
     /// A press at `position` on the text of the field being typed in; `None`
     /// when it is not there.
     pub(super) fn field_press(&mut self, position: LogicalPoint, shift: bool, now: Instant) -> Option<SettingsOutcome> {
+        if self.is_converter() {
+            return self.converter_field_press(position, shift, now);
+        }
         let on_field = matches!(self.hit_at(position), Some(Target::Search | Target::Field(_)));
         let layout = self.caret.as_ref().map(|shown| &shown.layout)?;
         if !on_field || !layout.bounds.contains(position) {
@@ -84,6 +91,9 @@ impl SettingsView {
     pub(super) fn field_drag(&mut self, position: LogicalPoint) -> Option<SettingsOutcome> {
         if !self.text_pointer.is_dragging() {
             return None;
+        }
+        if self.is_converter() {
+            return self.converter_field_drag(position);
         }
         let layout = self.caret.as_ref().map(|shown| &shown.layout);
         let changed = match self.field.as_mut() {

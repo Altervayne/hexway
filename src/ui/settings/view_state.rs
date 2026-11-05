@@ -57,6 +57,7 @@ impl SettingsView {
         match self.page {
             Page::Record => Regions::record(self.size),
             Page::ColourHistory => Regions::history(self.size),
+            Page::Converter => Regions::converter(self.size),
             _ => Regions::of(self.size),
         }
     }

@@ -13,7 +13,7 @@
 //! the nearest to a temperature.
 
 // -- Crate Imports --
-use super::converter_core::{CategoryRef, Prefill, UnitRef, converted, result_in};
+use super::converter_core::{CategoryRef, Prefill, UnitRef, converted, read_mark, result_in};
 use super::joins::{equals_word, places, words};
 use super::unit_names::{Resolved, index, normalized, spaced};
 use super::unit_table::{Category, Context, units};
@@ -115,11 +115,7 @@ fn quantity<'a>(left: &'a str, catalog: &Catalog) -> Option<Quantity<'a>> {
         let Some(rest) = lower.strip_prefix(word.as_str()).filter(|rest| rest.starts_with(' ')) else {
             continue;
         };
-        let value = match rest.trim() {
-            "1/4" => 0.25,
-            "1/2" => 0.5,
-            number => whole_number_value(number, comma_decimal, |parser: &mut Parser<'_>| parser.number())?,
-        };
+        let value = read_mark(rest, catalog)?;
         return Some(Quantity {
             value,
             unit: &left[..word.len()],

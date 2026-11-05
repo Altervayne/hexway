@@ -96,7 +96,7 @@ impl AppState {
         if window == self.status_flyout.handle {
             return Surface::Status;
         }
-        let editors = [&self.settings_app.record, &self.settings_app.history_window];
+        let editors = [&self.settings_app.record, &self.settings_app.history_window, &self.settings_app.converter_window];
         if editors.into_iter().flatten().any(|instance| instance.handle == window) {
             return Surface::Record;
         }

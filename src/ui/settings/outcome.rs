@@ -76,8 +76,9 @@ pub enum ColourAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingsAction {
     None,
-    /// An action of the colour history window.
+    /// An action of the colour history window, and of the converter window.
     Colour(ColourAction),
+    Converter(super::converter_mode::ConverterAction),
     /// Make a change, live, as one step; `label` names it in the history
     /// ("Bar style to Console"), and a change from the same `coalesce` row
     /// within a moment joins the step before it.

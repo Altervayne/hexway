@@ -20,6 +20,7 @@ use crate::ui::{
     HISTORY_SIZE, MINIMUM_HEIGHT, RECORD_MINIMUM_SIZE, RecordRequest, SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter,
     SettingsView,
 };
+use crate::ui::{CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory, Prefill};
 
 /// The settings window and what backs it.
 pub(super) struct SettingsInstance {
@@ -71,6 +72,25 @@ impl SettingsInstance {
         let asked = DpiScale::from_dots_per_inch(dpi).physical_to_logical(client.height());
         let height = asked.clamp(MINIMUM_HEIGHT, HISTORY_SIZE.height);
         window.handle().set_fixed_size(HISTORY_SIZE.width as u32, height as u32);
+        SettingsInstance::with_window(render_device, client, window, view)
+    }
+
+    /// The converter window: the settings window's frame at a size it keeps,
+    /// as `memory` last left the converter, showing `prefill` when an answer
+    /// opens it.
+    pub(super) fn converter(
+        render_device: &RenderDevice,
+        (client, dpi): (ScreenRectangle, u32),
+        (model, style): (SettingsModel, BarStyle),
+        catalog: &'static Catalog,
+        opens: (ConverterMemory, Option<&Prefill>),
+    ) -> Result<SettingsInstance, Error> {
+        let view = SettingsView::converter_window(model, style, catalog, opens);
+        let window = create_fixed_window(client, dpi, catalog.text(CONVERTER_TITLE))?;
+        // A short work area shortens the window, down to its minimum.
+        let asked = DpiScale::from_dots_per_inch(dpi).physical_to_logical(client.height());
+        let height = asked.clamp(CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE.height);
+        window.handle().set_fixed_size(CONVERTER_SIZE.width as u32, height as u32);
         SettingsInstance::with_window(render_device, client, window, view)
     }
 

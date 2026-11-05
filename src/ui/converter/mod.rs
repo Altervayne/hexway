@@ -1,0 +1,62 @@
+//! The converter window as drawn and as data: its state (`model`), what it
+//! remembers for the session (`memory`), its layout (`page`), its body
+//! (`window`) with the two rows (`fields`), Swap and Copy (`buttons`), the
+//! echo line (`echo`) and the key hints (`hints`) over its one key table
+//! (`keys`). It reads, converts and writes numbers only through the core
+//! Start answers with, so the two never disagree. The window's frame, input
+//! and title bar are the settings view's (`ui/settings/converter_mode`).
+
+// Submodules.
+mod buttons;
+#[cfg(test)]
+mod copy_agreement_tests;
+mod echo;
+mod fields;
+mod hints;
+mod keys;
+mod memory;
+mod model;
+#[cfg(test)]
+mod model_tests;
+mod page;
+mod window;
+
+// -- Crate Imports --
+use crate::locale::TextKey;
+
+pub use memory::ConverterMemory;
+pub use page::{CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE};
+pub(in crate::ui) use keys::{KeyCommand, chord_command, key_command};
+pub(in crate::ui) use model::{ConverterModel, Side};
+pub(in crate::ui) use window::{ConverterState, ConverterTarget, Scene, draw_converter_body};
+
+/// The window's name: its caption and its button on the bar.
+pub const CONVERTER_TITLE: TextKey = TextKey::new("converter.title");
+
+// ##############
+// # Line guard #
+// ##############
+
+#[cfg(test)]
+mod tests {
+    // Each file holds one part of the window; the cap counts the lines above
+    // a file's test module, for every `.rs` file under this directory.
+    const MAXIMUM_CODE_LINES_PER_FILE: usize = 300;
+
+    #[test]
+    fn every_converter_file_stays_within_the_line_cap() {
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui/converter");
+        let mut files = Vec::new();
+        crate::line_cap::rust_files_under(&directory, &mut files);
+        assert!(files.len() > 1, "the walk found no part of the window");
+        for path in &files {
+            let contents = std::fs::read_to_string(path).expect("source file is readable");
+            let shown = path.strip_prefix(&directory).unwrap_or(path).display();
+            let code_lines = crate::line_cap::code_line_count(&contents);
+            assert!(
+                code_lines <= MAXIMUM_CODE_LINES_PER_FILE,
+                "src/ui/converter/{shown} has {code_lines} code lines, over the cap of {MAXIMUM_CODE_LINES_PER_FILE}"
+            );
+        }
+    }
+}

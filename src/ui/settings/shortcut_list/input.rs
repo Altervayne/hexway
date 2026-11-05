@@ -122,6 +122,9 @@ impl SettingsView {
     /// the field's own editing does not take: it narrows the list as Find by
     /// keys does, and the field shows it.
     pub fn field_chord(&mut self, event: ChordKeyEvent) -> SettingsOutcome {
+        if self.is_converter() {
+            return self.converter_chord(event);
+        }
         let editing = self.field.as_ref().is_some_and(|field| field.row == Some(RowId::ShortcutSearch));
         let key = match event.key {
             ChordKey::Letter(code) if editing && !event.released => Key::Letter(code),

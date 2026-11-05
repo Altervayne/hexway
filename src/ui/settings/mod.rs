@@ -18,6 +18,10 @@ mod colours;
 mod content;
 mod content_draw;
 mod control_size;
+mod converter_input;
+mod converter_mode;
+#[cfg(test)]
+mod converter_window_tests;
 pub mod copy;
 #[cfg(test)]
 mod copy_budget_tests;
@@ -101,7 +105,7 @@ use crate::ui::start::Arming;
 use {band_list::BandEditing, capture::Capture, fields::FieldEdit, history::{History, Step}};
 use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, target::Target};
 
-pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft};
+pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft, converter_mode::ConverterAction};
 pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
@@ -188,6 +192,8 @@ pub struct SettingsView {
     text_menu_hits: Vec<(LogicalRect, Target)>,
     /// What the colour history window remembers, when this view is one.
     history_state: Option<crate::ui::hexpick::HistoryState>,
+    /// What the converter window holds, when this view is one.
+    converter: Option<crate::ui::converter::ConverterState>,
 }
 
 impl SettingsView {
@@ -238,6 +244,7 @@ impl SettingsView {
             text_menu: None,
             text_menu_hits: Vec::new(),
             history_state: None,
+            converter: None,
         }
     }
 

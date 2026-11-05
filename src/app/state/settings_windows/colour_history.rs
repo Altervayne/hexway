@@ -61,12 +61,14 @@ impl AppState {
         self.refresh_window_lists();
     }
 
-    /// A close asked of the editor window or the colour history window: the
-    /// one `window` is closes, and only it.
+    /// A close asked of the editor window, the colour history window or the
+    /// converter window: the one `window` is closes, and only it.
     pub(in crate::app::state) fn close_editor_window(&mut self, window: WindowHandle) {
-        let history = self.settings_app.history_window.as_ref();
-        if history.is_some_and(|instance| instance.handle == window) {
+        let is = |instance: Option<&SettingsInstance>| instance.is_some_and(|instance| instance.handle == window);
+        if is(self.settings_app.history_window.as_ref()) {
             self.close_colour_history();
+        } else if is(self.settings_app.converter_window.as_ref()) {
+            self.close_converter();
         } else {
             self.close_record_window();
         }
@@ -83,14 +85,18 @@ impl AppState {
         }
     }
 
-    /// A step of the copied row's flash: the window draws its wash again, and
-    /// the timer stops once it has faded.
+    /// A step of the copied row's flash: the window draws its wash again
+    /// while it fades, and once more as it ends; the timer stops once it has
+    /// faded and the converter's Copy shows no check.
     pub(in crate::app::state) fn on_copied_flash_timer(&mut self) {
         let running = self.settings_app.history_window.as_mut().is_some_and(|instance| {
-            instance.handle.invalidate_all();
+            if instance.view.history_flash_held() {
+                instance.handle.invalidate_all();
+            }
             instance.view.history_flash_running(Instant::now())
         });
-        if !running {
+        let checked = self.converter_flash_step();
+        if !running && !checked {
             self.host.handle().stop_timer(COPIED_FLASH_TIMER);
         }
     }

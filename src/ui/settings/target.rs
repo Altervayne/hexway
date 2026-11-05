@@ -107,8 +107,9 @@ pub(in crate::ui) enum Target {
     /// A colour offered for a row whose typed colour was refused: a
     /// suggestion, or the nearest readable.
     UseColour(RowId, crate::render::theme::Rgb8),
-    /// A control of the colour history window.
+    /// A control of the colour history window, and of the converter window.
     History(crate::ui::hexpick::HistoryTarget),
+    Converter(crate::ui::converter::ConverterTarget),
 }
 
 impl Target {

@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::bases;
-use super::number_reading::read_number_prefix;
+use super::number_reading::{Parser, read_number_prefix, whole_number_value};
 use super::unit_figures::shown_number;
 use super::unit_table::{APPROXIMATE, BRAND, CONVENTION, Category, Context, HISTORICAL, Unit, units};
 use crate::locale::{Catalog, TextKey, folded_needle, locate};
@@ -108,6 +108,11 @@ impl CategoryRef {
     pub(in crate::ui) fn name(self) -> TextKey {
         self.0.name()
     }
+
+    /// Whether it is data size, whose answers say which units they are in.
+    pub(in crate::ui) fn is_data(self) -> bool {
+        self.0 == Category::Data
+    }
 }
 
 impl UnitRef {
@@ -173,6 +178,11 @@ impl UnitRef {
     pub(in crate::ui) fn is_table(self) -> bool {
         self.unit().is_table()
     }
+
+    /// Whether it is a binary data unit, a whole power of 1024 bytes.
+    pub(in crate::ui) fn is_binary(self) -> bool {
+        self.unit().is_binary()
+    }
 }
 
 // ##############
@@ -235,6 +245,25 @@ fn mark_text(mark: f64, catalog: &Catalog) -> String {
         0.25 => "1/4".to_owned(),
         0.5 => "1/2".to_owned(),
         mark => shown_number(mark, catalog),
+    }
+}
+
+/// The gas mark `text` holds: the quarter or the half ovens print, or a
+/// number in `catalog`'s language.
+pub(in crate::ui) fn read_mark(text: &str, catalog: &Catalog) -> Option<f64> {
+    match text.trim() {
+        "1/4" => Some(0.25),
+        "1/2" => Some(0.5),
+        number => whole_number_value(number, catalog.decimal() == ',', |parser: &mut Parser<'_>| parser.number()),
+    }
+}
+
+/// `value` of `unit` as its number alone: a gas mark's mark, any other
+/// unit's six figures.
+pub(in crate::ui) fn value_text(value: f64, unit: UnitRef, catalog: &Catalog) -> String {
+    match unit.is_table() {
+        true => mark_text(value, catalog),
+        false => shown_number(value, catalog),
     }
 }
 

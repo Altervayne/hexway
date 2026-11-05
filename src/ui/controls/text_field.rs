@@ -16,6 +16,9 @@ use crate::render::{
 
 pub(in crate::ui) const FIELD_HEIGHT: f32 = 32.0;
 const PADDING: f32 = 10.0;
+/// How far inside a well's top and bottom the caret and the selection end; a
+/// well taller than the standard one centres them at the standard height.
+const CARET_INSET: f32 = 7.0;
 
 /// How one field draws.
 pub(in crate::ui) struct FieldLook<'a> {
@@ -78,11 +81,8 @@ pub(in crate::ui) fn draw_text_field(
             palette.accent,
         )?;
     }
-    let inner = LogicalRect {
-        left: bounds.left + PADDING + look.lead,
-        right: bounds.right - PADDING,
-        ..bounds
-    };
+    let inner = field_text_box(bounds, look.lead);
+    let inset = CARET_INSET + ((bounds.height() - FIELD_HEIGHT) / 2.0).max(0.0);
     let text = look.editing.map_or(look.text, TextEdit::text);
     if text.is_empty() && (look.editing.is_none() || !look.placeholder.is_empty()) {
         context.draw_text(
@@ -116,9 +116,9 @@ pub(in crate::ui) fn draw_text_field(
         if let Some((start, end)) = edit.selection() {
             let selection = LogicalRect {
                 left: layout.stop(start),
-                top: bounds.top + 7.0,
+                top: bounds.top + inset,
                 right: layout.stop(end),
-                bottom: bounds.bottom - 7.0,
+                bottom: bounds.bottom - inset,
             };
             context.fill_rect(selection, palette.text_selection)?;
         }
@@ -134,10 +134,19 @@ pub(in crate::ui) fn draw_text_field(
     Ok(Some(FieldShown {
         caret: LogicalRect {
             left: caret_left,
-            top: bounds.top + 7.0,
+            top: bounds.top + inset,
             right: caret_left + 2.0,
-            bottom: bounds.bottom - 7.0,
+            bottom: bounds.bottom - inset,
         },
         layout,
     }))
+}
+
+/// Where a well at `bounds` shows its text, `lead` after its padding.
+pub(in crate::ui) fn field_text_box(bounds: LogicalRect, lead: f32) -> LogicalRect {
+    LogicalRect {
+        left: bounds.left + PADDING + lead,
+        right: bounds.right - PADDING,
+        ..bounds
+    }
 }
