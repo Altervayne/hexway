@@ -62,7 +62,7 @@ pub use start::{
 pub use start::{AccountPickerEvent, AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
 pub use start::{JumpAsk, StartJumpList, jump_heading};
 pub use widgets::AVATAR_SIDE;
-pub use start::{AnswerSources, button_face};
+pub use start::{AnswerSources, Prefill, button_face};
 pub use status::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,
     PANEL_MARGIN, PanelAction, PanelFrame, PanelKey, PanelOutcome, PanelPointer, WindowsPage, WorldClockLine,
@@ -92,6 +92,7 @@ pub use settings::{
     ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
     StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
+pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use glyphs::{LogoState, paint_own_icon};
 pub use hexpick::{HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control};
 pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control};

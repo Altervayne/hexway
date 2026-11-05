@@ -56,6 +56,14 @@ enter = Enter
 print_screen = Print Screen
 # The keycap that says the arrow keys move the selection.
 up_down = Up Down
+# The Tab key, the four arrow keys together, and two of them alone.
+tab = Tab
+arrows = Arrows
+left = Left
+right = Right
+up = Up
+down = Down
+backspace = Backspace
 # A function key. {number}: 1 to 24.
 function = F{number}
 
@@ -602,7 +610,7 @@ put_back_hotkey.step = Put windows back
 keyboard_put_back_hotkey.keywords = hotkey shortcut keyboard put back windows
 reset_hives.help = Your hives stay.
 reset_hives.keywords = reset hives defaults
-hive_hotkey.help = Brings the hive forward; pressed again on the active hive, puts its windows back.
+hive_hotkey.help = Brings the hive forward; pressed again, puts it back.
 hive_hotkey.keywords = hotkey shortcut keyboard hive bring forward
 config_file.label = config.ini
 config_file.help = Your own file; Hexway reads it and never writes it.
@@ -1128,6 +1136,123 @@ held_by_put_back = {chord} already puts windows back.
 held_by_hive = {chord} already brings {hive} forward.
 # {chord}: the shortcut pressed; {routine}: the routine's name.
 held_by_routine = {chord} already runs {routine}.
+
+[settings.row]
+# The row that lets Settings search find the Keyboard page's list of every shortcut.
+shortcut_list.label = All shortcuts
+shortcut_list.help = Every shortcut Hexway and its modules use.
+shortcut_list.keywords = shortcuts keys hotkeys keyboard chords find by keys list
+
+[settings.shortcut_list]
+# The Keyboard page's list of every shortcut: the page's own lines, the groups,
+# the states, the names, the keys.
+# What search finds each shortcut of the list by, besides its words.
+row_keywords = shortcut shortcuts hotkey keyboard keys
+intro = Every shortcut Hexway and its modules use.
+search_placeholder = Find a shortcut or its keys
+find_by_keys = Find by keys
+listening = Press the shortcut. Esc stops.
+# {chord}: the keys pressed, written out.
+showing_for = Showing what uses {chord}.
+# {chord}: the keys pressed, written out.
+nothing_uses = Nothing in Hexway uses {chord}.
+nothing_uses_note = Other apps cannot be checked.
+# {query}: the words typed.
+no_match = No shortcut matches "{query}".
+filter_all = All
+filter_change = Can be changed
+filter_attention = Needs attention
+nothing_attention = Nothing needs attention.
+nothing_attention_note = Every shortcut that can work is working.
+# Between a shortcut's alternative keys.
+or = or
+group_hexway = Hexway
+group_start = Start
+group_hives = Hives
+group_routines = Routines
+group_hexspan = Hexspan
+group_hexpick = Hexpick
+group_windows = Settings and editors
+while_start = While Start is open
+while_tool = While the tool is open
+# The line under a shortcut that is not simply working.
+# {other}: the shortcut that asks for the same keys.
+state_clash_kept = Same shortcut as {other}. This one works, the other does not.
+# {other}: the shortcut that has the keys; {chord}: the keys.
+state_clash_lost = Not working: {other} already has {chord}.
+# {chord}: the keys, written out.
+state_taken_by_app = Not working: another app holds {chord}.
+# {chord}: the keys; {reason}: what Windows said.
+state_refused = Not working: Windows refused {chord} ({reason}).
+# {chord}: the keys.
+state_pending = Asking Windows for {chord}...
+# {chord}: the keys.
+state_waits_for_tray = Hexway does not hold the tray, so {chord} waits. No other shortcut can take it.
+# {chord}: the keys.
+state_waits_to_run = This routine cannot run yet: add a step. {chord} stays reserved.
+# {other}: the shortcut that has the keys; {chord}: the keys.
+state_shadowed_tool = Shadowed: {other} takes {chord} in every app, so this key never reaches the tool.
+# {other}: the shortcut that has the keys; {chord}: the keys.
+state_shadowed_window = Shadowed: {other} takes {chord} in every app, so this key never reaches the window.
+badge_inactive = Inactive
+badge_not_working = Not working
+# Shortcuts a state points at (Start, Put windows back, Quiet mode and the tray's
+# are [settings.setup_file]'s).
+holder_measure = Hexspan: Measure
+holder_pick = Hexpick: Pick colour
+# {name}: the hive's name.
+holder_hive = Hive: {name}
+# {name}: the routine's name.
+holder_routine = Routine: {name}
+routine_help = Runs the routine.
+help_by_place = By place on the keyboard, whatever the layout.
+help_in_settings = In Settings.
+help_in_editor = In the routine and hive editor.
+# The fixed keys of the tools and windows.
+tool_cancel = Cancel and close the tool
+span_copy = Copy the measurement
+tool_move = Move the pointer 1 px
+tool_move_far = Move the pointer 10 px
+span_next_mode = Next mode
+span_spacing = Spacing mode
+span_line = Line mode
+span_box = Box mode
+span_snap = Snap to edges
+span_loupe = Loupe
+tool_zoom = Zoom the loupe
+pick_pick = Pick the colour
+pick_refresh = Refresh the frozen screen
+start_open_result = Open the selected result
+start_move = Move through the results
+start_back = Clear the search, then close Start
+start_next_panel = Next tab panel
+start_rename = Rename the selected tile
+start_nudge = Move a tile in edit mode
+settings_find = Find a setting
+settings_undo = Undo
+settings_redo = Redo
+settings_back = Back
+settings_forward = Forward
+editor_duplicate = Duplicate the step
+editor_close = Close the editor
+# The help of a fixed key that has none of its own, and of two that have.
+built_into = Built into Hexway.
+help_cancel = Also right-click and Alt+F4. A drag is dropped first.
+help_zoom = Only while the loupe shows.
+# The Windows key chords Hexway takes.
+win_tap = Open Hexway's Start
+win_number = Open or cycle the bar's app buttons
+win_tray = Show the tray's icons
+win_taskbar = Windows section of Start
+win_quick_link = Quick Link menu
+win_help = While Hexway holds the bar.
+state_waits_for_windows = The Windows key is left to Windows, so this waits. Change it under Windows taskbar.
+# While Find by keys waits and the key pressed is one it cannot read.
+find_unread = That key cannot be read here. Press another, or Esc to stop.
+# The field's placeholder while it has the focus.
+search_placeholder_focused = Find a shortcut, or press its keys
+# The line under the Start, hive and screen tools shortcut rows.
+see_all = See all shortcuts
 
 [settings.step]
 # What the history calls a change, in the caption's Undo and on the status line.
@@ -1759,6 +1884,13 @@ no_matches = No matches for "{query}"
 no_matches_hint = Try part of an app's name, or an action such as Lock
 # The answer card's hint.
 enter_to_copy = Enter to copy
+# The answer card's action that opens the converter on the answer.
+open_in_converter = Open in converter
+# A typed value and unit with no conversion asked: the row that opens the
+# converter on it. {value}: the value and unit as typed.
+convert_value = Convert {value}...
+# The same row's second line. {value}: the value and unit as typed.
+convert_value_line = Open the converter with {value}
 # The footer's count. {count}: how many results.
 count[one] = {count} result
 count[other] = {count} results
@@ -1767,6 +1899,8 @@ count[other] = {count} results
 # What the footer's keys do, after their keycaps.
 select = select
 open = open
+copy = copy
+converter = converter
 close = close
 
 [start.page]
@@ -5479,6 +5613,13 @@ pick_colour = Pick a colour
 pick_colour_keywords = colour color eyedropper picker pick hex rgb hsl screen
 colour_history = Colour history
 colour_history_keywords = colour color history picked favourites palette hex
+# The converter as Start's results name it. Its words are phrases, so they are
+# separated by commas. A query that equals one of the first words puts it
+# first; the others only find it, below the actions they also belong to.
+converter = Converter
+converter_first = converter, convert, conversion, unit conversion, unit converter, units, colour converter, color converter
+converter_keywords = convert, converter, conversion, unit conversion, unit converter, units, measure, colour converter, color converter
+converter_subtitle = Unit and colour conversion
 measure = Measure the screen
 measure_keywords = ruler measure pixels distance size spacing edges hexspan
 
