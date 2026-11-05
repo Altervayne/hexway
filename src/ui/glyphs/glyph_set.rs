@@ -70,17 +70,27 @@ pub(in crate::ui) const DESKTOP: Glyph = glyph(&[
     Line(13.5, 16.5),
 ]);
 
-pub(in crate::ui) const SNIP: Glyph = glyph(&[
-    Move(3.5, 14.5),
-    half(8.5, 14.5, 2.5),
-    half(3.5, 14.5, 2.5),
-    Move(11.5, 14.5),
-    half(16.5, 14.5, 2.5),
-    half(11.5, 14.5, 2.5),
-    Move(7.6, 12.6),
-    Line(14.5, 3.0),
-    Move(12.4, 12.6),
-    Line(5.5, 3.0),
+/// A viewfinder: four corner brackets round a small hexagon.
+pub(in crate::ui) const CAPTURE: Glyph = glyph(&[
+    Move(2.0, 7.0),
+    Line(2.0, 3.0),
+    Line(6.0, 3.0),
+    Move(14.0, 3.0),
+    Line(18.0, 3.0),
+    Line(18.0, 7.0),
+    Move(18.0, 13.0),
+    Line(18.0, 17.0),
+    Line(14.0, 17.0),
+    Move(6.0, 17.0),
+    Line(2.0, 17.0),
+    Line(2.0, 13.0),
+    Move(8.0, 10.0),
+    Line(9.0, 8.3),
+    Line(11.0, 8.3),
+    Line(12.0, 10.0),
+    Line(11.0, 11.7),
+    Line(9.0, 11.7),
+    Close,
 ]);
 
 pub(in crate::ui) const SETTINGS: Glyph = glyph(&[

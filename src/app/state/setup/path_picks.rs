@@ -45,6 +45,9 @@ pub(in crate::app::state) enum PathUse {
     StartButtonPicture,
     /// The calendar file of this slot, from 0.
     CalendarFile(u8),
+    /// The folder Hexsnap's chip saves a capture into that could not be
+    /// saved where the settings say.
+    CaptureFolder,
 }
 
 impl AppState {
@@ -65,6 +68,10 @@ impl AppState {
             | PathUse::StartButtonPicture
             | PathUse::CalendarFile(_) => match self.settings_app.instance.as_ref() {
                 Some(instance) => instance.handle,
+                None => return,
+            },
+            PathUse::CaptureFolder => match self.snap_chip_window() {
+                Some(window) => window,
                 None => return,
             },
             _ => self.start.handle,
@@ -114,6 +121,13 @@ impl AppState {
             self.close_start(StartClose::GiveBack);
             return;
         }
+        // A capture's folder dialog closed with none gives the capture back.
+        if path_use == PathUse::CaptureFolder && !matches!(picked, Ok(Some(_))) {
+            if let Err(error) = &picked {
+                eprintln!("hexway: {error}");
+            }
+            return self.capture_folder_closed();
+        }
         let path = match picked {
             Ok(Some(path)) => path.to_string_lossy().into_owned(),
             Ok(None) => return,
@@ -142,6 +156,7 @@ impl AppState {
             PathUse::ImportSetup => self.read_setup(path.into(), ImportMode::AddPages),
             PathUse::StartButtonPicture => self.import_start_button_picture(path.into()),
             PathUse::CalendarFile(slot) => self.commit_calendar_file(slot, path),
+            PathUse::CaptureFolder => self.save_kept_capture_in(path.into()),
         }
     }
 }

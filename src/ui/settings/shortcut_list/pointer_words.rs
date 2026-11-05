@@ -10,13 +10,21 @@ use crate::shortcuts::{PointerKey, pointer_by_id};
 use crate::ui::copy::{KEY_SHIFT, KeyPart, pointer_part};
 
 /// What a gesture does, by its id in the tables.
-const POINTER_WORDS: [(&str, TextKey); 6] = [
+const POINTER_WORDS: [(&str, TextKey); 14] = [
     ("pointer.click_copy", TextKey::new("settings.shortcut_list.pointer_click_copy")),
     ("pointer.drag", TextKey::new("settings.shortcut_list.pointer_drag")),
     ("pointer.drag_box", TextKey::new("settings.shortcut_list.pointer_drag_box")),
     ("pointer.click_pick", TextKey::new("settings.shortcut_list.pointer_click_pick")),
     ("pointer.shift_click", TextKey::new("settings.shortcut_list.pointer_shift_click")),
     ("pointer.wheel", TextKey::new("settings.shortcut_list.pointer_wheel")),
+    ("snap.click_window", TextKey::new("settings.shortcut_list.snap_click_window")),
+    ("snap.click_control", TextKey::new("settings.shortcut_list.snap_click_control")),
+    ("snap.click_whole_window", TextKey::new("settings.shortcut_list.snap_click_whole_window")),
+    ("snap.click_screen", TextKey::new("settings.shortcut_list.snap_click_screen")),
+    ("snap.click_all_screens", TextKey::new("settings.shortcut_list.snap_click_all_screens")),
+    ("snap.drag_text", TextKey::new("settings.shortcut_list.snap_drag_text")),
+    ("snap.wheel", TextKey::new("settings.shortcut_list.snap_wheel")),
+    ("snap.drag", TextKey::new("settings.shortcut_list.snap_drag")),
 ];
 
 /// The words of the gesture `id` names.
@@ -77,7 +85,11 @@ mod tests {
         use crate::ui::settings::shortcut_list::list_tests::{asking, shown};
         let mut model = crate::ui::settings::test_model::model();
         for key in &POINTER_KEYS {
-            let group = if key.id.contains("pick") || key.id.contains("wheel") { ListGroup::Hexpick } else { ListGroup::Hexspan };
+            let group = match key.scope {
+                crate::shortcuts::ToolScope::Snap => ListGroup::Hexsnap,
+                _ if key.id.contains("pick") || key.id.contains("wheel") => ListGroup::Hexpick,
+                _ => ListGroup::Hexspan,
+            };
             model.shortcuts.lines.push(ShortcutLine { group, source: LineSource::Table(key.id), state: LineState::Working });
         }
         let english = Catalog::english();

@@ -1,4 +1,5 @@
-//! Hexway's side of the screen tools: Hexspan and Hexpick, each opened by
+//! Hexway's side of the screen tools: Hexspan, Hexpick and Hexsnap (its
+//! input, capture, chip and delay in the `snap_` files), each opened by
 //! its action, its side panel item, a routine step or its hotkey. A trigger,
 //! unless refused, hides Hexway's own passing surfaces at once
 //! (`before_grab`), waits for the desktop to compose without them, and grabs
@@ -32,10 +33,23 @@ mod pick_input;
 mod recording;
 mod refreeze;
 mod session_host;
+mod snap_capture;
+mod snap_chip;
+mod snap_chip_place;
 mod snap_cut;
+mod snap_delay;
+mod snap_folder;
+mod snap_fullscreen;
+mod snap_input;
+mod snap_lines;
 mod snap_output;
 mod snap_save;
+mod snap_start;
 mod tips;
+
+// -- Std Imports --
+use std::cell::Cell;
+use std::rc::Rc;
 
 // -- Crate Imports --
 use crate::app::history_writer::HistoryWriter;
@@ -131,6 +145,7 @@ fn unit_of(unit: RulerUnit) -> Unit {
 /// the session's overlays go before the workers.
 pub(super) struct ScreenTool {
     session: Option<session_host::Session>,
+    snap_chip: snap_chip::SnapChip,
     /// The grab under way, from the trigger until its frames are back.
     waiting: Option<session_host::Waiting>,
     /// A new freeze under way inside an open session.
@@ -150,6 +165,18 @@ pub(super) struct ScreenTool {
     tip: tips::TipSide,
     ruler: RulerStart,
     picker: PickStart,
+    /// How Hexsnap opens and saves; a capture's answers awaited, by serial,
+    /// with the clipboard's; a delay counting down, and what it reopens.
+    snap: snap_start::SnapStart,
+    /// Writes to Hexsnap's state not yet answered: the kind, mode and loupe
+    /// kept in memory win over the file until they are.
+    snap_state_writes: u32,
+    snap_output: Option<snap_output::SnapOutput>,
+    snap_serial: u64,
+    snap_pending: Option<snap_capture::PendingCapture>,
+    snap_copied: Rc<Cell<snap_capture::CopyAnswer>>,
+    snap_delay: Option<snap_delay::DelayRun>,
+    snap_reopen: Option<snap_delay::Reopen>,
 }
 
 impl ScreenTool {
@@ -157,6 +184,7 @@ impl ScreenTool {
         let (ruler, picker) = read_starts();
         ScreenTool {
             session: None,
+            snap_chip: snap_chip::SnapChip::default(),
             waiting: None,
             refreezing: None,
             capture: None,
@@ -167,6 +195,14 @@ impl ScreenTool {
             tip: tips::TipSide::default(),
             ruler,
             picker,
+            snap: snap_start::read_snap_start(true),
+            snap_state_writes: 0,
+            snap_output: None,
+            snap_serial: 0,
+            snap_pending: None,
+            snap_copied: Rc::default(),
+            snap_delay: None,
+            snap_reopen: None,
         }
     }
 
@@ -178,6 +214,17 @@ impl ScreenTool {
     /// Whether `window` is one of the session's overlays.
     pub(super) fn owns(&self, window: WindowHandle) -> bool {
         self.session.as_ref().is_some_and(|session| session.overlays.iter().any(|overlay| overlay.handle == window))
+    }
+
+    /// Whether `window` hears the pointer for a screen tool: an overlay, or
+    /// Hexsnap's chip.
+    pub(super) fn hears(&self, window: WindowHandle) -> bool {
+        self.owns(window) || self.snap_chip.owns(window)
+    }
+
+    /// The chord that opens Hexsnap, when one is set.
+    pub(super) fn snap_hotkey(&self) -> Option<HotkeyChord> {
+        self.snap.hotkey
     }
 
     /// The chord that opens Hexspan, when one is set.
@@ -195,6 +242,7 @@ impl ScreenTool {
     pub(super) fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), RenderError> {
         let overlays = self.session.iter_mut().flat_map(|session| session.overlays.iter_mut());
         overlays.into_iter().try_for_each(|overlay| overlay.surface.rebind(render_device))?;
+        self.snap_chip.rebind(render_device)?;
         self.tip.rebind(render_device)
     }
 }

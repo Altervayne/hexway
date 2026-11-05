@@ -43,6 +43,8 @@ pub(in crate::ui) struct BarPlaced {
     pub(super) controls: Vec<(BarControl, LogicalRect)>,
     /// The tip of each control that carries one.
     pub(super) tips: Vec<(BarControl, String)>,
+    /// A menu open under one of the bar's controls.
+    pub(super) menu: Option<LogicalRect>,
 }
 
 impl BarPlaced {
@@ -51,13 +53,19 @@ impl BarPlaced {
         self.controls.iter().find(|(_, bounds)| bounds.contains(point)).map(|(control, _)| *control)
     }
 
-    /// Everything the bar paints, its shadow included.
+    /// Give `control` a tip: an option of a choice shown without its words.
+    pub(in crate::ui) fn add_tip(&mut self, control: BarControl, words: &str) {
+        self.tips.push((control, words.to_owned()));
+    }
+
+    /// Everything the bar paints, its shadow and an open menu included.
     pub(in crate::ui) fn bounds(&self) -> LogicalRect {
+        let menu = self.menu.unwrap_or(self.plate);
         LogicalRect {
-            left: self.plate.left.min(self.hint.left) - SHADOW_ROOM,
+            left: self.plate.left.min(self.hint.left).min(menu.left) - SHADOW_ROOM,
             top: self.plate.top - SHADOW_ROOM,
-            right: self.plate.right.max(self.hint.right) + SHADOW_ROOM,
-            bottom: self.hint.bottom + SHADOW_ROOM,
+            right: self.plate.right.max(self.hint.right).max(menu.right) + SHADOW_ROOM,
+            bottom: self.hint.bottom.max(menu.bottom) + SHADOW_ROOM,
         }
     }
 }
@@ -84,9 +92,12 @@ pub struct BarState {
 }
 
 impl BarState {
-    /// Whether `point` (overlay DIPs) is on the bar or its hint.
+    /// Whether `point` (overlay DIPs) is on the bar, its hint or its open
+    /// menu.
     pub fn on_bar(&self, point: LogicalPoint) -> bool {
-        self.placed.as_ref().is_some_and(|placed| placed.plate.contains(point) || placed.hint.contains(point))
+        self.placed.as_ref().is_some_and(|placed| {
+            placed.plate.contains(point) || placed.hint.contains(point) || placed.menu.is_some_and(|menu| menu.contains(point))
+        })
     }
 
     fn control(&self, point: LogicalPoint) -> Option<BarControl> {
@@ -136,12 +147,16 @@ impl BarState {
     }
 
     /// The tip of the control the pointer is on, with the control's place in
-    /// the overlay's DIPs.
-    pub fn hovered_tip(&self) -> Option<(String, LogicalRect)> {
+    /// the overlay's DIPs and the edge the tip stands under: the hint plate's
+    /// bottom while the plate shows, else the bar's. The bar sits near the
+    /// top of the screen, so a tip has no room over it.
+    pub fn hovered_tip(&self) -> Option<(String, LogicalRect, f32)> {
         let (placed, hovered) = (self.placed.as_ref()?, self.hovered?);
         let words = placed.tips.iter().find(|(control, _)| *control == hovered)?;
         let bounds = placed.controls.iter().find(|(control, _)| *control == hovered)?;
-        Some((words.1.clone(), bounds.1))
+        let hint_shown = placed.hint.bottom > placed.hint.top;
+        let floor = if hint_shown { placed.hint.bottom } else { placed.plate.bottom };
+        Some((words.1.clone(), bounds.1, floor))
     }
 
     /// The bar's layer: fading in while the session's first frame draws. Once
@@ -219,8 +234,13 @@ mod tests {
         assert_eq!(bar.hovered_tip(), None);
         bar.hover(Some(at(50.0, 10.0)));
         assert_eq!(bar.tipped_hover(), Some(tipped));
-        let (words, place) = bar.hovered_tip().expect("a tip");
+        let (words, place, floor) = bar.hovered_tip().expect("a tip");
         assert_eq!((words.as_str(), place.left, place.right), ("Close", 40.0, 72.0));
+        assert_eq!(floor, 32.0, "no hint plate: the tip stands under the bar");
+        if let Some(placed) = bar.placed.as_mut() {
+            placed.hint = LogicalRect { left: 0.0, top: 38.0, right: 120.0, bottom: 62.0 };
+        }
+        assert_eq!(bar.hovered_tip().map(|tip| tip.2), Some(62.0), "under the hint plate while it shows");
         let layer = crate::render::LayerKey(1);
         let shown = bar.scene(layer, BarPhase::Shown);
         assert_eq!(shown.layers.len(), 1);

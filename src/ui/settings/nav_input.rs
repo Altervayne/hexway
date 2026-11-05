@@ -17,6 +17,7 @@ use super::page_words::row_label;
 use super::pages::Page;
 use super::row_rule::revealer;
 use super::rows::{Control, RowId, spec_of};
+use super::shortcut_list::ListGroup;
 use super::taskbar_page::TaskbarAction;
 use super::target::Target;
 use crate::ui::copy::Phrase;
@@ -55,9 +56,14 @@ impl SettingsView {
     }
 
     /// Show the Keyboard page scrolled to the shortcut of the screen tool
-    /// whose bar's link asked: Hexpick's when `pick`, else Hexspan's.
-    pub fn go_to_tool_shortcuts(&mut self, pick: bool) {
-        let row = if pick { RowId::PickHotkey } else { RowId::MeasureHotkey };
+    /// whose bar's link asked: Hexspan's, Hexpick's, or Hexsnap's line.
+    pub fn go_to_tool_shortcuts(&mut self, tool: ListGroup) {
+        let snap = || self.model.shortcuts.lines.iter().position(|line| line.group == ListGroup::Hexsnap);
+        let row = match tool {
+            ListGroup::Hexpick => RowId::PickHotkey,
+            ListGroup::Hexsnap => snap().map_or(RowId::MeasureHotkey, RowId::Shortcut),
+            _ => RowId::MeasureHotkey,
+        };
         self.activate(Target::Link(row, Page::Keyboard), Instant::now());
     }
 

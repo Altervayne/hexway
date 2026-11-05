@@ -4,6 +4,7 @@
 //! one of these.
 
 // -- Crate Imports --
+pub use super::hotkey_target::HotkeyTarget;
 use super::pages::Page;
 use super::rows::RowId;
 use crate::config::{BarEdit, DockEdge, Edit, HexColour, HotkeyChord, SettingKey, StoreOperation};
@@ -37,23 +38,6 @@ pub enum RunAnswer {
     Retry,
     Skip,
     Stop,
-}
-
-/// Which hotkey a row records.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum HotkeyTarget {
-    Start,
-    PutBack,
-    Quiet,
-    /// The tray's keyboard panel's.
-    Tray,
-    /// The two screen tools', kept in Hexpick's file: Hexspan's and Hexpick's.
-    Measure,
-    Pick,
-    /// A hive's, by its id.
-    Hive(String),
-    /// A routine's, by its id.
-    Routine(String),
 }
 
 /// What the colour history window asks of the application, which owns the

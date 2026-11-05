@@ -16,18 +16,20 @@ pub enum ListGroup {
     Routines,
     Hexspan,
     Hexpick,
+    Hexsnap,
     /// Hexway's own windows other than Start: Settings and the editors.
     Windows,
 }
 
 impl ListGroup {
-    pub(in crate::ui) const ALL: [ListGroup; 7] = [
+    pub(in crate::ui) const ALL: [ListGroup; 8] = [
         ListGroup::Hexway,
         ListGroup::Start,
         ListGroup::Hives,
         ListGroup::Routines,
         ListGroup::Hexspan,
         ListGroup::Hexpick,
+        ListGroup::Hexsnap,
         ListGroup::Windows,
     ];
 }

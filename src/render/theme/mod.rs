@@ -36,5 +36,5 @@ pub use surfaces::{
     clamp_surface_seed, clamp_text_seed,
 };
 pub use object_colours::{OBJECT_COLOURS, label_colour_on, object_colour, object_tint};
-pub use palette::{FROZEN_MARK_ALPHA, GRID_ALPHA, HALO_ALPHA, HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, PLATE_ALPHA, Palette, TILE_SCRIM_ALPHA};
+pub use palette::{DIM_ALPHA, FROZEN_MARK_ALPHA, GRID_ALPHA, HALO_ALPHA, HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, PLATE_ALPHA, Palette, TILE_SCRIM_ALPHA};
 pub use presets::AccentPreset;

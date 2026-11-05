@@ -15,8 +15,10 @@ use super::super::AppState;
 use super::super::settings_lifecycle::SettingsOpening;
 use super::super::timers::GRAB_DEADLINE_TIMER;
 use super::active_tool::ToolKind;
+use super::snap_delay::DelayEvent;
 use crate::platform::WindowHandle;
 use crate::screen_tools::{CloseReason, SessionInput};
+use crate::ui::ListGroup;
 use crate::ui::copy::{GRAB_TOO_SLOW, Phrase};
 
 impl AppState {
@@ -45,11 +47,12 @@ impl AppState {
         true
     }
 
-    /// The displays changed: a grab under way is dropped, and an open
-    /// session ends and says so.
+    /// The displays changed: a grab under way is dropped, an open session
+    /// ends and says so, and Hexsnap's delay stops and says so.
     pub(in crate::app::state) fn screen_tool_screens_changed(&mut self) {
         self.drop_waiting_grab();
         self.feed_session(SessionInput::ScreensChanged);
+        self.on_delay(DelayEvent::ScreensChanged);
     }
 
     /// Drop a grab under way, if any, before its overlays show: the focus
@@ -107,11 +110,15 @@ impl AppState {
         if !all_keys {
             return self.feed_session(SessionInput::CloseButton);
         }
-        let pick = self.screen_tool.session.as_ref().is_some_and(|session| session.tool.kind() == ToolKind::Pick);
+        let tool = match self.screen_tool.session.as_ref().map(|session| session.tool.kind()) {
+            Some(ToolKind::Pick) => ListGroup::Hexpick,
+            Some(ToolKind::Snap) => ListGroup::Hexsnap,
+            Some(ToolKind::Span) | None => ListGroup::Hexspan,
+        };
         self.end_screen_tool(CloseReason::Cancelled);
         self.open_settings(SettingsOpening::Requested);
         if let Some(instance) = self.settings_app.instance.as_mut() {
-            instance.view.go_to_tool_shortcuts(pick);
+            instance.view.go_to_tool_shortcuts(tool);
             instance.handle.invalidate_all();
         }
     }

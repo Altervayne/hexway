@@ -1,0 +1,166 @@
+//! How Hexsnap opens and what a capture does, as its two files say: the
+//! hotkey, whether a capture is also saved and where, from its
+//! `settings.ini`; the kind, mode and loupe used last, from its `state.ini`.
+//! Both are read, never written, at startup and at each capture, so a hand
+//! edit is taken in; the state is written by the snap output worker when a
+//! session leaves it changed.
+
+// -- Std Imports --
+use std::path::PathBuf;
+
+// -- Crate Imports --
+use crate::config::{
+    CaptureKind, CaptureMode, HexsnapSettings, HotkeyChord, HotkeySetting, SnapState, StateChange, configured_folder,
+    hexsnap_settings_paths, hexsnap_state_path, load_snap_state, read_hexsnap_settings,
+};
+use crate::screen_tools::{SnapKind, SnapMode};
+
+/// How Hexsnap opens and saves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct SnapStart {
+    pub(super) kind: SnapKind,
+    pub(super) mode: SnapMode,
+    pub(super) loupe: bool,
+    pub(super) hotkey: Option<HotkeyChord>,
+    /// Whether a capture is saved as well as copied.
+    pub(super) save: bool,
+    /// The chosen folder; `None` for the Screenshots folder.
+    pub(super) folder: Option<PathBuf>,
+}
+
+impl SnapStart {
+    /// Hexsnap as `settings` and `state` set it. A chosen folder that is
+    /// refused is said, and captures go to the Screenshots folder.
+    fn from_files(settings: &HexsnapSettings, state: SnapState) -> SnapStart {
+        let folder = configured_folder(settings).unwrap_or_else(|refusal| {
+            eprintln!("hexway: Hexsnap's save folder is not used: {refusal}; captures go to the Screenshots folder");
+            None
+        });
+        SnapStart {
+            kind: snap_kind(state.kind),
+            mode: snap_mode(state.mode),
+            loupe: state.loupe,
+            hotkey: match settings.capture.hotkey {
+                HotkeySetting::Chord(chord) => Some(chord),
+                HotkeySetting::Off => None,
+            },
+            save: settings.capture.save,
+            folder,
+        }
+    }
+
+    /// The state changes a session that ends at `kind`, `mode` and `loupe`
+    /// leaves to write.
+    pub(super) fn changes(&self, (kind, mode, loupe): (SnapKind, SnapMode, bool)) -> Vec<StateChange> {
+        let mut changes = Vec::new();
+        if kind != self.kind {
+            changes.push(StateChange::Kind(capture_kind(kind)));
+        }
+        if mode != self.mode {
+            changes.push(StateChange::Mode(capture_mode(mode)));
+        }
+        if loupe != self.loupe {
+            changes.push(StateChange::Loupe(loupe));
+        }
+        changes
+    }
+}
+
+/// What `read` from the files becomes while `writes` to the state are still
+/// queued: the kind, mode and loupe of `current`, which the files have not
+/// caught up with yet; with none queued, the files.
+pub(super) fn with_state_kept(mut read: SnapStart, current: &SnapStart, writes: u32) -> SnapStart {
+    if writes > 0 {
+        (read.kind, read.mode, read.loupe) = (current.kind, current.mode, current.loupe);
+    }
+    read
+}
+
+/// Read Hexsnap's two files now, writing nothing; `say_faults` says each
+/// value of its settings that does not read.
+pub(super) fn read_snap_start(say_faults: bool) -> SnapStart {
+    let settings = read_hexsnap_settings(hexsnap_settings_paths().as_ref(), say_faults);
+    let state = load_snap_state(hexsnap_state_path().as_deref());
+    SnapStart::from_files(&settings, state)
+}
+
+fn snap_kind(kind: CaptureKind) -> SnapKind {
+    match kind {
+        CaptureKind::Photo => SnapKind::Photo,
+        CaptureKind::Video => SnapKind::Video,
+    }
+}
+
+fn capture_kind(kind: SnapKind) -> CaptureKind {
+    match kind {
+        SnapKind::Photo => CaptureKind::Photo,
+        SnapKind::Video => CaptureKind::Video,
+    }
+}
+
+fn snap_mode(mode: CaptureMode) -> SnapMode {
+    match mode {
+        CaptureMode::Region => SnapMode::Region,
+        CaptureMode::Window => SnapMode::Window,
+        CaptureMode::Screen => SnapMode::Screen,
+        CaptureMode::AllScreens => SnapMode::AllScreens,
+        CaptureMode::Text => SnapMode::Text,
+    }
+}
+
+fn capture_mode(mode: SnapMode) -> CaptureMode {
+    match mode {
+        SnapMode::Region => CaptureMode::Region,
+        SnapMode::Window => CaptureMode::Window,
+        SnapMode::Screen => CaptureMode::Screen,
+        SnapMode::AllScreens => CaptureMode::AllScreens,
+        SnapMode::Text => CaptureMode::Text,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{SnapStart, capture_mode, snap_mode};
+    use crate::config::{CaptureKind, CaptureMode, HexsnapSettings, HotkeyChord, HotkeySetting, SnapState, StateChange};
+    use crate::screen_tools::{SnapKind, SnapMode};
+
+    #[test]
+    fn the_files_set_how_hexsnap_opens_and_saves() {
+        let mut settings = HexsnapSettings::default();
+        let state = SnapState { kind: CaptureKind::Video, mode: CaptureMode::Window, loupe: true };
+        let start = SnapStart::from_files(&settings, state);
+        assert_eq!((start.kind, start.mode, start.loupe), (SnapKind::Video, SnapMode::Window, true));
+        assert_eq!((start.hotkey, start.save, start.folder.clone()), (None, true, None), "no hotkey, saved to Screenshots");
+        settings.capture.hotkey = HotkeySetting::Chord(HotkeyChord::DEFAULT);
+        settings.capture.save = false;
+        settings.save_folder = Some("relative".to_owned());
+        let changed = SnapStart::from_files(&settings, SnapState::default());
+        assert_eq!((changed.hotkey, changed.save), (Some(HotkeyChord::DEFAULT), false));
+        assert_eq!(changed.folder, None, "a refused folder leaves captures in Screenshots");
+    }
+
+    #[test]
+    fn a_state_write_still_queued_keeps_the_last_mode_over_the_file() {
+        let read = SnapStart::from_files(&HexsnapSettings::default(), SnapState::default());
+        let mut current = read.clone();
+        (current.mode, current.loupe) = (SnapMode::Window, true);
+        let kept = super::with_state_kept(read.clone(), &current, 1);
+        assert_eq!((kept.mode, kept.loupe), (SnapMode::Window, true), "the queued write has not landed");
+        assert_eq!(super::with_state_kept(read.clone(), &current, 0), read, "once written, the file is the truth");
+    }
+
+    #[test]
+    fn only_what_a_session_changed_is_written_back() {
+        let start = SnapStart::from_files(&HexsnapSettings::default(), SnapState::default());
+        assert!(start.changes((SnapKind::Photo, SnapMode::Region, false)).is_empty());
+        let changes = start.changes((SnapKind::Video, SnapMode::Region, true));
+        assert_eq!(changes, [StateChange::Kind(CaptureKind::Video), StateChange::Loupe(true)]);
+        for mode in [SnapMode::Region, SnapMode::Window, SnapMode::Screen, SnapMode::AllScreens, SnapMode::Text] {
+            assert_eq!(snap_mode(capture_mode(mode)), mode);
+        }
+    }
+}

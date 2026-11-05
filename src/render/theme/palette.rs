@@ -95,6 +95,10 @@ pub const PLATE_ALPHA: f32 = 0.86;
 pub const FROZEN_MARK_ALPHA: f32 = 0.35;
 pub const GRID_ALPHA: f32 = 0.35;
 
+/// The dim over a frozen screen round what a capture would take:
+/// `surface_base` at this.
+pub const DIM_ALPHA: f32 = 0.55;
+
 /// The band behind a picture tile's name: `surface_base` at this.
 pub const TILE_SCRIM_ALPHA: f32 = 0.86;
 

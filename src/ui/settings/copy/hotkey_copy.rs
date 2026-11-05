@@ -39,6 +39,9 @@ const HELD_BY_QUIET: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_
 const HELD_BY_TRAY: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_tray", ["chord"]);
 const HELD_BY_MEASURE: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_measure", ["chord"]);
 const HELD_BY_PICK: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_pick", ["chord"]);
+const HELD_BY_SNAP: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_snap", ["chord"]);
+/// Hexsnap's hotkey, as the history names a step that sets it.
+pub const SNAP_HOTKEY_STEP: TextKey = TextKey::new("settings.hotkey.snap_step");
 const HELD_BY_HIVE: TemplateKey<2> =
     TemplateKey::new("settings.hotkey.held_by_hive", ["chord", "hive"]);
 const HELD_BY_ROUTINE: TemplateKey<2> =
@@ -54,6 +57,7 @@ pub fn held_by(owner: &HotkeyTarget, chord: HotkeyChord, hive_name: &str) -> Phr
         HotkeyTarget::Tray => Phrase::new(HELD_BY_TRAY),
         HotkeyTarget::Measure => Phrase::new(HELD_BY_MEASURE),
         HotkeyTarget::Pick => Phrase::new(HELD_BY_PICK),
+        HotkeyTarget::Snap => Phrase::new(HELD_BY_SNAP),
         HotkeyTarget::Hive(_) => Phrase::new(HELD_BY_HIVE).with("hive", hive_name),
         HotkeyTarget::Routine(_) => Phrase::new(HELD_BY_ROUTINE).with("routine", hive_name),
     }

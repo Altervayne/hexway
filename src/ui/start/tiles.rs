@@ -33,7 +33,7 @@ pub(in crate::ui) fn tile_glyph(tile: &StartTile) -> TileGlyph {
     let builtin = |name: &str| match name {
         "lock" => Some(&glyph_set::LOCK),
         "show_desktop" => Some(&glyph_set::DESKTOP),
-        "snip" => Some(&glyph_set::SNIP),
+        "snip" => Some(&glyph_set::CAPTURE),
         "measure" => Some(&glyph_instruments::RULER),
         "pick_colour" => Some(&glyph_instruments::EYEDROPPER),
         "settings" => Some(&glyph_set::SETTINGS),

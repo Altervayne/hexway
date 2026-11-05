@@ -40,6 +40,7 @@ impl AppState {
             HotkeyUse::Tray => self.catalog().text(copy::HOLDER_TRAY).to_owned(),
             HotkeyUse::Measure => builtin_name("measure").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
             HotkeyUse::Pick => builtin_name("pick_colour").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
+            HotkeyUse::Snap => builtin_name("snip").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
             HotkeyUse::Hive(id) => self.hive_named(id).map_or_else(
                 || format!("hive.{id}"),
                 |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
@@ -95,6 +96,7 @@ impl AppState {
                 Some(HotkeyUse::Routine(id)) => self.run_record(&format!("routine.{id}")),
                 Some(HotkeyUse::Measure) => self.toggle_measure(),
                 Some(HotkeyUse::Pick) => self.toggle_pick(),
+                Some(HotkeyUse::Snap) => self.toggle_snap(),
                 None => {}
             }
         }

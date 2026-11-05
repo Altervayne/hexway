@@ -50,8 +50,16 @@ fn switch(shortcut: GlobalShortcut) -> Switch {
     }
 }
 
+/// Whether some tool hears both scopes: `Both` is Hexspan and Hexpick, never
+/// Hexsnap.
 fn heard_by_one_tool(first: ToolScope, second: ToolScope) -> bool {
-    first == second || first == ToolScope::Both || second == ToolScope::Both
+    let tools = |scope: ToolScope| match scope {
+        ToolScope::Span => [true, false, false],
+        ToolScope::Pick => [false, true, false],
+        ToolScope::Both => [true, true, false],
+        ToolScope::Snap => [false, false, true],
+    };
+    tools(first).iter().zip(tools(second)).any(|(one, other)| *one && other)
 }
 
 #[test]
@@ -80,6 +88,7 @@ fn the_globals_run_in_the_order_that_settles_a_clash() {
             GlobalShortcut::Tray,
             GlobalShortcut::Measure,
             GlobalShortcut::Pick,
+            GlobalShortcut::Capture,
             GlobalShortcut::Snap,
             GlobalShortcut::Hive,
             GlobalShortcut::Routine,
@@ -122,6 +131,9 @@ fn each_default_is_the_one_the_settings_code_applies() {
     assert_eq!(global(GlobalShortcut::Pick).default, written(HexpickKey::PickerHotkey));
     assert_eq!(global(GlobalShortcut::Hive).default, HotkeySetting::Off);
     assert_eq!(global(GlobalShortcut::Routine).default, HotkeySetting::Off);
+    let capture = global(GlobalShortcut::Capture).default;
+    assert_eq!(capture, HexsnapSettings::default().capture.hotkey);
+    assert_eq!(Ok(capture), HotkeySetting::parse(HexsnapKey::Hotkey.default_text()), "Hexsnap's file writes it so");
     let print_screen = switch(GlobalShortcut::Snap).default;
     assert!(!print_screen, "Print Screen stays Windows' until the switch is turned on");
     assert_eq!(print_screen, HexsnapSettings::default().capture.print_screen);
@@ -166,6 +178,7 @@ fn the_screen_tools_chords_are_kept_in_hexpicks_file_print_screen_in_hexsnaps_an
     for row in &GLOBALS {
         let (expected, file) = match row.shortcut {
             GlobalShortcut::Measure | GlobalShortcut::Pick => (KeyFile::Hexpick, rebindable(&row.def).file),
+            GlobalShortcut::Capture => (KeyFile::Hexsnap, rebindable(&row.def).file),
             GlobalShortcut::Snap => (KeyFile::Hexsnap, switch(row.shortcut).file),
             _ => (KeyFile::Hexway, rebindable(&row.def).file),
         };
@@ -191,14 +204,19 @@ fn no_tool_hears_one_key_for_two_shortcuts() {
 }
 
 #[test]
-fn esc_cancels_in_both_tools_and_is_the_one_key_hint_never_dropped() {
-    let never_dropped: Vec<&ShortcutDef> =
-        TOOL_KEYS.iter().filter(|def| def.hint.is_some_and(|hint| hint.priority == 0)).collect();
-    assert_eq!(never_dropped.len(), 1);
-    let cancel = never_dropped[0];
-    assert_eq!(cancel.scope, Scope::Tool(ToolScope::Both));
-    assert!(cancel.keys.iter().any(|combo| combo.key == KeyRef::Escape));
-    assert_eq!(TOOL_KEYS[0].id, cancel.id, "Esc leads the hint list");
+fn esc_cancels_in_every_tool_and_is_each_one_s_one_key_hint_never_dropped() {
+    for scope in [ToolScope::Both, ToolScope::Snap] {
+        let never_dropped: Vec<&ShortcutDef> = TOOL_KEYS
+            .iter()
+            .filter(|def| def.scope == Scope::Tool(scope) && def.hint.is_some_and(|hint| hint.priority == 0))
+            .collect();
+        assert_eq!(never_dropped.len(), 1, "{scope:?}");
+        assert!(never_dropped[0].keys.iter().any(|combo| combo.key == KeyRef::Escape), "{scope:?}");
+    }
+    let span_or_pick = |def: &&ShortcutDef| def.scope != Scope::Tool(ToolScope::Snap);
+    let none_dropped = TOOL_KEYS.iter().filter(span_or_pick).filter(|def| def.hint.is_some_and(|hint| hint.priority == 0));
+    assert_eq!(none_dropped.count(), 1, "Hexspan and Hexpick never drop Esc alone");
+    assert_eq!(TOOL_KEYS[0].id, "tool.cancel", "Esc leads Hexspan's and Hexpick's hint lists");
 }
 
 /// The gestures one tool in one mode lists, whatever their priority: Hexpick

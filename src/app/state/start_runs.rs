@@ -102,10 +102,11 @@ fn switches_to_running(record: Option<&str>, fresh: Option<&str>) -> bool {
     record.is_none() || record != fresh
 }
 
-/// The Explorer launch that selects `path` in its folder. Explorer parses its
-/// own command line and splits on commas, so the path is quoted inside the
-/// one `/select,` argument, always; a path holds no quote of its own.
-fn folder_request(path: String) -> LaunchRequest {
+/// The Explorer launch that selects `path` in its folder, for Start's "Open
+/// file location" and Hexsnap's "Show in folder". Explorer parses its own
+/// command line and splits on commas, so the path is quoted inside the one
+/// `/select,` argument, always; a path holds no quote of its own.
+pub(in crate::app::state) fn folder_request(path: String) -> LaunchRequest {
     LaunchRequest {
         target: super::actions::FILE_EXPLORER.to_owned(),
         arguments: vec![format!("/select,\"{path}\"")],

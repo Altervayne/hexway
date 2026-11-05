@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::super::session::frame_set::{Frame, VirtualPoint, VirtualRect};
-use super::edges::{Axis, Run, edge_run};
+use super::super::edges::{Axis, Run, edge_run};
 use super::measure::{BoxMeasure, LineMeasure, Reading, Side, SnappedPoint, Spacing};
 
 /// A measurement as it is shown.

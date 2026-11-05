@@ -5,8 +5,10 @@
 
 // -- Crate Imports --
 use crate::screen_tools::{
-    Frame, FrameSet, Intent, Mode, Modifiers, PickAction, PickTool, SpanAction, SpanTool, Unit, VirtualPoint,
+    Desk, Frame, FrameSet, Held, HitWindow, Intent, Mode, Modifiers, PickAction, PickTool, SnapAction, SnapKind, SnapMode,
+    SnapOffer, SnapStage, SnapTool, SpanAction, SpanTool, Unit, VirtualPoint, VirtualRect,
 };
+use super::snap_input::wheel_steps_in;
 use crate::shortcuts::{POINTER_KEYS, Pointer, ToolScope};
 
 const OVERLAY_INPUT: &str = include_str!("input.rs");
@@ -72,6 +74,48 @@ fn a_click_in_hexpick_picks_and_closes_and_with_shift_it_picks_and_stays_open() 
     assert!(matches!(closes, PickAction::Picked { close: true, .. }), "{closes:?}");
     let stays = tool.on_intent(press(true), &desk);
     assert!(matches!(stays, PickAction::Picked { close: false, .. }), "{stays:?}");
+}
+
+#[test]
+fn every_hexsnap_gesture_the_tables_list_does_what_its_hint_says() {
+    let desk = desk();
+    let windows = [HitWindow::new(1, VirtualRect { left: 10, top: 10, right: 90, bottom: 55 }, &[], true)];
+    let on = Desk { frames: &desk, windows: &windows };
+    let photo = |mode| SnapTool::new(SnapKind::Photo, mode, SnapOffer { screens: 1, text: true, video: false }, 0);
+    let click = |tool: &mut SnapTool, at| tool.on_intent(Intent::Click { at, shift: false }, Held::default(), on);
+    let drag = |tool: &mut SnapTool| {
+        let (from, to) = (point(15, 15), point(45, 35));
+        tool.on_intent(Intent::DragStarted { from, to }, Held::default(), on);
+        tool.on_intent(Intent::DragEnded { from, to }, Held::default(), on)
+    };
+    for key in POINTER_KEYS.iter().filter(|key| key.scope == ToolScope::Snap) {
+        let done = match key.id {
+            "snap.click_window" => click(&mut photo(SnapMode::Region), point(80, 50)) == SnapAction::Capture(Some(windows[0].frame())),
+            "snap.click_control" => {
+                let mut tool = photo(SnapMode::Region);
+                tool.on_intent(Intent::Aim { at: point(30, 30) }, Held::default(), on);
+                tool.step(true) && matches!(click(&mut tool, point(30, 30)), SnapAction::Capture(Some(area)) if area.left == 20)
+            }
+            "snap.click_whole_window" => click(&mut photo(SnapMode::Window), point(30, 30)) == SnapAction::Capture(Some(windows[0].frame())),
+            "snap.click_screen" => matches!(click(&mut photo(SnapMode::Screen), point(30, 30)), SnapAction::Capture(Some(_))),
+            "snap.click_all_screens" => {
+                let offer = SnapOffer { screens: 2, text: true, video: false };
+                let mut two = SnapTool::new(SnapKind::Photo, SnapMode::AllScreens, offer, 0);
+                click(&mut two, point(30, 30)) == SnapAction::Capture(None)
+            }
+            "snap.drag" => matches!(drag(&mut photo(SnapMode::Region)), SnapAction::Capture(Some(_))),
+            "snap.drag_text" => matches!(drag(&mut photo(SnapMode::Text)), SnapAction::Recognize(_)),
+            "snap.wheel" => {
+                let mut tool = photo(SnapMode::Region);
+                tool.on_intent(Intent::Aim { at: point(30, 30) }, Held::default(), on);
+                let toward = tool.step(wheel_steps_in(-120)) && tool.stage() == SnapStage::AimElement;
+                let away = tool.step(wheel_steps_in(120)) && tool.stage() == SnapStage::AimWindow;
+                toward && away && !tool.step(wheel_steps_in(120))
+            }
+            other => panic!("{other} has no check: add what it promises"),
+        };
+        assert!(done, "{} does not do what its hint says", key.id);
+    }
 }
 
 #[test]

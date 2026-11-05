@@ -19,7 +19,6 @@ pub struct HitWindow {
     capturable: bool,
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "no overlay hit-tests windows yet"))]
 impl HitWindow {
     /// A window with `frame` and its child rectangles. Each child is cut to
     /// the frame, and one that leaves nothing is dropped.
@@ -37,8 +36,14 @@ impl HitWindow {
     }
 
     /// Whether the window lets itself be captured.
+    #[cfg(test)]
     pub fn capturable(&self) -> bool {
         self.capturable
+    }
+
+    /// Every child rectangle, clipped to the frame, in the order read.
+    pub fn children(&self) -> &[VirtualRect] {
+        &self.children
     }
 
     /// The child rectangles holding `point`, the outermost first: a larger
@@ -52,13 +57,11 @@ impl HitWindow {
 }
 
 /// The topmost of `windows` (top first) whose frame holds `point`.
-#[cfg_attr(not(test), expect(dead_code, reason = "no overlay hit-tests windows yet"))]
 pub fn window_at(windows: &[HitWindow], point: VirtualPoint) -> Option<&HitWindow> {
     windows.iter().find(|window| window.frame.contains(point))
 }
 
 /// The windows that refuse capture and reach into `area`, top first.
-#[cfg_attr(not(test), expect(dead_code, reason = "no overlay hit-tests windows yet"))]
 pub fn uncapturable_in(windows: &[HitWindow], area: VirtualRect) -> Vec<&HitWindow> {
     windows
         .iter()
@@ -68,7 +71,7 @@ pub fn uncapturable_in(windows: &[HitWindow], area: VirtualRect) -> Vec<&HitWind
 
 /// The rectangle both `first` and `second` hold, or `None` when they share
 /// no pixel.
-fn intersection(first: VirtualRect, second: VirtualRect) -> Option<VirtualRect> {
+pub(super) fn intersection(first: VirtualRect, second: VirtualRect) -> Option<VirtualRect> {
     let shared = VirtualRect {
         left: first.left.max(second.left),
         top: first.top.max(second.top),

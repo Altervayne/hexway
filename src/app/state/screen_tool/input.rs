@@ -11,11 +11,14 @@ use super::super::AppState;
 use super::active_tool::{ActiveTool, ToolKind};
 use super::closing::hurries_close;
 use super::key_actions::{KeyAction, key_action};
+use super::snap_input::wheel_steps_in;
 use crate::platform::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, WindowHandle, cursor_position, modifiers_held,
-    mouse_button_held, set_cursor_position,
+    mouse_button_held, set_cursor_position, space_held,
 };
-use crate::screen_tools::{Intent, Modifiers, PickAction, Phase, Pixel, SessionInput, SpanAction, VirtualPoint};
+use crate::screen_tools::{
+    Desk, Held, Intent, Modifiers, PickAction, Phase, Pixel, SessionInput, SnapAction, SpanAction, VirtualPoint,
+};
 use crate::ui::{BarControl, SpanControl, pick_control, span_control};
 
 /// What a mouse event on an overlay comes to, once the bar had its say.
@@ -34,6 +37,7 @@ enum Followed {
     Redraw,
     Copy { text: String, close: bool },
     Picked { colour: Pixel, at: VirtualPoint, close: bool },
+    Snap(SnapAction),
 }
 
 impl AppState {
@@ -87,9 +91,11 @@ impl AppState {
         };
         let touched = matches!(event, MouseEvent::Pressed { .. } | MouseEvent::Released { .. });
         self.follow_overlay_tip(index, touched);
+        let snap = self.screen_tool.session.as_ref().is_some_and(|session| session.tool.kind() == ToolKind::Snap);
         match heard {
             Heard::Session(input) => self.feed_session(input),
             Heard::Control(control) => self.on_bar_control(control),
+            Heard::Wheel(delta) if snap => self.step_snap_level(wheel_steps_in(delta)),
             Heard::Wheel(delta) => self.step_loupe(delta > 0),
             Heard::Redraw => window.invalidate_all(),
             Heard::Nothing => {}
@@ -125,6 +131,7 @@ impl AppState {
             KeyAction::Loupe => self.on_span_control(SpanControl::Loupe),
             KeyAction::Pick => self.pick_under_pointer(),
             KeyAction::Refresh => self.request_refreeze(),
+            KeyAction::Capture(key) => self.on_snap_key(key),
         }
     }
 
@@ -133,7 +140,7 @@ impl AppState {
     /// and the loupe were and are on, and the bar's, whose hint follows the
     /// tool and which hides during a drag.
     pub(super) fn feed_session(&mut self, input: SessionInput) {
-        if self.hurry_close(input) {
+        if self.hurry_close(input) || self.snap_lets_go(input) {
             return;
         }
         let keys = modifiers_held();
@@ -164,6 +171,13 @@ impl AppState {
                 PickAction::Redraw => Followed::Redraw,
                 PickAction::Picked { colour, at, close } => Followed::Picked { colour, at, close },
             },
+            ActiveTool::Snap(tool) => {
+                let (held, desk) = (Held { control: keys.control, space: space_held() }, Desk { frames: &session.frames, windows: &session.windows });
+                match tool.on_intent(intent, held, desk) {
+                    SnapAction::Nothing => Followed::Nothing,
+                    action => Followed::Snap(action),
+                }
+            }
         };
         let dragging = matches!(session.state.phase(), Phase::Dragging { .. });
         let bar = Some(session.bar_on);
@@ -172,6 +186,7 @@ impl AppState {
         match followed {
             Followed::Copy { text, close } => self.copy_measurement(text, close),
             Followed::Picked { colour, at, close } => self.commit_pick(colour, at, close),
+            Followed::Snap(action) => self.act_on_snap(action),
             Followed::Redraw => self.invalidate_overlays_at(&[before.0, after.0, before.1, after.1, bar]),
             Followed::Nothing if loupe_follows => self.invalidate_overlays_at(&[before.1, after.1]),
             Followed::Nothing if dragging != was_dragging => self.invalidate_overlays_at(&[bar]),
@@ -187,6 +202,7 @@ impl AppState {
                 let chip = self.screen_tool.session.as_ref().is_some_and(|session| session.kept.is_some());
                 pick_control(control, chip).into_iter().for_each(|control| self.on_pick_control(control));
             }
+            Some(ToolKind::Snap) => self.on_snap_bar_control(control),
             None => {}
         }
     }
@@ -215,7 +231,7 @@ impl AppState {
 
     /// The wheel or a zoom key: the loupe's cells step larger or smaller,
     /// while it shows.
-    fn step_loupe(&mut self, larger: bool) {
+    pub(super) fn step_loupe(&mut self, larger: bool) {
         let Some(session) = self.screen_tool.session.as_mut() else {
             return;
         };
@@ -251,7 +267,7 @@ impl AppState {
 
     /// An arrow moves the pointer one pixel, ten with Shift, on the screen
     /// it is on; the move it makes is heard as any other.
-    fn nudge_pointer(&mut self, key: Key, modifiers: KeyModifiers) {
+    pub(super) fn nudge_pointer(&mut self, key: Key, modifiers: KeyModifiers) {
         let step = if modifiers.shift { 10 } else { 1 };
         let (across, down) = match key {
             Key::ArrowLeft => (-step, 0),

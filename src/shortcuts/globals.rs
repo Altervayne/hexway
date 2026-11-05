@@ -23,6 +23,8 @@ pub(crate) enum GlobalShortcut {
     Measure,
     /// Hexpick's.
     Pick,
+    /// Hexsnap's: opens the capture overlay.
+    Capture,
     /// Hexsnap's Print Screen: taken while its switch is on and Windows'
     /// own screen capture does not hold the key.
     Snap,
@@ -40,15 +42,16 @@ pub(crate) struct GlobalDef {
 }
 
 /// Every global shortcut: the chords in the order that settles a clash, and
-/// Print Screen's switch after Pick, which registers on its own after the
-/// chords and settles nothing.
-pub(crate) const GLOBALS: [GlobalDef; 9] = [
+/// Print Screen's switch after Hexsnap's chord, which registers on its own
+/// after the chords and settles nothing.
+pub(crate) const GLOBALS: [GlobalDef; 10] = [
     global(GlobalShortcut::Start, "hexway.start", Owner::Hexway, KeyFile::Hexway, HotkeySetting::DEFAULT, Some(SettingKey::StartHotkey)),
     global(GlobalShortcut::PutBack, "hexway.put_back", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::HivePutBackHotkey)),
     global(GlobalShortcut::Quiet, "hexway.quiet", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::QuietHotkey)),
     global(GlobalShortcut::Tray, "hexway.tray", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::TrayHotkey)),
     global(GlobalShortcut::Measure, "hexpick.measure", Owner::Hexpick, KeyFile::Hexpick, HotkeySetting::Off, None),
     global(GlobalShortcut::Pick, "hexpick.pick", Owner::Hexpick, KeyFile::Hexpick, HotkeySetting::Off, None),
+    global(GlobalShortcut::Capture, "hexsnap.capture", Owner::Hexsnap, KeyFile::Hexsnap, HotkeySetting::Off, None),
     switch(GlobalShortcut::Snap, "hexsnap.print_screen", Owner::Hexsnap, KeyFile::Hexsnap, false, &PRINT_SCREEN),
     global(GlobalShortcut::Hive, "hive", Owner::Hives, KeyFile::Hexway, HotkeySetting::Off, None),
     global(GlobalShortcut::Routine, "routine", Owner::Routines, KeyFile::Hexway, HotkeySetting::Off, None),

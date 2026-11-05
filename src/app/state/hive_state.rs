@@ -53,6 +53,8 @@ pub(super) enum HotkeyUse {
     Measure,
     /// Open Hexpick, or close it while it is open.
     Pick,
+    /// Open Hexsnap; close it while it is open, or stop its delay.
+    Snap,
 }
 
 /// A registered hive or put-back hotkey.

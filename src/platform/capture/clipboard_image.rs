@@ -57,7 +57,6 @@ impl Display for CopyFailure {
 
 /// Put the image on the clipboard, replacing what it held: as a DIB, as the
 /// finished `png` bytes, and marked to stay on this PC.
-#[expect(dead_code, reason = "a test never sets the real clipboard")]
 pub fn copy_image(owner: WindowHandle, pixels: &ImagePixels, png: &[u8]) -> Result<(), CopyFailure> {
     let dib = dib_v5(pixels);
     open_with_retries(

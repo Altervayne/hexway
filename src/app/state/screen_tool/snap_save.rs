@@ -34,6 +34,8 @@ pub(super) enum SaveFailure {
     Rename(u32),
     /// Every number up to the highest was taken.
     NamesTaken,
+    /// The image could not be encoded, so there was nothing to save.
+    NotEncoded,
 }
 
 /// Save `bytes` in `folder` as `stem`'s file of `kind`, and give its path.

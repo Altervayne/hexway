@@ -5,12 +5,12 @@
 //! between the platform's types and theirs.
 
 // -- Crate Imports --
+use super::snap_capture::program_name;
 use crate::platform::{ImagePixels, ScreenRectangle, WindowHit, windows_at_freeze};
 use crate::screen_tools::{FrameSet, HitWindow, VirtualRect, crop, fit_within, stitch};
 
 /// The pixels of `area`, or of every screen at its place when `area` is
 /// `None`. `None` when the area holds no pixel of any screen.
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is cut yet"))]
 pub(super) fn cut_image(frames: &FrameSet<ImagePixels>, area: Option<VirtualRect>) -> Option<ImagePixels> {
     let picture = match area {
         Some(area) => crop(frames, area)?,
@@ -19,16 +19,28 @@ pub(super) fn cut_image(frames: &FrameSet<ImagePixels>, area: Option<VirtualRect
     ImagePixels::new(picture.width, picture.height, picture.bytes)
 }
 
-/// The size of a thumbnail of `image` no longer than `longest` a side.
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is cut yet"))]
-pub(super) fn thumbnail_size(image: &ImagePixels, longest: u32) -> (u32, u32) {
-    fit_within(image.width(), image.height(), longest)
+/// The size of a thumbnail of `image` that fits `width` by `height`, its
+/// ratio kept; a small image keeps its size.
+pub(super) fn thumbnail_size(image: &ImagePixels, (width, height): (u32, u32)) -> (u32, u32) {
+    let (wide, tall) = (u64::from(image.width()), u64::from(image.height()));
+    if wide * u64::from(height) >= tall * u64::from(width) {
+        fit_within(image.width(), image.height(), width)
+    } else {
+        let scaled = fit_within(image.height(), image.width(), height);
+        (scaled.1, scaled.0)
+    }
 }
 
-/// The windows on the desktop now, topmost first, ready to hit-test.
-#[expect(dead_code, reason = "no capture is cut yet")]
-pub(super) fn hit_windows_now() -> Vec<HitWindow> {
-    hit_windows(&windows_at_freeze())
+/// The windows on the desktop now, topmost first, ready to hit-test, and
+/// their names in the same order: the title, or the program's name for a
+/// window with none.
+pub(super) fn hit_windows_now() -> (Vec<HitWindow>, Vec<String>) {
+    let windows = windows_at_freeze();
+    let name = |window: WindowHit| match window.title.is_empty() {
+        true => program_name(window.bits).unwrap_or_default(),
+        false => window.title,
+    };
+    (hit_windows(&windows), windows.into_iter().map(name).collect())
 }
 
 fn hit_windows(windows: &[WindowHit]) -> Vec<HitWindow> {
@@ -75,14 +87,19 @@ mod tests {
         assert_eq!((all.width(), all.height()), (8, 4));
         assert_eq!(all.bytes().chunks_exact(4).filter(|pixel| pixel[3] == 0).count(), 8, "the gap is transparent");
         assert!(cut_image(&frames, Some(VirtualRect { left: 50, top: 50, right: 60, bottom: 60 })).is_none());
-        assert_eq!(thumbnail_size(&all, 4), (4, 2));
+        assert_eq!(thumbnail_size(&all, (4, 4)), (4, 2));
+        assert_eq!(thumbnail_size(&all, (80, 56)), (8, 4), "never enlarged");
+        let tall = ImagePixels::new(20, 40, [0, 0, 0, 255].repeat(800)).unwrap();
+        assert_eq!(thumbnail_size(&tall, (80, 10)), (5, 10), "a tall picture fits the height");
+        let wide = ImagePixels::new(400, 100, [0, 0, 0, 255].repeat(40_000)).unwrap();
+        assert_eq!(thumbnail_size(&wide, (80, 56)), (80, 20), "a wide one fits the width");
     }
 
     #[test]
     fn the_platform_windows_become_hit_windows_with_their_children_clipped() {
         let windows = [
-            WindowHit { bits: 7, frame: rectangle(0, 0, 100, 100), children: vec![rectangle(50, 50, 200, 200)], capturable: false },
-            WindowHit { bits: 8, frame: rectangle(0, 0, 400, 400), children: Vec::new(), capturable: true },
+            WindowHit { bits: 7, frame: rectangle(0, 0, 100, 100), children: vec![rectangle(50, 50, 200, 200)], capturable: false, title: String::new() },
+            WindowHit { bits: 8, frame: rectangle(0, 0, 400, 400), children: Vec::new(), capturable: true, title: String::new() },
         ];
         let hits = hit_windows(&windows);
         assert_eq!(hits.len(), 2);

@@ -12,12 +12,14 @@ mod def;
 mod globals;
 #[cfg(test)]
 mod invariants_tests;
+#[cfg(test)]
+mod snap_tests;
 mod surfaces;
 mod tools;
 
 // Re-exported for the registry in `app` and the lists in `ui`.
 #[cfg_attr(not(test), expect(unused_imports, reason = "only the tables' own tests read some of the definitions"))]
-pub(crate) use def::{Binding, Combo, KeyFile, KeyRef, Mods, Rebindable, Scope, ShortcutDef, Surface, ToolScope};
+pub(crate) use def::{Binding, Combo, Hint, KeyFile, KeyRef, Mods, Rebindable, Scope, ShortcutDef, Surface, ToolScope};
 pub(crate) use globals::{GLOBALS, GlobalShortcut};
 pub(crate) use surfaces::SURFACE_KEYS;
 pub(crate) use tools::{POINTER_KEYS, Pointer, PointerKey, TOOL_KEYS};
@@ -67,7 +69,7 @@ mod tests {
         // exist only under test. Built from parts, so this file does not
         // name what it checks for.
         let root = ["crate", "::"].concat();
-        let allowed = ["config::", "screen_tools::Mode", "line_cap::"];
+        let allowed = ["config::", "screen_tools::Mode", "screen_tools::SnapStage", "line_cap::"];
         let forbidden = [["windows", "::"], ["uns", "afe"], ["super::", "super"]].map(|parts| parts.concat());
         let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/shortcuts");
         let mut files = Vec::new();

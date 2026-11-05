@@ -2,12 +2,14 @@
 //! tool runs on frames frozen from every screen, so what it reads and finds is
 //! a function of those pixels and testable without a screen. The shared
 //! session (`session`) holds the frames and folds the overlays' input into
-//! intents its host carries out; Hexspan, the screen ruler (`span`), measures
-//! on the frames, and Hexpick, the colour picker (`pick`), reads colours from
-//! them. What Hexsnap saves is named, cut from the frames and hit-tested here
-//! too (`snap`).
+//! intents its host carries out; the edge finder (`edges`) reads where like
+//! pixels end; Hexspan, the screen ruler (`span`), measures on the frames,
+//! and Hexpick, the colour picker (`pick`), reads colours from them. What
+//! Hexsnap saves is named, cut from the frames and hit-tested here too
+//! (`snap`).
 
 // Submodules.
+mod edges;
 mod pick;
 mod session;
 mod snap;
@@ -25,10 +27,16 @@ pub(crate) use snap::file_name::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem,
 pub(crate) use snap::record_area::{HARDWARE_LIMIT, SOFTWARE_LIMIT, encoded_size, recorded_area};
 pub(crate) use snap::record_space::{SpaceChecks, SpaceLine, StartSpace, keeps_recording, start_space};
 pub(crate) use snap::record_timeline::{FRAMES_PER_SECOND, RecordTimeline};
-pub(crate) use snap::window_hits::HitWindow;
-#[cfg_attr(not(test), expect(unused_imports, reason = "no overlay hit-tests windows yet"))]
-pub(crate) use snap::window_hits::{uncapturable_in, window_at};
-pub(crate) use span::edges::{Axis, Run};
+pub(crate) use snap::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer, SnapStage};
+pub(crate) use snap::delay::{Countdown, DELAYS};
+pub(crate) use snap::selection::{Selection, Taken, is_empty};
+pub(crate) use snap::smart_area::ElementKind;
+pub(crate) use snap::snap_tool::SnapTool;
+pub(crate) use snap::window_hits::{HitWindow, uncapturable_in};
+#[cfg(test)]
+pub(crate) use snap::window_hits::window_at;
+pub(crate) use snap::window_snap::{Catch, Side as SnapSide};
+pub(crate) use edges::{Axis, Run};
 pub(crate) use span::measure::{LineMeasure, Reading};
 pub(crate) use span::shown::{Measured, SnappedEdge};
 pub(crate) use span::span_tool::{Mode, Modifiers, SpanAction, SpanTool};

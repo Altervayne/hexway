@@ -7,6 +7,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::keys::{Chord, chord_words};
+use super::line::ListGroup;
 use super::list_tests::{asking, keyboard, shown};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
@@ -62,10 +63,10 @@ fn the_digit_pressed_in_find_by_keys_finds_its_mode() {
 
 #[test]
 fn a_tool_bars_link_opens_the_keyboard_page_at_that_tools_shortcut() {
-    for (pick, row) in [(false, RowId::MeasureHotkey), (true, RowId::PickHotkey)] {
+    for (tool, row) in [(ListGroup::Hexspan, RowId::MeasureHotkey), (ListGroup::Hexpick, RowId::PickHotkey)] {
         let mut view = SettingsView::new(model(), BarStyle::Premium, Catalog::english());
         view.model.shortcuts.view.query = "zzz".to_owned();
-        view.go_to_tool_shortcuts(pick);
+        view.go_to_tool_shortcuts(tool);
         assert_eq!(view.page, Page::Keyboard);
         assert_eq!(view.pending_row, Some(row), "the page scrolls to the tool's own row");
         assert!(view.model.shortcuts.view.query.is_empty(), "the whole list shows");

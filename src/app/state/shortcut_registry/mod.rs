@@ -49,6 +49,7 @@ impl AppState {
             tray_held: self.tray.role.holds(),
             measure: self.screen_tool.hotkey(),
             pick: self.screen_tool.pick_hotkey(),
+            snap: self.screen_tool.snap_hotkey(),
             print_screen: self.hives.print_screen.switch(),
             print_screen_owner: self.hives.print_screen.owner(),
         };

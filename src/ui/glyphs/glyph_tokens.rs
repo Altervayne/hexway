@@ -19,7 +19,7 @@ pub(in crate::ui) const GLYPH_TOKENS: [(&str, &Glyph); 25] = [
     ("lock", &glyph_set::LOCK),
     ("desktop", &glyph_set::DESKTOP),
     ("apps", &glyph_set::APPS),
-    ("snip", &glyph_set::SNIP),
+    ("snip", &glyph_set::CAPTURE),
     ("pin", &glyph_edit::PIN),
     ("pencil", &glyph_edit::PENCIL),
     ("person", &glyph_set::PERSON),

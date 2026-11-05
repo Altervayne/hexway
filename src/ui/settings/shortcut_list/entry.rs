@@ -48,7 +48,7 @@ pub(in crate::ui) fn row_id_of(model: &SettingsModel, index: usize) -> RowId {
         Some(HotkeyTarget::Hive(id)) => {
             model.hive_hotkeys.iter().position(|hive| hive.id == *id).map_or(own, RowId::HiveHotkey)
         }
-        Some(HotkeyTarget::Routine(_)) | None => own,
+        Some(HotkeyTarget::Routine(_) | HotkeyTarget::Snap) | None => own,
     }
 }
 
@@ -75,7 +75,9 @@ pub(super) fn spec_for(model: &SettingsModel, index: usize) -> RowSpec {
     if let Some(spec) = spec_of(id) {
         return spec;
     }
-    let editable = model.shortcuts.lines.get(index).is_some_and(|line| line.target().is_some());
+    // Hexsnap's chord is kept in its own file, which this window does not
+    // write: it is listed, not recorded.
+    let editable = model.shortcuts.lines.get(index).and_then(ShortcutLine::target).is_some_and(|target| *target != HotkeyTarget::Snap);
     let control = if editable { Control::Hotkey } else { Control::Keys };
     RowSpec { keywords: copy::SHORTCUT_ROW_KEYWORDS, ..row(id, copy::SHORTCUT_LIST, None, control) }
 }
@@ -106,6 +108,9 @@ pub(in crate::ui) fn row_words(model: &SettingsModel, id: RowId, catalog: &Catal
                 WinKey::QuickLink => copy::WIN_QUICK_LINK,
             };
             Some((catalog.text(label).to_owned(), catalog.text(copy::WIN_HELP).to_owned()))
+        }
+        LineSource::Hotkey { target: HotkeyTarget::Snap, .. } => {
+            Some((catalog.text(copy::SNAP_HOTKEY_LABEL).to_owned(), catalog.text(copy::SNAP_HOTKEY_HELP).to_owned()))
         }
         LineSource::Hotkey { target, name, .. } => {
             let help = match target {

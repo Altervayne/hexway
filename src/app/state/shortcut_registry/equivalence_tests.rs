@@ -69,6 +69,7 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
     let (start, put_back, quiet, tray) = (any(), any(), any(), any());
     let (measure_stored, pick_stored) = (any(), any());
     let (measure_read, pick_read) = (any(), any());
+    let snap = chord_of(any());
     let tray_held = noise.below(2) == 0;
     // Half the time the screen tools read what the file holds.
     let agree = noise.below(2) == 0;
@@ -90,6 +91,7 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
         pick_registered: chord_of(if agree { pick_stored } else { pick_read }),
         measure_stored,
         pick_stored,
+        snap,
         print_screen: noise.below(2) == 0,
         print_screen_owner: owner(noise.below(2)),
         hives,
@@ -99,8 +101,8 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
 
 /// Start at its default, every other kind bound, Print Screen's switch on
 /// and the key free, three hives and two routines, one of which cannot run;
-/// Quiet, a hive and the unusable routine share one chord, and Pick shares
-/// Start's.
+/// Quiet, a hive and the unusable routine share one chord, Pick shares
+/// Start's, and Hexsnap shares the evening routine's.
 fn fixture(tray_held: bool) -> ShortcutSources<'static> {
     let shared = HotkeySetting::Chord(chord(b'Q'));
     ShortcutSources {
@@ -113,6 +115,7 @@ fn fixture(tray_held: bool) -> ShortcutSources<'static> {
         pick_registered: Some(HotkeyChord::DEFAULT),
         measure_stored: HotkeySetting::Chord(chord(b'M')),
         pick_stored: HotkeySetting::DEFAULT,
+        snap: Some(chord(b'E')),
         print_screen: true,
         print_screen_owner: PrintScreenOwner::Free,
         hives: vec![("work", HotkeySetting::Chord(chord(b'W'))), ("music", shared), ("mail", HotkeySetting::Off)],
@@ -166,6 +169,7 @@ fn the_fixture_registers_in_order_behind_both_gates() {
         (HotkeyUse::Tray, chord(b'T')),
         (HotkeyUse::Measure, chord(b'M')),
         (HotkeyUse::Pick, HotkeyChord::DEFAULT),
+        (HotkeyUse::Snap, chord(b'E')),
         (HotkeyUse::Hive("work".to_owned()), chord(b'W')),
         (HotkeyUse::Hive("music".to_owned()), shared),
         (HotkeyUse::Routine("evening".to_owned()), chord(b'E')),
@@ -210,6 +214,7 @@ fn every_mix_of_hexways_own_chords_and_both_gates_agrees_with_the_old_lookups() 
             pick_registered: chord_of(digit(1)),
             measure_stored: tools,
             pick_stored: digit(2),
+            snap: chord_of(digit(3)),
             print_screen: flags & 4 == 0,
             print_screen_owner: owner(flags & 8),
             hives: vec![("work", digit(4))],
@@ -261,6 +266,7 @@ fn a_hotkey_heard_while_recording_is_for_the_row_the_old_dispatch_named() {
         HotkeyUse::Tray,
         HotkeyUse::Measure,
         HotkeyUse::Pick,
+        HotkeyUse::Snap,
         HotkeyUse::Hive("work".to_owned()),
         HotkeyUse::Routine("morning".to_owned()),
     ];

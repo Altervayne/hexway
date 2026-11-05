@@ -13,7 +13,8 @@ use super::overlay::OverlayInstance;
 use super::session_host::{Session, Waiting};
 use crate::platform::{EscapeHotkey, GrabFailure, ImagePixels, cursor_position};
 use crate::screen_tools::{
-    Frame, FrameSet, Loupe, PickTool, SessionInput, SessionState, SpanTool, VirtualPoint, drag_threshold,
+    Frame, FrameSet, Loupe, PickTool, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool, VirtualPoint,
+    drag_threshold,
 };
 
 /// The device key of one screen's frame in one session.
@@ -26,7 +27,8 @@ impl AppState {
     /// and give the one under the pointer the keyboard. With the render
     /// device lost nothing could draw: the trigger is given up.
     pub(super) fn open_session(&mut self, waiting: Waiting, grabbed: Vec<Result<ImagePixels, GrabFailure>>) {
-        let Waiting { ticket, monitors, return_to, held_at_open, kind } = waiting;
+        let opening = waiting.snap_opening(&self.screen_tool.snap);
+        let Waiting { ticket, monitors, return_to, held_at_open, kind, windows, fullscreen, .. } = waiting;
         let serial = ticket.serial;
         if self.render_device_lost {
             eprintln!("hexway: the render device is lost, so the screen tool stays closed");
@@ -52,6 +54,9 @@ impl AppState {
             }
         }
         let frames = FrameSet::new(frames);
+        if let Some(screen) = fullscreen {
+            return self.take_fullscreen(&frames, (screen, &monitors), return_to);
+        }
         let mut overlays: Vec<OverlayInstance> = Vec::with_capacity(monitors.len());
         for (index, (monitor, frame)) in monitors.iter().zip(frames.frames()).enumerate() {
             match OverlayInstance::new(&self.render_device, monitor, frame_key(serial, index), frame.pixels()) {
@@ -70,7 +75,16 @@ impl AppState {
         let (tool, loupe_on) = match kind {
             ToolKind::Span => (ActiveTool::Span(SpanTool::new(ruler.mode, ruler.unit, ruler.snapping)), false),
             ToolKind::Pick => (ActiveTool::Pick(PickTool::new(picker.sample_size)), true),
+            ToolKind::Snap => {
+                let start = &self.screen_tool.snap;
+                let (kind, mode, delay) = opening;
+                // Text and Video cannot be taken: no recognition or recording
+                // flow is built in.
+                let offer = SnapOffer { screens: frames.frames().len(), text: false, video: false };
+                (ActiveTool::Snap(SnapTool::new(kind, mode, offer, delay)), start.loupe)
+            }
         };
+        let (windows, titles) = windows;
         self.screen_tool.session = Some(Session {
             state: SessionState::new(held_at_open, drag_threshold(overlays[bar_on].dpi)),
             tool,
@@ -87,6 +101,8 @@ impl AppState {
             hdr_screens: None,
             kept: None,
             copied: None,
+            windows,
+            titles,
         });
         if let Some(point) = pointer {
             self.feed_session(SessionInput::Moved { point, buttons_held: held_at_open });

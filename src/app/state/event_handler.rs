@@ -35,7 +35,7 @@ impl WindowEventHandler for AppState {
             self.redraw_run_chip();
             return;
         }
-        if self.redraw_notice(window) || self.redraw_overlay(window) {
+        if self.redraw_notice(window) || self.redraw_screen_tool(window) {
             return;
         }
         if window == self.flyout.handle || window == self.flyout.submenu.handle() {
@@ -119,8 +119,8 @@ impl WindowEventHandler for AppState {
             self.on_status_mouse_input(event);
         } else if self.is_settings_window(window) {
             self.on_settings_mouse_input(window, event);
-        } else if self.screen_tool.owns(window) {
-            self.on_overlay_mouse(window, event);
+        } else if self.screen_tool.hears(window) {
+            self.on_screen_tool_mouse(window, event);
         } else {
             self.on_notice_mouse(window, event);
         }

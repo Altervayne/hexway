@@ -14,10 +14,14 @@ use super::pick_input::KeptPick;
 use crate::error::Error;
 use crate::platform::{
     ImagePixels, Monitor, PhysicalPoint, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_overlay_window,
+    modifiers_held,
 };
 use crate::render::{LogicalPoint, RenderContext, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::screen_tools::{Phase, VirtualPoint, VirtualRect};
-use crate::ui::{BarPhase, BarState, LoupeShown, PickPainter, PickScreen, SpanPainter, SpanScreen, colour_text};
+use crate::ui::{
+    BarPhase, BarState, CapturePainter, CaptureScreen, LoupeShown, PickPainter, PickScreen, SpanPainter, SpanScreen,
+    colour_text,
+};
 
 /// An overlay over one whole screen.
 pub(super) struct OverlayInstance {
@@ -102,6 +106,7 @@ impl AppState {
             (false, false) => BarPhase::Shown,
         };
         let (frame_lit, ring_lit) = (session.cues.frame_lit(now), session.cues.ring_lit(now));
+        let screens: Vec<VirtualRect> = session.overlays.iter().map(OverlayInstance::screen).collect();
         let Some(instance) = session.overlays.get_mut(index) else {
             return;
         };
@@ -135,6 +140,18 @@ impl AppState {
                 let mut painter = PickPainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }
+            ActiveTool::Snap(tool) => {
+                let centre = session.pointer.filter(|at| loupe.shown() && bounds.contains(*at));
+                let shown = centre.map(|centre| {
+                    let sampled = VirtualRect { left: centre.x, top: centre.y, right: centre.x + 1, bottom: centre.y + 1 };
+                    LoupeShown { centre, sampled, zoom: loupe.zoom(), colour: None, pulse: false, avoid: None }
+                });
+                let control = modifiers_held().control;
+                let (screens, titles) = (&screens, session.titles.as_slice());
+                let screen = CaptureScreen { bounds, screens, tool, titles, loupe_on: loupe.shown(), loupe: shown, work_area, phase, control };
+                let mut painter = CapturePainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
+                instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
+            }
         };
         if let Err(error) = drawn {
             self.note_render_failure("an overlay's frame failed", &error);
@@ -144,7 +161,7 @@ impl AppState {
     /// The system asked `window` to draw: whether it is an overlay, drawn
     /// again unless its screen's scale changed under it, which ends the
     /// session.
-    pub(in crate::app::state) fn redraw_overlay(&mut self, window: WindowHandle) -> bool {
+    pub(super) fn redraw_overlay(&mut self, window: WindowHandle) -> bool {
         let Some(index) = self.overlay_index(window) else {
             return false;
         };
@@ -198,6 +215,7 @@ impl AppState {
     /// A rebuilt render device holds no frame: each goes on it again from
     /// the session's own copy, and every overlay draws again.
     pub(in crate::app::state) fn restore_screen_tool_frames(&mut self) {
+        self.restore_snap_chip_thumbnail();
         let Some(session) = self.screen_tool.session.as_ref() else {
             return;
         };

@@ -1,7 +1,8 @@
 //! The global table's rows against the hotkeys' targets: each target has one
 //! row, each row but Print Screen's switch has a target, the entries come
-//! out in the table's order with the switch after Pick and before the hives,
-//! and each row names the file its chord or its switch is committed to.
+//! out in the table's order with the switch after Hexsnap's chord and before
+//! the hives, and each row names the file its chord or its switch is
+//! committed to; Hexsnap's file is committed to by no row here.
 
 // -- Crate Imports --
 use crate::app::state::hexpick_files::{SettingsFile, file_of};
@@ -18,12 +19,13 @@ fn row_of(target: &HotkeyTarget) -> GlobalShortcut {
         HotkeyTarget::Tray => GlobalShortcut::Tray,
         HotkeyTarget::Measure => GlobalShortcut::Measure,
         HotkeyTarget::Pick => GlobalShortcut::Pick,
+        HotkeyTarget::Snap => GlobalShortcut::Capture,
         HotkeyTarget::Hive(_) => GlobalShortcut::Hive,
         HotkeyTarget::Routine(_) => GlobalShortcut::Routine,
     }
 }
 
-fn every_target() -> [HotkeyTarget; 8] {
+fn every_target() -> [HotkeyTarget; 9] {
     [
         HotkeyTarget::Start,
         HotkeyTarget::PutBack,
@@ -31,17 +33,18 @@ fn every_target() -> [HotkeyTarget; 8] {
         HotkeyTarget::Tray,
         HotkeyTarget::Measure,
         HotkeyTarget::Pick,
+        HotkeyTarget::Snap,
         HotkeyTarget::Hive("work".to_owned()),
         HotkeyTarget::Routine("morning".to_owned()),
     ]
 }
 
 /// The table's rows: the targets' in their order, and Print Screen's switch
-/// right after Pick.
+/// right after Hexsnap's chord.
 fn every_row() -> Vec<GlobalShortcut> {
     let mut rows: Vec<GlobalShortcut> = every_target().iter().map(row_of).collect();
-    let pick = rows.iter().position(|row| *row == GlobalShortcut::Pick).expect("Pick has a row");
-    rows.insert(pick + 1, GlobalShortcut::Snap);
+    let capture = rows.iter().position(|row| *row == GlobalShortcut::Capture).expect("Hexsnap has a row");
+    rows.insert(capture + 1, GlobalShortcut::Snap);
     rows
 }
 
@@ -61,7 +64,7 @@ fn every_hotkey_target_has_one_global_row_and_every_row_but_the_switch_a_target(
         }
     }
     let rows: Vec<GlobalShortcut> = GLOBALS.iter().map(|row| row.shortcut).collect();
-    assert_eq!(every_row(), rows, "the entries come out in the table's order, the switch after Pick");
+    assert_eq!(every_row(), rows, "the entries come out in the table's order, the switch after Hexsnap's chord");
 }
 
 #[test]
@@ -72,9 +75,9 @@ fn each_global_rows_file_is_the_one_its_chord_is_committed_to() {
             panic!("{} is rebindable", row.def.id);
         };
         let file = match rebindable.file {
-            KeyFile::Hexway => SettingsFile::Hexway,
-            KeyFile::Hexpick => SettingsFile::Hexpick,
-            KeyFile::Hexsnap => panic!("{}: no chord row is kept in Hexsnap's file", row.def.id),
+            KeyFile::Hexway => Some(SettingsFile::Hexway),
+            KeyFile::Hexpick => Some(SettingsFile::Hexpick),
+            KeyFile::Hexsnap => None,
         };
         assert_eq!(file, file_of(&target), "{}", row.def.id);
     }

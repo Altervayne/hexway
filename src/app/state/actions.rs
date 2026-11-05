@@ -4,6 +4,7 @@
 // -- Crate Imports --
 use super::AppState;
 use crate::app::power_command::{PowerRun, dispatched_power, power_args};
+use crate::config::{SnipOpens, hexsnap_settings_paths, read_hexsnap_settings};
 use crate::platform::{LaunchRequest, LaunchWindow, SystemPanel, fast_startup_on, open_system_panel};
 use super::settings_lifecycle::SettingsOpening;
 use super::start_close::StartClose;
@@ -74,7 +75,10 @@ impl AppState {
             QuickAction::ShowDesktop => {
                 self.request_launch("Show desktop", LaunchRequest::open(SHOW_DESKTOP_TARGET));
             }
-            QuickAction::Snip => self.request_launch("Snip", LaunchRequest::open("ms-screenclip:")),
+            QuickAction::Snip => match read_hexsnap_settings(hexsnap_settings_paths().as_ref(), false).capture.snip_opens {
+                SnipOpens::Hexsnap => self.toggle_snap(),
+                SnipOpens::Windows => self.request_launch("Snip", LaunchRequest::open("ms-screenclip:")),
+            },
             QuickAction::Measure => self.toggle_measure(),
             QuickAction::PickColour => self.toggle_pick(),
             QuickAction::ColourHistory => self.open_colour_history(),

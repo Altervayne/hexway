@@ -1,11 +1,13 @@
 //! What becomes of a capture once it is cut: the snap output worker encodes
 //! it as a PNG, saves that to the Screenshots folder or the person's chosen
-//! one, and scales thumbnails. It runs in the multithreaded apartment, off
-//! the UI thread, and queues each outcome for it; the signal is a pending
-//! event, so an answer is never dropped. An outcome names the session it
-//! answers by serial, so one for a closed session is dropped by the caller.
-//! The PNG comes back with the outcome so the UI thread can put the same
-//! bytes on the clipboard, saved or not.
+//! one, and scales thumbnails, each its own job so the clipboard never waits
+//! for a save; it also writes the kind, mode and loupe a session left to
+//! Hexsnap's state. It runs in the multithreaded apartment,
+//! off the UI thread, and queues each outcome for it; the signal is a
+//! pending event, so an answer is never dropped. An outcome names the
+//! capture it answers by serial, so one for a capture already replaced is
+//! dropped by the caller. The PNG comes back with the outcome so the UI
+//! thread can put the same bytes on the clipboard, saved or not.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -14,6 +16,7 @@ use std::time::SystemTime;
 // -- Crate Imports --
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
+use crate::config::{StateChange, hexsnap_state_path, save_snap_state};
 use crate::locale::{Catalog, TextKey};
 use super::snap_save::{SaveFailure, save_file};
 use crate::platform::{
@@ -28,7 +31,6 @@ const RECORDINGS_FOLDER: TextKey = TextKey::new("snap_file.recordings_folder");
 
 /// Where a still is saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is saved yet"))]
 pub(super) enum SaveTo {
     /// The Screenshots folder, which the platform makes when it is missing.
     Screenshots,
@@ -36,17 +38,20 @@ pub(super) enum SaveTo {
     Chosen(PathBuf),
 }
 
-/// One job for the worker.
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is saved yet"))]
+/// One job for the worker. A capture is encoded first and saved as its own
+/// job, so the clipboard never waits for a slow folder.
 pub(super) enum SnapWork {
-    /// Encode the image; and save it when `save_to` names a place.
-    Save { image: ImagePixels, save_to: Option<SaveTo>, stem: String },
+    /// Encode the image as a PNG.
+    Encode(ImagePixels),
+    /// Save an encoded PNG to `save_to` under `stem`.
+    Save { png: Vec<u8>, save_to: SaveTo, stem: String },
     /// Scale the image to `width` by `height`.
     Thumbnail { image: ImagePixels, width: u32, height: u32 },
+    /// Write one change to Hexsnap's state.
+    State(StateChange),
 }
 
-/// A job and the session that asked for it.
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is saved yet"))]
+/// A job and the capture that asked for it.
 pub(super) struct SnapRequest {
     pub(super) serial: u64,
     pub(super) work: SnapWork,
@@ -54,32 +59,31 @@ pub(super) struct SnapRequest {
 
 /// What a job came to.
 #[derive(Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is saved yet"))]
 pub(super) enum SnapResult {
-    /// The PNG, and how saving it went when it was asked for.
-    Encoded { png: Vec<u8>, saved: Option<Result<PathBuf, SaveFailure>> },
-    /// The image could not be encoded.
-    NotEncoded,
+    /// The PNG; `None` when the image could not be encoded.
+    Encoded(Option<Vec<u8>>),
+    /// Where the PNG was saved, or why not.
+    Saved(Result<PathBuf, SaveFailure>),
     /// The scaled image, when it could be made.
     Thumbnail(Option<ImagePixels>),
+    /// The state was written, or why not; with nowhere to write it, that was
+    /// said and nothing was tried.
+    State(Result<(), String>),
 }
 
 /// The answer to one request.
 #[derive(Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is saved yet"))]
 pub(super) struct SnapOutcome {
     pub(super) serial: u64,
     pub(super) result: SnapResult,
 }
 
 /// The running worker and what it queued.
-#[expect(dead_code, reason = "the worker needs a window to wake, which no test has")]
 pub(super) struct SnapOutput {
     worker: RequestWorker<SnapRequest>,
     outcomes: OutcomeQueue<SnapOutcome>,
 }
 
-#[expect(dead_code, reason = "the worker needs a window to wake, which no test has")]
 impl SnapOutput {
     /// Start the worker; each answer wakes the UI thread through `poster`.
     pub(super) fn spawn(poster: WorkerPoster) -> Result<SnapOutput, WorkerSpawnError> {
@@ -111,17 +115,22 @@ impl SnapOutput {
 
 fn serve(request: SnapRequest) -> SnapOutcome {
     let result = match request.work {
-        SnapWork::Save { image, save_to, stem } => match encode_image(&image) {
-            Ok(png) => {
-                let saved = save_to.map(|place| save_png(place, &stem, &png));
-                SnapResult::Encoded { png, saved }
-            }
+        SnapWork::Encode(image) => SnapResult::Encoded(match encode_image(&image) {
+            Ok(png) => Some(png),
             Err(error) => {
                 eprintln!("hexway: a capture could not be encoded as a PNG ({error:?})");
-                SnapResult::NotEncoded
+                None
+            }
+        }),
+        SnapWork::Save { png, save_to, stem } => SnapResult::Saved(save_png(save_to, &stem, &png)),
+        SnapWork::Thumbnail { image, width, height } => SnapResult::Thumbnail(scale_image(&image, width, height).ok()),
+        SnapWork::State(change) => match hexsnap_state_path() {
+            Some(path) => SnapResult::State(save_snap_state(&path, change).map(|_| ()).map_err(|refused| refused.to_string())),
+            None => {
+                eprintln!("hexway: %LOCALAPPDATA% is unset; Hexsnap's last kind, mode and loupe are not kept");
+                SnapResult::State(Ok(()))
             }
         },
-        SnapWork::Thumbnail { image, width, height } => SnapResult::Thumbnail(scale_image(&image, width, height).ok()),
     };
     SnapOutcome { serial: request.serial, result }
 }
@@ -140,14 +149,12 @@ fn save_png(place: SaveTo, stem: &str, png: &[u8]) -> Result<PathBuf, SaveFailur
 // ##########
 
 /// The local time as a file name stamp.
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is named yet"))]
 pub(super) fn stamp_of(time: &LocalTime) -> StampTime {
     StampTime { year: time.year, month: time.month, day: time.day, hour: time.hour, minute: time.minute, second: time.second }
 }
 
 /// The stem a file of `kind` made now is saved under, in the catalog's
 /// language.
-#[cfg_attr(not(test), expect(dead_code, reason = "no capture is named yet"))]
 pub(super) fn stem_now(catalog: &Catalog, kind: FileKind) -> String {
     let word = match kind {
         FileKind::Still => SCREENSHOT_WORD,
@@ -179,19 +186,16 @@ mod tests {
     }
 
     #[test]
-    fn a_save_request_encodes_the_image_and_saves_it_where_it_was_told() {
+    fn an_encode_request_returns_the_png_and_a_save_request_saves_it_where_it_was_told() {
         let _apartment = ComApartment::enter_multithreaded();
         let scratch = ScratchDirectory::new("snap_output_save");
-        let work = SnapWork::Save {
-            image: image(5, 4),
-            save_to: Some(SaveTo::Chosen(scratch.path.clone())),
-            stem: "Screenshot 2026-11-04 145203".to_owned(),
-        };
-        let outcome = serve(SnapRequest { serial: 9, work });
+        let outcome = serve(SnapRequest { serial: 9, work: SnapWork::Encode(image(5, 4)) });
         assert_eq!(outcome.serial, 9);
-        let SnapResult::Encoded { png, saved } = outcome.result else { panic!("not encoded") };
+        let SnapResult::Encoded(Some(png)) = outcome.result else { panic!("not encoded") };
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
-        let path = saved.expect("asked to save").expect("saved");
+        let stem = "Screenshot 2026-11-04 145203".to_owned();
+        let work = SnapWork::Save { png: png.clone(), save_to: SaveTo::Chosen(scratch.path.clone()), stem };
+        let SnapResult::Saved(Ok(path)) = serve(SnapRequest { serial: 9, work }).result else { panic!("not saved") };
         assert_eq!(path, scratch.path.join("Screenshot 2026-11-04 145203.png"));
         assert_eq!(std::fs::read(path).unwrap(), png);
     }
@@ -203,25 +207,10 @@ mod tests {
     }
 
     #[test]
-    fn a_request_to_copy_only_saves_nothing() {
-        let _apartment = ComApartment::enter_multithreaded();
-        let work = SnapWork::Save { image: image(2, 2), save_to: None, stem: "unused".to_owned() };
-        let outcome = serve(SnapRequest { serial: 1, work });
-        assert!(matches!(outcome.result, SnapResult::Encoded { saved: None, .. }));
-    }
-
-    #[test]
-    fn a_missing_chosen_folder_is_reported_and_the_png_is_still_returned() {
-        let _apartment = ComApartment::enter_multithreaded();
+    fn a_missing_chosen_folder_is_reported_and_never_made() {
         let scratch = ScratchDirectory::new("snap_output_missing");
-        let work = SnapWork::Save {
-            image: image(2, 2),
-            save_to: Some(SaveTo::Chosen(scratch.path.join("missing"))),
-            stem: "x".to_owned(),
-        };
-        let SnapResult::Encoded { png, saved } = serve(SnapRequest { serial: 1, work }).result else { panic!("not encoded") };
-        assert!(!png.is_empty());
-        assert!(matches!(saved, Some(Err(_))));
+        let work = SnapWork::Save { png: vec![1, 2, 3], save_to: SaveTo::Chosen(scratch.path.join("missing")), stem: "x".to_owned() };
+        assert!(matches!(serve(SnapRequest { serial: 1, work }).result, SnapResult::Saved(Err(_))));
         assert!(!scratch.path.join("missing").exists());
     }
 

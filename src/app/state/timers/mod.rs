@@ -136,6 +136,9 @@ pub(super) const OVERLAY_CUE_TIMER: TimerId = TimerId(53);
 /// window, and the time between steps.
 pub(super) const COPIED_FLASH_TIMER: TimerId = TimerId(54);
 pub(super) const COPIED_FLASH_STEP: Duration = Duration::from_millis(60);
+/// The one-shot wake of Hexsnap's chip: a delay's next second, or the end of
+/// the chip's stay.
+pub(super) const SNAP_CHIP_TIMER: TimerId = TimerId(55);
 
 // #################
 // # Timer routing #
@@ -226,6 +229,8 @@ pub(super) enum TimerTick {
     OverlayCue,
     /// A step of a copied row's flash in the colour history window.
     CopiedFlash,
+    /// Hexsnap's chip: a delay's second, or its stay ended.
+    SnapChip,
     /// A timer of the hover card's or the tray's own surfaces.
     Surface(surface_timers::SurfaceTick),
     /// No timer of ours: an unknown id or a tick on another window; ignored.
@@ -280,6 +285,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         OVERLAY_TIP_TIMER => TimerTick::OverlayTip,
         OVERLAY_CUE_TIMER => TimerTick::OverlayCue,
         COPIED_FLASH_TIMER => TimerTick::CopiedFlash,
+        SNAP_CHIP_TIMER => TimerTick::SnapChip,
         other => surface_timers::surface_tick(other).map_or(TimerTick::Unrecognized, TimerTick::Surface),
     }
 }

@@ -31,6 +31,9 @@ pub(in crate::app::state) struct ShortcutSources<'state> {
     /// being recorded is checked against.
     pub(in crate::app::state) measure_stored: HotkeySetting,
     pub(in crate::app::state) pick_stored: HotkeySetting,
+    /// Hexsnap's chord as Hexway last read Hexsnap's file: what registers,
+    /// and what a chord being recorded is checked against.
+    pub(in crate::app::state) snap: Option<HotkeyChord>,
     /// Hexsnap's Print Screen switch, and who Windows' option gives the key.
     pub(in crate::app::state) print_screen: bool,
     pub(in crate::app::state) print_screen_owner: PrintScreenOwner,
@@ -47,6 +50,7 @@ pub(in crate::app::state) struct LiveFacts {
     pub(in crate::app::state) tray_held: bool,
     pub(in crate::app::state) measure: Option<HotkeyChord>,
     pub(in crate::app::state) pick: Option<HotkeyChord>,
+    pub(in crate::app::state) snap: Option<HotkeyChord>,
     pub(in crate::app::state) print_screen: bool,
     pub(in crate::app::state) print_screen_owner: PrintScreenOwner,
 }
@@ -70,6 +74,7 @@ impl<'state> ShortcutSources<'state> {
             pick_registered: live.pick,
             measure_stored: hexpick.ruler.hotkey,
             pick_stored: hexpick.picker.hotkey,
+            snap: live.snap,
             print_screen: live.print_screen,
             print_screen_owner: live.print_screen_owner,
             hives: store.hives().iter().map(|hive| (hive.id.as_str(), hive.hotkey)).collect(),
@@ -121,6 +126,10 @@ pub(in crate::app::state) fn entries(sources: &ShortcutSources) -> Vec<ShortcutE
                 entries.push(tool(HotkeyTarget::Measure, sources.measure_stored, sources.measure_registered));
             }
             GlobalShortcut::Pick => entries.push(tool(HotkeyTarget::Pick, sources.pick_stored, sources.pick_registered)),
+            GlobalShortcut::Capture => {
+                let stored = sources.snap.map_or(HotkeySetting::Off, HotkeySetting::Chord);
+                entries.push(tool(HotkeyTarget::Snap, stored, sources.snap));
+            }
             // Print Screen alone is no chord: it neither holds nor takes one.
             GlobalShortcut::Snap => {}
             GlobalShortcut::Hive => entries.extend(
@@ -147,6 +156,7 @@ pub(in crate::app::state) fn usage_of(target: HotkeyTarget) -> Option<HotkeyUse>
         HotkeyTarget::Tray => Some(HotkeyUse::Tray),
         HotkeyTarget::Measure => Some(HotkeyUse::Measure),
         HotkeyTarget::Pick => Some(HotkeyUse::Pick),
+        HotkeyTarget::Snap => Some(HotkeyUse::Snap),
         HotkeyTarget::Hive(id) => Some(HotkeyUse::Hive(id)),
         HotkeyTarget::Routine(id) => Some(HotkeyUse::Routine(id)),
     }
@@ -160,6 +170,7 @@ pub(in crate::app::state) fn target_of(usage: &HotkeyUse) -> HotkeyTarget {
         HotkeyUse::Tray => HotkeyTarget::Tray,
         HotkeyUse::Measure => HotkeyTarget::Measure,
         HotkeyUse::Pick => HotkeyTarget::Pick,
+        HotkeyUse::Snap => HotkeyTarget::Snap,
         HotkeyUse::Hive(id) => HotkeyTarget::Hive(id.clone()),
         HotkeyUse::Routine(id) => HotkeyTarget::Routine(id.clone()),
     }

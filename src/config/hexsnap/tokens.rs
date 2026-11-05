@@ -67,14 +67,12 @@ impl SnipOpens {
 }
 
 impl CaptureKind {
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing saves the last kind from the app yet"))]
     pub fn token(self) -> &'static str {
         token_of(&CAPTURE_KINDS, &self)
     }
 }
 
 impl CaptureMode {
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing saves the last mode from the app yet"))]
     pub fn token(self) -> &'static str {
         token_of(&CAPTURE_MODES, &self)
     }

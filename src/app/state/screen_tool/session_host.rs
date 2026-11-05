@@ -20,11 +20,17 @@ use super::capture::{CaptureWorker, GRAB_DEADLINE, GrabRequest, GrabTicket};
 use super::cues::Cues;
 use super::overlay::OverlayInstance;
 use super::pick_input::KeptPick;
+use super::before_grab::{OverFullscreen, over_fullscreen};
+use super::snap_cut::hit_windows_now;
+use super::snap_delay::Reopen;
+use super::snap_start::SnapStart;
 use crate::platform::{
-    EscapeHotkey, ForeignWindow, ImagePixels, Monitor, enumerate_monitors, flush_composition, mouse_button_held,
-    return_focus,
+    EscapeHotkey, ForeignWindow, ImagePixels, Monitor, ScreenRectangle, active_monitor, enumerate_monitors,
+    exclusive_fullscreen_now, flush_composition, mouse_button_held, return_focus,
 };
-use crate::screen_tools::{CloseReason, FrameSet, Loupe, SessionInput, SessionState, VirtualPoint, VirtualRect};
+use crate::screen_tools::{
+    CloseReason, FrameSet, HitWindow, Loupe, SessionInput, SessionState, VirtualPoint, VirtualRect,
+};
 use crate::ui::copy::{Phrase, SCREENS_CHANGED, SPAN_COPIED};
 
 /// How long a screen tool's line stays on the run chip.
@@ -38,6 +44,14 @@ pub(super) struct Waiting {
     pub(super) return_to: Option<ForeignWindow>,
     pub(super) held_at_open: bool,
     pub(super) kind: ToolKind,
+    /// Hexsnap's: the windows at the freeze, top first, with their titles.
+    pub(super) windows: (Vec<HitWindow>, Vec<String>),
+    /// Hexsnap's: the screen an exclusive fullscreen app is on, taken whole
+    /// with no overlay.
+    pub(super) fullscreen: Option<ScreenRectangle>,
+    /// Hexsnap's: the kind, mode and delay a delay's grab reopens in, kept
+    /// with the grab until its session opens.
+    pub(super) reopen: Option<Reopen>,
 }
 
 /// A session on screen. Field order is drop order: the overlays go before
@@ -71,12 +85,21 @@ pub(super) struct Session {
     pub(super) kept: Option<KeptPick>,
     /// The measurement copied, said on the run chip when the session ends.
     pub(super) copied: Option<String>,
+    /// Hexsnap's windows at the freeze, top first, and their titles.
+    pub(super) windows: Vec<HitWindow>,
+    pub(super) titles: Vec<String>,
 }
 
 impl Waiting {
     /// The grab is dropped before any overlay showed.
     pub(super) fn give_focus_back(self) {
         self.return_to.into_iter().for_each(return_focus);
+    }
+
+    /// The kind, mode and delay Hexsnap opens in: what a delay's grab carries,
+    /// else what `start` says.
+    pub(super) fn snap_opening(&self, start: &SnapStart) -> Reopen {
+        self.reopen.unwrap_or((start.kind, start.mode, 0))
     }
 }
 
@@ -92,15 +115,21 @@ impl AppState {
     }
 
     /// Open the tool `kind`, or close it while it is open or on its way.
-    fn toggle_tool(&mut self, kind: ToolKind) {
+    pub(super) fn toggle_tool(&mut self, kind: ToolKind) {
         if let Some(open) = self.screen_tool.session.as_ref().map(|session| session.tool.kind()) {
             let input = if open == kind { SessionInput::OwnHotkey } else { SessionInput::OtherToolHotkey };
             return self.feed_session(input);
         }
-        if self.drop_waiting_grab() || self.trigger_refused() {
+        let snap = kind == ToolKind::Snap;
+        if self.drop_waiting_grab() || self.trigger_refused(snap) {
             return;
         }
-        self.read_tool_settings();
+        let whole = over_fullscreen(exclusive_fullscreen_now(), snap) == OverFullscreen::TakeWhole;
+        let fullscreen = whole.then(active_monitor).flatten();
+        match kind {
+            ToolKind::Snap => self.refresh_snap_start(false),
+            ToolKind::Span | ToolKind::Pick => self.read_tool_settings(),
+        }
         let return_to = match self.start.visible {
             true => self.start.return_to,
             false => self.return_window(self.press_active_now().previous),
@@ -109,6 +138,8 @@ impl AppState {
         self.hold_bars_for_screen_tool();
         // With no compositor to answer, the grab goes ahead at once.
         let _ = flush_composition();
+        let windows = if snap { hit_windows_now() } else { Default::default() };
+        let fullscreen = fullscreen.map(|monitor| monitor.bounds);
         let monitors = match enumerate_monitors() {
             Ok(monitors) if !monitors.is_empty() => monitors,
             _ => {
@@ -128,7 +159,9 @@ impl AppState {
             return self.abandon_grab(return_to);
         }
         let ticket = GrabTicket::new(serial, Instant::now());
-        self.screen_tool.waiting = Some(Waiting { ticket, monitors, return_to, held_at_open: mouse_button_held(), kind });
+        let held_at_open = mouse_button_held();
+        let reopen = if snap { self.screen_tool.snap_reopen.take() } else { None };
+        self.screen_tool.waiting = Some(Waiting { ticket, monitors, return_to, held_at_open, kind, windows, fullscreen, reopen });
         if self.host.handle().start_interval_timer(GRAB_DEADLINE_TIMER, GRAB_DEADLINE).is_err() {
             eprintln!("hexway: the wait for the frozen screens has no deadline");
         }
@@ -167,6 +200,7 @@ impl AppState {
         self.on_grab_deadline();
         self.on_hexpick_saves_finished();
         self.say_refused_history_saves();
+        self.drain_snap_outputs();
     }
 
     /// End the session for `reason`: the focus goes back first unless
@@ -188,10 +222,20 @@ impl AppState {
             self.render_device.release_frame(overlay.frame_key);
         }
         let (kept, copied) = (session.kept.take(), session.copied.take());
+        let snap = match &session.tool {
+            ActiveTool::Snap(tool) => Some(((tool.kind(), tool.mode(), session.loupe.shown()), session.overlays.get(session.bar_on))),
+            _ => None,
+        }
+        .map(|(last, overlay)| (last, overlay.map(|overlay| overlay.bounds)));
         drop(session);
         self.stop_overlay_cues();
         self.release_screen_tool_holds();
-        if let Some(text) = copied {
+        if let Some((last, screen)) = snap {
+            self.keep_snap_state(last);
+            if reason == CloseReason::ScreensChanged {
+                self.say_snap_screens_changed(screen);
+            }
+        } else if let Some(text) = copied {
             self.say_screen_tool_line(Phrase::new(SPAN_COPIED).with("value", text));
         } else if let Some(kept) = kept {
             self.say_kept_pick(kept);
@@ -219,5 +263,33 @@ impl AppState {
     pub(super) fn say_colour_line(&mut self, line: Phrase, swatch: (u8, u8, u8), note: Option<Phrase>) {
         self.runs.runner.note_colour_line((line, swatch, note), LINE_SHOWN_FOR, Instant::now());
         self.after_runner_input(Vec::new());
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::Waiting;
+    use crate::app::state::screen_tool::active_tool::ToolKind;
+    use crate::app::state::screen_tool::capture::GrabTicket;
+    use crate::app::state::screen_tool::snap_start::SnapStart;
+    use crate::screen_tools::{SnapKind, SnapMode};
+    use std::time::Instant;
+
+    fn waiting(reopen: Option<(SnapKind, SnapMode, u8)>) -> Waiting {
+        let ticket = GrabTicket::new(1, Instant::now());
+        let (monitors, windows) = (Vec::new(), Default::default());
+        Waiting { ticket, monitors, return_to: None, held_at_open: false, kind: ToolKind::Snap, windows, fullscreen: None, reopen }
+    }
+
+    #[test]
+    fn a_delay_s_grab_carries_its_kind_mode_and_delay_to_the_session_it_opens() {
+        let start = SnapStart { kind: SnapKind::Photo, mode: SnapMode::Region, loupe: false, hotkey: None, save: true, folder: None };
+        let carried = waiting(Some((SnapKind::Photo, SnapMode::Window, 3)));
+        assert_eq!(carried.snap_opening(&start), (SnapKind::Photo, SnapMode::Window, 3), "the bar shows 3 s");
+        assert_eq!(waiting(None).snap_opening(&start), (SnapKind::Photo, SnapMode::Region, 0), "a plain trigger");
     }
 }

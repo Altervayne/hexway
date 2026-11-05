@@ -97,6 +97,7 @@ pub(in crate::app::state) fn shortcut_lines(
             ToolScope::Span => vec![ListGroup::Hexspan],
             ToolScope::Pick => vec![ListGroup::Hexpick],
             ToolScope::Both => vec![ListGroup::Hexspan, ListGroup::Hexpick],
+            ToolScope::Snap => vec![ListGroup::Hexsnap],
         };
         for group in groups {
             lines.push(ShortcutLine { group, source: LineSource::Table(key.id), state: LineState::Working });
@@ -119,6 +120,7 @@ fn group_of(target: &HotkeyTarget) -> ListGroup {
         HotkeyTarget::Routine(_) => ListGroup::Routines,
         HotkeyTarget::Measure => ListGroup::Hexspan,
         HotkeyTarget::Pick => ListGroup::Hexpick,
+        HotkeyTarget::Snap => ListGroup::Hexsnap,
     }
 }
 
@@ -129,6 +131,7 @@ fn groups_of(def: &ShortcutDef) -> Vec<ListGroup> {
         Scope::Tool(ToolScope::Span) => vec![ListGroup::Hexspan],
         Scope::Tool(ToolScope::Pick) => vec![ListGroup::Hexpick],
         Scope::Tool(ToolScope::Both) => vec![ListGroup::Hexspan, ListGroup::Hexpick],
+        Scope::Tool(ToolScope::Snap) => vec![ListGroup::Hexsnap],
         Scope::Surface(Surface::Start) => vec![ListGroup::Start],
         Scope::Surface(Surface::Settings | Surface::Editor) => vec![ListGroup::Windows],
         Scope::Global => Vec::new(),

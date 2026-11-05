@@ -128,6 +128,7 @@ fn holder_name(holder: &Holder, catalog: &Catalog) -> String {
         HotkeyTarget::Tray => catalog.text(copy::HOLDER_TRAY).to_owned(),
         HotkeyTarget::Measure => catalog.text(copy::HOLDER_MEASURE).to_owned(),
         HotkeyTarget::Pick => catalog.text(copy::HOLDER_PICK).to_owned(),
+        HotkeyTarget::Snap => catalog.text(copy::HOLDER_SNAP).to_owned(),
         HotkeyTarget::Hive(_) => catalog.fill(copy::HOLDER_HIVE, [name]),
         HotkeyTarget::Routine(_) => catalog.fill(copy::HOLDER_ROUTINE, [name]),
     }

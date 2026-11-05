@@ -70,9 +70,11 @@ pub use hexpick::{
     hexpick_history_path, hexpick_settings_paths, load_hexpick_settings, load_history, read_hexpick_settings,
     save_hexpick_snapshot, save_history,
 };
-pub use hexsnap::{hexsnap_settings_paths, read_print_screen_switch};
-#[cfg(test)]
-pub use hexsnap::{HexsnapKey, HexsnapSettings};
+pub use hexsnap::{
+    CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
+    hexsnap_settings_paths, hexsnap_state_path, load_state as load_snap_state, picked_folder, read_hexsnap_settings,
+    read_print_screen_switch, save_state as save_snap_state,
+};
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
     LONGEST_HIVE_NAME, PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,

@@ -93,7 +93,6 @@ impl<Request: Send + 'static> RequestWorker<Request> {
     /// As `spawn`, with the worker in the multithreaded apartment: for work
     /// whose COM objects want it, such as the image and recognition calls of
     /// the snap output worker.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no worker needs the multithreaded apartment yet"))]
     pub fn spawn_multithreaded<Outcome: Send + 'static>(
         name: &str,
         order: ServeOrder,

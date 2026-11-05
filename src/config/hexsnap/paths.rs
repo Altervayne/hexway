@@ -24,7 +24,6 @@ pub fn hexsnap_settings_paths() -> Option<SettingsPaths> {
 }
 
 /// `%LOCALAPPDATA%\Hexsnap\state.ini`.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app reads Hexsnap's files yet"))]
 pub fn hexsnap_state_path() -> Option<PathBuf> {
     Some(product_folder("LOCALAPPDATA", HEXSNAP_FOLDER)?.join(STATE_FILE_NAME))
 }

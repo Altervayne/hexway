@@ -2,18 +2,54 @@
 //! by the overlay that has the keyboard, never registered with Windows, and
 //! the mouse gestures they answer beside them. A hint's priority orders what
 //! a narrow hint list drops first; priority 0 is never dropped: Esc, and the
-//! gesture that is the tool's main action in each mode.
+//! gesture that is the tool's main action in each mode. Hexsnap's overlay
+//! has its own entries, Esc and the arrows among them, each shown where its
+//! overlay stands.
 
 // -- Crate Imports --
 use super::def::{Binding, Combo, Hint, KeyRef, Mods, Owner, Scope, ShortcutDef, ToolScope};
 use crate::screen_tools::Mode;
+use crate::screen_tools::SnapStage;
 
 const COPY: &[Combo] = &[Combo::bare(KeyRef::Enter), Combo::with(Mods::CONTROL, KeyRef::Letter(b'C'))];
 const ZOOM: &[Combo] = &[Combo::bare(KeyRef::Plus), Combo::bare(KeyRef::Minus)];
 const PICK: &[Combo] = &[Combo::bare(KeyRef::Enter), Combo::bare(KeyRef::Space)];
+const LEVEL: &[Combo] = &[Combo::bare(KeyRef::PageUp), Combo::bare(KeyRef::PageDown)];
+/// The top row's first five keys by their place: the mode at that place.
+const PLACES: &[Combo] = &[
+    Combo::by_place(KeyRef::Digit(1)),
+    Combo::by_place(KeyRef::Digit(2)),
+    Combo::by_place(KeyRef::Digit(3)),
+    Combo::by_place(KeyRef::Digit(4)),
+    Combo::by_place(KeyRef::Digit(5)),
+];
+
+/// Where Hexsnap's overlay stands.
+const EVERY_STAGE: &[SnapStage] = &[
+    SnapStage::AimWindow,
+    SnapStage::AimElement,
+    SnapStage::AimQuiet,
+    SnapStage::Drawing,
+    SnapStage::Anchored,
+    SnapStage::WindowMode,
+    SnapStage::ScreenMode,
+    SnapStage::AllScreensMode,
+    SnapStage::TextMode,
+];
+const AIM_WITH_ELEMENTS: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement];
+const AIM_AT_WINDOW: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimQuiet];
+const AIM: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement, SnapStage::AimQuiet];
+/// Ctrl's hint: dropped early while aiming, never while drawing, where it
+/// is what the drag is about.
+const SKIP_SNAP_HINT: Option<Hint> = Some(Hint {
+    priority: 5,
+    modes: &[],
+    stages: &[SnapStage::AimWindow, SnapStage::AimQuiet, SnapStage::Drawing],
+    kept: &[SnapStage::Drawing],
+});
 
 /// Every tool key, in hint order.
-pub(crate) const TOOL_KEYS: [ShortcutDef; 13] = [
+pub(crate) const TOOL_KEYS: [ShortcutDef; 26] = [
     tool("tool.cancel", ToolScope::Both, &[Combo::bare(KeyRef::Escape)], hint(0, &[])),
     tool("span.copy", ToolScope::Span, COPY, hint(1, &[Mode::Line, Mode::Box])),
     tool("tool.move", ToolScope::Both, &[Combo::bare(KeyRef::Arrows)], hint(2, &[])),
@@ -27,6 +63,19 @@ pub(crate) const TOOL_KEYS: [ShortcutDef; 13] = [
     tool("tool.zoom", ToolScope::Both, ZOOM, None),
     tool("pick.pick", ToolScope::Pick, PICK, None),
     tool("pick.refresh", ToolScope::Pick, &[Combo::bare(KeyRef::Letter(b'R'))], hint(5, &[])),
+    snap("snap.cancel", &[Combo::bare(KeyRef::Escape)], snap_hint(0, EVERY_STAGE)),
+    snap("snap.capture", &[Combo::bare(KeyRef::Enter)], snap_hint(1, &[SnapStage::Anchored])),
+    snap("snap.move", &[Combo::bare(KeyRef::Arrows)], snap_hint(2, &[SnapStage::Anchored])),
+    snap("snap.move_far", &[Combo::with(Mods::SHIFT, KeyRef::Arrows)], snap_hint(4, &[SnapStage::Anchored])),
+    snap("snap.next_mode", &[Combo::bare(KeyRef::Tab)], snap_hint(3, &[SnapStage::WindowMode])),
+    snap("snap.previous_mode", &[Combo::with(Mods::SHIFT, KeyRef::Tab)], None),
+    snap("snap.mode", PLACES, None),
+    snap("snap.kind", &[Combo::bare(KeyRef::Letter(b'V'))], None),
+    snap("snap.level", LEVEL, snap_hint(4, &[SnapStage::AimElement])),
+    snap("snap.skip_snap", &[Combo::bare(KeyRef::Control)], SKIP_SNAP_HINT),
+    snap("snap.anchor", &[Combo::bare(KeyRef::Space)], snap_hint(6, &[SnapStage::Drawing])),
+    snap("snap.loupe", &[Combo::bare(KeyRef::Letter(b'L'))], None),
+    snap("snap.zoom", ZOOM, None),
 ];
 
 /// A mouse gesture a tool answers.
@@ -52,17 +101,30 @@ pub(crate) struct PointerKey {
 
 /// Every gesture, in hint order: the main action of each tool and mode first,
 /// the rest after the keys.
-pub(crate) const POINTER_KEYS: [PointerKey; 6] = [
+pub(crate) const POINTER_KEYS: [PointerKey; 14] = [
     pointer("pointer.click_copy", ToolScope::Span, (Pointer::Click, false), hint(0, &[Mode::Spacing])),
     pointer("pointer.drag", ToolScope::Span, (Pointer::Drag, false), hint(0, &[Mode::Line])),
     pointer("pointer.drag_box", ToolScope::Span, (Pointer::Drag, false), hint(0, &[Mode::Box])),
     pointer("pointer.click_pick", ToolScope::Pick, (Pointer::Click, false), hint(0, &[])),
     pointer("pointer.shift_click", ToolScope::Pick, (Pointer::Click, true), hint(6, &[])),
     pointer("pointer.wheel", ToolScope::Both, (Pointer::Wheel, false), None),
+    pointer("snap.click_window", ToolScope::Snap, (Pointer::Click, false), snap_hint(0, AIM_AT_WINDOW)),
+    pointer("snap.click_control", ToolScope::Snap, (Pointer::Click, false), snap_hint(0, &[SnapStage::AimElement])),
+    pointer("snap.click_whole_window", ToolScope::Snap, (Pointer::Click, false), snap_hint(0, &[SnapStage::WindowMode])),
+    pointer("snap.click_screen", ToolScope::Snap, (Pointer::Click, false), snap_hint(0, &[SnapStage::ScreenMode])),
+    pointer("snap.click_all_screens", ToolScope::Snap, (Pointer::Click, false), snap_hint(0, &[SnapStage::AllScreensMode])),
+    pointer("snap.drag_text", ToolScope::Snap, (Pointer::Drag, false), snap_hint(0, &[SnapStage::TextMode])),
+    pointer("snap.wheel", ToolScope::Snap, (Pointer::Wheel, false), snap_hint(3, AIM_WITH_ELEMENTS)),
+    pointer("snap.drag", ToolScope::Snap, (Pointer::Drag, false), snap_hint(0, AIM)),
 ];
 
 const fn tool(id: &'static str, scope: ToolScope, keys: &'static [Combo], hint: Option<Hint>) -> ShortcutDef {
     ShortcutDef { id, owner: Owner::Hexpick, scope: Scope::Tool(scope), keys, binding: Binding::Fixed, hint }
+}
+
+/// A key of Hexsnap's overlay.
+const fn snap(id: &'static str, keys: &'static [Combo], hint: Option<Hint>) -> ShortcutDef {
+    ShortcutDef { id, owner: Owner::Hexsnap, scope: Scope::Tool(ToolScope::Snap), keys, binding: Binding::Fixed, hint }
 }
 
 const fn pointer(id: &'static str, scope: ToolScope, (pointer, shift): (Pointer, bool), hint: Option<Hint>) -> PointerKey {
@@ -70,5 +132,10 @@ const fn pointer(id: &'static str, scope: ToolScope, (pointer, shift): (Pointer,
 }
 
 const fn hint(priority: u8, modes: &'static [Mode]) -> Option<Hint> {
-    Some(Hint { priority, modes })
+    Some(Hint { priority, modes, stages: &[], kept: &[] })
+}
+
+/// A hint of Hexsnap's, shown in `stages`.
+const fn snap_hint(priority: u8, stages: &'static [SnapStage]) -> Option<Hint> {
+    Some(Hint { priority, modes: &[], stages, kept: &[] })
 }

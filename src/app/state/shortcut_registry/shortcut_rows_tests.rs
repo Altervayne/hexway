@@ -38,6 +38,7 @@ fn sources() -> ShortcutSources<'static> {
         pick_registered: None,
         measure_stored: HotkeySetting::Off,
         pick_stored: HotkeySetting::Off,
+        snap: None,
         print_screen: false,
         print_screen_owner: PrintScreenOwner::Free,
         hives: Vec::new(),
@@ -180,19 +181,24 @@ fn every_shortcut_is_listed_once_in_the_group_of_its_owner() {
     assert_eq!(group(HotkeyTarget::Routine("ready".to_owned())), ListGroup::Routines);
     assert_eq!(group(HotkeyTarget::Measure), ListGroup::Hexspan);
     assert_eq!(group(HotkeyTarget::Pick), ListGroup::Hexpick);
+    assert_eq!(group(HotkeyTarget::Snap), ListGroup::Hexsnap);
     assert_eq!(of(&all, &HotkeyTarget::Hive("work".to_owned())).source.clone(), LineSource::Hotkey {
         target: HotkeyTarget::Hive("work".to_owned()),
         name: Some("WORK".to_owned()),
         hotkey: HotkeySetting::Off,
     });
     let hotkeys = all.iter().filter(|line| line.target().is_some()).count();
-    assert_eq!(hotkeys, 8, "six globals, a hive and a routine; Print Screen's switch is no chord");
+    assert_eq!(hotkeys, 9, "seven globals, a hive and a routine; Print Screen's switch is no chord");
     let win = all.iter().filter(|line| matches!(line.source, LineSource::Win(_))).count();
     let fixed = all.len() - hotkeys - win;
     let tool = |scope: ToolScope| TOOL_KEYS.iter().filter(|def| def.scope == Scope::Tool(scope)).count();
     let both = tool(ToolScope::Both);
     let gestures: usize = POINTER_KEYS.iter().map(|key| if key.scope == ToolScope::Both { 2 } else { 1 }).sum();
-    assert_eq!(fixed, tool(ToolScope::Span) + tool(ToolScope::Pick) + both * 2 + gestures + SURFACE_KEYS.len());
+    let per_tool = tool(ToolScope::Span) + tool(ToolScope::Pick) + tool(ToolScope::Snap);
+    assert_eq!(fixed, per_tool + both * 2 + gestures + SURFACE_KEYS.len());
+    for def in TOOL_KEYS.iter().filter(|def| def.scope == Scope::Tool(ToolScope::Snap)) {
+        table(&all, def.id, ListGroup::Hexsnap);
+    }
     for def in TOOL_KEYS.iter().filter(|def| def.scope == Scope::Tool(ToolScope::Both)) {
         table(&all, def.id, ListGroup::Hexspan);
         table(&all, def.id, ListGroup::Hexpick);

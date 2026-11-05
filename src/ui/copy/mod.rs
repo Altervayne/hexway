@@ -25,6 +25,7 @@ mod run_words;
 mod shell_words;
 mod shown_text;
 mod side_words;
+mod snap_words;
 mod status_words;
 mod start_words;
 mod tray_words;
@@ -57,6 +58,7 @@ pub use places::{PLACES, offset_hours, place_name, world_clock_name, zone_name};
 pub use run_words::{command_line, describe_run, seconds_phrase, seconds_text};
 pub use shell_words::*;
 pub use shown_text::ShownText;
+pub use snap_words::*;
 pub use status_words::*;
 pub use tray_words::*;
 pub use start_words::{

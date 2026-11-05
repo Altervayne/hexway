@@ -37,6 +37,8 @@ pub(in crate::ui) enum Key {
     Minus,
     Backspace,
     PrintScreen,
+    PageUp,
+    PageDown,
     /// The digits 1 to 9 together.
     OneToNine,
 }
@@ -75,9 +77,13 @@ impl Chord {
         Chord { control: false, alt: false, shift: false, windows: true, key }
     }
 
-    /// A fixed key's chord.
+    /// A fixed key's chord; Ctrl held alone is the modifier with no key.
     pub(in crate::ui) fn of_combo(combo: &Combo) -> Chord {
+        let Combo { mods, .. } = *combo;
         let key = match combo.key {
+            KeyRef::Control => return Chord { control: true, alt: mods.alt, shift: mods.shift, windows: false, key: None },
+            KeyRef::PageUp => Key::PageUp,
+            KeyRef::PageDown => Key::PageDown,
             KeyRef::Escape => Key::Escape,
             KeyRef::Enter => Key::Enter,
             KeyRef::Tab => Key::Tab,
@@ -94,7 +100,6 @@ impl Chord {
             KeyRef::Function(number) => Key::Function(number),
             KeyRef::PrintScreen => Key::PrintScreen,
         };
-        let Combo { mods, .. } = *combo;
         Chord { control: mods.control, alt: mods.alt, shift: mods.shift, windows: false, key: Some(key) }
     }
 
@@ -126,7 +131,9 @@ impl Key {
     }
 
     /// The keys a person can name that have a word in the catalog.
-    const NAMED: [Key; 12] = [
+    const NAMED: [Key; 14] = [
+        Key::PageUp,
+        Key::PageDown,
         Key::Space,
         Key::Escape,
         Key::Enter,
@@ -162,6 +169,8 @@ impl Key {
             Key::Plus => table(KeyRef::Plus, false),
             Key::Minus => table(KeyRef::Minus, false),
             Key::PrintScreen => table(KeyRef::PrintScreen, false),
+            Key::PageUp => table(KeyRef::PageUp, false),
+            Key::PageDown => table(KeyRef::PageDown, false),
             Key::OneToNine => Some("1-9".to_owned()),
             Key::Up => word(KEY_UP),
             Key::Down => word(KEY_DOWN),

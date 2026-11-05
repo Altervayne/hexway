@@ -1,11 +1,11 @@
-//! The screen tools' glyphs: the ruler, its edge snap and its box, and the
-//! colour picker's dropper, on the same 20-unit canvas as Start's other
-//! glyphs.
+//! The screen tools' glyphs: the ruler, its edge snap and its box, the
+//! colour picker's dropper, and Hexsnap's kinds, modes and delay, on the
+//! same 20-unit canvas as Start's other glyphs. Circles are two half arcs.
 
 // -- Crate Imports --
 use crate::render::{Glyph, GlyphStep};
 
-use GlyphStep::{Close, Line, Move};
+use GlyphStep::{Arc, Close, Line, Move};
 
 const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
     Glyph {
@@ -14,6 +14,85 @@ const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
         parts: &[],
     }
 }
+
+/// A clockwise half arc of radius `r` to `(x, y)`.
+const fn half(x: f32, y: f32, r: f32) -> GlyphStep {
+    Arc { x, y, radius: r, clockwise: true, large: false }
+}
+
+/// A camera: its body and the lens.
+pub(in crate::ui) const PHOTO: Glyph = glyph(&[
+    Move(2.5, 6.5),
+    Line(6.0, 6.5),
+    Line(7.5, 4.5),
+    Line(12.5, 4.5),
+    Line(14.0, 6.5),
+    Line(17.5, 6.5),
+    Line(17.5, 15.5),
+    Line(2.5, 15.5),
+    Close,
+    Move(7.0, 11.0),
+    half(13.0, 11.0, 3.0),
+    half(7.0, 11.0, 3.0),
+]);
+
+/// A film camera: its body and the lens cone.
+pub(in crate::ui) const VIDEO: Glyph = glyph(&[
+    Move(2.5, 5.5),
+    Line(12.5, 5.5),
+    Line(12.5, 14.5),
+    Line(2.5, 14.5),
+    Close,
+    Move(12.5, 9.0),
+    Line(17.5, 6.0),
+    Line(17.5, 14.0),
+    Line(12.5, 11.0),
+    Close,
+]);
+
+/// Four corner brackets: an area.
+pub(in crate::ui) const REGION: Glyph = glyph(&[
+    Move(3.0, 7.0),
+    Line(3.0, 3.0),
+    Line(7.0, 3.0),
+    Move(13.0, 3.0),
+    Line(17.0, 3.0),
+    Line(17.0, 7.0),
+    Move(17.0, 13.0),
+    Line(17.0, 17.0),
+    Line(13.0, 17.0),
+    Move(7.0, 17.0),
+    Line(3.0, 17.0),
+    Line(3.0, 13.0),
+]);
+
+/// Two screens side by side on their stands.
+pub(in crate::ui) const ALL_SCREENS: Glyph = glyph(&[
+    Move(1.5, 5.0),
+    Line(9.0, 5.0),
+    Line(9.0, 12.0),
+    Line(1.5, 12.0),
+    Close,
+    Move(11.0, 5.0),
+    Line(18.5, 5.0),
+    Line(18.5, 12.0),
+    Line(11.0, 12.0),
+    Close,
+    Move(4.0, 15.5),
+    Line(6.5, 15.5),
+    Move(13.5, 15.5),
+    Line(16.0, 15.5),
+]);
+
+/// A clock face and its hands: a delay.
+pub(in crate::ui) const CLOCK: Glyph = glyph(&[
+    Move(3.0, 10.0),
+    half(17.0, 10.0, 7.0),
+    half(3.0, 10.0, 7.0),
+    Move(10.0, 6.0),
+    Line(10.0, 10.0),
+    Line(13.0, 12.0),
+]);
 
 /// A measured line between two end caps, three ticks on it.
 pub(in crate::ui) const RULER: Glyph = glyph(&[

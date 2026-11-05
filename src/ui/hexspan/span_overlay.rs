@@ -126,10 +126,10 @@ impl SpanPainter<'_> {
         let units = UNITS.map(|unit| (None, symbol(unit)));
         let chosen_unit = UNITS.iter().position(|unit| *unit == tool.unit()).unwrap_or(0);
         let parts = [
-            BarPart::Choice { options: &modes, chosen: tool.mode().index(), small: false },
+            BarPart::Choice { options: &modes, chosen: tool.mode().index(), small: false, disabled: None },
             BarPart::Divider,
             BarPart::Toggle { glyph: &SNAP, on: tool.snapping(), tip: catalog.text(SPAN_SNAP_TIP) },
-            BarPart::Choice { options: &units, chosen: chosen_unit, small: true },
+            BarPart::Choice { options: &units, chosen: chosen_unit, small: true, disabled: None },
             BarPart::Toggle { glyph: &SEARCH, on: self.screen.loupe_on, tip: catalog.text(SPAN_LOUPE_TIP) },
             BarPart::Button { glyph: &CLOSE, side: 12.0, tip: catalog.text(TIP_CLOSE) },
         ];

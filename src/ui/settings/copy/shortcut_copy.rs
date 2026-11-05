@@ -36,15 +36,19 @@ pub const SHORTCUT_NOTHING_ATTENTION_NOTE: TextKey = TextKey::new("settings.shor
 pub const SHORTCUT_OR: TextKey = TextKey::new("settings.shortcut_list.or");
 
 /// The groups' headings, in the order the page lists them.
-pub const GROUP_HEADINGS: [TextKey; 7] = [
+pub const GROUP_HEADINGS: [TextKey; 8] = [
     TextKey::new("settings.shortcut_list.group_hexway"),
     TextKey::new("settings.shortcut_list.group_start"),
     TextKey::new("settings.shortcut_list.group_hives"),
     TextKey::new("settings.shortcut_list.group_routines"),
     TextKey::new("settings.shortcut_list.group_hexspan"),
     TextKey::new("settings.shortcut_list.group_hexpick"),
+    TextKey::new("settings.shortcut_list.group_hexsnap"),
     TextKey::new("settings.shortcut_list.group_windows"),
 ];
+/// Hexsnap's hotkey line: what it does, and why it is not changed here.
+pub const SNAP_HOTKEY_LABEL: TextKey = TextKey::new("settings.shortcut_list.snap_hotkey");
+pub const SNAP_HOTKEY_HELP: TextKey = TextKey::new("settings.shortcut_list.snap_hotkey_help");
 pub const WHILE_START_IS_OPEN: TextKey = TextKey::new("settings.shortcut_list.while_start");
 pub const WHILE_THE_TOOL_IS_OPEN: TextKey = TextKey::new("settings.shortcut_list.while_tool");
 
@@ -70,6 +74,7 @@ pub const BADGE_NOT_WORKING: TextKey = TextKey::new("settings.shortcut_list.badg
 /// the tray's are the setup file's).
 pub const HOLDER_MEASURE: TextKey = TextKey::new("settings.shortcut_list.holder_measure");
 pub const HOLDER_PICK: TextKey = TextKey::new("settings.shortcut_list.holder_pick");
+pub const HOLDER_SNAP: TextKey = TextKey::new("settings.shortcut_list.holder_snap");
 pub const HOLDER_HIVE: TemplateKey<1> = TemplateKey::new("settings.shortcut_list.holder_hive", ["name"]);
 pub const HOLDER_ROUTINE: TemplateKey<1> = TemplateKey::new("settings.shortcut_list.holder_routine", ["name"]);
 
@@ -116,11 +121,12 @@ const fn words(id: &'static str, label: TextKey, help: Option<TextKey>) -> Table
 const BY_PLACE: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_by_place"));
 const CANCEL_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_cancel"));
 const ZOOM_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_zoom"));
+const SNAP_CANCEL_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_snap_cancel"));
 const IN_SETTINGS: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_in_settings"));
 const IN_EDITOR: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_in_editor"));
 
 /// The label and help of every tool key and surface key.
-pub const TABLE_WORDS: [TableWords; 26] = [
+pub const TABLE_WORDS: [TableWords; 39] = [
     words("tool.cancel", TextKey::new("settings.shortcut_list.tool_cancel"), CANCEL_HELP),
     words("span.copy", TextKey::new("settings.shortcut_list.span_copy"), None),
     words("tool.move", TextKey::new("settings.shortcut_list.tool_move"), None),
@@ -134,6 +140,19 @@ pub const TABLE_WORDS: [TableWords; 26] = [
     words("tool.zoom", TextKey::new("settings.shortcut_list.tool_zoom"), ZOOM_HELP),
     words("pick.pick", TextKey::new("settings.shortcut_list.pick_pick"), None),
     words("pick.refresh", TextKey::new("settings.shortcut_list.pick_refresh"), None),
+    words("snap.cancel", TextKey::new("settings.shortcut_list.snap_cancel"), SNAP_CANCEL_HELP),
+    words("snap.capture", TextKey::new("settings.shortcut_list.snap_capture"), None),
+    words("snap.move", TextKey::new("settings.shortcut_list.tool_move"), None),
+    words("snap.move_far", TextKey::new("settings.shortcut_list.tool_move_far"), None),
+    words("snap.next_mode", TextKey::new("settings.shortcut_list.span_next_mode"), None),
+    words("snap.previous_mode", TextKey::new("settings.shortcut_list.snap_previous_mode"), None),
+    words("snap.mode", TextKey::new("settings.shortcut_list.snap_mode"), BY_PLACE),
+    words("snap.kind", TextKey::new("settings.shortcut_list.snap_kind"), None),
+    words("snap.level", TextKey::new("settings.shortcut_list.snap_level"), None),
+    words("snap.skip_snap", TextKey::new("settings.shortcut_list.snap_skip_snap"), None),
+    words("snap.anchor", TextKey::new("settings.shortcut_list.snap_anchor"), None),
+    words("snap.loupe", TextKey::new("settings.shortcut_list.span_loupe"), None),
+    words("snap.zoom", TextKey::new("settings.shortcut_list.tool_zoom"), ZOOM_HELP),
     words("start.open_result", TextKey::new("settings.shortcut_list.start_open_result"), None),
     words("start.move", TextKey::new("settings.shortcut_list.start_move"), None),
     words("start.back", TextKey::new("settings.shortcut_list.start_back"), None),

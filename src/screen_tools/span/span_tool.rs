@@ -274,7 +274,7 @@ mod tests {
     use crate::screen_tools::span::shown::Measured;
     use crate::screen_tools::session::frame_set::{Frame, FrameSet, VirtualRect};
     use crate::screen_tools::session::session_state::Intent;
-    use crate::screen_tools::span::edges::{Axis, Run};
+    use crate::screen_tools::edges::{Axis, Run};
     use crate::screen_tools::span::units::Unit;
     use crate::screen_tools::test_support::{GREY, ORANGE, TEAL, painted, point, solid};
 

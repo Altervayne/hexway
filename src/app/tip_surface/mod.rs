@@ -23,24 +23,14 @@ use crate::ui::{CARD_MARGIN, CardContent, ChordTipPainter, with_chord_row};
 const OFF_ANCHOR: f32 = 8.0;
 
 /// Where a tip belongs: the rectangle it is about and the screen it shows
-/// on, both in physical pixels of the desktop, and that screen's DPI.
+/// on, both in physical pixels of the desktop, and that screen's DPI. A tip
+/// that must clear something hung under its control, such as a bar's hint
+/// plate, takes an anchor reaching down to that thing's bottom edge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct TipPlace {
     pub(crate) anchor: ScreenRectangle,
     pub(crate) screen: ScreenRectangle,
     pub(crate) dpi: u32,
-    /// Which side the tip prefers: above when something belonging to the
-    /// anchor, a hint plate, sits below it. With no room on the side it
-    /// prefers, it takes the other.
-    pub(crate) side: TipSide,
-}
-
-/// The side of its anchor a tip prefers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TipSide {
-    #[cfg_attr(not(test), expect(dead_code, reason = "every tip so far belongs to a bar with a plate under it"))]
-    Below,
-    Above,
 }
 
 /// What a tip is drawn with.
@@ -122,8 +112,7 @@ impl TipSurface {
 /// The top-left of a tip window of `size` (physical pixels) for `place`,
 /// given the gap off the anchor and the shadow margin round the panel: the
 /// panel centred under the anchor, or over it where the screen has no room
-/// below (the other way round for a tip that prefers above), and the panel
-/// with its margin kept inside the screen.
+/// below, and the panel with its margin kept inside the screen.
 pub(crate) fn tip_origin(place: TipPlace, size: (i32, i32), (gap, margin): (i32, i32)) -> (i32, i32) {
     let (panel_width, panel_height) = (size.0 - margin * 2, size.1 - margin * 2);
     let TipPlace { anchor, screen, .. } = place;
@@ -131,12 +120,7 @@ pub(crate) fn tip_origin(place: TipPlace, size: (i32, i32), (gap, margin): (i32,
     let left = centred.min(screen.right - margin - panel_width).max(screen.left + margin);
     let below = anchor.bottom + gap;
     let above = anchor.top - gap - panel_height;
-    let room_below = below + panel_height + margin <= screen.bottom;
-    let room_above = above - margin >= screen.top;
-    let top = match (place.side, room_below, room_above) {
-        (TipSide::Above, _, true) | (TipSide::Below, false, _) => above,
-        _ => below,
-    };
+    let top = if below + panel_height + margin <= screen.bottom { below } else { above };
     let top = top.min(screen.bottom - margin - panel_height).max(screen.top + margin);
     (left - margin, top - margin)
 }
@@ -147,25 +131,26 @@ pub(crate) fn tip_origin(place: TipPlace, size: (i32, i32), (gap, margin): (i32,
 
 #[cfg(test)]
 mod tests {
-    use super::{TipPlace, TipSide, tip_origin};
+    use super::{TipPlace, tip_origin};
     use crate::platform::ScreenRectangle;
 
     const SCREEN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
 
     fn place(left: i32, top: i32) -> TipPlace {
         let anchor = ScreenRectangle { left, top, right: left + 32, bottom: top + 32 };
-        TipPlace { anchor, screen: SCREEN, dpi: 96, side: TipSide::Below }
+        TipPlace { anchor, screen: SCREEN, dpi: 96 }
     }
 
     #[test]
-    fn a_tip_that_prefers_above_goes_over_its_anchor_when_there_is_room_and_under_it_when_not() {
-        let mut roomy = place(500, 300);
-        roomy.side = TipSide::Above;
-        let (_, top) = origin(roomy);
-        assert_eq!(top + 8 + 44 + 8, 300, "the panel ends 8 over the anchor");
-        let mut cramped = place(500, 22);
-        cramped.side = TipSide::Above;
-        assert_eq!(origin(cramped).1, origin(place(500, 22)).1, "no room above: it stands under, as any tip does");
+    fn a_tip_whose_anchor_reaches_down_to_a_plate_stands_under_the_plate_and_still_inside_the_screen() {
+        // A control at 16 to 48 down, its plate's bottom at 98.
+        let mut cleared = place(500, 16);
+        cleared.anchor.bottom = 98;
+        assert_eq!(origin(cleared).1 + 8, 98 + 8, "the panel starts 8 under the plate");
+        assert_eq!(origin(cleared).0, origin(place(500, 16)).0, "still centred on the control");
+        let mut low = place(500, 1000);
+        low.anchor.bottom = 1076;
+        assert_eq!(origin(low).1 + 8 + 44 + 8, 1000, "no room under the plate: over the control");
     }
 
     /// A 100 by 44 panel with an 8 pixel margin, 8 off the anchor.

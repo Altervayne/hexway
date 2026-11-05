@@ -6,7 +6,7 @@
 //! screen; read through one frame it stops at that screen's edge.
 
 // -- Crate Imports --
-use super::super::session::frame_set::{Pixel, PixelSource, VirtualPoint};
+use super::session::frame_set::{Pixel, PixelSource, VirtualPoint};
 
 /// How far a channel may stray before a pixel counts as another colour.
 pub const EDGE_TOLERANCE: u8 = 16;

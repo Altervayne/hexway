@@ -46,7 +46,6 @@ impl fmt::Display for FolderRefusal {
 
 /// Every folder a product keeps its own files in, for the variables that are
 /// set.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves a capture yet"))]
 pub fn product_folders() -> Vec<PathBuf> {
     ["APPDATA", "LOCALAPPDATA"]
         .into_iter()
@@ -76,9 +75,14 @@ pub fn chosen_folder(
     Ok(expanded)
 }
 
+/// `folder`, picked in a dialog, or why captures are not saved there: by the
+/// same rule as a folder written in the settings.
+pub fn picked_folder(folder: &Path) -> Result<PathBuf, FolderRefusal> {
+    chosen_folder(&folder.to_string_lossy(), str::to_owned, &product_folders())
+}
+
 /// The folder `settings` save to: `Ok(None)` for the Screenshots folder. The
 /// environment supplies the variables and the product folders.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves a capture yet"))]
 pub fn configured_folder(settings: &HexsnapSettings) -> Result<Option<PathBuf>, FolderRefusal> {
     configured(settings.save_folder.as_deref())
 }

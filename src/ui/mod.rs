@@ -9,6 +9,7 @@ mod converter;
 pub mod copy;
 mod glyphs;
 mod hexpick;
+mod hexsnap;
 mod hexspan;
 mod hover_card;
 mod installer;
@@ -99,6 +100,10 @@ pub use settings::ConverterAction;
 pub use glyphs::{LogoState, paint_own_icon};
 pub use hexpick::{
     HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control, pick_shortcut,
+};
+pub use hexsnap::{
+    CaptureChip, CapturePainter, CaptureScreen, ChipAction, ChipFace, NoteMark, SnapControl, THUMBNAIL, chip_size,
+    snap_control, snap_shortcut,
 };
 pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control, span_shortcut};
 pub use instruments::bar_state::{BarControl, BarPhase, BarState};

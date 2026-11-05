@@ -13,7 +13,7 @@ use std::f64::consts::{FRAC_PI_4, SQRT_2};
 
 // -- Crate Imports --
 use super::super::session::frame_set::{PixelSource, VirtualPoint, VirtualRect};
-use super::edges::{Axis, Run, run_through};
+use super::super::edges::{Axis, Run, run_through};
 use super::units::{Decimals, STANDARD_DPI};
 
 /// How near an edge, in DIPs, a dragged end snaps to it.
@@ -272,7 +272,7 @@ impl BoxMeasure {
 mod tests {
     use super::{BoxMeasure, LineMeasure, Reading, Side, SnappedPoint, drag_end, snap_point, snap_reach, spacing_at};
     use crate::screen_tools::session::frame_set::{Frame, VirtualRect};
-    use crate::screen_tools::span::edges::Run;
+    use crate::screen_tools::edges::Run;
     use crate::screen_tools::span::units::Decimals;
     use crate::screen_tools::test_support::{GREY, ORANGE, TEAL, painted, point};
 

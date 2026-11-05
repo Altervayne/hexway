@@ -48,6 +48,7 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
         tray_held: false,
         measure: Some(chord(b'M')),
         pick: Some(chord(b'K')),
+        snap: Some(chord(b'X')),
         print_screen: true,
         print_screen_owner: PrintScreenOwner::Free,
     };
@@ -62,6 +63,7 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
         pick_registered: Some(chord(b'K')),
         measure_stored: set(b'N'),
         pick_stored: HotkeySetting::Off,
+        snap: Some(chord(b'X')),
         print_screen: true,
         print_screen_owner: PrintScreenOwner::Free,
         hives: vec![("work", set(b'W')), ("music", HotkeySetting::Off)],

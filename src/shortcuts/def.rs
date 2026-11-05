@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use crate::config::{HotkeySetting, SettingKey};
 use crate::screen_tools::Mode;
+use crate::screen_tools::SnapStage;
 
 /// One shortcut. `id` is code-only and never stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,12 +56,14 @@ pub(crate) enum Surface {
     Editor,
 }
 
-/// Which screen tool hears a tool key.
+/// Which screen tool hears a tool key. `Both` is Hexpick's module's two,
+/// Hexspan and Hexpick; Hexsnap's overlay hears only its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ToolScope {
     Span,
     Pick,
     Both,
+    Snap,
 }
 
 /// Whether a shortcut's keys can change, and where they are kept.
@@ -167,6 +170,10 @@ pub(crate) enum KeyRef {
     /// An ASCII letter, upper case.
     Letter(u8),
     Digit(u8),
+    /// Ctrl held alone.
+    Control,
+    PageUp,
+    PageDown,
 }
 
 /// A tool key's place in the hint list.
@@ -177,4 +184,9 @@ pub(crate) struct Hint {
     /// The Hexspan modes it shows in; empty for every mode. Hexpick has no
     /// mode and shows it whatever this names.
     pub(crate) modes: &'static [Mode],
+    /// Where Hexsnap's overlay stands when it shows; Hexspan's and Hexpick's
+    /// hints name none.
+    pub(crate) stages: &'static [SnapStage],
+    /// Of those, where it is never dropped, whatever its priority.
+    pub(crate) kept: &'static [SnapStage],
 }

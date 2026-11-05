@@ -46,7 +46,6 @@ impl Default for SnapState {
 
 /// One change to the state, applied to the file as it reads at the save.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app changes Hexsnap's state yet"))]
 pub enum StateChange {
     Kind(CaptureKind),
     Mode(CaptureMode),
@@ -122,7 +121,6 @@ impl SnapState {
 
 /// Read the state at `path`. A missing file holds nothing; one that cannot
 /// be read or decoded holds nothing too, said once.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app reads Hexsnap's state yet"))]
 pub fn load_state(path: Option<&Path>) -> SnapState {
     let read = match path.map(read_settings_bytes) {
         Some(Ok(Some(bytes))) => SnapState::from_bytes(&bytes),
@@ -140,7 +138,6 @@ pub fn load_state(path: Option<&Path>) -> SnapState {
 /// which is held until the rename; a file that does not decode is started
 /// afresh, and one that cannot be read refuses the save. Returns the state as
 /// written.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexsnap's state yet"))]
 pub fn save_state(path: &Path, change: StateChange) -> Result<SnapState, StateNotSaved> {
     let _lock = WriteLock::take(path).map_err(StateNotSaved::Locked)?;
     let current = read_settings_bytes(path).map_err(StateNotSaved::Unreadable)?;

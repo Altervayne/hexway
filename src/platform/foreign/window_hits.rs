@@ -36,6 +36,9 @@ pub struct WindowHit {
     pub children: Vec<ScreenRectangle>,
     /// False when the window asks not to be captured.
     pub capturable: bool,
+    /// The title, as the window manager keeps it: read without a message to
+    /// the window.
+    pub title: String,
 }
 
 /// Every window on the desktop now, topmost first.
@@ -50,7 +53,7 @@ fn read_hit(bits: isize) -> Option<WindowHit> {
         return None;
     }
     let frame = visible_rect(handle).filter(|frame| !is_empty(*frame))?;
-    Some(WindowHit { bits, frame, children: child_rectangles(handle), capturable: window.allows_capture() })
+    Some(WindowHit { bits, frame, children: child_rectangles(handle), capturable: window.allows_capture(), title: window.title() })
 }
 
 fn is_empty(rectangle: ScreenRectangle) -> bool {

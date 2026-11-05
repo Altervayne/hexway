@@ -33,7 +33,7 @@ fn titles(layout: &crate::ui::settings::layout::ContentLayout) -> Vec<&str> {
 fn the_page_lists_each_owner_in_its_group_with_a_label_before_the_keys_heard_while_open() {
     let layout = keyboard(&model(), Catalog::english());
     let shown = titles(&layout);
-    let owners = ["Hexway", "Start", "Hives", "Routines", "Hexspan", "Hexpick", "Settings and editors"];
+    let owners = ["Hexway", "Start", "Hives", "Routines", "Hexspan", "Hexpick", "Hexsnap", "Settings and editors"];
     assert_eq!(shown[..owners.len()], owners);
     let subs: Vec<&str> = pieces(&layout)
         .into_iter()
@@ -42,7 +42,8 @@ fn the_page_lists_each_owner_in_its_group_with_a_label_before_the_keys_heard_whi
             _ => None,
         })
         .collect();
-    assert_eq!(subs, ["While Start is open", "While the tool is open", "While the tool is open"]);
+    let tool = "While the tool is open";
+    assert_eq!(subs, ["While Start is open", tool, tool, tool], "Hexspan's, Hexpick's and Hexsnap's keys");
     let ids: Vec<RowId> = layout
         .blocks
         .iter()

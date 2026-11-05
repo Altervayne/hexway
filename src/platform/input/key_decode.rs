@@ -41,6 +41,14 @@ pub fn modifiers_held() -> KeyModifiers {
     held_modifiers()
 }
 
+/// Whether Space is held as of the message being processed: a pointer move
+/// reads it, since Space types a character and comes as no command key.
+pub fn space_held() -> bool {
+    // SAFETY: `GetKeyState` reads this thread's key state as of the message
+    // being processed; it touches no memory we own.
+    unsafe { GetKeyState(i32::from(VK_SPACE.0)) < 0 }
+}
+
 /// Decode a `WM_KEYDOWN`'s virtual key, reading the modifiers as they were when
 /// this message was posted. Bit 30 of its `lparam` marks an auto-repeat: the
 /// key was already down.

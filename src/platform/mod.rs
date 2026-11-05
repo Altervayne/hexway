@@ -111,8 +111,9 @@ pub use window_region::{cursor_position, mouse_button_held, set_cursor_position}
 pub use capture::{
     GrabFailure, default_screenshots_folder, encode_image, flush_composition, grab_screen, hdr_screens, scale_image,
 };
-#[expect(unused_imports, reason = "nothing copies an image or names the recordings folder yet")]
-pub use capture::{CopyFailure, copy_image, default_recordings_folder};
+pub use capture::{CopyFailure, copy_image};
+#[cfg_attr(test, expect(unused_imports, reason = "the recorder's tests save into a scratch folder of their own"))]
+pub use capture::default_recordings_folder;
 pub use clipboard::{copy_text, paste_text};
 #[expect(unused_imports, reason = "nothing copies recognized text yet")]
 pub use clipboard::copy_text_local;
@@ -147,7 +148,7 @@ pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,
 };
-pub use input::key_decode::{modifiers_held, shift_held};
+pub use input::key_decode::{modifiers_held, shift_held, space_held};
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use key_legend::digit_key_legend;
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};

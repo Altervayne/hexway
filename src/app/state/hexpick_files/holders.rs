@@ -1,9 +1,10 @@
-//! Who holds a hotkey, across both settings files. Start's, the hives', the
+//! Who holds a hotkey, across the settings files. Start's, the hives', the
 //! put-back, Quiet mode's, the tray's and the routines' chords live in
-//! `settings.ini`; Hexpick's pick and measure chords live in its own file. A
-//! chord recorded for one is checked against all of them, so a clash names
-//! its owner wherever it is kept, and a chord is only ever moved between two
-//! hotkeys of one file: one step touches one file.
+//! `settings.ini`; Hexpick's pick and measure chords live in its own file,
+//! and Hexsnap's in its own, which nothing here writes. A chord recorded for
+//! one is checked against all of them, so a clash names its owner wherever
+//! it is kept, and a chord is only ever moved between two hotkeys of one
+//! file Hexway writes: one step touches one file.
 
 // -- Crate Imports --
 use super::SettingsFile;
@@ -15,11 +16,13 @@ use crate::ui::HotkeyTarget;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 
-/// The file whose key `target` is.
-pub(in crate::app::state) fn file_of(target: &HotkeyTarget) -> SettingsFile {
+/// The file whose key `target` is, among those Hexway writes: none for
+/// Hexsnap's.
+pub(in crate::app::state) fn file_of(target: &HotkeyTarget) -> Option<SettingsFile> {
     match target {
-        HotkeyTarget::Measure | HotkeyTarget::Pick => SettingsFile::Hexpick,
-        _ => SettingsFile::Hexway,
+        HotkeyTarget::Measure | HotkeyTarget::Pick => Some(SettingsFile::Hexpick),
+        HotkeyTarget::Snap => None,
+        _ => Some(SettingsFile::Hexway),
     }
 }
 
@@ -33,6 +36,7 @@ impl AppState {
             HotkeyTarget::Tray => self.settings.effective.tray.hotkey,
             HotkeyTarget::Measure => self.hexpick_settings().ruler.hotkey,
             HotkeyTarget::Pick => self.hexpick_settings().picker.hotkey,
+            HotkeyTarget::Snap => self.screen_tool.snap_hotkey().map_or(HotkeySetting::Off, HotkeySetting::Chord),
             HotkeyTarget::Hive(id) => self
                 .hive_named(id)
                 .map_or(HotkeySetting::Off, |hive| hive.hotkey),
@@ -64,7 +68,11 @@ impl AppState {
                 .is_locked(SettingKey::HivePutBackHotkey),
             HotkeyTarget::Quiet => self.settings.effective.is_locked(SettingKey::QuietHotkey),
             HotkeyTarget::Tray => self.settings.effective.is_locked(SettingKey::TrayHotkey),
-            HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) | HotkeyTarget::Measure | HotkeyTarget::Pick => false,
+            HotkeyTarget::Hive(_)
+            | HotkeyTarget::Routine(_)
+            | HotkeyTarget::Measure
+            | HotkeyTarget::Pick
+            | HotkeyTarget::Snap => false,
         }
     }
 
@@ -91,6 +99,7 @@ impl AppState {
             HotkeyTarget::Tray => phrase.with_copy("hotkey", copy::TRAY_HOTKEY_STEP),
             HotkeyTarget::Measure => phrase.with_copy("hotkey", copy::MEASURE_HOTKEY_STEP),
             HotkeyTarget::Pick => phrase.with_copy("hotkey", copy::PICK_HOTKEY_STEP),
+            HotkeyTarget::Snap => phrase.with_copy("hotkey", copy::SNAP_HOTKEY_STEP),
             HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => {
                 phrase.with("hotkey", self.hive_name(target))
             }
@@ -111,12 +120,13 @@ impl AppState {
         operations: Vec<StoreOperation>,
     ) {
         match file_of(target) {
-            SettingsFile::Hexway => {
+            Some(SettingsFile::Hexway) => {
                 self.commit_settings_change(label, operations, None, None);
             }
-            SettingsFile::Hexpick => {
+            Some(SettingsFile::Hexpick) => {
                 self.commit_hexpick_change(label, operations, None);
             }
+            None => eprintln!("hexway: Hexsnap's shortcut is kept in Hexsnap's own settings file; nothing was changed"),
         }
     }
 
@@ -128,9 +138,9 @@ impl AppState {
 }
 
 /// Whether a chord held by `owner` (`locked` when `config.ini` sets it) can
-/// move to `target` as one step: the two are kept in one file.
+/// move to `target` as one step: the two are kept in one file Hexway writes.
 fn chord_can_move(locked: bool, owner: &HotkeyTarget, target: &HotkeyTarget) -> bool {
-    !locked && file_of(owner) == file_of(target)
+    !locked && file_of(owner).is_some() && file_of(owner) == file_of(target)
 }
 
 // #########
@@ -145,8 +155,11 @@ mod tests {
 
     #[test]
     fn a_chord_moves_only_between_hotkeys_of_one_file_and_never_out_of_a_locked_one() {
-        assert_eq!(file_of(&HotkeyTarget::Pick), SettingsFile::Hexpick);
-        assert_eq!(file_of(&HotkeyTarget::Start), SettingsFile::Hexway);
+        assert_eq!(file_of(&HotkeyTarget::Pick), Some(SettingsFile::Hexpick));
+        assert_eq!(file_of(&HotkeyTarget::Start), Some(SettingsFile::Hexway));
+        assert_eq!(file_of(&HotkeyTarget::Snap), None, "Hexsnap's file is not Hexway's to write");
+        assert!(!chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Snap), "never moved to or from it");
+        assert!(!chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Start));
         assert!(chord_can_move(false, &HotkeyTarget::Measure, &HotkeyTarget::Pick), "both Hexpick's");
         assert!(chord_can_move(false, &HotkeyTarget::Start, &HotkeyTarget::PutBack), "both Hexway's");
         assert!(!chord_can_move(false, &HotkeyTarget::Start, &HotkeyTarget::Pick), "across the files: named, not moved");

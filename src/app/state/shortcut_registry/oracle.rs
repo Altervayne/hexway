@@ -1,6 +1,6 @@
 //! The registry's reference, spelled out by hand over the same sources: the
 //! hotkeys registration asks for, in order and behind the two gates, and
-//! whether it asks for Print Screen, which follows Pick; the hotkey a chord
+//! whether it asks for Print Screen, which follows Hexsnap's chord; the hotkey a chord
 //! being recorded clashes with, gates ignored; and the row a hotkey heard
 //! while recording is for. The tests hold the table-driven lookups to these,
 //! case by case.
@@ -31,6 +31,9 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
     if let Some(chord) = sources.pick_registered {
         wanted.push((HotkeyUse::Pick, chord));
     }
+    if let Some(chord) = sources.snap {
+        wanted.push((HotkeyUse::Snap, chord));
+    }
     // Print Screen comes here, as `wants_print_screen` says: no chord.
     for (id, hotkey) in &sources.hives {
         if let HotkeySetting::Chord(chord) = *hotkey {
@@ -60,6 +63,7 @@ fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting 
         HotkeyTarget::Tray => sources.tray,
         HotkeyTarget::Measure => sources.measure_stored,
         HotkeyTarget::Pick => sources.pick_stored,
+        HotkeyTarget::Snap => sources.snap.map_or(HotkeySetting::Off, HotkeySetting::Chord),
         HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => unreachable!("owner_of scans hives and routines itself"),
     }
 }
@@ -68,7 +72,7 @@ fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting 
 pub(super) fn owner_of(sources: &ShortcutSources, chord: HotkeyChord) -> Option<HotkeyTarget> {
     let held = HotkeySetting::Chord(chord);
     let fixed = [HotkeyTarget::Start, HotkeyTarget::PutBack, HotkeyTarget::Quiet, HotkeyTarget::Tray];
-    let tools = [HotkeyTarget::Measure, HotkeyTarget::Pick];
+    let tools = [HotkeyTarget::Measure, HotkeyTarget::Pick, HotkeyTarget::Snap];
     if let Some(owner) = fixed.into_iter().chain(tools).find(|owner| hotkey_of(sources, owner) == held) {
         return Some(owner);
     }
@@ -97,6 +101,7 @@ pub(super) fn recorded_target(usage: Option<HotkeyUse>) -> Option<HotkeyTarget> 
         Some(HotkeyUse::Routine(id)) => Some(HotkeyTarget::Routine(id)),
         Some(HotkeyUse::Measure) => Some(HotkeyTarget::Measure),
         Some(HotkeyUse::Pick) => Some(HotkeyTarget::Pick),
+        Some(HotkeyUse::Snap) => Some(HotkeyTarget::Snap),
         None => None,
     }
 }

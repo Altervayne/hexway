@@ -16,15 +16,18 @@ mod store;
 mod tokens;
 
 // -- Crate Imports --
-use save_folder::{configured_folder, configured_record_folder};
+use save_folder::configured_record_folder;
 use store::HexsnapStore;
 use super::diagnostic::{FilePolicy, report_lines};
 use super::settings::{SettingsPaths, StoreSource, read_settings_bytes};
 
-// Re-exported for the Print Screen switch and the tables' tests.
-#[cfg(test)]
+// Re-exported for the Print Screen switch, the capture overlay and the
+// tables' tests.
 pub use keys::{HexsnapKey, HexsnapSettings};
-pub use paths::hexsnap_settings_paths;
+pub use paths::{hexsnap_settings_paths, hexsnap_state_path};
+pub use save_folder::{configured_folder, picked_folder};
+pub use state::{SnapState, StateChange, load_state, save_state};
+pub use tokens::{CaptureKind, CaptureMode, SnipOpens};
 
 /// How reports name the file, apart from Hexway's own `settings.ini`.
 const REPORTED_FILE_NAME: &str = r"Hexsnap\settings.ini";
@@ -35,19 +38,26 @@ const REPORTED_FILE_NAME: &str = r"Hexsnap\settings.ini";
 /// load says it, so a file read again says nothing twice; the folders are
 /// checked where captures are saved, not here.
 pub fn read_print_screen_switch(paths: Option<&SettingsPaths>, say_faults: bool) -> bool {
+    read_hexsnap_settings(paths, say_faults).capture.print_screen
+}
+
+/// Hexsnap's settings in its `settings.ini` at `paths`, read and never
+/// written: the defaults where the file is absent or cannot be read. With
+/// `say_faults`, each value that does not read is said as a load says it.
+pub fn read_hexsnap_settings(paths: Option<&SettingsPaths>, say_faults: bool) -> HexsnapSettings {
     let Some(bytes) = paths.and_then(|paths| read_settings_bytes(&paths.settings_file).ok().flatten()) else {
-        return false;
+        return HexsnapSettings::default();
     };
     let mut diagnostics = Vec::new();
     let Ok(store) = HexsnapStore::from_bytes(Some(&bytes), &mut diagnostics) else {
-        return false;
+        return HexsnapSettings::default();
     };
     if say_faults {
         for line in report_lines(REPORTED_FILE_NAME, FilePolicy::SettingsFile, diagnostics) {
             eprintln!("{line}");
         }
     }
-    store.settings().capture.print_screen
+    store.settings().clone()
 }
 
 /// Load Hexsnap's `settings.ini` and the bytes it was read from, the

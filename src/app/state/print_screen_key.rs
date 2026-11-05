@@ -4,8 +4,7 @@
 //! loses the foreground, or the registry key that holds Windows' option
 //! changes, which a watch follows while the switch is on. The key is not
 //! part of the startup retries: another app holding it is said once and
-//! tried again at the next sync. A press opens nothing: it is said on the
-//! error stream, and nothing shows.
+//! tried again at the next sync. A press opens Hexsnap, as its hotkey does.
 
 // -- Crate Imports --
 use super::AppState;
@@ -48,6 +47,7 @@ impl AppState {
         let first = self.hives.print_screen.read.is_none();
         let switch = read_print_screen_switch(hexsnap_settings_paths().as_ref(), first);
         self.hives.print_screen.read = Some((switch, read_print_screen_owner()));
+        self.refresh_snap_start(false);
         self.follow_print_screen_watch(switch);
         let entry = print_screen_entry(&self.shortcut_sources());
         sync_switch(&mut LiveHotkeys(self), entry);
@@ -74,11 +74,11 @@ impl AppState {
         }
     }
 
-    /// Print Screen was pressed while Hexway holds it. No capture opens from
-    /// it: the press is said on the error stream.
+    /// Print Screen was pressed while Hexway holds it: Hexsnap opens, or
+    /// closes, as its hotkey does.
     pub(super) fn on_print_screen_key(&mut self) {
         if take_print_screen_press() {
-            eprintln!("hexway: Print Screen pressed; nothing opens from it");
+            self.toggle_snap();
         }
     }
 
