@@ -87,7 +87,7 @@ impl<Request: Send + 'static> RequestWorker<Request> {
         notify: impl Fn() + Send + 'static,
         serve: impl FnMut(Request, &AtomicBool) -> Outcome + Send + 'static,
     ) -> Result<RequestWorker<Request>, WorkerSpawnError> {
-        Self::spawn_in(ComApartment::enter_single_threaded, name, order, outcomes, notify, serve)
+        Self::spawn_in(ComApartment::enter_single_threaded, name, order, outcomes, notify, move || serve)
     }
 
     /// As `spawn`, with the worker in the multithreaded apartment: for work
@@ -100,16 +100,30 @@ impl<Request: Send + 'static> RequestWorker<Request> {
         notify: impl Fn() + Send + 'static,
         serve: impl FnMut(Request, &AtomicBool) -> Outcome + Send + 'static,
     ) -> Result<RequestWorker<Request>, WorkerSpawnError> {
-        Self::spawn_in(ComApartment::enter_multithreaded, name, order, outcomes, notify, serve)
+        Self::spawn_in(ComApartment::enter_multithreaded, name, order, outcomes, notify, move || serve)
     }
 
-    fn spawn_in<Outcome: Send + 'static>(
+    /// As `spawn_multithreaded`, with `serve` made by `make_serve` on the
+    /// worker, inside its apartment: what it holds, such as a COM client
+    /// kept from one request to the next, need not be `Send`, and is
+    /// released before the worker leaves the apartment.
+    pub fn spawn_multithreaded_with<Outcome: Send + 'static, Serve: FnMut(Request, &AtomicBool) -> Outcome + 'static>(
+        name: &str,
+        order: ServeOrder,
+        outcomes: OutcomeQueue<Outcome>,
+        notify: impl Fn() + Send + 'static,
+        make_serve: impl FnOnce() -> Serve + Send + 'static,
+    ) -> Result<RequestWorker<Request>, WorkerSpawnError> {
+        Self::spawn_in(ComApartment::enter_multithreaded, name, order, outcomes, notify, make_serve)
+    }
+
+    fn spawn_in<Outcome: Send + 'static, Serve: FnMut(Request, &AtomicBool) -> Outcome + 'static>(
         enter_apartment: fn() -> ComApartment,
         name: &str,
         order: ServeOrder,
         outcomes: OutcomeQueue<Outcome>,
         notify: impl Fn() + Send + 'static,
-        mut serve: impl FnMut(Request, &AtomicBool) -> Outcome + Send + 'static,
+        make_serve: impl FnOnce() -> Serve + Send + 'static,
     ) -> Result<RequestWorker<Request>, WorkerSpawnError> {
         let (commands, command_receiver) = channel::<WorkerCommand<Request>>();
         let (done_sender, done) = channel::<()>();
@@ -119,6 +133,8 @@ impl<Request: Send + 'static> RequestWorker<Request> {
             .name(name.to_owned())
             .spawn(move || {
                 let _apartment = enter_apartment();
+                // Made after the apartment, so dropped before it.
+                let mut serve = make_serve();
                 serve_until_stopped(
                     &command_receiver,
                     &thread_stop_flag,
@@ -383,6 +399,38 @@ mod tests {
         }
         drop(worker);
         assert_eq!(take_outcomes(&outcomes), [2, 3]);
+    }
+
+    #[test]
+    fn a_worker_whose_state_is_made_on_it_keeps_that_state_and_drops_it_on_its_own_thread() {
+        let outcomes = outcome_queue();
+        let (dropped, drops) = channel::<std::thread::ThreadId>();
+        struct OnThread(std::rc::Rc<std::sync::mpsc::Sender<std::thread::ThreadId>>);
+        impl Drop for OnThread {
+            fn drop(&mut self) {
+                let _ = self.0.send(std::thread::current().id());
+            }
+        }
+        let worker = RequestWorker::spawn_multithreaded_with("test-made", ServeOrder::InOrder, Arc::clone(&outcomes), || {}, move || {
+            // Not `Send`: made and kept on the worker.
+            let state = OnThread(std::rc::Rc::new(dropped));
+            let mut served = 0;
+            move |request: u32, _: &AtomicBool| {
+                let _ = &state;
+                served += 1;
+                request + served
+            }
+        })
+        .expect("the worker starts");
+        assert!(worker.request(10) && worker.request(10));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while outcomes.lock().unwrap().len() < 2 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(worker);
+        assert_eq!(take_outcomes(&outcomes), [11, 12], "the state lasts from one request to the next");
+        let thread = drops.recv_timeout(Duration::from_secs(1)).expect("the state is dropped when the worker stops");
+        assert_ne!(thread, std::thread::current().id(), "on the worker, inside its apartment");
     }
 
     #[test]

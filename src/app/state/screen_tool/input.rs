@@ -183,6 +183,9 @@ impl AppState {
         let bar = Some(session.bar_on);
         let loupe_follows = moved_pointer && session.loupe.shown();
         let after = (self.marked_overlay(), self.loupe_overlay());
+        if moved_pointer {
+            self.rest_snap_pointer();
+        }
         match followed {
             Followed::Copy { text, close } => self.copy_measurement(text, close),
             Followed::Picked { colour, at, close } => self.commit_pick(colour, at, close),

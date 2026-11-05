@@ -87,7 +87,7 @@ pub fn copy_image(owner: WindowHandle, pixels: &ImagePixels, png: &[u8]) -> Resu
 /// Open the clipboard with `open`, which gives the Windows error code of a
 /// refusal. A held clipboard is tried again after `pause`, up to the number
 /// of attempts, then reported as busy; any other refusal ends it at once.
-fn open_with_retries(mut open: impl FnMut() -> Result<(), u32>, mut pause: impl FnMut(Duration)) -> Result<(), CopyFailure> {
+pub(in crate::platform) fn open_with_retries(mut open: impl FnMut() -> Result<(), u32>, mut pause: impl FnMut(Duration)) -> Result<(), CopyFailure> {
     for attempt in 1..=OPEN_ATTEMPTS {
         match open() {
             Ok(()) => return Ok(()),

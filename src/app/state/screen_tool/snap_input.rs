@@ -1,14 +1,15 @@
 //! Hexsnap's input on its overlays: what its keys, its bar and the wheel ask
 //! of its tool, and what the tool's answer does. Esc lets go of a menu, a
-//! dropped corner or a held area before it reaches the session; a capture
-//! is cut from the frozen frames before the session closes, which gives the
-//! focus back; a delay closes the session at once and counts down on the
-//! chip.
+//! dropped corner or a held area before it reaches the session; a capture,
+//! or a Text-mode area to read, is cut from the frozen frames before the
+//! session closes, which gives the focus back; a delay closes the session
+//! at once and counts down on the chip.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::ActiveTool;
 use super::key_actions::SnapKey;
+use super::session_host::Session;
 use super::snap_capture::hidden_app;
 use super::snap_cut::cut_image;
 use crate::platform::{ImagePixels, ScreenRectangle};
@@ -21,6 +22,14 @@ use crate::ui::{BarControl, SnapControl, snap_control};
 /// turn, steps in; away steps out.
 pub(super) fn wheel_steps_in(delta: i32) -> bool {
     delta < 0
+}
+
+/// The screen, with its DPI, the chip about `region` shows on: the one
+/// holding its middle, else the one the bar is on.
+fn chip_screen(session: &Session, region: VirtualRect) -> Option<(ScreenRectangle, u32)> {
+    let middle = VirtualPoint { x: (region.left + region.right) / 2, y: (region.top + region.bottom) / 2 };
+    let holder = session.overlays.iter().find(|overlay| overlay.screen().contains(middle));
+    holder.or(session.overlays.get(session.bar_on)).map(|overlay| (overlay.bounds, overlay.dpi))
 }
 
 impl AppState {
@@ -126,8 +135,7 @@ impl AppState {
         match action {
             SnapAction::Nothing => {}
             SnapAction::Redraw | SnapAction::HoldArea(_) => self.invalidate_overlays(),
-            // Text is offered only where recognition takes it (`SnapTool::new`).
-            SnapAction::Recognize(_) => {}
+            SnapAction::Recognize(area) => self.recognize_from_session(area),
             SnapAction::Capture(area) => self.capture_from_session(area),
             SnapAction::Delay(seconds) => self.delay_snap(seconds),
         }
@@ -148,12 +156,24 @@ impl AppState {
         });
         let region = area.or(all).unwrap_or(VirtualRect { left: 0, top: 0, right: 0, bottom: 0 });
         let hidden = hidden_app(&session.windows, region);
-        let middle = VirtualPoint { x: (region.left + region.right) / 2, y: (region.top + region.bottom) / 2 };
-        let holder = session.overlays.iter().find(|overlay| overlay.screen().contains(middle));
-        let chip_screen = holder.or(session.overlays.get(session.bar_on)).map(|overlay| (overlay.bounds, overlay.dpi));
+        let chip_screen = chip_screen(session, region);
         match cut_image(&session.frames, area) {
             Some(image) => self.begin_capture(image, (hidden, false), chip_screen),
             None => eprintln!("hexway: the capture held no pixel of any screen, so nothing was copied"),
+        }
+        self.feed_session(SessionInput::Finished);
+    }
+
+    /// Cut `area` from the frozen frames for its text to be read, and end
+    /// the session, which gives the focus back.
+    fn recognize_from_session(&mut self, area: VirtualRect) {
+        let Some(session) = self.screen_tool.session.as_ref() else {
+            return;
+        };
+        let screen = chip_screen(session, area).map(|(screen, _)| screen);
+        match cut_image(&session.frames, Some(area)) {
+            Some(image) => self.begin_recognition(image, screen),
+            None => eprintln!("hexway: the text area held no pixel of any screen, so nothing was read"),
         }
         self.feed_session(SessionInput::Finished);
     }

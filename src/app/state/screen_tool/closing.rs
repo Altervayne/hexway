@@ -5,7 +5,8 @@
 //! a pointer move during the fade, and a lost focus or a change of screens,
 //! ends the session on the spot. A new freeze lights the screen's frame and a
 //! pick that keeps the session open lights the loupe's ring, each for a
-//! moment, from the one timer that wakes at the soonest end.
+//! moment, from the one timer that wakes at the soonest end; the pointer's
+//! rest, for Hexsnap's question to UI Automation, rides it too.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -84,8 +85,8 @@ impl AppState {
 
     /// The timer wakes at the soonest end among the cues, or stops with none.
     /// With no timer to wake it, a close under way ends at once and the
-    /// accents let go.
-    fn arm_overlay_cues(&mut self) {
+    /// accents and the rest awaited let go.
+    pub(super) fn arm_overlay_cues(&mut self) {
         let wake = self.screen_tool.session.as_ref().and_then(|session| session.cues.next_wake(Instant::now()));
         let Some(wait) = wake else {
             return self.host.handle().stop_timer(OVERLAY_CUE_TIMER);
@@ -104,8 +105,9 @@ impl AppState {
         }
     }
 
-    /// A cue ended: an accent lets go and the overlays draw again, or the
-    /// fade has run and the session ends.
+    /// A cue ended: an accent lets go and the overlays draw again, the
+    /// pointer at rest asks what is under it, or the fade has run and the
+    /// session ends.
     pub(in crate::app::state) fn on_overlay_cue_timer(&mut self) {
         let Some(session) = self.screen_tool.session.as_mut() else {
             return self.host.handle().stop_timer(OVERLAY_CUE_TIMER);
@@ -113,6 +115,9 @@ impl AppState {
         let settled = session.cues.settle(Instant::now());
         if let Some(reason) = settled.close {
             return self.end_screen_tool(reason);
+        }
+        if settled.rested {
+            self.ask_snap_elements();
         }
         if settled.repaint {
             self.invalidate_overlays();

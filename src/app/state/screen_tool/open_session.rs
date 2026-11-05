@@ -78,9 +78,9 @@ impl AppState {
             ToolKind::Snap => {
                 let start = &self.screen_tool.snap;
                 let (kind, mode, delay) = opening;
-                // Text and Video cannot be taken: no recognition or recording
-                // flow is built in.
-                let offer = SnapOffer { screens: frames.frames().len(), text: false, video: false };
+                // Video cannot be taken: no recording flow is built in. Text
+                // always can; a missing recognition language is said once read.
+                let offer = SnapOffer { screens: frames.frames().len(), text: true, video: false };
                 (ActiveTool::Snap(SnapTool::new(kind, mode, offer, delay)), start.loupe)
             }
         };

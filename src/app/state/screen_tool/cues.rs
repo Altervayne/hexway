@@ -2,8 +2,9 @@
 //! screen's frame wears for a moment after a new freeze, the accent the
 //! loupe's ring wears after a pick that keeps the session open, and the
 //! close, whose chrome fades over the frozen frame before the session ends.
-//! With animations off no accent shows at all. The module is pure: the host
-//! asks when the next cue ends and settles what has.
+//! With animations off no accent shows at all. One more deadline rides the
+//! same timer: the pointer at rest, which each move pushes back. The module
+//! is pure: the host asks when the next cue ends and settles what has.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -15,6 +16,8 @@ use crate::screen_tools::CloseReason;
 /// How long the frame and the ring wear the accent.
 pub(super) const FRAME_FLASH: Duration = Duration::from_millis(300);
 pub(super) const RING_PULSE: Duration = Duration::from_millis(300);
+/// How long the pointer stays still before it is at rest.
+pub(super) const POINTER_REST: Duration = Duration::from_millis(80);
 
 /// A session's cues.
 #[derive(Debug, Default)]
@@ -22,6 +25,7 @@ pub(super) struct Cues {
     closing: Option<(CloseReason, Instant)>,
     frame_until: Option<Instant>,
     ring_until: Option<Instant>,
+    rest_at: Option<Instant>,
 }
 
 /// What ending cues leave for the host.
@@ -31,6 +35,8 @@ pub(super) struct Settled {
     pub(super) close: Option<CloseReason>,
     /// An accent ended: the overlays draw again.
     pub(super) repaint: bool,
+    /// The pointer came to rest.
+    pub(super) rested: bool,
 }
 
 impl Cues {
@@ -66,15 +72,25 @@ impl Cues {
         self.closing.map(|(reason, _)| reason)
     }
 
-    /// Let go of the accents now, for a timer that could not be started.
+    /// The pointer moved at `now`: it is at rest once it stays still for
+    /// `POINTER_REST`. Returns whether no rest was awaited, so the timer
+    /// must be armed; one awaited is pushed back and the timer, waking at the
+    /// old deadline, waits again.
+    pub(super) fn rest_from(&mut self, now: Instant) -> bool {
+        self.rest_at.replace(now + POINTER_REST).is_none()
+    }
+
+    /// Let go of the accents and the rest awaited now, for a timer that
+    /// could not be started.
     pub(super) fn clear_accents(&mut self) {
         self.frame_until = None;
         self.ring_until = None;
+        self.rest_at = None;
     }
 
     /// How long until the next cue ends, at least a millisecond.
     pub(super) fn next_wake(&self, now: Instant) -> Option<Duration> {
-        let ends = [self.closing.map(|(_, until)| until), self.frame_until, self.ring_until];
+        let ends = [self.closing.map(|(_, until)| until), self.frame_until, self.ring_until, self.rest_at];
         let soonest = ends.into_iter().flatten().filter(|until| *until > now).min()?;
         Some((soonest - now).max(Duration::from_millis(1)))
     }
@@ -89,6 +105,7 @@ impl Cues {
             }
         }
         settled.close = self.closing.filter(|(_, end)| *end <= now).map(|(reason, _)| reason);
+        settled.rested = self.rest_at.take_if(|at| *at <= now).is_some();
         settled
     }
 }
@@ -99,7 +116,7 @@ impl Cues {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cues, FRAME_FLASH, RING_PULSE, Settled};
+    use super::{Cues, FRAME_FLASH, POINTER_REST, RING_PULSE, Settled};
     use crate::render::MotionScale;
     use crate::screen_tools::CloseReason;
     use std::time::{Duration, Instant};
@@ -118,7 +135,7 @@ mod tests {
         assert!(!cues.frame_lit(start + FRAME_FLASH));
         assert_eq!(cues.next_wake(start), Some(FRAME_FLASH));
         let settled = cues.settle(start + FRAME_FLASH);
-        assert_eq!(settled, Settled { close: None, repaint: true });
+        assert_eq!(settled, Settled { close: None, repaint: true, rested: false });
         assert_eq!(cues.next_wake(start + FRAME_FLASH), None, "nothing left to wait for");
     }
 
@@ -144,6 +161,24 @@ mod tests {
         assert_eq!(cues.closing(), Some(CloseReason::Cancelled));
         assert_eq!(cues.settle(after(start, 119)).close, None);
         assert_eq!(cues.settle(after(start, 120)).close, Some(CloseReason::Cancelled));
+    }
+
+    #[test]
+    fn a_moving_pointer_comes_to_rest_only_once_it_stays_still() {
+        let start = Instant::now();
+        let mut cues = Cues::default();
+        assert!(cues.rest_from(start), "the first move arms the timer");
+        assert_eq!(cues.next_wake(start), Some(POINTER_REST));
+        for milliseconds in [30, 60] {
+            assert!(!cues.rest_from(after(start, milliseconds)), "a move while awaiting arms nothing more");
+        }
+        let early = cues.settle(start + POINTER_REST);
+        assert!(!early.rested && !early.repaint, "still moving 60 ms in: no question yet");
+        assert_eq!(cues.next_wake(start + POINTER_REST), Some(Duration::from_millis(60)), "the timer waits again");
+        assert!(cues.settle(after(start, 140)).rested, "80 ms after the last move");
+        assert!(!cues.settle(after(start, 200)).rested, "once");
+        assert_eq!(cues.next_wake(after(start, 200)), None);
+        assert!(cues.rest_from(after(start, 300)), "the next move awaits a new rest");
     }
 
     #[test]

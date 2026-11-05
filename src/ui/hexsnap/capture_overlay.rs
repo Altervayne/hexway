@@ -127,7 +127,7 @@ impl CapturePainter<'_> {
         if is_empty(shown.area) || !self.names_here(shown.area) {
             return Ok(());
         }
-        let words = readout_words(shown, self.screen.titles, self.screen.screens.len(), self.catalog);
+        let words = readout_words(shown, (self.screen.titles, tool.found()), self.screen.screens.len(), self.catalog);
         let inside = matches!(shown.taken, Taken::Screen(_) | Taken::AllScreens);
         draw_snap_readout(context, (palette, style), (words, framed, screen), inside)?;
         Ok(())

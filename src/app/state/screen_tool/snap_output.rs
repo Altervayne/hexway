@@ -1,8 +1,9 @@
 //! What becomes of a capture once it is cut: the snap output worker encodes
 //! it as a PNG, saves that to the Screenshots folder or the person's chosen
 //! one, and scales thumbnails, each its own job so the clipboard never waits
-//! for a save; it also writes the kind, mode and loupe a session left to
-//! Hexsnap's state. It runs in the multithreaded apartment,
+//! for a save; it also reads the text in a Text-mode crop and writes the
+//! kind, mode and loupe a session left to Hexsnap's state. It runs in the
+//! multithreaded apartment,
 //! off the UI thread, and queues each outcome for it; the signal is a
 //! pending event, so an answer is never dropped. An outcome names the
 //! capture it answers by serial, so one for a capture already replaced is
@@ -19,9 +20,10 @@ use crate::app::workers::WorkerSpawnError;
 use crate::config::{StateChange, hexsnap_state_path, save_snap_state};
 use crate::locale::{Catalog, TextKey};
 use super::snap_save::{SaveFailure, save_file};
+use super::snap_text::read_text;
 use crate::platform::{
-    ImagePixels, LocalTime, SystemEvent, WorkerPoster, current_local_time, default_screenshots_folder, encode_image,
-    free_space, scale_image,
+    ImagePixels, LocalTime, RecognitionError, SystemEvent, WorkerPoster, current_local_time, default_screenshots_folder,
+    encode_image, free_space, largest_recognized_side, recognize_text, scale_image,
 };
 use crate::screen_tools::{FileKind, StampTime, file_stem};
 
@@ -49,6 +51,8 @@ pub(super) enum SnapWork {
     Thumbnail { image: ImagePixels, width: u32, height: u32 },
     /// Write one change to Hexsnap's state.
     State(StateChange),
+    /// Read the text in the image.
+    Recognize(ImagePixels),
 }
 
 /// A job and the capture that asked for it.
@@ -69,6 +73,8 @@ pub(super) enum SnapResult {
     /// The state was written, or why not; with nowhere to write it, that was
     /// said and nothing was tried.
     State(Result<(), String>),
+    /// The lines read, or why none were.
+    Recognized(Result<Vec<String>, RecognitionError>),
 }
 
 /// The answer to one request.
@@ -131,6 +137,7 @@ fn serve(request: SnapRequest) -> SnapOutcome {
                 SnapResult::State(Ok(()))
             }
         },
+        SnapWork::Recognize(image) => SnapResult::Recognized(read_text(&image, largest_recognized_side, recognize_text)),
     };
     SnapOutcome { serial: request.serial, result }
 }

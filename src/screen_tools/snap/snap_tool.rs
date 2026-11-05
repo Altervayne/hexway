@@ -13,7 +13,7 @@ use super::super::session::frame_set::{VirtualPoint, VirtualRect};
 use super::super::session::session_state::Intent;
 use super::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer, SnapStage};
 use super::selection::{Selection, Taken, drawn, is_empty, lit, rect_between, union, whole};
-use super::smart_area::{Levels, levels_at};
+use super::smart_area::{FoundElements, Levels, levels_at};
 use super::window_hits::{intersection, window_at};
 use super::window_snap::{snap_area, snap_reach};
 
@@ -41,6 +41,8 @@ pub struct SnapTool {
     pub(super) pointer: Option<VirtualPoint>,
     pub(super) delay: u8,
     pub(super) menu: bool,
+    /// What UI Automation last found under the pointer.
+    pub(super) found: Option<FoundElements>,
 }
 
 impl SnapTool {
@@ -63,6 +65,7 @@ impl SnapTool {
             pointer: None,
             delay,
             menu: false,
+            found: None,
         };
         if !tool.can_choose(mode) {
             tool.mode = SnapMode::Region;
@@ -223,7 +226,7 @@ impl SnapTool {
         let frames = desk.frames.frames();
         let shown = match self.mode {
             SnapMode::Region => {
-                let levels = levels_at(desk.frames, desk.windows, at);
+                let levels = levels_at(desk.frames, desk.windows, self.found.as_ref(), at);
                 if levels.as_ref().map(|levels| levels.outer) != self.levels.as_ref().map(|levels| levels.outer) {
                     self.depth = 0;
                 }

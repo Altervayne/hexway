@@ -8,8 +8,8 @@
 // -- Windows Imports --
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
-    RegisterClipboardFormatW, SetClipboardData,
+    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
+    OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
@@ -17,6 +17,7 @@ use windows::Win32::System::Memory::{
 use windows::core::w;
 
 // -- Crate Imports --
+use super::capture::{CopyFailure, open_with_retries};
 use super::window::WindowHandle;
 use super::{Error, most_recent_error_code};
 
@@ -28,25 +29,49 @@ const UNICODE_TEXT_FORMAT: u32 = 13;
 /// whole document pastes its start into a one-line field.
 const MAXIMUM_PASTE_UNITS: usize = 4096;
 
+/// The clipboard's sequence number, which changes with each change of what
+/// it holds: two equal readings mean nothing was copied between them.
+pub fn clipboard_sequence() -> u32 {
+    // SAFETY: reads a counter of the window station; no clipboard is opened.
+    unsafe { GetClipboardSequenceNumber() }
+}
+
 /// Put `text` on the clipboard as Unicode text, owned by `owner`.
 pub fn copy_text(owner: WindowHandle, text: &str) -> Result<(), Error> {
     copy_unicode(owner, text, false)
 }
 
 /// Put `text` on the clipboard as Unicode text, marked not to upload to
-/// the cloud clipboard. For text read out of
-/// something the person captured.
-#[expect(dead_code, reason = "nothing copies recognized text yet")]
-pub fn copy_text_local(owner: WindowHandle, text: &str) -> Result<(), Error> {
-    copy_unicode(owner, text, true)
+/// the cloud clipboard. For text read out of something the person captured;
+/// a clipboard another program holds is tried again as an image copy is.
+pub fn copy_text_local(owner: WindowHandle, text: &str) -> Result<(), CopyFailure> {
+    open_with_retries(
+        || {
+            // SAFETY: opens the clipboard for this thread's window; closed in
+            // `fill_open_clipboard`.
+            unsafe { OpenClipboard(Some(owner.hwnd())) }.map_err(|_| most_recent_error_code())
+        },
+        std::thread::sleep,
+    )?;
+    fill_open_clipboard(text, true).map_err(|error| match error {
+        Error::ClipboardFailed(code) => CopyFailure::Failed(code),
+        _ => CopyFailure::Failed(0),
+    })
 }
 
 fn copy_unicode(owner: WindowHandle, text: &str, local_only: bool) -> Result<(), Error> {
+    // SAFETY: the clipboard is opened for this thread's window, and closed by
+    // `fill_open_clipboard`.
+    unsafe { OpenClipboard(Some(owner.hwnd())) }.map_err(|_| Error::ClipboardFailed(most_recent_error_code()))?;
+    fill_open_clipboard(text, local_only)
+}
+
+/// Empty the clipboard this thread opened, put `text` on it, and close it.
+fn fill_open_clipboard(text: &str, local_only: bool) -> Result<(), Error> {
     let bytes: Vec<u8> = text.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect();
-    // SAFETY: the clipboard is opened for this thread's window and closed on
-    // every path below.
+    // SAFETY: the clipboard is open on this thread and closed on every path
+    // below.
     unsafe {
-        OpenClipboard(Some(owner.hwnd())).map_err(|_| Error::ClipboardFailed(most_recent_error_code()))?;
         let result = EmptyClipboard()
             .map_err(|_| Error::ClipboardFailed(most_recent_error_code()))
             .and_then(|()| put_bytes(UNICODE_TEXT_FORMAT, &bytes))

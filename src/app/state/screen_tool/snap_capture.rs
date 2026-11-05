@@ -176,7 +176,7 @@ impl AppState {
 
     /// Take the worker's answers and the clipboard's: a capture whose PNG is
     /// back goes on the clipboard and is saved, and one whose clipboard and
-    /// save have answered shows its chip.
+    /// save have answered shows its chip; text read goes to Text mode.
     pub(super) fn drain_snap_outputs(&mut self) {
         let answered = self.screen_tool.snap_output.as_ref().map(SnapOutput::answered).unwrap_or_default();
         for outcome in answered {
@@ -185,6 +185,10 @@ impl AppState {
                 if let Err(reason) = written {
                     eprintln!("hexway: Hexsnap's {reason}");
                 }
+                continue;
+            }
+            if let SnapResult::Recognized(read) = outcome.result {
+                self.on_recognized(outcome.serial, read);
                 continue;
             }
             let Some(pending) = self.screen_tool.snap_pending.as_mut().filter(|pending| pending.serial == outcome.serial) else {
@@ -206,7 +210,7 @@ impl AppState {
                     }
                     (pending.outcome.saved, pending.saving) = (Some(saved), false);
                 }
-                SnapResult::State(_) => {}
+                SnapResult::State(_) | SnapResult::Recognized(_) => {}
             }
         }
         if let Some((serial, copied)) = self.screen_tool.snap_copied.take() {
@@ -215,6 +219,7 @@ impl AppState {
             }
         }
         self.show_finished_capture();
+        self.drain_text_copy();
     }
 
     /// The pending capture's PNG is back: each step that follows, in order.

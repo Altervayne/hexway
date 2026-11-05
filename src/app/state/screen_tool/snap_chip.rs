@@ -4,7 +4,8 @@
 //! It takes clicks and never the activation, so the focus stays where the
 //! capture gave it back. A chip stays 6 s, longer while the pointer is on
 //! it, and a newer one replaces it; the capture it is about is kept in
-//! memory until it goes, so one not saved can still be saved elsewhere. Its
+//! memory until it goes, so one not saved can still be saved elsewhere, and
+//! so is text read and not copied, so it can still be copied. Its
 //! thumbnail is a frame of its own on the render device.
 
 // -- Std Imports --
@@ -26,7 +27,7 @@ use crate::platform::{
 use crate::render::{
     Color, DpiScale, LogicalPoint, MotionScale, Presence, RenderContext, RenderDevice, SurfaceOpacity, WindowSurface,
 };
-use crate::screen_tools::VirtualRect;
+use crate::screen_tools::{RecognizedText, VirtualRect};
 use crate::ui::motion::CHIP;
 use crate::ui::{CaptureChip, ChipFace, chip_size};
 
@@ -87,6 +88,8 @@ pub(super) struct SnapChip {
     /// A capture whose folder is being chosen, held apart from the chip so a
     /// newer capture or the chip's close neither replaces nor drops it.
     pub(super) choosing: Option<KeptCapture>,
+    /// Text read and not copied, which its Copy action copies.
+    pub(super) text: Option<RecognizedText>,
     /// When it goes, unless the pointer is on it or a delay counts.
     leaves: Option<Instant>,
 }
@@ -176,7 +179,7 @@ impl AppState {
     /// The chip goes at once, with what it kept.
     pub(super) fn hide_snap_chip(&mut self) {
         let chip = &mut self.screen_tool.snap_chip;
-        (chip.face, chip.kept, chip.leaves) = (None, None, None);
+        (chip.face, chip.kept, chip.text, chip.leaves) = (None, None, None, None);
         if let Some(window) = chip.window.as_mut().filter(|window| window.shown) {
             window.window.hide();
             window.shown = false;

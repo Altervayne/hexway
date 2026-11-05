@@ -3,8 +3,10 @@
 //! with a folder to choose), or not copied (the clipboard was busy or
 //! refused it), with the file's name or why under it. An app hiding its
 //! window from captures, or a fullscreen app taken whole, is said under the
-//! first line in place of the file's name. Pure: the words are the
-//! catalog's, the facts are given.
+//! first line in place of the file's name. Text read in Text mode has its
+//! own lines: how many were copied, none found, no recognition language
+//! (with Windows' settings to add one), not read, or not copied (offered to
+//! copy again). Pure: the words are the catalog's, the facts are given.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -13,12 +15,14 @@ use std::path::{Path, PathBuf};
 use super::snap_save::SaveFailure;
 use crate::locale::Catalog;
 use crate::platform::CopyFailure;
+use crate::screen_tools::RecognizedText;
 use crate::ui::copy::{
-    SNAP_CHOOSE_FOLDER, SNAP_CLIPBOARD_BUSY, SNAP_CLIPBOARD_REFUSED, SNAP_COPIED, SNAP_COPIED_SAVED, SNAP_FULLSCREEN,
-    SNAP_NOT_COPIED, SNAP_NOT_COPIED_EITHER, SNAP_NOT_SAVED, SNAP_ON_CLIPBOARD, SNAP_OPEN, SNAP_PRIVACY, SNAP_SAVED_TO,
-    SNAP_SAVE_OFF, SNAP_SHOW_IN_FOLDER,
+    SNAP_CHOOSE_FOLDER, SNAP_CLIPBOARD_BUSY, SNAP_CLIPBOARD_CHANGED, SNAP_CLIPBOARD_REFUSED, SNAP_COPIED,
+    SNAP_COPIED_SAVED, SNAP_COPY_TEXT, SNAP_FULLSCREEN, SNAP_LANGUAGE_SETTINGS, SNAP_NOT_COPIED, SNAP_NOT_COPIED_EITHER,
+    SNAP_NOT_SAVED, SNAP_NO_TEXT, SNAP_NO_TEXT_LANGUAGE, SNAP_ON_CLIPBOARD, SNAP_OPEN, SNAP_PRIVACY, SNAP_SAVED_TO,
+    SNAP_SAVE_OFF, SNAP_SHOW_IN_FOLDER, SNAP_TEXT_COPIED, SNAP_TEXT_NOT_COPIED, SNAP_TEXT_NOT_READ, SNAP_TEXT_REFUSED,
 };
-use crate::ui::{ChipAction, ChipFace};
+use crate::ui::{ChipAction, ChipFace, NoteMark};
 
 /// What became of a capture.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,6 +72,68 @@ pub(super) fn capture_face(outcome: &CaptureOutcome, catalog: &Catalog) -> ChipF
     ChipFace::Card { thumbnail: outcome.thumbnail, title: text(title), detail, actions }
 }
 
+/// What became of the text read from a capture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum TextOutcome {
+    Copied(RecognizedText),
+    /// Read and not copied, as the clipboard said why; the chip offers it.
+    NotCopied(CopyFailure),
+    /// Read and not copied, as something else was copied since the take;
+    /// the chip offers it.
+    ClipboardChanged(RecognizedText),
+    /// Nothing read; the clipboard keeps what it held.
+    NothingFound,
+    /// No recognizer for the person's languages.
+    NoLanguage,
+    /// The recognizer failed or did not answer in time.
+    NotRead,
+}
+
+impl TextOutcome {
+    /// What came of the text, as an error-stream line: no word of it.
+    pub(super) fn said(&self) -> &'static str {
+        match self {
+            TextOutcome::Copied(_) => "hexway: the capture's text was copied",
+            TextOutcome::NotCopied(_) => "hexway: the capture's text was not copied",
+            TextOutcome::ClipboardChanged(_) => "hexway: the capture's text was not copied, as the clipboard changed",
+            TextOutcome::NothingFound => "hexway: no text was found in the capture",
+            TextOutcome::NoLanguage => "hexway: no text recognition language is installed",
+            TextOutcome::NotRead => "hexway: the capture's text could not be read",
+        }
+    }
+}
+
+/// The chip for text read from a capture, in `catalog`'s words. One line
+/// copied is a note; more show the start of the first under the count. Text
+/// not copied is offered to copy.
+pub(super) fn text_face(outcome: &TextOutcome, catalog: &Catalog) -> ChipFace {
+    let text = |key| catalog.text(key).to_owned();
+    let note = |mark, words| ChipFace::Line { mark, text: words, action: None };
+    let not_copied = |reason| ChipFace::Card {
+        thumbnail: None,
+        title: text(SNAP_TEXT_NOT_COPIED),
+        detail: text(reason),
+        actions: vec![(ChipAction::CopyText, text(SNAP_COPY_TEXT))],
+    };
+    match outcome {
+        TextOutcome::Copied(read) if read.lines == 1 => note(NoteMark::Letters, catalog.count(SNAP_TEXT_COPIED, 1, [])),
+        TextOutcome::Copied(read) => {
+            let title = catalog.count(SNAP_TEXT_COPIED, read.lines, []);
+            ChipFace::Card { thumbnail: None, title, detail: read.preview.clone(), actions: Vec::new() }
+        }
+        TextOutcome::NotCopied(CopyFailure::Busy) => not_copied(SNAP_CLIPBOARD_BUSY),
+        TextOutcome::NotCopied(CopyFailure::Failed(_)) => not_copied(SNAP_TEXT_REFUSED),
+        TextOutcome::ClipboardChanged(_) => not_copied(SNAP_CLIPBOARD_CHANGED),
+        TextOutcome::NothingFound => note(NoteMark::Letters, text(SNAP_NO_TEXT)),
+        TextOutcome::NoLanguage => ChipFace::Line {
+            mark: NoteMark::Info,
+            text: text(SNAP_NO_TEXT_LANGUAGE),
+            action: Some((ChipAction::LanguageSettings, text(SNAP_LANGUAGE_SETTINGS))),
+        },
+        TextOutcome::NotRead => note(NoteMark::None, text(SNAP_TEXT_NOT_READ)),
+    }
+}
+
 /// A path's last name, as Explorer shows it.
 fn file_name(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
@@ -79,11 +145,12 @@ fn file_name(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{CaptureOutcome, capture_face};
+    use super::{CaptureOutcome, TextOutcome, capture_face, text_face};
     use crate::app::state::screen_tool::snap_save::SaveFailure;
     use crate::locale::Catalog;
     use crate::platform::CopyFailure;
-    use crate::ui::{ChipAction, ChipFace};
+    use crate::screen_tools::RecognizedText;
+    use crate::ui::{ChipAction, ChipFace, NoteMark};
     use std::path::PathBuf;
 
     fn saved() -> Option<Result<PathBuf, SaveFailure>> {
@@ -134,5 +201,33 @@ mod tests {
         let french = Catalog::bundled("fr").expect("bundled");
         let (title, _, _) = lines(capture_face(&outcome(Ok(()), saved()), french));
         assert_eq!(title, "Copi\u{e9}e et enregistr\u{e9}e");
+    }
+
+    #[test]
+    fn text_read_says_how_many_lines_were_copied_and_each_failure_says_so() {
+        let english = Catalog::english();
+        let read = |count| TextOutcome::Copied(RecognizedText { text: String::new(), lines: count, preview: "Every surface...".to_owned() });
+        let line = |mark, text: &str| ChipFace::Line { mark, text: text.to_owned(), action: None };
+        assert_eq!(text_face(&read(1), english), line(NoteMark::Letters, "Copied 1 line of text"));
+        let (title, detail, actions) = lines(text_face(&read(3), english));
+        assert_eq!((title.as_str(), detail.as_str(), actions.len()), ("Copied 3 lines of text", "Every surface...", 0));
+        assert_eq!(text_face(&TextOutcome::NothingFound, english), line(NoteMark::Letters, "No text found."));
+        let ChipFace::Line { mark, text, action } = text_face(&TextOutcome::NoLanguage, english) else { panic!("a line") };
+        assert_eq!((mark, text.as_str()), (NoteMark::Info, "No text recognition language is installed."));
+        assert_eq!(action, Some((ChipAction::LanguageSettings, "Open Windows Settings".to_owned())), "it names the fix");
+        assert_eq!(text_face(&TextOutcome::NotRead, english), line(NoteMark::None, "The text could not be read."));
+        let (title, detail, actions) = lines(text_face(&TextOutcome::NotCopied(CopyFailure::Busy), english));
+        assert_eq!((title.as_str(), detail.as_str()), ("Text not copied", "The clipboard is busy."));
+        assert_eq!(actions, [ChipAction::CopyText], "never a silent loss: the text is offered");
+        let changed = TextOutcome::ClipboardChanged(RecognizedText { text: "x".to_owned(), lines: 1, preview: "x".to_owned() });
+        let (title, detail, actions) = lines(text_face(&changed, english));
+        assert_eq!((title.as_str(), detail.as_str()), ("Text not copied", "Something else was copied while the text was read."));
+        assert_eq!(actions, [ChipAction::CopyText]);
+        assert_eq!(lines(text_face(&TextOutcome::NotCopied(CopyFailure::Failed(5)), english)).1, "The clipboard refused the text.");
+        assert!(!TextOutcome::NothingFound.said().contains("above"), "the error stream says what happened");
+        let french = Catalog::bundled("fr").expect("bundled");
+        assert_eq!(lines(text_face(&changed, french)).0, "Texte non copi\u{e9}");
+        assert_eq!(text_face(&read(1), french), line(NoteMark::Letters, "1\u{a0}ligne de texte copi\u{e9}e"));
+        assert_eq!(lines(text_face(&read(3), french)).0, "3\u{a0}lignes de texte copi\u{e9}es");
     }
 }

@@ -201,6 +201,7 @@ impl AppState {
         self.on_hexpick_saves_finished();
         self.say_refused_history_saves();
         self.drain_snap_outputs();
+        self.drain_snap_elements();
     }
 
     /// End the session for `reason`: the focus goes back first unless
@@ -208,12 +209,14 @@ impl AppState {
     /// the holds are let go. The last pick is said on the run chip, even when
     /// a change of screens ended the session, since it was copied; a change
     /// of screens with no pick says nothing was copied. A history save
-    /// refused meanwhile is said last.
+    /// refused meanwhile is said last. UI Automation's answers still to come
+    /// are dropped, and text read while a delay held the chip shows.
     pub(in crate::app::state) fn end_screen_tool(&mut self, reason: CloseReason) {
         let Some(mut session) = self.screen_tool.session.take() else {
             return;
         };
         self.screen_tool.refreezing = None;
+        self.screen_tool.snap_elements.let_go();
         if reason != CloseReason::FocusLost {
             session.return_to.into_iter().for_each(return_focus);
         }
@@ -243,6 +246,7 @@ impl AppState {
             self.say_screen_tool_line(Phrase::new(SCREENS_CHANGED));
         }
         self.say_refused_history_saves();
+        self.show_parked_text();
     }
 
     /// The grab failed before any overlay showed, as the error stream just
@@ -250,6 +254,7 @@ impl AppState {
     pub(super) fn abandon_grab(&mut self, return_to: Option<ForeignWindow>) {
         return_to.into_iter().for_each(return_focus);
         self.release_screen_tool_holds();
+        self.show_parked_text();
     }
 
     /// Say `line` on the run chip.
@@ -287,7 +292,15 @@ mod tests {
 
     #[test]
     fn a_delay_s_grab_carries_its_kind_mode_and_delay_to_the_session_it_opens() {
-        let start = SnapStart { kind: SnapKind::Photo, mode: SnapMode::Region, loupe: false, hotkey: None, save: true, folder: None };
+        let start = SnapStart {
+            kind: SnapKind::Photo,
+            mode: SnapMode::Region,
+            loupe: false,
+            hotkey: None,
+            save: true,
+            folder: None,
+            find_controls: false,
+        };
         let carried = waiting(Some((SnapKind::Photo, SnapMode::Window, 3)));
         assert_eq!(carried.snap_opening(&start), (SnapKind::Photo, SnapMode::Window, 3), "the bar shows 3 s");
         assert_eq!(waiting(None).snap_opening(&start), (SnapKind::Photo, SnapMode::Region, 0), "a plain trigger");

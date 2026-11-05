@@ -86,8 +86,10 @@ mod system_event;
 mod system_messages;
 mod taskbar;
 mod taskbar_created;
+mod text_recognition;
 mod time_zone;
 mod tray;
+mod ui_elements;
 mod window;
 mod window_class;
 mod window_commands;
@@ -114,9 +116,7 @@ pub use capture::{
 pub use capture::{CopyFailure, copy_image};
 #[cfg_attr(test, expect(unused_imports, reason = "the recorder's tests save into a scratch folder of their own"))]
 pub use capture::default_recordings_folder;
-pub use clipboard::{copy_text, paste_text};
-#[expect(unused_imports, reason = "nothing copies recognized text yet")]
-pub use clipboard::copy_text_local;
+pub use clipboard::{clipboard_sequence, copy_text, copy_text_local, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
 pub use com::{ComApartment, OleSession};
@@ -228,11 +228,13 @@ pub use taskbar::{TaskbarShowWatch, announce_taskbar_to_apps, hide_shown_taskbar
 pub use taskbar::{hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
 pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
+pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_text};
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button};
 pub(crate) use tray::{
     TRAY_THREAD_NAMES, explorer_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
+pub use ui_elements::{ElementsError, FoundElement, element_reader};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};

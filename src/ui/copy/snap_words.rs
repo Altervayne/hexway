@@ -1,10 +1,11 @@
 //! Hexsnap's words: its bar's kinds, modes and Delay menu, the plate that
-//! names what a capture would take, the hint list's lines for its overlay,
-//! and what its chip says once a capture is copied, saved or neither. File
-//! names and sizes are code and never pass through here.
+//! names what a capture would take (with the roles of the controls UI
+//! Automation finds), the hint list's lines for its overlay, and what its
+//! chip says once a capture is copied, saved or neither, or once its text
+//! is read. File names and sizes are code and never pass through here.
 
 // -- Crate Imports --
-use crate::locale::{TemplateKey, TextKey};
+use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 pub const SNAP_PHOTO: TextKey = TextKey::new("hexsnap.photo");
 pub const SNAP_VIDEO: TextKey = TextKey::new("hexsnap.video");
@@ -47,6 +48,39 @@ pub const SNAP_CHOOSE_FOLDER: TextKey = TextKey::new("hexsnap.choose_folder");
 pub const SNAP_FOLDER_REFUSED: TextKey = TextKey::new("hexsnap.folder_refused");
 pub const SNAP_NOT_TAKEN: TextKey = TextKey::new("hexsnap.not_taken");
 pub const SNAP_UNTITLED: TextKey = TextKey::new("hexsnap.untitled");
+pub const SNAP_TEXT_COPIED: PluralKey<0> = PluralKey::new("hexsnap.text_copied", []);
+pub const SNAP_NO_TEXT: TextKey = TextKey::new("hexsnap.no_text");
+pub const SNAP_NO_TEXT_LANGUAGE: TextKey = TextKey::new("hexsnap.no_text_language");
+pub const SNAP_LANGUAGE_SETTINGS: TextKey = TextKey::new("hexsnap.language_settings");
+pub const SNAP_TEXT_NOT_READ: TextKey = TextKey::new("hexsnap.text_not_read");
+pub const SNAP_TEXT_NOT_COPIED: TextKey = TextKey::new("hexsnap.text_not_copied");
+pub const SNAP_TEXT_REFUSED: TextKey = TextKey::new("hexsnap.text_refused");
+pub const SNAP_CLIPBOARD_CHANGED: TextKey = TextKey::new("hexsnap.clipboard_changed");
+pub const SNAP_COPY_TEXT: TextKey = TextKey::new("hexsnap.copy_text");
+pub const SNAP_ROLE_BUTTON: TextKey = TextKey::new("hexsnap.role.button");
+pub const SNAP_ROLE_LINK: TextKey = TextKey::new("hexsnap.role.link");
+pub const SNAP_ROLE_TEXT_FIELD: TextKey = TextKey::new("hexsnap.role.text_field");
+pub const SNAP_ROLE_TEXT: TextKey = TextKey::new("hexsnap.role.text");
+pub const SNAP_ROLE_DOCUMENT: TextKey = TextKey::new("hexsnap.role.document");
+pub const SNAP_ROLE_LIST: TextKey = TextKey::new("hexsnap.role.list");
+pub const SNAP_ROLE_LIST_ITEM: TextKey = TextKey::new("hexsnap.role.list_item");
+pub const SNAP_ROLE_MENU: TextKey = TextKey::new("hexsnap.role.menu");
+pub const SNAP_ROLE_MENU_ITEM: TextKey = TextKey::new("hexsnap.role.menu_item");
+pub const SNAP_ROLE_TABS: TextKey = TextKey::new("hexsnap.role.tabs");
+pub const SNAP_ROLE_TAB: TextKey = TextKey::new("hexsnap.role.tab");
+pub const SNAP_ROLE_CHECK_BOX: TextKey = TextKey::new("hexsnap.role.check_box");
+pub const SNAP_ROLE_RADIO_BUTTON: TextKey = TextKey::new("hexsnap.role.radio_button");
+pub const SNAP_ROLE_COMBO_BOX: TextKey = TextKey::new("hexsnap.role.combo_box");
+pub const SNAP_ROLE_TREE_ITEM: TextKey = TextKey::new("hexsnap.role.tree_item");
+pub const SNAP_ROLE_IMAGE: TextKey = TextKey::new("hexsnap.role.image");
+pub const SNAP_ROLE_TOOLBAR: TextKey = TextKey::new("hexsnap.role.toolbar");
+pub const SNAP_ROLE_PANEL: TextKey = TextKey::new("hexsnap.role.panel");
+pub const SNAP_ROLE_GROUP: TextKey = TextKey::new("hexsnap.role.group");
+pub const SNAP_ROLE_HEADER: TextKey = TextKey::new("hexsnap.role.header");
+pub const SNAP_ROLE_SLIDER: TextKey = TextKey::new("hexsnap.role.slider");
+pub const SNAP_ROLE_SCROLL_BAR: TextKey = TextKey::new("hexsnap.role.scroll_bar");
+pub const SNAP_ROLE_TABLE: TextKey = TextKey::new("hexsnap.role.table");
+pub const SNAP_ROLE_ITEM: TextKey = TextKey::new("hexsnap.role.item");
 pub const HINT_TAKE_WINDOW: TextKey = TextKey::new("hint.take_window");
 pub const HINT_TAKE_CONTROL: TextKey = TextKey::new("hint.take_control");
 pub const HINT_SMALLER_LARGER: TextKey = TextKey::new("hint.smaller_larger");

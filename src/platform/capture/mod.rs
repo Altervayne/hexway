@@ -18,5 +18,6 @@ pub use dwm_flush::flush_composition;
 pub use hdr::hdr_screens;
 pub use screen_grab::{GrabFailure, grab_screen};
 pub use clipboard_image::{CopyFailure, copy_image};
+pub(super) use clipboard_image::open_with_retries;
 pub use png_output::{encode_image, scale_image};
 pub use screenshots_folder::{default_recordings_folder, default_screenshots_folder};

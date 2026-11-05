@@ -1,5 +1,6 @@
 //! The plate that names what a capture would take: its name (a window's
-//! title, "Colour box", "Area", "Display 2"), what kind of thing it is, and
+//! title, a control's own name where UI Automation gives one, "Colour box",
+//! "Area", "Display 2"), what kind of thing it is, and
 //! its size in the screen's real pixels. It stands over the outline's
 //! top-left corner, under the outline where the screen has no room above,
 //! and inside the corner where there is room neither way or for a whole
@@ -10,7 +11,8 @@ use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, RenderContext};
-use crate::screen_tools::{ElementKind, Selection, Taken};
+use super::role_words::role_word;
+use crate::screen_tools::{ElementKind, FoundElements, Selection, Taken};
 use crate::ui::copy::{
     SNAP_ALL_SCREENS, SNAP_AREA, SNAP_COLOUR_BOX, SNAP_CONTROL, SNAP_DESKTOP, SNAP_DISPLAY, SNAP_KIND_AREA,
     SNAP_KIND_CONTROL, SNAP_KIND_SCREEN, SNAP_KIND_WINDOW, SNAP_SCREENS, SNAP_UNTITLED,
@@ -22,16 +24,27 @@ use crate::ui::instruments::readout::{ReadoutLines, ReadoutRun, draw_readout, re
 const GAP: f32 = 10.0;
 
 /// What the plate says about `selection`: its name, its kind and its size.
-/// `titles` are the windows' titles by their place; `screens` is how many
-/// screens there are.
-pub(super) fn readout_words(selection: &Selection, titles: &[String], screens: usize, catalog: &Catalog) -> [String; 3] {
+/// `titles` are the windows' titles by their place, `found` what UI
+/// Automation found, whose names and roles name its controls; `screens` is
+/// how many screens there are.
+pub(super) fn readout_words(
+    selection: &Selection,
+    (titles, found): (&[String], Option<&FoundElements>),
+    screens: usize,
+    catalog: &Catalog,
+) -> [String; 3] {
     let text = |key| catalog.text(key).to_owned();
+    let given = |words: &str, key| if words.is_empty() { text(key) } else { words.to_owned() };
     let (name, kind) = match selection.taken {
         Taken::Window(place) => {
             let title = titles.get(place).filter(|title| !title.is_empty()).cloned();
             (title.unwrap_or_else(|| text(SNAP_UNTITLED)), text(SNAP_KIND_WINDOW))
         }
         Taken::Desktop => (text(SNAP_DESKTOP), text(SNAP_KIND_SCREEN)),
+        Taken::Element(ElementKind::Automation(place)) => match found.and_then(|found| found.elements.get(place)) {
+            Some(element) => (given(&element.name, SNAP_CONTROL), role_word(element, catalog)),
+            None => (text(SNAP_CONTROL), text(SNAP_KIND_CONTROL)),
+        },
         Taken::Element(ElementKind::Control) => (text(SNAP_CONTROL), text(SNAP_KIND_CONTROL)),
         Taken::Element(ElementKind::ColourBox) => (text(SNAP_COLOUR_BOX), text(SNAP_KIND_AREA)),
         Taken::Area => (text(SNAP_AREA), String::new()),
@@ -86,7 +99,7 @@ mod tests {
     use super::{readout_origin, readout_words};
     use crate::locale::Catalog;
     use crate::render::{LogicalPoint, LogicalRect};
-    use crate::screen_tools::{ElementKind, Selection, Taken, VirtualRect};
+    use crate::screen_tools::{ControlRole, ElementKind, FoundArea, FoundElements, Selection, Taken, VirtualRect};
 
     const SCREEN: LogicalRect = LogicalRect { left: 0.0, top: 0.0, right: 1280.0, bottom: 720.0 };
 
@@ -98,15 +111,29 @@ mod tests {
     fn the_plate_names_what_is_taken_its_kind_and_its_real_pixels() {
         let english = Catalog::english();
         let titles = ["Notes - Writer".to_owned()];
-        assert_eq!(readout_words(&selection(Taken::Window(0)), &titles, 1, english), ["Notes - Writer", "window", "300 x 120"]);
+        assert_eq!(readout_words(&selection(Taken::Window(0)), (&titles[..], None), 1, english), ["Notes - Writer", "window", "300 x 120"]);
         let unnamed = [String::new()];
-        assert_eq!(readout_words(&selection(Taken::Window(0)), &unnamed, 1, english)[0], "Untitled window");
-        let colour_box = readout_words(&selection(Taken::Element(ElementKind::ColourBox)), &titles, 1, english);
+        assert_eq!(readout_words(&selection(Taken::Window(0)), (&unnamed[..], None), 1, english)[0], "Untitled window");
+        let colour_box = readout_words(&selection(Taken::Element(ElementKind::ColourBox)), (&titles[..], None), 1, english);
         assert_eq!(colour_box[..2], ["Colour box".to_owned(), "area".to_owned()]);
-        assert_eq!(readout_words(&selection(Taken::Screen(1)), &titles, 2, english)[0], "Display 2");
-        assert_eq!(readout_words(&selection(Taken::AllScreens), &titles, 2, english)[1], "2 screens");
+        assert_eq!(readout_words(&selection(Taken::Screen(1)), (&titles[..], None), 2, english)[0], "Display 2");
+        assert_eq!(readout_words(&selection(Taken::AllScreens), (&titles[..], None), 2, english)[1], "2 screens");
         let french = Catalog::bundled("fr").expect("bundled");
-        assert_eq!(readout_words(&selection(Taken::Area), &titles, 1, french)[..2], ["Zone".to_owned(), String::new()]);
+        assert_eq!(readout_words(&selection(Taken::Area), (&titles[..], None), 1, french)[..2], ["Zone".to_owned(), String::new()]);
+    }
+
+    #[test]
+    fn a_control_ui_automation_found_is_named_by_its_own_name_and_role() {
+        let english = Catalog::english();
+        let area = VirtualRect { left: 0, top: 0, right: 9, bottom: 9 };
+        let (name, windows_role) = ("Get started".to_owned(), "Schaltfl\u{e4}che".to_owned());
+        let named = FoundArea { area, name, role: Some(ControlRole::Button), windows_role };
+        let blank = FoundArea { name: String::new(), role: None, windows_role: String::new(), ..named.clone() };
+        let found = FoundElements { window: 7, elements: vec![named, blank] };
+        let taken = |place| selection(Taken::Element(ElementKind::Automation(place)));
+        assert_eq!(readout_words(&taken(0), (&[], Some(&found)), 1, english)[..2], ["Get started".to_owned(), "button".to_owned()]);
+        assert_eq!(readout_words(&taken(1), (&[], Some(&found)), 1, english)[..2], ["Control".to_owned(), "control".to_owned()]);
+        assert_eq!(readout_words(&taken(5), (&[], None), 1, english)[0], "Control", "an answer since replaced");
     }
 
     #[test]

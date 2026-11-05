@@ -5,16 +5,22 @@
 //! The overlay's tool is here: its words (`capture_kinds`), what it lights
 //! or draws (`selection`), smart selection's levels (`smart_area`), where a
 //! drawn side snaps (`window_snap`), the tool over a session (`snap_tool`,
-//! with what its keys ask in `snap_keys`), and a still's delay (`delay`). A
-//! recording's rules are here too: the area it covers and the size it is
-//! encoded at (`record_area`), the free space it needs (`record_space`) and
-//! its constant timeline (`record_timeline`).
+//! with what its keys ask in `snap_keys` and what it asks of UI Automation
+//! in `found_controls`, the roles of what it finds in `control_roles`), and
+//! a still's delay (`delay`).
+//! Text mode's text, and the size a crop is read at, are in
+//! `recognized_text`. A recording's rules are here too: the area it covers
+//! and the size it is encoded at (`record_area`), the free space it needs
+//! (`record_space`) and its constant timeline (`record_timeline`).
 
 // Submodules.
 pub(super) mod capture_kinds;
+pub(super) mod control_roles;
 pub(super) mod crop;
 pub(super) mod delay;
 pub(super) mod file_name;
+mod found_controls;
+pub(super) mod recognized_text;
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
 pub(super) mod record_area;
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]

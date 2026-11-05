@@ -24,13 +24,15 @@ pub(crate) use session::frame_set::{Frame, FrameSet, Pixel, VirtualPoint, Virtua
 pub(crate) use session::session_state::{CloseReason, Intent, Phase, SessionInput, SessionState, drag_threshold};
 pub(crate) use snap::crop::{crop, fit_within, stitch};
 pub(crate) use snap::file_name::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_sweepable, numbered_name};
+pub(crate) use snap::recognized_text::{RecognizedText, recognition_size, recognized};
 pub(crate) use snap::record_area::{HARDWARE_LIMIT, SOFTWARE_LIMIT, encoded_size, recorded_area};
 pub(crate) use snap::record_space::{SpaceChecks, SpaceLine, StartSpace, keeps_recording, start_space};
 pub(crate) use snap::record_timeline::{FRAMES_PER_SECOND, RecordTimeline};
 pub(crate) use snap::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer, SnapStage};
 pub(crate) use snap::delay::{Countdown, DELAYS};
 pub(crate) use snap::selection::{Selection, Taken, is_empty};
-pub(crate) use snap::smart_area::ElementKind;
+pub(crate) use snap::control_roles::{ControlRole, control_role};
+pub(crate) use snap::smart_area::{ElementKind, FoundArea, FoundElements};
 pub(crate) use snap::snap_tool::SnapTool;
 pub(crate) use snap::window_hits::{HitWindow, uncapturable_in};
 #[cfg(test)]

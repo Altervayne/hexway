@@ -172,6 +172,16 @@ windows = { version = "0.62", features = [
     # Media Foundation: the sink writer, the fragmented MP4 sink, the DXGI
     # device manager, surface buffers and samples, and the encoder probe.
     "Win32_Media_MediaFoundation",
+    # -- Text recognition --
+    # `Windows.Media.Ocr`: the engine for the person's languages, its
+    # recognition of one bitmap and the lines it reads.
+    "Media_Ocr",
+    # `SoftwareBitmap` and its locked buffer: the captured pixels handed to
+    # the recognizer.
+    "Graphics_Imaging",
+    # `ISoftwareBitmapNative`: the native side of a `SoftwareBitmap`, for
+    # filling one from captured rows without a round trip through a stream.
+    "Win32_System_WinRT_Graphics_Imaging",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

@@ -1,5 +1,5 @@
 //! Hexway's side of the screen tools: Hexspan, Hexpick and Hexsnap (its
-//! input, capture, chip and delay in the `snap_` files), each opened by
+//! input, capture, text, chip and delay in the `snap_` files), each opened by
 //! its action, its side panel item, a routine step or its hotkey. A trigger,
 //! unless refused, hides Hexway's own passing surfaces at once
 //! (`before_grab`), waits for the desktop to compose without them, and grabs
@@ -38,6 +38,7 @@ mod snap_chip;
 mod snap_chip_place;
 mod snap_cut;
 mod snap_delay;
+mod snap_elements;
 mod snap_folder;
 mod snap_fullscreen;
 mod snap_input;
@@ -45,6 +46,7 @@ mod snap_lines;
 mod snap_output;
 mod snap_save;
 mod snap_start;
+mod snap_text;
 mod tips;
 
 // -- Std Imports --
@@ -175,6 +177,10 @@ pub(super) struct ScreenTool {
     snap_serial: u64,
     snap_pending: Option<snap_capture::PendingCapture>,
     snap_copied: Rc<Cell<snap_capture::CopyAnswer>>,
+    /// Text mode's recognition awaited, by serial, with the clipboard's answer.
+    snap_text: snap_text::SnapText,
+    /// The controls inside apps asked of UI Automation, by session.
+    snap_elements: snap_elements::SnapElements,
     snap_delay: Option<snap_delay::DelayRun>,
     snap_reopen: Option<snap_delay::Reopen>,
 }
@@ -201,6 +207,8 @@ impl ScreenTool {
             snap_serial: 0,
             snap_pending: None,
             snap_copied: Rc::default(),
+            snap_text: snap_text::SnapText::default(),
+            snap_elements: snap_elements::SnapElements::default(),
             snap_delay: None,
             snap_reopen: None,
         }

@@ -1,9 +1,11 @@
 //! Hexsnap's chip, in the run chip's family: a card for a capture, with its
 //! thumbnail, what became of it, a second line and its actions (Open and
-//! Show in folder, or Choose a folder... when it was not saved), or a line
-//! for a note (a delay counting down, a fullscreen app, screens that
-//! changed). Either has its close in the top-right corner. The window takes
-//! clicks and never focus; what a click chose comes back as a `ChipAction`.
+//! Show in folder, Choose a folder... when it was not saved, Copy text for
+//! text not copied), or a line for a note (a delay counting down, a
+//! fullscreen app, screens that changed, text copied or none found, no
+//! recognition language). Either has its close in the top-right corner. The
+//! window takes clicks and never focus; what a click chose comes back as a
+//! `ChipAction`.
 
 // -- Crate Imports --
 use crate::config::BarStyle;
@@ -15,8 +17,9 @@ use crate::render::{
 use crate::screen_tools::VirtualRect;
 use crate::ui::PointerEvent;
 use crate::ui::controls::centred_box;
-use crate::ui::glyphs::glyph_edit::CLOSE;
+use crate::ui::glyphs::glyph_edit::{CLOSE, LETTERS};
 use crate::ui::glyphs::glyph_instruments::CLOCK;
+use crate::ui::glyphs::glyph_settings::INFO;
 use crate::ui::instruments::frame_space::FrameDrawer;
 
 /// The margin round the plate its elevation is drawn in, the card's padding,
@@ -41,6 +44,10 @@ pub enum ChipAction {
     Open,
     ShowInFolder,
     ChooseFolder,
+    /// Windows' language settings, where a recognition language is added.
+    LanguageSettings,
+    /// Copy the text read from a capture, which was not copied.
+    CopyText,
     Close,
 }
 
@@ -60,6 +67,10 @@ pub enum ChipFace {
 pub enum NoteMark {
     /// A delay counting down.
     Clock,
+    /// Text read from a capture, or none found.
+    Letters,
+    /// Something to set up in Windows.
+    Info,
     None,
 }
 
@@ -67,6 +78,8 @@ impl NoteMark {
     fn glyph(self) -> Option<&'static Glyph> {
         match self {
             NoteMark::Clock => Some(&CLOCK),
+            NoteMark::Letters => Some(&LETTERS),
+            NoteMark::Info => Some(&INFO),
             NoteMark::None => None,
         }
     }

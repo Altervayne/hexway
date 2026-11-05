@@ -1,9 +1,10 @@
 //! How Hexsnap opens and what a capture does, as its two files say: the
-//! hotkey, whether a capture is also saved and where, from its
-//! `settings.ini`; the kind, mode and loupe used last, from its `state.ini`.
-//! Both are read, never written, at startup and at each capture, so a hand
-//! edit is taken in; the state is written by the snap output worker when a
-//! session leaves it changed.
+//! hotkey, whether a capture is also saved and where, and whether smart
+//! selection finds controls inside apps, from its `settings.ini`; the kind,
+//! mode and loupe used last, from its `state.ini`. Both are read, never
+//! written, at startup and at each capture, so a hand edit is taken in; the
+//! state is written by the snap output worker when a session leaves it
+//! changed.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -26,6 +27,9 @@ pub(super) struct SnapStart {
     pub(super) save: bool,
     /// The chosen folder; `None` for the Screenshots folder.
     pub(super) folder: Option<PathBuf>,
+    /// Whether smart selection asks UI Automation for the controls inside
+    /// apps.
+    pub(super) find_controls: bool,
 }
 
 impl SnapStart {
@@ -46,6 +50,7 @@ impl SnapStart {
             },
             save: settings.capture.save,
             folder,
+            find_controls: settings.capture.find_controls,
         }
     }
 
@@ -135,11 +140,13 @@ mod tests {
         let start = SnapStart::from_files(&settings, state);
         assert_eq!((start.kind, start.mode, start.loupe), (SnapKind::Video, SnapMode::Window, true));
         assert_eq!((start.hotkey, start.save, start.folder.clone()), (None, true, None), "no hotkey, saved to Screenshots");
+        assert!(!start.find_controls, "UI Automation is asked nothing by default");
         settings.capture.hotkey = HotkeySetting::Chord(HotkeyChord::DEFAULT);
         settings.capture.save = false;
+        settings.capture.find_controls = true;
         settings.save_folder = Some("relative".to_owned());
         let changed = SnapStart::from_files(&settings, SnapState::default());
-        assert_eq!((changed.hotkey, changed.save), (Some(HotkeyChord::DEFAULT), false));
+        assert_eq!((changed.hotkey, changed.save, changed.find_controls), (Some(HotkeyChord::DEFAULT), false, true));
         assert_eq!(changed.folder, None, "a refused folder leaves captures in Screenshots");
     }
 

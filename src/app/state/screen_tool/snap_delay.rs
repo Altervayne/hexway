@@ -4,8 +4,10 @@
 //! at zero the chip goes at once and a fresh grab reopens the same kind,
 //! mode and delay. The hotkey, the chip's close, another screen tool opening
 //! and a change of screens cancel it; Esc never does, since the chip never
-//! has the keyboard. What touches a delay is decided in `DelayRun::step`,
-//! pure; what the chip's actions do is here too.
+//! has the keyboard. Text read while the countdown holds the chip shows once
+//! it lets go. What touches a delay is decided in `DelayRun::step`,
+//! pure; what the chip's actions do is here too, Windows' language settings
+//! among them.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -19,6 +21,9 @@ use crate::platform::{LaunchRequest, ScreenRectangle};
 use crate::screen_tools::{Countdown, SnapKind, SnapMode};
 use crate::ui::copy::{SNAP_CAPTURING_IN, SNAP_SCREENS_CHANGED};
 use crate::ui::{ChipAction, ChipFace, NoteMark};
+
+/// Windows' language settings, where a text recognition language is added.
+const LANGUAGE_SETTINGS_PAGE: &str = "ms-settings:regionlanguage";
 
 /// What a fresh grab after a delay opens in: the kind, the mode and the
 /// delay the bar shows.
@@ -112,10 +117,12 @@ impl AppState {
             DelayStep::Cancel => {
                 self.screen_tool.snap_delay = None;
                 self.hide_snap_chip();
+                self.show_parked_text();
             }
             DelayStep::CancelForScreens(screen) => {
                 self.screen_tool.snap_delay = None;
                 self.say_snap_screens_changed(Some(screen));
+                self.show_parked_text();
             }
             DelayStep::Fire(reopen) => {
                 self.screen_tool.snap_delay = None;
@@ -161,6 +168,11 @@ impl AppState {
                 self.request_launch("the capture's folder", folder_request(path.to_string_lossy().into_owned()));
             }
             (ChipAction::ChooseFolder, _) => self.choose_capture_folder(),
+            (ChipAction::LanguageSettings, _) => {
+                self.hide_snap_chip();
+                self.request_launch("Windows' language settings", LaunchRequest::open(LANGUAGE_SETTINGS_PAGE));
+            }
+            (ChipAction::CopyText, _) => self.copy_kept_text(),
             (ChipAction::Open | ChipAction::ShowInFolder, None) => {}
         }
     }
