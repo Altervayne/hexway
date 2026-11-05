@@ -97,20 +97,45 @@ impl SettingsView {
     /// After a press: the focus rests on a stop of the Tab order, never on a
     /// row or a hit, so what is typed next still lands in the box or rail.
     pub(super) fn converter_settle_press_focus(&mut self) {
-        match self.focus {
-            Some(Target::Converter(ConverterTarget::Category(_))) => self.focus = Some(Target::Converter(ConverterTarget::Rail)),
-            Some(Target::Converter(ConverterTarget::Hit(_) | ConverterTarget::SearchClear)) => {
+        // A press off the sheet and its unit buttons closes the picker; one on
+        // the sheet leaves the focus on the button it opened from.
+        let on_sheet = matches!(
+            self.pressed,
+            Some(Target::Converter(ConverterTarget::Picker(_) | ConverterTarget::PickerSheet | ConverterTarget::Unit(_)))
+        );
+        let side = self.converter.as_mut().and_then(|state| {
+            let side = state.picker_side();
+            if !on_sheet {
+                state.close_picker();
+            }
+            side
+        });
+        match (self.focus, side) {
+            (Some(Target::Converter(ConverterTarget::Picker(_) | ConverterTarget::PickerSheet)), Some(side)) => {
+                self.focus = Some(Target::Converter(ConverterTarget::Unit(side)));
+            }
+            (Some(Target::Converter(ConverterTarget::Category(_))), _) => self.focus = Some(Target::Converter(ConverterTarget::Rail)),
+            (Some(Target::Converter(ConverterTarget::Hit(_) | ConverterTarget::SearchClear)), _) => {
                 self.focus = Some(Target::Converter(ConverterTarget::Search));
             }
             _ => {}
         }
     }
 
-    /// The wheel by `notches`, up when positive: it scrolls the rail's list
-    /// while the pointer is over the column, and nothing else of the window.
+    /// The wheel by `notches`, up when positive: it scrolls the picker's list
+    /// while one is open, else the rail's list while the pointer is over the
+    /// column, and nothing else of the window.
     pub(super) fn converter_wheel(&mut self, notches: f32) -> SettingsOutcome {
+        let open = self.converter.as_ref().is_some_and(|state| state.picker.is_some());
         let over = self.pointer_at.is_some_and(|at| rail_column(self.size.height).contains(at));
-        let moved = over && self.converter.as_mut().is_some_and(|state| state.rail.scroll_by(-notches));
+        let moved = self.converter.as_mut().is_some_and(|state| {
+            let moved = match open {
+                true => state.scroll_picker(-notches),
+                false => over && state.rail.scroll_by(-notches),
+            };
+            state.hover_stale |= moved;
+            moved
+        });
         SettingsOutcome::redraw(moved)
     }
 }

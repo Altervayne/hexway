@@ -19,8 +19,8 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, LogicalSize, RenderContext};
 use crate::ui::converter::{
-    CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory, ConverterModel, ConverterState, ConverterTarget, Scene, Side,
-    draw_converter_body,
+    CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory, ConverterModel, ConverterState, ConverterTarget, ConverterTip, Scene,
+    Side, draw_converter_body,
 };
 use crate::ui::glyphs::glyph_instruments::SWAP;
 use crate::ui::settings::model::SettingsModel;
@@ -33,6 +33,9 @@ pub enum ConverterAction {
     Copy(String),
     /// Keep the window above the others, or not.
     KeepOnTop(bool),
+    /// A letter went into the picker's jump: the application wakes the
+    /// window when the letters' time is up.
+    JumpTyped,
 }
 
 impl Regions {
@@ -88,6 +91,7 @@ impl SettingsView {
             return false;
         }
         state.clear_search();
+        state.close_picker();
         state.rail.reveal();
         self.focus = Some(Target::Converter(ConverterTarget::Field(Side::From)));
         // The caret starts at the field's start again, not where the old text slid it.
@@ -116,6 +120,7 @@ impl SettingsView {
             Some(Target::Converter(converter)) => Some(converter),
             _ => None,
         };
+        let now = Instant::now();
         let scene = Scene {
             state,
             catalog,
@@ -125,23 +130,35 @@ impl SettingsView {
             pressed: as_converter(self.pressed),
             focus: as_converter(self.focus),
             focus_visible: self.focus_visible,
-            copied: state.shows_copied(Instant::now()),
+            copied: state.shows_copied(now),
+            chip: state.jump_text(now),
             scroll: self.text_pointer.scroll(),
             size: self.size,
         };
         let drawn = draw_converter_body(context, &scene)?;
         state.layouts = drawn.layouts;
         state.rail.settle(drawn.rail.0, drawn.rail.1);
+        state.settle_picker(drawn.picker);
+        let stale = std::mem::take(&mut state.hover_stale);
         self.caret = drawn.caret;
         self.hits.extend(drawn.hits.into_iter().map(|(bounds, target)| (bounds, Target::Converter(target))));
+        // A wheel moved a list under a pointer at rest: read what it rests on.
+        if stale {
+            self.hover = self.pointer_at.and_then(|at| self.hit_at(at));
+        }
         Ok(())
     }
 
     /// What activating a control of the converter window does.
     pub(super) fn converter_activate(&mut self, target: ConverterTarget, began: Instant) -> SettingsOutcome {
         let catalog = self.catalog;
-        if let ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::SearchClear = target {
-            return self.converter_rail_activate(target);
+        match target {
+            ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::SearchClear => {
+                return self.converter_rail_activate(target);
+            }
+            ConverterTarget::Unit(side) => return self.converter_toggle_picker(side),
+            ConverterTarget::Picker(unit) => return self.converter_pick(unit),
+            _ => {}
         }
         let Some(state) = self.converter.as_mut() else {
             return SettingsOutcome::unchanged();
@@ -164,12 +181,40 @@ impl SettingsView {
                 }
                 None => SettingsOutcome::unchanged(),
             },
-            // A field, the search box, the rail and a unit button take the
-            // focus at the press; the arrows step a unit button's unit.
-            ConverterTarget::Field(_) | ConverterTarget::Unit(_) | ConverterTarget::Search | ConverterTarget::Rail => {
+            // A field, the search box and the rail take the focus at the
+            // press; the picker's sheet takes the press and does nothing.
+            ConverterTarget::Field(_) | ConverterTarget::Search | ConverterTarget::Rail | ConverterTarget::PickerSheet => {
                 SettingsOutcome::unchanged()
             }
-            ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::SearchClear => SettingsOutcome::unchanged(),
+            ConverterTarget::Category(_)
+            | ConverterTarget::Hit(_)
+            | ConverterTarget::SearchClear
+            | ConverterTarget::Unit(_)
+            | ConverterTarget::Picker(_) => SettingsOutcome::unchanged(),
         }
+    }
+
+    /// The tip the pointer's rest or the keyboard's focus calls for: Swap's,
+    /// or a unit's line in the open picker, with where its control sits.
+    pub fn converter_tip(&self) -> Option<ConverterTip> {
+        let state = self.converter.as_ref().filter(|_| self.active)?;
+        let at = |target: ConverterTarget| {
+            let anchor = self.hits.iter().find(|(_, hit)| *hit == Target::Converter(target)).map(|(bounds, _)| *bounds)?;
+            state.tip_at(target, anchor, self.catalog)
+        };
+        let hovered = match self.hover {
+            Some(Target::Converter(target)) => at(target),
+            _ => None,
+        };
+        // The keyboard's focus on Swap tells at once, unless the pointer rests
+        // on a control with a tip of its own.
+        let focused = self.focus_visible && self.focus == Some(Target::Converter(ConverterTarget::Swap));
+        hovered.or_else(|| focused.then(|| at(ConverterTarget::Swap)).flatten().map(|tip| ConverterTip { immediate: true, ..tip }))
+    }
+
+    /// Whether a tip must not show now: a press is held in the converter
+    /// window, or the window is not the one in front.
+    pub fn converter_pressed(&self) -> bool {
+        self.is_converter() && (self.pressed.is_some() || !self.active)
     }
 }

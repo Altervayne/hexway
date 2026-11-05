@@ -134,7 +134,6 @@ pub(in crate::ui::start::answers) enum Group {
 
 impl Group {
     /// The catalog key of the header, if the group has one.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the converter window lists the kinds and groups"))]
     pub(in crate::ui::start::answers) fn name(self) -> Option<TextKey> {
         match self {
             Group::Ungrouped => None,

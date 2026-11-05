@@ -1,7 +1,7 @@
-//! Changing the kind the converter shows, or the unit From is in, from
-//! outside the rows: a click in the rail, an arrow in it, a hit of its search.
-//! A kind opens on the pair of units it last showed, and the number in From
-//! carries over when it reads in the new unit.
+//! Changing the kind the converter shows, or a unit, from outside the rows: a
+//! click in the rail, an arrow in it, a hit of its search, a pick in the unit
+//! picker. A kind opens on the pair of units it last showed, and the number in
+//! From carries over when it reads in the new unit.
 
 // -- Crate Imports --
 use super::{ConverterModel, Reading, Side, reading};
@@ -39,6 +39,22 @@ impl ConverterModel {
         self.units = [unit, self.memory.to_beside(self.category, unit)];
         self.remember();
         self.carry_from(catalog);
+        true
+    }
+
+    /// Show `unit` in `side`. Reports whether the unit changed.
+    pub(in crate::ui) fn pick_unit(&mut self, side: Side, unit: UnitRef, catalog: &Catalog) -> bool {
+        if unit == self.unit(side) {
+            return false;
+        }
+        self.units[side.index()] = unit;
+        self.remember();
+        // A value read keeps its number in the new unit; a text unread is
+        // read again, since the new unit may take it.
+        match self.values[self.edited.index()] {
+            Some(_) => self.follow(catalog),
+            None => self.read_edited(catalog),
+        }
         true
     }
 

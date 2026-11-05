@@ -5,7 +5,7 @@
 mod tests {
     use crate::app::state::timers::{
         APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, BAND_CHECK_TIMER, CALENDAR_RETRY_TIMER, CLICK_CHECK_TIMER, CLOCK_TIMER,
-        DRAG_DWELL_TIMER,
+        CONVERTER_JUMP_TIMER, CONVERTER_TIP_TIMER, DRAG_DWELL_TIMER,
         DRAG_FLIGHT_TIMER, DRAG_MERGE_TIMER, FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER, GRAB_DEADLINE_TIMER,
         HIVE_SETTLE_TIMER, HOTKEY_RETRY_TIMER, IDENTIFY_TIMER, KEEP_REVERT_TIMER, LABEL_TIMER, MOVE_BAR_TIMER,
         NOTICE_TIMER, OUTLINE_TIMER, COPIED_FLASH_TIMER, OVERLAY_CUE_TIMER, OVERLAY_TIP_TIMER, PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER,
@@ -21,7 +21,9 @@ mod tests {
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 50] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 52] = [
+        (CONVERTER_TIP_TIMER, TimerTick::ConverterTip),
+        (CONVERTER_JUMP_TIMER, TimerTick::ConverterJump),
         (SNAP_CHIP_TIMER, TimerTick::SnapChip),
         (CLICK_CHECK_TIMER, TimerTick::ClickCheck),
         (OVERLAY_TIP_TIMER, TimerTick::OverlayTip),
@@ -91,6 +93,36 @@ mod tests {
         for (timer, _) in HOST_TIMERS {
             assert_eq!(route_timer_tick(false, timer), TimerTick::Unrecognized);
         }
+    }
+
+    /// Every number written as `TimerId(<digits>)` under the application's
+    /// state, the private timers of other modules included.
+    fn declared_ids() -> Vec<(usize, String)> {
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app/state");
+        let mut files = Vec::new();
+        crate::line_cap::rust_files_under(&directory, &mut files);
+        let mut found = Vec::new();
+        for path in files {
+            let contents = std::fs::read_to_string(&path).expect("source file is readable");
+            for piece in contents.split("TimerId(").skip(1) {
+                let digits: String = piece.chars().take_while(char::is_ascii_digit).collect();
+                if !digits.is_empty() && piece[digits.len()..].starts_with(')') {
+                    found.push((digits.parse().expect("digits"), path.display().to_string()));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn no_two_timers_of_the_application_share_an_id() {
+        let declared = declared_ids();
+        assert!(declared.len() > 50, "the scan found the timers");
+        for (index, (id, path)) in declared.iter().enumerate() {
+            let twin = declared[index + 1..].iter().find(|(other, _)| other == id);
+            assert!(twin.is_none(), "timer {id} in {path} is also declared in {}", twin.map_or("", |(_, other)| other));
+        }
+        assert!(declared.iter().any(|(id, _)| *id == CONVERTER_TIP_TIMER.0), "the converter tip's timer is among them");
     }
 
     #[test]

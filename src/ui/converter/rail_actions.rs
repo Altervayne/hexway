@@ -16,6 +16,7 @@ impl ConverterState {
     /// Show `category`. Reports whether the page changed.
     pub(in crate::ui) fn select_category(&mut self, category: CategoryRef, catalog: &Catalog) -> bool {
         self.rail.reveal();
+        self.picker = None;
         self.model.select_category(category, catalog)
     }
 
@@ -89,6 +90,7 @@ impl ConverterState {
 
     fn apply_hit(&mut self, hit: Hit, catalog: &Catalog) -> bool {
         self.rail.reveal();
+        self.picker = None;
         match hit {
             Hit::Category(category) => self.model.select_category(category, catalog),
             Hit::Unit(unit) => self.model.select_unit(unit, catalog),

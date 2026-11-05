@@ -95,7 +95,10 @@ pub use settings::{
     StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
-pub use converter::{CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory};
+pub use converter::{
+    CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory, ConverterTip, ConverterTipOwner,
+    JUMP_CLEARS_AFTER,
+};
 pub use settings::ConverterAction;
 pub use glyphs::{LogoState, paint_own_icon};
 pub use hexpick::{

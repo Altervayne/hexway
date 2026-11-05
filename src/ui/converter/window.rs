@@ -3,20 +3,23 @@
 //! frame draws the two rows (`fields`), Swap and Copy (`buttons`), the echo
 //! line (`echo`) and the key hints (`hints`), and hands back where each
 //! control sits and the caret of the field with the focus. The column left
-//! of the page holds the category rail (`rail_draw`).
+//! of the page holds the category rail (`rail_draw`). An open unit picker
+//! (`picker_draw`) is drawn last, over the page, and its controls answer
+//! before every other.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::model::{ConverterModel, Side};
+use super::picker::Picker;
 use super::rail::Rail;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, GlyphFinish, LogicalRect, LogicalSize, RenderContext, Shape};
 use crate::ui::controls::{FieldLayout, FieldShown};
-use crate::ui::start::converter_core::CategoryRef;
+use crate::ui::start::converter_core::{CategoryRef, UnitRef};
 
 /// How long Copy shows the check after a copy.
 const COPIED_FOR: Duration = Duration::from_millis(1200);
@@ -42,6 +45,10 @@ pub(in crate::ui) enum ConverterTarget {
     Category(CategoryRef),
     /// A hit of the search, by its place among them.
     Hit(usize),
+    /// A unit's line in the open picker, and the sheet around the lines,
+    /// which takes a press so nothing under it does.
+    Picker(UnitRef),
+    PickerSheet,
 }
 
 /// What the converter window holds between frames.
@@ -49,6 +56,11 @@ pub(in crate::ui) enum ConverterTarget {
 pub(in crate::ui) struct ConverterState {
     pub(in crate::ui) model: ConverterModel,
     pub(in crate::ui) rail: Rail,
+    /// The unit picker, while one is open.
+    pub(in crate::ui) picker: Option<Picker>,
+    /// A list moved under a pointer that did not: what the pointer rests on
+    /// is read again at the next frame.
+    pub(in crate::ui) hover_stale: bool,
     pub(in crate::ui) pinned: bool,
     /// When the result was last copied.
     pub(in crate::ui) copied_at: Option<Instant>,
@@ -59,7 +71,7 @@ pub(in crate::ui) struct ConverterState {
 
 impl ConverterState {
     pub(in crate::ui) fn new(model: ConverterModel) -> ConverterState {
-        ConverterState { model, rail: Rail::new(), pinned: false, copied_at: None, layouts: Default::default() }
+        ConverterState { model, rail: Rail::new(), picker: None, hover_stale: false, pinned: false, copied_at: None, layouts: Default::default() }
     }
 
     /// Where `side`'s text fell at the last frame.
@@ -101,20 +113,23 @@ pub(in crate::ui) struct Scene<'a> {
     pub(in crate::ui) focus_visible: bool,
     /// Copy shows the check.
     pub(in crate::ui) copied: bool,
+    /// The letters the picker's jump chip shows.
+    pub(in crate::ui) chip: Option<&'a str>,
     /// How far the field typed in was slid at the last frame.
     pub(in crate::ui) scroll: f32,
     pub(in crate::ui) size: LogicalSize,
 }
 
 /// What a frame drew: where each control sits, the caret of the field with
-/// the focus, where each field's text fell, and where the rail's list was
-/// scrolled to and how far it goes.
+/// the focus, where each field's text fell, and where the rail's list and the
+/// picker's were scrolled to and how far they go.
 #[derive(Debug, Default)]
 pub(in crate::ui) struct Drawn {
     pub(in crate::ui) hits: Vec<(LogicalRect, ConverterTarget)>,
     pub(in crate::ui) caret: Option<FieldShown>,
     pub(in crate::ui) layouts: [Option<FieldLayout>; 3],
     pub(in crate::ui) rail: (f32, f32),
+    pub(in crate::ui) picker: (f32, f32, f32),
 }
 
 impl Scene<'_> {
@@ -156,5 +171,8 @@ pub(in crate::ui) fn draw_converter_body(context: &mut RenderContext<'_>, scene:
     super::echo::draw_echo(context, scene)?;
     super::buttons::draw_copy(context, scene, &mut drawn)?;
     super::hints::draw_hints(context, scene)?;
+    if let Some(picker) = scene.state.picker.as_ref() {
+        super::picker_draw::draw_picker(context, scene, picker, &mut drawn)?;
+    }
     Ok(drawn)
 }

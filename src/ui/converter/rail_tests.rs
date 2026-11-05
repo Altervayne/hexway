@@ -4,6 +4,7 @@
 //! in view as it scrolls, and every name fitting its row.
 
 // -- Crate Imports --
+use super::compact::Metrics;
 use super::rail::{Line, NAME_WIDTH, Rail};
 use super::rail_rows::{RailGroup, RailRow, Tool, listed_categories, rail_name, rail_rows};
 use super::rail_search::{Hit, Search};
@@ -150,10 +151,11 @@ fn stepping_the_highlight_stops_at_the_ends_and_a_new_text_starts_at_the_top() {
 
 #[test]
 fn the_list_brings_what_is_shown_into_view_on_a_tall_and_a_short_window() {
-    for room in [316.0_f32, 276.0] {
+    // The room under the search box: 400 less the list's top, and 360 less it.
+    for (height, room) in [(400.0_f32, 316.0_f32), (360.0, 286.0)] {
         for category in listed_categories() {
             let rail = Rail::new();
-            let lines = rail.lines();
+            let lines = rail.lines(Metrics::of(height));
             let (scroll, limit) = rail.settled(&lines, Line::Category(category), room);
             let shown = lines.iter().find(|placed| placed.line == Line::Category(category)).expect("listed");
             assert!(scroll >= 0.0 && scroll <= limit, "{scroll} of {limit}");
@@ -161,7 +163,7 @@ fn the_list_brings_what_is_shown_into_view_on_a_tall_and_a_short_window() {
         }
     }
     let mut rail = Rail::new();
-    let lines = rail.lines();
+    let lines = rail.lines(Metrics::of(400.0));
     let last = *listed_categories().last().expect("a last kind");
     let (down, limit) = rail.settled(&lines, Line::Category(last), 316.0);
     assert!(limit > 0.0 && down > 0.0, "the last kind needs a scroll");
@@ -174,7 +176,7 @@ fn the_list_brings_what_is_shown_into_view_on_a_tall_and_a_short_window() {
 #[test]
 fn the_wheel_scrolls_within_the_list_and_never_past_its_ends() {
     let mut rail = Rail::new();
-    let lines = rail.lines();
+    let lines = rail.lines(Metrics::of(400.0));
     let (scroll, limit) = rail.settled(&lines, Line::Category(listed_categories()[0]), 200.0);
     rail.settle(scroll, limit);
     assert!(limit > 0.0);
@@ -189,13 +191,13 @@ fn the_wheel_scrolls_within_the_list_and_never_past_its_ends() {
 fn a_search_lists_headers_over_its_kinds_and_units_and_says_so_when_it_finds_nothing() {
     let mut rail = Rail::new();
     rail.search.edit(english(), |edit| edit.insert("ang"));
-    let lines = rail.lines();
+    let lines = rail.lines(Metrics::of(400.0));
     let headings: Vec<Line> = lines.iter().map(|placed| placed.line).filter(|line| matches!(line, Line::Header(_))).collect();
     assert_eq!(headings.len(), 2, "Categories then Units");
     assert!(lines.windows(2).all(|pair| pair[0].bottom <= pair[1].top), "lines do not overlap");
     let mut nothing = Rail::new();
     nothing.search.edit(english(), |edit| edit.insert("zzq"));
-    assert_eq!(nothing.lines().iter().map(|placed| placed.line).collect::<Vec<_>>(), [Line::NoMatch]);
+    assert_eq!(nothing.lines(Metrics::of(400.0)).iter().map(|placed| placed.line).collect::<Vec<_>>(), [Line::NoMatch]);
 }
 
 #[test]

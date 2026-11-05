@@ -5,15 +5,13 @@
 // -- Crate Imports --
 use crate::config::{HotkeyChord, HotkeyKey};
 use crate::locale::{Catalog, TextKey};
-use crate::ui::copy::{KEY_CTRL, KEY_ENTER, KEY_ESCAPE, KEY_UP_DOWN, chord_keys};
+use crate::ui::copy::{KEY_CTRL, KEY_ENTER, KEY_ESCAPE, KEY_UP_DOWN, KeyPart, chord_keys};
 use crate::ui::start::{StartKey, StartModifiers};
 
 const HINT_COPY: TextKey = TextKey::new("converter.hint_copy");
 const HINT_SWAP: TextKey = TextKey::new("converter.hint_swap");
 const HINT_CATEGORY: TextKey = TextKey::new("converter.hint_category");
 const HINT_CLOSE: TextKey = TextKey::new("converter.hint_close");
-/// Between a chord's keys on its keycap.
-const KEY_JOIN: &str = "+";
 
 /// What a key of the window does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +61,12 @@ pub(super) struct ConverterKey {
 /// Every key of the window, in the order the hint row shows them.
 pub(super) const KEYS: [ConverterKey; 5] = [
     ConverterKey {
+        id: "converter.close",
+        command: KeyCommand::Close,
+        keys: Keys::Alone(StartKey::Escape, KEY_ESCAPE),
+        hint: Some(HINT_CLOSE),
+    },
+    ConverterKey {
         id: "converter.copy",
         command: KeyCommand::Copy,
         keys: Keys::Alone(StartKey::Enter, KEY_ENTER),
@@ -86,12 +90,6 @@ pub(super) const KEYS: [ConverterKey; 5] = [
         keys: Keys::Control(&[StartKey::Find], Name::Letter('F')),
         hint: None,
     },
-    ConverterKey {
-        id: "converter.close",
-        command: KeyCommand::Close,
-        keys: Keys::Alone(StartKey::Escape, KEY_ESCAPE),
-        hint: Some(HINT_CLOSE),
-    },
 ];
 
 /// What `key` pressed with `modifiers` asks of the window, if anything.
@@ -113,13 +111,27 @@ pub(in crate::ui) fn chord_command(letter: u8, control: bool, alt: bool, shift: 
     KEYS.iter().find(answers).map(|entry| entry.command)
 }
 
-/// The text of an entry's keycap, in `catalog`'s key names.
-pub(super) fn keycap_text(entry: &ConverterKey, catalog: &Catalog) -> String {
+/// The keys of the chord `command` answers, one part for each, as a chip
+/// draws them; none for a command with no chord.
+pub(super) fn chord_parts(command: KeyCommand, catalog: &Catalog) -> Vec<KeyPart> {
+    let chord = KEYS.iter().find(|entry| entry.command == command).and_then(|entry| match entry.keys {
+        Keys::Chord(chord) => Some(chord),
+        _ => None,
+    });
+    chord.map_or_else(Vec::new, |chord| {
+        chord_keys(chord, catalog).into_iter().map(|text| KeyPart { text, pointer: None }).collect()
+    })
+}
+
+/// The chips of an entry's keys, in `catalog`'s key names: one for each key,
+/// the arrows one chip.
+pub(super) fn keycap_parts(entry: &ConverterKey, catalog: &Catalog) -> Vec<KeyPart> {
+    let part = |text: &str| KeyPart { text: text.to_owned(), pointer: None };
     match entry.keys {
-        Keys::Alone(_, name) => catalog.text(name).to_owned(),
-        Keys::Chord(chord) => chord_keys(chord, catalog).join(KEY_JOIN),
-        Keys::Control(_, Name::Word(name)) => [catalog.text(KEY_CTRL), catalog.text(name)].join(KEY_JOIN),
-        Keys::Control(_, Name::Letter(letter)) => format!("{}{KEY_JOIN}{letter}", catalog.text(KEY_CTRL)),
+        Keys::Alone(_, name) => vec![part(catalog.text(name))],
+        Keys::Chord(chord) => chord_keys(chord, catalog).iter().map(|key| part(key)).collect(),
+        Keys::Control(_, Name::Word(name)) => vec![part(catalog.text(KEY_CTRL)), part(catalog.text(name))],
+        Keys::Control(_, Name::Letter(letter)) => vec![part(catalog.text(KEY_CTRL)), part(&letter.to_string())],
     }
 }
 
@@ -129,7 +141,7 @@ pub(super) fn keycap_text(entry: &ConverterKey, catalog: &Catalog) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{KEYS, KeyCommand, chord_command, key_command, keycap_text};
+    use super::{KEYS, KeyCommand, chord_command, key_command, keycap_parts};
     use crate::locale::Catalog;
     use crate::ui::start::{StartKey, StartModifiers};
 
@@ -172,9 +184,10 @@ mod tests {
     fn the_keycaps_read_in_each_language() {
         let caps = |tag: &str| {
             let catalog = Catalog::bundled(tag).expect("bundled");
-            KEYS.iter().map(|entry| keycap_text(entry, catalog)).collect::<Vec<_>>()
+            let chips = |entry: &super::ConverterKey| keycap_parts(entry, catalog).into_iter().map(|part| part.text).collect::<Vec<_>>().join("|");
+            KEYS.iter().map(chips).collect::<Vec<_>>()
         };
-        assert_eq!(caps("en"), ["Enter", "Ctrl+Shift+S", "Ctrl+Up Down", "Ctrl+F", "Esc"]);
-        assert_eq!(caps("fr"), ["Entr\u{e9}e", "Ctrl+Maj+S", "Ctrl+Haut Bas", "Ctrl+F", "\u{c9}chap"]);
+        assert_eq!(caps("en"), ["Esc", "Enter", "Ctrl|Shift|S", "Ctrl|Up Down", "Ctrl|F"]);
+        assert_eq!(caps("fr"), ["\u{c9}chap", "Entr\u{e9}e", "Ctrl|Maj|S", "Ctrl|Haut Bas", "Ctrl|F"]);
     }
 }

@@ -150,18 +150,7 @@ impl ConverterModel {
             return false;
         };
         let next = (at as isize + step).rem_euclid(listed.len() as isize) as usize;
-        if next == at {
-            return false;
-        }
-        self.units[side.index()] = listed[next];
-        self.remember();
-        // A value read keeps its number in the new unit; a text unread is
-        // read again, since the new unit may take it.
-        match self.values[self.edited.index()] {
-            Some(_) => self.follow(catalog),
-            None => self.read_edited(catalog),
-        }
-        true
+        self.pick_unit(side, listed[next], catalog)
     }
 
     /// Trade the two units. With both values known they trade too, as they

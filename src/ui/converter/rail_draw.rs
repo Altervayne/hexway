@@ -6,9 +6,8 @@
 //! click. Each line that answers records where the list shows it.
 
 // -- Crate Imports --
-use super::rail::{
-    Heading, LIST_TOP, Line, NAME_LEFT, NAME_WIDTH, RAIL_WIDTH, SEARCH_FIELD, rail_column, wanted_line,
-};
+use super::compact::Metrics;
+use super::rail::{Heading, Line, NAME_LEFT, NAME_WIDTH, RAIL_WIDTH, rail_column, wanted_line};
 use super::rail_rows::rail_name;
 use super::rail_search::Hit;
 use super::window::{ConverterTarget, Drawn, SEARCH_LAYOUT, Scene};
@@ -67,16 +66,17 @@ pub(super) fn draw_rail(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
     let edge = LogicalRect { left: scale.snap(RAIL_WIDTH) - scale.device_pixel(), right: scale.snap(RAIL_WIDTH), ..column };
     let divider = if scene.style == BarStyle::Premium { palette.stroke_subtle } else { palette.stroke_strong };
     context.fill_rect(edge, divider)?;
-    draw_search(context, scene, drawn)?;
+    let metrics = Metrics::of(scene.size.height);
+    draw_search(context, scene, metrics.search, drawn)?;
 
-    let list = LogicalRect { top: LIST_TOP, right: edge.left, ..column };
-    let placed = rail.lines();
+    let list = LogicalRect { top: metrics.list_top, right: edge.left, ..column };
+    let placed = rail.lines(metrics);
     let (scroll, limit) = rail.settled(&placed, wanted_line(rail, scene.state.model.category()), list.height());
     let scroll = scale.snap(scroll).clamp(0.0, limit);
     drawn.rail = (scroll, limit);
     context.with_clip(list, |context| {
         for shown in &placed {
-            let bounds = LogicalRect { top: LIST_TOP + shown.top - scroll, bottom: LIST_TOP + shown.bottom - scroll, ..list };
+            let bounds = LogicalRect { top: list.top + shown.top - scroll, bottom: list.top + shown.bottom - scroll, ..list };
             if bounds.bottom > list.top && bounds.top < list.bottom {
                 draw_line(context, scene, shown.line, (bounds, list), drawn)?;
             }
@@ -99,9 +99,9 @@ pub(super) fn draw_rail(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
     Ok(())
 }
 
-/// The search box: a glyph, the text or its hint, and a clear button while
-/// there is text. The box answers under the button.
-fn draw_search(context: &mut RenderContext<'_>, scene: &Scene<'_>, drawn: &mut Drawn) -> Result<(), RenderError> {
+/// The search box at `field`: a glyph, the text or its hint, and a clear
+/// button while there is text. The box answers under the button.
+fn draw_search(context: &mut RenderContext<'_>, scene: &Scene<'_>, field: LogicalRect, drawn: &mut Drawn) -> Result<(), RenderError> {
     let palette = scene.palette;
     let search = &scene.state.rail.search;
     let focused = scene.focus == Some(ConverterTarget::Search);
@@ -114,27 +114,27 @@ fn draw_search(context: &mut RenderContext<'_>, scene: &Scene<'_>, drawn: &mut D
         lead: SEARCH_LEAD,
         scroll: if focused { scene.scroll } else { 0.0 },
     };
-    let middle = (SEARCH_FIELD.top + SEARCH_FIELD.bottom) / 2.0;
+    let middle = (field.top + field.bottom) / 2.0;
     let button = LogicalRect {
-        left: SEARCH_FIELD.right - CLEAR_RIGHT - CLEAR_SIDE,
+        left: field.right - CLEAR_RIGHT - CLEAR_SIDE,
         top: middle - CLEAR_SIDE / 2.0,
-        right: SEARCH_FIELD.right - CLEAR_RIGHT,
+        right: field.right - CLEAR_RIGHT,
         bottom: middle + CLEAR_SIDE / 2.0,
     };
     // The text and its caret end before the clear button.
-    let text_right = if search.is_active() { button.left - CLEAR_GAP } else { field_text_box(SEARCH_FIELD, SEARCH_LEAD).right };
-    match draw_text_field_ending(context, palette, scene.style, SEARCH_FIELD, text_right, &look)? {
+    let text_right = if search.is_active() { button.left - CLEAR_GAP } else { field_text_box(field, SEARCH_LEAD).right };
+    match draw_text_field_ending(context, palette, scene.style, field, text_right, &look)? {
         Some(shown) => {
             drawn.layouts[SEARCH_LAYOUT] = Some(shown.layout.clone());
             drawn.caret = Some(shown);
         }
         None => {
-            let inner = LogicalRect { right: text_right, ..field_text_box(SEARCH_FIELD, SEARCH_LEAD) };
+            let inner = LogicalRect { right: text_right, ..field_text_box(field, SEARCH_LEAD) };
             let stops = context.caret_stops(search.field().text(), TextStyle::Body);
             drawn.layouts[SEARCH_LAYOUT] = Some(FieldLayout::new(inner, inner.left, &stops));
         }
     }
-    let left = SEARCH_FIELD.left + SEARCH_GLYPH_LEFT;
+    let left = field.left + SEARCH_GLYPH_LEFT;
     let glyph = LogicalRect { left, top: middle - SEARCH_GLYPH_SIDE / 2.0, right: left + SEARCH_GLYPH_SIDE, bottom: middle + SEARCH_GLYPH_SIDE / 2.0 };
     context.stroke_glyph(&SEARCH, glyph, palette.text_secondary, scene.finish())?;
     if search.is_active() {
@@ -153,7 +153,7 @@ fn draw_search(context: &mut RenderContext<'_>, scene: &Scene<'_>, drawn: &mut D
         context.stroke_glyph(&CLOSE, mark, ink, scene.finish())?;
         drawn.hits.push((button, target));
     }
-    drawn.hits.push((SEARCH_FIELD, ConverterTarget::Search));
+    drawn.hits.push((field, ConverterTarget::Search));
     Ok(())
 }
 

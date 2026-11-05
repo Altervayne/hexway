@@ -54,6 +54,8 @@ pub(super) struct SettingsApp {
     /// remembers for the session once it closes.
     pub(super) converter_window: Option<SettingsInstance>,
     pub(super) converter_memory: crate::ui::ConverterMemory,
+    /// The converter window's tip: its timing and its window.
+    pub(super) converter_tip: super::settings_windows::ConverterTipSide,
     pub(super) acting: Pane,
     /// The editor window's title as last given.
     pub(super) record_title: String,

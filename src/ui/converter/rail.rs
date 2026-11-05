@@ -5,6 +5,7 @@
 //! with it when there is room.
 
 // -- Crate Imports --
+use super::compact::Metrics;
 use super::rail_rows::{RailGroup, RailRow, Tool, rail_rows};
 use super::rail_search::{Hit, Search};
 use crate::render::LogicalRect;
@@ -14,20 +15,15 @@ use crate::ui::start::converter_core::CategoryRef;
 pub(super) const TITLE_HEIGHT: f32 = 40.0;
 /// The rail's column, left of the unit page.
 pub(super) const RAIL_WIDTH: f32 = 152.0;
-/// The search box, at the column's top under the title bar.
-pub(super) const SEARCH_FIELD: LogicalRect = LogicalRect { left: 8.0, top: 48.0, right: 144.0, bottom: 80.0 };
 /// Where a row's words start and how wide they may run, which is what a name
 /// has to fit.
 pub(super) const NAME_LEFT: f32 = 18.0;
 pub(super) const NAME_WIDTH: f32 = 124.0;
-/// Where the list starts, and the room kept under its last line.
-pub(super) const LIST_TOP: f32 = 84.0;
+/// The room kept under the list's last line.
 const BOTTOM_ROOM: f32 = 8.0;
-/// The height of a row, of a header and the gap above one, and of a unit hit,
-/// which has two lines.
-const ROW_HEIGHT: f32 = 28.0;
-const HEADER_HEIGHT: f32 = 24.0;
-const HEADER_GAP: f32 = 4.0;
+/// The height of a kind found by the search, and of a unit found, which has
+/// two lines. Rows and headers at rest take theirs from the window's height.
+const KIND_HIT_HEIGHT: f32 = 28.0;
 const UNIT_HIT_HEIGHT: f32 = 38.0;
 /// What an empty result takes.
 const NO_MATCH_HEIGHT: f32 = 36.0;
@@ -109,9 +105,9 @@ impl Rail {
         self.reveal = false;
     }
 
-    /// The lines of the list, from its top: the search's hits while it runs,
-    /// else every group and its rows.
-    pub(super) fn lines(&self) -> Vec<Placed> {
+    /// The lines of the list, from its top, sized by `metrics`: the search's
+    /// hits while it runs, else every group and its rows.
+    pub(super) fn lines(&self, metrics: Metrics) -> Vec<Placed> {
         let mut lines: Vec<Line> = Vec::new();
         if !self.search.is_active() {
             for row in rail_rows() {
@@ -136,11 +132,12 @@ impl Rail {
                 lines.push(Line::Hit(at));
             }
         }
-        stack(&lines, |line| match line {
+        stack(&lines, metrics.header_gap, |line| match line {
             Line::Hit(at) if matches!(self.search.hits()[at], Hit::Unit(_)) => UNIT_HIT_HEIGHT,
+            Line::Hit(_) => KIND_HIT_HEIGHT,
             Line::NoMatch => NO_MATCH_HEIGHT,
-            Line::Header(_) => HEADER_HEIGHT,
-            _ => ROW_HEIGHT,
+            Line::Header(_) => metrics.header,
+            _ => metrics.row,
         })
     }
 
@@ -160,14 +157,14 @@ impl Rail {
     }
 }
 
-/// Where `lines` of the given heights sit, a gap above each header but the
+/// Where `lines` of the given heights sit, a `gap` above each header but the
 /// first.
-fn stack(lines: &[Line], height: impl Fn(Line) -> f32) -> Vec<Placed> {
+fn stack(lines: &[Line], gap: f32, height: impl Fn(Line) -> f32) -> Vec<Placed> {
     let mut top = 0.0;
     let mut placed = Vec::with_capacity(lines.len());
     for (at, &line) in lines.iter().enumerate() {
         if at > 0 && matches!(line, Line::Header(_)) {
-            top += HEADER_GAP;
+            top += gap;
         }
         let bottom = top + height(line);
         placed.push(Placed { line, top, bottom });

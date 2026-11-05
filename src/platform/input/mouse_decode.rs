@@ -166,6 +166,14 @@ fn client_origin(window: HWND) -> PhysicalPoint {
     }
 }
 
+impl crate::platform::WindowHandle {
+    /// Where this window's client area starts on the screen, in physical
+    /// pixels, read at the call.
+    pub fn client_origin(self) -> PhysicalPoint {
+        client_origin(self.hwnd())
+    }
+}
+
 /// A screen point relative to a client area that starts at `origin`.
 fn relative_to(screen: PhysicalPoint, origin: PhysicalPoint) -> PhysicalPoint {
     PhysicalPoint {

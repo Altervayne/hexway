@@ -85,6 +85,7 @@ impl AppState {
                 .converter_window
                 .as_mut()
                 .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
+            || self.settings_app.converter_tip.rebind(&render_device).is_err()
         {
             return;
         }

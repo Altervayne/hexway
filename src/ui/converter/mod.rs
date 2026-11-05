@@ -5,23 +5,38 @@
 //! (`keys`), and the category rail: its rows and names (`rail_rows`), its
 //! list and scroll (`rail`), the search over names (`rail_search`), what
 //! choosing does to the window (`rail_actions`) and its drawing
-//! (`rail_draw`). It reads, converts and writes numbers only through the core
-//! Start answers with, so the two never disagree. The window's frame, input
-//! and title bar are the settings view's (`ui/settings/converter_mode`).
+//! (`rail_draw`); its sizes at the window's minimum height are in `compact`.
+//! The unit picker is a sheet over the page: its lines and
+//! scroll (`picker`), its type-to-jump letters (`picker_jump`), what it does
+//! to the window (`picker_actions`), its drawing (`picker_draw`) and the marks
+//! a unit's line carries (`marks`); the tips of its lines and of Swap are in
+//! `tip`. It reads, converts and writes numbers only through the core Start
+//! answers with, so the two never disagree. The window's frame, input and
+//! title bar are the settings view's (`ui/settings/converter_mode`).
 
 // Submodules.
 mod buttons;
+mod compact;
 #[cfg(test)]
 mod copy_agreement_tests;
 mod echo;
 mod fields;
 mod hints;
 mod keys;
+mod marks;
 mod memory;
 mod model;
 #[cfg(test)]
 mod model_tests;
 mod page;
+mod picker;
+mod picker_actions;
+mod picker_draw;
+mod picker_jump;
+#[cfg(test)]
+mod picker_rules_tests;
+#[cfg(test)]
+mod picker_tests;
 mod rail;
 mod rail_actions;
 mod rail_draw;
@@ -29,6 +44,7 @@ mod rail_rows;
 mod rail_search;
 #[cfg(test)]
 mod rail_tests;
+mod tip;
 mod window;
 
 // -- Crate Imports --
@@ -36,8 +52,11 @@ use crate::locale::TextKey;
 
 pub use memory::ConverterMemory;
 pub use page::{CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE};
+pub use picker_jump::JUMP_CLEARS_AFTER;
+pub use tip::{ConverterTip, ConverterTipOwner};
 pub(in crate::ui) use keys::{KeyCommand, chord_command, key_command};
 pub(in crate::ui) use model::{ConverterModel, Side};
+pub(in crate::ui) use picker::Travel;
 pub(in crate::ui) use rail::rail_column;
 pub(in crate::ui) use window::{ConverterState, ConverterTarget, Scene, draw_converter_body};
 

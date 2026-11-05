@@ -20,11 +20,18 @@ mod content_draw;
 mod control_size;
 mod converter_input;
 mod converter_mode;
+#[cfg(test)]
+mod converter_picker_edge_tests;
+mod converter_picker_input;
+#[cfg(test)]
+mod converter_picker_tests;
 mod converter_rail_input;
 #[cfg(test)]
 mod converter_rail_tests;
 #[cfg(test)]
 mod converter_search_tests;
+#[cfg(test)]
+mod converter_size_tests;
 #[cfg(test)]
 mod converter_window_tests;
 pub mod copy;

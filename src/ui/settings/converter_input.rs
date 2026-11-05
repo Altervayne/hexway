@@ -7,7 +7,8 @@
 //! application and Paste asking it for the clipboard's. Up and Down step a
 //! unit button's unit; Space presses a button. A press on a field puts the
 //! caret where it lands, a drag selects, a second press takes a word. The
-//! rail's keys are in `converter_rail_input`.
+//! rail's keys are in `converter_rail_input`, the unit picker's in
+//! `converter_picker_input`.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -44,6 +45,11 @@ const STOPS: [ConverterTarget; 8] = [
 impl SettingsView {
     /// Fold one key in.
     pub(super) fn converter_key(&mut self, event: StartKeyEvent, now: Instant) -> SettingsOutcome {
+        if let StartKeyEvent::Character(character) = event
+            && let Some(outcome) = self.converter_picker_character(character, now)
+        {
+            return outcome;
+        }
         match event {
             StartKeyEvent::Character(character) => match (self.focus, self.converter_typed()) {
                 (_, Some(typed)) => self.converter_edit_typed(typed, |edit| edit.insert(&character.to_string())),
@@ -59,6 +65,9 @@ impl SettingsView {
     }
 
     fn converter_command(&mut self, key: StartKey, modifiers: StartModifiers, repeat: bool, now: Instant) -> SettingsOutcome {
+        if let Some(outcome) = self.converter_picker_key(key, modifiers, repeat, now) {
+            return outcome;
+        }
         let typed = self.converter_typed();
         let step = if key == StartKey::Down { 1 } else { -1 };
         match (key_command(key, modifiers), key) {
@@ -150,6 +159,7 @@ impl SettingsView {
         self.focus_visible = false;
         let catalog = self.catalog;
         let state = self.converter.as_mut()?;
+        state.close_picker();
         let layout = match typed {
             Typed::Number(side) => state.layout(side),
             Typed::Search => state.search_layout(),
@@ -233,6 +243,11 @@ impl SettingsView {
     pub(super) fn converter_take_focus(&mut self, stop: ConverterTarget) -> SettingsOutcome {
         self.focus = Some(Target::Converter(stop));
         self.caret = None;
+        if !matches!(stop, ConverterTarget::Unit(_))
+            && let Some(state) = self.converter.as_mut()
+        {
+            state.close_picker();
+        }
         match stop {
             ConverterTarget::Field(side) => {
                 self.converter_edit(side, TextEdit::select_all);

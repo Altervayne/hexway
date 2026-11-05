@@ -202,6 +202,8 @@ impl AppState {
         let pictures = instance.view.wanted_pictures();
         self.request_icons(pictures);
         self.place_system_caret();
+        // Each frame says whether the window is in front: its tip follows.
+        if pane == Pane::Converter { self.follow_converter_tip(); }
     }
 
     /// A settings or editor window gained or lost the foreground: a shortcut
@@ -234,6 +236,7 @@ impl AppState {
         };
         let outcome = act(&mut instance.view);
         self.act_on_settings_outcome(outcome);
+        if self.settings_app.acting == Pane::Converter { self.follow_converter_tip(); }
     }
 }
 
