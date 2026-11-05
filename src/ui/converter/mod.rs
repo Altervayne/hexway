@@ -2,7 +2,10 @@
 //! remembers for the session (`memory`), its layout (`page`), its body
 //! (`window`) with the two rows (`fields`), Swap and Copy (`buttons`), the
 //! echo line (`echo`) and the key hints (`hints`) over its one key table
-//! (`keys`). It reads, converts and writes numbers only through the core
+//! (`keys`), and the category rail: its rows and names (`rail_rows`), its
+//! list and scroll (`rail`), the search over names (`rail_search`), what
+//! choosing does to the window (`rail_actions`) and its drawing
+//! (`rail_draw`). It reads, converts and writes numbers only through the core
 //! Start answers with, so the two never disagree. The window's frame, input
 //! and title bar are the settings view's (`ui/settings/converter_mode`).
 
@@ -19,6 +22,13 @@ mod model;
 #[cfg(test)]
 mod model_tests;
 mod page;
+mod rail;
+mod rail_actions;
+mod rail_draw;
+mod rail_rows;
+mod rail_search;
+#[cfg(test)]
+mod rail_tests;
 mod window;
 
 // -- Crate Imports --
@@ -28,6 +38,7 @@ pub use memory::ConverterMemory;
 pub use page::{CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE};
 pub(in crate::ui) use keys::{KeyCommand, chord_command, key_command};
 pub(in crate::ui) use model::{ConverterModel, Side};
+pub(in crate::ui) use rail::rail_column;
 pub(in crate::ui) use window::{ConverterState, ConverterTarget, Scene, draw_converter_body};
 
 /// The window's name: its caption and its button on the bar.

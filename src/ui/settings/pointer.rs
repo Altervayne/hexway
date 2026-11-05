@@ -76,6 +76,7 @@ impl SettingsView {
                 button: StartButton::Primary,
                 ..
             } => self.pointer_released(position, now),
+            StartPointerEvent::Wheel { delta, .. } if self.is_converter() => self.converter_wheel(delta as f32 / 120.0),
             // The wheel scrolls the rail's list while the pointer is over it.
             StartPointerEvent::Wheel { delta, .. } if self.pointer_over(self.regions().rail) => {
                 // How far the list goes, on the device pixels it was drawn on.
@@ -194,6 +195,7 @@ impl SettingsView {
         if target.is_some_and(Target::takes_focus) {
             self.focus = target;
         }
+        self.converter_settle_press_focus();
         let in_menu = matches!(
             target,
             Some(

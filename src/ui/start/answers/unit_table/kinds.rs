@@ -65,7 +65,6 @@ pub(in crate::ui::start::answers) const CATEGORIES: [Category; 24] = [
 
 impl Category {
     /// The catalog key of the kind's name.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the converter window lists the kinds and groups"))]
     pub(in crate::ui::start::answers) fn name(self) -> TextKey {
         match self {
             Category::Length => TextKey::new("unit.category.length"),

@@ -1,11 +1,13 @@
 //! The keyboard and the pointer in the converter window. Its key table
-//! decides Enter, Esc and Ctrl+Shift+S; Tab and Shift+Tab walk From's field
-//! and unit, Swap, To's field and unit, then Copy while it has a result, each
-//! field taken with its text selected. A field with the focus takes the
-//! typing and the keys every field shares, Copy and Cut handing their text to
-//! the application and Paste asking it for the clipboard's. Up and Down step
-//! a unit button's unit; Space presses a button. A press on a field puts the
-//! caret where it lands, a drag selects, a second press takes a word.
+//! decides Enter, Esc, Ctrl+Shift+S, Ctrl+F and Ctrl+Up and Down; Tab and
+//! Shift+Tab walk the search box, the rail, From's field and unit, Swap, To's
+//! field and unit, then Copy while it has a result, each text field taken
+//! with its text selected. A field with the focus takes the typing and the
+//! keys every field shares, Copy and Cut handing their text to the
+//! application and Paste asking it for the clipboard's. Up and Down step a
+//! unit button's unit; Space presses a button. A press on a field puts the
+//! caret where it lands, a drag selects, a second press takes a word. The
+//! rail's keys are in `converter_rail_input`.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -20,8 +22,17 @@ use crate::ui::controls::{ClipboardWish, TextEdit, pasted_line, text_command};
 use crate::ui::converter::{ConverterTarget, KeyCommand, Side, chord_command, key_command};
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 
+/// A text field that can have the focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Typed {
+    Number(Side),
+    Search,
+}
+
 /// The focus stops in Tab order, Copy last.
-const STOPS: [ConverterTarget; 6] = [
+const STOPS: [ConverterTarget; 8] = [
+    ConverterTarget::Search,
+    ConverterTarget::Rail,
     ConverterTarget::Field(Side::From),
     ConverterTarget::Unit(Side::From),
     ConverterTarget::Swap,
@@ -34,8 +45,8 @@ impl SettingsView {
     /// Fold one key in.
     pub(super) fn converter_key(&mut self, event: StartKeyEvent, now: Instant) -> SettingsOutcome {
         match event {
-            StartKeyEvent::Character(character) => match (self.focus, self.converter_field()) {
-                (_, Some(side)) => self.converter_edit(side, |edit| edit.insert(&character.to_string())),
+            StartKeyEvent::Character(character) => match (self.focus, self.converter_typed()) {
+                (_, Some(typed)) => self.converter_edit_typed(typed, |edit| edit.insert(&character.to_string())),
                 (Some(target), None) if character == ' ' => self.activate(target, now),
                 _ => SettingsOutcome::unchanged(),
             },
@@ -48,30 +59,43 @@ impl SettingsView {
     }
 
     fn converter_command(&mut self, key: StartKey, modifiers: StartModifiers, repeat: bool, now: Instant) -> SettingsOutcome {
-        let field = self.converter_field();
+        let typed = self.converter_typed();
+        let step = if key == StartKey::Down { 1 } else { -1 };
         match (key_command(key, modifiers), key) {
             (Some(KeyCommand::Copy), _) if repeat => SettingsOutcome::unchanged(),
-            // Enter presses the button with the focus, and copies from a field.
+            // Enter presses the button with the focus, takes the search's
+            // hit, and copies from a field.
             (Some(KeyCommand::Copy), _) => match self.focus {
                 Some(target @ Target::Converter(ConverterTarget::Swap | ConverterTarget::Unit(_))) => self.activate(target, now),
+                Some(Target::Converter(ConverterTarget::Search)) => self.converter_commit_search(),
                 _ => self.activate(Target::Converter(ConverterTarget::Copy), now),
             },
-            (Some(KeyCommand::Close), _) => SettingsOutcome::action(SettingsAction::Caption(CaptionCommand::Close)),
+            // Esc empties the search before it closes the window.
+            (Some(KeyCommand::Close), _) => match self.converter_clear_search() {
+                Some(outcome) => outcome,
+                None => SettingsOutcome::action(SettingsAction::Caption(CaptionCommand::Close)),
+            },
             (Some(KeyCommand::Swap), _) => self.activate(Target::Converter(ConverterTarget::Swap), now),
+            (Some(KeyCommand::Category), _) => self.converter_step_category(step),
+            (Some(KeyCommand::Search), _) => self.converter_take_focus(ConverterTarget::Search),
             (None, StartKey::Tab) => self.move_converter_focus(!modifiers.shift),
             (None, StartKey::Up | StartKey::Down) => match self.focus {
                 Some(Target::Converter(ConverterTarget::Unit(side))) => {
                     let catalog = self.catalog;
-                    let step = if key == StartKey::Down { 1 } else { -1 };
                     let stepped = self.converter.as_mut().is_some_and(|state| state.model.step_unit(side, step, catalog));
                     SettingsOutcome::redraw(stepped)
                 }
+                Some(Target::Converter(ConverterTarget::Rail)) => self.converter_step_category(step),
+                Some(Target::Converter(ConverterTarget::Search)) => self.converter_search_arrow(step),
                 _ => SettingsOutcome::unchanged(),
             },
-            (None, _) => match (field, text_command(key, modifiers)) {
-                (Some(side), Some(command)) => {
+            (None, StartKey::Home | StartKey::End) if self.focus == Some(Target::Converter(ConverterTarget::Rail)) => {
+                self.converter_end_category(key == StartKey::End)
+            }
+            (None, _) => match (typed, text_command(key, modifiers)) {
+                (Some(typed), Some(command)) => {
                     let mut wish = ClipboardWish::None;
-                    let mut outcome = self.converter_edit(side, |edit| {
+                    let mut outcome = self.converter_edit_typed(typed, |edit| {
                         let applied = edit.apply(command);
                         wish = applied.clipboard;
                         applied.changed
@@ -104,19 +128,21 @@ impl SettingsView {
     /// The clipboard's text, its lines joined by spaces, typed into the field
     /// with the focus.
     pub(super) fn converter_paste(&mut self, text: &str) -> SettingsOutcome {
-        match self.converter_field() {
-            Some(side) => self.converter_edit(side, |edit| edit.insert(&pasted_line(text))),
+        match self.converter_typed() {
+            Some(typed) => self.converter_edit_typed(typed, |edit| edit.insert(&pasted_line(text))),
             None => SettingsOutcome::unchanged(),
         }
     }
 
-    /// A press at `position`: on a field, the field takes the focus and the
-    /// caret lands where the press did. `None` off the fields.
+    /// A press at `position`: on a field or the search box, it takes the
+    /// focus and the caret lands where the press did. `None` off them.
     pub(super) fn converter_field_press(&mut self, position: LogicalPoint, shift: bool, now: Instant) -> Option<SettingsOutcome> {
-        let Some(Target::Converter(ConverterTarget::Field(side))) = self.hit_at(position) else {
-            return None;
+        let typed = match self.hit_at(position) {
+            Some(Target::Converter(ConverterTarget::Field(side))) => Typed::Number(side),
+            Some(Target::Converter(ConverterTarget::Search)) => Typed::Search,
+            _ => return None,
         };
-        let target = Some(Target::Converter(ConverterTarget::Field(side)));
+        let target = Some(Target::Converter(typed.target()));
         if self.focus != target {
             self.focus = target;
             self.caret = None;
@@ -124,31 +150,48 @@ impl SettingsView {
         self.focus_visible = false;
         let catalog = self.catalog;
         let state = self.converter.as_mut()?;
-        let layout = state.layout(side).cloned();
+        let layout = match typed {
+            Typed::Number(side) => state.layout(side),
+            Typed::Search => state.search_layout(),
+        }
+        .cloned();
         let pointer = &mut self.text_pointer;
-        state.model.edit(side, catalog, |edit| pointer.press(edit, layout.as_ref(), position, shift, now));
+        let press = |edit: &mut TextEdit| pointer.press(edit, layout.as_ref(), position, shift, now);
+        match typed {
+            Typed::Number(side) => state.model.edit(side, catalog, press),
+            Typed::Search => state.edit_search(catalog, press),
+        };
         self.caret_generation += 1;
         Some(SettingsOutcome::redraw(true))
     }
 
     /// The pointer moved while a press selects in the field with the focus.
     pub(super) fn converter_field_drag(&mut self, position: LogicalPoint) -> Option<SettingsOutcome> {
-        let side = self.converter_field()?;
+        let typed = self.converter_typed()?;
         let catalog = self.catalog;
         let state = self.converter.as_mut()?;
-        let layout = state.layout(side).cloned();
+        let layout = match typed {
+            Typed::Number(side) => state.layout(side),
+            Typed::Search => state.search_layout(),
+        }
+        .cloned();
         let pointer = &mut self.text_pointer;
-        let changed = state.model.edit(side, catalog, |edit| pointer.drag(edit, layout.as_ref(), position));
+        let drag = |edit: &mut TextEdit| pointer.drag(edit, layout.as_ref(), position);
+        let changed = match typed {
+            Typed::Number(side) => state.model.edit(side, catalog, drag),
+            Typed::Search => state.edit_search(catalog, drag),
+        };
         if changed {
             self.caret_generation += 1;
         }
         Some(SettingsOutcome::redraw(changed))
     }
 
-    /// The field with the focus, if a field has it.
-    fn converter_field(&self) -> Option<Side> {
+    /// The text field with the focus, if one has it.
+    pub(super) fn converter_typed(&self) -> Option<Typed> {
         match self.focus {
-            Some(Target::Converter(ConverterTarget::Field(side))) => Some(side),
+            Some(Target::Converter(ConverterTarget::Field(side))) => Some(Typed::Number(side)),
+            Some(Target::Converter(ConverterTarget::Search)) => Some(Typed::Search),
             _ => None,
         }
     }
@@ -163,8 +206,16 @@ impl SettingsView {
         SettingsOutcome::redraw(changed)
     }
 
+    /// Edit the text field `typed` with `apply`.
+    fn converter_edit_typed(&mut self, typed: Typed, apply: impl FnOnce(&mut TextEdit) -> bool) -> SettingsOutcome {
+        match typed {
+            Typed::Number(side) => self.converter_edit(side, apply),
+            Typed::Search => self.converter_search_edit(apply),
+        }
+    }
+
     /// Tab or Shift+Tab: the next stop round the window, Copy only while it
-    /// has a result; a field is taken with its text selected.
+    /// has a result.
     fn move_converter_focus(&mut self, forward: bool) -> SettingsOutcome {
         let copies = self.converter.as_ref().is_some_and(|state| state.model.copy_text(self.catalog).is_some());
         let stops: Vec<ConverterTarget> = STOPS.into_iter().filter(|stop| copies || *stop != ConverterTarget::Copy).collect();
@@ -175,11 +226,38 @@ impl SettingsView {
             (None, true) => 0,
             (None, false) => stops.len() - 1,
         };
-        self.focus = Some(Target::Converter(stops[next]));
+        self.converter_take_focus(stops[next])
+    }
+
+    /// Give `stop` the focus; a text field is taken with its text selected.
+    pub(super) fn converter_take_focus(&mut self, stop: ConverterTarget) -> SettingsOutcome {
+        self.focus = Some(Target::Converter(stop));
         self.caret = None;
-        if let ConverterTarget::Field(side) = stops[next] {
-            self.converter_edit(side, TextEdit::select_all);
+        match stop {
+            ConverterTarget::Field(side) => {
+                self.converter_edit(side, TextEdit::select_all);
+            }
+            ConverterTarget::Search => {
+                self.converter_search_edit(TextEdit::select_all);
+            }
+            // The rail's focus ring is on the kind shown, which may be scrolled away.
+            ConverterTarget::Rail => {
+                if let Some(state) = self.converter.as_mut() {
+                    state.rail.reveal();
+                }
+            }
+            _ => {}
         }
         SettingsOutcome::redraw(true)
+    }
+}
+
+impl Typed {
+    /// The control the field is.
+    fn target(self) -> ConverterTarget {
+        match self {
+            Typed::Number(side) => ConverterTarget::Field(side),
+            Typed::Search => ConverterTarget::Search,
+        }
     }
 }

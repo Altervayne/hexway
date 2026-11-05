@@ -52,6 +52,20 @@ pub(in crate::ui) fn draw_text_field(
     bounds: LogicalRect,
     look: &FieldLook<'_>,
 ) -> Result<Option<FieldShown>, RenderError> {
+    draw_text_field_ending(context, palette, style, bounds, bounds.right - PADDING, look)
+}
+
+/// `draw_text_field` with the text, and the caret with it, ending at
+/// `text_right` rather than at the well's padding, for a field with a button
+/// inside its right end.
+pub(in crate::ui) fn draw_text_field_ending(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    style: BarStyle,
+    bounds: LogicalRect,
+    text_right: f32,
+    look: &FieldLook<'_>,
+) -> Result<Option<FieldShown>, RenderError> {
     let shape = match style {
         BarStyle::Premium => Shape::RoundedRect {
             bounds,
@@ -81,7 +95,7 @@ pub(in crate::ui) fn draw_text_field(
             palette.accent,
         )?;
     }
-    let inner = field_text_box(bounds, look.lead);
+    let inner = LogicalRect { right: text_right, ..field_text_box(bounds, look.lead) };
     let inset = CARET_INSET + ((bounds.height() - FIELD_HEIGHT) / 2.0).max(0.0);
     let text = look.editing.map_or(look.text, TextEdit::text);
     if text.is_empty() && (look.editing.is_none() || !look.placeholder.is_empty()) {

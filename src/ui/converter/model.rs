@@ -7,6 +7,9 @@
 //! twice. Reading, converting and writing all go through the core Start
 //! answers with.
 
+// Submodules.
+mod select;
+
 // -- Crate Imports --
 use super::memory::ConverterMemory;
 use crate::locale::Catalog;

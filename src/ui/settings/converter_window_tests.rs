@@ -19,22 +19,22 @@ use crate::ui::converter::{CONVERTER_SIZE, ConverterMemory, ConverterTarget, Sid
 use crate::ui::start::converter_core::unit_named;
 use crate::ui::start::{Prefill, StartButton, StartKey, StartKeyEvent, StartModifiers, StartPointerEvent};
 
-const FROM_FIELD: Target = Target::Converter(ConverterTarget::Field(Side::From));
+pub(super) const FROM_FIELD: Target = Target::Converter(ConverterTarget::Field(Side::From));
 const TO_FIELD: Target = Target::Converter(ConverterTarget::Field(Side::To));
 
-fn window(tag: &str, style: BarStyle) -> SettingsView {
+pub(super) fn window(tag: &str, style: BarStyle) -> SettingsView {
     let catalog = Catalog::bundled(tag).expect("a bundled catalog");
     SettingsView::converter_window(test_model::model(), style, catalog, (ConverterMemory::default(), None))
 }
 
-fn draw(device: &RenderDevice, view: &mut SettingsView) {
+pub(super) fn draw(device: &RenderDevice, view: &mut SettingsView) {
     let palette = Palette::CORRIDOR;
     device
         .draw_pixels(560, 400, |context| SettingsPainter { view, palette: &palette }.paint_base(context))
         .expect("drawn");
 }
 
-fn converter_hits(view: &SettingsView) -> Vec<(LogicalRect, ConverterTarget)> {
+pub(super) fn converter_hits(view: &SettingsView) -> Vec<(LogicalRect, ConverterTarget)> {
     view.hits
         .iter()
         .filter_map(|(bounds, target)| match target {
@@ -44,21 +44,21 @@ fn converter_hits(view: &SettingsView) -> Vec<(LogicalRect, ConverterTarget)> {
         .collect()
 }
 
-fn centre(bounds: LogicalRect) -> LogicalPoint {
+pub(super) fn centre(bounds: LogicalRect) -> LogicalPoint {
     LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 }
 }
 
-fn press(view: &mut SettingsView, key: StartKey, modifiers: StartModifiers) -> SettingsAction {
+pub(super) fn press(view: &mut SettingsView, key: StartKey, modifiers: StartModifiers) -> SettingsAction {
     view.on_key(StartKeyEvent::Pressed { key, modifiers, repeat: false }, Instant::now()).action
 }
 
-fn type_text(view: &mut SettingsView, text: &str) {
+pub(super) fn type_text(view: &mut SettingsView, text: &str) {
     for character in text.chars() {
         view.on_key(StartKeyEvent::Character(character), Instant::now());
     }
 }
 
-fn field_text(view: &SettingsView, side: Side) -> String {
+pub(super) fn field_text(view: &SettingsView, side: Side) -> String {
     view.converter.as_ref().expect("a converter").model.field(side).text().to_owned()
 }
 
@@ -117,7 +117,7 @@ fn typing_converts_tab_walks_the_stops_and_a_field_taken_by_tab_is_replaced_by_t
             Some(TO_FIELD),
             stop(ConverterTarget::Unit(Side::To)),
             stop(ConverterTarget::Copy),
-            Some(FROM_FIELD),
+            stop(ConverterTarget::Search),
         ]
     );
     press(&mut view, StartKey::Tab, StartModifiers { shift: true, ..plain });
@@ -157,7 +157,7 @@ fn text_that_is_not_a_number_dims_copy_and_takes_it_out_of_the_tab_order() {
     assert!(!converter_hits(&view).iter().any(|(_, target)| *target == ConverterTarget::Copy), "Copy takes no click");
     view.focus = Some(Target::Converter(ConverterTarget::Unit(Side::To)));
     press(&mut view, StartKey::Tab, StartModifiers::default());
-    assert_eq!(view.focus, Some(FROM_FIELD), "past Copy");
+    assert_eq!(view.focus, Some(Target::Converter(ConverterTarget::Search)), "past the last stop, round to the search box");
 }
 
 #[test]

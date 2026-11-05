@@ -8,10 +8,9 @@
 
 // -- Crate Imports --
 use super::bases;
-use super::number_reading::{Parser, read_number_prefix, whole_number_value};
 use super::unit_figures::shown_number;
 use super::unit_table::{APPROXIMATE, BRAND, CONVENTION, Category, Context, HISTORICAL, Unit, units};
-use crate::locale::{Catalog, TextKey, folded_needle, locate};
+use crate::locale::{Catalog, TextKey, folded_needle, locate, offered_languages};
 use crate::render::theme::Rgb8;
 
 /// The pixel density a pixel is read at unless it is told another.
@@ -80,27 +79,71 @@ pub(in crate::ui) fn unit_named(id: &str) -> Option<UnitRef> {
     units().iter().position(|unit| unit.id() == id).map(UnitRef)
 }
 
+/// The catalogs a search reads: `catalog` and every bundled language, so a
+/// name typed in any of them is found whichever language shows.
+pub(in crate::ui) fn search_languages(catalog: &Catalog) -> Vec<&Catalog> {
+    let mut languages = vec![catalog];
+    for other in offered_languages().filter_map(Catalog::bundled) {
+        if other.tag() != catalog.tag() {
+            languages.push(other);
+        }
+    }
+    languages
+}
+
+/// How well a search matches a thing, best first when ordered: where it
+/// falls (0 at the start of a name, 1 at a word, 2 inside), a whole name
+/// before part of one, and the active language before another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::ui) struct Closeness {
+    rank: u8,
+    partial: bool,
+    foreign: bool,
+}
+
+/// The closeness of the folded `needle` to the best of `names`, each with
+/// the place of its language in `search_languages` (0 is the active one).
+/// A name is a catalog text; its pieces split at `|` and `,` count as whole
+/// names.
+pub(in crate::ui) fn closeness<'a>(names: impl IntoIterator<Item = (usize, &'a str)>, needle: &[char]) -> Option<Closeness> {
+    names
+        .into_iter()
+        .filter_map(|(language, text)| {
+            let (.., rank) = locate(text, needle)?;
+            let whole = text.split(['|', ',']).map(str::trim).any(|piece| {
+                locate(piece, needle).is_some_and(|(start, end, _)| start == 0 && end == piece.len())
+            });
+            Some(Closeness { rank, partial: !whole, foreign: language > 0 })
+        })
+        .min()
+}
+
 /// The units whose symbol, typed names or display names, in `catalog`'s
-/// language or English, hold `query`, folded; those that start a name or a
-/// word first, then in the table's order.
-pub(in crate::ui) fn unit_hits(query: &str, catalog: &Catalog) -> Vec<UnitRef> {
+/// language or any bundled one, hold `query`, folded, best match first and
+/// then in the table's order.
+pub(in crate::ui) fn unit_matches(query: &str, catalog: &Catalog) -> Vec<(Closeness, UnitRef)> {
     let needle = folded_needle(query);
     if needle.is_empty() {
         return Vec::new();
     }
-    let mut hits: Vec<(u8, usize)> = Vec::new();
+    let languages = search_languages(catalog);
+    let mut hits: Vec<(Closeness, usize)> = Vec::new();
     for (at, unit) in units().iter().enumerate() {
-        let best = [catalog, Catalog::english()]
-            .into_iter()
-            .flat_map(|language| [unit.line(), unit.name(), unit.plural()].map(|key| language.text(key)))
-            .filter_map(|text| locate(text, &needle).map(|(.., rank)| rank))
-            .min();
-        if let Some(rank) = best {
-            hits.push((rank, at));
+        let names = languages
+            .iter()
+            .enumerate()
+            .flat_map(|(place, language)| [unit.line(), unit.name(), unit.plural()].map(|key| (place, language.text(key))));
+        if let Some(found) = closeness(names, &needle) {
+            hits.push((found, at));
         }
     }
     hits.sort_unstable();
-    hits.into_iter().map(|(_, at)| UnitRef(at)).collect()
+    hits.into_iter().map(|(found, at)| (found, UnitRef(at))).collect()
+}
+
+/// The units `unit_matches` finds, best first.
+pub(in crate::ui) fn unit_hits(query: &str, catalog: &Catalog) -> Vec<UnitRef> {
+    unit_matches(query, catalog).into_iter().map(|(_, unit)| unit).collect()
 }
 
 impl CategoryRef {
@@ -116,7 +159,7 @@ impl CategoryRef {
 }
 
 impl UnitRef {
-    fn unit(self) -> &'static Unit {
+    pub(super) fn unit(self) -> &'static Unit {
         &units()[self.0]
     }
 
@@ -228,60 +271,9 @@ pub(in crate::ui) fn shown(value: f64, catalog: &Catalog) -> String {
     shown_number(value, catalog)
 }
 
-/// The number at the start of `text`, perhaps negative, as `catalog`'s
-/// language reads numbers, and the text after it.
-pub(in crate::ui) fn read_number<'a>(text: &'a str, catalog: &Catalog) -> Option<(f64, &'a str)> {
-    read_number_prefix(text, catalog.decimal() == ',')
-}
-
-/// `unit`'s symbol in `catalog`.
-pub(super) fn symbol_of<'a>(unit: &Unit, catalog: &'a Catalog) -> &'a str {
-    catalog.text(unit.line()).split('|').next().unwrap_or_default().trim()
-}
-
-/// A gas mark as ovens print it: a quarter, a half or a whole number.
-fn mark_text(mark: f64, catalog: &Catalog) -> String {
-    match mark {
-        0.25 => "1/4".to_owned(),
-        0.5 => "1/2".to_owned(),
-        mark => shown_number(mark, catalog),
-    }
-}
-
-/// The gas mark `text` holds: the quarter or the half ovens print, or a
-/// number in `catalog`'s language.
-pub(in crate::ui) fn read_mark(text: &str, catalog: &Catalog) -> Option<f64> {
-    match text.trim() {
-        "1/4" => Some(0.25),
-        "1/2" => Some(0.5),
-        number => whole_number_value(number, catalog.decimal() == ',', |parser: &mut Parser<'_>| parser.number()),
-    }
-}
-
-/// `value` of `unit` as its number alone: a gas mark's mark, any other
-/// unit's six figures.
-pub(in crate::ui) fn value_text(value: f64, unit: UnitRef, catalog: &Catalog) -> String {
-    match unit.is_table() {
-        true => mark_text(value, catalog),
-        false => shown_number(value, catalog),
-    }
-}
-
-/// `result` of `to` as an answer writes it: the number, a no-break space and
-/// the symbol; a gas mark's symbol first, then its mark.
-pub(super) fn result_in(result: f64, to: &Unit, catalog: &Catalog) -> String {
-    let symbol = symbol_of(to, catalog);
-    if to.is_table() {
-        format!("{symbol}\u{a0}{}", mark_text(result, catalog))
-    } else {
-        format!("{}\u{a0}{symbol}", shown_number(result, catalog))
-    }
-}
-
-/// `result` of `to` as Start's answer writes it.
-pub(in crate::ui) fn result_text(result: f64, to: UnitRef, catalog: &Catalog) -> String {
-    result_in(result, to.unit(), catalog)
-}
+// Reading and writing numbers with their units, in `converter_texts`.
+pub(in crate::ui) use super::converter_texts::{read_mark, read_number, result_text, value_text};
+pub(super) use super::converter_texts::{result_in, symbol_of};
 
 // #########
 // # Bases #

@@ -65,7 +65,10 @@ impl SettingsView {
     /// row's text field, an editor's), where a press would land in it.
     pub fn takes_text_at(&self, point: LogicalPoint) -> bool {
         use crate::ui::converter::ConverterTarget;
-        matches!(self.hit_at(point), Some(Target::Search | Target::Field(_) | Target::Converter(ConverterTarget::Field(_))))
+        matches!(
+            self.hit_at(point),
+            Some(Target::Search | Target::Field(_) | Target::Converter(ConverterTarget::Field(_) | ConverterTarget::Search))
+        )
     }
 
     /// A press at `position` on the text of the field being typed in; `None`

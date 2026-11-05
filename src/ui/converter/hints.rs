@@ -1,6 +1,7 @@
-//! The key hints at the window's foot: each key of the window's table as a
-//! keycap and the word for what it does, in the table's order. An item that
-//! would run past the column is left out, with every item after it.
+//! The key hints at the window's foot: each key of the window's table that
+//! has a hint as a keycap and the word for what it does, in the table's
+//! order. An item that would run past the column is left out, with every
+//! item after it.
 
 // -- Crate Imports --
 use super::keys::{KEYS, keycap_text};
@@ -16,9 +17,9 @@ pub(super) fn draw_hints(context: &mut RenderContext<'_>, scene: &Scene<'_>) -> 
     let row = hints_rect(scene.size.height);
     let middle = (row.top + row.bottom) / 2.0;
     let mut left = row.left;
-    for entry in &KEYS {
+    for (entry, hint) in KEYS.iter().filter_map(|entry| Some((entry, entry.hint?))) {
         let cap = keycap_text(entry, scene.catalog);
-        let word = scene.catalog.text(entry.hint);
+        let word = scene.catalog.text(hint);
         let cap_width = keycap_width(context.measure_text(&cap, TextStyle::Label).width);
         let word_width = context.measure_text(word, TextStyle::Label).width.ceil();
         let right = left + cap_width + CAP_GAP + word_width;

@@ -3,21 +3,26 @@
 //! frame draws the two rows (`fields`), Swap and Copy (`buttons`), the echo
 //! line (`echo`) and the key hints (`hints`), and hands back where each
 //! control sits and the caret of the field with the focus. The column left
-//! of the page, the category rail's, is drawn empty.
+//! of the page holds the category rail (`rail_draw`).
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::model::{ConverterModel, Side};
+use super::rail::Rail;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, GlyphFinish, LogicalRect, LogicalSize, RenderContext, Shape};
 use crate::ui::controls::{FieldLayout, FieldShown};
+use crate::ui::start::converter_core::CategoryRef;
 
 /// How long Copy shows the check after a copy.
 const COPIED_FOR: Duration = Duration::from_millis(1200);
+/// The place of the search box's text among the fields' layouts, after the
+/// two rows'.
+pub(super) const SEARCH_LAYOUT: usize = 2;
 
 /// A control of the converter window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,27 +33,43 @@ pub(in crate::ui) enum ConverterTarget {
     Unit(Side),
     Swap,
     Copy,
+    /// The rail's search box, and its button that empties it.
+    Search,
+    SearchClear,
+    /// The rail as one stop of the keyboard, on the kind shown.
+    Rail,
+    /// A kind's row in the rail.
+    Category(CategoryRef),
+    /// A hit of the search, by its place among them.
+    Hit(usize),
 }
 
 /// What the converter window holds between frames.
 #[derive(Clone, Debug)]
 pub(in crate::ui) struct ConverterState {
     pub(in crate::ui) model: ConverterModel,
+    pub(in crate::ui) rail: Rail,
     pub(in crate::ui) pinned: bool,
     /// When the result was last copied.
     pub(in crate::ui) copied_at: Option<Instant>,
-    /// Where each field's text fell at the last frame, for the pointer.
-    pub(in crate::ui) layouts: [Option<FieldLayout>; 2],
+    /// Where each field's text fell at the last frame, for the pointer: the
+    /// two rows', then the search box's.
+    pub(in crate::ui) layouts: [Option<FieldLayout>; 3],
 }
 
 impl ConverterState {
     pub(in crate::ui) fn new(model: ConverterModel) -> ConverterState {
-        ConverterState { model, pinned: false, copied_at: None, layouts: Default::default() }
+        ConverterState { model, rail: Rail::new(), pinned: false, copied_at: None, layouts: Default::default() }
     }
 
     /// Where `side`'s text fell at the last frame.
     pub(in crate::ui) fn layout(&self, side: Side) -> Option<&FieldLayout> {
         self.layouts[side.index()].as_ref()
+    }
+
+    /// Where the search box's text fell at the last frame.
+    pub(in crate::ui) fn search_layout(&self) -> Option<&FieldLayout> {
+        self.layouts[SEARCH_LAYOUT].as_ref()
     }
 
     /// Whether Copy shows the check at `now`.
@@ -86,12 +107,14 @@ pub(in crate::ui) struct Scene<'a> {
 }
 
 /// What a frame drew: where each control sits, the caret of the field with
-/// the focus, and where each field's text fell.
+/// the focus, where each field's text fell, and where the rail's list was
+/// scrolled to and how far it goes.
 #[derive(Debug, Default)]
 pub(in crate::ui) struct Drawn {
     pub(in crate::ui) hits: Vec<(LogicalRect, ConverterTarget)>,
     pub(in crate::ui) caret: Option<FieldShown>,
-    pub(in crate::ui) layouts: [Option<FieldLayout>; 2],
+    pub(in crate::ui) layouts: [Option<FieldLayout>; 3],
+    pub(in crate::ui) rail: (f32, f32),
 }
 
 impl Scene<'_> {
@@ -125,6 +148,7 @@ impl Scene<'_> {
 /// Draw the body of the window, under its title bar.
 pub(in crate::ui) fn draw_converter_body(context: &mut RenderContext<'_>, scene: &Scene<'_>) -> Result<Drawn, RenderError> {
     let mut drawn = Drawn::default();
+    super::rail_draw::draw_rail(context, scene, &mut drawn)?;
     for side in [Side::From, Side::To] {
         super::fields::draw_row(context, scene, side, &mut drawn)?;
     }

@@ -87,6 +87,8 @@ impl SettingsView {
         if !state.model.prefill(prefill, catalog) {
             return false;
         }
+        state.clear_search();
+        state.rail.reveal();
         self.focus = Some(Target::Converter(ConverterTarget::Field(Side::From)));
         // The caret starts at the field's start again, not where the old text slid it.
         self.caret = None;
@@ -129,6 +131,7 @@ impl SettingsView {
         };
         let drawn = draw_converter_body(context, &scene)?;
         state.layouts = drawn.layouts;
+        state.rail.settle(drawn.rail.0, drawn.rail.1);
         self.caret = drawn.caret;
         self.hits.extend(drawn.hits.into_iter().map(|(bounds, target)| (bounds, Target::Converter(target))));
         Ok(())
@@ -137,6 +140,9 @@ impl SettingsView {
     /// What activating a control of the converter window does.
     pub(super) fn converter_activate(&mut self, target: ConverterTarget, began: Instant) -> SettingsOutcome {
         let catalog = self.catalog;
+        if let ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::SearchClear = target {
+            return self.converter_rail_activate(target);
+        }
         let Some(state) = self.converter.as_mut() else {
             return SettingsOutcome::unchanged();
         };
@@ -158,9 +164,12 @@ impl SettingsView {
                 }
                 None => SettingsOutcome::unchanged(),
             },
-            // A field and a unit button take the focus at the press; the
-            // arrows step a unit button's unit.
-            ConverterTarget::Field(_) | ConverterTarget::Unit(_) => SettingsOutcome::unchanged(),
+            // A field, the search box, the rail and a unit button take the
+            // focus at the press; the arrows step a unit button's unit.
+            ConverterTarget::Field(_) | ConverterTarget::Unit(_) | ConverterTarget::Search | ConverterTarget::Rail => {
+                SettingsOutcome::unchanged()
+            }
+            ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::SearchClear => SettingsOutcome::unchanged(),
         }
     }
 }
