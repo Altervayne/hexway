@@ -64,6 +64,8 @@ mod print_screen_watch;
 mod program_identity;
 mod quit_for_setup;
 mod reassert_budget;
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
+mod recording;
 mod region_calendar;
 mod registry_read;
 mod reserved_messages;
@@ -189,6 +191,12 @@ pub use install::{
 };
 pub use installer_window::{InstallerWindow, bring_installer_forward, create_installer_window};
 pub use quit_for_setup::{running_hexways, wait_for_exit};
+pub use recording::{
+    ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop, ScreenRecorder,
+    lower_thread_priority, probe_video_encoders, screen_present,
+};
+#[cfg(test)]
+pub use recording::RecordingStep;
 pub use run_at_sign_in::{
     SIGN_IN_APPROVED, SIGN_IN_RUN, hexway_command, program_command, read_run_value, starts_program,
     starts_this_hexway, write_run_value,

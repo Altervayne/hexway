@@ -1,0 +1,190 @@
+//! A recording of one area of one screen: Media Foundation, the device on
+//! the screen's adapter, its capture and the writer on the partial file,
+//! made in that order on the recording thread and released in the reverse.
+//! Each new frame's area is copied on the GPU into the next texture of a
+//! small ring, so the encoder can still be reading the frames before it
+//! while the next is copied; a tick with no new frame holds the same
+//! texture again. A failure on a lost device names the device's own reason.
+
+// -- Std Imports --
+use std::path::PathBuf;
+
+// -- Windows Imports --
+use windows::Win32::Graphics::Direct3D11::{D3D11_BOX, ID3D11Texture2D};
+
+// -- Crate Imports --
+use super::super::monitor::ScreenRectangle;
+use super::capture_session::CaptureSession;
+use super::recording_device::{RecordingDevice, monitor_of};
+use super::video_format::WriterFormat;
+use super::video_writer::{MediaFoundation, VideoWriter};
+use super::{RecordingFailure, RecordingStep, refused_at};
+
+/// The textures frames are copied into, in turn.
+const RING_SLOTS: usize = 4;
+
+/// What a recording is made for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordingSetup {
+    /// The recorded screen's bounds on the virtual desktop.
+    pub screen: ScreenRectangle,
+    /// The recorded area in the screen's physical pixels from its top-left
+    /// corner, its sides even.
+    pub area: ScreenRectangle,
+    /// The frame size the area is encoded at, its sides even.
+    pub encoded: (u32, u32),
+    pub frame_rate: u32,
+    /// Draw the cursor into the frames.
+    pub pointer: bool,
+    /// Ask for a hardware encoder.
+    pub hardware: bool,
+    /// The partial file to create; a file already there refuses the start.
+    pub partial: PathBuf,
+}
+
+/// What a look for a new frame found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameNews {
+    /// A new frame, now held.
+    New,
+    /// Nothing new since the last look.
+    Same,
+    /// The screen changed size, rotation or scale, so the area no longer
+    /// means what it did.
+    ScreenChanged,
+    /// The screen is gone: unplugged, or turned off.
+    ScreenGone,
+}
+
+/// A running recording. Every object in it was made on this thread and is
+/// released here; it is not `Send`.
+pub struct ScreenRecorder {
+    writer: VideoWriter,
+    capture: CaptureSession,
+    ring: Vec<ID3D11Texture2D>,
+    /// The ring slot of the newest frame copied, once there is one.
+    newest: Option<usize>,
+    area: D3D11_BOX,
+    device: RecordingDevice,
+    media: MediaFoundation,
+}
+
+impl ScreenRecorder {
+    /// Start recording as `setup` says. The partial file exists from the
+    /// moment this returns.
+    pub fn open(setup: &RecordingSetup) -> Result<ScreenRecorder, RecordingFailure> {
+        let media = MediaFoundation::start()?;
+        let monitor = monitor_of(setup.screen)?;
+        let device = RecordingDevice::for_monitor(monitor)?;
+        let capture = CaptureSession::start(&device, monitor, setup.pointer)?;
+        let area = area_within(setup.area, capture.size()).ok_or(refused_at(RecordingStep::Screen))?;
+        let (width, height) = (area.right - area.left, area.bottom - area.top);
+        let ring = (0..RING_SLOTS).map(|_| device.frame_texture(width, height)).collect::<Result<Vec<_>, _>>()?;
+        let format = WriterFormat {
+            input: (width, height),
+            output: setup.encoded,
+            frame_rate: setup.frame_rate,
+            hardware: setup.hardware,
+        };
+        let writer = VideoWriter::create(&device, &setup.partial, format)?;
+        Ok(ScreenRecorder { writer, capture, ring, newest: None, area, device, media })
+    }
+
+    /// Take the newest frame when one came, copying its area into the ring.
+    pub fn take_newest_frame(&mut self) -> Result<FrameNews, RecordingFailure> {
+        if self.capture.is_closed() {
+            return Ok(FrameNews::ScreenGone);
+        }
+        let frame = match self.capture.newest_frame() {
+            Ok(Some(frame)) => frame,
+            Ok(None) => return Ok(FrameNews::Same),
+            Err(failure) => return Err(self.named(failure)),
+        };
+        if frame.resized {
+            return Ok(FrameNews::ScreenChanged);
+        }
+        let slot = self.newest.map_or(0, |newest| (newest + 1) % RING_SLOTS);
+        // SAFETY: both textures live on this device, the box lies inside the
+        // frame (checked at the start, and the frame is not resized), and the
+        // device is multithread protected against the encoder's threads.
+        unsafe {
+            self.device.context.CopySubresourceRegion(&self.ring[slot], 0, 0, 0, 0, &frame.texture, 0, Some(&self.area));
+        }
+        self.newest = Some(slot);
+        Ok(FrameNews::New)
+    }
+
+    /// Hold the newest frame copied as the sample at `time`, in
+    /// 100-nanosecond units, until its length is known. Its ring texture is
+    /// the one the next new frame does not overwrite.
+    pub fn hold_frame(&mut self, time: i64) -> Result<(), RecordingFailure> {
+        let Some(slot) = self.newest else {
+            return Err(refused_at(RecordingStep::Write));
+        };
+        self.writer.hold(&self.ring[slot], time).map_err(|failure| self.named(failure))
+    }
+
+    /// Write the held sample lasting `length`, in 100-nanosecond units.
+    pub fn write_held(&mut self, length: i64) -> Result<(), RecordingFailure> {
+        self.writer.write_held(length).map_err(|failure| self.named(failure))
+    }
+
+    /// Stop the capture, finish the file and release everything, Media
+    /// Foundation last.
+    pub fn finish(self) -> Result<(), RecordingFailure> {
+        let ScreenRecorder { writer, capture, ring, device, media, .. } = self;
+        drop(capture);
+        let finished = writer.finish();
+        drop(ring);
+        drop(device);
+        drop(media);
+        finished
+    }
+
+    /// `failure`, with the device's own reason when the device is lost.
+    fn named(&self, failure: RecordingFailure) -> RecordingFailure {
+        match self.device.lost_reason() {
+            Some(code) => RecordingFailure { code, ..failure },
+            None => failure,
+        }
+    }
+}
+
+/// `area` as a box on a frame of `size`, when it lies inside it and is not
+/// empty.
+fn area_within(area: ScreenRectangle, (width, height): (u32, u32)) -> Option<D3D11_BOX> {
+    let inside = area.left >= 0 && area.top >= 0 && area.right > area.left && area.bottom > area.top;
+    let fits = inside && area.right as u32 <= width && area.bottom as u32 <= height;
+    fits.then_some(D3D11_BOX {
+        left: area.left as u32,
+        top: area.top as u32,
+        front: 0,
+        right: area.right as u32,
+        bottom: area.bottom as u32,
+        back: 1,
+    })
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::area_within;
+    use crate::platform::ScreenRectangle;
+
+    fn rect(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
+        ScreenRectangle { left, top, right, bottom }
+    }
+
+    #[test]
+    fn only_an_area_inside_the_frame_is_copied() {
+        let copied = area_within(rect(3, 3, 1917, 1077), (1920, 1080)).expect("inside");
+        assert_eq!((copied.left, copied.top, copied.right, copied.bottom, copied.back), (3, 3, 1917, 1077, 1));
+        assert!(area_within(rect(0, 0, 1920, 1080), (1920, 1080)).is_some());
+        assert!(area_within(rect(0, 0, 1922, 1080), (1920, 1080)).is_none());
+        assert!(area_within(rect(-2, 0, 100, 100), (1920, 1080)).is_none());
+        assert!(area_within(rect(10, 10, 10, 100), (1920, 1080)).is_none());
+    }
+}

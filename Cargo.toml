@@ -155,6 +155,23 @@ windows = { version = "0.62", features = [
     # `CreateEventW` takes a `SECURITY_ATTRIBUTES` and is gated on this
     # feature: the consent store's change watch signals an event object.
     "Win32_Security",
+    # -- Screen recording --
+    # `Windows.Graphics.Capture`: the capture item, its session (the cursor
+    # and border flags) and the frame pool a recording reads frames from.
+    "Graphics_Capture",
+    # `IDirect3DDevice` and `IDirect3DSurface`: the free-threaded frame pool
+    # and each frame's surface are gated on this feature.
+    "Graphics_DirectX_Direct3D11",
+    # `IGraphicsCaptureItemInterop::CreateForMonitor`: the capture item for
+    # one screen, named by its monitor handle.
+    "Win32_System_WinRT_Graphics_Capture",
+    # `CreateDirect3D11DeviceFromDXGIDevice` and
+    # `IDirect3DDxgiInterfaceAccess`: the recorder's D3D11 device handed to
+    # the capture, and each frame's texture read back from it.
+    "Win32_System_WinRT_Direct3D11",
+    # Media Foundation: the sink writer, the fragmented MP4 sink, the DXGI
+    # device manager, surface buffers and samples, and the encoder probe.
+    "Win32_Media_MediaFoundation",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

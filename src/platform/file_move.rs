@@ -36,7 +36,7 @@ impl std::fmt::Display for MoveRefused {
 /// so a name that is not valid Unicode still names the same file. A long
 /// drive or network path gets the verbatim prefix, as std gives it when it
 /// opens a file, since the plain form stops working near 260 units.
-fn wide(path: &Path) -> Vec<u16> {
+pub(super) fn wide(path: &Path) -> Vec<u16> {
     let mut units: Vec<u16> = path.as_os_str().encode_wide().collect();
     if units.len() >= LONG_PATH_UNITS {
         units = verbatim(units);

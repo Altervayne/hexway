@@ -25,6 +25,8 @@ mod input;
 mod open_session;
 mod overlay;
 mod pick_input;
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
+mod recording;
 mod refreeze;
 mod session_host;
 mod snap_cut;

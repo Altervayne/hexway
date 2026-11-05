@@ -1,0 +1,81 @@
+//! The names a recording's file goes under. The recorder opens on the first
+//! free partial name, created only while it is free; the finished file is
+//! renamed to the first free real name, never replacing a file. A rename
+//! refused because something still has the file open (an indexer, a virus
+//! scanner) is tried again a few times before the partial is kept. A partial
+//! that holds no frame is removed; any other is never removed here.
+
+// -- Std Imports --
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+// -- Crate Imports --
+use super::RecordingCause;
+use super::record_run::RecordingHost;
+use crate::platform::{MoveRefused, RecordingSetup, rename_keeping_others};
+use crate::screen_tools::{FileKind, MAXIMUM_SUFFIX, numbered_name};
+
+/// Windows' code for a file another program has open without sharing it.
+const SHARING_VIOLATION: u32 = 0x8007_0020;
+
+/// How many times a held file's rename is tried, and the pause between.
+const RENAME_TRIES: u32 = 5;
+const RENAME_PAUSE: Duration = Duration::from_millis(200);
+
+/// Open the recorder on the first free partial name: a partial a crash left,
+/// or one another recording in the same second holds, keeps its own.
+pub(super) fn open_partial<Host: RecordingHost>(
+    host: &mut Host,
+    folder: &Path,
+    stem: &str,
+    setup: &mut RecordingSetup,
+) -> Result<Host::Engine, RecordingCause> {
+    for number in 1..=MAXIMUM_SUFFIX {
+        setup.partial = folder.join(numbered_name(stem, number, FileKind::Recording.partial_extension()));
+        if setup.partial.symlink_metadata().is_ok() {
+            continue;
+        }
+        match host.open(setup) {
+            Ok(engine) => return Ok(engine),
+            // Taken between the look and the create.
+            Err(failure) if failure.is_name_taken() => {}
+            Err(failure) => return Err(RecordingCause::Engine(failure)),
+        }
+    }
+    Err(RecordingCause::NamesTaken)
+}
+
+/// Rename the finished `partial` to the first free real name, trying names
+/// up to `highest`; it is never removed, whatever the rename says.
+pub(super) fn rename_finished(partial: &Path, folder: &Path, stem: &str, highest: u32) -> Result<PathBuf, RecordingCause> {
+    for number in 1..=highest {
+        let path = folder.join(numbered_name(stem, number, FileKind::Recording.extension()));
+        match rename_when_released(partial, &path) {
+            Ok(()) => return Ok(path),
+            Err(MoveRefused::NameTaken) => {}
+            Err(MoveRefused::Failed(code)) => return Err(RecordingCause::Rename(code)),
+        }
+    }
+    Err(RecordingCause::NamesTaken)
+}
+
+/// Rename `from` to `to`, trying again while another program holds `from`.
+fn rename_when_released(from: &Path, to: &Path) -> Result<(), MoveRefused> {
+    let mut tries = 1;
+    loop {
+        match rename_keeping_others(from, to) {
+            Err(MoveRefused::Failed(SHARING_VIOLATION)) if tries < RENAME_TRIES => {
+                tries += 1;
+                std::thread::sleep(RENAME_PAUSE);
+            }
+            moved => return moved,
+        }
+    }
+}
+
+/// Remove a partial that holds no frame, saying so when it cannot be.
+pub(super) fn remove_empty_partial(partial: &Path) {
+    if let Err(error) = std::fs::remove_file(partial) {
+        eprintln!("hexway: an empty recording file could not be removed ({error})");
+    }
+}

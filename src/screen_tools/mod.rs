@@ -22,6 +22,9 @@ pub(crate) use session::frame_set::{Frame, FrameSet, Pixel, VirtualPoint, Virtua
 pub(crate) use session::session_state::{CloseReason, Intent, Phase, SessionInput, SessionState, drag_threshold};
 pub(crate) use snap::crop::{crop, fit_within, stitch};
 pub(crate) use snap::file_name::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_sweepable, numbered_name};
+pub(crate) use snap::record_area::{HARDWARE_LIMIT, SOFTWARE_LIMIT, encoded_size, recorded_area};
+pub(crate) use snap::record_space::{SpaceChecks, SpaceLine, StartSpace, keeps_recording, start_space};
+pub(crate) use snap::record_timeline::{FRAMES_PER_SECOND, RecordTimeline};
 pub(crate) use snap::window_hits::HitWindow;
 #[cfg_attr(not(test), expect(unused_imports, reason = "no overlay hit-tests windows yet"))]
 pub(crate) use snap::window_hits::{uncapturable_in, window_at};
