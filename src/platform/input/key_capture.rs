@@ -10,8 +10,9 @@
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, MAPVK_VSC_TO_VK_EX, MapVirtualKeyW, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_ESCAPE,
-    VK_F1, VK_F24, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_PROCESSKEY, VK_RCONTROL,
-    VK_RETURN, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB,
+    VK_ADD, VK_DOWN, VK_F1, VK_F24, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU,
+    VK_OEM_MINUS, VK_OEM_PLUS, VK_PROCESSKEY, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT,
+    VK_RWIN, VK_SHIFT, VK_SNAPSHOT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     SC_KEYMENU, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_SYSCHAR, WM_SYSCOMMAND, WM_SYSKEYDOWN,
@@ -105,7 +106,15 @@ pub(in crate::platform) fn raw_key(virtual_key: u16) -> RawKey {
         code if code == VK_SPACE.0 => RawKey::Space,
         code if code == VK_ESCAPE.0 => RawKey::Escape,
         code if code == VK_TAB.0 => RawKey::Tab,
-        code if code == VK_RETURN.0 || code == VK_BACK.0 => RawKey::Command,
+        code if code == VK_RETURN.0 => RawKey::Command,
+        code if code == VK_BACK.0 => RawKey::Backspace,
+        code if code == VK_UP.0 => RawKey::Up,
+        code if code == VK_DOWN.0 => RawKey::Down,
+        code if code == VK_LEFT.0 => RawKey::Left,
+        code if code == VK_RIGHT.0 => RawKey::Right,
+        code if code == VK_OEM_PLUS.0 || code == VK_ADD.0 => RawKey::Plus,
+        code if code == VK_OEM_MINUS.0 || code == VK_SUBTRACT.0 => RawKey::Minus,
+        code if code == VK_SNAPSHOT.0 => RawKey::PrintScreen,
         _ => RawKey::Other,
     }
 }
@@ -132,5 +141,10 @@ mod tests {
         assert_eq!(raw_key(0x0D), RawKey::Command);
         assert_eq!(raw_key(0x09), RawKey::Tab);
         assert_eq!(raw_key(0x2D), RawKey::Other);
+        assert_eq!(raw_key(0x08), RawKey::Backspace);
+        assert_eq!([0x26, 0x28, 0x25, 0x27].map(raw_key), [RawKey::Up, RawKey::Down, RawKey::Left, RawKey::Right]);
+        assert_eq!([0xBB, 0x6B].map(raw_key), [RawKey::Plus; 2]);
+        assert_eq!([0xBD, 0x6D].map(raw_key), [RawKey::Minus; 2]);
+        assert_eq!(raw_key(0x2C), RawKey::PrintScreen);
     }
 }

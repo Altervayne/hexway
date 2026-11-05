@@ -55,7 +55,7 @@ pub(in crate::ui) fn lay_out_row(
     let measure = input.measure;
     let left = input.column_left;
     let right = left + input.column_width;
-    let text = row_text(
+    let mut text = row_text(
         input.model,
         spec,
         input.note,
@@ -118,6 +118,10 @@ pub(in crate::ui) fn lay_out_row(
     let mut text_height = LABEL_LINE;
     if !help_lines.is_empty() {
         text_height += HELP_GAP + help_lines.len() as f32 * HELP_LINE;
+    }
+    if let Some(status) = text.status.as_mut() {
+        super::shortcut_list::wrap_status(status, help_width, &caption);
+        text_height += HELP_GAP + status.lines.len() as f32 * HELP_LINE;
     }
     let note_width = (text_width - NOTE_INSET).max(80.0);
     let note_lines = match &text.note {

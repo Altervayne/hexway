@@ -39,7 +39,12 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         hives: Vec::new(),
         export_review: None,
         import_preview: None,
-        hive_hotkeys: Vec::new(),
+        hive_hotkeys: vec![super::HiveHotkey {
+            id: "evening".to_owned(),
+            name: super::shortcut_list::sample_tests::LONG_HIVE.to_owned(),
+            hotkey: crate::config::HotkeySetting::Off,
+        }],
+        shortcuts: super::ShortcutsModel::new(super::shortcut_list::sample_tests::sample_lines()),
         save_refusal: None,
         config_file_exists: false,
         settings_file_exists: true,

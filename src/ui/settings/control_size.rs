@@ -152,7 +152,8 @@ pub(in crate::ui) fn control_size(
         .or_else(|| super::editor::editor_control_size(&model.editor, spec, room, measure, catalog))
         .or_else(|| super::colours::colours_control_size(model, spec, room, measure, catalog))
         .or_else(|| super::editor::hive_editor::hive_control_size(model, spec, room, measure, catalog))
-        .or_else(|| super::status_page::status_control_size(model, spec, room, measure, catalog));
+        .or_else(|| super::status_page::status_control_size(model, spec, room, measure, catalog))
+        .or_else(|| super::shortcut_list::keys_control_size(model, spec, room, measure, catalog));
     if let Some(editor) = editor {
         return editor;
     }
@@ -224,6 +225,7 @@ pub(in crate::ui) fn control_size(
         | Control::LayoutStage
         | Control::Theme
         | Control::HiveEditor
+        | Control::Keys
         | Control::Status => size(0.0, 0.0),
         Control::EdgeCross => {
             let measure = |text: &str| measure(text, TextStyle::Caption);

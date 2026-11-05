@@ -42,7 +42,16 @@ impl SettingsView {
             Target::Nav(_) => Some(Target::Nav(page)),
             _ => None,
         };
-        Some(self.navigate(page, focus).unwrap_or(SettingsOutcome::redraw(true)))
+        let outcome = self.navigate(page, focus).unwrap_or(SettingsOutcome::redraw(true));
+        // A link that names its row scrolls to it where the page has it: the
+        // shortcut list's group.
+        if let Target::Link(row, to) = target {
+            if to == Page::Keyboard {
+                self.model.shortcuts.view = Default::default();
+            }
+            self.pending_row = Some(row);
+        }
+        Some(outcome)
     }
 
     /// Go to a search result: its row's home page, scrolled to the row, or to

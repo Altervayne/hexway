@@ -43,6 +43,7 @@ impl SettingsView {
     /// Lay the content out with `measure`, keeping an anchored row where it
     /// showed.
     pub(in crate::ui) fn relayout_with(&mut self, measure: &dyn Fn(&str, TextStyle) -> f32) {
+        self.forget_finding_without_capture();
         let regions = self.regions();
         let query = self.search.text().to_owned();
         let input = LayoutInput {
@@ -203,6 +204,7 @@ impl SettingsView {
                 self.draw_head(context, palette, shifted(*bounds, by), version)?;
             }
             Block::Row(row) if on_screen(row.bounds) => self.draw_row(context, palette, row, by)?,
+            Block::Shortcuts(part) if on_screen(part.bounds()) => self.draw_shortcut_block(context, palette, part, by)?,
             Block::Result { bounds, index, hit } if on_screen(*bounds) => {
                 let bounds = shifted(*bounds, by);
                 let target = Target::Result(*index);

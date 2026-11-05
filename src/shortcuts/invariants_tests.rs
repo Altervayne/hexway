@@ -5,7 +5,10 @@
 
 // -- Crate Imports --
 use super::def::{Combo, Switch};
-use super::{Binding, GLOBALS, GlobalShortcut, KeyFile, KeyRef, Rebindable, Scope, ShortcutDef, TOOL_KEYS, ToolScope};
+use super::{
+    Binding, GLOBALS, GlobalShortcut, KeyFile, KeyRef, Rebindable, SURFACE_KEYS, Scope, ShortcutDef, Surface, TOOL_KEYS,
+    ToolScope, key_by_id,
+};
 use crate::config::{
     ConfigFile, EffectiveSettings, HexpickKey, HexpickSettings, HexsnapKey, HexsnapSettings, HotkeyKey, HotkeySetting,
     ScreenFacts, SettingKey, ThemeRules, reload_config_file, resolve, store_from_text,
@@ -50,8 +53,13 @@ fn heard_by_one_tool(first: ToolScope, second: ToolScope) -> bool {
 }
 
 #[test]
-fn every_id_is_unique_across_both_tables() {
-    let ids: Vec<&str> = GLOBALS.iter().map(|row| row.def.id).chain(TOOL_KEYS.iter().map(|def| def.id)).collect();
+fn every_id_is_unique_across_the_tables() {
+    let ids: Vec<&str> = GLOBALS
+        .iter()
+        .map(|row| row.def.id)
+        .chain(TOOL_KEYS.iter().map(|def| def.id))
+        .chain(SURFACE_KEYS.iter().map(|def| def.id))
+        .collect();
     for (index, id) in ids.iter().enumerate() {
         assert!(!ids[index + 1..].contains(id), "{id} is used twice");
     }
@@ -200,4 +208,36 @@ fn hexpicks_own_keys_name_no_mode_and_only_the_digits_go_by_place() {
             assert_eq!(combo.by_place, matches!(combo.key, KeyRef::Digit(_)), "{}", def.id);
         }
     }
+}
+
+#[test]
+fn a_surface_key_is_fixed_has_keys_and_no_hint_and_no_two_in_one_window_share_one() {
+    for (index, def) in SURFACE_KEYS.iter().enumerate() {
+        let Scope::Surface(window) = def.scope else {
+            panic!("{} is not surface-scoped", def.id);
+        };
+        assert_eq!(def.binding, Binding::Fixed, "{}", def.id);
+        assert!(!def.keys.is_empty(), "{} answers no key", def.id);
+        assert!(def.hint.is_none(), "{}: a window's keys are not in a hint list", def.id);
+        assert!(def.id.starts_with(match window {
+            Surface::Start => "start.",
+            Surface::Settings => "settings.",
+            Surface::Editor => "editor.",
+        }));
+        for other in &SURFACE_KEYS[index + 1..] {
+            if other.scope == def.scope {
+                for combo in def.keys {
+                    assert!(!other.keys.contains(combo), "{} and {} share {combo:?}", def.id, other.id);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn every_tool_and_surface_key_is_found_by_its_id() {
+    for def in TOOL_KEYS.iter().chain(SURFACE_KEYS.iter()) {
+        assert_eq!(key_by_id(def.id), Some(def));
+    }
+    assert_eq!(key_by_id("no.such.key"), None);
 }

@@ -9,6 +9,7 @@ use super::SettingsView;
 use super::capture::{CaptureStep, ChordKeyEvent};
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::rows::RowId;
+use super::shortcut_list::Find;
 use super::target::Target;
 use crate::config::HotkeyChord;
 use crate::ui::copy::Phrase;
@@ -20,6 +21,9 @@ impl SettingsView {
             return SettingsOutcome::unchanged();
         };
         let row = capture.row;
+        if row == RowId::ShortcutFind {
+            return self.find_key(event);
+        }
         match capture.key(event) {
             CaptureStep::Listening => SettingsOutcome::redraw(true),
             CaptureStep::Cancelled => self.end_capture_with(None),
@@ -48,6 +52,7 @@ impl SettingsView {
     /// says whose it is and offers to move it here.
     pub fn chord_held(&mut self, chord: HotkeyChord) -> SettingsOutcome {
         match self.capture {
+            Some(capture) if capture.row == RowId::ShortcutFind => self.find_held(chord),
             Some(capture) => self.finish_with_chord(capture.row, chord),
             None => SettingsOutcome::unchanged(),
         }
@@ -77,6 +82,10 @@ impl SettingsView {
     fn end_capture_with(&mut self, note: Option<(RowId, Phrase)>) -> SettingsOutcome {
         if let Some(capture) = self.capture.take() {
             self.last_captured = Some(capture.row);
+            // Find by keys that ended with no chord found nothing to show.
+            if capture.row == RowId::ShortcutFind && self.model.shortcuts.view.find == Find::Listening {
+                self.model.shortcuts.view.find = Find::Idle;
+            }
         }
         self.note = note;
         SettingsOutcome::action(SettingsAction::CaptureEnded)

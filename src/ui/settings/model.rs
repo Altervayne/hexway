@@ -135,6 +135,8 @@ pub struct SettingsModel {
     /// What "+ Add" offers: the entries the panel does not hold.
     pub band_choices: Vec<BandOffer>,
     pub hive_hotkeys: Vec<HiveHotkey>,
+    /// Every shortcut the Keyboard page lists, and how that page narrows them.
+    pub shortcuts: super::ShortcutsModel,
     /// Why `settings.ini` cannot be saved, when it cannot.
     pub save_refusal: Option<Phrase>,
     pub config_file_exists: bool,

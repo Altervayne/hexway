@@ -11,7 +11,7 @@ use super::SettingsView;
 use super::capture::Capture;
 use super::copy;
 use super::model::FolderKind;
-use super::outcome::{SettingsAction, SettingsOutcome, StepRow};
+use super::outcome::{SettingsAction, SettingsOutcome};
 use super::rows::{Control, RowId, spec_of};
 use super::screen_rows::is_screen_row;
 use super::status::Status;
@@ -30,6 +30,7 @@ impl SettingsView {
         }
         let hooked = self.editor_activate(target, began).or_else(|| self.setup_activate(target));
         let hooked = hooked.or_else(|| self.status_activate(target)).or_else(|| self.taskbar_activate(target));
+        let hooked = hooked.or_else(|| self.shortcut_list_activate(target));
         if let Some(outcome) = hooked.or_else(|| self.screen_tools_activate(target)) {
             return outcome;
         }
@@ -132,6 +133,7 @@ impl SettingsView {
                 SettingsOutcome::unchanged()
             }
             Target::HotkeyChange(row) => {
+                self.forget_finding();
                 self.capture = Some(Capture::new(row));
                 self.note = None;
                 self.swap = None;
@@ -240,59 +242,4 @@ impl SettingsView {
         }
     }
 
-    /// A screen row's change handed back, or its refusal said under the row.
-    fn screen_change(
-        &mut self,
-        row: RowId,
-        change: Option<Result<SettingsAction, Phrase>>,
-    ) -> SettingsOutcome {
-        match change {
-            Some(Ok(action)) => {
-                self.note = None;
-                SettingsOutcome::action(action)
-            }
-            Some(Err(reason)) => {
-                self.note = Some((row, reason));
-                SettingsOutcome::redraw(true)
-            }
-            None => SettingsOutcome::redraw(true),
-        }
-    }
-
-    /// The confirm on `row` accepted, when it was armed for an input that
-    /// began at `began`.
-    fn accept_confirm(&mut self, row: RowId, began: Instant) -> SettingsOutcome {
-        let armed = self
-            .confirm
-            .as_ref()
-            .is_some_and(|(confirming, arming)| *confirming == row && arming.is_armed(began));
-        if !armed {
-            return SettingsOutcome::unchanged();
-        }
-        self.confirm = None;
-        let action = match row {
-            RowId::ResetPage(page) => SettingsAction::ResetPage(page),
-            RowId::ResetAll => SettingsAction::ResetAll,
-            RowId::Quit => SettingsAction::Quit,
-            RowId::Handover => SettingsAction::Handover,
-            RowId::ImportConfirm => SettingsAction::ConfirmImport,
-            _ => return SettingsOutcome::redraw(true),
-        };
-        SettingsOutcome::action(action)
-    }
-
-    /// Hand back `edits` as one change named `label`; a second change from the
-    /// `coalesce` row within a moment joins it.
-    pub(in crate::ui) fn commit_edits(
-        &mut self,
-        (edits, label): (Vec<Edit>, Phrase),
-        coalesce: Option<RowId>,
-    ) -> SettingsOutcome {
-        SettingsOutcome::action(SettingsAction::Commit {
-            label,
-            edits,
-            coalesce: coalesce.map(StepRow),
-            announce: false,
-        })
-    }
 }

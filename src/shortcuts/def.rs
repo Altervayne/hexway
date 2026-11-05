@@ -41,13 +41,22 @@ pub(crate) enum Scope {
     /// Registered with Windows: it works from any app.
     Global,
     /// Heard only while a screen tool is open.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
     Tool(ToolScope),
+    /// Heard only while one of Hexway's own windows has the keyboard.
+    Surface(Surface),
+}
+
+/// Which of Hexway's windows hears a surface key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Surface {
+    Start,
+    Settings,
+    /// The routine and hive editor window.
+    Editor,
 }
 
 /// Which screen tool hears a tool key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
 pub(crate) enum ToolScope {
     Span,
     Pick,
@@ -58,7 +67,6 @@ pub(crate) enum ToolScope {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Binding {
     /// Written in code; listed, never rebound.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
     Fixed,
     Rebindable(Rebindable),
     /// Fixed keys a setting turns on or off.
@@ -104,7 +112,6 @@ pub(crate) struct Combo {
     pub(crate) by_place: bool,
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
 impl Combo {
     /// `key` with no modifier.
     pub(crate) const fn bare(key: KeyRef) -> Combo {
@@ -130,16 +137,16 @@ pub(crate) struct Mods {
     pub(crate) shift: bool,
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
 impl Mods {
     pub(crate) const NONE: Mods = Mods { control: false, alt: false, shift: false };
     pub(crate) const CONTROL: Mods = Mods { control: true, alt: false, shift: false };
+    pub(crate) const ALT: Mods = Mods { control: false, alt: true, shift: false };
     pub(crate) const SHIFT: Mods = Mods { control: false, alt: false, shift: true };
+    pub(crate) const ALT_SHIFT: Mods = Mods { control: false, alt: true, shift: true };
 }
 
 /// A key a fixed shortcut or a switch names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
 pub(crate) enum KeyRef {
     PrintScreen,
     Escape,
@@ -148,6 +155,12 @@ pub(crate) enum KeyRef {
     Space,
     /// Any of the four arrow keys: they share one meaning in every tool.
     Arrows,
+    /// The up and down arrows, which move through a list together.
+    UpDown,
+    Left,
+    Right,
+    /// F1 to F24.
+    Function(u8),
     /// `+`, or `=` on the same key.
     Plus,
     Minus,

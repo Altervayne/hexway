@@ -162,6 +162,7 @@ impl AppState {
         self.tray.calm = None;
         self.follow_tray_calm();
         self.sync_hive_hotkeys();
+        self.refresh_settings_window();
     }
 
     /// Give the tray role back: the tray thread lets go and the bar's tray
@@ -177,6 +178,7 @@ impl AppState {
         self.close_tray_panel();
         self.refresh_tray();
         self.sync_hive_hotkeys();
+        self.refresh_settings_window();
     }
 
     /// The tray thread handed over a new model or a new badge book, or the

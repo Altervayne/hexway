@@ -3,23 +3,29 @@
 //! table (`globals`) holds the chords registered with Windows in the order
 //! that settles a clash, and the Print Screen switch among them; the tool
 //! table (`tools`) holds the keys the screen
-//! tools hear while open. What a shortcut holds now, and whether it is
-//! registered, is the application's to resolve from these.
+//! tools hear while open; the surface table (`surfaces`) holds the few keys
+//! Hexway's own windows are listed with. What a shortcut holds now, and
+//! whether it is registered, is the application's to resolve from these.
 
 // Submodules.
 mod def;
 mod globals;
 #[cfg(test)]
 mod invariants_tests;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
+mod surfaces;
 mod tools;
 
-// Re-exported for the registry in `app` and, later, the lists in `ui`.
-#[cfg_attr(not(test), expect(unused_imports, reason = "only the tables' own tests read the definitions"))]
-pub(crate) use def::{Binding, KeyFile, KeyRef, Rebindable, Scope, ShortcutDef, ToolScope};
+// Re-exported for the registry in `app` and the lists in `ui`.
+#[cfg_attr(not(test), expect(unused_imports, reason = "only the tables' own tests read some of the definitions"))]
+pub(crate) use def::{Binding, Combo, KeyFile, KeyRef, Rebindable, Scope, ShortcutDef, Surface, ToolScope};
 pub(crate) use globals::{GLOBALS, GlobalShortcut};
-#[cfg_attr(not(test), expect(unused_imports, reason = "nothing lists the tool keys yet"))]
+pub(crate) use surfaces::SURFACE_KEYS;
 pub(crate) use tools::TOOL_KEYS;
+
+/// The tool or surface key `id` names.
+pub(crate) fn key_by_id(id: &str) -> Option<&'static ShortcutDef> {
+    TOOL_KEYS.iter().chain(SURFACE_KEYS.iter()).find(|def| def.id == id)
+}
 
 // ##############
 // # Line guard #

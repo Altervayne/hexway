@@ -25,8 +25,17 @@ pub enum ChordKey {
     Space,
     Escape,
     Tab,
-    /// Enter or Backspace.
+    /// Enter.
     Command,
+    /// Keys a shortcut cannot end on, which Find by keys can still read.
+    Backspace,
+    Up,
+    Down,
+    Left,
+    Right,
+    Plus,
+    Minus,
+    PrintScreen,
     Other,
 }
 
@@ -111,7 +120,16 @@ impl Capture {
             ChordKey::Escape => {
                 return CaptureStep::Refused(Phrase::new(copy::ESCAPE_BELONGS_TO_WINDOWS));
             }
-            ChordKey::Command | ChordKey::Other => {
+            ChordKey::Command
+            | ChordKey::Backspace
+            | ChordKey::Up
+            | ChordKey::Down
+            | ChordKey::Left
+            | ChordKey::Right
+            | ChordKey::Plus
+            | ChordKey::Minus
+            | ChordKey::PrintScreen
+            | ChordKey::Other => {
                 return CaptureStep::Refused(Phrase::new(copy::ENDS_ON_A_KEY));
             }
         };

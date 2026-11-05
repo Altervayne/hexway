@@ -37,6 +37,7 @@ mod keys;
 mod language_row;
 mod layers;
 mod layout;
+mod layout_parts;
 mod lines_draw;
 mod look_rows;
 mod model;
@@ -53,6 +54,7 @@ mod record;
 mod rail_items;
 mod result_label;
 mod results_layout;
+mod row_confirm;
 mod row_controls;
 mod edge_cross;
 mod row_draw;
@@ -73,6 +75,7 @@ mod screen_values;
 mod scroll_thumb;
 mod search;
 mod sheet;
+mod shortcut_list;
 mod status;
 mod status_page;
 mod target;
@@ -106,6 +109,7 @@ pub use model::{
     ScreenToolsFacts, SettingsModel, screen_number,
 };
 pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
+pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use {pages::Page, screen_values::edge_name, status_page::{CalendarFileLine, CalendarModel, TrayLine, WindowsTrayLine}};
 pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
 pub use terminal_row::{ShellLine, TerminalModel};
@@ -241,6 +245,7 @@ impl SettingsView {
     /// what was typed in it, and says so.
     pub fn set_model(&mut self, mut model: SettingsModel) {
         model.editor.keep_view(std::mem::take(&mut self.model.editor.view));
+        model.shortcuts.keep_view(std::mem::take(&mut self.model.shortcuts.view));
         self.model = model;
         if let Some(state) = self.history_state.as_mut() {
             state.follow(&self.model.screen_tools);

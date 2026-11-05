@@ -11,7 +11,7 @@ use crate::app::uninstall::is_installed_copy;
 use crate::config::{Details, SettingKey, StatusIcons, default_config_path, default_trust_path};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{CANNOT_SAVE, save_refusal_reason};
-use crate::ui::{FolderKind, FolderLine, HiveHotkey, RecordOpen, SettingsModel};
+use crate::ui::{FolderKind, FolderLine, HiveHotkey, RecordOpen, SettingsModel, ShortcutsModel};
 
 impl AppState {
     /// The settings window's model now.
@@ -52,6 +52,7 @@ impl AppState {
                     hotkey: hive.hotkey,
                 })
                 .collect(),
+            shortcuts: ShortcutsModel::new(self.shortcut_lines()),
             save_refusal,
             config_file_exists: self.settings.config_file_bytes.is_some(),
             settings_file_exists: self.settings.session.has_file(),

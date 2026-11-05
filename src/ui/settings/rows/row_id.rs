@@ -52,6 +52,15 @@ pub(in crate::ui) enum RowId {
     /// Keyboard page says while there is no hive.
     HiveHotkey(usize),
     HiveHotkeysEmpty,
+    /// The Keyboard page's list: the search-only row that stands for it, a
+    /// shortcut with no row of its own by its place in the model's lines,
+    /// the search field, Find by keys, the filter, and Clear.
+    ShortcutList,
+    Shortcut(usize),
+    ShortcutSearch,
+    ShortcutFind,
+    ShortcutFilter,
+    ShortcutClear,
     ConfigFile,
     Locks,
     Backups,

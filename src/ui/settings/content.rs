@@ -34,6 +34,8 @@ pub(in crate::ui) struct RowText {
     pub(in crate::ui) waits: Option<Waits>,
     /// A refusal under the row, said in the critical colour.
     pub(in crate::ui) note: Option<String>,
+    /// On the Keyboard page, the state its shortcut is in.
+    pub(in crate::ui) status: Option<super::shortcut_list::RowStatus>,
     pub(in crate::ui) resettable: bool,
     /// Its control answers nothing, though `config.ini` does not lock it.
     pub(in crate::ui) held: bool,
@@ -61,7 +63,8 @@ pub(in crate::ui) fn row_text(
     catalog: &Catalog,
 ) -> RowText {
     let editor_words = super::editor::row_words(&model.editor, spec.id, catalog)
-        .or_else(|| super::editor::hive_editor::row_words(model, spec.id, catalog));
+        .or_else(|| super::editor::hive_editor::row_words(model, spec.id, catalog))
+        .or_else(|| super::shortcut_list::row_words(model, spec.id, catalog));
     let taskbar_words = super::taskbar_page::taskbar_help(model, spec.id, catalog);
     let start_button_words = super::colours::start_button_help(model, spec.id, catalog);
     let label = match (spec.id, spec.label) {
@@ -149,6 +152,7 @@ pub(in crate::ui) fn row_text(
         note: note
             .filter(|(row, _)| *row == spec.id)
             .map(|(_, words)| words.render(catalog)),
+        status: super::shortcut_list::row_status(model, spec.id, page, catalog),
         resettable,
         held: screen_words.held
             || (spec.id == RowId::StartWithWindows && model.start_with_windows.is_none())

@@ -208,8 +208,18 @@ pub enum RawKey {
     Space,
     Escape,
     Tab,
-    /// Enter or Backspace.
+    /// Enter.
     Command,
+    Backspace,
+    Up,
+    Down,
+    Left,
+    Right,
+    /// `+` (or `=` on the same key), on the main row or the number pad.
+    Plus,
+    /// `-`, on the main row or the number pad.
+    Minus,
+    PrintScreen,
     Other,
 }
 

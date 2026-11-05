@@ -59,6 +59,7 @@ impl SettingsView {
             Some(row) if self.colours_field_text(row).is_some() => {
                 TextEdit::with_text(&self.colours_field_text(row).unwrap_or_default())
             }
+            Some(RowId::ShortcutSearch) => TextEdit::with_text(&self.model.shortcuts.view.query),
             Some(RowId::LeaveWinKeyTo) => TextEdit::with_text(&self.leave_win_key_to_text()),
             Some(RowId::AccountName) => TextEdit::with_text(&self.alias_text()),
             Some(_) => TextEdit::with_text(&self.custom_accent_text()),
@@ -133,6 +134,9 @@ impl SettingsView {
         }
         if row == RowId::LeaveWinKeyTo {
             return self.apply_leave_win_key_to(text);
+        }
+        if row == RowId::ShortcutSearch {
+            return self.apply_shortcut_search(text);
         }
         if row == RowId::AccountName {
             return self.apply_account_name(text);
@@ -240,6 +244,7 @@ impl SettingsView {
         self.caret_generation += 1;
         if let Some(row) = field.row {
             super::editor::follow_typing(&mut self.model.editor, row, field.edit.text());
+            super::shortcut_list::follow_typing(&mut self.model.shortcuts.view, row, field.edit.text());
         }
         if field.row.is_none() && changed {
             let typed = field.edit.clone();

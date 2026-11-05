@@ -90,6 +90,8 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("panel", "en", RowId::TrayHotkey),
     ("virgules", "fr", RowId::LeaveWinKeyTo),
     ("panneau", "fr", RowId::TrayHotkey),
+    ("shortcuts", "en", RowId::ShortcutList),
+    ("raccourcis", "fr", RowId::ShortcutList),
     // Windows taskbar.
     ("security", "en", RowId::WinKeyShortcuts),
     ("cycles", "en", RowId::WinKeyShortcuts),

@@ -29,6 +29,8 @@ pub(in crate::ui) enum Control {
     HexField,
     /// A chord with Change and Clear.
     Hotkey,
+    /// A fixed key's keycaps, which nothing changes.
+    Keys,
     /// The band's chips as a list.
     BandList,
     /// A button doing what its label says.

@@ -19,16 +19,15 @@ use super::rows::{RowId, RowSpec, page_rows};
 use super::row_rule::{Reason, group_condition, row_shown};
 use super::screen_rows::is_screen_row;
 use super::search::SearchHit;
-use super::sheet::{SHEET_GAP, SheetLayout, SheetOwner, group_owner, lay_out_sheet, sheet_of};
+use super::layout_parts::{lay_out_condition, push_sheet};
+use super::sheet::{SHEET_GAP, SheetLayout, SheetOwner, group_owner};
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalRect, TextStyle};
 use crate::ui::controls::wrap;
 use crate::ui::copy::Phrase;
 
 pub(in crate::ui) const GROUP_HEIGHT: f32 = 32.0;
-/// The line a waiting group's card opens with, at least, and where its words
-/// begin past its hexagon.
-const CONDITION_HEIGHT: f32 = 40.0;
+/// Where a waiting group's words begin past its hexagon.
 pub(in crate::ui) const CONDITION_TEXT_LEFT: f32 = 36.0;
 pub(in crate::ui) const GROUP_GAP: f32 = 16.0;
 pub(in crate::ui) const BANNER_LINE: f32 = 16.0;
@@ -54,6 +53,7 @@ pub(in crate::ui) struct RowLayout {
 
 /// One piece of laid-out content.
 #[derive(Clone, Debug, PartialEq)]
+#[expect(clippy::large_enum_variant, reason = "a row is most of a page, and its blocks are matched by value in many places")]
 pub(in crate::ui) enum Block {
     /// Saving is refused: the band at the top of every page.
     Banner {
@@ -92,6 +92,8 @@ pub(in crate::ui) enum Block {
     /// About's head: the logo, then the version.
     Head { bounds: LogicalRect, version: String },
     Row(RowLayout),
+    /// A piece of the Keyboard page's list that is not a row.
+    Shortcuts(super::shortcut_list::ListBlock),
     /// A search result: the row it leads to.
     Result {
         bounds: LogicalRect,
@@ -181,6 +183,11 @@ pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
 fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32) -> f32 {
     let mut specs: Vec<RowSpec> = match input.page {
         Page::Record => return super::record::lay_out_record(layout, input, y),
+        Page::Keyboard => {
+            let (below, kept) = super::shortcut_list::lay_out_list(layout, input, y);
+            y = below;
+            kept
+        }
         Page::Commands => super::editor::list_rows(&input.model.editor),
         page => page_rows(page)
             .iter()
@@ -229,37 +236,6 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
         close_card(layout, input, card_top, y);
     }
     y
-}
-
-/// The sheet `owner` opens, its top at `top`. Returns where the card goes on
-/// under it.
-fn push_sheet(layout: &mut ContentLayout, input: &LayoutInput<'_>, owner: SheetOwner, top: f32) -> f32 {
-    let Some(sheet) = sheet_of(owner) else {
-        return top;
-    };
-    let right = input.column_left + input.column_width;
-    let laid = lay_out_sheet((owner, sheet), (input.column_left, right, top), input.measure, input.catalog);
-    let bottom = laid.bounds.bottom + SHEET_GAP;
-    layout.blocks.push(Block::Sheet(laid));
-    bottom
-}
-
-/// A waiting card's opening line at `top`, its words wrapped short of the
-/// hexagon before them and the link after them. Returns its bottom.
-fn lay_out_condition(
-    layout: &mut ContentLayout,
-    input: &LayoutInput<'_>,
-    (row, reason): (RowId, Reason),
-    top: f32,
-) -> f32 {
-    let caption = |text: &str| (input.measure)(text, TextStyle::Caption);
-    let link = reason.link.map_or(0.0, |page| caption(input.catalog.text(page.name())).ceil() + 24.0);
-    let room = input.column_width - CONDITION_TEXT_LEFT - link - 12.0;
-    let lines = wrap(&caption, input.catalog.text(reason.text), room.max(80.0));
-    let height = (24.0 + lines.len() as f32 * BANNER_LINE).max(CONDITION_HEIGHT);
-    let bounds = rect(input.column_left, top, input.column_left + input.column_width, top + height);
-    layout.blocks.push(Block::Condition { bounds, row, reason, lines });
-    top + height
 }
 
 /// Put the card behind the rows from `top` to `bottom`, under them in

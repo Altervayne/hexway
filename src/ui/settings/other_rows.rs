@@ -185,6 +185,7 @@ pub(super) const KEYBOARD: &[RowSpec] = &[
     row(RowId::WinKeyShortcuts, copy::WIN_KEY_SHORTCUTS, None, ON_OFF),
     row(RowId::LeaveWinKeyTo, copy::LEAVE_WIN_KEY_TO, Some(SettingKey::LeaveWinKeyTo), Control::TextField),
     row(RowId::HiveHotkeysEmpty, copy::HIVE_HOTKEYS, None, Control::Note),
+    row(RowId::ShortcutList, copy::SHORTCUT_LIST, None, Control::Note),
 ];
 
 pub(super) const SETUP: &[RowSpec] = &[

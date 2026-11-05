@@ -63,6 +63,7 @@ impl SettingsView {
         if let Some(cell) = info {
             self.draw_info(context, palette, cell, SheetOwner::Row(row.spec.id))?;
         }
+        self.draw_state_badge(context, palette, row, label_box)?;
         let mut line_top = label_box.bottom + HELP_GAP;
         let locked = row.text.locked();
         for (index, line) in row.help_lines.iter().enumerate() {
@@ -134,6 +135,7 @@ impl SettingsView {
             }
             line_top += 16.0;
         }
+        line_top = self.draw_state_lines(context, palette, row, (label_box, line_top))?;
         if let Some(note) = row.note_lines.last() {
             let glyph = LogicalRect {
                 left: label_box.left,

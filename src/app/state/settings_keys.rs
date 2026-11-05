@@ -60,11 +60,41 @@ impl AppState {
             }
             other => match start_key_event(other) {
                 Some(event) => event,
-                None => return,
+                // A chord of a key the window has no command for may be the
+                // one the Keyboard page's search field is asked to find.
+                None => {
+                    if let Some(chord) = field_chord(other) {
+                        self.with_settings_view(|view| view.field_chord(chord));
+                    }
+                    return;
+                }
             },
         };
         self.with_settings_view(|view| view.on_key(event, now));
     }
+}
+
+/// A letter or digit pressed with Ctrl or Alt, as a chord event.
+fn field_chord(event: KeyEvent) -> Option<ChordKeyEvent> {
+    let KeyEvent::Pressed { key, modifiers, repeat: false } = event else {
+        return None;
+    };
+    if !(modifiers.control || modifiers.alt) {
+        return None;
+    }
+    let key = match key {
+        Key::Letter(code) => ChordKey::Letter(u8::try_from(code).ok()?),
+        Key::Digit(number @ 0..=9) => ChordKey::Digit(b'0' + number),
+        _ => return None,
+    };
+    Some(ChordKeyEvent {
+        key,
+        control: modifiers.control,
+        alt: modifiers.alt,
+        shift: modifiers.shift,
+        windows: false,
+        released: false,
+    })
 }
 
 /// A raw key as a recorded shortcut reads it.
@@ -78,6 +108,14 @@ fn chord_key(key: RawKey) -> ChordKey {
         RawKey::Escape => ChordKey::Escape,
         RawKey::Tab => ChordKey::Tab,
         RawKey::Command => ChordKey::Command,
+        RawKey::Backspace => ChordKey::Backspace,
+        RawKey::Up => ChordKey::Up,
+        RawKey::Down => ChordKey::Down,
+        RawKey::Left => ChordKey::Left,
+        RawKey::Right => ChordKey::Right,
+        RawKey::Plus => ChordKey::Plus,
+        RawKey::Minus => ChordKey::Minus,
+        RawKey::PrintScreen => ChordKey::PrintScreen,
         RawKey::Other => ChordKey::Other,
     }
 }

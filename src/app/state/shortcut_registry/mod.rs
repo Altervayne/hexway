@@ -18,6 +18,9 @@ mod holder;
 mod oracle;
 #[cfg(test)]
 mod rows_tests;
+mod shortcut_rows;
+#[cfg(test)]
+mod shortcut_rows_tests;
 #[cfg(test)]
 mod sources_tests;
 mod status;

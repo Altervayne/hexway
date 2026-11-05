@@ -34,7 +34,6 @@ pub(in crate::app::state) enum Refusal {
 
 /// Where an entry stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing shows a shortcut's status yet"))]
 pub(in crate::app::state) enum ShortcutStatus {
     /// No chord is set, or the switch is off.
     Unbound,
@@ -73,7 +72,6 @@ impl RefusalBook {
     }
 
     /// Why `holder` could not register `chord`, if it could not.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing shows a shortcut's status yet"))]
     pub(in crate::app::state) fn refusal(&self, holder: &HotkeyHolder, chord: HotkeyChord) -> Option<&Refusal> {
         self.refused
             .iter()
@@ -84,7 +82,6 @@ impl RefusalBook {
 
 /// Where `entry` stands, given the refusals; `quiet` while the startup tries
 /// still run.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing shows a shortcut's status yet"))]
 pub(in crate::app::state) fn status_of(entry: &ShortcutEntry, book: &RefusalBook, quiet: bool) -> ShortcutStatus {
     let Some(chord) = entry.live else {
         return match (entry.bound, entry.inactive) {

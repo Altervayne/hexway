@@ -129,7 +129,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
             .import_preview
             .as_ref()
             .map(|preview| usize::from(preview.replace)),
-        _ => super::screen_tools_rows::chosen(model, id),
+        _ => super::screen_tools_rows::chosen(model, id).or_else(|| super::shortcut_list::chosen_filter(model, id)),
     }
 }
 

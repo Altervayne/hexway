@@ -148,8 +148,8 @@ impl Default for ColoursState {
 }
 
 /// The rows of `page` with the model's own: the person's presets after
-/// Appearance's preset row, the hive list and the open hive before the
-/// Hives page's defaults, and the hives' hotkeys on Keyboard.
+/// Appearance's preset row, and the hive list and the open hive before the
+/// Hives page's defaults.
 pub(in crate::ui) fn with_model_rows(page: Page, model: &SettingsModel, mut specs: Vec<RowSpec>) -> Vec<RowSpec> {
     match page {
         Page::Appearance => {
@@ -166,10 +166,6 @@ pub(in crate::ui) fn with_model_rows(page: Page, model: &SettingsModel, mut spec
         Page::Hives => {
             specs.splice(0..0, super::editor::hive_editor::hive_rows(model));
         }
-        Page::Keyboard => specs.extend(
-            (0..model.hive_hotkeys.len())
-                .filter_map(|index| super::rows::spec_of(RowId::HiveHotkey(index))),
-        ),
         Page::StartButton => start_button::shown_rows(model, &mut specs),
         _ => {}
     }
