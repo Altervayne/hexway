@@ -5666,6 +5666,54 @@ folder_refused = Captures are not saved in Hexway's own folders.
 not_taken = The capture could not be copied or saved.
 # The plate's name for a window with no title and no program name.
 untitled = Untitled window
+# The chip once Text mode copied what it read. {count}: how many lines.
+text_copied[one] = Copied {count} line of text
+text_copied[other] = Copied {count} lines of text
+# The chip when Text mode read nothing; the clipboard keeps what it held.
+no_text = No text found.
+# The chip when Windows has no text recognizer for any of the person's
+# languages, then its action, which opens Windows' language settings.
+no_text_language = No text recognition language is installed.
+language_settings = Open Windows Settings
+# The chip when recognition failed or did not answer in time.
+text_not_read = The text could not be read.
+# The chip when the text read was not copied, then why: the clipboard
+# refused it, or something else was copied since the capture, so nothing is
+# overwritten. Its action copies the text after all.
+text_not_copied = Text not copied
+text_refused = The clipboard refused the text.
+clipboard_changed = Something else was copied while the text was read.
+copy_text = Copy text
+
+[hexsnap.role]
+# The plate's word for the role of a control found inside an app, after its
+# name, as the plate's other kinds are: lower case.
+button = button
+link = link
+text_field = text field
+text = text
+document = document
+list = list
+list_item = list item
+menu = menu
+menu_item = menu item
+# A set of tabs, then one tab.
+tabs = tabs
+tab = tab
+check_box = check box
+radio_button = radio button
+combo_box = combo box
+tree_item = tree item
+image = image
+toolbar = toolbar
+panel = panel
+group = group
+header = header
+slider = slider
+scroll_bar = scroll bar
+table = table
+# A row or cell of a table.
+item = item
 
 [hint]
 # Hexsnap's hint list: what a click, the wheel, a drag and its keys do.
@@ -5796,6 +5844,15 @@ hint_copy = copy
 hint_swap = swap
 hint_close = close
 hint_category = category
+# The word on the unit picker's chip after the letters typed to jump to a unit.
+jump = jump
+# Swap's tip: its name, with its keys as chips under it.
+swap = Swap
+# The lines of a unit's tip for what it is: a unit out of use, one whose
+# factor is a measure or a convention, and one named for a brand.
+flag_historical = Historical
+flag_approximate = Approximate
+flag_brand = Brand
 
 [converter.rail]
 # The category rail's group headers.

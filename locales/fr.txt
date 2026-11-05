@@ -4442,6 +4442,42 @@ choose_folder = Choisir un dossier...
 folder_refused = Les captures ne sont pas enregistrées dans les dossiers de Hexway.
 not_taken = La capture n'a pas pu être copiée ni enregistrée.
 untitled = Fenêtre sans titre
+text_copied[one] = {count} ligne de texte copiée
+text_copied[other] = {count} lignes de texte copiées
+no_text = Aucun texte trouvé.
+no_text_language = Aucune langue de reconnaissance du texte n'est installée.
+language_settings = Ouvrir les Paramètres Windows
+text_not_read = Le texte n'a pas pu être lu.
+text_not_copied = Texte non copié
+text_refused = Le presse-papiers a refusé le texte.
+clipboard_changed = Autre chose a été copié pendant la lecture du texte.
+copy_text = Copier le texte
+
+[hexsnap.role]
+button = bouton
+link = lien
+text_field = champ de texte
+text = texte
+document = document
+list = liste
+list_item = élément de liste
+menu = menu
+menu_item = élément de menu
+tabs = onglets
+tab = onglet
+check_box = case à cocher
+radio_button = case d'option
+combo_box = liste déroulante
+tree_item = élément d'arborescence
+image = image
+toolbar = barre d'outils
+panel = panneau
+group = groupe
+header = en-tête
+slider = curseur
+scroll_bar = barre de défilement
+table = tableau
+item = élément
 
 [hint]
 take_window = Prendre cette fenêtre
@@ -4534,6 +4570,11 @@ hint_copy = copier
 hint_swap = inverser
 hint_close = fermer
 hint_category = catégorie
+jump = saut
+swap = Inverser
+flag_historical = Historique
+flag_approximate = Approximatif
+flag_brand = Marque
 
 [converter.rail]
 everyday = Courant
