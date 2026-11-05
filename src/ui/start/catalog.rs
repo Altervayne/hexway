@@ -5,12 +5,13 @@
 
 // -- Crate Imports --
 use super::Start;
-use super::answers::{Answer, Moment, answer, colour_answers, moment_answer};
+use super::answers::{Answer, Moment, Prefill, answer, colour_answers, moment_answer};
 use super::app_faces::shown_face;
 use super::app_results::app_entries;
 use super::apps::{AppList, StartApp};
 use super::commands::{CommandContent, CommandKind};
 use super::content::{StartActionEntry, StartWindow};
+use super::converter_entry;
 use super::icons::IconOf;
 use super::match_rank::rank;
 use super::start_copy::{
@@ -36,6 +37,8 @@ pub(super) enum EntryRun {
     Open(TileTarget, String),
     /// A built-in action, with the confirm's question when it asks first.
     Quick(QuickAction, Option<String>),
+    /// The converter window, opened on a typed value.
+    Converter(Prefill),
     /// A quick command or a routine, by its target.
     Command(TileTarget),
     /// Switch to an open window.
@@ -154,6 +157,7 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
     if needle.is_empty() {
         return lines;
     }
+    let answers = lines.len();
     let recent = &commands.recent;
     let mut found_windows = window_entries(windows, &needle, catalog);
     for entry in &mut found_windows {
@@ -232,6 +236,7 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         lines.extend(found_actions.into_iter().map(ResultLine::Entry));
     }
     lines.extend(tray_lines(actions, &needle, recent, catalog));
+    converter_entry::arrange(&mut lines, answers, (query, &needle), catalog);
     lines
 }
 

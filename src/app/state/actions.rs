@@ -8,7 +8,7 @@ use crate::platform::{LaunchRequest, LaunchWindow, SystemPanel, fast_startup_on,
 use super::settings_lifecycle::SettingsOpening;
 use super::start_close::StartClose;
 use crate::app::status::privacy_page;
-use crate::ui::{QuickAction, WidgetAction};
+use crate::ui::{Prefill, QuickAction, WidgetAction};
 
 /// The shell's own "Show desktop" command, which also brings the windows back.
 const SHOW_DESKTOP_TARGET: &str = "shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257}";
@@ -78,6 +78,7 @@ impl AppState {
             QuickAction::Measure => self.toggle_measure(),
             QuickAction::PickColour => self.toggle_pick(),
             QuickAction::ColourHistory => self.open_colour_history(),
+            QuickAction::Converter => self.open_converter(None),
             QuickAction::Restart | QuickAction::ShutDown => {
                 if let Some(run) = dispatched_power(quick) {
                     self.run_power(run);
@@ -127,6 +128,12 @@ impl AppState {
             QuickAction::Videos => self.open_place(VIDEOS),
             QuickAction::ThisPc => self.open_place(THIS_PC),
         }
+    }
+
+    /// Open the converter window on `prefill`, or as it was left without one.
+    /// The window is not built yet: the request is reported and nothing opens.
+    pub(super) fn open_converter(&mut self, _prefill: Option<Prefill>) {
+        eprintln!("hexway: the converter window is not available yet");
     }
 
     /// Open a known place by the shell's own name for it, which its launch

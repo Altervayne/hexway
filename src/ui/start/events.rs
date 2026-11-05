@@ -6,6 +6,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::answers::Prefill;
 use super::commands::{AskAnswer, RunAsk};
 use crate::config::{LayoutEdit, TileTarget};
 use crate::ui::widget::QuickAction;
@@ -42,6 +43,8 @@ pub enum StartRun {
     /// shutdown.
     ShiftedPower(QuickAction),
     Copy(String),
+    /// Open the converter window on an answer.
+    OpenConverter(Prefill),
     /// A quick command or a routine, by its target.
     Command {
         target: TileTarget,

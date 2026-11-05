@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::menu_names::HEXWAY_SETTINGS;
-use crate::locale::TextKey;
+use crate::locale::{Catalog, TextKey, offered_languages};
 use crate::ui::widget::QuickAction;
 
 /// A quick action's name, the question it asks before it runs, and more
@@ -63,6 +63,11 @@ pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
         TextKey::new("action.colour_history_keywords"),
     ),
     found_by(
+        QuickAction::Converter,
+        TextKey::new("action.converter"),
+        TextKey::new("action.converter_keywords"),
+    ),
+    found_by(
         QuickAction::Measure,
         TextKey::new("action.measure"),
         TextKey::new("action.measure_keywords"),
@@ -114,6 +119,40 @@ pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
         TextKey::new("action.shut_down_question"),
     ),
 ];
+
+/// The words that put the converter first when a query equals one, in every
+/// language, `catalog`'s own first. Other words only find it.
+const CONVERTER_FIRST: TextKey = TextKey::new("action.converter_first");
+
+/// The words `copy`'s action is also found by, in `catalog`'s language. The
+/// converter is found by its words in every language.
+pub fn found_by_words(copy: &QuickActionCopy, catalog: &Catalog) -> String {
+    let Some(key) = copy.keywords else {
+        return String::new();
+    };
+    if copy.action != QuickAction::Converter {
+        return catalog.text(key).to_owned();
+    }
+    every_language(catalog, key).join(", ")
+}
+
+/// The converter's first words, in every language, as written.
+pub fn converter_first_words(catalog: &Catalog) -> Vec<String> {
+    every_language(catalog, CONVERTER_FIRST)
+        .iter()
+        .flat_map(|list| list.split(','))
+        .map(|word| word.trim().to_owned())
+        .collect()
+}
+
+/// `key`'s text in `catalog`'s language, then in each other bundled one.
+fn every_language(catalog: &Catalog, key: TextKey) -> Vec<String> {
+    let others = offered_languages()
+        .filter(|tag| *tag != catalog.tag())
+        .filter_map(Catalog::bundled)
+        .map(|other| other.text(key).to_owned());
+    std::iter::once(catalog.text(key).to_owned()).chain(others).collect()
+}
 
 /// The results whose names follow a state: Quiet mode on or off, a focus
 /// session to start or end, the Windows taskbar to replace or bring back.

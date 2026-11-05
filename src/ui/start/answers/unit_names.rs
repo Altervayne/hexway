@@ -85,6 +85,22 @@ impl Names {
         units
     }
 
+    /// The one unit `typed` names alone: the only one it names, or of several
+    /// kinds' the one Start has always known when it is the only such. A name
+    /// two units of one kind share names no unit.
+    pub(super) fn sole(&self, typed: &str) -> Option<usize> {
+        let named = self.named(typed);
+        if let [only] = named[..] {
+            return Some(only);
+        }
+        let table = units();
+        let mut known = named.iter().copied().filter(|&unit| table[unit].has(LEGACY));
+        let first = known.next()?;
+        let alone = known.next().is_none()
+            && named.iter().all(|&unit| unit == first || table[unit].category() != table[first].category());
+        alone.then_some(first)
+    }
+
     /// The units `from` and `to` name, when they settle on one unit each of
     /// one kind.
     pub(super) fn resolve(&self, from: &str, to: &str) -> Resolved {

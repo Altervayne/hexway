@@ -48,13 +48,7 @@ pub(super) fn date_answer(query: &str, catalog: &Catalog, moment: Moment<'_>) ->
     let today = || moment.today();
     let months = month_names(catalog);
     let order = moment.sources.region.date_order;
-    let echoed = |echo: String, value: String| {
-        Some(Answer {
-            echo,
-            value,
-            swatch: None,
-        })
-    };
+    let echoed = |echo: String, value: String| Some(Answer::plain(echo, value));
     if let Some(rest) = after_phrase(&folded, &phrases(catalog, UNTIL_WORDS)) {
         let written = read_date(rest, &months, order, true)?;
         let today = today()?;

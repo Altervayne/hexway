@@ -13,11 +13,11 @@
 //! the nearest to a temperature.
 
 // -- Crate Imports --
+use super::converter_core::{CategoryRef, Prefill, UnitRef, converted, result_in};
 use super::joins::{equals_word, places, words};
-use super::unit_figures::shown_number;
 use super::unit_names::{Resolved, index, normalized, spaced};
-use super::unit_table::{Category, Context, Unit, units};
-use super::{Answer, ECHO, Parser, number_text, read_number_prefix, whole_number_value};
+use super::unit_table::{Category, Context, units};
+use super::{Answer, ECHO, MAXIMUM_LENGTH, Parser, number_text, read_number_prefix, whole_number_value};
 use crate::locale::{Catalog, TemplateKey, TextKey};
 
 /// What was understood, with what its data units are, which density its
@@ -33,9 +33,6 @@ const NEAREST_MARK: TextKey = TextKey::new("answer.nearest_mark");
 const DENSITY_WORDS: TextKey = TextKey::new("answer.dpi_words");
 const DENSITY_JOINS: TextKey = TextKey::new("answer.dpi_at");
 const MARK_WORDS: TextKey = TextKey::new("answer.gas_mark_words");
-/// A reading on an offset scale closer to zero than this part of the numbers it
-/// is the difference of is zero: it is the rounding of the subtraction.
-const CANCELLATION: f64 = 1e-12;
 
 /// What a query asks about: its value, the unit typed with it, and the
 /// two together as the echo repeats them.
@@ -43,6 +40,29 @@ struct Quantity<'a> {
     value: f64,
     unit: &'a str,
     typed: String,
+}
+
+/// A value and one unit with nothing to convert to (`10 km`): what the
+/// converter window can open on, and the two as they are typed.
+pub(in crate::ui::start) struct BareValue {
+    pub(in crate::ui::start) typed: String,
+    pub(in crate::ui::start) prefill: Prefill,
+}
+
+/// The value and the single unit `query` holds, when it holds nothing else
+/// and the unit's name settles on one unit.
+pub(in crate::ui::start) fn bare_value(query: &str, catalog: &Catalog) -> Option<BareValue> {
+    if query.len() > MAXIMUM_LENGTH || !query.bytes().any(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let text = spaced(query);
+    let quantity = quantity(&text, catalog).filter(|quantity| quantity.value.is_finite())?;
+    let unit = index(catalog).sole(quantity.unit)?;
+    let category = CategoryRef(units()[unit].category());
+    Some(BareValue {
+        typed: quantity.typed,
+        prefill: Prefill::Unit { category, from: UnitRef(unit), to: None, value: quantity.value, dpi: None },
+    })
 }
 
 /// The conversion `query` asks for, in `catalog`'s numbers and units.
@@ -61,8 +81,7 @@ pub(super) fn conversion(query: &str, catalog: &Catalog) -> Option<Answer> {
         let table = units();
         match asked(place.right) {
             Resolved::Pair(from, to) => {
-                let (from, to) = (&table[from], &table[to]);
-                return convert(&quantity, place.join, place.right, (from, to), Context::default(), catalog);
+                return convert(&quantity, place.join, place.right, (from, to), (Context::default(), None), catalog);
             }
             Resolved::Declined => return None,
             Resolved::Unknown => {}
@@ -70,9 +89,8 @@ pub(super) fn conversion(query: &str, catalog: &Catalog) -> Option<Answer> {
         // A density ends the target only when a pixel is converted.
         if let Some((target, dpi)) = without_density(place.right, catalog) {
             if let Resolved::Pair(from, to) = asked(target) {
-                let (from, to) = (&table[from], &table[to]);
-                if from.is_pixel() || to.is_pixel() {
-                    return convert(&quantity, place.join, target, (from, to), Context { dpi }, catalog);
+                if table[from].is_pixel() || table[to].is_pixel() {
+                    return convert(&quantity, place.join, target, (from, to), (Context { dpi }, Some(dpi)), catalog);
                 }
             }
         }
@@ -132,30 +150,20 @@ fn without_density<'a>(text: &'a str, catalog: &Catalog) -> Option<(&'a str, f64
     Some((target.trim(), dpi))
 }
 
-/// The conversion `quantity` asks for from `from` to `to`, worded, when both
-/// measure the same kind and the unit has the value.
+/// The conversion `quantity` asks for from the unit at index `from` to the
+/// one at `to`, worded, when both measure the same kind and the unit has the
+/// value.
 fn convert(
     quantity: &Quantity<'_>,
     join: &str,
     target: &str,
-    (from, to): (&Unit, &Unit),
-    context: Context,
+    (from_at, to_at): (usize, usize),
+    (context, stated_dpi): (Context, Option<f64>),
     catalog: &Catalog,
 ) -> Option<Answer> {
-    let base = from.base_of(quantity.value, context)?;
-    let mut result = to.value_of(base, context)?;
-    if !result.is_finite() {
-        return None;
-    }
-    if result.abs() < CANCELLATION * to.cancellation_scale(base) {
-        result = 0.0;
-    }
-    let symbol = catalog
-        .text(to.line())
-        .split('|')
-        .next()
-        .unwrap_or_default()
-        .trim();
+    let table = units();
+    let (from, to) = (&table[from_at], &table[to_at]);
+    let (result, base) = converted(quantity.value, from, to, context)?;
     // The units and an arrow or a word echo as typed; an equals sign as the
     // language's word, so the echo's own "=" is never doubled.
     let join = match join {
@@ -180,23 +188,15 @@ fn convert(
         Some(note) => catalog.fill(ECHO_NOTE, [&expression, &note]),
         None => catalog.fill(ECHO, [&expression]),
     };
-    let value = if to.is_table() {
-        format!("{symbol}\u{a0}{}", mark_text(result, catalog))
-    } else {
-        format!("{}\u{a0}{symbol}", shown_number(result, catalog))
+    let open_with = Prefill::Unit {
+        category: CategoryRef(to.category()),
+        from: UnitRef(from_at),
+        to: Some(UnitRef(to_at)),
+        value: quantity.value,
+        dpi: stated_dpi,
     };
     Some(Answer {
-        echo,
-        value,
-        swatch: None,
+        open_with: Some(open_with),
+        ..Answer::plain(echo, result_in(result, to, catalog))
     })
-}
-
-/// A gas mark as ovens print it: a quarter, a half or a whole number.
-fn mark_text(mark: f64, catalog: &Catalog) -> String {
-    match mark {
-        0.25 => "1/4".to_owned(),
-        0.5 => "1/2".to_owned(),
-        mark => shown_number(mark, catalog),
-    }
 }

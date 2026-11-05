@@ -50,6 +50,8 @@ pub(super) enum Target {
     ConfirmYes,
     ConfirmNo,
     Row(usize),
+    /// An answer card's "Open in converter", by the card's line.
+    OpenInConverter(usize),
     /// The header's pencil, and its "All apps" button.
     EditButton,
     AllAppsButton,

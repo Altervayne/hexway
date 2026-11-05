@@ -89,6 +89,8 @@ pub enum QuickAction {
     /// Freeze the screens and pick a colour from them with Hexpick, or close
     /// it while it is open.
     PickColour,
+    /// Open Hexway's converter window, or bring it forward.
+    Converter,
     /// Open Hexpick's colour history window, or bring it forward.
     ColourHistory,
     /// Sign out, restart, or shut down: each confirmed first.

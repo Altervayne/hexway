@@ -34,6 +34,7 @@ impl Start {
                     record: entry.record.clone(),
                 },
                 EntryRun::Quick(action, None) => StartRun::Quick(*action),
+                EntryRun::Converter(prefill) => StartRun::OpenConverter(prefill.clone()),
                 EntryRun::SwitchTo(window) => StartRun::SwitchTo(*window),
                 EntryRun::NewWindow(app) => StartRun::NewWindow(*app),
                 EntryRun::Command(target) => {
@@ -149,6 +150,10 @@ impl Start {
             Target::Row(index) => {
                 self.selected = Some(index);
                 self.activate_line(index, began)
+            }
+            Target::OpenInConverter(index) => {
+                self.selected = Some(index);
+                self.open_in_converter(index).unwrap_or_else(StartOutcome::unchanged)
             }
             other => self.activate_arrange_target(other, began),
         }

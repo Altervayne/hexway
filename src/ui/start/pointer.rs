@@ -175,7 +175,7 @@ impl Start {
     fn hover_at(&mut self, position: LogicalPoint) {
         self.pointer = Some(position);
         self.hover = self.hit_test(position);
-        if let Some(Target::Row(index)) = self.hover {
+        if let Some(Target::Row(index) | Target::OpenInConverter(index)) = self.hover {
             let confirming_elsewhere = self.confirm.is_some() && self.selected != Some(index);
             if !confirming_elsewhere {
                 self.selected = Some(index);

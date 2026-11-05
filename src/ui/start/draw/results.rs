@@ -13,6 +13,7 @@ use crate::render::{
     TextStyle,
 };
 use super::answer_swatch::draw_answer_swatch;
+use super::open_in_converter::ECHO_GAP;
 use crate::ui::controls::draw_keycap;
 use crate::ui::copy::KEY_ENTER;
 use crate::ui::start::catalog::{CONFIRM_ROW_HEIGHT, Entry, ResultLine};
@@ -60,7 +61,9 @@ impl Start {
                         if selected {
                             context.outline_shape(&shape, palette.accent)?;
                         }
-                        let echo = LogicalRect { left: card.left + 16.0, top: card.top + 10.0, right: card.right - 16.0, bottom: card.top + 26.0 };
+                        let action = self.draw_open_in_converter(context, palette, card, index)?;
+                        let echo_right = action.map_or(card.right - 16.0, |action| action.left - ECHO_GAP);
+                        let echo = LogicalRect { left: card.left + 16.0, top: card.top + 10.0, right: echo_right, bottom: card.top + 26.0 };
                         context.draw_text(&answer.echo, TextStyle::Caption, echo, palette.text_secondary, TextAlignment::Leading)?;
                         let mut value_left = card.left + 16.0;
                         if let Some(colour) = answer.swatch {
@@ -74,6 +77,7 @@ impl Start {
                         context.draw_text(hint_text, TextStyle::Label, LogicalRect { left: hint_left, top: card.top + 40.0, right: hint_right, bottom: card.top + 56.0 }, palette.text_tertiary, TextAlignment::Trailing)?;
                         context.draw_text(&answer.value, TextStyle::Answer, LogicalRect { left: value_left, top: card.top + 30.0, right: (card.right - 140.0).min(hint_left - 8.0), bottom: card.top + 66.0 }, palette.text_primary, TextAlignment::Leading)?;
                         hits.push((card, Target::Row(index)));
+                        hits.extend(action.map(|action| (action, Target::OpenInConverter(index))));
                     }
                     ResultLine::Format(format, note) => {
                         self.draw_format_line(context, palette, (format, *note), bounds, selected, Target::Row(index))?;

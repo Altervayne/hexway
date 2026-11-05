@@ -31,6 +31,7 @@ mod menu_fit;
 mod menu_layout;
 mod menu_rows;
 mod name_field;
+mod open_in_converter;
 mod page;
 mod page_bar;
 mod page_marks;

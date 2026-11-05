@@ -17,6 +17,10 @@ mod bases_tests;
 mod colours;
 #[cfg(test)]
 mod colours_tests;
+#[cfg_attr(not(test), expect(dead_code, reason = "the converter window reads the core's lists and texts"))]
+pub(in crate::ui) mod converter_core;
+#[cfg(test)]
+mod converter_core_tests;
 mod date_reading;
 mod dates;
 #[cfg(test)]
@@ -45,6 +49,8 @@ use crate::locale::{Catalog, TemplateKey, TextKey};
 use number_reading::{Parser, read_number_prefix, whole_number_value};
 
 pub(super) use colours::colour_answers;
+pub use converter_core::Prefill;
+pub(super) use units::bare_value;
 pub use moment::AnswerSources;
 pub(super) use moment::Moment;
 #[cfg(test)]
@@ -61,13 +67,28 @@ const PERCENT_OF_ENGLISH: &str = "of";
 /// The longest query evaluated.
 const MAXIMUM_LENGTH: usize = 128;
 
-/// An answer: what was understood, the value, and a colour to show beside it
-/// as red, green, blue and alpha.
+/// An answer: what was understood, the value, a colour to show beside it as
+/// red, green, blue and alpha, and what the converter window opens on for it.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Answer {
     pub(super) echo: String,
     pub(super) value: String,
     pub(super) swatch: Option<(u8, u8, u8, u8)>,
+    /// Set for a unit, a colour and a number in a base; the others have no
+    /// page in the window.
+    pub(super) open_with: Option<Prefill>,
+}
+
+impl Answer {
+    /// An answer with no swatch and nothing for the window to open on.
+    pub(super) fn plain(echo: String, value: String) -> Answer {
+        Answer {
+            echo,
+            value,
+            swatch: None,
+            open_with: None,
+        }
+    }
 }
 
 /// The answer to `query`, if it is a question Start can answer, in
@@ -95,11 +116,7 @@ pub(super) fn answer(query: &str, catalog: &Catalog) -> Option<Answer> {
     }
     let value = percent_value(query, catalog, comma_decimal)
         .or_else(|| arithmetic_value(query, comma_decimal))?;
-    Some(Answer {
-        echo: echo(),
-        value: shown(value),
-        swatch: None,
-    })
+    Some(Answer::plain(echo(), shown(value)))
 }
 
 /// The answer to `query` if it asks about a date or the time in a place, at

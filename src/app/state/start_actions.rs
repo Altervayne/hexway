@@ -17,7 +17,7 @@ use crate::locale::Catalog;
 use crate::platform::{WindowsZones, regional_format};
 use crate::ui::copy::{
     BRING_BACK_TASKBAR_ACTION, FOCUS_END_ACTION, FOCUS_START_ACTION, QUICK_ACTIONS, QUIET_TURN_OFF_ACTION,
-    QUIET_TURN_ON_ACTION, REPLACE_TASKBAR_ACTION,
+    QUIET_TURN_ON_ACTION, REPLACE_TASKBAR_ACTION, found_by_words,
 };
 use crate::ui::{AnswerSources, QuickAction, StartActionEntry, StartContent};
 
@@ -100,7 +100,7 @@ pub(super) fn build_start_actions(catalog: &Catalog, offers: &StartOffers) -> Ve
             confirm: copy
                 .question
                 .map(|question| catalog.text(question).to_owned()),
-            keywords: copy.keywords.map_or_else(String::new, |keywords| catalog.text(keywords).to_owned()),
+            keywords: found_by_words(copy, catalog),
         })
         .collect();
     let quiet = if offers.quiet_on { QUIET_TURN_OFF_ACTION } else { QUIET_TURN_ON_ACTION };

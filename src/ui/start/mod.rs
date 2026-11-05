@@ -23,6 +23,7 @@ mod catalog;
 mod commands;
 mod confirm;
 mod content;
+mod converter_entry;
 mod drag;
 mod drag_page;
 mod draw;
@@ -87,7 +88,7 @@ use motion::Motion;
 use target::Target;
 
 pub use account::{AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
-pub use self::{answers::AnswerSources, apps::{AppList, StartApp, TileIdentity}};
+pub use self::{answers::{AnswerSources, Prefill}, apps::{AppList, StartApp, TileIdentity}};
 pub use commands::{AskAnswer, AskLine, CommandContent, CommandKind, RunAsk, SideList, SideOffer, SideSlot, SideTarget, StartCommand};
 pub use side::SideAction;
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
@@ -270,6 +271,10 @@ mod arrange_tests;
 mod ask_tests;
 #[cfg(test)]
 mod confirm_tests;
+#[cfg(test)]
+mod converter_entry_tests;
+#[cfg(test)]
+mod converter_words_tests;
 #[cfg(test)]
 mod field_input_tests;
 #[cfg(test)]

@@ -19,7 +19,7 @@ pub(super) fn rank(entries: Vec<Entry>, needle: &[char], recent: &[TileTarget]) 
     let recency = |entry: &Entry| {
         let target = match &entry.run {
             EntryRun::Open(target, _) | EntryRun::Command(target) => target,
-            EntryRun::Quick(..) | EntryRun::SwitchTo(_) | EntryRun::NewWindow(_) => {
+            EntryRun::Quick(..) | EntryRun::Converter(_) | EntryRun::SwitchTo(_) | EntryRun::NewWindow(_) => {
                 return usize::MAX;
             }
         };

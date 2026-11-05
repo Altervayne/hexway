@@ -11,6 +11,7 @@
 // -- Crate Imports --
 use super::joins::{equals_word, places, words};
 use super::unit_names::{normalized, spaced};
+use super::converter_core::Prefill;
 use super::{Answer, ECHO};
 use crate::locale::{Catalog, TextKey};
 
@@ -29,7 +30,7 @@ pub(super) fn conversion(query: &str, catalog: &Catalog) -> Option<Answer> {
         let Some(target) = base_named(place.right, catalog) else {
             continue;
         };
-        let Some(value) = read_value(place.left, catalog) else {
+        let Some((value, typed_base)) = read_value(place.left, catalog) else {
             continue;
         };
         let join = match place.join {
@@ -38,9 +39,8 @@ pub(super) fn conversion(query: &str, catalog: &Catalog) -> Option<Answer> {
         };
         let expression = format!("{} {join} {}", place.left.trim(), place.right);
         return Some(Answer {
-            echo: catalog.fill(ECHO, [&expression]),
-            value: written(value, target),
-            swatch: None,
+            open_with: Some(Prefill::Bases { value, base: typed_base }),
+            ..Answer::plain(catalog.fill(ECHO, [&expression]), written(value, target))
         });
     }
     None
@@ -57,9 +57,9 @@ fn base_named(text: &str, catalog: &Catalog) -> Option<u32> {
     })
 }
 
-/// The number `left` holds, in the base it states by a word after it
-/// (`ff hex`) or by a prefix (`0xff`), else in decimal.
-fn read_value(left: &str, catalog: &Catalog) -> Option<u64> {
+/// The number `left` holds and the base it is written in, stated by a word
+/// after it (`ff hex`) or by a prefix (`0xff`), else decimal.
+pub(super) fn read_value(left: &str, catalog: &Catalog) -> Option<(u64, u32)> {
     let left = left.trim();
     let (digits, stated) = match left.rsplit_once(' ') {
         Some((digits, word)) => match base_named(word, catalog) {
@@ -98,11 +98,11 @@ fn read_value(left: &str, catalog: &Catalog) -> Option<u64> {
     if digits.is_empty() || !digits.chars().all(|character| character.is_digit(base)) {
         return None;
     }
-    u64::from_str_radix(digits, base).ok()
+    u64::from_str_radix(digits, base).ok().map(|value| (value, base))
 }
 
 /// `value` written in `base`: hexadecimal in capitals, without a prefix.
-fn written(value: u64, base: u32) -> String {
+pub(super) fn written(value: u64, base: u32) -> String {
     match base {
         2 => format!("{value:b}"),
         8 => format!("{value:o}"),

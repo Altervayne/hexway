@@ -13,13 +13,14 @@ use crate::ui::start::layout_notice_words;
 use super::menu_fit::{LABEL_END, LABEL_INSET, PADDING, WIDEST};
 use crate::locale::{Catalog, PSEUDO_TAG, PluralKey, TextKey, offered_languages};
 use crate::render::{RenderDevice, TextStyle};
-use crate::ui::controls::wrap;
-use crate::ui::copy::{KEY_ENTER, OPEN_FILE_LOCATION, builtin_name, console_upper};
+use super::open_in_converter::{ECHO_GAP, INSET_RIGHT, action_width};
+use crate::ui::controls::{keycap_width, wrap};
+use crate::ui::copy::{KEY_CTRL, KEY_ENTER, OPEN_FILE_LOCATION, builtin_name, console_upper};
 use crate::ui::start::ask_layout::{DIALOG_PADDING, DIALOG_WIDTH};
 use crate::ui::start::geometry::{COLUMN_WIDTH, SIDE_INSET};
 use crate::ui::start::side_panel::{LABEL_LEFT, LABEL_RIGHT};
 use crate::ui::start::start_copy::{
-    ASK_CANCEL, ASK_RUN_ALL, ASK_RUN_ONCE, ASK_TRUST, ENTER_TO_COPY, SHOW_PAGE, UNDO,
+    ASK_CANCEL, ASK_RUN_ALL, ASK_RUN_ONCE, ASK_TRUST, ENTER_TO_COPY, OPEN_IN_CONVERTER, SHOW_PAGE, UNDO,
 };
 use crate::ui::start::start_menu_copy::{
     ADD_A_PAGE, ADD_TO_SIDE, DELETE_PAGE, DONE_EDITING, EDIT_START, ICON_AND_IMAGE, LOCK_LAYOUT, MOVE_LEFT, MOVE_RIGHT,
@@ -207,6 +208,24 @@ fn what_reading_moved_and_what_shows_away_from_home_fit_the_page_bar_line() {
                 assert_eq!(lines.join(" "), text, "never trimmed");
             }
         }
+    }
+}
+
+#[test]
+fn the_answer_cards_open_in_converter_action_stays_whole_and_leaves_the_echo_room() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let card = COLUMN_WIDTH - SIDE_INSET * 2.0 - 16.0;
+    for catalog in shipped() {
+        let label = context.measure_text(catalog.text(OPEN_IN_CONVERTER), TextStyle::Label).width.ceil();
+        let chord = format!("{}+{}", catalog.text(KEY_CTRL), catalog.text(KEY_ENTER));
+        let keycap = keycap_width(context.measure_text(&chord, TextStyle::Label).width);
+        let used = action_width(label, keycap) + INSET_RIGHT + ECHO_GAP;
+        assert!(
+            used <= card * 0.6,
+            "{} the action takes {used} of a {card} card, leaving the echo too little",
+            catalog.tag()
+        );
     }
 }
 

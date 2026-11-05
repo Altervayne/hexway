@@ -61,9 +61,5 @@ pub(super) fn time_answer(query: &str, catalog: &Catalog, moment: Moment<'_>) ->
         days if days > 0 => catalog.fill(TIME_TOMORROW, [&time]),
         _ => catalog.fill(TIME_YESTERDAY, [&time]),
     };
-    Some(Answer {
-        echo: catalog.fill(TIME_ECHO, [&shown, &offset_text(there.offset)]),
-        value,
-        swatch: None,
-    })
+    Some(Answer::plain(catalog.fill(TIME_ECHO, [&shown, &offset_text(there.offset)]), value))
 }

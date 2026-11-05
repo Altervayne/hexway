@@ -7,6 +7,7 @@
 //! alpha, drawn over a checkerboard.
 
 // -- Crate Imports --
+use super::converter_core::Prefill;
 use super::{Answer, ECHO, MAXIMUM_LENGTH};
 use crate::locale::{Catalog, TextKey};
 use crate::render::theme::{ColourFormat, OPAQUE, parse_colour};
@@ -41,7 +42,12 @@ pub(in crate::ui::start) fn colour_answers(query: &str, catalog: &Catalog) -> Ve
         .filter(|(format, label, _)| *format != typed && (*label != "RGBA" || alpha_shown))
         .map(|(format, label, value)| {
             let note = (format == ColourFormat::Cmyk).then_some(CMYK_NOTE);
-            (Answer { echo: catalog.fill(ECHO, [label]), value, swatch }, note)
+            let answer = Answer {
+                swatch,
+                open_with: Some(Prefill::Colour { rgb: colour.rgb, alpha: colour.alpha }),
+                ..Answer::plain(catalog.fill(ECHO, [label]), value)
+            };
+            (answer, note)
         })
         .collect()
 }

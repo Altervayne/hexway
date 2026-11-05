@@ -34,9 +34,18 @@ pub(super) const NO_MATCHES: TemplateKey<1> =
     TemplateKey::new("start.results.no_matches", ["query"]);
 pub(super) const NO_MATCHES_HINT: TextKey = TextKey::new("start.results.no_matches_hint");
 pub(in crate::ui) const ENTER_TO_COPY: TextKey = TextKey::new("start.results.enter_to_copy");
+pub(super) const OPEN_IN_CONVERTER: TextKey = TextKey::new("start.results.open_in_converter");
+/// The converter action's second line, and the row that opens the converter
+/// on a typed value and unit with its own two lines.
+pub(super) const CONVERTER_SUBTITLE: TextKey = TextKey::new("action.converter_subtitle");
+pub(super) const CONVERT_VALUE: TemplateKey<1> = TemplateKey::new("start.results.convert_value", ["value"]);
+pub(super) const CONVERT_VALUE_LINE: TemplateKey<1> =
+    TemplateKey::new("start.results.convert_value_line", ["value"]);
 pub(super) const RESULT_COUNT: PluralKey<0> = PluralKey::new("start.results.count", []);
 pub(super) const KEY_SELECT: TextKey = TextKey::new("start.footer.select");
 pub(super) const KEY_OPEN: TextKey = TextKey::new("start.footer.open");
+pub(super) const KEY_COPY: TextKey = TextKey::new("start.footer.copy");
+pub(super) const KEY_CONVERTER: TextKey = TextKey::new("start.footer.converter");
 pub(super) const KEY_CLOSE: TextKey = TextKey::new("start.footer.close");
 /// A drop or a move the page has no room for.
 pub(super) const NO_ROOM: TextKey = TextKey::new("start.refusal.no_room");

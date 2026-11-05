@@ -19,6 +19,10 @@ use super::window_results::windows_lines;
 use super::{Start, StartAction, StartKey, StartKeyEvent, StartModifiers, StartOutcome, Target};
 use crate::ui::controls::{TextCommand, text_command};
 
+/// Ctrl+Enter on an answer card: open the answer in the converter window.
+pub(super) const OPEN_IN_CONVERTER: (StartKey, StartModifiers) =
+    (StartKey::Enter, StartModifiers { shift: false, control: true, alt: false });
+
 impl Start {
     /// Fold one key into Start.
     pub fn on_key(&mut self, event: StartKeyEvent) -> StartOutcome {
@@ -214,10 +218,7 @@ impl Start {
             StartKey::Down => self.move_selection(1),
             StartKey::PageUp => self.move_selection(-5),
             StartKey::PageDown => self.move_selection(5),
-            StartKey::Enter => match self.selected {
-                Some(index) => self.activate_line(index, Instant::now()),
-                None => StartOutcome::unchanged(),
-            },
+            StartKey::Enter => self.results_enter(modifiers),
             StartKey::ContextMenu => {
                 let Some(index) = self.selected else {
                     return StartOutcome::unchanged();

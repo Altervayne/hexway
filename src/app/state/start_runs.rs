@@ -25,6 +25,7 @@ impl AppState {
                 self.dispatch_action(WidgetAction::RunQuickAction(action));
             }
             StartRun::Copy(text) => self.copy_to_clipboard(self.start.handle, text),
+            StartRun::OpenConverter(prefill) => self.open_converter(Some(prefill)),
             StartRun::Command {
                 target: TileTarget::Routine(id),
                 ..

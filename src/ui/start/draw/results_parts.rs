@@ -15,7 +15,7 @@ use crate::ui::copy::{KEY_ENTER, KEY_ESCAPE, KEY_UP_DOWN};
 use crate::ui::start::catalog::ResultLine;
 use crate::ui::start::geometry::{SIDE_INSET, StartGeometry};
 use crate::ui::start::start_copy::{
-    CONFIRM_NO, CONFIRM_YES, KEY_CLOSE, KEY_OPEN, KEY_SELECT, NO_MATCHES, NO_MATCHES_HINT,
+    CONFIRM_NO, CONFIRM_YES, KEY_CLOSE, KEY_CONVERTER, KEY_COPY, KEY_OPEN, KEY_SELECT, NO_MATCHES, NO_MATCHES_HINT,
     RESULT_COUNT,
 };
 use crate::ui::start::{Start, Target};
@@ -162,16 +162,20 @@ impl Start {
         let footer = geometry.bar;
         let middle = (footer.top + footer.bottom) / 2.0;
         let mut left = footer.left + SIDE_INSET;
-        for (key, meaning) in [
-            (KEY_UP_DOWN, KEY_SELECT),
-            (KEY_ENTER, KEY_OPEN),
-            (KEY_ESCAPE, KEY_CLOSE),
-        ] {
+        let mut hints = vec![
+            (self.text(KEY_UP_DOWN).to_owned(), KEY_SELECT),
+            (self.text(KEY_ENTER).to_owned(), if self.selected_is_answer() { KEY_COPY } else { KEY_OPEN }),
+            (self.text(KEY_ESCAPE).to_owned(), KEY_CLOSE),
+        ];
+        if self.selected_opens_converter() {
+            hints.insert(2, (self.open_in_converter_chord(), KEY_CONVERTER));
+        }
+        for (key, meaning) in hints {
             let keycap = draw_keycap(
                 context,
                 palette,
                 self.style,
-                self.text(key),
+                &key,
                 left,
                 middle,
                 false,
