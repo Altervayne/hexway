@@ -64,6 +64,13 @@ right = Right
 up = Up
 down = Down
 backspace = Backspace
+# The mouse as a chip names it: a click, a drag, the wheel turning.
+click = Click
+drag = Drag
+wheel = Wheel
+# What a key found by its place on the keyboard is called when its layout
+# cannot say what is printed on it.
+top_row = Top row
 # A function key. {number}: 1 to 24.
 function = F{number}
 
@@ -1222,6 +1229,13 @@ span_loupe = Loupe
 tool_zoom = Zoom the loupe
 pick_pick = Pick the colour
 pick_refresh = Refresh the frozen screen
+# The mouse gestures of the screen tools, listed with their keys.
+pointer_click_copy = Copy the measurement under the pointer
+pointer_drag = Measure a line
+pointer_drag_box = Measure a box
+pointer_click_pick = Pick the colour under the pointer
+pointer_shift_click = Pick the colour and keep the tool open
+pointer_wheel = Zoom the loupe
 start_open_result = Open the selected result
 start_move = Move through the results
 start_back = Clear the search, then close Start
@@ -5511,8 +5525,7 @@ more_tabs = More tabs
 too_small_for = Too small for the {tab} tab
 
 [hexpick]
-# Hexpick, the colour picker, over the frozen screens. The words in its bar.
-hint = Click to pick. Arrows move one pixel. Esc cancels.
+# Hexpick, the colour picker, over the frozen screens.
 # On the run chip once a colour is picked. {value}: the colour in the copy
 # format, code that never changes with the language ("#F28C28").
 copied = Copied {value}
@@ -5531,12 +5544,8 @@ refresh_tip = Refresh the frozen screen (R)
 spacing = Spacing
 line = Line
 box = Box
-# The line under the bar, one per mode.
-hint_spacing = Move to measure to the nearest edges. Click to copy. Esc cancels.
-hint_line = Drag to measure. Shift keeps it straight. Esc cancels.
-hint_box = Drag a box to measure it. Esc cancels.
-# The same line, while an end is dragged past the edge of the screen it
-# began on.
+# In the hint's place under the bar, while an end is dragged past the edge of
+# the screen it began on.
 one_screen = Measures one screen at a time.
 # A measurement's second line on a scaled screen. {value}: the measurement
 # in the other pixel unit, written as code ("200 x 80"); {scale}: the
@@ -5548,6 +5557,33 @@ copied = Copied {value}
 # The tips on the bar's snap and loupe toggles.
 snap_tip = Snap to edges (S)
 loupe_tip = Loupe (L)
+
+[hint]
+# The list under a screen tool's bar: what each key or gesture does, after its
+# chip. A narrow list uses the short form of a label before it drops an item.
+# The link after the list, to the page that lists every shortcut.
+all_keys = All keys
+cancel = Cancel
+copy = Copy
+# Moving the pointer by arrow keys, one pixel or ten.
+move = Move 1 px
+move_short = Move
+move_far = Move 10 px
+move_far_short = 10 px
+# Tab goes to the next of Hexspan's modes.
+next_mode = Next mode
+mode = Mode
+snap = Snap
+loupe = Loupe
+# Dragging a line, and dragging a box, in Hexspan.
+measure = Measure
+measure_box = Measure a box
+# Hexpick: the click that picks, the one that picks and stays open, the key
+# that freezes the screens again.
+pick = Pick
+pick_more = Pick more
+more = More
+refresh = Refresh
 
 [snap_file]
 # The word a saved screenshot's file name starts with, before the date and
@@ -5622,6 +5658,30 @@ converter_keywords = convert, converter, conversion, unit conversion, unit conve
 converter_subtitle = Unit and colour conversion
 measure = Measure the screen
 measure_keywords = ruler measure pixels distance size spacing edges hexspan
+
+[converter]
+# The converter window's title: its caption and its button on the bar.
+title = Converter
+# The labels above the window's two rows: the value converted, and what it
+# converts into. Both fields can be typed in.
+from = From
+to = To
+# The button that copies the result with its unit.
+copy = Copy
+# Under a field whose text cannot be read as a number.
+not_a_number = Not a number
+# The line under the rows: one of the From unit in the To unit. {from}: the
+# one and the From unit ("1 km"); {to}: what it is in the To unit
+# ("0.621371 mi").
+echo = {from} = {to}
+# The same line for a data size. {from}: the one and the From unit ("1 GB");
+# {to}: what it is in the To unit ("0.931323 GiB"); {note}: which units they
+# are ("decimal and binary units").
+echo_note = {from} = {to} ({note})
+# The key hints at the window's foot, each after its key.
+hint_copy = copy
+hint_swap = swap
+hint_close = close
 
 [settings.page]
 screen_tools = Screen tools

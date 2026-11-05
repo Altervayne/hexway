@@ -41,6 +41,10 @@ right = Droite
 up = Haut
 down = Bas
 backspace = Retour arrière
+click = Clic
+drag = Glisser
+wheel = Molette
+top_row = Rangée du haut
 function = F{number}
 
 [action]
@@ -1004,6 +1008,12 @@ span_loupe = Loupe
 tool_zoom = Zoomer la loupe
 pick_pick = Prélever la couleur
 pick_refresh = Actualiser l'écran figé
+pointer_click_copy = Copier la mesure sous le pointeur
+pointer_drag = Mesurer une ligne
+pointer_drag_box = Mesurer un cadre
+pointer_click_pick = Prélever la couleur sous le pointeur
+pointer_shift_click = Prélever la couleur et garder l'outil ouvert
+pointer_wheel = Zoomer la loupe
 start_open_result = Ouvrir le résultat sélectionné
 start_move = Parcourir les résultats
 start_back = Effacer la recherche, puis fermer Démarrer
@@ -4344,7 +4354,6 @@ more_tabs = Autres onglets
 too_small_for = Trop petit pour l'onglet {tab}
 
 [hexpick]
-hint = Cliquez pour prélever. Flèches : un pixel. Échap pour annuler.
 copied = {value} copiée
 picked = {value} prélevée
 hdr = Écran HDR : la valeur est celle de la plage standard.
@@ -4355,14 +4364,30 @@ refresh_tip = Actualiser l'écran figé (R)
 spacing = Écarts
 line = Ligne
 box = Cadre
-hint_spacing = Déplacez le pointeur pour mesurer jusqu'aux bords. Cliquez pour copier. Échap pour annuler.
-hint_line = Faites glisser pour mesurer. Maj garde la ligne droite. Échap pour annuler.
-hint_box = Faites glisser un cadre pour le mesurer. Échap pour annuler.
 one_screen = Mesure un seul écran à la fois.
 at_scale = {value} à {scale} %
 copied = {value} copié
 snap_tip = Magnétisme des bords (S)
 loupe_tip = Loupe (L)
+
+[hint]
+all_keys = Toutes les touches
+cancel = Annuler
+copy = Copier
+move = Déplacer de 1 px
+move_short = Déplacer
+move_far = Déplacer de 10 px
+move_far_short = 10 px
+next_mode = Mode suivant
+mode = Mode
+snap = Magnétisme
+loupe = Loupe
+measure = Mesurer
+measure_box = Mesurer un cadre
+pick = Prélever
+pick_more = Prélever encore
+more = Encore
+refresh = Actualiser
 
 [snap_file]
 screenshot = Capture d'écran
@@ -4407,6 +4432,18 @@ converter_keywords = convertisseur, conversion, convertir, conversion d'unités,
 converter_subtitle = Conversion d'unités et de couleurs
 measure = Mesurer à l'écran
 measure_keywords = règle mesurer pixels distance taille écart bords hexspan
+
+[converter]
+title = Convertisseur
+from = De
+to = Vers
+copy = Copier
+not_a_number = Nombre non reconnu
+echo = {from} = {to}
+echo_note = {from} = {to} ({note})
+hint_copy = copier
+hint_swap = inverser
+hint_close = fermer
 
 [settings.page]
 screen_tools = Outils d'écran

@@ -15,6 +15,7 @@ mod flow;
 mod focus_ring;
 mod icon_button;
 mod keycap;
+mod mouse_chip;
 mod screen_map;
 mod seed_track;
 mod slider;
@@ -47,7 +48,7 @@ pub(super) use focus_ring::draw_focus_ring;
 pub(super) use icon_button::{
     PressLook, centred_box, control_plate, draw_icon_button, draw_link_row, draw_press_plate,
 };
-pub(super) use keycap::{draw_keycap, keycap_width};
+pub(super) use keycap::{ChipLook, chip_chord, chord_width, draw_keycap, keycap_width};
 pub(super) use screen_map::{desktop_layout, edge_strip};
 pub(super) use segmented::{
     SegmentedLook, draw_corner_ticks, draw_segmented, segmented_size,
@@ -66,6 +67,7 @@ pub(super) use settings_link::draw_settings_link;
 pub(super) use switch::{SWITCH_HEIGHT, SWITCH_WIDTH, draw_switch};
 pub(super) use text_edit::TextEdit;
 pub(super) use text_field::{FIELD_HEIGHT, FieldLook, FieldShown, draw_text_field};
+pub(super) use text_field::field_text_box;
 pub(super) use text_menu::{TextMenuRow, text_menu_rows};
 pub(super) use text_keys::{
     ClipboardWish, TextApplied, TextCommand, first_line, pasted_line, text_command,

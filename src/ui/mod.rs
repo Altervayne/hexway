@@ -5,6 +5,7 @@
 // Submodules.
 mod bar;
 mod controls;
+mod converter;
 pub mod copy;
 mod glyphs;
 mod hexpick;
@@ -93,9 +94,13 @@ pub use settings::{
     StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
+pub use converter::{CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory};
+pub use settings::ConverterAction;
 pub use glyphs::{LogoState, paint_own_icon};
-pub use hexpick::{HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control};
-pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control};
+pub use hexpick::{
+    HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control, pick_shortcut,
+};
+pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control, span_shortcut};
 pub use instruments::bar_state::{BarControl, BarPhase, BarState};
 pub use instruments::loupe::LoupeShown;
 pub use installer::{
@@ -104,7 +109,9 @@ pub use installer::{
     InstallerView, LeftBehind, LinkMissing, LinksMissing, NotOpened, ProgressStep, RunProgress, RunFailure, SettingsEnd, TaskbarEnd,
     installer_caption_buttons, installer_height,
 };
-pub use hover_card::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
+pub use hover_card::{
+    CARD_MARGIN, CardContent, CardTarget, ChordTipPainter, HoverCardLayout, HoverCardPainter, clock_card, with_chord_row,
+};
 pub use status::{AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS, PreviewSource};
 pub use settings::copy as settings_copy;
