@@ -1,11 +1,13 @@
 //! A tool's instrument bar across the frames of one overlay: where its
 //! controls sat when last drawn (`BarPlaced`), and the one the pointer is on
 //! or pressed, and the words of the tips its controls carry. A click
-//! completes only on the control it began on. The bar rides a layer above the
+//! completes only on the control it began on; the hint's link to every
+//! shortcut is a control of the bar. The bar rides a layer above the
 //! overlay's base, which fades in with the session's first frame and out
 //! with its close.
 
 // -- Crate Imports --
+use super::hint_list::HintLaid;
 use crate::render::{LayerKey, LayerMotion, LayerScene, LayerSpec, LogicalPoint, LogicalRect};
 use crate::ui::motion::INSTRUMENTS;
 
@@ -35,6 +37,8 @@ pub enum BarPhase {
 pub(in crate::ui) struct BarPlaced {
     pub(in crate::ui) plate: LogicalRect,
     pub(in crate::ui) hint: LogicalRect,
+    /// What the hint shows and where its link sits.
+    pub(super) laid: HintLaid,
     pub(super) parts: Vec<LogicalRect>,
     pub(super) controls: Vec<(BarControl, LogicalRect)>,
     /// The tip of each control that carries one.

@@ -4,7 +4,8 @@
 //! the pointer when it is on. On the screen under the pointer the instrument
 //! bar and its hint ride a layer above, which fades in with the session's
 //! first frame and hides while a drag is under way. The bar reads Spacing,
-//! Line and Box, the snap toggle, the unit, the loupe toggle and Close.
+//! Line and Box, the snap toggle, the unit, the loupe toggle and Close; the
+//! hint lists the keys of the mode, from the shortcut tables.
 
 // -- Crate Imports --
 use super::measure_line::{MarkKit, draw_box_measure, draw_guides, draw_line_measure};
@@ -17,15 +18,17 @@ use crate::render::{
     Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalPoint, LogicalRect, RenderContext,
 };
 use crate::screen_tools::{Measured, Mode, SpanTool, Unit, VirtualPoint, VirtualRect};
+use crate::shortcuts::{Combo, key_by_id};
 use crate::ui::copy::{
-    SPAN_BOX, SPAN_HINT_BOX, SPAN_HINT_LINE, SPAN_HINT_SPACING, SPAN_LINE, SPAN_LOUPE_TIP, SPAN_ONE_SCREEN, SPAN_SNAP_TIP,
-    SPAN_SPACING, TIP_CLOSE,
+    HINT_ALL_KEYS, SPAN_BOX, SPAN_LINE, SPAN_LOUPE_TIP, SPAN_ONE_SCREEN, SPAN_SNAP_TIP, SPAN_SPACING, TIP_CLOSE,
 };
 use crate::ui::glyphs::glyph_edit::{CLOSE, PLUS};
 use crate::ui::glyphs::glyph_instruments::{BOX, RULER, SNAP};
 use crate::ui::glyphs::glyph_set::SEARCH;
 use crate::ui::instruments::bar_state::{BarControl, BarPhase, BarState};
 use crate::ui::instruments::frame_space::{FrameDrawer, FrameSpace};
+use crate::ui::instruments::hint_items::{HintFor, hint_items};
+use crate::ui::instruments::hint_list::{ALL_KEYS_PART, BarHint};
 use crate::ui::instruments::instrument_bar::{BarPart, InstrumentBar, draw_bar, place_bar};
 use crate::ui::instruments::loupe::{LoupeKit, LoupeShown, draw_loupe};
 use crate::ui::instruments::screen_mark::draw_screen_mark;
@@ -50,11 +53,14 @@ pub enum SpanControl {
     Unit(Unit),
     Loupe,
     Close,
+    /// The hint's link to the list of every shortcut.
+    AllKeys,
 }
 
 /// What a click on `control` of Hexspan's bar asks for.
 pub fn span_control(control: BarControl) -> Option<SpanControl> {
     match control.part {
+        ALL_KEYS_PART => Some(SpanControl::AllKeys),
         MODES_PART => Mode::ALL.get(control.option).map(|mode| SpanControl::Mode(*mode)),
         SNAP_PART => Some(SpanControl::Snap),
         UNITS_PART => UNITS.get(control.option).map(|unit| SpanControl::Unit(*unit)),
@@ -62,6 +68,21 @@ pub fn span_control(control: BarControl) -> Option<SpanControl> {
         CLOSE_PART => Some(SpanControl::Close),
         _ => None,
     }
+}
+
+/// The key of Hexspan's bar `control`, from the shortcut tables; `None` for
+/// a control with no key.
+pub fn span_shortcut(control: BarControl) -> Option<Combo> {
+    let id = match span_control(control)? {
+        SpanControl::Mode(Mode::Spacing) => "span.spacing",
+        SpanControl::Mode(Mode::Line) => "span.line",
+        SpanControl::Mode(Mode::Box) => "span.box",
+        SpanControl::Snap => "span.snap",
+        SpanControl::Loupe => "span.loupe",
+        SpanControl::Close => "tool.cancel",
+        SpanControl::Unit(_) | SpanControl::AllKeys => return None,
+    };
+    key_by_id(id)?.keys.first().copied()
 }
 
 /// What one overlay shows this frame.
@@ -112,19 +133,12 @@ impl SpanPainter<'_> {
             BarPart::Toggle { glyph: &SEARCH, on: self.screen.loupe_on, tip: catalog.text(SPAN_LOUPE_TIP) },
             BarPart::Button { glyph: &CLOSE, side: 12.0, tip: catalog.text(TIP_CLOSE) },
         ];
-        let hint = match (tool.clamped(), tool.mode()) {
-            (true, _) => SPAN_ONE_SCREEN,
-            (false, Mode::Spacing) => SPAN_HINT_SPACING,
-            (false, Mode::Line) => SPAN_HINT_LINE,
-            (false, Mode::Box) => SPAN_HINT_BOX,
+        let items = hint_items(HintFor::Span(tool.mode()), catalog);
+        let hint = match tool.clamped() {
+            true => BarHint::Warning(catalog.text(SPAN_ONE_SCREEN)),
+            false => BarHint::Keys { items: &items, link: catalog.text(HINT_ALL_KEYS) },
         };
-        body(&InstrumentBar {
-            parts: &parts,
-            hint: catalog.text(hint),
-            warn: tool.clamped(),
-            hovered: self.bar.hovered,
-            pressed: self.bar.pressed,
-        })
+        body(&InstrumentBar { parts: &parts, hint, hovered: self.bar.hovered, pressed: self.bar.pressed })
     }
 
     /// What the tool measures or aims at on this screen; returns the plate of
@@ -200,5 +214,32 @@ impl LayerPainter for SpanPainter<'_> {
         };
         let (palette, style) = (self.palette, self.style);
         self.with_bar(|bar| draw_bar(context, (palette, style), bar, &placed))
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{BarControl, MODES_PART, SNAP_PART, UNITS_PART, LOUPE_PART, CLOSE_PART, span_shortcut};
+    use crate::shortcuts::{Combo, KeyRef};
+
+    fn key_of(part: usize, option: usize) -> Option<Combo> {
+        span_shortcut(BarControl { part, option })
+    }
+
+    #[test]
+    fn the_bars_controls_have_the_keys_the_tables_give_them() {
+        assert_eq!(key_of(SNAP_PART, 0), Some(Combo::bare(KeyRef::Letter(b'S'))));
+        assert_eq!(key_of(LOUPE_PART, 0), Some(Combo::bare(KeyRef::Letter(b'L'))));
+        assert_eq!(key_of(CLOSE_PART, 0), Some(Combo::bare(KeyRef::Escape)));
+        for option in 0..3u8 {
+            let by_place = Combo::by_place(KeyRef::Digit(option + 1));
+            assert_eq!(key_of(MODES_PART, usize::from(option)), Some(by_place), "mode {option} is found by its place");
+        }
+        assert_eq!(key_of(UNITS_PART, 0), None, "the units have no key");
+        assert_eq!(key_of(usize::MAX, 0), None, "nor has the link");
     }
 }

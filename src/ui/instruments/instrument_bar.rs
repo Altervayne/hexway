@@ -1,16 +1,16 @@
 //! The instrument bar a screen tool shows on the screen under the pointer,
 //! and the hint under it. The bar is the bar popup family's plate, 44 DIP
 //! tall: segmented choices (an option may carry a glyph; a small choice is
-//! 24 DIP tall), dividers, a line of words, toggles that show on in the
-//! accent, icon buttons, and a chip of a swatch and its value, 8 DIP apart.
-//! The hint is one line on a contrast plate 6 DIP under it (none when a tool
-//! has no words for it), in the primary ink when it warns. A toggle or a button may carry a tip, which
-//! the bar keeps beside its place for the tool to show on a rest. The bar
-//! knows its parts only by their place: what each one does is the tool's.
+//! 24 DIP tall), dividers, toggles that show on in the accent, icon
+//! buttons, and a chip of a swatch and its value, 8 DIP apart.
+//! The hint under it is `hint_list`'s: the tool's keys, or a warning. A
+//! toggle or a button may carry a tip, which the bar keeps beside its place
+//! for the tool to show on a rest. The bar knows its parts only by their
+//! place: what each one does is the tool's.
 
 // -- Crate Imports --
 use super::bar_state::{BarControl, BarPlaced};
-use super::contrast_plate::draw_contrast_plate;
+use super::hint_list::{ALL_KEYS, BarHint, draw_hint, place_hint};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -20,18 +20,15 @@ use crate::render::{
 use crate::ui::controls::{PressLook, centred_box, control_plate, draw_corner_ticks, draw_icon_button};
 
 /// The bar's height and padding, the room between parts, a button's side,
-/// a divider's height, and the hint's height, padding and gap under the bar.
+/// and a divider's height.
 const HEIGHT: f32 = 44.0;
 const PADDING: f32 = 6.0;
 const GAP: f32 = 8.0;
 const BUTTON: f32 = 32.0;
 const DIVIDER: f32 = 20.0;
-const HINT_HEIGHT: f32 = 24.0;
-const HINT_PADDING: f32 = 8.0;
-const HINT_GAP: f32 = 6.0;
 /// A choice's track inset and the gap between its options; an option's
 /// padding, plain and small, and the glyph and its gap before the label; and
-/// the room each side of a text part's words.
+/// the room each side of a chip's content.
 const INSET: f32 = 2.0;
 const OPTION_GAP: f32 = 2.0;
 const OPTION_PADDING: (f32, f32) = (12.0, 8.0);
@@ -49,9 +46,6 @@ pub(in crate::ui) enum BarPart<'a> {
     /// and whether it is the small kind.
     Choice { options: &'a [(Option<&'static Glyph>, &'a str)], chosen: usize, small: bool },
     Divider,
-    /// A line of words in the bar itself, where the tool has no modes to
-    /// choose.
-    Text(&'a str),
     /// A glyph button that stays on or off, with its tip.
     Toggle { glyph: &'static Glyph, on: bool, tip: &'a str },
     /// A glyph button, its glyph `side` DIPs, with its tip.
@@ -64,8 +58,7 @@ pub(in crate::ui) enum BarPart<'a> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::ui) struct InstrumentBar<'a> {
     pub(in crate::ui) parts: &'a [BarPart<'a>],
-    pub(in crate::ui) hint: &'a str,
-    pub(in crate::ui) warn: bool,
+    pub(in crate::ui) hint: BarHint<'a>,
     pub(in crate::ui) hovered: Option<BarControl>,
     pub(in crate::ui) pressed: Option<BarControl>,
 }
@@ -95,7 +88,6 @@ fn part_size(context: &RenderContext<'_>, part: &BarPart<'_>) -> (f32, f32) {
             (widths.iter().sum::<f32>() + gaps + INSET * 2.0, if *small { 24.0 } else { 32.0 })
         }
         BarPart::Divider => (context.dpi_scale().device_pixel(), DIVIDER),
-        BarPart::Text(words) => (context.measure_text(words, TextStyle::Caption).width.ceil() + TEXT_PADDING * 2.0, 32.0),
         BarPart::Chip { text, .. } => {
             let words = context.measure_text(text, TextStyle::Caption).width.ceil();
             (TEXT_PADDING * 2.0 + CHIP_SWATCH + CHIP_GAP + words, 32.0)
@@ -104,7 +96,8 @@ fn part_size(context: &RenderContext<'_>, part: &BarPart<'_>) -> (f32, f32) {
     }
 }
 
-/// Lay the bar out centred at the top of `work_area`, `top_gap` under it.
+/// Lay the bar out centred at the top of `work_area`, `top_gap` under it, and
+/// its hint under the plate.
 pub(in crate::ui) fn place_bar(
     context: &RenderContext<'_>,
     bar: &InstrumentBar<'_>,
@@ -132,7 +125,7 @@ pub(in crate::ui) fn place_bar(
                     option_left = right + OPTION_GAP;
                 }
             }
-            BarPart::Divider | BarPart::Text(_) | BarPart::Chip { .. } => {}
+            BarPart::Divider | BarPart::Chip { .. } => {}
             BarPart::Toggle { tip, .. } | BarPart::Button { tip, .. } => {
                 let control = BarControl { part: index, option: 0 };
                 placed.controls.push((control, bounds));
@@ -144,18 +137,12 @@ pub(in crate::ui) fn place_bar(
         placed.parts.push(bounds);
         left += part_width + GAP;
     }
-    if bar.hint.is_empty() {
-        // No hint: an empty rectangle on the plate's lower edge, which
-        // nothing hits and which adds no room below the plate.
-        placed.hint = LogicalRect { left: plate.left, top: plate.bottom, right: plate.right, bottom: plate.bottom };
-        return placed;
+    let measure = |text: &str, style: TextStyle| context.measure_text(text, style).width;
+    let (hint, laid) = place_hint(&measure, &bar.hint, plate, work_area.width());
+    if let Some(link) = laid.link {
+        placed.controls.push((ALL_KEYS, link));
     }
-    let hint_width = (context.measure_text(bar.hint, TextStyle::Caption).width + HINT_PADDING * 2.0).ceil();
-    let hint_left = ((plate.left + plate.right - hint_width) / 2.0).round();
-    let hint_top = plate.bottom + HINT_GAP;
-    let hint_right = hint_left + hint_width;
-    placed.hint = LogicalRect { left: hint_left, top: hint_top, right: hint_right, bottom: hint_top + HINT_HEIGHT };
-    placed
+    BarPlaced { hint, laid, ..placed }
 }
 
 /// Draw the bar and its hint where `placed` says.
@@ -195,10 +182,6 @@ pub(in crate::ui) fn draw_bar(
                 let line = LogicalRect { top: middle - DIVIDER / 2.0, bottom: middle + DIVIDER / 2.0, ..*bounds };
                 context.fill_rect(line, palette.stroke_subtle)?;
             }
-            BarPart::Text(words) => {
-                let text = LogicalRect { left: bounds.left + TEXT_PADDING, right: bounds.right - TEXT_PADDING, ..*bounds };
-                context.draw_text(words, TextStyle::Caption, text, palette.text_secondary, TextAlignment::Leading)?;
-            }
             BarPart::Chip { swatch, text } => draw_chip(context, (palette, style), *bounds, (swatch, text))?,
             BarPart::Toggle { glyph, on: true, .. } => {
                 context.fill_shape(&control_plate(style, *bounds, 6.0), Fill::Solid(palette.accent_wash))?;
@@ -213,12 +196,7 @@ pub(in crate::ui) fn draw_bar(
             }
         }
     }
-    if bar.hint.is_empty() {
-        return Ok(());
-    }
-    draw_contrast_plate(context, palette, style, placed.hint)?;
-    let ink = if bar.warn { palette.text_primary } else { palette.text_secondary };
-    context.draw_text(bar.hint, TextStyle::Caption, placed.hint, ink, TextAlignment::Center)
+    draw_hint(context, (palette, style), &bar.hint, (placed, bar.hovered == Some(ALL_KEYS)))
 }
 
 /// A chip: a control plate holding the swatch and the value.

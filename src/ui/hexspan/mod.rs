@@ -9,4 +9,4 @@ mod spacing;
 mod span_overlay;
 mod span_readout;
 
-pub use span_overlay::{SpanControl, SpanPainter, SpanScreen, span_control};
+pub use span_overlay::{SpanControl, SpanPainter, SpanScreen, span_control, span_shortcut};

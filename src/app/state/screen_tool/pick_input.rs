@@ -15,7 +15,7 @@ use super::overlay::virtual_rect;
 use crate::app::history_writer::HistoryWriter;
 use crate::app::request_worker::take_outcomes;
 use crate::config::{HexColour, hexpick_history_path};
-use crate::platform::{Key, KeyEvent, SystemEvent, hdr_screens};
+use crate::platform::{SystemEvent, hdr_screens};
 use crate::screen_tools::{PickAction, Pixel, SessionInput, VirtualPoint};
 use crate::ui::copy::{HEXPICK_COPIED, HEXPICK_HDR, HEXPICK_PICKED, HISTORY_NOT_SAVED, Phrase};
 use crate::ui::{PickControl, colour_text};
@@ -56,25 +56,16 @@ impl KeptPick {
 }
 
 impl AppState {
-    /// A key only Hexpick hears: Enter or Space picks, R freezes again.
-    pub(super) fn on_pick_key(&mut self, event: KeyEvent) {
-        match event {
-            KeyEvent::Pressed { key: Key::Enter, .. } | KeyEvent::Character(' ') => self.pick_under_pointer(),
-            KeyEvent::Character('r' | 'R') => self.request_refreeze(),
-            _ => {}
-        }
-    }
-
     /// A click on Hexpick's bar's control.
     pub(super) fn on_pick_control(&mut self, control: PickControl) {
         match control {
             PickControl::Refresh => self.request_refreeze(),
-            PickControl::Close => self.feed_session(SessionInput::CloseButton),
+            PickControl::Close | PickControl::AllKeys => self.leave_by_bar(control == PickControl::AllKeys),
         }
     }
 
     /// Enter or Space: pick the colour at the pointer now, and close.
-    fn pick_under_pointer(&mut self) {
+    pub(super) fn pick_under_pointer(&mut self) {
         let action = match self.screen_tool.session.as_ref().map(|session| &session.tool) {
             Some(ActiveTool::Pick(tool)) => tool.pick_here(true),
             _ => return,

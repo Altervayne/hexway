@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::keys::{Chord, chord_search_words};
+use super::pointer_words::{pointer_label, pointer_of, pointer_search_words};
 use super::line::{LineSource, ListGroup, ShortcutLine, WinKey};
 use crate::locale::{Catalog, folded_text};
 use crate::shortcuts::{Binding, Scope, key_by_id};
@@ -87,6 +88,10 @@ pub(in crate::ui) fn row_words(model: &SettingsModel, id: RowId, catalog: &Catal
     };
     let line = model.shortcuts.lines.get(index)?;
     match &line.source {
+        LineSource::Table(key) if pointer_label(key).is_some() => {
+            let label = pointer_label(key)?;
+            Some((catalog.text(label).to_owned(), catalog.text(copy::BUILT_INTO).to_owned()))
+        }
         LineSource::Table(key) => {
             let words = TABLE_WORDS.iter().find(|words| words.id == *key)?;
             let help = words.help.unwrap_or(copy::BUILT_INTO);
@@ -128,7 +133,11 @@ pub(super) fn entries(model: &SettingsModel, catalog: &Catalog) -> Vec<Entry> {
             let id = row_id_of(model, index);
             let chords = chords_of(line);
             let (label, help) = words_of(model, id, catalog);
-            let key_words: String = chords.iter().map(|chord| chord_search_words(chord, catalog)).collect::<Vec<_>>().join(" ");
+            let mut key_words: String =
+                chords.iter().map(|chord| chord_search_words(chord, catalog)).collect::<Vec<_>>().join(" ");
+            if let Some(gesture) = pointer_of(line) {
+                key_words = pointer_search_words(gesture, catalog);
+            }
             let heading = catalog.text(heading_of(line.group));
             let keywords = spec_of(id).map_or(String::new(), |spec| {
                 format!("{} {}", catalog.text(spec.keywords), Catalog::english().text(spec.keywords))

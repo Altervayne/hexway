@@ -3,7 +3,7 @@
 //! table (`globals`) holds the chords registered with Windows in the order
 //! that settles a clash, and the Print Screen switch among them; the tool
 //! table (`tools`) holds the keys the screen
-//! tools hear while open; the surface table (`surfaces`) holds the few keys
+//! tools hear while open and the mouse gestures they answer; the surface table (`surfaces`) holds the few keys
 //! Hexway's own windows are listed with. What a shortcut holds now, and
 //! whether it is registered, is the application's to resolve from these.
 
@@ -17,14 +17,19 @@ mod tools;
 
 // Re-exported for the registry in `app` and the lists in `ui`.
 #[cfg_attr(not(test), expect(unused_imports, reason = "only the tables' own tests read some of the definitions"))]
-pub(crate) use def::{Binding, Combo, KeyFile, KeyRef, Rebindable, Scope, ShortcutDef, Surface, ToolScope};
+pub(crate) use def::{Binding, Combo, KeyFile, KeyRef, Mods, Rebindable, Scope, ShortcutDef, Surface, ToolScope};
 pub(crate) use globals::{GLOBALS, GlobalShortcut};
 pub(crate) use surfaces::SURFACE_KEYS;
-pub(crate) use tools::TOOL_KEYS;
+pub(crate) use tools::{POINTER_KEYS, Pointer, PointerKey, TOOL_KEYS};
 
 /// The tool or surface key `id` names.
 pub(crate) fn key_by_id(id: &str) -> Option<&'static ShortcutDef> {
     TOOL_KEYS.iter().chain(SURFACE_KEYS.iter()).find(|def| def.id == id)
+}
+
+/// The gesture `id` names.
+pub(crate) fn pointer_by_id(id: &str) -> Option<&'static PointerKey> {
+    POINTER_KEYS.iter().find(|key| key.id == id)
 }
 
 // ##############

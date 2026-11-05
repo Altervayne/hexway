@@ -5,20 +5,21 @@
 //! key, and a person may press any of the four).
 
 // -- Crate Imports --
-use super::super::copy::{
-    KEY_ARROWS, KEY_BACKSPACE, KEY_DOWN, KEY_LEFT, KEY_PRINT_SCREEN, KEY_RIGHT, KEY_TAB, KEY_UP,
-};
+use super::super::copy::{KEY_BACKSPACE, KEY_DOWN, KEY_UP};
 use super::line::WinKey;
 use crate::config::{HotkeyChord, HotkeyKey};
 use crate::locale::{Catalog, folded_text};
 use crate::shortcuts::{Combo, KeyRef};
-use crate::ui::copy::{KEY_ALT, KEY_CTRL, KEY_ENTER, KEY_ESCAPE, KEY_SHIFT, KEY_SPACE, KEY_UP_DOWN, KEY_WIN, chord_keys};
+use crate::ui::copy::{KEY_ALT, KEY_CTRL, KEY_SHIFT, KEY_WIN, key_text, layout_legend};
 
 /// The key of a chord.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) enum Key {
     Letter(u8),
     Digit(u8),
+    /// A top-row key found by its place, 1 to 9: the digit a person types
+    /// for it, whatever the layout prints on it.
+    Place(u8),
     Function(u8),
     Space,
     Escape,
@@ -88,6 +89,7 @@ impl Chord {
             KeyRef::Plus => Key::Plus,
             KeyRef::Minus => Key::Minus,
             KeyRef::Letter(code) => Key::Letter(code),
+            KeyRef::Digit(place) if combo.by_place => Key::Place(place),
             KeyRef::Digit(code) => Key::Digit(code),
             KeyRef::Function(number) => Key::Function(number),
             KeyRef::PrintScreen => Key::PrintScreen,
@@ -117,7 +119,8 @@ impl Key {
         match self {
             Key::Arrows => matches!(pressed, Key::Arrows | Key::Up | Key::Down | Key::Left | Key::Right),
             Key::UpDown => matches!(pressed, Key::UpDown | Key::Up | Key::Down),
-            Key::OneToNine => matches!(pressed, Key::OneToNine | Key::Digit(b'1'..=b'9')),
+            Key::OneToNine => matches!(pressed, Key::OneToNine | Key::Digit(b'1'..=b'9') | Key::Place(1..=9)),
+            Key::Place(place) => pressed == Key::Place(place) || pressed == Key::Digit(b'0' + place),
             other => other == pressed,
         }
     }
@@ -138,35 +141,33 @@ impl Key {
         Key::PrintScreen,
     ];
 
-    /// The key's name in `catalog`.
+    /// The key's name in `catalog`; the keys the tables name are worded by
+    /// `key_text`, the one place that does.
     fn name(self, catalog: &Catalog) -> Option<String> {
         let word = |key| Some(catalog.text(key).to_owned());
+        let table = |key, by_place| Some(key_text(key, by_place, catalog, &layout_legend));
         match self {
-            Key::Letter(code) | Key::Digit(code) => Some(char::from(code).to_string()),
-            Key::Function(number) => hotkey_key_name(HotkeyKey::Function(number), catalog),
-            Key::Space => word(KEY_SPACE),
-            Key::Escape => word(KEY_ESCAPE),
-            Key::Enter => word(KEY_ENTER),
-            Key::Tab => word(KEY_TAB),
-            Key::Arrows => word(KEY_ARROWS),
-            Key::UpDown => word(KEY_UP_DOWN),
-            Key::Left => word(KEY_LEFT),
-            Key::Right => word(KEY_RIGHT),
+            Key::Letter(code) => table(KeyRef::Letter(code), false),
+            Key::Digit(code) => table(KeyRef::Digit(code), false),
+            Key::Place(place) => table(KeyRef::Digit(place), true),
+            Key::Function(number) => table(KeyRef::Function(number), false),
+            Key::Space => table(KeyRef::Space, false),
+            Key::Escape => table(KeyRef::Escape, false),
+            Key::Enter => table(KeyRef::Enter, false),
+            Key::Tab => table(KeyRef::Tab, false),
+            Key::Arrows => table(KeyRef::Arrows, false),
+            Key::UpDown => table(KeyRef::UpDown, false),
+            Key::Left => table(KeyRef::Left, false),
+            Key::Right => table(KeyRef::Right, false),
+            Key::Plus => table(KeyRef::Plus, false),
+            Key::Minus => table(KeyRef::Minus, false),
+            Key::PrintScreen => table(KeyRef::PrintScreen, false),
             Key::OneToNine => Some("1-9".to_owned()),
-            Key::Plus => Some("+".to_owned()),
-            Key::Minus => Some("-".to_owned()),
             Key::Up => word(KEY_UP),
             Key::Down => word(KEY_DOWN),
             Key::Backspace => word(KEY_BACKSPACE),
-            Key::PrintScreen => word(KEY_PRINT_SCREEN),
         }
     }
-}
-
-/// A chord's key as `chord_keys` names it.
-fn hotkey_key_name(key: HotkeyKey, catalog: &Catalog) -> Option<String> {
-    let chord = HotkeyChord { control: false, alt: false, shift: false, key };
-    chord_keys(chord, catalog).pop()
 }
 
 /// The words of a chord, modifiers first, in `catalog`.
@@ -191,7 +192,7 @@ pub(in crate::ui) fn chord_text(chord: &Chord, catalog: &Catalog) -> String {
 }
 
 /// The catalogs a key may be named in: the one shown, English and French.
-fn catalogs(shown: &Catalog) -> [&Catalog; 3] {
+pub(super) fn catalogs(shown: &Catalog) -> [&Catalog; 3] {
     [shown, Catalog::english(), Catalog::bundled("fr").unwrap_or_else(Catalog::english)]
 }
 

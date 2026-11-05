@@ -5,11 +5,12 @@
 // -- Crate Imports --
 use super::entry::{chords_of as chords_of_line, line_of};
 use super::keys::{Chord, chord_words};
+use super::pointer_words::{pointer_of, pointer_parts};
 use super::status::{STATUS_INSET, STATUS_LINE, Tone};
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Glyph, GlyphStep, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::controls::{draw_keycap, keycap_width};
+use crate::ui::controls::{ChipLook, chip_chord, chord_width, draw_keycap, keycap_width};
 use crate::ui::glyphs::glyph_edit;
 use crate::ui::settings::SettingsView;
 use crate::ui::settings::control_size::ControlSize;
@@ -111,6 +112,13 @@ impl SettingsView {
         }
         let catalog = self.catalog;
         let center = (bounds.top + bounds.bottom) / 2.0;
+        if let Some((_, line)) = line_of(&self.model, row.spec.id)
+            && let Some(gesture) = pointer_of(line)
+        {
+            let parts = pointer_parts(gesture, catalog);
+            chip_chord(context, (palette, self.style), &parts, (bounds.left, center), ChipLook::LIST)?;
+            return Ok(true);
+        }
         let mut left = bounds.left;
         for (index, chord) in chords_of(&self.model, row.spec.id).iter().enumerate() {
             if index > 0 {
@@ -147,6 +155,12 @@ pub(in crate::ui) fn keys_control_size(
 ) -> Option<ControlSize> {
     if spec.control != Control::Keys {
         return None;
+    }
+    if let Some((_, line)) = line_of(model, spec.id)
+        && let Some(gesture) = pointer_of(line)
+    {
+        let width = chord_width(&pointer_parts(gesture, catalog), measure).min(room);
+        return Some(ControlSize { width, height: KEYCAP_HEIGHT, forced_wide: false });
     }
     let mut width = 0.0;
     for (index, chord) in chords_of(model, spec.id).iter().enumerate() {

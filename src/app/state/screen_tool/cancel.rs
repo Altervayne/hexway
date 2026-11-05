@@ -4,14 +4,17 @@
 //! deadline, and Start opening, which sits
 //! over the window the person was in, never over a frozen screen. Esc taken
 //! as a hotkey and a close asked of an overlay go to the session as its own
-//! keys would.
+//! keys would. The bar's link to every shortcut ends the session for the
+//! Settings window it opens.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::settings_lifecycle::SettingsOpening;
 use super::super::timers::GRAB_DEADLINE_TIMER;
+use super::active_tool::ToolKind;
 use crate::platform::WindowHandle;
 use crate::screen_tools::{CloseReason, SessionInput};
 use crate::ui::copy::{GRAB_TOO_SLOW, Phrase};
@@ -95,6 +98,22 @@ impl AppState {
     pub(in crate::app::state) fn end_screen_tool_for_start(&mut self) {
         self.drop_waiting_grab();
         self.end_screen_tool(CloseReason::Cancelled);
+    }
+
+    /// A click on a tool bar's Close, or on its hint's link to every
+    /// shortcut: Close closes as Esc does; the link ends the session at once
+    /// and opens Settings on the Keyboard page at that tool's shortcut.
+    pub(super) fn leave_by_bar(&mut self, all_keys: bool) {
+        if !all_keys {
+            return self.feed_session(SessionInput::CloseButton);
+        }
+        let pick = self.screen_tool.session.as_ref().is_some_and(|session| session.tool.kind() == ToolKind::Pick);
+        self.end_screen_tool(CloseReason::Cancelled);
+        self.open_settings(SettingsOpening::Requested);
+        if let Some(instance) = self.settings_app.instance.as_mut() {
+            instance.view.go_to_tool_shortcuts(pick);
+            instance.handle.invalidate_all();
+        }
     }
 
     /// Esc came as the hotkey taken while no overlay could hold the focus:

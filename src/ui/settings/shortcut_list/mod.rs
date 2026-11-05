@@ -12,12 +12,15 @@ mod input;
 mod keys;
 mod layout;
 mod line;
+mod pointer_words;
 mod row_marks;
 #[cfg(test)]
 pub(in crate::ui) mod sample_tests;
 mod search;
 mod state;
 mod status;
+#[cfg(test)]
+mod digit_tests;
 #[cfg(test)]
 mod find_tests;
 #[cfg(test)]

@@ -2,21 +2,20 @@
 //! click on one of its controls changes the tool; everything else goes to
 //! the session, which folds it into an intent, and the tool folds that into
 //! what to draw, copy or pick. The bar jumps to a screen the pointer enters
-//! with nothing held. Keys both tools hear: Esc, the arrows to move the
-//! pointer a pixel (ten with Shift), and the wheel, plus and minus for the
-//! loupe's zoom. Hexspan's own: Enter or Ctrl+C to copy what is held, Tab and
-//! the top row's first three keys for the modes, S for snapping and L for
-//! the loupe. Hexpick's are in `pick_input`.
+//! with nothing held. What a key asks is `key_actions`'s; this does it. The
+//! wheel and the zoom keys step the loupe. Hexpick's picks are in
+//! `pick_input`.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::{ActiveTool, ToolKind};
 use super::closing::hurries_close;
+use super::key_actions::{KeyAction, key_action};
 use crate::platform::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, WindowHandle, cursor_position, modifiers_held,
     mouse_button_held, set_cursor_position,
 };
-use crate::screen_tools::{Intent, Mode, Modifiers, PickAction, Phase, Pixel, SessionInput, SpanAction, VirtualPoint};
+use crate::screen_tools::{Intent, Modifiers, PickAction, Phase, Pixel, SessionInput, SpanAction, VirtualPoint};
 use crate::ui::{BarControl, SpanControl, pick_control, span_control};
 
 /// What a mouse event on an overlay comes to, once the bar had its say.
@@ -105,40 +104,27 @@ impl AppState {
         let Some(kind) = self.screen_tool.session.as_ref().map(|session| session.tool.kind()) else {
             return;
         };
-        match event {
-            KeyEvent::Pressed { key: Key::Escape, .. } => self.feed_session(SessionInput::Escape),
-            KeyEvent::Pressed { key, modifiers, .. } if is_arrow(key) => self.nudge_pointer(key, modifiers),
-            KeyEvent::Character('+' | '=') => self.step_loupe(true),
-            KeyEvent::Character('-') => self.step_loupe(false),
-            other => match kind {
-                ToolKind::Span => self.on_span_key(other),
-                ToolKind::Pick => self.on_pick_key(other),
-            },
-        }
-    }
-
-    /// A key only Hexspan hears.
-    fn on_span_key(&mut self, event: KeyEvent) {
-        let next = match self.screen_tool.session.as_ref().map(|session| &session.tool) {
-            Some(ActiveTool::Span(tool)) => Some(tool.next_mode()),
-            _ => None,
+        let Some(action) = key_action(event, kind) else {
+            return;
         };
-        match event {
-            KeyEvent::Pressed { key: Key::Enter, .. } => self.copy_held_measurement(),
-            KeyEvent::Pressed { key: Key::Letter('C'), modifiers: KeyModifiers { control: true, .. }, .. } => {
-                self.copy_held_measurement();
-            }
-            KeyEvent::Pressed { key: Key::Tab, .. } => {
+        match action {
+            KeyAction::Cancel => self.feed_session(SessionInput::Escape),
+            KeyAction::Nudge(key, modifiers) => self.nudge_pointer(key, modifiers),
+            KeyAction::ZoomIn => self.step_loupe(true),
+            KeyAction::ZoomOut => self.step_loupe(false),
+            KeyAction::Copy => self.copy_held_measurement(),
+            KeyAction::NextMode => {
+                let next = match self.screen_tool.session.as_ref().map(|session| &session.tool) {
+                    Some(ActiveTool::Span(tool)) => Some(tool.next_mode()),
+                    _ => None,
+                };
                 next.into_iter().for_each(|mode| self.on_span_control(SpanControl::Mode(mode)));
             }
-            // The top row's keys by their place, whatever the layout types.
-            KeyEvent::Pressed { key: Key::Digit(digit @ 1..=3), .. } => {
-                let mode = Mode::ALL[usize::from(digit - 1)];
-                self.on_span_control(SpanControl::Mode(mode));
-            }
-            KeyEvent::Character('s' | 'S') => self.on_span_control(SpanControl::Snap),
-            KeyEvent::Character('l' | 'L') => self.on_span_control(SpanControl::Loupe),
-            _ => {}
+            KeyAction::Mode(mode) => self.on_span_control(SpanControl::Mode(mode)),
+            KeyAction::Snap => self.on_span_control(SpanControl::Snap),
+            KeyAction::Loupe => self.on_span_control(SpanControl::Loupe),
+            KeyAction::Pick => self.pick_under_pointer(),
+            KeyAction::Refresh => self.request_refreeze(),
         }
     }
 
@@ -222,7 +208,7 @@ impl AppState {
                 tool.set_unit(unit);
             }
             SpanControl::Loupe => session.loupe.toggle(),
-            SpanControl::Close => return self.feed_session(SessionInput::CloseButton),
+            SpanControl::Close | SpanControl::AllKeys => return self.leave_by_bar(control == SpanControl::AllKeys),
         }
         self.invalidate_overlays();
     }
@@ -288,9 +274,4 @@ impl AppState {
             eprintln!("hexway: Windows did not let the pointer move");
         }
     }
-}
-
-/// Whether `key` is one of the four arrows.
-fn is_arrow(key: Key) -> bool {
-    matches!(key, Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown)
 }

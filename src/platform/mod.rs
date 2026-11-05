@@ -43,6 +43,7 @@ mod install;
 mod input_styles;
 mod installed_apps;
 mod jump_lists;
+mod key_legend;
 mod languages;
 mod launch;
 mod local_time;
@@ -148,6 +149,7 @@ pub use input::{
 };
 pub use input::key_decode::{modifiers_held, shift_held};
 pub use input_language::{InputLanguage, foreground_input_language};
+pub use key_legend::digit_key_legend;
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use jump_lists::{
     CustomStamp, JumpRun, RecentKind, custom_stamp, read_custom, read_recent, remove_recent, run_jump_item,

@@ -2,8 +2,9 @@
 //! one to one and opaque from the first frame, the quiet mark round it and
 //! the loupe beside the pointer, always on, with its plate showing the
 //! colour under it. On the screen under the pointer the instrument bar rides
-//! a layer above: the hint, the last pick kept open as a chip, Refresh and
-//! Close. There are no guides, so nothing covers the pixel being judged.
+//! a layer above: the last pick kept open as a chip, Refresh and Close, with
+//! the hint listing the tool's keys under it. There are no guides, so
+//! nothing covers the pixel being judged.
 
 // -- Crate Imports --
 use crate::config::BarStyle;
@@ -11,11 +12,14 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalPoint, RenderContext};
 use crate::screen_tools::{VirtualPoint, VirtualRect};
-use crate::ui::copy::{HEXPICK_HINT, HEXPICK_REFRESH_TIP, TIP_CLOSE};
+use crate::shortcuts::{Combo, key_by_id};
+use crate::ui::copy::{HEXPICK_REFRESH_TIP, HINT_ALL_KEYS, TIP_CLOSE};
 use crate::ui::glyphs::glyph_edit::CLOSE;
 use crate::ui::glyphs::glyph_set::RESTART;
 use crate::ui::instruments::bar_state::{BarControl, BarPhase, BarState};
 use crate::ui::instruments::frame_space::{FrameDrawer, FrameSpace};
+use crate::ui::instruments::hint_items::{HintFor, hint_items};
+use crate::ui::instruments::hint_list::{ALL_KEYS_PART, BarHint};
 use crate::ui::instruments::instrument_bar::{BarPart, InstrumentBar, draw_bar, place_bar};
 use crate::ui::instruments::loupe::{LoupeKit, LoupeShown, draw_loupe};
 use crate::ui::instruments::screen_mark::draw_screen_mark;
@@ -24,10 +28,9 @@ use crate::ui::instruments::screen_mark::draw_screen_mark;
 const BAR_LAYER: LayerKey = LayerKey(1);
 const BAR_TOP_GAP: f32 = 16.0;
 /// The bar's parts, by their place on it; the chip, when there is one, sits
-/// before Refresh.
-const REFRESH_PART: usize = 2;
-const CLOSE_PART: usize = 3;
-const CHIP_PART: usize = 2;
+/// before Refresh and moves the buttons one place on.
+const REFRESH_PART: usize = 0;
+const CLOSE_PART: usize = 1;
 
 /// What a click on Hexpick's bar asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,17 +38,32 @@ pub enum PickControl {
     /// Freeze the screens again.
     Refresh,
     Close,
+    /// The hint's link to the list of every shortcut.
+    AllKeys,
 }
 
 /// What a click on `control` of Hexpick's bar asks for, with the chip on it
 /// or not.
 pub fn pick_control(control: BarControl, chip: bool) -> Option<PickControl> {
-    let shift = usize::from(chip && control.part >= CHIP_PART);
-    match control.part - shift {
+    if control.part == ALL_KEYS_PART {
+        return Some(PickControl::AllKeys);
+    }
+    match control.part.checked_sub(usize::from(chip))? {
         REFRESH_PART => Some(PickControl::Refresh),
         CLOSE_PART => Some(PickControl::Close),
         _ => None,
     }
+}
+
+/// The key of Hexpick's bar `control`, from the shortcut tables; `None` for
+/// a control with no key.
+pub fn pick_shortcut(control: BarControl, chip: bool) -> Option<Combo> {
+    let id = match pick_control(control, chip)? {
+        PickControl::Refresh => "pick.refresh",
+        PickControl::Close => "tool.cancel",
+        PickControl::AllKeys => return None,
+    };
+    key_by_id(id)?.keys.first().copied()
 }
 
 /// What one overlay shows this frame.
@@ -83,16 +101,17 @@ impl PickPainter<'_> {
     fn with_bar<Answer>(&self, body: impl FnOnce(&InstrumentBar<'_>) -> Answer) -> Answer {
         let refresh = BarPart::Button { glyph: &RESTART, side: 16.0, tip: self.catalog.text(HEXPICK_REFRESH_TIP) };
         let close = BarPart::Button { glyph: &CLOSE, side: 12.0, tip: self.catalog.text(TIP_CLOSE) };
-        let (text, divider) = (BarPart::Text(self.catalog.text(HEXPICK_HINT)), BarPart::Divider);
+        let items = hint_items(HintFor::Pick, self.catalog);
+        let hint = BarHint::Keys { items: &items, link: self.catalog.text(HINT_ALL_KEYS) };
         let (hovered, pressed) = (self.bar.hovered, self.bar.pressed);
         match self.screen.last_pick {
             Some((swatch, text_of)) => {
-                let parts = [text, divider, BarPart::Chip { swatch, text: text_of }, refresh, close];
-                body(&InstrumentBar { parts: &parts, hint: "", warn: false, hovered, pressed })
+                let parts = [BarPart::Chip { swatch, text: text_of }, refresh, close];
+                body(&InstrumentBar { parts: &parts, hint, hovered, pressed })
             }
             None => {
-                let parts = [text, divider, refresh, close];
-                body(&InstrumentBar { parts: &parts, hint: "", warn: false, hovered, pressed })
+                let parts = [refresh, close];
+                body(&InstrumentBar { parts: &parts, hint, hovered, pressed })
             }
         }
     }
@@ -141,7 +160,7 @@ impl LayerPainter for PickPainter<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CHIP_PART, CLOSE_PART, PickControl, REFRESH_PART, pick_control};
+    use super::{ALL_KEYS_PART, CLOSE_PART, PickControl, REFRESH_PART, pick_control};
     use crate::ui::instruments::bar_state::BarControl;
 
     #[test]
@@ -149,16 +168,34 @@ mod tests {
         let control = |part| BarControl { part, option: 0 };
         assert_eq!(pick_control(control(REFRESH_PART), false), Some(PickControl::Refresh));
         assert_eq!(pick_control(control(CLOSE_PART), false), Some(PickControl::Close));
-        assert_eq!(pick_control(control(0), false), None, "the words are no control");
-        assert_eq!(pick_control(control(1), false), None, "nor is the divider");
+        assert_eq!(pick_control(control(CLOSE_PART + 1), false), None, "nothing is past Close");
     }
 
     #[test]
     fn a_chip_on_the_bar_moves_the_buttons_one_place_on_and_is_no_control() {
         let control = |part| BarControl { part, option: 0 };
-        assert_eq!(pick_control(control(CHIP_PART), true), None, "the chip answers nothing");
+        assert_eq!(pick_control(control(0), true), None, "the chip answers nothing");
         assert_eq!(pick_control(control(REFRESH_PART + 1), true), Some(PickControl::Refresh));
         assert_eq!(pick_control(control(CLOSE_PART + 1), true), Some(PickControl::Close));
-        assert_eq!(pick_control(control(1), true), None);
+    }
+
+    #[test]
+    fn the_bars_buttons_have_the_keys_the_tables_give_them_and_the_link_has_none() {
+        use super::pick_shortcut;
+        use crate::shortcuts::{Combo, KeyRef};
+        let control = |part| BarControl { part, option: 0 };
+        let (refresh, close) = (Combo::bare(KeyRef::Letter(b'R')), Combo::bare(KeyRef::Escape));
+        assert_eq!(pick_shortcut(control(REFRESH_PART), false), Some(refresh));
+        assert_eq!(pick_shortcut(control(CLOSE_PART), false), Some(close));
+        assert_eq!(pick_shortcut(control(REFRESH_PART + 1), true), Some(refresh), "a chip moves the buttons on");
+        assert_eq!(pick_shortcut(control(0), true), None, "the chip has no key");
+        assert_eq!(pick_shortcut(control(ALL_KEYS_PART), false), None);
+    }
+
+    #[test]
+    fn the_hint_s_link_asks_for_the_list_with_or_without_a_chip() {
+        let link = BarControl { part: ALL_KEYS_PART, option: 0 };
+        assert_eq!(pick_control(link, false), Some(PickControl::AllKeys));
+        assert_eq!(pick_control(link, true), Some(PickControl::AllKeys));
     }
 }

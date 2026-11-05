@@ -21,4 +21,4 @@ pub use history_window::{
     HISTORY_SIZE, HistoryState, HistoryTarget, MINIMUM_HEIGHT, Scene, colour_in_format, draw_history_body,
     list_rect,
 };
-pub use pick_overlay::{PickControl, PickPainter, PickScreen, pick_control};
+pub use pick_overlay::{PickControl, PickPainter, PickScreen, pick_control, pick_shortcut};

@@ -62,7 +62,6 @@ fn every_fixed_key_has_words_and_every_word_resolves_in_both_catalogs() {
         copy::KEY_UP,
         copy::KEY_DOWN,
         copy::KEY_BACKSPACE,
-        copy::KEY_PRINT_SCREEN,
     ]);
     for tag in ["en", "fr"] {
         let catalog = Catalog::bundled(tag).expect("bundled");

@@ -11,10 +11,12 @@ use std::time::{Duration, Instant};
 use super::super::AppState;
 use super::super::timers::OVERLAY_TIP_TIMER;
 use crate::app::status::{CardStep, CardTiming, TimerAsk};
-use crate::app::tip_surface::{TipLook, TipPlace, TipSurface};
+use super::active_tool::ToolKind;
+use crate::app::tip_surface::{TipLook, TipPlace, TipSide as Side, TipSurface};
 use crate::platform::ScreenRectangle;
 use crate::render::{DpiScale, RenderDevice};
-use crate::ui::{BarControl, CardContent};
+use crate::ui::copy::{KeyPart, combo_parts, layout_legend};
+use crate::ui::{BarControl, CardContent, pick_shortcut, span_shortcut};
 
 /// A control of one overlay's bar, by the overlay's place.
 type TipOwner = (usize, BarControl);
@@ -88,6 +90,19 @@ impl AppState {
         }
     }
 
+    /// The chord chips of the key `control` answers to, from the tables;
+    /// none for a control with no key.
+    fn tip_chord(&self, control: BarControl) -> Vec<KeyPart> {
+        let Some(session) = self.screen_tool.session.as_ref() else {
+            return Vec::new();
+        };
+        let combo = match session.tool.kind() {
+            ToolKind::Span => span_shortcut(control),
+            ToolKind::Pick => pick_shortcut(control, session.kept.is_some()),
+        };
+        combo.map(|combo| combo_parts(&combo, self.catalog(), &layout_legend)).unwrap_or_default()
+    }
+
     fn show_overlay_tip(&mut self, (index, control): TipOwner) {
         let (palette, style, motion) = (self.settings.palette, self.settings.effective.look.start_style, self.motion_scale);
         let overlay = self.screen_tool.session.as_ref().and_then(|session| session.overlays.get(index));
@@ -97,6 +112,7 @@ impl AppState {
         let Some((words, rect, bounds, dpi)) = shown else {
             return self.screen_tool.tip.surface.iter_mut().for_each(TipSurface::hide);
         };
+        let chord = self.tip_chord(control);
         let scale = DpiScale::from_dots_per_inch(dpi);
         let physical = |value: f32| scale.logical_to_physical(value);
         let anchor = ScreenRectangle {
@@ -114,9 +130,11 @@ impl AppState {
         let Some(surface) = self.screen_tool.tip.surface.as_mut() else {
             return;
         };
-        let place = TipPlace { anchor, screen: bounds, dpi };
+        // The hint plate hangs under the bar, so a tip prefers the other side.
+        let place = TipPlace { anchor, screen: bounds, dpi, side: Side::Above };
         let content = CardContent { title: None, lines: vec![words] };
-        let drawn = surface.show(&self.render_device, &content, (place, TipLook { style, palette: &palette, motion }));
+        let look = TipLook { style, palette: &palette, motion };
+        let drawn = surface.show(&self.render_device, (&content, &chord), (place, look));
         if let Err(error) = drawn {
             self.note_render_failure("a tip failed", &error);
         }

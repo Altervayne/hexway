@@ -99,11 +99,6 @@ pub const STATE_WAITS_FOR_WINDOWS: TextKey = TextKey::new("settings.shortcut_lis
 pub const KEY_UP: TextKey = TextKey::new("key.up");
 pub const KEY_DOWN: TextKey = TextKey::new("key.down");
 pub const KEY_BACKSPACE: TextKey = TextKey::new("key.backspace");
-pub const KEY_PRINT_SCREEN: TextKey = TextKey::new("key.print_screen");
-pub const KEY_TAB: TextKey = TextKey::new("key.tab");
-pub const KEY_ARROWS: TextKey = TextKey::new("key.arrows");
-pub const KEY_LEFT: TextKey = TextKey::new("key.left");
-pub const KEY_RIGHT: TextKey = TextKey::new("key.right");
 
 /// A fixed key's words: its id in the tables, its label and its help.
 #[derive(Clone, Copy, Debug)]

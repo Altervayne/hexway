@@ -8,11 +8,13 @@
 //! arrive as `ShownText` and show as written.
 
 // Submodules.
+mod chord_tip;
 mod content;
 mod draw;
 #[cfg(test)]
 mod shell_budget_tests;
 
+pub use chord_tip::{ChordTipPainter, with_chord_row};
 pub use content::{bell_card, clock_card, cluster_card, indicator_card};
 pub use draw::{HoverCardPainter, paint_card_at};
 

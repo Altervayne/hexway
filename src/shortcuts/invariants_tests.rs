@@ -5,14 +5,16 @@
 
 // -- Crate Imports --
 use super::def::{Combo, Switch};
+use super::tools::PointerKey;
 use super::{
-    Binding, GLOBALS, GlobalShortcut, KeyFile, KeyRef, Rebindable, SURFACE_KEYS, Scope, ShortcutDef, Surface, TOOL_KEYS,
-    ToolScope, key_by_id,
+    Binding, GLOBALS, GlobalShortcut, KeyFile, KeyRef, POINTER_KEYS, Pointer, Rebindable, SURFACE_KEYS, Scope,
+    ShortcutDef, Surface, TOOL_KEYS, ToolScope, key_by_id,
 };
 use crate::config::{
     ConfigFile, EffectiveSettings, HexpickKey, HexpickSettings, HexsnapKey, HexsnapSettings, HotkeyKey, HotkeySetting,
     ScreenFacts, SettingKey, ThemeRules, reload_config_file, resolve, store_from_text,
 };
+use crate::screen_tools::Mode;
 
 const SCREENS: [ScreenFacts<'static>; 1] = [ScreenFacts {
     device_name: r"\\.\DISPLAY1",
@@ -59,6 +61,7 @@ fn every_id_is_unique_across_the_tables() {
         .map(|row| row.def.id)
         .chain(TOOL_KEYS.iter().map(|def| def.id))
         .chain(SURFACE_KEYS.iter().map(|def| def.id))
+        .chain(POINTER_KEYS.iter().map(|key| key.id))
         .collect();
     for (index, id) in ids.iter().enumerate() {
         assert!(!ids[index + 1..].contains(id), "{id} is used twice");
@@ -188,7 +191,7 @@ fn no_tool_hears_one_key_for_two_shortcuts() {
 }
 
 #[test]
-fn esc_cancels_in_both_tools_and_is_the_one_hint_never_dropped() {
+fn esc_cancels_in_both_tools_and_is_the_one_key_hint_never_dropped() {
     let never_dropped: Vec<&ShortcutDef> =
         TOOL_KEYS.iter().filter(|def| def.hint.is_some_and(|hint| hint.priority == 0)).collect();
     assert_eq!(never_dropped.len(), 1);
@@ -196,6 +199,42 @@ fn esc_cancels_in_both_tools_and_is_the_one_hint_never_dropped() {
     assert_eq!(cancel.scope, Scope::Tool(ToolScope::Both));
     assert!(cancel.keys.iter().any(|combo| combo.key == KeyRef::Escape));
     assert_eq!(TOOL_KEYS[0].id, cancel.id, "Esc leads the hint list");
+}
+
+/// The gestures one tool in one mode lists, whatever their priority: Hexpick
+/// has no mode, so `None` takes every Hexpick gesture whatever modes it names.
+fn gestures_of(scope: ToolScope, mode: Option<Mode>) -> Vec<&'static PointerKey> {
+    let heard = |key: &&PointerKey| key.scope == scope || key.scope == ToolScope::Both;
+    let listed = |key: &&PointerKey| match (mode, key.hint) {
+        (Some(mode), Some(hint)) => hint.modes.is_empty() || hint.modes.contains(&mode),
+        (None, Some(_)) => true,
+        (_, None) => false,
+    };
+    POINTER_KEYS.iter().filter(heard).filter(listed).collect()
+}
+
+#[test]
+fn each_tool_and_mode_lists_one_main_gesture_that_is_never_dropped_and_the_rest_can_go() {
+    let main = |gestures: Vec<&PointerKey>| {
+        gestures.iter().filter(|key| key.hint.is_some_and(|hint| hint.priority == 0)).map(|key| key.id).collect::<Vec<_>>()
+    };
+    for mode in Mode::ALL {
+        let found = main(gestures_of(ToolScope::Span, Some(mode)));
+        assert_eq!(found.len(), 1, "{mode:?} has one main gesture, found {found:?}");
+    }
+    assert_eq!(main(gestures_of(ToolScope::Pick, None)), ["pointer.click_pick"]);
+    for key in POINTER_KEYS.iter().filter(|key| key.shift) {
+        assert!(key.hint.is_none_or(|hint| hint.priority > 0), "{}: a Shift variant is never the main action", key.id);
+    }
+}
+
+#[test]
+fn hexpicks_gestures_name_no_mode_and_the_wheel_has_no_hint() {
+    for key in POINTER_KEYS.iter().filter(|key| key.scope == ToolScope::Pick) {
+        assert!(key.hint.is_none_or(|hint| hint.modes.is_empty()), "{}: Hexpick has no modes", key.id);
+    }
+    let wheel = POINTER_KEYS.iter().find(|key| key.pointer == Pointer::Wheel).expect("the wheel zooms the loupe");
+    assert_eq!((wheel.scope, wheel.hint), (ToolScope::Both, None));
 }
 
 #[test]

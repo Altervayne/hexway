@@ -13,7 +13,7 @@ use super::status::{Inactive, Refusal, RefusalBook, ShortcutStatus, status_of};
 use crate::app::state::hotkey_sync::HotkeyHolder;
 use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting, WinKeyOwner};
 use crate::platform::{WinChord, WinChordMods};
-use crate::shortcuts::{Combo, KeyRef, SURFACE_KEYS, Scope, ShortcutDef, Surface, TOOL_KEYS, ToolScope};
+use crate::shortcuts::{Combo, KeyRef, POINTER_KEYS, SURFACE_KEYS, Scope, ShortcutDef, Surface, TOOL_KEYS, ToolScope};
 use crate::ui::{Holder, HotkeyTarget, LineSource, LineState, ListGroup, ShortcutLine, WinKey};
 
 /// Whether the Windows key hook takes the key alone, and the chords with it.
@@ -89,6 +89,17 @@ pub(in crate::app::state) fn shortcut_lines(
         let state = shadow_of(def, &taken, &holder);
         for group in groups_of(def) {
             lines.push(ShortcutLine { group, source: LineSource::Table(def.id), state: state.clone() });
+        }
+    }
+    // The mouse gestures follow their tools' keys; no global chord shadows one.
+    for key in &POINTER_KEYS {
+        let groups = match key.scope {
+            ToolScope::Span => vec![ListGroup::Hexspan],
+            ToolScope::Pick => vec![ListGroup::Hexpick],
+            ToolScope::Both => vec![ListGroup::Hexspan, ListGroup::Hexpick],
+        };
+        for group in groups {
+            lines.push(ShortcutLine { group, source: LineSource::Table(key.id), state: LineState::Working });
         }
     }
     lines

@@ -21,7 +21,10 @@ mod capture;
 mod closing;
 mod cues;
 mod holds;
+#[cfg(test)]
+mod hint_conformance_tests;
 mod input;
+mod key_actions;
 mod open_session;
 mod overlay;
 mod pick_input;

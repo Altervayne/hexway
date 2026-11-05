@@ -2,7 +2,8 @@
 //! halo hairline and the contrast plate that keep a mark readable on any
 //! content, readouts, the frame a frozen screen wears, the instrument bar
 //! and its hint (`instrument_bar`, with the state it keeps across frames in
-//! `bar_state`), the loupe both tools share, where plates go, and where a
+//! `bar_state`; the hint's list in `hint_list` and its items, read from the
+//! shortcut tables, in `hint_items`), the loupe both tools share, where plates go, and where a
 //! desktop pixel lands on an overlay.
 
 // Submodules.
@@ -10,6 +11,10 @@ pub(super) mod bar_state;
 pub(super) mod contrast_plate;
 pub(super) mod frame_space;
 pub(super) mod halo_line;
+pub(super) mod hint_items;
+pub(super) mod hint_list;
+#[cfg(test)]
+mod hint_tests;
 pub(super) mod instrument_bar;
 pub(super) mod loupe;
 pub(super) mod placement;

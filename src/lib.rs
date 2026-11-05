@@ -102,6 +102,7 @@ pub fn run_hexway() -> Result<(), Error> {
         paths,
     };
 
+    ui::copy::install_legend(platform::digit_key_legend);
     let host_handle = host.handle();
     let mut app_state = AppState::new(host, monitors, startup)?;
     app_state.start()?;

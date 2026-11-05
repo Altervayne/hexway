@@ -54,6 +54,13 @@ impl SettingsView {
         Some(outcome)
     }
 
+    /// Show the Keyboard page scrolled to the shortcut of the screen tool
+    /// whose bar's link asked: Hexpick's when `pick`, else Hexspan's.
+    pub fn go_to_tool_shortcuts(&mut self, pick: bool) {
+        let row = if pick { RowId::PickHotkey } else { RowId::MeasureHotkey };
+        self.activate(Target::Link(row, Page::Keyboard), Instant::now());
+    }
+
     /// Go to a search result: its row's home page, scrolled to the row, or to
     /// what reveals it, the focus on its first control.
     fn open_result(&mut self, index: usize) -> SettingsOutcome {

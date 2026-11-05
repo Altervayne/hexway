@@ -14,7 +14,7 @@ use crate::app::state::hive_state::HotkeyUse;
 use crate::app::state::hotkey_sync::HotkeyHolder;
 use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting};
 use crate::platform::{Key, KeyEvent, KeyModifiers, PrintScreenOwner};
-use crate::shortcuts::{SURFACE_KEYS, Scope, Surface, TOOL_KEYS, ToolScope};
+use crate::shortcuts::{POINTER_KEYS, SURFACE_KEYS, Scope, Surface, TOOL_KEYS, ToolScope};
 use crate::ui::{
     Holder, HotkeyTarget, LineSource, LineState, ListGroup, ShortcutLine, StartKey, StartKeyEvent, StartModifiers, WinKey,
 };
@@ -191,7 +191,8 @@ fn every_shortcut_is_listed_once_in_the_group_of_its_owner() {
     let fixed = all.len() - hotkeys - win;
     let tool = |scope: ToolScope| TOOL_KEYS.iter().filter(|def| def.scope == Scope::Tool(scope)).count();
     let both = tool(ToolScope::Both);
-    assert_eq!(fixed, tool(ToolScope::Span) + tool(ToolScope::Pick) + both * 2 + SURFACE_KEYS.len());
+    let gestures: usize = POINTER_KEYS.iter().map(|key| if key.scope == ToolScope::Both { 2 } else { 1 }).sum();
+    assert_eq!(fixed, tool(ToolScope::Span) + tool(ToolScope::Pick) + both * 2 + gestures + SURFACE_KEYS.len());
     for def in TOOL_KEYS.iter().filter(|def| def.scope == Scope::Tool(ToolScope::Both)) {
         table(&all, def.id, ListGroup::Hexspan);
         table(&all, def.id, ListGroup::Hexpick);
