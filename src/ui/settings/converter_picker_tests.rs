@@ -126,13 +126,13 @@ fn a_line_clicked_is_shown_at_once_keeps_the_number_and_closes_the_sheet_with_th
     let mut view = sized("en", BarStyle::Premium, 400.0);
     draw_at(&device, &mut view, 100);
     open_picker(&device, &mut view, Side::To, 100);
-    let (bounds, picked) = picker_lines(&view).into_iter().find(|(_, listed)| *listed == unit("m")).expect("metres in view");
+    let (bounds, picked) = picker_lines(&view).into_iter().find(|(_, listed)| *listed == unit("ft")).expect("feet in view");
     click(&mut view, centre(bounds));
     assert!(!picker_open(&view));
     assert_eq!(unit_of(&view, Side::To), picked);
     assert_eq!(view.focus, stop(ConverterTarget::Unit(Side::To)));
     let texts = view.converter.as_ref().map(|state| (state.model.field(Side::From).text().to_owned(), state.model.field(Side::To).text().to_owned()));
-    assert_eq!(texts, Some(("1".to_owned(), "1000".to_owned())), "1 km is 1000 m");
+    assert_eq!(texts, Some(("1".to_owned(), "3280.84".to_owned())), "1 km is 3280.84 ft");
 }
 
 #[test]

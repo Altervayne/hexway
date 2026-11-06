@@ -42,7 +42,7 @@ mod workers;
 // Re-exported for the programs built on the library.
 pub use state::{AppState, StartupSettings};
 pub use installer::run_setup;
-pub use launch_mode::{LaunchMode, launch_mode};
+pub use launch_mode::{LaunchMode, hexpick_verb, launch_mode};
 pub use takeover::{Settled, restore_shell};
 pub use uninstall::{
     SettingsLeft, UninstallChoice, UninstallReport, UninstallStep, UninstallStop, finish_uninstall, uninstall,

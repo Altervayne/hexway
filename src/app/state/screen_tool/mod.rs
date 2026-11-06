@@ -12,7 +12,8 @@
 //! back to the window the person was in; a close the person asked for fades
 //! the bar first (`closing`, with the accents a new freeze and a pick light,
 //! kept in `cues`). The bar's controls show tips (`tips`). While it is open
-//! the bars hold still under it (`holds`).
+//! the bars hold still under it (`holds`). A launch of `hexpick.exe` hands
+//! Hexway its tool as a verb (`module_verbs`).
 
 // Submodules.
 mod active_tool;
@@ -26,6 +27,7 @@ mod holds;
 mod hint_conformance_tests;
 mod input;
 mod key_actions;
+mod module_verbs;
 mod open_session;
 mod overlay;
 mod pick_input;

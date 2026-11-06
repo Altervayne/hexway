@@ -8,20 +8,20 @@ use crate::locale::TextKey;
 use super::{noted, unit, APPROXIMATE, CONVENTION, GAS_MARKS, HISTORICAL, LEGACY, Unit};
 use super::kinds::Category::{Mass, Temperature};
 use super::kinds::Conv::{Affine, Linear, Table};
-use super::kinds::Group::{Absolute, Astronomy, Atomic, Gems, Historical, Oven, Planck, Si, Ungrouped};
+use super::kinds::Group::{Absolute, Astronomy, Atomic, Common, Gems, Historical, Imperial, Metric, Oven, Planck};
 
 /// The mass units.
 pub(super) const MASS: &[Unit] = &[
-    unit(Mass, Ungrouped, Linear(1e-6), LEGACY, TextKey::new("unit.mg"), TextKey::new("unit.name.mg"), TextKey::new("unit.plural.mg")),
-    unit(Mass, Ungrouped, Linear(0.001), LEGACY, TextKey::new("unit.g"), TextKey::new("unit.name.g"), TextKey::new("unit.plural.g")),
-    unit(Mass, Ungrouped, Linear(1.0), LEGACY, TextKey::new("unit.kg"), TextKey::new("unit.name.kg"), TextKey::new("unit.plural.kg")),
-    unit(Mass, Ungrouped, Linear(1000.0), LEGACY, TextKey::new("unit.t"), TextKey::new("unit.name.t"), TextKey::new("unit.plural.t")),
-    unit(Mass, Ungrouped, Linear(907.18474), LEGACY, TextKey::new("unit.ton_us"), TextKey::new("unit.name.ton_us"), TextKey::new("unit.plural.ton_us")),
-    unit(Mass, Ungrouped, Linear(1016.0469088), LEGACY, TextKey::new("unit.ton_uk"), TextKey::new("unit.name.ton_uk"), TextKey::new("unit.plural.ton_uk")),
-    unit(Mass, Ungrouped, Linear(0.028349523125), LEGACY, TextKey::new("unit.oz"), TextKey::new("unit.name.oz"), TextKey::new("unit.plural.oz")),
-    unit(Mass, Ungrouped, Linear(0.45359237), LEGACY, TextKey::new("unit.lb"), TextKey::new("unit.name.lb"), TextKey::new("unit.plural.lb")),
-    unit(Mass, Ungrouped, Linear(6.35029318), LEGACY, TextKey::new("unit.st"), TextKey::new("unit.name.st"), TextKey::new("unit.plural.st")),
-    unit(Mass, Si, Linear(1e-9), 0, TextKey::new("unit.ug"), TextKey::new("unit.name.ug"), TextKey::new("unit.plural.ug")),
+    unit(Mass, Metric, Linear(1e-6), LEGACY, TextKey::new("unit.mg"), TextKey::new("unit.name.mg"), TextKey::new("unit.plural.mg")),
+    unit(Mass, Metric, Linear(0.001), LEGACY, TextKey::new("unit.g"), TextKey::new("unit.name.g"), TextKey::new("unit.plural.g")),
+    unit(Mass, Metric, Linear(1.0), LEGACY, TextKey::new("unit.kg"), TextKey::new("unit.name.kg"), TextKey::new("unit.plural.kg")),
+    unit(Mass, Metric, Linear(1000.0), LEGACY, TextKey::new("unit.t"), TextKey::new("unit.name.t"), TextKey::new("unit.plural.t")),
+    unit(Mass, Imperial, Linear(907.18474), LEGACY, TextKey::new("unit.ton_us"), TextKey::new("unit.name.ton_us"), TextKey::new("unit.plural.ton_us")),
+    unit(Mass, Imperial, Linear(1016.0469088), LEGACY, TextKey::new("unit.ton_uk"), TextKey::new("unit.name.ton_uk"), TextKey::new("unit.plural.ton_uk")),
+    unit(Mass, Imperial, Linear(0.028349523125), LEGACY, TextKey::new("unit.oz"), TextKey::new("unit.name.oz"), TextKey::new("unit.plural.oz")),
+    unit(Mass, Imperial, Linear(0.45359237), LEGACY, TextKey::new("unit.lb"), TextKey::new("unit.name.lb"), TextKey::new("unit.plural.lb")),
+    unit(Mass, Imperial, Linear(6.35029318), LEGACY, TextKey::new("unit.st"), TextKey::new("unit.name.st"), TextKey::new("unit.plural.st")),
+    unit(Mass, Metric, Linear(1e-9), 0, TextKey::new("unit.ug"), TextKey::new("unit.name.ug"), TextKey::new("unit.plural.ug")),
     noted(Mass, Gems, Linear(2e-4), 0, TextKey::new("unit.carat"), TextKey::new("unit.name.carat"), TextKey::new("unit.plural.carat"), TextKey::new("unit.tip.carat")),
     noted(Mass, Historical, Linear(6.479891e-5), HISTORICAL, TextKey::new("unit.grain"), TextKey::new("unit.name.grain"), TextKey::new("unit.plural.grain"), TextKey::new("unit.tip.grain")),
     noted(Mass, Historical, Linear(0.00155517384), HISTORICAL, TextKey::new("unit.pennyweight"), TextKey::new("unit.name.pennyweight"), TextKey::new("unit.plural.pennyweight"), TextKey::new("unit.tip.pennyweight")),
@@ -37,9 +37,9 @@ pub(super) const MASS: &[Unit] = &[
 
 /// The temperature units.
 pub(super) const TEMPERATURE: &[Unit] = &[
-    unit(Temperature, Ungrouped, Affine { factor: 1.0, offset: 273.15 }, LEGACY, TextKey::new("unit.c"), TextKey::new("unit.name.c"), TextKey::new("unit.plural.c")),
-    unit(Temperature, Ungrouped, Affine { factor: 5.0 / 9.0, offset: 459.67 }, LEGACY, TextKey::new("unit.f"), TextKey::new("unit.name.f"), TextKey::new("unit.plural.f")),
-    unit(Temperature, Ungrouped, Affine { factor: 1.0, offset: 0.0 }, LEGACY, TextKey::new("unit.k"), TextKey::new("unit.name.k"), TextKey::new("unit.plural.k")),
+    unit(Temperature, Common, Affine { factor: 1.0, offset: 273.15 }, LEGACY, TextKey::new("unit.c"), TextKey::new("unit.name.c"), TextKey::new("unit.plural.c")),
+    unit(Temperature, Common, Affine { factor: 5.0 / 9.0, offset: 459.67 }, LEGACY, TextKey::new("unit.f"), TextKey::new("unit.name.f"), TextKey::new("unit.plural.f")),
+    unit(Temperature, Common, Affine { factor: 1.0, offset: 0.0 }, LEGACY, TextKey::new("unit.k"), TextKey::new("unit.name.k"), TextKey::new("unit.plural.k")),
     noted(Temperature, Absolute, Affine { factor: 5.0 / 9.0, offset: 0.0 }, 0, TextKey::new("unit.rankine"), TextKey::new("unit.name.rankine"), TextKey::new("unit.plural.rankine"), TextKey::new("unit.tip.rankine")),
     noted(Temperature, Historical, Affine { factor: 1.25, offset: 273.15 / 1.25 }, HISTORICAL, TextKey::new("unit.reaumur"), TextKey::new("unit.name.reaumur"), TextKey::new("unit.plural.reaumur"), TextKey::new("unit.tip.reaumur")),
     noted(Temperature, Historical, Affine { factor: 40.0 / 21.0, offset: 135.90375 }, HISTORICAL, TextKey::new("unit.romer"), TextKey::new("unit.name.romer"), TextKey::new("unit.plural.romer"), TextKey::new("unit.tip.romer")),

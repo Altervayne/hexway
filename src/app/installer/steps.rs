@@ -54,6 +54,16 @@ pub(super) enum QuitAnswer {
     Cancelled,
 }
 
+/// What of the install runs, found again as the run begins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Running {
+    Nothing,
+    /// Only modules' programs: they quit, and are not opened again.
+    Modules,
+    /// A Hexway: it quits, and opens again after the run.
+    Hexway,
+}
+
 /// Why staging the new program stopped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum StageFailure {
@@ -91,9 +101,10 @@ pub(super) trait SetupHands {
     /// Write the new program beside the old, read it back and check it.
     fn stage(&mut self) -> Result<(), StageFailure>;
     fn unstage(&mut self);
-    /// Whether a Hexway runs now.
-    fn finds_running(&mut self) -> bool;
-    /// Ask every running Hexway to quit, or end each when `end`, and wait.
+    /// What of the install runs now.
+    fn finds_running(&mut self) -> Running;
+    /// Ask every running program of the install to quit, or end each when
+    /// `end`, and wait.
     fn quit_hexways(&mut self, end: bool) -> QuitAnswer;
     /// Put the Windows taskbar back from the record an ended Hexway left.
     fn settle_taskbar(&mut self);
@@ -164,9 +175,11 @@ fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
             StageFailure::Other => RunEnd::Failed(RunFailure::Other),
         });
     }
-    // A Hexway started since the first page quits and opens again too.
-    let running = job.running || hands.finds_running();
-    let ended = match running {
+    // A Hexway started since the first page quits and opens again too; a
+    // module's program open now only quits.
+    let found = hands.finds_running();
+    let running = job.running || found == Running::Hexway;
+    let ended = match running || found == Running::Modules {
         true => match quit(hands, job.running) {
             Ok(ended) => ended,
             Err(end) => {

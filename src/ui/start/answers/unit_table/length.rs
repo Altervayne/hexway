@@ -8,22 +8,22 @@ use crate::locale::TextKey;
 use super::{noted, unit, APPROXIMATE, CONVENTION, HISTORICAL, LEGACY, Unit};
 use super::kinds::Category::{Length};
 use super::kinds::Conv::{Linear, PerDpi};
-use super::kinds::Group::{Astronomy, Fun, Historical, Planck, Si, Small, Typography, Ungrouped};
+use super::kinds::Group::{Astronomy, Fun, Historical, Imperial, Metric, Planck, Small, Typography};
 
 /// The length units.
 pub(super) const LENGTH: &[Unit] = &[
-    unit(Length, Ungrouped, Linear(0.001), LEGACY, TextKey::new("unit.mm"), TextKey::new("unit.name.mm"), TextKey::new("unit.plural.mm")),
-    unit(Length, Ungrouped, Linear(0.01), LEGACY, TextKey::new("unit.cm"), TextKey::new("unit.name.cm"), TextKey::new("unit.plural.cm")),
-    unit(Length, Ungrouped, Linear(1.0), LEGACY, TextKey::new("unit.m"), TextKey::new("unit.name.m"), TextKey::new("unit.plural.m")),
-    unit(Length, Ungrouped, Linear(1000.0), LEGACY, TextKey::new("unit.km"), TextKey::new("unit.name.km"), TextKey::new("unit.plural.km")),
-    unit(Length, Ungrouped, Linear(0.0254), LEGACY, TextKey::new("unit.in"), TextKey::new("unit.name.in"), TextKey::new("unit.plural.in")),
-    unit(Length, Ungrouped, Linear(0.3048), LEGACY, TextKey::new("unit.ft"), TextKey::new("unit.name.ft"), TextKey::new("unit.plural.ft")),
-    unit(Length, Ungrouped, Linear(0.9144), LEGACY, TextKey::new("unit.yd"), TextKey::new("unit.name.yd"), TextKey::new("unit.plural.yd")),
-    unit(Length, Ungrouped, Linear(1609.344), LEGACY, TextKey::new("unit.mi"), TextKey::new("unit.name.mi"), TextKey::new("unit.plural.mi")),
-    unit(Length, Ungrouped, Linear(1852.0), LEGACY, TextKey::new("unit.nmi"), TextKey::new("unit.name.nmi"), TextKey::new("unit.plural.nmi")),
-    unit(Length, Si, Linear(1e-9), 0, TextKey::new("unit.nm"), TextKey::new("unit.name.nm"), TextKey::new("unit.plural.nm")),
-    unit(Length, Si, Linear(1e-6), 0, TextKey::new("unit.um"), TextKey::new("unit.name.um"), TextKey::new("unit.plural.um")),
-    unit(Length, Si, Linear(1e-12), 0, TextKey::new("unit.pm"), TextKey::new("unit.name.pm"), TextKey::new("unit.plural.pm")),
+    unit(Length, Metric, Linear(0.001), LEGACY, TextKey::new("unit.mm"), TextKey::new("unit.name.mm"), TextKey::new("unit.plural.mm")),
+    unit(Length, Metric, Linear(0.01), LEGACY, TextKey::new("unit.cm"), TextKey::new("unit.name.cm"), TextKey::new("unit.plural.cm")),
+    unit(Length, Metric, Linear(1.0), LEGACY, TextKey::new("unit.m"), TextKey::new("unit.name.m"), TextKey::new("unit.plural.m")),
+    unit(Length, Metric, Linear(1000.0), LEGACY, TextKey::new("unit.km"), TextKey::new("unit.name.km"), TextKey::new("unit.plural.km")),
+    unit(Length, Imperial, Linear(0.0254), LEGACY, TextKey::new("unit.in"), TextKey::new("unit.name.in"), TextKey::new("unit.plural.in")),
+    unit(Length, Imperial, Linear(0.3048), LEGACY, TextKey::new("unit.ft"), TextKey::new("unit.name.ft"), TextKey::new("unit.plural.ft")),
+    unit(Length, Imperial, Linear(0.9144), LEGACY, TextKey::new("unit.yd"), TextKey::new("unit.name.yd"), TextKey::new("unit.plural.yd")),
+    unit(Length, Imperial, Linear(1609.344), LEGACY, TextKey::new("unit.mi"), TextKey::new("unit.name.mi"), TextKey::new("unit.plural.mi")),
+    unit(Length, Imperial, Linear(1852.0), LEGACY, TextKey::new("unit.nmi"), TextKey::new("unit.name.nmi"), TextKey::new("unit.plural.nmi")),
+    unit(Length, Metric, Linear(1e-9), 0, TextKey::new("unit.nm"), TextKey::new("unit.name.nm"), TextKey::new("unit.plural.nm")),
+    unit(Length, Metric, Linear(1e-6), 0, TextKey::new("unit.um"), TextKey::new("unit.name.um"), TextKey::new("unit.plural.um")),
+    unit(Length, Metric, Linear(1e-12), 0, TextKey::new("unit.pm"), TextKey::new("unit.name.pm"), TextKey::new("unit.plural.pm")),
     noted(Length, Small, Linear(1e-10), 0, TextKey::new("unit.angstrom"), TextKey::new("unit.name.angstrom"), TextKey::new("unit.plural.angstrom"), TextKey::new("unit.tip.angstrom")),
     noted(Length, Small, Linear(1e-15), HISTORICAL, TextKey::new("unit.fermi"), TextKey::new("unit.name.fermi"), TextKey::new("unit.plural.fermi"), TextKey::new("unit.tip.fermi")),
     noted(Length, Planck, Linear(1.616255e-35), APPROXIMATE, TextKey::new("unit.planck_length"), TextKey::new("unit.name.planck_length"), TextKey::new("unit.plural.planck_length"), TextKey::new("unit.tip.planck_length")),

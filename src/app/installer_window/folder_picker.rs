@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn nothing_acts_and_nothing_closes_the_window_while_the_picker_is_up() {
         let picker = FolderPicker::default();
-        let begin = InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false };
+        let begin = InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 0 };
         assert_eq!(picker.let_through(begin.clone()), begin);
         assert!(picker.lets_close());
         picker.open.set(true);

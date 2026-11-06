@@ -21,6 +21,7 @@ mod colours_tests;
 pub(in crate::ui) mod converter_core;
 #[cfg(test)]
 mod converter_core_tests;
+mod converter_listing;
 mod converter_texts;
 mod date_reading;
 mod dates;

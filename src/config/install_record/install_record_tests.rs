@@ -29,11 +29,37 @@ fn record() -> InstallRecord {
             version: "1.0.0".to_owned(),
             settings_schema: 1,
             files: vec!["hexway.exe".to_owned(), "hexway-setup.exe".to_owned()],
-            shortcut: Some("Hexway.lnk".to_owned()),
+            shortcuts: vec!["Hexway.lnk".to_owned()],
             desktop: Some("Hexway.lnk".to_owned()),
             sha256: "ab".repeat(32),
         }],
     }
+}
+
+#[test]
+fn a_module_s_two_start_entries_are_one_key_and_hexway_s_one_entry_is_written_as_before() {
+    let folder = ScratchDirectory::new("install_record_module");
+    let path = folder.path.join("install.ini");
+    let mut both = record();
+    both.programs.push(ProgramRecord {
+        token: "hexpick".to_owned(),
+        version: "1.1.0".to_owned(),
+        settings_schema: 1,
+        files: vec!["hexpick.exe".to_owned()],
+        shortcuts: vec!["Hexpick.lnk".to_owned(), "Hexspan.lnk".to_owned()],
+        desktop: None,
+        sha256: "cd".repeat(32),
+    });
+    save_install_record(&path, &both).expect("saved");
+    let text = std::fs::read_to_string(&path).expect("text");
+    assert!(text.contains("shortcut = Hexpick.lnk, Hexspan.lnk"), "{text}");
+    assert!(text.contains("shortcut = Hexway.lnk\r\n"), "an older Setup reads Hexway's as it wrote it: {text}");
+    assert_eq!(read(&path).0, both);
+    // Unticked: the record no longer lists it, and its section goes.
+    save_install_record(&path, &record()).expect("saved");
+    let text = std::fs::read_to_string(&path).expect("text");
+    assert!(!text.contains("hexpick"), "{text}");
+    assert_eq!(read(&path).0, record());
 }
 
 fn read(path: &Path) -> (InstallRecord, Vec<String>) {
@@ -66,7 +92,7 @@ fn a_record_of_the_first_installs_reads_as_the_start_menu_only_in_the_default_fo
     );
     let (first, _) = read(&path);
     assert_eq!(first.folder, None, "no folder: the default one");
-    assert_eq!(first.programs[0].shortcut.as_deref(), Some("Hexway.lnk"));
+    assert_eq!(first.programs[0].shortcuts, ["Hexway.lnk"]);
     assert_eq!(first.programs[0].desktop, None);
 }
 
@@ -76,7 +102,7 @@ fn a_declined_shortcut_is_absent_and_writing_it_off_takes_the_key_away() {
     let path = folder.path.join("install.ini");
     save_install_record(&path, &record()).expect("saved");
     let mut declined = record();
-    declined.programs[0].shortcut = None;
+    declined.programs[0].shortcuts.clear();
     declined.programs[0].desktop = None;
     save_install_record(&path, &declined).expect("saved");
     let text = std::fs::read_to_string(&path).expect("text");
@@ -131,7 +157,7 @@ fn a_hand_edited_record_keeps_only_its_bare_names_and_reports_the_rest() {
     let (record, refused) = read(&path);
     assert_eq!(record.programs.len(), 1, "a section with no usable token is no program");
     assert_eq!(record.programs[0].files, ["hexway.exe", "settings.ini"]);
-    assert_eq!((&record.programs[0].shortcut, &record.programs[0].desktop), (&None, &None));
+    assert!(record.programs[0].shortcuts.is_empty() && record.programs[0].desktop.is_none());
     assert_eq!(
         refused,
         [r"..\..\Windows\explorer.exe", r"C:\x.exe", r"..\Desktop.lnk", r"C:\Users\Public\Desktop\Hexway.lnk"]
@@ -146,7 +172,7 @@ fn a_record_with_a_bad_name_or_a_broken_value_is_never_written() {
     bad_file.programs[0].files.push(r"..\escape.exe".to_owned());
     assert!(save_install_record(&path, &bad_file).is_err());
     let mut bad_shortcut = record();
-    bad_shortcut.programs[0].shortcut = Some("Hexway.exe".to_owned());
+    bad_shortcut.programs[0].shortcuts = vec!["Hexway.exe".to_owned()];
     assert!(save_install_record(&path, &bad_shortcut).is_err());
     let mut bad_desktop = record();
     bad_desktop.programs[0].desktop = Some(r"..\Hexway.lnk".to_owned());

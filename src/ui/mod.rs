@@ -117,6 +117,7 @@ pub use installer::{
     InstallerView, LeftBehind, LinkMissing, LinksMissing, NotOpened, ProgressStep, RunProgress, RunFailure, SettingsEnd, TaskbarEnd,
     installer_caption_buttons, installer_height,
 };
+pub use installer::ModuleOffer;
 pub use hover_card::{
     CARD_MARGIN, CardContent, CardTarget, ChordTipPainter, HoverCardLayout, HoverCardPainter, clock_card, with_chord_row,
 };

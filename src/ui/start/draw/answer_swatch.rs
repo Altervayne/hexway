@@ -6,8 +6,8 @@ use crate::render::theme::Palette;
 use crate::render::{Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape};
 
 /// The two greys of the checkerboard.
-const CHECKER_LIGHT: Color = Color::from_rgb8(0xF2, 0xF2, 0xF2);
-const CHECKER_DARK: Color = Color::from_rgb8(0xB8, 0xB8, 0xB8);
+pub(in crate::ui) const CHECKER_LIGHT: Color = Color::from_rgb8(0xF2, 0xF2, 0xF2);
+pub(in crate::ui) const CHECKER_DARK: Color = Color::from_rgb8(0xB8, 0xB8, 0xB8);
 
 /// Draw `colour` (red, green, blue, alpha) in `bounds`, outlined. The
 /// checkerboard is three by three squares with the dark ones on the edges'

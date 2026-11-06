@@ -32,14 +32,17 @@ mod part_draw;
 mod progress_page;
 mod sheet_draw;
 mod target;
+mod tools_page;
+#[cfg(test)]
+mod tools_page_tests;
 mod uninstall_page;
 mod where_line;
 
 pub use input::InstallerOutcome;
 pub use model::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, InstallerFacts, InstallerFlow, InstallerModel,
-    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, NotOpened, RunProgress, ProgressStep, RunFailure,
-    SettingsEnd, TaskbarEnd,
+    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, NotOpened, RunProgress,
+    ProgressStep, RunFailure, SettingsEnd, TaskbarEnd,
 };
 pub use target::InstallerAction;
 
@@ -53,7 +56,7 @@ use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, RenderContext};
 use crate::ui::start::Arming;
 use confirm::ConfirmId;
-use page::{Choices, PageSpec, page_spec};
+use page::{Choices, PageSpec, installed_modules, page_spec};
 use target::Target;
 
 /// The window's client, in DIPs, before a short screen clamps its height.
@@ -116,6 +119,8 @@ impl InstallerView {
             remove_settings: false,
             sheet: false,
             fresh_links: None,
+            modules: installed_modules(&model.facts),
+            tools: false,
         };
         choices.follow_flow(None, &model);
         InstallerView {
@@ -150,6 +155,7 @@ impl InstallerView {
         // repair, its boxes ticked as recorded.
         if model.flow != self.model.flow {
             self.choices.follow_flow(Some(self.model.flow), &model);
+            self.choices.modules = installed_modules(&model.facts);
         }
         if new_page {
             self.scroll = 0.0;

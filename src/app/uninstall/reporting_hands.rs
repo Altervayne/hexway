@@ -82,9 +82,9 @@ impl<H: UninstallHands> UninstallHands for ReportingHands<H> {
         self.hands.remove_shortcut(place, name)
     }
 
-    fn recycle(&mut self, folder: DataFolder) -> Result<(), PathBuf> {
+    fn recycle(&mut self, folder: DataFolder, product: &str) -> Result<(), PathBuf> {
         self.reach(ProgressStep::Recycle);
-        self.hands.recycle(folder)
+        self.hands.recycle(folder, product)
     }
 
     fn remove_record(&mut self) -> Result<(), String> {

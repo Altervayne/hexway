@@ -16,6 +16,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 use super::Error;
 use super::monitor::ScreenRectangle;
 use super::program_identity::{ProgramIdentity, program_identity};
+use super::module_hand_off::allow_module_open;
 use super::quit_for_setup::allow_quit_for_setup;
 use super::single_instance::allow_show_settings;
 use super::taskbar_created::allow_taskbar_created;
@@ -198,6 +199,7 @@ pub(super) fn host_window_of(identity: &ProgramIdentity) -> Result<Window, Error
     allow_taskbar_created(host.handle().hwnd());
     allow_show_settings(host.handle().hwnd(), identity);
     allow_quit_for_setup(host.handle().hwnd());
+    allow_module_open(host.handle().hwnd());
     Ok(host)
 }
 

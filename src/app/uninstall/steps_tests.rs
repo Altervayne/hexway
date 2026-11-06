@@ -94,9 +94,10 @@ impl UninstallHands for Recorder {
         self.did(format!("shortcut {place:?} {name}"))
     }
 
-    fn recycle(&mut self, folder: DataFolder) -> Result<(), PathBuf> {
-        self.steps.push(format!("recycle {folder:?}"));
-        if self.refuses.contains(&folder) { Err(PathBuf::from(format!("{folder:?}"))) } else { Ok(()) }
+    fn recycle(&mut self, folder: DataFolder, product: &str) -> Result<(), PathBuf> {
+        self.steps.push(format!("recycle {folder:?} {product}"));
+        let refused = self.refuses.contains(&folder) && product == "Hexway";
+        if refused { Err(PathBuf::from(format!("{folder:?}"))) } else { Ok(()) }
     }
 
     fn remove_record(&mut self) -> Result<(), String> {
@@ -148,7 +149,8 @@ fn removing_the_settings_recycles_local_then_roaming_after_the_programs_and_befo
     let mut hands = Recorder::default();
     let report = run_steps(&mut hands, UninstallChoice::RemoveSettings);
     let mut expected: Vec<&str> = KEPT_ORDER.to_vec();
-    expected.splice(9..9, ["recycle Local", "recycle Roaming"]);
+    let recycled = ["recycle Local Hexway", "recycle Roaming Hexway", "recycle Local Hexpick", "recycle Roaming Hexpick"];
+    expected.splice(9..9, recycled);
     assert_eq!(hands.steps, expected);
     assert_eq!(report.settings, SettingsLeft::Recycled);
 }
@@ -160,6 +162,17 @@ fn a_folder_the_recycle_bin_refuses_stays_named_and_the_rest_goes_on() {
     assert_eq!(report.settings, SettingsLeft::NotRecycled(vec![PathBuf::from("Roaming")]));
     assert_eq!(report.stopped, None);
     assert_eq!(hands.steps.last().map(String::as_str), Some("folder"));
+}
+
+#[test]
+fn removing_the_settings_sends_hexpick_s_two_folders_too_and_keeping_them_sends_none() {
+    let mut hands = Recorder::default();
+    run_steps(&mut hands, UninstallChoice::RemoveSettings);
+    let recycled: Vec<&str> = hands.steps.iter().filter(|step| step.starts_with("recycle")).map(String::as_str).collect();
+    assert_eq!(recycled, ["recycle Local Hexway", "recycle Roaming Hexway", "recycle Local Hexpick", "recycle Roaming Hexpick"]);
+    let mut kept = Recorder::default();
+    run_steps(&mut kept, UninstallChoice::KeepSettings);
+    assert!(!kept.steps.iter().any(|step| step.starts_with("recycle")));
 }
 
 #[test]

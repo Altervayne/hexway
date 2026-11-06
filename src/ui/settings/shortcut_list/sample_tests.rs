@@ -28,6 +28,7 @@ fn groups_of(def: &ShortcutDef) -> Vec<ListGroup> {
         Scope::Tool(ToolScope::Both) => vec![ListGroup::Hexspan, ListGroup::Hexpick],
         Scope::Tool(ToolScope::Snap) => vec![ListGroup::Hexsnap],
         Scope::Surface(Surface::Start) => vec![ListGroup::Start],
+        Scope::Surface(Surface::Converter) => vec![ListGroup::Converter],
         Scope::Surface(_) => vec![ListGroup::Windows],
         Scope::Global => Vec::new(),
     }

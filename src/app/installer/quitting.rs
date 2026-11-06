@@ -1,14 +1,15 @@
-//! Setup asking the running Hexways to quit, or ending them on the person's
-//! choice, and waiting for them to go. The Hexways are found afresh on each
-//! go, so one started since the first page is asked too, and where each runs
-//! from is kept so a run that stops can open it again.
+//! Setup asking the running programs of the install to quit, Hexway's and
+//! every module's, or ending them on the person's choice, and waiting for
+//! them to go. They are found afresh on each go, so one started since the
+//! first page is asked too, and where each Hexway runs from is kept so a
+//! run that stops can open it again; a module's program only ends.
 
 // -- Std Imports --
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::steps::QuitAnswer;
+use super::steps::{QuitAnswer, Running};
 use super::work::WorkLink;
 use crate::platform::{running_hexways, wait_for_exit};
 
@@ -24,7 +25,7 @@ pub(super) fn quit_running(link: &WorkLink, end: bool, programs: &mut Vec<PathBu
         return QuitAnswer::Cancelled;
     }
     let running = running_hexways();
-    for program in running.iter().filter_map(|hexway| hexway.program()) {
+    for program in running.iter().filter(|hexway| hexway.is_hexway()).filter_map(|hexway| hexway.program()) {
         if !programs.iter().any(|known| known.as_os_str().eq_ignore_ascii_case(program.as_os_str())) {
             programs.push(program);
         }
@@ -48,7 +49,12 @@ pub(super) fn quit_running(link: &WorkLink, end: bool, programs: &mut Vec<PathBu
     QuitAnswer::StillRunning
 }
 
-/// Whether a Hexway runs now.
-pub(super) fn any_running() -> bool {
-    !running_hexways().is_empty()
+/// What of the install runs now.
+pub(super) fn any_running() -> Running {
+    let running = running_hexways();
+    match running.iter().any(|program| program.is_hexway()) {
+        true => Running::Hexway,
+        false if running.is_empty() => Running::Nothing,
+        false => Running::Modules,
+    }
 }

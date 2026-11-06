@@ -2,8 +2,9 @@
 //! (the program's own version resource first, the record's when there is no
 //! program, and whether the record's SHA-256 names another build than the
 //! one carried), the shortcuts the record lists, whether an install was left
-//! half done, the running Hexways (where they run from, whether one holds
-//! the taskbar, what it is busy with), Start with Windows, the room on the
+//! half done, the modules carried and whether each is installed, the running
+//! Hexways (where they run from, whether one holds the taskbar, what it is
+//! busy with) and modules' programs, Start with Windows, the room on the
 //! drive, whether settings from before are there, and whether Setup runs
 //! elevated. Read quickly, on the UI thread, again for each folder the
 //! person picks, the running Hexways again when the run begins; nothing
@@ -14,18 +15,19 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::folder_rules::FolderPlaces;
-use super::payload::{PayloadProgram, download_page};
+use super::module_run::is_installed;
+use super::payload::{PayloadProgram, carried_modules, download_page};
 use super::versions::{dotted, flow_over, is_other_build, version_numbers};
 use crate::app::busy_marks::BusyMarks;
 use crate::app::install_folder::{resolved_plan, same_path_text};
 use crate::config::{
-    HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, InstallRecordRead, VersionChange,
+    HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, InstallRecordRead, ModuleProgram, VersionChange,
     default_settings_paths, load_install_record,
 };
 use crate::platform::{
     SIGN_IN_RUN, free_space, program_version, read_run_value, running_hexways, runs_elevated, starts_program,
 };
-use crate::ui::{InstallerFacts, InstallerFlow};
+use crate::ui::{InstallerFacts, InstallerFlow, ModuleOffer};
 
 /// The folders a setup stages files in, inside the install folder.
 pub(super) const INCOMING: &str = ".incoming";
@@ -47,6 +49,9 @@ pub(super) struct SetupFacts {
     /// The programs of the Hexways running now, to open again when a run
     /// stops after they quit.
     pub(super) running_programs: Vec<PathBuf>,
+    /// The modules' programs running now, which quit for the run and are
+    /// not opened again.
+    pub(super) running_modules: Vec<PathBuf>,
     /// The command Start with Windows runs, when it is on.
     pub(super) run_value: Option<String>,
     pub(super) settings_found: bool,
@@ -96,7 +101,7 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupP
         installed,
         folder: folder.display().to_string(),
         folder_default: same_path_text(&folder, &setting.default_folder),
-        start_menu_recorded: hexway.is_some_and(|program| program.shortcut.is_some()),
+        start_menu_recorded: hexway.is_some_and(|program| !program.shortcuts.is_empty()),
         desktop_recorded: hexway.is_some_and(|program| program.desktop.is_some()),
         size: payload.bytes.len() as u64,
         drive: drive_of(&folder),
@@ -104,6 +109,7 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupP
         unfinished,
         run_other,
         download_page: download_page().is_some(),
+        modules: offers(record.as_ref()),
         ..InstallerFacts::default()
     };
     let mut facts = SetupFacts {
@@ -115,6 +121,7 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupP
         places: setting.places.clone(),
         record,
         running_programs: Vec::new(),
+        running_modules: Vec::new(),
         run_value,
         settings_found: settings_found && flow == InstallerFlow::Install,
     };
@@ -123,17 +130,32 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupP
     facts
 }
 
+/// The modules this Setup carries, each installed when `record` lists it.
+fn offers(record: Option<&InstallRecord>) -> Vec<ModuleOffer> {
+    let offer = |(module, program): (&'static ModuleProgram, &'static PayloadProgram)| ModuleOffer {
+        token: module.token,
+        name: module.name,
+        size: program.bytes.len() as u64,
+        installed: is_installed(record, module),
+    };
+    carried_modules().into_iter().map(offer).collect()
+}
+
 /// Read the running Hexways into `facts`: where they run from, whether one
 /// holds the taskbar, what they are busy with. Again when the run begins,
 /// so a Hexway started since the first page counts.
 pub(super) fn read_running(facts: &mut SetupFacts) {
     let running = running_hexways();
-    facts.running_programs = running.iter().filter_map(|hexway| hexway.program()).collect();
+    let programs = |hexway: bool| {
+        running.iter().filter(move |program| program.is_hexway() == hexway).filter_map(|program| program.program())
+    };
+    facts.running_programs = programs(true).collect();
+    facts.running_modules = programs(false).collect();
     let marks = running
         .iter()
         .fold(BusyMarks::default(), |marks, hexway| marks.joined(BusyMarks::from_bits(hexway.busy_marks())));
     let shown = &mut facts.shown;
-    shown.running = !running.is_empty();
+    shown.running = running.iter().any(|program| program.is_hexway());
     shown.holding = marks.holds_taskbar;
     shown.busy = marks.busy();
     shown.bluetooth_guard = marks.bluetooth;
@@ -157,6 +179,7 @@ pub(super) fn damaged(setting: &SetupPlaces) -> SetupFacts {
         places: setting.places.clone(),
         record: None,
         running_programs: Vec::new(),
+        running_modules: Vec::new(),
         run_value: None,
         settings_found: false,
     }

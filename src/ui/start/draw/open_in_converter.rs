@@ -8,8 +8,9 @@
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
+use crate::shortcuts::key_by_id;
 use crate::ui::controls::{draw_keycap, keycap_width};
-use crate::ui::copy::{KEY_CTRL, KEY_ENTER};
+use crate::ui::copy::{combo_parts, layout_legend};
 use crate::ui::start::catalog::ResultLine;
 use crate::ui::start::start_copy::OPEN_IN_CONVERTER;
 use crate::ui::start::{Start, Target};
@@ -31,9 +32,12 @@ pub(super) fn action_width(label_width: f32, keycap_width: f32) -> f32 {
 }
 
 impl Start {
-    /// The text of the action's keycap: "Ctrl+Enter".
-    pub(super) fn open_in_converter_chord(&self) -> String {
-        format!("{}+{}", self.text(KEY_CTRL), self.text(KEY_ENTER))
+    /// The text of the action's keycap, the keys of the shortcut tables'
+    /// entry for it: "Ctrl+Enter".
+    pub(in crate::ui::start) fn open_in_converter_chord(&self) -> String {
+        let keys = key_by_id("start.open_converter").and_then(|entry| entry.keys.first());
+        let parts = keys.map_or_else(Vec::new, |combo| combo_parts(combo, self.catalog, &layout_legend));
+        parts.iter().map(|part| part.text.as_str()).collect::<Vec<_>>().join("+")
     }
 
     /// Whether the selected line is an answer card, which Enter copies.

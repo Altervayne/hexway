@@ -14,8 +14,8 @@ use super::confirm::{ConfirmId, confirm_words};
 use super::footer::language_choices;
 use super::model::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, InstallerFacts, InstallerFlow, InstallerModel,
-    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, NotOpened, ProgressStep, RunFailure, RunProgress,
-    SettingsEnd, TaskbarEnd,
+    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, NotOpened, ProgressStep, RunFailure,
+    RunProgress, SettingsEnd, TaskbarEnd,
 };
 use super::page::{Choices, FooterStart, page_spec};
 use crate::config::BarStyle;
@@ -26,6 +26,8 @@ use crate::ui::controls::ButtonKind;
 
 /// How much longer than the English a translation may run.
 const TRANSLATION_ROOM: f32 = 1.3;
+/// The same on the screen tools page and the update page that opens it.
+const UPDATE_TOOLS_ROOM: f32 = 1.2;
 /// The footer's room between its insets, and the gap the start keeps.
 const FOOTER_ROOM: f32 = 600.0 - 64.0;
 const START_GAP: f32 = 16.0;
@@ -155,7 +157,53 @@ fn every_choice() -> Choices {
         remove_settings: true,
         sheet: true,
         fresh_links: None,
+        modules: 0,
+        tools: false,
     }
+}
+
+/// A first page of `flow` over facts that carry Hexpick, installed.
+fn with_hexpick(flow: InstallerFlow) -> InstallerModel {
+    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: 1_468_006, installed: true };
+    let facts = InstallerFacts { version: "1.1.0".to_owned(), modules: vec![hexpick], ..InstallerFacts::default() };
+    InstallerModel { program: InstallerProgram::Setup, flow, page: InstallerPage::First, facts }
+}
+
+#[test]
+fn the_screen_tools_footers_fit_their_band_and_the_page_draws() {
+    let device = RenderDevice::new().expect("a render device");
+    let measure_context = device.text_core().measure_context();
+    let measure = |text: &str, style| measure_context.measure_text(text, style).width;
+    let switch: f32 = language_choices().iter().map(|(_, name)| measure(name, TextStyle::Body).ceil() + 24.0).sum::<f32>() + 6.0;
+    let mut over = Vec::new();
+    for (catalog, growth) in shipped() {
+        for flow in [InstallerFlow::Install, InstallerFlow::Update] {
+            for tools in [false, true] {
+                let choices = Choices { tools, modules: 0, ..every_choice() };
+                let spec = page_spec(&with_hexpick(flow), choices, catalog);
+                let buttons: f32 = spec
+                    .buttons
+                    .iter()
+                    .map(|shown| {
+                        let style = if shown.kind == ButtonKind::Accent { TextStyle::CaptionStrong } else { TextStyle::Caption };
+                        (measure(&shown.label, style) + 24.0).ceil() + 8.0
+                    })
+                    .sum();
+                // The update page's four controls leave room for a
+                // translation a fifth longer than English, not a third.
+                let width = (switch + START_GAP + buttons) * growth.min(UPDATE_TOOLS_ROOM);
+                if width > FOOTER_ROOM {
+                    over.push(format!("{} {flow:?} tools {tools}: the footer needs {width}", catalog.tag()));
+                }
+                let mut view = InstallerView::new(with_hexpick(flow), catalog, BarStyle::Premium, Duration::from_millis(500));
+                view.choices = choices;
+                device
+                    .draw_pixels(600, 96, |context| view.draw(context, &Palette::CORRIDOR))
+                    .unwrap_or_else(|error| panic!("{} {flow:?}: {error}", catalog.tag()));
+            }
+        }
+    }
+    assert!(over.is_empty(), "{}", over.join("\n"));
 }
 
 #[test]

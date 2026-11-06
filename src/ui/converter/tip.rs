@@ -1,12 +1,15 @@
 //! The converter window's tips: what a unit's line in the picker says (the
-//! unit's own tip, then a line for each flag it carries), and Swap's word
-//! with its keys as chips. The window only says what a tip holds and where
-//! its control sits; the application owns the rest, when it shows, and the
-//! surface it shows on.
+//! unit's own tip, then a line for each flag it carries), Swap's word with
+//! its keys as chips, and what the Colour page's CMYK row is. The window only
+//! says what a tip holds and where its control sits; the application owns the
+//! rest, when it shows, and the surface it shows on.
 
 // -- Crate Imports --
-use super::keys::{KeyCommand, chord_parts};
+use super::colour_model::ColourRow;
+use super::colour_page::CMYK_NOTE;
+use super::keys::{KeyCommand, command_parts};
 use super::picker::PickerLine;
+use super::rail_rows::Tool;
 use super::window::{ConverterState, ConverterTarget};
 use crate::locale::{Catalog, TextKey};
 use crate::render::LogicalRect;
@@ -24,6 +27,8 @@ const BRAND: TextKey = TextKey::new("converter.flag_brand");
 pub enum ConverterTipOwner {
     Swap,
     Unit(usize),
+    /// The Colour page's CMYK row.
+    Cmyk,
 }
 
 /// A tip: its owner, the lines it says, the keys it shows as chips and the
@@ -54,10 +59,13 @@ impl ConverterState {
     /// carries one.
     pub(in crate::ui) fn tip_at(&self, target: ConverterTarget, anchor: LogicalRect, catalog: &Catalog) -> Option<ConverterTip> {
         let (owner, words, chord) = match target {
-            ConverterTarget::Swap => (ConverterTipOwner::Swap, vec![catalog.text(SWAP).to_owned()], chord_parts(KeyCommand::Swap, catalog)),
+            ConverterTarget::Swap => (ConverterTipOwner::Swap, vec![catalog.text(SWAP).to_owned()], command_parts(KeyCommand::Swap, catalog)),
             ConverterTarget::Picker(unit) => {
                 let place = self.picker.as_ref()?.lines().iter().position(|line| *line == PickerLine::Unit(unit))?;
                 (ConverterTipOwner::Unit(place), unit_words(unit, catalog), Vec::new())
+            }
+            ConverterTarget::Row(at) if self.tools.shown() == Some(Tool::Colour) && ColourRow::ALL.get(at) == Some(&ColourRow::Cmyk) => {
+                (ConverterTipOwner::Cmyk, vec![catalog.text(CMYK_NOTE).to_owned()], Vec::new())
             }
             _ => return None,
         };

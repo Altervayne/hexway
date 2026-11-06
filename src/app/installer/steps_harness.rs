@@ -5,7 +5,7 @@
 // -- Crate Imports --
 use super::link_plan::link_plan;
 use super::sign_in::SignIn;
-use super::steps::{Answer, InstallJob, LinksWritten, QuitAnswer, SetupHands, StageFailure, SwapFailure};
+use super::steps::{Answer, InstallJob, LinksWritten, QuitAnswer, Running, SetupHands, StageFailure, SwapFailure};
 use crate::config::VersionChange;
 use crate::ui::{FinishProblem, FolderRefusal, InstallerFlow, LinkMissing, LinksMissing, ProgressStep, RunFailure};
 
@@ -30,6 +30,8 @@ pub(super) struct Recorder {
     pub(super) apps_entry_fails: bool,
     /// A Hexway started after the first page.
     pub(super) late_hexway: bool,
+    /// A module's program is open as the run begins.
+    pub(super) module_open: bool,
 }
 
 impl Recorder {
@@ -81,8 +83,12 @@ impl SetupHands for Recorder {
     fn unstage(&mut self) {
         self.note("unstage");
     }
-    fn finds_running(&mut self) -> bool {
-        self.late_hexway
+    fn finds_running(&mut self) -> Running {
+        match (self.late_hexway, self.module_open) {
+            (true, _) => Running::Hexway,
+            (false, true) => Running::Modules,
+            (false, false) => Running::Nothing,
+        }
     }
     fn quit_hexways(&mut self, end: bool) -> QuitAnswer {
         self.note(if end { "end" } else { "quit" });

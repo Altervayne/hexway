@@ -23,7 +23,7 @@ mod surfaces;
 mod theme_tests;
 
 pub use color_math::{Hsl, Rgb8, contrast_ratio};
-pub use colour_formats::{ColourFormat, OPAQUE};
+pub use colour_formats::{Colour, ColourFormat, OPAQUE};
 pub use colour_parse::parse_colour;
 pub use derive::{AccentChoice, ThemeChoice};
 #[cfg(test)]

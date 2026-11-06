@@ -178,3 +178,15 @@ fn a_hexway_started_after_the_first_page_quits_and_opens_again() {
     assert_eq!(run_install(&mut stopped, &fresh()), RunEnd::Failed(RunFailure::Other));
     assert!(stopped.had("reopen old"), "a Hexway that quit opens again");
 }
+
+#[test]
+fn an_open_module_program_quits_before_the_swap_and_never_opens_hexway_after() {
+    let mut hands = Recorder { module_open: true, ..Recorder::default() };
+    let end = run_install(&mut hands, &fresh());
+    assert_eq!(end, RunEnd::Finished(FinishCase { settings_found: true, ..FinishCase::default() }));
+    assert!(hands.before("stage", "quit") && hands.before("quit", "swap"));
+    assert!(!hands.had("start new"), "no Hexway ran, so none opens");
+    let mut stopped = Recorder { module_open: true, swaps: vec![Err(SwapFailure::Other)], ..Recorder::default() };
+    assert_eq!(run_install(&mut stopped, &fresh()), RunEnd::Failed(RunFailure::Other));
+    assert!(!stopped.had("reopen old"), "a module's program is not opened again");
+}

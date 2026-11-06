@@ -3,24 +3,26 @@
 //! taskbar is back: a Hexway that will not quit, or one that still holds the
 //! taskbar, stops it there. Then the kept takeover is cleared, so a stop
 //! further on still leaves it off; the sign-in start goes when it names this
-//! copy; the program files, the shortcuts that still name this install, the
-//! data folders when the person asked for that, the record, and the Installed
-//! apps entry last, when it names this install, so an uninstall that stops
-//! can always be run again from Installed apps. Every step succeeds on what
-//! is already gone. A data folder the Recycle Bin refuses stays, named, and
-//! the rest goes on.
+//! copy; the program files, modules' included, the shortcuts that still name
+//! this install, the data folders when the person asked for that (Hexway's,
+//! then each module's, whose settings Hexway writes too), the record, and
+//! the Installed apps entry last, when it names this install, so an
+//! uninstall that stops can always be run again from Installed apps. Every
+//! step succeeds on what is already gone. A data folder the Recycle Bin
+//! refuses stays, named, and the rest goes on.
 
 // -- Std Imports --
 use std::path::PathBuf;
 
 // -- Crate Imports --
 use crate::app::takeover::Settled;
+use crate::config::MODULE_PROGRAMS;
 
 /// What happens to the person's settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UninstallChoice {
     KeepSettings,
-    /// Both data folders go to the Recycle Bin, whole.
+    /// Hexway's and each module's data folders go to the Recycle Bin, whole.
     RemoveSettings,
 }
 
@@ -142,12 +144,15 @@ pub(super) enum SignInStart {
     Another(String),
 }
 
-/// One of Hexway's two data folders.
+/// Where a product's data folder is: under `%LOCALAPPDATA%` or `%APPDATA%`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DataFolder {
     Local,
     Roaming,
 }
+
+/// Hexway's own folder name in both places.
+pub(super) const HEXWAY_DATA_FOLDER: &str = "Hexway";
 
 /// What each step asks of Windows and the disk.
 pub(super) trait UninstallHands {
@@ -166,8 +171,9 @@ pub(super) trait UninstallHands {
     fn remove_staged_copies(&mut self, names: &[String]) -> Result<Vec<PathBuf>, String>;
     /// Remove the shortcut `name` in `place` when it names this install.
     fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String>;
-    /// Send the folder to the Recycle Bin; its path when it stays.
-    fn recycle(&mut self, folder: DataFolder) -> Result<(), PathBuf>;
+    /// Send `product`'s folder in `place` to the Recycle Bin; its path when
+    /// it stays.
+    fn recycle(&mut self, place: DataFolder, product: &str) -> Result<(), PathBuf>;
     fn remove_record(&mut self) -> Result<(), String>;
     fn remove_apps_entry(&mut self) -> Result<(), String>;
     fn move_own_program_aside(&mut self);
@@ -215,10 +221,11 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
         return report.failed(UninstallStep::Shortcut, reason);
     }
     if choice == UninstallChoice::RemoveSettings {
-        let refused: Vec<PathBuf> = [DataFolder::Local, DataFolder::Roaming]
-            .into_iter()
-            .filter_map(|folder| hands.recycle(folder).err())
-            .collect();
+        // Hexway's two folders, then each module's, which Hexway writes too.
+        let products = std::iter::once(HEXWAY_DATA_FOLDER).chain(MODULE_PROGRAMS.iter().map(|module| module.data_folder));
+        let places = |product| [DataFolder::Local, DataFolder::Roaming].map(|place| (place, product));
+        let refused: Vec<PathBuf> =
+            products.flat_map(places).filter_map(|(place, product)| hands.recycle(place, product).err()).collect();
         report.settings = if refused.is_empty() { SettingsLeft::Recycled } else { SettingsLeft::NotRecycled(refused) };
     }
     if let Err(reason) = hands.remove_record() {

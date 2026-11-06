@@ -27,7 +27,8 @@ pub use apps_locations::{apps_entry_location, apps_entry_uninstall_command, inst
 pub use elevation::runs_elevated;
 pub use free_space::free_space;
 pub use known_folders::{
-    KnownPlace, data_folders, default_install_folder, desktop_folder, known_place, start_menu_programs_folder,
+    KnownPlace, data_folders, data_folders_of, default_install_folder, desktop_folder, known_place,
+    start_menu_programs_folder,
 };
 pub(in crate::platform) use known_folders::known_folder_with;
 pub use private_folder::{create_private_folder, is_private_folder};
@@ -35,5 +36,7 @@ pub use process_end::wait_for_process_end;
 pub use program_version::{ProgramStrings, program_strings, program_version};
 pub use recycle_bin::{Recycling, recycle_folder};
 pub use setup_lock::SetupLock;
-pub use shortcut::{shortcut_target, write_shortcut};
+pub use shortcut::{ShortcutFailed, shortcut_target, write_program_shortcut};
+#[cfg(test)]
+pub use shortcut::write_shortcut;
 pub use start_program::{StartRefused, start_program, start_program_with};

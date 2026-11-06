@@ -1,7 +1,8 @@
 //! The converter copies what Start copies: for each query, Start's answer
 //! card hands its conversion to the window (Ctrl+Enter) and copies its result
 //! (Enter), and the window opened on that hand-over copies the same text, in
-//! English and in French.
+//! English and in French; so do the Colour and Number bases pages, by the
+//! code of the row that matches Start's.
 
 // -- Std Imports --
 use std::rc::Rc;
@@ -9,6 +10,7 @@ use std::rc::Rc;
 // -- Crate Imports --
 use super::memory::ConverterMemory;
 use super::model::ConverterModel;
+use super::window::ConverterState;
 use crate::calendar::{FixedOffset, RegionalFormat, ZoneProvider, ZoneRules};
 use crate::config::{BarStyle, PanelSide, StartLayout};
 use crate::locale::Catalog;
@@ -130,6 +132,22 @@ fn an_answer_stating_no_density_reads_pixels_at_the_default_one_again() {
         assert_eq!(model.copy_text(english).as_deref(), Some(start_copy.as_str()), "{query}");
     }
     assert_eq!(model.copy_text(english).as_deref(), Some("gas mark 1/4"));
+}
+
+#[test]
+fn the_colour_and_bases_pages_copy_the_codes_start_copies_in_both_languages() {
+    for (tag, colours, bases) in [
+        ("en", [("rgb(242, 140, 40)", 0), ("#F28C28", 1), ("#F28C2880", 1), ("hsl(30, 89%, 55%)", 0)], [("255 in hex", 3), ("ff hex to bin", 0), ("0b1010 in dec", 2), ("17 dec to oct", 1)]),
+        ("fr", [("rgb(242, 140, 40)", 0), ("#F28C28", 1), ("#F28C2880", 1), ("hsl(30, 89%, 55%)", 0)], [("255 en hex", 3), ("ff hex en bin", 0), ("0b1010 en dec", 2), ("17 dec en oct", 1)]),
+    ] {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        let mut state = ConverterState::new(ConverterModel::opened(ConverterMemory::default(), catalog).expect("a model"));
+        for (query, row) in colours.into_iter().chain(bases) {
+            let (prefill, start_copy) = answered(query, catalog);
+            assert!(state.apply_prefill(&prefill, catalog), "{tag} {query}");
+            assert_eq!(state.row_code(row).as_deref(), Some(start_copy.as_str()), "{tag} {query}");
+        }
+    }
 }
 
 #[test]

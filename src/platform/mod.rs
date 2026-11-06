@@ -49,6 +49,7 @@ mod launch;
 mod local_time;
 mod media;
 mod message_loop;
+mod module_hand_off;
 mod metrics;
 mod monitor;
 mod motion_settings;
@@ -182,16 +183,20 @@ pub use picture_rules::{PictureFit, PictureRefusal};
 pub use presentation::{exclusive_fullscreen_now, presenting_now};
 pub use print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press};
 pub use print_screen_watch::PrintScreenWatch;
-pub use program_identity::{HEXWAY, set_program_identity};
+pub use module_hand_off::{ModuleVerb, hand_off_to_hexway, take_module_verbs};
+pub use program_identity::{HEXPICK, HEXWAY, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{
-    APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramStrings, Recycling, SetupLock, StartRefused, apps_entry_location,
+    APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramStrings, Recycling, SetupLock, ShortcutFailed, StartRefused,
+    apps_entry_location,
     apps_entry_uninstall_command,
-    create_private_folder, data_folders, is_private_folder, default_install_folder, desktop_folder, free_space,
+    create_private_folder, data_folders, data_folders_of, is_private_folder, default_install_folder, desktop_folder, free_space,
     installed_program_locations, known_place, program_strings, program_version, recycle_folder, remove_apps_entry,
     restore_apps_entry, runs_elevated, shortcut_target, snapshot_apps_entry, start_menu_programs_folder,
-    start_program, start_program_with, wait_for_process_end, write_apps_entry, write_shortcut,
+    start_program, start_program_with, wait_for_process_end, write_apps_entry, write_program_shortcut,
 };
+#[cfg(test)]
+pub use install::write_shortcut;
 pub use installer_window::{InstallerWindow, bring_installer_forward, create_installer_window};
 pub use quit_for_setup::{running_hexways, wait_for_exit};
 pub use recording::{

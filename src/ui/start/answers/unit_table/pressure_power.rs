@@ -8,18 +8,18 @@ use crate::locale::TextKey;
 use super::{noted, unit, APPROXIMATE, CONVENTION, HISTORICAL, LEGACY, Unit};
 use super::kinds::Category::{Angle, Force, Power, Pressure};
 use super::kinds::Conv::{Linear};
-use super::kinds::Group::{Cgs, Customary, Heat, Historical, Horsepower, Medical, Military, Planck, Si, Ungrouped, Weather};
+use super::kinds::Group::{Cgs, Common, Customary, Heat, Historical, Horsepower, Medical, Military, Planck, Si, Weather};
 
 /// The pressure units.
 pub(super) const PRESSURE: &[Unit] = &[
-    unit(Pressure, Ungrouped, Linear(1.0), LEGACY, TextKey::new("unit.pa"), TextKey::new("unit.name.pa"), TextKey::new("unit.plural.pa")),
-    unit(Pressure, Ungrouped, Linear(100.0), LEGACY, TextKey::new("unit.hpa"), TextKey::new("unit.name.hpa"), TextKey::new("unit.plural.hpa")),
-    unit(Pressure, Ungrouped, Linear(1000.0), LEGACY, TextKey::new("unit.kpa"), TextKey::new("unit.name.kpa"), TextKey::new("unit.plural.kpa")),
-    unit(Pressure, Ungrouped, Linear(1e5), LEGACY, TextKey::new("unit.bar"), TextKey::new("unit.name.bar"), TextKey::new("unit.plural.bar")),
-    unit(Pressure, Ungrouped, Linear(100.0), LEGACY, TextKey::new("unit.mbar"), TextKey::new("unit.name.mbar"), TextKey::new("unit.plural.mbar")),
-    unit(Pressure, Ungrouped, Linear(101_325.0), LEGACY, TextKey::new("unit.atm"), TextKey::new("unit.name.atm"), TextKey::new("unit.plural.atm")),
-    unit(Pressure, Ungrouped, Linear(6894.757293168), LEGACY, TextKey::new("unit.psi"), TextKey::new("unit.name.psi"), TextKey::new("unit.plural.psi")),
-    unit(Pressure, Ungrouped, Linear(133.322387415), LEGACY, TextKey::new("unit.mmhg"), TextKey::new("unit.name.mmhg"), TextKey::new("unit.plural.mmhg")),
+    unit(Pressure, Si, Linear(1.0), LEGACY, TextKey::new("unit.pa"), TextKey::new("unit.name.pa"), TextKey::new("unit.plural.pa")),
+    unit(Pressure, Si, Linear(100.0), LEGACY, TextKey::new("unit.hpa"), TextKey::new("unit.name.hpa"), TextKey::new("unit.plural.hpa")),
+    unit(Pressure, Si, Linear(1000.0), LEGACY, TextKey::new("unit.kpa"), TextKey::new("unit.name.kpa"), TextKey::new("unit.plural.kpa")),
+    unit(Pressure, Si, Linear(1e5), LEGACY, TextKey::new("unit.bar"), TextKey::new("unit.name.bar"), TextKey::new("unit.plural.bar")),
+    unit(Pressure, Si, Linear(100.0), LEGACY, TextKey::new("unit.mbar"), TextKey::new("unit.name.mbar"), TextKey::new("unit.plural.mbar")),
+    unit(Pressure, Customary, Linear(101_325.0), LEGACY, TextKey::new("unit.atm"), TextKey::new("unit.name.atm"), TextKey::new("unit.plural.atm")),
+    unit(Pressure, Customary, Linear(6894.757293168), LEGACY, TextKey::new("unit.psi"), TextKey::new("unit.name.psi"), TextKey::new("unit.plural.psi")),
+    unit(Pressure, Medical, Linear(133.322387415), LEGACY, TextKey::new("unit.mmhg"), TextKey::new("unit.name.mmhg"), TextKey::new("unit.plural.mmhg")),
     unit(Pressure, Si, Linear(1e6), 0, TextKey::new("unit.mpa"), TextKey::new("unit.name.mpa"), TextKey::new("unit.plural.mpa")),
     unit(Pressure, Customary, Linear(6_894_757.293168), 0, TextKey::new("unit.ksi"), TextKey::new("unit.name.ksi"), TextKey::new("unit.plural.ksi")),
     noted(Pressure, Medical, Linear(101_325.0 / 760.0), 0, TextKey::new("unit.torr"), TextKey::new("unit.name.torr"), TextKey::new("unit.plural.torr"), TextKey::new("unit.tip.torr")),
@@ -31,13 +31,13 @@ pub(super) const PRESSURE: &[Unit] = &[
 
 /// The angle units.
 pub(super) const ANGLE: &[Unit] = &[
-    unit(Angle, Ungrouped, Linear(1.0), LEGACY, TextKey::new("unit.deg"), TextKey::new("unit.name.deg"), TextKey::new("unit.plural.deg")),
-    unit(Angle, Ungrouped, Linear(180.0 / std::f64::consts::PI), LEGACY, TextKey::new("unit.rad"), TextKey::new("unit.name.rad"), TextKey::new("unit.plural.rad")),
-    unit(Angle, Ungrouped, Linear(0.9), LEGACY, TextKey::new("unit.gon"), TextKey::new("unit.name.gon"), TextKey::new("unit.plural.gon")),
-    unit(Angle, Ungrouped, Linear(360.0), LEGACY, TextKey::new("unit.turn"), TextKey::new("unit.name.turn"), TextKey::new("unit.plural.turn")),
-    unit(Angle, Ungrouped, Linear(1.0 / 60.0), LEGACY, TextKey::new("unit.arcmin"), TextKey::new("unit.name.arcmin"), TextKey::new("unit.plural.arcmin")),
-    unit(Angle, Ungrouped, Linear(1.0 / 3600.0), LEGACY, TextKey::new("unit.arcsec"), TextKey::new("unit.name.arcsec"), TextKey::new("unit.plural.arcsec")),
-    unit(Angle, Si, Linear(180.0 / std::f64::consts::PI / 1000.0), 0, TextKey::new("unit.mrad"), TextKey::new("unit.name.mrad"), TextKey::new("unit.plural.mrad")),
+    unit(Angle, Common, Linear(1.0), LEGACY, TextKey::new("unit.deg"), TextKey::new("unit.name.deg"), TextKey::new("unit.plural.deg")),
+    unit(Angle, Common, Linear(180.0 / std::f64::consts::PI), LEGACY, TextKey::new("unit.rad"), TextKey::new("unit.name.rad"), TextKey::new("unit.plural.rad")),
+    unit(Angle, Common, Linear(0.9), LEGACY, TextKey::new("unit.gon"), TextKey::new("unit.name.gon"), TextKey::new("unit.plural.gon")),
+    unit(Angle, Common, Linear(360.0), LEGACY, TextKey::new("unit.turn"), TextKey::new("unit.name.turn"), TextKey::new("unit.plural.turn")),
+    unit(Angle, Common, Linear(1.0 / 60.0), LEGACY, TextKey::new("unit.arcmin"), TextKey::new("unit.name.arcmin"), TextKey::new("unit.plural.arcmin")),
+    unit(Angle, Common, Linear(1.0 / 3600.0), LEGACY, TextKey::new("unit.arcsec"), TextKey::new("unit.name.arcsec"), TextKey::new("unit.plural.arcsec")),
+    unit(Angle, Common, Linear(180.0 / std::f64::consts::PI / 1000.0), 0, TextKey::new("unit.mrad"), TextKey::new("unit.name.mrad"), TextKey::new("unit.plural.mrad")),
     noted(Angle, Military, Linear(360.0 / 6400.0), CONVENTION, TextKey::new("unit.mil_nato"), TextKey::new("unit.name.mil_nato"), TextKey::new("unit.plural.mil_nato"), TextKey::new("unit.tip.mil_nato")),
 ];
 

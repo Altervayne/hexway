@@ -81,6 +81,8 @@ pub struct FolderRefused {
     pub shown: bool,
 }
 
+pub use super::tools_page::ModuleOffer;
+
 /// What the pages say, found before the first one shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InstallerFacts {
@@ -134,6 +136,9 @@ pub struct InstallerFacts {
     pub bluetooth_guard: bool,
     /// A download page to open exists.
     pub download_page: bool,
+    /// The modules Setup carries, in the order the screen tools page shows
+    /// them; none hides the page.
+    pub modules: Vec<ModuleOffer>,
 }
 
 /// A step the progress line can name.

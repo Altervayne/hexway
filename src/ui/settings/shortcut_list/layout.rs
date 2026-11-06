@@ -161,6 +161,7 @@ fn lay_out_shortcuts(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y:
 fn sub_label(group: ListGroup) -> Option<crate::locale::TextKey> {
     match group {
         ListGroup::Start => Some(copy::WHILE_START_IS_OPEN),
+        ListGroup::Converter => Some(copy::WHILE_THE_CONVERTER_IS_OPEN),
         ListGroup::Hexspan | ListGroup::Hexpick | ListGroup::Hexsnap => Some(copy::WHILE_THE_TOOL_IS_OPEN),
         _ => None,
     }

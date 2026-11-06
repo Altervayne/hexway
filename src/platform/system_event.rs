@@ -109,6 +109,9 @@ pub enum SystemEvent {
     /// The key that holds Windows' Print Screen option changed: a worker's
     /// signal. The option is read again.
     PrintScreenOptionChanged,
+    /// A module's own program handed Hexway a verb: what it asks waits in
+    /// the verb queue (`take_module_verbs`).
+    ModuleOpenRequested,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,
@@ -116,7 +119,7 @@ pub enum SystemEvent {
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 33] = [
+    const ALL: [SystemEvent; 34] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -149,6 +152,7 @@ impl SystemEvent {
         SystemEvent::WinKeyHookGone,
         SystemEvent::BarActivatedUnasked,
         SystemEvent::PrintScreenOptionChanged,
+        SystemEvent::ModuleOpenRequested,
         SystemEvent::QuitForSetup,
     ];
 
@@ -186,7 +190,8 @@ impl SystemEvent {
             SystemEvent::WinKeyHookGone => 1 << 29,
             SystemEvent::BarActivatedUnasked => 1 << 30,
             SystemEvent::PrintScreenOptionChanged => 1 << 31,
-            SystemEvent::QuitForSetup => 1 << 32,
+            SystemEvent::ModuleOpenRequested => 1 << 32,
+            SystemEvent::QuitForSetup => 1 << 33,
         }
     }
 

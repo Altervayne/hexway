@@ -47,7 +47,7 @@ impl UninstallHands for ScratchHands {
     fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String> {
         self.0.remove_shortcut(place, name)
     }
-    fn recycle(&mut self, _folder: DataFolder) -> Result<(), PathBuf> {
+    fn recycle(&mut self, _folder: DataFolder, _product: &str) -> Result<(), PathBuf> {
         Ok(())
     }
     fn remove_record(&mut self) -> Result<(), String> {

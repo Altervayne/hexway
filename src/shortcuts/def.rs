@@ -20,7 +20,8 @@ pub(crate) struct ShortcutDef {
     /// for a rebindable one, whose chord is its setting.
     pub(crate) keys: &'static [Combo],
     pub(crate) binding: Binding,
-    /// Where a tool's hint list shows it; `None` when it is not shown.
+    /// Where a tool's or a window's hint list shows it; `None` when it is
+    /// not shown.
     pub(crate) hint: Option<Hint>,
 }
 
@@ -54,6 +55,8 @@ pub(crate) enum Surface {
     Settings,
     /// The routine and hive editor window.
     Editor,
+    /// The converter window.
+    Converter,
 }
 
 /// Which screen tool hears a tool key. `Both` is Hexpick's module's two,
@@ -146,6 +149,7 @@ impl Mods {
     pub(crate) const ALT: Mods = Mods { control: false, alt: true, shift: false };
     pub(crate) const SHIFT: Mods = Mods { control: false, alt: false, shift: true };
     pub(crate) const ALT_SHIFT: Mods = Mods { control: false, alt: true, shift: true };
+    pub(crate) const CONTROL_SHIFT: Mods = Mods { control: true, alt: false, shift: true };
 }
 
 /// A key a fixed shortcut or a switch names.

@@ -5,7 +5,7 @@
 //! behind no longer shows where the page is.
 
 // -- Crate Imports --
-use super::rail_rows::listed_categories;
+use super::rail_rows::{RailRow, listed_places};
 use super::rail_search::Hit;
 use super::window::ConverterState;
 use crate::locale::Catalog;
@@ -17,28 +17,39 @@ impl ConverterState {
     pub(in crate::ui) fn select_category(&mut self, category: CategoryRef, catalog: &Catalog) -> bool {
         self.rail.reveal();
         self.picker = None;
-        self.model.select_category(category, catalog)
+        let left_tool = self.tools.leave();
+        self.model.select_category(category, catalog) || left_tool
     }
 
-    /// Step the kind shown by `step` places down the rail, stopping at its
+    /// Show the page of the rail's row `place`. Reports whether the page
+    /// changed.
+    fn select_place(&mut self, place: RailRow, catalog: &Catalog) -> bool {
+        match place {
+            RailRow::Category(category) => self.select_category(category, catalog),
+            RailRow::Tool(tool) => self.select_tool(tool),
+            RailRow::Header(_) => false,
+        }
+    }
+
+    /// Step the page shown by `step` places down the rail, stopping at its
     /// ends. Reports whether anything changed.
     pub(in crate::ui) fn step_category(&mut self, step: isize, catalog: &Catalog) -> bool {
         let ended = self.clear_search();
-        let kinds = listed_categories();
-        let Some(at) = kinds.iter().position(|kind| *kind == self.model.category()) else {
+        let places = listed_places();
+        let Some(at) = places.iter().position(|place| *place == self.place()) else {
             return ended;
         };
-        let next = at.saturating_add_signed(step).min(kinds.len() - 1);
-        self.select_category(kinds[next], catalog) || ended
+        let next = at.saturating_add_signed(step).min(places.len() - 1);
+        self.select_place(places[next], catalog) || ended
     }
 
-    /// Show the rail's first kind, or its last. Reports whether anything
+    /// Show the rail's first page, or its last. Reports whether anything
     /// changed.
     pub(in crate::ui) fn go_to_end_category(&mut self, last: bool, catalog: &Catalog) -> bool {
         let ended = self.clear_search();
-        let kinds = listed_categories();
-        let end = if last { kinds.last() } else { kinds.first() };
-        end.is_some_and(|kind| self.select_category(*kind, catalog)) || ended
+        let places = listed_places();
+        let end = if last { places.last() } else { places.first() };
+        end.is_some_and(|place| self.select_place(*place, catalog)) || ended
     }
 
     /// Edit the search text with `apply`. A change of text finds again and
@@ -92,8 +103,12 @@ impl ConverterState {
         self.rail.reveal();
         self.picker = None;
         match hit {
-            Hit::Category(category) => self.model.select_category(category, catalog),
-            Hit::Unit(unit) => self.model.select_unit(unit, catalog),
+            Hit::Category(category) => self.select_category(category, catalog),
+            Hit::Tool(tool) => self.select_tool(tool),
+            Hit::Unit(unit) => {
+                let left_tool = self.tools.leave();
+                self.model.select_unit(unit, catalog) || left_tool
+            }
         }
     }
 }

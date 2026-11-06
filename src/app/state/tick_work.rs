@@ -155,6 +155,7 @@ impl AppState {
             SystemEvent::WinKeyHookBack => self.on_win_key_hook_back(),
             SystemEvent::WinKeyHookGone => self.on_win_key_hook_gone(),
             SystemEvent::PrintScreenOptionChanged => self.sync_print_screen_key(),
+            SystemEvent::ModuleOpenRequested => self.on_module_verbs(),
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }

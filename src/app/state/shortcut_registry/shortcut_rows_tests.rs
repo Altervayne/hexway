@@ -167,6 +167,19 @@ fn a_fixed_key_behind_a_chord_a_shortcut_holds_is_shadowed() {
 }
 
 #[test]
+fn the_converters_swap_key_is_shadowed_by_a_global_chord_on_it_and_by_nothing_else() {
+    let chord = HotkeyChord { control: true, alt: false, shift: true, key: HotkeyKey::Letter(b'S') };
+    let mut shadowing = sources();
+    shadowing.quiet = set(chord);
+    let all = lines(&shadowing, &RefusalBook::default(), false);
+    let shadowed = LineState::Shadowed { by: holder(HotkeyTarget::Quiet, None), chord };
+    assert_eq!(table(&all, "converter.swap", ListGroup::Converter).state, shadowed);
+    assert_eq!(table(&all, "converter.copy", ListGroup::Converter).state, LineState::Working);
+    let unheld = lines(&sources(), &RefusalBook::default(), false);
+    assert_eq!(table(&unheld, "converter.swap", ListGroup::Converter).state, LineState::Working);
+}
+
+#[test]
 fn every_shortcut_is_listed_once_in_the_group_of_its_owner() {
     let mut full = sources();
     full.hives = vec![("work", HotkeySetting::Off)];
@@ -203,9 +216,12 @@ fn every_shortcut_is_listed_once_in_the_group_of_its_owner() {
         table(&all, def.id, ListGroup::Hexspan);
         table(&all, def.id, ListGroup::Hexpick);
     }
+    let converter = all.iter().filter(|line| line.group == ListGroup::Converter).count();
+    assert_eq!(converter, 5, "the converter's group lists close, copy, swap, category and search");
     for def in &SURFACE_KEYS {
         let wanted = match def.scope {
             Scope::Surface(Surface::Start) => ListGroup::Start,
+            Scope::Surface(Surface::Converter) => ListGroup::Converter,
             _ => ListGroup::Windows,
         };
         table(&all, def.id, wanted);

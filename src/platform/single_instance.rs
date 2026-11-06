@@ -23,6 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, PCWSTR};
 
 // -- Crate Imports --
+use super::module_hand_off::{advertise_modules, withdraw_modules};
 use super::program_identity::{ProgramIdentity, program_identity};
 use super::window::WindowHandle;
 use super::window_class::HEXWAY_WINDOW_CLASS_NAME;
@@ -151,7 +152,7 @@ pub(super) fn other_hosts(own_host: HWND) -> Vec<(HWND, u32)> {
         .collect()
 }
 
-fn phase_of(identity: &ProgramIdentity, host: HWND) -> OtherPhase {
+pub(super) fn phase_of(identity: &ProgramIdentity, host: HWND) -> OtherPhase {
     let started = HSTRING::from(identity.started_mark);
     // SAFETY: reads a property of another window; never sends to it.
     let mark = unsafe { GetPropW(host, PCWSTR(started.as_ptr())) };
@@ -196,6 +197,8 @@ pub fn finish_starting(own_host: WindowHandle) -> bool {
 }
 
 fn mark_started(identity: &ProgramIdentity, host: HWND) {
+    // What it hosts is there before the mark that says it can be handed it.
+    advertise_modules(identity, host);
     let started = HSTRING::from(identity.started_mark);
     // SAFETY: a property on this thread's own window, removed as it goes.
     unsafe {
@@ -215,6 +218,7 @@ fn remove_marks(identity: &ProgramIdentity, window: HWND) {
         let _ = RemovePropW(window, PCWSTR(started.as_ptr()));
         let _ = RemovePropW(window, PCWSTR(busy.as_ptr()));
     }
+    withdraw_modules(window);
 }
 
 /// Put `marks` on this Hexway's own `host`, or take them off when there
@@ -231,9 +235,10 @@ pub(super) fn set_busy_mark(host: HWND, marks: u32) {
     }
 }
 
-/// The marks another Hexway's `host` carries; none when it carries none.
-pub(super) fn busy_mark(host: HWND) -> u32 {
-    let busy = HSTRING::from(program_identity().busy_mark);
+/// The marks another program's `host`, of `identity`, carries; none when it
+/// carries none.
+pub(super) fn busy_mark(identity: &ProgramIdentity, host: HWND) -> u32 {
+    let busy = HSTRING::from(identity.busy_mark);
     // SAFETY: reads a property of another window; never sends to it.
     unsafe { GetPropW(host, PCWSTR(busy.as_ptr())) }.0 as usize as u32
 }
@@ -301,6 +306,23 @@ mod tests {
         remove_marks(&HEXPICK, hexpick);
         remove_marks(&HEXWAY, hexway);
         assert_eq!(phase_of(&HEXPICK, hexpick), OtherPhase::Starting);
+    }
+
+    #[test]
+    fn of_two_hexpicks_one_stays_by_hexpick_s_own_marks() {
+        let first = host_window_of(&HEXPICK).expect("a Hexpick host");
+        let second = host_window_of(&HEXPICK).expect("another Hexpick host");
+        let (first, second) = (first.handle().hwnd(), second.handle().hwnd());
+        let found: Vec<_> = hosts_of(&HEXPICK).into_iter().map(|(host, _)| host).collect();
+        assert!(found.contains(&first) && found.contains(&second), "each finds the other");
+        // The first has started, as its own mark says: a later Hexpick ends.
+        mark_started(&HEXPICK, first);
+        let phase = phase_of(&HEXPICK, first);
+        assert_eq!(phase, OtherPhase::Started);
+        assert_eq!(meet_at_launch(9, 5, phase), Meeting::EndSelf, "the later launch hands over");
+        assert_eq!(phase_of(&HEXPICK, second), OtherPhase::Starting);
+        assert_eq!(meet_at_launch(5, 9, phase_of(&HEXPICK, second)), Meeting::Stay, "the started one stays");
+        remove_marks(&HEXPICK, first);
     }
 
     #[test]

@@ -8,16 +8,16 @@ use crate::locale::TextKey;
 use super::{noted, unit, APPROXIMATE, CONVENTION, HISTORICAL, LEGACY, Unit};
 use super::kinds::Category::{Frequency, FuelEconomy, Speed, Time};
 use super::kinds::Conv::{Inverse, Linear};
-use super::kinds::Group::{Astronomy, Calendar, Customary, Fun, Metric, Physics, Planck, Rotation, Si, Ungrouped};
+use super::kinds::Group::{Astronomy, Calendar, Common, Customary, Fun, Imperial, Metric, Physics, Planck, Rotation, Si};
 
 /// The speed units.
 pub(super) const SPEED: &[Unit] = &[
-    unit(Speed, Ungrouped, Linear(1.0), LEGACY, TextKey::new("unit.mps"), TextKey::new("unit.name.mps"), TextKey::new("unit.plural.mps")),
-    unit(Speed, Ungrouped, Linear(1.0 / 3.6), LEGACY, TextKey::new("unit.kmh"), TextKey::new("unit.name.kmh"), TextKey::new("unit.plural.kmh")),
-    unit(Speed, Ungrouped, Linear(0.44704), LEGACY, TextKey::new("unit.mph"), TextKey::new("unit.name.mph"), TextKey::new("unit.plural.mph")),
-    unit(Speed, Ungrouped, Linear(1852.0 / 3600.0), LEGACY, TextKey::new("unit.kn"), TextKey::new("unit.name.kn"), TextKey::new("unit.plural.kn")),
-    unit(Speed, Ungrouped, Linear(0.3048), LEGACY, TextKey::new("unit.fps"), TextKey::new("unit.name.fps"), TextKey::new("unit.plural.fps")),
-    unit(Speed, Si, Linear(1000.0), 0, TextKey::new("unit.kms"), TextKey::new("unit.name.kms"), TextKey::new("unit.plural.kms")),
+    unit(Speed, Metric, Linear(1.0), LEGACY, TextKey::new("unit.mps"), TextKey::new("unit.name.mps"), TextKey::new("unit.plural.mps")),
+    unit(Speed, Metric, Linear(1.0 / 3.6), LEGACY, TextKey::new("unit.kmh"), TextKey::new("unit.name.kmh"), TextKey::new("unit.plural.kmh")),
+    unit(Speed, Imperial, Linear(0.44704), LEGACY, TextKey::new("unit.mph"), TextKey::new("unit.name.mph"), TextKey::new("unit.plural.mph")),
+    unit(Speed, Imperial, Linear(1852.0 / 3600.0), LEGACY, TextKey::new("unit.kn"), TextKey::new("unit.name.kn"), TextKey::new("unit.plural.kn")),
+    unit(Speed, Imperial, Linear(0.3048), LEGACY, TextKey::new("unit.fps"), TextKey::new("unit.name.fps"), TextKey::new("unit.plural.fps")),
+    unit(Speed, Metric, Linear(1000.0), 0, TextKey::new("unit.kms"), TextKey::new("unit.name.kms"), TextKey::new("unit.plural.kms")),
     noted(Speed, Fun, Linear(340.294), APPROXIMATE | CONVENTION, TextKey::new("unit.mach"), TextKey::new("unit.name.mach"), TextKey::new("unit.plural.mach"), TextKey::new("unit.tip.mach")),
     noted(Speed, Physics, Linear(299_792_458.0), 0, TextKey::new("unit.c_light"), TextKey::new("unit.name.c_light"), TextKey::new("unit.plural.c_light"), TextKey::new("unit.tip.c_light")),
     noted(Speed, Fun, Linear(201.168 / 1_209_600.0), CONVENTION, TextKey::new("unit.fur_fortnight"), TextKey::new("unit.name.fur_fortnight"), TextKey::new("unit.plural.fur_fortnight"), TextKey::new("unit.tip.fur_fortnight")),
@@ -25,12 +25,12 @@ pub(super) const SPEED: &[Unit] = &[
 
 /// The time units.
 pub(super) const TIME: &[Unit] = &[
-    unit(Time, Ungrouped, Linear(0.001), LEGACY, TextKey::new("unit.ms"), TextKey::new("unit.name.ms"), TextKey::new("unit.plural.ms")),
-    unit(Time, Ungrouped, Linear(1.0), LEGACY, TextKey::new("unit.s"), TextKey::new("unit.name.s"), TextKey::new("unit.plural.s")),
-    unit(Time, Ungrouped, Linear(60.0), LEGACY, TextKey::new("unit.min"), TextKey::new("unit.name.min"), TextKey::new("unit.plural.min")),
-    unit(Time, Ungrouped, Linear(3600.0), LEGACY, TextKey::new("unit.h"), TextKey::new("unit.name.h"), TextKey::new("unit.plural.h")),
-    unit(Time, Ungrouped, Linear(86400.0), LEGACY, TextKey::new("unit.d"), TextKey::new("unit.name.d"), TextKey::new("unit.plural.d")),
-    unit(Time, Ungrouped, Linear(604800.0), LEGACY, TextKey::new("unit.wk"), TextKey::new("unit.name.wk"), TextKey::new("unit.plural.wk")),
+    unit(Time, Si, Linear(0.001), LEGACY, TextKey::new("unit.ms"), TextKey::new("unit.name.ms"), TextKey::new("unit.plural.ms")),
+    unit(Time, Si, Linear(1.0), LEGACY, TextKey::new("unit.s"), TextKey::new("unit.name.s"), TextKey::new("unit.plural.s")),
+    unit(Time, Common, Linear(60.0), LEGACY, TextKey::new("unit.min"), TextKey::new("unit.name.min"), TextKey::new("unit.plural.min")),
+    unit(Time, Common, Linear(3600.0), LEGACY, TextKey::new("unit.h"), TextKey::new("unit.name.h"), TextKey::new("unit.plural.h")),
+    unit(Time, Common, Linear(86400.0), LEGACY, TextKey::new("unit.d"), TextKey::new("unit.name.d"), TextKey::new("unit.plural.d")),
+    unit(Time, Common, Linear(604800.0), LEGACY, TextKey::new("unit.wk"), TextKey::new("unit.name.wk"), TextKey::new("unit.plural.wk")),
     unit(Time, Si, Linear(1e-9), 0, TextKey::new("unit.ns"), TextKey::new("unit.name.ns"), TextKey::new("unit.plural.ns")),
     unit(Time, Si, Linear(1e-6), 0, TextKey::new("unit.us"), TextKey::new("unit.name.us"), TextKey::new("unit.plural.us")),
     noted(Time, Fun, Linear(1.0 / 60.0), CONVENTION, TextKey::new("unit.jiffy"), TextKey::new("unit.name.jiffy"), TextKey::new("unit.plural.jiffy"), TextKey::new("unit.tip.jiffy")),

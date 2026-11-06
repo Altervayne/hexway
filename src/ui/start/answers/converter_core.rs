@@ -58,21 +58,8 @@ pub(in crate::ui) fn categories() -> Vec<CategoryRef> {
     listed.into_iter().map(CategoryRef).collect()
 }
 
-/// The units of `category` in the order a picker lists them: by browsing
-/// group, in the order the table first meets each, then by size.
-pub(in crate::ui) fn units_of(category: CategoryRef) -> Vec<UnitRef> {
-    let table = units();
-    let members: Vec<usize> = (0..table.len()).filter(|&at| table[at].category() == category.0).collect();
-    let group_rank = |at: usize| members.iter().position(|&other| table[other].group() == table[at].group());
-    let size = |at: usize| table[at].base_of(1.0, Context::default()).unwrap_or(f64::MAX);
-    let mut listed = members.clone();
-    listed.sort_by(|&left, &right| {
-        group_rank(left)
-            .cmp(&group_rank(right))
-            .then(size(left).partial_cmp(&size(right)).unwrap_or(std::cmp::Ordering::Equal))
-    });
-    listed.into_iter().map(UnitRef).collect()
-}
+// A kind's units in the order a picker lists them, in `converter_listing`.
+pub(in crate::ui) use super::converter_listing::units_of;
 
 /// The unit whose catalog id is `id` (`km` for `unit.km`).
 pub(in crate::ui) fn unit_named(id: &str) -> Option<UnitRef> {
@@ -191,8 +178,8 @@ impl UnitRef {
         self.unit().tip()
     }
 
-    /// The key of the browsing group's header, for a unit in one.
-    pub(in crate::ui) fn group_name(self) -> Option<TextKey> {
+    /// The key of the header of the browsing group the unit is in.
+    pub(in crate::ui) fn group_name(self) -> TextKey {
         self.unit().group().name()
     }
 

@@ -95,11 +95,51 @@ impl Category {
     }
 }
 
+impl Category {
+    /// The order a picker lists the kind's browsing groups in. A group the
+    /// list leaves out follows the others, in the table's order.
+    pub(in crate::ui::start::answers) fn group_order(self) -> &'static [Group] {
+        use Group::{
+            Absolute, Astronomy, Atomic, Battery, Binary, Bits, Calendar, Cgs, Common, Customary, Decimal, Electrical,
+            Explosive, Fun, Gems, Heat, Historical, Horsepower, Imperial, Kitchen, Legacy, Mechanical, Medical, Metric,
+            Military, Oven, Physics, Planck, Rotation, Si, Small, Typography, Weather,
+        };
+        match self {
+            Category::Length => &[Metric, Small, Planck, Imperial, Astronomy, Typography, Historical, Fun],
+            Category::Area => &[Metric, Imperial, Small, Historical, Fun],
+            Category::Volume => &[Metric, Kitchen, Imperial, Customary, Historical, Fun],
+            Category::Mass => &[Metric, Imperial, Gems, Historical, Atomic, Planck, Astronomy],
+            Category::Temperature => &[Common, Absolute, Historical, Oven, Planck],
+            Category::Speed => &[Metric, Imperial, Physics, Fun],
+            Category::Time => &[Si, Common, Calendar, Astronomy, Fun, Planck],
+            Category::Data => &[Decimal, Binary, Bits],
+            Category::Energy => &[Si, Heat, Electrical, Mechanical, Cgs, Atomic, Explosive, Planck, Fun],
+            Category::Pressure => &[Si, Customary, Medical, Weather],
+            Category::Angle => &[Common, Military],
+            Category::Power => &[Si, Horsepower, Heat],
+            Category::Frequency => &[Si, Rotation],
+            Category::FuelEconomy => &[Metric, Customary],
+            Category::Charge => &[Si, Battery, Atomic, Historical, Planck],
+            Category::DoseEquivalent | Category::Activity => &[Si, Legacy, Fun],
+            Category::AbsorbedDose | Category::Exposure => &[Si, Legacy],
+            Category::LuminousIntensity => &[Si, Historical],
+            Category::Luminance => &[Si, Cgs, Customary],
+            Category::Illuminance => &[Si, Customary, Cgs],
+            Category::LuminousFlux => &[Si],
+            Category::Force => &[Si, Customary, Cgs, Planck],
+        }
+    }
+
+    /// Whether the kind's units keep the table's order inside a group rather
+    /// than going by size: a scale with an offset, or a consumption.
+    pub(in crate::ui::start::answers) fn keeps_table_order(self) -> bool {
+        matches!(self, Category::Temperature | Category::FuelEconomy)
+    }
+}
+
 /// A browsing header inside a kind's list of units.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui::start::answers) enum Group {
-    /// The plain list: no header.
-    Ungrouped,
     Absolute,
     Astronomy,
     Atomic,
@@ -108,14 +148,17 @@ pub(in crate::ui::start::answers) enum Group {
     Bits,
     Calendar,
     Cgs,
+    Common,
     Customary,
     Decimal,
+    Electrical,
     Explosive,
     Fun,
     Gems,
     Heat,
     Historical,
     Horsepower,
+    Imperial,
     Kitchen,
     Legacy,
     Mechanical,
@@ -133,40 +176,42 @@ pub(in crate::ui::start::answers) enum Group {
 }
 
 impl Group {
-    /// The catalog key of the header, if the group has one.
-    pub(in crate::ui::start::answers) fn name(self) -> Option<TextKey> {
+    /// The catalog key of the header.
+    pub(in crate::ui::start::answers) fn name(self) -> TextKey {
         match self {
-            Group::Ungrouped => None,
-            Group::Absolute => Some(TextKey::new("unit.group.absolute")),
-            Group::Astronomy => Some(TextKey::new("unit.group.astronomy")),
-            Group::Atomic => Some(TextKey::new("unit.group.atomic")),
-            Group::Battery => Some(TextKey::new("unit.group.battery")),
-            Group::Binary => Some(TextKey::new("unit.group.binary")),
-            Group::Bits => Some(TextKey::new("unit.group.bits")),
-            Group::Calendar => Some(TextKey::new("unit.group.calendar")),
-            Group::Cgs => Some(TextKey::new("unit.group.cgs")),
-            Group::Customary => Some(TextKey::new("unit.group.customary")),
-            Group::Decimal => Some(TextKey::new("unit.group.decimal")),
-            Group::Explosive => Some(TextKey::new("unit.group.explosive")),
-            Group::Fun => Some(TextKey::new("unit.group.fun")),
-            Group::Gems => Some(TextKey::new("unit.group.gems")),
-            Group::Heat => Some(TextKey::new("unit.group.heat")),
-            Group::Historical => Some(TextKey::new("unit.group.historical")),
-            Group::Horsepower => Some(TextKey::new("unit.group.horsepower")),
-            Group::Kitchen => Some(TextKey::new("unit.group.kitchen")),
-            Group::Legacy => Some(TextKey::new("unit.group.legacy")),
-            Group::Mechanical => Some(TextKey::new("unit.group.mechanical")),
-            Group::Medical => Some(TextKey::new("unit.group.medical")),
-            Group::Metric => Some(TextKey::new("unit.group.metric")),
-            Group::Military => Some(TextKey::new("unit.group.military")),
-            Group::Oven => Some(TextKey::new("unit.group.oven")),
-            Group::Physics => Some(TextKey::new("unit.group.physics")),
-            Group::Planck => Some(TextKey::new("unit.group.planck")),
-            Group::Rotation => Some(TextKey::new("unit.group.rotation")),
-            Group::Si => Some(TextKey::new("unit.group.si")),
-            Group::Small => Some(TextKey::new("unit.group.small")),
-            Group::Typography => Some(TextKey::new("unit.group.typography")),
-            Group::Weather => Some(TextKey::new("unit.group.weather")),
+            Group::Absolute => TextKey::new("unit.group.absolute"),
+            Group::Astronomy => TextKey::new("unit.group.astronomy"),
+            Group::Atomic => TextKey::new("unit.group.atomic"),
+            Group::Battery => TextKey::new("unit.group.battery"),
+            Group::Binary => TextKey::new("unit.group.binary"),
+            Group::Bits => TextKey::new("unit.group.bits"),
+            Group::Calendar => TextKey::new("unit.group.calendar"),
+            Group::Cgs => TextKey::new("unit.group.cgs"),
+            Group::Common => TextKey::new("unit.group.common"),
+            Group::Customary => TextKey::new("unit.group.customary"),
+            Group::Decimal => TextKey::new("unit.group.decimal"),
+            Group::Electrical => TextKey::new("unit.group.electrical"),
+            Group::Explosive => TextKey::new("unit.group.explosive"),
+            Group::Fun => TextKey::new("unit.group.fun"),
+            Group::Gems => TextKey::new("unit.group.gems"),
+            Group::Heat => TextKey::new("unit.group.heat"),
+            Group::Historical => TextKey::new("unit.group.historical"),
+            Group::Horsepower => TextKey::new("unit.group.horsepower"),
+            Group::Imperial => TextKey::new("unit.group.imperial"),
+            Group::Kitchen => TextKey::new("unit.group.kitchen"),
+            Group::Legacy => TextKey::new("unit.group.legacy"),
+            Group::Mechanical => TextKey::new("unit.group.mechanical"),
+            Group::Medical => TextKey::new("unit.group.medical"),
+            Group::Metric => TextKey::new("unit.group.metric"),
+            Group::Military => TextKey::new("unit.group.military"),
+            Group::Oven => TextKey::new("unit.group.oven"),
+            Group::Physics => TextKey::new("unit.group.physics"),
+            Group::Planck => TextKey::new("unit.group.planck"),
+            Group::Rotation => TextKey::new("unit.group.rotation"),
+            Group::Si => TextKey::new("unit.group.si"),
+            Group::Small => TextKey::new("unit.group.small"),
+            Group::Typography => TextKey::new("unit.group.typography"),
+            Group::Weather => TextKey::new("unit.group.weather"),
         }
     }
 }

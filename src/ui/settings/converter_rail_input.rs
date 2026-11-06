@@ -8,7 +8,7 @@ use super::SettingsView;
 use super::outcome::SettingsOutcome;
 use super::target::Target;
 use crate::ui::controls::TextEdit;
-use crate::ui::converter::{ConverterTarget, Side, rail_column};
+use crate::ui::converter::{ConverterTarget, rail_column};
 
 impl SettingsView {
     /// Edit the search box's text with `apply`; the page follows what it finds.
@@ -29,7 +29,8 @@ impl SettingsView {
             return SettingsOutcome::unchanged();
         };
         state.commit_search(catalog);
-        self.converter_take_focus(ConverterTarget::Field(Side::From))
+        let stop = state.entry_stop();
+        self.converter_take_focus(stop)
     }
 
     /// Esc: empty the search when it holds text, `None` when it holds none.
@@ -61,6 +62,7 @@ impl SettingsView {
     pub(super) fn converter_step_category(&mut self, step: isize) -> SettingsOutcome {
         let catalog = self.catalog;
         let changed = self.converter.as_mut().is_some_and(|state| state.step_category(step, catalog));
+        self.converter_settle_focus();
         SettingsOutcome::redraw(changed)
     }
 
@@ -68,6 +70,7 @@ impl SettingsView {
     pub(super) fn converter_end_category(&mut self, last: bool) -> SettingsOutcome {
         let catalog = self.catalog;
         let changed = self.converter.as_mut().is_some_and(|state| state.go_to_end_category(last, catalog));
+        self.converter_settle_focus();
         SettingsOutcome::redraw(changed)
     }
 
@@ -84,7 +87,8 @@ impl SettingsView {
             }
             ConverterTarget::Hit(at) => {
                 state.commit_hit(at, catalog);
-                self.converter_take_focus(ConverterTarget::Field(Side::From))
+                let stop = state.entry_stop();
+                self.converter_take_focus(stop)
             }
             ConverterTarget::SearchClear => {
                 state.clear_search();
@@ -114,7 +118,10 @@ impl SettingsView {
             (Some(Target::Converter(ConverterTarget::Picker(_) | ConverterTarget::PickerSheet)), Some(side)) => {
                 self.focus = Some(Target::Converter(ConverterTarget::Unit(side)));
             }
-            (Some(Target::Converter(ConverterTarget::Category(_))), _) => self.focus = Some(Target::Converter(ConverterTarget::Rail)),
+            (Some(Target::Converter(ConverterTarget::Category(_) | ConverterTarget::Tool(_))), _) => {
+                self.focus = Some(Target::Converter(ConverterTarget::Rail));
+            }
+            (Some(Target::Converter(ConverterTarget::RowCopy(at))), _) => self.focus = Some(Target::Converter(ConverterTarget::Row(at))),
             (Some(Target::Converter(ConverterTarget::Hit(_) | ConverterTarget::SearchClear)), _) => {
                 self.focus = Some(Target::Converter(ConverterTarget::Search));
             }

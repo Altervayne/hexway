@@ -5,20 +5,30 @@
 //! (`keys`), and the category rail: its rows and names (`rail_rows`), its
 //! list and scroll (`rail`), the search over names (`rail_search`), what
 //! choosing does to the window (`rail_actions`) and its drawing
-//! (`rail_draw`); its sizes at the window's minimum height are in `compact`.
-//! The unit picker is a sheet over the page: its lines and
-//! scroll (`picker`), its type-to-jump letters (`picker_jump`), what it does
+//! (`rail_draw`, with the search box in `rail_search_draw`); its sizes at the
+//! window's minimum height are in `compact`. The unit picker is a sheet over
+//! the page: its lines and scroll (`picker`), its type-to-jump letters (`picker_jump`), what it does
 //! to the window (`picker_actions`), its drawing (`picker_draw`) and the marks
 //! a unit's line carries (`marks`); the tips of its lines and of Swap are in
-//! `tip`. It reads, converts and writes numbers only through the core Start
-//! answers with, so the two never disagree. The window's frame, input and
-//! title bar are the settings view's (`ui/settings/converter_mode`).
+//! `tip`. The rail's Tools pages are the Colour page (`colour_model`,
+//! `colour_page`) and the Number bases page (`bases_model`, `bases_page`),
+//! both a card of rows (`code_card`, placed by `tool_layout`) and kept by
+//! `tool_pages`; the pixel density field is `dpi_field`. It reads, converts
+//! and writes numbers only through the core Start answers with, so the two
+//! never disagree. The window's frame, input and title bar are the settings
+//! view's (`ui/settings/converter_mode`).
 
 // Submodules.
+mod bases_model;
+mod bases_page;
 mod buttons;
+mod code_card;
+mod colour_model;
+mod colour_page;
 mod compact;
 #[cfg(test)]
 mod copy_agreement_tests;
+mod dpi_field;
 mod echo;
 mod fields;
 mod hints;
@@ -42,9 +52,14 @@ mod rail_actions;
 mod rail_draw;
 mod rail_rows;
 mod rail_search;
+mod rail_search_draw;
 #[cfg(test)]
 mod rail_tests;
 mod tip;
+mod tool_layout;
+mod tool_pages;
+#[cfg(test)]
+mod tool_tests;
 mod window;
 
 // -- Crate Imports --
@@ -58,7 +73,11 @@ pub(in crate::ui) use keys::{KeyCommand, chord_command, key_command};
 pub(in crate::ui) use model::{ConverterModel, Side};
 pub(in crate::ui) use picker::Travel;
 pub(in crate::ui) use rail::rail_column;
-pub(in crate::ui) use window::{ConverterState, ConverterTarget, Scene, draw_converter_body};
+#[cfg(test)]
+pub(in crate::ui) use rail_rows::Tool;
+pub(in crate::ui) use window::{
+    ConverterState, ConverterTarget, DPI_LAYOUT, ROW_LAYOUT, SEARCH_LAYOUT, Scene, draw_converter_body,
+};
 
 /// The window's name: its caption and its button on the bar.
 pub const CONVERTER_TITLE: TextKey = TextKey::new("converter.title");

@@ -9,16 +9,18 @@ use super::page::{ECHO_BELOW_CAPTION, ECHO_HEIGHT, ECHO_TOP, PAGE_LEFT, PAGE_RIG
 use super::window::Scene;
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::start::converter_core::{convert, result_text};
+use crate::ui::start::converter_core::{convert, result_text, shown};
 
 /// {from}: one and the From unit; {to}: what it is in the To unit; {note}:
-/// which units a data size is in.
+/// which units a data size is in, or the density a pixel is read at.
 const ECHO: TemplateKey<2> = TemplateKey::new("converter.echo", ["from", "to"]);
 const ECHO_NOTE: TemplateKey<3> = TemplateKey::new("converter.echo_note", ["from", "to", "note"]);
 /// The notes a data size takes, as Start's answers say them.
 const DECIMAL_UNITS: TextKey = TextKey::new("answer.decimal_units");
 const BINARY_UNITS: TextKey = TextKey::new("answer.binary_units");
 const MIXED_UNITS: TextKey = TextKey::new("answer.mixed_units");
+/// The note a pixel takes: {dpi}: the density it is read at ("96 dpi").
+const DENSITY_NOTE: TemplateKey<1> = TemplateKey::new("answer.dpi_note", ["dpi"]);
 /// What the To unit shows where it has no value for one of From.
 const NO_VALUE: &str = "-";
 
@@ -29,6 +31,10 @@ pub(super) fn echo_text(model: &ConverterModel, catalog: &Catalog) -> String {
     let one = result_text(1.0, from, catalog);
     let converted = convert(1.0, from, to, model.dpi());
     let converted = converted.map_or_else(|| NO_VALUE.to_owned(), |value| result_text(value, to, catalog));
+    if from.is_pixel() || to.is_pixel() {
+        let density = catalog.fill(DENSITY_NOTE, [&shown(model.dpi(), catalog)]);
+        return catalog.fill(ECHO_NOTE, [&one, &converted, &density]);
+    }
     if !from.category().is_data() {
         return catalog.fill(ECHO, [&one, &converted]);
     }

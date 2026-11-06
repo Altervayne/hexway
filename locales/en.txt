@@ -1180,7 +1180,9 @@ group_routines = Routines
 group_hexspan = Hexspan
 group_hexpick = Hexpick
 group_windows = Settings and editors
+group_converter = Converter
 while_start = While Start is open
+while_converter = While the converter is open
 while_tool = While the tool is open
 # The line under a shortcut that is not simply working.
 # {other}: the shortcut that asks for the same keys.
@@ -1215,6 +1217,8 @@ routine_help = Runs the routine.
 help_by_place = By place on the keyboard, whatever the layout.
 help_in_settings = In Settings.
 help_in_editor = In the routine and hive editor.
+help_converter_close = Closes the unit list first, then empties the search, then the window.
+help_converter_copy = On the Colour and Number bases pages, copies the code of the row.
 # The fixed keys of the tools and windows.
 tool_cancel = Cancel and close the tool
 span_copy = Copy the measurement
@@ -1237,6 +1241,7 @@ pointer_click_pick = Pick the colour under the pointer
 pointer_shift_click = Pick the colour and keep the tool open
 pointer_wheel = Zoom the loupe
 start_open_result = Open the selected result
+start_open_converter = Open the answer in the converter
 start_move = Move through the results
 start_back = Clear the search, then close Start
 start_next_panel = Next tab panel
@@ -1249,6 +1254,11 @@ settings_back = Back
 settings_forward = Forward
 editor_duplicate = Duplicate the step
 editor_close = Close the editor
+converter_close = Close the converter
+converter_copy = Copy the result
+converter_swap = Swap the units
+converter_category = Previous or next category
+converter_search = Search categories and units
 # The help of a fixed key that has none of its own, and of two that have.
 built_into = Built into Hexway.
 help_cancel = Also right-click and Alt+F4. A drag is dropped first.
@@ -3417,14 +3427,17 @@ binary = Binary
 bits = Bits
 calendar = Calendar
 cgs = CGS
+common = Common
 customary = Customary
 decimal = Decimal
+electrical = Electrical
 explosive = Explosive
 fun = Fun
 gems = Gems
 heat = Heat
 historical = Historical
 horsepower = Horsepower
+imperial = Imperial / US
 kitchen = Kitchen
 legacy = Legacy
 mechanical = Mechanical
@@ -5096,6 +5109,9 @@ open_taskbar_settings = Open taskbar settings
 # A fresh install in the default folder, when the installed one cannot be
 # reached.
 install_again = Install again
+# From the first page of a fresh install to the screen tools page, and back.
+next = Next
+back = Back
 
 [installer.install]
 # The first page of a fresh install. {version}: the version Setup installs.
@@ -5187,6 +5203,18 @@ versions = Installed: {installed}. This Setup has {version}.
 schema = The older version may only read your settings, not save them.
 # {version}: the older version Setup has.
 anyway = Install {version} anyway
+
+[installer.tools]
+# The screen tools page, shown only when Setup carries a module: one row
+# per module, ticked to install it.
+title = Screen tools
+lead = Add them now or later; each runs inside Hexway.
+# Hexpick's row's help. Hexpick and Hexspan are names, never translated.
+hexpick = A colour picker, with Hexspan, the screen ruler.
+# Under an installed module's row once it is unticked. {module}: its name.
+removes = Removes {module}; its settings and saved files stay.
+# The update page's button that opens the screen tools page.
+change = Change screen tools
 
 [installer.confirm]
 cancel_install = Stop installing? Everything is put back as it was.
@@ -5829,6 +5857,11 @@ from = From
 to = To
 # The button that copies the result with its unit.
 copy = Copy
+# The label of the pixel density field, which shows while a pixel is one of the
+# two units: dots per inch.
+dpi = DPI
+# The line under the Number bases page's rows.
+bases_note = Whole numbers from 0 to 18446744073709551615.
 # Under a field whose text cannot be read as a number.
 not_a_number = Not a number
 # The line under the rows: one of the From unit in the To unit. {from}: the
@@ -5864,6 +5897,9 @@ tools = Tools
 # The pages of the Tools group.
 colour = Colour
 bases = Number bases
+# The other words the rail's search finds those pages by, separated by commas.
+colour_aliases = color, hex, rgb, hsl, hsv, cmyk
+bases_aliases = binary, octal, decimal, hexadecimal, hex, bin, oct, dec
 # The names of the kinds whose own name is too long for a row.
 dose_equivalent = Dose equivalent
 fuel_economy = Fuel economy

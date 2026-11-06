@@ -15,6 +15,7 @@ use super::foreign::{is_shell_hook, receive_shell_hook};
 use super::held_chord::note_hotkey_chord;
 use super::hotkey::{ESCAPE_HOTKEY_ID, START_HOTKEY_ID, note_numbered_hotkey, numbered_hotkey};
 use super::message_loop::with_current_handler;
+use super::module_hand_off::{is_module_open, note_module_verb};
 use super::motion_settings::is_animation_setting;
 use super::power_status::receive_power_broadcast;
 use super::print_screen::{PRINT_SCREEN_HOTKEY_ID, note_print_screen_press};
@@ -99,6 +100,12 @@ pub(super) fn handle_system_message(window: HWND, message: u32, wparam: WPARAM, 
         }
         message if is_show_settings(message) => {
             receive_system_broadcast(window, SystemEvent::SettingsRequested, message, wparam, lparam)
+        }
+        message if is_module_open(message) => {
+            if is_host_window(window) {
+                note_module_verb(wparam.0);
+            }
+            receive_system_broadcast(window, SystemEvent::ModuleOpenRequested, message, wparam, lparam)
         }
         message if is_quit_for_setup(message) => {
             receive_system_broadcast(window, SystemEvent::QuitForSetup, message, wparam, lparam)

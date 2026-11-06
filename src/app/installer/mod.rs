@@ -23,20 +23,25 @@ mod install_search;
 mod job;
 mod link_hands;
 mod link_plan;
+mod module_run;
 mod outside_places;
 mod payload;
 mod quitting;
+mod run_links;
 mod run_record;
 mod run_start;
 mod setup_report;
 mod sign_in;
 mod staging;
+mod staging_error;
 mod steps;
 #[cfg(test)]
 mod steps_harness;
 #[cfg(test)]
 mod steps_tests;
 mod system_hands;
+#[cfg(test)]
+mod system_module_tests;
 #[cfg(test)]
 mod system_run_harness;
 #[cfg(test)]

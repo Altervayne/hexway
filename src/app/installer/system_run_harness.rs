@@ -16,11 +16,14 @@ use super::facts::SetupFacts;
 use super::folder_rules::FolderPlaces;
 use super::job::InstallJob;
 use super::link_plan::{commit_step, link_plan};
+use super::module_run::RunPrograms;
 use super::outside_places::OutsidePlaces;
 use super::payload::PayloadProgram;
 use super::setup_report::{REPORT_FILE_NAME, SetupReport};
 use super::sign_in::SignIn;
-use super::steps::{Answer, LinksWritten, QuitAnswer, RunEnd, SetupHands, StageFailure, SwapFailure, run_install};
+use super::steps::{
+    Answer, LinksWritten, QuitAnswer, RunEnd, Running, SetupHands, StageFailure, SwapFailure, run_install,
+};
 use super::system_hands::SystemHands;
 use super::work::{SetupWork, WorkLink};
 use crate::app::install_folder::resolved_folder;
@@ -91,8 +94,8 @@ impl SetupHands for ScratchHands {
     fn unstage(&mut self) {
         self.0.unstage();
     }
-    fn finds_running(&mut self) -> bool {
-        false
+    fn finds_running(&mut self) -> Running {
+        Running::Nothing
     }
     fn quit_hexways(&mut self, _end: bool) -> QuitAnswer {
         QuitAnswer::Ended
@@ -186,10 +189,10 @@ pub(super) fn job_for(facts: &SetupFacts) -> InstallJob {
     }
 }
 
-/// Setup's hands for `job` and `payload` over `facts`, on `outside`, with
+/// Setup's hands for `job` and `programs` over `facts`, on `outside`, with
 /// nothing running.
 pub(super) fn hands_for(
-    payload: &'static PayloadProgram,
+    programs: RunPrograms,
     mut facts: SetupFacts,
     outside: OutsidePlaces,
     job: &InstallJob,
@@ -203,11 +206,11 @@ pub(super) fn hands_for(
         stop: Arc::new(AtomicBool::new(false)),
         asked: Arc::new(AtomicBool::new(false)),
     };
-    let report = SetupReport::new(&outside.temp, format!("hexway: Setup {}", payload.version));
-    ScratchHands(SystemHands::new(payload, facts, link, None, job.links, outside, report), Vec::new())
+    let report = SetupReport::new(&outside.temp, format!("hexway: Setup {}", programs.hexway.version));
+    ScratchHands(SystemHands::new(programs, facts, link, None, job.links, outside, report), Vec::new())
 }
 
-/// Run `job` for `payload` over `facts` through Setup's hands on
+/// Run `job` for `payload` alone over `facts` through Setup's hands on
 /// `outside`: how it ended, and the save points it asked for.
 pub(super) fn run(
     payload: &'static PayloadProgram,
@@ -215,10 +218,27 @@ pub(super) fn run(
     outside: OutsidePlaces,
     job: &InstallJob,
 ) -> (RunEnd, Vec<VersionChange>) {
+    run_programs(RunPrograms::hexway_alone(payload), facts, outside, job)
+}
+
+/// Run `job` for `programs` over `facts`, as `run` does.
+pub(super) fn run_programs(
+    programs: RunPrograms,
+    facts: SetupFacts,
+    outside: OutsidePlaces,
+    job: &InstallJob,
+) -> (RunEnd, Vec<VersionChange>) {
     let _apartment = ComApartment::enter_multithreaded();
-    let mut hands = hands_for(payload, facts, outside, job);
+    let mut hands = hands_for(programs, facts, outside, job);
     let end = run_install(&mut hands, job);
     (end, hands.1)
+}
+
+/// A real program of many pieces carried as `name`, at `version`, with
+/// `extra` bytes after it, as `payload` makes one.
+pub(super) fn program_named(name: &'static str, version: &'static str, extra: &[u8]) -> &'static PayloadProgram {
+    let program = payload(version, extra);
+    Box::leak(Box::new(PayloadProgram { name, ..*program }))
 }
 
 /// The report the last run left in the scratch temp folder.

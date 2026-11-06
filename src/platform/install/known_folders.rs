@@ -112,8 +112,13 @@ pub fn desktop_folder() -> Option<PathBuf> {
 /// Hexway's two data folders, `%LOCALAPPDATA%\Hexway` first, then
 /// `%APPDATA%\Hexway`: the order Remove my settings takes them in.
 pub fn data_folders() -> [Option<PathBuf>; 2] {
-    [&FOLDERID_LocalAppData, &FOLDERID_RoamingAppData]
-        .map(|id| Some(known_folder(id)?.join(HEXWAY_FOLDER_NAME)))
+    data_folders_of(HEXWAY_FOLDER_NAME)
+}
+
+/// The two data folders of the product whose folder name is `product`, in
+/// the same order.
+pub fn data_folders_of(product: &str) -> [Option<PathBuf>; 2] {
+    [&FOLDERID_LocalAppData, &FOLDERID_RoamingAppData].map(|id| Some(known_folder(id)?.join(product)))
 }
 
 // #########

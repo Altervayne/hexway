@@ -48,7 +48,7 @@ pub(super) fn draw_copy(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
     let target = ConverterTarget::Copy;
     let enabled = scene.state.model.copy_text(scene.catalog).is_some();
     let (hovered, pressed) = scene.is_hot(target);
-    let copied = enabled && scene.copied;
+    let copied = enabled && scene.copied && scene.state.copied_row.is_none();
     let (fill, ink) = match enabled {
         true if pressed => (palette.accent_pressed, palette.on_accent),
         true if hovered && !copied => (palette.accent_hover, palette.on_accent),

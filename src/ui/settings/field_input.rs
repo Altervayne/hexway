@@ -67,7 +67,13 @@ impl SettingsView {
         use crate::ui::converter::ConverterTarget;
         matches!(
             self.hit_at(point),
-            Some(Target::Search | Target::Field(_) | Target::Converter(ConverterTarget::Field(_) | ConverterTarget::Search))
+            Some(
+                Target::Search
+                    | Target::Field(_)
+                    | Target::Converter(
+                        ConverterTarget::Field(_) | ConverterTarget::Search | ConverterTarget::Row(_) | ConverterTarget::Dpi
+                    )
+            )
         )
     }
 

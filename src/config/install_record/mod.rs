@@ -4,8 +4,8 @@
 //! and last updated, the language Setup showed when the person chose another
 //! than Windows', and, while an install is under way, `installing` with the
 //! version it places; `[program.<token>]` holds each program's version, the
-//! settings schema it writes, its files, its Start menu and desktop
-//! shortcuts (each absent when there is none) and its SHA-256. It is the
+//! settings schema it writes, its files, its Start menu entries and desktop
+//! shortcut (each absent when there is none) and its SHA-256. It is the
 //! truth; the Installed apps entry is only its projection. Every name it holds
 //! is a bare name checked before use. The folder counts only for the record
 //! that sits in it: a record naming another folder was copied or moved, and
@@ -17,12 +17,16 @@ mod apps_entry_values;
 mod bare_name;
 #[cfg(test)]
 mod install_record_tests;
+mod module_programs;
 mod record_write;
 
 pub use apps_entry_values::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, QUIET_ARGUMENT, UNINSTALL_ARGUMENT, apps_entry_values,
 };
 pub use bare_name::{is_bare_file_name, is_bare_shortcut_name};
+pub use module_programs::{MEASURE_ARGUMENT, MODULE_PROGRAMS, ModuleEntry, ModuleProgram};
+#[cfg(test)]
+pub use module_programs::HEXPICK_PROGRAM;
 pub use record_write::save_install_record;
 
 // -- Std Imports --
@@ -94,9 +98,9 @@ pub struct ProgramRecord {
     pub settings_schema: u32,
     /// Bare file names inside the install folder.
     pub files: Vec<String>,
-    /// A bare `.lnk` name inside the Start menu's Programs folder; absent
-    /// when the person declined the entry.
-    pub shortcut: Option<String>,
+    /// Bare `.lnk` names inside the Start menu's Programs folder, one per
+    /// entry the program has there; none when the person declined them.
+    pub shortcuts: Vec<String>,
     /// A bare `.lnk` name on the person's desktop; absent when there is none.
     pub desktop: Option<String>,
     /// 64 lower-case hex digits.
@@ -164,30 +168,26 @@ fn record_of(document: &IniDocument) -> (InstallRecord, Vec<String>) {
         .filter_map(|section| {
             let token = program_token(&section.name)?;
             let value = |key: &str| section.entry(key).map(|entry| entry.value.trim().to_owned()).unwrap_or_default();
-            let mut files = Vec::new();
-            for name in value(KEY_FILES).split(',').map(str::trim).filter(|name| !name.is_empty()) {
-                if is_bare_file_name(name) {
-                    files.push(name.to_owned());
-                } else {
-                    refused_names.push(name.to_owned());
+            let mut names_in = |key: &str, bare: fn(&str) -> bool| {
+                let mut names = Vec::new();
+                for name in value(key).split(',').map(str::trim).filter(|name| !name.is_empty()) {
+                    if bare(name) {
+                        names.push(name.to_owned());
+                    } else {
+                        refused_names.push(name.to_owned());
+                    }
                 }
-            }
-            let mut shortcut_named = |key: &str| {
-                let name = Some(value(key)).filter(|name| !name.is_empty())?;
-                if is_bare_shortcut_name(&name) {
-                    return Some(name);
-                }
-                refused_names.push(name);
-                None
+                names
             };
-            let shortcut = shortcut_named(KEY_SHORTCUT);
-            let desktop = shortcut_named(KEY_DESKTOP);
+            let files = names_in(KEY_FILES, is_bare_file_name);
+            let shortcuts = names_in(KEY_SHORTCUT, is_bare_shortcut_name);
+            let desktop = names_in(KEY_DESKTOP, is_bare_shortcut_name).into_iter().next();
             Some(ProgramRecord {
                 token,
                 version: value(KEY_VERSION),
                 settings_schema: value(KEY_SETTINGS_SCHEMA).parse().unwrap_or(1),
                 files,
-                shortcut,
+                shortcuts,
                 desktop,
                 sha256: value(KEY_SHA256).to_ascii_lowercase(),
             })

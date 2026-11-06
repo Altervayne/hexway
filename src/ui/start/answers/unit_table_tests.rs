@@ -185,9 +185,8 @@ fn every_unit_has_its_names_and_every_niche_unit_its_tooltip() {
             assert_ne!(catalog.text(category.name()), category.name().key(), "{tag}: {category:?}");
         }
         for unit in units() {
-            if let Some(key) = unit.group().name() {
-                assert_ne!(catalog.text(key), key.key(), "{tag}: {:?}", unit.group());
-            }
+            let key = unit.group().name();
+            assert_ne!(catalog.text(key), key.key(), "{tag}: {:?}", unit.group());
         }
     }
 }

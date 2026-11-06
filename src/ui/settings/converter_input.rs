@@ -16,11 +16,14 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::SettingsView;
 use super::capture::{ChordKey, ChordKeyEvent};
+use super::converter_tool_input::edit_in;
 use super::outcome::{CaptionCommand, SettingsAction, SettingsOutcome};
 use super::target::Target;
 use crate::render::LogicalPoint;
 use crate::ui::controls::{ClipboardWish, TextEdit, pasted_line, text_command};
-use crate::ui::converter::{ConverterTarget, KeyCommand, Side, chord_command, key_command};
+use crate::ui::converter::{
+    ConverterTarget, DPI_LAYOUT, KeyCommand, ROW_LAYOUT, SEARCH_LAYOUT, Side, chord_command, key_command,
+};
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 
 /// A text field that can have the focus.
@@ -28,19 +31,11 @@ use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 pub(super) enum Typed {
     Number(Side),
     Search,
+    /// A row of a Tools page's card.
+    Row(usize),
+    /// The pixel density.
+    Dpi,
 }
-
-/// The focus stops in Tab order, Copy last.
-const STOPS: [ConverterTarget; 8] = [
-    ConverterTarget::Search,
-    ConverterTarget::Rail,
-    ConverterTarget::Field(Side::From),
-    ConverterTarget::Unit(Side::From),
-    ConverterTarget::Swap,
-    ConverterTarget::Field(Side::To),
-    ConverterTarget::Unit(Side::To),
-    ConverterTarget::Copy,
-];
 
 impl SettingsView {
     /// Fold one key in.
@@ -73,10 +68,13 @@ impl SettingsView {
         match (key_command(key, modifiers), key) {
             (Some(KeyCommand::Copy), _) if repeat => SettingsOutcome::unchanged(),
             // Enter presses the button with the focus, takes the search's
-            // hit, and copies from a field.
+            // hit, and copies from a field: the result on the unit page, the
+            // row's code on a Tools page.
             (Some(KeyCommand::Copy), _) => match self.focus {
                 Some(target @ Target::Converter(ConverterTarget::Swap | ConverterTarget::Unit(_))) => self.activate(target, now),
                 Some(Target::Converter(ConverterTarget::Search)) => self.converter_commit_search(),
+                Some(Target::Converter(ConverterTarget::Row(at))) => self.converter_copy_row(at, now),
+                _ if self.converter_on_tool() => SettingsOutcome::unchanged(),
                 _ => self.activate(Target::Converter(ConverterTarget::Copy), now),
             },
             // Esc empties the search before it closes the window.
@@ -84,6 +82,7 @@ impl SettingsView {
                 Some(outcome) => outcome,
                 None => SettingsOutcome::action(SettingsAction::Caption(CaptionCommand::Close)),
             },
+            (Some(KeyCommand::Swap), _) if self.converter_on_tool() => SettingsOutcome::unchanged(),
             (Some(KeyCommand::Swap), _) => self.activate(Target::Converter(ConverterTarget::Swap), now),
             (Some(KeyCommand::Category), _) => self.converter_step_category(step),
             (Some(KeyCommand::Search), _) => self.converter_take_focus(ConverterTarget::Search),
@@ -127,7 +126,7 @@ impl SettingsView {
             return SettingsOutcome::unchanged();
         };
         match chord_command(letter, event.control, event.alt, event.shift) {
-            Some(KeyCommand::Swap) if !event.released => {
+            Some(KeyCommand::Swap) if !event.released && !self.converter_on_tool() => {
                 self.activate(Target::Converter(ConverterTarget::Swap), Instant::now())
             }
             _ => SettingsOutcome::unchanged(),
@@ -149,6 +148,8 @@ impl SettingsView {
         let typed = match self.hit_at(position) {
             Some(Target::Converter(ConverterTarget::Field(side))) => Typed::Number(side),
             Some(Target::Converter(ConverterTarget::Search)) => Typed::Search,
+            Some(Target::Converter(ConverterTarget::Row(at))) => Typed::Row(at),
+            Some(Target::Converter(ConverterTarget::Dpi)) => Typed::Dpi,
             _ => return None,
         };
         let target = Some(Target::Converter(typed.target()));
@@ -160,17 +161,10 @@ impl SettingsView {
         let catalog = self.catalog;
         let state = self.converter.as_mut()?;
         state.close_picker();
-        let layout = match typed {
-            Typed::Number(side) => state.layout(side),
-            Typed::Search => state.search_layout(),
-        }
-        .cloned();
+        let layout = state.layout_at(typed.layout_place()).cloned();
         let pointer = &mut self.text_pointer;
         let press = |edit: &mut TextEdit| pointer.press(edit, layout.as_ref(), position, shift, now);
-        match typed {
-            Typed::Number(side) => state.model.edit(side, catalog, press),
-            Typed::Search => state.edit_search(catalog, press),
-        };
+        edit_in(state, typed, catalog, press);
         self.caret_generation += 1;
         Some(SettingsOutcome::redraw(true))
     }
@@ -180,17 +174,10 @@ impl SettingsView {
         let typed = self.converter_typed()?;
         let catalog = self.catalog;
         let state = self.converter.as_mut()?;
-        let layout = match typed {
-            Typed::Number(side) => state.layout(side),
-            Typed::Search => state.search_layout(),
-        }
-        .cloned();
+        let layout = state.layout_at(typed.layout_place()).cloned();
         let pointer = &mut self.text_pointer;
         let drag = |edit: &mut TextEdit| pointer.drag(edit, layout.as_ref(), position);
-        let changed = match typed {
-            Typed::Number(side) => state.model.edit(side, catalog, drag),
-            Typed::Search => state.edit_search(catalog, drag),
-        };
+        let changed = edit_in(state, typed, catalog, drag);
         if changed {
             self.caret_generation += 1;
         }
@@ -202,6 +189,8 @@ impl SettingsView {
         match self.focus {
             Some(Target::Converter(ConverterTarget::Field(side))) => Some(Typed::Number(side)),
             Some(Target::Converter(ConverterTarget::Search)) => Some(Typed::Search),
+            Some(Target::Converter(ConverterTarget::Row(at))) => Some(Typed::Row(at)),
+            Some(Target::Converter(ConverterTarget::Dpi)) => Some(Typed::Dpi),
             _ => None,
         }
     }
@@ -221,14 +210,18 @@ impl SettingsView {
         match typed {
             Typed::Number(side) => self.converter_edit(side, apply),
             Typed::Search => self.converter_search_edit(apply),
+            Typed::Row(at) => self.converter_row_edit(at, apply),
+            Typed::Dpi => self.converter_dpi_edit(apply),
         }
     }
 
     /// Tab or Shift+Tab: the next stop round the window, Copy only while it
     /// has a result.
     fn move_converter_focus(&mut self, forward: bool) -> SettingsOutcome {
-        let copies = self.converter.as_ref().is_some_and(|state| state.model.copy_text(self.catalog).is_some());
-        let stops: Vec<ConverterTarget> = STOPS.into_iter().filter(|stop| copies || *stop != ConverterTarget::Copy).collect();
+        let stops = self.converter_stops();
+        if stops.is_empty() {
+            return SettingsOutcome::unchanged();
+        }
         let at = stops.iter().position(|stop| self.focus == Some(Target::Converter(*stop)));
         let next = match (at, forward) {
             (Some(at), true) => (at + 1) % stops.len(),
@@ -255,6 +248,12 @@ impl SettingsView {
             ConverterTarget::Search => {
                 self.converter_search_edit(TextEdit::select_all);
             }
+            ConverterTarget::Row(at) => {
+                self.converter_row_edit(at, TextEdit::select_all);
+            }
+            ConverterTarget::Dpi => {
+                self.converter_dpi_edit(TextEdit::select_all);
+            }
             // The rail's focus ring is on the kind shown, which may be scrolled away.
             ConverterTarget::Rail => {
                 if let Some(state) = self.converter.as_mut() {
@@ -273,6 +272,18 @@ impl Typed {
         match self {
             Typed::Number(side) => ConverterTarget::Field(side),
             Typed::Search => ConverterTarget::Search,
+            Typed::Row(at) => ConverterTarget::Row(at),
+            Typed::Dpi => ConverterTarget::Dpi,
+        }
+    }
+
+    /// Where the field's text is kept among the layouts of the last frame.
+    fn layout_place(self) -> usize {
+        match self {
+            Typed::Number(side) => side.index(),
+            Typed::Search => SEARCH_LAYOUT,
+            Typed::Row(at) => ROW_LAYOUT + at,
+            Typed::Dpi => DPI_LAYOUT,
         }
     }
 }

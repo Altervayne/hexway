@@ -69,6 +69,35 @@ fn headers_come_with_several_groups_only_and_every_unit_is_listed_once_in_order(
 }
 
 #[test]
+fn every_kind_with_metric_and_imperial_units_lists_both_under_their_headers() {
+    let metric = TextKey::new("unit.group.metric");
+    let imperial = TextKey::new("unit.group.imperial");
+    let mut kinds = 0;
+    for category in categories() {
+        let units = units_of(category);
+        let holds = |name: TextKey| units.iter().any(|unit| unit.group_name() == name);
+        if !(holds(metric) && holds(imperial)) {
+            continue;
+        }
+        kinds += 1;
+        let mut picker = Picker::open(Side::From, category, units[0]);
+        let headers: Vec<TextKey> = picker
+            .lines()
+            .iter()
+            .filter_map(|line| if let PickerLine::Header(name) = line { Some(*name) } else { None })
+            .collect();
+        assert!(headers.contains(&metric) && headers.contains(&imperial), "{}: {headers:?}", units[0].id());
+        let first = picker.lines().iter().position(|line| matches!(line, PickerLine::Header(_)));
+        assert_eq!(first, Some(0), "the list opens on a header");
+        for _ in 0..units.len() * 2 {
+            picker.step(1);
+            assert!(picker.highlighted().is_some(), "a header never takes the highlight");
+        }
+    }
+    assert!(kinds >= 5, "Length, Area, Volume, Mass and Speed: {kinds}");
+}
+
+#[test]
 fn the_highlight_starts_on_the_unit_shown_wraps_round_the_ends_and_never_rests_on_a_header() {
     let mut picker = lengths();
     assert_eq!(picker.highlighted(), Some(unit("km")));

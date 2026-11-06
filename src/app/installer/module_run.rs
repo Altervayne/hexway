@@ -1,0 +1,173 @@
+//! What one run does with each module's program, from its box on the tools
+//! page and whether it is installed: a ticked module is placed, the new
+//! version over the old; an installed one unticked goes, with its Start menu
+//! entries, its settings kept; one neither ticked nor installed is left
+//! alone. Its Start menu entries follow Hexway's entry: written or taken
+//! away as the Start menu box says on a fresh install and a repair; on an
+//! update, kept when still there and never put back once the person deleted
+//! one, and given to a module the update adds only when Hexway's own entry
+//! is recorded.
+
+// -- Std Imports --
+use std::path::Path;
+
+// -- Crate Imports --
+use super::link_plan::LinkWish;
+use super::payload::PayloadProgram;
+use crate::config::{InstallRecord, ModuleProgram};
+use crate::ui::InstallerFlow;
+
+/// What a run does with one module's program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ModuleWish {
+    Place,
+    /// Installed and unticked: the program and its entries go.
+    Remove,
+    Leave,
+}
+
+/// One module of a run: the program Setup carries for it, whether it was
+/// installed before, and what the run does with it.
+#[derive(Clone, Copy)]
+pub(super) struct ModuleRun {
+    pub(super) module: &'static ModuleProgram,
+    pub(super) program: &'static PayloadProgram,
+    pub(super) installed: bool,
+    pub(super) wish: ModuleWish,
+}
+
+/// The programs of one run: Hexway's, and each module Setup carries.
+#[derive(Clone)]
+pub(super) struct RunPrograms {
+    pub(super) hexway: &'static PayloadProgram,
+    pub(super) modules: Vec<ModuleRun>,
+}
+
+impl RunPrograms {
+    /// Hexway alone, with no module carried.
+    #[cfg(test)]
+    pub(super) fn hexway_alone(hexway: &'static PayloadProgram) -> RunPrograms {
+        RunPrograms { hexway, modules: Vec::new() }
+    }
+
+    /// The programs the run places, Hexway's first.
+    pub(super) fn placed(&self) -> impl Iterator<Item = &'static PayloadProgram> + '_ {
+        let modules = self.modules.iter().filter(|run| run.wish == ModuleWish::Place).map(|run| run.program);
+        std::iter::once(self.hexway).chain(modules)
+    }
+
+    /// The modules whose program the run takes away.
+    pub(super) fn removed(&self) -> impl Iterator<Item = &'static ModuleProgram> + '_ {
+        self.modules.iter().filter(|run| run.wish == ModuleWish::Remove).map(|run| run.module)
+    }
+
+    /// The files the swap places and the files it takes away.
+    pub(super) fn swap_names(&self) -> (Vec<&'static str>, Vec<&'static str>) {
+        (self.placed().map(|program| program.name).collect(), self.removed().map(|module| module.file).collect())
+    }
+
+    /// What Setup's report says of the run of `flow` into `folder`: the
+    /// version, then what it does with each module.
+    pub(super) fn report_lines(&self, flow: InstallerFlow, folder: &Path) -> Vec<String> {
+        let run = format!("hexway: the run: {} {flow:?}, in {}", self.hexway.version, folder.display());
+        let modules = self.modules.iter().map(|run| format!("hexway: {}: {:?}", run.module.name, run.wish));
+        std::iter::once(run).chain(modules).collect()
+    }
+}
+
+/// What a run does with a module `installed` or not, its box `ticked`.
+pub(super) fn module_wish(installed: bool, ticked: bool) -> ModuleWish {
+    match (installed, ticked) {
+        (_, true) => ModuleWish::Place,
+        (true, false) => ModuleWish::Remove,
+        (false, false) => ModuleWish::Leave,
+    }
+}
+
+/// Whether `record` lists `module`'s program in the install.
+pub(super) fn is_installed(record: Option<&InstallRecord>, module: &ModuleProgram) -> bool {
+    record.is_some_and(|record| record.programs.iter().any(|program| program.token == module.token))
+}
+
+/// What a run does to each Start menu entry of a module it handles as
+/// `run` says, when it does `hexway` to Hexway's own entry;
+/// `hexway_entry` is whether that one is recorded.
+pub(super) fn module_link_wish(hexway: LinkWish, run: &ModuleRun, hexway_entry: bool) -> LinkWish {
+    match (run.wish, hexway) {
+        (ModuleWish::Remove, _) => LinkWish::Remove,
+        (ModuleWish::Leave, _) => LinkWish::Keep,
+        (ModuleWish::Place, LinkWish::Keep) if !run.installed && hexway_entry => LinkWish::Write,
+        (ModuleWish::Place, wish) => wish,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{ModuleRun, ModuleWish, RunPrograms, is_installed, module_link_wish, module_wish};
+    use crate::app::installer::link_plan::{LinkWish, link_plan};
+    use crate::app::installer::payload::PayloadProgram;
+    use crate::config::{InstallRecord, MODULE_PROGRAMS, ProgramRecord};
+    use crate::ui::InstallerFlow;
+
+    const HEXWAY: PayloadProgram = PayloadProgram { name: "hexway.exe", bytes: b"w", sha256: "", version: "1.1.0" };
+    const HEXPICK: PayloadProgram = PayloadProgram { name: "hexpick.exe", bytes: b"p", sha256: "", version: "1.1.0" };
+
+    fn run(installed: bool, wish: ModuleWish) -> ModuleRun {
+        ModuleRun { module: &MODULE_PROGRAMS[0], program: &HEXPICK, installed, wish }
+    }
+
+    #[test]
+    fn a_fresh_install_leaves_an_unticked_module_and_unticking_an_installed_one_removes_it() {
+        assert_eq!(module_wish(false, false), ModuleWish::Leave, "fresh: unticked, nothing happens");
+        assert_eq!(module_wish(false, true), ModuleWish::Place);
+        assert_eq!(module_wish(true, true), ModuleWish::Place, "an update places the new version");
+        assert_eq!(module_wish(true, false), ModuleWish::Remove);
+    }
+
+    #[test]
+    fn the_run_places_hexway_first_then_each_ticked_module_and_names_the_ones_that_go() {
+        let placed = RunPrograms { hexway: &HEXWAY, modules: vec![run(false, ModuleWish::Place)] };
+        let names: Vec<&str> = placed.placed().map(|program| program.name).collect();
+        assert_eq!(names, ["hexway.exe", "hexpick.exe"]);
+        assert_eq!(placed.removed().count(), 0);
+        let removed = RunPrograms { hexway: &HEXWAY, modules: vec![run(true, ModuleWish::Remove)] };
+        assert_eq!(removed.placed().count(), 1);
+        assert_eq!(removed.removed().map(|module| module.file).collect::<Vec<_>>(), ["hexpick.exe"]);
+        assert_eq!(RunPrograms::hexway_alone(&HEXWAY).placed().count(), 1);
+    }
+
+    #[test]
+    fn a_module_s_entries_follow_hexway_s_and_an_update_never_puts_back_a_deleted_one() {
+        let new = run(false, ModuleWish::Place);
+        for flow in [InstallerFlow::Install, InstallerFlow::Repair] {
+            for ticked in [true, false] {
+                let hexway = link_plan(flow, ticked, false).start_menu;
+                assert_eq!(module_link_wish(hexway, &new, false), hexway, "{flow:?}: the Start menu box");
+            }
+        }
+        let kept = run(true, ModuleWish::Place);
+        for flow in [InstallerFlow::Update, InstallerFlow::Older] {
+            let hexway = link_plan(flow, true, true).start_menu;
+            assert_eq!(module_link_wish(hexway, &kept, true), LinkWish::Keep, "{flow:?}: what is there stays");
+            assert_eq!(module_link_wish(hexway, &new, true), LinkWish::Write, "{flow:?}: added beside Hexway's");
+            assert_eq!(module_link_wish(hexway, &new, false), LinkWish::Keep, "{flow:?}: Hexway has none");
+        }
+        assert_eq!(module_link_wish(LinkWish::Write, &run(true, ModuleWish::Remove), true), LinkWish::Remove);
+        assert_eq!(module_link_wish(LinkWish::Write, &run(false, ModuleWish::Leave), true), LinkWish::Keep);
+    }
+
+    #[test]
+    fn a_module_is_installed_when_the_record_lists_its_program() {
+        let module = &MODULE_PROGRAMS[0];
+        assert!(!is_installed(None, module));
+        let mut record = InstallRecord::default();
+        record.programs.push(ProgramRecord { token: "hexway".to_owned(), ..ProgramRecord::default() });
+        assert!(!is_installed(Some(&record), module));
+        record.programs.push(ProgramRecord { token: "hexpick".to_owned(), ..ProgramRecord::default() });
+        assert!(is_installed(Some(&record), module));
+    }
+}

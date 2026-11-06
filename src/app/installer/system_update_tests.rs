@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::facts::{SetupFacts, SetupPlaces, gather};
+use super::module_run::RunPrograms;
 use super::payload::PayloadProgram;
 use super::steps::{RunEnd, SetupHands};
 use super::system_run_harness::{
@@ -124,7 +125,8 @@ fn a_failed_swap_s_undo_takes_away_the_old_program_s_second_name() {
     let payload = payload("1.1.0", b"");
     let facts = gather(payload, folder.clone(), &setting);
     // The hands never reach the Installed apps entry here.
-    let mut hands = hands_for(payload, facts.clone(), outside(&scratch, UPDATE_KEY), &job_for(&facts));
+    let alone = RunPrograms::hexway_alone(payload);
+    let mut hands = hands_for(alone, facts.clone(), outside(&scratch, UPDATE_KEY), &job_for(&facts));
     hands.0.unstage();
     assert_eq!(names_in(&folder), ["hexway.exe"], "nothing staged and no second name left");
     assert_eq!(std::fs::read(folder.join("hexway.exe")).expect("in place"), b"old");
@@ -140,7 +142,8 @@ fn an_undo_past_the_commit_point_that_does_not_land_keeps_the_old_program_and_sa
     let old = std::fs::read(folder.join("hexway.exe")).expect("installed");
     let newer = payload("1.1.0", b"newer");
     let facts = gather(newer, folder.clone(), &setting);
-    let mut hands = hands_for(newer, facts.clone(), outside(&scratch, &key.0), &job_for(&facts));
+    let alone = RunPrograms::hexway_alone(newer);
+    let mut hands = hands_for(alone, facts.clone(), outside(&scratch, &key.0), &job_for(&facts));
     hands.0.mark_installing().expect("under way");
     hands.0.stage().expect("staged");
     hands.0.swap().expect("swapped");

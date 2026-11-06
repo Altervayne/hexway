@@ -1,11 +1,12 @@
-//! `Hexway.QuitForSetup`: what a setup or the uninstaller posts to a running
-//! Hexway's host so it quits as Quit Hexway does, with no confirm, before its
-//! files change. The host takes it as a pending event, so a handler pumping a
-//! nested loop never drops it, and it is let through to an elevated Hexway.
-//! Only these two programs ask: a Hexway launch still never ends another
-//! (`single_instance.rs` hands over and nothing more). The asker pins each
-//! running Hexway's process as it finds it, so an id reused afterwards is
-//! never taken for it, and waits on the process, never on its windows.
+//! `Hexway.QuitForSetup`: what a setup or the uninstaller posts to the host
+//! of each running program of the install, Hexway's and every module's, so
+//! it quits as Quit Hexway does, with no confirm, before its files change.
+//! The host takes it as a pending event, so a handler pumping a nested loop
+//! never drops it, and it is let through to an elevated program. Only these
+//! two programs ask: a launch still never ends another (`single_instance.rs`
+//! hands over and nothing more). The asker pins each running program's
+//! process as it finds it, so an id reused afterwards is never taken for it,
+//! and waits on the process, never on its windows.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -24,7 +25,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PWSTR, w};
 
 // -- Crate Imports --
-use super::single_instance::{busy_mark, other_hosts, set_busy_mark};
+use super::program_identity::{HEXWAY, PROGRAMS, ProgramIdentity};
+use super::single_instance::{busy_mark, hosts_of, set_busy_mark};
 use super::window::WindowHandle;
 use super::taskbar_created::matches_registered_message;
 
@@ -62,15 +64,18 @@ pub(super) fn allow_quit_for_setup(host: HWND) {
 // # A running Hexway #
 // ####################
 
-/// A running Hexway, found by its host, its process pinned while held.
+/// A running program of the install, found by its host, its process pinned
+/// while held.
 pub struct RunningHexway {
     host: HWND,
     /// `None` when the process could not be opened: it cannot be waited on.
     process: Option<HANDLE>,
+    /// The program its host names.
+    identity: ProgramIdentity,
 }
 
 impl RunningHexway {
-    fn opened(host: HWND, process_id: u32) -> RunningHexway {
+    fn opened(host: HWND, process_id: u32, identity: ProgramIdentity) -> RunningHexway {
         let watch = PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
         // SAFETY: opens a handle that can also end the process, or failing
         // that one that only waits and queries; closed on drop.
@@ -79,7 +84,13 @@ impl RunningHexway {
                 .or_else(|_| OpenProcess(watch, false, process_id))
         }
         .ok();
-        RunningHexway { host, process }
+        RunningHexway { host, process, identity }
+    }
+
+    /// Whether it is Hexway itself, which a run opens again, rather than a
+    /// module's program, which only ends.
+    pub fn is_hexway(&self) -> bool {
+        self.identity == HEXWAY
     }
 
     /// Whether its process could be opened, so its end can be waited on.
@@ -107,8 +118,8 @@ impl RunningHexway {
 
     /// What its host says it is busy with, as `mark_busy_for_setup` put it.
     pub fn busy_marks(&self) -> u32 {
-        // Read under this process's identity: every host found is Hexway's.
-        busy_mark(self.host)
+        // Read under the name its own program writes them by.
+        busy_mark(&self.identity, self.host)
     }
 
     /// End its process at once. Only on the person's explicit choice: what
@@ -145,11 +156,21 @@ impl Drop for RunningHexway {
     }
 }
 
-/// Every running Hexway, each process pinned as it is found.
+/// Every running program of the install, Hexway's first, each process
+/// pinned as it is found; never this process's own.
 pub fn running_hexways() -> Vec<RunningHexway> {
-    other_hosts(HWND::default())
-        .into_iter()
-        .map(|(host, process_id)| RunningHexway::opened(host, process_id))
+    let own_id = std::process::id();
+    running_where(|process_id| process_id != 0 && process_id != own_id)
+}
+
+/// The running programs whose process id `kept` keeps.
+fn running_where(kept: impl Fn(u32) -> bool) -> Vec<RunningHexway> {
+    PROGRAMS
+        .iter()
+        .flat_map(|identity| {
+            let hosts = hosts_of(identity).into_iter().filter(|(_, process_id)| kept(*process_id));
+            hosts.map(|(host, process_id)| RunningHexway::opened(host, process_id, *identity)).collect::<Vec<_>>()
+        })
         .collect()
 }
 
@@ -175,9 +196,29 @@ pub fn wait_for_exit(hexways: &[RunningHexway], limit: Duration) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{RunningHexway, is_quit_for_setup, quit_for_setup_message, wait_for_exit};
+    use super::{RunningHexway, is_quit_for_setup, quit_for_setup_message, running_where, wait_for_exit};
+    use crate::platform::program_identity::{HEXPICK, HEXWAY};
+    use crate::platform::window_roles::{create_host_window, host_window_of};
     use std::time::{Duration, Instant};
     use windows::Win32::Foundation::HWND;
+
+    #[test]
+    fn a_running_hexpick_is_found_beside_hexway_and_read_under_its_own_names() {
+        let hexway = create_host_window().expect("a Hexway host");
+        let hexpick = host_window_of(&HEXPICK).expect("a Hexpick host");
+        // Only this test process's own hosts: never another program's.
+        let own_id = std::process::id();
+        let found = running_where(|process_id| process_id == own_id);
+        let of = |host: HWND| found.iter().find(|running| running.host == host).expect("found");
+        let (found_hexway, found_hexpick) = (of(hexway.handle().hwnd()), of(hexpick.handle().hwnd()));
+        assert!(found_hexway.is_hexway() && !found_hexpick.is_hexway(), "a module only ends, never reopens");
+        assert_eq!(found_hexpick.identity, HEXPICK);
+        assert_eq!(found_hexway.identity, HEXWAY);
+        // Hexway's busy mark on the Hexpick host is no mark of Hexpick's.
+        hexpick.handle().mark_busy_for_setup(5);
+        assert_eq!(found_hexpick.busy_marks(), 0);
+        hexpick.handle().mark_busy_for_setup(0);
+    }
 
     #[test]
     fn the_request_is_its_own_message_and_never_the_null_one() {
@@ -198,8 +239,8 @@ mod tests {
 
     #[test]
     fn a_host_s_busy_marks_read_back_and_none_reads_as_none() {
-        let host = crate::platform::window_roles::create_host_window().expect("a host window");
-        let running = RunningHexway { host: host.handle().hwnd(), process: None };
+        let host = create_host_window().expect("a host window");
+        let running = RunningHexway { host: host.handle().hwnd(), process: None, identity: HEXWAY };
         assert_eq!(running.busy_marks(), 0);
         host.handle().mark_busy_for_setup(5);
         assert_eq!(running.busy_marks(), 5);
@@ -212,7 +253,7 @@ mod tests {
     fn the_wait_ends_when_the_process_ends_and_gives_up_at_its_limit() {
         assert!(wait_for_exit(&[], Duration::ZERO), "nothing to wait for");
         let mut quick = std::process::Command::new("cmd").args(["/c", "exit"]).spawn().expect("cmd starts");
-        let ended = RunningHexway::opened(HWND::default(), quick.id());
+        let ended = RunningHexway::opened(HWND::default(), quick.id(), HEXWAY);
         assert!(wait_for_exit(&[ended], Duration::from_secs(10)));
         let _ = quick.wait();
         let mut slow = std::process::Command::new("ping")
@@ -220,13 +261,13 @@ mod tests {
             .stdout(std::process::Stdio::null())
             .spawn()
             .expect("ping starts");
-        let running = RunningHexway::opened(HWND::default(), slow.id());
+        let running = RunningHexway::opened(HWND::default(), slow.id(), HEXWAY);
         let started = Instant::now();
         assert!(!wait_for_exit(&[running], Duration::from_millis(100)));
         assert!(started.elapsed() < Duration::from_secs(5));
         let _ = slow.kill();
         let _ = slow.wait();
-        let unopened = RunningHexway { host: HWND::default(), process: None };
+        let unopened = RunningHexway { host: HWND::default(), process: None, identity: HEXWAY };
         assert!(!wait_for_exit(&[unopened], Duration::from_secs(1)), "unknown is never ended");
     }
 }

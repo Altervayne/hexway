@@ -1,10 +1,11 @@
 //! Setup's hands on this PC: the install folder, checked, made and probed,
-//! the program files through `Staging`, the running Hexways through their
-//! hosts, the settings' save point, the record beside the program, the
-//! shortcuts through `LinkHands`, the Installed apps entry, Start with
-//! Windows, and starting Hexway. Each keeps what its undo needs and puts
-//! each step and failure, in Windows' own words, in the run's report. Paths
-//! are the install folder and the places outside it, joined with fixed names.
+//! the program files, Hexway's and each module's, through `Staging` as one
+//! set, the running programs through their hosts, the settings' save point,
+//! the record beside the programs, the shortcuts through `RunLinks`, the
+//! Installed apps entry, Start with Windows, and starting Hexway. Each keeps
+//! what its undo needs and puts each step and failure, in Windows' own
+//! words, in the run's report. Paths are the install folder and the places
+//! outside it, joined with fixed names.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -14,16 +15,17 @@ use std::time::SystemTime;
 use super::driver::finish_problem;
 use super::facts::SetupFacts;
 use super::folder_checks::{clear_probe, prepare_folder};
-use super::link_hands::LinkHands;
 use super::link_plan::LinkPlan;
+use super::module_run::RunPrograms;
 use super::outside_places::OutsidePlaces;
-use super::payload::{PayloadProgram, download_page};
+use super::payload::download_page;
 use super::quitting::{any_running, quit_running};
+use super::run_links::RunLinks;
 use super::run_record::run_record;
 use super::setup_report::SetupReport;
 use super::staging::Staging;
 use super::sign_in::SignIn;
-use super::steps::{Answer, LinksWritten, QuitAnswer, SetupHands, StageFailure, SwapFailure};
+use super::steps::{Answer, LinksWritten, QuitAnswer, Running, SetupHands, StageFailure, SwapFailure};
 use super::work::WorkLink;
 use crate::app::install_folder::same_path_text;
 use crate::app::takeover::settle_record;
@@ -39,7 +41,7 @@ use crate::ui::{FinishProblem, FolderRefusal, ProgressStep, RunFailure};
 
 /// Setup's hands, with what each undo needs.
 pub(super) struct SystemHands {
-    pub(super) payload: &'static PayloadProgram,
+    pub(super) programs: RunPrograms,
     pub(super) facts: SetupFacts,
     pub(super) link: WorkLink,
     /// The language the person chose in Setup, when Windows shows another.
@@ -47,7 +49,7 @@ pub(super) struct SystemHands {
     pub(super) report: SetupReport,
     outside: OutsidePlaces,
     staging: Staging,
-    links: LinkHands,
+    links: RunLinks,
     /// The run made the install folder.
     made_folder: bool,
     /// `install.ini` as it was before this run wrote it: its bytes, or none.
@@ -57,9 +59,9 @@ pub(super) struct SystemHands {
 }
 
 impl SystemHands {
-    /// The hands of one run, which adds to `report`.
+    /// The hands of one run of `programs`, which adds to `report`.
     pub(super) fn new(
-        payload: &'static PayloadProgram,
+        programs: RunPrograms,
         facts: SetupFacts,
         link: WorkLink,
         language: Option<String>,
@@ -68,12 +70,10 @@ impl SystemHands {
         report: SetupReport,
     ) -> Self {
         let staging = Staging::new(facts.folder.clone());
-        let recorded = facts.record.as_ref().and_then(|record| record.programs.iter().find(|program| program.token == "hexway"));
-        let program = facts.folder.join(HEXWAY_PROGRAM);
-        let links = LinkHands::new(program, facts.folder.clone(), plan, outside.links.clone(), recorded, report.clone());
-        report.note(format!("hexway: the run: {} {:?}, in {}", payload.version, facts.flow, facts.folder.display()));
+        let links = RunLinks::new(&programs, &facts.folder, plan, outside.links.clone(), facts.record.as_ref(), &report);
+        programs.report_lines(facts.flow, &facts.folder).into_iter().for_each(|line| report.note(line));
         SystemHands {
-            payload,
+            programs,
             facts,
             link,
             language,
@@ -98,7 +98,7 @@ impl SystemHands {
     /// The record this run writes: under way, the old and new files listed
     /// together, or done, exact.
     fn record(&self, under_way: bool) -> InstallRecord {
-        run_record(&self.facts, self.payload, self.language.clone(), self.links.recorded(), under_way)
+        run_record(&self.facts, &self.programs, self.language.clone(), &self.links.recorded(), under_way)
     }
 }
 
@@ -159,15 +159,16 @@ impl SetupHands for SystemHands {
                 link.say(|work| work.fraction = fraction);
             }
         };
-        let staged = self.staging.stage(self.payload.bytes, self.payload.sha256, &mut progress, &|| link.stopped());
-        self.report.checked("hexway: staging the new program", staged).map_err(|error| error.failure)
+        let placed: Vec<_> = self.programs.placed().collect();
+        let staged = self.staging.stage(&placed, &mut progress, &|| link.stopped());
+        self.report.checked("hexway: staging the new programs", staged).map_err(|error| error.failure)
     }
 
     fn unstage(&mut self) {
         self.staging.undo_staging();
     }
 
-    fn finds_running(&mut self) -> bool {
+    fn finds_running(&mut self) -> Running {
         any_running()
     }
 
@@ -224,8 +225,9 @@ impl SetupHands for SystemHands {
     }
 
     fn swap(&mut self) -> Result<(), SwapFailure> {
-        let swapped = self.staging.swap().map(|_| ());
-        self.report.checked("hexway: putting the new program in place", swapped).map_err(|error| error.failure)
+        let (placed, removed) = self.programs.swap_names();
+        let swapped = self.staging.swap(&placed, &removed);
+        self.report.checked("hexway: putting the new programs in place", swapped).map_err(|error| error.failure)
     }
 
     fn unswap(&mut self) {
@@ -251,7 +253,7 @@ impl SetupHands for SystemHands {
 
     fn write_apps_entry(&mut self) -> Result<(), String> {
         let record = self.record(false);
-        let taken = self.payload.bytes.len() as u64
+        let taken = self.programs.placed().map(|program| program.bytes.len() as u64).sum::<u64>()
             + std::fs::metadata(self.record_path()).map_or(0, |metadata| metadata.len());
         let values = apps_entry_values(&self.facts.folder, &record, taken, download_page());
         let key = self.outside.apps_entry_key.as_str();

@@ -14,6 +14,8 @@ mod globals;
 mod invariants_tests;
 #[cfg(test)]
 mod snap_tests;
+#[cfg(test)]
+mod surface_tests;
 mod surfaces;
 mod tools;
 

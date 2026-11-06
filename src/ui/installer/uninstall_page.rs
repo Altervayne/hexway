@@ -43,6 +43,8 @@ pub(in crate::ui) fn uninstall_page(facts: &InstallerFacts, choices: Choices, ca
         disabled: false,
         info: choices.remove_settings,
         sheet: choices.remove_settings && choices.sheet,
+        size: None,
+        state: None,
     });
     card.extend(busy_line(facts.busy, catalog));
     PageSpec {

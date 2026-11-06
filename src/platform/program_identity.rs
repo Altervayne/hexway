@@ -44,7 +44,6 @@ pub const HEXWAY: ProgramIdentity = ProgramIdentity {
 };
 
 /// Hexpick, the colour picker and screen ruler.
-#[cfg_attr(not(test), expect(dead_code, reason = "no program runs as Hexpick yet"))]
 pub const HEXPICK: ProgramIdentity = ProgramIdentity {
     product: "Hexpick",
     host_title: "Hexpick Host",
@@ -55,7 +54,6 @@ pub const HEXPICK: ProgramIdentity = ProgramIdentity {
 };
 
 /// Hexsnap, the screenshot tool.
-#[cfg_attr(not(test), expect(dead_code, reason = "no program runs as Hexsnap yet"))]
 pub const HEXSNAP: ProgramIdentity = ProgramIdentity {
     product: "Hexsnap",
     host_title: "Hexsnap Host",
@@ -64,6 +62,9 @@ pub const HEXSNAP: ProgramIdentity = ProgramIdentity {
     second_launch_message: "Hexsnap.Show",
     run_value_name: "Hexsnap",
 };
+
+/// Every program built on this library, Hexway first.
+pub(super) const PROGRAMS: [ProgramIdentity; 3] = [HEXWAY, HEXPICK, HEXSNAP];
 
 // ######################
 // # This process's own #

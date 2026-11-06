@@ -36,7 +36,7 @@ pub const SHORTCUT_NOTHING_ATTENTION_NOTE: TextKey = TextKey::new("settings.shor
 pub const SHORTCUT_OR: TextKey = TextKey::new("settings.shortcut_list.or");
 
 /// The groups' headings, in the order the page lists them.
-pub const GROUP_HEADINGS: [TextKey; 8] = [
+pub const GROUP_HEADINGS: [TextKey; 9] = [
     TextKey::new("settings.shortcut_list.group_hexway"),
     TextKey::new("settings.shortcut_list.group_start"),
     TextKey::new("settings.shortcut_list.group_hives"),
@@ -45,11 +45,13 @@ pub const GROUP_HEADINGS: [TextKey; 8] = [
     TextKey::new("settings.shortcut_list.group_hexpick"),
     TextKey::new("settings.shortcut_list.group_hexsnap"),
     TextKey::new("settings.shortcut_list.group_windows"),
+    TextKey::new("settings.shortcut_list.group_converter"),
 ];
 /// Hexsnap's hotkey line: what it does, and why it is not changed here.
 pub const SNAP_HOTKEY_LABEL: TextKey = TextKey::new("settings.shortcut_list.snap_hotkey");
 pub const SNAP_HOTKEY_HELP: TextKey = TextKey::new("settings.shortcut_list.snap_hotkey_help");
 pub const WHILE_START_IS_OPEN: TextKey = TextKey::new("settings.shortcut_list.while_start");
+pub const WHILE_THE_CONVERTER_IS_OPEN: TextKey = TextKey::new("settings.shortcut_list.while_converter");
 pub const WHILE_THE_TOOL_IS_OPEN: TextKey = TextKey::new("settings.shortcut_list.while_tool");
 
 /// The line under a shortcut that is not simply working.
@@ -124,9 +126,11 @@ const ZOOM_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.hel
 const SNAP_CANCEL_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_snap_cancel"));
 const IN_SETTINGS: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_in_settings"));
 const IN_EDITOR: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_in_editor"));
+const CONVERTER_CLOSE_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_converter_close"));
+const CONVERTER_COPY_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_converter_copy"));
 
 /// The label and help of every tool key and surface key.
-pub const TABLE_WORDS: [TableWords; 39] = [
+pub const TABLE_WORDS: [TableWords; 45] = [
     words("tool.cancel", TextKey::new("settings.shortcut_list.tool_cancel"), CANCEL_HELP),
     words("span.copy", TextKey::new("settings.shortcut_list.span_copy"), None),
     words("tool.move", TextKey::new("settings.shortcut_list.tool_move"), None),
@@ -154,6 +158,7 @@ pub const TABLE_WORDS: [TableWords; 39] = [
     words("snap.loupe", TextKey::new("settings.shortcut_list.span_loupe"), None),
     words("snap.zoom", TextKey::new("settings.shortcut_list.tool_zoom"), ZOOM_HELP),
     words("start.open_result", TextKey::new("settings.shortcut_list.start_open_result"), None),
+    words("start.open_converter", TextKey::new("settings.shortcut_list.start_open_converter"), None),
     words("start.move", TextKey::new("settings.shortcut_list.start_move"), None),
     words("start.back", TextKey::new("settings.shortcut_list.start_back"), None),
     words("start.next_panel", TextKey::new("settings.shortcut_list.start_next_panel"), None),
@@ -166,4 +171,9 @@ pub const TABLE_WORDS: [TableWords; 39] = [
     words("settings.forward", TextKey::new("settings.shortcut_list.settings_forward"), IN_SETTINGS),
     words("editor.duplicate", TextKey::new("settings.shortcut_list.editor_duplicate"), IN_EDITOR),
     words("editor.close", TextKey::new("settings.shortcut_list.editor_close"), IN_EDITOR),
+    words("converter.close", TextKey::new("settings.shortcut_list.converter_close"), CONVERTER_CLOSE_HELP),
+    words("converter.copy", TextKey::new("settings.shortcut_list.converter_copy"), CONVERTER_COPY_HELP),
+    words("converter.swap", TextKey::new("settings.shortcut_list.converter_swap"), None),
+    words("converter.category", TextKey::new("settings.shortcut_list.converter_category"), None),
+    words("converter.search", TextKey::new("settings.shortcut_list.converter_search"), None),
 ];

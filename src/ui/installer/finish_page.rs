@@ -100,6 +100,8 @@ pub(super) fn finish_page(
                 disabled: false,
                 info: false,
                 sheet: false,
+                size: None,
+                state: None,
             });
             page.buttons = vec![finish()];
         }

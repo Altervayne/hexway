@@ -2,7 +2,8 @@
 //! the windowless `--restore-shell`, the uninstaller (`--uninstall`, with
 //! `--quiet` for no window), or the uninstall's finisher in `%TEMP%`. All but
 //! the first run before any window exists and never meet a running Hexway as
-//! another launch would. Any other argument starts Hexway as usual.
+//! another launch would. Any other argument starts Hexway as usual. Also
+//! what a launch of `hexpick.exe` asks for: the loupe, or Hexspan.
 
 // -- Std Imports --
 use std::ffi::OsString;
@@ -10,7 +11,8 @@ use std::path::PathBuf;
 
 // -- Crate Imports --
 use crate::app::uninstall::FINISH_ARGUMENT;
-use crate::config::{QUIET_ARGUMENT, UNINSTALL_ARGUMENT};
+use crate::config::{MEASURE_ARGUMENT, QUIET_ARGUMENT, UNINSTALL_ARGUMENT};
+use crate::platform::ModuleVerb;
 
 /// The argument that puts the Windows taskbar back and ends.
 const RESTORE_SHELL: &str = "--restore-shell";
@@ -49,18 +51,40 @@ pub fn launch_mode(arguments: impl IntoIterator<Item = OsString>) -> LaunchMode 
     }
 }
 
+/// What a launch of `hexpick.exe` asks for, from its `arguments` (the
+/// program's own first): Hexspan for the measure argument alone, as the
+/// Hexspan shortcut passes it, the loupe for anything else.
+pub fn hexpick_verb(arguments: impl IntoIterator<Item = OsString>) -> ModuleVerb {
+    let words: Vec<OsString> = arguments.into_iter().skip(1).collect();
+    match words.as_slice() {
+        [word] if word.to_string_lossy().eq_ignore_ascii_case(MEASURE_ARGUMENT) => ModuleVerb::Measure,
+        _ => ModuleVerb::Pick,
+    }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{LaunchMode, launch_mode};
+    use super::{LaunchMode, hexpick_verb, launch_mode};
+    use crate::platform::ModuleVerb;
     use std::ffi::OsString;
     use std::path::PathBuf;
 
     fn mode(words: &[&str]) -> LaunchMode {
         launch_mode(words.iter().map(OsString::from))
+    }
+
+    #[test]
+    fn hexpick_opens_hexspan_for_the_measure_argument_alone_and_the_loupe_otherwise() {
+        let verb = |words: &[&str]| hexpick_verb(words.iter().map(OsString::from));
+        assert_eq!(verb(&["hexpick.exe", "--measure"]), ModuleVerb::Measure);
+        assert_eq!(verb(&["hexpick.exe", "--MEASURE"]), ModuleVerb::Measure);
+        assert_eq!(verb(&["hexpick.exe"]), ModuleVerb::Pick);
+        assert_eq!(verb(&["hexpick.exe", "--measure", "now"]), ModuleVerb::Pick);
+        assert_eq!(verb(&["--measure"]), ModuleVerb::Pick, "the program's own name is never an argument");
     }
 
     #[test]

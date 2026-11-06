@@ -43,6 +43,10 @@ pub(in crate::ui) enum Part {
         /// The info button after the label; the sheet under the row when open.
         info: bool,
         sheet: bool,
+        /// What it takes, before the checkbox.
+        size: Option<String>,
+        /// What the box as it stands does, under the help.
+        state: Option<String>,
     },
     /// Where Hexway goes, with Default folder and Change... at the line's
     /// end when the folder can be chosen, and the refusals under it.
@@ -128,6 +132,17 @@ pub(in crate::ui) struct Choices {
     /// The fresh install's shortcut boxes, kept while a pick shows another
     /// flow.
     pub(in crate::ui) fresh_links: Option<(bool, bool)>,
+    /// Each carried module's box, bit by bit in the facts' order.
+    pub(in crate::ui) modules: u32,
+    /// The screen tools page shows in place of the first page.
+    pub(in crate::ui) tools: bool,
+}
+
+/// The boxes of the modules `facts` says are installed: what a run keeps
+/// when the person does not open the screen tools page.
+pub(in crate::ui) fn installed_modules(facts: &InstallerFacts) -> u32 {
+    let installed = facts.modules.iter().enumerate().filter(|(_, module)| module.installed);
+    installed.fold(0, |bits, (index, _)| bits | 1 << index)
 }
 
 impl Choices {
@@ -185,6 +200,9 @@ pub(in crate::ui) fn page_spec(model: &InstallerModel, choices: Choices, catalog
         InstallerPage::Damaged => damaged_page(&model.facts, catalog),
         InstallerPage::First if model.program == InstallerProgram::Uninstaller => {
             super::uninstall_page::uninstall_page(&model.facts, choices, catalog)
+        }
+        InstallerPage::First if choices.tools && !model.facts.modules.is_empty() => {
+            super::tools_page::tools_page(model.flow, &model.facts, choices, catalog)
         }
         InstallerPage::First => super::first_pages::first_page(model.flow, &model.facts, choices, catalog),
         InstallerPage::Progress(progress) => super::progress_page::progress_page(model, progress, catalog),

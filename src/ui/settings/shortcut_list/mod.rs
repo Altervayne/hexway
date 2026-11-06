@@ -20,6 +20,8 @@ mod search;
 mod state;
 mod status;
 #[cfg(test)]
+mod converter_group_tests;
+#[cfg(test)]
 mod digit_tests;
 #[cfg(test)]
 mod find_tests;

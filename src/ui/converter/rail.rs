@@ -121,7 +121,7 @@ impl Rail {
             lines.push(Line::NoMatch);
         } else {
             let hits = self.search.hits();
-            let kinds = hits.iter().take_while(|hit| matches!(hit, Hit::Category(_))).count();
+            let kinds = hits.iter().take_while(|hit| !matches!(hit, Hit::Unit(_))).count();
             if kinds > 0 {
                 lines.push(Line::Header(Heading::Categories));
             }
@@ -187,10 +187,12 @@ fn revealed(scroll: f32, (top, bottom): (f32, f32), above: f32, room: f32) -> f3
 }
 
 /// The line the list keeps in view: the hit highlighted while a search runs,
-/// else the kind shown.
-pub(super) fn wanted_line(rail: &Rail, shown: CategoryRef) -> Line {
-    match rail.search.is_active() {
-        true => Line::Hit(rail.search.highlighted()),
-        false => Line::Category(shown),
+/// else the page shown.
+pub(super) fn wanted_line(rail: &Rail, shown: RailRow) -> Line {
+    match (rail.search.is_active(), shown) {
+        (true, _) => Line::Hit(rail.search.highlighted()),
+        (false, RailRow::Tool(tool)) => Line::Tool(tool),
+        (false, RailRow::Category(category)) => Line::Category(category),
+        (false, RailRow::Header(group)) => Line::Header(Heading::Group(group)),
     }
 }

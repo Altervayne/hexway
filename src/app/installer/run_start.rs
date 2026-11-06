@@ -12,21 +12,36 @@ use std::sync::mpsc::channel;
 use super::driver::{SetupDriver, progress};
 use super::facts::read_running;
 use super::link_plan::{commit_step, link_plan};
+use super::module_run::{ModuleRun, RunPrograms, is_installed, module_wish};
 use super::outside_places::OutsidePlaces;
+use super::payload::{PayloadProgram, carried_modules};
 use super::sign_in::sign_in_for;
 use super::steps::{InstallJob, run_install};
 use super::system_hands::SystemHands;
 use super::work::{SetupWork, WorkLink, work_of};
 use crate::app::installer_window::Reply;
+use crate::config::InstallRecord;
 use crate::platform::ComApartment;
 use crate::ui::InstallerFlow;
 
-/// The first page's boxes.
+/// The first page's boxes, and the screen tools page's.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Boxes {
     pub(super) start_with_windows: bool,
     pub(super) start_menu: bool,
     pub(super) desktop: bool,
+    /// Each carried module's box, bit by bit in the facts' order.
+    pub(super) modules: u32,
+}
+
+/// The programs a run of `hexway` places, each carried module as its box,
+/// `ticked`, and its install say.
+fn run_programs(hexway: &'static PayloadProgram, record: Option<&InstallRecord>, ticked: u32) -> RunPrograms {
+    let modules = carried_modules().into_iter().enumerate().map(|(index, (module, program))| {
+        let installed = is_installed(record, module);
+        ModuleRun { module, program, installed, wish: module_wish(installed, ticked & (1 << index) != 0) }
+    });
+    RunPrograms { hexway, modules: modules.collect() }
 }
 
 impl SetupDriver {
@@ -71,7 +86,8 @@ impl SetupDriver {
         };
         let outside = OutsidePlaces::this_pc();
         let report = self.report.clone();
-        let mut hands = SystemHands::new(payload, self.facts.clone(), link, self.language.clone(), links, outside, report);
+        let programs = run_programs(payload, self.facts.record.as_ref(), boxes.modules);
+        let mut hands = SystemHands::new(programs, self.facts.clone(), link, self.language.clone(), links, outside, report);
         let worker_job = job.clone();
         let spawned = std::thread::Builder::new().name("setup-work".to_owned()).spawn(move || {
             // The shortcuts' link object runs in an apartment.
@@ -122,7 +138,7 @@ mod tests {
         let payload: &'static PayloadProgram = Box::leak(Box::new(program));
         let report = SetupReport::new(&scratch.path, "hexway: Setup".to_owned());
         let mut driver = SetupDriver::new(Some(payload), facts, model, WorkerPoster::nowhere(), "en", report);
-        let reply = driver.begin(Boxes { start_with_windows: false, start_menu: true, desktop: false });
+        let reply = driver.begin(Boxes { start_with_windows: false, start_menu: true, desktop: false, modules: 0 });
         assert!(matches!(reply, Reply::Nothing) && driver.worker.is_none() && driver.job.is_none());
         let said = std::fs::read_to_string(scratch.path.join(REPORT_FILE_NAME)).expect("the report");
         assert!(said.contains("hexway: Setup refuses to begin: it runs as administrator"), "{said}");

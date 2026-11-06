@@ -10,6 +10,7 @@
 mod finisher;
 mod install_links;
 mod person_look;
+mod program_names;
 mod reporting_hands;
 mod run;
 #[cfg(test)]

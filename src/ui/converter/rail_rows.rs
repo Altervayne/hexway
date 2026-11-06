@@ -32,7 +32,7 @@ impl RailGroup {
 
 /// A page of the Tools group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Tool {
+pub(in crate::ui) enum Tool {
     Colour,
     Bases,
 }
@@ -42,6 +42,14 @@ impl Tool {
         match self {
             Tool::Colour => TextKey::new("converter.rail.colour"),
             Tool::Bases => TextKey::new("converter.rail.bases"),
+        }
+    }
+
+    /// The other words the search finds the page by, apart from its name.
+    pub(super) fn aliases(self) -> TextKey {
+        match self {
+            Tool::Colour => TextKey::new("converter.rail.colour_aliases"),
+            Tool::Bases => TextKey::new("converter.rail.bases_aliases"),
         }
     }
 }
@@ -75,7 +83,14 @@ pub(super) fn rail_rows() -> Vec<RailRow> {
     rows
 }
 
+/// The rows that show a page, kinds and Tools pages alike, in the order the
+/// rail lists them.
+pub(super) fn listed_places() -> Vec<RailRow> {
+    rail_rows().into_iter().filter(|row| !matches!(row, RailRow::Header(_))).collect()
+}
+
 /// The kinds in the order the rail lists them.
+#[cfg(test)]
 pub(super) fn listed_categories() -> Vec<CategoryRef> {
     rail_rows()
         .into_iter()

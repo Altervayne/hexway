@@ -15,6 +15,7 @@ use super::start_copy::{HEADER_ACTIONS, HEADER_APPS, HINT_OPEN};
 use super::start_tests::opened;
 use super::{Start, StartAction, StartActionEntry, StartKey, StartKeyEvent, StartModifiers, StartRun, Target};
 use crate::locale::Catalog;
+use crate::shortcuts::{Combo, KeyRef, Mods, Scope, Surface, key_by_id};
 use crate::ui::copy::{QUICK_ACTIONS, found_by_words};
 use crate::ui::widget::QuickAction;
 
@@ -212,6 +213,21 @@ fn control_enter_opens_the_window_on_the_raw_value_and_enter_still_copies() {
     assert!(to.is_some());
     let copy = press(&mut start, StartKey::Enter, StartModifiers::default());
     assert_eq!(copy, Some(StartRun::Copy("1234.57 m".to_owned())));
+}
+
+#[test]
+fn the_tables_entry_for_open_in_converter_is_the_key_start_answers_and_its_keycap_reads_it() {
+    let entry = key_by_id("start.open_converter").expect("an entry");
+    assert_eq!(entry.scope, Scope::Surface(Surface::Start));
+    assert_eq!(entry.keys, [Combo::with(Mods::CONTROL, KeyRef::Enter)]);
+    let combo = entry.keys[0];
+    let held = StartModifiers { shift: combo.mods.shift, control: combo.mods.control, alt: combo.mods.alt };
+    assert_eq!((StartKey::Enter, held), OPEN_IN_CONVERTER, "the handler answers the entry's keys");
+    let mut start = start_with("en", &[]);
+    typed(&mut start, "10 km in mi");
+    assert!(matches!(press(&mut start, StartKey::Enter, held), Some(StartRun::OpenConverter(_))));
+    assert_eq!(start.open_in_converter_chord(), "Ctrl+Enter");
+    assert_eq!(start_with("fr", &[]).open_in_converter_chord(), "Ctrl+Entr\u{e9}e");
 }
 
 #[test]

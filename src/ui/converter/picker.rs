@@ -89,10 +89,11 @@ impl Picker {
         let mut group: Option<TextKey> = None;
         let units = units_of(category);
         // A kind with one group has no headers.
-        let first = units.first().and_then(|unit| unit.group_name());
-        let grouped = units.iter().any(|unit| unit.group_name() != first);
+        let first = units.first().map(|unit| unit.group_name());
+        let grouped = units.iter().any(|unit| Some(unit.group_name()) != first);
         for unit in units {
-            if let Some(name) = unit.group_name().filter(|name| grouped && group != Some(*name)) {
+            let name = unit.group_name();
+            if grouped && group != Some(name) {
                 lines.push(PickerLine::Header(name));
                 group = Some(name);
             }

@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 use super::model::{ConverterModel, Side};
 use super::picker::Picker;
 use super::rail::Rail;
+use super::rail_rows::Tool;
+use super::tool_pages::ToolPages;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
@@ -23,9 +25,12 @@ use crate::ui::start::converter_core::{CategoryRef, UnitRef};
 
 /// How long Copy shows the check after a copy.
 const COPIED_FOR: Duration = Duration::from_millis(1200);
-/// The place of the search box's text among the fields' layouts, after the
-/// two rows'.
-pub(super) const SEARCH_LAYOUT: usize = 2;
+/// The places of the fields' layouts: the two rows', then the search box's,
+/// the density field's and the rows of a Tools page's card.
+pub(in crate::ui) const SEARCH_LAYOUT: usize = 2;
+pub(in crate::ui) const DPI_LAYOUT: usize = 3;
+pub(in crate::ui) const ROW_LAYOUT: usize = 4;
+const LAYOUTS: usize = ROW_LAYOUT + 6;
 
 /// A control of the converter window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +54,14 @@ pub(in crate::ui) enum ConverterTarget {
     /// which takes a press so nothing under it does.
     Picker(UnitRef),
     PickerSheet,
+    /// A page of the rail's Tools group.
+    Tool(Tool),
+    /// A row of a Tools page's card, by its place in it, and the button
+    /// that copies its code.
+    Row(usize),
+    RowCopy(usize),
+    /// The pixel density field.
+    Dpi,
 }
 
 /// What the converter window holds between frames.
@@ -62,26 +75,37 @@ pub(in crate::ui) struct ConverterState {
     /// is read again at the next frame.
     pub(in crate::ui) hover_stale: bool,
     pub(in crate::ui) pinned: bool,
-    /// When the result was last copied.
+    /// The Tools pages, and which one shows in place of the unit page.
+    pub(in crate::ui) tools: ToolPages,
+    /// When the result was last copied, and which row of a Tools page's card
+    /// it was copied from.
     pub(in crate::ui) copied_at: Option<Instant>,
-    /// Where each field's text fell at the last frame, for the pointer: the
-    /// two rows', then the search box's.
-    pub(in crate::ui) layouts: [Option<FieldLayout>; 3],
+    pub(in crate::ui) copied_row: Option<usize>,
+    /// Where each field's text fell at the last frame, for the pointer, at
+    /// the places named above.
+    pub(in crate::ui) layouts: [Option<FieldLayout>; LAYOUTS],
 }
 
 impl ConverterState {
     pub(in crate::ui) fn new(model: ConverterModel) -> ConverterState {
-        ConverterState { model, rail: Rail::new(), picker: None, hover_stale: false, pinned: false, copied_at: None, layouts: Default::default() }
+        ConverterState {
+            model,
+            rail: Rail::new(),
+            picker: None,
+            hover_stale: false,
+            pinned: false,
+            tools: ToolPages::default(),
+            copied_at: None,
+            copied_row: None,
+            layouts: Default::default(),
+        }
     }
 
-    /// Where `side`'s text fell at the last frame.
-    pub(in crate::ui) fn layout(&self, side: Side) -> Option<&FieldLayout> {
-        self.layouts[side.index()].as_ref()
-    }
-
-    /// Where the search box's text fell at the last frame.
-    pub(in crate::ui) fn search_layout(&self) -> Option<&FieldLayout> {
-        self.layouts[SEARCH_LAYOUT].as_ref()
+    /// Where the text at place `at` of the layouts fell at the last frame:
+    /// `Side::index` for the two rows', then `SEARCH_LAYOUT`, `DPI_LAYOUT`
+    /// and `ROW_LAYOUT` and after.
+    pub(in crate::ui) fn layout_at(&self, at: usize) -> Option<&FieldLayout> {
+        self.layouts.get(at)?.as_ref()
     }
 
     /// Whether Copy shows the check at `now`.
@@ -96,6 +120,7 @@ impl ConverterState {
         let shows = self.shows_copied(now);
         if !shows {
             self.copied_at = None;
+            self.copied_row = None;
         }
         Some(shows)
     }
@@ -127,7 +152,7 @@ pub(in crate::ui) struct Scene<'a> {
 pub(in crate::ui) struct Drawn {
     pub(in crate::ui) hits: Vec<(LogicalRect, ConverterTarget)>,
     pub(in crate::ui) caret: Option<FieldShown>,
-    pub(in crate::ui) layouts: [Option<FieldLayout>; 3],
+    pub(in crate::ui) layouts: [Option<FieldLayout>; LAYOUTS],
     pub(in crate::ui) rail: (f32, f32),
     pub(in crate::ui) picker: (f32, f32, f32),
 }
@@ -164,12 +189,19 @@ impl Scene<'_> {
 pub(in crate::ui) fn draw_converter_body(context: &mut RenderContext<'_>, scene: &Scene<'_>) -> Result<Drawn, RenderError> {
     let mut drawn = Drawn::default();
     super::rail_draw::draw_rail(context, scene, &mut drawn)?;
-    for side in [Side::From, Side::To] {
-        super::fields::draw_row(context, scene, side, &mut drawn)?;
+    match scene.state.tools.shown() {
+        Some(Tool::Colour) => super::colour_page::draw_colour_page(context, scene, &mut drawn)?,
+        Some(Tool::Bases) => super::bases_page::draw_bases_page(context, scene, &mut drawn)?,
+        None => {
+            for side in [Side::From, Side::To] {
+                super::fields::draw_row(context, scene, side, &mut drawn)?;
+            }
+            super::buttons::draw_swap(context, scene, &mut drawn)?;
+            super::echo::draw_echo(context, scene)?;
+            super::dpi_field::draw_dpi_field(context, scene, &mut drawn)?;
+            super::buttons::draw_copy(context, scene, &mut drawn)?;
+        }
     }
-    super::buttons::draw_swap(context, scene, &mut drawn)?;
-    super::echo::draw_echo(context, scene)?;
-    super::buttons::draw_copy(context, scene, &mut drawn)?;
     super::hints::draw_hints(context, scene)?;
     if let Some(picker) = scene.state.picker.as_ref() {
         super::picker_draw::draw_picker(context, scene, picker, &mut drawn)?;

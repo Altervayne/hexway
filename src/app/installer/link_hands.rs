@@ -1,11 +1,12 @@
-//! Setup's hands on Hexway's two shortcuts, the Start menu entry and the
-//! desktop shortcut, as the run's plan says. A link is written over, or
-//! taken away, only when it is missing or names this install's program; a
-//! link of the person's own that holds the name is left as it is and not
-//! recorded, and is not reported. A link that cannot be written counts as
-//! missing, said as blocked when Windows denied it, and what Windows said
-//! goes in Setup's report. What the run made where there was nothing is
-//! remembered, so an undo takes away only that.
+//! Setup's hands on one program's two shortcuts, its Start menu entry and
+//! its desktop shortcut, as the run's plan says: Hexway's, and each entry
+//! of a module's program, which has a Start menu entry only. A link is
+//! written over, or taken away, only when it is missing or names this
+//! install's program; a link of the person's own that holds the name is left
+//! as it is and not recorded, and is not reported. A link that cannot be
+//! written counts as missing, said as blocked when Windows denied it, and
+//! what Windows said goes in Setup's report. What the run made where there
+//! was nothing is remembered, so an undo takes away only that.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -15,14 +16,41 @@ use super::link_plan::{LinkPlan, LinkWish};
 use super::setup_report::SetupReport;
 use super::steps::LinksWritten;
 use crate::app::install_folder::{resolved_folder, same_path_text};
-use crate::config::{HEXWAY_SHORTCUT, ProgramRecord};
-use crate::platform::{shortcut_target, write_shortcut};
+use crate::config::{HEXWAY_SHORTCUT, ModuleEntry, ModuleProgram};
+use crate::platform::{ShortcutFailed, shortcut_target, write_program_shortcut};
 use crate::ui::{LinkMissing, LinksMissing};
 
-/// The shortcuts of one run.
+/// What a program's links open, and how they show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct LinkTarget {
+    pub(super) program: PathBuf,
+    /// The folder the program starts in.
+    pub(super) folder: PathBuf,
+    /// The link's file name when none is recorded.
+    pub(super) name: &'static str,
+    pub(super) description: &'static str,
+    pub(super) arguments: &'static str,
+    /// The program's icon the link shows, by its position.
+    pub(super) icon: i32,
+}
+
+impl LinkTarget {
+    /// Hexway's links, to `hexway.exe` in `folder`.
+    pub(super) fn hexway(program: PathBuf, folder: PathBuf) -> LinkTarget {
+        LinkTarget { program, folder, name: HEXWAY_SHORTCUT, description: "Hexway", arguments: "", icon: 0 }
+    }
+
+    /// The link of `module`'s `entry`, to its program in `folder`.
+    pub(super) fn module_entry(module: &ModuleProgram, entry: &'static ModuleEntry, folder: PathBuf) -> LinkTarget {
+        let description = entry.shortcut.strip_suffix(".lnk").unwrap_or(entry.shortcut);
+        let program = folder.join(module.file);
+        LinkTarget { program, folder, name: entry.shortcut, description, arguments: entry.arguments, icon: entry.icon }
+    }
+}
+
+/// The shortcuts of one program in one run.
 pub(super) struct LinkHands {
-    program: PathBuf,
-    folder: PathBuf,
+    target: LinkTarget,
     plan: LinkPlan,
     /// The Start menu's Programs folder and the desktop.
     places: [Option<PathBuf>; 2],
@@ -37,18 +65,16 @@ pub(super) struct LinkHands {
 }
 
 impl LinkHands {
-    /// The links to `program`, which starts in `folder`, as `plan` says, in
-    /// `places`, over what `recorded` lists; what fails goes in `report`.
+    /// The links to `target` as `plan` says, in `places`, over the names
+    /// the record lists, `before`; what fails goes in `report`.
     pub(super) fn new(
-        program: PathBuf,
-        folder: PathBuf,
+        target: LinkTarget,
         plan: LinkPlan,
         places: [Option<PathBuf>; 2],
-        recorded: Option<&ProgramRecord>,
+        before: [Option<String>; 2],
         report: SetupReport,
     ) -> Self {
-        let before = [recorded.and_then(|program| program.shortcut.clone()), recorded.and_then(|program| program.desktop.clone())];
-        LinkHands { program, folder, plan, places, after: before.clone(), before, made: Vec::new(), report }
+        LinkHands { target, plan, places, after: before.clone(), before, made: Vec::new(), report }
     }
 
     /// The Start menu's and the desktop's names for the record: as they were
@@ -79,23 +105,35 @@ impl LinkHands {
     /// Whether the link at `link` names this install's program, as written
     /// or, through a link on the way, as the file system resolves it.
     fn ours(&self, link: &Path) -> bool {
+        let program = &self.target.program;
         shortcut_target(link).is_some_and(|target| {
-            same_path_text(&target, &self.program)
-                || resolved_folder(&target).is_some_and(|target| same_path_text(&target, &self.program))
+            same_path_text(&target, program)
+                || resolved_folder(&target).is_some_and(|target| same_path_text(&target, program))
         })
+    }
+
+    /// Write the link at `link` to the target.
+    fn write_link(&self, link: &Path) -> Result<(), ShortcutFailed> {
+        let target = &self.target;
+        let shown = (target.arguments, target.icon);
+        write_program_shortcut(link, &target.program, &target.folder, target.description, shown)
     }
 
     /// One link in `place`, the record's `slot`: its name as the record
     /// lists it afterwards, and why it is missing when it was meant.
     fn one(&mut self, place: Option<PathBuf>, wish: LinkWish, slot: usize) -> (Option<String>, Option<LinkMissing>) {
         let recorded = self.before[slot].clone();
+        // Nothing recorded to keep: nothing to look for.
+        if wish == LinkWish::Keep && recorded.is_none() {
+            return (None, None);
+        }
         let Some(place) = place else {
             self.report.note("hexway: Windows names no folder for one of Hexway's shortcuts".to_owned());
             return (None, (wish == LinkWish::Write).then_some(LinkMissing::Failed));
         };
         match wish {
             LinkWish::Write => {
-                let name = recorded.unwrap_or_else(|| HEXWAY_SHORTCUT.to_owned());
+                let name = recorded.unwrap_or_else(|| self.target.name.to_owned());
                 let link = place.join(&name);
                 let there = link.exists();
                 // The person's own link under that name stays theirs; a
@@ -103,7 +141,7 @@ impl LinkHands {
                 if there && !self.ours(&link) {
                     return (None, None);
                 }
-                match write_shortcut(&link, &self.program, &self.folder, "Hexway") {
+                match self.write_link(&link) {
                     Ok(()) => {
                         if !there {
                             self.made.push(link);
@@ -126,13 +164,13 @@ impl LinkHands {
                 }
                 // Still Hexway's, it keeps working whether or not the
                 // rewrite lands: the program's path is the same.
-                if let Err(failed) = write_shortcut(&link, &self.program, &self.folder, "Hexway") {
+                if let Err(failed) = self.write_link(&link) {
                     self.report.note(format!("hexway: {} was not written again: {}", link.display(), failed.reason));
                 }
                 (Some(name), None)
             }
             LinkWish::Remove => {
-                for name in recorded.iter().map(String::as_str).chain([HEXWAY_SHORTCUT]) {
+                for name in recorded.iter().map(String::as_str).chain([self.target.name]) {
                     let link = place.join(name);
                     if self.ours(&link) {
                         let _ = std::fs::remove_file(link);
@@ -150,19 +188,44 @@ impl LinkHands {
 
 #[cfg(test)]
 mod tests {
-    use super::LinkHands;
+    use super::{LinkHands, LinkTarget};
     use crate::app::installer::link_plan::{LinkPlan, LinkWish};
     use crate::app::installer::setup_report::{REPORT_FILE_NAME, SetupReport};
     use crate::app::uninstall::scratch_harness::ScratchFolder;
-    use crate::config::ProgramRecord;
+    use crate::config::HEXPICK_PROGRAM;
     use crate::platform::{ComApartment, shortcut_target, write_shortcut};
     use crate::ui::LinkMissing;
 
-    fn hands(scratch: &ScratchFolder, recorded: Option<&ProgramRecord>) -> LinkHands {
+    fn hands(scratch: &ScratchFolder, recorded: Option<&str>) -> LinkHands {
         let folder = scratch.path.join("Hexway");
         let plan = LinkPlan { start_menu: LinkWish::Keep, desktop: LinkWish::Keep };
         let report = SetupReport::new(&scratch.path, "hexway: Setup".to_owned());
-        LinkHands::new(folder.join("hexway.exe"), folder, plan, [None, None], recorded, report)
+        let before = [recorded.map(str::to_owned), None];
+        LinkHands::new(LinkTarget::hexway(folder.join("hexway.exe"), folder), plan, [None, None], before, report)
+    }
+
+    #[test]
+    fn a_module_entry_is_written_under_its_own_name_and_an_update_never_puts_back_a_deleted_one() {
+        let _apartment = ComApartment::enter_single_threaded();
+        let scratch = ScratchFolder::new("links_module");
+        let (folder, place) = (scratch.path.join("Hexway"), scratch.path.join("Programs"));
+        std::fs::create_dir_all(&place).expect("scratch");
+        let report = SetupReport::new(&scratch.path, "hexway: Setup".to_owned());
+        let plan = LinkPlan { start_menu: LinkWish::Write, desktop: LinkWish::Keep };
+        let hexspan = LinkTarget::module_entry(&HEXPICK_PROGRAM, &HEXPICK_PROGRAM.entries[1], folder.clone());
+        assert_eq!((hexspan.name, hexspan.description, hexspan.arguments, hexspan.icon), ("Hexspan.lnk", "Hexspan", "--measure", 1));
+        let places = [Some(place.clone()), None];
+        let mut fresh = LinkHands::new(hexspan.clone(), plan, places.clone(), [None, None], report.clone());
+        assert!(fresh.write().start_entry);
+        assert_eq!(fresh.recorded(), [Some("Hexspan.lnk".to_owned()), None], "no desktop shortcut for a module");
+        assert_eq!(shortcut_target(&place.join("Hexspan.lnk")), Some(folder.join("hexpick.exe")));
+        std::fs::remove_file(place.join("Hexspan.lnk")).expect("the person deletes it");
+        let keep = LinkPlan { start_menu: LinkWish::Keep, desktop: LinkWish::Keep };
+        let recorded = [Some("Hexspan.lnk".to_owned()), None];
+        let mut update = LinkHands::new(hexspan, keep, places, recorded, report);
+        assert!(!update.write().start_entry);
+        assert!(!place.join("Hexspan.lnk").exists(), "an update never recreates it");
+        assert_eq!(update.recorded(), [None, None]);
     }
 
     #[test]
@@ -196,8 +259,7 @@ mod tests {
         let scratch = ScratchFolder::new("links_keep");
         let place = scratch.path.join("Programs");
         std::fs::create_dir_all(&place).expect("scratch");
-        let recorded = ProgramRecord { shortcut: Some("Hexway.lnk".to_owned()), ..ProgramRecord::default() };
-        let mut links = hands(&scratch, Some(&recorded));
+        let mut links = hands(&scratch, Some("Hexway.lnk"));
         assert_eq!(links.one(Some(place.clone()), LinkWish::Keep, 0), (None, None), "deleted: never put back");
         assert!(!place.join("Hexway.lnk").exists());
         let mut fresh = hands(&scratch, None);

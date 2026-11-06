@@ -86,6 +86,15 @@ pub(in crate::ui) const OLDER_VERSIONS: TemplateKey<2> =
 pub(in crate::ui) const OLDER_SCHEMA: TextKey = TextKey::new("installer.older.schema");
 pub(in crate::ui) const OLDER_ANYWAY: TemplateKey<1> = TemplateKey::new("installer.older.anyway", ["version"]);
 
+// The screen tools page.
+pub(in crate::ui) const NEXT: TextKey = TextKey::new("installer.button.next");
+pub(in crate::ui) const BACK: TextKey = TextKey::new("installer.button.back");
+pub(in crate::ui) const TOOLS_CHANGE: TextKey = TextKey::new("installer.tools.change");
+pub(in crate::ui) const TOOLS_TITLE: TextKey = TextKey::new("installer.tools.title");
+pub(in crate::ui) const TOOLS_LEAD: TextKey = TextKey::new("installer.tools.lead");
+pub(in crate::ui) const TOOLS_HEXPICK: TextKey = TextKey::new("installer.tools.hexpick");
+pub(in crate::ui) const TOOLS_REMOVES: TemplateKey<1> = TemplateKey::new("installer.tools.removes", ["module"]);
+
 // The confirms.
 pub(in crate::ui) const CANCEL_INSTALL: TextKey = TextKey::new("installer.confirm.cancel_install");
 pub(in crate::ui) const CANCEL_UPDATE: TemplateKey<1> = TemplateKey::new("installer.confirm.cancel_update", ["installed"]);

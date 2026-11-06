@@ -1,0 +1,117 @@
+//! The screen tools page as the installer mockup's scene 6 sets it, in
+//! English: hidden with no module carried; with one, a fresh install's
+//! Install becomes Next and an update offers Change screen tools; the
+//! Hexpick row unticked on a fresh install and ticked as installed on an
+//! update, its removal line once unticked, no confirm; Back returns; and
+//! the run begins with the boxes as the page leaves them.
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::InstallerView;
+use super::input::Via;
+use super::model::{InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram, ModuleOffer};
+use super::page::{Choices, PageSpec, Part, installed_modules, page_spec};
+use super::target::{ButtonId, CheckId, InstallerAction, Target};
+use crate::config::BarStyle;
+use crate::locale::Catalog;
+use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
+
+fn facts(installed: bool) -> InstallerFacts {
+    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: 1_468_006, installed };
+    InstallerFacts { version: "1.1.0".to_owned(), modules: vec![hexpick], ..InstallerFacts::default() }
+}
+
+fn model(flow: InstallerFlow, facts: InstallerFacts) -> InstallerModel {
+    InstallerModel { program: InstallerProgram::Setup, flow, page: InstallerPage::First, facts }
+}
+
+fn spec(model: &InstallerModel, choices: Choices) -> PageSpec {
+    page_spec(model, choices, Catalog::english())
+}
+
+fn button_ids(spec: &PageSpec) -> Vec<ButtonId> {
+    spec.buttons.iter().map(|button| button.id).collect()
+}
+
+fn enter() -> StartKeyEvent {
+    StartKeyEvent::Pressed { key: StartKey::Enter, modifiers: StartModifiers::default(), repeat: false }
+}
+
+#[test]
+fn with_no_module_carried_the_first_page_installs_and_the_update_offers_no_tools() {
+    let none = InstallerFacts { version: "1.1.0".to_owned(), ..InstallerFacts::default() };
+    let fresh = spec(&model(InstallerFlow::Install, none.clone()), Choices { tools: true, ..Choices::default() });
+    assert_eq!(fresh.heading, "Install Hexway 1.1.0", "the page stays hidden");
+    assert_eq!(button_ids(&fresh), [ButtonId::Cancel, ButtonId::Begin]);
+    let update = spec(&model(InstallerFlow::Update, none), Choices::default());
+    assert!(!button_ids(&update).contains(&ButtonId::ChangeTools));
+}
+
+#[test]
+fn with_a_module_install_becomes_next_and_an_update_offers_change_screen_tools() {
+    let fresh = spec(&model(InstallerFlow::Install, facts(false)), Choices::default());
+    assert_eq!(button_ids(&fresh), [ButtonId::Cancel, ButtonId::Next]);
+    assert_eq!(fresh.buttons[1].label, "Next");
+    assert!(fresh.buttons[1].primary);
+    let update = spec(&model(InstallerFlow::Update, facts(true)), Choices::default());
+    assert_eq!(button_ids(&update), [ButtonId::ChangeTools, ButtonId::Cancel, ButtonId::Begin]);
+    assert_eq!(update.buttons[0].label, "Change screen tools");
+}
+
+#[test]
+fn the_page_offers_hexpick_unticked_when_fresh_and_says_what_unticking_an_installed_one_removes() {
+    let fresh = model(InstallerFlow::Install, facts(false));
+    let page = spec(&fresh, Choices { tools: true, modules: installed_modules(&fresh.facts), ..Choices::default() });
+    assert_eq!(page.heading, "Screen tools");
+    assert_eq!(page.leads, [("Add them now or later; each runs inside Hexway.".to_owned(), true)]);
+    let Some(Part::Row { label, help, check, on, size, state, .. }) = page.card.first() else {
+        panic!("a row: {:?}", page.card);
+    };
+    assert_eq!((label.as_str(), *check, *on), ("Hexpick", CheckId::Module(0), false));
+    assert_eq!(help, &["A colour picker, with Hexspan, the screen ruler."]);
+    assert_eq!((size.as_deref(), state), (Some("1.4 MB"), &None));
+    assert_eq!(button_ids(&page), [ButtonId::Back, ButtonId::Cancel, ButtonId::Begin]);
+    assert_eq!(page.buttons[2].label, "Install");
+    let update = model(InstallerFlow::Update, facts(true));
+    let ticked = spec(&update, Choices { tools: true, modules: installed_modules(&update.facts), ..Choices::default() });
+    assert!(matches!(ticked.card.first(), Some(Part::Row { on: true, state: None, .. })), "installed: ticked");
+    assert_eq!(ticked.buttons[2].label, "Update");
+    let unticked = spec(&update, Choices { tools: true, modules: 0, ..Choices::default() });
+    let Some(Part::Row { state, .. }) = unticked.card.first() else {
+        panic!("a row");
+    };
+    assert_eq!(state.as_deref(), Some("Removes Hexpick; its settings and saved files stay."));
+}
+
+#[test]
+fn next_opens_the_page_back_returns_and_the_run_begins_with_the_module_s_box() {
+    let now = Instant::now();
+    let fresh = model(InstallerFlow::Install, facts(false));
+    let mut view = InstallerView::new(fresh, Catalog::english(), BarStyle::Premium, Duration::from_millis(500));
+    assert_eq!(view.on_key(enter(), now).action, InstallerAction::None, "Next goes on to the page");
+    assert!(view.choices.tools);
+    let via = Via { pointer: false, enter: false, began: now };
+    view.activate(Target::Button(ButtonId::Back), via);
+    assert!(!view.choices.tools, "Back returns to the first page");
+    view.activate(Target::Button(ButtonId::Next), via);
+    assert!(view.choices.tools);
+    // Ticked as a click on the drawn box ticks it.
+    view.choices.modules ^= 1;
+    let later = now + Duration::from_secs(1);
+    let begun = view.on_key(enter(), later);
+    let expected = InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 1 };
+    assert_eq!(begun.action, expected);
+}
+
+#[test]
+fn an_update_that_never_opens_the_page_keeps_hexpick_installed() {
+    let now = Instant::now();
+    let update = model(InstallerFlow::Update, facts(true));
+    let mut view = InstallerView::new(update, Catalog::english(), BarStyle::Premium, Duration::from_millis(500));
+    let InstallerAction::Begin { modules, .. } = view.on_key(enter(), now).action else {
+        panic!("the update begins");
+    };
+    assert_eq!(modules, 1, "the installed module is placed again");
+}

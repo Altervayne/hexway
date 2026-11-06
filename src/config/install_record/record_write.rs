@@ -1,8 +1,9 @@
 //! Writing `install.ini` through the shipped sequence with no save point, as
 //! `state.ini` is written: each key the record names is set or removed in
-//! place, and every other line, an unknown section or key included, stays as
-//! it was. A record holding a name that is not bare, or a value that would
-//! break a line, is refused whole before anything is written.
+//! place, a module's section goes once the record no longer lists its
+//! program, and every other line, an unknown section or key included, stays
+//! as it was. A record holding a name that is not bare, or a value that
+//! would break a line, is refused whole before anything is written.
 
 // -- Std Imports --
 use std::path::Path;
@@ -11,7 +12,7 @@ use std::path::Path;
 use super::{
     InstallRecord, KEY_DESKTOP, KEY_FILES, KEY_FOLDER, KEY_INSTALLED_AT, KEY_INSTALLING, KEY_LANGUAGE, KEY_SCHEMA,
     KEY_SETTINGS_SCHEMA, KEY_SHA256, KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION, PROGRAM_PREFIX, SECTION_INSTALL,
-    is_bare_file_name, is_bare_shortcut_name, is_program_token,
+    MODULE_PROGRAMS, is_bare_file_name, is_bare_shortcut_name, is_program_token,
 };
 use crate::config::settings::{
     SaveOutcome, SettingsPaths, StoreOperation, read_settings_bytes, save_without_save_points,
@@ -63,8 +64,8 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
         if let Some(name) = program.files.iter().find(|name| !is_bare_file_name(name)) {
             return Err(format!("{name} is not a bare file name"));
         }
-        let links = [&program.shortcut, &program.desktop];
-        if let Some(name) = links.into_iter().flatten().find(|name| !is_bare_shortcut_name(name)) {
+        let links = program.shortcuts.iter().chain(&program.desktop);
+        if let Some(name) = links.into_iter().find(|name| !is_bare_shortcut_name(name)) {
             return Err(format!("{name} is not a bare shortcut name"));
         }
         let section = format!("{PROGRAM_PREFIX}{}", program.token);
@@ -72,10 +73,16 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
             set(&section, KEY_VERSION, program.version.clone()),
             set(&section, KEY_SETTINGS_SCHEMA, program.settings_schema.to_string()),
             set(&section, KEY_FILES, program.files.join(", ")),
-            optional(&section, KEY_SHORTCUT, program.shortcut.as_ref()),
+            optional(&section, KEY_SHORTCUT, Some(program.shortcuts.join(", ")).filter(|names| !names.is_empty()).as_ref()),
             optional(&section, KEY_DESKTOP, program.desktop.as_ref()),
             set(&section, KEY_SHA256, program.sha256.clone()),
         ]);
+    }
+    // A module's program the record no longer lists was taken away: its
+    // section goes with it.
+    let listed = |token: &str| record.programs.iter().any(|program| program.token == token);
+    for module in MODULE_PROGRAMS.iter().filter(|module| !listed(module.token)) {
+        operations.push(StoreOperation::RemoveRecord { section: format!("{PROGRAM_PREFIX}{}", module.token) });
     }
     let broken = operations.iter().find_map(|operation| match operation {
         StoreOperation::SetKey { key, value, .. } if value.chars().any(char::is_control) => Some(key.clone()),

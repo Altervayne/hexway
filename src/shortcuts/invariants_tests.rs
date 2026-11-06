@@ -8,7 +8,7 @@ use super::def::{Combo, Switch};
 use super::tools::PointerKey;
 use super::{
     Binding, GLOBALS, GlobalShortcut, KeyFile, KeyRef, POINTER_KEYS, Pointer, Rebindable, SURFACE_KEYS, Scope,
-    ShortcutDef, Surface, TOOL_KEYS, ToolScope, key_by_id,
+    ShortcutDef, TOOL_KEYS, ToolScope, key_by_id,
 };
 use crate::config::{
     ConfigFile, EffectiveSettings, HexpickKey, HexpickSettings, HexsnapKey, HexsnapSettings, HotkeyKey, HotkeySetting,
@@ -263,30 +263,6 @@ fn hexpicks_own_keys_name_no_mode_and_only_the_digits_go_by_place() {
         }
         for combo in def.keys {
             assert_eq!(combo.by_place, matches!(combo.key, KeyRef::Digit(_)), "{}", def.id);
-        }
-    }
-}
-
-#[test]
-fn a_surface_key_is_fixed_has_keys_and_no_hint_and_no_two_in_one_window_share_one() {
-    for (index, def) in SURFACE_KEYS.iter().enumerate() {
-        let Scope::Surface(window) = def.scope else {
-            panic!("{} is not surface-scoped", def.id);
-        };
-        assert_eq!(def.binding, Binding::Fixed, "{}", def.id);
-        assert!(!def.keys.is_empty(), "{} answers no key", def.id);
-        assert!(def.hint.is_none(), "{}: a window's keys are not in a hint list", def.id);
-        assert!(def.id.starts_with(match window {
-            Surface::Start => "start.",
-            Surface::Settings => "settings.",
-            Surface::Editor => "editor.",
-        }));
-        for other in &SURFACE_KEYS[index + 1..] {
-            if other.scope == def.scope {
-                for combo in def.keys {
-                    assert!(!other.keys.contains(combo), "{} and {} share {combo:?}", def.id, other.id);
-                }
-            }
         }
     }
 }

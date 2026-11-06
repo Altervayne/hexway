@@ -8,7 +8,7 @@ use crate::locale::TextKey;
 use super::{noted, unit, APPROXIMATE, BRAND, CONVENTION, EXBI, GIBI, HISTORICAL, KIBI, LEGACY, MEBI, PEBI, TEBI, Unit};
 use super::kinds::Category::{Data, Energy};
 use super::kinds::Conv::{Linear};
-use super::kinds::Group::{Atomic, Binary, Bits, Cgs, Decimal, Explosive, Fun, Heat, Mechanical, Planck, Si, Ungrouped};
+use super::kinds::Group::{Atomic, Binary, Bits, Cgs, Decimal, Electrical, Explosive, Fun, Heat, Mechanical, Planck, Si};
 
 /// The data units.
 pub(super) const DATA: &[Unit] = &[
@@ -35,13 +35,13 @@ pub(super) const DATA: &[Unit] = &[
 
 /// The energy units.
 pub(super) const ENERGY: &[Unit] = &[
-    unit(Energy, Ungrouped, Linear(1.0), LEGACY, TextKey::new("unit.j"), TextKey::new("unit.name.j"), TextKey::new("unit.plural.j")),
-    unit(Energy, Ungrouped, Linear(1000.0), LEGACY, TextKey::new("unit.kj"), TextKey::new("unit.name.kj"), TextKey::new("unit.plural.kj")),
-    unit(Energy, Ungrouped, Linear(4.184), LEGACY, TextKey::new("unit.cal"), TextKey::new("unit.name.cal"), TextKey::new("unit.plural.cal")),
-    unit(Energy, Ungrouped, Linear(4184.0), LEGACY, TextKey::new("unit.kcal"), TextKey::new("unit.name.kcal"), TextKey::new("unit.plural.kcal")),
-    unit(Energy, Ungrouped, Linear(3600.0), LEGACY, TextKey::new("unit.wh"), TextKey::new("unit.name.wh"), TextKey::new("unit.plural.wh")),
-    unit(Energy, Ungrouped, Linear(3.6e6), LEGACY, TextKey::new("unit.kwh"), TextKey::new("unit.name.kwh"), TextKey::new("unit.plural.kwh")),
-    unit(Energy, Ungrouped, Linear(1055.05585262), LEGACY, TextKey::new("unit.btu"), TextKey::new("unit.name.btu"), TextKey::new("unit.plural.btu")),
+    unit(Energy, Si, Linear(1.0), LEGACY, TextKey::new("unit.j"), TextKey::new("unit.name.j"), TextKey::new("unit.plural.j")),
+    unit(Energy, Si, Linear(1000.0), LEGACY, TextKey::new("unit.kj"), TextKey::new("unit.name.kj"), TextKey::new("unit.plural.kj")),
+    unit(Energy, Heat, Linear(4.184), LEGACY, TextKey::new("unit.cal"), TextKey::new("unit.name.cal"), TextKey::new("unit.plural.cal")),
+    unit(Energy, Heat, Linear(4184.0), LEGACY, TextKey::new("unit.kcal"), TextKey::new("unit.name.kcal"), TextKey::new("unit.plural.kcal")),
+    unit(Energy, Electrical, Linear(3600.0), LEGACY, TextKey::new("unit.wh"), TextKey::new("unit.name.wh"), TextKey::new("unit.plural.wh")),
+    unit(Energy, Electrical, Linear(3.6e6), LEGACY, TextKey::new("unit.kwh"), TextKey::new("unit.name.kwh"), TextKey::new("unit.plural.kwh")),
+    unit(Energy, Heat, Linear(1055.05585262), LEGACY, TextKey::new("unit.btu"), TextKey::new("unit.name.btu"), TextKey::new("unit.plural.btu")),
     unit(Energy, Si, Linear(1e6), 0, TextKey::new("unit.mj"), TextKey::new("unit.name.mj"), TextKey::new("unit.plural.mj")),
     unit(Energy, Si, Linear(1e9), 0, TextKey::new("unit.gj"), TextKey::new("unit.name.gj"), TextKey::new("unit.plural.gj")),
     noted(Energy, Heat, Linear(4.1868), 0, TextKey::new("unit.cal_it"), TextKey::new("unit.name.cal_it"), TextKey::new("unit.plural.cal_it"), TextKey::new("unit.tip.cal_it")),

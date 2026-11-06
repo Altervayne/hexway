@@ -87,9 +87,11 @@ pub use held_images::{
 pub use image_users::{image_places, used_image_names};
 pub use install_record::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, INSTALL_RECORD_SCHEMA, InstallRecord,
-    InstallRecordRead, ProgramRecord, QUIET_ARGUMENT, SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values,
-    load_install_record, save_install_record,
+    InstallRecordRead, MEASURE_ARGUMENT, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, ProgramRecord, QUIET_ARGUMENT,
+    SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record, save_install_record,
 };
+#[cfg(test)]
+pub use install_record::HEXPICK_PROGRAM;
 pub use keys::parse_leave_win_key_to;
 pub use images::{
     default_images_folder, image_file, image_names_in, image_reference, image_reference_text,

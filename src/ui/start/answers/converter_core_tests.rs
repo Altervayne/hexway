@@ -91,8 +91,38 @@ fn the_lists_cover_the_table_in_the_order_a_picker_shows() {
     assert!(metres < kilometres, "smaller first within a group");
 }
 
+/// The kind of `id`'s groups in the order its picker lists them, by the
+/// ending of each header's key.
+fn group_order(id: &str) -> Vec<&'static str> {
+    let mut order: Vec<&'static str> = Vec::new();
+    for member in units_of(unit(id).category()) {
+        let name = member.group_name().key().strip_prefix("unit.group.").expect("a group key");
+        if !order.contains(&name) {
+            order.push(name);
+        }
+    }
+    order
+}
+
 #[test]
-fn every_unit_reads_through_its_handle_with_a_symbol_a_name_and_a_group_where_it_has_one() {
+fn each_kind_lists_its_groups_in_the_order_the_mockup_gives() {
+    assert_eq!(group_order("km"), ["metric", "small", "planck", "imperial", "astronomy", "typography", "historical", "fun"]);
+    assert_eq!(group_order("m2"), ["metric", "imperial", "small", "historical", "fun"]);
+    assert_eq!(group_order("l"), ["metric", "kitchen", "imperial", "customary", "historical", "fun"]);
+    assert_eq!(group_order("kg"), ["metric", "imperial", "gems", "historical", "atomic", "planck", "astronomy"]);
+    assert_eq!(group_order("c"), ["common", "absolute", "historical", "oven", "planck"]);
+    assert_eq!(group_order("kmh"), ["metric", "imperial", "physics", "fun"]);
+    assert_eq!(group_order("h"), ["si", "common", "calendar", "astronomy", "fun", "planck"]);
+    assert_eq!(group_order("gb"), ["decimal", "binary", "bits"]);
+    assert_eq!(group_order("kcal"), ["si", "heat", "electrical", "mechanical", "cgs", "atomic", "explosive", "planck", "fun"]);
+    assert_eq!(group_order("bar"), ["si", "customary", "medical", "weather"]);
+    assert_eq!(group_order("mpg_us"), ["metric", "customary"]);
+    let ids = |kind: &str| units_of(unit(kind).category()).into_iter().map(|member| member.id()).collect::<Vec<_>>();
+    assert_eq!(ids("c")[..3], ["c", "f", "k"], "a scale with an offset keeps the table's order");
+}
+
+#[test]
+fn every_unit_reads_through_its_handle_with_a_symbol_a_name_and_a_group() {
     let english = Catalog::english();
     for kind in categories() {
         for member in units_of(kind) {
@@ -101,9 +131,7 @@ fn every_unit_reads_through_its_handle_with_a_symbol_a_name_and_a_group_where_it
             assert!(!english.text(member.name()).is_empty() && !english.text(member.plural()).is_empty());
             let niche = member.is_historical() || member.is_approximate() || member.is_convention();
             assert!(!niche || member.tip().is_some(), "{}: a niche unit with no tooltip", member.id());
-            if let Some(group) = member.group_name() {
-                assert!(!english.text(group).is_empty());
-            }
+            assert!(!english.text(member.group_name()).is_empty());
             assert_eq!(member.is_pixel(), member.id() == "px");
             assert_eq!(member.is_table(), member.id() == "gas_mark");
         }

@@ -198,6 +198,7 @@ impl InstallerView {
                         choices.remove_settings = !choices.remove_settings;
                         choices.sheet &= choices.remove_settings;
                     }
+                    CheckId::Module(index) => choices.modules ^= 1 << index,
                 }
                 InstallerOutcome::redraw(true)
             }

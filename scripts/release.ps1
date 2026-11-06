@@ -1,11 +1,11 @@
-# Builds a Hexway release in its two steps: the release hexway.exe first,
-# then hexway-setup.exe carrying it (Cargo cannot make one program another's
-# input). Both build in their own target folder, target\bundle-build, so a
-# Hexway running from target\release never blocks the build. The release
-# lands in target\release\bundle\<version>\: Setup under its download name,
-# the standalone hexway.exe it carries, and SHA256SUMS.txt with the SHA-256
-# of both in upper case, as Get-FileHash shows them, for the release notes
-# and the download page.
+# Builds a Hexway release in its two steps: the release hexway.exe and
+# hexpick.exe first, then hexway-setup.exe carrying both (Cargo cannot make
+# one program another's input). All build in their own target folder,
+# target\bundle-build, so a Hexway running from target\release never blocks
+# the build. The release lands in target\release\bundle\<version>\: Setup
+# under its download name, the standalone hexway.exe and hexpick.exe it
+# carries, and SHA256SUMS.txt with the SHA-256 of all three in upper case,
+# as Get-FileHash shows them, for the release notes and the download page.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -DownloadPage https://example.org/hexway
@@ -50,8 +50,8 @@ try {
     $targetDir = Join-Path $root 'target\bundle-build'
     $built = Join-Path $targetDir 'release'
 
-    cargo build --release --bin hexway --target-dir $targetDir
-    if ($LASTEXITCODE -ne 0) { throw 'hexway.exe did not build' }
+    cargo build --release --bin hexway --bin hexpick --target-dir $targetDir
+    if ($LASTEXITCODE -ne 0) { throw 'hexway.exe or hexpick.exe did not build' }
 
     $env:HEXWAY_SETUP_PAYLOAD = $built
     cargo build --release --bin hexway-setup --target-dir $targetDir
@@ -61,12 +61,14 @@ try {
     $bundle = Join-Path $root "target\release\bundle\$version"
     New-Item -ItemType Directory -Force $bundle | Out-Null
     $program = Join-Path $bundle 'hexway.exe'
+    $module = Join-Path $bundle 'hexpick.exe'
     $setup = Join-Path $bundle "Hexway-Setup-$version.exe"
     Copy-Item (Join-Path $built 'hexway.exe') $program -Force
+    Copy-Item (Join-Path $built 'hexpick.exe') $module -Force
     Copy-Item (Join-Path $built 'hexway-setup.exe') $setup -Force
 
     $sums = @()
-    foreach ($file in $program, $setup) {
+    foreach ($file in $program, $module, $setup) {
         $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToUpperInvariant()
         $name = Split-Path -Leaf $file
         $sums += '{0}  {1}' -f $hash, $name

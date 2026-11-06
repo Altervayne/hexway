@@ -7,13 +7,13 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::converter_window_tests::{FROM_FIELD, centre, converter_hits, draw, field_text, press, type_text, window};
+use super::converter_window_tests::{FROM_FIELD, centre, converter_hits, draw, field_text, press, shown_tool, type_text, window};
 use super::outcome::{CaptionCommand, SettingsAction};
 use super::target::Target;
 use super::SettingsView;
 use crate::config::BarStyle;
 use crate::render::{LogicalPoint, RenderDevice};
-use crate::ui::converter::{ConverterTarget, Side, rail_column};
+use crate::ui::converter::{ConverterTarget, Side, Tool, rail_column};
 use crate::ui::start::converter_core::unit_named;
 use crate::ui::start::{StartButton, StartKey, StartKeyEvent, StartModifiers, StartPointerEvent};
 
@@ -99,6 +99,7 @@ fn control_up_and_down_step_the_kinds_from_a_field_and_stop_at_the_ends() {
         press(&mut view, StartKey::Down, CONTROL);
     }
     assert_eq!(kind_of(&view), "lm", "the last kind");
+    assert_eq!(shown_tool(&view), Some(Tool::Bases), "and the Tools pages after it, the last row of the rail");
 }
 
 #[test]
@@ -106,7 +107,11 @@ fn home_and_end_and_the_arrows_move_in_the_rail_and_the_page_follows() {
     let mut view = window("en", BarStyle::Premium);
     view.focus = stop(ConverterTarget::Rail);
     press(&mut view, StartKey::End, PLAIN);
-    assert_eq!(kind_of(&view), "lm");
+    assert_eq!(shown_tool(&view), Some(Tool::Bases), "the last row is a page of the Tools group");
+    press(&mut view, StartKey::Up, PLAIN);
+    assert_eq!(shown_tool(&view), Some(Tool::Colour));
+    press(&mut view, StartKey::Up, PLAIN);
+    assert_eq!((shown_tool(&view), kind_of(&view)), (None, "lm"));
     press(&mut view, StartKey::Up, PLAIN);
     assert_eq!(kind_of(&view), "lux");
     press(&mut view, StartKey::Home, PLAIN);

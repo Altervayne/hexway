@@ -94,7 +94,7 @@ pub use commands::{AskAnswer, AskLine, CommandContent, CommandKind, RunAsk, Side
 pub use side::SideAction;
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
-pub(in crate::ui) use draw::{PREMIUM_RADIUS, corner_strip, panel_shape};
+pub(in crate::ui) use draw::{CHECKER_DARK, CHECKER_LIGHT, PREMIUM_RADIUS, corner_strip, panel_shape};
 pub use drag_page::Rendition;
 pub use edit::{Landing, layout_notice_words};
 pub use events::{

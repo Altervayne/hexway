@@ -62,6 +62,11 @@ pub(super) fn field_text(view: &SettingsView, side: Side) -> String {
     view.converter.as_ref().expect("a converter").model.field(side).text().to_owned()
 }
 
+/// The Tools page showing in place of the unit page, if one does.
+pub(super) fn shown_tool(view: &SettingsView) -> Option<crate::ui::converter::Tool> {
+    view.converter.as_ref().expect("a converter").tools.shown()
+}
+
 #[test]
 fn every_control_lies_inside_the_window_apart_from_the_others_and_answers_where_it_is_drawn() {
     let device = RenderDevice::new().expect("a render device");
@@ -191,7 +196,8 @@ fn keep_on_top_toggles_and_an_answer_while_open_fills_the_fields_from_from() {
     assert!(view.converter_prefill(&prefill));
     assert_eq!(view.focus, Some(FROM_FIELD));
     assert_eq!((field_text(&view, Side::From), field_text(&view, Side::To)), ("2".to_owned(), "4.40925".to_owned()));
-    assert!(!view.converter_prefill(&Prefill::Bases { value: 255, base: 16 }), "no unit page change");
+    assert!(view.converter_prefill(&Prefill::Bases { value: 255, base: 16 }), "a number opens its own page");
+    assert_eq!(view.focus, Some(Target::Converter(ConverterTarget::Row(3))));
     let memory = view.converter_memory().expect("a memory");
     let reopened = SettingsView::converter_window(test_model::model(), BarStyle::Premium, Catalog::english(), (memory, None));
     assert_eq!(field_text(&reopened, Side::To), "2.20462", "the last kind and units, from one");

@@ -15,16 +15,16 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::finisher::{holds_only_own, start_finisher};
 use super::install_links::{link_folder, link_names_install, remove_entry_if_ours};
+use super::program_names::program_names;
 use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
-use crate::app::install_folder::PROBE_NAMES;
 use crate::app::takeover::{Settled, settle_record};
 use crate::config::{
-    HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, InstallRecordRead, default_state_path,
+    HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecordRead, MODULE_PROGRAMS, default_state_path,
     load_install_record, load_state, save_shell_off,
 };
 use crate::platform::{
-    APPS_ENTRY_KEY, Recycling, SIGN_IN_APPROVED, SIGN_IN_RUN, data_folders, read_run_value, recycle_folder, running_hexways,
-    starts_this_hexway, wait_for_exit, write_run_value,
+    APPS_ENTRY_KEY, Recycling, SIGN_IN_APPROVED, SIGN_IN_RUN, data_folders_of, read_run_value, recycle_folder,
+    running_hexways, starts_this_hexway, wait_for_exit, write_run_value,
 };
 
 /// Windows' error when a rename crosses drives.
@@ -82,10 +82,11 @@ impl SystemHands {
         SystemHands { apps_entry_key: apps_entry_key.to_owned(), state_path: Some(state_path), ..self }
     }
 
-    /// The programs a shortcut of this install names: the program in the
-    /// folder as resolved, and as this uninstaller was started.
-    fn programs(&self) -> [PathBuf; 2] {
-        [self.folder.join(HEXWAY_PROGRAM), self.own_program.clone()]
+    /// The programs a shortcut of this install names: Hexway's in the folder
+    /// as resolved, and as this uninstaller was started, and each module's.
+    fn programs(&self) -> Vec<PathBuf> {
+        let modules = MODULE_PROGRAMS.iter().map(|module| self.folder.join(module.file));
+        [self.folder.join(HEXWAY_PROGRAM), self.own_program.clone()].into_iter().chain(modules).collect()
     }
 
     /// The same hands, ending the running Hexways at once.
@@ -115,33 +116,13 @@ fn is_directly_in(path: &Path, folder: &Path) -> bool {
     parent.is_some() && parent == std::fs::canonicalize(folder).ok()
 }
 
-/// `known` and every name in `listed` not already in it, in order.
-fn with_known(known: &str, listed: impl IntoIterator<Item = String>) -> Vec<String> {
-    let mut names = vec![known.to_owned()];
-    for name in listed {
-        if !names.iter().any(|kept| kept.eq_ignore_ascii_case(&name)) {
-            names.push(name);
-        }
-    }
-    names
-}
-
 impl UninstallHands for SystemHands {
     fn read_names(&mut self) -> ProgramNames {
         let (programs, refused) = match load_install_record(&self.folder.join(INSTALL_RECORD_FILE_NAME)) {
             InstallRecordRead::Here { record, refused_names } => (record.programs, refused_names),
             InstallRecordRead::Absent | InstallRecordRead::Unreadable(_) => (Vec::new(), Vec::new()),
         };
-        let mut files = with_known(HEXWAY_PROGRAM, programs.iter().flat_map(|program| program.files.clone()));
-        files.extend(PROBE_NAMES.map(str::to_owned));
-        let start = with_known(HEXWAY_SHORTCUT, programs.iter().filter_map(|program| program.shortcut.clone()));
-        let desktop = with_known(HEXWAY_SHORTCUT, programs.iter().filter_map(|program| program.desktop.clone()));
-        let shortcuts = start
-            .into_iter()
-            .map(|name| (LinkPlace::StartMenu, name))
-            .chain(desktop.into_iter().map(|name| (LinkPlace::Desktop, name)))
-            .collect();
-        ProgramNames { files, shortcuts, refused }
+        program_names(&programs, refused)
     }
 
     fn quit_running_hexways(&mut self) -> QuitAnswer {
@@ -231,8 +212,8 @@ impl UninstallHands for SystemHands {
         }
     }
 
-    fn recycle(&mut self, folder: DataFolder) -> Result<(), PathBuf> {
-        let [local, roaming] = data_folders();
+    fn recycle(&mut self, folder: DataFolder, product: &str) -> Result<(), PathBuf> {
+        let [local, roaming] = data_folders_of(product);
         let Some(path) = (match folder {
             DataFolder::Local => local,
             DataFolder::Roaming => roaming,
@@ -297,16 +278,10 @@ impl UninstallHands for SystemHands {
 
 #[cfg(test)]
 mod tests {
-    use super::{SystemHands, with_known};
+    use super::SystemHands;
     use crate::app::uninstall::scratch_harness::ScratchFolder;
     use crate::app::uninstall::steps::{FolderEnd, LinkPlace, UninstallHands};
     use crate::platform::{ComApartment, shortcut_target, write_shortcut};
-
-    #[test]
-    fn the_known_names_come_first_and_a_listed_name_is_never_repeated() {
-        let listed = ["HEXWAY.EXE", "hexway-setup.exe", "hexway-setup.exe"].map(str::to_owned);
-        assert_eq!(with_known("hexway.exe", listed), ["hexway.exe", "hexway-setup.exe"]);
-    }
 
     #[test]
     fn files_go_once_and_again_without_failing_and_a_folder_with_the_person_s_file_stays() {

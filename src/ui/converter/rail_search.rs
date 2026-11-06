@@ -8,8 +8,8 @@
 //! the second character on, so the first letter of a word never moves it.
 
 // -- Crate Imports --
-use super::rail_rows::{listed_categories, short_name};
-use crate::locale::{Catalog, folded_needle};
+use super::rail_rows::{RailRow, Tool, listed_places, short_name};
+use crate::locale::{Catalog, TextKey, folded_needle};
 use crate::ui::controls::TextEdit;
 use crate::ui::start::converter_core::{
     CategoryRef, Closeness, UnitRef, closeness, search_languages, unit_matches,
@@ -24,6 +24,8 @@ const MAXIMUM_HITS: usize = 40;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) enum Hit {
     Category(CategoryRef),
+    /// A page of the Tools group.
+    Tool(Tool),
     Unit(UnitRef),
 }
 
@@ -100,26 +102,34 @@ impl Search {
     }
 }
 
-/// What `query` finds, the kinds then the units, each best match first and
-/// then in the rail's or the table's order, and the place of the best match
-/// of both lists.
+/// What `query` finds, the kinds and Tools pages then the units, each best
+/// match first and then in the rail's or the table's order, and the place of
+/// the best match of both lists.
 fn find(query: &str, catalog: &Catalog) -> (Vec<Hit>, usize) {
     let needle = folded_needle(query);
     if needle.is_empty() {
         return (Vec::new(), 0);
     }
     let languages = search_languages(catalog);
-    let closeness_of = |category: CategoryRef| {
-        let keys = [Some(category.name()), short_name(category)].into_iter().flatten();
+    let closeness_of = |keys: [Option<TextKey>; 2]| {
         let names: Vec<(usize, &str)> = keys
+            .into_iter()
+            .flatten()
             .flat_map(|key| languages.iter().enumerate().map(move |(place, language)| (place, language.text(key))))
             .collect();
         closeness(names, &needle)
     };
-    let mut kinds: Vec<(Closeness, usize, CategoryRef)> = listed_categories()
+    let mut kinds: Vec<(Closeness, usize, Hit)> = listed_places()
         .into_iter()
         .enumerate()
-        .filter_map(|(place, category)| Some((closeness_of(category)?, place, category)))
+        .filter_map(|(place, row)| {
+            let (hit, keys) = match row {
+                RailRow::Category(category) => (Hit::Category(category), [Some(category.name()), short_name(category)]),
+                RailRow::Tool(tool) => (Hit::Tool(tool), [Some(tool.name()), Some(tool.aliases())]),
+                RailRow::Header(_) => return None,
+            };
+            Some((closeness_of(keys)?, place, hit))
+        })
         .collect();
     kinds.sort_unstable_by_key(|(found, place, _)| (*found, *place));
     let units = unit_matches(query, catalog);
@@ -130,7 +140,7 @@ fn find(query: &str, catalog: &Catalog) -> (Vec<Hit>, usize) {
         _ => false,
     };
     let best = if best_is_unit { kinds.len() } else { 0 };
-    let kinds = kinds.into_iter().map(|(.., category)| Hit::Category(category));
+    let kinds = kinds.into_iter().map(|(.., hit)| hit);
     let hits = kinds.chain(units.into_iter().map(|(_, unit)| Hit::Unit(unit))).take(MAXIMUM_HITS).collect();
     (hits, best)
 }

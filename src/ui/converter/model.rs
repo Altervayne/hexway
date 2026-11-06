@@ -8,9 +8,11 @@
 //! answers with.
 
 // Submodules.
+mod dpi;
 mod select;
 
 // -- Crate Imports --
+use self::dpi::density_text;
 use super::memory::ConverterMemory;
 use crate::locale::Catalog;
 use crate::ui::controls::TextEdit;
@@ -27,7 +29,7 @@ pub(in crate::ui) enum Side {
 }
 
 impl Side {
-    pub(super) fn index(self) -> usize {
+    pub(in crate::ui) fn index(self) -> usize {
         match self {
             Side::From => 0,
             Side::To => 1,
@@ -64,6 +66,9 @@ pub(in crate::ui) struct ConverterModel {
     edited: Side,
     /// The text of the field typed in is not a number.
     unreadable: bool,
+    /// The pixel density field, and whether its text is no density.
+    dpi_field: TextEdit,
+    dpi_refused: bool,
     memory: ConverterMemory,
 }
 
@@ -80,6 +85,8 @@ impl ConverterModel {
             values: [None; 2],
             edited: Side::From,
             unreadable: false,
+            dpi_field: density_text(memory.dpi(), catalog),
+            dpi_refused: false,
             memory,
         };
         model.set_value(Side::From, 1.0, catalog);
@@ -88,17 +95,23 @@ impl ConverterModel {
 
     /// Show what an answer in Start hands over: its kind, its unit and its
     /// value unrounded in From, its target or the remembered one in To, and
-    /// the density it read a pixel at, the default one when it stated none,
-    /// so the window agrees with the answer. A colour or a whole number in a
+    /// the density it read a pixel at, the default one when it stated none
+    /// (an answer with no pixel in it leaves the density alone), so the
+    /// window agrees with the answer. A colour or a whole number in a
     /// base changes nothing on the unit page. Reports whether the fields
     /// changed.
     pub(in crate::ui) fn prefill(&mut self, prefill: &Prefill, catalog: &Catalog) -> bool {
         let Prefill::Unit { category, from, to, value, dpi } = *prefill else {
             return false;
         };
-        self.memory.set_dpi(dpi.unwrap_or(DEFAULT_DPI));
+        let to = to.unwrap_or_else(|| self.memory.to_beside(category, from));
+        // Only an answer that involves a pixel speaks of a density.
+        if from.is_pixel() || to.is_pixel() {
+            self.memory.set_dpi(dpi.unwrap_or(DEFAULT_DPI));
+            self.write_dpi(catalog);
+        }
         self.category = category;
-        self.units = [from, to.unwrap_or_else(|| self.memory.to_beside(category, from))];
+        self.units = [from, to];
         self.remember();
         self.set_value(Side::From, value, catalog);
         true
@@ -178,7 +191,7 @@ impl ConverterModel {
     /// The result with its unit, exactly as Start copies the same
     /// conversion; `None` while there is no result.
     pub(in crate::ui) fn copy_text(&self, catalog: &Catalog) -> Option<String> {
-        if self.unreadable || self.values[0].is_none() {
+        if self.unreadable || self.values[0].is_none() || (self.dpi_refused && self.shows_dpi()) {
             return None;
         }
         let result = self.value(Side::To)?;

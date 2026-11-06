@@ -49,6 +49,10 @@ pub(super) fn facts_summary(facts: &SetupFacts, payload: Option<&PayloadProgram>
         [] => "hexway: running Hexways: none".to_owned(),
         _ => format!("hexway: running Hexways: {}", running.join("; ")),
     });
+    if !facts.running_modules.is_empty() {
+        let modules: Vec<String> = facts.running_modules.iter().map(|program| program.display().to_string()).collect();
+        lines.push(format!("hexway: running modules: {}", modules.join("; ")));
+    }
     lines.push(format!("hexway: Start with Windows: {}", facts.run_value.as_deref().unwrap_or("off")));
     lines
 }

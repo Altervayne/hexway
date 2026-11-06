@@ -8,6 +8,8 @@
 //! cannot be reached. Each says first when an install was left half done,
 //! and a Setup run as administrator says so and installs nothing. The quiet
 //! line a choice leaves sits under the last option, so no checkbox moves.
+//! With a module carried, a fresh install's Install becomes Next, and an
+//! update offers Change screen tools.
 
 // -- Crate Imports --
 use super::copy;
@@ -81,8 +83,15 @@ pub(in crate::ui) fn first_page(
     // shown was refused.
     let blocked = flow == InstallerFlow::Install
         && (facts.space_short || facts.refused.as_ref().is_some_and(|refused| refused.shown));
+    // With a module carried, a fresh install goes on to the screen tools
+    // page, and an update can open it.
+    let modules = !facts.modules.is_empty();
+    let (id, begin) = match flow {
+        InstallerFlow::Install if modules => (ButtonId::Next, copy::NEXT),
+        _ => (ButtonId::Begin, begin),
+    };
     let begin = FooterButton {
-        id: ButtonId::Begin,
+        id,
         label: catalog.text(begin).to_owned(),
         kind: ButtonKind::Accent,
         disabled: facts.elevated || blocked,
@@ -93,15 +102,12 @@ pub(in crate::ui) fn first_page(
     // refuses to run.
     let leave = if facts.elevated || flow == InstallerFlow::Repair { ButtonId::Close } else { ButtonId::Cancel };
     let leave_words = catalog.text(if leave == ButtonId::Close { copy::CLOSE } else { copy::CANCEL });
-    PageSpec {
-        heading,
-        leads,
-        card,
-        progress: None,
-        failure: Vec::new(),
-        start: FooterStart::Language,
-        buttons: vec![plain(leave, leave_words, true), begin],
+    let mut buttons = vec![plain(leave, leave_words, true), begin];
+    if modules && flow == InstallerFlow::Update {
+        let change = plain(ButtonId::ChangeTools, catalog.text(copy::TOOLS_CHANGE), false);
+        buttons.insert(0, FooterButton { disabled: facts.elevated, ..change });
     }
+    PageSpec { heading, leads, card, progress: None, failure: Vec::new(), start: FooterStart::Language, buttons }
 }
 
 fn plain(id: ButtonId, label: &str, escape: bool) -> FooterButton {

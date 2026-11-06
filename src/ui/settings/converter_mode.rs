@@ -80,20 +80,20 @@ impl SettingsView {
         self.converter.as_ref().map(|state| state.model.memory().clone())
     }
 
-    /// Show what an answer in Start hands over, the From field focused with
-    /// its text selected. Reports whether the window changed.
+    /// Show what an answer in Start hands over, the field it lands in focused
+    /// with its text selected. Reports whether the window changed.
     pub fn converter_prefill(&mut self, prefill: &Prefill) -> bool {
         let catalog = self.catalog;
         let Some(state) = self.converter.as_mut() else {
             return false;
         };
-        if !state.model.prefill(prefill, catalog) {
+        if !state.apply_prefill(prefill, catalog) {
             return false;
         }
         state.clear_search();
         state.close_picker();
         state.rail.reveal();
-        self.focus = Some(Target::Converter(ConverterTarget::Field(Side::From)));
+        self.focus = Some(Target::Converter(state.prefill_stop(prefill)));
         // The caret starts at the field's start again, not where the old text slid it.
         self.caret = None;
         self.caret_generation += 1;
@@ -156,6 +156,8 @@ impl SettingsView {
             ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::SearchClear => {
                 return self.converter_rail_activate(target);
             }
+            ConverterTarget::Tool(_) => return self.converter_tool_activate(target),
+            ConverterTarget::RowCopy(at) => return self.converter_copy_row(at, began),
             ConverterTarget::Unit(side) => return self.converter_toggle_picker(side),
             ConverterTarget::Picker(unit) => return self.converter_pick(unit),
             _ => {}
@@ -177,18 +179,24 @@ impl SettingsView {
             ConverterTarget::Copy => match state.model.copy_text(catalog) {
                 Some(text) => {
                     state.copied_at = Some(began);
+                    state.copied_row = None;
                     SettingsOutcome::action(SettingsAction::Converter(ConverterAction::Copy(text)))
                 }
                 None => SettingsOutcome::unchanged(),
             },
             // A field, the search box and the rail take the focus at the
             // press; the picker's sheet takes the press and does nothing.
-            ConverterTarget::Field(_) | ConverterTarget::Search | ConverterTarget::Rail | ConverterTarget::PickerSheet => {
-                SettingsOutcome::unchanged()
-            }
+            ConverterTarget::Field(_)
+            | ConverterTarget::Row(_)
+            | ConverterTarget::Dpi
+            | ConverterTarget::Search
+            | ConverterTarget::Rail
+            | ConverterTarget::PickerSheet => SettingsOutcome::unchanged(),
             ConverterTarget::Category(_)
             | ConverterTarget::Hit(_)
             | ConverterTarget::SearchClear
+            | ConverterTarget::Tool(_)
+            | ConverterTarget::RowCopy(_)
             | ConverterTarget::Unit(_)
             | ConverterTarget::Picker(_) => SettingsOutcome::unchanged(),
         }

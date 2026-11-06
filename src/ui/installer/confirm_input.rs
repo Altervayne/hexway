@@ -28,6 +28,15 @@ impl InstallerView {
                 self.begin()
             }
             ButtonId::InstallAgain => InstallerAction::InstallAgain,
+            ButtonId::Next | ButtonId::ChangeTools => {
+                self.guard_primary(id, via);
+                self.show_tools(true);
+                InstallerAction::None
+            }
+            ButtonId::Back => {
+                self.show_tools(false);
+                InstallerAction::None
+            }
             ButtonId::Anyway => return self.open_confirm(ConfirmId::Older, via),
             ButtonId::End => return self.open_confirm(ConfirmId::End, via),
             // While a run goes on, Cancel asks first; once it stopped on a
@@ -52,14 +61,26 @@ impl InstallerView {
         InstallerOutcome::action(action)
     }
 
-    /// Begin the run with the boxes as the page shows them.
+    /// Begin the run with the boxes as the pages show them.
     fn begin(&self) -> InstallerAction {
         let choices = self.choices;
         InstallerAction::Begin {
             start_with_windows: choices.start_with_windows,
             start_menu: choices.start_menu,
             desktop: choices.desktop,
+            modules: choices.modules,
         }
+    }
+
+    /// Show the screen tools page, or the first page again, from its top
+    /// with nothing focused.
+    fn show_tools(&mut self, tools: bool) {
+        self.choices.tools = tools;
+        self.scroll = 0.0;
+        self.focus = None;
+        self.focus_visible = false;
+        self.confirm = None;
+        self.choices.sheet = false;
     }
 
     /// Remember where a primary button a click pressed sits, for the guard.
@@ -119,7 +140,10 @@ impl InstallerView {
         InstallerOutcome::action(match id {
             ConfirmId::Cancel => InstallerAction::Stop,
             ConfirmId::End => InstallerAction::EndHexway,
-            ConfirmId::Older => InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: false },
+            ConfirmId::Older => {
+                let modules = self.choices.modules;
+                InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: false, modules }
+            }
             ConfirmId::Remove => InstallerAction::Uninstall { remove_settings: true },
         })
     }
