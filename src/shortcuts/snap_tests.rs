@@ -36,6 +36,7 @@ fn every_stage_of_hexsnaps_overlay_lists_esc_and_one_main_gesture_or_key() {
         SnapStage::ScreenMode,
         SnapStage::AllScreensMode,
         SnapStage::TextMode,
+        SnapStage::Held,
     ];
     let cancel = TOOL_KEYS.iter().find(|def| def.id == "snap.cancel").expect("Esc is listed");
     for stage in stages {

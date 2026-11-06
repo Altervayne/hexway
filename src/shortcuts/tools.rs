@@ -35,7 +35,11 @@ const EVERY_STAGE: &[SnapStage] = &[
     SnapStage::ScreenMode,
     SnapStage::AllScreensMode,
     SnapStage::TextMode,
+    SnapStage::Held,
 ];
+/// A dropped corner, and a video's held area: Enter takes it, the arrows
+/// move it.
+const ANCHORED_OR_HELD: &[SnapStage] = &[SnapStage::Anchored, SnapStage::Held];
 const AIM_WITH_ELEMENTS: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement];
 const AIM_AT_WINDOW: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimQuiet];
 const AIM: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement, SnapStage::AimQuiet];
@@ -64,9 +68,9 @@ pub(crate) const TOOL_KEYS: [ShortcutDef; 26] = [
     tool("pick.pick", ToolScope::Pick, PICK, None),
     tool("pick.refresh", ToolScope::Pick, &[Combo::bare(KeyRef::Letter(b'R'))], hint(5, &[])),
     snap("snap.cancel", &[Combo::bare(KeyRef::Escape)], snap_hint(0, EVERY_STAGE)),
-    snap("snap.capture", &[Combo::bare(KeyRef::Enter)], snap_hint(1, &[SnapStage::Anchored])),
-    snap("snap.move", &[Combo::bare(KeyRef::Arrows)], snap_hint(2, &[SnapStage::Anchored])),
-    snap("snap.move_far", &[Combo::with(Mods::SHIFT, KeyRef::Arrows)], snap_hint(4, &[SnapStage::Anchored])),
+    snap("snap.capture", &[Combo::bare(KeyRef::Enter)], snap_hint(1, ANCHORED_OR_HELD)),
+    snap("snap.move", &[Combo::bare(KeyRef::Arrows)], snap_hint(2, ANCHORED_OR_HELD)),
+    snap("snap.move_far", &[Combo::with(Mods::SHIFT, KeyRef::Arrows)], snap_hint(4, ANCHORED_OR_HELD)),
     snap("snap.next_mode", &[Combo::bare(KeyRef::Tab)], snap_hint(3, &[SnapStage::WindowMode])),
     snap("snap.previous_mode", &[Combo::with(Mods::SHIFT, KeyRef::Tab)], None),
     snap("snap.mode", PLACES, None),

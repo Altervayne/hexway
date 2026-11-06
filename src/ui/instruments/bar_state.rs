@@ -45,6 +45,8 @@ pub(in crate::ui) struct BarPlaced {
     pub(super) tips: Vec<(BarControl, String)>,
     /// A menu open under one of the bar's controls.
     pub(super) menu: Option<LogicalRect>,
+    /// A note's own plate under the hint.
+    pub(in crate::ui) note: Option<LogicalRect>,
 }
 
 impl BarPlaced {
@@ -61,11 +63,12 @@ impl BarPlaced {
     /// Everything the bar paints, its shadow and an open menu included.
     pub(in crate::ui) fn bounds(&self) -> LogicalRect {
         let menu = self.menu.unwrap_or(self.plate);
+        let note = self.note.unwrap_or(self.hint);
         LogicalRect {
-            left: self.plate.left.min(self.hint.left).min(menu.left) - SHADOW_ROOM,
+            left: self.plate.left.min(self.hint.left).min(menu.left).min(note.left) - SHADOW_ROOM,
             top: self.plate.top - SHADOW_ROOM,
-            right: self.plate.right.max(self.hint.right).max(menu.right) + SHADOW_ROOM,
-            bottom: self.hint.bottom.max(menu.bottom) + SHADOW_ROOM,
+            right: self.plate.right.max(self.hint.right).max(menu.right).max(note.right) + SHADOW_ROOM,
+            bottom: self.hint.bottom.max(menu.bottom).max(note.bottom) + SHADOW_ROOM,
         }
     }
 }

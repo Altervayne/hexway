@@ -2,7 +2,9 @@
 //! and the hint under it. The bar is the bar popup family's plate, 44 DIP
 //! tall: segmented choices (an option may carry a glyph; a small choice is
 //! 24 DIP tall), dividers, toggles that show on in the accent, icon
-//! buttons, and a chip of a swatch and its value, 8 DIP apart.
+//! buttons, a chip of a swatch and its value, and a recording's parts (its
+//! Record button, toggles that say their state, a size in words), 8 DIP
+//! apart.
 //! The hint under it is `hint_list`'s: the tool's keys, or a warning. A
 //! toggle or a button may carry a tip, which the bar keeps beside its place
 //! for the tool to show on a rest. The bar knows its parts only by their
@@ -12,10 +14,11 @@
 use super::bar_parts::{draw_chip, draw_choice, draw_menu_button, finish};
 use super::bar_state::{BarControl, BarPlaced};
 use super::hint_list::{ALL_KEYS, BarHint, draw_hint, place_hint};
+use super::record_parts::{RECORD_DOT, draw_record_button, draw_switch};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, Glyph, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, TextStyle,
+    Error as RenderError, Fill, Glyph, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, TextAlignment, TextStyle,
 };
 use crate::ui::controls::{PressLook, centred_box, control_plate, draw_icon_button};
 
@@ -58,6 +61,14 @@ pub(in crate::ui) enum BarPart<'a> {
     Button { glyph: &'static Glyph, side: f32, tip: &'a str },
     /// A colour's swatch and its value in words.
     Chip { swatch: (u8, u8, u8), text: &'a str },
+    /// The accent button that starts a recording: its dot and its words,
+    /// dim and taking no click while it cannot.
+    Record { label: &'a str, disabled: bool },
+    /// A toggle with its glyph, its words and the word for its state, on in
+    /// the accent; dim and taking no click while it cannot turn.
+    Switch { glyph: &'static Glyph, label: &'a str, state: &'a str, on: bool, disabled: bool },
+    /// Words in the secondary ink, such as a size.
+    Words { text: &'a str },
 }
 
 /// The bar as a tool shows it now.
@@ -103,6 +114,15 @@ fn part_size(context: &RenderContext<'_>, part: &BarPart<'_>) -> (f32, f32) {
             (TEXT_PADDING * 2.0 + CHIP_SWATCH + CHIP_GAP + words, 32.0)
         }
         BarPart::Toggle { .. } | BarPart::Button { .. } => (BUTTON, BUTTON),
+        BarPart::Record { label, .. } => {
+            let words = context.measure_text(label, TextStyle::BodyStrong).width.ceil();
+            (OPTION_PADDING.0 * 2.0 + RECORD_DOT + GLYPH_GAP + words, BUTTON)
+        }
+        BarPart::Switch { label, state, .. } => {
+            let words = context.measure_text(label, TextStyle::Caption).width + context.measure_text(state, TextStyle::Caption).width;
+            (OPTION_PADDING.1 * 2.0 + OPTION_GLYPH + GLYPH_GAP * 2.0 + words.ceil(), BUTTON)
+        }
+        BarPart::Words { text } => (TEXT_PADDING * 2.0 + context.measure_text(text, TextStyle::Caption).width.ceil(), BUTTON),
     }
 }
 
@@ -141,8 +161,10 @@ pub(in crate::ui) fn place_bar(
                     option_left = right + OPTION_GAP;
                 }
             }
-            BarPart::Menu { .. } => placed.controls.push((BarControl { part: index, option: 0 }, bounds)),
-            BarPart::Divider | BarPart::Chip { .. } => {}
+            BarPart::Menu { .. } | BarPart::Record { disabled: false, .. } | BarPart::Switch { disabled: false, .. } => {
+                placed.controls.push((BarControl { part: index, option: 0 }, bounds));
+            }
+            BarPart::Divider | BarPart::Chip { .. } | BarPart::Record { .. } | BarPart::Switch { .. } | BarPart::Words { .. } => {}
             BarPart::Toggle { tip, .. } | BarPart::Button { tip, .. } => {
                 let control = BarControl { part: index, option: 0 };
                 placed.controls.push((control, bounds));
@@ -216,6 +238,17 @@ pub(in crate::ui) fn draw_bar(
             }
             BarPart::Button { glyph, side, .. } => {
                 draw_icon_button(context, palette, style, *bounds, (glyph, side, palette.text_secondary), look(control))?;
+            }
+            BarPart::Record { label, disabled } => {
+                draw_record_button(context, (palette, style), *bounds, label, PressLook { disabled, ..look(control) })?;
+            }
+            BarPart::Switch { glyph, label, state, on, disabled } => {
+                let look = PressLook { disabled, ..look(control) };
+                draw_switch(context, (palette, style), *bounds, (glyph, label, state, on), look)?;
+            }
+            BarPart::Words { text } => {
+                let words = LogicalRect { left: bounds.left + TEXT_PADDING, right: bounds.right - TEXT_PADDING, ..*bounds };
+                context.draw_text(text, TextStyle::Caption, words, palette.text_secondary, TextAlignment::Leading)?;
             }
         }
     }

@@ -89,7 +89,6 @@ pub fn configured_folder(settings: &HexsnapSettings) -> Result<Option<PathBuf>, 
 
 /// The folder recordings go to under `settings`: `Ok(None)` for Videos\Screen
 /// Recordings, refused by the same rules as the save folder.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app records yet"))]
 pub fn configured_record_folder(settings: &HexsnapSettings) -> Result<Option<PathBuf>, FolderRefusal> {
     configured(settings.record.folder.as_deref())
 }

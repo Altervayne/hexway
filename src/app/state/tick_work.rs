@@ -8,6 +8,7 @@ use super::AppState;
 use super::settings_lifecycle::SettingsOpening;
 use super::calendar::clock_reading;
 use super::timers::surface_timers::SurfaceTick;
+use super::timers::tool_timers::ToolTick;
 use super::timers::{START_DEADLINE_TIMER, TimerTick};
 use crate::app::standalone::{ModuleEvent, module_event};
 use crate::platform::{SystemEvent, request_exit};
@@ -68,7 +69,7 @@ impl AppState {
             TimerTick::VolumeChip => self.on_volume_chip_timer(),
             TimerTick::BandCheck => self.on_band_check_timer(),
             TimerTick::RestoreCheck => self.on_restore_check_timer(),
-            TimerTick::GrabDeadline => self.on_grab_deadline(),
+            TimerTick::Tool(tick) => self.run_tool_tick(tick),
             TimerTick::ClickCheck => self.on_click_check_timer(),
             TimerTick::Surface(tick) => self.run_surface_tick(tick),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
@@ -84,13 +85,21 @@ impl AppState {
             TimerTick::Notice => self.on_notice_timer(),
             TimerTick::KeepOrRevert => self.on_guard_timer(),
             TimerTick::MoveBar => self.on_move_bar_timer(),
-            TimerTick::OverlayTip => self.on_overlay_tip_timer(),
-            TimerTick::OverlayCue => self.on_overlay_cue_timer(),
             TimerTick::CopiedFlash => self.on_copied_flash_timer(),
-            TimerTick::SnapChip => self.on_snap_chip_timer(),
             TimerTick::ConverterTip => self.on_converter_tip_timer(),
             TimerTick::ConverterJump => self.on_converter_jump_timer(),
             TimerTick::Unrecognized => {}
+        }
+    }
+
+    /// Do what a tick of a screen tool's timers asks.
+    fn run_tool_tick(&mut self, tick: ToolTick) {
+        match tick {
+            ToolTick::GrabDeadline => self.on_grab_deadline(),
+            ToolTick::OverlayTip => self.on_overlay_tip_timer(),
+            ToolTick::OverlayCue => self.on_overlay_cue_timer(),
+            ToolTick::SnapChip => self.on_snap_chip_timer(),
+            ToolTick::Recording => self.on_recording_timer(),
         }
     }
 

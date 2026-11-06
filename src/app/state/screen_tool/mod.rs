@@ -13,7 +13,10 @@
 //! the bar first (`closing`, with the accents a new freeze and a pick light,
 //! kept in `cues`). The bar's controls show tips (`tips`). While it is open
 //! the bars hold still under it (`holds`). A launch of `hexpick.exe` hands
-//! Hexway its tool as a verb (`module_verbs`).
+//! Hexway its tool as a verb (`module_verbs`). A recording runs from
+//! Record on a held area to its chip in `recording`, its chrome outliving
+//! the overlay; which window a draw or a pointer event is for is in
+//! `window_routes`.
 
 // Submodules.
 mod active_tool;
@@ -31,7 +34,6 @@ mod module_verbs;
 mod open_session;
 mod overlay;
 mod pick_input;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
 mod recording;
 mod refreeze;
 mod session_host;
@@ -43,6 +45,7 @@ mod snap_delay;
 mod snap_elements;
 mod snap_folder;
 mod snap_fullscreen;
+mod snap_held;
 mod snap_input;
 mod snap_lines;
 mod snap_output;
@@ -50,6 +53,7 @@ mod snap_save;
 mod snap_start;
 mod snap_text;
 mod tips;
+mod window_routes;
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -146,6 +150,10 @@ fn unit_of(unit: RulerUnit) -> Unit {
 /// the session's overlays go before the workers.
 pub(super) struct ScreenTool {
     session: Option<session_host::Session>,
+    /// A recording from Record to its last outcome.
+    recording: Option<recording::Recording>,
+    /// Recorders let go of, finishing their files alone.
+    finishing: Vec<recording::FinishingRecorder>,
     snap_chip: snap_chip::SnapChip,
     /// The grab under way, from the trigger until its frames are back.
     waiting: Option<session_host::Waiting>,
@@ -194,6 +202,8 @@ impl ScreenTool {
         let (ruler, picker) = starts_of(HexpickSettings::default());
         ScreenTool {
             session: None,
+            recording: None,
+            finishing: Vec::new(),
             snap_chip: snap_chip::SnapChip::default(),
             waiting: None,
             refreezing: None,
@@ -229,10 +239,10 @@ impl ScreenTool {
         self.session.as_ref().is_some_and(|session| session.overlays.iter().any(|overlay| overlay.handle == window))
     }
 
-    /// Whether `window` hears the pointer for a screen tool: an overlay, or
-    /// Hexsnap's chip.
+    /// Whether `window` hears the pointer for a screen tool: an overlay,
+    /// Hexsnap's chip, or a recording's bar.
     pub(super) fn hears(&self, window: WindowHandle) -> bool {
-        self.owns(window) || self.snap_chip.owns(window)
+        self.owns(window) || self.snap_chip.owns(window) || self.recording.as_ref().is_some_and(|recording| recording.owns(window))
     }
 
     /// The chord that opens Hexsnap, when one is set.
@@ -262,6 +272,7 @@ impl ScreenTool {
         let overlays = self.session.iter_mut().flat_map(|session| session.overlays.iter_mut());
         overlays.into_iter().try_for_each(|overlay| overlay.surface.rebind(render_device))?;
         self.snap_chip.rebind(render_device)?;
+        self.recording.as_mut().map_or(Ok(()), |recording| recording.rebind(render_device))?;
         self.tip.rebind(render_device)
     }
 }

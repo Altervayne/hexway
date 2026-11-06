@@ -122,6 +122,24 @@ pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
     )
 }
 
+/// Create a recording's control bar: a chip window, so it takes clicks and
+/// never the activation and the focus stays with the recorded app, left out
+/// of screen captures so it is never in the video. The flag returned says
+/// whether Windows took that: without it the bar must stay outside the area.
+pub fn create_record_bar_window(placement: ScreenRectangle) -> Result<(Window, bool), Error> {
+    let window = create_hexway_window(
+        WindowRole::Chip,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
+        w!("Hexway Recording"),
+        placement,
+    )?;
+    // SAFETY: a window this thread just created; the affinity is a plain
+    // flag on it.
+    let excluded = unsafe { SetWindowDisplayAffinity(window.handle().hwnd(), WDA_EXCLUDEFROMCAPTURE) }.is_ok();
+    Ok((window, excluded))
+}
+
 /// Create a window list surface: a top-most tool window that takes the
 /// foreground when the click that opens it gives Hexway the right, so its
 /// keys arrive here and a click elsewhere closes it. Never in Alt+Tab.
@@ -257,10 +275,13 @@ fn create_framed_window(
 
 #[cfg(test)]
 mod tests {
-    use super::{WindowRole, create_overlay_window};
+    use super::{WindowRole, create_overlay_window, create_record_bar_window};
     use crate::platform::ScreenRectangle;
+    use crate::platform::click_through_windows::create_recording_mark_window;
     use crate::platform::window_state::window_role;
-    use windows::Win32::UI::WindowsAndMessaging::{GetWindowDisplayAffinity, IsWindowVisible, WDA_EXCLUDEFROMCAPTURE};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_EXSTYLE, GetWindowDisplayAffinity, GetWindowLongPtrW, IsWindowVisible, WDA_EXCLUDEFROMCAPTURE, WS_EX_NOACTIVATE,
+    };
 
     #[test]
     fn an_overlay_is_made_hidden_in_its_role_and_left_out_of_captures() {
@@ -277,5 +298,25 @@ mod tests {
         };
         assert_eq!(affinity, WDA_EXCLUDEFROMCAPTURE.0);
         assert!(!visible, "shown only once its first frame is drawn");
+    }
+
+    #[test]
+    fn a_recording_s_bar_and_marks_are_made_hidden_never_activated_and_left_out_of_captures() {
+        let placement = ScreenRectangle { left: 0, top: 0, right: 2, bottom: 2 };
+        let (bar, bar_excluded) = create_record_bar_window(placement).expect("a bar window");
+        let (mark, mark_excluded) = create_recording_mark_window(placement).expect("a mark window");
+        assert!(bar_excluded && mark_excluded, "this Windows leaves both out of captures");
+        for (window, role) in [(bar.handle().hwnd(), WindowRole::Chip), (mark.handle().hwnd(), WindowRole::Outline)] {
+            assert_eq!(window_role(window), Some(role));
+            let mut affinity = 0u32;
+            // SAFETY: plain reads of a window this thread made and never showed.
+            let (visible, styles) = unsafe {
+                GetWindowDisplayAffinity(window, &mut affinity).expect("the affinity reads");
+                (IsWindowVisible(window).as_bool(), GetWindowLongPtrW(window, GWL_EXSTYLE) as u32)
+            };
+            assert_eq!(affinity, WDA_EXCLUDEFROMCAPTURE.0);
+            assert!(!visible);
+            assert_ne!(styles & WS_EX_NOACTIVATE.0, 0, "never activated");
+        }
     }
 }

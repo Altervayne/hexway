@@ -5,21 +5,24 @@
 //! crosses. Each outcome goes into a queue the UI thread drains on the
 //! pending `WorkResultsReady` signal, which is never dropped. A stop sets a
 //! flag the loop reads between steps and raises an event its clock waits on
-//! beside each tick, so the thread wakes at once and finishes its file. The
-//! owner waits for it against a deadline when dropped: a thread still busy
-//! then is detached and named, never joined forever.
+//! beside each tick, so the thread wakes at once and finishes its file; a
+//! pause and a discard are flags beside it. The last outcome wakes the UI
+//! thread only after the thread is done, so the UI thread lets it go
+//! without waiting (`try_finish`). An owner dropped before that waits for
+//! it against a deadline: a thread still busy then is detached and named,
+//! never joined forever.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel};
 use std::sync::{Arc, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::record_run::{RecordingEngine, RecordingHost, run_recording};
-use super::{RecordTo, RecordingCause, RecordingOutcome, RecordingRequest};
+use super::{RecordTo, RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest};
 use crate::app::request_worker::{OutcomeQueue, STOP_DEADLINE, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
 #[cfg(not(test))]
@@ -36,7 +39,7 @@ const WORKER_NAME: &str = "record";
 /// stop deadline for its file.
 pub(super) struct RecordingWorker {
     /// Read between the loop's steps.
-    stop_flag: Arc<AtomicBool>,
+    controls: Arc<RecordingControls>,
     /// Wakes the loop's wait at once.
     stop: RecordingStop,
     outcomes: OutcomeQueue<RecordingOutcome>,
@@ -48,7 +51,6 @@ pub(super) struct RecordingWorker {
 impl RecordingWorker {
     /// Start recording `request`; each outcome wakes the UI thread through
     /// `poster`.
-    #[expect(dead_code, reason = "the worker needs a window to wake, which no test has")]
     pub(super) fn spawn(request: RecordingRequest, poster: WorkerPoster) -> Result<RecordingWorker, WorkerSpawnError> {
         let notify = move || {
             if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
@@ -67,22 +69,27 @@ impl RecordingWorker {
     ) -> Result<RecordingWorker, WorkerSpawnError> {
         let refused = |reason: String| WorkerSpawnError::ThreadCreationFailed { worker_name: WORKER_NAME.to_owned(), reason };
         let stop = RecordingStop::new().map_err(|failure| refused(failure.to_string()))?;
-        let stop_flag = Arc::new(AtomicBool::new(false));
+        let controls = Arc::new(RecordingControls::default());
         let outcomes = outcome_queue();
         let (done_sender, done) = channel::<()>();
-        let (thread_flag, thread_stop, thread_outcomes) = (Arc::clone(&stop_flag), stop.clone(), Arc::clone(&outcomes));
+        let (thread_controls, thread_stop, thread_outcomes) = (Arc::clone(&controls), stop.clone(), Arc::clone(&outcomes));
         let thread = thread::Builder::new()
             .name(WORKER_NAME.to_owned())
             .spawn(move || {
                 let apartment = ComApartment::enter_multithreaded();
+                // The last outcome wakes the UI thread only once the thread
+                // is done, so taking it never waits for the thread.
                 let mut report = |outcome: RecordingOutcome| {
+                    let last = !matches!(outcome, RecordingOutcome::Started { .. });
                     thread_outcomes.lock().unwrap_or_else(PoisonError::into_inner).push(outcome);
-                    notify();
+                    if !last {
+                        notify();
+                    }
                 };
                 // The host and everything it opens drop inside this match,
                 // before the apartment is left.
                 match make_host(thread_stop) {
-                    Ok(mut host) => run_recording(&request, &mut host, &thread_flag, &mut report),
+                    Ok(mut host) => run_recording(&request, &mut host, &thread_controls, &mut report),
                     Err(failure) => {
                         eprintln!("hexway: the recording did not start: {failure}");
                         report(RecordingOutcome::Failed { cause: RecordingCause::Engine(failure), kept: None });
@@ -90,20 +97,60 @@ impl RecordingWorker {
                 }
                 drop(apartment);
                 let _ = done_sender.send(());
+                notify();
             })
             .map_err(|error| refused(error.to_string()))?;
-        Ok(RecordingWorker { stop_flag, stop, outcomes, done, thread: Some(thread) })
+        Ok(RecordingWorker { controls, stop, outcomes, done, thread: Some(thread) })
     }
 
     /// Ask the recording to stop and finish its file, without waiting.
     pub(super) fn signal_stop(&self) {
-        self.stop_flag.store(true, Ordering::SeqCst);
+        self.controls.stop.store(true, Ordering::SeqCst);
         self.stop.raise();
+    }
+
+    /// Ask the recording to stop and remove its file, without waiting.
+    pub(super) fn signal_discard(&self) {
+        self.controls.discard.store(true, Ordering::SeqCst);
+        self.signal_stop();
+    }
+
+    /// Pause the recording, or resume it.
+    pub(super) fn set_paused(&self, paused: bool) {
+        self.controls.pause.store(paused, Ordering::SeqCst);
+    }
+
+    /// The partial file's size as last read.
+    pub(super) fn bytes(&self) -> u64 {
+        self.controls.bytes.load(Ordering::Relaxed)
     }
 
     /// The outcomes reported since the last look, oldest first.
     pub(super) fn answered(&self) -> Vec<RecordingOutcome> {
         take_outcomes(&self.outcomes)
+    }
+
+    /// Whether the thread is done, without waiting: once it said so, its
+    /// handle is let go, joined when it has already ended.
+    pub(super) fn try_finish(&mut self) -> bool {
+        if self.thread.is_none() {
+            return true;
+        }
+        match self.done.try_recv() {
+            Ok(()) | Err(TryRecvError::Disconnected) => {
+                if let Some(thread) = self.thread.take().filter(JoinHandle::is_finished) {
+                    let _ = thread.join();
+                }
+                true
+            }
+            Err(TryRecvError::Empty) => false,
+        }
+    }
+
+    /// The controls the thread reads.
+    #[cfg(test)]
+    pub(super) fn controls(&self) -> &RecordingControls {
+        &self.controls
     }
 
     /// Wait for the thread until `deadline`, then join it, or detach it and

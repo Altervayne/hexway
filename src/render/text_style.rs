@@ -32,10 +32,13 @@ pub enum TextStyle {
     Answer,
     /// A screen's number as Identify shows it.
     Numeral,
+    /// A recording's countdown, one digit, and two.
+    Countdown,
+    CountdownLong,
 }
 
 impl TextStyle {
-    pub(super) const ALL: [TextStyle; 12] = [
+    pub(super) const ALL: [TextStyle; 14] = [
         TextStyle::Heading,
         TextStyle::Search,
         TextStyle::Body,
@@ -48,6 +51,8 @@ impl TextStyle {
         TextStyle::Readout,
         TextStyle::Answer,
         TextStyle::Numeral,
+        TextStyle::Countdown,
+        TextStyle::CountdownLong,
     ];
 
     /// The style's position in `ALL`, which is also its format's index.
@@ -84,6 +89,8 @@ impl TextStyle {
             TextStyle::Readout => row(FontFamily::Small, 11.0, 12.0, false, true),
             TextStyle::Answer => row(FontFamily::Display, 28.0, 36.0, true, true),
             TextStyle::Numeral => row(FontFamily::Display, 200.0, 200.0, true, true),
+            TextStyle::Countdown => row(FontFamily::Display, 150.0, 150.0, true, true),
+            TextStyle::CountdownLong => row(FontFamily::Display, 110.0, 110.0, true, true),
         }
     }
 }

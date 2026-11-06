@@ -5,11 +5,14 @@
 //! capture gave it back. A chip stays 6 s, longer while the pointer is on
 //! it, and a newer one replaces it; the capture it is about is kept in
 //! memory until it goes, so one not saved can still be saved elsewhere, and
-//! so is text read and not copied, so it can still be copied. Its
-//! thumbnail is a frame of its own on the render device.
+//! so is text read and not copied, so it can still be copied, and the path
+//! of a recording it is about. Its thumbnail is a frame of its own on the
+//! render device.
 
 // -- Std Imports --
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
@@ -90,6 +93,10 @@ pub(super) struct SnapChip {
     pub(super) choosing: Option<KeptCapture>,
     /// Text read and not copied, which its Copy action copies.
     pub(super) text: Option<RecognizedText>,
+    /// The recording it is about, for its Open, Show in folder and Copy file.
+    pub(super) video: Option<PathBuf>,
+    /// The clipboard's answer to Copy file, once it came.
+    pub(super) file_copied: Rc<Cell<Option<bool>>>,
     /// When it goes, unless the pointer is on it or a delay counts.
     leaves: Option<Instant>,
 }
@@ -184,7 +191,7 @@ impl AppState {
     /// The chip goes at once, with what it kept.
     pub(super) fn hide_snap_chip(&mut self) {
         let chip = &mut self.screen_tool.snap_chip;
-        (chip.face, chip.kept, chip.text, chip.leaves) = (None, None, None, None);
+        (chip.face, chip.kept, chip.text, chip.leaves, chip.video) = (None, None, None, None, None);
         if let Some(window) = chip.window.as_mut().filter(|window| window.shown) {
             window.window.hide();
             window.shown = false;
@@ -248,21 +255,11 @@ impl AppState {
         }
     }
 
-    /// The system asked `window` to draw: whether it is a screen tool's, an
-    /// overlay or the chip.
-    pub(in crate::app::state) fn redraw_screen_tool(&mut self, window: WindowHandle) -> bool {
-        if !self.screen_tool.snap_chip.owns(window) {
-            return self.redraw_overlay(window);
-        }
-        self.redraw_snap_chip();
-        true
-    }
-
-    /// A pointer event on a screen tool's window: an overlay, or the chip.
-    pub(in crate::app::state) fn on_screen_tool_mouse(&mut self, window: WindowHandle, event: MouseEvent) {
-        match self.screen_tool.snap_chip.owns(window) {
-            true => self.on_snap_chip_mouse(event),
-            false => self.on_overlay_mouse(window, event),
+    /// Keep the chip up for `stay` rather than the usual stay.
+    pub(super) fn hold_snap_chip_for(&mut self, stay: Duration) {
+        if self.screen_tool.snap_chip.leaves.is_some() {
+            self.screen_tool.snap_chip.leaves = Some(Instant::now() + stay);
+            self.arm_snap_chip();
         }
     }
 

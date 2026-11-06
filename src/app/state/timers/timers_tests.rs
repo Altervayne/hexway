@@ -18,18 +18,20 @@ mod tests {
         ACCOUNT_NAME_TIMER, BALLOON_TIMER, CARD_FADED_TIMER, HOVER_CARD_TIMER, SurfaceTick, TRAY_BLINK_TIMER, TRAY_DRAG_REST_TIMER,
         SUBMENU_HOVER_TIMER, TRAY_MENU_TIMER,
     };
+    use crate::app::state::timers::tool_timers::{RECORDING_TIMER, ToolTick};
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 52] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 53] = [
         (CONVERTER_TIP_TIMER, TimerTick::ConverterTip),
         (CONVERTER_JUMP_TIMER, TimerTick::ConverterJump),
-        (SNAP_CHIP_TIMER, TimerTick::SnapChip),
+        (SNAP_CHIP_TIMER, TimerTick::Tool(ToolTick::SnapChip)),
+        (RECORDING_TIMER, TimerTick::Tool(ToolTick::Recording)),
         (CLICK_CHECK_TIMER, TimerTick::ClickCheck),
-        (OVERLAY_TIP_TIMER, TimerTick::OverlayTip),
-        (OVERLAY_CUE_TIMER, TimerTick::OverlayCue),
+        (OVERLAY_TIP_TIMER, TimerTick::Tool(ToolTick::OverlayTip)),
+        (OVERLAY_CUE_TIMER, TimerTick::Tool(ToolTick::OverlayCue)),
         (COPIED_FLASH_TIMER, TimerTick::CopiedFlash),
-        (GRAB_DEADLINE_TIMER, TimerTick::GrabDeadline),
+        (GRAB_DEADLINE_TIMER, TimerTick::Tool(ToolTick::GrabDeadline)),
         (BAND_CHECK_TIMER, TimerTick::BandCheck),
         (RESTORE_CHECK_TIMER, TimerTick::RestoreCheck),
         (SUBMENU_HOVER_TIMER, TimerTick::Surface(SurfaceTick::SubmenuHover)),

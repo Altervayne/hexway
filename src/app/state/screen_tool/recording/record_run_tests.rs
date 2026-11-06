@@ -18,7 +18,7 @@ use super::worker::RecordingWorker;
 use super::{RecordedFile, RecordingCause, RecordingOutcome, RecordingRequest, StopReason};
 use crate::config::scratch::ScratchDirectory;
 use crate::platform::{EncoderProbe, RecordingFailure, RecordingStep, ScreenRectangle};
-use crate::screen_tools::{SpaceLine, VirtualRect};
+use crate::screen_tools::VirtualRect;
 
 /// The file of a run that started and finished, and nothing else.
 fn finished(outcomes: &[RecordingOutcome]) -> &RecordedFile {
@@ -41,7 +41,7 @@ fn a_recording_writes_on_the_constant_timeline_and_is_only_ever_partial_until_fi
     let scratch = ScratchDirectory::new("record_run_timeline");
     let mut host = FakeHost::new(stage(&scratch.path, &[Tick::New, Tick::Same, Tick::New, Tick::Same]));
     let outcomes = run(&mut host, &request(&scratch.path));
-    assert_eq!(outcomes[0], RecordingOutcome::Started { software: false, space: None });
+    assert_eq!(outcomes[0], RecordingOutcome::Started { software: false });
     let file = finished(&outcomes);
     assert_eq!(file.path, scratch.path.join(format!("{STEM}.mp4")));
     assert_eq!(file.length, Duration::from_nanos(133_333_334));
@@ -74,7 +74,8 @@ fn a_stop_before_the_first_frame_saves_nothing_and_removes_the_empty_partial() {
     let scratch = ScratchDirectory::new("record_run_no_frames");
     let mut host = FakeHost::new(stage(&scratch.path, &[Tick::Same, Tick::Same]));
     let outcomes = run(&mut host, &request(&scratch.path));
-    assert_eq!(outcomes[1], RecordingOutcome::Failed { cause: RecordingCause::NoFrames, kept: None });
+    let nothing = RecordingOutcome::Failed { cause: RecordingCause::NoFrames, kept: None };
+    assert_eq!(outcomes, [nothing], "never said to have started");
     assert!(names(&scratch.path).is_empty());
 }
 
@@ -123,7 +124,7 @@ fn each_refusal_at_the_start_names_its_cause_and_writes_nothing() {
 }
 
 #[test]
-fn without_a_hardware_encoder_it_runs_capped_at_1080p_below_normal_priority_and_says_the_room() {
+fn without_a_hardware_encoder_it_runs_capped_at_1080p_below_normal_priority() {
     let scratch = ScratchDirectory::new("record_run_software");
     let mut set = stage(&scratch.path, &[Tick::New]);
     set.probe = Ok(EncoderProbe { hardware: false, software: true });
@@ -134,7 +135,7 @@ fn without_a_hardware_encoder_it_runs_capped_at_1080p_below_normal_priority_and_
     chosen.area = VirtualRect { left: 0, top: 0, right: 3840, bottom: 2160 };
     chosen.border = 0;
     let outcomes = run(&mut host, &chosen);
-    assert_eq!(outcomes[0], RecordingOutcome::Started { software: true, space: Some(SpaceLine::Low) });
+    assert_eq!(outcomes[0], RecordingOutcome::Started { software: true }, "1.5 GB free still starts");
     finished(&outcomes);
     assert!(host.lowered);
     assert_eq!((host.opened[0].encoded, host.opened[0].hardware), ((1920, 1080), false));
@@ -266,7 +267,7 @@ fn the_worker_stops_at_once_on_its_stop_finishes_and_is_joined() {
     .expect("the worker starts");
     signals.recv_timeout(Duration::from_secs(5)).expect("started");
     std::thread::sleep(Duration::from_millis(20));
-    assert_eq!(worker.answered(), [RecordingOutcome::Started { software: false, space: None }]);
+    assert_eq!(worker.answered(), [RecordingOutcome::Started { software: false }]);
     let stopping = Instant::now();
     worker.signal_stop();
     signals.recv_timeout(Duration::from_secs(5)).expect("finished");

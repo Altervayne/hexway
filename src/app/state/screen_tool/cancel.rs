@@ -17,7 +17,7 @@ use super::super::timers::GRAB_DEADLINE_TIMER;
 use super::active_tool::ToolKind;
 use super::snap_delay::DelayEvent;
 use crate::platform::WindowHandle;
-use crate::screen_tools::{CloseReason, SessionInput};
+use crate::screen_tools::{CloseReason, FlowEvent, SessionInput};
 use crate::ui::ListGroup;
 use crate::ui::copy::{GRAB_TOO_SLOW, Phrase};
 
@@ -48,11 +48,13 @@ impl AppState {
     }
 
     /// The displays changed: a grab under way is dropped, an open session
-    /// ends and says so, and Hexsnap's delay stops and says so.
+    /// ends and says so, and Hexsnap's delay and a recording's countdown
+    /// stop and say so.
     pub(in crate::app::state) fn screen_tool_screens_changed(&mut self) {
         self.drop_waiting_grab();
         self.feed_session(SessionInput::ScreensChanged);
         self.on_delay(DelayEvent::ScreensChanged);
+        self.on_record_flow(FlowEvent::ScreensChanged);
     }
 
     /// Drop a grab under way, if any, before its overlays show: the focus

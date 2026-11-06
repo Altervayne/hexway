@@ -4,8 +4,8 @@
 //! its words in the language shown. Esc leads, then the tool's main gesture,
 //! then the other keys in table order, then the secondary gestures.
 //! Hexsnap's list keeps its own order after Esc, its main gesture next,
-//! shows every chord of a key (Page Up and Page Down together), and says
-//! that snapping is off while Ctrl is held.
+//! shows every chord of a key (Page Up and Page Down together), says that
+//! snapping is off while Ctrl is held, and that Enter records a held area.
 
 // -- Crate Imports --
 use super::hint_list::HintItem;
@@ -15,7 +15,7 @@ use crate::shortcuts::{Hint, POINTER_KEYS, Scope, TOOL_KEYS, ToolScope};
 use crate::ui::copy::{
     HINT_CANCEL, HINT_CAPTURE, HINT_CAPTURE_ALL_SCREENS, HINT_CAPTURE_SCREEN, HINT_CAPTURE_WINDOW, HINT_CHANGE_LEVEL,
     HINT_COPY, HINT_DRAW_AREA, HINT_LOUPE, HINT_MEASURE, HINT_MEASURE_BOX, HINT_MODE, HINT_MORE, HINT_MOVE, HINT_MOVE_AREA,
-    HINT_MOVE_FAR, HINT_MOVE_FAR_SHORT, HINT_MOVE_SHORT, HINT_NEXT_MODE, HINT_PICK, HINT_PICK_MORE, HINT_REFRESH,
+    HINT_MOVE_FAR, HINT_MOVE_FAR_SHORT, HINT_MOVE_SHORT, HINT_NEXT_MODE, HINT_PICK, HINT_PICK_MORE, HINT_RECORD, HINT_REFRESH,
     HINT_SELECT_TEXT, HINT_SKIP_SNAP, HINT_SMALLER_LARGER, HINT_SNAP, HINT_SNAP_OFF, HINT_TAKE_CONTROL, HINT_TAKE_WINDOW,
     KEY_SHIFT, KeyPart, combo_parts, layout_legend, pointer_part,
 };
@@ -108,7 +108,12 @@ pub(in crate::ui) fn hint_items(tool: HintFor, catalog: &Catalog) -> Vec<HintIte
     let item = |id: &str, parts: Vec<KeyPart>, priority: u8| {
         let (label, short) = words_of(id)?;
         let held = matches!(tool, HintFor::Snap { control: true, .. }) && id == "snap.skip_snap";
-        let label = if held { HINT_SNAP_OFF } else { label };
+        let records = matches!(tool, HintFor::Snap { stage: SnapStage::Held, .. }) && id == "snap.capture";
+        let label = match (held, records) {
+            (true, _) => HINT_SNAP_OFF,
+            (false, true) => HINT_RECORD,
+            (false, false) => label,
+        };
         Some(HintItem { parts, label: catalog.text(label), short: short.map(|short| catalog.text(short)), priority })
     };
     let snap = matches!(tool, HintFor::Snap { .. });

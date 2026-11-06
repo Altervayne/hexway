@@ -20,7 +20,7 @@ pub fn default_screenshots_folder() -> Option<PathBuf> {
 
 /// The folder `name` (one bare name, such as "Screen Recordings") in the
 /// Videos folder, made when it is missing.
-#[expect(dead_code, reason = "a test never makes a folder in the real Videos folder")]
+#[cfg_attr(test, expect(dead_code, reason = "a test never makes a folder in the real Videos folder"))]
 pub fn default_recordings_folder(name: &str) -> Option<PathBuf> {
     let folder = inside(&known_folder_with(&FOLDERID_Videos, KF_FLAG_CREATE)?, name)?;
     std::fs::create_dir_all(&folder).ok()?;

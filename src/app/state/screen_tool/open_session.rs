@@ -13,7 +13,7 @@ use super::overlay::OverlayInstance;
 use super::session_host::{Session, Waiting};
 use crate::platform::{EscapeHotkey, GrabFailure, ImagePixels, cursor_position};
 use crate::screen_tools::{
-    Frame, FrameSet, Loupe, PickTool, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool, VirtualPoint,
+    Frame, FrameSet, Loupe, PickTool, PreRecord, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool, VirtualPoint,
     drag_threshold,
 };
 use crate::ui::BarState;
@@ -84,10 +84,13 @@ impl AppState {
             ToolKind::Snap => {
                 let start = &self.screen_tool.snap;
                 let (kind, mode, delay) = opening;
-                // Video cannot be taken: no recording flow is built in. Text
-                // always can; a missing recognition language is said once read.
-                let offer = SnapOffer { screens: frames.frames().len(), text: true, video: false };
-                (ActiveTool::Snap(SnapTool::new(kind, mode, offer, delay)), start.loupe)
+                // Text always can be taken; a missing recognition language is
+                // said once read. No sound can be recorded yet: its toggles
+                // stay off.
+                let offer = SnapOffer { screens: frames.frames().len(), text: true, video: true };
+                let mut tool = SnapTool::new(kind, mode, offer, delay);
+                tool.set_pre_record(PreRecord::from_settings(start.record.countdown, start.record.tracks, false));
+                (ActiveTool::Snap(tool), start.loupe)
             }
         };
         let (windows, titles) = windows;

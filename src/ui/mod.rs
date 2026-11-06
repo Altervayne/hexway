@@ -105,8 +105,10 @@ pub use hexpick::{
     HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control, pick_shortcut,
 };
 pub use hexsnap::{
-    CaptureChip, CapturePainter, CaptureScreen, ChipAction, ChipFace, NoteMark, SnapControl, THUMBNAIL, chip_size,
-    snap_control, snap_shortcut,
+    BORDER, CaptureChip, CapturePainter, CaptureScreen, ChipAction, ChipFace, FACE_SIDE, HeldFacts, NoteMark,
+    RECORD_BAR_MARGIN, RecordBar, RecordBarAction, RecordBarFace, RecordEnd, SavedAfter, SnapControl, StripSide,
+    THUMBNAIL, chip_size, draw_countdown_face, draw_record_strip, length_words, record_bar_size, record_chip_face,
+    size_words, snap_control, snap_shortcut,
 };
 pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control, span_shortcut};
 pub use instruments::bar_state::{BarControl, BarPhase, BarState};

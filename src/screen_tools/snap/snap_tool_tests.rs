@@ -204,7 +204,10 @@ fn text_is_read_on_release_and_video_holds_its_area() {
     video.on_intent(Intent::DragStarted { from, to }, FREE, desk);
     assert_eq!(video.on_intent(Intent::DragEnded { from, to }, FREE, desk), SnapAction::HoldArea(area(10, 10, 90, 40)));
     assert!(video.held());
-    assert_eq!(video.on_intent(Intent::Click { at: point(300, 300), shift: false }, FREE, desk), SnapAction::Nothing);
+    assert_eq!(video.on_intent(Intent::Click { at: point(50, 20), shift: false }, FREE, desk), SnapAction::Nothing, "inside");
+    let afresh = video.on_intent(Intent::Click { at: point(300, 300), shift: false }, FREE, desk);
+    assert_eq!(afresh, SnapAction::HoldArea(area(0, 0, 600, 500)), "a click outside takes what it lands on instead");
+    assert!(video.held());
     assert!(video.cancel(desk) && !video.held(), "Esc lets the held area go first");
 }
 

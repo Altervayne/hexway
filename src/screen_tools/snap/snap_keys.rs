@@ -20,7 +20,7 @@ impl SnapTool {
         if self.anchor.take().is_none() && !std::mem::take(&mut self.held) {
             return false;
         }
-        self.shown = None;
+        (self.shown, self.grip) = (None, None);
         if let Some(at) = self.pointer {
             self.aim(at, desk);
         }
@@ -120,6 +120,7 @@ impl SnapTool {
     /// Start afresh at the pointer: nothing dropped, held or lit.
     fn restart<Pixels: AsRef<[u8]>>(&mut self, desk: Desk<'_, Pixels>) {
         (self.anchor, self.held, self.menu, self.depth, self.levels, self.shown) = (None, false, false, 0, None, None);
+        self.grip = None;
         if let Some(at) = self.pointer {
             self.aim(at, desk);
         }

@@ -39,6 +39,8 @@ pub enum SnapStage {
     ScreenMode,
     AllScreensMode,
     TextMode,
+    /// A video's area is held, for the pre-record bar.
+    Held,
 }
 
 /// What the host does after the tool heard something.
@@ -52,6 +54,8 @@ pub enum SnapAction {
     Recognize(VirtualRect),
     /// Hold the area for a recording.
     HoldArea(VirtualRect),
+    /// Record the held area.
+    Record(VirtualRect),
     /// Close, and take a fresh grab after this many seconds.
     Delay(u8),
 }

@@ -7,7 +7,7 @@
 // -- Crate Imports --
 use super::bar_state::{BarPlaced, BarState};
 use super::hint_items::{HintFor, hint_items, words_of};
-use super::hint_list::{ALL_KEYS, BarHint, ItemSize, fit, item_size, place_hint};
+use super::hint_list::{ALL_KEYS, BarHint, ItemSize, fit, item_size, place_hint, place_note};
 use crate::locale::Catalog;
 use crate::render::{LogicalPoint, LogicalRect, RenderDevice, TextStyle};
 use crate::screen_tools::Mode;
@@ -234,4 +234,15 @@ fn the_link_is_a_control_of_the_bar_and_a_press_on_the_plate_is_the_bars_without
     assert_eq!(state.release(on_plate), None);
     assert_eq!(span_control(ALL_KEYS), Some(SpanControl::AllKeys));
     assert_eq!(pick_control(ALL_KEYS, true), Some(PickControl::AllKeys));
+}
+
+#[test]
+fn a_note_has_its_own_plate_under_the_keys_and_the_bar_holds_it() {
+    let plate = LogicalRect { left: 400.0, top: 16.0, right: 880.0, bottom: 60.0 };
+    let hint = LogicalRect { left: 420.0, top: 66.0, right: 860.0, bottom: 90.0 };
+    let mut placed = BarPlaced { plate, hint, ..BarPlaced::default() };
+    place_note(&|text, _| text.len() as f32 * 10.0, &mut placed, "Too small");
+    let note = placed.note.expect("placed");
+    assert_eq!((note.left, note.top, note.right, note.bottom), (587.0, 96.0, 693.0, 120.0), "centred, 6 DIP under the keys");
+    assert!(placed.bounds().bottom > note.bottom, "the bar's layer holds it");
 }

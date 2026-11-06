@@ -72,7 +72,7 @@ pub use hexpick::{
 };
 pub use hexsnap::{
     CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
-    hexsnap_settings_paths, hexsnap_state_path, load_state as load_snap_state, picked_folder, read_hexsnap_settings,
+    configured_record_folder, hexsnap_settings_paths, hexsnap_state_path, load_state as load_snap_state, picked_folder, read_hexsnap_settings,
     read_print_screen_switch, save_state as save_snap_state,
 };
 pub use hives::{

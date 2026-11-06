@@ -1,27 +1,28 @@
 //! A stand-in recording thread for the run's tests: a host on a virtual
-//! clock that advances to each tick it is asked to wait for, and a recorder
-//! that writes a plain partial file and plays a script of what each tick
-//! finds. Both note what they were asked, and the recorder notes each
-//! sample's time and length and the folder's file names at each write. With
-//! a stop to watch, the host also sleeps a moment per tick, so a worker
-//! thread runs on it at a real pace.
+//! clock that advances to each tick it is asked to wait for, and the
+//! stand-in recorder it opens (`fake_engine`), which plays the host's script
+//! of what each tick finds. Both note what they were asked. With a stop to
+//! watch, the host also sleeps a moment per tick, so a worker thread runs on
+//! it at a real pace; with controls to set, it pauses and discards at the
+//! waits its stage names, as the person's clicks would.
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::fs::File;
-use std::io::Write;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::record_run::{RecordingEngine, RecordingHost, run_recording};
-use super::{RecordTo, RecordingOutcome, RecordingRequest};
+use super::fake_engine::FakeEngine;
+use super::record_run::{RecordingHost, run_recording};
+use super::{RecordTo, RecordingControls, RecordingOutcome, RecordingRequest};
 use crate::platform::{
-    ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, RecordingStep, RecordingStop, ScreenRectangle,
+    ClockWake, EncoderProbe, RecordingFailure, RecordingSetup, RecordingStep, RecordingStop, ScreenRectangle,
 };
 use crate::screen_tools::VirtualRect;
 
@@ -29,7 +30,7 @@ pub(super) const STEM: &str = "Screen Recording 2026-11-04 145203";
 pub(super) const GIGABYTE: u64 = 1 << 30;
 const SCREEN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
 /// One tick of the timeline, rounded up.
-const TICK: Duration = Duration::from_nanos(33_333_334);
+pub(super) const TICK: Duration = Duration::from_nanos(33_333_334);
 
 /// What the stand-in finds at one tick.
 #[derive(Clone, Copy)]
@@ -68,6 +69,12 @@ pub(super) struct Stage {
     /// host, as another program could.
     pub(super) hold_partial: bool,
     pub(super) stop: Option<RecordingStop>,
+    /// The controls the person's clicks set, at the waits below.
+    pub(super) controls: Option<Arc<RecordingControls>>,
+    /// The waits, counted from 1, from which and until which it is paused.
+    pub(super) paused_waits: Option<(u32, u32)>,
+    /// The wait, counted from 1, at which the person discards it.
+    pub(super) discard_at: Option<u32>,
 }
 
 /// A run in `folder` with room, both encoders, and `ticks` then a stop.
@@ -86,6 +93,9 @@ pub(super) fn stage(folder: &Path, ticks: &[Tick]) -> Stage {
         finish_fails: None,
         hold_partial: false,
         stop: None,
+        controls: None,
+        paused_waits: None,
+        discard_at: None,
     }
 }
 
@@ -120,23 +130,6 @@ impl FakeHost {
             lowered: false,
         }
     }
-}
-
-/// The stand-in recorder on its partial file.
-pub(super) struct FakeEngine {
-    file: File,
-    partial: PathBuf,
-    clock: Rc<Cell<Duration>>,
-    script: Rc<RefCell<VecDeque<Tick>>>,
-    written: Rc<RefCell<Vec<(i64, i64)>>>,
-    seen: Rc<RefCell<Vec<Vec<String>>>>,
-    holder: Option<Rc<RefCell<Option<File>>>>,
-    /// The time of the sample held.
-    held: Option<i64>,
-    /// The ticks the next write holds the thread.
-    slow: u32,
-    fail_next_write: Option<RecordingFailure>,
-    finish_fails: Option<RecordingFailure>,
 }
 
 impl RecordingHost for FakeHost {
@@ -196,6 +189,21 @@ impl RecordingHost for FakeHost {
                 return Err(failure);
             }
         }
+        if let Some(controls) = self.stage.controls.as_ref() {
+            let paused = self.stage.paused_waits.is_some_and(|(from, until)| (from..until).contains(&self.waits));
+            controls.pause.store(paused, Ordering::SeqCst);
+            if self.stage.discard_at == Some(self.waits) {
+                controls.discard.store(true, Ordering::SeqCst);
+                // Held as another program could: reading and writing are
+                // shared, deleting is not.
+                if self.stage.hold_partial {
+                    let partial = &self.opened.last().expect("opened").partial;
+                    let held = File::options().read(true).share_mode(1 | 2).open(partial).expect("the partial opens");
+                    *self.holder.borrow_mut() = Some(held);
+                }
+                return Ok(ClockWake::Stopped);
+            }
+        }
         let raised = self.stage.stop.as_ref().is_some_and(RecordingStop::is_raised);
         if raised || (self.script.borrow().is_empty() && !self.stage.endless) {
             return Ok(ClockWake::Stopped);
@@ -209,55 +217,6 @@ impl RecordingHost for FakeHost {
 
     fn now(&self) -> Duration {
         self.clock.get()
-    }
-}
-
-impl RecordingEngine for FakeEngine {
-    fn take_newest_frame(&mut self) -> Result<FrameNews, RecordingFailure> {
-        let next = self.script.borrow_mut().pop_front().unwrap_or(Tick::New);
-        match next {
-            Tick::New => Ok(FrameNews::New),
-            Tick::Same => Ok(FrameNews::Same),
-            Tick::Changed => Ok(FrameNews::ScreenChanged),
-            Tick::Gone => Ok(FrameNews::ScreenGone),
-            Tick::SlowNew(ticks) => {
-                self.slow = ticks;
-                Ok(FrameNews::New)
-            }
-            Tick::WriteFails(failure) => {
-                self.fail_next_write = Some(failure);
-                Ok(FrameNews::New)
-            }
-            Tick::FrameFails(failure) => Err(failure),
-        }
-    }
-
-    fn hold_frame(&mut self, time: i64) -> Result<(), RecordingFailure> {
-        self.held = Some(time);
-        Ok(())
-    }
-
-    fn write_held(&mut self, length: i64) -> Result<(), RecordingFailure> {
-        let time = self.held.take().expect("a sample is held");
-        if let Some(failure) = self.fail_next_write.take() {
-            return Err(failure);
-        }
-        self.written.borrow_mut().push((time, length));
-        self.seen.borrow_mut().push(names(self.partial.parent().expect("a folder")));
-        self.file.write_all(b"frame").expect("the partial takes the frame");
-        let held = std::mem::take(&mut self.slow);
-        self.clock.set(self.clock.get() + TICK * held);
-        Ok(())
-    }
-
-    fn finish(self) -> Result<(), RecordingFailure> {
-        self.file.sync_all().expect("the partial is written");
-        drop(self.file);
-        if let Some(holder) = self.holder {
-            let unshared = File::options().read(true).share_mode(0).open(&self.partial).expect("the partial opens");
-            *holder.borrow_mut() = Some(unshared);
-        }
-        self.finish_fails.map_or(Ok(()), Err)
     }
 }
 
@@ -285,7 +244,18 @@ pub(super) fn request(folder: &Path) -> RecordingRequest {
 
 /// Run `request` on `host` to its end and give every outcome.
 pub(super) fn run(host: &mut FakeHost, request: &RecordingRequest) -> Vec<RecordingOutcome> {
+    run_with(host, request, &RecordingControls::default()).into_iter().map(|(outcome, _)| outcome).collect()
+}
+
+/// Run `request` on `host` with `controls` to its end and give every
+/// outcome with the host's clock when it came.
+pub(super) fn run_with(
+    host: &mut FakeHost,
+    request: &RecordingRequest,
+    controls: &RecordingControls,
+) -> Vec<(RecordingOutcome, Duration)> {
+    let clock = Rc::clone(&host.clock);
     let mut outcomes = Vec::new();
-    run_recording(request, host, &AtomicBool::new(false), &mut |outcome| outcomes.push(outcome));
+    run_recording(request, host, controls, &mut |outcome| outcomes.push((outcome, clock.get())));
     outcomes
 }

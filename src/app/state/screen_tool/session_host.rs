@@ -210,6 +210,7 @@ impl AppState {
         self.say_refused_history_saves();
         self.drain_snap_outputs();
         self.drain_snap_elements();
+        self.drain_recording();
     }
 
     /// End the session for `reason`: the focus goes back first unless
@@ -288,8 +289,8 @@ mod tests {
     use super::Waiting;
     use crate::app::state::screen_tool::active_tool::ToolKind;
     use crate::app::state::screen_tool::capture::GrabTicket;
-    use crate::app::state::screen_tool::snap_start::SnapStart;
-    use crate::screen_tools::{SnapKind, SnapMode};
+    use crate::app::state::screen_tool::snap_start::{RecordStart, SnapStart};
+    use crate::screen_tools::{SnapKind, SnapMode, Tracks};
     use std::time::Instant;
 
     fn waiting(reopen: Option<(SnapKind, SnapMode, u8)>) -> Waiting {
@@ -308,6 +309,7 @@ mod tests {
             save: true,
             folder: None,
             find_controls: false,
+            record: RecordStart { countdown: 3, tracks: Tracks::default(), pointer: true, folder: None },
         };
         let carried = waiting(Some((SnapKind::Photo, SnapMode::Window, 3)));
         assert_eq!(carried.snap_opening(&start), (SnapKind::Photo, SnapMode::Window, 3), "the bar shows 3 s");

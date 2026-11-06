@@ -16,7 +16,6 @@ mod store;
 mod tokens;
 
 // -- Crate Imports --
-use save_folder::configured_record_folder;
 use store::HexsnapStore;
 use super::diagnostic::{FilePolicy, report_lines};
 use super::settings::{SettingsPaths, StoreSource, read_settings_bytes};
@@ -25,7 +24,7 @@ use super::settings::{SettingsPaths, StoreSource, read_settings_bytes};
 // tables' tests.
 pub use keys::{HexsnapKey, HexsnapSettings};
 pub use paths::{hexsnap_settings_paths, hexsnap_state_path};
-pub use save_folder::{configured_folder, picked_folder};
+pub use save_folder::{configured_folder, configured_record_folder, picked_folder};
 pub use state::{SnapState, StateChange, load_state, save_state};
 pub use tokens::{CaptureKind, CaptureMode, SnipOpens};
 

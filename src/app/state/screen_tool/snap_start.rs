@@ -1,6 +1,7 @@
 //! How Hexsnap opens and what a capture does, as its two files say: the
-//! hotkey, whether a capture is also saved and where, and whether smart
-//! selection finds controls inside apps, from its `settings.ini`; the kind,
+//! hotkey, whether a capture is also saved and where, whether smart
+//! selection finds controls inside apps, and how a recording starts and
+//! where it goes, from its `settings.ini`; the kind,
 //! mode and loupe used last, from its `state.ini`. Both are read, never
 //! written, at startup and at each capture, so a hand edit is taken in; the
 //! state is written by the snap output worker when a session leaves it
@@ -12,9 +13,21 @@ use std::path::PathBuf;
 // -- Crate Imports --
 use crate::config::{
     CaptureKind, CaptureMode, HexsnapSettings, HotkeyChord, HotkeySetting, SnapState, StateChange, configured_folder,
-    hexsnap_settings_paths, hexsnap_state_path, load_snap_state, read_hexsnap_settings,
+    configured_record_folder, hexsnap_settings_paths, hexsnap_state_path, load_snap_state, read_hexsnap_settings,
 };
-use crate::screen_tools::{SnapKind, SnapMode};
+use crate::screen_tools::{SnapKind, SnapMode, Tracks};
+
+/// How a recording starts and where it goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct RecordStart {
+    /// The countdown, in whole seconds; 0 is none.
+    pub(super) countdown: u32,
+    pub(super) tracks: Tracks,
+    /// Whether the pointer is in the video.
+    pub(super) pointer: bool,
+    /// The chosen folder; `None` for Videos\Screen Recordings.
+    pub(super) folder: Option<PathBuf>,
+}
 
 /// How Hexsnap opens and saves.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +43,7 @@ pub(super) struct SnapStart {
     /// Whether smart selection asks UI Automation for the controls inside
     /// apps.
     pub(super) find_controls: bool,
+    pub(super) record: RecordStart,
 }
 
 impl SnapStart {
@@ -40,6 +54,12 @@ impl SnapStart {
             eprintln!("hexway: Hexsnap's save folder is not used: {refusal}; captures go to the Screenshots folder");
             None
         });
+        let record_folder = configured_record_folder(settings).unwrap_or_else(|refusal| {
+            eprintln!("hexway: Hexsnap's recordings folder is not used: {refusal}; recordings go to Videos");
+            None
+        });
+        let record = &settings.record;
+        let tracks = Tracks { microphone: record.microphone, system_sound: record.system_sound };
         SnapStart {
             kind: snap_kind(state.kind),
             mode: snap_mode(state.mode),
@@ -51,6 +71,7 @@ impl SnapStart {
             save: settings.capture.save,
             folder,
             find_controls: settings.capture.find_controls,
+            record: RecordStart { countdown: record.countdown, tracks, pointer: record.pointer, folder: record_folder },
         }
     }
 
@@ -141,6 +162,8 @@ mod tests {
         assert_eq!((start.kind, start.mode, start.loupe), (SnapKind::Video, SnapMode::Window, true));
         assert_eq!((start.hotkey, start.save, start.folder.clone()), (None, true, None), "no hotkey, saved to Screenshots");
         assert!(!start.find_controls, "UI Automation is asked nothing by default");
+        assert_eq!((start.record.countdown, start.record.tracks, start.record.pointer), (3, super::Tracks::default(), true));
+        assert_eq!(start.record.folder, None, "Videos\\Screen Recordings");
         settings.capture.hotkey = HotkeySetting::Chord(HotkeyChord::DEFAULT);
         settings.capture.save = false;
         settings.capture.find_controls = true;

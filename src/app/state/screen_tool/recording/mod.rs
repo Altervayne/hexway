@@ -1,14 +1,30 @@
 //! Recording an area of one screen into a video, off the UI thread. A
 //! recording is one request to its own worker thread (`worker`), which runs
 //! it from the free-space and area rules to the finished file (`record_run`)
-//! and reports how it went as outcomes: started, failed, finished when it was
-//! asked to stop, or stopped on its own. The file is written under a partial
-//! name created only while it is free and renamed to its real name, without
-//! replacing anything, once it is finished; a partial that cannot become a
-//! real file is kept and named, never removed.
+//! and reports how it went as outcomes: started once its first frame is in,
+//! failed, finished when it was asked to stop, stopped on its own, or
+//! discarded. The file is written under a partial name created only while it
+//! is free and renamed to its real name, without replacing anything, once it
+//! is finished; a partial that cannot become a real file is kept and named,
+//! and only a discard the person confirmed removes one that holds frames.
+//! The flow from Record to the chip, and the border, bar and countdown it
+//! shows, are Hexway's side of it: what each event asks is decided in
+//! `run`, carried out in `flow`, on the chrome of `chrome` and
+//! `chrome_windows`, with the bar's pointer in `bar_input` and the
+//! recorders' reports in `outcomes`.
 
 // Submodules.
+mod bar_input;
+mod chrome;
+mod chrome_windows;
+#[cfg(test)]
+mod fake_engine;
+mod flow;
+mod outcomes;
 mod record_file;
+mod run;
+#[cfg(test)]
+mod run_tests;
 #[cfg(test)]
 mod record_file_tests;
 mod record_run;
@@ -16,6 +32,8 @@ mod record_run;
 mod record_run_tests;
 #[cfg(test)]
 mod record_run_harness;
+#[cfg(test)]
+mod record_run_pause_tests;
 #[cfg(test)]
 mod spike_harness;
 #[cfg(test)]
@@ -25,11 +43,14 @@ mod worker;
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::time::Duration;
 
 // -- Crate Imports --
 use crate::platform::{RecordingFailure, ScreenRectangle};
-use crate::screen_tools::{SpaceLine, VirtualRect};
+use crate::screen_tools::VirtualRect;
+
+pub(super) use flow::{FinishingRecorder, Recording};
 
 /// Where a recording is saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +75,21 @@ pub(super) struct RecordingRequest {
     pub(super) save_to: RecordTo,
     /// The file's name without its extension.
     pub(super) stem: String,
+}
+
+/// What the UI thread tells a running recording, read between its steps,
+/// and the size it reads back.
+#[derive(Debug, Default)]
+pub(super) struct RecordingControls {
+    /// Stop and finish the file.
+    pub(super) stop: AtomicBool,
+    /// Write nothing until it clears; the file's time goes on from where it
+    /// was.
+    pub(super) pause: AtomicBool,
+    /// With the stop: remove the file instead of finishing it.
+    pub(super) discard: AtomicBool,
+    /// The partial file's size, read every second while it records.
+    pub(super) bytes: AtomicU64,
 }
 
 /// A finished recording file.
@@ -97,6 +133,8 @@ pub(super) enum RecordingCause {
     NamesTaken,
     /// Windows refused the rename, with its error code.
     Rename(u32),
+    /// A discarded file could not be removed, with Windows' error code.
+    NotRemoved(u32),
     /// A recording step failed.
     Engine(RecordingFailure),
 }
@@ -111,6 +149,7 @@ impl Display for RecordingCause {
             RecordingCause::NoFrames => write!(formatter, "no frame arrived before the stop"),
             RecordingCause::NamesTaken => write!(formatter, "every file name is taken"),
             RecordingCause::Rename(code) => write!(formatter, "the rename failed (hresult 0x{code:08X})"),
+            RecordingCause::NotRemoved(code) => write!(formatter, "the discarded file was not removed (hresult 0x{code:08X})"),
             RecordingCause::Engine(failure) => failure.fmt(formatter),
         }
     }
@@ -119,9 +158,9 @@ impl Display for RecordingCause {
 /// How a recording went, in the order it happens.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum RecordingOutcome {
-    /// The recording runs. `software` says no hardware encoder was found, so
-    /// it is capped at 1080p; `space` is the line to say about the room left.
-    Started { software: bool, space: Option<SpaceLine> },
+    /// The recording runs: its first frame is in. `software` says no
+    /// hardware encoder was found, so it is capped at 1080p.
+    Started { software: bool },
     /// It never started, or its file could not be finished; `kept` names the
     /// partial file left in place when there is one.
     Failed { cause: RecordingCause, kept: Option<PathBuf> },
@@ -129,4 +168,6 @@ pub(super) enum RecordingOutcome {
     Finished(RecordedFile),
     /// Stopped on its own, the file saved under its name.
     Stopped { reason: StopReason, file: RecordedFile },
+    /// Stopped as asked, and its file removed.
+    Discarded,
 }

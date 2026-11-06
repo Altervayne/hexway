@@ -4,12 +4,13 @@
 //! recognition cannot take it. Where the screen leaves the bar too little
 //! room, the modes not chosen give up their words and keep their glyphs.
 //! What a click on a part asks for is read here, by the part's place, which
-//! the kind decides.
+//! the kind decides; on a held area the pre-record bar's (`pre_record_bar`).
 
 // -- Crate Imports --
+use super::pre_record_bar::pre_record_control;
 use crate::locale::Catalog;
 use crate::render::{Glyph, RenderContext};
-use crate::screen_tools::{DELAYS, SnapKind, SnapMode, SnapTool};
+use crate::screen_tools::{DELAYS, SnapKind, SnapMode, SnapTool, Track};
 use crate::shortcuts::{Combo, key_by_id};
 use crate::ui::copy::{
     SNAP_ALL_SCREENS, SNAP_DELAY, SNAP_DELAY_SECONDS, SNAP_DELAY_SHORT, SNAP_NO_DELAY, SNAP_PHOTO, SNAP_REGION, SNAP_SCREEN,
@@ -37,6 +38,14 @@ pub enum SnapControl {
     Close,
     /// The hint's link to the list of every shortcut.
     AllKeys,
+    /// The pre-record bar's Record.
+    Record,
+    /// The countdown button: its menu opens or closes.
+    Countdown,
+    /// A countdown chosen from the menu, by its place in it.
+    CountdownChoice(usize),
+    /// A sound toggle.
+    Track(Track),
 }
 
 /// The kinds, in the toggle's order.
@@ -56,6 +65,9 @@ fn places(kind: SnapKind) -> (usize, usize, Option<usize>, usize, usize) {
 
 /// What a click on `control` of the bar asks for, with the tool as it stands.
 pub fn snap_control(control: BarControl, tool: &SnapTool) -> Option<SnapControl> {
+    if tool.held() {
+        return pre_record_control(control, tool);
+    }
     let (toggle, modes, delay, loupe, close) = places(tool.kind());
     match control.part {
         ALL_KEYS_PART => Some(SnapControl::AllKeys),
@@ -77,7 +89,13 @@ pub fn snap_shortcut(control: BarControl, tool: &SnapTool) -> Option<Combo> {
         SnapControl::Mode(mode) => ("snap.mode", tool.modes().iter().position(|each| *each == mode)?),
         SnapControl::Loupe => ("snap.loupe", 0),
         SnapControl::Close => ("snap.cancel", 0),
-        SnapControl::Delay | SnapControl::DelayChoice(_) | SnapControl::AllKeys => return None,
+        SnapControl::Record => ("snap.capture", 0),
+        SnapControl::Delay
+        | SnapControl::DelayChoice(_)
+        | SnapControl::AllKeys
+        | SnapControl::Countdown
+        | SnapControl::CountdownChoice(_)
+        | SnapControl::Track(_) => return None,
     };
     key_by_id(id)?.keys.get(place).copied()
 }

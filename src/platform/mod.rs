@@ -121,7 +121,7 @@ pub use capture::{
 pub use capture::{CopyFailure, copy_image};
 #[cfg_attr(test, expect(unused_imports, reason = "the recorder's tests save into a scratch folder of their own"))]
 pub use capture::default_recordings_folder;
-pub use clipboard::{clipboard_sequence, copy_text, copy_text_local, paste_text};
+pub use clipboard::{clipboard_sequence, copy_file, copy_text, copy_text_local, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
 pub use com::{ComApartment, OleSession};
@@ -253,11 +253,11 @@ pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_flyout_window, create_host_window, create_popup_window,
-    create_fixed_window, create_overlay_window, create_settings_window, create_status_window,
+    create_fixed_window, create_overlay_window, create_record_bar_window, create_settings_window, create_status_window,
 };
 pub use click_through_windows::{
-    create_card_window, create_drag_window, create_outline_window, create_shadow_window, create_tip_window,
-    create_volume_window,
+    create_card_window, create_drag_window, create_outline_window, create_recording_mark_window, create_shadow_window,
+    create_tip_window, create_volume_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 

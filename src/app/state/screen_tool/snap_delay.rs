@@ -1,13 +1,15 @@
 //! Hexsnap's trigger and its delay. The hotkey, the Snip item, Start and
-//! Print Screen open Hexsnap, close it while it is open, and stop a delay
-//! that counts down. A delay counts on the chip, one whole second at a time;
-//! at zero the chip goes at once and a fresh grab reopens the same kind,
-//! mode and delay. The hotkey, the chip's close, another screen tool opening
-//! and a change of screens cancel it; Esc never does, since the chip never
-//! has the keyboard. Text read while the countdown holds the chip shows once
-//! it lets go. What touches a delay is decided in `DelayRun::step`,
-//! pure; what the chip's actions do is here too, Windows' language settings
-//! among them.
+//! Print Screen open Hexsnap, close it while it is open, stop a delay that
+//! counts down, and cancel a recording's countdown or stop the recording;
+//! while a stopped recording finishes its file they say so and open
+//! nothing (`snap_trigger`). A delay counts on the chip, one whole second
+//! at a time; at zero the chip goes at once and a fresh grab reopens the
+//! same kind, mode and delay. The hotkey, the chip's close, another screen
+//! tool opening and a change of screens cancel it; Esc never does, since
+//! the chip never has the keyboard. Text read while the countdown holds the
+//! chip shows once it lets go. What touches a delay is decided in
+//! `DelayRun::step`, pure; what the chip's actions do is here too, Windows'
+//! language settings among them.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -18,9 +20,9 @@ use super::super::start_runs::folder_request;
 use super::super::timers::SNAP_CHIP_TIMER;
 use super::active_tool::ToolKind;
 use crate::platform::{LaunchRequest, ScreenRectangle};
-use crate::screen_tools::{Countdown, SnapKind, SnapMode};
+use crate::screen_tools::{Countdown, FlowEvent, SnapKind, SnapMode};
 use crate::ui::copy::{SNAP_CAPTURING_IN, SNAP_SCREENS_CHANGED};
-use crate::ui::{ChipAction, ChipFace, NoteMark};
+use crate::ui::{ChipAction, ChipFace, NoteMark, RecordEnd};
 
 /// Windows' language settings, where a text recognition language is added.
 const LANGUAGE_SETTINGS_PAGE: &str = "ms-settings:regionlanguage";
@@ -63,6 +65,30 @@ pub(super) enum DelayStep {
     Fire(Reopen),
 }
 
+/// Where a trigger of Hexsnap goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SnapTrigger {
+    /// To the recording: it cancels its countdown or stops it.
+    Recording,
+    /// A recording finishes its file: the chip says so, and nothing opens.
+    StillSaving,
+    /// To the delay counting down, which it stops.
+    Delay,
+    /// Hexsnap opens, or closes while open.
+    Open,
+}
+
+/// Where a trigger goes with a recording under way (whether it is ending)
+/// and a delay counting or not: no grab ever opens over a recording.
+pub(super) fn snap_trigger(recording: Option<bool>, delay: bool) -> SnapTrigger {
+    match (recording, delay) {
+        (Some(true), _) => SnapTrigger::StillSaving,
+        (Some(false), _) => SnapTrigger::Recording,
+        (None, true) => SnapTrigger::Delay,
+        (None, false) => SnapTrigger::Open,
+    }
+}
+
 impl DelayRun {
     pub(super) fn new(seconds: u8, (kind, mode): (SnapKind, SnapMode), screen: ScreenRectangle, now: Instant) -> DelayRun {
         DelayRun { countdown: Countdown::new(seconds, now), reopen: (kind, mode, seconds), screen }
@@ -84,10 +110,16 @@ impl DelayRun {
 impl AppState {
     /// Hexsnap's hotkey, its Snip item, its Start entries and Print Screen.
     pub(in crate::app::state) fn toggle_snap(&mut self) {
-        if self.screen_tool.snap_delay.is_some() {
-            return self.on_delay(DelayEvent::Hotkey);
+        let recording = self.screen_tool.recording.as_ref().map(|recording| (recording.ending(), recording.screen()));
+        match snap_trigger(recording.map(|(ending, _)| ending), self.screen_tool.snap_delay.is_some()) {
+            SnapTrigger::Recording => self.on_record_flow(FlowEvent::Hotkey),
+            SnapTrigger::StillSaving => {
+                let screen = recording.map(|(_, screen)| screen);
+                screen.into_iter().for_each(|screen| self.say_record_end(RecordEnd::StillSaving, screen));
+            }
+            SnapTrigger::Delay => self.on_delay(DelayEvent::Hotkey),
+            SnapTrigger::Open => self.open_snap(None),
         }
-        self.open_snap(None);
     }
 
     /// Open Hexsnap, in `reopen`'s kind, mode and delay when a delay asks:
@@ -158,6 +190,7 @@ impl AppState {
     /// What a click on the chip chose.
     pub(super) fn on_snap_chip_action(&mut self, action: ChipAction) {
         let path = self.screen_tool.snap_chip.kept.as_ref().and_then(super::snap_chip::KeptCapture::path);
+        let path = path.or_else(|| self.screen_tool.snap_chip.video.clone());
         match (action, path) {
             (ChipAction::Close, _) if self.screen_tool.snap_delay.is_some() => self.on_delay(DelayEvent::ChipClose),
             (ChipAction::Close, _) => self.hide_snap_chip(),
@@ -173,7 +206,8 @@ impl AppState {
                 self.request_launch("Windows' language settings", LaunchRequest::open(LANGUAGE_SETTINGS_PAGE));
             }
             (ChipAction::CopyText, _) => self.copy_kept_text(),
-            (ChipAction::Open | ChipAction::ShowInFolder, None) => {}
+            (ChipAction::CopyFile, Some(path)) => self.copy_recorded_file(path),
+            (ChipAction::Open | ChipAction::ShowInFolder | ChipAction::CopyFile, None) => {}
         }
     }
 }
@@ -214,5 +248,15 @@ mod tests {
         assert_eq!(run.step(at(2500)), DelayStep::Show { seconds: 1, wake: Duration::from_millis(500) });
         assert_eq!(run.step(at(3000)), DelayStep::Fire((SnapKind::Photo, SnapMode::Window, 3)), "at zero, the grab");
         assert_eq!(run.step(at(9000)), DelayStep::Fire((SnapKind::Photo, SnapMode::Window, 3)));
+    }
+
+    #[test]
+    fn a_trigger_during_a_recording_goes_to_it_and_never_opens_a_grab() {
+        use super::{SnapTrigger, snap_trigger};
+        assert_eq!(snap_trigger(Some(false), false), SnapTrigger::Recording, "it stops the recording");
+        assert_eq!(snap_trigger(Some(false), true), SnapTrigger::Recording, "a recording comes before a delay");
+        assert_eq!(snap_trigger(Some(true), false), SnapTrigger::StillSaving, "a finishing file is said, nothing opens");
+        assert_eq!(snap_trigger(None, true), SnapTrigger::Delay);
+        assert_eq!(snap_trigger(None, false), SnapTrigger::Open);
     }
 }

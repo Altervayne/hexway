@@ -19,7 +19,6 @@ const STILL_PARTIAL_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileKind {
     Still,
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
     Recording,
 }
 

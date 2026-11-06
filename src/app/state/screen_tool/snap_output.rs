@@ -171,7 +171,6 @@ pub(super) fn stem_now(catalog: &Catalog, kind: FileKind) -> String {
 }
 
 /// The name of the folder recordings go in, inside Videos.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
 pub(super) fn recordings_folder_name(catalog: &Catalog) -> &str {
     catalog.text(RECORDINGS_FOLDER)
 }

@@ -112,6 +112,30 @@ pub fn create_card_window(placement: ScreenRectangle) -> Result<Window, Error> {
     )
 }
 
+/// Create a window of a recording's chrome over the person's apps: a strip
+/// of its border, or its countdown's face. Click-through and never
+/// activated, so a click aimed at the app under it lands there and the focus
+/// stays with that app, and left out of screen captures, so it is never in
+/// the video. The flag returned says whether Windows took that.
+pub fn create_recording_mark_window(placement: ScreenRectangle) -> Result<(Window, bool), Error> {
+    let window = create_hexway_window(
+        WindowRole::Outline,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Recording Mark"),
+        placement,
+    )?;
+    // SAFETY: a window this thread just created; the affinity is a plain
+    // flag on it.
+    let excluded = unsafe { SetWindowDisplayAffinity(window.handle().hwnd(), WDA_EXCLUDEFROMCAPTURE) }.is_ok();
+    Ok((window, excluded))
+}
+
 /// Create a tooltip's window: click-through and never activated like the
 /// hover card's, and left out of screen captures, so a tip over a screen
 /// tool's overlay never lands in a grab. The flag returned says whether

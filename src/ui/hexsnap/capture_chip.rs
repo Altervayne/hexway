@@ -48,6 +48,8 @@ pub enum ChipAction {
     LanguageSettings,
     /// Copy the text read from a capture, which was not copied.
     CopyText,
+    /// Copy a recording's file as a file.
+    CopyFile,
     Close,
 }
 

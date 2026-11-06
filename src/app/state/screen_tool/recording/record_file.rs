@@ -3,7 +3,8 @@
 //! renamed to the first free real name, never replacing a file. A rename
 //! refused because something still has the file open (an indexer, a virus
 //! scanner) is tried again a few times before the partial is kept. A partial
-//! that holds no frame is removed; any other is never removed here.
+//! that holds no frame is removed, and so is one the person discarded; any
+//! other is never removed here.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -15,8 +16,10 @@ use super::record_run::RecordingHost;
 use crate::platform::{MoveRefused, RecordingSetup, rename_keeping_others};
 use crate::screen_tools::{FileKind, MAXIMUM_SUFFIX, numbered_name};
 
-/// Windows' code for a file another program has open without sharing it.
+/// Windows' code for a file another program has open without sharing it,
+/// as an hresult and as the error itself.
 const SHARING_VIOLATION: u32 = 0x8007_0020;
+const SHARING_VIOLATION_CODE: i32 = 32;
 
 /// How many times a held file's rename is tried, and the pause between.
 const RENAME_TRIES: u32 = 5;
@@ -77,5 +80,26 @@ fn rename_when_released(from: &Path, to: &Path) -> Result<(), MoveRefused> {
 pub(super) fn remove_empty_partial(partial: &Path) {
     if let Err(error) = std::fs::remove_file(partial) {
         eprintln!("hexway: an empty recording file could not be removed ({error})");
+    }
+}
+
+/// Remove the partial of a recording the person discarded, trying again
+/// while another program holds it, as a rename does. When it still cannot
+/// be removed it is left where it is, and the cause says so.
+pub(super) fn remove_discarded_partial(partial: &Path) -> Result<(), RecordingCause> {
+    let mut tries = 1;
+    loop {
+        match std::fs::remove_file(partial) {
+            Ok(()) => return Ok(()),
+            Err(error) if error.raw_os_error() == Some(SHARING_VIOLATION_CODE) && tries < RENAME_TRIES => {
+                tries += 1;
+                std::thread::sleep(RENAME_PAUSE);
+            }
+            Err(error) => {
+                eprintln!("hexway: a discarded recording's file could not be removed ({error}); it is left in its folder");
+                let code = error.raw_os_error().map_or(0, |code| 0x8007_0000 | (code as u32 & 0xFFFF));
+                return Err(RecordingCause::NotRemoved(code));
+            }
+        }
     }
 }

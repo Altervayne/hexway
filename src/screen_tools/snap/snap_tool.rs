@@ -6,12 +6,16 @@
 //! photo is taken on release. A corner dropped by Space is drawn from
 //! exactly, for the arrows to finish (`snap_keys`). Window, Screen and All
 //! screens light one window, one screen or every screen. A photo of Text
-//! hands its area to recognition; a video holds its area.
+//! hands its area to recognition; a video holds its area, which its handles
+//! and the arrows change (`held_area`) until Record takes it with the
+//! pre-record bar's choices (`pre_record`).
 
 // -- Crate Imports --
 use super::super::session::frame_set::{VirtualPoint, VirtualRect};
 use super::super::session::session_state::Intent;
 use super::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer, SnapStage};
+use super::held_area::Gripped;
+use super::pre_record::PreRecord;
 use super::selection::{Selection, Taken, drawn, is_empty, lit, rect_between, union, whole};
 use super::smart_area::{FoundElements, Levels, levels_at};
 use super::window_hits::{intersection, window_at};
@@ -43,6 +47,9 @@ pub struct SnapTool {
     pub(super) menu: bool,
     /// What UI Automation last found under the pointer.
     pub(super) found: Option<FoundElements>,
+    /// A held area being dragged by a handle or whole.
+    pub(super) grip: Option<Gripped>,
+    pub(super) pre: PreRecord,
 }
 
 impl SnapTool {
@@ -66,6 +73,8 @@ impl SnapTool {
             delay,
             menu: false,
             found: None,
+            grip: None,
+            pre: PreRecord::default(),
         };
         if !tool.can_choose(mode) {
             tool.mode = SnapMode::Region;
@@ -137,6 +146,7 @@ impl SnapTool {
     pub fn stage(&self) -> SnapStage {
         let elements = self.levels.as_ref().is_some_and(|levels| levels.deepest() > 0);
         match self.mode {
+            _ if self.held => SnapStage::Held,
             SnapMode::Text => SnapStage::TextMode,
             _ if self.drag.is_some() => SnapStage::Drawing,
             _ if self.anchor.is_some() => SnapStage::Anchored,
@@ -151,6 +161,9 @@ impl SnapTool {
 
     /// Fold one of the session's intents in, with the keys held then.
     pub fn on_intent<Pixels: AsRef<[u8]>>(&mut self, intent: Intent, held: Held, desk: Desk<'_, Pixels>) -> SnapAction {
+        if let Some(action) = self.on_held(intent, desk) {
+            return action;
+        }
         let draws = matches!(self.mode, SnapMode::Region | SnapMode::Text) && !self.held;
         match intent {
             Intent::Aim { at } => self.aim(at, desk),
@@ -204,6 +217,7 @@ impl SnapTool {
         };
         let area = shown.area;
         match (self.kind, self.mode, shown.taken) {
+            (SnapKind::Video, ..) if self.held => SnapAction::Record(area),
             (SnapKind::Video, ..) => {
                 (self.held, self.anchor) = (true, None);
                 SnapAction::HoldArea(area)

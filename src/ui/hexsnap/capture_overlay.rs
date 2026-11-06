@@ -7,10 +7,13 @@
 //! plate naming it all. The loupe sits beside the pointer when it is on. On
 //! the screen under the pointer the bar, its hint and the Delay menu ride a
 //! layer above, which fades in with the session's first frame and hides
-//! while a drag is under way.
+//! while a drag is under way. On a held area the pre-record bar and its
+//! countdown menu take the bar's place, with what it notes about the area
+//! on a plate of its own under the keys.
 
 // -- Crate Imports --
 use super::mode_bar::{BarWords, MODES_PART, bar_parts};
+use super::pre_record_bar::{COUNTDOWN_PART, HeldFacts, PreRecordWords, pre_record_parts};
 use super::snap_readout::{draw_snap_readout, readout_words};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
@@ -19,12 +22,12 @@ use crate::render::{Error as RenderError, LayerKey, LayerPainter, LayerScene, Lo
 use crate::screen_tools::{Axis, Catch, SnapSide, SnapTool, Taken, VirtualPoint, VirtualRect, is_empty};
 use crate::ui::copy::HINT_ALL_KEYS;
 use crate::ui::instruments::bar_menu::{draw_bar_menu, place_bar_menu};
-use crate::ui::instruments::bar_state::{BarControl, BarPhase, BarState};
+use crate::ui::instruments::bar_state::{BarControl, BarPhase, BarPlaced, BarState};
 use crate::ui::instruments::dim::draw_dim;
 use crate::ui::instruments::frame_space::{FrameDrawer, FrameSpace};
 use crate::ui::instruments::guides::{Guide, draw_guide};
 use crate::ui::instruments::hint_items::{HintFor, hint_items};
-use crate::ui::instruments::hint_list::BarHint;
+use crate::ui::instruments::hint_list::{BarHint, draw_note, place_note};
 use crate::ui::instruments::instrument_bar::{BarPart, InstrumentBar, draw_bar, place_bar};
 use crate::ui::instruments::loupe::{LoupeKit, LoupeShown, draw_loupe};
 use crate::ui::instruments::screen_mark::draw_screen_mark;
@@ -55,6 +58,8 @@ pub struct CaptureScreen<'a> {
     pub phase: BarPhase,
     /// Ctrl is held: the hint says snapping is off.
     pub control: bool,
+    /// What the pre-record bar shows about a held area.
+    pub held: Option<HeldFacts<'a>>,
 }
 
 /// Paints one overlay: its base, and the bar's layer on the screen under the
@@ -70,7 +75,7 @@ pub struct CapturePainter<'a> {
     pub frame: FrameDrawer<'a>,
 }
 
-impl CapturePainter<'_> {
+impl<'a> CapturePainter<'a> {
     /// Run `body` with the bar as the tool stands, its words and the menu's,
     /// fitted to the work area's room.
     fn with_bar<Answer>(
@@ -90,6 +95,43 @@ impl CapturePainter<'_> {
         let hint = BarHint::Keys { items: &items, link: self.bar.link_words(self.catalog.text(HINT_ALL_KEYS)) };
         let bar = InstrumentBar { parts: &parts, hint, hovered: self.bar.hovered, pressed: self.bar.pressed };
         body(context, &bar, &words)
+    }
+
+    /// What the pre-record bar notes about the held area.
+    fn held_facts(&self) -> HeldFacts<'a> {
+        self.screen.held.unwrap_or(HeldFacts { size: (0, 0), note: None, record_off: true })
+    }
+
+    /// Run `body` with the pre-record bar as the held area stands, its
+    /// words and the countdown menu's; its hint is the area's keys.
+    fn with_pre_record_bar<Answer>(
+        &self,
+        context: &mut RenderContext<'_>,
+        body: impl FnOnce(&mut RenderContext<'_>, &InstrumentBar<'_>, &PreRecordWords<'_>) -> Answer,
+    ) -> Answer {
+        let (tool, facts) = (self.screen.tool, self.held_facts());
+        let words = PreRecordWords::new(tool, facts.size, self.catalog);
+        let parts = pre_record_parts(tool, &words, facts.record_off);
+        let items = hint_items(HintFor::Snap { stage: tool.stage(), control: false }, self.catalog);
+        let hint = BarHint::Keys { items: &items, link: self.bar.link_words(self.catalog.text(HINT_ALL_KEYS)) };
+        let bar = InstrumentBar { parts: &parts, hint, hovered: self.bar.hovered, pressed: self.bar.pressed };
+        body(context, &bar, &words)
+    }
+
+    /// Lay the pre-record bar out in `work_area`, the area's note on its own
+    /// plate under the keys, its countdown menu under its button while open.
+    fn place_pre_record(&self, context: &mut RenderContext<'_>, work_area: LogicalRect) -> BarPlaced {
+        let (menu_open, note) = (self.screen.tool.menu_open(), self.held_facts().note);
+        self.with_pre_record_bar(context, |context, bar, words| {
+            let mut placed = place_bar(context, bar, work_area, BAR_TOP_GAP);
+            if let Some(note) = note {
+                place_note(&|text, style| context.measure_text(text, style).width, &mut placed, note);
+            }
+            if menu_open {
+                place_bar_menu(&mut placed, BarControl { part: COUNTDOWN_PART, option: 0 }, words.menu_length());
+            }
+            placed
+        })
     }
 
     /// The marks over the frozen frame: the dim, the outline, its guides,
@@ -183,6 +225,9 @@ impl LayerPainter for CapturePainter<'_> {
         }
         let placed = self.screen.work_area.map(|work| {
             let work_area = space.rect(work.left, work.top, work.right, work.bottom);
+            if self.screen.tool.held() {
+                return self.place_pre_record(context, work_area);
+            }
             let menu_open = self.screen.tool.menu_open();
             self.with_bar(context, |context, bar, words| {
                 let mut placed = place_bar(context, bar, work_area, BAR_TOP_GAP);
@@ -216,6 +261,14 @@ impl LayerPainter for CapturePainter<'_> {
             return Ok(());
         };
         let (palette, style, hovered, tool) = (self.palette, self.style, self.bar.hovered, self.screen.tool);
+        if tool.held() {
+            let note = self.held_facts().note;
+            return self.with_pre_record_bar(context, |context, bar, words| {
+                draw_bar(context, (palette, style), bar, &placed)?;
+                note.map_or(Ok(()), |note| draw_note(context, (palette, style), &placed, note))?;
+                draw_bar_menu(context, (palette, style), &placed, (&words.menu_items(tool), hovered))
+            });
+        }
         self.with_bar(context, |context, bar, words| {
             draw_bar(context, (palette, style), bar, &placed)?;
             draw_bar_menu(context, (palette, style), &placed, (&words.menu_items(tool), hovered))

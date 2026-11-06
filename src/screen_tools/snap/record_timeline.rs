@@ -5,7 +5,9 @@
 //! one; a tick missed because writing held the thread is skipped. Each sample
 //! is held until the next one's time is known and written then, with a
 //! length reaching that time, so the sample before skipped ticks covers
-//! them; the last one held is written at the end, one tick long. Every time
+//! them; the last one held is written at the end, one tick long. Ticks that
+//! pass while paused move the first frame's tick along, so a pause leaves
+//! no gap in the file. Every time
 //! is worked out from its tick number, never by adding periods, so the grid
 //! never drifts. Times are in 100-nanosecond units, as Media Foundation
 //! stamps samples.
@@ -110,6 +112,21 @@ impl RecordTimeline {
         })
     }
 
+    /// A wake `elapsed` after the clock's start while the recording is
+    /// paused: the ticks that came pass with nothing written, and the file's
+    /// time moves on from where the pause began, so the pause leaves no gap.
+    pub fn pass(&mut self, elapsed: Duration) {
+        let current = tick_at(elapsed);
+        if current < self.next {
+            return;
+        }
+        let passed = current + 1 - self.next;
+        self.next = current + 1;
+        if let Some(first) = self.first.as_mut() {
+            *first += passed;
+        }
+    }
+
     /// The length the sample held last is written with at the end: one tick.
     /// None when nothing is held.
     pub fn closing_length(&self) -> Option<i64> {
@@ -117,6 +134,7 @@ impl RecordTimeline {
     }
 
     /// Whether a sample has been written.
+    #[cfg(test)]
     pub fn has_started(&self) -> bool {
         self.first.is_some()
     }
@@ -201,6 +219,21 @@ mod tests {
         let before = timeline;
         assert_eq!(timeline.on_tick(tick_due(4) - Duration::from_nanos(1), true), None);
         assert_eq!(timeline, before);
+    }
+
+    #[test]
+    fn a_pause_writes_nothing_and_the_file_s_time_goes_on_from_where_it_began() {
+        let mut timeline = RecordTimeline::new();
+        timeline.on_tick(tick_due(0), true).expect("written");
+        timeline.on_tick(tick_due(1), true).expect("written");
+        for tick in 2..=31 {
+            timeline.pass(tick_due(tick));
+        }
+        assert_eq!(timeline.covered(), tick_due(2), "the paused second is left out");
+        let resumed = timeline.on_tick(tick_due(32), true).expect("written");
+        assert_eq!((resumed.time, resumed.skipped), (tick_time(2), 0));
+        assert_eq!(resumed.previous_length, Some(tick_time(2) - tick_time(1)), "the frame before the pause lasts a tick");
+        assert_eq!(timeline.covered(), tick_due(3));
     }
 
     #[test]

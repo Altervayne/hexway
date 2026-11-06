@@ -7,7 +7,8 @@
 //! shortcut tables, in `hint_items`), the loupe the tools share, where
 //! plates go, and where a desktop pixel lands on an overlay. What a capture
 //! would take is marked with the dim round it (`dim`), its outline, handles
-//! and pin (`selection`) and the guide along a caught edge (`guides`).
+//! and pin (`selection`) and the guide along a caught edge (`guides`). A
+//! recording's dot, Record button and stated toggles are in `record_parts`.
 
 // Submodules.
 pub(super) mod bar_menu;
@@ -26,5 +27,6 @@ pub(super) mod instrument_bar;
 pub(super) mod loupe;
 pub(super) mod placement;
 pub(super) mod readout;
+pub(super) mod record_parts;
 pub(super) mod screen_mark;
 pub(super) mod selection;

@@ -14,7 +14,7 @@ fn labels(stage: SnapStage, control: bool) -> Vec<String> {
 
 #[test]
 fn each_stage_lists_its_own_keys_in_its_order_with_esc_first() {
-    let cases: [(SnapStage, &[&str]); 9] = [
+    let cases: [(SnapStage, &[&str]); 10] = [
         (SnapStage::AimWindow, &["Cancel", "Take this window", "Smaller or larger", "Draw an area", "Hold to skip snap"]),
         (SnapStage::AimElement, &["Cancel", "Take this control", "Smaller or larger", "Change level", "Draw an area"]),
         (SnapStage::AimQuiet, &["Cancel", "Take this window", "Draw an area", "Hold to skip snap"]),
@@ -24,6 +24,7 @@ fn each_stage_lists_its_own_keys_in_its_order_with_esc_first() {
         (SnapStage::ScreenMode, &["Cancel", "Capture this screen"]),
         (SnapStage::AllScreensMode, &["Cancel", "Capture all screens"]),
         (SnapStage::TextMode, &["Cancel", "Select the text to copy"]),
+        (SnapStage::Held, &["Cancel", "Move 1 px", "Move 10 px", "Record"]),
     ];
     for (stage, wanted) in cases {
         assert_eq!(labels(stage, false), wanted, "{stage:?}");

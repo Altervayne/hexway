@@ -1,9 +1,10 @@
 //! Hexsnap's input on its overlays: what its keys, its bar and the wheel ask
 //! of its tool, and what the tool's answer does. Esc lets go of a menu, a
-//! dropped corner or a held area before it reaches the session; a capture,
-//! or a Text-mode area to read, is cut from the frozen frames before the
-//! session closes, which gives the focus back; a delay closes the session
-//! at once and counts down on the chip.
+//! dropped corner or a held area before it reaches the session; the arrows
+//! move a held area; a capture, or a Text-mode area to read, is cut from the
+//! frozen frames before the session closes, which gives the focus back; a
+//! delay closes the session at once and counts down on the chip; Record
+//! starts a recording of the held area.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -12,7 +13,7 @@ use super::key_actions::SnapKey;
 use super::session_host::Session;
 use super::snap_capture::hidden_app;
 use super::snap_cut::cut_image;
-use crate::platform::{ImagePixels, ScreenRectangle};
+use crate::platform::{ImagePixels, Key, ScreenRectangle};
 use crate::screen_tools::{
     CloseReason, Desk, Loupe, SessionInput, SnapAction, SnapTool, VirtualPoint, VirtualRect,
 };
@@ -67,7 +68,20 @@ impl AppState {
                 let action = self.with_snap(|tool, _, _| tool.take_shown());
                 action.into_iter().for_each(|action| self.act_on_snap(action));
             }
-            SnapKey::Nudge(key, modifiers) => self.nudge_pointer(key, modifiers),
+            SnapKey::Nudge(key, modifiers) => {
+                let step = if modifiers.shift { 10 } else { 1 };
+                let by = match key {
+                    Key::ArrowLeft => (-step, 0),
+                    Key::ArrowRight => (step, 0),
+                    Key::ArrowUp => (0, -step),
+                    _ => (0, step),
+                };
+                match self.with_snap(|tool, desk, _| tool.held().then(|| tool.nudge_held(by, desk))).flatten() {
+                    Some(true) => self.invalidate_overlays(),
+                    Some(false) => {}
+                    None => self.nudge_pointer(key, modifiers),
+                }
+            }
             SnapKey::ZoomIn => self.step_loupe(true),
             SnapKey::ZoomOut => self.step_loupe(false),
             other => {
@@ -109,6 +123,10 @@ impl AppState {
                 let action = self.with_snap(|tool, _, _| tool.choose_delay(seconds));
                 action.into_iter().for_each(|action| self.act_on_snap(action));
             }
+            SnapControl::Record => {
+                let action = self.with_snap(|tool, _, _| tool.take_shown());
+                action.into_iter().for_each(|action| self.act_on_snap(action));
+            }
             other => {
                 let changed = self.with_snap(|tool, desk, loupe| match other {
                     SnapControl::Kind(kind) => tool.set_kind(kind, desk),
@@ -117,6 +135,12 @@ impl AppState {
                         tool.toggle_menu();
                         true
                     }
+                    SnapControl::Countdown => {
+                        tool.toggle_countdown_menu();
+                        true
+                    }
+                    SnapControl::CountdownChoice(place) => tool.choose_countdown(place),
+                    SnapControl::Track(track) => tool.toggle_track(track),
                     SnapControl::Loupe => {
                         loupe.toggle();
                         true
@@ -138,6 +162,16 @@ impl AppState {
             SnapAction::Recognize(area) => self.recognize_from_session(area),
             SnapAction::Capture(area) => self.capture_from_session(area),
             SnapAction::Delay(seconds) => self.delay_snap(seconds),
+            SnapAction::Record(area) => self.record_held(area),
+        }
+    }
+
+    /// Record the held `area`, unless the pre-record bar says it is too
+    /// small, in which case Enter does nothing.
+    fn record_held(&mut self, area: VirtualRect) {
+        let recordable = self.held_words().is_some_and(|words| !words.record_off);
+        if recordable {
+            self.begin_recording(area);
         }
     }
 

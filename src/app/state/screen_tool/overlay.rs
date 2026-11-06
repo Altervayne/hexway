@@ -19,8 +19,8 @@ use crate::platform::{
 use crate::render::{LogicalPoint, RenderContext, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::screen_tools::{Phase, VirtualPoint, VirtualRect};
 use crate::ui::{
-    BarPhase, BarState, CapturePainter, CaptureScreen, LoupeShown, PickPainter, PickScreen, SpanPainter, SpanScreen,
-    colour_text,
+    BarPhase, BarState, CapturePainter, CaptureScreen, HeldFacts, LoupeShown, PickPainter, PickScreen, SpanPainter,
+    SpanScreen, colour_text,
 };
 
 /// An overlay over one whole screen.
@@ -93,6 +93,7 @@ impl AppState {
         }
         let (palette, style, catalog) = (self.settings.palette, self.settings.effective.look.start_style, self.catalog());
         let (motion, format) = (self.motion_scale, self.screen_tool.picker.format);
+        let held_words = self.held_words();
         let Some(session) = self.screen_tool.session.as_mut() else {
             return;
         };
@@ -148,7 +149,8 @@ impl AppState {
                 });
                 let control = modifiers_held().control;
                 let (screens, titles) = (&screens, session.titles.as_slice());
-                let screen = CaptureScreen { bounds, screens, tool, titles, loupe_on: loupe.shown(), loupe: shown, work_area, phase, control };
+                let held = held_words.as_ref().map(|words| HeldFacts { size: words.size, note: words.note.as_deref(), record_off: words.record_off });
+                let screen = CaptureScreen { bounds, screens, tool, titles, loupe_on: loupe.shown(), loupe: shown, work_area, phase, control, held };
                 let mut painter = CapturePainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }
@@ -216,6 +218,7 @@ impl AppState {
     /// the session's own copy, and every overlay draws again.
     pub(in crate::app::state) fn restore_screen_tool_frames(&mut self) {
         self.restore_snap_chip_thumbnail();
+        self.redraw_record_chrome();
         let Some(session) = self.screen_tool.session.as_ref() else {
             return;
         };

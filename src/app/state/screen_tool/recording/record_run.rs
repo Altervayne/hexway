@@ -4,20 +4,23 @@
 //! checks the folder, the room left and the area, probes the encoders and
 //! opens the recorder on the first free partial name (`record_file`). Each
 //! tick then takes the newest frame, writes the sample held before it with
-//! its full length and holds the new one; every 5 seconds the room left is
-//! read and the screen looked for. A stop, or a reason of its own, writes
-//! the last sample and finishes the file, which is then renamed to the first
-//! free real name. A run that wrote no frame removes its empty partial; any
+//! its full length and holds the new one; the run is said to have started
+//! once the first frame is held, never before. While paused, ticks pass with
+//! nothing written. Every second the partial's size is read, and every 5
+//! seconds the room left is read and the screen looked for. A stop, or a
+//! reason of its own, writes the last sample and finishes the file, which is
+//! then renamed to the first free real name; a discard closes it and removes
+//! it instead. A run that wrote no frame removes its empty partial; any
 //! other keeps its partial when it cannot become a real file, and says where.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::record_file::{open_partial, remove_empty_partial, rename_finished};
-use super::{RecordTo, RecordedFile, RecordingCause, RecordingOutcome, RecordingRequest, StopReason};
+use super::record_file::{open_partial, remove_discarded_partial, remove_empty_partial, rename_finished};
+use super::{RecordTo, RecordedFile, RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest, StopReason};
 use crate::platform::{ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, ScreenRectangle};
 use crate::screen_tools::{
     FRAMES_PER_SECOND, HARDWARE_LIMIT, MAXIMUM_SUFFIX, RecordTimeline, SOFTWARE_LIMIT, SpaceChecks, StartSpace,
@@ -75,12 +78,15 @@ enum Ending {
     Stopped(StopReason),
 }
 
+/// How often the partial's size is read while it records.
+const SIZE_LOOK: Duration = Duration::from_secs(1);
+
 /// Run `request` to its end, reporting each outcome as it comes. Stops when
-/// `stop_flag` is set or the host's wait sees the stop.
+/// `controls` say so or the host's wait sees the stop.
 pub(super) fn run_recording<Host: RecordingHost>(
     request: &RecordingRequest,
     host: &mut Host,
-    stop_flag: &AtomicBool,
+    controls: &RecordingControls,
     report: &mut dyn FnMut(RecordingOutcome),
 ) {
     let (mut running, started) = match start(request, host) {
@@ -91,9 +97,19 @@ pub(super) fn run_recording<Host: RecordingHost>(
             return;
         }
     };
-    report(started);
     let mut timeline = RecordTimeline::new();
-    let ending = record(host, &mut running, &mut timeline, stop_flag);
+    let mut started = Some(started);
+    let ending = record(host, (&mut running, &mut timeline), controls, &mut || {
+        started.take().into_iter().for_each(&mut *report);
+    });
+    if controls.discard.load(Ordering::SeqCst) {
+        let Running { engine, partial, .. } = running;
+        drop(engine);
+        return report(match remove_discarded_partial(&partial) {
+            Ok(()) => RecordingOutcome::Discarded,
+            Err(cause) => RecordingOutcome::Failed { cause, kept: Some(partial) },
+        });
+    }
     let ending = write_last(&mut running, ending, &timeline);
     report(finish(running, ending, &timeline, &request.stem));
 }
@@ -104,10 +120,9 @@ fn start<Host: RecordingHost>(
     host: &mut Host,
 ) -> Result<(Running<Host::Engine>, RecordingOutcome), RecordingCause> {
     let folder = host.folder(&request.save_to).filter(|folder| folder.is_dir()).ok_or(RecordingCause::NoFolder)?;
-    let space = match start_space(host.free_space(&folder)) {
-        StartSpace::Refused => return Err(RecordingCause::NoSpace),
-        StartSpace::Enough(line) => line,
-    };
+    if start_space(host.free_space(&folder)) == StartSpace::Refused {
+        return Err(RecordingCause::NoSpace);
+    }
     let screen = request.screen;
     let bounds = VirtualRect { left: screen.left, top: screen.top, right: screen.right, bottom: screen.bottom };
     let area = recorded_area(request.area, bounds, request.border).ok_or(RecordingCause::AreaTooSmall)?;
@@ -132,19 +147,21 @@ fn start<Host: RecordingHost>(
     };
     let engine = open_partial(host, &folder, &request.stem, &mut setup)?;
     let running = Running { engine, partial: setup.partial, folder, screen, written: 0, holding: false };
-    Ok((running, RecordingOutcome::Started { software, space }))
+    Ok((running, RecordingOutcome::Started { software }))
 }
 
-/// Tick until the stop or a reason of its own.
+/// Tick until the stop or a reason of its own; `first_frame` runs once the
+/// first frame is held.
 fn record<Host: RecordingHost>(
     host: &mut Host,
-    running: &mut Running<Host::Engine>,
-    timeline: &mut RecordTimeline,
-    stop_flag: &AtomicBool,
+    (running, timeline): (&mut Running<Host::Engine>, &mut RecordTimeline),
+    controls: &RecordingControls,
+    first_frame: &mut dyn FnMut(),
 ) -> Ending {
     let mut checks = SpaceChecks::from(host.now());
+    let mut size_due = host.now() + SIZE_LOOK;
     loop {
-        if stop_flag.load(Ordering::SeqCst) {
+        if controls.stop.load(Ordering::SeqCst) {
             return Ending::Asked;
         }
         match host.wait_until(timeline.next_due()) {
@@ -162,6 +179,11 @@ fn record<Host: RecordingHost>(
                 return Ending::Stopped(StopReason::ScreenGone);
             }
         }
+        if now >= size_due {
+            size_due = now + SIZE_LOOK;
+            let bytes = std::fs::metadata(&running.partial).map_or(0, |metadata| metadata.len());
+            controls.bytes.store(bytes, Ordering::Relaxed);
+        }
         let new_frame = match running.engine.take_newest_frame() {
             Ok(FrameNews::New) => true,
             Ok(FrameNews::Same) => false,
@@ -169,6 +191,10 @@ fn record<Host: RecordingHost>(
             Ok(FrameNews::ScreenGone) => return Ending::Stopped(StopReason::ScreenGone),
             Err(failure) => return Ending::Stopped(StopReason::Fault(failure)),
         };
+        if controls.pause.load(Ordering::SeqCst) {
+            timeline.pass(now);
+            continue;
+        }
         let Some(sample) = timeline.on_tick(now, new_frame) else {
             continue;
         };
@@ -181,6 +207,7 @@ fn record<Host: RecordingHost>(
             return Ending::Stopped(StopReason::Fault(failure));
         }
         running.holding = true;
+        first_frame();
     }
 }
 

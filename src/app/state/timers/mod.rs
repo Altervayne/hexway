@@ -7,6 +7,9 @@
 pub(super) mod surface_timers;
 #[cfg(test)]
 mod timers_tests;
+pub(super) mod tool_timers;
+
+pub(super) use tool_timers::{GRAB_DEADLINE_TIMER, OVERLAY_CUE_TIMER, OVERLAY_TIP_TIMER, SNAP_CHIP_TIMER};
 
 // -- Std Imports --
 use std::time::Duration;
@@ -120,25 +123,14 @@ pub(super) const BAND_CHECK_TIMER: TimerId = TimerId(43);
 /// The one-shot look at a minimized window run as administrator that a click
 /// asked to come back.
 pub(super) const RESTORE_CHECK_TIMER: TimerId = TimerId(49);
-/// The one-shot end of the wait for a screen tool's frozen screens.
-pub(super) const GRAB_DEADLINE_TIMER: TimerId = TimerId(50);
 /// The one-shot end of the wait for the window a pinned click switched to
 /// to show, after which the pin is launched; and how long it waits.
 pub(super) const CLICK_CHECK_TIMER: TimerId = TimerId(51);
 pub(super) const CLICK_CHECK_WAIT: Duration = Duration::from_secs(1);
-/// The one-shot end of the pointer's rest on a screen tool bar's control,
-/// after which its tip shows, then of the tip's stay once the pointer left.
-pub(super) const OVERLAY_TIP_TIMER: TimerId = TimerId(52);
-/// The one-shot wake for the soonest end of a screen tool's cues: the accent
-/// on a new freeze or a pick, and the close's fade.
-pub(super) const OVERLAY_CUE_TIMER: TimerId = TimerId(53);
 /// The repeating step of a copied format row's flash in the colour history
 /// window, and the time between steps.
 pub(super) const COPIED_FLASH_TIMER: TimerId = TimerId(54);
 pub(super) const COPIED_FLASH_STEP: Duration = Duration::from_millis(60);
-/// The one-shot wake of Hexsnap's chip: a delay's next second, or the end of
-/// the chip's stay.
-pub(super) const SNAP_CHIP_TIMER: TimerId = TimerId(55);
 /// The one-shot ends of a converter tip's rest and stay, and of the picker's jump letters.
 pub(super) const CONVERTER_TIP_TIMER: TimerId = TimerId(56);
 pub(super) const CONVERTER_JUMP_TIMER: TimerId = TimerId(57);
@@ -222,18 +214,12 @@ pub(super) enum TimerTick {
     BandCheck,
     /// A minimized window run as administrator is due a look at its restore.
     RestoreCheck,
-    /// A screen tool's frozen screens may be late.
-    GrabDeadline,
     /// The window a pinned click switched to has had its time to show.
     ClickCheck,
-    /// A screen tool's bar control was rested on, or its tip's stay ended.
-    OverlayTip,
-    /// A screen tool's accent or close fade has run.
-    OverlayCue,
     /// A step of a copied row's flash in the colour history window.
     CopiedFlash,
-    /// Hexsnap's chip: a delay's second, or its stay ended.
-    SnapChip,
+    /// A timer of the screen tools'.
+    Tool(tool_timers::ToolTick),
     /// A tip of the converter window was rested on, or its stay ended.
     ConverterTip,
     /// The picker's jump letters may have run out their time.
@@ -287,14 +273,12 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         VOLUME_CHIP_TIMER => TimerTick::VolumeChip,
         BAND_CHECK_TIMER => TimerTick::BandCheck,
         RESTORE_CHECK_TIMER => TimerTick::RestoreCheck,
-        GRAB_DEADLINE_TIMER => TimerTick::GrabDeadline,
         CLICK_CHECK_TIMER => TimerTick::ClickCheck,
-        OVERLAY_TIP_TIMER => TimerTick::OverlayTip,
-        OVERLAY_CUE_TIMER => TimerTick::OverlayCue,
         COPIED_FLASH_TIMER => TimerTick::CopiedFlash,
-        SNAP_CHIP_TIMER => TimerTick::SnapChip,
         CONVERTER_TIP_TIMER => TimerTick::ConverterTip,
         CONVERTER_JUMP_TIMER => TimerTick::ConverterJump,
-        other => surface_timers::surface_tick(other).map_or(TimerTick::Unrecognized, TimerTick::Surface),
+        other => tool_timers::tool_tick(other).map(TimerTick::Tool).unwrap_or_else(|| {
+            surface_timers::surface_tick(other).map_or(TimerTick::Unrecognized, TimerTick::Surface)
+        }),
     }
 }

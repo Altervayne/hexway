@@ -145,6 +145,29 @@ pub(super) fn fit(sizes: &[ItemSize], link: f32, room: f32) -> Fit {
     Fit { width: width(&kept, link_fits), link: link_fits, shown: kept }
 }
 
+/// Hang a note of `words` on a plate of its own under the hint, centred on
+/// the bar, so the keys stay listed beside what the tool notes.
+pub(in crate::ui) fn place_note(measure: &dyn Fn(&str, TextStyle) -> f32, placed: &mut BarPlaced, words: &str) {
+    let width = (measure(words, TextStyle::Caption) + PADDING * 2.0).ceil();
+    let left = ((placed.plate.left + placed.plate.right - width) / 2.0).round();
+    let top = placed.hint.bottom + GAP;
+    placed.note = Some(LogicalRect { left, top, right: left + width, bottom: top + HEIGHT });
+}
+
+/// Draw the note `place_note` hung, when there is one.
+pub(in crate::ui) fn draw_note(
+    context: &mut RenderContext<'_>,
+    (palette, style): (&Palette, BarStyle),
+    placed: &BarPlaced,
+    words: &str,
+) -> Result<(), RenderError> {
+    let Some(rect) = placed.note else {
+        return Ok(());
+    };
+    draw_contrast_plate(context, palette, style, rect)?;
+    context.draw_text(words, TextStyle::Caption, rect, palette.text_primary, TextAlignment::Center)
+}
+
 /// An item's sizes in `measure`'s DIPs.
 pub(super) fn item_size(measure: &dyn Fn(&str, TextStyle) -> f32, item: &HintItem<'_>) -> ItemSize {
     let chord = chord_width(&item.parts, measure);
