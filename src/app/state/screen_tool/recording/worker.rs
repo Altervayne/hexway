@@ -137,14 +137,14 @@ impl Drop for RecordingWorker {
 
 /// The real recording thread: its frame clock, the stop, and the platform's
 /// recorder. Made on the thread and never leaves it.
-struct PlatformHost {
+pub(super) struct PlatformHost {
     clock: FrameClock,
     stop: RecordingStop,
     started: Instant,
 }
 
 impl PlatformHost {
-    fn new(stop: RecordingStop) -> Result<PlatformHost, RecordingFailure> {
+    pub(super) fn new(stop: RecordingStop) -> Result<PlatformHost, RecordingFailure> {
         Ok(PlatformHost { clock: FrameClock::new()?, stop, started: Instant::now() })
     }
 }

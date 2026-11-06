@@ -16,6 +16,10 @@ mod record_run;
 mod record_run_tests;
 #[cfg(test)]
 mod record_run_harness;
+#[cfg(test)]
+mod spike_harness;
+#[cfg(test)]
+mod spike_tests;
 mod worker;
 
 // -- Std Imports --
