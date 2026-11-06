@@ -102,7 +102,7 @@ impl PickPainter<'_> {
         let refresh = BarPart::Button { glyph: &RESTART, side: 16.0, tip: self.catalog.text(HEXPICK_REFRESH_TIP) };
         let close = BarPart::Button { glyph: &CLOSE, side: 12.0, tip: self.catalog.text(TIP_CLOSE) };
         let items = hint_items(HintFor::Pick, self.catalog);
-        let hint = BarHint::Keys { items: &items, link: self.catalog.text(HINT_ALL_KEYS) };
+        let hint = BarHint::Keys { items: &items, link: self.bar.link_words(self.catalog.text(HINT_ALL_KEYS)) };
         let (hovered, pressed) = (self.bar.hovered, self.bar.pressed);
         match self.screen.last_pick {
             Some((swatch, text_of)) => {

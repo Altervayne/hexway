@@ -16,6 +16,7 @@ use crate::screen_tools::{
     Frame, FrameSet, Loupe, PickTool, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool, VirtualPoint,
     drag_threshold,
 };
+use crate::ui::BarState;
 
 /// The device key of one screen's frame in one session.
 pub(super) fn frame_key(serial: u64, index: usize) -> u64 {
@@ -68,6 +69,11 @@ impl AppState {
                     return self.abandon_grab(return_to);
                 }
             }
+        }
+        // A module's own program opens no settings: its bars show no link to
+        // every shortcut.
+        if self.role.is_module() {
+            overlays.iter_mut().for_each(|overlay| overlay.bar = BarState::without_link());
         }
         let pointer = cursor_position().map(|point| VirtualPoint { x: point.x, y: point.y });
         let bar_on = pointer.and_then(|at| overlays.iter().position(|overlay| overlay.screen().contains(at))).unwrap_or(0);

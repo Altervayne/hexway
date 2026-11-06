@@ -31,7 +31,11 @@ use crate::platform::{
 use crate::screen_tools::{
     CloseReason, FrameSet, HitWindow, Loupe, SessionInput, SessionState, VirtualPoint, VirtualRect,
 };
+use crate::ui::LineOffer;
 use crate::ui::copy::{Phrase, SCREENS_CHANGED, SPAN_COPIED};
+
+/// A colour's line on the run chip: the words, its swatch, the note under it.
+pub(super) type ColourLine = (Phrase, (u8, u8, u8), Option<Phrase>);
 
 /// How long a screen tool's line stays on the run chip.
 const LINE_SHOWN_FOR: Duration = Duration::from_secs(5);
@@ -121,6 +125,8 @@ impl AppState {
             return self.feed_session(input);
         }
         let snap = kind == ToolKind::Snap;
+        // A screen an earlier refusal named for the chip is forgotten.
+        self.runs.chip.screen = None;
         if self.drop_waiting_grab() || self.trigger_refused(snap) {
             return;
         }
@@ -134,6 +140,8 @@ impl AppState {
             true => self.start.return_to,
             false => self.return_window(self.press_active_now().previous),
         };
+        // A module's own process tracks no window: the one read at its launch.
+        let return_to = return_to.or_else(|| self.screen_tool.launch_return.take());
         self.hide_transients_now();
         self.hold_bars_for_screen_tool();
         // With no compositor to answer, the grab goes ahead at once.
@@ -263,10 +271,10 @@ impl AppState {
         self.after_runner_input(Vec::new());
     }
 
-    /// Say `line` on the run chip with a colour's `swatch` before it and
-    /// `note` under it.
-    pub(super) fn say_colour_line(&mut self, line: Phrase, swatch: (u8, u8, u8), note: Option<Phrase>) {
-        self.runs.runner.note_colour_line((line, swatch, note), LINE_SHOWN_FOR, Instant::now());
+    /// Say `line` on the run chip with a colour's `swatch` before it, `note`
+    /// under it and the button `offer`.
+    pub(super) fn say_colour_line(&mut self, (line, swatch, note): ColourLine, offer: Option<LineOffer>) {
+        self.runs.runner.note_colour_line((line, swatch, note), offer, LINE_SHOWN_FOR, Instant::now());
         self.after_runner_input(Vec::new());
     }
 }

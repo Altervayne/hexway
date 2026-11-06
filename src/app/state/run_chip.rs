@@ -1,6 +1,7 @@
 //! The run chip's window: created once, hidden, and shown beside the Start
 //! button of the bar the run started from (or the first bar), 8 DIP off the
-//! bar on every edge. It takes clicks and never activation, so Stop never
+//! bar on every edge, or with no bar in the corner of the screen worked on
+//! (`chip_place`). It takes clicks and never activation, so Stop never
 //! takes the focus from a window a step just opened; a right click opens its
 //! menu (`run_chip_menu`). It is drawn again only when what it shows changes,
 //! and placed again with it. It comes in from the bar and fades out in place,
@@ -8,13 +9,14 @@
 
 // Submodules.
 mod chip_pointer;
+mod chip_spot;
 mod run_chip_menu;
 
 pub(super) use chip_pointer::chip_pointer_event;
 
 // -- Crate Imports --
 use super::AppState;
-use super::chip_place::{chip_placement, overlaps};
+use super::chip_place::overlaps;
 use super::start_lifecycle::toward_bar;
 use super::surface_exit::SurfaceId;
 use crate::error::Error;
@@ -23,7 +25,7 @@ use crate::platform::{
     create_chip_window,
 };
 use crate::render::{
-    Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
+    Color, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::motion::CHIP;
 use crate::ui::{LineOffer, RunChip, RunChipAction};
@@ -37,6 +39,9 @@ pub(super) struct ChipInstance {
     /// A right press on the chip, until its release.
     menu_press: bool,
     pub(super) shown: bool,
+    /// With no bar, the screen a line names for the chip, as one beside a
+    /// fullscreen app; else it shows on the screen worked on.
+    pub(super) screen: Option<Monitor>,
     pub(super) window: Window,
 }
 
@@ -72,6 +77,7 @@ impl ChipInstance {
             chip: RunChip::default(),
             menu_press: false,
             shown: false,
+            screen: None,
             window,
         })
     }
@@ -109,44 +115,19 @@ impl AppState {
         self.follow_run_in_chip_menu();
     }
 
-    /// The bar the chip sits on: the one the run started from, else the
-    /// first.
-    fn chip_bar(&self) -> Option<WindowHandle> {
-        let started = self.runs.started_from.filter(|window| self.bars.iter().any(|bar| bar.handle == *window));
-        started.or_else(|| self.bars.first().map(|bar| bar.handle))
-    }
-
-    /// Place the chip by the Start button and draw it.
+    /// Place the chip where `chip_spot` says and draw it.
     fn place_and_draw_chip(&mut self) {
-        let chip_bar = self.chip_bar();
-        let Some(bar) = self.bars.iter().find(|bar| Some(bar.handle) == chip_bar) else {
+        let Some((placement, dpi, edge)) = self.chip_spot() else {
             return;
         };
-        let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let anchor = bar.bar.start_button_anchor().map(|anchor| anchor.rect);
-        let measure = self.render_device.text_core().measure_context();
-        let screen_width = scale.physical_to_logical(work_area.width());
-        let (width, height) = self.runs.chip.chip.window_size(&measure, screen_width);
-        let (width, height) = (
-            scale.logical_to_physical(width),
-            scale.logical_to_physical(height),
-        );
-        let center = anchor.map_or((bar_bounds.left, bar_bounds.top), |rect| {
-            (
-                bar_bounds.left + scale.logical_to_physical((rect.left + rect.right) / 2.0),
-                bar_bounds.top + scale.logical_to_physical((rect.top + rect.bottom) / 2.0),
-            )
-        });
-        let placement = chip_placement(edge, bar_bounds, center, work_area, (width, height));
+        let (width, height) = (placement.width(), placement.height());
         let moved = self.runs.chip.bounds() != Some(placement);
         // Back while it fades out, it turns back from where it is; showing
         // anew, it comes in from the bar.
         if self.exits.is_leaving(SurfaceId::RunChip) {
             self.cancel_exit(SurfaceId::RunChip, false);
         }
-        let entry = Presence::ShowFrom { offset: toward_bar(Some(edge), CHIP.enter_distance()), timing: CHIP.enter };
+        let entry = Presence::ShowFrom { offset: toward_bar(edge, CHIP.enter_distance()), timing: CHIP.enter };
         let (palette, motion) = (self.settings.palette, self.motion_scale);
         let instance = &mut self.runs.chip;
         instance.handle.move_to(placement);
@@ -224,6 +205,11 @@ impl AppState {
             Some(RunChipAction::HideTaskbar) => self.hide_taskbar_again(),
             Some(RunChipAction::SwitchTo) => self.switch_to_watched(),
             Some(RunChipAction::RemoveFromList) => self.remove_gone_jump_item(),
+            Some(RunChipAction::ColourHistory) => {
+                self.runs.runner.close();
+                self.after_runner_input(Vec::new());
+                self.open_colour_history();
+            }
             Some(action) => self.answer_run(action),
             None if redraw => self.redraw_run_chip(),
             None => {}

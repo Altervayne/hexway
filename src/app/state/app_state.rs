@@ -1,0 +1,105 @@
+//! The `AppState` struct itself: every part of the running application, in
+//! the order they drop. Its fields are the state module's own, as they were
+//! when the struct lived in `mod.rs`; each concern's methods live in the
+//! state module's other files.
+
+// -- Std Imports --
+use std::{cell::RefCell, rc::Rc, time::Duration};
+
+// -- Crate Imports --
+use super::{account, calendar, hotkey_sync, language, screen_tool, screens, start_input, status, surface_exit};
+use super::{apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
+use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
+use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
+use super::{takeover, tray};
+use crate::app::{standalone::AppRole, workers::WorkerSupervisor};
+use crate::config::{EditLabel, History, SystemIdSource};
+use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, WinKeyMaskChord, Window, WindowWatch};
+use crate::render::{MotionScale, RenderDevice};
+
+// #############
+// # App state #
+// #############
+
+/// Owns the application's live settings, render device, Start, workers, bars,
+/// and host window, and is the single `WindowEventHandler` that routes events to the
+/// right bar, Start, or the host by window handle. Field order is drop order.
+pub struct AppState {
+    /// Both settings files, what they resolve to, and the palette drawn from it,
+    /// kept for the run and resolved again on every change.
+    pub(super) settings: LiveSettings,
+    /// Hexway itself, or a module's own program running its tool alone.
+    pub(super) role: AppRole,
+    /// The language everything draws in, and why it is that one.
+    pub(super) language: language::Language,
+    /// The screen that was primary at startup, by its identity, unless the settings
+    /// name another: fixed for the run, so the main bar never follows a renumbering.
+    pub(super) main_screen: Option<screens::MainScreen>,
+    /// From a display change until the displays settle: bars do not re-assert meanwhile.
+    pub(super) topology_settling: bool,
+    /// A reconcile could not build a bar for a lost device: the next one builds it.
+    pub(super) reconcile_owed: bool,
+    /// From a failure that found the render device lost until a rebuilt one replaces it.
+    pub(super) render_device_lost: bool,
+    /// Whether Windows animates, and the caret's blink, as Windows last said.
+    pub(super) motion_scale: MotionScale,
+    pub(super) caret_blink: Option<Duration>,
+    /// The surfaces on their way out, and when each is gone.
+    pub(super) exits: surface_exit::ExitBook,
+    /// Text a paste read outside a handler, waiting for the surface it is for.
+    pub(super) pasted_text: Rc<RefCell<Option<(start_input::PasteTarget, String)>>>,
+    /// The hotkeys' startup tries, and the failure last said.
+    pub(super) hotkey_retry: hotkey_sync::HotkeyRetry,
+    /// Start's own undo history, apart from the settings', and where new record ids come from.
+    pub(super) start_history: History<EditLabel>,
+    pub(super) record_ids: SystemIdSource,
+    /// The Windows account as last read, memory only.
+    pub(super) account: account::AccountSide,
+    /// The installed apps, and the icons asked for and kept.
+    pub(super) apps: InstalledApps,
+    pub(super) icons: IconState,
+    pub(super) render_device: RenderDevice,
+    /// Start: a create-once popup and its shadow window, hidden until the Start
+    /// button or the hotkey opens it. Its surfaces share the one `RenderDevice`.
+    pub(super) start: StartInstance,
+    /// The screen tools' session, its overlays and the capture worker.
+    pub(super) screen_tool: screen_tool::ScreenTool,
+    /// The click-through window a dragged tile rides in, above Start.
+    pub(super) drag_window: DragWindow,
+    /// Quick commands and routines: the runner and its chip, trust, history.
+    pub(super) runs: Runs,
+    /// Other processes' windows, as the window list sees them.
+    pub(super) windows: WindowTracking,
+    /// Hives: bindings, put-back records, the switch under way, hotkeys.
+    pub(super) hives: HiveState,
+    /// The window list's picker, menus and overflow list: one window.
+    pub(super) flyout: FlyoutInstance,
+    /// The status window, the sound and media it shows, and the windows watched.
+    pub(super) status_flyout: status::StatusFlyoutInstance,
+    pub(super) status: status::StatusSide,
+    pub(super) calendar: calendar::CalendarState,
+    pub(super) watches: Vec<crate::app::status::Watch>,
+    /// The settings window while it is open, and its history.
+    pub(super) settings_app: SettingsApp,
+    pub(super) screens: screens::ScreenState,
+    /// The Windows taskbar's place: given back first as the state drops.
+    pub(super) takeover: takeover::TakeoverSide,
+    /// The tray role, given back before any bar goes: a bar's last appbar call reaches Explorer's tray.
+    pub(super) tray: tray::TraySide,
+    /// The background workers: declared before `bars` and `host`, so every worker
+    /// is joined before a bar or the host is destroyed and no final post reaches one.
+    pub(super) workers: WorkerSupervisor,
+    /// The Start hotkey, registered on the host: released before the host goes.
+    pub(super) hotkey: Option<HotkeyRegistration>,
+    /// The Windows key hook and its masking chord, the hook stopped first, both before the host.
+    pub(super) win_key: Option<(WinKeyHook, WinKeyMaskChord)>,
+    /// The shell's change reports for the app shortcuts, on the host.
+    pub(super) shell_change: Option<ShellChangeRegistration>,
+    /// The shell hook and the window event hooks: dropped on this thread,
+    /// before the host they report to.
+    pub(super) window_watch: Option<WindowWatch>,
+    pub(super) bars: Vec<BarInstance>,
+    /// The never-shown host: the workers' wakeup target and the timers' owner, made
+    /// first and declared last, so it outlives every final post and appbar release.
+    pub(super) host: Window,
+}

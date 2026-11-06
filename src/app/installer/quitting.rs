@@ -52,9 +52,32 @@ pub(super) fn quit_running(link: &WorkLink, end: bool, programs: &mut Vec<PathBu
 /// What of the install runs now.
 pub(super) fn any_running() -> Running {
     let running = running_hexways();
-    match running.iter().any(|program| program.is_hexway()) {
-        true => Running::Hexway,
-        false if running.is_empty() => Running::Nothing,
-        false => Running::Modules,
+    sorted(running.iter().map(|program| program.is_hexway()))
+}
+
+/// What runs, from whether each running program is Hexway: a Hexway
+/// before anything, modules' programs alone, or nothing.
+fn sorted(hexways: impl IntoIterator<Item = bool>) -> Running {
+    hexways.into_iter().fold(Running::Nothing, |found, hexway| match (found, hexway) {
+        (_, true) | (Running::Hexway, _) => Running::Hexway,
+        _ => Running::Modules,
+    })
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::sorted;
+    use crate::app::installer::steps::Running;
+
+    #[test]
+    fn a_hexway_counts_before_any_module_and_modules_alone_only_quit() {
+        assert_eq!(sorted([]), Running::Nothing);
+        assert_eq!(sorted([false]), Running::Modules, "a lone module's program");
+        assert_eq!(sorted([false, true]), Running::Hexway);
+        assert_eq!(sorted([true, false]), Running::Hexway, "a module after it never hides a Hexway");
     }
 }

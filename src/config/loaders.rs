@@ -108,12 +108,26 @@ pub fn reload_config_file(bytes: Option<&[u8]>) -> Option<ConfigFile> {
 /// until the first in-app change, and a file that could not be read is never
 /// saved over for the rest of the session.
 pub fn load_settings(paths: Option<&SettingsPaths>) -> SettingsSession {
+    load_settings_from(paths, true)
+}
+
+/// Read `settings.ini` into a session for a program that never saves it, a
+/// module's own: the file is only read, and a temporary file a save left
+/// behind stays where it is, for Hexway's own next load.
+pub fn read_settings_only(paths: Option<&SettingsPaths>) -> SettingsSession {
+    load_settings_from(paths, false)
+}
+
+/// `load_settings`, sweeping the temporary file away when `sweep`.
+fn load_settings_from(paths: Option<&SettingsPaths>, sweep: bool) -> SettingsSession {
     let Some(paths) = paths else {
         eprintln!("hexway: %APPDATA% is unset; settings are not read or saved");
         return SettingsSession::new(SettingsStore::empty(StoreSource::Unavailable), None, false);
     };
     let backups_available = paths.backup_directory.is_some();
-    let _ = std::fs::remove_file(paths.temporary_file());
+    if sweep {
+        let _ = std::fs::remove_file(paths.temporary_file());
+    }
 
     let failed_to_load = |reason: &dyn std::fmt::Display| {
         eprintln!(
@@ -144,5 +158,31 @@ pub fn load_settings(paths: Option<&SettingsPaths>) -> SettingsSession {
 pub(super) fn print_report(file_name: &str, policy: FilePolicy, diagnostics: Vec<diagnostic::Diagnostic>) {
     for line in report_lines(file_name, policy, diagnostics) {
         eprintln!("{line}");
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{load_settings, read_settings_only};
+    use crate::config::SettingsPaths;
+    use crate::config::scratch::ScratchDirectory;
+
+    #[test]
+    fn a_read_only_load_reads_the_settings_and_leaves_every_file_as_it_was() {
+        let folder = ScratchDirectory::new("loaders_read_only");
+        let settings_file = folder.write("settings.ini", b"[look]\r\naccent = #F28C28\r\n");
+        let paths = SettingsPaths { settings_file: settings_file.clone(), backup_directory: None };
+        let temporary = folder.write("settings.ini.tmp", b"half a save");
+        let before = std::fs::read(&settings_file).expect("written");
+        let session = read_settings_only(Some(&paths));
+        assert_eq!(session.store().source(), crate::config::StoreSource::Loaded, "it reads the file");
+        assert_eq!(std::fs::read(&temporary).expect("still there"), b"half a save", "nothing removed");
+        assert_eq!(std::fs::read(&settings_file).expect("still there"), before, "nothing written");
+        let _ = load_settings(Some(&paths));
+        assert!(!temporary.exists(), "Hexway's own load sweeps it away");
     }
 }

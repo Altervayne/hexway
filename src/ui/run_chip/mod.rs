@@ -112,6 +112,8 @@ pub enum RunChipAction {
     SwitchTo,
     /// Take the jump list item that could not open off its list.
     RemoveFromList,
+    /// Open the colour history window, from a picked colour's line.
+    ColourHistory,
 }
 
 /// The one button a line may offer.
@@ -128,12 +130,15 @@ pub enum LineOffer {
     SwitchTo,
     /// A jump list item could not open: it comes off its list.
     RemoveFromList,
+    /// A colour was picked: the colour history window opens.
+    ColourHistory,
 }
 
 impl LineOffer {
     /// What a click on the button asks for.
     pub(super) fn action(self) -> RunChipAction {
         match self {
+            LineOffer::ColourHistory => RunChipAction::ColourHistory,
             LineOffer::Undo => RunChipAction::Undo,
             LineOffer::KeepOff => RunChipAction::KeepOff,
             LineOffer::RetryBluetooth => RunChipAction::RetryBluetooth,

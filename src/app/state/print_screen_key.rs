@@ -44,6 +44,10 @@ impl AppState {
     /// while the switch asks for it and let it go otherwise. The file's
     /// faults are said at the first read only.
     pub(super) fn sync_print_screen_key(&mut self) {
+        // A module's own program registers no hotkey.
+        if self.role.is_module() {
+            return;
+        }
         let first = self.hives.print_screen.read.is_none();
         let switch = read_print_screen_switch(hexsnap_settings_paths().as_ref(), first);
         self.hives.print_screen.read = Some((switch, read_print_screen_owner()));

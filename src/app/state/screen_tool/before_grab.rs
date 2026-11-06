@@ -2,16 +2,17 @@
 //! device is lost or the displays are settling, saying so on the error
 //! stream only, and over an app in exclusive fullscreen, where no top-most
 //! window may show over it: the run chip says why on a bar of another
-//! screen, and on a desk of one screen nothing shows. Hexpick's keys
-//! are read again, and the tools follow them. Then Hexway's passing surfaces hide at once, with no fade
-//! that could land in the frame.
+//! screen, or with no bar in another screen's corner, and on a desk of one
+//! screen only the error stream says it. Hexpick's keys are read again, and
+//! the tools follow them. Then Hexway's passing surfaces hide at once, with
+//! no fade that could land in the frame.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::snap_delay::DelayEvent;
 use super::snap_start::{read_snap_start, with_state_kept};
 use super::{PickStart, RulerStart};
-use crate::platform::{active_monitor, exclusive_fullscreen_now};
+use crate::platform::{Monitor, active_monitor, enumerate_monitors, exclusive_fullscreen_now};
 use crate::ui::copy::{NOT_OVER_FULLSCREEN, Phrase};
 
 /// What a trigger does with what is in front.
@@ -32,6 +33,12 @@ pub(super) fn over_fullscreen(exclusive: bool, takes_whole: bool) -> OverFullscr
         (true, false) => OverFullscreen::Refuse,
         (true, true) => OverFullscreen::TakeWhole,
     }
+}
+
+/// With no bar, the screen whose corner says why nothing opened over the
+/// fullscreen app on the screen named `front`: the first other one.
+pub(super) fn screen_beside<'a>(front: &str, monitors: &'a [Monitor]) -> Option<&'a Monitor> {
+    monitors.iter().find(|monitor| !monitor.device_name.eq_ignore_ascii_case(front))
 }
 
 impl AppState {
@@ -55,11 +62,20 @@ impl AppState {
     }
 
     /// Say that nothing opens over a fullscreen app, on the run chip of a bar
-    /// on a screen other than the app's; with none, nothing shows.
+    /// on a screen other than the app's; with no bar at all, in the corner of
+    /// another screen. With none, only the error stream says it.
     pub(super) fn say_beside_fullscreen(&mut self) {
         let Some(front) = active_monitor().map(|monitor| monitor.device_name) else {
             return;
         };
+        if self.bars.is_empty() {
+            let monitors = enumerate_monitors().unwrap_or_default();
+            let Some(other) = screen_beside(&front, &monitors) else {
+                return;
+            };
+            self.runs.chip.screen = Some(other.clone());
+            return self.say_screen_tool_line(Phrase::new(NOT_OVER_FULLSCREEN));
+        }
         let elsewhere = self.bars.iter().find(|bar| !bar.monitor_device_name.eq_ignore_ascii_case(&front));
         let Some(bar) = elsewhere.map(|bar| bar.handle) else {
             return;
@@ -145,7 +161,22 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{OverFullscreen, over_fullscreen};
+    use super::{OverFullscreen, over_fullscreen, screen_beside};
+    use crate::platform::{Monitor, ScreenRectangle};
+
+    fn monitor(name: &str, left: i32) -> Monitor {
+        let bounds = ScreenRectangle { left, top: 0, right: left + 1920, bottom: 1080 };
+        Monitor { device_name: name.to_owned(), bounds, work_area: bounds, is_primary: left == 0, dpi: 96 }
+    }
+
+    #[test]
+    fn with_no_bar_the_refusal_shows_on_the_first_other_screen_and_on_one_screen_nowhere() {
+        let two = [monitor(r"\\.\DISPLAY1", 0), monitor(r"\\.\DISPLAY2", 1920)];
+        let beside = screen_beside(r"\\.\display1", &two).map(|monitor| monitor.device_name.as_str());
+        assert_eq!(beside, Some(r"\\.\DISPLAY2"), "never the fullscreen app's own screen");
+        assert_eq!(screen_beside(r"\\.\DISPLAY2", &two).map(|monitor| monitor.bounds.left), Some(0));
+        assert!(screen_beside(r"\\.\DISPLAY1", &two[..1]).is_none(), "one screen: the error stream only");
+    }
 
     #[test]
     fn hexsnap_takes_a_fullscreen_app_s_screen_whole_where_the_other_tools_are_refused() {

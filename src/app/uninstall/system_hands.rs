@@ -84,7 +84,7 @@ impl SystemHands {
 
     /// The programs a shortcut of this install names: Hexway's in the folder
     /// as resolved, and as this uninstaller was started, and each module's.
-    fn programs(&self) -> Vec<PathBuf> {
+    pub(super) fn programs(&self) -> Vec<PathBuf> {
         let modules = MODULE_PROGRAMS.iter().map(|module| self.folder.join(module.file));
         [self.folder.join(HEXWAY_PROGRAM), self.own_program.clone()].into_iter().chain(modules).collect()
     }

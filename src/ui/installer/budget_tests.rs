@@ -26,7 +26,7 @@ use crate::ui::controls::ButtonKind;
 
 /// How much longer than the English a translation may run.
 const TRANSLATION_ROOM: f32 = 1.3;
-/// The same on the screen tools page and the update page that opens it.
+/// The same on the screen tools page and the pages that open it.
 const UPDATE_TOOLS_ROOM: f32 = 1.2;
 /// The footer's room between its insets, and the gap the start keeps.
 const FOOTER_ROOM: f32 = 600.0 - 64.0;
@@ -177,7 +177,7 @@ fn the_screen_tools_footers_fit_their_band_and_the_page_draws() {
     let switch: f32 = language_choices().iter().map(|(_, name)| measure(name, TextStyle::Body).ceil() + 24.0).sum::<f32>() + 6.0;
     let mut over = Vec::new();
     for (catalog, growth) in shipped() {
-        for flow in [InstallerFlow::Install, InstallerFlow::Update] {
+        for flow in [InstallerFlow::Install, InstallerFlow::Update, InstallerFlow::Repair] {
             for tools in [false, true] {
                 let choices = Choices { tools, modules: 0, ..every_choice() };
                 let spec = page_spec(&with_hexpick(flow), choices, catalog);
@@ -189,8 +189,8 @@ fn the_screen_tools_footers_fit_their_band_and_the_page_draws() {
                         (measure(&shown.label, style) + 24.0).ceil() + 8.0
                     })
                     .sum();
-                // The update page's four controls leave room for a
-                // translation a fifth longer than English, not a third.
+                // The update and repair pages' four controls leave room for
+                // a translation a fifth longer than English, not a third.
                 let width = (switch + START_GAP + buttons) * growth.min(UPDATE_TOOLS_ROOM);
                 if width > FOOTER_ROOM {
                     over.push(format!("{} {flow:?} tools {tools}: the footer needs {width}", catalog.tag()));

@@ -9,7 +9,8 @@
 //! and a Setup run as administrator says so and installs nothing. The quiet
 //! line a choice leaves sits under the last option, so no checkbox moves.
 //! With a module carried, a fresh install's Install becomes Next, and an
-//! update offers Change screen tools.
+//! update and a repair offer Change screen tools, so running Setup again
+//! adds or removes one.
 
 // -- Crate Imports --
 use super::copy;
@@ -103,7 +104,7 @@ pub(in crate::ui) fn first_page(
     let leave = if facts.elevated || flow == InstallerFlow::Repair { ButtonId::Close } else { ButtonId::Cancel };
     let leave_words = catalog.text(if leave == ButtonId::Close { copy::CLOSE } else { copy::CANCEL });
     let mut buttons = vec![plain(leave, leave_words, true), begin];
-    if modules && flow == InstallerFlow::Update {
+    if modules && matches!(flow, InstallerFlow::Update | InstallerFlow::Repair) {
         let change = plain(ButtonId::ChangeTools, catalog.text(copy::TOOLS_CHANGE), false);
         buttons.insert(0, FooterButton { disabled: facts.elevated, ..change });
     }

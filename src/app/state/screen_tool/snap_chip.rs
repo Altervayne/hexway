@@ -95,6 +95,11 @@ pub(super) struct SnapChip {
 }
 
 impl SnapChip {
+    /// Whether the chip shows.
+    pub(super) fn showing(&self) -> bool {
+        self.window.as_ref().is_some_and(|window| window.shown)
+    }
+
     /// Whether `window` is the chip's.
     pub(super) fn owns(&self, window: WindowHandle) -> bool {
         self.window.as_ref().is_some_and(|chip| chip.handle == window)

@@ -18,6 +18,10 @@ impl AppState {
     /// When it cannot be registered, the chord held before stays: the one
     /// still held, else `released`, let go just before.
     pub(super) fn sync_start_hotkey(&mut self, released: Option<HotkeyChord>) {
+        // A module's own program registers no hotkey.
+        if self.role.is_module() {
+            return;
+        }
         let setting = self.settings.effective.start_hotkey;
         sync_start(&mut LiveHotkeys(self), setting, released);
     }

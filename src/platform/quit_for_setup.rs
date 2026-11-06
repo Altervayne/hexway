@@ -203,6 +203,19 @@ mod tests {
     use windows::Win32::Foundation::HWND;
 
     #[test]
+    fn a_hexpick_host_takes_a_setup_s_quit_request_as_hexway_s_does() {
+        use crate::platform::system_event::{SystemEvent, take_pending_system_events};
+        use crate::platform::system_messages::handle_system_message;
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        let hexpick = host_window_of(&HEXPICK).expect("a Hexpick host");
+        take_pending_system_events();
+        let answered = handle_system_message(hexpick.handle().hwnd(), quit_for_setup_message(), WPARAM(0), LPARAM(0));
+        assert!(answered.is_some());
+        let pending: Vec<SystemEvent> = take_pending_system_events().events().collect();
+        assert_eq!(pending, [SystemEvent::QuitForSetup], "the standalone's loop hears it and ends");
+    }
+
+    #[test]
     fn a_running_hexpick_is_found_beside_hexway_and_read_under_its_own_names() {
         let hexway = create_host_window().expect("a Hexway host");
         let hexpick = host_window_of(&HEXPICK).expect("a Hexpick host");

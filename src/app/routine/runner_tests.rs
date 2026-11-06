@@ -21,7 +21,7 @@ mod tests {
     use crate::locale::Catalog;
     use crate::platform::LaunchRequest;
     use crate::ui::copy::Phrase;
-    use crate::ui::{QuickAction, RunChipMode, StationState};
+    use crate::ui::{LineOffer, QuickAction, RunChipMode, StationState};
 
     fn launch(label: &str, on_failure: OnFailure) -> PlannedStep {
         PlannedStep {
@@ -609,9 +609,10 @@ mod tests {
         let now = Instant::now();
         let mut runner = RoutineRunner::default();
         let note = Some(Phrase::verbatim("HDR screen"));
-        runner.note_colour_line((Phrase::verbatim("Copied #F28C28"), (242, 140, 40), note), Duration::from_secs(5), now);
+        let line = (Phrase::verbatim("Copied #F28C28"), (242, 140, 40), note);
+        runner.note_colour_line(line, Some(LineOffer::ColourHistory), Duration::from_secs(5), now);
         match runner.chip_view(now).map(|view| view.mode) {
-            Some(RunChipMode::Ended { line, failed: false, offer: None, swatch, note }) => {
+            Some(RunChipMode::Ended { line, failed: false, offer: Some(LineOffer::ColourHistory), swatch, note }) => {
                 assert_eq!(english(&line), "Copied #F28C28");
                 assert_eq!(swatch, Some((242, 140, 40)));
                 assert_eq!(note.map(|note| english(&note)), Some("HDR screen".to_owned()));

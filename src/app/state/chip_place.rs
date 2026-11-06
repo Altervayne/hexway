@@ -1,8 +1,9 @@
 //! Where the run chip goes: centred on the Start button along the bar, just
 //! off the bar on the side away from its edge (the window's own margin holds
-//! it 8 DIP off), and kept inside the work area. A surface opened from the
-//! bar that would overlap it moves off the bar past it instead; the chip's
-//! own menu opens off its plate, on the side away from the bar.
+//! it 8 DIP off), and kept inside the work area; with no bar, in the work
+//! area's bottom-right corner. A surface opened from the bar that would
+//! overlap it moves off the bar past it instead; the chip's own menu opens
+//! off its plate, on the side away from the bar.
 
 // -- Crate Imports --
 use crate::config::DockEdge;
@@ -24,20 +25,18 @@ pub(super) fn chip_placement(
         DockEdge::Left => (bar.right, center.1 - height / 2),
         DockEdge::Right => (bar.left - width, center.1 - height / 2),
     };
-    let left = left.clamp(
-        work_area.left,
-        (work_area.right - width).max(work_area.left),
-    );
-    let top = top.clamp(
-        work_area.top,
-        (work_area.bottom - height).max(work_area.top),
-    );
-    ScreenRectangle {
-        left,
-        top,
-        right: left + width,
-        bottom: top + height,
-    }
+    let left = left.clamp(work_area.left, (work_area.right - width).max(work_area.left));
+    let top = top.clamp(work_area.top, (work_area.bottom - height).max(work_area.top));
+    ScreenRectangle { left, top, right: left + width, bottom: top + height }
+}
+
+/// The chip's window with no bar to sit by: in the bottom-right corner of
+/// `work_area`, `size` being its width and height, in physical pixels. The
+/// window's own margin holds the plate off the corner.
+pub(super) fn chip_in_corner(work_area: ScreenRectangle, (width, height): (i32, i32)) -> ScreenRectangle {
+    let left = (work_area.right - width).max(work_area.left);
+    let top = (work_area.bottom - height).max(work_area.top);
+    ScreenRectangle { left, top, right: left + width, bottom: top + height }
 }
 
 /// A surface opened from the bar at `placement`, moved off the bar past the
@@ -59,20 +58,9 @@ pub(super) fn clear_of_chip(
         DockEdge::Left => (chip.right, placement.top),
         DockEdge::Right => (chip.left - width, placement.top),
     };
-    let left = left.clamp(
-        work_area.left,
-        (work_area.right - width).max(work_area.left),
-    );
-    let top = top.clamp(
-        work_area.top,
-        (work_area.bottom - height).max(work_area.top),
-    );
-    ScreenRectangle {
-        left,
-        top,
-        right: left + width,
-        bottom: top + height,
-    }
+    let left = left.clamp(work_area.left, (work_area.right - width).max(work_area.left));
+    let top = top.clamp(work_area.top, (work_area.bottom - height).max(work_area.top));
+    ScreenRectangle { left, top, right: left + width, bottom: top + height }
 }
 
 pub(super) fn overlaps(first: ScreenRectangle, second: ScreenRectangle) -> bool {
@@ -112,17 +100,20 @@ pub(super) fn chip_menu_placement(
 
 #[cfg(test)]
 mod tests {
-    use super::{chip_menu_placement, chip_placement, chip_plate, clear_of_chip};
+    use super::{chip_in_corner, chip_menu_placement, chip_placement, chip_plate, clear_of_chip};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
     fn rectangle(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
-        ScreenRectangle {
-            left,
-            top,
-            right,
-            bottom,
-        }
+        ScreenRectangle { left, top, right, bottom }
+    }
+
+    #[test]
+    fn with_no_bar_the_chip_sits_in_the_work_area_s_bottom_right_corner() {
+        let work_area = rectangle(0, 0, 1920, 1040);
+        assert_eq!(chip_in_corner(work_area, SIZE), rectangle(1720, 980, 1920, 1040));
+        let small = rectangle(100, 100, 150, 120);
+        assert_eq!(chip_in_corner(small, SIZE), rectangle(100, 100, 300, 160), "never past its top left");
     }
 
     const SIZE: (i32, i32) = (200, 60);

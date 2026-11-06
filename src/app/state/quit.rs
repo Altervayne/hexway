@@ -112,8 +112,12 @@ impl AppState {
     }
 
     /// A close from outside ends Hexway: Bluetooth Hexway asked off turns
-    /// back on first, then the Windows taskbar comes back.
+    /// back on first, then the Windows taskbar comes back. A module's own
+    /// program, which took neither, simply ends.
     pub(super) fn exit_from_outside(&mut self) {
+        if self.role.is_module() {
+            return request_exit();
+        }
         quit_by(self, &CLOSED_FROM_OUTSIDE);
     }
 }

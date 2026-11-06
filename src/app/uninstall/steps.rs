@@ -17,6 +17,7 @@ use std::path::PathBuf;
 // -- Crate Imports --
 use crate::app::takeover::Settled;
 use crate::config::MODULE_PROGRAMS;
+use crate::platform::HEXWAY_FOLDER_NAME;
 
 /// What happens to the person's settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,9 +152,6 @@ pub(super) enum DataFolder {
     Roaming,
 }
 
-/// Hexway's own folder name in both places.
-pub(super) const HEXWAY_DATA_FOLDER: &str = "Hexway";
-
 /// What each step asks of Windows and the disk.
 pub(super) trait UninstallHands {
     fn read_names(&mut self) -> ProgramNames;
@@ -222,7 +220,7 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
     }
     if choice == UninstallChoice::RemoveSettings {
         // Hexway's two folders, then each module's, which Hexway writes too.
-        let products = std::iter::once(HEXWAY_DATA_FOLDER).chain(MODULE_PROGRAMS.iter().map(|module| module.data_folder));
+        let products = std::iter::once(HEXWAY_FOLDER_NAME).chain(MODULE_PROGRAMS.iter().map(|module| module.data_folder));
         let places = |product| [DataFolder::Local, DataFolder::Roaming].map(|place| (place, product));
         let refused: Vec<PathBuf> =
             products.flat_map(places).filter_map(|(place, product)| hands.recycle(place, product).err()).collect();

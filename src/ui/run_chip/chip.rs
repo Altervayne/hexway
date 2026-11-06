@@ -36,6 +36,7 @@ const RETRY: TextKey = TextKey::new("run_chip.retry");
 const HIDE_AGAIN: TextKey = TextKey::new("taskbar.hide_again");
 const TRY_AGAIN: TextKey = TextKey::new("taskbar.try_again");
 const SWITCH_TO: TextKey = TextKey::new("run_chip.switch_to");
+const HISTORY: TextKey = TextKey::new("run_chip.history");
 
 /// The word on the button a line offers.
 pub(super) fn offer_label(offer: LineOffer) -> TextKey {
@@ -47,6 +48,7 @@ pub(super) fn offer_label(offer: LineOffer) -> TextKey {
         LineOffer::RetryTaskbar => TRY_AGAIN,
         LineOffer::SwitchTo => SWITCH_TO,
         LineOffer::RemoveFromList => JUMP_REMOVE,
+        LineOffer::ColourHistory => HISTORY,
     }
 }
 

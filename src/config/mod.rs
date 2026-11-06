@@ -55,7 +55,7 @@ mod values;
 mod windows;
 mod write_lock;
 
-pub use loaders::{load, load_settings, reload_config_file};
+pub use loaders::{load, load_settings, read_settings_only, reload_config_file};
 pub use account::{ALIAS_CAP, AccountPicture, EffectiveAccount, Shown, normalize_alias};
 pub use config_file::ConfigFile;
 #[cfg(test)]

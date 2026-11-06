@@ -2,7 +2,8 @@
 //! the host first, the render device, a bar on every screen the settings give
 //! one (each hidden until its first frame draws), Start, the drag window and
 //! the run chip; then the clock, the motion settings, the Start hotkey and the
-//! shell's change reports.
+//! shell's change reports. A module's own program builds no bar and starts
+//! only what its tool needs (`start_module`).
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -29,6 +30,7 @@ use super::timers::{CLOCK_TICK, CLOCK_TIMER};
 use super::unmatched_monitors::unmatched_monitor_report;
 use super::window_tracking::WindowTracking;
 use crate::app::carried_language::carried_language;
+use crate::app::standalone::AppRole;
 use crate::app::workers::WorkerSupervisor;
 use crate::config::{History, StoreSource, SystemIdSource};
 use crate::error::Error;
@@ -44,6 +46,7 @@ impl AppState {
         host: Window,
         monitors: Vec<Monitor>,
         startup: StartupSettings,
+        role: AppRole,
     ) -> Result<AppState, Error> {
         if monitors.is_empty() {
             return Err(crate::platform::Error::NoMonitorsAvailable.into());
@@ -64,7 +67,8 @@ impl AppState {
         let first_run = settings.session.store().source() == StoreSource::Absent;
         let carried = if first_run { carried_language() } else { None };
         let language = Language::new(&settings.effective.language, carried);
-        let plan = plan_bars(&[], &known, &settings.effective.bars);
+        // A module's own program docks no bar.
+        let plan = if role.is_module() { Default::default() } else { plan_bars(&[], &known, &settings.effective.bars) };
         let power = read_power_status();
         let mut bars = Vec::with_capacity(plan.add.len());
         for bar in &plan.add {
@@ -86,6 +90,7 @@ impl AppState {
         Ok(AppState {
             language,
             settings,
+            role,
             main_screen,
             topology_settling: false,
             reconcile_owed: false,
@@ -153,6 +158,18 @@ impl AppState {
         if self.shell_change.is_none() {
             eprintln!("hexway: installs and removals reach All apps when Start next opens");
         }
+        Ok(())
+    }
+
+    /// Start a module's own program: its tool's files, the motion settings
+    /// and whether something presents, then the clock its exit check runs
+    /// on. Nothing of the taskbar's starts, no worker runs until its tool
+    /// asks for one, and no hotkey registers.
+    pub fn start_module(&mut self) -> Result<(), Error> {
+        self.load_hexpick_session();
+        self.read_motion_settings();
+        self.read_presenting();
+        self.host.handle().start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
         Ok(())
     }
 }

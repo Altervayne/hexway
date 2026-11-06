@@ -19,7 +19,7 @@ use windows::Win32::UI::Shell::{
 use windows::core::GUID;
 
 /// The name of Hexway's folder in each place.
-const HEXWAY_FOLDER_NAME: &str = "Hexway";
+pub const HEXWAY_FOLDER_NAME: &str = "Hexway";
 
 /// A known folder an install folder is weighed against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -29,6 +29,7 @@ mod routine;
 mod session_end;
 mod settings_watch;
 mod settings_writer;
+mod standalone;
 mod state;
 mod status;
 mod takeover;
@@ -40,6 +41,7 @@ mod windows;
 mod workers;
 
 // Re-exported for the programs built on the library.
+pub use standalone::{AppRole, run_module};
 pub use state::{AppState, StartupSettings};
 pub use installer::run_setup;
 pub use launch_mode::{LaunchMode, hexpick_verb, launch_mode};

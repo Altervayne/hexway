@@ -62,7 +62,7 @@ use crate::config::{
     CopyFormat, HexpickSettings, HistoryNotSaved, HotkeyChord, HotkeySetting, RulerMode, RulerUnit,
     hexpick_settings_paths, read_hexpick_settings,
 };
-use crate::platform::WindowHandle;
+use crate::platform::{ForeignWindow, WindowHandle};
 use crate::render::{Error as RenderError, RenderDevice};
 use crate::screen_tools::{Mode, Unit, Zoom};
 
@@ -185,6 +185,9 @@ pub(super) struct ScreenTool {
     snap_elements: snap_elements::SnapElements,
     snap_delay: Option<snap_delay::DelayRun>,
     snap_reopen: Option<snap_delay::Reopen>,
+    /// In a module's own process, the window the person was in at its
+    /// launch: the focus goes back there when the launch's tool closes.
+    launch_return: Option<ForeignWindow>,
 }
 
 impl ScreenTool {
@@ -213,6 +216,7 @@ impl ScreenTool {
             snap_elements: snap_elements::SnapElements::default(),
             snap_delay: None,
             snap_reopen: None,
+            launch_return: None,
         }
     }
 

@@ -5,7 +5,8 @@
 //! renames the new one over it, so the folder never holds no program, and
 //! takes away a module's program the person unticked, kept the same way; its
 //! undo, which puts the whole set back, so a swap that fails part way leaves
-//! every program as it was; and the repair of what a run that died left. A
+//! every program as it was; and the repair of what a run that died left,
+//! which rolls back only a swap its under-way record shows died part way. A
 //! staging folder that is a link is never written into or followed. A step
 //! that fails says what Windows said of it, for Setup's report.
 
@@ -45,6 +46,13 @@ pub(super) struct Staging {
     /// The swap's undo did not land: a new program stays in place, and an
     /// old one's second name is the only copy of it left.
     stuck: bool,
+}
+
+/// Whether a repair puts the kept old programs back: only for a run whose
+/// record is still `under_way` and that left a program `staged`, which its
+/// swap had not yet moved.
+fn rolls_back(under_way: bool, staged: bool) -> bool {
+    under_way && staged
 }
 
 /// Every program file a setup may stage, keep or take away.
@@ -211,18 +219,26 @@ impl Staging {
     /// Take away what a run that stops left of the staging: the staged
     /// programs, and the old ones' second names, unless the swap's undo did
     /// not land, which leaves those names the only copies of the old ones.
+    /// The undo already put every old one back, so none is renamed here.
     pub(super) fn undo_staging(&self) {
         if self.stuck {
             self.unstage();
         } else {
-            self.repair();
+            self.repair(false);
         }
     }
 
-    /// Repair what a run that died left: staged programs go, and each kept
-    /// old one goes when its program is in place, or comes back when it is
-    /// not.
-    pub(super) fn repair(&self) {
+    /// Repair what a run that died left: staged programs go, and the kept
+    /// old ones go too, unless that run died part way through its swap: its
+    /// record still `under_way`, a program still staged beside those it had
+    /// swapped. Then every kept old one comes back, so the set is never half
+    /// new. A swap that finished stays as it is, a module's program it took
+    /// away included; old copies kept from another run never replace a
+    /// program in place.
+    pub(super) fn repair(&self, under_way: bool) {
+        let incoming = self.incoming();
+        let staged_left = !std::fs::symlink_metadata(&incoming).is_ok_and(|metadata| is_link(&metadata))
+            && program_names().any(|name| incoming.join(name).exists());
         self.unstage();
         let previous = self.previous();
         let Ok(metadata) = std::fs::symlink_metadata(&previous) else {
@@ -231,10 +247,12 @@ impl Staging {
         if is_link(&metadata) {
             return;
         }
-        for name in program_names() {
-            let (kept, program) = (previous.join(name), self.folder.join(name));
-            if !program.exists() && kept.exists() {
-                let _ = std::fs::rename(&kept, program);
+        if rolls_back(under_way, staged_left) {
+            for name in program_names() {
+                let kept = previous.join(name);
+                if kept.exists() {
+                    let _ = std::fs::rename(&kept, self.folder.join(name));
+                }
             }
         }
         self.clean_previous();
@@ -306,7 +324,7 @@ mod tests {
         std::fs::hard_link(folder.join("hexway.exe"), folder.join(".previous/hexway.exe")).expect("kept");
         std::fs::create_dir_all(folder.join(".incoming")).expect("scratch");
         std::fs::write(folder.join(".incoming/hexway.exe"), b"new").expect("staged");
-        Staging::new(folder.clone()).repair();
+        Staging::new(folder.clone()).repair(false);
         assert_eq!(read(&folder.join("hexway.exe")), b"old", "kept in place");
         assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
         let _ = std::fs::remove_dir_all(&folder);
@@ -422,8 +440,75 @@ mod tests {
         std::fs::write(folder.join(".previous/hexpick.exe"), b"old pick").expect("kept");
         std::fs::write(folder.join(".incoming/hexway.exe"), b"half").expect("staged");
         std::fs::write(folder.join(".incoming/hexpick.exe"), b"half").expect("staged");
-        Staging::new(folder.clone()).repair();
+        Staging::new(folder.clone()).repair(true);
         assert_eq!(read(&folder.join("hexway.exe")), b"old");
+        assert_eq!(read(&folder.join("hexpick.exe")), b"old pick");
+        assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_run_that_died_after_a_whole_swap_keeps_the_new_programs_and_clears_the_old() {
+        let folder = scratch("died_after");
+        std::fs::create_dir_all(folder.join(".previous")).expect("scratch");
+        std::fs::write(folder.join("hexway.exe"), b"new way").expect("swapped in");
+        std::fs::write(folder.join("hexpick.exe"), b"new pick").expect("swapped in");
+        std::fs::write(folder.join(".previous/hexway.exe"), b"old way").expect("kept");
+        Staging::new(folder.clone()).repair(true);
+        assert_eq!((read(&folder.join("hexway.exe")), read(&folder.join("hexpick.exe"))), (b"new way".to_vec(), b"new pick".to_vec()));
+        assert!(!folder.join(".previous").exists(), "the old copies go");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_stale_old_copy_never_replaces_a_healthy_install_when_a_later_run_died_while_staging() {
+        let folder = scratch("stale_previous");
+        std::fs::create_dir_all(folder.join(".previous")).expect("scratch");
+        std::fs::create_dir_all(folder.join(".incoming")).expect("scratch");
+        std::fs::write(folder.join("hexway.exe"), b"1.2").expect("the healthy install");
+        std::fs::write(folder.join(".previous/hexway.exe"), b"1.0").expect("left by an earlier run");
+        std::fs::write(folder.join(".incoming/hexway.exe"), b"1.3 half").expect("staging died");
+        // The dying run never marked the record under way: staging comes first.
+        Staging::new(folder.clone()).repair(false);
+        assert_eq!(read(&folder.join("hexway.exe")), b"1.2", "never downgraded");
+        assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_run_that_died_taking_hexpick_away_after_placing_everything_never_brings_it_back() {
+        let folder = scratch("died_taking_away");
+        std::fs::create_dir_all(folder.join(".previous")).expect("scratch");
+        std::fs::write(folder.join("hexway.exe"), b"new way").expect("placed");
+        std::fs::write(folder.join(".previous/hexway.exe"), b"old way").expect("kept");
+        std::fs::write(folder.join(".previous/hexpick.exe"), b"old pick").expect("kept as it went");
+        Staging::new(folder.clone()).repair(true);
+        assert_eq!(read(&folder.join("hexway.exe")), b"new way");
+        assert!(!folder.join("hexpick.exe").exists(), "the unticked module stays gone");
+        assert!(!folder.join(".previous").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn only_a_run_under_way_that_left_a_program_staged_rolls_back() {
+        assert!(super::rolls_back(true, true));
+        assert!(!super::rolls_back(true, false), "its swap finished: forward");
+        assert!(!super::rolls_back(false, true), "it died while staging: nothing was swapped");
+        assert!(!super::rolls_back(false, false));
+    }
+
+    #[test]
+    fn a_run_that_died_part_way_through_the_swap_puts_the_whole_old_set_back() {
+        let folder = scratch("died_part_way");
+        std::fs::create_dir_all(folder.join(".previous")).expect("scratch");
+        std::fs::create_dir_all(folder.join(".incoming")).expect("scratch");
+        // Hexway's swap landed; Hexpick's staged copy never moved.
+        std::fs::write(folder.join("hexway.exe"), b"new way").expect("swapped in");
+        std::fs::write(folder.join(".previous/hexway.exe"), b"old way").expect("kept");
+        std::fs::write(folder.join("hexpick.exe"), b"old pick").expect("not swapped yet");
+        std::fs::write(folder.join(".incoming/hexpick.exe"), b"new pick").expect("staged");
+        Staging::new(folder.clone()).repair(true);
+        assert_eq!(read(&folder.join("hexway.exe")), b"old way", "never half new");
         assert_eq!(read(&folder.join("hexpick.exe")), b"old pick");
         assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
         let _ = std::fs::remove_dir_all(&folder);

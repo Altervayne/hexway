@@ -89,9 +89,22 @@ pub struct BarState {
     pub(in crate::ui) placed: Option<BarPlaced>,
     pub(in crate::ui) hovered: Option<BarControl>,
     pub(in crate::ui) pressed: Option<BarControl>,
+    /// The hint shows no link to every shortcut: no settings window can
+    /// open from here.
+    pub(in crate::ui) no_link: bool,
 }
 
 impl BarState {
+    /// A bar whose hint never shows the link to every shortcut.
+    pub fn without_link() -> BarState {
+        BarState { no_link: true, ..BarState::default() }
+    }
+
+    /// The words of the hint's link to every shortcut, `words`, or none.
+    pub(in crate::ui) fn link_words<'a>(&self, words: &'a str) -> &'a str {
+        if self.no_link { "" } else { words }
+    }
+
     /// Whether `point` (overlay DIPs) is on the bar, its hint or its open
     /// menu.
     pub fn on_bar(&self, point: LogicalPoint) -> bool {

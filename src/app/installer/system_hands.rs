@@ -37,7 +37,7 @@ use crate::platform::{
     AppsEntrySnapshot, SIGN_IN_APPROVED, SIGN_IN_RUN, program_command, restore_apps_entry,
     snapshot_apps_entry, start_program, write_apps_entry, write_run_value,
 };
-use crate::ui::{FinishProblem, FolderRefusal, ProgressStep, RunFailure};
+use crate::ui::{FinishProblem, FolderRefusal, InstallerFacts, ProgressStep, RunFailure};
 
 /// Setup's hands, with what each undo needs.
 pub(super) struct SystemHands {
@@ -139,13 +139,13 @@ impl SetupHands for SystemHands {
     }
 
     fn repair_leftovers(&mut self) {
-        self.staging.repair();
+        self.staging.repair(self.facts.record.as_ref().is_some_and(InstallRecord::interrupted));
         clear_probe(&self.facts.folder);
         self.outside.sweep_uninstall_leftovers();
     }
 
     fn has_room(&self) -> bool {
-        let mut shown = self.facts.shown.clone();
+        let mut shown = InstallerFacts { size: self.programs.size(), ..self.facts.shown.clone() };
         super::facts::check_space(&mut shown, &self.facts.folder);
         !shown.space_short
     }
@@ -253,8 +253,7 @@ impl SetupHands for SystemHands {
 
     fn write_apps_entry(&mut self) -> Result<(), String> {
         let record = self.record(false);
-        let taken = self.programs.placed().map(|program| program.bytes.len() as u64).sum::<u64>()
-            + std::fs::metadata(self.record_path()).map_or(0, |metadata| metadata.len());
+        let taken = self.programs.size() + std::fs::metadata(self.record_path()).map_or(0, |metadata| metadata.len());
         let values = apps_entry_values(&self.facts.folder, &record, taken, download_page());
         let key = self.outside.apps_entry_key.as_str();
         let before = self.report.checked("hexway: reading the Installed apps entry", snapshot_apps_entry(key));

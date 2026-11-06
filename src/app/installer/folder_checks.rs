@@ -16,9 +16,10 @@ use super::folder_rules::{FolderPlaces, is_drive_root, is_too_long, place_refusa
 use super::setup_report::SetupReport;
 use crate::app::install_folder::{PROBE_NAMES, resolved_folder, resolved_plan, same_path_text, trusted_record};
 use crate::app::uninstall::is_link;
+use crate::config::MODULE_PROGRAMS;
 use crate::platform::{
-    DriveKind, KnownPlace, create_private_folder, data_folders, drive_kind, installed_program_locations,
-    is_private_folder, known_place,
+    DriveKind, KnownPlace, create_private_folder, data_folders, data_folders_of, drive_kind,
+    installed_program_locations, is_private_folder, known_place,
 };
 use crate::ui::FolderRefusal;
 
@@ -60,7 +61,13 @@ pub(super) fn places_now() -> FolderPlaces {
     FolderPlaces {
         administrator: places(&[KnownPlace::Windows, KnownPlace::ProgramFiles, KnownPlace::ProgramFilesX86]),
         shared: places(&[KnownPlace::ProgramData, KnownPlace::Public]),
-        settings: data_folders().into_iter().flatten().map(resolved_if_local).collect(),
+        // Hexway's data folders and each module's, which Hexway writes too.
+        settings: data_folders()
+            .into_iter()
+            .chain(MODULE_PROGRAMS.iter().flat_map(|module| data_folders_of(module.data_folder)))
+            .flatten()
+            .map(resolved_if_local)
+            .collect(),
         roams: places(&[KnownPlace::RoamingAppData]),
         low_rights: places(&[KnownPlace::LocalAppDataLow]),
         temp: vec![resolved_if_local(std::env::temp_dir())],

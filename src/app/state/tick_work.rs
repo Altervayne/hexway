@@ -1,6 +1,7 @@
 //! What a host timer's tick and a system event do: each is routed to the
 //! work it names. The message loop's handler hands both here, so adding a
-//! timer or an event never grows the routing by window.
+//! timer or an event never grows the routing by window. A module's own
+//! program reads its allow-list first (`standalone::module_event`).
 
 // -- Crate Imports --
 use super::AppState;
@@ -8,12 +9,16 @@ use super::settings_lifecycle::SettingsOpening;
 use super::calendar::clock_reading;
 use super::timers::surface_timers::SurfaceTick;
 use super::timers::{START_DEADLINE_TIMER, TimerTick};
-use crate::platform::SystemEvent;
+use crate::app::standalone::{ModuleEvent, module_event};
+use crate::platform::{SystemEvent, request_exit};
 
 impl AppState {
     /// Do what a tick of one of the host's timers asks.
     pub(super) fn run_timer_tick(&mut self, tick: TimerTick) {
         match tick {
+            // A module's own program has no bar, no status and no takeover:
+            // its clock only asks whether it is done.
+            TimerTick::Clock if self.role.is_module() => self.end_module_when_idle(),
             TimerTick::Clock => {
                 // A bar repaints when the time it shows changed, or when its
                 // last frame failed and it still shows an older one. A bar
@@ -103,8 +108,17 @@ impl AppState {
         }
     }
 
-    /// Do what a system event asks.
+    /// Do what a system event asks; a module's own program does only what
+    /// its allow-list keeps.
     pub(super) fn run_system_event(&mut self, event: SystemEvent) {
+        if self.role.is_module() {
+            match module_event(event) {
+                ModuleEvent::Run => {}
+                ModuleEvent::ScreensChanged => return self.screen_tool_screens_changed(),
+                ModuleEvent::End => return request_exit(),
+                ModuleEvent::Ignore => return,
+            }
+        }
         match event {
             SystemEvent::ShellRestarted => self.renew_after_shell_restart(),
             SystemEvent::DisplayChanged => {

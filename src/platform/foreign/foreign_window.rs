@@ -13,8 +13,8 @@ use windows::Win32::System::Threading::{
     QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetWindowTextW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow,
-    IsZoomed,
+    GW_OWNER, GetClassNameW, GetWindow, GetWindowTextW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic,
+    IsWindow, IsZoomed,
 };
 use windows::core::PWSTR;
 
@@ -129,6 +129,19 @@ pub struct WindowOwner {
     pub process_id: u32,
     /// In 100 ns ticks since 1601; zero when it cannot be read.
     pub process_start: u64,
+}
+
+/// The token for the window with handle bits `bits`, any window of any
+/// process, or `None` when they name none.
+pub fn foreign_window(bits: isize) -> Option<ForeignWindow> {
+    ForeignWindow::from_handle(HWND(bits as *mut core::ffi::c_void))
+}
+
+/// Whether the window with handle bits `bits` has an owner window: an app's
+/// dialog. A local read; nothing is sent to the window.
+pub fn has_owner_window(bits: isize) -> bool {
+    // SAFETY: `GetWindow` takes any value and reads the window's owner.
+    unsafe { GetWindow(HWND(bits as *mut core::ffi::c_void), GW_OWNER) }.is_ok_and(|owner| !owner.0.is_null())
 }
 
 /// The owner of the window with handle bits `bits`, or `None` when they name

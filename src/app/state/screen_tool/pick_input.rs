@@ -18,7 +18,7 @@ use crate::config::{HexColour, hexpick_history_path};
 use crate::platform::{SystemEvent, hdr_screens};
 use crate::screen_tools::{PickAction, Pixel, SessionInput, VirtualPoint};
 use crate::ui::copy::{HEXPICK_COPIED, HEXPICK_HDR, HEXPICK_PICKED, HISTORY_NOT_SAVED, Phrase};
-use crate::ui::{PickControl, colour_text};
+use crate::ui::{LineOffer, PickControl, colour_text};
 
 /// The last pick of a session, for the line the run chip says at its end.
 pub(super) struct KeptPick {
@@ -156,14 +156,14 @@ impl AppState {
     /// the colour history window, with the colour's swatch.
     pub(in crate::app::state) fn say_copied_colour(&mut self, text: String, colour: HexColour) {
         let line = Phrase::new(HEXPICK_COPIED).with("value", text);
-        self.say_colour_line(line, (colour.red, colour.green, colour.blue), None);
+        self.say_colour_line((line, (colour.red, colour.green, colour.blue), None), None);
     }
 
-    /// Say the last pick on the run chip, with its swatch.
+    /// Say the last pick on the run chip, with its swatch and the button
+    /// that opens the colour history.
     pub(super) fn say_kept_pick(&mut self, kept: KeptPick) {
         let refused = !take_outcomes(&self.screen_tool.history_refusals).is_empty();
-        let (line, swatch, note) = kept.lines(refused);
-        self.say_colour_line(line, swatch, note);
+        self.say_colour_line(kept.lines(refused), Some(LineOffer::ColourHistory));
     }
 
     /// Say it when the history writer could not save a pick. While a session

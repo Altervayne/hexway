@@ -12,7 +12,7 @@
 // other than the user's close on Start calls `request_exit`; dropping
 // `AppState` then releases every reservation and destroys every window.
 // `run_hexpick` is `hexpick.exe`: it hands its verb to the Hexway that
-// hosts it.
+// hosts it, or runs its tool alone.
 
 // -- Crate Imports --
 mod app;
@@ -46,17 +46,18 @@ pub use crate::config::{
 };
 pub use crate::platform::{APPS_ENTRY_KEY, write_apps_entry};
 
-use crate::app::{AppState, StartupSettings, hexpick_verb};
+use crate::app::{AppRole, AppState, StartupSettings, hexpick_verb, run_module};
 use crate::config::ConfigFile;
 use crate::platform::{
     ComApartment, HEXPICK, HEXWAY, OleSession, create_host_window, enable_per_monitor_dpi_awareness,
-    enumerate_monitors, explorer_at_start, finish_starting, hand_off_to_hexway, hand_over_to_running_hexway,
+    enumerate_monitors, explorer_at_start, finish_starting, hand_off_verb, hand_over_to_running_hexway,
     run_message_loop, set_program_identity, trace_start,
 };
 
 /// Run Hexpick for this launch's arguments: `--measure` asks for Hexspan,
 /// anything else for the loupe. A started Hexway that hosts Hexpick opens
-/// it; a Hexpick already running stays and this launch ends.
+/// it, else a Hexpick already running alone, and this launch ends; else it
+/// runs the tool alone and ends once it is closed.
 pub fn run_hexpick() -> Result<(), Error> {
     // Every name the host carries is Hexpick's, so it never meets a Hexway
     // as one of its own launches.
@@ -64,11 +65,13 @@ pub fn run_hexpick() -> Result<(), Error> {
     enable_per_monitor_dpi_awareness()?;
     let verb = hexpick_verb(std::env::args_os());
     let host = create_host_window()?;
-    if hand_off_to_hexway(verb) || hand_over_to_running_hexway(host.handle()) {
+    // A hosting Hexway, or a Hexpick already running alone, opens the verb;
+    // one still starting meets this launch as a second launch does.
+    if hand_off_verb(verb) || hand_over_to_running_hexway(host.handle()) {
         return Ok(());
     }
-    eprintln!("hexway: no Hexway that hosts Hexpick runs, so nothing opens");
-    Ok(())
+    // No Hexway hosts it: Hexpick runs its tool alone, then ends.
+    run_module(host, HEXPICK, verb)
 }
 
 /// Run Hexway until it quits.
@@ -123,7 +126,7 @@ pub fn run_hexway() -> Result<(), Error> {
 
     ui::copy::install_legend(platform::digit_key_legend);
     let host_handle = host.handle();
-    let mut app_state = AppState::new(host, monitors, startup)?;
+    let mut app_state = AppState::new(host, monitors, startup, AppRole::Hexway)?;
     app_state.start()?;
     // A Hexway that started alongside this one unseen, with the lower process
     // id, stays; this one ends itself, and dropping the state undocks it.

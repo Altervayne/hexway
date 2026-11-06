@@ -170,7 +170,8 @@ pub(super) fn place_hint(
         }
         BarHint::Keys { items, link } => {
             let sizes: Vec<ItemSize> = items.iter().map(|item| item_size(measure, item)).collect();
-            let link_width = measure(link, TextStyle::Caption).ceil();
+            // No words: the link never fits, so none shows.
+            let link_width = if link.is_empty() { f32::INFINITY } else { measure(link, TextStyle::Caption).ceil() };
             let fitted = fit(&sizes, link_width, work_width - SCREEN_MARGIN * 2.0);
             let rect = under(fitted.width.ceil());
             let mut left = rect.left + PADDING;

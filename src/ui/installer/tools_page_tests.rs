@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use super::InstallerView;
 use super::input::Via;
 use super::model::{InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram, ModuleOffer};
-use super::page::{Choices, PageSpec, Part, installed_modules, page_spec};
+use super::page::{Choices, LineLook, PageSpec, Part, installed_modules, page_spec};
 use super::target::{ButtonId, CheckId, InstallerAction, Target};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
@@ -65,7 +65,7 @@ fn the_page_offers_hexpick_unticked_when_fresh_and_says_what_unticking_an_instal
     let fresh = model(InstallerFlow::Install, facts(false));
     let page = spec(&fresh, Choices { tools: true, modules: installed_modules(&fresh.facts), ..Choices::default() });
     assert_eq!(page.heading, "Screen tools");
-    assert_eq!(page.leads, [("Add them now or later; each runs inside Hexway.".to_owned(), true)]);
+    assert_eq!(page.leads, [("Add them now or later; each runs inside Hexway, or on its own.".to_owned(), true)]);
     let Some(Part::Row { label, help, check, on, size, state, .. }) = page.card.first() else {
         panic!("a row: {:?}", page.card);
     };
@@ -103,6 +103,20 @@ fn next_opens_the_page_back_returns_and_the_run_begins_with_the_module_s_box() {
     let begun = view.on_key(enter(), later);
     let expected = InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 1 };
     assert_eq!(begun.action, expected);
+}
+
+#[test]
+fn a_repair_also_offers_the_page_so_setup_run_again_adds_or_removes_a_tool() {
+    let repair = model(InstallerFlow::Repair, facts(true));
+    let first = spec(&repair, Choices::default());
+    assert_eq!(button_ids(&first), [ButtonId::ChangeTools, ButtonId::Close, ButtonId::Begin]);
+    let tools = spec(&repair, Choices { tools: true, modules: 0, ..Choices::default() });
+    assert_eq!(tools.buttons[2].label, "Repair");
+    let quiet = tools.card.last().and_then(|part| match part {
+        Part::Line { text, look: LineLook::Quiet, .. } => Some(text.as_str()),
+        _ => None,
+    });
+    assert_eq!(quiet, Some("Run Setup again later to add or remove them."));
 }
 
 #[test]

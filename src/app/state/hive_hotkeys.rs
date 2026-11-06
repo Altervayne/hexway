@@ -24,6 +24,10 @@ impl AppState {
 
     /// Register the hotkeys the settings ask for; one held already stays.
     pub(super) fn sync_hive_hotkeys(&mut self) {
+        // A module's own program registers no hotkey.
+        if self.role.is_module() {
+            return;
+        }
         let wanted = self.wanted_hive_hotkeys();
         let start = match self.settings.effective.start_hotkey {
             HotkeySetting::Chord(chord) => Some(chord),

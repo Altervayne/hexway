@@ -3,7 +3,9 @@
 // ###########
 //
 // `hexpick.exe`: the colour picker, and with `--measure` Hexspan, the
-// screen ruler, opened in the Hexway that hosts them.
+// screen ruler. A launch hands its tool to a running Hexway that hosts it,
+// else to a Hexpick already running alone; with neither, it runs the tool
+// alone and ends once nothing of it is open.
 
 // A release build has no console window; a debug build keeps one for its
 // diagnostics.

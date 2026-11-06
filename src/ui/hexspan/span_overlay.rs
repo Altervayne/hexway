@@ -136,7 +136,7 @@ impl SpanPainter<'_> {
         let items = hint_items(HintFor::Span(tool.mode()), catalog);
         let hint = match tool.clamped() {
             true => BarHint::Warning(catalog.text(SPAN_ONE_SCREEN)),
-            false => BarHint::Keys { items: &items, link: catalog.text(HINT_ALL_KEYS) },
+            false => BarHint::Keys { items: &items, link: self.bar.link_words(catalog.text(HINT_ALL_KEYS)) },
         };
         body(&InstrumentBar { parts: &parts, hint, hovered: self.bar.hovered, pressed: self.bar.pressed })
     }

@@ -61,6 +61,12 @@ impl RunPrograms {
         self.modules.iter().filter(|run| run.wish == ModuleWish::Remove).map(|run| run.module)
     }
 
+    /// What the programs the run places take, in bytes: the room staging
+    /// needs, and what the install takes once they are in place.
+    pub(super) fn size(&self) -> u64 {
+        self.placed().map(|program| program.bytes.len() as u64).sum()
+    }
+
     /// The files the swap places and the files it takes away.
     pub(super) fn swap_names(&self) -> (Vec<&'static str>, Vec<&'static str>) {
         (self.placed().map(|program| program.name).collect(), self.removed().map(|module| module.file).collect())

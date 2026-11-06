@@ -201,6 +201,20 @@ fn the_plate_sits_six_dip_under_the_bar_centred_and_24_tall_for_both_tools_and_t
 }
 
 #[test]
+fn a_bar_without_the_link_lays_out_no_link_and_its_plate_is_no_wider_than_its_keys() {
+    let measure = measuring();
+    let items = hint_items(HintFor::Pick, Catalog::english());
+    let bar = plate(300.0, 660.0);
+    let no_link = BarState::without_link();
+    assert_eq!(no_link.link_words("All keys"), "");
+    assert_eq!(BarState::default().link_words("All keys"), "All keys");
+    let (without, laid) = place_hint(&measure, &BarHint::Keys { items: &items, link: "" }, bar, 1280.0);
+    assert!(laid.link.is_none(), "no settings window opens from a module's own program");
+    let (with, _) = place_hint(&measure, &BarHint::Keys { items: &items, link: "All keys" }, bar, 1280.0);
+    assert!(without.width() < with.width());
+}
+
+#[test]
 fn the_link_is_a_control_of_the_bar_and_a_press_on_the_plate_is_the_bars_without_one() {
     let measure = measuring();
     let items = hint_items(HintFor::Span(Mode::Spacing), Catalog::english());

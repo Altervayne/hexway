@@ -88,3 +88,47 @@ pub(super) fn run_record(
         programs: records,
     }
 }
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{RecordLinks, run_record};
+    use crate::app::installer::facts::{SetupPlaces, damaged};
+    use crate::app::installer::folder_rules::FolderPlaces;
+    use crate::app::installer::module_run::{ModuleRun, ModuleWish, RunPrograms};
+    use crate::app::installer::payload::PayloadProgram;
+    use crate::config::{HEXPICK_PROGRAM, InstallRecord, ProgramRecord};
+    use crate::ui::InstallerFlow;
+
+    const HEXWAY: PayloadProgram = PayloadProgram { name: "hexway.exe", bytes: b"w", sha256: "", version: "1.2.0" };
+    const HEXPICK: PayloadProgram = PayloadProgram { name: "hexpick.exe", bytes: b"p", sha256: "", version: "1.2.0" };
+
+    fn tokens(record: &InstallRecord) -> Vec<&str> {
+        record.programs.iter().map(|program| program.token.as_str()).collect()
+    }
+
+    #[test]
+    fn a_module_being_removed_stays_listed_while_under_way_and_goes_once_done() {
+        let setting = SetupPlaces { default_folder: r"C:\Scratch\Hexway".into(), places: FolderPlaces::default() };
+        let mut facts = damaged(&setting);
+        facts.flow = InstallerFlow::Update;
+        let program = |token: &str, file: &str| ProgramRecord { token: token.to_owned(), files: vec![file.to_owned()], ..ProgramRecord::default() };
+        let other = ProgramRecord { token: "hexsnap".to_owned(), ..ProgramRecord::default() };
+        let programs = vec![program("hexway", "hexway.exe"), program("hexpick", "hexpick.exe"), other];
+        facts.record = Some(InstallRecord { version: "1.1.0".to_owned(), programs, ..InstallRecord::default() });
+        let removed = ModuleRun { module: &HEXPICK_PROGRAM, program: &HEXPICK, installed: true, wish: ModuleWish::Remove };
+        let run = RunPrograms { hexway: &HEXWAY, modules: vec![removed] };
+        let under_way = run_record(&facts, &run, None, &RecordLinks::default(), true);
+        assert_eq!(tokens(&under_way), ["hexway", "hexpick", "hexsnap"], "a run that dies leaves it known");
+        assert_eq!(under_way.installing.as_deref(), Some("1.2.0"));
+        let done = run_record(&facts, &run, None, &RecordLinks::default(), false);
+        assert_eq!(tokens(&done), ["hexway", "hexsnap"], "a program this Setup does not carry stays");
+        let placed = ModuleRun { wish: ModuleWish::Place, ..removed };
+        let kept = run_record(&facts, &RunPrograms { hexway: &HEXWAY, modules: vec![placed] }, None, &RecordLinks::default(), false);
+        assert_eq!(tokens(&kept), ["hexway", "hexpick", "hexsnap"]);
+        assert_eq!(kept.programs[1].version, "1.2.0");
+    }
+}

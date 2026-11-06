@@ -60,14 +60,16 @@ impl RoutineRunner {
     }
 
     /// Show a line about a colour for `shown_for` while no run shows: the
-    /// colour's swatch before it, and `note` under it when there is one.
+    /// colour's swatch before it, `note` under it when there is one, and the
+    /// button `offer`, such as the colour history's after a pick.
     pub(in crate::app) fn note_colour_line(
         &mut self,
         (line, swatch, note): (Phrase, (u8, u8, u8), Option<Phrase>),
+        offer: Option<LineOffer>,
         shown_for: Duration,
         now: Instant,
     ) {
-        self.note_line(line, None, shown_for, now);
+        self.note_line(line, offer, shown_for, now);
         if let Some(notice) = self.notice.as_mut() {
             notice.swatch = Some(swatch);
             notice.note = note;

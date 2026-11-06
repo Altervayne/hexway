@@ -94,6 +94,7 @@ pub(in crate::ui) const TOOLS_TITLE: TextKey = TextKey::new("installer.tools.tit
 pub(in crate::ui) const TOOLS_LEAD: TextKey = TextKey::new("installer.tools.lead");
 pub(in crate::ui) const TOOLS_HEXPICK: TextKey = TextKey::new("installer.tools.hexpick");
 pub(in crate::ui) const TOOLS_REMOVES: TemplateKey<1> = TemplateKey::new("installer.tools.removes", ["module"]);
+pub(in crate::ui) const TOOLS_LATER: TextKey = TextKey::new("installer.tools.later");
 
 // The confirms.
 pub(in crate::ui) const CANCEL_INSTALL: TextKey = TextKey::new("installer.confirm.cancel_install");
@@ -184,13 +185,13 @@ pub(in crate::ui) const TASKBAR_COMES_BACK: TextKey = TextKey::new("taskbar.quit
 pub(in crate::ui) const UNINSTALL_RUNNING: TextKey = TextKey::new("installer.uninstall.running");
 pub(in crate::ui) const KEEPS: TextKey = TextKey::new("installer.uninstall.keeps");
 pub(in crate::ui) const REMOVE_SETTINGS: TextKey = TextKey::new("installer.uninstall.remove_settings");
-pub(in crate::ui) const REMOVE_SETTINGS_HELP: TextKey = TextKey::new("installer.uninstall.remove_settings_help");
+pub(in crate::ui) const REMOVE_SETTINGS_HELP: TextKey = TextKey::new("installer.uninstall.remove_settings_help_tools");
 pub(in crate::ui) const SHEET_TITLE: TextKey = TextKey::new("installer.uninstall.sheet_title");
 pub(in crate::ui) const SHEET_GOES_LEAD: TextKey = TextKey::new("installer.uninstall.sheet_goes_lead");
 pub(in crate::ui) const SHEET_GOES: TextKey = TextKey::new("installer.uninstall.sheet_goes");
-pub(in crate::ui) const SHEET_FOLDERS: TextKey = TextKey::new("installer.uninstall.sheet_folders");
+pub(in crate::ui) const SHEET_FOLDERS: TextKey = TextKey::new("installer.uninstall.sheet_folders_tools");
 pub(in crate::ui) const SHEET_EXPORTS: TextKey = TextKey::new("installer.uninstall.sheet_exports");
-pub(in crate::ui) const SHEET_NEVER: TextKey = TextKey::new("installer.uninstall.sheet_never");
+pub(in crate::ui) const SHEET_NEVER: TextKey = TextKey::new("installer.uninstall.sheet_never_tools");
 pub(in crate::ui) const DONE: TextKey = TextKey::new("installer.uninstall.done");
 pub(in crate::ui) const TASKBAR_IS_BACK: TextKey = TextKey::new("taskbar.back");
 pub(in crate::ui) const DONE_KEPT: TextKey = TextKey::new("installer.uninstall.done_kept");

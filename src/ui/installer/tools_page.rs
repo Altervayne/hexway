@@ -1,15 +1,16 @@
 //! The screen tools page, shown only when Setup carries a module: a fresh
-//! install reaches it with Next from the first page, an update with Change
-//! screen tools. A row per module, its help naming what it holds, its size
-//! before the checkbox; a fresh install starts each unticked, an update as
-//! installed, and unticking an installed one says under it what that
-//! removes, with no confirm. Back returns to the first page, whose boxes the
+//! install reaches it with Next from the first page, an update and a repair
+//! with Change screen tools. A row per module, its help naming what it
+//! holds, its size before the checkbox; a fresh install starts each
+//! unticked, an update as installed, and unticking an installed one says
+//! under it what that removes, with no confirm. A quiet line says Setup run
+//! again changes them later. Back returns to the first page, whose boxes the
 //! run takes with these.
 
 // -- Crate Imports --
 use super::copy;
 use super::model::{InstallerFacts, InstallerFlow};
-use super::page::{Choices, FooterButton, FooterStart, PageSpec, Part, megabytes};
+use super::page::{Choices, FooterButton, FooterStart, LineLook, PageSpec, Part, line, megabytes};
 use super::target::{ButtonId, CheckId};
 use crate::locale::{Catalog, TextKey};
 use crate::ui::controls::ButtonKind;
@@ -55,6 +56,7 @@ pub(in crate::ui) fn tools_page(
                 state: (module.installed && !ticked).then(|| catalog.fill(copy::TOOLS_REMOVES, [module.name])),
             }
         })
+        .chain([line(catalog.text(copy::TOOLS_LATER).to_owned(), LineLook::Quiet)])
         .collect();
     let fresh = flow == InstallerFlow::Install;
     // A fresh install waits while its drive is short of room or the folder
@@ -72,7 +74,11 @@ pub(in crate::ui) fn tools_page(
         kind: ButtonKind::Accent,
         disabled: facts.elevated || blocked,
         primary: true,
-        ..plain(ButtonId::Begin, if fresh { copy::INSTALL } else { copy::UPDATE })
+        ..plain(ButtonId::Begin, match flow {
+            InstallerFlow::Install => copy::INSTALL,
+            InstallerFlow::Repair => copy::REPAIR,
+            _ => copy::UPDATE,
+        })
     };
     PageSpec {
         heading: catalog.text(copy::TOOLS_TITLE).to_owned(),

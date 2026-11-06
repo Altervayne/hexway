@@ -87,7 +87,7 @@ impl CapturePainter<'_> {
         });
         let parts = bar_parts(context, (tool, &words, &mut modes), (self.screen.loupe_on, room));
         let items = hint_items(HintFor::Snap { stage: tool.stage(), control: self.screen.control }, self.catalog);
-        let hint = BarHint::Keys { items: &items, link: self.catalog.text(HINT_ALL_KEYS) };
+        let hint = BarHint::Keys { items: &items, link: self.bar.link_words(self.catalog.text(HINT_ALL_KEYS)) };
         let bar = InstrumentBar { parts: &parts, hint, hovered: self.bar.hovered, pressed: self.bar.pressed };
         body(context, &bar, &words)
     }

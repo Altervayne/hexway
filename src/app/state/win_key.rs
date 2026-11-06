@@ -40,6 +40,10 @@ impl AppState {
     /// taskbar's place and a switch takes something, with the exclusion list
     /// the settings resolve to.
     pub(super) fn sync_win_key_hook(&mut self) {
+        // A module's own program hooks no key.
+        if self.role.is_module() {
+            return;
+        }
         let keys = self.effective_win_keys();
         let shortcuts = keys.shortcuts == WinKeyOwner::Hexway;
         let config = WinKeyConfig {

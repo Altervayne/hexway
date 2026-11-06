@@ -24,7 +24,6 @@ use super::system_hands::SystemHands;
 use crate::app::busy_marks::BusyMarks;
 use crate::app::installer_window::{InstallerDriver, Reply, open_outside, run_installer_window};
 use crate::app::takeover::Settled;
-use crate::config::HEXWAY_PROGRAM;
 use crate::platform::{
     ComApartment, SIGN_IN_RUN, WorkerPoster, read_run_value, running_hexways, starts_this_hexway,
     windows_taskbar_hidden,
@@ -75,8 +74,9 @@ pub(super) fn uninstall_with_window(own_program: PathBuf, folder: PathBuf) -> Ex
 /// whether one of Hexway's shortcuts still names the install in `folder`,
 /// and whether Start with Windows names this copy.
 fn uninstall_facts(folder: &Path, own_program: &Path) -> InstallerFacts {
-    let names = SystemHands::new(folder.to_path_buf(), own_program.to_path_buf()).read_names();
-    let programs = [folder.join(HEXWAY_PROGRAM), own_program.to_path_buf()];
+    let mut hands = SystemHands::new(folder.to_path_buf(), own_program.to_path_buf());
+    // Hexway's and each module's program: a module's entry is one of the install's.
+    let (names, programs) = (hands.read_names(), hands.programs());
     let shortcuts_there = names.shortcuts.iter().any(|(place, name)| {
         link_folder(*place).is_some_and(|links| link_names_install(&links.join(name), &programs))
     });
@@ -88,7 +88,8 @@ fn uninstall_facts(folder: &Path, own_program: &Path) -> InstallerFacts {
     InstallerFacts {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         installed: Some(env!("CARGO_PKG_VERSION").to_owned()),
-        running: !running.is_empty(),
+        // A module's program open alone is no Hexway: it ends without a word.
+        running: running.iter().any(|program| program.is_hexway()),
         holding: marks.holds_taskbar || windows_taskbar_hidden(),
         sign_in_this,
         shortcuts_there,
