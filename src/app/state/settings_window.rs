@@ -77,6 +77,8 @@ pub(super) struct SettingsApp {
     pub(super) handover: super::setup::HandoverState,
     /// The export under review and the import being previewed.
     pub(super) setup_files: super::setup::SetupFilesState,
+    /// Start with Windows as last read, and the jobs on their way.
+    pub(super) sign_in: crate::app::start_with_windows::SignInCache,
 }
 
 impl Default for SettingsApp {
@@ -100,6 +102,7 @@ impl Default for SettingsApp {
             get_started: false,
             handover: Default::default(),
             setup_files: Default::default(),
+            sign_in: Default::default(),
         }
     }
 }

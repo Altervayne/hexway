@@ -12,7 +12,8 @@ use super::source_scan_tests::source_files;
 
 /// Literals that look like text but are not shown to anyone: the reason
 /// each stays where it is.
-const NOT_COPY: [(&str, &str); 27] = [
+const NOT_COPY: [(&str, &str); 28] = [
+    ("Hexway sign-in", "the sign-in task's name, which finds it again, the same in every language"),
     ("Hexspan", "a module's name and its folders' name, the same in every language"),
     ("Progman", "the desktop's window class name"),
     ("WorkerW", "the desktop's window class name"),

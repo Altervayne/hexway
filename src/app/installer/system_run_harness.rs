@@ -1,9 +1,9 @@
 //! Setup's own hands run end to end on scratch places, for the system run
 //! tests: a scratch registry key for the Installed apps entry, scratch Start
-//! menu and desktop folders, and a scratch temp folder for the report. Only
-//! the running Hexways, Start with Windows and the settings' save point are
-//! held back, by hands wrapped around the real ones; the save points a run
-//! asks for are listed instead.
+//! menu and desktop folders, a scratch temp folder for the report, and
+//! Start with Windows' entries held in memory. Only the running Hexways and
+//! the settings' save point are held back, by hands wrapped around the real
+//! ones; the save points a run asks for are listed instead.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -27,6 +27,7 @@ use super::steps::{
 use super::system_hands::SystemHands;
 use super::work::{SetupWork, WorkLink};
 use crate::app::install_folder::resolved_folder;
+use crate::app::start_with_windows::sign_in_harness::FakeSignIn;
 use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::config::{VersionChange, sha256_hex};
 use crate::platform::{ComApartment, WorkerPoster, remove_apps_entry};
@@ -59,8 +60,8 @@ impl Drop for ScratchKey {
     }
 }
 
-/// Setup's own hands, with what reaches the running Hexways, Start with
-/// Windows and the settings held back, and the save points asked for.
+/// Setup's own hands, with what reaches the running Hexways and the
+/// settings held back, and the save points asked for.
 pub(super) struct ScratchHands(pub(super) SystemHands, pub(super) Vec<VersionChange>);
 
 impl SetupHands for ScratchHands {
@@ -133,7 +134,9 @@ impl SetupHands for ScratchHands {
     fn unwrite_apps_entry(&mut self) {
         self.0.unwrite_apps_entry();
     }
-    fn set_sign_in(&mut self, _sign_in: SignIn) {}
+    fn set_sign_in(&mut self, sign_in: SignIn) {
+        self.0.set_sign_in(sign_in);
+    }
     fn start_new(&mut self) -> Result<(), FinishProblem> {
         Ok(())
     }
@@ -190,7 +193,7 @@ pub(super) fn job_for(facts: &SetupFacts) -> InstallJob {
 }
 
 /// Setup's hands for `job` and `programs` over `facts`, on `outside`, with
-/// nothing running.
+/// nothing running and no entry starting Hexway at sign-in.
 pub(super) fn hands_for(
     programs: RunPrograms,
     mut facts: SetupFacts,
@@ -207,7 +210,9 @@ pub(super) fn hands_for(
         asked: Arc::new(AtomicBool::new(false)),
     };
     let report = SetupReport::new(&outside.temp, format!("hexway: Setup {}", programs.hexway.version));
-    ScratchHands(SystemHands::new(programs, facts, link, None, job.links, outside, report), Vec::new())
+    let mut hands = SystemHands::new(programs, facts, link, None, job.links, outside, report);
+    hands.sign_in = Box::new(FakeSignIn::default());
+    ScratchHands(hands, Vec::new())
 }
 
 /// Run `job` for `payload` alone over `facts` through Setup's hands on

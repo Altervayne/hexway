@@ -60,8 +60,7 @@ impl SetupDriver {
         self.model.facts = self.facts.shown.clone();
         let flow = self.facts.flow;
         let fresh = flow == InstallerFlow::Install;
-        let sign_in =
-            sign_in_for(fresh, self.facts.run_value.is_some(), self.facts.shown.run_other, boxes.start_with_windows);
+        let sign_in = sign_in_for(fresh, &self.facts.sign_in, boxes.start_with_windows);
         let links = link_plan(flow, boxes.start_menu, boxes.desktop);
         let recorded = self.facts.shown.start_menu_recorded || self.facts.shown.desktop_recorded;
         let job = InstallJob {

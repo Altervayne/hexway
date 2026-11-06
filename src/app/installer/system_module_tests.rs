@@ -21,6 +21,7 @@ use super::system_run_harness::{
     SCRATCH_ROOT, ScratchKey, job_for, made, names_in, outside, payload, places, program_named, report, run_programs,
 };
 use crate::app::install_folder::{resolved_folder, trusted_record_against};
+use crate::app::start_with_windows::SignInReadings;
 use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::app::uninstall::scratch_uninstall::uninstall_on_scratch;
 use crate::config::{INSTALL_RECORD_FILE_NAME, InstallRecord, MODULE_PROGRAMS, ProgramRecord, save_install_record};
@@ -69,7 +70,7 @@ fn install_with_start(
     start_menu: bool,
 ) -> (SetupFacts, InstallRecord) {
     let hexway = payload(version, version.as_bytes());
-    let facts = gather(hexway, folder.to_path_buf(), setting);
+    let facts = gather(hexway, folder.to_path_buf(), setting, &SignInReadings::default());
     let modules = MODULE_PROGRAMS.iter().zip(ticked).map(|(module, ticked)| {
         let installed = is_installed(facts.record.as_ref(), module);
         let program = program_named(module.file, version, format!("{} {version}", module.token).as_bytes());

@@ -14,3 +14,5 @@ pub use display_name::{NameSteps, pick_display_name, read_display_name};
 pub use power_offer::{PowerOffer, SleepOffer, read_power_offer};
 pub(in crate::platform) use power_offer::hibernation_ready;
 pub use session_policy::{SessionPlace, SessionPolicies, read_session_place, read_session_policies};
+pub(in crate::platform) use display_name::account_name;
+pub(in crate::platform) use user_sid::current_user_sid;

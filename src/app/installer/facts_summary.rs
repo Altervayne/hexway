@@ -53,7 +53,20 @@ pub(super) fn facts_summary(facts: &SetupFacts, payload: Option<&PayloadProgram>
         let modules: Vec<String> = facts.running_modules.iter().map(|program| program.display().to_string()).collect();
         lines.push(format!("hexway: running modules: {}", modules.join("; ")));
     }
-    lines.push(format!("hexway: Start with Windows: {}", facts.run_value.as_deref().unwrap_or("off")));
+    let sign_in = &facts.sign_in;
+    lines.push(match (&sign_in.run, sign_in.run_turned_off) {
+        (Some(run), true) => format!("hexway: Start with Windows, the Run value: {run} (turned off in Task Manager)"),
+        (Some(run), false) => format!("hexway: Start with Windows, the Run value: {run}"),
+        (None, _) => "hexway: Start with Windows, the Run value: none".to_owned(),
+    });
+    lines.push(match &sign_in.task {
+        Some(task) if !task.enabled => format!(
+            "hexway: Start with Windows, the sign-in task: {} {} (turned off in Task Scheduler)",
+            task.command, task.arguments
+        ),
+        Some(task) => format!("hexway: Start with Windows, the sign-in task: {} {}", task.command, task.arguments),
+        None => "hexway: Start with Windows, the sign-in task: none".to_owned(),
+    });
     lines
 }
 
@@ -68,6 +81,8 @@ mod tests {
     use crate::app::installer::folder_rules::FolderPlaces;
     use crate::app::installer::install_search::{Found, Hint};
     use crate::app::installer::payload::PayloadProgram;
+    use crate::app::start_with_windows::SignInReadings;
+    use crate::app::start_with_windows::sign_in_harness::task_for;
     use crate::config::{InstallRecord, ProgramRecord};
     use crate::ui::InstallerFlow;
     use std::path::PathBuf;
@@ -87,7 +102,11 @@ mod tests {
         facts.shown.installed = Some("1.0.0".to_owned());
         facts.shown.other_build = true;
         facts.running_programs = vec![PathBuf::from(r"D:\Jeux et Apps\Hexway\hexway.exe")];
-        facts.run_value = Some(r#""D:\Jeux et Apps\Hexway\hexway.exe""#.to_owned());
+        facts.sign_in.run = Some(r#""D:\Jeux et Apps\Hexway\hexway.exe""#.to_owned());
+        facts.sign_in.run_turned_off = true;
+        let mut task = task_for(r"D:\Jeux et Apps\Hexway\hexway.exe");
+        task.enabled = false;
+        facts.sign_in.task = Some(task);
         let found = Found::Install(setting.default_folder.clone(), Hint::RunningHexway);
         assert_eq!(
             facts_summary(&facts, Some(&payload), &found),
@@ -98,15 +117,17 @@ mod tests {
                 "hexway: flow Update, installed 1.0.0",
                 r"hexway: folder D:\Jeux et Apps\Hexway, found through a running Hexway",
                 r"hexway: running Hexways: D:\Jeux et Apps\Hexway\hexway.exe",
-                r#"hexway: Start with Windows: "D:\Jeux et Apps\Hexway\hexway.exe""#,
+                r#"hexway: Start with Windows, the Run value: "D:\Jeux et Apps\Hexway\hexway.exe" (turned off in Task Manager)"#,
+                r#"hexway: Start with Windows, the sign-in task: "D:\Jeux et Apps\Hexway\hexway.exe" --sign-in (turned off in Task Scheduler)"#,
             ]
         );
         facts.shown.other_build = false;
-        facts.run_value = None;
+        facts.sign_in = SignInReadings::default();
         facts.running_programs.clear();
         let lines = facts_summary(&facts, Some(&payload), &Found::Nothing);
         assert_eq!(lines[0], "hexway: the program carried: whole", "no build line without another build");
         assert!(lines.contains(&r"hexway: folder D:\Jeux et Apps\Hexway, no install found".to_owned()));
-        assert!(lines.ends_with(&["hexway: running Hexways: none".to_owned(), "hexway: Start with Windows: off".to_owned()]));
+        let none = ["Run value: none", "sign-in task: none"].map(|line| format!("hexway: Start with Windows, the {line}"));
+        assert!(lines.ends_with(&["hexway: running Hexways: none".to_owned(), none[0].clone(), none[1].clone()]));
     }
 }

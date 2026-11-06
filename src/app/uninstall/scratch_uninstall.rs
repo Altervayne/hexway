@@ -14,6 +14,7 @@ use super::steps::{
 };
 use super::system_hands::SystemHands;
 use crate::app::takeover::Settled;
+use crate::platform::ComApartment;
 
 /// The uninstall's own hands, with what reaches past the scratch places
 /// held back.
@@ -73,6 +74,9 @@ pub(in crate::app) fn uninstall_on_scratch(
     state_path: &Path,
     link_folders: [Option<PathBuf>; 2],
 ) -> UninstallReport {
+    // The shortcuts are read through the shell's link object, in an
+    // apartment, as the uninstaller's own run enters one.
+    let _apartment = ComApartment::enter_single_threaded();
     let hands = SystemHands::new(folder.to_path_buf(), own_program.to_path_buf())
         .with_link_folders(link_folders)
         .with_places(apps_entry_key, state_path.to_path_buf());

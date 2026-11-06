@@ -19,6 +19,7 @@ use super::system_run_harness::{
     SCRATCH_ROOT, ScratchKey, hands_for, job_for, made, names_in, outside, payload, places, report, run, test_program,
 };
 use crate::app::install_folder::{resolved_folder, trusted_record_against};
+use crate::app::start_with_windows::SignInReadings;
 use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::app::uninstall::scratch_uninstall::uninstall_on_scratch;
 use crate::config::{HEXWAY_SHORTCUT, VersionChange, load_state};
@@ -48,7 +49,7 @@ fn gather_and_run(
     payload: &'static PayloadProgram,
     (setting, folder): (&SetupPlaces, &Path),
 ) -> (SetupFacts, RunEnd, Vec<VersionChange>) {
-    let facts = gather(payload, folder.to_path_buf(), setting);
+    let facts = gather(payload, folder.to_path_buf(), setting, &SignInReadings::default());
     let (end, pinned) = run(payload, facts.clone(), outside(scratch, key), &job_for(&facts));
     assert!(matches!(end, RunEnd::Finished(_)), "{end:?}\n{}", report(scratch));
     (facts, end, pinned)
@@ -123,7 +124,7 @@ fn a_failed_swap_s_undo_takes_away_the_old_program_s_second_name() {
     std::fs::hard_link(folder.join("hexway.exe"), folder.join(".previous").join("hexway.exe")).expect("kept");
     std::fs::write(folder.join(".incoming").join("hexway.exe"), b"new").expect("staged");
     let payload = payload("1.1.0", b"");
-    let facts = gather(payload, folder.clone(), &setting);
+    let facts = gather(payload, folder.clone(), &setting, &SignInReadings::default());
     // The hands never reach the Installed apps entry here.
     let alone = RunPrograms::hexway_alone(payload);
     let mut hands = hands_for(alone, facts.clone(), outside(&scratch, UPDATE_KEY), &job_for(&facts));
@@ -141,7 +142,7 @@ fn an_undo_past_the_commit_point_that_does_not_land_keeps_the_old_program_and_sa
     gather_and_run(&scratch, &key.0, payload("1.0.0", b""), (&setting, &folder));
     let old = std::fs::read(folder.join("hexway.exe")).expect("installed");
     let newer = payload("1.1.0", b"newer");
-    let facts = gather(newer, folder.clone(), &setting);
+    let facts = gather(newer, folder.clone(), &setting, &SignInReadings::default());
     let alone = RunPrograms::hexway_alone(newer);
     let mut hands = hands_for(alone, facts.clone(), outside(&scratch, &key.0), &job_for(&facts));
     hands.0.mark_installing().expect("under way");
@@ -157,7 +158,8 @@ fn an_undo_past_the_commit_point_that_does_not_land_keeps_the_old_program_and_sa
     assert_eq!(std::fs::read(folder.join(".previous").join("hexway.exe")).expect("the old copy kept"), old);
     let record = trusted_record_against(&folder, None).expect("the record");
     assert!(record.interrupted(), "the record stays under way: {record:?}");
-    assert!(gather(newer, folder.clone(), &setting).shown.unfinished, "the next Setup finishes it");
+    let again = gather(newer, folder.clone(), &setting, &SignInReadings::default());
+    assert!(again.shown.unfinished, "the next Setup finishes it");
     let said = report(&scratch);
     assert!(said.contains("hexway: the old program was not put back: "), "{said}");
     assert!(said.contains("hexway: install.ini stays under way"), "{said}");

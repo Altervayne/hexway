@@ -78,6 +78,11 @@ fn sign_in_screen_name() -> Option<String> {
     text(Hive::Machine, LOGON_UI_KEY, "LastLoggedOnDisplayName")
 }
 
+/// The account as Windows names it in a task: `DOMAIN\user`.
+pub(in crate::platform) fn account_name() -> Option<String> {
+    user_name(NameSamCompatible)
+}
+
 /// The account's name in `format`, or `None` when Windows has none.
 fn user_name(format: EXTENDED_NAME_FORMAT) -> Option<String> {
     let mut room = NAME_ROOM;

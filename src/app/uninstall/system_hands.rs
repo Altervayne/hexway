@@ -2,8 +2,8 @@
 //! Start menu's Programs folder, the desktop or a data folder, joined with a
 //! bare name the install record or the uninstaller itself holds; nothing is
 //! ever removed recursively, and what is already gone counts as removed. A
-//! shortcut and the Installed apps entry go only when they name this
-//! install.
+//! shortcut, Start with Windows' entries and the Installed apps entry go
+//! only when they name this install.
 
 // -- Std Imports --
 use std::fs::Metadata;
@@ -17,15 +17,13 @@ use super::finisher::{holds_only_own, start_finisher};
 use super::install_links::{link_folder, link_names_install, remove_entry_if_ours};
 use super::program_names::program_names;
 use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
+use crate::app::start_with_windows::{Removal, SignInHands, SystemSignIn, remove_for_install};
 use crate::app::takeover::{Settled, settle_record};
 use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecordRead, MODULE_PROGRAMS, default_state_path,
     load_install_record, load_state, save_shell_off,
 };
-use crate::platform::{
-    APPS_ENTRY_KEY, Recycling, SIGN_IN_APPROVED, SIGN_IN_RUN, data_folders_of, read_run_value, recycle_folder,
-    running_hexways, starts_this_hexway, wait_for_exit, write_run_value,
-};
+use crate::platform::{APPS_ENTRY_KEY, Recycling, data_folders_of, recycle_folder, running_hexways, wait_for_exit};
 
 /// Windows' error when a rename crosses drives.
 const ERROR_NOT_SAME_DEVICE: i32 = 17;
@@ -58,6 +56,8 @@ pub(super) struct SystemHands {
     apps_entry_key: String,
     /// The state file holding the kept takeover, when Windows names one.
     state_path: Option<PathBuf>,
+    /// Start with Windows' entries.
+    sign_in: Box<dyn SignInHands + Send>,
 }
 
 impl SystemHands {
@@ -65,7 +65,14 @@ impl SystemHands {
     pub(super) fn new(folder: PathBuf, own_program: PathBuf) -> SystemHands {
         let link_folders = [link_folder(LinkPlace::StartMenu), link_folder(LinkPlace::Desktop)];
         let (apps_entry_key, state_path) = (APPS_ENTRY_KEY.to_owned(), default_state_path());
-        SystemHands { folder, own_program, ending: false, finisher: false, link_folders, apps_entry_key, state_path }
+        let (ending, finisher, sign_in) = (false, false, Box::new(SystemSignIn));
+        SystemHands { folder, own_program, ending, finisher, link_folders, apps_entry_key, state_path, sign_in }
+    }
+
+    /// The same hands over Start with Windows' entries `sign_in`.
+    #[cfg(test)]
+    pub(super) fn with_sign_in(self, sign_in: Box<dyn SignInHands + Send>) -> SystemHands {
+        SystemHands { sign_in, ..self }
     }
 
     /// The same hands over shortcuts in `link_folders`, the Start menu's
@@ -86,7 +93,13 @@ impl SystemHands {
     /// as resolved, and as this uninstaller was started, and each module's.
     pub(super) fn programs(&self) -> Vec<PathBuf> {
         let modules = MODULE_PROGRAMS.iter().map(|module| self.folder.join(module.file));
-        [self.folder.join(HEXWAY_PROGRAM), self.own_program.clone()].into_iter().chain(modules).collect()
+        self.hexway_programs().into_iter().chain(modules).collect()
+    }
+
+    /// Hexway's program in the folder as resolved, and as this uninstaller
+    /// was started: what Start with Windows names for this install.
+    pub(super) fn hexway_programs(&self) -> [PathBuf; 2] {
+        [self.folder.join(HEXWAY_PROGRAM), self.own_program.clone()]
     }
 
     /// The same hands, ending the running Hexways at once.
@@ -156,18 +169,13 @@ impl UninstallHands for SystemHands {
     }
 
     fn remove_sign_in_start(&mut self) -> Result<SignInStart, String> {
-        let command = read_run_value(SIGN_IN_RUN).map_err(|error| error.to_string())?;
-        match command {
-            None => Ok(SignInStart::Absent),
-            Some(command) if starts_this_hexway(&command) => {
-                // The twin first: a stop between the two leaves the value
-                // that names this copy, so a second run removes both.
-                write_run_value(SIGN_IN_APPROVED, None).map_err(|error| error.to_string())?;
-                write_run_value(SIGN_IN_RUN, None).map_err(|error| error.to_string())?;
-                Ok(SignInStart::Removed)
-            }
-            Some(command) => Ok(SignInStart::Another(command)),
-        }
+        let programs = self.hexway_programs();
+        Ok(match remove_for_install(self.sign_in.as_mut(), &programs)? {
+            Removal { task_unchecked: Some(reason), other, .. } => SignInStart::Unchecked { reason, other },
+            Removal { other: Some(command), .. } => SignInStart::Another(command),
+            Removal { removed: true, .. } => SignInStart::Removed,
+            Removal { removed: false, .. } => SignInStart::Absent,
+        })
     }
 
     fn own_program(&self) -> String {
@@ -279,9 +287,60 @@ impl UninstallHands for SystemHands {
 #[cfg(test)]
 mod tests {
     use super::SystemHands;
+    use crate::app::start_with_windows::run_command;
+    use crate::app::start_with_windows::sign_in_harness::{FakeEntries, FakeSignIn, task_for};
     use crate::app::uninstall::scratch_harness::ScratchFolder;
-    use crate::app::uninstall::steps::{FolderEnd, LinkPlace, UninstallHands};
+    use crate::app::uninstall::steps::{FolderEnd, LinkPlace, SignInStart, UninstallHands};
     use crate::platform::{ComApartment, shortcut_target, write_shortcut};
+
+    #[test]
+    fn the_sign_in_task_and_the_run_value_go_only_when_they_name_this_install() {
+        let folder = std::path::PathBuf::from(r"C:\Users\Me\AppData\Local\Programs\Hexway");
+        let (here, other) = (r"C:\Users\Me\AppData\Local\Programs\Hexway\hexway.exe", r"D:\Old\Hexway\hexway.exe");
+        let quoted = |program: &str| Some(format!("\"{program}\""));
+        let cases = [
+            (Some(here), quoted(here), SignInStart::Removed, (None, None)),
+            (Some(here), None, SignInStart::Removed, (None, None)),
+            (None, quoted(here), SignInStart::Removed, (None, None)),
+            (Some(other), quoted(here), SignInStart::Another(quoted(other).expect("quoted")), (Some(other), None)),
+            (Some(here), quoted(other), SignInStart::Another(quoted(other).expect("quoted")), (None, Some(other))),
+            (None, None, SignInStart::Absent, (None, None)),
+        ];
+        for (task, run, said, (task_left, run_left)) in cases {
+            let entries = FakeEntries { run, task: task.map(task_for), ..FakeEntries::default() };
+            let sign_in = FakeSignIn::with(entries);
+            let mut hands = SystemHands::new(folder.clone(), folder.join("hexway.exe")).with_sign_in(Box::new(sign_in.clone()));
+            assert_eq!(hands.remove_sign_in_start(), Ok(said), "{task:?}");
+            let entries = sign_in.entries();
+            assert_eq!(entries.task, task_left.map(task_for), "{task:?}: another copy's task stays");
+            assert_eq!(entries.run, run_left.and_then(quoted), "{task:?}: another program's value stays");
+        }
+        let failing = FakeSignIn::with(FakeEntries { reads_fail: true, ..FakeEntries::default() });
+        let mut hands = SystemHands::new(folder.clone(), folder.join("hexway.exe")).with_sign_in(Box::new(failing));
+        assert!(hands.remove_sign_in_start().is_err(), "a Run value that cannot be read stops the step");
+    }
+
+    #[test]
+    fn a_task_naming_only_the_path_the_uninstaller_was_started_by_goes_too() {
+        let folder = std::path::PathBuf::from(r"C:\Users\Me\AppData\Local\Programs\Hexway");
+        let started = r"D:\Linked\Hexway\hexway.exe";
+        let sign_in = FakeSignIn::with(FakeEntries { task: Some(task_for(started)), ..FakeEntries::default() });
+        let mut hands = SystemHands::new(folder, started.into()).with_sign_in(Box::new(sign_in.clone()));
+        assert_eq!(hands.remove_sign_in_start(), Ok(SignInStart::Removed));
+        assert_eq!(sign_in.entries().task, None);
+    }
+
+    #[test]
+    fn a_task_that_cannot_be_read_is_said_and_the_run_value_naming_this_install_still_goes() {
+        let folder = std::path::PathBuf::from(r"C:\Users\Me\AppData\Local\Programs\Hexway");
+        let program = folder.join("hexway.exe");
+        let run = Some(run_command(&program));
+        let sign_in = FakeSignIn::with(FakeEntries { run, task_unreadable: true, ..FakeEntries::default() });
+        let mut hands = SystemHands::new(folder, program).with_sign_in(Box::new(sign_in.clone()));
+        let said = hands.remove_sign_in_start().expect("goes on");
+        assert_eq!(said, SignInStart::Unchecked { reason: "the Task Scheduler refused".to_owned(), other: None });
+        assert_eq!(sign_in.entries().run, None);
+    }
 
     #[test]
     fn files_go_once_and_again_without_failing_and_a_folder_with_the_person_s_file_stays() {

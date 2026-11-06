@@ -41,6 +41,10 @@ pub const START_WITH_WINDOWS: RowCopy = copy(
 /// Under the switch when the registry cannot be read.
 pub const START_WITH_WINDOWS_UNKNOWN: TextKey =
     TextKey::new("settings.row.start_with_windows.unknown");
+/// Under the switch when another copy of Hexway starts at sign-in too.
+pub const START_WITH_WINDOWS_OTHER: TextKey = TextKey::new("settings.row.start_with_windows.other");
+/// On the status line when the switch could not change.
+pub const START_WITH_WINDOWS_NOT_CHANGED: TextKey = TextKey::new("settings.row.start_with_windows.not_changed");
 pub const WAY_BACK: RowCopy = page_help(
     GROUP_WAY_BACK,
     TextKey::new("settings.row.way_back.label"),

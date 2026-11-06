@@ -168,6 +168,8 @@ pub struct SettingsModel {
     pub get_started: bool,
     /// Whether Hexway starts with Windows; `None` when that cannot be read.
     pub start_with_windows: Option<bool>,
+    /// Another copy of Hexway starts at sign-in too.
+    pub start_with_windows_other: bool,
     /// Start shows its first tiles, with no layout of its own yet.
     pub start_seed: bool,
     /// What `config.ini` holds that a handover moves; `None` when it holds

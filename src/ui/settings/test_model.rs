@@ -33,6 +33,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         editor: crate::ui::settings::editor::EditorModel::default(),
         get_started: false,
         start_with_windows: Some(false),
+        start_with_windows_other: false,
         start_seed: true,
         handover: None,
         user_presets: Vec::new(),

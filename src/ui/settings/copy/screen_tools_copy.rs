@@ -1,5 +1,5 @@
 //! The words of the Screen tools page, and what the settings window says when
-//! Hexpick's file cannot be saved. The copy formats are code and read the
+//! Hexpick's or Hexspan's file cannot be saved. The copy formats are code and read the
 //! same in every language; the unit's two names and every other line are
 //! words.
 
@@ -97,3 +97,7 @@ pub const SCREEN_TOOLS_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.
 pub const SCREEN_TOOLS_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.unreadable");
 /// The same, when another program kept the file busy through every try.
 pub const SCREEN_TOOLS_IN_USE: TextKey = TextKey::new("settings.screen_tools.in_use");
+/// The three, for Hexspan's file.
+pub const HEXSPAN_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.hexspan_not_saved");
+pub const HEXSPAN_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.hexspan_unreadable");
+pub const HEXSPAN_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexspan_in_use");

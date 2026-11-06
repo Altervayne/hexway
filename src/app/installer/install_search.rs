@@ -15,8 +15,8 @@ use super::folder_checks::check_folder;
 use super::folder_rules::FolderPlaces;
 use crate::config::HEXWAY_SHORTCUT;
 use crate::platform::{
-    APPS_ENTRY_KEY, DriveKind, SIGN_IN_RUN, apps_entry_location, drive_kind, read_run_value, running_hexways, shortcut_target,
-    start_menu_programs_folder,
+    APPS_ENTRY_KEY, DriveKind, SIGN_IN_RUN, apps_entry_location, drive_kind, read_run_value, read_sign_in_task,
+    running_hexways, shortcut_target, start_menu_programs_folder,
 };
 
 /// What the search found.
@@ -47,9 +47,12 @@ fn hints() -> Vec<(Hint, PathBuf)> {
     let running = running_hexways();
     let running = running.iter().filter_map(|hexway| hexway.program()?.parent().map(Path::to_path_buf));
     hints.extend(running.map(|folder| (Hint::RunningHexway, folder)));
-    let run_program = read_run_value(SIGN_IN_RUN).ok().flatten().map(|command| PathBuf::from(unquoted(&command)));
-    let run_folder = run_program.as_deref().and_then(Path::parent).map(Path::to_path_buf);
-    hints.extend(run_folder.map(|folder| (Hint::StartWithWindows, folder)));
+    // The sign-in task, then the `Run` value.
+    let task = read_sign_in_task().ok().flatten().map(|task| task.command);
+    let commands = [task, read_run_value(SIGN_IN_RUN).ok().flatten()];
+    let folder = |command: String| Path::new(unquoted(&command)).parent().map(Path::to_path_buf);
+    let folders = commands.into_iter().flatten().filter_map(folder);
+    hints.extend(folders.map(|folder| (Hint::StartWithWindows, folder)));
     let link = start_menu_programs_folder().and_then(|folder| shortcut_target(&folder.join(HEXWAY_SHORTCUT)));
     hints.extend(link.as_deref().and_then(Path::parent).map(|folder| (Hint::StartMenu, folder.to_path_buf())));
     hints

@@ -57,6 +57,7 @@ use std::process::ExitCode;
 // -- Crate Imports --
 use crate::app::installer_window::{WindowLook, run_installer_window};
 use crate::config::BarStyle;
+use crate::app::start_with_windows::{SignInReadings, SystemSignIn};
 use crate::locale::{Catalog, choose_language};
 use crate::platform::{
     ComApartment, SetupLock, bring_installer_forward, default_install_folder, enable_per_monitor_dpi_awareness,
@@ -99,6 +100,11 @@ pub fn run_setup() -> ExitCode {
     let catalog = Catalog::bundled(windows_language).unwrap_or_else(Catalog::english);
     let payload = checked_payload();
     let setting = SetupPlaces::new(&default_folder, places_now());
+    // Start with Windows' entries are read once, whatever folder is shown.
+    let sign_in = SignInReadings::read(&mut SystemSignIn, true);
+    if let Some(error) = &sign_in.unread {
+        report.note(format!("hexway: Start with Windows cannot be read: {error}"));
+    }
     let (mut facts, found) = match payload {
         Some(payload) => {
             let found = find_install(&setting.places, &setting.default_folder);
@@ -106,7 +112,7 @@ pub fn run_setup() -> ExitCode {
                 Found::Install(folder, _) => folder.clone(),
                 Found::Unreachable(_) | Found::Nothing => setting.default_folder.clone(),
             };
-            let mut facts = gather(payload, folder, &setting);
+            let mut facts = gather(payload, folder, &setting, &sign_in);
             if let Found::Unreachable(folder) = &found {
                 facts.shown.unreachable = Some(folder.display().to_string());
             }

@@ -128,6 +128,9 @@ pub(super) fn report_lines(report: &UninstallReport) -> Vec<String> {
     if let Some(command) = &report.other_sign_in {
         lines.push(format!("hexway: Start with Windows runs another program and was left as it is: {command}"));
     }
+    if let Some(reason) = &report.sign_in_unchecked {
+        lines.push(format!("hexway: the sign-in task could not be checked and may remain: {reason}"));
+    }
     if let SettingsLeft::NotRecycled(folders) = &report.settings {
         lines.extend(folders.iter().map(|folder| {
             format!("hexway: the settings could not go to the Recycle Bin, so they stay: {}", folder.display())
@@ -186,6 +189,7 @@ mod tests {
             stopped: Some(UninstallStop::Failed { step: UninstallStep::AppsEntry, reason: "denied".to_owned() }),
             taskbar: Some(Settled::Restored { checked: false }),
             other_sign_in: Some(r#""F:\Dev\hexway.exe""#.to_owned()),
+            sign_in_unchecked: None,
             settings: SettingsLeft::NotRecycled(vec![PathBuf::from(r"\server\profile\Hexway")]),
             refused_names: vec![r"..\evil.exe".to_owned()],
             links_left: vec![PathBuf::from(r"C:\Programs\Hexway\.incoming")],
@@ -215,5 +219,8 @@ mod tests {
         assert!(unwatched[0].contains("cannot be watched closing"), "{unwatched:?}");
         let scheduled = report_lines(&UninstallReport { folder_scheduled: true, ..UninstallReport::default() });
         assert!(scheduled[1].contains("scheduled"), "{scheduled:?}");
+        let unchecked = UninstallReport { sign_in_unchecked: Some("refused".to_owned()), ..UninstallReport::default() };
+        let lines = report_lines(&unchecked);
+        assert_eq!(lines, ["hexway: Hexway is uninstalled", "hexway: the sign-in task could not be checked and may remain: refused"]);
     }
 }

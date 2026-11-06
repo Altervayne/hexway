@@ -23,11 +23,9 @@ use super::steps::{SettingsLeft, UninstallChoice, UninstallHands, UninstallRepor
 use super::system_hands::SystemHands;
 use crate::app::busy_marks::BusyMarks;
 use crate::app::installer_window::{InstallerDriver, Reply, open_outside, run_installer_window};
+use crate::app::start_with_windows::{SignInReadings, SystemSignIn};
 use crate::app::takeover::Settled;
-use crate::platform::{
-    ComApartment, SIGN_IN_RUN, WorkerPoster, read_run_value, running_hexways, starts_this_hexway,
-    windows_taskbar_hidden,
-};
+use crate::platform::{ComApartment, WorkerPoster, running_hexways, windows_taskbar_hidden};
 use crate::ui::{
     InstallerAction, InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram, LeftBehind,
     ProgressStep,
@@ -84,7 +82,7 @@ fn uninstall_facts(folder: &Path, own_program: &Path) -> InstallerFacts {
     let marks = running.iter().fold(BusyMarks::default(), |marks, hexway| {
         marks.joined(BusyMarks::from_bits(hexway.busy_marks()))
     });
-    let sign_in_this = read_run_value(SIGN_IN_RUN).ok().flatten().is_some_and(|command| starts_this_hexway(&command));
+    let sign_in_this = SignInReadings::read(&mut SystemSignIn, true).names_any(&hands.hexway_programs());
     InstallerFacts {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         installed: Some(env!("CARGO_PKG_VERSION").to_owned()),

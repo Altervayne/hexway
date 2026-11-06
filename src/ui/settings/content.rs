@@ -102,6 +102,7 @@ pub(in crate::ui) fn row_text(
         (None, RowId::StartWithWindows) if model.start_with_windows.is_none() => {
             text(copy::START_WITH_WINDOWS_UNKNOWN)
         }
+        (None, RowId::StartWithWindows) if model.start_with_windows_other => text(copy::START_WITH_WINDOWS_OTHER),
         (None, RowId::Handover) => super::get_started::handover_help(model, catalog),
         (None, _) if taskbar_words.is_some() => taskbar_words.unwrap_or_default(),
         (None, RowId::UserPreset(index)) => user_preset_help(model, index, catalog),

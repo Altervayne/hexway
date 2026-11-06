@@ -6,12 +6,11 @@
 
 // -- Crate Imports --
 use super::SettingsFile;
-use super::sides::SIDES;
+use super::sides::{SIDES, in_use_words, not_saved_words, unreadable_words};
 use crate::app::request_worker::take_outcomes;
 use crate::app::state::AppState;
 use crate::config::{HexpickDisk, HexpickSave};
 use crate::ui::copy::Phrase;
-use crate::ui::settings_copy as copy;
 
 impl AppState {
     /// A side file's writer finished one or more saves.
@@ -46,16 +45,16 @@ impl AppState {
                 }
                 HexpickSave::Locked(refused) => {
                     eprintln!("hexway: {name} was not saved: {refused}");
-                    let words = if refused.is_held() { copy::SCREEN_TOOLS_IN_USE } else { copy::SCREEN_TOOLS_NOT_SAVED };
+                    let words = if refused.is_held() { in_use_words(file) } else { not_saved_words(file) };
                     self.announce_in_settings(Phrase::new(words), None);
                 }
                 HexpickSave::Refused(refused) => {
                     eprintln!("hexway: {name} was not saved: {refused:?}");
-                    self.announce_in_settings(Phrase::new(copy::SCREEN_TOOLS_NOT_SAVED), None);
+                    self.announce_in_settings(Phrase::new(not_saved_words(file)), None);
                 }
                 HexpickSave::Failed(failed) => {
                     eprintln!("hexway: {name} was not saved: {failed:?}");
-                    self.announce_in_settings(Phrase::new(copy::SCREEN_TOOLS_NOT_SAVED), None);
+                    self.announce_in_settings(Phrase::new(not_saved_words(file)), None);
                 }
             }
         }
@@ -83,7 +82,7 @@ impl AppState {
             Some(HexpickDisk::Unreadable) => {
                 let name = self.settings_app.side(file).map_or("", |side| side.file.reported);
                 eprintln!("hexway: {name} does not decode, so it is left as it is and nothing is saved");
-                self.announce_in_settings(Phrase::new(copy::SCREEN_TOOLS_UNREADABLE), None);
+                self.announce_in_settings(Phrase::new(unreadable_words(file)), None);
                 false
             }
             None => false,

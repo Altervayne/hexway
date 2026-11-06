@@ -24,19 +24,17 @@ use super::run_links::RunLinks;
 use super::run_record::run_record;
 use super::setup_report::SetupReport;
 use super::staging::Staging;
-use super::sign_in::SignIn;
+use super::sign_in::{SignIn, apply_sign_in};
 use super::steps::{Answer, LinksWritten, QuitAnswer, Running, SetupHands, StageFailure, SwapFailure};
 use super::work::WorkLink;
 use crate::app::install_folder::same_path_text;
+use crate::app::start_with_windows::{SignInHands, SystemSignIn};
 use crate::app::takeover::settle_record;
 use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, VersionChange, apps_entry_values, default_settings_paths,
     pin_before_version_change, save_install_record,
 };
-use crate::platform::{
-    AppsEntrySnapshot, SIGN_IN_APPROVED, SIGN_IN_RUN, program_command, restore_apps_entry,
-    snapshot_apps_entry, start_program, write_apps_entry, write_run_value,
-};
+use crate::platform::{AppsEntrySnapshot, restore_apps_entry, snapshot_apps_entry, start_program, write_apps_entry};
 use crate::ui::{FinishProblem, FolderRefusal, InstallerFacts, ProgressStep, RunFailure};
 
 /// Setup's hands, with what each undo needs.
@@ -47,6 +45,8 @@ pub(super) struct SystemHands {
     /// The language the person chose in Setup, when Windows shows another.
     pub(super) language: Option<String>,
     pub(super) report: SetupReport,
+    /// Start with Windows' entries.
+    pub(super) sign_in: Box<dyn SignInHands + Send>,
     outside: OutsidePlaces,
     staging: Staging,
     links: RunLinks,
@@ -78,6 +78,7 @@ impl SystemHands {
             link,
             language,
             report,
+            sign_in: Box::new(SystemSignIn),
             outside,
             staging,
             links,
@@ -272,15 +273,9 @@ impl SetupHands for SystemHands {
     }
 
     fn set_sign_in(&mut self, sign_in: SignIn) {
-        let written = match sign_in {
-            SignIn::Leave => Ok(()),
-            SignIn::Point => write_run_value(SIGN_IN_RUN, Some(&program_command(&self.program()))),
-            SignIn::Remove => {
-                write_run_value(SIGN_IN_APPROVED, None).and_then(|()| write_run_value(SIGN_IN_RUN, None))
-            }
-        };
-        if let Err(error) = written {
-            self.report.note(format!("hexway: Start with Windows was not changed: {error}"));
+        let program = self.program();
+        if let Some(line) = apply_sign_in(self.sign_in.as_mut(), sign_in, &program) {
+            self.report.note(line);
         }
     }
 

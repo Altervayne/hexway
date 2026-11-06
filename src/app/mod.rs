@@ -30,6 +30,7 @@ mod session_end;
 mod settings_watch;
 mod settings_writer;
 mod standalone;
+mod start_with_windows;
 mod state;
 mod status;
 mod takeover;
@@ -45,7 +46,6 @@ pub use standalone::{AppRole, run_module};
 pub use state::{AppState, StartupSettings};
 pub use installer::run_setup;
 pub use launch_mode::{LaunchMode, launch_mode};
-#[expect(unused_imports, reason = "nothing outside the launch's own parsing names the sign-in argument yet")]
 pub use launch_mode::SIGN_IN_ARGUMENT;
 pub use takeover::{Settled, restore_shell};
 pub use uninstall::{

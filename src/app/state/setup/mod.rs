@@ -28,6 +28,7 @@ mod setup_words;
 mod settings_side;
 mod side_builtins;
 mod side_edits;
+mod sign_in_switch;
 mod start_side;
 mod start_picture;
 mod trust_carry;
@@ -37,6 +38,7 @@ pub(super) use handover::HandoverState;
 pub(super) use hotkey_operation::hotkey_operation;
 pub(super) use setup_import::SetupFilesState;
 pub(in crate::app) use setup_io::SetupIoWorker;
+pub(in crate::app) use sign_in_switch::SignInWorker;
 
 pub(super) use path_picks::PathUse;
 pub(super) use side_builtins::{SIDE_PLACES, SIDE_TOOLS};

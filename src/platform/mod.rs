@@ -80,6 +80,7 @@ mod shell_change;
 mod shell_icon;
 mod shell_wait;
 mod shells;
+mod sign_in_task;
 mod single_instance;
 mod sound;
 mod system_caret;
@@ -212,9 +213,9 @@ pub use recording::RecordingStep;
 #[cfg(test)]
 pub use test_swatch::{Swatch, show_swatch};
 pub use run_at_sign_in::{
-    SIGN_IN_APPROVED, SIGN_IN_RUN, hexway_command, program_command, read_run_value, starts_program,
-    starts_this_hexway, write_run_value,
+    SIGN_IN_APPROVED, SIGN_IN_RUN, program_command, read_run_value, starts_program, turned_off, write_run_value,
 };
+pub use sign_in_task::{TaskEntry, delete_sign_in_task, read_sign_in_task, write_sign_in_task};
 #[cfg(test)]
 pub use run_at_sign_in::RunValue;
 pub use save_dialog::{SaveWords, pick_save_path};

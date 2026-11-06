@@ -74,6 +74,8 @@ pub struct UninstallReport {
     pub taskbar: Option<Settled>,
     /// A sign-in start naming another program, left alone.
     pub other_sign_in: Option<String>,
+    /// Why the sign-in task could not be checked: it may remain.
+    pub sign_in_unchecked: Option<String>,
     pub settings: SettingsLeft,
     /// Names in the install record that are not bare, never acted on.
     pub refused_names: Vec<String>,
@@ -143,6 +145,10 @@ pub(super) enum SignInStart {
     Absent,
     /// It names another program, here its command.
     Another(String),
+    /// The task could not be checked, for this reason, and may remain; the
+    /// `Run` value was still handled, and names another program when this
+    /// holds its command.
+    Unchecked { reason: String, other: Option<String> },
 }
 
 /// Where a product's data folder is: under `%LOCALAPPDATA%` or `%APPDATA%`.
@@ -201,6 +207,10 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
     }
     match hands.remove_sign_in_start() {
         Ok(SignInStart::Another(command)) => report.other_sign_in = Some(command),
+        Ok(SignInStart::Unchecked { reason, other }) => {
+            report.sign_in_unchecked = Some(reason);
+            report.other_sign_in = other;
+        }
         Ok(SignInStart::Removed | SignInStart::Absent) => {}
         Err(reason) => return report.failed(UninstallStep::SignInStart, reason),
     }

@@ -752,6 +752,10 @@ start_with_windows.label = Start with Windows
 start_with_windows.help = Hexway starts when you sign in.
 start_with_windows.keywords = startup autostart sign in boot login run
 start_with_windows.unknown = Windows did not say whether Hexway starts with it.
+# Under the switch when another copy of Hexway starts at sign-in too.
+start_with_windows.other = Another copy of Hexway also starts when you sign in.
+# On the status line when the switch could not change.
+start_with_windows.not_changed = Start with Windows could not be changed.
 way_back.label = Getting back out
 # {page}: the About page's name, where Quit Hexway is.
 way_back.help = Quit Hexway from {page}; if it stops responding, end it in Task Manager.
@@ -5981,3 +5985,7 @@ not_saved = Hexpick's settings could not be saved, so this change lasts until He
 unreadable = Hexpick's settings file cannot be read, so it is left as it is and nothing is saved.
 # The same, when another program kept the file busy through every try.
 in_use = Another program is using Hexpick's settings, so this change was not saved.
+# The status line's three messages, for Hexspan's file.
+hexspan_not_saved = Hexspan's settings could not be saved, so this change lasts until Hexway quits.
+hexspan_unreadable = Hexspan's settings file cannot be read, so it is left as it is and nothing is saved.
+hexspan_in_use = Another program is using Hexspan's settings, so this change was not saved.

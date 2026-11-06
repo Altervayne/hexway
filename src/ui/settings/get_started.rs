@@ -178,6 +178,21 @@ mod tests {
     }
 
     #[test]
+    fn the_switch_says_when_another_copy_starts_at_sign_in_too() {
+        let english = Catalog::english();
+        let help = |model: &crate::ui::settings::SettingsModel| {
+            let spec = crate::ui::settings::rows::spec_of(RowId::StartWithWindows).expect("a row");
+            crate::ui::settings::content::row_text(model, spec, None, (false, Page::About, 0), english).help
+        };
+        let mut model = model();
+        assert_eq!(help(&model), "Hexway starts when you sign in.");
+        model.start_with_windows_other = true;
+        assert_eq!(help(&model), "Another copy of Hexway also starts when you sign in.");
+        model.start_with_windows = None;
+        assert_eq!(help(&model), "Windows did not say whether Hexway starts with it.", "unknown says so first");
+    }
+
+    #[test]
     fn done_ends_get_started_and_nothing_else_writes_from_the_page() {
         let mut view = SettingsView::new(model(), BarStyle::Premium, Catalog::english());
         let now = Instant::now();

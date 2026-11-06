@@ -156,4 +156,4 @@ pub use app_state::AppState;
 // Re-exported for `main` to load the settings into.
 pub(super) use {apps_list::AppsWorker, arranger::Arranger, imagery_work::ImageryWorker, launch_serve::Launcher};
 pub use live_settings::StartupSettings;
-pub(super) use {calendar::AgendaWorker, setup::SetupIoWorker, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}, window_facts::WindowFactsWorker, flyout::JumpLists};
+pub(super) use {calendar::AgendaWorker, setup::{SetupIoWorker, SignInWorker}, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}, window_facts::WindowFactsWorker, flyout::JumpLists};

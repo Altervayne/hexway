@@ -52,6 +52,7 @@ impl AppState {
         };
         self.settings_app.instance = Some(instance);
         self.settings_app.acting = Pane::Settings;
+        self.read_start_with_windows();
         let start = self.settings.session.store().start();
         let notice = resolve_start_layout(start, &self.settings.effective.launcher.entries).notice;
         self.start.layout_notice = notice;
@@ -201,6 +202,7 @@ impl AppState {
         let outcome = act(&mut instance.view);
         self.act_on_settings_outcome(outcome);
         if self.settings_app.acting == Pane::Converter { self.follow_converter_tip(); }
+        self.follow_start_with_windows_page();
     }
 }
 

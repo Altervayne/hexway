@@ -1,7 +1,7 @@
 //! The signed-in account's SID as text, read from this process's token and
 //! formatted here, so no conversion call of the security API is needed. It
-//! keys the account picture and checks the sign-in screen's cached name, and
-//! is never written or printed.
+//! keys the account picture and the sign-in task, checks the sign-in
+//! screen's cached name, and is never printed.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
@@ -16,7 +16,7 @@ const TOKEN_ROOM: usize = 256;
 
 /// This process's account SID, as `S-1-...`, or `None` when the token cannot
 /// be read.
-pub(super) fn current_user_sid() -> Option<String> {
+pub(in crate::platform) fn current_user_sid() -> Option<String> {
     let mut token = HANDLE::default();
     // SAFETY: the current process's pseudo handle; the token handle is
     // closed below.

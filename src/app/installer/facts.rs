@@ -24,9 +24,8 @@ use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, InstallRecordRead, ModuleProgram, VersionChange,
     default_settings_paths, load_install_record,
 };
-use crate::platform::{
-    SIGN_IN_RUN, free_space, program_version, read_run_value, running_hexways, runs_elevated, starts_program,
-};
+use crate::app::start_with_windows::SignInReadings;
+use crate::platform::{free_space, program_version, running_hexways, runs_elevated};
 use crate::ui::{InstallerFacts, InstallerFlow, ModuleOffer};
 
 /// The folders a setup stages files in, inside the install folder.
@@ -52,8 +51,8 @@ pub(super) struct SetupFacts {
     /// The modules' programs running now, which quit for the run and are
     /// not opened again.
     pub(super) running_modules: Vec<PathBuf>,
-    /// The command Start with Windows runs, when it is on.
-    pub(super) run_value: Option<String>,
+    /// Start with Windows' entries, read once, whatever folder is shown.
+    pub(super) sign_in: SignInReadings,
     pub(super) settings_found: bool,
 }
 
@@ -75,8 +74,14 @@ impl SetupPlaces {
     }
 }
 
-/// Find what Setup needs, for `payload` going into `folder`.
-pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupPlaces) -> SetupFacts {
+/// Find what Setup needs, for `payload` going into `folder`, Start with
+/// Windows' entries read as `sign_in`.
+pub(super) fn gather(
+    payload: &PayloadProgram,
+    folder: PathBuf,
+    setting: &SetupPlaces,
+    sign_in: &SignInReadings,
+) -> SetupFacts {
     let program = folder.join(HEXWAY_PROGRAM);
     let record = match load_install_record(&folder.join(INSTALL_RECORD_FILE_NAME)) {
         InstallRecordRead::Here { record, .. } => Some(record),
@@ -90,8 +95,7 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupP
     let (flow, version_change) = flow_over(payload.version, installed.as_deref(), other_build);
     let unfinished = record.as_ref().is_some_and(InstallRecord::interrupted)
         || [INCOMING, PREVIOUS].iter().any(|staging| folder.join(staging).exists());
-    let run_value = read_run_value(SIGN_IN_RUN).ok().flatten();
-    let run_other = run_value.as_deref().is_some_and(|command| !starts_program(command, &program));
+    let run_other = sign_in.starts_other(&program);
     let settings_found = default_settings_paths().is_some_and(|paths| paths.settings_file.exists());
     let shown = InstallerFacts {
         version: payload.version.to_owned(),
@@ -122,7 +126,7 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupP
         record,
         running_programs: Vec::new(),
         running_modules: Vec::new(),
-        run_value,
+        sign_in: sign_in.clone(),
         settings_found: settings_found && flow == InstallerFlow::Install,
     };
     read_running(&mut facts);
@@ -180,7 +184,7 @@ pub(super) fn damaged(setting: &SetupPlaces) -> SetupFacts {
         record: None,
         running_programs: Vec::new(),
         running_modules: Vec::new(),
-        run_value: None,
+        sign_in: SignInReadings::default(),
         settings_found: false,
     }
 }
@@ -216,10 +220,13 @@ fn drive_of(folder: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{SetupPlaces, drive_of, same_folder};
+    use super::{SetupPlaces, drive_of, gather, same_folder};
     use crate::app::install_folder::{resolved_folder, trusted_record_against};
     use crate::app::installer::folder_rules::FolderPlaces;
+    use crate::app::installer::payload::PayloadProgram;
+    use crate::app::start_with_windows::{SignInReadings, run_command};
     use crate::app::uninstall::scratch_harness::ScratchFolder;
+    use crate::platform::program_command;
     use std::path::Path;
 
     #[test]
@@ -238,6 +245,24 @@ mod tests {
         std::fs::write(resolved.join("install.ini"), record).expect("record");
         assert!(trusted_record_against(&written, Some(&written)).is_some(), "found through the link");
         assert!(trusted_record_against(&resolved, Some(&written)).is_some(), "and where it really is");
+    }
+
+    #[test]
+    fn only_an_entry_turned_on_that_starts_another_copy_is_pointed_here() {
+        let scratch = ScratchFolder::new("facts_run_other");
+        let folder = scratch.path.join("Hexway");
+        let program = folder.join("hexway.exe");
+        let setting = SetupPlaces { default_folder: folder.clone(), places: FolderPlaces::default() };
+        let payload = PayloadProgram { name: "hexway.exe", bytes: b"", sha256: "", version: "1.0.0" };
+        let run_other = |run: String, run_turned_off: bool| {
+            let found = SignInReadings { run: Some(run), run_turned_off, ..SignInReadings::default() };
+            gather(&payload, folder.clone(), &setting, &found).shown.run_other
+        };
+        assert!(!run_other(run_command(&program), false), "on and starting this program: not pointed again");
+        assert!(!run_other(program_command(&program), false), "the same without the sign-in argument");
+        let other = r#""D:\Old\Hexway\hexway.exe""#.to_owned();
+        assert!(run_other(other.clone(), false), "another copy's: pointed here");
+        assert!(!run_other(other, true), "turned off: left as it is");
     }
 
     #[test]

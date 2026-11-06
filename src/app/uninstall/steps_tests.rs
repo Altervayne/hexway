@@ -212,6 +212,15 @@ fn a_sign_in_start_naming_another_program_is_left_and_said() {
 }
 
 #[test]
+fn a_sign_in_task_that_cannot_be_checked_is_said_and_the_uninstall_goes_on() {
+    let unchecked = SignInStart::Unchecked { reason: "refused".to_owned(), other: None };
+    let mut hands = Recorder { sign_in: unchecked, ..Recorder::default() };
+    let report = run_steps(&mut hands, UninstallChoice::KeepSettings);
+    assert_eq!((report.stopped, report.sign_in_unchecked.as_deref()), (None, Some("refused")));
+    assert_eq!(hands.steps, KEPT_ORDER, "every step still runs");
+}
+
+#[test]
 fn a_failure_stops_before_the_record_and_the_apps_entry_so_it_can_run_again() {
     for (failing, step) in [
         ("clear the takeover", UninstallStep::ClearTakeover),

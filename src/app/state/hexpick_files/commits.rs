@@ -13,7 +13,7 @@ use std::time::SystemTime;
 // -- Crate Imports --
 use super::SettingsFile;
 use super::side_commit::SidePart;
-use super::sides::{SIDES, settings_file_of};
+use super::sides::{SIDES, not_saved_words, settings_file_of, unreadable_words};
 use crate::app::session_end::SessionEndWork;
 use crate::app::settings_writer::{FLUSH_TIMEOUT, WriterCommand, flush_writer};
 use crate::app::state::AppState;
@@ -105,12 +105,14 @@ impl AppState {
             self.announce_in_settings(line, None);
         } else if let Some(failed) = part.copy_failed {
             eprintln!("hexway: {name} is not saved until the ruler's keys are copied into it; the change holds until Hexway ends");
+            // The copy reads Hexpick's file into Hexspan's: the line names
+            // the file that failed.
             let unreadable = matches!(failed, RulerCopy::Unreadable(_));
-            let words = if unreadable { copy::SCREEN_TOOLS_UNREADABLE } else { copy::SCREEN_TOOLS_NOT_SAVED };
+            let words = if unreadable { unreadable_words(SettingsFile::Hexpick) } else { not_saved_words(part.file) };
             self.announce_in_settings(Phrase::new(words), None);
         } else if let Some(refused) = part.not_saved {
             eprintln!("hexway: {name} is not saved ({refused}); the change holds until Hexway ends");
-            self.announce_in_settings(Phrase::new(copy::SCREEN_TOOLS_NOT_SAVED), None);
+            self.announce_in_settings(Phrase::new(not_saved_words(part.file)), None);
         }
     }
 

@@ -13,6 +13,8 @@ use super::{HexpickSide, SettingsFile};
 use crate::app::state::AppState;
 use crate::app::state::settings_window::SettingsApp;
 use crate::config::{HexpickSettings, RulerCopy, SIDE_FILES, SettingsPaths, SideFile, copy_ruler_once, side_settings_paths};
+use crate::locale::TextKey;
+use crate::ui::settings_copy as copy;
 
 /// Every side file the settings window edits, in the order of `SIDE_FILES`.
 pub(in crate::app::state) const SIDES: [SettingsFile; 2] = [SettingsFile::Hexpick, SettingsFile::Hexspan];
@@ -20,6 +22,33 @@ pub(in crate::app::state) const SIDES: [SettingsFile; 2] = [SettingsFile::Hexpic
 /// The settings window's name for the side `file`.
 pub(in crate::app::state) fn settings_file_of(file: SideFile) -> SettingsFile {
     SIDES.iter().zip(SIDE_FILES).find(|(_, side)| *side == file).map_or(SettingsFile::Hexpick, |(file, _)| *file)
+}
+
+/// What the status line says when a change to the side `file` could not be
+/// saved, naming its program.
+pub(in crate::app::state) fn not_saved_words(file: SettingsFile) -> TextKey {
+    match file {
+        SettingsFile::Hexspan => copy::HEXSPAN_NOT_SAVED,
+        SettingsFile::Hexway | SettingsFile::Hexpick => copy::SCREEN_TOOLS_NOT_SAVED,
+    }
+}
+
+/// What the status line says when another program kept the side `file`
+/// busy, naming its program.
+pub(in crate::app::state) fn in_use_words(file: SettingsFile) -> TextKey {
+    match file {
+        SettingsFile::Hexspan => copy::HEXSPAN_IN_USE,
+        SettingsFile::Hexway | SettingsFile::Hexpick => copy::SCREEN_TOOLS_IN_USE,
+    }
+}
+
+/// What the status line says when the side `file` on disk cannot be read,
+/// naming its program.
+pub(in crate::app::state) fn unreadable_words(file: SettingsFile) -> TextKey {
+    match file {
+        SettingsFile::Hexspan => copy::HEXSPAN_UNREADABLE,
+        SettingsFile::Hexway | SettingsFile::Hexpick => copy::SCREEN_TOOLS_UNREADABLE,
+    }
 }
 
 impl SettingsApp {
@@ -81,14 +110,27 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{SIDES, settings_file_of};
+    use super::{SIDES, in_use_words, not_saved_words, settings_file_of, unreadable_words};
     use crate::app::state::hexpick_files::SettingsFile;
     use crate::config::{HEXPICK_FILE, HEXSPAN_FILE, SIDE_FILES};
+    use crate::locale::Catalog;
 
     #[test]
     fn each_side_file_has_its_own_name_in_the_settings_window() {
         assert_eq!(SIDES.len(), SIDE_FILES.len(), "one side per file");
         assert_eq!(settings_file_of(HEXPICK_FILE), SettingsFile::Hexpick);
         assert_eq!(settings_file_of(HEXSPAN_FILE), SettingsFile::Hexspan);
+    }
+
+    #[test]
+    fn a_side_file_that_fails_is_named_on_the_status_line() {
+        let english = Catalog::english();
+        for (file, program, other) in [(SettingsFile::Hexpick, "Hexpick", "Hexspan"), (SettingsFile::Hexspan, "Hexspan", "Hexpick")] {
+            for words in [english.text(not_saved_words(file)), english.text(unreadable_words(file))] {
+                assert!(words.starts_with(&format!("{program}'s settings")) && !words.contains(other), "{words}");
+            }
+            let in_use = english.text(in_use_words(file));
+            assert!(in_use.contains(&format!("{program}'s settings")) && !in_use.contains(other), "{in_use}");
+        }
     }
 }

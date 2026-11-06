@@ -28,6 +28,11 @@ use super::target::Target;
 use crate::ui::controls::TextEdit;
 
 impl SettingsView {
+    /// The page in view.
+    pub fn page_shown(&self) -> Page {
+        self.page
+    }
+
     /// Show `page`, from its top, the focus on its rail item: a step.
     pub fn go_to(&mut self, page: Page) {
         let _ = self.navigate(page, Some(Target::Nav(page)));

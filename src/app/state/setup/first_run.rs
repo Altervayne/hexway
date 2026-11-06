@@ -2,9 +2,9 @@
 //! opens its settings on Get started, writing nothing. The person's first
 //! change writes the file as any change does; Done, or closing the window,
 //! ends the first run and writes the fresh file when there still is none.
-//! Start with Windows lives in the registry, read fresh and written only by
-//! its switch. The takeover's facts are read before Get started opens, so the
-//! Windows taskbar page it leads to knows at once whether the taskbar can be
+//! Start with Windows is the switch's own (`sign_in_switch.rs`). The
+//! takeover's facts are read before Get started opens, so the Windows
+//! taskbar page it leads to knows at once whether the taskbar can be
 //! replaced on this PC.
 
 // -- Crate Imports --
@@ -12,7 +12,6 @@ use super::super::AppState;
 use super::super::settings_lifecycle::SettingsOpening;
 use crate::config::{Committed, Edit, LanguageSetting, SettingsSession, StoreSource, empty_start_page};
 use crate::locale::Catalog;
-use crate::platform::{SIGN_IN_RUN, hexway_command, read_run_value, starts_this_hexway, write_run_value};
 use crate::ui::Page;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
@@ -127,28 +126,6 @@ impl AppState {
         let label = Phrase::new(copy::STEP_START_EMPTY);
         self.commit_settings_change(label, vec![operation], None, None);
         self.refresh_start_layout(Default::default());
-    }
-
-    /// Whether this Hexway starts with Windows: the `Run` value names this
-    /// very program, not another copy. `None` when the registry says nothing
-    /// readable.
-    pub(in crate::app::state) fn starts_with_windows(&self) -> Option<bool> {
-        read_run_value(SIGN_IN_RUN)
-            .ok()
-            .map(|value| value.is_some_and(|command| starts_this_hexway(&command)))
-    }
-
-    /// Turn Start with Windows on or off.
-    pub(in crate::app::state) fn set_start_with_windows(&mut self, on: bool) {
-        let command = if on { hexway_command() } else { None };
-        if on && command.is_none() {
-            eprintln!("hexway: Hexway's own path is unknown, so it cannot start with Windows");
-            return;
-        }
-        if let Err(error) = write_run_value(SIGN_IN_RUN, command.as_deref()) {
-            eprintln!("hexway: Start with Windows was not changed: {error}");
-        }
-        self.refresh_settings_window();
     }
 }
 

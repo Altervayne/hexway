@@ -77,7 +77,8 @@ impl SetupDriver {
         let Some(payload) = self.payload else {
             return Reply::Nothing;
         };
-        self.facts = gather(payload, folder, &self.setting());
+        let sign_in = self.facts.sign_in.clone();
+        self.facts = gather(payload, folder, &self.setting(), &sign_in);
         self.show(InstallerPage::First)
     }
 }

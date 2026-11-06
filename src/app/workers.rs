@@ -17,7 +17,7 @@ use super::request_worker::STOP_DEADLINE;
 use super::settings_writer::SettingsWriter;
 use super::state::{
     AgendaWorker, AppsWorker, Arranger, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
-    NetworkWorker, SetupIoWorker, SoundWorker, WindowFactsWorker,
+    NetworkWorker, SetupIoWorker, SignInWorker, SoundWorker, WindowFactsWorker,
 };
 use crate::platform::FolderWatcher;
 
@@ -126,6 +126,8 @@ pub struct WorkerSupervisor {
     pub arranger: Option<Arranger>,
     /// A setup file being written or read, while the job runs.
     pub setup_io: Option<SetupIoWorker>,
+    /// Start with Windows read or changed for Settings, while a job runs.
+    pub sign_in: Option<SignInWorker>,
     /// The calendar files' reader, from the first time the agenda is wanted.
     pub agenda: Option<AgendaWorker>,
     /// The calendar files' folders, watched while a bar names the next event.
@@ -152,6 +154,7 @@ impl WorkerSupervisor {
             jump_lists: None,
             arranger: None,
             setup_io: None,
+            sign_in: None,
             agenda: None,
             agenda_watch: Vec::new(),
             sound: None,
@@ -190,6 +193,9 @@ impl Drop for WorkerSupervisor {
         if let Some(setup_io) = &self.setup_io {
             setup_io.worker.signal_stop();
         }
+        if let Some(sign_in) = &self.sign_in {
+            sign_in.worker.signal_stop();
+        }
         if let Some(agenda) = &self.agenda {
             agenda.worker.signal_stop();
         }
@@ -225,6 +231,9 @@ impl Drop for WorkerSupervisor {
         }
         if let Some(setup_io) = &mut self.setup_io {
             setup_io.worker.finish_by(deadline);
+        }
+        if let Some(sign_in) = &mut self.sign_in {
+            sign_in.worker.finish_by(deadline);
         }
         if let Some(agenda) = &mut self.agenda {
             agenda.worker.finish_by(deadline);
