@@ -16,11 +16,12 @@ use std::time::{Duration, Instant};
 use super::super::AppState;
 use super::super::timers::GRAB_DEADLINE_TIMER;
 use super::active_tool::{ActiveTool, ToolKind};
-use super::capture::{CaptureWorker, GRAB_DEADLINE, GrabRequest, GrabTicket};
+use super::capture::{CaptureOutcome, CaptureWorker, GRAB_DEADLINE, GrabRequest, GrabTicket};
 use super::cues::Cues;
 use super::overlay::OverlayInstance;
 use super::pick_input::KeptPick;
 use super::before_grab::{OverFullscreen, over_fullscreen};
+use super::snap_boxes::SnapBoxes;
 use super::snap_cut::hit_windows_now;
 use super::snap_delay::Reopen;
 use super::snap_start::SnapStart;
@@ -70,6 +71,8 @@ pub(super) struct Session {
     /// Every screen's frame, kept for the tool and to upload again on a new
     /// render device.
     pub(super) frames: FrameSet<ImagePixels>,
+    /// Hexsnap's visual boxes of those frames, replaced with them.
+    pub(super) boxes: SnapBoxes,
     /// One per frame, in the same order.
     pub(super) overlays: Vec<OverlayInstance>,
     pub(super) return_to: Option<ForeignWindow>,
@@ -196,13 +199,20 @@ impl AppState {
     pub(in crate::app::state) fn drain_screen_grabs(&mut self) {
         let answered = self.screen_tool.capture.as_ref().map(CaptureWorker::answered).unwrap_or_default();
         for outcome in answered {
+            let outcome = match outcome {
+                CaptureOutcome::Grabbed(grabbed) => grabbed,
+                CaptureOutcome::Boxes { serial, indexes } => {
+                    self.take_boxes(serial, indexes);
+                    continue;
+                }
+            };
             let now = Instant::now();
             if let Some(waiting) = self.screen_tool.waiting.take_if(|waiting| waiting.ticket.takes(outcome.serial, now)) {
                 self.host.handle().stop_timer(GRAB_DEADLINE_TIMER);
                 self.open_session(waiting, outcome.frames);
             } else if self.screen_tool.refreezing.is_some_and(|ticket| ticket.takes(outcome.serial, now)) {
                 self.screen_tool.refreezing = None;
-                self.replace_frames(outcome.frames);
+                self.replace_frames(outcome.serial, outcome.frames);
             }
         }
         self.on_grab_deadline();
@@ -218,13 +228,15 @@ impl AppState {
     /// the holds are let go. The last pick is said on the run chip, even when
     /// a change of screens ended the session, since it was copied; a change
     /// of screens with no pick says nothing was copied. A history save
-    /// refused meanwhile is said last. UI Automation's answers still to come
-    /// are dropped, and text read while a delay held the chip shows.
+    /// refused meanwhile is said last. UI Automation's answers and visual
+    /// boxes still to come are dropped, and text read while a delay held the
+    /// chip shows.
     pub(in crate::app::state) fn end_screen_tool(&mut self, reason: CloseReason) {
         let Some(mut session) = self.screen_tool.session.take() else {
             return;
         };
         self.screen_tool.refreezing = None;
+        self.screen_tool.capture.iter().for_each(CaptureWorker::drop_boxes);
         self.screen_tool.snap_elements.let_go();
         if reason != CloseReason::FocusLost {
             session.return_to.into_iter().for_each(return_focus);

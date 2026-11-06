@@ -3,7 +3,8 @@
 //! pointer shows last and takes the keyboard; when Windows refuses it the
 //! foreground, Esc is taken as a hotkey for the session. A frame that could
 //! not be grabbed, whole, or an overlay that could not be made, gives the
-//! whole trigger up with the focus back.
+//! whole trigger up with the focus back. Once they show, Hexsnap asks for
+//! the frames' visual boxes, so the overlay never waits on them.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -11,6 +12,7 @@ use super::active_tool::{ActiveTool, ToolKind};
 use super::cues::Cues;
 use super::overlay::OverlayInstance;
 use super::session_host::{Session, Waiting};
+use super::snap_boxes::SnapBoxes;
 use crate::platform::{EscapeHotkey, GrabFailure, ImagePixels, cursor_position};
 use crate::screen_tools::{
     Frame, FrameSet, Loupe, PickTool, PreRecord, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool, VirtualPoint,
@@ -100,6 +102,7 @@ impl AppState {
             loupe: Loupe::new(loupe_on, picker.zoom),
             pointer: None,
             frames,
+            boxes: SnapBoxes::awaiting(serial),
             overlays,
             return_to,
             escape: None,
@@ -120,6 +123,7 @@ impl AppState {
             self.draw_overlay(index);
         }
         self.show_overlays();
+        self.request_boxes();
     }
 
     /// Show every overlay, the one the bar is on last and activated.

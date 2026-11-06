@@ -160,7 +160,7 @@ mod tests {
     /// A video tool holding an area drawn from (100, 100) to (300, 200) on a
     /// 600 x 500 screen.
     fn holding(frames: &FrameSet<Vec<u8>>) -> SnapTool {
-        let desk = Desk { frames, windows: &[] };
+        let desk = Desk { frames, windows: &[], boxes: &[] };
         let offer = SnapOffer { screens: 1, text: true, video: true };
         let mut tool = SnapTool::new(SnapKind::Video, SnapMode::Region, offer, 0);
         let (from, to) = (point(100, 100), point(300, 200));
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn a_handle_drags_its_corner_and_the_inside_moves_the_area_on_its_screen() {
         let frames = screen();
-        let desk = Desk { frames: &frames, windows: &[] };
+        let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
         let mut tool = holding(&frames);
         let drag = |tool: &mut SnapTool, from, to| {
             let started = tool.on_intent(Intent::DragStarted { from, to }, Held::default(), desk);
@@ -205,7 +205,7 @@ mod tests {
     #[test]
     fn the_arrows_move_a_held_area_and_stop_at_its_screen_s_edge() {
         let frames = screen();
-        let desk = Desk { frames: &frames, windows: &[] };
+        let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
         let mut tool = holding(&frames);
         assert!(tool.nudge_held((10, 1), desk));
         assert_eq!(tool.held_area(), Some(area(110, 101, 310, 201)));
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn a_press_outside_lets_the_hold_go_and_starts_over() {
         let frames = screen();
-        let desk = Desk { frames: &frames, windows: &[] };
+        let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
         let mut tool = holding(&frames);
         let (from, to) = (point(400, 300), point(500, 400));
         tool.on_intent(Intent::DragStarted { from, to }, Held::default(), desk);
@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn esc_lets_a_held_area_go_and_enter_records_it() {
         let frames = screen();
-        let desk = Desk { frames: &frames, windows: &[] };
+        let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
         let mut tool = holding(&frames);
         assert_eq!(tool.take_shown(), SnapAction::Record(area(100, 100, 300, 200)));
         assert!(tool.cancel(desk), "Esc lets go first");

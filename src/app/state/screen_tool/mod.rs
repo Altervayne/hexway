@@ -37,6 +37,7 @@ mod pick_input;
 mod recording;
 mod refreeze;
 mod session_host;
+mod snap_boxes;
 mod snap_capture;
 mod snap_chip;
 mod snap_chip_place;

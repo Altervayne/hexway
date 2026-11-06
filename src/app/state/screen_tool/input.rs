@@ -172,7 +172,8 @@ impl AppState {
                 PickAction::Picked { colour, at, close } => Followed::Picked { colour, at, close },
             },
             ActiveTool::Snap(tool) => {
-                let (held, desk) = (Held { control: keys.control, space: space_held() }, Desk { frames: &session.frames, windows: &session.windows });
+                let desk = Desk { frames: &session.frames, windows: &session.windows, boxes: session.boxes.indexes() };
+                let held = Held { control: keys.control, space: space_held() };
                 match tool.on_intent(intent, held, desk) {
                     SnapAction::Nothing => Followed::Nothing,
                     action => Followed::Snap(action),

@@ -3,8 +3,9 @@
 //! in a `stroke_strong` outline; premium rounds it and adds a thin lower
 //! edge, console chamfers it and stays flat. A chip is 16 DIP tall in a list
 //! and 18 on a bar, never under 20 wide; one for a key that does not work now
-//! has no fill and the faint ink. A chord is its chips joined by a plus, and
-//! a mouse gesture is a chip with the mouse's picture before its word.
+//! has no fill and the faint ink. A chord is its chips joined by a plus,
+//! keys that each do the same are joined by a slash, and a mouse gesture is
+//! a chip with the mouse's picture before its word.
 
 // -- Crate Imports --
 use super::mouse_chip::{MOUSE_ROOM, SIDE, draw_mouse};
@@ -20,7 +21,23 @@ const PADDING_X: f32 = 4.0;
 const MINIMUM_WIDTH: f32 = 20.0;
 /// The room each side of the plus between two chips of a chord.
 const JOIN_ROOM: f32 = 4.0;
-const JOIN: &str = "+";
+
+/// What stands between two chips: a plus for keys held together, a slash
+/// for keys either of which does the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ui) enum Join {
+    Together,
+    Either,
+}
+
+impl Join {
+    fn text(self) -> &'static str {
+        match self {
+            Join::Together => "+",
+            Join::Either => "/",
+        }
+    }
+}
 
 /// How a chip looks: its height, and whether its key does not work now.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -51,9 +68,14 @@ fn chip_width(part: &KeyPart, text_width: f32) -> f32 {
 
 /// The width of the chord of `parts`: its chips and the pluses between.
 pub(in crate::ui) fn chord_width(parts: &[KeyPart], measure: &dyn Fn(&str, TextStyle) -> f32) -> f32 {
+    joined_width(parts, Join::Together, measure)
+}
+
+/// The width of `parts` as chips with `join` between them.
+pub(in crate::ui) fn joined_width(parts: &[KeyPart], join: Join, measure: &dyn Fn(&str, TextStyle) -> f32) -> f32 {
     let chips: f32 = parts.iter().map(|part| chip_width(part, measure(&part.text, TextStyle::Label))).sum();
     let joins = parts.len().saturating_sub(1) as f32;
-    chips + joins * (JOIN_ROOM * 2.0 + measure(JOIN, TextStyle::Label).ceil())
+    chips + joins * (JOIN_ROOM * 2.0 + measure(join.text(), TextStyle::Label).ceil())
 }
 
 /// Draw a keycap reading `text`, vertically centred on `center_y`, starting at
@@ -81,7 +103,19 @@ pub(in crate::ui) fn chip_chord(
     (left, center_y): (f32, f32),
     look: ChipLook,
 ) -> Result<f32, RenderError> {
-    let plus = context.measure_text(JOIN, TextStyle::Label).width.ceil();
+    chip_joined(context, (palette, style), (parts, Join::Together), (left, center_y), look)
+}
+
+/// Draw `parts` as chips with `join` between them, from `left`, vertically
+/// centred on `center_y`. Returns where it ends.
+pub(in crate::ui) fn chip_joined(
+    context: &mut RenderContext<'_>,
+    (palette, style): (&Palette, BarStyle),
+    (parts, join): (&[KeyPart], Join),
+    (left, center_y): (f32, f32),
+    look: ChipLook,
+) -> Result<f32, RenderError> {
+    let plus = context.measure_text(join.text(), TextStyle::Label).width.ceil();
     let ink = palette.text_tertiary;
     let mut right = left;
     for (index, part) in parts.iter().enumerate() {
@@ -92,7 +126,7 @@ pub(in crate::ui) fn chip_chord(
                 right: right + JOIN_ROOM + plus,
                 bottom: center_y + look.height / 2.0,
             };
-            context.draw_text(JOIN, TextStyle::Label, room, ink, TextAlignment::Center)?;
+            context.draw_text(join.text(), TextStyle::Label, room, ink, TextAlignment::Center)?;
             right = room.right + JOIN_ROOM;
         }
         let width = chip_width(part, context.measure_text(&part.text, TextStyle::Label).width);

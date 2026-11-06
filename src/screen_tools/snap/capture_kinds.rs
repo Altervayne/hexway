@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::super::session::frame_set::{FrameSet, VirtualRect};
+use super::box_index::BoxIndex;
 use super::window_hits::HitWindow;
 
 /// Whether a capture is a still or a recording.
@@ -76,11 +77,13 @@ pub struct Held {
     pub space: bool,
 }
 
-/// What the tool reads: the frozen frames and the windows at the freeze,
-/// top first.
+/// What the tool reads: the frozen frames, the windows at the freeze, top
+/// first, and the visual boxes of each frame, in the frames' order: none
+/// until they are read, after the overlay shows.
 pub struct Desk<'a, Pixels> {
     pub frames: &'a FrameSet<Pixels>,
     pub windows: &'a [HitWindow],
+    pub boxes: &'a [BoxIndex],
 }
 
 impl<Pixels> Clone for Desk<'_, Pixels> {

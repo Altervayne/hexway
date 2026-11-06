@@ -44,7 +44,7 @@ impl AppState {
         let ActiveTool::Snap(tool) = &mut session.tool else {
             return None;
         };
-        let desk = Desk { frames: &session.frames, windows: &session.windows };
+        let desk = Desk { frames: &session.frames, windows: &session.windows, boxes: session.boxes.indexes() };
         Some(body(tool, desk, &mut session.loupe))
     }
 
@@ -90,7 +90,7 @@ impl AppState {
                     SnapKey::PreviousMode => tool.cycle_mode(false, desk),
                     SnapKey::Mode(place) => tool.mode_at(usize::from(place), desk),
                     SnapKey::Kind => tool.flip_kind(desk),
-                    SnapKey::Level { inward } => tool.step(inward),
+                    SnapKey::Level { inward } => tool.step(inward, desk),
                     SnapKey::Anchor => tool.anchor_here(),
                     SnapKey::Loupe => {
                         loupe.toggle();
@@ -107,7 +107,7 @@ impl AppState {
 
     /// The wheel on an overlay, `inward` as `wheel_steps_in` reads it.
     pub(super) fn step_snap_level(&mut self, inward: bool) {
-        if self.with_snap(|tool, _, _| tool.step(inward)) == Some(true) {
+        if self.with_snap(|tool, desk, _| tool.step(inward, desk)) == Some(true) {
             self.invalidate_overlays();
         }
     }

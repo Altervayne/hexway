@@ -3,22 +3,27 @@
 //! mode; for Hexsnap, where its overlay stands) lists, its first chord, and
 //! its words in the language shown. Esc leads, then the tool's main gesture,
 //! then the other keys in table order, then the secondary gestures.
-//! Hexsnap's list keeps its own order after Esc, its main gesture next,
-//! shows every chord of a key (Page Up and Page Down together), says that
-//! snapping is off while Ctrl is held, and that Enter records a held area.
+//! Hexsnap's list keeps its own order after Esc, shows every chord of a key,
+//! says that snapping is off while Ctrl is held, and that Enter records a
+//! held area. Its levels show as two items, Larger and Smaller, each a Page
+//! key or the wheel turned its way.
 
 // -- Crate Imports --
 use super::hint_list::HintItem;
 use crate::locale::{Catalog, TextKey};
 use crate::screen_tools::{Mode, SnapStage};
-use crate::shortcuts::{Hint, POINTER_KEYS, Scope, TOOL_KEYS, ToolScope};
+use crate::shortcuts::{Combo, Hint, POINTER_KEYS, Scope, TOOL_KEYS, ToolScope};
+use crate::ui::controls::Join;
 use crate::ui::copy::{
-    HINT_CANCEL, HINT_CAPTURE, HINT_CAPTURE_ALL_SCREENS, HINT_CAPTURE_SCREEN, HINT_CAPTURE_WINDOW, HINT_CHANGE_LEVEL,
-    HINT_COPY, HINT_DRAW_AREA, HINT_LOUPE, HINT_MEASURE, HINT_MEASURE_BOX, HINT_MODE, HINT_MORE, HINT_MOVE, HINT_MOVE_AREA,
-    HINT_MOVE_FAR, HINT_MOVE_FAR_SHORT, HINT_MOVE_SHORT, HINT_NEXT_MODE, HINT_PICK, HINT_PICK_MORE, HINT_RECORD, HINT_REFRESH,
-    HINT_SELECT_TEXT, HINT_SKIP_SNAP, HINT_SMALLER_LARGER, HINT_SNAP, HINT_SNAP_OFF, HINT_TAKE_CONTROL, HINT_TAKE_WINDOW,
-    KEY_SHIFT, KeyPart, combo_parts, layout_legend, pointer_part,
+    HINT_CANCEL, HINT_CAPTURE, HINT_CAPTURE_ALL_SCREENS, HINT_CAPTURE_SCREEN, HINT_CAPTURE_WINDOW, HINT_COPY, HINT_DRAW,
+    HINT_LARGER, HINT_LOUPE, HINT_MEASURE, HINT_MEASURE_BOX, HINT_MODE, HINT_MORE, HINT_MOVE, HINT_MOVE_AREA, HINT_MOVE_FAR,
+    HINT_MOVE_FAR_SHORT, HINT_MOVE_SHORT, HINT_NEXT_MODE, HINT_PICK, HINT_PICK_MORE, HINT_RECORD, HINT_REFRESH,
+    HINT_SELECT_TEXT, HINT_SKIP_SNAP, HINT_SMALLER, HINT_SNAP, HINT_SNAP_OFF, KEY_SHIFT, KeyPart, combo_parts,
+    layout_legend, pointer_part, wheel_part,
 };
+
+/// Hexsnap's levels: Page Up and Page Down, shown with the wheel.
+const LEVEL: &str = "snap.level";
 
 /// Which tool a list is for; Hexspan's list follows its mode, Hexsnap's
 /// where its overlay stands and whether Ctrl is held.
@@ -31,16 +36,15 @@ pub(in crate::ui) enum HintFor {
 
 /// Hexsnap's items in the order its list shows them, Esc first as in every
 /// tool's.
-const SNAP_ORDER: [&str; 16] = [
+const SNAP_ORDER: [&str; 15] = [
     "snap.cancel",
+    LEVEL,
     "snap.click_window",
     "snap.click_control",
     "snap.click_whole_window",
     "snap.click_screen",
     "snap.click_all_screens",
     "snap.drag_text",
-    "snap.wheel",
-    "snap.level",
     "snap.drag",
     "snap.skip_snap",
     "snap.anchor",
@@ -87,15 +91,13 @@ pub(super) fn words_of(id: &str) -> Option<(TextKey, Option<TextKey>)> {
         "pointer.click_pick" => (HINT_PICK, None),
         "pointer.shift_click" => (HINT_PICK_MORE, Some(HINT_MORE)),
         "pick.refresh" => (HINT_REFRESH, None),
-        "snap.click_window" => (HINT_TAKE_WINDOW, None),
-        "snap.click_control" => (HINT_TAKE_CONTROL, None),
+        "snap.click_window" | "snap.click_control" => (HINT_CAPTURE, None),
         "snap.click_whole_window" => (HINT_CAPTURE_WINDOW, None),
         "snap.click_screen" => (HINT_CAPTURE_SCREEN, None),
         "snap.click_all_screens" => (HINT_CAPTURE_ALL_SCREENS, None),
         "snap.drag_text" => (HINT_SELECT_TEXT, None),
-        "snap.wheel" => (HINT_SMALLER_LARGER, None),
-        "snap.level" => (HINT_CHANGE_LEVEL, None),
-        "snap.drag" => (HINT_DRAW_AREA, None),
+        LEVEL => (HINT_LARGER, None),
+        "snap.drag" => (HINT_DRAW, None),
         "snap.skip_snap" => (HINT_SKIP_SNAP, None),
         "snap.anchor" => (HINT_MOVE_AREA, None),
         "snap.capture" => (HINT_CAPTURE, None),
@@ -114,7 +116,8 @@ pub(in crate::ui) fn hint_items(tool: HintFor, catalog: &Catalog) -> Vec<HintIte
             (false, true) => HINT_RECORD,
             (false, false) => label,
         };
-        Some(HintItem { parts, label: catalog.text(label), short: short.map(|short| catalog.text(short)), priority })
+        let short = short.map(|short| catalog.text(short));
+        Some(HintItem { parts, label: catalog.text(label), short, priority, join: Join::Together })
     };
     let snap = matches!(tool, HintFor::Snap { .. });
     let mut ranked: Vec<(usize, HintItem<'_>)> = Vec::new();
@@ -122,6 +125,13 @@ pub(in crate::ui) fn hint_items(tool: HintFor, catalog: &Catalog) -> Vec<HintIte
         let (Scope::Tool(scope), Some(hint), Some(combo)) = (def.scope, def.hint, def.keys.first()) else {
             continue;
         };
+        if snap && def.id == LEVEL {
+            if tool.lists(scope, &hint) {
+                let at = rank(snap, def.id, hint.priority, (0, 20));
+                ranked.extend(level_items(def.keys, tool.priority(&hint), catalog).into_iter().map(|item| (at, item)));
+            }
+            continue;
+        }
         let combos = if snap { def.keys } else { std::slice::from_ref(combo) };
         let parts = combos.iter().flat_map(|combo| combo_parts(combo, catalog, &layout_legend)).collect();
         if let (true, Some(item)) = (tool.lists(scope, &hint), item(def.id, parts, tool.priority(&hint))) {
@@ -140,6 +150,18 @@ pub(in crate::ui) fn hint_items(tool: HintFor, catalog: &Catalog) -> Vec<HintIte
     }
     ranked.sort_by_key(|(rank, _)| *rank);
     ranked.into_iter().map(|(_, item)| item).collect()
+}
+
+/// Hexsnap's levels as two items: Larger, the first key with the wheel
+/// turned away, and Smaller, the second with it turned toward the person,
+/// which a narrow list drops first.
+fn level_items<'a>(keys: &[Combo], priority: u8, catalog: &'a Catalog) -> Vec<HintItem<'a>> {
+    let ways = [(HINT_LARGER, true), (HINT_SMALLER, false)];
+    let item = |(place, (combo, (label, away))): (usize, (&Combo, (TextKey, bool)))| {
+        let parts: Vec<KeyPart> = [wheel_part(away, catalog)].into_iter().chain(combo_parts(combo, catalog, &layout_legend)).collect();
+        HintItem { parts, label: catalog.text(label), short: None, priority: priority + place as u8, join: Join::Either }
+    };
+    keys.iter().zip(ways).enumerate().map(item).collect()
 }
 
 /// Where an item sorts: Hexsnap's by its place in its order; the others' by

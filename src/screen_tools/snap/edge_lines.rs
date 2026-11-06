@@ -85,11 +85,13 @@ impl EdgeLines {
     }
 
     /// How many segments there are.
+    #[cfg(test)]
     pub fn count(&self) -> usize {
         self.segments.len()
     }
 
     /// The bytes held, for the index's footprint.
+    #[cfg(test)]
     pub fn held_bytes(&self) -> usize {
         let words = self.line_starts.capacity() + self.band_starts.capacity() + self.band_members.capacity();
         self.segments.capacity() * size_of::<Segment>() + words * size_of::<u32>()

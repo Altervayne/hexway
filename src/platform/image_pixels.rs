@@ -2,7 +2,11 @@
 //! bytes a pixel, at an exact size. What the shell hands back is tested rather
 //! than trusted: a buffer with no alpha at all is opaque, a buffer with any
 //! colour above its alpha is straight alpha and is premultiplied, and anything
-//! else is already premultiplied.
+//! else is already premultiplied. The bytes never change once made, so a
+//! clone shares them: a worker reads a frozen screen without a copy of it.
+
+// -- Std Imports --
+use std::sync::Arc;
 
 // ################
 // # Image pixels #
@@ -13,7 +17,7 @@
 pub struct ImagePixels {
     width: u32,
     height: u32,
-    bytes: Vec<u8>,
+    bytes: Arc<Vec<u8>>,
 }
 
 impl ImagePixels {
@@ -21,10 +25,10 @@ impl ImagePixels {
     /// four bytes for every pixel.
     pub fn new(width: u32, height: u32, bytes: Vec<u8>) -> Option<ImagePixels> {
         let expected = width as usize * height as usize * 4;
-        (bytes.len() == expected && width > 0 && height > 0).then_some(ImagePixels {
+        (bytes.len() == expected && width > 0 && height > 0).then(|| ImagePixels {
             width,
             height,
-            bytes,
+            bytes: Arc::new(bytes),
         })
     }
 

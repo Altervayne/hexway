@@ -1,23 +1,24 @@
 //! Hexsnap's tool over one session: the kind (photo or video) and the mode,
-//! what is lit or drawn, and what a gesture takes. Region aims through smart
-//! selection's levels, every capture starting at the window; a click takes
-//! what is lit, a drag draws an area whose sides snap (Ctrl held keeps them
-//! where the hand puts them, and Space held moves the whole area), and a
-//! photo is taken on release. A corner dropped by Space is drawn from
-//! exactly, for the arrows to finish (`snap_keys`). Window, Screen and All
-//! screens light one window, one screen or every screen. A photo of Text
-//! hands its area to recognition; a video holds its area, which its handles
-//! and the arrows change (`held_area`) until Record takes it with the
-//! pre-record bar's choices (`pre_record`).
+//! what is lit or drawn, and what a gesture takes. Region lights the
+//! innermost of smart selection's levels and steps out from it
+//! (`box_steps`); a click takes what is lit, a drag draws an area whose
+//! sides snap (Ctrl held keeps them where the hand puts them, and Space held
+//! moves the whole area), and a photo is taken on release. A corner dropped
+//! by Space is drawn from exactly, for the arrows to finish (`snap_keys`).
+//! Window, Screen and All screens light one window, one screen or every
+//! screen. A photo of Text hands its area to recognition; a video holds its
+//! area, which its handles and the arrows change (`held_area`) until Record
+//! takes it with the pre-record bar's choices (`pre_record`).
 
 // -- Crate Imports --
 use super::super::session::frame_set::{VirtualPoint, VirtualRect};
 use super::super::session::session_state::Intent;
 use super::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer, SnapStage};
+use super::box_steps::LitLevel;
 use super::held_area::Gripped;
 use super::pre_record::PreRecord;
-use super::selection::{Selection, Taken, drawn, is_empty, lit, rect_between, union, whole};
-use super::smart_area::{FoundElements, Levels, levels_at};
+use super::selection::{Selection, Taken, drawn, is_empty, rect_between, union, whole};
+use super::smart_area::{FoundElements, Levels};
 use super::window_hits::{intersection, window_at};
 use super::window_snap::{snap_area, snap_reach};
 
@@ -35,7 +36,8 @@ pub struct SnapTool {
     pub(super) kind: SnapKind,
     pub(super) mode: SnapMode,
     offer: SnapOffer,
-    pub(super) depth: usize,
+    /// Which of the levels is lit, and how it came to be.
+    pub(super) lit: LitLevel,
     pub(super) levels: Option<Levels>,
     pub(super) shown: Option<Selection>,
     pub(super) drag: Option<Drag>,
@@ -63,7 +65,7 @@ impl SnapTool {
             kind,
             mode,
             offer,
-            depth: 0,
+            lit: LitLevel::default(),
             levels: None,
             shown: None,
             drag: None,
@@ -144,7 +146,7 @@ impl SnapTool {
 
     /// Where the overlay stands, for its hint list.
     pub fn stage(&self) -> SnapStage {
-        let elements = self.levels.as_ref().is_some_and(|levels| levels.deepest() > 0);
+        let element = self.shown.as_ref().is_some_and(|shown| matches!(shown.taken, Taken::Element(_)));
         match self.mode {
             _ if self.held => SnapStage::Held,
             SnapMode::Text => SnapStage::TextMode,
@@ -153,8 +155,8 @@ impl SnapTool {
             SnapMode::Window => SnapStage::WindowMode,
             SnapMode::Screen => SnapStage::ScreenMode,
             SnapMode::AllScreens => SnapStage::AllScreensMode,
-            SnapMode::Region if elements && self.depth > 0 => SnapStage::AimElement,
-            SnapMode::Region if elements => SnapStage::AimWindow,
+            SnapMode::Region if self.can_step() && element => SnapStage::AimElement,
+            SnapMode::Region if self.can_step() => SnapStage::AimWindow,
             SnapMode::Region => SnapStage::AimQuiet,
         }
     }
@@ -174,7 +176,11 @@ impl SnapTool {
                 if self.held {
                     return SnapAction::Nothing;
                 }
-                self.aim(at, desk);
+                // A click where the pointer already is takes what is lit,
+                // as Enter does.
+                if Some(at) != self.pointer {
+                    self.aim(at, desk);
+                }
                 match self.mode {
                     SnapMode::Text if self.anchor.is_none() => SnapAction::Nothing,
                     _ => self.take_shown(),
@@ -230,7 +236,7 @@ impl SnapTool {
 
     /// The pointer is at `at`: what is lit follows it.
     pub(super) fn aim<Pixels: AsRef<[u8]>>(&mut self, at: VirtualPoint, desk: Desk<'_, Pixels>) -> SnapAction {
-        self.pointer = Some(at);
+        let still = self.pointer.replace(at) == Some(at);
         if self.held {
             return SnapAction::Nothing;
         }
@@ -239,15 +245,7 @@ impl SnapTool {
         }
         let frames = desk.frames.frames();
         let shown = match self.mode {
-            SnapMode::Region => {
-                let levels = levels_at(desk.frames, desk.windows, self.found.as_ref(), at);
-                if levels.as_ref().map(|levels| levels.outer) != self.levels.as_ref().map(|levels| levels.outer) {
-                    self.depth = 0;
-                }
-                self.levels = levels;
-                self.depth = self.depth.min(self.levels.as_ref().map_or(0, Levels::deepest));
-                self.levels.as_ref().map(|levels| lit(levels, self.depth))
-            }
+            SnapMode::Region => self.aim_region(at, desk, still),
             SnapMode::Window => window_at(desk.windows, at).map(|window| {
                 let place = desk.windows.iter().position(|candidate| std::ptr::eq(candidate, window)).unwrap_or(0);
                 whole(window.frame(), Taken::Window(place))

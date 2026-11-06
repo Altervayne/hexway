@@ -1,12 +1,13 @@
 //! What Hexsnap's keys and bar ask of its tool: Esc lets go of what the tool
-//! holds before the session hears it, Space drops a corner, Page Up and Page
-//! Down (and the wheel) step through the levels without wrapping, Tab and
-//! the digits change the mode, V flips the kind, and the Delay menu opens,
-//! closes and chooses. A new mode or kind starts afresh at the pointer.
+//! holds before the session hears it, Space drops a corner, Tab and the
+//! digits change the mode, V flips the kind, and the Delay menu opens,
+//! closes and chooses. A new mode or kind starts afresh at the pointer. Page
+//! Up and Page Down step through the levels (`box_steps`).
 
 // -- Crate Imports --
+use super::box_steps::LitLevel;
 use super::capture_kinds::{Desk, SnapAction, SnapKind, SnapMode};
-use super::selection::{drawn, lit, rect_between};
+use super::selection::{drawn, rect_between};
 use super::snap_tool::SnapTool;
 
 impl SnapTool {
@@ -37,23 +38,6 @@ impl SnapTool {
         };
         self.anchor = Some(at);
         self.shown = Some(drawn(rect_between(at, at), Vec::new()));
-        true
-    }
-
-    /// Page Down or the wheel toward the person steps in, Page Up or the
-    /// wheel away steps out, neither past an end. Returns whether it moved.
-    pub fn step(&mut self, inward: bool) -> bool {
-        let aiming = self.mode == SnapMode::Region && self.drag.is_none() && self.anchor.is_none() && !self.held;
-        let Some(levels) = self.levels.as_ref().filter(|_| aiming) else {
-            return false;
-        };
-        let depth = match inward {
-            true if self.depth < levels.deepest() => self.depth + 1,
-            false if self.depth > 0 => self.depth - 1,
-            _ => return false,
-        };
-        let shown = lit(levels, depth);
-        (self.depth, self.shown) = (depth, Some(shown));
         true
     }
 
@@ -119,8 +103,8 @@ impl SnapTool {
 
     /// Start afresh at the pointer: nothing dropped, held or lit.
     fn restart<Pixels: AsRef<[u8]>>(&mut self, desk: Desk<'_, Pixels>) {
-        (self.anchor, self.held, self.menu, self.depth, self.levels, self.shown) = (None, false, false, 0, None, None);
-        self.grip = None;
+        (self.anchor, self.held, self.menu, self.levels, self.shown) = (None, false, false, None, None);
+        (self.lit, self.grip) = (LitLevel::default(), None);
         if let Some(at) = self.pointer {
             self.aim(at, desk);
         }

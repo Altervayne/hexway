@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use crate::screen_tools::{
-    Desk, Frame, FrameSet, Held, HitWindow, Intent, Mode, Modifiers, PickAction, PickTool, SnapAction, SnapKind, SnapMode,
+    BoxIndex, Desk, Frame, FrameSet, Held, HitWindow, Intent, Mode, Modifiers, PickAction, PickTool, SnapAction, SnapKind, SnapMode,
     SnapOffer, SnapStage, SnapTool, SpanAction, SpanTool, Unit, VirtualPoint, VirtualRect,
 };
 use super::snap_input::wheel_steps_in;
@@ -80,7 +80,8 @@ fn a_click_in_hexpick_picks_and_closes_and_with_shift_it_picks_and_stays_open() 
 fn every_hexsnap_gesture_the_tables_list_does_what_its_hint_says() {
     let desk = desk();
     let windows = [HitWindow::new(1, VirtualRect { left: 10, top: 10, right: 90, bottom: 55 }, &[], true)];
-    let on = Desk { frames: &desk, windows: &windows };
+    let boxes: Vec<BoxIndex> = desk.frames().iter().map(BoxIndex::new).collect();
+    let on = Desk { frames: &desk, windows: &windows, boxes: &boxes };
     let photo = |mode| SnapTool::new(SnapKind::Photo, mode, SnapOffer { screens: 1, text: true, video: false }, 0);
     let click = |tool: &mut SnapTool, at| tool.on_intent(Intent::Click { at, shift: false }, Held::default(), on);
     let drag = |tool: &mut SnapTool| {
@@ -94,7 +95,7 @@ fn every_hexsnap_gesture_the_tables_list_does_what_its_hint_says() {
             "snap.click_control" => {
                 let mut tool = photo(SnapMode::Region);
                 tool.on_intent(Intent::Aim { at: point(30, 30) }, Held::default(), on);
-                tool.step(true) && matches!(click(&mut tool, point(30, 30)), SnapAction::Capture(Some(area)) if area.left == 20)
+                matches!(click(&mut tool, point(30, 30)), SnapAction::Capture(Some(area)) if area.left == 20)
             }
             "snap.click_whole_window" => click(&mut photo(SnapMode::Window), point(30, 30)) == SnapAction::Capture(Some(windows[0].frame())),
             "snap.click_screen" => matches!(click(&mut photo(SnapMode::Screen), point(30, 30)), SnapAction::Capture(Some(_))),
@@ -108,9 +109,10 @@ fn every_hexsnap_gesture_the_tables_list_does_what_its_hint_says() {
             "snap.wheel" => {
                 let mut tool = photo(SnapMode::Region);
                 tool.on_intent(Intent::Aim { at: point(30, 30) }, Held::default(), on);
-                let toward = tool.step(wheel_steps_in(-120)) && tool.stage() == SnapStage::AimElement;
-                let away = tool.step(wheel_steps_in(120)) && tool.stage() == SnapStage::AimWindow;
-                toward && away && !tool.step(wheel_steps_in(120))
+                let innermost = tool.stage() == SnapStage::AimElement;
+                let away = tool.step(wheel_steps_in(120), on) && tool.stage() == SnapStage::AimWindow;
+                let toward = tool.step(wheel_steps_in(-120), on) && tool.stage() == SnapStage::AimElement;
+                innermost && away && toward && !tool.step(wheel_steps_in(-120), on)
             }
             other => panic!("{other} has no check: add what it promises"),
         };

@@ -33,6 +33,9 @@ pub struct Selection {
     pub trace: Option<VirtualRect>,
     /// The sides of a drawn area that snapped.
     pub snapped: Vec<SnappedSide>,
+    /// A lit element whose plate stands under it: the strip above holds
+    /// ink, its own label as a rule.
+    pub label_above: bool,
 }
 
 /// What the levels light at `depth`.
@@ -43,17 +46,17 @@ pub(super) fn lit(levels: &Levels, depth: usize) -> Selection {
         (None, Outer::Window(place)) => Taken::Window(place),
         (None, Outer::Desktop(_)) => Taken::Desktop,
     };
-    Selection { area, taken, trace: element.map(|_| levels.outer_area), snapped: Vec::new() }
+    Selection { area, taken, trace: element.map(|_| levels.outer_area), snapped: Vec::new(), label_above: false }
 }
 
 /// A whole window or screen, lit.
 pub(super) fn whole(area: VirtualRect, taken: Taken) -> Selection {
-    Selection { area, taken, trace: None, snapped: Vec::new() }
+    Selection { area, taken, trace: None, snapped: Vec::new(), label_above: false }
 }
 
 /// An area drawn by hand, with the sides that snapped.
 pub(super) fn drawn(area: VirtualRect, snapped: Vec<SnappedSide>) -> Selection {
-    Selection { area, taken: Taken::Area, trace: None, snapped }
+    Selection { area, taken: Taken::Area, trace: None, snapped, label_above: false }
 }
 
 /// The area between two corners.

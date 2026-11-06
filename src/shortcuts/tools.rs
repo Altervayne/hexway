@@ -40,15 +40,16 @@ const EVERY_STAGE: &[SnapStage] = &[
 /// A dropped corner, and a video's held area: Enter takes it, the arrows
 /// move it.
 const ANCHORED_OR_HELD: &[SnapStage] = &[SnapStage::Anchored, SnapStage::Held];
-const AIM_WITH_ELEMENTS: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement];
+/// Region with a level to step to.
+const AIM_WITH_STEPS: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement];
 const AIM_AT_WINDOW: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimQuiet];
 const AIM: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement, SnapStage::AimQuiet];
-/// Ctrl's hint: dropped early while aiming, never while drawing, where it
+/// Ctrl's hint: dropped first while aiming, never while drawing, where it
 /// is what the drag is about.
 const SKIP_SNAP_HINT: Option<Hint> = Some(Hint {
     priority: 5,
     modes: &[],
-    stages: &[SnapStage::AimWindow, SnapStage::AimQuiet, SnapStage::Drawing],
+    stages: &[SnapStage::AimWindow, SnapStage::AimElement, SnapStage::AimQuiet, SnapStage::Drawing],
     kept: &[SnapStage::Drawing],
 });
 
@@ -75,7 +76,9 @@ pub(crate) const TOOL_KEYS: [ShortcutDef; 26] = [
     snap("snap.previous_mode", &[Combo::with(Mods::SHIFT, KeyRef::Tab)], None),
     snap("snap.mode", PLACES, None),
     snap("snap.kind", &[Combo::bare(KeyRef::Letter(b'V'))], None),
-    snap("snap.level", LEVEL, snap_hint(4, &[SnapStage::AimElement])),
+    // Shown as two items, each key with the wheel turned its way: Page Up
+    // steps out and Page Down in, the second dropped before the first.
+    snap("snap.level", LEVEL, snap_hint(3, AIM_WITH_STEPS)),
     snap("snap.skip_snap", &[Combo::bare(KeyRef::Control)], SKIP_SNAP_HINT),
     snap("snap.anchor", &[Combo::bare(KeyRef::Space)], snap_hint(6, &[SnapStage::Drawing])),
     snap("snap.loupe", &[Combo::bare(KeyRef::Letter(b'L'))], None),
@@ -118,7 +121,8 @@ pub(crate) const POINTER_KEYS: [PointerKey; 14] = [
     pointer("snap.click_screen", ToolScope::Snap, (Pointer::Click, false), snap_hint(0, &[SnapStage::ScreenMode])),
     pointer("snap.click_all_screens", ToolScope::Snap, (Pointer::Click, false), snap_hint(0, &[SnapStage::AllScreensMode])),
     pointer("snap.drag_text", ToolScope::Snap, (Pointer::Drag, false), snap_hint(0, &[SnapStage::TextMode])),
-    pointer("snap.wheel", ToolScope::Snap, (Pointer::Wheel, false), snap_hint(3, AIM_WITH_ELEMENTS)),
+    // Hinted with the Page keys it matches (`snap.level`).
+    pointer("snap.wheel", ToolScope::Snap, (Pointer::Wheel, false), None),
     pointer("snap.drag", ToolScope::Snap, (Pointer::Drag, false), snap_hint(0, AIM)),
 ];
 

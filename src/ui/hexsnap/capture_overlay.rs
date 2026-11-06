@@ -14,7 +14,7 @@
 // -- Crate Imports --
 use super::mode_bar::{BarWords, MODES_PART, bar_parts};
 use super::pre_record_bar::{COUNTDOWN_PART, HeldFacts, PreRecordWords, pre_record_parts};
-use super::snap_readout::{draw_snap_readout, readout_words};
+use super::snap_readout::{draw_snap_readout, plate_place, readout_words};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
@@ -170,8 +170,7 @@ impl<'a> CapturePainter<'a> {
             return Ok(());
         }
         let words = readout_words(shown, (self.screen.titles, tool.found()), self.screen.screens.len(), self.catalog);
-        let inside = matches!(shown.taken, Taken::Screen(_) | Taken::AllScreens);
-        draw_snap_readout(context, (palette, style), (words, framed, screen), inside)?;
+        draw_snap_readout(context, (palette, style), (words, framed, screen), plate_place(shown))?;
         Ok(())
     }
 

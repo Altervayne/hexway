@@ -16,7 +16,7 @@ use super::contrast_plate::draw_contrast_plate;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::controls::{ChipLook, chip_chord, chord_width};
+use crate::ui::controls::{ChipLook, Join, chip_joined, joined_width};
 use crate::ui::copy::KeyPart;
 
 /// The plate's height, its padding, and its gap under the bar.
@@ -49,6 +49,9 @@ pub(in crate::ui) struct HintItem<'a> {
     /// The words a narrow list uses before it drops the item.
     pub(in crate::ui) short: Option<&'a str>,
     pub(in crate::ui) priority: u8,
+    /// What stands between the chips: a plus for a chord, a slash for keys
+    /// either of which does it.
+    pub(in crate::ui) join: Join,
 }
 
 /// What a bar says under itself.
@@ -170,7 +173,7 @@ pub(in crate::ui) fn draw_note(
 
 /// An item's sizes in `measure`'s DIPs.
 pub(super) fn item_size(measure: &dyn Fn(&str, TextStyle) -> f32, item: &HintItem<'_>) -> ItemSize {
-    let chord = chord_width(&item.parts, measure);
+    let chord = joined_width(&item.parts, item.join, measure);
     let with = |words: &str| chord + LABEL_GAP + measure(words, TextStyle::Caption).ceil();
     ItemSize { full: with(item.label), short: item.short.map(with), priority: item.priority }
 }
@@ -237,7 +240,8 @@ pub(super) fn draw_hint(
             };
             for (place, shown) in laid.shown.iter().enumerate() {
                 let item = &items[shown.index];
-                let ended = chip_chord(context, (palette, style), &item.parts, (shown.left, middle), ChipLook::BAR)?;
+                let chips = (&item.parts[..], item.join);
+                let ended = chip_joined(context, (palette, style), chips, (shown.left, middle), ChipLook::BAR)?;
                 let words = if shown.short { item.short.unwrap_or(item.label) } else { item.label };
                 let bounds = LogicalRect { left: ended + LABEL_GAP, top: rect.top, right: shown.right + 1.0, bottom: rect.bottom };
                 context.draw_text(words, TextStyle::Caption, bounds, palette.text_secondary, TextAlignment::Leading)?;

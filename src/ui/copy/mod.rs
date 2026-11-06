@@ -43,7 +43,7 @@ pub use console_case::{console_upper, upper_letter};
 pub use fit::fit_value;
 pub use key_names::{
     KEY_ALT, KEY_CTRL, KEY_ENTER, KEY_ESCAPE, KEY_SHIFT, KEY_SPACE, KEY_UP_DOWN, KEY_WIN,
-    KeyPart, chord_keys, combo_parts, install_legend, key_text, layout_legend, pointer_part,
+    KeyPart, chord_keys, combo_parts, install_legend, key_text, layout_legend, pointer_part, wheel_part,
 };
 pub use menu_names::{
     ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,

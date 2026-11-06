@@ -31,7 +31,7 @@ const CORNER: u32 = 8;
 const SMALLEST_BOX: u32 = 16;
 
 /// How close, in DIPs, two boxes' sides lie when they are one box.
-const SAME_BOX: u32 = 3;
+pub(super) const SAME_BOX: u32 = 3;
 
 /// The least percent of its span a side covers.
 const LEAST_COVER: u8 = 90;
@@ -45,8 +45,7 @@ const PLAUSIBLE_ASPECT: i32 = 20;
 /// The best boxes ranked first; the rest are ranked only when these run out.
 const FIRST_LOOK: usize = 64;
 
-/// The smallest box the hover lights, in DIPs. A smaller box is still a
-/// level to step to.
+/// The smallest box smart selection lights or steps to, in DIPs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SizeFloor {
     pub width: u32,
@@ -56,6 +55,13 @@ pub struct SizeFloor {
 impl Default for SizeFloor {
     fn default() -> SizeFloor {
         SizeFloor { width: 32, height: 20 }
+    }
+}
+
+impl SizeFloor {
+    /// Whether `area`, on a screen of `dpi`, is at least the floor each way.
+    pub fn admits(self, area: VirtualRect, dpi: u32) -> bool {
+        area.right - area.left >= dips_to_pixels(self.width, dpi) && area.bottom - area.top >= dips_to_pixels(self.height, dpi)
     }
 }
 
@@ -109,14 +115,8 @@ impl BoxIndex {
         ladder(&areas, keys, self.dips(SAME_BOX)).into_iter().map(shift).collect()
     }
 
-    /// The innermost box of `ladder` at least `floor` each way: the one the
-    /// hover lights.
-    pub fn lit_box(&self, ladder: &[VirtualRect], floor: SizeFloor) -> Option<VirtualRect> {
-        let (width, height) = (self.dips(floor.width), self.dips(floor.height));
-        ladder.iter().copied().find(|area| area.right - area.left >= width && area.bottom - area.top >= height)
-    }
-
     /// The bytes the index holds.
+    #[cfg(test)]
     pub fn held_bytes(&self) -> usize {
         size_of::<BoxIndex>() + self.vertical.held_bytes() + self.horizontal.held_bytes()
     }
@@ -278,13 +278,13 @@ fn ladder(areas: &[VirtualRect], mut keys: Vec<u64>, same: i32) -> Vec<VirtualRe
 }
 
 /// Whether `inner` lies inside `outer` and is not it.
-fn holds(outer: VirtualRect, inner: VirtualRect) -> bool {
+pub(super) fn holds(outer: VirtualRect, inner: VirtualRect) -> bool {
     let inside = outer.left <= inner.left && outer.top <= inner.top && inner.right <= outer.right && inner.bottom <= outer.bottom;
     inside && outer != inner
 }
 
 /// Whether every side of `one` lies within `same` of the same side of `other`.
-fn alike(one: VirtualRect, other: VirtualRect, same: i32) -> bool {
+pub(super) fn alike(one: VirtualRect, other: VirtualRect, same: i32) -> bool {
     let near = |first: i32, second: i32| (first - second).abs() <= same;
     near(one.left, other.left) && near(one.top, other.top) && near(one.right, other.right) && near(one.bottom, other.bottom)
 }
@@ -494,13 +494,13 @@ mod tests {
     }
 
     #[test]
-    fn the_hover_lights_the_innermost_box_at_least_the_size_floor() {
-        let index = BoxIndex::new(&panels((0, 0), (100, 100), 144, 40, &[]));
+    fn the_size_floor_admits_a_box_at_least_32_by_20_dip_on_its_screen() {
         // At 150 percent, 32 x 20 DIP is 48 x 30 pixels.
         let (narrow, short, wide) = (area(0, 0, 47, 60), area(0, 0, 60, 29), area(0, 0, 48, 30));
-        assert_eq!(index.lit_box(&[narrow, short, wide], SizeFloor::default()), Some(wide));
-        assert_eq!(index.lit_box(&[narrow, wide], SizeFloor { width: 16, height: 16 }), Some(narrow));
-        assert_eq!(index.lit_box(&[narrow, short], SizeFloor::default()), None);
+        let floor = SizeFloor::default();
+        assert!(!floor.admits(narrow, 144) && !floor.admits(short, 144) && floor.admits(wide, 144));
+        assert!(SizeFloor { width: 16, height: 16 }.admits(narrow, 144));
+        assert!(floor.admits(area(0, 0, 32, 20), 96) && !floor.admits(area(0, 0, 31, 20), 96), "a DIP is a pixel at 100 percent");
     }
 
     // ===================

@@ -30,6 +30,8 @@ const KEY_PAGE_DOWN: TextKey = TextKey::new("key.page_down");
 const KEY_CLICK: TextKey = TextKey::new("key.click");
 const KEY_DRAG: TextKey = TextKey::new("key.drag");
 const KEY_WHEEL: TextKey = TextKey::new("key.wheel");
+const KEY_WHEEL_UP: TextKey = TextKey::new("key.wheel_up");
+const KEY_WHEEL_DOWN: TextKey = TextKey::new("key.wheel_down");
 /// The word a key found by its place goes by when its layout cannot name it.
 const KEY_TOP_ROW: TextKey = TextKey::new("key.top_row");
 const KEY_FUNCTION: TemplateKey<1> = TemplateKey::new("key.function", ["number"]);
@@ -141,6 +143,12 @@ pub fn pointer_part(pointer: Pointer, catalog: &Catalog) -> KeyPart {
         Pointer::Wheel => catalog.text(KEY_WHEEL),
     };
     KeyPart { text: text.to_owned(), pointer: Some(pointer) }
+}
+
+/// The chip of the wheel turned one way: `away` from the person, or toward.
+pub fn wheel_part(away: bool, catalog: &Catalog) -> KeyPart {
+    let text = catalog.text(if away { KEY_WHEEL_UP } else { KEY_WHEEL_DOWN });
+    KeyPart { text: text.to_owned(), pointer: Some(Pointer::Wheel) }
 }
 
 // #########

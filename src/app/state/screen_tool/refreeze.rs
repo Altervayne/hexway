@@ -15,6 +15,7 @@ use std::time::Instant;
 use super::super::AppState;
 use super::active_tool::ActiveTool;
 use super::capture::{GrabRequest, GrabTicket};
+use super::snap_boxes::SnapBoxes;
 use crate::platform::{GrabFailure, ImagePixels};
 use crate::screen_tools::{Frame, FrameSet, VirtualPoint};
 
@@ -82,10 +83,11 @@ impl AppState {
         self.screen_tool.refreezing = Some(GrabTicket::new(serial, now));
     }
 
-    /// The new freeze is back: its frames replace the session's, on the
-    /// device too, and every overlay draws them. The pointer's colour is read
-    /// again.
-    pub(super) fn replace_frames(&mut self, grabbed: Vec<Result<ImagePixels, GrabFailure>>) {
+    /// The new freeze, grab `serial`, is back: its frames replace the
+    /// session's, on the device too, and every overlay draws them. The
+    /// pointer's colour is read again; Hexsnap's boxes of the old frames go
+    /// with them, and the new frames' are asked for.
+    pub(super) fn replace_frames(&mut self, serial: u64, grabbed: Vec<Result<ImagePixels, GrabFailure>>) {
         let Some(session) = self.screen_tool.session.as_mut() else {
             return;
         };
@@ -116,10 +118,12 @@ impl AppState {
             self.note_render_failure("the screens could not be frozen again", &error);
             return self.invalidate_overlays();
         }
-        session.frames = FrameSet::new(frames);
+        (session.frames, session.boxes) = (FrameSet::new(frames), SnapBoxes::awaiting(serial));
         if let ActiveTool::Pick(tool) = &mut session.tool {
             tool.refreshed(&session.frames);
         }
+        self.with_snap(|tool, desk, _| tool.take_boxes(desk));
+        self.request_boxes();
         self.flash_frame();
         self.invalidate_overlays();
     }

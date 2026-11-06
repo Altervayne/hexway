@@ -1,12 +1,11 @@
 //! Hexsnap's tool driven as the session drives it: click against drag at the
-//! screen's own threshold, an area too small to take, the levels and their
-//! ends, snapping and Ctrl, the mode keys, Space's corner and Space's move,
-//! Esc's order, the delay, Text and Video.
+//! screen's own threshold, an area too small to take, snapping and Ctrl, the
+//! mode keys, Space's corner and Space's move, Esc's order, the delay, Text
+//! and Video. The levels and their steps are in `box_steps_tests`.
 
 // -- Crate Imports --
 use super::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer, SnapStage};
 use super::selection::Taken;
-use super::smart_area::ElementKind;
 use super::snap_tool::SnapTool;
 use super::window_hits::HitWindow;
 use crate::screen_tools::session::frame_set::{FrameSet, VirtualRect};
@@ -41,7 +40,7 @@ const FREE: Held = Held { control: false, space: false };
 #[test]
 fn a_press_within_four_dip_at_150_percent_is_a_click_that_takes_the_window_and_past_it_draws() {
     let (frames, windows) = (screen(144), windows());
-    let desk = Desk { frames: &frames, windows: &windows };
+    let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
     let mut session = SessionState::new(false, drag_threshold(144));
     let mut tool = photo(SnapMode::Region);
     let mut feed = |input, tool: &mut SnapTool| tool.on_intent(session.handle(input), FREE, desk);
@@ -61,7 +60,7 @@ fn a_press_within_four_dip_at_150_percent_is_a_click_that_takes_the_window_and_p
 #[test]
 fn an_area_with_no_height_takes_nothing_and_aims_again() {
     let (frames, windows) = (screen(96), windows());
-    let desk = Desk { frames: &frames, windows: &windows };
+    let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
     let mut tool = photo(SnapMode::Region);
     let (from, to) = (point(300, 250), point(380, 250));
     tool.on_intent(Intent::DragStarted { from, to }, FREE, desk);
@@ -70,32 +69,9 @@ fn an_area_with_no_height_takes_nothing_and_aims_again() {
 }
 
 #[test]
-fn the_levels_step_in_and_out_without_wrapping_and_reset_on_another_window() {
-    let (frames, windows) = (screen(96), windows());
-    let desk = Desk { frames: &frames, windows: &windows };
-    let mut tool = photo(SnapMode::Region);
-    tool.on_intent(Intent::Aim { at: point(200, 200) }, FREE, desk);
-    assert_eq!((tool.stage(), tool.shown().map(|shown| shown.taken)), (SnapStage::AimWindow, Some(Taken::Window(0))));
-    assert!(!tool.step(false), "nothing past the window");
-    assert!(tool.step(true));
-    let element = tool.shown().expect("lit");
-    assert_eq!((element.area, element.taken), (area(150, 150, 250, 230), Taken::Element(ElementKind::ColourBox)));
-    assert_eq!(element.trace, Some(area(100, 100, 500, 400)), "the window is traced round it");
-    assert_eq!(tool.stage(), SnapStage::AimElement);
-    assert!(!tool.step(true), "nothing past the innermost");
-    tool.on_intent(Intent::Aim { at: point(210, 210) }, FREE, desk);
-    assert_eq!(tool.stage(), SnapStage::AimElement, "the level holds inside one window");
-    tool.on_intent(Intent::Aim { at: point(550, 50) }, FREE, desk);
-    assert_eq!((tool.stage(), tool.shown().map(|shown| shown.taken)), (SnapStage::AimQuiet, Some(Taken::Window(1))));
-    assert!(!tool.step(true), "the quiet case: no element to step to");
-    tool.on_intent(Intent::Aim { at: point(200, 200) }, FREE, desk);
-    assert_eq!(tool.stage(), SnapStage::AimWindow, "another window starts at the window again");
-}
-
-#[test]
 fn a_drawn_side_snaps_to_a_content_edge_and_ctrl_keeps_it_where_the_hand_put_it() {
     let (frames, windows) = (screen(96), Vec::new());
-    let desk = Desk { frames: &frames, windows: &windows };
+    let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
     let mut tool = photo(SnapMode::Region);
     let (from, to) = (point(145, 140), point(320, 240));
     tool.on_intent(Intent::DragStarted { from, to }, FREE, desk);
@@ -112,7 +88,7 @@ fn a_drawn_side_snaps_to_a_content_edge_and_ctrl_keeps_it_where_the_hand_put_it(
 #[test]
 fn space_held_during_a_drag_moves_the_whole_area() {
     let frames = FrameSet::new(vec![solid((0, 0), (600, 500), 96, GREY)]);
-    let desk = Desk { frames: &frames, windows: &[] };
+    let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
     let mut tool = photo(SnapMode::Region);
     let from = point(100, 100);
     tool.on_intent(Intent::DragStarted { from, to: point(200, 150) }, FREE, desk);
@@ -126,7 +102,7 @@ fn space_held_during_a_drag_moves_the_whole_area() {
 #[test]
 fn space_drops_a_corner_the_pointer_draws_from_exactly_and_enter_takes_it() {
     let (frames, windows) = (screen(96), windows());
-    let desk = Desk { frames: &frames, windows: &windows };
+    let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
     let mut tool = photo(SnapMode::Region);
     assert!(!tool.anchor_here(), "no pointer yet");
     tool.on_intent(Intent::Aim { at: point(146, 140) }, FREE, desk);
@@ -142,7 +118,7 @@ fn space_drops_a_corner_the_pointer_draws_from_exactly_and_enter_takes_it() {
 #[test]
 fn esc_closes_the_menu_then_drops_the_corner_then_is_the_session_s() {
     let (frames, windows) = (screen(96), windows());
-    let desk = Desk { frames: &frames, windows: &windows };
+    let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
     let mut tool = photo(SnapMode::Region);
     tool.on_intent(Intent::Aim { at: point(200, 200) }, FREE, desk);
     tool.anchor_here();
@@ -156,7 +132,7 @@ fn esc_closes_the_menu_then_drops_the_corner_then_is_the_session_s() {
 #[test]
 fn tab_and_shift_tab_cycle_the_modes_the_digits_jump_and_v_flips_the_kind() {
     let frames = FrameSet::new(vec![solid((0, 0), (600, 500), 96, GREY), solid((600, 0), (400, 300), 96, GREY)]);
-    let desk = Desk { frames: &frames, windows: &[] };
+    let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
     let mut tool = SnapTool::new(SnapKind::Photo, SnapMode::Text, offer(2, false, true), 0);
     assert_eq!(tool.mode(), SnapMode::Region, "Text without recognition opens Region");
     let modes = [SnapMode::Region, SnapMode::Window, SnapMode::Screen, SnapMode::AllScreens, SnapMode::Text];
@@ -179,7 +155,7 @@ fn tab_and_shift_tab_cycle_the_modes_the_digits_jump_and_v_flips_the_kind() {
 fn window_screen_and_all_screens_light_what_they_take() {
     let frames = FrameSet::new(vec![solid((0, 0), (600, 500), 96, GREY), solid((600, 0), (400, 300), 96, GREY)]);
     let windows = windows();
-    let desk = Desk { frames: &frames, windows: &windows };
+    let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
     let mut tool = SnapTool::new(SnapKind::Photo, SnapMode::Window, offer(2, true, false), 0);
     tool.on_intent(Intent::Aim { at: point(150, 150) }, FREE, desk);
     assert_eq!(tool.stage(), SnapStage::WindowMode);
@@ -194,7 +170,7 @@ fn window_screen_and_all_screens_light_what_they_take() {
 #[test]
 fn text_is_read_on_release_and_video_holds_its_area() {
     let frames = FrameSet::new(vec![solid((0, 0), (600, 500), 96, GREY)]);
-    let desk = Desk { frames: &frames, windows: &[] };
+    let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
     let mut text = photo(SnapMode::Text);
     assert_eq!(text.on_intent(Intent::Click { at: point(10, 10), shift: false }, FREE, desk), SnapAction::Nothing);
     let (from, to) = (point(10, 10), point(90, 40));
@@ -228,7 +204,7 @@ fn the_delay_menu_chooses_none_or_a_wait_and_video_has_none() {
 #[test]
 fn without_a_recorder_video_cannot_be_taken_and_a_stored_video_opens_photo() {
     let frames = FrameSet::new(vec![solid((0, 0), (600, 500), 96, GREY)]);
-    let desk = Desk { frames: &frames, windows: &[] };
+    let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
     let mut tool = SnapTool::new(SnapKind::Video, SnapMode::Window, offer(1, false, false), 0);
     assert_eq!((tool.kind(), tool.mode()), (SnapKind::Photo, SnapMode::Window), "a stored video opens a photo");
     assert!(!tool.can_take(SnapKind::Video) && tool.can_take(SnapKind::Photo));

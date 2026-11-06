@@ -3,8 +3,10 @@
 //! whole desktop out of the frozen frames (`crop`), and which window, child
 //! rectangle or window with a display affinity lies where (`window_hits`).
 //! The overlay's tool is here: its words (`capture_kinds`), what it lights
-//! or draws (`selection`), smart selection's levels (`smart_area`), where a
-//! drawn side snaps (`window_snap`), the tool over a session (`snap_tool`,
+//! or draws (`selection`), smart selection's levels (`smart_area`) and the
+//! steps through them (`box_steps`, with where a lit element's plate stands
+//! in `plate_room`), where a drawn side snaps (`window_snap`), the tool over
+//! a session (`snap_tool`,
 //! with what its keys ask in `snap_keys` and what it asks of UI Automation
 //! in `found_controls`, the roles of what it finds in `control_roles`), the
 //! boxes drawn on a frozen screen (`box_index`, from its edges in
@@ -17,20 +19,21 @@
 //! and where its border and control bar go (`record_chrome`).
 
 // Submodules.
-#[cfg_attr(not(test), expect(dead_code, reason = "smart selection does not read visual boxes yet"))]
 mod box_edges;
-#[cfg_attr(not(test), expect(dead_code, reason = "smart selection does not read visual boxes yet"))]
 pub(super) mod box_index;
+mod box_steps;
+#[cfg(test)]
+mod box_steps_tests;
 pub(super) mod capture_kinds;
 pub(super) mod control_roles;
 pub(super) mod countdown;
 pub(super) mod crop;
 pub(super) mod delay;
-#[cfg_attr(not(test), expect(dead_code, reason = "smart selection does not read visual boxes yet"))]
 mod edge_lines;
 pub(super) mod file_name;
 mod found_controls;
 mod held_area;
+mod plate_room;
 pub(super) mod pre_record;
 pub(super) mod recognized_text;
 pub(super) mod record_area;
