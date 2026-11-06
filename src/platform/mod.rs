@@ -87,6 +87,8 @@ mod system_event;
 mod system_messages;
 mod taskbar;
 mod taskbar_created;
+#[cfg(test)]
+mod test_swatch;
 mod text_recognition;
 mod time_zone;
 mod tray;
@@ -133,6 +135,7 @@ pub use foreign::{
     PostedRequest, ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange, WindowIdentity, WindowOwner,
     WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly, restore_quietly, snapshot_windows,
     stack_behind, WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
+    foreign_window, has_owner_window,
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     return_focus, switch_back, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
     minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits, WindowHit, windows_at_freeze,
@@ -183,14 +186,14 @@ pub use picture_rules::{PictureFit, PictureRefusal};
 pub use presentation::{exclusive_fullscreen_now, presenting_now};
 pub use print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press};
 pub use print_screen_watch::PrintScreenWatch;
-pub use module_hand_off::{ModuleVerb, hand_off_to_hexway, take_module_verbs};
-pub use program_identity::{HEXPICK, HEXWAY, set_program_identity};
+pub use module_hand_off::{ModuleVerb, hand_off_verb, take_module_verbs};
+pub use program_identity::{HEXPICK, HEXWAY, ProgramIdentity, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{
     APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramStrings, Recycling, SetupLock, ShortcutFailed, StartRefused,
     apps_entry_location,
     apps_entry_uninstall_command,
-    create_private_folder, data_folders, data_folders_of, is_private_folder, default_install_folder, desktop_folder, free_space,
+    HEXWAY_FOLDER_NAME, create_private_folder, data_folders, data_folders_of, is_private_folder, default_install_folder, desktop_folder, free_space,
     installed_program_locations, known_place, program_strings, program_version, recycle_folder, remove_apps_entry,
     restore_apps_entry, runs_elevated, shortcut_target, snapshot_apps_entry, start_menu_programs_folder,
     start_program, start_program_with, wait_for_process_end, write_apps_entry, write_program_shortcut,
@@ -205,6 +208,8 @@ pub use recording::{
 };
 #[cfg(test)]
 pub use recording::RecordingStep;
+#[cfg(test)]
+pub use test_swatch::{Swatch, show_swatch};
 pub use run_at_sign_in::{
     SIGN_IN_APPROVED, SIGN_IN_RUN, hexway_command, program_command, read_run_value, starts_program,
     starts_this_hexway, write_run_value,

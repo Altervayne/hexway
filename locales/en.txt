@@ -4947,6 +4947,9 @@ tray_hotkey.step = Tray icons shortcut
 [run_chip]
 # The button on a watch's line that brings the watched window forward.
 switch_to = Switch to
+# The button on a picked colour's "Copied" line that opens the colour history
+# window.
+history = History
 
 [watch]
 # Said when the watched window closed before its line's Switch to.
@@ -5208,13 +5211,15 @@ anyway = Install {version} anyway
 # The screen tools page, shown only when Setup carries a module: one row
 # per module, ticked to install it.
 title = Screen tools
-lead = Add them now or later; each runs inside Hexway.
+lead = Add them now or later; each runs inside Hexway, or on its own.
 # Hexpick's row's help. Hexpick and Hexspan are names, never translated.
 hexpick = A colour picker, with Hexspan, the screen ruler.
 # Under an installed module's row once it is unticked. {module}: its name.
 removes = Removes {module}; its settings and saved files stay.
-# The update page's button that opens the screen tools page.
+# The update and repair pages' button that opens the screen tools page.
 change = Change screen tools
+# Under the rows, quiet.
+later = Run Setup again later to add or remove them.
 
 [installer.confirm]
 cancel_install = Stop installing? Everything is put back as it was.
@@ -5329,14 +5334,17 @@ removes_program = Removes Hexway.
 running = Hexway closes first.
 keeps = Your settings stay on this PC, so a later install finds them.
 remove_settings = Also remove my settings
-remove_settings_help = Your bars, Start pages, routines, hives and pictures go to the Recycle Bin.
+# Under the box once it is ticked. Hexpick is a name, never translated.
+remove_settings_help_tools = Your bars, Start pages, routines, hives, pictures and Hexpick's colours go to the Recycle Bin.
 sheet_title = What "remove my settings" removes
 # The first words of the sheet's first paragraph, in bold.
 sheet_goes_lead = Goes to the Recycle Bin:
 sheet_goes = your bars, screens, Start pages and tiles, routines, quick commands, hives, colours and pictures, your config.ini, the backups of these, which apps you trusted, and the name and picture Start shows for your account.
-sheet_folders = Both folders go whole, %APPDATA%\Hexway and %LOCALAPPDATA%\Hexway, so the Recycle Bin can put them back.
+# Hexway writes Hexpick's settings too, so Hexpick's two folders go with
+# Hexway's, installed or not.
+sheet_folders_tools = The four folders go whole, %APPDATA%\Hexway and %LOCALAPPDATA%\Hexway with Hexpick's %APPDATA%\Hexpick and %LOCALAPPDATA%\Hexpick, so the Recycle Bin can put them back.
 sheet_exports = Files you exported and your calendar files stay where they are.
-sheet_never = Nothing outside Hexway's folders is touched: your screenshots, the original pictures you chose, the Windows taskbar settings.
+sheet_never_tools = Nothing outside these four folders is touched: your screenshots, the original pictures you chose, the Windows taskbar settings.
 done = Hexway is uninstalled
 done_kept = Your settings stay on this PC.
 done_recycled = Your settings are in the Recycle Bin.

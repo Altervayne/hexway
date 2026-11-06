@@ -36,7 +36,8 @@ pub use window_requests::{
 #[cfg(test)]
 pub use foreign_window::WindowFlags;
 pub use foreign_window::{
-    ForeignWindow, ProcessFacts, WindowOwner, process_facts, window_owner, window_process,
+    ForeignWindow, ProcessFacts, WindowOwner, foreign_window, has_owner_window, process_facts, window_owner,
+    window_process,
 };
 pub use menu_watch::{MenuWatch, take_menu_signals};
 pub use shell_surface::{ShellSurfaceKind, traced_foreground, traced_window_of};
@@ -51,7 +52,7 @@ pub use window_hits::{WindowHit, windows_at_freeze};
 pub use window_icon::window_icon;
 pub(in crate::platform) use foreign_window::{class_of, process_of, process_start};
 pub(in crate::platform) use window_identity::read_text;
-pub(in crate::platform) use window_enumeration::{check_badge_window, tracked_handles};
+pub(in crate::platform) use window_enumeration::{check_badge_window, screen_of, tracked_handles};
 pub(in crate::platform) use window_icon::icon_pixels;
 pub use window_snapshot::{SavedPlacement, WindowSnapshot, snapshot_windows};
 pub use window_stacking::{
