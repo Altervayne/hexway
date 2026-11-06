@@ -5212,8 +5212,9 @@ anyway = Install {version} anyway
 # per module, ticked to install it.
 title = Screen tools
 lead = Add them now or later; each runs inside Hexway, or on its own.
-# Hexpick's row's help. Hexpick and Hexspan are names, never translated.
-hexpick = A colour picker, with Hexspan, the screen ruler.
+# Each row's help. Hexpick and Hexspan are names, never translated.
+hexpick = A colour picker: copy any colour on the screen.
+hexspan = A screen ruler: measure distances and boxes on the screen.
 # Under an installed module's row once it is unticked. {module}: its name.
 removes = Removes {module}; its settings and saved files stay.
 # The update and repair pages' button that opens the screen tools page.
@@ -5340,11 +5341,11 @@ sheet_title = What "remove my settings" removes
 # The first words of the sheet's first paragraph, in bold.
 sheet_goes_lead = Goes to the Recycle Bin:
 sheet_goes = your bars, screens, Start pages and tiles, routines, quick commands, hives, colours and pictures, your config.ini, the backups of these, which apps you trusted, and the name and picture Start shows for your account.
-# Hexway writes Hexpick's settings too, so Hexpick's two folders go with
-# Hexway's, installed or not.
-sheet_folders_tools = The four folders go whole, %APPDATA%\Hexway and %LOCALAPPDATA%\Hexway with Hexpick's %APPDATA%\Hexpick and %LOCALAPPDATA%\Hexpick, so the Recycle Bin can put them back.
+# Hexway writes the screen tools' settings too, so their folders go with
+# Hexway's, installed or not. Hexpick and Hexspan are names.
+sheet_folders_six = The six folders go whole, the %APPDATA% and %LOCALAPPDATA% folders of Hexway, Hexpick and Hexspan, so the Recycle Bin can put them back.
 sheet_exports = Files you exported and your calendar files stay where they are.
-sheet_never_tools = Nothing outside these four folders is touched: your screenshots, the original pictures you chose, the Windows taskbar settings.
+sheet_never_six = Nothing outside these six folders is touched: your screenshots, the original pictures you chose, the Windows taskbar settings.
 done = Hexway is uninstalled
 done_kept = Your settings stay on this PC.
 done_recycled = Your settings are in the Recycle Bin.

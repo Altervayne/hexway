@@ -78,6 +78,7 @@ mod session;
 mod session_end;
 mod shell_change;
 mod shell_icon;
+mod shell_wait;
 mod shells;
 mod single_instance;
 mod sound;
@@ -187,7 +188,7 @@ pub use presentation::{exclusive_fullscreen_now, presenting_now};
 pub use print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press};
 pub use print_screen_watch::PrintScreenWatch;
 pub use module_hand_off::{ModuleVerb, hand_off_verb, take_module_verbs};
-pub use program_identity::{HEXPICK, HEXWAY, ProgramIdentity, set_program_identity};
+pub use program_identity::{HEXPICK, HEXSPAN, HEXWAY, ProgramIdentity, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{
     APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramStrings, Recycling, SetupLock, ShortcutFailed, StartRefused,
@@ -227,8 +228,9 @@ pub use account::{
 pub use session_end::set_session_end_action;
 pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
+pub use shell_wait::{ShellWaitEnd, wait_for_shell};
 pub use shells::{DetectedShells, WINDOWS_TERMINAL_APPS, control_panel_turned_off, detect_shells};
-pub use single_instance::{finish_starting, hand_over_to_running_hexway};
+pub use single_instance::{finish_starting, hand_over_launch, hand_over_to_running_hexway};
 pub use sound::{
     AudioDevices, AudioMixer, AudioOutput, MixerReading, Nudge, OutputFault, OutputKind, OutputReading,
 };
@@ -242,7 +244,7 @@ pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button};
 pub(crate) use tray::{
-    TRAY_THREAD_NAMES, explorer_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
+    TRAY_THREAD_NAMES, process_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};

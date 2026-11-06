@@ -5,14 +5,15 @@
 // The Hexway library: every module of the taskbar, and the entry points the
 // programs built on it call. `run_hexway` is Hexway itself: enable DPI
 // awareness, create the host and hand over to a Hexway already running,
-// enumerate monitors, load `config.ini` and `settings.ini`, build the
-// application state (the host window, one bar per screen the settings give
-// one, plus Start), start the bars and the clock, spawn the background
-// workers, then run the message loop. The loop returns when a close request
-// other than the user's close on Start calls `request_exit`; dropping
-// `AppState` then releases every reservation and destroys every window.
-// `run_hexpick` is `hexpick.exe`: it hands its verb to the Hexway that
-// hosts it, or runs its tool alone.
+// wait for Explorer's taskbar to answer, enumerate monitors, load
+// `config.ini` and `settings.ini`, build the application state (the host
+// window, one bar per screen the settings give one, plus Start), start the
+// bars and the clock, spawn the background workers, then run the message
+// loop. The loop returns when a close request other than the user's close on
+// Start calls `request_exit`; dropping `AppState` then releases every
+// reservation and destroys every window.
+// `run_hexpick` is `hexpick.exe` and `run_hexspan` `hexspan.exe`: each
+// hands its tool to the Hexway that hosts it, or runs it alone.
 
 // -- Crate Imports --
 mod app;
@@ -46,51 +47,72 @@ pub use crate::config::{
 };
 pub use crate::platform::{APPS_ENTRY_KEY, write_apps_entry};
 
-use crate::app::{AppRole, AppState, StartupSettings, hexpick_verb, run_module};
+use crate::app::{AppRole, AppState, StartupSettings, run_module};
 use crate::config::ConfigFile;
 use crate::platform::{
-    ComApartment, HEXPICK, HEXWAY, OleSession, create_host_window, enable_per_monitor_dpi_awareness,
-    enumerate_monitors, explorer_at_start, finish_starting, hand_off_verb, hand_over_to_running_hexway,
-    run_message_loop, set_program_identity, trace_start,
+    ComApartment, HEXPICK, HEXSPAN, HEXWAY, ModuleVerb, OleSession, ProgramIdentity, ShellWaitEnd, create_host_window,
+    enable_per_monitor_dpi_awareness, enumerate_monitors, finish_starting, hand_off_verb, hand_over_launch,
+    hand_over_to_running_hexway, process_at_start, run_message_loop, set_program_identity, trace_start,
+    wait_for_shell,
 };
 
-/// Run Hexpick for this launch's arguments: `--measure` asks for Hexspan,
-/// anything else for the loupe. A started Hexway that hosts Hexpick opens
-/// it, else a Hexpick already running alone, and this launch ends; else it
-/// runs the tool alone and ends once it is closed.
+/// How long a launch waits for Explorer's taskbar to answer before it ends.
+const SHELL_WAIT_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Run Hexpick, the colour picker: a started Hexway that hosts it opens the
+/// loupe, else a Hexpick already running alone, and this launch ends; else
+/// it runs the loupe alone and ends once it is closed.
 pub fn run_hexpick() -> Result<(), Error> {
-    // Every name the host carries is Hexpick's, so it never meets a Hexway
-    // as one of its own launches.
-    set_program_identity(HEXPICK);
+    run_module_program(HEXPICK, ModuleVerb::Pick)
+}
+
+/// Run Hexspan, the screen ruler, as `run_hexpick` runs Hexpick.
+pub fn run_hexspan() -> Result<(), Error> {
+    run_module_program(HEXSPAN, ModuleVerb::Measure)
+}
+
+/// Run the module program of `identity` for its tool, `verb`.
+fn run_module_program(identity: ProgramIdentity, verb: ModuleVerb) -> Result<(), Error> {
+    // Every name the host carries is the module's, so it never meets a
+    // Hexway as one of its own launches.
+    set_program_identity(identity);
     enable_per_monitor_dpi_awareness()?;
-    let verb = hexpick_verb(std::env::args_os());
     let host = create_host_window()?;
-    // A hosting Hexway, or a Hexpick already running alone, opens the verb;
-    // one still starting meets this launch as a second launch does.
+    // A hosting Hexway, or the module's program already running alone,
+    // opens the verb; one still starting meets this launch as a second
+    // launch does.
     if hand_off_verb(verb) || hand_over_to_running_hexway(host.handle()) {
         return Ok(());
     }
-    // No Hexway hosts it: Hexpick runs its tool alone, then ends.
-    run_module(host, HEXPICK, verb)
+    // No program hosts it: the module runs its tool alone, then ends.
+    run_module(host, identity, verb)
 }
 
-/// Run Hexway until it quits.
-pub fn run_hexway() -> Result<(), Error> {
+/// Run Hexway until it quits. `sign_in` marks a launch from sign-in.
+pub fn run_hexway(sign_in: bool) -> Result<(), Error> {
     // Every Win32 name the host and its marks carry is Hexway's, set before
     // the host exists.
     set_program_identity(HEXWAY);
-    trace_start("process", explorer_at_start);
+    trace_start("process", || process_at_start(sign_in));
     enable_per_monitor_dpi_awareness()?;
     // The host comes first, before COM and OLE, so a Hexway launched in the
     // same instant sees this one as early as it can. A Hexway already running
-    // is asked to open its settings, and this launch ends before it reads,
-    // docks or registers anything.
+    // is asked to open its settings, or left alone by a launch from sign-in,
+    // and this launch ends before it reads, docks or registers anything.
     let host = create_host_window()?;
     trace_start("host window", String::new);
-    if hand_over_to_running_hexway(host.handle()) {
+    if hand_over_launch(host.handle(), sign_in) {
         return Ok(());
     }
     trace_start("single instance settled", String::new);
+    // A launch at sign-in can come before Explorer's taskbar answers, and no
+    // bar can reserve its band until it does. The wait comes before the
+    // monitors and the settings are read, and a wait that rested drops the
+    // broadcasts the host heard meanwhile, so everything after it reads
+    // fresh. A setup that asks Hexway to quit meanwhile ends this launch.
+    if wait_for_shell(SHELL_WAIT_LIMIT)? == ShellWaitEnd::SetupAsked {
+        return Ok(());
+    }
     // The UI thread enters its apartment before any worker exists, so it is the
     // process's main apartment. Every window, surface and worker is gone before
     // COM leaves this thread: they all drop with `AppState`, declared after it.

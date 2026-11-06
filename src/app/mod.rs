@@ -44,7 +44,9 @@ mod workers;
 pub use standalone::{AppRole, run_module};
 pub use state::{AppState, StartupSettings};
 pub use installer::run_setup;
-pub use launch_mode::{LaunchMode, hexpick_verb, launch_mode};
+pub use launch_mode::{LaunchMode, launch_mode};
+#[expect(unused_imports, reason = "nothing outside the launch's own parsing names the sign-in argument yet")]
+pub use launch_mode::SIGN_IN_ARGUMENT;
 pub use takeover::{Settled, restore_shell};
 pub use uninstall::{
     SettingsLeft, UninstallChoice, UninstallReport, UninstallStep, UninstallStop, finish_uninstall, uninstall,

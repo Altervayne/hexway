@@ -36,7 +36,7 @@ use super::taskbar_created::matches_registered_message;
 
 static QUIT_FOR_SETUP_MESSAGE: OnceLock<u32> = OnceLock::new();
 
-fn quit_for_setup_message() -> u32 {
+pub(super) fn quit_for_setup_message() -> u32 {
     // SAFETY: registers (or looks up) a named message; the string is static.
     *QUIT_FOR_SETUP_MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("Hexway.QuitForSetup")) })
 }

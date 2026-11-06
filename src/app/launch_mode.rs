@@ -2,8 +2,8 @@
 //! the windowless `--restore-shell`, the uninstaller (`--uninstall`, with
 //! `--quiet` for no window), or the uninstall's finisher in `%TEMP%`. All but
 //! the first run before any window exists and never meet a running Hexway as
-//! another launch would. Any other argument starts Hexway as usual. Also
-//! what a launch of `hexpick.exe` asks for: the loupe, or Hexspan.
+//! another launch would. Any other argument starts Hexway as usual, marked as
+//! a start at sign-in when `--sign-in` is among them.
 
 // -- Std Imports --
 use std::ffi::OsString;
@@ -11,16 +11,21 @@ use std::path::PathBuf;
 
 // -- Crate Imports --
 use crate::app::uninstall::FINISH_ARGUMENT;
-use crate::config::{MEASURE_ARGUMENT, QUIET_ARGUMENT, UNINSTALL_ARGUMENT};
-use crate::platform::ModuleVerb;
+use crate::config::{QUIET_ARGUMENT, UNINSTALL_ARGUMENT};
 
 /// The argument that puts the Windows taskbar back and ends.
 const RESTORE_SHELL: &str = "--restore-shell";
+/// The argument that marks a start of Hexway at sign-in, as the sign-in
+/// entry passes it.
+pub const SIGN_IN_ARGUMENT: &str = "--sign-in";
 
 /// How this launch runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LaunchMode {
     Normal,
+    /// Hexway, started at sign-in: a Hexway already running is left alone,
+    /// and this launch ends without a word.
+    SignIn,
     RestoreShell,
     /// Uninstall this copy; `quiet` with no window, keeping the settings.
     Uninstall { quiet: bool },
@@ -47,18 +52,8 @@ pub fn launch_mode(arguments: impl IntoIterator<Item = OsString>) -> LaunchMode 
             _ => LaunchMode::BrokenFinish,
         },
         [word, ..] if is(word, FINISH_ARGUMENT) => LaunchMode::BrokenFinish,
+        _ if words.iter().any(|word| is(word, SIGN_IN_ARGUMENT)) => LaunchMode::SignIn,
         _ => LaunchMode::Normal,
-    }
-}
-
-/// What a launch of `hexpick.exe` asks for, from its `arguments` (the
-/// program's own first): Hexspan for the measure argument alone, as the
-/// Hexspan shortcut passes it, the loupe for anything else.
-pub fn hexpick_verb(arguments: impl IntoIterator<Item = OsString>) -> ModuleVerb {
-    let words: Vec<OsString> = arguments.into_iter().skip(1).collect();
-    match words.as_slice() {
-        [word] if word.to_string_lossy().eq_ignore_ascii_case(MEASURE_ARGUMENT) => ModuleVerb::Measure,
-        _ => ModuleVerb::Pick,
     }
 }
 
@@ -68,23 +63,12 @@ pub fn hexpick_verb(arguments: impl IntoIterator<Item = OsString>) -> ModuleVerb
 
 #[cfg(test)]
 mod tests {
-    use super::{LaunchMode, hexpick_verb, launch_mode};
-    use crate::platform::ModuleVerb;
+    use super::{LaunchMode, launch_mode};
     use std::ffi::OsString;
     use std::path::PathBuf;
 
     fn mode(words: &[&str]) -> LaunchMode {
         launch_mode(words.iter().map(OsString::from))
-    }
-
-    #[test]
-    fn hexpick_opens_hexspan_for_the_measure_argument_alone_and_the_loupe_otherwise() {
-        let verb = |words: &[&str]| hexpick_verb(words.iter().map(OsString::from));
-        assert_eq!(verb(&["hexpick.exe", "--measure"]), ModuleVerb::Measure);
-        assert_eq!(verb(&["hexpick.exe", "--MEASURE"]), ModuleVerb::Measure);
-        assert_eq!(verb(&["hexpick.exe"]), ModuleVerb::Pick);
-        assert_eq!(verb(&["hexpick.exe", "--measure", "now"]), ModuleVerb::Pick);
-        assert_eq!(verb(&["--measure"]), ModuleVerb::Pick, "the program's own name is never an argument");
     }
 
     #[test]
@@ -115,5 +99,17 @@ mod tests {
         assert_eq!(mode(&["x.exe", "--finish-uninstall"]), LaunchMode::BrokenFinish);
         assert_eq!(mode(&["x.exe", "--finish-uninstall", "4242", ""]), LaunchMode::BrokenFinish);
         assert_eq!(mode(&["x.exe", "--Finish-Uninstall", "1", "a", "b"]), LaunchMode::BrokenFinish, "never Hexway");
+    }
+
+    #[test]
+    fn the_sign_in_argument_marks_hexway_alone_or_among_others_in_any_case() {
+        assert_eq!(mode(&["hexway.exe", "--sign-in"]), LaunchMode::SignIn);
+        assert_eq!(mode(&["hexway.exe", "--SIGN-IN"]), LaunchMode::SignIn);
+        assert_eq!(mode(&["hexway.exe", "now", "--Sign-In"]), LaunchMode::SignIn);
+        assert_eq!(mode(&["hexway.exe", "--restore-shell", "--sign-in"]), LaunchMode::SignIn, "never the restore");
+        assert_eq!(mode(&["hexway.exe", "--uninstall", "--sign-in"]), LaunchMode::SignIn, "never the uninstaller");
+        assert_eq!(mode(&["x.exe", "--finish-uninstall", "--sign-in"]), LaunchMode::BrokenFinish, "never Hexway");
+        assert_eq!(mode(&["hexway.exe", "--sign-in=yes"]), LaunchMode::Normal);
+        assert_eq!(mode(&["--sign-in"]), LaunchMode::Normal, "the program's own name is never an argument");
     }
 }
