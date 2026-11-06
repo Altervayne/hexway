@@ -13,6 +13,7 @@ use std::marker::PhantomData;
 use std::path::Path;
 
 // -- Windows Imports --
+use windows::Win32::Foundation::E_INVALIDARG;
 use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
 use windows::Win32::Media::MediaFoundation::{
     CODECAPI_AVEncCommonRateControlMode, IMF2DBuffer, IMFAttributes, IMFByteStream, IMFDXGIDeviceManager,
@@ -22,7 +23,7 @@ use windows::Win32::Media::MediaFoundation::{
     MFCreateSample, MFCreateSinkWriterFromMediaSink, MFSTARTUP_LITE, MFShutdown, MFStartup,
     eAVEncCommonRateControlMode_Quality,
 };
-use windows::core::{Interface, PCWSTR};
+use windows::core::{HRESULT, Interface, PCWSTR};
 
 // -- Crate Imports --
 use super::super::file_move::wide;
@@ -131,7 +132,9 @@ impl VideoWriter {
     }
 
     /// Finish the file and close it, so it can be renamed. A file that will
-    /// not close is a failure: its handle would hold the rename.
+    /// not close is a failure: its handle would hold the rename. The sink
+    /// closes the stream when it shuts, so a stream that answers it is
+    /// already closed (`close_outcome`) is not one.
     pub(super) fn finish(mut self) -> Result<(), RecordingFailure> {
         self.held = None;
         // SAFETY: the live writer, finished once.
@@ -140,8 +143,7 @@ impl VideoWriter {
         self.shut_sink();
         // SAFETY: the stream this value owns, closed once.
         match unsafe { self.stream.Close() } {
-            // A stream the sink already closed answers that it is shut.
-            Err(error) if error.code() != MF_E_SHUTDOWN => Err(failed_at(RecordingStep::Close)(error)),
+            Err(error) if close_outcome(error.code()) == CloseOutcome::Failed => Err(failed_at(RecordingStep::Close)(error)),
             _ => Ok(()),
         }
     }
@@ -162,9 +164,34 @@ impl VideoWriter {
         }
         self.shut_sink();
         // SAFETY: the stream this value owns, closed once.
-        if let Err(error) = unsafe { self.stream.Close() } {
+        if let Err(error) = unsafe { self.stream.Close() }
+            && close_outcome(error.code()) == CloseOutcome::Failed
+        {
             eprintln!("hexway: the recording's partial file did not close (hresult 0x{:08X})", error.code().0 as u32);
         }
+    }
+}
+
+/// What closing the stream answered, after the sink was shut.
+#[derive(Debug, PartialEq, Eq)]
+enum CloseOutcome {
+    /// It closed.
+    Closed,
+    /// The sink's shutdown had closed it already: the stream answers that it
+    /// is shut, or, from the file stream, an invalid argument.
+    AlreadyClosed,
+    /// It did not close, so its handle may still hold the file.
+    Failed,
+}
+
+/// The meaning of the answer `code` to closing the stream.
+fn close_outcome(code: HRESULT) -> CloseOutcome {
+    if code.is_ok() {
+        CloseOutcome::Closed
+    } else if code == MF_E_SHUTDOWN || code == E_INVALIDARG {
+        CloseOutcome::AlreadyClosed
+    } else {
+        CloseOutcome::Failed
     }
 }
 
@@ -258,4 +285,25 @@ fn attribute_store(count: u32) -> windows::core::Result<IMFAttributes> {
     // SAFETY: a valid out-param.
     unsafe { MFCreateAttributes(&mut attributes, count) }?;
     attributes.ok_or_else(windows::core::Error::empty)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CloseOutcome, close_outcome};
+    use windows::Win32::Foundation::{E_INVALIDARG, S_OK};
+    use windows::Win32::Media::MediaFoundation::MF_E_SHUTDOWN;
+    use windows::core::HRESULT;
+
+    #[test]
+    fn a_stream_the_sink_already_closed_is_not_a_failure() {
+        assert_eq!(close_outcome(S_OK), CloseOutcome::Closed);
+        assert_eq!(close_outcome(MF_E_SHUTDOWN), CloseOutcome::AlreadyClosed);
+        assert_eq!(close_outcome(E_INVALIDARG), CloseOutcome::AlreadyClosed);
+        assert_eq!(close_outcome(HRESULT(0x8007_0057_u32 as i32)), CloseOutcome::AlreadyClosed);
+    }
+
+    #[test]
+    fn any_other_answer_is_a_failed_close() {
+        assert_eq!(close_outcome(HRESULT(0x8007_0020_u32 as i32)), CloseOutcome::Failed);
+    }
 }
