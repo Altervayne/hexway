@@ -51,7 +51,7 @@ pub(super) fn draw_piece(
             let colour = match dot {
                 Dot::Idle => palette.text_tertiary,
                 Dot::Live => palette.status_critical,
-                Dot::Paused => palette.status_paused,
+                Dot::Paused => palette.recording_paused,
             };
             draw_dot(context, style, (bounds, DOT), colour)
         }
@@ -59,7 +59,7 @@ pub(super) fn draw_piece(
             let colour = match ink {
                 Ink::Primary => palette.text_primary,
                 Ink::Secondary => palette.text_secondary,
-                Ink::Paused => palette.status_paused,
+                Ink::Paused => palette.recording_paused,
             };
             let words = LogicalRect { right: bounds.right + 1.0, ..bounds };
             context.draw_text(text, *text_style, words, colour, TextAlignment::Leading)

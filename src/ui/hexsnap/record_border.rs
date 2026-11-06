@@ -38,7 +38,7 @@ pub fn draw_record_strip(context: &mut RenderContext<'_>, palette: &Palette, sid
                 true => LogicalRect { left: start, right: end, ..whole },
                 false => LogicalRect { top: start, bottom: end, ..whole },
             };
-            context.fill_rect(dash, palette.status_paused)?;
+            context.fill_rect(dash, palette.recording_paused)?;
             start = end + DASH_GAP;
         }
     } else {

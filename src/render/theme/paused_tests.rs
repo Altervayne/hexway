@@ -2,7 +2,7 @@
 //! move to lavender beside a blue accent and only then, its contrast on every
 //! surface, and the two checks that never refuse an accent.
 
-use super::color_math::{Hsl, hue_distance_degrees};
+use super::color_math::{Hsl, contrast_ratio, hue_distance_degrees};
 use super::derive::{palette_on, preset_palette};
 use super::guards::{CheckKind, check_theme};
 use super::surfaces::paused_hue;
@@ -83,6 +83,20 @@ fn the_paused_call_reads_on_every_surface_and_its_checks_never_refuse_an_accent(
             assert!(readable.passes && readable.minimum == 4.5, "{choice:?}: {readable:?}");
             assert!(refusals.iter().all(|refusal| refusal.failed != CheckKind::PausedVersusAccent), "{choice:?}");
             assert!(refusals.iter().all(|refusal| refusal.failed != CheckKind::PausedOnPanels), "{choice:?}");
+        }
+    }
+}
+
+#[test]
+fn the_paused_recording_is_the_mockups_amber_and_reads_on_every_surface() {
+    let amber = Rgb8::new(0xF5, 0xC5, 0x18);
+    assert_eq!(rgb(Palette::CORRIDOR.recording_paused), amber);
+    for family in [SurfaceFamily::Warm, SurfaceFamily::Graphite, SurfaceFamily::Void] {
+        for preset in AccentPreset::ALL {
+            let palette = on(family, AccentChoice::Preset(preset));
+            assert_eq!(rgb(palette.recording_paused), amber, "{family:?} {preset:?}");
+            let ratio = contrast_ratio(amber, rgb(palette.surface_raised));
+            assert!(ratio >= 4.5, "{family:?}: {ratio}");
         }
     }
 }

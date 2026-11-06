@@ -68,6 +68,9 @@ backspace = Backspace
 click = Click
 drag = Drag
 wheel = Wheel
+# The wheel turned away from the person, and toward.
+wheel_up = Wheel up
+wheel_down = Wheel down
 # What a key found by its place on the keyboard is called when its layout
 # cannot say what is printed on it.
 top_row = Top row
@@ -5668,8 +5671,6 @@ no_delay = No delay
 delay_seconds = {seconds} seconds
 # The plate naming what a capture would take: its name, then its kind.
 area = Area
-colour_box = Colour box
-control = Control
 desktop = Desktop
 # {number}: the screen's number, from 1.
 display = Display {number}
@@ -5677,7 +5678,6 @@ display = Display {number}
 screens = {screens} screens
 kind_window = window
 kind_control = control
-kind_area = area
 kind_screen = screen
 # The chip after a capture: what became of it, then the line under it.
 copied_saved = Copied and saved
@@ -5825,11 +5825,12 @@ item = item
 
 [hint]
 # Hexsnap's hint list: what a click, the wheel, a drag and its keys do.
-take_window = Take this window
-take_control = Take this control
-smaller_larger = Smaller or larger
-change_level = Change level
-draw_area = Draw an area
+# The wheel or Page Up, and the wheel or Page Down: a step out to a larger
+# box, and back in to a smaller one.
+larger = Larger
+smaller = Smaller
+# A drag in Region.
+draw = Draw
 skip_snap = Hold to skip snap
 # While Ctrl is held during a drag.
 snap_off = Snapping is off while held
