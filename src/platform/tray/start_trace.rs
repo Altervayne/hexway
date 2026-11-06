@@ -7,8 +7,8 @@
 //! finds a taskbar window shown with no show event heard adds one on the same
 //! clock. The `process`
 //! line also says whether Explorer's taskbar window exists, how long before
-//! this process Explorer started, and the window its tray names as
-//! `TaskbandHWND`.
+//! this process Explorer started, the window its tray names as
+//! `TaskbandHWND`, and whether the launch came from sign-in.
 
 // -- Std Imports --
 use std::io::Write;
@@ -56,9 +56,19 @@ pub(crate) fn trace_start(name: &str, detail: impl FnOnce() -> String) {
     let _ = writeln!(std::io::stderr().lock(), "{line}");
 }
 
-/// What Explorer's taskbar looks like as this process starts, for the
-/// `process` line.
-pub(crate) fn explorer_at_start() -> String {
+/// The `process` line's detail: Explorer's taskbar as this process starts,
+/// then the sign-in mark when `sign_in`.
+pub(crate) fn process_at_start(sign_in: bool) -> String {
+    launch_detail(explorer_at_start(), sign_in)
+}
+
+/// `explorer`, marked when the launch came from sign-in.
+fn launch_detail(explorer: String, sign_in: bool) -> String {
+    if sign_in { format!("{explorer} (--sign-in)") } else { explorer }
+}
+
+/// What Explorer's taskbar looks like as this process starts.
+fn explorer_at_start() -> String {
     let Some(tray) = ExplorerTray::default().find() else {
         return explorer_detail(None);
     };
@@ -129,7 +139,10 @@ fn explorer_detail(seen: Option<&ExplorerSeen>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{ExplorerSeen, TICKS_PER_MS, UNIX_EPOCH_TICKS, explorer_detail, ms_since, offset_ms, start_line, trace_start};
+    use super::{
+        ExplorerSeen, TICKS_PER_MS, UNIX_EPOCH_TICKS, explorer_detail, launch_detail, ms_since, offset_ms, start_line,
+        trace_start,
+    };
 
     #[test]
     fn a_start_line_names_the_step_the_time_and_then_its_detail() {
@@ -190,6 +203,13 @@ mod tests {
             explorer_detail(Some(&unread)),
             "(explorer taskbar window: yes, explorer.exe start unknown, TaskbandHWND none in explorer's process)"
         );
+    }
+
+    #[test]
+    fn the_process_detail_marks_a_launch_from_sign_in_only() {
+        let explorer = || "(explorer taskbar window: no)".to_owned();
+        assert_eq!(launch_detail(explorer(), true), "(explorer taskbar window: no) (--sign-in)");
+        assert_eq!(launch_detail(explorer(), false), "(explorer taskbar window: no)");
     }
 
     #[test]

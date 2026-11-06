@@ -30,6 +30,7 @@ fn main() -> Result<ExitCode, Error> {
         LaunchMode::Uninstall { quiet } => Ok(uninstall(quiet)),
         LaunchMode::FinishUninstall { process_id, folder } => Ok(finish_uninstall(process_id, folder)),
         LaunchMode::BrokenFinish => Ok(ExitCode::FAILURE),
-        LaunchMode::Normal => run_hexway().map(|()| ExitCode::SUCCESS),
+        LaunchMode::Normal => run_hexway(false).map(|()| ExitCode::SUCCESS),
+        LaunchMode::SignIn => run_hexway(true).map(|()| ExitCode::SUCCESS),
     }
 }

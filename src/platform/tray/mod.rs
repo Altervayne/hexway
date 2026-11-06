@@ -46,7 +46,7 @@ pub(in crate::platform) use shell_trace::{
     watch_foreground_in_trace,
 };
 pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};
-pub(crate) use start_trace::{explorer_at_start, trace_start};
+pub(crate) use start_trace::{process_at_start, trace_start};
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 
 // -- Std Imports --

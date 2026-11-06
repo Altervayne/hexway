@@ -163,25 +163,54 @@ pub(super) fn phase_of(identity: &ProgramIdentity, host: HWND) -> OtherPhase {
     }
 }
 
+/// What a launch that ends in favor of a running Hexway asks it for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum HandOverAsk {
+    /// Open its settings: someone started Hexway by hand and expects to see
+    /// it answer.
+    Settings,
+    /// Nothing: a start at sign-in that finds Hexway running ends unseen.
+    Nothing,
+}
+
+/// A launch by hand asks for the settings; a launch from sign-in asks for
+/// nothing.
+pub(super) fn hand_over_ask(sign_in: bool) -> HandOverAsk {
+    if sign_in { HandOverAsk::Nothing } else { HandOverAsk::Settings }
+}
+
 /// Hand this launch over to a Hexway that wins it: that one is asked to open
 /// its settings and may take the foreground. Returns whether this launch
 /// should end now, before it reads, docks or registers anything. `own_host`
 /// is this launch's host, already created, so a launch in the same instant
 /// sees it.
 pub fn hand_over_to_running_hexway(own_host: WindowHandle) -> bool {
+    hand_over_launch(own_host, false)
+}
+
+/// As `hand_over_to_running_hexway`, for a launch that `sign_in` marks as
+/// coming from sign-in: it ends without asking the winner for anything.
+pub fn hand_over_launch(own_host: WindowHandle, sign_in: bool) -> bool {
+    hand_over_among(&program_identity(), other_hosts(own_host.hwnd()), sign_in)
+}
+
+/// Hand this launch over to the first of `others` (hosts of `identity`, with
+/// their process ids) that wins it.
+fn hand_over_among(identity: &ProgramIdentity, others: Vec<(HWND, u32)>, sign_in: bool) -> bool {
     let own_id = std::process::id();
-    let identity = program_identity();
-    let winner = other_hosts(own_host.hwnd()).into_iter().find(|(host, id)| {
-        meet_at_launch(own_id, *id, phase_of(&identity, *host)) == Meeting::EndSelf
+    let winner = others.into_iter().find(|(host, id)| {
+        meet_at_launch(own_id, *id, phase_of(identity, *host)) == Meeting::EndSelf
     });
     let Some((host, id)) = winner else {
         return false;
     };
-    // SAFETY: both calls only post or grant; neither waits on the other
-    // process.
-    unsafe {
-        let _ = AllowSetForegroundWindow(id);
-        let _ = PostMessageW(Some(host), show_settings_message(), WPARAM(0), LPARAM(0));
+    if hand_over_ask(sign_in) == HandOverAsk::Settings {
+        // SAFETY: both calls only post or grant; neither waits on the other
+        // process.
+        unsafe {
+            let _ = AllowSetForegroundWindow(id);
+            let _ = PostMessageW(Some(host), show_settings_message(), WPARAM(0), LPARAM(0));
+        }
     }
     true
 }
@@ -250,9 +279,10 @@ pub(super) fn busy_mark(identity: &ProgramIdentity, host: HWND) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        Meeting, OtherPhase, finish_starting, hosts_of, mark_started, meet_at_launch,
-        meet_once_started, phase_of, remove_marks, remove_started_mark,
+        HandOverAsk, Meeting, OtherPhase, finish_starting, hand_over_among, hand_over_ask, hosts_of, mark_started,
+        meet_at_launch, meet_once_started, phase_of, remove_marks, remove_started_mark, show_settings_message,
     };
+    use windows::Win32::UI::WindowsAndMessaging::{MSG, PM_REMOVE, PeekMessageW};
     use crate::platform::program_identity::{HEXPICK, HEXWAY};
     use crate::platform::window_roles::{create_host_window, host_window_of};
     use windows::Win32::UI::WindowsAndMessaging::FindWindowExW;
@@ -323,6 +353,32 @@ mod tests {
         assert_eq!(phase_of(&HEXPICK, second), OtherPhase::Starting);
         assert_eq!(meet_at_launch(5, 9, phase_of(&HEXPICK, second)), Meeting::Stay, "the started one stays");
         remove_marks(&HEXPICK, first);
+    }
+
+    #[test]
+    fn a_launch_from_sign_in_hands_over_silently_and_one_by_hand_asks_for_the_settings() {
+        assert_eq!(hand_over_ask(true), HandOverAsk::Nothing);
+        assert_eq!(hand_over_ask(false), HandOverAsk::Settings);
+    }
+
+    #[test]
+    fn a_launch_from_sign_in_posts_nothing_to_the_started_winner_and_one_by_hand_asks_it_for_the_settings() {
+        let winner = create_host_window().expect("a host window");
+        let window = winner.handle().hwnd();
+        mark_started(&HEXWAY, window);
+        let others = vec![(window, std::process::id())];
+        let message = show_settings_message();
+        let posted = || {
+            let mut taken = MSG::default();
+            // SAFETY: takes one message of this thread's own window from its
+            // own queue.
+            unsafe { PeekMessageW(&mut taken, Some(window), message, message, PM_REMOVE) }.as_bool()
+        };
+        assert!(hand_over_among(&HEXWAY, others.clone(), true), "the launch still ends");
+        assert!(!posted(), "a launch from sign-in asks for nothing");
+        assert!(hand_over_among(&HEXWAY, others, false));
+        assert!(posted(), "a launch by hand asks for the settings");
+        remove_marks(&HEXWAY, window);
     }
 
     #[test]

@@ -15,6 +15,7 @@ pub enum Error {
     WindowClassRegistrationFailed(u32),
     WindowCreationFailed(u32),
     AppbarRegistrationFailed,
+    ShellNotReady,
     TimerRegistrationFailed(u32),
     MessageLoopFailed(u32),
     SignOutFailed(u32),
@@ -50,6 +51,7 @@ impl Display for Error {
                 "window creation failed (win32 error 0x{error_code:08X})"
             ),
             Error::AppbarRegistrationFailed => write!(formatter, "appbar registration failed"),
+            Error::ShellNotReady => write!(formatter, "Explorer's taskbar did not answer appbar calls in time"),
             Error::TimerRegistrationFailed(error_code) => write!(
                 formatter,
                 "timer registration failed (win32 error 0x{error_code:08X})"

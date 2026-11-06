@@ -212,9 +212,18 @@ pub(super) struct PendingSystemEvents {
 }
 
 impl PendingSystemEvents {
-    fn with(self, event: SystemEvent) -> Self {
+    pub(super) fn with(self, event: SystemEvent) -> Self {
         Self {
             bits: self.bits | event.bit(),
+        }
+    }
+
+    /// Only what another program asked for: the settings, a module's verb,
+    /// Setup's quit. Every other event tells of a state a later read sees.
+    pub(super) fn requests_only(self) -> Self {
+        let requests = [SystemEvent::SettingsRequested, SystemEvent::ModuleOpenRequested, SystemEvent::QuitForSetup];
+        Self {
+            bits: self.bits & requests.iter().fold(0, |bits, event| bits | event.bit()),
         }
     }
 
@@ -391,5 +400,20 @@ mod tests {
             [SystemEvent::ShellRestarted]
         );
         assert_eq!(take_pending_system_events().events().count(), 0);
+    }
+
+    #[test]
+    fn only_the_requests_of_other_programs_survive_and_every_broadcast_goes() {
+        let every = SystemEvent::ALL.into_iter().fold(PendingSystemEvents::default(), PendingSystemEvents::with);
+        assert_eq!(
+            every.requests_only().events().collect::<Vec<_>>(),
+            [SystemEvent::SettingsRequested, SystemEvent::ModuleOpenRequested, SystemEvent::QuitForSetup]
+        );
+        let broadcasts = PendingSystemEvents::default()
+            .with(SystemEvent::ShellRestarted)
+            .with(SystemEvent::DisplayChanged)
+            .with(SystemEvent::AppbarLayout)
+            .with(SystemEvent::MotionSettingChanged);
+        assert_eq!(broadcasts.requests_only(), PendingSystemEvents::default());
     }
 }
