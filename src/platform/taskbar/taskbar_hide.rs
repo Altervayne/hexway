@@ -22,9 +22,10 @@ use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
+use super::show_notes::{WindowLook, note_looked};
 use super::windows_taskbar::windows_taskbar_windows;
-use crate::platform::foreign::process_facts;
-use crate::platform::tray::TRAY_THREAD_NAMES;
+use crate::platform::foreign::{class_of, process_facts, screen_of};
+use crate::platform::tray::{TRAY_THREAD_NAMES, trace_start};
 
 /// Hexway hid the Windows taskbar and has not shown it again.
 static HEXWAY_HIDES: AtomicBool = AtomicBool::new(false);
@@ -95,21 +96,39 @@ pub fn hide_windows_taskbars() -> bool {
     !windows.is_empty()
 }
 
-/// Hide the windows of the Windows taskbar that show again. Returns how many
-/// there were.
-pub fn hide_shown_taskbars() -> usize {
+/// Hide the windows of the Windows taskbar owned by the Explorer process
+/// `process` that show again; another process's, such as a restarted
+/// Explorer's before its auto-hide is set back, are left alone. Returns how
+/// many there were. Each one shown with no show event heard and no hide in
+/// flight is traced, with `by` naming the look that found it.
+pub fn hide_shown_taskbars(process: u32, by: &str) -> usize {
     let mut hidden = 0;
-    for (window, _) in windows_taskbar_windows() {
-        // SAFETY: asks whether a window shows, then asks it to hide, without
-        // waiting on its process.
+    for (window, _) in windows_taskbar_windows().into_iter().filter(|(_, owner)| *owner == process) {
+        // SAFETY: asks whether a window the system just named is visible.
+        let visible = unsafe { IsWindowVisible(window) }.as_bool();
+        let WindowLook::Shown { unheard } = note_looked(window.0 as isize, visible) else {
+            continue;
+        };
+        // SAFETY: asks another process's window to hide, without waiting.
         unsafe {
-            if IsWindowVisible(window).as_bool() {
-                let _ = ShowWindowAsync(window, SW_HIDE);
-                hidden += 1;
-            }
+            let _ = ShowWindowAsync(window, SW_HIDE);
+        }
+        hidden += 1;
+        if unheard {
+            trace_start("taskbar window hidden with no show heard", || {
+                unheard_detail(&class_of(window), screen_of(window).as_deref(), by)
+            });
         }
     }
     hidden
+}
+
+/// The detail of the line for a taskbar window of the class `class` on the
+/// screen `screen`, found shown by the look `by` with no show event heard.
+fn unheard_detail(class: &str, screen: Option<&str>, by: &str) -> String {
+    let which = if class.eq_ignore_ascii_case("Shell_TrayWnd") { "primary" } else { "secondary" };
+    let screen = screen.unwrap_or("unknown");
+    format!("({which} {class} on {screen}, look: {by})")
 }
 
 /// Show every window of the Windows taskbar again, never activating one.
@@ -139,4 +158,22 @@ pub fn windows_taskbar_process() -> Option<u32> {
         .into_iter()
         .map(|(_, process)| process)
         .find(|process| process_facts(*process).image_path.to_ascii_lowercase().ends_with("\\explorer.exe"))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::unheard_detail;
+
+    #[test]
+    fn an_unheard_taskbar_window_is_named_by_its_taskbar_its_screen_and_the_look() {
+        assert_eq!(
+            unheard_detail("Shell_SecondaryTrayWnd", Some("\\\\.\\DISPLAY2"), "bands"),
+            "(secondary Shell_SecondaryTrayWnd on \\\\.\\DISPLAY2, look: bands)"
+        );
+        assert_eq!(unheard_detail("Shell_TrayWnd", None, "tick"), "(primary Shell_TrayWnd on unknown, look: tick)");
+    }
 }

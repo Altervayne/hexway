@@ -7,6 +7,7 @@
 mod badge_switch;
 mod holder;
 mod machine;
+mod show_notes;
 mod taskbar_hide;
 mod taskbar_watch;
 mod windows_taskbar;

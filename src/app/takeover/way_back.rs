@@ -4,13 +4,17 @@
 //! restore command when a hold was never given back. The order is the
 //! safety. A take records how Windows was before it changes anything, and
 //! with no record nothing changes, so whatever ends Hexway afterwards, its
-//! next start can put the taskbar back. Its bars settle their bands once the
-//! taskbar is hidden and before Hexway's tray is first, while the shell's
-//! appbar calls still reach Explorer. A give-back shows the taskbar before
-//! anything else, lets the tray go, and
-//! puts auto-hide back last, checking it landed; only a checked give-back
-//! writes the record clean, so a failed one is tried again at the next
-//! start. A record that cannot be read changes no persistent setting.
+//! next start can put the taskbar back. It then listens for Explorer showing
+//! the taskbar before it sets auto-hide, since setting it, hiding and
+//! settling the bands each make Explorer lay out and show its taskbars again;
+//! a show heard meanwhile waits until the hold stands, and a refused take
+//! stops listening. Its bars settle their bands once the taskbar is hidden
+//! and before Hexway's tray is first, while the shell's appbar calls still
+//! reach Explorer. A give-back shows the taskbar
+//! before anything else, lets the tray go, and puts auto-hide back last,
+//! checking it landed; only a checked give-back writes the record clean, so
+//! a failed one is tried again at the next start. A record that cannot be
+//! read changes no persistent setting.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -31,6 +35,13 @@ pub(in crate::app) trait ShellHands {
     /// Hide every window of the Windows taskbar. Returns whether one was.
     fn hide_taskbars(&mut self) -> bool;
     fn show_taskbars(&mut self);
+    /// Hide the windows of the Windows taskbar of the Explorer process
+    /// `explorer` that show now, `by` naming the look for the trace. Returns
+    /// how many there were.
+    fn hide_shown_taskbars(&mut self, explorer: u32, by: &'static str) -> usize;
+    /// Start hearing Explorer show a window of its taskbar.
+    fn watch_shows(&mut self);
+    fn stop_watching_shows(&mut self);
     /// Whether the Windows taskbar's main window is hidden now.
     fn taskbar_hidden(&mut self) -> bool;
     /// Negotiate every bar's band again with the shell.
@@ -72,22 +83,25 @@ pub(in crate::app) struct GiveBack {
 }
 
 /// Take the Windows taskbar's place for the process `owner` (its id and
-/// start time) at `now`, in seconds since 1970 UTC: read, record, set,
-/// hide, settle the bands, take the tray; a tray that is not taken gives
-/// everything back.
+/// start time) at `now`, in seconds since 1970 UTC: read, record, watch,
+/// set, hide, settle the bands, take the tray; a take that does not hide or
+/// whose tray is not taken stops watching and gives everything back.
 pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), now: i64) -> Result<Hold, TakeRefusal> {
     let before = hands.taskbar_state().ok_or(TakeRefusal::StateUnread)?;
     let hold = Hold { owner_id: owner.0, owner_started: owner.1, before, applied: before | AUTO_HIDE, taken_at: now };
     if !hands.write_hold(&hold) {
         return Err(TakeRefusal::NoRecord);
     }
+    hands.watch_shows();
     hands.set_taskbar_state(hold.applied);
     if !hands.hide_taskbars() {
+        hands.stop_watching_shows();
         give_back(hands, Some(before), LastEnd::Clean);
         return Err(TakeRefusal::NotHidden);
     }
     hands.settle_bands();
     if !hands.take_tray() {
+        hands.stop_watching_shows();
         give_back(hands, Some(before), LastEnd::Clean);
         return Err(TakeRefusal::NoTray);
     }

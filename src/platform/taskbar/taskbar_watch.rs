@@ -2,7 +2,9 @@
 //! out-of-context `EVENT_OBJECT_SHOW` hook, scoped to the `explorer.exe`
 //! that owns the taskbar, so a display change, a new screen's taskbar or an
 //! Explorer whim that shows it again is heard at once, with no timer. The
-//! callback only notes the event; the app decides whether to hide again.
+//! callback only notes the event and the window it names; the app decides
+//! whether to hide again, and a hide by level tells the windows it finds
+//! shown with no event heard.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
@@ -12,6 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
+use super::show_notes::{forget_notes, note_heard};
 use super::windows_taskbar::TASKBAR_CLASSES;
 use crate::platform::callback_guard::caught;
 use crate::platform::message_loop::with_current_handler;
@@ -47,6 +50,7 @@ impl Drop for TaskbarShowWatch {
         unsafe {
             let _ = UnhookWinEvent(self.hook);
         }
+        forget_notes();
     }
 }
 
@@ -74,6 +78,7 @@ fn note_taskbar_shown(window: HWND, object: i32, child: i32) {
     let length = unsafe { GetClassNameW(window, &mut name) };
     let class = String::from_utf16_lossy(&name[..usize::try_from(length).unwrap_or(0).min(name.len())]);
     if TASKBAR_CLASSES.iter().any(|taskbar| class.eq_ignore_ascii_case(taskbar)) {
+        note_heard(window.0 as isize);
         note_system_event(SystemEvent::TaskbarShown);
         with_current_handler(|_| {});
     }

@@ -31,8 +31,8 @@ use super::screens::NoticeWindow;
 use crate::app::takeover::{BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, TakeoverPhase, unix_now};
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
-    TaskbarShowWatch, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state, trace_start,
-    windows_taskbar_hidden,
+    TaskbarShowWatch, hide_shown_taskbars, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
+    trace_start, windows_taskbar_hidden,
 };
 
 /// What the UI thread keeps of the takeover.
@@ -49,6 +49,9 @@ pub(super) struct TakeoverSide {
     pub(super) hold: Option<Hold>,
     /// Hearing Explorer show its taskbar while it is hidden.
     pub(super) watch: Option<TaskbarShowWatch>,
+    /// The Explorer process whose taskbar the take or the last restart hid:
+    /// the only one whose windows a look hides by level.
+    pub(super) explorer: Option<u32>,
     pub(super) rehide: RehideWatch,
     /// When the bars last re-docked after Explorer's taskbar changed, and
     /// how their bands settle after it.
@@ -83,6 +86,7 @@ impl Default for TakeoverSide {
             record: None,
             hold: None,
             watch: None,
+            explorer: None,
             rehide: RehideWatch::default(),
             redocked_at: None,
             band: BandFollow::default(),
@@ -139,6 +143,18 @@ impl ShellHands for AppState {
 
     fn show_taskbars(&mut self) {
         show_windows_taskbars();
+    }
+
+    fn hide_shown_taskbars(&mut self, explorer: u32, by: &'static str) -> usize {
+        hide_shown_taskbars(explorer, by)
+    }
+
+    fn watch_shows(&mut self) {
+        self.watch_taskbar();
+    }
+
+    fn stop_watching_shows(&mut self) {
+        self.takeover.watch = None;
     }
 
     fn taskbar_hidden(&mut self) -> bool {

@@ -4,7 +4,8 @@
 //! screen's edge while Hexway holds the taskbar. A band out of
 //! place renegotiates; once all match the looks stop, and after the last one
 //! a band still out of place is said once. A bar that pops out reserves no
-//! band and is left out.
+//! band and is left out. Each look first hides any window of Explorer's
+//! taskbar that shows while the hold stands.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -23,6 +24,7 @@ impl AppState {
     /// A look at the bands is due.
     pub(in crate::app::state) fn on_band_check_timer(&mut self) {
         self.host.handle().stop_timer(BAND_CHECK_TIMER);
+        self.look_at_taskbar_hold("bands");
         let held = self.takeover.phase.holds();
         let docked: Vec<_> = self.bars.iter().filter(|bar| bar.pop.is_none()).collect();
         let matched = docked.iter().all(|bar| {

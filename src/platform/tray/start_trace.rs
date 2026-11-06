@@ -3,7 +3,9 @@
 //! milliseconds since the operating system created the process (the loader and
 //! any scan before `main` included), so a sign-in reads against any other
 //! process's start time. These lines sit outside the limiter, about two dozen
-//! in all, and keep their order with the other trace lines. The `process`
+//! in all, and keep their order with the other trace lines; a hide that
+//! finds a taskbar window shown with no show event heard adds one on the same
+//! clock. The `process`
 //! line also says whether Explorer's taskbar window exists, how long before
 //! this process Explorer started, and the window its tray names as
 //! `TaskbandHWND`.

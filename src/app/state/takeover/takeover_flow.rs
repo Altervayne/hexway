@@ -9,12 +9,11 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::takeover::{
-    GiveBack, HELD, KeySwitch, ShellHands, TakeoverPhase, WayBack, give_back, keep_keys, may_take, original_of,
-    owner_of, take_over, unix_now,
+    HELD, KeySwitch, TakeoverPhase, WayBack, bring_back, keep_keys, may_take, owner_of, take_over, unix_now,
 };
 use crate::config::{save_shell_kept, save_shell_off};
 use crate::locale::TextKey;
-use crate::platform::own_process;
+use crate::platform::{own_process, taskbar_state};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 use crate::ui::{LineOffer, TaskbarAction};
@@ -105,7 +104,6 @@ impl AppState {
             Some(updated) => TakeoverPhase::trial(side.clock(), updated),
             None => TakeoverPhase::Kept,
         };
-        self.watch_taskbar();
         self.follow_status_net();
         self.after_taskbar_changed();
         self.show_takeover_chip();
@@ -139,7 +137,8 @@ impl AppState {
 
     /// Give the Windows taskbar back as `way`. Turning it off and Reset all
     /// also forget the choice, held or not. A hold the restore guard already
-    /// gave back, after a panic, only leaves the app's own state to follow.
+    /// gave back, after a panic, has the taskbar shown once more and the tray
+    /// let go, and leaves the app's own state to follow.
     pub(in crate::app::state) fn bring_taskbar_back(&mut self, way: WayBack) {
         if matches!(way, WayBack::TurnedOff | WayBack::ResetAll) {
             self.forget_kept_taskbar();
@@ -147,22 +146,11 @@ impl AppState {
         if way == WayBack::ResetAll {
             self.forget_win_keys();
         }
-        let held = HELD.take();
-        if held.is_none() && !self.takeover.phase.holds() {
+        let holds = self.takeover.phase.holds();
+        let Some(back) = bring_back(self, &HELD, holds, taskbar_state, way) else {
             return;
-        }
-        self.close_takeover_chip();
-        self.takeover.watch = None;
-        let back = match held {
-            Some(held) => {
-                let live = crate::platform::taskbar_state();
-                give_back(self, Some(original_of(&held.hold, live)), way.last_end())
-            }
-            None => {
-                self.give_back_tray();
-                GiveBack { put_back: true, recorded: true }
-            }
         };
+        self.close_takeover_chip();
         let side = &mut self.takeover;
         side.phase = TakeoverPhase::Beside;
         side.hold = None;

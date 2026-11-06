@@ -11,6 +11,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::recovery::{Settled, settle};
+use super::restore_guard::HeldSlot;
 use super::way_back::{AUTO_HIDE, ShellHands, TakeRefusal, WayBack, give_back, original_of, take_over};
 use crate::config::{Hold, LastEnd, RecordRead, RestoreRecord, SetAside};
 
@@ -25,6 +26,15 @@ pub(super) struct Recorder {
     pub(super) taskbars: bool,
     pub(super) hidden: bool,
     pub(super) tray_takes: bool,
+    /// Settling the bands makes Explorer show a secondary screen's taskbar.
+    pub(super) bands_show_secondary: bool,
+    pub(super) secondary_shown: bool,
+    pub(super) watching: bool,
+    /// The Explorer process the taskbar's windows belong to.
+    pub(super) explorer: u32,
+    /// Whether `slot` held a hold at each show, when one is watched.
+    pub(super) slot: Option<&'static HeldSlot>,
+    pub(super) held_at_show: Vec<bool>,
 }
 
 impl Default for Recorder {
@@ -37,6 +47,12 @@ impl Default for Recorder {
             taskbars: true,
             hidden: false,
             tray_takes: true,
+            bands_show_secondary: false,
+            secondary_shown: false,
+            watching: false,
+            explorer: 1,
+            slot: None,
+            held_at_show: Vec::new(),
         }
     }
 }
@@ -57,17 +73,40 @@ impl ShellHands for Recorder {
     fn hide_taskbars(&mut self) -> bool {
         self.steps.push("hide".to_owned());
         self.hidden = self.taskbars;
+        self.secondary_shown &= !self.taskbars;
         self.taskbars
     }
     fn show_taskbars(&mut self) {
         self.steps.push("show".to_owned());
         self.hidden = false;
+        self.secondary_shown = self.taskbars;
+        self.held_at_show.extend(self.slot.map(HeldSlot::holds));
+    }
+    fn hide_shown_taskbars(&mut self, explorer: u32, by: &'static str) -> usize {
+        if explorer != self.explorer {
+            self.steps.push(format!("hide shown 0 by {by}"));
+            return 0;
+        }
+        let shown = usize::from(self.taskbars && !self.hidden) + usize::from(self.secondary_shown);
+        self.steps.push(format!("hide shown {shown} by {by}"));
+        self.hidden = self.taskbars;
+        self.secondary_shown = false;
+        shown
+    }
+    fn watch_shows(&mut self) {
+        self.steps.push("watch".to_owned());
+        self.watching = true;
+    }
+    fn stop_watching_shows(&mut self) {
+        self.steps.push("unwatch".to_owned());
+        self.watching = false;
     }
     fn taskbar_hidden(&mut self) -> bool {
         self.hidden
     }
     fn settle_bands(&mut self) {
         self.steps.push("bands".to_owned());
+        self.secondary_shown |= self.bands_show_secondary;
     }
     fn take_tray(&mut self) -> bool {
         self.steps.push("take tray".to_owned());
@@ -92,7 +131,7 @@ impl ShellHands for Recorder {
     }
 }
 
-fn steps(hands: &Recorder) -> Vec<&str> {
+pub(super) fn steps(hands: &Recorder) -> Vec<&str> {
     hands.steps.iter().map(String::as_str).collect()
 }
 
@@ -100,7 +139,7 @@ fn steps(hands: &Recorder) -> Vec<&str> {
 fn a_take_records_before_it_changes_anything() {
     let mut hands = Recorder::default();
     let hold = take_over(&mut hands, (14212, 99), 1_000).expect("taken");
-    assert_eq!(steps(&hands), ["read", "hold 2 3", "set 3", "hide", "bands", "take tray"]);
+    assert_eq!(steps(&hands), ["read", "hold 2 3", "watch", "set 3", "hide", "bands", "take tray"]);
     assert_eq!(hold, Hold { owner_id: 14212, owner_started: 99, before: 2, applied: 2 | AUTO_HIDE, taken_at: 1_000 });
     let mut already = Recorder { state: Some(3), ..Recorder::default() };
     take_over(&mut already, (1, 1), 0).expect("taken");
@@ -135,7 +174,7 @@ fn a_take_with_no_taskbar_to_hide_puts_back_what_it_set() {
     assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NotHidden));
     assert_eq!(
         steps(&hands),
-        ["read", "hold 2 3", "set 3", "hide", "show", "tray", "set 2", "read", "release Clean"]
+        ["read", "hold 2 3", "watch", "set 3", "hide", "unwatch", "show", "tray", "set 2", "read", "release Clean"]
     );
     assert_eq!(hands.state, Some(2));
 }
@@ -146,7 +185,10 @@ fn a_take_whose_tray_is_not_taken_gives_everything_back() {
     assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NoTray));
     assert_eq!(
         steps(&hands),
-        ["read", "hold 2 3", "set 3", "hide", "bands", "take tray", "show", "tray", "set 2", "read", "release Clean"]
+        [
+            "read", "hold 2 3", "watch", "set 3", "hide", "bands", "take tray", "unwatch", "show", "tray", "set 2", "read",
+            "release Clean"
+        ]
     );
     assert!(!hands.hidden && hands.state == Some(2), "no taskbar is left hidden with no tray");
 }

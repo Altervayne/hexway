@@ -9,15 +9,20 @@
 //! while Explorer releases its strip, and its tray looks again so it ends up
 //! first, also on every layout pass, since Explorer raises its tray window
 //! on one without showing its taskbar. Each second, a hold the restore guard already gave back is
-//! followed, and a record deleted mid-hold is written again.
+//! followed, and a record deleted mid-hold is written again. A taskbar
+//! window Explorer showed with no show event heard (one shown before the
+//! listening began, or one that stays shown through later passes) is hidden
+//! by level: on every layout pass, at every look at the bands, and each
+//! second. Only the held Explorer's windows: a restarted Explorer's wait
+//! until its auto-hide is back.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use super::super::AppState;
-use crate::app::takeover::{BandStep, HELD, RehideStep, ShellHands, WayBack};
-use crate::platform::{TaskbarShowWatch, TrayOrder, hide_shown_taskbars, windows_taskbar_process};
+use crate::app::takeover::{BandStep, HELD, HoldLook, RehideStep, ShellHands, WayBack, look_at_hold};
+use crate::platform::{TaskbarShowWatch, TrayOrder, windows_taskbar_process};
 use crate::ui::LineOffer;
 use crate::ui::settings_copy as copy;
 
@@ -26,16 +31,22 @@ use crate::ui::settings_copy as copy;
 const REDOCK_EVERY: Duration = Duration::from_secs(2);
 
 impl AppState {
-    /// Listen for Explorer showing its taskbar while Hexway hides it.
+    /// Listen for Explorer showing its taskbar while Hexway hides it; that
+    /// Explorer's windows are the ones the looks hide by level.
     pub(super) fn watch_taskbar(&mut self) {
         let process = windows_taskbar_process();
+        self.takeover.explorer = process;
         let watched = self.takeover.watch.as_ref().map(TaskbarShowWatch::process);
         if process.is_some() && process == watched {
             return;
         }
         self.takeover.watch = process.and_then(TaskbarShowWatch::start);
-        if self.takeover.watch.is_none() {
-            eprintln!("hexway: the Windows taskbar showing again cannot be heard; it is hidden again when Explorer restarts");
+        match (process, &self.takeover.watch) {
+            (_, Some(_)) => {}
+            (None, None) => eprintln!("hexway: Explorer shows no taskbar to listen to"),
+            (Some(_), None) => eprintln!(
+                "hexway: the Windows taskbar showing again cannot be heard; while it is held, the next look hides it"
+            ),
         }
     }
 
@@ -47,7 +58,9 @@ impl AppState {
         let now = self.takeover.clock();
         match self.takeover.rehide.shown(now) {
             RehideStep::Hide { new_pass } => {
-                hide_shown_taskbars();
+                if let Some(explorer) = self.takeover.explorer {
+                    self.hide_shown_taskbars(explorer, "show");
+                }
                 let due = self.takeover.redocked_at.is_none_or(|at| now.saturating_sub(at) >= REDOCK_EVERY);
                 if new_pass && due {
                     self.after_taskbar_changed();
@@ -95,6 +108,7 @@ impl AppState {
     /// looks again; and while Explorer's strip is still being released after
     /// a change, the bands renegotiate once more.
     pub(in crate::app::state) fn on_appbar_layout(&mut self) {
+        self.look_at_taskbar_hold("layout");
         let holds = self.takeover.phase.holds();
         let answer = self.takeover.band.answer_layout_pass(self.takeover.clock(), holds);
         if answer.look_again {
@@ -124,16 +138,26 @@ impl AppState {
         }
     }
 
-    /// A second passed while Hexway holds the taskbar: a hold the restore
-    /// guard gave back is followed, and a record deleted is written again.
+    /// Look at the hold, `by` naming the look: while it stands, whatever
+    /// window of the held Explorer's taskbar shows is hidden.
+    pub(super) fn look_at_taskbar_hold(&mut self, by: &'static str) -> HoldLook {
+        let (phase, explorer) = (self.takeover.phase, self.takeover.explorer);
+        look_at_hold(self, phase, &HELD, explorer, by)
+    }
+
+    /// A second passed: a hold the restore guard gave back is followed; while
+    /// one stands, a taskbar window that shows unheard is hidden, and a
+    /// record deleted is written again.
     pub(super) fn check_hold(&mut self) {
-        if !self.takeover.phase.holds() {
-            return;
+        match self.look_at_taskbar_hold("tick") {
+            HoldLook::Beside => {}
+            HoldLook::GivenBack => self.bring_taskbar_back(WayBack::Panic),
+            HoldLook::Held { .. } => self.rewrite_deleted_record(),
         }
-        if !HELD.holds() {
-            self.bring_taskbar_back(WayBack::Panic);
-            return;
-        }
+    }
+
+    /// The record was deleted mid-hold: it is written again.
+    fn rewrite_deleted_record(&mut self) {
         let gone = self.takeover.record.as_ref().is_some_and(|record| !record.path().exists());
         if let (true, Some(hold)) = (gone, self.takeover.hold) {
             eprintln!("hexway: the note about Windows' taskbar was deleted, so it is written again");

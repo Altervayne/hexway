@@ -54,6 +54,14 @@ impl ShellHands for ProcessHands {
         show_windows_taskbars();
     }
 
+    fn hide_shown_taskbars(&mut self, _explorer: u32, _by: &'static str) -> usize {
+        0
+    }
+
+    fn watch_shows(&mut self) {}
+
+    fn stop_watching_shows(&mut self) {}
+
     fn taskbar_hidden(&mut self) -> bool {
         windows_taskbar_hidden()
     }
