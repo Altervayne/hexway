@@ -136,16 +136,16 @@ mod tests {
     }
 
     #[test]
-    fn a_module_entry_passes_its_argument_and_shows_its_own_icon() {
+    fn an_entry_passes_its_argument_and_shows_the_program_s_icon_it_names() {
         let _apartment = ComApartment::enter_single_threaded();
         let folder = std::env::temp_dir().join(format!("hexway-shortcut-module-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("scratch");
-        let (link, program) = (folder.join("Hexspan.lnk"), folder.join("hexpick.exe"));
-        write_program_shortcut(&link, &program, &folder, "Hexspan", ("--measure", 1)).expect("written");
-        assert_eq!(shortcut_target(&link), Some(program.clone()), "the same program as Hexpick's entry");
-        assert_eq!(arguments_and_icon(&link), ("--measure".to_owned(), 1));
-        write_shortcut(&folder.join("Hexpick.lnk"), &program, &folder, "Hexpick").expect("written");
-        assert_eq!(arguments_and_icon(&folder.join("Hexpick.lnk")), (String::new(), 0));
+        let (link, program) = (folder.join("Second.lnk"), folder.join("module.exe"));
+        write_program_shortcut(&link, &program, &folder, "Second", ("--second", 1)).expect("written");
+        assert_eq!(shortcut_target(&link), Some(program.clone()), "the same program as the first entry");
+        assert_eq!(arguments_and_icon(&link), ("--second".to_owned(), 1));
+        write_shortcut(&folder.join("First.lnk"), &program, &folder, "First").expect("written");
+        assert_eq!(arguments_and_icon(&folder.join("First.lnk")), (String::new(), 0));
         let _ = std::fs::remove_dir_all(&folder);
     }
 }

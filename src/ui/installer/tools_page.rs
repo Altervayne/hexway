@@ -28,7 +28,7 @@ pub struct ModuleOffer {
 }
 
 /// Each module's help line, by its record token.
-const MODULE_HELP: [(&str, TextKey); 1] = [("hexpick", copy::TOOLS_HEXPICK)];
+const MODULE_HELP: [(&str, TextKey); 2] = [("hexpick", copy::TOOLS_HEXPICK), ("hexspan", copy::TOOLS_HEXSPAN)];
 
 /// The screen tools page of `flow`.
 pub(in crate::ui) fn tools_page(

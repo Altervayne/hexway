@@ -183,7 +183,7 @@ impl HexpickSession {
             self.saved(revision, bytes.clone());
             return HexpickDisk::OwnWrite;
         }
-        let Ok(mut store) = HexpickStore::from_bytes(bytes.as_deref(), &mut Vec::new()) else {
+        let Ok(mut store) = HexpickStore::from_bytes(self.store.file(), bytes.as_deref(), &mut Vec::new()) else {
             self.baseline = bytes;
             self.in_flight.clear();
             self.disk_unreadable = true;
@@ -234,12 +234,13 @@ mod tests {
     use crate::config::HexColour;
     use crate::config::hexpick::favourites::favourite_operations;
     use crate::config::hexpick::keys::HexpickKey;
+    use crate::config::hexpick::side_file::HEXPICK_FILE;
     use crate::config::hexpick::store::HexpickStore;
     use crate::config::settings::{Step, StepDirection, StoreSource};
 
     fn session(text: Option<&str>) -> HexpickSession {
         let bytes = text.map(|text| text.as_bytes().to_vec());
-        let store = HexpickStore::from_bytes(bytes.as_deref(), &mut Vec::new()).expect("decodes");
+        let store = HexpickStore::from_bytes(HEXPICK_FILE, bytes.as_deref(), &mut Vec::new()).expect("decodes");
         HexpickSession::new(store, bytes)
     }
 

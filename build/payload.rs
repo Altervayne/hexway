@@ -1,10 +1,11 @@
 //! The programs `hexway-setup.exe` carries. `HEXWAY_SETUP_PAYLOAD` names a
-//! folder holding them, the release `hexway.exe` and `hexpick.exe`; each is
-//! copied into the build's own folder, hashed there, and included from that
-//! copy, so the bytes hashed are the bytes carried. Its version resource must
-//! say this package's version, so a stale program never ships under a new
-//! one. With the variable unset the setup carries nothing and says so when
-//! run, so a plain build, the lints and the tests still cover its code.
+//! folder holding them, the release `hexway.exe`, `hexpick.exe` and
+//! `hexspan.exe`; each is copied into the build's own folder, hashed there,
+//! and included from that copy, so the bytes hashed are the bytes carried.
+//! Its version resource must say this package's version, so a stale program
+//! never ships under a new one. With the variable unset the setup carries
+//! nothing and says so when run, so a plain build, the lints and the tests
+//! still cover its code.
 
 // -- Std Imports --
 use std::path::Path;
@@ -20,7 +21,7 @@ pub const PAYLOAD_VARIABLE: &str = "HEXWAY_SETUP_PAYLOAD";
 pub const DOWNLOAD_PAGE_VARIABLE: &str = "HEXWAY_DOWNLOAD_PAGE";
 
 /// The programs carried, by file name.
-const PROGRAMS: [&str; 2] = ["hexway.exe", "hexpick.exe"];
+const PROGRAMS: [&str; 3] = ["hexway.exe", "hexpick.exe", "hexspan.exe"];
 
 /// The source of the payload's module: the programs from `folder`, or none,
 /// and the download page's address.

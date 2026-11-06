@@ -4,9 +4,6 @@
 //! `%APPDATA%` and `%LOCALAPPDATA%` that hold its settings. Setup, the
 //! record, the shortcuts and the uninstaller all read this one list.
 
-/// The argument that opens Hexspan, the screen ruler, from `hexpick.exe`.
-pub const MEASURE_ARGUMENT: &str = "--measure";
-
 /// One Start menu entry of a module's program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModuleEntry {
@@ -33,22 +30,28 @@ pub struct ModuleProgram {
     pub settings_schema: u32,
 }
 
-/// Hexpick, the colour picker, with Hexspan, the screen ruler, as a second
-/// entry on the same program.
+/// Hexpick, the colour picker.
 pub const HEXPICK_PROGRAM: ModuleProgram = ModuleProgram {
     token: "hexpick",
     file: "hexpick.exe",
     name: "Hexpick",
-    entries: &[
-        ModuleEntry { shortcut: "Hexpick.lnk", arguments: "", icon: 0 },
-        ModuleEntry { shortcut: "Hexspan.lnk", arguments: MEASURE_ARGUMENT, icon: 1 },
-    ],
+    entries: &[ModuleEntry { shortcut: "Hexpick.lnk", arguments: "", icon: 0 }],
     data_folder: "Hexpick",
     settings_schema: 1,
 };
 
+/// Hexspan, the screen ruler, a program of its own.
+pub const HEXSPAN_PROGRAM: ModuleProgram = ModuleProgram {
+    token: "hexspan",
+    file: "hexspan.exe",
+    name: "Hexspan",
+    entries: &[ModuleEntry { shortcut: "Hexspan.lnk", arguments: "", icon: 0 }],
+    data_folder: "Hexspan",
+    settings_schema: 1,
+};
+
 /// Every module's program, in the order Setup shows them.
-pub const MODULE_PROGRAMS: [ModuleProgram; 1] = [HEXPICK_PROGRAM];
+pub const MODULE_PROGRAMS: [ModuleProgram; 2] = [HEXPICK_PROGRAM, HEXSPAN_PROGRAM];
 
 // #########
 // # Tests #
@@ -56,7 +59,7 @@ pub const MODULE_PROGRAMS: [ModuleProgram; 1] = [HEXPICK_PROGRAM];
 
 #[cfg(test)]
 mod tests {
-    use super::{HEXPICK_PROGRAM, MODULE_PROGRAMS};
+    use super::{HEXPICK_PROGRAM, HEXSPAN_PROGRAM, MODULE_PROGRAMS};
     use crate::config::install_record::{
         HEXWAY_PROGRAM, HEXWAY_SHORTCUT, is_bare_file_name, is_bare_shortcut_name, is_program_token,
     };
@@ -78,11 +81,15 @@ mod tests {
     }
 
     #[test]
-    fn hexpick_gets_two_start_entries_the_second_opening_hexspan_with_its_own_icon() {
-        let hexpick = HEXPICK_PROGRAM;
-        assert_eq!(MODULE_PROGRAMS.iter().filter(|module| module.token == "hexpick").count(), 1);
-        let entries: Vec<_> = hexpick.entries.iter().map(|entry| (entry.shortcut, entry.arguments, entry.icon)).collect();
-        assert_eq!(entries, [("Hexpick.lnk", "", 0), ("Hexspan.lnk", "--measure", 1)]);
-        assert_eq!((hexpick.file, hexpick.data_folder), ("hexpick.exe", "Hexpick"));
+    fn hexpick_and_hexspan_are_programs_of_their_own_each_with_one_entry() {
+        let entry = |module: &super::ModuleProgram| -> Vec<_> {
+            module.entries.iter().map(|entry| (entry.shortcut, entry.arguments, entry.icon)).collect()
+        };
+        assert_eq!(entry(&HEXPICK_PROGRAM), [("Hexpick.lnk", "", 0)]);
+        assert_eq!(entry(&HEXSPAN_PROGRAM), [("Hexspan.lnk", "", 0)]);
+        assert_eq!((HEXPICK_PROGRAM.file, HEXPICK_PROGRAM.data_folder), ("hexpick.exe", "Hexpick"));
+        assert_eq!((HEXSPAN_PROGRAM.file, HEXSPAN_PROGRAM.data_folder), ("hexspan.exe", "Hexspan"));
+        let tokens: Vec<&str> = MODULE_PROGRAMS.iter().map(|module| module.token).collect();
+        assert_eq!(tokens, ["hexpick", "hexspan"], "the order Setup's rows show");
     }
 }

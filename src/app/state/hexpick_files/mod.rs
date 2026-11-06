@@ -1,9 +1,12 @@
-//! Hexpick's own files as the settings window edits them: its `settings.ini`
-//! (the Screen tools page, the favourites) with the live store, a writer and
-//! a history of steps of its own, and its pick history, which the colour
+//! The side modules' own files as the settings window edits them, one side
+//! per file: Hexpick's `settings.ini` (the picker's rows, the favourites) and
+//! Hexspan's (the ruler's rows), each with its live store, a writer and a
+//! history of steps of its own, and Hexpick's pick history, which the colour
 //! history window lists and clears. Hexway's own `settings.ini` and its
-//! history are never touched from here, and no key of Hexpick's enters them:
-//! one step touches one file, and Undo takes the newest step of either.
+//! history are never touched from here, and no key of a side file enters
+//! them: one step touches one file, and Undo takes the newest step of any.
+//! The settings app's part (`side_commit`) holds what a commit does to the
+//! files; the app's part (`commits`) says it and follows it.
 
 // Submodules.
 mod book;
@@ -11,6 +14,10 @@ mod commits;
 mod holders;
 mod order;
 mod outcomes;
+mod side_commit;
+#[cfg(test)]
+mod side_commit_tests;
+mod sides;
 mod walk;
 
 pub(in crate::app::state) use holders::file_of;
@@ -18,24 +25,31 @@ pub(in crate::app::state) use order::{SettingsFile, UndoOrder};
 
 // -- Std Imports --
 use std::sync::Arc;
+use std::sync::mpsc::Sender;
 
 // -- Crate Imports --
 use super::settings_window::LastStep;
 use crate::app::hexpick_writer::HexpickWriter;
 use crate::app::request_worker::{OutcomeQueue, outcome_queue};
+use crate::app::settings_writer::WriterCommand;
 use crate::config::{
-    HexColour, HexpickSave, HexpickSession, HexpickSettings, History, Palette, PickHistory, SettingsPaths,
-    hexpick_history_path, hexpick_settings_paths, load_hexpick_settings, load_history,
+    HexColour, HexpickSave, HexpickSession, HexpickSettings, History, Palette, PickHistory, RulerCopy, SaveSnapshot,
+    SettingsPaths, SideFile, hexpick_history_path, load_history, load_side_settings,
 };
 use crate::ui::copy::Phrase;
 
-/// What the settings app keeps for Hexpick's files.
+/// What the settings app keeps for one side module's files.
 pub(in crate::app::state) struct HexpickSide {
+    /// Whose file it is.
+    pub(in crate::app::state) file: SideFile,
     /// The live store, read at startup and held for the run.
     session: Option<HexpickSession>,
     paths: Option<SettingsPaths>,
-    /// Steps of Hexpick's file, apart from `settings.ini`'s, and the order
-    /// every step of either was made in.
+    /// The ruler's copy into this file failed as the app started, and has
+    /// not landed since: tried again before the file is written.
+    copy_owed: Option<RulerCopy>,
+    /// Steps of this file, apart from the other files', and, on Hexpick's
+    /// side, the order every step of every file was made in.
     pub(in crate::app::state) history: History<Phrase>,
     pub(in crate::app::state) last_step: Option<LastStep>,
     pub(in crate::app::state) order: UndoOrder,
@@ -48,11 +62,14 @@ pub(in crate::app::state) struct HexpickSide {
     colours_read: bool,
 }
 
-impl Default for HexpickSide {
-    fn default() -> HexpickSide {
+impl HexpickSide {
+    /// The side of `file`, nothing read yet.
+    pub(in crate::app::state) fn new(file: SideFile) -> HexpickSide {
         HexpickSide {
+            file,
             session: None,
             paths: None,
+            copy_owed: None,
             history: History::new(),
             last_step: None,
             order: UndoOrder::default(),
@@ -62,15 +79,43 @@ impl Default for HexpickSide {
             colours_read: false,
         }
     }
-}
 
-impl HexpickSide {
-    /// Read Hexpick's `settings.ini` once, writing nothing.
-    pub(in crate::app::state) fn load(&mut self) {
-        let paths = hexpick_settings_paths();
-        let (store, baseline) = load_hexpick_settings(paths.as_ref());
+    /// Read the file's `settings.ini` at `paths` once, writing nothing.
+    pub(in crate::app::state) fn load_from(&mut self, paths: Option<SettingsPaths>) {
+        let (store, baseline) = load_side_settings(self.file, paths.as_ref());
         self.session = Some(HexpickSession::new(store, baseline));
         self.paths = paths;
+    }
+
+    /// Hand `snapshot` to the file's writer, started with the first one, which
+    /// announces each save through `notify`. Returns the writer's sender when
+    /// this started it, for the session's end.
+    pub(in crate::app::state) fn hand_to_writer(
+        &mut self,
+        snapshot: SaveSnapshot,
+        notify: impl Fn() + Send + 'static,
+    ) -> Option<Sender<WriterCommand>> {
+        let mut started = None;
+        if self.writer.is_none() {
+            let Some(paths) = self.paths.clone().filter(|paths| paths.backup_directory.is_some()) else {
+                eprintln!("hexway: {} has nowhere to be saved", self.file.reported);
+                return None;
+            };
+            match HexpickWriter::spawn(self.file, paths, self.outcome_queue(), notify) {
+                Ok(writer) => {
+                    started = Some(writer.command_sender());
+                    self.writer = Some(writer);
+                }
+                Err(error) => {
+                    eprintln!("hexway: {error}");
+                    return None;
+                }
+            }
+        }
+        if let Some(writer) = &self.writer {
+            writer.save(snapshot);
+        }
+        started
     }
 
     /// Every setting of the file, the defaults before it is read.

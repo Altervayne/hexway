@@ -1,8 +1,9 @@
-//! Hexpick's `settings.ini` store: the file kept as its decoded lines, with
-//! the settings and favourites read from them. Edits are the shipped store
-//! operations on those lines, so every line Hexpick does not edit goes back
-//! as it was read. The file's header names its product: a file without
-//! `[hexpick]` may be anyone's and is read but never saved, and a file that
+//! A side module's `settings.ini` store, Hexpick's or Hexspan's: the file
+//! kept as its decoded lines, with the settings and favourites read from
+//! them. Edits are the shipped store operations on those lines, so every
+//! line the app does not edit goes back as it was read. The file's header
+//! names its product: a file without its own header (`[hexpick]`,
+//! `[hexspan]`) may be anyone's and is read but never saved, and a file that
 //! carries `[hexway]` is Hexway's and is never saved here. A file with no
 //! section and no key is new: its first save adds the header below its
 //! comments. A save holds the writer lock from the check of the file on disk
@@ -10,7 +11,8 @@
 
 // -- Crate Imports --
 use super::favourites::{Palette, is_favourite_record, read_palettes};
-use super::keys::{HexpickSettings, KEY_SCHEMA, SECTION_HEXPICK, read_settings};
+use super::keys::{HexpickSettings, KEY_SCHEMA, read_settings};
+use super::side_file::SideFile;
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, UndecodableFile, decode};
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::{IniDocument, parse};
@@ -26,12 +28,16 @@ const SUPPORTED_SCHEMA: &str = "1";
 // What a faulted `[hexpick]` reports as its schema.
 const UNREADABLE_SCHEMA: &str = "unreadable";
 
-const FRESH_FILE_LINES: [&str; 4] = [
-    "; Hexpick settings. Hexpick saves changes made in the app here, and keeps your own edits and comments.",
-    "",
-    "[hexpick]",
-    "schema = 1",
-];
+/// A new file's lines: the comment naming it, a blank line, its header and
+/// its schema.
+fn fresh_file_lines(file: SideFile) -> [String; 4] {
+    [
+        format!("; {} settings. Hexway saves changes made in the app here, and keeps your own edits and comments.", file.folder),
+        String::new(),
+        format!("[{}]", file.header),
+        format!("schema = {SUPPORTED_SCHEMA}"),
+    ]
+}
 
 // ############
 // # Refusals #
@@ -43,8 +49,8 @@ pub enum HexpickRefused {
     FailedToLoad,
     NoSettingsPath,
     UndecodableLines { line: usize },
-    /// The file has no `[hexpick]` header, so it may be another program's.
-    NotHexpickFile,
+    /// The file has no header of its own, so it may be another program's.
+    MissingHeader,
     /// The file carries `[hexway]`: Hexway's settings in Hexpick's folder.
     HexwayFile,
     UnsupportedSchema { found: String },
@@ -59,7 +65,7 @@ impl std::fmt::Display for HexpickRefused {
             HexpickRefused::FailedToLoad => formatter.write_str("the file did not load"),
             HexpickRefused::NoSettingsPath => formatter.write_str("there is nowhere to save it"),
             HexpickRefused::UndecodableLines { line } => write!(formatter, "line {line} does not decode"),
-            HexpickRefused::NotHexpickFile => formatter.write_str("the file has no [hexpick] header"),
+            HexpickRefused::MissingHeader => formatter.write_str("the file has no header of its own"),
             HexpickRefused::HexwayFile => formatter.write_str("the file is Hexway's"),
             HexpickRefused::UnsupportedSchema { found } => write!(formatter, "schema {found} is not one this build writes"),
             HexpickRefused::Locked(refused) => refused.fmt(formatter),
@@ -70,7 +76,7 @@ impl std::fmt::Display for HexpickRefused {
 /// What the header says of a file that may not be saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum HeaderFault {
-    NotHexpickFile,
+    MissingHeader,
     HexwayFile,
     UnsupportedSchema(String),
 }
@@ -79,9 +85,11 @@ enum HeaderFault {
 // # Store #
 // #########
 
-/// The lines of Hexpick's `settings.ini` and what they say.
+/// The lines of a side module's `settings.ini` and what they say.
 #[derive(Clone, Debug)]
 pub struct HexpickStore {
+    /// Whose file it is: its header, folder and name.
+    file: SideFile,
     source: StoreSource,
     encoding: TextEncoding,
     lines: Vec<DecodedLine>,
@@ -91,42 +99,49 @@ pub struct HexpickStore {
 }
 
 impl HexpickStore {
-    /// An empty store of a source that carries no lines.
-    pub fn empty(source: StoreSource) -> HexpickStore {
-        HexpickStore::from_lines(source, TextEncoding::Utf8, Vec::new(), &mut Vec::new())
+    /// An empty store of `file` from a source that carries no lines.
+    pub fn empty(file: SideFile, source: StoreSource) -> HexpickStore {
+        HexpickStore::from_lines(file, (source, TextEncoding::Utf8), Vec::new(), &mut Vec::new())
     }
 
-    /// A store from the file's bytes, or from no file.
+    /// A store of `file` from its bytes, or from no file.
     pub(in crate::config) fn from_bytes(
+        file: SideFile,
         bytes: Option<&[u8]>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> Result<HexpickStore, UndecodableFile> {
         let Some(bytes) = bytes else {
-            return Ok(HexpickStore::empty(StoreSource::Absent));
+            return Ok(HexpickStore::empty(file, StoreSource::Absent));
         };
         let DecodedText { encoding, lines } = decode(bytes)?;
-        Ok(HexpickStore::from_lines(StoreSource::Loaded, encoding, lines, diagnostics))
+        Ok(HexpickStore::from_lines(file, (StoreSource::Loaded, encoding), lines, diagnostics))
     }
 
     fn from_lines(
-        source: StoreSource,
-        encoding: TextEncoding,
+        file: SideFile,
+        (source, encoding): (StoreSource, TextEncoding),
         lines: Vec<DecodedLine>,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> HexpickStore {
         let fresh = holds_nothing(&lines);
         let text = DecodedText { encoding, lines };
         let document = parse(&text, diagnostics);
-        let settings = read_settings(&document, is_favourite_record, diagnostics);
+        let settings = read_settings(&document, file.header, is_favourite_record, diagnostics);
         let palettes = read_palettes(&document, diagnostics);
         HexpickStore {
+            file,
             source,
             encoding: text.encoding,
             lines: text.lines,
             settings,
             palettes,
-            header_fault: if fresh { None } else { header_fault(&document) },
+            header_fault: if fresh { None } else { header_fault(&document, file.header) },
         }
+    }
+
+    /// Whose file it is.
+    pub fn file(&self) -> SideFile {
+        self.file
     }
 
     #[cfg(test)]
@@ -159,7 +174,7 @@ impl HexpickStore {
             changes.extend(editor.apply(operation)?);
         }
         let lines = editor.into_lines();
-        let store = HexpickStore::from_lines(self.source, self.encoding, lines, &mut Vec::new());
+        let store = HexpickStore::from_lines(self.file, (self.source, self.encoding), lines, &mut Vec::new());
         Ok((store, changes))
     }
 
@@ -179,7 +194,7 @@ impl HexpickStore {
             return Some(HexpickRefused::UndecodableLines { line: index + 1 });
         }
         self.header_fault.clone().map(|fault| match fault {
-            HeaderFault::NotHexpickFile => HexpickRefused::NotHexpickFile,
+            HeaderFault::MissingHeader => HexpickRefused::MissingHeader,
             HeaderFault::HexwayFile => HexpickRefused::HexwayFile,
             HeaderFault::UnsupportedSchema(found) => HexpickRefused::UnsupportedSchema { found },
         })
@@ -188,15 +203,16 @@ impl HexpickStore {
     /// The lines a save starts from: a new file's gain the header, after
     /// the comments it already holds.
     fn lines_to_write(&self) -> Vec<DecodedLine> {
-        let line = |text: &str| DecodedLine::from_text(text.to_owned());
+        let line = |text: &String| DecodedLine::from_text(text.clone());
+        let fresh = fresh_file_lines(self.file);
         if self.lines.is_empty() {
-            return FRESH_FILE_LINES.iter().map(|text| line(text)).collect();
+            return fresh.iter().map(line).collect();
         }
         let mut lines = self.lines.clone();
         if holds_nothing(&lines) {
             let blank_last = lines.last().is_some_and(|last| last.text.trim().is_empty());
-            let header = if blank_last { &FRESH_FILE_LINES[2..] } else { &FRESH_FILE_LINES[1..] };
-            lines.extend(header.iter().map(|text| line(text)));
+            let header = if blank_last { &fresh[2..] } else { &fresh[1..] };
+            lines.extend(header.iter().map(line));
         }
         lines
     }
@@ -229,23 +245,23 @@ fn holds_nothing(lines: &[DecodedLine]) -> bool {
 }
 
 /// What keeps a file with a section or a key from being saved, by its
-/// headers. A `[hexpick]` with no schema is schema 1.
-fn header_fault(document: &IniDocument) -> Option<HeaderFault> {
+/// headers, its own being `own`. A header with no schema is schema 1.
+fn header_fault(document: &IniDocument, own: &str) -> Option<HeaderFault> {
     let named = |name: &str| document.spans().iter().any(|span| span.name.eq_ignore_ascii_case(name));
     if named(SECTION_HEXWAY) {
         return Some(HeaderFault::HexwayFile);
     }
     let header = document.spans().iter().find(|span| {
-        span.name.eq_ignore_ascii_case(SECTION_HEXPICK) && span.health != RecordHealth::Duplicate
+        span.name.eq_ignore_ascii_case(own) && span.health != RecordHealth::Duplicate
     });
     let Some(header) = header else {
-        return Some(HeaderFault::NotHexpickFile);
+        return Some(HeaderFault::MissingHeader);
     };
     if header.health == RecordHealth::Faulted {
         return Some(HeaderFault::UnsupportedSchema(UNREADABLE_SCHEMA.to_owned()));
     }
     let schema = document
-        .section(SECTION_HEXPICK)?
+        .section(own)?
         .entry(KEY_SCHEMA)
         .map(|entry| entry.value.as_str())
         .filter(|value| !value.is_empty())?;
@@ -260,6 +276,7 @@ fn header_fault(document: &IniDocument) -> Option<HeaderFault> {
 mod tests {
     use super::{HexpickRefused, HexpickStore};
     use crate::config::hexpick::keys::HexpickKey;
+    use crate::config::hexpick::side_file::{HEXPICK_FILE, HEXSPAN_FILE};
     use crate::config::hexpick::save::save_hexpick_settings;
     use crate::config::hexpick::tokens::{CopyFormat, RulerUnit};
     use crate::config::scratch::ScratchDirectory;
@@ -275,7 +292,7 @@ mod tests {
     }
 
     fn store(text: &str) -> HexpickStore {
-        HexpickStore::from_bytes(Some(text.as_bytes()), &mut Vec::new()).expect("the fixture decodes")
+        HexpickStore::from_bytes(HEXPICK_FILE, Some(text.as_bytes()), &mut Vec::new()).expect("the fixture decodes")
     }
 
     fn save(paths: &SettingsPaths, store: &HexpickStore, baseline: Option<&[u8]>) -> Result<SaveOutcome, HexpickRefused> {
@@ -290,7 +307,7 @@ mod tests {
     fn a_first_save_writes_the_hexpick_header_and_reads_back() {
         let scratch = ScratchDirectory::new("hexpick_store_first");
         let paths = paths(&scratch);
-        let edited = HexpickStore::empty(StoreSource::Absent)
+        let edited = HexpickStore::empty(HEXPICK_FILE, StoreSource::Absent)
             .with_operations(&[HexpickKey::CopyFormat.operation("rgb"), HexpickKey::RulerUnit.operation("dip")])
             .expect("applies");
         let outcome = save(&paths, &edited, None).expect("not refused");
@@ -313,7 +330,7 @@ mod tests {
         let loaded = store(old);
         assert_eq!(loaded.settings().picker.copy_format, CopyFormat::Hsl, "still read");
         let edited = loaded.with_operations(&[HexpickKey::CopyFormat.operation("hex")]).unwrap();
-        assert!(matches!(save(&paths, &edited, Some(old.as_bytes())), Err(HexpickRefused::NotHexpickFile)));
+        assert!(matches!(save(&paths, &edited, Some(old.as_bytes())), Err(HexpickRefused::MissingHeader)));
         assert_eq!(written(&paths), old);
     }
 
@@ -343,7 +360,7 @@ mod tests {
             std::fs::write(&paths.settings_file, old).unwrap();
             let edited = store(old).with_operations(&[HexpickKey::Zoom.operation("4")]).unwrap();
             let refused = save(&paths, &edited, Some(old.as_bytes()));
-            assert!(matches!(refused, Err(HexpickRefused::NotHexpickFile)), "{old:?}: {refused:?}");
+            assert!(matches!(refused, Err(HexpickRefused::MissingHeader)), "{old:?}: {refused:?}");
             assert_eq!(written(&paths), old);
         }
     }
@@ -372,11 +389,11 @@ mod tests {
         for text in ["[hexpick]\n", "[hexpick]\nschema = 1\n", "; mine\n[hexpick]\nschema = 1\n[picker]\nzoom = 4\n"] {
             assert!(store(text).save_refusal().is_none(), "{text:?}");
         }
-        let damaged = HexpickStore::from_bytes(Some(b"[hexpick]\n# caf\xE9\n"), &mut Vec::new()).unwrap();
+        let damaged = HexpickStore::from_bytes(HEXPICK_FILE, Some(b"[hexpick]\n# caf\xE9\n"), &mut Vec::new()).unwrap();
         assert!(matches!(damaged.save_refusal(), Some(HexpickRefused::UndecodableLines { line: 2 })));
-        let failed = HexpickStore::empty(StoreSource::FailedToLoad);
+        let failed = HexpickStore::empty(HEXPICK_FILE, StoreSource::FailedToLoad);
         assert!(matches!(failed.save_refusal(), Some(HexpickRefused::FailedToLoad)));
-        let unavailable = HexpickStore::empty(StoreSource::Unavailable);
+        let unavailable = HexpickStore::empty(HEXPICK_FILE, StoreSource::Unavailable);
         assert!(matches!(unavailable.save_refusal(), Some(HexpickRefused::NoSettingsPath)));
     }
 
@@ -407,7 +424,7 @@ mod tests {
     fn a_held_lock_refuses_the_save_and_leaves_the_file_alone() {
         let scratch = ScratchDirectory::new("hexpick_store_locked");
         let paths = paths(&scratch);
-        let edited = HexpickStore::empty(StoreSource::Absent)
+        let edited = HexpickStore::empty(HEXPICK_FILE, StoreSource::Absent)
             .with_operations(&[HexpickKey::Snap.operation("false")])
             .unwrap();
         let held = WriteLock::take(&paths.settings_file).expect("taken");
@@ -416,5 +433,20 @@ mod tests {
         assert!(!paths.settings_file.exists());
         drop(held);
         assert!(matches!(save(&paths, &edited, None), Ok(SaveOutcome::Saved { .. })));
+    }
+
+    #[test]
+    fn hexspan_s_file_is_headed_its_own_way_and_never_saves_over_hexpick_s() {
+        let fresh = HexpickStore::empty(HEXSPAN_FILE, StoreSource::Absent)
+            .with_operations(&[HexpickKey::RulerUnit.operation("dip")])
+            .unwrap();
+        let text: String = fresh.snapshot(None, 0).lines.join("\n");
+        assert!(text.starts_with("; Hexspan settings.") && text.contains("[hexspan]\nschema = 1"), "{text}");
+        assert!(!text.contains("[hexpick]"));
+        let hexpick = HexpickStore::from_bytes(HEXSPAN_FILE, Some(b"[hexpick]\nschema = 1\n"), &mut Vec::new()).unwrap();
+        assert!(matches!(hexpick.save_refusal(), Some(HexpickRefused::MissingHeader)), "another module's file");
+        let own = HexpickStore::from_bytes(HEXSPAN_FILE, Some(b"[hexspan]\nschema = 1\n[ruler]\nunit = dip\n"), &mut Vec::new());
+        let own = own.unwrap();
+        assert!(own.save_refusal().is_none() && own.settings().ruler.unit == RulerUnit::Dip);
     }
 }

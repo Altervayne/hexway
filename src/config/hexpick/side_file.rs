@@ -1,0 +1,118 @@
+//! The side modules' own `settings.ini` files, one per module: the section
+//! that heads each, the folder it sits in under `%APPDATA%`, with its save
+//! points under `%LOCALAPPDATA%`, and the name reports give it. One store,
+//! one reader and one save sequence serve every file on the list; a file is
+//! saved only under its own header.
+
+// -- Crate Imports --
+use super::keys::SECTION_RULER;
+use crate::config::SettingsPaths;
+use crate::config::paths::{SETTINGS_FILE_NAME, product_folder};
+use crate::config::settings::StoreOperation;
+
+/// One side module's settings file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SideFile {
+    /// The section that heads the file: `hexpick`.
+    pub header: &'static str,
+    /// Its folder under `%APPDATA%` and `%LOCALAPPDATA%`: `Hexpick`.
+    pub folder: &'static str,
+    /// How reports and the error stream name it.
+    pub reported: &'static str,
+}
+
+/// Hexpick's file: the picker's keys and the favourites.
+pub const HEXPICK_FILE: SideFile = SideFile { header: "hexpick", folder: "Hexpick", reported: r"Hexpick\settings.ini" };
+
+/// Hexspan's file: the ruler's keys.
+pub const HEXSPAN_FILE: SideFile = SideFile { header: "hexspan", folder: "Hexspan", reported: r"Hexspan\settings.ini" };
+
+/// Every side file, in the order the settings window keeps them.
+pub const SIDE_FILES: [SideFile; 2] = [HEXPICK_FILE, HEXSPAN_FILE];
+
+/// The side file `operation` goes to: Hexspan's for a ruler key, Hexpick's
+/// for everything else, the picker's keys and the favourites' records.
+fn file_of_operation(operation: &StoreOperation) -> SideFile {
+    let ruler = match operation {
+        StoreOperation::SetKey { section, .. } | StoreOperation::RemoveKey { section, .. } => {
+            section.eq_ignore_ascii_case(SECTION_RULER)
+        }
+        StoreOperation::InsertRecord { .. } | StoreOperation::RemoveRecord { .. } => false,
+    };
+    if ruler { HEXSPAN_FILE } else { HEXPICK_FILE }
+}
+
+/// `operations` split by the side file each goes to, in the order of
+/// `SIDE_FILES`, each part in the order given; a file none goes to is left
+/// out. A change whose keys are in two files is never written wholly to one.
+pub fn operations_by_file(operations: Vec<StoreOperation>) -> Vec<(SideFile, Vec<StoreOperation>)> {
+    let mut parts: Vec<(SideFile, Vec<StoreOperation>)> = SIDE_FILES.iter().map(|file| (*file, Vec::new())).collect();
+    for operation in operations {
+        let file = file_of_operation(&operation);
+        if let Some((_, part)) = parts.iter_mut().find(|(side, _)| *side == file) {
+            part.push(operation);
+        }
+    }
+    parts.retain(|(_, part)| !part.is_empty());
+    parts
+}
+
+/// `%APPDATA%\<folder>\settings.ini`, with its save points in
+/// `%LOCALAPPDATA%\<folder>\backups`. `None` when `%APPDATA%` is unset.
+pub fn side_settings_paths(file: SideFile) -> Option<SettingsPaths> {
+    Some(SettingsPaths {
+        settings_file: product_folder("APPDATA", file.folder)?.join(SETTINGS_FILE_NAME),
+        backup_directory: product_folder("LOCALAPPDATA", file.folder).map(|folder| folder.join("backups")),
+    })
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{HEXPICK_FILE, HEXSPAN_FILE, SIDE_FILES, operations_by_file, side_settings_paths};
+    use crate::config::hexpick::keys::HexpickKey;
+    use crate::config::settings::StoreOperation;
+    use std::path::PathBuf;
+
+    #[test]
+    fn the_ruler_s_keys_go_to_hexspan_s_file_and_the_rest_to_hexpick_s() {
+        for key in [HexpickKey::RulerMode, HexpickKey::RulerUnit, HexpickKey::Snap, HexpickKey::RulerHotkey] {
+            assert_eq!(operations_by_file(vec![key.operation("x")]), [(HEXSPAN_FILE, vec![key.operation("x")])]);
+            assert_eq!(operations_by_file(vec![key.removal()]), [(HEXSPAN_FILE, vec![key.removal()])], "{key:?}");
+        }
+        for key in [HexpickKey::CopyFormat, HexpickKey::Zoom, HexpickKey::PickerHotkey, HexpickKey::HistorySize] {
+            assert_eq!(operations_by_file(vec![key.operation("x")]), [(HEXPICK_FILE, vec![key.operation("x")])]);
+        }
+        let star = StoreOperation::RemoveRecord { section: "palette.f".to_owned() };
+        assert_eq!(operations_by_file(vec![star.clone()]), [(HEXPICK_FILE, vec![star])], "a favourite");
+        assert!(operations_by_file(Vec::new()).is_empty(), "no change: no file");
+    }
+
+    #[test]
+    fn a_change_of_both_files_keys_is_split_never_written_wholly_to_one() {
+        let (zoom, unit) = (HexpickKey::Zoom.operation("12"), HexpickKey::RulerUnit.operation("dip"));
+        let (format, mode) = (HexpickKey::CopyFormat.operation("hsl"), HexpickKey::RulerMode.operation("box"));
+        let parts = operations_by_file(vec![unit.clone(), zoom.clone(), mode.clone(), format.clone()]);
+        assert_eq!(parts, [(HEXPICK_FILE, vec![zoom, format]), (HEXSPAN_FILE, vec![unit, mode])], "each in its order");
+    }
+
+    #[test]
+    fn each_side_file_sits_in_its_own_folders_under_its_own_header() {
+        // Read only: the paths are resolved, never created or written.
+        let folder = |variable: &str, name: &str| PathBuf::from(std::env::var_os(variable).expect("set")).join(name);
+        let hexspan = side_settings_paths(HEXSPAN_FILE).expect("APPDATA is set");
+        assert_eq!(hexspan.settings_file, folder("APPDATA", "Hexspan").join("settings.ini"));
+        assert_eq!(hexspan.backup_directory, Some(folder("LOCALAPPDATA", "Hexspan").join("backups")));
+        let hexpick = side_settings_paths(HEXPICK_FILE).expect("APPDATA is set");
+        assert_eq!(hexpick.settings_file, folder("APPDATA", "Hexpick").join("settings.ini"));
+        for (index, file) in SIDE_FILES.iter().enumerate() {
+            for other in &SIDE_FILES[index + 1..] {
+                assert!(file.header != other.header && file.folder != other.folder);
+            }
+            assert!(file.header != "hexway", "never Hexway's header");
+        }
+    }
+}

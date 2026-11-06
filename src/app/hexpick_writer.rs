@@ -1,6 +1,7 @@
-//! The writer of Hexpick's `settings.ini`: a thread that saves what the
-//! settings window changed there, off the UI thread, apart from the writer
-//! of Hexway's own file and with outcomes of its own. It debounces a burst of
+//! The writer of a side module's `settings.ini`, Hexpick's or Hexspan's, one
+//! per file and named for it: a thread that saves what the settings window
+//! changed there, off the UI thread, apart from the writer of Hexway's own
+//! file and with outcomes of its own. It debounces a burst of
 //! snapshots as the settings writer does. The file's writer lock refuses at
 //! once when another program holds it, so a save that finds it held waits a
 //! moment and tries again, a few times, and a save still refused is told to
@@ -18,7 +19,7 @@ use super::request_worker::OutcomeQueue;
 use super::settings_writer::WriterCommand;
 use super::settings_writer::writer_loop::{DEBOUNCE, write_until_stopped};
 use super::workers::WorkerSpawnError;
-use crate::config::{HexpickSave, SaveFailed, SaveSnapshot, SettingsPaths, save_hexpick_snapshot};
+use crate::config::{HexpickSave, SaveFailed, SaveSnapshot, SettingsPaths, SideFile, save_hexpick_snapshot};
 
 /// How a save waits for the lock, and for a file another program holds on to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,21 +42,25 @@ impl Waiting {
 /// The running writer. Dropping it stops it, which saves a held snapshot,
 /// and joins the thread.
 pub(super) struct HexpickWriter {
+    /// The module whose file it writes: `Hexspan`.
+    module: &'static str,
     commands: Sender<WriterCommand>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl HexpickWriter {
-    /// Start the writer for `paths`. Each save's outcome is queued to
-    /// `outcomes` and announced through `notify`.
+    /// Start the writer of the side `file` at `paths`. Each save's outcome is
+    /// queued to `outcomes` and announced through `notify`.
     pub(super) fn spawn(
+        file: SideFile,
         paths: SettingsPaths,
         outcomes: OutcomeQueue<HexpickSave>,
         notify: impl Fn() + Send + 'static,
     ) -> Result<HexpickWriter, WorkerSpawnError> {
         let (commands, receiver) = channel::<WriterCommand>();
+        let worker_name = format!("{}-writer", file.header);
         let thread = thread::Builder::new()
-            .name("hexpick-writer".to_owned())
+            .name(worker_name.clone())
             .spawn(move || {
                 let mut first_save_of_session = true;
                 let save = |snapshot: SaveSnapshot| {
@@ -68,18 +73,15 @@ impl HexpickWriter {
                 };
                 write_until_stopped(&receiver, DEBOUNCE, save, |_| {});
             })
-            .map_err(|error| WorkerSpawnError::ThreadCreationFailed {
-                worker_name: "hexpick-writer".to_owned(),
-                reason: error.to_string(),
-            })?;
-        Ok(HexpickWriter { commands, thread: Some(thread) })
+            .map_err(|error| WorkerSpawnError::ThreadCreationFailed { worker_name, reason: error.to_string() })?;
+        Ok(HexpickWriter { module: file.folder, commands, thread: Some(thread) })
     }
 
     /// Hand a snapshot to the writer. A newer one handed before this one is
     /// saved replaces it.
     pub(super) fn save(&self, snapshot: SaveSnapshot) {
         if self.commands.send(WriterCommand::Save(snapshot)).is_err() {
-            eprintln!("hexway: the Hexpick settings writer has stopped; its settings are not saved");
+            eprintln!("hexway: the {} settings writer has stopped; its settings are not saved", self.module);
         }
     }
 
@@ -134,7 +136,7 @@ mod tests {
     use super::{HexpickWriter, Waiting, save_waiting};
     use crate::app::request_worker::{outcome_queue, take_outcomes};
     use crate::config::scratch::ScratchDirectory;
-    use crate::config::{HexpickKey, HexpickSave, HexpickSession, SettingsPaths, load_hexpick_settings};
+    use crate::config::{HEXPICK_FILE, HexpickKey, HexpickSave, HexpickSession, SettingsPaths, load_side_settings};
     use std::fs::OpenOptions;
     use std::os::windows::fs::OpenOptionsExt;
     use std::sync::Arc;
@@ -157,7 +159,7 @@ mod tests {
 
     /// The snapshot of a new file that sets snapping off.
     fn snapshot(paths: &SettingsPaths) -> crate::config::SaveSnapshot {
-        let (store, baseline) = load_hexpick_settings(Some(paths));
+        let (store, baseline) = load_side_settings(HEXPICK_FILE, Some(paths));
         let mut session = HexpickSession::new(store, baseline);
         session.commit(&[HexpickKey::Snap.operation("false")]).expect("applies").snapshot.expect("a snapshot")
     }
@@ -209,10 +211,12 @@ mod tests {
         let outcomes = outcome_queue();
         let announced = Arc::new(AtomicU32::new(0));
         let counted = Arc::clone(&announced);
-        let writer = HexpickWriter::spawn(paths.clone(), Arc::clone(&outcomes), move || {
+        let writer = HexpickWriter::spawn(HEXPICK_FILE, paths.clone(), Arc::clone(&outcomes), move || {
             counted.fetch_add(1, Ordering::SeqCst);
         })
         .expect("the thread starts");
+        let thread = writer.thread.as_ref().map(|thread| thread.thread().name().map(str::to_owned));
+        assert_eq!((writer.module, thread), ("Hexpick", Some(Some("hexpick-writer".to_owned()))), "named for its file");
         writer.save(snapshot(&paths));
         drop(writer);
         let saved = take_outcomes(&outcomes);

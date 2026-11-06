@@ -1,21 +1,25 @@
-# Builds a Hexway release in its two steps: the release hexway.exe and
-# hexpick.exe first, then hexway-setup.exe carrying both (Cargo cannot make
-# one program another's input). All build in their own target folder,
-# target\bundle-build, so a Hexway running from target\release never blocks
-# the build. The release lands in target\release\bundle\<version>\: Setup
-# under its download name, the standalone hexway.exe and hexpick.exe it
-# carries, and SHA256SUMS.txt with the SHA-256 of all three in upper case,
-# as Get-FileHash shows them, for the release notes and the download page.
+# Builds a Hexway release in its two steps: the release hexway.exe,
+# hexpick.exe and hexspan.exe first, then hexway-setup.exe carrying all
+# three (Cargo cannot make one program another's input). All build in their
+# own target folder, target\bundle-build, so a Hexway running from
+# target\release never blocks the build. The release lands in
+# target\release\bundle\<version>\: Setup under its download name, the
+# standalone hexway.exe, hexpick.exe and hexspan.exe it carries, and
+# SHA256SUMS.txt with the SHA-256 of all four in upper case, as Get-FileHash
+# shows them, for the release notes and the download page.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -DownloadPage https://example.org/hexway
+#   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Force
 #
 # -DownloadPage is the page a damaged download's "Open the download page"
 # opens and the Installed apps entry links to; without it, Setup offers no
 # such button. A tree with changes not committed, or no -DownloadPage, is
-# warned about and still built.
+# warned about and still built. A version whose bundle folder already exists
+# is refused, so a published release is never overwritten by mistake; -Force
+# builds it again over that folder.
 
-param([string]$DownloadPage = '')
+param([string]$DownloadPage = '', [switch]$Force)
 
 $ErrorActionPreference = 'Stop'
 if ($DownloadPage -and -not $DownloadPage.StartsWith('https://')) {
@@ -24,6 +28,12 @@ if ($DownloadPage -and -not $DownloadPage.StartsWith('https://')) {
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
+    $version = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+    $bundle = Join-Path $root "target\release\bundle\$version"
+    if ((Test-Path $bundle) -and -not $Force) {
+        throw "$bundle already exists: bump the version, or pass -Force to build $version again over it"
+    }
+
     # Read only: the status is only looked at.
     try {
         $changes = git status --porcelain
@@ -50,25 +60,26 @@ try {
     $targetDir = Join-Path $root 'target\bundle-build'
     $built = Join-Path $targetDir 'release'
 
-    cargo build --release --bin hexway --bin hexpick --target-dir $targetDir
-    if ($LASTEXITCODE -ne 0) { throw 'hexway.exe or hexpick.exe did not build' }
+    cargo build --release --bin hexway --bin hexpick --bin hexspan --target-dir $targetDir
+    if ($LASTEXITCODE -ne 0) { throw 'hexway.exe, hexpick.exe or hexspan.exe did not build' }
 
     $env:HEXWAY_SETUP_PAYLOAD = $built
     cargo build --release --bin hexway-setup --target-dir $targetDir
     if ($LASTEXITCODE -ne 0) { throw 'hexway-setup.exe did not build' }
 
-    $version = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
-    $bundle = Join-Path $root "target\release\bundle\$version"
     New-Item -ItemType Directory -Force $bundle | Out-Null
-    $program = Join-Path $bundle 'hexway.exe'
-    $module = Join-Path $bundle 'hexpick.exe'
     $setup = Join-Path $bundle "Hexway-Setup-$version.exe"
-    Copy-Item (Join-Path $built 'hexway.exe') $program -Force
-    Copy-Item (Join-Path $built 'hexpick.exe') $module -Force
+    $files = @()
+    foreach ($name in 'hexway.exe', 'hexpick.exe', 'hexspan.exe') {
+        $file = Join-Path $bundle $name
+        Copy-Item (Join-Path $built $name) $file -Force
+        $files += $file
+    }
     Copy-Item (Join-Path $built 'hexway-setup.exe') $setup -Force
+    $files += $setup
 
     $sums = @()
-    foreach ($file in $program, $module, $setup) {
+    foreach ($file in $files) {
         $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToUpperInvariant()
         $name = Split-Path -Leaf $file
         $sums += '{0}  {1}' -f $hash, $name

@@ -65,10 +65,10 @@ pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
 pub use self::{docking::DockEdge, environment::expand_environment_variables, file_location::location_of};
 pub use hexpick::{
-    CopyFormat, HexpickDisk, HexpickKey, HexpickRefused, HexpickSave, HexpickSession, HexpickSettings,
-    HistoryChange, HistoryNotSaved, Palette, PickHistory, RulerMode, RulerUnit, favourite_operations,
-    hexpick_history_path, hexpick_settings_paths, load_hexpick_settings, load_history, read_hexpick_settings,
-    save_hexpick_snapshot, save_history,
+    CopyFormat, HEXPICK_FILE, HEXSPAN_FILE, HexpickDisk, HexpickKey, HexpickRefused, HexpickSave, HexpickSession,
+    HexpickSettings, HistoryChange, HistoryNotSaved, Palette, PickHistory, RulerCopy, RulerMode, RulerUnit, SIDE_FILES,
+    SideFile, copy_ruler_once, favourite_operations, hexpick_history_path, load_history, load_side_settings,
+    operations_by_file, save_hexpick_snapshot, save_history, side_settings_paths,
 };
 pub use hexsnap::{
     CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
@@ -87,11 +87,11 @@ pub use held_images::{
 pub use image_users::{image_places, used_image_names};
 pub use install_record::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, INSTALL_RECORD_SCHEMA, InstallRecord,
-    InstallRecordRead, MEASURE_ARGUMENT, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, ProgramRecord, QUIET_ARGUMENT,
+    InstallRecordRead, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, ProgramRecord, QUIET_ARGUMENT,
     SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record, save_install_record,
 };
 #[cfg(test)]
-pub use install_record::HEXPICK_PROGRAM;
+pub use install_record::{HEXPICK_PROGRAM, HEXSPAN_PROGRAM};
 pub use keys::parse_leave_win_key_to;
 pub use images::{
     default_images_folder, image_file, image_names_in, image_reference, image_reference_text,

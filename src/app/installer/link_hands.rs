@@ -48,6 +48,14 @@ impl LinkTarget {
     }
 }
 
+/// Whether the link at `link` names `program`, as written or, through a
+/// link on the way, as the file system resolves it.
+pub(super) fn opens(link: &Path, program: &Path) -> bool {
+    shortcut_target(link).is_some_and(|target| {
+        same_path_text(&target, program) || resolved_folder(&target).is_some_and(|target| same_path_text(&target, program))
+    })
+}
+
 /// The shortcuts of one program in one run.
 pub(super) struct LinkHands {
     target: LinkTarget,
@@ -102,14 +110,9 @@ impl LinkHands {
         self.after = self.before.clone();
     }
 
-    /// Whether the link at `link` names this install's program, as written
-    /// or, through a link on the way, as the file system resolves it.
+    /// Whether the link at `link` names this install's program.
     fn ours(&self, link: &Path) -> bool {
-        let program = &self.target.program;
-        shortcut_target(link).is_some_and(|target| {
-            same_path_text(&target, program)
-                || resolved_folder(&target).is_some_and(|target| same_path_text(&target, program))
-        })
+        opens(link, &self.target.program)
     }
 
     /// Write the link at `link` to the target.
@@ -192,7 +195,7 @@ mod tests {
     use crate::app::installer::link_plan::{LinkPlan, LinkWish};
     use crate::app::installer::setup_report::{REPORT_FILE_NAME, SetupReport};
     use crate::app::uninstall::scratch_harness::ScratchFolder;
-    use crate::config::HEXPICK_PROGRAM;
+    use crate::config::HEXSPAN_PROGRAM;
     use crate::platform::{ComApartment, shortcut_target, write_shortcut};
     use crate::ui::LinkMissing;
 
@@ -212,13 +215,13 @@ mod tests {
         std::fs::create_dir_all(&place).expect("scratch");
         let report = SetupReport::new(&scratch.path, "hexway: Setup".to_owned());
         let plan = LinkPlan { start_menu: LinkWish::Write, desktop: LinkWish::Keep };
-        let hexspan = LinkTarget::module_entry(&HEXPICK_PROGRAM, &HEXPICK_PROGRAM.entries[1], folder.clone());
-        assert_eq!((hexspan.name, hexspan.description, hexspan.arguments, hexspan.icon), ("Hexspan.lnk", "Hexspan", "--measure", 1));
+        let hexspan = LinkTarget::module_entry(&HEXSPAN_PROGRAM, &HEXSPAN_PROGRAM.entries[0], folder.clone());
+        assert_eq!((hexspan.name, hexspan.description, hexspan.arguments, hexspan.icon), ("Hexspan.lnk", "Hexspan", "", 0));
         let places = [Some(place.clone()), None];
         let mut fresh = LinkHands::new(hexspan.clone(), plan, places.clone(), [None, None], report.clone());
         assert!(fresh.write().start_entry);
         assert_eq!(fresh.recorded(), [Some("Hexspan.lnk".to_owned()), None], "no desktop shortcut for a module");
-        assert_eq!(shortcut_target(&place.join("Hexspan.lnk")), Some(folder.join("hexpick.exe")));
+        assert_eq!(shortcut_target(&place.join("Hexspan.lnk")), Some(folder.join("hexspan.exe")));
         std::fs::remove_file(place.join("Hexspan.lnk")).expect("the person deletes it");
         let keep = LinkPlan { start_menu: LinkWish::Keep, desktop: LinkWish::Keep };
         let recorded = [Some("Hexspan.lnk".to_owned()), None];

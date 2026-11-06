@@ -1,38 +1,53 @@
-//! Undo and Redo across the two settings files: the newest step of either
-//! is walked, one file at a time. A step of Hexpick's file walks with
-//! compare-and-set against the file as it is now: a key changed since by
-//! hand is skipped and said, never clobbered.
+//! Undo and Redo across the settings files, Hexway's and each side file: the
+//! newest step of any is walked, one file at a time. A step of a side file
+//! walks with compare-and-set against the file as it is now: a key changed
+//! since by hand is skipped and said, never clobbered.
 
 // -- Crate Imports --
 use super::SettingsFile;
-use super::order::Counts;
+use super::order::{Counts, Held};
+use super::sides::SIDES;
 use crate::app::state::AppState;
 use crate::app::state::settings_walk::then;
-use crate::config::StepDirection;
+use crate::config::{History, StepDirection};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 
 impl AppState {
-    /// Undo (`undo`) or redo the newest step made in either file.
+    /// The history of `file`.
+    fn history_of(&self, file: SettingsFile) -> &History<Phrase> {
+        match self.settings_app.side(file) {
+            Some(side) => &side.history,
+            None => &self.settings_app.history,
+        }
+    }
+
+    /// Every file's history as the order reads it.
+    fn held(&self) -> Vec<Held<'_>> {
+        let files = std::iter::once(SettingsFile::Hexway).chain(SIDES);
+        files.map(|file| (file, self.history_of(file).counts(), self.history_of(file).ids())).collect()
+    }
+
+    /// Undo (`undo`) or redo the newest step made in any file.
     pub(in crate::app::state) fn walk_newest_step(&mut self, undo: bool) {
-        let (hexway, hexpick) = (self.settings_app.history.counts(), self.settings_app.hexpick.history.counts());
-        let (own, theirs) = (&self.settings_app.history, &self.settings_app.hexpick.history);
-        let (own_ids, their_ids) = (own.ids(), theirs.ids());
-        self.settings_app.hexpick.order.trim(own_ids, their_ids);
-        match self.settings_app.hexpick.order.next(undo, hexway, hexpick) {
+        let held = self.held();
+        let mut order = self.settings_app.hexpick.order.clone();
+        order.trim(&held);
+        let next = order.next(undo, &held);
+        self.settings_app.hexpick.order = order;
+        match next {
             Some(SettingsFile::Hexway) => self.walk_settings_history(undo),
-            Some(SettingsFile::Hexpick) => self.walk_hexpick_history(undo),
+            Some(file) => self.walk_side_history(file, undo),
             None => {}
         }
     }
 
     /// The labels of the steps the next Undo and the next Redo walk.
     pub(in crate::app::state) fn newest_step_labels(&self) -> (Option<Phrase>, Option<Phrase>) {
-        let (hexway, hexpick) = (&self.settings_app.history, &self.settings_app.hexpick.history);
+        let held = self.held();
         let label = |undo: bool| {
-            let order = &self.settings_app.hexpick.order;
-            let file = order.next_trimmed(undo, (hexway.counts(), hexway.ids()), (hexpick.counts(), hexpick.ids()))?;
-            let history = if file == SettingsFile::Hexway { hexway } else { hexpick };
+            let file = self.settings_app.hexpick.order.next_trimmed(undo, &held)?;
+            let history = self.history_of(file);
             if undo { history.undo_label().cloned() } else { history.redo_label().cloned() }
         };
         (label(true), label(false))
@@ -41,30 +56,27 @@ impl AppState {
     /// A walk of `file`'s history was asked at `before`: when it was done,
     /// not refused and put back, the order follows.
     pub(in crate::app::state) fn note_walk(&mut self, file: SettingsFile, before: Counts, undo: bool) {
-        let now = if file == SettingsFile::Hexway {
-            self.settings_app.history.counts()
-        } else {
-            self.settings_app.hexpick.history.counts()
-        };
+        let now = self.history_of(file).counts();
         let done = if undo { now.1 > before.1 } else { now.0 > before.0 };
         if done {
             self.settings_app.hexpick.order.walked(file, undo);
         }
     }
 
-    /// Walk the newest step of Hexpick's file back (`undo`) or forward.
-    fn walk_hexpick_history(&mut self, undo: bool) {
+    /// Walk the newest step of the side `file` back (`undo`) or forward.
+    fn walk_side_history(&mut self, file: SettingsFile, undo: bool) {
         self.settings_app.drop_status_actions();
-        self.settings_app.hexpick.last_step = None;
-        let side = &mut self.settings_app.hexpick;
+        let Some(side) = self.settings_app.side_mut(file) else {
+            return;
+        };
+        side.last_step = None;
         let before = side.history.counts();
         let step = if undo { side.history.take_undo() } else { side.history.take_redo() };
         let (Some(step), Some(session)) = (step, side.session.as_mut()) else {
             return;
         };
         let direction = if undo { StepDirection::Undo } else { StepDirection::Redo };
-        let walked = session.walk(&step, direction);
-        let walk = match walked {
+        let walk = match session.walk(&step, direction) {
             Ok(walk) => walk,
             Err(refused) => {
                 if undo {
@@ -86,8 +98,8 @@ impl AppState {
         if walk.skipped > 0 {
             line = then(line, Phrase::counted(copy::SKIPPED, walk.skipped));
         }
-        self.note_walk(SettingsFile::Hexpick, before, undo);
-        self.hand_to_hexpick_writer(walk.commit.snapshot, walk.commit.refused);
+        self.note_walk(file, before, undo);
+        self.hand_to_side_writer(file, walk.commit.snapshot, walk.commit.refused);
         self.follow_hexpick_change();
         self.announce_in_settings(line, None);
     }

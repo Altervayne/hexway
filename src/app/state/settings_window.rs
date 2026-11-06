@@ -8,8 +8,9 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use super::hexpick_files::HexpickSide;
 use super::settings_instance::SettingsInstance;
-use crate::config::History;
+use crate::config::{HEXPICK_FILE, HEXSPAN_FILE, History};
 use crate::ui::StepRow;
 use crate::ui::copy::Phrase;
 
@@ -42,7 +43,6 @@ impl Pane {
 }
 
 /// The settings app's part of the application state.
-#[derive(Default)]
 pub(super) struct SettingsApp {
     pub(super) instance: Option<SettingsInstance>,
     /// The editor window, while it is open, and the window whose input is
@@ -68,13 +68,40 @@ pub(super) struct SettingsApp {
     pub(super) history: History<Phrase>,
     pub(super) last_step: Option<LastStep>,
     /// Hexpick's file: its store, its steps, its writer.
-    pub(super) hexpick: super::hexpick_files::HexpickSide,
+    pub(super) hexpick: HexpickSide,
+    /// Hexspan's file: the ruler's keys, its steps, its writer.
+    pub(super) hexspan: HexpickSide,
     /// Get started shows: the first run has not ended, or About asked.
     pub(super) get_started: bool,
     /// The handover of `config.ini`, while its step stands.
     pub(super) handover: super::setup::HandoverState,
     /// The export under review and the import being previewed.
     pub(super) setup_files: super::setup::SetupFilesState,
+}
+
+impl Default for SettingsApp {
+    /// No window open, and each side file's side its own, nothing read yet.
+    fn default() -> SettingsApp {
+        SettingsApp {
+            instance: None,
+            record: None,
+            history_window: None,
+            converter_window: None,
+            converter_memory: Default::default(),
+            converter_tip: Default::default(),
+            acting: Pane::default(),
+            record_title: String::new(),
+            editor_seen: false,
+            editor_dialog: false,
+            history: History::new(),
+            last_step: None,
+            hexpick: HexpickSide::new(HEXPICK_FILE),
+            hexspan: HexpickSide::new(HEXSPAN_FILE),
+            get_started: false,
+            handover: Default::default(),
+            setup_files: Default::default(),
+        }
+    }
 }
 
 impl SettingsApp {

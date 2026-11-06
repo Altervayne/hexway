@@ -4,9 +4,9 @@
 //
 // Before the programs link: the resources each one carries, written as a
 // `.res` file `link.exe` takes as one more input (a version resource that
-// says what it is, the manifest, and its icons from `assets/`, Hexpick's
-// second one for the Hexspan entry), and the payload `hexway-setup.exe`
-// carries. Std only: no resource compiler, no crate.
+// says what it is, the manifest, and its icon from `assets/`), and the
+// payload `hexway-setup.exe` carries. Std only: no resource compiler, no
+// crate.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -34,16 +34,17 @@ use version_info::{VersionWords, version_numbers, version_resource};
 /// Hexway's icon, which Setup carries too.
 const HEXWAY_ICONS: &[&str] = &["assets/hexway.ico"];
 
-/// Hexpick's own icon first, then Hexspan's, which its second Start menu
-/// entry shows.
-const HEXPICK_ICONS: &[&str] = &["assets/hexpick.ico", "assets/hexspan.ico"];
+/// Each module's own icon.
+const HEXPICK_ICONS: &[&str] = &["assets/hexpick.ico"];
+const HEXSPAN_ICONS: &[&str] = &["assets/hexspan.ico"];
 
 /// Each program: its name as Cargo knows it, its file, how its Properties
 /// describe it, and its icons in order.
-const PROGRAMS: [(&str, &str, &str, &[&str]); 3] = [
+const PROGRAMS: [(&str, &str, &str, &[&str]); 4] = [
     ("hexway", "hexway.exe", "Hexway", HEXWAY_ICONS),
     ("hexway-setup", "hexway-setup.exe", "Hexway Setup", HEXWAY_ICONS),
     ("hexpick", "hexpick.exe", "Hexpick", HEXPICK_ICONS),
+    ("hexspan", "hexspan.exe", "Hexspan", HEXSPAN_ICONS),
 ];
 
 /// The version resource's own id.
@@ -52,7 +53,7 @@ const VERSION_ID: u16 = 1;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build");
-    for icon_file in HEXWAY_ICONS.iter().chain(HEXPICK_ICONS) {
+    for icon_file in HEXWAY_ICONS.iter().chain(HEXPICK_ICONS).chain(HEXSPAN_ICONS) {
         println!("cargo:rerun-if-changed={icon_file}");
     }
     println!("cargo:rerun-if-env-changed={PAYLOAD_VARIABLE}");

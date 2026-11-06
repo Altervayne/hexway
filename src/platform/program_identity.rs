@@ -43,7 +43,7 @@ pub const HEXWAY: ProgramIdentity = ProgramIdentity {
     run_value_name: "Hexway",
 };
 
-/// Hexpick, the colour picker and screen ruler.
+/// Hexpick, the colour picker.
 pub const HEXPICK: ProgramIdentity = ProgramIdentity {
     product: "Hexpick",
     host_title: "Hexpick Host",
@@ -63,8 +63,18 @@ pub const HEXSNAP: ProgramIdentity = ProgramIdentity {
     run_value_name: "Hexsnap",
 };
 
+/// Hexspan, the screen ruler.
+pub const HEXSPAN: ProgramIdentity = ProgramIdentity {
+    product: "Hexspan",
+    host_title: "Hexspan Host",
+    started_mark: "Hexspan.Started",
+    busy_mark: "Hexspan.Busy",
+    second_launch_message: "Hexspan.Show",
+    run_value_name: "Hexspan",
+};
+
 /// Every program built on this library, Hexway first.
-pub(super) const PROGRAMS: [ProgramIdentity; 3] = [HEXWAY, HEXPICK, HEXSNAP];
+pub(super) const PROGRAMS: [ProgramIdentity; 4] = [HEXWAY, HEXPICK, HEXSNAP, HEXSPAN];
 
 // ######################
 // # This process's own #
@@ -92,7 +102,7 @@ pub(super) fn program_identity() -> ProgramIdentity {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEXPICK, HEXSNAP, HEXWAY, ProgramIdentity, program_identity, set_program_identity};
+    use super::{HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, PROGRAMS, ProgramIdentity, program_identity, set_program_identity};
     use crate::platform::run_at_sign_in::{SIGN_IN_APPROVED, SIGN_IN_RUN};
     use crate::platform::window_class::{HEXWAY_WINDOW_CLASS, HEXWAY_WINDOW_CLASS_NAME};
     use windows::core::{HSTRING, w};
@@ -138,6 +148,22 @@ mod tests {
         }
         for name in names(&HEXPICK) {
             assert!(name.starts_with("Hexpick"), "{name}");
+        }
+    }
+
+    #[test]
+    fn no_two_programs_share_a_name_and_hexspan_has_its_own() {
+        assert_eq!(
+            names(&HEXSPAN),
+            ["Hexspan Host", "Hexspan.Started", "Hexspan.Busy", "Hexspan.Show", "Hexspan"]
+        );
+        for (index, first) in PROGRAMS.iter().enumerate() {
+            for second in &PROGRAMS[index + 1..] {
+                assert_ne!(first.product, second.product);
+                for own in names(first) {
+                    assert!(names(second).iter().all(|theirs| !own.eq_ignore_ascii_case(theirs)), "{own}");
+                }
+            }
         }
     }
 

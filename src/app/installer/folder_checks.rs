@@ -245,6 +245,16 @@ mod tests {
     use crate::ui::FolderRefusal;
     use std::path::Path;
 
+    #[test]
+    fn every_module_s_data_folders_count_as_settings_a_folder_is_refused_under() {
+        // Only the known folders' paths are read; nothing is made or written.
+        let settings = super::places_now().settings;
+        for product in ["Hexway", "Hexpick", "Hexspan"] {
+            let found = settings.iter().filter(|folder| folder.ends_with(product)).count();
+            assert_eq!(found, 2, "{product}: its local and its roaming folder");
+        }
+    }
+
     /// Places with the scratch folder inside the profile, and nothing that
     /// would refuse it: the scratch folders live under the temp folder.
     fn places(scratch: &ScratchFolder) -> FolderPlaces {

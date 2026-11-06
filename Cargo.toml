@@ -16,10 +16,15 @@ path = "src/main.rs"
 name = "hexway-setup"
 path = "src/bin/hexway-setup.rs"
 
-# Hexpick, with Hexspan: a thin program that hands its tool to Hexway.
+# Hexpick, the colour picker: a thin program that hands its tool to Hexway.
 [[bin]]
 name = "hexpick"
 path = "src/bin/hexpick.rs"
+
+# Hexspan, the screen ruler: the same, on its own.
+[[bin]]
+name = "hexspan"
+path = "src/bin/hexspan.rs"
 
 [dependencies]
 windows = { version = "0.62", features = [

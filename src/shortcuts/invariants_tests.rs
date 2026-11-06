@@ -4,7 +4,7 @@
 //! Print Screen's switch, and no tool hears one key for two shortcuts.
 
 // -- Crate Imports --
-use super::def::{Combo, Switch};
+use super::def::{Combo, Owner, Switch};
 use super::tools::PointerKey;
 use super::{
     Binding, GLOBALS, GlobalShortcut, KeyFile, KeyRef, POINTER_KEYS, Pointer, Rebindable, SURFACE_KEYS, Scope,
@@ -174,10 +174,14 @@ fn only_the_four_config_ini_can_set_are_locked_and_each_by_its_own_key() {
 }
 
 #[test]
-fn the_screen_tools_chords_are_kept_in_hexpicks_file_print_screen_in_hexsnaps_and_the_rest_in_hexways() {
+fn each_screen_tool_s_chord_is_kept_in_its_module_s_file_and_the_rest_in_hexways() {
     for row in &GLOBALS {
         let (expected, file) = match row.shortcut {
-            GlobalShortcut::Measure | GlobalShortcut::Pick => (KeyFile::Hexpick, rebindable(&row.def).file),
+            GlobalShortcut::Measure => {
+                assert_eq!((row.def.id, row.def.owner), ("hexspan.measure", Owner::Hexspan), "Hexspan's own");
+                (KeyFile::Hexspan, rebindable(&row.def).file)
+            }
+            GlobalShortcut::Pick => (KeyFile::Hexpick, rebindable(&row.def).file),
             GlobalShortcut::Capture => (KeyFile::Hexsnap, rebindable(&row.def).file),
             GlobalShortcut::Snap => (KeyFile::Hexsnap, switch(row.shortcut).file),
             _ => (KeyFile::Hexway, rebindable(&row.def).file),

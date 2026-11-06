@@ -60,7 +60,6 @@ use crate::app::history_writer::HistoryWriter;
 use crate::app::request_worker::{OutcomeQueue, outcome_queue};
 use crate::config::{
     CopyFormat, HexpickSettings, HistoryNotSaved, HotkeyChord, HotkeySetting, RulerMode, RulerUnit,
-    hexpick_settings_paths, read_hexpick_settings,
 };
 use crate::platform::{ForeignWindow, WindowHandle};
 use crate::render::{Error as RenderError, RenderDevice};
@@ -123,10 +122,8 @@ impl PickStart {
     }
 }
 
-/// Read Hexpick's `settings.ini` now, writing nothing: both tools' starts,
-/// the defaults where it is absent or cannot be read.
-pub(super) fn read_starts() -> (RulerStart, PickStart) {
-    let settings = read_hexpick_settings(hexpick_settings_paths().as_ref());
+/// Both tools' starts as `settings` set them.
+fn starts_of(settings: HexpickSettings) -> (RulerStart, PickStart) {
     (RulerStart::from_settings(settings), PickStart::from_settings(settings))
 }
 
@@ -191,8 +188,10 @@ pub(super) struct ScreenTool {
 }
 
 impl ScreenTool {
+    /// The tools at their defaults: the side files are read as the app
+    /// starts, and the tools take their starts from them then (`take_starts`).
     pub(super) fn new() -> ScreenTool {
-        let (ruler, picker) = read_starts();
+        let (ruler, picker) = starts_of(HexpickSettings::default());
         ScreenTool {
             session: None,
             snap_chip: snap_chip::SnapChip::default(),
@@ -251,6 +250,12 @@ impl ScreenTool {
         self.picker.hotkey
     }
 
+    /// Take both tools' starts from `settings` as the app starts, before any
+    /// hotkey registers: nothing is registered anew here.
+    pub(super) fn take_starts(&mut self, settings: HexpickSettings) {
+        (self.ruler, self.picker) = starts_of(settings);
+    }
+
     /// Move every overlay's surface onto `render_device`; their frames go on
     /// it again once it replaces the old one.
     pub(super) fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), RenderError> {
@@ -281,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn hexpick_s_ruler_keys_set_how_hexspan_opens() {
+    fn the_ruler_s_keys_set_how_hexspan_opens() {
         let start = RulerStart::from_settings(ruler(HotkeySetting::Off));
         assert_eq!((start.mode, start.unit, start.snapping), (Mode::Line, Unit::ScaledPixels, false));
         let mut settings = ruler(HotkeySetting::Off);

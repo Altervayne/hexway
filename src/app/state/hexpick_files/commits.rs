@@ -1,139 +1,116 @@
-//! Changes to Hexpick's `settings.ini` made in the settings window: each a
-//! step of Hexpick's own history, applied live to the store the screen tools
-//! read, saved by Hexpick's writer, and followed by a new look at the
-//! hotkeys, so a shortcut edited here registers at once. A change to the
-//! same row within a moment joins the step before it. A save that cannot be
-//! made says so; the change still holds until Hexway ends.
+//! Changes to a side file made in the settings window, Hexpick's or
+//! Hexspan's, each part routed to the file its keys are in (`side_commit`):
+//! each a step of that file's own history, applied live to the store the
+//! screen tools read, saved by that file's writer, and followed by a new
+//! look at the hotkeys, so a shortcut edited here registers at once. A change
+//! to the same row within a moment joins the step before it. A save that
+//! cannot be made says so; the change still holds until Hexway ends.
 
 // -- Std Imports --
-use std::time::Instant;
+use std::sync::mpsc::Sender;
+use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::SettingsFile;
-use crate::app::hexpick_writer::HexpickWriter;
+use super::side_commit::SidePart;
+use super::sides::{SIDES, settings_file_of};
 use crate::app::session_end::SessionEndWork;
-use crate::app::settings_writer::{FLUSH_TIMEOUT, flush_writer};
+use crate::app::settings_writer::{FLUSH_TIMEOUT, WriterCommand, flush_writer};
 use crate::app::state::AppState;
-use crate::app::state::settings_window::{LastStep, joins};
-use crate::config::{
-    Amended, HexpickRefused, HexpickSettings, SaveSnapshot, Step, StoreOperation, read_settings_bytes,
-};
+use crate::config::{HexpickRefused, RulerCopy, SaveSnapshot, StoreOperation, operations_by_file, read_settings_bytes};
 use crate::platform::{SystemEvent, set_session_end_action};
 use crate::ui::copy::Phrase;
 use crate::ui::{ScreenToolsFacts, StepRow};
 use crate::ui::settings_copy as copy;
 
+/// When the writer of `file` saves what it holds as the session ends.
+fn session_end_work(file: SettingsFile) -> SessionEndWork {
+    if file == SettingsFile::Hexspan { SessionEndWork::SaveHexspan } else { SessionEndWork::SaveHexpick }
+}
+
 impl AppState {
-    /// Read Hexpick's `settings.ini`, once, as the app starts.
-    pub(in crate::app::state) fn load_hexpick_session(&mut self) {
-        self.settings_app.hexpick.load();
-    }
-
-    /// Every setting of Hexpick's file as the store holds them now.
-    pub(in crate::app::state) fn hexpick_settings(&self) -> HexpickSettings {
-        self.settings_app.hexpick.settings()
-    }
-
     /// What the Screen tools page and the colour history window show.
     pub(in crate::app::state) fn screen_tools_facts(&self) -> ScreenToolsFacts {
         let side = &self.settings_app.hexpick;
-        ScreenToolsFacts { settings: side.settings(), history: side.colours.colours().to_vec(), favourites: side.favourites() }
+        let history = side.colours.colours().to_vec();
+        ScreenToolsFacts { settings: self.hexpick_settings(), history, favourites: side.favourites() }
     }
 
-    /// Commit a change named `label` to Hexpick's file as one step, joining
-    /// the step before it when the `coalesce` row changed a moment ago.
-    /// Returns the step's serial, or `None` when it was refused or changed
-    /// nothing.
+    /// Commit a change named `label` to the side files its keys are in, one
+    /// step in each, joining the step before it when the `coalesce` row
+    /// changed a moment ago. Returns the newest step's serial, or `None` when
+    /// it was refused or changed nothing.
     pub(in crate::app::state) fn commit_hexpick_change(
         &mut self,
         label: Phrase,
         operations: Vec<StoreOperation>,
         coalesce: Option<StepRow>,
     ) -> Option<u64> {
-        let now = Instant::now();
         self.settings_app.drop_status_actions();
+        let parts = operations_by_file(operations);
         // A file that did not decode may have been mended by hand since.
-        if self.settings_app.hexpick.session.as_ref().is_some_and(|session| session.is_unreadable()) {
-            self.refresh_hexpick_from_disk();
-        }
-        let side = &mut self.settings_app.hexpick;
-        let joined = coalesce.and_then(|row| joins(side.last_step.as_ref(), row, now, side.history.newest_serial()));
-        let committed = side.session.as_mut()?.commit(&operations);
-        let committed = match committed {
-            Ok(committed) => committed,
-            Err(refused) => {
-                let line = Phrase::new(copy::NOT_CHANGED)
-                    .with_phrase("reason", copy::edit_refusal_reason(&refused));
-                self.announce_in_settings(line, None);
-                return None;
+        for file in parts.iter().map(|(file, _)| settings_file_of(*file)) {
+            let side = self.settings_app.side(file);
+            if side.and_then(|side| side.session.as_ref()).is_some_and(|session| session.is_unreadable()) {
+                self.refresh_side_from_disk(file);
             }
-        };
-        let side = &mut self.settings_app.hexpick;
-        let step = Step { label, changes: committed.changes };
+        }
+        let notify = self.side_writer_notify();
         let mut recorded = None;
-        if !step.changes.is_empty() {
-            match joined {
-                Some(serial) => match side.history.amend_newest(serial, step) {
-                    Amended::Kept(serial) => recorded = Some(serial),
-                    Amended::TooLarge | Amended::Emptied => side.order.taken_off(SettingsFile::Hexpick),
-                    Amended::NotNewest => {}
-                },
-                None => {
-                    recorded = side.history.record(step);
-                    if let (Some(_), Some(id)) = (recorded, side.history.newest_undo_id()) {
-                        side.order.recorded(SettingsFile::Hexpick, id);
-                    }
-                }
-            }
-            side.last_step = recorded.zip(coalesce).map(|(serial, row)| LastStep { row, at: now, serial });
+        for part in self.settings_app.commit_parts(&label, parts, coalesce, &notify) {
+            recorded = part.recorded.or(recorded);
+            self.say_side_part(part);
         }
-        self.hand_to_hexpick_writer(committed.snapshot, committed.refused);
         self.follow_hexpick_change();
         recorded
     }
 
-    /// Send `snapshot` to the writer, started with the first one; say when
-    /// the file may not be saved.
-    pub(in crate::app::state) fn hand_to_hexpick_writer(
+    /// Send `snapshot` to the side `file`'s writer, started with the first
+    /// one; say when the file may not be saved.
+    pub(in crate::app::state) fn hand_to_side_writer(
         &mut self,
+        file: SettingsFile,
         snapshot: Option<SaveSnapshot>,
         refused: Option<HexpickRefused>,
     ) {
-        if let Some(refused) = refused {
-            eprintln!("hexway: Hexpick's settings.ini is not saved ({refused}); the change holds until Hexway ends");
-            self.announce_in_settings(Phrase::new(copy::SCREEN_TOOLS_NOT_SAVED), None);
-        }
-        let Some(snapshot) = snapshot else {
-            return;
+        let copy_failed = self.settings_app.settle_ruler_copy(file, SystemTime::now());
+        let notify = self.side_writer_notify();
+        let started = match (&copy_failed, snapshot) {
+            (None, Some(snapshot)) => self.settings_app.side_mut(file).and_then(|side| side.hand_to_writer(snapshot, notify)),
+            _ => None,
         };
-        if self.settings_app.hexpick.writer.is_none() {
-            let paths = self.settings_app.hexpick.paths.clone().filter(|paths| paths.backup_directory.is_some());
-            let Some(paths) = paths else {
-                eprintln!("hexway: Hexpick's settings.ini has nowhere to be saved");
-                return;
-            };
-            let poster = self.host.handle().worker_poster();
-            let notify = move || {
-                if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
-                    eprintln!("hexway: the Hexpick settings writer could not be heard: {error}");
-                }
-            };
-            let outcomes = self.settings_app.hexpick.outcome_queue();
-            match HexpickWriter::spawn(paths, outcomes, notify) {
-                Ok(writer) => {
-                    // Windows may end the process soon after the session ends:
-                    // what the debounce holds is saved then, bounded in time.
-                    let commands = writer.command_sender();
-                    set_session_end_action(SessionEndWork::SaveHexpick.rank(), move || {
-                        flush_writer(&commands, FLUSH_TIMEOUT);
-                    });
-                    self.settings_app.hexpick.writer = Some(writer);
-                }
-                Err(error) => return eprintln!("hexway: {error}"),
+        self.say_side_part(SidePart { file, recorded: None, refused: None, not_saved: refused, copy_failed, started });
+    }
+
+    /// What a side file's writer announces each save through: a signal to
+    /// the UI thread.
+    fn side_writer_notify(&self) -> impl Fn() + Clone + Send + 'static {
+        let poster = self.host.handle().worker_poster();
+        move || {
+            if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
+                eprintln!("hexway: a screen tool's settings writer could not be heard: {error}");
             }
         }
-        if let Some(writer) = &self.settings_app.hexpick.writer {
-            writer.save(snapshot);
+    }
+
+    /// Say what one part of a change came to, and have a writer it started
+    /// save what it holds as the session ends.
+    fn say_side_part(&mut self, part: SidePart) {
+        if let Some(commands) = part.started {
+            save_at_session_end(part.file, commands);
+        }
+        let name = self.settings_app.side(part.file).map_or("", |side| side.file.reported);
+        if let Some(refused) = part.refused {
+            let line = Phrase::new(copy::NOT_CHANGED).with_phrase("reason", copy::edit_refusal_reason(&refused));
+            self.announce_in_settings(line, None);
+        } else if let Some(failed) = part.copy_failed {
+            eprintln!("hexway: {name} is not saved until the ruler's keys are copied into it; the change holds until Hexway ends");
+            let unreadable = matches!(failed, RulerCopy::Unreadable(_));
+            let words = if unreadable { copy::SCREEN_TOOLS_UNREADABLE } else { copy::SCREEN_TOOLS_NOT_SAVED };
+            self.announce_in_settings(Phrase::new(words), None);
+        } else if let Some(refused) = part.not_saved {
+            eprintln!("hexway: {name} is not saved ({refused}); the change holds until Hexway ends");
+            self.announce_in_settings(Phrase::new(copy::SCREEN_TOOLS_NOT_SAVED), None);
         }
     }
 
@@ -144,10 +121,17 @@ impl AppState {
         self.refresh_settings_window();
     }
 
-    /// A hand edit of Hexpick's file made while Hexway runs, or one the
-    /// other program saved, is read again before a screen tool opens.
+    /// A hand edit of a side file made while Hexway runs, or one the other
+    /// program saved, is read again before a screen tool opens.
     pub(in crate::app::state) fn refresh_hexpick_from_disk(&mut self) {
-        let side = &mut self.settings_app.hexpick;
+        SIDES.iter().for_each(|file| self.refresh_side_from_disk(*file));
+    }
+
+    /// `refresh_hexpick_from_disk` for the side `file`.
+    fn refresh_side_from_disk(&mut self, file: SettingsFile) {
+        let Some(side) = self.settings_app.side_mut(file) else {
+            return;
+        };
         let Some(paths) = side.paths.as_ref() else {
             return;
         };
@@ -159,6 +143,32 @@ impl AppState {
         };
         let disk = session.changed_on_disk(bytes);
         // A reload only changes the store here; the tools read it next.
-        self.take_disk_change(Some(disk));
+        self.take_disk_change(file, Some(disk));
+    }
+}
+
+/// Windows may end the process soon after the session ends: what the
+/// writer of `file` holds is saved then, bounded in time.
+fn save_at_session_end(file: SettingsFile, commands: Sender<WriterCommand>) {
+    set_session_end_action(session_end_work(file).rank(), move || {
+        flush_writer(&commands, FLUSH_TIMEOUT);
+    });
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::session_end_work;
+    use crate::app::session_end::SessionEndWork;
+    use crate::app::state::hexpick_files::SettingsFile;
+
+    #[test]
+    fn each_side_file_s_writer_saves_at_the_session_s_end_in_its_own_slot() {
+        assert_eq!(session_end_work(SettingsFile::Hexpick), SessionEndWork::SaveHexpick);
+        assert_eq!(session_end_work(SettingsFile::Hexspan), SessionEndWork::SaveHexspan);
+        assert_ne!(SessionEndWork::SaveHexpick.rank(), SessionEndWork::SaveHexspan.rank());
     }
 }

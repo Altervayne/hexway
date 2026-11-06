@@ -1,5 +1,5 @@
-//! The verbs a module's own program asks for (`hexpick.exe`, and
-//! `hexpick.exe --measure` for Hexspan): handed to Hexway, each opens its
+//! The verbs a module's own program asks for (`hexpick.exe` the loupe,
+//! `hexspan.exe` the ruler): handed to Hexway, each opens its
 //! tool as its action does; in the module's own process, the launch's verb
 //! opens it there. A verb is idempotent: while a session is open or its grab
 //! under way, it stays as it is, never closed by a second launch. A module's
@@ -27,9 +27,13 @@ fn opens(session_open: bool, grab_waiting: bool) -> bool {
 }
 
 impl AppState {
-    /// Open the tool of each verb handed over, unless one is open already.
+    /// Open the tool of each verb handed over, unless one is open already;
+    /// a module's own program refuses another module's verb, opening nothing.
     pub(in crate::app::state) fn on_module_verbs(&mut self) {
         for verb in take_module_verbs() {
+            if !self.role.hosts(verb.module()) {
+                continue;
+            }
             if opens(self.screen_tool.session.is_some(), self.screen_tool.waiting.is_some()) {
                 self.toggle_tool(tool_of(verb));
             }

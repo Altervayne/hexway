@@ -25,11 +25,14 @@ pub(crate) struct ShortcutDef {
     pub(crate) hint: Option<Hint>,
 }
 
-/// Who a shortcut belongs to. Hexspan and Hexpick are both Hexpick's module.
+/// Who a shortcut belongs to: Hexway, a module, a hive or a routine. The
+/// keys heard inside the ruler's and the picker's overlays are listed as
+/// Hexpick's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Owner {
     Hexway,
     Hexpick,
+    Hexspan,
     /// Each hive's own, one per hive.
     Hives,
     /// Each routine's own, one per routine.
@@ -104,6 +107,8 @@ pub(crate) enum KeyFile {
     Hexway,
     /// Hexpick's own `settings.ini`.
     Hexpick,
+    /// Hexspan's own `settings.ini`.
+    Hexspan,
     /// Hexsnap's own `settings.ini`.
     Hexsnap,
 }

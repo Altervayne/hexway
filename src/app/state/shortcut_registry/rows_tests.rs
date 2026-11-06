@@ -77,6 +77,7 @@ fn each_global_rows_file_is_the_one_its_chord_is_committed_to() {
         let file = match rebindable.file {
             KeyFile::Hexway => Some(SettingsFile::Hexway),
             KeyFile::Hexpick => Some(SettingsFile::Hexpick),
+            KeyFile::Hexspan => Some(SettingsFile::Hexspan),
             KeyFile::Hexsnap => None,
         };
         assert_eq!(file, file_of(&target), "{}", row.def.id);

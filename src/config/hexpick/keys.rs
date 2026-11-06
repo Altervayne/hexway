@@ -14,10 +14,9 @@ use crate::config::settings::StoreOperation;
 use crate::config::start::HotkeySetting;
 use crate::config::values::{clamp_reported, parse_bool, read_value, report_unknown_keys};
 
-pub(super) const SECTION_HEXPICK: &str = "hexpick";
 pub(super) const KEY_SCHEMA: &str = "schema";
 const SECTION_PICKER: &str = "picker";
-const SECTION_RULER: &str = "ruler";
+pub(super) const SECTION_RULER: &str = "ruler";
 
 const EXPECTED_WHOLE_NUMBER: &str = "a whole number, 0 or more";
 
@@ -152,18 +151,19 @@ impl Default for HexpickSettings {
     }
 }
 
-/// Read the settings of `document`, reporting each value that does not read
-/// and each key or section the file does not know; `is_record` names the
-/// record sections read elsewhere.
+/// Read the settings of `document`, headed `header`, reporting each value
+/// that does not read and each key or section the file does not know;
+/// `is_record` names the record sections read elsewhere.
 pub(super) fn read_settings(
     document: &IniDocument,
+    header: &str,
     is_record: impl Fn(&str) -> bool,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> HexpickSettings {
     let mut settings = HexpickSettings::default();
     for section in document.sections() {
         let name = section.name.as_str();
-        if name.eq_ignore_ascii_case(SECTION_HEXPICK) {
+        if name.eq_ignore_ascii_case(header) {
             report_unknown_keys(section, &[KEY_SCHEMA], diagnostics);
         } else if name.eq_ignore_ascii_case(SECTION_PICKER) {
             read_picker(section, &mut settings.picker, diagnostics);
@@ -251,7 +251,7 @@ mod tests {
     fn read(text: &str) -> (HexpickSettings, Vec<Diagnostic>) {
         let mut diagnostics = Vec::new();
         let document = parse(&decode(text.as_bytes()).unwrap(), &mut diagnostics);
-        let settings = read_settings(&document, |name| name.starts_with("palette."), &mut diagnostics);
+        let settings = read_settings(&document, "hexpick", |name| name.starts_with("palette."), &mut diagnostics);
         (settings, diagnostics)
     }
 

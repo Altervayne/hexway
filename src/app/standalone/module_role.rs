@@ -21,6 +21,15 @@ impl AppRole {
     pub(crate) fn is_module(self) -> bool {
         matches!(self, AppRole::Module(_))
     }
+
+    /// Whether it opens a tool of `module`: Hexway every module's; a
+    /// module's own program only its own, as another may not be installed.
+    pub(crate) fn hosts(self, module: ProgramIdentity) -> bool {
+        match self {
+            AppRole::Hexway => true,
+            AppRole::Module(own) => own == module,
+        }
+    }
 }
 
 /// What a system event does in a module's process.
@@ -148,7 +157,14 @@ mod tests {
     use super::{
         AppRole, LaunchFront, ModuleEvent, ModuleFacts, ModuleOpen, ends_now, launch_front, launch_return, module_event,
     };
-    use crate::platform::{HEXPICK, SystemEvent};
+    use crate::platform::{HEXPICK, HEXSPAN, SystemEvent};
+
+    #[test]
+    fn hexway_opens_every_module_s_tool_and_a_module_only_its_own() {
+        assert!(AppRole::Hexway.hosts(HEXPICK) && AppRole::Hexway.hosts(HEXSPAN));
+        assert!(AppRole::Module(HEXPICK).hosts(HEXPICK) && !AppRole::Module(HEXPICK).hosts(HEXSPAN));
+        assert!(AppRole::Module(HEXSPAN).hosts(HEXSPAN) && !AppRole::Module(HEXSPAN).hosts(HEXPICK));
+    }
 
     #[test]
     fn a_module_hears_only_its_own_events_and_never_rebuilds_for_the_screens() {

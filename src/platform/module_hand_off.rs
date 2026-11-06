@@ -21,7 +21,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::w;
 
 // -- Crate Imports --
-use super::program_identity::{HEXPICK, HEXSNAP, HEXWAY, ProgramIdentity};
+use super::program_identity::{HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ProgramIdentity};
 use super::single_instance::{OtherPhase, hosts_of, phase_of};
 use super::taskbar_created::matches_registered_message;
 
@@ -52,10 +52,11 @@ impl ModuleVerb {
         code.checked_sub(1).and_then(|index| Self::ALL.get(index).copied())
     }
 
-    /// The module whose program asks it.
-    fn module(self) -> ProgramIdentity {
+    /// The module whose program asks it, and whose own program runs it.
+    pub fn module(self) -> ProgramIdentity {
         match self {
-            ModuleVerb::Pick | ModuleVerb::Measure => HEXPICK,
+            ModuleVerb::Pick => HEXPICK,
+            ModuleVerb::Measure => HEXSPAN,
         }
     }
 }
@@ -64,8 +65,9 @@ impl ModuleVerb {
 // # Modules #
 // ###########
 
-/// The modules, each `Hexway.Modules`'s bit at its position.
-const MODULES: [ProgramIdentity; 2] = [HEXPICK, HEXSNAP];
+/// The modules, each `Hexway.Modules`'s bit at its position; a module new
+/// to the list goes last, so every bit keeps its meaning.
+const MODULES: [ProgramIdentity; 3] = [HEXPICK, HEXSNAP, HEXSPAN];
 
 /// The bit `module` holds in `Hexway.Modules`; none for a program that is
 /// no module.
@@ -218,7 +220,7 @@ mod tests {
         is_module_open, module_bit, module_open_message, modules_of, note_module_verb, take_module_verbs,
         withdraw_modules,
     };
-    use crate::platform::program_identity::{HEXPICK, HEXSNAP, HEXWAY};
+    use crate::platform::program_identity::{HEXPICK, HEXSNAP, HEXSPAN, HEXWAY};
     use crate::platform::system_messages::handle_system_message;
     use crate::platform::window_roles::{create_host_window, host_window_of};
     use windows::Win32::Foundation::{LPARAM, WPARAM};
@@ -237,12 +239,14 @@ mod tests {
     }
 
     #[test]
-    fn every_module_has_its_own_bit_and_this_build_hosts_hexpick() {
-        let (hexpick, hexsnap) = (module_bit(&HEXPICK), module_bit(&HEXSNAP));
-        assert!(hexpick != 0 && hexsnap != 0 && hexpick & hexsnap == 0);
+    fn every_module_has_its_own_bit_and_this_build_hosts_hexpick_and_hexspan() {
+        let (hexpick, hexsnap, hexspan) = (module_bit(&HEXPICK), module_bit(&HEXSNAP), module_bit(&HEXSPAN));
+        assert_eq!((hexpick, hexsnap, hexspan), (1, 2, 4), "a bit keeps its meaning across builds");
         assert_eq!(module_bit(&HEXWAY), 0);
-        assert_eq!(hosted_modules() & hexpick, hexpick);
+        assert_eq!(hosted_modules(), hexpick | hexspan);
         assert_eq!(hosted_modules() & hexsnap, 0, "no verb of Hexsnap's is answered");
+        assert_eq!((ModuleVerb::Pick.module(), ModuleVerb::Measure.module()), (HEXPICK, HEXSPAN));
+        assert_eq!(hosted_by(&HEXSPAN), hexspan, "Hexspan's own program hosts the ruler alone");
     }
 
     #[test]
@@ -291,7 +295,8 @@ mod tests {
 
     #[test]
     fn a_second_launch_hands_its_verb_to_a_hexway_first_else_to_the_hexpick_running_alone() {
-        assert_eq!(hand_off_hosts(ModuleVerb::Measure), [HEXWAY, HEXPICK], "Hexway first");
+        assert_eq!(hand_off_hosts(ModuleVerb::Pick), [HEXWAY, HEXPICK], "Hexway first");
+        assert_eq!(hand_off_hosts(ModuleVerb::Measure), [HEXWAY, HEXSPAN], "Hexspan's own program next");
         let hexpick = module_bit(&HEXPICK);
         let alone = (OtherPhase::Started, hosted_by(&HEXPICK));
         assert_eq!(hand_off_target(&[alone], hexpick), Some(0), "no Hexway: the running Hexpick opens it");
@@ -306,8 +311,10 @@ mod tests {
         assert_eq!(hand_off_target(&[found], hexpick), Some(0));
         take_module_verbs();
         let message = module_open_message();
-        handle_system_message(host.handle().hwnd(), message, WPARAM(ModuleVerb::Measure.code()), LPARAM(0)).expect("answered");
-        assert_eq!(take_module_verbs(), [ModuleVerb::Measure]);
+        handle_system_message(host.handle().hwnd(), message, WPARAM(ModuleVerb::Pick.code()), LPARAM(0)).expect("answered");
+        assert_eq!(take_module_verbs(), [ModuleVerb::Pick]);
+        // The ruler is never handed to a Hexpick running alone.
+        assert_eq!(hand_off_target(&[found], module_bit(&HEXSPAN)), None);
         withdraw_modules(host.handle().hwnd());
     }
 }

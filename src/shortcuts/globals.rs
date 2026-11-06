@@ -49,7 +49,7 @@ pub(crate) const GLOBALS: [GlobalDef; 10] = [
     global(GlobalShortcut::PutBack, "hexway.put_back", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::HivePutBackHotkey)),
     global(GlobalShortcut::Quiet, "hexway.quiet", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::QuietHotkey)),
     global(GlobalShortcut::Tray, "hexway.tray", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::TrayHotkey)),
-    global(GlobalShortcut::Measure, "hexpick.measure", Owner::Hexpick, KeyFile::Hexpick, HotkeySetting::Off, None),
+    global(GlobalShortcut::Measure, "hexspan.measure", Owner::Hexspan, KeyFile::Hexspan, HotkeySetting::Off, None),
     global(GlobalShortcut::Pick, "hexpick.pick", Owner::Hexpick, KeyFile::Hexpick, HotkeySetting::Off, None),
     global(GlobalShortcut::Capture, "hexsnap.capture", Owner::Hexsnap, KeyFile::Hexsnap, HotkeySetting::Off, None),
     switch(GlobalShortcut::Snap, "hexsnap.print_screen", Owner::Hexsnap, KeyFile::Hexsnap, false, &PRINT_SCREEN),
