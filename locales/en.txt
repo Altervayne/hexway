@@ -5726,6 +5726,73 @@ text_refused = The clipboard refused the text.
 clipboard_changed = Something else was copied while the text was read.
 copy_text = Copy text
 
+[hexsnap.record]
+# Hexsnap's recording. The pre-record bar on a held area: its Record button.
+record = Record
+# Its countdown button. {value}: "3 s", or the word for none below.
+countdown = Countdown {value}
+countdown_off = Off
+# Its sound toggles, with the word for on or off after each.
+microphone = Microphone
+system_sound = System sound
+track_on = On
+track_off = Off
+# The area's size. {size}: its width and height in real pixels, "1280 x 720".
+area = Area {size}
+# What the pre-record bar notes about the area.
+too_small = Too small to record. The area must be at least 64 x 64.
+scaled_down = This area is larger than the recorder allows. It will be scaled down to fit.
+# {value}: how far a side at a screen edge moved in, in pixels.
+moved_in = Area moved in by {value} px at the screen edge.
+# {app}: the program whose window refuses recordings.
+hidden_app = {app} hides its window from recordings, so it shows black.
+# The control bar during the countdown. {seconds}: the whole seconds left.
+recording_in = Recording in {seconds}
+# The control bar while the recorder starts, while it records, and its
+# Discard confirm.
+starting = Starting...
+cancel = Cancel
+pause = Pause
+resume = Resume
+paused = Paused
+stop = Stop
+discard = Discard
+discard_ask = Discard this video?
+keep_recording = Keep recording
+# A recording's size. {value}: whole megabytes.
+megabytes = {value} MB
+# {value}: gigabytes to a tenth.
+gigabytes = {value} GB
+# The chip after a recording: what became of it.
+saved = Video saved
+# Under it. {length}: how long it plays, "0:42". {size}: its size, "48 MB".
+length_size = {length}, {size}
+copy_file = Copy file
+not_saved = Video not saved.
+# {file}: the name of the file kept in its folder.
+kept_as = Kept as {file}
+disk_full = Stopped: the disk is almost full. Kept.
+screens_changed = The screens changed. Video saved.
+stopped = The recording stopped on its own. Video saved.
+# The recording's border or control bar could not be shown while it recorded.
+chrome_lost = Stopped: the recording's border was lost. Video saved.
+discarded = Video discarded.
+# Discard could not remove the file; the line under it names the file kept.
+not_discarded = Video not discarded.
+# The file of a stopped recording is taking long to finish, or Hexsnap was
+# opened while it finishes.
+still_saving = The last video is still being saved.
+# The line when a recording ended before it held a frame, or could not start.
+nothing = Nothing was recorded.
+no_folder = Not recorded: the folder for recordings is missing.
+no_space = Not recorded: the drive has less than 1 GB free.
+no_encoder = Not recorded: no video encoder is installed.
+not_started = The recording could not start.
+no_chrome = Not recorded: the recording's border could not be shown.
+cancelled_screens = The screens changed, so the recording was cancelled.
+# The line when Copy file could not put the file on the clipboard.
+file_not_copied = File not copied.
+
 [hexsnap.role]
 # The plate's word for the role of a control found inside an app, after its
 # name, as the plate's other kinds are: lower case.
@@ -5772,6 +5839,8 @@ capture_window = Capture this window
 capture_screen = Capture this screen
 capture_all_screens = Capture all screens
 select_text = Select the text to copy
+# Enter on a held area, in Video.
+record = Record
 
 [key]
 # The Page Up and Page Down keys, as their keycaps name them.

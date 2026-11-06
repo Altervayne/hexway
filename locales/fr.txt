@@ -4480,6 +4480,52 @@ text_refused = Le presse-papiers a refusé le texte.
 clipboard_changed = Autre chose a été copié pendant la lecture du texte.
 copy_text = Copier le texte
 
+[hexsnap.record]
+record = Démarrer la vidéo
+countdown = Compte à rebours {value}
+countdown_off = Aucun
+microphone = Microphone
+system_sound = Son du système
+track_on = Activé
+track_off = Inactif
+area = Zone {size}
+too_small = Zone trop petite pour être enregistrée. Minimum : 64 x 64.
+scaled_down = Cette zone dépasse ce que l'enregistreur accepte. Elle sera réduite pour tenir.
+moved_in = Zone décalée de {value} px au bord de l'écran.
+hidden_app = L'application {app} masque sa fenêtre aux enregistrements : elle apparaît en noir.
+recording_in = Démarrage dans {seconds}
+starting = Démarrage...
+cancel = Annuler
+pause = Pause
+resume = Reprendre
+paused = En pause
+stop = Arrêter
+discard = Supprimer
+discard_ask = Supprimer cette vidéo ?
+keep_recording = Continuer
+megabytes = {value} Mo
+gigabytes = {value} Go
+saved = Vidéo enregistrée
+length_size = {length}, {size}
+copy_file = Copier le fichier
+not_saved = Vidéo non enregistrée.
+kept_as = Conservée sous {file}
+disk_full = Arrêt : le disque est presque plein. Vidéo conservée.
+screens_changed = Les écrans ont changé. Vidéo enregistrée.
+stopped = L'enregistrement s'est arrêté seul. Vidéo enregistrée.
+chrome_lost = Arrêt : le cadre de l'enregistrement a disparu. Vidéo enregistrée.
+discarded = Vidéo supprimée.
+not_discarded = Vidéo non supprimée.
+still_saving = La dernière vidéo est encore en cours d'enregistrement.
+nothing = Rien n'a été enregistré.
+no_folder = Non enregistrée : le dossier des enregistrements est introuvable.
+no_space = Non enregistrée : le disque a moins de 1 Go libre.
+no_encoder = Non enregistrée : aucun encodeur vidéo n'est installé.
+not_started = L'enregistrement n'a pas pu démarrer.
+no_chrome = Non enregistrée : le cadre de l'enregistrement n'a pas pu s'afficher.
+cancelled_screens = Les écrans ont changé : l'enregistrement est annulé.
+file_not_copied = Fichier non copié.
+
 [hexsnap.role]
 button = bouton
 link = lien
@@ -4520,6 +4566,7 @@ capture_window = Capturer cette fenêtre
 capture_screen = Capturer cet écran
 capture_all_screens = Capturer tous les écrans
 select_text = Sélectionner le texte à copier
+record = Démarrer la vidéo
 
 [key]
 page_up = Page Up

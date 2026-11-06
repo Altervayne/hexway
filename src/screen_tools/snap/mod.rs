@@ -6,26 +6,37 @@
 //! or draws (`selection`), smart selection's levels (`smart_area`), where a
 //! drawn side snaps (`window_snap`), the tool over a session (`snap_tool`,
 //! with what its keys ask in `snap_keys` and what it asks of UI Automation
-//! in `found_controls`, the roles of what it finds in `control_roles`), and
-//! a still's delay (`delay`).
+//! in `found_controls`, the roles of what it finds in `control_roles`), the
+//! boxes drawn on a frozen screen (`box_index`, from its edges in
+//! `box_edges`, kept in `edge_lines`), and a still's delay (`delay`).
 //! Text mode's text, and the size a crop is read at, are in
 //! `recognized_text`. A recording's rules are here too: the area it covers
 //! and the size it is encoded at (`record_area`), the free space it needs
-//! (`record_space`) and its constant timeline (`record_timeline`).
+//! (`record_space`), its constant timeline (`record_timeline`), its
+//! countdown (`countdown`), its flow from Record to its end (`record_flow`)
+//! and where its border and control bar go (`record_chrome`).
 
 // Submodules.
+#[cfg_attr(not(test), expect(dead_code, reason = "smart selection does not read visual boxes yet"))]
+mod box_edges;
+#[cfg_attr(not(test), expect(dead_code, reason = "smart selection does not read visual boxes yet"))]
+pub(super) mod box_index;
 pub(super) mod capture_kinds;
 pub(super) mod control_roles;
+pub(super) mod countdown;
 pub(super) mod crop;
 pub(super) mod delay;
+#[cfg_attr(not(test), expect(dead_code, reason = "smart selection does not read visual boxes yet"))]
+mod edge_lines;
 pub(super) mod file_name;
 mod found_controls;
+mod held_area;
+pub(super) mod pre_record;
 pub(super) mod recognized_text;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
 pub(super) mod record_area;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
+pub(super) mod record_chrome;
+pub(super) mod record_flow;
 pub(super) mod record_space;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing records the screen yet"))]
 pub(super) mod record_timeline;
 pub(super) mod selection;
 pub(super) mod smart_area;
