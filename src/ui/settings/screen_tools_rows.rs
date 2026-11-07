@@ -1,8 +1,9 @@
-//! The Screen tools page: Hexpick's shortcut and copy format, and Hexspan's
-//! shortcut, unit and edge snapping. Ordinary rows on the settings frame whose
-//! keys live in Hexpick's own file: a choice here makes a change to that file
-//! through Hexpick's key table and never a key of Hexway's `settings.ini`,
-//! and its Undo walks the history of that file alone.
+//! The Screen tools page: Hexpick's shortcut and copy format, Hexspan's
+//! shortcut, unit and edge snapping, and Hexsnap's rows and its recording
+//! rows (`snap_rows`). Ordinary rows on the settings frame whose keys live in
+//! each tool's own file: a choice here makes a change to that file through its
+//! key table and never a key of Hexway's `settings.ini`, and its Undo walks
+//! the history of that file alone.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -26,6 +27,18 @@ pub(super) const SCREEN_TOOLS: &[RowSpec] = &[
     row(RowId::MeasureHotkey, copy::MEASURE_HOTKEY, None, Control::Hotkey),
     row(RowId::RulerUnit, copy::RULER_UNIT, None, Control::Segmented(copy::RULER_UNIT_CHOICES)),
     row(RowId::SnapToEdges, copy::SNAP_TO_EDGES, None, ON_OFF),
+    row(RowId::SnapHotkey, copy::SNAP_HOTKEY, None, Control::Hotkey),
+    row(RowId::PrintScreen, copy::SNAP_PRINT_SCREEN, None, ON_OFF),
+    row(RowId::PrintScreenWindows, copy::SNAP_PRINT_SCREEN_WINDOWS, None, Control::Button(copy::OPEN_WINDOWS_SETTINGS)),
+    row(RowId::SnipOpens, copy::SNAP_SNIP_OPENS, None, Control::Segmented(copy::SNIP_OPENS_CHOICES)),
+    row(RowId::SaveCaptures, copy::SNAP_SAVE_CAPTURES, None, ON_OFF),
+    row(RowId::SaveFolder, copy::SNAP_SAVE_FOLDER, None, Control::Button(copy::CHANGE_FOLDER_BUTTON)),
+    row(RowId::FindControls, copy::SNAP_FIND_CONTROLS, None, ON_OFF),
+    row(RowId::RecordFolder, copy::SNAP_RECORD_FOLDER, None, Control::Button(copy::CHANGE_FOLDER_BUTTON)),
+    row(RowId::Countdown, copy::SNAP_COUNTDOWN, None, Control::Segmented(copy::COUNTDOWN_CHOICES)),
+    row(RowId::Microphone, copy::SNAP_MICROPHONE, None, ON_OFF),
+    row(RowId::SystemSound, copy::SNAP_SYSTEM_SOUND, None, ON_OFF),
+    row(RowId::Pointer, copy::SNAP_POINTER, None, ON_OFF),
 ];
 
 /// Whether `id` is a row of this page.
@@ -39,13 +52,16 @@ pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
     match id {
         RowId::CopyFormat => FORMATS.iter().position(|format| *format == settings.picker.copy_format),
         RowId::RulerUnit => UNITS.iter().position(|unit| *unit == settings.ruler.unit),
-        _ => None,
+        _ => super::snap_rows::chosen(model, id),
     }
 }
 
 /// Whether `id`'s switch is on.
 pub(super) fn toggled(model: &SettingsModel, id: RowId) -> bool {
-    id == RowId::SnapToEdges && model.screen_tools.settings.ruler.snap
+    match id {
+        RowId::SnapToEdges => model.screen_tools.settings.ruler.snap,
+        _ => super::snap_rows::toggled(model, id),
+    }
 }
 
 /// The shortcut `id` holds.
@@ -54,7 +70,7 @@ pub(super) fn hotkey_of(model: &SettingsModel, id: RowId) -> HotkeySetting {
     match id {
         RowId::PickHotkey => settings.picker.hotkey,
         RowId::MeasureHotkey => settings.ruler.hotkey,
-        _ => HotkeySetting::Off,
+        _ => super::snap_rows::hotkey_of(model, id).unwrap_or(HotkeySetting::Off),
     }
 }
 
@@ -63,18 +79,29 @@ pub(super) fn hotkey_target(id: RowId) -> Option<HotkeyTarget> {
     match id {
         RowId::PickHotkey => Some(HotkeyTarget::Pick),
         RowId::MeasureHotkey => Some(HotkeyTarget::Measure),
+        RowId::SnapHotkey => Some(HotkeyTarget::Snap),
         _ => None,
     }
 }
 
 impl SettingsView {
-    /// What activating a control of this page does: a change to Hexpick's
+    /// What activating a control of this page does: a change to a tool's own
     /// file, named for its history. `None` for a target of another page.
     pub(super) fn screen_tools_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
         let (row, change) = match target {
             Target::History(history) => return Some(self.history_activate(history)),
+            Target::Segment(RowId::Countdown, 4) => return Some(self.open_countdown_field()),
             Target::Segment(row, index) if is_screen_tools_row(row) => (row, self.choice_change(row, index)),
             Target::Toggle(row) if is_screen_tools_row(row) => (row, self.toggle_change(row)),
+            Target::Button(RowId::PrintScreenWindows) => {
+                return Some(SettingsOutcome::action(SettingsAction::OpenWindowsPage("ms-settings:easeofaccess-keyboard")));
+            }
+            Target::Button(RowId::SaveFolder) => {
+                return Some(SettingsOutcome::action(SettingsAction::PickSnapFolder { recordings: false }));
+            }
+            Target::Button(RowId::RecordFolder) => {
+                return Some(SettingsOutcome::action(SettingsAction::PickSnapFolder { recordings: true }));
+            }
             _ => return None,
         };
         Some(match change {
@@ -100,7 +127,7 @@ impl SettingsView {
         let operation = match row {
             RowId::CopyFormat => HexpickKey::CopyFormat.operation(FORMATS.get(index)?.token()),
             RowId::RulerUnit => HexpickKey::RulerUnit.operation(UNITS.get(index)?.token()),
-            _ => return None,
+            _ => return self.snap_choice_change(row, index),
         };
         Some((choice_step(spec.step?).with_copy("choice", *labels.get(index)?), operation))
     }
@@ -111,7 +138,7 @@ impl SettingsView {
         let spec = spec_of(row)?;
         let operation = match row {
             RowId::SnapToEdges => HexpickKey::Snap.operation(if on { "true" } else { "false" }),
-            _ => return None,
+            _ => return self.snap_toggle_change(row),
         };
         let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
         Some((Phrase::new(step).with_copy("setting", spec.step?), operation))
@@ -146,14 +173,15 @@ mod tests {
     }
 
     #[test]
-    fn the_page_holds_the_five_rows_of_the_two_tools_after_keyboard_and_none_writes_hexways_file() {
+    fn the_page_holds_the_rows_of_the_three_tools_after_keyboard_and_none_writes_hexways_file() {
         assert_eq!(page_rows(Page::ScreenTools), SCREEN_TOOLS);
-        assert_eq!(SCREEN_TOOLS.len(), 5);
+        assert_eq!(SCREEN_TOOLS.len(), 17);
         assert!(SCREEN_TOOLS.iter().all(|spec| spec.key.is_none()), "no key of Hexway's own");
         assert!(Page::ScreenTools.keys().is_empty(), "no reset of the page takes a Hexway key");
         let keyboard = Page::ALL.iter().position(|page| *page == Page::Keyboard).unwrap();
         assert_eq!(Page::ALL[keyboard + 1], Page::ScreenTools);
         assert!(is_screen_tools_row(RowId::SnapToEdges) && !is_screen_tools_row(RowId::StartHotkey));
+        assert!(is_screen_tools_row(RowId::SnapHotkey) && is_screen_tools_row(RowId::Countdown));
     }
 
     #[test]
@@ -187,10 +215,13 @@ mod tests {
     fn the_hotkey_rows_record_for_the_screen_tools_and_read_their_chords() {
         let mut model = test_model::model();
         model.screen_tools.settings.picker.hotkey = HotkeySetting::Chord(crate::config::HotkeyChord::DEFAULT);
+        model.screen_tools.snap.settings.capture.hotkey = HotkeySetting::Chord(crate::config::HotkeyChord::DEFAULT);
         let view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
         assert_eq!(view.hotkey_target(RowId::PickHotkey), Some(HotkeyTarget::Pick));
         assert_eq!(view.hotkey_target(RowId::MeasureHotkey), Some(HotkeyTarget::Measure));
+        assert_eq!(view.hotkey_target(RowId::SnapHotkey), Some(HotkeyTarget::Snap));
         assert_eq!(view.hotkey_of(RowId::PickHotkey), HotkeySetting::Chord(crate::config::HotkeyChord::DEFAULT));
+        assert_eq!(view.hotkey_of(RowId::SnapHotkey), HotkeySetting::Chord(crate::config::HotkeyChord::DEFAULT));
         assert_eq!(view.hotkey_of(RowId::MeasureHotkey), HotkeySetting::Off);
     }
 }

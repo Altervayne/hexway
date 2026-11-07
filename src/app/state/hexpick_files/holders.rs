@@ -1,10 +1,10 @@
 //! Who holds a hotkey, across the settings files. Start's, the hives', the
 //! put-back, Quiet mode's, the tray's and the routines' chords live in
 //! `settings.ini`; Hexpick's pick chord lives in its own file, Hexspan's
-//! measure chord in its own, and Hexsnap's in its own, which nothing here
-//! writes. A chord recorded for one is checked against all of them, so a
-//! clash names its owner wherever it is kept, and a chord is only ever moved
-//! between two hotkeys of one file Hexway writes: one step touches one file.
+//! measure chord in its own, and Hexsnap's in its own. A chord recorded for
+//! one is checked against all of them, so a clash names its owner wherever
+//! it is kept, and a chord is only ever moved between two hotkeys of one
+//! file: one step touches one file.
 
 // -- Crate Imports --
 use super::SettingsFile;
@@ -16,14 +16,13 @@ use crate::ui::HotkeyTarget;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 
-/// The file whose key `target` is, among those Hexway writes: none for
-/// Hexsnap's.
-pub(in crate::app::state) fn file_of(target: &HotkeyTarget) -> Option<SettingsFile> {
+/// The file whose key `target` is.
+pub(in crate::app::state) fn file_of(target: &HotkeyTarget) -> SettingsFile {
     match target {
-        HotkeyTarget::Pick => Some(SettingsFile::Hexpick),
-        HotkeyTarget::Measure => Some(SettingsFile::Hexspan),
-        HotkeyTarget::Snap => None,
-        _ => Some(SettingsFile::Hexway),
+        HotkeyTarget::Pick => SettingsFile::Hexpick,
+        HotkeyTarget::Measure => SettingsFile::Hexspan,
+        HotkeyTarget::Snap => SettingsFile::Hexsnap,
+        _ => SettingsFile::Hexway,
     }
 }
 
@@ -121,15 +120,14 @@ impl AppState {
         operations: Vec<StoreOperation>,
     ) {
         match file_of(target) {
-            Some(SettingsFile::Hexway) => {
+            SettingsFile::Hexway => {
                 self.commit_settings_change(label, operations, None, None);
             }
             // Routed by its key: the picker's to Hexpick's file, the ruler's to
-            // Hexspan's.
-            Some(SettingsFile::Hexpick | SettingsFile::Hexspan) => {
+            // Hexspan's, the capture's to Hexsnap's.
+            SettingsFile::Hexpick | SettingsFile::Hexspan | SettingsFile::Hexsnap => {
                 self.commit_hexpick_change(label, operations, None);
             }
-            None => eprintln!("hexway: Hexsnap's shortcut is kept in Hexsnap's own settings file; nothing was changed"),
         }
     }
 
@@ -141,9 +139,9 @@ impl AppState {
 }
 
 /// Whether a chord held by `owner` (`locked` when `config.ini` sets it) can
-/// move to `target` as one step: the two are kept in one file Hexway writes.
+/// move to `target` as one step: the two are kept in one file.
 fn chord_can_move(locked: bool, owner: &HotkeyTarget, target: &HotkeyTarget) -> bool {
-    !locked && file_of(owner).is_some() && file_of(owner) == file_of(target)
+    !locked && file_of(owner) == file_of(target)
 }
 
 // #########
@@ -158,12 +156,13 @@ mod tests {
 
     #[test]
     fn a_chord_moves_only_between_hotkeys_of_one_file_and_never_out_of_a_locked_one() {
-        assert_eq!(file_of(&HotkeyTarget::Pick), Some(SettingsFile::Hexpick));
-        assert_eq!(file_of(&HotkeyTarget::Measure), Some(SettingsFile::Hexspan), "the ruler's key is in Hexspan's file");
-        assert_eq!(file_of(&HotkeyTarget::Start), Some(SettingsFile::Hexway));
-        assert_eq!(file_of(&HotkeyTarget::Snap), None, "Hexsnap's file is not Hexway's to write");
-        assert!(!chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Snap), "never moved to or from it");
-        assert!(!chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Start));
+        assert_eq!(file_of(&HotkeyTarget::Pick), SettingsFile::Hexpick);
+        assert_eq!(file_of(&HotkeyTarget::Measure), SettingsFile::Hexspan, "the ruler's key is in Hexspan's file");
+        assert_eq!(file_of(&HotkeyTarget::Start), SettingsFile::Hexway);
+        assert_eq!(file_of(&HotkeyTarget::Snap), SettingsFile::Hexsnap, "Hexsnap's key is in its own file");
+        assert!(chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Snap));
+        assert!(!chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Start), "two files: named, not moved");
+        assert!(!chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Pick));
         assert!(!chord_can_move(false, &HotkeyTarget::Measure, &HotkeyTarget::Pick), "two files now: named, not moved");
         assert!(chord_can_move(false, &HotkeyTarget::Measure, &HotkeyTarget::Measure));
         assert!(chord_can_move(false, &HotkeyTarget::Start, &HotkeyTarget::PutBack), "both Hexway's");

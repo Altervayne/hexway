@@ -93,6 +93,10 @@ mod screen_rows;
 mod screen_select;
 mod screen_text;
 mod screen_tools_rows;
+mod snap_field;
+mod snap_rows;
+#[cfg(test)]
+mod snap_rows_tests;
 mod screen_values;
 mod scroll_thumb;
 mod search;
@@ -128,7 +132,7 @@ pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SET
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
     ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
-    ScreenToolsFacts, SettingsModel, screen_number,
+    ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
 };
 pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
 pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
@@ -271,6 +275,10 @@ impl SettingsView {
     pub fn set_model(&mut self, mut model: SettingsModel) {
         model.editor.keep_view(std::mem::take(&mut self.model.editor.view));
         model.shortcuts.keep_view(std::mem::take(&mut self.model.shortcuts.view));
+        // The countdown's field stays open while it holds the focus, whatever
+        // the application tells of Hexsnap's file meanwhile.
+        let editing_countdown = self.field.as_ref().is_some_and(|field| field.row == Some(rows::RowId::Countdown));
+        model.screen_tools.snap.countdown_field = editing_countdown || self.model.screen_tools.snap.countdown_field;
         self.model = model;
         if let Some(state) = self.history_state.as_mut() {
             state.follow(&self.model.screen_tools);

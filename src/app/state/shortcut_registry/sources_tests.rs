@@ -82,3 +82,24 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
     assert!(held.tray_held);
     assert!(registrable(&held).contains(&(HotkeyUse::Tray, chord(b'T'))));
 }
+
+#[test]
+fn hexsnap_s_chord_is_held_against_every_other_hotkey_and_its_refusal_names_it() {
+    let store = store_from_text(SETTINGS);
+    let effective = resolve(store.look(), &ConfigFile::default(), &SCREENS, ThemeRules::UNCHECKED).settings;
+    let live = LiveFacts {
+        tray_held: false,
+        measure: None,
+        pick: None,
+        snap: Some(chord(b'X')),
+        print_screen: false,
+        print_screen_owner: PrintScreenOwner::Free,
+    };
+    let sources = ShortcutSources::gather(&effective, &store, live, &HexpickSettings::default());
+    let owner = holder_of(&sources, chord(b'X'), Gate::Bound);
+    assert_eq!(owner, Some(HotkeyTarget::Snap), "recording it for Pick, Start or a hive finds Hexsnap");
+    let refusal = crate::ui::settings_copy::held_by(&HotkeyTarget::Snap, chord(b'X'), "");
+    let words = refusal.render(crate::locale::Catalog::english());
+    assert!(words.contains("Ctrl+Shift+X") && words.contains("Hexsnap"), "{words}");
+    assert_eq!(holder_of(&sources, chord(b'Y'), Gate::Bound), None, "a free chord is no one's");
+}

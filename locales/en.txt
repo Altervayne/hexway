@@ -146,6 +146,13 @@ restart = &Restart
 lock = Lock
 show_desktop = Show desktop
 snip = Snip
+# Hexsnap in one mode, from a tile or a routine step.
+snip_region = Capture region
+snip_window = Capture window
+snip_screen = Capture screen
+snip_all_screens = Capture all screens
+snip_text = Copy screen text
+snip_video = Record screen
 # Hexspan, the screen ruler, from the side panel or a routine step.
 measure = Measure
 # Hexpick, the colour picker, from the side panel or a routine step.
@@ -5728,6 +5735,11 @@ record = Record
 # Its countdown button. {value}: "3 s", or the word for none below.
 countdown = Countdown {value}
 countdown_off = Off
+# The countdown menu's last entry, which opens a field for a value of the
+# person's own.
+countdown_other = Other...
+# That entry while a value is typed in it. {value}: what is typed.
+countdown_edit = 0 to 30 s: {value}
 # Its sound toggles, with the word for on or off after each.
 microphone = Microphone
 system_sound = System sound
@@ -5763,6 +5775,9 @@ gigabytes = {value} GB
 saved = Video saved
 # Under it. {length}: how long it plays, "0:42". {size}: its size, "48 MB".
 length_size = {length}, {size}
+# The same line when the system's sound was asked for and could not be
+# recorded. {detail}: the line above, "0:42, 48 MB".
+without_sound = {detail}. Sound was not recorded.
 copy_file = Copy file
 not_saved = Video not saved.
 # {file}: the name of the file kept in its folder.
@@ -5857,7 +5872,7 @@ group_hexsnap = Hexsnap
 holder_snap = Hexsnap: Capture
 # Hexsnap's shortcut in the list: what it does, and where it is set.
 snap_hotkey = Open Hexsnap
-snap_hotkey_help = Set in Hexsnap's own settings file.
+snap_hotkey_help = Opens Hexsnap. Stops a recording.
 # Hexsnap's fixed keys and mouse gestures, listed with the other tools'.
 snap_cancel = Cancel and close Hexsnap
 help_snap_cancel = Also right-click and Alt+F4. A menu, corner or drag goes first.
@@ -5934,6 +5949,20 @@ converter_keywords = convert, converter, conversion, unit conversion, unit conve
 converter_subtitle = Unit and colour conversion
 measure = Measure the screen
 measure_keywords = ruler measure pixels distance size spacing edges hexspan
+# Hexsnap's six results: each opens it in one mode, and is found by "snip" and
+# "capture" alike.
+snip_region = Capture a region
+snip_region_keywords = snip screenshot capture region area select hexsnap
+snip_window = Capture a window
+snip_window_keywords = snip screenshot capture window app hexsnap
+snip_screen = Capture the screen
+snip_screen_keywords = snip screenshot capture screen display monitor hexsnap
+snip_all_screens = Capture all screens
+snip_all_screens_keywords = snip screenshot capture all every screens monitors hexsnap
+snip_text = Copy text from the screen
+snip_text_keywords = snip capture text ocr copy read recognise recognize hexsnap
+snip_video = Record the screen
+snip_video_keywords = snip capture record video screen recording movie clip mp4 hexsnap
 
 [converter]
 # The converter window's title: its caption and its button on the bar.
@@ -6063,3 +6092,105 @@ in_use = Another program is using Hexpick's settings, so this change was not sav
 hexspan_not_saved = Hexspan's settings could not be saved, so this change lasts until Hexway quits.
 hexspan_unreadable = Hexspan's settings file cannot be read, so it is left as it is and nothing is saved.
 hexspan_in_use = Another program is using Hexspan's settings, so this change was not saved.
+# The status line's three messages, for Hexsnap's file.
+hexsnap_not_saved = Hexsnap's settings could not be saved, so this change lasts until Hexway quits.
+hexsnap_unreadable = Hexsnap's settings file cannot be read, so it is left as it is and nothing is saved.
+hexsnap_in_use = Another program is using Hexsnap's settings, so this change was not saved.
+
+[settings.group]
+hexsnap = Hexsnap
+hexsnap_record = Recording
+
+[settings.group_note]
+# Atop the recording group's card.
+hexsnap_record = Anything on screen in the area is recorded, including what you type.
+
+[settings.row]
+# Hexsnap's rows on the Screen tools page.
+snap_shortcut.label = Shortcut
+snap_shortcut.help = Opens Hexsnap. Stops a recording.
+snap_shortcut.keywords = hexsnap shortcut hotkey key capture screenshot snip record
+print_screen.label = Use Print Screen
+print_screen.help = Print Screen opens Hexsnap.
+print_screen.keywords = print screen prtsc key capture snip hexsnap
+print_screen.step = Use Print Screen
+# Why the Print Screen switch waits: Windows keeps the key for its own Snipping Tool.
+print_screen.held = Not available. Windows keeps Print Screen for Snipping Tool.
+# The row that opens Windows' own option, shown while Windows holds the key.
+print_screen_windows.label = Windows' Print Screen option
+print_screen_windows.help = Windows' own option holds the key. Hexsnap never changes it.
+print_screen_windows.keywords = print screen windows snipping tool accessibility keyboard option
+snip_opens.label = Snip opens
+snip_opens.help = What Start's Snip item and action open.
+snip_opens.keywords = snip snipping tool capture start item action hexsnap
+snip_opens.step = Snip opens
+save_captures.label = Save captures
+save_captures.help = Saves each capture as a PNG as well as copying it.
+save_captures.keywords = save captures png file copy screenshot hexsnap
+save_captures.step = Save captures
+save_folder.label = Folder
+save_folder.help = Where captures are saved.
+# {folder}: where captures are saved now.
+save_folder.now = Where captures are saved: {folder}
+# The folder written in the file cannot be used. {folder}: what is written.
+save_folder.refused = Not usable, so captures go to Screenshots: {folder}
+save_folder.keywords = folder captures screenshots pictures save where hexsnap
+save_folder.step = Capture folder
+find_controls.label = Find controls inside apps
+find_controls.help = Off: faster. On: names buttons and fields; can slow browsers.
+find_controls.keywords = find controls buttons panels ui automation chromium smart selection hexsnap
+find_controls.step = Find controls
+record_folder.label = Videos folder
+record_folder.help = Recordings are saved here as MP4.
+# {folder}: where recordings are saved now.
+record_folder.now = Recordings are saved here as MP4: {folder}
+# The same for recordings. {folder}: what is written.
+record_folder.refused = Not usable, so recordings go to Videos: {folder}
+record_folder.keywords = videos folder recordings mp4 save where hexsnap
+record_folder.step = Videos folder
+countdown.label = Countdown
+countdown.help = Seconds before recording starts. The pre-record bar sets it too.
+countdown.keywords = countdown delay seconds record start timer hexsnap
+countdown.step = Countdown
+# Under the countdown's field when what was written is no whole number from 0 to 30.
+countdown.out_of_range = Whole seconds, 0 to 30.
+microphone.label = Microphone
+microphone.help = Starts each recording with the microphone on.
+microphone.keywords = microphone mic voice sound record audio hexsnap
+microphone.step = Microphone
+system_sound.label = System sound
+system_sound.help = Starts each recording with all sound from this PC on.
+system_sound.keywords = system sound audio speakers record hexsnap
+system_sound.step = System sound
+# Why the two sound switches wait: recording sound is not built yet.
+sound.later = Comes with a later update.
+pointer.label = Include the pointer
+pointer.help = Shows the pointer in recordings. Screenshots stay without it.
+pointer.keywords = pointer cursor mouse record hexsnap
+pointer.step = Include the pointer
+
+[settings.choice]
+snip_opens.hexsnap = Hexsnap
+snip_opens.windows = Snipping Tool
+countdown.off = Off
+countdown.s3 = 3 s
+countdown.s5 = 5 s
+countdown.s10 = 10 s
+countdown.other = Other...
+# A countdown the person wrote, as the last choice names it. {value}: whole seconds.
+countdown.own = {value} s
+
+[settings.button]
+change_folder = Change...
+
+[settings.step]
+# What the history calls a folder picked for captures. {folder}: the folder.
+save_folder = Capture folder to {folder}
+# The same for recordings. {folder}: the folder.
+record_folder = Videos folder to {folder}
+# A countdown chosen on the pre-record bar and remembered. {seconds}: whole seconds.
+countdown_remembered = Countdown to {seconds} s
+
+[settings.screen_tools]
+# On the status line: the folder picked is one Hexway's programs keep their own files in.
+folder_refused = That folder is one Hexway's programs keep their own files in, so it was not used.

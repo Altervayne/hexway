@@ -13,6 +13,7 @@ pub(in crate::app::state) enum SettingsFile {
     Hexway,
     Hexpick,
     Hexspan,
+    Hexsnap,
 }
 
 /// The steps that can be undone and redone, by file and id, newest last.
@@ -92,14 +93,21 @@ impl UndoOrder {
 
 #[cfg(test)]
 mod tests {
-    use super::{Held, SettingsFile::{Hexpick, Hexspan, Hexway}, UndoOrder};
+    use super::{Held, SettingsFile::{Hexpick, Hexsnap, Hexspan, Hexway}, UndoOrder};
 
     const NONE: (&[u64], &[u64]) = (&[], &[]);
 
-    /// Three files' counts, each holding every id the order asks of it.
-    fn counts(hexway: (usize, usize), hexpick: (usize, usize), hexspan: (usize, usize)) -> [Held<'static>; 3] {
+    /// Four files' counts, each holding every id the order asks of it; Hexsnap's
+    /// has nothing to walk.
+    fn counts(hexway: (usize, usize), hexpick: (usize, usize), hexspan: (usize, usize)) -> [Held<'static>; 4] {
         const ALL: (&[u64], &[u64]) = (&[1, 2, 3], &[1, 2, 3]);
-        [(Hexway, hexway, ALL), (Hexpick, hexpick, ALL), (Hexspan, hexspan, ALL)]
+        [(Hexway, hexway, ALL), (Hexpick, hexpick, ALL), (Hexspan, hexspan, ALL), (Hexsnap, (0, 0), NONE)]
+    }
+
+    /// Four files' counts, Hexsnap's among them.
+    fn counts_of_four(counts: [(usize, usize); 4]) -> [Held<'static>; 4] {
+        const ALL: (&[u64], &[u64]) = (&[1, 2, 3], &[1, 2, 3]);
+        [(Hexway, counts[0], ALL), (Hexpick, counts[1], ALL), (Hexspan, counts[2], ALL), (Hexsnap, counts[3], ALL)]
     }
 
     #[test]
@@ -124,6 +132,31 @@ mod tests {
     }
 
     #[test]
+    fn undo_walks_all_four_files_in_the_order_the_steps_were_made_and_redo_gives_them_back() {
+        let mut order = UndoOrder::default();
+        for (file, id) in [(Hexsnap, 1), (Hexway, 1), (Hexspan, 1), (Hexpick, 1), (Hexsnap, 2)] {
+            order.recorded(file, id);
+        }
+        let mut walked = Vec::new();
+        let mut counts = [(1, 0), (1, 0), (1, 0), (2, 0)];
+        while let Some(file) = order.next(true, &counts_of_four(counts)) {
+            let index = [Hexway, Hexpick, Hexspan, Hexsnap].iter().position(|held| *held == file).unwrap();
+            counts[index] = (counts[index].0 - 1, counts[index].1 + 1);
+            order.walked(file, true);
+            walked.push(file);
+        }
+        assert_eq!(walked, [Hexsnap, Hexpick, Hexspan, Hexway, Hexsnap], "newest first, Hexsnap's two apart");
+        let mut again = Vec::new();
+        while let Some(file) = order.next(false, &counts_of_four(counts)) {
+            let index = [Hexway, Hexpick, Hexspan, Hexsnap].iter().position(|held| *held == file).unwrap();
+            counts[index] = (counts[index].0 + 1, counts[index].1 - 1);
+            order.walked(file, false);
+            again.push(file);
+        }
+        assert_eq!(again, [Hexsnap, Hexway, Hexspan, Hexpick, Hexsnap], "redo in the order they were undone");
+    }
+
+    #[test]
     fn a_new_step_clears_only_its_own_files_redo_and_a_file_with_nothing_yields() {
         let mut order = UndoOrder::default();
         order.recorded(Hexway, 1);
@@ -145,7 +178,12 @@ mod tests {
         order.recorded(Hexpick, 1);
         order.recorded(Hexway, 2);
         // The guard took Hexway's step 2 back out of its history.
-        let files = [(Hexway, (1, 0), (&[1_u64][..], &[][..])), (Hexpick, (1, 0), (&[1_u64][..], &[][..])), (Hexspan, (0, 0), NONE)];
+        let files = [
+            (Hexway, (1, 0), (&[1_u64][..], &[][..])),
+            (Hexpick, (1, 0), (&[1_u64][..], &[][..])),
+            (Hexspan, (0, 0), NONE),
+            (Hexsnap, (0, 0), NONE),
+        ];
         assert_eq!(order.next(true, &files), Some(Hexway), "untrimmed, the stale entry misleads");
         assert_eq!(order.next_trimmed(true, &files), Some(Hexpick), "the step Ctrl+Z will take");
         order.trim(&files);
@@ -158,7 +196,9 @@ mod tests {
         for (file, id) in [(Hexway, 1), (Hexpick, 1), (Hexway, 2), (Hexway, 3), (Hexspan, 1)] {
             order.recorded(file, id);
         }
-        let held = |hexway: (&'static [u64], &'static [u64])| [(Hexway, (0, 0), hexway), (Hexpick, (0, 0), NONE), (Hexspan, (0, 0), NONE)];
+        let held = |hexway: (&'static [u64], &'static [u64])| {
+            [(Hexway, (0, 0), hexway), (Hexpick, (0, 0), NONE), (Hexspan, (0, 0), NONE), (Hexsnap, (0, 0), NONE)]
+        };
         order.trim(&held((&[1, 2, 3], &[])));
         assert_eq!(order.undo, [(Hexway, 1), (Hexway, 2), (Hexway, 3)], "the side files' steps are gone");
         // A guarded revert took step 2 out of the middle of Hexway's history.

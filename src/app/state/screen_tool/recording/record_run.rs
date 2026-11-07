@@ -6,12 +6,13 @@
 //! tick then takes the newest frame, writes the sample held before it with
 //! its full length and holds the new one; the run is said to have started
 //! once the first frame is held, never before. While paused, ticks pass with
-//! nothing written. Every second the partial's size is read, and every 5
-//! seconds the room left is read and the screen looked for. A stop, or a
-//! reason of its own, writes the last sample and finishes the file, which is
-//! then renamed to the first free real name; a discard closes it and removes
-//! it instead. A run that wrote no frame removes its empty partial; any
-//! other keeps its partial when it cannot become a real file, and says where.
+//! nothing written. With the system's sound, each tick also writes the sound
+//! that has found its place (`record_sound`). Every second the partial's
+//! size is read, and every 5 seconds the room left is read and the screen
+//! looked for. A stop, or a reason of its own, ends the run (`record_end`):
+//! the last sample and the rest of the sound written, the file finished and
+//! renamed to its first free real name; a discard closes it and removes it
+//! instead.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -19,12 +20,15 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::record_file::{open_partial, remove_discarded_partial, remove_empty_partial, rename_finished};
-use super::{RecordTo, RecordedFile, RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest, StopReason};
+use super::record_end::{close_sound, finish, write_last};
+use super::record_file::{open_partial, remove_discarded_partial};
+use super::audio_worker::SoundWorker;
+use super::record_sound::{SoundFeed, SoundRun};
+use super::{RecordTo, RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest, StopReason};
 use crate::platform::{ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, ScreenRectangle};
 use crate::screen_tools::{
-    FRAMES_PER_SECOND, HARDWARE_LIMIT, MAXIMUM_SUFFIX, RecordTimeline, SOFTWARE_LIMIT, SpaceChecks, StartSpace,
-    VirtualRect, encoded_size, keeps_recording, recorded_area, start_space,
+    FRAMES_PER_SECOND, HARDWARE_LIMIT, RecordTimeline, SOFTWARE_LIMIT, SpaceChecks, StartSpace, VirtualRect,
+    encoded_size, keeps_recording, recorded_area, start_space,
 };
 
 /// The recorder a run drives: the platform's, or a stand-in in tests.
@@ -36,6 +40,14 @@ pub(super) trait RecordingEngine {
     fn hold_frame(&mut self, time: i64) -> Result<(), RecordingFailure>;
     /// Write the held sample lasting `length`, in 100-nanosecond units.
     fn write_held(&mut self, length: i64) -> Result<(), RecordingFailure>;
+    /// How old the newest frame taken was when taken, in 100-nanosecond
+    /// units, when known.
+    fn frame_age(&self) -> Option<i64>;
+    /// Whether the file has a sound stream.
+    fn has_sound(&self) -> bool;
+    /// Write `samples`, left then right, as the sound at `time` lasting
+    /// `length`, in 100-nanosecond units.
+    fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure>;
     /// Finish and close the file.
     fn finish(self) -> Result<(), RecordingFailure>;
 }
@@ -54,6 +66,8 @@ pub(super) trait RecordingHost {
     fn lower_priority(&mut self);
     /// Open the recorder; its partial file exists once this succeeds.
     fn open(&mut self, setup: &RecordingSetup) -> Result<Self::Engine, RecordingFailure>;
+    /// Start capturing the system's sound, stamped on this clock.
+    fn start_sound(&mut self) -> SoundFeed;
     /// Sleep until `due` after the clock's start, or until the stop.
     fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure>;
     /// The time since the clock's start.
@@ -61,19 +75,24 @@ pub(super) trait RecordingHost {
 }
 
 /// A recording under way and where its file goes.
-struct Running<Engine> {
-    engine: Engine,
-    partial: PathBuf,
-    folder: PathBuf,
+pub(super) struct Running<Engine> {
+    pub(super) engine: Engine,
+    pub(super) partial: PathBuf,
+    pub(super) folder: PathBuf,
     screen: ScreenRectangle,
     /// The samples the writer took.
-    written: u64,
+    pub(super) written: u64,
     /// A sample waits for its length.
-    holding: bool,
+    pub(super) holding: bool,
+    pub(super) sound: Option<SoundRun>,
+    /// The system's sound was asked for and none could be recorded.
+    pub(super) sound_lost: bool,
+    /// The capture's thread, stopped, let go once the file is finished.
+    pub(super) sound_thread: Option<SoundWorker>,
 }
 
 /// How the recording loop ended.
-enum Ending {
+pub(super) enum Ending {
     Asked,
     Stopped(StopReason),
 }
@@ -103,7 +122,8 @@ pub(super) fn run_recording<Host: RecordingHost>(
         started.take().into_iter().for_each(&mut *report);
     });
     if controls.discard.load(Ordering::SeqCst) {
-        let Running { engine, partial, .. } = running;
+        let Running { engine, partial, sound, .. } = running;
+        drop(sound);
         drop(engine);
         return report(match remove_discarded_partial(&partial) {
             Ok(()) => RecordingOutcome::Discarded,
@@ -111,7 +131,10 @@ pub(super) fn run_recording<Host: RecordingHost>(
         });
     }
     let ending = write_last(&mut running, ending, &timeline);
+    let ending = close_sound(&mut running, ending);
+    let sound_thread = running.sound_thread.take();
     report(finish(running, ending, &timeline, &request.stem));
+    drop(sound_thread);
 }
 
 /// Everything up to the first tick: the running recording and its Started.
@@ -143,11 +166,16 @@ fn start<Host: RecordingHost>(
         frame_rate: FRAMES_PER_SECOND,
         pointer: request.pointer,
         hardware: !software,
+        sound: request.system_sound,
         partial: PathBuf::new(),
     };
     let engine = open_partial(host, &folder, &request.stem, &mut setup)?;
-    let running = Running { engine, partial: setup.partial, folder, screen, written: 0, holding: false };
-    Ok((running, RecordingOutcome::Started { software }))
+    // Before the first frame, so the sound is there when it lands.
+    let sound = (request.system_sound && engine.has_sound()).then(|| SoundRun::new(host.start_sound()));
+    let (with_sound, sound_lost) = (sound.is_some(), request.system_sound && sound.is_none());
+    let (partial, sound_thread) = (setup.partial, None);
+    let running = Running { engine, partial, folder, screen, written: 0, holding: false, sound, sound_lost, sound_thread };
+    Ok((running, RecordingOutcome::Started { software, sound: with_sound }))
 }
 
 /// Tick until the stop or a reason of its own; `first_frame` runs once the
@@ -191,87 +219,54 @@ fn record<Host: RecordingHost>(
             Ok(FrameNews::ScreenGone) => return Ending::Stopped(StopReason::ScreenGone),
             Err(failure) => return Ending::Stopped(StopReason::Fault(failure)),
         };
-        if controls.pause.load(Ordering::SeqCst) {
-            timeline.pass(now);
-            continue;
+        match advance(running, timeline, (now, new_frame), controls.pause.load(Ordering::SeqCst)) {
+            Ok(true) => first_frame(),
+            Ok(false) => {}
+            Err(failure) => return Ending::Stopped(StopReason::Fault(failure)),
         }
-        let Some(sample) = timeline.on_tick(now, new_frame) else {
-            continue;
-        };
-        if let Some(length) = sample.previous_length {
-            if let Err(failure) = write_held(running, length) {
-                return Ending::Stopped(StopReason::Fault(failure));
-            }
-        }
-        if let Err(failure) = running.engine.hold_frame(sample.time) {
+        let Running { engine, sound, .. } = running;
+        if let Some(Err(failure)) = sound.as_mut().map(|sound| sound.write(engine, now, controls)) {
             return Ending::Stopped(StopReason::Fault(failure));
         }
-        running.holding = true;
-        first_frame();
     }
 }
 
-fn write_held<Engine: RecordingEngine>(running: &mut Running<Engine>, length: i64) -> Result<(), RecordingFailure> {
+/// The tick at `now`, `new_frame` saying whether a frame came: passed while
+/// paused, else the sample before it written and the newest held. Returns
+/// whether a frame is held.
+fn advance<Engine: RecordingEngine>(
+    running: &mut Running<Engine>,
+    timeline: &mut RecordTimeline,
+    (now, new_frame): (Duration, bool),
+    paused: bool,
+) -> Result<bool, RecordingFailure> {
+    if paused {
+        timeline.pass(now);
+        running.sound.iter_mut().for_each(|sound| sound.paused(timeline));
+        return Ok(false);
+    }
+    let Some(sample) = timeline.on_tick(now, new_frame) else {
+        return Ok(false);
+    };
+    if let Some(length) = sample.previous_length {
+        write_held(running, length)?;
+    }
+    running.engine.hold_frame(sample.time)?;
+    running.holding = true;
+    if let Some(sound) = running.sound.as_mut() {
+        sound.recorded(timeline);
+        let tick = timeline.origin().map(|origin| origin + sample.time);
+        if let (true, Some(tick), Some(age)) = (new_frame, tick, running.engine.frame_age()) {
+            sound.frame_shown(tick, now, age);
+        }
+    }
+    Ok(true)
+}
+
+/// Write the held sample lasting `length`.
+pub(super) fn write_held<Engine: RecordingEngine>(running: &mut Running<Engine>, length: i64) -> Result<(), RecordingFailure> {
     running.holding = false;
     running.engine.write_held(length)?;
     running.written += 1;
     Ok(())
-}
-
-/// Write the sample still held, one tick long, unless a fault ended the
-/// loop: a write after a fault would meet the same fault.
-fn write_last<Engine: RecordingEngine>(running: &mut Running<Engine>, ending: Ending, timeline: &RecordTimeline) -> Ending {
-    let length = timeline.closing_length().filter(|_| running.holding);
-    match (ending, length) {
-        (Ending::Stopped(StopReason::Fault(failure)), _) => Ending::Stopped(StopReason::Fault(failure)),
-        (ending, Some(length)) => match write_held(running, length) {
-            Ok(()) => ending,
-            Err(failure) => Ending::Stopped(StopReason::Fault(failure)),
-        },
-        (ending, None) => ending,
-    }
-}
-
-/// Finish the file and give it its real name, or say why it has none.
-fn finish<Engine: RecordingEngine>(
-    running: Running<Engine>,
-    ending: Ending,
-    timeline: &RecordTimeline,
-    stem: &str,
-) -> RecordingOutcome {
-    let Running { engine, partial, folder, written, .. } = running;
-    let fault = match &ending {
-        Ending::Stopped(StopReason::Fault(failure)) => {
-            eprintln!("hexway: the recording stopped: {failure}");
-            Some(*failure)
-        }
-        _ => None,
-    };
-    if written == 0 {
-        // The partial holds no frame: closed, then removed.
-        drop(engine);
-        remove_empty_partial(&partial);
-        let cause = fault.map_or(RecordingCause::NoFrames, RecordingCause::Engine);
-        eprintln!("hexway: the recording saved nothing: {cause}");
-        return RecordingOutcome::Failed { cause, kept: None };
-    }
-    if let Err(failure) = engine.finish() {
-        eprintln!("hexway: the recording's file was not finished: {failure}; its partial file is kept");
-        let cause = RecordingCause::Engine(fault.unwrap_or(failure));
-        return RecordingOutcome::Failed { cause, kept: Some(partial) };
-    }
-    match rename_finished(&partial, &folder, stem, MAXIMUM_SUFFIX) {
-        Ok(path) => {
-            let bytes = std::fs::metadata(&path).ok().map(|metadata| metadata.len());
-            let file = RecordedFile { path, length: timeline.covered(), bytes };
-            match ending {
-                Ending::Asked => RecordingOutcome::Finished(file),
-                Ending::Stopped(reason) => RecordingOutcome::Stopped { reason, file },
-            }
-        }
-        Err(cause) => {
-            eprintln!("hexway: the recording was not saved: {cause}; its partial file is kept");
-            RecordingOutcome::Failed { cause, kept: Some(partial) }
-        }
-    }
 }

@@ -4,14 +4,20 @@
 //! tools read the ruler from Hexspan's store, never Hexpick's old `[ruler]`.
 //! A ruler change made while the start's copy failed holds unsaved, and the
 //! copy is tried again before Hexspan's file is first written, so the old
-//! keys are never lost.
+//! keys are never lost. A Hexsnap key lands in Hexsnap's file alone, and Undo
+//! takes the newest step of any of the four files.
 
 // -- Crate Imports --
 use super::SettingsFile;
+use super::order::Held;
 use super::side_commit::SidePart;
+use super::sides::SIDES;
 use crate::app::state::settings_window::SettingsApp;
 use crate::config::scratch::ScratchDirectory;
-use crate::config::{CopyFormat, HexpickKey, RulerCopy, RulerMode, RulerUnit, SettingsPaths, StoreOperation, operations_by_file};
+use crate::config::{
+    CopyFormat, HexpickKey, HexsnapKey, RulerCopy, RulerMode, RulerUnit, SettingsPaths, SnipOpens, StoreOperation,
+    countdown_operation, folder_operation, operations_by_file,
+};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 
@@ -27,10 +33,11 @@ fn write(paths: &SettingsPaths, bytes: &[u8]) {
     std::fs::write(&paths.settings_file, bytes).unwrap();
 }
 
-/// Both sides read from scratch files, as the app reads them at startup.
-fn sides(hexpick: &SettingsPaths, hexspan: &SettingsPaths) -> SettingsApp {
+/// Every side read from scratch files, as the app reads them at startup;
+/// Hexsnap's file is a scratch one of its own, absent.
+fn sides(scratch: &ScratchDirectory, hexpick: &SettingsPaths, hexspan: &SettingsPaths) -> SettingsApp {
     let mut app = SettingsApp::default();
-    app.load_sides([Some(hexpick.clone()), Some(hexspan.clone())]);
+    app.load_sides([Some(hexpick.clone()), Some(hexspan.clone()), Some(paths(scratch, "Hexsnap"))]);
     app
 }
 
@@ -42,7 +49,7 @@ fn commit(app: &mut SettingsApp, operations: Vec<StoreOperation>) -> Vec<SidePar
 
 /// Stop both writers, which save what they hold, and read both files.
 fn saved(app: &mut SettingsApp, (hexpick, hexspan): (&SettingsPaths, &SettingsPaths)) -> [String; 2] {
-    (app.hexpick.writer, app.hexspan.writer) = (None, None);
+    (app.hexpick.writer, app.hexspan.writer, app.hexsnap.writer) = (None, None, None);
     [hexpick, hexspan].map(|paths| std::fs::read_to_string(&paths.settings_file).unwrap_or_default())
 }
 
@@ -52,7 +59,7 @@ fn each_key_is_committed_to_its_own_file_and_the_ruler_is_read_from_hexspan_s() 
     let (hexpick, hexspan) = (paths(&scratch, "Hexpick"), paths(&scratch, "Hexspan"));
     write(&hexpick, b"[hexpick]\r\nschema = 1\r\n[picker]\r\nzoom = 12\r\n[ruler]\r\nmode = line\r\nunit = px\r\n");
     write(&hexspan, b"[hexspan]\r\nschema = 1\r\n[ruler]\r\nmode = box\r\n");
-    let mut app = sides(&hexpick, &hexspan);
+    let mut app = sides(&scratch, &hexpick, &hexspan);
     assert_eq!(app.hexspan.copy_owed, None, "Hexspan's file exists: nothing is owed");
     let read = app.hexpick_settings();
     assert_eq!((read.picker.zoom, read.ruler.mode), (12, RulerMode::Box), "the ruler from Hexspan's, not Hexpick's [ruler]");
@@ -84,7 +91,7 @@ fn a_ruler_change_waits_for_the_copy_that_failed_and_the_old_keys_are_never_lost
     let scratch = ScratchDirectory::new("side_commit_copy_owed");
     let (hexpick, hexspan) = (paths(&scratch, "Hexpick"), paths(&scratch, "Hexspan"));
     write(&hexpick, &[0xFF, 0xFE, 0x00, 0x00]);
-    let mut app = sides(&hexpick, &hexspan);
+    let mut app = sides(&scratch, &hexpick, &hexspan);
     assert!(matches!(app.hexspan.copy_owed, Some(RulerCopy::Unreadable(_))), "the start's copy failed");
 
     let held = commit(&mut app, vec![HexpickKey::RulerUnit.operation("dip")]);
@@ -104,4 +111,84 @@ fn a_ruler_change_waits_for_the_copy_that_failed_and_the_old_keys_are_never_lost
     for line in ["[hexspan]", "mode = box", "hotkey = alt+shift+m", "unit = dip", "snap = false"] {
         assert!(hexspan_text.contains(line), "{line}: {hexspan_text}");
     }
+}
+
+/// Every file's history as the order reads it: Hexway's own, then each side's.
+fn held_of(app: &SettingsApp) -> Vec<Held<'_>> {
+    let own = (SettingsFile::Hexway, app.history.counts(), app.history.ids());
+    let sides = SIDES.iter().filter_map(|file| app.side(*file).map(|side| (*file, side.history.counts(), side.history.ids())));
+    std::iter::once(own).chain(sides).collect()
+}
+
+#[test]
+fn a_hexsnap_change_lands_in_hexsnap_s_scratch_file_alone_and_keeps_the_lines_it_does_not_edit() {
+    let scratch = ScratchDirectory::new("side_commit_hexsnap");
+    let (hexpick, hexspan, hexsnap) = (paths(&scratch, "Hexpick"), paths(&scratch, "Hexspan"), paths(&scratch, "Hexsnap"));
+    let (pick_text, span_text) = (b"[hexpick]\r\nschema = 1\r\n", b"[hexspan]\r\nschema = 1\r\n");
+    write(&hexpick, pick_text);
+    write(&hexspan, span_text);
+    write(&hexsnap, b"; mine\r\n[hexsnap]\r\nschema = 1\r\n[capture]\r\nsave = true\r\nmystery = 1\r\n");
+    let mut app = sides(&scratch, &hexpick, &hexspan);
+
+    let operations = vec![
+        HexsnapKey::Save.operation("false"),
+        HexsnapKey::PrintScreen.operation("true"),
+        HexsnapKey::SnipOpens.operation("windows"),
+        countdown_operation(12),
+        folder_operation(Some(r"D:\Shots")),
+    ];
+    let parts = commit(&mut app, operations);
+    assert!(matches!(&parts[..], [SidePart { file: SettingsFile::Hexsnap, recorded: Some(_), started: Some(_), .. }]), "{parts:?}");
+    assert!(app.hexpick.writer.is_none() && app.hexspan.writer.is_none(), "the other writers never start");
+    let read = app.hexsnap_settings();
+    assert!(!read.capture.save && read.capture.print_screen && read.capture.snip_opens == SnipOpens::Windows);
+    assert_eq!((read.record.countdown, read.save_folder.as_deref()), (12, Some(r"D:\Shots")));
+    assert_eq!(app.hexpick_settings(), crate::config::HexpickSettings::default(), "no key of Hexpick's or Hexspan's moved");
+
+    app.hexsnap.writer = None;
+    let text = std::fs::read_to_string(&hexsnap.settings_file).unwrap();
+    for line in ["; mine", "mystery = 1", "save = false", "print_screen = true", "snip_opens = windows", "countdown = 12", r"folder = D:\Shots"] {
+        assert!(text.contains(line), "{line}: {text}");
+    }
+    assert!(!text.contains("[hexpick]") && !text.contains("[hexway]"), "{text}");
+    assert_eq!(std::fs::read(&hexpick.settings_file).unwrap(), pick_text, "Hexpick's file is untouched");
+    assert_eq!(std::fs::read(&hexspan.settings_file).unwrap(), span_text, "Hexspan's file is untouched");
+
+    let cleared = commit(&mut app, vec![HexsnapKey::Hotkey.removal(), folder_operation(None)]);
+    assert!(matches!(&cleared[..], [SidePart { file: SettingsFile::Hexsnap, .. }]));
+    assert_eq!(app.hexsnap_settings().save_folder, None, "the folder is taken away, not blanked");
+}
+
+#[test]
+fn undo_takes_the_newest_step_of_any_of_the_four_files_in_the_order_they_were_made() {
+    let scratch = ScratchDirectory::new("side_commit_undo_four");
+    let (hexpick, hexspan) = (paths(&scratch, "Hexpick"), paths(&scratch, "Hexspan"));
+    write(&hexpick, b"[hexpick]\r\nschema = 1\r\n");
+    write(&hexspan, b"[hexspan]\r\nschema = 1\r\n");
+    let mut app = sides(&scratch, &hexpick, &hexspan);
+    let made = [
+        (SettingsFile::Hexsnap, HexsnapKey::Save.operation("false")),
+        (SettingsFile::Hexpick, HexpickKey::Zoom.operation("12")),
+        (SettingsFile::Hexspan, HexpickKey::RulerUnit.operation("dip")),
+        (SettingsFile::Hexsnap, HexsnapKey::Pointer.operation("false")),
+    ];
+    for (file, operation) in made.clone() {
+        let parts = commit(&mut app, vec![operation]);
+        assert!(matches!(&parts[..], [part] if part.file == file && part.recorded.is_some()), "{parts:?}");
+    }
+    let mut walked = Vec::new();
+    loop {
+        let next = app.hexpick.order.next_trimmed(true, &held_of(&app));
+        let Some(file) = next else { break };
+        let side = app.side_mut(file).expect("a side file");
+        let step = side.history.take_undo().expect("a step to take");
+        side.history.undone(step);
+        app.hexpick.order.walked(file, true);
+        walked.push(file);
+    }
+    let expected: Vec<SettingsFile> = made.iter().rev().map(|(file, _)| *file).collect();
+    assert_eq!(walked, expected, "newest first across the files, Hexsnap's two apart");
+    app.hexpick.writer = None;
+    app.hexspan.writer = None;
+    app.hexsnap.writer = None;
 }

@@ -52,6 +52,8 @@ pub struct SnapTool {
     /// A held area being dragged by a handle or whole.
     pub(super) grip: Option<Gripped>,
     pub(super) pre: PreRecord,
+    /// The digits typed in the countdown menu's field, while it is open.
+    pub(super) countdown_edit: Option<super::pre_record::TypedSeconds>,
 }
 
 impl SnapTool {
@@ -77,6 +79,7 @@ impl SnapTool {
             found: None,
             grip: None,
             pre: PreRecord::default(),
+            countdown_edit: None,
         };
         if !tool.can_choose(mode) {
             tool.mode = SnapMode::Region;

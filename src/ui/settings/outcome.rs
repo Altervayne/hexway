@@ -80,6 +80,11 @@ pub enum SettingsAction {
         operation: StoreOperation,
         coalesce: Option<StepRow>,
     },
+    /// Pick the folder Hexsnap saves captures into, or, for `recordings`,
+    /// recordings.
+    PickSnapFolder {
+        recordings: bool,
+    },
     /// Take a key out of `settings.ini`, so its default applies again.
     Reset {
         label: Phrase,

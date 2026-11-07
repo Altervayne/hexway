@@ -136,7 +136,7 @@ impl AppState {
         let whole = over_fullscreen(exclusive_fullscreen_now(), snap) == OverFullscreen::TakeWhole;
         let fullscreen = whole.then(active_monitor).flatten();
         match kind {
-            ToolKind::Snap => self.refresh_snap_start(false),
+            ToolKind::Snap => self.refresh_snap_start(),
             ToolKind::Span | ToolKind::Pick => self.read_tool_settings(),
         }
         let return_to = match self.start.visible {

@@ -1,4 +1,5 @@
-//! The side modules' own `settings.ini` files, one per module: the section
+//! The side modules' own `settings.ini` files (Hexpick's, Hexspan's and
+//! Hexsnap's), one per module: the section
 //! that heads each, the folder it sits in under `%APPDATA%`, with its save
 //! points under `%LOCALAPPDATA%`, and the name reports give it. One store,
 //! one reader and one save sequence serve every file on the list; a file is
@@ -7,6 +8,7 @@
 // -- Crate Imports --
 use super::keys::SECTION_RULER;
 use crate::config::SettingsPaths;
+use crate::config::hexsnap::is_hexsnap_section;
 use crate::config::paths::{SETTINGS_FILE_NAME, product_folder};
 use crate::config::settings::StoreOperation;
 
@@ -27,19 +29,28 @@ pub const HEXPICK_FILE: SideFile = SideFile { header: "hexpick", folder: "Hexpic
 /// Hexspan's file: the ruler's keys.
 pub const HEXSPAN_FILE: SideFile = SideFile { header: "hexspan", folder: "Hexspan", reported: r"Hexspan\settings.ini" };
 
-/// Every side file, in the order the settings window keeps them.
-pub const SIDE_FILES: [SideFile; 2] = [HEXPICK_FILE, HEXSPAN_FILE];
+/// Hexsnap's file: the capture and recording keys.
+pub const HEXSNAP_FILE: SideFile = SideFile { header: "hexsnap", folder: "Hexsnap", reported: r"Hexsnap\settings.ini" };
 
-/// The side file `operation` goes to: Hexspan's for a ruler key, Hexpick's
-/// for everything else, the picker's keys and the favourites' records.
+/// Every side file, in the order the settings window keeps them.
+pub const SIDE_FILES: [SideFile; 3] = [HEXPICK_FILE, HEXSPAN_FILE, HEXSNAP_FILE];
+
+/// The side file `operation` goes to: Hexspan's for a ruler key, Hexsnap's
+/// for a capture, save or record key, Hexpick's for everything else, the
+/// picker's keys and the favourites' records.
 fn file_of_operation(operation: &StoreOperation) -> SideFile {
-    let ruler = match operation {
+    match operation {
         StoreOperation::SetKey { section, .. } | StoreOperation::RemoveKey { section, .. } => {
-            section.eq_ignore_ascii_case(SECTION_RULER)
+            if section.eq_ignore_ascii_case(SECTION_RULER) {
+                HEXSPAN_FILE
+            } else if is_hexsnap_section(section) {
+                HEXSNAP_FILE
+            } else {
+                HEXPICK_FILE
+            }
         }
-        StoreOperation::InsertRecord { .. } | StoreOperation::RemoveRecord { .. } => false,
-    };
-    if ruler { HEXSPAN_FILE } else { HEXPICK_FILE }
+        StoreOperation::InsertRecord { .. } | StoreOperation::RemoveRecord { .. } => HEXPICK_FILE,
+    }
 }
 
 /// `operations` split by the side file each goes to, in the order of
@@ -72,8 +83,9 @@ pub fn side_settings_paths(file: SideFile) -> Option<SettingsPaths> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEXPICK_FILE, HEXSPAN_FILE, SIDE_FILES, operations_by_file, side_settings_paths};
+    use super::{HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES, operations_by_file, side_settings_paths};
     use crate::config::hexpick::keys::HexpickKey;
+    use crate::config::hexsnap::HexsnapKey;
     use crate::config::settings::StoreOperation;
     use std::path::PathBuf;
 
@@ -89,6 +101,30 @@ mod tests {
         let star = StoreOperation::RemoveRecord { section: "palette.f".to_owned() };
         assert_eq!(operations_by_file(vec![star.clone()]), [(HEXPICK_FILE, vec![star])], "a favourite");
         assert!(operations_by_file(Vec::new()).is_empty(), "no change: no file");
+    }
+
+    #[test]
+    fn every_hexsnap_key_goes_to_hexsnap_s_file_and_nothing_else_does() {
+        let keys = [
+            HexsnapKey::Hotkey,
+            HexsnapKey::SnipOpens,
+            HexsnapKey::Save,
+            HexsnapKey::PrintScreen,
+            HexsnapKey::FindControls,
+            HexsnapKey::SaveFolder,
+            HexsnapKey::Countdown,
+            HexsnapKey::Microphone,
+            HexsnapKey::SystemSound,
+            HexsnapKey::Pointer,
+            HexsnapKey::RecordFolder,
+        ];
+        for key in keys {
+            assert_eq!(operations_by_file(vec![key.operation("x")]), [(HEXSNAP_FILE, vec![key.operation("x")])], "{key:?}");
+            assert_eq!(operations_by_file(vec![key.removal()]), [(HEXSNAP_FILE, vec![key.removal()])], "{key:?}");
+        }
+        let (zoom, unit, save) = (HexpickKey::Zoom.operation("12"), HexpickKey::RulerUnit.operation("dip"), HexsnapKey::Save.operation("false"));
+        let parts = operations_by_file(vec![save.clone(), unit.clone(), zoom.clone()]);
+        assert_eq!(parts, [(HEXPICK_FILE, vec![zoom]), (HEXSPAN_FILE, vec![unit]), (HEXSNAP_FILE, vec![save])], "three files, one part each");
     }
 
     #[test]

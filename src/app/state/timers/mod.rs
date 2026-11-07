@@ -134,6 +134,8 @@ pub(super) const COPIED_FLASH_STEP: Duration = Duration::from_millis(60);
 /// The one-shot ends of a converter tip's rest and stay, and of the picker's jump letters.
 pub(super) const CONVERTER_TIP_TIMER: TimerId = TimerId(56);
 pub(super) const CONVERTER_JUMP_TIMER: TimerId = TimerId(57);
+/// The one-shot wait before Print Screen's next quiet try at registering.
+pub(super) const PRINT_SCREEN_RETRY_TIMER: TimerId = TimerId(59);
 
 // #################
 // # Timer routing #
@@ -224,6 +226,7 @@ pub(super) enum TimerTick {
     ConverterTip,
     /// The picker's jump letters may have run out their time.
     ConverterJump,
+    PrintScreenRetry,
     /// A timer of the hover card's or the tray's own surfaces.
     Surface(surface_timers::SurfaceTick),
     /// No timer of ours: an unknown id or a tick on another window; ignored.
@@ -277,6 +280,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         COPIED_FLASH_TIMER => TimerTick::CopiedFlash,
         CONVERTER_TIP_TIMER => TimerTick::ConverterTip,
         CONVERTER_JUMP_TIMER => TimerTick::ConverterJump,
+        PRINT_SCREEN_RETRY_TIMER => TimerTick::PrintScreenRetry,
         other => tool_timers::tool_tick(other).map(TimerTick::Tool).unwrap_or_else(|| {
             surface_timers::surface_tick(other).map_or(TimerTick::Unrecognized, TimerTick::Surface)
         }),

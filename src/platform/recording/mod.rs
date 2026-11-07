@@ -4,10 +4,12 @@
 //! screen's composed frames, the cursor included when asked, and the newest
 //! is cropped on the GPU (`capture_session`); a Media Foundation sink writer
 //! encodes the crops as H.264 into fragmented MP4, so a file cut short still
-//! plays to its last fragment (`video_writer`). `screen_recorder` puts the
+//! plays to its last fragment (`video_writer`), with the system's sound as
+//! AAC beside it when asked (`sound_stream`). `screen_recorder` puts the
 //! three together, `encoder_probe` says which H.264 encoders exist, and
-//! `frame_clock` paces the frames and carries the stop. Every COM object here
-//! is made, used and released on the recording thread; only safe values and
+//! `frame_clock` paces the frames and carries the stop. The sound itself is
+//! read on a thread of its own (`audio_capture`). Every COM object here is
+//! made, used and released on the thread that made it; only safe values and
 //! a stop that any thread can raise leave the module.
 
 // -- Std Imports --
@@ -19,14 +21,18 @@ use windows::Win32::Graphics::Dxgi::{DXGI_ERROR_DEVICE_HUNG, DXGI_ERROR_DEVICE_R
 use windows::core::HRESULT;
 
 // Submodules.
+mod audio_capture;
 mod capture_session;
 mod encoder_probe;
 mod frame_clock;
+mod media_foundation;
 mod recording_device;
 mod screen_recorder;
+mod sound_stream;
 mod video_format;
 mod video_writer;
 
+pub use audio_capture::{CapturedSound, SoundFailure, SystemSoundCapture, performance_time};
 pub use encoder_probe::{EncoderProbe, probe_video_encoders};
 pub use frame_clock::{ClockWake, FrameClock, RecordingStop, lower_thread_priority};
 pub use recording_device::screen_present;
@@ -61,6 +67,8 @@ pub enum RecordingStep {
     Begin,
     /// Writing a frame.
     Write,
+    /// Writing the sound.
+    Sound,
     /// Finishing the file.
     Finalize,
     /// Closing the finished file.
@@ -85,6 +93,7 @@ impl RecordingStep {
             RecordingStep::Format => "setting the encoder's frame size and format",
             RecordingStep::Begin => "starting to write",
             RecordingStep::Write => "writing a frame",
+            RecordingStep::Sound => "writing the sound",
             RecordingStep::Finalize => "finishing the file",
             RecordingStep::Close => "closing the file",
             RecordingStep::Clock => "pacing the frames",

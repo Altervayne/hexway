@@ -37,7 +37,7 @@ pub enum OutputKind {
 ///
 /// `text` is null or a string allocated with `CoTaskMemAlloc` that nothing
 /// else frees.
-unsafe fn take_text(text: windows::core::PWSTR) -> Option<String> {
+pub(super) unsafe fn take_text(text: windows::core::PWSTR) -> Option<String> {
     if text.is_null() {
         return None;
     }

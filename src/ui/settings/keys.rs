@@ -261,7 +261,8 @@ impl SettingsView {
         } else {
             current.saturating_sub(1)
         };
-        if next == current || row == RowId::Thickness && next == 3 {
+        // The choice that opens a field is taken by Enter, not by passing it.
+        if next == current || row == RowId::Thickness && next == 3 || row == RowId::Countdown && next == 4 {
             return SettingsOutcome::unchanged();
         }
         self.focus = Some(Target::Segment(row, next));

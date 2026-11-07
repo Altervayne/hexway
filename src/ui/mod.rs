@@ -92,7 +92,7 @@ pub use settings::{
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft, RECORD_MINIMUM_SIZE, RECORD_SIZE, RunAnswer,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
-    StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
+    SnapFacts, StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use converter::{

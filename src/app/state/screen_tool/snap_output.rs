@@ -171,7 +171,7 @@ pub(super) fn stem_now(catalog: &Catalog, kind: FileKind) -> String {
 }
 
 /// The name of the folder recordings go in, inside Videos.
-pub(super) fn recordings_folder_name(catalog: &Catalog) -> &str {
+pub(in crate::app::state) fn recordings_folder_name(catalog: &Catalog) -> &str {
     catalog.text(RECORDINGS_FOLDER)
 }
 

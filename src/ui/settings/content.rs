@@ -105,6 +105,9 @@ pub(in crate::ui) fn row_text(
         (None, RowId::StartWithWindows) if model.start_with_windows_other => text(copy::START_WITH_WINDOWS_OTHER),
         (None, RowId::Handover) => super::get_started::handover_help(model, catalog),
         (None, _) if taskbar_words.is_some() => taskbar_words.unwrap_or_default(),
+        (None, RowId::SaveFolder | RowId::RecordFolder) if super::snap_rows::help(model, spec.id, catalog).is_some() => {
+            super::snap_rows::help(model, spec.id, catalog).unwrap_or_default()
+        }
         (None, RowId::UserPreset(index)) => user_preset_help(model, index, catalog),
         (None, _) if start_button_words.is_some() => start_button_words.unwrap_or_default(),
         (None, _) if editor_words.is_some() => editor_words.map(|words| words.1).unwrap_or_default(),

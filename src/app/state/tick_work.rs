@@ -92,6 +92,7 @@ impl AppState {
             TimerTick::CopiedFlash => self.on_copied_flash_timer(),
             TimerTick::ConverterTip => self.on_converter_tip_timer(),
             TimerTick::ConverterJump => self.on_converter_jump_timer(),
+            TimerTick::PrintScreenRetry => self.on_print_screen_retry(),
             TimerTick::Unrecognized => {}
         }
     }

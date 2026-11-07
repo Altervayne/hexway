@@ -149,6 +149,13 @@ impl RecordFlow {
         self.muted
     }
 
+    /// The file has no `track` after all: it was asked for and could not be
+    /// recorded, so its mute goes.
+    pub fn lose_track(&mut self, track: Track) {
+        *self.tracks.of(track) = false;
+        *self.muted.of(track) = false;
+    }
+
     /// Whether Discard's confirm shows.
     pub fn confirming(&self) -> bool {
         self.confirm.is_some()
@@ -359,6 +366,15 @@ mod tests {
         assert_eq!(flow.on(FlowEvent::Mute(Track::Microphone)), FlowStep::Muted(Track::Microphone, false));
         assert_eq!(flow.on(FlowEvent::Mute(Track::SystemSound)), FlowStep::Nothing, "no track is added mid-way");
         assert!(!flow.tracks().has(Track::SystemSound));
+    }
+
+    #[test]
+    fn a_track_lost_at_the_start_takes_its_mute_with_it() {
+        let mut flow = recording(Instant::now());
+        flow.on(FlowEvent::Mute(Track::Microphone));
+        flow.lose_track(Track::Microphone);
+        assert!(!flow.tracks().has(Track::Microphone) && !flow.muted().has(Track::Microphone));
+        assert_eq!(flow.on(FlowEvent::Mute(Track::Microphone)), FlowStep::Nothing, "no mute without its track");
     }
 
     #[test]

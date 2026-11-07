@@ -80,6 +80,9 @@ pub(super) struct CapturedFrame {
     /// The screen's size changed since the capture began: it was rescaled,
     /// rotated or given another resolution.
     pub(super) resized: bool,
+    /// When the frame was composed, on the performance counter in
+    /// 100-nanosecond units, when Windows says.
+    pub(super) composed: Option<i64>,
 }
 
 impl Drop for CapturedFrame {
@@ -159,11 +162,12 @@ impl CaptureSession {
         };
         let content = frame.ContentSize().map_err(failed_at(RecordingStep::Frame))?;
         let resized = content.Width != self.size.Width || content.Height != self.size.Height;
+        let composed = frame.SystemRelativeTime().ok().map(|time| time.Duration);
         let surface = frame.Surface().map_err(failed_at(RecordingStep::Frame))?;
         let access: IDirect3DDxgiInterfaceAccess = surface.cast().map_err(failed_at(RecordingStep::Frame))?;
         // SAFETY: the frame's own surface, read while the frame is held.
         let texture = unsafe { access.GetInterface::<ID3D11Texture2D>() }.map_err(failed_at(RecordingStep::Frame))?;
-        Ok(Some(CapturedFrame { frame, texture, resized }))
+        Ok(Some(CapturedFrame { frame, texture, resized, composed }))
     }
 }
 

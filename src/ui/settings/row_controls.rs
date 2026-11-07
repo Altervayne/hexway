@@ -48,10 +48,14 @@ impl SettingsView {
                     Some(Target::Segment(row, index)) if row == id => Some(index),
                     _ => None,
                 };
+                let countdown_field = id == RowId::Countdown && super::snap_rows::countdown_field_shown(&self.model);
                 let track_width = bounds.width()
                     - if id == RowId::Thickness && custom_thickness(&self.model).is_some() {
                         let measure = |text: &str, style| context.measure_text(text, style).width;
                         8.0 + THICKNESS_FIELD_WIDTH + unit_width(&measure, self.catalog)
+                    } else if countdown_field {
+                        let measure = |text: &str, style| context.measure_text(text, style).width;
+                        super::snap_field::field_room(&measure)
                     } else {
                         0.0
                     };
@@ -77,7 +81,9 @@ impl SettingsView {
                         draw_focus_ring(context, palette, self.style, *option, 4.0)?;
                     }
                 }
-                if track.right < bounds.right {
+                if countdown_field {
+                    self.draw_countdown_field(context, palette, track.right + 8.0, (bounds, disabled))?;
+                } else if track.right < bounds.right {
                     self.draw_thickness_field(
                         context,
                         palette,

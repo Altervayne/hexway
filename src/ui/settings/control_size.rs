@@ -165,6 +165,8 @@ pub(in crate::ui) fn control_size(
                 .collect();
             let field = if spec.id == RowId::Thickness && custom_thickness(model).is_some() {
                 8.0 + THICKNESS_FIELD_WIDTH + unit_width(measure, catalog)
+            } else if spec.id == RowId::Countdown && super::snap_rows::countdown_field_shown(model) {
+                super::snap_field::field_room(&|text, style| measure(text, style))
             } else {
                 0.0
             };

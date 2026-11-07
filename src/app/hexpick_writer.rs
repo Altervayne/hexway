@@ -1,4 +1,5 @@
-//! The writer of a side module's `settings.ini`, Hexpick's or Hexspan's, one
+//! The writer of a side module's `settings.ini`, Hexpick's, Hexspan's or
+//! Hexsnap's, one
 //! per file and named for it: a thread that saves what the settings window
 //! changed there, off the UI thread, apart from the writer of Hexway's own
 //! file and with outcomes of its own. It debounces a burst of

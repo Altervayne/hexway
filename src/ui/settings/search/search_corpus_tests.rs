@@ -202,6 +202,27 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("regle", "fr", RowId::MeasureHotkey),
     ("echelle", "fr", RowId::RulerUnit),
     ("magnetisme", "fr", RowId::SnapToEdges),
+    // Hexsnap.
+    ("prtsc", "en", RowId::PrintScreen),
+    ("snipping tool", "en", RowId::SnipOpens),
+    ("png", "en", RowId::SaveCaptures),
+    ("screenshots", "en", RowId::SaveFolder),
+    ("chromium", "en", RowId::FindControls),
+    ("mp4", "en", RowId::RecordFolder),
+    ("timer", "en", RowId::Countdown),
+    ("mic", "en", RowId::Microphone),
+    ("speakers", "en", RowId::SystemSound),
+    ("cursor", "en", RowId::Pointer),
+    ("impr", "fr", RowId::PrintScreen),
+    ("outil capture", "fr", RowId::SnipOpens),
+    ("png", "fr", RowId::SaveCaptures),
+    ("images", "fr", RowId::SaveFolder),
+    ("reperer", "fr", RowId::FindControls),
+    ("videos", "fr", RowId::RecordFolder),
+    ("minuterie", "fr", RowId::Countdown),
+    ("micro", "fr", RowId::Microphone),
+    ("haut-parleurs", "fr", RowId::SystemSound),
+    ("curseur", "fr", RowId::Pointer),
 ];
 
 #[test]

@@ -1,0 +1,125 @@
+//! The real recording thread as a run sees it: its frame clock, the stop,
+//! the platform's recorder, and the `record-audio` thread when the system's
+//! sound is recorded. The clock starts when the host is made, before the
+//! recorder opens; the sound's thread is handed the same start on the
+//! performance counter, so every packet is stamped on the clock the frames
+//! are ticked on.
+
+// -- Std Imports --
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::RecordTo;
+use super::audio_worker::{PlatformSound, SoundWorker};
+use super::record_run::{RecordingEngine, RecordingHost};
+use super::record_sound::SoundFeed;
+#[cfg(not(test))]
+use crate::platform::default_recordings_folder;
+use crate::platform::{
+    ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop, ScreenRecorder,
+    ScreenRectangle, free_space, lower_thread_priority, performance_time, probe_video_encoders, screen_present,
+};
+use crate::screen_tools::clock_units;
+
+/// The real recording thread: its frame clock, the stop, and the platform's
+/// recorder. Made on the thread and never leaves it.
+pub(super) struct PlatformHost {
+    clock: FrameClock,
+    stop: RecordingStop,
+    started: Instant,
+}
+
+impl PlatformHost {
+    pub(super) fn new(stop: RecordingStop) -> Result<PlatformHost, RecordingFailure> {
+        Ok(PlatformHost { clock: FrameClock::new()?, stop, started: Instant::now() })
+    }
+}
+
+impl RecordingHost for PlatformHost {
+    type Engine = ScreenRecorder;
+
+    fn folder(&mut self, place: &RecordTo) -> Option<PathBuf> {
+        match place {
+            #[cfg(not(test))]
+            RecordTo::Recordings(name) => default_recordings_folder(name),
+            // A test never makes a folder in the real Videos folder.
+            #[cfg(test)]
+            RecordTo::Recordings(_) => None,
+            RecordTo::Chosen(folder) => Some(folder.clone()),
+        }
+    }
+
+    fn free_space(&mut self, folder: &Path) -> Option<u64> {
+        free_space(folder)
+    }
+
+    fn screen_present(&mut self, screen: ScreenRectangle) -> bool {
+        screen_present(screen)
+    }
+
+    fn probe(&mut self) -> Result<EncoderProbe, RecordingFailure> {
+        probe_video_encoders()
+    }
+
+    fn lower_priority(&mut self) {
+        lower_thread_priority();
+    }
+
+    fn open(&mut self, setup: &RecordingSetup) -> Result<ScreenRecorder, RecordingFailure> {
+        ScreenRecorder::open(setup)
+    }
+
+    fn start_sound(&mut self) -> SoundFeed {
+        let (sender, packets) = channel();
+        let started = self.started;
+        // The clock's start on the performance counter: now on both, less
+        // the time since.
+        let counter_start = performance_time() - clock_units(started.elapsed());
+        let opened = Arc::new(AtomicBool::new(false));
+        let thread_opened = Arc::clone(&opened);
+        let worker = SoundWorker::spawn(sender, thread_opened, move |stop| PlatformSound::new(stop, started, counter_start));
+        SoundFeed { packets, worker, opened }
+    }
+
+    fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {
+        self.clock.wait_until(self.started + due, &self.stop)
+    }
+
+    fn now(&self) -> Duration {
+        self.started.elapsed()
+    }
+}
+
+impl RecordingEngine for ScreenRecorder {
+    fn take_newest_frame(&mut self) -> Result<FrameNews, RecordingFailure> {
+        ScreenRecorder::take_newest_frame(self)
+    }
+
+    fn hold_frame(&mut self, time: i64) -> Result<(), RecordingFailure> {
+        ScreenRecorder::hold_frame(self, time)
+    }
+
+    fn write_held(&mut self, length: i64) -> Result<(), RecordingFailure> {
+        ScreenRecorder::write_held(self, length)
+    }
+
+    fn frame_age(&self) -> Option<i64> {
+        ScreenRecorder::frame_age(self)
+    }
+
+    fn has_sound(&self) -> bool {
+        ScreenRecorder::has_sound(self)
+    }
+
+    fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure> {
+        ScreenRecorder::write_sound(self, time, length, samples)
+    }
+
+    fn finish(self) -> Result<(), RecordingFailure> {
+        ScreenRecorder::finish(self)
+    }
+}

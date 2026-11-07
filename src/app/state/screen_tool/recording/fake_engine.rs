@@ -32,7 +32,12 @@ pub(super) struct FakeEngine {
     pub(super) slow: u32,
     pub(super) fail_next_write: Option<RecordingFailure>,
     pub(super) finish_fails: Option<RecordingFailure>,
+    /// Where its sound is noted, when the file has a sound stream.
+    pub(super) sound: Option<SoundNotes>,
 }
+
+/// Each block of sound's time, length and samples, as written.
+pub(super) type SoundNotes = Rc<RefCell<Vec<(i64, i64, Vec<i16>)>>>;
 
 impl RecordingEngine for FakeEngine {
     fn take_newest_frame(&mut self) -> Result<FrameNews, RecordingFailure> {
@@ -72,8 +77,21 @@ impl RecordingEngine for FakeEngine {
         Ok(())
     }
 
+    fn frame_age(&self) -> Option<i64> {
+        None
+    }
+
+    fn has_sound(&self) -> bool {
+        self.sound.is_some()
+    }
+
+    fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure> {
+        let sounds = self.sound.as_ref().expect("a file with a sound stream");
+        sounds.borrow_mut().push((time, length, samples.to_vec()));
+        Ok(())
+    }
+
     fn finish(self) -> Result<(), RecordingFailure> {
-        self.file.sync_all().expect("the partial is written");
         drop(self.file);
         if let Some(holder) = self.holder {
             let unshared = File::options().read(true).share_mode(0).open(&self.partial).expect("the partial opens");

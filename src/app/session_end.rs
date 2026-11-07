@@ -4,7 +4,7 @@
 //! are Bluetooth needs them at the sign-in screen, then the Windows taskbar
 //! Hexway hides comes back with its auto-hide as it was, then the settings
 //! the debounce still holds are saved: Hexway's own, then Hexpick's, then
-//! Hexspan's; last, the recording's file is waited for. Each is bounded,
+//! Hexspan's, then Hexsnap's; last, the recording's file is waited for. Each is bounded,
 //! together inside the time Windows gives. The order is the rank each
 //! registers at, never the order startup happens to register them in.
 
@@ -17,6 +17,7 @@ pub(in crate::app) enum SessionEndWork {
     SaveSettings,
     SaveHexpick,
     SaveHexspan,
+    SaveHexsnap,
     AwaitRecording,
 }
 
@@ -30,7 +31,8 @@ impl SessionEndWork {
             SessionEndWork::SaveSettings => 3,
             SessionEndWork::SaveHexpick => 4,
             SessionEndWork::SaveHexspan => 5,
-            SessionEndWork::AwaitRecording => 6,
+            SessionEndWork::SaveHexsnap => 6,
+            SessionEndWork::AwaitRecording => 7,
         }
     }
 }
@@ -58,6 +60,7 @@ mod tests {
             SessionEndWork::SaveSettings,
             SessionEndWork::SaveHexpick,
             SessionEndWork::SaveHexspan,
+            SessionEndWork::SaveHexsnap,
             SessionEndWork::AwaitRecording,
         ];
         let ranks: Vec<u32> = every.iter().map(|work| work.rank()).collect();

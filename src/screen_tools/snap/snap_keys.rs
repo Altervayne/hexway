@@ -16,6 +16,7 @@ impl SnapTool {
     /// session's.
     pub fn cancel<Pixels: AsRef<[u8]>>(&mut self, desk: Desk<'_, Pixels>) -> bool {
         if std::mem::take(&mut self.menu) {
+            self.countdown_edit = None;
             return true;
         }
         if self.anchor.take().is_none() && !std::mem::take(&mut self.held) {

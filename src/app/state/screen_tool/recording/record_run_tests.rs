@@ -41,7 +41,7 @@ fn a_recording_writes_on_the_constant_timeline_and_is_only_ever_partial_until_fi
     let scratch = ScratchDirectory::new("record_run_timeline");
     let mut host = FakeHost::new(stage(&scratch.path, &[Tick::New, Tick::Same, Tick::New, Tick::Same]));
     let outcomes = run(&mut host, &request(&scratch.path));
-    assert_eq!(outcomes[0], RecordingOutcome::Started { software: false });
+    assert_eq!(outcomes[0], RecordingOutcome::Started { software: false, sound: false });
     let file = finished(&outcomes);
     assert_eq!(file.path, scratch.path.join(format!("{STEM}.mp4")));
     assert_eq!(file.length, Duration::from_nanos(133_333_334));
@@ -135,7 +135,7 @@ fn without_a_hardware_encoder_it_runs_capped_at_1080p_below_normal_priority() {
     chosen.area = VirtualRect { left: 0, top: 0, right: 3840, bottom: 2160 };
     chosen.border = 0;
     let outcomes = run(&mut host, &chosen);
-    assert_eq!(outcomes[0], RecordingOutcome::Started { software: true }, "1.5 GB free still starts");
+    assert_eq!(outcomes[0], RecordingOutcome::Started { software: true, sound: false }, "1.5 GB free still starts");
     finished(&outcomes);
     assert!(host.lowered);
     assert_eq!((host.opened[0].encoded, host.opened[0].hardware), ((1920, 1080), false));
@@ -267,7 +267,7 @@ fn the_worker_stops_at_once_on_its_stop_finishes_and_is_joined() {
     .expect("the worker starts");
     signals.recv_timeout(Duration::from_secs(5)).expect("started");
     std::thread::sleep(Duration::from_millis(20));
-    assert_eq!(worker.answered(), [RecordingOutcome::Started { software: false }]);
+    assert_eq!(worker.answered(), [RecordingOutcome::Started { software: false, sound: false }]);
     let stopping = Instant::now();
     worker.signal_stop();
     signals.recv_timeout(Duration::from_secs(5)).expect("finished");

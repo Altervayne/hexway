@@ -132,9 +132,15 @@ pub(super) fn launcher_tile(
     }
 }
 
+/// The `builtin:` tokens that open Hexsnap in one mode: a region, a window,
+/// the screen, every screen, the text on the screen, Video.
+pub const SNAP_BUILTINS: [&str; 6] =
+    ["snip_region", "snip_window", "snip_screen", "snip_all_screens", "snip_text", "snip_video"];
+
 /// Whether a tile's `builtin:` token names a Hexway action this build knows.
 fn is_builtin(name: &str) -> bool {
-    matches!(
+    SNAP_BUILTINS.contains(&name)
+        || matches!(
         name,
         "lock"
             | "show_desktop"
@@ -169,4 +175,21 @@ fn app_label(parsing_name: &str) -> String {
     let package = parsing_name.split('!').next().unwrap_or(parsing_name);
     let family = package.split('_').next().unwrap_or(package);
     family.rsplit('.').next().unwrap_or(family).to_owned()
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{SNAP_BUILTINS, is_builtin};
+
+    #[test]
+    fn every_hexsnap_token_is_a_builtin_a_tile_may_name_and_an_unknown_one_is_not() {
+        for token in SNAP_BUILTINS {
+            assert!(is_builtin(token), "{token}");
+        }
+        assert!(is_builtin("snip") && !is_builtin("snip_everything"));
+    }
 }

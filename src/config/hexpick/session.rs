@@ -11,6 +11,7 @@
 use super::favourites::Palette;
 use super::keys::HexpickSettings;
 use super::store::{HexpickRefused, HexpickStore};
+use crate::config::hexsnap::HexsnapSettings;
 use crate::config::settings::{
     Change, EditRefused, SaveSnapshot, Step, StepDirection, StoreOperation, plan_step_on,
 };
@@ -84,6 +85,11 @@ impl HexpickSession {
 
     pub fn settings(&self) -> &HexpickSettings {
         self.store.settings()
+    }
+
+    /// Hexsnap's settings; the defaults for any other file.
+    pub fn snap_settings(&self) -> &HexsnapSettings {
+        self.store.snap_settings()
     }
 
     pub fn palettes(&self) -> &[Palette] {

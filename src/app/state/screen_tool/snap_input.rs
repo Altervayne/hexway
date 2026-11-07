@@ -13,7 +13,7 @@ use super::key_actions::SnapKey;
 use super::session_host::Session;
 use super::snap_capture::hidden_app;
 use super::snap_cut::cut_image;
-use crate::platform::{ImagePixels, Key, ScreenRectangle};
+use crate::platform::{ImagePixels, Key, KeyEvent, ScreenRectangle};
 use crate::screen_tools::{
     CloseReason, Desk, Loupe, SessionInput, SnapAction, SnapTool, VirtualPoint, VirtualRect,
 };
@@ -31,6 +31,34 @@ fn chip_screen(session: &Session, region: VirtualRect) -> Option<(ScreenRectangl
     let middle = VirtualPoint { x: (region.left + region.right) / 2, y: (region.top + region.bottom) / 2 };
     let holder = session.overlays.iter().find(|overlay| overlay.screen().contains(middle));
     holder.or(session.overlays.get(session.bar_on)).map(|overlay| (overlay.bounds, overlay.dpi))
+}
+
+/// What the countdown field did with a key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct FieldAnswer {
+    /// The field looks different now.
+    pub(super) changed: bool,
+    /// Enter set this countdown.
+    pub(super) set: Option<u8>,
+}
+
+/// A key while the countdown menu's field is open: digits go in, Backspace
+/// takes one out, Enter sets a value of 0 to 30 and never records, and the
+/// top row's digits change no mode. `None` when the field is closed or the
+/// key is not its own (Esc goes on to let go of the menu).
+pub(super) fn field_key(tool: &mut SnapTool, event: KeyEvent) -> Option<FieldAnswer> {
+    tool.countdown_edit()?;
+    let taken = |changed| Some(FieldAnswer { changed, set: None });
+    match event {
+        KeyEvent::Character(digit) if digit.is_ascii_digit() => taken(tool.type_countdown_digit(digit)),
+        KeyEvent::Pressed { key: Key::Backspace, .. } => taken(tool.countdown_backspace()),
+        KeyEvent::Pressed { key: Key::Enter, .. } => {
+            let set = tool.commit_countdown_edit();
+            Some(FieldAnswer { changed: set.is_some(), set })
+        }
+        KeyEvent::Pressed { key: Key::Digit(_), .. } => taken(false),
+        _ => None,
+    }
 }
 
 impl AppState {
@@ -105,6 +133,30 @@ impl AppState {
         }
     }
 
+    /// A key on Hexsnap's overlay while the countdown menu's field is open:
+    /// digits go into it, Backspace takes one out, Enter sets the value (and
+    /// never records); the top row's digits change no mode meanwhile. Returns
+    /// whether the field took the key.
+    pub(super) fn on_countdown_field_key(&mut self, event: KeyEvent) -> bool {
+        let Some(answer) = self.with_snap(|tool, _, _| field_key(tool, event)).flatten() else {
+            return false;
+        };
+        if answer.set.is_some() {
+            self.remember_pre_record_countdown();
+        }
+        if answer.changed {
+            self.invalidate_overlays();
+        }
+        true
+    }
+
+    /// The pre-record bar's countdown is the one Hexsnap's settings keep now.
+    fn remember_pre_record_countdown(&mut self) {
+        if let Some(seconds) = self.with_snap(|tool, _, _| tool.pre_record().countdown) {
+            self.remember_countdown(u32::from(seconds));
+        }
+    }
+
     /// The wheel on an overlay, `inward` as `wheel_steps_in` reads it.
     pub(super) fn step_snap_level(&mut self, inward: bool) {
         if self.with_snap(|tool, desk, _| tool.step(inward, desk)) == Some(true) {
@@ -127,6 +179,12 @@ impl AppState {
                 let action = self.with_snap(|tool, _, _| tool.take_shown());
                 action.into_iter().for_each(|action| self.act_on_snap(action));
             }
+            SnapControl::CountdownChoice(place) => {
+                if self.with_snap(|tool, _, _| tool.choose_countdown(place)) == Some(true) {
+                    self.remember_pre_record_countdown();
+                    self.invalidate_overlays();
+                }
+            }
             other => {
                 let changed = self.with_snap(|tool, desk, loupe| match other {
                     SnapControl::Kind(kind) => tool.set_kind(kind, desk),
@@ -139,7 +197,6 @@ impl AppState {
                         tool.toggle_countdown_menu();
                         true
                     }
-                    SnapControl::CountdownChoice(place) => tool.choose_countdown(place),
                     SnapControl::Track(track) => tool.toggle_track(track),
                     SnapControl::Loupe => {
                         loupe.toggle();

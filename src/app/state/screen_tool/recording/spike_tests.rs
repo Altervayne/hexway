@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 use super::spike_harness::{
     Shared, SizeChoice, SpikeHost, Stats, area_for, describe, parse_size, read_variables,
 };
-use super::worker::{PlatformHost, RecordingWorker};
+use super::platform_host::PlatformHost;
+use super::worker::RecordingWorker;
 use super::{RecordTo, RecordedFile, RecordingOutcome, RecordingRequest};
 use crate::platform::{
     ScreenRectangle, Swatch, enable_per_monitor_dpi_awareness, enumerate_monitors, show_swatch,
@@ -131,6 +132,7 @@ fn the_real_engine_records_as_the_spike_variables_say() {
         area,
         border: 0,
         pointer: true,
+        system_sound: false,
         save_to: RecordTo::Chosen(folder.clone()),
         stem: stem.clone(),
     };

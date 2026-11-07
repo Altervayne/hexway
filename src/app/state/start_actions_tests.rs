@@ -79,3 +79,79 @@ fn each_tray_icon_is_found_by_its_tooltip_while_hexway_holds_the_tray() {
     let beside = StartOffers { tray_icons: icons, ..StartOffers::default() };
     assert!(!actions(&beside).iter().any(|entry| matches!(entry.action, QuickAction::TrayIcon(_))), "no tray, no icons");
 }
+
+const SNAP_RESULTS: [QuickAction; 6] = [
+    QuickAction::SnipRegion,
+    QuickAction::SnipWindow,
+    QuickAction::SnipScreen,
+    QuickAction::SnipAllScreens,
+    QuickAction::SnipText,
+    QuickAction::SnipVideo,
+];
+
+/// The Hexsnap results a query finds in `catalog`'s language, as Start matches
+/// names and the words an action is also found by.
+fn snap_found(query: &str, catalog: &Catalog, screens: usize) -> Vec<QuickAction> {
+    let needle = crate::locale::folded_needle(query);
+    let found = |entry: &StartActionEntry| {
+        crate::locale::locate(&entry.label, &needle).is_some() || crate::locale::locate(&entry.keywords, &needle).is_some()
+    };
+    build_start_actions(catalog, &StartOffers { screens, ..StartOffers::default() })
+        .into_iter()
+        .filter(|entry| SNAP_RESULTS.contains(&entry.action) && found(entry))
+        .map(|entry| entry.action)
+        .collect()
+}
+
+#[test]
+fn hexsnap_offers_six_results_named_as_the_mockup_names_them_and_five_on_one_screen() {
+    let words = |catalog: &Catalog| -> Vec<String> {
+        let offers = StartOffers { screens: 2, ..StartOffers::default() };
+        let all = build_start_actions(catalog, &offers);
+        SNAP_RESULTS.iter().map(|wanted| all.iter().find(|entry| entry.action == *wanted).expect("offered").label.clone()).collect()
+    };
+    assert_eq!(
+        words(Catalog::english()),
+        ["Capture a region", "Capture a window", "Capture the screen", "Capture all screens", "Copy text from the screen", "Record the screen"]
+    );
+    assert_eq!(
+        words(Catalog::bundled("fr").expect("bundled")),
+        [
+            "Capturer une r\u{e9}gion",
+            "Capturer une fen\u{ea}tre",
+            "Capturer l'\u{e9}cran",
+            "Capturer tous les \u{e9}crans",
+            "Copier le texte de l'\u{e9}cran",
+            "D\u{e9}marrer une vid\u{e9}o de l'\u{e9}cran",
+        ]
+    );
+    let one = StartOffers { screens: 1, ..StartOffers::default() };
+    assert_eq!(label_of(&one, QuickAction::SnipAllScreens), None, "nothing to join on one screen");
+    assert_eq!(SNAP_RESULTS.iter().filter(|wanted| label_of(&one, **wanted).is_some()).count(), 5);
+    assert!(label_of(&StartOffers { screens: 2, ..StartOffers::default() }, QuickAction::SnipAllScreens).is_some());
+}
+
+#[test]
+fn typing_snip_or_capture_lists_the_six_and_record_and_text_find_one_each_in_both_languages() {
+    let (english, french) = (Catalog::english(), Catalog::bundled("fr").expect("bundled"));
+    for query in ["snip", "capture"] {
+        assert_eq!(snap_found(query, english, 2), SNAP_RESULTS, "{query}");
+    }
+    assert_eq!(snap_found("capture", french, 2), SNAP_RESULTS, "capture finds the six in French too");
+    assert_eq!(snap_found("capturer", french, 2), SNAP_RESULTS[..4], "the text and video names keep clear of Save");
+    assert_eq!(snap_found("record", english, 2), [QuickAction::SnipVideo]);
+    assert_eq!(snap_found("video", french, 2), [QuickAction::SnipVideo]);
+    assert_eq!(snap_found("text", english, 2), [QuickAction::SnipText]);
+    assert_eq!(snap_found("texte", french, 2), [QuickAction::SnipText]);
+    assert_eq!(snap_found("snip", english, 1).len(), 5, "five on one screen");
+}
+
+#[test]
+fn the_six_have_a_token_for_a_tile_a_routine_step_and_a_name_for_the_panel() {
+    use crate::app::state::routines::plan::action_named;
+    // The one list the tile parser also checks (`config::SNAP_BUILTINS`).
+    for (token, wanted) in crate::config::SNAP_BUILTINS.iter().zip(SNAP_RESULTS) {
+        assert_eq!(action_named(token), Some(wanted), "{token}");
+        assert!(crate::ui::copy::builtin_name(token).is_some(), "{token} has a short name");
+    }
+}

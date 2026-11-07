@@ -1,6 +1,6 @@
-//! A side module's `settings.ini` store, Hexpick's or Hexspan's: the file
-//! kept as its decoded lines, with the settings and favourites read from
-//! them. Edits are the shipped store operations on those lines, so every
+//! A side module's `settings.ini` store, Hexpick's, Hexspan's or Hexsnap's:
+//! the file kept as its decoded lines, with the settings and favourites read
+//! from them (Hexsnap's file holds its own keys and no favourites). Edits are the shipped store operations on those lines, so every
 //! line the app does not edit goes back as it was read. The file's header
 //! names its product: a file without its own header (`[hexpick]`,
 //! `[hexspan]`) may be anyone's and is read but never saved, and a file that
@@ -12,9 +12,10 @@
 // -- Crate Imports --
 use super::favourites::{Palette, is_favourite_record, read_palettes};
 use super::keys::{HexpickSettings, KEY_SCHEMA, read_settings};
-use super::side_file::SideFile;
+use super::side_file::{HEXPICK_FILE, HEXSNAP_FILE, SideFile};
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, UndecodableFile, decode};
 use crate::config::diagnostic::Diagnostic;
+use crate::config::hexsnap::{HexsnapSettings, read_snap_settings};
 use crate::config::ini::{IniDocument, parse};
 use crate::config::line_kind::{LineKind, classify_line};
 use crate::config::record_span::RecordHealth;
@@ -32,7 +33,10 @@ const UNREADABLE_SCHEMA: &str = "unreadable";
 /// its schema.
 fn fresh_file_lines(file: SideFile) -> [String; 4] {
     [
-        format!("; {} settings. Hexway saves changes made in the app here, and keeps your own edits and comments.", file.folder),
+        format!(
+            "; {0} settings. {0} saves changes made in the app here, and keeps your own edits and comments.",
+            file.folder
+        ),
         String::new(),
         format!("[{}]", file.header),
         format!("schema = {SUPPORTED_SCHEMA}"),
@@ -53,6 +57,8 @@ pub enum HexpickRefused {
     MissingHeader,
     /// The file carries `[hexway]`: Hexway's settings in Hexpick's folder.
     HexwayFile,
+    /// Hexsnap's file carries `[hexpick]`: Hexpick's settings in Hexsnap's folder.
+    HexpickFile,
     UnsupportedSchema { found: String },
     /// Another writer holds the lock, or it could not be taken.
     #[cfg_attr(not(test), expect(dead_code, reason = "the app saves through snapshots, whose lock outcome is `HexpickSave::Locked`"))]
@@ -67,6 +73,7 @@ impl std::fmt::Display for HexpickRefused {
             HexpickRefused::UndecodableLines { line } => write!(formatter, "line {line} does not decode"),
             HexpickRefused::MissingHeader => formatter.write_str("the file has no header of its own"),
             HexpickRefused::HexwayFile => formatter.write_str("the file is Hexway's"),
+            HexpickRefused::HexpickFile => formatter.write_str("the file is Hexpick's"),
             HexpickRefused::UnsupportedSchema { found } => write!(formatter, "schema {found} is not one this build writes"),
             HexpickRefused::Locked(refused) => refused.fmt(formatter),
         }
@@ -78,6 +85,7 @@ impl std::fmt::Display for HexpickRefused {
 enum HeaderFault {
     MissingHeader,
     HexwayFile,
+    HexpickFile,
     UnsupportedSchema(String),
 }
 
@@ -94,6 +102,8 @@ pub struct HexpickStore {
     encoding: TextEncoding,
     lines: Vec<DecodedLine>,
     settings: HexpickSettings,
+    /// Hexsnap's settings, read only from Hexsnap's file.
+    snap: HexsnapSettings,
     palettes: Vec<Palette>,
     header_fault: Option<HeaderFault>,
 }
@@ -126,14 +136,20 @@ impl HexpickStore {
         let fresh = holds_nothing(&lines);
         let text = DecodedText { encoding, lines };
         let document = parse(&text, diagnostics);
-        let settings = read_settings(&document, file.header, is_favourite_record, diagnostics);
-        let palettes = read_palettes(&document, diagnostics);
+        // Hexsnap's file has its own keys and no favourites.
+        let (settings, snap, palettes) = if file == HEXSNAP_FILE {
+            (HexpickSettings::default(), read_snap_settings(&document, diagnostics), Vec::new())
+        } else {
+            let settings = read_settings(&document, file.header, is_favourite_record, diagnostics);
+            (settings, HexsnapSettings::default(), read_palettes(&document, diagnostics))
+        };
         HexpickStore {
             file,
             source,
             encoding: text.encoding,
             lines: text.lines,
             settings,
+            snap,
             palettes,
             header_fault: if fresh { None } else { header_fault(&document, file.header) },
         }
@@ -152,6 +168,12 @@ impl HexpickStore {
     /// Every setting, defaults filled in.
     pub fn settings(&self) -> &HexpickSettings {
         &self.settings
+    }
+
+    /// Hexsnap's settings, defaults filled in; the defaults for any other
+    /// file.
+    pub fn snap_settings(&self) -> &HexsnapSettings {
+        &self.snap
     }
 
     /// The favourites' palettes, in order.
@@ -196,6 +218,7 @@ impl HexpickStore {
         self.header_fault.clone().map(|fault| match fault {
             HeaderFault::MissingHeader => HexpickRefused::MissingHeader,
             HeaderFault::HexwayFile => HexpickRefused::HexwayFile,
+            HeaderFault::HexpickFile => HexpickRefused::HexpickFile,
             HeaderFault::UnsupportedSchema(found) => HexpickRefused::UnsupportedSchema { found },
         })
     }
@@ -251,6 +274,9 @@ fn header_fault(document: &IniDocument, own: &str) -> Option<HeaderFault> {
     if named(SECTION_HEXWAY) {
         return Some(HeaderFault::HexwayFile);
     }
+    if own.eq_ignore_ascii_case(HEXSNAP_FILE.header) && named(HEXPICK_FILE.header) {
+        return Some(HeaderFault::HexpickFile);
+    }
     let header = document.spans().iter().find(|span| {
         span.name.eq_ignore_ascii_case(own) && span.health != RecordHealth::Duplicate
     });
@@ -276,8 +302,9 @@ fn header_fault(document: &IniDocument, own: &str) -> Option<HeaderFault> {
 mod tests {
     use super::{HexpickRefused, HexpickStore};
     use crate::config::hexpick::keys::HexpickKey;
-    use crate::config::hexpick::side_file::{HEXPICK_FILE, HEXSPAN_FILE};
+    use crate::config::hexpick::side_file::{HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE};
     use crate::config::hexpick::save::save_hexpick_settings;
+    use crate::config::hexsnap::{HexsnapKey, folder_operation};
     use crate::config::hexpick::tokens::{CopyFormat, RulerUnit};
     use crate::config::scratch::ScratchDirectory;
     use crate::config::settings::{SaveOutcome, SettingsPaths, StoreSource};
@@ -433,6 +460,32 @@ mod tests {
         assert!(!paths.settings_file.exists());
         drop(held);
         assert!(matches!(save(&paths, &edited, None), Ok(SaveOutcome::Saved { .. })));
+    }
+
+    #[test]
+    fn hexsnap_s_file_reads_its_own_keys_and_is_saved_only_under_its_own_header() {
+        let fresh = HexpickStore::empty(HEXSNAP_FILE, StoreSource::Absent)
+            .with_operations(&[HexsnapKey::Save.operation("false"), HexsnapKey::PrintScreen.operation("true")])
+            .unwrap();
+        let text: String = fresh.snapshot(None, 0).lines.join("\n");
+        assert!(text.starts_with("; Hexsnap settings.") && text.contains("[hexsnap]\nschema = 1"), "{text}");
+        assert!(!text.contains("[hexpick]") && !text.contains("[hexway]") && !text.contains("folder"), "{text}");
+        assert!(!fresh.snap_settings().capture.save && fresh.snap_settings().capture.print_screen);
+        assert_eq!(fresh.settings(), &crate::config::HexpickSettings::default(), "no picker or ruler key moved");
+        assert!(fresh.save_refusal().is_none());
+        let read = |old: &str| HexpickStore::from_bytes(HEXSNAP_FILE, Some(old.as_bytes()), &mut Vec::new()).unwrap();
+        assert!(matches!(read("[hexway]\nschema = 1\n").save_refusal(), Some(HexpickRefused::HexwayFile)));
+        assert!(matches!(read("[hexsnap]\n[hexpick]\nschema = 1\n").save_refusal(), Some(HexpickRefused::HexpickFile)));
+        assert!(matches!(read("[capture]\nsave = false\n").save_refusal(), Some(HexpickRefused::MissingHeader)));
+        assert!(!read("[capture]\nsave = false\n").snap_settings().capture.save, "still read");
+        assert!(read("[hexsnap]\nschema = 1\n[capture]\nsave = no\n").save_refusal().is_none());
+        let chosen = read("[hexsnap]\n").with_operations(&[folder_operation(Some(r"%USERPROFILE%\Shots"))]).unwrap();
+        assert_eq!(chosen.snap_settings().save_folder.as_deref(), Some(r"%USERPROFILE%\Shots"));
+        let cleared = chosen.with_operations(&[folder_operation(None)]).unwrap();
+        assert_eq!(cleared.snap_settings().save_folder, None);
+        // Hexpick's own file does not read Hexsnap's sections as its keys.
+        let hexpick = HexpickStore::from_bytes(HEXPICK_FILE, Some(b"[hexpick]\n[capture]\nsave = no\n"), &mut Vec::new()).unwrap();
+        assert!(hexpick.snap_settings().capture.save, "the defaults for another file");
     }
 
     #[test]

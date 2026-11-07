@@ -133,6 +133,19 @@ impl RecordTimeline {
         self.held.map(|held| tick_time(held + 1) - tick_time(held))
     }
 
+    /// The clock time the file's time starts from, in 100-nanosecond units:
+    /// the first frame's tick, moved along by each pause. None before the
+    /// first frame.
+    pub fn origin(&self) -> Option<i64> {
+        self.first.map(tick_time)
+    }
+
+    /// The clock time, in 100-nanosecond units, the ticks handled reach: the
+    /// next tick's.
+    pub fn reach(&self) -> i64 {
+        tick_time(self.next)
+    }
+
     /// Whether a sample has been written.
     #[cfg(test)]
     pub fn has_started(&self) -> bool {
@@ -234,6 +247,21 @@ mod tests {
         assert_eq!((resumed.time, resumed.skipped), (tick_time(2), 0));
         assert_eq!(resumed.previous_length, Some(tick_time(2) - tick_time(1)), "the frame before the pause lasts a tick");
         assert_eq!(timeline.covered(), tick_due(3));
+    }
+
+    #[test]
+    fn the_origin_is_the_first_frame_s_tick_and_a_pause_moves_it_by_the_ticks_it_passed() {
+        let mut timeline = RecordTimeline::new();
+        timeline.on_tick(tick_due(4), false);
+        assert_eq!(timeline.origin(), None, "no frame yet");
+        timeline.on_tick(tick_due(5), true).expect("written");
+        assert_eq!((timeline.origin(), timeline.reach()), (Some(tick_time(5)), tick_time(6)));
+        timeline.on_tick(tick_due(9), true).expect("written");
+        assert_eq!(timeline.origin(), Some(tick_time(5)), "skipped ticks are in the file");
+        for tick in 10..=14 {
+            timeline.pass(tick_due(tick));
+        }
+        assert_eq!((timeline.origin(), timeline.reach()), (Some(tick_time(10)), tick_time(15)));
     }
 
     #[test]

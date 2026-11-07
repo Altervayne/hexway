@@ -77,6 +77,10 @@ impl Recorder for WorkerRecorder {
         self.worker.iter().for_each(|worker| worker.set_paused(paused));
     }
 
+    fn mute_sound(&mut self, muted: bool) {
+        self.worker.iter().for_each(|worker| worker.set_sound_muted(muted));
+    }
+
     fn bytes(&self) -> u64 {
         self.worker.as_ref().map_or(0, RecordingWorker::bytes)
     }
@@ -155,14 +159,16 @@ impl AppState {
         let (left, top) = (bounds.left + recorded.left as i32, bounds.top + recorded.top as i32);
         let area = VirtualRect { left, top, right: left + recorded.width as i32, bottom: top + recorded.height as i32 };
         let now = Instant::now();
-        let flow = RecordFlow::new(pre.countdown, pre.tracks, now);
+        let tracks = pre.tracks;
+        let flow = RecordFlow::new(pre.countdown, tracks, now);
         let start = &self.screen_tool.snap.record;
         let save_to = match start.folder.clone() {
             Some(folder) => RecordTo::Chosen(folder),
             None => RecordTo::Recordings(recordings_folder_name(self.catalog()).to_owned()),
         };
         let stem = stem_now(self.catalog(), FileKind::Recording);
-        let request = RecordingRequest { screen, area, border, pointer: start.pointer, save_to, stem };
+        let (pointer, system_sound) = (start.pointer, tracks.system_sound);
+        let request = RecordingRequest { screen, area, border, pointer, system_sound, save_to, stem };
         let first = bar_face(&flow, 0, self.catalog(), now);
         let counts = matches!(flow.stage(), RecordStage::Countdown(countdown) if countdown.counts());
         let chrome = RecordChrome::new(&self.render_device, (area, work, dpi), (counts, &first, self.catalog()));

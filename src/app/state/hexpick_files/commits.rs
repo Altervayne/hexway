@@ -1,5 +1,5 @@
-//! Changes to a side file made in the settings window, Hexpick's or
-//! Hexspan's, each part routed to the file its keys are in (`side_commit`):
+//! Changes to a side file made in the settings window, Hexpick's, Hexspan's
+//! or Hexsnap's, each part routed to the file its keys are in (`side_commit`):
 //! each a step of that file's own history, applied live to the store the
 //! screen tools read, saved by that file's writer, and followed by a new
 //! look at the hotkeys, so a shortcut edited here registers at once. A change
@@ -25,7 +25,11 @@ use crate::ui::settings_copy as copy;
 
 /// When the writer of `file` saves what it holds as the session ends.
 fn session_end_work(file: SettingsFile) -> SessionEndWork {
-    if file == SettingsFile::Hexspan { SessionEndWork::SaveHexspan } else { SessionEndWork::SaveHexpick }
+    match file {
+        SettingsFile::Hexspan => SessionEndWork::SaveHexspan,
+        SettingsFile::Hexsnap => SessionEndWork::SaveHexsnap,
+        SettingsFile::Hexway | SettingsFile::Hexpick => SessionEndWork::SaveHexpick,
+    }
 }
 
 impl AppState {
@@ -33,7 +37,7 @@ impl AppState {
     pub(in crate::app::state) fn screen_tools_facts(&self) -> ScreenToolsFacts {
         let side = &self.settings_app.hexpick;
         let history = side.colours.colours().to_vec();
-        ScreenToolsFacts { settings: self.hexpick_settings(), history, favourites: side.favourites() }
+        ScreenToolsFacts { settings: self.hexpick_settings(), history, favourites: side.favourites(), snap: self.snap_facts() }
     }
 
     /// Commit a change named `label` to the side files its keys are in, one
@@ -120,6 +124,9 @@ impl AppState {
     /// registers, and the settings window shows it.
     pub(in crate::app::state) fn follow_hexpick_change(&mut self) {
         self.apply_hexpick_settings();
+        self.refresh_snap_start();
+        // Use Print Screen, flipped or undone, takes or lets go of the key now.
+        self.sync_print_screen_key();
         self.refresh_settings_window();
     }
 
@@ -130,7 +137,7 @@ impl AppState {
     }
 
     /// `refresh_hexpick_from_disk` for the side `file`.
-    fn refresh_side_from_disk(&mut self, file: SettingsFile) {
+    pub(in crate::app::state) fn refresh_side_from_disk(&mut self, file: SettingsFile) {
         let Some(side) = self.settings_app.side_mut(file) else {
             return;
         };
@@ -164,6 +171,20 @@ fn save_at_session_end(file: SettingsFile, commands: Sender<WriterCommand>) {
 #[cfg(test)]
 mod tests {
     use super::session_end_work;
+
+    /// Every way a side file's change lands (a commit, an Undo or Redo, a
+    /// save that finds the file changed) ends in `follow_hexpick_change`, and
+    /// that registers or lets go of Print Screen.
+    #[test]
+    fn every_change_of_a_side_file_ends_by_syncing_the_print_screen_key() {
+        let source = include_str!("commits.rs");
+        let start = source.find("fn follow_hexpick_change(").expect("defined");
+        let body = &source[start..start + source[start..].find("\n    }\n").expect("closed")];
+        assert!(body.contains("self.sync_print_screen_key();"), "{body}");
+        for (file, needed) in [(include_str!("commits.rs"), "self.follow_hexpick_change();"), (include_str!("walk.rs"), "self.follow_hexpick_change();"), (include_str!("outcomes.rs"), "self.follow_hexpick_change();")] {
+            assert!(file.contains(needed));
+        }
+    }
     use crate::app::session_end::SessionEndWork;
     use crate::app::state::hexpick_files::SettingsFile;
 
@@ -171,6 +192,8 @@ mod tests {
     fn each_side_file_s_writer_saves_at_the_session_s_end_in_its_own_slot() {
         assert_eq!(session_end_work(SettingsFile::Hexpick), SessionEndWork::SaveHexpick);
         assert_eq!(session_end_work(SettingsFile::Hexspan), SessionEndWork::SaveHexspan);
+        assert_eq!(session_end_work(SettingsFile::Hexsnap), SessionEndWork::SaveHexsnap);
         assert_ne!(SessionEndWork::SaveHexpick.rank(), SessionEndWork::SaveHexspan.rank());
+        assert_ne!(SessionEndWork::SaveHexsnap.rank(), SessionEndWork::SaveHexspan.rank());
     }
 }

@@ -122,7 +122,7 @@ pub use capture::{
 pub use capture::{CopyFailure, copy_image};
 #[cfg_attr(test, expect(unused_imports, reason = "the recorder's tests save into a scratch folder of their own"))]
 pub use capture::default_recordings_folder;
-pub use capture::existing_recordings_folder;
+pub use capture::{existing_recordings_folder, shown_recordings_folder, shown_screenshots_folder};
 pub use clipboard::{clipboard_sequence, copy_file, copy_text, copy_text_local, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
@@ -207,8 +207,9 @@ pub use install::write_shortcut;
 pub use installer_window::{InstallerWindow, bring_installer_forward, create_installer_window};
 pub use quit_for_setup::{running_hexways, wait_for_exit};
 pub use recording::{
-    ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop, ScreenRecorder,
-    lower_thread_priority, probe_video_encoders, screen_present,
+    CapturedSound, ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop,
+    ScreenRecorder, SoundFailure, SystemSoundCapture, lower_thread_priority, performance_time, probe_video_encoders,
+    screen_present,
 };
 #[cfg(test)]
 pub use recording::RecordingStep;

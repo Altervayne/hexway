@@ -98,12 +98,14 @@ impl AppState {
         self.apply_hexpick_settings();
     }
 
-    /// Read Hexsnap's two files again: at its trigger, and whenever
-    /// Hexsnap's file is read for Print Screen. A changed hotkey is
-    /// registered anew.
-    pub(in crate::app::state) fn refresh_snap_start(&mut self, say_faults: bool) {
+    /// Take Hexsnap's settings from its side file, read again from the disk
+    /// first, and its state file again: at its trigger, whenever the
+    /// settings change, and whenever Hexsnap's file is read for Print
+    /// Screen. A changed hotkey is registered anew.
+    pub(in crate::app::state) fn refresh_snap_start(&mut self) {
+        let settings = self.live_hexsnap_settings();
         let tool = &self.screen_tool;
-        let start = with_state_kept(read_snap_start(say_faults), &tool.snap, tool.snap_state_writes);
+        let start = with_state_kept(read_snap_start(&settings), &tool.snap, tool.snap_state_writes);
         if std::mem::replace(&mut self.screen_tool.snap, start).hotkey != self.screen_tool.snap.hotkey {
             self.sync_hive_hotkeys();
         }

@@ -110,6 +110,9 @@ impl AppState {
         let Some(kind) = self.screen_tool.session.as_ref().map(|session| session.tool.kind()) else {
             return;
         };
+        if kind == ToolKind::Snap && self.on_countdown_field_key(event) {
+            return;
+        }
         let Some(action) = key_action(event, kind) else {
             return;
         };

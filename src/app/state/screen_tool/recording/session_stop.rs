@@ -100,8 +100,14 @@ pub(super) fn raise_all(stops: &[SessionStop]) {
 /// Wait for every one of `stops` until `limit` passed, together; whether all
 /// are done.
 pub(super) fn wait_all(stops: &[SessionStop], limit: Duration) -> bool {
-    let deadline = Instant::now() + limit;
-    stops.iter().all(|stop| stop.wait(deadline.saturating_duration_since(Instant::now())))
+    wait_all_by(stops, limit, &mut Instant::now)
+}
+
+/// `wait_all`, the time read from `now`: each stop waits only what is left
+/// of the one bound.
+fn wait_all_by(stops: &[SessionStop], limit: Duration, now: &mut dyn FnMut() -> Instant) -> bool {
+    let deadline = now() + limit;
+    stops.iter().all(|stop| stop.wait(deadline.saturating_duration_since(now())))
 }
 
 // #########
@@ -110,11 +116,14 @@ pub(super) fn wait_all(stops: &[SessionStop], limit: Duration) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{DoneLatch, SessionStop, raise_all, wait_all};
+    use super::{DoneLatch, SessionStop, raise_all, wait_all, wait_all_by};
     use crate::platform::RecordingStop;
     use std::sync::Arc;
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
+
+    /// Long enough never to pass in a test: only a hang would reach it.
+    const HANG_GUARD: Duration = Duration::from_secs(60);
 
     fn stop() -> SessionStop {
         let stop = RecordingStop::new().expect("an event");
@@ -131,27 +140,33 @@ mod tests {
             assert!(!each.controls.discard.load(Ordering::SeqCst), "stopped, never discarded");
         }
         shown.done.set();
-        let started = Instant::now();
-        assert!(!wait_all(&stops, Duration::from_millis(60)), "one still owes its file");
-        assert!(started.elapsed() < Duration::from_millis(500), "the bound is shared, not one each");
         let_go.done.set();
-        assert!(wait_all(&stops, Duration::from_millis(60)));
+        assert!(wait_all(&stops, HANG_GUARD), "both done: no wait at all");
     }
 
     #[test]
-    fn the_wait_ends_when_the_thread_is_done_and_gives_up_at_its_limit() {
+    fn the_bound_is_shared_so_a_recorder_after_the_deadline_is_not_waited_for() {
+        let (done, owing) = (stop(), stop());
+        done.done.set();
+        // The clock reads the start, then the deadline itself for the one
+        // still owing its file: what is left of the bound for it is nothing.
+        let start = Instant::now();
+        let mut reads = std::iter::once(start).chain(std::iter::repeat(start + HANG_GUARD));
+        let mut now = || reads.next().unwrap_or(start);
+        assert!(!wait_all_by(&[done, owing.clone()], HANG_GUARD, &mut now), "one still owes its file");
+        owing.done.set();
+        let mut never = || start;
+        assert!(wait_all_by(&[owing], HANG_GUARD, &mut never), "done once it is set");
+    }
+
+    #[test]
+    fn the_wait_ends_when_the_thread_is_done_and_done_stays_done() {
         let latch = Arc::new(DoneLatch::default());
-        let started = Instant::now();
-        assert!(!latch.wait(Duration::from_millis(50)), "not done");
-        assert!(started.elapsed() >= Duration::from_millis(50));
+        assert!(!latch.wait(Duration::ZERO), "not done");
         let setter = Arc::clone(&latch);
-        let thread = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(30));
-            setter.set();
-        });
-        assert!(latch.wait(Duration::from_secs(5)), "done before the limit");
+        let thread = std::thread::spawn(move || setter.set());
+        assert!(latch.wait(HANG_GUARD), "done");
         thread.join().expect("the setter ends");
-        let again = Instant::now();
-        assert!(latch.wait(Duration::from_secs(5)) && again.elapsed() < Duration::from_millis(100), "done stays done");
+        assert!(latch.wait(Duration::ZERO), "done stays done");
     }
 }

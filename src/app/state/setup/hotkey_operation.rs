@@ -21,7 +21,8 @@ pub(in crate::app::state) fn hotkey_operation(
         (HotkeyTarget::Tray, _) => Edit::TrayHotkey(setting).operation(),
         (HotkeyTarget::Measure, _) => hexpick_operation(HexpickKey::RulerHotkey, setting),
         (HotkeyTarget::Pick, _) => hexpick_operation(HexpickKey::PickerHotkey, setting),
-        (HotkeyTarget::Snap, _) => HexsnapKey::Hotkey.operation(&setting.canonical_text()),
+        (HotkeyTarget::Snap, HotkeySetting::Off) => HexsnapKey::Hotkey.removal(),
+        (HotkeyTarget::Snap, HotkeySetting::Chord(_)) => HexsnapKey::Hotkey.operation(&setting.canonical_text()),
         (HotkeyTarget::Hive(id), HotkeySetting::Off) => StoreOperation::RemoveKey {
             section: format!("hive.{id}"),
             key: "hotkey".to_owned(),
@@ -49,5 +50,26 @@ fn hexpick_operation(key: HexpickKey, setting: HotkeySetting) -> StoreOperation 
     match setting {
         HotkeySetting::Off => key.removal(),
         HotkeySetting::Chord(_) => key.operation(&setting.canonical_text()),
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::hotkey_operation;
+    use crate::config::{HexsnapKey, HotkeyChord, HotkeySetting, StoreOperation};
+    use crate::ui::HotkeyTarget;
+
+    #[test]
+    fn hexsnap_s_shortcut_is_set_by_its_key_and_none_takes_the_key_away() {
+        let off = hotkey_operation(&HotkeyTarget::Snap, HotkeySetting::Off);
+        assert_eq!(off, StoreOperation::RemoveKey { section: "capture".to_owned(), key: "hotkey".to_owned() });
+        assert_eq!(off, HexsnapKey::Hotkey.removal());
+        let chord = HotkeySetting::Chord(HotkeyChord::DEFAULT);
+        assert_eq!(hotkey_operation(&HotkeyTarget::Snap, chord), HexsnapKey::Hotkey.operation(&chord.canonical_text()));
+        assert!(matches!(hotkey_operation(&HotkeyTarget::Pick, HotkeySetting::Off), StoreOperation::RemoveKey { .. }));
     }
 }

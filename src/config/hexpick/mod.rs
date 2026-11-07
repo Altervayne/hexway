@@ -1,6 +1,7 @@
 //! The side modules' own files, apart from Hexway's: Hexpick's
 //! `settings.ini` (the picker's keys and the favourites' palettes) and its
-//! pick history, and Hexspan's `settings.ini` (the ruler's keys). The same
+//! pick history, Hexspan's `settings.ini` (the ruler's keys) and Hexsnap's
+//! (the capture and recording keys, whose table is `config::hexsnap`). The same
 //! reader, store operations and save sequence as Hexway's files, each under
 //! its own header in its own folders (`side_file`), with a writer lock
 //! across processes. Hexway's own key table never writes these files, and
@@ -26,13 +27,16 @@ pub use paths::hexpick_history_path;
 pub use ruler_copy::{RulerCopy, copy_ruler_once};
 pub use save::{HexpickSave, save_hexpick_snapshot};
 pub use session::{HexpickDisk, HexpickSession};
-pub use side_file::{HEXPICK_FILE, HEXSPAN_FILE, SIDE_FILES, SideFile, operations_by_file, side_settings_paths};
+pub use side_file::{
+    HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES, SideFile, operations_by_file, side_settings_paths,
+};
 pub use store::HexpickRefused;
 pub use tokens::{CopyFormat, RulerMode, RulerUnit};
 
 // -- Crate Imports --
 use store::HexpickStore;
 use super::diagnostic::{FilePolicy, report_lines};
+use super::hexsnap::report_unusable_folders;
 use super::settings::{SettingsPaths, StoreSource, read_settings_bytes};
 
 /// Load the side `file`'s `settings.ini` and the bytes it was read from,
@@ -58,6 +62,9 @@ pub fn load_side_settings(file: SideFile, paths: Option<&SettingsPaths>) -> (Hex
             for line in report_lines(file.reported, FilePolicy::SettingsFile, diagnostics) {
                 eprintln!("{line}");
             }
+            if file == HEXSNAP_FILE {
+                report_unusable_folders(store.snap_settings(), file.reported);
+            }
             (store, bytes)
         }
         Err(undecodable) => failed_to_load(&undecodable),
@@ -78,7 +85,9 @@ pub fn read_side_settings(file: SideFile, paths: Option<&SettingsPaths>) -> Hexp
 
 #[cfg(test)]
 mod tests {
-    use super::{CopyFormat, HEXPICK_FILE, HexpickSettings, RulerMode, RulerUnit, load_side_settings, read_side_settings};
+    use super::{
+        CopyFormat, HEXPICK_FILE, HEXSNAP_FILE, HexpickSettings, RulerMode, RulerUnit, load_side_settings, read_side_settings,
+    };
     use crate::config::scratch::ScratchDirectory;
     use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting};
     use crate::config::settings::{SettingsPaths, StoreSource};
@@ -110,6 +119,57 @@ mod tests {
         std::fs::write(&paths.settings_file, [0xFF, 0xFE, 0x00, 0x00]).unwrap();
         assert_eq!(load_side_settings(HEXPICK_FILE, Some(&paths)).0.source(), StoreSource::FailedToLoad);
         assert_eq!(load_side_settings(HEXPICK_FILE, None).0.source(), StoreSource::Unavailable);
+    }
+
+    #[test]
+    fn hexsnap_s_file_loads_as_the_others_do_and_a_refused_folder_changes_nothing_in_it() {
+        let scratch = ScratchDirectory::new("hexsnap_load");
+        let paths = paths(&scratch, "Hexsnap");
+        let (store, bytes) = load_side_settings(HEXSNAP_FILE, Some(&paths));
+        assert_eq!((store.source(), bytes), (StoreSource::Absent, None));
+        assert_eq!(store.snap_settings(), &crate::config::HexsnapSettings::default());
+        assert!(!paths.settings_file.parent().unwrap().exists(), "no folder is created");
+
+        std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+        let text = b"[hexsnap]\r\nschema = 1\r\n[capture]\r\nsave = false\r\nprint_screen = true\r\n[save]\r\nfolder = relative\r\n";
+        std::fs::write(&paths.settings_file, text).unwrap();
+        let (store, bytes) = load_side_settings(HEXSNAP_FILE, Some(&paths));
+        let snap = store.snap_settings();
+        assert!(!snap.capture.save && snap.capture.print_screen);
+        assert_eq!(snap.save_folder.as_deref(), Some("relative"), "kept as written, said once and not used");
+        assert_eq!(bytes.as_deref(), Some(&text[..]));
+        assert_eq!(std::fs::read(&paths.settings_file).unwrap(), text, "read, never written");
+        std::fs::write(&paths.settings_file, [0xFF, 0xFE, 0x00, 0x00]).unwrap();
+        assert_eq!(load_side_settings(HEXSNAP_FILE, Some(&paths)).0.source(), StoreSource::FailedToLoad);
+    }
+
+    /// A file written by hand: LF line ends, no BOM, a comment, a shortcut
+    /// Hexsnap refuses. The house format is CRLF, so a save writes every line
+    /// back with CRLF; each line and the comment survive.
+    #[test]
+    fn a_hand_written_hexsnap_file_loads_as_hexsnap_s_and_a_commit_keeps_every_line() {
+        use super::session::HexpickSession;
+        use crate::config::settings::StoreOperation;
+        let text = "; my snaps\n[hexsnap]\nschema = 1\n[capture]\nprint_screen = true\nhotkey = ctrl+alt+s\n";
+        let mut diagnostics = Vec::new();
+        let store = super::store::HexpickStore::from_bytes(HEXSNAP_FILE, Some(text.as_bytes()), &mut diagnostics).unwrap();
+        assert!(store.snap_settings().capture.print_screen, "the switch is on");
+        assert_eq!(store.snap_settings().capture.hotkey, crate::config::HotkeySetting::Off, "the shortcut is refused");
+        assert_eq!(diagnostics.len(), 1, "one diagnostic: {diagnostics:?}");
+        assert!(store.save_refusal().is_none(), "it is Hexsnap's own file");
+
+        let mut session = HexpickSession::new(store, Some(text.as_bytes().to_vec()));
+        let operation = StoreOperation::SetKey { section: "capture".to_owned(), key: "save".to_owned(), value: "false".to_owned() };
+        let snapshot = session.commit(&[operation]).unwrap().snapshot.expect("a snapshot");
+        let written = String::from_utf8(snapshot.bytes).unwrap();
+        assert!(!written.contains("\r\n\r\n") && written.ends_with("\r\n") && !written.replace("\r\n", "").contains('\n'), "CRLF throughout");
+        let lines: Vec<&str> = written.split("\r\n").filter(|line| !line.is_empty()).collect();
+        for original in text.lines() {
+            assert!(lines.contains(&original), "{original:?} survives: {lines:?}");
+        }
+        assert!(lines.contains(&"save = false"), "{lines:?}");
+        assert_eq!(lines.len(), text.lines().count() + 1, "one line added, none lost");
+        assert!(session.snap_settings().capture.print_screen && !session.snap_settings().capture.save);
     }
 
     #[test]

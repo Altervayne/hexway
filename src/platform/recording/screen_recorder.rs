@@ -5,6 +5,8 @@
 //! small ring, so the encoder can still be reading the frames before it
 //! while the next is copied; a tick with no new frame holds the same
 //! texture again. A failure on a lost device names the device's own reason.
+//! A file the sound stream cannot be added to is made again without it: the
+//! video is never lost for its sound.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -14,10 +16,12 @@ use windows::Win32::Graphics::Direct3D11::{D3D11_BOX, ID3D11Texture2D};
 
 // -- Crate Imports --
 use super::super::monitor::ScreenRectangle;
+use super::audio_capture::performance_time;
 use super::capture_session::CaptureSession;
+use super::media_foundation::MediaFoundation;
 use super::recording_device::{RecordingDevice, monitor_of};
 use super::video_format::WriterFormat;
-use super::video_writer::{MediaFoundation, VideoWriter};
+use super::video_writer::VideoWriter;
 use super::{RecordingFailure, RecordingStep, refused_at};
 
 /// The textures frames are copied into, in turn.
@@ -38,6 +42,8 @@ pub struct RecordingSetup {
     pub pointer: bool,
     /// Ask for a hardware encoder.
     pub hardware: bool,
+    /// Give the file a sound stream.
+    pub sound: bool,
     /// The partial file to create; a file already there refuses the start.
     pub partial: PathBuf,
 }
@@ -64,6 +70,8 @@ pub struct ScreenRecorder {
     ring: Vec<ID3D11Texture2D>,
     /// The ring slot of the newest frame copied, once there is one.
     newest: Option<usize>,
+    /// How old that frame was when taken, in 100-nanosecond units.
+    newest_age: Option<i64>,
     area: D3D11_BOX,
     device: RecordingDevice,
     media: MediaFoundation,
@@ -85,9 +93,27 @@ impl ScreenRecorder {
             output: setup.encoded,
             frame_rate: setup.frame_rate,
             hardware: setup.hardware,
+            sound: setup.sound,
         };
-        let writer = VideoWriter::create(&device, &setup.partial, format)?;
-        Ok(ScreenRecorder { writer, capture, ring, newest: None, area, device, media })
+        let writer = match VideoWriter::create(&device, &setup.partial, format) {
+            Err(failure) if format.sound && failure.step != RecordingStep::File => {
+                eprintln!("hexway: the recording has no sound: {failure}; it records the video alone");
+                VideoWriter::create(&device, &setup.partial, WriterFormat { sound: false, ..format })
+            }
+            made => made,
+        }?;
+        Ok(ScreenRecorder { writer, capture, ring, newest: None, newest_age: None, area, device, media })
+    }
+
+    /// Whether the file has a sound stream.
+    pub fn has_sound(&self) -> bool {
+        self.writer.has_sound()
+    }
+
+    /// Write `samples`, left then right, as the sound at `time` lasting
+    /// `length`, in 100-nanosecond units.
+    pub fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure> {
+        self.writer.write_sound(time, length, samples)
     }
 
     /// Take the newest frame when one came, copying its area into the ring.
@@ -111,7 +137,15 @@ impl ScreenRecorder {
             self.device.context.CopySubresourceRegion(&self.ring[slot], 0, 0, 0, 0, &frame.texture, 0, Some(&self.area));
         }
         self.newest = Some(slot);
+        // The frame's time and the sound's are read on the same counter.
+        self.newest_age = frame.composed.map(|composed| (performance_time() - composed).max(0));
         Ok(FrameNews::New)
+    }
+
+    /// How old the newest frame taken was when it was taken, in
+    /// 100-nanosecond units, when Windows said when it was composed.
+    pub fn frame_age(&self) -> Option<i64> {
+        self.newest_age
     }
 
     /// Hold the newest frame copied as the sample at `time`, in

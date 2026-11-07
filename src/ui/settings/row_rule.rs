@@ -62,6 +62,8 @@ pub(in crate::ui) fn row_shown(model: &SettingsModel, page: Page, screen: usize,
         RowId::ImportConfirm => model.import_preview.as_ref().is_some_and(|preview| preview.can_import),
         RowId::TaskbarChanges => model.taskbar.state == TaskbarState::Flow,
         RowId::HiveHotkeysEmpty => model.hive_hotkeys.is_empty(),
+        // Windows' page for the key shows while Windows holds the key.
+        RowId::PrintScreenWindows => super::snap_rows::shown(model, id),
         id if is_screen_row(id) => bar.is_some(),
         _ => true,
     }
@@ -135,6 +137,9 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
     if let Some(reason) = super::alignment_rows::alignment_reason(model, screen, id) {
         return Some(reason);
     }
+    if let Some(reason) = super::snap_rows::reason(model, id) {
+        return Some(reason);
+    }
     let facts = &model.taskbar;
     let switch = match id {
         RowId::WinKeyStart => Some((&facts.win_key, facts.win_key_refused)),
@@ -164,6 +169,9 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
 /// The one thing the group that opens with row `id` waits on, said atop its
 /// card, with a link to its home when the card is shown elsewhere.
 pub(in crate::ui) fn group_condition(model: &SettingsModel, page: Page, id: RowId) -> Option<Reason> {
+    if let Some(note) = super::snap_rows::group_note(id) {
+        return Some(note);
+    }
     if id != RowId::WinKeyStart || replaces(model) {
         return None;
     }

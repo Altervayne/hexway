@@ -48,6 +48,10 @@ pub(in crate::app::state) enum PathUse {
     /// The folder Hexsnap's chip saves a capture into that could not be
     /// saved where the settings say.
     CaptureFolder,
+    /// The folder Hexsnap's settings save captures into, or recordings.
+    SnapFolder {
+        recordings: bool,
+    },
 }
 
 impl AppState {
@@ -66,6 +70,7 @@ impl AppState {
             | PathUse::ExportSetup
             | PathUse::ImportSetup
             | PathUse::StartButtonPicture
+            | PathUse::SnapFolder { .. }
             | PathUse::CalendarFile(_) => match self.settings_app.instance.as_ref() {
                 Some(instance) => instance.handle,
                 None => return,
@@ -157,6 +162,7 @@ impl AppState {
             PathUse::StartButtonPicture => self.import_start_button_picture(path.into()),
             PathUse::CalendarFile(slot) => self.commit_calendar_file(slot, path),
             PathUse::CaptureFolder => self.save_kept_capture_in(path.into()),
+            PathUse::SnapFolder { recordings } => self.commit_snap_folder(recordings, path.into()),
         }
     }
 }

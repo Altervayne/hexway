@@ -6,8 +6,8 @@
 //! recording nothing. While the person is away (locked, or asleep) the chip
 //! a recording's end owes is held, and shows once they are back; a wake or
 //! an unlock reads whether the session is locked now, so an event heard out
-//! of order never holds a chip forever. The red dot on the Snip item and the
-//! busy mark a setup reads follow the recording here.
+//! of order never holds a chip forever. The red dot on the Snip item and on
+//! the bars, and the busy mark a setup reads, follow the recording here.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -16,7 +16,6 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::super::super::AppState;
 use super::super::ScreenTool;
-use super::Recording;
 use super::recovery_worker::RecoveryRun;
 use crate::platform::{Monitor, ScreenRectangle, SessionWatch, SystemEvent, enumerate_monitors, session_locked};
 use crate::screen_tools::RecordStage;
@@ -100,11 +99,10 @@ impl Lifecycle {
     }
 }
 
-impl Recording {
-    /// Whether its recorder runs: past the countdown and not yet ending.
-    fn recording(&self) -> bool {
-        matches!(self.run.flow.stage(), RecordStage::Starting | RecordStage::Recording | RecordStage::Paused)
-    }
+/// Whether the red dot shows, with the stage of the recording shown: its
+/// recorder runs, past the countdown and not yet ending.
+pub(super) fn dot_shows(stage: Option<RecordStage>) -> bool {
+    matches!(stage, Some(RecordStage::Starting | RecordStage::Recording | RecordStage::Paused))
 }
 
 /// Whether a quit would end a recording now, with the stage of the one
@@ -114,10 +112,10 @@ pub(super) fn owes_a_file(stage: Option<RecordStage>, finishing: usize) -> bool 
 }
 
 impl ScreenTool {
-    /// Whether the Snip item shows the red dot: its recorder runs, and its
-    /// click stops it.
+    /// Whether the Snip item and the bars show the red dot: its recorder
+    /// runs, and its click stops it.
     pub(in crate::app::state) fn shows_dot(&self) -> bool {
-        self.recording.as_ref().is_some_and(Recording::recording)
+        dot_shows(self.recording.as_ref().map(|recording| recording.run.flow.stage()))
     }
 
     /// Whether a quit would end a recording now: one under way, or a file
@@ -211,15 +209,32 @@ impl AppState {
         }
     }
 
-    /// Show the red dot on the Snip item while the recorder runs, and put
-    /// the recording on the host for a setup.
+    /// Show the red dot on the Snip item and on every bar while the
+    /// recorder runs, and put the recording on the host for a setup.
     pub(super) fn sync_recording_marks(&mut self) {
         let dot = self.screen_tool.shows_dot();
         if self.start.start.set_recording(dot) && self.start.visible {
             self.start.handle.invalidate_all();
         }
+        self.follow_recording_on_bars();
         if !self.role.is_module() {
             self.mark_busy_for_setup();
+        }
+    }
+
+    /// Hand every bar whether the red dot shows, repainting the ones that
+    /// changed; a tip over a dot that went is taken down.
+    pub(in crate::app::state) fn follow_recording_on_bars(&mut self) {
+        let dot = self.screen_tool.shows_dot();
+        let mut changed = false;
+        for bar in &mut self.bars {
+            if bar.bar.set_recording(dot) {
+                bar.handle.invalidate_all();
+                changed = true;
+            }
+        }
+        if changed {
+            self.refresh_hover_card();
         }
     }
 }

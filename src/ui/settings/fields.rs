@@ -44,6 +44,7 @@ impl SettingsView {
             _ if typed.is_some() => TextEdit::with_text(&typed.unwrap_or_default()),
             None => self.search.clone(),
             Some(RowId::WorldPlace) => TextEdit::default(),
+            Some(RowId::Countdown) => TextEdit::with_text(&self.countdown_text()),
             Some(RowId::Thickness) => TextEdit::with_text(
                 &custom_thickness(&self.model)
                     .map(|value| value.to_string())
@@ -102,6 +103,9 @@ impl SettingsView {
     /// Put a row's field back as it was and leave it.
     pub(in crate::ui) fn cancel_field(&mut self) -> SettingsOutcome {
         if let Some(field) = self.field.take() {
+            if field.row == Some(RowId::Countdown) {
+                self.close_countdown_field();
+            }
             // A step half made, with nothing kept from it, goes with its field.
             if field.row == Some(RowId::Editor(super::editor::EditorRow::Draft)) {
                 self.drop_draft();
@@ -140,6 +144,9 @@ impl SettingsView {
         }
         if row == RowId::AccountName {
             return self.apply_account_name(text);
+        }
+        if row == RowId::Countdown {
+            return self.apply_countdown_field(text);
         }
         let text = text.trim();
         if text.is_empty() {

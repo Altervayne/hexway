@@ -13,8 +13,8 @@ use crate::config::settings::StoreOperation;
 use crate::config::start::HotkeySetting;
 use crate::config::values::{clamp_reported, parse_bool, read_value, report_unknown_keys};
 
-pub(super) const SECTION_HEXSNAP: &str = "hexsnap";
-pub(super) const KEY_SCHEMA: &str = "schema";
+const SECTION_HEXSNAP: &str = "hexsnap";
+const KEY_SCHEMA: &str = "schema";
 const SECTION_CAPTURE: &str = "capture";
 const SECTION_SAVE: &str = "save";
 const SECTION_RECORD: &str = "record";
@@ -59,7 +59,11 @@ const KEYS: [(HexsnapKey, &str, &str, &str); 11] = [
     (HexsnapKey::RecordFolder, SECTION_RECORD, "folder", ""),
 ];
 
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexsnap's keys yet"))]
+/// Whether `section` is one Hexsnap's file holds keys in.
+pub fn is_hexsnap_section(section: &str) -> bool {
+    [SECTION_CAPTURE, SECTION_SAVE, SECTION_RECORD].iter().any(|own| section.eq_ignore_ascii_case(own))
+}
+
 impl HexsnapKey {
     fn row(self) -> (HexsnapKey, &'static str, &'static str, &'static str) {
         *KEYS.iter().find(|row| row.0 == self).expect("every key has a row")
@@ -74,8 +78,15 @@ impl HexsnapKey {
     }
 
     /// The value an absent key reads as, as the file would spell it.
+    #[cfg(test)]
     pub fn default_text(self) -> &'static str {
         self.row().3
+    }
+
+    /// The operation that takes this key out of the file, so its default
+    /// applies again.
+    pub fn removal(self) -> StoreOperation {
+        StoreOperation::RemoveKey { section: self.section().to_owned(), key: self.name().to_owned() }
     }
 
     /// The operation that writes `value` for this key. The folders are written
@@ -93,7 +104,6 @@ impl HexsnapKey {
 
 /// The operation that makes `folder` the save folder, or, for `None`, takes
 /// the key away so captures go to the Screenshots folder again.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexsnap's keys yet"))]
 pub fn folder_operation(folder: Option<&str>) -> StoreOperation {
     match folder {
         Some(text) => HexsnapKey::SaveFolder.operation(text),
@@ -106,7 +116,6 @@ pub fn folder_operation(folder: Option<&str>) -> StoreOperation {
 
 /// The operation that makes `folder` the recordings folder, or, for `None`,
 /// takes the key away so recordings go to Videos\Screen Recordings again.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexsnap's keys yet"))]
 pub fn record_folder_operation(folder: Option<&str>) -> StoreOperation {
     match folder {
         Some(text) => HexsnapKey::RecordFolder.operation(text),
@@ -120,7 +129,6 @@ pub fn record_folder_operation(folder: Option<&str>) -> StoreOperation {
 /// The operation that stores a countdown of `seconds`, clamped into range. A
 /// change on the pre-record bar is written through this and becomes the
 /// stored value.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexsnap's keys yet"))]
 pub fn countdown_operation(seconds: u32) -> StoreOperation {
     let seconds = i64::from(seconds).clamp(COUNTDOWN_RANGE.0, COUNTDOWN_RANGE.1);
     HexsnapKey::Countdown.operation(&seconds.to_string())
@@ -194,7 +202,7 @@ impl Default for HexsnapSettings {
 
 /// Read the settings of `document`, reporting each value that does not read
 /// and each key or section the file does not know.
-pub(super) fn read_settings(document: &IniDocument, diagnostics: &mut Vec<Diagnostic>) -> HexsnapSettings {
+pub(in crate::config) fn read_settings(document: &IniDocument, diagnostics: &mut Vec<Diagnostic>) -> HexsnapSettings {
     let mut settings = HexsnapSettings::default();
     for section in document.sections() {
         let name = section.name.as_str();

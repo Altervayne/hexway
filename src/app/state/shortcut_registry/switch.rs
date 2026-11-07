@@ -52,6 +52,9 @@ pub(in crate::app::state) trait SwitchHost {
     /// Ask Windows for the key, holding it on success.
     fn register_switch(&mut self) -> Result<(), HotkeyError>;
     fn switch_refusal(&mut self) -> &mut Option<Refusal>;
+    /// Whether a refusal waits to be said, while the key's own quiet tries
+    /// remain.
+    fn switch_quiet(&self) -> bool;
     /// Say once that the key could not be registered, and why.
     fn say_switch_refused(&mut self, error: &HotkeyError);
     /// Say once that Windows holds the key.
@@ -77,7 +80,9 @@ pub(in crate::app::state) fn sync_switch(host: &mut impl SwitchHost, entry: Swit
         Ok(()) => *host.switch_refusal() = None,
         Err(error) => {
             *host.switch_refusal() = Some(refusal_of(&error));
-            host.say_switch_refused(&error);
+            if !host.switch_quiet() {
+                host.say_switch_refused(&error);
+            }
         }
     }
 }
@@ -89,6 +94,8 @@ pub(in crate::app::state) fn sync_switch(host: &mut impl SwitchHost, entry: Swit
 #[cfg(test)]
 mod tests {
     use super::{SwitchEntry, SwitchHost, switch_status, sync_switch};
+    use crate::app::state::hotkey_sync::{RetryStep, retry_step};
+    use std::time::Duration;
     use crate::app::state::shortcut_registry::status::{Inactive, Refusal, ShortcutStatus};
     use crate::platform::HotkeyError;
 
@@ -100,6 +107,7 @@ mod tests {
         refusal: Option<Refusal>,
         another_app: bool,
         failing: Option<u32>,
+        quiet: bool,
         asked: usize,
         said: Vec<String>,
     }
@@ -129,6 +137,10 @@ mod tests {
             &mut self.refusal
         }
 
+        fn switch_quiet(&self) -> bool {
+            self.quiet
+        }
+
         fn say_switch_refused(&mut self, error: &HotkeyError) {
             self.said.push(error.to_string());
         }
@@ -141,6 +153,48 @@ mod tests {
     const LIVE: SwitchEntry = SwitchEntry { live: true, inactive: None };
     const OFF: SwitchEntry = SwitchEntry { live: false, inactive: None };
     const WINDOWS: SwitchEntry = SwitchEntry { live: false, inactive: Some(Inactive::HeldByWindows) };
+
+    /// Run the key's own tries as the app does: a quiet sync, then one more
+    /// after each wait `retry_step` names, the last one saying a refusal.
+    fn tries(host: &mut FakeHost, mut free_at: impl FnMut(usize, &mut FakeHost)) -> Vec<RetryStep> {
+        let mut steps = Vec::new();
+        host.quiet = true;
+        let mut done = 0;
+        loop {
+            free_at(done, host);
+            sync_switch(host, LIVE);
+            let step = retry_step(done, host.refusal.is_some());
+            steps.push(step);
+            match step {
+                RetryStep::Again(_) => done += 1,
+                RetryStep::Report => {
+                    host.quiet = false;
+                    sync_switch(host, LIVE);
+                    return steps;
+                }
+                RetryStep::Done => return steps,
+            }
+        }
+    }
+
+    #[test]
+    fn a_refused_key_is_tried_again_after_1_s_and_2_s_without_a_word_and_taken_when_it_frees() {
+        let mut host = FakeHost { another_app: true, ..FakeHost::default() };
+        let steps = tries(&mut host, |done, host| host.another_app = done < 2);
+        assert_eq!(steps, [RetryStep::Again(Duration::from_secs(1)), RetryStep::Again(Duration::from_secs(2)), RetryStep::Done]);
+        assert!(host.held && host.refusal.is_none() && host.said.is_empty(), "a closing Hexway let go in time: nothing said");
+        assert_eq!(host.asked, 3);
+    }
+
+    #[test]
+    fn a_key_that_stays_refused_is_said_once_after_the_last_quiet_try() {
+        let mut host = FakeHost { another_app: true, ..FakeHost::default() };
+        let steps = tries(&mut host, |_, _| {});
+        assert_eq!(steps.last(), Some(&RetryStep::Report));
+        assert_eq!(host.asked, 4, "three quiet tries and the one that says");
+        assert_eq!(host.said.len(), 1, "said once: {:?}", host.said);
+        assert!(!host.held && host.refusal.is_some());
+    }
 
     #[test]
     fn the_key_is_registered_once_while_asked_for_and_let_go_when_turned_off() {

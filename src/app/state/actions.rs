@@ -4,8 +4,9 @@
 // -- Crate Imports --
 use super::AppState;
 use crate::app::power_command::{PowerRun, dispatched_power, power_args};
-use crate::config::{SnipOpens, hexsnap_settings_paths, read_hexsnap_settings};
+use crate::config::SnipOpens;
 use crate::platform::{LaunchRequest, LaunchWindow, SystemPanel, fast_startup_on, open_system_panel};
+use crate::screen_tools::{SnapKind, SnapMode};
 use super::settings_lifecycle::SettingsOpening;
 use super::start_close::StartClose;
 use crate::app::status::privacy_page;
@@ -54,6 +55,9 @@ impl AppState {
             | WidgetAction::TrayIcon(_)
             | WidgetAction::Media(_) => return,
             WidgetAction::OpenNotifications => return self.open_panel(SystemPanel::Notifications),
+            // The Snip item's dot stops by the same trigger.
+            WidgetAction::StopRecording if dot_click_stops(self.screen_tool.shows_dot()) => return self.toggle_snap(),
+            WidgetAction::StopRecording => return,
             WidgetAction::OpenPrivacy(kind) => {
                 let page = privacy_page(kind);
                 return self.request_launch(page, LaunchRequest::open(page));
@@ -76,12 +80,18 @@ impl AppState {
                 self.request_launch("Show desktop", LaunchRequest::open(SHOW_DESKTOP_TARGET));
             }
             QuickAction::Snip => {
-                let opens = read_hexsnap_settings(hexsnap_settings_paths().as_ref(), false).capture.snip_opens;
+                let opens = self.live_hexsnap_settings().capture.snip_opens;
                 match snip_goes_to_hexsnap(opens, self.screen_tool.shows_dot()) {
                     true => self.toggle_snap(),
                     false => self.request_launch("Snip", LaunchRequest::open("ms-screenclip:")),
                 }
             }
+            QuickAction::SnipRegion => self.toggle_snap_as(SnapKind::Photo, SnapMode::Region),
+            QuickAction::SnipWindow => self.toggle_snap_as(SnapKind::Photo, SnapMode::Window),
+            QuickAction::SnipScreen => self.toggle_snap_as(SnapKind::Photo, SnapMode::Screen),
+            QuickAction::SnipAllScreens => self.toggle_snap_as(SnapKind::Photo, SnapMode::AllScreens),
+            QuickAction::SnipText => self.toggle_snap_as(SnapKind::Photo, SnapMode::Text),
+            QuickAction::SnipVideo => self.toggle_snap_as(SnapKind::Video, SnapMode::Region),
             QuickAction::Measure => self.toggle_measure(),
             QuickAction::PickColour => self.toggle_pick(),
             QuickAction::ColourHistory => self.open_colour_history(),
@@ -181,6 +191,12 @@ fn snip_goes_to_hexsnap(opens: SnipOpens, dot: bool) -> bool {
     dot || opens == SnipOpens::Hexsnap
 }
 
+/// Whether a click on a bar's red dot stops the recording: only while the
+/// dot shows. One clicked as its recording ends opens nothing.
+fn dot_click_stops(dot: bool) -> bool {
+    dot
+}
+
 /// `shutdown.exe` with `arguments`, run without a window. The tool enables its
 /// own privilege.
 fn shutdown(arguments: &[&str]) -> LaunchRequest {
@@ -202,8 +218,14 @@ fn shutdown(arguments: &[&str]) -> LaunchRequest {
 
 #[cfg(test)]
 mod tests {
-    use super::snip_goes_to_hexsnap;
+    use super::{dot_click_stops, snip_goes_to_hexsnap};
     use crate::config::SnipOpens;
+
+    #[test]
+    fn a_bar_s_dot_stops_only_a_recording_that_shows_it() {
+        assert!(dot_click_stops(true));
+        assert!(!dot_click_stops(false), "a dot clicked as its recording ends opens nothing");
+    }
 
     #[test]
     fn the_snip_item_stops_a_recording_whatever_it_opens() {

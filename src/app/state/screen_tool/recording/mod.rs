@@ -7,6 +7,8 @@
 //! is free and renamed to its real name, without replacing anything, once it
 //! is finished; a partial that cannot become a real file is kept and named,
 //! and only a discard the person confirmed removes one that holds frames.
+//! With the system's sound asked for, a `record-audio` thread captures it
+//! (`audio_worker`) and the run lays it on the video's time (`record_sound`).
 //! The flow from Record to the chip, and the border, bar and countdown it
 //! shows, are Hexway's side of it: what each event asks is decided in
 //! `run`, carried out in `flow`, on the chrome of `chrome` and
@@ -17,6 +19,7 @@
 //! partials a crash left, saved at the next start, in `recovery`.
 
 // Submodules.
+mod audio_worker;
 mod bar_input;
 mod chrome;
 mod chrome_windows;
@@ -28,7 +31,12 @@ mod lifecycle;
 #[cfg(test)]
 mod lifecycle_tests;
 mod outcomes;
+mod platform_host;
+mod record_end;
 mod record_file;
+mod record_sound;
+#[cfg(test)]
+mod record_sound_tests;
 mod recovery;
 mod recovery_worker;
 mod run;
@@ -83,6 +91,8 @@ pub(super) struct RecordingRequest {
     pub(super) border: u32,
     /// Record the pointer.
     pub(super) pointer: bool,
+    /// Record the system's sound beside the video.
+    pub(super) system_sound: bool,
     pub(super) save_to: RecordTo,
     /// The file's name without its extension.
     pub(super) stem: String,
@@ -99,6 +109,9 @@ pub(super) struct RecordingControls {
     pub(super) pause: AtomicBool,
     /// With the stop: remove the file instead of finishing it.
     pub(super) discard: AtomicBool,
+    /// The system's sound is written as silence until it clears; its track
+    /// stays.
+    pub(super) mute_sound: AtomicBool,
     /// The partial file's size, read every second while it records.
     pub(super) bytes: AtomicU64,
 }
@@ -111,6 +124,9 @@ pub(super) struct RecordedFile {
     pub(super) length: Duration,
     /// Its size on disk, when it could be read.
     pub(super) bytes: Option<u64>,
+    /// The system's sound was asked for and not recorded: the file took no
+    /// sound stream, or the capture never opened.
+    pub(super) sound_lost: bool,
 }
 
 /// Why a recording stopped on its own.
@@ -170,8 +186,9 @@ impl Display for RecordingCause {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum RecordingOutcome {
     /// The recording runs: its first frame is in. `software` says no
-    /// hardware encoder was found, so it is capped at 1080p.
-    Started { software: bool },
+    /// hardware encoder was found, so it is capped at 1080p; `sound` that
+    /// the file has a track for the system's sound.
+    Started { software: bool, sound: bool },
     /// It never started, or its file could not be finished; `kept` names the
     /// partial file left in place when there is one.
     Failed { cause: RecordingCause, kept: Option<PathBuf> },

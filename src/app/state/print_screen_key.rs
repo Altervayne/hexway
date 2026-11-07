@@ -2,14 +2,17 @@
 //! Windows' own option leaves the key free. Both are read again at every
 //! sync: each time the settings are applied, a settings window gains or
 //! loses the foreground, or the registry key that holds Windows' option
-//! changes, which a watch follows while the switch is on. The key is not
-//! part of the startup retries: another app holding it is said once and
-//! tried again at the next sync. A press opens Hexsnap, as its hotkey does.
+//! changes, which a watch follows while the switch is on. The key has
+//! tries of its own, apart from the startup retries: a refusal (a closing
+//! Hexway may still hold the key) is tried again 1 s and 2 s later without a
+//! word, and said once if the last try fails too. A press opens Hexsnap, as
+//! its hotkey does.
 
 // -- Crate Imports --
 use super::AppState;
+use super::hotkey_sync::{RetryStep, retry_step};
+use super::timers::PRINT_SCREEN_RETRY_TIMER;
 use super::shortcut_registry::{LiveHotkeys, Refusal, SwitchHost, print_screen_entry, sync_switch};
-use crate::config::{hexsnap_settings_paths, read_print_screen_switch};
 use crate::platform::{
     HotkeyError, PrintScreenHotkey, PrintScreenOwner, PrintScreenWatch, SystemEvent, read_print_screen_owner,
     take_print_screen_press,
@@ -25,6 +28,10 @@ pub(super) struct PrintScreenKey {
     refusal: Option<Refusal>,
     /// The watch on Windows' option, while the switch is on.
     watch: Option<PrintScreenWatch>,
+    /// How many quiet tries have run since the key was last asked for, and
+    /// whether a refusal waits to be said until the last one.
+    tries: usize,
+    quiet: bool,
 }
 
 impl PrintScreenKey {
@@ -40,18 +47,52 @@ impl PrintScreenKey {
 }
 
 impl AppState {
-    /// Read the switch and Windows' option again, then register Print Screen
-    /// while the switch asks for it and let it go otherwise. The file's
-    /// faults are said at the first read only.
+    /// Read the switch, from Hexsnap's file as its side holds it, and
+    /// Windows' option again, then register Print Screen while the switch
+    /// asks for it and let it go otherwise.
     pub(super) fn sync_print_screen_key(&mut self) {
         // A module's own program registers no hotkey.
         if self.role.is_module() {
             return;
         }
-        let first = self.hives.print_screen.read.is_none();
-        let switch = read_print_screen_switch(hexsnap_settings_paths().as_ref(), first);
+        // The key is asked for afresh: a refusal is tried again 1 s and 2 s
+        // later without a word, and said if the last try fails too. These
+        // tries never hold back the settings change.
+        self.hives.print_screen.tries = 0;
+        self.hives.print_screen.quiet = true;
+        self.host.handle().stop_timer(PRINT_SCREEN_RETRY_TIMER);
+        self.sync_print_screen_once();
+        self.follow_print_screen_retry();
+    }
+
+    /// A quiet try is due.
+    pub(super) fn on_print_screen_retry(&mut self) {
+        self.host.handle().stop_timer(PRINT_SCREEN_RETRY_TIMER);
+        self.hives.print_screen.tries += 1;
+        self.sync_print_screen_once();
+        self.follow_print_screen_retry();
+    }
+
+    /// Schedule the next quiet try, or say the refusal after the last.
+    fn follow_print_screen_retry(&mut self) {
+        let refused = self.hives.print_screen.refusal.is_some();
+        match retry_step(self.hives.print_screen.tries, refused) {
+            RetryStep::Again(delay) => {
+                let _ = self.host.handle().start_interval_timer(PRINT_SCREEN_RETRY_TIMER, delay);
+            }
+            RetryStep::Done => self.hives.print_screen.quiet = false,
+            RetryStep::Report => {
+                self.hives.print_screen.quiet = false;
+                self.sync_print_screen_once();
+            }
+        }
+    }
+
+    /// Read the switch and Windows' option, and register or let go once.
+    fn sync_print_screen_once(&mut self) {
+        let switch = self.live_hexsnap_settings().capture.print_screen;
         self.hives.print_screen.read = Some((switch, read_print_screen_owner()));
-        self.refresh_snap_start(false);
+        self.refresh_snap_start();
         self.follow_print_screen_watch(switch);
         let entry = print_screen_entry(&self.shortcut_sources());
         sync_switch(&mut LiveHotkeys(self), entry);
@@ -112,6 +153,10 @@ impl SwitchHost for LiveHotkeys<'_> {
 
     fn switch_refusal(&mut self) -> &mut Option<Refusal> {
         &mut self.0.hives.print_screen.refusal
+    }
+
+    fn switch_quiet(&self) -> bool {
+        self.0.hives.print_screen.quiet
     }
 
     fn say_switch_refused(&mut self, error: &HotkeyError) {

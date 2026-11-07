@@ -4,12 +4,12 @@
 //! DXGI device manager on the recorder's device, so frames stay on the GPU,
 //! and asks for a hardware encoder when one exists (`video_format` says what
 //! it takes and gives). Each frame is held as a sample until its length is
-//! known, then written. A fragmented file plays to its last fragment even
-//! when it is never finished. A file that fails before it is ready holds
-//! nothing and is removed; one that stops later is always kept.
+//! known, then written. Asked for sound, the file has an AAC stream beside
+//! the video (`sound_stream`). A fragmented file plays to its last fragment
+//! even when it is never finished. A file that fails before it is ready
+//! holds nothing and is removed; one that stops later is always kept.
 
 // -- Std Imports --
-use std::marker::PhantomData;
 use std::path::Path;
 
 // -- Windows Imports --
@@ -18,48 +18,18 @@ use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
 use windows::Win32::Media::MediaFoundation::{
     CODECAPI_AVEncCommonRateControlMode, IMF2DBuffer, IMFAttributes, IMFByteStream, IMFDXGIDeviceManager,
     IMFMediaSink, IMFSample, IMFSinkWriter, MF_ACCESSMODE_WRITE, MF_E_SHUTDOWN, MF_FILEFLAGS_NONE,
-    MF_OPENMODE_FAIL_IF_EXIST, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SINK_WRITER_D3D_MANAGER, MF_VERSION,
+    MF_OPENMODE_FAIL_IF_EXIST, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SINK_WRITER_D3D_MANAGER,
     MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateDXGISurfaceBuffer, MFCreateFMPEG4MediaSink, MFCreateFile,
-    MFCreateSample, MFCreateSinkWriterFromMediaSink, MFSTARTUP_LITE, MFShutdown, MFStartup,
-    eAVEncCommonRateControlMode_Quality,
+    MFCreateSample, MFCreateSinkWriterFromMediaSink, eAVEncCommonRateControlMode_Quality,
 };
 use windows::core::{HRESULT, Interface, PCWSTR};
 
 // -- Crate Imports --
 use super::super::file_move::wide;
 use super::recording_device::RecordingDevice;
+use super::sound_stream::{SOUND_STREAM, aac_output_type, pcm_input_type, sound_sample};
 use super::video_format::{WriterFormat, input_type, output_type};
 use super::{RecordingFailure, RecordingStep, failed_at, refused_at};
-
-// ####################
-// # Media Foundation #
-// ####################
-
-/// Media Foundation started on this thread, shut down when dropped, after
-/// every object made under it. Not `Send`.
-pub(super) struct MediaFoundation {
-    _not_send: PhantomData<*const ()>,
-}
-
-impl MediaFoundation {
-    pub(super) fn start() -> Result<MediaFoundation, RecordingFailure> {
-        // SAFETY: balanced by the `MFShutdown` of `drop`; without sockets,
-        // which a local file never needs.
-        unsafe { MFStartup(MF_VERSION, MFSTARTUP_LITE) }.map_err(failed_at(RecordingStep::MediaStart))?;
-        Ok(MediaFoundation { _not_send: PhantomData })
-    }
-}
-
-impl Drop for MediaFoundation {
-    fn drop(&mut self) {
-        // SAFETY: balances the successful `MFStartup` of `start`.
-        let _ = unsafe { MFShutdown() };
-    }
-}
-
-// ##########
-// # Writer #
-// ##########
 
 /// A sink writer on its partial file.
 pub(super) struct VideoWriter {
@@ -70,6 +40,8 @@ pub(super) struct VideoWriter {
     stream: IMFByteStream,
     /// Held while the writer may hand frames to the encoder.
     _manager: IMFDXGIDeviceManager,
+    /// The file has a sound stream.
+    sound: bool,
     released: bool,
 }
 
@@ -84,7 +56,9 @@ impl VideoWriter {
         }
         .map_err(failed_at(RecordingStep::File))?;
         match writer_on(&stream, &manager, format) {
-            Ok((writer, sink)) => Ok(VideoWriter { held: None, writer, sink, stream, _manager: manager, released: false }),
+            Ok((writer, sink)) => {
+                Ok(VideoWriter { held: None, writer, sink, stream, _manager: manager, sound: format.sound, released: false })
+            }
             Err(failure) => {
                 // SAFETY: closes the file this call created; it holds no frame.
                 if let Err(error) = unsafe { stream.Close() } {
@@ -129,6 +103,23 @@ impl VideoWriter {
             sample.SetSampleDuration(length).map_err(failed_at(RecordingStep::Write))?;
             self.writer.WriteSample(0, &sample).map_err(failed_at(RecordingStep::Write))
         }
+    }
+
+    /// Whether the file has a sound stream.
+    pub(super) fn has_sound(&self) -> bool {
+        self.sound
+    }
+
+    /// Write `samples`, left then right, as the sound at `time` lasting
+    /// `length`, in 100-nanosecond units.
+    pub(super) fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure> {
+        if !self.sound {
+            return Err(refused_at(RecordingStep::Sound));
+        }
+        let sample = sound_sample(time, length, samples).map_err(failed_at(RecordingStep::Sound))?;
+        // SAFETY: a sample made here, handed once to the live writer's sound
+        // stream.
+        unsafe { self.writer.WriteSample(SOUND_STREAM, &sample) }.map_err(failed_at(RecordingStep::Sound))
     }
 
     /// Finish the file and close it, so it can be renamed. A file that will
@@ -221,8 +212,10 @@ fn writer_on(
     format: WriterFormat,
 ) -> Result<(IMFSinkWriter, IMFMediaSink), RecordingFailure> {
     let output = output_type(format).map_err(failed_at(RecordingStep::Format))?;
-    // SAFETY: an open stream and a complete video type; no audio stream.
-    let sink = unsafe { MFCreateFMPEG4MediaSink(stream, &output, None) }.map_err(failed_at(RecordingStep::Writer))?;
+    let sound = format.sound.then(aac_output_type).transpose().map_err(failed_at(RecordingStep::Format))?;
+    // SAFETY: an open stream, a complete video type and, with sound, a
+    // complete AAC type.
+    let sink = unsafe { MFCreateFMPEG4MediaSink(stream, &output, sound.as_ref()) }.map_err(failed_at(RecordingStep::Writer))?;
     match start_writer(&sink, manager, format) {
         Ok(writer) => Ok((writer, sink)),
         Err(failure) => {
@@ -244,8 +237,8 @@ fn start_writer(sink: &IMFMediaSink, manager: &IMFDXGIDeviceManager, format: Wri
             attributes.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1).map_err(failed_at(RecordingStep::Writer))?;
         }
     }
-    // SAFETY: a live sink and attributes; the writer's only stream is the
-    // sink's video stream, index 0.
+    // SAFETY: a live sink and attributes; the writer's streams are the
+    // sink's: the video at index 0, the sound after it.
     let writer = unsafe { MFCreateSinkWriterFromMediaSink(sink, &attributes) }.map_err(failed_at(RecordingStep::Writer))?;
     let input = input_type(format).map_err(failed_at(RecordingStep::Format))?;
     let quality = attribute_store(1).and_then(|parameters| {
@@ -274,7 +267,12 @@ fn start_writer(sink: &IMFMediaSink, manager: &IMFDXGIDeviceManager, format: Wri
             }
         }
     }
-    // SAFETY: the live writer, once its input is set.
+    if format.sound {
+        let pcm = pcm_input_type().map_err(failed_at(RecordingStep::Format))?;
+        // SAFETY: the live writer, its sound stream and a complete PCM type.
+        unsafe { writer.SetInputMediaType(SOUND_STREAM, &pcm, None) }.map_err(failed_at(RecordingStep::Format))?;
+    }
+    // SAFETY: the live writer, once its inputs are set.
     unsafe { writer.BeginWriting() }.map_err(failed_at(RecordingStep::Begin))?;
     Ok(writer)
 }

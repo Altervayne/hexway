@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use super::platform_host::PlatformHost;
 use super::record_run::{RecordingEngine, RecordingHost};
-use super::worker::PlatformHost;
+use super::record_sound::SoundFeed;
 use super::RecordTo;
 use crate::platform::{
     ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, ScreenRecorder, ScreenRectangle,
@@ -171,6 +172,18 @@ impl RecordingEngine for SpyEngine {
         written
     }
 
+    fn frame_age(&self) -> Option<i64> {
+        self.inner.frame_age()
+    }
+
+    fn has_sound(&self) -> bool {
+        self.inner.has_sound()
+    }
+
+    fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure> {
+        self.inner.write_sound(time, length, samples)
+    }
+
     fn finish(self) -> Result<(), RecordingFailure> {
         self.inner.finish()
     }
@@ -214,6 +227,10 @@ impl RecordingHost for SpikeHost {
         let inner = self.inner.open(setup)?;
         with(&self.stats, |stats| (stats.encoded, stats.software) = (setup.encoded, !setup.hardware));
         Ok(SpyEngine { inner, stats: Arc::clone(&self.stats) })
+    }
+
+    fn start_sound(&mut self) -> SoundFeed {
+        self.inner.start_sound()
     }
 
     fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {

@@ -100,6 +100,12 @@ restart = &Redémarrer
 lock = Verrouiller
 show_desktop = Bureau
 snip = Capture
+snip_region = Capture de région
+snip_window = Capture de fenêtre
+snip_screen = Capture d'écran
+snip_all_screens = Capture des écrans
+snip_text = Copier le texte
+snip_video = Vidéo de l'écran
 measure = Mesurer
 pick_colour = Pipette
 settings = Paramètres Windows
@@ -4481,6 +4487,8 @@ copy_text = Copier le texte
 record = Démarrer la vidéo
 countdown = Compte à rebours {value}
 countdown_off = Aucun
+countdown_other = Autre...
+countdown_edit = 0 à 30 s : {value}
 microphone = Microphone
 system_sound = Son du système
 track_on = Activé
@@ -4504,6 +4512,7 @@ megabytes = {value} Mo
 gigabytes = {value} Go
 saved = Vidéo enregistrée
 length_size = {length}, {size}
+without_sound = {detail}. Le son n'a pas été enregistré.
 copy_file = Copier le fichier
 not_saved = Vidéo non enregistrée.
 kept_as = Conservée sous {file}
@@ -4574,7 +4583,7 @@ page_down = Page Down
 group_hexsnap = Hexsnap
 holder_snap = Hexsnap : Capturer
 snap_hotkey = Ouvrir Hexsnap
-snap_hotkey_help = Se règle dans le fichier de réglages propre à Hexsnap.
+snap_hotkey_help = Ouvre Hexsnap. Arrête un enregistrement.
 snap_cancel = Annuler et fermer Hexsnap
 help_snap_cancel = Aussi clic droit et Alt+F4. Menu, coin ou glissement d'abord.
 snap_capture = Prendre ce qui est éclairé ou dessiné
@@ -4629,6 +4638,18 @@ converter_keywords = convertisseur, conversion, convertir, conversion d'unités,
 converter_subtitle = Conversion d'unités et de couleurs
 measure = Mesurer à l'écran
 measure_keywords = règle mesurer pixels distance taille écart bords hexspan
+snip_region = Capturer une région
+snip_region_keywords = snip capture capturer région zone sélection écran hexsnap
+snip_window = Capturer une fenêtre
+snip_window_keywords = snip capture capturer fenêtre application hexsnap
+snip_screen = Capturer l'écran
+snip_screen_keywords = snip capture capturer écran moniteur hexsnap
+snip_all_screens = Capturer tous les écrans
+snip_all_screens_keywords = snip capture capturer tous écrans moniteurs hexsnap
+snip_text = Copier le texte de l'écran
+snip_text_keywords = snip capture texte ocr copier lire reconnaître hexsnap
+snip_video = Démarrer une vidéo de l'écran
+snip_video_keywords = snip capture vidéo enregistrer enregistrement écran film clip mp4 hexsnap
 
 [converter]
 title = Convertisseur
@@ -4718,3 +4739,89 @@ in_use = Un autre programme utilise les paramètres de Hexpick : ce changement n
 hexspan_not_saved = Les paramètres de Hexspan n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
 hexspan_unreadable = Le fichier de paramètres de Hexspan est illisible : il reste tel quel et rien n'est enregistré.
 hexspan_in_use = Un autre programme utilise les paramètres de Hexspan : ce changement n'a pas été enregistré.
+hexsnap_not_saved = Les paramètres de Hexsnap n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
+hexsnap_unreadable = Le fichier de paramètres de Hexsnap est illisible : il reste tel quel et rien n'est enregistré.
+hexsnap_in_use = Un autre programme utilise les paramètres de Hexsnap : ce changement n'a pas été enregistré.
+
+[settings.group]
+hexsnap = Hexsnap
+hexsnap_record = Vidéo
+
+[settings.group_note]
+hexsnap_record = Tout ce qui est affiché dans la zone est enregistré, y compris ce que vous saisissez.
+
+[settings.row]
+snap_shortcut.label = Raccourci
+snap_shortcut.help = Ouvre Hexsnap. Arrête un enregistrement.
+snap_shortcut.keywords = hexsnap raccourci touche capture écran enregistrer vidéo
+print_screen.label = Utiliser Impr. écran
+print_screen.help = La touche Impr. écran ouvre Hexsnap.
+print_screen.keywords = impr écran touche capture hexsnap
+print_screen.step = Utiliser Impr. écran
+print_screen.held = Indisponible. Windows garde Impr. écran pour son Outil Capture.
+print_screen_windows.label = Option Impr. écran de Windows
+print_screen_windows.help = L'option de Windows garde la touche. Hexsnap ne la change jamais.
+print_screen_windows.keywords = impr écran windows outil capture accessibilité clavier option
+snip_opens.label = Capture ouvre
+snip_opens.help = Ce qu'ouvrent l'élément et l'action Capture de Démarrer.
+snip_opens.keywords = capture outil capture d'écran démarrer élément action hexsnap
+snip_opens.step = Capture ouvre
+save_captures.label = Enregistrer les captures
+save_captures.help = Enregistre chaque capture en PNG en plus de la copier.
+save_captures.keywords = enregistrer captures png fichier copier hexsnap
+save_captures.step = Enregistrer les captures
+save_folder.label = Dossier
+save_folder.help = Où les captures sont enregistrées.
+save_folder.now = Où les captures sont enregistrées : {folder}
+save_folder.refused = Inutilisable, les captures vont dans Captures d'écran : {folder}
+save_folder.keywords = dossier captures images enregistrer où hexsnap
+save_folder.step = Dossier des captures
+find_controls.label = Repérer les contrôles des applications
+find_controls.help = Nomme les boutons et champs ; peut ralentir les navigateurs.
+find_controls.keywords = repérer contrôles boutons panneaux ui automation chromium sélection hexsnap
+find_controls.step = Repérer les contrôles
+record_folder.label = Dossier des vidéos
+record_folder.help = Les enregistrements sont sauvegardés ici au format MP4.
+record_folder.now = Les enregistrements sont sauvegardés au format MP4 dans : {folder}
+record_folder.refused = Inutilisable, les enregistrements vont dans Vidéos : {folder}
+record_folder.keywords = dossier vidéos enregistrements mp4 hexsnap
+record_folder.step = Dossier des vidéos
+countdown.label = Compte à rebours
+countdown.help = Secondes avant le début. La barre le règle aussi.
+countdown.keywords = compte à rebours délai secondes enregistrer minuterie hexsnap
+countdown.step = Compte à rebours
+countdown.out_of_range = Des secondes entières, de 0 à 30.
+microphone.label = Microphone
+microphone.help = Active le microphone au début de chaque enregistrement.
+microphone.keywords = microphone micro voix son enregistrer audio hexsnap
+microphone.step = Microphone
+system_sound.label = Son du système
+system_sound.help = Active tout le son de ce PC au début de chaque enregistrement.
+system_sound.keywords = son système audio haut-parleurs enregistrer hexsnap
+system_sound.step = Son du système
+sound.later = Arrive avec une prochaine mise à jour.
+pointer.label = Inclure le pointeur
+pointer.help = Affiche le pointeur dans les vidéos. Pas dans les captures.
+pointer.keywords = pointeur curseur souris enregistrer hexsnap
+pointer.step = Inclure le pointeur
+
+[settings.choice]
+snip_opens.hexsnap = Hexsnap
+snip_opens.windows = Outil Capture d'écran
+countdown.off = Aucun
+countdown.s3 = 3 s
+countdown.s5 = 5 s
+countdown.s10 = 10 s
+countdown.other = Autre...
+countdown.own = {value} s
+
+[settings.button]
+change_folder = Modifier...
+
+[settings.step]
+save_folder = Dossier des captures : {folder}
+record_folder = Dossier des vidéos : {folder}
+countdown_remembered = Compte à rebours : {seconds} s
+
+[settings.screen_tools]
+folder_refused = Ce dossier est l'un de ceux où les programmes de Hexway gardent leurs fichiers : il n'a pas été utilisé.

@@ -1,6 +1,7 @@
 //! The side modules' own files as the settings window edits them, one side
-//! per file: Hexpick's `settings.ini` (the picker's rows, the favourites) and
-//! Hexspan's (the ruler's rows), each with its live store, a writer and a
+//! per file: Hexpick's `settings.ini` (the picker's rows, the favourites),
+//! Hexspan's (the ruler's rows) and Hexsnap's (the capture and recording
+//! rows), each with its live store, a writer and a
 //! history of steps of its own, and Hexpick's pick history, which the colour
 //! history window lists and clears. Hexway's own `settings.ini` and its
 //! history are never touched from here, and no key of a side file enters
@@ -18,6 +19,7 @@ mod side_commit;
 #[cfg(test)]
 mod side_commit_tests;
 mod sides;
+mod snap_settings;
 mod walk;
 
 pub(in crate::app::state) use holders::file_of;
@@ -33,7 +35,7 @@ use crate::app::hexpick_writer::HexpickWriter;
 use crate::app::request_worker::{OutcomeQueue, outcome_queue};
 use crate::app::settings_writer::WriterCommand;
 use crate::config::{
-    HexColour, HexpickSave, HexpickSession, HexpickSettings, History, Palette, PickHistory, RulerCopy, SaveSnapshot,
+    HexColour, HexpickSave, HexpickSession, HexpickSettings, HexsnapSettings, History, Palette, PickHistory, RulerCopy, SaveSnapshot,
     SettingsPaths, SideFile, hexpick_history_path, load_history, load_side_settings,
 };
 use crate::ui::copy::Phrase;
@@ -121,6 +123,12 @@ impl HexpickSide {
     /// Every setting of the file, the defaults before it is read.
     pub(in crate::app::state) fn settings(&self) -> HexpickSettings {
         self.session.as_ref().map(|session| *session.settings()).unwrap_or_default()
+    }
+
+    /// Hexsnap's settings; the defaults before they are read, and for any
+    /// other file.
+    pub(in crate::app::state) fn snap_settings(&self) -> HexsnapSettings {
+        self.session.as_ref().map(|session| session.snap_settings().clone()).unwrap_or_default()
     }
 
     /// The favourites' palettes, in order.

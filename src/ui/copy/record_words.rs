@@ -12,6 +12,10 @@ use crate::locale::{TemplateKey, TextKey};
 pub const RECORD_RECORD: TextKey = TextKey::new("hexsnap.record.record");
 pub const RECORD_COUNTDOWN: TemplateKey<1> = TemplateKey::new("hexsnap.record.countdown", ["value"]);
 pub const RECORD_COUNTDOWN_OFF: TextKey = TextKey::new("hexsnap.record.countdown_off");
+/// The countdown menu's last entry, and that entry while a value is typed in
+/// it. `{value}`: what is typed.
+pub const RECORD_COUNTDOWN_OTHER: TextKey = TextKey::new("hexsnap.record.countdown_other");
+pub const RECORD_COUNTDOWN_EDIT: TemplateKey<1> = TemplateKey::new("hexsnap.record.countdown_edit", ["value"]);
 pub const RECORD_MICROPHONE: TextKey = TextKey::new("hexsnap.record.microphone");
 pub const RECORD_SYSTEM_SOUND: TextKey = TextKey::new("hexsnap.record.system_sound");
 pub const RECORD_TRACK_ON: TextKey = TextKey::new("hexsnap.record.track_on");
@@ -35,6 +39,7 @@ pub const RECORD_MEGABYTES: TemplateKey<1> = TemplateKey::new("hexsnap.record.me
 pub const RECORD_GIGABYTES: TemplateKey<1> = TemplateKey::new("hexsnap.record.gigabytes", ["value"]);
 pub const RECORD_SAVED: TextKey = TextKey::new("hexsnap.record.saved");
 pub const RECORD_LENGTH_SIZE: TemplateKey<2> = TemplateKey::new("hexsnap.record.length_size", ["length", "size"]);
+pub const RECORD_WITHOUT_SOUND: TemplateKey<1> = TemplateKey::new("hexsnap.record.without_sound", ["detail"]);
 pub const RECORD_COPY_FILE: TextKey = TextKey::new("hexsnap.record.copy_file");
 pub const RECORD_NOT_SAVED: TextKey = TextKey::new("hexsnap.record.not_saved");
 pub const RECORD_KEPT_AS: TemplateKey<1> = TemplateKey::new("hexsnap.record.kept_as", ["file"]);

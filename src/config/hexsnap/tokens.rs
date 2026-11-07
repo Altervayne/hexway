@@ -60,7 +60,6 @@ fn token_of<Value: PartialEq>(tokens: &[(Value, &'static str)], value: &Value) -
 }
 
 impl SnipOpens {
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing writes the key from the app yet"))]
     pub fn token(self) -> &'static str {
         token_of(&SNIP_OPENS, &self)
     }

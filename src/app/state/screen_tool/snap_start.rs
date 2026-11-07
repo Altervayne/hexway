@@ -1,11 +1,12 @@
 //! How Hexsnap opens and what a capture does, as its two files say: the
 //! hotkey, whether a capture is also saved and where, whether smart
 //! selection finds controls inside apps, and how a recording starts and
-//! where it goes, from its `settings.ini`; the kind,
-//! mode and loupe used last, from its `state.ini`. Both are read, never
-//! written, at startup and at each capture, so a hand edit is taken in; the
-//! state is written by the snap output worker when a session leaves it
-//! changed.
+//! where it goes, from its `settings.ini`, held by the settings app's side
+//! of that file; the kind, mode and loupe used last, from its `state.ini`.
+//! The settings follow the side's store, which is read from disk again at
+//! each capture so a hand edit is taken in, and which the settings window
+//! writes; the state is read at the same times and written by the snap
+//! output worker when a session leaves it changed.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -13,7 +14,7 @@ use std::path::PathBuf;
 // -- Crate Imports --
 use crate::config::{
     CaptureKind, CaptureMode, HexsnapSettings, HotkeyChord, HotkeySetting, SnapState, StateChange, configured_folder,
-    configured_record_folder, hexsnap_settings_paths, hexsnap_state_path, load_snap_state, read_hexsnap_settings,
+    configured_record_folder, hexsnap_state_path, load_snap_state,
 };
 use crate::screen_tools::{SnapKind, SnapMode, Tracks};
 
@@ -102,12 +103,11 @@ pub(super) fn with_state_kept(mut read: SnapStart, current: &SnapStart, writes: 
     read
 }
 
-/// Read Hexsnap's two files now, writing nothing; `say_faults` says each
-/// value of its settings that does not read.
-pub(super) fn read_snap_start(say_faults: bool) -> SnapStart {
-    let settings = read_hexsnap_settings(hexsnap_settings_paths().as_ref(), say_faults);
+/// How Hexsnap opens as `settings`, which the side file's store holds, and
+/// its `state.ini`, read now and never written, say.
+pub(super) fn read_snap_start(settings: &HexsnapSettings) -> SnapStart {
     let state = load_snap_state(hexsnap_state_path().as_deref());
-    SnapStart::from_files(&settings, state)
+    SnapStart::from_files(settings, state)
 }
 
 fn snap_kind(kind: CaptureKind) -> SnapKind {

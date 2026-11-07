@@ -14,9 +14,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::{RecordingCause, RecordingOutcome, RecordingRequest, StopReason};
+use super::{RecordedFile, RecordingCause, RecordingOutcome, RecordingRequest, StopReason};
 use crate::platform::ScreenRectangle;
-use crate::screen_tools::{FlowEvent, FlowStep, RecordFlow, RecordStage};
+use crate::screen_tools::{FlowEvent, FlowStep, RecordFlow, RecordStage, Track};
 use crate::ui::{RecordEnd, SavedAfter};
 
 /// How long a started recorder has to bring its first frame.
@@ -33,6 +33,8 @@ pub(in crate::app::state::screen_tool) trait Recorder {
     /// Stop and remove the file.
     fn discard(&mut self);
     fn pause(&mut self, paused: bool);
+    /// Write the system's sound as silence, or as it plays again.
+    fn mute_sound(&mut self, muted: bool);
     /// The file's size as last read.
     fn bytes(&self) -> u64;
     /// The outcomes reported since the last look.
@@ -103,6 +105,10 @@ impl<Hands: Recorder> RecordingRun<Hands> {
     pub(super) fn on(&mut self, event: FlowEvent, now: Instant) -> RunNews {
         match self.flow.on(event) {
             FlowStep::Nothing => RunNews::default(),
+            FlowStep::Muted(Track::SystemSound, muted) => {
+                self.recorder.mute_sound(muted);
+                RunNews::draw()
+            }
             FlowStep::Redraw | FlowStep::Count { .. } | FlowStep::Muted(..) => RunNews::draw(),
             FlowStep::StartRecorder => RunNews { draw: true, start: true, ..RunNews::default() },
             FlowStep::Cancelled { screens } => RunNews::over(screens.then_some(RecordEnd::CancelledScreens), None),
@@ -169,9 +175,12 @@ impl<Hands: Recorder> RecordingRun<Hands> {
     pub(super) fn drain(&mut self, now: Instant) -> RunNews {
         let mut news = RunNews::default();
         for outcome in self.recorder.answered() {
-            if let RecordingOutcome::Started { software } = outcome {
+            if let RecordingOutcome::Started { software, sound } = outcome {
                 if software {
                     eprintln!("hexway: no hardware video encoder was found; the recording is capped at 1080p");
+                }
+                if !sound {
+                    self.flow.lose_track(Track::SystemSound);
                 }
                 news.draw |= self.flow.on(FlowEvent::FirstFrame(now)) != FlowStep::Nothing;
                 continue;
@@ -247,17 +256,20 @@ impl<Hands: Recorder> Finishing<Hands> {
 
 /// What the chip says for a last outcome, and the file it is about.
 pub(super) fn ending_of(outcome: RecordingOutcome) -> (RecordEnd, Option<PathBuf>) {
-    let saved = |length, bytes, after| RecordEnd::Saved { length, bytes, after };
+    let saved = |file: RecordedFile, after| {
+        let RecordedFile { path, length, bytes, sound_lost } = file;
+        (RecordEnd::Saved { length, bytes, after, sound_lost }, Some(path))
+    };
     let name = |partial: &PathBuf| partial.file_name().map(|name| name.to_string_lossy().into_owned());
     match outcome {
-        RecordingOutcome::Finished(file) => (saved(file.length, file.bytes, SavedAfter::Asked), Some(file.path)),
+        RecordingOutcome::Finished(file) => saved(file, SavedAfter::Asked),
         RecordingOutcome::Stopped { reason, file } => {
             let after = match reason {
                 StopReason::LowSpace => SavedAfter::LowSpace,
                 StopReason::ScreenChanged | StopReason::ScreenGone => SavedAfter::ScreensChanged,
                 StopReason::Fault(_) => SavedAfter::Fault,
             };
-            (saved(file.length, file.bytes, after), Some(file.path))
+            saved(file, after)
         }
         RecordingOutcome::Discarded => (RecordEnd::Discarded, None),
         RecordingOutcome::Failed { cause: RecordingCause::NotRemoved(_), kept: Some(partial) } => {

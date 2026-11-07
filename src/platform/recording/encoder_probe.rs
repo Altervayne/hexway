@@ -11,7 +11,7 @@ use windows::Win32::Media::MediaFoundation::{
 use windows::Win32::System::Com::CoTaskMemFree;
 
 // -- Crate Imports --
-use super::video_writer::MediaFoundation;
+use super::media_foundation::MediaFoundation;
 use super::{RecordingFailure, RecordingStep, failed_at};
 
 /// The H.264 encoders found.

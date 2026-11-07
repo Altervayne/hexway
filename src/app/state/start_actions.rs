@@ -14,7 +14,7 @@ use std::rc::Rc;
 use super::AppState;
 use crate::config::{SettingKey, resolve_start_layout};
 use crate::locale::Catalog;
-use crate::platform::{WindowsZones, regional_format};
+use crate::platform::{WindowsZones, enumerate_monitors, regional_format};
 use crate::ui::copy::{
     BRING_BACK_TASKBAR_ACTION, FOCUS_END_ACTION, FOCUS_START_ACTION, QUICK_ACTIONS, QUIET_TURN_OFF_ACTION,
     QUIET_TURN_ON_ACTION, REPLACE_TASKBAR_ACTION, found_by_words,
@@ -66,6 +66,9 @@ pub(super) struct StartOffers {
     pub(super) focus_on: bool,
     /// Each tray icon's id and its tooltip's first line.
     pub(super) tray_icons: Vec<(u64, String)>,
+    /// How many screens are connected: capturing all of them together is
+    /// offered with two or more.
+    pub(super) screens: usize,
 }
 
 impl AppState {
@@ -78,6 +81,7 @@ impl AppState {
             quiet_on,
             focus_on,
             tray_icons: self.tray_icon_names(),
+            screens: enumerate_monitors().map_or(1, |monitors| monitors.len()),
         }
     }
 }
@@ -94,6 +98,7 @@ pub(super) fn build_start_actions(catalog: &Catalog, offers: &StartOffers) -> Ve
     let mut actions: Vec<StartActionEntry> = QUICK_ACTIONS
         .iter()
         .filter(|copy| offers.tray_held || copy.action != QuickAction::TrayIcons)
+        .filter(|copy| offers.screens > 1 || copy.action != QuickAction::SnipAllScreens)
         .map(|copy| StartActionEntry {
             label: catalog.text(copy.name).to_owned(),
             action: copy.action,

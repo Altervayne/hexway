@@ -26,6 +26,8 @@ pub(super) struct WriterFormat {
     pub(super) frame_rate: u32,
     /// Ask the sink writer for a hardware encoder.
     pub(super) hardware: bool,
+    /// Give the file a sound stream beside the video.
+    pub(super) sound: bool,
 }
 
 /// Two 32-bit values packed as Media Foundation stores sizes and ratios.

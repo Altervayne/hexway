@@ -160,11 +160,14 @@ pub(in crate::ui) fn option_names(
         .then(|| general_value(model, id, catalog))
         .flatten()
         .map(|value| catalog.fill(copy::GENERAL_VALUE, [&value]));
+    // The countdown's last choice names the value of the person's own.
+    let own = (id == RowId::Countdown).then(|| super::snap_rows::own_countdown_name(model, catalog)).flatten();
     labels
         .iter()
         .enumerate()
         .map(|(index, label)| match (index, &general) {
             (0, Some(general)) => general.clone(),
+            _ if index + 1 == labels.len() && own.is_some() => own.clone().unwrap_or_default(),
             _ => catalog.text(*label).to_owned(),
         })
         .collect()

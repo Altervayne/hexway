@@ -63,6 +63,7 @@ pub(in crate::ui) fn line_of(model: &SettingsModel, id: RowId) -> Option<(usize,
         RowId::TrayHotkey => HotkeyTarget::Tray,
         RowId::MeasureHotkey => HotkeyTarget::Measure,
         RowId::PickHotkey => HotkeyTarget::Pick,
+        RowId::SnapHotkey => HotkeyTarget::Snap,
         RowId::HiveHotkey(index) => HotkeyTarget::Hive(model.hive_hotkeys.get(index)?.id.clone()),
         _ => return None,
     };
@@ -75,9 +76,9 @@ pub(super) fn spec_for(model: &SettingsModel, index: usize) -> RowSpec {
     if let Some(spec) = spec_of(id) {
         return spec;
     }
-    // Hexsnap's chord is kept in its own file, which this window does not
-    // write: it is listed, not recorded.
-    let editable = model.shortcuts.lines.get(index).and_then(ShortcutLine::target).is_some_and(|target| *target != HotkeyTarget::Snap);
+    // A line with a hotkey is recorded here, Hexsnap's included; the others
+    // are listed.
+    let editable = model.shortcuts.lines.get(index).and_then(ShortcutLine::target).is_some();
     let control = if editable { Control::Hotkey } else { Control::Keys };
     RowSpec { keywords: copy::SHORTCUT_ROW_KEYWORDS, ..row(id, copy::SHORTCUT_LIST, None, control) }
 }

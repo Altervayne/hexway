@@ -14,17 +14,19 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::channel;
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::fake_engine::FakeEngine;
+use super::fake_engine::{FakeEngine, SoundNotes};
 use super::record_run::{RecordingHost, run_recording};
+use super::record_sound::SoundFeed;
 use super::{RecordTo, RecordingControls, RecordingOutcome, RecordingRequest};
 use crate::platform::{
     ClockWake, EncoderProbe, RecordingFailure, RecordingSetup, RecordingStep, RecordingStop, ScreenRectangle,
 };
-use crate::screen_tools::VirtualRect;
+use crate::screen_tools::{SoundPacket, VirtualRect};
 
 pub(super) const STEM: &str = "Screen Recording 2026-11-04 145203";
 pub(super) const GIGABYTE: u64 = 1 << 30;
@@ -113,6 +115,16 @@ pub(super) struct FakeHost {
     holder: Rc<RefCell<Option<File>>>,
     pub(super) opened: Vec<RecordingSetup>,
     pub(super) lowered: bool,
+    /// The packets its sound capture sends at once, and how often one was
+    /// started.
+    pub(super) sound: Vec<SoundPacket>,
+    pub(super) sound_starts: u32,
+    pub(super) sounds: SoundNotes,
+    /// The file refuses a sound stream; the capture never opens; a feed the
+    /// test made itself.
+    pub(super) stream_refused: bool,
+    pub(super) capture_shut: bool,
+    pub(super) feed: Option<SoundFeed>,
 }
 
 impl FakeHost {
@@ -128,6 +140,12 @@ impl FakeHost {
             holder: Rc::default(),
             opened: Vec::new(),
             lowered: false,
+            sound: Vec::new(),
+            sound_starts: 0,
+            sounds: Rc::default(),
+            stream_refused: false,
+            capture_shut: false,
+            feed: None,
         }
     }
 }
@@ -179,7 +197,16 @@ impl RecordingHost for FakeHost {
             slow: 0,
             fail_next_write: None,
             finish_fails: self.stage.finish_fails,
+            sound: (setup.sound && !self.stream_refused).then(|| Rc::clone(&self.sounds)),
         })
+    }
+
+    fn start_sound(&mut self) -> SoundFeed {
+        self.sound_starts += 1;
+        let (sender, packets) = channel();
+        self.sound.drain(..).for_each(|packet| sender.send(packet).expect("the feed is open"));
+        let opened = Arc::new(AtomicBool::new(!self.capture_shut));
+        self.feed.take().unwrap_or(SoundFeed { packets, worker: None, opened })
     }
 
     fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {
@@ -237,6 +264,7 @@ pub(super) fn request(folder: &Path) -> RecordingRequest {
         area: VirtualRect { left: 0, top: 0, right: 1920, bottom: 1080 },
         border: 3,
         pointer: true,
+        system_sound: false,
         save_to: RecordTo::Chosen(folder.to_path_buf()),
         stem: STEM.to_owned(),
     }

@@ -9,10 +9,11 @@
 use super::band_model::{BandLine, BandOffer};
 use super::copy;
 use crate::config::{
-    BarKeys, BarProfile, DockEdge, EffectiveBar, EffectiveSettings, HexColour, HexpickSettings, HotkeySetting,
+    BarKeys, BarProfile, DockEdge, EffectiveBar, EffectiveSettings, HexColour, HexpickSettings, HexsnapSettings, HotkeySetting,
     ScreenBox, SettingKey,
 };
 use crate::locale::TextKey;
+use crate::screen_tools::Tracks;
 use crate::ui::copy::Phrase;
 
 /// A hive's hotkey.
@@ -110,12 +111,38 @@ pub struct RememberedScreen {
 
 /// What Hexpick's files hold, for the Screen tools page and the colour
 /// history window: its settings, the colours picked (newest first) and the
-/// colours starred (in order).
+/// colours starred (in order); and what Hexsnap's file holds for the same
+/// page.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ScreenToolsFacts {
     pub settings: HexpickSettings,
     pub history: Vec<HexColour>,
     pub favourites: Vec<HexColour>,
+    pub snap: SnapFacts,
+}
+
+/// What Hexsnap's settings and Windows say, for Hexsnap's rows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SnapFacts {
+    pub settings: HexsnapSettings,
+    /// Windows' own option gives the Print Screen key to its Snipping Tool,
+    /// so Hexsnap's switch cannot take it.
+    pub windows_holds_print_screen: bool,
+    /// Where captures go now: the chosen folder as written, else the
+    /// Screenshots folder; empty when neither is known.
+    pub save_folder: String,
+    /// The same for recordings.
+    pub record_folder: String,
+    /// The folder written in the file is one Hexsnap cannot use, so captures
+    /// (or recordings) go to the default folder; the text above is what is
+    /// written.
+    pub save_folder_refused: bool,
+    pub record_folder_refused: bool,
+    /// The sound tracks recordings can carry: each one's row is live.
+    pub sound: Tracks,
+    /// The countdown's own field is open, asked for by its last choice; the
+    /// window sets it, the application never does.
+    pub countdown_field: bool,
 }
 
 /// The settings window's model.

@@ -22,6 +22,8 @@ pub(crate) use pick::pick_tool::{PickAction, PickTool};
 pub(crate) use pick::zoom::{Loupe, Zoom};
 pub(crate) use session::frame_set::{Frame, FrameSet, Pixel, VirtualPoint, VirtualRect};
 pub(crate) use session::session_state::{CloseReason, Intent, Phase, SessionInput, SessionState, drag_threshold};
+pub(crate) use snap::audio_fill::{AudioFill, SOUND_CHANNELS, SoundPacket};
+pub(crate) use snap::sound_time::{FrameLag, clock_units, packet_start};
 pub(crate) use snap::box_index::BoxIndex;
 pub(crate) use snap::crop::{crop, fit_within, stitch};
 pub(crate) use snap::file_name::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_sweepable, numbered_name};

@@ -1,9 +1,9 @@
-//! The side files as the settings window holds them: Hexpick's and
-//! Hexspan's, each one side, read once as the app starts, after the ruler's
-//! one-time copy, which runs here and nowhere else at startup; and the
-//! settings the screen tools read, the picker's from Hexpick's file and the
-//! ruler's from Hexspan's. A side module's file joins as one more entry of
-//! `SIDES`.
+//! The side files as the settings window holds them: Hexpick's, Hexspan's
+//! and Hexsnap's, each one side, read once as the app starts, after the
+//! ruler's one-time copy, which runs here and nowhere else at startup; and the
+//! settings the screen tools read, the picker's from Hexpick's file, the
+//! ruler's from Hexspan's and the capture's from Hexsnap's. A side module's
+//! file joins as one more entry of `SIDES`.
 
 // -- Std Imports --
 use std::time::SystemTime;
@@ -12,12 +12,15 @@ use std::time::SystemTime;
 use super::{HexpickSide, SettingsFile};
 use crate::app::state::AppState;
 use crate::app::state::settings_window::SettingsApp;
-use crate::config::{HexpickSettings, RulerCopy, SIDE_FILES, SettingsPaths, SideFile, copy_ruler_once, side_settings_paths};
+use crate::config::{
+    HexpickSettings, HexsnapSettings, RulerCopy, SIDE_FILES, SettingsPaths, SideFile, copy_ruler_once, side_settings_paths,
+};
 use crate::locale::TextKey;
 use crate::ui::settings_copy as copy;
 
 /// Every side file the settings window edits, in the order of `SIDE_FILES`.
-pub(in crate::app::state) const SIDES: [SettingsFile; 2] = [SettingsFile::Hexpick, SettingsFile::Hexspan];
+pub(in crate::app::state) const SIDES: [SettingsFile; 3] =
+    [SettingsFile::Hexpick, SettingsFile::Hexspan, SettingsFile::Hexsnap];
 
 /// The settings window's name for the side `file`.
 pub(in crate::app::state) fn settings_file_of(file: SideFile) -> SettingsFile {
@@ -29,6 +32,7 @@ pub(in crate::app::state) fn settings_file_of(file: SideFile) -> SettingsFile {
 pub(in crate::app::state) fn not_saved_words(file: SettingsFile) -> TextKey {
     match file {
         SettingsFile::Hexspan => copy::HEXSPAN_NOT_SAVED,
+        SettingsFile::Hexsnap => copy::HEXSNAP_NOT_SAVED,
         SettingsFile::Hexway | SettingsFile::Hexpick => copy::SCREEN_TOOLS_NOT_SAVED,
     }
 }
@@ -38,6 +42,7 @@ pub(in crate::app::state) fn not_saved_words(file: SettingsFile) -> TextKey {
 pub(in crate::app::state) fn in_use_words(file: SettingsFile) -> TextKey {
     match file {
         SettingsFile::Hexspan => copy::HEXSPAN_IN_USE,
+        SettingsFile::Hexsnap => copy::HEXSNAP_IN_USE,
         SettingsFile::Hexway | SettingsFile::Hexpick => copy::SCREEN_TOOLS_IN_USE,
     }
 }
@@ -47,6 +52,7 @@ pub(in crate::app::state) fn in_use_words(file: SettingsFile) -> TextKey {
 pub(in crate::app::state) fn unreadable_words(file: SettingsFile) -> TextKey {
     match file {
         SettingsFile::Hexspan => copy::HEXSPAN_UNREADABLE,
+        SettingsFile::Hexsnap => copy::HEXSNAP_UNREADABLE,
         SettingsFile::Hexway | SettingsFile::Hexpick => copy::SCREEN_TOOLS_UNREADABLE,
     }
 }
@@ -58,6 +64,7 @@ impl SettingsApp {
             SettingsFile::Hexway => None,
             SettingsFile::Hexpick => Some(&self.hexpick),
             SettingsFile::Hexspan => Some(&self.hexspan),
+            SettingsFile::Hexsnap => Some(&self.hexsnap),
         }
     }
 
@@ -66,16 +73,18 @@ impl SettingsApp {
             SettingsFile::Hexway => None,
             SettingsFile::Hexpick => Some(&mut self.hexpick),
             SettingsFile::Hexspan => Some(&mut self.hexspan),
+            SettingsFile::Hexsnap => Some(&mut self.hexsnap),
         }
     }
 
-    /// Read the side files at `paths`, Hexpick's then Hexspan's, once: the
-    /// ruler's keys are first copied into Hexspan's file when it has none
-    /// yet, and a copy that fails is owed until it lands.
-    pub(in crate::app::state) fn load_sides(&mut self, [hexpick, hexspan]: [Option<SettingsPaths>; 2]) {
+    /// Read the side files at `paths`, Hexpick's, Hexspan's then Hexsnap's,
+    /// once: the ruler's keys are first copied into Hexspan's file when it has
+    /// none yet, and a copy that fails is owed until it lands.
+    pub(in crate::app::state) fn load_sides(&mut self, [hexpick, hexspan, hexsnap]: [Option<SettingsPaths>; 3]) {
         let copied = copy_ruler_once((hexpick.as_ref(), hexspan.as_ref()), SystemTime::now());
         self.hexpick.load_from(hexpick);
         self.hexspan.load_from(hexspan);
+        self.hexsnap.load_from(hexsnap);
         let failed = matches!(copied, RulerCopy::Unreadable(_) | RulerCopy::NotSaved(_));
         self.hexspan.copy_owed = failed.then_some(copied);
     }
@@ -87,6 +96,11 @@ impl SettingsApp {
         let ruler = self.hexspan.settings().ruler;
         HexpickSettings { picker, ruler }
     }
+
+    /// Hexsnap's settings as its store holds them now.
+    pub(in crate::app::state) fn hexsnap_settings(&self) -> HexsnapSettings {
+        self.hexsnap.snap_settings()
+    }
 }
 
 impl AppState {
@@ -94,13 +108,20 @@ impl AppState {
     /// they say, before any hotkey registers.
     pub(in crate::app::state) fn load_hexpick_session(&mut self) {
         self.settings_app.load_sides(SIDE_FILES.map(side_settings_paths));
-        let settings = self.hexpick_settings();
-        self.screen_tool.take_starts(settings);
+        let (settings, snap) = (self.hexpick_settings(), self.settings_app.hexsnap_settings());
+        self.screen_tool.take_starts(settings, &snap);
     }
 
     /// The screen tools' settings as the stores hold them now.
     pub(in crate::app::state) fn hexpick_settings(&self) -> HexpickSettings {
         self.settings_app.hexpick_settings()
+    }
+
+    /// Hexsnap's file read again, so a hand edit made since is taken in, and
+    /// its settings as the store holds them now.
+    pub(in crate::app::state) fn live_hexsnap_settings(&mut self) -> HexsnapSettings {
+        self.refresh_side_from_disk(SettingsFile::Hexsnap);
+        self.settings_app.hexsnap_settings()
     }
 }
 
@@ -112,7 +133,7 @@ impl AppState {
 mod tests {
     use super::{SIDES, in_use_words, not_saved_words, settings_file_of, unreadable_words};
     use crate::app::state::hexpick_files::SettingsFile;
-    use crate::config::{HEXPICK_FILE, HEXSPAN_FILE, SIDE_FILES};
+    use crate::config::{HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES};
     use crate::locale::Catalog;
 
     #[test]
@@ -120,17 +141,23 @@ mod tests {
         assert_eq!(SIDES.len(), SIDE_FILES.len(), "one side per file");
         assert_eq!(settings_file_of(HEXPICK_FILE), SettingsFile::Hexpick);
         assert_eq!(settings_file_of(HEXSPAN_FILE), SettingsFile::Hexspan);
+        assert_eq!(settings_file_of(HEXSNAP_FILE), SettingsFile::Hexsnap);
     }
 
     #[test]
     fn a_side_file_that_fails_is_named_on_the_status_line() {
         let english = Catalog::english();
-        for (file, program, other) in [(SettingsFile::Hexpick, "Hexpick", "Hexspan"), (SettingsFile::Hexspan, "Hexspan", "Hexpick")] {
+        let programs = [
+            (SettingsFile::Hexpick, "Hexpick", ["Hexspan", "Hexsnap"]),
+            (SettingsFile::Hexspan, "Hexspan", ["Hexpick", "Hexsnap"]),
+            (SettingsFile::Hexsnap, "Hexsnap", ["Hexpick", "Hexspan"]),
+        ];
+        for (file, program, others) in programs {
             for words in [english.text(not_saved_words(file)), english.text(unreadable_words(file))] {
-                assert!(words.starts_with(&format!("{program}'s settings")) && !words.contains(other), "{words}");
+                assert!(words.starts_with(&format!("{program}'s settings")) && others.iter().all(|other| !words.contains(other)), "{words}");
             }
             let in_use = english.text(in_use_words(file));
-            assert!(in_use.contains(&format!("{program}'s settings")) && !in_use.contains(other), "{in_use}");
+            assert!(in_use.contains(&format!("{program}'s settings")) && others.iter().all(|other| !in_use.contains(other)), "{in_use}");
         }
     }
 }

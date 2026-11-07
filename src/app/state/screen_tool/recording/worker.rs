@@ -14,26 +14,20 @@
 //! (`session_stop`).
 
 // -- Std Imports --
-use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel};
 use std::sync::{Arc, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 // -- Crate Imports --
-use super::record_run::{RecordingEngine, RecordingHost, run_recording};
+use super::platform_host::PlatformHost;
+use super::record_run::{RecordingHost, run_recording};
 use super::session_stop::{DoneLatch, SessionStop};
-use super::{RecordTo, RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest};
+use super::{RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest};
 use crate::app::request_worker::{OutcomeQueue, STOP_DEADLINE, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
-#[cfg(not(test))]
-use crate::platform::default_recordings_folder;
-use crate::platform::{
-    ClockWake, ComApartment, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop,
-    ScreenRecorder, ScreenRectangle, SystemEvent, WorkerPoster, free_space, lower_thread_priority,
-    probe_video_encoders, screen_present,
-};
+use crate::platform::{ComApartment, RecordingFailure, RecordingStop, SystemEvent, WorkerPoster};
 
 const WORKER_NAME: &str = "record";
 
@@ -132,6 +126,11 @@ impl RecordingWorker {
         self.controls.pause.store(paused, Ordering::SeqCst);
     }
 
+    /// Write the system's sound as silence, or as it plays again.
+    pub(super) fn set_sound_muted(&self, muted: bool) {
+        self.controls.mute_sound.store(muted, Ordering::SeqCst);
+    }
+
     /// The partial file's size as last read.
     pub(super) fn bytes(&self) -> u64 {
         self.controls.bytes.load(Ordering::Relaxed)
@@ -190,94 +189,17 @@ impl Drop for RecordingWorker {
     }
 }
 
-// #################
-// # Platform host #
-// #################
-
-/// The real recording thread: its frame clock, the stop, and the platform's
-/// recorder. Made on the thread and never leaves it.
-pub(super) struct PlatformHost {
-    clock: FrameClock,
-    stop: RecordingStop,
-    started: Instant,
-}
-
-impl PlatformHost {
-    pub(super) fn new(stop: RecordingStop) -> Result<PlatformHost, RecordingFailure> {
-        Ok(PlatformHost { clock: FrameClock::new()?, stop, started: Instant::now() })
-    }
-}
-
-impl RecordingHost for PlatformHost {
-    type Engine = ScreenRecorder;
-
-    fn folder(&mut self, place: &RecordTo) -> Option<PathBuf> {
-        match place {
-            #[cfg(not(test))]
-            RecordTo::Recordings(name) => default_recordings_folder(name),
-            // A test never makes a folder in the real Videos folder.
-            #[cfg(test)]
-            RecordTo::Recordings(_) => None,
-            RecordTo::Chosen(folder) => Some(folder.clone()),
-        }
-    }
-
-    fn free_space(&mut self, folder: &Path) -> Option<u64> {
-        free_space(folder)
-    }
-
-    fn screen_present(&mut self, screen: ScreenRectangle) -> bool {
-        screen_present(screen)
-    }
-
-    fn probe(&mut self) -> Result<EncoderProbe, RecordingFailure> {
-        probe_video_encoders()
-    }
-
-    fn lower_priority(&mut self) {
-        lower_thread_priority();
-    }
-
-    fn open(&mut self, setup: &RecordingSetup) -> Result<ScreenRecorder, RecordingFailure> {
-        ScreenRecorder::open(setup)
-    }
-
-    fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {
-        self.clock.wait_until(self.started + due, &self.stop)
-    }
-
-    fn now(&self) -> Duration {
-        self.started.elapsed()
-    }
-}
-
-impl RecordingEngine for ScreenRecorder {
-    fn take_newest_frame(&mut self) -> Result<FrameNews, RecordingFailure> {
-        ScreenRecorder::take_newest_frame(self)
-    }
-
-    fn hold_frame(&mut self, time: i64) -> Result<(), RecordingFailure> {
-        ScreenRecorder::hold_frame(self, time)
-    }
-
-    fn write_held(&mut self, length: i64) -> Result<(), RecordingFailure> {
-        ScreenRecorder::write_held(self, length)
-    }
-
-    fn finish(self) -> Result<(), RecordingFailure> {
-        ScreenRecorder::finish(self)
-    }
-}
-
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
+    use super::super::platform_host::PlatformHost;
     use super::super::record_run::RecordingHost;
+    use super::super::record_sound::SoundFeed;
     use super::super::{RecordTo, RecordingOutcome, RecordingRequest};
-    use super::{PlatformHost, RecordingWorker};
+    use super::RecordingWorker;
     use crate::platform::{
         ClockWake, EncoderProbe, RecordingFailure, RecordingSetup, RecordingStop, ScreenRecorder, ScreenRectangle,
         enumerate_monitors,
@@ -319,6 +241,10 @@ mod tests {
             self.0.open(&half)
         }
 
+        fn start_sound(&mut self) -> SoundFeed {
+            self.0.start_sound()
+        }
+
         fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {
             self.0.wait_until(due)
         }
@@ -328,12 +254,14 @@ mod tests {
         }
     }
 
-    /// Record the whole primary screen for 2 seconds on the host `make_host`
-    /// makes, into `target\recording-test`, and check the finished file.
+    /// Record the whole primary screen for `seconds`, with the system's
+    /// sound when `system_sound`, on the host `make_host` makes, into
+    /// `target\recording-test`; check the finished file and give its bytes.
     fn record_primary_screen<Host: RecordingHost>(
         word: &str,
+        (seconds, system_sound): (u64, bool),
         make_host: impl FnOnce(RecordingStop) -> Result<Host, RecordingFailure> + Send + 'static,
-    ) {
+    ) -> Vec<u8> {
         let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("recording-test");
         std::fs::create_dir_all(&folder).expect("a folder under target");
         let monitors = enumerate_monitors().expect("the screens");
@@ -345,21 +273,24 @@ mod tests {
             area,
             border: 0,
             pointer: true,
+            system_sound,
             save_to: RecordTo::Chosen(folder.clone()),
             stem: stem.clone(),
         };
         let mut worker = RecordingWorker::spawn_with(request, || {}, make_host).expect("the worker starts");
-        std::thread::sleep(Duration::from_secs(2));
+        std::thread::sleep(Duration::from_secs(seconds));
         worker.signal_stop();
         worker.finish_by(Instant::now() + Duration::from_secs(10));
         let outcomes = worker.answered();
         assert!(matches!(outcomes.first(), Some(RecordingOutcome::Started { .. })), "{outcomes:?}");
         let Some(RecordingOutcome::Finished(file)) = outcomes.last() else { panic!("not finished: {outcomes:?}") };
+        println!("recorded {} ({:.2} s of video)", file.path.display(), file.length.as_secs_f64());
         assert_eq!(file.path, folder.join(format!("{stem}.mp4")));
-        assert!(file.length >= Duration::from_secs(1), "{:?}", file.length);
+        assert!(file.length >= Duration::from_secs(seconds / 2), "{:?}", file.length);
         let bytes = std::fs::read(&file.path).expect("the finished file");
         assert_eq!(&bytes[4..8], b"ftyp", "an MP4 opens with its ftyp box");
         assert!(!folder.join(format!("{stem}.hexsnap-recording")).exists(), "no partial is left");
+        bytes
     }
 
     #[test]
@@ -373,12 +304,26 @@ mod tests {
     #[test]
     #[ignore = "records the primary screen for 2 s into target/; run by hand"]
     fn the_real_engine_records_the_primary_screen_into_a_finished_mp4() {
-        record_primary_screen("Engine test", PlatformHost::new);
+        record_primary_screen("Engine test", (2, false), PlatformHost::new);
     }
 
     #[test]
     #[ignore = "records the primary screen for 2 s at half size into target/; run by hand"]
     fn the_real_engine_scales_the_area_down_to_a_smaller_encoded_size() {
-        record_primary_screen("Engine half-size test", |stop| PlatformHost::new(stop).map(HalfSize));
+        record_primary_screen("Engine half-size test", (2, false), |stop| PlatformHost::new(stop).map(HalfSize));
+    }
+
+    /// The primary screen and the system's sound for 10 s. Play something
+    /// with a beat, or a video with speech, while it runs; then play the file
+    /// and check the sound is there and in step with the picture.
+    ///
+    /// ```text
+    /// $l='F:\Dev\hexway\target\test-run.lock'; $mine=$false; while(-not $mine){ try { New-Item -ItemType File $l -ErrorAction Stop | Out-Null; $mine=$true } catch { Start-Sleep 30 } }; try { cargo test --release the_real_engine_records_ten_seconds_of_system_sound -- --ignored --nocapture } finally { Remove-Item $l }
+    /// ```
+    #[test]
+    #[ignore = "records the primary screen and the system's sound for 10 s into target/; run by hand"]
+    fn the_real_engine_records_ten_seconds_of_system_sound() {
+        let bytes = record_primary_screen("Engine sound test", (10, true), PlatformHost::new);
+        assert!(bytes.windows(4).any(|word| word == b"soun"), "the file has a sound track");
     }
 }

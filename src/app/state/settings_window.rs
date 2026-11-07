@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::hexpick_files::HexpickSide;
 use super::settings_instance::SettingsInstance;
-use crate::config::{HEXPICK_FILE, HEXSPAN_FILE, History};
+use crate::config::{HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, History};
 use crate::ui::StepRow;
 use crate::ui::copy::Phrase;
 
@@ -71,6 +71,8 @@ pub(super) struct SettingsApp {
     pub(super) hexpick: HexpickSide,
     /// Hexspan's file: the ruler's keys, its steps, its writer.
     pub(super) hexspan: HexpickSide,
+    /// Hexsnap's file: the capture and recording keys, its steps, its writer.
+    pub(super) hexsnap: HexpickSide,
     /// Get started shows: the first run has not ended, or About asked.
     pub(super) get_started: bool,
     /// The handover of `config.ini`, while its step stands.
@@ -99,6 +101,7 @@ impl Default for SettingsApp {
             last_step: None,
             hexpick: HexpickSide::new(HEXPICK_FILE),
             hexspan: HexpickSide::new(HEXSPAN_FILE),
+            hexsnap: HexpickSide::new(HEXSNAP_FILE),
             get_started: false,
             handover: Default::default(),
             setup_files: Default::default(),

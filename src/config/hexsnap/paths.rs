@@ -1,27 +1,16 @@
-//! Where Hexsnap's files live, apart from Hexway's and Hexpick's:
-//! `settings.ini` under the roaming `%APPDATA%\Hexsnap`, its save points and
-//! `state.ini` under `%LOCALAPPDATA%\Hexsnap`, which never roams. The file
-//! names match Hexway's; only the product folder differs.
+//! Where Hexsnap's state file lives: `state.ini` under the
+//! `%LOCALAPPDATA%\Hexsnap`, which never roams. Its `settings.ini` and save
+//! points are placed with the other side files (`hexpick::side_file`).
 
 // -- Std Imports --
 use std::path::PathBuf;
 
 // -- Crate Imports --
-use crate::config::SettingsPaths;
-use crate::config::paths::{SETTINGS_FILE_NAME, product_folder};
+use crate::config::paths::product_folder;
 
-/// The folder name under `%APPDATA%` and `%LOCALAPPDATA%`.
-pub(super) const HEXSNAP_FOLDER: &str = "Hexsnap";
+/// The folder name under `%LOCALAPPDATA%`.
+const HEXSNAP_FOLDER: &str = "Hexsnap";
 const STATE_FILE_NAME: &str = "state.ini";
-
-/// `%APPDATA%\Hexsnap\settings.ini`, with its save points in
-/// `%LOCALAPPDATA%\Hexsnap\backups`. `None` when `%APPDATA%` is unset.
-pub fn hexsnap_settings_paths() -> Option<SettingsPaths> {
-    Some(SettingsPaths {
-        settings_file: product_folder("APPDATA", HEXSNAP_FOLDER)?.join(SETTINGS_FILE_NAME),
-        backup_directory: product_folder("LOCALAPPDATA", HEXSNAP_FOLDER).map(|folder| folder.join("backups")),
-    })
-}
 
 /// `%LOCALAPPDATA%\Hexsnap\state.ini`.
 pub fn hexsnap_state_path() -> Option<PathBuf> {
@@ -34,8 +23,8 @@ pub fn hexsnap_state_path() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{hexsnap_settings_paths, hexsnap_state_path};
-    use crate::config::default_settings_paths;
+    use super::hexsnap_state_path;
+    use crate::config::{HEXSNAP_FILE, default_settings_paths, side_settings_paths};
     use std::path::PathBuf;
 
     #[test]
@@ -44,7 +33,7 @@ mod tests {
         let folder = |variable: &str, product: &str| {
             PathBuf::from(std::env::var_os(variable).expect("set")).join(product)
         };
-        let paths = hexsnap_settings_paths().expect("APPDATA is set");
+        let paths = side_settings_paths(HEXSNAP_FILE).expect("APPDATA is set");
         assert_eq!(paths.settings_file, folder("APPDATA", "Hexsnap").join("settings.ini"));
         assert_eq!(paths.backup_directory, Some(folder("LOCALAPPDATA", "Hexsnap").join("backups")));
         assert_eq!(hexsnap_state_path(), Some(folder("LOCALAPPDATA", "Hexsnap").join("state.ini")));

@@ -15,10 +15,12 @@
 //! `recognized_text`. A recording's rules are here too: the area it covers
 //! and the size it is encoded at (`record_area`), the free space it needs
 //! (`record_space`), its constant timeline (`record_timeline`), its
-//! countdown (`countdown`), its flow from Record to its end (`record_flow`)
-//! and where its border and control bar go (`record_chrome`).
+//! countdown (`countdown`), its flow from Record to its end (`record_flow`),
+//! where its border and control bar go (`record_chrome`) and its sound laid
+//! on the video's time (`audio_fill`, against its clock in `sound_time`).
 
 // Submodules.
+pub(super) mod audio_fill;
 mod box_edges;
 pub(super) mod box_index;
 mod box_steps;
@@ -45,6 +47,7 @@ pub(super) mod selection;
 pub(super) mod smart_area;
 mod snap_keys;
 pub(super) mod snap_tool;
+pub(super) mod sound_time;
 #[cfg(test)]
 mod snap_tool_tests;
 pub(super) mod window_hits;

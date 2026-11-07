@@ -186,6 +186,9 @@ fn builtin_action(name: &str) -> Option<QuickAction> {
         "lock" => Some(QuickAction::Lock),
         "show_desktop" => Some(QuickAction::ShowDesktop),
         "snip" => Some(QuickAction::Snip),
+        "snip_region" => Some(QuickAction::SnipRegion), "snip_window" => Some(QuickAction::SnipWindow),
+        "snip_screen" => Some(QuickAction::SnipScreen), "snip_all_screens" => Some(QuickAction::SnipAllScreens),
+        "snip_text" => Some(QuickAction::SnipText), "snip_video" => Some(QuickAction::SnipVideo),
         "measure" => Some(QuickAction::Measure),
         "pick_colour" => Some(QuickAction::PickColour),
         "settings" => Some(QuickAction::OpenSettings),
@@ -270,4 +273,27 @@ pub(super) fn placements(page: &StartPage) -> Vec<Placed> {
 /// tile below the last row is not on screen.
 pub(super) fn is_shown(placed: Placed, body: LogicalRect) -> bool {
     placed.bounds(body.left, body.top).top < body.bottom
+}
+
+#[cfg(test)]
+mod snap_token_tests {
+    use super::builtin_action;
+    use crate::config::SNAP_BUILTINS;
+    use crate::ui::QuickAction;
+
+    #[test]
+    fn every_hexsnap_token_a_tile_may_name_runs_its_own_action() {
+        let actions = [
+            QuickAction::SnipRegion,
+            QuickAction::SnipWindow,
+            QuickAction::SnipScreen,
+            QuickAction::SnipAllScreens,
+            QuickAction::SnipText,
+            QuickAction::SnipVideo,
+        ];
+        for (token, action) in SNAP_BUILTINS.iter().zip(actions) {
+            assert_eq!(builtin_action(token), Some(action), "{token}");
+        }
+        assert_eq!(builtin_action("snip_everything"), None);
+    }
 }

@@ -110,6 +110,18 @@ impl DelayRun {
 impl AppState {
     /// Hexsnap's hotkey, its Snip item, its Start entries and Print Screen.
     pub(in crate::app::state) fn toggle_snap(&mut self) {
+        self.trigger_snap(None);
+    }
+
+    /// Hexsnap's results in Start: the same trigger, opening in `kind` and
+    /// `mode`; a mode this desk lacks opens Region.
+    pub(in crate::app::state) fn toggle_snap_as(&mut self, kind: SnapKind, mode: SnapMode) {
+        self.trigger_snap(Some((kind, mode, 0)));
+    }
+
+    /// Where a trigger goes, opening in `reopen`'s kind and mode when it
+    /// opens.
+    fn trigger_snap(&mut self, reopen: Option<Reopen>) {
         let recording = self.screen_tool.recording.as_ref().map(|recording| (recording.ending(), recording.screen()));
         match snap_trigger(recording.map(|(ending, _)| ending), self.screen_tool.snap_delay.is_some()) {
             SnapTrigger::Recording => self.on_record_flow(FlowEvent::Hotkey),
@@ -118,7 +130,7 @@ impl AppState {
                 screen.into_iter().for_each(|screen| self.say_record_end(RecordEnd::StillSaving, screen));
             }
             SnapTrigger::Delay => self.on_delay(DelayEvent::Hotkey),
-            SnapTrigger::Open => self.open_snap(None),
+            SnapTrigger::Open => self.open_snap(reopen),
         }
     }
 

@@ -101,3 +101,7 @@ pub const SCREEN_TOOLS_IN_USE: TextKey = TextKey::new("settings.screen_tools.in_
 pub const HEXSPAN_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.hexspan_not_saved");
 pub const HEXSPAN_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.hexspan_unreadable");
 pub const HEXSPAN_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexspan_in_use");
+/// The three, for Hexsnap's file.
+pub const HEXSNAP_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.hexsnap_not_saved");
+pub const HEXSNAP_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.hexsnap_unreadable");
+pub const HEXSNAP_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexsnap_in_use");

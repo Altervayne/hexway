@@ -1,0 +1,121 @@
+//! Hexsnap's rows as the application backs them: what the Screen tools page
+//! is told of Hexsnap's file and of Windows' Print Screen option, a folder
+//! picked for captures or recordings written to Hexsnap's file, and the
+//! countdown chosen on the pre-record bar remembered there. Every change is a
+//! step of Hexsnap's own history, in Hexsnap's file alone.
+
+// -- Std Imports --
+use std::path::{Path, PathBuf};
+
+// -- Crate Imports --
+use crate::app::state::AppState;
+use crate::app::state::screen_tool::recordings_folder_name;
+use crate::app::state::setup::PathUse;
+use crate::config::{
+    HexsnapSettings, StoreOperation, configured_folder, configured_record_folder, countdown_operation, folder_operation,
+    picked_folder, record_folder_operation,
+};
+use crate::platform::{PrintScreenOwner, shown_recordings_folder, shown_screenshots_folder};
+use crate::screen_tools::Tracks;
+use crate::ui::copy::Phrase;
+use crate::ui::settings_copy as copy;
+use crate::ui::{PathKind, SnapFacts};
+
+/// `path` as text for the settings to show.
+fn shown(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+/// The folder a row names: the one chosen, as written, else `default`.
+fn folder_text(chosen: Option<&str>, default: Option<PathBuf>) -> String {
+    chosen.map(str::to_owned).or_else(|| default.as_deref().map(shown)).unwrap_or_default()
+}
+
+/// The operation that makes `path` the folder of captures, or of recordings.
+fn folder_change(recordings: bool, path: Option<&str>) -> StoreOperation {
+    if recordings { record_folder_operation(path) } else { folder_operation(path) }
+}
+
+impl AppState {
+    /// What the Screen tools page needs of Hexsnap: its settings, whether
+    /// Windows holds Print Screen, and where captures and recordings go now.
+    pub(in crate::app::state) fn snap_facts(&self) -> SnapFacts {
+        let settings: HexsnapSettings = self.settings_app.hexsnap_settings();
+        let recordings = recordings_folder_name(self.catalog());
+        SnapFacts {
+            save_folder: folder_text(settings.save_folder.as_deref(), shown_screenshots_folder()),
+            record_folder: folder_text(settings.record.folder.as_deref(), shown_recordings_folder(recordings)),
+            save_folder_refused: configured_folder(&settings).is_err(),
+            record_folder_refused: configured_record_folder(&settings).is_err(),
+            windows_holds_print_screen: self.hives.print_screen.owner() == PrintScreenOwner::Windows,
+            // The system's sound can be recorded; the microphone not yet.
+            sound: Tracks { microphone: false, system_sound: true },
+            countdown_field: false,
+            settings,
+        }
+    }
+
+    /// The Change button of a folder row: the Open dialog, over Settings.
+    pub(in crate::app::state) fn pick_snap_folder(&mut self, recordings: bool) {
+        self.pick_path_for(PathUse::SnapFolder { recordings }, PathKind::Folder);
+    }
+
+    /// The dialog picked `folder`: it becomes the folder of captures, or of
+    /// recordings, unless it is one the products keep their own files in.
+    pub(in crate::app::state) fn commit_snap_folder(&mut self, recordings: bool, folder: PathBuf) {
+        let picked = match picked_folder(&folder) {
+            Ok(picked) => picked,
+            Err(refusal) => {
+                eprintln!("hexway: the folder picked for Hexsnap is not used: {refusal}");
+                self.announce_in_settings(Phrase::new(copy::SNAP_FOLDER_NOT_USED), None);
+                return;
+            }
+        };
+        let words = if recordings { copy::STEP_RECORD_FOLDER } else { copy::STEP_SAVE_FOLDER };
+        let label = Phrase::new(words).with("folder", shown(&picked));
+        let operation = folder_change(recordings, Some(&shown(&picked)));
+        self.commit_hexpick_change(label, vec![operation], None);
+    }
+
+    /// The pre-record bar's countdown was changed: it becomes the countdown
+    /// Hexsnap's settings hold, so the next recording starts from it.
+    pub(in crate::app::state) fn remember_countdown(&mut self, seconds: u32) {
+        let Some(operation) = countdown_change(self.settings_app.hexsnap_settings().record.countdown, seconds) else {
+            return;
+        };
+        let label = Phrase::new(copy::STEP_COUNTDOWN_REMEMBERED).with("seconds", seconds.to_string());
+        self.commit_hexpick_change(label, vec![operation], None);
+    }
+}
+
+/// The operation that makes `seconds` the stored countdown, when it is not
+/// the stored `stored` already: a choice that changes nothing writes nothing.
+fn countdown_change(stored: u32, seconds: u32) -> Option<StoreOperation> {
+    (stored != seconds).then(|| countdown_operation(seconds))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{countdown_change, folder_text};
+    use crate::config::countdown_operation;
+    use std::path::PathBuf;
+
+    #[test]
+    fn the_countdown_is_written_only_when_it_changes_and_never_past_30() {
+        assert_eq!(countdown_change(3, 3), None, "the same value writes nothing");
+        assert_eq!(countdown_change(3, 5), Some(countdown_operation(5)));
+        assert_eq!(countdown_change(12, 0), Some(countdown_operation(0)), "Off is a value");
+        assert_eq!(countdown_change(3, 99), Some(countdown_operation(30)), "clamped into range");
+    }
+
+    #[test]
+    fn a_folder_is_shown_as_written_else_as_the_default() {
+        assert_eq!(folder_text(Some(r"%USERPROFILE%\Shots"), Some(PathBuf::from(r"C:\Pictures"))), r"%USERPROFILE%\Shots");
+        assert_eq!(folder_text(None, Some(PathBuf::from(r"C:\Pictures"))), r"C:\Pictures");
+        assert_eq!(folder_text(None, None), "");
+    }
+}

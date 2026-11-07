@@ -185,6 +185,22 @@ pub(in crate::ui) enum RowId {
     MeasureHotkey,
     RulerUnit,
     SnapToEdges,
+    /// Hexsnap's rows: its shortcut, Print Screen and the Windows page that
+    /// holds it, what Snip opens, whether captures are saved and where,
+    /// smart selection's controls; and the recording rows: the folder, the
+    /// countdown, the two sound switches and the pointer.
+    SnapHotkey,
+    PrintScreen,
+    PrintScreenWindows,
+    SnipOpens,
+    SaveCaptures,
+    SaveFolder,
+    FindControls,
+    RecordFolder,
+    Countdown,
+    Microphone,
+    SystemSound,
+    Pointer,
     /// The Windows key switches: the key alone opens Hexway's Start, and the
     /// Win chords follow Hexway's bar; on the Windows taskbar page and the
     /// Keyboard page alike. The apps that keep the key.

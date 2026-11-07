@@ -27,6 +27,17 @@ pub fn default_recordings_folder(name: &str) -> Option<PathBuf> {
     Some(folder)
 }
 
+/// Where the Screenshots folder is, made or not, for the settings to show.
+pub fn shown_screenshots_folder() -> Option<PathBuf> {
+    known_folder_with(&FOLDERID_Screenshots, KF_FLAG_DONT_VERIFY)
+}
+
+/// Where the folder `name` in the Videos folder is, made or not, for the
+/// settings to show.
+pub fn shown_recordings_folder(name: &str) -> Option<PathBuf> {
+    inside(&known_folder_with(&FOLDERID_Videos, KF_FLAG_DONT_VERIFY)?, name)
+}
+
 /// The folder `name` in the Videos folder when it is there; neither is
 /// made.
 pub fn existing_recordings_folder(name: &str) -> Option<PathBuf> {

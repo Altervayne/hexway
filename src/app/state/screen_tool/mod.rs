@@ -47,6 +47,8 @@ mod snap_elements;
 mod snap_folder;
 mod snap_fullscreen;
 mod snap_held;
+#[cfg(test)]
+mod snap_field_key_tests;
 mod snap_input;
 mod snap_lines;
 mod snap_output;
@@ -61,10 +63,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 // -- Crate Imports --
+pub(in crate::app::state) use snap_output::recordings_folder_name;
 use crate::app::history_writer::HistoryWriter;
 use crate::app::request_worker::{OutcomeQueue, outcome_queue};
 use crate::config::{
-    CopyFormat, HexpickSettings, HistoryNotSaved, HotkeyChord, HotkeySetting, RulerMode, RulerUnit,
+    CopyFormat, HexpickSettings, HexsnapSettings, HistoryNotSaved, HotkeyChord, HotkeySetting, RulerMode, RulerUnit,
 };
 use crate::platform::{ForeignWindow, WindowHandle};
 use crate::render::{Error as RenderError, RenderDevice};
@@ -219,7 +222,7 @@ impl ScreenTool {
             tip: tips::TipSide::default(),
             ruler,
             picker,
-            snap: snap_start::read_snap_start(true),
+            snap: snap_start::read_snap_start(&HexsnapSettings::default()),
             snap_state_writes: 0,
             snap_output: None,
             snap_serial: 0,
@@ -264,10 +267,12 @@ impl ScreenTool {
         self.picker.hotkey
     }
 
-    /// Take both tools' starts from `settings` as the app starts, before any
-    /// hotkey registers: nothing is registered anew here.
-    pub(super) fn take_starts(&mut self, settings: HexpickSettings) {
+    /// Take the three tools' starts from `settings` and Hexsnap's `snap`
+    /// settings as the app starts, before any hotkey registers: nothing is
+    /// registered anew here.
+    pub(super) fn take_starts(&mut self, settings: HexpickSettings, snap: &HexsnapSettings) {
         (self.ruler, self.picker) = starts_of(settings);
+        self.snap = snap_start::read_snap_start(snap);
     }
 
     /// Move every overlay's surface onto `render_device`; their frames go on

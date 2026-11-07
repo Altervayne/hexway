@@ -5,7 +5,7 @@
 //! chord can still be held for a moment by a Hexway that is ending itself, so
 //! what could not be registered is tried again 1 s and 3 s later, quietly,
 //! and said only when the last try fails too. Print Screen keeps out of those
-//! tries: another app holding it is said at once.
+//! tries and has its own, on the same steps (`print_screen_key`).
 
 // -- Std Imports --
 use std::time::Duration;

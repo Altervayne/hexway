@@ -65,15 +65,15 @@ pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
 pub use self::{docking::DockEdge, environment::expand_environment_variables, file_location::location_of};
 pub use hexpick::{
-    CopyFormat, HEXPICK_FILE, HEXSPAN_FILE, HexpickDisk, HexpickKey, HexpickRefused, HexpickSave, HexpickSession,
+    CopyFormat, HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, HexpickDisk, HexpickKey, HexpickRefused, HexpickSave, HexpickSession,
     HexpickSettings, HistoryChange, HistoryNotSaved, Palette, PickHistory, RulerCopy, RulerMode, RulerUnit, SIDE_FILES,
     SideFile, copy_ruler_once, favourite_operations, hexpick_history_path, load_history, load_side_settings,
     operations_by_file, save_hexpick_snapshot, save_history, side_settings_paths,
 };
 pub use hexsnap::{
     CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
-    configured_record_folder, hexsnap_settings_paths, hexsnap_state_path, load_state as load_snap_state, picked_folder, read_hexsnap_settings,
-    read_print_screen_switch, save_state as save_snap_state,
+    configured_record_folder, countdown_operation, folder_operation, hexsnap_state_path, load_state as load_snap_state,
+    picked_folder, record_folder_operation, save_state as save_snap_state,
 };
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
@@ -130,6 +130,8 @@ pub use settings::{
     StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation, reset_operations,
     save_snapshot, BackupPin, VersionChange, pin_before_version_change,
 };
+#[cfg(test)]
+pub use start::SNAP_BUILTINS;
 pub use start::{
     EditorRecords, RecordEdit, RecordKeys, RecordRefusal, RoutineEntries, StepEntries, carried_trust,
     editor_records, empty_start_page, join_arguments, made_routine_trust, record_operations,

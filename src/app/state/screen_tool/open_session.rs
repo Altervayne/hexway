@@ -15,8 +15,8 @@ use super::session_host::{Session, Waiting};
 use super::snap_boxes::SnapBoxes;
 use crate::platform::{EscapeHotkey, GrabFailure, ImagePixels, cursor_position};
 use crate::screen_tools::{
-    Frame, FrameSet, Loupe, PickTool, PreRecord, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool, VirtualPoint,
-    drag_threshold,
+    Frame, FrameSet, Loupe, PickTool, PreRecord, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool, Tracks,
+    VirtualPoint, drag_threshold,
 };
 use crate::ui::BarState;
 
@@ -87,11 +87,12 @@ impl AppState {
                 let start = &self.screen_tool.snap;
                 let (kind, mode, delay) = opening;
                 // Text always can be taken; a missing recognition language is
-                // said once read. No sound can be recorded yet: its toggles
-                // stay off.
+                // said once read. The system's sound can be recorded, the
+                // microphone not yet.
                 let offer = SnapOffer { screens: frames.frames().len(), text: true, video: true };
                 let mut tool = SnapTool::new(kind, mode, offer, delay);
-                tool.set_pre_record(PreRecord::from_settings(start.record.countdown, start.record.tracks, false));
+                let available = Tracks { microphone: false, system_sound: true };
+                tool.set_pre_record(PreRecord::from_settings(start.record.countdown, start.record.tracks, available));
                 (ActiveTool::Snap(tool), start.loupe)
             }
         };
