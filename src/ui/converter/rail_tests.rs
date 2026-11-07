@@ -5,7 +5,8 @@
 
 // -- Crate Imports --
 use super::compact::Metrics;
-use super::rail::{Line, NAME_WIDTH, Rail};
+use super::page::rail_width;
+use super::rail::{Line, Rail, name_width};
 use super::rail_rows::{RailGroup, RailRow, Tool, listed_categories, rail_name, rail_rows};
 use super::rail_search::{Hit, Search};
 use crate::locale::Catalog;
@@ -207,15 +208,17 @@ fn every_rail_name_fits_its_row_in_english_and_french() {
         .draw_pixels(560, 400, |context| {
             for tag in ["en", "fr"] {
                 let catalog = Catalog::bundled(tag).expect("bundled");
+                // The rail at the window's minimum width is the narrowest.
+                let room = name_width(rail_width(560.0));
                 for category in listed_categories() {
                     let name = rail_name(category, catalog);
                     let width = context.measure_text(name, TextStyle::Body).width;
-                    assert!(width <= NAME_WIDTH, "{tag} {name} is {width} wide");
+                    assert!(width <= room, "{tag} {name} is {width} wide");
                 }
                 for tool in [Tool::Colour, Tool::Bases] {
                     let name = catalog.text(tool.name());
                     let width = context.measure_text(name, TextStyle::Body).width;
-                    assert!(width <= NAME_WIDTH, "{tag} {name} is {width} wide");
+                    assert!(width <= room, "{tag} {name} is {width} wide");
                 }
             }
             Ok(())

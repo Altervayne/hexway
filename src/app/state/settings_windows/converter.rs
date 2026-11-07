@@ -17,7 +17,7 @@ use super::super::settings_window::Pane;
 use super::super::start_close::StartClose;
 use super::super::timers::{CONVERTER_JUMP_TIMER, COPIED_FLASH_STEP, COPIED_FLASH_TIMER};
 use super::centred_client;
-use crate::ui::{CONVERTER_SIZE, ConverterAction, JUMP_CLEARS_AFTER, Prefill};
+use crate::ui::{ConverterAction, JUMP_CLEARS_AFTER, Prefill};
 
 /// How long letters just short of their time wait to be looked at again.
 const JUMP_RECHECK: Duration = Duration::from_millis(50);
@@ -39,7 +39,8 @@ impl AppState {
         let Some(monitor) = self.settings_monitor(opening) else {
             return;
         };
-        let client = centred_client(&monitor, CONVERTER_SIZE);
+        // The size it was left at, or the default; a short screen shortens it.
+        let client = centred_client(&monitor, self.settings_app.converter_memory.window_size());
         let model = self.settings_model();
         let style = self.settings.effective.look.start_style;
         let opens = (self.settings_app.converter_memory.clone(), prefill.as_ref());
@@ -64,7 +65,9 @@ impl AppState {
         let Some(instance) = self.settings_app.converter_window.take() else {
             return;
         };
-        if let Some(memory) = instance.view.converter_memory() {
+        if let Some(mut memory) = instance.view.converter_memory() {
+            // A window a short screen shrank, closed unsized, keeps the size asked for.
+            memory.keep_window_size(instance.opened, instance.view.converter_size());
             self.settings_app.converter_memory = memory;
         }
         if self.settings_app.acting == Pane::Converter {

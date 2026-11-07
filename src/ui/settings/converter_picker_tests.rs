@@ -34,16 +34,22 @@ pub(super) fn stop(target: ConverterTarget) -> Option<Target> {
 
 /// A view of the window `height` tall.
 pub(super) fn sized(tag: &str, style: BarStyle, height: f32) -> SettingsView {
+    sized_to(tag, style, LogicalSize { width: 560.0, height })
+}
+
+/// A view of the window at `size`.
+pub(super) fn sized_to(tag: &str, style: BarStyle, size: LogicalSize) -> SettingsView {
     let mut view = window(tag, style);
-    view.set_size(LogicalSize { width: 560.0, height });
+    view.set_size(size);
     view
 }
 
 /// Draw the view at `percent` of the usual scale.
 pub(super) fn draw_at(device: &RenderDevice, view: &mut SettingsView, percent: u32) {
     let palette = Palette::CORRIDOR;
+    let width = (view.size.width * percent as f32 / 100.0) as u32;
     device
-        .draw_pixels(560 * percent / 100, 96 * percent / 100, |context| SettingsPainter { view, palette: &palette }.paint_base(context))
+        .draw_pixels(width, 96 * percent / 100, |context| SettingsPainter { view, palette: &palette }.paint_base(context))
         .expect("drawn");
 }
 

@@ -20,7 +20,7 @@ use crate::ui::{
     HISTORY_SIZE, MINIMUM_HEIGHT, RECORD_MINIMUM_SIZE, RecordRequest, SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter,
     SettingsView,
 };
-use crate::ui::{CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory, Prefill};
+use crate::ui::{CONVERTER_MINIMUM_SIZE, CONVERTER_TITLE, ConverterMemory, Prefill};
 
 /// The settings window and what backs it.
 pub(super) struct SettingsInstance {
@@ -28,6 +28,8 @@ pub(super) struct SettingsInstance {
     pub(super) surface: WindowSurface,
     pub(super) view: SettingsView,
     pub(super) dpi: u32,
+    /// The client size, in DIPs, the window opened at.
+    pub(super) opened: LogicalSize,
     pub(super) _window: Window,
     /// After the window: an icon outlives the window showing it.
     icon: OwnWindowIcon,
@@ -75,9 +77,9 @@ impl SettingsInstance {
         SettingsInstance::with_window(render_device, client, window, view)
     }
 
-    /// The converter window: the settings window's frame at a size it keeps,
-    /// as `memory` last left the converter, showing `prefill` when an answer
-    /// opens it.
+    /// The converter window: the settings window's frame, without a maximize
+    /// box, sizing from its edges down to its minimum, as `memory` last left
+    /// the converter, showing `prefill` when an answer opens it.
     pub(super) fn converter(
         render_device: &RenderDevice,
         (client, dpi): (ScreenRectangle, u32),
@@ -87,10 +89,8 @@ impl SettingsInstance {
     ) -> Result<SettingsInstance, Error> {
         let view = SettingsView::converter_window(model, style, catalog, opens);
         let window = create_fixed_window(client, dpi, catalog.text(CONVERTER_TITLE))?;
-        // A short work area shortens the window, down to its minimum.
-        let asked = DpiScale::from_dots_per_inch(dpi).physical_to_logical(client.height());
-        let height = asked.clamp(CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE.height);
-        window.handle().set_fixed_size(CONVERTER_SIZE.width as u32, height as u32);
+        let minimum = CONVERTER_MINIMUM_SIZE;
+        window.handle().set_minimum_size(minimum.width as u32, minimum.height as u32);
         SettingsInstance::with_window(render_device, client, window, view)
     }
 
@@ -107,12 +107,14 @@ impl SettingsInstance {
         let size = fallback_size(handle.client_size(), client);
         let surface =
             render_device.create_window_surface(handle, size, dpi, SurfaceOpacity::Opaque)?;
-        view.set_size(logical_size(size, dpi));
+        let opened = logical_size(size, dpi);
+        view.set_size(opened);
         Ok(SettingsInstance {
             handle,
             surface,
             view,
             dpi,
+            opened,
             _window: window,
             icon: OwnWindowIcon::default(),
         })

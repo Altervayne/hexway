@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::keys::{ConverterKey, KeyCommand, converter_keys, key_parts};
-use super::page::{HINT_GAP, hints_rect};
+use super::page::{HINT_GAP, PageLayout};
 use super::window::Scene;
 use crate::locale::{Catalog, TextKey};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
@@ -94,7 +94,7 @@ fn kept(widths: &[f32], priorities: &[u8], room: f32) -> Vec<bool> {
 }
 
 pub(super) fn draw_hints(context: &mut RenderContext<'_>, scene: &Scene<'_>) -> Result<(), RenderError> {
-    let row = hints_rect(scene.size.height);
+    let row = PageLayout::of(scene.size).hints();
     let middle = (row.top + row.bottom) / 2.0;
     let mut left = row.left;
     for hint in laid(context, scene.catalog, (row.width(), scene.state.tools.shown().is_some())) {
@@ -112,8 +112,10 @@ pub(super) fn draw_hints(context: &mut RenderContext<'_>, scene: &Scene<'_>) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::{HINT_GAP, hints_rect, kept, laid};
+    use super::{HINT_GAP, PageLayout, kept, laid};
     use crate::locale::Catalog;
+    use crate::render::LogicalSize;
+    use crate::ui::converter::page::{CONVERTER_MINIMUM_SIZE, CONVERTER_SIZE};
     use crate::render::RenderDevice;
     use crate::shortcuts::{SURFACE_KEYS, Scope, Surface};
 
@@ -133,7 +135,8 @@ mod tests {
     #[test]
     fn at_every_scale_in_both_languages_the_row_is_the_table_in_its_order_and_fits_the_column() {
         let device = RenderDevice::new().expect("a render device");
-        let room = hints_rect(400.0).width();
+        let room = PageLayout::of(CONVERTER_MINIMUM_SIZE).hints().width();
+        let roomy = PageLayout::of(CONVERTER_SIZE).hints().width();
         let table: Vec<&str> = SURFACE_KEYS
             .iter()
             .filter(|def| def.scope == Scope::Surface(Surface::Converter) && def.hint.is_some())
@@ -154,6 +157,13 @@ mod tests {
                         assert!(!ids.contains(&"converter.category"), "{tag} at {percent}: {ids:?}");
                         let across: f32 = hints.iter().map(|hint| hint.width()).sum::<f32>() + HINT_GAP * (hints.len() - 1) as f32;
                         assert!(across <= room, "{tag} at {percent}: {across} of {room}");
+                        let opening = laid(context, catalog, (roomy, false));
+                        let kept_ids: Vec<&str> = opening.iter().map(|hint| hint.entry.def.id).collect();
+                        assert!(kept_ids.len() >= ids.len() && kept_ids.starts_with(&ids), "{tag} at {percent}: a wider row keeps at least those: {kept_ids:?}");
+                        let across: f32 = opening.iter().map(|hint| hint.width()).sum::<f32>() + HINT_GAP * (opening.len() - 1) as f32;
+                        assert!(across <= roomy, "{tag} at {percent}: {across} of {roomy}");
+                        let large = laid(context, catalog, (PageLayout::of(LogicalSize { width: 1000.0, height: 700.0 }).hints().width(), false));
+                        assert_eq!(large.iter().map(|hint| hint.entry.def.id).collect::<Vec<_>>(), table, "{tag} at {percent}: a large window names every key");
                         let wide = laid(context, catalog, (10_000.0, false));
                         assert_eq!(wide.iter().map(|hint| hint.entry.def.id).collect::<Vec<_>>(), table, "{tag}: all of them with room");
                         let page = laid(context, catalog, (10_000.0, true));

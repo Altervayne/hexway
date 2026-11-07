@@ -36,6 +36,12 @@ impl ConverterTipSide {
         self.surface.as_mut().map_or(Ok(()), |surface| surface.rebind(device))
     }
 
+    /// The control whose tip is showing, which a resize or a move shows again
+    /// at the control's new place; none while one only waits its rest.
+    fn reshown(&self) -> Option<ConverterTipOwner> {
+        self.timing.shown()
+    }
+
     /// Whether a tip is showing, or waiting its rest.
     #[cfg(test)]
     fn is_idle(&self) -> bool {
@@ -77,6 +83,15 @@ impl AppState {
         let now = tip.now();
         let step = tip.timing.timer(now, busy);
         self.apply_converter_tip_step(step);
+    }
+
+    /// The window changed size or place: a tip showing is shown again under
+    /// its control where the control is now, or goes when the control has
+    /// left. A tip still waiting its rest is placed when it shows.
+    pub(in crate::app::state) fn reanchor_converter_tip(&mut self) {
+        if let Some(owner) = self.settings_app.converter_tip.reshown() {
+            self.show_converter_tip(owner);
+        }
     }
 
     /// Any tip goes at once, and its timer stops.
@@ -173,6 +188,18 @@ mod tests {
         let closing = side.timing.cancel();
         assert!(closing.hide && closing.timer == TimerAsk::Stop, "{closing:?}");
         assert!(side.is_idle());
+    }
+
+    #[test]
+    fn only_a_tip_showing_is_shown_again_after_a_resize() {
+        let mut side = ConverterTipSide::default();
+        assert_eq!(side.reshown(), None, "nothing up");
+        side.timing.hover(Some(ConverterTipOwner::Swap), Duration::ZERO);
+        assert_eq!(side.reshown(), None, "still waiting its rest");
+        side.timing.timer(Duration::from_millis(400), false);
+        assert_eq!(side.reshown(), Some(ConverterTipOwner::Swap), "showing");
+        side.timing.cancel();
+        assert_eq!(side.reshown(), None, "gone");
     }
 
     #[test]

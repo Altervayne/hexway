@@ -12,7 +12,7 @@ use super::outcome::{CaptionCommand, SettingsAction};
 use super::target::Target;
 use super::SettingsView;
 use crate::config::BarStyle;
-use crate::render::{LogicalPoint, RenderDevice};
+use crate::render::{LogicalPoint, LogicalSize, RenderDevice};
 use crate::ui::converter::{ConverterTarget, Side, Tool, rail_column};
 use crate::ui::start::converter_core::unit_named;
 use crate::ui::start::{StartButton, StartKey, StartKeyEvent, StartModifiers, StartPointerEvent};
@@ -251,7 +251,7 @@ fn the_wheel_scrolls_the_rail_only_over_the_rail_and_the_selection_stays_in_view
     wheel(&mut view, 60.0, -120);
     draw(&device, &mut view);
     assert!(first(&view).is_none_or(|moved| moved < top), "a wheel over the rail scrolls it");
-    assert!(rail_column(400.0).contains(LogicalPoint { x: 60.0, y: 200.0 }));
+    assert!(rail_column(LogicalSize { width: 560.0, height: 400.0 }).contains(LogicalPoint { x: 60.0, y: 200.0 }));
     press(&mut view, StartKey::Down, CONTROL);
     for _ in 0..30 {
         press(&mut view, StartKey::Down, CONTROL);
@@ -275,7 +275,7 @@ fn the_rail_draws_with_a_search_running_in_both_languages_and_styles() {
                 view.on_key(StartKeyEvent::Pressed { key: StartKey::Down, modifiers: PLAIN, repeat: false }, Instant::now());
                 draw(&device, &mut view);
                 let hits = converter_hits(&view);
-                let whole = rail_column(400.0);
+                let whole = rail_column(LogicalSize { width: 560.0, height: 400.0 });
                 for (bounds, target) in &hits {
                     if matches!(target, ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::Search | ConverterTarget::SearchClear) {
                         assert!(bounds.left >= whole.left && bounds.right <= whole.right && bounds.top >= whole.top && bounds.bottom <= whole.bottom, "{tag} {style:?} {query:?} {target:?} {bounds:?}");

@@ -3695,9 +3695,6 @@ in_use_by[other] = {count} applications l'utilisent
 microphone_named = {app} utilise votre microphone
 camera_named = {app} utilise votre caméra
 location_named = {app} utilise votre position
-microphone_short = Microphone utilisé
-camera_short = Caméra utilisée
-location_short = Position utilisée
 input_language = Langue de saisie : {language}
 card_week = Semaine {week}
 card_world = {time} {place}
@@ -4106,6 +4103,7 @@ installed_build = Version installée : {installed}, un autre build.
 settings = Vos réglages restent tels quels.
 running = Hexway se ferme un instant, puis se rouvre.
 holding = La barre des tâches Windows s'affiche un instant, puis Hexway reprend sa place.
+recording = L'enregistrement s'arrête et sa vidéo est conservée.
 trial = L'essai de 15 s s'arrête et la barre des tâches Windows reste.
 keep_or_revert = Votre dernière modification dans Hexway est annulée si vous ne la conservez pas avant.
 bluetooth = Le Bluetooth se réactive d'abord.
@@ -4524,6 +4522,9 @@ not_started = L'enregistrement n'a pas pu démarrer.
 no_chrome = Non enregistrée : le cadre de l'enregistrement n'a pas pu s'afficher.
 cancelled_screens = Les écrans ont changé : l'enregistrement est annulé.
 file_not_copied = Fichier non copié.
+interrupted = Un enregistrement a été interrompu.
+click_to_stop = Enregistrement en cours. Cliquez pour arrêter.
+quitting = Hexway se ferme une fois la vidéo enregistrée.
 
 [hexsnap.role]
 button = bouton

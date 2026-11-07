@@ -134,7 +134,7 @@ impl SettingsView {
     /// column, and nothing else of the window.
     pub(super) fn converter_wheel(&mut self, notches: f32) -> SettingsOutcome {
         let open = self.converter.as_ref().is_some_and(|state| state.picker.is_some());
-        let over = self.pointer_at.is_some_and(|at| rail_column(self.size.height).contains(at));
+        let over = self.pointer_at.is_some_and(|at| rail_column(self.size).contains(at));
         let moved = self.converter.as_mut().is_some_and(|state| {
             let moved = match open {
                 true => state.scroll_picker(-notches),

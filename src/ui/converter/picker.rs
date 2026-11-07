@@ -7,15 +7,16 @@
 
 // -- Crate Imports --
 use super::model::Side;
+use super::page::PageLayout;
 use super::picker_jump::Jump;
 use crate::locale::TextKey;
-use crate::render::LogicalRect;
+use crate::render::{LogicalRect, LogicalSize};
 use crate::ui::start::converter_core::{CategoryRef, UnitRef, units_of};
 
-/// The sheet's columns and where it starts; its foot keeps `SHEET_FOOT`
-/// clear of the window's.
-pub(super) const SHEET_LEFT: f32 = 248.0;
-pub(super) const SHEET_RIGHT: f32 = 540.0;
+/// How far in from the page's left the sheet starts, and where it starts
+/// down; its right edge is the page's and its foot keeps `SHEET_FOOT` clear of
+/// the window's.
+const SHEET_INSET: f32 = 76.0;
 const SHEET_TOP: f32 = 52.0;
 const SHEET_FOOT: f32 = 8.0;
 /// The room between the sheet's edge and its lines.
@@ -75,11 +76,12 @@ pub(in crate::ui) enum Travel {
     Page(isize),
 }
 
-/// The sheet's bounds in a window `height` tall holding lines `content` tall.
-pub(super) fn sheet_rect(height: f32, content: f32) -> LogicalRect {
-    let room = (height - SHEET_TOP - SHEET_FOOT).max(0.0);
+/// The sheet's bounds in a window of `size` holding lines `content` tall.
+pub(super) fn sheet_rect(size: LogicalSize, content: f32) -> LogicalRect {
+    let page = PageLayout::of(size);
+    let room = (size.height - SHEET_TOP - SHEET_FOOT).max(0.0);
     let tall = (content + SHEET_PADDING * 2.0).min(room);
-    LogicalRect { left: SHEET_LEFT, top: SHEET_TOP, right: SHEET_RIGHT, bottom: SHEET_TOP + tall }
+    LogicalRect { left: page.left + SHEET_INSET, top: SHEET_TOP, right: page.right, bottom: SHEET_TOP + tall }
 }
 
 impl Picker {

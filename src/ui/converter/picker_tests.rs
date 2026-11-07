@@ -15,6 +15,7 @@ use super::picker_jump::{Jump, find};
 use super::tip::unit_words;
 use super::window::ConverterState;
 use crate::locale::{Catalog, TextKey};
+use crate::render::LogicalSize;
 use crate::ui::start::converter_core::{UnitRef, categories, unit_named, units_of};
 
 fn english() -> &'static Catalog {
@@ -38,19 +39,34 @@ fn lengths() -> Picker {
     Picker::open(Side::From, km.category(), km)
 }
 
-/// How many units' lines a full sheet holds at once in a window `height` tall.
-fn capacity(height: f32) -> usize {
-    ((sheet_rect(height, 10_000.0).height() - SHEET_PADDING * 2.0) / UNIT_HEIGHT).floor() as usize
+/// A window of the minimum width, `height` tall.
+fn narrow(height: f32) -> LogicalSize {
+    LogicalSize { width: 560.0, height }
+}
+
+/// How many units' lines a full sheet holds at once in a window of `size`.
+fn capacity(size: LogicalSize) -> usize {
+    ((sheet_rect(size, 10_000.0).height() - SHEET_PADDING * 2.0) / UNIT_HEIGHT).floor() as usize
 }
 
 #[test]
 fn a_sheet_holds_twelve_lines_at_the_full_height_ten_at_the_minimum_and_no_more_than_its_list() {
-    assert_eq!((capacity(400.0), capacity(360.0)), (12, 10));
-    let tall = sheet_rect(400.0, 10_000.0);
+    assert_eq!((capacity(narrow(400.0)), capacity(narrow(360.0))), (12, 10));
+    let tall = sheet_rect(narrow(400.0), 10_000.0);
     assert_eq!((tall.left, tall.top, tall.right, tall.bottom), (248.0, 52.0, 540.0, 392.0), "8 above the window's foot");
-    assert_eq!(sheet_rect(360.0, 10_000.0).bottom, 352.0);
-    let short = sheet_rect(400.0, UNIT_HEIGHT * 3.0);
+    assert_eq!(sheet_rect(narrow(360.0), 10_000.0).bottom, 352.0);
+    let short = sheet_rect(narrow(400.0), UNIT_HEIGHT * 3.0);
     assert_eq!(short.height(), UNIT_HEIGHT * 3.0 + SHEET_PADDING * 2.0, "a short list shrinks the sheet");
+}
+
+#[test]
+fn a_larger_window_gives_the_sheet_more_lines_and_a_wider_column() {
+    let opening = LogicalSize { width: 680.0, height: 460.0 };
+    let large = LogicalSize { width: 1000.0, height: 700.0 };
+    assert_eq!((capacity(opening), capacity(large)), (14, 22));
+    let sheet = sheet_rect(opening, 10_000.0);
+    assert_eq!((sheet.left, sheet.right, sheet.bottom), (296.0, 660.0, 452.0), "the page's right edge and 8 above the foot");
+    assert!(sheet_rect(large, 10_000.0).width() > sheet.width());
 }
 
 #[test]

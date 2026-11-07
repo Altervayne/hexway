@@ -1,10 +1,10 @@
 //! The converter window as a mode of the settings view: the same frame,
 //! title bar, hover, press, focus and caret, with the converter's body in
 //! place of the rail and the page. Its title bar has no maximize and no Back:
-//! Keep on top, Minimize and Close. What a control asks of the application
-//! goes out as an action, since the clipboard and the window's place among
-//! the others are the application's. Its keys and pointer are in
-//! `converter_input`.
+//! Keep on top, Minimize and Close, and the window sizes from its edges. What
+//! a control asks of the application goes out as an action, since the
+//! clipboard and the window's place among the others are the application's.
+//! Its keys and pointer are in `converter_input`.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -19,7 +19,7 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, LogicalSize, RenderContext};
 use crate::ui::converter::{
-    CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory, ConverterModel, ConverterState, ConverterTarget, ConverterTip, Scene,
+    CONVERTER_TITLE, ConverterMemory, ConverterModel, ConverterState, ConverterTarget, ConverterTip, Scene,
     Side, draw_converter_body,
 };
 use crate::ui::glyphs::glyph_instruments::SWAP;
@@ -60,7 +60,7 @@ impl SettingsView {
         (memory, prefill): (ConverterMemory, Option<&Prefill>),
     ) -> SettingsView {
         let mut view = SettingsView::new(model, style, catalog);
-        view.size = CONVERTER_SIZE;
+        view.size = memory.window_size();
         view.page = Page::Converter;
         view.focus = Some(Target::Converter(ConverterTarget::Field(Side::From)));
         view.converter = ConverterModel::opened(memory, catalog).map(ConverterState::new);
@@ -75,9 +75,15 @@ impl SettingsView {
         self.page == Page::Converter
     }
 
-    /// What the converter remembers for the session, for its next window.
+    /// What the converter remembers for the session, for its next window:
+    /// its kinds and units, and the size it was asked to have.
     pub fn converter_memory(&self) -> Option<ConverterMemory> {
         self.converter.as_ref().map(|state| state.model.memory().clone())
+    }
+
+    /// The window's client size as it is now.
+    pub fn converter_size(&self) -> LogicalSize {
+        self.size
     }
 
     /// Show what an answer in Start hands over, the field it lands in focused

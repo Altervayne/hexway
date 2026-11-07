@@ -14,17 +14,23 @@ use super::{ConverterAction, SettingsPainter, SettingsView, test_model};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
-use crate::render::{LayerPainter, LogicalPoint, LogicalRect, RenderDevice};
-use crate::ui::converter::{CONVERTER_SIZE, ConverterMemory, ConverterTarget, Side};
+use crate::render::{LayerPainter, LogicalPoint, LogicalRect, LogicalSize, RenderDevice};
+use crate::ui::converter::{ConverterMemory, ConverterTarget, Side};
 use crate::ui::start::converter_core::unit_named;
 use crate::ui::start::{Prefill, StartButton, StartKey, StartKeyEvent, StartModifiers, StartPointerEvent};
 
 pub(super) const FROM_FIELD: Target = Target::Converter(ConverterTarget::Field(Side::From));
 const TO_FIELD: Target = Target::Converter(ConverterTarget::Field(Side::To));
 
+/// The window the tests below drive: the minimum width at the full height,
+/// 560 x 400, where the places they name are. Other sizes are `sized_to`.
+const TEST_SIZE: LogicalSize = LogicalSize { width: 560.0, height: 400.0 };
+
 pub(super) fn window(tag: &str, style: BarStyle) -> SettingsView {
     let catalog = Catalog::bundled(tag).expect("a bundled catalog");
-    SettingsView::converter_window(test_model::model(), style, catalog, (ConverterMemory::default(), None))
+    let mut view = SettingsView::converter_window(test_model::model(), style, catalog, (ConverterMemory::default(), None));
+    view.set_size(TEST_SIZE);
+    view
 }
 
 pub(super) fn draw(device: &RenderDevice, view: &mut SettingsView) {
@@ -70,7 +76,7 @@ pub(super) fn shown_tool(view: &SettingsView) -> Option<crate::ui::converter::To
 #[test]
 fn every_control_lies_inside_the_window_apart_from_the_others_and_answers_where_it_is_drawn() {
     let device = RenderDevice::new().expect("a render device");
-    let whole = LogicalRect { left: 0.0, top: 0.0, right: CONVERTER_SIZE.width, bottom: CONVERTER_SIZE.height };
+    let whole = LogicalRect { left: 0.0, top: 0.0, right: TEST_SIZE.width, bottom: TEST_SIZE.height };
     for tag in ["en", "fr"] {
         for style in [BarStyle::Premium, BarStyle::Console] {
             let mut view = window(tag, style);

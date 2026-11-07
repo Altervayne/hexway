@@ -1,9 +1,11 @@
 //! What the converter remembers for the session, past its window's close:
-//! the kind it showed last, each kind's last pair of units, and the density a
-//! pixel is read at. Nothing of it is written to a file. A kind never shown
-//! opens on its default pair.
+//! the kind it showed last, each kind's last pair of units, the density a
+//! pixel is read at, and the size the person sized it to. Nothing of it is
+//! written to a file. A kind never shown opens on its default pair.
 
 // -- Crate Imports --
+use super::page::{CONVERTER_MINIMUM_SIZE, CONVERTER_SIZE};
+use crate::render::LogicalSize;
 use crate::ui::start::converter_core::{CategoryRef, DEFAULT_DPI, UnitRef, unit_named, units_of};
 
 /// Each kind's default pair, From then To, by catalog id; the first is the
@@ -41,15 +43,35 @@ pub struct ConverterMemory {
     last: Option<CategoryRef>,
     pairs: Vec<(CategoryRef, UnitRef, UnitRef)>,
     dpi: f64,
+    /// The window's client size, in whole DIPs, as it was left.
+    size: Option<LogicalSize>,
 }
 
 impl Default for ConverterMemory {
     fn default() -> ConverterMemory {
-        ConverterMemory { last: None, pairs: Vec::new(), dpi: DEFAULT_DPI }
+        ConverterMemory { last: None, pairs: Vec::new(), dpi: DEFAULT_DPI, size: None }
     }
 }
 
 impl ConverterMemory {
+    /// The size the window opens at: the one it was left at, else its default,
+    /// never under the minimum.
+    pub fn window_size(&self) -> LogicalSize {
+        let size = self.size.unwrap_or(CONVERTER_SIZE);
+        LogicalSize { width: size.width.max(CONVERTER_MINIMUM_SIZE.width), height: size.height.max(CONVERTER_MINIMUM_SIZE.height) }
+    }
+
+    /// A window closed at `left` that opened at `opened`: remember `left`
+    /// when the person sized it, else keep the size asked for before. A
+    /// short screen opens a window smaller than was asked; closing it
+    /// unsized must not shrink what is remembered.
+    pub fn keep_window_size(&mut self, opened: LogicalSize, left: LogicalSize) {
+        let whole = |size: LogicalSize| LogicalSize { width: size.width.round(), height: size.height.round() };
+        if whole(left) != whole(opened) {
+            self.size = Some(whole(left));
+        }
+    }
+
     /// The kind shown last, else the first default's.
     pub(super) fn last_category(&self) -> Option<CategoryRef> {
         self.last.or_else(|| default_pair(None).map(|(from, _)| from.category()))
@@ -110,6 +132,7 @@ fn default_pair(category: Option<CategoryRef>) -> Option<(UnitRef, UnitRef)> {
 #[cfg(test)]
 mod tests {
     use super::{ConverterMemory, DEFAULT_PAIRS};
+    use crate::render::LogicalSize;
     use crate::ui::start::converter_core::{DEFAULT_DPI, categories, unit_named};
 
     #[test]
@@ -130,6 +153,32 @@ mod tests {
         }
         assert_eq!(memory.last_category(), Some(unit_named("km").expect("km").category()), "length first");
         assert_eq!(memory.dpi(), DEFAULT_DPI);
+    }
+
+    #[test]
+    fn the_window_opens_at_its_default_size_then_at_the_size_it_was_left_at_never_under_the_minimum() {
+        let size = |width, height| LogicalSize { width, height };
+        let mut memory = ConverterMemory::default();
+        assert_eq!(memory.window_size(), size(680.0, 460.0));
+        memory.keep_window_size(size(680.0, 460.0), size(999.6, 700.2));
+        assert_eq!(memory.window_size(), size(1000.0, 700.0), "whole DIPs");
+        memory.keep_window_size(size(1000.0, 700.0), size(400.0, 300.0));
+        assert_eq!(memory.window_size(), size(560.0, 360.0), "the minimum is the floor");
+    }
+
+    #[test]
+    fn a_window_a_short_screen_shrank_does_not_shrink_the_size_asked_for() {
+        let size = |width, height| LogicalSize { width, height };
+        let mut memory = ConverterMemory::default();
+        memory.keep_window_size(size(680.0, 460.0), size(1000.0, 700.0));
+        // Opened on a short work area, clamped to 800 x 500, closed as it was.
+        memory.keep_window_size(size(800.0, 500.0), size(800.0, 500.0));
+        assert_eq!(memory.window_size(), size(1000.0, 700.0), "still what was asked for");
+        // Sized there by the person: that is the new ask.
+        memory.keep_window_size(size(800.0, 500.0), size(760.0, 480.0));
+        assert_eq!(memory.window_size(), size(760.0, 480.0));
+        // A tall screen opens the size remembered.
+        assert_eq!(ConverterMemory::default().window_size(), size(680.0, 460.0));
     }
 
     #[test]

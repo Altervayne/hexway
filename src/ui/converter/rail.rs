@@ -6,19 +6,18 @@
 
 // -- Crate Imports --
 use super::compact::Metrics;
+use super::page::rail_width;
 use super::rail_rows::{RailGroup, RailRow, Tool, rail_rows};
 use super::rail_search::{Hit, Search};
-use crate::render::LogicalRect;
+use crate::render::{LogicalRect, LogicalSize};
 use crate::ui::start::converter_core::CategoryRef;
 
 /// The title bar the column sits under.
 pub(super) const TITLE_HEIGHT: f32 = 40.0;
-/// The rail's column, left of the unit page.
-pub(super) const RAIL_WIDTH: f32 = 152.0;
-/// Where a row's words start and how wide they may run, which is what a name
-/// has to fit.
+/// Where a row's words start and how much room the rail's column keeps to
+/// their right, which is what a name has to fit.
 pub(super) const NAME_LEFT: f32 = 18.0;
-pub(super) const NAME_WIDTH: f32 = 124.0;
+const NAME_RIGHT_ROOM: f32 = 10.0;
 /// The room kept under the list's last line.
 const BOTTOM_ROOM: f32 = 8.0;
 /// The height of a kind found by the search, and of a unit found, which has
@@ -57,9 +56,15 @@ pub(super) struct Placed {
     pub(super) bottom: f32,
 }
 
-/// The rail's column in a window `height` tall, under the title bar.
-pub(in crate::ui) fn rail_column(height: f32) -> LogicalRect {
-    LogicalRect { left: 0.0, top: TITLE_HEIGHT, right: RAIL_WIDTH, bottom: height }
+/// The rail's column in a window of `size`, left of the unit page and under
+/// the title bar.
+pub(in crate::ui) fn rail_column(size: LogicalSize) -> LogicalRect {
+    LogicalRect { left: 0.0, top: TITLE_HEIGHT, right: rail_width(size.width), bottom: size.height }
+}
+
+/// How wide a name may run in a rail `column` wide.
+pub(super) fn name_width(column: f32) -> f32 {
+    column - NAME_LEFT - NAME_RIGHT_ROOM
 }
 
 /// What the rail holds between frames.

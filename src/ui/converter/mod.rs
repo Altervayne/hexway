@@ -5,12 +5,13 @@
 //! (`keys`), and the category rail: its rows and names (`rail_rows`), its
 //! list and scroll (`rail`), the search over names (`rail_search`), what
 //! choosing does to the window (`rail_actions`) and its drawing
-//! (`rail_draw`, with the search box in `rail_search_draw`); its sizes at the
-//! window's minimum height are in `compact`. The unit picker is a sheet over
-//! the page: its lines and scroll (`picker`), its type-to-jump letters (`picker_jump`), what it does
-//! to the window (`picker_actions`), its drawing (`picker_draw`) and the marks
-//! a unit's line carries (`marks`); the tips of its lines and of Swap are in
-//! `tip`. The rail's Tools pages are the Colour page (`colour_model`,
+//! (`rail_draw`, with the search box in `rail_search_draw`); its sizes in a
+//! window under the full height are in `compact`. The window sizes between a
+//! minimum and what the screen allows: `page` places the parts from its size.
+//! The unit picker is a sheet over the page: its lines and scroll (`picker`),
+//! its type-to-jump letters (`picker_jump`), what it does to the window
+//! (`picker_actions`), its drawing (`picker_draw`) and the marks a unit's line
+//! carries (`marks`); the tips of its lines and of Swap are in `tip`. The rail's Tools pages are the Colour page (`colour_model`,
 //! `colour_page`) and the Number bases page (`bases_model`, `bases_page`),
 //! both a card of rows (`code_card`, placed by `tool_layout`) and kept by
 //! `tool_pages`; the pixel density field is `dpi_field`. It reads, converts
@@ -66,7 +67,7 @@ mod window;
 use crate::locale::TextKey;
 
 pub use memory::ConverterMemory;
-pub use page::{CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE};
+pub use page::CONVERTER_MINIMUM_SIZE;
 pub use picker_jump::JUMP_CLEARS_AFTER;
 pub use tip::{ConverterTip, ConverterTipOwner};
 pub(in crate::ui) use keys::{KeyCommand, chord_command, key_command};

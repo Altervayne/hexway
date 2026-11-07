@@ -7,7 +7,8 @@
 // -- Crate Imports --
 use super::code_card::{CodeRow, draw_card};
 use super::colour_model::ColourRow;
-use super::tool_layout::{CHECKER_SIDE, COLOUR_CARD_TOP, PLATE, SWATCH, SWATCH_POINT_DEPTH, card_rect, note_rect};
+use super::page::FULL_HEIGHT;
+use super::tool_layout::{CHECKER_SIDE, COLOUR_CARD_TOP, SWATCH_POINT_DEPTH, card_rect, note_rect, plate_rect, swatch_rect};
 use super::window::{Drawn, Scene};
 use crate::locale::TextKey;
 use crate::render::{
@@ -24,15 +25,15 @@ const CMYK_NAME: &str = "CMYK";
 /// Draw the Colour page.
 pub(super) fn draw_colour_page(context: &mut RenderContext<'_>, scene: &Scene<'_>, drawn: &mut Drawn) -> Result<(), RenderError> {
     let model = scene.state.tools.colour();
-    draw_swatch(context, scene.palette, model.colour())?;
+    draw_swatch(context, scene.palette, (swatch_rect(scene.size), plate_rect(scene.size)), model.colour())?;
     let rows: Vec<CodeRow<'_>> = ColourRow::ALL
         .into_iter()
         .enumerate()
         .map(|(at, row)| CodeRow { name: row.label(), edit: model.row(at), refused: model.is_refused(at), copyable: model.code(at).is_some() })
         .collect();
-    let card = card_rect(COLOUR_CARD_TOP, rows.len(), scene.size.height);
+    let card = card_rect(COLOUR_CARD_TOP, rows.len(), scene.size);
     draw_card(context, scene, card, &rows, drawn)?;
-    if scene.size.height >= super::page::CONVERTER_SIZE.height {
+    if scene.size.height >= FULL_HEIGHT {
         let note = format!("{CMYK_NAME}: {}", scene.catalog.text(CMYK_NOTE));
         context.draw_text(&note, TextStyle::Caption, note_rect(card), scene.palette.text_tertiary, TextAlignment::Leading)?;
     }
@@ -41,11 +42,11 @@ pub(super) fn draw_colour_page(context: &mut RenderContext<'_>, scene: &Scene<'_
 
 /// The hexagon and the plate in `colour`, each over a checkerboard when the
 /// colour is not opaque, outlined.
-fn draw_swatch(context: &mut RenderContext<'_>, palette: &Palette, colour: Colour) -> Result<(), RenderError> {
-    let hexagon = Shape::Hexagon { bounds: SWATCH, point_depth: SWATCH_POINT_DEPTH, axis: ShapeAxis::Horizontal };
-    let plate = Shape::RoundedRect { bounds: PLATE, radius: 6.0 };
+fn draw_swatch(context: &mut RenderContext<'_>, palette: &Palette, (swatch, plate): (LogicalRect, LogicalRect), colour: Colour) -> Result<(), RenderError> {
+    let hexagon = Shape::Hexagon { bounds: swatch, point_depth: SWATCH_POINT_DEPTH, axis: ShapeAxis::Horizontal };
+    let (plate_bounds, plate) = (plate, Shape::RoundedRect { bounds: plate, radius: 6.0 });
     let fill = Color::from_rgb8(colour.rgb.red, colour.rgb.green, colour.rgb.blue).with_alpha(f32::from(colour.alpha) / 255.0);
-    for (shape, bounds, inset) in [(&hexagon, SWATCH, SWATCH_POINT_DEPTH), (&plate, PLATE, 0.0)] {
+    for (shape, bounds, inset) in [(&hexagon, swatch, SWATCH_POINT_DEPTH), (&plate, plate_bounds, 0.0)] {
         if colour.alpha < 255 {
             context.fill_shape(shape, Fill::Solid(CHECKER_LIGHT))?;
             draw_checkers(context, bounds, inset)?;

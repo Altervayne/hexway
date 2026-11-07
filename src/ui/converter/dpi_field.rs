@@ -23,8 +23,8 @@ pub(super) fn draw_dpi_field(context: &mut RenderContext<'_>, scene: &Scene<'_>,
         return Ok(());
     }
     let palette = scene.palette;
-    context.draw_text(scene.catalog.text(DPI), TextStyle::Label, dpi_label_rect(), palette.text_tertiary, TextAlignment::Leading)?;
-    let bounds = dpi_field_rect();
+    context.draw_text(scene.catalog.text(DPI), TextStyle::Label, dpi_label_rect(scene.size), palette.text_tertiary, TextAlignment::Leading)?;
+    let bounds = dpi_field_rect(scene.size);
     let target = ConverterTarget::Dpi;
     let focused = scene.focus == Some(target);
     let field = model.dpi_field();

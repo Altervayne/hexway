@@ -1,9 +1,10 @@
 //! Swap, between the rows, and Copy, the accent button under the echo line
-//! with its right edge on the column's. Copy dims and takes no click while
-//! there is no result; just after a copy its glyph is the check.
+//! with its right edge on the column's and at least a unit button's width.
+//! Copy dims and takes no click while there is no result; just after a copy
+//! its glyph is the check.
 
 // -- Crate Imports --
-use super::page::{COPY_HEIGHT, COPY_MINIMUM_WIDTH, COPY_PADDING, COPY_TOP, PAGE_RIGHT, SWAP_BUTTON};
+use super::page::{COPY_PADDING, PageLayout};
 use super::window::{ConverterTarget, Drawn, Scene};
 use crate::locale::TextKey;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle};
@@ -21,7 +22,7 @@ const GLYPH_GAP: f32 = 6.0;
 /// Swap: the swap glyph on a control plate.
 pub(super) fn draw_swap(context: &mut RenderContext<'_>, scene: &Scene<'_>, drawn: &mut Drawn) -> Result<(), RenderError> {
     let palette = scene.palette;
-    let bounds = SWAP_BUTTON;
+    let bounds = PageLayout::of(scene.size).swap();
     let target = ConverterTarget::Swap;
     let (hovered, pressed) = scene.is_hot(target);
     let hot = hovered || pressed;
@@ -43,8 +44,7 @@ pub(super) fn draw_copy(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
     let label = scene.catalog.text(COPY);
     let label_width = context.measure_text(label, TextStyle::BodyStrong).width.ceil();
     let content = GLYPH_SIDE + GLYPH_GAP + label_width;
-    let width = (content + COPY_PADDING * 2.0).max(COPY_MINIMUM_WIDTH);
-    let bounds = LogicalRect { left: PAGE_RIGHT - width, top: COPY_TOP, right: PAGE_RIGHT, bottom: COPY_TOP + COPY_HEIGHT };
+    let bounds = PageLayout::of(scene.size).copy(content + COPY_PADDING * 2.0);
     let target = ConverterTarget::Copy;
     let enabled = scene.state.model.copy_text(scene.catalog).is_some();
     let (hovered, pressed) = scene.is_hot(target);

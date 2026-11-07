@@ -45,6 +45,9 @@ impl AppState {
         }
         instance.follow_own_icon(&self.render_device);
         self.draw_pane(pane);
+        if pane == Pane::Converter {
+            self.reanchor_converter_tip();
+        }
     }
 
     /// The person finished moving or sizing a settings or editor window: its
@@ -53,6 +56,7 @@ impl AppState {
         for pane in Pane::ALL {
             self.sync_pane(pane);
         }
+        self.reanchor_converter_tip();
         self.refresh_window_lists();
     }
 

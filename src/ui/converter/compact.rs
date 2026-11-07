@@ -1,12 +1,12 @@
-//! What the window sizes by its height. A short work area shortens the window
-//! below its full 400 DIPs, down to 360; there the rail's search box is 28 DIPs
-//! tall instead of 32, its rows 24 instead of 28 and its group headers 20
-//! instead of 24, so the list shows more of itself. The page keeps its places,
-//! the key hints follow the window's foot and the picker's sheet takes the
-//! height that is left.
+//! What the window sizes by its height. A window shorter than its full 400
+//! DIPs, down to 360, has the rail's search box 28 DIPs tall instead of 32, its
+//! rows 24 instead of 28 and its group headers 20 instead of 24, so the list
+//! shows more of itself. The page keeps its places, the key hints follow the
+//! window's foot and the picker's sheet takes the height that is left. The
+//! search box's width follows the rail's column.
 
 // -- Crate Imports --
-use super::page::CONVERTER_SIZE;
+use super::page::FULL_HEIGHT;
 use crate::render::LogicalRect;
 
 /// The rail's sizes at one window height.
@@ -42,6 +42,6 @@ const COMPACT: Metrics = Metrics {
 impl Metrics {
     /// The sizes in a window `height` tall.
     pub(super) fn of(height: f32) -> Metrics {
-        if height < CONVERTER_SIZE.height { COMPACT } else { FULL }
+        if height < FULL_HEIGHT { COMPACT } else { FULL }
     }
 }

@@ -236,10 +236,13 @@ pub fn create_settings_window(
     create_framed_window(client, dpi, title, WS_OVERLAPPEDWINDOW)
 }
 
-/// Create a window on the settings window's frame that cannot be maximized:
-/// no maximize box, so Win+Up, a double-click on its caption and Aero Snap
-/// leave it alone. It keeps the sizing frame the caption handling is built
-/// on; `set_fixed_size` turns its borders into plain ones.
+/// Create a window on the settings window's frame without a maximize box:
+/// the Maximize command, Win+Up and a double-click on its caption do not
+/// maximize it. It keeps the sizing frame the caption handling is built on,
+/// so it sizes from its borders down to `set_minimum_size`'s, and the system
+/// may still snap it to half a screen or stretch it vertically from the top
+/// or bottom edge. `set_fixed_size` turns its borders into plain ones and
+/// pins that size.
 pub fn create_fixed_window(client: ScreenRectangle, dpi: u32, title: &str) -> Result<Window, Error> {
     create_framed_window(client, dpi, title, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX)
 }

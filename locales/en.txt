@@ -4661,12 +4661,7 @@ microphone_named = {app} is using your microphone
 camera_named = {app} is using your camera
 # {app}: an app's name as Windows records it.
 location_named = {app} is using your location
-# A Wide bar's indicator rows.
-microphone_short = Microphone in use
-camera_short = Camera in use
-location_short = Location in use
-# The language indicator's card, and its Wide row. {language}: the
-# language's name, or its three letters on a Wide row.
+# The language indicator's card. {language}: the language's name.
 input_language = Input language: {language}
 # The clock's card, under its long date. {week}: the week's number.
 card_week = Week {week}
@@ -5192,6 +5187,7 @@ settings = Your settings stay as they are.
 running = Hexway closes for a moment and opens again.
 holding = The Windows taskbar shows for a moment, then Hexway takes its place again.
 # What quitting Hexway for the update ends, one line, the first that applies.
+recording = The recording stops, and its video is saved.
 trial = The 15 s trial ends, and the Windows taskbar stays.
 keep_or_revert = Your last change in Hexway is undone unless you keep it first.
 bluetooth = Bluetooth turns back on first.
@@ -5792,6 +5788,14 @@ no_chrome = Not recorded: the recording's border could not be shown.
 cancelled_screens = The screens changed, so the recording was cancelled.
 # The line when Copy file could not put the file on the clipboard.
 file_not_copied = File not copied.
+# The chip at a start after a crash cut a recording short: the file it
+# saved is named under it.
+interrupted = A recording was interrupted.
+# The Snip item's tip while a recording runs.
+click_to_stop = Recording. Click to stop.
+# The line when a screen tool is asked for while Hexway quits, waiting for a
+# recording's file.
+quitting = Hexway is closing once the video is saved.
 
 [hexsnap.role]
 # The plate's word for the role of a control found inside an app, after its

@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::model::Side;
-use super::page::{caption_rect, field_rect, label_rect, unit_rect};
+use super::page::PageLayout;
 use super::window::{ConverterTarget, Drawn, Scene};
 use crate::locale::TextKey;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle};
@@ -30,12 +30,13 @@ const CHEVRON_INSET: f32 = 10.0;
 pub(super) fn draw_row(context: &mut RenderContext<'_>, scene: &Scene<'_>, side: Side, drawn: &mut Drawn) -> Result<(), RenderError> {
     let palette = scene.palette;
     let model = &scene.state.model;
+    let page = PageLayout::of(scene.size);
     let label = match side {
         Side::From => FROM,
         Side::To => TO,
     };
-    context.draw_text(scene.catalog.text(label), TextStyle::Label, label_rect(side), palette.text_tertiary, TextAlignment::Leading)?;
-    let bounds = field_rect(side);
+    context.draw_text(scene.catalog.text(label), TextStyle::Label, page.label(side), palette.text_tertiary, TextAlignment::Leading)?;
+    let bounds = page.field(side);
     let target = ConverterTarget::Field(side);
     let focused = scene.focus == Some(target);
     let refused = model.is_unreadable(side);
@@ -64,7 +65,7 @@ pub(super) fn draw_row(context: &mut RenderContext<'_>, scene: &Scene<'_>, side:
     if refused {
         context.stroke_shape(&scene.shape(bounds), REFUSED_STROKE, palette.status_critical)?;
         let caption = scene.catalog.text(NOT_A_NUMBER);
-        context.draw_text(caption, TextStyle::Caption, caption_rect(side), palette.status_critical, TextAlignment::Leading)?;
+        context.draw_text(caption, TextStyle::Caption, page.caption(side), palette.status_critical, TextAlignment::Leading)?;
     }
     drawn.hits.push((bounds, target));
     draw_unit_button(context, scene, side, drawn)
@@ -73,7 +74,7 @@ pub(super) fn draw_row(context: &mut RenderContext<'_>, scene: &Scene<'_>, side:
 /// `side`'s unit button: the unit's symbol and a chevron.
 fn draw_unit_button(context: &mut RenderContext<'_>, scene: &Scene<'_>, side: Side, drawn: &mut Drawn) -> Result<(), RenderError> {
     let palette = scene.palette;
-    let bounds = unit_rect(side);
+    let bounds = PageLayout::of(scene.size).unit(side);
     let target = ConverterTarget::Unit(side);
     let (hovered, pressed) = scene.is_hot(target);
     let fill = if hovered || pressed { palette.surface_pressed } else { palette.surface_control };

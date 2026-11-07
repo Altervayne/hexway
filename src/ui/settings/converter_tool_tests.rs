@@ -17,7 +17,7 @@ use super::{ConverterAction, SettingsView};
 use crate::config::BarStyle;
 use crate::render::theme::Rgb8;
 use crate::render::{LogicalRect, RenderDevice};
-use crate::ui::converter::{CONVERTER_SIZE, ConverterTarget, Side};
+use crate::ui::converter::{ConverterTarget, Side};
 use crate::ui::start::converter_core::unit_named;
 use crate::ui::start::{Prefill, StartButton, StartKey, StartModifiers, StartPointerEvent};
 
@@ -46,7 +46,7 @@ fn texts(view: &SettingsView, rows: usize) -> Vec<String> {
 #[test]
 fn an_answer_opens_the_colour_page_with_every_row_found_where_it_is_drawn_and_the_unit_page_gone() {
     let device = RenderDevice::new().expect("a render device");
-    let whole = LogicalRect { left: 0.0, top: 0.0, right: CONVERTER_SIZE.width, bottom: CONVERTER_SIZE.height };
+    let whole = LogicalRect { left: 0.0, top: 0.0, right: 560.0, bottom: 400.0 };
     for tag in ["en", "fr"] {
         for style in [BarStyle::Premium, BarStyle::Console] {
             let mut view = colour_window(tag, style);

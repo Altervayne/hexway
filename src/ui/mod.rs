@@ -96,7 +96,7 @@ pub use settings::{
 };
 pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use converter::{
-    CONVERTER_MINIMUM_HEIGHT, CONVERTER_SIZE, CONVERTER_TITLE, ConverterMemory, ConverterTip, ConverterTipOwner,
+    CONVERTER_MINIMUM_SIZE, CONVERTER_TITLE, ConverterMemory, ConverterTip, ConverterTipOwner,
     JUMP_CLEARS_AFTER,
 };
 pub use settings::ConverterAction;

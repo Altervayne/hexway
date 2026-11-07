@@ -52,7 +52,7 @@ pub(super) fn draw_picker(context: &mut RenderContext<'_>, scene: &Scene<'_>, pi
     let palette = scene.palette;
     let placed = picker.placed();
     let content = placed.last().map_or(0.0, |last| last.bottom);
-    let sheet = sheet_rect(scene.size.height, content);
+    let sheet = sheet_rect(scene.size, content);
     let list = LogicalRect {
         left: sheet.left + SHEET_PADDING,
         top: sheet.top + SHEET_PADDING,

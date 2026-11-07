@@ -7,18 +7,20 @@
 
 // -- Crate Imports --
 use super::compact::Metrics;
-use super::rail::{Heading, Line, NAME_LEFT, NAME_WIDTH, RAIL_WIDTH, rail_column, wanted_line};
-use super::rail_rows::{RailRow, rail_name};
+use super::page::{CONVERTER_MINIMUM_SIZE, rail_width};
+use super::rail::{Heading, Line, NAME_LEFT, name_width, rail_column, wanted_line};
+use super::rail_rows::{RailRow, rail_name, short_name};
 use super::rail_search::Hit;
 use super::rail_search_draw::draw_search;
 use super::window::{ConverterTarget, Drawn, Scene};
 use crate::config::BarStyle;
-use crate::locale::TextKey;
+use crate::locale::{Catalog, TextKey};
 use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle,
 };
 use crate::ui::controls::draw_focus_ring;
 use crate::ui::copy::console_upper;
+use crate::ui::start::converter_core::CategoryRef;
 
 const CATEGORIES: TextKey = TextKey::new("converter.rail.categories");
 const UNITS: TextKey = TextKey::new("converter.rail.units");
@@ -26,6 +28,12 @@ const NO_MATCH: TextKey = TextKey::new("converter.rail.no_match");
 
 /// A row's plate sits this far inside the column.
 const PLATE_INSET: f32 = 4.0;
+/// The search box ends this far from the column's right edge.
+const SEARCH_INSET: f32 = 8.0;
+/// How much more room than the minimum rail's a full name needs, and the
+/// room it leaves over its measured width.
+const FULL_NAME_MARGIN: f32 = 8.0;
+const FULL_NAME_SPARE: f32 = 2.0;
 /// A header's text starts here; the console's bullet takes `BULLET_ROOM` more.
 const HEADER_LEFT: f32 = 12.0;
 const BULLET_ROOM: f32 = 14.0;
@@ -50,13 +58,13 @@ pub(super) fn draw_rail(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
     let palette = scene.palette;
     let rail = &scene.state.rail;
     let scale = context.dpi_scale();
-    let column = rail_column(scene.size.height);
+    let column = rail_column(scene.size);
     context.fill_rect(column, palette.surface_raised)?;
-    let edge = LogicalRect { left: scale.snap(RAIL_WIDTH) - scale.device_pixel(), right: scale.snap(RAIL_WIDTH), ..column };
+    let edge = LogicalRect { left: scale.snap(column.right) - scale.device_pixel(), right: scale.snap(column.right), ..column };
     let divider = if scene.style == BarStyle::Premium { palette.stroke_subtle } else { palette.stroke_strong };
     context.fill_rect(edge, divider)?;
     let metrics = Metrics::of(scene.size.height);
-    draw_search(context, scene, metrics.search, drawn)?;
+    draw_search(context, scene, LogicalRect { right: column.right - SEARCH_INSET, ..metrics.search }, drawn)?;
 
     let list = LogicalRect { top: metrics.list_top, right: edge.left, ..column };
     let placed = rail.lines(metrics);
@@ -82,7 +90,7 @@ pub(super) fn draw_rail(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
     if limit > 0.0 {
         let length = (list.height() * list.height() / (list.height() + limit)).max(THUMB_MINIMUM);
         let top = list.top + (list.height() - length) * (scroll / limit);
-        let thumb = LogicalRect { left: RAIL_WIDTH - THUMB_LEFT, top, right: RAIL_WIDTH - THUMB_RIGHT, bottom: top + length };
+        let thumb = LogicalRect { left: column.right - THUMB_LEFT, top, right: column.right - THUMB_RIGHT, bottom: top + length };
         context.fill_shape(&Shape::RoundedRect { bounds: thumb, radius: 2.0 }, Fill::Solid(palette.stroke_strong))?;
     }
     Ok(())
@@ -98,6 +106,7 @@ fn draw_line(
 ) -> Result<(), RenderError> {
     let palette = scene.palette;
     let rail = &scene.state.rail;
+    let text = text_box(scene, bounds);
     let answers = |target: ConverterTarget, drawn: &mut Drawn| {
         let shown = LogicalRect { top: bounds.top.max(list.top), bottom: bounds.bottom.min(list.bottom), ..bounds };
         drawn.hits.push((shown, target));
@@ -107,8 +116,8 @@ fn draw_line(
         Line::Category(category) => {
             let target = ConverterTarget::Category(category);
             let selected = scene.state.place() == RailRow::Category(category);
-            let name = rail_name(category, scene.catalog);
-            draw_row(context, scene, bounds, target, selected, |context, ink| draw_name(context, name, bounds, ink))?;
+            let name = fitted_name(context, scene.catalog, category, text.width());
+            draw_row(context, scene, bounds, target, selected, |context, ink| draw_name(context, name, text, ink))?;
             answers(target, drawn);
             Ok(())
         }
@@ -116,7 +125,7 @@ fn draw_line(
             let target = ConverterTarget::Tool(tool);
             let selected = scene.state.place() == RailRow::Tool(tool);
             let name = scene.catalog.text(tool.name());
-            draw_row(context, scene, bounds, target, selected, |context, ink| draw_name(context, name, bounds, ink))?;
+            draw_row(context, scene, bounds, target, selected, |context, ink| draw_name(context, name, text, ink))?;
             answers(target, drawn);
             Ok(())
         }
@@ -125,18 +134,18 @@ fn draw_line(
             let selected = at == rail.search.highlighted();
             match rail.search.hits()[at] {
                 Hit::Category(category) => {
-                    let name = rail_name(category, scene.catalog);
-                    draw_row(context, scene, bounds, target, selected, |context, ink| draw_name(context, name, bounds, ink))?;
+                    let name = fitted_name(context, scene.catalog, category, text.width());
+                    draw_row(context, scene, bounds, target, selected, |context, ink| draw_name(context, name, text, ink))?;
                 }
                 Hit::Tool(tool) => {
                     let name = scene.catalog.text(tool.name());
-                    draw_row(context, scene, bounds, target, selected, |context, ink| draw_name(context, name, bounds, ink))?;
+                    draw_row(context, scene, bounds, target, selected, |context, ink| draw_name(context, name, text, ink))?;
                 }
                 Hit::Unit(unit) => {
                     let name = capitalised(scene.catalog.text(unit.name()));
                     let kind = rail_name(unit.category(), scene.catalog);
                     draw_row(context, scene, bounds, target, selected, |context, ink| {
-                        let first = LogicalRect { top: bounds.top + HIT_NAME_TOP, bottom: bounds.top + HIT_NAME_TOP + HIT_NAME_HEIGHT, ..text_box(bounds) };
+                        let first = LogicalRect { top: bounds.top + HIT_NAME_TOP, bottom: bounds.top + HIT_NAME_TOP + HIT_NAME_HEIGHT, ..text };
                         context.draw_text(&name, TextStyle::Body, first, ink, TextAlignment::Leading)?;
                         let second = LogicalRect { top: first.bottom, bottom: first.bottom + HIT_KIND_HEIGHT, ..first };
                         let quiet = if selected { palette.text_secondary } else { palette.text_tertiary };
@@ -165,7 +174,7 @@ fn draw_row(
     say: impl FnOnce(&mut RenderContext<'_>, Color) -> Result<(), RenderError>,
 ) -> Result<(), RenderError> {
     let palette = scene.palette;
-    let plate = LogicalRect { left: PLATE_INSET, right: RAIL_WIDTH - PLATE_INSET, ..bounds };
+    let plate = LogicalRect { left: PLATE_INSET, right: rail_column(scene.size).right - PLATE_INSET, ..bounds };
     let middle = (plate.top + plate.bottom) / 2.0;
     let (hovered, pressed) = scene.is_hot(target);
     if selected {
@@ -193,14 +202,32 @@ fn draw_row(
     Ok(())
 }
 
-/// A kind's name, in the row's one line.
-fn draw_name(context: &mut RenderContext<'_>, name: &str, bounds: LogicalRect, ink: Color) -> Result<(), RenderError> {
-    context.draw_text(name, TextStyle::Body, text_box(bounds), ink, TextAlignment::Leading)
+/// A kind's name in `text`, the row's one line.
+fn draw_name(context: &mut RenderContext<'_>, name: &str, text: LogicalRect, ink: Color) -> Result<(), RenderError> {
+    context.draw_text(name, TextStyle::Body, text, ink, TextAlignment::Leading)
 }
 
 /// Where a row's words sit.
-fn text_box(bounds: LogicalRect) -> LogicalRect {
-    LogicalRect { left: NAME_LEFT, right: NAME_LEFT + NAME_WIDTH, ..bounds }
+fn text_box(scene: &Scene<'_>, bounds: LogicalRect) -> LogicalRect {
+    LogicalRect { left: NAME_LEFT, right: NAME_LEFT + name_width(rail_column(scene.size).right), ..bounds }
+}
+
+/// The name a kind shows in a row with `room` for its words: its own catalog
+/// name when it fits, else the short one a kind with a long name has.
+fn fitted_name<'a>(context: &RenderContext<'_>, catalog: &'a Catalog, category: CategoryRef, room: f32) -> &'a str {
+    let full = catalog.text(category.name());
+    if short_name(category).is_none() || shows_full_name(context.measure_text(full, TextStyle::Body).width, room) {
+        return full;
+    }
+    rail_name(category, catalog)
+}
+
+/// Whether a name `measured` wide shows in full in a row with `room` for it,
+/// rather than the short one. Never in the rail of the minimum width or one
+/// within `FULL_NAME_MARGIN` of it, whatever a font measures, so the minimum
+/// keeps its look; elsewhere when it fits with `FULL_NAME_SPARE` to spare.
+fn shows_full_name(measured: f32, room: f32) -> bool {
+    room >= name_width(rail_width(CONVERTER_MINIMUM_SIZE.width)) + FULL_NAME_MARGIN && measured <= room - FULL_NAME_SPARE
 }
 
 /// A group's header: its words in the label style, with the console's hexagon
@@ -227,7 +254,7 @@ fn draw_header(context: &mut RenderContext<'_>, scene: &Scene<'_>, heading: Head
             console_upper(scene.catalog.text(key))
         }
     };
-    let text = LogicalRect { left, right: NAME_LEFT + NAME_WIDTH, ..bounds };
+    let text = LogicalRect { left, right: NAME_LEFT + name_width(rail_column(scene.size).right), ..bounds };
     context.draw_text(&words, TextStyle::Label, text, palette.text_tertiary, TextAlignment::Leading)
 }
 
@@ -236,4 +263,60 @@ fn draw_header(context: &mut RenderContext<'_>, scene: &Scene<'_>, heading: Head
 fn capitalised(name: &str) -> String {
     let mut letters = name.chars();
     letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{SEARCH_INSET, fitted_name, shows_full_name};
+    use crate::locale::Catalog;
+    use crate::render::{LogicalSize, RenderDevice, TextStyle};
+    use crate::ui::converter::page::rail_width;
+    use crate::ui::converter::rail::{name_width, rail_column};
+    use crate::ui::converter::rail_rows::{listed_categories, rail_name, short_name};
+
+    #[test]
+    fn a_full_name_shows_only_beyond_the_minimum_rail_and_when_it_fits_with_room_to_spare() {
+        let minimum = name_width(rail_width(560.0));
+        assert_eq!(minimum, 124.0);
+        assert!(!shows_full_name(10.0, minimum), "the minimum keeps the short names whatever a font measures");
+        assert!(!shows_full_name(10.0, minimum + 7.0), "and so does a rail just wider");
+        assert!(shows_full_name(100.0, minimum + 8.0), "a rail 8 wider can show them");
+        assert!(shows_full_name(170.0, 172.0), "2 to spare");
+        assert!(!shows_full_name(171.0, 172.0), "less than 2 to spare");
+        assert!(!shows_full_name(300.0, 172.0));
+    }
+
+    #[test]
+    fn the_search_box_and_the_names_follow_the_rail_column() {
+        let minimum = rail_column(LogicalSize { width: 560.0, height: 400.0 });
+        assert_eq!(minimum.right - SEARCH_INSET, 144.0, "the search box ends where it always did");
+        assert_eq!(rail_column(LogicalSize { width: 680.0, height: 460.0 }).right - SEARCH_INSET, 192.0);
+    }
+
+    #[test]
+    fn a_kind_with_a_long_name_shows_the_short_one_at_the_minimum_and_its_own_in_a_wide_rail() {
+        let device = RenderDevice::new().expect("a render device");
+        device
+            .draw_pixels(200, 40, |context| {
+                for tag in ["en", "fr"] {
+                    let catalog = Catalog::bundled(tag).expect("bundled");
+                    let (narrow, wide) = (name_width(rail_width(560.0)), name_width(rail_width(1000.0)));
+                    let long: Vec<_> = listed_categories().into_iter().filter(|category| short_name(*category).is_some()).collect();
+                    assert!(long.len() >= 2, "{tag}: the kinds with a short name");
+                    for category in long {
+                        let short = rail_name(category, catalog);
+                        assert_eq!(fitted_name(context, catalog, category, narrow), short, "{tag}: the minimum shows {short}");
+                        let full = catalog.text(category.name());
+                        assert!(context.measure_text(full, TextStyle::Body).width <= wide - 2.0, "{tag}: {full} fits the widest rail");
+                        assert_eq!(fitted_name(context, catalog, category, wide), full, "{tag}: a wide rail shows {full}");
+                    }
+                }
+                Ok(())
+            })
+            .expect("measured");
+    }
 }

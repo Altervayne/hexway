@@ -25,7 +25,7 @@ pub(super) fn draw_bases_page(context: &mut RenderContext<'_>, scene: &Scene<'_>
             copyable: model.code(at).is_some(),
         })
         .collect();
-    let card = card_rect(BASES_CARD_TOP, rows.len(), scene.size.height);
+    let card = card_rect(BASES_CARD_TOP, rows.len(), scene.size);
     draw_card(context, scene, card, &rows, drawn)?;
     context.draw_text(scene.catalog.text(NOTE), TextStyle::Caption, note_rect(card), scene.palette.text_tertiary, TextAlignment::Leading)
 }

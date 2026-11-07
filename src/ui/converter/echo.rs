@@ -5,10 +5,10 @@
 
 // -- Crate Imports --
 use super::model::{ConverterModel, Side};
-use super::page::{ECHO_BELOW_CAPTION, ECHO_HEIGHT, ECHO_TOP, PAGE_LEFT, PAGE_RIGHT};
+use super::page::PageLayout;
 use super::window::Scene;
 use crate::locale::{Catalog, TemplateKey, TextKey};
-use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::render::{Error as RenderError, RenderContext, TextAlignment, TextStyle};
 use crate::ui::start::converter_core::{convert, result_text, shown};
 
 /// {from}: one and the From unit; {to}: what it is in the To unit; {note}:
@@ -48,8 +48,7 @@ pub(super) fn echo_text(model: &ConverterModel, catalog: &Catalog) -> String {
 
 pub(super) fn draw_echo(context: &mut RenderContext<'_>, scene: &Scene<'_>) -> Result<(), RenderError> {
     let model = &scene.state.model;
-    let top = if model.is_unreadable(Side::To) { ECHO_BELOW_CAPTION } else { ECHO_TOP };
-    let bounds = LogicalRect { left: PAGE_LEFT, top, right: PAGE_RIGHT, bottom: top + ECHO_HEIGHT };
+    let bounds = PageLayout::of(scene.size).echo(model.is_unreadable(Side::To));
     let text = echo_text(model, scene.catalog);
     context.draw_text(&text, TextStyle::Caption, bounds, scene.palette.text_secondary, TextAlignment::Leading)
 }
