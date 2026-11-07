@@ -7,6 +7,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 // -- Crate Imports --
+use super::record_dot::RecordDotCell;
 use super::spec::{BarSpec, ModuleKind};
 use super::tray::{TrayCell, TrayChevron};
 use super::{clock_state, module_order, status_state};
@@ -19,6 +20,8 @@ use crate::ui::widgets::{
 /// Each zone's widgets for what `spec` shows, in its lineup's order, drawing
 /// from the bar's shared samples, the clock's state and the Start button's
 /// attention count and picture. A module with no widget yet is skipped.
+/// While a recording runs, its red dot opens the End zone, whatever the
+/// lineup.
 pub(super) fn build_zones(
     spec: &BarSpec,
     telemetry: &TelemetryCells,
@@ -30,7 +33,11 @@ pub(super) fn build_zones(
     let indicators = status.indicators.borrow().kinds();
     let tray = status.tray.borrow().on_bar.len();
     let tray = (!status.tray.borrow().is_empty()).then_some(tray);
-    module_order::drawn_kinds(&spec.lineup, state.world_count(), &indicators, tray).map(|(_, kinds)| {
+    let mut drawn = module_order::drawn_kinds(&spec.lineup, state.world_count(), &indicators, tray);
+    if status.record_dot.shows() {
+        drawn[2].1.insert(0, ModuleKind::RecordingDot);
+    }
+    drawn.map(|(_, kinds)| {
         kinds
             .into_iter()
             .filter_map(|kind| {
@@ -49,6 +56,7 @@ pub(super) fn build_zones(
                     ModuleKind::Indicator(kind) => Box::new(Indicator::new(kind, Rc::clone(&status.indicators))),
                     ModuleKind::TrayChevron => Box::new(TrayChevron::new(Rc::clone(&status.tray))),
                     ModuleKind::TrayIcon(slot) => Box::new(TrayCell::new(usize::from(slot), Rc::clone(&status.tray))),
+                    ModuleKind::RecordingDot => Box::new(RecordDotCell),
                     _ => return None,
                 };
                 Some((kind, widget))

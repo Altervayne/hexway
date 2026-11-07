@@ -1,7 +1,7 @@
-//! The End zone's groups as the placement packs them: telemetry, the tray's
-//! cells with Hexway's indicators, and the system modules, and the gaps
-//! between neighbouring cells of the tray group, or the rows of a Wide bar's
-//! grid in their place.
+//! The End zone's groups as the placement packs them: the recording dot,
+//! telemetry, the tray's cells with Hexway's indicators, and the system
+//! modules, and the gaps between neighbouring cells of the tray group, or the
+//! rows of a Wide bar's grid in their place.
 
 // -- Crate Imports --
 use super::metrics::indicator_gap;
@@ -20,6 +20,17 @@ pub(super) fn is_cell(item: &Item) -> bool {
     is_cell_kind(item.module.kind)
 }
 
+/// Whether a module of `kind` takes a 28 DIP square on a Wide bar: a cell of
+/// the tray group, or the recording dot, a one-cell grid of its own.
+pub(super) fn is_square_kind(kind: ModuleKind) -> bool {
+    is_cell_kind(kind) || kind == ModuleKind::RecordingDot
+}
+
+/// Whether `group` is the recording dot's own.
+pub(super) fn is_dot_group(group: &[Item]) -> bool {
+    group.first().is_some_and(|item| item.module.kind == ModuleKind::RecordingDot)
+}
+
 /// The gaps between neighbouring cells of `group`, `gap` each.
 pub(super) fn inner_gaps(group: &[Item], gap: f32) -> f32 {
     group.windows(2).filter(|pair| is_cell(&pair[0]) && is_cell(&pair[1])).count() as f32 * gap
@@ -34,14 +45,15 @@ pub(super) fn group_main(spec: &BarSpec, group: &[Item], footprint_of: &dyn Fn(&
     group.iter().map(footprint_of).sum::<f32>() + inner_gaps(group, indicator_gap(spec))
 }
 
-/// The End zone's groups, in the zone's order: telemetry makes a group,
-/// the tray's cells and Hexway's indicators the tray's, the system modules (quick settings, the
-/// clock, the Notifications element) another, and neighbours of one group
-/// share it.
+/// The End zone's groups, in the zone's order: the recording dot is a group
+/// of its own, telemetry makes a group, the tray's cells and Hexway's
+/// indicators the tray's, the system modules (quick settings, the clock, the
+/// Notifications element) another, and neighbours of one group share it.
 pub(super) fn end_groups(items: Vec<Item>) -> Vec<Vec<Item>> {
     let group_of = |kind: ModuleKind| match kind {
         ModuleKind::Telemetry => 0,
         ModuleKind::Indicator(_) | ModuleKind::TrayChevron | ModuleKind::TrayIcon(_) => 1,
+        ModuleKind::RecordingDot => 3,
         _ => 2,
     };
     let mut groups: Vec<Vec<Item>> = Vec::new();

@@ -53,6 +53,8 @@ pub enum CardTarget {
     /// A toolbar button under a window's preview, by the window and the
     /// button's id: the app's words for it.
     ThumbButton { window: u64, id: u32 },
+    /// The red dot while a recording runs: its click stops it.
+    RecordingDot,
 }
 
 /// What a card says: a title for a Hexway card, none for a tip.

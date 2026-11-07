@@ -62,7 +62,11 @@ mod plan;
 mod plates;
 mod pointer;
 mod pop_out_shape;
+mod record_dot;
+#[cfg(test)]
+mod record_dot_tests;
 mod reveal;
+mod samples;
 mod shell_state;
 mod spec;
 mod start_anchor;
@@ -92,7 +96,7 @@ use crate::render::LogicalSize;
 use crate::ui::glyphs::LoadingBoxes;
 use crate::ui::widget::Widget;
 use zones::build_zones;
-use crate::ui::widgets::{ClockReading, StartPicture, TelemetryCells, clock_lines};
+use crate::ui::widgets::{ClockReading, StartPicture, TelemetryCells};
 use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
 
@@ -232,57 +236,6 @@ impl Bar {
         self.interaction = InteractionState::default();
         self.layout = BarLayout::default();
         self.follow_list_hold();
-    }
-
-    // ===================
-    //  Samples and state. Each setter reports whether what the bar shows
-    //  changed, so the caller repaints only then.
-    // ===================
-
-    pub fn set_cpu_load(&self, percent: u8) -> bool {
-        self.telemetry.set_cpu(percent)
-    }
-
-    pub fn set_memory_load(&self, percent: u8) -> bool {
-        self.telemetry.set_memory(percent)
-    }
-
-    /// The network rates show only on a horizontal console bar.
-    pub fn set_network_rates(&self, received: u64, sent: u64) -> bool {
-        let shown = self.spec.is_console() && self.spec.orientation() == Orientation::Horizontal;
-        self.telemetry.set_network(received, sent, shown)
-    }
-
-    /// The clock ticked: whether the time shown changed, or a lane of
-    /// unknown length moved.
-    pub fn on_clock_tick(&self, reading: ClockReading) -> bool {
-        let previous = self.clock.replace(Some(reading));
-        let lane_moved = self.badge_tick(reading.second);
-        clock_lines(previous, &self.spec, self.catalog) != clock_lines(Some(reading), &self.spec, self.catalog) || lane_moved
-    }
-
-    /// Draw in `catalog`'s language from the next frame.
-    pub fn set_catalog(&mut self, catalog: &'static Catalog) {
-        self.catalog = catalog;
-    }
-
-    /// How many windows want attention with no button on any bar.
-    pub fn set_start_attention(&self, count: usize) -> bool {
-        self.start_attention.replace(count) != count
-    }
-
-    /// What the Start button shows in place of the logo.
-    pub fn set_start_picture(&self, picture: Option<StartPicture>) -> bool {
-        let changed = *self.start_picture.borrow() != picture;
-        self.start_picture.replace(picture);
-        changed
-    }
-
-    /// Mark whether the bar floats over windows, popped out.
-    pub fn set_floating(&mut self, floating: bool) -> bool {
-        let changed = self.floating != floating;
-        self.floating = floating;
-        changed
     }
 
     /// Build the zones' widgets again for `spec`.

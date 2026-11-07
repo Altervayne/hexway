@@ -216,7 +216,7 @@ pub(super) fn constant_segment(begin: f64, value: f32) -> CubicSegment {
 
 /// The value a curve has at `seconds`.
 #[cfg(test)]
-fn curve_value(curve: &Curve, seconds: f64) -> f32 {
+pub(super) fn curve_value(curve: &Curve, seconds: f64) -> f32 {
     if seconds >= curve.end {
         return curve.end_value;
     }

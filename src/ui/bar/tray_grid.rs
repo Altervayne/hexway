@@ -1,5 +1,6 @@
 //! The Wide bar's tray grid: every End group of cells (the chevron, the tray
-//! icons, Hexway's indicators) lays out in rows of seven 28 x 28 plates on a
+//! icons, Hexway's indicators), and the recording dot as a one-cell grid of
+//! its own, lays out in rows of seven 28 x 28 plates on a
 //! 32 DIP pitch, rows abutting, left to right on both edges, the last row
 //! left-aligned. Placement is in axis terms; the hit spans across the band
 //! are computed in bar-local terms, where a right bar's column order is the
@@ -7,7 +8,7 @@
 
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
-use super::end_groups::is_cell;
+use super::end_groups::is_square_kind;
 use super::hit_areas::Span;
 use super::layout::WidgetPath;
 use super::plan::Item;
@@ -29,9 +30,10 @@ pub(super) fn is_grid(spec: &BarSpec) -> bool {
     spec.has_tray_grid()
 }
 
-/// Whether `group` is a grid on this bar.
+/// Whether `group` is a grid on this bar: the tray's cells, or the
+/// recording dot alone.
 pub(super) fn is_grid_group(spec: &BarSpec, group: &[Item]) -> bool {
-    is_grid(spec) && group.first().is_some_and(is_cell)
+    is_grid(spec) && group.first().is_some_and(|item| is_square_kind(item.module.kind))
 }
 
 /// A grid of `cells` cells' extent along the bar.

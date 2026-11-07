@@ -143,8 +143,10 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         ModuleKind::Bell if horizontal => cross_frame(spec).element_cross,
         ModuleKind::Bell => 40.0,
         ModuleKind::Indicator(kind) => indicator_main(spec, kind),
-        // A tray cell is an indicator's.
-        ModuleKind::TrayChevron | ModuleKind::TrayIcon(_) => indicator_main(spec, IndicatorKind::Microphone),
+        // A tray cell and the recording dot's cell are an indicator's.
+        ModuleKind::TrayChevron | ModuleKind::TrayIcon(_) | ModuleKind::RecordingDot => {
+            indicator_main(spec, IndicatorKind::Microphone)
+        }
         // The media controls sit in the centre zone, at the ladder's length.
         ModuleKind::WindowList | ModuleKind::Media => return None,
     };

@@ -57,6 +57,8 @@ pub enum WidgetAction {
     OpenTray,
     /// A left click on a tray icon, by its id.
     TrayIcon(u64),
+    /// Stop the recording, keeping its file, from the bar's red dot.
+    StopRecording,
 }
 
 // ################
@@ -83,6 +85,14 @@ pub enum QuickAction {
     ShowDesktop,
     /// Start a screen snip.
     Snip,
+    /// Open Hexsnap in one of its modes: a region, a window, the screen, every
+    /// screen together, the text on the screen; or in Video.
+    SnipRegion,
+    SnipWindow,
+    SnipScreen,
+    SnipAllScreens,
+    SnipText,
+    SnipVideo,
     /// Freeze the screens and measure on them with Hexspan, or close it
     /// while it is open.
     Measure,

@@ -6,7 +6,8 @@
 //! each setter says whether what the bar shows changed.
 //! The bar also names the element under the pointer that carries a hover
 //! card, and says what the card of its own elements reads: a pinned app with
-//! no window gives its name there where the bar draws no titles.
+//! no window gives its name there where the bar draws no titles, and the red
+//! dot says its click stops the recording.
 
 // -- Crate Imports --
 use super::Bar;
@@ -14,7 +15,7 @@ use super::layout::BarLayout;
 use super::spec::ModuleKind;
 use crate::config::{BarModule, StatusIcon};
 use crate::render::LogicalRect;
-use crate::ui::copy::{chevron_lines, tray_icon_lines};
+use crate::ui::copy::{RECORD_CLICK_TO_STOP, chevron_lines, tray_icon_lines};
 use crate::ui::hover_card::{CardContent, CardTarget, bell_card, cluster_card, indicator_card};
 use crate::ui::status::{AttentionShown, IndicatorsShown, QuietShown};
 
@@ -87,6 +88,7 @@ impl Bar {
             ModuleKind::TrayChevron => CardTarget::TrayChevron,
             ModuleKind::TrayIcon(slot) => CardTarget::TrayIcon(self.status.tray.borrow().on_bar.get(usize::from(slot))?.id),
             ModuleKind::WindowList if self.pin_named_by_card(element.path.item) => CardTarget::PinnedApp(element.path.item),
+            ModuleKind::RecordingDot => CardTarget::RecordingDot,
             ModuleKind::StartButton | ModuleKind::WindowList | ModuleKind::Media | ModuleKind::Telemetry => {
                 return None;
             }
@@ -130,6 +132,10 @@ impl Bar {
             CardTarget::PinnedApp(key) => {
                 let name = self.window_list.slot(key).filter(|_| self.pin_named_by_card(key))?.label.clone();
                 CardContent { title: None, lines: vec![name] }
+            }
+            CardTarget::RecordingDot => {
+                let line = self.status.record_dot.shows().then(|| catalog.text(RECORD_CLICK_TO_STOP).to_owned());
+                CardContent { title: None, lines: line.into_iter().collect() }
             }
         };
         (!content.lines.is_empty() || content.title.is_some()).then_some(content)

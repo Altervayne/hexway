@@ -1,12 +1,12 @@
 //! The islands half of a placement: the Start island at the bar's start, or
 //! at the head of a centred group, and the End zone's islands packed back
 //! from its end. A horizontal console bar gives telemetry an island of its
-//! own, textured; every other island holds its zone's groups with a group gap
-//! between them.
+//! own, textured, and the recording dot one too, whatever follows it; every
+//! other island holds its zone's groups with a group gap between them.
 
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
-use super::end_groups::group_main;
+use super::end_groups::{group_main, is_dot_group};
 use super::layout::{ContainerKind, IslandShape};
 use super::metrics::{GROUP_GAP, ISLAND_GAP, START_ISLAND_INSET, start_island_main};
 use super::plan::{Item, Plan, PlanContext};
@@ -63,20 +63,24 @@ impl Plan {
         let element_cross = context.element_cross();
         let footprint_of = |item: &Item| context.footprint_of(item);
         let horizontal = spec.orientation() == Orientation::Horizontal;
-        // A horizontal console bar gives telemetry an island of its own.
-        let split = spec.is_console()
-            && horizontal
-            && groups.len() > 1
-            && groups[0]
+        // A horizontal console bar gives the recording dot an island of its
+        // own, and telemetry one too when more follows it.
+        let apart = spec.is_console() && horizontal;
+        let (dot, rest) = groups.split_at(usize::from(apart && groups.first().is_some_and(|group| is_dot_group(group))));
+        let split = apart
+            && rest.len() > 1
+            && rest[0]
                 .iter()
                 .any(|item| item.module.kind == ModuleKind::Telemetry);
-        let islands: Vec<&[Vec<Item>]> = if split {
-            vec![&groups[..1], &groups[1..]]
-        } else if groups.is_empty() {
-            Vec::new()
-        } else {
-            vec![groups]
-        };
+        let mut islands: Vec<&[Vec<Item>]> = Vec::new();
+        if !dot.is_empty() {
+            islands.push(dot);
+        }
+        if split {
+            islands.extend([&rest[..1], &rest[1..]]);
+        } else if !rest.is_empty() {
+            islands.push(rest);
+        }
         let shape = match (spec.is_console(), horizontal) {
             (false, _) => IslandShape::Round,
             (true, true) => IslandShape::Hexagon,

@@ -189,8 +189,9 @@ impl AppState {
         }
     }
 
-    /// The bars changed: their world clocks follow, an open panel moves with
-    /// its bar, or closes with it, and the workers follow the modules shown.
+    /// The bars changed: their world clocks and a recording's red dot follow,
+    /// an open panel moves with its bar, or closes with it, and the workers
+    /// follow the modules shown.
     pub(in crate::app::state) fn after_bars_changed(&mut self) {
         self.drop_hover_card();
         self.refresh_world_clocks();
@@ -198,6 +199,7 @@ impl AppState {
         self.refresh_bar_status();
         self.refresh_status_feed();
         self.refresh_tray();
+        self.follow_recording_on_bars();
         if self.status_flyout.visible {
             self.place_and_draw_status();
         }

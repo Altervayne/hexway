@@ -46,6 +46,8 @@ pub(super) struct StatusState {
     /// The tray, and a change of its cells that waits for the pointer.
     pub(super) tray: Rc<RefCell<super::tray::TrayShown>>,
     pub(super) pending_tray: Option<super::tray::TrayShown>,
+    /// The red dot while a recording runs.
+    pub(super) record_dot: super::record_dot::RecordDot,
 }
 
 /// A picture a bar's status element wants, at its exact pixel size.
@@ -86,11 +88,13 @@ impl Bar {
     }
 
     /// Follow the motion the bars play with: with motion off, the progress
-    /// line stands still between what the player reports, and an app's
-    /// unknown length stands in its lane's middle.
+    /// line stands still between what the player reports and an app's
+    /// unknown length stands in its lane's middle; the red dot breathes only
+    /// at full motion.
     pub fn follow_motion(&self, motion: MotionScale) {
         self.status.media.borrow().still.set(motion == MotionScale::Off);
         self.badges.motion_off.set(motion == MotionScale::Off);
+        self.status.record_dot.follow_motion(motion);
         self.follow_glide_motion(motion);
     }
 

@@ -196,14 +196,15 @@ impl AppState {
         self.sync_settings_window();
     }
 
-    /// Build a bar a screen gained and draw it; it shows with that frame. A
-    /// failure is reported and skipped: the other bars stay up. A render
-    /// failure goes to the device-lost check, and the bar is owed to the
-    /// reconcile that follows a recovery.
+    /// Build a bar a screen gained and draw it, a recording's red dot on it
+    /// from that first frame, with which it shows. A failure is reported and
+    /// skipped: the other bars stay up. A render failure goes to the
+    /// device-lost check, and the bar is owed to the reconcile after recovery.
     fn add_bar(&mut self, screen: &KnownScreen, bar: &EffectiveBar) {
         let spec = BarSpec::from_effective(bar, &self.settings.effective, self.status.power.battery_present());
         match BarInstance::new(&self.render_device, screen, spec, self.catalog()) {
-            Ok(bar_instance) => {
+            Ok(mut bar_instance) => {
+                bar_instance.bar.set_recording(self.screen_tool.shows_dot());
                 self.bars.push(bar_instance);
                 self.draw_bar_now(self.bars.len() - 1);
             }

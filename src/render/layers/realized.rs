@@ -3,7 +3,8 @@
 //! surface of one colour stretched by a scale transform on a child visual, so
 //! the clip is never scaled with it) or a painted surface at the layer's
 //! physical size. Each animated property keeps its tween, so a change that
-//! interrupts a motion starts from where the eye sees it.
+//! interrupts a motion starts from where the eye sees it; a pulse that only
+//! moves keeps playing.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -151,6 +152,7 @@ impl RealizedLayer {
             || spec.corner_radius != self.spec.corner_radius
             || spec.content != self.spec.content
             || generation != self.generation;
+        let breath_kept = !created && moves_only(&self.spec, spec);
         let mut needs_paint = created || spec.dirty;
         if let (Body::Solid { surface, color, .. }, LayerContent::Solid(new_color)) =
             (&mut self.body, spec.content)
@@ -173,7 +175,9 @@ impl RealizedLayer {
         }
         self.generation = generation;
         self.move_to(device, placement, spec.motion, created, motion_scale, now)?;
-        self.fade_to(device, spec, created, motion_scale, now)?;
+        if !breath_kept {
+            self.fade_to(device, spec, created, motion_scale, now)?;
+        }
         Ok(needs_paint)
     }
 
@@ -229,5 +233,45 @@ impl RealizedLayer {
             Color::TRANSPARENT,
             paint,
         )
+    }
+}
+
+/// Whether `spec` only moves a pulse that `previous` already plays: the
+/// same breath, strength, corners and content. The compositor keeps its
+/// phase, so it moves without starting over.
+fn moves_only(previous: &LayerSpec, spec: &LayerSpec) -> bool {
+    matches!(spec.motion, LayerMotion::Pulse { .. })
+        && spec.motion == previous.motion
+        && spec.opacity == previous.opacity
+        && spec.corner_radius == previous.corner_radius
+        && spec.content == previous.content
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::moves_only;
+    use crate::render::{LayerKey, LayerMotion, LayerSpec, LogicalRect};
+    use std::time::Duration;
+
+    fn breathing(left: f32, generation: u64) -> LayerSpec {
+        let bounds = LogicalRect { left, top: 4.0, right: left + 12.0, bottom: 16.0 };
+        let motion = LayerMotion::Pulse { peak: 0.55, cycles: u32::MAX, period: Duration::from_millis(1600), generation };
+        LayerSpec::painted(LayerKey(27), bounds, false).with_motion(motion)
+    }
+
+    #[test]
+    fn a_pulse_that_only_moves_keeps_its_phase_and_any_other_change_starts_it_over() {
+        assert!(moves_only(&breathing(100.0, 1), &breathing(140.0, 1)), "moved: kept");
+        assert!(!moves_only(&breathing(100.0, 1), &breathing(140.0, 2)), "a new breath starts over");
+        assert!(!moves_only(&breathing(100.0, 1), &breathing(100.0, 1).with_opacity(0.0)), "a new strength");
+        let still = breathing(100.0, 1).with_motion(LayerMotion::None);
+        assert!(!moves_only(&breathing(100.0, 1), &still), "no longer breathing");
+        assert!(!moves_only(&still, &breathing(140.0, 1)), "starting to breathe");
+        let slower = breathing(140.0, 1).with_motion(LayerMotion::Pulse { peak: 0.55, cycles: 3, period: Duration::from_millis(900), generation: 1 });
+        assert!(!moves_only(&breathing(100.0, 1), &slower), "another rhythm");
     }
 }
