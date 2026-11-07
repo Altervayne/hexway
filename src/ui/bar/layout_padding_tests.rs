@@ -14,7 +14,7 @@ use super::window_list::{OVERFLOW_KEY, WindowListInput, slot_icon_rect};
 use super::window_list_tests::lay_out_with_list;
 use crate::render::LogicalRect;
 use crate::ui::widgets::{
-    STATUS_WIDE_WORDS, bell_wide_row, chip_parts, glyph_rects, indicator_wide_row, telemetry_cells,
+    STATUS_WIDE_WORDS, bell_wide_row, chip_parts, glyph_rects, telemetry_cells,
     telemetry_content, telemetry_slot_rects, wide_row_parts,
 };
 
@@ -70,7 +70,7 @@ fn telemetry_draws_its_slots_and_cells_8_inside_its_element() {
             continue;
         }
         // A Wide row: the label 8 from the side, the meter 52..148, the value from 152 to 8 before the
-        // end (216 on a 224 element; console islands stack telemetry across the island's whole inner width).
+        // end (216 on a 224 element).
         assert_eq!((cpu.top, memory.bottom), (visual.top, visual.bottom), "{spec:?}: the rows fill the element");
         for row in [cpu, memory] {
             let parts = wide_row_parts(row);
@@ -171,10 +171,9 @@ fn a_wide_bar_s_glyphs_share_one_column_and_their_words_start_at_40() {
             assert_eq!(centre(glyph), 20.0, "the status cluster");
         }
         assert_eq!((STATUS_WIDE_WORDS.0, row.width() - STATUS_WIDE_WORDS.1), (40.0, 8.0), "the status words");
-        for (name, (glyph, words)) in [("the bell", bell_wide_row(row)), ("an indicator", indicator_wide_row(row))] {
-            assert_eq!(centre(glyph), 20.0, "{name}");
-            assert_eq!((words.left - row.left, row.right - words.right), (40.0, 8.0), "{name}'s words");
-        }
+        let (glyph, words) = bell_wide_row(row);
+        assert_eq!(centre(glyph), 20.0, "the bell");
+        assert_eq!((words.left - row.left, row.right - words.right), (40.0, 8.0), "the bell's words");
         let layout = lay_out_with_list(&spec, bar_size(&spec, 1920.0, 1080.0), 3);
         let buttons: Vec<&PlacedElement> =
             layout.elements.iter().filter(|element| element.kind == ModuleKind::WindowList).collect();

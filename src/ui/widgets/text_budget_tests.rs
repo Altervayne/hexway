@@ -6,6 +6,7 @@
 //! keep English's budgets.
 
 // -- Crate Imports --
+use super::indicator::{GRID_LETTERS_ROOM, grid_letters};
 use super::rate_format::every_rate_label;
 use super::status_cluster::WIDE_WORDS;
 use super::telemetry::{
@@ -148,4 +149,32 @@ fn a_wide_network_and_battery_row_fits_its_words_in_every_language() {
             assert!(measure(&words) <= room, "{tag} {words:?}");
         }
     }
+}
+
+#[test]
+fn the_real_three_letter_languages_fit_a_28_dip_grid_cell_at_every_scale() {
+    let device = RenderDevice::new().expect("a render device");
+    let measure_context = device.text_core().measure_context();
+    let width = |letters: &str| measure_context.measure_text(letters, TextStyle::Label).width;
+    // ISO 639-2 codes as the input language reads them, upper-cased.
+    let common = ["ENG", "FRA", "DEU", "SPA", "ITA", "NLD", "POR", "RUS", "JPN", "KOR", "ZHO", "SWE"];
+    let others = [
+        "NOR", "DAN", "FIN", "POL", "CES", "HUN", "TUR", "ELL", "HEB", "ARA", "HIN", "THA", "VIE", "IND", "UKR", "RON",
+        "BUL", "HRV", "SLK", "SLV", "CAT", "EUS", "GLG", "MLT", "MON", "WEL", "HMN",
+    ];
+    for letters in common.into_iter().chain(others) {
+        let shows = grid_letters(letters, &width);
+        assert_eq!(shows == letters, width(letters) <= GRID_LETTERS_ROOM, "{letters}: three when they fit");
+        for dpi in [96.0_f32, 120.0, 144.0, 168.0, 192.0, 216.0, 240.0] {
+            let factor = dpi / 96.0;
+            // Rasterised, what shows spans whole device pixels and stays inside the 28 DIP plate.
+            assert!((width(&shows) * factor).ceil() <= 28.0 * factor, "{shows} at {dpi}: {}", width(&shows));
+        }
+    }
+    for letters in common {
+        assert_eq!(grid_letters(letters, &width), letters, "{letters} shows all three");
+    }
+    // Three of the widest capitals overrun the plate, so a grid cell shows two.
+    assert!(width("MWM") > GRID_LETTERS_ROOM, "{}", width("MWM"));
+    assert_eq!(grid_letters("MWM", &width), "MW");
 }

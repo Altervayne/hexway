@@ -16,7 +16,7 @@ use std::rc::Rc;
 use super::cells::{ChevronPoint, chevron_glyph_toward, unread_dot};
 use super::{CellLook, TRAY_ICON, TrayCellShown, TrayShown, tray_picture_key};
 use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, ShapeAxis};
-use crate::ui::bar::WidgetFrame;
+use crate::ui::bar::{BarSpec, WidgetFrame};
 use crate::ui::controls::centred_box;
 use crate::ui::glyphs::glyph_edit::{CHEVRON_LEFT, CHEVRON_RIGHT};
 use crate::ui::glyphs::glyph_tools::{CHEVRON_DOWN, CHEVRON_UP};
@@ -91,15 +91,13 @@ impl Widget for TrayCell {
         };
         let look = frame.look;
         let icon = centred_box(frame.bounds, TRAY_ICON);
-        if !draw_tray_picture(context, cell, frame.bounds, shown.ink, look.palette.text_tertiary)? {
-            return Ok(());
-        }
-        if cell.unread {
+        // A blank cell draws no picture or dot, but a drop can still land on it.
+        if draw_tray_picture(context, cell, frame.bounds, shown.ink, look.palette.text_tertiary)? && cell.unread {
             let dot = unread_dot(icon, look.spec.edge, context.dpi_scale().device_pixel());
             context.fill_shape(&Shape::RoundedRect { bounds: dot, radius: 2.0 }, Fill::Solid(look.palette.accent))?;
         }
-        let horizontal = look.spec.edge.is_horizontal();
-        draw_drop_marker(context, look.palette, frame.bounds, horizontal, (self.slot, shown.on_bar.len(), shown.drop_at))
+        let upright = marker_upright(look.spec);
+        draw_drop_marker(context, look.palette, frame.bounds, upright, (self.slot, shown.on_bar.len(), shown.drop_at))
     }
 
     fn on_click(&self) -> WidgetAction {
@@ -170,12 +168,13 @@ pub fn draw_lifted_tray_icon(
 
 /// The line where a dragged icon would land, at the leading edge of the
 /// cell at `slot` of `count`, or the trailing edge of the last, when `drop_at`
-/// names it: across the bar on a horizontal one, along it on a side one.
+/// names it: an upright line on a horizontal bar or a grid, a level one on
+/// a slim side bar.
 pub(in crate::ui) fn draw_drop_marker(
     context: &mut RenderContext<'_>,
     palette: &crate::render::theme::Palette,
     cell: LogicalRect,
-    horizontal: bool,
+    upright: bool,
     (slot, count, drop_at): (usize, usize, Option<usize>),
 ) -> Result<(), RenderError> {
     let edge = match drop_at {
@@ -186,14 +185,26 @@ pub(in crate::ui) fn draw_drop_marker(
     let Some(leading) = edge else {
         return Ok(());
     };
+    context.fill_rect(drop_marker_rect(cell, upright, leading), palette.accent)
+}
+
+/// Whether the marker stands upright on this bar: on a horizontal bar and in
+/// a grid's rows; a slim side bar's cells stack, so its line lies level.
+pub(super) fn marker_upright(spec: &BarSpec) -> bool {
+    spec.edge.is_horizontal() || spec.has_tray_grid()
+}
+
+/// The marker's rect: 2 DIP thick, just inside `cell`'s leading or trailing
+/// edge, which the cell's clip would cut a line straddling it to, and 6 DIP
+/// short of the cell's other two edges.
+pub(super) fn drop_marker_rect(cell: LogicalRect, upright: bool, leading: bool) -> LogicalRect {
     let (width, inset) = (2.0, 6.0);
-    let marker = match (horizontal, leading) {
-        (true, true) => LogicalRect { left: cell.left - width / 2.0, right: cell.left + width / 2.0, top: cell.top + inset, bottom: cell.bottom - inset },
-        (true, false) => LogicalRect { left: cell.right - width / 2.0, right: cell.right + width / 2.0, top: cell.top + inset, bottom: cell.bottom - inset },
-        (false, true) => LogicalRect { top: cell.top - width / 2.0, bottom: cell.top + width / 2.0, left: cell.left + inset, right: cell.right - inset },
-        (false, false) => LogicalRect { top: cell.bottom - width / 2.0, bottom: cell.bottom + width / 2.0, left: cell.left + inset, right: cell.right - inset },
-    };
-    context.fill_rect(marker, palette.accent)
+    match (upright, leading) {
+        (true, true) => LogicalRect { left: cell.left, right: cell.left + width, top: cell.top + inset, bottom: cell.bottom - inset },
+        (true, false) => LogicalRect { left: cell.right - width, right: cell.right, top: cell.top + inset, bottom: cell.bottom - inset },
+        (false, true) => LogicalRect { top: cell.top, bottom: cell.top + width, left: cell.left + inset, right: cell.right - inset },
+        (false, false) => LogicalRect { top: cell.bottom - width, bottom: cell.bottom, left: cell.left + inset, right: cell.right - inset },
+    }
 }
 
 /// The hollow hexagon of a picture that never read, centred in `icon`.
@@ -214,7 +225,48 @@ pub(in crate::ui) fn draw_unreadable(
 
 #[cfg(test)]
 mod tests {
-    use super::first_drawn;
+    use super::{drop_marker_rect, first_drawn, marker_upright};
+    use crate::config::{BarForm, BarStyle, BarWidth, DockEdge};
+    use crate::render::{DpiScale, LogicalRect};
+    use crate::ui::bar::layout_tests::spec;
+
+    #[test]
+    fn the_marker_stands_upright_on_horizontal_bars_and_grids_only() {
+        let look = |edge, width| spec(edge, BarForm::Docked, BarStyle::Premium, 48.0, width);
+        assert!(marker_upright(&look(DockEdge::Bottom, BarWidth::Slim)));
+        assert!(marker_upright(&look(DockEdge::Left, BarWidth::Wide)));
+        assert!(marker_upright(&look(DockEdge::Right, BarWidth::Wide)));
+        assert!(!marker_upright(&look(DockEdge::Left, BarWidth::Slim)));
+    }
+
+    #[test]
+    fn the_marker_stands_just_inside_the_cell_edge_it_marks() {
+        let cell = LogicalRect { left: 40.0, top: 100.0, right: 68.0, bottom: 128.0 };
+        let leading = drop_marker_rect(cell, true, true);
+        let trailing = drop_marker_rect(cell, true, false);
+        assert_eq!((leading.left, leading.right, leading.top, leading.bottom), (40.0, 42.0, 106.0, 122.0));
+        assert_eq!((trailing.left, trailing.right), (66.0, 68.0));
+        let level = drop_marker_rect(cell, false, false);
+        assert_eq!((level.top, level.bottom, level.left, level.right), (126.0, 128.0, 46.0, 62.0));
+        for marker in [leading, trailing, level] {
+            assert!(marker.left >= cell.left && marker.right <= cell.right && marker.top >= cell.top && marker.bottom <= cell.bottom);
+        }
+    }
+
+    #[test]
+    fn the_marker_snaps_to_its_width_and_length_at_every_scale() {
+        let cell = LogicalRect { left: 10.0 + 32.0 * 3.0, top: 100.0 + 28.0, right: 10.0 + 32.0 * 3.0 + 28.0, bottom: 100.0 + 56.0 };
+        let sizes = [(96, 2.0, 16.0), (120, 3.0, 20.0), (144, 3.0, 24.0), (168, 4.0, 28.0), (192, 4.0, 32.0), (216, 5.0, 36.0), (240, 5.0, 40.0)];
+        for (dpi, width, length) in sizes {
+            let scale = DpiScale::from_dots_per_inch(dpi);
+            let factor = dpi as f32 / 96.0;
+            for leading in [true, false] {
+                let snapped = scale.snap_rect(drop_marker_rect(cell, true, leading));
+                assert!((snapped.width() * factor - width).abs() < 0.01, "{dpi} dpi: width {}", snapped.width() * factor);
+                assert!((snapped.height() * factor - length).abs() < 0.01, "{dpi} dpi: length {}", snapped.height() * factor);
+            }
+        }
+    }
 
     /// Draws a key only when `held` holds it, noting each key tried.
     fn device(held: &[u64], tried: &mut Vec<u64>, key: u64) -> Result<bool, ()> {

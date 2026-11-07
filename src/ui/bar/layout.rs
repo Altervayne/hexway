@@ -140,16 +140,22 @@ pub(super) struct BarLayout {
 /// nothing: media there answer from their own plate or island, and a group
 /// reaches into the empty stretch before it as into a gap.
 pub(super) fn finish(mut plan: Plan, edge: DockEdge, (length, band): (f32, f32), sliver: f32, centred: bool) -> BarLayout {
+    // Stable: cells sharing a row stay in model order, left to right on both edges.
     plan.elements
         .sort_by(|first, second| first.1.main.total_cmp(&second.1.main));
-    let spans: Vec<Span> = plan
-        .elements
-        .iter()
-        .map(|(_, rect, _, _)| Span {
+    // The cells of one row share one span along the bar and one hit along it.
+    let mut spans: Vec<Span> = Vec::new();
+    let mut row_of: Vec<usize> = Vec::new();
+    for (_, rect, _, _) in &plan.elements {
+        let span = Span {
             start: rect.main,
             end: rect.main_end(),
-        })
-        .collect();
+        };
+        if spans.last() != Some(&span) {
+            spans.push(span);
+        }
+        row_of.push(spans.len() - 1);
+    }
     let lead = match plan.elements.first() {
         Some((item, rect, container, _)) if centred && item.module.kind == ModuleKind::Media => {
             match plan.containers.get(*container) {
@@ -160,7 +166,8 @@ pub(super) fn finish(mut plan: Plan, edge: DockEdge, (length, band): (f32, f32),
         Some((_, rect, _, _)) if centred => leading_reach(rect.main),
         _ => 0.0,
     };
-    let hits = partition(&spans, lead, length - sliver);
+    let row_hits = partition(&spans, lead, length - sliver);
+    let hits = row_of.iter().map(|row| row_hits[*row]);
     let vertical = matches!(edge, DockEdge::Left | DockEdge::Right);
     BarLayout {
         containers: plan
@@ -205,11 +212,13 @@ pub(super) fn finish(mut plan: Plan, edge: DockEdge, (length, band): (f32, f32),
                 kind: item.module.kind,
                 visual: rect.to_rect(edge, band),
                 hit: item.module.interactive.then(|| {
+                    let across = plan.grid_hits.iter().find(|(path, _)| *path == item.path);
+                    let (near, far) = across.map_or((0.0, band), |(_, span)| (span.start, span.end));
                     AxisRect {
                         main: hit.start,
                         main_length: hit.end - hit.start,
-                        cross: 0.0,
-                        cross_length: band,
+                        cross: near,
+                        cross_length: far - near,
                     }
                     .to_rect(edge, band)
                 }),

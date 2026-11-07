@@ -10,7 +10,7 @@ use crate::render::{RenderDevice, TextStyle};
 use crate::ui::copy::{
     FOCUS, FOCUS_END, FOCUS_FOR, FOCUS_MENU, MENU_BACK, NOTIFICATION_SETTINGS, NOTIFICATIONS, OPENS_SETTINGS,
     QUIET_FOR_HALF_HOUR, QUIET_FOR_HOUR, QUIET_MENU, QUIET_MODE, QUIET_TURN_OFF, QUIET_UNTIL_TOMORROW,
-    QUIET_UNTIL_TURNED_OFF, ShownText, indicator_short, quiet_words,
+    QUIET_UNTIL_TURNED_OFF, ShownText, quiet_words,
 };
 use crate::ui::status::{InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 
@@ -54,9 +54,6 @@ fn a_wide_row_s_words_fit_beside_their_glyph() {
         let tag = catalog.tag();
         let mut words: Vec<String> = quiet_states().iter().filter_map(|quiet| quiet_words(*quiet, catalog)).collect();
         words.push(catalog.text(NOTIFICATIONS).to_owned());
-        for kind in IndicatorKind::ALL {
-            words.push(indicator_short(kind, &busy_indicators(), catalog));
-        }
         for word in words {
             let width = context.measure_text(&word, TextStyle::Caption).width;
             assert!(width <= WIDE_WORDS, "{tag} {word:?}: {width}");

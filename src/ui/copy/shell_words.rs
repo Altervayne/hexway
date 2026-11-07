@@ -54,12 +54,6 @@ const NAMED: [TemplateKey<1>; 3] = [
     TemplateKey::new("shell.location_named", ["app"]),
 ];
 pub const IN_USE_BY: PluralKey<0> = PluralKey::new("shell.in_use_by", []);
-/// A Wide bar's indicator rows.
-const SHORT: [TextKey; 3] = [
-    TextKey::new("shell.microphone_short"),
-    TextKey::new("shell.camera_short"),
-    TextKey::new("shell.location_short"),
-];
 /// The language's card. {language}: its name in Windows' display language.
 pub const INPUT_LANGUAGE: TemplateKey<1> = TemplateKey::new("shell.input_language", ["language"]);
 
@@ -121,25 +115,13 @@ pub fn indicator_lines(kind: IndicatorKind, shown: &IndicatorsShown, catalog: &C
     in_use.names.iter().map(|name| catalog.fill(NAMED[index], [name.as_str()])).collect()
 }
 
-/// An indicator's Wide row.
-pub fn indicator_short(kind: IndicatorKind, shown: &IndicatorsShown, catalog: &Catalog) -> String {
-    match device_index(kind) {
-        Some(index) => catalog.text(SHORT[index]).to_owned(),
-        None => shown
-            .language
-            .as_ref()
-            .map(|language| catalog.fill(INPUT_LANGUAGE, [language.letters.as_str()]))
-            .unwrap_or_default(),
-    }
-}
-
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{bell_lines, indicator_lines, indicator_short, quiet_words};
+    use super::{bell_lines, indicator_lines, quiet_words};
     use crate::locale::Catalog;
     use crate::ui::copy::ShownText;
     use crate::ui::status::{InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
@@ -171,7 +153,6 @@ mod tests {
             indicator_lines(IndicatorKind::Microphone, &shown, english),
             ["{app} is using your microphone", "Chat is using your microphone"]
         );
-        assert_eq!(indicator_short(IndicatorKind::Microphone, &shown, english), "Microphone in use");
     }
 
     #[test]
@@ -182,7 +163,6 @@ mod tests {
             language: Some(LanguageShown { letters: ShownText::clean("FRA"), name: ShownText::clean("French (France)") }),
         };
         assert_eq!(indicator_lines(IndicatorKind::Language, &shown, english), ["Input language: French (France)"]);
-        assert_eq!(indicator_short(IndicatorKind::Language, &shown, english), "Input language: FRA");
         let french = Catalog::bundled("fr").expect("bundled");
         assert_eq!(indicator_lines(IndicatorKind::Language, &shown, french), ["Langue de saisie\u{A0}: French (France)"]);
     }

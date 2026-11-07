@@ -45,8 +45,6 @@ pub(in crate::ui) use rate_format::format_rate_compact;
 pub(super) use world_clock::WorldClocks;
 pub use world_clock::WorldReading;
 pub(super) use indicator::Indicator;
-#[cfg(test)]
-pub(in crate::ui) use indicator::indicator_wide_row;
 pub use media::MediaPart;
 pub(in crate::ui) use media::art_key;
 pub(in crate::ui) use media::{

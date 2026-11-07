@@ -3,8 +3,9 @@
 //! answers the pointer. Other apps' pictures arrive decoded at the exact
 //! device size and draw one pixel to one pixel; one that never read shows a
 //! hollow hexagon. The icons coming, going or changing order wait while the
-//! pointer is over the tray or the window list, so nothing moves under a
-//! click; a new picture or tooltip lands at once. When the bar runs short,
+//! pointer is over the tray or the window list, or anywhere in a Wide bar's
+//! grid rows, so nothing moves under a click; a new picture or tooltip lands
+//! at once, and so does the person's own drop. When the bar runs short,
 //! icons fold behind the chevron (the fit ladder's step), farthest from the
 //! clock first, and lead the hidden icons in the overflow.
 
@@ -17,7 +18,9 @@ pub use draw::draw_lifted_tray_icon;
 
 // -- Crate Imports --
 use super::Bar;
+use super::end_groups::is_cell_kind;
 use super::spec::ModuleKind;
+use super::tray_grid::is_grid;
 use crate::render::{DpiScale, LogicalRect};
 use crate::ui::copy::ShownText;
 
@@ -168,7 +171,31 @@ impl Bar {
     }
 
     fn tray_frozen(&self) -> bool {
-        self.window_list.frozen() || self.interaction.hovered.is_some_and(|path| self.tray_path(path).is_some())
+        !self.interaction.drop_lands
+            && (self.window_list.frozen()
+                || self.interaction.in_tray_grid
+                || self.interaction.hovered.is_some_and(|path| self.tray_path(path).is_some()))
+    }
+
+    /// Let the tray take the person's own drop at once, though the pointer
+    /// rests in its box (`released`), or hold changes from apps again. Only
+    /// what apps change waits for the pointer.
+    pub fn release_tray_hold(&mut self, released: bool) {
+        self.interaction.drop_lands = released;
+    }
+
+    /// Whether `position`, in bar DIPs, lies in the tray grid's box: the rows
+    /// its cells fill (the chevron, the icons and the indicators), across
+    /// the band. The empty remainder of a part-filled row counts, since an
+    /// icon arriving there would land under the pointer.
+    pub(super) fn over_tray_grid(&self, position: crate::render::LogicalPoint) -> bool {
+        if !is_grid(&self.spec) {
+            return false;
+        }
+        let tray = |element: &&super::layout::PlacedElement| is_cell_kind(element.kind);
+        let rows = self.layout.elements.iter().filter(tray).map(|element| (element.visual.top, element.visual.bottom));
+        let (top, bottom) = rows.fold((f32::MAX, f32::MIN), |(top, bottom), row| (top.min(row.0), bottom.max(row.1)));
+        position.y >= top && position.y < bottom
     }
 
     /// The tray element at `path`, from the last frame.

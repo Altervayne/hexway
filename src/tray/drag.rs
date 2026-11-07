@@ -29,6 +29,8 @@ pub(crate) enum DropAim {
 pub(crate) struct DragGround {
     /// The bar runs left to right, not top to bottom.
     pub(crate) horizontal: bool,
+    /// The cells sit in rows on a side bar, read left to right then down.
+    pub(crate) grid: bool,
     /// The tray's room on the bar: its cells and chevron, across the whole
     /// band and a little past its ends.
     pub(crate) tray: Option<ScreenBox>,
@@ -48,17 +50,20 @@ fn centre((left, top, right, bottom): ScreenBox) -> (i32, i32) {
     ((left + right) / 2, (top + bottom) / 2)
 }
 
+/// Whether `cell` reads before `point` in rows: its bottom is above the
+/// point, or it is on the point's row with its centre left of the point.
+fn reads_before(cell: &ScreenBox, point: (i32, i32)) -> bool {
+    let (x, _) = centre(*cell);
+    cell.3 <= point.1 || (cell.1 <= point.1 && x < point.0)
+}
+
 /// Where `dragged`, held at `point`, would land on `ground`: the open
 /// overflow first, since it floats over the bar's end, then the chevron, then
 /// the tray's room on the bar.
 pub(crate) fn aim(ground: &DragGround, dragged: u64, point: (i32, i32)) -> DropAim {
     if ground.face.is_some_and(|face| contains(face, point)) {
-        let before = |cell: &ScreenBox| {
-            let (x, _) = centre(*cell);
-            cell.3 <= point.1 || (cell.1 <= point.1 && x < point.0)
-        };
         let others = ground.face_cells.iter().filter(|(id, _)| *id != dragged);
-        return DropAim::Hidden(others.filter(|(_, cell)| before(cell)).count());
+        return DropAim::Hidden(others.filter(|(_, cell)| reads_before(cell, point)).count());
     }
     if ground.chevron.is_some_and(|chevron| contains(chevron, point)) {
         return DropAim::Chevron;
@@ -66,7 +71,8 @@ pub(crate) fn aim(ground: &DragGround, dragged: u64, point: (i32, i32)) -> DropA
     if ground.tray.is_some_and(|tray| contains(tray, point)) {
         let along = |(x, y): (i32, i32)| if ground.horizontal { x } else { y };
         let others = ground.cells.iter().filter(|(id, _)| *id != dragged);
-        return DropAim::Bar(others.filter(|(_, cell)| along(centre(*cell)) < along(point)).count());
+        let before = |cell: &ScreenBox| if ground.grid { reads_before(cell, point) } else { along(centre(*cell)) < along(point) };
+        return DropAim::Bar(others.filter(|(_, cell)| before(cell)).count());
     }
     DropAim::Nowhere
 }
@@ -119,6 +125,7 @@ mod tests {
         let face_cell = |left: i32, top: i32| (left, top, left + 40, top + 40);
         DragGround {
             horizontal: true,
+            grid: false,
             tray: Some((976, 1032, 1160, 1080)),
             cells: vec![(1, cell(1040)), (2, cell(1076)), (3, cell(1112))],
             chevron: Some((1000, 1040, 1032, 1080)),
@@ -140,6 +147,52 @@ mod tests {
         assert_eq!(aim(&ground, 3, (1041, 1060)), DropAim::Bar(0), "before 1's centre");
         assert_eq!(aim(&ground, 3, (1150, 1060)), DropAim::Bar(2), "its own place: after both others");
         assert_eq!(aim(&ground, 2, (1092, 1035)), DropAim::Bar(1), "the band's edge still counts");
+    }
+
+    /// A Wide left bar's tray at 100 percent: 28 DIP plates on a 32 pitch from
+    /// x 8, rows 28 tall from y 100, the cells 1 to 7 on the first row and 8 to
+    /// 10 on the second, and the tray's room 24 past the rows.
+    fn grid() -> DragGround {
+        let cell = |index: i32| {
+            let (left, top) = (8 + 32 * (index % 7), 100 + 28 * (index / 7));
+            (index as u64 + 1, (left, top, left + 28, top + 28))
+        };
+        DragGround {
+            horizontal: false,
+            grid: true,
+            tray: Some((0, 76, 240, 180)),
+            cells: (0..10).map(cell).collect(),
+            ..DragGround::default()
+        }
+    }
+
+    #[test]
+    fn on_a_grid_the_icon_lands_by_reading_order() {
+        let ground = grid();
+        let second_row = 100 + 28 + 10;
+        assert_eq!(aim(&ground, 99, (13, second_row)), DropAim::Bar(7), "the left half of the second row's first cell");
+        assert_eq!(aim(&ground, 99, (45, second_row)), DropAim::Bar(8), "the left half of its second cell");
+        assert_eq!(aim(&ground, 99, (60, second_row)), DropAim::Bar(9), "past its centre");
+        assert_eq!(aim(&ground, 99, (77, second_row)), DropAim::Bar(9), "the left half of its third cell");
+    }
+
+    #[test]
+    fn a_row_boundary_has_one_drop_place() {
+        let ground = grid();
+        let last_of_first = (8 + 32 * 6 + 24, 100 + 10);
+        let first_of_second = (8 + 4, 100 + 28 + 10);
+        assert_eq!(aim(&ground, 99, last_of_first), DropAim::Bar(7), "the right half of the first row's last cell");
+        assert_eq!(aim(&ground, 99, first_of_second), DropAim::Bar(7), "the left half of the next row's first");
+    }
+
+    #[test]
+    fn on_a_grid_the_remainder_and_the_reach_past_the_rows_resolve_to_the_ends() {
+        let ground = grid();
+        assert_eq!(aim(&ground, 99, (200, 100 + 28 + 10)), DropAim::Bar(10), "the second row's empty remainder");
+        assert_eq!(aim(&ground, 99, (100, 100 + 56 + 20)), DropAim::Bar(10), "below the last row, within reach");
+        assert_eq!(aim(&ground, 99, (100, 100 - 20)), DropAim::Bar(0), "above the first row, within reach");
+        assert_eq!(aim(&ground, 99, (100, 60)), DropAim::Nowhere, "past the reach");
+        assert_eq!(aim(&ground, 3, (8 + 32 * 3 + 5, 100 + 10)), DropAim::Bar(2), "among the others only");
     }
 
     #[test]

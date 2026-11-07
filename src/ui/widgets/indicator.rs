@@ -2,28 +2,26 @@
 //! the camera or the location in use, or the input language's letters. Each
 //! is its own cell in the primary text colour with no plate at rest and no
 //! orange: its presence is the signal. A click opens the matching page of
-//! Windows' settings. A Wide bar gives each a row with its words.
+//! Windows' settings. Its words are on the hover card.
 
 // -- Std Imports --
 use std::cell::RefCell;
 use std::rc::Rc;
 
 // -- Crate Imports --
-use crate::render::{Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::render::{Error as RenderError, GlyphFinish, RenderContext, TextAlignment, TextStyle};
 use crate::ui::bar::{Orientation, WidgetFrame};
 use crate::ui::controls::centred_box;
-use crate::ui::copy::indicator_short;
 use crate::ui::glyphs::shell_glyphs::{CAMERA, CONSOLE_MICROPHONE, LOCATION, LOCATION_DOT, MICROPHONE};
 use crate::ui::status::{IndicatorKind, IndicatorsShown};
 use crate::ui::widget::{Widget, WidgetAction};
 
-/// The glyph's side, and where a Wide row's glyph and words sit from the
-/// element's start.
+/// The glyph's side.
 const GLYPH: f32 = 16.0;
-const WIDE_GLYPH_LEFT: f32 = 12.0;
-const WIDE_WORDS: (f32, f32) = (40.0, 8.0);
 /// Under this cross a language shows two letters.
 const THREE_LETTER_CROSS: f32 = 28.0;
+/// The room a Wide grid cell's 28 DIP plate leaves its letters.
+pub(super) const GRID_LETTERS_ROOM: f32 = 26.0;
 
 pub(in crate::ui) struct Indicator {
     kind: IndicatorKind,
@@ -42,18 +40,11 @@ pub(in crate::ui) fn language_letters(letters: &str, cross: f32) -> String {
     letters.chars().take(most).collect()
 }
 
-/// A Wide row's glyph box in an element of `bounds`, and the room for its
-/// words.
-pub(in crate::ui) fn indicator_wide_row(bounds: LogicalRect) -> (LogicalRect, LogicalRect) {
-    let top = bounds.top + (bounds.height() - GLYPH) / 2.0;
-    let left = bounds.left + WIDE_GLYPH_LEFT;
-    let glyph = LogicalRect { left, top, right: left + GLYPH, bottom: top + GLYPH };
-    let room = LogicalRect {
-        left: bounds.left + WIDE_WORDS.0,
-        right: bounds.right - WIDE_WORDS.1,
-        ..bounds
-    };
-    (glyph, room)
+/// The letters a Wide grid cell shows: all three when `width_of` says they
+/// fit its room, else two.
+pub(super) fn grid_letters(letters: &str, width_of: &dyn Fn(&str) -> f32) -> String {
+    let three = language_letters(letters, THREE_LETTER_CROSS);
+    if width_of(&three) <= GRID_LETTERS_ROOM { three } else { language_letters(letters, THREE_LETTER_CROSS - 1.0) }
 }
 
 impl Widget for Indicator {
@@ -66,34 +57,31 @@ impl Widget for Indicator {
         let palette = look.palette;
         let shown = self.shown.borrow();
         let bounds = frame.bounds;
-        let wide = look.spec.is_wide().then(|| indicator_wide_row(bounds));
-        let glyph_box = wide.map_or_else(|| centred_box(bounds, GLYPH), |(glyph, _)| glyph);
+        let glyph_box = centred_box(bounds, GLYPH);
         let finish = if look.spec.is_console() { GlyphFinish::Square } else { GlyphFinish::Round };
         let ink = palette.text_primary;
         match self.kind {
-            IndicatorKind::Microphone if look.spec.is_console() => context.stroke_glyph(&CONSOLE_MICROPHONE, glyph_box, ink, finish)?,
-            IndicatorKind::Microphone => context.stroke_glyph(&MICROPHONE, glyph_box, ink, finish)?,
-            IndicatorKind::Camera => context.stroke_glyph(&CAMERA, glyph_box, ink, finish)?,
+            IndicatorKind::Microphone if look.spec.is_console() => context.stroke_glyph(&CONSOLE_MICROPHONE, glyph_box, ink, finish),
+            IndicatorKind::Microphone => context.stroke_glyph(&MICROPHONE, glyph_box, ink, finish),
+            IndicatorKind::Camera => context.stroke_glyph(&CAMERA, glyph_box, ink, finish),
             IndicatorKind::Location => {
                 context.stroke_glyph(&LOCATION, glyph_box, ink, finish)?;
-                context.fill_glyph(&LOCATION_DOT, glyph_box, ink)?;
+                context.fill_glyph(&LOCATION_DOT, glyph_box, ink)
             }
-            IndicatorKind::Language if wide.is_none() => {
+            IndicatorKind::Language => {
                 let cross = match look.spec.orientation() {
                     Orientation::Horizontal => bounds.height(),
                     Orientation::Vertical => bounds.width(),
                 };
-                let letters = shown.language.as_ref().map(|language| language_letters(language.letters.as_str(), cross));
-                let letters = letters.unwrap_or_default();
-                return context.draw_text(&letters, TextStyle::Label, bounds, ink, TextAlignment::Center);
+                let raw = shown.language.as_ref().map_or("", |language| language.letters.as_str());
+                let letters = if look.spec.has_tray_grid() {
+                    grid_letters(raw, &|text| context.measure_text(text, TextStyle::Label).width)
+                } else {
+                    language_letters(raw, cross)
+                };
+                context.draw_text(&letters, TextStyle::Label, bounds, ink, TextAlignment::Center)
             }
-            IndicatorKind::Language => {}
         }
-        if let Some((_, room)) = wide {
-            let words = indicator_short(self.kind, &shown, look.catalog);
-            context.draw_text(&words, TextStyle::Caption, room, palette.text_secondary, TextAlignment::Leading)?;
-        }
-        Ok(())
     }
 
     fn on_click(&self) -> WidgetAction {
@@ -107,7 +95,15 @@ impl Widget for Indicator {
 
 #[cfg(test)]
 mod tests {
-    use super::language_letters;
+    use super::{grid_letters, language_letters};
+
+    #[test]
+    fn a_grid_cell_shows_three_letters_when_they_fit_and_two_when_they_do_not() {
+        let fits = |text: &str| text.len() as f32 * 8.0;
+        assert_eq!(grid_letters("FRA", &fits), "FRA");
+        assert_eq!(grid_letters("FRA", &|text: &str| text.len() as f32 * 9.0), "FR");
+        assert_eq!(grid_letters("E", &fits), "E");
+    }
 
     #[test]
     fn a_narrow_cell_shows_two_letters_and_a_wider_one_three() {

@@ -6,8 +6,10 @@
 //! corner ticks.
 
 // -- Crate Imports --
+use super::end_groups::is_cell_kind;
 use super::layout::{ContainerKind, IslandShape, PlacedElement};
 use super::spec::BarLook;
+use super::tray_grid::is_grid;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis};
 use crate::ui::widget::WidgetState;
@@ -34,11 +36,14 @@ pub(super) fn plate_shape(
     look: &BarLook<'_>,
 ) -> Shape {
     let bounds = element.visual;
+    // A Wide tray cell is a 28 DIP square: a hexagon would read as a diamond,
+    // so on console it takes the chamfer whatever its island.
+    let grid_cell = is_grid(look.spec) && is_cell_kind(element.kind);
     match container {
         ContainerKind::Island {
             shape: IslandShape::Hexagon,
             ..
-        } => Shape::Hexagon {
+        } if !grid_cell => Shape::Hexagon {
             bounds,
             point_depth: PLATE_POINT_DEPTH,
             axis: ShapeAxis::Horizontal,
@@ -46,7 +51,7 @@ pub(super) fn plate_shape(
         ContainerKind::Island {
             shape: IslandShape::VerticalHexagon,
             ..
-        } => Shape::Hexagon {
+        } if !grid_cell => Shape::Hexagon {
             bounds,
             point_depth: PLATE_POINT_DEPTH,
             axis: ShapeAxis::Vertical,

@@ -124,6 +124,11 @@ impl BarSpec {
         self.orientation() == Orientation::Vertical && self.vertical_width == BarWidth::Wide
     }
 
+    /// Whether the tray's cells lay out as a grid of rows: on a Wide bar.
+    pub fn has_tray_grid(&self) -> bool {
+        self.is_wide()
+    }
+
     /// Labels in capitals: always on console, a detail on premium.
     pub fn caps_labels(&self) -> bool {
         self.is_console() || self.details.contains(Detail::CapsLabels)

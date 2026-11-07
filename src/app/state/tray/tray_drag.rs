@@ -1,8 +1,8 @@
 //! Dragging a tray icon, from the bar or from the open overflow. A press on
 //! an icon lifts it once the pointer moved 8 DIP; it then rides under the
-//! pointer in the drag window, and where it would land is worked out on every
-//! move from where the tray's cells, its chevron and the open overflow are
-//! now. Resting 500 ms on the chevron opens the overflow, without the focus,
+//! pointer (above it on a Wide bar) in the drag window, and where it would
+//! land is worked out on every move from where the tray's cells, its
+//! chevron and the open overflow are now. Resting 500 ms on the chevron opens the overflow, without the focus,
 //! so the icon can be dropped in it. A drop that changes the icon's place
 //! makes the same move, as one step of the bar's history, as the icon's menu
 //! does; one anywhere else, Esc, or the pointer lost sends it home. While it
@@ -12,6 +12,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::timers::surface_timers::{TRAY_DRAG_REST, TRAY_DRAG_REST_TIMER};
+use super::ghost_place::{ghost_place, ghost_rise};
 use crate::platform::{EscapeHotkey, MouseButton, MouseEvent, PhysicalPoint, ScreenRectangle, WindowHandle};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 use crate::tray::{DragGround, DropAim, ScreenBox, aim, drop_move, lifts, marker_slot};
@@ -141,7 +142,16 @@ impl AppState {
         let from = from_bar.or_else(|| shown.hidden.iter().position(|cell| cell.id == drag.id).map(|index| (false, index)));
         let moved = from.and_then(|from| drop_move(aim(&ground, drag.id, point), from));
         if let Some((place, at)) = moved {
+            // The person's own drop lands at once, whatever the pointer rests on.
+            let tray_bar = self.tray_bar();
+            let hold = |state: &mut Self, released: bool| {
+                if let Some(bar) = tray_bar.and_then(|index| state.bars.get_mut(index)) {
+                    bar.bar.release_tray_hold(released);
+                }
+            };
+            hold(self, true);
             self.move_tray_icon(drag.id, place, at);
+            hold(self, false);
         }
         true
     }
@@ -229,7 +239,7 @@ impl AppState {
             true => (left - reach, origin.top, right + reach, origin.bottom),
             false => (origin.left, top - reach, origin.right, bottom + reach),
         });
-        let mut ground = DragGround { horizontal, tray, cells, chevron, ..DragGround::default() };
+        let mut ground = DragGround { horizontal, grid: bar.spec.ui_spec().has_tray_grid(), tray, cells, chevron, ..DragGround::default() };
         if let Some(StatusPanel::Tray(panel)) = self.status_flyout.panel.as_ref().filter(|_| self.tray_panel_open()) {
             let (face, face_dpi) = (self.status_flyout.handle.screen_bounds(), self.status_flyout.handle.dpi());
             let (shown, _, _) = self.tray_shown();
@@ -245,9 +255,14 @@ impl AppState {
         let Some(id) = self.tray.drag.as_ref().map(|drag| drag.id) else {
             return;
         };
-        let dpi = self.tray_bar().map_or(96, |index| self.bars[index].dpi);
+        let bar = self.tray_bar().map(|index| &self.bars[index]);
+        let dpi = bar.map_or(96, |bar| bar.dpi);
         let side = DpiScale::from_dots_per_inch(dpi).logical_to_physical(GHOST);
-        let placement = ScreenRectangle { left: point.0 - side / 2, top: point.1 - side / 2, right: point.0 + side / 2, bottom: point.1 + side / 2 };
+        // On a grid the icon rides above the pointer, clear of the marker in the pointer's row.
+        let rise = ghost_rise(bar.is_some_and(|bar| bar.spec.ui_spec().has_tray_grid()), dpi);
+        let area = bar.map(|bar| bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds));
+        let screen = ScreenRectangle { left: i32::MIN / 2, top: i32::MIN / 2, right: i32::MAX / 2, bottom: i32::MAX / 2 };
+        let placement = ghost_place(point, side, rise, area.unwrap_or(screen));
         let (shown, _, _) = self.tray_shown();
         let picture = shown.on_bar.iter().chain(&shown.hidden).find(|cell| cell.id == id).and_then(|cell| cell.picture);
         let (palette, style, ink) = (self.settings.palette, self.settings.effective.look.start_style, shown.ink);

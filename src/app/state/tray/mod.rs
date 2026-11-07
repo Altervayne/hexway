@@ -13,6 +13,7 @@ mod banner_pictures;
 mod badge_view;
 mod call_view;
 mod face_menu_hold;
+mod ghost_place;
 mod picture_upkeep;
 mod start_badges;
 mod thumb_view;

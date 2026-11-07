@@ -168,7 +168,8 @@ impl Plan {
                 cross: context.element_cross(),
                 cross_length: context.frame.element_cross,
             };
-            self.push_docked_group(context.spec, &[(*item, rect)], GROUP_PLATE_REACH, context.compact);
+            let column = (rect.cross, rect.cross_length);
+            self.push_docked_group(context.spec, &[(*item, rect)], column, GROUP_PLATE_REACH, context.compact);
         }
         if let Some(laid) = laid {
             self.contain_laid_list(context, laid, start + head.before);

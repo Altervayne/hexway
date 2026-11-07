@@ -75,6 +75,10 @@ pub(super) struct InteractionState {
     pub(super) pressed: Option<WidgetPath>,
     /// A left press went down on the Show desktop sliver.
     pub(super) sliver_pressed: bool,
+    /// The last pointer position lies in the tray grid's box.
+    pub(super) in_tray_grid: bool,
+    /// The person's own drop is landing in the tray: nothing holds it back.
+    pub(super) drop_lands: bool,
 }
 
 impl Bar {
@@ -168,6 +172,7 @@ impl Bar {
                 self.interaction.pressed = None;
             }
         }
+        self.interaction.in_tray_grid = event_position.is_some_and(|position| self.over_tray_grid(position));
         // A change the drag held lands once it is over; the media, tray and
         // indicators the pointer held land as it leaves them.
         let reflowed = self.follow_list_hold();

@@ -30,6 +30,12 @@ mod layout;
 #[cfg(test)]
 mod layout_centred_tests;
 #[cfg(test)]
+mod layout_grid_fit_tests;
+#[cfg(test)]
+mod layout_grid_pointer_tests;
+#[cfg(test)]
+mod layout_grid_tests;
+#[cfg(test)]
 mod layout_media_place_tests;
 #[cfg(test)]
 mod layout_metric_tests;
@@ -65,6 +71,7 @@ mod status_input;
 mod status_paint;
 mod status_state;
 mod tray;
+mod tray_grid;
 mod veil;
 mod window_list;
 mod window_list_bar;
@@ -77,8 +84,7 @@ mod window_list_tests;
 mod zones;
 
 // -- Std Imports --
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::{cell::{Cell, RefCell}, rc::Rc};
 
 // -- Crate Imports --
 use crate::locale::Catalog;
@@ -98,9 +104,7 @@ pub(crate) use media_fit::{media_button, title_area};
 pub use status_input::{StatusGesture, StatusPointer};
 pub use status_state::StatusImage;
 pub use tray::{TRAY_ICON, TrayCellShown, TrayHit, TrayShown, draw_lifted_tray_icon, tray_picture_key};
-pub(in crate::ui) use tray::draw_unreadable as draw_unreadable_picture;
-pub(in crate::ui) use tray::draw_drop_marker as draw_tray_drop_marker;
-pub(in crate::ui) use tray::draw_tray_picture;
+pub(in crate::ui) use tray::{draw_drop_marker as draw_tray_drop_marker, draw_tray_picture, draw_unreadable as draw_unreadable_picture};
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use start_sample::{StartSample, StartSlice, StartView};
@@ -108,12 +112,10 @@ pub use hives::{HiveFace, HiveSegment, hive_monograms};
 pub(in crate::ui) use hives::draw_hive_mark;
 pub use window_list::{
     CallKind, CallShown, LaneState, MemberRow, OverlayShown, ProgressShown, SlotBadge, SlotFace, WindowChild,
-    WindowListView, WindowSlot,
-    overlay_picture_key, progress_percent,
+    WindowListView, WindowSlot, overlay_picture_key, progress_percent,
 };
 pub(in crate::ui) use window_list::{
-    CallPlate, LABEL_NARROWEST, LaneLook, LaneTrack, call_plate, corner_rect, draw_call_plate, draw_lane, draw_overlay,
-    lane_matches, overlay_opacity,
+    CallPlate, LABEL_NARROWEST, LaneLook, LaneTrack, call_plate, corner_rect, draw_call_plate, draw_lane, draw_overlay, lane_matches, overlay_opacity,
 };
 pub use window_list_bar::WindowButtonHit;
 

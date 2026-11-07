@@ -7,13 +7,14 @@
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
 use super::centred_group::GroupPlace;
-use super::end_groups::{end_groups, inner_gaps, is_cell};
+use super::end_groups::{end_groups, group_main, is_cell};
 use super::layout::{ContainerKind, LayoutModule, WidgetPath, Zone};
 use super::media_fit::{MediaFit, media_main};
 use super::metrics::{
     CrossFrame, GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP, SEPARATOR_LENGTH, footprint, indicator_gap,
 };
 use super::spec::{BarSpec, ModuleKind, Orientation};
+use super::tray_grid::{GridHits, grid_main, is_grid_group, place_grid};
 
 /// What one placement try works from: the bar, its cross frame and size, and
 /// the overflow steps taken so far.
@@ -73,6 +74,7 @@ pub(super) struct Plan {
     /// Each element with its rect, its container's index, and whether it is
     /// at its compact footprint.
     pub(super) elements: Vec<(Item, AxisRect, usize, bool)>,
+    pub(super) grid_hits: GridHits,
     /// Where the Start zone's content ends and the End zone's begins.
     pub(super) start_end: f32,
     pub(super) end_start: f32,
@@ -104,6 +106,7 @@ impl Plan {
             containers: Vec::new(),
             separators: Vec::new(),
             elements: Vec::new(),
+            grid_hits: Vec::new(),
             start_end: 0.0,
             end_start: length,
             progress_line: None,
@@ -158,14 +161,13 @@ impl Plan {
                     cross: element_cross,
                     cross_length: frame.element_cross,
                 };
-                plan.push_docked_group(spec, &[(*item, rect)], GROUP_PLATE_REACH, compact);
+                let column = (element_cross, frame.element_cross);
+                plan.push_docked_group(spec, &[(*item, rect)], column, GROUP_PLATE_REACH, compact);
                 cursor = rect.main_end() + GROUP_GAP;
                 plan.start_end = rect.main_end();
             }
             let cell_gap = indicator_gap(spec);
-            let inner_gaps: f32 = groups.iter().map(|group| inner_gaps(group, cell_gap)).sum();
-            let total: f32 = groups.iter().flatten().map(footprint_of).sum::<f32>()
-                + inner_gaps
+            let total: f32 = groups.iter().map(|group| group_main(spec, group, &footprint_of)).sum::<f32>()
                 + GROUP_GAP * groups.len().saturating_sub(1) as f32;
             let mut cursor = length - frame.end_margin - total;
             plan.end_start = cursor;
@@ -173,35 +175,45 @@ impl Plan {
                 if group_index > 0 && !spec.is_console() {
                     plan.push_separator(spec, frame, cursor - GROUP_GAP / 2.0, element_cross);
                 }
-                let placed: Vec<(Item, AxisRect)> = group
-                    .iter()
-                    .enumerate()
-                    .map(|(index, item)| {
-                        if index > 0 && is_cell(item) && is_cell(&group[index - 1]) {
-                            cursor += cell_gap;
-                        }
-                        let rect = AxisRect {
-                            main: cursor,
-                            main_length: footprint_of(item),
-                            cross: element_cross,
-                            cross_length: frame.element_cross,
-                        };
-                        cursor = rect.main_end();
-                        (*item, rect)
-                    })
-                    .collect();
-                plan.push_docked_group(spec, &placed, GROUP_PLATE_REACH, compact);
+                let placed: Vec<(Item, AxisRect)> = if is_grid_group(spec, group) {
+                    let (placed, hits) = place_grid(cursor, (element_cross, frame.element_cross), spec.edge, band, group);
+                    plan.grid_hits.extend(hits);
+                    cursor += grid_main(group.len());
+                    placed
+                } else {
+                    group
+                        .iter()
+                        .enumerate()
+                        .map(|(index, item)| {
+                            if index > 0 && is_cell(item) && is_cell(&group[index - 1]) {
+                                cursor += cell_gap;
+                            }
+                            let rect = AxisRect {
+                                main: cursor,
+                                main_length: footprint_of(item),
+                                cross: element_cross,
+                                cross_length: frame.element_cross,
+                            };
+                            cursor = rect.main_end();
+                            (*item, rect)
+                        })
+                        .collect()
+                };
+                plan.push_docked_group(spec, &placed, (element_cross, frame.element_cross), GROUP_PLATE_REACH, compact);
                 cursor += GROUP_GAP;
             }
         }
         plan
     }
 
-    /// Docked elements sit on the strip, or on their group's plate in console.
+    /// Docked elements sit on the strip, or on their group's plate in console:
+    /// the element `column` (cross start and length) wide, `reach` past the
+    /// first and last element along the bar.
     pub(super) fn push_docked_group(
         &mut self,
         spec: &BarSpec,
         placed: &[(Item, AxisRect)],
+        column: (f32, f32),
         reach: f32,
         compact: bool,
     ) {
@@ -215,8 +227,8 @@ impl Plan {
                 AxisRect {
                     main: first.1.main - reach,
                     main_length: last.1.main_end() - first.1.main + reach * 2.0,
-                    cross: first.1.cross,
-                    cross_length: first.1.cross_length,
+                    cross: column.0,
+                    cross_length: column.1,
                 },
             ));
             container = self.containers.len() - 1;

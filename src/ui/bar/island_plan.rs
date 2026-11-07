@@ -6,10 +6,12 @@
 
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
+use super::end_groups::group_main;
 use super::layout::{ContainerKind, IslandShape};
 use super::metrics::{GROUP_GAP, ISLAND_GAP, START_ISLAND_INSET, start_island_main};
 use super::plan::{Item, Plan, PlanContext};
 use super::spec::{ModuleKind, Orientation};
+use super::tray_grid::{grid_main, is_grid_group, place_grid};
 
 impl Plan {
     /// The Start zone's islands, packed from `from`: the bar's start, or
@@ -82,11 +84,7 @@ impl Plan {
         };
         let mut cursor = length - frame.end_margin;
         for island_groups in islands.iter().rev() {
-            let inner: f32 = island_groups
-                .iter()
-                .flatten()
-                .map(footprint_of)
-                .sum::<f32>()
+            let inner: f32 = island_groups.iter().map(|group| group_main(spec, group, &footprint_of)).sum::<f32>()
                 + GROUP_GAP * island_groups.len().saturating_sub(1) as f32;
             let island = AxisRect {
                 main: cursor - inner - frame.island_padding * 2.0,
@@ -108,11 +106,19 @@ impl Plan {
                 if group_index > 0 && !spec.is_console() {
                     self.push_separator(spec, frame, element_main - GROUP_GAP / 2.0, element_cross);
                 }
+                if is_grid_group(spec, group) {
+                    let column = (element_cross, frame.element_cross);
+                    let (placed, hits) = place_grid(element_main, column, spec.edge, context.band, group);
+                    self.elements.extend(placed.into_iter().map(|(item, rect)| (item, rect, container, false)));
+                    self.grid_hits.extend(hits);
+                    element_main += grid_main(group.len()) + GROUP_GAP;
+                    continue;
+                }
                 for item in group {
-                    // Console telemetry stacks across the island's whole inner
-                    // height, not just the plate's.
+                    // A horizontal console island stacks telemetry across its
+                    // whole inner height, not just the plate's.
                     let (cross, cross_length) =
-                        if spec.is_console() && item.module.kind == ModuleKind::Telemetry {
+                        if spec.is_console() && horizontal && item.module.kind == ModuleKind::Telemetry {
                             (
                                 island.cross + START_ISLAND_INSET,
                                 island.cross_length - START_ISLAND_INSET * 2.0,

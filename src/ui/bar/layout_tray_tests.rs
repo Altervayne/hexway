@@ -1,9 +1,9 @@
 //! The tray in the bar's layout: the chevron only while an icon is hidden or
 //! folded, each icon a cell of the window list's size and gap on every edge,
-//! form and thickness, the group contiguous with Hexway's indicators, every
-//! cell its own hit area, and the fit ladder folding icons one at a time,
-//! the farthest from the clock first, after the media controls go minimal
-//! and before the world clocks drop.
+//! form and thickness but the Wide grid, the group contiguous with Hexway's
+//! indicators, every cell its own hit area, and the fit ladder folding icons
+//! one at a time, the farthest from the clock first, after the media controls
+//! go minimal and before the world clocks drop.
 
 // -- Crate Imports --
 use super::layout::{BarLayout, LayoutModule, TrayFit, lay_out_zones};
@@ -83,7 +83,8 @@ fn windows_own_icons_that_are_off_bring_no_chevron() {
 
 #[test]
 fn every_cell_is_a_window_button_s_size_and_gap_and_its_own_hit_area_on_every_bar() {
-    for look in every_spec() {
+    // A Wide bar lays its cells out as a grid, which has its own tests.
+    for look in every_spec().into_iter().filter(|look| !look.is_wide()) {
         let size = bar_size(&look, 1920.0, 1080.0);
         let layout = lay(&look, size, 3, true);
         let horizontal = look.orientation() == Orientation::Horizontal;
@@ -148,7 +149,7 @@ fn a_picture_is_asked_for_at_the_exact_device_size_of_every_scale() {
     let mut bar = super::Bar::new(look, crate::locale::Catalog::english());
     let cell = crate::ui::bar::TrayCellShown { id: 1, picture: Some(9), ..Default::default() };
     bar.set_tray(crate::ui::bar::TrayShown { on_bar: vec![cell], hidden: Vec::new(), ink: 0xE8E6E2, drop_at: None });
-    for (dpi, pixels) in [(96, 16), (120, 20), (144, 24), (192, 32)] {
+    for (dpi, pixels) in [(96, 16), (120, 20), (144, 24), (168, 28), (192, 32), (216, 36), (240, 40)] {
         let wanted = bar.wanted_tray_pictures(DpiScale::from_dots_per_inch(dpi));
         assert_eq!(wanted.len(), 1);
         assert_eq!((wanted[0].0, wanted[0].1), (9, pixels), "{dpi} dpi");
