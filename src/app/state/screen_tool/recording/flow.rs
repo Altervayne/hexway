@@ -20,6 +20,7 @@ use super::super::active_tool::ActiveTool;
 use super::super::overlay::virtual_rect;
 use super::super::snap_output::{recordings_folder_name, stem_now};
 use super::chrome::{ChromeRefusal, RecordChrome, bar_face};
+use super::deferred_exit::{exit_wake, timer_wake};
 use super::run::{ChromeHealth, Finishing, Recorder, RecordingRun, RunNews};
 use super::worker::RecordingWorker;
 use super::{RecordTo, RecordingOutcome, RecordingRequest};
@@ -29,7 +30,7 @@ use crate::render::DpiScale;
 use crate::screen_tools::{
     FileKind, FlowEvent, RecordFlow, RecordStage, SessionInput, VirtualPoint, VirtualRect, recorded_area,
 };
-use crate::ui::{BORDER, RecordEnd};
+use crate::ui::{BORDER, RecordEnd, SavedAfter};
 
 /// What makes a recording thread for a request.
 type Spawn = Box<dyn FnMut(RecordingRequest) -> Result<RecordingWorker, WorkerSpawnError>>;
@@ -54,7 +55,11 @@ impl WorkerRecorder {
 impl Recorder for WorkerRecorder {
     fn start(&mut self, request: RecordingRequest) -> bool {
         match (self.spawn)(request) {
-            Ok(worker) => self.worker = Some(worker),
+            Ok(worker) => {
+                // The session's end stops it and waits for its file.
+                worker.session_stop().register();
+                self.worker = Some(worker);
+            }
             Err(error) => eprintln!("hexway: {error}"),
         }
         self.worker.is_some()
@@ -90,6 +95,8 @@ impl Recorder for WorkerRecorder {
 pub(in crate::app::state::screen_tool) struct Recording {
     pub(super) chrome: Option<RecordChrome>,
     pub(super) run: RecordingRun<WorkerRecorder>,
+    /// The recorded screen's DPI at Record: another one stops the recording.
+    pub(super) dpi: u32,
 }
 
 impl Recording {
@@ -124,6 +131,10 @@ impl AppState {
         if self.screen_tool.recording.is_some() {
             return eprintln!("hexway: a recording is still under way, so another does not start");
         }
+        if self.screen_tool.quitting() {
+            return eprintln!("hexway: Hexway is quitting, so no recording starts");
+        }
+        self.watch_session();
         let Some(session) = self.screen_tool.session.as_ref() else {
             return;
         };
@@ -168,7 +179,7 @@ impl AppState {
         };
         let recorder = WorkerRecorder::new(self.host.handle().worker_poster());
         let run = RecordingRun::new(flow, request, recorder, screen);
-        self.screen_tool.recording = Some(Recording { chrome: Some(chrome), run });
+        self.screen_tool.recording = Some(Recording { chrome: Some(chrome), run, dpi });
         self.record_news(RunNews { draw: true, ..RunNews::default() });
         self.on_record_flow(FlowEvent::Tick(now));
     }
@@ -181,10 +192,11 @@ impl AppState {
 
     /// The run's timer woke.
     pub(in crate::app::state) fn on_recording_timer(&mut self) {
+        self.exit_cap_passed();
         let news = self.screen_tool.recording.as_mut().map(|recording| recording.run.tick(Instant::now()));
         match news {
             Some(news) => self.record_news(news),
-            None => self.host.handle().stop_timer(RECORDING_TIMER),
+            None => self.arm_recording_timer(),
         }
     }
 
@@ -214,7 +226,12 @@ impl AppState {
                 let _ = flush_composition();
             }
             let now = Instant::now();
-            news = if news.start { recording.run.start(health, now) } else { recording.run.checked(health, now) };
+            let rescaled = recording.chrome.as_ref().is_some_and(RecordChrome::rescaled);
+            news = match (news.start, rescaled) {
+                (true, _) => recording.run.start(health, now),
+                (false, true) => recording.run.stop_for(SavedAfter::ScreensChanged, now),
+                (false, false) => recording.run.checked(health, now),
+            };
         }
         if news.hide {
             if let Some(mut chrome) = self.screen_tool.recording.as_mut().and_then(|recording| recording.chrome.take()) {
@@ -229,10 +246,10 @@ impl AppState {
             }
         }
         if let (Some((end, path)), Some(screen)) = (news.say, screen) {
-            self.say_record_end(end, screen);
-            self.screen_tool.snap_chip.video = path;
+            self.say_recording_end(end, path, screen);
         }
         self.arm_recording_timer();
+        self.sync_recording_marks();
     }
 
     /// A run that ended leaves its recorder: let go at once when its thread
@@ -247,11 +264,13 @@ impl AppState {
         self.screen_tool.finishing.push(Finishing { recorder, screen, quiet, said });
     }
 
-    /// Wake the run when it next has something to do on its own.
-    fn arm_recording_timer(&mut self) {
-        let host = self.host.handle();
-        let wake = self.screen_tool.recording.as_ref().and_then(|recording| recording.run.next_wake(Instant::now()));
-        match wake {
+    /// Wake the run when it next has something to do on its own, and a quit
+    /// waiting for a file at its cap.
+    pub(super) fn arm_recording_timer(&mut self) {
+        let (host, now) = (self.host.handle(), Instant::now());
+        let wake = self.screen_tool.recording.as_ref().and_then(|recording| recording.run.next_wake(now));
+        let cap = self.screen_tool.lifecycle.exit_asked.map(|asked| exit_wake(asked, now));
+        match timer_wake(wake, cap) {
             Some(wait) => {
                 if let Err(error) = host.start_interval_timer(RECORDING_TIMER, wait.max(Duration::from_millis(1))) {
                     eprintln!("hexway: the recording has no timer ({error}); its time stands still");

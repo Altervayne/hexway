@@ -3,7 +3,8 @@
 //! renamed to the first free real name, never replacing a file. A rename
 //! refused because something still has the file open (an indexer, a virus
 //! scanner) is tried again a few times before the partial is kept. A partial
-//! that holds no frame is removed, and so is one the person discarded; any
+//! that holds no frame is removed, and so is one the person discarded; one
+//! discarded that cannot be removed is marked so no start saves it. Any
 //! other is never removed here.
 
 // -- Std Imports --
@@ -20,6 +21,10 @@ use crate::screen_tools::{FileKind, MAXIMUM_SUFFIX, numbered_name};
 /// as an hresult and as the error itself.
 const SHARING_VIOLATION: u32 = 0x8007_0020;
 const SHARING_VIOLATION_CODE: i32 = 32;
+
+/// The extension of a discarded partial that could not be removed, and of
+/// the empty file that marks one as discarded.
+pub(super) const DISCARDED_EXTENSION: &str = "hexsnap-discarded";
 
 /// How many times a held file's rename is tried, and the pause between.
 const RENAME_TRIES: u32 = 5;
@@ -85,8 +90,10 @@ pub(super) fn remove_empty_partial(partial: &Path) {
 
 /// Remove the partial of a recording the person discarded, trying again
 /// while another program holds it, as a rename does. When it still cannot
-/// be removed it is left where it is, and the cause says so.
-pub(super) fn remove_discarded_partial(partial: &Path) -> Result<(), RecordingCause> {
+/// be removed it is marked as discarded, so no later start saves it as a
+/// video: renamed to its discarded name, else an empty file of that name
+/// beside it. The cause says so, with where the file is now.
+pub(super) fn remove_discarded_partial(partial: &Path) -> Result<(), (RecordingCause, PathBuf)> {
     let mut tries = 1;
     loop {
         match std::fs::remove_file(partial) {
@@ -98,8 +105,31 @@ pub(super) fn remove_discarded_partial(partial: &Path) -> Result<(), RecordingCa
             Err(error) => {
                 eprintln!("hexway: a discarded recording's file could not be removed ({error}); it is left in its folder");
                 let code = error.raw_os_error().map_or(0, |code| 0x8007_0000 | (code as u32 & 0xFFFF));
-                return Err(RecordingCause::NotRemoved(code));
+                return Err((RecordingCause::NotRemoved(code), mark_discarded(partial)));
             }
         }
     }
+}
+
+/// The name a discarded partial is renamed to, or of the empty file that
+/// marks it as discarded.
+pub(super) fn discarded_name(partial: &Path) -> PathBuf {
+    partial.with_extension(DISCARDED_EXTENSION)
+}
+
+/// Mark `partial` as discarded: renamed to its discarded name, else an
+/// empty file of that name made beside it, never over another; where the
+/// file is now.
+fn mark_discarded(partial: &Path) -> PathBuf {
+    let discarded = discarded_name(partial);
+    if rename_keeping_others(partial, &discarded).is_ok() {
+        return discarded;
+    }
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(&discarded) {
+        Ok(_) => {}
+        // A file of that name marks it already.
+        Err(_) if discarded.exists() => {}
+        Err(error) => eprintln!("hexway: a discarded recording's file could not be marked as discarded ({error})"),
+    }
+    partial.to_path_buf()
 }

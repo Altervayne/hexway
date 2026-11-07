@@ -155,6 +155,8 @@ pub(super) struct ScreenTool {
     recording: Option<recording::Recording>,
     /// Recorders let go of, finishing their files alone.
     finishing: Vec<recording::FinishingRecorder>,
+    /// The lock, the sleep and a quit a recording's life hangs on.
+    lifecycle: recording::Lifecycle,
     snap_chip: snap_chip::SnapChip,
     /// The grab under way, from the trigger until its frames are back.
     waiting: Option<session_host::Waiting>,
@@ -205,6 +207,7 @@ impl ScreenTool {
             session: None,
             recording: None,
             finishing: Vec::new(),
+            lifecycle: recording::Lifecycle::default(),
             snap_chip: snap_chip::SnapChip::default(),
             waiting: None,
             refreezing: None,

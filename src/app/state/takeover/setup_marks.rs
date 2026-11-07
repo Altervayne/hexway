@@ -1,6 +1,7 @@
-//! This Hexway's busy marks for a setup: checked on the clock's tick and put
-//! on the host only when they changed, so a setup reading them sees at most
-//! a second's lag and an idle Hexway writes nothing.
+//! This Hexway's busy marks for a setup: checked on the clock's tick, and as
+//! a recording starts and ends, and put on the host only when they changed,
+//! so a setup reading them sees at most a second's lag and an idle Hexway
+//! writes nothing.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -16,6 +17,7 @@ impl AppState {
             trial: matches!(self.takeover.phase, TakeoverPhase::Trial { .. }),
             keep_or_revert: self.screens.waits_for_keep(),
             bluetooth: self.status.guards_bluetooth(),
+            recording: self.screen_tool.records(),
         }
         .bits();
         if marks != self.takeover.marked_busy {

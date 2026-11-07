@@ -75,10 +75,13 @@ impl AppState {
             QuickAction::ShowDesktop => {
                 self.request_launch("Show desktop", LaunchRequest::open(SHOW_DESKTOP_TARGET));
             }
-            QuickAction::Snip => match read_hexsnap_settings(hexsnap_settings_paths().as_ref(), false).capture.snip_opens {
-                SnipOpens::Hexsnap => self.toggle_snap(),
-                SnipOpens::Windows => self.request_launch("Snip", LaunchRequest::open("ms-screenclip:")),
-            },
+            QuickAction::Snip => {
+                let opens = read_hexsnap_settings(hexsnap_settings_paths().as_ref(), false).capture.snip_opens;
+                match snip_goes_to_hexsnap(opens, self.screen_tool.shows_dot()) {
+                    true => self.toggle_snap(),
+                    false => self.request_launch("Snip", LaunchRequest::open("ms-screenclip:")),
+                }
+            }
             QuickAction::Measure => self.toggle_measure(),
             QuickAction::PickColour => self.toggle_pick(),
             QuickAction::ColourHistory => self.open_colour_history(),
@@ -172,6 +175,12 @@ impl AppState {
     }
 }
 
+/// Whether the Snip item goes to Hexsnap: as `opens` says, and always while
+/// it shows the red dot, whose click stops the recording.
+fn snip_goes_to_hexsnap(opens: SnipOpens, dot: bool) -> bool {
+    dot || opens == SnipOpens::Hexsnap
+}
+
 /// `shutdown.exe` with `arguments`, run without a window. The tool enables its
 /// own privilege.
 fn shutdown(arguments: &[&str]) -> LaunchRequest {
@@ -184,5 +193,23 @@ fn shutdown(arguments: &[&str]) -> LaunchRequest {
         verbatim_arguments: false,
         directory: None,
         window: LaunchWindow::Hidden,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::snip_goes_to_hexsnap;
+    use crate::config::SnipOpens;
+
+    #[test]
+    fn the_snip_item_stops_a_recording_whatever_it_opens() {
+        assert!(snip_goes_to_hexsnap(SnipOpens::Windows, true), "the red dot's click stops the recording");
+        assert!(snip_goes_to_hexsnap(SnipOpens::Hexsnap, true));
+        assert!(snip_goes_to_hexsnap(SnipOpens::Hexsnap, false));
+        assert!(!snip_goes_to_hexsnap(SnipOpens::Windows, false), "Snipping Tool, as set");
     }
 }

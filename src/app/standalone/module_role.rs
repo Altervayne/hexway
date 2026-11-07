@@ -207,7 +207,7 @@ mod tests {
             SettingsMoved, FullscreenChanged, EscapePressed, TimeChanged, CalendarFolderChanged, StatusChanged,
             PowerChanged, Resumed, InputLanguageChanged, TrayChanged, TaskbarShown, AppbarLayout, WinChordPressed,
             WinKeyHookBack, WinKeyHookGone, BarActivatedUnasked, PrintScreenOptionChanged, ModuleOpenRequested,
-            QuitForSetup,
+            SessionLocked, SessionUnlocked, Suspending, QuitForSetup,
         ];
         for event in &every {
             match event {
@@ -217,7 +217,8 @@ mod tests {
                 | SettingsMoved | FullscreenChanged | EscapePressed | TimeChanged | CalendarFolderChanged
                 | StatusChanged | PowerChanged | Resumed | InputLanguageChanged | TrayChanged | TaskbarShown
                 | AppbarLayout | WinChordPressed | WinKeyHookBack | WinKeyHookGone | BarActivatedUnasked
-                | PrintScreenOptionChanged | ModuleOpenRequested | QuitForSetup => {}
+                | PrintScreenOptionChanged | ModuleOpenRequested | SessionLocked | SessionUnlocked | Suspending
+                | QuitForSetup => {}
             }
         }
         every
@@ -234,7 +235,7 @@ mod tests {
             SystemEvent::SettingsMoved,
         ];
         let every = every_event();
-        assert_eq!(every.len(), 34, "every event, once");
+        assert_eq!(every.len(), 37, "every event, once");
         for event in every {
             let expected = match event {
                 SystemEvent::DisplayChanged => ModuleEvent::ScreensChanged,

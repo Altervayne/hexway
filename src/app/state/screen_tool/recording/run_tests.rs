@@ -24,16 +24,16 @@ use crate::platform::ScreenRectangle;
 use crate::screen_tools::{DISCARD_ARM, FlowEvent, RecordFlow, RecordStage, Tracks};
 use crate::ui::{RecordEnd, SavedAfter};
 
-const SCREEN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
+pub(super) const SCREEN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
 
 /// A recorder that notes what it was asked and answers from a script.
 #[derive(Default)]
-struct FakeRecorder {
+pub(super) struct FakeRecorder {
     refuses: bool,
     starts: u32,
-    stops: u32,
-    discards: u32,
-    script: VecDeque<RecordingOutcome>,
+    pub(super) stops: u32,
+    pub(super) discards: u32,
+    pub(super) script: VecDeque<RecordingOutcome>,
     done: bool,
 }
 
@@ -66,7 +66,7 @@ impl Recorder for FakeRecorder {
     }
 }
 
-fn file() -> RecordedFile {
+pub(super) fn file() -> RecordedFile {
     RecordedFile { path: PathBuf::from(r"C:\V\Screen Recording.mp4"), length: Duration::from_secs(42), bytes: Some(5) }
 }
 
@@ -81,7 +81,7 @@ fn started<Hands: Recorder>(recorder: Hands, health: ChromeHealth, now: Instant)
 }
 
 /// A run recording since `now`.
-fn recording(now: Instant) -> RecordingRun<FakeRecorder> {
+pub(super) fn recording(now: Instant) -> RecordingRun<FakeRecorder> {
     let (mut run, news) = started(FakeRecorder::default(), ChromeHealth::Shown, now);
     assert_eq!(news, RunNews::default());
     run.recorder.script.push_back(RecordingOutcome::Started { software: false });

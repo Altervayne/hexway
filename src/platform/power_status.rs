@@ -31,7 +31,7 @@ use windows::Win32::System::SystemServices::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     DEVICE_NOTIFY_WINDOW_HANDLE, PBT_APMPOWERSTATUSCHANGE, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND,
-    PBT_POWERSETTINGCHANGE,
+    PBT_APMSUSPEND, PBT_POWERSETTINGCHANGE,
 };
 use windows::core::GUID;
 
@@ -154,8 +154,9 @@ fn mode_of(mode: EFFECTIVE_POWER_MODE) -> Option<PowerMode> {
 }
 
 /// Answer `WM_POWERBROADCAST`: on the host, a power setting change or a
-/// change of power source becomes `PowerChanged`, a resume `Resumed`, kept
-/// pending and delivered when no handler is on the stack. Always `TRUE`.
+/// change of power source becomes `PowerChanged`, a resume `Resumed`, the
+/// machine going to sleep `Suspending`, kept pending and delivered when no
+/// handler is on the stack. Always `TRUE`.
 pub(super) fn receive_power_broadcast(window: HWND, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let kind = wparam.0 as u32;
     if kind == PBT_POWERSETTINGCHANGE {
@@ -173,6 +174,7 @@ fn broadcast_event(kind: u32) -> Option<SystemEvent> {
     match kind {
         PBT_POWERSETTINGCHANGE | PBT_APMPOWERSTATUSCHANGE => Some(SystemEvent::PowerChanged),
         PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => Some(SystemEvent::Resumed),
+        PBT_APMSUSPEND => Some(SystemEvent::Suspending),
         _ => None,
     }
 }
@@ -321,12 +323,12 @@ mod tests {
     }
 
     #[test]
-    fn a_setting_or_the_source_changing_reads_the_power_again_and_a_resume_is_its_own_event() {
+    fn a_setting_or_the_source_changing_reads_the_power_again_and_a_resume_and_a_sleep_are_their_own_events() {
         assert_eq!(broadcast_event(PBT_POWERSETTINGCHANGE), Some(SystemEvent::PowerChanged));
         assert_eq!(broadcast_event(PBT_APMPOWERSTATUSCHANGE), Some(SystemEvent::PowerChanged));
         assert_eq!(broadcast_event(PBT_APMRESUMEAUTOMATIC), Some(SystemEvent::Resumed));
         assert_eq!(broadcast_event(PBT_APMRESUMESUSPEND), Some(SystemEvent::Resumed));
-        assert_eq!(broadcast_event(PBT_APMSUSPEND), None, "going to sleep needs nothing");
+        assert_eq!(broadcast_event(PBT_APMSUSPEND), Some(SystemEvent::Suspending), "a recording stops before the sleep");
     }
 
     #[test]

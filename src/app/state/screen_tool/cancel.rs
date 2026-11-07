@@ -48,13 +48,15 @@ impl AppState {
     }
 
     /// The displays changed: a grab under way is dropped, an open session
-    /// ends and says so, and Hexsnap's delay and a recording's countdown
-    /// stop and say so.
+    /// ends and says so, Hexsnap's delay and a recording's countdown stop
+    /// and say so, and a recording whose screen changed stops and keeps its
+    /// file.
     pub(in crate::app::state) fn screen_tool_screens_changed(&mut self) {
         self.drop_waiting_grab();
         self.feed_session(SessionInput::ScreensChanged);
         self.on_delay(DelayEvent::ScreensChanged);
         self.on_record_flow(FlowEvent::ScreensChanged);
+        self.check_recorded_screen();
     }
 
     /// Drop a grab under way, if any, before its overlays show: the focus

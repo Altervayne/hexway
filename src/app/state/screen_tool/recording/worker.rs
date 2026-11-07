@@ -10,7 +10,8 @@
 //! thread only after the thread is done, so the UI thread lets it go
 //! without waiting (`try_finish`). An owner dropped before that waits for
 //! it against a deadline: a thread still busy then is detached and named,
-//! never joined forever.
+//! never joined forever. The session's end holds its stop and its end apart
+//! (`session_stop`).
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -22,6 +23,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::record_run::{RecordingEngine, RecordingHost, run_recording};
+use super::session_stop::{DoneLatch, SessionStop};
 use super::{RecordTo, RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest};
 use crate::app::request_worker::{OutcomeQueue, STOP_DEADLINE, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
@@ -45,6 +47,8 @@ pub(super) struct RecordingWorker {
     outcomes: OutcomeQueue<RecordingOutcome>,
     /// Receives one message as the thread's last act, after its apartment.
     done: Receiver<()>,
+    /// Set at the same moment, for the session's end to wait on.
+    latch: Arc<DoneLatch>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -72,7 +76,9 @@ impl RecordingWorker {
         let controls = Arc::new(RecordingControls::default());
         let outcomes = outcome_queue();
         let (done_sender, done) = channel::<()>();
+        let latch = Arc::new(DoneLatch::default());
         let (thread_controls, thread_stop, thread_outcomes) = (Arc::clone(&controls), stop.clone(), Arc::clone(&outcomes));
+        let thread_latch = Arc::clone(&latch);
         let thread = thread::Builder::new()
             .name(WORKER_NAME.to_owned())
             .spawn(move || {
@@ -96,11 +102,17 @@ impl RecordingWorker {
                     }
                 }
                 drop(apartment);
+                thread_latch.set();
                 let _ = done_sender.send(());
                 notify();
             })
             .map_err(|error| refused(error.to_string()))?;
-        Ok(RecordingWorker { controls, stop, outcomes, done, thread: Some(thread) })
+        Ok(RecordingWorker { controls, stop, outcomes, done, latch, thread: Some(thread) })
+    }
+
+    /// What the session's end needs to stop the recording and wait for it.
+    pub(super) fn session_stop(&self) -> SessionStop {
+        SessionStop { controls: Arc::clone(&self.controls), stop: self.stop.clone(), done: Arc::clone(&self.latch) }
     }
 
     /// Ask the recording to stop and finish its file, without waiting.

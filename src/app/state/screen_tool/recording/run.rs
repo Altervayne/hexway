@@ -141,8 +141,24 @@ impl<Hands: Recorder> RecordingRun<Hands> {
                 self.flow.on(FlowEvent::Cancel);
                 RunNews::over(Some(RecordEnd::NoChrome), None)
             }
-            (ChromeHealth::Lost, _) => {
-                self.stopped_for = Some(SavedAfter::ChromeLost);
+            (ChromeHealth::Lost, _) => self.stop_for(SavedAfter::ChromeLost, now),
+        }
+    }
+
+    /// Stop for `reason`, though the person did not ask: a countdown is
+    /// cancelled, recording nothing, and says so only for a change of
+    /// screens; a recorder under way stops and keeps its file, its chip
+    /// saying why.
+    pub(super) fn stop_for(&mut self, reason: SavedAfter, now: Instant) -> RunNews {
+        match self.flow.stage() {
+            RecordStage::Ending => RunNews::default(),
+            RecordStage::Countdown(_) if reason == SavedAfter::ScreensChanged => self.on(FlowEvent::ScreensChanged, now),
+            RecordStage::Countdown(_) => {
+                self.flow.on(FlowEvent::Cancel);
+                RunNews::over(None, None)
+            }
+            RecordStage::Starting | RecordStage::Recording | RecordStage::Paused => {
+                self.stopped_for = Some(reason);
                 self.flow.on(FlowEvent::Stop);
                 self.stopping(now, false)
             }

@@ -26,6 +26,7 @@ impl FirstRun {
 }
 
 impl Quitting for FirstRun {
+    fn stop_the_recording(&mut self) {}
     fn leave_the_first_run(&mut self) {
         leave_first_run(&mut self.get_started);
     }

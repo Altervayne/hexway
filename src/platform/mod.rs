@@ -76,6 +76,7 @@ mod save_dialog;
 mod screen_identity;
 mod session;
 mod session_end;
+mod session_watch;
 mod shell_change;
 mod shell_icon;
 mod shell_wait;
@@ -121,6 +122,7 @@ pub use capture::{
 pub use capture::{CopyFailure, copy_image};
 #[cfg_attr(test, expect(unused_imports, reason = "the recorder's tests save into a scratch folder of their own"))]
 pub use capture::default_recordings_folder;
+pub use capture::existing_recordings_folder;
 pub use clipboard::{clipboard_sequence, copy_file, copy_text, copy_text_local, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
@@ -227,6 +229,7 @@ pub use account::{
     read_session_policies,
 };
 pub use session_end::set_session_end_action;
+pub use session_watch::{SessionWatch, session_locked};
 pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
 pub use shell_wait::{ShellWaitEnd, wait_for_shell};

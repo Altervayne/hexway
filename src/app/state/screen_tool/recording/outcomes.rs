@@ -24,6 +24,7 @@ impl AppState {
     /// Take what the recorders reported since the last look.
     pub(in crate::app::state::screen_tool) fn drain_recording(&mut self) {
         self.say_file_copy();
+        self.drain_recovery();
         if let Some(news) = self.screen_tool.recording.as_mut().map(|recording| recording.run.drain(Instant::now())) {
             self.record_news(news);
         }
@@ -35,16 +36,22 @@ impl AppState {
         }
         self.screen_tool.finishing.retain_mut(|finishing| !(finishing.said && finishing.recorder.finished()));
         for (end, path, screen) in said {
-            self.say_record_end(end, screen);
-            self.screen_tool.snap_chip.video = path;
+            self.say_recording_end(end, path, screen);
         }
+        self.sync_recording_marks();
     }
 
     /// Say `end` on the chip by `screen`, replacing what it showed.
     pub(in crate::app::state::screen_tool) fn say_record_end(&mut self, end: RecordEnd, screen: ScreenRectangle) {
         self.hide_snap_chip();
         let face = record_chip_face(&end, self.catalog());
-        let card = matches!(end, RecordEnd::Saved { .. } | RecordEnd::NotSaved { kept: Some(_) } | RecordEnd::NotDiscarded { kept: Some(_) });
+        let card = matches!(
+            end,
+            RecordEnd::Saved { .. }
+                | RecordEnd::NotSaved { kept: Some(_) }
+                | RecordEnd::NotDiscarded { kept: Some(_) }
+                | RecordEnd::Interrupted { .. }
+        );
         self.show_snap_chip(face, screen, false);
         if card {
             self.hold_snap_chip_for(VIDEO_STAY);

@@ -46,6 +46,7 @@ mod search;
 mod side_foot;
 mod side_marks;
 mod side_panel;
+mod snip_dot;
 mod tab_hits;
 mod tab_panel;
 mod tile;

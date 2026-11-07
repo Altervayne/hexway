@@ -2,9 +2,10 @@
 //! card and line: a saved video with its length and size and the actions
 //! Open, Show in folder and Copy file; one kept under its partial name, or
 //! discarded and not removed, with Show in folder; a stop of its own that
-//! kept the file; or a line for a discard, a recording that never started
-//! and why, a file still being saved, and a file not copied. A recording's length and size are worded here for the control
-//! bar too.
+//! kept the file; a recording a crash cut short, saved at the next start,
+//! with Show in folder; or a line for a discard, a recording that never
+//! started and why, a file still being saved, and a file not copied. A
+//! recording's length and size are worded here for the control bar too.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -14,7 +15,7 @@ use super::capture_chip::{ChipAction, ChipFace, NoteMark};
 use crate::locale::Catalog;
 use crate::ui::copy::{
     RECORD_CANCELLED_SCREENS, RECORD_CHROME_LOST, RECORD_COPY_FILE, RECORD_DISCARDED, RECORD_DISK_FULL,
-    RECORD_FILE_NOT_COPIED, RECORD_GIGABYTES, RECORD_KEPT_AS, RECORD_LENGTH_SIZE, RECORD_MEGABYTES, RECORD_NO_CHROME,
+    RECORD_FILE_NOT_COPIED, RECORD_GIGABYTES, RECORD_INTERRUPTED, RECORD_KEPT_AS, RECORD_LENGTH_SIZE, RECORD_MEGABYTES, RECORD_NO_CHROME,
     RECORD_NO_ENCODER, RECORD_NO_FOLDER, RECORD_NO_SPACE, RECORD_NOT_DISCARDED, RECORD_NOT_SAVED, RECORD_NOT_STARTED,
     RECORD_NOTHING, RECORD_SAVED, RECORD_SCREENS_CHANGED, RECORD_STILL_SAVING, RECORD_STOPPED, RECORD_TOO_SMALL,
     SNAP_OPEN, SNAP_SHOW_IN_FOLDER,
@@ -62,6 +63,8 @@ pub enum RecordEnd {
     /// The screens changed during the countdown.
     CancelledScreens,
     FileNotCopied,
+    /// A recording a crash cut short, saved at the next start under `file`.
+    Interrupted { file: String },
 }
 
 /// A recording's length as the control bar's clock shows it: minutes and
@@ -121,6 +124,12 @@ pub fn record_chip_face(end: &RecordEnd, catalog: &Catalog) -> ChipFace {
             thumbnail: None,
             title: catalog.text(if matches!(end, RecordEnd::NotSaved { .. }) { RECORD_NOT_SAVED } else { RECORD_NOT_DISCARDED }).to_owned(),
             detail: catalog.fill(RECORD_KEPT_AS, [file]),
+            actions: vec![action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER)],
+        },
+        RecordEnd::Interrupted { file } => ChipFace::Card {
+            thumbnail: None,
+            title: catalog.text(RECORD_INTERRUPTED).to_owned(),
+            detail: file.clone(),
             actions: vec![action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER)],
         },
         RecordEnd::NotSaved { kept: None } => line(RECORD_NOT_SAVED),
@@ -192,6 +201,10 @@ mod tests {
         assert_eq!(title, "Video not saved.");
         assert_eq!(detail, "Kept as Screen Recording 2026-11-06 101500.hexsnap-recording");
         assert_eq!(actions.len(), 1);
+        let cut = RecordEnd::Interrupted { file: "Screen Recording 2026-11-04 145203.mp4".to_owned() };
+        let ChipFace::Card { title, detail, actions, thumbnail } = record_chip_face(&cut, english) else { panic!("a card") };
+        assert_eq!((title.as_str(), detail.as_str(), thumbnail), ("A recording was interrupted.", "Screen Recording 2026-11-04 145203.mp4", None));
+        assert_eq!(actions.iter().map(|(action, _)| *action).collect::<Vec<_>>(), [ChipAction::ShowInFolder]);
         let held = RecordEnd::NotDiscarded { kept: Some("Screen Recording.hexsnap-recording".to_owned()) };
         let ChipFace::Card { title, detail, .. } = record_chip_face(&held, english) else { panic!("a card") };
         assert_eq!((title.as_str(), detail.as_str()), ("Video not discarded.", "Kept as Screen Recording.hexsnap-recording"));

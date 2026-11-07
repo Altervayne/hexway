@@ -43,7 +43,8 @@ windows = { version = "0.62", features = [
     # `LockWorkStation` for the command hub's Lock quick action.
     "Win32_System_Shutdown",
     # `WTSDisconnectSession` on the current session: Switch user, as Explorer
-    # does it, the session and its apps kept running.
+    # does it, the session and its apps kept running. `WTSRegisterSessionNotification`
+    # on the host: a lock or a switch stops a recording.
     "Win32_System_RemoteDesktop",
     # -- The account --
     # `GetUserNameExW`: the display name Windows keeps for the signed-in

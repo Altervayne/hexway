@@ -1,6 +1,7 @@
-//! What a trigger does before it grabs. It is refused while the render
-//! device is lost or the displays are settling, saying so on the error
-//! stream only, and over an app in exclusive fullscreen, where no top-most
+//! What a trigger does before it grabs. It is refused while Hexway quits
+//! once a recording's file is saved, saying so on the run chip; while the
+//! render device is lost or the displays are settling, saying so on the
+//! error stream only; and over an app in exclusive fullscreen, where no top-most
 //! window may show over it: the run chip says why on a bar of another
 //! screen, or with no bar in another screen's corner, and on a desk of one
 //! screen only the error stream says it. Hexpick's keys are read again, and
@@ -13,7 +14,7 @@ use super::snap_delay::DelayEvent;
 use super::snap_start::{read_snap_start, with_state_kept};
 use super::{PickStart, RulerStart};
 use crate::platform::{Monitor, active_monitor, enumerate_monitors, exclusive_fullscreen_now};
-use crate::ui::copy::{NOT_OVER_FULLSCREEN, Phrase};
+use crate::ui::copy::{NOT_OVER_FULLSCREEN, Phrase, RECORD_QUITTING};
 
 /// What a trigger does with what is in front.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +46,11 @@ impl AppState {
     /// Whether the trigger stops here, before anything hides. A tool that
     /// `takes_fullscreen` takes that screen whole instead of being refused.
     pub(super) fn trigger_refused(&mut self, takes_fullscreen: bool) -> bool {
+        if self.screen_tool.quitting() {
+            eprintln!("hexway: Hexway is quitting once a recording's file is saved, so the screen tool stays closed");
+            self.say_screen_tool_line(Phrase::new(RECORD_QUITTING));
+            return true;
+        }
         if self.render_device_lost {
             eprintln!("hexway: the render device is being rebuilt, so the screen tool stays closed");
             return true;

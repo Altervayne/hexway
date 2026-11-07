@@ -25,6 +25,8 @@ pub enum InstallerFlow {
 /// applies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Busy {
+    /// A recording, which stops and keeps its video.
+    Recording,
     Routine,
     Trial,
     KeepOrRevert,

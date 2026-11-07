@@ -27,6 +27,8 @@ pub(super) struct ChromeWindow {
     pub(super) handle: WindowHandle,
     pub(super) surface: WindowSurface,
     pub(super) placement: ScreenRectangle,
+    /// Its window's DPI when it was made.
+    pub(super) made_at: u32,
     shown: bool,
     /// Its last draw took.
     drawn: bool,
@@ -44,7 +46,7 @@ impl ChromeWindow {
         let size = physical_size(placement);
         let dpi = window.handle().dpi();
         let surface = device.create_window_surface(window.handle(), size, dpi, SurfaceOpacity::Translucent)?;
-        Ok((ChromeWindow { handle: window.handle(), surface, placement, shown: false, drawn: false, window }, excluded))
+        Ok((ChromeWindow { handle: window.handle(), surface, placement, made_at: dpi, shown: false, drawn: false, window }, excluded))
     }
 
     /// Whether it is on screen: shown, its last draw taken.

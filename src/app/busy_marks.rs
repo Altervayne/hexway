@@ -1,9 +1,10 @@
 //! What a running Hexway tells a setup or the uninstaller before they ask it
 //! to quit: whether it holds the Windows taskbar's place, and what its quit
-//! would end (a routine running, the 15 s taskbar trial, a change waiting
-//! for Keep, the Bluetooth guard). Hexway puts the marks on its host as they
-//! change; the installer reads them, so its first page says what the person
-//! will see and lose, in one line.
+//! would end (a recording, which stops and keeps its video, a routine
+//! running, the 15 s taskbar trial, a change waiting for Keep, the Bluetooth
+//! guard). Hexway puts the marks on its host as they change; the installer
+//! reads them, so its first page says what the person will see and lose, in
+//! one line.
 
 // -- Crate Imports --
 use crate::ui::Busy;
@@ -16,6 +17,7 @@ pub(in crate::app) struct BusyMarks {
     pub(in crate::app) trial: bool,
     pub(in crate::app) keep_or_revert: bool,
     pub(in crate::app) bluetooth: bool,
+    pub(in crate::app) recording: bool,
 }
 
 const HOLDS_TASKBAR: u32 = 1;
@@ -23,6 +25,7 @@ const ROUTINE: u32 = 2;
 const TRIAL: u32 = 4;
 const KEEP_OR_REVERT: u32 = 8;
 const BLUETOOTH: u32 = 16;
+const RECORDING: u32 = 32;
 
 impl BusyMarks {
     /// The marks as the host carries them.
@@ -33,6 +36,7 @@ impl BusyMarks {
             (self.trial, TRIAL),
             (self.keep_or_revert, KEEP_OR_REVERT),
             (self.bluetooth, BLUETOOTH),
+            (self.recording, RECORDING),
         ]
         .into_iter()
         .filter(|(set, _)| *set)
@@ -47,12 +51,15 @@ impl BusyMarks {
             trial: bits & TRIAL != 0,
             keep_or_revert: bits & KEEP_OR_REVERT != 0,
             bluetooth: bits & BLUETOOTH != 0,
+            recording: bits & RECORDING != 0,
         }
     }
 
-    /// The one line the page says: the first that applies.
+    /// The one line the page says: the first that applies. A recording
+    /// comes first: its video is what the quit could lose.
     pub(in crate::app) fn busy(self) -> Option<Busy> {
         [
+            (self.recording, Busy::Recording),
             (self.routine, Busy::Routine),
             (self.trial, Busy::Trial),
             (self.keep_or_revert, Busy::KeepOrRevert),
@@ -86,5 +93,18 @@ mod tests {
         assert_eq!(marks.joined(routine).busy(), Some(Busy::Routine));
         assert_eq!(BusyMarks::default().bits(), 0, "an idle Hexway carries no mark");
         assert_eq!(BusyMarks::from_bits(0xFF00).busy(), None, "bits from a newer Hexway are left");
+    }
+
+    #[test]
+    fn a_recording_sets_its_own_bit_is_said_first_and_its_end_clears_it() {
+        let recording = BusyMarks { recording: true, routine: true, holds_taskbar: true, ..BusyMarks::default() };
+        assert_eq!(recording.bits() & 32, 32);
+        assert_eq!(BusyMarks::from_bits(recording.bits()), recording);
+        assert_eq!(recording.busy(), Some(Busy::Recording), "the video comes before the routine");
+        let ended = BusyMarks { recording: false, ..recording };
+        assert_eq!(ended.bits() & 32, 0, "the bit goes with the recording");
+        assert_eq!(ended.busy(), Some(Busy::Routine));
+        let older = BusyMarks::from_bits(recording.bits() & !32);
+        assert!(!older.recording, "a Hexway that never records never says so");
     }
 }

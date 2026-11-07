@@ -78,6 +78,10 @@ pub enum SystemEvent {
     /// (`WM_POWERBROADCAST`, or the power mode's callback): the power state is
     /// read again.
     PowerChanged,
+    /// The machine is going to sleep (`WM_POWERBROADCAST` with
+    /// `PBT_APMSUSPEND`). Delivered before a wake pending beside it, so the
+    /// wake is the last word.
+    Suspending,
     /// The machine woke from sleep (`WM_POWERBROADCAST`): everything shown is
     /// read again and timers that slept are worked out from the clock.
     Resumed,
@@ -112,6 +116,11 @@ pub enum SystemEvent {
     /// A module's own program handed Hexway a verb: what it asks waits in
     /// the verb queue (`take_module_verbs`).
     ModuleOpenRequested,
+    /// The session was locked or switched away from (`WM_WTSSESSION_CHANGE`):
+    /// a recording stops before the lock screen shows.
+    SessionLocked,
+    /// The session was unlocked or switched back to.
+    SessionUnlocked,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,
@@ -119,7 +128,7 @@ pub enum SystemEvent {
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 34] = [
+    const ALL: [SystemEvent; 37] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -142,6 +151,7 @@ impl SystemEvent {
         SystemEvent::CalendarFolderChanged,
         SystemEvent::StatusChanged,
         SystemEvent::PowerChanged,
+        SystemEvent::Suspending,
         SystemEvent::Resumed,
         SystemEvent::InputLanguageChanged,
         SystemEvent::TrayChanged,
@@ -153,6 +163,8 @@ impl SystemEvent {
         SystemEvent::BarActivatedUnasked,
         SystemEvent::PrintScreenOptionChanged,
         SystemEvent::ModuleOpenRequested,
+        SystemEvent::SessionLocked,
+        SystemEvent::SessionUnlocked,
         SystemEvent::QuitForSetup,
     ];
 
@@ -180,18 +192,21 @@ impl SystemEvent {
             SystemEvent::CalendarFolderChanged => 1 << 19,
             SystemEvent::StatusChanged => 1 << 20,
             SystemEvent::PowerChanged => 1 << 21,
-            SystemEvent::Resumed => 1 << 22,
-            SystemEvent::InputLanguageChanged => 1 << 23,
-            SystemEvent::TrayChanged => 1 << 24,
-            SystemEvent::TaskbarShown => 1 << 25,
-            SystemEvent::AppbarLayout => 1 << 26,
-            SystemEvent::WinChordPressed => 1 << 27,
-            SystemEvent::WinKeyHookBack => 1 << 28,
-            SystemEvent::WinKeyHookGone => 1 << 29,
-            SystemEvent::BarActivatedUnasked => 1 << 30,
-            SystemEvent::PrintScreenOptionChanged => 1 << 31,
-            SystemEvent::ModuleOpenRequested => 1 << 32,
-            SystemEvent::QuitForSetup => 1 << 33,
+            SystemEvent::Suspending => 1 << 22,
+            SystemEvent::Resumed => 1 << 23,
+            SystemEvent::InputLanguageChanged => 1 << 24,
+            SystemEvent::TrayChanged => 1 << 25,
+            SystemEvent::TaskbarShown => 1 << 26,
+            SystemEvent::AppbarLayout => 1 << 27,
+            SystemEvent::WinChordPressed => 1 << 28,
+            SystemEvent::WinKeyHookBack => 1 << 29,
+            SystemEvent::WinKeyHookGone => 1 << 30,
+            SystemEvent::BarActivatedUnasked => 1 << 31,
+            SystemEvent::PrintScreenOptionChanged => 1 << 32,
+            SystemEvent::ModuleOpenRequested => 1 << 33,
+            SystemEvent::SessionLocked => 1 << 34,
+            SystemEvent::SessionUnlocked => 1 << 35,
+            SystemEvent::QuitForSetup => 1 << 36,
         }
     }
 
@@ -329,9 +344,10 @@ mod tests {
         assert_eq!(bits, expected);
         assert_eq!(SystemEvent::StatusChanged.bit(), 1 << 20);
         assert_eq!(SystemEvent::PowerChanged.bit(), 1 << 21);
-        assert_eq!(SystemEvent::Resumed.bit(), 1 << 22);
-        assert_eq!(SystemEvent::InputLanguageChanged.bit(), 1 << 23);
-        assert_eq!(SystemEvent::TrayChanged.bit(), 1 << 24);
+        assert_eq!(SystemEvent::Suspending.bit(), 1 << 22);
+        assert_eq!(SystemEvent::Resumed.bit(), 1 << 23);
+        assert_eq!(SystemEvent::InputLanguageChanged.bit(), 1 << 24);
+        assert_eq!(SystemEvent::TrayChanged.bit(), 1 << 25);
         let pending = PendingSystemEvents::default()
             .with(SystemEvent::InputLanguageChanged)
             .with(SystemEvent::Resumed)
@@ -348,6 +364,20 @@ mod tests {
                 SystemEvent::Resumed,
                 SystemEvent::InputLanguageChanged
             ]
+        );
+    }
+
+    #[test]
+    fn a_sleep_and_a_wake_pending_together_deliver_the_sleep_first() {
+        let pending = PendingSystemEvents::default()
+            .with(SystemEvent::Resumed)
+            .with(SystemEvent::SessionUnlocked)
+            .with(SystemEvent::Suspending)
+            .with(SystemEvent::SessionLocked);
+        assert_eq!(
+            pending.events().collect::<Vec<_>>(),
+            [SystemEvent::Suspending, SystemEvent::Resumed, SystemEvent::SessionLocked, SystemEvent::SessionUnlocked],
+            "the wake and the unlock are the last word"
         );
     }
 

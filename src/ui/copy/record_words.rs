@@ -1,8 +1,10 @@
 //! Hexsnap's recording words: the pre-record bar on a held area and what it
 //! notes about the area, the control bar from the countdown to the Discard
 //! confirm, and the chip a recording leaves, or the line it says when it
-//! did not start, was discarded or stopped on its own. Times and file names
-//! are code; sizes take the language's units and decimal mark.
+//! did not start, was discarded or stopped on its own; the chip a recording
+//! a crash cut short leaves at the next start, and the Snip item's tip while
+//! one records. Times and file names are code; sizes take the language's
+//! units and decimal mark.
 
 // -- Crate Imports --
 use crate::locale::{TemplateKey, TextKey};
@@ -51,4 +53,7 @@ pub const RECORD_NOT_STARTED: TextKey = TextKey::new("hexsnap.record.not_started
 pub const RECORD_NO_CHROME: TextKey = TextKey::new("hexsnap.record.no_chrome");
 pub const RECORD_CANCELLED_SCREENS: TextKey = TextKey::new("hexsnap.record.cancelled_screens");
 pub const RECORD_FILE_NOT_COPIED: TextKey = TextKey::new("hexsnap.record.file_not_copied");
+pub const RECORD_INTERRUPTED: TextKey = TextKey::new("hexsnap.record.interrupted");
+pub const RECORD_CLICK_TO_STOP: TextKey = TextKey::new("hexsnap.record.click_to_stop");
+pub const RECORD_QUITTING: TextKey = TextKey::new("hexsnap.record.quitting");
 pub const HINT_RECORD: TextKey = TextKey::new("hint.record");

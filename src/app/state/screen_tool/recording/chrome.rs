@@ -156,6 +156,12 @@ impl RecordChrome {
         self.bar.surface.rebind(device)
     }
 
+    /// Whether the recorded screen took another scale: its strips, which
+    /// stay on it, no longer have the DPI they were made at.
+    pub(super) fn rescaled(&self) -> bool {
+        self.strips.iter().any(|strip| strip.window.handle.dpi() != strip.window.made_at)
+    }
+
     /// Draw every strip again on the next draw.
     pub(super) fn forget_looks(&mut self) {
         self.strips.iter_mut().for_each(|strip| strip.look = None);

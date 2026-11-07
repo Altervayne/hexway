@@ -107,7 +107,7 @@ pub(super) fn run_recording<Host: RecordingHost>(
         drop(engine);
         return report(match remove_discarded_partial(&partial) {
             Ok(()) => RecordingOutcome::Discarded,
-            Err(cause) => RecordingOutcome::Failed { cause, kept: Some(partial) },
+            Err((cause, kept)) => RecordingOutcome::Failed { cause, kept: Some(kept) },
         });
     }
     let ending = write_last(&mut running, ending, &timeline);

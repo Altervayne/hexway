@@ -8,7 +8,7 @@
 use std::path::{Component, Path, PathBuf};
 
 // -- Windows Imports --
-use windows::Win32::UI::Shell::{FOLDERID_Screenshots, FOLDERID_Videos, KF_FLAG_CREATE};
+use windows::Win32::UI::Shell::{FOLDERID_Screenshots, FOLDERID_Videos, KF_FLAG_CREATE, KF_FLAG_DONT_VERIFY};
 
 // -- Crate Imports --
 use super::super::install::known_folder_with;
@@ -25,6 +25,13 @@ pub fn default_recordings_folder(name: &str) -> Option<PathBuf> {
     let folder = inside(&known_folder_with(&FOLDERID_Videos, KF_FLAG_CREATE)?, name)?;
     std::fs::create_dir_all(&folder).ok()?;
     Some(folder)
+}
+
+/// The folder `name` in the Videos folder when it is there; neither is
+/// made.
+pub fn existing_recordings_folder(name: &str) -> Option<PathBuf> {
+    let folder = inside(&known_folder_with(&FOLDERID_Videos, KF_FLAG_DONT_VERIFY)?, name)?;
+    folder.is_dir().then_some(folder)
 }
 
 /// `name` inside `parent`, only when `name` is a single plain name.

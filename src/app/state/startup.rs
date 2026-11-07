@@ -1,9 +1,9 @@
 //! Building the application state from the loaded settings, and starting it:
 //! the host first, the render device, a bar on every screen the settings give
 //! one (each hidden until its first frame draws), Start, the drag window and
-//! the run chip; then the clock, the motion settings, the Start hotkey and the
-//! shell's change reports. A module's own program builds no bar and starts
-//! only what its tool needs (`start_module`).
+//! the run chip; then the clock, the motion settings, the session's lock, the
+//! Start hotkey and the shell's change reports. A module's own program builds
+//! no bar and starts only what its tool needs (`start_module`).
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -139,6 +139,7 @@ impl AppState {
         self.load_hexpick_session();
         self.read_motion_settings();
         self.listen_to_power();
+        self.watch_session();
         self.restore_bluetooth_at_session_end();
         self.guard_taskbar();
         self.read_presenting();

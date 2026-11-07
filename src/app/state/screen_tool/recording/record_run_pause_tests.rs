@@ -85,8 +85,11 @@ fn a_discard_that_cannot_remove_its_file_says_it_is_kept_never_discarded() {
         panic!("not kept: {outcomes:?}")
     };
     assert_eq!(kept, &partial);
+    assert!(scratch.path.join(format!("{STEM}.hexsnap-discarded")).exists(), "held open: marked beside it");
     drop(host);
     assert!(partial.exists(), "never said gone while it is there");
+    assert!(super::recovery::recover_partials(&scratch.path).is_empty(), "a marked partial never comes back as a video");
+    assert!(!partial.exists(), "released, the next start removes it quietly");
 }
 
 #[test]

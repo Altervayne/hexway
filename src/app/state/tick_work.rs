@@ -16,6 +16,10 @@ use crate::platform::{SystemEvent, request_exit};
 impl AppState {
     /// Do what a tick of one of the host's timers asks.
     pub(super) fn run_timer_tick(&mut self, tick: TimerTick) {
+        // Quitting once a recording's file is saved, only its timer runs.
+        if !self.screen_tool.runs_tick(tick) {
+            return;
+        }
         match tick {
             // A module's own program has no bar, no status and no takeover:
             // its clock only asks whether it is done.
@@ -120,6 +124,12 @@ impl AppState {
     /// Do what a system event asks; a module's own program does only what
     /// its allow-list keeps.
     pub(super) fn run_system_event(&mut self, event: SystemEvent) {
+        // Quitting once a recording's file is saved, only the recorders and
+        // Setup's ask are heard: a second launch's Settings, the hotkeys and
+        // the taskbar's comings and goings are let go.
+        if !self.screen_tool.hears_event(event) {
+            return;
+        }
         if self.role.is_module() {
             match module_event(event) {
                 ModuleEvent::Run => {}
@@ -168,7 +178,13 @@ impl AppState {
             SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),
             SystemEvent::StatusChanged => self.on_status_changed(),
             SystemEvent::PowerChanged => self.on_power_changed(),
-            SystemEvent::Resumed => self.on_resumed(),
+            SystemEvent::Resumed => {
+                self.on_resumed();
+                self.on_life_event(event);
+            }
+            SystemEvent::SessionLocked | SystemEvent::SessionUnlocked | SystemEvent::Suspending => {
+                self.on_life_event(event)
+            }
             SystemEvent::EscapePressed => {
                 if !self.escape_screen_tool() && !self.cancel_button_drag() && !self.cancel_tray_drag() {
                     self.on_move_bar_escape();

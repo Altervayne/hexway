@@ -7,7 +7,7 @@
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, SPI_SETWORKAREA, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_HOTKEY, WM_INPUTLANGCHANGE,
-    WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_TIMECHANGE,
+    WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_TIMECHANGE, WM_WTSSESSION_CHANGE,
 };
 
 // -- Crate Imports --
@@ -22,6 +22,7 @@ use super::print_screen::{PRINT_SCREEN_HOTKEY_ID, note_print_screen_press};
 use super::quit_for_setup::is_quit_for_setup;
 use super::region_calendar::is_time_or_region_change;
 use super::session_end::run_session_end_action;
+use super::session_watch::receive_session_change;
 use super::single_instance::is_show_settings;
 use super::system_event::{SystemEvent, note_system_event};
 use super::taskbar_created::{is_taskbar_created, take_own_taskbar_created};
@@ -77,6 +78,7 @@ pub(super) fn handle_system_message(window: HWND, message: u32, wparam: WPARAM, 
             receive_system_broadcast(window, SystemEvent::TimeChanged, message, wparam, lparam)
         }
         WM_POWERBROADCAST => receive_power_broadcast(window, wparam, lparam),
+        WM_WTSSESSION_CHANGE => receive_session_change(window, wparam, lparam),
         // Whichever window hears it, the indicator reads the language again.
         WM_INPUTLANGCHANGE => {
             note_system_event(SystemEvent::InputLanguageChanged);

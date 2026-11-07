@@ -4,9 +4,11 @@
 //! line an empty middle says, then the foot (`side_foot`) and in edit mode
 //! each item's marks (`side_marks`). Plates show only pressed, held or
 //! focused; hover is the compositor veil. An action's name trims at its end,
-//! kept for its tip; an item Windows turned off is dimmed.
+//! kept for its tip; an item Windows turned off is dimmed; the Snip item
+//! carries a red dot while a recording runs (`snip_dot`).
 
 // -- Crate Imports --
+use super::snip_dot::{cell_dot, draw_snip_dot, row_dot};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
@@ -163,11 +165,13 @@ impl Start {
             (false, false) => (palette.text_secondary, palette.text_primary),
         };
         draw_listed_glyph(context, face.glyph, icon_box(left, row), glyph_ink, self.finish())?;
-        // In edit mode the name stops short of the remove button.
+        // In edit mode the name stops short of the remove button, and while
+        // a recording runs, of the Snip item's dot.
+        let dot = (face.recording && !self.side_editable()).then(|| row_dot(row));
         let right = if self.side_editable() { EDIT_LABEL_RIGHT } else { LABEL_RIGHT };
         let label = LogicalRect {
             left: left + LABEL_LEFT,
-            right: left + right,
+            right: dot.map_or(left + right, |dot| dot.left - 4.0),
             ..row
         };
         let text = self.styled(&face.label);
@@ -175,6 +179,9 @@ impl Start {
             self.side_trimmed.push(control);
         }
         context.draw_text(&text, self.item_style(), label, label_ink, TextAlignment::Leading)?;
+        if let Some(dot) = dot {
+            draw_snip_dot(context, palette, self.style, dot)?;
+        }
         self.hits.push((row, control));
         Ok(())
     }
@@ -219,6 +226,9 @@ impl Start {
                 bottom: middle + ICON_SIDE / 2.0,
             };
             draw_listed_glyph(context, face.glyph, icon, ink, self.finish())?;
+            if face.recording && !self.side_editable() {
+                draw_snip_dot(context, palette, self.style, cell_dot(cell))?;
+            }
             self.hits.push((icon_hit(cell), control));
         }
         Ok(())

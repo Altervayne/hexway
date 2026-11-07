@@ -33,6 +33,8 @@ pub(super) struct RunState {
     /// The routine running, or the last one that stopped on a failure.
     pub(super) progress: Option<RoutineProgress>,
     pub(super) ask: Option<AskDialog>,
+    /// A recording runs: the Snip item shows its red dot.
+    pub(super) recording: bool,
 }
 
 /// One row of the step list: its text, whether it is red, the step it

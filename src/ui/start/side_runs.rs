@@ -2,9 +2,10 @@
 //! Hexway action's own, or its quick command's or routine's record's), a
 //! quick command's line, and whether Windows turned its action off (Lock,
 //! Control Panel), which leaves it shown, dimmed and inert, a click saying
-//! why. A click or Enter runs an item, never in edit mode; "+N" opens the
-//! items with no room as a menu. Where each control's hover veil sits, and
-//! what its tip says, live here too.
+//! why. While a recording runs, the Snip item carries a red dot and its tip
+//! says its click stops it. A click or Enter runs an item, never in edit
+//! mode; "+N" opens the items with no room as a menu. Where each control's
+//! hover veil sits, and what its tip says, live here too.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -17,19 +18,30 @@ use super::edit::{MenuAction, MenuRow};
 use super::side_panel::{SideLayout, icon_cell, side_layout};
 use super::{Start, StartAction, StartOutcome, StartRun, Target};
 use crate::render::{Glyph, LogicalPoint, LogicalRect};
+use crate::ui::copy::RECORD_CLICK_TO_STOP;
 use crate::ui::widget::QuickAction;
 
 /// What a side panel target shows: its name, its glyph, a quick command's
-/// line, and whether Windows turned it off.
+/// line, whether Windows turned it off, and, on the Snip item, whether a
+/// recording runs, which its red dot shows and its click stops.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct SideFace {
     pub(super) label: String,
     pub(super) glyph: &'static Glyph,
     pub(super) line: Option<String>,
     pub(super) off: bool,
+    pub(super) recording: bool,
 }
 
 impl Start {
+    /// Whether a recording runs, for the Snip item's red dot. Reports
+    /// whether that changed.
+    pub fn set_recording(&mut self, recording: bool) -> bool {
+        let changed = recording != self.runs.recording;
+        self.runs.recording = recording;
+        changed
+    }
+
     /// The panel's items as this frame shows them.
     pub(super) fn side_layout(&self) -> SideLayout {
         side_layout(&self.runs.commands.side, self.size.height)
@@ -43,6 +55,7 @@ impl Start {
                 glyph: super::catalog::action_glyph(*action),
                 line: None,
                 off: self.action_off(*action),
+                recording: *action == QuickAction::Snip && self.runs.recording,
             },
             SideTarget::Command(command) => {
                 let command = self.runs.commands.find(command)?;
@@ -51,6 +64,7 @@ impl Start {
                     glyph: self.runs.commands.glyph(command),
                     line: (command.kind != super::CommandKind::Routine).then(|| command.line.clone()),
                     off: false,
+                    recording: false,
                 }
             }
         })
@@ -179,9 +193,13 @@ impl Start {
 
     /// What a tip over a side panel control says: an icon's name, an action
     /// row's whole name when it is trimmed, a quick command's line, an off
-    /// item's reason.
+    /// item's reason; the Snip item, while a recording runs, that its click
+    /// stops it.
     pub(super) fn side_tip_lines(&self, control: Target) -> Option<Vec<String>> {
         let face = self.side_face(&self.side_target(control)?)?;
+        if face.recording {
+            return Some(vec![self.text(RECORD_CLICK_TO_STOP).to_owned()]);
+        }
         let trimmed = self.side_trimmed.contains(&control);
         let wanted = matches!(control, Target::SideIcon(..)) || trimmed || face.line.is_some() || face.off;
         if !wanted {
@@ -193,5 +211,38 @@ impl Start {
             lines.push(self.text(off_note(OffReason::TurnedOff)).to_owned());
         }
         Some(lines)
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use crate::ui::QuickAction;
+    use crate::ui::start::commands::{SideSlot, SideTarget};
+    use crate::ui::start::start_tests::opened;
+    use crate::ui::start::{StartAction, StartRun, Target};
+
+    #[test]
+    fn the_snip_item_carries_the_red_dot_while_a_recording_runs_and_its_click_stops_it() {
+        let mut start = opened(Vec::new());
+        let snip = SideTarget::Action { label: "Snip".to_owned(), action: QuickAction::Snip };
+        let lock = SideTarget::Action { label: "Lock".to_owned(), action: QuickAction::Lock };
+        start.runs.commands.side = vec![SideSlot::Icons(vec![lock.clone(), snip.clone()]), SideSlot::Action(snip.clone())];
+        assert!(!start.side_face(&snip).expect("a face").recording);
+        assert_eq!(start.side_tip_lines(Target::SideIcon(0, 1)), Some(vec!["Snip".to_owned()]));
+        assert!(start.set_recording(true), "a change");
+        assert!(!start.set_recording(true), "no change");
+        assert!(start.side_face(&snip).expect("a face").recording);
+        assert!(!start.side_face(&lock).expect("a face").recording, "only the Snip item");
+        for control in [Target::SideIcon(0, 1), Target::SideItem(1)] {
+            assert_eq!(start.side_tip_lines(control), Some(vec!["Recording. Click to stop.".to_owned()]), "{control:?}");
+            let clicked = start.activate_side(control);
+            assert_eq!(clicked.action, StartAction::Run(StartRun::Quick(QuickAction::Snip)), "the click goes to Hexsnap, which stops it");
+        }
+        assert!(start.set_recording(false));
+        assert!(!start.side_face(&snip).expect("a face").recording, "the dot goes with the recording");
     }
 }

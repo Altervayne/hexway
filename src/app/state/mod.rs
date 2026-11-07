@@ -76,6 +76,8 @@ mod placement_screens;
 mod pop_out;
 mod print_screen_key;
 mod quit;
+#[cfg(test)]
+mod quit_tests;
 mod pointer_input;
 mod preview_hold;
 mod preview_surface;

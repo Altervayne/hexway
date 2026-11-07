@@ -80,6 +80,7 @@ impl AppState {
         self.follow_pop_outs();
         self.offer_new_screen_notice();
         self.say_start_net(crate::config::StartNet::Clear);
+        self.recover_recordings();
         super::setup::open_setup_and_takeover(self);
     }
 

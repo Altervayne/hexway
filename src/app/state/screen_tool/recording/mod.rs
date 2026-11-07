@@ -11,18 +11,28 @@
 //! shows, are Hexway's side of it: what each event asks is decided in
 //! `run`, carried out in `flow`, on the chrome of `chrome` and
 //! `chrome_windows`, with the bar's pointer in `bar_input` and the
-//! recorders' reports in `outcomes`.
+//! recorders' reports in `outcomes`. What stops it from outside (the lock,
+//! a sleep, its screen changed) is in `lifecycle`, a quit that waits for its
+//! file in `deferred_exit`, the session's end in `session_stop`, and the
+//! partials a crash left, saved at the next start, in `recovery`.
 
 // Submodules.
 mod bar_input;
 mod chrome;
 mod chrome_windows;
+mod deferred_exit;
 #[cfg(test)]
 mod fake_engine;
 mod flow;
+mod lifecycle;
+#[cfg(test)]
+mod lifecycle_tests;
 mod outcomes;
 mod record_file;
+mod recovery;
+mod recovery_worker;
 mod run;
+mod session_stop;
 #[cfg(test)]
 mod run_tests;
 #[cfg(test)]
@@ -51,6 +61,7 @@ use crate::platform::{RecordingFailure, ScreenRectangle};
 use crate::screen_tools::VirtualRect;
 
 pub(super) use flow::{FinishingRecorder, Recording};
+pub(super) use lifecycle::Lifecycle;
 
 /// Where a recording is saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
