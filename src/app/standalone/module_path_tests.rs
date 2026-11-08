@@ -1,7 +1,7 @@
 //! The module role's path read from its source: what a module's own program
 //! runs never reaches the taskbar's start, its hotkeys, its takeover, its
 //! tray, a topology rebuild or Hexway's settings writer, and a setup's quit
-//! request ends it.
+//! request ends it, once a recording's file is finished.
 
 /// The source of `name`'s body in `source`: from its signature to the
 /// first line that closes it at the method's indent.
@@ -72,14 +72,16 @@ fn a_module_never_registers_a_hotkey_or_opens_the_settings() {
 #[test]
 fn the_module_s_clock_close_settings_and_bars_each_take_its_own_path() {
     let routing = include_str!("../state/tick_work.rs");
-    assert!(routing.contains("TimerTick::Clock if self.role.is_module() => self.end_module_when_idle(),"));
+    assert!(routing.contains("TimerTick::Clock if self.role.is_module() => {"));
+    let module_clock = &routing[routing.find("TimerTick::Clock if self.role.is_module()").expect("its clock")..];
+    assert!(module_clock.contains("self.mark_busy_for_setup();\n                self.end_module_when_idle();"));
     let clock = routing.find("TimerTick::Clock if self.role.is_module()").expect("the module's clock");
     assert!(clock < routing.find("TimerTick::Clock => {").expect("Hexway's clock"), "it comes first");
     let quit = include_str!("../state/quit.rs");
     let outside = method_body(quit, "exit_from_outside");
     let first = outside.lines().skip(1).map(str::trim).find(|line| !line.starts_with("//") && !line.is_empty());
     assert_eq!(first, Some("if self.role.is_module() {"));
-    assert!(outside.contains("return request_exit();"), "it simply ends: no taskbar to give back");
+    assert!(outside.contains("return self.exit_after_recordings();"), "no taskbar to give back, a recording finished");
     // The settings a module reads come as a type with no path.
     let run = include_str!("mod.rs");
     let read_only = run.find("struct ReadOnlySettings {").expect("the read-only type");
@@ -93,12 +95,12 @@ fn the_module_s_clock_close_settings_and_bars_each_take_its_own_path() {
 }
 
 #[test]
-fn a_setup_s_quit_request_ends_a_module_at_once() {
+fn a_setup_s_quit_request_ends_a_module_once_its_recording_is_finished() {
     use super::{ModuleEvent, module_event};
     use crate::platform::SystemEvent;
     assert_eq!(module_event(SystemEvent::QuitForSetup), ModuleEvent::End);
     let routing = include_str!("../state/tick_work.rs");
-    assert!(routing.contains("ModuleEvent::End => return request_exit(),"));
+    assert!(routing.contains("ModuleEvent::End => return self.exit_after_recordings(),"), "a recording's file first");
     // The request is let through to every program's host, and Setup walks
     // every program's hosts.
     let roles = include_str!("../../platform/window_roles.rs");

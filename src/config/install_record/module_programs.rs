@@ -40,6 +40,16 @@ pub const HEXPICK_PROGRAM: ModuleProgram = ModuleProgram {
     settings_schema: 1,
 };
 
+/// Hexsnap, screenshots, screen recordings and text from the screen.
+pub const HEXSNAP_PROGRAM: ModuleProgram = ModuleProgram {
+    token: "hexsnap",
+    file: "hexsnap.exe",
+    name: "Hexsnap",
+    entries: &[ModuleEntry { shortcut: "Hexsnap.lnk", arguments: "", icon: 0 }],
+    data_folder: "Hexsnap",
+    settings_schema: 1,
+};
+
 /// Hexspan, the screen ruler, a program of its own.
 pub const HEXSPAN_PROGRAM: ModuleProgram = ModuleProgram {
     token: "hexspan",
@@ -51,7 +61,7 @@ pub const HEXSPAN_PROGRAM: ModuleProgram = ModuleProgram {
 };
 
 /// Every module's program, in the order Setup shows them.
-pub const MODULE_PROGRAMS: [ModuleProgram; 2] = [HEXPICK_PROGRAM, HEXSPAN_PROGRAM];
+pub const MODULE_PROGRAMS: [ModuleProgram; 3] = [HEXPICK_PROGRAM, HEXSNAP_PROGRAM, HEXSPAN_PROGRAM];
 
 // #########
 // # Tests #
@@ -59,7 +69,7 @@ pub const MODULE_PROGRAMS: [ModuleProgram; 2] = [HEXPICK_PROGRAM, HEXSPAN_PROGRA
 
 #[cfg(test)]
 mod tests {
-    use super::{HEXPICK_PROGRAM, HEXSPAN_PROGRAM, MODULE_PROGRAMS};
+    use super::{HEXPICK_PROGRAM, HEXSNAP_PROGRAM, HEXSPAN_PROGRAM, MODULE_PROGRAMS};
     use crate::config::install_record::{
         HEXWAY_PROGRAM, HEXWAY_SHORTCUT, is_bare_file_name, is_bare_shortcut_name, is_program_token,
     };
@@ -81,15 +91,17 @@ mod tests {
     }
 
     #[test]
-    fn hexpick_and_hexspan_are_programs_of_their_own_each_with_one_entry() {
+    fn hexpick_hexsnap_and_hexspan_are_programs_of_their_own_each_with_one_entry() {
         let entry = |module: &super::ModuleProgram| -> Vec<_> {
             module.entries.iter().map(|entry| (entry.shortcut, entry.arguments, entry.icon)).collect()
         };
         assert_eq!(entry(&HEXPICK_PROGRAM), [("Hexpick.lnk", "", 0)]);
+        assert_eq!(entry(&HEXSNAP_PROGRAM), [("Hexsnap.lnk", "", 0)]);
         assert_eq!(entry(&HEXSPAN_PROGRAM), [("Hexspan.lnk", "", 0)]);
+        assert_eq!((HEXSNAP_PROGRAM.file, HEXSNAP_PROGRAM.data_folder), ("hexsnap.exe", "Hexsnap"));
         assert_eq!((HEXPICK_PROGRAM.file, HEXPICK_PROGRAM.data_folder), ("hexpick.exe", "Hexpick"));
         assert_eq!((HEXSPAN_PROGRAM.file, HEXSPAN_PROGRAM.data_folder), ("hexspan.exe", "Hexspan"));
         let tokens: Vec<&str> = MODULE_PROGRAMS.iter().map(|module| module.token).collect();
-        assert_eq!(tokens, ["hexpick", "hexspan"], "the order Setup's rows show");
+        assert_eq!(tokens, ["hexpick", "hexsnap", "hexspan"], "the order Setup's rows show");
     }
 }

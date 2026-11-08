@@ -115,7 +115,7 @@ fn a_write_keeps_every_section_and_key_it_does_not_know() {
     let folder = ScratchDirectory::new("install_record_unknown");
     let path = folder.write(
         "install.ini",
-        b"; mine\r\n[install]\r\nschema = 1\r\nfuture = yes\r\n\r\n[program.hexsnap]\r\nversion = 2.0.0\r\nfiles = hexsnap.exe\r\n",
+        b"; mine\r\n[install]\r\nschema = 1\r\nfuture = yes\r\n\r\n[program.hexlens]\r\nversion = 2.0.0\r\nfiles = hexlens.exe\r\n",
     );
     save_install_record(&path, &record()).expect("saved");
     let text = std::fs::read_to_string(&path).expect("text");
@@ -123,8 +123,8 @@ fn a_write_keeps_every_section_and_key_it_does_not_know() {
     assert!(text.contains("future = yes"), "{text}");
     let (read_back, _) = read(&path);
     let tokens: Vec<&str> = read_back.programs.iter().map(|program| program.token.as_str()).collect();
-    assert_eq!(tokens, ["hexsnap", "hexway"], "a program another installer added stays listed");
-    assert_eq!(read_back.programs[0].files, ["hexsnap.exe"]);
+    assert_eq!(tokens, ["hexlens", "hexway"], "a program another installer added stays listed");
+    assert_eq!(read_back.programs[0].files, ["hexlens.exe"]);
 }
 
 #[test]

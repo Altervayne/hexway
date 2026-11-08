@@ -1,11 +1,11 @@
 # Builds a Hexway release in its two steps: the release hexway.exe,
-# hexpick.exe and hexspan.exe first, then hexway-setup.exe carrying all
-# three (Cargo cannot make one program another's input). All build in their
+# hexpick.exe, hexsnap.exe and hexspan.exe first, then hexway-setup.exe
+# carrying all four (Cargo cannot make one program another's input). All build in their
 # own target folder, target\bundle-build, so a Hexway running from
 # target\release never blocks the build. The release lands in
 # target\release\bundle\<version>\: Setup under its download name, the
-# standalone hexway.exe, hexpick.exe and hexspan.exe it carries, and
-# SHA256SUMS.txt with the SHA-256 of all four in upper case, as Get-FileHash
+# standalone hexway.exe, hexpick.exe, hexsnap.exe and hexspan.exe it carries,
+# and SHA256SUMS.txt with the SHA-256 of all five in upper case, as Get-FileHash
 # shows them, for the release notes and the download page.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1
@@ -60,8 +60,8 @@ try {
     $targetDir = Join-Path $root 'target\bundle-build'
     $built = Join-Path $targetDir 'release'
 
-    cargo build --release --bin hexway --bin hexpick --bin hexspan --target-dir $targetDir
-    if ($LASTEXITCODE -ne 0) { throw 'hexway.exe, hexpick.exe or hexspan.exe did not build' }
+    cargo build --release --bin hexway --bin hexpick --bin hexsnap --bin hexspan --target-dir $targetDir
+    if ($LASTEXITCODE -ne 0) { throw 'hexway.exe, hexpick.exe, hexsnap.exe or hexspan.exe did not build' }
 
     $env:HEXWAY_SETUP_PAYLOAD = $built
     cargo build --release --bin hexway-setup --target-dir $targetDir
@@ -70,7 +70,7 @@ try {
     New-Item -ItemType Directory -Force $bundle | Out-Null
     $setup = Join-Path $bundle "Hexway-Setup-$version.exe"
     $files = @()
-    foreach ($name in 'hexway.exe', 'hexpick.exe', 'hexspan.exe') {
+    foreach ($name in 'hexway.exe', 'hexpick.exe', 'hexsnap.exe', 'hexspan.exe') {
         $file = Join-Path $bundle $name
         Copy-Item (Join-Path $built $name) $file -Force
         $files += $file

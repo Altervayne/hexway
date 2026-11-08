@@ -11,7 +11,7 @@ use super::timers::surface_timers::SurfaceTick;
 use super::timers::tool_timers::ToolTick;
 use super::timers::{START_DEADLINE_TIMER, TimerTick};
 use crate::app::standalone::{ModuleEvent, module_event};
-use crate::platform::{SystemEvent, request_exit};
+use crate::platform::SystemEvent;
 
 impl AppState {
     /// Do what a tick of one of the host's timers asks.
@@ -22,8 +22,12 @@ impl AppState {
         }
         match tick {
             // A module's own program has no bar, no status and no takeover:
-            // its clock only asks whether it is done.
-            TimerTick::Clock if self.role.is_module() => self.end_module_when_idle(),
+            // its clock only asks whether it is done, and says a recording
+            // runs for a setup to read.
+            TimerTick::Clock if self.role.is_module() => {
+                self.mark_busy_for_setup();
+                self.end_module_when_idle();
+            }
             TimerTick::Clock => {
                 // A bar repaints when the time it shows changed, or when its
                 // last frame failed and it still shows an older one. A bar
@@ -135,7 +139,8 @@ impl AppState {
             match module_event(event) {
                 ModuleEvent::Run => {}
                 ModuleEvent::ScreensChanged => return self.screen_tool_screens_changed(),
-                ModuleEvent::End => return request_exit(),
+                // A recording's file is finished first, as in Hexway.
+                ModuleEvent::End => return self.exit_after_recordings(),
                 ModuleEvent::Ignore => return,
             }
         }

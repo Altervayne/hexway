@@ -12,8 +12,9 @@
 // loop. The loop returns when a close request other than the user's close on
 // Start calls `request_exit`; dropping `AppState` then releases every
 // reservation and destroys every window.
-// `run_hexpick` is `hexpick.exe` and `run_hexspan` `hexspan.exe`: each
-// hands its tool to the Hexway that hosts it, or runs it alone.
+// `run_hexpick` is `hexpick.exe`, `run_hexsnap` `hexsnap.exe` and
+// `run_hexspan` `hexspan.exe`: each hands its tool to the Hexway that hosts
+// it, or runs it alone.
 
 // -- Crate Imports --
 mod app;
@@ -50,10 +51,10 @@ pub use crate::platform::{APPS_ENTRY_KEY, write_apps_entry};
 use crate::app::{AppRole, AppState, StartupSettings, run_module};
 use crate::config::ConfigFile;
 use crate::platform::{
-    ComApartment, HEXPICK, HEXSPAN, HEXWAY, ModuleVerb, OleSession, ProgramIdentity, ShellWaitEnd, create_host_window,
-    enable_per_monitor_dpi_awareness, enumerate_monitors, finish_starting, hand_off_verb, hand_over_launch,
-    hand_over_to_running_hexway, process_at_start, run_message_loop, set_program_identity, trace_start,
-    wait_for_shell,
+    ComApartment, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ModuleVerb, OleSession, ProgramIdentity, ShellWaitEnd,
+    create_host_window, enable_per_monitor_dpi_awareness, enumerate_monitors, finish_starting, hand_off_verb,
+    hand_over_launch, hand_over_to_running_hexway, process_at_start, run_message_loop, set_program_identity,
+    trace_start, wait_for_shell,
 };
 
 /// How long a launch waits for Explorer's taskbar to answer before it ends.
@@ -64,6 +65,12 @@ const SHELL_WAIT_LIMIT: std::time::Duration = std::time::Duration::from_secs(120
 /// it runs the loupe alone and ends once it is closed.
 pub fn run_hexpick() -> Result<(), Error> {
     run_module_program(HEXPICK, ModuleVerb::Pick)
+}
+
+/// Run Hexsnap, screenshots and screen recordings, as `run_hexpick` runs
+/// Hexpick: one capture or recording when no program hosts it.
+pub fn run_hexsnap() -> Result<(), Error> {
+    run_module_program(HEXSNAP, ModuleVerb::Snap)
 }
 
 /// Run Hexspan, the screen ruler, as `run_hexpick` runs Hexpick.

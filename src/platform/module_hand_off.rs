@@ -36,11 +36,14 @@ pub enum ModuleVerb {
     Pick,
     /// Hexspan, the screen ruler.
     Measure,
+    /// Hexsnap: one capture or recording, as its last mode has it.
+    Snap,
 }
 
 impl ModuleVerb {
-    /// Every verb, each carried as its position plus one.
-    const ALL: [ModuleVerb; 2] = [ModuleVerb::Pick, ModuleVerb::Measure];
+    /// Every verb, each carried as its position plus one; a new one goes
+    /// last, so every code keeps its meaning.
+    const ALL: [ModuleVerb; 3] = [ModuleVerb::Pick, ModuleVerb::Measure, ModuleVerb::Snap];
 
     /// The scalar the message carries; never zero.
     fn code(self) -> usize {
@@ -57,6 +60,7 @@ impl ModuleVerb {
         match self {
             ModuleVerb::Pick => HEXPICK,
             ModuleVerb::Measure => HEXSPAN,
+            ModuleVerb::Snap => HEXSNAP,
         }
     }
 }
@@ -239,14 +243,15 @@ mod tests {
     }
 
     #[test]
-    fn every_module_has_its_own_bit_and_this_build_hosts_hexpick_and_hexspan() {
+    fn every_module_has_its_own_bit_and_this_build_hosts_all_three() {
         let (hexpick, hexsnap, hexspan) = (module_bit(&HEXPICK), module_bit(&HEXSNAP), module_bit(&HEXSPAN));
         assert_eq!((hexpick, hexsnap, hexspan), (1, 2, 4), "a bit keeps its meaning across builds");
         assert_eq!(module_bit(&HEXWAY), 0);
-        assert_eq!(hosted_modules(), hexpick | hexspan);
-        assert_eq!(hosted_modules() & hexsnap, 0, "no verb of Hexsnap's is answered");
+        assert_eq!(hosted_modules(), hexpick | hexsnap | hexspan);
         assert_eq!((ModuleVerb::Pick.module(), ModuleVerb::Measure.module()), (HEXPICK, HEXSPAN));
+        assert_eq!(ModuleVerb::Snap.module(), HEXSNAP);
         assert_eq!(hosted_by(&HEXSPAN), hexspan, "Hexspan's own program hosts the ruler alone");
+        assert_eq!(hosted_by(&HEXSNAP), hexsnap, "Hexsnap's own program hosts its captures alone");
     }
 
     #[test]
@@ -297,6 +302,7 @@ mod tests {
     fn a_second_launch_hands_its_verb_to_a_hexway_first_else_to_the_hexpick_running_alone() {
         assert_eq!(hand_off_hosts(ModuleVerb::Pick), [HEXWAY, HEXPICK], "Hexway first");
         assert_eq!(hand_off_hosts(ModuleVerb::Measure), [HEXWAY, HEXSPAN], "Hexspan's own program next");
+        assert_eq!(hand_off_hosts(ModuleVerb::Snap), [HEXWAY, HEXSNAP], "Hexsnap's own program next");
         let hexpick = module_bit(&HEXPICK);
         let alone = (OtherPhase::Started, hosted_by(&HEXPICK));
         assert_eq!(hand_off_target(&[alone], hexpick), Some(0), "no Hexway: the running Hexpick opens it");
@@ -315,6 +321,16 @@ mod tests {
         assert_eq!(take_module_verbs(), [ModuleVerb::Pick]);
         // The ruler is never handed to a Hexpick running alone.
         assert_eq!(hand_off_target(&[found], module_bit(&HEXSPAN)), None);
+        // Hexsnap's launch: an older Hexway without its bit is no host, a
+        // Hexway with it is, and a Hexsnap running alone is the next.
+        let snap = module_bit(&HEXSNAP);
+        let older = (OtherPhase::Started, module_bit(&HEXPICK) | module_bit(&HEXSPAN));
+        assert_eq!(hand_off_target(&[older], snap), None, "no bit, so it runs alone");
+        assert_eq!(hand_off_target(&[found], snap), None);
+        let hexway = (OtherPhase::Started, hosted_by(&HEXWAY));
+        let alone = (OtherPhase::Started, hosted_by(&HEXSNAP));
+        assert_eq!(hand_off_target(&[hexway], snap), Some(0));
+        assert_eq!(hand_off_target(&[older, alone], snap), Some(1), "no Hexway hosts it: the Hexsnap alone does");
         withdraw_modules(host.handle().hwnd());
     }
 }

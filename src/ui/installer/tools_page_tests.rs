@@ -106,14 +106,15 @@ fn next_opens_the_page_back_returns_and_the_run_begins_with_the_module_s_box() {
 }
 
 #[test]
-fn hexpick_and_hexspan_each_have_a_row_with_their_own_help_size_and_removal_line() {
+fn each_module_has_a_row_with_its_own_help_size_and_removal_line() {
     let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: 1_468_006, installed: true };
+    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: 3_145_728, installed: true };
     let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: 943_718, installed: true };
-    let both = InstallerFacts { version: "1.1.0".to_owned(), modules: vec![hexpick, hexspan], ..InstallerFacts::default() };
-    let update = model(InstallerFlow::Update, both);
-    assert_eq!(installed_modules(&update.facts), 0b11);
-    // Hexspan unticked, Hexpick kept.
-    let page = spec(&update, Choices { tools: true, modules: 0b01, ..Choices::default() });
+    let all = InstallerFacts { version: "1.1.0".to_owned(), modules: vec![hexpick, hexsnap, hexspan], ..InstallerFacts::default() };
+    let update = model(InstallerFlow::Update, all);
+    assert_eq!(installed_modules(&update.facts), 0b111);
+    // Hexsnap unticked, Hexpick and Hexspan kept.
+    let page = spec(&update, Choices { tools: true, modules: 0b101, ..Choices::default() });
     let rows: Vec<_> = page
         .card
         .iter()
@@ -124,10 +125,13 @@ fn hexpick_and_hexspan_each_have_a_row_with_their_own_help_size_and_removal_line
             _ => None,
         })
         .collect();
-    assert_eq!(rows.len(), 2);
+    assert_eq!(rows.len(), 3);
     assert_eq!(rows[0], ("Hexpick", "A colour picker: copy any colour on the screen.", CheckId::Module(0), true, Some("1.4 MB".to_owned()), None));
-    let removes = Some("Removes Hexspan; its settings and saved files stay.".to_owned());
-    assert_eq!(rows[1], ("Hexspan", "A screen ruler: measure distances and boxes on the screen.", CheckId::Module(1), false, Some("0.9 MB".to_owned()), removes));
+    let removes = Some("Removes Hexsnap; its settings and saved files stay.".to_owned());
+    let help = "Screenshots, screen recordings and text from the screen.";
+    assert_eq!(rows[1], ("Hexsnap", help, CheckId::Module(1), false, Some("3.0 MB".to_owned()), removes));
+    let span = "A screen ruler: measure distances and boxes on the screen.";
+    assert_eq!(rows[2], ("Hexspan", span, CheckId::Module(2), true, Some("0.9 MB".to_owned()), None));
 }
 
 #[test]

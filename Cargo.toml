@@ -26,6 +26,11 @@ path = "src/bin/hexpick.rs"
 name = "hexspan"
 path = "src/bin/hexspan.rs"
 
+# Hexsnap, screenshots and screen recordings: the same, on its own.
+[[bin]]
+name = "hexsnap"
+path = "src/bin/hexsnap.rs"
+
 [dependencies]
 windows = { version = "0.62", features = [
     # -- Core Win32 surface --

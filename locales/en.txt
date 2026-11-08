@@ -5222,8 +5222,9 @@ anyway = Install {version} anyway
 # per module, ticked to install it.
 title = Screen tools
 lead = Add them now or later; each runs inside Hexway, or on its own.
-# Each row's help. Hexpick and Hexspan are names, never translated.
+# Each row's help. Hexpick, Hexsnap and Hexspan are names, never translated.
 hexpick = A colour picker: copy any colour on the screen.
+hexsnap = Screenshots, screen recordings and text from the screen.
 hexspan = A screen ruler: measure distances and boxes on the screen.
 # Under an installed module's row once it is unticked. {module}: its name.
 removes = Removes {module}; its settings and saved files stay.
@@ -5352,10 +5353,10 @@ sheet_title = What "remove my settings" removes
 sheet_goes_lead = Goes to the Recycle Bin:
 sheet_goes = your bars, screens, Start pages and tiles, routines, quick commands, hives, colours and pictures, your config.ini, the backups of these, which apps you trusted, and the name and picture Start shows for your account.
 # Hexway writes the screen tools' settings too, so their folders go with
-# Hexway's, installed or not. Hexpick and Hexspan are names.
-sheet_folders_six = The six folders go whole, the %APPDATA% and %LOCALAPPDATA% folders of Hexway, Hexpick and Hexspan, so the Recycle Bin can put them back.
+# Hexway's, installed or not. Hexpick, Hexsnap and Hexspan are names.
+sheet_folders_eight = The eight folders go whole, the %APPDATA% and %LOCALAPPDATA% folders of Hexway, Hexpick, Hexsnap and Hexspan, so the Recycle Bin can put them back.
 sheet_exports = Files you exported and your calendar files stay where they are.
-sheet_never_six = Nothing outside these six folders is touched: your screenshots, the original pictures you chose, the Windows taskbar settings.
+sheet_never_eight = Nothing outside these eight folders is touched: your screenshots and screen recordings, the original pictures you chose, the Windows taskbar settings.
 done = Hexway is uninstalled
 done_kept = Your settings stay on this PC.
 done_recycled = Your settings are in the Recycle Bin.
@@ -5777,7 +5778,18 @@ saved = Video saved
 length_size = {length}, {size}
 # The same line when the system's sound was asked for and could not be
 # recorded. {detail}: the line above, "0:42, 48 MB".
-without_sound = {detail}. Sound was not recorded.
+without_sound = {detail}. System sound was not recorded.
+# The same when the microphone was asked for and could not be recorded.
+# {detail}: the line above, "0:42, 48 MB".
+without_microphone = {detail}. The microphone was not recorded.
+# The same when neither the system's sound nor the microphone could be
+# recorded. {detail}: the line above, "0:42, 48 MB".
+without_either = {detail}. System sound and microphone were not recorded.
+# The pre-record bar's Microphone toggle, in place of On or Off, when
+# Windows' privacy settings keep apps from the microphone, and when no
+# microphone is plugged in.
+track_blocked = Blocked
+track_absent = Not found
 copy_file = Copy file
 not_saved = Video not saved.
 # {file}: the name of the file kept in its folder.
@@ -6158,11 +6170,15 @@ microphone.label = Microphone
 microphone.help = Starts each recording with the microphone on.
 microphone.keywords = microphone mic voice sound record audio hexsnap
 microphone.step = Microphone
+# In place of the microphone's help while its switch waits: Windows' privacy
+# settings keep apps from the microphone, or no microphone is plugged in.
+microphone.blocked = Windows' privacy settings keep apps from the microphone.
+microphone.absent = No microphone found.
 system_sound.label = System sound
 system_sound.help = Starts each recording with all sound from this PC on.
 system_sound.keywords = system sound audio speakers record hexsnap
 system_sound.step = System sound
-# Why the two sound switches wait: recording sound is not built yet.
+# Why the system sound's switch waits while it cannot be recorded.
 sound.later = Comes with a later update.
 pointer.label = Include the pointer
 pointer.help = Shows the pointer in recordings. Screenshots stay without it.

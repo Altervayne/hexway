@@ -72,7 +72,8 @@ pub(crate) struct ModuleOpen {
     pub(crate) chip: bool,
     /// The colour history window, or another window of the settings' parts.
     pub(crate) window: bool,
-    /// A capture's answers awaited, a delay counting down, or Hexsnap's chip.
+    /// A capture's answers awaited, a delay counting down, Hexsnap's chip, or
+    /// a recording.
     pub(crate) snap: bool,
 }
 
@@ -89,6 +90,8 @@ pub(crate) struct ModuleFacts {
     pub(crate) snap_pending: bool,
     pub(crate) snap_delay: bool,
     pub(crate) snap_chip: bool,
+    /// A recording runs, or a file of one is still being finished.
+    pub(crate) recording: bool,
 }
 
 impl From<ModuleFacts> for ModuleOpen {
@@ -97,7 +100,7 @@ impl From<ModuleFacts> for ModuleOpen {
             session: facts.session || facts.grab_waiting || facts.refreezing,
             chip: facts.chip_shown || facts.chip_leaving,
             window: facts.windows.iter().any(|open| *open),
-            snap: facts.snap_pending || facts.snap_delay || facts.snap_chip,
+            snap: facts.snap_pending || facts.snap_delay || facts.snap_chip || facts.recording,
         }
     }
 }
@@ -157,11 +160,13 @@ mod tests {
     use super::{
         AppRole, LaunchFront, ModuleEvent, ModuleFacts, ModuleOpen, ends_now, launch_front, launch_return, module_event,
     };
-    use crate::platform::{HEXPICK, HEXSPAN, SystemEvent};
+    use crate::platform::{HEXPICK, HEXSNAP, HEXSPAN, SystemEvent};
 
     #[test]
     fn hexway_opens_every_module_s_tool_and_a_module_only_its_own() {
-        assert!(AppRole::Hexway.hosts(HEXPICK) && AppRole::Hexway.hosts(HEXSPAN));
+        assert!(AppRole::Hexway.hosts(HEXPICK) && AppRole::Hexway.hosts(HEXSPAN) && AppRole::Hexway.hosts(HEXSNAP));
+        assert!(AppRole::Module(HEXSNAP).hosts(HEXSNAP) && !AppRole::Module(HEXSNAP).hosts(HEXPICK));
+        assert!(!AppRole::Module(HEXPICK).hosts(HEXSNAP) && !AppRole::Module(HEXSPAN).hosts(HEXSNAP));
         assert!(AppRole::Module(HEXPICK).hosts(HEXPICK) && !AppRole::Module(HEXPICK).hosts(HEXSPAN));
         assert!(AppRole::Module(HEXSPAN).hosts(HEXSPAN) && !AppRole::Module(HEXSPAN).hosts(HEXPICK));
     }
@@ -257,6 +262,7 @@ mod tests {
         assert!(!ends(ModuleFacts { windows: [false, false, true], ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { snap_delay: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { snap_chip: true, ..ModuleFacts::default() }));
+        assert!(!ends(ModuleFacts { recording: true, ..ModuleFacts::default() }), "a lone Hexsnap records on");
     }
 
     #[test]

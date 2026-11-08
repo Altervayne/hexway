@@ -395,6 +395,56 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
+    const FOUR: [&str; 4] = ["hexway.exe", "hexpick.exe", "hexsnap.exe", "hexspan.exe"];
+
+    /// A scratch folder holding every program of `FOUR` as it was.
+    fn old_four(name: &str) -> std::path::PathBuf {
+        let folder = scratch(name);
+        for file in FOUR {
+            std::fs::write(folder.join(file), format!("old {file}")).expect("old program");
+        }
+        folder
+    }
+
+    #[test]
+    fn four_programs_stage_swap_and_unswap_as_one_set() {
+        let folder = old_four("four");
+        let mut staging = Staging::new(folder.clone());
+        let set: Vec<_> = FOUR.iter().map(|&file| program(file, format!("new {file}").as_bytes())).collect();
+        stage(&staging, &set);
+        assert_eq!(staging.swap(&FOUR, &[]), Ok(()));
+        for file in FOUR {
+            assert_eq!(read(&folder.join(file)), format!("new {file}").as_bytes(), "{file}");
+            assert_eq!(read(&folder.join(".previous").join(file)), format!("old {file}").as_bytes(), "{file} kept");
+        }
+        staging.unswap().expect("all four undone");
+        for file in FOUR {
+            assert_eq!(read(&folder.join(file)), format!("old {file}").as_bytes(), "{file}");
+        }
+        staging.undo_staging();
+        assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_failure_on_the_last_of_four_rolls_back_the_three_before_it() {
+        let folder = old_four("four_fails");
+        let mut staging = Staging::new(folder.clone());
+        // Hexspan's staged copy is missing, so its rename fails after the
+        // other three landed.
+        let set: Vec<_> = FOUR[..3].iter().map(|&file| program(file, format!("new {file}").as_bytes())).collect();
+        stage(&staging, &set);
+        let failed = staging.swap(&FOUR, &[]).expect_err("the fourth fails");
+        assert_eq!(failed.failure, SwapFailure::Other);
+        assert!(!staging.stuck());
+        for file in FOUR {
+            assert_eq!(read(&folder.join(file)), format!("old {file}").as_bytes(), "{file} put back");
+        }
+        staging.undo_staging();
+        assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
     #[test]
     fn an_unticked_module_s_program_goes_kept_and_the_undo_brings_it_back() {
         let folder = scratch("removed");

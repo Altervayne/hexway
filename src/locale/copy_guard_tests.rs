@@ -12,13 +12,14 @@ use super::source_scan_tests::source_files;
 
 /// Literals that look like text but are not shown to anyone: the reason
 /// each stays where it is.
-const NOT_COPY: [(&str, &str); 28] = [
+const NOT_COPY: [(&str, &str); 29] = [
     ("Hexway sign-in", "the sign-in task's name, which finds it again, the same in every language"),
     ("Hexspan", "a module's name and its folders' name, the same in every language"),
     ("Progman", "the desktop's window class name"),
     ("WorkerW", "the desktop's window class name"),
     ("Hexway", "the name of Hexway's own folders, the same in every language"),
     ("Hexpick", "a module's name and its folders' name, the same in every language"),
+    ("Hexsnap", "a module's name and its folders' name, the same in every language"),
     (r"Hexpick\settings.ini", "where Hexpick's settings file sits, in the error stream"),
     (r"Hexsnap\settings.ini", "where Hexsnap's settings file sits, in the error stream"),
     ("Microsoft.Windows.ControlPanel", "an app's id in the installed apps list"),

@@ -21,7 +21,6 @@ use super::AppState;
 use super::settings_window::Pane;
 use super::setup::leave_first_run;
 use crate::app::takeover::WayBack;
-use crate::platform::request_exit;
 use crate::ui::RunChipAction;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::QUITTING;
@@ -126,10 +125,11 @@ impl AppState {
 
     /// A close from outside ends Hexway: a recording is asked to stop, then
     /// Bluetooth Hexway asked off turns back on, then the Windows taskbar
-    /// comes back. A module's own program, which took neither, simply ends.
+    /// comes back. A module's own program, which took neither, ends once a
+    /// recording's file is finished.
     pub(super) fn exit_from_outside(&mut self) {
         if self.role.is_module() {
-            return request_exit();
+            return self.exit_after_recordings();
         }
         quit_by(self, &CLOSED_FROM_OUTSIDE);
     }

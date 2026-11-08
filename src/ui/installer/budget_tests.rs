@@ -162,11 +162,12 @@ fn every_choice() -> Choices {
     }
 }
 
-/// A first page of `flow` over facts that carry Hexpick, installed.
+/// A first page of `flow` over facts that carry every module, installed.
 fn with_hexpick(flow: InstallerFlow) -> InstallerModel {
     let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: 1_468_006, installed: true };
+    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: 3_145_728, installed: true };
     let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: 943_718, installed: true };
-    let modules = vec![hexpick, hexspan];
+    let modules = vec![hexpick, hexsnap, hexspan];
     let facts = InstallerFacts { version: "1.1.0".to_owned(), modules, ..InstallerFacts::default() };
     InstallerModel { program: InstallerProgram::Setup, flow, page: InstallerPage::First, facts }
 }

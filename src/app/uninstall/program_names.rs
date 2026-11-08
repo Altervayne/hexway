@@ -56,17 +56,18 @@ mod tests {
     }
 
     #[test]
-    fn both_programs_and_every_start_entry_go_even_when_the_record_lists_none() {
+    fn every_program_and_every_start_entry_go_even_when_the_record_lists_none() {
         let start_menu = |names: &crate::app::uninstall::steps::ProgramNames| -> Vec<String> {
             let start = names.shortcuts.iter().filter(|(place, _)| *place == LinkPlace::StartMenu);
             start.map(|(_, name)| name.clone()).collect()
         };
         let none = program_names(&[], Vec::new());
         assert_eq!(&none.files[..2], ["hexway.exe", "hexpick.exe"]);
-        assert_eq!(start_menu(&none), ["Hexway.lnk", "Hexpick.lnk", "Hexspan.lnk"]);
+        assert_eq!(start_menu(&none), ["Hexway.lnk", "Hexpick.lnk", "Hexsnap.lnk", "Hexspan.lnk"]);
+        assert!(none.files.iter().any(|name| name == "hexsnap.exe"), "hexsnap.exe goes too");
         let desktop = none.shortcuts.iter().filter(|(place, _)| *place == LinkPlace::Desktop).count();
         assert_eq!(desktop, 1, "a module has no desktop shortcut");
         let renamed = ProgramRecord { shortcuts: vec!["Mine.lnk".to_owned()], ..ProgramRecord::default() };
-        assert_eq!(start_menu(&program_names(&[renamed], Vec::new())), ["Hexway.lnk", "Hexpick.lnk", "Hexspan.lnk", "Mine.lnk"]);
+        assert_eq!(start_menu(&program_names(&[renamed], Vec::new())), ["Hexway.lnk", "Hexpick.lnk", "Hexsnap.lnk", "Hexspan.lnk", "Mine.lnk"]);
     }
 }

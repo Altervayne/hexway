@@ -83,6 +83,18 @@ mod tests {
     }
 
     #[test]
+    fn the_build_carries_hexway_and_every_module_s_program() {
+        // `build/payload.rs` only runs with the payload folder set, so its
+        // list is read as text: a program missing from it ships in no Setup.
+        let source = include_str!("../../../build/payload.rs");
+        let start = source.find("const PROGRAMS").expect("the build's program list");
+        let list = &source[start..start + source[start..].find("];").expect("its end")];
+        for name in std::iter::once(crate::config::HEXWAY_PROGRAM).chain(crate::config::MODULE_PROGRAMS.iter().map(|module| module.file)) {
+            assert!(list.contains(&format!("{name:?}")), "{name} is missing from build/payload.rs PROGRAMS");
+        }
+    }
+
+    #[test]
     fn a_program_is_whole_only_when_its_bytes_hash_to_the_build_s_hash() {
         let program = PayloadProgram {
             name: "hexway.exe",

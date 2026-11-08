@@ -127,7 +127,7 @@ pub use clipboard::{clipboard_sequence, copy_file, copy_text, copy_text_local, p
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
 pub use com::{ComApartment, OleSession};
-pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, read_consent};
+pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
 pub use file_move::{MoveRefused, rename_keeping_others};
@@ -191,7 +191,7 @@ pub use presentation::{exclusive_fullscreen_now, presenting_now};
 pub use print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press};
 pub use print_screen_watch::PrintScreenWatch;
 pub use module_hand_off::{ModuleVerb, hand_off_verb, take_module_verbs};
-pub use program_identity::{HEXPICK, HEXSPAN, HEXWAY, ProgramIdentity, set_program_identity};
+pub use program_identity::{HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ProgramIdentity, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{
     APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramStrings, Recycling, SetupLock, ShortcutFailed, StartRefused,
@@ -208,8 +208,8 @@ pub use installer_window::{InstallerWindow, bring_installer_forward, create_inst
 pub use quit_for_setup::{running_hexways, wait_for_exit};
 pub use recording::{
     CapturedSound, ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop,
-    ScreenRecorder, SoundFailure, SystemSoundCapture, lower_thread_priority, performance_time, probe_video_encoders,
-    screen_present,
+    ScreenRecorder, SoundCapture, SoundDevice, SoundFailure, lower_thread_priority, microphone_present, performance_time,
+    probe_video_encoders, screen_present,
 };
 #[cfg(test)]
 pub use recording::RecordingStep;
