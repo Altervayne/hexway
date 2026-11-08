@@ -11,7 +11,7 @@ use super::bar_instance::BarInstance;
 use super::bar_plan::{BarFate, ExistingBar, plan_bars};
 use super::bar_spec::BarSpec;
 use super::screens::KnownScreen;
-use super::settings_effects::{bars_change, start_fate, start_look_of};
+use super::settings_effects::{StartFate, bars_change, start_fate, start_look_of};
 use super::topology::is_render_failure;
 use crate::config::EffectiveBar;
 use crate::platform::enumerate_monitors;
@@ -83,9 +83,10 @@ impl AppState {
     /// screen gained. Dropping first frees the space the survivors' query then
     /// sees. Every bar that changed draws at once, so a staged surface is never
     /// left undrawn and hit-testing never lags the window. Start hides first
-    /// when its anchor bar may move or go, or its look changes. An enumeration that fails or reports no
-    /// monitor keeps every bar: sleeping displays and a Remote Desktop switch
-    /// can report nothing for a moment.
+    /// when its anchor bar may move or go or its look changes, and is placed
+    /// again last when the app it opened over left exclusive fullscreen. An
+    /// enumeration that fails or reports no monitor keeps every bar: sleeping
+    /// displays and a Remote Desktop switch can report nothing for a moment.
     pub(super) fn reconcile(&mut self, cause: ReconcileCause) {
         self.reconcile_owed = false;
         let (start_look, palette) = (start_look_of(&self.settings.effective), self.settings.palette);
@@ -117,15 +118,13 @@ impl AppState {
         let specs: Vec<BarSpec> = self.bars.iter().map(|bar| bar.spec).collect();
         let bars_change = bars_change(&specs, &plan, (&self.settings.effective, self.status.power.battery_present()));
         let restyles_start = start_look != start_look_of(&self.settings.effective);
-        let displays = cause == ReconcileCause::DisplayChange;
+        let displays = self.displays_for(cause);
         let recolours = palette != self.settings.palette;
-        self.follow_start_fate(start_fate(displays, bars_change, restyles_start, recolours));
+        let start = start_fate(displays, bars_change, restyles_start, recolours);
+        self.follow_start_fate(start);
 
         let mut survivors = Vec::with_capacity(self.bars.len());
-        for (bar_instance, fate) in std::mem::take(&mut self.bars)
-            .into_iter()
-            .zip(plan.existing)
-        {
+        for (bar_instance, fate) in std::mem::take(&mut self.bars).into_iter().zip(plan.existing) {
             match fate {
                 BarFate::Keep { monitor_index, bar } => {
                     survivors.push((bar_instance, monitor_index, bar));
@@ -161,10 +160,7 @@ impl AppState {
             }
             touched.push(redock || change.is_any());
         }
-        self.bars = survivors
-            .into_iter()
-            .map(|(bar_instance, _, _)| bar_instance)
-            .collect();
+        self.bars = survivors.into_iter().map(|(bar_instance, _, _)| bar_instance).collect();
         for (index, was_touched) in touched.into_iter().enumerate() {
             if was_touched {
                 self.draw_bar_now(index);
@@ -186,6 +182,9 @@ impl AppState {
         self.refresh_window_lists();
         self.after_bars_changed();
         self.refresh_start_rows();
+        if start == StartFate::Refit {
+            self.refit_start();
+        }
         self.follow_notice_bars();
         self.offer_new_screen_notice();
         if recolours {

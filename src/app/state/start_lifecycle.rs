@@ -8,13 +8,15 @@
 // -- Crate Imports --
 use super::AppState;
 use super::start_frame::StartFrame;
-use super::start_scale::start_width_on_bar;
+use super::start_refit::StartSpot;
 use super::surface_exit::{ReopenPlan, SurfaceId, reopen_plan};
 use crate::config::DockEdge;
-use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle, double_click_time, forget_hotkey_chord};
+use crate::platform::{
+    PhysicalSize, ScreenRectangle, WindowHandle, double_click_time, exclusive_fullscreen_front, forget_hotkey_chord,
+};
 use crate::render::{LogicalPoint, Presence};
 use crate::ui::motion::PANEL;
-use crate::ui::{StartAnchor, StartPlacement, StartSeam};
+use crate::ui::{StartAnchor, StartPlacement};
 
 /// What opened Start.
 pub(super) enum StartSource {
@@ -39,6 +41,8 @@ impl AppState {
         self.drop_hover_card();
         if !self.start.visible {
             self.start.return_to = self.return_window(self.press_active_now().previous);
+            // Asked before Start takes the foreground, which ends exclusive mode.
+            self.start.over_exclusive = exclusive_fullscreen_front();
         }
         // Only one of Start, the window list surface and a status panel is
         // open; Start takes the foreground at once, so none gives it back.
@@ -64,43 +68,9 @@ impl AppState {
         if let Some(StartSource::Bar { window, .. }) = source {
             self.show_bar_for_start(window);
         }
-        let (frame, seam, flush_edge, opened_from, edge) = match source {
-            Some(StartSource::Bar { window, anchor }) => {
-                let Some(bar) = self.bars.iter().find(|bar| bar.handle == window) else {
-                    self.follow_fullscreen();
-                    return;
-                };
-                let (dpi, edge) = (bar.dpi, bar.spec.edge);
-                let work_area = window.monitor_work_area().unwrap_or(bar.monitor_bounds);
-                let bar_bounds = window.screen_bounds();
-                let rows = self.start.main_rows;
-                // Start drawn smaller than its bar is shorter on it, which moves
-                // where a centred bar centres it.
-                let anchor = start_width_on_bar(work_area, dpi, rows)
-                    .and_then(|width| bar.bar.start_button_anchor_for(width))
-                    .unwrap_or(anchor);
-                let frame = StartFrame::anchored(anchor.rect, bar_bounds, (dpi, edge), work_area, rows);
-                let seam = anchor.seam_center.map(|center| StartSeam {
-                    edge,
-                    center: frame.seam_center(center, bar_bounds, (dpi, edge)),
-                });
-                let flush = anchor.seam_center.map(|_| edge);
-                (
-                    frame,
-                    seam,
-                    flush,
-                    Some(window),
-                    Some(edge),
-                )
-            }
-            _ => {
-                let Some(monitor) = self.hotkey_monitor() else {
-                    self.follow_fullscreen();
-                    return;
-                };
-                let frame = StartFrame::centred(monitor.work_area, monitor.dpi, self.start.main_rows);
-                (frame, None, None, None, None)
-            }
+        let Some(StartSpot { frame, seam, flush_edge, opened_from, edge }) = self.start_frame_for(source) else {
+            self.follow_fullscreen();
+            return;
         };
         // Opened again while leaving: it turns back from where it is, live at once.
         let reopening = self.start.closing;
@@ -226,7 +196,7 @@ impl AppState {
     }
 }
 
-fn physical_size(rectangle: ScreenRectangle) -> PhysicalSize {
+pub(super) fn physical_size(rectangle: ScreenRectangle) -> PhysicalSize {
     PhysicalSize {
         width: rectangle.width().max(1) as u32,
         height: rectangle.height().max(1) as u32,

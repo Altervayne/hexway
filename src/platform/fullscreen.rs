@@ -11,7 +11,6 @@
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, RECT};
@@ -30,13 +29,6 @@ use super::monitor::ScreenRectangle;
 use super::window::WindowHandle;
 use super::window_state::window_state_mut;
 
-/// Whether an app in exclusive fullscreen is in front, as of the last
-/// refresh on the UI thread. The Windows key hook reads it with a plain load.
-static EXCLUSIVE_FRONT: AtomicBool = AtomicBool::new(false);
-/// The window in front when `EXCLUSIVE_FRONT` was taken, by its bits: the
-/// answer holds only while that window stays in front.
-static EXCLUSIVE_WINDOW: AtomicIsize = AtomicIsize::new(0);
-
 thread_local! {
     /// Set from the shell's report that a fullscreen window opened until it
     /// reports that the window closed.
@@ -53,31 +45,6 @@ pub fn set_marked_fullscreen(windows: Vec<isize>) {
 /// The shell reported a fullscreen window opening (`open`) or closing.
 pub(super) fn note_fullscreen(open: bool) {
     FULLSCREEN_OPEN.with(|fullscreen_open| fullscreen_open.set(open));
-    refresh_exclusive_front();
-}
-
-/// Read the shell's exclusive-fullscreen state again. UI thread only: the
-/// query is slow enough to get a keyboard hook removed.
-pub fn refresh_exclusive_front() {
-    // SAFETY: a plain query of the window in front.
-    let foreground = unsafe { GetForegroundWindow() }.0 as isize;
-    EXCLUSIVE_WINDOW.store(foreground, Ordering::Relaxed);
-    EXCLUSIVE_FRONT.store(exclusive_fullscreen_front(), Ordering::Relaxed);
-}
-
-/// The last refreshed answer of `exclusive_fullscreen_front`, true only while
-/// the window it was taken for is still in front. A cheap window query, never
-/// a shell call, so the hook can use it.
-pub fn exclusive_fullscreen_front_cached() -> bool {
-    // SAFETY: a plain query of the window in front.
-    let foreground = unsafe { GetForegroundWindow() }.0 as isize;
-    exclusive_holds(EXCLUSIVE_FRONT.load(Ordering::Relaxed), EXCLUSIVE_WINDOW.load(Ordering::Relaxed), foreground)
-}
-
-/// Whether a cached exclusive answer still holds: it said exclusive, for the
-/// window that is still in front.
-fn exclusive_holds(exclusive: bool, answered_for: isize, foreground: isize) -> bool {
-    exclusive && answered_for == foreground
 }
 
 /// Put `window` aside while a fullscreen window covers its screen, and back
@@ -157,10 +124,10 @@ fn foreground_covers_screen_of(window: HWND) -> bool {
 }
 
 /// Whether another process's app runs in exclusive fullscreen and is in
-/// front: what the Windows key hook leaves to Windows. It asks the shell, so it
-/// runs on the UI thread only and the hook reads the cached answer. A borderless fullscreen
-/// window is not exclusive, and a window of this process never counts, so the
-/// hook keeps taking the key over a screen tool's overlay.
+/// front: Start opened over it stays open through the display change the app
+/// makes as it loses the focus. It asks the shell, so it runs on the UI
+/// thread only, never in the Windows key hook. A borderless fullscreen window
+/// is not exclusive, and a window of this process never counts.
 pub fn exclusive_fullscreen_front() -> bool {
     // SAFETY: plain queries of the window in front and this process's id.
     let (foreground, own_process) = unsafe { (GetForegroundWindow(), GetCurrentProcessId()) };
@@ -224,7 +191,7 @@ pub(super) fn covers(frame: ScreenRectangle, screen: ScreenRectangle) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{counts_as_fullscreen, covers, exclusive_holds, steps_aside};
+    use super::{counts_as_fullscreen, covers, steps_aside};
     use crate::platform::ScreenRectangle;
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
@@ -245,14 +212,6 @@ mod tests {
         assert!(!covers(rect(0, 0, 1920, 1080), screen), "the other screen");
         assert!(!covers(rect(1920, 40, 3840, 1080), screen), "short of the top");
         assert!(!covers(rect(1960, 0, 3840, 1080), screen), "short of the left");
-    }
-
-    #[test]
-    fn a_cached_exclusive_answer_holds_only_for_the_window_it_was_taken_for() {
-        assert!(exclusive_holds(true, 0x4A0, 0x4A0), "the game is still in front");
-        assert!(!exclusive_holds(true, 0x4A0, 0x5B2), "alt-tabbed to another window");
-        assert!(!exclusive_holds(false, 0x4A0, 0x4A0), "the answer was not exclusive");
-        assert!(!exclusive_holds(false, 0x4A0, 0x5B2));
     }
 
     #[test]

@@ -93,6 +93,7 @@ impl AppState {
             role,
             main_screen,
             topology_settling: false,
+            settle_keeps_start: false,
             reconcile_owed: false,
             render_device_lost: false,
             motion_scale: MotionScale::Full,

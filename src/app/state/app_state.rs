@@ -37,6 +37,9 @@ pub struct AppState {
     pub(super) main_screen: Option<screens::MainScreen>,
     /// From a display change until the displays settle: bars do not re-assert meanwhile.
     pub(super) topology_settling: bool,
+    /// The display change settling began soon after Start opened over an app in exclusive
+    /// fullscreen: that app leaving exclusive mode, which places Start again rather than hiding it.
+    pub(super) settle_keeps_start: bool,
     /// A reconcile could not build a bar for a lost device: the next one builds it.
     pub(super) reconcile_owed: bool,
     /// From a failure that found the render device lost until a rebuilt one replaces it.

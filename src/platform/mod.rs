@@ -112,8 +112,7 @@ mod worker_wakeup;
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::PopOutRefusal;
 pub use fullscreen::{
-    exclusive_fullscreen_front_cached, follow_fullscreen, foreground_covers_any_screen, refresh_exclusive_front,
-    set_marked_fullscreen,
+    exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen,
 };
 pub use window_region::{cursor_position, mouse_button_held, set_cursor_position};
 pub use capture::{
@@ -140,7 +139,7 @@ pub use foreign::{
     WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly, restore_quietly, snapshot_windows,
     stack_behind, WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
     foreign_window, has_owner_window,
-    is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
+    is_desktop_window, is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     return_focus, switch_back, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
     minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits, WindowHit, windows_at_freeze,
     WindowPresence, switch_target_presence, window_presence, window_presence_bits,

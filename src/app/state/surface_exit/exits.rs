@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::start_close::ExitStep;
+use super::super::start_exit_flags::ExitStep;
 use super::super::timers::EXIT_TIMER;
 use super::{HideStep, ReopenPlan, SurfaceId, hide_steps, reopen_plan};
 use crate::platform::{ForeignWindow, WindowHandle, foreground_covers_any_screen, return_focus};

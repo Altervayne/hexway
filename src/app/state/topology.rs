@@ -2,12 +2,16 @@
 //! arriving or leaving. A change arms a settle timer on the host and each further
 //! change pushes it back, so a burst of changes reconciles once, against a fresh
 //! enumeration, after the displays have been still for the settle delay. A
-//! reconcile a lost render device put off runs once the device is back.
+//! change that begins soon after Start opened over an app in exclusive
+//! fullscreen is that app leaving the mode, and its burst leaves Start open
+//! (`settle_keeps_start`). A reconcile a lost render device put off runs once
+//! the device is back.
 
 // -- Crate Imports --
 use super::AppState;
 use super::hive_words::STOP_SCREENS;
 use super::reconcile::ReconcileCause;
+use super::start_refit::settle_keeps_start;
 use super::timers::{TOPOLOGY_SETTLE_DELAY, TOPOLOGY_SETTLE_TIMER};
 use crate::error::Error;
 use crate::platform::hold_appbar_reasserts;
@@ -24,6 +28,10 @@ impl AppState {
     pub(super) fn begin_topology_settle(&mut self) {
         // A display change ends every exit at once.
         self.finish_all_exits();
+        let since_open = self.start.opened_at.map(|at| at.elapsed());
+        let over_exclusive = self.start.visible && self.start.over_exclusive;
+        let kept = self.settle_keeps_start;
+        self.settle_keeps_start = settle_keeps_start(over_exclusive, since_open, self.topology_settling, kept);
         self.topology_settling = true;
         self.stop_switch(Phrase::new(STOP_SCREENS));
         self.end_move_for_displays();
@@ -48,6 +56,7 @@ impl AppState {
         // A screen tool still open keeps the bars' re-asserts held.
         hold_appbar_reasserts(self.screen_tool.holds_bars());
         self.reconcile(ReconcileCause::DisplayChange);
+        self.settle_keeps_start = false;
         self.catch_up_settings();
         self.reconcile_windows();
     }

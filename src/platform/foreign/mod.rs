@@ -46,7 +46,7 @@ pub use thumbnail::ThumbnailLink;
 pub use window_arrangement::{PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, place_window};
 pub use window_changes::{WindowChange, take_window_changes};
 pub use window_enumeration::{
-    Foreground, WindowReading, enumerate_windows, foreground, is_hexway_window, read_window,
+    Foreground, WindowReading, enumerate_windows, foreground, is_desktop_window, is_hexway_window, read_window,
 };
 pub use window_hits::{WindowHit, windows_at_freeze};
 pub use window_icon::window_icon;

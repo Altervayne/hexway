@@ -1,9 +1,9 @@
 //! The Windows key hook on its own thread (Sable 6.3): a low-level keyboard
 //! hook decides in its callback, never waits on the UI (WK-13), lets a taken
 //! Windows key release through only masked by an injected chord whose hotkey
-//! grants Hexway the foreground (the WK-3 fix), stands aside in exclusive
-//! fullscreen and for excluded apps (WK-7, WK-8), never takes a Win press
-//! Windows did not register (a game's own hook swallowed it), ignores only
+//! grants Hexway the foreground (the WK-3 fix), stands aside for excluded
+//! apps (WK-8), never takes a Win press Windows did not register (a game's
+//! own hook swallowed it), never asks the shell in its callback, ignores only
 //! Hexway's own injected keys (WK-14), and is reinstalled once when Windows
 //! silently removes it (WK-12).
 
@@ -276,16 +276,11 @@ fn wparam_is_down(wparam: WPARAM) -> bool {
     matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN)
 }
 
-/// Whether the hook takes anything now: a switch is on, no app in exclusive
-/// fullscreen is in front (WK-7), and no excluded app is (WK-8).
+/// Whether the hook takes anything now: a switch is on and no excluded app is
+/// in front (WK-8).
 fn gate_open(config: &WinKeyConfig) -> bool {
-    // The cached flag only: a shell query in this callback is slow enough for
-    // Windows to remove the hook.
-    if !gate_allows(config.takes_anything(), crate::platform::exclusive_fullscreen_front_cached()) {
-        return false;
-    }
     let excluded = &config.exclusions;
-    excluded.is_empty() || !inject::foreground_excluded(excluded)
+    gate_allows(config.takes_anything(), !excluded.is_empty(), || inject::foreground_excluded(excluded))
 }
 
 // #########

@@ -44,6 +44,8 @@ pub(super) struct StartInstance {
     /// What was in front before Start opened: a status panel opened from a
     /// bar while Start shows gives the focus back there.
     pub(super) return_to: Option<ForeignWindow>,
+    /// Whether the app in front when Start opened ran in exclusive fullscreen.
+    pub(super) over_exclusive: bool,
     pub(super) dpi: u32,
     /// Where the panel sits inside the shadow window, in its DIPs.
     pub(super) shadow_panel: LogicalRect,
@@ -111,6 +113,7 @@ impl StartInstance {
             opened_from: None,
             opened_at: None,
             return_to: None,
+            over_exclusive: false,
             dpi,
             shadow_panel: LogicalRect {
                 left: 0.0,

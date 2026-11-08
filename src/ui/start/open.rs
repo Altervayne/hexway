@@ -1,5 +1,6 @@
 //! Each open of Start: the content the application hands over, where Start
-//! sits, and a fresh state for the open.
+//! sits, and a fresh state for the open; and where it sits again when a
+//! display change moves it while it is open.
 
 // -- Crate Imports --
 use super::Start;
@@ -58,6 +59,15 @@ impl Start {
         self.closing = false;
         self.last_wheel = None;
         self.motion.on_open();
+    }
+
+    /// Place this open again where a display change moved it: its size, its
+    /// seam and the edge it sits flush on. The query, the page and the focus
+    /// stay as they are.
+    pub fn place_again(&mut self, placement: StartPlacement) {
+        self.size = placement.size;
+        self.seam = placement.seam;
+        self.flush_edge = placement.flush_edge;
     }
 
     /// Open on the Windows section (Win+T): every window, the first selected,

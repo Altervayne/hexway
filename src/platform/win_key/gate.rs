@@ -2,10 +2,13 @@
 //! without Windows: whether the gate lets the hook take anything, and whether
 //! the Windows key counts as held at a key event.
 
-/// The gate before the excluded-app check: a switch is on and no app in
-/// exclusive fullscreen is in front.
-pub(super) fn gate_allows(takes_anything: bool, exclusive_front: bool) -> bool {
-    takes_anything && !exclusive_front
+/// Whether the hook takes anything now: a switch is on and the app in front
+/// is not excluded. `excluded` asks which app is in front, so it runs only
+/// when a switch is on and the exclusion list names an app. No fullscreen
+/// state closes the gate: over an app in exclusive fullscreen the key opens
+/// Hexway's Start as it does anywhere else.
+pub(super) fn gate_allows(takes_anything: bool, exclusions_listed: bool, excluded: impl FnOnce() -> bool) -> bool {
+    takes_anything && (!exclusions_listed || !excluded())
 }
 
 /// Whether the Windows key counts as held at this event. `read` is Windows'
@@ -22,14 +25,40 @@ pub(super) fn win_held_from(ours: bool, is_win: bool, tracked: bool, down: bool,
 
 #[cfg(test)]
 mod tests {
+    use super::super::rules::{HookDirective, HookGate, HookKey, HookRules, VK_LWIN, WinChord, WinKeyConfig};
     use super::{gate_allows, win_held_from};
 
     #[test]
-    fn the_gate_closes_for_exclusive_fullscreen_and_for_no_switch_only() {
-        assert!(gate_allows(true, false), "borderless fullscreen is no reason to stand aside");
-        assert!(!gate_allows(true, true), "exclusive fullscreen in front");
-        assert!(!gate_allows(false, false), "both switches off");
-        assert!(!gate_allows(false, true));
+    fn the_gate_closes_for_no_switch_or_an_excluded_app_only_and_asks_for_the_app_only_when_listed() {
+        let gate = |takes_anything, listed, front_excluded: bool| {
+            let mut asked = false;
+            let open = gate_allows(takes_anything, listed, || {
+                asked = true;
+                front_excluded
+            });
+            (open, asked)
+        };
+        assert_eq!(gate(true, false, false), (true, false), "any app in front, fullscreen or not");
+        assert_eq!(gate(true, true, false), (true, true), "the app in front is not excluded");
+        assert_eq!(gate(true, true, true), (false, true), "an excluded app in front");
+        assert_eq!(gate(false, true, true), (false, false), "both switches off");
+        assert_eq!(gate(false, false, false), (false, false));
+    }
+
+    #[test]
+    fn with_the_gate_open_a_win_press_windows_never_registered_is_still_not_taken() {
+        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
+        let gate = HookGate { take: gate_allows(config.takes_anything(), false, || unreachable!("nothing is excluded")) };
+        let key = |down, win_held| HookKey { vk: VK_LWIN, down, ours: false, win_held };
+        let mut rules = HookRules::default();
+        assert_eq!(rules.on_key(key(true, true), &config, gate), HookDirective::Pass);
+        // A game's own hook swallowed the press: Windows reports the key up.
+        let held = win_held_from(false, true, rules.win_down(), false, || false);
+        assert_eq!(rules.on_key(key(false, held), &config, gate), HookDirective::Pass, "no Start");
+        let mut rules = HookRules::default();
+        rules.on_key(key(true, true), &config, gate);
+        let held = win_held_from(false, true, rules.win_down(), false, || true);
+        assert_eq!(rules.on_key(key(false, held), &config, gate), HookDirective::TakeChord(vec![WinChord::Start]));
     }
 
     #[test]

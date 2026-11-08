@@ -36,7 +36,7 @@ impl AppState {
         let focused =
             self.start.visible && !self.start.closing && self.start.handle.is_foreground();
         if focused {
-            self.close_start(StartClose::GiveBack);
+            self.close_start(StartClose::Dismiss);
         } else {
             self.open_start(StartSource::Hotkey);
         }

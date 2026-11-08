@@ -5,7 +5,7 @@
 use super::AppState;
 use super::close_routing::{CloseAction, route_close_request};
 use super::metrics::{MetricKind, unpack_network_rate};
-use super::start_close::{StartClose, start_takes_input};
+use super::{start_close::StartClose, start_exit_flags::start_takes_input};
 use super::timers::route_timer_tick;
 use crate::error::Error;
 use crate::platform::{
@@ -191,7 +191,7 @@ impl WindowEventHandler for AppState {
                 if let Some(run) = self.start.start.asked_run().cloned() {
                     self.ask_cancelled(&run);
                 }
-                self.close_start(StartClose::GiveBack);
+                self.close_start(StartClose::Dismiss);
             }
             CloseAction::CloseFlyout => self.close_flyout(true),
             CloseAction::CloseStatus => self.close_status_flyout(true),

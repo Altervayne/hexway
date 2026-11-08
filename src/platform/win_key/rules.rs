@@ -51,9 +51,8 @@ pub struct HookKey {
     pub win_held: bool,
 }
 
-/// Whether the hook takes anything right now: false while an app in exclusive
-/// fullscreen is in front (WK-7) or an excluded app is (WK-8), and while a
-/// switch is off.
+/// Whether the hook takes anything right now: false while an excluded app is
+/// in front (WK-8), and while both switches are off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HookGate {
     pub take: bool,

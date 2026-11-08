@@ -9,7 +9,7 @@
 use super::super::AppState;
 use super::PopOut;
 use crate::config::BarVisibility;
-use crate::platform::{PopOutRefusal, follow_fullscreen, refresh_exclusive_front};
+use crate::platform::{PopOutRefusal, follow_fullscreen};
 
 impl AppState {
     /// Pop the bar at `index` out, or keep it in, as its screen's settings
@@ -88,8 +88,6 @@ impl AppState {
     }
 
     fn follow_fullscreen_with(&mut self, hexway_front: bool) {
-        // The hook reads this answer; the shell is asked here, never there.
-        refresh_exclusive_front();
         // A screen tool's overlay in front holds the bars where they stand.
         if self.screen_tool.holds_bars() {
             return self.keep_overlays_on_top();

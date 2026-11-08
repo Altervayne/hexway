@@ -53,7 +53,7 @@ impl AppState {
         self.arm_start_deadline(outcome.deadline);
         match outcome.action {
             StartAction::None => {}
-            StartAction::Close => self.close_start(StartClose::GiveBack),
+            StartAction::Close => self.close_start(StartClose::Dismiss),
             StartAction::Run(run) => self.run_or_ask(run),
             StartAction::Asked { ask, answer } => self.on_ask_answered(ask, answer),
             StartAction::AskCancelled(run) => self.ask_cancelled(&run),

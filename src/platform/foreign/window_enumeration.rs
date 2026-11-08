@@ -128,6 +128,13 @@ pub fn foreground() -> Foreground {
     }
 }
 
+/// Whether the window with `bits` is the desktop itself: the shell's window,
+/// or one of the desktop's own windows behind its icons (`Progman`,
+/// `WorkerW`). Read without sending the window anything.
+pub fn is_desktop_window(bits: isize) -> bool {
+    read_traits(HWND(bits as *mut core::ffi::c_void)).is_shell
+}
+
 /// Whether the window with `bits` is one of Hexway's own.
 pub fn is_hexway_window(bits: isize) -> bool {
     // SAFETY: a parameterless query; `process_of` takes any handle value.
