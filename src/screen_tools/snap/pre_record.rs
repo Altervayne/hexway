@@ -1,13 +1,60 @@
 //! The pre-record bar's choices on a held area: the countdown, from its own
 //! menu (the delay's steps and a value written by hand in Hexsnap's
 //! settings), and the two sound tracks, each a toggle that is only offered
-//! where its track can be recorded. A choice holds for the recording it
-//! starts.
+//! where its track can be recorded, the microphone saying why it cannot. A
+//! choice holds for the recording it starts.
 
 // -- Crate Imports --
 use super::countdown::{LONGEST_COUNTDOWN, countdown_choices};
 use super::record_flow::{Track, Tracks};
 use super::snap_tool::SnapTool;
+
+/// Whether a recording can take the microphone, and why not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MicrophoneAccess {
+    /// A microphone is there and Windows lets apps use it.
+    Ready,
+    /// Windows' privacy settings keep apps from the microphone.
+    Blocked,
+    /// No microphone is plugged in or enabled.
+    Absent,
+    /// Not looked at yet: not offered, and nothing said of why.
+    #[default]
+    Unknown,
+}
+
+impl MicrophoneAccess {
+    /// The access a microphone `present` or not, `denied` to apps or not,
+    /// gives: without one there is nothing to allow.
+    pub fn of(present: bool, denied: bool) -> MicrophoneAccess {
+        match (present, denied) {
+            (false, _) => MicrophoneAccess::Absent,
+            (true, true) => MicrophoneAccess::Blocked,
+            (true, false) => MicrophoneAccess::Ready,
+        }
+    }
+}
+
+/// The sound tracks a recording can take now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SoundOffer {
+    pub microphone: MicrophoneAccess,
+    pub system_sound: bool,
+}
+
+impl SoundOffer {
+    /// The offer before the devices are looked at: the system's sound, and
+    /// no word yet on the microphone.
+    pub const UNREAD: SoundOffer = SoundOffer { microphone: MicrophoneAccess::Unknown, system_sound: true };
+
+    /// Whether `track` can be recorded.
+    pub fn has(self, track: Track) -> bool {
+        match track {
+            Track::Microphone => self.microphone == MicrophoneAccess::Ready,
+            Track::SystemSound => self.system_sound,
+        }
+    }
+}
 
 /// What the pre-record bar sets for the next recording.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,12 +67,12 @@ pub struct PreRecord {
     pub tracks: Tracks,
     /// The tracks that can be recorded: a toggle takes no click without its
     /// track.
-    pub available: Tracks,
+    pub available: SoundOffer,
 }
 
 impl Default for PreRecord {
     fn default() -> PreRecord {
-        PreRecord { countdown: 3, stored: 3, tracks: Tracks::default(), available: Tracks::default() }
+        PreRecord { countdown: 3, stored: 3, tracks: Tracks::default(), available: SoundOffer::default() }
     }
 }
 
@@ -46,11 +93,11 @@ impl TypedSeconds {
 impl PreRecord {
     /// The bar's choices as Hexsnap's settings set them: `countdown`, and
     /// the tracks, each off where it cannot be recorded (`available`).
-    pub fn from_settings(countdown: u32, tracks: Tracks, available: Tracks) -> PreRecord {
+    pub fn from_settings(countdown: u32, tracks: Tracks, available: SoundOffer) -> PreRecord {
         let countdown = countdown.min(u32::from(LONGEST_COUNTDOWN)) as u8;
         let tracks = Tracks {
-            microphone: tracks.microphone && available.microphone,
-            system_sound: tracks.system_sound && available.system_sound,
+            microphone: tracks.microphone && available.has(Track::Microphone),
+            system_sound: tracks.system_sound && available.has(Track::SystemSound),
         };
         PreRecord { countdown, stored: countdown, tracks, available }
     }
@@ -162,6 +209,20 @@ impl SnapTool {
         }
         true
     }
+
+    /// What can be recorded was read again: a track newly offered takes the
+    /// setting `stored`, one no longer offered goes off, the rest keep the
+    /// person's choice. Returns whether the bar changed.
+    pub fn offer_sound(&mut self, available: SoundOffer, stored: Tracks) -> bool {
+        let before = self.pre;
+        for track in [Track::Microphone, Track::SystemSound] {
+            if self.pre.available.has(track) != available.has(track) {
+                *self.pre.tracks.of(track) = available.has(track) && stored.has(track);
+            }
+        }
+        self.pre.available = available;
+        self.pre != before
+    }
 }
 
 // #########
@@ -170,11 +231,14 @@ impl SnapTool {
 
 #[cfg(test)]
 mod tests {
-    use super::PreRecord;
+    use super::{MicrophoneAccess, PreRecord, SoundOffer};
     use crate::screen_tools::FrameSet;
     use crate::screen_tools::snap::capture_kinds::{Desk, SnapKind, SnapMode, SnapOffer};
     use crate::screen_tools::snap::record_flow::{Track, Tracks};
     use crate::screen_tools::snap::snap_tool::SnapTool;
+
+    const NONE: SoundOffer = SoundOffer { microphone: MicrophoneAccess::Absent, system_sound: false };
+    const ALL: SoundOffer = SoundOffer { microphone: MicrophoneAccess::Ready, system_sound: true };
 
     fn held(pre: PreRecord) -> SnapTool {
         let mut tool = SnapTool::new(SnapKind::Video, SnapMode::Region, SnapOffer { screens: 1, text: true, video: true }, 0);
@@ -186,16 +250,28 @@ mod tests {
     #[test]
     fn the_settings_set_the_countdown_and_each_track_stays_off_where_it_cannot_be_recorded() {
         let both = Tracks { microphone: true, system_sound: true };
-        assert_eq!(PreRecord::from_settings(45, both, both).countdown, 30, "never past 30 seconds");
-        assert_eq!(PreRecord::from_settings(5, both, both).tracks, both);
-        assert_eq!(PreRecord::from_settings(5, both, Tracks::default()).tracks, Tracks::default(), "no sound, no track");
+        assert_eq!(PreRecord::from_settings(45, both, ALL).countdown, 30, "never past 30 seconds");
+        assert_eq!(PreRecord::from_settings(5, both, ALL).tracks, both);
+        assert_eq!(PreRecord::from_settings(5, both, NONE).tracks, Tracks::default(), "no sound, no track");
         let system = Tracks { microphone: false, system_sound: true };
-        assert_eq!(PreRecord::from_settings(5, both, system).tracks, system, "the microphone stays off");
+        for microphone in [MicrophoneAccess::Blocked, MicrophoneAccess::Absent] {
+            let offer = SoundOffer { microphone, system_sound: true };
+            assert_eq!(PreRecord::from_settings(5, both, offer).tracks, system, "{microphone:?}: the microphone stays off");
+        }
+    }
+
+    #[test]
+    fn a_microphone_is_absent_before_it_is_blocked_and_ready_only_when_present_and_allowed() {
+        assert_eq!(MicrophoneAccess::of(true, false), MicrophoneAccess::Ready);
+        assert_eq!(MicrophoneAccess::of(true, true), MicrophoneAccess::Blocked);
+        assert_eq!(MicrophoneAccess::of(false, true), MicrophoneAccess::Absent, "nothing to allow");
+        assert_eq!(MicrophoneAccess::of(false, false), MicrophoneAccess::Absent);
+        assert!(ALL.has(Track::Microphone) && !SoundOffer { microphone: MicrophoneAccess::Blocked, ..ALL }.has(Track::Microphone));
     }
 
     #[test]
     fn the_menu_chooses_a_countdown_for_this_recording_and_keeps_the_hand_value() {
-        let mut tool = held(PreRecord::from_settings(12, Tracks::default(), Tracks::default()));
+        let mut tool = held(PreRecord::from_settings(12, Tracks::default(), NONE));
         assert_eq!(tool.countdowns(), [0, 3, 5, 10, 12]);
         tool.toggle_countdown_menu();
         assert!(tool.menu_open());
@@ -210,7 +286,7 @@ mod tests {
 
     #[test]
     fn the_last_entry_opens_a_field_whose_whole_seconds_become_the_countdown_and_an_entry_of_the_menu() {
-        let mut tool = held(PreRecord::from_settings(3, Tracks::default(), Tracks::default()));
+        let mut tool = held(PreRecord::from_settings(3, Tracks::default(), NONE));
         tool.toggle_countdown_menu();
         assert!(tool.choose_countdown(4), "the entry after the four");
         assert!(tool.menu_open() && tool.countdown_edit().as_deref() == Some(""), "the menu stays, the field opens empty");
@@ -237,7 +313,7 @@ mod tests {
 
     #[test]
     fn the_field_ends_with_its_menu_whatever_closes_the_menu_and_the_limit_is_30() {
-        let mut tool = held(PreRecord::from_settings(3, Tracks::default(), Tracks::default()));
+        let mut tool = held(PreRecord::from_settings(3, Tracks::default(), NONE));
         tool.toggle_countdown_menu();
         tool.choose_countdown(4);
         assert!(tool.type_countdown_digit('3') && tool.type_countdown_digit('0'));
@@ -259,13 +335,32 @@ mod tests {
 
     #[test]
     fn a_sound_toggle_turns_only_where_its_track_can_be_recorded() {
-        let mut silent = held(PreRecord::from_settings(3, Tracks::default(), Tracks::default()));
+        let mut silent = held(PreRecord::from_settings(3, Tracks::default(), NONE));
         assert!(!silent.toggle_track(Track::Microphone));
         assert_eq!(silent.pre_record().tracks, Tracks::default());
         let system = Tracks { microphone: false, system_sound: true };
-        let mut sound = held(PreRecord::from_settings(3, Tracks::default(), system));
-        assert!(!sound.toggle_track(Track::Microphone), "the microphone cannot be recorded yet");
+        let blocked = SoundOffer { microphone: MicrophoneAccess::Blocked, system_sound: true };
+        let mut sound = held(PreRecord::from_settings(3, Tracks::default(), blocked));
+        assert!(!sound.toggle_track(Track::Microphone), "Windows blocks the microphone");
         assert!(sound.toggle_track(Track::SystemSound));
         assert_eq!(sound.pre_record().tracks, system);
+        let mut both = held(PreRecord::from_settings(3, Tracks::default(), ALL));
+        assert!(both.toggle_track(Track::Microphone) && both.toggle_track(Track::SystemSound));
+        assert_eq!(both.pre_record().tracks, Tracks { microphone: true, system_sound: true });
+    }
+
+    #[test]
+    fn a_late_look_at_the_devices_offers_the_microphone_with_its_setting_and_keeps_the_person_s_choices() {
+        let stored = Tracks { microphone: true, system_sound: true };
+        let mut tool = held(PreRecord::from_settings(3, stored, SoundOffer::UNREAD));
+        assert!(!SoundOffer::UNREAD.has(Track::Microphone), "not offered before the look");
+        assert_eq!(tool.pre_record().tracks, Tracks { microphone: false, system_sound: true });
+        assert!(tool.toggle_track(Track::SystemSound), "the person turns the system's sound off");
+        assert!(tool.offer_sound(ALL, stored), "the bar changes");
+        assert_eq!(tool.pre_record().tracks, Tracks { microphone: true, system_sound: false }, "the choice made stays");
+        assert!(!tool.offer_sound(ALL, stored), "the same answer changes nothing");
+        let blocked = SoundOffer { microphone: MicrophoneAccess::Blocked, ..ALL };
+        assert!(tool.offer_sound(blocked, stored));
+        assert_eq!((tool.pre_record().tracks.microphone, tool.pre_record().available), (false, blocked));
     }
 }

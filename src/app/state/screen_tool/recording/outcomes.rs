@@ -25,6 +25,7 @@ impl AppState {
     pub(in crate::app::state::screen_tool) fn drain_recording(&mut self) {
         self.say_file_copy();
         self.drain_recovery();
+        self.drain_sound_offer();
         if let Some(news) = self.screen_tool.recording.as_mut().map(|recording| recording.run.drain(Instant::now())) {
             self.record_news(news);
         }

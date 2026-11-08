@@ -52,6 +52,8 @@ impl AppState {
         };
         self.settings_app.instance = Some(instance);
         self.settings_app.acting = Pane::Settings;
+        // The microphone's row takes a fresh read when it lands.
+        self.look_at_sound();
         self.read_start_with_windows();
         let start = self.settings.session.store().start();
         let notice = resolve_start_layout(start, &self.settings.effective.launcher.entries).notice;

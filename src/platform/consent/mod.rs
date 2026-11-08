@@ -3,14 +3,15 @@
 //! watched, never written. Each capability's key holds one entry per app
 //! (packaged apps by their family name, other programs under `NonPackaged`
 //! by their path), each with the last time a use started and stopped. The
-//! reading is raw; deciding what is in use is the application's.
+//! reading is raw; deciding what is in use is the application's. The store
+//! also holds the privacy switches that keep apps from a capability.
 
 // Submodules.
 mod consent_store;
 mod consent_watch;
 mod registry_watch;
 
-pub use consent_store::read_consent;
+pub use consent_store::{consent_denied, read_consent};
 pub(in crate::platform) use consent_store::{OpenKey, subkey_name};
 pub use consent_watch::ConsentWatch;
 
@@ -70,12 +71,14 @@ impl std::fmt::Debug for ConsentEntry {
 /// The consent store's key, under the current user.
 const CONSENT_STORE: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\";
 
+/// The key path of `capability`.
+fn capability_key(capability: ConsentCapability) -> String {
+    format!("{CONSENT_STORE}{}", capability.key_name())
+}
+
 /// The key path of `capability`, NUL-terminated.
 fn capability_path(capability: ConsentCapability) -> Vec<u16> {
-    format!("{CONSENT_STORE}{}", capability.key_name())
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect()
+    capability_key(capability).encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 // #########

@@ -19,8 +19,8 @@ use super::record_run_harness::{FakeHost, Tick, request, run_with, stage};
 use super::record_sound::SoundFeed;
 use super::{RecordingControls, RecordingOutcome, RecordingRequest};
 use crate::config::scratch::ScratchDirectory;
-use crate::platform::{CapturedSound, RecordingStop, SoundFailure};
-use crate::screen_tools::SoundPacket;
+use crate::platform::{CapturedSound, RecordingStop, SoundDevice, SoundFailure};
+use crate::screen_tools::{SoundPacket, Tracks};
 
 /// The clock's 10 ms in 100-nanosecond units, and its frames.
 const TEN_MS: i64 = 100_000;
@@ -38,12 +38,12 @@ fn heard(count: usize) -> Vec<SoundPacket> {
 }
 
 fn sound_request(folder: &std::path::Path) -> RecordingRequest {
-    RecordingRequest { system_sound: true, ..request(folder) }
+    RecordingRequest { tracks: Tracks { microphone: false, system_sound: true }, ..request(folder) }
 }
 
 /// The left samples the run wrote, checking its blocks run on from the
 /// file's start, and their length in 100-nanosecond units.
-fn written_sound(host: &FakeHost) -> (Vec<i16>, i64) {
+pub(super) fn written_sound(host: &FakeHost) -> (Vec<i16>, i64) {
     let sounds = host.sounds.borrow();
     let mut reached = 0;
     for (time, length, _) in sounds.iter() {
@@ -54,7 +54,7 @@ fn written_sound(host: &FakeHost) -> (Vec<i16>, i64) {
 }
 
 /// The finished file's length, in 100-nanosecond units.
-fn video_length(outcomes: &[(RecordingOutcome, Duration)]) -> i64 {
+pub(super) fn video_length(outcomes: &[(RecordingOutcome, Duration)]) -> i64 {
     let Some((RecordingOutcome::Finished(file), _)) = outcomes.last() else { panic!("not finished: {outcomes:?}") };
     (file.length.as_nanos() / 100) as i64
 }
@@ -114,7 +114,7 @@ fn a_refused_sound_stream_says_so_at_the_start_and_the_end_and_records_the_video
     let outcomes = run_with(&mut host, &sound_request(&scratch.path), &RecordingControls::default());
     assert_eq!(outcomes[0].0, RecordingOutcome::Started { software: false, sound: false });
     let Some((RecordingOutcome::Finished(file), _)) = outcomes.last() else { panic!("not finished: {outcomes:?}") };
-    assert!(file.sound_lost, "the chip says the sound was not recorded");
+    assert!(file.sound_lost.system_sound, "the chip says the sound was not recorded");
     assert_eq!(host.sound_starts, 0, "no capture for a file without a sound stream");
 }
 
@@ -126,11 +126,12 @@ fn a_capture_that_never_opens_leaves_silence_and_says_the_sound_was_not_recorded
     let outcomes = run_with(&mut host, &sound_request(&scratch.path), &RecordingControls::default());
     assert_eq!(outcomes[0].0, RecordingOutcome::Started { software: false, sound: true });
     let Some((RecordingOutcome::Finished(file), _)) = outcomes.last() else { panic!("not finished: {outcomes:?}") };
-    assert!(file.sound_lost);
+    assert!(file.sound_lost.system_sound);
     assert!(written_sound(&host).0.iter().all(|sample| *sample == 0), "a silent track as long as the video");
     let mut heard = FakeHost::new(stage(&scratch.path, &[Tick::New; 10]));
     let outcomes = run_with(&mut heard, &sound_request(&scratch.path), &RecordingControls::default());
-    assert!(matches!(outcomes.last(), Some((RecordingOutcome::Finished(file), _)) if !file.sound_lost), "{outcomes:?}");
+    let none_lost = |file: &super::RecordedFile| file.sound_lost == Tracks::default();
+    assert!(matches!(outcomes.last(), Some((RecordingOutcome::Finished(file), _)) if none_lost(file)), "{outcomes:?}");
 }
 
 /// A capture Windows holds inside its open until the test lets it go.
@@ -187,7 +188,7 @@ fn a_capture_stuck_in_its_open_never_holds_the_file_s_finish() {
     let (opened, returned) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
     let thread_returned = Arc::clone(&returned);
     let make = move |stop| Some(StuckInOpen { stop, entered: entered_sender, release, returned: thread_returned });
-    let worker = SoundWorker::spawn(sender, Arc::clone(&opened), make).expect("the thread starts");
+    let worker = SoundWorker::spawn(SoundDevice::SystemSound, (sender, Arc::clone(&opened)), make).expect("the thread starts");
     entered.recv_timeout(Duration::from_secs(60)).expect("the capture is inside its open");
     let mut host = FakeHost::new(stage(&scratch.path, &[Tick::New; 10]));
     host.feed = Some(SoundFeed { packets, worker: Some(worker), opened });
@@ -203,7 +204,7 @@ fn a_capture_stuck_in_its_open_never_holds_the_file_s_finish() {
     });
     let Some((RecordingOutcome::Finished(file), open_returned)) = said.last() else { panic!("not finished: {said:?}") };
     assert!(!open_returned, "the file was finished and named while the capture was still stuck in its open");
-    assert!(file.sound_lost && file.path.exists());
+    assert!(file.sound_lost.system_sound && file.path.exists());
 }
 
 #[test]

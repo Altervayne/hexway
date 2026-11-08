@@ -15,7 +15,7 @@ use super::session_host::{Session, Waiting};
 use super::snap_boxes::SnapBoxes;
 use crate::platform::{EscapeHotkey, GrabFailure, ImagePixels, cursor_position};
 use crate::screen_tools::{
-    Frame, FrameSet, Loupe, PickTool, PreRecord, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool, Tracks,
+    Frame, FrameSet, Loupe, PickTool, PreRecord, SessionInput, SessionState, SnapOffer, SnapTool, SpanTool,
     VirtualPoint, drag_threshold,
 };
 use crate::ui::BarState;
@@ -80,6 +80,10 @@ impl AppState {
         let pointer = cursor_position().map(|point| VirtualPoint { x: point.x, y: point.y });
         let bar_on = pointer.and_then(|at| overlays.iter().position(|overlay| overlay.screen().contains(at))).unwrap_or(0);
         let (ruler, picker) = (self.screen_tool.ruler, self.screen_tool.picker);
+        if kind == ToolKind::Snap {
+            // Read off the UI thread; the bar takes the answer when it lands.
+            self.look_at_sound();
+        }
         let (tool, loupe_on) = match kind {
             ToolKind::Span => (ActiveTool::Span(SpanTool::new(ruler.mode, ruler.unit, ruler.snapping)), false),
             ToolKind::Pick => (ActiveTool::Pick(PickTool::new(picker.sample_size)), true),
@@ -87,12 +91,11 @@ impl AppState {
                 let start = &self.screen_tool.snap;
                 let (kind, mode, delay) = opening;
                 // Text always can be taken; a missing recognition language is
-                // said once read. The system's sound can be recorded, the
-                // microphone not yet.
+                // said once read.
                 let offer = SnapOffer { screens: frames.frames().len(), text: true, video: true };
                 let mut tool = SnapTool::new(kind, mode, offer, delay);
-                let available = Tracks { microphone: false, system_sound: true };
-                tool.set_pre_record(PreRecord::from_settings(start.record.countdown, start.record.tracks, available));
+                // The offer as last read; a fresher one reaches the bar when it lands.
+                tool.set_pre_record(PreRecord::from_settings(start.record.countdown, start.record.tracks, self.sound_offer()));
                 (ActiveTool::Snap(tool), start.loupe)
             }
         };

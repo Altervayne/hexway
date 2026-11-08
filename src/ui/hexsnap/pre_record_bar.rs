@@ -2,17 +2,18 @@
 //! Record, the countdown button with its menu (the bar's painted menu, as
 //! the Delay menu is), a divider, the Microphone and System sound toggles,
 //! a divider, the area's size and Close. Record is dim while the area is
-//! too small, and each toggle while its track cannot be recorded. Its hint is
+//! too small, and each toggle while its track cannot be recorded, the
+//! microphone's saying Windows blocks it or there is none. Its hint is
 //! the held area's keys, or what the area is noted for. What a click on a
 //! part asks for is read here, by the part's place.
 
 // -- Crate Imports --
 use super::mode_bar::SnapControl;
 use crate::locale::Catalog;
-use crate::screen_tools::{SnapTool, Track};
+use crate::screen_tools::{MicrophoneAccess, SnapTool, Track};
 use crate::ui::copy::{
     RECORD_AREA, RECORD_COUNTDOWN, RECORD_COUNTDOWN_EDIT, RECORD_COUNTDOWN_OFF, RECORD_COUNTDOWN_OTHER, RECORD_MICROPHONE, RECORD_RECORD, RECORD_SYSTEM_SOUND,
-    RECORD_TRACK_OFF, RECORD_TRACK_ON, SNAP_DELAY_SECONDS, SNAP_DELAY_SHORT, TIP_CLOSE,
+    RECORD_TRACK_ABSENT, RECORD_TRACK_BLOCKED, RECORD_TRACK_OFF, RECORD_TRACK_ON, SNAP_DELAY_SECONDS, SNAP_DELAY_SHORT, TIP_CLOSE,
 };
 use crate::ui::glyphs::glyph_edit::CLOSE;
 use crate::ui::glyphs::glyph_instruments::CLOCK;
@@ -48,6 +49,8 @@ pub(super) struct PreRecordWords<'a> {
     system_sound: &'a str,
     on: &'a str,
     off: &'a str,
+    blocked: &'a str,
+    absent: &'a str,
     size: String,
     close_tip: &'a str,
     countdowns: Vec<String>,
@@ -77,6 +80,8 @@ impl<'a> PreRecordWords<'a> {
             system_sound: catalog.text(RECORD_SYSTEM_SOUND),
             on: catalog.text(RECORD_TRACK_ON),
             off: catalog.text(RECORD_TRACK_OFF),
+            blocked: catalog.text(RECORD_TRACK_BLOCKED),
+            absent: catalog.text(RECORD_TRACK_ABSENT),
             size: catalog.fill(RECORD_AREA, [&format!("{width} x {height}")]),
             close_tip: catalog.text(TIP_CLOSE),
             countdowns: tool.countdowns().into_iter().map(|seconds| countdown_item(seconds, catalog)).collect(),
@@ -107,6 +112,12 @@ pub(super) fn pre_record_parts<'w>(tool: &SnapTool, words: &'w PreRecordWords<'w
     let pre = tool.pre_record();
     let state = |on: bool| if on { words.on } else { words.off };
     let (microphone, system_sound) = (pre.tracks.microphone, pre.tracks.system_sound);
+    // Before the devices are read nothing is claimed: the toggle is off.
+    let microphone_state = match pre.available.microphone {
+        MicrophoneAccess::Ready | MicrophoneAccess::Unknown => state(microphone),
+        MicrophoneAccess::Blocked => words.blocked,
+        MicrophoneAccess::Absent => words.absent,
+    };
     vec![
         BarPart::Record { label: words.record, disabled: record_off },
         BarPart::Menu { glyph: &CLOCK, label: &words.countdown, open: tool.menu_open() },
@@ -114,9 +125,9 @@ pub(super) fn pre_record_parts<'w>(tool: &SnapTool, words: &'w PreRecordWords<'w
         BarPart::Switch {
             glyph: &MICROPHONE,
             label: words.microphone,
-            state: state(microphone),
+            state: microphone_state,
             on: microphone,
-            disabled: !pre.available.microphone,
+            disabled: !pre.available.has(Track::Microphone),
         },
         BarPart::Switch {
             glyph: &SPEAKER,
@@ -153,7 +164,7 @@ pub(super) fn pre_record_control(control: BarControl, tool: &SnapTool) -> Option
 mod tests {
     use super::{COUNTDOWN_PART, PreRecordWords, pre_record_control, pre_record_parts};
     use crate::locale::Catalog;
-    use crate::screen_tools::{PreRecord, SnapKind, SnapMode, SnapOffer, SnapTool, Track, Tracks};
+    use crate::screen_tools::{MicrophoneAccess, PreRecord, SnapKind, SnapMode, SnapOffer, SnapTool, SoundOffer, Track, Tracks};
     use crate::ui::instruments::instrument_bar::BarPart;
     use crate::ui::hexsnap::mode_bar::SnapControl;
     use crate::ui::instruments::bar_menu::MENU_PART;
@@ -177,20 +188,33 @@ mod tests {
         assert_eq!(pre_record_control(at(6, 0), &tool), None, "the size takes no click");
     }
 
-    #[test]
-    fn each_sound_toggle_is_dim_while_its_track_cannot_be_recorded() {
+    /// Each toggle's state word, whether it is on, and whether it is dim,
+    /// with both tracks asked for and the microphone as `microphone`.
+    fn switches(microphone: MicrophoneAccess, catalog: &Catalog) -> Vec<(String, bool, bool)> {
         let mut tool = SnapTool::new(SnapKind::Video, SnapMode::Region, SnapOffer { screens: 1, text: true, video: true }, 0);
-        let system = Tracks { microphone: false, system_sound: true };
-        tool.set_pre_record(PreRecord::from_settings(3, Tracks { microphone: true, system_sound: true }, system));
-        let words = PreRecordWords::new(&tool, (640, 480), Catalog::english());
+        let offer = SoundOffer { microphone, system_sound: true };
+        tool.set_pre_record(PreRecord::from_settings(3, Tracks { microphone: true, system_sound: true }, offer));
+        let words = PreRecordWords::new(&tool, (640, 480), catalog);
         let parts = pre_record_parts(&tool, &words, false);
-        let switches: Vec<(bool, bool)> = parts
+        parts
             .iter()
             .filter_map(|part| match part {
-                BarPart::Switch { on, disabled, .. } => Some((*on, *disabled)),
+                BarPart::Switch { state, on, disabled, .. } => Some(((*state).to_owned(), *on, *disabled)),
                 _ => None,
             })
-            .collect();
-        assert_eq!(switches, [(false, true), (true, false)], "the microphone off and dim, the system's sound live");
+            .collect()
+    }
+
+    #[test]
+    fn the_microphone_s_toggle_is_live_when_ready_and_says_why_it_is_dim_when_blocked_or_absent() {
+        let english = Catalog::english();
+        let on = |word: &str, live: bool| (word.to_owned(), live, !live);
+        assert_eq!(switches(MicrophoneAccess::Ready, english), [on("On", true), on("On", true)]);
+        assert_eq!(switches(MicrophoneAccess::Blocked, english), [on("Blocked", false), on("On", true)], "the system's sound stays live");
+        assert_eq!(switches(MicrophoneAccess::Absent, english), [on("Not found", false), on("On", true)]);
+        assert_eq!(switches(MicrophoneAccess::Unknown, english), [on("Off", false), on("On", true)], "not read yet: no claim");
+        let french = Catalog::bundled("fr").expect("French is bundled");
+        assert_eq!(switches(MicrophoneAccess::Blocked, french)[0].0, "Bloqu\u{e9}");
+        assert_eq!(switches(MicrophoneAccess::Absent, french)[0].0, "Introuvable");
     }
 }

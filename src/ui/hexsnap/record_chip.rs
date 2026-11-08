@@ -18,8 +18,9 @@ use crate::ui::copy::{
     RECORD_FILE_NOT_COPIED, RECORD_GIGABYTES, RECORD_INTERRUPTED, RECORD_KEPT_AS, RECORD_LENGTH_SIZE, RECORD_MEGABYTES, RECORD_NO_CHROME,
     RECORD_NO_ENCODER, RECORD_NO_FOLDER, RECORD_NO_SPACE, RECORD_NOT_DISCARDED, RECORD_NOT_SAVED, RECORD_NOT_STARTED,
     RECORD_NOTHING, RECORD_SAVED, RECORD_SCREENS_CHANGED, RECORD_STILL_SAVING, RECORD_STOPPED, RECORD_TOO_SMALL,
-    RECORD_WITHOUT_SOUND, SNAP_OPEN, SNAP_SHOW_IN_FOLDER,
+    RECORD_WITHOUT_EITHER, RECORD_WITHOUT_MICROPHONE, RECORD_WITHOUT_SOUND, SNAP_OPEN, SNAP_SHOW_IN_FOLDER,
 };
+use crate::screen_tools::Tracks;
 
 const MEGABYTE: u64 = 1 << 20;
 const GIGABYTE: u64 = 1 << 30;
@@ -42,9 +43,9 @@ pub enum SavedAfter {
 /// How a recording ended, for the chip.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecordEnd {
-    /// Saved, `length` long, `bytes` on disk when read; `sound_lost` when
-    /// the system's sound was asked for and could not be recorded.
-    Saved { length: Duration, bytes: Option<u64>, after: SavedAfter, sound_lost: bool },
+    /// Saved, `length` long, `bytes` on disk when read; `sound_lost` the
+    /// sources asked for that could not be recorded.
+    Saved { length: Duration, bytes: Option<u64>, after: SavedAfter, sound_lost: Tracks },
     /// Not finished; `kept` names the partial file left in place.
     NotSaved { kept: Option<String> },
     Discarded,
@@ -114,7 +115,12 @@ pub fn record_chip_face(end: &RecordEnd, catalog: &Catalog) -> ChipFace {
                 Some(bytes) => catalog.fill(RECORD_LENGTH_SIZE, [&length, &size_words(*bytes, catalog)]),
                 None => length,
             };
-            let detail = if *sound_lost { catalog.fill(RECORD_WITHOUT_SOUND, [&detail]) } else { detail };
+            let detail = match (sound_lost.system_sound, sound_lost.microphone) {
+                (true, true) => catalog.fill(RECORD_WITHOUT_EITHER, [&detail]),
+                (true, false) => catalog.fill(RECORD_WITHOUT_SOUND, [&detail]),
+                (false, true) => catalog.fill(RECORD_WITHOUT_MICROPHONE, [&detail]),
+                (false, false) => detail,
+            };
             let actions = vec![
                 action(ChipAction::Open, SNAP_OPEN),
                 action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER),
@@ -158,6 +164,7 @@ pub fn record_chip_face(end: &RecordEnd, catalog: &Catalog) -> ChipFace {
 mod tests {
     use super::{RecordEnd, SavedAfter, length_words, record_chip_face, size_words};
     use crate::locale::Catalog;
+    use crate::screen_tools::Tracks;
     use crate::ui::hexsnap::capture_chip::{ChipAction, ChipFace};
     use std::time::Duration;
 
@@ -182,7 +189,7 @@ mod tests {
     #[test]
     fn a_saved_video_says_so_with_its_length_size_and_three_actions() {
         let english = Catalog::english();
-        let saved = |seconds, bytes, after| RecordEnd::Saved { length: Duration::from_secs(seconds), bytes, after, sound_lost: false };
+        let saved = |seconds, bytes, after| RecordEnd::Saved { length: Duration::from_secs(seconds), bytes, after, sound_lost: Tracks::default() };
         let ChipFace::Card { title, detail, actions, thumbnail } = record_chip_face(&saved(42, Some(48 << 20), SavedAfter::Asked), english)
         else {
             panic!("a card")
@@ -197,13 +204,23 @@ mod tests {
     }
 
     #[test]
-    fn a_video_saved_without_the_sound_asked_for_says_so_under_its_length() {
-        let silent = RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(48 << 20), after: SavedAfter::Asked, sound_lost: true };
-        let ChipFace::Card { detail, .. } = record_chip_face(&silent, Catalog::english()) else { panic!("a card") };
-        assert_eq!(detail, "0:42, 48 MB. Sound was not recorded.");
+    fn a_video_saved_without_a_source_asked_for_says_which_under_its_length() {
         let french = Catalog::bundled("fr").expect("French is bundled");
-        let ChipFace::Card { detail, .. } = record_chip_face(&silent, french) else { panic!("a card") };
-        assert!(detail.ends_with(". Le son n'a pas \u{e9}t\u{e9} enregistr\u{e9}."), "{detail}");
+        let lost = |microphone, system_sound| RecordEnd::Saved {
+            length: Duration::from_secs(42),
+            bytes: Some(48 << 20),
+            after: SavedAfter::Asked,
+            sound_lost: Tracks { microphone, system_sound },
+        };
+        let detail = |end: &RecordEnd, catalog| match record_chip_face(end, catalog) {
+            ChipFace::Card { detail, .. } => detail,
+            other => panic!("a card: {other:?}"),
+        };
+        assert_eq!(detail(&lost(false, true), Catalog::english()), "0:42, 48 MB. System sound was not recorded.");
+        assert_eq!(detail(&lost(true, false), Catalog::english()), "0:42, 48 MB. The microphone was not recorded.");
+        assert_eq!(detail(&lost(true, true), Catalog::english()), "0:42, 48 MB. System sound and microphone were not recorded.");
+        assert!(detail(&lost(false, true), french).ends_with(". Le son du syst\u{e8}me n'a pas \u{e9}t\u{e9} enregistr\u{e9}."));
+        assert!(detail(&lost(true, false), french).ends_with(". Le microphone n'a pas \u{e9}t\u{e9} enregistr\u{e9}."));
     }
 
     #[test]

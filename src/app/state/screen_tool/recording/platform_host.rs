@@ -1,7 +1,7 @@
 //! The real recording thread as a run sees it: its frame clock, the stop,
-//! the platform's recorder, and the `record-audio` thread when the system's
-//! sound is recorded. The clock starts when the host is made, before the
-//! recorder opens; the sound's thread is handed the same start on the
+//! the platform's recorder, and a `record-audio` thread for each sound
+//! source recorded. The clock starts when the host is made, before the
+//! recorder opens; each sound thread is handed the same start on the
 //! performance counter, so every packet is stamped on the clock the frames
 //! are ticked on.
 
@@ -14,14 +14,16 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::RecordTo;
-use super::audio_worker::{PlatformSound, SoundWorker};
+use super::audio_worker::SoundWorker;
+use super::platform_sound::PlatformSound;
 use super::record_run::{RecordingEngine, RecordingHost};
 use super::record_sound::SoundFeed;
 #[cfg(not(test))]
 use crate::platform::default_recordings_folder;
 use crate::platform::{
     ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop, ScreenRecorder,
-    ScreenRectangle, free_space, lower_thread_priority, performance_time, probe_video_encoders, screen_present,
+    ScreenRectangle, SoundDevice, free_space, lower_thread_priority, performance_time, probe_video_encoders,
+    screen_present,
 };
 use crate::screen_tools::clock_units;
 
@@ -73,7 +75,7 @@ impl RecordingHost for PlatformHost {
         ScreenRecorder::open(setup)
     }
 
-    fn start_sound(&mut self) -> SoundFeed {
+    fn start_sound(&mut self, device: SoundDevice) -> SoundFeed {
         let (sender, packets) = channel();
         let started = self.started;
         // The clock's start on the performance counter: now on both, less
@@ -81,7 +83,8 @@ impl RecordingHost for PlatformHost {
         let counter_start = performance_time() - clock_units(started.elapsed());
         let opened = Arc::new(AtomicBool::new(false));
         let thread_opened = Arc::clone(&opened);
-        let worker = SoundWorker::spawn(sender, thread_opened, move |stop| PlatformSound::new(stop, started, counter_start));
+        let make = move |stop| PlatformSound::new(stop, device, (started, counter_start));
+        let worker = SoundWorker::spawn(device, (sender, thread_opened), make);
         SoundFeed { packets, worker, opened }
     }
 

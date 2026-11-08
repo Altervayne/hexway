@@ -28,7 +28,7 @@ use crate::app::workers::WorkerSpawnError;
 use crate::platform::{WindowHandle, WorkerPoster, flush_composition};
 use crate::render::DpiScale;
 use crate::screen_tools::{
-    FileKind, FlowEvent, RecordFlow, RecordStage, SessionInput, VirtualPoint, VirtualRect, recorded_area,
+    FileKind, FlowEvent, RecordFlow, RecordStage, SessionInput, Track, VirtualPoint, VirtualRect, recorded_area,
 };
 use crate::ui::{BORDER, RecordEnd, SavedAfter};
 
@@ -77,8 +77,8 @@ impl Recorder for WorkerRecorder {
         self.worker.iter().for_each(|worker| worker.set_paused(paused));
     }
 
-    fn mute_sound(&mut self, muted: bool) {
-        self.worker.iter().for_each(|worker| worker.set_sound_muted(muted));
+    fn mute(&mut self, track: Track, muted: bool) {
+        self.worker.iter().for_each(|worker| worker.set_muted(track, muted));
     }
 
     fn bytes(&self) -> u64 {
@@ -167,8 +167,8 @@ impl AppState {
             None => RecordTo::Recordings(recordings_folder_name(self.catalog()).to_owned()),
         };
         let stem = stem_now(self.catalog(), FileKind::Recording);
-        let (pointer, system_sound) = (start.pointer, tracks.system_sound);
-        let request = RecordingRequest { screen, area, border, pointer, system_sound, save_to, stem };
+        let pointer = start.pointer;
+        let request = RecordingRequest { screen, area, border, pointer, tracks, save_to, stem };
         let first = bar_face(&flow, 0, self.catalog(), now);
         let counts = matches!(flow.stage(), RecordStage::Countdown(countdown) if countdown.counts());
         let chrome = RecordChrome::new(&self.render_device, (area, work, dpi), (counts, &first, self.catalog()));

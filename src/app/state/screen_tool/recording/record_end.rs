@@ -1,8 +1,8 @@
 //! How a recording's run ends, once its loop has: the sample still held is
-//! written one tick long, the sound's capture is asked to stop and its rest
-//! written up to the video's end, and the file is finished and renamed to
-//! its first free real name. The capture's thread is let go only after, so
-//! it never holds the file. After a fault nothing more is written, since a
+//! written one tick long, the sound's captures are asked to stop and its
+//! rest written up to the video's end, and the file is finished and renamed
+//! to its first free real name. The captures' threads are let go only after,
+//! so they never hold the file. After a fault nothing more is written, since a
 //! write would meet the same fault, but the file is still finished. A run
 //! that wrote no frame removes its empty partial; any other keeps its
 //! partial when it cannot become a real file, and says where.
@@ -31,8 +31,8 @@ pub(super) fn write_last<Engine: RecordingEngine>(
     }
 }
 
-/// Raise the sound's stop and write its rest, unless a fault ended the
-/// loop; its thread is kept to be let go once the file is finished.
+/// Raise the sound's stops and write its rest, unless a fault ended the
+/// loop; its threads are kept to be let go once the file is finished.
 pub(super) fn close_sound<Engine: RecordingEngine>(running: &mut Running<Engine>, ending: Ending) -> Ending {
     let Some(sound) = running.sound.take() else {
         return ending;
@@ -41,8 +41,8 @@ pub(super) fn close_sound<Engine: RecordingEngine>(running: &mut Running<Engine>
         Ending::Stopped(StopReason::Fault(_)) => sound.abandon(),
         _ => sound.close(&mut running.engine),
     };
-    running.sound_thread = end.thread;
-    running.sound_lost |= !end.opened;
+    running.sound_threads = end.threads;
+    running.sound_lost = end.lost;
     match (ending, end.written) {
         (Ending::Stopped(StopReason::Fault(failure)), _) | (_, Err(failure)) => Ending::Stopped(StopReason::Fault(failure)),
         (ending, Ok(())) => ending,

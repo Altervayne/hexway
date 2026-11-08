@@ -6,8 +6,8 @@
 //! tick then takes the newest frame, writes the sample held before it with
 //! its full length and holds the new one; the run is said to have started
 //! once the first frame is held, never before. While paused, ticks pass with
-//! nothing written. With the system's sound, each tick also writes the sound
-//! that has found its place (`record_sound`). Every second the partial's
+//! nothing written. With sound, each tick also writes the sound of every
+//! source that has found its place (`record_sound`). Every second the partial's
 //! size is read, and every 5 seconds the room left is read and the screen
 //! looked for. A stop, or a reason of its own, ends the run (`record_end`):
 //! the last sample and the rest of the sound written, the file finished and
@@ -25,10 +25,10 @@ use super::record_file::{open_partial, remove_discarded_partial};
 use super::audio_worker::SoundWorker;
 use super::record_sound::{SoundFeed, SoundRun};
 use super::{RecordTo, RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest, StopReason};
-use crate::platform::{ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, ScreenRectangle};
+use crate::platform::{ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, ScreenRectangle, SoundDevice};
 use crate::screen_tools::{
-    FRAMES_PER_SECOND, HARDWARE_LIMIT, RecordTimeline, SOFTWARE_LIMIT, SpaceChecks, StartSpace, VirtualRect,
-    encoded_size, keeps_recording, recorded_area, start_space,
+    FRAMES_PER_SECOND, HARDWARE_LIMIT, RecordTimeline, SOFTWARE_LIMIT, SpaceChecks, StartSpace, Track, Tracks,
+    VirtualRect, encoded_size, keeps_recording, recorded_area, start_space,
 };
 
 /// The recorder a run drives: the platform's, or a stand-in in tests.
@@ -66,8 +66,8 @@ pub(super) trait RecordingHost {
     fn lower_priority(&mut self);
     /// Open the recorder; its partial file exists once this succeeds.
     fn open(&mut self, setup: &RecordingSetup) -> Result<Self::Engine, RecordingFailure>;
-    /// Start capturing the system's sound, stamped on this clock.
-    fn start_sound(&mut self) -> SoundFeed;
+    /// Start capturing `device`, stamped on this clock.
+    fn start_sound(&mut self, device: SoundDevice) -> SoundFeed;
     /// Sleep until `due` after the clock's start, or until the stop.
     fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure>;
     /// The time since the clock's start.
@@ -85,10 +85,10 @@ pub(super) struct Running<Engine> {
     /// A sample waits for its length.
     pub(super) holding: bool,
     pub(super) sound: Option<SoundRun>,
-    /// The system's sound was asked for and none could be recorded.
-    pub(super) sound_lost: bool,
-    /// The capture's thread, stopped, let go once the file is finished.
-    pub(super) sound_thread: Option<SoundWorker>,
+    /// The sources asked for that could not be recorded.
+    pub(super) sound_lost: Tracks,
+    /// The captures' threads, stopped, let go once the file is finished.
+    pub(super) sound_threads: Vec<SoundWorker>,
 }
 
 /// How the recording loop ended.
@@ -123,7 +123,8 @@ pub(super) fn run_recording<Host: RecordingHost>(
     });
     if controls.discard.load(Ordering::SeqCst) {
         let Running { engine, partial, sound, .. } = running;
-        drop(sound);
+        // Every capture's stop raised before any thread is waited for.
+        drop(sound.map(SoundRun::abandon));
         drop(engine);
         return report(match remove_discarded_partial(&partial) {
             Ok(()) => RecordingOutcome::Discarded,
@@ -132,9 +133,9 @@ pub(super) fn run_recording<Host: RecordingHost>(
     }
     let ending = write_last(&mut running, ending, &timeline);
     let ending = close_sound(&mut running, ending);
-    let sound_thread = running.sound_thread.take();
+    let sound_threads = std::mem::take(&mut running.sound_threads);
     report(finish(running, ending, &timeline, &request.stem));
-    drop(sound_thread);
+    drop(sound_threads);
 }
 
 /// Everything up to the first tick: the running recording and its Started.
@@ -166,16 +167,27 @@ fn start<Host: RecordingHost>(
         frame_rate: FRAMES_PER_SECOND,
         pointer: request.pointer,
         hardware: !software,
-        sound: request.system_sound,
+        sound: request.tracks != Tracks::default(),
         partial: PathBuf::new(),
     };
     let engine = open_partial(host, &folder, &request.stem, &mut setup)?;
+    let asked: Vec<Track> = [Track::SystemSound, Track::Microphone].into_iter().filter(|track| request.tracks.has(*track)).collect();
     // Before the first frame, so the sound is there when it lands.
-    let sound = (request.system_sound && engine.has_sound()).then(|| SoundRun::new(host.start_sound()));
-    let (with_sound, sound_lost) = (sound.is_some(), request.system_sound && sound.is_none());
-    let (partial, sound_thread) = (setup.partial, None);
-    let running = Running { engine, partial, folder, screen, written: 0, holding: false, sound, sound_lost, sound_thread };
+    let sound = (!asked.is_empty() && engine.has_sound())
+        .then(|| SoundRun::new(asked.iter().map(|track| (*track, host.start_sound(device_of(*track)))).collect()));
+    let with_sound = sound.is_some();
+    let sound_lost = if with_sound { Tracks::default() } else { request.tracks };
+    let (partial, sound_threads) = (setup.partial, Vec::new());
+    let running = Running { engine, partial, folder, screen, written: 0, holding: false, sound, sound_lost, sound_threads };
     Ok((running, RecordingOutcome::Started { software, sound: with_sound }))
+}
+
+/// The device that records `track`.
+fn device_of(track: Track) -> SoundDevice {
+    match track {
+        Track::SystemSound => SoundDevice::SystemSound,
+        Track::Microphone => SoundDevice::Microphone,
+    }
 }
 
 /// Tick until the stop or a reason of its own; `first_frame` runs once the

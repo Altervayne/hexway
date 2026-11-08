@@ -1,6 +1,7 @@
 //! Hexsnap's rows on the Screen tools page: Print Screen while Windows holds
 //! the key and while it is free, the switch writing its key in Hexsnap's file,
-//! the sound rows waiting, the folder rows, the countdown with its field for
+//! the microphone's row live or saying why it waits, the folder rows, the
+//! countdown with its field for
 //! a value of the person's own, and the shortcut row recorded here.
 
 // -- Std Imports --
@@ -21,7 +22,7 @@ use super::target::Target;
 use super::test_model;
 use crate::config::{BarStyle, HexsnapKey, HotkeyChord, HotkeySetting, SnipOpens, StoreOperation, countdown_operation};
 use crate::locale::Catalog;
-use crate::screen_tools::Tracks;
+use crate::screen_tools::{MicrophoneAccess, SoundOffer};
 
 fn model_with(change: impl FnOnce(&mut SettingsModel)) -> SettingsModel {
     let mut model = test_model::model();
@@ -94,18 +95,30 @@ fn every_switch_and_choice_writes_hexsnap_s_key_and_the_option_chosen_already_wr
     assert_eq!(view.activate(Target::Segment(RowId::SnipOpens, 0), now).action, SettingsAction::None, "Hexsnap is chosen already");
 }
 
+/// A model whose recordings can take the system's sound, and the microphone
+/// as `microphone`.
+fn offering(microphone: MicrophoneAccess) -> SettingsModel {
+    model_with(|model| model.screen_tools.snap.sound = SoundOffer { microphone, system_sound: true })
+}
+
 #[test]
-fn the_sound_rows_wait_with_their_reason_until_recording_sound_is_built() {
-    let model = test_model::model();
-    for row in [RowId::Microphone, RowId::SystemSound] {
-        let text = words(&model, row, Catalog::english());
-        assert_eq!(text.help, "Comes with a later update.");
-        assert!(text.disabled(), "{row:?}");
+fn the_microphone_row_is_live_when_ready_and_says_why_it_waits_when_blocked_or_absent() {
+    let french = Catalog::bundled("fr").expect("bundled");
+    let ready = words(&offering(MicrophoneAccess::Ready), RowId::Microphone, Catalog::english());
+    assert!(!ready.disabled() && ready.help == "Starts each recording with the microphone on.");
+    for (microphone, english) in [
+        (MicrophoneAccess::Blocked, "Windows' privacy settings keep apps from the microphone."),
+        (MicrophoneAccess::Absent, "No microphone found."),
+    ] {
+        let model = offering(microphone);
+        let text = words(&model, RowId::Microphone, Catalog::english());
+        assert!(text.disabled() && text.waits.is_some_and(|waits| waits.holds), "{microphone:?}");
+        assert_eq!(text.help, english, "the reason stands in for the help");
+        assert_ne!(words(&model, RowId::Microphone, french).help, english, "{microphone:?} is said in French too");
+        assert!(!words(&model, RowId::SystemSound, Catalog::english()).disabled(), "the system's sound stays live");
     }
-    let system_only = model_with(|model| model.screen_tools.snap.sound = Tracks { microphone: false, system_sound: true });
-    assert!(!words(&system_only, RowId::SystemSound, Catalog::english()).disabled(), "the system's sound is live");
-    let microphone = words(&system_only, RowId::Microphone, Catalog::english());
-    assert!(microphone.disabled() && microphone.help == "Comes with a later update.", "the microphone still waits");
+    let nothing = model_with(|model| model.screen_tools.snap.sound = SoundOffer::default());
+    assert_eq!(words(&nothing, RowId::SystemSound, Catalog::english()).help, "Comes with a later update.");
     assert!(!words(&test_model::model(), RowId::Pointer, Catalog::english()).disabled(), "the pointer is not waiting");
 }
 
@@ -209,12 +222,22 @@ fn the_sound_switches_draw_off_while_they_wait_whatever_the_file_says() {
         model.screen_tools.snap.settings.record.microphone = true;
         model.screen_tools.snap.settings.record.system_sound = true;
     });
+    model.screen_tools.snap.sound = SoundOffer { microphone: MicrophoneAccess::Absent, system_sound: false };
     let view = view_of(model.clone());
     assert!(!view.toggled(RowId::Microphone) && !view.toggled(RowId::SystemSound));
-    model.screen_tools.snap.sound = Tracks { microphone: false, system_sound: true };
-    let live = view_of(model);
-    assert!(live.toggled(RowId::SystemSound), "once its track can be recorded the file shows");
-    assert!(!live.toggled(RowId::Microphone), "the microphone's track cannot yet");
+    model.screen_tools.snap.sound = SoundOffer::UNREAD;
+    let unread = view_of(model.clone());
+    assert!(unread.toggled(RowId::Microphone), "before the devices are read: the file, and no claim");
+    assert_eq!(words(&model, RowId::Microphone, Catalog::english()).help, "Starts each recording with the microphone on.");
+    model.screen_tools.snap.sound = SoundOffer { microphone: MicrophoneAccess::Blocked, system_sound: true };
+    let blocked = view_of(model.clone());
+    assert!(blocked.toggled(RowId::SystemSound), "once its track can be recorded the file shows");
+    assert!(!blocked.toggled(RowId::Microphone), "Windows blocks the microphone");
+    model.screen_tools.snap.sound.microphone = MicrophoneAccess::Ready;
+    let mut live = view_of(model);
+    assert!(live.toggled(RowId::Microphone), "the microphone's track can be recorded");
+    let (_, off) = change(live.activate(Target::Toggle(RowId::Microphone), Instant::now()).action);
+    assert_eq!(off, HexsnapKey::Microphone.operation("false"));
 }
 
 #[test]

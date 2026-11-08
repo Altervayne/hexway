@@ -33,8 +33,8 @@ pub(super) struct FakeRecorder {
     starts: u32,
     pub(super) stops: u32,
     pub(super) discards: u32,
-    /// The system sound's mutes, in order.
-    mutes: Vec<bool>,
+    /// Each source's mutes, in order.
+    mutes: Vec<(Track, bool)>,
     pub(super) script: VecDeque<RecordingOutcome>,
     done: bool,
 }
@@ -55,8 +55,8 @@ impl Recorder for FakeRecorder {
 
     fn pause(&mut self, _paused: bool) {}
 
-    fn mute_sound(&mut self, muted: bool) {
-        self.mutes.push(muted);
+    fn mute(&mut self, track: Track, muted: bool) {
+        self.mutes.push((track, muted));
     }
 
     fn bytes(&self) -> u64 {
@@ -74,7 +74,7 @@ impl Recorder for FakeRecorder {
 
 pub(super) fn file() -> RecordedFile {
     let path = PathBuf::from(r"C:\V\Screen Recording.mp4");
-    RecordedFile { path, length: Duration::from_secs(42), bytes: Some(5), sound_lost: false }
+    RecordedFile { path, length: Duration::from_secs(42), bytes: Some(5), sound_lost: Tracks::default() }
 }
 
 /// A run with no countdown on `recorder`, past its start at `now`, its
@@ -127,7 +127,7 @@ fn a_chrome_lost_while_recording_stops_the_recording_and_keeps_its_file() {
     assert_eq!((run.recorder.stops, run.recorder.discards), (1, 0), "stopped, never discarded");
     run.recorder.script.push_back(RecordingOutcome::Finished(file()));
     let ended = run.drain(now);
-    let saved = RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::ChromeLost, sound_lost: false };
+    let saved = RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::ChromeLost, sound_lost: Tracks::default() };
     assert_eq!((ended.over, ended.say), (true, Some((saved, Some(file().path)))));
 }
 
@@ -179,7 +179,7 @@ fn a_recorder_let_go_says_its_last_outcome_when_it_comes_quiet_ones_only_with_a_
 #[test]
 fn each_last_outcome_says_what_became_of_the_recording_and_keeps_its_file() {
     let (end, path) = ending_of(RecordingOutcome::Finished(file()));
-    assert_eq!(end, RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::Asked, sound_lost: false });
+    assert_eq!(end, RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::Asked, sound_lost: Tracks::default() });
     assert_eq!(path, Some(file().path));
     let gone = RecordingOutcome::Stopped { reason: StopReason::ScreenGone, file: file() };
     assert!(matches!(ending_of(gone).0, RecordEnd::Saved { after: SavedAfter::ScreensChanged, .. }));
@@ -260,28 +260,35 @@ fn a_busy_thread_is_never_waited_for() {
 }
 
 #[test]
-fn the_system_sound_s_mute_reaches_the_recorder_and_a_track_not_recorded_has_none() {
+fn each_source_s_mute_reaches_the_recorder_and_a_track_not_recorded_has_none() {
     let now = Instant::now();
-    let tracks = Tracks { microphone: false, system_sound: true };
-    for sound in [true, false] {
+    let both = Tracks { microphone: true, system_sound: true };
+    let (system, microphone) = (Track::SystemSound, Track::Microphone);
+    for (tracks, sound) in [(both, true), (Tracks { microphone: false, ..both }, true), (both, false)] {
         let flow = RecordFlow::new(0, tracks, now);
         let mut run = RecordingRun::new(flow, request(&PathBuf::from("unused")), FakeRecorder::default(), SCREEN);
         run.on(FlowEvent::Tick(now), now);
         run.start(ChromeHealth::Shown, now);
         run.recorder.script.push_back(RecordingOutcome::Started { software: false, sound });
         run.drain(now);
-        assert_eq!(run.flow.tracks().has(Track::SystemSound), sound, "a refused sound stream takes the bar's mute away");
-        for track in [Track::SystemSound, Track::Microphone, Track::SystemSound] {
+        let kept = if sound { tracks } else { Tracks::default() };
+        assert_eq!(run.flow.tracks(), kept, "a refused sound stream takes both mutes away");
+        for track in [system, microphone, system, microphone] {
             run.on(FlowEvent::Mute(track), now);
         }
-        let mutes: &[bool] = if sound { &[true, false] } else { &[] };
-        assert_eq!(run.recorder.mutes, mutes);
+        let heard: Vec<(Track, bool)> = [(system, true), (microphone, true), (system, false), (microphone, false)]
+            .into_iter()
+            .filter(|(track, _)| kept.has(*track))
+            .collect();
+        assert_eq!(run.recorder.mutes, heard, "{tracks:?}, stream {sound}: each source muted on its own");
     }
 }
 
 #[test]
-fn a_file_saved_without_its_sound_says_so_on_the_chip() {
-    let silent = RecordedFile { sound_lost: true, ..file() };
-    let (end, _) = ending_of(RecordingOutcome::Finished(silent));
-    assert!(matches!(end, RecordEnd::Saved { sound_lost: true, .. }), "{end:?}");
+fn a_file_saved_without_a_source_says_which_on_the_chip() {
+    for lost in [Tracks { microphone: false, system_sound: true }, Tracks { microphone: true, system_sound: false }] {
+        let silent = RecordedFile { sound_lost: lost, ..file() };
+        let (end, _) = ending_of(RecordingOutcome::Finished(silent));
+        assert!(matches!(end, RecordEnd::Saved { sound_lost, .. } if sound_lost == lost), "{end:?}");
+    }
 }

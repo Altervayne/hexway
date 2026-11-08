@@ -28,6 +28,7 @@ use super::{RecordingCause, RecordingControls, RecordingOutcome, RecordingReques
 use crate::app::request_worker::{OutcomeQueue, STOP_DEADLINE, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
 use crate::platform::{ComApartment, RecordingFailure, RecordingStop, SystemEvent, WorkerPoster};
+use crate::screen_tools::Track;
 
 const WORKER_NAME: &str = "record";
 
@@ -126,9 +127,9 @@ impl RecordingWorker {
         self.controls.pause.store(paused, Ordering::SeqCst);
     }
 
-    /// Write the system's sound as silence, or as it plays again.
-    pub(super) fn set_sound_muted(&self, muted: bool) {
-        self.controls.mute_sound.store(muted, Ordering::SeqCst);
+    /// Write `track`'s source as silence, or as it plays again.
+    pub(super) fn set_muted(&self, track: Track, muted: bool) {
+        self.controls.mute(track).store(muted, Ordering::SeqCst);
     }
 
     /// The partial file's size as last read.
@@ -202,9 +203,9 @@ mod tests {
     use super::RecordingWorker;
     use crate::platform::{
         ClockWake, EncoderProbe, RecordingFailure, RecordingSetup, RecordingStop, ScreenRecorder, ScreenRectangle,
-        enumerate_monitors,
+        SoundDevice, enumerate_monitors,
     };
-    use crate::screen_tools::VirtualRect;
+    use crate::screen_tools::{Tracks, VirtualRect};
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
 
@@ -241,8 +242,8 @@ mod tests {
             self.0.open(&half)
         }
 
-        fn start_sound(&mut self) -> SoundFeed {
-            self.0.start_sound()
+        fn start_sound(&mut self, device: SoundDevice) -> SoundFeed {
+            self.0.start_sound(device)
         }
 
         fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {
@@ -254,12 +255,12 @@ mod tests {
         }
     }
 
-    /// Record the whole primary screen for `seconds`, with the system's
-    /// sound when `system_sound`, on the host `make_host` makes, into
-    /// `target\recording-test`; check the finished file and give its bytes.
+    /// Record the whole primary screen for `seconds`, with the sound of
+    /// `tracks`, on the host `make_host` makes, into `target\recording-test`;
+    /// check the finished file and give its bytes.
     fn record_primary_screen<Host: RecordingHost>(
         word: &str,
-        (seconds, system_sound): (u64, bool),
+        (seconds, tracks): (u64, Tracks),
         make_host: impl FnOnce(RecordingStop) -> Result<Host, RecordingFailure> + Send + 'static,
     ) -> Vec<u8> {
         let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("recording-test");
@@ -273,7 +274,7 @@ mod tests {
             area,
             border: 0,
             pointer: true,
-            system_sound,
+            tracks,
             save_to: RecordTo::Chosen(folder.clone()),
             stem: stem.clone(),
         };
@@ -304,13 +305,13 @@ mod tests {
     #[test]
     #[ignore = "records the primary screen for 2 s into target/; run by hand"]
     fn the_real_engine_records_the_primary_screen_into_a_finished_mp4() {
-        record_primary_screen("Engine test", (2, false), PlatformHost::new);
+        record_primary_screen("Engine test", (2, Tracks::default()), PlatformHost::new);
     }
 
     #[test]
     #[ignore = "records the primary screen for 2 s at half size into target/; run by hand"]
     fn the_real_engine_scales_the_area_down_to_a_smaller_encoded_size() {
-        record_primary_screen("Engine half-size test", (2, false), |stop| PlatformHost::new(stop).map(HalfSize));
+        record_primary_screen("Engine half-size test", (2, Tracks::default()), |stop| PlatformHost::new(stop).map(HalfSize));
     }
 
     /// The primary screen and the system's sound for 10 s. Play something
@@ -323,7 +324,24 @@ mod tests {
     #[test]
     #[ignore = "records the primary screen and the system's sound for 10 s into target/; run by hand"]
     fn the_real_engine_records_ten_seconds_of_system_sound() {
-        let bytes = record_primary_screen("Engine sound test", (10, true), PlatformHost::new);
+        let tracks = Tracks { microphone: false, system_sound: true };
+        let bytes = record_primary_screen("Engine sound test", (10, tracks), PlatformHost::new);
+        assert!(bytes.windows(4).any(|word| word == b"soun"), "the file has a sound track");
+    }
+
+    /// The primary screen, the system's sound and the default microphone for
+    /// 10 s. Play a video with speech and talk over it, clapping once in
+    /// view; then play the file and check both are heard, in one track, in
+    /// step with the picture.
+    ///
+    /// ```text
+    /// $l='F:\Dev\hexway\target\test-run.lock'; $mine=$false; while(-not $mine){ try { New-Item -ItemType File $l -ErrorAction Stop | Out-Null; $mine=$true } catch { Start-Sleep 30 } }; try { cargo test --release the_real_engine_records_ten_seconds_of_the_microphone_over_the_system_s_sound -- --ignored --nocapture } finally { Remove-Item $l }
+    /// ```
+    #[test]
+    #[ignore = "records the primary screen, the system's sound and the microphone for 10 s into target/; run by hand"]
+    fn the_real_engine_records_ten_seconds_of_the_microphone_over_the_system_s_sound() {
+        let tracks = Tracks { microphone: true, system_sound: true };
+        let bytes = record_primary_screen("Engine microphone test", (10, tracks), PlatformHost::new);
         assert!(bytes.windows(4).any(|word| word == b"soun"), "the file has a sound track");
     }
 }

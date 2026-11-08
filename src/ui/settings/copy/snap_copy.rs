@@ -120,6 +120,10 @@ pub const SNAP_MICROPHONE: RowCopy = copy(
     TextKey::new("settings.row.microphone.keywords"),
 )
 .with_step(TextKey::new("settings.row.microphone.step"));
+/// Why the microphone's switch waits: Windows keeps apps from it, or there
+/// is none.
+pub const MICROPHONE_BLOCKED: TextKey = TextKey::new("settings.row.microphone.blocked");
+pub const MICROPHONE_ABSENT: TextKey = TextKey::new("settings.row.microphone.absent");
 
 pub const SNAP_SYSTEM_SOUND: RowCopy = copy(
     GROUP_RECORD,
@@ -128,7 +132,7 @@ pub const SNAP_SYSTEM_SOUND: RowCopy = copy(
     TextKey::new("settings.row.system_sound.keywords"),
 )
 .with_step(TextKey::new("settings.row.system_sound.step"));
-/// Why the two sound switches wait: recording sound is not built yet.
+/// Why the system sound's switch waits while its track cannot be recorded.
 pub const SOUND_LATER: TextKey = TextKey::new("settings.row.sound.later");
 
 pub const SNAP_POINTER: RowCopy = copy(

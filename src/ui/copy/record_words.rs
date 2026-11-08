@@ -20,6 +20,10 @@ pub const RECORD_MICROPHONE: TextKey = TextKey::new("hexsnap.record.microphone")
 pub const RECORD_SYSTEM_SOUND: TextKey = TextKey::new("hexsnap.record.system_sound");
 pub const RECORD_TRACK_ON: TextKey = TextKey::new("hexsnap.record.track_on");
 pub const RECORD_TRACK_OFF: TextKey = TextKey::new("hexsnap.record.track_off");
+/// The microphone's toggle when Windows keeps apps from it, and when there
+/// is none.
+pub const RECORD_TRACK_BLOCKED: TextKey = TextKey::new("hexsnap.record.track_blocked");
+pub const RECORD_TRACK_ABSENT: TextKey = TextKey::new("hexsnap.record.track_absent");
 pub const RECORD_AREA: TemplateKey<1> = TemplateKey::new("hexsnap.record.area", ["size"]);
 pub const RECORD_TOO_SMALL: TextKey = TextKey::new("hexsnap.record.too_small");
 pub const RECORD_SCALED_DOWN: TextKey = TextKey::new("hexsnap.record.scaled_down");
@@ -40,6 +44,8 @@ pub const RECORD_GIGABYTES: TemplateKey<1> = TemplateKey::new("hexsnap.record.gi
 pub const RECORD_SAVED: TextKey = TextKey::new("hexsnap.record.saved");
 pub const RECORD_LENGTH_SIZE: TemplateKey<2> = TemplateKey::new("hexsnap.record.length_size", ["length", "size"]);
 pub const RECORD_WITHOUT_SOUND: TemplateKey<1> = TemplateKey::new("hexsnap.record.without_sound", ["detail"]);
+pub const RECORD_WITHOUT_MICROPHONE: TemplateKey<1> = TemplateKey::new("hexsnap.record.without_microphone", ["detail"]);
+pub const RECORD_WITHOUT_EITHER: TemplateKey<1> = TemplateKey::new("hexsnap.record.without_either", ["detail"]);
 pub const RECORD_COPY_FILE: TextKey = TextKey::new("hexsnap.record.copy_file");
 pub const RECORD_NOT_SAVED: TextKey = TextKey::new("hexsnap.record.not_saved");
 pub const RECORD_KEPT_AS: TemplateKey<1> = TemplateKey::new("hexsnap.record.kept_as", ["file"]);

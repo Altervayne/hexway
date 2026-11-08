@@ -33,8 +33,8 @@ pub(in crate::app::state::screen_tool) trait Recorder {
     /// Stop and remove the file.
     fn discard(&mut self);
     fn pause(&mut self, paused: bool);
-    /// Write the system's sound as silence, or as it plays again.
-    fn mute_sound(&mut self, muted: bool);
+    /// Write `track`'s source as silence, or as it plays again.
+    fn mute(&mut self, track: Track, muted: bool);
     /// The file's size as last read.
     fn bytes(&self) -> u64;
     /// The outcomes reported since the last look.
@@ -105,11 +105,11 @@ impl<Hands: Recorder> RecordingRun<Hands> {
     pub(super) fn on(&mut self, event: FlowEvent, now: Instant) -> RunNews {
         match self.flow.on(event) {
             FlowStep::Nothing => RunNews::default(),
-            FlowStep::Muted(Track::SystemSound, muted) => {
-                self.recorder.mute_sound(muted);
+            FlowStep::Muted(track, muted) => {
+                self.recorder.mute(track, muted);
                 RunNews::draw()
             }
-            FlowStep::Redraw | FlowStep::Count { .. } | FlowStep::Muted(..) => RunNews::draw(),
+            FlowStep::Redraw | FlowStep::Count { .. } => RunNews::draw(),
             FlowStep::StartRecorder => RunNews { draw: true, start: true, ..RunNews::default() },
             FlowStep::Cancelled { screens } => RunNews::over(screens.then_some(RecordEnd::CancelledScreens), None),
             FlowStep::Stop => self.stopping(now, false),
@@ -180,7 +180,7 @@ impl<Hands: Recorder> RecordingRun<Hands> {
                     eprintln!("hexway: no hardware video encoder was found; the recording is capped at 1080p");
                 }
                 if !sound {
-                    self.flow.lose_track(Track::SystemSound);
+                    [Track::SystemSound, Track::Microphone].into_iter().for_each(|track| self.flow.lose_track(track));
                 }
                 news.draw |= self.flow.on(FlowEvent::FirstFrame(now)) != FlowStep::Nothing;
                 continue;

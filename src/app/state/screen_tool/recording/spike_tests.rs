@@ -20,7 +20,7 @@ use super::{RecordTo, RecordedFile, RecordingOutcome, RecordingRequest};
 use crate::platform::{
     ScreenRectangle, Swatch, enable_per_monitor_dpi_awareness, enumerate_monitors, show_swatch,
 };
-use crate::screen_tools::{FRAMES_PER_SECOND, VirtualRect};
+use crate::screen_tools::{FRAMES_PER_SECOND, Tracks, VirtualRect};
 
 /// Two magenta windows inside `area`, one left out of captures and one not.
 fn show_swatches(area: &VirtualRect) -> Vec<Swatch> {
@@ -132,7 +132,7 @@ fn the_real_engine_records_as_the_spike_variables_say() {
         area,
         border: 0,
         pointer: true,
-        system_sound: false,
+        tracks: Tracks::default(),
         save_to: RecordTo::Chosen(folder.clone()),
         stem: stem.clone(),
     };

@@ -160,6 +160,9 @@ pub(super) struct ScreenTool {
     finishing: Vec<recording::FinishingRecorder>,
     /// The lock, the sleep and a quit a recording's life hangs on.
     lifecycle: recording::Lifecycle,
+    /// The sound sources a recording can take, as last read off the UI
+    /// thread.
+    sound_offers: recording::SoundOffers,
     snap_chip: snap_chip::SnapChip,
     /// The grab under way, from the trigger until its frames are back.
     waiting: Option<session_host::Waiting>,
@@ -211,6 +214,7 @@ impl ScreenTool {
             recording: None,
             finishing: Vec::new(),
             lifecycle: recording::Lifecycle::default(),
+            sound_offers: recording::SoundOffers::default(),
             snap_chip: snap_chip::SnapChip::default(),
             waiting: None,
             refreezing: None,

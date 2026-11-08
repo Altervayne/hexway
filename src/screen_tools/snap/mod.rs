@@ -17,10 +17,12 @@
 //! (`record_space`), its constant timeline (`record_timeline`), its
 //! countdown (`countdown`), its flow from Record to its end (`record_flow`),
 //! where its border and control bar go (`record_chrome`) and its sound laid
-//! on the video's time (`audio_fill`, against its clock in `sound_time`).
+//! on the video's time (`audio_fill`, against its clock in `sound_time`),
+//! each source apart, then mixed into one track (`audio_mix`).
 
 // Submodules.
 pub(super) mod audio_fill;
+pub(super) mod audio_mix;
 mod box_edges;
 pub(super) mod box_index;
 mod box_steps;

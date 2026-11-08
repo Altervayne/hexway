@@ -1,6 +1,6 @@
 //! Hexsnap's rows on the Screen tools page, read from and written to its own
 //! file: what each shows from the model's Hexsnap facts, why Print Screen and
-//! the sound switches wait, where the folder rows say they save now, and the
+//! a sound switch wait, where the folder rows say they save now, and the
 //! countdown, whose last choice opens a field for a value of the person's own.
 //! A choice here makes a change to Hexsnap's file through its key table; its
 //! Undo walks that file's history alone.
@@ -15,6 +15,7 @@ use super::rows::{RowId, spec_of};
 use super::values::choice_step;
 use crate::config::{HexsnapKey, SnipOpens, StoreOperation, countdown_operation};
 use crate::locale::Catalog;
+use crate::screen_tools::{MicrophoneAccess, Track};
 use crate::ui::copy::Phrase;
 
 /// What Snip opens, in the row's order.
@@ -61,9 +62,12 @@ pub(super) fn toggled(model: &SettingsModel, id: RowId) -> bool {
         RowId::SaveCaptures => snap.capture.save,
         RowId::FindControls => snap.capture.find_controls,
         // Drawn off while its track cannot be recorded, whatever the file
-        // says.
-        RowId::Microphone => snap.record.microphone && model.screen_tools.snap.sound.microphone,
-        RowId::SystemSound => snap.record.system_sound && model.screen_tools.snap.sound.system_sound,
+        // says; before the devices are read, as the file says.
+        RowId::Microphone => {
+            let access = model.screen_tools.snap.sound.microphone;
+            snap.record.microphone && matches!(access, MicrophoneAccess::Ready | MicrophoneAccess::Unknown)
+        }
+        RowId::SystemSound => snap.record.system_sound && model.screen_tools.snap.sound.has(Track::SystemSound),
         RowId::Pointer => snap.record.pointer,
         _ => false,
     }
@@ -80,15 +84,16 @@ pub(super) fn shown(model: &SettingsModel, id: RowId) -> bool {
     id != RowId::PrintScreenWindows || model.screen_tools.snap.windows_holds_print_screen
 }
 
-/// Why row `id` waits: Windows keeps Print Screen, or its sound track
-/// cannot be recorded yet.
+/// Why row `id` waits: Windows keeps Print Screen, Windows blocks the
+/// microphone or there is none, or its sound track cannot be recorded.
 pub(super) fn reason(model: &SettingsModel, id: RowId) -> Option<Reason> {
     let snap = &model.screen_tools.snap;
     let held = |text| Some(Reason { text, link: None, holds: true });
-    match id {
-        RowId::PrintScreen if snap.windows_holds_print_screen => held(copy::PRINT_SCREEN_HELD),
-        RowId::Microphone if !snap.sound.microphone => held(copy::SOUND_LATER),
-        RowId::SystemSound if !snap.sound.system_sound => held(copy::SOUND_LATER),
+    match (id, snap.sound.microphone) {
+        (RowId::PrintScreen, _) if snap.windows_holds_print_screen => held(copy::PRINT_SCREEN_HELD),
+        (RowId::Microphone, MicrophoneAccess::Blocked) => held(copy::MICROPHONE_BLOCKED),
+        (RowId::Microphone, MicrophoneAccess::Absent) => held(copy::MICROPHONE_ABSENT),
+        (RowId::SystemSound, _) if !snap.sound.system_sound => held(copy::SOUND_LATER),
         _ => None,
     }
 }

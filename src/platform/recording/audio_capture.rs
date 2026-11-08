@@ -1,14 +1,17 @@
-//! The system's sound for a recording: a loopback of the default output,
-//! the mix every app plays there, read as 48 kHz 16-bit stereo whatever the
-//! device's own format, the shared engine converting it. Each packet carries
-//! the performance counter's time its first frame was heard, so the
-//! recording lays it on the video's clock, and sound lost in a glitch (a
-//! packet marked discontinuous) leaves a gap the stamps show. The loopback
-//! is of the endpoint, not of processes: excluding Hexway's own process tree
-//! would also silence every app Hexway started, and Hexway plays no sound of
-//! its own. A loopback stays on the device it opened, so the capture says
-//! when the default output has become another one, and is opened again
-//! there. Every object lives and is released on the thread that opened it.
+//! The sound for a recording, from one of two devices: a loopback of the
+//! default output, the mix every app plays there, or the default
+//! microphone. Either is read as 48 kHz 16-bit stereo whatever the device's
+//! own format, the shared engine converting it. Each packet carries the
+//! performance counter's time its first frame was heard, so the recording
+//! lays it on the video's clock, and sound lost in a glitch (a packet marked
+//! discontinuous) leaves a gap the stamps show. The loopback is of the
+//! endpoint, not of processes: excluding Hexway's own process tree would
+//! also silence every app Hexway started, and Hexway plays no sound of its
+//! own. A capture stays on the device it opened, so it says when the
+//! default has become another one, and is opened again there. Whether a
+//! microphone is there is asked of the enumerator alone: opening a stream
+//! to find out would show the microphone in use. Every object lives and is
+//! released on the thread that opened it.
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
@@ -16,11 +19,12 @@ use std::marker::PhantomData;
 use std::ptr::null_mut;
 
 // -- Windows Imports --
+use windows::Win32::Foundation::E_ACCESSDENIED;
 use windows::Win32::Media::Audio::{
     AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR, AUDCLNT_SHAREMODE_SHARED,
-    AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_LOOPBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+    AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_LOOPBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, EDataFlow,
     IAudioCaptureClient, IAudioClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, WAVE_FORMAT_PCM,
-    WAVEFORMATEX, eConsole, eRender,
+    WAVEFORMATEX, eCapture, eConsole, eRender,
 };
 use windows::Win32::Media::MediaFoundation::MFGetSystemTime;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
@@ -43,6 +47,36 @@ pub fn performance_time() -> i64 {
     unsafe { MFGetSystemTime() }
 }
 
+/// The device a capture reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoundDevice {
+    /// A loopback of the default output: the system's sound.
+    SystemSound,
+    /// The default microphone.
+    Microphone,
+}
+
+impl SoundDevice {
+    /// The endpoints its default is one of.
+    fn flow(self) -> EDataFlow {
+        match self {
+            SoundDevice::SystemSound => eRender,
+            SoundDevice::Microphone => eCapture,
+        }
+    }
+}
+
+/// Whether a microphone is the default capture device now. The current
+/// thread is in a COM apartment.
+pub fn microphone_present() -> bool {
+    // SAFETY: an enumerator made in this thread's apartment and released
+    // before the call returns; the device it finds is only dropped.
+    unsafe {
+        let made: windows::core::Result<IMMDeviceEnumerator> = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL);
+        made.is_ok_and(|enumerator| enumerator.GetDefaultAudioEndpoint(eCapture, eConsole).is_ok())
+    }
+}
+
 /// Sound read from the capture.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CapturedSound {
@@ -59,6 +93,14 @@ pub struct SoundFailure {
     pub code: u32,
 }
 
+impl SoundFailure {
+    /// Windows refused the device to this program: its privacy settings
+    /// keep apps from the microphone.
+    pub fn denied(self) -> bool {
+        self.code == E_ACCESSDENIED.0 as u32
+    }
+}
+
 impl Display for SoundFailure {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         write!(formatter, "hresult 0x{:08X}", self.code)
@@ -69,19 +111,20 @@ fn failed(error: windows::core::Error) -> SoundFailure {
     SoundFailure { code: error.code().0 as u32 }
 }
 
-/// A started loopback of the default output. Not `Send`.
-pub struct SystemSoundCapture {
+/// A started capture of the default output or microphone. Not `Send`.
+pub struct SoundCapture {
     capture: IAudioCaptureClient,
     client: IAudioClient,
     enumerator: IMMDeviceEnumerator,
+    device: SoundDevice,
     /// The endpoint's id, to tell it from a new default.
     endpoint: Option<String>,
     _not_send: PhantomData<*const ()>,
 }
 
-impl SystemSoundCapture {
-    /// Start a loopback of the output that is the default now.
-    pub fn open() -> Result<SystemSoundCapture, SoundFailure> {
+impl SoundCapture {
+    /// Start a capture of `device` on the endpoint that is its default now.
+    pub fn open(device: SoundDevice) -> Result<SoundCapture, SoundFailure> {
         let block = CHANNELS * BITS_PER_SAMPLE / 8;
         let format = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_PCM as u16,
@@ -92,19 +135,23 @@ impl SystemSoundCapture {
             wBitsPerSample: BITS_PER_SAMPLE,
             cbSize: 0,
         };
-        let flags = AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+        let converted = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+        let flags = match device {
+            SoundDevice::SystemSound => converted | AUDCLNT_STREAMFLAGS_LOOPBACK,
+            SoundDevice::Microphone => converted,
+        };
         // SAFETY: objects made in this thread's apartment and kept by the
         // value; the format outlives the call that reads it; the client is
         // stopped by `drop` on this thread.
         unsafe {
             let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(failed)?;
-            let device = enumerator.GetDefaultAudioEndpoint(eRender, eConsole).map_err(failed)?;
-            let endpoint = endpoint_id(&device);
-            let client: IAudioClient = device.Activate(CLSCTX_ALL, None).map_err(failed)?;
+            let found = enumerator.GetDefaultAudioEndpoint(device.flow(), eConsole).map_err(failed)?;
+            let endpoint = endpoint_id(&found);
+            let client: IAudioClient = found.Activate(CLSCTX_ALL, None).map_err(failed)?;
             client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, BUFFER_LENGTH, 0, &format, None).map_err(failed)?;
             let capture: IAudioCaptureClient = client.GetService().map_err(failed)?;
             client.Start().map_err(failed)?;
-            Ok(SystemSoundCapture { capture, client, enumerator, endpoint, _not_send: PhantomData })
+            Ok(SoundCapture { capture, client, enumerator, device, endpoint, _not_send: PhantomData })
         }
     }
 
@@ -137,21 +184,21 @@ impl SystemSoundCapture {
         }
     }
 
-    /// Whether the output it reads is still the default one. A look that
-    /// fails, or an endpoint without an id, counts as yes: a capture on a
-    /// device that is gone fails its next read instead.
+    /// Whether the endpoint it reads is still its device's default. A look
+    /// that fails, or an endpoint without an id, counts as yes: a capture
+    /// on a device that is gone fails its next read instead.
     pub fn still_default(&self) -> bool {
-        // SAFETY: asks this thread's enumerator for its default render
-        // device.
-        let current = unsafe { self.enumerator.GetDefaultAudioEndpoint(eRender, eConsole) };
+        // SAFETY: asks this thread's enumerator for the default endpoint of
+        // its device.
+        let current = unsafe { self.enumerator.GetDefaultAudioEndpoint(self.device.flow(), eConsole) };
         match (current, &self.endpoint) {
-            (Ok(device), Some(endpoint)) => endpoint_id(&device).is_none_or(|id| id == *endpoint),
+            (Ok(found), Some(endpoint)) => endpoint_id(&found).is_none_or(|id| id == *endpoint),
             _ => true,
         }
     }
 }
 
-impl Drop for SystemSoundCapture {
+impl Drop for SoundCapture {
     fn drop(&mut self) {
         // SAFETY: stops the client this value started, on its thread.
         let _ = unsafe { self.client.Stop() };

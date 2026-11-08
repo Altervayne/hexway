@@ -13,7 +13,7 @@ use crate::config::{
     ScreenBox, SettingKey,
 };
 use crate::locale::TextKey;
-use crate::screen_tools::Tracks;
+use crate::screen_tools::SoundOffer;
 use crate::ui::copy::Phrase;
 
 /// A hive's hotkey.
@@ -138,8 +138,9 @@ pub struct SnapFacts {
     /// written.
     pub save_folder_refused: bool,
     pub record_folder_refused: bool,
-    /// The sound tracks recordings can carry: each one's row is live.
-    pub sound: Tracks,
+    /// The sound tracks recordings can carry: each one's row is live, the
+    /// microphone's saying why it is not.
+    pub sound: SoundOffer,
     /// The countdown's own field is open, asked for by its last choice; the
     /// window sets it, the application never does.
     pub countdown_field: bool,

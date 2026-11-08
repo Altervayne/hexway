@@ -13,7 +13,7 @@ use super::record_run::{RecordingEngine, RecordingHost};
 use super::record_sound::SoundFeed;
 use super::RecordTo;
 use crate::platform::{
-    ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, ScreenRecorder, ScreenRectangle,
+    ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, ScreenRecorder, ScreenRectangle, SoundDevice,
 };
 use crate::screen_tools::VirtualRect;
 
@@ -229,8 +229,8 @@ impl RecordingHost for SpikeHost {
         Ok(SpyEngine { inner, stats: Arc::clone(&self.stats) })
     }
 
-    fn start_sound(&mut self) -> SoundFeed {
-        self.inner.start_sound()
+    fn start_sound(&mut self, device: SoundDevice) -> SoundFeed {
+        self.inner.start_sound(device)
     }
 
     fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {

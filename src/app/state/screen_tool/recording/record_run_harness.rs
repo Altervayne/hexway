@@ -24,9 +24,9 @@ use super::record_run::{RecordingHost, run_recording};
 use super::record_sound::SoundFeed;
 use super::{RecordTo, RecordingControls, RecordingOutcome, RecordingRequest};
 use crate::platform::{
-    ClockWake, EncoderProbe, RecordingFailure, RecordingSetup, RecordingStep, RecordingStop, ScreenRectangle,
+    ClockWake, EncoderProbe, RecordingFailure, RecordingSetup, RecordingStep, RecordingStop, ScreenRectangle, SoundDevice,
 };
-use crate::screen_tools::{SoundPacket, VirtualRect};
+use crate::screen_tools::{SoundPacket, Tracks, VirtualRect};
 
 pub(super) const STEM: &str = "Screen Recording 2026-11-04 145203";
 pub(super) const GIGABYTE: u64 = 1 << 30;
@@ -115,15 +115,17 @@ pub(super) struct FakeHost {
     holder: Rc<RefCell<Option<File>>>,
     pub(super) opened: Vec<RecordingSetup>,
     pub(super) lowered: bool,
-    /// The packets its sound capture sends at once, and how often one was
-    /// started.
+    /// The packets its system sound and microphone captures send at once,
+    /// and how often a capture was started.
     pub(super) sound: Vec<SoundPacket>,
+    pub(super) microphone: Vec<SoundPacket>,
     pub(super) sound_starts: u32,
     pub(super) sounds: SoundNotes,
-    /// The file refuses a sound stream; the capture never opens; a feed the
-    /// test made itself.
+    /// The file refuses a sound stream; the system sound's capture, or the
+    /// microphone's, never opens; a feed the test made itself.
     pub(super) stream_refused: bool,
     pub(super) capture_shut: bool,
+    pub(super) microphone_shut: bool,
     pub(super) feed: Option<SoundFeed>,
 }
 
@@ -141,10 +143,12 @@ impl FakeHost {
             opened: Vec::new(),
             lowered: false,
             sound: Vec::new(),
+            microphone: Vec::new(),
             sound_starts: 0,
             sounds: Rc::default(),
             stream_refused: false,
             capture_shut: false,
+            microphone_shut: false,
             feed: None,
         }
     }
@@ -201,11 +205,15 @@ impl RecordingHost for FakeHost {
         })
     }
 
-    fn start_sound(&mut self) -> SoundFeed {
+    fn start_sound(&mut self, device: SoundDevice) -> SoundFeed {
         self.sound_starts += 1;
         let (sender, packets) = channel();
-        self.sound.drain(..).for_each(|packet| sender.send(packet).expect("the feed is open"));
-        let opened = Arc::new(AtomicBool::new(!self.capture_shut));
+        let (heard, shut) = match device {
+            SoundDevice::SystemSound => (&mut self.sound, self.capture_shut),
+            SoundDevice::Microphone => (&mut self.microphone, self.microphone_shut),
+        };
+        heard.drain(..).for_each(|packet| sender.send(packet).expect("the feed is open"));
+        let opened = Arc::new(AtomicBool::new(!shut));
         self.feed.take().unwrap_or(SoundFeed { packets, worker: None, opened })
     }
 
@@ -264,7 +272,7 @@ pub(super) fn request(folder: &Path) -> RecordingRequest {
         area: VirtualRect { left: 0, top: 0, right: 1920, bottom: 1080 },
         border: 3,
         pointer: true,
-        system_sound: false,
+        tracks: Tracks::default(),
         save_to: RecordTo::Chosen(folder.to_path_buf()),
         stem: STEM.to_owned(),
     }

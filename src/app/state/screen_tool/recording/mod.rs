@@ -7,8 +7,11 @@
 //! is free and renamed to its real name, without replacing anything, once it
 //! is finished; a partial that cannot become a real file is kept and named,
 //! and only a discard the person confirmed removes one that holds frames.
-//! With the system's sound asked for, a `record-audio` thread captures it
-//! (`audio_worker`) and the run lays it on the video's time (`record_sound`).
+//! For each sound source asked for, the system's sound and the microphone,
+//! a `record-audio` thread captures it (`audio_worker`, on the platform in
+//! `platform_sound`) and the run lays it on the video's time and mixes the
+//! two into the file's one track (`record_sound`). Which sources can be
+//! recorded is read on a worker and kept for the UI thread (`sound_offers`).
 //! The flow from Record to the chip, and the border, bar and countdown it
 //! shows, are Hexway's side of it: what each event asks is decided in
 //! `run`, carried out in `flow`, on the chrome of `chrome` and
@@ -20,6 +23,8 @@
 
 // Submodules.
 mod audio_worker;
+#[cfg(test)]
+mod audio_worker_tests;
 mod bar_input;
 mod chrome;
 mod chrome_windows;
@@ -32,15 +37,21 @@ mod lifecycle;
 mod lifecycle_tests;
 mod outcomes;
 mod platform_host;
+mod platform_sound;
 mod record_end;
 mod record_file;
+#[cfg(test)]
+mod record_microphone_tests;
 mod record_sound;
+#[cfg(test)]
+mod record_sound_run_tests;
 #[cfg(test)]
 mod record_sound_tests;
 mod recovery;
 mod recovery_worker;
 mod run;
 mod session_stop;
+mod sound_offers;
 #[cfg(test)]
 mod run_tests;
 #[cfg(test)]
@@ -66,10 +77,11 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use crate::platform::{RecordingFailure, ScreenRectangle};
-use crate::screen_tools::VirtualRect;
+use crate::screen_tools::{Track, Tracks, VirtualRect};
 
 pub(super) use flow::{FinishingRecorder, Recording};
 pub(super) use lifecycle::Lifecycle;
+pub(super) use sound_offers::SoundOffers;
 
 /// Where a recording is saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,8 +103,8 @@ pub(super) struct RecordingRequest {
     pub(super) border: u32,
     /// Record the pointer.
     pub(super) pointer: bool,
-    /// Record the system's sound beside the video.
-    pub(super) system_sound: bool,
+    /// The sound sources recorded beside the video, mixed into one track.
+    pub(super) tracks: Tracks,
     pub(super) save_to: RecordTo,
     /// The file's name without its extension.
     pub(super) stem: String,
@@ -112,8 +124,20 @@ pub(super) struct RecordingControls {
     /// The system's sound is written as silence until it clears; its track
     /// stays.
     pub(super) mute_sound: AtomicBool,
+    /// The same for the microphone.
+    pub(super) mute_microphone: AtomicBool,
     /// The partial file's size, read every second while it records.
     pub(super) bytes: AtomicU64,
+}
+
+impl RecordingControls {
+    /// The mute of `track`'s source.
+    pub(super) fn mute(&self, track: Track) -> &AtomicBool {
+        match track {
+            Track::Microphone => &self.mute_microphone,
+            Track::SystemSound => &self.mute_sound,
+        }
+    }
 }
 
 /// A finished recording file.
@@ -124,9 +148,9 @@ pub(super) struct RecordedFile {
     pub(super) length: Duration,
     /// Its size on disk, when it could be read.
     pub(super) bytes: Option<u64>,
-    /// The system's sound was asked for and not recorded: the file took no
-    /// sound stream, or the capture never opened.
-    pub(super) sound_lost: bool,
+    /// The sources asked for and not recorded: the file took no sound
+    /// stream, or the source's capture never opened.
+    pub(super) sound_lost: Tracks,
 }
 
 /// Why a recording stopped on its own.
@@ -187,7 +211,7 @@ impl Display for RecordingCause {
 pub(super) enum RecordingOutcome {
     /// The recording runs: its first frame is in. `software` says no
     /// hardware encoder was found, so it is capped at 1080p; `sound` that
-    /// the file has a track for the system's sound.
+    /// the file has a track for the sources asked for.
     Started { software: bool, sound: bool },
     /// It never started, or its file could not be finished; `kept` names the
     /// partial file left in place when there is one.

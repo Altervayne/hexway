@@ -16,7 +16,6 @@ use crate::config::{
     picked_folder, record_folder_operation,
 };
 use crate::platform::{PrintScreenOwner, shown_recordings_folder, shown_screenshots_folder};
-use crate::screen_tools::Tracks;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 use crate::ui::{PathKind, SnapFacts};
@@ -38,7 +37,8 @@ fn folder_change(recordings: bool, path: Option<&str>) -> StoreOperation {
 
 impl AppState {
     /// What the Screen tools page needs of Hexsnap: its settings, whether
-    /// Windows holds Print Screen, and where captures and recordings go now.
+    /// Windows holds Print Screen, where captures and recordings go now, and
+    /// whether a recording can take the microphone, as last read.
     pub(in crate::app::state) fn snap_facts(&self) -> SnapFacts {
         let settings: HexsnapSettings = self.settings_app.hexsnap_settings();
         let recordings = recordings_folder_name(self.catalog());
@@ -48,8 +48,7 @@ impl AppState {
             save_folder_refused: configured_folder(&settings).is_err(),
             record_folder_refused: configured_record_folder(&settings).is_err(),
             windows_holds_print_screen: self.hives.print_screen.owner() == PrintScreenOwner::Windows,
-            // The system's sound can be recorded; the microphone not yet.
-            sound: Tracks { microphone: false, system_sound: true },
+            sound: self.sound_offer(),
             countdown_field: false,
             settings,
         }

@@ -3,7 +3,8 @@
 //! keys are opened for reading only and closed on every path. A key that
 //! cannot be opened, or holds no entry with both times, reads as `None`:
 //! the application shows nothing it cannot read. The entries read are
-//! capped, so a flooded key costs a bounded scan.
+//! capped, so a flooded key costs a bounded scan. A capability's privacy
+//! switches are read here too.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{ERROR_NO_MORE_ITEMS, ERROR_SUCCESS};
@@ -13,12 +14,16 @@ use windows::Win32::System::Registry::{
 use windows::core::{PCWSTR, PWSTR, w};
 
 // -- Crate Imports --
-use super::{ConsentCapability, ConsentEntry, capability_path};
+use super::super::registry_read::{Hive, text};
+use super::{ConsentCapability, ConsentEntry, capability_key, capability_path};
 
 /// The most entries read from one capability.
 const MOST_ENTRIES: usize = 4096;
 /// A key name's room: registry key names stop at 255 characters.
 const NAME_ROOM: usize = 256;
+/// The value a privacy switch is written in, and its word for off.
+const SWITCH: &str = "Value";
+const DENY: &str = "Deny";
 
 /// A registry key opened for reading, closed on drop.
 pub(in crate::platform) struct OpenKey(pub(in crate::platform) HKEY);
@@ -113,18 +118,41 @@ pub fn read_consent(capability: ConsentCapability) -> Option<Vec<ConsentEntry>> 
     (!entries.is_empty()).then_some(entries)
 }
 
+/// Whether Windows keeps this program from `capability`: its switch for the
+/// device, for every app or for desktop apps is off. A switch that cannot
+/// be read allows it.
+pub fn consent_denied(capability: ConsentCapability) -> bool {
+    let key = capability_key(capability);
+    let desktop_apps = format!("{key}\\NonPackaged");
+    denies(&[text(Hive::Machine, &key, SWITCH), text(Hive::User, &key, SWITCH), text(Hive::User, &desktop_apps, SWITCH)])
+}
+
+/// Whether any of the switches read says off.
+fn denies(switches: &[Option<String>]) -> bool {
+    switches.iter().flatten().any(|switch| switch.eq_ignore_ascii_case(DENY))
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::OpenKey;
+    use super::{OpenKey, denies};
     use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 
     #[test]
     fn a_key_that_is_not_there_opens_as_none() {
         let path: Vec<u16> = "Software\\Hexway\\No\\Such\\Key\\8f3a\0".encode_utf16().collect();
         assert!(OpenKey::open(HKEY_CURRENT_USER, &path).is_none());
+    }
+
+    #[test]
+    fn any_switch_that_says_deny_keeps_the_capability_and_one_unread_allows_it() {
+        let said = |word: &str| Some(word.to_owned());
+        assert!(!denies(&[said("Allow"), None, said("Allow")]));
+        assert!(!denies(&[None, None, None]), "nothing written: allowed");
+        assert!(denies(&[said("Allow"), said("Allow"), said("Deny")]), "desktop apps kept out");
+        assert!(denies(&[said("deny"), None, None]), "the device's switch off");
     }
 }

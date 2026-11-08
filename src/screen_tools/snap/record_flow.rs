@@ -45,7 +45,8 @@ pub enum Track {
 }
 
 impl Tracks {
-    fn of(&mut self, track: Track) -> &mut bool {
+    /// Whether `track` is in, to set.
+    pub fn of(&mut self, track: Track) -> &mut bool {
         match track {
             Track::Microphone => &mut self.microphone,
             Track::SystemSound => &mut self.system_sound,
