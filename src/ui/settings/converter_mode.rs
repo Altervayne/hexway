@@ -198,6 +198,12 @@ impl SettingsView {
             | ConverterTarget::Search
             | ConverterTarget::Rail
             | ConverterTarget::PickerSheet => SettingsOutcome::unchanged(),
+            // The press did the work; the release lets the thumb's ink rest and
+            // reads what the pointer is over again, the list having moved.
+            ConverterTarget::Thumb(_) | ConverterTarget::Track(_) => {
+                state.hover_stale = true;
+                SettingsOutcome::redraw(true)
+            }
             ConverterTarget::Category(_)
             | ConverterTarget::Hit(_)
             | ConverterTarget::SearchClear

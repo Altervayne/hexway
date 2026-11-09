@@ -8,6 +8,8 @@
 // -- Crate Imports --
 use super::marks::{draw_marks, marks_width};
 use super::picker::{Picker, PickerLine, SHEET_PADDING, sheet_rect};
+use super::thumb::ScrollList;
+use super::thumb_draw::{ThumbLook, draw_thumb};
 use super::window::{ConverterTarget, Drawn, Scene};
 use crate::config::BarStyle;
 use crate::locale::TextKey;
@@ -37,7 +39,6 @@ const HEADER_START: f32 = 10.0;
 /// The scroll thumb, inset from the lines' right edge.
 const THUMB_LEFT: f32 = 5.0;
 const THUMB_RIGHT: f32 = 2.0;
-const THUMB_MINIMUM: f32 = 32.0;
 /// The jump chip: its height, the room round its words, the gap between the
 /// letters and its word, and where it sits off the sheet's corner.
 const CHIP_HEIGHT: f32 = 22.0;
@@ -49,7 +50,6 @@ const CHIP_BOTTOM: f32 = 10.0;
 /// Draw the picker, recording what answers (before everything else) and
 /// where the list ended up.
 pub(super) fn draw_picker(context: &mut RenderContext<'_>, scene: &Scene<'_>, picker: &Picker, drawn: &mut Drawn) -> Result<(), RenderError> {
-    let palette = scene.palette;
     let placed = picker.placed();
     let content = placed.last().map_or(0.0, |last| last.bottom);
     let sheet = sheet_rect(scene.size, content);
@@ -81,12 +81,9 @@ pub(super) fn draw_picker(context: &mut RenderContext<'_>, scene: &Scene<'_>, pi
         }
         Ok(())
     })?;
-    if limit > 0.0 {
-        let length = (list.height() * list.height() / (list.height() + limit)).max(THUMB_MINIMUM);
-        let top = list.top + (list.height() - length) * (scroll / limit);
-        let thumb = LogicalRect { left: list.right - THUMB_LEFT, top, right: list.right - THUMB_RIGHT, bottom: top + length };
-        context.fill_shape(&Shape::RoundedRect { bounds: thumb, radius: 1.5 }, Fill::Solid(palette.stroke_strong))?;
-    }
+    // The thumb answers before the lines, whose rows run the list's width.
+    let look = ThumbLook { left: list.right - THUMB_LEFT, right: list.right - THUMB_RIGHT, radius: 1.5 };
+    hits.splice(0..0, draw_thumb(context, scene, ScrollList::Picker, (list, scroll, limit), look)?);
     if let Some(typed) = scene.chip {
         draw_chip(context, scene, typed, sheet)?;
     }

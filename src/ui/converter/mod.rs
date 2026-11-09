@@ -56,6 +56,8 @@ mod rail_search;
 mod rail_search_draw;
 #[cfg(test)]
 mod rail_tests;
+mod thumb;
+mod thumb_draw;
 mod tip;
 mod tool_layout;
 mod tool_pages;
@@ -74,6 +76,7 @@ pub(in crate::ui) use keys::{KeyCommand, chord_command, key_command};
 pub(in crate::ui) use model::{ConverterModel, Side};
 pub(in crate::ui) use picker::Travel;
 pub(in crate::ui) use rail::rail_column;
+pub(in crate::ui) use thumb::{ScrollList, TrackPress, dragged_scroll, paged_scroll, press_on_track, thumb_span};
 #[cfg(test)]
 pub(in crate::ui) use rail_rows::Tool;
 pub(in crate::ui) use window::{

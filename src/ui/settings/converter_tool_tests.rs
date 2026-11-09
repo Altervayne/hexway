@@ -10,7 +10,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::capture::{ChordKey, ChordKeyEvent};
 use super::converter_picker_tests::{bounds_of, draw_at, sized};
-use super::converter_window_tests::{centre, converter_hits, draw, press, type_text, window};
+use super::converter_window_tests::{centre, converter_hits, draw, is_scroll_bar, press, type_text, window};
 use super::outcome::SettingsAction;
 use super::target::Target;
 use super::{ConverterAction, SettingsView};
@@ -65,7 +65,7 @@ fn an_answer_opens_the_colour_page_with_every_row_found_where_it_is_drawn_and_th
             for (index, (bounds, target)) in hits.iter().enumerate() {
                 for (other, other_target) in &hits[index + 1..] {
                     let apart = bounds.right <= other.left || other.right <= bounds.left || bounds.bottom <= other.top || other.bottom <= bounds.top;
-                    assert!(apart, "{tag} {target:?} overlaps {other_target:?}");
+                    assert!(apart || is_scroll_bar(*target) || is_scroll_bar(*other_target), "{tag} {target:?} overlaps {other_target:?}");
                 }
             }
             assert!(view.caret().is_some(), "{tag}: the row has its caret");
@@ -140,10 +140,10 @@ fn the_tools_pages_and_the_density_field_fit_each_height_scale_language_and_styl
                     let hits = converter_hits(&view);
                     for (index, (bounds, target)) in hits.iter().enumerate() {
                         let inside = bounds.left >= 0.0 && bounds.right <= 560.0 && bounds.top >= 0.0 && bounds.bottom <= height - 36.0;
-                        assert!(inside || matches!(target, ConverterTarget::Pin | ConverterTarget::Search | ConverterTarget::SearchClear | ConverterTarget::Category(_) | ConverterTarget::Tool(_)), "{wanted}: {target:?} at {bounds:?}");
+                        assert!(inside || is_scroll_bar(*target) || matches!(target, ConverterTarget::Pin | ConverterTarget::Search | ConverterTarget::SearchClear | ConverterTarget::Category(_) | ConverterTarget::Tool(_)), "{wanted}: {target:?} at {bounds:?}");
                         for (other, other_target) in &hits[index + 1..] {
                             let apart = bounds.right <= other.left || other.right <= bounds.left || bounds.bottom <= other.top || other.bottom <= bounds.top;
-                            assert!(apart, "{wanted}: {target:?} overlaps {other_target:?}");
+                            assert!(apart || is_scroll_bar(*target) || is_scroll_bar(*other_target), "{wanted}: {target:?} overlaps {other_target:?}");
                         }
                     }
                     if matches!(answer, Prefill::Unit { .. }) {

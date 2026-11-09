@@ -12,6 +12,8 @@ use super::rail::{Heading, Line, NAME_LEFT, name_width, rail_column, wanted_line
 use super::rail_rows::{RailRow, rail_name, short_name};
 use super::rail_search::Hit;
 use super::rail_search_draw::draw_search;
+use super::thumb::ScrollList;
+use super::thumb_draw::{ThumbLook, draw_thumb};
 use super::window::{ConverterTarget, Drawn, Scene};
 use crate::config::BarStyle;
 use crate::locale::{Catalog, TextKey};
@@ -51,7 +53,6 @@ const NO_MATCH_TOP: f32 = 10.0;
 /// The scroll thumb, inset from the column's edge.
 const THUMB_LEFT: f32 = 8.0;
 const THUMB_RIGHT: f32 = 4.0;
-const THUMB_MINIMUM: f32 = 32.0;
 
 /// Draw the rail, recording what answers and where the list ended up.
 pub(super) fn draw_rail(context: &mut RenderContext<'_>, scene: &Scene<'_>, drawn: &mut Drawn) -> Result<(), RenderError> {
@@ -87,12 +88,10 @@ pub(super) fn draw_rail(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
     if scroll < limit {
         context.fill_rect(line(list.bottom - scale.device_pixel()), palette.stroke_subtle)?;
     }
-    if limit > 0.0 {
-        let length = (list.height() * list.height() / (list.height() + limit)).max(THUMB_MINIMUM);
-        let top = list.top + (list.height() - length) * (scroll / limit);
-        let thumb = LogicalRect { left: column.right - THUMB_LEFT, top, right: column.right - THUMB_RIGHT, bottom: top + length };
-        context.fill_shape(&Shape::RoundedRect { bounds: thumb, radius: 2.0 }, Fill::Solid(palette.stroke_strong))?;
-    }
+    // The thumb answers before the rows, whose lines run the list's width.
+    let look = ThumbLook { left: column.right - THUMB_LEFT, right: column.right - THUMB_RIGHT, radius: 2.0 };
+    let answers = draw_thumb(context, scene, ScrollList::Rail, (list, scroll, limit), look)?;
+    drawn.hits.splice(0..0, answers);
     Ok(())
 }
 

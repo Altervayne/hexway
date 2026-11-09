@@ -9,7 +9,7 @@
 
 // -- Crate Imports --
 use super::converter_picker_tests::{bounds_of, draw_at, sized, sized_to};
-use super::converter_window_tests::{converter_hits, press, type_text};
+use super::converter_window_tests::{converter_hits, is_scroll_bar, press, type_text};
 use super::target::Target;
 use super::{SettingsView, test_model};
 use crate::config::BarStyle;
@@ -57,7 +57,7 @@ fn the_rail_and_the_page_fit_at_each_height_scale_language_and_style() {
                     assert!(inside, "{wanted}: {target:?} at {bounds:?}");
                     for (other, other_target) in &hits[index + 1..] {
                         let apart = bounds.right <= other.left || other.right <= bounds.left || bounds.bottom <= other.top || other.bottom <= bounds.top;
-                        assert!(apart, "{wanted}: {target:?} overlaps {other_target:?}");
+                        assert!(apart || is_scroll_bar(*target) || is_scroll_bar(*other_target), "{wanted}: {target:?} overlaps {other_target:?}");
                     }
                 }
                 let copy = bounds_of(&view, ConverterTarget::Copy);
@@ -93,7 +93,8 @@ const MARGIN: f32 = 20.0;
 
 /// Whether `target` is one of the rail's.
 fn in_rail(target: ConverterTarget) -> bool {
-    matches!(target, ConverterTarget::Search | ConverterTarget::SearchClear | ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::Tool(_))
+    is_scroll_bar(target)
+        || matches!(target, ConverterTarget::Search | ConverterTarget::SearchClear | ConverterTarget::Category(_) | ConverterTarget::Hit(_) | ConverterTarget::Tool(_))
 }
 
 fn apart(bounds: &LogicalRect, other: &LogicalRect) -> bool {
@@ -120,7 +121,7 @@ fn the_rail_and_the_unit_page_follow_the_window_from_the_minimum_to_a_large_size
                             assert!(bounds.left >= rail + MARGIN && bounds.right <= width - MARGIN, "{wanted}: {target:?} leaves the page at {bounds:?}");
                         }
                         for (other, other_target) in &hits[index + 1..] {
-                            assert!(apart(bounds, other), "{wanted}: {target:?} overlaps {other_target:?}");
+                            assert!(apart(bounds, other) || is_scroll_bar(*target) || is_scroll_bar(*other_target), "{wanted}: {target:?} overlaps {other_target:?}");
                         }
                     }
                     let kinds = hits.iter().filter(|(_, target)| matches!(target, ConverterTarget::Category(_))).count();
@@ -180,7 +181,7 @@ fn the_tools_pages_and_the_density_field_follow_the_window_size() {
                                 assert!(inside, "{wanted}: {target:?} at {bounds:?}");
                             }
                             for (other, other_target) in &hits[index + 1..] {
-                                assert!(apart(bounds, other), "{wanted}: {target:?} overlaps {other_target:?}");
+                                assert!(apart(bounds, other) || is_scroll_bar(*target) || is_scroll_bar(*other_target), "{wanted}: {target:?} overlaps {other_target:?}");
                             }
                         }
                         if matches!(answer, Prefill::Unit { .. }) {

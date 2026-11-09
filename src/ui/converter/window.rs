@@ -15,6 +15,7 @@ use super::model::{ConverterModel, Side};
 use super::picker::Picker;
 use super::rail::Rail;
 use super::rail_rows::Tool;
+use super::thumb::ScrollList;
 use super::tool_pages::ToolPages;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
@@ -62,6 +63,9 @@ pub(in crate::ui) enum ConverterTarget {
     RowCopy(usize),
     /// The pixel density field.
     Dpi,
+    /// The scroll thumb of a list, and the track beside it.
+    Thumb(ScrollList),
+    Track(ScrollList),
 }
 
 /// What the converter window holds between frames.
@@ -75,6 +79,8 @@ pub(in crate::ui) struct ConverterState {
     /// is read again at the next frame.
     pub(in crate::ui) hover_stale: bool,
     pub(in crate::ui) pinned: bool,
+    /// How far below its top the held thumb was taken.
+    pub(in crate::ui) thumb_grab: f32,
     /// The Tools pages, and which one shows in place of the unit page.
     pub(in crate::ui) tools: ToolPages,
     /// When the result was last copied, and which row of a Tools page's card
@@ -94,6 +100,7 @@ impl ConverterState {
             picker: None,
             hover_stale: false,
             pinned: false,
+            thumb_grab: 0.0,
             tools: ToolPages::default(),
             copied_at: None,
             copied_row: None,

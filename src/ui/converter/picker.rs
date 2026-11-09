@@ -213,6 +213,18 @@ impl Picker {
         self.scroll != before
     }
 
+    /// Where the list is scrolled and how far it can go, as of the last frame.
+    pub(super) fn extent(&self) -> (f32, f32) {
+        (self.scroll, self.limit)
+    }
+
+    /// Scroll to `scroll`, kept within the list. Reports whether it moved.
+    pub(super) fn scroll_to(&mut self, scroll: f32) -> bool {
+        let before = self.scroll;
+        self.scroll = scroll.clamp(0.0, self.limit);
+        self.scroll != before
+    }
+
     /// Keep what a frame settled: where the list is scrolled, how far it can
     /// go and how much of it shows at once.
     pub(super) fn settle(&mut self, scroll: f32, limit: f32, room: f32) {

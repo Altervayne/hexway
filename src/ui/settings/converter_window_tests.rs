@@ -50,6 +50,12 @@ pub(super) fn converter_hits(view: &SettingsView) -> Vec<(LogicalRect, Converter
         .collect()
 }
 
+/// Whether `target` is a scroll thumb or its track, which lie over the rows
+/// beside them and answer before them.
+pub(super) fn is_scroll_bar(target: ConverterTarget) -> bool {
+    matches!(target, ConverterTarget::Thumb(_) | ConverterTarget::Track(_))
+}
+
 pub(super) fn centre(bounds: LogicalRect) -> LogicalPoint {
     LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 }
 }
@@ -99,6 +105,9 @@ fn every_control_lies_inside_the_window_apart_from_the_others_and_answers_where_
             }
             for (index, (bounds, target)) in hits.iter().enumerate() {
                 for (other, other_target) in &hits[index + 1..] {
+                    if is_scroll_bar(*target) || is_scroll_bar(*other_target) {
+                        continue;
+                    }
                     let apart = bounds.right <= other.left || other.right <= bounds.left || bounds.bottom <= other.top || other.bottom <= bounds.top;
                     assert!(apart, "{tag} {target:?} overlaps {other_target:?}");
                 }

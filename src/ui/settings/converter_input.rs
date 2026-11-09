@@ -145,6 +145,9 @@ impl SettingsView {
     /// A press at `position`: on a field or the search box, it takes the
     /// focus and the caret lands where the press did. `None` off them.
     pub(super) fn converter_field_press(&mut self, position: LogicalPoint, shift: bool, now: Instant) -> Option<SettingsOutcome> {
+        if let Some(outcome) = self.converter_thumb_press(position) {
+            return Some(outcome);
+        }
         let typed = match self.hit_at(position) {
             Some(Target::Converter(ConverterTarget::Field(side))) => Typed::Number(side),
             Some(Target::Converter(ConverterTarget::Search)) => Typed::Search,

@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::converter_window_tests::{FROM_FIELD, centre, converter_hits, draw, field_text, press, shown_tool, type_text, window};
+use super::converter_window_tests::{FROM_FIELD, centre, converter_hits, draw, field_text, is_scroll_bar, press, shown_tool, type_text, window};
 use super::outcome::{CaptionCommand, SettingsAction};
 use super::target::Target;
 use super::SettingsView;
@@ -283,8 +283,9 @@ fn the_rail_draws_with_a_search_running_in_both_languages_and_styles() {
                 }
                 for (index, (bounds, target)) in hits.iter().enumerate() {
                     for (other, other_target) in &hits[index + 1..] {
-                        // The clear button sits on the box, and answers first.
-                        if *target == ConverterTarget::Search || *other_target == ConverterTarget::Search {
+                        // The clear button sits on the box, and a thumb and its track
+                        // on the rows; each answers first.
+                        if [*target, *other_target].iter().any(|hit| *hit == ConverterTarget::Search || is_scroll_bar(*hit)) {
                             continue;
                         }
                         let apart = bounds.right <= other.left || other.right <= bounds.left || bounds.bottom <= other.top || other.bottom <= bounds.top;

@@ -3,12 +3,15 @@
 //! in the rail, Ctrl+Up and Down from anywhere, a click on a row, a hit or the
 //! clear button, and the wheel over the list.
 
+// Submodules.
+mod thumb;
+
 // -- Crate Imports --
 use super::SettingsView;
 use super::outcome::SettingsOutcome;
 use super::target::Target;
 use crate::ui::controls::TextEdit;
-use crate::ui::converter::{ConverterTarget, rail_column};
+use crate::ui::converter::{ConverterTarget, ScrollList, rail_column};
 
 impl SettingsView {
     /// Edit the search box's text with `apply`; the page follows what it finds.
@@ -105,7 +108,13 @@ impl SettingsView {
         // the sheet leaves the focus on the button it opened from.
         let on_sheet = matches!(
             self.pressed,
-            Some(Target::Converter(ConverterTarget::Picker(_) | ConverterTarget::PickerSheet | ConverterTarget::Unit(_)))
+            Some(Target::Converter(
+                ConverterTarget::Picker(_)
+                    | ConverterTarget::PickerSheet
+                    | ConverterTarget::Unit(_)
+                    | ConverterTarget::Thumb(ScrollList::Picker)
+                    | ConverterTarget::Track(ScrollList::Picker)
+            ))
         );
         let side = self.converter.as_mut().and_then(|state| {
             let side = state.picker_side();

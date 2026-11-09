@@ -142,6 +142,9 @@ impl SettingsView {
         if let Some(outcome) = self.field_drag(position) {
             return outcome;
         }
+        if let Some(outcome) = self.converter_thumb_drag(position) {
+            return outcome;
+        }
         if self.pressed == Some(Target::Scrollbar) {
             let viewport = self.regions().viewport;
             let limit = self.scroll_limit();
