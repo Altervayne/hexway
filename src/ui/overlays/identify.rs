@@ -6,7 +6,7 @@
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
+    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
 
@@ -66,13 +66,7 @@ pub fn draw_identify(
         bottom: plate.top + bottom,
         ..plate
     };
-    context.draw_text(
-        number,
-        TextStyle::Numeral,
-        row(28.0, 228.0),
-        palette.accent,
-        TextAlignment::Center,
-    )?;
+    draw_number(context, number, row(28.0, 228.0), palette.accent)?;
     context.draw_text(
         name,
         TextStyle::Caption,
@@ -80,4 +74,59 @@ pub fn draw_identify(
         palette.text_secondary,
         TextAlignment::Center,
     )
+}
+
+/// The screen's number, its ink centred in `bounds`.
+fn draw_number(
+    context: &mut RenderContext<'_>,
+    number: &str,
+    bounds: LogicalRect,
+    color: Color,
+) -> Result<(), RenderError> {
+    context.draw_text_ink_centred(number, TextStyle::Numeral, bounds, color)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{IDENTIFY_MARGIN, IDENTIFY_PLATE, draw_number};
+    use crate::render::{Color, LogicalRect, RenderDevice};
+
+    #[test]
+    fn the_screen_number_is_centred_in_its_row() {
+        let device = RenderDevice::new().expect("a render device");
+        let side = (IDENTIFY_PLATE + IDENTIFY_MARGIN * 2.0) as u32;
+        let top = IDENTIFY_MARGIN + 28.0;
+        let row = LogicalRect {
+            left: IDENTIFY_MARGIN,
+            top,
+            right: IDENTIFY_MARGIN + IDENTIFY_PLATE,
+            bottom: IDENTIFY_MARGIN + 228.0,
+        };
+        let white = Color::from_rgb8(255, 255, 255);
+        for number in ["1", "2"] {
+            let drawn = device
+                .draw_pixels(side, 96, |context| draw_number(context, number, row, white))
+                .expect("drawn");
+            let (mut left, mut upper, mut right, mut lower) = (u32::MAX, u32::MAX, 0, 0);
+            for (index, pixel) in drawn.bytes().chunks_exact(4).enumerate() {
+                if pixel[3] > 64 {
+                    let (x, y) = (index as u32 % side, index as u32 / side);
+                    left = left.min(x);
+                    right = right.max(x);
+                    upper = upper.min(y);
+                    lower = lower.max(y);
+                }
+            }
+            assert!(left < right && upper < lower, "{number} inked");
+            // Twice the pixel offset of the ink's centre from the row's.
+            let x = (left + right + 1) as i32 - (row.left + row.right) as i32;
+            let y = (upper + lower + 1) as i32 - (row.top + row.bottom) as i32;
+            eprintln!("OFFSET {number}: x2={x} y2={y}");
+            assert!(x.abs() <= 2 && y.abs() <= 2, "{number} off centre by {x}, {y} (twice the pixel offset)");
+        }
+    }
 }

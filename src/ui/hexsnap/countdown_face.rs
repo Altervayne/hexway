@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle};
+use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextStyle};
 
 /// The face's side.
 pub const FACE_SIDE: f32 = 220.0;
@@ -23,5 +23,5 @@ pub fn draw_countdown_face(context: &mut RenderContext<'_>, (palette, style): (&
     };
     context.fill_shape(&plate, Fill::Solid(palette.surface_base.with_alpha(PLATE_OPACITY)))?;
     let style = if seconds > 9 { TextStyle::CountdownLong } else { TextStyle::Countdown };
-    context.draw_text(&seconds.to_string(), style, bounds, palette.status_critical, TextAlignment::Center)
+    context.draw_text_ink_centred(&seconds.to_string(), style, bounds, palette.status_critical)
 }
