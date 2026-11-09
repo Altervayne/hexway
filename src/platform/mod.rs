@@ -186,7 +186,7 @@ pub use path_probe::{DriveKind, PathPresence, drive_kind, probe_path};
 pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
 pub use picture_rules::{PictureFit, PictureRefusal};
-pub use presentation::{exclusive_fullscreen_now, presenting_now};
+pub use presentation::{exclusive_fullscreen_now, exclusive_fullscreen_read, presenting_now};
 pub use print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press};
 pub use print_screen_watch::PrintScreenWatch;
 pub use module_hand_off::{ModuleVerb, hand_off_verb, take_module_verbs};

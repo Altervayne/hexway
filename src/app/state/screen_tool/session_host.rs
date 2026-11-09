@@ -20,14 +20,14 @@ use super::capture::{CaptureOutcome, CaptureWorker, GRAB_DEADLINE, GrabRequest, 
 use super::cues::Cues;
 use super::overlay::OverlayInstance;
 use super::pick_input::KeptPick;
-use super::before_grab::{OverFullscreen, over_fullscreen};
+use super::before_grab::{OverFullscreen, read_over_fullscreen};
 use super::snap_boxes::SnapBoxes;
 use super::snap_cut::hit_windows_now;
 use super::snap_delay::Reopen;
 use super::snap_start::SnapStart;
 use crate::platform::{
     EscapeHotkey, ForeignWindow, ImagePixels, Monitor, ScreenRectangle, active_monitor, enumerate_monitors,
-    exclusive_fullscreen_now, flush_composition, mouse_button_held, return_focus,
+    flush_composition, mouse_button_held, return_focus,
 };
 use crate::screen_tools::{
     CloseReason, FrameSet, HitWindow, Loupe, SessionInput, SessionState, VirtualPoint, VirtualRect,
@@ -133,7 +133,7 @@ impl AppState {
         if self.drop_waiting_grab() || self.trigger_refused(snap) {
             return;
         }
-        let whole = over_fullscreen(exclusive_fullscreen_now(), snap) == OverFullscreen::TakeWhole;
+        let whole = read_over_fullscreen(snap) == OverFullscreen::TakeWhole;
         let fullscreen = whole.then(active_monitor).flatten();
         match kind {
             ToolKind::Snap => self.refresh_snap_start(),

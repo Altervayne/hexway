@@ -123,6 +123,7 @@ impl AppState {
     /// closes, as its hotkey does.
     pub(super) fn on_print_screen_key(&mut self) {
         if take_print_screen_press() {
+            eprintln!("hexway: the Print Screen hotkey arrived, so Hexsnap is asked to open or close");
             self.toggle_snap();
         }
     }

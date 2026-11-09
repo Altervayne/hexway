@@ -100,7 +100,10 @@ impl AppState {
                 Some(HotkeyUse::Routine(id)) => self.run_record(&format!("routine.{id}")),
                 Some(HotkeyUse::Measure) => self.toggle_measure(),
                 Some(HotkeyUse::Pick) => self.toggle_pick(),
-                Some(HotkeyUse::Snap) => self.toggle_snap(),
+                Some(HotkeyUse::Snap) => {
+                    eprintln!("hexway: Hexsnap's own hotkey arrived, so Hexsnap is asked to open or close");
+                    self.toggle_snap();
+                }
                 None => {}
             }
         }

@@ -16,7 +16,7 @@ use super::super::settings_lifecycle::SettingsOpening;
 use super::super::timers::GRAB_DEADLINE_TIMER;
 use super::active_tool::ToolKind;
 use super::snap_delay::DelayEvent;
-use crate::platform::WindowHandle;
+use crate::platform::{WindowHandle, active_monitor};
 use crate::screen_tools::{CloseReason, FlowEvent, SessionInput};
 use crate::ui::ListGroup;
 use crate::ui::copy::{GRAB_TOO_SLOW, Phrase};
@@ -52,7 +52,12 @@ impl AppState {
     /// and say so, and a recording whose screen changed stops and keeps its
     /// file.
     pub(in crate::app::state) fn screen_tool_screens_changed(&mut self) {
-        self.drop_waiting_grab();
+        if self.drop_waiting_grab() {
+            eprintln!("hexway: the screens changed while the grab was pending, so it was dropped and the screen tool stays closed");
+        }
+        if self.screen_tool.session.is_some() {
+            eprintln!("hexway: the screens changed, so the open screen tool session ends");
+        }
         self.feed_session(SessionInput::ScreensChanged);
         self.on_delay(DelayEvent::ScreensChanged);
         self.on_record_flow(FlowEvent::ScreensChanged);
@@ -85,9 +90,21 @@ impl AppState {
                 return;
             }
         }
-        eprintln!("hexway: the screens were not frozen in time, so the screen tool stays closed");
+        eprintln!(
+            "hexway: the screens were not frozen in time, so the screen tool stays closed; its chip goes to {:?}",
+            self.chip_screen_name()
+        );
         self.drop_waiting_grab();
         self.say_screen_tool_line(Phrase::new(GRAB_TOO_SLOW));
+    }
+
+    /// The name of the screen the run chip goes to now, for the error stream.
+    fn chip_screen_name(&self) -> Option<String> {
+        let started = self.runs.started_from.and_then(|window| self.bars.iter().find(|bar| bar.handle == window));
+        match started.or_else(|| self.bars.first()) {
+            Some(bar) => Some(bar.monitor_device_name.clone()),
+            None => self.runs.chip.screen.clone().or_else(active_monitor).map(|monitor| monitor.device_name),
+        }
     }
 
     /// Whether the screen under the overlay at `index` took another scale,
@@ -96,6 +113,7 @@ impl AppState {
         let overlay = self.screen_tool.session.as_ref().and_then(|session| session.overlays.get(index));
         let rescaled = overlay.is_some_and(|overlay| overlay.handle.dpi() != overlay.dpi);
         if rescaled {
+            eprintln!("hexway: a screen took another scale, so the open screen tool session ends");
             self.feed_session(SessionInput::ScreensChanged);
         }
         rescaled

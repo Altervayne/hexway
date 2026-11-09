@@ -9,8 +9,8 @@ use windows::Win32::Graphics::Gdi::{
     DISPLAY_DEVICE_ACTIVE, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP, DISPLAY_DEVICEW, EnumDisplayDevicesW,
 };
 use windows::Win32::UI::Shell::{
-    QUERY_USER_NOTIFICATION_STATE, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
-    SHQueryUserNotificationState,
+    QUERY_USER_NOTIFICATION_STATE, QUNS_ACCEPTS_NOTIFICATIONS, QUNS_APP, QUNS_BUSY, QUNS_NOT_PRESENT,
+    QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
 };
 use windows::core::PCWSTR;
 
@@ -66,6 +66,31 @@ pub fn presenting_now() -> bool {
 pub fn exclusive_fullscreen_now() -> bool {
     // SAFETY: a query with no arguments.
     unsafe { SHQueryUserNotificationState() }.is_ok_and(is_d3d_exclusive)
+}
+
+/// What the shell's notification state says, for the error stream: whether
+/// an app is in exclusive fullscreen, and the state's name. Read only; one
+/// query, for the UI thread, never a hook.
+pub fn exclusive_fullscreen_read() -> (bool, &'static str) {
+    // SAFETY: a query with no arguments.
+    match unsafe { SHQueryUserNotificationState() } {
+        Ok(state) => (is_d3d_exclusive(state), state_name(state)),
+        Err(_) => (false, "unanswered"),
+    }
+}
+
+/// The name of a notification `state`.
+fn state_name(state: QUERY_USER_NOTIFICATION_STATE) -> &'static str {
+    match state {
+        QUNS_NOT_PRESENT => "not present",
+        QUNS_BUSY => "busy",
+        QUNS_RUNNING_D3D_FULL_SCREEN => "d3d fullscreen",
+        QUNS_PRESENTATION_MODE => "presentation mode",
+        QUNS_ACCEPTS_NOTIFICATIONS => "accepts notifications",
+        QUNS_QUIET_TIME => "quiet time",
+        QUNS_APP => "app",
+        _ => "unknown",
+    }
 }
 
 /// Whether `state` is an app in exclusive Direct3D fullscreen. A borderless
