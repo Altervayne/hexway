@@ -19,7 +19,7 @@ use super::timers::START_DEADLINE_TIMER;
 use crate::app::settings_writer::WriterCommand;
 use crate::config::OpenTabs;
 use crate::platform::{
-    Foreground, WindowHandle, foreground, foreground_covers_any_screen, forget_hotkey_chord, is_desktop_window,
+    BandCause, Foreground, WindowHandle, foreground, foreground_covers_any_screen, forget_hotkey_chord, is_desktop_window,
 };
 use crate::render::Presence;
 use crate::ui::StartAction;
@@ -155,6 +155,7 @@ impl AppState {
         if let Some(window) = self.start.opened_from.take() {
             self.mark_start_open_on(window, false);
         }
+        self.check_bar_bands(BandCause::StartClosed);
         self.release_pop_holds();
         self.sync_drag_window();
         self.refresh_window_lists();

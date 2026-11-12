@@ -51,6 +51,10 @@ pub(super) struct WindowState {
     /// Whether a bar sits below other windows for a fullscreen window on its
     /// screen.
     pub(super) stepped_aside: bool,
+    /// Whether the last check of a bar's place found it below an ordinary
+    /// window, so the line about it is said once until it is found in the
+    /// band again.
+    pub(super) band_buried_said: bool,
 }
 
 /// Allocate the per-window state and store its pointer in `GWLP_USERDATA`.
@@ -67,6 +71,7 @@ pub(super) fn attach_window_state(window: HWND, role: WindowRole) {
         fixed_size: false,
         key_capture: false,
         stepped_aside: false,
+        band_buried_said: false,
     });
     let state_pointer = Box::into_raw(state);
     // SAFETY: a valid handle; we store the box pointer the procedure reads back.

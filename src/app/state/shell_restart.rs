@@ -7,6 +7,7 @@
 use super::AppState;
 use super::timers::{SHELL_RENEWAL_RETRY_DELAY, SHELL_RENEWAL_RETRY_TIMER};
 use crate::error::Error;
+use crate::platform::BandCause;
 
 // #################
 // # Shell restart #
@@ -43,10 +44,13 @@ impl AppState {
         renewed
     }
 
-    /// Renew every bar's reservation, scheduling the one retry if any refused.
+    /// Renew every bar's reservation, scheduling the one retry if any refused,
+    /// and bring each bar back into its band in the z-order.
     pub(super) fn renew_after_shell_restart(&mut self) {
         self.rehide_after_shell_restart();
-        if self.renew(&AFTER_RESTART).is_ok() {
+        let renewed = self.renew(&AFTER_RESTART);
+        self.follow_fullscreen(BandCause::ShellRestarted);
+        if renewed.is_ok() {
             return;
         }
         let scheduled = self

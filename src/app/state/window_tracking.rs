@@ -24,7 +24,7 @@ use crate::app::windows::tracking_rules::{
 };
 use crate::config::History;
 use crate::platform::{
-    ForeignWindow, MouseButton, WindowChange, WindowHandle, WindowWatch, enumerate_windows,
+    BandCause, ForeignWindow, MouseButton, WindowChange, WindowHandle, WindowWatch, enumerate_windows,
     is_hexway_window, process_facts, read_window, take_window_changes, window_hidden_bits, window_process,
 };
 use crate::ui::WindowButtonHit;
@@ -110,7 +110,7 @@ impl AppState {
     /// Windows changed: read each marked one again.
     pub(super) fn on_windows_changed(&mut self) {
         // The window in front may have come to, or left, a fullscreen screen.
-        self.follow_fullscreen();
+        self.follow_fullscreen(BandCause::WindowsChanged);
         // Explorer's hidden taskbar may have taken the keyboard (a Win+T or
         // Win+B that stayed Windows'): give it back (WK-6).
         self.give_back_hidden_taskbar_focus();

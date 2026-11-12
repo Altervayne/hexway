@@ -14,6 +14,8 @@ mod appbar_autohide;
 mod appbar_direct;
 mod appbar_landing;
 mod appbar_negotiation;
+mod bar_band;
+mod bar_band_reading;
 mod frame_handles;
 mod fullscreen;
 mod argument_quoter;
@@ -110,7 +112,8 @@ mod worker_wakeup;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
-pub use appbar_autohide::PopOutRefusal;
+pub use appbar_autohide::{PopOutRefusal, say_auto_hide_holders};
+pub use bar_band::{BandCause, check_bar_band};
 pub use fullscreen::{
     exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen,
 };

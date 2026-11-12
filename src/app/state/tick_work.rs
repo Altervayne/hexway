@@ -11,7 +11,7 @@ use super::timers::surface_timers::SurfaceTick;
 use super::timers::tool_timers::ToolTick;
 use super::timers::{START_DEADLINE_TIMER, TimerTick};
 use crate::app::standalone::{ModuleEvent, module_event};
-use crate::platform::SystemEvent;
+use crate::platform::{BandCause, SystemEvent};
 
 impl AppState {
     /// Do what a tick of one of the host's timers asks.
@@ -173,7 +173,7 @@ impl AppState {
             SystemEvent::SettingsActivationChanged => self.on_settings_activation_changed(),
             SystemEvent::SettingsMoved => self.on_settings_moved(),
             SystemEvent::FullscreenChanged => {
-                self.follow_fullscreen();
+                self.follow_fullscreen(BandCause::FullscreenChanged);
                 self.read_presenting();
             }
             SystemEvent::InputLanguageChanged => self.follow_input_language(),

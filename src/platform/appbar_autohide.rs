@@ -24,7 +24,8 @@ use super::appbar_direct::appbar_message;
 use super::appbar_negotiation::{
     RepositionMode, register_appbar, reposition_appbar, unregister_appbar,
 };
-use super::monitor::ScreenRectangle;
+use super::foreign::traced_window;
+use super::monitor::{ScreenRectangle, enumerate_monitors};
 use super::taskbar::windows_taskbar_edges;
 use super::window_state::window_state_mut;
 use crate::config::DockEdge;
@@ -146,10 +147,45 @@ pub(super) fn set_auto_hide(window: HWND, edge: DockEdge, monitor: ScreenRectang
 /// Whether another live window holds the auto-hide slot of `edge` on
 /// `monitor`. A holder that is gone frees the slot.
 fn slot_taken(window: HWND, edge: DockEdge, monitor: ScreenRectangle) -> bool {
+    slot_holder(window, edge, monitor).is_some_and(|holder| holder != window)
+}
+
+/// The live window that holds the auto-hide slot of `edge` on `monitor`, as
+/// the shell answers `window`.
+fn slot_holder(window: HWND, edge: DockEdge, monitor: ScreenRectangle) -> Option<HWND> {
     let mut data = slot_data(window, edge, monitor);
     let holder = HWND(appbar_message(ABM_GETAUTOHIDEBAREX, &mut data) as _);
     // SAFETY: `IsWindow` only checks the handle.
-    !holder.0.is_null() && holder != window && unsafe { IsWindow(Some(holder)) }.as_bool()
+    (!holder.0.is_null() && unsafe { IsWindow(Some(holder)) }.as_bool()).then_some(holder)
+}
+
+/// Say which window holds the auto-hide slot of each edge of each screen
+/// that has a holder. Apps commonly keep a maximized window's last row or
+/// column clear on such an edge.
+pub fn say_auto_hide_holders() {
+    let Ok(monitors) = enumerate_monitors() else {
+        return;
+    };
+    for monitor in monitors {
+        for edge in [DockEdge::Top, DockEdge::Bottom, DockEdge::Left, DockEdge::Right] {
+            if let Some(holder) = slot_holder(HWND::default(), edge, monitor.bounds) {
+                eprintln!("{}", holder_line(&traced_window(holder), edge, monitor.bounds));
+            }
+        }
+    }
+}
+
+/// The line naming the window `named` that holds the slot of `edge` on the
+/// screen at `screen`.
+fn holder_line(named: &str, edge: DockEdge, screen: ScreenRectangle) -> String {
+    let edge = match edge {
+        DockEdge::Top => "top",
+        DockEdge::Bottom => "bottom",
+        DockEdge::Left => "left",
+        DockEdge::Right => "right",
+    };
+    let ScreenRectangle { left, top, right, bottom } = screen;
+    format!("hexway: {named} holds the auto-hide slot on the {edge} edge of the screen at ({left}, {top}, {right}, {bottom})")
 }
 
 fn slot_data(window: HWND, edge: DockEdge, monitor: ScreenRectangle) -> APPBARDATA {
@@ -169,5 +205,29 @@ fn slot_data(window: HWND, edge: DockEdge, monitor: ScreenRectangle) -> APPBARDA
             bottom: monitor.bottom,
         },
         ..Default::default()
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::holder_line;
+    use crate::config::DockEdge;
+    use crate::platform::ScreenRectangle;
+
+    #[test]
+    fn a_slot_holder_is_named_with_its_edge_and_screen() {
+        let main = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let side = ScreenRectangle { left: -2560, top: 0, right: 0, bottom: 1440 };
+        assert_eq!(
+            holder_line("Shell_TrayWnd/explorer.exe", DockEdge::Bottom, main),
+            "hexway: Shell_TrayWnd/explorer.exe holds the auto-hide slot on the bottom edge of the screen at \
+             (0, 0, 1920, 1080)"
+        );
+        assert!(holder_line("A/b.exe", DockEdge::Left, side).ends_with("on the left edge of the screen at (-2560, 0, 0, 1440)"));
+        assert_ne!(holder_line("A/b.exe", DockEdge::Bottom, main), holder_line("A/b.exe", DockEdge::Bottom, side));
     }
 }

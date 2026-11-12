@@ -15,7 +15,7 @@ use super::super::AppState;
 use super::call_view::{CallLedger, give_back_calls};
 use crate::app::windows::badge_rules::windows_to_ask;
 use crate::app::windows::taskbar_marks::{AskedOffMemory, marked_fullscreen};
-use crate::platform::{BadgeSnapshot, set_marked_fullscreen, taskbar_badges_shown};
+use crate::platform::{BadgeSnapshot, BandCause, set_marked_fullscreen, taskbar_badges_shown};
 
 /// What the UI thread keeps of the badges.
 #[derive(Default)]
@@ -125,7 +125,7 @@ impl AppState {
         if fullscreen != self.tray.badges.fullscreen {
             self.tray.badges.fullscreen.clone_from(&fullscreen);
             set_marked_fullscreen(fullscreen);
-            self.follow_fullscreen();
+            self.follow_fullscreen(BandCause::MarkedFullscreen);
         }
     }
 

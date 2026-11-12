@@ -9,7 +9,7 @@
 use super::super::AppState;
 use super::PopOut;
 use crate::config::BarVisibility;
-use crate::platform::{PopOutRefusal, follow_fullscreen};
+use crate::platform::{BandCause, PopOutRefusal, check_bar_band, follow_fullscreen};
 
 impl AppState {
     /// Pop the bar at `index` out, or keep it in, as its screen's settings
@@ -76,24 +76,26 @@ impl AppState {
 
     /// Bring every bar in line with fullscreen windows: a bar whose screen
     /// shows one steps aside, and a popped-out one there neither shows its
-    /// line nor hears its edge.
-    pub(in crate::app::state) fn follow_fullscreen(&mut self) {
-        self.follow_fullscreen_with(false);
+    /// line nor hears its edge. A bar left in the band that is found below
+    /// an ordinary window goes back into it; `cause` names what asked.
+    pub(in crate::app::state) fn follow_fullscreen(&mut self, cause: BandCause) {
+        self.follow_fullscreen_with(false, cause);
     }
 
     /// The same, with a Hexway surface about to take the foreground: no bar
     /// steps aside for it, so the bars are in place before it shows.
     pub(in crate::app::state) fn follow_fullscreen_for_hexway(&mut self) {
-        self.follow_fullscreen_with(true);
+        self.follow_fullscreen_with(true, BandCause::StartOpening);
     }
 
-    fn follow_fullscreen_with(&mut self, hexway_front: bool) {
+    fn follow_fullscreen_with(&mut self, hexway_front: bool, cause: BandCause) {
         // A screen tool's overlay in front holds the bars where they stand.
         if self.screen_tool.holds_bars() {
             return self.keep_overlays_on_top();
         }
         for index in 0..self.bars.len() {
             let aside = follow_fullscreen(self.bars[index].handle, hexway_front);
+            check_bar_band(self.bars[index].handle, cause);
             let Some(pop) = self.bars[index].pop.as_mut() else {
                 continue;
             };
@@ -101,6 +103,17 @@ impl AppState {
                 pop.aside = aside;
                 self.apply_pop_region(index);
             }
+        }
+    }
+
+    /// Check only that every bar left in the band still stands in it, with
+    /// no new decision on stepping aside; `cause` names what asked.
+    pub(in crate::app::state) fn check_bar_bands(&self, cause: BandCause) {
+        if self.screen_tool.holds_bars() {
+            return;
+        }
+        for bar in &self.bars {
+            check_bar_band(bar.handle, cause);
         }
     }
 }
@@ -120,7 +133,7 @@ impl AppState {
             }
         }
         self.screens.pop_refusals = refusals;
-        self.follow_fullscreen();
+        self.follow_fullscreen(BandCause::BarsLaidOut);
         self.follow_pop_out_line();
     }
 

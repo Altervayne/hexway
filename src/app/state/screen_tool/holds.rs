@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use crate::platform::{Foreground, foreground, hold_appbar_reasserts};
+use crate::platform::{BandCause, Foreground, foreground, hold_appbar_reasserts};
 use crate::screen_tools::CloseReason;
 
 impl AppState {
@@ -26,7 +26,7 @@ impl AppState {
             hold_appbar_reasserts(false);
         }
         self.show_hidden_chips();
-        self.follow_fullscreen();
+        self.follow_fullscreen(BandCause::ScreenToolClosed);
         self.release_pop_holds();
     }
 

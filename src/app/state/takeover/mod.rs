@@ -31,8 +31,8 @@ use super::screens::NoticeWindow;
 use crate::app::takeover::{BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, TakeoverPhase, unix_now};
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
-    TaskbarShowWatch, hide_shown_taskbars, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
-    trace_start, windows_taskbar_hidden,
+    TaskbarShowWatch, hide_shown_taskbars, hide_windows_taskbars, say_auto_hide_holders, set_taskbar_state,
+    show_windows_taskbars, taskbar_state, trace_start, windows_taskbar_hidden,
 };
 
 /// What the UI thread keeps of the takeover.
@@ -132,11 +132,15 @@ impl ShellHands for AppState {
         set_taskbar_state(bits);
     }
 
-    /// Traced while a take hides the taskbar, not when the rehide does.
+    /// Traced while a take hides the taskbar, not when the rehide does; a
+    /// take that hid it says who holds each edge's auto-hide slot now.
     fn hide_taskbars(&mut self) -> bool {
         let hidden = hide_windows_taskbars();
         if !self.takeover.phase.holds() {
             trace_start(if hidden { "hidden" } else { "take refused: not hidden" }, String::new);
+            if hidden {
+                say_auto_hide_holders();
+            }
         }
         hidden
     }

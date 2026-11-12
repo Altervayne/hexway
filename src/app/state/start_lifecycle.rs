@@ -12,7 +12,7 @@ use super::start_refit::StartSpot;
 use super::surface_exit::{ReopenPlan, SurfaceId, reopen_plan};
 use crate::config::DockEdge;
 use crate::platform::{
-    PhysicalSize, ScreenRectangle, WindowHandle, double_click_time, exclusive_fullscreen_front, forget_hotkey_chord,
+    BandCause, PhysicalSize, ScreenRectangle, WindowHandle, double_click_time, exclusive_fullscreen_front, forget_hotkey_chord,
 };
 use crate::render::{LogicalPoint, Presence};
 use crate::ui::motion::PANEL;
@@ -69,7 +69,7 @@ impl AppState {
             self.show_bar_for_start(window);
         }
         let Some(StartSpot { frame, seam, flush_edge, opened_from, edge }) = self.start_frame_for(source) else {
-            self.follow_fullscreen();
+            self.follow_fullscreen(BandCause::StartOpening);
             return;
         };
         // Opened again while leaving: it turns back from where it is, live at once.
@@ -131,7 +131,7 @@ impl AppState {
         if let Err(error) = resized {
             self.note_render_failure("Start surface resize failed", &error);
             self.hide_start_now();
-            self.follow_fullscreen();
+            self.follow_fullscreen(BandCause::StartOpening);
             return;
         }
 
@@ -141,7 +141,7 @@ impl AppState {
         instance.handle.take_keyboard_focus();
         if !instance.handle.is_foreground() {
             self.hide_start_now();
-            self.follow_fullscreen();
+            self.follow_fullscreen(BandCause::StartOpening);
             eprintln!("hexway: Windows did not let Start take the foreground, so it stays closed");
             // Start never opens without the keyboard (WK-3): say so where the
             // press that asked for it can be seen.
@@ -176,7 +176,7 @@ impl AppState {
         if let Err(error) = revealed {
             self.note_render_failure("Start draw failed", &error);
             self.hide_start_now();
-            self.follow_fullscreen();
+            self.follow_fullscreen(BandCause::StartOpening);
             return;
         }
         self.start.visible = true;

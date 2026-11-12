@@ -11,6 +11,7 @@
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
+use std::thread::LocalKey;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, RECT};
@@ -24,7 +25,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
+use super::bar_band_reading::has_topmost_style;
 use super::foreign::process_of;
+use super::most_recent_error_code;
 use super::monitor::ScreenRectangle;
 use super::window::WindowHandle;
 use super::window_state::window_state_mut;
@@ -35,6 +38,13 @@ thread_local! {
     static FULLSCREEN_OPEN: Cell<bool> = const { Cell::new(false) };
     /// The windows their apps marked fullscreen, by their bits.
     static MARKED: RefCell<Vec<isize>> = const { RefCell::new(Vec::new()) };
+    /// A bar's move aside failed, and that was said.
+    static STEP_ASIDE_FAILED_SAID: Cell<bool> = const { Cell::new(false) };
+    /// A bar's move back into the band failed, and that was said.
+    static REJOIN_FAILED_SAID: Cell<bool> = const { Cell::new(false) };
+    /// A bar kept `WS_EX_TOPMOST` at the bottom of the z-order, and that was
+    /// said.
+    static TOPMOST_KEPT_SAID: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The windows their apps marked fullscreen are `windows`, by their bits.
@@ -50,31 +60,58 @@ pub(super) fn note_fullscreen(open: bool) {
 /// Put `window` aside while a fullscreen window covers its screen, and back
 /// in the topmost band otherwise. A Hexway surface about to take the
 /// foreground (`hexway_front`) keeps it in the band. Returns whether it is
-/// aside. The z-order changes only when that changed.
+/// aside. The z-order changes only when that changed, and a move that fails
+/// leaves the bar where it was, said once per run for each direction.
 pub fn follow_fullscreen(window: WindowHandle, hexway_front: bool) -> bool {
     let raw = window.hwnd();
     let open = FULLSCREEN_OPEN.with(Cell::get);
     let aside = steps_aside(open, open && foreground_covers_screen_of(raw), marked_in_front_on_screen_of(raw), hexway_front);
-    let changed = window_state_mut(raw).is_some_and(|state| {
-        std::mem::replace(&mut state.stepped_aside, aside) != aside
-    });
-    if changed {
-        let insert_after = if aside { HWND_BOTTOM } else { HWND_TOPMOST };
-        // SAFETY: a valid window owned by this thread; only the z-order changes,
-        // so the position and size passed are ignored.
-        unsafe {
-            let _ = SetWindowPos(
-                raw,
-                Some(insert_after),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            );
-        }
+    let Some(cached) = window_state_mut(raw).map(|state| state.stepped_aside) else {
+        return aside;
+    };
+    if cached == aside {
+        return aside;
     }
-    aside
+    let insert_after = if aside { HWND_BOTTOM } else { HWND_TOPMOST };
+    // SAFETY: a valid window owned by this thread; only the z-order changes,
+    // so the position and size passed are ignored.
+    let moved = unsafe { SetWindowPos(raw, Some(insert_after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+    let moved = moved.map_err(|_| most_recent_error_code());
+    let now = next_aside(cached, aside, moved.is_ok());
+    if let Some(state) = window_state_mut(raw) {
+        state.stepped_aside = now;
+    }
+    match moved {
+        Err(code) => {
+            let said = if aside { &STEP_ASIDE_FAILED_SAID } else { &REJOIN_FAILED_SAID };
+            say_once(said, || move_failed_line(aside, code));
+        }
+        Ok(()) if aside && has_topmost_style(raw) => say_once(&TOPMOST_KEPT_SAID, || {
+            "hexway: a bar kept its top-most style after stepping aside for a fullscreen window".to_owned()
+        }),
+        Ok(()) => {}
+    }
+    now
+}
+
+/// Whether a bar counts as stepped aside after a change from `cached` to
+/// `wanted`: a move that failed keeps the old state, so the next change
+/// tries again.
+fn next_aside(cached: bool, wanted: bool, moved: bool) -> bool {
+    if moved { wanted } else { cached }
+}
+
+/// The line for a bar whose move aside (`aside`) or back failed with `code`.
+fn move_failed_line(aside: bool, code: u32) -> String {
+    let move_name = if aside { "step aside for a fullscreen window" } else { "rejoin the top-most band" };
+    format!("hexway: a bar could not {move_name} (error 0x{code:08X}); the next change tries again")
+}
+
+/// Say the line `line` makes, once per run for the flag `said`.
+fn say_once(said: &'static LocalKey<Cell<bool>>, line: impl FnOnce() -> String) {
+    if !said.with(|said| said.replace(true)) {
+        eprintln!("{}", line());
+    }
 }
 
 /// Whether a bar steps aside: the shell reported a fullscreen window (`open`)
@@ -191,7 +228,7 @@ pub(super) fn covers(frame: ScreenRectangle, screen: ScreenRectangle) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{counts_as_fullscreen, covers, steps_aside};
+    use super::{counts_as_fullscreen, covers, move_failed_line, next_aside, steps_aside};
     use crate::platform::ScreenRectangle;
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
@@ -232,5 +269,22 @@ mod tests {
         assert!(counts_as_fullscreen(None, own, true), "an owner that cannot be read");
         assert!(!counts_as_fullscreen(Some(7316), own, false), "another app short of the screen");
         assert!(!counts_as_fullscreen(Some(own), own, false));
+    }
+
+    #[test]
+    fn a_failed_move_keeps_the_old_state_so_the_next_change_tries_again() {
+        assert!(next_aside(false, true, true), "stepped aside");
+        assert!(!next_aside(true, false, true), "rejoined the band");
+        assert!(!next_aside(false, true, false), "the step aside failed");
+        assert!(next_aside(true, false, false), "the rejoin failed");
+    }
+
+    #[test]
+    fn a_failed_move_is_said_with_its_direction_and_code() {
+        assert_eq!(
+            move_failed_line(false, 5),
+            "hexway: a bar could not rejoin the top-most band (error 0x00000005); the next change tries again"
+        );
+        assert!(move_failed_line(true, 1400).starts_with("hexway: a bar could not step aside for a fullscreen window (error 0x00000578)"));
     }
 }

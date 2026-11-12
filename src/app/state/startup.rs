@@ -34,7 +34,7 @@ use crate::app::standalone::AppRole;
 use crate::app::workers::WorkerSupervisor;
 use crate::config::{History, StoreSource, SystemIdSource};
 use crate::error::Error;
-use crate::platform::{Monitor, ShellChangeRegistration, Window, read_power_status, trace_start};
+use crate::platform::{Monitor, ShellChangeRegistration, Window, read_power_status, say_auto_hide_holders, trace_start};
 use crate::render::{MotionScale, RenderDevice};
 
 impl AppState {
@@ -171,6 +171,7 @@ impl AppState {
         self.sync_hotkeys();
         self.follow_retry();
         self.follow_pop_outs();
+        say_auto_hide_holders();
         self.offer_new_screen_notice();
         self.say_start_net(crate::config::StartNet::Clear);
         self.recover_recordings();

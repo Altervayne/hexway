@@ -118,7 +118,7 @@ fn is_desktop_class(class: &str) -> bool {
 /// Whether `class` is one of Windows' own shell surfaces. Exact and
 /// case-sensitive, as every class compare here is: Windows reports a class
 /// in the spelling it was registered with.
-pub(super) fn is_immersive_class(class: &str) -> bool {
+pub(in crate::platform) fn is_immersive_class(class: &str) -> bool {
     IMMERSIVE_CLASSES.contains(&class)
 }
 
