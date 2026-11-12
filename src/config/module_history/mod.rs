@@ -1,0 +1,120 @@
+//! The modules' history stores: what Hexsnap made (screenshots, recordings,
+//! text read from the screen) in `%LOCALAPPDATA%\Hexsnap\history\`, and what
+//! Hexspan measured in `%LOCALAPPDATA%\Hexspan\history\`. Each store is one
+//! `history.ini` in the house dialect, `[history] schema = 1` then one
+//! `[entry.<id>]` per entry, with the clipboard-only images and any text
+//! kept beside it in `payloads\<id>.png` and `payloads\<id>.txt`. The stores
+//! never roam, are never exported and keep no save point. This module holds
+//! the format: ids, entries, the read, the save under the writer lock and
+//! the caps.
+
+// Submodules.
+mod caps;
+mod entry;
+mod entry_fields;
+mod entry_id;
+mod store_read;
+mod store_save;
+#[cfg(test)]
+mod store_edge_tests;
+#[cfg(test)]
+mod store_tests;
+
+// -- Std Imports --
+use std::path::{Path, PathBuf};
+
+// -- Crate Imports --
+use entry_id::EntryId;
+use crate::config::paths::product_folder;
+use crate::config::{HEXSNAP_FILE, HEXSPAN_FILE};
+
+const HISTORY_FOLDER_NAME: &str = "history";
+const STORE_FILE_NAME: &str = "history.ini";
+const PAYLOAD_FOLDER_NAME: &str = "payloads";
+
+/// The module a store belongs to; each writes only its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HistoryModule {
+    Hexsnap,
+    Hexspan,
+}
+
+/// What a payload holds: a clipboard-only image or kept text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PayloadKind {
+    Image,
+    Text,
+}
+
+impl HistoryModule {
+    /// The most entries its store keeps.
+    pub fn count_cap(self) -> usize {
+        match self {
+            HistoryModule::Hexsnap => 500,
+            HistoryModule::Hexspan => 200,
+        }
+    }
+
+    /// Its store's folder, `%LOCALAPPDATA%\<Module>\history`; `None` when
+    /// `%LOCALAPPDATA%` is unset.
+    pub fn folder(self) -> Option<PathBuf> {
+        let product = match self {
+            HistoryModule::Hexsnap => HEXSNAP_FILE.folder,
+            HistoryModule::Hexspan => HEXSPAN_FILE.folder,
+        };
+        Some(product_folder("LOCALAPPDATA", product)?.join(HISTORY_FOLDER_NAME))
+    }
+
+    /// The comment a new store starts with.
+    pub(super) fn header(self) -> &'static str {
+        match self {
+            HistoryModule::Hexsnap => {
+                "; Hexsnap keeps here the screenshots, recordings and text it made. Deleting it clears the history; \
+                 your files stay."
+            }
+            HistoryModule::Hexspan => "; Hexspan keeps here the measures you copied. Deleting it clears the history.",
+        }
+    }
+}
+
+/// The store file in `folder`.
+pub fn store_path(folder: &Path) -> PathBuf {
+    folder.join(STORE_FILE_NAME)
+}
+
+/// Where the payload of entry `id` in `folder` lives.
+pub fn payload_path(folder: &Path, id: &EntryId, kind: PayloadKind) -> PathBuf {
+    let extension = match kind {
+        PayloadKind::Image => "png",
+        PayloadKind::Text => "txt",
+    };
+    folder.join(PAYLOAD_FOLDER_NAME).join(format!("{id}.{extension}"))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::entry_id::EntryId;
+    use super::{HistoryModule, PayloadKind, payload_path, store_path};
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn each_module_s_store_sits_in_its_own_local_folder() {
+        // Read only: the paths are resolved, never created or written.
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").expect("set"));
+        assert_eq!(HistoryModule::Hexsnap.folder(), Some(local.join("Hexsnap").join("history")));
+        assert_eq!(HistoryModule::Hexspan.folder(), Some(local.join("Hexspan").join("history")));
+        let folder = Path::new(r"C:\scratch\history");
+        assert_eq!(store_path(folder), Path::new(r"C:\scratch\history\history.ini"));
+        let id = EntryId::from_parts(1_794_235_924, 0x1A2C, 1).unwrap();
+        assert_eq!(
+            payload_path(folder, &id, PayloadKind::Image),
+            Path::new(r"C:\scratch\history\payloads\20261109-145204-00001a2c-0001.png")
+        );
+        assert_eq!(payload_path(folder, &id, PayloadKind::Text).extension().unwrap(), "txt");
+        assert_eq!((HistoryModule::Hexsnap.count_cap(), HistoryModule::Hexspan.count_cap()), (500, 200));
+    }
+}

@@ -34,6 +34,8 @@ mod loaders;
 mod lock_lines;
 mod look;
 mod mapping;
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing writes or reads the modules' history yet"))]
+mod module_history;
 mod paths;
 mod record_span;
 mod records;
