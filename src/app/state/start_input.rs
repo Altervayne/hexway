@@ -2,21 +2,16 @@
 //! translated into Start's vocabulary, folded in, and the outcome acted on: a
 //! repaint, the next wake, a run, an edit to commit, a step to walk. After
 //! each one the drag window follows the lifted tile and the icons the view
-//! wants are asked for. Results from the workers arrive here too, and the
-//! clipboard work of Start's, the settings window's and the window list
-//! surface's fields: opening the clipboard can send messages to the program
-//! that owns it, so copying and reading run outside every handler, and what
-//! a paste read comes back through the work-results signal to the surface
-//! that asked, if still open.
+//! wants are asked for. What a paste read, which came back through the
+//! work-results signal (`work_drain`), is handed to the surface that asked,
+//! if still open.
 
 // -- Crate Imports --
 use super::AppState;
 use super::routines::run::UNUSABLE_STEP;
 use super::start_close::StartClose;
 use crate::app::input_words::{start_key_event, start_pointer_event};
-use crate::platform::{
-    KeyEvent, MouseEvent, PathPresence, SystemEvent, WindowHandle, copy_text, paste_text,
-};
+use crate::platform::{KeyEvent, MouseEvent, PathPresence};
 use crate::ui::{RecordOpen, RecordRequest, StartAction, StartOutcome, TileStatus};
 
 /// The surface a paste was read for.
@@ -89,57 +84,8 @@ impl AppState {
         self.request_wanted_icons();
     }
 
-    /// Take everything the workers and the clipboard left for the UI thread.
-    pub(super) fn drain_work_results(&mut self) {
-        // A quit asked while a dialog's own loop ran is asked again once that
-        // loop has ended, and nothing the dialog picked is used; a recording
-        // finishing its file is heard until it is done.
-        if self.runs.quit_asked {
-            return self.exit_after_recordings();
-        }
-        self.drain_launcher_outcomes();
-        self.drain_app_lists();
-        self.drain_icons();
-        self.drain_picked();
-        self.drain_picked_path();
-        self.drain_setup_workers();
-        self.drain_screen_grabs();
-        self.drain_window_facts();
-        self.drain_jump_lists();
-        self.drain_arranger();
-        self.drain_agenda();
-        self.deliver_pasted_text();
-    }
-
-    /// Put `text` on the clipboard, owned by `owner`, outside the handler.
-    pub(super) fn copy_to_clipboard(&self, owner: WindowHandle, text: String) {
-        let scheduled = self.host.handle().run_outside_handler(move || {
-            if let Err(error) = copy_text(owner, &text) {
-                eprintln!("hexway: the text could not be copied: {error}");
-            }
-        });
-        if let Err(error) = scheduled {
-            eprintln!("hexway: the text could not be copied: {error}");
-        }
-    }
-
-    /// Read the clipboard outside the handler for `target`'s field.
-    pub(super) fn paste_from_clipboard(&mut self, owner: WindowHandle, target: PasteTarget) {
-        let slot = std::rc::Rc::clone(&self.pasted_text);
-        let poster = self.host.handle().worker_poster();
-        let scheduled = self.host.handle().run_outside_handler(move || {
-            if let Some(text) = paste_text(owner) {
-                *slot.borrow_mut() = Some((target, text));
-                let _ = poster.post_signal(SystemEvent::WorkResultsReady);
-            }
-        });
-        if let Err(error) = scheduled {
-            eprintln!("hexway: the clipboard could not be read: {error}");
-        }
-    }
-
     /// Hand what a paste read to the surface it was for, if still open.
-    fn deliver_pasted_text(&mut self) {
+    pub(super) fn deliver_pasted_text(&mut self) {
         let pasted = self.pasted_text.borrow_mut().take();
         match pasted {
             Some((PasteTarget::Start, text)) if self.start.visible && !self.start.closing => {

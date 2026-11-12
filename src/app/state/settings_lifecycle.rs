@@ -122,11 +122,6 @@ impl AppState {
         self.draw_pane(pane);
     }
 
-    /// Draw the settings window now.
-    pub(super) fn draw_settings_now(&mut self) {
-        self.draw_pane(Pane::Settings);
-    }
-
     /// Draw `pane` now, then hand the caption's places to the hit test, laid
     /// out by that frame.
     pub(super) fn draw_pane(&mut self, pane: Pane) {

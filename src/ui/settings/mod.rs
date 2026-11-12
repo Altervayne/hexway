@@ -112,10 +112,11 @@ mod trial_line;
 #[cfg(test)]
 mod test_model;
 mod values;
+mod view_new;
 mod view_state;
 
 // -- Std Imports --
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 // -- Crate Imports --
 use crate::config::BarStyle;
@@ -124,7 +125,7 @@ use crate::render::{LogicalPoint, LogicalRect, LogicalSize, MotionScale};
 use crate::ui::controls::{FieldShown, TextEdit, TextPointer};
 use crate::ui::copy::Phrase;
 use crate::ui::start::Arming;
-use {band_list::BandEditing, capture::Capture, fields::FieldEdit, history::{History, Step}};
+use {band_list::BandEditing, capture::Capture, fields::FieldEdit, history::History};
 use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, target::Target};
 
 pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft, converter_mode::ConverterAction};
@@ -216,85 +217,4 @@ pub struct SettingsView {
     history_state: Option<crate::ui::hexpick::HistoryState>,
     /// What the converter window holds, when this view is one.
     converter: Option<crate::ui::converter::ConverterState>,
-}
-
-impl SettingsView {
-    /// The window's state over `model`, on Appearance, the focus on the rail.
-    pub fn new(model: SettingsModel, style: BarStyle, catalog: &'static Catalog) -> SettingsView {
-        SettingsView {
-            catalog,
-            style,
-            size: SETTINGS_SIZE,
-            model,
-            page: Page::Appearance,
-            history: History::new(Step::page(Page::Appearance, Some(Target::Nav(Page::Appearance)))),
-            fresh: true,
-            rail_scroll: 0.0,
-            rail_limit: 0.0,
-            rail_reveal: true,
-            pointer_at: None,
-            selected: None,
-            scroll: 0.0,
-            layout: ContentLayout::default(),
-            hits: Vec::new(),
-            listed_apps: None,
-            hover: None,
-            pressed: None,
-            focus: Some(Target::Nav(Page::Appearance)),
-            active: true,
-            maximized: false,
-            search: TextEdit::default(),
-            search_hits: Vec::new(),
-            field: None,
-            capture: None,
-            confirm: None,
-            sheet: None,
-            note: None,
-            swap: None,
-            status: None,
-            band: BandEditing::default(),
-            colours: colours::ColoursState::default(),
-            pending_row: None,
-            anchor: None,
-            last_captured: None,
-            focus_visible: false,
-            caret: None,
-            caret_generation: 0,
-            caret_blink: None,
-            motion_scale: MotionScale::Full,
-            text_pointer: TextPointer::default(),
-            text_menu: None,
-            text_menu_hits: Vec::new(),
-            history_state: None,
-            converter: None,
-        }
-    }
-
-    /// Take a fresh model. A field whose row `config.ini` now locks loses
-    /// what was typed in it, and says so.
-    pub fn set_model(&mut self, mut model: SettingsModel) {
-        model.editor.keep_view(std::mem::take(&mut self.model.editor.view));
-        model.shortcuts.keep_view(std::mem::take(&mut self.model.shortcuts.view));
-        // The countdown's field stays open while it holds the focus, whatever
-        // the application tells of Hexsnap's file meanwhile.
-        let editing_countdown = self.field.as_ref().is_some_and(|field| field.row == Some(rows::RowId::Countdown));
-        model.screen_tools.snap.countdown_field = editing_countdown || self.model.screen_tools.snap.countdown_field;
-        self.model = model;
-        if let Some(state) = self.history_state.as_mut() {
-            state.follow(&self.model.screen_tools);
-        }
-        self.follow_screens();
-        self.follow_record();
-        let locked = self
-            .field
-            .as_ref()
-            .and_then(|field| field.row)
-            .and_then(rows::spec_of)
-            .and_then(|spec| spec.key)
-            .is_some_and(|key| self.model.settings.is_locked(key));
-        if locked {
-            self.field = None;
-            self.announce(Phrase::new(copy::NOW_SET_BY_CONFIG), None, Instant::now());
-        }
-    }
 }

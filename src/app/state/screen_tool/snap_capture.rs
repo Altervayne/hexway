@@ -14,7 +14,7 @@ use super::snap_cut::thumbnail_size;
 use super::snap_lines::{CaptureOutcome, capture_face};
 use super::snap_output::{SaveTo, SnapOutput, SnapRequest, SnapResult, SnapWork, stem_now};
 use super::snap_save::SaveFailure;
-use crate::platform::{CopyFailure, ImagePixels, ScreenRectangle, SystemEvent, copy_image, process_facts, window_process};
+use crate::platform::{CopyFailure, ImagePixels, ScreenRectangle, process_facts, window_process};
 use crate::render::DpiScale;
 use crate::screen_tools::{FileKind, HitWindow, SnapKind, SnapMode, VirtualRect, uncapturable_in};
 use crate::ui::copy::SNAP_NOT_TAKEN;
@@ -40,7 +40,7 @@ pub(super) fn after_encoding(saving: bool) -> Vec<CaptureStep> {
 pub(super) struct PendingCapture {
     pub(super) serial: u64,
     /// The image, until it goes on the clipboard.
-    image: Option<ImagePixels>,
+    pub(super) image: Option<ImagePixels>,
     png: Option<Vec<u8>>,
     thumbnail: Option<ImagePixels>,
     /// What is known so far; `copied` waits for the clipboard.
@@ -157,23 +157,6 @@ impl AppState {
         }
     }
 
-    /// Hand `request` to the snap output worker, started on first use.
-    /// Returns whether it took it.
-    pub(super) fn ask_snap_output(&mut self, request: SnapRequest) -> bool {
-        if self.screen_tool.snap_output.is_none() {
-            match SnapOutput::spawn(self.host.handle().worker_poster()) {
-                Ok(worker) => self.screen_tool.snap_output = Some(worker),
-                Err(error) => eprintln!("hexway: {error}"),
-            }
-        }
-        let taken = self.screen_tool.snap_output.as_ref().is_some_and(|worker| worker.request(request));
-        if !taken {
-            eprintln!("hexway: the snap output worker stopped, so the capture is not copied or saved");
-            self.screen_tool.snap_output = None;
-        }
-        taken
-    }
-
     /// Take the worker's answers and the clipboard's: a capture whose PNG is
     /// back goes on the clipboard and is saved, and one whose clipboard and
     /// save have answered shows its chip; text read goes to Text mode.
@@ -247,29 +230,6 @@ impl AppState {
         if !self.ask_snap_output(SnapRequest { serial, work: SnapWork::Save { png, save_to, stem } }) {
             let pending = self.screen_tool.snap_pending.as_mut();
             pending.into_iter().for_each(|pending| (pending.outcome.saved, pending.saving) = (Some(Err(SaveFailure::NoFolder)), false));
-        }
-    }
-
-    /// Put the pending capture's image and `png` on the clipboard, outside
-    /// every handler; the answer comes back by the work signal.
-    fn copy_capture(&mut self, png: Vec<u8>) {
-        let Some((serial, image)) = self.screen_tool.snap_pending.as_mut().and_then(|pending| Some((pending.serial, pending.image.take()?))) else {
-            return;
-        };
-        let owner = self.host.handle();
-        let poster = owner.worker_poster();
-        let slot = std::rc::Rc::clone(&self.screen_tool.snap_copied);
-        let scheduled = owner.run_outside_handler(move || {
-            let copied = copy_image(owner, &image, &png);
-            if let Err(failure) = &copied {
-                eprintln!("hexway: the capture was not copied: {failure}");
-            }
-            slot.set(Some((serial, copied)));
-            let _ = poster.post_signal(SystemEvent::WorkResultsReady);
-        });
-        if let Err(error) = scheduled {
-            eprintln!("hexway: the capture could not be copied: {error}");
-            self.screen_tool.snap_copied.set(Some((serial, Err(CopyFailure::Failed(0)))));
         }
     }
 

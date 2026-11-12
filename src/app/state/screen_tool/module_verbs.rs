@@ -88,7 +88,7 @@ impl AppState {
             refreezing: tool.refreezing.is_some(),
             chip_shown: self.runs.chip.shown,
             chip_leaving: self.exits.is_leaving(SurfaceId::RunChip),
-            windows: [panes.history_window.is_some(), panes.instance.is_some(), panes.record.is_some()],
+            windows: [panes.colour_window.is_some(), panes.instance.is_some(), panes.record.is_some()],
             snap_pending: tool.snap_pending.is_some(),
             snap_delay: tool.snap_delay.is_some(),
             snap_chip: tool.snap_chip.showing(),

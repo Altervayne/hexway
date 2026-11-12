@@ -10,6 +10,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::settings_window::Pane;
 use super::surface_exit::{ClosePlan, CloseStep, close_steps};
 use crate::platform::{CloseSource, WindowHandle};
 
@@ -96,8 +97,8 @@ impl AppState {
         if window == self.status_flyout.handle {
             return Surface::Status;
         }
-        let editors = [&self.settings_app.record, &self.settings_app.history_window, &self.settings_app.converter_window];
-        if editors.into_iter().flatten().any(|instance| instance.handle == window) {
+        let editors = Pane::ALL.into_iter().filter(|pane| *pane != Pane::Settings);
+        if editors.filter_map(|pane| self.settings_app.pane(pane)).any(|instance| instance.handle == window) {
             return Surface::Record;
         }
         surface_named(

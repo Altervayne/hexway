@@ -16,7 +16,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_entry::own_pane;
+use super::own_window_keys::own_pane;
 use crate::app::windows::click_net::{held_by_fallback, plain_click};
 use crate::app::windows::click_trace::{ClickExit, exit_line};
 use crate::app::windows::clicks::{

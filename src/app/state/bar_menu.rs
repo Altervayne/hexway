@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_entry::own_pane;
+use super::own_window_keys::own_pane;
 use super::settings_lifecycle::SettingsOpening;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::platform::{LaunchRequest, WindowHandle};
@@ -129,7 +129,7 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::{BAR_MENU_HIT, own_key};
-    use crate::app::state::own_window_entry::{RECORD_SLOT_KEY, SETTINGS_SLOT_KEY};
+    use crate::app::state::own_window_keys::{RECORD_SLOT_KEY, SETTINGS_SLOT_KEY};
     use crate::ui::WindowButtonHit;
 
     #[test]

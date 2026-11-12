@@ -9,7 +9,8 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_entry::own_pane;
+use super::own_window_keys::own_pane;
+use super::settings_window::Pane;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::app::windows::request_follow::is_closable;
@@ -27,13 +28,7 @@ impl AppState {
     /// The window the focus returns to: Hexway's settings or editor window
     /// when one is in front, else the one active at the press.
     pub(super) fn return_window(&self, active: Option<isize>) -> Option<ForeignWindow> {
-        let windows = [
-            &self.settings_app.instance,
-            &self.settings_app.record,
-            &self.settings_app.history_window,
-            &self.settings_app.converter_window,
-        ];
-        let mut handles = windows.into_iter().flatten().map(|instance| instance.handle);
+        let mut handles = Pane::ALL.into_iter().filter_map(|pane| self.settings_app.pane(pane)).map(|instance| instance.handle);
         let own = handles.find(|handle| handle.is_foreground()).and_then(|handle| handle.as_foreign());
         own.or_else(|| active.and_then(|bits| self.windows.model.entry(bits)).map(|entry| entry.window()))
     }

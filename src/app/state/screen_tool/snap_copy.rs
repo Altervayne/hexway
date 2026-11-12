@@ -1,0 +1,51 @@
+//! A capture's way out of the UI thread: the pending capture's image and PNG
+//! go on the clipboard outside every handler, and the snap output worker,
+//! started on first use, takes the encoding, the save and the other work
+//! asked of it.
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::snap_output::{SnapOutput, SnapRequest};
+use crate::platform::{CopyFailure, SystemEvent, copy_image};
+
+impl AppState {
+    /// Hand `request` to the snap output worker, started on first use.
+    /// Returns whether it took it.
+    pub(super) fn ask_snap_output(&mut self, request: SnapRequest) -> bool {
+        if self.screen_tool.snap_output.is_none() {
+            match SnapOutput::spawn(self.host.handle().worker_poster()) {
+                Ok(worker) => self.screen_tool.snap_output = Some(worker),
+                Err(error) => eprintln!("hexway: {error}"),
+            }
+        }
+        let taken = self.screen_tool.snap_output.as_ref().is_some_and(|worker| worker.request(request));
+        if !taken {
+            eprintln!("hexway: the snap output worker stopped, so the capture is not copied or saved");
+            self.screen_tool.snap_output = None;
+        }
+        taken
+    }
+
+    /// Put the pending capture's image and `png` on the clipboard, outside
+    /// every handler; the answer comes back by the work signal.
+    pub(super) fn copy_capture(&mut self, png: Vec<u8>) {
+        let Some((serial, image)) = self.screen_tool.snap_pending.as_mut().and_then(|pending| Some((pending.serial, pending.image.take()?))) else {
+            return;
+        };
+        let owner = self.host.handle();
+        let poster = owner.worker_poster();
+        let slot = std::rc::Rc::clone(&self.screen_tool.snap_copied);
+        let scheduled = owner.run_outside_handler(move || {
+            let copied = copy_image(owner, &image, &png);
+            if let Err(failure) = &copied {
+                eprintln!("hexway: the capture was not copied: {failure}");
+            }
+            slot.set(Some((serial, copied)));
+            let _ = poster.post_signal(SystemEvent::WorkResultsReady);
+        });
+        if let Err(error) = scheduled {
+            eprintln!("hexway: the capture could not be copied: {error}");
+            self.screen_tool.snap_copied.set(Some((serial, Err(CopyFailure::Failed(0)))));
+        }
+    }
+}

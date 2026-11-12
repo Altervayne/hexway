@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_entry::own_pane;
+use super::own_window_keys::own_pane;
 use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
 use crate::app::windows::request_follow::ArrangeAct;

@@ -31,8 +31,8 @@ const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs
 /// said, so it is said once.
 #[derive(Debug, Default)]
 pub(super) struct HotkeyRetry {
-    tries: usize,
-    quiet: bool,
+    pub(super) tries: usize,
+    pub(super) quiet: bool,
     pub(super) said: Option<String>,
 }
 
@@ -70,21 +70,6 @@ pub(super) fn releases(
 }
 
 impl AppState {
-    /// This Hexway is the one that stays: register its hotkeys, trying again
-    /// what fails.
-    pub fn after_started(&mut self) {
-        self.hotkey_retry.tries = 0;
-        self.hotkey_retry.quiet = true;
-        self.sync_hotkeys();
-        self.follow_retry();
-        self.follow_pop_outs();
-        self.offer_new_screen_notice();
-        self.say_start_net(crate::config::StartNet::Clear);
-        self.recover_recordings();
-        self.look_at_sound();
-        super::setup::open_setup_and_takeover(self);
-    }
-
     /// A startup retry is due.
     pub(super) fn on_hotkey_retry(&mut self) {
         self.host.handle().stop_timer(HOTKEY_RETRY_TIMER);
@@ -94,7 +79,7 @@ impl AppState {
     }
 
     /// Schedule the next try, or say what is still missing after the last.
-    fn follow_retry(&mut self) {
+    pub(super) fn follow_retry(&mut self) {
         match retry_step(self.hotkey_retry.tries, self.hotkeys_missing()) {
             RetryStep::Again(delay) => {
                 let _ = self

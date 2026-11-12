@@ -12,13 +12,8 @@ use super::active_tool::{ActiveTool, ToolKind};
 use super::closing::hurries_close;
 use super::key_actions::{KeyAction, key_action};
 use super::snap_input::wheel_steps_in;
-use crate::platform::{
-    Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, WindowHandle, cursor_position, modifiers_held,
-    mouse_button_held, set_cursor_position, space_held,
-};
-use crate::screen_tools::{
-    Desk, Held, Intent, Modifiers, PickAction, Phase, Pixel, SessionInput, SnapAction, SpanAction, VirtualPoint,
-};
+use crate::platform::{KeyEvent, MouseButton, MouseEvent, WindowHandle, modifiers_held, mouse_button_held, space_held};
+use crate::screen_tools::{Desk, Held, Intent, Modifiers, PickAction, Phase, Pixel, SessionInput, SnapAction, SpanAction, VirtualPoint};
 use crate::ui::{BarControl, SpanControl, pick_control, span_control};
 
 /// What a mouse event on an overlay comes to, once the bar had its say.
@@ -245,56 +240,6 @@ impl AppState {
         if session.loupe.shown() && session.loupe.step(larger) {
             let on = self.loupe_overlay();
             self.invalidate_overlays_at(&[on]);
-        }
-    }
-
-    /// Enter or Ctrl+C: copy what is held, and close.
-    fn copy_held_measurement(&mut self) {
-        let text = match self.screen_tool.session.as_ref().map(|session| &session.tool) {
-            Some(ActiveTool::Span(tool)) => tool.copied_text(),
-            _ => None,
-        };
-        if let Some(text) = text {
-            self.copy_measurement(text, true);
-        }
-    }
-
-    /// Put `text` on the clipboard; when `close`, the session ends and the
-    /// run chip then says what was copied.
-    fn copy_measurement(&mut self, text: String, close: bool) {
-        self.copy_to_clipboard(self.host.handle(), text.clone());
-        if !close {
-            return self.invalidate_overlays();
-        }
-        if let Some(session) = self.screen_tool.session.as_mut() {
-            session.copied = Some(text);
-        }
-        self.feed_session(SessionInput::Finished);
-    }
-
-    /// An arrow moves the pointer one pixel, ten with Shift, on the screen
-    /// it is on; the move it makes is heard as any other.
-    pub(super) fn nudge_pointer(&mut self, key: Key, modifiers: KeyModifiers) {
-        let step = if modifiers.shift { 10 } else { 1 };
-        let (across, down) = match key {
-            Key::ArrowLeft => (-step, 0),
-            Key::ArrowRight => (step, 0),
-            Key::ArrowUp => (0, -step),
-            Key::ArrowDown => (0, step),
-            _ => return,
-        };
-        let (Some(at), Some(session)) = (cursor_position(), self.screen_tool.session.as_ref()) else {
-            return;
-        };
-        let point = VirtualPoint { x: at.x, y: at.y };
-        let mut screens = session.overlays.iter().map(|overlay| overlay.screen());
-        let Some(screen) = screens.find(|screen| screen.contains(point)) else {
-            return;
-        };
-        let x = (at.x + across).clamp(screen.left, screen.right - 1);
-        let y = (at.y + down).clamp(screen.top, screen.bottom - 1);
-        if !set_cursor_position(PhysicalPoint { x, y }) {
-            eprintln!("hexway: Windows did not let the pointer move");
         }
     }
 }

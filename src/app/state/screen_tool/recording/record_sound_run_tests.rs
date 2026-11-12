@@ -13,7 +13,7 @@ use super::RecordingControls;
 use super::record_run::RecordingEngine;
 use super::record_sound::{SoundFeed, SoundRun};
 use crate::platform::{FrameNews, RecordingFailure};
-use crate::screen_tools::{RecordTimeline, SoundPacket, Track};
+use crate::screen_tools::{RecordTimeline, SoundPacket, Track, clock_units};
 
 /// The clock's 10 ms in 100-nanosecond units, and its frames.
 const TEN_MS: i64 = 100_000;
@@ -124,4 +124,131 @@ fn sound_that_comes_after_the_last_tick_is_written_when_the_track_closes() {
     let _ = sound.close(&mut engine);
     assert!(engine.left.len() >= 47_000, "about a second of video: {}", engine.left.len());
     assert!(engine.left.iter().all(|sample| *sample == 7), "no silence where the late sound belongs");
+}
+
+/// Frames in a second, and the span the start of the sound is read over.
+const SECOND_FRAMES: usize = 48_000;
+const SPAN_END: usize = 3 * SECOND_FRAMES;
+/// The ramp's period; its values run 1 to this.
+const RAMP: i64 = 16_384;
+
+/// The ramp heard at frame `index`: never 0, so a 0 in the file is silence
+/// the fill laid.
+fn ramp(index: i64) -> i16 {
+    1 + index.rem_euclid(RAMP) as i16
+}
+
+/// 10 ms of the ramp heard from `at`, left and right alike.
+fn ramp_packet(at: i64) -> SoundPacket {
+    let first = at * 48_000 / 10_000_000;
+    let samples = (0..TEN_MS_FRAMES as i64).flat_map(|offset| [ramp(first + offset); 2]).collect();
+    SoundPacket { at, samples }
+}
+
+/// Run the start of a recording: three ticks without a frame, then a frame
+/// each tick for `ticks` ticks, `age(n)` old for the n-th (None: unknown),
+/// the ramp arriving one packet at a time, each 10 ms after it ended.
+/// Returns the file's left samples and the clock time of its first frame.
+fn run_start(age: impl Fn(u32) -> Option<i64>, ticks: u32) -> (Vec<i16>, i64) {
+    let (sender, system) = feed();
+    let mut sound = SoundRun::new(vec![(Track::SystemSound, system)]);
+    let mut engine = SoundOnly::default();
+    let (mut timeline, controls) = (RecordTimeline::new(), RecordingControls::default());
+    let mut sent = 0;
+    for tick in 0..ticks + 3 {
+        let now = timeline.next_due();
+        while (sent + 2) * TEN_MS <= clock_units(now) {
+            sender.send(ramp_packet(sent * TEN_MS)).expect("the feed is open");
+            sent += 1;
+        }
+        if let Some(sample) = timeline.on_tick(now, tick >= 3) {
+            sound.recorded(&timeline);
+            let origin = timeline.origin().expect("started");
+            if let Some(age) = age(tick - 3) {
+                sound.frame_shown(origin + sample.time, now, age);
+            }
+        }
+        sound.write(&mut engine, now, &controls).expect("written");
+    }
+    let _ = sound.close(&mut engine);
+    (engine.left, timeline.origin().expect("started"))
+}
+
+/// What the file holds over `[from, to)` that a clean ramp would not.
+#[derive(Default)]
+struct Edits {
+    /// Runs of zero frames: where each starts, and its length.
+    silent: Vec<(usize, usize)>,
+    repeated: Vec<usize>,
+    dropped: Vec<usize>,
+    cut: Vec<(usize, i64)>,
+}
+
+impl Edits {
+    fn read(left: &[i16], from: usize, to: usize) -> Edits {
+        let mut edits = Edits::default();
+        for index in from..to {
+            let (before, here) = (i64::from(left[index - 1]), i64::from(left[index]));
+            if here == 0 {
+                match edits.silent.last_mut() {
+                    Some((start, length)) if before == 0 && *start + *length == index => *length += 1,
+                    _ => edits.silent.push((index, 1)),
+                }
+            }
+            if before == 0 || here == 0 {
+                continue;
+            }
+            match (here - before).rem_euclid(RAMP) {
+                1 => {}
+                0 => edits.repeated.push(index),
+                2 => edits.dropped.push(index),
+                step => edits.cut.push((index, step)),
+            }
+        }
+        edits
+    }
+
+    fn is_clean(&self) -> bool {
+        self.silent.is_empty() && self.repeated.is_empty() && self.dropped.is_empty() && self.cut.is_empty()
+    }
+
+    fn report(&self) -> String {
+        let first = |frames: &[usize]| frames.iter().take(6).map(|frame| frame * 1000 / SECOND_FRAMES).collect::<Vec<_>>();
+        format!(
+            "silent {} runs (frame, length {:?}), repeated {} (ms {:?}), dropped {} (ms {:?}), cut {} (frame, step {:?})",
+            self.silent.len(),
+            self.silent.iter().take(6).collect::<Vec<_>>(),
+            self.repeated.len(),
+            first(&self.repeated),
+            self.dropped.len(),
+            first(&self.dropped),
+            self.cut.len(),
+            self.cut.iter().take(6).collect::<Vec<_>>()
+        )
+    }
+}
+
+#[test]
+#[ignore = "red until fix-recording-start-pops P1b"]
+fn the_start_of_the_sound_holds_no_silence_cut_or_repeated_frame_while_the_frame_lag_settles() {
+    const LATER: i64 = 200_000;
+    let stale = |frame: u32| Some(if frame == 0 { 1_000_000 } else { LATER });
+    let rising = |frame: u32| Some(if frame == 0 { 0 } else { 400_000 });
+    let mut faults = Vec::new();
+    for (name, ages, lag) in [("stale first frame", &stale as &dyn Fn(u32) -> Option<i64>, LATER), ("rising lag", &rising, 400_000)] {
+        let (left, origin) = run_start(ages, 92);
+        assert!(left.len() > SPAN_END, "{name}: about 3 s of video: {}", left.len());
+        let edits = Edits::read(&left, TEN_MS_FRAMES, SPAN_END);
+        if !edits.is_clean() {
+            faults.push(format!("{name}: {}", edits.report()));
+        }
+        // The sound heard at the origin less the lag, 10 ms into the file.
+        let heard = (origin - lag) * 48_000 / 10_000_000 + TEN_MS_FRAMES as i64;
+        let (found, wanted) = (i64::from(left[TEN_MS_FRAMES]), i64::from(ramp(heard)));
+        let off = (found - wanted).rem_euclid(RAMP).min((wanted - found).rem_euclid(RAMP));
+        if off > 1 {
+            faults.push(format!("{name}: lip sync off by {off} frames"));
+        }
+    }
+    assert!(faults.is_empty(), "{faults:#?}");
 }

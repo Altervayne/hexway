@@ -1,0 +1,140 @@
+//! The keys of Hexway's own windows' buttons and what a click on one does:
+//! each window has a key of its own, apart from every app's; a press reads
+//! whether its window is in front, and the click that follows minimizes it
+//! when it was, brings it forward otherwise, and does nothing as the second
+//! click of a double-click. The buttons come first on a bar.
+
+// -- Crate Imports --
+use super::settings_window::Pane;
+use crate::app::windows::clicks::{
+    ButtonState, ClickAct, ClickButton, ClickInput, PressActive, decide_click,
+};
+use crate::ui::WindowSlot;
+
+/// The settings window's button and the editor window's, apart from every
+/// app's.
+pub(super) const SETTINGS_SLOT_KEY: u64 = 0x4845_5857_4159_5345;
+pub(super) const RECORD_SLOT_KEY: u64 = 0x4845_5857_4159_4544;
+pub(super) const HISTORY_SLOT_KEY: u64 = 0x4845_5857_4159_4849;
+pub(super) const CONVERTER_SLOT_KEY: u64 = 0x4845_5857_4159_434F;
+
+/// The button key of `pane`'s window.
+pub(super) fn pane_slot_key(pane: Pane) -> u64 {
+    match pane {
+        Pane::Settings => SETTINGS_SLOT_KEY,
+        Pane::Record => RECORD_SLOT_KEY,
+        Pane::ColourHistory => HISTORY_SLOT_KEY,
+        Pane::Converter => CONVERTER_SLOT_KEY,
+    }
+}
+
+/// The window whose button has `key`, when it is one of Hexway's own.
+pub(super) fn own_pane(key: u64) -> Option<Pane> {
+    Pane::ALL.into_iter().find(|pane| pane_slot_key(*pane) == key)
+}
+
+/// What a press on an own window's button with `key` sees: the window in
+/// front or not.
+pub(super) fn own_press(key: u64, in_front: bool) -> PressActive {
+    let window = in_front.then_some(key as isize);
+    PressActive::sample(false, window, window)
+}
+
+/// What a plain click on an own window's button with `key` does, from what
+/// its press saw and whether a click on it just acted.
+pub(super) fn own_click(key: u64, press: PressActive, just_acted: bool) -> ClickAct {
+    let windows = [key as isize];
+    let button = ButtonState {
+        windows: &windows,
+        just_launched: false,
+        just_activated: just_acted,
+        picker_open: false,
+    };
+    let input = ClickInput {
+        button: ClickButton::Primary,
+        control: false,
+        shift: false,
+    };
+    decide_click(button, press, input).act
+}
+
+/// A bar's buttons with Hexway's own windows' first: the overflow takes
+/// buttons from the end, so the way back to them stays on the bar.
+pub(super) fn own_first(
+    own: impl Iterator<Item = WindowSlot>,
+    others: impl Iterator<Item = WindowSlot>,
+) -> Vec<WindowSlot> {
+    own.chain(others).collect()
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        CONVERTER_SLOT_KEY, HISTORY_SLOT_KEY, RECORD_SLOT_KEY, SETTINGS_SLOT_KEY, own_click, own_first, own_pane, own_press,
+        pane_slot_key,
+    };
+    use crate::app::state::settings_window::Pane;
+    use crate::app::windows::clicks::ClickAct;
+    use crate::ui::WindowSlot;
+
+    fn slot(key: u64) -> WindowSlot {
+        WindowSlot {
+            key,
+            icon: None,
+            initial: 'A',
+            label: String::new(),
+            windows: 1,
+            active: false,
+            attention: false,
+            watched: false,
+            hung: false,
+            starting: false,
+            children: Vec::new(),
+            hive: None,
+            hive_tab: None,
+            own: own_pane(key).is_some(),
+            face: None,
+            badge: Default::default(),
+        }
+    }
+
+    #[test]
+    fn the_own_buttons_come_first_so_the_overflow_never_takes_them() {
+        let others = (1..=20).map(slot);
+        let own = [slot(SETTINGS_SLOT_KEY), slot(RECORD_SLOT_KEY)];
+        let listed = own_first(own.into_iter(), others);
+        assert_eq!((listed[0].key, listed[1].key), (SETTINGS_SLOT_KEY, RECORD_SLOT_KEY));
+        assert_eq!(listed.len(), 22);
+        let without = own_first(std::iter::empty(), (1..=3).map(slot));
+        assert_eq!(
+            without.iter().map(|slot| slot.key).collect::<Vec<_>>(),
+            [1, 2, 3]
+        );
+    }
+
+    #[test]
+    fn each_own_button_minimizes_its_window_in_front_brings_it_forward_behind_and_ignores_a_second_click() {
+        for key in [SETTINGS_SLOT_KEY, RECORD_SLOT_KEY, HISTORY_SLOT_KEY, CONVERTER_SLOT_KEY] {
+            let window = key as isize;
+            assert_eq!(own_click(key, own_press(key, true), false), ClickAct::Minimize(window));
+            assert_eq!(own_click(key, own_press(key, false), false), ClickAct::Activate(window));
+            assert_eq!(own_click(key, own_press(key, false), true), ClickAct::Nothing);
+            assert_eq!(own_click(key, own_press(key, true), true), ClickAct::Nothing);
+        }
+        assert_eq!(own_pane(RECORD_SLOT_KEY), Some(Pane::Record));
+        assert_eq!(own_pane(HISTORY_SLOT_KEY), Some(Pane::ColourHistory));
+        assert_eq!(own_pane(CONVERTER_SLOT_KEY), Some(Pane::Converter));
+        assert_eq!(own_pane(7), None);
+    }
+
+    #[test]
+    fn every_pane_has_its_own_key_and_the_key_leads_back_to_it() {
+        for pane in Pane::ALL {
+            assert_eq!(own_pane(pane_slot_key(pane)), Some(pane));
+        }
+    }
+}

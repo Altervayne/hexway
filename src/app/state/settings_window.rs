@@ -33,13 +33,13 @@ pub(super) enum Pane {
     #[default]
     Settings,
     Record,
-    History,
+    ColourHistory,
     Converter,
 }
 
 impl Pane {
     /// Every window, whether it is open or not.
-    pub(super) const ALL: [Pane; 4] = [Pane::Settings, Pane::Record, Pane::History, Pane::Converter];
+    pub(super) const ALL: [Pane; 4] = [Pane::Settings, Pane::Record, Pane::ColourHistory, Pane::Converter];
 }
 
 /// The settings app's part of the application state.
@@ -49,7 +49,7 @@ pub(super) struct SettingsApp {
     /// being handled: the one a change's line and its Undo go to.
     pub(super) record: Option<SettingsInstance>,
     /// Hexpick's colour history window, while it is open.
-    pub(super) history_window: Option<SettingsInstance>,
+    pub(super) colour_window: Option<SettingsInstance>,
     /// The converter window, while it is open, and what the converter
     /// remembers for the session once it closes.
     pub(super) converter_window: Option<SettingsInstance>,
@@ -89,7 +89,7 @@ impl Default for SettingsApp {
         SettingsApp {
             instance: None,
             record: None,
-            history_window: None,
+            colour_window: None,
             converter_window: None,
             converter_memory: Default::default(),
             converter_tip: Default::default(),
@@ -116,7 +116,7 @@ impl SettingsApp {
         match pane {
             Pane::Settings => self.instance.as_mut(),
             Pane::Record => self.record.as_mut(),
-            Pane::History => self.history_window.as_mut(),
+            Pane::ColourHistory => self.colour_window.as_mut(),
             Pane::Converter => self.converter_window.as_mut(),
         }
     }
@@ -125,7 +125,7 @@ impl SettingsApp {
         match pane {
             Pane::Settings => self.instance.as_ref(),
             Pane::Record => self.record.as_ref(),
-            Pane::History => self.history_window.as_ref(),
+            Pane::ColourHistory => self.colour_window.as_ref(),
             Pane::Converter => self.converter_window.as_ref(),
         }
     }

@@ -10,6 +10,7 @@ use std::fmt::Display;
 
 // -- Crate Imports --
 use super::AppState;
+use super::settings_window::Pane;
 use super::timers::{RENDER_RECOVERY_PERIOD, RENDER_RECOVERY_TIMER};
 use crate::render::RenderDevice;
 
@@ -70,21 +71,11 @@ impl AppState {
             || self.rebind_notices(&render_device).is_err()
             || self.rebind_banners(&render_device).is_err()
             || self.screen_tool.rebind(&render_device).is_err()
-            || self
-                .settings_app
-                .instance
-                .as_mut()
-                .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
-            || self
-                .settings_app
-                .history_window
-                .as_mut()
-                .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
-            || self
-                .settings_app
-                .converter_window
-                .as_mut()
-                .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
+            || Pane::ALL.into_iter().any(|pane| {
+                self.settings_app
+                    .pane_mut(pane)
+                    .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
+            })
             || self.settings_app.converter_tip.rebind(&render_device).is_err()
         {
             return;
@@ -116,9 +107,9 @@ impl AppState {
             self.start.shadow_handle.invalidate_all();
         }
         self.redraw_run_chip();
-        self.draw_settings_now();
-        self.draw_pane(super::settings_window::Pane::History);
-        self.draw_pane(super::settings_window::Pane::Converter);
+        for pane in Pane::ALL {
+            self.draw_pane(pane);
+        }
         if self.flyout.visible {
             self.place_and_draw_flyout();
         }

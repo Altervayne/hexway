@@ -20,7 +20,7 @@ impl AppState {
                 .set_title(self.catalog().text(crate::ui::copy::HEXWAY_SETTINGS));
         }
         self.retitle_record_window();
-        if let Some(instance) = &self.settings_app.history_window {
+        if let Some(instance) = &self.settings_app.colour_window {
             instance.handle.set_title(self.catalog().text(crate::ui::settings_copy::HISTORY_TITLE));
         }
         if let Some(instance) = &self.settings_app.converter_window {

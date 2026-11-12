@@ -26,7 +26,7 @@ impl AppState {
         self.close_start(StartClose::HandOver);
         self.drop_hover_card();
         self.settings_app.hexpick.read_colours();
-        if let Some(instance) = &self.settings_app.history_window {
+        if let Some(instance) = &self.settings_app.colour_window {
             bring_forward(instance.handle);
             return;
         }
@@ -45,17 +45,17 @@ impl AppState {
             }
         };
         self.frame_pane(&mut instance);
-        self.settings_app.history_window = Some(instance);
-        self.settings_app.acting = Pane::History;
-        self.show_pane(Pane::History);
+        self.settings_app.colour_window = Some(instance);
+        self.settings_app.acting = Pane::ColourHistory;
+        self.show_pane(Pane::ColourHistory);
     }
 
     /// Close the colour history window.
     pub(in crate::app::state) fn close_colour_history(&mut self) {
-        if self.settings_app.history_window.take().is_none() {
+        if self.settings_app.colour_window.take().is_none() {
             return;
         }
-        if self.settings_app.acting == Pane::History {
+        if self.settings_app.acting == Pane::ColourHistory {
             self.settings_app.acting = Pane::Settings;
         }
         self.refresh_window_lists();
@@ -65,7 +65,7 @@ impl AppState {
     /// converter window: the one `window` is closes, and only it.
     pub(in crate::app::state) fn close_editor_window(&mut self, window: WindowHandle) {
         let is = |instance: Option<&SettingsInstance>| instance.is_some_and(|instance| instance.handle == window);
-        if is(self.settings_app.history_window.as_ref()) {
+        if is(self.settings_app.colour_window.as_ref()) {
             self.close_colour_history();
         } else if is(self.settings_app.converter_window.as_ref()) {
             self.close_converter();
@@ -76,7 +76,7 @@ impl AppState {
 
     /// A format row was copied: its wash fades over the next steps.
     fn start_copied_flash(&mut self) {
-        let running = self.settings_app.history_window.as_mut().is_some_and(|instance| {
+        let running = self.settings_app.colour_window.as_mut().is_some_and(|instance| {
             instance.handle.invalidate_all();
             instance.view.history_flash_running(Instant::now())
         });
@@ -89,7 +89,7 @@ impl AppState {
     /// while it fades, and once more as it ends; the timer stops once it has
     /// faded and the converter's Copy shows no check.
     pub(in crate::app::state) fn on_copied_flash_timer(&mut self) {
-        let running = self.settings_app.history_window.as_mut().is_some_and(|instance| {
+        let running = self.settings_app.colour_window.as_mut().is_some_and(|instance| {
             if instance.view.history_flash_held() {
                 instance.handle.invalidate_all();
             }
@@ -106,7 +106,7 @@ impl AppState {
         match action {
             ColourAction::Pick => self.toggle_pick(),
             ColourAction::Copy { text, colour } => {
-                if let Some(owner) = self.settings_app.history_window.as_ref().map(|instance| instance.handle) {
+                if let Some(owner) = self.settings_app.colour_window.as_ref().map(|instance| instance.handle) {
                     self.copy_to_clipboard(owner, text.clone());
                 }
                 self.say_copied_colour(text, colour);
@@ -115,7 +115,7 @@ impl AppState {
             ColourAction::Star(colour) => self.toggle_favourite(colour),
             ColourAction::ClearHistory => self.clear_pick_history(),
             ColourAction::KeepOnTop(on) => {
-                if let Some(instance) = &self.settings_app.history_window {
+                if let Some(instance) = &self.settings_app.colour_window {
                     instance.handle.set_keep_on_top(on);
                 }
             }

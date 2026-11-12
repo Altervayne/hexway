@@ -11,7 +11,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use super::hive_extras::narrowed;
-use super::own_window_entry::own_first;
+use super::own_window_keys::own_first;
 use super::tray::refresh_lists;
 use crate::app::windows::app_lookup::pin_holds;
 use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, program_name};

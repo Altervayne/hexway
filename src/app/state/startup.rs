@@ -163,6 +163,21 @@ impl AppState {
         Ok(())
     }
 
+    /// This Hexway is the one that stays: register its hotkeys, trying again
+    /// what fails.
+    pub fn after_started(&mut self) {
+        self.hotkey_retry.tries = 0;
+        self.hotkey_retry.quiet = true;
+        self.sync_hotkeys();
+        self.follow_retry();
+        self.follow_pop_outs();
+        self.offer_new_screen_notice();
+        self.say_start_net(crate::config::StartNet::Clear);
+        self.recover_recordings();
+        self.look_at_sound();
+        super::setup::open_setup_and_takeover(self);
+    }
+
     /// Start a module's own program: its tool's files, the motion settings
     /// and whether something presents, then the clock its exit check runs
     /// on. Nothing of the taskbar's starts, no worker runs until its tool
