@@ -21,6 +21,7 @@
 use std::collections::VecDeque;
 
 // -- Crate Imports --
+use super::laid_sound::LaidSound;
 use super::sound_time::{frames_in, frames_reaching, units_of};
 
 /// Samples in a frame: left and right.
@@ -29,13 +30,6 @@ pub const SOUND_CHANNELS: usize = 2;
 /// units: past it, a moment no packet covered is silence. Wide enough for a
 /// capture thread kept waiting, short beside the file's fragments.
 pub const SOUND_LATENESS: i64 = 5_000_000;
-
-/// How far, in frames, a packet may land from where the track has reached
-/// and still be laid as it is: 2 ms.
-const ON_TIME: i64 = 96;
-/// How far, in frames, a packet may land from where the track has reached
-/// and still follow on: 20 ms. Past it is a break.
-const FOLLOW_ON: i64 = 960;
 
 /// Sound the capture read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,10 +79,8 @@ pub struct AudioFill {
     /// stretch it recorded, or a pause.
     known: i64,
     pending: VecDeque<SoundPacket>,
-    /// The frames the track holds.
-    reached: i64,
-    /// The frames laid since the last block was taken.
-    laid: Vec<i16>,
+    /// The track laid so far.
+    laid: LaidSound,
     /// Each moment the sound was muted, or heard again, in order.
     mutes: Vec<(i64, bool)>,
     /// How much later than heard the sound is laid.
@@ -155,7 +147,7 @@ impl AudioFill {
         }
         self.place_known();
         self.fill_to(horizon);
-        self.block()
+        self.laid.block()
     }
 
     /// The rest, at the end: every packet the file has a place for, then
@@ -164,7 +156,7 @@ impl AudioFill {
         self.place_known();
         self.pending.clear();
         self.fill_to(i64::MAX);
-        self.block()
+        self.laid.block()
     }
 
     /// Silence the frames of `packet` heard while muted.
@@ -214,38 +206,9 @@ impl AudioFill {
             let (first, last) = (within(span.from), within(span.to));
             if first < last {
                 let at = span.frame_at(packet.at) + first as i64;
-                self.lay(at, &packet.samples[first * SOUND_CHANNELS..last * SOUND_CHANNELS]);
+                self.laid.lay(at, &packet.samples[first * SOUND_CHANNELS..last * SOUND_CHANNELS]);
             }
         }
-    }
-
-    /// Lay `samples` meant for the file's frame `at`: as they are when on
-    /// time, a frame said twice or dropped when a little off, after silence
-    /// or cut when off by a break.
-    fn lay(&mut self, at: i64, samples: &[i16]) {
-        let frames = (samples.len() / SOUND_CHANNELS) as i64;
-        let gap = at - self.reached;
-        if gap > FOLLOW_ON {
-            self.silence(gap);
-        } else if gap > ON_TIME && frames > 0 {
-            self.laid.extend_from_slice(&samples[..SOUND_CHANNELS]);
-            self.reached += 1;
-        }
-        let cut = match gap {
-            gap if gap < -FOLLOW_ON => -gap,
-            gap if gap < -ON_TIME => 1,
-            _ => 0,
-        };
-        if cut >= frames {
-            return;
-        }
-        self.laid.extend_from_slice(&samples[cut as usize * SOUND_CHANNELS..]);
-        self.reached += frames - cut;
-    }
-
-    fn silence(&mut self, frames: i64) {
-        self.laid.resize(self.laid.len() + frames as usize * SOUND_CHANNELS, 0);
-        self.reached += frames;
     }
 
     /// Silence up to the file's frame for the moment `horizon`, held within
@@ -255,18 +218,9 @@ impl AudioFill {
             return;
         };
         let target = span.frame_at(horizon.min(span.to));
-        if target > self.reached {
-            self.silence(target - self.reached);
+        if target > self.laid.reached() {
+            self.laid.silence(target - self.laid.reached());
         }
-    }
-
-    fn block(&mut self) -> Option<SoundBlock> {
-        if self.laid.is_empty() {
-            return None;
-        }
-        let start = self.reached - (self.laid.len() / SOUND_CHANNELS) as i64;
-        let time = units_of(start);
-        Some(SoundBlock { time, length: units_of(self.reached) - time, samples: std::mem::take(&mut self.laid) })
     }
 }
 
@@ -386,7 +340,7 @@ mod tests {
                 let at = index * spacing;
                 fill.push(steady(at, TEN_MS_FRAMES));
                 let block = fill.take(at + TEN_MS).expect("laid");
-                let first_frame = fill.reached - TEN_MS_FRAMES as i64;
+                let first_frame = fill.laid.reached() - TEN_MS_FRAMES as i64;
                 assert!((frames_in(at) - first_frame).abs() <= 96, "packet {index} lands {} frames off", frames_in(at) - first_frame);
                 for sample in block.samples.iter().step_by(2) {
                     zeros = if *sample == 0 { zeros + 1 } else { 0 };
@@ -435,7 +389,7 @@ mod tests {
             fill.take((index + 1) * TEN_MS);
         }
         assert!(fill.pending.is_empty(), "{} packets kept", fill.pending.len());
-        assert_eq!(fill.reached, 4800, "the file holds the 100 ms before the pause");
+        assert_eq!(fill.laid.reached(), 4800, "the file holds the 100 ms before the pause");
     }
 
     #[test]

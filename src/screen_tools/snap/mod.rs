@@ -37,6 +37,7 @@ mod edge_lines;
 pub(super) mod file_name;
 mod found_controls;
 mod held_area;
+mod laid_sound;
 mod plate_room;
 pub(super) mod pre_record;
 pub(super) mod recognized_text;
