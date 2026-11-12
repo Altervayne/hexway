@@ -1,9 +1,11 @@
 //! A run's sound track driven tick by tick on its own, as the recording
-//! thread drives it: the video's frame lag moves every source alike, and
-//! sound that arrives after the last tick is still written when the track
-//! closes.
+//! thread drives it: the video's frame lag moves every source alike; sound
+//! that arrives after the last tick is still written when the track closes;
+//! and the sound waits for the lag to be read, then keeps one delay, so its
+//! start holds no silence, cut or repeated frame.
 
 // -- Std Imports --
+use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Sender, channel};
@@ -13,7 +15,7 @@ use super::RecordingControls;
 use super::record_run::RecordingEngine;
 use super::record_sound::{SoundFeed, SoundRun};
 use crate::platform::{FrameNews, RecordingFailure};
-use crate::screen_tools::{RecordTimeline, SoundPacket, Track, clock_units};
+use crate::screen_tools::{FRAMES_PER_SECOND, RecordTimeline, SoundPacket, Track, clock_units};
 
 /// The clock's 10 ms in 100-nanosecond units, and its frames.
 const TEN_MS: i64 = 100_000;
@@ -87,8 +89,7 @@ fn run_ticks(sound: &mut SoundRun, engine: &mut SoundOnly, ticks: u32, age: i64)
 
 #[test]
 fn the_video_s_frame_lag_moves_every_source_alike() {
-    // Past 20 ms, so the microphone's first packet is laid after silence,
-    // not pulled onto the file's start.
+    // Every frame 40 ms old: the lag read, and the delay of both sources.
     const AGE: i64 = 400_000;
     let ((system_sender, system), (microphone_sender, microphone)) = (feed(), feed());
     // The loopback sends only its click; the microphone sends all the time,
@@ -147,23 +148,28 @@ fn ramp_packet(at: i64) -> SoundPacket {
 
 /// Run the start of a recording: three ticks without a frame, then a frame
 /// each tick for `ticks` ticks, `age(n)` old for the n-th (None: unknown),
-/// the ramp arriving one packet at a time, each 10 ms after it ended.
-/// Returns the file's left samples and the clock time of its first frame.
-fn run_start(age: impl Fn(u32) -> Option<i64>, ticks: u32) -> (Vec<i16>, i64) {
+/// paused over the ticks `paused` counts from the first frame, the ramp
+/// arriving one packet at a time, each 10 ms after it ended. Returns the
+/// file's left samples and the clock time of its first frame.
+fn run_start(age: impl Fn(u32) -> Option<i64>, paused: Range<u32>, ticks: u32) -> (Vec<i16>, i64) {
     let (sender, system) = feed();
     let mut sound = SoundRun::new(vec![(Track::SystemSound, system)]);
     let mut engine = SoundOnly::default();
     let (mut timeline, controls) = (RecordTimeline::new(), RecordingControls::default());
-    let mut sent = 0;
+    let (mut sent, mut first) = (0, None);
     for tick in 0..ticks + 3 {
         let now = timeline.next_due();
         while (sent + 2) * TEN_MS <= clock_units(now) {
             sender.send(ramp_packet(sent * TEN_MS)).expect("the feed is open");
             sent += 1;
         }
-        if let Some(sample) = timeline.on_tick(now, tick >= 3) {
+        if tick >= 3 && paused.contains(&(tick - 3)) {
+            timeline.pass(now);
+            sound.paused(&timeline);
+        } else if let Some(sample) = timeline.on_tick(now, tick >= 3) {
             sound.recorded(&timeline);
             let origin = timeline.origin().expect("started");
+            first.get_or_insert(origin);
             if let Some(age) = age(tick - 3) {
                 sound.frame_shown(origin + sample.time, now, age);
             }
@@ -171,7 +177,15 @@ fn run_start(age: impl Fn(u32) -> Option<i64>, ticks: u32) -> (Vec<i16>, i64) {
         sound.write(&mut engine, now, &controls).expect("written");
     }
     let _ = sound.close(&mut engine);
-    (engine.left, timeline.origin().expect("started"))
+    (engine.left, first.expect("started"))
+}
+
+/// How many frames the file's frame 480 is off the sound heard 10 ms after
+/// `origin` less `lag`.
+fn sync_off(left: &[i16], origin: i64, lag: i64) -> i64 {
+    let heard = (origin - lag) * 48_000 / 10_000_000 + TEN_MS_FRAMES as i64;
+    let (found, wanted) = (i64::from(left[TEN_MS_FRAMES]), i64::from(ramp(heard)));
+    (found - wanted).rem_euclid(RAMP).min((wanted - found).rem_euclid(RAMP))
 }
 
 /// What the file holds over `[from, to)` that a clean ramp would not.
@@ -229,26 +243,54 @@ impl Edits {
 }
 
 #[test]
-#[ignore = "red until fix-recording-start-pops P1b"]
-fn the_start_of_the_sound_holds_no_silence_cut_or_repeated_frame_while_the_frame_lag_settles() {
+fn the_start_of_the_sound_holds_no_silence_cut_or_repeated_frame_after_a_stale_first_frame_or_a_rising_lag() {
     const LATER: i64 = 200_000;
     let stale = |frame: u32| Some(if frame == 0 { 1_000_000 } else { LATER });
     let rising = |frame: u32| Some(if frame == 0 { 0 } else { 400_000 });
     let mut faults = Vec::new();
     for (name, ages, lag) in [("stale first frame", &stale as &dyn Fn(u32) -> Option<i64>, LATER), ("rising lag", &rising, 400_000)] {
-        let (left, origin) = run_start(ages, 92);
+        let (left, origin) = run_start(ages, 0..0, 92);
         assert!(left.len() > SPAN_END, "{name}: about 3 s of video: {}", left.len());
         let edits = Edits::read(&left, TEN_MS_FRAMES, SPAN_END);
         if !edits.is_clean() {
             faults.push(format!("{name}: {}", edits.report()));
         }
         // The sound heard at the origin less the lag, 10 ms into the file.
-        let heard = (origin - lag) * 48_000 / 10_000_000 + TEN_MS_FRAMES as i64;
-        let (found, wanted) = (i64::from(left[TEN_MS_FRAMES]), i64::from(ramp(heard)));
-        let off = (found - wanted).rem_euclid(RAMP).min((wanted - found).rem_euclid(RAMP));
+        let off = sync_off(&left, origin, lag);
         if off > 1 {
             faults.push(format!("{name}: lip sync off by {off} frames"));
         }
     }
     assert!(faults.is_empty(), "{faults:#?}");
+}
+
+#[test]
+fn a_pause_in_the_window_still_fixes_the_delay_from_the_frames_before_it() {
+    // 100 ms, then 40 ms; paused past the window; 0 ms after it.
+    let ages = |frame: u32| Some([1_000_000, 400_000].get(frame as usize).copied().unwrap_or(0));
+    let (left, origin) = run_start(ages, 2..14, 30);
+    assert!(!left[..2 * 1600].contains(&0), "the two ticks before the pause hold sound");
+    assert!(sync_off(&left, origin, 400_000) <= 1, "laid 40 ms later, fixed while paused");
+}
+
+#[test]
+fn with_no_frame_age_the_delay_is_fixed_at_0_once_the_window_has_passed() {
+    let (left, origin) = run_start(|_| None, 0..0, 30);
+    assert!(Edits::read(&left, TEN_MS_FRAMES, SECOND_FRAMES / 2).is_clean());
+    assert_eq!(sync_off(&left, origin, 0), 0);
+}
+
+#[test]
+fn a_lone_first_frame_100_ms_old_fixes_a_delay_of_one_tick() {
+    let lone = |frame: u32| (frame == 0).then_some(1_000_000);
+    let (left, origin) = run_start(lone, 0..0, 30);
+    assert!(Edits::read(&left, TEN_MS_FRAMES, SECOND_FRAMES / 2).is_clean());
+    assert!(sync_off(&left, origin, 10_000_000 / i64::from(FRAMES_PER_SECOND)) <= 1, "33 ms, not 100 ms");
+}
+
+#[test]
+fn a_stop_before_the_lag_is_read_lays_the_sound_with_the_lag_read_so_far() {
+    let stale = |frame: u32| Some(if frame == 0 { 1_000_000 } else { 200_000 });
+    let (left, origin) = run_start(stale, 0..0, 3);
+    assert!(sync_off(&left, origin, 200_000) <= 1, "laid 20 ms later, from the two frames after the first");
 }

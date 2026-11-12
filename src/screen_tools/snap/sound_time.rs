@@ -6,14 +6,26 @@
 //! A video frame is laid at its tick, but it shows the screen as it was
 //! when the frame was composed, a little before the tick, while a packet of
 //! sound is laid at the moment it was heard. Laid as they are, the sound
-//! would lead the picture by that little. `FrameLag` follows how much it
-//! is, frame after frame, and the sound is laid that much later.
+//! would lead the picture by that little. `FrameLag` reads how much it is
+//! from the first frames, and the sound is laid that much later for the
+//! whole recording: one delay for every packet, so nothing in the track is
+//! moved once laid. The first frame can be stale, composed well before the
+//! recording opened, so the lag is read from the frames after it: their
+//! median, two averaged. When none follows, as on a still screen, the first
+//! frame's lag is held between 0 and one tick: a fresh frame keeps its own,
+//! and a stale one cannot leave the sound late for the whole file.
 
 // -- Std Imports --
 use std::time::Duration;
 
+// -- Crate Imports --
+use super::record_timeline::tick_time;
+
 /// Frames of sound in a second.
 pub const SOUND_RATE: u32 = 48_000;
+/// How long after the first frame the sound may wait for the lag to be
+/// read, in clock units: 250 ms.
+pub const SEED_WINDOW: i64 = 2_500_000;
 
 /// Clock units in a second.
 const UNITS_PER_SECOND: i64 = 10_000_000;
@@ -24,9 +36,9 @@ const STALE_STAMP: i64 = 50_000_000;
 /// the two clocks are read a moment apart.
 const EARLY_SLACK: i64 = 20_000;
 /// How far the frames may be held to trail their ticks, either way: 100 ms.
-const LONGEST_LAG: i64 = 1_000_000;
-/// Each frame moves the lag followed this part of the way to its own.
-const LAG_STEPS: i64 = 16;
+pub(super) const LONGEST_LAG: i64 = 1_000_000;
+/// How many frames after the first the lag is read from.
+const SEED_FRAMES: usize = 5;
 
 /// The frames that fit in `units`, rounded down.
 pub(super) fn frames_in(units: i64) -> i64 {
@@ -60,27 +72,49 @@ pub fn packet_start(stamp: Option<i64>, heard_by: i64, frames: usize) -> i64 {
     }
 }
 
-/// How far the video's frames trail their ticks, followed frame by frame.
+/// How far the video's frames trail their ticks, read from the first frame
+/// and the few after it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FrameLag {
-    followed: Option<i64>,
+    /// The first frame's lag.
+    first: Option<i64>,
+    /// The lags of the frames after it, the first `count` filled.
+    after: [i64; SEED_FRAMES],
+    count: usize,
 }
 
 impl FrameLag {
     /// A new frame laid at the tick `tick`, taken at `taken`, was `age` old
     /// when taken: composed at `taken - age`, so it trails its tick by
     /// `tick - (taken - age)`. A lag past the longest believed is held to it.
+    /// Frames past the ones the lag is read from change nothing.
     pub fn on_frame(&mut self, tick: i64, taken: i64, age: i64) {
         let lag = (tick - (taken - age)).clamp(-LONGEST_LAG, LONGEST_LAG);
-        self.followed = Some(match self.followed {
-            Some(followed) => followed + (lag - followed) / LAG_STEPS,
-            None => lag,
-        });
+        if self.first.is_none() {
+            self.first = Some(lag);
+        } else if self.count < SEED_FRAMES {
+            self.after[self.count] = lag;
+            self.count += 1;
+        }
     }
 
-    /// How much later the sound is laid, in clock units.
+    /// Whether every frame the lag is read from has come.
+    pub fn seeded(&self) -> bool {
+        self.count == SEED_FRAMES
+    }
+
+    /// How much later the sound is laid, in clock units: the median of the
+    /// frames after the first, two averaged, so from three on one frame off
+    /// the others moves nothing; the first alone, held between 0 and one
+    /// tick, when none followed; 0 before any frame.
     pub fn lag(&self) -> i64 {
-        self.followed.unwrap_or(0)
+        if self.count == 0 {
+            return self.first.map_or(0, |first| first.clamp(0, tick_time(1)));
+        }
+        let mut lags = self.after;
+        let lags = &mut lags[..self.count];
+        lags.sort_unstable();
+        (lags[(self.count - 1) / 2] + lags[self.count / 2]) / 2
     }
 }
 
@@ -90,7 +124,14 @@ impl FrameLag {
 
 #[cfg(test)]
 mod tests {
-    use super::{FrameLag, packet_start};
+    use super::{FrameLag, packet_start, tick_time};
+
+    /// A lag that has read `lags` from frames taken at their tick, in turn.
+    fn read(lags: &[i64]) -> FrameLag {
+        let mut lag = FrameLag::default();
+        lags.iter().for_each(|each| lag.on_frame(0, 0, *each));
+        lag
+    }
 
     #[test]
     fn a_stamp_that_fits_is_kept_and_any_other_is_replaced_by_when_it_was_surely_heard() {
@@ -113,19 +154,44 @@ mod tests {
         lag.on_frame(1_000_000, 1_010_000, 250_000);
         assert_eq!(lag.lag(), 240_000, "25 ms old, taken 1 ms after its tick: 24 ms behind");
         lag.on_frame(2_000_000, 2_000_000, 400_000);
-        assert_eq!(lag.lag(), 250_000, "one frame moves it a sixteenth of the way");
-        for tick in 3..200 {
-            lag.on_frame(tick * 1_000_000, tick * 1_000_000, 80_000);
-        }
-        assert!((lag.lag() - 80_000).abs() < 2_000, "it settles on a steady lag: {}", lag.lag());
+        assert_eq!(lag.lag(), 400_000, "the frame after the first is read on its own");
+        lag.on_frame(3_000_000, 3_000_000, 600_000);
+        assert_eq!(lag.lag(), 500_000, "two after the first: halfway between them");
+    }
+
+    #[test]
+    fn a_stale_first_frame_does_not_move_the_lag_read_from_the_frames_after_it() {
+        let mut lag = read(&[1_000_000, 200_000, 200_000, 200_000, 200_000]);
+        assert!(!lag.seeded(), "four after the first");
+        lag.on_frame(0, 0, 200_000);
+        assert!(lag.seeded());
+        assert_eq!(lag.lag(), 200_000);
+        lag.on_frame(0, 0, 900_000);
+        assert_eq!(lag.lag(), 200_000, "once read, later frames change nothing");
+    }
+
+    #[test]
+    fn the_lag_is_the_median_of_five_jittered_frames() {
+        let lag = read(&[0, 180_000, 260_000, 200_000, 150_000, 210_000]);
+        assert!(lag.seeded());
+        assert_eq!(lag.lag(), 200_000);
+    }
+
+    #[test]
+    fn on_a_still_screen_the_first_frame_alone_gives_the_lag_held_between_0_and_one_tick() {
+        let fresh = read(&[100_000]);
+        assert!(!fresh.seeded());
+        assert_eq!(fresh.lag(), 100_000, "10 ms old: as it is");
+        assert_eq!(read(&[1_000_000]).lag(), tick_time(1), "100 ms old, maybe stale: one tick");
+        assert_eq!(read(&[-200_000]).lag(), 0, "composed after its tick: none");
     }
 
     #[test]
     fn a_lag_past_100_ms_either_way_is_held_to_it() {
-        let mut late = FrameLag::default();
+        let mut late = read(&[0]);
         late.on_frame(0, 0, 50_000_000);
         assert_eq!(late.lag(), 1_000_000);
-        let mut early = FrameLag::default();
+        let mut early = read(&[0]);
         early.on_frame(0, 5_000_000, 0);
         assert_eq!(early.lag(), -1_000_000, "a frame composed after its tick: the sound comes earlier");
     }

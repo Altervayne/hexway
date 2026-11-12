@@ -10,12 +10,14 @@
 //! dropped or said twice, which no ear hears, and the track is pulled back a
 //! frame a packet. A packet more than 20 ms off is a real break: ahead, the
 //! gap is filled with silence; behind, the packet is cut where it overlaps.
+//! After silence, as at the start, every gap is such a break.
 //! Loopback capture sends nothing while nothing plays, so a moment old
 //! enough that its sound can no longer arrive is silence; the same fills the
 //! moments lost while the capture opens again on another device. A mute
 //! silences the sound heard after it, whenever that sound comes in. The
 //! sound is laid as much later as the video's frames trail their ticks
-//! (`sound_time`).
+//! (`sound_time`), one delay for the whole track; a track awaiting that
+//! delay keeps its sound and lays nothing until it is fixed.
 
 // -- Std Imports --
 use std::collections::VecDeque;
@@ -83,12 +85,19 @@ pub struct AudioFill {
     laid: LaidSound,
     /// Each moment the sound was muted, or heard again, in order.
     mutes: Vec<(i64, bool)>,
-    /// How much later than heard the sound is laid.
-    delay: i64,
+    /// How much later than heard the sound is laid; none until it is fixed.
+    delay: Option<i64>,
 }
 
 impl AudioFill {
+    /// A track laid as heard.
+    #[cfg(test)]
     pub fn new() -> AudioFill {
+        AudioFill { delay: Some(0), ..AudioFill::default() }
+    }
+
+    /// A track that lays nothing until its delay is fixed.
+    pub fn awaiting_delay() -> AudioFill {
         AudioFill::default()
     }
 
@@ -120,9 +129,14 @@ impl AudioFill {
         }
     }
 
-    /// Lay the sound pushed from now on `delay` later than it was heard.
-    pub fn delay(&mut self, delay: i64) {
-        self.delay = delay;
+    /// Lay the sound `delay` later than it was heard, the sound waiting
+    /// included. Only the first delay counts: it holds for the whole track.
+    pub fn fix_delay(&mut self, delay: i64) {
+        if self.delay.is_some() {
+            return;
+        }
+        self.delay = Some(delay);
+        self.pending.iter_mut().for_each(|packet| packet.at += delay);
     }
 
     pub fn push(&mut self, mut packet: SoundPacket) {
@@ -130,13 +144,14 @@ impl AudioFill {
             return;
         }
         self.silence_muted(&mut packet);
-        packet.at += self.delay;
+        packet.at += self.delay.unwrap_or(0);
         self.pending.push_back(packet);
     }
 
     /// The sound laid by `now`: what the timeline has a place for, then
     /// silence up to the moment no packet can still arrive for. Before the
-    /// first frame, sound too old to be in the file is let go.
+    /// first frame, sound too old to be in the file is let go; until the
+    /// delay is fixed, the sound waits.
     pub fn take(&mut self, now: i64) -> Option<SoundBlock> {
         let horizon = now - SOUND_LATENESS;
         if self.spans.is_empty() {
@@ -145,14 +160,16 @@ impl AudioFill {
             }
             return None;
         }
+        self.delay?;
         self.place_known();
         self.fill_to(horizon);
         self.laid.block()
     }
 
     /// The rest, at the end: every packet the file has a place for, then
-    /// silence to the end of the video.
+    /// silence to the end of the video. A delay never fixed is none.
     pub fn finish(&mut self) -> Option<SoundBlock> {
+        self.fix_delay(0);
         self.place_known();
         self.pending.clear();
         self.fill_to(i64::MAX);
@@ -230,7 +247,8 @@ impl AudioFill {
 
 #[cfg(test)]
 mod tests {
-    use super::super::sound_time::{frames_in, units_of};
+    use super::super::record_timeline::tick_time;
+    use super::super::sound_time::{LONGEST_LAG, SEED_WINDOW, frames_in, units_of};
     use super::{AudioFill, SOUND_LATENESS, SoundBlock, SoundPacket};
 
     /// 10 ms in clock units, and in frames.
@@ -294,6 +312,32 @@ mod tests {
         let rest = fill.finish().expect("the rest");
         assert_eq!(rest.time + rest.length, 100 * TEN_MS, "silence to the video's end");
         assert!(left(&[early, rest]).iter().all(|sample| *sample == 0));
+    }
+
+    #[test]
+    fn a_first_packet_10_ms_after_the_file_s_start_lands_on_its_time_with_no_frame_said_twice() {
+        let mut fill = AudioFill::new();
+        fill.recorded(0, 100 * TEN_MS);
+        for index in 0..10 {
+            fill.push(packet((index + 1) * TEN_MS, (index * 480 + 1) as i16, TEN_MS_FRAMES));
+        }
+        let laid = left(&[fill.finish().expect("laid")]);
+        assert!(laid[..TEN_MS_FRAMES].iter().all(|sample| *sample == 0), "10 ms of silence");
+        let sound: Vec<i16> = (1..=4800).collect();
+        assert_eq!(&laid[TEN_MS_FRAMES..TEN_MS_FRAMES + 4800], &sound[..], "then every frame once, no edit after");
+    }
+
+    #[test]
+    fn a_packet_10_ms_early_after_silence_is_cut_by_exactly_those_10_ms() {
+        let mut fill = AudioFill::new();
+        fill.recorded(0, 100 * TEN_MS);
+        // Silence up to 100 ms: nothing heard there can still arrive.
+        let silence = fill.take(10 * TEN_MS + SOUND_LATENESS).expect("silence");
+        fill.push(packet(9 * TEN_MS, 0, 10 * TEN_MS_FRAMES));
+        let laid = left(&[silence, fill.take(10 * TEN_MS + SOUND_LATENESS).expect("laid")]);
+        assert!(laid[..10 * TEN_MS_FRAMES].iter().all(|sample| *sample == 0));
+        let sound: Vec<i16> = (480..4800).collect();
+        assert_eq!(&laid[10 * TEN_MS_FRAMES..], &sound[..], "its first 480 frames cut, the rest whole");
     }
 
     #[test]
@@ -409,12 +453,64 @@ mod tests {
 
     #[test]
     fn a_delay_lays_the_sound_later_in_the_file() {
-        let mut fill = AudioFill::new();
+        let mut fill = AudioFill::awaiting_delay();
         fill.recorded(0, 100 * TEN_MS);
-        fill.delay(2 * TEN_MS);
+        fill.fix_delay(2 * TEN_MS);
         fill.push(steady(10 * TEN_MS, TEN_MS_FRAMES));
         let laid = left(&[fill.finish().expect("laid")]);
         assert_eq!(laid.iter().position(|sample| *sample == 7), Some(12 * 480), "heard at 100 ms, laid at 120 ms");
+    }
+
+    #[test]
+    fn a_fill_awaiting_its_delay_lays_nothing_then_lays_every_waiting_packet_with_it() {
+        let mut fill = AudioFill::awaiting_delay();
+        fill.recorded(0, 100 * TEN_MS);
+        for index in 0..10 {
+            fill.push(packet(index * TEN_MS, (index * 480) as i16, TEN_MS_FRAMES));
+        }
+        assert_eq!(fill.take(100 * TEN_MS), None, "nothing laid, not even silence");
+        fill.fix_delay(3 * TEN_MS);
+        fill.fix_delay(6 * TEN_MS);
+        for index in 10..20 {
+            fill.push(packet(index * TEN_MS, (index * 480) as i16, TEN_MS_FRAMES));
+        }
+        let laid = left(&[fill.finish().expect("laid")]);
+        assert!(laid[..3 * TEN_MS_FRAMES].iter().all(|sample| *sample == 0), "30 ms later than heard");
+        let sound: Vec<i16> = (0..9600).collect();
+        assert_eq!(&laid[3 * TEN_MS_FRAMES..3 * TEN_MS_FRAMES + 9600], &sound[..], "frame for frame, the second delay ignored");
+    }
+
+    #[test]
+    fn a_fill_whose_delay_is_never_fixed_lays_its_sound_as_heard_at_the_end() {
+        let mut fill = AudioFill::awaiting_delay();
+        fill.recorded(0, 100 * TEN_MS);
+        fill.push(steady(10 * TEN_MS, TEN_MS_FRAMES));
+        let laid = left(&[fill.finish().expect("laid")]);
+        assert_eq!(laid.iter().position(|sample| *sample == 7), Some(10 * 480));
+    }
+
+    #[test]
+    fn a_mute_while_the_delay_is_awaited_silences_exactly_the_muted_sound_once_laid() {
+        let mut fill = AudioFill::awaiting_delay();
+        fill.recorded(0, 100 * TEN_MS);
+        fill.mute(15 * TEN_MS, true);
+        fill.mute(25 * TEN_MS, false);
+        for index in 10..30 {
+            fill.push(steady(index * TEN_MS, TEN_MS_FRAMES));
+        }
+        assert_eq!(fill.take(100 * TEN_MS), None, "held");
+        fill.fix_delay(2 * TEN_MS);
+        let laid = left(&[fill.finish().expect("laid")]);
+        let heard = |from: usize, to: usize| laid[from * 480..to * 480].iter().all(|sample| *sample == 7);
+        assert!(heard(12, 17) && heard(27, 32), "before the mute and after it, 20 ms later");
+        assert!(laid[17 * 480..27 * 480].iter().all(|sample| *sample == 0), "heard while muted");
+    }
+
+    #[test]
+    fn sound_held_for_the_lag_until_one_tick_past_the_window_is_never_late_enough_to_be_silenced() {
+        // The delay is fixed at the first tick past the window; sound laid up
+        // to that much later must still be within reach of the lateness.
+        assert!(SEED_WINDOW + tick_time(1) + LONGEST_LAG < SOUND_LATENESS);
     }
 
     #[test]

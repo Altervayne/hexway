@@ -4,7 +4,9 @@
 //! little off, a frame is said twice or dropped, and the track is pulled
 //! back a frame a packet, which no ear hears. Past 20 ms is a real break:
 //! ahead, the gap is filled with silence; behind, the packet is cut where it
-//! overlaps. Which packets there are and when is `audio_fill`'s business.
+//! overlaps. Where the track ends on silence laid for want of sound, as at
+//! its start, no sound runs on to be kept whole, so any gap is a break.
+//! Which packets there are and when is `audio_fill`'s business.
 
 // -- Crate Imports --
 use super::audio_fill::{SOUND_CHANNELS, SoundBlock};
@@ -24,6 +26,8 @@ pub(super) struct LaidSound {
     reached: i64,
     /// The frames laid since the last block was taken.
     laid: Vec<i16>,
+    /// Whether the track ends on sound a packet brought, not on silence.
+    sounding: bool,
 }
 
 impl LaidSound {
@@ -38,14 +42,15 @@ impl LaidSound {
     pub(super) fn lay(&mut self, at: i64, samples: &[i16]) {
         let frames = (samples.len() / SOUND_CHANNELS) as i64;
         let gap = at - self.reached;
-        if gap > FOLLOW_ON {
+        let break_off = !self.sounding || gap.abs() > FOLLOW_ON;
+        if break_off && gap > 0 {
             self.silence(gap);
         } else if gap > ON_TIME && frames > 0 {
             self.laid.extend_from_slice(&samples[..SOUND_CHANNELS]);
             self.reached += 1;
         }
         let cut = match gap {
-            gap if gap < -FOLLOW_ON => -gap,
+            gap if break_off && gap < 0 => -gap,
             gap if gap < -ON_TIME => 1,
             _ => 0,
         };
@@ -54,11 +59,13 @@ impl LaidSound {
         }
         self.laid.extend_from_slice(&samples[cut as usize * SOUND_CHANNELS..]);
         self.reached += frames - cut;
+        self.sounding = true;
     }
 
     pub(super) fn silence(&mut self, frames: i64) {
         self.laid.resize(self.laid.len() + frames as usize * SOUND_CHANNELS, 0);
         self.reached += frames;
+        self.sounding = false;
     }
 
     /// The frames laid since the last block, as a block at their time.
