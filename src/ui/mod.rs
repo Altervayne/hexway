@@ -14,6 +14,7 @@ mod hexspan;
 mod hover_card;
 mod installer;
 mod instruments;
+mod module_history;
 pub mod motion;
 mod overlays;
 mod popups;
@@ -103,6 +104,9 @@ pub use converter::{
     JUMP_CLEARS_AFTER,
 };
 pub use settings::ConverterAction;
+pub use module_history::{
+    HistoryAction, HistoryKind, HistoryMemory, HistoryWindowFeed, MODULES_HISTORY_MINIMUM_SIZE, WindowItem,
+};
 pub use glyphs::{LogoState, paint_own_icon};
 pub use hexpick::{
     HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control, pick_shortcut,

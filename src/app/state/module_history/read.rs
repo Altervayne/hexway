@@ -28,7 +28,7 @@ impl AppState {
     }
 
     /// Take the reader's answers, then the thumbnail worker's, and have the
-    /// History panel show what they changed.
+    /// History panel and the history window show what they changed.
     pub(in crate::app::state) fn drain_module_history(&mut self) {
         let history = &mut self.module_history;
         let answers = history.reader.as_ref().map(ModuleHistoryReader::answers).unwrap_or_default();
@@ -52,6 +52,7 @@ impl AppState {
         }
         if read || pictured {
             self.refresh_history_panel(pictured);
+            self.refresh_modules_window(pictured);
         }
     }
 }

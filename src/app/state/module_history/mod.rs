@@ -11,7 +11,9 @@
 //! starts at the first ask; its answers come back through the work-results
 //! signal, as do the thumbnails the views ask of their own worker
 //! (`thumbs`). Hexway's History element and its dot are `pip` and `panel`;
-//! the panel's rows are `panel_rows` and what they ask is `panel_actions`.
+//! the panel's rows are `panel_rows` and what they ask is `panel_actions`;
+//! the history window lists the same rows, and what it asks of the reader and
+//! the thumbnails is `window`.
 
 // Submodules.
 #[cfg(test)]
@@ -23,6 +25,7 @@ mod panel_rows;
 mod pip;
 mod read;
 mod thumbs;
+mod window;
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -33,6 +36,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // -- Crate Imports --
 use pip::HistoryPip;
 use thumbs::HistoryThumbs;
+use window::WindowAsk;
 use crate::app::module_history::{
     KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, ReaderHands, ReplacedCaptures, StillReader, StoreFolders,
     WriterCommand, WriterHands,
@@ -83,6 +87,8 @@ pub(super) struct ModuleHistoryApp {
     panel_asked: Option<Vec<EntryId>>,
     /// The device pixels of the wells the panel last asked pictures for.
     panel_pixels: Option<(u32, u32)>,
+    /// What the history window last asked of the reader and the thumbnails.
+    window: WindowAsk,
     /// The worker that reads a still for the clipboard, started on the first
     /// copy.
     stills: Option<StillReader>,
@@ -112,6 +118,7 @@ impl ModuleHistoryApp {
             pip: HistoryPip::default(),
             panel_asked: None,
             panel_pixels: None,
+            window: WindowAsk::default(),
             stills: None,
             still_key: None,
             copy_results: Rc::default(),

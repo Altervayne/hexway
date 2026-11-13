@@ -17,7 +17,7 @@ use super::own_window_keys::{own_click, own_pane, own_press, pane_slot_key};
 use super::settings_window::Pane;
 use crate::app::windows::clicks::{ClickAct, PressActive};
 use crate::platform::{SystemCommand, WindowHandle, double_click_time};
-use crate::ui::copy::{CLOSE_WINDOW, HEXWAY_SETTINGS};
+use crate::ui::copy::{CLOSE_WINDOW, HEXWAY_SETTINGS, MODULES_HISTORY_TITLE};
 use crate::ui::settings_copy::HISTORY_TITLE;
 use crate::ui::{CONVERTER_TITLE, FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot};
 
@@ -40,6 +40,7 @@ impl AppState {
                     Pane::Record => instance.view.window_title(),
                     Pane::ColourHistory => self.catalog().text(HISTORY_TITLE).to_owned(),
                     Pane::Converter => self.catalog().text(CONVERTER_TITLE).to_owned(),
+                    Pane::ModulesHistory => self.catalog().text(MODULES_HISTORY_TITLE).to_owned(),
                 };
                 let slot = WindowSlot {
                     key,

@@ -1,0 +1,110 @@
+//! The modules history window: one at a time, opened from the History
+//! panel's link, on the screen it was last on when that is still there (else
+//! the one it was asked from), at the size it was left at, with a button of
+//! its own on the bar. Opening it counts the history as seen and reads the
+//! stores; it reads them again each time the window comes forward. Its rows
+//! ask what the panel's rows ask, through the same functions. Closing keeps
+//! the size and the screen for the next opening and lets the thumbnails go
+//! when no other view shows them.
+
+// -- Std Imports --
+use std::time::{Instant, SystemTime};
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::super::settings_instance::SettingsInstance;
+use super::super::settings_lifecycle::{SettingsOpening, bring_forward};
+use super::super::settings_window::Pane;
+use super::super::start_close::StartClose;
+use super::centred_client;
+use crate::platform::{Monitor, enumerate_monitors};
+use crate::ui::HistoryAction;
+
+impl AppState {
+    /// Open the history window, or bring it forward when it is open.
+    pub(in crate::app::state) fn open_modules_history(&mut self) {
+        let opening = self.asked_from(SettingsOpening::Requested);
+        self.close_start(StartClose::HandOver);
+        self.drop_hover_card();
+        if !self.role.is_module() {
+            self.note_history_opened(SystemTime::now());
+        }
+        if let Some(instance) = &self.settings_app.modules_window {
+            bring_forward(instance.handle);
+            self.modules_history_asked_again();
+            return;
+        }
+        let memory = &self.settings_app.modules_memory;
+        let remembered = memory.screen().and_then(screen_named);
+        let Some(monitor) = remembered.or_else(|| self.settings_monitor(opening)) else {
+            return;
+        };
+        let client = centred_client(&monitor, memory.window_size());
+        let model = self.settings_model();
+        let style = self.settings.effective.look.start_style;
+        let made = SettingsInstance::modules_history(&self.render_device, (client, monitor.dpi), (model, style), self.catalog());
+        let mut instance = match made {
+            Ok(instance) => instance,
+            Err(error) => {
+                eprintln!("hexway: the history window could not open: {error}");
+                return;
+            }
+        };
+        self.frame_pane(&mut instance);
+        self.settings_app.modules_window = Some(instance);
+        self.settings_app.acting = Pane::ModulesHistory;
+        self.history_window_opened();
+        self.show_pane(Pane::ModulesHistory);
+    }
+
+    /// Close the history window, keeping its size and its screen.
+    pub(in crate::app::state) fn close_modules_history(&mut self) {
+        self.drop_converter_tip();
+        let Some(instance) = self.settings_app.modules_window.take() else {
+            return;
+        };
+        let memory = &mut self.settings_app.modules_memory;
+        // A window a short screen shrank, closed unsized, keeps the size asked for.
+        memory.keep_window_size(instance.opened, instance.view.modules_size());
+        memory.keep_screen(instance.handle.monitor_device_name());
+        if self.settings_app.acting == Pane::ModulesHistory {
+            self.settings_app.acting = Pane::Settings;
+        }
+        drop(instance);
+        self.refresh_window_lists();
+        self.history_view_closed();
+    }
+
+    /// What the history window asked for, by a row's key: the same acts the
+    /// panel's rows do. A copy's row says how it went once told.
+    pub(in crate::app::state) fn act_on_modules_history(&mut self, action: HistoryAction) {
+        match action {
+            HistoryAction::Open(key) => self.open_history_entry(key),
+            HistoryAction::ShowInFolder(key) => self.show_history_entry(key),
+            HistoryAction::Copy(key) => self.copy_history_entry(key),
+            HistoryAction::CopyFile(key) => self.copy_history_file(key),
+            HistoryAction::Star(key) => self.star_history_entry(key),
+        }
+    }
+
+    /// A step of the copied flash's timer: the window draws once more when a
+    /// row's "Copied" has run out. Whether a row still says it.
+    pub(in crate::app::state) fn modules_flash_step(&mut self) -> bool {
+        let Some(instance) = self.settings_app.modules_window.as_mut() else {
+            return false;
+        };
+        match instance.view.modules_copied_flash(Instant::now()) {
+            Some(true) => true,
+            Some(false) => {
+                instance.handle.invalidate_all();
+                false
+            }
+            None => false,
+        }
+    }
+}
+
+/// The screen with device name `device`, when it is still connected.
+fn screen_named(device: &str) -> Option<Monitor> {
+    enumerate_monitors().unwrap_or_default().into_iter().find(|monitor| device.eq_ignore_ascii_case(&monitor.device_name))
+}

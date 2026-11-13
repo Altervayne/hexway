@@ -19,12 +19,25 @@ pub(in crate::app) struct KnownHistory {
     feed: Option<Arc<[FeedItem]>>,
     states: Vec<(EntryId, FileState)>,
     payload_bytes: u64,
+    /// Counts the answers that changed the list or a file's state.
+    revision: u64,
 }
 
 impl KnownHistory {
+    /// How many answers changed what the rows show: the list, or the state
+    /// of a file.
+    pub(in crate::app) fn revision(&self) -> u64 {
+        self.revision
+    }
+
     /// Take in `answer`; the entries whose file it found missing or changed,
     /// not known so before, with that state: their thumbnails go.
     pub(in crate::app) fn take(&mut self, answer: ReadAnswer) -> Vec<(EntryId, FileState)> {
+        let moved = answer.feed.as_deref().is_some_and(|feed| self.feed.as_deref() != Some(feed))
+            || answer.states.iter().any(|(id, state)| self.state_of(id) != Some(state));
+        if moved {
+            self.revision += 1;
+        }
         if let Some(feed) = answer.feed {
             let listed = |id: &EntryId| feed.iter().any(|item| matches!(item, FeedItem::Entry(entry) if entry.id == *id));
             self.states.retain(|(id, _)| listed(id));
@@ -124,6 +137,20 @@ mod tests {
         known.take(answer(Some(vec![id(1)]), Vec::new(), 0));
         assert_eq!(known.state_of(&id(2)), None, "gone with its entry");
         assert_eq!(known.payload_bytes(), 0);
+    }
+
+    #[test]
+    fn the_revision_moves_only_when_the_list_or_a_file_state_does() {
+        let mut known = KnownHistory::default();
+        known.take(answer(Some(vec![id(1)]), vec![(id(1), FileState::Present)], 0));
+        let first = known.revision();
+        assert!(first > 0);
+        known.take(answer(Some(vec![id(1)]), vec![(id(1), FileState::Present)], 0));
+        assert_eq!(known.revision(), first, "the same list and state again changes nothing the rows show");
+        known.take(answer(None, vec![(id(1), FileState::Missing)], 0));
+        assert_eq!(known.revision(), first + 1, "a file found missing does");
+        known.take(answer(Some(vec![id(1), id(2)]), Vec::new(), 0));
+        assert_eq!(known.revision(), first + 2, "so does a new entry");
     }
 
     #[test]

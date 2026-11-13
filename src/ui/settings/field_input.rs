@@ -38,6 +38,9 @@ impl SettingsView {
         if self.is_converter() {
             return self.converter_paste(text);
         }
+        if self.is_modules_history() {
+            return self.modules_paste(text);
+        }
         match self.field.as_ref().map(|field| field.row) {
             Some(Some(RowId::AccountName)) => self.insert_into_field(first_line(text)),
             Some(_) => self.insert_into_field(&pasted_line(text)),
@@ -70,6 +73,7 @@ impl SettingsView {
             Some(
                 Target::Search
                     | Target::Field(_)
+                    | Target::ModulesHistory(crate::ui::module_history::WindowTarget::Search)
                     | Target::Converter(
                         ConverterTarget::Field(_) | ConverterTarget::Search | ConverterTarget::Row(_) | ConverterTarget::Dpi
                     )
@@ -82,6 +86,9 @@ impl SettingsView {
     pub(super) fn field_press(&mut self, position: LogicalPoint, shift: bool, now: Instant) -> Option<SettingsOutcome> {
         if self.is_converter() {
             return self.converter_field_press(position, shift, now);
+        }
+        if self.is_modules_history() {
+            return self.modules_field_press(position, shift, now);
         }
         let on_field = matches!(self.hit_at(position), Some(Target::Search | Target::Field(_)));
         let layout = self.caret.as_ref().map(|shown| &shown.layout)?;
@@ -103,6 +110,9 @@ impl SettingsView {
         }
         if self.is_converter() {
             return self.converter_field_drag(position);
+        }
+        if self.is_modules_history() {
+            return self.modules_field_drag(position);
         }
         let layout = self.caret.as_ref().map(|shown| &shown.layout);
         let changed = match self.field.as_mut() {

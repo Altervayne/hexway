@@ -4,6 +4,7 @@
 //! the two lines that say so.
 
 // -- Crate Imports --
+use super::draw_row::glyph_finish;
 use super::layout::{self, EMPTY, HEADER, WIDTH, rect};
 use super::{HistoryPanel, Target, shifted};
 use crate::config::BarStyle;
@@ -36,10 +37,7 @@ impl HistoryPanel {
     }
 
     pub(super) fn finish(&self) -> GlyphFinish {
-        match self.style {
-            BarStyle::Premium => GlyphFinish::Round,
-            BarStyle::Console => GlyphFinish::Square,
-        }
+        glyph_finish(self.style)
     }
 
     fn draw(&self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {

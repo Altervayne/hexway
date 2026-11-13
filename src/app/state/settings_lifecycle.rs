@@ -165,13 +165,16 @@ impl AppState {
         self.request_icons(pictures);
         self.place_system_caret();
         // Each frame says whether the window is in front: its tip follows.
-        if pane == Pane::Converter { self.follow_converter_tip(); }
+        if matches!(pane, Pane::Converter | Pane::ModulesHistory) { self.follow_converter_tip(); }
+        if pane == Pane::ModulesHistory { self.follow_modules_history(); }
     }
 
     /// A settings or editor window gained or lost the foreground: a shortcut
-    /// being recorded in one that lost it ends, and the Print Screen switch
-    /// and Windows' option are read again.
+    /// being recorded in one that lost it ends, the Print Screen switch
+    /// and Windows' option are read again, and the history window that came
+    /// forward reads the history again.
     pub(super) fn on_settings_activation_changed(&mut self) {
+        self.modules_history_activated();
         for pane in Pane::ALL {
             let Some(instance) = self.settings_app.pane_mut(pane) else {
                 continue;
@@ -198,7 +201,7 @@ impl AppState {
         };
         let outcome = act(&mut instance.view);
         self.act_on_settings_outcome(outcome);
-        if self.settings_app.acting == Pane::Converter { self.follow_converter_tip(); }
+        if matches!(self.settings_app.acting, Pane::Converter | Pane::ModulesHistory) { self.follow_converter_tip(); }
         self.follow_start_with_windows_page();
     }
 }

@@ -85,8 +85,9 @@ pub(crate) struct ModuleFacts {
     pub(crate) refreezing: bool,
     pub(crate) chip_shown: bool,
     pub(crate) chip_leaving: bool,
-    /// The colour history window, the settings window, the editor window.
-    pub(crate) windows: [bool; 3],
+    /// The colour history window, the settings window, the editor window,
+    /// the modules history window.
+    pub(crate) windows: [bool; 4],
     pub(crate) snap_pending: bool,
     pub(crate) snap_delay: bool,
     pub(crate) snap_chip: bool,
@@ -259,7 +260,8 @@ mod tests {
         assert!(!ends(ModuleFacts { chip_leaving: true, ..ModuleFacts::default() }), "the chip fades out first");
         assert!(!ends(ModuleFacts { refreezing: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { grab_waiting: true, ..ModuleFacts::default() }));
-        assert!(!ends(ModuleFacts { windows: [false, false, true], ..ModuleFacts::default() }));
+        assert!(!ends(ModuleFacts { windows: [false, false, true, false], ..ModuleFacts::default() }));
+        assert!(!ends(ModuleFacts { windows: [false, false, false, true], ..ModuleFacts::default() }), "the history window keeps it alive");
         assert!(!ends(ModuleFacts { snap_delay: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { snap_chip: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { recording: true, ..ModuleFacts::default() }), "a lone Hexsnap records on");

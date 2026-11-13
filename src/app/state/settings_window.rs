@@ -27,7 +27,7 @@ pub(super) struct LastStep {
 
 /// One of the windows built from the settings window's parts: the settings
 /// window, the editor window holding one record, Hexpick's colour history
-/// window, or the converter window.
+/// window, the converter window, or the modules history window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Pane {
     #[default]
@@ -35,11 +35,13 @@ pub(super) enum Pane {
     Record,
     ColourHistory,
     Converter,
+    ModulesHistory,
 }
 
 impl Pane {
     /// Every window, whether it is open or not.
-    pub(super) const ALL: [Pane; 4] = [Pane::Settings, Pane::Record, Pane::ColourHistory, Pane::Converter];
+    pub(super) const ALL: [Pane; 5] =
+        [Pane::Settings, Pane::Record, Pane::ColourHistory, Pane::Converter, Pane::ModulesHistory];
 }
 
 /// The settings app's part of the application state.
@@ -56,6 +58,10 @@ pub(super) struct SettingsApp {
     pub(super) converter_memory: crate::ui::ConverterMemory,
     /// The converter window's tip: its timing and its window.
     pub(super) converter_tip: super::settings_windows::ConverterTipSide,
+    /// The modules history window, while it is open, and its size and screen
+    /// once it closes.
+    pub(super) modules_window: Option<SettingsInstance>,
+    pub(super) modules_memory: crate::ui::HistoryMemory,
     pub(super) acting: Pane,
     /// The editor window's title as last given.
     pub(super) record_title: String,
@@ -93,6 +99,8 @@ impl Default for SettingsApp {
             converter_window: None,
             converter_memory: Default::default(),
             converter_tip: Default::default(),
+            modules_window: None,
+            modules_memory: Default::default(),
             acting: Pane::default(),
             record_title: String::new(),
             editor_seen: false,
@@ -118,6 +126,7 @@ impl SettingsApp {
             Pane::Record => self.record.as_mut(),
             Pane::ColourHistory => self.colour_window.as_mut(),
             Pane::Converter => self.converter_window.as_mut(),
+            Pane::ModulesHistory => self.modules_window.as_mut(),
         }
     }
 
@@ -127,6 +136,7 @@ impl SettingsApp {
             Pane::Record => self.record.as_ref(),
             Pane::ColourHistory => self.colour_window.as_ref(),
             Pane::Converter => self.converter_window.as_ref(),
+            Pane::ModulesHistory => self.modules_window.as_ref(),
         }
     }
 

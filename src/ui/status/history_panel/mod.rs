@@ -27,6 +27,8 @@ mod rows;
 pub use rows::{
     DetailInk, DetailMark, HistoryFeed, HistoryRow, RowAct, RowAction, RowDetail, RowThumb, Well,
 };
+pub(in crate::ui) use draw_row::{RowBoxes, RowLook, draw_history_row, glyph_finish};
+pub(in crate::ui) use rows::middle_trimmed;
 
 // -- Crate Imports --
 use super::chrome::PanelFrame;
@@ -36,7 +38,6 @@ use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize, TextStyle}
 use crate::ui::controls::wrap;
 use crate::ui::copy::{HISTORY_OPEN_WINDOW, HISTORY_PRESS_CHORD, HISTORY_PRESS_KEY};
 use layout::{MOST_ROWS, TEXT_LEFT, panel_size, rows_that_fit, text_right};
-use rows::middle_trimmed;
 
 /// How many ticks of the clock a row says "Copied".
 const COPIED_TICKS: u8 = 2;

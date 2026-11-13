@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use super::super::AppState;
 use super::super::timers::CONVERTER_TIP_TIMER;
 use crate::app::status::{CardStep, CardTiming, TimerAsk};
+use super::super::settings_instance::SettingsInstance;
 use crate::app::tip_surface::{TipLook, TipPlace, TipSurface};
 use crate::platform::ScreenRectangle;
 use crate::render::{DpiScale, LogicalRect, RenderDevice};
@@ -50,14 +51,25 @@ impl ConverterTipSide {
 }
 
 impl AppState {
-    /// The pointer or the focus moved in the converter window: the tip
-    /// follows. A press hides it at once.
+    /// The window whose tip is called for now, and the tip: the converter's,
+    /// or the history window's.
+    fn called_tip(&self) -> Option<(&SettingsInstance, ConverterTip)> {
+        let apps = &self.settings_app;
+        let converter = apps.converter_window.as_ref().and_then(|instance| Some((instance, instance.view.converter_tip()?)));
+        converter.or_else(|| apps.modules_window.as_ref().and_then(|instance| Some((instance, instance.view.modules_tip()?))))
+    }
+
+    /// The pointer or the focus moved in the converter window or the history
+    /// window: the tip follows. A press hides it at once.
     pub(in crate::app::state) fn follow_converter_tip(&mut self) {
-        let Some(instance) = self.settings_app.converter_window.as_ref() else {
+        let apps = &self.settings_app;
+        let open = apps.converter_window.as_ref().or(apps.modules_window.as_ref());
+        if open.is_none() {
             return;
-        };
-        let pressed = instance.view.converter_pressed();
-        let called = instance.view.converter_tip();
+        }
+        let pressed = apps.converter_window.as_ref().is_some_and(|instance| instance.view.converter_pressed())
+            || apps.modules_window.as_ref().is_some_and(|instance| instance.view.modules_pressed());
+        let called = self.called_tip().map(|(_, tip)| tip);
         let over = called.as_ref().map(|tip| tip.owner);
         let at_once = called.is_some_and(|tip| tip.immediate);
         let tip = &mut self.settings_app.converter_tip;
@@ -78,7 +90,7 @@ impl AppState {
 
     /// The rest before a tip, or its stay after the pointer left, has run.
     pub(in crate::app::state) fn on_converter_tip_timer(&mut self) {
-        let busy = self.settings_app.converter_window.is_none();
+        let busy = self.settings_app.converter_window.is_none() && self.settings_app.modules_window.is_none();
         let tip = &mut self.settings_app.converter_tip;
         let now = tip.now();
         let step = tip.timing.timer(now, busy);
@@ -120,8 +132,8 @@ impl AppState {
 
     fn show_converter_tip(&mut self, owner: ConverterTipOwner) {
         let (palette, style, motion) = (self.settings.palette, self.settings.effective.look.start_style, self.motion_scale);
-        let shown = self.settings_app.converter_window.as_ref().and_then(|instance| {
-            let tip = instance.view.converter_tip().filter(|tip| tip.owner == owner)?;
+        let shown = self.called_tip().and_then(|(instance, tip)| {
+            let tip = Some(tip).filter(|tip| tip.owner == owner)?;
             let handle = instance.handle;
             let screen = handle.monitor_work_area().unwrap_or_else(|| handle.screen_bounds());
             let origin = handle.client_origin();

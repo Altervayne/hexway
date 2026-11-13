@@ -8,7 +8,8 @@
 //! the history; in the editor window, which has no search, Up and Down walk
 //! the step rows (Alt moves the step) and Delete removes the one focused. Esc cancels the
 //! innermost thing open and never closes the window or navigates. The
-//! converter window answers its own keys (`converter_input`).
+//! converter window and the history window answer their own keys
+//! (`converter_input`, `module_history_input`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -27,6 +28,9 @@ impl SettingsView {
     pub fn on_key(&mut self, event: StartKeyEvent, now: Instant) -> SettingsOutcome {
         if self.is_converter() {
             return self.converter_key(event, now);
+        }
+        if self.is_modules_history() {
+            return self.modules_key(event);
         }
         self.fresh = false;
         if self.field.is_none() {

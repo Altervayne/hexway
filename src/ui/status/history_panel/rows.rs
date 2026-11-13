@@ -4,6 +4,12 @@
 //! value; the panel never learns what an entry is. `key` is the application's
 //! handle for the entry, handed back with an action.
 
+// -- Crate Imports --
+use crate::locale::TextKey;
+use crate::ui::copy::{
+    HISTORY_TIP_COPY, HISTORY_TIP_COPY_FILE, HISTORY_TIP_SHOW_FOLDER, HISTORY_TIP_STAR, HISTORY_TIP_STARRED,
+};
+
 /// What a row's well shows when it has no picture to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Well {
@@ -78,19 +84,25 @@ pub enum RowAct {
 }
 
 impl RowAct {
+    /// The words of the tip on the icon that does it.
+    pub fn tip(self) -> TextKey {
+        match self {
+            RowAct::Copy | RowAct::CopyImage => HISTORY_TIP_COPY,
+            RowAct::CopyFile => HISTORY_TIP_COPY_FILE,
+            RowAct::Open | RowAct::ShowInFolder => HISTORY_TIP_SHOW_FOLDER,
+            RowAct::Star { on: false } => HISTORY_TIP_STAR,
+            RowAct::Star { on: true } => HISTORY_TIP_STARRED,
+        }
+    }
+
     /// Whether doing it leaves the panel: it opens something else.
     pub(super) fn leaves(self) -> bool {
         matches!(self, RowAct::Open | RowAct::ShowInFolder)
     }
 
     /// Whether it is a copy, which Ctrl+C does.
-    pub(super) fn copies(self) -> bool {
+    pub(in crate::ui) fn copies(self) -> bool {
         matches!(self, RowAct::Copy | RowAct::CopyFile | RowAct::CopyImage)
-    }
-
-    /// Whether the row says "Copied" the moment it is asked.
-    pub(super) fn copies_at_once(self) -> bool {
-        matches!(self, RowAct::Copy | RowAct::CopyFile)
     }
 }
 
@@ -131,7 +143,7 @@ pub struct HistoryFeed {
 /// `text` cut in the middle, its start and its end kept around an ellipsis,
 /// so the longest start and end that fit `room` stay, the end a little
 /// shorter: a file name keeps the end of its name.
-pub(super) fn middle_trimmed(text: &str, room: f32, measure: &dyn Fn(&str) -> f32) -> String {
+pub(in crate::ui) fn middle_trimmed(text: &str, room: f32, measure: &dyn Fn(&str) -> f32) -> String {
     if measure(text) <= room {
         return text.to_owned();
     }

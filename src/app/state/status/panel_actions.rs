@@ -12,7 +12,7 @@
 use super::super::AppState;
 use crate::app::status::{SoundCommand, player_matches};
 use crate::app::windows::identity::program_path;
-use crate::platform::{LaunchRequest, MediaAction, return_focus};
+use crate::platform::{LaunchRequest, MediaAction};
 use crate::ui::{MediaPanelCommand, Page, PanelAction, RadioName, WindowsPage};
 
 /// Windows' own sound settings and per-app volume pages.
@@ -67,9 +67,7 @@ impl AppState {
             PanelAction::CopyHistoryEntry(key) => self.copy_history_entry(key),
             PanelAction::CopyHistoryFile(key) => self.copy_history_file(key),
             PanelAction::StarHistoryEntry(key) => self.star_history_entry(key),
-            // The history window is P9: until it exists the panel only closes,
-            // and the focus goes back to where it was.
-            PanelAction::OpenHistoryWindow => self.status_flyout.return_to.into_iter().for_each(return_focus),
+            PanelAction::OpenHistoryWindow => self.open_modules_history(),
         }
     }
 

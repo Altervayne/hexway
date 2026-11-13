@@ -90,7 +90,7 @@ impl SettingsView {
         let regions = self.regions();
         let title = self.catalog.text(copy::HISTORY_TITLE);
         let pin = (Target::History(HistoryTarget::Pin), self.keeps_on_top());
-        self.draw_fixed_title(context, palette, regions.title, (&EYEDROPPER, title), pin)?;
+        self.draw_fixed_title(context, palette, regions.title, (&EYEDROPPER, title), Some(pin))?;
         let Some(state) = self.history_state.clone() else {
             return Ok(());
         };
@@ -121,14 +121,15 @@ impl SettingsView {
     }
 
     /// The title bar of a window of a fixed size: its glyph, its name, Keep
-    /// on top (`pin`, and whether it is on), Minimize and Close.
+    /// on top (`pin`, and whether it is on, for a window that has one),
+    /// Minimize and Close.
     pub(super) fn draw_fixed_title(
         &mut self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         bounds: LogicalRect,
         (glyph, name): (&Glyph, &str),
-        (pin, on): (Target, bool),
+        pin: Option<(Target, bool)>,
     ) -> Result<(), RenderError> {
         context.fill_rect(bounds, palette.surface_base)?;
         let ink = if self.active { palette.text_secondary } else { palette.text_tertiary };
@@ -137,15 +138,17 @@ impl SettingsView {
         let title = LogicalRect { left: 48.0, right: bounds.right / 2.0, ..bounds };
         context.draw_text(name, TextStyle::Caption, title, ink, TextAlignment::Leading)?;
         let cells = self.regions().caption_cells();
-        let hot = self.hover == Some(pin) || self.pressed == Some(pin);
-        if on || hot {
-            let fill = if on { palette.accent_wash } else { palette.surface_control };
-            context.fill_rect(cells[0], fill)?;
+        if let Some((pin, on)) = pin {
+            let hot = self.hover == Some(pin) || self.pressed == Some(pin);
+            if on || hot {
+                let fill = if on { palette.accent_wash } else { palette.surface_control };
+                context.fill_rect(cells[0], fill)?;
+            }
+            let pin_ink = if on { palette.accent } else if hot { palette.text_primary } else { ink };
+            let pin_box = LogicalRect { left: cells[0].left + 15.0, top: 12.0, right: cells[0].left + 31.0, bottom: 28.0 };
+            context.stroke_glyph(&PIN, pin_box, pin_ink, GlyphFinish::Round)?;
+            self.hits.push((cells[0], pin));
         }
-        let pin_ink = if on { palette.accent } else if hot { palette.text_primary } else { ink };
-        let pin_box = LogicalRect { left: cells[0].left + 15.0, top: 12.0, right: cells[0].left + 31.0, bottom: 28.0 };
-        context.stroke_glyph(&PIN, pin_box, pin_ink, GlyphFinish::Round)?;
-        self.hits.push((cells[0], pin));
         for (cell, command) in [(cells[1], CaptionCommand::Minimize), (cells[2], CaptionCommand::Close)] {
             self.draw_caption_button(context, palette, cell, command)?;
             self.hits.push((cell, Target::Caption(command)));

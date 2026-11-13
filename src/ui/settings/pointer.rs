@@ -77,6 +77,7 @@ impl SettingsView {
                 ..
             } => self.pointer_released(position, now),
             StartPointerEvent::Wheel { delta, .. } if self.is_converter() => self.converter_wheel(delta as f32 / 120.0),
+            StartPointerEvent::Wheel { delta, .. } if self.is_modules_history() => self.modules_wheel(delta as f32 / 120.0),
             // The wheel scrolls the rail's list while the pointer is over it.
             StartPointerEvent::Wheel { delta, .. } if self.pointer_over(self.regions().rail) => {
                 // How far the list goes, on the device pixels it was drawn on.
@@ -145,6 +146,9 @@ impl SettingsView {
         if let Some(outcome) = self.converter_thumb_drag(position) {
             return outcome;
         }
+        if let Some(outcome) = self.modules_thumb_drag(position) {
+            return outcome;
+        }
         if self.pressed == Some(Target::Scrollbar) {
             let viewport = self.regions().viewport;
             let limit = self.scroll_limit();
@@ -199,6 +203,7 @@ impl SettingsView {
             self.focus = target;
         }
         self.converter_settle_press_focus();
+        self.modules_settle_press_focus();
         let in_menu = matches!(
             target,
             Some(

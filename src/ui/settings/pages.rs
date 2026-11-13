@@ -38,10 +38,12 @@ pub enum Page {
     Tray,
     /// The one record an editor window holds: on no rail, found by no search.
     Record,
-    /// What Hexpick's colour history window shows, and what the converter
-    /// window shows: on no rail, found by no search.
+    /// What Hexpick's colour history window shows, what the converter
+    /// window shows, and what the modules history window shows: on no rail,
+    /// found by no search.
     ColourHistory,
     Converter,
+    ModulesHistory,
 }
 
 impl Page {
@@ -88,6 +90,7 @@ impl Page {
             Page::Taskbar => copy::PAGE_TASKBAR,
             Page::ColourHistory => copy::HISTORY_TITLE,
             Page::Converter => crate::ui::converter::CONVERTER_TITLE,
+            Page::ModulesHistory => crate::ui::copy::MODULES_HISTORY_TITLE,
         }
     }
 
@@ -105,6 +108,7 @@ impl Page {
             Page::Keyboard => &glyph_settings::KEYBOARD,
             Page::ScreenTools | Page::ColourHistory => &glyph_instruments::EYEDROPPER,
             Page::Converter => &glyph_instruments::SWAP,
+            Page::ModulesHistory => &crate::ui::glyphs::history_glyphs::HISTORY,
             Page::Setup => &glyph_set::PAGE,
             Page::Taskbar => &glyph_settings::TASKBAR,
             Page::About => &glyph_edit::EXTERNAL,

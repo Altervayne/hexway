@@ -13,7 +13,7 @@
 
 // -- Crate Imports --
 use super::rows::{RowAct, RowAction};
-use super::{COPIED_TICKS, HistoryPanel, Target, layout, shifted};
+use super::{HistoryPanel, Target, layout, shifted};
 use crate::render::LogicalRect;
 use crate::ui::status::panel_input::{PanelAction, PanelKey, PanelOutcome, PanelPointer};
 
@@ -166,9 +166,6 @@ impl HistoryPanel {
         };
         if act.leaves() {
             return PanelOutcome::closing(Some(action));
-        }
-        if act.copies_at_once() {
-            self.copied = Some((key, COPIED_TICKS, false));
         }
         PanelOutcome::asking(action)
     }

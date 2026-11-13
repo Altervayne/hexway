@@ -63,6 +63,7 @@ impl SettingsView {
             text_menu_hits: Vec::new(),
             history_state: None,
             converter: None,
+            modules: None,
         }
     }
 

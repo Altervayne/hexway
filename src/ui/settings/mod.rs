@@ -63,6 +63,13 @@ mod layout_parts;
 mod lines_draw;
 mod look_rows;
 mod model;
+mod module_history_input;
+mod module_history_mode;
+mod module_history_pointer;
+#[cfg(test)]
+mod module_history_list_tests;
+#[cfg(test)]
+mod module_history_window_tests;
 mod nav_input;
 mod navigation;
 mod other_rows;
@@ -217,4 +224,6 @@ pub struct SettingsView {
     history_state: Option<crate::ui::hexpick::HistoryState>,
     /// What the converter window holds, when this view is one.
     converter: Option<crate::ui::converter::ConverterState>,
+    /// What the history window holds, when this view is one.
+    modules: Option<crate::ui::module_history::HistoryWindowState>,
 }

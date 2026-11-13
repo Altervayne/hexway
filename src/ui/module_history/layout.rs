@@ -1,0 +1,263 @@
+//! Where the history window's parts sit, in window DIPs, under the title
+//! bar: the rail of filters down the left (192 wide, its rows 176 across and
+//! 36 high, Favourites 32 under Colours) with a hairline for an edge, then
+//! to its right a strip of 44 holding the search box and the sort, a hairline,
+//! and the list of group headers (24) and rows (56) that scrolls, with a foot
+//! of 28 under it when the history was cut at its count. The window opens at
+//! 880 by 600 and sizes down to 640 by 440.
+
+// -- Crate Imports --
+use super::model::{HistoryFilter, Section};
+use crate::render::{LogicalRect, LogicalSize};
+use crate::ui::converter::thumb_span;
+use crate::ui::status::RowBoxes;
+
+/// The size the window opens at, and the smallest it sizes to.
+pub const MODULES_HISTORY_SIZE: LogicalSize = LogicalSize { width: 880.0, height: 600.0 };
+pub const MODULES_HISTORY_MINIMUM_SIZE: LogicalSize = LogicalSize { width: 640.0, height: 440.0 };
+
+/// The rail's width, and the room round its rows.
+const RAIL_WIDTH: f32 = 192.0;
+const RAIL_PADDING: f32 = 8.0;
+const RAIL_ITEM: f32 = 36.0;
+const RAIL_CHILD: f32 = 32.0;
+/// The strip's height, the search box's, and its width between its least and
+/// its most; the sort's link and the room at the strip's sides and between.
+const STRIP: f32 = 44.0;
+const SEARCH_HEIGHT: f32 = 30.0;
+const SEARCH_LEAST: f32 = 168.0;
+const SEARCH_MOST: f32 = 300.0;
+const LINK_HEIGHT: f32 = 24.0;
+const STRIP_SIDE: f32 = 12.0;
+const STRIP_GAP: f32 = 8.0;
+/// A group's header, and the foot under a cut list.
+pub(super) const HEADER: f32 = 24.0;
+const FOOT: f32 = 28.0;
+/// The scroll thumb's width and its inset from the list's right edge, and
+/// the width of the track it is taken and paged in.
+const THUMB_WIDTH: f32 = 4.0;
+const THUMB_INSET: f32 = 2.0;
+const TRACK_WIDTH: f32 = 12.0;
+
+/// A rect from its edges.
+pub(super) fn rect(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {
+    LogicalRect { left, top, right, bottom }
+}
+
+/// The window's regions below its title bar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::ui) struct Frame {
+    /// The rail's column, its edge hairline inside its right side.
+    pub(in crate::ui) rail: LogicalRect,
+    /// Everything right of the rail.
+    pub(in crate::ui) main: LogicalRect,
+    pub(in crate::ui) strip: LogicalRect,
+    /// Where the list shows.
+    pub(in crate::ui) list: LogicalRect,
+    pub(in crate::ui) foot: Option<LogicalRect>,
+}
+
+impl Frame {
+    /// The regions of a window of `size` whose title bar is `title` high,
+    /// with a foot while `cut`.
+    pub(in crate::ui) fn of(size: LogicalSize, title: f32, cut: bool) -> Frame {
+        let rail = rect(0.0, title, (RAIL_WIDTH + 1.0).min(size.width), size.height);
+        let main = rect(rail.right, title, size.width.max(rail.right), size.height);
+        let strip = LogicalRect { bottom: main.top + STRIP, ..main };
+        let foot_top = (size.height - FOOT).max(strip.bottom + 1.0);
+        let list = LogicalRect { top: strip.bottom + 1.0, bottom: if cut { foot_top } else { size.height }, ..main };
+        let foot = cut.then_some(LogicalRect { top: foot_top, ..main });
+        Frame { rail, main, strip, list, foot }
+    }
+
+    /// The hairline under the strip, 12 in from each side.
+    pub(in crate::ui) fn strip_rule(&self) -> LogicalRect {
+        rect(self.main.left + STRIP_SIDE, self.strip.bottom, self.main.right - STRIP_SIDE, self.strip.bottom + 1.0)
+    }
+
+    /// The rail's rows, each filter with its place, whole across the rail
+    /// inside its padding.
+    pub(in crate::ui) fn rail_items(&self) -> Vec<(HistoryFilter, LogicalRect)> {
+        let mut top = self.rail.top + RAIL_PADDING;
+        HistoryFilter::RAIL
+            .iter()
+            .map(|filter| {
+                let height = if *filter == HistoryFilter::Favourites { RAIL_CHILD } else { RAIL_ITEM };
+                let place = rect(RAIL_PADDING, top, RAIL_WIDTH - RAIL_PADDING, top + height);
+                top += height;
+                (*filter, place)
+            })
+            .collect()
+    }
+
+    /// The search box and the sort's link, the link `sort_width` wide at the
+    /// strip's right, the box taking what the link leaves between its least
+    /// and its most.
+    pub(in crate::ui) fn strip_parts(&self, sort_width: f32) -> (LogicalRect, LogicalRect) {
+        let link_top = self.strip.top + (STRIP - LINK_HEIGHT) / 2.0;
+        let link_right = self.main.right - STRIP_SIDE;
+        let link = rect(link_right - sort_width, link_top, link_right, link_top + LINK_HEIGHT);
+        let left = self.main.left + STRIP_SIDE;
+        let room = (link.left - STRIP_GAP - left).clamp(SEARCH_LEAST, SEARCH_MOST);
+        let top = self.strip.top + (STRIP - SEARCH_HEIGHT) / 2.0;
+        (rect(left, top, left + room, top + SEARCH_HEIGHT), link)
+    }
+
+    /// The track the scroll thumb runs in, at the list's right edge.
+    pub(in crate::ui) fn track(&self) -> LogicalRect {
+        LogicalRect { left: self.list.right - TRACK_WIDTH, ..self.list }
+    }
+
+    /// The scroll thumb for a list of `content` high seen through `scroll`,
+    /// none while it all shows.
+    pub(in crate::ui) fn thumb(&self, content: f32, scroll: f32) -> Option<LogicalRect> {
+        let room = self.list.height();
+        let (top, length) = thumb_span(room, scroll, content - room)?;
+        let right = self.list.right - THUMB_INSET;
+        Some(rect(right - THUMB_WIDTH, self.list.top + top, right, self.list.top + top + length))
+    }
+}
+
+/// A line of the list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ui) enum Line {
+    /// The header of a section, by its place.
+    Header(usize),
+    /// An entry, by its place in the model.
+    Row(usize),
+}
+
+/// A line and where it sits in the list's own coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::ui) struct Placed {
+    pub(in crate::ui) top: f32,
+    pub(in crate::ui) height: f32,
+    pub(in crate::ui) line: Line,
+}
+
+impl Placed {
+    pub(in crate::ui) fn bottom(&self) -> f32 {
+        self.top + self.height
+    }
+}
+
+/// The lines of `sections` one under another, and the height they make.
+pub(in crate::ui) fn place_lines(sections: &[Section]) -> (Vec<Placed>, f32) {
+    let mut placed = Vec::new();
+    let mut top = 0.0;
+    for (index, section) in sections.iter().enumerate() {
+        if section.group.is_some() {
+            placed.push(Placed { top, height: HEADER, line: Line::Header(index) });
+            top += HEADER;
+        }
+        for place in &section.items {
+            placed.push(Placed { top, height: RowBoxes::HEIGHT, line: Line::Row(*place) });
+            top += RowBoxes::HEIGHT;
+        }
+    }
+    (placed, top)
+}
+
+/// The lines that show in a list `height` high scrolled by `scroll`.
+pub(in crate::ui) fn visible(placed: &[Placed], scroll: f32, height: f32) -> &[Placed] {
+    let first = placed.partition_point(|line| line.bottom() <= scroll);
+    let end = placed.partition_point(|line| line.top < scroll + height);
+    &placed[first..end.max(first)]
+}
+
+/// The scroll that shows a line at `top` and `height` whole in a list
+/// `viewport` high: `scroll` when it does already.
+pub(in crate::ui) fn scroll_to_show(line: (f32, f32), scroll: f32, viewport: f32) -> f32 {
+    let (top, height) = line;
+    if top < scroll {
+        top
+    } else if top + height > scroll + viewport {
+        top + height - viewport
+    } else {
+        scroll
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{Frame, Line, MODULES_HISTORY_MINIMUM_SIZE, MODULES_HISTORY_SIZE, place_lines, scroll_to_show, visible};
+    use crate::render::LogicalSize;
+    use crate::ui::module_history::model::{DayGroup, HistoryFilter, Section};
+
+    fn section(group: Option<DayGroup>, items: &[usize]) -> Section {
+        Section { group, date: None, items: items.to_vec() }
+    }
+
+    #[test]
+    fn the_window_at_880_by_600_has_a_192_rail_a_44_strip_and_a_list_under_the_hairline() {
+        let frame = Frame::of(MODULES_HISTORY_SIZE, 40.0, false);
+        assert_eq!((frame.rail.left, frame.rail.right, frame.rail.top), (0.0, 193.0, 40.0));
+        assert_eq!((frame.main.left, frame.main.right), (193.0, 880.0));
+        assert_eq!((frame.strip.top, frame.strip.bottom), (40.0, 84.0));
+        assert_eq!((frame.list.top, frame.list.bottom), (85.0, 600.0));
+        assert_eq!(frame.strip_rule().left, 205.0, "12 in from the strip's side");
+        let items = frame.rail_items();
+        assert_eq!(items.len(), 7);
+        assert_eq!((items[0].1.left, items[0].1.right, items[0].1.top, items[0].1.bottom), (8.0, 184.0, 48.0, 84.0));
+        let favourites = items.iter().find(|(filter, _)| *filter == HistoryFilter::Favourites).expect("favourites").1;
+        assert_eq!(favourites.height(), 32.0, "a child row is 32");
+        assert!(items.iter().all(|(_, place)| place.bottom <= frame.rail.bottom), "every filter fits at 440 too");
+    }
+
+    #[test]
+    fn a_cut_list_leaves_28_for_its_foot_and_the_rail_fits_the_smallest_window() {
+        let frame = Frame::of(MODULES_HISTORY_MINIMUM_SIZE, 40.0, true);
+        let foot = frame.foot.expect("a foot");
+        assert_eq!((foot.top, foot.bottom, frame.list.bottom), (412.0, 440.0, 412.0));
+        let last = frame.rail_items().last().expect("rows").1;
+        assert!(last.bottom <= 440.0, "{last:?}");
+    }
+
+    #[test]
+    fn the_search_box_takes_what_the_sort_leaves_between_168_and_300() {
+        let wide = Frame::of(MODULES_HISTORY_SIZE, 40.0, false);
+        let (search, sort) = wide.strip_parts(90.0);
+        assert_eq!((search.left, search.width(), search.height()), (205.0, 300.0, 30.0));
+        assert_eq!((sort.right, sort.height()), (868.0, 24.0));
+        let narrow = Frame::of(LogicalSize { width: 440.0, height: 440.0 }, 40.0, false);
+        let (search, sort) = narrow.strip_parts(90.0);
+        assert_eq!(search.width(), 168.0, "never under 168");
+        assert!(sort.left > 0.0);
+    }
+
+    #[test]
+    fn lines_stack_headers_of_24_over_rows_of_56_and_only_the_ones_in_view_show() {
+        let sections = [section(Some(DayGroup::Today), &[0, 1]), section(Some(DayGroup::Earlier), &[2])];
+        let (placed, height) = place_lines(&sections);
+        assert_eq!(height, 24.0 + 112.0 + 24.0 + 56.0);
+        assert_eq!(placed[0].line, Line::Header(0));
+        assert_eq!((placed[2].top, placed[2].line), (80.0, Line::Row(1)));
+        assert_eq!(visible(&placed, 0.0, 100.0).len(), 3, "a header and two rows start in the first 100");
+        assert_eq!(visible(&placed, 24.0, 56.0).len(), 1, "exactly the first row");
+        assert_eq!(visible(&placed, 25.0, 56.0).len(), 2, "a sliver of the next");
+        assert!(visible(&placed, 1000.0, 100.0).is_empty());
+        let (headerless, flat) = place_lines(&[section(None, &[0, 1, 2])]);
+        assert_eq!((headerless.len(), flat), (3, 168.0), "a list with no groups has no headers");
+    }
+
+    #[test]
+    fn scrolling_to_a_row_shows_it_whole_and_leaves_a_row_in_view_alone() {
+        assert_eq!(scroll_to_show((80.0, 56.0), 0.0, 100.0), 36.0);
+        assert_eq!(scroll_to_show((80.0, 56.0), 200.0, 100.0), 80.0);
+        assert_eq!(scroll_to_show((80.0, 56.0), 60.0, 100.0), 60.0);
+    }
+
+    #[test]
+    fn the_thumb_shows_only_while_rows_are_out_of_view_and_reaches_the_end() {
+        let frame = Frame::of(MODULES_HISTORY_SIZE, 40.0, false);
+        assert_eq!(frame.thumb(400.0, 0.0), None);
+        let top = frame.thumb(2000.0, 0.0).expect("hidden rows");
+        let bottom = frame.thumb(2000.0, 2000.0 - frame.list.height()).expect("hidden rows");
+        assert_eq!((top.top, top.right), (frame.list.top, frame.list.right - 2.0));
+        assert!((bottom.bottom - frame.list.bottom).abs() < 0.01);
+    }
+}

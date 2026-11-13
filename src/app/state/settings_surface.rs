@@ -26,6 +26,9 @@ impl AppState {
         if let Some(instance) = &self.settings_app.converter_window {
             instance.handle.set_title(self.catalog().text(crate::ui::CONVERTER_TITLE));
         }
+        if let Some(instance) = &self.settings_app.modules_window {
+            instance.handle.set_title(self.catalog().text(crate::ui::copy::MODULES_HISTORY_TITLE));
+        }
     }
 
     /// Whether `window` is the settings window, the editor window or the
@@ -45,7 +48,7 @@ impl AppState {
         }
         instance.follow_own_icon(&self.render_device);
         self.draw_pane(pane);
-        if pane == Pane::Converter {
+        if matches!(pane, Pane::Converter | Pane::ModulesHistory) {
             self.reanchor_converter_tip();
         }
     }

@@ -139,7 +139,7 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Colours => super::colours::COLOURS,
         Page::StartButton => super::colours::START_BUTTON_PAGE,
         // Its rows are the record's, from the model.
-        Page::Record | Page::ColourHistory | Page::Converter => &[],
+        Page::Record | Page::ColourHistory | Page::Converter | Page::ModulesHistory => &[],
     }
 }
 

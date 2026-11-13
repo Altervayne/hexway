@@ -1,8 +1,9 @@
 //! The converter window's tips: what a unit's line in the picker says (the
 //! unit's own tip, then a line for each flag it carries), Swap's word with
-//! its keys as chips, and what the Colour page's CMYK row is. The window only
-//! says what a tip holds and where its control sits; the application owns the
-//! rest, when it shows, and the surface it shows on.
+//! its keys as chips, and what the Colour page's CMYK row is; the history
+//! window's action icons use the same kind of tip. The window only says what
+//! a tip holds and where its control sits; the application owns the rest,
+//! when it shows, and the surface it shows on.
 
 // -- Crate Imports --
 use super::colour_model::ColourRow;
@@ -29,6 +30,8 @@ pub enum ConverterTipOwner {
     Unit(usize),
     /// The Colour page's CMYK row.
     Cmyk,
+    /// An action icon of a row of the history window.
+    HistoryAction(crate::ui::RowAct),
 }
 
 /// A tip: its owner, the lines it says, the keys it shows as chips and the

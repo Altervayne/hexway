@@ -45,6 +45,7 @@ impl AppState {
     ) {
         self.note_history_opened(SystemTime::now());
         self.renew_history_thumbs();
+        self.modules_thumbs_stale();
         self.module_history.panel_asked = None;
         self.module_history.panel_pixels = None;
         let style = self.settings.effective.look.start_style;
@@ -67,6 +68,7 @@ impl AppState {
         let pixels = self.panel_pixels();
         if self.module_history.panel_pixels.replace(pixels).is_some_and(|before| before != pixels) {
             self.renew_history_thumbs();
+            self.modules_thumbs_stale();
         }
         let feed = self.history_feed(true);
         let Some(StatusPanel::History(panel)) = self.status_flyout.panel.as_mut() else {
@@ -86,7 +88,8 @@ impl AppState {
         }
     }
 
-    /// A still's copy came to its end: its row says how it went.
+    /// A still's copy came to its end: its row says how it went, in the
+    /// panel and in the window.
     pub(super) fn mark_history_copy(&mut self, key: u64, failed: bool) {
         let listed = match self.status_flyout.panel.as_mut() {
             Some(StatusPanel::History(panel)) if self.status_flyout.visible => panel.set_copied(key, failed),
@@ -95,6 +98,7 @@ impl AppState {
         if listed {
             self.place_and_draw_status();
         }
+        self.mark_modules_copy(key, failed);
     }
 
     /// A view of the history closed: with no other open, its thumbnails go.
@@ -102,6 +106,8 @@ impl AppState {
         if !self.history_panel_open() {
             self.module_history.panel_asked = None;
             self.module_history.panel_pixels = None;
+        }
+        if !self.history_panel_open() && !self.modules_window_open() {
             self.close_history_thumbs();
         }
     }
@@ -171,7 +177,7 @@ impl AppState {
     }
 
     /// The capture hotkey as it is written, when Hexsnap has one.
-    fn capture_key_text(&self) -> Option<String> {
+    pub(super) fn capture_key_text(&self) -> Option<String> {
         match self.settings_app.hexpick.snap_settings().capture.hotkey {
             crate::config::HotkeySetting::Chord(chord) => Some(chord_keys(chord, self.catalog()).join("+")),
             crate::config::HotkeySetting::Off => None,

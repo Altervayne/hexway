@@ -117,7 +117,7 @@ impl SettingsView {
         let regions = self.regions();
         let catalog = self.catalog;
         let pin = (Target::Converter(ConverterTarget::Pin), self.converter.as_ref().is_some_and(|state| state.pinned));
-        self.draw_fixed_title(context, palette, regions.title, (&SWAP, catalog.text(CONVERTER_TITLE)), pin)?;
+        self.draw_fixed_title(context, palette, regions.title, (&SWAP, catalog.text(CONVERTER_TITLE)), Some(pin))?;
         let Some(state) = self.converter.as_mut() else {
             return Ok(());
         };

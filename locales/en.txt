@@ -6256,3 +6256,40 @@ tip_copy_file = Copy file
 tip_show_folder = Show in folder
 tip_star = Star
 tip_starred = Starred
+
+[history.window]
+# The history window's caption, and its button on the bar.
+title = Hexway history
+# The search box's hint.
+search = Search history
+# The rail's filters, by what an entry is; Favourites sits under Colours.
+filter_all = All
+filter_screenshots = Screenshots
+filter_recordings = Recordings
+filter_text = Text
+filter_colours = Colours
+filter_favourites = Favourites
+filter_measures = Measures
+# The sorts; the strip's link names the one the list is in.
+sort_newest = Newest
+sort_oldest = Oldest
+sort_name = Name
+sort_size = Size
+# The day groups of a list sorted by time.
+day_today = Today
+day_yesterday = Yesterday
+day_week = This week
+day_earlier = Earlier
+# A search that finds nothing. {query}: what was typed.
+no_match = Nothing matches "{query}"
+clear_search = Clear search
+# A filter that holds nothing, and the button that leaves it.
+none_screenshots = No screenshots
+none_recordings = No recordings
+none_text = No text
+none_colours = No colours
+none_favourites = No favourites
+none_measures = No measures
+show_all = Show all
+# Under a list whose oldest entries were let go. {limit}: how many the history keeps.
+latest = Showing the latest {limit}

@@ -31,6 +31,9 @@ impl SettingsView {
         if let Target::Converter(converter) = target {
             return self.converter_activate(converter, began);
         }
+        if let Target::ModulesHistory(modules) = target {
+            return self.modules_activate(modules);
+        }
         let hooked = self.editor_activate(target, began).or_else(|| self.setup_activate(target));
         let hooked = hooked.or_else(|| self.status_activate(target)).or_else(|| self.taskbar_activate(target));
         let hooked = hooked.or_else(|| self.shortcut_list_activate(target));
@@ -206,7 +209,8 @@ impl SettingsView {
             | Target::Browse(_)
             | Target::SeedTrack(..)
             | Target::History(_)
-            | Target::Converter(_) => SettingsOutcome::unchanged(),
+            | Target::Converter(_)
+            | Target::ModulesHistory(_) => SettingsOutcome::unchanged(),
             Target::UseColour(row, colour) => self.use_colour(row, colour),
         }
     }

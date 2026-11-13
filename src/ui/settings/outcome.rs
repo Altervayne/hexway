@@ -63,6 +63,8 @@ pub enum SettingsAction {
     /// An action of the colour history window, and of the converter window.
     Colour(ColourAction),
     Converter(super::converter_mode::ConverterAction),
+    /// What the modules history window asks, by a row's key.
+    ModulesHistory(crate::ui::module_history::HistoryAction),
     /// Make a change, live, as one step; `label` names it in the history
     /// ("Bar style to Console"), and a change from the same `coalesce` row
     /// within a moment joins the step before it.

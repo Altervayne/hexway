@@ -17,6 +17,7 @@ pub(super) const SETTINGS_SLOT_KEY: u64 = 0x4845_5857_4159_5345;
 pub(super) const RECORD_SLOT_KEY: u64 = 0x4845_5857_4159_4544;
 pub(super) const HISTORY_SLOT_KEY: u64 = 0x4845_5857_4159_4849;
 pub(super) const CONVERTER_SLOT_KEY: u64 = 0x4845_5857_4159_434F;
+pub(super) const MODULES_SLOT_KEY: u64 = 0x4845_5857_4159_4D48;
 
 /// The button key of `pane`'s window.
 pub(super) fn pane_slot_key(pane: Pane) -> u64 {
@@ -25,6 +26,7 @@ pub(super) fn pane_slot_key(pane: Pane) -> u64 {
         Pane::Record => RECORD_SLOT_KEY,
         Pane::ColourHistory => HISTORY_SLOT_KEY,
         Pane::Converter => CONVERTER_SLOT_KEY,
+        Pane::ModulesHistory => MODULES_SLOT_KEY,
     }
 }
 
@@ -74,8 +76,8 @@ pub(super) fn own_first(
 #[cfg(test)]
 mod tests {
     use super::{
-        CONVERTER_SLOT_KEY, HISTORY_SLOT_KEY, RECORD_SLOT_KEY, SETTINGS_SLOT_KEY, own_click, own_first, own_pane, own_press,
-        pane_slot_key,
+        CONVERTER_SLOT_KEY, HISTORY_SLOT_KEY, MODULES_SLOT_KEY, RECORD_SLOT_KEY, SETTINGS_SLOT_KEY, own_click, own_first,
+        own_pane, own_press, pane_slot_key,
     };
     use crate::app::state::settings_window::Pane;
     use crate::app::windows::clicks::ClickAct;
@@ -118,7 +120,7 @@ mod tests {
 
     #[test]
     fn each_own_button_minimizes_its_window_in_front_brings_it_forward_behind_and_ignores_a_second_click() {
-        for key in [SETTINGS_SLOT_KEY, RECORD_SLOT_KEY, HISTORY_SLOT_KEY, CONVERTER_SLOT_KEY] {
+        for key in [SETTINGS_SLOT_KEY, RECORD_SLOT_KEY, HISTORY_SLOT_KEY, CONVERTER_SLOT_KEY, MODULES_SLOT_KEY] {
             let window = key as isize;
             assert_eq!(own_click(key, own_press(key, true), false), ClickAct::Minimize(window));
             assert_eq!(own_click(key, own_press(key, false), false), ClickAct::Activate(window));
@@ -128,6 +130,7 @@ mod tests {
         assert_eq!(own_pane(RECORD_SLOT_KEY), Some(Pane::Record));
         assert_eq!(own_pane(HISTORY_SLOT_KEY), Some(Pane::ColourHistory));
         assert_eq!(own_pane(CONVERTER_SLOT_KEY), Some(Pane::Converter));
+        assert_eq!(own_pane(MODULES_SLOT_KEY), Some(Pane::ModulesHistory));
         assert_eq!(own_pane(7), None);
     }
 

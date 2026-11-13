@@ -55,9 +55,33 @@ pub(super) fn rows_that_fit(most: f32, total: usize) -> usize {
     total.min(MOST_ROWS).min(room)
 }
 
-/// The row in `slot` of the rows in view, plate and all.
-pub(super) fn plate(slot: usize) -> LogicalRect {
-    rect(PLATE_INSET, HEADER + ROW * slot as f32, WIDTH - PLATE_INSET * 2.0, ROW)
+/// The parts of a row that spans `left..right` and starts at `top`, whatever
+/// the surface it is on: its plate, its well, its two lines of text within
+/// `right`, and its hover actions, the last at the right edge.
+pub(super) fn row_plate(left: f32, right: f32, top: f32) -> LogicalRect {
+    rect(left + PLATE_INSET, top, right - left - PLATE_INSET * 2.0, ROW)
+}
+
+pub(super) fn row_well(left: f32, top: f32) -> LogicalRect {
+    rect(left + PADDING, top + 8.0, WELL_WIDTH, WELL_HEIGHT)
+}
+
+pub(super) fn row_lines(left: f32, top: f32, right: f32) -> (LogicalRect, LogicalRect) {
+    let (first, second) = (top + 9.0, top + 31.0);
+    (
+        LogicalRect { left: left + TEXT_LEFT, top: first, right, bottom: first + 20.0 },
+        LogicalRect { left: left + TEXT_LEFT, top: second, right, bottom: second + 16.0 },
+    )
+}
+
+pub(super) fn row_action(right: f32, top: f32, index: usize, count: usize) -> LogicalRect {
+    rect(right - PADDING - ACTION * (count - index) as f32, top + (ROW - ACTION) / 2.0, ACTION, ACTION)
+}
+
+/// Where a row's text ends: at the right edge, or before its `count` hover
+/// actions and the gap ahead of them.
+pub(super) fn row_text_right(right: f32, count: usize) -> f32 {
+    if count == 0 { right - PADDING } else { right - PADDING - ACTION * count as f32 - PADDING }
 }
 
 /// The slot a point `y` down the panel falls in, among `shown` rows.
@@ -66,31 +90,15 @@ pub(super) fn slot_at(y: f32, shown: usize) -> Option<usize> {
     (slot >= 0.0 && (slot as usize) < shown).then_some(slot as usize)
 }
 
-/// The well of the row in `slot`.
-pub(super) fn well(slot: usize) -> LogicalRect {
-    rect(PADDING, HEADER + ROW * slot as f32 + 8.0, WELL_WIDTH, WELL_HEIGHT)
-}
-
-/// The row's two lines of text, within `right`.
-pub(super) fn lines(slot: usize, right: f32) -> (LogicalRect, LogicalRect) {
-    let top = HEADER + ROW * slot as f32 + 9.0;
-    (
-        LogicalRect { left: TEXT_LEFT, top, right, bottom: top + 20.0 },
-        LogicalRect { left: TEXT_LEFT, top: top + 22.0, right, bottom: top + 38.0 },
-    )
-}
-
 /// The `index`th of `count` hover actions of the row in `slot`, the last
 /// at the right edge.
 pub(super) fn action(slot: usize, index: usize, count: usize) -> LogicalRect {
-    let left = WIDTH - PADDING - ACTION * (count - index) as f32;
-    rect(left, HEADER + ROW * slot as f32 + (ROW - ACTION) / 2.0, ACTION, ACTION)
+    row_action(WIDTH, HEADER + ROW * slot as f32, index, count)
 }
 
-/// Where a row's text ends: at the right edge, or before its `count` hover
-/// actions and the gap ahead of them.
+/// Where a row's text ends in the panel.
 pub(super) fn text_right(count: usize) -> f32 {
-    if count == 0 { WIDTH - PADDING } else { WIDTH - PADDING - ACTION * count as f32 - PADDING }
+    row_text_right(WIDTH, count)
 }
 
 /// The header's link, whose words are `words` wide.
@@ -118,7 +126,7 @@ pub(super) fn thumb(total: usize, shown: usize, first: usize) -> Option<LogicalR
 
 #[cfg(test)]
 mod tests {
-    use super::{HEADER, ROW, WIDTH, action, link, panel_size, plate, rows_that_fit, slot_at, text_right, thumb, well};
+    use super::{HEADER, ROW, WIDTH, action, link, panel_size, row_plate, row_well, rows_that_fit, slot_at, text_right, thumb};
 
     #[test]
     fn seven_rows_make_a_panel_of_four_hundred_and_thirty_two() {
@@ -141,9 +149,9 @@ mod tests {
 
     #[test]
     fn a_row_keeps_its_well_its_text_and_its_actions_inside_the_plate() {
-        let plate = plate(1);
+        let plate = row_plate(0.0, WIDTH, HEADER + ROW);
         assert_eq!((plate.left, plate.top, plate.right, plate.bottom), (4.0, 96.0, 356.0, 152.0));
-        let well = well(1);
+        let well = row_well(0.0, HEADER + ROW);
         assert_eq!((well.left, well.top, well.right, well.bottom), (12.0, 104.0, 76.0, 144.0));
         let last = action(1, 1, 2);
         assert_eq!((last.right, last.left), (348.0, 320.0), "the last action ends 12 in");

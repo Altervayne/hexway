@@ -20,7 +20,8 @@ use crate::ui::{
     HISTORY_SIZE, MINIMUM_HEIGHT, RECORD_MINIMUM_SIZE, RecordRequest, SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter,
     SettingsView,
 };
-use crate::ui::{CONVERTER_MINIMUM_SIZE, CONVERTER_TITLE, ConverterMemory, Prefill};
+use crate::ui::copy::MODULES_HISTORY_TITLE;
+use crate::ui::{CONVERTER_MINIMUM_SIZE, CONVERTER_TITLE, ConverterMemory, MODULES_HISTORY_MINIMUM_SIZE, Prefill};
 
 /// The settings window and what backs it.
 pub(super) struct SettingsInstance {
@@ -90,6 +91,21 @@ impl SettingsInstance {
         let view = SettingsView::converter_window(model, style, catalog, opens);
         let window = create_fixed_window(client, dpi, catalog.text(CONVERTER_TITLE))?;
         let minimum = CONVERTER_MINIMUM_SIZE;
+        window.handle().set_minimum_size(minimum.width as u32, minimum.height as u32);
+        SettingsInstance::with_window(render_device, client, window, view)
+    }
+
+    /// The modules history window: the settings window's frame, without a
+    /// maximize box, sizing from its edges down to its minimum.
+    pub(super) fn modules_history(
+        render_device: &RenderDevice,
+        (client, dpi): (ScreenRectangle, u32),
+        (model, style): (SettingsModel, BarStyle),
+        catalog: &'static Catalog,
+    ) -> Result<SettingsInstance, Error> {
+        let view = SettingsView::modules_history_window(model, style, catalog);
+        let window = create_fixed_window(client, dpi, catalog.text(MODULES_HISTORY_TITLE))?;
+        let minimum = MODULES_HISTORY_MINIMUM_SIZE;
         window.handle().set_minimum_size(minimum.width as u32, minimum.height as u32);
         SettingsInstance::with_window(render_device, client, window, view)
     }

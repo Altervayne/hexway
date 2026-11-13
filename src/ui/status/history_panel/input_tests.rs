@@ -98,7 +98,9 @@ fn a_click_on_a_file_row_opens_it_and_closes_the_panel_while_a_copy_keeps_it_and
     assert!(folder.dismiss && folder.action == Some(PanelAction::ShowHistoryEntry(1)));
     let copied = click(&mut panel, action_at(0, 0, 2));
     assert!(!copied.dismiss && copied.action == Some(PanelAction::CopyHistoryEntry(1)));
-    assert!(panel.says_copied(0), "the row says Copied");
+    assert!(!panel.says_copied(0), "nothing is said before the clipboard answers");
+    assert!(panel.set_copied(1, false));
+    assert!(panel.says_copied(0), "the row says Copied once told");
     assert_eq!(click(&mut panel, action_at(0, 0, 2)).action, None, "the copied row shows no actions: a click where they were does nothing");
 }
 
@@ -107,6 +109,8 @@ fn a_measure_copies_on_a_click_and_the_copied_word_runs_down_on_the_clock() {
     let mut panel = panel_of(rows());
     let outcome = click(&mut panel, centre(2));
     assert!(!outcome.dismiss && outcome.action == Some(PanelAction::CopyHistoryEntry(3)));
+    assert!(!panel.says_copied(2), "a copy that failed would never say Copied");
+    assert!(panel.set_copied(3, false));
     assert!(panel.says_copied(2));
     assert!(!panel.tick(), "still there after the first tick");
     assert!(panel.says_copied(2));
@@ -168,7 +172,7 @@ fn control_c_copies_the_focused_row_and_does_nothing_for_a_row_that_cannot() {
     panel.on_key(PanelKey::Down);
     let copied = panel.on_key(PanelKey::Copy);
     assert!(!copied.dismiss && copied.action == Some(PanelAction::CopyHistoryEntry(1)));
-    assert!(panel.says_copied(0));
+    assert!(!panel.says_copied(0), "Ctrl+C waits for the clipboard too");
     panel.on_key(PanelKey::Down);
     assert_eq!(panel.on_key(PanelKey::Copy).action, None, "a missing file");
     panel.on_key(PanelKey::End);
@@ -217,6 +221,7 @@ fn a_new_list_keeps_the_focus_on_its_row_and_drops_a_copied_row_that_left() {
     panel.on_key(PanelKey::Down);
     panel.on_key(PanelKey::Down);
     panel.on_key(PanelKey::Copy);
+    assert!(panel.set_copied(2, false));
     assert_eq!((panel.focus, panel.says_copied(1)), (Some(1), true));
     let mut newer = many(3);
     newer.insert(0, row(9, None, &[]));

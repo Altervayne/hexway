@@ -84,7 +84,7 @@ fn the_pictures_are_decoded_for_the_exact_pixels_the_well_draws_at_every_scale()
     for percent in [100u32, 125, 150, 175, 200, 300] {
         let scale = DpiScale::from_dots_per_inch(96 * percent / 100);
         let (width, height) = HistoryPanel::picture_pixels(scale);
-        let well = layout::well(0);
+        let well = layout::row_well(0.0, layout::HEADER);
         let pixel = scale.device_pixel();
         let drawn = |dips: f32| ((dips - 2.0 * pixel) / pixel).round() as u32;
         assert_eq!((width, height), (drawn(well.width()), drawn(well.height())), "{percent} percent");

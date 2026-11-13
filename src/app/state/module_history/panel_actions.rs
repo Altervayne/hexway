@@ -1,5 +1,5 @@
-//! What a row of the History panel asks of the application, by the row's
-//! key. Open and Show in folder go to the launcher worker with the file's
+//! What a row of the History panel or of the history window asks of the
+//! application, by the row's key. Open and Show in folder go to the launcher worker with the file's
 //! place now (where it moved to, or where it changed in place); copying a
 //! colour or a measure puts its text on the clipboard, a recording puts its
 //! file there as Explorer does, and a still is read and decoded by its own
@@ -13,6 +13,7 @@
 
 // -- Std Imports --
 use std::path::PathBuf;
+use std::rc::Rc;
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -22,7 +23,7 @@ use crate::app::module_history::{FeedItem, StillReader};
 use crate::config::module_history::{
     EntryBody, FileReference, FileState, HistoryEntry, Payload, PayloadKind, payload_path,
 };
-use crate::platform::{LaunchRequest, SystemEvent, copy_file, copy_image};
+use crate::platform::{LaunchRequest, SystemEvent, copy_file, copy_image, copy_text};
 use crate::screen_tools::Pixel;
 use crate::ui::colour_text;
 
@@ -56,9 +57,10 @@ fn still_source(file: Option<&FileReference>, payload: Option<Payload>, state: O
 }
 
 impl AppState {
-    /// The item of the panel's list whose row has `key`.
+    /// The item of the list whose row has `key`: a row of the panel, or of
+    /// the history window.
     fn panel_item(&self, key: u64) -> Option<FeedItem> {
-        self.panel_items().into_iter().find(|item| row_key(item) == key)
+        self.module_history.known.feed()?.iter().find(|item| row_key(item) == key).cloned()
     }
 
     /// The file of `entry` where it is now; none when it cannot be reached.
@@ -100,10 +102,10 @@ impl AppState {
             Some(FeedItem::Colour { colour, .. }) => {
                 let format = self.settings_app.hexpick.settings().picker.copy_format;
                 let text = colour_text(format, Pixel { red: colour.red, green: colour.green, blue: colour.blue });
-                self.copy_to_clipboard(self.host.handle(), text);
+                self.copy_row_text(key, text);
             }
             Some(FeedItem::Entry(entry)) => match &entry.body {
-                EntryBody::Measure(measure) => self.copy_to_clipboard(self.host.handle(), measure.copied.clone()),
+                EntryBody::Measure(measure) => self.copy_row_text(key, measure.copied.clone()),
                 EntryBody::Screenshot(shot) => {
                     let state = self.module_history.known.state_of(&entry.id);
                     let source = still_source(shot.file.as_ref(), shot.payload, state).and_then(|source| match source {
@@ -131,16 +133,40 @@ impl AppState {
             FeedItem::Colour { .. } => None,
         });
         let Some(file) = file else {
-            return;
+            return self.mark_history_copy(key, true);
         };
-        let owner = self.host.handle();
+        let (owner, slot) = (self.host.handle(), Rc::clone(&self.module_history.copy_results));
+        let poster = owner.worker_poster();
         let scheduled = owner.run_outside_handler(move || {
-            if let Err(failure) = copy_file(owner, &file) {
+            let copied = copy_file(owner, &file);
+            if let Err(failure) = &copied {
                 eprintln!("hexway: the file was not copied: {failure}");
             }
+            slot.borrow_mut().push((key, copied.is_err()));
+            let _ = poster.post_signal(SystemEvent::WorkResultsReady);
         });
         if let Err(error) = scheduled {
             eprintln!("hexway: the file could not be copied: {error}");
+            self.mark_history_copy(key, true);
+        }
+    }
+
+    /// Put `text` on the clipboard, outside every handler; the row says
+    /// "Copied" once the clipboard took it, and "Not copied" when it did not.
+    fn copy_row_text(&mut self, key: u64, text: String) {
+        let (owner, slot) = (self.host.handle(), Rc::clone(&self.module_history.copy_results));
+        let poster = owner.worker_poster();
+        let scheduled = owner.run_outside_handler(move || {
+            let copied = copy_text(owner, &text);
+            if let Err(failure) = &copied {
+                eprintln!("hexway: the text was not copied: {failure}");
+            }
+            slot.borrow_mut().push((key, copied.is_err()));
+            let _ = poster.post_signal(SystemEvent::WorkResultsReady);
+        });
+        if let Err(error) = scheduled {
+            eprintln!("hexway: the text could not be copied: {error}");
+            self.mark_history_copy(key, true);
         }
     }
 
@@ -149,6 +175,7 @@ impl AppState {
         if let Some(FeedItem::Colour { colour, .. }) = self.panel_item(key) {
             self.toggle_favourite(colour);
             self.refresh_history_panel(false);
+            self.refresh_modules_window(false);
         }
     }
 
@@ -213,7 +240,10 @@ impl AppState {
         }
         let results = std::mem::take(&mut *self.module_history.copy_results.borrow_mut());
         for (key, failed) in results {
-            self.module_history.still_key = None;
+            // Only a still's copy holds the one-at-a-time slot.
+            if self.module_history.still_key == Some(key) {
+                self.module_history.still_key = None;
+            }
             self.mark_history_copy(key, failed);
         }
     }

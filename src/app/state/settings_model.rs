@@ -149,5 +149,6 @@ impl AppState {
             instance.handle.invalidate_all();
         }
         self.retitle_record_window();
+        self.refresh_modules_window(false);
     }
 }

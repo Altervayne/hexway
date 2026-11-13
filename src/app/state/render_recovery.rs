@@ -107,6 +107,8 @@ impl AppState {
             self.start.shadow_handle.invalidate_all();
         }
         self.redraw_run_chip();
+        // The history window's pictures were on the lost device: ask again.
+        self.modules_thumbs_stale();
         for pane in Pane::ALL {
             self.draw_pane(pane);
         }
