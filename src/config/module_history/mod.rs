@@ -47,6 +47,7 @@ use std::path::{Path, PathBuf};
 // -- Crate Imports --
 pub use entry::{EntryBody, FileReference, HistoryEntry, Measure, Payload, Recording, Screenshot, Sound, TextRead};
 pub use entry_fields::EntryUpdate;
+pub(in crate::config) use entry_fields::writable_instant;
 pub use entry_id::EntryId;
 pub use fold::fold;
 #[cfg(test)]

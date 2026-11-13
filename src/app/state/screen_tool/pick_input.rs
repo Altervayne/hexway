@@ -14,6 +14,7 @@ use super::active_tool::ActiveTool;
 use super::overlay::virtual_rect;
 use crate::app::history_writer::HistoryWriter;
 use crate::app::request_worker::take_outcomes;
+use crate::app::takeover::unix_now;
 use crate::config::{HexColour, hexpick_history_path};
 use crate::platform::{SystemEvent, hdr_screens};
 use crate::screen_tools::{PickAction, Pixel, SessionInput, VirtualPoint};
@@ -113,8 +114,9 @@ impl AppState {
             return;
         }
         let colour = HexColour { red: colour.red, green: colour.green, blue: colour.blue };
-        self.keep_pick_in_book(colour, size);
-        if !self.history_writer().is_some_and(|writer| writer.pick(colour, size)) {
+        let at = unix_now();
+        self.keep_pick_in_book(colour, size, at);
+        if !self.history_writer().is_some_and(|writer| writer.pick(colour, size, at)) {
             eprintln!("hexway: the history writer stopped");
             self.screen_tool.history = None;
         }

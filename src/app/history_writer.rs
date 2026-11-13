@@ -41,11 +41,13 @@ impl Timing {
     };
 }
 
-/// A pick to add, with the size the history is kept to.
+/// A pick to add, with the size the history is kept to and the instant it
+/// was made at, in seconds since 1970 UTC, read by the caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Pick {
     colour: HexColour,
     size: u32,
+    at: i64,
 }
 
 enum Command {
@@ -113,10 +115,10 @@ impl HistoryWriter {
         }
     }
 
-    /// Add `colour` to the history, kept to `size` colours. Returns false
-    /// when the writer has stopped.
-    pub(in crate::app) fn pick(&self, colour: HexColour, size: u32) -> bool {
-        self.commands.send(Command::Pick(Pick { colour, size })).is_ok()
+    /// Add `colour`, picked at `at`, to the history, kept to `size` colours.
+    /// Returns false when the writer has stopped.
+    pub(in crate::app) fn pick(&self, colour: HexColour, size: u32, at: i64) -> bool {
+        self.commands.send(Command::Pick(Pick { colour, size, at })).is_ok()
     }
 
     /// Empty the history, after the picks the writer holds. Returns false
@@ -203,7 +205,7 @@ fn save_burst(path: &Path, burst: &[Pick], timing: Timing) -> Result<(), History
     if newest.size == 0 {
         return Ok(());
     }
-    let change = HistoryChange::Picked(burst.iter().map(|pick| pick.colour).collect());
+    let change = HistoryChange::Picked(burst.iter().map(|pick| (pick.colour, pick.at)).collect());
     save_change(path, &change, newest.size, timing)
 }
 
@@ -260,8 +262,11 @@ mod tests {
         }
     }
 
+    /// The instant every fixture pick is made at; the clock is never read here.
+    const AT: i64 = 1_794_235_923;
+
     fn pick(text: &str, size: u32) -> Pick {
-        Pick { colour: HexColour::parse(text).expect("a fixture colour"), size }
+        Pick { colour: HexColour::parse(text).expect("a fixture colour"), size, at: AT }
     }
 
     /// The writer lock of `history` held, as another program holding it would.
@@ -334,10 +339,10 @@ mod tests {
         let scratch = Scratch::new("clear");
         let refused = outcome_queue();
         let writer = HistoryWriter::spawn_timed(scratch.history(), QUICK, Arc::clone(&refused), || {}).expect("spawned");
-        assert!(writer.pick(HexColour::parse("#111111").unwrap(), 50));
-        assert!(writer.pick(HexColour::parse("#222222").unwrap(), 50));
+        assert!(writer.pick(HexColour::parse("#111111").unwrap(), 50, AT));
+        assert!(writer.pick(HexColour::parse("#222222").unwrap(), 50, AT));
         assert!(writer.clear());
-        assert!(writer.pick(HexColour::parse("#333333").unwrap(), 50));
+        assert!(writer.pick(HexColour::parse("#333333").unwrap(), 50, AT));
         drop(writer);
         let written = colours_in(&scratch.history());
         assert!(written.contains("colours = #333333\r\n"), "{written:?}");
@@ -368,10 +373,12 @@ mod tests {
             .expect("spawned")
         };
         for text in ["#111111", "#222222", "#333333"] {
-            assert!(writer.pick(HexColour::parse(text).unwrap(), 50));
+            assert!(writer.pick(HexColour::parse(text).unwrap(), 50, AT));
         }
         drop(writer);
         assert!(colours_in(&scratch.history()).contains("#333333, #222222, #111111"));
+        let written = colours_in(&scratch.history());
+        assert!(written.contains("[picked]\r\n") && written.contains("111111 = 2026-11-09T14:52:03Z\r\n"), "{written:?}");
         assert_eq!(announced.load(Ordering::SeqCst), 0, "no refusal to announce");
         assert!(refused.lock().unwrap().is_empty());
     }
@@ -382,7 +389,7 @@ mod tests {
         let stuck = hold_lock(&scratch.history());
         let patient = Timing { quiet: Duration::from_millis(10), longest: Duration::from_millis(20), pause: Duration::from_millis(100), attempts: 100 };
         let mut writer = HistoryWriter::spawn_timed(scratch.history(), patient, outcome_queue(), || {}).expect("spawned");
-        assert!(writer.pick(HexColour::parse("#ABCDEF").unwrap(), 50));
+        assert!(writer.pick(HexColour::parse("#ABCDEF").unwrap(), 50, AT));
         // The burst is cut and its save waits on the held lock.
         std::thread::sleep(Duration::from_millis(80));
         let started = std::time::Instant::now();
@@ -410,7 +417,7 @@ mod tests {
             })
             .expect("spawned")
         };
-        assert!(writer.pick(HexColour::parse("#123456").unwrap(), 50));
+        assert!(writer.pick(HexColour::parse("#123456").unwrap(), 50, AT));
         drop(writer);
         drop(stuck);
         assert_eq!(announced.load(Ordering::SeqCst), 1);

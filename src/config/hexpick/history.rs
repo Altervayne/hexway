@@ -1,19 +1,24 @@
 //! The pick history, `%LOCALAPPDATA%\Hexpick\history.ini`: one list of
-//! colours under `[history]`, newest first, each `#RRGGBB`. A colour picked
-//! again moves to the front, and past the size the settings give, the oldest
-//! falls off. It is state, not intent: it never roams and keeps no save
-//! point. A save is a change applied to the file as it reads under the
-//! writer lock, so what another process or an earlier failed read missed is
-//! never lost. An entry that does not read is dropped; a file that does not
-//! decode counts as empty and is replaced by the next save, while a file that
-//! cannot be read at all is never saved over.
+//! colours under `[history]`, newest first, each `#RRGGBB`, and when each was
+//! picked under `[picked]`. A colour picked again moves to the front, and
+//! past the size the settings give, the oldest falls off. It is state, not
+//! intent: it never roams and keeps no save point. A pick must always save:
+//! if the `[picked]` section cannot take its lines, the colours are saved
+//! alone and the section is left as it is. A save is a change applied to the
+//! file as it reads under the writer lock, so what another process or an
+//! earlier failed read missed is never lost. An entry that does not read is
+//! dropped; a file that does not decode counts as empty and is replaced by
+//! the next save, while a file that cannot be read at all is never saved
+//! over.
 
 // -- Std Imports --
 use std::io;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 // -- Crate Imports --
 use super::favourites::stored_colour;
+use super::picked::{PickedTimes, clamped};
 use crate::config::HexColour;
 use crate::config::decode::decode;
 use crate::config::ini::parse;
@@ -25,21 +30,26 @@ use crate::config::write_lock::{LockRefused, WriteLock};
 
 const SECTION_HISTORY: &str = "history";
 const KEY_COLOURS: &str = "colours";
-const HEADER: &str = "; Hexpick keeps here the colours you picked, newest first. Deleting it clears the list.";
+/// Whether a damaged `[picked]` section was said this run.
+static SAID_PICKED_REFUSED: AtomicBool = AtomicBool::new(false);
+const HEADER: &str = "; Hexpick keeps here the colours you picked, newest first, and when. Deleting it clears the list.";
 
-/// The colours picked, newest first, each once.
+/// The colours picked, newest first, each once, and the time of each pick
+/// the file holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PickHistory {
     colours: Vec<HexColour>,
+    times: PickedTimes,
 }
 
 /// One change to the history, applied to the file as it reads at the save.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HistoryChange {
-    /// Colours picked, oldest first, each put at the front in turn.
-    Picked(Vec<HexColour>),
+    /// Colours picked and when (seconds since 1970 UTC), oldest first, each
+    /// put at the front in turn.
+    Picked(Vec<(HexColour, i64)>),
     /// One colour taken out of the list.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no control removes a single colour yet"))]
+    #[cfg_attr(not(test), expect(dead_code, reason = "the history window's Remove calls it (phase 11)"))]
     Removed(HexColour),
     Cleared,
 }
@@ -77,31 +87,54 @@ impl PickHistory {
         &self.colours
     }
 
-    /// Put `colour` first, taking it out of its older place, and keep at
-    /// most `size` colours; a size of zero keeps none.
-    pub fn pick(&mut self, colour: HexColour, size: u32) {
+    /// When `colour` was last picked, as the file holds it; `None` for a
+    /// colour listed without a time.
+    pub fn picked_at(&self, colour: HexColour) -> Option<i64> {
+        self.times.get(colour)
+    }
+
+    /// Put `colour` first, picked at `at` and taken out of its older place,
+    /// and keep at most `size` colours; a size of zero keeps none.
+    pub fn pick(&mut self, colour: HexColour, size: u32, at: i64) {
         self.colours.retain(|kept| *kept != colour);
         self.colours.insert(0, colour);
         self.colours.truncate(size as usize);
+        self.times.set(colour, at);
+        self.times.retain_listed(&self.colours);
     }
 
-    /// This history with `change` applied, at most `size` colours.
+    /// This history with `change` applied, at most `size` colours. A time
+    /// for a colour no longer listed goes with it.
     pub fn changed(mut self, change: &HistoryChange, size: u32) -> PickHistory {
         match change {
-            HistoryChange::Picked(colours) => colours.iter().for_each(|colour| self.pick(*colour, size)),
+            HistoryChange::Picked(picks) => picks.iter().for_each(|(colour, at)| self.pick(*colour, size, *at)),
             HistoryChange::Removed(colour) => self.colours.retain(|kept| kept != colour),
             HistoryChange::Cleared => self.colours.clear(),
         }
         self.colours.truncate(size as usize);
+        self.times.retain_listed(&self.colours);
         self
     }
 
-    /// The history a file's bytes hold, at most `size` colours; `None` when
-    /// the bytes do not decode.
+    /// Whether `at` is newer than the time the file holds for `colour`, or
+    /// the file holds none.
+    pub(super) fn is_newer_than_file(&self, colour: HexColour, at: i64) -> bool {
+        self.picked_at(colour).is_none_or(|held| held < clamped(at))
+    }
+
+    /// This history without the times of colours it does not list.
+    fn listed_only(mut self) -> PickHistory {
+        self.times.retain_listed(&self.colours);
+        self
+    }
+
+    /// The history a file's bytes hold, at most `size` colours, with every
+    /// time the file holds, listed or not, so a save can take the stale ones
+    /// out; `None` when the bytes do not decode.
     fn from_bytes(bytes: &[u8], size: u32) -> Option<PickHistory> {
         let text = decode(bytes).ok()?;
         let document = parse(&text, &mut Vec::new());
-        let mut history = PickHistory::default();
+        let mut history = PickHistory { colours: Vec::new(), times: PickedTimes::from_document(&document) };
         let listed = document
             .section(SECTION_HISTORY)
             .and_then(|section| section.entry(KEY_COLOURS))
@@ -136,7 +169,7 @@ pub fn load_history(path: Option<&Path>, size: u32) -> PickHistory {
         Some(Err(_)) => None,
         Some(Ok(None)) | None => return PickHistory::default(),
     };
-    read.unwrap_or_else(|| {
+    read.map(PickHistory::listed_only).unwrap_or_else(|| {
         eprintln!("hexway: Hexpick's history.ini could not be read; the colour history starts empty");
         PickHistory::default()
     })
@@ -154,8 +187,22 @@ pub fn save_history(path: &Path, change: &HistoryChange, size: u32) -> Result<Pi
         .as_deref()
         .and_then(|bytes| PickHistory::from_bytes(bytes, size))
         .unwrap_or_default();
-    let history = stored.changed(change, size);
-    let snapshot = snapshot_with(current, &[history.operation()], HEADER).map_err(HistoryNotSaved::Failed)?;
+    let history = stored.clone().changed(change, size);
+    let dropped = stored.times.dropped_by(&history.times);
+    let mut operations = vec![history.operation()];
+    operations.extend(history.times.operations(&dropped));
+    let snapshot = match snapshot_with(current.clone(), &operations, HEADER) {
+        Ok(snapshot) => snapshot,
+        Err(refused) if operations.len() > 1 => {
+            // A damaged `[picked]` section refuses its lines; the colours still save.
+            let alone = snapshot_with(current, &operations[..1], HEADER).map_err(HistoryNotSaved::Failed)?;
+            if !SAID_PICKED_REFUSED.swap(true, Ordering::Relaxed) {
+                eprintln!("hexway: Hexpick's history.ini has a damaged [picked] section ({refused}); the colours are saved without their times");
+            }
+            alone
+        }
+        Err(refused) => return Err(HistoryNotSaved::Failed(refused)),
+    };
     let paths = SettingsPaths {
         settings_file: path.to_path_buf(),
         backup_directory: None,
@@ -174,9 +221,10 @@ pub fn save_history(path: &Path, change: &HistoryChange, size: u32) -> Result<Pi
 
 #[cfg(test)]
 mod tests {
-    use super::{HistoryChange, HistoryNotSaved, PickHistory, load_history, save_history};
+    use super::{HEADER, HistoryChange, HistoryNotSaved, PickHistory, load_history, save_history};
     use crate::config::HexColour;
     use crate::config::scratch::ScratchDirectory;
+    use crate::config::state_file::snapshot_with;
     use crate::config::write_lock::{LockRefused, WriteLock};
     use std::fs::OpenOptions;
     use std::os::windows::fs::OpenOptionsExt;
@@ -186,8 +234,23 @@ mod tests {
         HexColour::parse(text).expect("a fixture colour")
     }
 
+    /// The instant of the first fixture pick; the clock is never read here.
+    const AT: i64 = 1_794_235_923;
+
+    /// Picks of `texts`, oldest first, one second apart.
     fn picked(texts: &[&str]) -> HistoryChange {
-        HistoryChange::Picked(texts.iter().map(|text| colour(text)).collect())
+        HistoryChange::Picked(texts.iter().zip(AT..).map(|(text, at)| (colour(text), at)).collect())
+    }
+
+    fn picked_at(texts: &[(&str, i64)]) -> HistoryChange {
+        HistoryChange::Picked(texts.iter().map(|(text, at)| (colour(text), *at)).collect())
+    }
+
+    /// The lines under `[picked]`, in file order.
+    fn picked_lines(path: &Path) -> Vec<String> {
+        let written = std::fs::read_to_string(path).unwrap();
+        let mut lines = written.lines().skip_while(|line| *line != "[picked]").skip(1);
+        lines.by_ref().take_while(|line| !line.starts_with('[')).map(str::to_owned).collect()
     }
 
     fn texts(history: &PickHistory) -> Vec<String> {
@@ -203,17 +266,19 @@ mod tests {
     fn a_pick_goes_first_a_repeat_moves_to_the_front_and_the_oldest_falls_off() {
         let mut history = PickHistory::default();
         for picked in ["#111111", "#222222", "#333333"] {
-            history.pick(colour(picked), 3);
+            history.pick(colour(picked), 3, AT);
         }
         assert_eq!(texts(&history), ["#333333", "#222222", "#111111"]);
-        history.pick(colour("#111111"), 3);
+        history.pick(colour("#111111"), 3, AT + 9);
         assert_eq!(texts(&history), ["#111111", "#333333", "#222222"], "moved, never doubled");
-        history.pick(colour("#444444"), 3);
+        assert_eq!(history.picked_at(colour("#111111")), Some(AT + 9), "the latest time");
+        history.pick(colour("#444444"), 3, AT + 10);
+        assert_eq!(history.picked_at(colour("#222222")), None, "the colour that fell off took its time");
         assert_eq!(texts(&history), ["#444444", "#111111", "#333333"]);
         let removed = history.clone().changed(&HistoryChange::Removed(colour("#111111")), 3);
         assert_eq!(texts(&removed), ["#444444", "#333333"]);
         assert!(history.clone().changed(&HistoryChange::Cleared, 3).colours().is_empty());
-        history.pick(colour("#555555"), 0);
+        history.pick(colour("#555555"), 0, AT);
         assert!(history.colours().is_empty(), "a size of zero keeps nothing");
     }
 
@@ -226,12 +291,139 @@ mod tests {
         assert!(written.starts_with("; Hexpick keeps here the colours you picked"));
         assert!(written.contains("[history]\r\ncolours = #3CC4D8, #F28C28, #15120E\r\n"), "{written:?}");
         assert_eq!(load_history(Some(&path), 50), saved);
+        let times = ["15120E = 2026-11-09T14:52:03Z", "3CC4D8 = 2026-11-09T14:52:06Z", "F28C28 = 2026-11-09T14:52:04Z"];
+        assert_eq!(picked_lines(&path), times, "keyed without the hash; a repeat keeps its latest time");
+        assert_eq!(saved.picked_at(colour("#3CC4D8")), Some(AT + 3));
         assert_eq!(texts(&load_history(Some(&path), 2)), ["#3CC4D8", "#F28C28"], "capped on read");
+        assert_eq!(load_history(Some(&path), 2).picked_at(colour("#15120E")), None, "and the time of what fell off");
         let again = save_history(&path, &picked(&["#F28C28"]), 50).expect("saved");
         assert_eq!(texts(&again), ["#F28C28", "#3CC4D8", "#15120E"], "applied to the file as stored");
+        assert_eq!(again.picked_at(colour("#F28C28")), Some(AT + 1), "a time already later stays");
         save_history(&path, &HistoryChange::Cleared, 50).expect("saved");
         assert!(!std::fs::read_to_string(&path).unwrap().contains("colours ="));
+        assert!(picked_lines(&path).is_empty(), "a clear takes the times with the colours");
         assert!(load_history(Some(&path), 50).colours().is_empty());
+    }
+
+    #[test]
+    fn a_colour_without_a_time_stays_listed_and_gets_one_only_when_picked_again() {
+        let scratch = ScratchDirectory::new("hexpick_history_backfill");
+        let path = scratch.write("history.ini", b"[history]\r\ncolours = #111111, #222222\r\n");
+        let loaded = load_history(Some(&path), 50);
+        assert_eq!(texts(&loaded), ["#111111", "#222222"]);
+        assert_eq!((loaded.picked_at(colour("#111111")), loaded.picked_at(colour("#222222"))), (None, None));
+        let saved = save_history(&path, &picked(&["#333333"]), 50).expect("saved");
+        assert_eq!(texts(&saved), ["#333333", "#111111", "#222222"]);
+        assert_eq!(picked_lines(&path), ["333333 = 2026-11-09T14:52:03Z"], "no migration: the old ones stay untimed");
+        let again = save_history(&path, &picked_at(&[("#111111", AT + 60)]), 50).expect("saved");
+        assert_eq!(again.picked_at(colour("#111111")), Some(AT + 60));
+        assert_eq!(again.picked_at(colour("#222222")), None);
+    }
+
+    #[test]
+    fn an_older_build_neither_reads_nor_loses_the_section() {
+        let scratch = ScratchDirectory::new("hexpick_history_downgrade");
+        let path = scratch.path.join("history.ini");
+        save_history(&path, &picked(&["#111111", "#222222"]), 50).expect("saved");
+        let current = std::fs::read(&path).unwrap();
+        let before = picked_lines(&path);
+        assert_eq!(before.len(), 2);
+
+        // An older build reads the colours alone, and writes them alone.
+        let older = PickHistory { colours: vec![colour("#999999"), colour("#111111")], ..PickHistory::default() };
+        let snapshot = snapshot_with(Some(current), &[older.operation()], HEADER).expect("applied");
+        std::fs::write(&path, &snapshot.bytes).unwrap();
+        assert_eq!(texts(&load_history(Some(&path), 50)), ["#999999", "#111111"]);
+        assert_eq!(picked_lines(&path), before, "the section survives an older build's save");
+
+        // This build takes the stale time of the colour the older build dropped.
+        let saved = save_history(&path, &picked_at(&[("#999999", AT + 5)]), 50).expect("saved");
+        assert_eq!(saved.picked_at(colour("#111111")), Some(AT));
+        assert_eq!(picked_lines(&path).len(), 2, "999999 and 111111; 222222 is no longer listed");
+        assert!(!picked_lines(&path).iter().any(|line| line.starts_with("222222")));
+    }
+
+    #[test]
+    fn a_time_for_a_colour_no_longer_listed_drops_at_the_save_and_other_lines_stay() {
+        let scratch = ScratchDirectory::new("hexpick_history_dropped");
+        let path = scratch.write(
+            "history.ini",
+            b"[history]\r\ncolours = #111111, #222222, #333333\r\n[picked]\r\n111111 = 2026-11-09T14:52:03Z\r\n\
+              222222 = 2026-11-09T14:52:04Z\r\n333333 = 2026-11-09T14:52:05Z\r\nAAAAAA = 2026-11-09T14:52:06Z\r\n\
+              note = mine\r\n[mine]\r\nkeep = me\r\n",
+        );
+        let loaded = load_history(Some(&path), 50);
+        assert_eq!(loaded.picked_at(colour("#AAAAAA")), None, "not listed: not in the view");
+        save_history(&path, &HistoryChange::Removed(colour("#222222")), 50).expect("saved");
+        let lines = picked_lines(&path);
+        assert!(!lines.iter().any(|line| line.starts_with("222222") || line.starts_with("AAAAAA")), "{lines:?}");
+        assert!(lines.contains(&"note = mine".to_owned()), "a line that is no colour is left alone");
+        assert_eq!(lines.len(), 3);
+        save_history(&path, &picked(&["#444444"]), 2).expect("saved");
+        let lines = picked_lines(&path);
+        assert!(lines.iter().any(|line| line.starts_with("444444")) && lines.iter().any(|line| line.starts_with("111111")));
+        assert!(!lines.iter().any(|line| line.starts_with("333333")), "past the size: gone with its colour: {lines:?}");
+        assert!(std::fs::read_to_string(&path).unwrap().contains("[mine]\r\nkeep = me\r\n"));
+    }
+
+    #[test]
+    fn a_time_another_program_wrote_later_is_never_taken_back() {
+        let scratch = ScratchDirectory::new("hexpick_history_ahead");
+        let path = scratch.write(
+            "history.ini",
+            b"[history]\r\ncolours = #111111, #222222\r\n[picked]\r\n222222 = 2026-11-09T15:00:00Z\r\n",
+        );
+        let saved = save_history(&path, &picked_at(&[("#222222", AT)]), 50).expect("saved");
+        assert_eq!(texts(&saved), ["#222222", "#111111"], "still moved to the front");
+        assert_eq!(picked_lines(&path), ["222222 = 2026-11-09T15:00:00Z"]);
+    }
+
+    #[test]
+    fn a_damaged_picked_section_never_stops_a_pick_from_saving() {
+        use crate::config::settings::StoreOperation;
+        // Which lines of the section refuse an edit of it.
+        let set = || StoreOperation::SetKey { section: "picked".into(), key: "111111".into(), value: "2026-11-09T14:52:03Z".into() };
+        for (line, refused) in [("junk", true), ("note = mine", false), ("; remark", false), ("", false), ("222222 = soon", false)] {
+            let current = format!("[history]\r\ncolours = #111111\r\n[picked]\r\n{line}\r\n").into_bytes();
+            assert_eq!(snapshot_with(Some(current), &[set()], HEADER).is_err(), refused, "{line:?}");
+        }
+
+        let scratch = ScratchDirectory::new("hexpick_history_damaged");
+        let text = b"[history]\r\ncolours = #111111\r\n[picked]\r\njunk\r\n";
+        let path = scratch.write("history.ini", text);
+        let saved = save_history(&path, &picked(&["#222222"]), 50).expect("the colours still save");
+        assert_eq!(texts(&saved), ["#222222", "#111111"]);
+        assert_eq!(texts(&load_history(Some(&path), 50)), ["#222222", "#111111"]);
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.ends_with("[picked]\r\njunk\r\n"), "the section is as it was: {written:?}");
+        assert!(!written.contains("222222 ="));
+        save_history(&path, &picked(&["#333333"]), 50).expect("and the next one too");
+    }
+
+    #[test]
+    fn the_same_colour_picked_twice_keeps_the_latest_time() {
+        let scratch = ScratchDirectory::new("hexpick_history_twice");
+        let path = scratch.path.join("history.ini");
+        let saved = save_history(&path, &picked_at(&[("#ABCDEF", AT), ("#123456", AT + 1), ("#ABCDEF", AT + 30)]), 50).expect("saved");
+        assert_eq!(saved.picked_at(colour("#ABCDEF")), Some(AT + 30));
+        assert_eq!(texts(&saved), ["#ABCDEF", "#123456"]);
+        let later = save_history(&path, &picked_at(&[("#123456", AT + 90)]), 50).expect("saved");
+        assert_eq!(later.picked_at(colour("#123456")), Some(AT + 90));
+        assert_eq!(load_history(Some(&path), 50), later);
+    }
+
+    #[test]
+    fn a_clock_outside_the_calendar_is_clamped_and_the_save_still_lands() {
+        let scratch = ScratchDirectory::new("hexpick_history_clock");
+        let path = scratch.path.join("history.ini");
+        let saved = save_history(&path, &picked_at(&[("#111111", i64::MIN), ("#222222", i64::MAX), ("#333333", 1 << 40)]), 50)
+            .expect("an impossible clock never fails a save");
+        assert_eq!(texts(&saved), ["#333333", "#222222", "#111111"]);
+        let lines = picked_lines(&path);
+        assert!(lines.contains(&"111111 = 1900-01-01T00:00:00Z".to_owned()), "{lines:?}");
+        assert!(lines.contains(&"222222 = 2200-12-31T23:59:59Z".to_owned()), "{lines:?}");
+        assert!(lines.contains(&"333333 = 2200-12-31T23:59:59Z".to_owned()), "{lines:?}");
+        assert_eq!(load_history(Some(&path), 50), saved, "what was written reads back as it was kept");
     }
 
     #[test]

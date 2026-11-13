@@ -9,10 +9,12 @@
 //! file: they are copied into Hexspan's once (`ruler_copy`).
 
 // Submodules.
+mod colour_book;
 mod favourites;
 mod history;
 mod keys;
 mod paths;
+mod picked;
 mod ruler_copy;
 mod save;
 mod session;
@@ -20,8 +22,9 @@ mod side_file;
 mod store;
 mod tokens;
 
+pub use colour_book::ColourBook;
 pub use favourites::{Palette, favourite_operations};
-pub use history::{HistoryChange, HistoryNotSaved, PickHistory, load_history, save_history};
+pub use history::{HistoryChange, HistoryNotSaved, save_history};
 pub use keys::{HexpickKey, HexpickSettings};
 pub use paths::hexpick_history_path;
 pub use ruler_copy::{RulerCopy, copy_ruler_once};

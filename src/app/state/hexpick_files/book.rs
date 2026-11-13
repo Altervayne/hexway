@@ -6,25 +6,26 @@
 
 // -- Crate Imports --
 use crate::app::state::AppState;
-use crate::config::{HexColour, HistoryChange, favourite_operations};
+use crate::config::{HexColour, favourite_operations};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 
 impl AppState {
-    /// A colour was picked: it goes first in the list the window shows.
-    pub(in crate::app::state) fn keep_pick_in_book(&mut self, colour: HexColour, size: u32) {
+    /// A colour was picked at `at` (seconds since 1970 UTC): it goes first in
+    /// the list the window shows.
+    pub(in crate::app::state) fn keep_pick_in_book(&mut self, colour: HexColour, size: u32, at: i64) {
         let side = &mut self.settings_app.hexpick;
-        side.read_colours();
-        side.colours.pick(colour, size);
+        side.load_colours();
+        side.colours.pick(colour, size, at);
         self.refresh_settings_window();
     }
 
     /// The pick history was cleared: the list is empty, the favourites stay.
     pub(in crate::app::state) fn clear_book(&mut self) {
         let side = &mut self.settings_app.hexpick;
-        side.read_colours();
+        side.load_colours();
         let size = side.settings().picker.history_size;
-        side.colours = std::mem::take(&mut side.colours).changed(&HistoryChange::Cleared, size);
+        side.colours.clear(size);
         self.refresh_settings_window();
     }
 

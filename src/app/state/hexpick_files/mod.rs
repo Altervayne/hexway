@@ -33,10 +33,11 @@ use std::sync::mpsc::Sender;
 use super::settings_window::LastStep;
 use crate::app::hexpick_writer::HexpickWriter;
 use crate::app::request_worker::{OutcomeQueue, outcome_queue};
+use crate::app::takeover::unix_now;
 use crate::app::settings_writer::WriterCommand;
 use crate::config::{
-    HexColour, HexpickSave, HexpickSession, HexpickSettings, HexsnapSettings, History, Palette, PickHistory, RulerCopy, SaveSnapshot,
-    SettingsPaths, SideFile, hexpick_history_path, load_history, load_side_settings,
+    ColourBook, HexColour, HexpickSave, HexpickSession, HexpickSettings, HexsnapSettings, History, Palette, RulerCopy,
+    SaveSnapshot, SettingsPaths, SideFile, hexpick_history_path, load_side_settings,
 };
 use crate::ui::copy::Phrase;
 
@@ -59,9 +60,9 @@ pub(in crate::app::state) struct HexpickSide {
     outcomes: OutcomeQueue<HexpickSave>,
     writer: Option<HexpickWriter>,
     /// The pick history as the colour history window lists it, read from its
-    /// file once and kept in step with every pick and clear after.
-    pub(in crate::app::state) colours: PickHistory,
-    colours_read: bool,
+    /// file once, kept in step with every pick and clear after, and read
+    /// again when the window opens and the file changed.
+    pub(in crate::app::state) colours: ColourBook,
 }
 
 impl HexpickSide {
@@ -77,8 +78,7 @@ impl HexpickSide {
             order: UndoOrder::default(),
             outcomes: outcome_queue(),
             writer: None,
-            colours: PickHistory::default(),
-            colours_read: false,
+            colours: ColourBook::default(),
         }
     }
 
@@ -142,12 +142,20 @@ impl HexpickSide {
         palettes.first().map(|palette| palette.swatches.iter().map(|swatch| swatch.colour).collect()).unwrap_or_default()
     }
 
-    /// Read the pick history from its file, once.
+    /// Read the pick history from its file if it never was: the one read
+    /// the app made before, now with one stat beside it. Every pick and
+    /// clear calls this, and it touches no disk after the first time.
+    pub(in crate::app::state) fn load_colours(&mut self) {
+        let size = self.settings().picker.history_size;
+        self.colours.read_once(hexpick_history_path().as_deref(), size, unix_now());
+    }
+
+    /// Read the pick history again if its file's size or write time changed
+    /// since it was read: one stat, run when the colour history window
+    /// opens or is asked for again, on the UI thread.
     pub(in crate::app::state) fn read_colours(&mut self) {
-        if !std::mem::replace(&mut self.colours_read, true) {
-            let size = self.settings().picker.history_size;
-            self.colours = load_history(hexpick_history_path().as_deref(), size);
-        }
+        let size = self.settings().picker.history_size;
+        self.colours.read_if_changed(hexpick_history_path().as_deref(), size, unix_now());
     }
 
     /// The queue the writer reports its saves to.

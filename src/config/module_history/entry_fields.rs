@@ -204,7 +204,7 @@ fn entry_of<'a>(id: EntryId, lookup: impl Fn(&str) -> Option<&'a str>) -> Option
 /// `instant` within the calendar's years, the only ones an instant is
 /// written in: a time outside is written as the nearer end, so the entry
 /// still reads.
-pub(super) fn writable_instant(instant: i64) -> i64 {
+pub(in crate::config) fn writable_instant(instant: i64) -> i64 {
     instant.clamp(EARLIEST_WRITTEN, LATEST_WRITTEN)
 }
 

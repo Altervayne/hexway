@@ -66,9 +66,9 @@ pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
 pub use self::{docking::DockEdge, environment::expand_environment_variables, file_location::location_of};
 pub use hexpick::{
-    CopyFormat, HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, HexpickDisk, HexpickKey, HexpickRefused, HexpickSave, HexpickSession,
-    HexpickSettings, HistoryChange, HistoryNotSaved, Palette, PickHistory, RulerCopy, RulerMode, RulerUnit, SIDE_FILES,
-    SideFile, copy_ruler_once, favourite_operations, hexpick_history_path, load_history, load_side_settings,
+    ColourBook, CopyFormat, HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, HexpickDisk, HexpickKey, HexpickRefused, HexpickSave, HexpickSession,
+    HexpickSettings, HistoryChange, HistoryNotSaved, Palette, RulerCopy, RulerMode, RulerUnit, SIDE_FILES,
+    SideFile, copy_ruler_once, favourite_operations, hexpick_history_path, load_side_settings,
     operations_by_file, save_hexpick_snapshot, save_history, side_settings_paths,
 };
 pub use hexsnap::{
