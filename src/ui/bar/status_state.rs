@@ -39,6 +39,9 @@ pub(super) struct StatusState {
     /// Quiet mode and Focus, Hexway's indicators, and how much of a call
     /// for attention plays.
     pub(super) quiet: Rc<Cell<QuietShown>>,
+    /// Something new is in the history since it was last opened: the
+    /// History element's dot.
+    pub(super) history_unseen: Rc<Cell<bool>>,
     pub(super) indicators: Rc<RefCell<IndicatorsShown>>,
     /// A new set of indicators that waits for the pointer.
     pub(super) pending_indicators: Option<IndicatorsShown>,

@@ -9,6 +9,8 @@ use crate::ui::status::{IndicatorKind, IndicatorsShown, QuietShown};
 
 /// The element's card and its Wide row with nothing on.
 pub const NOTIFICATIONS: TextKey = TextKey::new("shell.notifications");
+/// The History element's name, in its Wide row.
+pub const HISTORY: TextKey = TextKey::new("shell.history");
 /// While Quiet mode or Focus is on. {time}: a local time, such as 15:40.
 /// {minutes}: whole minutes left, 1 or more.
 pub const QUIET_UNTIL: TemplateKey<1> = TemplateKey::new("shell.quiet_until", ["time"]);

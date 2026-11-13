@@ -11,8 +11,8 @@ use std::time::{Duration, Instant, SystemTime};
 // -- Crate Imports --
 use super::WriterCommand;
 use crate::config::{
-    KeptContent, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, save_dismissed, save_open_tabs, save_quiet,
-    save_snapshot, save_trust,
+    KeptContent, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, save_dismissed, save_history_seen,
+    save_open_tabs, save_quiet, save_snapshot, save_trust,
 };
 
 /// How many times a save is attempted when it fails on I/O, and the pause
@@ -85,6 +85,9 @@ pub(in crate::app) fn write_until_stopped(
             }),
             Ok(WriterCommand::OpenTabs(path, open)) => save_open_tabs(&path, &open).unwrap_or_else(|error| {
                 eprintln!("hexway: state.ini was not saved ({error}); each tab panel shows its first tab next time");
+            }),
+            Ok(WriterCommand::HistorySeen(path, seen)) => save_history_seen(&path, seen).unwrap_or_else(|error| {
+                eprintln!("hexway: state.ini was not saved ({error}); the History dot may light for what you saw");
             }),
             Ok(WriterCommand::Trust { path, trusted }) => save_trust(&path, &trusted).unwrap_or_else(|error| {
                 eprintln!("hexway: trust.ini was not saved ({error}); what you trusted holds until Hexway restarts");

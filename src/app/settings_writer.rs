@@ -23,7 +23,7 @@ use std::time::{Duration, SystemTime};
 use super::request_worker::OutcomeQueue;
 use super::workers::WorkerSpawnError;
 use crate::config::{
-    BackupPin, KeptContent, OpenTabs, QuietRecord, SaveOutcome, SaveSnapshot, SettingsPaths, keep_copy,
+    BackupPin, HistorySeen, KeptContent, OpenTabs, QuietRecord, SaveOutcome, SaveSnapshot, SettingsPaths, keep_copy,
 };
 use crate::platform::{SystemEvent, WorkerPoster};
 use writer_loop::{DEBOUNCE, save_with_retries, write_until_stopped};
@@ -56,6 +56,9 @@ pub enum WriterCommand {
     /// Write the tab each panel shows as `[open_tabs]` in the `state.ini` at
     /// the path.
     OpenTabs(PathBuf, OpenTabs),
+    /// Write when the history was last opened as `[history]` in the
+    /// `state.ini` at the path.
+    HistorySeen(PathBuf, HistorySeen),
     Stop,
 }
 

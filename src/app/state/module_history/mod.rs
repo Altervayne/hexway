@@ -10,12 +10,14 @@
 //! Reading the history back is asked of the reader thread (`read`), which
 //! starts at the first ask; its answers come back through the work-results
 //! signal, as do the thumbnails the views ask of their own worker
-//! (`thumbs`).
+//! (`thumbs`). Hexway's History element and its dot are `pip` and `panel`.
 
 // Submodules.
 #[cfg(test)]
 mod birth_tests;
 mod note;
+mod panel;
+mod pip;
 mod read;
 mod thumbs;
 
@@ -24,6 +26,7 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
+use pip::HistoryPip;
 use thumbs::HistoryThumbs;
 use crate::app::module_history::{
     KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, ReaderHands, ReplacedCaptures, StoreFolders, WriterCommand,
@@ -44,6 +47,9 @@ struct Said {
     stopped: bool,
     /// The reader could not be started, or stopped.
     reader_lost: bool,
+    /// `state.ini` has no place or no writer, so the History dot's time is
+    /// not kept.
+    no_state: bool,
 }
 
 /// The modules' history as the UI thread holds it.
@@ -65,6 +71,8 @@ pub(super) struct ModuleHistoryApp {
     /// Stills whose history thumbnail waits for their save to be asked:
     /// the still's serial, its pixels (shared, not copied) and its id.
     masters_waiting: Vec<(u64, ImagePixels, EntryId)>,
+    /// The History element's dot.
+    pip: HistoryPip,
     said: Said,
 }
 
@@ -83,6 +91,7 @@ impl ModuleHistoryApp {
             replaced: ReplacedCaptures::default(),
             thumbs: HistoryThumbs::default(),
             masters_waiting: Vec::new(),
+            pip: HistoryPip::default(),
             said: Said::default(),
         }
     }

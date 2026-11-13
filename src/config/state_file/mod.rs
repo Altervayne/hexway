@@ -2,20 +2,23 @@
 //! dismissed, each `name = shown` under `[notices]`, when Quiet mode and
 //! Focus end, under `[quiet]`, whether Hexway was kept as the taskbar on
 //! this PC, under `[shell]`, and the tab each tab panel last showed, under
-//! `[open_tabs]`. It is state, not intent: it never roams, keeps no save
+//! `[open_tabs]`, and when the modules' history was last opened, under
+//! `[history]`. It is state, not intent: it never roams, keeps no save
 //! point, and is written only on the person's act (dismissing a notice,
 //! turning Quiet mode or Focus on or off, keeping the takeover or turning it
-//! off, switching a tab), never when a screen is plugged in or a time passes. Each
+//! off, switching a tab, opening the history), never when a screen is plugged in or a time passes. Each
 //! writer touches only its own section. A file that cannot be read counts as
 //! empty and is replaced by the next write; losing it costs a notice shown
 //! once more, turns Quiet mode and Focus off, and brings the Windows taskbar
 //! back.
 
 // Submodules.
+mod history_seen;
 mod open_tabs;
 mod quiet_record;
 mod shell_choice;
 
+pub use history_seen::{HistorySeen, save_history_seen};
 pub use open_tabs::{OpenTabs, save_open_tabs};
 pub use quiet_record::{FOCUS_LENGTHS, QuietRecord, QuietUntil, save_quiet};
 pub(in crate::config) use quiet_record::{format_instant, parse_instant};
@@ -58,6 +61,7 @@ pub struct StateFile {
     pub quiet: QuietRecord,
     pub shell: ShellChoice,
     pub open_tabs: OpenTabs,
+    pub history_seen: HistorySeen,
 }
 
 impl StateFile {
@@ -94,11 +98,13 @@ impl StateFile {
         let quiet = QuietRecord::from_document(&document);
         let shell = ShellChoice::from_document(&document);
         let open_tabs = OpenTabs::from_document(&document);
+        let history_seen = HistorySeen::from_document(&document);
         StateFile {
             dismissed,
             quiet,
             shell,
             open_tabs,
+            history_seen,
         }
     }
 }

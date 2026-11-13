@@ -13,8 +13,8 @@ use super::tray::{TrayCell, TrayChevron};
 use super::{clock_state, module_order, status_state};
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
-    Bell, Clock, ClockReading, Indicator, MediaChip, StartButton, StartPicture, StatusCluster, Telemetry,
-    TelemetryCells, WorldClocks,
+    Bell, Clock, ClockReading, HistoryButton, Indicator, MediaChip, StartButton, StartPicture, StatusCluster,
+    Telemetry, TelemetryCells, WorldClocks,
 };
 
 /// Each zone's widgets for what `spec` shows, in its lineup's order, drawing
@@ -53,6 +53,7 @@ pub(super) fn build_zones(
                     ModuleKind::QuickSettings => Box::new(StatusCluster::new(Rc::clone(&status.cluster))),
                     ModuleKind::Media => Box::new(MediaChip::new(Rc::clone(&status.media))),
                     ModuleKind::Bell => Box::new(Bell::new(Rc::clone(&status.quiet))),
+                    ModuleKind::History => Box::new(HistoryButton::new(Rc::clone(&status.history_unseen))),
                     ModuleKind::Indicator(kind) => Box::new(Indicator::new(kind, Rc::clone(&status.indicators))),
                     ModuleKind::TrayChevron => Box::new(TrayChevron::new(Rc::clone(&status.tray))),
                     ModuleKind::TrayIcon(slot) => Box::new(TrayCell::new(usize::from(slot), Rc::clone(&status.tray))),

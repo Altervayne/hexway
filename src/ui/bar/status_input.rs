@@ -98,7 +98,12 @@ impl Bar {
         self.layout
             .elements
             .iter()
-            .filter(|element| matches!(element.kind, ModuleKind::QuickSettings | ModuleKind::Media | ModuleKind::Bell))
+            .filter(|element| {
+                matches!(
+                    element.kind,
+                    ModuleKind::QuickSettings | ModuleKind::Media | ModuleKind::Bell | ModuleKind::History
+                )
+            })
             .find(|element| element.hit.is_some_and(|hit| hit.contains(position)))
             .map(|element| element.kind)
     }

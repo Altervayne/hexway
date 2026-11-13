@@ -36,6 +36,8 @@ mod layout_grid_pointer_tests;
 #[cfg(test)]
 mod layout_grid_tests;
 #[cfg(test)]
+mod layout_history_tests;
+#[cfg(test)]
 mod layout_media_place_tests;
 #[cfg(test)]
 mod layout_metric_tests;

@@ -4,7 +4,7 @@
 //! effective only, the list is never rewritten. The start zone holds the
 //! Start button (the window list follows the fixed modules on its own), the
 //! center holds media, the end holds telemetry, the status modules, the
-//! clock and the Notifications element. The clock and the date are one
+//! clock, History and the Notifications element. The clock and the date are one
 //! element, placed where the first of them is, and the world clocks stand
 //! just before it. Hexway's indicators stand just before the status cluster,
 //! where the tray group ends.
@@ -38,6 +38,7 @@ fn kind_of(module: BarModule) -> Option<ModuleKind> {
         BarModule::Telemetry => Some(ModuleKind::Telemetry),
         BarModule::QuickSettings => Some(ModuleKind::QuickSettings),
         BarModule::Clock | BarModule::Date => Some(ModuleKind::Clock),
+        BarModule::History => Some(ModuleKind::History),
         BarModule::Bell => Some(ModuleKind::Bell),
         BarModule::Hives | BarModule::Windows | BarModule::Tray => None,
     }
@@ -123,7 +124,14 @@ mod tests {
         assert_eq!(usual[1].1, [ModuleKind::Media]);
         assert_eq!(
             usual[2].1,
-            [ModuleKind::Telemetry, ModuleKind::QuickSettings, ModuleKind::Clock, ModuleKind::Bell]
+            [
+                ModuleKind::Telemetry,
+                ModuleKind::QuickSettings,
+                ModuleKind::Clock,
+                ModuleKind::History,
+                ModuleKind::Bell,
+            ],
+            "History lands just before the bell"
         );
         assert_eq!(zone_text(&BarLineup::home(BarModules::of(&BarModule::ALL)).zones().center), "media");
     }

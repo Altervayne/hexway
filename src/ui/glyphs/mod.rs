@@ -11,6 +11,7 @@ pub(super) mod glyph_set;
 pub(super) mod glyph_settings;
 pub(super) mod glyph_tools;
 pub(super) mod glyph_tokens;
+pub(super) mod history_glyphs;
 #[cfg(test)]
 mod icon_file_tests;
 #[cfg(test)]

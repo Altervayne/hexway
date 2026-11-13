@@ -178,6 +178,7 @@ impl AppState {
         self.offer_new_screen_notice();
         self.say_start_net(crate::config::StartNet::Clear);
         self.start_module_history();
+        self.start_history_pip();
         self.recover_recordings();
         self.look_at_sound();
         super::setup::open_setup_and_takeover(self);

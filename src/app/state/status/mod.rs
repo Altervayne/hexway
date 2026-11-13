@@ -82,6 +82,8 @@ pub(in crate::app) enum StatusKind {
     Media,
     /// The tray's hidden icons, from its chevron.
     Tray,
+    /// The History element's recent entries.
+    History,
 }
 
 impl StatusKind {
@@ -92,6 +94,7 @@ impl StatusKind {
             WidgetAction::OpenQuickSettings => Some(StatusKind::QuickSettings),
             WidgetAction::OpenMedia => Some(StatusKind::Media),
             WidgetAction::OpenTray => Some(StatusKind::Tray),
+            WidgetAction::OpenHistory => Some(StatusKind::History),
             _ => None,
         }
     }
@@ -221,6 +224,7 @@ impl AppState {
                 StatusKind::QuickSettings => bar.set_status_panel_open(open.then_some(ModuleKind::QuickSettings)),
                 StatusKind::Media => bar.set_status_panel_open(open.then_some(ModuleKind::Media)),
                 StatusKind::Tray => bar.set_status_panel_open(open.then_some(ModuleKind::TrayChevron)),
+                StatusKind::History => bar.set_status_panel_open(open.then_some(ModuleKind::History)),
             };
             if changed {
                 bar_instance.handle.invalidate_all();

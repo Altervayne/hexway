@@ -84,6 +84,10 @@ pub const MODULE_QUICK_SETTINGS: RowCopy = module(TextKey::new("settings.row.scr
 pub const MODULE_CLOCK: RowCopy = module(TextKey::new("settings.row.screen_module.clock"));
 pub const MODULE_DATE: RowCopy = module(TextKey::new("settings.row.screen_module.date"));
 pub const MODULE_BELL: RowCopy = module(TextKey::new("settings.row.screen_module.bell"));
+pub const MODULE_HISTORY: RowCopy = RowCopy {
+    help: Some(TextKey::new("settings.row.screen_module.history_help")),
+    ..module(TextKey::new("settings.row.screen_module.history"))
+};
 pub const MODULE_TRAY: RowCopy = module(TextKey::new("settings.row.screen_module.tray"));
 
 pub const EDGE_EVERYWHERE: RowCopy = copy(

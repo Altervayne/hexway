@@ -161,7 +161,7 @@ mod tests {
         assert_eq!(zone_text(&lineup.zones().center), "media");
         assert_eq!(
             zone_text(&lineup.zones().end),
-            "telemetry, tray, quick_settings, clock, date, bell"
+            "telemetry, tray, quick_settings, clock, date, history, bell"
         );
         assert_eq!(lineup.modules(), BarModules::of(&BarModule::ALL));
         assert_eq!(BarLineup::of_zones(&lineup.zones()), lineup);

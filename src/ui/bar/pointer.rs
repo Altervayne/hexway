@@ -131,7 +131,12 @@ impl Bar {
                 outcome.pressed_start_toggle = click == Some(WidgetAction::OpenStart);
                 let media_part = if self.is_media_path(hit) { self.press_media_part(position) } else { None };
                 outcome.pressed_opens = match click {
-                    Some(WidgetAction::OpenCalendar | WidgetAction::OpenQuickSettings | WidgetAction::OpenTray) => click,
+                    Some(
+                        WidgetAction::OpenCalendar
+                        | WidgetAction::OpenQuickSettings
+                        | WidgetAction::OpenTray
+                        | WidgetAction::OpenHistory,
+                    ) => click,
                     Some(WidgetAction::OpenMedia) => (media_part == Some(MediaPart::Title)).then_some(WidgetAction::OpenMedia),
                     _ => None,
                 };

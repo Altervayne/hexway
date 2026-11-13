@@ -100,13 +100,14 @@ pub(in crate::ui) const QUICK_SETTINGS_PAGE: RowSpec =
 
 /// The modules "On the bar" lists: the media controls, which keep their own
 /// place in the centre, and the end of the bar, which it orders.
-pub(super) const ORDERED: [BarModule; 7] = [
+pub(super) const ORDERED: [BarModule; 8] = [
     BarModule::Media,
     BarModule::Telemetry,
     BarModule::Tray,
     BarModule::QuickSettings,
     BarModule::Clock,
     BarModule::Date,
+    BarModule::History,
     BarModule::Bell,
 ];
 
@@ -186,6 +187,7 @@ pub(super) fn module_name(module: BarModule) -> crate::locale::TextKey {
         BarModule::Media => copy::MODULE_MEDIA.label,
         BarModule::QuickSettings => copy::MODULE_QUICK_SETTINGS.label,
         BarModule::Bell => copy::MODULE_BELL.label,
+        BarModule::History => copy::MODULE_HISTORY.label,
         BarModule::Tray => copy::MODULE_TRAY.label,
         _ => copy::MODULE_CLOCK.label,
     }

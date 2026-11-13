@@ -25,6 +25,9 @@ pub enum BarModule {
     QuickSettings,
     Clock,
     Date,
+    /// The History element: the latest captures, recordings, picked colours
+    /// and measures, with a dot while something new is in.
+    History,
     /// The Notifications element: Windows' notification center, Quiet mode
     /// and Focus.
     Bell,
@@ -44,7 +47,7 @@ pub enum BarZone {
 pub const RESERVED_TOKENS: [&str; 3] = ["keyboard", "world_clock", "agenda"];
 
 impl BarModule {
-    pub const ALL: [BarModule; 10] = [
+    pub const ALL: [BarModule; 11] = [
         BarModule::StartButton,
         BarModule::Hives,
         BarModule::Windows,
@@ -54,10 +57,11 @@ impl BarModule {
         BarModule::QuickSettings,
         BarModule::Clock,
         BarModule::Date,
+        BarModule::History,
         BarModule::Bell,
     ];
 
-    const TOKENS: [(BarModule, &'static str); 10] = [
+    const TOKENS: [(BarModule, &'static str); 11] = [
         (BarModule::StartButton, "start_button"),
         (BarModule::Hives, "hives"),
         (BarModule::Windows, "windows"),
@@ -67,6 +71,7 @@ impl BarModule {
         (BarModule::QuickSettings, "quick_settings"),
         (BarModule::Clock, "clock"),
         (BarModule::Date, "date"),
+        (BarModule::History, "history"),
         (BarModule::Bell, "bell"),
     ];
 
@@ -85,6 +90,7 @@ impl BarModule {
             | BarModule::QuickSettings
             | BarModule::Clock
             | BarModule::Date
+            | BarModule::History
             | BarModule::Bell => BarZone::End,
         }
     }
@@ -360,6 +366,26 @@ mod tests {
         }
         assert_eq!(BarModule::Media.home(), BarZone::Center);
         assert_eq!(BarModule::QuickSettings.home(), BarZone::End);
+    }
+
+    #[test]
+    fn history_reads_as_a_token_lands_just_before_the_bell_and_moves_both_ways() {
+        assert_eq!(parse_zone("History"), [ZoneEntry::Module(BarModule::History)]);
+        assert_eq!(BarModule::History.token(), "history");
+        assert_eq!(BarModule::History.home(), BarZone::End);
+        assert!(!RESERVED_TOKENS.contains(&"history"));
+        let tokens: Vec<&str> = BarModule::ALL.iter().map(|module| module.token()).collect();
+        assert_eq!(tokens.len(), 11);
+        assert_eq!(tokens[tokens.len() - 2..], ["history", "bell"], "table order: just before the bell");
+        let zones = BarZones { start: Vec::new(), center: Vec::new(), end: parse_zone("telemetry, clock, date, bell") };
+        let switched = zones.switched(BarModule::History, true);
+        assert_eq!(zone_text(&switched.end), "telemetry, clock, date, history, bell");
+        assert_eq!(zone_text(&switched.switched(BarModule::History, false).end), "telemetry, clock, date, bell");
+        let end = BarZones { end: parse_zone("telemetry, history, bell"), ..zones.clone() };
+        assert_eq!(zone_text(&end.moved(BarModule::History, true).end), "telemetry, bell, history");
+        assert_eq!(zone_text(&end.moved(BarModule::History, false).end), "history, telemetry, bell");
+        let after_bell = end.moved(BarModule::History, true);
+        assert_eq!(after_bell.moved(BarModule::History, true), after_bell, "nothing past the end to pass");
     }
 
     #[test]

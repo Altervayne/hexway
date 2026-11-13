@@ -52,6 +52,7 @@ impl AppState {
             | WidgetAction::OpenQuickSettings
             | WidgetAction::OpenMedia
             | WidgetAction::OpenTray
+            | WidgetAction::OpenHistory
             | WidgetAction::TrayIcon(_)
             | WidgetAction::Media(_) => return,
             WidgetAction::OpenNotifications => return self.open_panel(SystemPanel::Notifications),

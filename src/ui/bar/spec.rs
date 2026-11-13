@@ -196,6 +196,8 @@ pub enum ModuleKind {
     Indicator(IndicatorKind),
     /// The Notifications element, beside the clock.
     Bell,
+    /// The History element, just before the bell by default.
+    History,
     /// The red dot opening the status side while a recording runs; a click
     /// stops it.
     RecordingDot,

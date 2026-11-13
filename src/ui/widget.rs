@@ -51,6 +51,8 @@ pub enum WidgetAction {
     Media(MediaPart),
     /// Open Windows' notification center, from the Notifications element.
     OpenNotifications,
+    /// Open the modules history, from the History element.
+    OpenHistory,
     /// Open Windows' settings page for what an indicator shows.
     OpenPrivacy(IndicatorKind),
     /// Open the tray's hidden icons, from the chevron.

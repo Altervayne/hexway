@@ -24,7 +24,7 @@ fn module(kind: ModuleKind) -> LayoutModule {
 
 /// A bar's whole lineup: Start and the list, the media controls when they
 /// show, and the default bar's end: telemetry, the tray's chevron and three
-/// icons, the cluster, the clock and the bell.
+/// icons, the cluster, the clock, History and the bell.
 pub(super) fn lay_out_lineup(spec: &BarSpec, length: f32, list: &WindowListInput, media: bool) -> BarLayout {
     let start = [module(ModuleKind::StartButton), module(ModuleKind::WindowList)];
     let center: Vec<LayoutModule> = if media { vec![module(ModuleKind::Media)] } else { Vec::new() };
@@ -36,6 +36,7 @@ pub(super) fn lay_out_lineup(spec: &BarSpec, length: f32, list: &WindowListInput
         module(ModuleKind::TrayIcon(2)),
         module(ModuleKind::QuickSettings),
         module(ModuleKind::Clock),
+        module(ModuleKind::History),
         module(ModuleKind::Bell),
     ];
     let tray = TrayFit { icons: 3, hidden: true };
@@ -167,16 +168,16 @@ fn thresholds(form: BarForm, length: f32, media: bool, search: StartButtonSearch
 }
 
 #[test]
-fn the_group_stays_centred_up_to_16_icons_on_1920_and_4_on_1366_with_the_field_or_without() {
+fn the_group_stays_centred_up_to_15_icons_on_1920_and_2_on_1366_with_the_field_or_without() {
     // The field gives way before the group would leave the centre or a
     // window fold into "+N", so it never costs a window either.
     for search in [StartButtonSearch::WhenRoom, StartButtonSearch::Off] {
-        assert_eq!(thresholds(BarForm::Docked, 1920.0, false, search), (16, 29), "{search:?}");
-        assert_eq!(thresholds(BarForm::Docked, 1920.0, true, search), (16, 27), "{search:?}");
-        assert_eq!(thresholds(BarForm::Islands, 1920.0, false, search), (17, 31), "{search:?}");
-        assert_eq!(thresholds(BarForm::Islands, 1920.0, true, search), (17, 29), "{search:?}");
-        assert_eq!(thresholds(BarForm::Docked, 1366.0, false, search), (4, 16), "{search:?}");
-        assert_eq!(thresholds(BarForm::Docked, 1366.0, true, search), (4, 14), "{search:?}");
+        assert_eq!(thresholds(BarForm::Docked, 1920.0, false, search), (15, 28), "{search:?}");
+        assert_eq!(thresholds(BarForm::Docked, 1920.0, true, search), (15, 26), "{search:?}");
+        assert_eq!(thresholds(BarForm::Islands, 1920.0, false, search), (16, 31), "{search:?}");
+        assert_eq!(thresholds(BarForm::Islands, 1920.0, true, search), (16, 29), "{search:?}");
+        assert_eq!(thresholds(BarForm::Docked, 1366.0, false, search), (2, 15), "{search:?}");
+        assert_eq!(thresholds(BarForm::Docked, 1366.0, true, search), (2, 13), "{search:?}");
         assert_eq!(thresholds(BarForm::Islands, 1366.0, false, search).0, thresholds(BarForm::Islands, 1366.0, false, StartButtonSearch::Off).0);
     }
 }
@@ -218,7 +219,7 @@ fn the_media_give_way_full_then_untitled_then_minimal_before_plus_n() {
             MediaFit::Minimal => minimal = count,
         }
     }
-    assert_eq!((full, untitled, minimal), (22, 26, 27));
+    assert_eq!((full, untitled, minimal), (21, 25, 26));
 }
 
 #[test]
@@ -227,7 +228,8 @@ fn each_new_icon_moves_a_centred_group_half_a_pitch_on_the_grid() {
         for thickness in THICKNESSES {
             let spec = centred(form, BarStyle::Premium, thickness);
             let mut previous: Option<BarLayout> = None;
-            for count in 1..=12 {
+            // Up to 10 icons the Start field stays; from the 11th on it gives way and the group re-centres.
+            for count in 1..=10 {
                 let layout = lay_out_lineup(&spec, 1920.0, &windows(count, FitMode::Icons, 0), false);
                 let button = layout.elements.iter().find(|element| element.kind == ModuleKind::WindowList).expect("a button");
                 let pitch = button.visual.right - button.visual.left + if form == BarForm::Docked { 4.0 } else { 0.0 };
@@ -248,8 +250,8 @@ fn the_end_zone_starts_where_the_default_bar_s_end_begins_today() {
     let left = |form| BarSpec { alignment: BarAlignment::Left, ..centred(form, BarStyle::Premium, 48.0) };
     let docked = lay_out_lineup(&left(BarForm::Docked), 1920.0, &windows(0, FitMode::Icons, 0), false);
     let telemetry = docked.elements.iter().find(|element| element.kind == ModuleKind::Telemetry).expect("telemetry");
-    assert_eq!(telemetry.visual.left, 1372.0);
+    assert_eq!(telemetry.visual.left, 1332.0);
     let islands = lay_out_lineup(&left(BarForm::Islands), 1920.0, &windows(0, FitMode::Icons, 0), false);
     let status = islands.containers.last().expect("the status island");
-    assert_eq!(status.bounds.left, 1362.0);
+    assert_eq!(status.bounds.left, 1330.0);
 }

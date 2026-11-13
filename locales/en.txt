@@ -4616,6 +4616,8 @@ startup_reveal.step = Startup reveal
 # The Notifications element's card and its Wide row while Quiet mode and
 # Focus are off. Clicking the element opens Windows' notification center.
 notifications = Notifications
+# The History element's name, in its Wide row.
+history = History
 # The element's card and Wide row while Quiet mode is on. {time}: the local
 # time it ends, such as 15:40.
 quiet_until = Quiet until {time}
@@ -4706,6 +4708,8 @@ quiet_windows.label = Windows banners
 quiet_windows.help = Windows notifications follow Do not disturb.
 quiet_windows.keywords = do not disturb banners notifications windows quiet focus
 screen_module.bell = Notifications
+screen_module.history = History
+screen_module.history_help = Recent captures, with a dot when something is new.
 
 [settings.button]
 open_windows_settings = Open Windows settings

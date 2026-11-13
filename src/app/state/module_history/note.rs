@@ -30,7 +30,9 @@ fn keeps_read_text() -> bool {
 impl AppState {
     /// Note `entry` in the modules' history, with the payload it keeps.
     pub(in crate::app::state) fn note_history(&mut self, entry: HistoryEntry, payload: Option<NotePayload>) {
+        let created = entry.created;
         self.module_history.send(WriterCommand::Add(entry, payload));
+        self.light_history_pip(created);
     }
 
     /// The folder of `module`'s store; `None` when `%LOCALAPPDATA%` is unset.

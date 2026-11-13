@@ -27,6 +27,7 @@ fn end(icons: u8) -> Vec<LayoutModule> {
         module(ModuleKind::QuickSettings),
         module(ModuleKind::WorldClocks(1)),
         module(ModuleKind::Clock),
+        module(ModuleKind::History),
         module(ModuleKind::Bell),
     ]);
     end

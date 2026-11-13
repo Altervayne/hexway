@@ -25,6 +25,12 @@ impl Bar {
         self.status.quiet.replace(quiet) != quiet && self.spec.shows(BarModule::Bell)
     }
 
+    /// Whether the History element shows its dot; reports a change the bar
+    /// draws.
+    pub fn set_history_unseen(&self, unseen: bool) -> bool {
+        self.status.history_unseen.replace(unseen) != unseen && self.spec.shows(BarModule::History)
+    }
+
     /// The indicators that show; a new set lays the bar out again, once the
     /// pointer is off the bar's elements.
     pub fn set_indicators(&mut self, shown: IndicatorsShown) -> bool {
@@ -89,7 +95,11 @@ impl Bar {
             ModuleKind::TrayIcon(slot) => CardTarget::TrayIcon(self.status.tray.borrow().on_bar.get(usize::from(slot))?.id),
             ModuleKind::WindowList if self.pin_named_by_card(element.path.item) => CardTarget::PinnedApp(element.path.item),
             ModuleKind::RecordingDot => CardTarget::RecordingDot,
-            ModuleKind::StartButton | ModuleKind::WindowList | ModuleKind::Media | ModuleKind::Telemetry => {
+            ModuleKind::StartButton
+            | ModuleKind::WindowList
+            | ModuleKind::Media
+            | ModuleKind::Telemetry
+            | ModuleKind::History => {
                 return None;
             }
         };

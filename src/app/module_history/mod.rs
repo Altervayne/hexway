@@ -35,6 +35,7 @@ mod writer_tests;
 pub(in crate::app) use entries::{
     CaptureNote, CaptureWrite, NotePayload, entry_of_measure, entry_of_recording, entry_of_recovered, entry_of_text,
 };
+pub(in crate::app) use feed::FeedItem;
 pub(in crate::app) use known::KnownHistory;
 pub(in crate::app) use thumb_book::ThumbBook;
 pub(in crate::app) use thumb_source::{ThumbKey, ThumbPlan, thumb_source};

@@ -1,5 +1,6 @@
 //! Reading the modules' history back, asked by the views that list it as
-//! they open and as the window comes forward: the UI thread only sends the
+//! they open and as the window comes forward, and once as Hexway starts, for
+//! the newest entry the History element's dot goes by: the UI thread only sends the
 //! request (the entries on screen, the colour history's size) and takes the
 //! answers when the work-results signal comes. An answer's moved files go
 //! to the writer, once each, so the next fold keeps their new place, and a
@@ -11,6 +12,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::ModuleHistoryApp;
+use super::pip::newest_entry;
 use crate::app::module_history::{ModuleHistoryReader, ReadRequest, ReadSources, WriterCommand};
 use crate::app::workers::WorkerSpawnError;
 use crate::config::module_history::{BurnEvent, EntryId};
@@ -19,7 +21,6 @@ use crate::platform::{SystemEvent, WorkerPoster};
 impl AppState {
     /// Ask for the history as the stores hold it now, with the files of
     /// `shown`, the entries on screen, checked.
-    #[expect(dead_code, reason = "the bar panel and the history window ask as they open and as the window comes forward (phases 8 and 9)")]
     pub(in crate::app::state) fn read_module_history(&mut self, shown: Vec<EntryId>) {
         let colour_size = self.settings_app.hexpick.settings().picker.history_size;
         let poster = self.host.handle().worker_poster();
@@ -31,6 +32,9 @@ impl AppState {
         let history = &mut self.module_history;
         let answers = history.reader.as_ref().map(ModuleHistoryReader::answers).unwrap_or_default();
         for answer in answers {
+            if let Some(newest) = answer.feed.as_deref().and_then(newest_entry) {
+                history.pip.learn(newest);
+            }
             for (id, file) in &answer.moved {
                 history.send(WriterCommand::Moved(id.clone(), file.clone()));
             }
@@ -40,6 +44,9 @@ impl AppState {
             }
         }
         self.drain_history_thumbs();
+        if !self.role.is_module() {
+            self.show_history_pip();
+        }
     }
 }
 

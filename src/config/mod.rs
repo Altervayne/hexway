@@ -158,9 +158,9 @@ pub use bundle::{export_bundle, image_record, import_bundle, save_bundle};
 pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
 pub use handover::{left_behind, plan_handover, same_settings, same_start};
 pub use state_file::{
-    FOCUS_LENGTHS, NOTICE_NEW_SCREEN, OpenTabs, QuietRecord, QuietUntil, ShellChoice, ShellWinKeys, StateFile,
-    WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_open_tabs, save_quiet,
-    save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys,
+    FOCUS_LENGTHS, HistorySeen, NOTICE_NEW_SCREEN, OpenTabs, QuietRecord, QuietUntil, ShellChoice, ShellWinKeys, StateFile,
+    WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_history_seen, save_open_tabs,
+    save_quiet, save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys,
 };
 pub use shell_restore::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, RestoreRecord, SetAside, default_restore_path};
 pub use status::{

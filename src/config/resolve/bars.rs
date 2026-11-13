@@ -85,7 +85,13 @@ pub fn profile_lineup(profile: BarProfile) -> Option<BarLineup> {
     let modules = match profile {
         BarProfile::Main => BarModules::of(&BarModule::ALL),
         BarProfile::Secondary => {
-            BarModules::of(&[BarModule::StartButton, BarModule::Windows, BarModule::Clock, BarModule::Bell])
+            BarModules::of(&[
+                BarModule::StartButton,
+                BarModule::Windows,
+                BarModule::Clock,
+                BarModule::History,
+                BarModule::Bell,
+            ])
         }
         BarProfile::Minimal => BarModules::of(&[BarModule::Windows, BarModule::Clock]),
         BarProfile::SameAsMain | BarProfile::Custom => return None,
@@ -517,5 +523,22 @@ mod tests {
             &facts([Some(&first), Some(&second)]),
         );
         assert_eq!((resolved[0].enabled, resolved[1].enabled), (true, false));
+    }
+
+    #[test]
+    fn main_and_secondary_show_history_before_the_bell_and_a_written_list_is_left_alone() {
+        let end = |profile| profile_lineup(profile).map(|lineup| lineup.end.iter().collect::<Vec<BarModule>>());
+        let tail = [BarModule::History, BarModule::Bell];
+        assert!(end(BarProfile::Main).is_some_and(|end| end.ends_with(&tail)));
+        assert_eq!(end(BarProfile::Secondary), Some(vec![BarModule::Clock, BarModule::History, BarModule::Bell]));
+        assert!(end(BarProfile::Minimal).is_some_and(|end| !end.contains(&BarModule::History)));
+        let written = BarZones { start: Vec::new(), center: Vec::new(), end: parse_zone("clock, bell") };
+        let custom = record(
+            BarKeys { profile: Some(BarProfile::Custom), zones: Some(written.clone()), ..BarKeys::default() },
+            0,
+        );
+        let resolved = bars(&LookLayer::default(), &ConfigFile::default(), &facts([Some(&custom), None]));
+        assert!(!resolved[0].lineup.contains(BarModule::History), "a list already written does not gain it");
+        assert_eq!(resolved[0].lineup, BarLineup::of_zones(&written));
     }
 }

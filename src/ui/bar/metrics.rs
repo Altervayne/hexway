@@ -140,8 +140,8 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         // The cluster's glyphs on one plate, by how many show.
         ModuleKind::QuickSettings => cluster_main(spec, spec.status_icons.count()),
         // A square cell by the clock, or a Wide row.
-        ModuleKind::Bell if horizontal => cross_frame(spec).element_cross,
-        ModuleKind::Bell => 40.0,
+        ModuleKind::Bell | ModuleKind::History if horizontal => cross_frame(spec).element_cross,
+        ModuleKind::Bell | ModuleKind::History => 40.0,
         ModuleKind::Indicator(kind) => indicator_main(spec, kind),
         // A tray cell and the recording dot's cell are an indicator's.
         ModuleKind::TrayChevron | ModuleKind::TrayIcon(_) | ModuleKind::RecordingDot => {

@@ -3672,6 +3672,7 @@ startup_reveal.step = apparition au démarrage
 
 [shell]
 notifications = Notifications
+history = Historique
 quiet_until = Discret jusqu'à {time}
 quiet_until_off = Discret jusqu'à désactivation
 quiet_presenting = Discret en présentation
@@ -3731,6 +3732,8 @@ quiet_windows.label = Bannières de Windows
 quiet_windows.help = Les bannières de Windows suivent Ne pas déranger.
 quiet_windows.keywords = ne pas déranger bannières notifications windows discret concentration
 screen_module.bell = Notifications
+screen_module.history = Historique
+screen_module.history_help = Les captures récentes, avec un point pour du nouveau.
 
 [settings.button]
 open_windows_settings = Ouvrir les paramètres Windows

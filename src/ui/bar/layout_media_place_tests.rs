@@ -139,7 +139,7 @@ fn a_left_aligned_bar_s_field_then_media_give_way_before_plus_n() {
                 MediaFit::Minimal => minimal = count,
             }
         }
-        assert_eq!((field, full, untitled, minimal), (18, 22, 26, 27), "{place:?}");
+        assert_eq!((field, full, untitled, minimal), (17, 21, 25, 26), "{place:?}");
     }
 }
 
