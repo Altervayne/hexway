@@ -121,8 +121,13 @@ impl HistoryEntry {
                 keys.push((key.clone(), value.clone()));
             }
         }
+        HistoryEntry::from_keys(self.id.clone(), &keys)
+    }
+
+    /// The entry `keys` hold, or `None` when they do not read as one.
+    pub(super) fn from_keys(id: EntryId, keys: &[(String, String)]) -> Option<HistoryEntry> {
         let lookup = |wanted: &str| keys.iter().find(|(key, _)| key.eq_ignore_ascii_case(wanted)).map(|(_, value)| value.as_str());
-        entry_of(self.id.clone(), lookup)
+        entry_of(id, lookup)
     }
 
     /// The entry a section's keys hold, or `None` when it is of a kind this
@@ -185,7 +190,7 @@ fn entry_of<'a>(id: EntryId, lookup: impl Fn(&str) -> Option<&'a str>) -> Option
 /// `instant` within the calendar's years, the only ones an instant is
 /// written in: a time outside is written as the nearer end, so the entry
 /// still reads.
-fn writable_instant(instant: i64) -> i64 {
+pub(super) fn writable_instant(instant: i64) -> i64 {
     instant.clamp(EARLIEST_WRITTEN, LATEST_WRITTEN)
 }
 

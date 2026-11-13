@@ -4,17 +4,36 @@
 //! `history.ini` in the house dialect, `[history] schema = 1` then one
 //! `[entry.<id>]` per entry, with the clipboard-only images and any text
 //! kept beside it in `payloads\<id>.png` and `payloads\<id>.txt`. The stores
-//! never roam, are never exported and keep no save point. This module holds
-//! the format: ids, entries, the read, the save under the writer lock and
-//! the caps.
+//! never roam, are never exported and keep no save point. Changes land as
+//! spool records (`spool\<id>-<written>-<writer>-<seq>.ini`) that a fold
+//! applies under the writer lock; thumbnails are
+//! `thumbnails\<id>-<rev>.png`. This module
+//! holds the format (ids, entries, the read, the save under the writer
+//! lock, the caps) and the spool, the fold, removal and orphan adoption.
 
 // Submodules.
+mod adoption;
+mod apply;
 mod caps;
 mod entry;
 mod entry_fields;
 mod entry_id;
+mod fold;
+mod history_read;
+mod purge;
+mod removal;
+mod spool;
+mod spool_record;
 mod store_read;
 mod store_save;
+#[cfg(test)]
+mod fold_crash_tests;
+#[cfg(test)]
+mod fold_held_tests;
+#[cfg(test)]
+mod fold_rule_tests;
+#[cfg(test)]
+mod fold_tests;
 #[cfg(test)]
 mod store_edge_tests;
 #[cfg(test)]
@@ -88,7 +107,43 @@ pub fn payload_path(folder: &Path, id: &EntryId, kind: PayloadKind) -> PathBuf {
         PayloadKind::Image => "png",
         PayloadKind::Text => "txt",
     };
-    folder.join(PAYLOAD_FOLDER_NAME).join(format!("{id}.{extension}"))
+    payload_folder(folder).join(format!("{id}.{extension}"))
+}
+
+/// The payload folder of the store in `folder`.
+fn payload_folder(folder: &Path) -> PathBuf {
+    folder.join(PAYLOAD_FOLDER_NAME)
+}
+
+/// Where a test makes a write, a fold or a removal stop dead, as a crash
+/// would.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CrashPoint {
+    /// A record or payload written and read back, before its rename.
+    BeforeRecordRename,
+    /// The fold's save done, its records not yet deleted.
+    AfterFoldSaved,
+    /// The fold's records deleted, released files and the count cap not
+    /// yet handled.
+    AfterSpoolDeleted,
+    /// The tombstones of the entries going written.
+    AfterTombstones,
+    /// Their payloads deleted, the sections not yet.
+    AfterFilesDeleted,
+}
+
+#[cfg(test)]
+thread_local! {
+    static SIMULATED_CRASH: std::cell::Cell<Option<CrashPoint>> = const { std::cell::Cell::new(None) };
+}
+
+/// Stop dead at `point` when a test asked for it.
+#[cfg(test)]
+fn crash_at(point: CrashPoint) {
+    if SIMULATED_CRASH.get() == Some(point) {
+        panic!("simulated crash at {point:?}");
+    }
 }
 
 // #########

@@ -219,7 +219,7 @@ fn a_broken_store_is_set_aside_whole_and_a_fresh_one_started() {
     assert_eq!((read.condition, read.entries.len()), (StoreCondition::Broken, 0));
     assert_eq!(std::fs::read(&path).unwrap(), torn, "a read never writes");
     let fresh = saved(&scratch.path, |read| {
-        assert_eq!(read.condition, StoreCondition::Absent, "planned against the fresh file");
+        assert_eq!(read.condition, StoreCondition::SetAside, "planned against the fresh file");
         adds(&every_kind()[..1])
     });
     assert_eq!(fresh.entries.len(), 1);

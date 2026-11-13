@@ -3,8 +3,14 @@
 //! characters in all, so it is a valid record id. Two processes never share
 //! a pid and two ids of one process never share a counter within a second,
 //! so ids are unique with no coordination. Written in lower case and
-//! compared ignoring ASCII case. An update record for an entry is named
-//! `<id>-<seq>`, `seq` counting per process.
+//! compared ignoring ASCII case.
+//!
+//! A spool record is named `<id>-<order>`, its order
+//! `<written>-<writer>-<seq>`: the millisecond it was written (16 hex
+//! digits), the writing process (8) and that process's sequence (8). Two
+//! processes never share a name, and records sort by when they were
+//! written, so a record written after a restart sorts after one left from
+//! before, whatever their sequences.
 
 // -- Std Imports --
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -22,11 +28,22 @@ static NEXT_COUNTER: AtomicU32 = AtomicU32::new(0);
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct EntryId(String);
 
-/// The name of an update record: the entry it updates and its sequence.
+/// Where a record falls among all records: when it was written, then by
+/// whom, then its writer's sequence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RecordOrder {
+    /// Milliseconds since 1970 UTC.
+    pub written: u64,
+    /// The writing process id.
+    pub writer: u32,
+    pub sequence: u32,
+}
+
+/// The name of a spool record: the entry it names and its order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordName {
     pub id: EntryId,
-    pub sequence: u32,
+    pub order: RecordOrder,
 }
 
 impl EntryId {
@@ -95,24 +112,46 @@ impl std::fmt::Display for EntryId {
     }
 }
 
+impl RecordOrder {
+    /// The order `text` spells, `<written>-<writer>-<seq>` in hex digits of
+    /// exactly 16, 8 and 8, in any case.
+    pub fn parse(text: &str) -> Option<RecordOrder> {
+        let mut parts = text.split('-');
+        let mut part = |length: usize| {
+            let digits = parts.next().filter(|digits| digits.len() == length && digits.bytes().all(|byte| byte.is_ascii_hexdigit()))?;
+            u64::from_str_radix(digits, 16).ok()
+        };
+        let order = RecordOrder {
+            written: part(16)?,
+            writer: u32::try_from(part(8)?).ok()?,
+            sequence: u32::try_from(part(8)?).ok()?,
+        };
+        parts.next().is_none().then_some(order)
+    }
+
+    /// The order after this one from the same writer.
+    pub fn next(self) -> RecordOrder {
+        RecordOrder { sequence: self.sequence.wrapping_add(1), ..self }
+    }
+}
+
+impl std::fmt::Display for RecordOrder {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{:016x}-{:08x}-{:08x}", self.written, self.writer, self.sequence)
+    }
+}
+
 impl RecordName {
-    /// The record name `text` spells, `<id>-<seq>` with `seq` in decimal as
-    /// written: digits only, no leading zero.
+    /// The record name `text` spells, `<id>-<order>`.
     pub fn parse(text: &str) -> Option<RecordName> {
-        let (id, sequence) = (text.get(..ID_LENGTH)?, text.get(ID_LENGTH..)?.strip_prefix('-')?);
-        let digits = !sequence.is_empty()
-            && sequence.bytes().all(|byte| byte.is_ascii_digit())
-            && (sequence == "0" || !sequence.starts_with('0'));
-        Some(RecordName {
-            id: EntryId::parse(id)?,
-            sequence: digits.then(|| sequence.parse().ok())??,
-        })
+        let (id, order) = (text.get(..ID_LENGTH)?, text.get(ID_LENGTH..)?.strip_prefix('-')?);
+        Some(RecordName { id: EntryId::parse(id)?, order: RecordOrder::parse(order)? })
     }
 }
 
 impl std::fmt::Display for RecordName {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{}-{}", self.id, self.sequence)
+        write!(formatter, "{}-{}", self.id, self.order)
     }
 }
 
@@ -131,7 +170,7 @@ pub(super) fn compact_instant(instant: i64) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{EntryId, RecordName, compact_instant};
+    use super::{EntryId, RecordName, RecordOrder, compact_instant};
     use std::collections::HashSet;
 
     // 2026-11-09T14:52:04Z.
@@ -187,24 +226,27 @@ mod tests {
     }
 
     #[test]
-    fn an_update_record_is_named_by_its_entry_and_sequence() {
+    fn a_record_is_named_by_its_entry_and_its_writer_and_sorts_by_when_it_was_written() {
         let id = EntryId::from_parts(AT, 7, 3).unwrap();
-        let name = RecordName { id: id.clone(), sequence: 12 };
-        assert_eq!(name.to_string(), "20261109-145204-00000007-0003-12");
-        assert_eq!(RecordName::parse(&name.to_string()), Some(name));
-        assert_eq!(RecordName::parse("20261109-145204-00000007-0003-0").map(|name| name.sequence), Some(0));
-        let wrong_names = [
-            "20261109-145204-00000007-0003",
-            "20261109-145204-00000007-0003-",
-            "20261109-145204-00000007-0003-1x",
-            "20261109-145204-00000007-0003_1",
-            "20261109-145204-00000007-0003-012",
-            "20261109-145204-00000007-0003-00",
-            "20261109-145204-00000007-0003-+12",
-            "20261109-145204-00000007-0003-99999999999",
+        let order = RecordOrder { written: 1_794_235_924_123, writer: 0x1A2C, sequence: 12 };
+        let name = RecordName { id: id.clone(), order };
+        assert_eq!(name.to_string(), "20261109-145204-00000007-0003-000001a1c0cb7e9b-00001a2c-0000000c");
+        assert_eq!(RecordName::parse(&name.to_string()), Some(name.clone()));
+        assert_eq!(RecordName::parse(&name.to_string().to_ascii_uppercase()), Some(name));
+        let after_restart = RecordOrder { written: order.written + 1, writer: 0x0001, sequence: 0 };
+        assert!(after_restart > order, "written later sorts later, whatever the sequence");
+        assert!(order.next() > order && order.next().written == order.written);
+        let wrong_orders = [
+            "",
+            "000001a1c5a7b29b-00001a2c",
+            "000001a1c5a7b29b-00001a2c-0000000c-1",
+            "00001a1c5a7b29b-00001a2c-0000000c",
+            "000001a1c5a7b29b-+0001a2c-0000000c",
+            "000001a1c5a7b29b-00001a2c-0000000g",
         ];
-        for wrong in wrong_names {
-            assert_eq!(RecordName::parse(wrong), None, "{wrong}");
+        for wrong in wrong_orders {
+            assert_eq!(RecordOrder::parse(wrong), None, "{wrong}");
+            assert_eq!(RecordName::parse(&format!("{id}-{wrong}")), None, "{wrong}");
         }
     }
 }

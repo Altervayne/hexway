@@ -3,19 +3,22 @@
 //! holds, so a change another process made is never lost. Only the keys and
 //! sections an operation names change: a key or entry this build does not
 //! read stays where it was, and a key change for an entry that is not there
-//! is skipped. A file a newer build wrote is never saved. A
-//! broken file is renamed `history.ini.broken-<yyyymmdd-hhmmss>` (with `-2`
-//! and on when that name is taken), never written over, and a fresh one is
-//! started. No save point is kept: it is state, not intent.
+//! is skipped. A file a newer build wrote is never saved. A broken file, or
+//! one over the 8 MB read cap, is renamed
+//! `history.ini.broken-<yyyymmdd-hhmmss>` (with `-2` and on when that name
+//! is taken), never written over, and a fresh one is started; it and the
+//! two others last written are kept, older ones deleted. No save point is
+//! kept: it is state, not intent.
 
 // -- Std Imports --
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::entry_id::{EntryId, compact_instant};
 use super::store_read::{KEY_SCHEMA, SCHEMA, SECTION_HISTORY, StoreCondition, StoreRead};
-use super::{HistoryModule, store_path};
+use super::{HistoryModule, STORE_FILE_NAME, store_path};
 use crate::config::settings::{
     SaveOutcome, SettingsPaths, StoreOperation, read_settings_bytes, save_without_save_points,
 };
@@ -24,6 +27,9 @@ use crate::config::write_lock::{LockRefused, WriteLock};
 
 // The most names tried when setting a broken file aside within one second.
 const SET_ASIDE_TRIES: u32 = 100;
+// How many files set aside are kept: the one just set aside and the newest
+// others by their write time, whatever the clock in their names says.
+const SET_ASIDE_KEPT: usize = 3;
 
 /// Why a save wrote nothing. The file on disk is as it was, except that a
 /// broken file may have been set aside.
@@ -66,26 +72,52 @@ pub fn save_store(
     now: i64,
     plan: impl FnOnce(&StoreRead) -> Vec<StoreOperation>,
 ) -> Result<StoreRead, StoreNotSaved> {
+    let lock = take_lock(folder)?;
+    save_held(&lock, module, folder, now, plan)
+}
+
+/// The writer lock of the store in `folder`, or why it was not taken.
+pub(super) fn take_lock(folder: &Path) -> Result<WriteLock, StoreNotSaved> {
+    WriteLock::take(&store_path(folder)).map_err(StoreNotSaved::Locked)
+}
+
+/// As `save_store`, for a caller that already holds the store's lock. A
+/// plan with nothing to change on a store that read writes nothing.
+pub(super) fn save_held(
+    _lock: &WriteLock,
+    module: HistoryModule,
+    folder: &Path,
+    now: i64,
+    plan: impl FnOnce(&StoreRead) -> Vec<StoreOperation>,
+) -> Result<StoreRead, StoreNotSaved> {
     let path = store_path(folder);
-    let _lock = WriteLock::take(&path).map_err(StoreNotSaved::Locked)?;
-    let mut current = read_settings_bytes(&path).map_err(StoreNotSaved::Unreadable)?;
-    let mut read = StoreRead::from_bytes(current.as_deref());
+    let (mut current, mut read) = match read_settings_bytes(&path) {
+        Ok(current) => {
+            let read = StoreRead::from_bytes(current.as_deref());
+            (current, read)
+        }
+        Err(error) if is_over_cap(&error) => (None, StoreRead::holding_nothing(StoreCondition::Broken)),
+        Err(error) => return Err(StoreNotSaved::Unreadable(error)),
+    };
     if read.is_newer() {
         return Err(StoreNotSaved::Newer(read.schema));
     }
     if read.condition == StoreCondition::Broken {
         set_aside(&path, now).map_err(StoreNotSaved::NotSetAside)?;
         current = None;
-        read = StoreRead::from_bytes(None);
+        read = StoreRead::holding_nothing(StoreCondition::SetAside);
+    }
+    let planned = applicable(&read, plan(&read));
+    if planned.is_empty() && read.condition == StoreCondition::Read {
+        return Ok(read);
     }
     let schema = StoreOperation::SetKey {
         section: SECTION_HISTORY.to_owned(),
         key: KEY_SCHEMA.to_owned(),
         value: SCHEMA.to_string(),
     };
-    let planned = plan(&read);
     let mut operations = vec![schema];
-    operations.extend(applicable(&read, planned));
+    operations.extend(planned);
     let snapshot = snapshot_with(current, &operations, module.header()).map_err(StoreNotSaved::Failed)?;
     let paths = SettingsPaths { settings_file: path, backup_directory: None };
     match save_without_save_points(&paths, &snapshot) {
@@ -97,12 +129,14 @@ pub fn save_store(
 }
 
 /// The operations of `planned` that touch only entries that will be there:
-/// a key is set or taken out only in an entry that read, or that an earlier
+/// a key is set or taken out only in an entry whose section is intact (read
+/// or of a kind this build does not read), or that an earlier
 /// operation of this save added, and not since removed. Any other key change
 /// is skipped, since setting a key in a missing section would start a stub
 /// entry, and one in a section with a bad line would refuse the whole save.
 fn applicable(read: &StoreRead, planned: Vec<StoreOperation>) -> Vec<StoreOperation> {
-    let mut live: Vec<EntryId> = read.entries.iter().map(|entry| entry.id.clone()).collect();
+    let intact_others = read.others.iter().filter(|other| other.intact).map(|other| other.id.clone());
+    let mut live: Vec<EntryId> = read.entries.iter().map(|entry| entry.id.clone()).chain(intact_others).collect();
     let present = |id: &EntryId| read.entries.iter().any(|entry| entry.id == *id) || read.others.iter().any(|other| other.id == *id);
     planned
         .into_iter()
@@ -141,5 +175,34 @@ fn set_aside(path: &Path, now: i64) -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::AlreadyExists, "every set-aside name is taken"))?;
     std::fs::rename(path, &free)?;
     eprintln!("hexway: a history.ini that did not read was set aside and a new one started");
+    let mut older: Vec<(SystemTime, PathBuf)> = set_aside_files(path.parent().unwrap_or(Path::new(".")))
+        .into_iter()
+        .filter(|candidate| *candidate != free)
+        .filter_map(|candidate| Some((std::fs::metadata(&candidate).ok()?.modified().ok()?, candidate)))
+        .collect();
+    older.sort_by(|(left, _), (right, _)| right.cmp(left));
+    for (_, old) in older.into_iter().skip(SET_ASIDE_KEPT - 1) {
+        let _ = std::fs::remove_file(old);
+    }
     Ok(free)
+}
+
+/// Every store set aside in `folder`.
+pub(super) fn set_aside_files(folder: &Path) -> Vec<PathBuf> {
+    let Ok(listed) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let prefix = format!("{STORE_FILE_NAME}.broken-");
+    listed
+        .filter_map(|item| {
+            let path = item.ok()?.path();
+            path.file_name()?.to_str()?.starts_with(&prefix).then_some(path)
+        })
+        .collect()
+}
+
+/// Whether a read refused the file for being over the 8 MB cap: such a
+/// store is set aside like a broken one.
+pub(super) fn is_over_cap(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::InvalidData
 }
