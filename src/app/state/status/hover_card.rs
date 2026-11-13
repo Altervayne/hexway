@@ -26,6 +26,7 @@ use crate::render::{
     Color, DpiScale, LogicalPoint, LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity, Timing,
     WindowSurface,
 };
+use super::history_card::history_action_content;
 use crate::ui::motion::HOVER;
 use crate::ui::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
 
@@ -90,14 +91,17 @@ impl AppState {
         self.apply_card_step(step);
     }
 
-    /// The pointer moved over, left or pressed on the tray's open face: a
-    /// hidden icon's card follows, over the face's other cells.
+    /// The pointer moved over, left or pressed on the tray's open face or the
+    /// History panel: a hidden icon's card, or an action icon's tip, follows,
+    /// over the panel's other parts.
     pub(in crate::app::state) fn follow_face_card_hover(&mut self, pressed: bool) {
         let step = if pressed || self.card_blockers().block(true) {
             self.status.card.timing.cancel()
         } else {
             let face = self.status_flyout.handle;
-            let over = self.tray_face_hovered().map(|(id, _)| (face, CardTarget::TrayIcon(id)));
+            let tray = self.tray_face_hovered().map(|(id, _)| CardTarget::TrayIcon(id));
+            let action = || self.history_action_hovered().map(|(act, _)| CardTarget::HistoryAction(act));
+            let over = tray.or_else(action).map(|target| (face, target));
             let now = self.status.card.now();
             self.status.card.timing.hover(over, now)
         };
@@ -153,6 +157,9 @@ impl AppState {
     /// What `owner`'s card says now; `None` when it says nothing.
     fn card_content(&self, (bar, target): CardOwner) -> Option<CardContent> {
         if self.on_face((bar, target)) {
+            if let CardTarget::HistoryAction(act) = target {
+                return Some(history_action_content(act, self.catalog()));
+            }
             return self.tray_card_content(target);
         }
         if let (true, CardTarget::ThumbButton { window, id }) = (self.on_preview((bar, target)), target) {

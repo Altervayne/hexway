@@ -32,6 +32,8 @@ pub enum PanelKey {
     Space,
     Tab { back: bool },
     Escape,
+    /// Ctrl+C.
+    Copy,
 }
 
 /// A transport command from the media panel or the quick settings' media
@@ -101,6 +103,18 @@ pub enum PanelAction {
     TrayGesture { id: u64, gesture: crate::tray::TrayGesture },
     /// Close, and open the tray's settings.
     OpenTraySettings,
+    /// Close, and open the history entry whose row has this key, or show it
+    /// in its folder.
+    OpenHistoryEntry(u64),
+    ShowHistoryEntry(u64),
+    /// Copy the entry: its image, its colour or its measure, or the
+    /// recording's file; the panel stays.
+    CopyHistoryEntry(u64),
+    CopyHistoryFile(u64),
+    /// Star the colour of the entry, or take its star away.
+    StarHistoryEntry(u64),
+    /// Close, and open the history window.
+    OpenHistoryWindow,
 }
 
 /// The result of one input.

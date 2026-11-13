@@ -41,6 +41,9 @@ pub(in crate::app::state) enum ThumbShown {
 #[derive(Default)]
 pub(super) struct HistoryThumbs {
     worker: Option<ThumbWorker>,
+    /// Workers told to stop that may still be ending: dropped once their
+    /// thread has, or at the stop deadline when the app quits.
+    retired: Vec<ThumbWorker>,
     book: ThumbBook,
     /// The worker could not start, or stopped: said once.
     lost_said: bool,
@@ -52,7 +55,6 @@ impl AppState {
     /// whose file was not checked yet in this run draws as loading: the
     /// view asks for the read of its on-screen entries first, and asks
     /// again once that answer is in.
-    #[expect(dead_code, reason = "the bar panel and the history window ask for the rows and cells they show")]
     pub(in crate::app::state) fn request_history_thumbs(&mut self, wanted: &[(EntryId, (u32, u32))]) -> Vec<ThumbShown> {
         let poster = self.host.handle().worker_poster();
         let (device, history) = (&self.render_device, &mut self.module_history);
@@ -75,7 +77,6 @@ impl AppState {
 
     /// Start a new epoch of thumbnails: the view filtered, changed scale or
     /// opened again, so what was asked before is no longer wanted.
-    #[expect(dead_code, reason = "the history window's filter and search, and a change of scale, start a new epoch")]
     pub(in crate::app::state) fn renew_history_thumbs(&mut self) {
         let thumbs = &mut self.module_history.thumbs;
         let epoch = thumbs.book.new_epoch();
@@ -85,20 +86,26 @@ impl AppState {
     }
 
     /// The views that show thumbnails are closed: drop them all from the
-    /// device and stop the worker, waiting for it up to the stop deadline.
-    #[expect(dead_code, reason = "the bar panel and the history window close their thumbnails as the last of them hides")]
+    /// device and tell the worker to stop. The UI thread never waits for
+    /// it: it ends on its own and is let go once it has, and the app waits
+    /// for what is left, up to the stop deadline, as it quits.
     pub(in crate::app::state) fn close_history_thumbs(&mut self) {
         let thumbs = &mut self.module_history.thumbs;
         let dropped = thumbs.book.close();
-        thumbs.worker = None;
+        if let Some(worker) = thumbs.worker.take() {
+            worker.signal_stop();
+            thumbs.retired.push(worker);
+        }
+        thumbs.retired.retain(|worker| !worker.has_ended());
         if !self.render_device_lost {
             self.render_device.drop_images(&dropped);
         }
     }
 
-    /// Take the thumbnail worker's answers.
-    pub(in crate::app::state) fn drain_history_thumbs(&mut self) {
+    /// Take the thumbnail worker's answers. Returns whether there were any.
+    pub(in crate::app::state) fn drain_history_thumbs(&mut self) -> bool {
         let answers = self.module_history.thumbs.worker.as_ref().map(ThumbWorker::answers).unwrap_or_default();
+        let any = !answers.is_empty();
         for answer in answers {
             let image = answer.key.image_key();
             let history = &mut self.module_history;
@@ -126,6 +133,7 @@ impl AppState {
                 self.render_device.mark_image_failed(image);
             }
         }
+        any
     }
 }
 

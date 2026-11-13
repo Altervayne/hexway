@@ -10,27 +10,32 @@
 //! Reading the history back is asked of the reader thread (`read`), which
 //! starts at the first ask; its answers come back through the work-results
 //! signal, as do the thumbnails the views ask of their own worker
-//! (`thumbs`). Hexway's History element and its dot are `pip` and `panel`.
+//! (`thumbs`). Hexway's History element and its dot are `pip` and `panel`;
+//! the panel's rows are `panel_rows` and what they ask is `panel_actions`.
 
 // Submodules.
 #[cfg(test)]
 mod birth_tests;
 mod note;
 mod panel;
+mod panel_actions;
+mod panel_rows;
 mod pip;
 mod read;
 mod thumbs;
 
 // -- Std Imports --
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
 use pip::HistoryPip;
 use thumbs::HistoryThumbs;
 use crate::app::module_history::{
-    KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, ReaderHands, ReplacedCaptures, StoreFolders, WriterCommand,
-    WriterHands,
+    KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, ReaderHands, ReplacedCaptures, StillReader, StoreFolders,
+    WriterCommand, WriterHands,
 };
 use crate::config::hexpick_history_path;
 use crate::config::module_history::EntryId;
@@ -73,6 +78,19 @@ pub(super) struct ModuleHistoryApp {
     masters_waiting: Vec<(u64, ImagePixels, EntryId)>,
     /// The History element's dot.
     pip: HistoryPip,
+    /// The entries whose files the reader was last asked about for the
+    /// panel; none while the panel is closed.
+    panel_asked: Option<Vec<EntryId>>,
+    /// The device pixels of the wells the panel last asked pictures for.
+    panel_pixels: Option<(u32, u32)>,
+    /// The worker that reads a still for the clipboard, started on the first
+    /// copy.
+    stills: Option<StillReader>,
+    /// The row whose still is being read or put on the clipboard.
+    still_key: Option<u64>,
+    /// How the clipboard copies of stills ended, by row: whether each
+    /// failed, left by the copy that ran outside the handler.
+    copy_results: Rc<RefCell<Vec<(u64, bool)>>>,
     said: Said,
 }
 
@@ -92,6 +110,11 @@ impl ModuleHistoryApp {
             thumbs: HistoryThumbs::default(),
             masters_waiting: Vec::new(),
             pip: HistoryPip::default(),
+            panel_asked: None,
+            panel_pixels: None,
+            stills: None,
+            still_key: None,
+            copy_results: Rc::default(),
             said: Said::default(),
         }
     }

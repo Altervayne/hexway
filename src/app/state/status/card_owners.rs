@@ -23,7 +23,7 @@ impl AppState {
         CardBlockers {
             start: self.start.visible,
             menu: self.flyout.visible,
-            panel: self.status_flyout.visible.then(|| self.tray_panel_open()),
+            panel: self.status_flyout.visible.then(|| self.tray_panel_open() || self.history_panel_open()),
             drag: self.bars.iter().any(|instance| instance.bar.is_dragging()) || self.tray_dragging(),
             device_lost: self.render_device_lost,
         }
@@ -68,6 +68,9 @@ impl AppState {
     /// pointer is off it.
     pub(super) fn card_anchor(&self, (window, target): CardOwner) -> Option<LogicalRect> {
         if self.on_face((window, target)) {
+            if let CardTarget::HistoryAction(act) = target {
+                return self.history_action_hovered().filter(|(hovered, _)| *hovered == act).map(|(_, rect)| rect);
+            }
             let (id, rect) = self.tray_face_hovered()?;
             return (CardTarget::TrayIcon(id) == target).then_some(rect);
         }

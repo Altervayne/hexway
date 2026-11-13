@@ -14,6 +14,7 @@ mod card_owners;
 mod connection_view;
 mod connectivity;
 mod core_audio;
+mod history_card;
 mod hover_card;
 mod indicator_view;
 mod indicators_worker;
@@ -208,6 +209,9 @@ impl AppState {
         instance.handle.set_activatable(false);
         if let Some((bar, kind)) = instance.opened_for.take() {
             self.mark_panel_open_on(bar, kind, false);
+            if kind == StatusKind::History {
+                self.history_view_closed();
+            }
         }
         self.status_panel_closed();
         self.want_browse(None);

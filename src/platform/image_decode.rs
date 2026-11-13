@@ -43,6 +43,13 @@ struct DecodeCaps {
 
 const STORED_CAPS: DecodeCaps = DecodeCaps { bytes: MAXIMUM_STORED_BYTES, side: MAXIMUM_SIDE, pixels: u64::MAX };
 
+/// The most pixels a still read for the clipboard may declare: it is held
+/// whole, four bytes to a pixel, beside its PNG.
+const MAXIMUM_COPY_PIXELS: u64 = 64 * 1000 * 1000;
+/// What a PNG read for the clipboard may be: the bytes are bounded by the
+/// caller that read them.
+const COPY_CAPS: DecodeCaps = DecodeCaps { bytes: u64::MAX, side: MAXIMUM_CAPTURE_SIDE, pixels: MAXIMUM_COPY_PIXELS };
+
 // ##########
 // # Decode #
 // ##########
@@ -62,6 +69,28 @@ pub fn decode_capture_png(path: &Path, box_size: (u32, u32), maximum_bytes: u64)
     decode_png_file(path, box_size, PictureFit::Contain, caps)
 }
 
+/// A capture PNG, already read into `png`, decoded at its own size for
+/// putting it on the clipboard: refused when it is not a PNG, or declares
+/// more than `MAXIMUM_COPY_PIXELS`. The caller bounds the bytes it read.
+pub fn decode_capture_whole(png: &[u8]) -> Result<ImagePixels, PictureRefusal> {
+    let factory = imaging_factory()?;
+    // SAFETY: a memory stream over a copy of `png`, read by this thread's
+    // decoder and released with it.
+    let decoder = unsafe {
+        let stream = SHCreateMemStream(Some(png)).ok_or(PictureRefusal::Unreadable)?;
+        factory.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
+    }
+    .map_err(unreadable)?;
+    // SAFETY: reads the container format of this thread's decoder.
+    let container = unsafe { decoder.GetContainerFormat() }.map_err(unreadable)?;
+    if container != GUID_ContainerFormatPng {
+        return Err(PictureRefusal::Unreadable);
+    }
+    let (frame, width, height) = chosen_frame(&decoder)?;
+    check_frame_size((width, height), COPY_CAPS)?;
+    pixels_for_box(&factory, &frame, (width, height), (width, height), PictureFit::Contain)
+}
+
 /// Whether a frame of `width` by `height` passes `caps`' side and pixel
 /// count.
 fn check_frame_size((width, height): (u32, u32), caps: DecodeCaps) -> Result<(), PictureRefusal> {
@@ -69,7 +98,8 @@ fn check_frame_size((width, height): (u32, u32), caps: DecodeCaps) -> Result<(),
     if too_many { Err(PictureRefusal::TooManyPixels) } else { Ok(()) }
 }
 
-/// The PNG at `path` decoded for a box as `fit` says, refused past `caps`.
+/// The PNG at `path` decoded for a box as `fit` says, refused past `caps`;
+/// without a box, at the size it declares.
 fn decode_png_file(path: &Path, box_size: (u32, u32), fit: PictureFit, caps: DecodeCaps) -> Result<ImagePixels, PictureRefusal> {
     let file_bytes = std::fs::metadata(path).map_err(|_| PictureRefusal::Unreadable)?.len();
     if file_bytes > caps.bytes {
@@ -194,8 +224,8 @@ fn pixels_for_box(
 #[cfg(test)]
 mod tests {
     use super::{
-        DecodeCaps, MAXIMUM_CAPTURE_PIXELS, MAXIMUM_CAPTURE_SIDE, STORED_CAPS, check_frame_size, decode_capture_png,
-        is_art_format,
+        COPY_CAPS, DecodeCaps, MAXIMUM_CAPTURE_PIXELS, MAXIMUM_CAPTURE_SIDE, STORED_CAPS, check_frame_size,
+        decode_capture_png, decode_capture_whole, is_art_format,
     };
     use crate::config::scratch::ScratchDirectory;
     use crate::platform::{ComApartment, ImagePixels, PictureRefusal, encode_image};
@@ -223,6 +253,20 @@ mod tests {
         assert_eq!((decoded.width(), decoded.height()), (10, 5), "contained, its shape kept");
         assert_eq!(decode_capture_png(&path, (10, 10), png.len() as u64 - 1), Err(PictureRefusal::TooLarge));
         assert_eq!(decode_capture_png(&scratch.path.join("gone.png"), (10, 10), 1024), Err(PictureRefusal::Unreadable));
+    }
+
+    #[test]
+    fn a_still_for_the_clipboard_is_refused_past_64_megapixels_and_decoded_at_its_own_size() {
+        assert_eq!(check_frame_size((8_000, 8_000), COPY_CAPS), Ok(()), "64 megapixels exactly");
+        assert_eq!(check_frame_size((8_000, 8_001), COPY_CAPS), Err(PictureRefusal::TooManyPixels));
+        assert_eq!(check_frame_size((32_769, 1), COPY_CAPS), Err(PictureRefusal::TooManyPixels), "past the side");
+        let _apartment = ComApartment::enter_multithreaded();
+        let image = ImagePixels::new(40, 20, [30, 60, 90, 255].repeat(800)).expect("pixels");
+        let png = encode_image(&image).expect("encoded");
+        let whole = decode_capture_whole(&png).expect("decoded");
+        assert_eq!((whole.width(), whole.height()), (40, 20), "never scaled");
+        assert_eq!(decode_capture_whole(b"not a picture at all"), Err(PictureRefusal::Unreadable));
+        assert_eq!(decode_capture_whole(&[]), Err(PictureRefusal::Unreadable));
     }
 
     #[test]

@@ -27,10 +27,12 @@ impl AppState {
         self.module_history.ask(ReadRequest { shown, colour_size }, poster);
     }
 
-    /// Take the reader's answers, then the thumbnail worker's.
+    /// Take the reader's answers, then the thumbnail worker's, and have the
+    /// History panel show what they changed.
     pub(in crate::app::state) fn drain_module_history(&mut self) {
         let history = &mut self.module_history;
         let answers = history.reader.as_ref().map(ModuleHistoryReader::answers).unwrap_or_default();
+        let read = !answers.is_empty();
         for answer in answers {
             if let Some(newest) = answer.feed.as_deref().and_then(newest_entry) {
                 history.pip.learn(newest);
@@ -43,9 +45,13 @@ impl AppState {
                 history.send(WriterCommand::Burn(id, BurnEvent::Checked { state, rev }));
             }
         }
-        self.drain_history_thumbs();
+        let pictured = self.drain_history_thumbs();
+        self.drain_still_copies();
         if !self.role.is_module() {
             self.show_history_pip();
+        }
+        if read || pictured {
+            self.refresh_history_panel(pictured);
         }
     }
 }

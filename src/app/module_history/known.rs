@@ -48,7 +48,6 @@ impl KnownHistory {
     }
 
     /// The whole history, newest first; `None` before the first answer.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the bar panel and the history window list it (phases 8 and 9)"))]
     pub(in crate::app) fn feed(&self) -> Option<&Arc<[FeedItem]>> {
         self.feed.as_ref()
     }

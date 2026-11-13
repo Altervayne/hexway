@@ -59,7 +59,7 @@ impl AppState {
         };
         let outcome = panel.on_pointer(pointer);
         self.act_on_panel_outcome(outcome);
-        if self.tray_panel_open() {
+        if self.tray_panel_open() || self.history_panel_open() {
             self.follow_face_card_hover(matches!(pointer, PanelPointer::Pressed(_)));
         }
     }
@@ -70,9 +70,13 @@ impl AppState {
             self.act_on_panel_outcome(outcome);
             return;
         }
-        let KeyEvent::Pressed { key, modifiers, .. } = event else {
+        let KeyEvent::Pressed { key, modifiers, repeat } = event else {
             return;
         };
+        // Holding Enter or Ctrl+C must not open or copy again and again.
+        if repeat && matches!(key, Key::Enter | Key::Letter('C')) && self.history_panel_open() {
+            return;
+        }
         let shift = modifiers.shift;
         let key = match key {
             Key::ArrowLeft => PanelKey::Left,
@@ -87,6 +91,7 @@ impl AppState {
             Key::Space => PanelKey::Space,
             Key::Tab => PanelKey::Tab { back: shift },
             Key::Escape => PanelKey::Escape,
+            Key::Letter('C') if modifiers.control && !modifiers.alt && !shift && self.history_panel_open() => PanelKey::Copy,
             _ => return,
         };
         let Some(panel) = self.status_flyout.panel.as_mut() else {

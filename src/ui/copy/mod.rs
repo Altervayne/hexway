@@ -15,6 +15,7 @@ mod fit;
 mod french_wrap_tests;
 #[cfg(test)]
 mod glyph_tests;
+mod history_words;
 mod key_names;
 mod menu_names;
 mod overlay_words;
@@ -41,6 +42,7 @@ pub use badge_words::progress_words;
 pub use connection_words::*;
 pub use console_case::{console_upper, upper_letter};
 pub use fit::fit_value;
+pub use history_words::*;
 pub use key_names::{
     KEY_ALT, KEY_CTRL, KEY_ENTER, KEY_ESCAPE, KEY_SHIFT, KEY_SPACE, KEY_UP_DOWN, KEY_WIN,
     KeyPart, chord_keys, combo_parts, install_legend, key_text, layout_legend, pointer_part, wheel_part,

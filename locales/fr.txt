@@ -4835,3 +4835,30 @@ countdown_remembered = Compte à rebours : {seconds} s
 
 [settings.screen_tools]
 folder_refused = Ce dossier est l'un de ceux où les programmes de Hexway gardent leurs fichiers : il n'a pas été utilisé.
+
+[history.panel]
+recent = Récents
+open_history = Ouvrir l'historique
+nothing = Rien n'a encore été capturé.
+press_chord = Appuyez sur {key} pour capturer.
+press_key = Appuyez sur Impr. écran ou sur votre touche de capture.
+text_from_screen = Texte lu à l'écran
+lines[one] = {count} ligne
+lines[other] = {count} lignes
+characters[one] = {count} caractère
+characters[other] = {count} caractères
+colour = Couleur
+measure_mode = {mode}, px
+clipboard_only = Presse-papiers uniquement
+changed = Modifié depuis la capture
+missing = Fichier introuvable
+drive_absent = Lecteur non connecté
+network = Sur le réseau - non vérifié
+not_kept = Image non conservée
+copied = Copié
+not_copied = Non copié
+tip_copy = Copier
+tip_copy_file = Copier le fichier
+tip_show_folder = Afficher dans le dossier
+tip_star = Ajouter aux favoris
+tip_starred = Dans les favoris

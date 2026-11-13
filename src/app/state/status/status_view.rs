@@ -247,5 +247,6 @@ impl AppState {
         if ticked {
             self.place_and_draw_status();
         }
+        self.tick_history_panel();
     }
 }

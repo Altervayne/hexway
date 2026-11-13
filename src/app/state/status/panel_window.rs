@@ -43,6 +43,9 @@ impl AppState {
         let previous = self.status_flyout.opened_for.replace((bar, kind));
         if let Some((previous_bar, previous_kind)) = previous.filter(|opened| *opened != (bar, kind)) {
             self.mark_panel_open_on(previous_bar, previous_kind, false);
+            if previous_kind == StatusKind::History {
+                self.history_view_closed();
+            }
         }
         let instance = &mut self.status_flyout;
         let focused = in_place && instance.panel.as_ref().is_some_and(|held| held.frame().focused);
@@ -202,6 +205,8 @@ impl AppState {
         self.follow_recording_on_bars();
         if self.status_flyout.visible {
             self.place_and_draw_status();
+            // A bar of another scale needs other pixels for its pictures.
+            self.refresh_history_panel(false);
         }
     }
 }

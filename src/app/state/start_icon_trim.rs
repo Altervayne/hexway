@@ -74,7 +74,7 @@ impl AppState {
                 Some(StatusPanel::QuickSettings(shown)) => panel.extend(shown.wanted_images(scale).iter().map(status_image_key)),
                 Some(StatusPanel::Media(shown)) => panel.extend(shown.wanted_images(scale).iter().map(status_image_key)),
                 Some(StatusPanel::Tray(shown)) => panel.extend(shown.wanted_pictures(scale).into_iter().map(|(.., key)| key)),
-                Some(StatusPanel::Calendar(_)) | None => {}
+                Some(StatusPanel::Calendar(_) | StatusPanel::History(_)) | None => {}
             }
         }
         let held = &self.tray.badges;

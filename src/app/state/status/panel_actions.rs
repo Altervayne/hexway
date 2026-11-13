@@ -3,15 +3,16 @@
 //! radio turned on or off or Bluetooth kept off, one of Windows' own pages
 //! (sound, a radio's, Wi-Fi's list, Airplane mode, energy saver, the power
 //! mode, Do not disturb, Night light), Hexway's own settings on a page, the
-//! media panel in place of quick settings, or the player's window brought
-//! forward. Windows' pages open through the launcher, so a slow Settings
-//! never holds the bar.
+//! media panel in place of quick settings, the player's window brought
+//! forward, or an entry of the History panel opened, shown in its folder,
+//! copied or starred. Windows' pages open through the launcher, so a slow
+//! Settings never holds the bar.
 
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::status::{SoundCommand, player_matches};
 use crate::app::windows::identity::program_path;
-use crate::platform::{LaunchRequest, MediaAction};
+use crate::platform::{LaunchRequest, MediaAction, return_focus};
 use crate::ui::{MediaPanelCommand, Page, PanelAction, RadioName, WindowsPage};
 
 /// Windows' own sound settings and per-app volume pages.
@@ -61,6 +62,14 @@ impl AppState {
             }
             PanelAction::TrayGesture { id, gesture } => self.on_tray_face_gesture(id, gesture),
             PanelAction::OpenTraySettings => self.open_tray_settings(),
+            PanelAction::OpenHistoryEntry(key) => self.open_history_entry(key),
+            PanelAction::ShowHistoryEntry(key) => self.show_history_entry(key),
+            PanelAction::CopyHistoryEntry(key) => self.copy_history_entry(key),
+            PanelAction::CopyHistoryFile(key) => self.copy_history_file(key),
+            PanelAction::StarHistoryEntry(key) => self.star_history_entry(key),
+            // The history window is P9: until it exists the panel only closes,
+            // and the focus goes back to where it was.
+            PanelAction::OpenHistoryWindow => self.status_flyout.return_to.into_iter().for_each(return_focus),
         }
     }
 

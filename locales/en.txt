@@ -6214,3 +6214,45 @@ countdown_remembered = Countdown to {seconds} s
 [settings.screen_tools]
 # On the status line: the folder picked is one Hexway's programs keep their own files in.
 folder_refused = That folder is one Hexway's programs keep their own files in, so it was not used.
+
+[history.panel]
+# The History panel's header, and the link in it that opens the history window.
+recent = Recent
+open_history = Open history
+# What the panel says while nothing was captured.
+nothing = Nothing captured yet.
+# Under it, with the capture hotkey Hexsnap has. {key}: the hotkey as written,
+# such as Ctrl+Shift+S.
+press_chord = Press {key} to capture.
+# The same while Hexsnap has no hotkey.
+press_key = Press Print Screen or your capture key.
+# A row's first line for text read from the screen.
+text_from_screen = Text from screen
+# Its second line's counts. {count}: 1 or more.
+lines[one] = {count} line
+lines[other] = {count} lines
+# {count}: 1 or more.
+characters[one] = {count} character
+characters[other] = {count} characters
+# A colour's second line.
+colour = Colour
+# A measure's second line, before its time. {mode}: the ruler's mode, such as
+# Box.
+measure_mode = {mode}, px
+# A clipboard-only picture's second line, before its size.
+clipboard_only = Clipboard only
+# What a row says of a file that is not as it was captured, or out of reach.
+changed = Changed since capture
+missing = File not found
+drive_absent = Drive not connected
+network = On the network - not checked
+not_kept = Image no longer kept
+# On a row whose entry was copied, or could not be.
+copied = Copied
+not_copied = Not copied
+# The tips of a row's action icons.
+tip_copy = Copy
+tip_copy_file = Copy file
+tip_show_folder = Show in folder
+tip_star = Star
+tip_starred = Starred

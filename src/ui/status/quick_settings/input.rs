@@ -98,6 +98,7 @@ impl QuickSettingsPanel {
             PanelKey::PageUp | PanelKey::PageDown | PanelKey::Home | PanelKey::End => {
                 return PanelOutcome::redraw(true);
             }
+            PanelKey::Copy => return PanelOutcome::redraw(false),
         };
         let level = self.level_of(self.focus).map_or(0, i32::from);
         self.set_level(self.focus, (level + step).clamp(0, 100) as u8)

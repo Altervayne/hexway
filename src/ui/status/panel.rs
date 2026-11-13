@@ -1,10 +1,12 @@
-//! The panel the status window shows: the calendar, quick settings or the
-//! media panel, one at a time. Each answers the same calls, so the window
-//! places, sizes, feeds input to and draws whichever it holds the same way.
+//! The panel the status window shows: the calendar, quick settings, the
+//! media panel, the hidden icons' face or the History panel, one at a time.
+//! Each answers the same calls, so the window places, sizes, feeds input to
+//! and draws whichever it holds the same way.
 
 // -- Crate Imports --
 use super::calendar::CalendarPanel;
 use super::chrome::PanelFrame;
+use super::history_panel::HistoryPanel;
 use super::media_panel::MediaPanel;
 use super::panel_input::{PanelKey, PanelOutcome, PanelPointer};
 use super::quick_settings::QuickSettingsPanel;
@@ -19,6 +21,8 @@ pub enum StatusPanel {
     Media(MediaPanel),
     /// The tray's hidden icons.
     Tray(Box<TrayPanel>),
+    /// The latest entries of the modules' history.
+    History(Box<HistoryPanel>),
 }
 
 impl StatusPanel {
@@ -28,6 +32,7 @@ impl StatusPanel {
             StatusPanel::QuickSettings(panel) => panel.on_pointer(event),
             StatusPanel::Media(panel) => panel.on_pointer(event),
             StatusPanel::Tray(panel) => panel.on_pointer(event),
+            StatusPanel::History(panel) => panel.on_pointer(event),
         }
     }
 
@@ -37,6 +42,7 @@ impl StatusPanel {
             StatusPanel::QuickSettings(panel) => panel.on_key(key),
             StatusPanel::Media(panel) => panel.on_key(key),
             StatusPanel::Tray(panel) => panel.on_key(key),
+            StatusPanel::History(panel) => panel.on_key(key),
         }
     }
 
@@ -46,6 +52,7 @@ impl StatusPanel {
             StatusPanel::QuickSettings(panel) => panel.frame(),
             StatusPanel::Media(panel) => panel.frame(),
             StatusPanel::Tray(panel) => panel.frame(),
+            StatusPanel::History(panel) => panel.frame(),
         }
     }
 
@@ -55,6 +62,7 @@ impl StatusPanel {
             StatusPanel::QuickSettings(panel) => panel.set_frame(frame),
             StatusPanel::Media(panel) => panel.set_frame(frame),
             StatusPanel::Tray(panel) => panel.set_frame(frame),
+            StatusPanel::History(panel) => panel.set_frame(frame),
         }
     }
 
@@ -65,6 +73,7 @@ impl StatusPanel {
             StatusPanel::QuickSettings(panel) => panel.fit_height(most),
             StatusPanel::Media(panel) => panel.fit_height(most),
             StatusPanel::Tray(panel) => panel.fit_height(most),
+            StatusPanel::History(panel) => panel.fit_height(most),
         }
     }
 
@@ -75,6 +84,7 @@ impl StatusPanel {
             StatusPanel::QuickSettings(panel) => panel.fit_text(measure),
             StatusPanel::Media(panel) => panel.fit_text(measure),
             StatusPanel::Tray(panel) => panel.fit_text(measure),
+            StatusPanel::History(panel) => panel.fit_text(measure),
         }
     }
 
@@ -85,6 +95,7 @@ impl StatusPanel {
             StatusPanel::QuickSettings(panel) => panel.size(),
             StatusPanel::Media(panel) => panel.size(),
             StatusPanel::Tray(panel) => panel.size(),
+            StatusPanel::History(panel) => panel.size(),
         }
     }
 
@@ -95,6 +106,7 @@ impl StatusPanel {
             StatusPanel::QuickSettings(panel) => Box::new(panel.painter(palette)),
             StatusPanel::Media(panel) => Box::new(panel.painter(palette)),
             StatusPanel::Tray(panel) => Box::new(panel.painter(palette)),
+            StatusPanel::History(panel) => Box::new(panel.painter(palette)),
         }
     }
 }

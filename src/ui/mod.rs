@@ -75,6 +75,9 @@ pub use status::{
     QuickSettingsFeed, QuickSettingsPanel, StatusPanel, TimelineAnchor, Transport, TrayPanel, VolumeShown,
 };
 pub use status::{
+    DetailInk, DetailMark, HistoryFeed, HistoryPanel, HistoryRow, RowAct, RowAction, RowDetail, RowThumb, Well,
+};
+pub use status::{
     BatteryShown, LinkShown, NetworkShown, PowerModeShown, PowerShown, RadioName, RadioShown, RadioStateShown,
     RadioStrip,
 };

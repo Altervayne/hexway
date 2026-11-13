@@ -108,7 +108,6 @@ impl ThumbBook {
 
     /// Forget everything as the views close: the keys to drop from the
     /// device, and a new epoch so nothing still under way is taken.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the bar panel and the history window close their thumbnails as they hide"))]
     pub(in crate::app) fn close(&mut self) -> Vec<u64> {
         self.new_epoch();
         self.resident.drain(..).collect()

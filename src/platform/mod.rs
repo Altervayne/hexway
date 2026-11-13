@@ -155,7 +155,7 @@ pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};
 pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed_win_chords};
 pub use image_codec::import_picture;
-pub use image_decode::{decode_art, decode_capture_png, decode_picture};
+pub use image_decode::{decode_art, decode_capture_png, decode_capture_whole, decode_picture};
 pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,

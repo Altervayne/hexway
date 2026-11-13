@@ -12,7 +12,7 @@
 // -- Std Imports --
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -172,6 +172,12 @@ impl<Request: Send + 'static> RequestWorker<Request> {
     pub fn signal_stop(&self) {
         self.stop_flag.store(true, Ordering::SeqCst);
         let _ = self.commands.send(WorkerCommand::Stop);
+    }
+
+    /// Whether the worker's thread has come to its end, so dropping it waits
+    /// for nothing.
+    pub fn has_ended(&self) -> bool {
+        !matches!(self.done.try_recv(), Err(TryRecvError::Empty))
     }
 
     /// Wait for the worker until `deadline`, then join it, or detach it and say

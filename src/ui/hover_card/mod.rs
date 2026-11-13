@@ -42,6 +42,10 @@ pub enum CardTarget {
     Clock,
     QuickSettings,
     Bell,
+    /// The History element: its name.
+    History,
+    /// An action icon of a row of the open History panel: its words.
+    HistoryAction(crate::ui::status::RowAct),
     Indicator(IndicatorKind),
     /// The tray's chevron.
     TrayChevron,

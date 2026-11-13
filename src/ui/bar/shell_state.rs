@@ -6,8 +6,9 @@
 //! each setter says whether what the bar shows changed.
 //! The bar also names the element under the pointer that carries a hover
 //! card, and says what the card of its own elements reads: a pinned app with
-//! no window gives its name there where the bar draws no titles, and the red
-//! dot says its click stops the recording.
+//! no window gives its name there where the bar draws no titles, the red
+//! dot says its click stops the recording, and the History element gives its
+//! name.
 
 // -- Crate Imports --
 use super::Bar;
@@ -15,7 +16,7 @@ use super::layout::BarLayout;
 use super::spec::ModuleKind;
 use crate::config::{BarModule, StatusIcon};
 use crate::render::LogicalRect;
-use crate::ui::copy::{RECORD_CLICK_TO_STOP, chevron_lines, tray_icon_lines};
+use crate::ui::copy::{HISTORY, RECORD_CLICK_TO_STOP, chevron_lines, tray_icon_lines};
 use crate::ui::hover_card::{CardContent, CardTarget, bell_card, cluster_card, indicator_card};
 use crate::ui::status::{AttentionShown, IndicatorsShown, QuietShown};
 
@@ -90,6 +91,7 @@ impl Bar {
             ModuleKind::Clock | ModuleKind::WorldClocks(_) => CardTarget::Clock,
             ModuleKind::QuickSettings => CardTarget::QuickSettings,
             ModuleKind::Bell => CardTarget::Bell,
+            ModuleKind::History => CardTarget::History,
             ModuleKind::Indicator(kind) => CardTarget::Indicator(kind),
             ModuleKind::TrayChevron => CardTarget::TrayChevron,
             ModuleKind::TrayIcon(slot) => CardTarget::TrayIcon(self.status.tray.borrow().on_bar.get(usize::from(slot))?.id),
@@ -98,8 +100,7 @@ impl Bar {
             ModuleKind::StartButton
             | ModuleKind::WindowList
             | ModuleKind::Media
-            | ModuleKind::Telemetry
-            | ModuleKind::History => {
+            | ModuleKind::Telemetry => {
                 return None;
             }
         };
@@ -118,7 +119,7 @@ impl Bar {
     pub fn card_content(&self, target: CardTarget) -> Option<CardContent> {
         let catalog = self.catalog;
         let content = match target {
-            CardTarget::Clock | CardTarget::ThumbButton { .. } => return None,
+            CardTarget::Clock | CardTarget::ThumbButton { .. } | CardTarget::HistoryAction(_) => return None,
             CardTarget::QuickSettings => {
                 let cluster = self.status.cluster.borrow();
                 let icons = self.spec.status_icons;
@@ -129,6 +130,7 @@ impl Bar {
                 cluster_card(network, volume, battery, catalog)
             }
             CardTarget::Bell => bell_card(self.status.quiet.get(), catalog),
+            CardTarget::History => CardContent { title: None, lines: vec![catalog.text(HISTORY).to_owned()] },
             CardTarget::Indicator(kind) => indicator_card(kind, &self.status.indicators.borrow(), catalog),
             CardTarget::TrayChevron => {
                 let unread = self.status.tray.borrow().hidden.iter().filter(|cell| cell.unread).count();

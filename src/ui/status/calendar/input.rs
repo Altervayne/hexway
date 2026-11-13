@@ -66,6 +66,7 @@ impl CalendarPanel {
             PanelKey::End => {}
             PanelKey::Enter | PanelKey::Space => return self.activate(self.focus),
             PanelKey::Tab { back } => self.focus = self.next_focus(back),
+            PanelKey::Copy => return PanelOutcome::redraw(false),
         }
         PanelOutcome::redraw(true)
     }

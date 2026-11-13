@@ -29,8 +29,8 @@ use crate::platform::{
     encode_image, free_space, largest_recognized_side, recognize_text, scale_image,
 };
 use crate::screen_tools::{FileKind, StampTime, file_stem};
+use crate::ui::copy::SNAP_FILE_SCREENSHOT;
 
-const SCREENSHOT_WORD: TextKey = TextKey::new("snap_file.screenshot");
 const RECORDING_WORD: TextKey = TextKey::new("snap_file.recording");
 const RECORDINGS_FOLDER: TextKey = TextKey::new("snap_file.recordings_folder");
 
@@ -192,7 +192,7 @@ pub(super) fn stamp_of(time: &LocalTime) -> StampTime {
 /// language.
 pub(super) fn stem_now(catalog: &Catalog, kind: FileKind) -> String {
     let word = match kind {
-        FileKind::Still => SCREENSHOT_WORD,
+        FileKind::Still => SNAP_FILE_SCREENSHOT,
         FileKind::Recording => RECORDING_WORD,
     };
     file_stem(catalog.text(word), stamp_of(&current_local_time()))

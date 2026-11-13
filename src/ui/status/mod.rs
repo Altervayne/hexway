@@ -1,12 +1,15 @@
 //! The status panels: what the status window shows, opened from a bar's
 //! status element and held with the focus. The calendar is the clock's,
-//! quick settings the status cluster's, the media panel the media controls';
-//! every panel shares the popup family's chrome and its flush seam.
+//! quick settings the status cluster's, the media panel the media controls',
+//! the hidden icons' face the tray chevron's, the History panel the History
+//! element's; every panel shares the popup family's chrome and its flush
+//! seam.
 
 // Submodules.
 mod calendar;
 mod chrome;
 mod connection_view;
+mod history_panel;
 mod media_panel;
 mod panel;
 mod panel_input;
@@ -18,6 +21,9 @@ mod tray_face;
 pub use calendar::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel, WorldClockLine,
     event_title,
+};
+pub use history_panel::{
+    DetailInk, DetailMark, HistoryFeed, HistoryPanel, HistoryRow, RowAct, RowAction, RowDetail, RowThumb, Well,
 };
 pub use media_panel::MediaPanel;
 pub use panel::StatusPanel;

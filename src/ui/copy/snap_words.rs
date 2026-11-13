@@ -7,6 +7,8 @@
 // -- Crate Imports --
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 
+/// The word a screenshot's file name starts with, before its date and time.
+pub const SNAP_FILE_SCREENSHOT: TextKey = TextKey::new("snap_file.screenshot");
 pub const SNAP_PHOTO: TextKey = TextKey::new("hexsnap.photo");
 pub const SNAP_VIDEO: TextKey = TextKey::new("hexsnap.video");
 pub const SNAP_REGION: TextKey = TextKey::new("hexsnap.region");

@@ -162,6 +162,17 @@ impl ThumbWorker {
         self.epoch.store(epoch, Ordering::SeqCst);
     }
 
+    /// Ask the worker to stop at its next chance, without waiting.
+    pub(in crate::app) fn signal_stop(&self) {
+        self.worker.signal_stop();
+    }
+
+    /// Whether the worker's thread has ended, so dropping it waits for
+    /// nothing.
+    pub(in crate::app) fn has_ended(&self) -> bool {
+        self.worker.has_ended()
+    }
+
     /// Every answer waiting, oldest first.
     pub(in crate::app) fn answers(&self) -> Vec<ThumbAnswer> {
         take_outcomes(&self.answers)
