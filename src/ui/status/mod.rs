@@ -25,7 +25,9 @@ pub use calendar::{
 pub use history_panel::{
     DetailInk, DetailMark, HistoryFeed, HistoryPanel, HistoryRow, RowAct, RowAction, RowDetail, RowThumb, Well,
 };
-pub(in crate::ui) use history_panel::{RowBoxes, RowLook, draw_history_row, glyph_finish, middle_trimmed};
+pub(in crate::ui) use history_panel::{
+    RowBoxes, RowLook, draw_badge, draw_history_row, draw_length, glyph_finish, middle_trimmed,
+};
 pub use media_panel::MediaPanel;
 pub use panel::StatusPanel;
 pub use panel_input::{MediaPanelCommand, PanelAction, PanelKey, PanelOutcome, PanelPointer, WindowsPage};

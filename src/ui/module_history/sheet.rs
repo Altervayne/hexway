@@ -1,0 +1,185 @@
+//! The detail sheet's geometry and words. The sheet is 280 wide over the
+//! right of the window's main area, from the strip's top to its foot; the
+//! cells under it never move (one it covers slides clear, `grid::clear_pan`)
+//! and a window narrower than 760 dims what it covers. Inside, 12 in from
+//! each side: the preview well (256 by 160), the entry's name, a line for
+//! each fact, the lead button (Open, or Copy when there is no file), the pair
+//! under it (Copy and Show in folder), then the places of Remove from history
+//! and Delete file, which wait for their acts. When the lines do not fit the
+//! window's height the facts close up before the buttons are cut.
+
+// -- Crate Imports --
+use super::model::FactLabel;
+use crate::locale::TextKey;
+use crate::render::LogicalRect;
+use crate::ui::copy::{
+    HISTORY_FACT_CHARACTERS, HISTORY_FACT_LENGTH, HISTORY_FACT_LINES, HISTORY_FACT_LOCATION, HISTORY_FACT_MODE,
+    HISTORY_FACT_PIXELS, HISTORY_FACT_SIZE, HISTORY_FACT_TYPE,
+};
+
+pub(super) const SHEET_WIDTH: f32 = 280.0;
+/// A window narrower than this dims what the sheet covers.
+const SCRIM_BELOW: f32 = 760.0;
+const PADDING: f32 = 12.0;
+pub(super) const PREVIEW_WIDTH: f32 = 256.0;
+pub(super) const PREVIEW_HEIGHT: f32 = 160.0;
+const NAME_HEIGHT: f32 = 20.0;
+const FACT_HEIGHT: f32 = 16.0;
+/// How wide a fact's label column is, and the room between it and its value.
+pub(super) const LABEL_WIDTH: f32 = 76.0;
+pub(super) const LABEL_GAP: f32 = 8.0;
+const LEAD_HEIGHT: f32 = 32.0;
+const BUTTON_HEIGHT: f32 = 28.0;
+const DELETE_HEIGHT: f32 = 24.0;
+const GAP: f32 = 8.0;
+const PAIR_GAP: f32 = 6.0;
+/// The room between the facts, from the most down to none, as the height lets.
+const FACT_GAPS: [f32; 5] = [8.0, 6.0, 4.0, 2.0, 0.0];
+
+/// The sheet over `main`, the window's main area.
+pub(super) fn sheet_rect(main: LogicalRect) -> LogicalRect {
+    LogicalRect { left: (main.right - SHEET_WIDTH).max(main.left), ..main }
+}
+
+/// Whether a window `width` wide dims what the sheet covers.
+pub(super) fn needs_scrim(width: f32) -> bool {
+    width < SCRIM_BELOW
+}
+
+/// The words of a fact's label.
+pub(super) fn fact_label(label: FactLabel) -> TextKey {
+    match label {
+        FactLabel::Kind => HISTORY_FACT_TYPE,
+        FactLabel::Pixels => HISTORY_FACT_PIXELS,
+        FactLabel::Length => HISTORY_FACT_LENGTH,
+        FactLabel::Size => HISTORY_FACT_SIZE,
+        FactLabel::Location => HISTORY_FACT_LOCATION,
+        FactLabel::Mode => HISTORY_FACT_MODE,
+        FactLabel::Lines => HISTORY_FACT_LINES,
+        FactLabel::Characters => HISTORY_FACT_CHARACTERS,
+    }
+}
+
+/// Where the parts of one sheet sit.
+#[derive(Debug)]
+pub(super) struct SheetBoxes {
+    pub(super) preview: LogicalRect,
+    pub(super) name: LogicalRect,
+    pub(super) facts: Vec<LogicalRect>,
+    pub(super) lead: Option<LogicalRect>,
+    /// The buttons of the pair, left to right; one fills the width.
+    pub(super) pair: Vec<LogicalRect>,
+    #[cfg_attr(not(test), expect(dead_code, reason = "Remove from history has no act to run yet, so its button is not drawn"))]
+    pub(super) remove: LogicalRect,
+    #[cfg_attr(not(test), expect(dead_code, reason = "Delete file has no act to run yet, so its link is not drawn"))]
+    pub(super) delete: LogicalRect,
+}
+
+/// The parts of `sheet` for `facts` lines, a lead button when `lead`, and
+/// `pair` buttons (0 to 2) under it.
+pub(super) fn sheet_boxes(sheet: LogicalRect, facts: usize, lead: bool, pair: usize) -> SheetBoxes {
+    let (left, right) = (sheet.left + PADDING, sheet.right - PADDING);
+    let across = |top: f32, height: f32| LogicalRect { left, top, right, bottom: top + height };
+    let lay = |fact_gap: f32| {
+        let mut top = sheet.top + PADDING;
+        let preview = LogicalRect { left, top, right: left + PREVIEW_WIDTH, bottom: top + PREVIEW_HEIGHT };
+        top = preview.bottom + GAP;
+        let name = across(top, NAME_HEIGHT);
+        top = name.bottom + GAP;
+        let mut rows = Vec::with_capacity(facts);
+        for index in 0..facts {
+            rows.push(across(top, FACT_HEIGHT));
+            top += FACT_HEIGHT + if index + 1 < facts { fact_gap } else { GAP };
+        }
+        // A spacer of 4 between the facts and the buttons, a gap each side.
+        top += 4.0 + GAP;
+        let lead = lead.then(|| across(top, LEAD_HEIGHT));
+        if lead.is_some() {
+            top += LEAD_HEIGHT + GAP;
+        }
+        let half = (right - left - PAIR_GAP) / 2.0;
+        let buttons = (0..pair)
+            .map(|index| match pair {
+                1 => across(top, BUTTON_HEIGHT),
+                _ => {
+                    let start = left + index as f32 * (half + PAIR_GAP);
+                    LogicalRect { left: start, top, right: start + half, bottom: top + BUTTON_HEIGHT }
+                }
+            })
+            .collect::<Vec<_>>();
+        if pair > 0 {
+            top += BUTTON_HEIGHT + GAP;
+        }
+        let remove = across(top, BUTTON_HEIGHT);
+        let delete = across(remove.bottom + GAP, DELETE_HEIGHT);
+        SheetBoxes { preview, name, facts: rows, lead, pair: buttons, remove, delete }
+    };
+    let drawn_bottom = |boxes: &SheetBoxes| boxes.pair.last().or(boxes.lead.as_ref()).map_or(boxes.name.bottom, |last| last.bottom);
+    let fits = |boxes: &SheetBoxes| drawn_bottom(boxes) <= sheet.bottom - GAP;
+    FACT_GAPS.iter().map(|gap| lay(*gap)).find(fits).unwrap_or_else(|| lay(0.0))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{SHEET_WIDTH, needs_scrim, sheet_boxes, sheet_rect};
+    use crate::render::LogicalRect;
+
+    fn main_area(width: f32, height: f32) -> LogicalRect {
+        LogicalRect { left: 193.0, top: 40.0, right: 193.0 + width, bottom: 40.0 + height }
+    }
+
+    #[test]
+    fn the_sheet_is_280_over_the_right_of_the_main_area_whole_height_and_never_wider_than_it() {
+        let sheet = sheet_rect(main_area(687.0, 560.0));
+        assert_eq!((sheet.left, sheet.right, sheet.top, sheet.bottom, sheet.width()), (600.0, 880.0, 40.0, 600.0, SHEET_WIDTH));
+        let narrow = sheet_rect(main_area(200.0, 400.0));
+        assert_eq!(narrow.left, 193.0, "a main area narrower than the sheet is covered whole");
+    }
+
+    #[test]
+    fn a_window_under_760_dims_what_the_sheet_covers() {
+        assert!(needs_scrim(759.0) && needs_scrim(640.0));
+        assert!(!needs_scrim(760.0) && !needs_scrim(880.0));
+    }
+
+    #[test]
+    fn the_preview_is_256_by_160_12_in_and_the_buttons_follow_the_facts() {
+        let sheet = sheet_rect(main_area(687.0, 560.0));
+        let boxes = sheet_boxes(sheet, 5, true, 2);
+        assert_eq!((boxes.preview.left, boxes.preview.top, boxes.preview.width(), boxes.preview.height()), (612.0, 52.0, 256.0, 160.0));
+        assert_eq!(boxes.facts.len(), 5);
+        assert!(boxes.facts.windows(2).all(|pair| pair[1].top - pair[0].bottom == 8.0), "8 between the facts when there is room");
+        let lead = boxes.lead.expect("a lead button");
+        assert!(lead.top > boxes.facts[4].bottom && lead.height() == 32.0);
+        assert_eq!((boxes.pair[0].width(), boxes.pair[1].left - boxes.pair[0].right), (125.0, 6.0));
+        assert!(boxes.pair[0].top > lead.bottom);
+        assert!(boxes.remove.top > boxes.pair[0].bottom && boxes.delete.top > boxes.remove.bottom, "the slots keep their places under the buttons");
+    }
+
+    #[test]
+    fn the_facts_close_up_so_the_buttons_stay_whole_in_the_smallest_window() {
+        let sheet = sheet_rect(main_area(447.0, 400.0));
+        for facts in [3, 5, 6] {
+            let boxes = sheet_boxes(sheet, facts, true, 2);
+            let last = boxes.pair.last().expect("a pair");
+            assert!(last.bottom <= sheet.bottom, "{facts} facts: the buttons end at {} of {}", last.bottom, sheet.bottom);
+            assert!(boxes.facts.windows(2).all(|pair| pair[1].top >= pair[0].bottom), "the facts never overlap");
+        }
+        let roomy = sheet_boxes(sheet, 3, true, 2);
+        assert_eq!(roomy.facts[1].top - roomy.facts[0].bottom, 8.0, "a few facts keep their room");
+    }
+
+    #[test]
+    fn a_single_button_in_the_pair_fills_the_width_and_no_lead_leaves_the_pair_under_the_facts() {
+        let sheet = sheet_rect(main_area(687.0, 560.0));
+        let one = sheet_boxes(sheet, 2, false, 1);
+        assert_eq!(one.lead, None);
+        assert_eq!(one.pair[0].width(), 256.0);
+        let none = sheet_boxes(sheet, 2, false, 0);
+        assert!(none.pair.is_empty() && none.lead.is_none());
+    }
+}

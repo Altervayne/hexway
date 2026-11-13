@@ -6293,3 +6293,28 @@ none_measures = No measures
 show_all = Show all
 # Under a list whose oldest entries were let go. {limit}: how many the history keeps.
 latest = Showing the latest {limit}
+# The tips of the strip's two views, a grid of pictures or a list.
+view_grid = Grid
+view_list = List
+# The strip over two or more selected entries. {number}: how many.
+selected = {number} selected
+select_none = Select none
+# The act that opens an entry's file, in the detail sheet and the context menu.
+open = Open
+# What kind of entry the detail sheet says it is.
+kind_screenshot = Screenshot
+kind_recording = Recording
+# The labels of the detail sheet's lines.
+fact_type = Type
+fact_date = Date
+fact_pixels = Pixels
+fact_length = Length
+fact_size = Size
+fact_location = Location
+fact_mode = Mode
+fact_lines = Lines
+fact_characters = Characters
+# A size under a megabyte, in whole kilobytes. {value}: the number.
+size_kilobytes = {value} KB
+# Under the preview of text read from the screen when none was kept.
+text_not_kept = Text is not kept

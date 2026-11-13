@@ -105,7 +105,8 @@ pub use converter::{
 };
 pub use settings::ConverterAction;
 pub use module_history::{
-    HistoryAction, HistoryKind, HistoryMemory, HistoryWindowFeed, MODULES_HISTORY_MINIMUM_SIZE, WindowItem,
+    Fact, FactLabel, HistoryAction, HistoryKind, HistoryMemory, HistoryView, HistoryWindowFeed, MODULES_HISTORY_MINIMUM_SIZE,
+    Strip, ThumbBox, WindowItem, thumb_pixels,
 };
 pub use glyphs::{LogoState, paint_own_icon};
 pub use hexpick::{

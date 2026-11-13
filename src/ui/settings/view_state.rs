@@ -19,12 +19,16 @@ impl SettingsView {
 
     pub fn set_size(&mut self, size: LogicalSize) {
         self.size = size;
+        self.modules_resized();
     }
 
     /// Whether the window is in front and whether it is maximized; returns
     /// whether that changed what it draws.
     pub fn set_window_state(&mut self, active: bool, maximized: bool) -> bool {
         let changed = self.active != active || self.maximized != maximized;
+        if !active {
+            self.modules_deactivated();
+        }
         self.active = active;
         self.maximized = maximized;
         changed
@@ -36,6 +40,7 @@ impl SettingsView {
         self.motion_scale = scale;
         self.caret_blink = caret_blink;
         self.text_pointer.set_double_click(double_click);
+        self.modules_set_double_click(double_click);
     }
 
     /// Whether a shortcut is being recorded.

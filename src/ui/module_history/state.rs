@@ -4,7 +4,9 @@
 //! starts the list at the top, and counts as a new generation of the view,
 //! which is when the thumbnails' epoch turns. How far the list is scrolled,
 //! the row the keys act on, the pictures the application gave each row and
-//! the row that says "Copied" are in `state_rows`.
+//! the row that says "Copied" are in `state_rows`; the cursor in a grid is in
+//! `state_grid`, and the selection, the detail sheet, the menu and the view
+//! are in `state_picks`.
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -12,8 +14,10 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::layout::{Placed, place_lines};
+use super::grid::HistoryView;
+use super::layout::{MODULES_HISTORY_SIZE, Placed, main_width, place_lines};
 use super::model::{HistoryFilter, HistoryModel, HistorySort, Section, WindowItem};
+use super::state_picks::Picks;
 use crate::calendar::CivilDate;
 use crate::ui::RowThumb;
 use crate::ui::controls::{FieldLayout, TextEdit};
@@ -55,6 +59,14 @@ pub(in crate::ui) struct HistoryWindowState {
     read: bool,
     pub(in crate::ui) filter: HistoryFilter,
     pub(in crate::ui) sort: HistorySort,
+    /// How Screenshots and Recordings are laid out, and the width of the
+    /// main area their columns follow.
+    pub(super) view: HistoryView,
+    pub(super) width: f32,
+    /// The selection, the sheet and the menu.
+    pub(super) picks: Picks,
+    /// The picture the sheet's preview draws, with the entry it is of.
+    pub(super) preview: Option<(u64, RowThumb)>,
     pub(in crate::ui) search: TextEdit,
     /// Where the search's text fell at the last frame, for the pointer.
     pub(in crate::ui) search_layout: Option<FieldLayout>,
@@ -71,6 +83,8 @@ pub(in crate::ui) struct HistoryWindowState {
     /// The row that says how its copy went, since when, and whether it failed.
     pub(super) copied: Option<(u64, Instant, bool)>,
     generation: u64,
+    /// A choice changed the rows shown and nobody has taken note yet.
+    view_changed: bool,
     /// The keys of the rows the last frame drew.
     pub(super) on_screen: Vec<u64>,
     /// How far below its top the held scroll thumb was taken.
@@ -92,6 +106,10 @@ impl HistoryWindowState {
             read: false,
             filter: HistoryFilter::All,
             sort: HistorySort::Newest,
+            view: HistoryView::default(),
+            width: main_width(MODULES_HISTORY_SIZE.width),
+            picks: Picks::default(),
+            preview: None,
             search: TextEdit::default(),
             search_layout: None,
             shown: Vec::new(),
@@ -103,6 +121,7 @@ impl HistoryWindowState {
             thumbs: Vec::new(),
             copied: None,
             generation: 0,
+            view_changed: false,
             on_screen: Vec::new(),
             thumb_grab: 0.0,
             titles: RefCell::default(),
@@ -138,14 +157,16 @@ impl HistoryWindowState {
     fn rebuild(&mut self) {
         self.shown = self.model.shown(self.filter, self.search.text(), self.sort);
         self.sections = self.model.sections(&self.shown, self.sort);
-        (self.placed, self.content) = place_lines(&self.sections);
+        (self.placed, self.content) = place_lines(&self.sections, self.columns());
         if self.cursor.is_some_and(|key| self.cursor_index_of(key).is_none()) {
             self.cursor = None;
         }
+        self.prune_picks();
     }
 
     /// The choice just made changed which rows show.
-    fn changed_view(&mut self) {
+    pub(super) fn changed_view(&mut self) {
+        self.view_changed = true;
         self.rebuild();
         self.scroll = 0.0;
         self.cursor = None;
@@ -222,6 +243,11 @@ impl HistoryWindowState {
             (true, false, HistoryFilter::All) => Some(Empty::Nothing),
             (true, false, filter) => Some(Empty::Filter(filter)),
         }
+    }
+
+    /// Whether the rows shown changed by a choice since this was last asked.
+    pub(in crate::ui) fn take_view_change(&mut self) -> bool {
+        std::mem::take(&mut self.view_changed)
     }
 
     pub(in crate::ui) fn generation(&self) -> u64 {

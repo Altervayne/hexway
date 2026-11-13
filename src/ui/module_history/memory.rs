@@ -1,8 +1,9 @@
 //! What the history window remembers past its close, for the session: the
-//! size the person sized it to and the screen it was on. Nothing of it is
-//! written to a file.
+//! size the person sized it to, the screen it was on and the view of the
+//! pictures they chose, a grid or a list. Nothing of it is written to a file.
 
 // -- Crate Imports --
+use super::grid::HistoryView;
 use super::layout::{MODULES_HISTORY_MINIMUM_SIZE, MODULES_HISTORY_SIZE};
 use crate::render::LogicalSize;
 
@@ -13,6 +14,8 @@ pub struct HistoryMemory {
     size: Option<LogicalSize>,
     /// The device name of the screen it was on.
     screen: Option<String>,
+    /// The view the pictures were last shown in.
+    view: HistoryView,
 }
 
 impl HistoryMemory {
@@ -49,6 +52,16 @@ impl HistoryMemory {
             self.screen = device;
         }
     }
+
+    /// The view the window opens in: a grid until the person chose a list.
+    pub fn view(&self) -> HistoryView {
+        self.view
+    }
+
+    /// Remember the view the window closed in.
+    pub fn keep_view(&mut self, view: HistoryView) {
+        self.view = view;
+    }
 }
 
 // #########
@@ -57,7 +70,7 @@ impl HistoryMemory {
 
 #[cfg(test)]
 mod tests {
-    use super::HistoryMemory;
+    use super::{HistoryMemory, HistoryView};
     use crate::render::LogicalSize;
 
     fn size(width: f32, height: f32) -> LogicalSize {
@@ -86,5 +99,15 @@ mod tests {
         memory.keep_screen(Some(r"\\.\DISPLAY2".to_owned()));
         memory.keep_screen(None);
         assert_eq!(memory.screen(), Some(r"\\.\DISPLAY2"), "a window with no screen keeps the one before");
+    }
+
+    #[test]
+    fn the_view_opens_as_a_grid_and_is_the_one_the_window_was_left_in() {
+        let mut memory = HistoryMemory::default();
+        assert_eq!(memory.view(), HistoryView::Grid);
+        memory.keep_view(HistoryView::List);
+        assert_eq!(memory.view(), HistoryView::List);
+        memory.keep_screen(Some("D".to_owned()));
+        assert_eq!(memory.view(), HistoryView::List, "the screen's memory leaves it alone");
     }
 }

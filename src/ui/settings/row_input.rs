@@ -32,7 +32,7 @@ impl SettingsView {
             return self.converter_activate(converter, began);
         }
         if let Target::ModulesHistory(modules) = target {
-            return self.modules_activate(modules);
+            return self.modules_activate(modules, began);
         }
         let hooked = self.editor_activate(target, began).or_else(|| self.setup_activate(target));
         let hooked = hooked.or_else(|| self.status_activate(target)).or_else(|| self.taskbar_activate(target));

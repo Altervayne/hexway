@@ -26,6 +26,8 @@ mod pip;
 mod read;
 mod thumbs;
 mod window;
+mod window_facts;
+mod window_pictures;
 
 // -- Std Imports --
 use std::cell::RefCell;

@@ -54,11 +54,13 @@ impl AppState {
     /// device pixels of its box, and hand back how each one draws. An entry
     /// whose file was not checked yet in this run draws as loading: the
     /// view asks for the read of its on-screen entries first, and asks
-    /// again once that answer is in.
+    /// again once that answer is in. The keys asked are the round the device
+    /// keeps whole, however many a big window shows.
     pub(in crate::app::state) fn request_history_thumbs(&mut self, wanted: &[(EntryId, (u32, u32))]) -> Vec<ThumbShown> {
         let poster = self.host.handle().worker_poster();
         let (device, history) = (&self.render_device, &mut self.module_history);
         let mut shown = Vec::with_capacity(wanted.len());
+        history.thumbs.book.begin_round();
         for (id, size) in wanted {
             let (request, image) = match history.thumb_request(id, *size) {
                 Ok(asked) => asked,

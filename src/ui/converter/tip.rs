@@ -32,6 +32,8 @@ pub enum ConverterTipOwner {
     Cmyk,
     /// An action icon of a row of the history window.
     HistoryAction(crate::ui::RowAct),
+    /// A segment of the history window's view toggle.
+    HistoryView(crate::ui::HistoryView),
 }
 
 /// A tip: its owner, the lines it says, the keys it shows as chips and the

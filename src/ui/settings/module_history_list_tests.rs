@@ -57,7 +57,8 @@ fn a_text_row_has_no_main_act_and_a_colour_copies_from_its_row_and_then_shows_no
     view.modules.as_mut().expect("a window").select_filter(HistoryFilter::Colours);
     draw(&device, &mut view);
     let row = hit_of(&view, WindowTarget::Row(4));
-    assert_eq!(click(&mut view, centre(row)), SettingsAction::ModulesHistory(HistoryAction::Copy(4)), "a click does the row's main act");
+    assert_eq!(click(&mut view, centre(row)), SettingsAction::None, "a click selects the row; Enter does its main act");
+    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::Copy(4)));
     assert!(state(&view).copied_for(4, Instant::now()).is_none(), "the row waits for the application to say the copy went through");
     view.modules_copied(4, false, Instant::now());
     draw(&device, &mut view);

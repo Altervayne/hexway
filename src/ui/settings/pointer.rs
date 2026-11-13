@@ -57,11 +57,17 @@ impl SettingsView {
                 ..
             } => {
                 self.note_press_shift(modifiers.shift);
+                self.modules_note_press(modifiers, position);
                 match self.field_press(position, modifiers.shift, now) {
                     Some(outcome) => outcome,
                     None => self.pointer_pressed(position),
                 }
             }
+            StartPointerEvent::Released {
+                position,
+                button: StartButton::Secondary,
+                ..
+            } if self.is_modules_history() => self.modules_menu_at(position),
             StartPointerEvent::Released {
                 position,
                 button: StartButton::Secondary,

@@ -273,7 +273,7 @@ fn draw_well(
 }
 
 /// The play badge, a hexagon with a triangle, at the well's bottom left.
-fn draw_badge(context: &mut RenderContext<'_>, palette: &Palette, inner: LogicalRect) -> Result<(), RenderError> {
+pub(in crate::ui) fn draw_badge(context: &mut RenderContext<'_>, palette: &Palette, inner: LogicalRect) -> Result<(), RenderError> {
     let badge = rect(inner.left + 2.0, inner.bottom - 2.0 - 18.0, 20.0, 18.0);
     let shape = Shape::Hexagon { bounds: badge, point_depth: 5.0, axis: ShapeAxis::Horizontal };
     context.fill_shape(&shape, Fill::Solid(palette.surface_base.with_alpha(BADGE_ALPHA)))?;
@@ -281,7 +281,7 @@ fn draw_badge(context: &mut RenderContext<'_>, palette: &Palette, inner: Logical
 }
 
 /// A recording's length, in a chip at the well's bottom right.
-fn draw_length(context: &mut RenderContext<'_>, palette: &Palette, style: BarStyle, inner: LogicalRect, length: &str) -> Result<(), RenderError> {
+pub(in crate::ui) fn draw_length(context: &mut RenderContext<'_>, palette: &Palette, style: BarStyle, inner: LogicalRect, length: &str) -> Result<(), RenderError> {
     let width = context.measure_text(length, TextStyle::Label).width + 6.0;
     let chip = rect(inner.right - 2.0 - width, inner.bottom - 2.0 - 14.0, width, 14.0);
     let shape = match style {

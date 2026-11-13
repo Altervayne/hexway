@@ -4,8 +4,8 @@
 //! its own on the bar. Opening it counts the history as seen and reads the
 //! stores; it reads them again each time the window comes forward. Its rows
 //! ask what the panel's rows ask, through the same functions. Closing keeps
-//! the size and the screen for the next opening and lets the thumbnails go
-//! when no other view shows them.
+//! the size, the screen and the view of the pictures (grid or list) for the
+//! next opening and lets the thumbnails go when no other view shows them.
 
 // -- Std Imports --
 use std::time::{Instant, SystemTime};
@@ -50,6 +50,7 @@ impl AppState {
                 return;
             }
         };
+        instance.view.modules_set_view(self.settings_app.modules_memory.view());
         self.frame_pane(&mut instance);
         self.settings_app.modules_window = Some(instance);
         self.settings_app.acting = Pane::ModulesHistory;
@@ -67,6 +68,7 @@ impl AppState {
         // A window a short screen shrank, closed unsized, keeps the size asked for.
         memory.keep_window_size(instance.opened, instance.view.modules_size());
         memory.keep_screen(instance.handle.monitor_device_name());
+        memory.keep_view(instance.view.modules_view());
         if self.settings_app.acting == Pane::ModulesHistory {
             self.settings_app.acting = Pane::Settings;
         }

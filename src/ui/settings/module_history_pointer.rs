@@ -1,7 +1,8 @@
 //! The pointer in the history window beyond a click on a control: a press
 //! in the search puts the caret where it lands, a drag selects, a second press
 //! takes a word; the clipboard's text is typed into the search; a press
-//! leaves the focus on a stop of the Tab order; the wheel scrolls the list.
+//! leaves the focus on a stop of the Tab order; the wheel scrolls the list
+//! and closes the context menu.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -23,7 +24,9 @@ impl SettingsView {
         if self.modules_focus() != Some(WindowTarget::Search) {
             return SettingsOutcome::unchanged();
         }
-        self.modules_search_edit(|edit| edit.insert(&pasted_line(text)))
+        let outcome = self.modules_search_edit(|edit| edit.insert(&pasted_line(text)));
+        self.modules_flush_view_change();
+        outcome
     }
 
     /// Where the scroll track lay at the last frame.
@@ -113,9 +116,18 @@ impl SettingsView {
     pub(super) fn modules_settle_press_focus(&mut self) {
         self.focus = match self.modules_focus() {
             Some(WindowTarget::Filter(_)) => Some(Target::ModulesHistory(WindowTarget::Rail)),
-            Some(WindowTarget::Row(_) | WindowTarget::Action(..) | WindowTarget::Dead(_)) => {
-                Some(Target::ModulesHistory(WindowTarget::List))
-            }
+            Some(
+                WindowTarget::Row(_)
+                | WindowTarget::Action(..)
+                | WindowTarget::Dead(_)
+                | WindowTarget::Sheet
+                | WindowTarget::SheetAct(_)
+                | WindowTarget::Scrim
+                | WindowTarget::Menu
+                | WindowTarget::MenuItem(_)
+                | WindowTarget::MenuAway,
+            ) => Some(Target::ModulesHistory(WindowTarget::List)),
+            Some(WindowTarget::ViewChoice(_)) => Some(Target::ModulesHistory(WindowTarget::Toggle)),
             Some(WindowTarget::SearchClear) => Some(Target::ModulesHistory(WindowTarget::Search)),
             _ => self.focus,
         };
@@ -126,10 +138,12 @@ impl SettingsView {
     /// moves again.
     pub(super) fn modules_wheel(&mut self, notches: f32) -> SettingsOutcome {
         let viewport = self.modules_viewport();
+        // The wheel closes the context menu, as Windows' does.
+        let closed = self.modules.as_mut().is_some_and(|state| state.close_menu());
         let moved = self.modules.as_mut().is_some_and(|state| state.scroll_by(-notches * RowBoxes::HEIGHT, viewport));
         if moved {
             self.hover = None;
         }
-        SettingsOutcome::redraw(moved)
+        SettingsOutcome::redraw(moved || closed)
     }
 }

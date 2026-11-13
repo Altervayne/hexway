@@ -107,21 +107,32 @@ impl HistoryWindowState {
         self.cursor_to(target, viewport)
     }
 
-    fn cursor_to(&mut self, index: usize, viewport: f32) -> bool {
+    pub(super) fn cursor_to(&mut self, index: usize, viewport: f32) -> bool {
         let Some(key) = self.shown.get(index).and_then(|place| self.model.item(*place)).map(|item| item.row.key) else {
             return false;
         };
         let moved = self.cursor != Some(key);
         self.cursor = Some(key);
-        let place = self.shown[index];
-        let line = self.placed.iter().find(|placed| placed.line == Line::Row(place));
         let before = self.scrolled(viewport);
-        self.scroll = match (index, line) {
+        let scroll = match (index, self.line_of(self.shown[index])) {
             (0, _) => 0.0,
             (_, Some(line)) => scroll_to_show((line.top, line.height), before, viewport),
             (_, None) => before,
         };
+        self.scroll = scroll;
         moved || self.scroll != before
+    }
+
+    /// The line of the list that holds the entry at `place`: its row, or the
+    /// line of cells its cell is in.
+    pub(super) fn line_of(&self, place: usize) -> Option<&Placed> {
+        self.placed.iter().find(|placed| match placed.line {
+            Line::Row(held) => held == place,
+            Line::Cells { section, first, count } => {
+                self.sections.get(section).and_then(|section| section.items.get(first..first + count)).is_some_and(|cells| cells.contains(&place))
+            }
+            Line::Header(_) => false,
+        })
     }
 
     /// How many rows fill a viewport `viewport` high, at least one.

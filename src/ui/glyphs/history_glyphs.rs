@@ -21,3 +21,17 @@ pub(in crate::ui) const HISTORY: Glyph = Glyph {
     ],
     parts: &[],
 };
+
+/// Three rules one under another: the list view.
+pub(in crate::ui) const LIST: Glyph = Glyph {
+    canvas: 20.0,
+    steps: &[
+        Move(3.5, 5.0),
+        Line(16.5, 5.0),
+        Move(3.5, 10.0),
+        Line(16.5, 10.0),
+        Move(3.5, 15.0),
+        Line(16.5, 15.0),
+    ],
+    parts: &[],
+};

@@ -24,6 +24,8 @@ pub(in crate::app) struct ThumbBook {
     in_flight: Vec<u64>,
     /// Keys on the device, the least recently used first.
     resident: VecDeque<u64>,
+    /// Keys asked in the current round: what is on screen.
+    current: Vec<u64>,
     /// Keys answered with no picture in this epoch: not asked again.
     failed: Vec<u64>,
     /// Entries whose recording facts were handed to the writer.
@@ -68,6 +70,9 @@ impl ThumbBook {
     /// a use. A key the book thought resident but the device lost (a device
     /// recreated) is asked again.
     pub(in crate::app) fn ask(&mut self, key: u64, on_device: bool) -> bool {
+        if !self.current.contains(&key) {
+            self.current.push(key);
+        }
         let resident = self.resident.iter().position(|kept| *kept == key);
         match (resident, on_device) {
             (Some(index), true) => {
@@ -97,19 +102,39 @@ impl ThumbBook {
         true
     }
 
-    /// `key` is on the device now; the keys to drop to stay within
-    /// `RESIDENT_MOST`, least recently used first.
+    /// A new round of asks begins: the keys asked from now on are the ones
+    /// on screen, which stay on the device.
+    pub(in crate::app) fn begin_round(&mut self) {
+        self.current.clear();
+    }
+
+    /// `key` is on the device now; the keys to drop to stay within the most
+    /// the device keeps, least recently used first. That is `RESIDENT_MOST`,
+    /// or twice the keys of the current round when a big window shows more;
+    /// a key of the current round is never dropped.
     pub(in crate::app) fn keep(&mut self, key: u64) -> Vec<u64> {
         self.resident.retain(|kept| *kept != key);
         self.resident.push_back(key);
-        let over = self.resident.len().saturating_sub(RESIDENT_MOST);
-        self.resident.drain(..over).collect()
+        let most = RESIDENT_MOST.max(self.current.len() * 2);
+        let mut over = self.resident.len().saturating_sub(most);
+        let mut dropped = Vec::new();
+        let current = &self.current;
+        self.resident.retain(|kept| {
+            if over > 0 && !current.contains(kept) {
+                over -= 1;
+                dropped.push(*kept);
+                return false;
+            }
+            true
+        });
+        dropped
     }
 
     /// Forget everything as the views close: the keys to drop from the
     /// device, and a new epoch so nothing still under way is taken.
     pub(in crate::app) fn close(&mut self) -> Vec<u64> {
         self.new_epoch();
+        self.current.clear();
         self.resident.drain(..).collect()
     }
 }
@@ -167,6 +192,23 @@ mod tests {
         assert!(!book.ask(2, false));
         assert!(book.answered(2, second));
         assert!(!book.answered(2, first), "a second late answer is dropped too");
+    }
+
+    #[test]
+    fn a_big_window_keeps_every_key_it_asked_for_and_a_small_one_keeps_80() {
+        let mut book = ThumbBook::default();
+        book.begin_round();
+        for key in 0..300 {
+            book.ask(key, false);
+        }
+        for key in 0..300 {
+            assert!(book.keep(key).is_empty(), "key {key} of the ask stays");
+        }
+        book.begin_round();
+        book.ask(1000, false);
+        let dropped = book.keep(1000);
+        assert_eq!(dropped.len(), 300 + 1 - RESIDENT_MOST, "a new round of one key is held to 80 again");
+        assert!(!dropped.contains(&1000));
     }
 
     #[test]

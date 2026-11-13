@@ -65,6 +65,13 @@ mod look_rows;
 mod model;
 mod module_history_input;
 mod module_history_mode;
+mod module_history_picks;
+#[cfg(test)]
+mod module_history_edge_tests;
+#[cfg(test)]
+mod module_history_pick_tests;
+#[cfg(test)]
+mod module_history_sheet_tests;
 mod module_history_pointer;
 #[cfg(test)]
 mod module_history_list_tests;

@@ -1,16 +1,22 @@
 //! Drawing the history window's body, under its title bar: the rail
 //! (`draw_rail`), the strip (`draw_strip`), and the list: a header for each
-//! day group, then the rows as the bar panel draws them, the scroll thumb,
-//! the foot of a cut list, or the words of an empty one (`draw_empty`). A
-//! frame hands back where every control sits, the caret of the search with
-//! the focus, and the keys of the rows it drew.
+//! day group, then the rows as the bar panel draws them or the cells of a
+//! grid (`draw_grid`), the scroll thumb, the foot of a cut list, or the words
+//! of an empty one (`draw_empty`). Over those come the detail sheet
+//! (`draw_sheet`) and the context menu (`draw_menu`), whose controls answer
+//! before everything under them. A frame hands back where every control
+//! sits, the caret of the search with the focus, and the keys of the rows it
+//! drew.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::draw_empty::draw_empty;
+use super::draw_grid::{draw_cells, draw_check_badge};
+use super::draw_menu::draw_menu;
 use super::draw_rail::draw_rail;
+use super::draw_sheet::draw_sheet;
 use super::draw_strip::draw_strip;
 use super::layout::{Frame, HEADER, Line, rect};
 use super::model::DayGroup;
@@ -22,7 +28,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, GlyphFinish, LogicalRect, LogicalSize, RenderContext, Shape, TextAlignment, TextStyle,
 };
-use crate::ui::controls::{FieldLayout, FieldShown};
+use crate::ui::controls::{FieldLayout, FieldShown, control_plate};
 use crate::ui::copy::{
     HISTORY_DAY_EARLIER, HISTORY_DAY_TODAY, HISTORY_DAY_WEEK, HISTORY_DAY_YESTERDAY, HISTORY_LATEST, console_upper,
 };
@@ -32,6 +38,8 @@ use crate::ui::status::{RowBoxes, RowLook, draw_history_row, short_date};
 /// date and from the rule that follows.
 const HEADER_LEFT: f32 = 16.0;
 const HEADER_GAP: f32 = 10.0;
+/// The bar at the left of a selected row.
+const SELECTED_BAR: f32 = 16.0;
 
 /// Everything one frame of the body reads.
 pub(in crate::ui) struct Scene<'a> {
@@ -101,6 +109,8 @@ pub(in crate::ui) fn draw_history_body(context: &mut RenderContext<'_>, scene: &
     draw_rail(context, scene, &frame, &mut drawn)?;
     draw_list(context, scene, &frame, &mut drawn)?;
     draw_foot(context, scene, &frame)?;
+    draw_sheet(context, scene, &frame, &mut drawn)?;
+    draw_menu(context, scene, &mut drawn)?;
     Ok(drawn)
 }
 
@@ -111,12 +121,16 @@ fn draw_list(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame, 
         return context.with_clip(list, |context| draw_empty(context, scene, list, empty, drawn));
     }
     let scroll = state.scrolled(list.height());
+    let pan = state.pan(frame.main);
     context.with_clip(list, |context| {
         for placed in state.lines(list.height()) {
             let top = list.top + placed.top - scroll;
             match placed.line {
                 Line::Header(place) => draw_header(context, scene, (frame.main, top), place)?,
                 Line::Row(place) => draw_row(context, scene, (frame.main, list), (top, place), drawn)?,
+                Line::Cells { section, first, count } => {
+                    draw_cells(context, scene, (frame.main, list), (top, section, first, count), (pan, drawn))?;
+                }
             }
         }
         Ok(())
@@ -154,6 +168,7 @@ fn draw_row(
     let ring = scene.focus == Some(WindowTarget::List) && scene.focus_visible && state.cursor() == Some(key);
     let copied = state.copied_for(key, scene.now);
     let hot = pointed || ring;
+    let selected = state.is_selected(key);
     let boxes = RowBoxes::at(main.left, main.right, top, (hot && copied.is_none(), row.actions.len()));
     let title = state.trimmed_title(key, &row.title, boxes.first.width(), &|text| context.measure_text(text, TextStyle::BodyStrong).width);
     let on_action = |target: Option<WindowTarget>| match target {
@@ -163,14 +178,23 @@ fn draw_row(
     let look = RowLook {
         title: &title,
         thumb: state.thumb_of(key, row.thumb),
-        hovered: hot,
+        hovered: hot && !selected,
         pressed: scene.pressed == Some(WindowTarget::Row(key)),
         ring,
         copied,
         action_hovered: on_action(scene.hover),
         action_pressed: on_action(scene.pressed),
     };
+    if selected {
+        // A wash over the plate and a bar at its left, which hover leaves alone.
+        context.fill_shape(&control_plate(scene.style, boxes.plate, 6.0), Fill::Solid(scene.palette.accent_wash))?;
+        let bar_top = boxes.plate.top + (boxes.plate.height() - SELECTED_BAR) / 2.0;
+        context.fill_rect(rect(boxes.plate.left, bar_top, boxes.plate.left + 3.0, bar_top + SELECTED_BAR), scene.palette.accent)?;
+    }
     draw_history_row(context, (scene.palette, scene.style, scene.catalog), row, (&boxes, &look))?;
+    if selected && state.selection_len() > 1 {
+        draw_check_badge(context, scene, (boxes.well.left + 4.0, boxes.well.top + 4.0))?;
+    }
     let shown = |bounds: LogicalRect| LogicalRect { top: bounds.top.max(list.top), bottom: bounds.bottom.min(list.bottom), ..bounds };
     for (action, bounds) in row.actions.iter().zip(&boxes.actions) {
         let target = if action.enabled && copied.is_none() { WindowTarget::Action(key, action.act) } else { WindowTarget::Dead(key) };

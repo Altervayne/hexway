@@ -3,7 +3,7 @@
 //! measures over a week and more), and longer lists of one kind.
 
 // -- Crate Imports --
-use super::model::{HistoryKind, WindowItem};
+use super::model::{Fact, FactLabel, HistoryKind, WindowItem};
 use super::state::HistoryWindowFeed;
 use crate::calendar::CivilDate;
 use crate::ui::{DetailInk, HistoryRow, RowAct, RowAction, RowDetail, RowThumb, Well};
@@ -22,7 +22,22 @@ fn action(act: RowAct, enabled: bool) -> RowAction {
 
 fn item(row: HistoryRow, kind: HistoryKind, day: CivilDate) -> WindowItem {
     let name = row.title.clone();
-    WindowItem { row, kind, favourite: false, day: Some(day), name, bytes: None, search: Vec::new() }
+    WindowItem {
+        row,
+        kind,
+        favourite: false,
+        day: Some(day),
+        name,
+        bytes: None,
+        search: Vec::new(),
+        strip: None,
+        at: Some((14, 52)),
+        facts: Vec::new(),
+    }
+}
+
+fn fact(label: FactLabel, value: &str) -> Fact {
+    Fact::Row(label, value.to_owned())
 }
 
 fn row(key: u64, well: Well, title: &str, detail: &str) -> HistoryRow {
@@ -49,6 +64,13 @@ pub(in crate::ui) fn shot(key: u64, path: &str, day: CivilDate, bytes: u64) -> W
     let mut made = item(made_row, HistoryKind::Screenshot, day);
     made.bytes = Some(bytes);
     made.search = vec![name.to_owned(), path.to_owned()];
+    made.facts = vec![
+        fact(FactLabel::Kind, "Screenshot"),
+        Fact::Taken,
+        fact(FactLabel::Pixels, "1920 x 1080"),
+        fact(FactLabel::Size, "1 MB"),
+        fact(FactLabel::Location, path),
+    ];
     made
 }
 
@@ -63,6 +85,14 @@ pub(in crate::ui) fn recording(key: u64, path: &str, day: CivilDate, bytes: u64)
     let mut made = item(made_row, HistoryKind::Recording, day);
     made.bytes = Some(bytes);
     made.search = vec![name.to_owned(), path.to_owned()];
+    made.facts = vec![
+        fact(FactLabel::Kind, "Recording"),
+        Fact::Taken,
+        fact(FactLabel::Pixels, "1920 x 1080"),
+        fact(FactLabel::Length, "0:42"),
+        fact(FactLabel::Size, "48 MB"),
+        fact(FactLabel::Location, path),
+    ];
     made
 }
 
@@ -71,6 +101,7 @@ pub(in crate::ui) fn text(key: u64, day: CivilDate) -> WindowItem {
     let made_row = row(key, Well::Letters, "Text from screen", "3 lines - 118 characters - 14:31");
     let mut made = item(made_row, HistoryKind::Text, day);
     made.search = vec!["Text from screen".to_owned()];
+    made.facts = vec![fact(FactLabel::Lines, "3"), fact(FactLabel::Characters, "118"), Fact::Taken, Fact::TextNotKept];
     made
 }
 
@@ -92,6 +123,7 @@ pub(in crate::ui) fn measure(key: u64, value: &str, day: CivilDate) -> WindowIte
     made_row.primary = made_row.actions.first().copied();
     let mut made = item(made_row, HistoryKind::Measure, day);
     made.search = vec![value.to_owned()];
+    made.facts = vec![fact(FactLabel::Mode, "Box, px"), Fact::Taken];
     made
 }
 

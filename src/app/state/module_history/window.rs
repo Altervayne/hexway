@@ -14,14 +14,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::timers::{COPIED_FLASH_STEP, COPIED_FLASH_TIMER};
-use super::panel_rows::{RowFacts, history_row, picture_entry, row_key, row_thumb};
+use super::panel_rows::{RowFacts, history_row, picture_entry, row_key};
+use super::window_facts::{sheet_facts, strip_of, time_of};
 use crate::app::module_history::FeedItem;
 use crate::calendar::{CivilDate, WallTime, ZoneProvider, wall_of_instant};
 use crate::config::module_history::{EntryBody, EntryId, FileReference, FileState, HistoryModule};
 use crate::config::{CopyFormat, HexColour};
 use crate::platform::WindowsZones;
-use crate::render::DpiScale;
-use crate::ui::{HistoryKind, HistoryPanel, HistoryWindowFeed, RowThumb, WindowItem};
+use crate::ui::{HistoryKind, HistoryWindowFeed, RowThumb, WindowItem};
 
 /// What the window's rows were last made from.
 #[derive(PartialEq)]
@@ -41,15 +41,19 @@ pub(super) struct WindowAsk {
     /// The entries whose files the reader was last asked about; none to ask
     /// again.
     asked: Option<Vec<EntryId>>,
-    /// The rows on screen, the view they belong to and the device pixels of
-    /// their wells the pictures were last asked for; none to ask again.
-    shown: Option<(Vec<u64>, u64, (u32, u32))>,
+    /// The rows on screen, the view they belong to, the device pixels of
+    /// their wells and the entry the sheet is on, the pictures were last
+    /// asked for; none to ask again.
+    pub(super) shown: Option<ShownAsk>,
 }
+
+/// What the pictures were last asked for (`WindowAsk::shown`).
+pub(super) type ShownAsk = (Vec<u64>, u64, (u32, u32), Option<u64>);
 
 impl WindowAsk {
     /// Whether the files of `ids` are to be asked of the reader: they are
     /// not the ones it was last asked about. Notes them.
-    fn needs_read(&mut self, ids: &[EntryId]) -> bool {
+    pub(super) fn needs_read(&mut self, ids: &[EntryId]) -> bool {
         if self.asked.as_deref() == Some(ids) {
             return false;
         }
@@ -128,39 +132,6 @@ impl AppState {
         }
     }
 
-    /// Ask for what the rows on screen need, when they are not the rows,
-    /// the view or the pixels it was last asked for.
-    pub(in crate::app::state) fn follow_modules_history(&mut self) {
-        let Some(instance) = self.settings_app.modules_window.as_ref() else {
-            return;
-        };
-        let pixels = HistoryPanel::picture_pixels(DpiScale::from_dots_per_inch(instance.dpi));
-        let now = (instance.view.modules_on_screen(), instance.view.modules_generation(), pixels);
-        let before = &self.module_history.window.shown;
-        if before.as_ref() == Some(&now) {
-            return;
-        }
-        // Another view of the list, or another scale, starts a new epoch.
-        if before.as_ref().is_some_and(|(_, view, was)| *view != now.1 || *was != pixels) {
-            self.renew_history_thumbs();
-        }
-        let keys = now.0.clone();
-        self.module_history.window.shown = Some(now);
-        let wanted = self.module_history.picture_ids(&keys);
-        let ids: Vec<EntryId> = wanted.iter().map(|(_, id)| id.clone()).collect();
-        if self.module_history.window.needs_read(&ids) {
-            self.read_module_history(ids);
-        }
-        let asks: Vec<(EntryId, (u32, u32))> = wanted.iter().map(|(_, id)| (id.clone(), pixels)).collect();
-        let shown = self.request_history_thumbs(&asks);
-        let thumbs: Vec<(u64, RowThumb)> = wanted.iter().map(|(key, _)| *key).zip(shown.into_iter().map(row_thumb)).collect();
-        if let Some(instance) = self.settings_app.modules_window.as_mut() {
-            if instance.view.modules_set_thumbs(thumbs) {
-                instance.handle.invalidate_all();
-            }
-        }
-    }
-
     /// What the rows are made from: the reader's revision, the words' catalog,
     /// the colours' format and favourites, and the local day.
     fn modules_signature(&self) -> BuiltFrom {
@@ -218,7 +189,7 @@ impl AppState {
 impl super::ModuleHistoryApp {
     /// The pictures' entries among the rows under `keys`, each with its
     /// key, in the order of `keys`.
-    fn picture_ids(&self, keys: &[u64]) -> Vec<(u64, EntryId)> {
+    pub(super) fn picture_ids(&self, keys: &[u64]) -> Vec<(u64, EntryId)> {
         let Some(feed) = self.known.feed().filter(|_| !keys.is_empty()) else {
             return Vec::new();
         };
@@ -235,6 +206,7 @@ fn window_item(item: &FeedItem, state: Option<&FileState>, facts: &RowFacts<'_>)
     let row = history_row(item, state, thumb, facts);
     let day = (facts.wall)(item.created()).map(|wall| wall.date);
     let words = |file: Option<&FileReference>| file.map(|file| file.path.to_string_lossy().into_owned());
+    let (strip, at, sheet) = (strip_of(item, state), time_of(item.created(), facts), sheet_facts(item, &row, state, facts));
     let (kind, favourite, bytes, mut search) = match item {
         FeedItem::Colour { colour, .. } => (HistoryKind::Colour, facts.favourites.contains(colour), None, vec![colour.canonical_text()]),
         FeedItem::Entry(entry) => match &entry.body {
@@ -250,7 +222,7 @@ fn window_item(item: &FeedItem, state: Option<&FileState>, facts: &RowFacts<'_>)
         },
     };
     search.push(row.title.clone());
-    WindowItem { name: row.title.clone(), row, kind, favourite, day, bytes, search }
+    WindowItem { name: row.title.clone(), row, kind, favourite, day, bytes, search, strip, at, facts: sheet }
 }
 
 // #########

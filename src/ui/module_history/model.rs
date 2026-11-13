@@ -20,6 +20,50 @@ pub enum HistoryKind {
     Measure,
 }
 
+impl HistoryKind {
+    /// Whether selecting an entry of this kind opens the detail sheet: a
+    /// colour has none.
+    pub fn has_sheet(self) -> bool {
+        self != HistoryKind::Colour
+    }
+}
+
+/// What is amiss with the file behind a picture, as the strip over a grid
+/// cell's well says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strip {
+    Changed,
+    Missing,
+    DriveAbsent,
+    /// A clipboard-only image the cap let go.
+    NotKept,
+    Network,
+}
+
+/// What a line of the detail sheet is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FactLabel {
+    Kind,
+    Pixels,
+    Length,
+    Size,
+    Location,
+    Mode,
+    Lines,
+    Characters,
+}
+
+/// A line of the detail sheet, or a note the sheet's preview carries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Fact {
+    /// A label and its value, as the application worded it.
+    Row(FactLabel, String),
+    /// The day and time the entry was made, which the window writes.
+    Taken,
+    /// The preview says the text of this entry was not kept.
+    TextNotKept,
+}
+
 /// A filter of the rail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HistoryFilter {
@@ -109,6 +153,23 @@ pub struct WindowItem {
     pub bytes: Option<u64>,
     /// The words the search looks in: its name, its path, its value.
     pub search: Vec<String>,
+    /// What the strip over its cell's well says of its file, when it says
+    /// anything.
+    pub strip: Option<Strip>,
+    /// The hour and minute it was made at, local time.
+    pub at: Option<(u8, u8)>,
+    /// The lines of its detail sheet, top to bottom.
+    pub facts: Vec<Fact>,
+}
+
+impl WindowItem {
+    /// The value of the row labelled `label` among its facts.
+    pub fn fact(&self, label: FactLabel) -> Option<&str> {
+        self.facts.iter().find_map(|fact| match fact {
+            Fact::Row(held, value) if *held == label => Some(value.as_str()),
+            _ => None,
+        })
+    }
 }
 
 /// A day group of a list sorted by time.

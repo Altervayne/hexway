@@ -95,12 +95,7 @@ pub(super) fn history_row(item: &FeedItem, state: Option<&FileState>, thumb: Row
                 row(key, Well::Letters, facts.catalog.text(HISTORY_TEXT_READ).to_owned(), detail)
             }
             EntryBody::Measure(measure) => {
-                let mode = facts.catalog.text(match measure.mode {
-                    RulerMode::Spacing => SPAN_SPACING,
-                    RulerMode::Line => SPAN_LINE,
-                    RulerMode::Box => SPAN_BOX,
-                });
-                let words = [facts.catalog.fill(HISTORY_MEASURE_MODE, [mode]), time_text(facts, entry.created)];
+                let words = [measure_mode_text(measure.mode, facts), time_text(facts, entry.created)];
                 let mut made = row(key, Well::Ruler, measure.copied.clone(), RowDetail::plain(joined(words)));
                 made.actions = vec![RowAction { act: RowAct::Copy, enabled: true }];
                 made.primary = made.actions.first().copied();
@@ -108,6 +103,16 @@ pub(super) fn history_row(item: &FeedItem, state: Option<&FileState>, thumb: Row
             }
         },
     }
+}
+
+/// A measure's mode as its row and the window's sheet word it: "Box, px".
+pub(super) fn measure_mode_text(mode: RulerMode, facts: &RowFacts<'_>) -> String {
+    let name = facts.catalog.text(match mode {
+        RulerMode::Spacing => SPAN_SPACING,
+        RulerMode::Line => SPAN_LINE,
+        RulerMode::Box => SPAN_BOX,
+    });
+    facts.catalog.fill(HISTORY_MEASURE_MODE, [name])
 }
 
 /// A row with no thumbnail, no actions and no main act.

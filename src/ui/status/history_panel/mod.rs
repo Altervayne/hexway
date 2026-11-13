@@ -27,7 +27,7 @@ mod rows;
 pub use rows::{
     DetailInk, DetailMark, HistoryFeed, HistoryRow, RowAct, RowAction, RowDetail, RowThumb, Well,
 };
-pub(in crate::ui) use draw_row::{RowBoxes, RowLook, draw_history_row, glyph_finish};
+pub(in crate::ui) use draw_row::{RowBoxes, RowLook, draw_badge, draw_history_row, draw_length, glyph_finish};
 pub(in crate::ui) use rows::middle_trimmed;
 
 // -- Crate Imports --

@@ -5,8 +5,10 @@
 //! sizes from its edges. What a control asks of the application goes out as
 //! an action by the row's key, since the files, the clipboard and the
 //! favourites are the application's; what the window shows is handed in as a
-//! feed and as the pictures of the rows on screen. Its keys and pointer are
-//! in `module_history_input`.
+//! feed and as the pictures of the rows on screen and of the sheet's preview.
+//! Its keys and pointer are in `module_history_input` and
+//! `module_history_pointer`, its selection, sheet and menu in
+//! `module_history_picks`.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -21,11 +23,11 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, LogicalSize, RenderContext};
 use crate::ui::converter::{ConverterTip, ConverterTipOwner};
-use crate::ui::copy::MODULES_HISTORY_TITLE;
+use crate::ui::copy::{HISTORY_VIEW_GRID, HISTORY_VIEW_LIST, MODULES_HISTORY_TITLE};
 use crate::ui::glyphs::history_glyphs::HISTORY;
 use crate::ui::module_history::{
-    Drawn, Frame, HistoryAction, HistoryFilter, HistoryWindowFeed, HistoryWindowState, MODULES_HISTORY_SIZE, Scene,
-    WindowTarget, draw_history_body,
+    Drawn, Frame, HistoryAction, HistoryFilter, HistoryView, HistoryWindowFeed, HistoryWindowState, MODULES_HISTORY_SIZE,
+    Scene, WindowTarget, draw_history_body,
 };
 use crate::ui::settings::model::SettingsModel;
 use crate::ui::status::{RowAct, RowThumb};
@@ -67,18 +69,30 @@ impl SettingsView {
     pub fn modules_set_feed(&mut self, feed: HistoryWindowFeed) -> bool {
         let changed = self.modules.as_mut().is_some_and(|state| state.set_feed(feed));
         if changed {
-            // The rows moved under what was hovered, pressed or hit: until the
-            // next frame lays them out again nothing answers.
-            self.hits.retain(|(_, target)| !matches!(target, Target::ModulesHistory(WindowTarget::Row(_) | WindowTarget::Action(..) | WindowTarget::Dead(_))));
-            let on_row = |target: Option<Target>| matches!(target, Some(Target::ModulesHistory(WindowTarget::Row(_) | WindowTarget::Action(..) | WindowTarget::Dead(_))));
-            if on_row(self.hover) {
-                self.hover = None;
-            }
-            if on_row(self.pressed) {
-                self.pressed = None;
-            }
+            self.modules_drop_stale();
         }
         changed
+    }
+
+    /// The rows moved under what was hovered, pressed or hit: until the next
+    /// frame lays them out again nothing answers.
+    fn modules_drop_stale(&mut self) {
+        self.hits.retain(|(_, target)| !matches!(target, Target::ModulesHistory(WindowTarget::Row(_) | WindowTarget::Action(..) | WindowTarget::Dead(_))));
+        let on_row = |target: Option<Target>| matches!(target, Some(Target::ModulesHistory(WindowTarget::Row(_) | WindowTarget::Action(..) | WindowTarget::Dead(_))));
+        if on_row(self.hover) {
+            self.hover = None;
+        }
+        if on_row(self.pressed) {
+            self.pressed = None;
+        }
+    }
+
+    /// A filter, a sort, a search or a view changed which rows show: what
+    /// they hovered or pressed is let go at once, as a new list does.
+    pub(super) fn modules_flush_view_change(&mut self) {
+        if self.modules.as_mut().is_some_and(HistoryWindowState::take_view_change) {
+            self.modules_drop_stale();
+        }
     }
 
     /// The keys of the rows the last frame drew, which the application asks
@@ -157,12 +171,24 @@ impl SettingsView {
         if let Some(state) = self.modules.as_mut() {
             state.search_layout = search_layout;
             state.set_on_screen(on_screen);
+            // This frame laid out the rows the choice made.
+            state.take_view_change();
         }
         Ok(())
     }
 
-    /// What activating a control of the history window does.
-    pub(super) fn modules_activate(&mut self, target: WindowTarget) -> SettingsOutcome {
+    /// What activating a control of the history window does; `began` is when
+    /// the click or the key began.
+    pub(super) fn modules_activate(&mut self, target: WindowTarget, began: Instant) -> SettingsOutcome {
+        let outcome = self.modules_activate_now(target, began);
+        self.modules_flush_view_change();
+        outcome
+    }
+
+    fn modules_activate_now(&mut self, target: WindowTarget, began: Instant) -> SettingsOutcome {
+        if let Some(outcome) = self.modules_pick_activate(target, began) {
+            return outcome;
+        }
         let Some(state) = self.modules.as_mut() else {
             return SettingsOutcome::unchanged();
         };
@@ -183,45 +209,38 @@ impl SettingsView {
                 self.focus = Some(Target::ModulesHistory(WindowTarget::Rail));
             }
             // A row the list no longer holds answers nothing.
-            WindowTarget::Row(key) | WindowTarget::Action(key, _) if state.row(key).is_none() => {
+            WindowTarget::Action(key, _) if state.row(key).is_none() => {
                 return SettingsOutcome::unchanged();
-            }
-            WindowTarget::Row(key) => {
-                state.set_cursor(Some(key));
-                let primary = state.row(key).and_then(|item| item.row.primary).filter(|primary| primary.enabled);
-                return match primary {
-                    Some(primary) => self.modules_do(key, primary.act),
-                    None => SettingsOutcome::redraw(true),
-                };
             }
             WindowTarget::Action(key, act) => {
                 state.set_cursor(Some(key));
                 return self.modules_do(key, act);
             }
-            WindowTarget::Dead(_)
-            | WindowTarget::Rail
-            | WindowTarget::Search
-            | WindowTarget::List
-            | WindowTarget::Thumb
-            | WindowTarget::Track => {
-                return SettingsOutcome::unchanged();
-            }
+            // The rest is the picks' (`module_history_picks`) or answers nothing.
+            _ => return SettingsOutcome::unchanged(),
         }
         SettingsOutcome::redraw(true)
     }
 
-    /// The tip the pointer's rest on a row's action icon calls for, with
-    /// where the icon sits.
+    /// The tip the pointer's rest on a row's action icon or a segment of the
+    /// view toggle calls for, with where it sits.
     pub fn modules_tip(&self) -> Option<ConverterTip> {
         if !self.active || !self.is_modules_history() {
             return None;
         }
-        let Some(Target::ModulesHistory(WindowTarget::Action(key, act))) = self.hover else {
+        let Some(Target::ModulesHistory(hovered)) = self.hover else {
             return None;
         };
-        let anchor = self.hits.iter().find(|(_, hit)| *hit == Target::ModulesHistory(WindowTarget::Action(key, act)))?.0;
-        let words = vec![self.catalog.text(act.tip()).to_owned()];
-        Some(ConverterTip { owner: ConverterTipOwner::HistoryAction(act), words, chord: Vec::new(), anchor, immediate: false })
+        let (owner, words) = match hovered {
+            WindowTarget::Action(_, act) => (ConverterTipOwner::HistoryAction(act), act.tip()),
+            WindowTarget::ViewChoice(view) => {
+                let key = if view == HistoryView::Grid { HISTORY_VIEW_GRID } else { HISTORY_VIEW_LIST };
+                (ConverterTipOwner::HistoryView(view), key)
+            }
+            _ => return None,
+        };
+        let anchor = self.hits.iter().find(|(_, hit)| *hit == Target::ModulesHistory(hovered))?.0;
+        Some(ConverterTip { owner, words: vec![self.catalog.text(words).to_owned()], chord: Vec::new(), anchor, immediate: false })
     }
 
     /// Whether a tip must not show now: a press is held in the history

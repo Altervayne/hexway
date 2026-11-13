@@ -1,12 +1,14 @@
 //! Where the history window's parts sit, in window DIPs, under the title
 //! bar: the rail of filters down the left (192 wide, its rows 176 across and
 //! 36 high, Favourites 32 under Colours) with a hairline for an edge, then
-//! to its right a strip of 44 holding the search box and the sort, a hairline,
-//! and the list of group headers (24) and rows (56) that scrolls, with a foot
-//! of 28 under it when the history was cut at its count. The window opens at
-//! 880 by 600 and sizes down to 640 by 440.
+//! to its right a strip of 44 holding the search box, the sort and, where the
+//! filter has a grid, the view toggle, a hairline, and the list of group
+//! headers (24) and rows (56) or lines of cells (`grid`) that scrolls, with a
+//! foot of 28 under it when the history was cut at its count. The window opens
+//! at 880 by 600 and sizes down to 640 by 440.
 
 // -- Crate Imports --
+use super::grid::{LAST_LINE, LINE};
 use super::model::{HistoryFilter, Section};
 use crate::render::{LogicalRect, LogicalSize};
 use crate::ui::converter::thumb_span;
@@ -28,6 +30,9 @@ const SEARCH_HEIGHT: f32 = 30.0;
 const SEARCH_LEAST: f32 = 168.0;
 const SEARCH_MOST: f32 = 300.0;
 const LINK_HEIGHT: f32 = 24.0;
+/// The view toggle: two segments of 32 in a track of 28 with 2 round them.
+const TOGGLE_WIDTH: f32 = 70.0;
+const TOGGLE_HEIGHT: f32 = 28.0;
 const STRIP_SIDE: f32 = 12.0;
 const STRIP_GAP: f32 = 8.0;
 /// A group's header, and the foot under a cut list.
@@ -37,7 +42,12 @@ const FOOT: f32 = 28.0;
 /// the width of the track it is taken and paged in.
 const THUMB_WIDTH: f32 = 4.0;
 const THUMB_INSET: f32 = 2.0;
-const TRACK_WIDTH: f32 = 12.0;
+pub(super) const TRACK_WIDTH: f32 = 12.0;
+
+/// The width of the main area of a window `width` wide.
+pub(super) fn main_width(width: f32) -> f32 {
+    (width - (RAIL_WIDTH + 1.0)).max(0.0)
+}
 
 /// A rect from its edges.
 pub(super) fn rect(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {
@@ -90,17 +100,30 @@ impl Frame {
             .collect()
     }
 
-    /// The search box and the sort's link, the link `sort_width` wide at the
-    /// strip's right, the box taking what the link leaves between its least
-    /// and its most.
-    pub(in crate::ui) fn strip_parts(&self, sort_width: f32) -> (LogicalRect, LogicalRect) {
+    /// The search box, the sort's link and, while `toggle`, the view toggle
+    /// at the strip's right with the link left of it, the link `sort_width`
+    /// wide, the box taking what they leave between its least and its most.
+    pub(in crate::ui) fn strip_parts(&self, sort_width: f32, toggle: bool) -> (LogicalRect, LogicalRect, Option<LogicalRect>) {
+        let right = self.main.right - STRIP_SIDE;
+        let toggle_top = self.strip.top + (STRIP - TOGGLE_HEIGHT) / 2.0;
+        let toggle = toggle.then(|| rect(right - TOGGLE_WIDTH, toggle_top, right, toggle_top + TOGGLE_HEIGHT));
         let link_top = self.strip.top + (STRIP - LINK_HEIGHT) / 2.0;
-        let link_right = self.main.right - STRIP_SIDE;
+        let link_right = toggle.map_or(right, |toggle| toggle.left - STRIP_GAP);
         let link = rect(link_right - sort_width, link_top, link_right, link_top + LINK_HEIGHT);
         let left = self.main.left + STRIP_SIDE;
         let room = (link.left - STRIP_GAP - left).clamp(SEARCH_LEAST, SEARCH_MOST);
         let top = self.strip.top + (STRIP - SEARCH_HEIGHT) / 2.0;
-        (rect(left, top, left + room, top + SEARCH_HEIGHT), link)
+        (rect(left, top, left + room, top + SEARCH_HEIGHT), link, toggle)
+    }
+
+    /// The link that empties the selection, `width` wide at the strip's
+    /// right, and the room to its left the count of the selection has.
+    pub(in crate::ui) fn selection_parts(&self, width: f32) -> (LogicalRect, LogicalRect) {
+        let top = self.strip.top + (STRIP - LINK_HEIGHT) / 2.0;
+        let right = self.main.right - STRIP_SIDE;
+        let link = rect(right - width, top, right, top + LINK_HEIGHT);
+        let count = rect(self.main.left + STRIP_SIDE + 4.0, self.strip.top, link.left - STRIP_GAP, self.strip.bottom);
+        (count, link)
     }
 
     /// The track the scroll thumb runs in, at the list's right edge.
@@ -125,6 +148,8 @@ pub(in crate::ui) enum Line {
     Header(usize),
     /// An entry, by its place in the model.
     Row(usize),
+    /// `count` cells of a grid, from the `first` entry of a section.
+    Cells { section: usize, first: usize, count: usize },
 }
 
 /// A line and where it sits in the list's own coordinates.
@@ -141,8 +166,9 @@ impl Placed {
     }
 }
 
-/// The lines of `sections` one under another, and the height they make.
-pub(in crate::ui) fn place_lines(sections: &[Section]) -> (Vec<Placed>, f32) {
+/// The lines of `sections` one under another, and the height they make: a
+/// row to each entry, or lines of `columns` cells when the list is a grid.
+pub(in crate::ui) fn place_lines(sections: &[Section], columns: Option<usize>) -> (Vec<Placed>, f32) {
     let mut placed = Vec::new();
     let mut top = 0.0;
     for (index, section) in sections.iter().enumerate() {
@@ -150,9 +176,19 @@ pub(in crate::ui) fn place_lines(sections: &[Section]) -> (Vec<Placed>, f32) {
             placed.push(Placed { top, height: HEADER, line: Line::Header(index) });
             top += HEADER;
         }
-        for place in &section.items {
-            placed.push(Placed { top, height: RowBoxes::HEIGHT, line: Line::Row(*place) });
-            top += RowBoxes::HEIGHT;
+        let Some(columns) = columns.map(|columns| columns.max(1)) else {
+            for place in &section.items {
+                placed.push(Placed { top, height: RowBoxes::HEIGHT, line: Line::Row(*place) });
+                top += RowBoxes::HEIGHT;
+            }
+            continue;
+        };
+        let total = section.items.len();
+        for first in (0..total).step_by(columns) {
+            let count = columns.min(total - first);
+            let height = if first + count >= total { LAST_LINE } else { LINE };
+            placed.push(Placed { top, height, line: Line::Cells { section: index, first, count } });
+            top += height;
         }
     }
     (placed, top)
@@ -220,19 +256,47 @@ mod tests {
     #[test]
     fn the_search_box_takes_what_the_sort_leaves_between_168_and_300() {
         let wide = Frame::of(MODULES_HISTORY_SIZE, 40.0, false);
-        let (search, sort) = wide.strip_parts(90.0);
+        let (search, sort, toggle) = wide.strip_parts(90.0, false);
         assert_eq!((search.left, search.width(), search.height()), (205.0, 300.0, 30.0));
         assert_eq!((sort.right, sort.height()), (868.0, 24.0));
+        assert_eq!(toggle, None);
         let narrow = Frame::of(LogicalSize { width: 440.0, height: 440.0 }, 40.0, false);
-        let (search, sort) = narrow.strip_parts(90.0);
+        let (search, sort, _) = narrow.strip_parts(90.0, false);
         assert_eq!(search.width(), 168.0, "never under 168");
         assert!(sort.left > 0.0);
     }
 
     #[test]
+    fn the_toggle_takes_the_strips_right_and_the_sort_sits_left_of_it() {
+        let frame = Frame::of(MODULES_HISTORY_SIZE, 40.0, false);
+        let (search, sort, toggle) = frame.strip_parts(90.0, true);
+        let toggle = toggle.expect("a toggle");
+        assert_eq!((toggle.right, toggle.width(), toggle.height()), (868.0, 70.0, 28.0));
+        assert_eq!(sort.right, toggle.left - 8.0);
+        assert!(search.right + 8.0 <= sort.left);
+        let (count, link) = frame.selection_parts(80.0);
+        assert_eq!((link.right, link.width()), (868.0, 80.0));
+        assert!(count.right < link.left && count.left > frame.main.left);
+    }
+
+    #[test]
+    fn a_grid_stacks_lines_of_cells_with_8_between_them_and_8_under_the_last() {
+        let sections = [section(Some(DayGroup::Today), &[0, 1, 2, 3, 4])];
+        let (placed, height) = place_lines(&sections, Some(3));
+        assert_eq!(placed[1].line, Line::Cells { section: 0, first: 0, count: 3 });
+        assert_eq!(placed[2].line, Line::Cells { section: 0, first: 3, count: 2 });
+        assert_eq!((placed[1].top, placed[1].height, placed[2].top, placed[2].height), (24.0, 126.0, 150.0, 130.0));
+        assert_eq!(height, 280.0);
+        let (none, empty) = place_lines(&[], Some(3));
+        assert_eq!((none.len(), empty), (0, 0.0));
+        let (one, _) = place_lines(&sections, Some(0));
+        assert_eq!(one.len(), 6, "no columns still lays one cell to a line, never panics");
+    }
+
+    #[test]
     fn lines_stack_headers_of_24_over_rows_of_56_and_only_the_ones_in_view_show() {
         let sections = [section(Some(DayGroup::Today), &[0, 1]), section(Some(DayGroup::Earlier), &[2])];
-        let (placed, height) = place_lines(&sections);
+        let (placed, height) = place_lines(&sections, None);
         assert_eq!(height, 24.0 + 112.0 + 24.0 + 56.0);
         assert_eq!(placed[0].line, Line::Header(0));
         assert_eq!((placed[2].top, placed[2].line), (80.0, Line::Row(1)));
@@ -240,7 +304,7 @@ mod tests {
         assert_eq!(visible(&placed, 24.0, 56.0).len(), 1, "exactly the first row");
         assert_eq!(visible(&placed, 25.0, 56.0).len(), 2, "a sliver of the next");
         assert!(visible(&placed, 1000.0, 100.0).is_empty());
-        let (headerless, flat) = place_lines(&[section(None, &[0, 1, 2])]);
+        let (headerless, flat) = place_lines(&[section(None, &[0, 1, 2])], None);
         assert_eq!((headerless.len(), flat), (3, 168.0), "a list with no groups has no headers");
     }
 

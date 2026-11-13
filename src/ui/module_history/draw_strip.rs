@@ -1,21 +1,30 @@
 //! Drawing the strip over the list: the search box with its glyph, its hint
 //! and a clear button while it holds text, the sort's link to its right, and
 //! the hairline under both. The link names the sort the list is in and a
-//! click goes to the next. The strip has no view toggle: the list is the
-//! only view.
+//! click goes to the next. Where the filter has a grid, the view toggle sits
+//! at the strip's right end: two segments, the grid and the list, the chosen
+//! one on a pressed plate. Two or more selected entries replace the strip
+//! (`draw_selection_strip`).
 
 // -- Crate Imports --
 use super::WindowTarget;
 use super::draw::{Drawn, Scene};
+use super::draw_selection_strip::draw_selection_strip;
+use super::grid::HistoryView;
 use super::layout::{Frame, rect};
 use super::model::HistorySort;
+use crate::config::BarStyle;
 use crate::locale::TextKey;
-use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::controls::{FieldLayout, FieldLook, centred_box, control_plate, draw_focus_ring, draw_text_field_ending, field_text_box};
+use crate::render::{Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::ui::controls::{
+    FieldLayout, FieldLook, centred_box, control_plate, draw_corner_ticks, draw_focus_ring, draw_text_field_ending,
+    field_text_box,
+};
 use crate::ui::copy::{HISTORY_SEARCH, HISTORY_SORT_NAME, HISTORY_SORT_NEWEST, HISTORY_SORT_OLDEST, HISTORY_SORT_SIZE};
 use crate::ui::glyphs::glyph_edit::CLOSE;
-use crate::ui::glyphs::glyph_set::SEARCH;
+use crate::ui::glyphs::glyph_set::{APPS, SEARCH};
 use crate::ui::glyphs::glyph_tools::CHEVRON_DOWN;
+use crate::ui::glyphs::history_glyphs::LIST;
 
 /// The search glyph's side and how far in it sits, and the room it takes
 /// before the text.
@@ -33,6 +42,11 @@ const CLEAR_GAP: f32 = 4.0;
 const LINK_PADDING: f32 = 6.0;
 const LINK_GAP: f32 = 4.0;
 const CHEVRON: f32 = 12.0;
+/// The toggle's segments: their width, the room round and between them, and
+/// the glyph in each.
+const SEGMENT: f32 = 32.0;
+const TOGGLE_INSET: f32 = 2.0;
+const TOGGLE_GLYPH: f32 = 16.0;
 
 /// The name of `sort`.
 fn sort_name(sort: HistorySort) -> TextKey {
@@ -46,13 +60,55 @@ fn sort_name(sort: HistorySort) -> TextKey {
 
 /// Draw the strip, recording what answers.
 pub(super) fn draw_strip(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame, drawn: &mut Drawn) -> Result<(), RenderError> {
+    if scene.state.selection_len() > 1 {
+        return draw_selection_strip(context, scene, frame, drawn);
+    }
     context.fill_rect(frame.strip_rule(), scene.divider())?;
     let words = scene.catalog.text(sort_name(scene.state.sort));
     let words_width = context.measure_text(words, TextStyle::Caption).width.ceil();
     let link_width = LINK_PADDING * 2.0 + words_width + LINK_GAP + CHEVRON;
-    let (field, link) = frame.strip_parts(link_width);
+    let (field, link, toggle) = frame.strip_parts(link_width, scene.state.shows_toggle());
     draw_search(context, scene, field, drawn)?;
-    draw_sort(context, scene, link, (words, words_width), drawn)
+    draw_sort(context, scene, link, (words, words_width), drawn)?;
+    match toggle {
+        Some(track) => draw_toggle(context, scene, track, drawn),
+        None => Ok(()),
+    }
+}
+
+/// The view toggle in `track`: a segment for each view, the chosen one lit.
+fn draw_toggle(context: &mut RenderContext<'_>, scene: &Scene<'_>, track: LogicalRect, drawn: &mut Drawn) -> Result<(), RenderError> {
+    let palette = scene.palette;
+    let shape = control_plate(scene.style, track, 6.0);
+    context.fill_shape(&shape, Fill::Solid(palette.surface_control))?;
+    context.outline_shape(&shape, palette.stroke_subtle)?;
+    for (index, view) in HistoryView::BOTH.into_iter().enumerate() {
+        let left = track.left + TOGGLE_INSET + index as f32 * (SEGMENT + TOGGLE_INSET);
+        let part = rect(left, track.top + TOGGLE_INSET, left + SEGMENT, track.bottom - TOGGLE_INSET);
+        let target = WindowTarget::ViewChoice(view);
+        let (hovered, pressed) = scene.is_hot(target);
+        let chosen = scene.state.view() == view;
+        let plate = match (chosen || pressed, hovered) {
+            (true, _) => Some(palette.surface_pressed),
+            (false, true) => Some(palette.plate_hover),
+            (false, false) => None,
+        };
+        if let Some(plate) = plate {
+            context.fill_shape(&control_plate(scene.style, part, 4.0), Fill::Solid(plate))?;
+        }
+        if chosen && scene.style == BarStyle::Console {
+            draw_corner_ticks(context, palette, part)?;
+        }
+        let glyph: &Glyph = if view == HistoryView::Grid { &APPS } else { &LIST };
+        let ink = if chosen { palette.text_primary } else { palette.text_secondary };
+        context.stroke_glyph(glyph, centred_box(part, TOGGLE_GLYPH), ink, scene.finish())?;
+        drawn.hits.push((part, target));
+    }
+    if scene.shows_focus(WindowTarget::Toggle) {
+        draw_focus_ring(context, palette, scene.style, track, 6.0)?;
+    }
+    drawn.hits.push((track, WindowTarget::Toggle));
+    Ok(())
 }
 
 /// The search box at `field`.
