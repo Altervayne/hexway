@@ -13,7 +13,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 // -- Crate Imports --
 use super::entries::{CaptureNote, CaptureWrite, entry_of_measure, entry_of_recording, entry_of_recovered, entry_of_text};
 use super::file_facts::without_payload;
-use super::writer::{ModuleHistoryWriter, StoreFolders, StoreWatch, Writer, WriterCommand, WriterHands};
+use super::store_watch::StoreWatch;
+use super::writer::{ModuleHistoryWriter, StoreFolders, Writer, WriterCommand, WriterHands};
 use crate::config::module_history::{
     EntryBody, EntryId, FOLD_AT, HistoryEntry, Payload, PayloadKind, Sound, read_history, spool_count, store_path,
 };

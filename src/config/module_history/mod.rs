@@ -9,7 +9,8 @@
 //! applies under the writer lock; thumbnails are
 //! `thumbnails\<id>-<rev>.png`. This module
 //! holds the format (ids, entries, the read, the save under the writer
-//! lock, the caps) and the spool, the fold, removal and orphan adoption.
+//! lock, the caps), the spool, the fold, removal and orphan adoption, and
+//! the rule that tells what became of an entry's file.
 
 // Submodules.
 mod adoption;
@@ -18,8 +19,8 @@ mod caps;
 mod entry;
 mod entry_fields;
 mod entry_id;
+mod file_state;
 mod fold;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing reads the stores back: no view lists them"))]
 mod history_read;
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing removes an entry: no view offers Remove or Clear"))]
 mod purge;
@@ -45,14 +46,14 @@ mod store_tests;
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
-pub use entry::{EntryBody, FileReference, HistoryEntry, Measure, Payload, Recording, Screenshot, Sound, TextRead};
+pub use entry::{EntryBody, FileId, FileReference, HistoryEntry, Measure, Payload, Recording, Screenshot, Sound, TextRead};
 pub use entry_fields::EntryUpdate;
 pub(in crate::config) use entry_fields::writable_instant;
 pub use entry_id::EntryId;
+pub use file_state::{FileSighting, FileState, SeenFile, file_state, wants_id_lookup};
 pub use fold::fold;
-#[cfg(test)]
 pub use history_read::read_history;
-pub use spool::{FOLD_AT, spool_count, write_payload, write_record};
+pub use spool::{FOLD_AT, spool_count, spool_folder, write_payload, write_record};
 pub use spool_record::{SpoolRecord, next_order};
 pub use store_save::StoreNotSaved;
 use crate::config::paths::product_folder;

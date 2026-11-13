@@ -56,7 +56,6 @@ impl ColourBook {
     }
 
     /// The history, with the time of each pick the file holds.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the history window's Colours view reads the times (phase 12)"))]
     pub fn history(&self) -> &PickHistory {
         &self.history
     }

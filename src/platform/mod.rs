@@ -30,6 +30,7 @@ mod deferred_operation;
 mod drop_target;
 mod error;
 mod file_dialog;
+mod file_identity;
 mod file_move;
 mod folder_watch;
 mod foreign;
@@ -132,6 +133,7 @@ pub use com::{ComApartment, OleSession};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
+pub use file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id};
 pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]

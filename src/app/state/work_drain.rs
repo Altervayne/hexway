@@ -31,6 +31,7 @@ impl AppState {
         self.drain_jump_lists();
         self.drain_arranger();
         self.drain_agenda();
+        self.drain_module_history();
         self.deliver_pasted_text();
     }
 

@@ -1,7 +1,8 @@
 //! The modules' history writer: one thread per process that writes what the
 //! UI thread notes, so no disk work for the history ever runs there. An
 //! entry's payload is written first, then the spool record that adds it; a
-//! file an entry points to has its size and write time read here. The spool
+//! file an entry points to has its size, write time and file id read here,
+//! and a file the reader found moved is pointed at its new place. The spool
 //! is folded into `history.ini` once it holds `FOLD_AT` records, and again
 //! as the writer stops. A store the fold may not touch (one a newer build
 //! wrote, one that does not read, one that cannot be set aside) is said
@@ -19,12 +20,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // -- Crate Imports --
 use super::entries::NotePayload;
 use super::file_facts::{file_facts, say_unwritable_save, with_file_facts, without_payload};
+use super::store_watch::{StoreWatch, store_stamp};
 use crate::app::loop_worker::{LoopWorker, serve_batches};
 use crate::app::workers::WorkerSpawnError;
 use crate::config::KeepingRename;
 use crate::config::module_history::{
-    EntryId, EntryUpdate, FOLD_AT, HistoryEntry, HistoryModule, SpoolRecord, StoreNotSaved, fold, next_order,
-    spool_count, store_path, write_payload, write_record,
+    EntryId, EntryUpdate, FOLD_AT, FileReference, HistoryEntry, HistoryModule, SpoolRecord, StoreNotSaved, fold, next_order,
+    spool_count, write_payload, write_record,
 };
 use crate::platform::rename_never_replacing;
 
@@ -73,6 +75,9 @@ pub(in crate::app) enum WriterCommand {
     /// Point the screenshot with that id at the file it was saved to after
     /// all, dropping the image it kept.
     Saved(EntryId, PathBuf),
+    /// Point the entry with that id at the place its file was found moved
+    /// to, written as given: nothing is read again.
+    Moved(EntryId, FileReference),
 }
 
 /// The running writer.
@@ -118,35 +123,6 @@ impl ModuleHistoryWriter {
     }
 }
 
-/// When a store's fold was last refused for what the store holds, by its
-/// size and write time: no fold is tried until they change.
-type StoreStamp = Option<(u64, Option<SystemTime>)>;
-
-/// What the writer remembers of one store.
-#[derive(Default)]
-pub(super) struct StoreWatch {
-    refused_at: Option<StoreStamp>,
-    /// A failed save was said: said again only after a fold went through.
-    failure_said: bool,
-}
-
-impl StoreWatch {
-    /// A store whose fold was refused when it read `stamp`.
-    #[cfg(test)]
-    pub(super) fn refused(stamp: StoreStamp) -> StoreWatch {
-        StoreWatch { refused_at: Some(stamp), failure_said: false }
-    }
-
-    /// Whether a fold may be tried on a store that now reads `stamp`.
-    pub(super) fn may_fold(&mut self, stamp: StoreStamp) -> bool {
-        if self.refused_at.as_ref().is_some_and(|refused| *refused == stamp) {
-            return false;
-        }
-        self.refused_at = None;
-        true
-    }
-}
-
 /// The writer's side of the thread.
 pub(super) struct Writer {
     folders: StoreFolders,
@@ -168,10 +144,16 @@ impl Writer {
                     say_unwritable_save();
                     return None;
                 };
-                let order = next_order(self.millis());
-                self.write(HistoryModule::Hexsnap, &SpoolRecord::update(&update, order))
+                self.update(&update)
             }
+            WriterCommand::Moved(id, file) => self.update(&EntryUpdate::file_moved(&id, &file)?),
         }
+    }
+
+    /// Write `update` to the store that keeps files, Hexsnap's.
+    fn update(&mut self, update: &EntryUpdate) -> Option<HistoryModule> {
+        let order = next_order(self.millis());
+        self.write(HistoryModule::Hexsnap, &SpoolRecord::update(update, order))
     }
 
     fn add(&mut self, entry: HistoryEntry, payload: Option<NotePayload>) -> Option<HistoryModule> {
@@ -250,11 +232,5 @@ impl Writer {
 
 fn module_index(module: HistoryModule) -> usize {
     MODULES.iter().position(|known| *known == module).unwrap_or(0)
-}
-
-/// The size and write time of the store in `folder`, when it is there.
-fn store_stamp(folder: &Path) -> StoreStamp {
-    let metadata = std::fs::metadata(store_path(folder)).ok()?;
-    Some((metadata.len(), metadata.modified().ok()))
 }
 

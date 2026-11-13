@@ -7,17 +7,26 @@
 //! about. The writer starts once the app has started, so its thread is never
 //! made in front of a chip; one that died is started again at the next note.
 //! A note that cannot be made is dropped, and why is said once per run.
+//! Reading the history back is asked of the reader thread (`read`), which
+//! starts at the first ask; its answers come back through the work-results
+//! signal.
 
 // Submodules.
 #[cfg(test)]
 mod birth_tests;
 mod note;
+mod read;
 
 // -- Std Imports --
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
-use crate::app::module_history::{ModuleHistoryWriter, ReplacedCaptures, StoreFolders, WriterCommand, WriterHands};
+use crate::app::module_history::{
+    KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, ReaderHands, ReplacedCaptures, StoreFolders, WriterCommand,
+    WriterHands,
+};
+use crate::config::hexpick_history_path;
 use crate::config::module_history::EntryId;
 
 /// What was said once per run.
@@ -29,6 +38,8 @@ struct Said {
     no_folder: bool,
     not_started: bool,
     stopped: bool,
+    /// The reader could not be started, or stopped.
+    reader_lost: bool,
 }
 
 /// The modules' history as the UI thread holds it.
@@ -37,15 +48,32 @@ pub(super) struct ModuleHistoryApp {
     folders: Option<StoreFolders>,
     hands: WriterHands,
     writer: Option<ModuleHistoryWriter>,
+    /// Hexpick's `history.ini`, which the reader lists the colours of.
+    colour_history: Option<PathBuf>,
+    reader_hands: ReaderHands,
+    reader: Option<ModuleHistoryReader>,
+    /// What the reader's answers said.
+    known: KnownHistory,
     /// Stills a newer capture replaced, waiting for their late answers.
     replaced: ReplacedCaptures,
     said: Said,
 }
 
 impl ModuleHistoryApp {
-    /// The history for the stores in `folders`, its writer not started.
+    /// The history for the stores in `folders`, its writer and reader not
+    /// started.
     pub(super) fn new(folders: Option<StoreFolders>, hands: WriterHands) -> ModuleHistoryApp {
-        ModuleHistoryApp { folders, hands, writer: None, replaced: ReplacedCaptures::default(), said: Said::default() }
+        ModuleHistoryApp {
+            folders,
+            hands,
+            writer: None,
+            colour_history: hexpick_history_path(),
+            reader_hands: ReaderHands::SYSTEM,
+            reader: None,
+            known: KnownHistory::default(),
+            replaced: ReplacedCaptures::default(),
+            said: Said::default(),
+        }
     }
 
     /// Start the writer, unless it runs; whether it does.

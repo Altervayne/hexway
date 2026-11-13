@@ -1,0 +1,79 @@
+//! Reading the modules' history back, asked by the views that list it as
+//! they open and as the window comes forward: the UI thread only sends the
+//! request (the entries on screen, the colour history's size) and takes the
+//! answers when the work-results signal comes. An answer's moved files go
+//! to the writer, once each, so the next fold keeps their new place. A
+//! reader that cannot start or has stopped is said once, and a new one is
+//! started at the next ask.
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::ModuleHistoryApp;
+use crate::app::module_history::{ModuleHistoryReader, ReadRequest, ReadSources, WriterCommand};
+use crate::app::workers::WorkerSpawnError;
+use crate::config::module_history::EntryId;
+use crate::platform::{SystemEvent, WorkerPoster};
+
+impl AppState {
+    /// Ask for the history as the stores hold it now, with the files of
+    /// `shown`, the entries on screen, checked.
+    #[expect(dead_code, reason = "the bar panel and the history window ask as they open and as the window comes forward (phases 8 and 9)")]
+    pub(in crate::app::state) fn read_module_history(&mut self, shown: Vec<EntryId>) {
+        let colour_size = self.settings_app.hexpick.settings().picker.history_size;
+        let poster = self.host.handle().worker_poster();
+        self.module_history.ask(ReadRequest { shown, colour_size }, poster);
+    }
+
+    /// Take the reader's answers.
+    pub(in crate::app::state) fn drain_module_history(&mut self) {
+        let history = &mut self.module_history;
+        let answers = history.reader.as_ref().map(ModuleHistoryReader::answers).unwrap_or_default();
+        for answer in answers {
+            for (id, file) in &answer.moved {
+                history.send(WriterCommand::Moved(id.clone(), file.clone()));
+            }
+            history.known.take(answer);
+        }
+    }
+}
+
+impl ModuleHistoryApp {
+    /// Hand `request` to the reader, started first if it does not run; its
+    /// answers are signalled through `poster`.
+    fn ask(&mut self, request: ReadRequest, poster: WorkerPoster) {
+        if self.reader.is_none() {
+            self.reader = self.start_reader(poster);
+        }
+        if self.reader.as_ref().is_some_and(|reader| !reader.ask(request)) {
+            self.say_reader_lost(None);
+            self.reader = None;
+        }
+    }
+
+    fn start_reader(&mut self, poster: WorkerPoster) -> Option<ModuleHistoryReader> {
+        let sources = ReadSources { stores: self.folders.clone()?, colours: self.colour_history.clone() };
+        let notify = move || {
+            if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
+                eprintln!("hexway: the modules' history could not be reported: {error}");
+            }
+        };
+        match ModuleHistoryReader::spawn(sources, self.reader_hands, notify) {
+            Ok(reader) => Some(reader),
+            Err(error) => {
+                self.say_reader_lost(Some(error));
+                None
+            }
+        }
+    }
+
+    /// Say once that the reader could not start, with why, or stopped.
+    fn say_reader_lost(&mut self, refused: Option<WorkerSpawnError>) {
+        if std::mem::replace(&mut self.said.reader_lost, true) {
+            return;
+        }
+        match refused {
+            Some(error) => eprintln!("hexway: {error}; the modules' history is read again at the next look"),
+            None => eprintln!("hexway: the modules' history reader stopped; a new one starts at the next look"),
+        }
+    }
+}

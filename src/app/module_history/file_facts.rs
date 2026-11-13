@@ -1,5 +1,6 @@
 //! What the writer learns of an entry's file before writing it, on its own
-//! thread: the size and write time the entry keeps, and for a recording a
+//! thread: the size and write time the entry keeps, the file id that
+//! follows it if it is moved (never asked of a share), and for a recording a
 //! crash cut short, its date, which is when the file was last written, not
 //! when it was found, so a night's crash sorts where it happened. A file
 //! whose name is not valid Unicode cannot be written into the history: the
@@ -12,18 +13,31 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 // -- Crate Imports --
-use crate::config::module_history::{EntryBody, FileReference, HistoryEntry, HistoryModule, Payload};
+use crate::config::module_history::{EntryBody, FileId, FileReference, HistoryEntry, HistoryModule, Payload};
+use crate::platform::{DriveKind, FileLook, drive_kind, file_identity};
 
 /// The file at `path` as it is now: its size and write time, both 0 when
-/// it cannot be read.
+/// it cannot be read, and its file id where the drive keeps one.
 pub(super) fn file_facts(path: &Path) -> FileReference {
     let metadata = std::fs::metadata(path).ok();
     FileReference {
         path: path.to_owned(),
         size: metadata.as_ref().map_or(0, std::fs::Metadata::len),
         written: metadata.as_ref().map_or(0, MetadataExt::last_write_time),
-        file_id: None,
+        file_id: file_id(path),
     }
+}
+
+/// The id of the file at `path`, on a drive that is here and not a share;
+/// `None` on a file system with no lasting ids.
+fn file_id(path: &Path) -> Option<FileId> {
+    if matches!(drive_kind(path.to_str()?), DriveKind::Network | DriveKind::Missing) {
+        return None;
+    }
+    let FileLook::Found(identity) = file_identity(path) else {
+        return None;
+    };
+    Some(FileId { volume: identity.volume, id: identity.id? })
 }
 
 /// `entry` with the size and write time of the file it points to, a

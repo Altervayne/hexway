@@ -57,6 +57,15 @@ impl EntryUpdate {
         Some(EntryUpdate { id: id.clone(), keys })
     }
 
+    /// The update that points an entry at `file`, where its file was found
+    /// moved; everything else it keeps. Nothing for a path that is not
+    /// valid Unicode.
+    pub fn file_moved(id: &EntryId, file: &FileReference) -> Option<EntryUpdate> {
+        let mut keys = Vec::new();
+        file_fields(Some(file), &mut |key, value| keys.extend(value.map(|value| (key.to_owned(), value))));
+        (!keys.is_empty()).then(|| EntryUpdate { id: id.clone(), keys })
+    }
+
     /// The store operations that apply it to the entry's section.
     pub fn operations(&self) -> Vec<StoreOperation> {
         let section = self.id.section();
