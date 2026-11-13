@@ -22,6 +22,8 @@ impl AppState {
         if !taken {
             eprintln!("hexway: the snap output worker stopped, so the capture is not copied or saved");
             self.screen_tool.snap_output = None;
+            // Its queued jobs went with it: no history thumbnail waits for them.
+            self.drop_history_masters();
         }
         taken
     }

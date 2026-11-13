@@ -3,7 +3,11 @@
 //! writes or deletes is never held up: its size, its last-write FILETIME,
 //! the serial of its volume and, where the file system keeps one that
 //! survives a rename (NTFS, ReFS), its 128-bit file id. A file id opens the
-//! file again wherever it was moved on that volume. A look tells a file
+//! file again wherever it was moved on that volume. The volume's 32-bit
+//! serial comes from the volume information call, which every local file
+//! system answers for a file or a folder alike (FAT and exFAT included), so
+//! the serial a file was read with and the serial of a folder now in its
+//! place compare like for like. A look tells a file
 //! that is not there from a drive that is not ready (no media, not
 //! connected, locked) and from a refusal that says nothing about the file
 //! (access denied, a sharing violation). Both calls block on a sleeping or
@@ -17,8 +21,8 @@ use std::path::{Path, PathBuf};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{
-    CloseHandle, ERROR_DEV_NOT_EXIST, ERROR_DEVICE_NOT_CONNECTED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_DRIVE,
-    ERROR_INVALID_PARAMETER, ERROR_NO_MEDIA_IN_DRIVE, ERROR_NOT_READY, ERROR_PATH_NOT_FOUND, ERROR_UNRECOGNIZED_VOLUME,
+    CloseHandle, ERROR_DEV_NOT_EXIST, ERROR_DEVICE_NOT_CONNECTED, ERROR_FILE_NOT_FOUND, ERROR_INSUFFICIENT_BUFFER,
+    ERROR_INVALID_DRIVE, ERROR_INVALID_PARAMETER, ERROR_NO_MEDIA_IN_DRIVE, ERROR_NOT_READY, ERROR_PATH_NOT_FOUND, ERROR_UNRECOGNIZED_VOLUME,
     FVE_E_LOCKED_VOLUME, HANDLE, WIN32_ERROR,
 };
 use windows::Win32::Storage::FileSystem::{
@@ -37,6 +41,9 @@ use super::file_move::wide;
 /// The units a final path is first read into; a longer one is read again
 /// at its size.
 const FIRST_PATH_UNITS: usize = 512;
+/// The most reads of a final path: one that keeps growing between reads
+/// (a folder renamed again and again) is given up on.
+const FINAL_PATH_PASSES: usize = 3;
 /// The errors that mean nothing is at a path.
 const ABSENT: [WIN32_ERROR; 2] = [ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND];
 /// The errors that mean no file has an id: `OpenFileById` answers an
@@ -59,11 +66,15 @@ pub struct FileIdentity {
     pub size: u64,
     /// The last-write time as a FILETIME, 100 ns since 1601.
     pub written: u64,
-    /// The serial of the volume it is on.
+    /// The serial of the volume it is on, as its file id names it; the
+    /// 32-bit serial where the file system gives no file id at all.
     pub volume: u64,
     /// Its id on that volume; `None` where the file system keeps no id that
     /// survives a rename (FAT, exFAT).
     pub id: Option<[u8; 16]>,
+    /// The volume's 32-bit serial, as `volume_serial` reads it for any
+    /// folder of the same volume; `None` when Windows did not say.
+    pub serial: Option<u32>,
 }
 
 /// What a look found.
@@ -131,12 +142,21 @@ impl AttributeHandle {
         read.is_ok() && flags & FILE_SUPPORTS_OPEN_BY_FILE_ID != 0
     }
 
+    /// The 32-bit serial of the volume the handle is on.
+    fn volume_serial(&self) -> Result<u32, HRESULT> {
+        let mut serial = 0u32;
+        // SAFETY: only the serial is asked for, into a local; the handle is open.
+        unsafe { GetVolumeInformationByHandleW(self.0, None, Some(&mut serial), None, None, None) }
+            .map_err(|error| error.code())?;
+        Ok(serial)
+    }
+
     /// The full path Windows has for the handle, drive-letter form.
     fn final_path(&self) -> Result<PathBuf, HRESULT> {
         let mut units = vec![0u16; FIRST_PATH_UNITS];
         // Both flags are zero; the normalized name with its drive letter.
         let flags = GETFINALPATHNAMEBYHANDLE_FLAGS(FILE_NAME_NORMALIZED.0 | VOLUME_NAME_DOS.0);
-        loop {
+        for _ in 0..FINAL_PATH_PASSES {
             // SAFETY: the buffer and its length are passed together; the handle is open.
             let length = unsafe { GetFinalPathNameByHandleW(self.0, &mut units, flags) } as usize;
             if length == 0 {
@@ -147,6 +167,7 @@ impl AttributeHandle {
             }
             units = vec![0u16; length];
         }
+        Err(HRESULT::from_win32(ERROR_INSUFFICIENT_BUFFER.0))
     }
 }
 
@@ -163,6 +184,13 @@ impl Drop for AttributeHandle {
 pub fn file_identity(path: &Path) -> FileLook<FileIdentity> {
     let identity = AttributeHandle::open(path).and_then(|handle| identity_of(&handle));
     looked(identity, &ABSENT)
+}
+
+/// The 32-bit serial of the volume the folder (or file) at `path` is on,
+/// the same `FileIdentity::serial` reads. Never call it for a network path.
+pub fn volume_serial(path: &Path) -> FileLook<u32> {
+    let serial = AttributeHandle::open(path).and_then(|handle| handle.volume_serial());
+    looked(serial.map(Some), &ABSENT)
 }
 
 /// The path of the file whose id is `id` on the volume `hint` is on (any
@@ -208,13 +236,17 @@ fn identity_of(handle: &AttributeHandle) -> Result<Option<FileIdentity>, HRESULT
         return Ok(None);
     };
     let basic: FILE_BASIC_INFO = handle.information(FileBasicInfo)?;
-    let file_id: FILE_ID_INFO = handle.information(FileIdInfo)?;
-    let kept = handle.opens_by_id() && file_id.FileId.Identifier != [0; 16];
+    // A file system with no file ids at all may refuse the class: the file
+    // is still described, with its serial from the volume information call.
+    let file_id: Option<FILE_ID_INFO> = handle.information(FileIdInfo).ok();
+    let serial = handle.volume_serial().ok();
+    let id = file_id.map(|file_id| file_id.FileId.Identifier).filter(|id| *id != [0; 16] && handle.opens_by_id());
     Ok(Some(FileIdentity {
         size: u64::try_from(standard.EndOfFile).unwrap_or(0),
         written: u64::try_from(basic.LastWriteTime).unwrap_or(0),
-        volume: file_id.VolumeSerialNumber,
-        id: kept.then_some(file_id.FileId.Identifier),
+        volume: file_id.map_or(u64::from(serial.unwrap_or(0)), |file_id| file_id.VolumeSerialNumber),
+        id,
+        serial,
     }))
 }
 
@@ -258,7 +290,9 @@ fn without_verbatim_prefix(units: &[u16]) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{ABSENT, ABSENT_BY_ID, FileLook, file_identity, find_by_file_id, look_of_error, without_verbatim_prefix};
+    use super::{
+        ABSENT, ABSENT_BY_ID, FileLook, file_identity, find_by_file_id, look_of_error, volume_serial, without_verbatim_prefix,
+    };
     use crate::config::scratch::ScratchDirectory;
     use std::os::windows::fs::MetadataExt;
     use std::path::{Path, PathBuf};
@@ -289,6 +323,16 @@ mod tests {
         assert_eq!(file_identity(&scratch.path), FileLook::Absent, "a folder is no file");
         assert_eq!(file_identity(&scratch.path.join("gone.png")), FileLook::Absent);
         assert_eq!(file_identity(&scratch.path.join("no folder").join("gone.png")), FileLook::Absent);
+    }
+
+    #[test]
+    fn a_file_s_serial_is_the_serial_of_its_folder_and_of_its_volume_root() {
+        let scratch = ScratchDirectory::new("file_identity_serial");
+        let path = scratch.write("capture.png", b"\x89PNG pixels");
+        let serial = found(file_identity(&path)).serial.expect("every local volume has a serial");
+        assert_eq!(found(volume_serial(&scratch.path)), serial);
+        assert_eq!(found(volume_serial(&volume_root(&path))), serial);
+        assert_eq!(volume_serial(&scratch.path.join("no folder")), FileLook::Absent);
     }
 
     #[test]

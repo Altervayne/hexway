@@ -10,8 +10,8 @@
 //! reported once per place, with the facts to write as they were kept, for
 //! the writer to point its entry there, and the next read finds the entry
 //! there. A store that cannot be read keeps showing what it last read and
-//! is tried again at the next request, said once until a read goes
-//! through. No message names a path.
+//! is tried again at a later request (`store_gate`). No message names a
+//! path.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -19,16 +19,15 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
-use super::feed::{FeedItem, merged, within_cap};
+use super::feed::{FeedItem, merged};
 use super::file_probe::probe_file;
-use super::store_watch::{StoreStamp, store_stamp};
+use super::store_gate::{StoreGate, StoreSeen};
 use super::writer::StoreFolders;
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
 use crate::config::ColourBook;
 use crate::config::module_history::{
-    EntryBody, EntryId, FileReference, FileSighting, FileState, HistoryEntry, HistoryModule, file_state, read_history,
-    spool_folder,
+    EntryBody, EntryId, FileReference, FileSighting, FileState, HistoryEntry, HistoryModule, file_state,
 };
 
 const WORKER_NAME: &str = "modules-history-reader";
@@ -77,32 +76,14 @@ pub(in crate::app) struct ReadAnswer {
     pub(in crate::app) moved: Vec<(EntryId, FileReference)>,
 }
 
-/// One store as a stat sees it: its file and its spool folder.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct StoreSeen {
-    store: StoreStamp,
-    spool: Option<SystemTime>,
-}
-
-impl StoreSeen {
-    fn of(folder: &Path) -> StoreSeen {
-        let spool = std::fs::metadata(spool_folder(folder)).and_then(|metadata| metadata.modified()).ok();
-        StoreSeen { store: store_stamp(folder), spool }
-    }
-}
-
-/// What the reader last saw of each store; `None` before its first read.
-#[derive(Default)]
-struct StoresSeen {
-    stores: [Option<StoreSeen>; 2],
-    colour_size: Option<u32>,
-}
-
 /// The reader's side of the thread.
 pub(in crate::app) struct HistoryReader {
     sources: ReadSources,
     hands: ReaderHands,
-    seen: StoresSeen,
+    /// Each store's reads, so only a changed store is read again.
+    gates: [StoreGate; 2],
+    /// The colour history's size at the last read.
+    colour_size: Option<u32>,
     /// Each store's entries as last read, within its cap, newest first.
     entries: [Vec<HistoryEntry>; 2],
     colours: ColourBook,
@@ -110,8 +91,6 @@ pub(in crate::app) struct HistoryReader {
     /// written once; forgotten when Hexsnap's store is read again, which
     /// then holds the move or, if its write failed, has it written again.
     moves_sent: Vec<(EntryId, PathBuf)>,
-    /// A store's read error was said: said again only after a read.
-    unreadable_said: [bool; 2],
 }
 
 impl HistoryReader {
@@ -119,30 +98,25 @@ impl HistoryReader {
         HistoryReader {
             sources,
             hands,
-            seen: StoresSeen::default(),
+            gates: Default::default(),
+            colour_size: None,
             entries: Default::default(),
             colours: ColourBook::default(),
             moves_sent: Vec::new(),
-            unreadable_said: [false; 2],
         }
     }
 
     /// Answer `request`.
     pub(in crate::app) fn serve(&mut self, request: &ReadRequest) -> ReadAnswer {
+        let clock = (self.hands.clock)();
         let now = self.seconds();
         let mut changed = false;
         for (index, module) in MODULES.into_iter().enumerate() {
             let folder = self.folder(module).to_owned();
             let seen = StoreSeen::of(&folder);
-            if self.seen.stores[index] == Some(seen) {
-                continue;
-            }
-            // A store that cannot be read keeps what it showed, and its stamp
-            // stays unrecorded so the next request tries again.
-            let Some(entries) = self.read_entries(index, module, &folder, now) else {
+            let Some(entries) = self.gates[index].read(module, &folder, seen, (clock, now)) else {
                 continue;
             };
-            self.seen.stores[index] = Some(seen);
             self.entries[index] = entries;
             if module == HistoryModule::Hexsnap {
                 self.moves_sent.clear();
@@ -157,23 +131,6 @@ impl HistoryReader {
         ReadAnswer { feed, states, payload_bytes: self.payload_bytes(), moved }
     }
 
-    /// `module`'s entries in `folder`, its spool applied, within its cap;
-    /// `None`, said once until a read goes through, when it cannot be read.
-    fn read_entries(&mut self, index: usize, module: HistoryModule, folder: &Path, now: i64) -> Option<Vec<HistoryEntry>> {
-        match read_history(folder, now) {
-            Ok(read) => {
-                self.unreadable_said[index] = false;
-                Some(within_cap(module, read.entries))
-            }
-            Err(error) => {
-                if !std::mem::replace(&mut self.unreadable_said[index], true) {
-                    eprintln!("hexway: {}'s history could not be read ({error}); it shows what it last read", module.name());
-                }
-                None
-            }
-        }
-    }
-
     fn folder(&self, module: HistoryModule) -> &Path {
         match module {
             HistoryModule::Hexsnap => &self.sources.stores.hexsnap,
@@ -184,7 +141,7 @@ impl HistoryReader {
     /// Read Hexpick's history again if it changed or its size did; whether
     /// it was read.
     fn read_colours(&mut self, size: u32, now: i64) -> bool {
-        if self.seen.colour_size.replace(size) != Some(size) {
+        if self.colour_size.replace(size) != Some(size) {
             self.colours = ColourBook::default();
         }
         self.colours.read_if_changed(self.sources.colours.as_deref(), size, now)

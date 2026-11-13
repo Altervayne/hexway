@@ -2,7 +2,9 @@
 //! UI thread notes, so no disk work for the history ever runs there. An
 //! entry's payload is written first, then the spool record that adds it; a
 //! file an entry points to has its size, write time and file id read here,
-//! and a file the reader found moved is pointed at its new place. The spool
+//! and a file the reader found moved is pointed at its new place. A
+//! recording's facts read from its file land as an update, and a file found
+//! missing has its thumbnails deleted here. The spool
 //! is folded into `history.ini` once it holds `FOLD_AT` records, and again
 //! as the writer stops. A store the fold may not touch (one a newer build
 //! wrote, one that does not read, one that cannot be set aside) is said
@@ -25,8 +27,8 @@ use crate::app::loop_worker::{LoopWorker, serve_batches};
 use crate::app::workers::WorkerSpawnError;
 use crate::config::KeepingRename;
 use crate::config::module_history::{
-    EntryId, EntryUpdate, FOLD_AT, FileReference, HistoryEntry, HistoryModule, SpoolRecord, StoreNotSaved, fold, next_order,
-    spool_count, write_payload, write_record,
+    BurnEvent, EntryId, EntryUpdate, FOLD_AT, FileReference, HistoryEntry, HistoryModule, SpoolRecord, StoreNotSaved,
+    burn_masters, fold, next_order, spool_count, write_payload, write_record,
 };
 use crate::platform::rename_never_replacing;
 
@@ -47,7 +49,8 @@ impl StoreFolders {
         Some(StoreFolders { hexsnap: HistoryModule::Hexsnap.folder()?, hexspan: HistoryModule::Hexspan.folder()? })
     }
 
-    fn of(&self, module: HistoryModule) -> &Path {
+    /// The folder of `module`'s store.
+    pub(in crate::app) fn of(&self, module: HistoryModule) -> &Path {
         match module {
             HistoryModule::Hexsnap => &self.hexsnap,
             HistoryModule::Hexspan => &self.hexspan,
@@ -78,6 +81,12 @@ pub(in crate::app) enum WriterCommand {
     /// Point the entry with that id at the place its file was found moved
     /// to, written as given: nothing is read again.
     Moved(EntryId, FileReference),
+    /// Set what was read of a recording's file (its frame size, its
+    /// length) on its entry.
+    Facts(EntryUpdate),
+    /// Delete what `BurnEvent` burns of the thumbnails of Hexsnap's entry
+    /// with that id: only Hexsnap's entries have files and thumbnails.
+    Burn(EntryId, BurnEvent),
 }
 
 /// The running writer.
@@ -147,6 +156,11 @@ impl Writer {
                 self.update(&update)
             }
             WriterCommand::Moved(id, file) => self.update(&EntryUpdate::file_moved(&id, &file)?),
+            WriterCommand::Facts(update) => self.update(&update),
+            WriterCommand::Burn(id, event) => {
+                burn_masters(self.folders.of(HistoryModule::Hexsnap), &id, &event);
+                None
+            }
         }
     }
 

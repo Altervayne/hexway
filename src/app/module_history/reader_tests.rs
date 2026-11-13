@@ -73,7 +73,7 @@ pub(super) fn new_id() -> EntryId {
 pub(super) fn spool_file_entry(folders: &StoreFolders, path: &Path, file_id: Option<FileId>) -> EntryId {
     let mut entry = entry_of_recovered(new_id(), NOW as i64, path);
     if let EntryBody::Recording(recording) = &mut entry.body {
-        recording.file = Some(FileReference { path: path.to_owned(), size: 10, written: 20, file_id });
+        recording.file = Some(FileReference { path: path.to_owned(), size: 10, written: 20, file_id, volume: None });
     }
     write_record(&folders.hexsnap, &SpoolRecord::add(&entry, next_order(NOW * 1000)), rename_never_replacing).expect("written");
     entry.id
@@ -166,7 +166,8 @@ fn only_the_files_of_the_entries_shown_are_looked_at() {
 
 #[test]
 fn a_share_is_never_touched_and_a_drive_not_connected_says_so() {
-    let share = FileReference { path: PathBuf::from(r"\\server\share\Screenshot.png"), size: 1, written: 1, file_id: Some(ID) };
+    let share =
+        FileReference { path: PathBuf::from(r"\\server\share\Screenshot.png"), size: 1, written: 1, file_id: Some(ID), volume: Some(7) };
     assert_eq!(probe_file(&share), FileSighting::Network);
     let unused = (b'D'..=b'Z').map(|letter| format!("{}:\\", letter as char)).find(|root| drive_kind(root) == DriveKind::Missing);
     let Some(root) = unused else {

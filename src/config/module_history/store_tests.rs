@@ -56,13 +56,14 @@ fn every_kind() -> Vec<HistoryEntry> {
         size: 626_688,
         written: 134_072_551_240_000_000,
         file_id: Some(FileId { volume: 0x1A2B_3C4D, id: [0xAB; 16] }),
+        volume: Some(0x1A2B_3C4D),
     };
     let mut edited = shot(None, Some(file.clone()));
     if let EntryBody::Screenshot(screenshot) = &mut edited {
         (screenshot.edited, screenshot.thumb_rev, screenshot.mode) = (Some(AT + 60), 2, CaptureMode::AllScreens);
     }
     let recording = Recording {
-        file: Some(FileReference { path: PathBuf::from(r"E:\Clips\Recording; #2.mp4"), file_id: None, ..file }),
+        file: Some(FileReference { path: PathBuf::from(r"E:\Clips\Recording; #2.mp4"), file_id: None, volume: Some(0x0E5D_0C4A), ..file }),
         width: Some(1920),
         height: Some(1080),
         duration_ms: Some(42_000),
@@ -99,7 +100,8 @@ fn every_kind_is_written_and_read_back_whole() {
         "[entry.20261109-145204-00001a2c-0002]\r\nkind = screenshot\r\ncreated = 2026-11-09T14:52:05Z\r\nmode = region\r\n\
          width = 1920\r\nheight = 1080\r\npayload_bytes = 1153433\r\n\r\n"
     ), "{text}");
-    assert!(text.contains("file_id = 000000001a2b3c4d-abababababababababababababababab\r\n"), "{text}");
+    assert!(text.contains("file_id = 000000001a2b3c4d-abababababababababababababababab\r\nvolume = 1a2b3c4d\r\n"), "{text}");
+    assert!(text.contains("volume = 0e5d0c4a\r\n"), "a volume with no file id keeps its serial: {text}");
     assert!(text.contains("payload = dropped\r\n") && text.contains("recovered = true\r\n"), "{text}");
     assert!(!text.contains("thumb_rev = 0") && !text.contains("text_kept = false"), "defaults are not written");
 }
@@ -138,6 +140,7 @@ fn a_hand_written_store_reads_into_the_entries_the_history_shows() {
     let EntryBody::Screenshot(first) = &read.entries[0].body else { panic!("a screenshot") };
     let file = first.file.as_ref().expect("a file");
     assert_eq!((file.size, file.file_id, first.edited, first.thumb_rev), (626_688, None, None, 0), "optional keys absent");
+    assert_eq!(file.volume, None, "a store older than the volume serial reads it as unknown");
 
     let measures = scratch.path.join("Hexspan").join("history");
     std::fs::create_dir_all(&measures).unwrap();

@@ -9,25 +9,29 @@
 //! A note that cannot be made is dropped, and why is said once per run.
 //! Reading the history back is asked of the reader thread (`read`), which
 //! starts at the first ask; its answers come back through the work-results
-//! signal.
+//! signal, as do the thumbnails the views ask of their own worker
+//! (`thumbs`).
 
 // Submodules.
 #[cfg(test)]
 mod birth_tests;
 mod note;
 mod read;
+mod thumbs;
 
 // -- Std Imports --
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
+use thumbs::HistoryThumbs;
 use crate::app::module_history::{
     KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, ReaderHands, ReplacedCaptures, StoreFolders, WriterCommand,
     WriterHands,
 };
 use crate::config::hexpick_history_path;
 use crate::config::module_history::EntryId;
+use crate::platform::ImagePixels;
 
 /// What was said once per run.
 #[derive(Default)]
@@ -56,6 +60,11 @@ pub(super) struct ModuleHistoryApp {
     known: KnownHistory,
     /// Stills a newer capture replaced, waiting for their late answers.
     replaced: ReplacedCaptures,
+    /// The thumbnails the views asked for.
+    thumbs: HistoryThumbs,
+    /// Stills whose history thumbnail waits for their save to be asked:
+    /// the still's serial, its pixels (shared, not copied) and its id.
+    masters_waiting: Vec<(u64, ImagePixels, EntryId)>,
     said: Said,
 }
 
@@ -72,6 +81,8 @@ impl ModuleHistoryApp {
             reader: None,
             known: KnownHistory::default(),
             replaced: ReplacedCaptures::default(),
+            thumbs: HistoryThumbs::default(),
+            masters_waiting: Vec::new(),
             said: Said::default(),
         }
     }

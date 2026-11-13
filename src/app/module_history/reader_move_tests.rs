@@ -61,7 +61,7 @@ fn a_move_is_reported_once_per_place_back_and_forth_and_again_after_a_lost_write
     found_at(&place_b, KEPT);
     let first = reader.serve(&request(&[&id]));
     assert_eq!(first.states, [(id.clone(), FileState::Moved(place_b.clone()))]);
-    let expected = FileReference { path: place_b.clone(), size: 10, written: 20, file_id: Some(ID) };
+    let expected = FileReference { path: place_b.clone(), size: 10, written: 20, file_id: Some(ID), volume: None };
     assert_eq!(first.moved, [(id.clone(), expected)], "the kept facts at the new place");
     assert!(moved_paths(&mut reader, &id).is_empty(), "written once, not at every read");
     for place in [&place_c, &place_b, &place_c] {

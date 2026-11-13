@@ -85,8 +85,9 @@ impl KeptCapture {
 
 impl AppState {
     /// Take `image`, cut from the frozen frames, as a still: encode, then
-    /// copy and save as the settings say, and make its thumbnail. `chip` is
-    /// the screen its chip shows on, with its DPI.
+    /// copy and save as the settings say, and make its chip's thumbnail and
+    /// its history thumbnail. `chip` is the screen its chip shows on, with
+    /// its DPI.
     pub(super) fn begin_capture(
         &mut self,
         image: ImagePixels,
@@ -106,6 +107,7 @@ impl AppState {
         let thumbnail = SnapWork::Thumbnail { image: image.clone(), width: width.max(1), height: height.max(1) };
         let encode = SnapWork::Encode(image.clone());
         let history = self.capture_note(fullscreen, (image.width(), image.height()));
+        self.hold_master(serial, &image, history.as_ref());
         let pending = PendingCapture {
             serial,
             image: Some(image),
@@ -122,6 +124,7 @@ impl AppState {
         self.await_capture(pending);
         if !(self.ask_snap_output(SnapRequest { serial, work: encode }) && self.ask_snap_output(SnapRequest { serial, work: thumbnail })) {
             self.screen_tool.snap_pending = None;
+            self.take_history_master(serial);
             self.say_capture_not_taken(screen);
         }
     }
@@ -190,6 +193,7 @@ impl AppState {
                 self.on_recognized(outcome.serial, read);
                 continue;
             }
+            self.master_after_encoding(outcome.serial, &outcome.result);
             let Some(pending) = self.screen_tool.snap_pending.as_mut().filter(|pending| pending.serial == outcome.serial) else {
                 self.note_late_answer(outcome.serial, outcome.result);
                 continue;
@@ -210,7 +214,7 @@ impl AppState {
                     }
                     (pending.outcome.saved, pending.saving) = (Some(saved), false);
                 }
-                SnapResult::State(_) | SnapResult::Recognized(_) => {}
+                SnapResult::State(_) | SnapResult::Recognized(_) | SnapResult::HistoryMaster => {}
             }
         }
         if let Some((serial, copied)) = self.screen_tool.snap_copied.take() {
@@ -222,13 +226,14 @@ impl AppState {
         self.drain_text_copy();
     }
 
-    /// The pending capture's PNG is back: each step that follows, in order.
+    /// The pending capture's PNG is back: each step that follows, in order,
+    /// then its history thumbnail.
     fn follow_encoding(&mut self, png: Arc<[u8]>) {
         let Some(pending) = self.screen_tool.snap_pending.as_mut() else {
             return;
         };
         pending.png = Some(Arc::clone(&png));
-        let save_to = pending.save_to.take();
+        let (save_to, serial) = (pending.save_to.take(), pending.serial);
         for step in after_encoding(save_to.is_some()) {
             match (step, &save_to) {
                 (CaptureStep::Copy, _) => self.copy_capture(png.clone()),
@@ -236,6 +241,7 @@ impl AppState {
                 (CaptureStep::Save, None) => {}
             }
         }
+        self.ask_history_master(serial);
     }
 
     fn save_pending_capture(&mut self, png: Arc<[u8]>, save_to: SaveTo) {

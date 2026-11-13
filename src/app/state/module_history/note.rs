@@ -17,7 +17,8 @@ use crate::app::module_history::{
     entry_of_recovered, entry_of_text,
 };
 use crate::config::RulerMode;
-use crate::config::module_history::{EntryId, HistoryEntry};
+use crate::config::module_history::{EntryId, HistoryEntry, HistoryModule};
+use crate::platform::ImagePixels;
 use crate::ui::RecordEnd;
 
 /// Whether text read from the screen is kept in full beside its entry: off,
@@ -30,6 +31,32 @@ impl AppState {
     /// Note `entry` in the modules' history, with the payload it keeps.
     pub(in crate::app::state) fn note_history(&mut self, entry: HistoryEntry, payload: Option<NotePayload>) {
         self.module_history.send(WriterCommand::Add(entry, payload));
+    }
+
+    /// The folder of `module`'s store; `None` when `%LOCALAPPDATA%` is unset.
+    pub(in crate::app::state) fn history_folder(&self, module: HistoryModule) -> Option<PathBuf> {
+        self.module_history.folders.as_ref().map(|folders| folders.of(module).to_owned())
+    }
+
+    /// Keep still `serial`'s `image` for its history thumbnail, entry
+    /// `id`'s, until it is asked for.
+    pub(in crate::app::state) fn hold_history_master(&mut self, serial: u64, image: ImagePixels, id: EntryId) {
+        self.module_history.masters_waiting.push((serial, image, id));
+    }
+
+    /// Still `serial`'s pixels and entry id kept for its history thumbnail,
+    /// taken.
+    pub(in crate::app::state) fn take_history_master(&mut self, serial: u64) -> Option<(ImagePixels, EntryId)> {
+        let waiting = &mut self.module_history.masters_waiting;
+        let index = waiting.iter().position(|(held, _, _)| *held == serial)?;
+        let (_, image, id) = waiting.remove(index);
+        Some((image, id))
+    }
+
+    /// Let go of every still's pixels kept for its history thumbnail: the
+    /// worker that was to make them is gone.
+    pub(in crate::app::state) fn drop_history_masters(&mut self) {
+        self.module_history.masters_waiting.clear();
     }
 
     /// A new entry id at the present second, with that second.

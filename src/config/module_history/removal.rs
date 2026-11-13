@@ -15,11 +15,12 @@
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
-use super::entry::EntryBody;
+use super::entry::{EntryBody, Payload};
 use super::entry_id::EntryId;
 use super::spool::{DAY, is_older_than, spool_ids};
 use super::store_read::{StoreRead, read_store};
 use super::store_save::{StoreNotSaved, save_held};
+use super::thumbnails::THUMBNAIL_FOLDER_NAME;
 use super::{HistoryModule, payload_folder};
 use crate::config::settings::StoreOperation;
 use crate::config::write_lock::WriteLock;
@@ -27,7 +28,6 @@ use crate::config::write_lock::WriteLock;
 /// How long a tombstone is kept: longer than every grace period.
 pub const TOMBSTONE_KEPT: i64 = 7 * DAY;
 
-const THUMBNAIL_FOLDER_NAME: &str = "thumbnails";
 const ID_LENGTH: usize = 29;
 
 /// Remove the entries `ids` from the store in `folder`, under `lock`, at
@@ -97,7 +97,8 @@ pub(super) fn finish_removals(
 }
 
 /// Delete each payload of the store in `folder` whose entry, as `store`
-/// reads, no longer keeps it. A payload no entry names is left alone.
+/// reads, no longer keeps it, and the thumbnails of every clipboard-only
+/// image the payload cap dropped. A payload no entry names is left alone.
 pub(super) fn delete_released_files(folder: &Path, store: &StoreRead) {
     for (id, rest, path) in files_by_id(&payload_folder(folder)) {
         let Some(entry) = store.entry(&id) else {
@@ -110,6 +111,15 @@ pub(super) fn delete_released_files(folder: &Path, store: &StoreRead) {
             _ => true,
         };
         if !kept {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    // An image no longer kept keeps no thumbnail of it either.
+    for (id, _, path) in files_by_id(&folder.join(THUMBNAIL_FOLDER_NAME)) {
+        let dropped = store.entry(&id).is_some_and(|entry| {
+            matches!(&entry.body, EntryBody::Screenshot(shot) if shot.payload == Some(Payload::Dropped) && shot.file.is_none())
+        });
+        if dropped {
             let _ = std::fs::remove_file(path);
         }
     }

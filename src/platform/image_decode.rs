@@ -4,7 +4,8 @@
 //! art from the bytes in memory, centred and cropped to its box, never
 //! written anywhere: only a PNG, JPEG, BMP or GIF by its first bytes, so no
 //! other codec Windows has ever reads a player's bytes. The same caps apply
-//! to both.
+//! to both. A capture PNG (a screenshot as it is now on disk) is far larger
+//! than a stored picture, so its caller names its own cap on the file.
 
 // -- Std Imports --
 use std::path::Path;
@@ -25,6 +26,22 @@ use super::picture_rules::{MAXIMUM_SIDE, PictureFit, PictureRefusal, contain_siz
 
 /// The largest picture Hexway decodes for display.
 const MAXIMUM_STORED_BYTES: u64 = 8 * 1024 * 1024;
+/// The largest side a capture PNG may declare: a capture of every screen
+/// side by side passes a stored picture's side.
+const MAXIMUM_CAPTURE_SIDE: u32 = 32_768;
+/// The most pixels a capture PNG may declare: a long side alone does not
+/// bound what a decode holds.
+const MAXIMUM_CAPTURE_PIXELS: u64 = 128 * 1000 * 1000;
+
+/// What a PNG file may be before it is decoded.
+#[derive(Clone, Copy, Debug)]
+struct DecodeCaps {
+    bytes: u64,
+    side: u32,
+    pixels: u64,
+}
+
+const STORED_CAPS: DecodeCaps = DecodeCaps { bytes: MAXIMUM_STORED_BYTES, side: MAXIMUM_SIDE, pixels: u64::MAX };
 
 // ##########
 // # Decode #
@@ -32,15 +49,30 @@ const MAXIMUM_STORED_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Hexway's stored PNG at `path`, decoded for a `box_width` by `box_height`
 /// pixel box as `fit` says: premultiplied BGRA at exactly the size it draws.
-pub fn decode_picture(
-    path: &Path,
-    (box_width, box_height): (u32, u32),
-    fit: PictureFit,
-) -> Result<ImagePixels, PictureRefusal> {
-    let file_bytes = std::fs::metadata(path)
-        .map_err(|_| PictureRefusal::Unreadable)?
-        .len();
-    if file_bytes > MAXIMUM_STORED_BYTES {
+pub fn decode_picture(path: &Path, box_size: (u32, u32), fit: PictureFit) -> Result<ImagePixels, PictureRefusal> {
+    decode_png_file(path, box_size, fit, STORED_CAPS)
+}
+
+/// A capture PNG at `path` (a screenshot as saved, or one the history kept),
+/// decoded whole inside a `box_width` by `box_height` pixel box: a file
+/// past `maximum_bytes`, or declaring more than `MAXIMUM_CAPTURE_PIXELS`,
+/// is refused before a pixel of it is decoded.
+pub fn decode_capture_png(path: &Path, box_size: (u32, u32), maximum_bytes: u64) -> Result<ImagePixels, PictureRefusal> {
+    let caps = DecodeCaps { bytes: maximum_bytes, side: MAXIMUM_CAPTURE_SIDE, pixels: MAXIMUM_CAPTURE_PIXELS };
+    decode_png_file(path, box_size, PictureFit::Contain, caps)
+}
+
+/// Whether a frame of `width` by `height` passes `caps`' side and pixel
+/// count.
+fn check_frame_size((width, height): (u32, u32), caps: DecodeCaps) -> Result<(), PictureRefusal> {
+    let too_many = width > caps.side || height > caps.side || u64::from(width) * u64::from(height) > caps.pixels;
+    if too_many { Err(PictureRefusal::TooManyPixels) } else { Ok(()) }
+}
+
+/// The PNG at `path` decoded for a box as `fit` says, refused past `caps`.
+fn decode_png_file(path: &Path, box_size: (u32, u32), fit: PictureFit, caps: DecodeCaps) -> Result<ImagePixels, PictureRefusal> {
+    let file_bytes = std::fs::metadata(path).map_err(|_| PictureRefusal::Unreadable)?.len();
+    if file_bytes > caps.bytes {
         return Err(PictureRefusal::TooLarge);
     }
     let factory = imaging_factory()?;
@@ -51,7 +83,8 @@ pub fn decode_picture(
         return Err(PictureRefusal::Unreadable);
     }
     let (frame, width, height) = chosen_frame(&decoder)?;
-    pixels_for_box(&factory, &frame, (width, height), (box_width, box_height), fit)
+    check_frame_size((width, height), caps)?;
+    pixels_for_box(&factory, &frame, (width, height), box_size, fit)
 }
 
 /// The bytes a player gave for its art (PNG, JPEG, BMP, or a GIF's first
@@ -73,6 +106,9 @@ pub fn decode_art(bytes: &[u8], box_size: (u32, u32)) -> Result<ImagePixels, Pic
     }
     .map_err(unreadable)?;
     let (frame, width, height) = chosen_frame(&decoder)?;
+    if width > MAXIMUM_SIDE || height > MAXIMUM_SIDE {
+        return Err(PictureRefusal::TooManyPixels);
+    }
     let cover = PictureFit::Cover {
         focus: (0.5, 0.5),
         zoom: 1.0,
@@ -95,9 +131,6 @@ fn pixels_for_box(
     (box_width, box_height): (u32, u32),
     fit: PictureFit,
 ) -> Result<ImagePixels, PictureRefusal> {
-    if width > MAXIMUM_SIDE || height > MAXIMUM_SIDE {
-        return Err(PictureRefusal::TooManyPixels);
-    }
     let box_size = (box_width.max(1), box_height.max(1));
     // SAFETY: WIC objects of one factory on this thread; the pixel buffer is
     // sized for the stride and height it is copied with.
@@ -160,7 +193,37 @@ fn pixels_for_box(
 
 #[cfg(test)]
 mod tests {
-    use super::is_art_format;
+    use super::{
+        DecodeCaps, MAXIMUM_CAPTURE_PIXELS, MAXIMUM_CAPTURE_SIDE, STORED_CAPS, check_frame_size, decode_capture_png,
+        is_art_format,
+    };
+    use crate::config::scratch::ScratchDirectory;
+    use crate::platform::{ComApartment, ImagePixels, PictureRefusal, encode_image};
+
+    #[test]
+    fn a_capture_is_refused_past_its_side_or_its_pixel_count_and_a_stored_picture_by_its_side_alone() {
+        let capture = DecodeCaps { bytes: 0, side: MAXIMUM_CAPTURE_SIDE, pixels: MAXIMUM_CAPTURE_PIXELS };
+        assert_eq!(check_frame_size((15_360, 8_640), capture), Err(PictureRefusal::TooManyPixels), "132.7 megapixels");
+        assert_eq!(check_frame_size((16_000, 8_000), capture), Ok(()), "128 megapixels exactly");
+        assert_eq!(check_frame_size((16_000, 8_001), capture), Err(PictureRefusal::TooManyPixels));
+        assert_eq!(check_frame_size((32_769, 1), capture), Err(PictureRefusal::TooManyPixels), "past the side");
+        assert_eq!(check_frame_size((32_768, 3_000), capture), Ok(()));
+        assert_eq!(check_frame_size((8_192, 8_192), STORED_CAPS), Ok(()), "a stored picture: its side alone");
+        assert_eq!(check_frame_size((8_193, 1), STORED_CAPS), Err(PictureRefusal::TooManyPixels));
+    }
+
+    #[test]
+    fn a_capture_png_is_decoded_whole_inside_its_box_and_refused_past_its_cap() {
+        let _apartment = ComApartment::enter_multithreaded();
+        let scratch = ScratchDirectory::new("image_decode_capture");
+        let image = ImagePixels::new(40, 20, [30, 60, 90, 255].repeat(800)).expect("pixels");
+        let png = encode_image(&image).expect("encoded");
+        let path = scratch.write("Screenshot.png", &png);
+        let decoded = decode_capture_png(&path, (10, 10), 64 * 1024 * 1024).expect("decoded");
+        assert_eq!((decoded.width(), decoded.height()), (10, 5), "contained, its shape kept");
+        assert_eq!(decode_capture_png(&path, (10, 10), png.len() as u64 - 1), Err(PictureRefusal::TooLarge));
+        assert_eq!(decode_capture_png(&scratch.path.join("gone.png"), (10, 10), 1024), Err(PictureRefusal::Unreadable));
+    }
 
     #[test]
     fn art_is_read_only_as_a_png_a_jpeg_a_bmp_or_a_gif() {

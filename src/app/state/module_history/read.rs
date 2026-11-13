@@ -2,7 +2,9 @@
 //! they open and as the window comes forward: the UI thread only sends the
 //! request (the entries on screen, the colour history's size) and takes the
 //! answers when the work-results signal comes. An answer's moved files go
-//! to the writer, once each, so the next fold keeps their new place. A
+//! to the writer, once each, so the next fold keeps their new place, and a
+//! file newly found missing or changed has the writer delete its
+//! thumbnails. A
 //! reader that cannot start or has stopped is said once, and a new one is
 //! started at the next ask.
 
@@ -11,7 +13,7 @@ use super::super::AppState;
 use super::ModuleHistoryApp;
 use crate::app::module_history::{ModuleHistoryReader, ReadRequest, ReadSources, WriterCommand};
 use crate::app::workers::WorkerSpawnError;
-use crate::config::module_history::EntryId;
+use crate::config::module_history::{BurnEvent, EntryId};
 use crate::platform::{SystemEvent, WorkerPoster};
 
 impl AppState {
@@ -24,7 +26,7 @@ impl AppState {
         self.module_history.ask(ReadRequest { shown, colour_size }, poster);
     }
 
-    /// Take the reader's answers.
+    /// Take the reader's answers, then the thumbnail worker's.
     pub(in crate::app::state) fn drain_module_history(&mut self) {
         let history = &mut self.module_history;
         let answers = history.reader.as_ref().map(ModuleHistoryReader::answers).unwrap_or_default();
@@ -32,8 +34,12 @@ impl AppState {
             for (id, file) in &answer.moved {
                 history.send(WriterCommand::Moved(id.clone(), file.clone()));
             }
-            history.known.take(answer);
+            for (id, state) in history.known.take(answer) {
+                let rev = history.known.thumb_rev(&id);
+                history.send(WriterCommand::Burn(id, BurnEvent::Checked { state, rev }));
+            }
         }
+        self.drain_history_thumbs();
     }
 }
 

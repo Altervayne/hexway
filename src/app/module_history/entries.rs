@@ -48,6 +48,11 @@ impl CaptureNote {
         CaptureNote { id, created, mode, size, noted: false }
     }
 
+    /// The id its entry is written under.
+    pub(in crate::app) fn id(&self) -> &EntryId {
+        &self.id
+    }
+
     /// What the writer is asked once the capture's clipboard and save have
     /// answered: its entry the first time, pointing at `saved` or keeping
     /// `png` (the same bytes, not a copy); after that, only a save that put
@@ -127,7 +132,7 @@ pub(in crate::app) fn entry_of_measure(id: EntryId, created: i64, mode: RulerMod
 
 /// A file named by its path; the writer fills in its size and write time.
 fn file_named(path: &Path) -> FileReference {
-    FileReference { path: path.to_owned(), size: 0, written: 0, file_id: None }
+    FileReference { path: path.to_owned(), size: 0, written: 0, file_id: None, volume: None }
 }
 
 /// The sources a recording's file holds, as its entry names them.

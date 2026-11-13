@@ -3,7 +3,10 @@
 //! written once its clipboard and save have answered, whether or not a chip
 //! can show; and when a newer capture replaces it first, it waits for its
 //! late answer in the history's book of replaced stills, so a still saved to
-//! disk is never left out, nor left pointing nowhere.
+//! disk is never left out, nor left pointing nowhere. Its history thumbnail
+//! is made from the pixels already held for its chip, asked of the output
+//! worker once its save is asked (at once when nothing is saved), so the
+//! save never queues behind it.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -12,10 +15,12 @@ use std::path::PathBuf;
 use super::super::AppState;
 use super::active_tool::ActiveTool;
 use super::snap_capture::PendingCapture;
-use super::snap_output::SnapResult;
+use super::snap_output::{SnapRequest, SnapResult, SnapWork};
 use super::snap_start::capture_mode;
 use crate::app::module_history::{CaptureNote, LateAnswer};
 use crate::config::CaptureMode;
+use crate::config::module_history::HistoryModule;
+use crate::platform::ImagePixels;
 
 impl AppState {
     /// The history note of a still `size` pixels taken now: in the mode of
@@ -56,8 +61,39 @@ impl AppState {
         let answer = match result {
             SnapResult::Encoded(png) => LateAnswer::Encoded(png),
             SnapResult::Saved(saved) => LateAnswer::Saved(saved.ok()),
-            SnapResult::Thumbnail(_) | SnapResult::State(_) | SnapResult::Recognized(_) => return,
+            SnapResult::Thumbnail(_) | SnapResult::State(_) | SnapResult::Recognized(_) | SnapResult::HistoryMaster => return,
         };
         self.note_late_capture(serial, answer);
+    }
+
+    /// Keep still `serial`'s `image` (its pixels shared, not copied) for its
+    /// history thumbnail, when it has an entry to name it by.
+    pub(super) fn hold_master(&mut self, serial: u64, image: &ImagePixels, note: Option<&CaptureNote>) {
+        if let Some(note) = note {
+            self.hold_history_master(serial, image.clone(), note.id().clone());
+        }
+    }
+
+    /// Ask the output worker for still `serial`'s history thumbnail, behind
+    /// its save when one was asked, so the save never waits for it.
+    pub(super) fn ask_history_master(&mut self, serial: u64) {
+        let Some((image, id)) = self.take_history_master(serial) else {
+            return;
+        };
+        if let Some(folder) = self.history_folder(HistoryModule::Hexsnap) {
+            self.ask_snap_output(SnapRequest { serial, work: SnapWork::HistoryMaster { image, id, rev: 0, folder } });
+        }
+    }
+
+    /// Still `serial`'s encoding answered `result`: one that failed keeps
+    /// no thumbnail; a still a newer capture replaced has its thumbnail
+    /// asked now, the awaited one once its save is asked.
+    pub(super) fn master_after_encoding(&mut self, serial: u64, result: &SnapResult) {
+        let awaited = self.screen_tool.snap_pending.as_ref().is_some_and(|pending| pending.serial == serial);
+        match result {
+            SnapResult::Encoded(None) => drop(self.take_history_master(serial)),
+            SnapResult::Encoded(Some(_)) if !awaited => self.ask_history_master(serial),
+            _ => {}
+        }
     }
 }

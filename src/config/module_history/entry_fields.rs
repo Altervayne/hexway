@@ -66,6 +66,17 @@ impl EntryUpdate {
         (!keys.is_empty()).then(|| EntryUpdate { id: id.clone(), keys })
     }
 
+    /// The update that gives a recording the frame size and length read from
+    /// its file, each when given; nothing when neither is.
+    pub fn recording_facts(id: &EntryId, size: Option<(u32, u32)>, duration_ms: Option<u64>) -> Option<EntryUpdate> {
+        let mut keys = Vec::new();
+        if let Some((width, height)) = size {
+            keys.extend([("width".to_owned(), width.to_string()), ("height".to_owned(), height.to_string())]);
+        }
+        keys.extend(duration_ms.map(|duration| ("duration_ms".to_owned(), duration.to_string())));
+        (!keys.is_empty()).then(|| EntryUpdate { id: id.clone(), keys })
+    }
+
     /// The store operations that apply it to the entry's section.
     pub fn operations(&self) -> Vec<StoreOperation> {
         let section = self.id.section();
@@ -230,17 +241,21 @@ fn file_fields(file: Option<&FileReference>, put: &mut impl FnMut(&'static str, 
         let id: String = file_id.id.iter().map(|byte| format!("{byte:02x}")).collect();
         format!("{:016x}-{id}", file_id.volume)
     }));
+    put("volume", file.volume.map(|serial| format!("{serial:08x}")));
 }
 
 /// The file reference `lookup` holds: the path, size and write time all
-/// read, the file id when it reads.
+/// read, the file id and the volume serial when they read.
 fn file_reference<'a>(lookup: &impl Fn(&str) -> Option<&'a str>) -> Option<FileReference> {
     let number = |key: &str| lookup(key).and_then(|value| value.parse::<u64>().ok());
+    let hex = |text: &str| text.len() == 8 && text.bytes().all(|byte| byte.is_ascii_hexdigit());
+    let serial = |text: &str| hex(text).then(|| u32::from_str_radix(text, 16).ok()).flatten();
     Some(FileReference {
         path: PathBuf::from(lookup("file").filter(|path| !path.is_empty())?),
         size: number("size")?,
         written: number("written")?,
         file_id: lookup("file_id").and_then(parse_file_id),
+        volume: lookup("volume").and_then(serial),
     })
 }
 

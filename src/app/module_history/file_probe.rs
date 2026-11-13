@@ -1,7 +1,11 @@
 //! Looking at an entry's file, on the reader's thread: the drive first,
 //! from its letter alone, so a share is never touched and a letter no
-//! drive answers to is never waited on; then one attribute query at the
-//! path, and only when that is not the capture, a lookup by the file id on
+//! drive answers to is never waited on; then, for an entry that kept its
+//! volume's serial, the serial of the volume at the nearest folder of the
+//! path still there, so another card in the same reader reads as the
+//! entry's drive not connected before its files are looked at; then one
+//! attribute query at the path, and only when that is not the capture, a
+//! lookup by the file id on
 //! the volume of the nearest folder of the path still there, so a file
 //! behind a junction or a mounted folder is looked up on its own volume. A
 //! drive without its media or locked reads as not connected; a refusal
@@ -11,8 +15,8 @@
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
-use crate::config::module_history::{FileId, FileReference, FileSighting, SeenFile, wants_id_lookup};
-use crate::platform::{DriveKind, FileIdentity, FileLook, drive_kind, file_identity, find_by_file_id};
+use crate::config::module_history::{FileId, FileReference, FileSighting, SeenFile, is_other_volume, wants_id_lookup};
+use crate::platform::{DriveKind, FileIdentity, FileLook, drive_kind, file_identity, find_by_file_id, volume_serial};
 
 /// What is there of `file` now.
 pub(super) fn probe_file(file: &FileReference) -> FileSighting {
@@ -23,6 +27,12 @@ pub(super) fn probe_file(file: &FileReference) -> FileSighting {
         DriveKind::Network => return FileSighting::Network,
         DriveKind::Missing => return FileSighting::DriveAbsent,
         DriveKind::Fixed | DriveKind::Other => {}
+    }
+    if file.volume.is_some() {
+        let hint = volume_hint(&file.path, Path::is_dir).map_or(FileLook::Absent, |hint| volume_serial(&hint));
+        if let Some(sighting) = volume_sighting(file, hint) {
+            return sighting;
+        }
     }
     let at_path = seen_look(file_identity(&file.path));
     let wanted = match &at_path {
@@ -35,6 +45,16 @@ pub(super) fn probe_file(file: &FileReference) -> FileSighting {
         _ => None,
     };
     sighting_of(at_path, by_id)
+}
+
+/// What the serial `look` read at `file`'s place decides on its own: another
+/// volume, or a drive not ready; `None` to go on and look at the path.
+pub(super) fn volume_sighting(file: &FileReference, look: FileLook<u32>) -> Option<FileSighting> {
+    match look {
+        FileLook::Found(serial) => is_other_volume(file, serial).then_some(FileSighting::OtherVolume),
+        FileLook::NotReady => Some(FileSighting::DriveAbsent),
+        FileLook::Absent | FileLook::Refused(_) => None,
+    }
 }
 
 /// The sighting a look at the path and, when one was made, a lookup by id
@@ -100,12 +120,38 @@ fn seen_look(look: FileLook<FileIdentity>) -> FileLook<SeenFile> {
 
 #[cfg(test)]
 mod tests {
-    use super::{sighting_of, volume_hint};
-    use crate::config::module_history::{FileSighting, SeenFile};
-    use crate::platform::FileLook;
+    use super::{probe_file, sighting_of, volume_hint, volume_sighting};
+    use crate::config::module_history::{FileReference, FileSighting, FileState, SeenFile, file_state};
+    use crate::config::scratch::ScratchDirectory;
+    use crate::platform::{FileLook, volume_serial};
     use std::path::{Path, PathBuf};
 
     const SEEN: SeenFile = SeenFile { size: 3, written: 4, file_id: None };
+
+    #[test]
+    fn another_volume_at_the_entry_s_place_is_its_drive_not_connected_and_its_own_reads_on() {
+        let card = FileReference { path: PathBuf::from(r"E:\DCIM\a.png"), size: 3, written: 4, file_id: None, volume: Some(0xA1) };
+        assert_eq!(volume_sighting(&card, FileLook::Found(0xB2)), Some(FileSighting::OtherVolume), "another card");
+        assert_eq!(volume_sighting(&card, FileLook::Found(0xA1)), None, "the same card back: its path is looked at");
+        assert_eq!(volume_sighting(&card, FileLook::NotReady), Some(FileSighting::DriveAbsent), "no card at all");
+        assert_eq!(volume_sighting(&card, FileLook::Refused(5)), None);
+        let older = FileReference { volume: None, ..card };
+        assert_eq!(volume_sighting(&older, FileLook::Found(0xB2)), None, "no serial kept: as before");
+    }
+
+    #[test]
+    fn a_file_on_its_own_volume_is_present_and_one_kept_with_another_serial_is_not_connected() {
+        let scratch = ScratchDirectory::new("module_history_probe_volume");
+        let path = scratch.write("Screenshot.png", b"\x89PNG pixels");
+        let FileLook::Found(serial) = volume_serial(&scratch.path) else { panic!("a local volume") };
+        let metadata = std::fs::metadata(&path).expect("there");
+        let written = std::os::windows::fs::MetadataExt::last_write_time(&metadata);
+        let kept = FileReference { path, size: metadata.len(), written, file_id: None, volume: Some(serial) };
+        assert_eq!(file_state(&kept, &probe_file(&kept)), FileState::Present);
+        let elsewhere = FileReference { volume: Some(serial.wrapping_add(1)), ..kept };
+        assert_eq!(probe_file(&elsewhere), FileSighting::OtherVolume);
+        assert_eq!(file_state(&elsewhere, &probe_file(&elsewhere)), FileState::DriveAbsent);
+    }
 
     #[test]
     fn a_drive_not_ready_is_absent_and_a_refusal_decides_nothing_whichever_look_met_it() {

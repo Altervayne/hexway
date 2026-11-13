@@ -1,6 +1,7 @@
 //! One history entry as it reads: its id, when it was made, and what it
 //! holds per kind. A screenshot or recording points to its file (path,
-//! size, last-write FILETIME and, on NTFS, the file id); a clipboard-only
+//! size, last-write FILETIME, its volume's serial and, on NTFS, the file
+//! id); a clipboard-only
 //! screenshot keeps its image as a payload until the payload cap drops it.
 //! Text read from the screen keeps its counts, and its full text only when
 //! the person turned that on. A measure keeps what was copied, on one line.
@@ -99,6 +100,10 @@ pub struct FileReference {
     /// The last-write time as a FILETIME, 100 ns since 1601.
     pub written: u64,
     pub file_id: Option<FileId>,
+    /// The serial of the volume it was on, on any file system: a card that
+    /// keeps no file id is still told from another in the same drive.
+    /// `None` when it was not read, as in an entry older than the field.
+    pub volume: Option<u32>,
 }
 
 /// An NTFS file id: the volume serial and the 128-bit id on it.

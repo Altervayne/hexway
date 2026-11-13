@@ -29,6 +29,7 @@ mod spool;
 mod spool_record;
 mod store_read;
 mod store_save;
+mod thumbnails;
 #[cfg(test)]
 mod fold_crash_tests;
 #[cfg(test)]
@@ -50,12 +51,13 @@ pub use entry::{EntryBody, FileId, FileReference, HistoryEntry, Measure, Payload
 pub use entry_fields::EntryUpdate;
 pub(in crate::config) use entry_fields::writable_instant;
 pub use entry_id::EntryId;
-pub use file_state::{FileSighting, FileState, SeenFile, file_state, wants_id_lookup};
+pub use file_state::{FileSighting, FileState, SeenFile, file_state, is_other_volume, wants_id_lookup};
 pub use fold::fold;
 pub use history_read::read_history;
 pub use spool::{FOLD_AT, spool_count, spool_folder, write_payload, write_record};
 pub use spool_record::{SpoolRecord, next_order};
 pub use store_save::StoreNotSaved;
+pub use thumbnails::{BurnEvent, MASTER_BOX, burn_masters, fit_within, master_path, master_size, write_master};
 use crate::config::paths::product_folder;
 use crate::config::{HEXSNAP_FILE, HEXSPAN_FILE};
 

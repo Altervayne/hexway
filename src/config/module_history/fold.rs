@@ -4,7 +4,8 @@
 //! holding it means this fold is skipped, and nothing is lost.
 //!
 //! The steps, and why a crash between any two is safe:
-//! 1. Temporary files a day old are swept; they were never records.
+//! 1. Temporary files a day old are swept (records, payloads, thumbnails);
+//!    they were never whole.
 //! 2. A store a newer build wrote stops the fold: its records wait for it.
 //! 3. A record file that does not read is renamed `.bad`, kept, unread.
 //! 4. One save applies the records by the rules of `apply`, lists each
@@ -50,6 +51,7 @@ use super::removal::{delete_released_files, delete_unnamed, delete_unnamed_thumb
 use super::spool::{DAY, IN_FLIGHT_GRACE, record_path, scan_spool, set_aside_record, spool_folder, sweep_temporaries};
 use super::store_read::{StoreCondition, StoreRead, read_store};
 use super::store_save::{StoreNotSaved, save_held, take_lock};
+use super::thumbnails::thumbnail_folder;
 use crate::config::settings::StoreOperation;
 use crate::config::write_lock::WriteLock;
 
@@ -82,7 +84,7 @@ pub(super) fn fold_held(
     folder: &Path,
     now: i64,
 ) -> Result<FoldOutcome, StoreNotSaved> {
-    sweep_temporaries(&[spool_folder(folder), payload_folder(folder)], now);
+    sweep_temporaries(&[spool_folder(folder), payload_folder(folder), thumbnail_folder(folder)], now);
     let before = read_store(folder).map_err(StoreNotSaved::Unreadable)?;
     if before.is_newer() {
         return Err(StoreNotSaved::Newer(before.schema));

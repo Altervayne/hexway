@@ -133,7 +133,7 @@ pub use com::{ComApartment, OleSession};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
-pub use file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id};
+pub use file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id, volume_serial};
 pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]
@@ -155,7 +155,7 @@ pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};
 pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed_win_chords};
 pub use image_codec::import_picture;
-pub use image_decode::{decode_art, decode_picture};
+pub use image_decode::{decode_art, decode_capture_png, decode_picture};
 pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,
@@ -211,9 +211,9 @@ pub use install::write_shortcut;
 pub use installer_window::{InstallerWindow, bring_installer_forward, create_installer_window};
 pub use quit_for_setup::{running_hexways, wait_for_exit};
 pub use recording::{
-    CapturedSound, ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop,
-    ScreenRecorder, SoundCapture, SoundDevice, SoundFailure, lower_thread_priority, microphone_present, performance_time,
-    probe_video_encoders, screen_present,
+    CapturedSound, ClockWake, EncoderProbe, FirstFrame, FrameClock, FrameNews, RecordingFailure, RecordingSetup,
+    RecordingStop, ScreenRecorder, SoundCapture, SoundDevice, SoundFailure, first_frame, lower_thread_priority,
+    microphone_present, performance_time, probe_video_encoders, screen_present,
 };
 #[cfg(test)]
 pub use recording::RecordingStep;

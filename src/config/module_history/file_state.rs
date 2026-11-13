@@ -12,7 +12,10 @@
 //! file found in a volume's system folders (the Recycle Bin, `$Extend`,
 //! System Volume Information) is a deleted one, not a moved one. A file
 //! system with no lasting ids (FAT, exFAT) has nothing to follow, so a
-//! capture moved there reads as missing.
+//! capture moved there reads as missing. Another volume answering where the
+//! entry's volume was (another card in the same reader) is the entry's
+//! drive not connected, before anything at the path counts: that card's
+//! files say nothing of the capture.
 
 // -- Std Imports --
 use std::path::{Component, Path, PathBuf};
@@ -20,9 +23,14 @@ use std::path::{Component, Path, PathBuf};
 // -- Crate Imports --
 use super::entry::{FileId, FileReference};
 
-/// The folder at a volume's root that Windows keeps for itself without a
-/// leading `$`.
-const SYSTEM_VOLUME_INFORMATION: &str = "System Volume Information";
+/// The folders Windows keeps for itself at a volume's root, in any case:
+/// the Recycle Bin under each name Windows gave it, NTFS's metadata folder,
+/// and the restore points.
+const SYSTEM_ROOT_FOLDERS: [&str; 5] = ["$Recycle.Bin", "RECYCLER", "RECYCLED", "$Extend", "System Volume Information"];
+/// The system folders found anywhere in a path: a volume mounted in a
+/// folder has its own Recycle Bin, metadata folder and restore points below
+/// that folder.
+const SYSTEM_FOLDERS_ANYWHERE: [&str; 3] = ["$Recycle.Bin", "$Extend", "System Volume Information"];
 
 /// What became of an entry's file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,7 +42,8 @@ pub enum FileState {
     /// `now_at` names where, when that is not the entry's path.
     Changed { now_at: Option<PathBuf> },
     Missing,
-    /// Its drive is not ready: not connected, no media, or locked.
+    /// Its drive is not ready (not connected, no media, or locked), or
+    /// another volume is in its place.
     DriveAbsent,
     /// On a network share, or Windows refused to look: never decided.
     NotChecked,
@@ -56,6 +65,8 @@ pub enum FileSighting {
     Network,
     /// The drive is not ready, or its letter answers to no drive now.
     DriveAbsent,
+    /// A volume whose serial is not the entry's answers at its place.
+    OtherVolume,
     /// Windows refused to say (access denied, a sharing violation).
     Refused,
     /// The file at the entry's path, and the file its id names with that
@@ -86,11 +97,18 @@ pub fn wants_id_lookup(file: &FileReference, at_path: Option<&SeenFile>) -> bool
     file.file_id.is_some() && !at_path.is_some_and(|seen| seen.is_capture_of(file))
 }
 
+/// Whether the volume whose serial is `serial_now`, found where `file` was,
+/// is not the one `file` was on. An entry that kept no serial knows no
+/// other volume.
+pub fn is_other_volume(file: &FileReference, serial_now: u32) -> bool {
+    file.volume.is_some_and(|kept| kept != serial_now)
+}
+
 /// The state of `file` from what a probe saw of it.
 pub fn file_state(file: &FileReference, sighting: &FileSighting) -> FileState {
     let (at_path, by_id) = match sighting {
         FileSighting::Network | FileSighting::Refused => return FileState::NotChecked,
-        FileSighting::DriveAbsent => return FileState::DriveAbsent,
+        FileSighting::DriveAbsent | FileSighting::OtherVolume => return FileState::DriveAbsent,
         FileSighting::Seen { at_path, by_id } => (at_path.as_ref(), by_id.as_ref()),
     };
     if at_path.is_some_and(|seen| seen.is_capture_of(file)) {
@@ -105,15 +123,23 @@ pub fn file_state(file: &FileReference, sighting: &FileSighting) -> FileState {
     }
 }
 
-/// Whether `path` is in a folder Windows keeps for itself at its volume's
-/// root: one whose name starts with `$`, or System Volume Information.
+/// Whether `path` is in a folder Windows keeps for itself: one of the
+/// system folders at its volume's root, or a Recycle Bin, `$Extend` or
+/// restore point folder anywhere, which is where a volume mounted in a
+/// folder keeps them.
 pub fn is_system_place(path: &Path) -> bool {
-    let mut components = path.components().skip_while(|component| matches!(component, Component::Prefix(_) | Component::RootDir));
-    let Some(Component::Normal(first)) = components.next() else {
+    let mut folders = path
+        .components()
+        .skip_while(|component| matches!(component, Component::Prefix(_) | Component::RootDir))
+        .filter_map(|component| match component {
+            Component::Normal(name) => Some(name.to_string_lossy()),
+            _ => None,
+        });
+    let named = |name: &str, list: &[&str]| list.iter().any(|system| name.eq_ignore_ascii_case(system));
+    let Some(first) = folders.next() else {
         return false;
     };
-    let first = first.to_string_lossy();
-    first.starts_with('$') || first.eq_ignore_ascii_case(SYSTEM_VOLUME_INFORMATION)
+    named(&first, &SYSTEM_ROOT_FOLDERS) || folders.any(|folder| named(&folder, &SYSTEM_FOLDERS_ANYWHERE))
 }
 
 /// Whether two paths spell the same place, ignoring ASCII case.
@@ -127,7 +153,7 @@ fn same_path(left: &Path, right: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{FileSighting, FileState, SeenFile, file_state, is_system_place, wants_id_lookup};
+    use super::{FileSighting, FileState, SeenFile, file_state, is_other_volume, is_system_place, wants_id_lookup};
     use crate::config::module_history::{FileId, FileReference};
     use std::path::{Path, PathBuf};
 
@@ -136,7 +162,7 @@ mod tests {
     const ID: FileId = FileId { volume: 0x1A2B_3C4D, id: [7; 16] };
 
     fn capture(file_id: Option<FileId>) -> FileReference {
-        FileReference { path: PathBuf::from(r"D:\Pictures\Screenshot.png"), size: SIZE, written: WRITTEN, file_id }
+        FileReference { path: PathBuf::from(r"D:\Pictures\Screenshot.png"), size: SIZE, written: WRITTEN, file_id, volume: None }
     }
 
     fn seen(size: u64, written: u64, file_id: Option<FileId>) -> SeenFile {
@@ -201,6 +227,11 @@ mod tests {
             r"D:\$Extend\$Deleted\0058000000051D53079F5040",
             r"D:\System Volume Information\copy.png",
             r"\\?\D:\system volume information\copy.png",
+            r"E:\RECYCLER\S-1-5-21-1004\Dc1.png",
+            r"E:\recycled\Dc1.png",
+            r"D:\Mounted\Shots\$Recycle.Bin\S-1-5-21-1004\$R4K2QZ1.png",
+            r"D:\Mounted\Shots\System Volume Information\copy.png",
+            r"D:\Mounted\Shots\$Extend\$Deleted\0058000000051D53079F5040",
         ];
         for place in places {
             assert!(is_system_place(Path::new(place)), "{place}");
@@ -208,9 +239,39 @@ mod tests {
             let edited = by_id(place, seen(SIZE + 1, WRITTEN, Some(ID)));
             assert_eq!(file_state(&file, &edited), FileState::Missing, "edited there too: {place}");
         }
-        for kept in [r"D:\Pictures\$Recycle.Bin\a.png", r"D:\Temp\a.png", r"D:\Money$\a.png", r"C:\Users\me\AppData\Local\Temp\a.png"] {
+        let kept = [
+            r"D:\Temp\a.png",
+            r"D:\Money$\a.png",
+            r"C:\Users\me\AppData\Local\Temp\a.png",
+            r"D:\$Work\a.png",
+            r"D:\Pictures\RECYCLER\a.png",
+            r"D:\Pictures\$Extended\a.png",
+        ];
+        for kept in kept {
             assert!(!is_system_place(Path::new(kept)), "{kept}");
         }
+    }
+
+    #[test]
+    fn a_user_folder_starting_with_a_dollar_is_a_move() {
+        let place = r"D:\$Work\Screenshot.png";
+        let moved = by_id(place, seen(SIZE, WRITTEN, Some(ID)));
+        assert_eq!(file_state(&capture(Some(ID)), &moved), FileState::Moved(PathBuf::from(place)));
+    }
+
+    #[test]
+    fn another_card_in_the_entry_s_drive_reads_as_its_drive_not_connected() {
+        const CARD: u32 = 0x0E5D_0C4A;
+        // FAT or exFAT: a serial, no file id.
+        let file = FileReference { volume: Some(CARD), ..capture(None) };
+        assert!(is_other_volume(&file, 0x5A1D_7731), "another card in the reader");
+        assert_eq!(file_state(&file, &FileSighting::OtherVolume), FileState::DriveAbsent, "never Missing, nor Changed");
+        assert!(!is_other_volume(&file, CARD), "the same card back");
+        assert_eq!(file_state(&file, &at_path(Some(seen(SIZE, WRITTEN, None)))), FileState::Present);
+        let older = capture(None);
+        assert!(!is_other_volume(&older, 0x5A1D_7731), "an entry with no serial knows no other volume");
+        assert_eq!(file_state(&older, &at_path(None)), FileState::Missing, "as before");
+        assert_eq!(file_state(&older, &at_path(Some(seen(SIZE, WRITTEN, None)))), FileState::Present);
     }
 
     #[test]

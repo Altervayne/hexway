@@ -9,7 +9,8 @@
 //! together, `encoder_probe` says which H.264 encoders exist, and
 //! `frame_clock` paces the frames and carries the stop. The system's sound
 //! and the microphone are each read on a thread of their own
-//! (`audio_capture`). Every COM object here is
+//! (`audio_capture`). A finished file's first frame is read back for the
+//! history's thumbnail (`first_frame`). Every COM object here is
 //! made, used and released on the thread that made it; only safe values and
 //! a stop that any thread can raise leave the module.
 
@@ -25,6 +26,7 @@ use windows::core::HRESULT;
 mod audio_capture;
 mod capture_session;
 mod encoder_probe;
+mod first_frame;
 mod frame_clock;
 mod media_foundation;
 mod recording_device;
@@ -35,6 +37,7 @@ mod video_writer;
 
 pub use audio_capture::{CapturedSound, SoundCapture, SoundDevice, SoundFailure, microphone_present, performance_time};
 pub use encoder_probe::{EncoderProbe, probe_video_encoders};
+pub use first_frame::{FirstFrame, first_frame};
 pub use frame_clock::{ClockWake, FrameClock, RecordingStop, lower_thread_priority};
 pub use recording_device::screen_present;
 pub use screen_recorder::{FrameNews, RecordingSetup, ScreenRecorder};
@@ -76,6 +79,8 @@ pub enum RecordingStep {
     Close,
     /// The frame clock or the stop.
     Clock,
+    /// Reading a finished recording's first frame back.
+    FirstFrame,
 }
 
 impl RecordingStep {
@@ -98,6 +103,7 @@ impl RecordingStep {
             RecordingStep::Finalize => "finishing the file",
             RecordingStep::Close => "closing the file",
             RecordingStep::Clock => "pacing the frames",
+            RecordingStep::FirstFrame => "reading a recording's first frame",
         }
     }
 }

@@ -137,7 +137,7 @@ fn a_time_outside_the_years_a_file_holds_is_written_as_the_nearer_end() {
 fn a_path_that_is_not_unicode_is_stored_without_its_file_and_a_bad_file_id_reads_absent() {
     let scratch = ScratchDirectory::new("module_history_not_unicode");
     let path = PathBuf::from(OsString::from_wide(&[u16::from(b'C'), u16::from(b':'), u16::from(b'\\'), 0xD800, u16::from(b'.')]));
-    let file = FileReference { path, size: 1, written: 2, file_id: None };
+    let file = FileReference { path, size: 1, written: 2, file_id: None, volume: None };
     let read = saved(&scratch.path, |_| adds(&[entry(1, AT, shot(None, Some(file)))]));
     let EntryBody::Screenshot(screenshot) = &read.entries[0].body else { panic!("a screenshot") };
     assert_eq!(screenshot.file, None);
@@ -156,6 +156,19 @@ fn a_path_that_is_not_unicode_is_stored_without_its_file_and_a_bad_file_id_reads
     assert!(file_id("000000001a2b3c4d-abababababababababababababababab").is_some());
     assert_eq!(file_id("+00000001a2b3c4d-abababababababababababababababab"), None);
     assert_eq!(file_id("000000001a2b3c4d-+bababababababababababababababab"), None);
+
+    let volume = |value: &str| {
+        let keys = [("file", r"E:\DCIM\a.png"), ("size", "1"), ("written", "2"), ("volume", value)];
+        let update = EntryUpdate { id: id(1), keys: keys.map(|(key, value)| (key.to_owned(), value.to_owned())).to_vec() };
+        match read.entries[0].updated(&update).map(|entry| entry.body) {
+            Some(EntryBody::Screenshot(screenshot)) => screenshot.file.and_then(|file| file.volume),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(volume("0E5D0C4A"), Some(0x0E5D_0C4A), "any case");
+    for unread in ["+e5d0c4a", "e5d0c4a", "00e5d0c4a", "serial!!"] {
+        assert_eq!(volume(unread), None, "{unread}: unknown, and the file still reads");
+    }
 }
 
 #[test]

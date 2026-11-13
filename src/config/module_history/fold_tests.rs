@@ -16,6 +16,7 @@ use super::spool_record::{SpoolRecord, next_order};
 use super::store_read::{StoreCondition, read_store};
 use super::store_save::StoreNotSaved;
 use super::store_tests::{AT, entry, id, shot};
+use super::thumbnails::{master_path, write_master};
 use super::{HistoryModule, PayloadKind, payload_path, store_path};
 use crate::config::held_images::rename_for_tests;
 use crate::config::scratch::ScratchDirectory;
@@ -221,6 +222,7 @@ fn the_caps_in_a_fold_mark_the_store_first_then_delete_the_files() {
         .map(|counter| {
             let path = write_payload(&scratch.path, &id(counter), PayloadKind::Image, &png(4, 4)).unwrap();
             add(&scratch.path, &entry(counter, AT + i64::from(counter), shot(Some(Payload::Kept { bytes: 32 }), None)), u32::from(counter));
+            write_master(&scratch.path, &id(counter), 0, &png(4, 4)).unwrap();
             path
         })
         .collect();
@@ -229,6 +231,9 @@ fn the_caps_in_a_fold_mark_the_store_first_then_delete_the_files() {
     let gone: Vec<_> = images.iter().map(|path| !path.exists()).collect();
     assert_eq!(gone.iter().filter(|gone| **gone).count(), 2);
     assert!(gone[0] && gone[1], "the two oldest images");
+    let masters: Vec<_> = (0..52u16).map(|counter| master_path(&scratch.path, &id(counter), 0).exists()).collect();
+    assert!(!masters[0] && !masters[1], "an image no longer kept keeps no thumbnail either");
+    assert_eq!(masters.iter().filter(|kept| **kept).count(), 50, "the kept images keep theirs");
     assert!(matches!(folded.store.entries[0].body, EntryBody::Screenshot(Screenshot { payload: Some(Payload::Dropped), .. })));
 
     let measures = ScratchDirectory::new("module_history_fold_count_cap");
@@ -248,7 +253,7 @@ fn the_caps_in_a_fold_mark_the_store_first_then_delete_the_files() {
 fn a_purge_folds_first_spares_a_later_add_and_never_touches_a_capture_file() {
     let scratch = ScratchDirectory::new("module_history_purge");
     let capture = scratch.write("Screenshot.png", &png(2, 2));
-    let file = FileReference { path: capture.clone(), size: 32, written: 1, file_id: None };
+    let file = FileReference { path: capture.clone(), size: 32, written: 1, file_id: None, volume: None };
     add(&scratch.path, &entry(1, AT, shot(None, Some(file))), 0);
     write_payload(&scratch.path, &id(2), PayloadKind::Image, &png(2, 2)).unwrap();
     add(&scratch.path, &entry(2, AT + 1, shot(Some(Payload::Kept { bytes: 32 }), None)), 1);

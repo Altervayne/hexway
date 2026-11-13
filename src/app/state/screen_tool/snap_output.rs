@@ -1,9 +1,10 @@
 //! What becomes of a capture once it is cut: the snap output worker encodes
 //! it as a PNG, saves that to the Screenshots folder or the person's chosen
 //! one, and scales thumbnails, each its own job so the clipboard never waits
-//! for a save; it also reads the text in a Text-mode crop and writes the
-//! kind, mode and loupe a session left to Hexsnap's state. It runs in the
-//! multithreaded apartment,
+//! for a save; it also reads the text in a Text-mode crop, writes the
+//! kind, mode and loupe a session left to Hexsnap's state, and writes a
+//! still's history thumbnail from the pixels it already holds. It runs in
+//! the multithreaded apartment,
 //! off the UI thread, and queues each outcome for it; the signal is a
 //! pending event, so an answer is never dropped. An outcome names the
 //! capture it answers by serial, so one for a capture already replaced is
@@ -11,13 +12,14 @@
 //! thread can put the same bytes on the clipboard, saved or not.
 
 // -- Std Imports --
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
 // -- Crate Imports --
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
+use crate::config::module_history::{EntryId, master_size, write_master};
 use crate::config::{StateChange, hexsnap_state_path, save_snap_state};
 use crate::locale::{Catalog, TextKey};
 use super::snap_save::{SaveFailure, save_file};
@@ -54,6 +56,9 @@ pub(super) enum SnapWork {
     State(StateChange),
     /// Read the text in the image.
     Recognize(ImagePixels),
+    /// Write the image's history thumbnail, entry `id`'s master of
+    /// revision `rev`, beside the store in `folder`.
+    HistoryMaster { image: ImagePixels, id: EntryId, rev: u32, folder: PathBuf },
 }
 
 /// A job and the capture that asked for it.
@@ -77,6 +82,8 @@ pub(super) enum SnapResult {
     State(Result<(), String>),
     /// The lines read, or why none were.
     Recognized(Result<Vec<String>, RecognitionError>),
+    /// The history thumbnail was written, or why not was said.
+    HistoryMaster,
 }
 
 /// The answer to one request.
@@ -140,8 +147,27 @@ fn serve(request: SnapRequest) -> SnapOutcome {
             }
         },
         SnapWork::Recognize(image) => SnapResult::Recognized(read_text(&image, largest_recognized_side, recognize_text)),
+        SnapWork::HistoryMaster { image, id, rev, folder } => {
+            if let Err(reason) = write_history_master(image, &folder, &id, rev) {
+                eprintln!("hexway: a screenshot's history thumbnail was not written ({reason})");
+            }
+            SnapResult::HistoryMaster
+        }
     };
     SnapOutcome { serial: request.serial, result }
+}
+
+/// Scale `image` down to its master's size, encode it and write it as
+/// entry `id`'s master of revision `rev`.
+fn write_history_master(image: ImagePixels, folder: &Path, id: &EntryId, rev: u32) -> Result<(), String> {
+    let (width, height) = master_size((image.width(), image.height()));
+    let small = if (width, height) == (image.width(), image.height()) {
+        image
+    } else {
+        scale_image(&image, width, height).map_err(|refusal| format!("{refusal:?}"))?
+    };
+    let png = encode_image(&small).map_err(|refusal| format!("{refusal:?}"))?;
+    write_master(folder, id, rev, &png).map(|_| ()).map_err(|error| error.to_string())
 }
 
 fn save_png(place: SaveTo, stem: &str, png: &[u8]) -> Result<PathBuf, SaveFailure> {
@@ -184,6 +210,7 @@ pub(in crate::app::state) fn recordings_folder_name(catalog: &Catalog) -> &str {
 #[cfg(test)]
 mod tests {
     use super::{SaveTo, SnapRequest, SnapResult, SnapWork, recordings_folder_name, serve, stamp_of, stem_now};
+    use crate::config::module_history::{EntryId, master_path};
     use crate::config::scratch::ScratchDirectory;
     use crate::locale::Catalog;
     use crate::platform::{ComApartment, ImagePixels, LocalTime};
@@ -228,6 +255,20 @@ mod tests {
         let work = SnapWork::Thumbnail { image: image(40, 20), width: 10, height: 5 };
         let SnapResult::Thumbnail(Some(small)) = serve(SnapRequest { serial: 3, work }).result else { panic!("no thumbnail") };
         assert_eq!((small.width(), small.height()), (10, 5));
+    }
+
+    #[test]
+    fn a_history_master_is_written_beside_the_store_fitting_768_by_480() {
+        let _apartment = ComApartment::enter_multithreaded();
+        let scratch = ScratchDirectory::new("snap_output_master");
+        let id = EntryId::from_parts(1_794_560_400, 9, 1).expect("in range");
+        let side = |png: &[u8], at: usize| u32::from_be_bytes([png[at], png[at + 1], png[at + 2], png[at + 3]]);
+        for ((width, height), rev, expected) in [((1920, 1080), 0, (768, 432)), ((40, 20), 2, (40, 20))] {
+            let work = SnapWork::HistoryMaster { image: image(width, height), id: id.clone(), rev, folder: scratch.path.clone() };
+            assert_eq!(serve(SnapRequest { serial: 4, work }).result, SnapResult::HistoryMaster);
+            let png = std::fs::read(master_path(&scratch.path, &id, rev)).expect("written");
+            assert_eq!((side(&png, 16), side(&png, 20)), expected, "the PNG header's size");
+        }
     }
 
     #[test]
