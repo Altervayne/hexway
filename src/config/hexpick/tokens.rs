@@ -63,7 +63,6 @@ impl CopyFormat {
 }
 
 impl RulerMode {
-    #[cfg_attr(not(test), expect(dead_code, reason = "no Settings row edits the ruler's mode"))]
     pub fn token(self) -> &'static str {
         token_of(&RULER_MODES, &self)
     }

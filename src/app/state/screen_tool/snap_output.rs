@@ -12,6 +12,7 @@
 
 // -- Std Imports --
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::SystemTime;
 
 // -- Crate Imports --
@@ -46,7 +47,7 @@ pub(super) enum SnapWork {
     /// Encode the image as a PNG.
     Encode(ImagePixels),
     /// Save an encoded PNG to `save_to` under `stem`.
-    Save { png: Vec<u8>, save_to: SaveTo, stem: String },
+    Save { png: Arc<[u8]>, save_to: SaveTo, stem: String },
     /// Scale the image to `width` by `height`.
     Thumbnail { image: ImagePixels, width: u32, height: u32 },
     /// Write one change to Hexsnap's state.
@@ -64,8 +65,9 @@ pub(super) struct SnapRequest {
 /// What a job came to.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum SnapResult {
-    /// The PNG; `None` when the image could not be encoded.
-    Encoded(Option<Vec<u8>>),
+    /// The PNG, shared from here on, never copied; `None` when the image
+    /// could not be encoded.
+    Encoded(Option<Arc<[u8]>>),
     /// Where the PNG was saved, or why not.
     Saved(Result<PathBuf, SaveFailure>),
     /// The scaled image, when it could be made.
@@ -122,7 +124,7 @@ impl SnapOutput {
 fn serve(request: SnapRequest) -> SnapOutcome {
     let result = match request.work {
         SnapWork::Encode(image) => SnapResult::Encoded(match encode_image(&image) {
-            Ok(png) => Some(png),
+            Ok(png) => Some(Arc::from(png)),
             Err(error) => {
                 eprintln!("hexway: a capture could not be encoded as a PNG ({error:?})");
                 None
@@ -203,7 +205,7 @@ mod tests {
         let work = SnapWork::Save { png: png.clone(), save_to: SaveTo::Chosen(scratch.path.clone()), stem };
         let SnapResult::Saved(Ok(path)) = serve(SnapRequest { serial: 9, work }).result else { panic!("not saved") };
         assert_eq!(path, scratch.path.join("Screenshot 2026-11-04 145203.png"));
-        assert_eq!(std::fs::read(path).unwrap(), png);
+        assert_eq!(std::fs::read(path).unwrap(), &*png);
     }
 
     #[test]
@@ -215,7 +217,7 @@ mod tests {
     #[test]
     fn a_missing_chosen_folder_is_reported_and_never_made() {
         let scratch = ScratchDirectory::new("snap_output_missing");
-        let work = SnapWork::Save { png: vec![1, 2, 3], save_to: SaveTo::Chosen(scratch.path.join("missing")), stem: "x".to_owned() };
+        let work = SnapWork::Save { png: [1, 2, 3].into(), save_to: SaveTo::Chosen(scratch.path.join("missing")), stem: "x".to_owned() };
         assert!(matches!(serve(SnapRequest { serial: 1, work }).result, SnapResult::Saved(Err(_))));
         assert!(!scratch.path.join("missing").exists());
     }

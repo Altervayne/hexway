@@ -24,6 +24,15 @@ impl Measured {
             Measured::Box(area) => area.reading(),
         }
     }
+
+    /// The pixels it spans across and down, ends included.
+    pub fn extent(self) -> (u32, u32) {
+        match (self, self.reading()) {
+            (Measured::Line(line), _) => line.spans(),
+            (_, Reading::Size { width, height }) => (width, height),
+            (_, Reading::Length { .. }) => (0, 0),
+        }
+    }
 }
 
 /// An edge a line's end snapped to, drawn for as long as the snap holds:

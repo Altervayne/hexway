@@ -11,7 +11,7 @@ use super::{account, calendar, hotkey_sync, language, screen_tool, screens, star
 use super::{apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
 use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
 use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
-use super::{takeover, tray};
+use super::{module_history, takeover, tray};
 use crate::app::{standalone::AppRole, workers::WorkerSupervisor};
 use crate::config::{EditLabel, History, SystemIdSource};
 use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, WinKeyMaskChord, Window, WindowWatch};
@@ -89,6 +89,9 @@ pub struct AppState {
     pub(super) takeover: takeover::TakeoverSide,
     /// The tray role, given back before any bar goes: a bar's last appbar call reaches Explorer's tray.
     pub(super) tray: tray::TraySide,
+    /// The modules' history and its writer: dropped before the workers, so
+    /// what it was handed is written within its stop deadline.
+    pub(super) module_history: module_history::ModuleHistoryApp,
     /// The background workers: declared before `bars` and `host`, so every worker
     /// is joined before a bar or the host is destroyed and no final post reaches one.
     pub(super) workers: WorkerSupervisor,

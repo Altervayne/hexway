@@ -59,7 +59,7 @@ impl AppState {
         self.show_held_capture(kept, face);
     }
 
-    fn show_held_capture(&mut self, kept: super::snap_chip::KeptCapture, face: ChipFace) {
+    fn show_held_capture(&mut self, kept: super::snap_capture::KeptCapture, face: ChipFace) {
         let Some(screen) = self.screen_tool.snap_chip.screen else {
             return eprintln!("hexway: the capture's chip has no screen to show on; it stays on the clipboard");
         };

@@ -11,8 +11,7 @@ use super::super::AppState;
 use super::active_tool::ActiveTool;
 use super::key_actions::SnapKey;
 use super::session_host::Session;
-use super::snap_capture::hidden_app;
-use super::snap_cut::cut_image;
+use super::snap_cut::{cut_image, hidden_app};
 use crate::platform::{ImagePixels, Key, KeyEvent, ScreenRectangle};
 use crate::screen_tools::{
     CloseReason, Desk, Loupe, SessionInput, SnapAction, SnapTool, VirtualPoint, VirtualRect,

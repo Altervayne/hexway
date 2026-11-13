@@ -201,7 +201,7 @@ impl AppState {
 
     /// What a click on the chip chose.
     pub(super) fn on_snap_chip_action(&mut self, action: ChipAction) {
-        let path = self.screen_tool.snap_chip.kept.as_ref().and_then(super::snap_chip::KeptCapture::path);
+        let path = self.screen_tool.snap_chip.kept.as_ref().and_then(super::snap_capture::KeptCapture::path);
         let path = path.or_else(|| self.screen_tool.snap_chip.video.clone());
         match (action, path) {
             (ChipAction::Close, _) if self.screen_tool.snap_delay.is_some() => self.on_delay(DelayEvent::ChipClose),

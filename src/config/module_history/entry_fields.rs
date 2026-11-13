@@ -43,6 +43,20 @@ impl EntryUpdate {
         }
     }
 
+    /// The update that points a screenshot at `file`, the place it was
+    /// saved to after all, and takes out the image it kept meanwhile: the
+    /// fold then deletes that payload. Nothing for a path that is not valid
+    /// Unicode.
+    pub fn file_saved(id: &EntryId, file: &FileReference) -> Option<EntryUpdate> {
+        let mut keys = Vec::new();
+        file_fields(Some(file), &mut |key, value| keys.extend(value.map(|value| (key.to_owned(), value))));
+        if keys.is_empty() {
+            return None;
+        }
+        keys.extend(["payload", "payload_bytes"].map(|key| (key.to_owned(), String::new())));
+        Some(EntryUpdate { id: id.clone(), keys })
+    }
+
     /// The store operations that apply it to the entry's section.
     pub fn operations(&self) -> Vec<StoreOperation> {
         let section = self.id.section();

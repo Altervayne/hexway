@@ -47,7 +47,7 @@ fn a_lock_a_switch_or_a_sleep_stops_the_recording_keeps_its_file_and_says_it_is_
         assert!(stopped.hide && !stopped.over, "the chrome goes, the file finishes");
         assert_eq!((run.recorder.stops, run.recorder.discards), (1, 0), "stopped, never discarded");
         assert_eq!(run.stop_for(SavedAfter::Asked, now), Default::default(), "a second stop asks nothing");
-        let saved = RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::Asked, sound_lost: Tracks::default() };
+        let saved = RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::Asked, sound_lost: Tracks::default(), sound: Tracks::default() };
         assert_eq!(said_after(&mut run, RecordingOutcome::Finished(file())), Some((saved, Some(file().path))), "paused {paused}");
     }
 }
@@ -154,7 +154,7 @@ fn every_bar_takes_the_red_dot_as_it_changes_as_bars_change_and_before_a_new_bar
 
 /// A saved end, `seconds` long.
 fn end(seconds: u64) -> (RecordEnd, Option<PathBuf>, crate::platform::ScreenRectangle) {
-    (RecordEnd::Saved { length: Duration::from_secs(seconds), bytes: None, after: SavedAfter::Asked, sound_lost: Tracks::default() }, None, SCREEN)
+    (RecordEnd::Saved { length: Duration::from_secs(seconds), bytes: None, after: SavedAfter::Asked, sound_lost: Tracks::default(), sound: Tracks::default() }, None, SCREEN)
 }
 
 #[test]

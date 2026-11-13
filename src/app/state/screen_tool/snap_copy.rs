@@ -28,7 +28,7 @@ impl AppState {
 
     /// Put the pending capture's image and `png` on the clipboard, outside
     /// every handler; the answer comes back by the work signal.
-    pub(super) fn copy_capture(&mut self, png: Vec<u8>) {
+    pub(super) fn copy_capture(&mut self, png: std::sync::Arc<[u8]>) {
         let Some((serial, image)) = self.screen_tool.snap_pending.as_mut().and_then(|pending| Some((pending.serial, pending.image.take()?))) else {
             return;
         };

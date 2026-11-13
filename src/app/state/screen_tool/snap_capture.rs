@@ -5,18 +5,24 @@
 //! a slow or missing folder never holds the copy back. Once the clipboard
 //! and the save have answered, the chip says what became of it. An app
 //! whose window refuses captures, and so shows black, is named. A newer
-//! capture replaces one under way: its answers are dropped by serial.
+//! capture replaces one under way: its answers are dropped by serial. Its
+//! history entry is noted as its chip would show, whether or not a chip
+//! can, and a later save into a chosen folder points that entry at the file.
+
+// -- Std Imports --
+use std::path::PathBuf;
+use std::sync::Arc;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::snap_chip::KeptCapture;
 use super::snap_cut::thumbnail_size;
 use super::snap_lines::{CaptureOutcome, capture_face};
 use super::snap_output::{SaveTo, SnapOutput, SnapRequest, SnapResult, SnapWork, stem_now};
 use super::snap_save::SaveFailure;
-use crate::platform::{CopyFailure, ImagePixels, ScreenRectangle, process_facts, window_process};
+use crate::app::module_history::CaptureNote;
+use crate::platform::{CopyFailure, ImagePixels, ScreenRectangle};
 use crate::render::DpiScale;
-use crate::screen_tools::{FileKind, HitWindow, SnapKind, SnapMode, VirtualRect, uncapturable_in};
+use crate::screen_tools::{FileKind, SnapKind, SnapMode};
 use crate::ui::copy::SNAP_NOT_TAKEN;
 use crate::ui::{ChipFace, NoteMark, THUMBNAIL};
 
@@ -41,33 +47,40 @@ pub(super) struct PendingCapture {
     pub(super) serial: u64,
     /// The image, until it goes on the clipboard.
     pub(super) image: Option<ImagePixels>,
-    png: Option<Vec<u8>>,
+    pub(super) png: Option<Arc<[u8]>>,
     thumbnail: Option<ImagePixels>,
     /// What is known so far; `copied` waits for the clipboard.
-    outcome: CaptureOutcome,
+    pub(super) outcome: CaptureOutcome,
     /// The clipboard has answered, or holds it from before.
     copied: Option<Result<(), CopyFailure>>,
     /// Where it is saved once encoded; `None` when saving is off.
     save_to: Option<SaveTo>,
     /// A save was asked for and has not answered.
-    saving: bool,
+    pub(super) saving: bool,
     stem: String,
     /// The screen its chip shows on; none where no screen may show one.
     pub(super) screen: Option<ScreenRectangle>,
+    /// Its history entry; none while the clock can name no id.
+    pub(super) history: Option<CaptureNote>,
 }
 
-/// The apps among `windows` that refuse capture and show in `area`, by
-/// the name of their program; the first one's is said.
-pub(super) fn hidden_app(windows: &[HitWindow], area: VirtualRect) -> Option<String> {
-    let window = uncapturable_in(windows, area).into_iter().next()?;
-    program_name(window.id())
+/// A capture the chip is about, kept while it shows: its PNG, for a save
+/// elsewhere, its thumbnail, what became of it, the name it is saved under
+/// and its history entry, by its serial.
+pub(super) struct KeptCapture {
+    pub(super) serial: u64,
+    pub(super) png: Arc<[u8]>,
+    pub(super) thumbnail: Option<ImagePixels>,
+    pub(super) outcome: CaptureOutcome,
+    pub(super) stem: String,
+    history: Option<CaptureNote>,
 }
 
-/// The file name, without its extension, of the program a window belongs to.
-pub(super) fn program_name(window: isize) -> Option<String> {
-    let image = process_facts(window_process(window)?).image_path;
-    let name = std::path::Path::new(&image).file_stem()?.to_string_lossy().into_owned();
-    (!name.is_empty()).then_some(name)
+impl KeptCapture {
+    /// Where it was saved, when it was.
+    pub(super) fn path(&self) -> Option<PathBuf> {
+        self.outcome.saved.as_ref().and_then(|saved| saved.as_ref().ok().cloned())
+    }
 }
 
 impl AppState {
@@ -92,6 +105,7 @@ impl AppState {
         let (width, height) = thumbnail_size(&image, box_size);
         let thumbnail = SnapWork::Thumbnail { image: image.clone(), width: width.max(1), height: height.max(1) };
         let encode = SnapWork::Encode(image.clone());
+        let history = self.capture_note(fullscreen, (image.width(), image.height()));
         let pending = PendingCapture {
             serial,
             image: Some(image),
@@ -103,8 +117,9 @@ impl AppState {
             saving: false,
             stem,
             screen,
+            history,
         };
-        self.screen_tool.snap_pending = Some(pending);
+        self.await_capture(pending);
         if !(self.ask_snap_output(SnapRequest { serial, work: encode }) && self.ask_snap_output(SnapRequest { serial, work: thumbnail })) {
             self.screen_tool.snap_pending = None;
             self.say_capture_not_taken(screen);
@@ -136,8 +151,9 @@ impl AppState {
             saving: true,
             stem: kept.stem,
             screen,
+            history: kept.history,
         };
-        self.screen_tool.snap_pending = Some(pending);
+        self.await_capture(pending);
         if !self.ask_snap_output(SnapRequest { serial, work }) {
             self.screen_tool.snap_pending = None;
             self.say_capture_not_taken(screen);
@@ -175,6 +191,7 @@ impl AppState {
                 continue;
             }
             let Some(pending) = self.screen_tool.snap_pending.as_mut().filter(|pending| pending.serial == outcome.serial) else {
+                self.note_late_answer(outcome.serial, outcome.result);
                 continue;
             };
             match outcome.result {
@@ -206,11 +223,11 @@ impl AppState {
     }
 
     /// The pending capture's PNG is back: each step that follows, in order.
-    fn follow_encoding(&mut self, png: Vec<u8>) {
+    fn follow_encoding(&mut self, png: Arc<[u8]>) {
         let Some(pending) = self.screen_tool.snap_pending.as_mut() else {
             return;
         };
-        pending.png = Some(png.clone());
+        pending.png = Some(Arc::clone(&png));
         let save_to = pending.save_to.take();
         for step in after_encoding(save_to.is_some()) {
             match (step, &save_to) {
@@ -221,7 +238,7 @@ impl AppState {
         }
     }
 
-    fn save_pending_capture(&mut self, png: Vec<u8>, save_to: SaveTo) {
+    fn save_pending_capture(&mut self, png: Arc<[u8]>, save_to: SaveTo) {
         let Some(pending) = self.screen_tool.snap_pending.as_mut() else {
             return;
         };
@@ -233,22 +250,24 @@ impl AppState {
         }
     }
 
-    /// A capture whose clipboard and save have answered: its chip shows, and
-    /// it is kept with the chip. While a delay counts, its countdown keeps
-    /// the chip.
+    /// A capture whose clipboard and save have answered: it is noted in the
+    /// history, its chip shows, and it is kept with the chip. While a delay
+    /// counts, its countdown keeps the chip.
     fn show_finished_capture(&mut self) {
         let done = |pending: &PendingCapture| pending.copied.is_some() && !pending.saving && pending.save_to.is_none();
         let Some(mut pending) = self.screen_tool.snap_pending.take_if(|pending| done(pending)) else {
             return;
         };
         pending.outcome.copied = pending.copied.unwrap_or(Ok(()));
+        self.note_finished_capture(&mut pending);
         let (Some(screen), None) = (pending.screen, &self.screen_tool.snap_delay) else {
             return eprintln!("hexway: a capture finished where its chip cannot show; it was copied and saved as said above");
         };
         let face = capture_face(&pending.outcome, self.catalog());
         self.hide_snap_chip();
         let png = pending.png.unwrap_or_default();
-        let kept = KeptCapture { serial: pending.serial, png, thumbnail: pending.thumbnail, outcome: pending.outcome, stem: pending.stem };
+        let (serial, thumbnail, outcome, stem, history) = (pending.serial, pending.thumbnail, pending.outcome, pending.stem, pending.history);
+        let kept = KeptCapture { serial, png, thumbnail, outcome, stem, history };
         self.screen_tool.snap_chip.kept = Some(kept);
         self.show_snap_chip(face, screen, false);
     }

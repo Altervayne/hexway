@@ -115,6 +115,7 @@ fn a_refused_sound_stream_says_so_at_the_start_and_the_end_and_records_the_video
     assert_eq!(outcomes[0].0, RecordingOutcome::Started { software: false, sound: false });
     let Some((RecordingOutcome::Finished(file), _)) = outcomes.last() else { panic!("not finished: {outcomes:?}") };
     assert!(file.sound_lost.system_sound, "the chip says the sound was not recorded");
+    assert_eq!(file.sound, Tracks::default(), "the history says it holds no sound");
     assert_eq!(host.sound_starts, 0, "no capture for a file without a sound stream");
 }
 
@@ -130,7 +131,8 @@ fn a_capture_that_never_opens_leaves_silence_and_says_the_sound_was_not_recorded
     assert!(written_sound(&host).0.iter().all(|sample| *sample == 0), "a silent track as long as the video");
     let mut heard = FakeHost::new(stage(&scratch.path, &[Tick::New; 10]));
     let outcomes = run_with(&mut heard, &sound_request(&scratch.path), &RecordingControls::default());
-    let none_lost = |file: &super::RecordedFile| file.sound_lost == Tracks::default();
+    let held = Tracks { microphone: false, system_sound: true };
+    let none_lost = |file: &super::RecordedFile| file.sound_lost == Tracks::default() && file.sound == held;
     assert!(matches!(outcomes.last(), Some((RecordingOutcome::Finished(file), _)) if none_lost(file)), "{outcomes:?}");
 }
 

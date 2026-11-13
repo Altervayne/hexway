@@ -82,6 +82,7 @@ impl EntryId {
             .then(|| EntryId::parse(&name[SECTION_PREFIX.len()..]))?
     }
 
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing outside the store spells an id: it is written through Display"))]
     pub fn as_str(&self) -> &str {
         &self.0
     }

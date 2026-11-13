@@ -68,6 +68,7 @@ mod launches;
 mod line_guard;
 mod live_settings;
 mod metrics;
+mod module_history;
 mod own_window_entry;
 mod own_window_keys;
 mod picture_words;

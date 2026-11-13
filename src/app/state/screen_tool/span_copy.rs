@@ -1,12 +1,22 @@
 //! What Hexspan's overlay does with a held measurement and the arrow keys:
-//! Enter or Ctrl+C copies the measurement and closes the session, and an
-//! arrow moves the pointer by pixels.
+//! Enter or Ctrl+C copies the measurement, noting it in the history, and
+//! closes the session, and an arrow moves the pointer by pixels.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::ActiveTool;
+use crate::config::RulerMode;
 use crate::platform::{Key, KeyModifiers, PhysicalPoint, cursor_position, set_cursor_position};
-use crate::screen_tools::{SessionInput, VirtualPoint};
+use crate::screen_tools::{Mode, SessionInput, VirtualPoint};
+
+/// The mode Hexspan's file names for `mode`.
+fn ruler_mode(mode: Mode) -> RulerMode {
+    match mode {
+        Mode::Spacing => RulerMode::Spacing,
+        Mode::Line => RulerMode::Line,
+        Mode::Box => RulerMode::Box,
+    }
+}
 
 impl AppState {
     /// Enter or Ctrl+C: copy what is held, and close.
@@ -20,9 +30,17 @@ impl AppState {
         }
     }
 
-    /// Put `text` on the clipboard; when `close`, the session ends and the
-    /// run chip then says what was copied.
+    /// Note the measurement in the history and put `text` on the
+    /// clipboard; when `close`, the session ends and the run chip then says
+    /// what was copied.
     pub(super) fn copy_measurement(&mut self, text: String, close: bool) {
+        let measured = match self.screen_tool.session.as_ref().map(|session| &session.tool) {
+            Some(ActiveTool::Span(tool)) => tool.measured_size().map(|size| (ruler_mode(tool.mode()), size)),
+            _ => None,
+        };
+        if let Some((mode, size)) = measured {
+            self.note_measure(mode, size, &text);
+        }
         self.copy_to_clipboard(self.host.handle(), text.clone());
         if !close {
             return self.invalidate_overlays();
@@ -57,5 +75,22 @@ impl AppState {
         if !set_cursor_position(PhysicalPoint { x, y }) {
             eprintln!("hexway: Windows did not let the pointer move");
         }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::ruler_mode;
+    use crate::config::RulerMode;
+    use crate::screen_tools::Mode;
+
+    #[test]
+    fn each_tool_mode_is_noted_as_the_mode_hexspan_s_file_names() {
+        let noted: Vec<RulerMode> = Mode::ALL.into_iter().map(ruler_mode).collect();
+        assert_eq!(noted, [RulerMode::Spacing, RulerMode::Line, RulerMode::Box]);
     }
 }

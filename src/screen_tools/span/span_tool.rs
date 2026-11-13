@@ -184,6 +184,13 @@ impl SpanTool {
         Some(copy_text(shown.measured.reading(), self.unit, shown.dpi))
     }
 
+    /// The pixels what Enter or Ctrl+C copies spans across and down, on the
+    /// screen it is on.
+    pub fn measured_size(&self) -> Option<(u32, u32)> {
+        let shown = self.shown.as_ref().filter(|_| self.drag.is_none())?;
+        Some(shown.measured.extent())
+    }
+
     /// The pointer aims at `at`: what follows it is worked out again, and
     /// drawn again only when it changed.
     fn aim<Pixels: AsRef<[u8]>>(&mut self, at: VirtualPoint, frames: &FrameSet<Pixels>) -> SpanAction {
@@ -417,6 +424,24 @@ mod tests {
         assert_eq!(tool.next_mode(), Mode::Box);
         tool.set_mode(Mode::Box, &desk);
         assert_eq!(tool.next_mode(), Mode::Spacing, "Tab comes round");
+    }
+
+    #[test]
+    fn what_is_copied_has_its_size_in_screen_pixels_whatever_the_unit() {
+        let desk = desk();
+        let mut spacing = SpanTool::new(Mode::Spacing, Unit::ScaledPixels, true);
+        assert_eq!(spacing.measured_size(), None, "nothing shown");
+        spacing.on_intent(Intent::Aim { at: point(243, 340) }, FREE, &desk);
+        assert_eq!(spacing.measured_size(), Some((300, 120)), "copied as 200 x 80, measured in pixels");
+        let mut line = SpanTool::new(Mode::Line, Unit::ScreenPixels, true);
+        drag(&mut line, &desk, (136, 340), (428, 340), FREE);
+        assert_eq!(line.measured_size(), Some((300, 1)));
+        let mut area = SpanTool::new(Mode::Box, Unit::ScreenPixels, true);
+        let (from, to) = (point(135, 285), point(429, 399));
+        area.on_intent(Intent::DragStarted { from, to }, FREE, &desk);
+        assert_eq!(area.measured_size(), None, "held by the drag");
+        area.on_intent(Intent::DragEnded { from, to }, FREE, &desk);
+        assert_eq!(area.measured_size(), Some((300, 120)));
     }
 
     #[test]

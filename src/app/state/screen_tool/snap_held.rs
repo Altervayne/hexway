@@ -7,7 +7,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::ActiveTool;
-use super::snap_capture::hidden_app;
+use super::snap_cut::hidden_app;
 use crate::render::DpiScale;
 use crate::screen_tools::{HARDWARE_LIMIT, HeldNote, VirtualPoint, held_note, recorded_area};
 use crate::ui::BORDER;

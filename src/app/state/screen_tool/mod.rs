@@ -48,6 +48,7 @@ mod snap_elements;
 mod snap_folder;
 mod snap_fullscreen;
 mod snap_held;
+mod snap_history;
 #[cfg(test)]
 mod snap_field_key_tests;
 mod snap_input;
@@ -66,8 +67,7 @@ use std::rc::Rc;
 
 // -- Crate Imports --
 pub(in crate::app::state) use snap_output::recordings_folder_name;
-use crate::app::history_writer::HistoryWriter;
-use crate::app::request_worker::{OutcomeQueue, outcome_queue};
+use crate::app::{history_writer::HistoryWriter, request_worker::{OutcomeQueue, outcome_queue}};
 use crate::config::{
     CopyFormat, HexpickSettings, HexsnapSettings, HistoryNotSaved, HotkeyChord, HotkeySetting, RulerMode, RulerUnit,
 };

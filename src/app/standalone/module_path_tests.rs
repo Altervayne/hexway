@@ -95,6 +95,28 @@ fn the_module_s_clock_close_settings_and_bars_each_take_its_own_path() {
 }
 
 #[test]
+fn a_module_notes_its_history_through_the_same_seam_and_starts_its_writer_itself() {
+    let seam = include_str!("../state/module_history/mod.rs");
+    let notes = include_str!("../state/module_history/note.rs");
+    for (part, source) in [("the history's state", seam), ("its notes", notes)] {
+        assert!(!source.contains("is_module"), "{part} runs the same in either role");
+        for call in NEVER {
+            assert!(!source.contains(call), "{part} calls {call}");
+        }
+    }
+    assert!(method_body(seam, "start_writer").contains("ModuleHistoryWriter::spawn("), "started on its own, with no worker spawn");
+    assert!(method_body(notes, "note_history").contains("self.module_history.send("));
+    let startup = include_str!("../state/startup.rs");
+    let built = &startup[startup.find("Ok(AppState {").expect("the one construction")..];
+    assert!(built.contains("module_history: ModuleHistoryApp::new(StoreFolders::local(), WriterHands::SYSTEM),"), "every role holds it");
+    assert!(method_body(startup, "start_module").contains("self.start_module_history();"), "a module starts its writer");
+    assert!(method_body(startup, "after_started").contains("self.start_module_history();"), "so does Hexway, once started");
+    let fields = include_str!("../state/app_state.rs");
+    let field = |name: &str| fields.find(&format!("pub(super) {name}: ")).unwrap_or_else(|| panic!("{name} is a field"));
+    assert!(field("module_history") < field("workers"), "it drops first");
+}
+
+#[test]
 fn a_setup_s_quit_request_ends_a_module_once_its_recording_is_finished() {
     use super::{ModuleEvent, module_event};
     use crate::platform::SystemEvent;

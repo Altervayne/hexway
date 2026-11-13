@@ -11,7 +11,7 @@
 use super::record_file::{remove_empty_partial, rename_finished};
 use super::record_run::{Ending, RecordingEngine, Running, write_held};
 use super::{RecordedFile, RecordingCause, RecordingOutcome, StopReason};
-use crate::screen_tools::{MAXIMUM_SUFFIX, RecordTimeline};
+use crate::screen_tools::{MAXIMUM_SUFFIX, RecordTimeline, Tracks};
 
 /// Write the sample still held, one tick long, unless a fault ended the
 /// loop: a write after a fault would meet the same fault.
@@ -56,7 +56,11 @@ pub(super) fn finish<Engine: RecordingEngine>(
     timeline: &RecordTimeline,
     stem: &str,
 ) -> RecordingOutcome {
-    let Running { engine, partial, folder, written, sound_lost, .. } = running;
+    let Running { engine, partial, folder, written, tracks, sound_lost, .. } = running;
+    let sound = Tracks {
+        microphone: tracks.microphone && !sound_lost.microphone,
+        system_sound: tracks.system_sound && !sound_lost.system_sound,
+    };
     let fault = match &ending {
         Ending::Stopped(StopReason::Fault(failure)) => {
             eprintln!("hexway: the recording stopped: {failure}");
@@ -80,7 +84,7 @@ pub(super) fn finish<Engine: RecordingEngine>(
     match rename_finished(&partial, &folder, stem, MAXIMUM_SUFFIX) {
         Ok(path) => {
             let bytes = std::fs::metadata(&path).ok().map(|metadata| metadata.len());
-            let file = RecordedFile { path, length: timeline.covered(), bytes, sound_lost };
+            let file = RecordedFile { path, length: timeline.covered(), bytes, sound_lost, sound };
             match ending {
                 Ending::Asked => RecordingOutcome::Finished(file),
                 Ending::Stopped(reason) => RecordingOutcome::Stopped { reason, file },

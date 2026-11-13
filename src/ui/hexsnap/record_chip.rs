@@ -44,8 +44,9 @@ pub enum SavedAfter {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecordEnd {
     /// Saved, `length` long, `bytes` on disk when read; `sound_lost` the
-    /// sources asked for that could not be recorded.
-    Saved { length: Duration, bytes: Option<u64>, after: SavedAfter, sound_lost: Tracks },
+    /// sources asked for that could not be recorded, `sound` those the
+    /// file holds.
+    Saved { length: Duration, bytes: Option<u64>, after: SavedAfter, sound_lost: Tracks, sound: Tracks },
     /// Not finished; `kept` names the partial file left in place.
     NotSaved { kept: Option<String> },
     Discarded,
@@ -102,7 +103,7 @@ pub fn record_chip_face(end: &RecordEnd, catalog: &Catalog) -> ChipFace {
     let line = |key| ChipFace::Line { mark: NoteMark::None, text: catalog.text(key).to_owned(), action: None };
     let action = |action: ChipAction, key| (action, catalog.text(key).to_owned());
     match end {
-        RecordEnd::Saved { length, bytes, after, sound_lost } => {
+        RecordEnd::Saved { length, bytes, after, sound_lost, .. } => {
             let title = match after {
                 SavedAfter::Asked => RECORD_SAVED,
                 SavedAfter::LowSpace => RECORD_DISK_FULL,
@@ -189,7 +190,13 @@ mod tests {
     #[test]
     fn a_saved_video_says_so_with_its_length_size_and_three_actions() {
         let english = Catalog::english();
-        let saved = |seconds, bytes, after| RecordEnd::Saved { length: Duration::from_secs(seconds), bytes, after, sound_lost: Tracks::default() };
+        let saved = |seconds, bytes, after| RecordEnd::Saved {
+            length: Duration::from_secs(seconds),
+            bytes,
+            after,
+            sound_lost: Tracks::default(),
+            sound: Tracks::default(),
+        };
         let ChipFace::Card { title, detail, actions, thumbnail } = record_chip_face(&saved(42, Some(48 << 20), SavedAfter::Asked), english)
         else {
             panic!("a card")
@@ -211,6 +218,7 @@ mod tests {
             bytes: Some(48 << 20),
             after: SavedAfter::Asked,
             sound_lost: Tracks { microphone, system_sound },
+            sound: Tracks { microphone: !microphone, system_sound: !system_sound },
         };
         let detail = |end: &RecordEnd, catalog| match record_chip_face(end, catalog) {
             ChipFace::Card { detail, .. } => detail,

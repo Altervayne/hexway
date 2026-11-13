@@ -134,7 +134,7 @@ fn snap_mode(mode: CaptureMode) -> SnapMode {
     }
 }
 
-fn capture_mode(mode: SnapMode) -> CaptureMode {
+pub(super) fn capture_mode(mode: SnapMode) -> CaptureMode {
     match mode {
         SnapMode::Region => CaptureMode::Region,
         SnapMode::Window => CaptureMode::Window,

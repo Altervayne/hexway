@@ -4,21 +4,11 @@
 //! undone. Neither ever replaces a file.
 
 // -- Std Imports --
-use std::io;
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use crate::config::{BEFORE_HANDOVER, dated_name, numbered_name};
 use crate::platform::{MoveRefused, rename_keeping_others};
-
-/// Rename `from` to `to` only while no file has that name, as the pictures
-/// moved aside and back are: a taken name reads as `AlreadyExists`.
-pub(super) fn rename_never_replacing(from: &Path, to: &Path) -> io::Result<()> {
-    rename_keeping_others(from, to).map_err(|refused| match refused {
-        MoveRefused::NameTaken => io::Error::from(io::ErrorKind::AlreadyExists),
-        MoveRefused::Failed(_) => io::Error::other(refused.to_string()),
-    })
-}
 
 /// Why `config.ini` was not renamed aside.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -9,6 +9,7 @@
 use std::path::PathBuf;
 
 // -- Crate Imports --
+use super::HistoryModule;
 use super::entry_id::EntryId;
 use crate::config::{CaptureMode, RulerMode};
 
@@ -152,6 +153,25 @@ impl HistoryEntry {
             EntryBody::Screenshot(Screenshot { payload: Some(Payload::Kept { bytes }), .. }) => Some(*bytes),
             _ => None,
         }
+    }
+}
+
+impl EntryKind {
+    /// The module whose store keeps it: a measure Hexspan's, the rest
+    /// Hexsnap's.
+    pub fn module(self) -> HistoryModule {
+        match self {
+            EntryKind::Measure => HistoryModule::Hexspan,
+            EntryKind::Screenshot | EntryKind::Recording | EntryKind::Text => HistoryModule::Hexsnap,
+        }
+    }
+}
+
+impl Measure {
+    /// A measure of `width` by `height` pixels in `mode` that copied
+    /// `copied`, kept as one line.
+    pub fn new(mode: RulerMode, (width, height): (u32, u32), copied: &str) -> Measure {
+        Measure { mode, width, height, copied: one_line(copied) }
     }
 }
 

@@ -126,17 +126,24 @@ impl AppState {
         }
     }
 
-    /// The worker's answer to recognition `serial`: text read goes on the
-    /// clipboard while it is unchanged, anything else is said. An answer a
-    /// newer recognition replaced is dropped.
+    /// The worker's answer to recognition `serial`: text read is noted in
+    /// the history and goes on the clipboard while it is unchanged, anything
+    /// else is said. An answer a newer recognition replaced is dropped.
     pub(super) fn on_recognized(&mut self, serial: u64, read: Result<Vec<String>, RecognitionError>) {
         if let Err(error) = &read {
             eprintln!("hexway: the capture's text was not read: {error}");
         }
+        let Some(sequence) = self.screen_tool.snap_text.answering(serial).map(|pending| pending.sequence) else {
+            return;
+        };
+        let step = text_step(read, (sequence, clipboard_sequence()));
+        if let TextStep::Copy(text) | TextStep::Say(TextOutcome::ClipboardChanged(text)) = &step {
+            self.note_text_read(&text.text);
+        }
         let Some(pending) = self.screen_tool.snap_text.answering(serial) else {
             return;
         };
-        match text_step(read, (pending.sequence, clipboard_sequence())) {
+        match step {
             TextStep::Copy(text) => {
                 let words = text.text.clone();
                 pending.read = Some(text);

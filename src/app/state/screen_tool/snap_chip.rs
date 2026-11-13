@@ -22,10 +22,10 @@ use super::super::start_lifecycle::toward_bar;
 use super::super::timers::SNAP_CHIP_TIMER;
 use super::snap_chip_place::{screen_now, snap_chip_placement};
 use super::snap_delay::DelayEvent;
-use super::snap_lines::CaptureOutcome;
+use super::snap_capture::KeptCapture;
 use crate::error::Error;
 use crate::platform::{
-    ImagePixels, MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_chip_window, enumerate_monitors,
+    MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_chip_window, enumerate_monitors,
 };
 use crate::render::{
     Color, DpiScale, LogicalPoint, MotionScale, Presence, RenderContext, RenderDevice, SurfaceOpacity, WindowSurface,
@@ -59,24 +59,6 @@ impl ChipWindow {
         let mut surface = render_device.create_window_surface(window.handle(), size, 96, SurfaceOpacity::Translucent)?;
         surface.set_presence(Presence::Hidden, MotionScale::Off)?;
         Ok(ChipWindow { handle: window.handle(), surface, chip: CaptureChip::default(), shown: false, window })
-    }
-}
-
-/// A capture the chip is about, kept while it shows: its PNG, for a save
-/// elsewhere, its thumbnail, what became of it and the name it is saved
-/// under, by its serial.
-pub(super) struct KeptCapture {
-    pub(super) serial: u64,
-    pub(super) png: Vec<u8>,
-    pub(super) thumbnail: Option<ImagePixels>,
-    pub(super) outcome: CaptureOutcome,
-    pub(super) stem: String,
-}
-
-impl KeptCapture {
-    /// Where it was saved, when it was.
-    pub(super) fn path(&self) -> Option<PathBuf> {
-        self.outcome.saved.as_ref().and_then(|saved| saved.as_ref().ok().cloned())
     }
 }
 

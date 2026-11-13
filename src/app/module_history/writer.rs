@@ -1,0 +1,260 @@
+//! The modules' history writer: one thread per process that writes what the
+//! UI thread notes, so no disk work for the history ever runs there. An
+//! entry's payload is written first, then the spool record that adds it; a
+//! file an entry points to has its size and write time read here. The spool
+//! is folded into `history.ini` once it holds `FOLD_AT` records, and again
+//! as the writer stops. A store the fold may not touch (one a newer build
+//! wrote, one that does not read, one that cannot be set aside) is said
+//! once and left alone until its size or write time changes; adds keep
+//! landing in the spool meanwhile, and a store another writer holds is
+//! folded next time. A write that fails is said and dropped, and the writer
+//! goes on with the next. Dropping it stops it, waiting up to the stop
+//! deadline; past that it is left to the process exit. No message names a
+//! path.
+
+// -- Std Imports --
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+// -- Crate Imports --
+use super::entries::NotePayload;
+use super::file_facts::{file_facts, say_unwritable_save, with_file_facts, without_payload};
+use crate::app::loop_worker::{LoopWorker, serve_batches};
+use crate::app::workers::WorkerSpawnError;
+use crate::config::KeepingRename;
+use crate::config::module_history::{
+    EntryId, EntryUpdate, FOLD_AT, HistoryEntry, HistoryModule, SpoolRecord, StoreNotSaved, fold, next_order,
+    spool_count, store_path, write_payload, write_record,
+};
+use crate::platform::rename_never_replacing;
+
+const WORKER_NAME: &str = "modules-history";
+const MODULES: [HistoryModule; 2] = [HistoryModule::Hexsnap, HistoryModule::Hexspan];
+
+/// The stores' folders, resolved once by whoever starts the writer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) struct StoreFolders {
+    pub(in crate::app) hexsnap: PathBuf,
+    pub(in crate::app) hexspan: PathBuf,
+}
+
+impl StoreFolders {
+    /// Each module's `%LOCALAPPDATA%\<Module>\history`, in Hexway and in a
+    /// module's own program alike; `None` when `%LOCALAPPDATA%` is unset.
+    pub(in crate::app) fn local() -> Option<StoreFolders> {
+        Some(StoreFolders { hexsnap: HistoryModule::Hexsnap.folder()?, hexspan: HistoryModule::Hexspan.folder()? })
+    }
+
+    fn of(&self, module: HistoryModule) -> &Path {
+        match module {
+            HistoryModule::Hexsnap => &self.hexsnap,
+            HistoryModule::Hexspan => &self.hexspan,
+        }
+    }
+}
+
+/// How the writer reads the time and moves a record into place.
+#[derive(Clone, Copy)]
+pub(in crate::app) struct WriterHands {
+    pub(in crate::app) clock: fn() -> SystemTime,
+    /// A move that never replaces a file.
+    pub(in crate::app) rename: KeepingRename,
+}
+
+impl WriterHands {
+    pub(in crate::app) const SYSTEM: WriterHands = WriterHands { clock: SystemTime::now, rename: rename_never_replacing };
+}
+
+/// What the writer is asked to do; a clone shares a payload's bytes.
+#[derive(Clone)]
+pub(in crate::app) enum WriterCommand {
+    /// Add an entry, after writing the payload it keeps.
+    Add(HistoryEntry, Option<NotePayload>),
+    /// Point the screenshot with that id at the file it was saved to after
+    /// all, dropping the image it kept.
+    Saved(EntryId, PathBuf),
+}
+
+/// The running writer.
+pub(in crate::app) struct ModuleHistoryWriter {
+    worker: LoopWorker<WriterCommand>,
+}
+
+impl ModuleHistoryWriter {
+    /// Start the writer for the stores in `folders`.
+    pub(in crate::app) fn spawn(folders: StoreFolders, hands: WriterHands) -> Result<ModuleHistoryWriter, WorkerSpawnError> {
+        let worker = LoopWorker::spawn(WORKER_NAME, move |receiver, _callbacks| {
+            let mut writer = Writer::new(folders, hands);
+            serve_batches(&receiver, |batch| {
+                let written: Vec<HistoryModule> = batch.inputs.into_iter().filter_map(|command| writer.serve(command)).collect();
+                for module in MODULES.into_iter().filter(|module| written.contains(module)) {
+                    writer.fold_when_full(module);
+                }
+                None
+            });
+            writer.fold_waiting();
+        })?;
+        Ok(ModuleHistoryWriter { worker })
+    }
+
+    /// Hand the writer `command`. Returns false when it has stopped.
+    pub(in crate::app) fn send(&self, command: WriterCommand) -> bool {
+        self.worker.send(command)
+    }
+
+    /// Stop the writer and wait for it until `deadline`, as a drop does
+    /// with the stop deadline.
+    #[cfg(test)]
+    pub(super) fn stop_by(mut self, deadline: std::time::Instant) {
+        self.end_by(deadline);
+    }
+
+    /// Stop the writer, waiting for it until `deadline`, and keep it: it
+    /// then takes nothing more, as a writer that died.
+    #[cfg(test)]
+    pub(in crate::app) fn end_by(&mut self, deadline: std::time::Instant) {
+        self.worker.signal_stop();
+        self.worker.finish_by(deadline);
+    }
+}
+
+/// When a store's fold was last refused for what the store holds, by its
+/// size and write time: no fold is tried until they change.
+type StoreStamp = Option<(u64, Option<SystemTime>)>;
+
+/// What the writer remembers of one store.
+#[derive(Default)]
+pub(super) struct StoreWatch {
+    refused_at: Option<StoreStamp>,
+    /// A failed save was said: said again only after a fold went through.
+    failure_said: bool,
+}
+
+impl StoreWatch {
+    /// A store whose fold was refused when it read `stamp`.
+    #[cfg(test)]
+    pub(super) fn refused(stamp: StoreStamp) -> StoreWatch {
+        StoreWatch { refused_at: Some(stamp), failure_said: false }
+    }
+
+    /// Whether a fold may be tried on a store that now reads `stamp`.
+    pub(super) fn may_fold(&mut self, stamp: StoreStamp) -> bool {
+        if self.refused_at.as_ref().is_some_and(|refused| *refused == stamp) {
+            return false;
+        }
+        self.refused_at = None;
+        true
+    }
+}
+
+/// The writer's side of the thread.
+pub(super) struct Writer {
+    folders: StoreFolders,
+    hands: WriterHands,
+    watches: [StoreWatch; 2],
+}
+
+impl Writer {
+    pub(super) fn new(folders: StoreFolders, hands: WriterHands) -> Writer {
+        Writer { folders, hands, watches: Default::default() }
+    }
+
+    /// Carry out `command`; the module whose spool took a record.
+    pub(super) fn serve(&mut self, command: WriterCommand) -> Option<HistoryModule> {
+        match command {
+            WriterCommand::Add(entry, payload) => self.add(entry, payload),
+            WriterCommand::Saved(id, path) => {
+                let Some(update) = EntryUpdate::file_saved(&id, &file_facts(&path)) else {
+                    say_unwritable_save();
+                    return None;
+                };
+                let order = next_order(self.millis());
+                self.write(HistoryModule::Hexsnap, &SpoolRecord::update(&update, order))
+            }
+        }
+    }
+
+    fn add(&mut self, entry: HistoryEntry, payload: Option<NotePayload>) -> Option<HistoryModule> {
+        let module = entry.kind().module();
+        let mut entry = with_file_facts(entry);
+        if let Some((kind, bytes)) = payload {
+            if let Err(error) = write_payload(self.folders.of(module), &entry.id, kind, &bytes) {
+                eprintln!("hexway: a {} history entry keeps no copy: it could not be written ({error})", module.name());
+                entry = without_payload(entry);
+            }
+        }
+        let order = next_order(self.millis());
+        self.write(module, &SpoolRecord::add(&entry, order))
+    }
+
+    fn write(&mut self, module: HistoryModule, record: &SpoolRecord) -> Option<HistoryModule> {
+        match write_record(self.folders.of(module), record, self.hands.rename) {
+            Ok(_) => Some(module),
+            Err(error) => {
+                eprintln!("hexway: a {} history record was not written ({error}); that change is lost", module.name());
+                None
+            }
+        }
+    }
+
+    /// Fold `module`'s spool once it holds `FOLD_AT` records.
+    pub(super) fn fold_when_full(&mut self, module: HistoryModule) {
+        if spool_count(self.folders.of(module)) >= FOLD_AT {
+            self.fold(module);
+        }
+    }
+
+    /// Fold every spool that holds a record, as the writer stops.
+    pub(super) fn fold_waiting(&mut self) {
+        for module in MODULES {
+            if spool_count(self.folders.of(module)) > 0 {
+                self.fold(module);
+            }
+        }
+    }
+
+    fn fold(&mut self, module: HistoryModule) {
+        let folder = self.folders.of(module).to_owned();
+        let now = self.seconds();
+        let watch = &mut self.watches[module_index(module)];
+        if !watch.may_fold(store_stamp(&folder)) {
+            return;
+        }
+        match fold(module, &folder, now) {
+            Ok(_) => watch.failure_said = false,
+            Err(StoreNotSaved::Locked(_)) => {}
+            Err(refused @ (StoreNotSaved::Newer(_) | StoreNotSaved::Unreadable(_) | StoreNotSaved::NotSetAside(_))) => {
+                eprintln!("hexway: {}'s {refused}; new entries wait beside it until it changes", module.name());
+                watch.refused_at = Some(store_stamp(&folder));
+            }
+            Err(failed) => {
+                if !std::mem::replace(&mut watch.failure_said, true) {
+                    eprintln!("hexway: {}'s {failed}; new entries wait beside it", module.name());
+                }
+            }
+        }
+    }
+
+    fn since_1970(&self) -> std::time::Duration {
+        (self.hands.clock)().duration_since(UNIX_EPOCH).unwrap_or_default()
+    }
+
+    fn millis(&self) -> u64 {
+        u64::try_from(self.since_1970().as_millis()).unwrap_or(u64::MAX)
+    }
+
+    fn seconds(&self) -> i64 {
+        i64::try_from(self.since_1970().as_secs()).unwrap_or(i64::MAX)
+    }
+}
+
+fn module_index(module: HistoryModule) -> usize {
+    MODULES.iter().position(|known| *known == module).unwrap_or(0)
+}
+
+/// The size and write time of the store in `folder`, when it is there.
+fn store_stamp(folder: &Path) -> StoreStamp {
+    let metadata = std::fs::metadata(store_path(folder)).ok()?;
+    Some((metadata.len(), metadata.modified().ok()))
+}
+

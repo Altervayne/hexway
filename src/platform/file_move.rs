@@ -3,6 +3,7 @@
 //! the file only when the name is free, written through before it returns.
 
 // -- Std Imports --
+use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 
@@ -87,6 +88,15 @@ pub fn rename_keeping_others(from: &Path, to: &Path) -> Result<(), MoveRefused> 
         } else {
             MoveRefused::Failed(error.code().0 as u32)
         }
+    })
+}
+
+/// `rename_keeping_others` as an `io` result, for the moves `config` is
+/// handed: a taken name reads as `AlreadyExists`.
+pub fn rename_never_replacing(from: &Path, to: &Path) -> io::Result<()> {
+    rename_keeping_others(from, to).map_err(|refused| match refused {
+        MoveRefused::NameTaken => io::Error::from(io::ErrorKind::AlreadyExists),
+        MoveRefused::Failed(_) => io::Error::other(refused.to_string()),
     })
 }
 

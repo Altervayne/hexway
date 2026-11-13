@@ -22,6 +22,7 @@ use super::hive_state::HiveState;
 use super::imagery::IconState;
 use super::language::Language;
 use super::live_settings::{LiveSettings, StartupSettings};
+use super::module_history::ModuleHistoryApp;
 use super::runs::Runs;
 use super::screens::ScreenState;
 use super::settings_window::SettingsApp;
@@ -30,6 +31,7 @@ use super::timers::{CLOCK_TICK, CLOCK_TIMER};
 use super::unmatched_monitors::unmatched_monitor_report;
 use super::window_tracking::WindowTracking;
 use crate::app::carried_language::carried_language;
+use crate::app::module_history::{StoreFolders, WriterHands};
 use crate::app::standalone::AppRole;
 use crate::app::workers::WorkerSupervisor;
 use crate::config::{History, StoreSource, SystemIdSource};
@@ -122,6 +124,7 @@ impl AppState {
             screens,
             takeover: Default::default(),
             tray: Default::default(),
+            module_history: ModuleHistoryApp::new(StoreFolders::local(), WriterHands::SYSTEM),
             workers: WorkerSupervisor::new(),
             hotkey: None,
             win_key: None,
@@ -174,6 +177,7 @@ impl AppState {
         say_auto_hide_holders();
         self.offer_new_screen_notice();
         self.say_start_net(crate::config::StartNet::Clear);
+        self.start_module_history();
         self.recover_recordings();
         self.look_at_sound();
         super::setup::open_setup_and_takeover(self);
@@ -187,6 +191,7 @@ impl AppState {
         self.load_hexpick_session();
         self.read_motion_settings();
         self.read_presenting();
+        self.start_module_history();
         self.host.handle().start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
         Ok(())
     }

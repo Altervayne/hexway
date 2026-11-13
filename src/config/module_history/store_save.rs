@@ -66,6 +66,7 @@ impl std::fmt::Display for StoreNotSaved {
 /// Save the store of `module` in `folder` with the operations `plan` makes
 /// of what the file holds under the lock. `now` (seconds since 1970 UTC)
 /// names a broken file set aside. Returns the store as written.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing edits a store but the fold and the purge"))]
 pub fn save_store(
     module: HistoryModule,
     folder: &Path,

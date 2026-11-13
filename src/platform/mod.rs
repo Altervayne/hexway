@@ -132,7 +132,7 @@ pub use com::{ComApartment, OleSession};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
-pub use file_move::{MoveRefused, rename_keeping_others};
+pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;

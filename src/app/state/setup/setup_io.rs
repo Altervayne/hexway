@@ -11,7 +11,7 @@ use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::handover_files::{HandoverMove, rename_aside, rename_never_replacing};
+use super::handover_files::{HandoverMove, rename_aside};
 use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
@@ -20,7 +20,7 @@ use crate::config::{
     ImportPlan, ImportRefusal, PICTURE_CAP, SettingsStore, SystemIdSource, image_record,
     import_bundle, remove_unused_images, restore_images, save_bundle, store_image,
 };
-use crate::platform::{MoveRefused, SystemEvent, rename_keeping_others};
+use crate::platform::{MoveRefused, SystemEvent, rename_keeping_others, rename_never_replacing};
 
 /// A setup file to plan an import from, and what it is planned against.
 pub(in crate::app) struct ImportJob {

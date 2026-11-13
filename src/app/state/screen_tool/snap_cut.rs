@@ -1,13 +1,27 @@
 //! What a capture reads from the frozen desktop: the pixels of a region or of
 //! every screen, as an image the output worker takes, and the windows under
-//! the pointer at the freeze, with their child rectangles clipped to them.
-//! The rules are the screen tools' (`crop`, `window_hits`); this only moves
-//! between the platform's types and theirs.
+//! the pointer at the freeze, with their child rectangles clipped to them,
+//! named by their program where a name is said. The rules are the screen
+//! tools' (`crop`, `window_hits`); this only moves between the platform's
+//! types and theirs.
 
 // -- Crate Imports --
-use super::snap_capture::program_name;
-use crate::platform::{ImagePixels, ScreenRectangle, WindowHit, windows_at_freeze};
-use crate::screen_tools::{FrameSet, HitWindow, VirtualRect, crop, fit_within, stitch};
+use crate::platform::{ImagePixels, ScreenRectangle, WindowHit, process_facts, window_process, windows_at_freeze};
+use crate::screen_tools::{FrameSet, HitWindow, VirtualRect, crop, fit_within, stitch, uncapturable_in};
+
+/// The apps among `windows` that refuse capture and show in `area`, by
+/// the name of their program; the first one's is said.
+pub(super) fn hidden_app(windows: &[HitWindow], area: VirtualRect) -> Option<String> {
+    let window = uncapturable_in(windows, area).into_iter().next()?;
+    program_name(window.id())
+}
+
+/// The file name, without its extension, of the program a window belongs to.
+pub(super) fn program_name(window: isize) -> Option<String> {
+    let image = process_facts(window_process(window)?).image_path;
+    let name = std::path::Path::new(&image).file_stem()?.to_string_lossy().into_owned();
+    (!name.is_empty()).then_some(name)
+}
 
 /// The pixels of `area`, or of every screen at its place when `area` is
 /// `None`. `None` when the area holds no pixel of any screen.

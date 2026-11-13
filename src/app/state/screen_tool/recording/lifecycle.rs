@@ -189,10 +189,17 @@ impl AppState {
         news.into_iter().for_each(|news| self.record_news(news));
     }
 
-    /// Say a recording's `end` on the chip by `screen`, about the file at
-    /// `path`; while the person is away it waits for them, and while Hexway
-    /// quits it is not said.
+    /// Note a recording's `end` in the history, then say it on the chip by
+    /// `screen`, about the file at `path`. The note comes first, so neither
+    /// a quit nor the person being away loses it.
     pub(super) fn say_recording_end(&mut self, end: RecordEnd, path: Option<PathBuf>, screen: ScreenRectangle) {
+        self.note_recording_end(&end, path.as_deref());
+        self.say_or_hold_recording_end(end, path, screen);
+    }
+
+    /// Say a recording's end, already noted: while the person is away it
+    /// waits for them, and while Hexway quits it is not said.
+    pub(super) fn say_or_hold_recording_end(&mut self, end: RecordEnd, path: Option<PathBuf>, screen: ScreenRectangle) {
         if self.screen_tool.quitting() {
             return;
         }
@@ -202,10 +209,11 @@ impl AppState {
         }
     }
 
-    /// Say the end held while the person was away, once they are back.
+    /// Say the end held while the person was away, once they are back; it
+    /// was noted when it came.
     fn say_held_recording_end(&mut self) {
         if let Some((end, path, screen)) = self.screen_tool.lifecycle.back() {
-            self.say_recording_end(end, path, screen);
+            self.say_or_hold_recording_end(end, path, screen);
         }
     }
 

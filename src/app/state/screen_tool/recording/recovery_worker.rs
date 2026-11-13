@@ -72,13 +72,14 @@ impl AppState {
         }
     }
 
-    /// Take the worker's answer when it came: the newest file saved is
-    /// named on the chip, and the worker goes.
+    /// Take the worker's answer when it came: every file saved is noted in
+    /// the history, the newest is named on the chip, and the worker goes.
     pub(super) fn drain_recovery(&mut self) {
         let Some(answer) = self.screen_tool.lifecycle.recovery.as_ref().and_then(|run| take_outcomes(&run.outcomes).pop()) else {
             return;
         };
         self.screen_tool.lifecycle.recovery = None;
+        self.note_recovered(&answer);
         let Some(newest) = answer.last().cloned() else {
             return;
         };
@@ -89,7 +90,7 @@ impl AppState {
         let monitors = enumerate_monitors().unwrap_or_default();
         let primary = monitors.iter().find(|monitor| monitor.is_primary).or(monitors.first());
         if let Some(screen) = primary.map(|monitor| monitor.bounds) {
-            self.say_recording_end(RecordEnd::Interrupted { file }, Some(newest), screen);
+            self.say_or_hold_recording_end(RecordEnd::Interrupted { file }, Some(newest), screen);
         }
     }
 }

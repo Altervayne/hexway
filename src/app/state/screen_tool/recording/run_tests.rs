@@ -74,7 +74,7 @@ impl Recorder for FakeRecorder {
 
 pub(super) fn file() -> RecordedFile {
     let path = PathBuf::from(r"C:\V\Screen Recording.mp4");
-    RecordedFile { path, length: Duration::from_secs(42), bytes: Some(5), sound_lost: Tracks::default() }
+    RecordedFile { path, length: Duration::from_secs(42), bytes: Some(5), sound_lost: Tracks::default(), sound: Tracks::default() }
 }
 
 /// A run with no countdown on `recorder`, past its start at `now`, its
@@ -127,7 +127,7 @@ fn a_chrome_lost_while_recording_stops_the_recording_and_keeps_its_file() {
     assert_eq!((run.recorder.stops, run.recorder.discards), (1, 0), "stopped, never discarded");
     run.recorder.script.push_back(RecordingOutcome::Finished(file()));
     let ended = run.drain(now);
-    let saved = RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::ChromeLost, sound_lost: Tracks::default() };
+    let saved = RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::ChromeLost, sound_lost: Tracks::default(), sound: Tracks::default() };
     assert_eq!((ended.over, ended.say), (true, Some((saved, Some(file().path)))));
 }
 
@@ -179,7 +179,7 @@ fn a_recorder_let_go_says_its_last_outcome_when_it_comes_quiet_ones_only_with_a_
 #[test]
 fn each_last_outcome_says_what_became_of_the_recording_and_keeps_its_file() {
     let (end, path) = ending_of(RecordingOutcome::Finished(file()));
-    assert_eq!(end, RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::Asked, sound_lost: Tracks::default() });
+    assert_eq!(end, RecordEnd::Saved { length: Duration::from_secs(42), bytes: Some(5), after: SavedAfter::Asked, sound_lost: Tracks::default(), sound: Tracks::default() });
     assert_eq!(path, Some(file().path));
     let gone = RecordingOutcome::Stopped { reason: StopReason::ScreenGone, file: file() };
     assert!(matches!(ending_of(gone).0, RecordEnd::Saved { after: SavedAfter::ScreensChanged, .. }));

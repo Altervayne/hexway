@@ -257,8 +257,8 @@ impl<Hands: Recorder> Finishing<Hands> {
 /// What the chip says for a last outcome, and the file it is about.
 pub(super) fn ending_of(outcome: RecordingOutcome) -> (RecordEnd, Option<PathBuf>) {
     let saved = |file: RecordedFile, after| {
-        let RecordedFile { path, length, bytes, sound_lost } = file;
-        (RecordEnd::Saved { length, bytes, after, sound_lost }, Some(path))
+        let RecordedFile { path, length, bytes, sound_lost, sound } = file;
+        (RecordEnd::Saved { length, bytes, after, sound_lost, sound }, Some(path))
     };
     let name = |partial: &PathBuf| partial.file_name().map(|name| name.to_string_lossy().into_owned());
     match outcome {

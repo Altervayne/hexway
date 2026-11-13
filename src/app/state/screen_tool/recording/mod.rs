@@ -151,6 +151,8 @@ pub(super) struct RecordedFile {
     /// The sources asked for and not recorded: the file took no sound
     /// stream, or the source's capture never opened.
     pub(super) sound_lost: Tracks,
+    /// The sources the file holds.
+    pub(super) sound: Tracks,
 }
 
 /// Why a recording stopped on its own.

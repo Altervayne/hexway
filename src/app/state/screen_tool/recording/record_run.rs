@@ -85,7 +85,8 @@ pub(super) struct Running<Engine> {
     /// A sample waits for its length.
     pub(super) holding: bool,
     pub(super) sound: Option<SoundRun>,
-    /// The sources asked for that could not be recorded.
+    /// The sources asked for, and those that could not be recorded.
+    pub(super) tracks: Tracks,
     pub(super) sound_lost: Tracks,
     /// The captures' threads, stopped, let go once the file is finished.
     pub(super) sound_threads: Vec<SoundWorker>,
@@ -178,7 +179,8 @@ fn start<Host: RecordingHost>(
     let with_sound = sound.is_some();
     let sound_lost = if with_sound { Tracks::default() } else { request.tracks };
     let (partial, sound_threads) = (setup.partial, Vec::new());
-    let running = Running { engine, partial, folder, screen, written: 0, holding: false, sound, sound_lost, sound_threads };
+    let tracks = request.tracks;
+    let running = Running { engine, partial, folder, screen, written: 0, holding: false, sound, tracks, sound_lost, sound_threads };
     Ok((running, RecordingOutcome::Started { software, sound: with_sound }))
 }
 

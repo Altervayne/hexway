@@ -52,6 +52,7 @@ impl CapCuts {
     }
 
     /// The store operations that make the cuts.
+    #[cfg_attr(not(test), expect(dead_code, reason = "the fold makes the cuts in its own steps; only tests make them as one save"))]
     pub fn operations(&self) -> Vec<StoreOperation> {
         let removals = self.evicted.iter().map(|id| StoreOperation::RemoveRecord { section: id.section() });
         let drops = self.payloads_dropped.iter().flat_map(|id| EntryUpdate::payload_dropped(id).operations());

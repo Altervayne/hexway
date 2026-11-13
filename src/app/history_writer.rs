@@ -5,7 +5,8 @@
 //! refuses at once when another program holds it, so a save that finds it
 //! held waits a moment and tries again, a few times. A save that is still
 //! refused is told to the UI thread, which says so, and dropped; picks in
-//! hand are always saved before the thread ends. Nothing here reads a
+//! hand are saved before the thread ends. Its owner waits for that up to the
+//! stop deadline, then leaves it to the process exit. Nothing here reads a
 //! personal path into a message.
 
 // -- Std Imports --
@@ -16,7 +17,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::request_worker::OutcomeQueue;
+use super::request_worker::{OutcomeQueue, STOP_DEADLINE};
 use super::workers::WorkerSpawnError;
 use crate::config::{HexColour, HistoryChange, HistoryNotSaved, save_history};
 
@@ -55,9 +56,11 @@ enum Command {
 }
 
 /// The running writer. Dropping it stops it, which saves the picks in hand,
-/// and joins the thread.
+/// and joins the thread, or leaves it once the stop deadline passed.
 pub(in crate::app) struct HistoryWriter {
     commands: Sender<Command>,
+    /// Receives one message as the thread's last act.
+    done: Receiver<()>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -79,14 +82,35 @@ impl HistoryWriter {
         notify: impl Fn() + Send + 'static,
     ) -> Result<HistoryWriter, WorkerSpawnError> {
         let (commands, receiver) = channel::<Command>();
+        let (done_sender, done) = channel();
         let thread = thread::Builder::new()
             .name("history-writer".to_owned())
-            .spawn(move || write_until_stopped(&receiver, &path, timing, &refused, &notify))
+            .spawn(move || {
+                write_until_stopped(&receiver, &path, timing, &refused, &notify);
+                let _ = done_sender.send(());
+            })
             .map_err(|error| WorkerSpawnError::ThreadCreationFailed {
                 worker_name: "history-writer".to_owned(),
                 reason: error.to_string(),
             })?;
-        Ok(HistoryWriter { commands, thread: Some(thread) })
+        Ok(HistoryWriter { commands, done, thread: Some(thread) })
+    }
+
+    /// Stop the writer and wait for it until `deadline`: join it once it is
+    /// done, or leave it to the process exit and say so.
+    fn finish_by(&mut self, deadline: Instant) {
+        let _ = self.commands.send(Command::Stop);
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
+        match self.done.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(()) | Err(RecvTimeoutError::Disconnected) => {
+                let _ = thread.join();
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                eprintln!("hexway: the history-writer worker did not stop in time; leaving it to the process exit");
+            }
+        }
     }
 
     /// Add `colour` to the history, kept to `size` colours. Returns false
@@ -104,10 +128,7 @@ impl HistoryWriter {
 
 impl Drop for HistoryWriter {
     fn drop(&mut self) {
-        let _ = self.commands.send(Command::Stop);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+        self.finish_by(Instant::now() + STOP_DEADLINE);
     }
 }
 
@@ -353,6 +374,27 @@ mod tests {
         assert!(colours_in(&scratch.history()).contains("#333333, #222222, #111111"));
         assert_eq!(announced.load(Ordering::SeqCst), 0, "no refusal to announce");
         assert!(refused.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_stop_waits_no_longer_than_its_deadline_for_a_writer_held_by_the_lock() {
+        let scratch = Scratch::new("bounded");
+        let stuck = hold_lock(&scratch.history());
+        let patient = Timing { quiet: Duration::from_millis(10), longest: Duration::from_millis(20), pause: Duration::from_millis(100), attempts: 100 };
+        let mut writer = HistoryWriter::spawn_timed(scratch.history(), patient, outcome_queue(), || {}).expect("spawned");
+        assert!(writer.pick(HexColour::parse("#ABCDEF").unwrap(), 50));
+        // The burst is cut and its save waits on the held lock.
+        std::thread::sleep(Duration::from_millis(80));
+        let started = std::time::Instant::now();
+        writer.finish_by(std::time::Instant::now() + Duration::from_millis(100));
+        assert!(started.elapsed() < Duration::from_secs(1), "the owner waited only to the deadline");
+        drop(stuck);
+        let saved = (0..250).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            colours_in(&scratch.history()).contains("#ABCDEF")
+        });
+        assert!(saved, "left to itself, the writer still saves once the lock comes free");
+        drop(writer);
     }
 
     #[test]
