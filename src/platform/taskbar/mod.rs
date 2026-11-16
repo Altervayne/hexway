@@ -8,7 +8,10 @@ mod badge_switch;
 mod holder;
 mod machine;
 mod show_notes;
+mod taskbar_exemption;
 mod taskbar_hide;
+mod taskbar_release;
+mod taskbar_report;
 mod taskbar_watch;
 mod windows_taskbar;
 
@@ -20,6 +23,9 @@ pub use taskbar_hide::{
     hide_shown_taskbars, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
     windows_taskbar_hidden, windows_taskbar_process,
 };
+pub use taskbar_exemption::{EXEMPT_LIMIT, end_taskbar_exemption, hide_taskbar_window, show_taskbar_window};
+pub use taskbar_release::{TaskbarRelease, await_taskbar_release};
+pub use taskbar_report::{TaskbarWindowFacts, taskbar_windows_on};
 pub use taskbar_watch::TaskbarShowWatch;
 pub use windows_taskbar::{hidden_taskbar_front, windows_taskbar_depths, windows_taskbar_edges};
 

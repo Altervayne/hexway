@@ -70,6 +70,9 @@ impl ShellHands for Recorder {
             self.state = Some(bits);
         }
     }
+    fn await_release(&mut self) {
+        self.steps.push("await".to_owned());
+    }
     fn hide_taskbars(&mut self) -> bool {
         self.steps.push("hide".to_owned());
         self.hidden = self.taskbars;
@@ -139,7 +142,7 @@ pub(super) fn steps(hands: &Recorder) -> Vec<&str> {
 fn a_take_records_before_it_changes_anything() {
     let mut hands = Recorder::default();
     let hold = take_over(&mut hands, (14212, 99), 1_000).expect("taken");
-    assert_eq!(steps(&hands), ["read", "hold 2 3", "watch", "set 3", "hide", "bands", "take tray"]);
+    assert_eq!(steps(&hands), ["read", "hold 2 3", "watch", "set 3", "await", "hide", "bands", "take tray"]);
     assert_eq!(hold, Hold { owner_id: 14212, owner_started: 99, before: 2, applied: 2 | AUTO_HIDE, taken_at: 1_000 });
     let mut already = Recorder { state: Some(3), ..Recorder::default() };
     take_over(&mut already, (1, 1), 0).expect("taken");
@@ -174,7 +177,7 @@ fn a_take_with_no_taskbar_to_hide_puts_back_what_it_set() {
     assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NotHidden));
     assert_eq!(
         steps(&hands),
-        ["read", "hold 2 3", "watch", "set 3", "hide", "unwatch", "show", "tray", "set 2", "read", "release Clean"]
+        ["read", "hold 2 3", "watch", "set 3", "await", "hide", "unwatch", "show", "tray", "set 2", "read", "release Clean"]
     );
     assert_eq!(hands.state, Some(2));
 }
@@ -186,8 +189,8 @@ fn a_take_whose_tray_is_not_taken_gives_everything_back() {
     assert_eq!(
         steps(&hands),
         [
-            "read", "hold 2 3", "watch", "set 3", "hide", "bands", "take tray", "unwatch", "show", "tray", "set 2", "read",
-            "release Clean"
+            "read", "hold 2 3", "watch", "set 3", "await", "hide", "bands", "take tray", "unwatch", "show", "tray", "set 2",
+            "read", "release Clean"
         ]
     );
     assert!(!hands.hidden && hands.state == Some(2), "no taskbar is left hidden with no tray");

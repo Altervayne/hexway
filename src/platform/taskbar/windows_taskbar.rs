@@ -113,7 +113,7 @@ fn taskbars_on(monitor: ScreenRectangle, reaching: bool) -> Vec<(DockEdge, i32)>
 }
 
 /// How far a taskbar at `taskbar` on `edge` reaches into `monitor`.
-fn depth_into(taskbar: ScreenRectangle, monitor: ScreenRectangle, edge: DockEdge) -> i32 {
+pub(super) fn depth_into(taskbar: ScreenRectangle, monitor: ScreenRectangle, edge: DockEdge) -> i32 {
     let depth = match edge {
         DockEdge::Top => taskbar.bottom - monitor.top,
         DockEdge::Bottom => monitor.bottom - taskbar.top,
@@ -124,7 +124,7 @@ fn depth_into(taskbar: ScreenRectangle, monitor: ScreenRectangle, edge: DockEdge
 }
 
 /// The rows an auto-hidden taskbar leaves showing on its own screen, at most.
-const SLIVER: i32 = 4;
+pub(super) const SLIVER: i32 = 4;
 
 /// The edge of `monitor` a taskbar at `taskbar` sits on, if it sits on that
 /// screen: the long side decides whether it runs along the top and bottom or
@@ -132,7 +132,7 @@ const SLIVER: i32 = 4;
 /// when it lies inside the screen there, or hides past it leaving a sliver;
 /// one hidden on a neighbouring screen, crossing onto this one past the
 /// shared edge, does not.
-fn taskbar_edge(taskbar: ScreenRectangle, monitor: ScreenRectangle) -> Option<DockEdge> {
+pub(super) fn taskbar_edge(taskbar: ScreenRectangle, monitor: ScreenRectangle) -> Option<DockEdge> {
     let overlaps = taskbar.left < monitor.right
         && taskbar.right > monitor.left
         && taskbar.top < monitor.bottom

@@ -19,6 +19,7 @@ mod takeover_chip;
 mod takeover_choices;
 mod takeover_flow;
 mod takeover_page;
+mod takeover_repair;
 mod takeover_start;
 mod takeover_watch;
 
@@ -59,6 +60,8 @@ pub(super) struct TakeoverSide {
     pub(super) band: BandFollow,
     /// The looks at the bands after the taskbar's last change.
     pub(super) band_check: BandCheck,
+    /// The repair of a bar pushed off its edge.
+    repair: takeover_repair::BandRepair,
     /// The trial's chip on the main bar.
     pub(super) chip: Option<NoticeWindow>,
     /// The Windows key switch whose last write `state.ini` refused: its row
@@ -91,6 +94,7 @@ impl Default for TakeoverSide {
             redocked_at: None,
             band: BandFollow::default(),
             band_check: BandCheck::default(),
+            repair: takeover_repair::BandRepair::default(),
             chip: None,
             keys_refused: None,
             unclean: false,
@@ -130,6 +134,10 @@ impl ShellHands for AppState {
 
     fn set_taskbar_state(&mut self, bits: u32) {
         set_taskbar_state(bits);
+    }
+
+    fn await_release(&mut self) {
+        self.wait_for_strips();
     }
 
     /// Traced while a take hides the taskbar, not when the rehide does; a

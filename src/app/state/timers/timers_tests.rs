@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests {
     use crate::app::state::timers::{
-        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, BAND_CHECK_TIMER, CALENDAR_RETRY_TIMER, CLICK_CHECK_TIMER, CLOCK_TIMER,
+        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, BAND_CHECK_TIMER, BAND_REPAIR_TIMER, CALENDAR_RETRY_TIMER, CLICK_CHECK_TIMER, CLOCK_TIMER,
         CONVERTER_JUMP_TIMER, CONVERTER_TIP_TIMER, DRAG_DWELL_TIMER,
         DRAG_FLIGHT_TIMER, DRAG_MERGE_TIMER, FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER, GRAB_DEADLINE_TIMER,
         HIVE_SETTLE_TIMER, HOTKEY_RETRY_TIMER, IDENTIFY_TIMER, KEEP_REVERT_TIMER, LABEL_TIMER, MOVE_BAR_TIMER,
@@ -22,7 +22,7 @@ mod tests {
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 55] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 56] = [
         (HISTORY_UNDO_TIMER, TimerTick::Tool(ToolTick::HistoryUndo)),
         (CONVERTER_TIP_TIMER, TimerTick::ConverterTip),
         (CONVERTER_JUMP_TIMER, TimerTick::ConverterJump),
@@ -34,6 +34,7 @@ mod tests {
         (COPIED_FLASH_TIMER, TimerTick::CopiedFlash),
         (GRAB_DEADLINE_TIMER, TimerTick::Tool(ToolTick::GrabDeadline)),
         (BAND_CHECK_TIMER, TimerTick::BandCheck),
+        (BAND_REPAIR_TIMER, TimerTick::BandRepair),
         (RESTORE_CHECK_TIMER, TimerTick::RestoreCheck),
         (SUBMENU_HOVER_TIMER, TimerTick::Surface(SurfaceTick::SubmenuHover)),
         (TRAY_MENU_TIMER, TimerTick::Surface(SurfaceTick::TrayMenu)),

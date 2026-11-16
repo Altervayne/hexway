@@ -45,6 +45,11 @@ impl BandCheck {
         BAND_LOOKS[0]
     }
 
+    /// Which look is due, counting from 0, while a check runs.
+    pub(in crate::app) fn due_look(&self) -> Option<usize> {
+        self.since.map(|_| self.looked)
+    }
+
     /// The bands were looked at, at `now`, and every one `matched` or not;
     /// `None` when no check runs.
     pub(in crate::app) fn looked(&mut self, now: Duration, matched: bool) -> Option<BandLook> {
@@ -93,7 +98,7 @@ pub(in crate::app) fn band_matches(
 
 /// How far in from the screen's edge at `edge` the window `bar` starts and
 /// ends, in pixels.
-fn depths(edge: DockEdge, bar: ScreenRectangle, monitor: ScreenRectangle) -> (i32, i32) {
+pub(super) fn depths(edge: DockEdge, bar: ScreenRectangle, monitor: ScreenRectangle) -> (i32, i32) {
     match edge {
         DockEdge::Bottom => (monitor.bottom - bar.bottom, monitor.bottom - bar.top),
         DockEdge::Top => (bar.top - monitor.top, bar.bottom - monitor.top),
@@ -103,7 +108,7 @@ fn depths(edge: DockEdge, bar: ScreenRectangle, monitor: ScreenRectangle) -> (i3
 }
 
 /// How far in from the screen's edge at `edge` the work area starts.
-fn work_depth(edge: DockEdge, monitor: ScreenRectangle, work_area: ScreenRectangle) -> i32 {
+pub(super) fn work_depth(edge: DockEdge, monitor: ScreenRectangle, work_area: ScreenRectangle) -> i32 {
     match edge {
         DockEdge::Bottom => monitor.bottom - work_area.bottom,
         DockEdge::Top => work_area.top - monitor.top,
@@ -135,8 +140,11 @@ mod tests {
     fn the_looks_come_at_half_a_second_then_one_and_a_half_three_and_six() {
         let mut check = BandCheck::default();
         assert_eq!(check.looked(at(0), false), None, "no check runs");
+        assert_eq!(check.due_look(), None);
         assert_eq!(check.start(at(10_000)), at(500));
+        assert_eq!(check.due_look(), Some(0));
         assert_eq!(check.looked(at(10_500), false), Some(BandLook::Renegotiate { next: at(1000) }));
+        assert_eq!(check.due_look(), Some(1), "the look at 1.5 s");
         assert_eq!(check.looked(at(11_500), false), Some(BandLook::Renegotiate { next: at(1500) }));
         assert_eq!(check.looked(at(13_000), false), Some(BandLook::Renegotiate { next: at(3000) }));
         assert_eq!(check.looked(at(16_000), false), Some(BandLook::GiveUp), "after the last look");

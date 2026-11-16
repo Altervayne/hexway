@@ -120,6 +120,9 @@ pub(super) const CALENDAR_RETRY_TIMER: TimerId = TimerId(33);
 pub(super) const VOLUME_CHIP_TIMER: TimerId = TimerId(34);
 /// The one-shot look at the bars' bands after Explorer's taskbar changed.
 pub(super) const BAND_CHECK_TIMER: TimerId = TimerId(43);
+/// The repeating look at a taskbar window shown to free a bar pushed off its
+/// edge.
+pub(super) const BAND_REPAIR_TIMER: TimerId = TimerId(61);
 /// The one-shot look at a minimized window run as administrator that a click
 /// asked to come back.
 pub(super) const RESTORE_CHECK_TIMER: TimerId = TimerId(49);
@@ -214,6 +217,8 @@ pub(super) enum TimerTick {
     VolumeChip,
     /// A look at the bars' bands after Explorer's taskbar changed is due.
     BandCheck,
+    /// A look at a taskbar window shown to free a pushed bar is due.
+    BandRepair,
     /// A minimized window run as administrator is due a look at its restore.
     RestoreCheck,
     /// The window a pinned click switched to has had its time to show.
@@ -275,6 +280,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         CALENDAR_RETRY_TIMER => TimerTick::CalendarRetry,
         VOLUME_CHIP_TIMER => TimerTick::VolumeChip,
         BAND_CHECK_TIMER => TimerTick::BandCheck,
+        BAND_REPAIR_TIMER => TimerTick::BandRepair,
         RESTORE_CHECK_TIMER => TimerTick::RestoreCheck,
         CLICK_CHECK_TIMER => TimerTick::ClickCheck,
         COPIED_FLASH_TIMER => TimerTick::CopiedFlash,

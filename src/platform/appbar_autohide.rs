@@ -167,12 +167,19 @@ pub fn say_auto_hide_holders() {
         return;
     };
     for monitor in monitors {
-        for edge in [DockEdge::Top, DockEdge::Bottom, DockEdge::Left, DockEdge::Right] {
-            if let Some(holder) = slot_holder(HWND::default(), edge, monitor.bounds) {
-                eprintln!("{}", holder_line(&traced_window(holder), edge, monitor.bounds));
-            }
+        for (edge, named) in auto_hide_holders(monitor.bounds) {
+            eprintln!("{}", holder_line(&named, edge, monitor.bounds));
         }
     }
+}
+
+/// Each edge of the screen `monitor` whose auto-hide slot a live window
+/// holds, with that window named by class and program file.
+pub fn auto_hide_holders(monitor: ScreenRectangle) -> Vec<(DockEdge, String)> {
+    [DockEdge::Top, DockEdge::Bottom, DockEdge::Left, DockEdge::Right]
+        .into_iter()
+        .filter_map(|edge| slot_holder(HWND::default(), edge, monitor).map(|holder| (edge, traced_window(holder))))
+        .collect()
 }
 
 /// The line naming the window `named` that holds the slot of `edge` on the

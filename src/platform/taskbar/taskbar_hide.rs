@@ -23,6 +23,7 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::show_notes::{WindowLook, note_looked};
+use super::taskbar_exemption::exempt;
 use super::windows_taskbar::windows_taskbar_windows;
 use crate::platform::foreign::{class_of, process_facts, screen_of};
 use crate::platform::tray::{TRAY_THREAD_NAMES, trace_start};
@@ -96,14 +97,23 @@ pub fn hide_windows_taskbars() -> bool {
     !windows.is_empty()
 }
 
+/// Whether a look hides a taskbar window of the process `owner` that shows,
+/// the held Explorer being `process`: only that Explorer's, and never the
+/// one shown on purpose (`exempt`).
+fn hidden_by_level(owner: u32, process: u32, exempt: bool) -> bool {
+    owner == process && !exempt
+}
+
 /// Hide the windows of the Windows taskbar owned by the Explorer process
 /// `process` that show again; another process's, such as a restarted
-/// Explorer's before its auto-hide is set back, are left alone. Returns how
-/// many there were. Each one shown with no show event heard and no hide in
-/// flight is traced, with `by` naming the look that found it.
+/// Explorer's before its auto-hide is set back, are left alone, and so is a
+/// window shown on purpose. Returns how many there were. Each one shown with
+/// no show event heard and no hide in flight is traced, with `by` naming the
+/// look that found it.
 pub fn hide_shown_taskbars(process: u32, by: &str) -> usize {
     let mut hidden = 0;
-    for (window, _) in windows_taskbar_windows().into_iter().filter(|(_, owner)| *owner == process) {
+    let windows = windows_taskbar_windows().into_iter();
+    for (window, _) in windows.filter(|(window, owner)| hidden_by_level(*owner, process, exempt(window.0 as isize))) {
         // SAFETY: asks whether a window the system just named is visible.
         let visible = unsafe { IsWindowVisible(window) }.as_bool();
         let WindowLook::Shown { unheard } = note_looked(window.0 as isize, visible) else {
@@ -166,7 +176,14 @@ pub fn windows_taskbar_process() -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::unheard_detail;
+    use super::{hidden_by_level, unheard_detail};
+
+    #[test]
+    fn a_look_hides_only_the_held_explorer_s_windows_and_never_the_one_shown_on_purpose() {
+        assert!(hidden_by_level(40, 40, false));
+        assert!(!hidden_by_level(40, 40, true), "shown on purpose: not hidden, not counted");
+        assert!(!hidden_by_level(41, 40, false), "a restarted Explorer's");
+    }
 
     #[test]
     fn an_unheard_taskbar_window_is_named_by_its_taskbar_its_screen_and_the_look() {

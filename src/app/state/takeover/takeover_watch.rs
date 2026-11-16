@@ -14,14 +14,17 @@
 //! listening began, or one that stays shown through later passes) is hidden
 //! by level: on every layout pass, at every look at the bands, and each
 //! second. Only the held Explorer's windows: a restarted Explorer's wait
-//! until its auto-hide is back.
+//! until its auto-hide is back. A window shown on purpose to free a bar
+//! pushed off its edge is neither heard nor hidden while it is exempt.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use super::super::AppState;
-use crate::app::takeover::{BandStep, HELD, HoldLook, RehideStep, ShellHands, WayBack, look_at_hold};
+use crate::app::takeover::{
+    BandStep, HELD, HoldLook, RehideStep, ShellHands, WayBack, look_at_hold, rehide_after_restart,
+};
 use crate::platform::{TaskbarShowWatch, TrayOrder, windows_taskbar_process};
 use crate::ui::LineOffer;
 use crate::ui::settings_copy as copy;
@@ -77,16 +80,15 @@ impl AppState {
     }
 
     /// Explorer restarted. Its new taskbar reads auto-hide off and reserves
-    /// its strip, so auto-hide goes back on as Hexway set it, then the new
-    /// windows hide, and its new process is watched; the bars renew their
-    /// bands after this.
+    /// its strip, so auto-hide goes back on as Hexway set it, Explorer is
+    /// given a bounded wait to release the strips, then the new windows
+    /// hide, and its new process is watched; the bars renew their bands
+    /// after this.
     pub(in crate::app::state) fn rehide_after_shell_restart(&mut self) {
         let Some(hold) = self.takeover.hold.filter(|_| self.takeover.phase.holds() && HELD.holds()) else {
             return;
         };
-        self.set_taskbar_state(hold.applied);
-        self.hide_taskbars();
-        self.watch_taskbar();
+        rehide_after_restart(self, &hold);
         self.tray_look_again();
         self.start_band_check();
     }

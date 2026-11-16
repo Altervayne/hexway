@@ -4,7 +4,7 @@
 //! Explorer whim that shows it again is heard at once, with no timer. The
 //! callback only notes the event and the window it names; the app decides
 //! whether to hide again, and a hide by level tells the windows it finds
-//! shown with no event heard.
+//! shown with no event heard. A window Hexway shows on purpose is not heard.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::show_notes::{forget_notes, note_heard};
+use super::taskbar_exemption::exempt;
 use super::windows_taskbar::TASKBAR_CLASSES;
 use crate::platform::callback_guard::caught;
 use crate::platform::message_loop::with_current_handler;
@@ -68,7 +69,14 @@ unsafe extern "system" fn receive_show(
     let _ = caught(|| note_taskbar_shown(window, object, child));
 }
 
-/// Note the event when `window` is a whole window of the taskbar's classes.
+/// Whether a show of a window of the class `class` is heard: one of the
+/// taskbar's classes, not the window shown on purpose (`exempt`).
+fn heard_show(class: &str, exempt: bool) -> bool {
+    !exempt && TASKBAR_CLASSES.iter().any(|taskbar| class.eq_ignore_ascii_case(taskbar))
+}
+
+/// Note the event when `window` is a whole window of the taskbar's classes,
+/// unless it was shown on purpose.
 fn note_taskbar_shown(window: HWND, object: i32, child: i32) {
     if window.0.is_null() || object != OBJID_WINDOW.0 || child != CHILDID_SELF as i32 {
         return;
@@ -77,9 +85,26 @@ fn note_taskbar_shown(window: HWND, object: i32, child: i32) {
     // SAFETY: reads a window's class name into a local buffer of its length.
     let length = unsafe { GetClassNameW(window, &mut name) };
     let class = String::from_utf16_lossy(&name[..usize::try_from(length).unwrap_or(0).min(name.len())]);
-    if TASKBAR_CLASSES.iter().any(|taskbar| class.eq_ignore_ascii_case(taskbar)) {
+    if heard_show(&class, exempt(window.0 as isize)) {
         note_heard(window.0 as isize);
         note_system_event(SystemEvent::TaskbarShown);
         with_current_handler(|_| {});
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::heard_show;
+
+    #[test]
+    fn a_taskbar_window_shown_on_purpose_is_never_heard() {
+        assert!(heard_show("Shell_SecondaryTrayWnd", false));
+        assert!(heard_show("shell_traywnd", false));
+        assert!(!heard_show("Shell_SecondaryTrayWnd", true), "not counted, no layout pass");
+        assert!(!heard_show("Progman", false));
     }
 }

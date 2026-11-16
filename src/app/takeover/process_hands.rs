@@ -46,6 +46,8 @@ impl ShellHands for ProcessHands {
         set_taskbar_state(bits);
     }
 
+    fn await_release(&mut self) {}
+
     fn hide_taskbars(&mut self) -> bool {
         false
     }

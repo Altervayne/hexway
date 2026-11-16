@@ -1,18 +1,19 @@
 //! Hearing Explorer show its taskbar, the looks at the hold, and the app's
 //! give-back, on the hands that only record: a take listens for shows after
 //! the record and before it sets auto-hide, and a refused take stops
-//! listening before it gives back; a look hides what shows only while the
-//! phase holds and the hold stands, and only the held Explorer's windows, so
-//! a taskbar the take itself showed again is hidden by the first look after
-//! it, a restarted Explorer's waits for its restart to be handled, and a
-//! give-back, which takes the hold out before it shows anything, is never
-//! fought.
+//! listening before it gives back; a take and an Explorer restart wait for
+//! the strips between setting auto-hide and hiding; a look hides what shows
+//! only while the phase holds and the hold stands, and only the held
+//! Explorer's windows, so a taskbar the take itself showed again is hidden
+//! by the first look after it, a restarted Explorer's waits for its restart
+//! to be handled, and a give-back, which takes the hold out before it shows
+//! anything, is never fought.
 
 // -- Crate Imports --
 use super::hold_look::{HoldLook, bring_back, look_at_hold};
 use super::restore_guard::{Held, HeldSlot};
 use super::trial::TakeoverPhase;
-use super::way_back::{WayBack, take_over};
+use super::way_back::{WayBack, awaits_release, rehide_after_restart, take_over};
 use super::way_back_tests::{Recorder, steps};
 use crate::config::Hold;
 
@@ -42,6 +43,28 @@ fn a_take_listens_for_shows_before_it_changes_anything_and_a_refused_take_stops_
         assert!(take_over(&mut unchanged, (1, 1), 0).is_err());
         assert!(!steps(&unchanged).contains(&"watch"), "no record, nothing listened for");
     }
+}
+
+#[test]
+fn a_take_waits_for_the_strips_between_setting_auto_hide_and_hiding_unless_it_was_already_on() {
+    let mut hands = Recorder::default();
+    take_over(&mut hands, (1, 1), 0).expect("taken");
+    let at = |step: &str| hands.steps.iter().position(|taken| taken == step).expect(step);
+    assert!(at("set 3") < at("await") && at("await") < at("hide"));
+    let mut already = Recorder { state: Some(3), ..Recorder::default() };
+    take_over(&mut already, (1, 1), 0).expect("taken");
+    assert_eq!(steps(&already), ["read", "hold 3 3", "watch", "set 3", "hide", "bands", "take tray"], "nothing to wait for");
+    assert!(awaits_release(0) && awaits_release(2) && !awaits_release(1) && !awaits_release(3));
+}
+
+#[test]
+fn an_explorer_restart_sets_auto_hide_waits_for_the_strips_then_hides_and_listens() {
+    let hold = Hold { owner_id: 1, owner_started: 1, before: 2, applied: 3, taken_at: 0 };
+    let mut hands = Recorder::default();
+    rehide_after_restart(&mut hands, &hold);
+    assert_eq!(steps(&hands), ["set 3", "await", "hide", "watch"]);
+    let watch = include_str!("../state/takeover/takeover_watch.rs");
+    assert!(watch.contains("rehide_after_restart(self, &hold);"), "the app's restart runs these steps");
 }
 
 #[test]

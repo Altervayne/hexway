@@ -77,6 +77,7 @@ mod reserved_messages;
 mod run_at_sign_in;
 mod save_dialog;
 mod screen_identity;
+mod sent_rest;
 mod session;
 mod session_end;
 mod session_watch;
@@ -113,7 +114,8 @@ mod worker_wakeup;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
-pub use appbar_autohide::{PopOutRefusal, say_auto_hide_holders};
+pub use appbar_autohide::{PopOutRefusal, auto_hide_holders, say_auto_hide_holders};
+pub use appbar_negotiation::BandReading;
 pub use bar_band::{BandCause, check_bar_band};
 pub use fullscreen::{
     exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen,
@@ -246,6 +248,8 @@ pub use sound::{
 pub use system_event::SystemEvent;
 pub use system_panel::{SystemPanel, open_system_panel};
 pub use taskbar::{TaskbarShowWatch, announce_taskbar_to_apps, hide_shown_taskbars, hidden_taskbar_front};
+pub use taskbar::{EXEMPT_LIMIT, TaskbarRelease, TaskbarWindowFacts, await_taskbar_release, end_taskbar_exemption};
+pub use taskbar::{hide_taskbar_window, show_taskbar_window, taskbar_windows_on};
 pub use taskbar::{hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
 pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};

@@ -1,6 +1,6 @@
 //! The appbar negotiation: register and remove a window as an appbar, and the
 //! query, set and move sequence that reserves its band, skipped when a re-assert
-//! would change nothing.
+//! would change nothing; and a read of a band that only queries.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, RECT};
@@ -11,7 +11,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
 
 // -- Crate Imports --
-use super::appbar::AppbarPlacement;
+use super::appbar::{AppbarPlacement, AppbarReservation};
 use super::appbar_direct::appbar_message;
 use super::monitor::ScreenRectangle;
 use super::reserved_messages::APPBAR_CALLBACK_MESSAGE;
@@ -112,6 +112,45 @@ fn reservation_unchanged(
     window_rectangle: ScreenRectangle,
 ) -> bool {
     granted == Some(candidate) && window_rectangle == candidate
+}
+
+// ###########
+// # Reading #
+// ###########
+
+/// A bar's band as the shell sees it now, read without changing it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BandReading {
+    pub edge: DockEdge,
+    /// The rectangle the bar asks for: its band flush with the edge.
+    pub desired: ScreenRectangle,
+    /// What `ABM_QUERYPOS` answers for `desired` now; a query reserves
+    /// nothing.
+    pub queried: ScreenRectangle,
+    /// What the last `ABM_SETPOS` granted.
+    pub granted: Option<ScreenRectangle>,
+}
+
+impl AppbarReservation {
+    /// The bar's band as the shell sees it now; `None` once it is no longer
+    /// an appbar.
+    pub fn band_reading(&self) -> Option<BandReading> {
+        let placement = window_state_mut(self.window).and_then(|state| state.appbar)?;
+        let mut data = APPBARDATA {
+            cbSize: size_of::<APPBARDATA>() as u32,
+            hWnd: self.window,
+            uEdge: edge_to_appbar_edge(placement.edge),
+            rc: rect_from(placement.desired),
+            ..Default::default()
+        };
+        appbar_message(ABM_QUERYPOS, &mut data);
+        Some(BandReading {
+            edge: placement.edge,
+            desired: placement.desired,
+            queried: screen_rectangle_from(data.rc),
+            granted: placement.granted,
+        })
+    }
 }
 
 // ###########

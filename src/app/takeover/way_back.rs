@@ -8,9 +8,11 @@
 //! the taskbar before it sets auto-hide, since setting it, hiding and
 //! settling the bands each make Explorer lay out and show its taskbars again;
 //! a show heard meanwhile waits until the hold stands, and a refused take
-//! stops listening. Its bars settle their bands once the taskbar is hidden
-//! and before Hexway's tray is first, while the shell's appbar calls still
-//! reach Explorer. A give-back shows the taskbar
+//! stops listening. Once auto-hide is set it waits, bounded, for Explorer to
+//! release its taskbar's strips before it hides them, since a taskbar window
+//! hidden first can keep its strip. Its bars settle their bands once the
+//! taskbar is hidden and before Hexway's tray is first, while the shell's
+//! appbar calls still reach Explorer. A give-back shows the taskbar
 //! before anything else, lets the tray go, and puts auto-hide back last,
 //! checking it landed; only a checked give-back writes the record clean, so
 //! a failed one is tried again at the next start. A record that cannot be
@@ -32,6 +34,9 @@ pub(in crate::app) trait ShellHands {
     /// The Windows taskbar's auto-hide bits now, `None` when unread.
     fn taskbar_state(&mut self) -> Option<u32>;
     fn set_taskbar_state(&mut self, bits: u32);
+    /// Wait, bounded, for Explorer to release the strips its taskbar
+    /// reserves, once auto-hide is set.
+    fn await_release(&mut self);
     /// Hide every window of the Windows taskbar. Returns whether one was.
     fn hide_taskbars(&mut self) -> bool;
     fn show_taskbars(&mut self);
@@ -82,10 +87,18 @@ pub(in crate::app) struct GiveBack {
     pub(in crate::app) recorded: bool,
 }
 
+/// Whether a take that found the state `before` waits for Explorer to
+/// release its taskbar's strips: not when auto-hide was already on, since
+/// setting it changes nothing.
+pub(in crate::app) fn awaits_release(before: u32) -> bool {
+    before & AUTO_HIDE == 0
+}
+
 /// Take the Windows taskbar's place for the process `owner` (its id and
 /// start time) at `now`, in seconds since 1970 UTC: read, record, watch,
-/// set, hide, settle the bands, take the tray; a take that does not hide or
-/// whose tray is not taken stops watching and gives everything back.
+/// set, wait for the strips to be released, hide, settle the bands, take the
+/// tray; a take that does not hide or whose tray is not taken stops watching
+/// and gives everything back.
 pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), now: i64) -> Result<Hold, TakeRefusal> {
     let before = hands.taskbar_state().ok_or(TakeRefusal::StateUnread)?;
     let hold = Hold { owner_id: owner.0, owner_started: owner.1, before, applied: before | AUTO_HIDE, taken_at: now };
@@ -94,6 +107,9 @@ pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), 
     }
     hands.watch_shows();
     hands.set_taskbar_state(hold.applied);
+    if awaits_release(before) {
+        hands.await_release();
+    }
     if !hands.hide_taskbars() {
         hands.stop_watching_shows();
         give_back(hands, Some(before), LastEnd::Clean);
@@ -106,6 +122,17 @@ pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), 
         return Err(TakeRefusal::NoTray);
     }
     Ok(hold)
+}
+
+/// Hide a restarted Explorer's taskbar again for `hold`: its new taskbar
+/// reads auto-hide off and reserves its strips, so auto-hide is set as the
+/// hold applied it, the strips get their bounded wait, the new windows hide,
+/// and the new process is listened to.
+pub(in crate::app) fn rehide_after_restart(hands: &mut impl ShellHands, hold: &Hold) {
+    hands.set_taskbar_state(hold.applied);
+    hands.await_release();
+    hands.hide_taskbars();
+    hands.watch_shows();
 }
 
 /// Give the Windows taskbar back: show it, let the tray go, then put

@@ -6,24 +6,24 @@
 //! the taskbar's position on each wake and at every probe interval, pinging
 //! Explorer's tray window first so a hung one never holds the wait past its
 //! bound, and gives up at that bound. A setup's request to quit, posted
-//! meanwhile, ends the wait at once. Startup only: nothing waits on the shell
-//! once Hexway runs.
+//! meanwhile, ends the wait at once. Its rest is the one the take's wait for
+//! Explorer's taskbar to release its strip uses too.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{HWND, LPARAM, WAIT_FAILED, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Shell::{ABM_GETTASKBARPOS, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::{
-    MSG, MWMO_NONE, MsgWaitForMultipleObjectsEx, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, QS_SENDMESSAGE,
-    SMTO_ABORTIFHUNG, SMTO_BLOCK, SendMessageTimeoutW, WM_NULL,
+    MSG, PM_NOREMOVE, PeekMessageW, SMTO_ABORTIFHUNG, SMTO_BLOCK, SendMessageTimeoutW, WM_NULL,
 };
 
 // -- Crate Imports --
 use super::Error;
 use super::appbar_direct::appbar_message;
 use super::quit_for_setup::quit_for_setup_message;
+use super::sent_rest::rest_answering_sent;
 use super::system_event::{PendingSystemEvents, note_system_event, take_pending_system_events};
 use super::tray::{ExplorerTray, trace_start};
 
@@ -189,21 +189,7 @@ impl ShellWaitHands for SystemShellHands {
     }
 
     fn rest(&mut self, limit: Duration) {
-        let milliseconds = u32::try_from(limit.as_millis()).unwrap_or(u32::MAX);
-        // SAFETY: waits on this thread's own queue, with no handles, for a sent
-        // message or the timeout.
-        let status = unsafe { MsgWaitForMultipleObjectsEx(None, milliseconds, QS_SENDMESSAGE, MWMO_NONE) };
-        if status == WAIT_FAILED {
-            // Never probe in a tight loop when the queue cannot be waited on.
-            std::thread::sleep(limit);
-            return;
-        }
-        let mut message = MSG::default();
-        // SAFETY: services the messages sent to this thread; with only sent
-        // messages in its filter it retrieves and removes nothing posted.
-        unsafe {
-            let _ = PeekMessageW(&mut message, None, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
-        }
+        rest_answering_sent(limit);
     }
 }
 

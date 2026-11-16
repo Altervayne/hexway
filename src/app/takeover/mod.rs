@@ -2,12 +2,15 @@
 //! taking its place and every way it comes back, as ordered steps over
 //! hands a test can fake; the one owner of the hold, which gives the
 //! taskbar back however Hexway ends; what a start does about a hold nobody
-//! gave back; the trial and the cap on hiding it again; and the windowless
-//! `--restore-shell`.
+//! gave back; the trial and the cap on hiding it again; the looks at the
+//! bars' bands and the repair of a bar pushed off its edge; and the
+//! windowless `--restore-shell`.
 
 // Submodules.
 mod band_check;
 mod band_follow;
+mod band_push;
+mod band_push_log;
 mod commands;
 mod hold_look;
 mod process_hands;
@@ -25,8 +28,15 @@ mod win_key_choice_tests;
 #[cfg(test)]
 mod win_key_write_tests;
 
-pub(in crate::app) use band_check::{BandCheck, BandLook, band_matches};
+pub(in crate::app) use band_check::{BAND_LOOKS, BandCheck, BandLook, band_matches};
 pub(in crate::app) use band_follow::{BandFollow, BandStep};
+pub(in crate::app) use band_push::{
+    EdgeBands, Occupant, RepairBudget, RepairStep, SHOW_LIMIT, SHOW_POLL, ShowEnd, occupant_of, push_of, show_end,
+    steps_allowed,
+};
+pub(in crate::app) use band_push_log::{
+    BandsLog, BarBand, LOG_FILE_NAME, PushReport, PushedEdge, edge_name, look_label, occupant_text, report_lines, taskbar_text,
+};
 pub use commands::restore_shell;
 pub(in crate::app) use commands::{settle_record, this_installation};
 pub(in crate::app) use process_hands::unix_now;
@@ -35,5 +45,5 @@ pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};
 pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
 pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
 pub(in crate::app) use hold_look::{HoldLook, bring_back, look_at_hold};
-pub(in crate::app) use way_back::{ShellHands, WayBack, take_over};
+pub(in crate::app) use way_back::{ShellHands, WayBack, rehide_after_restart, take_over};
 pub(in crate::app) use win_key_choice::{KeyChoice, KeySwitch, keep_keys, key_switch, owner_of};
