@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::input_tests::{action, action_at, centre, click, panel_of, row, rows};
-use super::{HistoryPanel, RowAct, layout};
+use super::{HistoryFeed, HistoryPanel, RowAct, layout};
 use crate::render::DpiScale;
 use crate::ui::status::panel_input::{PanelAction, PanelKey, PanelPointer};
 
@@ -77,6 +77,25 @@ fn the_ring_reaches_the_header_link_by_tab_or_up_from_the_first_row_and_enter_op
     let mut empty = panel_of(Vec::new());
     empty.on_key(PanelKey::Tab { back: false });
     assert_eq!(empty.on_key(PanelKey::Enter).action, Some(PanelAction::OpenHistoryWindow), "even with nothing listed");
+}
+
+#[test]
+fn a_panel_opened_from_the_keyboard_has_its_first_row_ringed_at_once_or_when_the_list_brings_one() {
+    let mut panel = panel_of(rows());
+    panel.focus_first_row();
+    assert_eq!(panel.focus, Some(0));
+    assert!(panel.ring, "the ring shows");
+    assert_eq!(panel.on_key(PanelKey::Enter).action, Some(PanelAction::OpenHistoryEntry(1)), "Enter acts on it");
+    let mut empty = panel_of(Vec::new());
+    empty.focus_first_row();
+    assert_eq!(empty.focus, None, "nothing to ring yet");
+    assert!(empty.set_feed(HistoryFeed { rows: rows(), capture_key: None }));
+    assert_eq!((empty.focus, empty.ring), (Some(0), true), "the first row takes it once there is one");
+    let mut touched = panel_of(Vec::new());
+    touched.focus_first_row();
+    touched.on_key(PanelKey::Down);
+    touched.set_feed(HistoryFeed { rows: rows(), capture_key: None });
+    assert_eq!(touched.focus, None, "a key pressed since cancels the wait");
 }
 
 #[test]

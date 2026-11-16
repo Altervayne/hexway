@@ -77,6 +77,9 @@ pub struct HistoryPanel {
     copied: Option<(u64, u8, bool)>,
     /// A key put the ring on the header's link.
     link_focus: bool,
+    /// The panel opened from the keyboard: the first row takes the ring once
+    /// there is one.
+    first_wanted: bool,
     wheel_rest: i32,
     /// The words that size their own boxes, measured once per feed: the
     /// link's words, each title cut for a resting row and a row with its
@@ -103,6 +106,7 @@ impl HistoryPanel {
             pressed: None,
             copied: None,
             link_focus: false,
+            first_wanted: false,
             wheel_rest: 0,
             fitted: false,
             link_words: 0.0,
@@ -141,6 +145,7 @@ impl HistoryPanel {
         self.pressed = pressed;
         self.fitted = false;
         self.first_row = self.first_row.min(self.feed.rows.len().saturating_sub(self.shown().max(1)));
+        self.take_first_row();
         true
     }
 

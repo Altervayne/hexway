@@ -5,6 +5,8 @@
 //! under way or the session's end hides it
 //! at once, and a tip shown swaps to the next control's without waiting. The
 //! tip is a `TipSurface`, left out of captures, made at the first tip.
+//! Hexsnap's chip has one for its History button, shown as the pointer
+//! reaches it.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -15,9 +17,9 @@ use super::super::timers::OVERLAY_TIP_TIMER;
 use crate::app::status::{CardStep, CardTiming, TimerAsk};
 use super::active_tool::ActiveTool;
 use crate::app::tip_surface::{TipLook, TipPlace, TipSurface};
-use crate::platform::ScreenRectangle;
+use crate::platform::{ScreenRectangle, enumerate_monitors};
 use crate::render::{DpiScale, LogicalRect, RenderDevice};
-use crate::ui::copy::{KeyPart, combo_parts, layout_legend};
+use crate::ui::copy::{HISTORY, KeyPart, combo_parts, layout_legend};
 use crate::ui::{BarControl, CardContent, pick_shortcut, snap_shortcut, span_shortcut};
 
 /// A control of one overlay's bar, by the overlay's place.
@@ -133,6 +135,51 @@ impl AppState {
         if let Err(error) = drawn {
             self.note_render_failure("a tip failed", &error);
         }
+    }
+}
+
+impl AppState {
+    /// The pointer moved on or off Hexsnap's chip: the tip of its History
+    /// button shows at once while the pointer is on it, and goes as it
+    /// leaves.
+    pub(super) fn follow_chip_tip(&mut self) {
+        let window = self.screen_tool.snap_chip.window.as_ref();
+        let Some((rect, handle)) = window.and_then(|window| Some((window.chip.history_hovered()?, window.handle))) else {
+            return self.hide_chip_tip();
+        };
+        let (bounds, dpi) = (handle.screen_bounds(), handle.dpi());
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let on = |value: f32, from: i32| from + scale.logical_to_physical(value);
+        let anchor = ScreenRectangle {
+            left: on(rect.left, bounds.left),
+            top: on(rect.top, bounds.top),
+            right: on(rect.right, bounds.left),
+            bottom: on(rect.bottom, bounds.top),
+        };
+        let monitors = enumerate_monitors().unwrap_or_default();
+        let holds = |screen: &ScreenRectangle| anchor.left >= screen.left && anchor.left < screen.right && anchor.top >= screen.top && anchor.top < screen.bottom;
+        let screen = monitors.iter().map(|monitor| monitor.bounds).find(holds).unwrap_or(bounds);
+        // The chip's own style, as it draws.
+        let (palette, style, motion) = (self.settings.palette, self.settings.effective.look.bar_style, self.motion_scale);
+        if self.screen_tool.snap_chip.tip.is_none() {
+            match TipSurface::new(&self.render_device) {
+                Ok(surface) => self.screen_tool.snap_chip.tip = Some(surface),
+                Err(error) => return eprintln!("hexway: the tip is unavailable: {error}"),
+            }
+        }
+        let content = CardContent { title: None, lines: vec![self.catalog().text(HISTORY).to_owned()] };
+        let Some(surface) = self.screen_tool.snap_chip.tip.as_mut() else {
+            return;
+        };
+        let look = TipLook { style, palette: &palette, motion };
+        if let Err(error) = surface.show(&self.render_device, (&content, &[]), (TipPlace { anchor, screen, dpi }, look)) {
+            self.note_render_failure("a tip failed", &error);
+        }
+    }
+
+    /// The chip's tip goes at once.
+    pub(super) fn hide_chip_tip(&mut self) {
+        self.screen_tool.snap_chip.tip.iter_mut().for_each(TipSurface::hide);
     }
 }
 

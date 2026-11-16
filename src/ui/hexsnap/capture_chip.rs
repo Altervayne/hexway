@@ -3,11 +3,13 @@
 //! Show in folder, Choose a folder... when it was not saved, Copy text for
 //! text not copied), or a line for a note (a delay counting down, a
 //! fullscreen app, screens that changed, text copied or none found, no
-//! recognition language). Either has its close in the top-right corner. The
-//! window takes clicks and never focus; what a click chose comes back as a
-//! `ChipAction`.
+//! recognition language). Either has its close in the top-right corner, and
+//! a capture's chip ends its actions with the History link (see
+//! `capture_chip_actions`). The window takes clicks and never focus; what a
+//! click chose comes back as a `ChipAction`.
 
 // -- Crate Imports --
+use super::capture_chip_actions::{ACTION, action_width, actions_width};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -24,17 +26,13 @@ use crate::ui::instruments::frame_space::FrameDrawer;
 
 /// The margin round the plate its elevation is drawn in, the card's padding,
 /// the thumbnail, the gap after it, the card's narrowest and widest, a
-/// line's height, an action's height and padding, the close button, and a
-/// note's glyph.
+/// line's height, the close button, and a note's glyph.
 const MARGIN: f32 = 8.0;
 const PADDING: f32 = 12.0;
 pub const THUMBNAIL: (f32, f32) = (80.0, 56.0);
 const THUMBNAIL_GAP: f32 = 12.0;
-const CARD_WIDTH: (f32, f32) = (336.0, 480.0);
+pub(super) const CARD_WIDTH: (f32, f32) = (336.0, 480.0);
 const LINE_HEIGHT: f32 = 32.0;
-const ACTION: f32 = 20.0;
-const ACTION_PADDING: f32 = 6.0;
-const ACTION_GAP: f32 = 8.0;
 const CLOSE_SIDE: f32 = 20.0;
 const NOTE_GLYPH: f32 = 14.0;
 
@@ -50,6 +48,8 @@ pub enum ChipAction {
     CopyText,
     /// Copy a recording's file as a file.
     CopyFile,
+    /// The modules' history, an icon button that ends the actions.
+    History,
     Close,
 }
 
@@ -62,6 +62,20 @@ pub enum ChipFace {
     Card { thumbnail: Option<(u32, u32)>, title: String, detail: String, actions: Vec<(ChipAction, String)> },
     /// A note: the glyph before it, its words and an action.
     Line { mark: NoteMark, text: String, action: Option<(ChipAction, String)> },
+}
+
+impl ChipFace {
+    /// The face without its History link.
+    pub fn without_history(self) -> ChipFace {
+        let kept = |(action, _): &(ChipAction, String)| *action != ChipAction::History;
+        match self {
+            ChipFace::Card { thumbnail, title, detail, mut actions } => {
+                actions.retain(kept);
+                ChipFace::Card { thumbnail, title, detail, actions }
+            }
+            ChipFace::Line { mark, text, action } => ChipFace::Line { mark, text, action: action.filter(kept) },
+        }
+    }
 }
 
 /// The glyph before a note.
@@ -90,21 +104,35 @@ impl NoteMark {
 /// The chip's pointer state and where its buttons were drawn.
 #[derive(Debug, Default)]
 pub struct CaptureChip {
-    hits: Vec<(LogicalRect, ChipAction)>,
-    hover: Option<ChipAction>,
+    pub(super) hits: Vec<(LogicalRect, ChipAction)>,
+    pub(super) hover: Option<ChipAction>,
     pressed: Option<ChipAction>,
     /// The pointer is over the window.
     pointer_on: bool,
 }
 
-fn width_of(measure: &MeasureContext, text: &str, style: TextStyle) -> f32 {
+pub(super) fn width_of(measure: &MeasureContext, text: &str, style: TextStyle) -> f32 {
     measure.measure_text(text, style).width.ceil()
 }
 
-/// The actions' row width.
-fn actions_width(measure: &MeasureContext, actions: &[(ChipAction, String)]) -> f32 {
-    let widths = actions.iter().map(|(_, label)| width_of(measure, label, TextStyle::Caption) + ACTION_PADDING * 2.0);
-    widths.sum::<f32>() + ACTION_GAP * actions.len().saturating_sub(1) as f32
+/// The width a card's text column asks for before the card's own limits
+/// apply: its words or its actions, and the close's corner.
+pub(super) fn card_needs(measure: &MeasureContext, title: &str, detail: &str, actions: &[(ChipAction, String)]) -> f32 {
+    let words = width_of(measure, title, TextStyle::BodyStrong).max(width_of(measure, detail, TextStyle::Caption));
+    words.max(actions_width(measure, actions)) + CLOSE_SIDE + 8.0
+}
+
+/// Whether a card's words and actions fit its widest, with nothing cut: a
+/// line is not held to it. The copy budgets are held to it.
+#[cfg(test)]
+pub fn card_fits(measure: &MeasureContext, face: &ChipFace) -> bool {
+    match face {
+        ChipFace::Card { thumbnail, title, detail, actions } => {
+            let thumb = if thumbnail.is_some() { THUMBNAIL.0 + THUMBNAIL_GAP } else { 0.0 };
+            PADDING * 2.0 + thumb + card_needs(measure, title, detail, actions) <= CARD_WIDTH.1
+        }
+        ChipFace::Line { .. } => true,
+    }
 }
 
 /// The window's size for `face`, its margin included, no wider than `room`.
@@ -112,14 +140,13 @@ pub fn chip_size(measure: &MeasureContext, face: &ChipFace, room: f32) -> Logica
     let (width, height) = match face {
         ChipFace::Card { thumbnail, title, detail, actions, .. } => {
             let thumb = if thumbnail.is_some() { THUMBNAIL.0 + THUMBNAIL_GAP } else { 0.0 };
-            let words = width_of(measure, title, TextStyle::BodyStrong).max(width_of(measure, detail, TextStyle::Caption));
-            let text = words.max(actions_width(measure, actions)) + CLOSE_SIDE + 8.0;
+            let text = card_needs(measure, title, detail, actions);
             let height = PADDING * 2.0 + THUMBNAIL.1.max(20.0 + 2.0 + 16.0 + if actions.is_empty() { 0.0 } else { 6.0 + ACTION });
             ((PADDING * 2.0 + thumb + text).clamp(CARD_WIDTH.0, CARD_WIDTH.1), height)
         }
         ChipFace::Line { mark, text, action } => {
             let glyph = if mark.glyph().is_some() { NOTE_GLYPH + 8.0 } else { 0.0 };
-            let action = action.as_ref().map_or(0.0, |(_, label)| width_of(measure, label, TextStyle::Caption) + ACTION_PADDING * 2.0 + 12.0);
+            let action = action.as_ref().map_or(0.0, |action| action_width(measure, action) + 12.0);
             (10.0 + glyph + width_of(measure, text, TextStyle::Caption) + action + 8.0 + CLOSE_SIDE + 6.0, LINE_HEIGHT)
         }
     };
@@ -179,13 +206,7 @@ impl CaptureChip {
                 top += 22.0;
                 context.draw_text(detail, TextStyle::Caption, line(top, 16.0), palette.text_secondary, TextAlignment::Leading)?;
                 top += 22.0;
-                let mut action_left = left;
-                for (index, (action, label)) in actions.iter().enumerate() {
-                    let width = width_of_context(context, label) + ACTION_PADDING * 2.0;
-                    let bounds = LogicalRect { left: action_left, top, right: action_left + width, bottom: top + ACTION };
-                    self.text_action(context, (palette, style), (bounds, label), (*action, index == 0))?;
-                    action_left = bounds.right + ACTION_GAP;
-                }
+                self.draw_actions(context, (palette, style), actions, (left, top), true)?;
             }
             ChipFace::Line { mark, text, action } => {
                 let middle = (chip.top + chip.bottom) / 2.0;
@@ -198,39 +219,12 @@ impl CaptureChip {
                 let words = width_of_context(context, text);
                 let row = LogicalRect { left, top: middle - 8.0, right: left + words + 1.0, bottom: middle + 8.0 };
                 context.draw_text(text, TextStyle::Caption, row, palette.text_primary, TextAlignment::Leading)?;
-                if let Some((action, label)) = action {
-                    let action_left = row.right + 12.0;
-                    let width = width_of_context(context, label) + ACTION_PADDING * 2.0;
-                    let bounds = LogicalRect { left: action_left, top: middle - ACTION / 2.0, right: action_left + width, bottom: middle + ACTION / 2.0 };
-                    self.text_action(context, (palette, style), (bounds, label), (*action, false))?;
+                if let Some(action) = action {
+                    let at = (row.right + 12.0, middle - ACTION / 2.0);
+                    self.draw_actions(context, (palette, style), std::slice::from_ref(action), at, false)?;
                 }
             }
         }
-        Ok(())
-    }
-
-    /// A text action: the primary one on the accent, the others on the
-    /// control plate, lit while the pointer is on it.
-    fn text_action(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        (palette, style): (&Palette, BarStyle),
-        (bounds, label): (LogicalRect, &str),
-        (action, primary): (ChipAction, bool),
-    ) -> Result<(), RenderError> {
-        let shape = match style {
-            BarStyle::Premium => Shape::RoundedRect { bounds, radius: 4.0 },
-            BarStyle::Console => Shape::Rect(bounds),
-        };
-        let lit = self.hover == Some(action);
-        let (fill, ink) = match (primary, lit) {
-            (true, _) => (palette.accent, palette.on_accent),
-            (false, true) => (palette.surface_pressed, palette.text_primary),
-            (false, false) => (palette.surface_control, palette.text_primary),
-        };
-        context.fill_shape(&shape, Fill::Solid(fill))?;
-        context.draw_text(label, TextStyle::Caption, bounds, ink, TextAlignment::Center)?;
-        self.hits.push((bounds, action));
         Ok(())
     }
 
@@ -268,7 +262,7 @@ impl CaptureChip {
     }
 }
 
-fn width_of_context(context: &RenderContext<'_>, text: &str) -> f32 {
+pub(super) fn width_of_context(context: &RenderContext<'_>, text: &str) -> f32 {
     context.measure_text(text, TextStyle::Caption).width.ceil()
 }
 
@@ -298,5 +292,43 @@ mod tests {
         assert_eq!(chip.on_pointer(PointerEvent::Released { position: at(12.0) }).1, Some(ChipAction::Close));
         chip.on_pointer(PointerEvent::Exited);
         assert!(!chip.hovered());
+    }
+
+    #[test]
+    fn a_face_without_its_history_link_keeps_every_other_action() {
+        use super::{ChipFace, NoteMark};
+        let link = (ChipAction::History, "History".to_owned());
+        let card = ChipFace::Card {
+            thumbnail: None,
+            title: "t".to_owned(),
+            detail: "d".to_owned(),
+            actions: vec![(ChipAction::Open, "Open".to_owned()), link.clone()],
+        };
+        let ChipFace::Card { actions, .. } = card.without_history() else { panic!("a card") };
+        assert_eq!(actions.iter().map(|(action, _)| *action).collect::<Vec<_>>(), [ChipAction::Open]);
+        let line = ChipFace::Line { mark: NoteMark::Letters, text: "x".to_owned(), action: Some(link) };
+        assert_eq!(line.without_history(), ChipFace::Line { mark: NoteMark::Letters, text: "x".to_owned(), action: None });
+        let other = ChipFace::Line { mark: NoteMark::Info, text: "x".to_owned(), action: Some((ChipAction::LanguageSettings, "s".to_owned())) };
+        assert_eq!(other.clone().without_history(), other, "another action stays");
+    }
+
+    #[test]
+    fn the_history_button_names_its_place_for_its_tip_only_while_the_pointer_is_on_it() {
+        let history = LogicalRect { left: 100.0, top: 0.0, right: 126.0, bottom: 20.0 };
+        let hits = vec![
+            (LogicalRect { left: 30.0, top: 0.0, right: 80.0, bottom: 20.0 }, ChipAction::Open),
+            (history, ChipAction::History),
+        ];
+        let mut chip = CaptureChip { hits, ..CaptureChip::default() };
+        let at = |x: f32| LogicalPoint { x, y: 10.0 };
+        assert_eq!(chip.history_hovered(), None);
+        chip.on_pointer(PointerEvent::Moved { position: at(40.0) });
+        assert_eq!(chip.history_hovered(), None, "another button has no tip here");
+        chip.on_pointer(PointerEvent::Moved { position: at(110.0) });
+        assert_eq!(chip.history_hovered(), Some(history));
+        chip.on_pointer(PointerEvent::Pressed { position: at(110.0) });
+        assert_eq!(chip.on_pointer(PointerEvent::Released { position: at(112.0) }).1, Some(ChipAction::History));
+        chip.on_pointer(PointerEvent::Exited);
+        assert_eq!(chip.history_hovered(), None);
     }
 }

@@ -105,6 +105,8 @@ pub enum QuickAction {
     Converter,
     /// Open Hexpick's colour history window, or bring it forward.
     ColourHistory,
+    /// Open the modules' history window, or bring it forward.
+    ModuleHistory,
     /// Sign out, restart, or shut down: each confirmed first.
     SignOut,
     Restart,

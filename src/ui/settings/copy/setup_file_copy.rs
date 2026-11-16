@@ -150,6 +150,7 @@ pub const HOLDER_START: TextKey = TextKey::new("settings.setup_file.holder_start
 pub const HOLDER_PUT_BACK: TextKey = TextKey::new("settings.setup_file.holder_put_back");
 pub const HOLDER_QUIET: TextKey = TextKey::new("settings.setup_file.holder_quiet");
 pub const HOLDER_TRAY: TextKey = TextKey::new("settings.setup_file.holder_tray");
+pub const HOLDER_HISTORY: TextKey = TextKey::new("settings.setup_file.holder_history");
 /// What a replacing import takes out of Start. What: the counts, joined.
 pub const IMPORT_REMOVES: TemplateKey<1> =
     TemplateKey::new("settings.setup_file.removes", ["what"]);

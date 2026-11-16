@@ -9,6 +9,8 @@ pub enum HotkeyTarget {
     Quiet,
     /// The tray's keyboard panel's.
     Tray,
+    /// The modules' history's.
+    History,
     /// The two screen tools', kept in Hexpick's file: Hexspan's and Hexpick's.
     Measure,
     Pick,

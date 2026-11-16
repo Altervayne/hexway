@@ -115,6 +115,8 @@ pub struct EffectiveSettings {
     pub quiet: EffectiveQuiet,
     /// The shortcut to the tray's keyboard panel.
     pub tray: crate::config::tray::EffectiveTray,
+    /// The shortcut that opens the modules' history.
+    pub history: crate::config::history_hotkey::EffectiveHistory,
     /// The apps that keep the Windows key while they are in front.
     pub keys: crate::config::keys::EffectiveKeys,
     /// The name and picture Start shows for the person.
@@ -259,6 +261,7 @@ pub fn resolve_with(
             personality: EffectivePersonality::layered(&config_look.personality, &settings_look.personality),
             quiet: EffectiveQuiet::layered(&config_look.quiet, &settings_look.quiet),
             tray: crate::config::tray::EffectiveTray::layered(&config_look.tray, &settings_look.tray),
+            history: crate::config::history_hotkey::EffectiveHistory::layered(&config_look.history, &settings_look.history),
             keys: crate::config::keys::EffectiveKeys::layered(&config_look.keys, &settings_look.keys),
             account: crate::config::account::EffectiveAccount::layered(&config_look.account, &settings_look.account),
             locked_keys: SettingKey::ALL

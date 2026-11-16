@@ -48,7 +48,7 @@ pub(super) fn offer_label(offer: LineOffer) -> TextKey {
         LineOffer::RetryTaskbar => TRY_AGAIN,
         LineOffer::SwitchTo => SWITCH_TO,
         LineOffer::RemoveFromList => JUMP_REMOVE,
-        LineOffer::ColourHistory => HISTORY,
+        LineOffer::ColourHistory | LineOffer::History => HISTORY,
     }
 }
 

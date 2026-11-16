@@ -98,6 +98,9 @@ pub(super) fn map_document(
             }
             SectionClass::Quiet => read_quiet_section(section, LayerSource::ConfigFile, &mut look.quiet, diagnostics),
             SectionClass::Tray => super::tray::read_tray_section(section, LayerSource::ConfigFile, &mut look.tray, diagnostics),
+            SectionClass::History => {
+                super::history_hotkey::read_history_section(section, LayerSource::ConfigFile, &mut look.history, diagnostics);
+            }
             SectionClass::Keys => super::keys::read_keys_section(section, LayerSource::ConfigFile, &mut look.keys, diagnostics),
             SectionClass::Account => super::account::read_account_section(section, &mut look.account, diagnostics),
             SectionClass::Shell => shell_lock = read_shell_section(section, diagnostics),

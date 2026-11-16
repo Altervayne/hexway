@@ -264,6 +264,7 @@ fn singleton_operations(
                     SettingKey::StartHotkey => ChordHolder::Start,
                     SettingKey::QuietHotkey => ChordHolder::Quiet,
                     SettingKey::TrayHotkey => ChordHolder::Tray,
+                    SettingKey::HistoryHotkey => ChordHolder::History,
                     _ => ChordHolder::PutBack,
                 };
                 chords.take(holder, &value, &mut plan.left_out)

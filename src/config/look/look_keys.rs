@@ -121,6 +121,8 @@ pub struct LookLayer {
     pub quiet: QuietLayer,
     /// The shortcut to the tray's keyboard panel.
     pub tray: crate::config::tray::TrayLayer,
+    /// The shortcut that opens the modules' history.
+    pub history: crate::config::history_hotkey::HistoryLayer,
     /// The apps that keep the Windows key while they are in front.
     pub keys: crate::config::keys::KeysLayer,
     /// The name and picture Start shows for the person.
@@ -188,6 +190,7 @@ impl LookLayer {
             SettingKey::QuietPresenting => self.quiet.presenting.is_some(),
             SettingKey::QuietHotkey => self.quiet.hotkey.is_some(),
             SettingKey::TrayHotkey => self.tray.hotkey.is_some(),
+            SettingKey::HistoryHotkey => self.history.hotkey.is_some(),
             SettingKey::LeaveWinKeyTo => self.keys.leave_win_key_to.is_some(),
             SettingKey::AccountAlias => {
                 matches!(self.account.alias, Some(crate::config::account::Held::Usable(_)))

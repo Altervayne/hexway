@@ -218,6 +218,7 @@ impl AppState {
                 self.request_launch("Windows' language settings", LaunchRequest::open(LANGUAGE_SETTINGS_PAGE));
             }
             (ChipAction::CopyText, _) => self.copy_kept_text(),
+            (ChipAction::History, _) => self.open_history_from_chip(),
             (ChipAction::CopyFile, Some(path)) => self.copy_recorded_file(path),
             (ChipAction::Open | ChipAction::ShowInFolder | ChipAction::CopyFile, None) => {}
         }

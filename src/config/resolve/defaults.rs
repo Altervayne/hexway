@@ -114,6 +114,9 @@ impl EffectiveSettings {
             SettingKey::QuietPresenting => self.quiet.presenting == EffectiveQuiet::DEFAULT.presenting,
             SettingKey::QuietHotkey => self.quiet.hotkey == EffectiveQuiet::DEFAULT.hotkey,
             SettingKey::TrayHotkey => self.tray.hotkey == crate::config::tray::EffectiveTray::DEFAULT.hotkey,
+            SettingKey::HistoryHotkey => {
+                self.history.hotkey == crate::config::history_hotkey::EffectiveHistory::DEFAULT.hotkey
+            }
             SettingKey::LeaveWinKeyTo => {
                 self.keys.win_key_exclusions == crate::config::keys::built_in_win_key_exclusions()
             }

@@ -90,6 +90,8 @@ pub enum SettingKey {
     QuietHotkey,
     /// The shortcut to the tray's keyboard panel.
     TrayHotkey,
+    /// The shortcut that opens the modules' history.
+    HistoryHotkey,
     /// The apps that keep the Windows key while they are in front.
     LeaveWinKeyTo,
     /// The name and picture Start shows for the person, and the picture's
@@ -102,7 +104,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 74] = [
+    pub const ALL: [SettingKey; 75] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -172,6 +174,7 @@ impl SettingKey {
         SettingKey::QuietPresenting,
         SettingKey::QuietHotkey,
         SettingKey::TrayHotkey,
+        SettingKey::HistoryHotkey,
         SettingKey::LeaveWinKeyTo,
         SettingKey::AccountAlias,
         SettingKey::AccountPicture,

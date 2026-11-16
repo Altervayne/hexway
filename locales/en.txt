@@ -4957,6 +4957,19 @@ tray_hotkey.help = The tray's icons in a panel the keyboard can use.
 tray_hotkey.keywords = tray icons shortcut hotkey keyboard systray notification area
 tray_hotkey.step = Tray icons shortcut
 
+[settings.setup_file]
+holder_history = History
+
+[settings.hotkey]
+# {chord}: the shortcut, as keys.
+held_by_history = {chord} already opens the history.
+
+[settings.row]
+history_hotkey.label = History shortcut
+history_hotkey.help = Opens the recent captures and measures.
+history_hotkey.keywords = history shortcut hotkey keyboard recent captures screenshots recordings measures colours
+history_hotkey.step = History shortcut
+
 [run_chip]
 # The button on a watch's line that brings the watched window forward.
 switch_to = Switch to
@@ -5956,6 +5969,9 @@ pick_colour = Pick a colour
 pick_colour_keywords = colour color eyedropper picker pick hex rgb hsl screen
 colour_history = Colour history
 colour_history_keywords = colour color history picked favourites palette hex
+# The modules' history window as Start's results name it.
+module_history = History
+module_history_keywords = history recent captures screenshots recordings videos text measures colours colors hexsnap hexspan hexpick
 # The converter as Start's results name it. Its words are phrases, so they are
 # separated by commas. A query that equals one of the first words puts it
 # first; the others only find it, below the actions they also belong to.

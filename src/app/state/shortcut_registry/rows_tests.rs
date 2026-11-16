@@ -17,6 +17,7 @@ fn row_of(target: &HotkeyTarget) -> GlobalShortcut {
         HotkeyTarget::PutBack => GlobalShortcut::PutBack,
         HotkeyTarget::Quiet => GlobalShortcut::Quiet,
         HotkeyTarget::Tray => GlobalShortcut::Tray,
+        HotkeyTarget::History => GlobalShortcut::History,
         HotkeyTarget::Measure => GlobalShortcut::Measure,
         HotkeyTarget::Pick => GlobalShortcut::Pick,
         HotkeyTarget::Snap => GlobalShortcut::Capture,
@@ -25,12 +26,13 @@ fn row_of(target: &HotkeyTarget) -> GlobalShortcut {
     }
 }
 
-fn every_target() -> [HotkeyTarget; 9] {
+fn every_target() -> [HotkeyTarget; 10] {
     [
         HotkeyTarget::Start,
         HotkeyTarget::PutBack,
         HotkeyTarget::Quiet,
         HotkeyTarget::Tray,
+        HotkeyTarget::History,
         HotkeyTarget::Measure,
         HotkeyTarget::Pick,
         HotkeyTarget::Snap,

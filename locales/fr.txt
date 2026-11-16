@@ -3942,6 +3942,18 @@ tray_hotkey.help = Les icônes de la zone de notification, au clavier.
 tray_hotkey.keywords = icônes zone de notification raccourci clavier panneau
 tray_hotkey.step = raccourci des icônes de la zone de notification
 
+[settings.setup_file]
+holder_history = Historique
+
+[settings.hotkey]
+held_by_history = {chord} ouvre déjà l'historique.
+
+[settings.row]
+history_hotkey.label = Raccourci de l'historique
+history_hotkey.help = Ouvre les captures et mesures récentes.
+history_hotkey.keywords = historique raccourci clavier récent captures enregistrements mesures couleurs
+history_hotkey.step = raccourci de l'historique
+
 [run_chip]
 switch_to = Basculer
 history = Historique
@@ -4640,6 +4652,8 @@ pick_colour = Prélever une couleur
 pick_colour_keywords = couleur pipette sélecteur prélever écran hex rgb hsl
 colour_history = Historique des couleurs
 colour_history_keywords = couleur historique prélevées favoris palette hex
+module_history = Historique
+module_history_keywords = historique récent captures écran enregistrements vidéos texte mesures couleurs hexsnap hexspan hexpick
 converter = Convertisseur
 converter_first = convertisseur, conversion, convertir, conversion d'unités, convertisseur d'unités, unités, convertisseur de couleurs
 converter_keywords = convertisseur, conversion, convertir, conversion d'unités, convertisseur d'unités, unités, mesure, convertisseur de couleurs, couleur

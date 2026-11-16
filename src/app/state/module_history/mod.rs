@@ -12,6 +12,8 @@
 //! signal, as do the thumbnails the views ask of their own worker
 //! (`thumbs`). Hexway's History element and its dot are `pip` and `panel`;
 //! the panel's rows are `panel_rows` and what they ask is `panel_actions`;
+//! the ways in that are no click on the element (a chip's link, Start, the
+//! shortcut) are `reach`;
 //! the history window lists the same rows, and what it asks of the reader and
 //! the thumbnails is `window`. What the person removes is held for Undo and
 //! written later (`hold`, `undo`); a file they delete goes to the Recycle
@@ -30,6 +32,7 @@ mod panel_actions;
 mod panel_rows;
 mod pip;
 mod read;
+mod reach;
 mod thumbs;
 mod undo;
 mod window;
@@ -48,6 +51,7 @@ use pip::HistoryPip;
 use thumbs::HistoryThumbs;
 use hold::HistoryHold;
 pub(super) use hold::HoldKind;
+pub(super) use reach::history_link_drawn;
 use window::WindowAsk;
 use crate::app::module_history::{
     FileRecycler, KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, PurgeDone, ReaderHands, ReplacedCaptures,

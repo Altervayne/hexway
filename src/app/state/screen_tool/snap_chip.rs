@@ -17,12 +17,14 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::module_history::history_link_drawn;
 use super::super::run_chip::chip_pointer_event;
 use super::super::start_lifecycle::toward_bar;
 use super::super::timers::SNAP_CHIP_TIMER;
 use super::snap_chip_place::{screen_now, snap_chip_placement};
 use super::snap_delay::DelayEvent;
 use super::snap_capture::KeptCapture;
+use crate::app::tip_surface::TipSurface;
 use crate::error::Error;
 use crate::platform::{
     MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_chip_window, enumerate_monitors,
@@ -81,6 +83,8 @@ pub(super) struct SnapChip {
     pub(super) file_copied: Rc<Cell<Option<bool>>>,
     /// When it goes, unless the pointer is on it or a delay counts.
     leaves: Option<Instant>,
+    /// The tip of its History button, made at the first one.
+    pub(super) tip: Option<TipSurface>,
 }
 
 impl SnapChip {
@@ -96,6 +100,7 @@ impl SnapChip {
 
     /// Move the window onto `device`, when it was made.
     pub(super) fn rebind(&mut self, device: &RenderDevice) -> Result<(), crate::render::Error> {
+        self.tip.as_mut().map_or(Ok(()), |tip| tip.rebind(device))?;
         self.window.as_mut().map_or(Ok(()), |chip| chip.surface.rebind(device))
     }
 }
@@ -104,6 +109,8 @@ impl AppState {
     /// Show `face` on the chip by `screen`, replacing what it showed; it goes
     /// after its stay unless `stays`.
     pub(super) fn show_snap_chip(&mut self, face: ChipFace, screen: ScreenRectangle, stays: bool) {
+        self.hide_chip_tip();
+        let face = if history_link_drawn(self.role.is_module()) { face } else { face.without_history() };
         if self.screen_tool.snap_chip.window.is_none() {
             match ChipWindow::new(&self.render_device) {
                 Ok(window) => self.screen_tool.snap_chip.window = Some(window),
@@ -179,6 +186,7 @@ impl AppState {
             window.shown = false;
             window.chip.let_go();
         }
+        self.hide_chip_tip();
         self.render_device.release_frame(THUMBNAIL_KEY);
         self.host.handle().stop_timer(SNAP_CHIP_TIMER);
     }
@@ -196,6 +204,7 @@ impl AppState {
             self.screen_tool.snap_chip.leaves = Some(Instant::now() + STAY);
             self.arm_snap_chip();
         }
+        self.follow_chip_tip();
         match chosen {
             Some(action) => self.on_snap_chip_action(action),
             None if redraw => self.draw_snap_chip(),

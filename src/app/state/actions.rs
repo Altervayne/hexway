@@ -96,6 +96,7 @@ impl AppState {
             QuickAction::Measure => self.toggle_measure(),
             QuickAction::PickColour => self.toggle_pick(),
             QuickAction::ColourHistory => self.show_colour_history(),
+            QuickAction::ModuleHistory => self.open_history_from_start(),
             QuickAction::Converter => self.open_converter(None),
             QuickAction::Restart | QuickAction::ShutDown => {
                 if let Some(run) = dispatched_power(quick) {

@@ -30,6 +30,9 @@ use crate::render::{
 use crate::ui::motion::CHIP;
 use crate::ui::{LineOffer, RunChip, RunChipAction};
 
+/// How long a line stays on the run chip.
+pub(super) const LINE_SHOWN_FOR: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// The chip's window and what it shows. Field order is drop order: the
 /// surface releases before its window is destroyed.
 pub(super) struct ChipInstance {
@@ -209,6 +212,11 @@ impl AppState {
                 self.runs.runner.close();
                 self.after_runner_input(Vec::new());
                 self.show_colour_history();
+            }
+            Some(RunChipAction::History) => {
+                self.runs.runner.close();
+                self.after_runner_input(Vec::new());
+                self.open_history_from_run_chip();
             }
             Some(action) => self.answer_run(action),
             None if redraw => self.redraw_run_chip(),

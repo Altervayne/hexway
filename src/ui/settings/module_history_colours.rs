@@ -15,6 +15,11 @@ use crate::ui::module_history::{HistoryFilter, WindowTarget, format_at, format_k
 use crate::ui::HistoryAction;
 
 impl SettingsView {
+    /// Whether the window lists everything: the All filter and no search.
+    pub fn modules_shows_all(&self) -> bool {
+        self.modules.as_ref().is_some_and(|state| state.filter == HistoryFilter::All && state.search.is_empty())
+    }
+
     /// Show `filter`, as an entry point asks: the search is emptied and an
     /// open sheet, menu or confirm closed, so the filter shows whole. A removal
     /// held for Undo is left alone. Whether anything changed.

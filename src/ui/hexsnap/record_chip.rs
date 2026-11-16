@@ -20,6 +20,7 @@ use crate::ui::copy::{
     RECORD_NOTHING, RECORD_SAVED, RECORD_SCREENS_CHANGED, RECORD_STILL_SAVING, RECORD_STOPPED, RECORD_TOO_SMALL,
     RECORD_WITHOUT_EITHER, RECORD_WITHOUT_MICROPHONE, RECORD_WITHOUT_SOUND, SNAP_OPEN, SNAP_SHOW_IN_FOLDER,
 };
+use crate::ui::copy::HISTORY;
 use crate::screen_tools::Tracks;
 
 const MEGABYTE: u64 = 1 << 20;
@@ -126,6 +127,7 @@ pub fn record_chip_face(end: &RecordEnd, catalog: &Catalog) -> ChipFace {
                 action(ChipAction::Open, SNAP_OPEN),
                 action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER),
                 action(ChipAction::CopyFile, RECORD_COPY_FILE),
+                action(ChipAction::History, HISTORY),
             ];
             ChipFace::Card { thumbnail: None, title: catalog.text(title).to_owned(), detail, actions }
         }
@@ -133,13 +135,13 @@ pub fn record_chip_face(end: &RecordEnd, catalog: &Catalog) -> ChipFace {
             thumbnail: None,
             title: catalog.text(if matches!(end, RecordEnd::NotSaved { .. }) { RECORD_NOT_SAVED } else { RECORD_NOT_DISCARDED }).to_owned(),
             detail: catalog.fill(RECORD_KEPT_AS, [file]),
-            actions: vec![action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER)],
+            actions: vec![action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER), action(ChipAction::History, HISTORY)],
         },
         RecordEnd::Interrupted { file } => ChipFace::Card {
             thumbnail: None,
             title: catalog.text(RECORD_INTERRUPTED).to_owned(),
             detail: file.clone(),
-            actions: vec![action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER)],
+            actions: vec![action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER), action(ChipAction::History, HISTORY)],
         },
         RecordEnd::NotSaved { kept: None } => line(RECORD_NOT_SAVED),
         RecordEnd::NotDiscarded { kept: None } => line(RECORD_NOT_DISCARDED),
@@ -170,6 +172,31 @@ mod tests {
     use std::time::Duration;
 
     #[test]
+    fn the_action_row_with_the_history_icon_fits_the_card_in_every_language() {
+        use crate::locale::offered_languages;
+        use crate::render::RenderDevice;
+        use crate::ui::card_fits;
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let saved = RecordEnd::Saved {
+            length: Duration::from_secs(42),
+            bytes: Some(48 << 20),
+            after: SavedAfter::Asked,
+            sound_lost: Tracks::default(),
+            sound: Tracks::default(),
+        };
+        let kept = RecordEnd::NotSaved { kept: Some("a.mp4".to_owned()) };
+        let cut = RecordEnd::Interrupted { file: "a.mp4".to_owned() };
+        for tag in offered_languages() {
+            let catalog = Catalog::bundled(tag).expect("bundled");
+            for end in [&saved, &kept, &cut] {
+                let face = record_chip_face(end, catalog);
+                assert!(card_fits(&measure, &face), "{tag}: {face:?} is wider than the card's 480");
+            }
+        }
+    }
+
+    #[test]
     fn a_length_reads_in_minutes_and_seconds_and_hours_past_an_hour() {
         assert_eq!(length_words(Duration::from_millis(42_900)), "00:42");
         assert_eq!(length_words(Duration::from_secs(84)), "01:24");
@@ -188,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_video_says_so_with_its_length_size_and_three_actions() {
+    fn a_saved_video_says_so_with_its_length_size_and_its_actions_ending_with_the_history() {
         let english = Catalog::english();
         let saved = |seconds, bytes, after| RecordEnd::Saved {
             length: Duration::from_secs(seconds),
@@ -203,7 +230,8 @@ mod tests {
         };
         assert_eq!((title.as_str(), detail.as_str(), thumbnail), ("Video saved", "0:42, 48 MB", None));
         let chosen: Vec<ChipAction> = actions.iter().map(|(action, _)| *action).collect();
-        assert_eq!(chosen, [ChipAction::Open, ChipAction::ShowInFolder, ChipAction::CopyFile]);
+        assert_eq!(chosen, [ChipAction::Open, ChipAction::ShowInFolder, ChipAction::CopyFile, ChipAction::History]);
+        assert_eq!(actions.last().map(|(_, tip)| tip.as_str()), Some("History"), "the icon's tip names it");
         let ChipFace::Card { title, detail, .. } = record_chip_face(&saved(137, None, SavedAfter::LowSpace), english) else { panic!("a card") };
         assert_eq!((title.as_str(), detail.as_str()), ("Stopped: the disk is almost full. Kept.", "2:17"));
         let ChipFace::Card { detail, .. } = record_chip_face(&saved(754, None, SavedAfter::Fault), english) else { panic!("a card") };
@@ -238,11 +266,11 @@ mod tests {
         let ChipFace::Card { title, detail, actions, .. } = record_chip_face(&kept, english) else { panic!("a card") };
         assert_eq!(title, "Video not saved.");
         assert_eq!(detail, "Kept as Screen Recording 2026-11-06 101500.hexsnap-recording");
-        assert_eq!(actions.len(), 1);
+        assert_eq!(actions.iter().map(|(action, _)| *action).collect::<Vec<_>>(), [ChipAction::ShowInFolder, ChipAction::History]);
         let cut = RecordEnd::Interrupted { file: "Screen Recording 2026-11-04 145203.mp4".to_owned() };
         let ChipFace::Card { title, detail, actions, thumbnail } = record_chip_face(&cut, english) else { panic!("a card") };
         assert_eq!((title.as_str(), detail.as_str(), thumbnail), ("A recording was interrupted.", "Screen Recording 2026-11-04 145203.mp4", None));
-        assert_eq!(actions.iter().map(|(action, _)| *action).collect::<Vec<_>>(), [ChipAction::ShowInFolder]);
+        assert_eq!(actions.iter().map(|(action, _)| *action).collect::<Vec<_>>(), [ChipAction::ShowInFolder, ChipAction::History]);
         let held = RecordEnd::NotDiscarded { kept: Some("Screen Recording.hexsnap-recording".to_owned()) };
         let ChipFace::Card { title, detail, .. } = record_chip_face(&held, english) else { panic!("a card") };
         assert_eq!((title.as_str(), detail.as_str()), ("Video not discarded.", "Kept as Screen Recording.hexsnap-recording"));

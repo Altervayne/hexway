@@ -212,6 +212,7 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::PickColour => &super::glyph_instruments::EYEDROPPER,
         QuickAction::Converter => &super::glyph_instruments::SWAP,
         QuickAction::ColourHistory => &glyph_set::PAGE,
+        QuickAction::ModuleHistory => &super::history_glyphs::HISTORY,
         QuickAction::OpenSettings => &glyph_set::SETTINGS,
         QuickAction::SignOut => &glyph_set::SIGN_OUT,
         QuickAction::Restart => &glyph_set::RESTART,

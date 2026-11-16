@@ -118,6 +118,8 @@ pub use hexsnap::{
     THUMBNAIL, chip_size, draw_countdown_face, draw_record_strip, length_words, record_bar_size, record_chip_face,
     size_words, snap_control, snap_shortcut,
 };
+#[cfg(test)]
+pub use hexsnap::card_fits;
 pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control, span_shortcut};
 pub use instruments::bar_state::{BarControl, BarPhase, BarState};
 pub use instruments::loupe::LoupeShown;

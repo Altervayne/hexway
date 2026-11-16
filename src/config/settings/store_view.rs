@@ -80,6 +80,12 @@ pub(super) fn read_view(document: &IniDocument, source: StoreSource, diagnostics
             SettingsSection::Tray => {
                 crate::config::tray::read_tray_section(section, LayerSource::SettingsFile, &mut look.tray, diagnostics);
             }
+            SettingsSection::History => crate::config::history_hotkey::read_history_section(
+                section,
+                LayerSource::SettingsFile,
+                &mut look.history,
+                diagnostics,
+            ),
             SettingsSection::Account => read_account_section(section, &mut look.account, diagnostics),
             SettingsSection::Keys => {
                 crate::config::keys::read_keys_section(section, LayerSource::SettingsFile, &mut look.keys, diagnostics);

@@ -22,6 +22,7 @@ use crate::ui::copy::{
     SNAP_NOT_SAVED, SNAP_NO_TEXT, SNAP_NO_TEXT_LANGUAGE, SNAP_ON_CLIPBOARD, SNAP_OPEN, SNAP_PRIVACY, SNAP_SAVED_TO,
     SNAP_SAVE_OFF, SNAP_SHOW_IN_FOLDER, SNAP_TEXT_COPIED, SNAP_TEXT_NOT_COPIED, SNAP_TEXT_NOT_READ, SNAP_TEXT_REFUSED,
 };
+use crate::ui::copy::HISTORY;
 use crate::ui::{ChipAction, ChipFace, NoteMark};
 
 /// What became of a capture.
@@ -69,6 +70,8 @@ pub(super) fn capture_face(outcome: &CaptureOutcome, catalog: &Catalog) -> ChipF
         (Err(failure), None) => (SNAP_NOT_COPIED, format!("{} {}", reason(failure), text(SNAP_SAVE_OFF)), Vec::new()),
         (Err(_), Some(Err(_))) => (SNAP_NOT_SAVED, text(SNAP_NOT_COPIED_EITHER), choose),
     };
+    // Every capture is in the history, saved or not, so the link ends each card.
+    let actions = actions.into_iter().chain([(ChipAction::History, text(HISTORY))]).collect();
     ChipFace::Card { thumbnail: outcome.thumbnail, title: text(title), detail, actions }
 }
 
@@ -109,17 +112,23 @@ impl TextOutcome {
 pub(super) fn text_face(outcome: &TextOutcome, catalog: &Catalog) -> ChipFace {
     let text = |key| catalog.text(key).to_owned();
     let note = |mark, words| ChipFace::Line { mark, text: words, action: None };
+    let history = || (ChipAction::History, text(HISTORY));
     let not_copied = |reason| ChipFace::Card {
         thumbnail: None,
         title: text(SNAP_TEXT_NOT_COPIED),
         detail: text(reason),
-        actions: vec![(ChipAction::CopyText, text(SNAP_COPY_TEXT))],
+        actions: vec![(ChipAction::CopyText, text(SNAP_COPY_TEXT)), history()],
     };
     match outcome {
-        TextOutcome::Copied(read) if read.lines == 1 => note(NoteMark::Letters, catalog.count(SNAP_TEXT_COPIED, 1, [])),
+        // Text that was read is in the history, so its chip links there.
+        TextOutcome::Copied(read) if read.lines == 1 => ChipFace::Line {
+            mark: NoteMark::Letters,
+            text: catalog.count(SNAP_TEXT_COPIED, 1, []),
+            action: Some(history()),
+        },
         TextOutcome::Copied(read) => {
             let title = catalog.count(SNAP_TEXT_COPIED, read.lines, []);
-            ChipFace::Card { thumbnail: None, title, detail: read.preview.clone(), actions: Vec::new() }
+            ChipFace::Card { thumbnail: None, title, detail: read.preview.clone(), actions: vec![history()] }
         }
         TextOutcome::NotCopied(CopyFailure::Busy) => not_copied(SNAP_CLIPBOARD_BUSY),
         TextOutcome::NotCopied(CopyFailure::Failed(_)) => not_copied(SNAP_TEXT_REFUSED),
@@ -171,20 +180,21 @@ mod tests {
         let english = Catalog::english();
         let (title, detail, actions) = lines(capture_face(&outcome(Ok(()), saved()), english));
         assert_eq!((title.as_str(), detail.as_str()), ("Copied and saved", "Screenshot 2026-11-04 145203.png"));
-        assert_eq!(actions, [ChipAction::Open, ChipAction::ShowInFolder]);
+        assert_eq!(actions, [ChipAction::Open, ChipAction::ShowInFolder, ChipAction::History]);
         let (title, detail, actions) = lines(capture_face(&outcome(Ok(()), None), english));
-        assert_eq!((title.as_str(), detail.as_str(), actions.len()), ("Copied", "Save captures is off.", 0));
+        assert_eq!((title.as_str(), detail.as_str()), ("Copied", "Save captures is off."));
+        assert_eq!(actions, [ChipAction::History], "a capture kept only on the clipboard still links to the history");
         let refused = Some(Err(SaveFailure::NoSpace));
         let (title, detail, actions) = lines(capture_face(&outcome(Ok(()), refused.clone()), english));
         assert_eq!((title.as_str(), detail.as_str()), ("Not saved", "It is on the clipboard."));
-        assert_eq!(actions, [ChipAction::ChooseFolder], "never a silent loss");
+        assert_eq!(actions, [ChipAction::ChooseFolder, ChipAction::History], "never a silent loss");
         let (title, detail, _) = lines(capture_face(&outcome(Err(CopyFailure::Busy), saved()), english));
         assert_eq!((title.as_str(), detail.as_str()), ("Not copied", "The clipboard is busy. Saved to Screenshots."));
         let (title, _, actions) = lines(capture_face(&outcome(Err(CopyFailure::Failed(5)), refused), english));
-        assert_eq!((title.as_str(), actions), ("Not saved", vec![ChipAction::ChooseFolder]));
+        assert_eq!((title.as_str(), actions), ("Not saved", vec![ChipAction::ChooseFolder, ChipAction::History]));
         let unencoded = Some(Err(SaveFailure::NotEncoded));
         let (_, _, actions) = lines(capture_face(&outcome(Err(CopyFailure::Failed(0)), unencoded), english));
-        assert!(actions.is_empty(), "nothing to save elsewhere");
+        assert_eq!(actions, [ChipAction::History], "nothing to save elsewhere, the entry is still in the history");
     }
 
     #[test]
@@ -208,9 +218,15 @@ mod tests {
         let english = Catalog::english();
         let read = |count| TextOutcome::Copied(RecognizedText { text: String::new(), lines: count, preview: "Every surface...".to_owned() });
         let line = |mark, text: &str| ChipFace::Line { mark, text: text.to_owned(), action: None };
-        assert_eq!(text_face(&read(1), english), line(NoteMark::Letters, "Copied 1 line of text"));
+        let linked = |text: &str| ChipFace::Line {
+            mark: NoteMark::Letters,
+            text: text.to_owned(),
+            action: Some((ChipAction::History, "History".to_owned())),
+        };
+        assert_eq!(text_face(&read(1), english), linked("Copied 1 line of text"));
         let (title, detail, actions) = lines(text_face(&read(3), english));
-        assert_eq!((title.as_str(), detail.as_str(), actions.len()), ("Copied 3 lines of text", "Every surface...", 0));
+        assert_eq!((title.as_str(), detail.as_str()), ("Copied 3 lines of text", "Every surface..."));
+        assert_eq!(actions, [ChipAction::History]);
         assert_eq!(text_face(&TextOutcome::NothingFound, english), line(NoteMark::Letters, "No text found."));
         let ChipFace::Line { mark, text, action } = text_face(&TextOutcome::NoLanguage, english) else { panic!("a line") };
         assert_eq!((mark, text.as_str()), (NoteMark::Info, "No text recognition language is installed."));
@@ -218,16 +234,48 @@ mod tests {
         assert_eq!(text_face(&TextOutcome::NotRead, english), line(NoteMark::None, "The text could not be read."));
         let (title, detail, actions) = lines(text_face(&TextOutcome::NotCopied(CopyFailure::Busy), english));
         assert_eq!((title.as_str(), detail.as_str()), ("Text not copied", "The clipboard is busy."));
-        assert_eq!(actions, [ChipAction::CopyText], "never a silent loss: the text is offered");
+        assert_eq!(actions, [ChipAction::CopyText, ChipAction::History], "never a silent loss: the text is offered");
         let changed = TextOutcome::ClipboardChanged(RecognizedText { text: "x".to_owned(), lines: 1, preview: "x".to_owned() });
         let (title, detail, actions) = lines(text_face(&changed, english));
         assert_eq!((title.as_str(), detail.as_str()), ("Text not copied", "Something else was copied while the text was read."));
-        assert_eq!(actions, [ChipAction::CopyText]);
+        assert_eq!(actions, [ChipAction::CopyText, ChipAction::History]);
         assert_eq!(lines(text_face(&TextOutcome::NotCopied(CopyFailure::Failed(5)), english)).1, "The clipboard refused the text.");
         assert!(!TextOutcome::NothingFound.said().contains("above"), "the error stream says what happened");
         let french = Catalog::bundled("fr").expect("bundled");
         assert_eq!(lines(text_face(&changed, french)).0, "Texte non copi\u{e9}");
-        assert_eq!(text_face(&read(1), french), line(NoteMark::Letters, "1\u{a0}ligne de texte copi\u{e9}e"));
+        let ChipFace::Line { text, action, .. } = text_face(&read(1), french) else { panic!("a line") };
+        assert_eq!(text, "1\u{a0}ligne de texte copi\u{e9}e");
+        assert_eq!(action, Some((ChipAction::History, "Historique".to_owned())), "the tip is the link's name");
         assert_eq!(lines(text_face(&read(3), french)).0, "3\u{a0}lignes de texte copi\u{e9}es");
+    }
+
+    #[test]
+    fn a_card_with_the_history_icon_fits_the_widest_card_in_every_language() {
+        use crate::locale::offered_languages;
+        use crate::render::RenderDevice;
+        use crate::ui::card_fits;
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let short = Some(Ok(PathBuf::from(r"C:\a\b.png")));
+        let refused = Some(Err(SaveFailure::NoSpace));
+        let read = RecognizedText { text: String::new(), lines: 3, preview: "x".to_owned() };
+        for tag in offered_languages() {
+            let catalog = Catalog::bundled(tag).expect("bundled");
+            let faces = [
+                capture_face(&outcome(Ok(()), short.clone()), catalog),
+                capture_face(&outcome(Ok(()), refused.clone()), catalog),
+                text_face(&TextOutcome::NotCopied(CopyFailure::Busy), catalog),
+                text_face(&TextOutcome::Copied(read.clone()), catalog),
+            ];
+            for face in faces {
+                assert!(card_fits(&measure, &face), "{tag}: {face:?} is wider than the card's 480");
+            }
+            // The one-line text chip, which `card_fits` leaves alone, with the icon.
+            let one_line = RecognizedText { text: String::new(), lines: 1, preview: String::new() };
+            let line = text_face(&TextOutcome::Copied(one_line), catalog);
+            assert!(matches!(line, ChipFace::Line { action: Some((ChipAction::History, _)), .. }));
+            let width = crate::ui::chip_size(&measure, &line, 10_000.0).width;
+            assert!(width <= 480.0 + 16.0, "{tag}: the one-line text chip is {width} wide, past the cap and its margin");
+        }
     }
 }

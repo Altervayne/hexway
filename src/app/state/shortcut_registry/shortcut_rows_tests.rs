@@ -34,6 +34,7 @@ fn sources() -> ShortcutSources<'static> {
         quiet: HotkeySetting::Off,
         tray: HotkeySetting::Off,
         tray_held: true,
+        history: HotkeySetting::Off,
         measure_registered: None,
         pick_registered: None,
         measure_stored: HotkeySetting::Off,
@@ -189,6 +190,7 @@ fn every_shortcut_is_listed_once_in_the_group_of_its_owner() {
     assert_eq!(group(HotkeyTarget::Start), ListGroup::Start);
     assert_eq!(group(HotkeyTarget::Quiet), ListGroup::Hexway);
     assert_eq!(group(HotkeyTarget::Tray), ListGroup::Hexway);
+    assert_eq!(group(HotkeyTarget::History), ListGroup::Hexway);
     assert_eq!(group(HotkeyTarget::PutBack), ListGroup::Hives);
     assert_eq!(group(HotkeyTarget::Hive("work".to_owned())), ListGroup::Hives);
     assert_eq!(group(HotkeyTarget::Routine("ready".to_owned())), ListGroup::Routines);
@@ -201,7 +203,7 @@ fn every_shortcut_is_listed_once_in_the_group_of_its_owner() {
         hotkey: HotkeySetting::Off,
     });
     let hotkeys = all.iter().filter(|line| line.target().is_some()).count();
-    assert_eq!(hotkeys, 9, "seven globals, a hive and a routine; Print Screen's switch is no chord");
+    assert_eq!(hotkeys, 10, "eight globals, a hive and a routine; Print Screen's switch is no chord");
     let win = all.iter().filter(|line| matches!(line.source, LineSource::Win(_))).count();
     let fixed = all.len() - hotkeys - win;
     let tool = |scope: ToolScope| TOOL_KEYS.iter().filter(|def| def.scope == Scope::Tool(scope)).count();

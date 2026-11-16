@@ -81,6 +81,7 @@ impl SettingKey {
             | SettingKey::QuickIndicatorApps => SECTION_QUICK_SETTINGS,
             SettingKey::QuietPresenting | SettingKey::QuietHotkey => SECTION_QUIET,
             SettingKey::TrayHotkey => crate::config::tray::SECTION_TRAY,
+            SettingKey::HistoryHotkey => crate::config::history_hotkey::SECTION_HISTORY_HOTKEY,
             SettingKey::LeaveWinKeyTo => crate::config::keys::SECTION_KEYS,
             SettingKey::MediaTitles
             | SettingKey::MediaLinger
@@ -163,6 +164,7 @@ impl SettingKey {
             SettingKey::QuietPresenting => KEY_PRESENTING,
             SettingKey::QuietHotkey => KEY_QUIET_HOTKEY,
             SettingKey::TrayHotkey => crate::config::tray::KEY_TRAY_HOTKEY,
+            SettingKey::HistoryHotkey => crate::config::history_hotkey::KEY_HISTORY_HOTKEY,
             SettingKey::LeaveWinKeyTo => crate::config::keys::KEY_LEAVE_WIN_KEY_TO,
             SettingKey::AccountAlias => KEY_ALIAS,
             SettingKey::AccountPicture => KEY_PICTURE,

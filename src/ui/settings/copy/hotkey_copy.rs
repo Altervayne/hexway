@@ -37,6 +37,7 @@ const HELD_BY_PUT_BACK: TemplateKey<1> =
     TemplateKey::new("settings.hotkey.held_by_put_back", ["chord"]);
 const HELD_BY_QUIET: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_quiet", ["chord"]);
 const HELD_BY_TRAY: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_tray", ["chord"]);
+const HELD_BY_HISTORY: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_history", ["chord"]);
 const HELD_BY_MEASURE: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_measure", ["chord"]);
 const HELD_BY_PICK: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_pick", ["chord"]);
 const HELD_BY_SNAP: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_snap", ["chord"]);
@@ -55,6 +56,7 @@ pub fn held_by(owner: &HotkeyTarget, chord: HotkeyChord, hive_name: &str) -> Phr
         HotkeyTarget::PutBack => Phrase::new(HELD_BY_PUT_BACK),
         HotkeyTarget::Quiet => Phrase::new(HELD_BY_QUIET),
         HotkeyTarget::Tray => Phrase::new(HELD_BY_TRAY),
+        HotkeyTarget::History => Phrase::new(HELD_BY_HISTORY),
         HotkeyTarget::Measure => Phrase::new(HELD_BY_MEASURE),
         HotkeyTarget::Pick => Phrase::new(HELD_BY_PICK),
         HotkeyTarget::Snap => Phrase::new(HELD_BY_SNAP),

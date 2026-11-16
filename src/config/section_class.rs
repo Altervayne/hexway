@@ -1,7 +1,7 @@
 //! The `config.ini` section classifier. A section's class comes from its name
 //! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, `[monitoring]`,
 //! `[clock]`, `[start]`, `[window_list]`, `[hives]`, `[calendar]`, `[quick_settings]`, `[media]`
-//! `[personality]`, `[quiet]`, `[tray]`, `[account]` and `[shell]` sections, the bare `[launcher]` and named `[launcher.<name>]`
+//! `[personality]`, `[quiet]`, `[tray]`, `[history]`, `[account]` and `[shell]` sections, the bare `[launcher]` and named `[launcher.<name>]`
 //! entries, and monitor sections shaped `\\.\DISPLAY<digits>`. Any other name
 //! is unknown, never a preference for a monitor that does not exist.
 
@@ -47,6 +47,7 @@ pub(super) enum SectionClass {
     Personality,
     Quiet,
     Tray,
+    History,
     Keys,
     Account,
     Shell,
@@ -91,6 +92,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::Quiet
     } else if name.eq_ignore_ascii_case(super::tray::SECTION_TRAY) {
         SectionClass::Tray
+    } else if name.eq_ignore_ascii_case(super::history_hotkey::SECTION_HISTORY_HOTKEY) {
+        SectionClass::History
     } else if name.eq_ignore_ascii_case(super::keys::SECTION_KEYS) {
         SectionClass::Keys
     } else if name.eq_ignore_ascii_case(super::account::SECTION_ACCOUNT) {

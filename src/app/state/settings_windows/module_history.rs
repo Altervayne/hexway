@@ -34,12 +34,14 @@ impl AppState {
         let opening = self.asked_from(SettingsOpening::Requested);
         self.close_start(StartClose::HandOver);
         self.drop_hover_card();
-        if seen && !self.role.is_module() {
-            self.note_history_opened(SystemTime::now());
-        }
+        let module = self.role.is_module();
         if let Some(instance) = &self.settings_app.modules_window {
             bring_forward(instance.handle);
+            let way = if module { SeenWay::ModuleRole } else { SeenWay::BroughtForward { shows_all: instance.view.modules_shows_all() } };
             self.modules_history_asked_again();
+            if seen && counts_as_seen(way) {
+                self.note_history_opened(SystemTime::now());
+            }
             return;
         }
         let memory = &self.settings_app.modules_memory;
@@ -61,6 +63,10 @@ impl AppState {
         instance.view.modules_set_view(self.settings_app.modules_memory.view());
         self.frame_pane(&mut instance);
         self.settings_app.modules_window = Some(instance);
+        let way = if module { SeenWay::ModuleRole } else { SeenWay::FreshWindow };
+        if seen && counts_as_seen(way) {
+            self.note_history_opened(SystemTime::now());
+        }
         self.settings_app.acting = Pane::ModulesHistory;
         self.history_window_opened();
         self.show_pane(Pane::ModulesHistory);
@@ -141,6 +147,33 @@ impl AppState {
     }
 }
 
+/// How the history came to be shown to the person, for whether what is new
+/// in it was seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), expect(dead_code, reason = "the panel counts in its own open and a failed open asks nothing; both are kept so the table is whole"))]
+enum SeenWay {
+    /// Its panel, which lists the latest and counts at once.
+    Panel,
+    /// The window, made now and showing everything.
+    FreshWindow,
+    /// The window already open, brought forward on the view it was left on.
+    BroughtForward { shows_all: bool },
+    /// The window could not open.
+    FailedOpen,
+    /// A module's own program, which never lights or clears the dot.
+    ModuleRole,
+}
+
+/// Whether a way of showing the history counts it as seen: only a view that
+/// shows everything new does.
+fn counts_as_seen(way: SeenWay) -> bool {
+    match way {
+        SeenWay::Panel | SeenWay::FreshWindow => true,
+        SeenWay::BroughtForward { shows_all } => shows_all,
+        SeenWay::FailedOpen | SeenWay::ModuleRole => false,
+    }
+}
+
 /// Where Start's "Colour history" and the pick chip's link lead.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ColourRoute {
@@ -172,8 +205,18 @@ fn screen_named(device: &str) -> Option<Monitor> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ColourRoute, colour_history_route};
+    use super::{ColourRoute, SeenWay, colour_history_route, counts_as_seen};
     use crate::ui::HistoryFilter;
+
+    #[test]
+    fn only_a_view_showing_everything_new_counts_the_history_as_seen() {
+        assert!(counts_as_seen(SeenWay::Panel));
+        assert!(counts_as_seen(SeenWay::FreshWindow));
+        assert!(counts_as_seen(SeenWay::BroughtForward { shows_all: true }), "the All filter, no search");
+        assert!(!counts_as_seen(SeenWay::BroughtForward { shows_all: false }), "another filter or a search hides some");
+        assert!(!counts_as_seen(SeenWay::FailedOpen), "a window that never opened shows nothing");
+        assert!(!counts_as_seen(SeenWay::ModuleRole), "a lone program leaves the dot");
+    }
 
     #[test]
     fn start_and_the_pick_chip_reach_the_history_window_on_colours_and_only_the_lone_hexpick_keeps_its_own_window() {

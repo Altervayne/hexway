@@ -32,6 +32,13 @@ impl Bar {
         self.status.history_unseen.replace(unseen) != unseen && self.spec.shows(BarModule::History)
     }
 
+    /// Where the History panel opens from: the History element's anchor, when
+    /// the bar has laid it out.
+    pub fn history_anchor(&self) -> Option<super::StartAnchor> {
+        let element = self.layout.elements.iter().find(|element| element.kind == ModuleKind::History)?;
+        self.start_anchor(element.path)
+    }
+
     /// The indicators that show; a new set lays the bar out again, once the
     /// pointer is off the bar's elements.
     pub fn set_indicators(&mut self, shown: IndicatorsShown) -> bool {

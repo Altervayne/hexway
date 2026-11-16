@@ -20,6 +20,7 @@ mod handover;
 mod held_images;
 mod hexpick;
 mod hexsnap;
+mod history_hotkey;
 mod hives;
 mod image_users;
 mod images;

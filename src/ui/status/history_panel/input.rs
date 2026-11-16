@@ -29,6 +29,7 @@ impl HistoryPanel {
                 }
             }
             PanelPointer::Pressed(position) => {
+                self.first_wanted = false;
                 self.ring = false;
                 self.link_focus = false;
                 let target = self.target_at(position);
@@ -50,7 +51,23 @@ impl HistoryPanel {
         PanelOutcome::redraw((self.hovered, self.pressed, self.focus) != before)
     }
 
+    /// The panel opened from the keyboard: the ring goes on the first row,
+    /// now or when the list brings one.
+    pub fn focus_first_row(&mut self) {
+        self.first_wanted = true;
+        self.take_first_row();
+    }
+
+    /// Put the ring on the first row when a key opened the panel and a row
+    /// is there to take it.
+    pub(super) fn take_first_row(&mut self) {
+        if self.first_wanted && !self.feed.rows.is_empty() {
+            (self.first_wanted, self.focus, self.ring, self.first_row) = (false, Some(0), true, 0);
+        }
+    }
+
     pub fn on_key(&mut self, key: PanelKey) -> PanelOutcome {
+        self.first_wanted = false;
         let count = self.feed.rows.len();
         let page = self.shown().max(1);
         if self.link_focus {

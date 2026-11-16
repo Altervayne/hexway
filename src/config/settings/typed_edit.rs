@@ -112,6 +112,7 @@ pub enum Edit {
     QuietPresenting(bool),
     QuietHotkey(HotkeySetting),
     TrayHotkey(HotkeySetting),
+    HistoryHotkey(HotkeySetting),
     /// The apps that keep the Windows key, as the key's text (`none` or the
     /// comma-separated list).
     LeaveWinKeyTo(String),
@@ -177,9 +178,11 @@ impl Edit {
             Edit::StartTerminal(choice) => choice.token(),
             Edit::StartSide(side) => side.token().to_owned(),
             Edit::SideItems(items) => SideItem::list_text(items),
-            Edit::StartHotkey(hotkey) | Edit::PutBackHotkey(hotkey) | Edit::QuietHotkey(hotkey) | Edit::TrayHotkey(hotkey) => {
-                hotkey.canonical_text()
-            }
+            Edit::StartHotkey(hotkey)
+            | Edit::PutBackHotkey(hotkey)
+            | Edit::QuietHotkey(hotkey)
+            | Edit::TrayHotkey(hotkey)
+            | Edit::HistoryHotkey(hotkey) => hotkey.canonical_text(),
             Edit::WindowButtons(buttons) => buttons.token().to_owned(),
             Edit::WindowGrouping(grouping) => grouping.token().to_owned(),
             Edit::WindowExpand(expand) => expand.token().to_owned(),
@@ -417,6 +420,9 @@ mod tests {
         assert_eq!(round_trip(&Edit::QuietHotkey(HotkeySetting::Off)).quiet.hotkey, Some(HotkeySetting::Off));
         assert_eq!(round_trip(&Edit::TrayHotkey(chord)).tray.hotkey, Some(chord));
         assert_eq!(round_trip(&Edit::TrayHotkey(HotkeySetting::Off)).tray.hotkey, Some(HotkeySetting::Off));
+        assert_eq!(round_trip(&Edit::HistoryHotkey(chord)).history.hotkey, Some(chord));
+        assert_eq!(round_trip(&Edit::HistoryHotkey(HotkeySetting::Off)).history.hotkey, Some(HotkeySetting::Off));
+        assert_eq!(Edit::HistoryHotkey(chord).key(), SettingKey::HistoryHotkey);
         let exclusions = round_trip(&Edit::LeaveWinKeyTo("mstsc.exe, vmconnect.exe".to_owned())).keys;
         assert_eq!(
             exclusions.leave_win_key_to,

@@ -23,6 +23,7 @@ pub(in crate::app::state) struct ShortcutSources<'state> {
     pub(in crate::app::state) quiet: HotkeySetting,
     pub(in crate::app::state) tray: HotkeySetting,
     pub(in crate::app::state) tray_held: bool,
+    pub(in crate::app::state) history: HotkeySetting,
     /// Hexspan's and Hexpick's chords as the screen tools last read Hexpick's
     /// file: what registers.
     pub(in crate::app::state) measure_registered: Option<HotkeyChord>,
@@ -70,6 +71,7 @@ impl<'state> ShortcutSources<'state> {
             quiet: effective.quiet.hotkey,
             tray: effective.tray.hotkey,
             tray_held: live.tray_held,
+            history: effective.history.hotkey,
             measure_registered: live.measure,
             pick_registered: live.pick,
             measure_stored: hexpick.ruler.hotkey,
@@ -122,6 +124,7 @@ pub(in crate::app::state) fn entries(sources: &ShortcutSources) -> Vec<ShortcutE
                 live: tray_chord(sources.tray, sources.tray_held),
                 inactive: (!sources.tray_held).then_some(Inactive::TrayNotHeld),
             }),
+            GlobalShortcut::History => entries.push(plain(HotkeyTarget::History, sources.history)),
             GlobalShortcut::Measure => {
                 entries.push(tool(HotkeyTarget::Measure, sources.measure_stored, sources.measure_registered));
             }
@@ -154,6 +157,7 @@ pub(in crate::app::state) fn usage_of(target: HotkeyTarget) -> Option<HotkeyUse>
         HotkeyTarget::PutBack => Some(HotkeyUse::PutBack),
         HotkeyTarget::Quiet => Some(HotkeyUse::Quiet),
         HotkeyTarget::Tray => Some(HotkeyUse::Tray),
+        HotkeyTarget::History => Some(HotkeyUse::History),
         HotkeyTarget::Measure => Some(HotkeyUse::Measure),
         HotkeyTarget::Pick => Some(HotkeyUse::Pick),
         HotkeyTarget::Snap => Some(HotkeyUse::Snap),
@@ -168,6 +172,7 @@ pub(in crate::app::state) fn target_of(usage: &HotkeyUse) -> HotkeyTarget {
         HotkeyUse::PutBack => HotkeyTarget::PutBack,
         HotkeyUse::Quiet => HotkeyTarget::Quiet,
         HotkeyUse::Tray => HotkeyTarget::Tray,
+        HotkeyUse::History => HotkeyTarget::History,
         HotkeyUse::Measure => HotkeyTarget::Measure,
         HotkeyUse::Pick => HotkeyTarget::Pick,
         HotkeyUse::Snap => HotkeyTarget::Snap,

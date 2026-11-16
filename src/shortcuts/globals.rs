@@ -19,6 +19,9 @@ pub(crate) enum GlobalShortcut {
     /// The tray's keyboard panel's: registered only while Hexway holds the
     /// tray.
     Tray,
+    /// The modules' history's: its panel on a bar that shows it, else its
+    /// window.
+    History,
     /// Hexspan's.
     Measure,
     /// Hexpick's.
@@ -44,11 +47,12 @@ pub(crate) struct GlobalDef {
 /// Every global shortcut: the chords in the order that settles a clash, and
 /// Print Screen's switch after Hexsnap's chord, which registers on its own
 /// after the chords and settles nothing.
-pub(crate) const GLOBALS: [GlobalDef; 10] = [
+pub(crate) const GLOBALS: [GlobalDef; 11] = [
     global(GlobalShortcut::Start, "hexway.start", Owner::Hexway, KeyFile::Hexway, HotkeySetting::DEFAULT, Some(SettingKey::StartHotkey)),
     global(GlobalShortcut::PutBack, "hexway.put_back", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::HivePutBackHotkey)),
     global(GlobalShortcut::Quiet, "hexway.quiet", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::QuietHotkey)),
     global(GlobalShortcut::Tray, "hexway.tray", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::TrayHotkey)),
+    global(GlobalShortcut::History, "history.open", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::HistoryHotkey)),
     global(GlobalShortcut::Measure, "hexspan.measure", Owner::Hexspan, KeyFile::Hexspan, HotkeySetting::Off, None),
     global(GlobalShortcut::Pick, "hexpick.pick", Owner::Hexpick, KeyFile::Hexpick, HotkeySetting::Off, None),
     global(GlobalShortcut::Capture, "hexsnap.capture", Owner::Hexsnap, KeyFile::Hexsnap, HotkeySetting::Off, None),

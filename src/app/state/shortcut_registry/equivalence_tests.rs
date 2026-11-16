@@ -66,7 +66,7 @@ fn chord_of(setting: HotkeySetting) -> Option<HotkeyChord> {
 
 fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
     let mut any = || setting(noise.below(POOL.len() + 1));
-    let (start, put_back, quiet, tray) = (any(), any(), any(), any());
+    let (start, put_back, quiet, tray, history) = (any(), any(), any(), any(), any());
     let (measure_stored, pick_stored) = (any(), any());
     let (measure_read, pick_read) = (any(), any());
     let snap = chord_of(any());
@@ -87,6 +87,7 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
         quiet,
         tray,
         tray_held,
+        history,
         measure_registered: chord_of(if agree { measure_stored } else { measure_read }),
         pick_registered: chord_of(if agree { pick_stored } else { pick_read }),
         measure_stored,
@@ -111,6 +112,7 @@ fn fixture(tray_held: bool) -> ShortcutSources<'static> {
         quiet: shared,
         tray: HotkeySetting::Chord(chord(b'T')),
         tray_held,
+        history: HotkeySetting::Chord(chord(b'H')),
         measure_registered: Some(chord(b'M')),
         pick_registered: Some(HotkeyChord::DEFAULT),
         measure_stored: HotkeySetting::Chord(chord(b'M')),
@@ -167,6 +169,7 @@ fn the_fixture_registers_in_order_behind_both_gates() {
         (HotkeyUse::PutBack, chord(b'P')),
         (HotkeyUse::Quiet, shared),
         (HotkeyUse::Tray, chord(b'T')),
+        (HotkeyUse::History, chord(b'H')),
         (HotkeyUse::Measure, chord(b'M')),
         (HotkeyUse::Pick, HotkeyChord::DEFAULT),
         (HotkeyUse::Snap, chord(b'E')),
@@ -176,12 +179,13 @@ fn the_fixture_registers_in_order_behind_both_gates() {
     ];
     assert_eq!(registrable(&fixture(true)), held, "the unusable routine and the unbound hive ask for nothing");
     let without_tray: Vec<_> = held.iter().filter(|(usage, _)| *usage != HotkeyUse::Tray).cloned().collect();
-    assert_eq!(registrable(&fixture(false)), without_tray, "no tray, no panel");
+    assert_eq!(registrable(&fixture(false)), without_tray, "no tray, no panel; the history's chord has no gate");
 }
 
 #[test]
 fn a_chord_being_recorded_names_the_first_holder_gates_or_not() {
     let sources = fixture(false);
+    assert_eq!(holder_of(&sources, chord(b'H'), Gate::Live), Some(HotkeyTarget::History), "the history's has no gate");
     assert_eq!(holder_of(&sources, chord(b'T'), Gate::Bound), Some(HotkeyTarget::Tray), "bound, not registered");
     assert_eq!(holder_of(&sources, chord(b'T'), Gate::Live), None);
     assert_eq!(holder_of(&sources, chord(b'Q'), Gate::Bound), Some(HotkeyTarget::Quiet));
@@ -210,6 +214,8 @@ fn every_mix_of_hexways_own_chords_and_both_gates_agrees_with_the_old_lookups() 
             quiet: digit(2),
             tray: digit(3),
             tray_held: flags & 1 == 0,
+            // Follows the tray's and the hive's digits, so it meets each of their chords.
+            history: setting((index / options.pow(3) + index / options.pow(4)) % options),
             measure_registered: chord_of(tools),
             pick_registered: chord_of(digit(1)),
             measure_stored: tools,
@@ -264,6 +270,7 @@ fn a_hotkey_heard_while_recording_is_for_the_row_the_old_dispatch_named() {
         HotkeyUse::PutBack,
         HotkeyUse::Quiet,
         HotkeyUse::Tray,
+        HotkeyUse::History,
         HotkeyUse::Measure,
         HotkeyUse::Pick,
         HotkeyUse::Snap,

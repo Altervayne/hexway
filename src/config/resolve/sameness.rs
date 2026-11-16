@@ -34,6 +34,7 @@ impl EffectiveSettings {
             personality,
             quiet,
             tray,
+            history,
             keys,
             account,
             motion,
@@ -64,6 +65,7 @@ impl EffectiveSettings {
             && *personality == other.personality
             && *quiet == other.quiet
             && *tray == other.tray
+            && *history == other.history
             && *keys == other.keys
             && *account == other.account
             && *motion == other.motion

@@ -114,6 +114,8 @@ pub enum RunChipAction {
     RemoveFromList,
     /// Open the colour history window, from a picked colour's line.
     ColourHistory,
+    /// Open the modules' history, from a copied measurement's line.
+    History,
 }
 
 /// The one button a line may offer.
@@ -132,6 +134,8 @@ pub enum LineOffer {
     RemoveFromList,
     /// A colour was picked: the colour history window opens.
     ColourHistory,
+    /// A measurement was copied: the modules' history opens.
+    History,
 }
 
 impl LineOffer {
@@ -139,6 +143,7 @@ impl LineOffer {
     pub(super) fn action(self) -> RunChipAction {
         match self {
             LineOffer::ColourHistory => RunChipAction::ColourHistory,
+            LineOffer::History => RunChipAction::History,
             LineOffer::Undo => RunChipAction::Undo,
             LineOffer::KeepOff => RunChipAction::KeepOff,
             LineOffer::RetryBluetooth => RunChipAction::RetryBluetooth,
@@ -265,5 +270,13 @@ mod tests {
         assert_eq!(LineOffer::SwitchTo.action(), RunChipAction::SwitchTo);
         assert!(LineOffer::SwitchTo.closable());
         assert_eq!(super::chip::offer_label(LineOffer::SwitchTo).key(), "run_chip.switch_to");
+    }
+
+    #[test]
+    fn a_copied_measurements_line_offers_the_history_by_its_name_and_the_colour_s_keeps_its_own_route() {
+        assert_eq!(LineOffer::History.action(), RunChipAction::History);
+        assert_eq!(LineOffer::ColourHistory.action(), RunChipAction::ColourHistory, "the pick chip's route is unchanged");
+        assert!(LineOffer::History.closable());
+        assert_eq!(super::chip::offer_label(LineOffer::History), super::chip::offer_label(LineOffer::ColourHistory));
     }
 }

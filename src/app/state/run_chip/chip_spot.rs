@@ -18,6 +18,14 @@ impl AppState {
         started.or_else(|| self.bars.first().map(|bar| bar.handle))
     }
 
+    /// A copied measurement's History link: the panel of the chip's bar when
+    /// it shows History, else the history window.
+    pub(super) fn open_history_from_run_chip(&mut self) {
+        let handle = self.chip_bar();
+        let screen = self.bars.iter().find(|bar| Some(bar.handle) == handle).map(|bar| bar.monitor_bounds);
+        self.open_history_link(screen);
+    }
+
     /// The chip's window size on a work area `work_area` wide at `scale`, in
     /// physical pixels.
     fn chip_size(&self, scale: DpiScale, work_area: ScreenRectangle) -> (i32, i32) {

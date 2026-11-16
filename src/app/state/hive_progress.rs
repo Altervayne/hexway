@@ -7,7 +7,7 @@
 //! the windows back.
 
 // -- Std Imports --
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
@@ -19,11 +19,9 @@ use super::hive_words::{
 use crate::app::hives::hive_steps::{HiveStep, HiveStepOutcome};
 use crate::config::HiveRecord;
 use crate::platform::ForeignWindow;
+use super::run_chip::LINE_SHOWN_FOR;
 use crate::ui::LineOffer;
 use crate::ui::copy::Phrase;
-
-/// How long a hive's line stays on the chip.
-const LINE_SHOWN_FOR: Duration = Duration::from_secs(5);
 
 impl AppState {
     /// The arranger did one step of a switch or a put back.

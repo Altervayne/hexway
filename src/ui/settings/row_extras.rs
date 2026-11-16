@@ -56,6 +56,7 @@ impl SettingsView {
             RowId::PutBackHotkey => self.model.settings.hives.put_back_hotkey,
             RowId::QuietHotkey => self.model.settings.quiet.hotkey,
             RowId::TrayHotkey => self.model.settings.tray.hotkey,
+            RowId::HistoryHotkey => self.model.settings.history.hotkey,
             RowId::HiveHotkey(index) => self
                 .model
                 .hive_hotkeys
@@ -79,6 +80,7 @@ impl SettingsView {
             RowId::PutBackHotkey => Some(HotkeyTarget::PutBack),
             RowId::QuietHotkey => Some(HotkeyTarget::Quiet),
             RowId::TrayHotkey => Some(HotkeyTarget::Tray),
+            RowId::HistoryHotkey => Some(HotkeyTarget::History),
             RowId::HiveHotkey(index) => self
                 .model
                 .hive_hotkeys

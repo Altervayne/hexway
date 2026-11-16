@@ -163,7 +163,8 @@ impl AppState {
             | RunChipAction::HideTaskbar
             | RunChipAction::SwitchTo
             | RunChipAction::RemoveFromList
-            | RunChipAction::ColourHistory => return,
+            | RunChipAction::ColourHistory
+            | RunChipAction::History => return,
         };
         let effects = self.runs.runner.on_answer(answer, Instant::now());
         self.after_runner_input(effects);

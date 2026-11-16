@@ -6,7 +6,8 @@
 //! disk is never left out, nor left pointing nowhere. Its history thumbnail
 //! is made from the pixels already held for its chip, asked of the output
 //! worker once its save is asked (at once when nothing is saved), so the
-//! save never queues behind it.
+//! save never queues behind it. The chip's link to the history opens from
+//! here too.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -15,12 +16,13 @@ use std::path::PathBuf;
 use super::super::AppState;
 use super::active_tool::ActiveTool;
 use super::snap_capture::PendingCapture;
+use super::snap_chip_place::screen_now;
 use super::snap_output::{SnapRequest, SnapResult, SnapWork};
 use super::snap_start::capture_mode;
 use crate::app::module_history::{CaptureNote, LateAnswer};
 use crate::config::CaptureMode;
 use crate::config::module_history::HistoryModule;
-use crate::platform::ImagePixels;
+use crate::platform::{ImagePixels, ScreenRectangle, enumerate_monitors};
 
 impl AppState {
     /// The history note of a still `size` pixels taken now: in the mode of
@@ -83,6 +85,16 @@ impl AppState {
         if let Some(folder) = self.history_folder(HistoryModule::Hexsnap) {
             self.ask_snap_output(SnapRequest { serial, work: SnapWork::HistoryMaster { image, id, rev: 0, folder } });
         }
+    }
+
+    /// The chip's History link: the panel of the bar on the chip's screen
+    /// when that bar shows History, else the history window.
+    pub(super) fn open_history_from_chip(&mut self) {
+        self.hide_chip_tip();
+        let monitors = enumerate_monitors().unwrap_or_default();
+        let screens: Vec<(ScreenRectangle, bool)> = monitors.iter().map(|monitor| (monitor.bounds, monitor.is_primary)).collect();
+        let screen = self.screen_tool.snap_chip.screen.and_then(|wanted| screen_now(wanted, &screens));
+        self.open_history_link(screen);
     }
 
     /// Still `serial`'s encoding answered `result`: one that failed keeps

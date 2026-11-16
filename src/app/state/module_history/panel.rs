@@ -35,13 +35,14 @@ impl AppState {
 
     /// Open the panel from the History element of `bar`: the history counts
     /// as seen, and the panel shows the list as it stands while the read and
-    /// the pictures it asks for come in.
+    /// the pictures it asks for come in. From the keyboard, its first row
+    /// has the ring.
     pub(in crate::app::state) fn open_history_panel(
         &mut self,
         bar: WindowHandle,
         anchor: StartAnchor,
         return_to: Option<ForeignWindow>,
-        in_place: bool,
+        (in_place, keyboard): (bool, bool),
     ) {
         self.note_history_opened(SystemTime::now());
         self.renew_history_thumbs();
@@ -49,7 +50,10 @@ impl AppState {
         self.module_history.panel_asked = None;
         self.module_history.panel_pixels = None;
         let style = self.settings.effective.look.start_style;
-        let panel = HistoryPanel::new(self.history_feed(false), self.catalog(), style);
+        let mut panel = HistoryPanel::new(self.history_feed(false), self.catalog(), style);
+        if keyboard {
+            panel.focus_first_row();
+        }
         self.show_status_panel((bar, StatusKind::History), StatusPanel::History(Box::new(panel)), anchor, return_to, in_place);
         self.refresh_history_panel(false);
     }

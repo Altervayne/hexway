@@ -10,7 +10,7 @@
 //! ignored.
 
 // -- Std Imports --
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -32,14 +32,12 @@ use crate::platform::{
 use crate::screen_tools::{
     CloseReason, FrameSet, HitWindow, Loupe, SessionInput, SessionState, VirtualPoint, VirtualRect,
 };
+use super::super::run_chip::LINE_SHOWN_FOR;
 use crate::ui::LineOffer;
-use crate::ui::copy::{Phrase, SCREENS_CHANGED, SPAN_COPIED};
+use crate::ui::copy::{Phrase, SCREENS_CHANGED};
 
 /// A colour's line on the run chip: the words, its swatch, the note under it.
 pub(super) type ColourLine = (Phrase, (u8, u8, u8), Option<Phrase>);
-
-/// How long a screen tool's line stays on the run chip.
-const LINE_SHOWN_FOR: Duration = Duration::from_secs(5);
 
 /// A grab under way: the screens asked for, the window to give the focus
 /// back to, whether a button was held at the trigger, and the tool it is for.
@@ -260,7 +258,7 @@ impl AppState {
                 self.say_snap_screens_changed(screen);
             }
         } else if let Some(text) = copied {
-            self.say_screen_tool_line(Phrase::new(SPAN_COPIED).with("value", text));
+            self.say_measure_copied(text);
         } else if let Some(kept) = kept {
             self.say_kept_pick(kept);
         } else if reason == CloseReason::ScreensChanged {

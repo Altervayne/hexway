@@ -19,6 +19,7 @@ pub(in crate::app::state) fn hotkey_operation(
         (HotkeyTarget::PutBack, _) => Edit::PutBackHotkey(setting).operation(),
         (HotkeyTarget::Quiet, _) => Edit::QuietHotkey(setting).operation(),
         (HotkeyTarget::Tray, _) => Edit::TrayHotkey(setting).operation(),
+        (HotkeyTarget::History, _) => Edit::HistoryHotkey(setting).operation(),
         (HotkeyTarget::Measure, _) => hexpick_operation(HexpickKey::RulerHotkey, setting),
         (HotkeyTarget::Pick, _) => hexpick_operation(HexpickKey::PickerHotkey, setting),
         (HotkeyTarget::Snap, HotkeySetting::Off) => HexsnapKey::Hotkey.removal(),

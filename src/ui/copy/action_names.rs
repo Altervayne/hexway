@@ -87,6 +87,12 @@ pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
         TextKey::new("action.pick_colour"),
         TextKey::new("action.pick_colour_keywords"),
     ),
+    // Before the colour history, so the shorter name wins a tie on the word.
+    found_by(
+        QuickAction::ModuleHistory,
+        TextKey::new("action.module_history"),
+        TextKey::new("action.module_history_keywords"),
+    ),
     found_by(
         QuickAction::ColourHistory,
         TextKey::new("action.colour_history"),

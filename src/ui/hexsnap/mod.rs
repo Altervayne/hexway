@@ -3,13 +3,15 @@
 //! parts and what a click on one asks for (`mode_bar`, and on a held area
 //! `pre_record_bar`), the plate naming what would be taken (`snap_readout`,
 //! with a control's role in `role_words`), and the chip a capture leaves
-//! behind (`capture_chip`, with a recording's faces in `record_chip`). A
+//! behind (`capture_chip`, its buttons in `capture_chip_actions`, with a
+//! recording's faces in `record_chip`). A
 //! recording's chrome is drawn here too: its border (`record_border`), its
 //! countdown (`countdown_face`) and its control bar (`record_bar`, painted
 //! by `record_bar_paint`).
 
 // Submodules.
 mod capture_chip;
+mod capture_chip_actions;
 mod capture_overlay;
 mod countdown_face;
 mod mode_bar;
@@ -23,6 +25,8 @@ mod snap_readout;
 #[cfg(test)]
 mod snap_hint_tests;
 
+#[cfg(test)]
+pub use capture_chip::card_fits;
 pub use capture_chip::{CaptureChip, ChipAction, ChipFace, NoteMark, THUMBNAIL, chip_size};
 pub use capture_overlay::{CapturePainter, CaptureScreen};
 pub use countdown_face::{FACE_SIDE, draw_countdown_face};
