@@ -6,14 +6,22 @@
 //! wheel and the zoom keys step the loupe. Hexpick's picks are in
 //! `pick_input`.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::{ActiveTool, ToolKind};
 use super::closing::hurries_close;
 use super::key_actions::{KeyAction, key_action};
 use super::snap_input::wheel_steps_in;
-use crate::platform::{KeyEvent, MouseButton, MouseEvent, WindowHandle, modifiers_held, mouse_button_held, space_held};
-use crate::screen_tools::{Desk, Held, Intent, Modifiers, PickAction, Phase, Pixel, SessionInput, SnapAction, SpanAction, VirtualPoint};
+use crate::platform::{
+    KeyEvent, MouseButton, MouseEvent, WindowHandle, double_click_rect, double_click_time, modifiers_held, mouse_button_held,
+    space_held,
+};
+use crate::screen_tools::{
+    Desk, DoubleClick, Held, Intent, Modifiers, PickAction, Phase, Pixel, SessionInput, SnapAction, SpanAction, VirtualPoint,
+};
 use crate::ui::{BarControl, SpanControl, pick_control, span_control};
 
 /// What a mouse event on an overlay comes to, once the bar had its say.
@@ -172,7 +180,10 @@ impl AppState {
             ActiveTool::Snap(tool) => {
                 let desk = Desk { frames: &session.frames, windows: &session.windows, boxes: session.boxes.indexes() };
                 let held = Held { control: keys.control, space: space_held() };
-                match tool.on_intent(intent, held, desk) {
+                // The second click of a double click on a held area takes it.
+                let rule = DoubleClick { within: double_click_time(), apart: double_click_rect() };
+                let again = matches!(intent, Intent::Click { at, .. } if tool.clicked_again(at, Instant::now(), rule));
+                match if again { tool.take_shown() } else { tool.on_intent(intent, held, desk) } {
                     SnapAction::Nothing => Followed::Nothing,
                     action => Followed::Snap(action),
                 }

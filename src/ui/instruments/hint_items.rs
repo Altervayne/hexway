@@ -5,8 +5,9 @@
 //! then the other keys in table order, then the secondary gestures.
 //! Hexsnap's list keeps its own order after Esc, shows every chord of a key,
 //! says that snapping is off while Ctrl is held, and that Enter records a
-//! held area. Its levels show as two items, Larger and Smaller, each a Page
-//! key or the wheel turned its way.
+//! held video's area, reads a held Text area, captures any other and, with a
+//! corner dropped, holds the area drawn from it. Its levels show as two
+//! items, Larger and Smaller, each a Page key or the wheel turned its way.
 
 // -- Crate Imports --
 use super::hint_list::HintItem;
@@ -17,8 +18,8 @@ use crate::ui::controls::Join;
 use crate::ui::copy::{
     HINT_CANCEL, HINT_CAPTURE, HINT_CAPTURE_ALL_SCREENS, HINT_CAPTURE_SCREEN, HINT_CAPTURE_WINDOW, HINT_COPY, HINT_DRAW,
     HINT_LARGER, HINT_LOUPE, HINT_MEASURE, HINT_MEASURE_BOX, HINT_MODE, HINT_MORE, HINT_MOVE, HINT_MOVE_AREA, HINT_MOVE_FAR,
-    HINT_MOVE_FAR_SHORT, HINT_MOVE_SHORT, HINT_NEXT_MODE, HINT_PICK, HINT_PICK_MORE, HINT_RECORD, HINT_REFRESH,
-    HINT_SELECT_TEXT, HINT_SKIP_SNAP, HINT_SMALLER, HINT_SNAP, HINT_SNAP_OFF, KEY_SHIFT, KeyPart, combo_parts,
+    HINT_MOVE_FAR_SHORT, HINT_MOVE_SHORT, HINT_NEXT_MODE, HINT_PICK, HINT_PICK_MORE, HINT_READ_TEXT, HINT_RECORD, HINT_REFRESH,
+    HINT_SELECT, HINT_SELECT_TEXT, HINT_SKIP_SNAP, HINT_SMALLER, HINT_SNAP, HINT_SNAP_OFF, KEY_SHIFT, KeyPart, combo_parts,
     layout_legend, pointer_part, wheel_part,
 };
 
@@ -91,7 +92,7 @@ pub(super) fn words_of(id: &str) -> Option<(TextKey, Option<TextKey>)> {
         "pointer.click_pick" => (HINT_PICK, None),
         "pointer.shift_click" => (HINT_PICK_MORE, Some(HINT_MORE)),
         "pick.refresh" => (HINT_REFRESH, None),
-        "snap.click_window" | "snap.click_control" => (HINT_CAPTURE, None),
+        "snap.click_window" | "snap.click_control" => (HINT_SELECT, None),
         "snap.click_whole_window" => (HINT_CAPTURE_WINDOW, None),
         "snap.click_screen" => (HINT_CAPTURE_SCREEN, None),
         "snap.click_all_screens" => (HINT_CAPTURE_ALL_SCREENS, None),
@@ -110,11 +111,12 @@ pub(in crate::ui) fn hint_items(tool: HintFor, catalog: &Catalog) -> Vec<HintIte
     let item = |id: &str, parts: Vec<KeyPart>, priority: u8| {
         let (label, short) = words_of(id)?;
         let held = matches!(tool, HintFor::Snap { control: true, .. }) && id == "snap.skip_snap";
-        let records = matches!(tool, HintFor::Snap { stage: SnapStage::Held, .. }) && id == "snap.capture";
-        let label = match (held, records) {
-            (true, _) => HINT_SNAP_OFF,
-            (false, true) => HINT_RECORD,
-            (false, false) => label,
+        let label = match (held, tool, id) {
+            (true, ..) => HINT_SNAP_OFF,
+            (_, HintFor::Snap { stage: SnapStage::Anchored, .. }, "snap.capture") => HINT_SELECT,
+            (_, HintFor::Snap { stage: SnapStage::HeldVideo, .. }, "snap.capture") => HINT_RECORD,
+            (_, HintFor::Snap { stage: SnapStage::HeldText, .. }, "snap.capture") => HINT_READ_TEXT,
+            _ => label,
         };
         let short = short.map(|short| catalog.text(short));
         Some(HintItem { parts, label: catalog.text(label), short, priority, join: Join::Together })

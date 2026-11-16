@@ -41,12 +41,13 @@ pub(in crate::ui) fn draw_slash(context: &mut RenderContext<'_>, glyph: LogicalR
 }
 
 /// The Record button: the accent plate, lighter on a hover and darker on a
-/// press, the dot and the words in the ink on it; dim while it cannot.
+/// press, the dot (or the glyph, where one is given) and the words in the
+/// ink on it; dim while it cannot.
 pub(in crate::ui) fn draw_record_button(
     context: &mut RenderContext<'_>,
     (palette, style): (&Palette, BarStyle),
     bounds: LogicalRect,
-    label: &str,
+    (label, glyph): (&str, Option<&Glyph>),
     look: PressLook,
 ) -> Result<(), RenderError> {
     let (plate, ink) = match (look.disabled, look.pressed, look.hovered) {
@@ -57,9 +58,13 @@ pub(in crate::ui) fn draw_record_button(
     };
     context.fill_shape(&control_plate(style, bounds, 6.0), Fill::Solid(plate))?;
     let left = bounds.left + OPTION_PADDING.0;
-    let dot = LogicalRect { left, right: left + RECORD_DOT, ..bounds };
-    draw_dot(context, style, (dot, RECORD_DOT), ink)?;
-    let words = LogicalRect { left: dot.right + GLYPH_GAP, right: bounds.right - OPTION_PADDING.0 + 1.0, ..bounds };
+    let mark = if glyph.is_some() { OPTION_GLYPH } else { RECORD_DOT };
+    let mark_box = LogicalRect { left, right: left + mark, ..bounds };
+    match glyph {
+        Some(glyph) => context.stroke_glyph(glyph, centred_box(mark_box, OPTION_GLYPH), ink, finish(style))?,
+        None => draw_dot(context, style, (mark_box, RECORD_DOT), ink)?,
+    }
+    let words = LogicalRect { left: mark_box.right + GLYPH_GAP, right: bounds.right - OPTION_PADDING.0 + 1.0, ..bounds };
     context.draw_text(label, TextStyle::BodyStrong, words, ink, TextAlignment::Leading)
 }
 

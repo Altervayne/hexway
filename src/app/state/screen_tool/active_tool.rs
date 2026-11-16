@@ -17,7 +17,8 @@ pub(super) enum ToolKind {
 pub(super) enum ActiveTool {
     Span(SpanTool),
     Pick(PickTool),
-    Snap(SnapTool),
+    /// Boxed: Hexsnap's tool is far the largest.
+    Snap(Box<SnapTool>),
 }
 
 impl ActiveTool {
@@ -47,7 +48,7 @@ mod tests {
             .chain([1, 3, 5].map(|side| ActiveTool::Pick(PickTool::new(side)).kind()))
             .chain([SnapKind::Photo, SnapKind::Video].map(|kind| {
                 let offer = SnapOffer { screens: 1, text: false, video: true };
-                ActiveTool::Snap(SnapTool::new(kind, SnapMode::Region, offer, 0)).kind()
+                ActiveTool::Snap(Box::new(SnapTool::new(kind, SnapMode::Region, offer, 0))).kind()
             }))
             .collect();
         let wanted = [

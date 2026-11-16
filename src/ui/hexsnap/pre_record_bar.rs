@@ -119,7 +119,7 @@ pub(super) fn pre_record_parts<'w>(tool: &SnapTool, words: &'w PreRecordWords<'w
         MicrophoneAccess::Absent => words.absent,
     };
     vec![
-        BarPart::Record { label: words.record, disabled: record_off },
+        BarPart::Record { label: words.record, glyph: None, disabled: record_off },
         BarPart::Menu { glyph: &CLOCK, label: &words.countdown, open: tool.menu_open() },
         BarPart::Divider,
         BarPart::Switch {
@@ -147,7 +147,7 @@ pub(super) fn pre_record_control(control: BarControl, tool: &SnapTool) -> Option
     match control.part {
         ALL_KEYS_PART => Some(SnapControl::AllKeys),
         MENU_PART => (control.option <= tool.countdowns().len()).then_some(SnapControl::CountdownChoice(control.option)),
-        RECORD_PART => Some(SnapControl::Record),
+        RECORD_PART => Some(SnapControl::Take),
         COUNTDOWN_PART => Some(SnapControl::Countdown),
         MICROPHONE_PART => Some(SnapControl::Track(Track::Microphone)),
         SYSTEM_SOUND_PART => Some(SnapControl::Track(Track::SystemSound)),
@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn each_part_of_the_pre_record_bar_asks_for_its_own_thing() {
         let tool = SnapTool::new(SnapKind::Video, SnapMode::Region, SnapOffer { screens: 1, text: true, video: true }, 0);
-        assert_eq!(pre_record_control(at(0, 0), &tool), Some(SnapControl::Record));
+        assert_eq!(pre_record_control(at(0, 0), &tool), Some(SnapControl::Take));
         assert_eq!(pre_record_control(at(COUNTDOWN_PART, 0), &tool), Some(SnapControl::Countdown));
         assert_eq!(pre_record_control(at(MENU_PART, 3), &tool), Some(SnapControl::CountdownChoice(3)));
         assert_eq!(pre_record_control(at(MENU_PART, 4), &tool), Some(SnapControl::CountdownChoice(4)), "Other...");

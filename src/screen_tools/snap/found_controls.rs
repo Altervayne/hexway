@@ -151,7 +151,7 @@ mod tests {
         let windows = [HitWindow::new(7, area(100, 100, 500, 400), &[], true)];
         let boxes: Vec<BoxIndex> = frames.frames().iter().map(BoxIndex::new).collect();
         let (unread, read) = (Desk { frames: &frames, windows: &windows, boxes: &[] }, Desk { frames: &frames, windows: &windows, boxes: &boxes });
-        let (window, take) = (area(100, 100, 500, 400), |area| Some(SnapAction::Capture(Some(area))));
+        let (window, take) = (area(100, 100, 500, 400), |area| Some(SnapAction::HoldArea(area)));
         let mut tool = photo();
         tool.on_intent(Intent::Aim { at: point(200, 200) }, Held::default(), unread);
         tool.take_boxes(read);
@@ -180,7 +180,7 @@ mod tests {
         let read = Desk { frames: &frames, windows: &windows, boxes: &boxes };
         tool.take_boxes(read);
         assert_eq!(tool.shown().map(|shown| shown.area), Some(child), "the box 2 pixels inside never moves it");
-        assert_eq!(click_as_enter(&tool, read), Some(SnapAction::Capture(Some(child))));
+        assert_eq!(click_as_enter(&tool, read), Some(SnapAction::HoldArea(child)));
     }
 
     #[test]

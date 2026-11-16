@@ -2,7 +2,7 @@
 //! what that stage answers, Esc first as in every tool's list. While Region
 //! aims, Larger and Smaller follow Esc wherever there is a level to step to,
 //! each the wheel turned its way or a Page key; a narrow list drops Ctrl
-//! first, then Smaller, then Larger, and never Esc, Capture or Draw. The
+//! first, then Smaller, then Larger, and never Esc, Select or Draw. The
 //! Ctrl item says snapping is off while held, and is never dropped while a
 //! drag is drawing.
 
@@ -22,18 +22,20 @@ fn french() -> &'static Catalog {
 
 #[test]
 fn each_stage_lists_its_own_keys_in_its_order_with_esc_first() {
-    let stepping: &[&str] = &["Cancel", "Larger", "Smaller", "Capture", "Draw", "Hold to skip snap"];
-    let cases: [(SnapStage, &[&str]); 10] = [
+    let stepping: &[&str] = &["Cancel", "Larger", "Smaller", "Select", "Draw", "Hold to skip snap"];
+    let cases: [(SnapStage, &[&str]); 12] = [
         (SnapStage::AimWindow, stepping),
         (SnapStage::AimElement, stepping),
-        (SnapStage::AimQuiet, &["Cancel", "Capture", "Draw", "Hold to skip snap"]),
+        (SnapStage::AimQuiet, &["Cancel", "Select", "Draw", "Hold to skip snap"]),
         (SnapStage::Drawing, &["Cancel", "Hold to skip snap", "Hold to move the area"]),
-        (SnapStage::Anchored, &["Cancel", "Move 1 px", "Move 10 px", "Capture"]),
+        (SnapStage::Anchored, &["Cancel", "Move 1 px", "Move 10 px", "Select"]),
         (SnapStage::WindowMode, &["Cancel", "Capture this window", "Next mode"]),
         (SnapStage::ScreenMode, &["Cancel", "Capture this screen"]),
         (SnapStage::AllScreensMode, &["Cancel", "Capture all screens"]),
         (SnapStage::TextMode, &["Cancel", "Select the text to copy"]),
-        (SnapStage::Held, &["Cancel", "Move 1 px", "Move 10 px", "Record"]),
+        (SnapStage::HeldVideo, &["Cancel", "Move 1 px", "Move 10 px", "Record"]),
+        (SnapStage::HeldPhoto, &["Cancel", "Move 1 px", "Move 10 px", "Capture"]),
+        (SnapStage::HeldText, &["Cancel", "Move 1 px", "Move 10 px", "Read text"]),
     ];
     for (stage, wanted) in cases {
         assert_eq!(labels(stage, false), wanted, "{stage:?}");
@@ -60,7 +62,13 @@ fn larger_and_smaller_are_each_the_wheel_turned_its_way_or_a_page_key_in_both_la
     assert_eq!(chips(french()), in_french);
     let french_list = hint_items(HintFor::Snap { stage: SnapStage::AimQuiet, control: false }, french());
     let french_labels: Vec<&str> = french_list.iter().map(|item| item.label).collect();
-    assert_eq!(french_labels, ["Annuler", "Capturer", "Dessiner", "Maintenir pour ignorer l'aimantation"]);
+    assert_eq!(french_labels, ["Annuler", "Choisir", "Dessiner", "Maintenir pour ignorer l'aimantation"]);
+    let held = |stage| -> Vec<String> {
+        hint_items(HintFor::Snap { stage, control: false }, french()).iter().map(|item| item.label.to_owned()).collect()
+    };
+    assert_eq!(held(SnapStage::HeldPhoto)[3], "Capturer");
+    assert_eq!(held(SnapStage::HeldText)[3], "Lire le texte");
+    assert_eq!(held(SnapStage::HeldVideo)[3], "D\u{e9}marrer la vid\u{e9}o");
 }
 
 #[test]
@@ -69,7 +77,7 @@ fn a_narrow_list_drops_ctrl_then_smaller_then_larger_and_never_esc_capture_or_dr
     let priority = |label: &str| items.iter().find(|item| item.label == label).map(|item| item.priority).expect("listed");
     let (ctrl, smaller, larger) = (priority("Hold to skip snap"), priority("Smaller"), priority("Larger"));
     assert!(ctrl > smaller && smaller > larger && larger > 0, "dropped highest first: {ctrl}, {smaller}, {larger}");
-    assert_eq!([priority("Cancel"), priority("Capture"), priority("Draw")], [0, 0, 0], "never dropped");
+    assert_eq!([priority("Cancel"), priority("Select"), priority("Draw")], [0, 0, 0], "never dropped");
 }
 
 #[test]

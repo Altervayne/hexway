@@ -24,7 +24,7 @@ use crate::ui::controls::{PressLook, centred_box, control_plate, draw_icon_butto
 
 /// The bar's height and padding, the room between parts, a button's side,
 /// and a divider's height.
-const HEIGHT: f32 = 44.0;
+pub(in crate::ui) const HEIGHT: f32 = 44.0;
 const PADDING: f32 = 6.0;
 const GAP: f32 = 8.0;
 const BUTTON: f32 = 32.0;
@@ -61,9 +61,9 @@ pub(in crate::ui) enum BarPart<'a> {
     Button { glyph: &'static Glyph, side: f32, tip: &'a str },
     /// A colour's swatch and its value in words.
     Chip { swatch: (u8, u8, u8), text: &'a str },
-    /// The accent button that starts a recording: its dot and its words,
-    /// dim and taking no click while it cannot.
-    Record { label: &'a str, disabled: bool },
+    /// The accent button that takes the held area: its glyph, or the record
+    /// dot with none, and its words; dim and taking no click while it cannot.
+    Record { label: &'a str, glyph: Option<&'static Glyph>, disabled: bool },
     /// A toggle with its glyph, its words and the word for its state, on in
     /// the accent; dim and taking no click while it cannot turn.
     Switch { glyph: &'static Glyph, label: &'a str, state: &'a str, on: bool, disabled: bool },
@@ -114,9 +114,10 @@ fn part_size(context: &RenderContext<'_>, part: &BarPart<'_>) -> (f32, f32) {
             (TEXT_PADDING * 2.0 + CHIP_SWATCH + CHIP_GAP + words, 32.0)
         }
         BarPart::Toggle { .. } | BarPart::Button { .. } => (BUTTON, BUTTON),
-        BarPart::Record { label, .. } => {
+        BarPart::Record { label, glyph, .. } => {
             let words = context.measure_text(label, TextStyle::BodyStrong).width.ceil();
-            (OPTION_PADDING.0 * 2.0 + RECORD_DOT + GLYPH_GAP + words, BUTTON)
+            let mark = if glyph.is_some() { OPTION_GLYPH } else { RECORD_DOT };
+            (OPTION_PADDING.0 * 2.0 + mark + GLYPH_GAP + words, BUTTON)
         }
         BarPart::Switch { label, state, .. } => {
             let words = context.measure_text(label, TextStyle::Caption).width + context.measure_text(state, TextStyle::Caption).width;
@@ -239,8 +240,9 @@ pub(in crate::ui) fn draw_bar(
             BarPart::Button { glyph, side, .. } => {
                 draw_icon_button(context, palette, style, *bounds, (glyph, side, palette.text_secondary), look(control))?;
             }
-            BarPart::Record { label, disabled } => {
-                draw_record_button(context, (palette, style), *bounds, label, PressLook { disabled, ..look(control) })?;
+            BarPart::Record { label, glyph, disabled } => {
+                let look = PressLook { disabled, ..look(control) };
+                draw_record_button(context, (palette, style), *bounds, (label, glyph), look)?;
             }
             BarPart::Switch { glyph, label, state, on, disabled } => {
                 let look = PressLook { disabled, ..look(control) };

@@ -76,7 +76,8 @@ pub(super) fn key_action(event: KeyEvent, kind: ToolKind) -> Option<KeyAction> {
 fn snap_action(event: KeyEvent) -> Option<SnapKey> {
     let key = match event {
         KeyEvent::Pressed { key: Key::Escape, .. } => SnapKey::Cancel,
-        KeyEvent::Pressed { key: Key::Enter, .. } => SnapKey::Take,
+        // A held key repeats: only the press itself takes or holds.
+        KeyEvent::Pressed { key: Key::Enter, repeat: false, .. } => SnapKey::Take,
         KeyEvent::Pressed { key, modifiers, .. } if is_arrow(key) => SnapKey::Nudge(key, modifiers),
         KeyEvent::Pressed { key: Key::Tab, modifiers, .. } if modifiers.shift => SnapKey::PreviousMode,
         KeyEvent::Pressed { key: Key::Tab, .. } => SnapKey::NextMode,
@@ -274,6 +275,9 @@ mod tests {
         assert_eq!(snap(pressed(Key::PageUp, false)), Some(KeyAction::Capture(SnapKey::Level { inward: false })));
         assert_eq!(snap(KeyEvent::Character(' ')), Some(KeyAction::Capture(SnapKey::Anchor)));
         assert_eq!(snap(pressed(Key::Escape, false)), Some(KeyAction::Capture(SnapKey::Cancel)));
+        assert_eq!(snap(pressed(Key::Enter, false)), Some(KeyAction::Capture(SnapKey::Take)));
+        let repeated = KeyEvent::Pressed { key: Key::Enter, modifiers: KeyModifiers::default(), repeat: true };
+        assert_eq!(snap(repeated), None, "a held Enter holds then takes nothing more");
         assert_eq!(key_action(pressed(Key::PageDown, false), ToolKind::Span), None, "Hexspan steps no level");
     }
 }

@@ -5,6 +5,7 @@
 //! choice holds for the recording it starts.
 
 // -- Crate Imports --
+use super::capture_kinds::SnapKind;
 use super::countdown::{LONGEST_COUNTDOWN, countdown_choices};
 use super::record_flow::{Track, Tracks};
 use super::snap_tool::SnapTool;
@@ -126,10 +127,10 @@ impl SnapTool {
         self
     }
 
-    /// The countdown button: open its menu, or close it. Only a held area
-    /// has one.
+    /// The countdown button: open its menu, or close it. Only a held video's
+    /// area has one.
     pub fn toggle_countdown_menu(&mut self) {
-        self.menu = !self.menu && self.held;
+        self.menu = !self.menu && self.held && self.kind == SnapKind::Video;
         self.countdown_edit = None;
     }
 

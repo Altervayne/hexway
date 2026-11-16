@@ -35,11 +35,13 @@ const EVERY_STAGE: &[SnapStage] = &[
     SnapStage::ScreenMode,
     SnapStage::AllScreensMode,
     SnapStage::TextMode,
-    SnapStage::Held,
+    SnapStage::HeldVideo,
+    SnapStage::HeldPhoto,
+    SnapStage::HeldText,
 ];
-/// A dropped corner, and a video's held area: Enter takes it, the arrows
-/// move it.
-const ANCHORED_OR_HELD: &[SnapStage] = &[SnapStage::Anchored, SnapStage::Held];
+/// A dropped corner, and a held area: Enter takes it, the arrows move it.
+const ANCHORED_OR_HELD: &[SnapStage] =
+    &[SnapStage::Anchored, SnapStage::HeldVideo, SnapStage::HeldPhoto, SnapStage::HeldText];
 /// Region with a level to step to.
 const AIM_WITH_STEPS: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement];
 const AIM_AT_WINDOW: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimQuiet];

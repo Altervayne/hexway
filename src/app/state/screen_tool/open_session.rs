@@ -96,7 +96,7 @@ impl AppState {
                 let mut tool = SnapTool::new(kind, mode, offer, delay);
                 // The offer as last read; a fresher one reaches the bar when it lands.
                 tool.set_pre_record(PreRecord::from_settings(start.record.countdown, start.record.tracks, self.sound_offer()));
-                (ActiveTool::Snap(tool), start.loupe)
+                (ActiveTool::Snap(Box::new(tool)), start.loupe)
             }
         };
         let (windows, titles) = windows;

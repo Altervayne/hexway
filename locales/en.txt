@@ -5888,8 +5888,12 @@ capture_window = Capture this window
 capture_screen = Capture this screen
 capture_all_screens = Capture all screens
 select_text = Select the text to copy
-# Enter on a held area, in Video.
+# A click in Region holds the window or control it lights, to adjust it
+# before it is captured.
+select = Select
+# Enter on a held area: Video records it, Text reads it, the rest capture it.
 record = Record
+read_text = Read text
 
 [key]
 # The Page Up and Page Down keys, as their keycaps name them.
@@ -5905,15 +5909,15 @@ snap_hotkey_help = Opens Hexsnap. Stops a recording.
 # Hexsnap's fixed keys and mouse gestures, listed with the other tools'.
 snap_cancel = Cancel and close Hexsnap
 help_snap_cancel = Also right-click and Alt+F4. A menu, corner or drag goes first.
-snap_capture = Take what is lit or drawn
+snap_capture = Take the lit area (Region and Text: place it first)
 snap_previous_mode = Previous mode
 snap_mode = Mode at that place on the bar
 snap_kind = Photo or video
 snap_level = A smaller or larger part of the window
 snap_skip_snap = Hold to skip snapping
 snap_anchor = Drop a corner or move the area
-snap_click_window = Take the window or part under the pointer
-snap_click_control = Take the control under the pointer
+snap_click_window = Select the window or part under the pointer
+snap_click_control = Select the control under the pointer
 snap_click_whole_window = Capture the window under the pointer
 snap_click_screen = Capture the screen under the pointer
 snap_click_all_screens = Capture every screen

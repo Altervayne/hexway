@@ -1,7 +1,8 @@
 //! Hexsnap, the screen capture, as drawn: its overlay on each screen with the
 //! dim, what a capture would take and the bar (`capture_overlay`), the bar's
 //! parts and what a click on one asks for (`mode_bar`, and on a held area
-//! `pre_record_bar`), the plate naming what would be taken (`snap_readout`,
+//! `held_photo_bar` or, for a video, `pre_record_bar`, laid out and drawn in
+//! `held_bar`), the plate naming what would be taken (`snap_readout`,
 //! with a control's role in `role_words`), and the chip a capture leaves
 //! behind (`capture_chip`, its buttons in `capture_chip_actions`, with a
 //! recording's faces in `record_chip`). A
@@ -14,6 +15,8 @@ mod capture_chip;
 mod capture_chip_actions;
 mod capture_overlay;
 mod countdown_face;
+mod held_bar;
+mod held_photo_bar;
 mod mode_bar;
 mod pre_record_bar;
 mod record_bar;

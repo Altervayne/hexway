@@ -1,7 +1,8 @@
 //! Hexsnap's tool driven as the session drives it: click against drag at the
 //! screen's own threshold, an area too small to take, snapping and Ctrl, the
 //! mode keys, Space's corner and Space's move, Esc's order, the delay, Text
-//! and Video. The levels and their steps are in `box_steps_tests`.
+//! and Video. A still's held area, adjusted and taken, is in
+//! `held_photo_tests`; the levels and their steps in `box_steps_tests`.
 
 // -- Crate Imports --
 use super::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer, SnapStage};
@@ -38,7 +39,7 @@ fn photo(mode: SnapMode) -> SnapTool {
 const FREE: Held = Held { control: false, space: false };
 
 #[test]
-fn a_press_within_four_dip_at_150_percent_is_a_click_that_takes_the_window_and_past_it_draws() {
+fn a_press_within_four_dip_at_150_percent_is_a_click_that_holds_the_window_and_past_it_draws() {
     let (frames, windows) = (screen(144), windows());
     let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
     let mut session = SessionState::new(false, drag_threshold(144));
@@ -48,13 +49,16 @@ fn a_press_within_four_dip_at_150_percent_is_a_click_that_takes_the_window_and_p
     feed(SessionInput::Pressed { point: point(450, 380), shift: false }, &mut tool);
     feed(SessionInput::Moved { point: point(456, 380), buttons_held: true }, &mut tool);
     let click = feed(SessionInput::Released { point: point(456, 380), buttons_held: false }, &mut tool);
-    assert_eq!(click, SnapAction::Capture(Some(area(100, 100, 500, 400))), "six pixels is still a click at 150 percent");
+    assert_eq!(click, SnapAction::HoldArea(area(100, 100, 500, 400)), "six pixels is still a click at 150 percent");
+    assert_eq!(tool.stage(), SnapStage::HeldPhoto, "the click holds the window, it does not take it");
+    assert!(tool.cancel(desk));
     feed(SessionInput::Pressed { point: point(300, 250), shift: false }, &mut tool);
     feed(SessionInput::Moved { point: point(307, 270), buttons_held: true }, &mut tool);
     assert!(tool.dragging(), "seven pixels draws");
     assert_eq!(tool.stage(), SnapStage::Drawing);
     let released = feed(SessionInput::Released { point: point(380, 330), buttons_held: false }, &mut tool);
-    assert_eq!(released, SnapAction::Capture(Some(area(300, 250, 380, 330))), "a photo is taken on release");
+    assert_eq!(released, SnapAction::HoldArea(area(300, 250, 380, 330)), "a photo's area is held on release");
+    assert_eq!(tool.take_shown(), SnapAction::Capture(Some(area(300, 250, 380, 330))), "Enter takes it");
 }
 
 #[test]
@@ -65,6 +69,7 @@ fn an_area_with_no_height_takes_nothing_and_aims_again() {
     let (from, to) = (point(300, 250), point(380, 250));
     tool.on_intent(Intent::DragStarted { from, to }, FREE, desk);
     assert_eq!(tool.on_intent(Intent::DragEnded { from, to }, FREE, desk), SnapAction::Redraw);
+    assert!(!tool.held(), "nothing is held");
     assert_eq!(tool.shown().map(|shown| shown.taken), Some(Taken::Window(0)), "back to the window under the pointer");
 }
 
@@ -100,7 +105,7 @@ fn space_held_during_a_drag_moves_the_whole_area() {
 }
 
 #[test]
-fn space_drops_a_corner_the_pointer_draws_from_exactly_and_enter_takes_it() {
+fn space_drops_a_corner_the_pointer_draws_from_exactly_and_enter_holds_it_then_takes_it() {
     let (frames, windows) = (screen(96), windows());
     let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
     let mut tool = photo(SnapMode::Region);
@@ -112,7 +117,10 @@ fn space_drops_a_corner_the_pointer_draws_from_exactly_and_enter_takes_it() {
     tool.on_intent(Intent::Aim { at: point(321, 241) }, FREE, desk);
     let anchored = tool.shown().expect("drawn");
     assert_eq!((anchored.area, anchored.snapped.len()), (area(146, 140, 321, 241), 0), "a nudge is never snapped");
-    assert_eq!(tool.take_shown(), SnapAction::Capture(Some(area(146, 140, 321, 241))));
+    assert_eq!(tool.take_shown(), SnapAction::HoldArea(area(146, 140, 321, 241)), "Enter with nothing held holds it");
+    assert!(tool.anchor().is_none() && tool.held(), "the corner is spent");
+    assert!(tool.nudge_held((1, 0), desk), "the arrows move the area now");
+    assert_eq!(tool.take_shown(), SnapAction::Capture(Some(area(147, 140, 322, 241))), "Enter again takes it as it stands");
 }
 
 #[test]
@@ -168,18 +176,21 @@ fn window_screen_and_all_screens_light_what_they_take() {
 }
 
 #[test]
-fn text_is_read_on_release_and_video_holds_its_area() {
+fn text_and_video_hold_their_area_on_release_and_text_is_read_on_enter() {
     let frames = FrameSet::new(vec![solid((0, 0), (600, 500), 96, GREY)]);
     let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
     let mut text = photo(SnapMode::Text);
     assert_eq!(text.on_intent(Intent::Click { at: point(10, 10), shift: false }, FREE, desk), SnapAction::Nothing);
     let (from, to) = (point(10, 10), point(90, 40));
     text.on_intent(Intent::DragStarted { from, to }, FREE, desk);
-    assert_eq!(text.on_intent(Intent::DragEnded { from, to }, FREE, desk), SnapAction::Recognize(area(10, 10, 90, 40)));
+    assert_eq!(text.on_intent(Intent::DragEnded { from, to }, FREE, desk), SnapAction::HoldArea(area(10, 10, 90, 40)));
+    assert_eq!(text.stage(), SnapStage::HeldText);
+    assert_eq!(text.take_shown(), SnapAction::Recognize(area(10, 10, 90, 40)), "Enter reads the held area");
     let mut video = SnapTool::new(SnapKind::Video, SnapMode::Region, offer(1, true, true), 0);
     video.on_intent(Intent::DragStarted { from, to }, FREE, desk);
     assert_eq!(video.on_intent(Intent::DragEnded { from, to }, FREE, desk), SnapAction::HoldArea(area(10, 10, 90, 40)));
     assert!(video.held());
+    assert_eq!(video.stage(), SnapStage::HeldVideo);
     assert_eq!(video.on_intent(Intent::Click { at: point(50, 20), shift: false }, FREE, desk), SnapAction::Nothing, "inside");
     let afresh = video.on_intent(Intent::Click { at: point(300, 300), shift: false }, FREE, desk);
     assert_eq!(afresh, SnapAction::HoldArea(area(0, 0, 600, 500)), "a click outside takes what it lands on instead");

@@ -61,7 +61,8 @@ fn the_hover_lights_the_innermost_box_and_steps_out_and_back_without_wrapping() 
     tool.on_intent(Intent::Aim { at: point(210, 210) }, FREE, desk);
     assert_eq!(tool.stage(), SnapStage::AimWindow, "the step holds inside what it lit");
     let click = tool.on_intent(Intent::Click { at: point(210, 210), shift: false }, FREE, desk);
-    assert_eq!(click, SnapAction::Capture(Some(area(100, 100, 500, 400))), "a click takes the step");
+    assert_eq!(click, SnapAction::HoldArea(area(100, 100, 500, 400)), "a click holds the step");
+    assert!(tool.cancel(desk), "Esc lets it go");
     tool.on_intent(Intent::Aim { at: point(550, 50) }, FREE, desk);
     assert_eq!((tool.stage(), tool.shown().map(|shown| shown.taken)), (SnapStage::AimQuiet, Some(Taken::Window(1))));
     assert!(!tool.step(true, desk) && !tool.step(false, desk), "the quiet case: no step either way");

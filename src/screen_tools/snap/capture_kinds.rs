@@ -41,7 +41,11 @@ pub enum SnapStage {
     AllScreensMode,
     TextMode,
     /// A video's area is held, for the pre-record bar.
-    Held,
+    HeldVideo,
+    /// A still's area is held, to be adjusted and taken.
+    HeldPhoto,
+    /// A Text area is held, to be adjusted and read.
+    HeldText,
 }
 
 /// What the host does after the tool heard something.
@@ -53,7 +57,7 @@ pub enum SnapAction {
     Capture(Option<VirtualRect>),
     /// Read the text in the area.
     Recognize(VirtualRect),
-    /// Hold the area for a recording.
+    /// Hold the area, to be adjusted and then taken, read or recorded.
     HoldArea(VirtualRect),
     /// Record the held area.
     Record(VirtualRect),

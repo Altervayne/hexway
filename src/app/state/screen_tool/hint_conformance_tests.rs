@@ -91,11 +91,11 @@ fn every_hexsnap_gesture_the_tables_list_does_what_its_hint_says() {
     };
     for key in POINTER_KEYS.iter().filter(|key| key.scope == ToolScope::Snap) {
         let done = match key.id {
-            "snap.click_window" => click(&mut photo(SnapMode::Region), point(80, 50)) == SnapAction::Capture(Some(windows[0].frame())),
+            "snap.click_window" => click(&mut photo(SnapMode::Region), point(80, 50)) == SnapAction::HoldArea(windows[0].frame()),
             "snap.click_control" => {
                 let mut tool = photo(SnapMode::Region);
                 tool.on_intent(Intent::Aim { at: point(30, 30) }, Held::default(), on);
-                matches!(click(&mut tool, point(30, 30)), SnapAction::Capture(Some(area)) if area.left == 20)
+                matches!(click(&mut tool, point(30, 30)), SnapAction::HoldArea(area) if area.left == 20)
             }
             "snap.click_whole_window" => click(&mut photo(SnapMode::Window), point(30, 30)) == SnapAction::Capture(Some(windows[0].frame())),
             "snap.click_screen" => matches!(click(&mut photo(SnapMode::Screen), point(30, 30)), SnapAction::Capture(Some(_))),
@@ -104,8 +104,8 @@ fn every_hexsnap_gesture_the_tables_list_does_what_its_hint_says() {
                 let mut two = SnapTool::new(SnapKind::Photo, SnapMode::AllScreens, offer, 0);
                 click(&mut two, point(30, 30)) == SnapAction::Capture(None)
             }
-            "snap.drag" => matches!(drag(&mut photo(SnapMode::Region)), SnapAction::Capture(Some(_))),
-            "snap.drag_text" => matches!(drag(&mut photo(SnapMode::Text)), SnapAction::Recognize(_)),
+            "snap.drag" => matches!(drag(&mut photo(SnapMode::Region)), SnapAction::HoldArea(_)),
+            "snap.drag_text" => matches!(drag(&mut photo(SnapMode::Text)), SnapAction::HoldArea(_)),
             "snap.wheel" => {
                 let mut tool = photo(SnapMode::Region);
                 tool.on_intent(Intent::Aim { at: point(30, 30) }, Held::default(), on);

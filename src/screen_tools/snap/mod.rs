@@ -10,7 +10,9 @@
 //! with what its keys ask in `snap_keys` and what it asks of UI Automation
 //! in `found_controls`, the roles of what it finds in `control_roles`), the
 //! boxes drawn on a frozen screen (`box_index`, from its edges in
-//! `box_edges`, kept in `edge_lines`), and a still's delay (`delay`).
+//! `box_edges`, kept in `edge_lines`), what taking an area does, holding it
+//! first where it can be adjusted (`take_area`, `held_area`), and a still's
+//! delay (`delay`).
 //! Text mode's text, and the size a crop is read at, are in
 //! `recognized_text`. A recording's rules are here too: the area it covers
 //! and the size it is encoded at (`record_area`), the free space it needs
@@ -37,6 +39,8 @@ mod edge_lines;
 pub(super) mod file_name;
 mod found_controls;
 mod held_area;
+#[cfg(test)]
+mod held_photo_tests;
 mod laid_sound;
 mod plate_room;
 pub(super) mod pre_record;
@@ -53,5 +57,6 @@ pub(super) mod snap_tool;
 pub(super) mod sound_time;
 #[cfg(test)]
 mod snap_tool_tests;
+pub(super) mod take_area;
 pub(super) mod window_hits;
 pub(super) mod window_snap;

@@ -91,3 +91,5 @@ pub const HINT_CAPTURE_WINDOW: TextKey = TextKey::new("hint.capture_window");
 pub const HINT_CAPTURE_SCREEN: TextKey = TextKey::new("hint.capture_screen");
 pub const HINT_CAPTURE_ALL_SCREENS: TextKey = TextKey::new("hint.capture_all_screens");
 pub const HINT_SELECT_TEXT: TextKey = TextKey::new("hint.select_text");
+pub const HINT_SELECT: TextKey = TextKey::new("hint.select");
+pub const HINT_READ_TEXT: TextKey = TextKey::new("hint.read_text");

@@ -2,14 +2,15 @@
 //! frozen screens: its size as it would be recorded, in real pixels, and its
 //! note: too small to record (Record is off), an app inside it that hides
 //! its window from recordings, scaled down to fit the encoder, or moved in
-//! at a screen edge so the border stays outside it.
+//! at a screen edge so the border stays outside it. A held still's area has
+//! its size alone: it is cut as it stands.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::ActiveTool;
 use super::snap_cut::hidden_app;
 use crate::render::DpiScale;
-use crate::screen_tools::{HARDWARE_LIMIT, HeldNote, VirtualPoint, held_note, recorded_area};
+use crate::screen_tools::{HARDWARE_LIMIT, HeldNote, SnapKind, VirtualPoint, held_note, recorded_area};
 use crate::ui::BORDER;
 use crate::ui::copy::{RECORD_HIDDEN_APP, RECORD_MOVED_IN, RECORD_SCALED_DOWN, RECORD_TOO_SMALL};
 
@@ -30,6 +31,10 @@ impl AppState {
             return None;
         };
         let area = tool.held_area()?;
+        if tool.kind() != SnapKind::Video {
+            let size = ((area.right - area.left).max(0) as u32, (area.bottom - area.top).max(0) as u32);
+            return Some(HeldWords { size, note: None, record_off: false });
+        }
         let middle = VirtualPoint { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
         let frame = session.frames.frame_holding(middle)?;
         let border = DpiScale::from_dots_per_inch(frame.dpi()).logical_to_physical(BORDER).max(1) as u32;

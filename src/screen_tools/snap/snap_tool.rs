@@ -3,12 +3,17 @@
 //! innermost of smart selection's levels and steps out from it
 //! (`box_steps`); a click takes what is lit, a drag draws an area whose
 //! sides snap (Ctrl held keeps them where the hand puts them, and Space held
-//! moves the whole area), and a photo is taken on release. A corner dropped
-//! by Space is drawn from exactly, for the arrows to finish (`snap_keys`).
+//! moves the whole area), and the release takes it. A corner dropped by
+//! Space is drawn from exactly, for the arrows to finish (`snap_keys`).
 //! Window, Screen and All screens light one window, one screen or every
-//! screen. A photo of Text hands its area to recognition; a video holds its
-//! area, which its handles and the arrows change (`held_area`) until Record
-//! takes it with the pre-record bar's choices (`pre_record`).
+//! screen, and a still of them is taken at once. In Region, in Text and in
+//! a video, taking an area holds it: its handles and the arrows change it
+//! (`held_area`) until it is taken again, a still captured or its text read,
+//! a video recorded with the pre-record bar's choices (`pre_record`); what
+//! taking does is in `take_area`.
+
+// -- Std Imports --
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::session::frame_set::{VirtualPoint, VirtualRect};
@@ -42,7 +47,7 @@ pub struct SnapTool {
     pub(super) shown: Option<Selection>,
     pub(super) drag: Option<Drag>,
     pub(super) anchor: Option<VirtualPoint>,
-    /// A video's area is held.
+    /// An area is held, to be adjusted before it is taken.
     pub(super) held: bool,
     pub(super) pointer: Option<VirtualPoint>,
     pub(super) delay: u8,
@@ -52,6 +57,8 @@ pub struct SnapTool {
     /// A held area being dragged by a handle or whole.
     pub(super) grip: Option<Gripped>,
     pub(super) pre: PreRecord,
+    /// The last click and when it was heard, for a double click.
+    pub(super) last_click: Option<(VirtualPoint, Instant)>,
     /// The digits typed in the countdown menu's field, while it is open.
     pub(super) countdown_edit: Option<super::pre_record::TypedSeconds>,
 }
@@ -79,6 +86,7 @@ impl SnapTool {
             found: None,
             grip: None,
             pre: PreRecord::default(),
+            last_click: None,
             countdown_edit: None,
         };
         if !tool.can_choose(mode) {
@@ -107,7 +115,7 @@ impl SnapTool {
         self.anchor
     }
 
-    /// Whether a video's area is held.
+    /// Whether an area is held.
     pub fn held(&self) -> bool {
         self.held
     }
@@ -151,7 +159,7 @@ impl SnapTool {
     pub fn stage(&self) -> SnapStage {
         let element = self.shown.as_ref().is_some_and(|shown| matches!(shown.taken, Taken::Element(_)));
         match self.mode {
-            _ if self.held => SnapStage::Held,
+            _ if self.held => self.held_stage(),
             SnapMode::Text => SnapStage::TextMode,
             _ if self.drag.is_some() => SnapStage::Drawing,
             _ if self.anchor.is_some() => SnapStage::Anchored,
@@ -216,24 +224,6 @@ impl SnapTool {
                 SnapAction::Redraw
             }
             Intent::Press { .. } | Intent::Nothing | Intent::Close(_) => SnapAction::Nothing,
-        }
-    }
-
-    /// Take what is lit or drawn: Enter, a click, a drag's release.
-    pub fn take_shown(&mut self) -> SnapAction {
-        let Some(shown) = self.shown.as_ref().filter(|shown| !is_empty(shown.area) && self.drag.is_none()) else {
-            return SnapAction::Nothing;
-        };
-        let area = shown.area;
-        match (self.kind, self.mode, shown.taken) {
-            (SnapKind::Video, ..) if self.held => SnapAction::Record(area),
-            (SnapKind::Video, ..) => {
-                (self.held, self.anchor) = (true, None);
-                SnapAction::HoldArea(area)
-            }
-            (_, SnapMode::Text, _) => SnapAction::Recognize(area),
-            (_, _, Taken::AllScreens) => SnapAction::Capture(None),
-            _ => SnapAction::Capture(Some(area)),
         }
     }
 

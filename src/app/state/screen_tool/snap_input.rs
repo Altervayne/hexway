@@ -174,7 +174,7 @@ impl AppState {
                 let action = self.with_snap(|tool, _, _| tool.choose_delay(seconds));
                 action.into_iter().for_each(|action| self.act_on_snap(action));
             }
-            SnapControl::Record => {
+            SnapControl::Take => {
                 let action = self.with_snap(|tool, _, _| tool.take_shown());
                 action.into_iter().for_each(|action| self.act_on_snap(action));
             }
