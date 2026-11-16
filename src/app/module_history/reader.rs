@@ -29,6 +29,7 @@ use crate::config::ColourBook;
 use crate::config::module_history::{
     EntryBody, EntryId, FileReference, FileSighting, FileState, HistoryEntry, HistoryModule, file_state,
 };
+use crate::platform::{DriveKind, drive_kind};
 
 const WORKER_NAME: &str = "modules-history-reader";
 const MODULES: [HistoryModule; 2] = [HistoryModule::Hexsnap, HistoryModule::Hexspan];
@@ -69,6 +70,8 @@ pub(in crate::app) struct ReadAnswer {
     pub(in crate::app) feed: Option<Arc<[FeedItem]>>,
     /// The state of each shown entry's file; an entry with no file has none.
     pub(in crate::app) states: Vec<(EntryId, FileState)>,
+    /// Those of them whose file is on a fixed disk, from its letter alone.
+    pub(in crate::app) fixed: Vec<EntryId>,
     /// The bytes Hexsnap's clipboard-only images take.
     pub(in crate::app) payload_bytes: u64,
     /// Entries whose file was found at a new place, each with its file as
@@ -127,8 +130,10 @@ impl HistoryReader {
         let feed = changed.then(|| self.feed());
         let checked = self.check(&request.shown);
         let moved = self.new_moves(&checked);
+        let on_fixed = |file: &FileReference| file.path.to_str().is_some_and(|path| drive_kind(path) == DriveKind::Fixed);
+        let fixed = checked.iter().filter(|(_, file, _)| on_fixed(file)).map(|(id, ..)| id.clone()).collect();
         let states = checked.into_iter().map(|(id, _, state)| (id, state)).collect();
-        ReadAnswer { feed, states, payload_bytes: self.payload_bytes(), moved }
+        ReadAnswer { feed, states, fixed, payload_bytes: self.payload_bytes(), moved }
     }
 
     fn folder(&self, module: HistoryModule) -> &Path {

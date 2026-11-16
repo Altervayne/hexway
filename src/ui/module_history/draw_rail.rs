@@ -1,27 +1,40 @@
 //! Drawing the rail: its column and edge, and a row for each filter with its
 //! glyph, its name and how many entries it lets through. The filter shown
 //! has the accent wash and a tick at its left; the one under the pointer a
-//! plate. Favourites sits under Colours, indented and without a glyph. Under
-//! the rows the rail is left bare: the links that remove what is gone and
-//! clear the history belong there, once something acts on them.
+//! plate. Favourites sits under Colours, indented and without a glyph. At
+//! the rail's foot, Clear history (a cross) clears what the filter shown
+//! lists, after its confirm, which opens in its place and names the
+//! clipboard-only images that go; Favourites offers no Clear. Over it, while
+//! any file is missing, Remove missing counts them.
 
 // -- Crate Imports --
 use super::WindowTarget;
+use super::confirm::Asked;
 use super::draw::{Drawn, Scene};
-use super::layout::{Frame, rect};
+use super::draw_confirm::{CONFIRM_BUTTON, draw_confirm_buttons, draw_confirm_plate};
+use super::layout::{Frame, RAIL_LINK, rect};
 use super::model::HistoryFilter;
-use crate::locale::TextKey;
+use crate::locale::{Catalog, TextKey};
 use crate::render::{Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::controls::{centred_box, draw_focus_ring};
+use crate::ui::controls::{centred_box, control_plate, draw_focus_ring, wrap};
 use crate::ui::copy::{
+    HISTORY_CLEAR_GO, HISTORY_CLEAR_HISTORY, HISTORY_CLEAR_IMAGES, HISTORY_CLEAR_QUESTION, HISTORY_CLEAR_QUESTION_IMAGES,
     HISTORY_FILTER_ALL, HISTORY_FILTER_COLOURS, HISTORY_FILTER_FAVOURITES, HISTORY_FILTER_MEASURES,
-    HISTORY_FILTER_RECORDINGS, HISTORY_FILTER_SCREENSHOTS, HISTORY_FILTER_TEXT,
+    HISTORY_FILTER_RECORDINGS, HISTORY_FILTER_SCREENSHOTS, HISTORY_FILTER_TEXT, HISTORY_REMOVE_MISSING,
 };
-use crate::ui::glyphs::glyph_edit::LETTERS;
+use crate::ui::glyphs::glyph_edit::{CLOSE, LETTERS};
 use crate::ui::glyphs::glyph_instruments::{EYEDROPPER, RULER, VIDEO};
 use crate::ui::glyphs::glyph_set::CAPTURE;
 use crate::ui::glyphs::history_glyphs::HISTORY;
 
+/// The confirm's padding, a line of its question, and the room over its
+/// buttons; a link's padding, its glyph and the room after it.
+pub(super) const CONFIRM_PADDING: f32 = 8.0;
+pub(super) const QUESTION_LINE: f32 = 16.0;
+const QUESTION_GAP: f32 = 8.0;
+const LINK_PADDING: f32 = 6.0;
+const LINK_GLYPH: f32 = 14.0;
+const LINK_GAP: f32 = 4.0;
 /// A row's glyph, its side and how far in it sits; the name starts after it.
 const GLYPH_SIDE: f32 = 16.0;
 const GLYPH_LEFT: f32 = 8.0;
@@ -84,5 +97,88 @@ pub(super) fn draw_rail(context: &mut RenderContext<'_>, scene: &Scene<'_>, fram
         }
         drawn.hits.push((place, target));
     }
+    draw_links(context, scene, frame, drawn)
+}
+
+/// What the confirm of a Clear asks: how many entries go and, when there
+/// are any, how many clipboard-only images among them.
+pub(super) fn clear_question(catalog: &Catalog, entries: usize, images: usize) -> String {
+    if images == 0 {
+        return catalog.count(HISTORY_CLEAR_QUESTION, entries, []);
+    }
+    let named = catalog.count(HISTORY_CLEAR_IMAGES, images, []);
+    catalog.count(HISTORY_CLEAR_QUESTION_IMAGES, entries, [&named])
+}
+
+/// The rail's links at its foot, or the confirm of a Clear in the place of
+/// its link.
+fn draw_links(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame, drawn: &mut Drawn) -> Result<(), RenderError> {
+    let (palette, state) = (scene.palette, scene.state);
+    let missing = state.missing_keys().len();
+    let asked = match state.confirm().map(|confirm| &confirm.asked) {
+        Some(Asked::Clear { keys, images }) => Some((keys.len(), *images)),
+        _ => None,
+    };
+    let inner = frame.rail_items().first().map_or(0.0, |(_, place)| place.width()) - 2.0 * CONFIRM_PADDING;
+    let lines = asked.map(|(entries, images)| {
+        let measure = |text: &str| context.measure_text(text, TextStyle::Caption).width;
+        wrap(&measure, &clear_question(scene.catalog, entries, images), inner)
+    });
+    let clear_height = match (&lines, state.offers_clear()) {
+        (_, false) => 0.0,
+        (Some(lines), true) => 2.0 * CONFIRM_PADDING + lines.len() as f32 * QUESTION_LINE + QUESTION_GAP + CONFIRM_BUTTON,
+        (None, true) => RAIL_LINK,
+    };
+    let (missing_link, clear) = frame.rail_links(missing > 0, clear_height);
+    if let Some(link) = missing_link {
+        let words = scene.catalog.fill(HISTORY_REMOVE_MISSING, [&missing.to_string()]);
+        draw_link(context, scene, (link, WindowTarget::RemoveMissing), (None, &words), drawn)?;
+    }
+    if !state.offers_clear() {
+        return Ok(());
+    }
+    let Some(lines) = lines else {
+        let words = scene.catalog.text(HISTORY_CLEAR_HISTORY);
+        return draw_link(context, scene, (clear, WindowTarget::ClearHistory), (Some(&CLOSE), words), drawn);
+    };
+    draw_confirm_plate(context, scene, clear)?;
+    let left = clear.left + CONFIRM_PADDING;
+    let mut top = clear.top + CONFIRM_PADDING;
+    for line in &lines {
+        let place = rect(left, top, left + inner, top + QUESTION_LINE);
+        context.draw_text(line, TextStyle::Caption, place, palette.text_primary, TextAlignment::Leading)?;
+        top += QUESTION_LINE;
+    }
+    let go = scene.catalog.text(HISTORY_CLEAR_GO);
+    draw_confirm_buttons(context, scene, (left, top + QUESTION_GAP, inner), go, &mut drawn.hits)?;
+    Ok(())
+}
+
+/// One link of the rail at `bounds` answering as `target`: its words, after
+/// a glyph when it has one, a plate under the pointer, a ring with the focus.
+fn draw_link(
+    context: &mut RenderContext<'_>,
+    scene: &Scene<'_>,
+    (bounds, target): (LogicalRect, WindowTarget),
+    (glyph, words): (Option<&Glyph>, &str),
+    drawn: &mut Drawn,
+) -> Result<(), RenderError> {
+    let palette = scene.palette;
+    let (hovered, pressed) = scene.is_hot(target);
+    if hovered || pressed {
+        let plate = if pressed { palette.surface_pressed } else { palette.surface_control };
+        context.fill_shape(&control_plate(scene.style, bounds, 4.0), Fill::Solid(plate))?;
+    }
+    let ink = if hovered || pressed { palette.text_primary } else { palette.text_secondary };
+    let mut left = bounds.left + LINK_PADDING;
+    if let Some(glyph) = glyph {
+        context.stroke_glyph(glyph, centred_box(LogicalRect { left, right: left + LINK_GLYPH, ..bounds }, LINK_GLYPH), ink, scene.finish())?;
+        left += LINK_GLYPH + LINK_GAP;
+    }
+    context.draw_text(words, TextStyle::Caption, LogicalRect { left, right: bounds.right - LINK_PADDING, ..bounds }, ink, TextAlignment::Leading)?;
+    if scene.shows_focus(target) {
+        draw_focus_ring(context, palette, scene.style, bounds, 6.0)?;
+    }
+    drawn.hits.push((bounds, target));
     Ok(())
 }

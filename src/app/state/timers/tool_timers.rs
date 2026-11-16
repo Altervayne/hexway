@@ -1,7 +1,7 @@
 //! The host timers of the screen tools: the wait for a grab's frozen
 //! screens, the rest before a bar control's tip, the overlay's cues,
-//! Hexsnap's chip, and a recording's run. They route through one tick of
-//! the app-wide table.
+//! Hexsnap's chip, a recording's run, and the step of the modules history
+//! window's Undo. They route through one tick of the app-wide table.
 
 // -- Crate Imports --
 use crate::platform::TimerId;
@@ -20,6 +20,9 @@ pub(in crate::app::state) const SNAP_CHIP_TIMER: TimerId = TimerId(55);
 /// The wake of a recording's run: a countdown's second, the clock's next
 /// second, Discard's arming, or a deadline of its recorder.
 pub(in crate::app::state) const RECORDING_TIMER: TimerId = TimerId(58);
+/// The repeating step of the history window's foot and confirms: a removal's
+/// Undo counting down, a notice ending, an inline confirm arming.
+pub(in crate::app::state) const HISTORY_UNDO_TIMER: TimerId = TimerId(60);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +37,8 @@ pub(in crate::app::state) enum ToolTick {
     SnapChip,
     /// A recording's run has something to do.
     Recording,
+    /// A step of the history window's Undo, notice or confirm.
+    HistoryUndo,
 }
 
 /// The work `timer` asks for, when it is one of these.
@@ -44,6 +49,7 @@ pub(in crate::app::state) fn tool_tick(timer: TimerId) -> Option<ToolTick> {
         OVERLAY_CUE_TIMER => Some(ToolTick::OverlayCue),
         SNAP_CHIP_TIMER => Some(ToolTick::SnapChip),
         RECORDING_TIMER => Some(ToolTick::Recording),
+        HISTORY_UNDO_TIMER => Some(ToolTick::HistoryUndo),
         _ => None,
     }
 }

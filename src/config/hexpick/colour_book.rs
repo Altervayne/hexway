@@ -7,8 +7,8 @@
 //! A pick is kept in hand for a short grace after its instant, long enough for
 //! the writer to save it, and no longer: after that the file alone decides, so
 //! a colour another program cleared, or that fell off the size, never comes
-//! back. The removal of a single colour (`HistoryChange::Removed`, phase 11)
-//! must also take that colour out of `in_hand`.
+//! back. A colour removed here leaves `in_hand` too, so a re-read before the
+//! writer saved the removal does not lay it back.
 
 // -- Std Imports --
 use std::path::Path;
@@ -93,6 +93,13 @@ impl ColourBook {
     pub fn clear(&mut self, size: u32) {
         self.history = std::mem::take(&mut self.history).changed(&HistoryChange::Cleared, size);
         self.in_hand.clear();
+    }
+
+    /// `colour` taken out of the history, as picked at `picked`; a pick of it
+    /// made since stays.
+    pub fn remove(&mut self, colour: HexColour, picked: i64, size: u32) {
+        self.history = std::mem::take(&mut self.history).changed(&HistoryChange::Removed { colour, picked }, size);
+        self.in_hand.retain(|(held, at)| *held != colour || *at > picked);
     }
 
     fn read(&mut self, path: Option<&Path>, size: u32, stamp: Option<HistoryStamp>, now: i64) {

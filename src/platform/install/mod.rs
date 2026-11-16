@@ -34,7 +34,7 @@ pub(in crate::platform) use known_folders::known_folder_with;
 pub use private_folder::{create_private_folder, is_private_folder};
 pub use process_end::wait_for_process_end;
 pub use program_version::{ProgramStrings, program_strings, program_version};
-pub use recycle_bin::{Recycling, recycle_folder};
+pub use recycle_bin::{Recycling, recycle_file, recycle_folder};
 pub use setup_lock::SetupLock;
 pub use shortcut::{ShortcutFailed, shortcut_target, write_program_shortcut};
 #[cfg(test)]

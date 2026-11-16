@@ -1,5 +1,5 @@
 //! The colour history window's data apart from Hexpick's settings: the pick
-//! history, which the app keeps in step with every pick and every clear so
+//! history, which the app keeps in step with every pick, removal and clear so
 //! the window never waits on the writer's debounce, and the favourites, which
 //! are records of Hexpick's `settings.ini` and are starred or unstarred as
 //! one step of that file, made real by the first star.
@@ -27,6 +27,18 @@ impl AppState {
         let size = side.settings().picker.history_size;
         side.colours.clear(size);
         self.refresh_settings_window();
+    }
+
+    /// `colour`, as picked at `picked`, was taken out of the pick history: it
+    /// leaves the list unless picked again since, the favourites stay. The
+    /// size the history is kept to.
+    pub(in crate::app::state) fn remove_from_book(&mut self, colour: HexColour, picked: i64) -> u32 {
+        let side = &mut self.settings_app.hexpick;
+        side.load_colours();
+        let size = side.settings().picker.history_size;
+        side.colours.remove(colour, picked, size);
+        self.refresh_settings_window();
+        size
     }
 
     /// Star `colour`, or take its star away, as one step of Hexpick's file.

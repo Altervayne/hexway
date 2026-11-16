@@ -4,18 +4,26 @@
 //! cut list. English keeps a third more room for a translation still to come.
 
 // -- Crate Imports --
-use super::draw_rail::{COUNT_GAP, COUNT_RIGHT, NAME_LEFT};
+use super::draw_rail::{CONFIRM_PADDING, COUNT_GAP, COUNT_RIGHT, NAME_LEFT, QUESTION_LINE, clear_question};
+use super::draw_selection_strip::{GAP as STRIP_GAP, LINK_PADDING as STRIP_LINK_PADDING, strip_buttons};
+use super::draw_toast::notice_words;
 use super::layout::{Frame, MODULES_HISTORY_MINIMUM_SIZE};
+use super::menu::MENU_WIDTH;
 use super::sheet::LABEL_WIDTH;
+use super::toast::HistoryNotice;
 use crate::locale::{Catalog, offered_languages};
 use crate::render::{RenderDevice, TextStyle};
+use crate::ui::controls::wrap;
 use crate::ui::copy::{
-    HISTORY_CLIPBOARD_ONLY, HISTORY_FACT_CHARACTERS, HISTORY_FACT_DATE, HISTORY_FACT_LENGTH, HISTORY_FACT_LINES,
+    HISTORY_CLEAR_GO, HISTORY_CLEAR_HISTORY, HISTORY_CLIPBOARD_ONLY, HISTORY_CONFIRM_CANCEL, HISTORY_DELETE_FILE,
+    HISTORY_DELETE_FILES, HISTORY_FACT_CHARACTERS, HISTORY_FACT_DATE, HISTORY_FACT_LENGTH, HISTORY_FACT_LINES,
     HISTORY_FACT_LOCATION, HISTORY_FACT_MODE, HISTORY_FACT_PIXELS, HISTORY_FACT_SIZE, HISTORY_FACT_TYPE,
     HISTORY_FILTER_ALL, HISTORY_FILTER_COLOURS, HISTORY_FILTER_FAVOURITES, HISTORY_FILTER_MEASURES, HISTORY_FILTER_RECORDINGS,
     HISTORY_FILTER_SCREENSHOTS, HISTORY_FILTER_TEXT, HISTORY_KIND_RECORDING, HISTORY_KIND_SCREENSHOT, HISTORY_LATEST,
-    HISTORY_OPEN, HISTORY_SELECTED, HISTORY_SELECT_NONE, HISTORY_SORT_NAME, HISTORY_SORT_NEWEST, HISTORY_SORT_OLDEST,
-    HISTORY_SORT_SIZE, HISTORY_TEXT_NOT_KEPT, HISTORY_TIP_COPY, HISTORY_TIP_COPY_FILE,
+    HISTORY_OPEN, HISTORY_RECYCLE_GO, HISTORY_RECYCLE_MANY, HISTORY_RECYCLE_QUESTION, HISTORY_REMOVE, HISTORY_REMOVED,
+    HISTORY_REMOVE_FROM_HISTORY, HISTORY_REMOVE_MISSING, HISTORY_SELECTED, HISTORY_SELECT_NONE, HISTORY_SORT_NAME,
+    HISTORY_SORT_NEWEST, HISTORY_SORT_OLDEST, HISTORY_SORT_SIZE, HISTORY_TEXT_NOT_KEPT, HISTORY_TIP_COPY,
+    HISTORY_TIP_COPY_FILE, HISTORY_TOAST_UNDO,
 };
 
 /// How much longer than the English a translation may run.
@@ -95,5 +103,58 @@ fn the_selection_strip_and_the_detail_sheet_words_fit_their_slots_in_every_langu
         }
         let note = catalog.text(HISTORY_TEXT_NOT_KEPT);
         assert!(measure(note, TextStyle::Caption) <= 240.0, "{tag}: {note:?} under the preview");
+    }
+}
+
+#[test]
+fn the_words_that_remove_delete_and_clear_fit_their_slots_in_the_smallest_window_in_every_language() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let frame = Frame::of(MODULES_HISTORY_MINIMUM_SIZE, 40.0, false);
+    let rail = frame.rail_items()[0].1.width();
+    let last_filter = frame.rail_items().last().expect("rows").1.bottom;
+    for tag in offered_languages() {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        let growth = if tag == "en" { TRANSLATION_ROOM } else { 1.0 };
+        let measure = |text: &str, style| context.measure_text(text, style).width * growth;
+        let caption = |text: &str| measure(text, TextStyle::Caption);
+        // Two buttons side by side at their narrow padding.
+        let buttons = |go: &str| caption(go) + 16.0 + 6.0 + caption(catalog.text(HISTORY_CONFIRM_CANCEL)) + 16.0;
+        // The rail: its links across 176 less their padding, and the Clear confirm under the filters.
+        let missing = catalog.fill(HISTORY_REMOVE_MISSING, ["999"]);
+        assert!(caption(&missing) <= rail - 12.0, "{tag}: {missing:?}");
+        assert!(caption(catalog.text(HISTORY_CLEAR_HISTORY)) + 18.0 <= rail - 12.0, "{tag}: Clear history");
+        let inner = rail - 2.0 * CONFIRM_PADDING;
+        let question = clear_question(catalog, 500, 50);
+        let lines = wrap(&|text: &str| caption(text), &question, inner).len();
+        let (_, clear) = frame.rail_links(false, 2.0 * CONFIRM_PADDING + lines as f32 * QUESTION_LINE + 8.0 + 28.0);
+        assert!(clear.top >= last_filter + 4.0, "{tag}: {lines} lines of {question:?} reach the filters");
+        assert!(buttons(catalog.text(HISTORY_CLEAR_GO)) <= inner, "{tag}: Clear and Cancel");
+        // The sheet: Remove across it with its cross, the link, and the delete's confirm inside its padding.
+        assert!(caption(catalog.text(HISTORY_REMOVE_FROM_HISTORY)) + 14.0 + 4.0 + 12.0 <= 256.0, "{tag}: Remove from history");
+        assert!(caption(catalog.text(HISTORY_DELETE_FILE)) + 14.0 + 4.0 + 12.0 <= 256.0, "{tag}: Delete file");
+        assert!(measure(catalog.text(HISTORY_RECYCLE_QUESTION), TextStyle::BodyStrong) <= 236.0, "{tag}: the question");
+        assert!(buttons(catalog.text(HISTORY_RECYCLE_GO)) <= 236.0, "{tag}: the confirm's buttons");
+        // The menu's items after their glyph.
+        for key in [HISTORY_REMOVE_FROM_HISTORY, HISTORY_DELETE_FILE] {
+            assert!(measure(catalog.text(key), TextStyle::Body) <= MENU_WIDTH - 36.0 - 8.0, "{tag}: {:?} in the menu", catalog.text(key));
+        }
+        // The selection strip, narrowed as far as it goes, keeps 40 for its count.
+        let link = caption(catalog.text(HISTORY_SELECT_NONE)) + 2.0 * STRIP_LINK_PADDING;
+        let (count, _) = frame.selection_parts(link);
+        let (remove, delete, _) = strip_buttons(caption(catalog.text(HISTORY_REMOVE)), caption(catalog.text(HISTORY_DELETE_FILES)))[2];
+        assert!(40.0 + STRIP_GAP + remove + STRIP_GAP + delete + STRIP_GAP <= count.width(), "{tag}: the strip over a selection");
+        // Its confirm: the question on two lines beside the buttons.
+        let asked = catalog.count(HISTORY_RECYCLE_MANY, 999, []);
+        let words = count.width() + link + STRIP_GAP - buttons(catalog.text(HISTORY_RECYCLE_GO)) - STRIP_GAP;
+        assert!(wrap(&|text: &str| caption(text), &asked, words).len() <= 2, "{tag}: {asked:?} in {words}");
+        // The foot: a removal with its Undo, and each notice, in the main area less its margins.
+        let room = frame.main.width() - 24.0;
+        let removed = catalog.count(HISTORY_REMOVED, 500, []);
+        assert!(12.0 + caption(&removed) + 10.0 + caption(catalog.text(HISTORY_TOAST_UNDO)) + 12.0 + 6.0 <= room, "{tag}: {removed:?}");
+        for notice in [HistoryNotice::Recycled(999), HistoryNotice::Recycled(1), HistoryNotice::NotDeleted(999), HistoryNotice::NotDeleted(1), HistoryNotice::NotRemoved] {
+            let words = notice_words(catalog, notice);
+            assert!(24.0 + caption(&words) <= room, "{tag}: {words:?}");
+        }
     }
 }

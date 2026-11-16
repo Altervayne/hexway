@@ -54,7 +54,34 @@ enum Command {
     Pick(Pick),
     /// Empty the history; the favourites are not in this file.
     Clear,
+    /// Take one colour out; the favourites are not in this file.
+    Remove(Removal),
     Stop,
+}
+
+/// A colour to take out, as picked at `picked` (seconds since 1970 UTC),
+/// with the size the history is kept to. A pick of it made later stays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Removal {
+    colour: HexColour,
+    picked: i64,
+    size: u32,
+}
+
+impl Removal {
+    fn change(self) -> HistoryChange {
+        HistoryChange::Removed { colour: self.colour, picked: self.picked }
+    }
+}
+
+/// What a burst brought besides its picks, applied before them.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Asides {
+    /// A clear came: what was picked before it is gone.
+    cleared: bool,
+    /// Colours to take out. A colour picked after its removal is not taken
+    /// out.
+    removed: Vec<Removal>,
 }
 
 /// The running writer. Dropping it stops it, which saves the picks in hand,
@@ -126,6 +153,13 @@ impl HistoryWriter {
     pub(in crate::app) fn clear(&self) -> bool {
         self.commands.send(Command::Clear).is_ok()
     }
+
+    /// Take `colour`, as picked at `picked`, out of the history, kept to
+    /// `size` colours, after the picks the writer holds; a pick of it made
+    /// later stays. Returns false when the writer has stopped.
+    pub(in crate::app) fn remove(&self, colour: HexColour, picked: i64, size: u32) -> bool {
+        self.commands.send(Command::Remove(Removal { colour, picked, size })).is_ok()
+    }
 }
 
 impl Drop for HistoryWriter {
@@ -157,13 +191,20 @@ fn write_until_stopped(
                 say(save_change(path, &HistoryChange::Cleared, 0, timing));
                 continue;
             }
+            Ok(Command::Remove(removal)) => {
+                say(save_change(path, &removal.change(), removal.size, timing));
+                continue;
+            }
             Ok(Command::Stop) | Err(_) => return,
         };
-        let mut cleared = false;
-        let (burst, stopped) = gather_burst(commands, first, timing, &mut cleared);
-        if cleared {
+        let mut asides = Asides::default();
+        let (burst, stopped) = gather_burst(commands, first, timing, &mut asides);
+        if asides.cleared {
             // A clear in the burst empties what came before it.
             say(save_change(path, &HistoryChange::Cleared, 0, timing));
+        }
+        for removal in asides.removed {
+            say(save_change(path, &removal.change(), removal.size, timing));
         }
         say(save_burst(path, &burst, timing));
         if stopped {
@@ -174,8 +215,11 @@ fn write_until_stopped(
 
 /// `first` and every pick that follows before a quiet spell of `timing.quiet`
 /// or `timing.longest` since `first`, oldest first, and whether a stop came.
-/// A clear in the burst drops the picks before it and sets `cleared`.
-fn gather_burst(commands: &Receiver<Command>, first: Pick, timing: Timing, cleared: &mut bool) -> (Vec<Pick>, bool) {
+/// A clear in the burst drops the picks and removals before it; a removal
+/// drops the picks of its colour made no later than the pick it removes,
+/// and a pick drops the removals of its colour before it. What is not a pick
+/// lands in `asides`.
+fn gather_burst(commands: &Receiver<Command>, first: Pick, timing: Timing, asides: &mut Asides) -> (Vec<Pick>, bool) {
     let started = Instant::now();
     let mut burst = vec![first];
     loop {
@@ -184,10 +228,20 @@ fn gather_burst(commands: &Receiver<Command>, first: Pick, timing: Timing, clear
             return (burst, false);
         }
         match commands.recv_timeout(timing.quiet.min(left)) {
-            Ok(Command::Pick(pick)) => burst.push(pick),
+            Ok(Command::Pick(pick)) => {
+                asides.removed.retain(|removal| removal.colour != pick.colour);
+                burst.push(pick);
+            }
             Ok(Command::Clear) => {
                 burst.clear();
-                *cleared = true;
+                asides.removed.clear();
+                asides.cleared = true;
+            }
+            Ok(Command::Remove(removal)) => {
+                burst.retain(|pick| pick.colour != removal.colour || pick.at > removal.picked);
+                if !burst.iter().any(|pick| pick.colour == removal.colour) {
+                    asides.removed.push(removal);
+                }
             }
             Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return (burst, true),
             Err(RecvTimeoutError::Timeout) => return (burst, false),
@@ -231,7 +285,7 @@ fn save_change(path: &Path, change: &HistoryChange, size: u32, timing: Timing) -
 
 #[cfg(test)]
 mod tests {
-    use super::{Command, HistoryWriter, Pick, Timing, gather_burst, save_burst};
+    use super::{Asides, Command, HistoryWriter, Pick, Removal, Timing, gather_burst, save_burst};
     use crate::app::request_worker::outcome_queue;
     use crate::config::HexColour;
     use crate::config::scratch::ScratchDirectory;
@@ -286,11 +340,11 @@ mod tests {
         for text in ["#222222", "#333333"] {
             sender.send(Command::Pick(pick(text, 50))).unwrap();
         }
-        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK, &mut false);
+        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK, &mut Asides::default());
         assert_eq!(burst.len(), 3, "the first and the two that followed at once");
         assert!(!stopped, "a quiet spell, not a stop");
         sender.send(Command::Stop).unwrap();
-        let (last, stopped) = gather_burst(&receiver, pick("#444444", 50), QUICK, &mut false);
+        let (last, stopped) = gather_burst(&receiver, pick("#444444", 50), QUICK, &mut Asides::default());
         assert_eq!((last.len(), stopped), (1, true), "a stop ends the burst at once");
     }
 
@@ -306,7 +360,7 @@ mod tests {
             }
         });
         let started = std::time::Instant::now();
-        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK, &mut false);
+        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK, &mut Asides::default());
         assert!(!stopped && burst.len() > 1);
         assert!(started.elapsed() < Duration::from_millis(900), "cut at the longest wait, not carried on for the whole stream");
         drop(receiver);
@@ -351,6 +405,58 @@ mod tests {
         assert!(again.clear());
         drop(again);
         assert!(!colours_in(&scratch.history()).contains("colours ="), "emptied: no key at all");
+    }
+
+    #[test]
+    fn a_removal_in_a_burst_drops_the_picks_before_it_and_a_pick_after_it_stands() {
+        let (sender, receiver) = mpsc::channel();
+        let (red, blue, green) = (HexColour::parse("#FF0000").unwrap(), HexColour::parse("#0000FF").unwrap(), HexColour::parse("#00FF00").unwrap());
+        let removal = |colour, picked| Removal { colour, picked, size: 50 };
+        sender.send(Command::Pick(Pick { at: AT + 30, ..pick("#00FF00", 50) })).unwrap();
+        sender.send(Command::Remove(removal(red, AT))).unwrap();
+        sender.send(Command::Remove(removal(blue, AT))).unwrap();
+        sender.send(Command::Pick(pick("#0000FF", 50))).unwrap();
+        sender.send(Command::Remove(removal(green, AT))).unwrap();
+        let mut asides = Asides::default();
+        let (burst, _) = gather_burst(&receiver, pick("#FF0000", 50), QUICK, &mut asides);
+        let colours: Vec<HexColour> = burst.iter().map(|pick| pick.colour).collect();
+        assert_eq!(colours, [green, blue], "red went; green was picked after the pick removed; blue was picked again");
+        assert_eq!(asides, Asides { cleared: false, removed: vec![removal(red, AT)] }, "green's removal is moot");
+    }
+
+    #[test]
+    fn a_colour_picked_again_while_its_removal_was_held_keeps_its_new_pick() {
+        let scratch = Scratch::new("picked_again");
+        let writer = HistoryWriter::spawn_timed(scratch.history(), QUICK, outcome_queue(), || {}).expect("spawned");
+        for text in ["#111111", "#222222"] {
+            assert!(writer.pick(HexColour::parse(text).unwrap(), 50, AT));
+        }
+        drop(writer);
+        let writer = HistoryWriter::spawn_timed(scratch.history(), QUICK, outcome_queue(), || {}).expect("spawned");
+        assert!(writer.pick(HexColour::parse("#111111").unwrap(), 50, AT + 30), "picked again inside the hold");
+        drop(writer);
+        let writer = HistoryWriter::spawn_timed(scratch.history(), QUICK, outcome_queue(), || {}).expect("spawned");
+        assert!(writer.remove(HexColour::parse("#111111").unwrap(), AT, 50), "the hold commits the first pick's removal");
+        drop(writer);
+        assert!(colours_in(&scratch.history()).contains("colours = #111111, #222222\r\n"), "the new pick stays");
+    }
+
+    #[test]
+    fn a_removed_colour_leaves_the_history_and_the_favourites_file_beside_it_is_untouched() {
+        let scratch = Scratch::new("remove");
+        let settings = scratch.0.write("settings.ini", b"[favourites]\r\ncolours = #111111\r\n");
+        let writer = HistoryWriter::spawn_timed(scratch.history(), QUICK, outcome_queue(), || {}).expect("spawned");
+        for text in ["#111111", "#222222", "#333333"] {
+            assert!(writer.pick(HexColour::parse(text).unwrap(), 50, AT));
+        }
+        drop(writer);
+        let writer = HistoryWriter::spawn_timed(scratch.history(), QUICK, outcome_queue(), || {}).expect("spawned");
+        assert!(writer.remove(HexColour::parse("#111111").unwrap(), AT, 50));
+        drop(writer);
+        let written = colours_in(&scratch.history());
+        assert!(written.contains("colours = #333333, #222222\r\n"), "{written:?}");
+        assert!(!written.contains("111111"), "its time went with it: {written:?}");
+        assert_eq!(std::fs::read(settings).unwrap(), b"[favourites]\r\ncolours = #111111\r\n", "the favourites stay");
     }
 
     #[test]

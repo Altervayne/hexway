@@ -22,7 +22,6 @@ mod entry_id;
 mod file_state;
 mod fold;
 mod history_read;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing removes an entry: no view offers Remove or Clear"))]
 mod purge;
 mod removal;
 mod spool;
@@ -54,6 +53,7 @@ pub use entry_id::EntryId;
 pub use file_state::{FileSighting, FileState, SeenFile, file_state, is_other_volume, wants_id_lookup};
 pub use fold::fold;
 pub use history_read::read_history;
+pub use purge::{PURGE_PAUSE, Purge, PurgeScope, purge};
 pub use spool::{FOLD_AT, spool_count, spool_folder, write_payload, write_record};
 pub use spool_record::{SpoolRecord, next_order};
 pub use store_save::StoreNotSaved;

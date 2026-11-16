@@ -4,25 +4,31 @@
 //! each fact, and the buttons that act on it: the lead button in the accent
 //! (Open, or Copy when there is no file), then Copy and Show in folder. A
 //! copy says "Copied" or "Not copied" on its button once the application
-//! tells how it went. A window under 760 wide dims what the sheet covers; a
-//! click on the dimmed part puts the sheet away. Remove from history and
-//! Delete file are not drawn.
+//! tells how it went. Under them Remove from history (a cross) runs across
+//! the sheet, and a file that may go has the Delete file link (the bin, in
+//! the critical colour), which opens its confirm in its place. A window under
+//! 760 wide dims what the sheet covers; a click on the dimmed part puts the
+//! sheet away.
 
 // -- Crate Imports --
 use super::WindowTarget;
+use super::confirm::Asked;
 use super::draw::{Drawn, Scene};
+use super::draw_confirm::{draw_confirm_buttons, draw_confirm_plate};
 use super::draw_grid::draw_picture_well;
 use super::layout::Frame;
 use super::menu::{Acts, act_glyph, act_label};
 use super::model::{Fact, HistoryKind, WindowItem};
-use super::sheet::{LABEL_GAP, LABEL_WIDTH, fact_label, needs_scrim, sheet_boxes, sheet_rect};
-use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use super::sheet::{CONFIRM_PADDING, LABEL_GAP, LABEL_WIDTH, QUESTION_HEIGHT, SheetBoxes, fact_label, needs_scrim, sheet_boxes, sheet_rect};
+use crate::render::{Color, Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{ButtonKind, ButtonState, centred_box, control_plate, draw_button};
 use crate::ui::copy::{
-    HISTORY_COPIED, HISTORY_FACT_DATE, HISTORY_NOT_COPIED, HISTORY_TEXT_NOT_KEPT, clock_time,
+    HISTORY_COPIED, HISTORY_DELETE_FILE, HISTORY_FACT_DATE, HISTORY_NOT_COPIED, HISTORY_RECYCLE_GO, HISTORY_RECYCLE_QUESTION,
+    HISTORY_REMOVE_FROM_HISTORY, HISTORY_TEXT_NOT_KEPT, clock_time,
 };
-use crate::ui::glyphs::glyph_edit::{CHECK, LETTERS};
+use crate::ui::glyphs::glyph_edit::{CHECK, CLOSE, LETTERS};
 use crate::ui::glyphs::glyph_instruments::RULER;
+use crate::ui::glyphs::glyph_tools::BIN;
 use crate::ui::status::{RowAction, middle_trimmed, short_date};
 
 /// The alpha of the dimming under the sheet.
@@ -37,6 +43,9 @@ const PAIR_GLYPH: f32 = 14.0;
 const GLYPH_GAP: f32 = 6.0;
 /// The room a button keeps clear at each side of its words.
 const BUTTON_PADDING: f32 = 8.0;
+/// The Delete file link's padding each side, and the room after its glyph.
+const LINK_PADDING: f32 = 6.0;
+const LINK_GAP: f32 = 4.0;
 
 /// Draw the sheet of the entry it is on, if it is on one, with its dimming
 /// and what answers.
@@ -55,8 +64,12 @@ pub(super) fn draw_sheet(context: &mut RenderContext<'_>, scene: &Scene<'_>, fra
     context.fill_rect(LogicalRect { right: sheet.left + edge, ..sheet }, scene.divider())?;
     let (lead, pair) = Acts::of(&item.row).lead_and_pair();
     let lines = fact_lines(scene, item);
-    let boxes = sheet_boxes(sheet, lines.len(), lead.is_some(), pair.len());
-    draw_preview(context, scene, boxes.preview, item)?;
+    let asking = item.deletable && scene.state.confirm().is_some_and(|confirm| confirm.asked == Asked::Delete(key));
+    let boxes = sheet_boxes(sheet, lines.len(), (lead.is_some(), pair.len()), item.deletable.then_some(asking));
+    // A preview a short window shrank is cut to its height; one shrunk to nothing is left out.
+    if boxes.preview.height() >= 1.0 {
+        context.with_clip(boxes.preview, |context| draw_preview(context, scene, boxes.preview, item))?;
+    }
     let name = scene.state.trimmed_title(key, &item.row.title, boxes.name.width(), &|text| context.measure_text(text, TextStyle::BodyStrong).width);
     context.draw_text(&name, TextStyle::BodyStrong, boxes.name, palette.text_primary, TextAlignment::Leading)?;
     for ((label, value), line) in lines.iter().zip(&boxes.facts) {
@@ -74,12 +87,83 @@ pub(super) fn draw_sheet(context: &mut RenderContext<'_>, scene: &Scene<'_>, fra
             hits.push((*bounds, WindowTarget::SheetAct(action.act)));
         }
     }
+    let mut removal = Vec::new();
+    context.with_clip(sheet, |context| draw_removal(context, scene, (&boxes, item.deletable, asking), &mut removal))?;
+    // What runs past the sheet's foot in a short window answers only where it shows.
+    hits.extend(removal.into_iter().filter_map(|(bounds, target)| {
+        let shown = LogicalRect { bottom: bounds.bottom.min(sheet.bottom), ..bounds };
+        (shown.bottom > shown.top).then_some((shown, target))
+    }));
     hits.push((sheet, WindowTarget::Sheet));
     if dimmed {
         hits.push((frame.main, WindowTarget::Scrim));
     }
     drawn.hits.splice(0..0, hits);
     Ok(())
+}
+
+/// Remove from history across the sheet, and under it the Delete file link
+/// of a file that may go, or its confirm while `asking`.
+fn draw_removal(
+    context: &mut RenderContext<'_>,
+    scene: &Scene<'_>,
+    (boxes, deletable, asking): (&SheetBoxes, bool, bool),
+    hits: &mut Vec<(LogicalRect, WindowTarget)>,
+) -> Result<(), RenderError> {
+    let palette = scene.palette;
+    let (hovered, pressed) = scene.is_hot(WindowTarget::SheetRemove);
+    let state = ButtonState { hovered, pressed, disabled: false, small: false };
+    draw_button(context, palette, scene.style, boxes.remove, "", ButtonKind::Plain, state)?;
+    let words = scene.catalog.text(HISTORY_REMOVE_FROM_HISTORY);
+    draw_glyph_words(context, scene, (boxes.remove, true), (&CLOSE, words), palette.text_primary)?;
+    hits.push((boxes.remove, WindowTarget::SheetRemove));
+    if !deletable {
+        return Ok(());
+    }
+    let place = boxes.delete;
+    if asking {
+        draw_confirm_plate(context, scene, place)?;
+        let inner = LogicalRect {
+            left: place.left + CONFIRM_PADDING,
+            top: place.top + CONFIRM_PADDING,
+            right: place.right - CONFIRM_PADDING,
+            bottom: place.top + CONFIRM_PADDING + QUESTION_HEIGHT,
+        };
+        let question = scene.catalog.text(HISTORY_RECYCLE_QUESTION);
+        context.draw_text(question, TextStyle::BodyStrong, inner, palette.text_primary, TextAlignment::Leading)?;
+        let go = scene.catalog.text(HISTORY_RECYCLE_GO);
+        draw_confirm_buttons(context, scene, (inner.left, inner.bottom + 8.0, inner.width()), go, hits)?;
+        return Ok(());
+    }
+    let words = scene.catalog.text(HISTORY_DELETE_FILE);
+    let width = LINK_PADDING * 2.0 + PAIR_GLYPH + LINK_GAP + context.measure_text(words, TextStyle::Caption).width.ceil();
+    let link = LogicalRect { right: (place.left + width).min(place.right), ..place };
+    let (hovered, pressed) = scene.is_hot(WindowTarget::SheetDelete);
+    if hovered || pressed {
+        let plate = if pressed { palette.surface_pressed } else { palette.surface_control };
+        context.fill_shape(&control_plate(scene.style, link, 4.0), Fill::Solid(plate))?;
+    }
+    draw_glyph_words(context, scene, (link, false), (&BIN, words), palette.status_critical)?;
+    hits.push((link, WindowTarget::SheetDelete));
+    Ok(())
+}
+
+/// A glyph of 14 and `words` in `bounds`, centred or from its left padding.
+fn draw_glyph_words(
+    context: &mut RenderContext<'_>,
+    scene: &Scene<'_>,
+    (bounds, centred): (LogicalRect, bool),
+    (glyph, words): (&Glyph, &str),
+    ink: Color,
+) -> Result<(), RenderError> {
+    let room = bounds.width() - 2.0 * LINK_PADDING - PAIR_GLYPH - LINK_GAP;
+    let text = middle_trimmed(words, room, &|text: &str| context.measure_text(text, TextStyle::Caption).width.ceil());
+    let total = PAIR_GLYPH + LINK_GAP + context.measure_text(&text, TextStyle::Caption).width.ceil();
+    let left = if centred { (bounds.left + bounds.right - total) / 2.0 } else { bounds.left + LINK_PADDING };
+    let place = centred_box(LogicalRect { left, right: left + PAIR_GLYPH, ..bounds }, PAIR_GLYPH);
+    context.stroke_glyph(glyph, place, ink, scene.finish())?;
+    let words_box = LogicalRect { left: left + PAIR_GLYPH + LINK_GAP, right: bounds.right, ..bounds };
+    context.draw_text(&text, TextStyle::Caption, words_box, ink, TextAlignment::Leading)
 }
 
 /// The sheet's lines as words: each fact's label and value, the date written.

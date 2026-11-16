@@ -67,11 +67,11 @@ fn the_sort_and_the_toggle_are_not_tab_stops_while_the_sheet_covers_them() {
     assert!(state(&view).sheet_key().is_some());
     view.focus = own(WindowTarget::Rail);
     let mut walked = Vec::new();
-    for _ in 0..3 {
+    for _ in 0..4 {
         plain(&mut view, StartKey::Tab);
         walked.push(view.focus);
     }
-    assert_eq!(walked, [own(WindowTarget::Search), own(WindowTarget::List), own(WindowTarget::Rail)]);
+    assert_eq!(walked, [own(WindowTarget::ClearHistory), own(WindowTarget::Search), own(WindowTarget::List), own(WindowTarget::Rail)]);
 }
 
 #[test]

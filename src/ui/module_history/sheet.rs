@@ -4,9 +4,11 @@
 //! and a window narrower than 760 dims what it covers. Inside, 12 in from
 //! each side: the preview well (256 by 160), the entry's name, a line for
 //! each fact, the lead button (Open, or Copy when there is no file), the pair
-//! under it (Copy and Show in folder), then the places of Remove from history
-//! and Delete file, which wait for their acts. When the lines do not fit the
-//! window's height the facts close up before the buttons are cut.
+//! under it (Copy and Show in folder), then Remove from history across the
+//! sheet and, under it, the Delete file link or, while it asks, its confirm
+//! (a plate with the question over its two buttons). When the lines do not
+//! fit the window's height the facts close up, then the preview shrinks, to
+//! nothing if it must, so no button is ever cut.
 
 // -- Crate Imports --
 use super::model::FactLabel;
@@ -31,6 +33,11 @@ pub(super) const LABEL_GAP: f32 = 8.0;
 const LEAD_HEIGHT: f32 = 32.0;
 const BUTTON_HEIGHT: f32 = 28.0;
 const DELETE_HEIGHT: f32 = 24.0;
+/// The confirm of a delete: its padding, its question's line, and the room
+/// between the question and its buttons of 28.
+pub(super) const CONFIRM_PADDING: f32 = 10.0;
+pub(super) const QUESTION_HEIGHT: f32 = 20.0;
+const CONFIRM_HEIGHT: f32 = 2.0 * CONFIRM_PADDING + QUESTION_HEIGHT + GAP + 28.0;
 const GAP: f32 = 8.0;
 const PAIR_GAP: f32 = 6.0;
 /// The room between the facts, from the most down to none, as the height lets.
@@ -69,20 +76,22 @@ pub(super) struct SheetBoxes {
     pub(super) lead: Option<LogicalRect>,
     /// The buttons of the pair, left to right; one fills the width.
     pub(super) pair: Vec<LogicalRect>,
-    #[cfg_attr(not(test), expect(dead_code, reason = "Remove from history has no act to run yet, so its button is not drawn"))]
     pub(super) remove: LogicalRect,
-    #[cfg_attr(not(test), expect(dead_code, reason = "Delete file has no act to run yet, so its link is not drawn"))]
+    /// The Delete file link, or its confirm while it asks.
     pub(super) delete: LogicalRect,
 }
 
 /// The parts of `sheet` for `facts` lines, a lead button when `lead`, and
-/// `pair` buttons (0 to 2) under it.
-pub(super) fn sheet_boxes(sheet: LogicalRect, facts: usize, lead: bool, pair: usize) -> SheetBoxes {
+/// `pair` buttons (0 to 2) under it; `delete` when the entry offers Delete
+/// file, holding its confirm while it asks. The facts close up first, then
+/// the preview shrinks, down to nothing, so Remove and Delete stay whole.
+pub(super) fn sheet_boxes(sheet: LogicalRect, facts: usize, (lead, pair): (bool, usize), delete: Option<bool>) -> SheetBoxes {
     let (left, right) = (sheet.left + PADDING, sheet.right - PADDING);
     let across = |top: f32, height: f32| LogicalRect { left, top, right, bottom: top + height };
-    let lay = |fact_gap: f32| {
+    let asking = delete == Some(true);
+    let lay = |fact_gap: f32, preview_height: f32| {
         let mut top = sheet.top + PADDING;
-        let preview = LogicalRect { left, top, right: left + PREVIEW_WIDTH, bottom: top + PREVIEW_HEIGHT };
+        let preview = LogicalRect { left, top, right: left + PREVIEW_WIDTH, bottom: top + preview_height };
         top = preview.bottom + GAP;
         let name = across(top, NAME_HEIGHT);
         top = name.bottom + GAP;
@@ -111,12 +120,17 @@ pub(super) fn sheet_boxes(sheet: LogicalRect, facts: usize, lead: bool, pair: us
             top += BUTTON_HEIGHT + GAP;
         }
         let remove = across(top, BUTTON_HEIGHT);
-        let delete = across(remove.bottom + GAP, DELETE_HEIGHT);
+        let delete = across(remove.bottom + GAP, if asking { CONFIRM_HEIGHT } else { DELETE_HEIGHT });
         SheetBoxes { preview, name, facts: rows, lead, pair: buttons, remove, delete }
     };
-    let drawn_bottom = |boxes: &SheetBoxes| boxes.pair.last().or(boxes.lead.as_ref()).map_or(boxes.name.bottom, |last| last.bottom);
+    let drawn_bottom = |boxes: &SheetBoxes| if delete.is_some() { boxes.delete.bottom } else { boxes.remove.bottom };
     let fits = |boxes: &SheetBoxes| drawn_bottom(boxes) <= sheet.bottom - GAP;
-    FACT_GAPS.iter().map(|gap| lay(*gap)).find(fits).unwrap_or_else(|| lay(0.0))
+    if let Some(boxes) = FACT_GAPS.iter().map(|gap| lay(*gap, PREVIEW_HEIGHT)).find(fits) {
+        return boxes;
+    }
+    let closed = lay(0.0, PREVIEW_HEIGHT);
+    let over = drawn_bottom(&closed) - (sheet.bottom - GAP);
+    lay(0.0, (PREVIEW_HEIGHT - over).max(0.0).floor())
 }
 
 // #########
@@ -149,7 +163,7 @@ mod tests {
     #[test]
     fn the_preview_is_256_by_160_12_in_and_the_buttons_follow_the_facts() {
         let sheet = sheet_rect(main_area(687.0, 560.0));
-        let boxes = sheet_boxes(sheet, 5, true, 2);
+        let boxes = sheet_boxes(sheet, 5, (true, 2), Some(false));
         assert_eq!((boxes.preview.left, boxes.preview.top, boxes.preview.width(), boxes.preview.height()), (612.0, 52.0, 256.0, 160.0));
         assert_eq!(boxes.facts.len(), 5);
         assert!(boxes.facts.windows(2).all(|pair| pair[1].top - pair[0].bottom == 8.0), "8 between the facts when there is room");
@@ -157,29 +171,37 @@ mod tests {
         assert!(lead.top > boxes.facts[4].bottom && lead.height() == 32.0);
         assert_eq!((boxes.pair[0].width(), boxes.pair[1].left - boxes.pair[0].right), (125.0, 6.0));
         assert!(boxes.pair[0].top > lead.bottom);
-        assert!(boxes.remove.top > boxes.pair[0].bottom && boxes.delete.top > boxes.remove.bottom, "the slots keep their places under the buttons");
+        assert_eq!((boxes.remove.top - boxes.pair[0].bottom, boxes.remove.height(), boxes.remove.width()), (8.0, 28.0, 256.0), "Remove across the sheet");
+        assert_eq!((boxes.delete.top - boxes.remove.bottom, boxes.delete.height()), (8.0, 24.0), "the Delete file link under it");
+        let asking = sheet_boxes(sheet, 5, (true, 2), Some(true));
+        assert_eq!((asking.delete.top, asking.delete.height()), (boxes.delete.top, 76.0), "its confirm takes its place");
     }
 
     #[test]
-    fn the_facts_close_up_so_the_buttons_stay_whole_in_the_smallest_window() {
+    fn in_the_smallest_window_the_facts_close_up_then_the_preview_shrinks_so_remove_and_delete_stay_whole() {
         let sheet = sheet_rect(main_area(447.0, 400.0));
         for facts in [3, 5, 6] {
-            let boxes = sheet_boxes(sheet, facts, true, 2);
-            let last = boxes.pair.last().expect("a pair");
-            assert!(last.bottom <= sheet.bottom, "{facts} facts: the buttons end at {} of {}", last.bottom, sheet.bottom);
-            assert!(boxes.facts.windows(2).all(|pair| pair[1].top >= pair[0].bottom), "the facts never overlap");
+            for delete in [None, Some(false), Some(true)] {
+                let boxes = sheet_boxes(sheet, facts, (true, 2), delete);
+                let last = if delete.is_some() { boxes.delete } else { boxes.remove };
+                assert!(last.bottom <= sheet.bottom - 8.0, "{facts} facts, {delete:?}: they end at {} of {}", last.bottom, sheet.bottom);
+                assert_eq!(boxes.remove.height(), 28.0);
+                assert!(boxes.facts.windows(2).all(|pair| pair[1].top >= pair[0].bottom), "the facts never overlap");
+            }
         }
-        let roomy = sheet_boxes(sheet, 3, true, 2);
-        assert_eq!(roomy.facts[1].top - roomy.facts[0].bottom, 8.0, "a few facts keep their room");
+        let asking = sheet_boxes(sheet, 6, (true, 2), Some(true));
+        assert!(asking.preview.height() < 160.0, "six facts and the confirm: the preview gave way to {}", asking.preview.height());
+        let roomy = sheet_boxes(sheet_rect(main_area(447.0, 560.0)), 3, (true, 2), Some(false));
+        assert_eq!((roomy.facts[1].top - roomy.facts[0].bottom, roomy.preview.height()), (8.0, 160.0), "with room, nothing gives way");
     }
 
     #[test]
     fn a_single_button_in_the_pair_fills_the_width_and_no_lead_leaves_the_pair_under_the_facts() {
         let sheet = sheet_rect(main_area(687.0, 560.0));
-        let one = sheet_boxes(sheet, 2, false, 1);
+        let one = sheet_boxes(sheet, 2, (false, 1), None);
         assert_eq!(one.lead, None);
         assert_eq!(one.pair[0].width(), 256.0);
-        let none = sheet_boxes(sheet, 2, false, 0);
+        let none = sheet_boxes(sheet, 2, (false, 0), None);
         assert!(none.pair.is_empty() && none.lead.is_none());
     }
 }

@@ -210,11 +210,14 @@ fn tab_walks_the_rail_the_search_the_sort_and_the_list_and_comes_round() {
     let mut view = window("en", BarStyle::Premium);
     view.focus = own(WindowTarget::Rail);
     let mut walked = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..5 {
         plain(&mut view, StartKey::Tab);
         walked.push(view.focus);
     }
-    assert_eq!(walked, [own(WindowTarget::Search), own(WindowTarget::Sort), own(WindowTarget::List), own(WindowTarget::Rail)]);
+    assert_eq!(
+        walked,
+        [own(WindowTarget::ClearHistory), own(WindowTarget::Search), own(WindowTarget::Sort), own(WindowTarget::List), own(WindowTarget::Rail)]
+    );
     press(&mut view, StartKey::Tab, StartModifiers { shift: true, ..StartModifiers::default() });
     assert_eq!(view.focus, own(WindowTarget::List), "Shift+Tab goes back round");
 }

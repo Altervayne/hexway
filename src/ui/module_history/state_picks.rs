@@ -1,8 +1,8 @@
 //! What the person picked in the history window, all by the entry's key:
 //! the selection, the entry the detail sheet is on (the one selected entry,
 //! unless the sheet was dismissed), the entry a context menu is open on, and
-//! the last click for a double click. Escape peels these in order: the menu,
-//! the sheet, the selection. A list that changes drops the keys it no longer
+//! the last click for a double click. Escape peels these in order: an open
+//! confirm, the menu, the sheet, the selection. A list that changes drops the keys it no longer
 //! holds and, with them, a sheet or a menu whose entry is gone. The view
 //! (grid or list) and the width the grid's columns follow are here too.
 
@@ -28,7 +28,7 @@ const DOUBLE_CLICK_REACH: f32 = 4.0;
 pub(super) struct Picks {
     pub(super) selection: Selection,
     /// The entry whose sheet was put away, until another pick.
-    dismissed: Option<u64>,
+    pub(super) dismissed: Option<u64>,
     pub(super) menu: Option<Menu>,
     /// The last click: the entry, when, and where it was pressed.
     last_click: Option<(u64, Instant, LogicalPoint)>,
@@ -262,10 +262,10 @@ impl HistoryWindowState {
     //  Escape, and a list that changed.
     // ===============
 
-    /// Escape: close the menu, else put the sheet away, else select
-    /// nothing. Whether any of them was there to go.
+    /// Escape: close an open confirm, else the menu, else put the sheet
+    /// away, else select nothing. Whether any of them was there to go.
     pub(in crate::ui) fn escape(&mut self) -> bool {
-        self.close_menu() || self.dismiss_sheet() || self.select_none()
+        self.cancel_confirm() || self.close_menu() || self.dismiss_sheet() || self.select_none()
     }
 
     /// Let go of every pick whose entry the list no longer shows: the

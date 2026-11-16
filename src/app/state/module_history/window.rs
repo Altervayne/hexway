@@ -14,6 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::timers::{COPIED_FLASH_STEP, COPIED_FLASH_TIMER};
+use super::actions::deletable_file;
 use super::panel_rows::{RowFacts, history_row, picture_entry, row_key};
 use super::window_facts::{sheet_facts, strip_of, time_of};
 use crate::app::module_history::FeedItem;
@@ -21,7 +22,7 @@ use crate::calendar::{CivilDate, WallTime, ZoneProvider, wall_of_instant};
 use crate::config::module_history::{EntryBody, EntryId, FileReference, FileState, HistoryModule};
 use crate::config::{CopyFormat, HexColour};
 use crate::platform::WindowsZones;
-use crate::ui::{HistoryKind, HistoryWindowFeed, RowThumb, WindowItem};
+use crate::ui::{HistoryKind, HistoryWindowFeed, RowThumb, Strip, WindowItem};
 
 /// What the window's rows were last made from.
 #[derive(PartialEq)]
@@ -161,7 +162,9 @@ impl AppState {
             .iter()
             .map(|item| {
                 let state = picture_entry(item).and_then(|entry| known.state_of(&entry.id));
-                window_item(item, state, &facts)
+                let mut made = window_item(item, state, &facts);
+                made.deletable = deletable_file(item, known).is_some();
+                made
             })
             .collect();
         let snapped = listed.iter().filter(|item| matches!(item, FeedItem::Entry(entry) if entry.kind().module() == HistoryModule::Hexsnap)).count();
@@ -200,7 +203,7 @@ impl super::ModuleHistoryApp {
 }
 
 /// The window's item for `item`, its file in `state` (`None` before it was
-/// checked).
+/// checked); whether its file may be deleted is the caller's to say.
 fn window_item(item: &FeedItem, state: Option<&FileState>, facts: &RowFacts<'_>) -> WindowItem {
     let thumb = if picture_entry(item).is_some() { RowThumb::Loading } else { RowThumb::None };
     let row = history_row(item, state, thumb, facts);
@@ -222,7 +225,11 @@ fn window_item(item: &FeedItem, state: Option<&FileState>, facts: &RowFacts<'_>)
         },
     };
     search.push(row.title.clone());
-    WindowItem { name: row.title.clone(), row, kind, favourite, day, bytes, search, strip, at, facts: sheet }
+    let missing = strip == Some(Strip::Missing);
+    let deletable = false;
+    let kept_image = matches!(item, FeedItem::Entry(entry) if matches!(&entry.body, EntryBody::Screenshot(shot) if shot.file.is_none())
+        && entry.kept_payload_bytes().is_some());
+    WindowItem { name: row.title.clone(), row, kind, favourite, day, bytes, search, strip, at, facts: sheet, missing, deletable, kept_image }
 }
 
 // #########

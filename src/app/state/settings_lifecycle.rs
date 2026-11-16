@@ -166,7 +166,7 @@ impl AppState {
         self.place_system_caret();
         // Each frame says whether the window is in front: its tip follows.
         if matches!(pane, Pane::Converter | Pane::ModulesHistory) { self.follow_converter_tip(); }
-        if pane == Pane::ModulesHistory { self.follow_modules_history(); }
+        if pane == Pane::ModulesHistory { self.follow_modules_history(); self.show_history_toast(); }
     }
 
     /// A settings or editor window gained or lost the foreground: a shortcut

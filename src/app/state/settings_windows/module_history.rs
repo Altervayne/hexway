@@ -12,6 +12,7 @@ use std::time::{Instant, SystemTime};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::module_history::HoldKind;
 use super::super::settings_instance::SettingsInstance;
 use super::super::settings_lifecycle::{SettingsOpening, bring_forward};
 use super::super::settings_window::Pane;
@@ -58,9 +59,12 @@ impl AppState {
         self.show_pane(Pane::ModulesHistory);
     }
 
-    /// Close the history window, keeping its size and its screen.
+    /// Close the history window, keeping its size and its screen. A removal
+    /// held for Undo is written first, and what its foot said goes.
     pub(in crate::app::state) fn close_modules_history(&mut self) {
         self.drop_converter_tip();
+        self.commit_history_hold();
+        self.end_history_notice();
         let Some(instance) = self.settings_app.modules_window.take() else {
             return;
         };
@@ -86,6 +90,11 @@ impl AppState {
             HistoryAction::Copy(key) => self.copy_history_entry(key),
             HistoryAction::CopyFile(key) => self.copy_history_file(key),
             HistoryAction::Star(key) => self.star_history_entry(key),
+            HistoryAction::Remove(keys) => self.remove_history_items(&keys, HoldKind::Remove),
+            HistoryAction::RemoveMissing(keys) => self.remove_history_items(&keys, HoldKind::Missing),
+            HistoryAction::Clear(keys) => self.remove_history_items(&keys, HoldKind::Clear),
+            HistoryAction::Delete(keys) => self.delete_history_files(&keys),
+            HistoryAction::Undo => self.undo_history_removal(),
         }
     }
 

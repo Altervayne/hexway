@@ -29,6 +29,16 @@ impl FeedItem {
         }
     }
 
+    /// Whether `other` is this same thing, whatever was read of it since: an
+    /// entry by its id, a colour by its value and when it was picked.
+    pub(in crate::app) fn is_same(&self, other: &FeedItem) -> bool {
+        match (self, other) {
+            (FeedItem::Entry(one), FeedItem::Entry(two)) => one.id == two.id,
+            (FeedItem::Colour { colour, picked }, FeedItem::Colour { colour: other, picked: at }) => colour == other && picked == at,
+            _ => false,
+        }
+    }
+
     /// What orders two made in the same second: an entry's id, a colour's
     /// `#RRGGBB`.
     fn tiebreak(&self) -> String {

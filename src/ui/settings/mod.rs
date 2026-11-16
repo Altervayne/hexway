@@ -63,9 +63,15 @@ mod layout_parts;
 mod lines_draw;
 mod look_rows;
 mod model;
+mod module_history_focus;
 mod module_history_input;
 mod module_history_mode;
 mod module_history_picks;
+mod module_history_removal;
+#[cfg(test)]
+mod module_history_removal_edge_tests;
+#[cfg(test)]
+mod module_history_removal_tests;
 #[cfg(test)]
 mod module_history_edge_tests;
 #[cfg(test)]

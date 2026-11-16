@@ -48,20 +48,25 @@ impl SettingsView {
     }
 
     /// The window was sized, or its scale changed: the grid's columns follow
-    /// its width, and a menu, which would be left where it opened, closes.
+    /// its width, and a menu, which would be left where it opened, closes,
+    /// as does a confirm.
     pub(super) fn modules_resized(&mut self) {
         let width = self.size.width;
         if let Some(state) = self.modules.as_mut() {
             state.resized(width);
             state.close_menu();
+            state.cancel_confirm();
         }
+        self.modules_settle_focus();
     }
 
-    /// The window lost the foreground: its menu closes.
+    /// The window lost the foreground: its menu and its confirm close.
     pub(super) fn modules_deactivated(&mut self) {
         if let Some(state) = self.modules.as_mut() {
             state.close_menu();
+            state.cancel_confirm();
         }
+        self.modules_settle_focus();
     }
 
     /// A primary press held `modifiers`: the click that follows reads them.
@@ -135,7 +140,7 @@ impl SettingsView {
                 let chosen = state.menu_action(index);
                 state.close_menu();
                 Some(match chosen {
-                    Some((key, action)) => self.modules_do(key, action.act),
+                    Some((key, entry)) => self.modules_menu_entry(key, entry, began, false),
                     None => SettingsOutcome::redraw(true),
                 })
             }
@@ -198,9 +203,9 @@ impl SettingsView {
                 SettingsOutcome::redraw(true)
             }
             StartKey::Enter if !repeat => match state.menu_selected_action() {
-                Some((key, action)) => {
+                Some((key, entry)) => {
                     state.close_menu();
-                    self.modules_do(key, action.act)
+                    self.modules_menu_entry(key, entry, Instant::now(), true)
                 }
                 None => SettingsOutcome::unchanged(),
             },

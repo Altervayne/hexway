@@ -2,11 +2,14 @@
 //! sheet. A row offers Open, Show in folder and Copy (a recording's file, a
 //! still's image, a colour's code or a measure's text) when it has them: an
 //! entry with no file has no Open or Show in folder, and one whose file
-//! cannot be reached keeps them dimmed. Text has none, so it has no menu.
+//! cannot be reached keeps them dimmed. Under a separator every entry offers
+//! Remove from history (a cross), and an entry whose file is there as it
+//! was captured offers Delete file (the bin), in the critical colour.
 //! The menu is a plate inside the window, 232 wide, at the pointer or at the
 //! row the key opened it on, kept inside the window.
 
 // -- Crate Imports --
+use super::model::WindowItem;
 use crate::locale::TextKey;
 use crate::render::{Glyph, LogicalPoint, LogicalRect, LogicalSize};
 use crate::ui::copy::HISTORY_OPEN;
@@ -17,8 +20,46 @@ use crate::ui::status::{HistoryRow, RowAct, RowAction};
 pub(super) const MENU_WIDTH: f32 = 232.0;
 pub(super) const MENU_ITEM: f32 = 32.0;
 pub(super) const MENU_PADDING: f32 = 4.0;
+/// The separator: its hairline and the room above and below it.
+const SEPARATOR_ROOM: f32 = 4.0;
+pub(super) const SEPARATOR: f32 = 2.0 * SEPARATOR_ROOM + 1.0;
+/// How far in from the plate's sides the separator's hairline runs.
+pub(super) const SEPARATOR_INSET: f32 = 6.0;
 /// How near the window's edge the plate may come.
 const MENU_MARGIN: f32 = 8.0;
+
+/// An item of the context menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ui) enum MenuEntry {
+    /// One of the row's own acts.
+    Act(RowAction),
+    /// Remove from history, which every entry offers.
+    Remove,
+    /// Delete file, offered while the entry's file may go.
+    Delete,
+}
+
+impl MenuEntry {
+    /// Whether it can be done now.
+    pub(super) fn enabled(self) -> bool {
+        match self {
+            MenuEntry::Act(action) => action.enabled,
+            MenuEntry::Remove | MenuEntry::Delete => true,
+        }
+    }
+}
+
+/// The menu of `item`, top to bottom, and the place of the first item under
+/// the separator, when acts stand above it.
+pub(super) fn menu_entries(item: &WindowItem) -> (Vec<MenuEntry>, Option<usize>) {
+    let mut entries: Vec<MenuEntry> = Acts::of(&item.row).items().into_iter().map(MenuEntry::Act).collect();
+    let separated = (!entries.is_empty()).then_some(entries.len());
+    entries.push(MenuEntry::Remove);
+    if item.deletable {
+        entries.push(MenuEntry::Delete);
+    }
+    (entries, separated)
+}
 
 /// The acts a row offers beyond its own icons.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -96,20 +137,29 @@ impl Menu {
 }
 
 /// The plate of a menu of `items` items opened at `at` in a window of `size`,
-/// and each item's box: at `at` when it fits below, else above, always
-/// inside the window.
-pub(super) fn menu_layout(at: LogicalPoint, items: usize, size: LogicalSize) -> (LogicalRect, Vec<LogicalRect>) {
-    let total = MENU_PADDING * 2.0 + MENU_ITEM * items as f32;
+/// a separator above the item at `separated` when there is one, and each
+/// item's box: at `at` when it fits below, else above, always inside the
+/// window.
+pub(super) fn menu_layout(at: LogicalPoint, items: usize, separated: Option<usize>, size: LogicalSize) -> (LogicalRect, Vec<LogicalRect>) {
+    let gap = |index: usize| if separated.is_some_and(|first| index >= first) { SEPARATOR } else { 0.0 };
+    let total = MENU_PADDING * 2.0 + MENU_ITEM * items as f32 + gap(items);
     let left = at.x.clamp(MENU_MARGIN, (size.width - MENU_MARGIN - MENU_WIDTH).max(MENU_MARGIN)).round();
     let top = if at.y + total <= size.height - MENU_MARGIN { at.y } else { (at.y - total).max(MENU_MARGIN) }.round();
     let plate = LogicalRect { left, top, right: left + MENU_WIDTH, bottom: top + total };
     let boxes = (0..items)
         .map(|index| {
-            let item_top = top + MENU_PADDING + MENU_ITEM * index as f32;
+            let item_top = top + MENU_PADDING + MENU_ITEM * index as f32 + gap(index);
             LogicalRect { top: item_top, bottom: item_top + MENU_ITEM, ..plate }
         })
         .collect();
     (plate, boxes)
+}
+
+/// The separator's hairline above `first`, the box of the first item under
+/// it.
+pub(super) fn separator_line(first: LogicalRect) -> LogicalRect {
+    let line = first.top - SEPARATOR_ROOM - 1.0;
+    LogicalRect { left: first.left + SEPARATOR_INSET, top: line, right: first.right - SEPARATOR_INSET, bottom: line + 1.0 }
 }
 
 // #########
@@ -118,7 +168,7 @@ pub(super) fn menu_layout(at: LogicalPoint, items: usize, size: LogicalSize) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::{Acts, Menu, menu_layout};
+    use super::{Acts, Menu, MenuEntry, menu_entries, menu_layout, separator_line};
     use crate::render::{LogicalPoint, LogicalSize};
     use crate::ui::module_history::sample_tests::{colour, measure, recording, shot, text, TODAY};
     use crate::ui::status::{RowAct, RowAction};
@@ -186,14 +236,30 @@ mod tests {
     #[test]
     fn the_plate_opens_at_the_pointer_flips_up_at_the_foot_and_stays_inside_the_window() {
         let window = LogicalSize { width: 640.0, height: 440.0 };
-        let (plate, boxes) = menu_layout(LogicalPoint { x: 100.0, y: 100.0 }, 3, window);
+        let (plate, boxes) = menu_layout(LogicalPoint { x: 100.0, y: 100.0 }, 3, None, window);
         assert_eq!((plate.left, plate.top, plate.width(), plate.height()), (100.0, 100.0, 232.0, 104.0));
         assert_eq!((boxes[0].top, boxes[2].bottom), (104.0, 200.0));
-        let (low, _) = menu_layout(LogicalPoint { x: 100.0, y: 400.0 }, 3, window);
+        let (low, _) = menu_layout(LogicalPoint { x: 100.0, y: 400.0 }, 3, None, window);
         assert_eq!(low.bottom, 400.0, "above the pointer when it does not fit below");
-        let (edge, _) = menu_layout(LogicalPoint { x: 630.0, y: 10.0 }, 1, window);
+        let (edge, _) = menu_layout(LogicalPoint { x: 630.0, y: 10.0 }, 1, None, window);
         assert_eq!((edge.right, edge.top), (632.0, 10.0), "8 from the right edge");
-        let (corner, _) = menu_layout(LogicalPoint { x: 5.0, y: 5.0 }, 3, LogicalSize { width: 200.0, height: 60.0 });
+        let (corner, _) = menu_layout(LogicalPoint { x: 5.0, y: 5.0 }, 3, None, LogicalSize { width: 200.0, height: 60.0 });
         assert!(corner.left >= 8.0 && corner.top >= 8.0, "a window too small still keeps the margin: {corner:?}");
+    }
+
+    #[test]
+    fn remove_follows_a_separator_and_delete_file_comes_only_for_a_file_that_may_go() {
+        let mut saved = shot(1, r"C:\a.png", TODAY, 1);
+        let (entries, separated) = menu_entries(&saved);
+        assert_eq!(entries[3..], [MenuEntry::Remove]);
+        assert_eq!(separated, Some(3), "under Open, Show in folder and Copy");
+        saved.deletable = true;
+        assert_eq!(menu_entries(&saved).0[3..], [MenuEntry::Remove, MenuEntry::Delete]);
+        assert_eq!(menu_entries(&text(3, TODAY)), (vec![MenuEntry::Remove], None), "text: Remove alone, no separator");
+        let (plate, boxes) = menu_layout(LogicalPoint { x: 100.0, y: 100.0 }, 5, Some(3), LogicalSize { width: 880.0, height: 600.0 });
+        assert_eq!(boxes[3].top - boxes[2].bottom, 9.0, "the separator's room");
+        let line = separator_line(boxes[3]);
+        assert_eq!((line.top - boxes[2].bottom, boxes[3].top - line.bottom, line.left - plate.left), (4.0, 4.0, 6.0));
+        assert_eq!(plate.bottom, boxes[4].bottom + 4.0);
     }
 }

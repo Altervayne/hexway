@@ -100,7 +100,7 @@ fn the_menu_offers_what_each_entry_can_do_and_dims_what_its_file_cannot() {
     gone.row.primary = gone.row.primary.map(|primary| RowAction { enabled: false, ..primary });
     let mut view = window_of("en", BarStyle::Premium, MODULES_HISTORY_SIZE, items);
     draw(&device, &mut view);
-    let count = |view: &SettingsView| (0..4).filter(|index| has(view, WindowTarget::MenuItem(*index))).count();
+    let count = |view: &SettingsView| (0..6).filter(|index| has(view, WindowTarget::MenuItem(*index))).count();
     let open_on = |view: &mut SettingsView, key: u64| {
         draw(&device, view);
         let at = centre(hit_of(view, WindowTarget::Row(key)));
@@ -108,7 +108,7 @@ fn the_menu_offers_what_each_entry_can_do_and_dims_what_its_file_cannot() {
         draw(&device, view);
     };
     open_on(&mut view, 1);
-    assert_eq!(count(&view), 3, "a screenshot: Open, Show in folder, Copy");
+    assert_eq!(count(&view), 4, "a screenshot: Open, Show in folder, Copy, then Remove from history");
     let copy = hit_of(&view, WindowTarget::MenuItem(2));
     assert_eq!(click(&mut view, centre(copy)), SettingsAction::ModulesHistory(HistoryAction::Copy(1)));
     assert!(state(&view).menu().is_none(), "choosing closes the menu");
@@ -116,12 +116,13 @@ fn the_menu_offers_what_each_entry_can_do_and_dims_what_its_file_cannot() {
     let file = hit_of(&view, WindowTarget::MenuItem(2));
     assert_eq!(click(&mut view, centre(file)), SettingsAction::ModulesHistory(HistoryAction::CopyFile(2)), "a recording copies its file");
     open_on(&mut view, 3);
-    assert!(state(&view).menu().is_none(), "text has nothing to offer: no menu");
+    assert_eq!(count(&view), 1, "text: Remove from history alone");
+    plain(&mut view, StartKey::Escape);
     open_on(&mut view, 4);
-    assert_eq!(count(&view), 1, "a colour: Copy");
+    assert_eq!(count(&view), 2, "a colour: Copy, then Remove");
     plain(&mut view, StartKey::Escape);
     open_on(&mut view, 9);
-    assert!(state(&view).menu().is_some() && count(&view) == 0, "a file that is gone: the items show dimmed and answer nothing");
+    assert!(state(&view).menu().is_some() && count(&view) == 1, "a file that is gone: its items show dimmed, Remove answers");
     let away = LogicalPoint { x: 300.0, y: 300.0 };
     assert_eq!(view.hit_at(away), own(WindowTarget::MenuAway));
     assert_eq!(click(&mut view, away), SettingsAction::None);

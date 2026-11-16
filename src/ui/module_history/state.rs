@@ -5,8 +5,8 @@
 //! which is when the thumbnails' epoch turns. How far the list is scrolled,
 //! the row the keys act on, the pictures the application gave each row and
 //! the row that says "Copied" are in `state_rows`; the cursor in a grid is in
-//! `state_grid`, and the selection, the detail sheet, the menu and the view
-//! are in `state_picks`.
+//! `state_grid`, the selection, the detail sheet, the menu and the view are
+//! in `state_picks`, and an inline confirm in `confirm`.
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -15,9 +15,11 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::grid::HistoryView;
+use super::confirm::Confirm;
 use super::layout::{MODULES_HISTORY_SIZE, Placed, main_width, place_lines};
 use super::model::{HistoryFilter, HistoryModel, HistorySort, Section, WindowItem};
 use super::state_picks::Picks;
+use super::toast::HistoryToast;
 use crate::calendar::CivilDate;
 use crate::ui::RowThumb;
 use crate::ui::controls::{FieldLayout, TextEdit};
@@ -65,6 +67,12 @@ pub(in crate::ui) struct HistoryWindowState {
     pub(super) width: f32,
     /// The selection, the sheet and the menu.
     pub(super) picks: Picks,
+    /// The confirm open on a delete or a clear, and what the foot says.
+    pub(super) confirm: Option<Confirm>,
+    pub(super) toast: HistoryToast,
+    /// The Space key down is the keyboard's repeat: its character acts on
+    /// nothing.
+    pub(in crate::ui) space_repeat: bool,
     /// The picture the sheet's preview draws, with the entry it is of.
     pub(super) preview: Option<(u64, RowThumb)>,
     pub(in crate::ui) search: TextEdit,
@@ -109,6 +117,9 @@ impl HistoryWindowState {
             view: HistoryView::default(),
             width: main_width(MODULES_HISTORY_SIZE.width),
             picks: Picks::default(),
+            confirm: None,
+            toast: HistoryToast::default(),
+            space_repeat: false,
             preview: None,
             search: TextEdit::default(),
             search_layout: None,
@@ -162,6 +173,7 @@ impl HistoryWindowState {
             self.cursor = None;
         }
         self.prune_picks();
+        self.settle_confirm();
     }
 
     /// The choice just made changed which rows show.

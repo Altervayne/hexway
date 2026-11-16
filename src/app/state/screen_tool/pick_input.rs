@@ -132,6 +132,17 @@ impl AppState {
         }
     }
 
+    /// Take `colour`, as picked at `picked`, out of the pick history, on disk
+    /// and in the list the colour history window shows; a pick of it made
+    /// since stays. The favourites are in another file and stay.
+    pub(in crate::app::state) fn remove_picked_colour(&mut self, colour: HexColour, picked: i64) {
+        let size = self.remove_from_book(colour, picked);
+        if !self.history_writer().is_some_and(|writer| writer.remove(colour, picked, size)) {
+            eprintln!("hexway: the history writer stopped");
+            self.screen_tool.history = None;
+        }
+    }
+
     /// The history writer, started on first use.
     fn history_writer(&mut self) -> Option<&HistoryWriter> {
         let Some(path) = hexpick_history_path() else {

@@ -202,22 +202,33 @@ fn tab_walks_the_selections_strip_while_several_are_selected_and_the_toggle_wher
     let mut view = grid_window(&device, 7, MODULES_HISTORY_SIZE);
     view.focus = own(WindowTarget::Rail);
     let mut walked = Vec::new();
+    for _ in 0..6 {
+        plain(&mut view, StartKey::Tab);
+        walked.push(view.focus);
+    }
+    assert_eq!(
+        walked,
+        [
+            own(WindowTarget::ClearHistory),
+            own(WindowTarget::Search),
+            own(WindowTarget::Sort),
+            own(WindowTarget::Toggle),
+            own(WindowTarget::List),
+            own(WindowTarget::Rail)
+        ]
+    );
+    press(&mut view, StartKey::SelectAll, CONTROL);
+    view.focus = own(WindowTarget::Rail);
+    let mut walked = Vec::new();
     for _ in 0..5 {
         plain(&mut view, StartKey::Tab);
         walked.push(view.focus);
     }
     assert_eq!(
         walked,
-        [own(WindowTarget::Search), own(WindowTarget::Sort), own(WindowTarget::Toggle), own(WindowTarget::List), own(WindowTarget::Rail)]
+        [own(WindowTarget::ClearHistory), own(WindowTarget::StripRemove), own(WindowTarget::SelectNone), own(WindowTarget::List), own(WindowTarget::Rail)],
+        "no file may go: Delete files is no stop"
     );
-    press(&mut view, StartKey::SelectAll, CONTROL);
-    view.focus = own(WindowTarget::Rail);
-    let mut walked = Vec::new();
-    for _ in 0..3 {
-        plain(&mut view, StartKey::Tab);
-        walked.push(view.focus);
-    }
-    assert_eq!(walked, [own(WindowTarget::SelectNone), own(WindowTarget::List), own(WindowTarget::Rail)]);
     view.focus = own(WindowTarget::SelectNone);
     plain(&mut view, StartKey::Enter);
     assert_eq!(state(&view).selection_len(), 0, "Enter on the link selects none");

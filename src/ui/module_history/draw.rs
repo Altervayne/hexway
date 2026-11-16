@@ -3,8 +3,9 @@
 //! day group, then the rows as the bar panel draws them or the cells of a
 //! grid (`draw_grid`), the scroll thumb, the foot of a cut list, or the words
 //! of an empty one (`draw_empty`). Over those come the detail sheet
-//! (`draw_sheet`) and the context menu (`draw_menu`), whose controls answer
-//! before everything under them. A frame hands back where every control
+//! (`draw_sheet`), the foot's toast (`draw_toast`) and the context menu
+//! (`draw_menu`), whose controls answer before everything under them. A
+//! frame hands back where every control
 //! sits, the caret of the search with the focus, and the keys of the rows it
 //! drew.
 
@@ -18,6 +19,7 @@ use super::draw_menu::draw_menu;
 use super::draw_rail::draw_rail;
 use super::draw_sheet::draw_sheet;
 use super::draw_strip::draw_strip;
+use super::draw_toast::draw_toast;
 use super::layout::{Frame, HEADER, Line, rect};
 use super::model::DayGroup;
 use super::state::HistoryWindowState;
@@ -110,6 +112,7 @@ pub(in crate::ui) fn draw_history_body(context: &mut RenderContext<'_>, scene: &
     draw_list(context, scene, &frame, &mut drawn)?;
     draw_foot(context, scene, &frame)?;
     draw_sheet(context, scene, &frame, &mut drawn)?;
+    draw_toast(context, scene, &frame, &mut drawn)?;
     draw_menu(context, scene, &mut drawn)?;
     Ok(drawn)
 }

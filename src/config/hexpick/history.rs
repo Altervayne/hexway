@@ -48,9 +48,9 @@ pub enum HistoryChange {
     /// Colours picked and when (seconds since 1970 UTC), oldest first, each
     /// put at the front in turn.
     Picked(Vec<(HexColour, i64)>),
-    /// One colour taken out of the list.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the history window's Remove calls it (phase 11)"))]
-    Removed(HexColour),
+    /// One colour taken out of the list, the pick of it made at `picked`
+    /// (seconds since 1970 UTC): a later pick of it, stored since, stays.
+    Removed { colour: HexColour, picked: i64 },
     Cleared,
 }
 
@@ -108,7 +108,11 @@ impl PickHistory {
     pub fn changed(mut self, change: &HistoryChange, size: u32) -> PickHistory {
         match change {
             HistoryChange::Picked(picks) => picks.iter().for_each(|(colour, at)| self.pick(*colour, size, *at)),
-            HistoryChange::Removed(colour) => self.colours.retain(|kept| kept != colour),
+            HistoryChange::Removed { colour, picked } => {
+                if self.times.get(*colour).is_none_or(|at| at <= *picked) {
+                    self.colours.retain(|kept| kept != colour);
+                }
+            }
             HistoryChange::Cleared => self.colours.clear(),
         }
         self.colours.truncate(size as usize);
@@ -275,8 +279,10 @@ mod tests {
         history.pick(colour("#444444"), 3, AT + 10);
         assert_eq!(history.picked_at(colour("#222222")), None, "the colour that fell off took its time");
         assert_eq!(texts(&history), ["#444444", "#111111", "#333333"]);
-        let removed = history.clone().changed(&HistoryChange::Removed(colour("#111111")), 3);
+        let removed = history.clone().changed(&HistoryChange::Removed { colour: colour("#111111"), picked: AT + 9 }, 3);
         assert_eq!(texts(&removed), ["#444444", "#333333"]);
+        let picked_since = history.clone().changed(&HistoryChange::Removed { colour: colour("#111111"), picked: AT + 8 }, 3);
+        assert_eq!(texts(&picked_since), texts(&history), "picked again after the pick removed: it stays");
         assert!(history.clone().changed(&HistoryChange::Cleared, 3).colours().is_empty());
         history.pick(colour("#555555"), 0, AT);
         assert!(history.colours().is_empty(), "a size of zero keeps nothing");
@@ -354,7 +360,7 @@ mod tests {
         );
         let loaded = load_history(Some(&path), 50);
         assert_eq!(loaded.picked_at(colour("#AAAAAA")), None, "not listed: not in the view");
-        save_history(&path, &HistoryChange::Removed(colour("#222222")), 50).expect("saved");
+        save_history(&path, &HistoryChange::Removed { colour: colour("#222222"), picked: AT + 1 }, 50).expect("saved");
         let lines = picked_lines(&path);
         assert!(!lines.iter().any(|line| line.starts_with("222222") || line.starts_with("AAAAAA")), "{lines:?}");
         assert!(lines.contains(&"note = mine".to_owned()), "a line that is no colour is left alone");

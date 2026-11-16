@@ -1,6 +1,7 @@
 //! Where the history window's parts sit, in window DIPs, under the title
 //! bar: the rail of filters down the left (192 wide, its rows 176 across and
-//! 36 high, Favourites 32 under Colours) with a hairline for an edge, then
+//! 36 high, Favourites 32 under Colours, its links of 28 at its foot) with a
+//! hairline for an edge, then
 //! to its right a strip of 44 holding the search box, the sort and, where the
 //! filter has a grid, the view toggle, a hairline, and the list of group
 //! headers (24) and rows (56) or lines of cells (`grid`) that scrolls, with a
@@ -23,6 +24,9 @@ const RAIL_WIDTH: f32 = 192.0;
 const RAIL_PADDING: f32 = 8.0;
 const RAIL_ITEM: f32 = 36.0;
 const RAIL_CHILD: f32 = 32.0;
+/// The rail's links under the filters, and the room between them.
+pub(super) const RAIL_LINK: f32 = 28.0;
+const RAIL_LINK_GAP: f32 = 4.0;
 /// The strip's height, the search box's, and its width between its least and
 /// its most; the sort's link and the room at the strip's sides and between.
 const STRIP: f32 = 44.0;
@@ -98,6 +102,17 @@ impl Frame {
                 (*filter, place)
             })
             .collect()
+    }
+
+    /// The rail's links under the filters: Clear history at its foot, `clear`
+    /// high (its link, or its confirm), and over it Remove missing while
+    /// `missing`, where it keeps clear of the last filter.
+    pub(in crate::ui) fn rail_links(&self, missing: bool, clear: f32) -> (Option<LogicalRect>, LogicalRect) {
+        let (left, right, bottom) = (RAIL_PADDING, RAIL_WIDTH - RAIL_PADDING, self.rail.bottom - RAIL_PADDING);
+        let clear = rect(left, bottom - clear, right, bottom);
+        let last = self.rail_items().last().map_or(self.rail.top, |(_, place)| place.bottom);
+        let above = rect(left, clear.top - RAIL_LINK_GAP - RAIL_LINK, right, clear.top - RAIL_LINK_GAP);
+        (Some(above).filter(|link| missing && link.top >= last + RAIL_PADDING), clear)
     }
 
     /// The search box, the sort's link and, while `toggle`, the view toggle
@@ -251,6 +266,20 @@ mod tests {
         assert_eq!((foot.top, foot.bottom, frame.list.bottom), (412.0, 440.0, 412.0));
         let last = frame.rail_items().last().expect("rows").1;
         assert!(last.bottom <= 440.0, "{last:?}");
+    }
+
+    #[test]
+    fn the_rail_s_links_sit_at_its_foot_and_remove_missing_shows_only_where_it_clears_the_filters() {
+        let frame = Frame::of(MODULES_HISTORY_SIZE, 40.0, false);
+        let (missing, clear) = frame.rail_links(true, 28.0);
+        assert_eq!((clear.left, clear.right, clear.bottom, clear.height()), (8.0, 184.0, 592.0, 28.0));
+        assert_eq!(missing.map(|link| (link.bottom, link.height())), Some((clear.top - 4.0, 28.0)));
+        assert_eq!(frame.rail_links(false, 28.0).0, None, "no missing file, no link");
+        let small = Frame::of(MODULES_HISTORY_MINIMUM_SIZE, 40.0, false);
+        let last = small.rail_items().last().expect("rows").1.bottom;
+        let (missing, clear) = small.rail_links(true, 120.0);
+        assert!(clear.top >= last + 8.0, "a confirm of 120 fits under the filters at 440");
+        assert_eq!(missing, None, "with it open there is no room for the other link");
     }
 
     #[test]

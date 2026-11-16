@@ -76,9 +76,26 @@ impl Arming {
         }
     }
 
+    /// The same arming, never sooner than `delay` after it opened.
+    pub(in crate::ui) fn at_least(self, delay: Duration) -> Arming {
+        Arming { delay: self.delay.max(delay), ..self }
+    }
+
     /// Whether an input that began at `began` can accept it.
     pub(in crate::ui) fn is_armed(&self, began: Instant) -> bool {
         !self.awaiting_enter_up && began >= self.opened_at + self.delay
+    }
+
+    /// The same arming, opened `elapsed` earlier.
+    #[cfg(test)]
+    pub(in crate::ui) fn aged(self, elapsed: Duration) -> Arming {
+        Arming { opened_at: self.opened_at - elapsed, ..self }
+    }
+
+    /// How far it is through its delay at `now`, from 0 to 1.
+    pub(in crate::ui) fn share(&self, now: Instant) -> f32 {
+        let waited = now.saturating_duration_since(self.opened_at).as_secs_f32();
+        (waited / self.delay.as_secs_f32().max(f32::EPSILON)).min(1.0)
     }
 
     /// Enter went down at `now`. Before it arms, that Enter has to come up

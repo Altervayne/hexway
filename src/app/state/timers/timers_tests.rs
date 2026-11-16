@@ -18,11 +18,12 @@ mod tests {
         ACCOUNT_NAME_TIMER, BALLOON_TIMER, CARD_FADED_TIMER, HOVER_CARD_TIMER, SurfaceTick, TRAY_BLINK_TIMER, TRAY_DRAG_REST_TIMER,
         SUBMENU_HOVER_TIMER, TRAY_MENU_TIMER,
     };
-    use crate::app::state::timers::tool_timers::{RECORDING_TIMER, ToolTick};
+    use crate::app::state::timers::tool_timers::{HISTORY_UNDO_TIMER, RECORDING_TIMER, ToolTick};
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 54] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 55] = [
+        (HISTORY_UNDO_TIMER, TimerTick::Tool(ToolTick::HistoryUndo)),
         (CONVERTER_TIP_TIMER, TimerTick::ConverterTip),
         (CONVERTER_JUMP_TIMER, TimerTick::ConverterJump),
         (SNAP_CHIP_TIMER, TimerTick::Tool(ToolTick::SnapChip)),

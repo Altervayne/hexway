@@ -34,6 +34,9 @@ pub enum ConverterTipOwner {
     HistoryAction(crate::ui::RowAct),
     /// A segment of the history window's view toggle.
     HistoryView(crate::ui::HistoryView),
+    /// The history window's Remove over a selection, while it shows only
+    /// its cross.
+    HistoryRemove,
 }
 
 /// A tip: its owner, the lines it says, the keys it shows as chips and the

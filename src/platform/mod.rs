@@ -202,7 +202,7 @@ pub use install::{
     apps_entry_location,
     apps_entry_uninstall_command,
     HEXWAY_FOLDER_NAME, create_private_folder, data_folders, data_folders_of, is_private_folder, default_install_folder, desktop_folder, free_space,
-    installed_program_locations, known_place, program_strings, program_version, recycle_folder, remove_apps_entry,
+    installed_program_locations, known_place, program_strings, program_version, recycle_file, recycle_folder, remove_apps_entry,
     restore_apps_entry, runs_elevated, shortcut_target, snapshot_apps_entry, start_menu_programs_folder,
     start_program, start_program_with, wait_for_process_end, write_apps_entry, write_program_shortcut,
 };

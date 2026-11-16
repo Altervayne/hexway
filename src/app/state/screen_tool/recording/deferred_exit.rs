@@ -89,8 +89,10 @@ impl AppState {
 
     /// End the message loop once the recordings have finished their files,
     /// at most the cap after the first ask; at once when none runs. Asked
-    /// again on each of their outcomes and at the cap.
+    /// again on each of their outcomes and at the cap. A removal the history
+    /// still holds for Undo is written first, while its writers run.
     pub(in crate::app::state) fn exit_after_recordings(&mut self) {
+        self.commit_history_hold();
         self.stop_recordings_for_exit();
         let now = Instant::now();
         let asked = self.screen_tool.lifecycle.exit_asked.unwrap_or(now);

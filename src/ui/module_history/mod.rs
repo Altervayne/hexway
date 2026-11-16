@@ -9,14 +9,18 @@
 //! the view toggle (`draw_strip`, or `draw_selection_strip` over a selection),
 //! the list of day groups and rows (`draw`) or cells (`draw_grid`), the words
 //! of an empty one (`draw_empty`), the detail sheet (`draw_sheet`) and the
-//! context menu (`draw_menu`). A row is the bar panel's row, drawn by the
-//! same code. The window's frame, input and title bar are the settings
-//! view's (`ui/settings/module_history_mode`).
+//! context menu (`draw_menu`). What removes and deletes asks first through an
+//! inline confirm (`confirm`), and the window's foot says what was removed,
+//! with its Undo, and what was kept (`toast`, `draw_toast`). A row is the bar
+//! panel's row, drawn by the same code. The window's frame, input and title
+//! bar are the settings view's (`ui/settings/module_history_mode`).
 
 // Submodules.
+mod confirm;
 #[cfg(test)]
 mod copy_budget_tests;
 mod draw;
+mod draw_confirm;
 mod draw_empty;
 mod draw_grid;
 mod draw_menu;
@@ -24,6 +28,7 @@ mod draw_rail;
 mod draw_selection_strip;
 mod draw_sheet;
 mod draw_strip;
+mod draw_toast;
 mod grid;
 mod layout;
 mod memory;
@@ -40,6 +45,7 @@ mod state_picks;
 mod state_rows;
 #[cfg(test)]
 pub(in crate::ui) mod sample_tests;
+mod toast;
 
 // -- Crate Imports --
 use crate::ui::status::RowAct;
@@ -51,12 +57,16 @@ pub use model::{Fact, FactLabel, HistoryFilter, HistoryKind, Strip, WindowItem};
 #[cfg(test)]
 pub(in crate::ui) use model::HistorySort;
 pub use state::HistoryWindowFeed;
+pub use toast::{HistoryNotice, HistoryToast};
+pub(in crate::ui) use confirm::Asked;
 pub(in crate::ui) use draw::{Drawn, Scene, draw_history_body};
+pub(in crate::ui) use draw_selection_strip::BARE_REMOVE_WIDTH;
 pub(in crate::ui) use layout::Frame;
+pub(in crate::ui) use menu::MenuEntry;
 pub(in crate::ui) use state::{Empty, HistoryWindowState};
 
-/// What the history window asks of the application, by the row's key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What the history window asks of the application, by the rows' keys.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HistoryAction {
     Open(u64),
     ShowInFolder(u64),
@@ -64,6 +74,19 @@ pub enum HistoryAction {
     Copy(u64),
     CopyFile(u64),
     Star(u64),
+    /// Take these entries out of the history, held for Undo.
+    Remove(Vec<u64>),
+    /// The same for the entries whose file is missing; one found again by
+    /// the time it is written stays.
+    RemoveMissing(Vec<u64>),
+    /// Take these entries, every one a filter lists, out of the history,
+    /// held for Undo.
+    Clear(Vec<u64>),
+    /// Send the files of these entries to the Recycle Bin, then take the
+    /// entries whose file went out of the history at once.
+    Delete(Vec<u64>),
+    /// Put back what the last removal took.
+    Undo,
 }
 
 /// A control of the history window.
@@ -107,4 +130,19 @@ pub(in crate::ui) enum WindowTarget {
     Menu,
     MenuItem(usize),
     MenuAway,
+    /// The sheet's Remove from history, and its Delete file link.
+    SheetRemove,
+    SheetDelete,
+    /// The selection strip's Remove, and its Delete files.
+    StripRemove,
+    StripDelete,
+    /// The rail's links under the filters.
+    RemoveMissing,
+    ClearHistory,
+    /// The open confirm's button that acts, and the one that backs out.
+    ConfirmGo,
+    ConfirmCancel,
+    /// The toast at the window's foot, and its Undo.
+    Toast,
+    Undo,
 }

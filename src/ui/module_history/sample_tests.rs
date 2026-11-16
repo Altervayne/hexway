@@ -33,6 +33,9 @@ fn item(row: HistoryRow, kind: HistoryKind, day: CivilDate) -> WindowItem {
         strip: None,
         at: Some((14, 52)),
         facts: Vec::new(),
+        missing: false,
+        deletable: false,
+        kept_image: false,
     }
 }
 

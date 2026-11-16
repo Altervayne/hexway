@@ -8,7 +8,9 @@
 //! for the device (`thumbs`), from the source and under the key
 //! `thumb_source` decides, with the UI thread's book of what is asked and
 //! held (`thumb_book`), and the worker that reads a still whole for the
-//! clipboard (`image_copy`). The UI thread's seam that feeds and asks them is
+//! clipboard (`image_copy`). What the person removes is purged by the writer
+//! (`purge_order`), and a file they delete goes to the Recycle Bin from its
+//! own worker (`recycler`). The UI thread's seam that feeds and asks them is
 //! `state::module_history`.
 
 // Submodules.
@@ -18,11 +20,15 @@ mod file_facts;
 mod file_probe;
 mod image_copy;
 mod known;
+mod purge_order;
+#[cfg(test)]
+mod purge_order_tests;
 mod reader;
 #[cfg(test)]
 mod reader_move_tests;
 #[cfg(test)]
 mod reader_tests;
+mod recycler;
 mod replaced;
 mod store_gate;
 mod store_watch;
@@ -40,9 +46,13 @@ pub(in crate::app) use entries::{
 pub(in crate::app) use feed::FeedItem;
 pub(in crate::app) use image_copy::StillReader;
 pub(in crate::app) use known::KnownHistory;
+pub(in crate::app) use purge_order::{PurgeDone, PurgeOrder};
+pub(in crate::app) use recycler::{FileRecycler, RecycleAnswer};
 pub(in crate::app) use thumb_book::ThumbBook;
 pub(in crate::app) use thumb_source::{ThumbKey, ThumbPlan, thumb_source};
 pub(in crate::app) use thumbs::{ThumbRequest, ThumbWorker};
 pub(in crate::app) use reader::{ModuleHistoryReader, ReadRequest, ReadSources, ReaderHands};
+#[cfg(test)]
+pub(in crate::app) use reader::ReadAnswer;
 pub(in crate::app) use replaced::{LateAnswer, ReplacedCaptures};
 pub(in crate::app) use writer::{ModuleHistoryWriter, StoreFolders, WriterCommand, WriterHands};

@@ -109,6 +109,7 @@ impl AppState {
             ToolTick::OverlayCue => self.on_overlay_cue_timer(),
             ToolTick::SnapChip => self.on_snap_chip_timer(),
             ToolTick::Recording => self.on_recording_timer(),
+            ToolTick::HistoryUndo => self.on_history_undo_tick(),
         }
     }
 

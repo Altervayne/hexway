@@ -3,8 +3,9 @@
 //! entry's payload is written first, then the spool record that adds it; a
 //! file an entry points to has its size, write time and file id read here,
 //! and a file the reader found moved is pointed at its new place. A
-//! recording's facts read from its file land as an update, and a file found
-//! missing has its thumbnails deleted here. The spool
+//! recording's facts read from its file land as an update, a file found
+//! missing has its thumbnails deleted here, and entries the person removed
+//! are purged here, in turn with everything else (`purge_order`). The spool
 //! is folded into `history.ini` once it holds `FOLD_AT` records, and again
 //! as the writer stops. A store the fold may not touch (one a newer build
 //! wrote, one that does not read, one that cannot be set aside) is said
@@ -22,6 +23,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // -- Crate Imports --
 use super::entries::NotePayload;
 use super::file_facts::{file_facts, say_unwritable_save, with_file_facts, without_payload};
+use super::purge_order::{PurgeOrder, serve_purge};
 use super::store_watch::{StoreWatch, store_stamp};
 use crate::app::loop_worker::{LoopWorker, serve_batches};
 use crate::app::workers::WorkerSpawnError;
@@ -87,6 +89,8 @@ pub(in crate::app) enum WriterCommand {
     /// Delete what `BurnEvent` burns of the thumbnails of Hexsnap's entry
     /// with that id: only Hexsnap's entries have files and thumbnails.
     Burn(EntryId, BurnEvent),
+    /// Take entries out of a store, after every record handed over before.
+    Purge(PurgeOrder),
 }
 
 /// The running writer.
@@ -159,6 +163,11 @@ impl Writer {
             WriterCommand::Facts(update) => self.update(&update),
             WriterCommand::Burn(id, event) => {
                 burn_masters(self.folders.of(HistoryModule::Hexsnap), &id, &event);
+                None
+            }
+            WriterCommand::Purge(order) => {
+                let (now, module) = (self.seconds(), order.module);
+                serve_purge(order, self.folders.of(module), now);
                 None
             }
         }

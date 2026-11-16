@@ -34,9 +34,7 @@ impl AppState {
         let answers = history.reader.as_ref().map(ModuleHistoryReader::answers).unwrap_or_default();
         let read = !answers.is_empty();
         for answer in answers {
-            if let Some(newest) = answer.feed.as_deref().and_then(newest_entry) {
-                history.pip.learn(newest);
-            }
+            let listed = answer.feed.is_some();
             for (id, file) in &answer.moved {
                 history.send(WriterCommand::Moved(id.clone(), file.clone()));
             }
@@ -44,9 +42,14 @@ impl AppState {
                 let rev = history.known.thumb_rev(&id);
                 history.send(WriterCommand::Burn(id, BurnEvent::Checked { state, rev }));
             }
+            // From the list as it shows: a removed entry the stores still hold never lights the dot.
+            if let Some(newest) = history.known.feed().filter(|_| listed).and_then(|feed| newest_entry(feed)) {
+                history.pip.learn(newest);
+            }
         }
         let pictured = self.drain_history_thumbs();
         self.drain_still_copies();
+        self.drain_history_removals();
         if !self.role.is_module() {
             self.show_history_pip();
         }

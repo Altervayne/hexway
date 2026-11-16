@@ -122,6 +122,9 @@ impl SettingsView {
                 | WindowTarget::Dead(_)
                 | WindowTarget::Sheet
                 | WindowTarget::SheetAct(_)
+                | WindowTarget::SheetRemove
+                | WindowTarget::SheetDelete
+                | WindowTarget::Toast
                 | WindowTarget::Scrim
                 | WindowTarget::Menu
                 | WindowTarget::MenuItem(_)

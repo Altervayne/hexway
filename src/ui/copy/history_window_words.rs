@@ -1,11 +1,12 @@
 //! The words of the modules history window: its caption, the search box's
 //! hint, the rail's filters, the sorts, the day groups, what an empty list
 //! says, the line under a list that was cut at its count, the view toggle's
-//! tips, the strip over a selection, and the detail sheet's lines. The words
-//! of a row are the panel's (`history_words`).
+//! tips, the strip over a selection, the detail sheet's lines, and what
+//! removes, deletes and clears say and ask. The words of a row are the
+//! panel's (`history_words`).
 
 // -- Crate Imports --
-use crate::locale::{TemplateKey, TextKey};
+use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 /// The window's caption, and its button on the bar.
 pub const MODULES_HISTORY_TITLE: TextKey = TextKey::new("history.window.title");
@@ -72,3 +73,32 @@ pub const HISTORY_FACT_CHARACTERS: TextKey = TextKey::new("history.window.fact_c
 pub const HISTORY_SIZE_KILOBYTES: TemplateKey<1> = TemplateKey::new("history.window.size_kilobytes", ["value"]);
 /// Under the preview of text read from the screen when none was kept.
 pub const HISTORY_TEXT_NOT_KEPT: TextKey = TextKey::new("history.window.text_not_kept");
+/// The sheet's and the menu's removal, and the selection strip's.
+pub const HISTORY_REMOVE_FROM_HISTORY: TextKey = TextKey::new("history.window.remove_from_history");
+pub const HISTORY_REMOVE: TextKey = TextKey::new("history.window.remove");
+/// The sheet's and the menu's delete, and the selection strip's.
+pub const HISTORY_DELETE_FILE: TextKey = TextKey::new("history.window.delete_file");
+pub const HISTORY_DELETE_FILES: TextKey = TextKey::new("history.window.delete_files");
+/// The confirm of a delete: its question for one file, for several, and
+/// its button that acts.
+pub const HISTORY_RECYCLE_QUESTION: TextKey = TextKey::new("history.window.recycle_question");
+pub const HISTORY_RECYCLE_MANY: PluralKey<0> = PluralKey::new("history.window.recycle_many", []);
+pub const HISTORY_RECYCLE_GO: TextKey = TextKey::new("history.window.recycle_go");
+/// The rail's links. {number}: how many entries' files are missing.
+pub const HISTORY_REMOVE_MISSING: TemplateKey<1> = TemplateKey::new("history.window.remove_missing", ["number"]);
+pub const HISTORY_CLEAR_HISTORY: TextKey = TextKey::new("history.window.clear_history");
+/// The confirm of a Clear, counting the entries, with the clipboard-only
+/// images among them when there are any; and its button that acts.
+pub const HISTORY_CLEAR_QUESTION: PluralKey<0> = PluralKey::new("history.window.clear_question", []);
+pub const HISTORY_CLEAR_QUESTION_IMAGES: PluralKey<1> = PluralKey::new("history.window.clear_question_images", ["images"]);
+pub const HISTORY_CLEAR_IMAGES: PluralKey<0> = PluralKey::new("history.window.clear_images", []);
+pub const HISTORY_CLEAR_GO: TextKey = TextKey::new("history.window.clear_go");
+/// A confirm's button that backs out.
+pub const HISTORY_CONFIRM_CANCEL: TextKey = TextKey::new("common.cancel");
+/// The toast of a removal, and its Undo.
+pub const HISTORY_REMOVED: PluralKey<0> = PluralKey::new("history.window.removed", []);
+pub const HISTORY_TOAST_UNDO: TextKey = TextKey::new("common.undo");
+/// The notices of what went to the Recycle Bin, and of what was kept.
+pub const HISTORY_RECYCLED: PluralKey<0> = PluralKey::new("history.window.recycled", []);
+pub const HISTORY_NOT_DELETED: PluralKey<0> = PluralKey::new("history.window.not_deleted", []);
+pub const HISTORY_NOT_REMOVED: TextKey = TextKey::new("history.window.not_removed");

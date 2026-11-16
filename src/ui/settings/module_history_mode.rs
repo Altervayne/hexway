@@ -7,8 +7,9 @@
 //! favourites are the application's; what the window shows is handed in as a
 //! feed and as the pictures of the rows on screen and of the sheet's preview.
 //! Its keys and pointer are in `module_history_input` and
-//! `module_history_pointer`, its selection, sheet and menu in
-//! `module_history_picks`.
+//! `module_history_pointer`, its stops in `module_history_focus`, its
+//! selection, sheet and menu in `module_history_picks`, and its removals in
+//! `module_history_removal`.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -23,11 +24,11 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, LogicalSize, RenderContext};
 use crate::ui::converter::{ConverterTip, ConverterTipOwner};
-use crate::ui::copy::{HISTORY_VIEW_GRID, HISTORY_VIEW_LIST, MODULES_HISTORY_TITLE};
+use crate::ui::copy::{HISTORY_REMOVE, HISTORY_VIEW_GRID, HISTORY_VIEW_LIST, MODULES_HISTORY_TITLE};
 use crate::ui::glyphs::history_glyphs::HISTORY;
 use crate::ui::module_history::{
-    Drawn, Frame, HistoryAction, HistoryFilter, HistoryView, HistoryWindowFeed, HistoryWindowState, MODULES_HISTORY_SIZE,
-    Scene, WindowTarget, draw_history_body,
+    BARE_REMOVE_WIDTH, Drawn, Frame, HistoryAction, HistoryFilter, HistoryView, HistoryWindowFeed, HistoryWindowState,
+    MODULES_HISTORY_SIZE, Scene, WindowTarget, draw_history_body,
 };
 use crate::ui::settings::model::SettingsModel;
 use crate::ui::status::{RowAct, RowThumb};
@@ -70,6 +71,7 @@ impl SettingsView {
         let changed = self.modules.as_mut().is_some_and(|state| state.set_feed(feed));
         if changed {
             self.modules_drop_stale();
+            self.modules_settle_focus();
         }
         changed
     }
@@ -89,10 +91,15 @@ impl SettingsView {
 
     /// A filter, a sort, a search or a view changed which rows show: what
     /// they hovered or pressed is let go at once, as a new list does.
+    /// A confirm whose entries changed under it closes then too.
     pub(super) fn modules_flush_view_change(&mut self) {
         if self.modules.as_mut().is_some_and(HistoryWindowState::take_view_change) {
             self.modules_drop_stale();
         }
+        if let Some(state) = self.modules.as_mut() {
+            state.settle_confirm();
+        }
+        self.modules_settle_focus();
     }
 
     /// The keys of the rows the last frame drew, which the application asks
@@ -186,7 +193,7 @@ impl SettingsView {
     }
 
     fn modules_activate_now(&mut self, target: WindowTarget, began: Instant) -> SettingsOutcome {
-        if let Some(outcome) = self.modules_pick_activate(target, began) {
+        if let Some(outcome) = self.modules_removal_activate(target, began, false).or_else(|| self.modules_pick_activate(target, began)) {
             return outcome;
         }
         let Some(state) = self.modules.as_mut() else {
@@ -222,8 +229,9 @@ impl SettingsView {
         SettingsOutcome::redraw(true)
     }
 
-    /// The tip the pointer's rest on a row's action icon or a segment of the
-    /// view toggle calls for, with where it sits.
+    /// The tip the pointer's rest on a row's action icon, a segment of the
+    /// view toggle or a Remove narrowed to its cross calls for, with where
+    /// it sits.
     pub fn modules_tip(&self) -> Option<ConverterTip> {
         if !self.active || !self.is_modules_history() {
             return None;
@@ -237,9 +245,14 @@ impl SettingsView {
                 let key = if view == HistoryView::Grid { HISTORY_VIEW_GRID } else { HISTORY_VIEW_LIST };
                 (ConverterTipOwner::HistoryView(view), key)
             }
+            WindowTarget::StripRemove => (ConverterTipOwner::HistoryRemove, HISTORY_REMOVE),
             _ => return None,
         };
         let anchor = self.hits.iter().find(|(_, hit)| *hit == Target::ModulesHistory(hovered))?.0;
+        // Remove has a tip only while a narrow window leaves it its cross alone.
+        if hovered == WindowTarget::StripRemove && anchor.width() > BARE_REMOVE_WIDTH {
+            return None;
+        }
         Some(ConverterTip { owner, words: vec![self.catalog.text(words).to_owned()], chord: Vec::new(), anchor, immediate: false })
     }
 

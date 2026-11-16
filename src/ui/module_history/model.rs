@@ -160,6 +160,11 @@ pub struct WindowItem {
     pub at: Option<(u8, u8)>,
     /// The lines of its detail sheet, top to bottom.
     pub facts: Vec<Fact>,
+    /// Whether its file is missing (Remove missing takes it) or there as
+    /// captured (it may be deleted); whether it is a kept clipboard image.
+    pub missing: bool,
+    pub deletable: bool,
+    pub kept_image: bool,
 }
 
 impl WindowItem {
@@ -233,6 +238,11 @@ impl HistoryModel {
 
     pub fn item(&self, place: usize) -> Option<&WindowItem> {
         self.entries.get(place).map(|entry| &entry.item)
+    }
+
+    /// Every entry, newest first, whatever is filtered or searched.
+    pub fn items(&self) -> impl Iterator<Item = &WindowItem> {
+        self.entries.iter().map(|entry| &entry.item)
     }
 
     /// How many entries each filter of the rail lets through, in rail order,

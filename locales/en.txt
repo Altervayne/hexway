@@ -6318,3 +6318,51 @@ fact_characters = Characters
 size_kilobytes = {value} KB
 # Under the preview of text read from the screen when none was kept.
 text_not_kept = Text is not kept
+# The detail sheet's and the context menu's act that takes an entry out of the
+# history, its file left where it is; and the same act over several selected.
+remove_from_history = Remove from history
+remove = Remove
+# The act that sends an entry's file to the Recycle Bin; and the same act over
+# several selected, which asks first.
+delete_file = Delete file
+delete_files = Delete files...
+# The question before one file goes to the Recycle Bin.
+recycle_question = Move to the Recycle Bin?
+# The question before several go. {count}: how many files.
+recycle_many[one] = Move {count} file to the Recycle Bin?
+recycle_many[other] = Move {count} files to the Recycle Bin?
+# The button that sends them.
+recycle_go = Move to Recycle Bin
+# The rail's link that removes every entry whose file is gone. {number}: how
+# many.
+remove_missing = Remove missing ({number})
+# The rail's link that clears what the filter shown lists; it asks first.
+clear_history = Clear history...
+# The question before a Clear: how many entries go ({count}), and that the
+# files and the favourite colours stay.
+clear_question[one] = Clear {count} entry? Files and favourites stay.
+clear_question[other] = Clear {count} entries? Files and favourites stay.
+# The same, when clipboard-only images are among them. {count}: how many
+# entries; {images}: how many images, as clear_images says it.
+clear_question_images[one] = Clear {count} entry, {images}? Files and favourites stay.
+clear_question_images[other] = Clear {count} entries, including {images}? Files and favourites stay.
+# The images clear_question_images names. {count}: how many.
+clear_images[one] = {count} clipboard-only image
+clear_images[other] = {count} clipboard-only images
+# The button that clears.
+clear_go = Clear
+# At the window's foot after a removal, beside its Undo. {count}: how many
+# entries.
+removed[one] = Removed {count} item.
+removed[other] = Removed {count} items.
+# At the window's foot when files went to the Recycle Bin, their entries
+# taken out of the history with them, with no Undo. {count}: how many files.
+recycled[one] = {count} file moved to the Recycle Bin.
+recycled[other] = {count} files moved to the Recycle Bin.
+# At the window's foot when files did not go to the Recycle Bin: changed or
+# moved since they were captured, gone, or on a drive with no Recycle Bin.
+# {count}: how many files.
+not_deleted[one] = {count} file kept: it could not go to the Recycle Bin.
+not_deleted[other] = {count} files kept: they could not go to the Recycle Bin.
+# At the window's foot when the history could not write a removal.
+not_removed = The history could not be changed: the entries are back.

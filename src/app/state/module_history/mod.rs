@@ -13,11 +13,17 @@
 //! (`thumbs`). Hexway's History element and its dot are `pip` and `panel`;
 //! the panel's rows are `panel_rows` and what they ask is `panel_actions`;
 //! the history window lists the same rows, and what it asks of the reader and
-//! the thumbnails is `window`.
+//! the thumbnails is `window`. What the person removes is held for Undo and
+//! written later (`hold`, `undo`); a file they delete goes to the Recycle
+//! Bin first and leaves the history at once (`actions`).
 
 // Submodules.
+mod actions;
 #[cfg(test)]
 mod birth_tests;
+mod hold;
+#[cfg(test)]
+mod hold_tests;
 mod note;
 mod panel;
 mod panel_actions;
@@ -25,6 +31,7 @@ mod panel_rows;
 mod pip;
 mod read;
 mod thumbs;
+mod undo;
 mod window;
 mod window_facts;
 mod window_pictures;
@@ -33,19 +40,23 @@ mod window_pictures;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
 use pip::HistoryPip;
 use thumbs::HistoryThumbs;
+use hold::HistoryHold;
+pub(super) use hold::HoldKind;
 use window::WindowAsk;
 use crate::app::module_history::{
-    KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, ReaderHands, ReplacedCaptures, StillReader, StoreFolders,
-    WriterCommand, WriterHands,
+    FileRecycler, KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, PurgeDone, ReaderHands, ReplacedCaptures,
+    StillReader, StoreFolders, WriterCommand, WriterHands,
 };
+use crate::app::request_worker::{OutcomeQueue, outcome_queue};
 use crate::config::hexpick_history_path;
 use crate::config::module_history::EntryId;
 use crate::platform::ImagePixels;
+use crate::ui::HistoryNotice;
 
 /// What was said once per run.
 #[derive(Default)]
@@ -99,7 +110,28 @@ pub(super) struct ModuleHistoryApp {
     /// How the clipboard copies of stills ended, by row: whether each
     /// failed, left by the copy that ran outside the handler.
     copy_results: Rc<RefCell<Vec<(u64, bool)>>>,
+    /// The last removal, held for Undo until it is written.
+    hold: Option<HistoryHold>,
+    /// What the window's foot says besides the removal, and until when.
+    notices: Vec<(HistoryNotice, Instant)>,
+    /// How the writer's purges went, left by the writer.
+    purges: OutcomeQueue<PurgeDone>,
+    /// The worker that sends files to the Recycle Bin, started on the first
+    /// delete.
+    recycler: Option<FileRecycler>,
+    /// Whether the window's tick runs, and whether a confirm was arming at
+    /// its last step.
+    ticking: bool,
+    arming: bool,
     said: Said,
+}
+
+impl Drop for ModuleHistoryApp {
+    /// A removal still held is written as the history drops, before the
+    /// writer stops and within its stop deadline.
+    fn drop(&mut self) {
+        self.commit_held_entries();
+    }
 }
 
 impl ModuleHistoryApp {
@@ -124,6 +156,12 @@ impl ModuleHistoryApp {
             stills: None,
             still_key: None,
             copy_results: Rc::default(),
+            hold: None,
+            notices: Vec::new(),
+            purges: outcome_queue(),
+            recycler: None,
+            ticking: false,
+            arming: false,
             said: Said::default(),
         }
     }

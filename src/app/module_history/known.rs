@@ -3,7 +3,10 @@
 //! until it is checked again, so a row scrolled back into view does not
 //! flicker), and the space the clipboard-only images take. A file newly
 //! found missing or changed is handed back once, for its thumbnails to be
-//! deleted.
+//! deleted. What the person removed is hidden from the list every view
+//! shows: while it is held for Undo, whatever the stores still say, and once
+//! handed to be written, until a list read without it comes, so a re-read
+//! that races the write never brings it back.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -16,10 +19,20 @@ use crate::config::module_history::{EntryBody, EntryId, FileState, HistoryEntry}
 /// What the answers so far said.
 #[derive(Debug, Default)]
 pub(in crate::app) struct KnownHistory {
+    /// The whole list as last read, and the same without what is hidden.
+    read: Option<Arc<[FeedItem]>>,
     feed: Option<Arc<[FeedItem]>>,
+    /// Removed and held for Undo.
+    held: Vec<FeedItem>,
+    /// Removed and handed to be written, until a list no longer holds them.
+    gone: Vec<FeedItem>,
     states: Vec<(EntryId, FileState)>,
+    /// The entries checked whose file is on a fixed disk, the only kind
+    /// whose Recycle Bin is sure.
+    fixed: Vec<EntryId>,
     payload_bytes: u64,
-    /// Counts the answers that changed the list or a file's state.
+    /// Counts the answers and removals that changed the list or a file's
+    /// state.
     revision: u64,
 }
 
@@ -33,7 +46,7 @@ impl KnownHistory {
     /// Take in `answer`; the entries whose file it found missing or changed,
     /// not known so before, with that state: their thumbnails go.
     pub(in crate::app) fn take(&mut self, answer: ReadAnswer) -> Vec<(EntryId, FileState)> {
-        let moved = answer.feed.as_deref().is_some_and(|feed| self.feed.as_deref() != Some(feed))
+        let moved = answer.feed.as_deref().is_some_and(|feed| self.read.as_deref() != Some(feed))
             || answer.states.iter().any(|(id, state)| self.state_of(id) != Some(state));
         if moved {
             self.revision += 1;
@@ -41,8 +54,14 @@ impl KnownHistory {
         if let Some(feed) = answer.feed {
             let listed = |id: &EntryId| feed.iter().any(|item| matches!(item, FeedItem::Entry(entry) if entry.id == *id));
             self.states.retain(|(id, _)| listed(id));
-            self.feed = Some(feed);
+            self.fixed.retain(|id| listed(id));
+            self.gone.retain(|item| feed.iter().any(|listed| listed.is_same(item)));
+            self.read = Some(feed);
+            self.show();
         }
+        let checked: Vec<&EntryId> = answer.states.iter().map(|(id, _)| id).collect();
+        self.fixed.retain(|id| !checked.contains(&id));
+        self.fixed.extend(answer.fixed);
         let mut gone = Vec::new();
         for (id, state) in answer.states {
             let known = self.states.iter_mut().find(|(known, _)| *known == id);
@@ -60,14 +79,62 @@ impl KnownHistory {
         gone
     }
 
-    /// The whole history, newest first; `None` before the first answer.
+    /// The whole history, newest first, without what the person removed;
+    /// `None` before the first answer.
     pub(in crate::app) fn feed(&self) -> Option<&Arc<[FeedItem]>> {
         self.feed.as_ref()
     }
 
-    /// Entry `id` as the newest list holds it.
+    /// Hide `items`, removed and held for Undo.
+    pub(in crate::app) fn hold(&mut self, items: &[FeedItem]) {
+        self.held.extend(items.iter().cloned());
+        self.show_again();
+    }
+
+    /// Show again what Undo put back.
+    pub(in crate::app) fn put_back(&mut self, items: &[FeedItem]) {
+        self.held.retain(|held| !items.iter().any(|item| item.is_same(held)));
+        self.show_again();
+    }
+
+    /// `items`, held until now, are handed to be written: they stay hidden
+    /// until a list read without them comes.
+    pub(in crate::app) fn let_go(&mut self, items: &[FeedItem]) {
+        self.held.retain(|held| !items.iter().any(|item| item.is_same(held)));
+        self.gone.extend(items.iter().cloned());
+    }
+
+    /// `items` leave every view at once, written without a hold: hidden until
+    /// a list read without them comes.
+    pub(in crate::app) fn drop_now(&mut self, items: &[FeedItem]) {
+        self.gone.extend(items.iter().cloned());
+        self.show_again();
+    }
+
+    /// The entries with `ids` were kept by their store after all: they show
+    /// again.
+    pub(in crate::app) fn kept(&mut self, ids: &[EntryId]) {
+        self.gone.retain(|item| !matches!(item, FeedItem::Entry(entry) if ids.contains(&entry.id)));
+        self.show_again();
+    }
+
+    /// The list without what is hidden, and a new revision for the views.
+    fn show_again(&mut self) {
+        self.show();
+        self.revision += 1;
+    }
+
+    fn show(&mut self) {
+        let hidden = |item: &FeedItem| self.held.iter().chain(&self.gone).any(|hidden| hidden.is_same(item));
+        self.feed = self.read.as_ref().map(|read| match self.held.is_empty() && self.gone.is_empty() {
+            true => Arc::clone(read),
+            false => read.iter().filter(|item| !hidden(item)).cloned().collect(),
+        });
+    }
+
+    /// Entry `id` as the newest list holds it, hidden or not.
     pub(in crate::app) fn entry(&self, id: &EntryId) -> Option<&HistoryEntry> {
-        self.feed.as_deref()?.iter().find_map(|item| match item {
+        self.read.as_deref()?.iter().find_map(|item| match item {
             FeedItem::Entry(entry) if entry.id == *id => Some(entry),
             _ => None,
         })
@@ -85,6 +152,11 @@ impl KnownHistory {
     /// The state of entry `id`'s file, once checked.
     pub(in crate::app) fn state_of(&self, id: &EntryId) -> Option<&FileState> {
         self.states.iter().find(|(known, _)| known == id).map(|(_, state)| state)
+    }
+
+    /// Whether entry `id`'s file was last checked on a fixed disk.
+    pub(in crate::app) fn on_fixed_drive(&self, id: &EntryId) -> bool {
+        self.fixed.contains(id)
     }
 
     /// The bytes the clipboard-only images take.
@@ -119,7 +191,7 @@ mod tests {
         let feed = feed.map(|ids| {
             ids.into_iter().map(|id| FeedItem::Entry(entry_of_measure(id, NOON, RulerMode::Box, (1, 1), "1"))).collect::<Arc<[FeedItem]>>()
         });
-        ReadAnswer { feed, states, payload_bytes, moved: Vec::new() }
+        ReadAnswer { feed, states, fixed: Vec::new(), payload_bytes, moved: Vec::new() }
     }
 
     #[test]
@@ -151,6 +223,92 @@ mod tests {
         assert_eq!(known.revision(), first + 1, "a file found missing does");
         known.take(answer(Some(vec![id(1), id(2)]), Vec::new(), 0));
         assert_eq!(known.revision(), first + 2, "so does a new entry");
+    }
+
+    fn answer_of(feed: Arc<[FeedItem]>) -> ReadAnswer {
+        ReadAnswer { feed: Some(feed), states: Vec::new(), fixed: Vec::new(), payload_bytes: 0, moved: Vec::new() }
+    }
+
+    #[test]
+    fn a_file_on_a_fixed_disk_is_known_so_until_it_is_checked_again() {
+        let mut known = KnownHistory::default();
+        let checked = vec![(id(1), FileState::Present), (id(2), FileState::Present)];
+        known.take(ReadAnswer { fixed: vec![id(1)], ..answer(Some(vec![id(1), id(2)]), checked, 0) });
+        assert!(known.on_fixed_drive(&id(1)) && !known.on_fixed_drive(&id(2)), "a stick, a card: not fixed");
+        known.take(answer(None, Vec::new(), 0));
+        assert!(known.on_fixed_drive(&id(1)), "kept while not checked");
+        known.take(answer(None, vec![(id(1), FileState::Present)], 0));
+        assert!(!known.on_fixed_drive(&id(1)), "checked again elsewhere");
+    }
+
+    #[test]
+    fn a_file_sent_to_the_bin_leaves_the_list_at_once_beside_a_held_removal() {
+        let mut known = KnownHistory::default();
+        known.take(answer(Some(vec![id(3), id(2), id(1)]), Vec::new(), 0));
+        let held = [item(&known, 3)];
+        known.hold(&held);
+        known.drop_now(&[item(&known, 1)]);
+        assert_eq!(listed(&known), [id(2)]);
+        known.put_back(&held);
+        assert_eq!(listed(&known), [id(3), id(2)], "Undo puts back the held one, not the recycled one");
+    }
+
+    fn listed(known: &KnownHistory) -> Vec<EntryId> {
+        known.feed().map(|feed| feed.iter().filter_map(|item| match item {
+            FeedItem::Entry(entry) => Some(entry.id.clone()),
+            FeedItem::Colour { .. } => None,
+        }).collect()).unwrap_or_default()
+    }
+
+    fn item(known: &KnownHistory, counter: u16) -> FeedItem {
+        FeedItem::Entry(known.entry(&id(counter)).expect("listed").clone())
+    }
+
+    #[test]
+    fn a_held_entry_stays_hidden_across_a_re_read_and_undo_puts_it_back_in_its_place() {
+        let mut known = KnownHistory::default();
+        known.take(answer(Some(vec![id(3), id(2), id(1)]), Vec::new(), 0));
+        let before = known.revision();
+        let held = [item(&known, 2)];
+        known.hold(&held);
+        assert_eq!(listed(&known), [id(3), id(1)]);
+        assert!(known.revision() > before, "the views show the list again");
+        known.take(answer(Some(vec![id(4), id(3), id(2), id(1)]), Vec::new(), 0));
+        assert_eq!(listed(&known), [id(4), id(3), id(1)], "the stores still hold it: it stays hidden, a new one shows");
+        known.put_back(&held);
+        assert_eq!(listed(&known), [id(4), id(3), id(2), id(1)], "back in its own place");
+        assert_eq!(known.entry(&id(2)), Some(match &held[0] { FeedItem::Entry(entry) => entry, _ => unreachable!() }));
+    }
+
+    #[test]
+    fn a_held_entry_newer_than_the_rest_never_counts_as_the_newest_the_dot_goes_by() {
+        let made = |counter: u16, at: i64| FeedItem::Entry(entry_of_measure(EntryId::from_parts(at, 5, counter).expect("in range"), at, RulerMode::Box, (1, 1), "1"));
+        let both = || Arc::from(vec![made(2, NOON + 60), made(1, NOON)]);
+        let mut known = KnownHistory::default();
+        known.take(answer_of(both()));
+        known.hold(&[made(2, NOON + 60)]);
+        known.take(answer_of(both()));
+        let newest = known.feed().and_then(|feed| feed.iter().filter(|item| matches!(item, FeedItem::Entry(_))).map(FeedItem::created).max());
+        assert_eq!(newest, Some(NOON), "the dot reads the list as it shows");
+    }
+
+    #[test]
+    fn a_removal_handed_to_be_written_stays_hidden_until_a_list_without_it_and_shows_again_when_kept() {
+        let mut known = KnownHistory::default();
+        known.take(answer(Some(vec![id(2), id(1)]), Vec::new(), 0));
+        let removed = [item(&known, 2)];
+        known.hold(&removed);
+        known.let_go(&removed);
+        known.take(answer(Some(vec![id(2), id(1)]), Vec::new(), 0));
+        assert_eq!(listed(&known), [id(1)], "a read that raced the write does not bring it back");
+        known.take(answer(Some(vec![id(1)]), Vec::new(), 0));
+        known.take(answer(Some(vec![id(2), id(1)]), Vec::new(), 0));
+        assert_eq!(listed(&known), [id(2), id(1)], "once read gone, the same id is no longer hidden");
+        let refused = [item(&known, 1)];
+        known.hold(&refused);
+        known.let_go(&refused);
+        known.kept(&[id(1)]);
+        assert_eq!(listed(&known), [id(2), id(1)], "the store kept it: it shows again");
     }
 
     #[test]
