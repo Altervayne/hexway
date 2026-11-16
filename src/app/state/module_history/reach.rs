@@ -28,33 +28,14 @@ pub(super) enum Way {
     /// The panel of the bar at this place in the bars.
     Panel(usize),
     Window,
-    /// No way in: a module's own program, until its window is verified.
-    Nowhere,
-}
-
-/// Whether a module's own program offers ways into the history. The one
-/// switch: off until the history window is known to open there.
-pub(in crate::app::state) const fn lone_programs_reach_history() -> bool {
-    false
-}
-
-/// Whether a chip carries the History link, in Hexway or in a module's own
-/// program (`module`).
-pub(in crate::app::state) const fn history_link_drawn(module: bool) -> bool {
-    !module || lone_programs_reach_history()
-}
-
-/// What a way in leads to in a module's own program: the window once the
-/// switch is on, else nowhere.
-const fn lone_way() -> Way {
-    if lone_programs_reach_history() { Way::Window } else { Way::Nowhere }
 }
 
 /// Where a chip's link leads: the panel of the bar on the chip's `screen`
-/// when that bar shows History, else the window.
+/// when that bar shows History, else the window; in a module's own program
+/// (`module`), always the window.
 pub(super) fn link_way(bars: &[BarWay], screen: Option<ScreenRectangle>, module: bool) -> Way {
     if module {
-        return lone_way();
+        return Way::Window;
     }
     let Some(screen) = screen else {
         return Way::Window;
@@ -63,10 +44,11 @@ pub(super) fn link_way(bars: &[BarWay], screen: Option<ScreenRectangle>, module:
 }
 
 /// Where the shortcut leads: the main bar's panel when it shows History,
-/// else the first bar that does, else the window.
+/// else the first bar that does, else the window; in a module's own program,
+/// always the window.
 pub(super) fn keyboard_way(bars: &[BarWay], module: bool) -> Way {
     if module {
-        return lone_way();
+        return Way::Window;
     }
     let main = bars.iter().position(|bar| bar.shows && bar.main);
     main.or_else(|| bars.iter().position(|bar| bar.shows)).map_or(Way::Window, Way::Panel)
@@ -102,7 +84,6 @@ impl AppState {
     fn go_history_way(&mut self, way: Way, keyboard: bool) {
         match way {
             Way::Panel(index) if self.open_history_panel_on(index, keyboard) => {}
-            Way::Nowhere => {}
             _ => self.open_modules_history(),
         }
     }
@@ -151,13 +132,14 @@ mod tests {
     }
 
     #[test]
-    fn a_module_s_own_program_has_no_way_in_and_draws_no_link_while_its_window_is_unverified() {
-        let bars = [bar(LEFT, true, true)];
-        assert!(!super::lone_programs_reach_history());
-        assert_eq!(link_way(&bars, Some(LEFT), true), Way::Nowhere);
-        assert_eq!(keyboard_way(&bars, true), Way::Nowhere);
-        assert!(!super::history_link_drawn(true), "no link on a lone program's chips");
-        assert!(super::history_link_drawn(false), "Hexway's chips keep it");
+    fn a_module_s_own_program_reaches_the_window_and_never_a_panel() {
+        let showing = [bar(LEFT, true, true), bar(RIGHT, false, true)];
+        for bars in [&showing[..], &[]] {
+            for screen in [Some(LEFT), Some(RIGHT), None] {
+                assert_eq!(link_way(bars, screen, true), Way::Window, "{screen:?}");
+            }
+            assert_eq!(keyboard_way(bars, true), Way::Window);
+        }
     }
 
     #[test]

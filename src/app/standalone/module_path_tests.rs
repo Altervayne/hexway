@@ -117,6 +117,84 @@ fn a_module_notes_its_history_through_the_same_seam_and_starts_its_writer_itself
 }
 
 #[test]
+fn every_birth_point_notes_in_a_module_as_in_hexway() {
+    let births = [
+        ("text read", include_str!("../state/screen_tool/snap_text.rs"), "on_recognized", "self.note_text_read("),
+        ("a measure", include_str!("../state/screen_tool/span_copy.rs"), "copy_measurement", "self.note_measure("),
+        ("a recording's end", include_str!("../state/screen_tool/recording/lifecycle.rs"), "say_recording_end", "self.note_recording_end("),
+        ("recovered files", include_str!("../state/screen_tool/recording/recovery_worker.rs"), "drain_recovery", "self.note_recovered("),
+        ("a still", include_str!("../state/screen_tool/snap_history.rs"), "note_finished_capture", "self.note_capture("),
+    ];
+    for (part, source, method, note) in births {
+        let body = method_body(source, method);
+        assert!(body.contains(note) && !body.contains("is_module"), "{part}: noted in either role");
+    }
+    // The process waits for what is still to be noted: text being read, a
+    // capture's answers, a recording's file.
+    let open = method_body(include_str!("../state/screen_tool/module_verbs.rs"), "module_open");
+    for fact in ["snap_text: tool.snap_text.awaits()", "snap_pending: tool.snap_pending.is_some()", "recording: tool.records()"] {
+        assert!(open.contains(fact), "{fact}");
+    }
+}
+
+#[test]
+fn a_module_s_history_window_keeps_it_running_and_its_path_calls_nothing_of_the_taskbar() {
+    let opening = include_str!("../state/settings_windows/module_history.rs");
+    let path = [
+        ("the window's opening and close", opening),
+        ("its rows", include_str!("../state/module_history/window.rs")),
+        ("its pictures", include_str!("../state/module_history/thumbs.rs")),
+        ("its acts", include_str!("../state/module_history/panel_actions.rs")),
+        ("its removals", include_str!("../state/module_history/undo.rs")),
+        ("its hold", include_str!("../state/module_history/hold.rs")),
+        ("its deletes", include_str!("../state/module_history/actions.rs")),
+        // The reads show the dot only in Hexway.
+        ("its reads", include_str!("../state/module_history/read.rs")),
+        ("the ways in", include_str!("../state/module_history/reach.rs")),
+        ("the launcher it starts", method_body(include_str!("../state/launches.rs"), "send_to_launcher")),
+    ];
+    for (part, source) in path {
+        for call in NEVER {
+            assert!(!source.contains(call), "{part} calls {call}");
+        }
+    }
+    for (part, source) in &path[1..7] {
+        assert!(!source.contains("is_module"), "{part} runs the same in either role");
+    }
+    let open = method_body(include_str!("../state/screen_tool/module_verbs.rs"), "module_open");
+    assert!(open.contains("panes.modules_window.is_some(),"), "the window keeps the program running");
+    assert!(open.contains("history_work: self.history_work().map(|work| work.holds(now)),"), "and so does its work in flight");
+    let work = method_body(include_str!("../state/screen_tool/module_verbs.rs"), "history_work");
+    assert!(work.contains("[recycling, copying, self.launches_awaited()]"));
+    // Every launch passes one function, which starts the worker a module's
+    // program has not started yet.
+    let launches = include_str!("../state/launches.rs");
+    let send = method_body(launches, "send_to_launcher");
+    assert!(send.contains("if self.workers.launcher.is_none() {") && send.contains("self.spawn_launcher()"));
+    assert_eq!(launches.matches("launcher.request(").count(), 1, "only there");
+    let reach = include_str!("../state/module_history/reach.rs");
+    for way in ["link_way", "keyboard_way"] {
+        assert!(method_body(reach, way).contains("if module {\n        return Way::Window;"), "{way}: the window, never a panel");
+    }
+    // Its removal held for Undo is written as it closes, as the program quits, and as the history drops.
+    assert!(method_body(opening, "close_modules_history").contains("self.commit_history_hold();"));
+    let quit = include_str!("../state/screen_tool/recording/deferred_exit.rs");
+    assert!(method_body(quit, "exit_after_recordings").contains("self.commit_history_hold();"));
+    let seam = include_str!("../state/module_history/mod.rs");
+    let dropped = &seam[seam.find("impl Drop for ModuleHistoryApp").expect("its drop")..];
+    assert!(method_body(dropped, "drop").contains("self.commit_held_entries();"));
+    // Nothing of the dot runs: no light, no read for it, no `state.ini`.
+    let pip = include_str!("../state/module_history/pip.rs");
+    for method in ["start_history_pip", "light_history_pip"] {
+        let first = method_body(pip, method).lines().skip(1).map(str::trim).find(|line| !line.starts_with("//") && !line.is_empty());
+        assert_eq!(first, Some("if self.role.is_module() {"), "{method} refuses first");
+    }
+    let window = method_body(opening, "open_history_window");
+    assert_eq!(window.matches("self.note_history_opened(").count(), 2);
+    assert_eq!(window.matches("if seen && counts_as_seen(").count(), 2, "only through the seen rule, false in a module");
+}
+
+#[test]
 fn a_setup_s_quit_request_ends_a_module_once_its_recording_is_finished() {
     use super::{ModuleEvent, module_event};
     use crate::platform::SystemEvent;

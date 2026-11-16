@@ -126,6 +126,12 @@ impl SnapOutput {
     pub(super) fn answered(&self) -> Vec<SnapOutcome> {
         take_outcomes(&self.outcomes)
     }
+
+    /// Whether the worker's thread has ended (while the app runs, only a job
+    /// that panicked ends it), so nothing it was asked will be answered.
+    pub(super) fn has_ended(&self) -> bool {
+        self.worker.has_ended()
+    }
 }
 
 fn serve(request: SnapRequest) -> SnapOutcome {

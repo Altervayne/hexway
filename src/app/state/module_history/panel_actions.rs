@@ -226,6 +226,7 @@ impl AppState {
         }
         if self.module_history.stills.as_ref().is_some_and(|worker| worker.ask(key, source, job)) {
             self.module_history.still_key = Some(key);
+            self.module_history.copy_asked = Some(std::time::Instant::now());
             return;
         }
         eprintln!("hexway: the image reader stopped, so the image was not copied");

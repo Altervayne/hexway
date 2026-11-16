@@ -9,6 +9,7 @@
 
 // -- Std Imports --
 use std::sync::Arc;
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::file_probe::probe_file;
@@ -50,6 +51,21 @@ impl FileRecycler {
     /// Every answer waiting, oldest first.
     pub(in crate::app) fn answers(&self) -> Vec<RecycleAnswer> {
         take_outcomes(&self.answers)
+    }
+
+    /// Ask the worker to stop at its next chance, without waiting.
+    pub(in crate::app) fn signal_stop(&self) {
+        self.worker.signal_stop();
+    }
+
+    /// Whether the worker's thread has ended, so no answer will come.
+    pub(in crate::app) fn has_ended(&self) -> bool {
+        self.worker.has_ended()
+    }
+
+    /// Wait for the worker until `deadline`. Returns whether it stopped.
+    pub(in crate::app) fn finish_by(&mut self, deadline: Instant) -> bool {
+        self.worker.finish_by(deadline)
     }
 }
 

@@ -64,20 +64,6 @@ pub enum ChipFace {
     Line { mark: NoteMark, text: String, action: Option<(ChipAction, String)> },
 }
 
-impl ChipFace {
-    /// The face without its History link.
-    pub fn without_history(self) -> ChipFace {
-        let kept = |(action, _): &(ChipAction, String)| *action != ChipAction::History;
-        match self {
-            ChipFace::Card { thumbnail, title, detail, mut actions } => {
-                actions.retain(kept);
-                ChipFace::Card { thumbnail, title, detail, actions }
-            }
-            ChipFace::Line { mark, text, action } => ChipFace::Line { mark, text, action: action.filter(kept) },
-        }
-    }
-}
-
 /// The glyph before a note.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoteMark {
@@ -292,24 +278,6 @@ mod tests {
         assert_eq!(chip.on_pointer(PointerEvent::Released { position: at(12.0) }).1, Some(ChipAction::Close));
         chip.on_pointer(PointerEvent::Exited);
         assert!(!chip.hovered());
-    }
-
-    #[test]
-    fn a_face_without_its_history_link_keeps_every_other_action() {
-        use super::{ChipFace, NoteMark};
-        let link = (ChipAction::History, "History".to_owned());
-        let card = ChipFace::Card {
-            thumbnail: None,
-            title: "t".to_owned(),
-            detail: "d".to_owned(),
-            actions: vec![(ChipAction::Open, "Open".to_owned()), link.clone()],
-        };
-        let ChipFace::Card { actions, .. } = card.without_history() else { panic!("a card") };
-        assert_eq!(actions.iter().map(|(action, _)| *action).collect::<Vec<_>>(), [ChipAction::Open]);
-        let line = ChipFace::Line { mark: NoteMark::Letters, text: "x".to_owned(), action: Some(link) };
-        assert_eq!(line.without_history(), ChipFace::Line { mark: NoteMark::Letters, text: "x".to_owned(), action: None });
-        let other = ChipFace::Line { mark: NoteMark::Info, text: "x".to_owned(), action: Some((ChipAction::LanguageSettings, "s".to_owned())) };
-        assert_eq!(other.clone().without_history(), other, "another action stays");
     }
 
     #[test]

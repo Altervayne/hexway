@@ -134,7 +134,7 @@ impl AppState {
     /// After an edit, probe only the quick commands' paths no probe has
     /// answered yet: the ones the edit added, one file query each, so a
     /// launch queued behind them waits no longer than at an open.
-    pub(super) fn probe_new_command_paths(&self) {
+    pub(super) fn probe_new_command_paths(&mut self) {
         self.request_probe(unprobed(self.start.start.command_paths(), &self.start.probed));
     }
 

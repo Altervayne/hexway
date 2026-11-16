@@ -5,6 +5,9 @@
 //! hotkey, no settings window, and nothing written to Hexway's files. It ends
 //! once nothing of its own is open or on its way.
 
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
 // -- Crate Imports --
 use crate::platform::{ProgramIdentity, SystemEvent};
 
@@ -54,7 +57,8 @@ pub(crate) fn module_event(event: SystemEvent) -> ModuleEvent {
         | SystemEvent::MotionSettingChanged
         | SystemEvent::EscapePressed
         | SystemEvent::ModuleOpenRequested
-        // The colour history window's own: its caption's look and its size.
+        // The colour history and history windows' own: their caption's look,
+        // their size, and the history read again as its window comes forward.
         | SystemEvent::SettingsActivationChanged
         | SystemEvent::SettingsMoved => ModuleEvent::Run,
         SystemEvent::QuitForSetup => ModuleEvent::End,
@@ -70,11 +74,42 @@ pub(crate) struct ModuleOpen {
     pub(crate) session: bool,
     /// The run chip shows, or fades out.
     pub(crate) chip: bool,
-    /// The colour history window, or another window of the settings' parts.
+    /// The colour history window, the history window, or another window of
+    /// the settings' parts.
     pub(crate) window: bool,
-    /// A capture's answers awaited, a delay counting down, Hexsnap's chip, or
-    /// a recording.
+    /// A capture's answers awaited, text being read or copied, a delay
+    /// counting down, Hexsnap's chip, or a recording.
     pub(crate) snap: bool,
+    /// A Recycle Bin request, a copy, or a launch handed to its worker and
+    /// not answered yet.
+    pub(crate) work: bool,
+}
+
+/// The longest work handed to a worker holds a module's process open: a
+/// shell call that hangs never keeps the program alive for good.
+pub(crate) const WORK_CAP: Duration = Duration::from_secs(30);
+
+/// Work handed to a worker whose answer a module's process waits for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Awaited {
+    /// When the oldest work not answered yet was handed over.
+    pub(crate) asked: Option<Instant>,
+    /// The worker that owes the answer has ended, so none will come.
+    pub(crate) worker_ended: bool,
+}
+
+impl Awaited {
+    /// Whether it still holds the process at `now`: unanswered, by a worker
+    /// that runs, for less than `WORK_CAP`.
+    pub(crate) fn holds(self, now: Instant) -> bool {
+        self.asked.is_some_and(|asked| now < asked + WORK_CAP) && !self.worker_ended
+    }
+
+    /// Whether it was given up on at `now`: unanswered past `WORK_CAP` by a
+    /// worker that still runs.
+    pub(crate) fn overdue(self, now: Instant) -> bool {
+        self.asked.is_some_and(|asked| now >= asked + WORK_CAP) && !self.worker_ended
+    }
 }
 
 /// What the exit check reads of a module's process, part by part.
@@ -89,10 +124,17 @@ pub(crate) struct ModuleFacts {
     /// the modules history window.
     pub(crate) windows: [bool; 4],
     pub(crate) snap_pending: bool,
+    /// Text mode's recognition, or the clipboard's answer for its text,
+    /// awaited: its history entry and its chip are still to come.
+    pub(crate) snap_text: bool,
     pub(crate) snap_delay: bool,
     pub(crate) snap_chip: bool,
     /// A recording runs, or a file of one is still being finished.
     pub(crate) recording: bool,
+    /// From the history window and the chips: a file sent to the Recycle
+    /// Bin, a still or kept text being copied, a launch (Open, Show in
+    /// folder) not yet run: each while its `Awaited` holds.
+    pub(crate) history_work: [bool; 3],
 }
 
 impl From<ModuleFacts> for ModuleOpen {
@@ -101,7 +143,8 @@ impl From<ModuleFacts> for ModuleOpen {
             session: facts.session || facts.grab_waiting || facts.refreezing,
             chip: facts.chip_shown || facts.chip_leaving,
             window: facts.windows.iter().any(|open| *open),
-            snap: facts.snap_pending || facts.snap_delay || facts.snap_chip || facts.recording,
+            snap: facts.snap_pending || facts.snap_text || facts.snap_delay || facts.snap_chip || facts.recording,
+            work: facts.history_work.iter().any(|holds| *holds),
         }
     }
 }
@@ -159,8 +202,10 @@ pub(crate) fn launch_front(bits: isize, class_name: &str, owned: bool, cloaked: 
 #[cfg(test)]
 mod tests {
     use super::{
-        AppRole, LaunchFront, ModuleEvent, ModuleFacts, ModuleOpen, ends_now, launch_front, launch_return, module_event,
+        AppRole, Awaited, LaunchFront, ModuleEvent, ModuleFacts, ModuleOpen, WORK_CAP, ends_now, launch_front,
+        launch_return, module_event,
     };
+    use std::time::{Duration, Instant};
     use crate::platform::{HEXPICK, HEXSNAP, HEXSPAN, SystemEvent};
 
     #[test]
@@ -262,6 +307,7 @@ mod tests {
         assert!(!ends(ModuleFacts { grab_waiting: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { windows: [false, false, true, false], ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { windows: [false, false, false, true], ..ModuleFacts::default() }), "the history window keeps it alive");
+        assert!(!ends(ModuleFacts { snap_text: true, ..ModuleFacts::default() }), "text read is noted and shown first");
         assert!(!ends(ModuleFacts { snap_delay: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { snap_chip: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { recording: true, ..ModuleFacts::default() }), "a lone Hexsnap records on");
@@ -275,10 +321,41 @@ mod tests {
             ModuleOpen { chip: true, ..ModuleOpen::default() },
             ModuleOpen { window: true, ..ModuleOpen::default() },
             ModuleOpen { snap: true, ..ModuleOpen::default() },
+            ModuleOpen { work: true, ..ModuleOpen::default() },
         ];
         for open in each {
             assert!(!ends_now(open), "{open:?}");
         }
+    }
+
+    #[test]
+    fn a_recycle_a_copy_or_a_launch_keeps_the_module_open_until_answered_or_its_worker_ended() {
+        let now = Instant::now();
+        let ends = |work: [Awaited; 3]| {
+            let history_work = work.map(|work| work.holds(now));
+            ends_now(ModuleOpen::from(ModuleFacts { history_work, ..ModuleFacts::default() }))
+        };
+        for index in 0..3 {
+            let mut work = [Awaited::default(); 3];
+            work[index] = Awaited { asked: Some(now), worker_ended: false };
+            assert!(!ends(work), "{index}: the answer is still to come");
+            work[index] = Awaited { asked: None, worker_ended: false };
+            assert!(ends(work), "{index}: answered");
+            work[index] = Awaited { asked: Some(now), worker_ended: true };
+            assert!(ends(work), "{index}: its worker ended, so no answer will come");
+        }
+    }
+
+    #[test]
+    fn work_unanswered_past_the_cap_no_longer_holds_the_module() {
+        let asked = Instant::now();
+        let work = Awaited { asked: Some(asked), worker_ended: false };
+        let young = asked + WORK_CAP - Duration::from_millis(1);
+        assert!(work.holds(young) && !work.overdue(young), "a younger wait holds it");
+        assert!(!work.holds(asked + WORK_CAP) && work.overdue(asked + WORK_CAP), "past the cap: given up, and said");
+        let ended = Awaited { worker_ended: true, ..work };
+        assert!(!ended.overdue(asked + WORK_CAP), "a worker that ended is no loss to say");
+        assert_eq!(WORK_CAP, Duration::from_secs(30));
     }
 
     #[test]

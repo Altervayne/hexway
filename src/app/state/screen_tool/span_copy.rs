@@ -10,7 +10,6 @@ use crate::platform::{Key, KeyModifiers, PhysicalPoint, cursor_position, set_cur
 use crate::screen_tools::{Mode, SessionInput, VirtualPoint};
 use crate::ui::LineOffer;
 use crate::ui::copy::{Phrase, SPAN_COPIED};
-use super::super::module_history::history_link_drawn;
 use super::super::run_chip::LINE_SHOWN_FOR;
 use std::time::Instant;
 
@@ -60,8 +59,7 @@ impl AppState {
     /// link to the history it was noted in.
     pub(super) fn say_measure_copied(&mut self, text: String) {
         let line = Phrase::new(SPAN_COPIED).with("value", text);
-        let offer = history_link_drawn(self.role.is_module()).then_some(LineOffer::History);
-        self.runs.runner.note_line(line, offer, LINE_SHOWN_FOR, Instant::now());
+        self.runs.runner.note_line(line, Some(LineOffer::History), LINE_SHOWN_FOR, Instant::now());
         self.after_runner_input(Vec::new());
     }
 

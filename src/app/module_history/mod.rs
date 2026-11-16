@@ -37,6 +37,8 @@ mod store_watch;
 mod thumb_book;
 mod thumb_source;
 mod thumbs;
+#[cfg(test)]
+mod two_writers_tests;
 mod writer;
 #[cfg(test)]
 mod writer_tests;

@@ -181,21 +181,23 @@ impl<Request: Send + 'static> RequestWorker<Request> {
     }
 
     /// Wait for the worker until `deadline`, then join it, or detach it and say
-    /// so when it is still busy.
-    pub fn finish_by(&mut self, deadline: Instant) {
+    /// so when it is still busy. Returns whether this call joined it.
+    pub fn finish_by(&mut self, deadline: Instant) -> bool {
         let Some(thread) = self.thread.take() else {
-            return;
+            return false;
         };
         let remaining = deadline.saturating_duration_since(Instant::now());
         match self.done.recv_timeout(remaining) {
             Ok(()) | Err(RecvTimeoutError::Disconnected) => {
                 let _ = thread.join();
+                true
             }
             Err(RecvTimeoutError::Timeout) => {
                 eprintln!(
                     "hexway: the {} worker did not stop in time; leaving it to the process exit",
                     self.name
                 );
+                false
             }
         }
     }

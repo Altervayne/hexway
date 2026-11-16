@@ -26,6 +26,8 @@ mod birth_tests;
 mod hold;
 #[cfg(test)]
 mod hold_tests;
+#[cfg(test)]
+mod lone_tests;
 mod note;
 mod panel;
 mod panel_actions;
@@ -39,9 +41,11 @@ mod window;
 mod window_colours;
 mod window_facts;
 mod window_pictures;
+mod workers;
 
 // -- Std Imports --
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -51,13 +55,12 @@ use pip::HistoryPip;
 use thumbs::HistoryThumbs;
 use hold::HistoryHold;
 pub(super) use hold::HoldKind;
-pub(super) use reach::history_link_drawn;
 use window::WindowAsk;
 use crate::app::module_history::{
     FileRecycler, KnownHistory, ModuleHistoryReader, ModuleHistoryWriter, PurgeDone, ReaderHands, ReplacedCaptures,
     StillReader, StoreFolders, WriterCommand, WriterHands,
 };
-use crate::app::request_worker::{OutcomeQueue, outcome_queue};
+use crate::app::request_worker::{OutcomeQueue, STOP_DEADLINE, outcome_queue};
 use crate::config::hexpick_history_path;
 use crate::config::module_history::EntryId;
 use crate::platform::ImagePixels;
@@ -127,6 +130,11 @@ pub(super) struct ModuleHistoryApp {
     /// The worker that sends files to the Recycle Bin, started on the first
     /// delete.
     recycler: Option<FileRecycler>,
+    /// When each Recycle Bin request not answered yet was handed over,
+    /// oldest first.
+    recycles_asked: VecDeque<Instant>,
+    /// When the copy under way (`still_key`) was handed over.
+    copy_asked: Option<Instant>,
     /// Whether the window's tick runs, and whether a confirm was arming at
     /// its last step.
     ticking: bool,
@@ -136,9 +144,12 @@ pub(super) struct ModuleHistoryApp {
 
 impl Drop for ModuleHistoryApp {
     /// A removal still held is written as the history drops, before the
-    /// writer stops and within its stop deadline.
+    /// writer stops. Every worker of the history then stops within one stop
+    /// deadline they share, the writer first, so a quit waits for them all
+    /// no longer than for one.
     fn drop(&mut self) {
         self.commit_held_entries();
+        self.stop_workers(Instant::now() + STOP_DEADLINE);
     }
 }
 
@@ -169,6 +180,8 @@ impl ModuleHistoryApp {
             notices: Vec::new(),
             purges: outcome_queue(),
             recycler: None,
+            recycles_asked: VecDeque::new(),
+            copy_asked: None,
             ticking: false,
             arming: false,
             said: Said::default(),

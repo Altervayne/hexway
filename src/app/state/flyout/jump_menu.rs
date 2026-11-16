@@ -118,7 +118,7 @@ impl AppState {
             jump.last_run = names.map(|(id, app)| (id, app, item.target.clone()));
         }
         if let Some(launcher) = &self.workers.launcher {
-            launcher.worker.request(super::super::launch_serve::LauncherRequest::JumpItem(item));
+            launcher.request(super::super::launch_serve::LauncherRequest::JumpItem(item));
         }
     }
 

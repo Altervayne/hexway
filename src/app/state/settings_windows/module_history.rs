@@ -6,7 +6,9 @@
 //! stores; it reads them again each time the window comes forward. Its rows
 //! ask what the panel's rows ask, through the same functions. Closing keeps
 //! the size, the screen and the view of the pictures (grid or list) for the
-//! next opening and lets the thumbnails go when no other view shows them.
+//! next opening and lets the thumbnails go when no other view shows them. In
+//! a module's own program it opens from the chips' link, keeps the program
+//! running while it is open, and never counts the history as seen.
 
 // -- Std Imports --
 use std::time::{Instant, SystemTime};
@@ -37,7 +39,7 @@ impl AppState {
         let module = self.role.is_module();
         if let Some(instance) = &self.settings_app.modules_window {
             bring_forward(instance.handle);
-            let way = if module { SeenWay::ModuleRole } else { SeenWay::BroughtForward { shows_all: instance.view.modules_shows_all() } };
+            let way = seen_way(module, Some(instance.view.modules_shows_all()));
             self.modules_history_asked_again();
             if seen && counts_as_seen(way) {
                 self.note_history_opened(SystemTime::now());
@@ -63,8 +65,7 @@ impl AppState {
         instance.view.modules_set_view(self.settings_app.modules_memory.view());
         self.frame_pane(&mut instance);
         self.settings_app.modules_window = Some(instance);
-        let way = if module { SeenWay::ModuleRole } else { SeenWay::FreshWindow };
-        if seen && counts_as_seen(way) {
+        if seen && counts_as_seen(seen_way(module, None)) {
             self.note_history_opened(SystemTime::now());
         }
         self.settings_app.acting = Pane::ModulesHistory;
@@ -164,6 +165,17 @@ enum SeenWay {
     ModuleRole,
 }
 
+/// How opening the window shows the history, in a module's own program
+/// (`module`) or Hexway; `open` holds whether the window, already open,
+/// shows everything (the All filter, no search).
+fn seen_way(module: bool, open: Option<bool>) -> SeenWay {
+    match (module, open) {
+        (true, _) => SeenWay::ModuleRole,
+        (false, None) => SeenWay::FreshWindow,
+        (false, Some(shows_all)) => SeenWay::BroughtForward { shows_all },
+    }
+}
+
 /// Whether a way of showing the history counts it as seen: only a view that
 /// shows everything new does.
 fn counts_as_seen(way: SeenWay) -> bool {
@@ -205,8 +217,19 @@ fn screen_named(device: &str) -> Option<Monitor> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ColourRoute, SeenWay, colour_history_route, counts_as_seen};
+    use super::{ColourRoute, SeenWay, colour_history_route, counts_as_seen, seen_way};
     use crate::ui::HistoryFilter;
+
+    #[test]
+    fn a_module_s_own_program_never_counts_the_history_as_seen_whichever_way_it_opens() {
+        for open in [None, Some(true), Some(false)] {
+            assert_eq!(seen_way(true, open), SeenWay::ModuleRole, "{open:?}");
+            assert!(!counts_as_seen(seen_way(true, open)), "{open:?}: no dot, no last_opened");
+        }
+        assert_eq!(colour_history_route(true), ColourRoute::SmallWindow, "the lone Hexpick's own window, never counted");
+        assert!(counts_as_seen(seen_way(false, None)), "Hexway's fresh window does");
+        assert!(counts_as_seen(seen_way(false, Some(true))) && !counts_as_seen(seen_way(false, Some(false))));
+    }
 
     #[test]
     fn only_a_view_showing_everything_new_counts_the_history_as_seen() {

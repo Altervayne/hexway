@@ -17,6 +17,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::thumb_source::{FactsWanted, ThumbKey, ThumbSource};
@@ -171,6 +172,11 @@ impl ThumbWorker {
     /// nothing.
     pub(in crate::app) fn has_ended(&self) -> bool {
         self.worker.has_ended()
+    }
+
+    /// Wait for the worker until `deadline`. Returns whether it stopped.
+    pub(in crate::app) fn finish_by(&mut self, deadline: Instant) -> bool {
+        self.worker.finish_by(deadline)
     }
 
     /// Every answer waiting, oldest first.

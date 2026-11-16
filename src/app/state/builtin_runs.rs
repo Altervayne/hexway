@@ -179,7 +179,7 @@ impl AppState {
             .workers
             .launcher
             .as_ref()
-            .is_some_and(|launcher| launcher.worker.request(LauncherRequest::Builtin { label, launch }));
+            .is_some_and(|launcher| launcher.request(LauncherRequest::Builtin { label, launch }));
         if !sent {
             eprintln!("hexway: the launcher is not running; nothing was opened");
         }

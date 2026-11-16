@@ -71,7 +71,7 @@ impl AppState {
 
     /// Show the program at `path` in its folder with it selected, Explorer
     /// run through the launcher worker.
-    pub(super) fn open_program_folder(&self, path: String, label: &str) {
+    pub(super) fn open_program_folder(&mut self, path: String, label: &str) {
         self.request_launch(label, folder_request(path));
     }
 

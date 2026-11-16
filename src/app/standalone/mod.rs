@@ -14,7 +14,7 @@ mod module_path_tests;
 mod module_role;
 
 pub use module_role::AppRole;
-pub(crate) use module_role::{ModuleEvent, ModuleFacts, ModuleOpen, ends_now, module_event};
+pub(crate) use module_role::{Awaited, ModuleEvent, ModuleFacts, ModuleOpen, WORK_CAP, ends_now, module_event};
 
 // -- Crate Imports --
 use super::state::{AppState, StartupSettings};

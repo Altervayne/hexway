@@ -17,7 +17,6 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::module_history::history_link_drawn;
 use super::super::run_chip::chip_pointer_event;
 use super::super::start_lifecycle::toward_bar;
 use super::super::timers::SNAP_CHIP_TIMER;
@@ -110,7 +109,6 @@ impl AppState {
     /// after its stay unless `stays`.
     pub(super) fn show_snap_chip(&mut self, face: ChipFace, screen: ScreenRectangle, stays: bool) {
         self.hide_chip_tip();
-        let face = if history_link_drawn(self.role.is_module()) { face } else { face.without_history() };
         if self.screen_tool.snap_chip.window.is_none() {
             match ChipWindow::new(&self.render_device) {
                 Ok(window) => self.screen_tool.snap_chip.window = Some(window),

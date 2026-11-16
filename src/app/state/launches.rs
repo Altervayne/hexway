@@ -6,8 +6,8 @@
 //! its outcome queue, drained on every signal and on every Start open.
 
 // -- Std Imports --
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 // -- Crate Imports --
 use super::AppState;
@@ -15,6 +15,7 @@ use super::launch_serve::{Launcher, LauncherOutcome, LauncherRequest, StepLaunch
 use super::run_words::{ended_with_code, launch_failed};
 use crate::app::request_worker::{RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::routine::LaunchReport;
+use crate::app::standalone::Awaited;
 use crate::error::Error;
 use crate::platform::{JumpRun, LaunchOutcome, LaunchRequest, SystemEvent};
 
@@ -32,6 +33,8 @@ impl AppState {
         let poster = self.host.handle().worker_poster();
         let live = Arc::clone(&self.runs.live);
         let queue = Arc::clone(&outcomes);
+        let waiting = Arc::new(AtomicUsize::new(0));
+        let served = Arc::clone(&waiting);
         let worker = RequestWorker::spawn(
             "launcher",
             ServeOrder::InOrder,
@@ -41,21 +44,26 @@ impl AppState {
                     eprintln!("hexway: a launch report could not be posted: {error}");
                 }
             },
-            move |request, _stop: &AtomicBool| serve(request, &live, &queue, poster),
+            move |request, _stop: &AtomicBool| {
+                let outcome = serve(request, &live, &queue, poster);
+                // Every request is counted as `Launcher::request` hands it over.
+                served.fetch_sub(1, Ordering::SeqCst);
+                outcome
+            },
         )
         .map_err(crate::app::Error::from)?;
-        self.workers.launcher = Some(Launcher { worker, outcomes });
+        self.workers.launcher = Some(Launcher { worker, outcomes, waiting, waiting_since: Mutex::default() });
         Ok(())
     }
 
     /// Hand a launch to the worker. `label` names it in a failure report.
-    pub(super) fn request_launch(&self, label: &str, request: LaunchRequest) {
+    pub(super) fn request_launch(&mut self, label: &str, request: LaunchRequest) {
         self.request_slot_launch(label, request, None);
     }
 
     /// Hand a launch to the worker for the window button and launch serial
     /// `pending`, whose wait follows what the launch does.
-    pub(super) fn request_slot_launch(&self, label: &str, request: LaunchRequest, pending: Option<(u64, u64)>) {
+    pub(super) fn request_slot_launch(&mut self, label: &str, request: LaunchRequest, pending: Option<(u64, u64)>) {
         self.send_to_launcher(LauncherRequest::Launch {
             label: label.to_owned(),
             request,
@@ -67,7 +75,7 @@ impl AppState {
     /// Hand a watched launch to the worker: a routine step's, or a quick
     /// command's on its own.
     pub(super) fn request_step_launch(
-        &self,
+        &mut self,
         label: &str,
         request: LaunchRequest,
         step: StepLaunch,
@@ -81,21 +89,34 @@ impl AppState {
     }
 
     /// Ask the worker whether each path is there.
-    pub(super) fn request_probe(&self, paths: Vec<String>) {
+    pub(super) fn request_probe(&mut self, paths: Vec<String>) {
         if !paths.is_empty() {
             self.send_to_launcher(LauncherRequest::Probe(paths));
         }
     }
 
-    fn send_to_launcher(&self, request: LauncherRequest) {
-        let sent = self
-            .workers
-            .launcher
-            .as_ref()
-            .is_some_and(|launcher| launcher.worker.request(request));
+    /// Hand `request` to the worker, started first when it does not run: a
+    /// module's own program starts none until it opens something.
+    fn send_to_launcher(&mut self, request: LauncherRequest) {
+        if self.workers.launcher.is_none() {
+            if let Err(error) = self.spawn_launcher() {
+                eprintln!("hexway: {error}");
+            }
+        }
+        let sent = self.workers.launcher.as_ref().is_some_and(|launcher| launcher.request(request));
         if !sent {
             eprintln!("hexway: the launcher is not running; nothing was opened");
         }
+    }
+
+    /// The launches handed to the worker and not yet run, as a module's
+    /// process waits for them: none once the worker has ended.
+    pub(super) fn launches_awaited(&self) -> Awaited {
+        let launcher = self.workers.launcher.as_ref();
+        let asked = launcher.filter(|launcher| launcher.waiting.load(Ordering::SeqCst) > 0).and_then(|launcher| {
+            *launcher.waiting_since.lock().unwrap_or_else(PoisonError::into_inner)
+        });
+        Awaited { asked, worker_ended: launcher.is_none_or(|launcher| launcher.worker.has_ended()) }
     }
 
     /// Take every launcher outcome: report failed launches, hand a routine's

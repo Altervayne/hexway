@@ -131,8 +131,19 @@ impl ModuleHistoryWriter {
     /// then takes nothing more, as a writer that died.
     #[cfg(test)]
     pub(in crate::app) fn end_by(&mut self, deadline: std::time::Instant) {
+        self.signal_stop();
+        self.finish_by(deadline);
+    }
+
+    /// Ask the writer to stop once it has written what it was handed,
+    /// without waiting.
+    pub(in crate::app) fn signal_stop(&self) {
         self.worker.signal_stop();
-        self.worker.finish_by(deadline);
+    }
+
+    /// Wait for the writer until `deadline`. Returns whether it stopped.
+    pub(in crate::app) fn finish_by(&mut self, deadline: std::time::Instant) -> bool {
+        self.worker.finish_by(deadline)
     }
 }
 

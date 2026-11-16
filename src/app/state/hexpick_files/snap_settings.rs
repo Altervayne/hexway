@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use crate::app::state::AppState;
-use crate::app::state::module_history::history_link_drawn;
 use crate::app::state::screen_tool::recordings_folder_name;
 use crate::app::state::setup::PathUse;
 use crate::config::{
@@ -50,7 +49,7 @@ impl AppState {
             record_folder_refused: configured_record_folder(&settings).is_err(),
             windows_holds_print_screen: self.hives.print_screen.owner() == PrintScreenOwner::Windows,
             clipboard_space: self.clipboard_space().map(|(bytes, images)| ClipboardSpace { bytes, images }),
-            history_link_hidden: !history_link_drawn(self.role.is_module()),
+            history_link_hidden: self.role.is_module(),
             sound: self.sound_offer(),
             countdown_field: false,
             settings,

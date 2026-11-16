@@ -55,6 +55,17 @@ impl SnapText {
         self.pending = Some(PendingText { serial, screen, sequence, read: None });
     }
 
+    /// Whether a recognition, or the clipboard's answer for its text, is
+    /// awaited.
+    pub(super) fn awaits(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    /// Let go of the recognition awaited: its worker has ended.
+    pub(super) fn forget(&mut self) {
+        self.pending = None;
+    }
+
     /// The recognition awaited, when `serial` is its; `None` for an answer
     /// a newer recognition replaced.
     fn answering(&mut self, serial: u64) -> Option<&mut PendingText> {

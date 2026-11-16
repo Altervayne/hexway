@@ -5,11 +5,15 @@
 //! under way, it stays as it is, never closed by a second launch. A module's
 //! own process ends on its clock once nothing of it is open or on its way.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::surface_exit::SurfaceId;
 use super::active_tool::ToolKind;
-use crate::app::standalone::{ModuleFacts, ModuleOpen, ends_now};
+use super::snap_output::SnapOutput;
+use crate::app::standalone::{Awaited, ModuleFacts, ModuleOpen, WORK_CAP, ends_now};
 use crate::platform::{ForeignWindow, ModuleVerb, request_exit, take_module_verbs};
 
 /// The tool `verb` opens.
@@ -79,8 +83,15 @@ impl AppState {
         self.run_module_verb(verb);
     }
 
-    /// What a module's process has open or on its way.
-    fn module_open(&self) -> ModuleOpen {
+    /// The work handed to workers a module's process waits for: a Recycle
+    /// Bin request, a copy, a launch.
+    fn history_work(&self) -> [Awaited; 3] {
+        let [recycling, copying] = self.module_history.work_awaited();
+        [recycling, copying, self.launches_awaited()]
+    }
+
+    /// What a module's process has open or on its way at `now`.
+    fn module_open(&self, now: Instant) -> ModuleOpen {
         let (tool, panes) = (&self.screen_tool, &self.settings_app);
         ModuleOpen::from(ModuleFacts {
             session: tool.session.is_some(),
@@ -95,18 +106,40 @@ impl AppState {
                 panes.modules_window.is_some(),
             ],
             snap_pending: tool.snap_pending.is_some(),
+            snap_text: tool.snap_text.awaits(),
             snap_delay: tool.snap_delay.is_some(),
             snap_chip: tool.snap_chip.showing(),
             recording: tool.records(),
+            history_work: self.history_work().map(|work| work.holds(now)),
         })
     }
 
     /// End a module's own process once nothing of it is open: its loop ends,
-    /// and the writers save what they hold as they drop.
+    /// and the writers save what they hold as they drop. Work unanswered
+    /// past its cap is given up on, and said.
     pub(in crate::app::state) fn end_module_when_idle(&mut self) {
-        if ends_now(self.module_open()) {
+        self.forget_lost_snap_answers();
+        let now = Instant::now();
+        if ends_now(self.module_open(now)) {
+            if self.history_work().iter().any(|work| work.overdue(now)) {
+                eprintln!("hexway: work handed to a worker went unanswered for {} s; the program ends without it", WORK_CAP.as_secs());
+            }
             request_exit();
         }
+    }
+
+    /// The snap output worker ended with jobs owed: the capture and the text
+    /// it was answering are let go, so nothing holds the program open for
+    /// answers that will never come.
+    fn forget_lost_snap_answers(&mut self) {
+        if !self.screen_tool.snap_output.as_ref().is_some_and(SnapOutput::has_ended) {
+            return;
+        }
+        eprintln!("hexway: the snap output worker stopped, so the capture is not copied or saved");
+        self.screen_tool.snap_output = None;
+        self.screen_tool.snap_pending = None;
+        self.screen_tool.snap_text.forget();
+        self.drop_history_masters();
     }
 }
 

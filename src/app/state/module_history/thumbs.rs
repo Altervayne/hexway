@@ -17,6 +17,9 @@
 //! Closing the views drops every thumbnail from the device and stops the
 //! worker within the stop deadline.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::super::AppState;
 use super::ModuleHistoryApp;
@@ -136,6 +139,25 @@ impl AppState {
             }
         }
         any
+    }
+}
+
+impl HistoryThumbs {
+    /// Ask the worker to stop, without waiting; the retired ones were.
+    pub(super) fn signal_stop(&self) {
+        if let Some(worker) = &self.worker {
+            worker.signal_stop();
+        }
+    }
+
+    /// Wait for the worker and every one retired until `deadline`. Returns
+    /// whether each stopped.
+    pub(super) fn finish_by(&mut self, deadline: Instant) -> bool {
+        let mut stopped = true;
+        for worker in self.worker.iter_mut().chain(self.retired.iter_mut()) {
+            stopped &= worker.finish_by(deadline);
+        }
+        stopped
     }
 }
 

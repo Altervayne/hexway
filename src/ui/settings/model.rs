@@ -136,8 +136,8 @@ pub struct SnapFacts {
     /// The clipboard-only images' space; `None` until the history has been
     /// read.
     pub clipboard_space: Option<ClipboardSpace>,
-    /// This program has no way into the history window, so the row that
-    /// opens it is not drawn.
+    /// A module's own program, which reaches the history window only from
+    /// its chips: the row that opens it is not drawn.
     pub history_link_hidden: bool,
     /// Windows' own option gives the Print Screen key to its Snipping Tool,
     /// so Hexsnap's switch cannot take it.

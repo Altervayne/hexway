@@ -88,10 +88,12 @@ impl AppState {
             }
         }
         if self.module_history.recycler.as_ref().is_some_and(|worker| worker.ask(files)) {
+            self.module_history.recycles_asked.push_back(std::time::Instant::now());
             return true;
         }
         eprintln!("hexway: the Recycle Bin's worker stopped, so the files were kept");
         self.module_history.recycler = None;
+        self.module_history.recycles_asked.clear();
         false
     }
 
@@ -102,6 +104,7 @@ impl AppState {
     pub(in crate::app::state) fn drain_history_removals(&mut self) {
         let answers = self.module_history.recycler.as_ref().map(FileRecycler::answers).unwrap_or_default();
         for answer in answers {
+            self.module_history.recycles_asked.pop_front();
             let (recycled, kept) = sorted_answer(answer);
             let items = self.module_history.items_of(&recycled);
             if !recycled.is_empty() {

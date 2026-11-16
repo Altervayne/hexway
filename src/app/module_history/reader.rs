@@ -16,7 +16,7 @@
 // -- Std Imports --
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
 use super::feed::{FeedItem, merged};
@@ -239,5 +239,15 @@ impl ModuleHistoryReader {
     /// Every answer waiting, oldest first.
     pub(in crate::app) fn answers(&self) -> Vec<ReadAnswer> {
         take_outcomes(&self.answers)
+    }
+
+    /// Ask the reader to stop at its next chance, without waiting.
+    pub(in crate::app) fn signal_stop(&self) {
+        self.worker.signal_stop();
+    }
+
+    /// Wait for the reader until `deadline`. Returns whether it stopped.
+    pub(in crate::app) fn finish_by(&mut self, deadline: Instant) -> bool {
+        self.worker.finish_by(deadline)
     }
 }

@@ -6,8 +6,9 @@
 //! registry and the file checks they need can wait.
 
 // -- Std Imports --
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::launch_watch::{launch_watched, watch_pending};
@@ -133,6 +134,26 @@ pub(in crate::app) enum LauncherOutcome {
 pub(in crate::app) struct Launcher {
     pub(in crate::app) worker: RequestWorker<LauncherRequest>,
     pub(in crate::app) outcomes: OutcomeQueue<LauncherOutcome>,
+    /// The requests handed over and not yet served.
+    pub(in crate::app) waiting: Arc<AtomicUsize>,
+    /// When the requests waiting began to wait: the first handed over
+    /// while none was.
+    pub(in crate::app) waiting_since: Mutex<Option<Instant>>,
+}
+
+impl Launcher {
+    /// Hand the worker `request`, counted until it is served. Returns false
+    /// when the worker has stopped.
+    pub(in crate::app) fn request(&self, request: LauncherRequest) -> bool {
+        if self.waiting.fetch_add(1, Ordering::SeqCst) == 0 {
+            *self.waiting_since.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+        }
+        let sent = self.worker.request(request);
+        if !sent {
+            self.waiting.fetch_sub(1, Ordering::SeqCst);
+        }
+        sent
+    }
 }
 
 /// Serve one request. A step of a run that has ended, or an earlier attempt
