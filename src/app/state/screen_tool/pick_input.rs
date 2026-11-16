@@ -119,6 +119,7 @@ impl AppState {
         if !self.history_writer().is_some_and(|writer| writer.pick(colour, size, at)) {
             eprintln!("hexway: the history writer stopped");
             self.screen_tool.history = None;
+            self.module_history.forget_colour_picks();
         }
     }
 
@@ -176,6 +177,9 @@ impl AppState {
     /// that opens the colour history.
     pub(super) fn say_kept_pick(&mut self, kept: KeptPick) {
         let refused = !take_outcomes(&self.screen_tool.history_refusals).is_empty();
+        if refused {
+            self.module_history.forget_colour_picks();
+        }
         self.say_colour_line(kept.lines(refused), Some(LineOffer::ColourHistory));
     }
 
@@ -187,6 +191,8 @@ impl AppState {
             return;
         }
         if !take_outcomes(&self.screen_tool.history_refusals).is_empty() {
+            self.module_history.forget_colour_picks();
+            self.refresh_modules_window(false);
             self.say_screen_tool_line(Phrase::new(HISTORY_NOT_SAVED));
         }
     }

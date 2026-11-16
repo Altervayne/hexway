@@ -16,11 +16,12 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::grid::HistoryView;
 use super::confirm::Confirm;
-use super::layout::{MODULES_HISTORY_SIZE, Placed, main_width, place_lines};
+use super::layout::{MODULES_HISTORY_SIZE, Placed, main_width};
 use super::model::{HistoryFilter, HistoryModel, HistorySort, Section, WindowItem};
 use super::state_picks::Picks;
 use super::toast::HistoryToast;
 use crate::calendar::CivilDate;
+use crate::config::{CopyFormat, HexColour};
 use crate::ui::RowThumb;
 use crate::ui::controls::{FieldLayout, TextEdit};
 use crate::ui::status::middle_trimmed;
@@ -40,6 +41,9 @@ pub struct HistoryWindowFeed {
     pub capture_key: Option<String>,
     pub cut: Option<usize>,
     pub read: bool,
+    /// The format a colour is copied in, the one setting the colour history
+    /// window and the Colours view share.
+    pub format: CopyFormat,
 }
 
 /// Why the list shows no row.
@@ -59,6 +63,7 @@ pub(in crate::ui) struct HistoryWindowState {
     capture_key: Option<String>,
     cut: Option<usize>,
     read: bool,
+    pub(super) format: CopyFormat,
     pub(in crate::ui) filter: HistoryFilter,
     pub(in crate::ui) sort: HistorySort,
     /// How Screenshots and Recordings are laid out, and the width of the
@@ -87,6 +92,9 @@ pub(in crate::ui) struct HistoryWindowState {
     pub(super) scroll: f32,
     /// The key of the row the keys act on.
     pub(super) cursor: Option<u64>,
+    /// The newest colour the history holds, which the Colours view shows
+    /// until another is chosen.
+    pub(super) newest: Option<HexColour>,
     pub(super) thumbs: Vec<(u64, RowThumb)>,
     /// The row that says how its copy went, since when, and whether it failed.
     pub(super) copied: Option<(u64, Instant, bool)>,
@@ -112,6 +120,7 @@ impl HistoryWindowState {
             capture_key: None,
             cut: None,
             read: false,
+            format: CopyFormat::Hex,
             filter: HistoryFilter::All,
             sort: HistorySort::Newest,
             view: HistoryView::default(),
@@ -129,6 +138,7 @@ impl HistoryWindowState {
             content: 0.0,
             scroll: 0.0,
             cursor: None,
+            newest: None,
             thumbs: Vec::new(),
             copied: None,
             generation: 0,
@@ -152,7 +162,8 @@ impl HistoryWindowState {
     /// Take a new feed. Whether anything the window shows changed.
     pub(in crate::ui) fn set_feed(&mut self, feed: HistoryWindowFeed) -> bool {
         let model = HistoryModel::new(feed.items, feed.today);
-        if model == self.model && feed.capture_key == self.capture_key && feed.cut == self.cut && feed.read == self.read {
+        let same = feed.capture_key == self.capture_key && feed.cut == self.cut && feed.read == self.read && feed.format == self.format;
+        if model == self.model && same {
             return false;
         }
         self.model = model;
@@ -160,15 +171,14 @@ impl HistoryWindowState {
         self.capture_key = feed.capture_key;
         self.cut = feed.cut;
         self.read = feed.read;
+        self.format = feed.format;
         self.rebuild();
         true
     }
 
     /// Lay the list out again from the model and the choices.
     fn rebuild(&mut self) {
-        self.shown = self.model.shown(self.filter, self.search.text(), self.sort);
-        self.sections = self.model.sections(&self.shown, self.sort);
-        (self.placed, self.content) = place_lines(&self.sections, self.columns());
+        self.lay_out();
         if self.cursor.is_some_and(|key| self.cursor_index_of(key).is_none()) {
             self.cursor = None;
         }

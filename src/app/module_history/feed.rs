@@ -3,24 +3,37 @@
 //! list orders by when each thing was made, never by when it was written,
 //! so an entry made while the clock was set back sorts by its own time; two
 //! made in the same second order by id. A colour listed without the time
-//! it was picked has no place in time and stays out.
+//! it was picked has no place in time: it follows the rest, in Hexpick's
+//! order, for the views that list every colour (`FeedItem::is_untimed`).
 
 // -- Std Imports --
 use std::cmp::Reverse;
+use std::sync::Arc;
 
 // -- Crate Imports --
 use crate::config::HexColour;
 use crate::config::module_history::{HistoryEntry, HistoryModule};
 
+/// The `picked` of a colour Hexpick lists without a time: it has no place in
+/// time, and follows every other item of the list.
+pub(in crate::app) const UNTIMED: i64 = 0;
+
 /// One thing in the history.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) enum FeedItem {
     Entry(HistoryEntry),
-    /// A colour Hexpick picked, at `picked` (seconds since 1970 UTC).
+    /// A colour Hexpick picked, at `picked` (seconds since 1970 UTC), or
+    /// listed without a time (`UNTIMED`).
     Colour { colour: HexColour, picked: i64 },
 }
 
 impl FeedItem {
+    /// Whether it is a colour listed without a time, which the timeline
+    /// (the bar's panel, the window's All) leaves out.
+    pub(in crate::app) fn is_untimed(&self) -> bool {
+        matches!(self, FeedItem::Colour { picked: UNTIMED, .. })
+    }
+
     /// When it was made, in seconds since 1970 UTC.
     pub(in crate::app) fn created(&self) -> i64 {
         match self {
@@ -57,13 +70,32 @@ pub(super) fn within_cap(module: HistoryModule, mut entries: Vec<HistoryEntry>) 
 }
 
 /// One list of `stores`' entries and the `colours` with a time, newest
-/// first.
+/// first, then the colours without one in the order Hexpick lists them.
 pub(super) fn merged(stores: &[&[HistoryEntry]], colours: &[(HexColour, Option<i64>)]) -> Vec<FeedItem> {
     let entries = stores.iter().flat_map(|entries| entries.iter().cloned().map(FeedItem::Entry));
     let timed = colours.iter().filter_map(|(colour, picked)| Some(FeedItem::Colour { colour: *colour, picked: (*picked)? }));
     let mut items: Vec<FeedItem> = entries.chain(timed).collect();
     items.sort_by_cached_key(|item| Reverse((item.created(), item.tiebreak())));
+    items.extend(colours.iter().filter(|(_, picked)| picked.is_none()).map(|(colour, _)| FeedItem::Colour { colour: *colour, picked: UNTIMED }));
     items
+}
+
+/// `feed` with the colours in `picks` (each colour and the instant it was
+/// picked at) that it does not hold at that time or later: each replaces the
+/// older place of its colour, so a colour picked a moment ago is listed
+/// before the history file says so.
+pub(super) fn with_picks(feed: Arc<[FeedItem]>, picks: &[(HexColour, i64)]) -> Arc<[FeedItem]> {
+    let holds = |colour: &HexColour, at: i64| feed.iter().any(|item| matches!(item, FeedItem::Colour { colour: held, picked } if held == colour && *picked >= at));
+    let needed: Vec<(HexColour, i64)> = picks.iter().copied().filter(|(colour, at)| !holds(colour, *at)).collect();
+    if needed.is_empty() {
+        return feed;
+    }
+    let replaced = |item: &FeedItem| needed.iter().any(|(colour, _)| matches!(item, FeedItem::Colour { colour: held, .. } if held == colour));
+    let (untimed, mut timed): (Vec<FeedItem>, Vec<FeedItem>) = feed.iter().filter(|item| !replaced(item)).cloned().partition(FeedItem::is_untimed);
+    timed.extend(needed.iter().map(|(colour, at)| FeedItem::Colour { colour: *colour, picked: *at }));
+    timed.sort_by_cached_key(|item| Reverse((item.created(), item.tiebreak())));
+    timed.extend(untimed);
+    Arc::from(timed)
 }
 
 // #########
@@ -72,7 +104,8 @@ pub(super) fn merged(stores: &[&[HistoryEntry]], colours: &[(HexColour, Option<i
 
 #[cfg(test)]
 mod tests {
-    use super::{FeedItem, merged, within_cap};
+    use super::{FeedItem, UNTIMED, merged, with_picks, within_cap};
+    use std::sync::Arc;
     use crate::app::module_history::entries::entry_of_measure;
     use crate::config::module_history::{EntryId, HistoryEntry, HistoryModule};
     use crate::config::{HexColour, RulerMode};
@@ -124,10 +157,39 @@ mod tests {
     }
 
     #[test]
-    fn a_colour_without_a_time_stays_out_of_the_list() {
-        let colours = [(colour("#111111"), None), (colour("#222222"), Some(NOON))];
+    fn a_colour_without_a_time_follows_the_list_in_hexpicks_order_and_is_known_for_it() {
+        let colours = [(colour("#111111"), None), (colour("#222222"), Some(NOON)), (colour("#333333"), None)];
         let items = merged(&[], &colours);
-        assert_eq!(items, [FeedItem::Colour { colour: colour("#222222"), picked: NOON }]);
+        assert_eq!(
+            items,
+            [
+                FeedItem::Colour { colour: colour("#222222"), picked: NOON },
+                FeedItem::Colour { colour: colour("#111111"), picked: UNTIMED },
+                FeedItem::Colour { colour: colour("#333333"), picked: UNTIMED },
+            ]
+        );
+        assert_eq!(items.iter().map(FeedItem::is_untimed).collect::<Vec<_>>(), [false, true, true]);
+    }
+
+    #[test]
+    fn a_pick_made_here_replaces_the_older_place_of_its_colour_until_the_list_holds_it() {
+        let listed = [(colour("#111111"), Some(NOON)), (colour("#222222"), Some(NOON - 60)), (colour("#333333"), None)];
+        let feed: Arc<[FeedItem]> = Arc::from(merged(&[], &listed));
+        let again = with_picks(Arc::clone(&feed), &[(colour("#222222"), NOON + 30), (colour("#444444"), NOON + 31)]);
+        let order: Vec<(String, i64)> = again
+            .iter()
+            .map(|item| match item {
+                FeedItem::Colour { colour, picked } => (colour.canonical_text(), *picked),
+                FeedItem::Entry(_) => unreachable!("colours only"),
+            })
+            .collect();
+        assert_eq!(
+            order,
+            [("#444444".to_owned(), NOON + 31), ("#222222".to_owned(), NOON + 30), ("#111111".to_owned(), NOON), ("#333333".to_owned(), UNTIMED)],
+            "newest first, a repeat moved up and never doubled, the untimed last"
+        );
+        let held = with_picks(Arc::clone(&feed), &[(colour("#111111"), NOON - 5)]);
+        assert!(Arc::ptr_eq(&held, &feed), "a list that holds the pick, or a later one, is left as it is");
     }
 
     #[test]

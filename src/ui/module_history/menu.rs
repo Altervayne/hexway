@@ -4,12 +4,13 @@
 //! entry with no file has no Open or Show in folder, and one whose file
 //! cannot be reached keeps them dimmed. Under a separator every entry offers
 //! Remove from history (a cross), and an entry whose file is there as it
-//! was captured offers Delete file (the bin), in the critical colour.
+//! was captured offers Delete file (the bin), in the critical colour. A
+//! starred colour offers its copy alone.
 //! The menu is a plate inside the window, 232 wide, at the pointer or at the
 //! row the key opened it on, kept inside the window.
 
 // -- Crate Imports --
-use super::model::WindowItem;
+use super::model::{HistoryKind, WindowItem};
 use crate::locale::TextKey;
 use crate::render::{Glyph, LogicalPoint, LogicalRect, LogicalSize};
 use crate::ui::copy::HISTORY_OPEN;
@@ -53,6 +54,10 @@ impl MenuEntry {
 /// the separator, when acts stand above it.
 pub(super) fn menu_entries(item: &WindowItem) -> (Vec<MenuEntry>, Option<usize>) {
     let mut entries: Vec<MenuEntry> = Acts::of(&item.row).items().into_iter().map(MenuEntry::Act).collect();
+    // A starred colour is no entry of the history to take out.
+    if item.kind == HistoryKind::Favourite {
+        return (entries, None);
+    }
     let separated = (!entries.is_empty()).then_some(entries.len());
     entries.push(MenuEntry::Remove);
     if item.deletable {
@@ -192,6 +197,20 @@ mod tests {
         assert!(acts(&text(3, TODAY)).is_empty());
         assert_eq!(acts(&measure(4, "142 x 68", TODAY)), [RowAct::Copy]);
         assert_eq!(acts(&colour(5, "#F28C28", (242, 140, 40), TODAY, true)), [RowAct::Copy], "Star is an icon, not a menu item");
+    }
+
+    #[test]
+    fn a_colours_menu_is_its_copy_and_remove_with_no_open_show_in_folder_or_delete_and_a_star_only_copies() {
+        let mut picked = colour(5, "#F28C28", (242, 140, 40), TODAY, true);
+        let (entries, separated) = menu_entries(&picked);
+        assert_eq!(entries.len(), 2, "Copy, then Remove");
+        assert!(matches!(entries[0], MenuEntry::Act(action) if action.act == RowAct::Copy));
+        assert_eq!((entries[1], separated), (MenuEntry::Remove, Some(1)));
+        assert!(!entries.contains(&MenuEntry::Delete) && !entries.iter().any(|entry| matches!(entry, MenuEntry::Act(action) if matches!(action.act, RowAct::Open | RowAct::ShowInFolder))));
+        picked.kind = crate::ui::HistoryKind::Favourite;
+        let (star, separated) = menu_entries(&picked);
+        assert!(!star.contains(&MenuEntry::Remove) && separated.is_none(), "a star is no entry of the history to remove");
+        assert_eq!(star.len(), 1);
     }
 
     #[test]

@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::thumbs::ThumbShown;
-use crate::app::module_history::FeedItem;
+use crate::app::module_history::{FeedItem, UNTIMED};
 use crate::calendar::WallTime;
 use crate::config::module_history::{EntryBody, FileReference, FileState, HistoryEntry, Payload, Recording, Screenshot};
 use crate::config::{CopyFormat, HexColour, RulerMode};
@@ -132,7 +132,8 @@ fn row(key: u64, well: Well, title: String, detail: RowDetail) -> HistoryRow {
 
 fn colour_row(key: u64, colour: HexColour, picked: i64, facts: &RowFacts<'_>) -> HistoryRow {
     let pixel = Pixel { red: colour.red, green: colour.green, blue: colour.blue };
-    let words = [facts.catalog.text(HISTORY_COLOUR).to_owned(), time_text(facts, picked)];
+    let when = if picked == UNTIMED { String::new() } else { time_text(facts, picked) };
+    let words = [facts.catalog.text(HISTORY_COLOUR).to_owned(), when];
     let mut made = row(key, Well::Colour(colour.red, colour.green, colour.blue), colour_text(facts.format, pixel), RowDetail::plain(joined(words)));
     let starred = facts.favourites.contains(&colour);
     made.actions = vec![RowAction { act: RowAct::Copy, enabled: true }, RowAction { act: RowAct::Star { on: starred }, enabled: true }];

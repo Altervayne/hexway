@@ -17,6 +17,7 @@ impl AppState {
         let side = &mut self.settings_app.hexpick;
         side.load_colours();
         side.colours.pick(colour, size, at);
+        self.module_history.note_colour_pick(colour, at, size);
         self.refresh_settings_window();
     }
 

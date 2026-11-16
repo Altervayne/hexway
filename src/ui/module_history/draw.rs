@@ -13,6 +13,8 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::draw_colours::{draw_colour_header, draw_colour_row};
+use super::draw_dock::draw_dock;
 use super::draw_empty::draw_empty;
 use super::draw_grid::{draw_cells, draw_check_badge};
 use super::draw_menu::draw_menu;
@@ -38,10 +40,10 @@ use crate::ui::status::{RowBoxes, RowLook, draw_history_row, short_date};
 
 /// A header's text starts this far in, and its words keep this far from the
 /// date and from the rule that follows.
-const HEADER_LEFT: f32 = 16.0;
-const HEADER_GAP: f32 = 10.0;
+pub(super) const HEADER_LEFT: f32 = 16.0;
+pub(super) const HEADER_GAP: f32 = 10.0;
 /// The bar at the left of a selected row.
-const SELECTED_BAR: f32 = 16.0;
+pub(super) const SELECTED_BAR: f32 = 16.0;
 
 /// Everything one frame of the body reads.
 pub(in crate::ui) struct Scene<'a> {
@@ -80,6 +82,11 @@ impl Scene<'_> {
         }
     }
 
+    /// The corner of a plate's focus ring.
+    pub(super) fn corner(&self) -> f32 {
+        if self.style == BarStyle::Premium { 6.0 } else { 0.0 }
+    }
+
     pub(super) fn finish(&self) -> GlyphFinish {
         crate::ui::status::glyph_finish(self.style)
     }
@@ -106,10 +113,11 @@ impl Scene<'_> {
 /// Draw the body of the window.
 pub(in crate::ui) fn draw_history_body(context: &mut RenderContext<'_>, scene: &Scene<'_>) -> Result<Drawn, RenderError> {
     let mut drawn = Drawn::default();
-    let frame = Frame::of(scene.size, scene.title, scene.state.cut().is_some());
+    let frame = scene.state.frame(scene.size, scene.title);
     draw_strip(context, scene, &frame, &mut drawn)?;
     draw_rail(context, scene, &frame, &mut drawn)?;
     draw_list(context, scene, &frame, &mut drawn)?;
+    draw_dock(context, scene, &frame, &mut drawn)?;
     draw_foot(context, scene, &frame)?;
     draw_sheet(context, scene, &frame, &mut drawn)?;
     draw_toast(context, scene, &frame, &mut drawn)?;
@@ -125,10 +133,13 @@ fn draw_list(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame, 
     }
     let scroll = state.scrolled(list.height());
     let pan = state.pan(frame.main);
+    let colours = state.colours_view();
     context.with_clip(list, |context| {
         for placed in state.lines(list.height()) {
             let top = list.top + placed.top - scroll;
             match placed.line {
+                Line::Header(place) if colours => draw_colour_header(context, scene, (list, top), place)?,
+                Line::Row(place) if colours => draw_colour_row(context, scene, (list, top), place, drawn)?,
                 Line::Header(place) => draw_header(context, scene, (frame.main, top), place)?,
                 Line::Row(place) => draw_row(context, scene, (frame.main, list), (top, place), drawn)?,
                 Line::Cells { section, first, count } => {

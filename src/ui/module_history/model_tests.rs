@@ -17,18 +17,32 @@ fn sample_model() -> HistoryModel {
 #[test]
 fn each_filter_lets_its_own_kind_through_and_the_rail_counts_them_all() {
     let model = sample_model();
-    assert_eq!(model.counts(), [19, 8, 3, 2, 4, 2, 2], "all, screenshots, recordings, text, colours, favourites, measures");
+    assert_eq!(model.counts(), [19, 8, 3, 2, 4, 0, 2], "all, screenshots, recordings, text, colours, favourites, measures");
     let kinds = |filter| {
         let shown = model.shown(filter, "", HistorySort::Newest);
         shown.iter().map(|place| model.item(*place).expect("an item").kind).collect::<Vec<_>>()
     };
     assert!(kinds(HistoryFilter::Screenshots).iter().all(|kind| *kind == HistoryKind::Screenshot));
     assert!(kinds(HistoryFilter::Colours).iter().all(|kind| *kind == HistoryKind::Colour));
-    assert_eq!(keys(&model, &model.shown(HistoryFilter::Favourites, "", HistorySort::Newest)), [4, 10], "starred colours only");
     assert_eq!(kinds(HistoryFilter::All).len(), 19);
     for (place, filter) in HistoryFilter::RAIL.iter().enumerate() {
         assert_eq!(filter.place(), place, "{filter:?}");
     }
+}
+
+#[test]
+fn a_star_is_listed_under_colours_and_favourites_counted_apart_and_never_in_all() {
+    let mut items = sample();
+    for (key, value, rgb) in [(104, "#F28C28", (242, 140, 40)), (110, "#3CC4D8", (60, 196, 216))] {
+        let mut star = colour(key, value, rgb, TODAY, true);
+        star.kind = HistoryKind::Favourite;
+        items.push(star);
+    }
+    let model = HistoryModel::new(items, TODAY);
+    assert_eq!(model.counts(), [19, 8, 3, 2, 4, 2, 2], "Colours counts the colours picked, Favourites the stars, All neither star");
+    assert_eq!(keys(&model, &model.shown(HistoryFilter::Favourites, "", HistorySort::Newest)), [104, 110], "stars only");
+    assert_eq!(model.shown(HistoryFilter::Colours, "", HistorySort::Newest).len(), 6, "the colours view lists both groups");
+    assert_eq!(model.shown(HistoryFilter::All, "", HistorySort::Newest).len(), 19);
 }
 
 #[test]
@@ -132,8 +146,10 @@ fn a_list_by_time_has_a_section_per_group_with_the_dates_of_today_and_yesterday(
 }
 
 #[test]
-fn a_search_that_finds_a_colour_by_its_value_keeps_its_favourite_mark_in_the_filter() {
-    let model = HistoryModel::new(vec![colour(1, "#AABBCC", (170, 187, 204), TODAY, true)], TODAY);
+fn a_search_that_finds_a_star_by_its_value_keeps_it_in_the_favourites_filter() {
+    let mut star = colour(1, "#AABBCC", (170, 187, 204), TODAY, true);
+    star.kind = HistoryKind::Favourite;
+    let model = HistoryModel::new(vec![star], TODAY);
     assert_eq!(model.shown(HistoryFilter::Favourites, "aabb", HistorySort::Newest), [0]);
     assert!(model.shown(HistoryFilter::Measures, "aabb", HistorySort::Newest).is_empty());
 }

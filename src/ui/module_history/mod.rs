@@ -9,19 +9,28 @@
 //! the view toggle (`draw_strip`, or `draw_selection_strip` over a selection),
 //! the list of day groups and rows (`draw`) or cells (`draw_grid`), the words
 //! of an empty one (`draw_empty`), the detail sheet (`draw_sheet`) and the
-//! context menu (`draw_menu`). What removes and deletes asks first through an
+//! context menu (`draw_menu`). The Colours filter swaps the day groups for
+//! the favourites and the colours picked, rows of 32 (`colours`,
+//! `state_colours`, `draw_colours`), with the column docked at the main
+//! area's right (`dock`, `draw_dock`) and the copy format in the strip
+//! (`draw_format`). What removes and deletes asks first through an
 //! inline confirm (`confirm`), and the window's foot says what was removed,
 //! with its Undo, and what was kept (`toast`, `draw_toast`). A row is the bar
 //! panel's row, drawn by the same code. The window's frame, input and title
 //! bar are the settings view's (`ui/settings/module_history_mode`).
 
 // Submodules.
+mod colours;
 mod confirm;
 #[cfg(test)]
 mod copy_budget_tests;
+mod dock;
 mod draw;
+mod draw_colours;
 mod draw_confirm;
+mod draw_dock;
 mod draw_empty;
+mod draw_format;
 mod draw_grid;
 mod draw_menu;
 mod draw_rail;
@@ -30,6 +39,7 @@ mod draw_sheet;
 mod draw_strip;
 mod draw_toast;
 mod grid;
+mod kind;
 mod layout;
 mod memory;
 mod menu;
@@ -39,6 +49,7 @@ mod model_tests;
 mod selection;
 mod sheet;
 mod state;
+mod state_colours;
 mod state_grid;
 mod state_menu;
 mod state_picks;
@@ -51,6 +62,7 @@ mod toast;
 use crate::ui::status::RowAct;
 
 pub use grid::{HistoryView, ThumbBox, thumb_pixels};
+pub(in crate::ui) use draw_dock::{format_at, format_key};
 pub use layout::{MODULES_HISTORY_MINIMUM_SIZE, MODULES_HISTORY_SIZE};
 pub use memory::HistoryMemory;
 pub use model::{Fact, FactLabel, HistoryFilter, HistoryKind, Strip, WindowItem};
@@ -61,7 +73,6 @@ pub use toast::{HistoryNotice, HistoryToast};
 pub(in crate::ui) use confirm::Asked;
 pub(in crate::ui) use draw::{Drawn, Scene, draw_history_body};
 pub(in crate::ui) use draw_selection_strip::BARE_REMOVE_WIDTH;
-pub(in crate::ui) use layout::Frame;
 pub(in crate::ui) use menu::MenuEntry;
 pub(in crate::ui) use state::{Empty, HistoryWindowState};
 
@@ -87,6 +98,9 @@ pub enum HistoryAction {
     Delete(Vec<u64>),
     /// Put back what the last removal took.
     Undo,
+    /// Copy `text`, a colour in one of its formats; the control under `key`
+    /// says how it went.
+    CopyAs { key: u64, text: String },
 }
 
 /// A control of the history window.
@@ -145,4 +159,13 @@ pub(in crate::ui) enum WindowTarget {
     /// The toast at the window's foot, and its Undo.
     Toast,
     Undo,
+    /// The strip's copy formats: the control as one stop of the keyboard,
+    /// and one of its segments.
+    FormatSeg,
+    FormatChoice(usize),
+    /// The Colours view's column: Pick, a format's row (a click copies it),
+    /// and Swap.
+    ColourPick,
+    ColourFormat(usize),
+    ColourSwap,
 }

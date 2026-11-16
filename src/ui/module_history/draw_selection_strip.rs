@@ -115,7 +115,7 @@ fn draw_bulk_confirm(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: 
     let (count, _) = frame.selection_parts(0.0);
     let go = scene.catalog.text(HISTORY_RECYCLE_GO);
     let question = scene.catalog.count(HISTORY_RECYCLE_MANY, files, []);
-    let right = frame.main.right - 12.0;
+    let right = frame.strip.right - 12.0;
     let small = confirm_buttons_width(context, scene, go, false) > (right - count.left) / 2.0;
     let left = right - confirm_buttons_width(context, scene, go, small);
     let words = LogicalRect { right: left - GAP, ..count };

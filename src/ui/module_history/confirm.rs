@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::HistoryAction;
-use super::model::HistoryFilter;
+use super::model::{HistoryFilter, HistoryKind};
 use super::state::HistoryWindowState;
 use crate::ui::start::Arming;
 
@@ -53,7 +53,7 @@ impl HistoryWindowState {
     /// The keys of every entry the filter lists, whatever is searched, and
     /// how many of them are clipboard-only images the history keeps.
     pub(in crate::ui) fn clear_subject(&self) -> (Vec<u64>, usize) {
-        let items: Vec<_> = self.model.items().filter(|item| self.filter.admits(item)).collect();
+        let items: Vec<_> = self.model.items().filter(|item| self.filter.admits(item) && item.kind != HistoryKind::Favourite).collect();
         let images = items.iter().filter(|item| item.kept_image).count();
         (items.iter().map(|item| item.row.key).collect(), images)
     }
@@ -70,14 +70,20 @@ impl HistoryWindowState {
         self.shown_keys().into_iter().filter(|key| self.is_selected(*key)).collect()
     }
 
+    /// What a removal takes of `keys`: every entry but a starred colour,
+    /// which is no entry of the history.
+    pub(in crate::ui) fn removable(&self, keys: Vec<u64>) -> Vec<u64> {
+        keys.into_iter().filter(|key| self.row(*key).is_some_and(|item| item.kind != HistoryKind::Favourite)).collect()
+    }
+
     /// What the Delete key takes: the selection, else the entry under the
     /// cursor.
     pub(in crate::ui) fn removal_keys(&self) -> Vec<u64> {
         let selected = self.selected_keys();
         if !selected.is_empty() {
-            return selected;
+            return self.removable(selected);
         }
-        self.cursor_row().map(|item| vec![item.row.key]).unwrap_or_default()
+        self.removable(self.cursor_row().map(|item| vec![item.row.key]).unwrap_or_default())
     }
 
     /// Whether the rail offers Clear history: under every filter but

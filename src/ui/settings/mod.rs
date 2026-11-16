@@ -63,6 +63,9 @@ mod layout_parts;
 mod lines_draw;
 mod look_rows;
 mod model;
+mod module_history_colours;
+#[cfg(test)]
+mod module_history_colours_tests;
 mod module_history_focus;
 mod module_history_input;
 mod module_history_mode;

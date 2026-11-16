@@ -9,6 +9,7 @@
 // -- Crate Imports --
 use super::WindowTarget;
 use super::draw::{Drawn, Scene};
+use super::draw_format::{FORMAT_HEIGHT, FORMAT_WIDTH, draw_format};
 use super::draw_selection_strip::draw_selection_strip;
 use super::grid::HistoryView;
 use super::layout::{Frame, rect};
@@ -47,6 +48,8 @@ const CHEVRON: f32 = 12.0;
 const SEGMENT: f32 = 32.0;
 const TOGGLE_INSET: f32 = 2.0;
 const TOGGLE_GLYPH: f32 = 16.0;
+/// The room between the copy format and the sort's link.
+const FORMAT_GAP: f32 = 8.0;
 
 /// The name of `sort`.
 fn sort_name(sort: HistorySort) -> TextKey {
@@ -67,8 +70,15 @@ pub(super) fn draw_strip(context: &mut RenderContext<'_>, scene: &Scene<'_>, fra
     let words = scene.catalog.text(sort_name(scene.state.sort));
     let words_width = context.measure_text(words, TextStyle::Caption).width.ceil();
     let link_width = LINK_PADDING * 2.0 + words_width + LINK_GAP + CHEVRON;
-    let (field, link, toggle) = frame.strip_parts(link_width, scene.state.shows_toggle());
+    // The Colours view's copy format sits left of the sort's link.
+    let beside = if scene.state.colours_view() { FORMAT_WIDTH + FORMAT_GAP } else { 0.0 };
+    let (field, room, toggle) = frame.strip_parts(link_width + beside, scene.state.shows_toggle());
+    let link = LogicalRect { left: room.right - link_width, ..room };
     draw_search(context, scene, field, drawn)?;
+    if beside > 0.0 {
+        let top = room.top + (room.height() - FORMAT_HEIGHT) / 2.0;
+        draw_format(context, scene, rect(room.left, top, room.left + FORMAT_WIDTH, top + FORMAT_HEIGHT), drawn)?;
+    }
     draw_sort(context, scene, link, (words, words_width), drawn)?;
     match toggle {
         Some(track) => draw_toggle(context, scene, track, drawn),

@@ -27,7 +27,7 @@ use crate::ui::converter::{ConverterTip, ConverterTipOwner};
 use crate::ui::copy::{HISTORY_REMOVE, HISTORY_VIEW_GRID, HISTORY_VIEW_LIST, MODULES_HISTORY_TITLE};
 use crate::ui::glyphs::history_glyphs::HISTORY;
 use crate::ui::module_history::{
-    BARE_REMOVE_WIDTH, Drawn, Frame, HistoryAction, HistoryFilter, HistoryView, HistoryWindowFeed, HistoryWindowState,
+    BARE_REMOVE_WIDTH, Drawn, HistoryAction, HistoryFilter, HistoryView, HistoryWindowFeed, HistoryWindowState,
     MODULES_HISTORY_SIZE, Scene, WindowTarget, draw_history_body,
 };
 use crate::ui::settings::model::SettingsModel;
@@ -134,8 +134,7 @@ impl SettingsView {
 
     /// The list's height, which the keys and the wheel page by.
     pub(super) fn modules_viewport(&self) -> f32 {
-        let cut = self.modules.as_ref().is_some_and(|state| state.cut().is_some());
-        Frame::of(self.size, TITLE_HEIGHT, cut).list.height()
+        self.modules.as_ref().map_or(0.0, |state| state.frame(self.size, TITLE_HEIGHT).list.height())
     }
 
     /// The control with the focus, when it is one of the window's.
@@ -193,7 +192,8 @@ impl SettingsView {
     }
 
     fn modules_activate_now(&mut self, target: WindowTarget, began: Instant) -> SettingsOutcome {
-        if let Some(outcome) = self.modules_removal_activate(target, began, false).or_else(|| self.modules_pick_activate(target, began)) {
+        let own = self.modules_removal_activate(target, began, false).or_else(|| self.modules_pick_activate(target, began));
+        if let Some(outcome) = own.or_else(|| self.modules_colour_activate(target)) {
             return outcome;
         }
         let Some(state) = self.modules.as_mut() else {
@@ -219,8 +219,11 @@ impl SettingsView {
             WindowTarget::Action(key, _) if state.row(key).is_none() => {
                 return SettingsOutcome::unchanged();
             }
+            // A star, in the Colours view, leaves the colour shown as it is.
             WindowTarget::Action(key, act) => {
-                state.set_cursor(Some(key));
+                if !(state.colours_view() && matches!(act, RowAct::Star { .. })) {
+                    state.set_cursor(Some(key));
+                }
                 return self.modules_do(key, act);
             }
             // The rest is the picks' (`module_history_picks`) or answers nothing.

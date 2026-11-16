@@ -15,7 +15,7 @@ use super::geometry::TITLE_HEIGHT;
 use super::outcome::SettingsOutcome;
 use super::target::Target;
 use crate::render::LogicalPoint;
-use crate::ui::module_history::{Frame, HistoryView, ThumbBox, WindowTarget};
+use crate::ui::module_history::{HistoryView, ThumbBox, WindowTarget};
 use crate::ui::start::{StartKey, StartModifiers};
 use crate::ui::status::RowThumb;
 
@@ -177,11 +177,11 @@ impl SettingsView {
             return SettingsOutcome::unchanged();
         }
         let viewport = self.modules_viewport();
-        let cut = self.modules.as_ref().is_some_and(|state| state.cut().is_some());
-        let frame = Frame::of(self.size, TITLE_HEIGHT, cut);
+        let size = self.size;
         let Some(state) = self.modules.as_mut() else {
             return SettingsOutcome::unchanged();
         };
+        let frame = state.frame(size, TITLE_HEIGHT);
         // An entry scrolled out of view is brought in first, so the menu opens at it.
         let Some(key) = state.cursor() else {
             return SettingsOutcome::unchanged();

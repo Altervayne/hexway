@@ -43,7 +43,7 @@ impl SettingsView {
         let state = self.modules.as_ref()?;
         let (removed, missing) = match target {
             WindowTarget::SheetRemove => (state.sheet_key().into_iter().collect(), false),
-            WindowTarget::StripRemove => (state.selected_keys(), false),
+            WindowTarget::StripRemove => (state.removable(state.selected_keys()), false),
             WindowTarget::RemoveMissing => (state.missing_keys(), true),
             _ => (Vec::new(), false),
         };

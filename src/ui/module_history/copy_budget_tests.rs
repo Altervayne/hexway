@@ -4,16 +4,23 @@
 //! cut list. English keeps a third more room for a translation still to come.
 
 // -- Crate Imports --
+use super::dock::dock_parts;
+use super::draw_colours::{INSET, STAR_CELL, TAG, VALUE_LEFT};
+use super::draw_format::FORMAT_WIDTH;
 use super::draw_rail::{CONFIRM_PADDING, COUNT_GAP, COUNT_RIGHT, NAME_LEFT, QUESTION_LINE, clear_question};
 use super::draw_selection_strip::{GAP as STRIP_GAP, LINK_PADDING as STRIP_LINK_PADDING, strip_buttons};
 use super::draw_toast::notice_words;
-use super::layout::{Frame, MODULES_HISTORY_MINIMUM_SIZE};
+use super::layout::{Frame, MODULES_HISTORY_MINIMUM_SIZE, MODULES_HISTORY_SIZE};
 use super::menu::MENU_WIDTH;
 use super::sheet::LABEL_WIDTH;
 use super::toast::HistoryNotice;
 use crate::locale::{Catalog, offered_languages};
 use crate::render::{RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
+use crate::ui::settings_copy::{
+    HISTORY_BODY_TEXT, HISTORY_FAVOURITES, HISTORY_HISTORY, HISTORY_LARGE_TEXT, HISTORY_PICK, HISTORY_RATIO, HISTORY_READABLE,
+    HISTORY_STRICTER,
+};
 use crate::ui::copy::{
     HISTORY_CLEAR_GO, HISTORY_CLEAR_HISTORY, HISTORY_CLIPBOARD_ONLY, HISTORY_CONFIRM_CANCEL, HISTORY_DELETE_FILE,
     HISTORY_DELETE_FILES, HISTORY_FACT_CHARACTERS, HISTORY_FACT_DATE, HISTORY_FACT_LENGTH, HISTORY_FACT_LINES,
@@ -156,5 +163,64 @@ fn the_words_that_remove_delete_and_clear_fit_their_slots_in_the_smallest_window
             let words = notice_words(catalog, notice);
             assert!(24.0 + caption(&words) <= room, "{tag}: {words:?}");
         }
+    }
+}
+
+#[test]
+fn the_colours_views_words_fit_the_strip_the_list_and_the_column_in_the_smallest_window_in_every_language() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let frame = Frame::of(MODULES_HISTORY_MINIMUM_SIZE, 40.0, false).docked(true);
+    let parts = dock_parts(frame.dock.expect("docked"));
+    let list = frame.list.width();
+    for tag in offered_languages() {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        let growth = if tag == "en" { TRANSLATION_ROOM } else { 1.0 };
+        let measure = |text: &str, style| context.measure_text(text, style).width * growth;
+        // The strip: the sort's link and the copy format beside the search box at its least.
+        let widest = [HISTORY_SORT_NEWEST, HISTORY_SORT_OLDEST, HISTORY_SORT_NAME, HISTORY_SORT_SIZE]
+            .into_iter()
+            .map(|key| measure(catalog.text(key), TextStyle::Caption))
+            .fold(0.0, f32::max);
+        let wanted = 12.0 + widest + 4.0 + 12.0 + FORMAT_WIDTH + 8.0;
+        let (field, room, _) = frame.strip_parts(wanted, false);
+        assert!(field.right + 8.0 <= room.left, "{tag}: the sort link and the formats need {wanted} and meet a search box of {}", field.width());
+        // At the default size the strip sits over the list alone, and keeps its controls whole there.
+        let default = Frame::of(MODULES_HISTORY_SIZE, 40.0, false).docked(true);
+        assert!(default.dock.is_some_and(|dock| dock.top == default.main.top), "{tag}: the column runs the full height at 880");
+        assert!(12.0 + widest + 4.0 + 12.0 <= 100.0, "{tag}: the sort link needs {} of the 100 the layout counts on", 12.0 + widest + 4.0 + 12.0);
+        let (field, room, _) = default.strip_parts(wanted, false);
+        assert!(field.right + 8.0 <= room.left && field.width() >= 128.0, "{tag}: a search box of {} beside the formats and the link", field.width());
+        assert!(room.right <= default.strip.right - 12.0 + 0.01 && room.left >= default.main.left, "{tag}: the strip is not cut");
+        // The list's group names after the rule's room, and the longest colour in its row.
+        for key in [HISTORY_FAVOURITES, HISTORY_HISTORY] {
+            assert!(measure(catalog.text(key), TextStyle::Label) + 32.0 <= list, "{tag}: {:?}", catalog.text(key));
+        }
+        // A colour is code, the same in every language: measured as it is.
+        let code = |text: &str| context.measure_text(text, TextStyle::Body).width;
+        let room = list - 2.0 * INSET - VALUE_LEFT - STAR_CELL - 2.0;
+        assert!(code("rgb(255, 255, 255)") <= room, "{tag}: the widest colour needs {} of a row's {room}", code("rgb(255, 255, 255)"));
+        assert!(code("rgb(242, 140, 40)") + TAG.0 + 2.0 <= room, "{tag}: a colour and its B in {room}");
+        // The column: Pick beside its glyph, a format's value, and the three levels on at most two lines.
+        assert!(measure(catalog.text(HISTORY_PICK), TextStyle::CaptionStrong) + 22.0 + 16.0 <= parts.pick.width(), "{tag}: Pick");
+        let card = parts.card.width();
+        for text in ["rgb(255, 255, 255)", "hsl(359, 100%, 50%)"] {
+            assert!(code(text) <= card - 48.0 - 52.0, "{tag}: {text} needs {} in a format row of {card}", code(text));
+        }
+        let width = |text: &str| context.measure_text(text, TextStyle::Caption).width;
+        let (side, end) = parts.inner;
+        let ratio = context.measure_text(&catalog.fill(HISTORY_RATIO, ["21.0"]), TextStyle::BarValue).width;
+        let (mut left, mut lines) = (side + ratio + 12.0, 1);
+        for key in [HISTORY_BODY_TEXT, HISTORY_LARGE_TEXT, HISTORY_STRICTER] {
+            let whole = 16.0 + width(catalog.text(key));
+            assert!(whole <= end - side, "{tag}: {:?} across the column", catalog.text(key));
+            if left + whole > end && left > side {
+                (left, lines) = (side, lines + 1);
+            }
+            left += whole + 12.0;
+        }
+        assert!(lines <= 2, "{tag}: the ratio and the levels take {lines} lines");
+        let sample = measure(catalog.text(HISTORY_READABLE), TextStyle::Body);
+        assert!(54.0 + sample + 48.0 <= parts.specimen.width(), "{tag}: {:?} in the specimen of {}", catalog.text(HISTORY_READABLE), parts.specimen.width());
     }
 }

@@ -116,7 +116,7 @@ impl SettingsView {
 
     /// The change choosing option `index` of `row` makes; `None` when it is
     /// the option chosen already.
-    fn choice_change(&self, row: RowId, index: usize) -> Option<(Phrase, crate::config::StoreOperation)> {
+    pub(super) fn choice_change(&self, row: RowId, index: usize) -> Option<(Phrase, crate::config::StoreOperation)> {
         if chosen(&self.model, row) == Some(index) {
             return None;
         }

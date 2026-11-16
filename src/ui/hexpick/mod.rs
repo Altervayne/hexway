@@ -14,7 +14,8 @@ mod pick_overlay;
 
 pub use colour_list::list_height;
 pub use colour_text::colour_text;
-pub use formats::FORMATS;
+pub use contrast::{marks_between, partner_of};
+pub use formats::{FORMAT_ROW, FORMATS};
 #[cfg(test)]
 pub use history_window::Group;
 pub use history_window::{

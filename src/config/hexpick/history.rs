@@ -327,6 +327,21 @@ mod tests {
     }
 
     #[test]
+    fn a_removal_with_no_pick_time_takes_an_untimed_colour_and_never_one_that_has_a_stored_time() {
+        let scratch = ScratchDirectory::new("hexpick_history_untimed_removal");
+        let path = scratch.write("history.ini", b"[history]\r\ncolours = #111111, #222222\r\n\r\n[picked]\r\n222222 = 2026-11-09T14:52:03Z\r\n");
+        let loaded = load_history(Some(&path), 50);
+        assert_eq!((loaded.picked_at(colour("#111111")), loaded.picked_at(colour("#222222")).is_some()), (None, true));
+        let untimed = HistoryChange::Removed { colour: colour("#111111"), picked: 0 };
+        assert_eq!(texts(&loaded.clone().changed(&untimed, 50)), ["#222222"], "the untimed colour goes");
+        let timed = HistoryChange::Removed { colour: colour("#222222"), picked: 0 };
+        assert_eq!(texts(&loaded.clone().changed(&timed, 50)), ["#111111", "#222222"], "a colour with a stored time stays");
+        let saved = save_history(&path, &untimed, 50).expect("saved");
+        assert_eq!(texts(&saved), ["#222222"]);
+        assert_eq!(texts(&save_history(&path, &timed, 50).expect("saved")), ["#222222"], "on disk too");
+    }
+
+    #[test]
     fn an_older_build_neither_reads_nor_loses_the_section() {
         let scratch = ScratchDirectory::new("hexpick_history_downgrade");
         let path = scratch.path.join("history.ini");

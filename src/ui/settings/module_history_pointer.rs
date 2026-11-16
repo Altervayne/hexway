@@ -131,6 +131,7 @@ impl SettingsView {
                 | WindowTarget::MenuAway,
             ) => Some(Target::ModulesHistory(WindowTarget::List)),
             Some(WindowTarget::ViewChoice(_)) => Some(Target::ModulesHistory(WindowTarget::Toggle)),
+            Some(WindowTarget::FormatChoice(_)) => Some(Target::ModulesHistory(WindowTarget::FormatSeg)),
             Some(WindowTarget::SearchClear) => Some(Target::ModulesHistory(WindowTarget::Search)),
             _ => self.focus,
         };

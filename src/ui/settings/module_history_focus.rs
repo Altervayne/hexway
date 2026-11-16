@@ -1,7 +1,9 @@
 //! Where the keyboard's focus goes in the history window. Tab walks the
 //! rail, its links (Remove missing while a file is missing, Clear history or
-//! its confirm), the search, the sort, the view toggle where there is one and
-//! the list (or the button of an empty list); over a selection of several the
+//! its confirm), the search, the copy format of the Colours view, the sort,
+//! the view toggle where there is one and the list (or the button of an
+//! empty list), then the Colours view's column (Pick, its formats, Swap
+//! while one colour is set against another); over a selection of several the
 //! strip is the selection's (Remove, Delete files or its confirm, the link
 //! that selects none). The sheet's confirm and the toast's Undo come last
 //! while they show. Taking the list puts the cursor on its first row; taking
@@ -17,7 +19,7 @@ use crate::ui::module_history::{Asked, Empty, HistoryWindowState, WindowTarget};
 /// The confirm's two buttons, as stops.
 const CONFIRM_STOPS: [WindowTarget; 2] = [WindowTarget::ConfirmGo, WindowTarget::ConfirmCancel];
 /// The stops that come and go with what the window holds.
-const COME_AND_GO: [WindowTarget; 8] = [
+const COME_AND_GO: [WindowTarget; 14] = [
     WindowTarget::RemoveMissing,
     WindowTarget::ClearHistory,
     WindowTarget::StripRemove,
@@ -26,6 +28,12 @@ const COME_AND_GO: [WindowTarget; 8] = [
     WindowTarget::ConfirmGo,
     WindowTarget::ConfirmCancel,
     WindowTarget::Undo,
+    WindowTarget::FormatSeg,
+    WindowTarget::ColourPick,
+    WindowTarget::ColourFormat(0),
+    WindowTarget::ColourFormat(1),
+    WindowTarget::ColourFormat(2),
+    WindowTarget::ColourSwap,
 ];
 
 /// Which of the confirms is open, as the stops see it.
@@ -87,6 +95,7 @@ impl SettingsView {
             stops.push(WindowTarget::List);
         } else {
             stops.push(WindowTarget::Search);
+            stops.extend(state.colours_view().then_some(WindowTarget::FormatSeg));
             // The sort and the toggle lie under an open sheet.
             if state.sheet_key().is_none() {
                 stops.extend([WindowTarget::Sort].into_iter().chain(state.shows_toggle().then_some(WindowTarget::Toggle)));
@@ -101,6 +110,7 @@ impl SettingsView {
                 stops.extend(CONFIRM_STOPS);
             }
         }
+        stops.extend(self.modules_dock_stops());
         stops.extend(state.toast().removed.map(|_| WindowTarget::Undo));
         stops
     }

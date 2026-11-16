@@ -157,7 +157,7 @@ fn the_pointer_resting_on_an_action_icon_calls_for_its_tip_and_nothing_else_does
 fn a_list_that_loses_the_row_under_a_press_cancels_it_and_a_stale_click_acts_on_nothing() {
     let device = RenderDevice::new().expect("a render device");
     let mut view = window("en", BarStyle::Premium);
-    view.modules.as_mut().expect("a window").select_filter(HistoryFilter::Favourites);
+    view.modules.as_mut().expect("a window").select_filter(HistoryFilter::Colours);
     draw(&device, &mut view);
     let row = centre(hit_of(&view, WindowTarget::Row(4)));
     view.on_pointer(StartPointerEvent::Moved { position: row }, Instant::now());

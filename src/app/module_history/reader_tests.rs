@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
 use super::entries::{CaptureNote, CaptureWrite, entry_of_measure, entry_of_recovered, entry_of_text};
-use super::feed::FeedItem;
+use super::feed::{FeedItem, UNTIMED};
 use super::file_probe::probe_file;
 use super::reader::{HistoryReader, ReadRequest, ReadSources, ReaderHands};
 use super::writer::{StoreFolders, Writer, WriterCommand, WriterHands};
@@ -179,7 +179,7 @@ fn a_share_is_never_touched_and_a_drive_not_connected_says_so() {
 }
 
 #[test]
-fn colours_without_a_time_stay_out_and_the_kept_images_are_counted() {
+fn colours_without_a_time_follow_the_list_untimed_and_the_kept_images_are_counted() {
     let scratch = ScratchDirectory::new("module_history_reader_colours");
     let folders = folders(&scratch);
     let picks = "[history]\ncolours = #111111, #222222\n\n[picked]\n222222 = 2026-11-13T08:59:00Z\n";
@@ -192,7 +192,9 @@ fn colours_without_a_time_stay_out_and_the_kept_images_are_counted() {
     let answer = reader(&scratch, recording_probe).serve(&request(&[]));
     let feed = answer.feed.expect("listed");
     let colour = HexColour::parse("#222222").expect("a colour");
-    assert_eq!(feed.len(), 2);
+    assert_eq!(feed.len(), 3);
     assert_eq!(feed[1], FeedItem::Colour { colour, picked: NOW as i64 - 60 }, "the timed colour, under the newer still");
+    let untimed = HexColour::parse("#111111").expect("a colour");
+    assert_eq!(feed[2], FeedItem::Colour { colour: untimed, picked: UNTIMED }, "the colour with no time, last, still listed");
     assert_eq!(answer.payload_bytes, png.len() as u64);
 }

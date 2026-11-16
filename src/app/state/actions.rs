@@ -95,7 +95,7 @@ impl AppState {
             QuickAction::SnipVideo => self.toggle_snap_as(SnapKind::Video, SnapMode::Region),
             QuickAction::Measure => self.toggle_measure(),
             QuickAction::PickColour => self.toggle_pick(),
-            QuickAction::ColourHistory => self.open_colour_history(),
+            QuickAction::ColourHistory => self.show_colour_history(),
             QuickAction::Converter => self.open_converter(None),
             QuickAction::Restart | QuickAction::ShutDown => {
                 if let Some(run) = dispatched_power(quick) {

@@ -16,6 +16,7 @@ use super::super::AppState;
 use super::super::timers::{COPIED_FLASH_STEP, COPIED_FLASH_TIMER};
 use super::actions::deletable_file;
 use super::panel_rows::{RowFacts, history_row, picture_entry, row_key};
+use super::window_colours::favourite_item;
 use super::window_facts::{sheet_facts, strip_of, time_of};
 use crate::app::module_history::FeedItem;
 use crate::calendar::{CivilDate, WallTime, ZoneProvider, wall_of_instant};
@@ -158,7 +159,7 @@ impl AppState {
         let known = &self.module_history.known;
         let feed = known.feed().cloned();
         let listed: &[FeedItem] = feed.as_deref().unwrap_or_default();
-        let items: Vec<WindowItem> = listed
+        let mut items: Vec<WindowItem> = listed
             .iter()
             .map(|item| {
                 let state = picture_entry(item).and_then(|entry| known.state_of(&entry.id));
@@ -167,6 +168,7 @@ impl AppState {
                 made
             })
             .collect();
+        items.extend(favourites.iter().map(|colour| favourite_item(*colour, &facts)));
         let snapped = listed.iter().filter(|item| matches!(item, FeedItem::Entry(entry) if entry.kind().module() == HistoryModule::Hexsnap)).count();
         let cap = HistoryModule::Hexsnap.count_cap();
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0));
@@ -176,6 +178,7 @@ impl AppState {
             capture_key: self.capture_key_text(),
             cut: (snapped >= cap).then_some(cap),
             read: feed.is_some(),
+            format,
         }
     }
 
@@ -211,7 +214,10 @@ fn window_item(item: &FeedItem, state: Option<&FileState>, facts: &RowFacts<'_>)
     let words = |file: Option<&FileReference>| file.map(|file| file.path.to_string_lossy().into_owned());
     let (strip, at, sheet) = (strip_of(item, state), time_of(item.created(), facts), sheet_facts(item, &row, state, facts));
     let (kind, favourite, bytes, mut search) = match item {
-        FeedItem::Colour { colour, .. } => (HistoryKind::Colour, facts.favourites.contains(colour), None, vec![colour.canonical_text()]),
+        FeedItem::Colour { colour, .. } => {
+            let kind = if item.is_untimed() { HistoryKind::Untimed } else { HistoryKind::Colour };
+            (kind, facts.favourites.contains(colour), None, vec![colour.canonical_text()])
+        }
         FeedItem::Entry(entry) => match &entry.body {
             EntryBody::Screenshot(shot) => {
                 let bytes = shot.file.as_ref().map(|file| file.size).or_else(|| entry.kept_payload_bytes());

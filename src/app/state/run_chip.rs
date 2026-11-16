@@ -208,7 +208,7 @@ impl AppState {
             Some(RunChipAction::ColourHistory) => {
                 self.runs.runner.close();
                 self.after_runner_input(Vec::new());
-                self.open_colour_history();
+                self.show_colour_history();
             }
             Some(action) => self.answer_run(action),
             None if redraw => self.redraw_run_chip(),

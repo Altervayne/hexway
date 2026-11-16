@@ -12,9 +12,13 @@
 use std::sync::Arc;
 
 // -- Crate Imports --
-use super::feed::FeedItem;
+use super::feed::{FeedItem, with_picks};
 use super::reader::ReadAnswer;
+use crate::config::HexColour;
 use crate::config::module_history::{EntryBody, EntryId, FileState, HistoryEntry};
+
+/// How many picks made here wait for the list to hold them.
+const PICKS_KEPT: usize = 16;
 
 /// What the answers so far said.
 #[derive(Debug, Default)]
@@ -22,10 +26,15 @@ pub(in crate::app) struct KnownHistory {
     /// The whole list as last read, and the same without what is hidden.
     read: Option<Arc<[FeedItem]>>,
     feed: Option<Arc<[FeedItem]>>,
+    /// The list as the reader last gave it, before any pick made here.
+    answered: Option<Arc<[FeedItem]>>,
     /// Removed and held for Undo.
     held: Vec<FeedItem>,
     /// Removed and handed to be written, until a list no longer holds them.
     gone: Vec<FeedItem>,
+    /// Colours picked here that no list read holds yet, each with its
+    /// instant, one to a colour.
+    picks: Vec<(HexColour, i64)>,
     states: Vec<(EntryId, FileState)>,
     /// The entries checked whose file is on a fixed disk, the only kind
     /// whose Recycle Bin is sure.
@@ -46,12 +55,19 @@ impl KnownHistory {
     /// Take in `answer`; the entries whose file it found missing or changed,
     /// not known so before, with that state: their thumbnails go.
     pub(in crate::app) fn take(&mut self, answer: ReadAnswer) -> Vec<(EntryId, FileState)> {
-        let moved = answer.feed.as_deref().is_some_and(|feed| self.read.as_deref() != Some(feed))
+        // A pick the list holds is let go; the others are still on their way to the file.
+        let feed = answer.feed.map(|feed| {
+            let held = |colour: &HexColour, at: i64| feed.iter().any(|item| matches!(item, FeedItem::Colour { colour: kept, picked } if kept == colour && *picked >= at));
+            self.picks.retain(|(colour, at)| !held(colour, *at));
+            self.answered = Some(Arc::clone(&feed));
+            with_picks(Arc::clone(&feed), &self.picks)
+        });
+        let moved = feed.as_deref().is_some_and(|feed| self.read.as_deref() != Some(feed))
             || answer.states.iter().any(|(id, state)| self.state_of(id) != Some(state));
         if moved {
             self.revision += 1;
         }
-        if let Some(feed) = answer.feed {
+        if let Some(feed) = feed {
             let listed = |id: &EntryId| feed.iter().any(|item| matches!(item, FeedItem::Entry(entry) if entry.id == *id));
             self.states.retain(|(id, _)| listed(id));
             self.fixed.retain(|id| listed(id));
@@ -83,6 +99,33 @@ impl KnownHistory {
     /// `None` before the first answer.
     pub(in crate::app) fn feed(&self) -> Option<&Arc<[FeedItem]>> {
         self.feed.as_ref()
+    }
+
+    /// `colour` was picked here at `at` (seconds since 1970 UTC), before the
+    /// history file holds it: it is listed first, in place of its older
+    /// pick, until a list read holds it.
+    pub(in crate::app) fn note_pick(&mut self, colour: HexColour, at: i64) {
+        self.picks.retain(|(held, _)| *held != colour);
+        self.picks.push((colour, at));
+        let extra = self.picks.len().saturating_sub(PICKS_KEPT);
+        self.picks.drain(..extra);
+        self.lay_picks();
+    }
+
+    /// The picks made here will never reach the file (the writer refused
+    /// them or stopped): they leave the list.
+    pub(in crate::app) fn forget_picks(&mut self) {
+        if !std::mem::take(&mut self.picks).is_empty() {
+            self.lay_picks();
+        }
+    }
+
+    /// The list as last read with the picks made here over it.
+    fn lay_picks(&mut self) {
+        if let Some(base) = self.answered.clone() {
+            self.read = Some(with_picks(base, &self.picks));
+            self.show_again();
+        }
     }
 
     /// Hide `items`, removed and held for Undo.
@@ -251,6 +294,34 @@ mod tests {
         assert_eq!(listed(&known), [id(2)]);
         known.put_back(&held);
         assert_eq!(listed(&known), [id(3), id(2)], "Undo puts back the held one, not the recycled one");
+    }
+
+    fn colours_listed(known: &KnownHistory) -> Vec<(String, i64)> {
+        known.feed().map(|feed| feed.iter().filter_map(|item| match item {
+            FeedItem::Colour { colour, picked } => Some((colour.canonical_text(), *picked)),
+            FeedItem::Entry(_) => None,
+        }).collect()).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_pick_made_here_is_listed_at_once_and_kept_over_a_read_that_lacks_it_until_one_holds_it() {
+        let colour = |text: &str| crate::config::HexColour::parse(text).expect("a fixture colour");
+        let read = |colours: &[(&str, i64)]| -> Arc<[FeedItem]> {
+            colours.iter().map(|(text, picked)| FeedItem::Colour { colour: colour(text), picked: *picked }).collect()
+        };
+        let mut known = KnownHistory::default();
+        known.note_pick(colour("#AAAAAA"), NOON);
+        assert!(known.feed().is_none(), "before the first read there is no list to put it in");
+        known.take(answer_of(read(&[("#111111", NOON - 10)])));
+        assert_eq!(colours_listed(&known), [("#AAAAAA".to_owned(), NOON), ("#111111".to_owned(), NOON - 10)], "a read that lacks the pick still lists it");
+        let before = known.revision();
+        known.note_pick(colour("#111111"), NOON + 5);
+        assert_eq!(colours_listed(&known)[0], ("#111111".to_owned(), NOON + 5), "a repeat moves up");
+        assert!(known.revision() > before);
+        known.take(answer_of(read(&[("#111111", NOON + 5), ("#AAAAAA", NOON), ("#222222", NOON - 20)])));
+        assert_eq!(colours_listed(&known).len(), 3, "the list that holds the picks takes their place");
+        known.take(answer_of(read(&[("#222222", NOON - 20)])));
+        assert_eq!(colours_listed(&known), [("#222222".to_owned(), NOON - 20)], "and they are not laid over a later read: a clear elsewhere stands");
     }
 
     fn listed(known: &KnownHistory) -> Vec<EntryId> {

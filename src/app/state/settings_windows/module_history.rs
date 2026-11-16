@@ -1,5 +1,6 @@
 //! The modules history window: one at a time, opened from the History
-//! panel's link, on the screen it was last on when that is still there (else
+//! panel's link, or on its Colours filter from Start's Colour history and
+//! the pick chip's link, on the screen it was last on when that is still there (else
 //! the one it was asked from), at the size it was left at, with a button of
 //! its own on the bar. Opening it counts the history as seen and reads the
 //! stores; it reads them again each time the window comes forward. Its rows
@@ -19,15 +20,21 @@ use super::super::settings_window::Pane;
 use super::super::start_close::StartClose;
 use super::centred_client;
 use crate::platform::{Monitor, enumerate_monitors};
-use crate::ui::HistoryAction;
+use crate::ui::{HistoryAction, HistoryFilter};
 
 impl AppState {
     /// Open the history window, or bring it forward when it is open.
     pub(in crate::app::state) fn open_modules_history(&mut self) {
+        self.open_history_window(true);
+    }
+
+    /// `open_modules_history`, counting the history as seen only when
+    /// `seen`: a way in that shows none of the new captures leaves the dot.
+    fn open_history_window(&mut self, seen: bool) {
         let opening = self.asked_from(SettingsOpening::Requested);
         self.close_start(StartClose::HandOver);
         self.drop_hover_card();
-        if !self.role.is_module() {
+        if seen && !self.role.is_module() {
             self.note_history_opened(SystemTime::now());
         }
         if let Some(instance) = &self.settings_app.modules_window {
@@ -95,6 +102,25 @@ impl AppState {
             HistoryAction::Clear(keys) => self.remove_history_items(&keys, HoldKind::Clear),
             HistoryAction::Delete(keys) => self.delete_history_files(&keys),
             HistoryAction::Undo => self.undo_history_removal(),
+            HistoryAction::CopyAs { key, text } => self.copy_row_text(key, text),
+        }
+    }
+
+    /// Start's "Colour history" and the pick chip's link: in Hexway the
+    /// history window opens on its Colours filter, coming forward and
+    /// switching filter when it is open already. The lone Hexpick has no
+    /// such window and keeps its own colour history.
+    pub(in crate::app::state) fn show_colour_history(&mut self) {
+        match colour_history_route(self.role.is_module()) {
+            ColourRoute::SmallWindow => self.open_colour_history(),
+            ColourRoute::HistoryWindow { filter, seen } => {
+                self.open_history_window(seen);
+                if let Some(instance) = self.settings_app.modules_window.as_mut() {
+                    if instance.view.modules_show_filter(filter) {
+                        instance.handle.invalidate_all();
+                    }
+                }
+            }
         }
     }
 
@@ -115,7 +141,47 @@ impl AppState {
     }
 }
 
+/// Where Start's "Colour history" and the pick chip's link lead.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ColourRoute {
+    /// The colour history window of 320 x 640, the lone Hexpick's.
+    SmallWindow,
+    /// The history window on `filter`; `seen` whether opening it counts the
+    /// history as seen (the dot goes).
+    HistoryWindow { filter: HistoryFilter, seen: bool },
+}
+
+/// The route of the colour history entry points in a program that is a
+/// module (`module`) or Hexway.
+fn colour_history_route(module: bool) -> ColourRoute {
+    if module {
+        ColourRoute::SmallWindow
+    } else {
+        ColourRoute::HistoryWindow { filter: HistoryFilter::Colours, seen: false }
+    }
+}
+
 /// The screen with device name `device`, when it is still connected.
 fn screen_named(device: &str) -> Option<Monitor> {
     enumerate_monitors().unwrap_or_default().into_iter().find(|monitor| device.eq_ignore_ascii_case(&monitor.device_name))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{ColourRoute, colour_history_route};
+    use crate::ui::HistoryFilter;
+
+    #[test]
+    fn start_and_the_pick_chip_reach_the_history_window_on_colours_and_only_the_lone_hexpick_keeps_its_own_window() {
+        assert_eq!(colour_history_route(true), ColourRoute::SmallWindow, "the lone Hexpick keeps its 320 x 640 window");
+        assert_eq!(
+            colour_history_route(false),
+            ColourRoute::HistoryWindow { filter: HistoryFilter::Colours, seen: false },
+            "Hexway opens the history window on Colours, and shows none of the new captures"
+        );
+    }
 }

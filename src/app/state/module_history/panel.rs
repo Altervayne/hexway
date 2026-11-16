@@ -123,10 +123,11 @@ impl AppState {
         }
     }
 
-    /// The latest entries the list holds, newest first.
+    /// The latest entries the list holds, newest first; a colour with no
+    /// time has no place among them.
     pub(super) fn panel_items(&self) -> Vec<FeedItem> {
         let feed = self.module_history.known.feed();
-        feed.map(|feed| feed.iter().take(PANEL_ROWS).cloned().collect()).unwrap_or_default()
+        feed.map(|feed| feed.iter().filter(|item| !item.is_untimed()).take(PANEL_ROWS).cloned().collect()).unwrap_or_default()
     }
 
     /// Ask the reader for the files of the rows when they are not the ones

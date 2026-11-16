@@ -40,6 +40,10 @@ fn is_button(target: WindowTarget) -> bool {
             | WindowTarget::ConfirmGo
             | WindowTarget::ConfirmCancel
             | WindowTarget::Undo
+            | WindowTarget::FormatSeg
+            | WindowTarget::ColourPick
+            | WindowTarget::ColourFormat(_)
+            | WindowTarget::ColourSwap
     )
 }
 

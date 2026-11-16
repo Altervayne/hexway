@@ -122,7 +122,12 @@ impl AppState {
                 }
                 EntryBody::Recording(_) | EntryBody::Text(_) => {}
             },
-            None => {}
+            None => {
+                if let Some(colour) = self.favourite_of_key(key) {
+                    let format = self.settings_app.hexpick.settings().picker.copy_format;
+                    self.copy_row_text(key, colour_text(format, Pixel { red: colour.red, green: colour.green, blue: colour.blue }));
+                }
+            }
         }
     }
 
@@ -153,7 +158,7 @@ impl AppState {
 
     /// Put `text` on the clipboard, outside every handler; the row says
     /// "Copied" once the clipboard took it, and "Not copied" when it did not.
-    fn copy_row_text(&mut self, key: u64, text: String) {
+    pub(in crate::app::state) fn copy_row_text(&mut self, key: u64, text: String) {
         let (owner, slot) = (self.host.handle(), Rc::clone(&self.module_history.copy_results));
         let poster = owner.worker_poster();
         let scheduled = owner.run_outside_handler(move || {
@@ -172,7 +177,11 @@ impl AppState {
 
     /// Star the row's colour, or take its star away.
     pub(in crate::app::state) fn star_history_entry(&mut self, key: u64) {
-        if let Some(FeedItem::Colour { colour, .. }) = self.panel_item(key) {
+        let starred = match self.panel_item(key) {
+            Some(FeedItem::Colour { colour, .. }) => Some(colour),
+            _ => self.favourite_of_key(key),
+        };
+        if let Some(colour) = starred {
             self.toggle_favourite(colour);
             self.refresh_history_panel(false);
             self.refresh_modules_window(false);

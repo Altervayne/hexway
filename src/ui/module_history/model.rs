@@ -10,23 +10,7 @@ use crate::calendar::CivilDate;
 use crate::locale::folded_text;
 use crate::ui::HistoryRow;
 
-/// What an entry is, for the filters.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HistoryKind {
-    Screenshot,
-    Recording,
-    Text,
-    Colour,
-    Measure,
-}
-
-impl HistoryKind {
-    /// Whether selecting an entry of this kind opens the detail sheet: a
-    /// colour has none.
-    pub fn has_sheet(self) -> bool {
-        self != HistoryKind::Colour
-    }
-}
+pub use super::kind::HistoryKind;
 
 /// What is amiss with the file behind a picture, as the strip over a grid
 /// cell's well says it.
@@ -92,12 +76,12 @@ impl HistoryFilter {
     /// Whether the filter lets `item` through.
     pub fn admits(self, item: &WindowItem) -> bool {
         match self {
-            HistoryFilter::All => true,
+            HistoryFilter::All => item.kind.on_timeline(),
             HistoryFilter::Screenshots => item.kind == HistoryKind::Screenshot,
             HistoryFilter::Recordings => item.kind == HistoryKind::Recording,
             HistoryFilter::Text => item.kind == HistoryKind::Text,
-            HistoryFilter::Colours => item.kind == HistoryKind::Colour,
-            HistoryFilter::Favourites => item.kind == HistoryKind::Colour && item.favourite,
+            HistoryFilter::Colours => item.kind.is_colour(),
+            HistoryFilter::Favourites => item.kind == HistoryKind::Favourite,
             HistoryFilter::Measures => item.kind == HistoryKind::Measure,
         }
     }
@@ -248,7 +232,7 @@ impl HistoryModel {
     /// How many entries each filter of the rail lets through, in rail order,
     /// whatever is searched.
     pub fn counts(&self) -> [usize; 7] {
-        HistoryFilter::RAIL.map(|filter| self.entries.iter().filter(|entry| filter.admits(&entry.item)).count())
+        HistoryFilter::RAIL.map(|filter| self.entries.iter().filter(|entry| filter.counts(&entry.item)).count())
     }
 
     /// The places of the entries `filter` admits that hold every word of

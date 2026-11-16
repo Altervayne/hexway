@@ -9,6 +9,8 @@
 //! at 880 by 600 and sizes down to 640 by 440.
 
 // -- Crate Imports --
+use super::colours::dock_width;
+use super::draw_format::FORMAT_WIDTH;
 use super::grid::{LAST_LINE, LINE};
 use super::model::{HistoryFilter, Section};
 use crate::render::{LogicalRect, LogicalSize};
@@ -32,6 +34,10 @@ const RAIL_LINK_GAP: f32 = 4.0;
 const STRIP: f32 = 44.0;
 const SEARCH_HEIGHT: f32 = 30.0;
 const SEARCH_LEAST: f32 = 168.0;
+/// The search box's least beside the docked column, and the widest the sort's
+/// link grows to in any language.
+const SEARCH_BESIDE: f32 = 128.0;
+const SORT_LINK_MOST: f32 = 100.0;
 const SEARCH_MOST: f32 = 300.0;
 const LINK_HEIGHT: f32 = 24.0;
 /// The view toggle: two segments of 32 in a track of 28 with 2 round them.
@@ -69,6 +75,18 @@ pub(in crate::ui) struct Frame {
     /// Where the list shows.
     pub(in crate::ui) list: LogicalRect,
     pub(in crate::ui) foot: Option<LogicalRect>,
+    /// The Colours view's docked column, which the list ends before.
+    pub(in crate::ui) dock: Option<LogicalRect>,
+    /// The least the search box takes of the strip.
+    search_least: f32,
+}
+
+/// Whether a list `list_width` wide holds the strip's controls whole beside
+/// the docked column: the search box at its narrowest, the copy format and
+/// the sort's link at its widest, with their room. Narrower, the strip
+/// runs the whole main area and the column starts under it.
+pub(super) fn strip_beside(list_width: f32) -> bool {
+    list_width >= 2.0 * STRIP_SIDE + SEARCH_BESIDE + STRIP_GAP + FORMAT_WIDTH + STRIP_GAP + SORT_LINK_MOST
 }
 
 impl Frame {
@@ -81,12 +99,36 @@ impl Frame {
         let foot_top = (size.height - FOOT).max(strip.bottom + 1.0);
         let list = LogicalRect { top: strip.bottom + 1.0, bottom: if cut { foot_top } else { size.height }, ..main };
         let foot = cut.then_some(LogicalRect { top: foot_top, ..main });
-        Frame { rail, main, strip, list, foot }
+        Frame { rail, main, strip, list, foot, dock: None, search_least: SEARCH_LEAST }
+    }
+
+    /// This frame with the Colours view's column docked at the main area's
+    /// right, its hairline between it and the list, when `docked`; the list
+    /// is what is left of it. Where the list is wide enough for the strip
+    /// (`strip_beside`) the column runs the full height and the strip sits
+    /// over the list only; else the strip spans the main area and the column
+    /// starts under it.
+    pub(in crate::ui) fn docked(self, docked: bool) -> Frame {
+        if !docked {
+            return self;
+        }
+        let width = dock_width(self.main.width());
+        let beside = strip_beside(self.main.width() - width - 1.0);
+        let top = if beside { self.main.top } else { self.strip.bottom + 1.0 };
+        let dock = rect(self.main.right - width, top, self.main.right, self.main.bottom);
+        let strip = if beside { LogicalRect { right: dock.left - 1.0, ..self.strip } } else { self.strip };
+        let search_least = if beside { SEARCH_BESIDE } else { self.search_least };
+        Frame { strip, list: LogicalRect { right: dock.left - 1.0, ..self.list }, dock: Some(dock), search_least, ..self }
+    }
+
+    /// The hairline between the list and the docked column.
+    pub(in crate::ui) fn dock_rule(&self) -> Option<LogicalRect> {
+        self.dock.map(|dock| rect(dock.left - 1.0, dock.top, dock.left, dock.bottom))
     }
 
     /// The hairline under the strip, 12 in from each side.
     pub(in crate::ui) fn strip_rule(&self) -> LogicalRect {
-        rect(self.main.left + STRIP_SIDE, self.strip.bottom, self.main.right - STRIP_SIDE, self.strip.bottom + 1.0)
+        rect(self.main.left + STRIP_SIDE, self.strip.bottom, self.strip.right - STRIP_SIDE, self.strip.bottom + 1.0)
     }
 
     /// The rail's rows, each filter with its place, whole across the rail
@@ -119,14 +161,14 @@ impl Frame {
     /// at the strip's right with the link left of it, the link `sort_width`
     /// wide, the box taking what they leave between its least and its most.
     pub(in crate::ui) fn strip_parts(&self, sort_width: f32, toggle: bool) -> (LogicalRect, LogicalRect, Option<LogicalRect>) {
-        let right = self.main.right - STRIP_SIDE;
+        let right = self.strip.right - STRIP_SIDE;
         let toggle_top = self.strip.top + (STRIP - TOGGLE_HEIGHT) / 2.0;
         let toggle = toggle.then(|| rect(right - TOGGLE_WIDTH, toggle_top, right, toggle_top + TOGGLE_HEIGHT));
         let link_top = self.strip.top + (STRIP - LINK_HEIGHT) / 2.0;
         let link_right = toggle.map_or(right, |toggle| toggle.left - STRIP_GAP);
         let link = rect(link_right - sort_width, link_top, link_right, link_top + LINK_HEIGHT);
         let left = self.main.left + STRIP_SIDE;
-        let room = (link.left - STRIP_GAP - left).clamp(SEARCH_LEAST, SEARCH_MOST);
+        let room = (link.left - STRIP_GAP - left).clamp(self.search_least, SEARCH_MOST);
         let top = self.strip.top + (STRIP - SEARCH_HEIGHT) / 2.0;
         (rect(left, top, left + room, top + SEARCH_HEIGHT), link, toggle)
     }
@@ -135,7 +177,7 @@ impl Frame {
     /// right, and the room to its left the count of the selection has.
     pub(in crate::ui) fn selection_parts(&self, width: f32) -> (LogicalRect, LogicalRect) {
         let top = self.strip.top + (STRIP - LINK_HEIGHT) / 2.0;
-        let right = self.main.right - STRIP_SIDE;
+        let right = self.strip.right - STRIP_SIDE;
         let link = rect(right - width, top, right, top + LINK_HEIGHT);
         let count = rect(self.main.left + STRIP_SIDE + 4.0, self.strip.top, link.left - STRIP_GAP, self.strip.bottom);
         (count, link)

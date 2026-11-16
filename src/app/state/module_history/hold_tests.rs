@@ -12,8 +12,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 // -- Crate Imports --
 use super::ModuleHistoryApp;
 use super::hold::{HistoryHold, HoldKind};
-use crate::app::module_history::{FeedItem, ReadAnswer, StoreFolders, WriterCommand, WriterHands, entry_of_measure, entry_of_text};
-use crate::config::RulerMode;
+use crate::app::module_history::{FeedItem, ReadAnswer, StoreFolders, UNTIMED, WriterCommand, WriterHands, entry_of_measure, entry_of_text};
+use crate::config::{HexColour, RulerMode};
 use crate::config::module_history::{EntryId, FileState, read_history};
 use crate::config::scratch::ScratchDirectory;
 
@@ -47,6 +47,37 @@ fn listed(history: &ModuleHistoryApp) -> Vec<EntryId> {
 
 fn purged(commit: &super::hold::Commit) -> Vec<EntryId> {
     commit.purges.iter().flat_map(|(_, ids, _)| ids.clone()).collect()
+}
+
+fn colour(text: &str, picked: i64) -> FeedItem {
+    FeedItem::Colour { colour: HexColour::parse(text).expect("a fixture colour"), picked }
+}
+
+fn colours_listed(history: &ModuleHistoryApp) -> Vec<String> {
+    let feed = history.known.feed().map(|feed| feed.to_vec()).unwrap_or_default();
+    feed.iter().filter_map(|item| match item {
+        FeedItem::Colour { colour, .. } => Some(colour.canonical_text()),
+        FeedItem::Entry(_) => None,
+    }).collect()
+}
+
+#[test]
+fn a_colour_removed_goes_with_its_pick_and_undo_puts_it_back_where_it_was() {
+    let items = [colour("#111111", NOON + 3), colour("#222222", NOON + 2), colour("#333333", NOON + 1), colour("#444444", UNTIMED)];
+    let mut history = history_of(&items, Vec::new());
+    let whole = colours_listed(&history);
+    history.hold_removal(vec![items[1].clone()], HoldKind::Remove, Instant::now());
+    assert_eq!(colours_listed(&history), ["#111111", "#333333", "#444444"], "it leaves the Colours view at once");
+    assert!(history.undo_hold());
+    assert_eq!(colours_listed(&history), whole, "Undo restores it in its place, the untimed one still last");
+    history.hold_removal(vec![items[1].clone(), items[3].clone()], HoldKind::Clear, Instant::now());
+    let commit = history.end_hold().expect("written");
+    assert_eq!(
+        commit.colours,
+        [(HexColour { red: 0x22, green: 0x22, blue: 0x22 }, NOON + 2), (HexColour { red: 0x44, green: 0x44, blue: 0x44 }, UNTIMED)],
+        "each with the pick it removes, an untimed one with none, so a later pick of it stays"
+    );
+    assert!(commit.purges.is_empty(), "the stars are Hexpick's other file, and no entry of a store is touched");
 }
 
 #[test]

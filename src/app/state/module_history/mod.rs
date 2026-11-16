@@ -33,6 +33,7 @@ mod read;
 mod thumbs;
 mod undo;
 mod window;
+mod window_colours;
 mod window_facts;
 mod window_pictures;
 
