@@ -8,7 +8,7 @@
 // -- Crate Imports --
 use super::keys::SECTION_RULER;
 use crate::config::SettingsPaths;
-use crate::config::hexsnap::is_hexsnap_section;
+use crate::config::hexsnap::is_hexsnap_key;
 use crate::config::paths::{SETTINGS_FILE_NAME, product_folder};
 use crate::config::settings::StoreOperation;
 
@@ -40,10 +40,10 @@ pub const SIDE_FILES: [SideFile; 3] = [HEXPICK_FILE, HEXSPAN_FILE, HEXSNAP_FILE]
 /// picker's keys and the favourites' records.
 fn file_of_operation(operation: &StoreOperation) -> SideFile {
     match operation {
-        StoreOperation::SetKey { section, .. } | StoreOperation::RemoveKey { section, .. } => {
+        StoreOperation::SetKey { section, key, .. } | StoreOperation::RemoveKey { section, key } => {
             if section.eq_ignore_ascii_case(SECTION_RULER) {
                 HEXSPAN_FILE
-            } else if is_hexsnap_section(section) {
+            } else if is_hexsnap_key(section, key) {
                 HEXSNAP_FILE
             } else {
                 HEXPICK_FILE
@@ -83,7 +83,7 @@ pub fn side_settings_paths(file: SideFile) -> Option<SettingsPaths> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES, operations_by_file, side_settings_paths};
+    use super::{HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES, is_hexsnap_key, operations_by_file, side_settings_paths};
     use crate::config::hexpick::keys::HexpickKey;
     use crate::config::hexsnap::HexsnapKey;
     use crate::config::settings::StoreOperation;
@@ -117,11 +117,15 @@ mod tests {
             HexsnapKey::SystemSound,
             HexsnapKey::Pointer,
             HexsnapKey::RecordFolder,
+            HexsnapKey::KeepText,
         ];
         for key in keys {
             assert_eq!(operations_by_file(vec![key.operation("x")]), [(HEXSNAP_FILE, vec![key.operation("x")])], "{key:?}");
             assert_eq!(operations_by_file(vec![key.removal()]), [(HEXSNAP_FILE, vec![key.removal()])], "{key:?}");
         }
+        let shared = StoreOperation::SetKey { section: "history".to_owned(), key: "hotkey".to_owned(), value: "x".to_owned() };
+        assert!(!is_hexsnap_key("history", "hotkey") && is_hexsnap_key("HISTORY", "KEEP_TEXT"), "the shared section splits by key");
+        assert!(operations_by_file(vec![shared]).iter().all(|(file, _)| *file != HEXSNAP_FILE), "Hexway's [history] hotkey never goes to Hexsnap's file");
         let (zoom, unit, save) = (HexpickKey::Zoom.operation("12"), HexpickKey::RulerUnit.operation("dip"), HexsnapKey::Save.operation("false"));
         let parts = operations_by_file(vec![save.clone(), unit.clone(), zoom.clone()]);
         assert_eq!(parts, [(HEXPICK_FILE, vec![zoom]), (HEXSPAN_FILE, vec![unit]), (HEXSNAP_FILE, vec![save])], "three files, one part each");

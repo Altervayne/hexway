@@ -463,6 +463,47 @@ mod tests {
     }
 
     #[test]
+    fn keeping_text_is_saved_under_history_in_hexsnap_s_file_and_reads_back() {
+        let off = HexpickStore::empty(HEXSNAP_FILE, StoreSource::Absent);
+        assert!(!off.snap_settings().keep_text, "off until it is turned on");
+        let on = off.with_operations(&[HexsnapKey::KeepText.operation("true")]).unwrap();
+        let text: String = on.snapshot(None, 0).lines.join("\n");
+        assert!(text.contains("[history]\nkeep_text = true"), "{text}");
+        assert!(on.snap_settings().keep_text);
+        let read = HexpickStore::from_bytes(HEXSNAP_FILE, Some(text.as_bytes()), &mut Vec::new()).unwrap();
+        assert!(read.snap_settings().keep_text, "read back from the saved file");
+        let odd = b"[hexsnap]\nschema = 1\n[history]\nkeep_text = maybe\n";
+        let unknown = HexpickStore::from_bytes(HEXSNAP_FILE, Some(odd), &mut Vec::new()).unwrap();
+        assert!(!unknown.snap_settings().keep_text, "a value that is no switch reads off");
+        let off_again = on.with_operations(&[HexsnapKey::KeepText.operation("false")]).unwrap();
+        assert!(!off_again.snap_settings().keep_text);
+    }
+
+    #[test]
+    fn a_history_section_with_both_hexway_s_hotkey_and_keep_text_keeps_each_in_hexsnap_s_file() {
+        use crate::config::diagnostic::DiagnosticKind;
+        let text = b"[hexsnap]\nschema = 1\n[history]\nhotkey = ctrl+shift+h\nkeep_text = true\n";
+        let mut diagnostics = Vec::new();
+        let store = HexpickStore::from_bytes(HEXSNAP_FILE, Some(text), &mut diagnostics).unwrap();
+        assert!(store.snap_settings().keep_text, "its own key reads");
+        let foreign: Vec<&str> = diagnostics
+            .iter()
+            .filter_map(|found| match &found.kind {
+                DiagnosticKind::UnknownKey { key, .. } => Some(key.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(foreign, ["hotkey"], "the other file's key is reported, once: {diagnostics:?}");
+        let off = store.with_operations(&[HexsnapKey::KeepText.operation("false")]).unwrap();
+        let saved: String = off.snapshot(None, 0).lines.join("\n");
+        assert_eq!(saved.matches("[history]").count(), 1, "one section: {saved}");
+        assert!(saved.contains("keep_text = false") && !saved.contains("keep_text = true"), "{saved}");
+        assert!(saved.contains("hotkey = ctrl+shift+h"), "the foreign key is neither dropped nor changed: {saved}");
+        assert_eq!(saved.matches("hotkey").count(), 1, "nor duplicated: {saved}");
+        assert!(!off.snap_settings().keep_text);
+    }
+
+    #[test]
     fn hexsnap_s_file_reads_its_own_keys_and_is_saved_only_under_its_own_header() {
         let fresh = HexpickStore::empty(HEXSNAP_FILE, StoreSource::Absent)
             .with_operations(&[HexsnapKey::Save.operation("false"), HexsnapKey::PrintScreen.operation("true")])

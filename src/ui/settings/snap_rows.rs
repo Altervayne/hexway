@@ -69,6 +69,7 @@ pub(super) fn toggled(model: &SettingsModel, id: RowId) -> bool {
         }
         RowId::SystemSound => snap.record.system_sound && model.screen_tools.snap.sound.has(Track::SystemSound),
         RowId::Pointer => snap.record.pointer,
+        RowId::KeepHistoryText => snap.keep_text,
         _ => false,
     }
 }
@@ -79,9 +80,14 @@ pub(super) fn hotkey_of(model: &SettingsModel, id: RowId) -> Option<crate::confi
 }
 
 /// Whether row `id` shows: the Windows page that holds Print Screen only
-/// while it does.
+/// while it does, and the way to the history window only where there is one.
 pub(super) fn shown(model: &SettingsModel, id: RowId) -> bool {
-    id != RowId::PrintScreenWindows || model.screen_tools.snap.windows_holds_print_screen
+    let snap = &model.screen_tools.snap;
+    match id {
+        RowId::PrintScreenWindows => snap.windows_holds_print_screen,
+        RowId::ManageHistory => !snap.history_link_hidden,
+        _ => true,
+    }
 }
 
 /// Why row `id` waits: Windows keeps Print Screen, Windows blocks the
@@ -125,6 +131,7 @@ fn switch_key(id: RowId) -> Option<HexsnapKey> {
         RowId::Microphone => HexsnapKey::Microphone,
         RowId::SystemSound => HexsnapKey::SystemSound,
         RowId::Pointer => HexsnapKey::Pointer,
+        RowId::KeepHistoryText => HexsnapKey::KeepText,
         _ => return None,
     })
 }

@@ -203,6 +203,11 @@ pub(in crate::ui) enum RowId {
     Microphone,
     SystemSound,
     Pointer,
+    /// The History group: whether text read from the screen is kept, the space
+    /// the clipboard-only images take, and the way to the history window.
+    KeepHistoryText,
+    ClipboardImages,
+    ManageHistory,
     /// The Windows key switches: the key alone opens Hexway's Start, and the
     /// Win chords follow Hexway's bar; on the Windows taskbar page and the
     /// Keyboard page alike. The apps that keep the key.

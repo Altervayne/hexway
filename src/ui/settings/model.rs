@@ -121,10 +121,24 @@ pub struct ScreenToolsFacts {
     pub snap: SnapFacts,
 }
 
+/// The space the history's clipboard-only images take, as the history was
+/// last read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClipboardSpace {
+    pub bytes: u64,
+    pub images: usize,
+}
+
 /// What Hexsnap's settings and Windows say, for Hexsnap's rows.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SnapFacts {
     pub settings: HexsnapSettings,
+    /// The clipboard-only images' space; `None` until the history has been
+    /// read.
+    pub clipboard_space: Option<ClipboardSpace>,
+    /// This program has no way into the history window, so the row that
+    /// opens it is not drawn.
+    pub history_link_hidden: bool,
     /// Windows' own option gives the Print Screen key to its Snipping Tool,
     /// so Hexsnap's switch cannot take it.
     pub windows_holds_print_screen: bool,

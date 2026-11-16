@@ -17,6 +17,7 @@ use crate::app::module_history::{ModuleHistoryReader, ReadRequest, ReadSources, 
 use crate::app::workers::WorkerSpawnError;
 use crate::config::module_history::{BurnEvent, EntryId};
 use crate::platform::{SystemEvent, WorkerPoster};
+use crate::ui::Page;
 
 impl AppState {
     /// Ask for the history as the stores hold it now, with the files of
@@ -27,9 +28,26 @@ impl AppState {
         self.module_history.ask(ReadRequest { shown, colour_size }, poster);
     }
 
+    /// The bytes and the count of the clipboard-only images, once the
+    /// history has been read.
+    pub(in crate::app::state) fn clipboard_space(&self) -> Option<(u64, usize)> {
+        self.module_history.known.clipboard_space()
+    }
+
+    /// Ask the reader for the space the clipboard-only images take as the
+    /// Screen tools page, whose History group says it, comes into view.
+    pub(in crate::app::state) fn follow_history_space_page(&mut self) {
+        let page = self.settings_app.instance.as_ref().map(|instance| instance.view.page_shown());
+        if self.module_history.page_came_into_view(page == Some(Page::ScreenTools)) {
+            self.read_module_history(Vec::new());
+        }
+    }
+
     /// Take the reader's answers, then the thumbnail worker's, and have the
-    /// History panel and the history window show what they changed.
+    /// History panel, the history window and the settings page that says the
+    /// space used show what they changed.
     pub(in crate::app::state) fn drain_module_history(&mut self) {
+        let space = self.clipboard_space();
         let history = &mut self.module_history;
         let answers = history.reader.as_ref().map(ModuleHistoryReader::answers).unwrap_or_default();
         let read = !answers.is_empty();
@@ -47,6 +65,9 @@ impl AppState {
                 history.pip.learn(newest);
             }
         }
+        if read && self.clipboard_space() != space {
+            self.refresh_settings_window();
+        }
         let pictured = self.drain_history_thumbs();
         self.drain_still_copies();
         self.drain_history_removals();
@@ -61,6 +82,14 @@ impl AppState {
 }
 
 impl ModuleHistoryApp {
+    /// Whether the Screen tools page just came into view (`shown` now,
+    /// not at the last look).
+    fn page_came_into_view(&mut self, shown: bool) -> bool {
+        let came = shown && !self.space_page_shown;
+        self.space_page_shown = shown;
+        came
+    }
+
     /// Hand `request` to the reader, started first if it does not run; its
     /// answers are signalled through `poster`.
     fn ask(&mut self, request: ReadRequest, poster: WorkerPoster) {

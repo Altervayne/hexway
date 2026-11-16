@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::radio_lines::{option_height, option_lines};
+use super::clipboard_meter::{clipboard_size, value_style};
 use super::copy;
 use super::model::SettingsModel;
 use super::edge_cross::{CROSS_HEIGHT, cross_width};
@@ -198,7 +199,11 @@ pub(in crate::ui) fn control_size(
         }
         Control::Button(label) => size(button(label, false), BUTTON_HEIGHT),
         Control::Note => size(0.0, 0.0),
-        Control::Value => size(measure(&row_value(spec.id, model, catalog), TextStyle::Body).ceil(), VALUE_HEIGHT),
+        Control::Value => {
+            let words = measure(&row_value(spec.id, model, catalog), value_style(spec.id)).ceil();
+            let (width, height) = clipboard_size(spec.id, words, VALUE_HEIGHT);
+            size(width, height)
+        }
         Control::Door(_) => size(12.0, 12.0),
         Control::Lines => wide(line_count(model, spec.id).max(1) as f32 * LINE_ROW),
         Control::Confirm(_) if confirming => wide(20.0 + 8.0 + BUTTON_HEIGHT),

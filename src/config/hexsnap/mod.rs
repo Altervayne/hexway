@@ -20,7 +20,7 @@ mod tokens;
 pub use keys::{
     HexsnapKey, HexsnapSettings, countdown_operation, folder_operation, record_folder_operation,
 };
-pub(in crate::config) use keys::{is_hexsnap_section, read_settings as read_snap_settings};
+pub(in crate::config) use keys::{is_hexsnap_key, read_settings as read_snap_settings};
 pub use paths::hexsnap_state_path;
 pub use save_folder::{configured_folder, configured_record_folder, picked_folder};
 pub use state::{SnapState, StateChange, load_state, save_state};

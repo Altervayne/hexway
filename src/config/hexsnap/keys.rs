@@ -1,5 +1,5 @@
-//! Hexsnap's closed key table: every key of `[capture]`, `[save]` and
-//! `[record]` in its `settings.ini`, with its default. A key absent or blank
+//! Hexsnap's closed key table: every key of `[capture]`, `[save]`, `[record]`
+//! and `[history]` in its `settings.ini`, with its default. A key absent or blank
 //! reads as its default and is never written back; a value that does not read
 //! falls back to the default, reported. The one number, the countdown, is
 //! clamped into its range and reported.
@@ -18,6 +18,7 @@ const KEY_SCHEMA: &str = "schema";
 const SECTION_CAPTURE: &str = "capture";
 const SECTION_SAVE: &str = "save";
 const SECTION_RECORD: &str = "record";
+const SECTION_HISTORY: &str = "history";
 
 /// The countdown's range in whole seconds; 0 is none.
 const COUNTDOWN_RANGE: (i64, i64) = (0, 30);
@@ -41,11 +42,12 @@ pub enum HexsnapKey {
     SystemSound,
     Pointer,
     RecordFolder,
+    KeepText,
 }
 
 /// One row: the key, its section, its name, and its default as written. The
 /// folders' default is no text at all: the Screenshots and Videos folders.
-const KEYS: [(HexsnapKey, &str, &str, &str); 11] = [
+const KEYS: [(HexsnapKey, &str, &str, &str); 12] = [
     (HexsnapKey::Hotkey, SECTION_CAPTURE, "hotkey", "none"),
     (HexsnapKey::SnipOpens, SECTION_CAPTURE, "snip_opens", "hexsnap"),
     (HexsnapKey::Save, SECTION_CAPTURE, "save", "true"),
@@ -57,11 +59,14 @@ const KEYS: [(HexsnapKey, &str, &str, &str); 11] = [
     (HexsnapKey::SystemSound, SECTION_RECORD, "system_sound", "false"),
     (HexsnapKey::Pointer, SECTION_RECORD, "pointer", "true"),
     (HexsnapKey::RecordFolder, SECTION_RECORD, "folder", ""),
+    (HexsnapKey::KeepText, SECTION_HISTORY, "keep_text", "false"),
 ];
 
-/// Whether `section` is one Hexsnap's file holds keys in.
-pub fn is_hexsnap_section(section: &str) -> bool {
-    [SECTION_CAPTURE, SECTION_SAVE, SECTION_RECORD].iter().any(|own| section.eq_ignore_ascii_case(own))
+/// Whether the key `name` of `section` is one Hexsnap's file holds. A section
+/// of its own is any key of it; `[history]` is shared with Hexway's own file,
+/// so only the keys named here are Hexsnap's.
+pub fn is_hexsnap_key(section: &str, name: &str) -> bool {
+    KEYS.iter().any(|row| row.1.eq_ignore_ascii_case(section) && (row.1 != SECTION_HISTORY || row.2.eq_ignore_ascii_case(name)))
 }
 
 impl HexsnapKey {
@@ -182,11 +187,15 @@ pub struct HexsnapSettings {
     /// The folder as written, `%VAR%` kept; `None` is the Screenshots folder.
     pub save_folder: Option<String>,
     pub record: RecordSettings,
+    /// Whether text read from the screen is kept in full in the history;
+    /// off keeps only its line and character counts.
+    pub keep_text: bool,
 }
 
 impl Default for HexsnapSettings {
     fn default() -> HexsnapSettings {
         HexsnapSettings {
+            keep_text: false,
             capture: CaptureSettings {
                 hotkey: HotkeySetting::Off,
                 snip_opens: SnipOpens::Hexsnap,
@@ -216,6 +225,11 @@ pub(in crate::config) fn read_settings(document: &IniDocument, diagnostics: &mut
             settings.save_folder = folder.map(|(text, _)| text);
         } else if name.eq_ignore_ascii_case(SECTION_RECORD) {
             read_record(section, &mut settings.record, diagnostics);
+        } else if name.eq_ignore_ascii_case(SECTION_HISTORY) {
+            report_unknown_keys(section, &names_in(SECTION_HISTORY), diagnostics);
+            if let Some((keep, _)) = read_value(section, "keep_text", parse_bool, false, diagnostics) {
+                settings.keep_text = keep;
+            }
         } else {
             let kind = DiagnosticKind::UnknownSection { name: name.to_owned() };
             diagnostics.push(Diagnostic::new(section.line_number, kind));
@@ -293,7 +307,7 @@ mod tests {
         let defaults = HexsnapSettings::default();
         assert_eq!(read(""), (defaults.clone(), Vec::new()));
         let blank = "[capture]\nhotkey =\nsnip_opens =\nsave =\nprint_screen =\nfind_controls =\n[save]\nfolder =\n\
-                     [record]\ncountdown =\nmicrophone =\nsystem_sound =\npointer =\nfolder =\n";
+                     [record]\ncountdown =\nmicrophone =\nsystem_sound =\npointer =\nfolder =\n[history]\nkeep_text =\n";
         assert_eq!(read(blank), (defaults.clone(), Vec::new()));
         assert_eq!(defaults.capture.hotkey.canonical_text(), HexsnapKey::Hotkey.default_text());
         assert_eq!(defaults.capture.snip_opens.token(), HexsnapKey::SnipOpens.default_text());
@@ -309,6 +323,26 @@ mod tests {
         assert_eq!(record.pointer.to_string(), HexsnapKey::Pointer.default_text());
         assert_eq!((record.countdown, record.pointer, record.folder.as_deref()), (3, true, None));
         assert_eq!(HexsnapKey::RecordFolder.default_text(), "");
+        assert_eq!(defaults.keep_text.to_string(), HexsnapKey::KeepText.default_text());
+    }
+
+    #[test]
+    fn keeping_text_is_off_by_default_reads_in_any_case_and_a_value_that_is_no_switch_reads_off_reported() {
+        assert!(!read("").0.keep_text);
+        assert!(read("[history]\nkeep_text = TRUE\n").0.keep_text);
+        assert!(!read("[history]\nkeep_text = off\n").0.keep_text);
+        for text in ["maybe", "2", "sometimes"] {
+            let (settings, diagnostics) = read(&format!("[history]\nkeep_text = {text}\n"));
+            assert!(!settings.keep_text, "{text}");
+            assert!(
+                matches!(&diagnostics[..], [Diagnostic { kind: DiagnosticKind::InvalidValue { key, .. }, .. }] if key == "keep_text"),
+                "{text}: {diagnostics:?}"
+            );
+        }
+        let (_, unknown) = read("[history]\nhotkey = f9\n");
+        assert!(matches!(&unknown[..], [Diagnostic { kind: DiagnosticKind::UnknownKey { key, .. }, .. }] if key == "hotkey"));
+        let written = StoreOperation::SetKey { section: "history".to_owned(), key: "keep_text".to_owned(), value: "true".to_owned() };
+        assert_eq!(HexsnapKey::KeepText.operation("true"), written);
     }
 
     #[test]

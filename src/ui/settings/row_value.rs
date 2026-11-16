@@ -3,6 +3,7 @@
 
 // -- Crate Imports --
 use super::SettingsView;
+use super::clipboard_meter::clipboard_words;
 use super::copy;
 use super::model::SettingsModel;
 use super::rows::RowId;
@@ -17,6 +18,7 @@ pub(in crate::ui) const VALUE_HEIGHT: f32 = 20.0;
 pub(in crate::ui) fn row_value(id: RowId, model: &SettingsModel, catalog: &Catalog) -> String {
     match id {
         RowId::Version => catalog.fill(copy::VERSION_VALUE, [&model.version]),
+        RowId::ClipboardImages => clipboard_words(model, catalog),
         _ => String::new(),
     }
 }
@@ -30,6 +32,9 @@ impl SettingsView {
         id: RowId,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
+        if id == RowId::ClipboardImages {
+            return self.draw_clipboard_space(context, palette, bounds);
+        }
         let value = row_value(id, &self.model, self.catalog);
         context.draw_text(&value, TextStyle::Body, bounds, palette.text_secondary, TextAlignment::Trailing)
     }

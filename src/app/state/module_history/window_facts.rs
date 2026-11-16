@@ -11,9 +11,8 @@ use std::path::PathBuf;
 use super::panel_rows::{RowFacts, measure_mode_text};
 use crate::app::module_history::FeedItem;
 use crate::config::module_history::{EntryBody, FileReference, FileState, Payload};
-use crate::locale::Catalog;
-use crate::ui::copy::{HISTORY_CLIPBOARD_ONLY, HISTORY_KIND_RECORDING, HISTORY_KIND_SCREENSHOT, HISTORY_SIZE_KILOBYTES};
-use crate::ui::{Fact, FactLabel, HistoryRow, Strip, size_words};
+use crate::ui::copy::{HISTORY_CLIPBOARD_ONLY, HISTORY_KIND_RECORDING, HISTORY_KIND_SCREENSHOT, HISTORY_TEXT_KEPT};
+use crate::ui::{Fact, FactLabel, HistoryRow, Strip, file_size_words};
 
 /// What the strip over `item`'s cell says of its file in `state` (`None`
 /// before it was checked), when it says anything.
@@ -38,17 +37,6 @@ pub(super) fn strip_of(item: &FeedItem, state: Option<&FileState>) -> Option<Str
         EntryBody::Recording(_) => Some(Strip::Missing),
         EntryBody::Text(_) | EntryBody::Measure(_) => None,
     }
-}
-
-/// A file's size as the sheet writes it: whole kilobytes under a megabyte
-/// (a started kilobyte counts, so 9 bytes read "1 KB"), else the recording
-/// chip's megabytes and gigabytes.
-fn file_size_words(bytes: u64, catalog: &Catalog) -> String {
-    const MEGABYTE: u64 = 1 << 20;
-    if bytes >= MEGABYTE {
-        return size_words(bytes, catalog);
-    }
-    catalog.fill(HISTORY_SIZE_KILOBYTES, [&bytes.div_ceil(1024).to_string()])
 }
 
 /// The local hour and minute `instant` falls at.
@@ -93,7 +81,9 @@ pub(super) fn sheet_facts(item: &FeedItem, row: &HistoryRow, state: Option<&File
                 text_row(FactLabel::Characters, text.characters.to_string()),
                 Fact::Taken,
             ];
-            if !text.text_kept {
+            if text.text_kept {
+                lines.push(text_row(FactLabel::Text, catalog.text(HISTORY_TEXT_KEPT).to_owned()));
+            } else {
                 lines.push(Fact::TextNotKept);
             }
             lines
@@ -239,6 +229,12 @@ mod tests {
         assert_eq!(
             lines(&text, None),
             [row_of(FactLabel::Lines, "3"), row_of(FactLabel::Characters, "118"), Fact::Taken, Fact::TextNotKept]
+        );
+        let kept = FeedItem::Entry(HistoryEntry { id: id(6), created: NOON, body: EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: true }) });
+        assert_eq!(
+            lines(&kept, None),
+            [row_of(FactLabel::Lines, "3"), row_of(FactLabel::Characters, "118"), Fact::Taken, row_of(FactLabel::Text, "Kept")],
+            "kept text says so, in place of the note under the preview"
         );
         let measure = FeedItem::Entry(entry_of_measure(id(5), NOON, RulerMode::Box, (142, 68), "142 x 68"));
         assert_eq!(lines(&measure, None), [row_of(FactLabel::Mode, "Box, px"), Fact::Taken]);

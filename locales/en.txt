@@ -4709,7 +4709,7 @@ quiet_windows.help = Windows notifications follow Do not disturb.
 quiet_windows.keywords = do not disturb banners notifications windows quiet focus
 screen_module.bell = Notifications
 screen_module.history = History
-screen_module.history_help = Recent captures, with a dot when something is new.
+screen_module.history_help = A History button beside the bell, with a dot for something new.
 
 [settings.button]
 open_windows_settings = Open Windows settings
@@ -6330,6 +6330,9 @@ fact_location = Location
 fact_mode = Mode
 fact_lines = Lines
 fact_characters = Characters
+# The sheet's line on read text, and its value when the full text is kept.
+fact_text = Text
+text_kept = Kept
 # A size under a megabyte, in whole kilobytes. {value}: the number.
 size_kilobytes = {value} KB
 # Under the preview of text read from the screen when none was kept.
@@ -6382,3 +6385,36 @@ not_deleted[one] = {count} file kept: it could not go to the Recycle Bin.
 not_deleted[other] = {count} files kept: they could not go to the Recycle Bin.
 # At the window's foot when the history could not write a removal.
 not_removed = The history could not be changed: the entries are back.
+
+[settings.group]
+history = History
+
+[settings.button]
+manage_history = Manage in history
+
+[settings.row]
+# The History group on the Screen tools page.
+keep_text.label = Keep text read from the screen
+keep_text.help = Off keeps counts only. On keeps the text on this PC until you clear history.
+keep_text.keywords = text read screen keep store full history ocr recognize words characters lines hexsnap
+keep_text.step = Keep text read from the screen
+clipboard_images.label = Clipboard-only images
+clipboard_images.help = Keeps the newest 50 or 500 MB, whichever comes first.
+clipboard_images.keywords = clipboard only images space used storage disk megabytes screenshots not saved history
+# The space the images take. {used} and {cap}: sizes, {count}: how many images.
+clipboard_images.used[one] = {used} of {cap} used by {count} image
+clipboard_images.used[other] = {used} of {cap} used by {count} images
+# Until the history has been read.
+clipboard_images.waiting = Counting...
+history_clear.label = Clear history
+history_clear.help = Clear in the history window, which shows what goes.
+history_clear.keywords = clear history erase delete remove manage window entries privacy win v windows clipboard history copy captures local pc thumbnails
+
+[settings.sheet]
+# The info sheet of the Clear history row.
+history.title = What the history keeps
+history.kept_text = Text read from the screen, when you keep it, stays on this PC until you clear history.
+history.clear = Clear deletes every image and piece of text the history kept, its thumbnails, and any damaged history file set aside after an error.
+history.files = Your saved screenshots and recordings stay where they are.
+history.text_apart = Kept text is stored apart from images and is not counted in the clipboard-only images figure.
+history.win_v = Windows' clipboard history (Win+V), when it is on, keeps its own copy of captures. Clear does not reach it.

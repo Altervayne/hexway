@@ -3733,7 +3733,7 @@ quiet_windows.help = Les bannières de Windows suivent Ne pas déranger.
 quiet_windows.keywords = ne pas déranger bannières notifications windows discret concentration
 screen_module.bell = Notifications
 screen_module.history = Historique
-screen_module.history_help = Les captures récentes, avec un point pour du nouveau.
+screen_module.history_help = Un bouton Historique près de la cloche, avec un point pour du nouveau.
 
 [settings.button]
 open_windows_settings = Ouvrir les paramètres Windows
@@ -4921,6 +4921,8 @@ fact_location = Emplacement
 fact_mode = Mode
 fact_lines = Lignes
 fact_characters = Caractères
+fact_text = Texte
+text_kept = Conservé
 size_kilobytes = {value} Ko
 text_not_kept = Le texte n'est pas conservé
 remove_from_history = Retirer de l'historique
@@ -4947,3 +4949,32 @@ recycled[other] = {count} fichiers déplacés vers la Corbeille.
 not_deleted[one] = {count} fichier conservé : il n'a pas pu aller dans la Corbeille.
 not_deleted[other] = {count} fichiers conservés : ils n'ont pas pu aller dans la Corbeille.
 not_removed = L'historique n'a pas pu être modifié : les entrées sont revenues.
+
+[settings.group]
+history = Historique
+
+[settings.button]
+manage_history = Gérer dans l'historique
+
+[settings.row]
+keep_text.label = Garder le texte lu à l'écran
+keep_text.help = Désactivé : comptes. Activé : texte sur ce PC jusqu'à l'effacement.
+keep_text.keywords = texte lu écran garder conserver historique complet reconnaissance mots lignes caractères hexsnap
+keep_text.step = garder le texte lu à l'écran
+clipboard_images.label = Images du presse-papiers seul
+clipboard_images.help = Garde les 50 plus récentes ou 500 Mo, selon la première limite atteinte.
+clipboard_images.keywords = images presse-papiers seul espace utilisé stockage disque mégaoctets captures non enregistrées historique
+clipboard_images.used[one] = {used} sur {cap} utilisés par {count} image
+clipboard_images.used[other] = {used} sur {cap} utilisés par {count} images
+clipboard_images.waiting = Calcul...
+history_clear.label = Effacer l'historique
+history_clear.help = Se fait dans la fenêtre de l'historique, qui indique ce qui part et ce qui reste.
+history_clear.keywords = effacer historique supprimer retirer gérer fenêtre entrées confidentialité win v presse-papiers windows copie captures local pc miniatures
+
+[settings.sheet]
+history.title = Ce que garde l'historique
+history.kept_text = Le texte lu à l'écran, quand vous le gardez, reste sur ce PC jusqu'à l'effacement de l'historique.
+history.clear = Effacer supprime chaque image et chaque texte gardés par l'historique, ses miniatures et tout fichier d'historique endommagé mis de côté après une erreur.
+history.files = Vos captures d'écran et vos enregistrements sauvegardés restent où ils sont.
+history.text_apart = Le texte gardé est stocké à part des images et n'est pas compté dans la taille des images du presse-papiers seul.
+history.win_v = L'historique du presse-papiers de Windows (Win+V), quand il est activé, garde sa propre copie des captures. Effacer ne l'atteint pas.

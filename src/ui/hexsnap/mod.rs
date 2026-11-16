@@ -34,4 +34,4 @@ pub use mode_bar::{SnapControl, snap_control, snap_shortcut};
 pub use pre_record_bar::HeldFacts;
 pub use record_bar::{MARGIN as RECORD_BAR_MARGIN, RecordBar, RecordBarAction, RecordBarFace, record_bar_size};
 pub use record_border::{BORDER, StripSide, draw_record_strip};
-pub use record_chip::{RecordEnd, SavedAfter, length_words, record_chip_face, size_words};
+pub use record_chip::{RecordEnd, SavedAfter, file_size_words, length_words, record_chip_face, size_words};

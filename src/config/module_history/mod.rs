@@ -46,7 +46,10 @@ mod store_tests;
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
-pub use entry::{EntryBody, FileId, FileReference, HistoryEntry, Measure, Payload, Recording, Screenshot, Sound, TextRead};
+pub use caps::{PAYLOAD_BYTES_CAP, PAYLOAD_COUNT_CAP};
+pub use entry::{
+    EntryBody, FileId, FileReference, HistoryEntry, Measure, Payload, Recording, Screenshot, Sound, TEXT_KEPT_MOST_BYTES, TextRead,
+};
 pub use entry_fields::EntryUpdate;
 pub(in crate::config) use entry_fields::writable_instant;
 pub use entry_id::EntryId;

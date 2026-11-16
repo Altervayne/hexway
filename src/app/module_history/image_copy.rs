@@ -15,6 +15,7 @@ use std::sync::Arc;
 // -- Crate Imports --
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
+use crate::config::module_history::TEXT_KEPT_MOST_BYTES;
 use crate::platform::{ImagePixels, decode_capture_whole};
 
 const WORKER_NAME: &str = "modules-history-image-copy";
@@ -27,13 +28,26 @@ pub(in crate::app) struct StillRead {
     pub(in crate::app) png: Vec<u8>,
 }
 
-/// What the worker answered for the row under a key: the still, or nothing
-/// when it could not be read.
-pub(in crate::app) type StillAnswer = (u64, Option<StillRead>);
+/// What a job reads: the PNG of a still, or the text a history entry kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum CopyJob {
+    Still,
+    Text,
+}
+
+/// What the worker read for a job.
+pub(in crate::app) enum CopyRead {
+    Still(StillRead),
+    Text(String),
+}
+
+/// What the worker answered for the row under a key: what it read, or
+/// nothing when it could not be read.
+pub(in crate::app) type StillAnswer = (u64, Option<CopyRead>);
 
 /// The running worker.
 pub(in crate::app) struct StillReader {
-    worker: RequestWorker<(u64, PathBuf)>,
+    worker: RequestWorker<(u64, PathBuf, CopyJob)>,
     answers: OutcomeQueue<StillAnswer>,
 }
 
@@ -41,20 +55,26 @@ impl StillReader {
     /// Start the worker; `notify` tells the UI thread an answer waits.
     pub(in crate::app) fn spawn(notify: impl Fn() + Send + 'static) -> Result<StillReader, WorkerSpawnError> {
         let answers = outcome_queue();
-        let worker = RequestWorker::<(u64, PathBuf)>::spawn_multithreaded(
+        let worker = RequestWorker::<(u64, PathBuf, CopyJob)>::spawn_multithreaded(
             WORKER_NAME,
             ServeOrder::InOrderPromptly,
             Arc::clone(&answers),
             notify,
-            |(key, path), _| (key, read_still(&path)),
+            |(key, path, job), _| {
+                let read = match job {
+                    CopyJob::Still => read_still(&path).map(CopyRead::Still),
+                    CopyJob::Text => read_text(&path).map(CopyRead::Text),
+                };
+                (key, read)
+            },
         )?;
         Ok(StillReader { worker, answers })
     }
 
-    /// Ask for the still at `path`, for the row under `key`. Returns false
-    /// when the worker has stopped.
-    pub(in crate::app) fn ask(&self, key: u64, path: PathBuf) -> bool {
-        self.worker.request((key, path))
+    /// Ask for what `job` reads at `path`, for the row under `key`. Returns
+    /// false when the worker has stopped.
+    pub(in crate::app) fn ask(&self, key: u64, path: PathBuf, job: CopyJob) -> bool {
+        self.worker.request((key, path, job))
     }
 
     /// Every answer waiting, oldest first.
@@ -68,6 +88,13 @@ fn read_still(path: &Path) -> Option<StillRead> {
     let png = read_capped(path, READ_MOST_BYTES)?;
     let pixels = decode_capture_whole(&png).ok()?;
     Some(StillRead { pixels, png })
+}
+
+/// The text kept at `path`: none when the file is gone, cannot be read, is
+/// past the most a history keeps, or is not UTF-8.
+fn read_text(path: &Path) -> Option<String> {
+    let bytes = read_capped(path, TEXT_KEPT_MOST_BYTES as u64)?;
+    String::from_utf8(bytes).ok()
 }
 
 /// The bytes of the file at `path`, none when it cannot be read or holds
@@ -86,7 +113,7 @@ fn read_capped(path: &Path, most: u64) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{read_capped, read_still};
+    use super::{read_capped, read_still, read_text};
     use crate::config::scratch::ScratchDirectory;
     use crate::platform::{ComApartment, ImagePixels, encode_image};
 
@@ -98,6 +125,18 @@ mod tests {
         assert_eq!(read_capped(&path, 9), None, "one byte past it");
         assert_eq!(read_capped(&scratch.path.join("gone.bin"), 100), None);
         assert_eq!(read_capped(&scratch.path, 100), None, "a folder reads as nothing");
+    }
+
+    #[test]
+    fn kept_text_is_read_whole_and_a_gone_odd_or_oversized_file_reads_as_nothing() {
+        use crate::config::module_history::TEXT_KEPT_MOST_BYTES;
+        let scratch = ScratchDirectory::new("image_copy_text");
+        let words = scratch.write("kept.txt", "Total 1 420,00 \u{20ac}\r\nDue".as_bytes());
+        assert_eq!(read_text(&words).as_deref(), Some("Total 1 420,00 \u{20ac}\r\nDue"));
+        assert_eq!(read_text(&scratch.path.join("gone.txt")), None, "a missing file");
+        assert_eq!(read_text(&scratch.write("odd.txt", &[0xff, 0xfe, 0x41])), None, "not UTF-8");
+        assert_eq!(read_text(&scratch.write("big.txt", &vec![b'a'; TEXT_KEPT_MOST_BYTES + 1])), None, "past the cap");
+        assert!(read_text(&scratch.write("edge.txt", &vec![b'a'; TEXT_KEPT_MOST_BYTES])).is_some(), "exactly the cap");
     }
 
     #[test]

@@ -14,18 +14,12 @@ use std::time::SystemTime;
 use super::super::AppState;
 use crate::app::module_history::{
     CaptureNote, CaptureWrite, LateAnswer, NotePayload, WriterCommand, entry_of_measure, entry_of_recording,
-    entry_of_recovered, entry_of_text,
+    entry_of_recovered, text_note,
 };
 use crate::config::RulerMode;
 use crate::config::module_history::{EntryId, HistoryEntry, HistoryModule};
 use crate::platform::ImagePixels;
 use crate::ui::RecordEnd;
-
-/// Whether text read from the screen is kept in full beside its entry: off,
-/// as no setting turns it on, so text keeps its counts only.
-fn keeps_read_text() -> bool {
-    false
-}
 
 impl AppState {
     /// Note `entry` in the modules' history, with the payload it keeps.
@@ -100,10 +94,11 @@ impl AppState {
         }
     }
 
-    /// Note `text` read from the screen.
+    /// Note `text` read from the screen, kept in full only when Hexsnap's
+    /// file says now to keep read text.
     pub(in crate::app::state) fn note_text_read(&mut self, text: &str) {
         if let Some((id, created)) = self.history_id() {
-            let (entry, payload) = entry_of_text(id, created, text, keeps_read_text());
+            let (entry, payload) = text_note(id, created, text, &self.settings_app.hexsnap_settings());
             self.note_history(entry, payload);
         }
     }

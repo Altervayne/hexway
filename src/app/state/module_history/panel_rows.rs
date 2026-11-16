@@ -92,7 +92,12 @@ pub(super) fn history_row(item: &FeedItem, state: Option<&FileState>, thumb: Row
                     time_text(facts, entry.created),
                 ];
                 let detail = RowDetail::plain(joined(counts));
-                row(key, Well::Letters, facts.catalog.text(HISTORY_TEXT_READ).to_owned(), detail)
+                let mut made = row(key, Well::Letters, facts.catalog.text(HISTORY_TEXT_READ).to_owned(), detail);
+                if text.text_kept {
+                    made.actions = vec![RowAction { act: RowAct::Copy, enabled: true }];
+                    made.primary = made.actions.first().copied();
+                }
+                made
             }
             EntryBody::Measure(measure) => {
                 let words = [measure_mode_text(measure.mode, facts), time_text(facts, entry.created)];
@@ -373,6 +378,10 @@ mod tests {
         let made = row_in(&text, None, "en");
         assert_eq!((made.title.as_str(), made.detail.text.as_str()), ("Text from screen", "3 lines - 118 characters - 14:52"));
         assert!(made.actions.is_empty() && made.primary.is_none(), "the text is not kept: nothing to do");
+        let kept = FeedItem::Entry(HistoryEntry { id: id(9), created: NOON, body: EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: true }) });
+        let copies = row_in(&kept, None, "en");
+        assert_eq!(copies.actions.iter().map(|action| action.act).collect::<Vec<_>>(), [RowAct::Copy], "kept text can be copied back");
+        assert_eq!(copies.primary.map(|main| main.act), Some(RowAct::Copy));
         let one = FeedItem::Entry(HistoryEntry { id: id(7), created: NOON, body: EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: false }) });
         assert_eq!(row_in(&one, None, "en").detail.text, "1 line - 1 character - 14:52");
         assert_eq!(row_in(&one, None, "fr").detail.text, "1\u{a0}ligne - 1\u{a0}caract\u{e8}re - 14:52");

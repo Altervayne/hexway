@@ -40,6 +40,8 @@ pub(in crate::app) struct KnownHistory {
     /// whose Recycle Bin is sure.
     fixed: Vec<EntryId>,
     payload_bytes: u64,
+    /// An answer has said what the clipboard-only images take.
+    space_read: bool,
     /// Counts the answers and removals that changed the list or a file's
     /// state.
     revision: u64,
@@ -92,6 +94,7 @@ impl KnownHistory {
             }
         }
         self.payload_bytes = answer.payload_bytes;
+        self.space_read = true;
         gone
     }
 
@@ -203,9 +206,16 @@ impl KnownHistory {
     }
 
     /// The bytes the clipboard-only images take.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the Screen tools page shows the space used (phase 14)"))]
     pub(in crate::app) fn payload_bytes(&self) -> u64 {
         self.payload_bytes
+    }
+
+    /// The bytes and the count of the clipboard-only images, as the last
+    /// answer found them; `None` before any answer.
+    pub(in crate::app) fn clipboard_space(&self) -> Option<(u64, usize)> {
+        let items = self.read.as_deref().filter(|_| self.space_read)?;
+        let images = items.iter().filter(|item| matches!(item, FeedItem::Entry(entry) if entry.kept_payload_bytes().is_some())).count();
+        Some((self.payload_bytes(), images))
     }
 }
 
@@ -294,6 +304,23 @@ mod tests {
         assert_eq!(listed(&known), [id(2)]);
         known.put_back(&held);
         assert_eq!(listed(&known), [id(3), id(2)], "Undo puts back the held one, not the recycled one");
+    }
+
+    #[test]
+    fn the_clipboard_space_is_unknown_until_an_answer_and_then_counts_the_images_the_list_keeps() {
+        use crate::app::module_history::entries::{CaptureNote, CaptureWrite};
+        use crate::config::CaptureMode;
+        let mut known = KnownHistory::default();
+        assert_eq!(known.clipboard_space(), None, "nothing read yet");
+        let mut note = CaptureNote::new(id(1), NOON, CaptureMode::Region, (8, 8));
+        let png: Arc<[u8]> = Arc::from(&b"\x89PNG kept"[..]);
+        let CaptureWrite::Add(shot, _) = note.write(None, Some(&png)) else { panic!("an add") };
+        let measure = entry_of_measure(id(2), NOON, RulerMode::Box, (1, 1), "1");
+        let items: Arc<[FeedItem]> = Arc::from(vec![FeedItem::Entry(shot), FeedItem::Entry(measure)]);
+        known.take(ReadAnswer { payload_bytes: 9, ..answer_of(items) });
+        assert_eq!(known.clipboard_space(), Some((9, 1)), "one image of nine bytes; the measure keeps none");
+        known.take(answer(Some(Vec::new()), Vec::new(), 0));
+        assert_eq!(known.clipboard_space(), Some((0, 0)), "an empty history reads as nothing used");
     }
 
     fn colours_listed(known: &KnownHistory) -> Vec<(String, i64)> {

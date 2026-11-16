@@ -91,7 +91,7 @@ pub use settings::editor::{
     MemberLine, RecordOpen, RecordRequest, WindowChoice,
 };
 pub use settings::{
-    BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, ColourAction, TrayLine, WindowsTrayLine, ChordKey, ChordKeyEvent,
+    ClipboardSpace, BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, ColourAction, TrayLine, WindowsTrayLine, ChordKey, ChordKeyEvent,
     ExportReview, FolderKind, FolderLine, BandCascade, BandLine, BandOffer, band_lines,
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft, RECORD_MINIMUM_SIZE, RECORD_SIZE, RunAnswer,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
@@ -115,8 +115,8 @@ pub use hexpick::{
 pub use hexsnap::{
     BORDER, CaptureChip, CapturePainter, CaptureScreen, ChipAction, ChipFace, FACE_SIDE, HeldFacts, NoteMark,
     RECORD_BAR_MARGIN, RecordBar, RecordBarAction, RecordBarFace, RecordEnd, SavedAfter, SnapControl, StripSide,
-    THUMBNAIL, chip_size, draw_countdown_face, draw_record_strip, length_words, record_bar_size, record_chip_face,
-    size_words, snap_control, snap_shortcut,
+    THUMBNAIL, chip_size, draw_countdown_face, draw_record_strip, file_size_words, length_words, record_bar_size,
+    record_chip_face, size_words, snap_control, snap_shortcut,
 };
 #[cfg(test)]
 pub use hexsnap::card_fits;

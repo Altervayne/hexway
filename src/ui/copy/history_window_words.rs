@@ -68,6 +68,9 @@ pub const HISTORY_FACT_LOCATION: TextKey = TextKey::new("history.window.fact_loc
 pub const HISTORY_FACT_MODE: TextKey = TextKey::new("history.window.fact_mode");
 pub const HISTORY_FACT_LINES: TextKey = TextKey::new("history.window.fact_lines");
 pub const HISTORY_FACT_CHARACTERS: TextKey = TextKey::new("history.window.fact_characters");
+/// The sheet's line on read text, and its value when the full text is kept.
+pub const HISTORY_FACT_TEXT: TextKey = TextKey::new("history.window.fact_text");
+pub const HISTORY_TEXT_KEPT: TextKey = TextKey::new("history.window.text_kept");
 /// A size under a megabyte, in whole kilobytes (a started kilobyte counts).
 /// {value}: the number.
 pub const HISTORY_SIZE_KILOBYTES: TemplateKey<1> = TemplateKey::new("history.window.size_kilobytes", ["value"]);

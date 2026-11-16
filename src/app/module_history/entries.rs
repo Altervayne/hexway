@@ -13,7 +13,7 @@ use std::sync::Arc;
 use crate::config::module_history::{
     EntryBody, EntryId, FileReference, HistoryEntry, Measure, Payload, PayloadKind, Recording, Screenshot, Sound, TextRead,
 };
-use crate::config::{CaptureMode, RulerMode};
+use crate::config::{CaptureMode, HexsnapSettings, RulerMode};
 use crate::screen_tools::Tracks;
 use crate::ui::RecordEnd;
 
@@ -89,6 +89,12 @@ pub(in crate::app) fn entry_of_text(id: EntryId, created: i64, text: &str, keep_
     let (read, kept) = TextRead::of(text, keep_text);
     let payload = kept.map(|kept| (PayloadKind::Text, Arc::<[u8]>::from(kept.as_bytes())));
     (HistoryEntry { id, created, body: EntryBody::Text(read) }, payload)
+}
+
+/// The note of `text` read from the screen under Hexsnap's `settings`: its
+/// full text goes with it only when they keep read text.
+pub(in crate::app) fn text_note(id: EntryId, created: i64, text: &str, settings: &HexsnapSettings) -> (HistoryEntry, Option<NotePayload>) {
+    entry_of_text(id, created, text, settings.keep_text)
 }
 
 /// The entry of a recording that ended as `end`, its file at `path`: only a

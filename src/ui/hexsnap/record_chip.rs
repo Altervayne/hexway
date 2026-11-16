@@ -20,7 +20,7 @@ use crate::ui::copy::{
     RECORD_NOTHING, RECORD_SAVED, RECORD_SCREENS_CHANGED, RECORD_STILL_SAVING, RECORD_STOPPED, RECORD_TOO_SMALL,
     RECORD_WITHOUT_EITHER, RECORD_WITHOUT_MICROPHONE, RECORD_WITHOUT_SOUND, SNAP_OPEN, SNAP_SHOW_IN_FOLDER,
 };
-use crate::ui::copy::HISTORY;
+use crate::ui::copy::{HISTORY, HISTORY_SIZE_KILOBYTES};
 use crate::screen_tools::Tracks;
 
 const MEGABYTE: u64 = 1 << 20;
@@ -97,6 +97,15 @@ pub fn size_words(bytes: u64, catalog: &Catalog) -> String {
         return catalog.fill(RECORD_GIGABYTES, [&catalog.decimal_text(&tenths)]);
     }
     catalog.fill(RECORD_MEGABYTES, [&(bytes.div_ceil(MEGABYTE)).to_string()])
+}
+
+/// A size as the history says it: whole kilobytes under a megabyte (a
+/// started kilobyte counts, so 9 bytes read "1 KB"), else `size_words`.
+pub fn file_size_words(bytes: u64, catalog: &Catalog) -> String {
+    if bytes >= MEGABYTE {
+        return size_words(bytes, catalog);
+    }
+    catalog.fill(HISTORY_SIZE_KILOBYTES, [&bytes.div_ceil(1024).to_string()])
 }
 
 /// The chip's face for `end`.

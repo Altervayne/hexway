@@ -130,6 +130,7 @@ impl AppState {
                 self.request_launch("the folder", LaunchRequest::open(path));
             }
             SettingsAction::OpenWindowsPage(page) => self.request_launch(page, LaunchRequest::open(page)),
+            SettingsAction::OpenModulesHistory => self.open_modules_history(),
             SettingsAction::Quit => self.quit_hexway(),
             SettingsAction::CaptureStarted => self.begin_shortcut_capture(),
             SettingsAction::CaptureEnded => self.stop_shortcut_capture(),

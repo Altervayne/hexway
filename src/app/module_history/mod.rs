@@ -19,6 +19,8 @@ mod feed;
 mod file_facts;
 mod file_probe;
 mod image_copy;
+#[cfg(test)]
+mod keep_text_tests;
 mod known;
 mod purge_order;
 #[cfg(test)]
@@ -41,10 +43,12 @@ mod writer_tests;
 
 // -- Crate Imports --
 pub(in crate::app) use entries::{
-    CaptureNote, CaptureWrite, NotePayload, entry_of_measure, entry_of_recording, entry_of_recovered, entry_of_text,
+    CaptureNote, CaptureWrite, NotePayload, entry_of_measure, entry_of_recording, entry_of_recovered, text_note,
 };
+#[cfg(test)]
+pub(in crate::app) use entries::entry_of_text;
 pub(in crate::app) use feed::{FeedItem, UNTIMED};
-pub(in crate::app) use image_copy::StillReader;
+pub(in crate::app) use image_copy::{CopyJob, CopyRead, StillReader};
 pub(in crate::app) use known::KnownHistory;
 pub(in crate::app) use purge_order::{PurgeDone, PurgeOrder};
 pub(in crate::app) use recycler::{FileRecycler, RecycleAnswer};

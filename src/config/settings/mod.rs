@@ -25,6 +25,8 @@ mod section_class;
 mod session;
 mod session_change;
 #[cfg(test)]
+mod shared_history_tests;
+#[cfg(test)]
 mod settings_regression;
 mod store;
 mod step_label;

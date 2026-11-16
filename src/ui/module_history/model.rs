@@ -35,6 +35,8 @@ pub enum FactLabel {
     Mode,
     Lines,
     Characters,
+    /// Whether the text read from the screen is kept.
+    Text,
 }
 
 /// A line of the detail sheet, or a note the sheet's preview carries.

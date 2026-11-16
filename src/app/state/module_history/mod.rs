@@ -107,6 +107,9 @@ pub(super) struct ModuleHistoryApp {
     panel_pixels: Option<(u32, u32)>,
     /// What the history window last asked of the reader and the thumbnails.
     window: WindowAsk,
+    /// The Screen tools page showed at the last look, so it asks the reader
+    /// once as it comes into view.
+    space_page_shown: bool,
     /// The worker that reads a still for the clipboard, started on the first
     /// copy.
     stills: Option<StillReader>,
@@ -158,6 +161,7 @@ impl ModuleHistoryApp {
             panel_asked: None,
             panel_pixels: None,
             window: WindowAsk::default(),
+            space_page_shown: false,
             stills: None,
             still_key: None,
             copy_results: Rc::default(),

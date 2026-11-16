@@ -19,7 +19,7 @@ use std::rc::Rc;
 use super::super::AppState;
 use super::super::start_runs::folder_request;
 use super::panel_rows::row_key;
-use crate::app::module_history::{FeedItem, StillReader};
+use crate::app::module_history::{CopyJob, CopyRead, FeedItem, StillReader};
 use crate::config::module_history::{
     EntryBody, FileReference, FileState, HistoryEntry, Payload, PayloadKind, payload_path,
 };
@@ -120,6 +120,13 @@ impl AppState {
                         None => self.mark_history_copy(key, true),
                     }
                 }
+                EntryBody::Text(text) if text.text_kept => {
+                    let folder = self.module_history.folders.as_ref().map(|folders| folders.of(entry.kind().module()));
+                    match folder {
+                        Some(folder) => self.copy_read(key, payload_path(folder, &entry.id, PayloadKind::Text), CopyJob::Text),
+                        None => self.mark_history_copy(key, true),
+                    }
+                }
                 EntryBody::Recording(_) | EntryBody::Text(_) => {}
             },
             None => {
@@ -192,6 +199,13 @@ impl AppState {
     /// once it is. One copy is under way at a time: a second ask while it
     /// is, a double click, is let go.
     fn copy_still(&mut self, key: u64, source: PathBuf) {
+        self.copy_read(key, source, CopyJob::Still);
+    }
+
+    /// Have the worker read what `job` names at `source` (a still, or the
+    /// text an entry kept) for the row under `key`; the clipboard takes it
+    /// once it is read. One copy is under way at a time.
+    fn copy_read(&mut self, key: u64, source: PathBuf, job: CopyJob) {
         if self.module_history.still_key.is_some() {
             return;
         }
@@ -210,7 +224,7 @@ impl AppState {
                 }
             }
         }
-        if self.module_history.stills.as_ref().is_some_and(|worker| worker.ask(key, source)) {
+        if self.module_history.stills.as_ref().is_some_and(|worker| worker.ask(key, source, job)) {
             self.module_history.still_key = Some(key);
             return;
         }
@@ -224,11 +238,19 @@ impl AppState {
     pub(in crate::app::state) fn drain_still_copies(&mut self) {
         let answers = self.module_history.stills.as_ref().map(StillReader::answers).unwrap_or_default();
         for (key, answer) in answers {
-            let Some(still) = answer else {
-                eprintln!("hexway: that image could not be read, so it was not copied");
-                self.module_history.still_key = None;
-                self.mark_history_copy(key, true);
-                continue;
+            let still = match answer {
+                Some(CopyRead::Still(still)) => still,
+                Some(CopyRead::Text(text)) => {
+                    // The row's copy follows the text's own path; its result frees the slot.
+                    self.copy_row_text(key, text);
+                    continue;
+                }
+                None => {
+                    eprintln!("hexway: that could not be read, so it was not copied");
+                    self.module_history.still_key = None;
+                    self.mark_history_copy(key, true);
+                    continue;
+                }
             };
             let owner = self.host.handle();
             let poster = owner.worker_poster();

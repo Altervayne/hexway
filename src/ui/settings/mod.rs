@@ -14,6 +14,7 @@ mod band_model;
 mod band_tools;
 mod capture;
 mod capture_input;
+mod clipboard_meter;
 mod colours;
 mod content;
 mod content_draw;
@@ -117,6 +118,8 @@ mod screen_select;
 mod screen_text;
 mod screen_tools_rows;
 mod snap_field;
+#[cfg(test)]
+mod history_rows_tests;
 mod snap_rows;
 #[cfg(test)]
 mod snap_rows_tests;
@@ -155,7 +158,7 @@ pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft, converter_mode:
 pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
-    ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
+    ClipboardSpace, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
     ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
 };
 pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};

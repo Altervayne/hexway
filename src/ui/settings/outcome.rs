@@ -122,6 +122,8 @@ pub enum SettingsAction {
     OpenUninstaller,
     OpenConfigFile,
     OpenPath(String),
+    /// Open the modules history window.
+    OpenModulesHistory,
     /// Open the page of Windows' settings this URI names.
     OpenWindowsPage(&'static str),
     /// Quit Hexway, after its confirm.

@@ -62,6 +62,7 @@ impl AppState {
             self.announce_in_settings(words, None);
         }
         self.show_pane(Pane::Settings);
+        self.follow_history_space_page();
     }
 
     /// Draw `pane`'s new window, show it in front, and give it its button.
@@ -87,6 +88,7 @@ impl AppState {
             instance.handle.place_system_caret(None);
         }
         self.settings_app.instance = None;
+        self.follow_history_space_page();
         self.takeover.keys_refused = None;
         self.refresh_window_lists();
     }
@@ -203,6 +205,7 @@ impl AppState {
         self.act_on_settings_outcome(outcome);
         if matches!(self.settings_app.acting, Pane::Converter | Pane::ModulesHistory) { self.follow_converter_tip(); }
         self.follow_start_with_windows_page();
+        self.follow_history_space_page();
     }
 }
 

@@ -14,7 +14,9 @@ use crate::render::theme::Palette;
 use crate::render::{LayerPainter, LogicalRect, LogicalSize, RenderDevice};
 use crate::ui::settings::band_model::{BandChoice, band_lines};
 use crate::ui::settings::layout::Block;
+use crate::ui::settings::model::ClipboardSpace;
 use crate::ui::settings::pages::Page;
+use crate::ui::settings::rows::RowId;
 use crate::ui::settings::target::Target;
 use crate::ui::settings::test_model::model;
 use crate::ui::settings::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, SettingsPainter, SettingsView};
@@ -122,6 +124,47 @@ fn every_part_of_every_page_stays_in_its_card_in_english_and_french_narrow_and_w
             }
         }
     }
+}
+
+#[test]
+fn the_history_group_and_the_bar_page_stay_in_their_cards_in_every_state_of_the_space_used() {
+    const MEGABYTE: u64 = 1 << 20;
+    let device = RenderDevice::new().expect("a render device");
+    let states = [
+        None,
+        Some(ClipboardSpace { bytes: 0, images: 0 }),
+        Some(ClipboardSpace { bytes: 212 * MEGABYTE, images: 38 }),
+        Some(ClipboardSpace { bytes: 500 * MEGABYTE, images: 50 }),
+    ];
+    for tag in ["en", "fr"] {
+        let catalog = Catalog::bundled(tag).expect("a bundled catalog");
+        for width in [SETTINGS_MINIMUM_SIZE.width, SETTINGS_SIZE.width, 1900.0] {
+            for space in states {
+                for page in [Page::Bar, Page::ScreenTools] {
+                    let mut view = view(catalog, width);
+                    view.model.screen_tools.snap.clipboard_space = space;
+                    view.activate(Target::Nav(page), Instant::now());
+                    draw(&device, &mut view);
+                    assert_eq!(strays(&view), [], "{page:?} with {space:?} in {tag} at {width}");
+                    let hit = |target: Target| view.hits.iter().any(|(_, drawn)| *drawn == target);
+                    assert_eq!(hit(Target::Toggle(RowId::KeepHistoryText)), page == Page::ScreenTools, "the switch");
+                    assert_eq!(hit(Target::Button(RowId::ManageHistory)), page == Page::ScreenTools, "the way to the window");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_way_to_the_history_window_is_not_drawn_where_a_program_has_none() {
+    let device = RenderDevice::new().expect("a render device");
+    let catalog = Catalog::bundled("en").expect("a bundled catalog");
+    let mut view = view(catalog, SETTINGS_SIZE.width);
+    view.model.screen_tools.snap.history_link_hidden = true;
+    view.activate(Target::Nav(Page::ScreenTools), Instant::now());
+    draw(&device, &mut view);
+    assert!(view.hits.iter().all(|(_, target)| *target != Target::Button(RowId::ManageHistory)));
+    assert!(view.hits.iter().any(|(_, target)| *target == Target::Toggle(RowId::KeepHistoryText)), "the switch is drawn");
 }
 
 #[test]

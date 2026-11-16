@@ -63,7 +63,7 @@ pub(in crate::ui) fn row_shown(model: &SettingsModel, page: Page, screen: usize,
         RowId::TaskbarChanges => model.taskbar.state == TaskbarState::Flow,
         RowId::HiveHotkeysEmpty => model.hive_hotkeys.is_empty(),
         // Windows' page for the key shows while Windows holds the key.
-        RowId::PrintScreenWindows => super::snap_rows::shown(model, id),
+        RowId::PrintScreenWindows | RowId::ManageHistory => super::snap_rows::shown(model, id),
         id if is_screen_row(id) => bar.is_some(),
         _ => true,
     }

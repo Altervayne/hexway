@@ -15,7 +15,7 @@ use super::model::FactLabel;
 use crate::locale::TextKey;
 use crate::render::LogicalRect;
 use crate::ui::copy::{
-    HISTORY_FACT_CHARACTERS, HISTORY_FACT_LENGTH, HISTORY_FACT_LINES, HISTORY_FACT_LOCATION, HISTORY_FACT_MODE,
+    HISTORY_FACT_CHARACTERS, HISTORY_FACT_TEXT, HISTORY_FACT_LENGTH, HISTORY_FACT_LINES, HISTORY_FACT_LOCATION, HISTORY_FACT_MODE,
     HISTORY_FACT_PIXELS, HISTORY_FACT_SIZE, HISTORY_FACT_TYPE,
 };
 
@@ -64,6 +64,7 @@ pub(super) fn fact_label(label: FactLabel) -> TextKey {
         FactLabel::Mode => HISTORY_FACT_MODE,
         FactLabel::Lines => HISTORY_FACT_LINES,
         FactLabel::Characters => HISTORY_FACT_CHARACTERS,
+        FactLabel::Text => HISTORY_FACT_TEXT,
     }
 }
 
