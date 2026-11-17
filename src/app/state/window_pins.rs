@@ -108,8 +108,7 @@ impl AppState {
         let Some(order) = order_after_edit(self.dragged_order(bar), shown, slot, &now) else {
             return;
         };
-        self.windows.order.retain(|(handle, _)| *handle != bar);
-        self.windows.order.push((bar, order));
+        self.keep_order(bar, order);
         self.refresh_window_lists();
     }
 }
