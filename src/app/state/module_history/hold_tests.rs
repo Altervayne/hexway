@@ -81,6 +81,21 @@ fn a_colour_removed_goes_with_its_pick_and_undo_puts_it_back_where_it_was() {
 }
 
 #[test]
+fn a_clear_of_some_of_the_entries_purges_those_only_and_undo_puts_back_exactly_them() {
+    let items = [measure(1), measure(2), text(3), measure(4)];
+    let mut history = history_of(&items, Vec::new());
+    let shown = vec![items[1].clone(), items[3].clone()];
+    history.hold_removal(shown, HoldKind::Clear, Instant::now());
+    assert_eq!(listed(&history), [id_of(&items[0]), id_of(&items[2])], "the others stay listed");
+    assert!(history.undo_hold());
+    assert_eq!(listed(&history), items.iter().map(id_of).collect::<Vec<_>>(), "Undo restores those two in their places");
+    history.hold_removal(vec![items[1].clone(), items[3].clone()], HoldKind::Clear, Instant::now());
+    let commit = history.end_hold().expect("written");
+    assert_eq!(purged(&commit), [id_of(&items[1]), id_of(&items[3])]);
+    assert!(commit.purges.iter().all(|(_, _, scope)| *scope == crate::config::module_history::PurgeScope::Entries), "a store with entries left is never emptied");
+}
+
+#[test]
 fn the_hold_is_written_once_its_time_is_up_and_not_before() {
     let items = [measure(1), measure(2)];
     let mut history = history_of(&items, Vec::new());

@@ -6341,6 +6341,8 @@ text_kept = Kept
 size_kilobytes = {value} KB
 # Under the preview of text read from the screen when none was kept.
 text_not_kept = Text is not kept
+# The same, when the text was too long to keep.
+text_too_long = Text is too long to keep
 # The detail sheet's and the context menu's act that takes an entry out of the
 # history, its file left where it is; and the same act over several selected.
 remove_from_history = Remove from history
@@ -6369,6 +6371,14 @@ clear_question[other] = Clear {count} entries? Files and favourites stay.
 # entries; {images}: how many images, as clear_images says it.
 clear_question_images[one] = Clear {count} entry, {images}? Files and favourites stay.
 clear_question_images[other] = Clear {count} entries, including {images}? Files and favourites stay.
+# The same while a search is typed: the entries are the results it shows.
+# {count}: how many.
+clear_results[one] = Clear {count} result? Files and favourites stay.
+clear_results[other] = Clear {count} results? Files and favourites stay.
+# The same, with clipboard-only images among them. {count}: how many results;
+# {images}: how many images, as clear_images says it.
+clear_results_images[one] = Clear {count} result, {images}? Files and favourites stay.
+clear_results_images[other] = Clear {count} results, including {images}? Files and favourites stay.
 # The images clear_question_images names. {count}: how many.
 clear_images[one] = {count} clipboard-only image
 clear_images[other] = {count} clipboard-only images

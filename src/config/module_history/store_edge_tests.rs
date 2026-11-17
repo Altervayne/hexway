@@ -22,7 +22,7 @@ use std::path::PathBuf;
 const MB: u64 = 1024 * 1024;
 
 fn text(counter: u16, created: i64) -> HistoryEntry {
-    entry(counter, created, EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: false }))
+    entry(counter, created, EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: false, too_long: false }))
 }
 
 #[test]

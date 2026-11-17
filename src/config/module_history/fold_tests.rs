@@ -29,7 +29,7 @@ pub(super) const SNAP: HistoryModule = HistoryModule::Hexsnap;
 const WRITER: u32 = 0x1A2C;
 
 pub(super) fn text(counter: u16, kept: bool) -> HistoryEntry {
-    entry(counter, AT + i64::from(counter), EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: kept }))
+    entry(counter, AT + i64::from(counter), EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: kept, too_long: false }))
 }
 
 /// The order of the test writer's record `sequence`, written that many
@@ -211,7 +211,7 @@ fn an_orphan_payload_a_day_old_is_adopted_back_and_a_young_one_waits() {
     assert_eq!(shot.created, AT);
     let EntryBody::Screenshot(screenshot) = &shot.body else { panic!("a screenshot") };
     assert_eq!((screenshot.width, screenshot.height, screenshot.payload), (1280, 720, Some(Payload::Kept { bytes: 32 })));
-    assert_eq!(adopted.store.entry(&id(2)).unwrap().body, EntryBody::Text(TextRead { characters: 17, lines: 2, text_kept: true }));
+    assert_eq!(adopted.store.entry(&id(2)).unwrap().body, EntryBody::Text(TextRead { characters: 17, lines: 2, text_kept: true, too_long: false }));
     assert!(garbage.exists() && adopted.store.entry(&id(3)).is_none(), "a file that does not read is left alone");
 }
 

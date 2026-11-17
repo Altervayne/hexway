@@ -320,7 +320,7 @@ mod tests {
         assert_eq!(measure.kind, HistoryKind::Measure);
         assert!(measure.search.iter().any(|words| words == "142 x 68"));
 
-        let body = EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false });
+        let body = EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false, too_long: false });
         let text = item(&FeedItem::Entry(HistoryEntry { id: id(6), created: NOON, body }), &[]);
         assert_eq!((text.kind, text.bytes), (HistoryKind::Text, None));
         assert_eq!(text.search, ["Text from screen"], "the text is not kept, so only its name is searched");

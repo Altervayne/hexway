@@ -77,8 +77,8 @@ fn every_kind() -> Vec<HistoryEntry> {
         entry(3, AT + 2, shot(Some(Payload::Dropped), None)),
         entry(4, AT + 3, EntryBody::Recording(recording)),
         entry(5, AT + 4, EntryBody::Recording(recovered)),
-        entry(6, AT + 5, EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false })),
-        entry(7, AT + 6, EntryBody::Text(TextRead { characters: 24, lines: 1, text_kept: true })),
+        entry(6, AT + 5, EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false, too_long: true })),
+        entry(7, AT + 6, EntryBody::Text(TextRead { characters: 24, lines: 1, text_kept: true, too_long: false })),
         entry(8, AT + 7, EntryBody::Measure(Measure { mode: RulerMode::Box, width: 142, height: 68, copied: "142 x 68".to_owned() })),
     ]
 }
@@ -133,7 +133,7 @@ fn a_hand_written_store_reads_into_the_entries_the_history_shows() {
     assert_eq!(kinds, ["Screenshot", "Recording", "Text", "Screenshot", "Screenshot"]);
     let EntryBody::Recording(recording) = &read.entries[1].body else { panic!("a recording") };
     assert_eq!((recording.duration_ms, recording.sound, recording.width), (Some(42_000), Sound::System, Some(1920)));
-    assert_eq!(read.entries[2].body, EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false }));
+    assert_eq!(read.entries[2].body, EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false, too_long: false }));
     assert_eq!(read.entries[3].kept_payload_bytes(), Some(1_153_433), "clipboard-only, image kept");
     let EntryBody::Screenshot(gone) = &read.entries[4].body else { panic!("a screenshot") };
     assert_eq!((gone.payload, &gone.file), (Some(Payload::Dropped), &None), "Image no longer kept");
@@ -172,7 +172,7 @@ fn keys_and_entries_this_build_does_not_read_survive_a_save_in_place() {
     assert_eq!(before.entries.len(), 1);
     let others: Vec<_> = before.others.iter().map(|other| (other.id.clone(), other.created)).collect();
     assert_eq!(others, [(id(2), Some(AT + 1)), (id(3), Some(AT + 2))], "unknown kind, and a recording missing its length");
-    let added = entry(9, AT + 9, EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: false }));
+    let added = entry(9, AT + 9, EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: false, too_long: false }));
     let update = EntryUpdate { id: id(1), keys: vec![("characters".to_owned(), "6".to_owned())] };
     let after = saved(&scratch.path, |_| [adds(std::slice::from_ref(&added)), update.operations()].concat());
     let text = std::fs::read_to_string(store_path(&scratch.path)).unwrap();
@@ -247,7 +247,7 @@ fn the_count_cap_removes_the_oldest_unknown_kinds_included() {
 
     let scratch = ScratchDirectory::new("module_history_count_cap");
     let mut many: Vec<_> = (0..201).map(|counter| entry(counter, AT + i64::from(counter), shot(None, None))).collect();
-    many[0].body = EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: false });
+    many[0].body = EntryBody::Text(TextRead { characters: 1, lines: 1, text_kept: false, too_long: false });
     let mut lines = adds(&many);
     lines.push(StoreOperation::InsertRecord {
         section: id(500).section(),

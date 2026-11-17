@@ -19,6 +19,7 @@ use crate::render::{Error as RenderError, Fill, Glyph, LogicalRect, RenderContex
 use crate::ui::controls::{centred_box, control_plate, draw_focus_ring, wrap};
 use crate::ui::copy::{
     HISTORY_CLEAR_GO, HISTORY_CLEAR_HISTORY, HISTORY_CLEAR_IMAGES, HISTORY_CLEAR_QUESTION, HISTORY_CLEAR_QUESTION_IMAGES,
+    HISTORY_CLEAR_RESULTS, HISTORY_CLEAR_RESULTS_IMAGES,
     HISTORY_FILTER_ALL, HISTORY_FILTER_COLOURS, HISTORY_FILTER_FAVOURITES, HISTORY_FILTER_MEASURES,
     HISTORY_FILTER_RECORDINGS, HISTORY_FILTER_SCREENSHOTS, HISTORY_FILTER_TEXT, HISTORY_REMOVE_MISSING,
 };
@@ -101,13 +102,16 @@ pub(super) fn draw_rail(context: &mut RenderContext<'_>, scene: &Scene<'_>, fram
 }
 
 /// What the confirm of a Clear asks: how many entries go and, when there
-/// are any, how many clipboard-only images among them.
-pub(super) fn clear_question(catalog: &Catalog, entries: usize, images: usize) -> String {
+/// are any, how many clipboard-only images among them. While a search is
+/// typed (`results`), the entries are the ones it shows, and it says so.
+pub(super) fn clear_question(catalog: &Catalog, (entries, images): (usize, usize), results: bool) -> String {
+    let (plain, with_images) =
+        if results { (HISTORY_CLEAR_RESULTS, HISTORY_CLEAR_RESULTS_IMAGES) } else { (HISTORY_CLEAR_QUESTION, HISTORY_CLEAR_QUESTION_IMAGES) };
     if images == 0 {
-        return catalog.count(HISTORY_CLEAR_QUESTION, entries, []);
+        return catalog.count(plain, entries, []);
     }
     let named = catalog.count(HISTORY_CLEAR_IMAGES, images, []);
-    catalog.count(HISTORY_CLEAR_QUESTION_IMAGES, entries, [&named])
+    catalog.count(with_images, entries, [&named])
 }
 
 /// The rail's links at its foot, or the confirm of a Clear in the place of
@@ -120,9 +124,9 @@ fn draw_links(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame,
         _ => None,
     };
     let inner = frame.rail_items().first().map_or(0.0, |(_, place)| place.width()) - 2.0 * CONFIRM_PADDING;
-    let lines = asked.map(|(entries, images)| {
+    let lines = asked.map(|counts| {
         let measure = |text: &str| context.measure_text(text, TextStyle::Caption).width;
-        wrap(&measure, &clear_question(scene.catalog, entries, images), inner)
+        wrap(&measure, &clear_question(scene.catalog, counts, state.searching()), inner)
     });
     let clear_height = match (&lines, state.offers_clear()) {
         (_, false) => 0.0,

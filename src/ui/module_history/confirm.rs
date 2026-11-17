@@ -12,6 +12,7 @@
 //! (the Delete key), and every entry whose file is missing.
 
 // -- Std Imports --
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
@@ -30,8 +31,8 @@ pub(in crate::ui) enum Asked {
     Delete(u64),
     /// Delete the files of the selected entries that may go: their keys.
     DeleteMany(Vec<u64>),
-    /// Clear every entry the filter lists: their keys, and how many of them
-    /// are clipboard-only images the history keeps.
+    /// Clear every entry the filter lists, or the search shows: their keys,
+    /// and how many of them are clipboard-only images the history keeps.
     Clear { keys: Vec<u64>, images: usize },
 }
 
@@ -50,10 +51,17 @@ impl HistoryWindowState {
         self.shown_keys().into_iter().filter(|key| self.is_selected(*key) && self.row(*key).is_some_and(|item| item.deletable)).collect()
     }
 
-    /// The keys of every entry the filter lists, whatever is searched, and
-    /// how many of them are clipboard-only images the history keeps.
+    /// The keys of every entry the filter lists, and how many of them are
+    /// clipboard-only images the history keeps. While a search is typed, only
+    /// the entries it shows.
     pub(in crate::ui) fn clear_subject(&self) -> (Vec<u64>, usize) {
-        let items: Vec<_> = self.model.items().filter(|item| self.filter.admits(item) && item.kind != HistoryKind::Favourite).collect();
+        let shown: HashSet<u64> = if self.searching() { self.shown_keys().into_iter().collect() } else { HashSet::new() };
+        let within = |key: u64| !self.searching() || shown.contains(&key);
+        let items: Vec<_> = self
+            .model
+            .items()
+            .filter(|item| self.filter.admits(item) && item.kind != HistoryKind::Favourite && within(item.row.key))
+            .collect();
         let images = items.iter().filter(|item| item.kept_image).count();
         (items.iter().map(|item| item.row.key).collect(), images)
     }
@@ -90,7 +98,7 @@ impl HistoryWindowState {
     /// Favourites, which lists starred colours a Clear must never seem to
     /// touch.
     pub(in crate::ui) fn offers_clear(&self) -> bool {
-        self.filter != HistoryFilter::Favourites
+        self.filter != HistoryFilter::Favourites && !self.clear_subject().0.is_empty()
     }
 
     /// Whether `asked` is what a confirm would ask now.

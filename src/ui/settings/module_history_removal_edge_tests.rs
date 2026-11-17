@@ -17,7 +17,7 @@ use super::outcome::SettingsAction;
 use super::target::Target;
 use crate::config::BarStyle;
 use crate::render::{LogicalSize, RenderDevice};
-use crate::ui::module_history::sample_tests::{many_shots, sample};
+use crate::ui::module_history::sample_tests::{feed, many_shots, sample};
 use crate::ui::module_history::{Asked, HistoryFilter, MODULES_HISTORY_SIZE, WindowTarget};
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers, StartPointerEvent};
 use crate::ui::{ConverterTipOwner, HistoryAction, WindowItem};
@@ -118,6 +118,92 @@ fn a_confirm_closes_on_a_resize_on_losing_the_foreground_and_on_another_selectio
     draw(&device, &mut view);
     click_on(&mut view, 3, CONTROL, Instant::now() + Duration::from_secs(5));
     assert_eq!(asked(&view), None, "another entry joined the selection");
+}
+
+#[test]
+fn clear_with_a_search_takes_only_the_entries_it_shows_and_the_search_stays_over_the_empty_list() {
+    let device = RenderDevice::new().expect("a render device");
+    let items = sample();
+    let mut view = window_of("en", BarStyle::Premium, MODULES_HISTORY_SIZE, items.clone());
+    draw(&device, &mut view);
+    let (all, _) = state_mut(&mut view).clear_subject();
+    assert_eq!(all.len(), items.len(), "no search: every entry the filter lists, as before");
+    state_mut(&mut view).edit_search(|edit| edit.insert("2026-11-08"));
+    draw(&device, &mut view);
+    let (mut subject, images) = state_mut(&mut view).clear_subject();
+    subject.sort_unstable();
+    assert_eq!((subject.as_slice(), images), (&[9, 11, 12][..], 0), "the two shots and the recording the search shows");
+    let link = hit_of(&view, WindowTarget::ClearHistory);
+    click(&mut view, centre(link));
+    let Some(Asked::Clear { keys: mut asked_keys, .. }) = asked(&view) else { panic!("Clear asks") };
+    asked_keys.sort_unstable();
+    assert_eq!(asked_keys, subject, "it asks for the shown ones");
+    draw(&device, &mut view);
+    state_mut(&mut view).age_confirm(Duration::from_secs(1));
+    let go = hit_of(&view, WindowTarget::ConfirmGo);
+    let SettingsAction::ModulesHistory(HistoryAction::Clear(mut cleared)) = click(&mut view, centre(go)) else { panic!("Clear acts") };
+    cleared.sort_unstable();
+    assert_eq!(cleared, subject, "the keys that go are the shown ones and no other");
+    let left: Vec<_> = items.into_iter().filter(|item| !cleared.contains(&item.row.key)).collect();
+    assert!(view.modules_set_feed(feed(left)));
+    draw(&device, &mut view);
+    let state = state(&view);
+    assert!(state.searching() && state.search.text() == "2026-11-08", "the search stays as typed");
+    assert!(state.empty().is_some(), "and shows its empty state");
+}
+
+fn ask_clear(view: &mut SettingsView) -> bool {
+    let state = state_mut(view);
+    let (keys, images) = state.clear_subject();
+    state.ask(Asked::Clear { keys, images }, false, Instant::now())
+}
+
+#[test]
+fn a_confirm_never_comes_back_after_the_search_is_edited_and_a_fresh_ask_starts_unarmed() {
+    let device = RenderDevice::new().expect("a render device");
+    let mut view = window_of("en", BarStyle::Premium, MODULES_HISTORY_SIZE, sample());
+    draw(&device, &mut view);
+    state_mut(&mut view).edit_search(|edit| edit.insert("2026-11-0"));
+    assert!(ask_clear(&mut view));
+    state_mut(&mut view).age_confirm(Duration::from_secs(1));
+    state_mut(&mut view).edit_search(|edit| edit.insert("8"));
+    state_mut(&mut view).edit_search(|edit| edit.backspace());
+    assert!(state(&view).confirm().is_none(), "backing out to the same search does not bring it back");
+    assert!(state_mut(&mut view).accept_confirm(Instant::now() + Duration::from_secs(5), false).is_none());
+    assert!(ask_clear(&mut view));
+    assert!(state_mut(&mut view).accept_confirm(Instant::now(), false).is_none(), "a fresh ask is not armed");
+}
+
+#[test]
+fn a_search_that_shows_nothing_offers_no_clear_and_asks_nothing() {
+    let device = RenderDevice::new().expect("a render device");
+    let mut view = window_of("en", BarStyle::Premium, MODULES_HISTORY_SIZE, sample());
+    draw(&device, &mut view);
+    assert!(state_mut(&mut view).offers_clear());
+    state_mut(&mut view).edit_search(|edit| edit.insert("zzz"));
+    draw(&device, &mut view);
+    assert!(!state_mut(&mut view).offers_clear() && !has(&view, WindowTarget::ClearHistory));
+    assert!(!ask_clear(&mut view), "nothing to ask");
+}
+
+#[test]
+fn an_entry_arriving_under_an_open_clear_closes_it_and_a_filter_with_a_search_clears_what_both_show() {
+    let device = RenderDevice::new().expect("a render device");
+    let items = sample();
+    let mut view = window_of("en", BarStyle::Premium, MODULES_HISTORY_SIZE, items.clone());
+    state_mut(&mut view).select_filter(HistoryFilter::Screenshots);
+    state_mut(&mut view).edit_search(|edit| edit.insert("2026-11-08"));
+    draw(&device, &mut view);
+    let (mut keys, _) = state_mut(&mut view).clear_subject();
+    keys.sort_unstable();
+    assert_eq!(keys, [9, 11], "the recording the search also shows is outside the filter");
+    assert!(ask_clear(&mut view));
+    let mut grown = items;
+    let path = r"C:\Users\ana\Pictures\Screenshots\Screenshot 2026-11-08 235959.png";
+    grown.push(crate::ui::module_history::sample_tests::shot(99, path, crate::ui::module_history::sample_tests::days_ago(1), 1));
+    assert!(view.modules_set_feed(feed(grown)));
+    assert!(state(&view).confirm().is_none(), "the set it asked for changed");
+    assert!(state_mut(&mut view).accept_confirm(Instant::now() + Duration::from_secs(5), false).is_none());
 }
 
 #[test]

@@ -76,6 +76,8 @@ pub const HISTORY_TEXT_KEPT: TextKey = TextKey::new("history.window.text_kept");
 pub const HISTORY_SIZE_KILOBYTES: TemplateKey<1> = TemplateKey::new("history.window.size_kilobytes", ["value"]);
 /// Under the preview of text read from the screen when none was kept.
 pub const HISTORY_TEXT_NOT_KEPT: TextKey = TextKey::new("history.window.text_not_kept");
+/// The same, when the text was past the size the history keeps.
+pub const HISTORY_TEXT_TOO_LONG: TextKey = TextKey::new("history.window.text_too_long");
 /// The sheet's and the menu's removal, and the selection strip's.
 pub const HISTORY_REMOVE_FROM_HISTORY: TextKey = TextKey::new("history.window.remove_from_history");
 pub const HISTORY_REMOVE: TextKey = TextKey::new("history.window.remove");
@@ -94,6 +96,9 @@ pub const HISTORY_CLEAR_HISTORY: TextKey = TextKey::new("history.window.clear_hi
 /// images among them when there are any; and its button that acts.
 pub const HISTORY_CLEAR_QUESTION: PluralKey<0> = PluralKey::new("history.window.clear_question", []);
 pub const HISTORY_CLEAR_QUESTION_IMAGES: PluralKey<1> = PluralKey::new("history.window.clear_question_images", ["images"]);
+/// The same while a search is typed: it counts the results it clears.
+pub const HISTORY_CLEAR_RESULTS: PluralKey<0> = PluralKey::new("history.window.clear_results", []);
+pub const HISTORY_CLEAR_RESULTS_IMAGES: PluralKey<1> = PluralKey::new("history.window.clear_results_images", ["images"]);
 pub const HISTORY_CLEAR_IMAGES: PluralKey<0> = PluralKey::new("history.window.clear_images", []);
 pub const HISTORY_CLEAR_GO: TextKey = TextKey::new("history.window.clear_go");
 /// A confirm's button that backs out.

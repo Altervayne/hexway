@@ -48,6 +48,8 @@ pub enum Fact {
     Taken,
     /// The preview says the text of this entry was not kept.
     TextNotKept,
+    /// The preview says the text was left out for being past the size kept.
+    TextTooLong,
 }
 
 /// A filter of the rail.

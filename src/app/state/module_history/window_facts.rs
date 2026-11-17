@@ -81,11 +81,11 @@ pub(super) fn sheet_facts(item: &FeedItem, row: &HistoryRow, state: Option<&File
                 text_row(FactLabel::Characters, text.characters.to_string()),
                 Fact::Taken,
             ];
-            if text.text_kept {
-                lines.push(text_row(FactLabel::Text, catalog.text(HISTORY_TEXT_KEPT).to_owned()));
-            } else {
-                lines.push(Fact::TextNotKept);
-            }
+            lines.push(match (text.text_kept, text.too_long) {
+                (true, _) => text_row(FactLabel::Text, catalog.text(HISTORY_TEXT_KEPT).to_owned()),
+                (false, true) => Fact::TextTooLong,
+                (false, false) => Fact::TextNotKept,
+            });
             lines
         }
         EntryBody::Measure(measure) => vec![text_row(FactLabel::Mode, measure_mode_text(measure.mode, facts)), Fact::Taken],
@@ -224,17 +224,23 @@ mod tests {
 
     #[test]
     fn text_and_a_measure_say_their_counts_and_mode_and_a_colour_has_no_sheet() {
-        let body = EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false });
+        let body = EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false, too_long: false });
         let text = FeedItem::Entry(HistoryEntry { id: id(4), created: NOON, body });
         assert_eq!(
             lines(&text, None),
             [row_of(FactLabel::Lines, "3"), row_of(FactLabel::Characters, "118"), Fact::Taken, Fact::TextNotKept]
         );
-        let kept = FeedItem::Entry(HistoryEntry { id: id(6), created: NOON, body: EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: true }) });
+        let kept = FeedItem::Entry(HistoryEntry { id: id(6), created: NOON, body: EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: true, too_long: false }) });
         assert_eq!(
             lines(&kept, None),
             [row_of(FactLabel::Lines, "3"), row_of(FactLabel::Characters, "118"), Fact::Taken, row_of(FactLabel::Text, "Kept")],
             "kept text says so, in place of the note under the preview"
+        );
+        let long = FeedItem::Entry(HistoryEntry { id: id(8), created: NOON, body: EntryBody::Text(TextRead { characters: 118, lines: 3, text_kept: false, too_long: true }) });
+        assert_eq!(
+            lines(&long, None).last(),
+            Some(&Fact::TextTooLong),
+            "a text past the cap has its own note, apart from the setting being off"
         );
         let measure = FeedItem::Entry(entry_of_measure(id(5), NOON, RulerMode::Box, (142, 68), "142 x 68"));
         assert_eq!(lines(&measure, None), [row_of(FactLabel::Mode, "Box, px"), Fact::Taken]);

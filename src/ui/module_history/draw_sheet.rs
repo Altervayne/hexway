@@ -24,7 +24,7 @@ use crate::render::{Color, Error as RenderError, Fill, Glyph, LogicalRect, Rende
 use crate::ui::controls::{ButtonKind, ButtonState, centred_box, control_plate, draw_button};
 use crate::ui::copy::{
     HISTORY_COPIED, HISTORY_DELETE_FILE, HISTORY_FACT_DATE, HISTORY_NOT_COPIED, HISTORY_RECYCLE_GO, HISTORY_RECYCLE_QUESTION,
-    HISTORY_REMOVE_FROM_HISTORY, HISTORY_TEXT_NOT_KEPT, clock_time,
+    HISTORY_REMOVE_FROM_HISTORY, HISTORY_TEXT_NOT_KEPT, HISTORY_TEXT_TOO_LONG, clock_time,
 };
 use crate::ui::glyphs::glyph_edit::{CHECK, CLOSE, LETTERS};
 use crate::ui::glyphs::glyph_instruments::RULER;
@@ -174,7 +174,7 @@ fn fact_lines(scene: &Scene<'_>, item: &WindowItem) -> Vec<(String, String)> {
         .filter_map(|fact| match fact {
             Fact::Row(label, value) => Some((catalog.text(fact_label(*label)).to_owned(), value.clone())),
             Fact::Taken => Some((catalog.text(HISTORY_FACT_DATE).to_owned(), date_text(scene, item))),
-            Fact::TextNotKept => None,
+            Fact::TextNotKept | Fact::TextTooLong => None,
         })
         .collect()
 }
@@ -211,6 +211,9 @@ fn draw_preview(context: &mut RenderContext<'_>, scene: &Scene<'_>, well: Logica
         HistoryKind::Measure => context.draw_text(&item.row.title, TextStyle::Heading, under, palette.text_primary, TextAlignment::Center),
         _ if item.facts.contains(&Fact::TextNotKept) => {
             context.draw_text(scene.catalog.text(HISTORY_TEXT_NOT_KEPT), TextStyle::Caption, under, palette.text_tertiary, TextAlignment::Center)
+        }
+        _ if item.facts.contains(&Fact::TextTooLong) => {
+            context.draw_text(scene.catalog.text(HISTORY_TEXT_TOO_LONG), TextStyle::Caption, under, palette.text_tertiary, TextAlignment::Center)
         }
         _ => Ok(()),
     })

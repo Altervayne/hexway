@@ -30,7 +30,7 @@ use crate::ui::copy::{
     HISTORY_FILTER_SCREENSHOTS, HISTORY_FILTER_TEXT, HISTORY_KIND_RECORDING, HISTORY_KIND_SCREENSHOT, HISTORY_LATEST,
     HISTORY_OPEN, HISTORY_RECYCLE_GO, HISTORY_RECYCLE_MANY, HISTORY_RECYCLE_QUESTION, HISTORY_REMOVE, HISTORY_REMOVED,
     HISTORY_REMOVE_FROM_HISTORY, HISTORY_REMOVE_MISSING, HISTORY_SELECTED, HISTORY_SELECT_NONE, HISTORY_SORT_NAME,
-    HISTORY_SORT_NEWEST, HISTORY_SORT_OLDEST, HISTORY_SORT_SIZE, HISTORY_TEXT_NOT_KEPT, HISTORY_TIP_COPY,
+    HISTORY_SORT_NEWEST, HISTORY_SORT_OLDEST, HISTORY_SORT_SIZE, HISTORY_TEXT_NOT_KEPT, HISTORY_TEXT_TOO_LONG, HISTORY_TIP_COPY,
     HISTORY_TIP_COPY_FILE, HISTORY_TOAST_UNDO,
 };
 
@@ -109,8 +109,11 @@ fn the_selection_strip_and_the_detail_sheet_words_fit_their_slots_in_every_langu
             let needed = measure(words, TextStyle::Caption) + 14.0 + 6.0 + 16.0;
             assert!(needed <= 125.0, "{tag}: {words:?} needs {needed} of the pair's 125");
         }
-        let note = catalog.text(HISTORY_TEXT_NOT_KEPT);
-        assert!(measure(note, TextStyle::Caption) <= 240.0, "{tag}: {note:?} under the preview");
+        for key in [HISTORY_TEXT_NOT_KEPT, HISTORY_TEXT_TOO_LONG] {
+            let note = catalog.text(key);
+            assert!(measure(note, TextStyle::Caption) <= 240.0, "{tag}: {note:?} under the preview");
+        }
+        assert_ne!(catalog.text(HISTORY_TEXT_NOT_KEPT), catalog.text(HISTORY_TEXT_TOO_LONG), "{tag}: the two states read apart");
     }
 }
 
@@ -133,10 +136,12 @@ fn the_words_that_remove_delete_and_clear_fit_their_slots_in_the_smallest_window
         assert!(caption(&missing) <= rail - 12.0, "{tag}: {missing:?}");
         assert!(caption(catalog.text(HISTORY_CLEAR_HISTORY)) + 18.0 <= rail - 12.0, "{tag}: Clear history");
         let inner = rail - 2.0 * CONFIRM_PADDING;
-        let question = clear_question(catalog, 500, 50);
-        let lines = wrap(&|text: &str| caption(text), &question, inner).len();
-        let (_, clear) = frame.rail_links(false, 2.0 * CONFIRM_PADDING + lines as f32 * QUESTION_LINE + 8.0 + 28.0);
-        assert!(clear.top >= last_filter + 4.0, "{tag}: {lines} lines of {question:?} reach the filters");
+        for results in [false, true] {
+            let question = clear_question(catalog, (500, 50), results);
+            let lines = wrap(&|text: &str| caption(text), &question, inner).len();
+            let (_, clear) = frame.rail_links(false, 2.0 * CONFIRM_PADDING + lines as f32 * QUESTION_LINE + 8.0 + 28.0);
+            assert!(clear.top >= last_filter + 4.0, "{tag}: {lines} lines of {question:?} reach the filters");
+        }
         assert!(buttons(catalog.text(HISTORY_CLEAR_GO)) <= inner, "{tag}: Clear and Cancel");
         // The sheet: Remove across it with its cross, the link, and the delete's confirm inside its padding.
         assert!(caption(catalog.text(HISTORY_REMOVE_FROM_HISTORY)) + 14.0 + 4.0 + 12.0 <= 256.0, "{tag}: Remove from history");
@@ -165,6 +170,24 @@ fn the_words_that_remove_delete_and_clear_fit_their_slots_in_the_smallest_window
             assert!(24.0 + caption(&words) <= room, "{tag}: {words:?}");
         }
     }
+}
+
+#[test]
+fn the_clear_question_names_results_while_a_search_is_typed_with_its_count_in_every_language() {
+    for tag in offered_languages() {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        for (entries, images) in [(1, 0), (3, 0), (1, 1), (7, 2)] {
+            let plain = clear_question(catalog, (entries, images), false);
+            let results = clear_question(catalog, (entries, images), true);
+            assert_ne!(plain, results, "{tag}: {entries} entries, {images} images");
+            assert!(results.contains(&entries.to_string()), "{tag}: {results:?} says how many");
+            assert_eq!(results.contains(&images.to_string()) && images > 0, images > 0, "{tag}: {results:?} says its images");
+        }
+    }
+    let english = Catalog::bundled("en").expect("bundled");
+    assert_eq!(clear_question(english, (1, 0), true), "Clear 1 result? Files and favourites stay.");
+    assert_eq!(clear_question(english, (3, 0), true), "Clear 3 results? Files and favourites stay.");
+    assert_eq!(clear_question(english, (3, 0), false), "Clear 3 entries? Files and favourites stay.");
 }
 
 #[test]

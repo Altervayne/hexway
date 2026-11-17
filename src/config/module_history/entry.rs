@@ -80,6 +80,8 @@ pub struct TextRead {
     pub lines: u32,
     /// Whether the full text is kept in `payloads\<id>.txt`.
     pub text_kept: bool,
+    /// Kept text was asked for, but this one is past the cap and was left out.
+    pub too_long: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -183,14 +185,16 @@ impl Measure {
 impl TextRead {
     /// The entry for `text` read from the screen, and the text to keep
     /// beside it: kept only when `keep_text` is on and it fits the cap,
-    /// never cut short.
+    /// never cut short. A text turned away by the cap is marked too long.
     pub fn of(text: &str, keep_text: bool) -> (TextRead, Option<&str>) {
-        let kept = (keep_text && text.len() <= TEXT_KEPT_MOST_BYTES).then_some(text);
+        let fits = text.len() <= TEXT_KEPT_MOST_BYTES;
+        let kept = (keep_text && fits).then_some(text);
         let count = |number: usize| u32::try_from(number).unwrap_or(u32::MAX);
         let read = TextRead {
             characters: count(text.chars().count()),
             lines: count(text.lines().count()),
             text_kept: kept.is_some(),
+            too_long: keep_text && !fits,
         };
         (read, kept)
     }
@@ -222,6 +226,18 @@ mod tests {
     use super::{COPIED_MOST_CHARACTERS, TEXT_KEPT_MOST_BYTES, TextRead, one_line};
 
     #[test]
+    fn the_cap_counts_bytes_exactly_and_not_characters() {
+        let edge = "a".repeat(TEXT_KEPT_MOST_BYTES);
+        let (read, kept) = TextRead::of(&edge, true);
+        assert!(read.text_kept && !read.too_long && kept.is_some(), "exactly the cap is kept");
+        // Two bytes a character: under the cap in characters, over it in bytes.
+        let wide = "\u{e9}".repeat(TEXT_KEPT_MOST_BYTES / 2 + 1);
+        assert!(wide.chars().count() < TEXT_KEPT_MOST_BYTES && wide.len() > TEXT_KEPT_MOST_BYTES);
+        let (read, kept) = TextRead::of(&wide, true);
+        assert!(!read.text_kept && read.too_long && kept.is_none(), "too long by its bytes");
+    }
+
+    #[test]
     fn text_is_counted_always_and_kept_only_when_the_setting_says_so() {
         let text = "Invoice 2026-114\nTotal 1 420,00 EUR\nDue 30 days";
         let (read, kept) = TextRead::of(text, false);
@@ -234,6 +250,10 @@ mod tests {
         let (read, kept) = TextRead::of(&long, true);
         assert_eq!((read.text_kept, kept), (false, None), "too long is not kept, never cut short");
         assert_eq!(read.characters as usize, TEXT_KEPT_MOST_BYTES + 1);
+        assert!(read.too_long, "and it says so");
+        let (read, _) = TextRead::of(&long, false);
+        assert!(!read.too_long, "with the setting off the setting is the reason");
+        assert!(!TextRead::of(text, true).0.too_long && !TextRead::of(text, false).0.too_long);
     }
 
     #[test]

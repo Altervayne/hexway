@@ -188,6 +188,8 @@ impl HistoryWindowState {
 
     /// The choice just made changed which rows show.
     pub(super) fn changed_view(&mut self) {
+        // A confirm never outlives the view it was asked in, so it cannot come back armed.
+        self.confirm = None;
         self.view_changed = true;
         self.rebuild();
         self.scroll = 0.0;

@@ -126,6 +126,7 @@ impl HistoryEntry {
                 put("characters", Some(text.characters.to_string()));
                 put("lines", Some(text.lines.to_string()));
                 put("text_kept", text.text_kept.then(|| "true".to_owned()));
+                put("text_too_long", text.too_long.then(|| "true".to_owned()));
             }
             EntryBody::Measure(measure) => {
                 put("mode", Some(measure.mode.token().to_owned()));
@@ -210,6 +211,7 @@ fn entry_of<'a>(id: EntryId, lookup: impl Fn(&str) -> Option<&'a str>) -> Option
             characters: size("characters")?,
             lines: size("lines")?,
             text_kept: flag("text_kept"),
+            too_long: flag("text_too_long"),
         }),
         EntryKind::Measure => EntryBody::Measure(Measure {
             mode: RULER_MODES.into_iter().find(|mode| lookup("mode").is_some_and(|text| text.eq_ignore_ascii_case(mode.token())))?,
