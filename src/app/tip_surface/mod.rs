@@ -1,7 +1,7 @@
 //! A tooltip surface: one never-activated, click-through window that shows a
 //! short card of words beside a rectangle, drawn as the hover card is, and
-//! left out of screen captures so a tip over a frozen screen never lands in a
-//! grab. It stands 8 DIP off the rectangle, below it or above where the
+//! left out of screen captures only while a recording runs, so no tip lands
+//! in the video. It stands 8 DIP off the rectangle, below it or above where the
 //! screen has no room, centred on it and kept inside the screen. The caller
 //! owns the timing (a rest before it shows, a press or a leave that hides
 //! it); the surface only places, draws and hides. Its surface moves to a
@@ -10,7 +10,7 @@
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::error::Error;
-use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_tip_window};
+use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_tip_window, set_capture_exclusion};
 use crate::render::theme::Palette;
 use crate::render::{
     Color, DpiScale, Error as RenderError, LogicalPoint, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
@@ -39,6 +39,8 @@ pub(crate) struct TipLook<'a> {
     pub(crate) style: BarStyle,
     pub(crate) palette: &'a Palette,
     pub(crate) motion: MotionScale,
+    /// Whether a recording runs: the tip is then left out of captures.
+    pub(crate) recording: bool,
 }
 
 /// The tip's window. Field order is drop order: the surface releases before
@@ -47,6 +49,8 @@ pub(crate) struct TipSurface {
     handle: WindowHandle,
     surface: WindowSurface,
     shown: bool,
+    /// Whether the window is left out of captures now.
+    excluded: bool,
     window: Window,
 }
 
@@ -54,14 +58,11 @@ impl TipSurface {
     /// The window and its surface, hidden until the first tip.
     pub(crate) fn new(device: &RenderDevice) -> Result<TipSurface, Error> {
         let placement = ScreenRectangle { left: 0, top: 0, right: 64, bottom: 44 };
-        let (window, excluded) = create_tip_window(placement)?;
+        let window = create_tip_window(placement)?;
         let size = PhysicalSize { width: 64, height: 44 };
         let mut surface = device.create_window_surface(window.handle(), size, 96, SurfaceOpacity::Translucent)?;
         surface.set_presence(Presence::Hidden, MotionScale::Off)?;
-        if !excluded {
-            eprintln!("hexway: Windows could not leave a tip out of screen captures");
-        }
-        Ok(TipSurface { handle: window.handle(), surface, shown: false, window })
+        Ok(TipSurface { handle: window.handle(), surface, shown: false, excluded: false, window })
     }
 
     /// Show `content` at `place`, fading in when it was hidden.
@@ -73,6 +74,7 @@ impl TipSurface {
     ) -> Result<(), RenderError> {
         let measure = device.text_core().measure_context();
         let width_of = |text: &str, style| measure.measure_text(text, style).width;
+        self.follow_recording(look.recording);
         let layout = with_chord_row(content.layout(&width_of, 0.0), chord, &width_of);
         let scale = DpiScale::from_dots_per_inch(place.dpi);
         let physical = |value: f32| scale.logical_to_physical(value);
@@ -96,6 +98,18 @@ impl TipSurface {
         Ok(())
     }
 
+    /// Leave the window out of captures exactly while `recording`. A refusal
+    /// is tried again at the next tip.
+    fn follow_recording(&mut self, recording: bool) {
+        if let Some(left_out) = exclusion_to_set(self.excluded, recording) {
+            if set_capture_exclusion(&self.window, left_out) {
+                self.excluded = left_out;
+            } else if left_out {
+                eprintln!("hexway: Windows could not leave a tip out of screen captures");
+            }
+        }
+    }
+
     /// Hide the tip at once.
     pub(crate) fn hide(&mut self) {
         if std::mem::take(&mut self.shown) {
@@ -107,6 +121,13 @@ impl TipSurface {
     pub(crate) fn rebind(&mut self, device: &RenderDevice) -> Result<(), RenderError> {
         self.surface.rebind(device)
     }
+}
+
+/// The exclusion to set on a tip left out of captures as `excluded` says: a
+/// tip is left out exactly while a recording runs, so it changes only when
+/// the two differ.
+fn exclusion_to_set(excluded: bool, recording: bool) -> Option<bool> {
+    (excluded != recording).then_some(recording)
 }
 
 /// The top-left of a tip window of `size` (physical pixels) for `place`,
@@ -131,10 +152,18 @@ pub(crate) fn tip_origin(place: TipPlace, size: (i32, i32), (gap, margin): (i32,
 
 #[cfg(test)]
 mod tests {
-    use super::{TipPlace, tip_origin};
+    use super::{TipPlace, exclusion_to_set, tip_origin};
     use crate::platform::ScreenRectangle;
 
     const SCREEN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
+
+    #[test]
+    fn a_tip_is_left_out_of_captures_exactly_while_a_recording_runs() {
+        assert_eq!(exclusion_to_set(false, true), Some(true), "a recording starts");
+        assert_eq!(exclusion_to_set(true, false), Some(false), "it ended");
+        assert_eq!(exclusion_to_set(false, false), None, "no recording: stays in captures");
+        assert_eq!(exclusion_to_set(true, true), None, "already left out");
+    }
 
     fn place(left: i32, top: i32) -> TipPlace {
         let anchor = ScreenRectangle { left, top, right: left + 32, bottom: top + 32 };

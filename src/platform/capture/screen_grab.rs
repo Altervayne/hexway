@@ -2,7 +2,7 @@
 //! the screen's drawing context into a 32-bit top-down DIB section. GDI needs
 //! no device and runs on any thread, so a grab belongs on a worker. Layered
 //! windows are included (`CAPTUREBLT`); a window left out of captures, such as
-//! a screen tool's overlay, is not. GDI leaves the alpha byte undefined, zero
+//! a screen tool's overlay for the length of a new freeze, is not. GDI leaves the alpha byte undefined, zero
 //! in practice, so every pixel is forced opaque before it becomes
 //! `ImagePixels`: an image with zero alpha would upload invisible.
 

@@ -8,14 +8,27 @@
 use super::capture_overlay::{BAR_TOP_GAP, CapturePainter};
 use super::held_photo_bar::{HeldPhotoWords, bar_room, held_photo_parts};
 use super::pre_record_bar::{COUNTDOWN_PART, HeldFacts, PreRecordWords, pre_record_parts};
+use crate::locale::Catalog;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext};
-use crate::screen_tools::SnapKind;
-use crate::ui::copy::HINT_ALL_KEYS;
+use crate::screen_tools::{SnapKind, SnapMode, SnapTool};
+use crate::ui::copy::{HINT_ALL_KEYS, HINT_SKIP_SNAP, HINT_SNAP_OFF};
 use crate::ui::instruments::bar_menu::{draw_bar_menu, place_bar_menu};
 use crate::ui::instruments::bar_state::{BarControl, BarPlaced};
 use crate::ui::instruments::hint_items::{HintFor, hint_items};
 use crate::ui::instruments::hint_list::{BarHint, HintItem, draw_note, place_note};
 use crate::ui::instruments::instrument_bar::{InstrumentBar, bar_width, draw_bar, place_bar};
+
+/// The keys under a held area's bar, without Ctrl's where the area does not
+/// snap: only a Region area is pulled, so a video held from Window or Screen
+/// lists no skip.
+fn held_items<'c>(tool: &SnapTool, control: bool, catalog: &'c Catalog) -> Vec<HintItem<'c>> {
+    let mut items = hint_items(HintFor::Snap { stage: tool.stage(), control }, catalog);
+    if tool.mode() != SnapMode::Region {
+        let skips = [catalog.text(HINT_SKIP_SNAP), catalog.text(HINT_SNAP_OFF)];
+        items.retain(|item| !skips.contains(&item.label));
+    }
+    items
+}
 
 impl<'a> CapturePainter<'a> {
     /// What the held area's bar notes about it.
@@ -38,7 +51,7 @@ impl<'a> CapturePainter<'a> {
         let (tool, facts) = (self.screen.tool, self.held_facts());
         let words = PreRecordWords::new(tool, facts.size, self.catalog);
         let parts = pre_record_parts(tool, &words, facts.record_off);
-        let items = hint_items(HintFor::Snap { stage: tool.stage(), control: false }, self.catalog);
+        let items = held_items(tool, self.screen.control, self.catalog);
         let bar = InstrumentBar { parts: &parts, hint: self.held_hint(&items), hovered: self.bar.hovered, pressed: self.bar.pressed };
         body(context, &bar, &words)
     }
@@ -52,7 +65,7 @@ impl<'a> CapturePainter<'a> {
         let (tool, facts) = (self.screen.tool, self.held_facts());
         let words = HeldPhotoWords::new(tool, facts.size, self.catalog);
         let parts = held_photo_parts(&words);
-        let items = hint_items(HintFor::Snap { stage: tool.stage(), control: false }, self.catalog);
+        let items = held_items(tool, self.screen.control, self.catalog);
         let bar = InstrumentBar { parts: &parts, hint: self.held_hint(&items), hovered: self.bar.hovered, pressed: self.bar.pressed };
         body(context, &bar)
     }
@@ -94,5 +107,55 @@ impl<'a> CapturePainter<'a> {
             note.map_or(Ok(()), |note| draw_note(context, (palette, style), placed, note))?;
             draw_bar_menu(context, (palette, style), placed, (&words.menu_items(tool), hovered))
         })
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::held_items;
+    use crate::locale::Catalog;
+    use crate::screen_tools::{
+        Desk, Frame, FrameSet, Held, HitWindow, Intent, SnapKind, SnapMode, SnapOffer, SnapTool, VirtualPoint, VirtualRect,
+    };
+
+    /// A tool of `kind` and `mode` holding an area on a 200 x 200 screen with
+    /// one window on it.
+    fn holding(kind: SnapKind, mode: SnapMode) -> SnapTool {
+        let frames = FrameSet::new(vec![Frame::new(VirtualPoint { x: 0, y: 0 }, 200, 200, 96, vec![40u8; 200 * 200 * 4]).expect("a frame")]);
+        let windows = [HitWindow::new(1, VirtualRect { left: 10, top: 10, right: 150, bottom: 150 }, &[], true)];
+        let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
+        let mut tool = SnapTool::new(kind, mode, SnapOffer { screens: 1, text: true, video: true }, 0);
+        let (from, to) = (VirtualPoint { x: 20, y: 20 }, VirtualPoint { x: 100, y: 100 });
+        match mode {
+            SnapMode::Region | SnapMode::Text => {
+                tool.on_intent(Intent::DragStarted { from, to }, Held::default(), desk);
+                tool.on_intent(Intent::DragEnded { from, to }, Held::default(), desk);
+            }
+            _ => {
+                tool.on_intent(Intent::Aim { at: from }, Held::default(), desk);
+                tool.on_intent(Intent::Click { at: from, shift: false }, Held::default(), desk);
+            }
+        }
+        assert!(tool.held(), "{kind:?} {mode:?}");
+        tool
+    }
+
+    #[test]
+    fn ctrl_is_listed_only_where_the_held_area_snaps() {
+        let english = Catalog::english();
+        let skips = |tool: &SnapTool, control| {
+            let items = held_items(tool, control, english);
+            items.iter().any(|item| item.label == "Hold to skip snap" || item.label == "Snapping is off while held")
+        };
+        assert!(skips(&holding(SnapKind::Video, SnapMode::Region), false));
+        assert!(skips(&holding(SnapKind::Video, SnapMode::Region), true), "the held word too");
+        assert!(skips(&holding(SnapKind::Photo, SnapMode::Region), false));
+        assert!(!skips(&holding(SnapKind::Video, SnapMode::Window), false), "a window's frame is not pulled");
+        assert!(!skips(&holding(SnapKind::Video, SnapMode::Screen), true));
+        assert!(!skips(&holding(SnapKind::Photo, SnapMode::Text), false));
     }
 }

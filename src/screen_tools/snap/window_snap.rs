@@ -85,7 +85,7 @@ pub fn snap_area<Pixels: AsRef<[u8]>>(
     (snapped, sides)
 }
 
-fn position(area: VirtualRect, side: Side) -> i32 {
+pub(super) fn position(area: VirtualRect, side: Side) -> i32 {
     match side {
         Side::Left => area.left,
         Side::Right => area.right,
@@ -94,7 +94,7 @@ fn position(area: VirtualRect, side: Side) -> i32 {
     }
 }
 
-fn set(area: &mut VirtualRect, side: Side, at: i32) {
+pub(super) fn set(area: &mut VirtualRect, side: Side, at: i32) {
     match side {
         Side::Left => area.left = at,
         Side::Right => area.right = at,
@@ -113,7 +113,7 @@ fn span(area: VirtualRect, side: Side) -> (i32, i32) {
 }
 
 /// The line nearest `side` within `reach`, frames first among equals.
-fn nearest_line<Pixels: AsRef<[u8]>>(
+pub(super) fn nearest_line<Pixels: AsRef<[u8]>>(
     frame: &Frame<Pixels>,
     windows: &[HitWindow],
     area: VirtualRect,

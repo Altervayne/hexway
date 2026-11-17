@@ -4,7 +4,8 @@
 //! near the top of the screen for a tip over it; a press, a leave, a close
 //! under way or the session's end hides it
 //! at once, and a tip shown swaps to the next control's without waiting. The
-//! tip is a `TipSurface`, left out of captures, made at the first tip.
+//! tip is a `TipSurface`, made at the first tip and left out of captures only
+//! while a recording runs.
 //! Hexsnap's chip has one for its History button, shown as the pointer
 //! reaches it.
 
@@ -14,8 +15,9 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::timers::OVERLAY_TIP_TIMER;
-use crate::app::status::{CardStep, CardTiming, TimerAsk};
+use super::ScreenTool;
 use super::active_tool::ActiveTool;
+use crate::app::status::{CardStep, CardTiming, TimerAsk};
 use crate::app::tip_surface::{TipLook, TipPlace, TipSurface};
 use crate::platform::{ScreenRectangle, enumerate_monitors};
 use crate::render::{DpiScale, LogicalRect, RenderDevice};
@@ -31,6 +33,14 @@ pub(super) struct TipSide {
     timing: CardTiming<TipOwner>,
     surface: Option<TipSurface>,
     started: Option<Instant>,
+}
+
+impl ScreenTool {
+    /// Whether a recording is counting down or running: a tip is then left
+    /// out of captures.
+    pub(in crate::app::state) fn recording_runs(&self) -> bool {
+        self.recording.is_some()
+    }
 }
 
 impl TipSide {
@@ -110,6 +120,7 @@ impl AppState {
 
     fn show_overlay_tip(&mut self, (index, control): TipOwner) {
         let (palette, style, motion) = (self.settings.palette, self.settings.effective.look.start_style, self.motion_scale);
+        let recording = self.screen_tool.recording_runs();
         let overlay = self.screen_tool.session.as_ref().and_then(|session| session.overlays.get(index));
         let shown = overlay.filter(|overlay| overlay.bar.tipped_hover() == Some(control)).and_then(|overlay| {
             overlay.bar.hovered_tip().map(|(words, rect, floor)| (words, (rect, floor), overlay.bounds, overlay.dpi))
@@ -130,7 +141,7 @@ impl AppState {
         };
         let place = TipPlace { anchor, screen: bounds, dpi };
         let content = CardContent { title: None, lines: vec![words] };
-        let look = TipLook { style, palette: &palette, motion };
+        let look = TipLook { style, palette: &palette, motion, recording };
         let drawn = surface.show(&self.render_device, (&content, &chord), (place, look));
         if let Err(error) = drawn {
             self.note_render_failure("a tip failed", &error);
@@ -161,6 +172,7 @@ impl AppState {
         let screen = monitors.iter().map(|monitor| monitor.bounds).find(holds).unwrap_or(bounds);
         // The chip's own style, as it draws.
         let (palette, style, motion) = (self.settings.palette, self.settings.effective.look.bar_style, self.motion_scale);
+        let recording = self.screen_tool.recording_runs();
         if self.screen_tool.snap_chip.tip.is_none() {
             match TipSurface::new(&self.render_device) {
                 Ok(surface) => self.screen_tool.snap_chip.tip = Some(surface),
@@ -171,7 +183,7 @@ impl AppState {
         let Some(surface) = self.screen_tool.snap_chip.tip.as_mut() else {
             return;
         };
-        let look = TipLook { style, palette: &palette, motion };
+        let look = TipLook { style, palette: &palette, motion, recording };
         if let Err(error) = surface.show(&self.render_device, (&content, &[]), (TipPlace { anchor, screen, dpi }, look)) {
             self.note_render_failure("a tip failed", &error);
         }

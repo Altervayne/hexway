@@ -3,8 +3,8 @@
 //! keyboard's focus on Swap at once, under the control; a press, a leave, the
 //! window losing the front or its close hides it, and a tip shown swaps to the next
 //! control's without waiting. The tip is a `TipSurface`, a topmost window
-//! left out of captures that every show raises, so it stands over a converter
-//! kept on top; made at the first tip.
+//! that every show raises, so it stands over a converter kept on top, left
+//! out of captures only while a recording runs; made at the first tip.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -132,6 +132,7 @@ impl AppState {
 
     fn show_converter_tip(&mut self, owner: ConverterTipOwner) {
         let (palette, style, motion) = (self.settings.palette, self.settings.effective.look.start_style, self.motion_scale);
+        let recording = self.screen_tool.recording_runs();
         let shown = self.called_tip().and_then(|(instance, tip)| {
             let tip = Some(tip).filter(|tip| tip.owner == owner)?;
             let handle = instance.handle;
@@ -154,7 +155,7 @@ impl AppState {
         };
         let ConverterTip { words, chord, .. } = tip;
         let content = CardContent { title: None, lines: words };
-        let look = TipLook { style, palette: &palette, motion };
+        let look = TipLook { style, palette: &palette, motion, recording };
         if let Err(error) = surface.show(&self.render_device, (&content, &chord), (place, look)) {
             self.note_render_failure("a tip failed", &error);
         }

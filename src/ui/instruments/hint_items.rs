@@ -37,7 +37,7 @@ pub(in crate::ui) enum HintFor {
 
 /// Hexsnap's items in the order its list shows them, Esc first as in every
 /// tool's.
-const SNAP_ORDER: [&str; 15] = [
+const SNAP_ORDER: [&str; 16] = [
     "snap.cancel",
     LEVEL,
     "snap.click_window",
@@ -51,6 +51,7 @@ const SNAP_ORDER: [&str; 15] = [
     "snap.anchor",
     "snap.move",
     "snap.move_far",
+    "snap.loupe",
     "snap.capture",
     "snap.next_mode",
 ];
@@ -86,7 +87,7 @@ pub(super) fn words_of(id: &str) -> Option<(TextKey, Option<TextKey>)> {
         "span.next_mode" => (HINT_NEXT_MODE, Some(HINT_MODE)),
         "snap.next_mode" => (HINT_NEXT_MODE, None),
         "span.snap" => (HINT_SNAP, None),
-        "span.loupe" => (HINT_LOUPE, None),
+        "span.loupe" | "snap.loupe" => (HINT_LOUPE, None),
         "pointer.drag" => (HINT_MEASURE, None),
         "pointer.drag_box" => (HINT_MEASURE_BOX, Some(HINT_MEASURE)),
         "pointer.click_pick" => (HINT_PICK, None),

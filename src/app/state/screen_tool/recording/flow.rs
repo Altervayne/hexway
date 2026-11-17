@@ -28,7 +28,7 @@ use crate::app::workers::WorkerSpawnError;
 use crate::platform::{WindowHandle, WorkerPoster, flush_composition};
 use crate::render::DpiScale;
 use crate::screen_tools::{
-    FileKind, FlowEvent, RecordFlow, RecordStage, SessionInput, Track, VirtualPoint, VirtualRect, recorded_area,
+    CloseReason, FileKind, FlowEvent, RecordFlow, RecordStage, SessionInput, Track, VirtualPoint, VirtualRect, recorded_area,
 };
 use crate::ui::{BORDER, RecordEnd, SavedAfter};
 
@@ -172,7 +172,14 @@ impl AppState {
         let first = bar_face(&flow, 0, self.catalog(), now);
         let counts = matches!(flow.stage(), RecordStage::Countdown(countdown) if countdown.counts());
         let chrome = RecordChrome::new(&self.render_device, (area, work, dpi), (counts, &first, self.catalog()));
-        self.feed_session(SessionInput::Finished);
+        // The overlays fade out: left out of captures first so none lands in
+        // the first frames; with Windows refusing, they end at once.
+        match self.leave_overlays_out() {
+            true => self.feed_session(SessionInput::Finished),
+            false => self.end_screen_tool(CloseReason::Finished),
+        }
+        // A tip shown before the recording began was made for captures that held it.
+        self.drop_converter_tip();
         let chrome = match chrome {
             Ok(chrome) => chrome,
             Err(refusal) => {
@@ -226,9 +233,9 @@ impl AppState {
             let Some(recording) = self.screen_tool.recording.as_mut() else {
                 return;
             };
-            if news.start && recording.chrome.as_ref().is_some_and(RecordChrome::face_shows_in_captures) {
-                // The face is hidden; the screen composes without it before
-                // the recorder's first frame.
+            if news.start {
+                // The face is hidden and the overlays are gone; the screen
+                // composes without them before the recorder's first frame.
                 let _ = flush_composition();
             }
             let now = Instant::now();

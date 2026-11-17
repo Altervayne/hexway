@@ -53,8 +53,6 @@ struct Strip {
 pub(super) struct RecordChrome {
     strips: Vec<Strip>,
     face: Option<ChromeWindow>,
-    /// Whether captures leave the face out.
-    face_excluded: bool,
     pub(super) bar: ChromeWindow,
     pub(super) painter: RecordBar,
     /// The recorded area and its screen's work area, in physical pixels,
@@ -93,15 +91,15 @@ impl RecordChrome {
             strips.push(Strip { window, side, look: None });
         }
         let face_place = screen_rectangle(centred_in(area, scale.logical_to_physical(FACE_SIDE)));
-        let (face, face_excluded) = match counts {
-            true => ChromeWindow::new(device, ChromeRole::Mark, face_place).map(|(face, excluded)| (Some(face), excluded)).map_err(ChromeRefusal::Window)?,
-            false => (None, true),
+        let face = match counts {
+            true => Some(ChromeWindow::new(device, ChromeRole::Mark, face_place).map_err(ChromeRefusal::Window)?.0),
+            false => None,
         };
         let size = bar_pixels(device, shown, catalog, scale);
         let first = ScreenRectangle { left: area.left, top: area.top, right: area.left + size.0, bottom: area.top + size.1 };
         let (bar, excluded) = ChromeWindow::new(device, ChromeRole::Bar, first).map_err(ChromeRefusal::Window)?;
         let painter = RecordBar::default();
-        let mut chrome = RecordChrome { strips, face, face_excluded, bar, painter, area, work, dpi, excluded, dragged: None, drag: None };
+        let mut chrome = RecordChrome { strips, face, bar, painter, area, work, dpi, excluded, dragged: None, drag: None };
         let placement = chrome.bar_placement(size).ok_or(ChromeRefusal::NoRoom)?;
         chrome.bar.place(placement).map_err(|error| ChromeRefusal::Window(error.into()))?;
         Ok(chrome)
@@ -112,12 +110,6 @@ impl RecordChrome {
         self.bar.handle == window
             || self.face.as_ref().is_some_and(|face| face.handle == window)
             || self.strips.iter().any(|strip| strip.window.handle == window)
-    }
-
-    /// Whether a face that captures would show still needs the screen to
-    /// compose without it before the recorder's first frame.
-    pub(super) fn face_shows_in_captures(&self) -> bool {
-        self.face.is_some() && !self.face_excluded
     }
 
     /// Where the bar dragged to `wanted` may go within `works`: never over

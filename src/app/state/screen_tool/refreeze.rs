@@ -1,32 +1,41 @@
 //! Freezing the screens again under an open session (R, or the bar's
 //! Refresh), so a pick can be taken from what changed since: a video's next
-//! frame, a menu opened in the app beneath. The overlays are left out of
-//! captures, so the grab sees the desktop as the person does; the answer
-//! replaces every frame at once, or none if any screen could not be grabbed
-//! whole or no longer matches. A screen added, removed or rescaled meanwhile
-//! ends the session as it always does. Where Windows could not leave an
-//! overlay out of captures, a new grab would hold the overlays themselves, so
-//! the session never freezes again.
+//! frame, a menu opened in the app beneath. The overlays show in captures
+//! as any window does; for the grab alone every one is left out, composed
+//! away before the grab is asked for, and put back when the answer lands, the
+//! wait runs out or the session ends. The answer replaces every frame at
+//! once, or none if any screen could not be grabbed whole or no longer
+//! matches. A screen added, removed or rescaled meanwhile ends the session as
+//! it always does. Where Windows refuses to leave an overlay out, a new grab
+//! would hold the overlays themselves, so nothing is asked.
 
 // -- Std Imports --
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::timers::GRAB_DEADLINE_TIMER;
 use super::active_tool::ActiveTool;
-use super::capture::{GrabRequest, GrabTicket};
+use super::capture::{GRAB_DEADLINE, GrabRequest, GrabTicket};
 use super::snap_boxes::SnapBoxes;
-use crate::platform::{GrabFailure, ImagePixels};
+use crate::platform::{GrabFailure, ImagePixels, flush_composition, set_capture_exclusion};
 use crate::screen_tools::{Frame, FrameSet, VirtualPoint};
 
-/// Whether a new grab is safe: there are overlays, and every one is left out
-/// of captures.
-fn grab_is_clean(excluded: impl IntoIterator<Item = bool>) -> bool {
-    let mut any = false;
-    excluded.into_iter().all(|left_out| {
-        any = true;
-        left_out
-    }) && any
+/// Leave every item out of captures with `set`, which says whether Windows
+/// took it. A refusal puts back those already left out and returns false;
+/// so does no item at all, with nothing to freeze under.
+fn exclude_all<Item>(items: &[Item], mut set: impl FnMut(&Item, bool) -> bool) -> bool {
+    let all = !items.is_empty() && items.iter().all(|item| set(item, true));
+    if !all {
+        restore_all(items, set);
+    }
+    all
+}
+
+/// Put every item back in captures with `set`, none skipped for another's
+/// refusal. Returns how many refused.
+fn restore_all<Item>(items: &[Item], mut set: impl FnMut(&Item, bool) -> bool) -> usize {
+    items.iter().filter(|item| !set(*item, false)).count()
 }
 
 /// Whether a freeze asked for at `asked` is still waited for at `now`: a
@@ -56,31 +65,94 @@ fn upload_all_or_none<Item, Failure>(
 
 impl AppState {
     /// Ask for a new freeze of every screen the session holds. One already
-    /// asked for, and not yet given up on, is waited for instead, and nothing
-    /// is asked where an overlay shows in captures.
+    /// asked for, and not yet given up on, is waited for instead. The tips go,
+    /// every overlay is left out of captures, and the screen composes without
+    /// them before the grab is asked for, as the session's first grab does
+    /// with what it hides; nothing is asked when Windows refuses one overlay.
+    /// The overlays stay shown and keep their input throughout.
     pub(super) fn request_refreeze(&mut self) {
         let now = Instant::now();
-        if in_flight(self.screen_tool.refreezing, now) {
+        if in_flight(self.screen_tool.refreezing, now) || !self.ensure_capture_worker() {
             return;
         }
-        let Some(session) = self.screen_tool.session.as_ref() else {
+        let Some(screens) = self.screen_tool.session.as_ref().map(|session| session.overlays.iter().map(|overlay| overlay.bounds).collect::<Vec<_>>())
+        else {
             return;
         };
-        if !grab_is_clean(session.overlays.iter().map(|overlay| overlay.excluded)) {
-            return;
-        }
-        let screens = session.overlays.iter().map(|overlay| overlay.bounds).collect();
-        if !self.ensure_capture_worker() {
-            return;
+        self.drop_overlay_tip();
+        self.hide_chip_tip();
+        if !self.leave_overlays_out() {
+            return eprintln!("hexway: Windows could not leave an overlay out of captures, so the screens stay frozen as they are");
         }
         self.screen_tool.serial += 1;
         let serial = self.screen_tool.serial;
         if !self.screen_tool.capture.as_ref().is_some_and(|worker| worker.request(GrabRequest { serial, screens })) {
             eprintln!("hexway: the capture worker stopped");
             self.screen_tool.capture = None;
-            return;
+            return self.put_overlays_back();
         }
         self.screen_tool.refreezing = Some(GrabTicket::new(serial, now));
+        self.arm_refreeze_deadline(GRAB_DEADLINE);
+    }
+
+    /// Leave every overlay of the session out of captures and wait until the
+    /// screen composes without them. The change crosses to the compositor and
+    /// may land a pass after the one that follows it, so the wait is two
+    /// passes; with no compositor to answer, nothing waits. Returns false,
+    /// every overlay back in captures, when Windows refuses one or there is
+    /// none.
+    pub(super) fn leave_overlays_out(&self) -> bool {
+        let Some(session) = self.screen_tool.session.as_ref() else {
+            return false;
+        };
+        if !exclude_all(&session.overlays, |overlay, left_out| set_capture_exclusion(&overlay.window, left_out)) {
+            return false;
+        }
+        let _ = flush_composition();
+        let _ = flush_composition();
+        true
+    }
+
+    /// Every overlay of the session shows in captures again.
+    fn put_overlays_back(&self) {
+        let Some(session) = self.screen_tool.session.as_ref() else {
+            return;
+        };
+        let stuck = restore_all(&session.overlays, |overlay, left_out| set_capture_exclusion(&overlay.window, left_out));
+        if stuck > 0 {
+            eprintln!("hexway: Windows kept {stuck} overlay(s) out of captures");
+        }
+    }
+
+    /// The freeze asked for is over, answered or not: the overlays show in
+    /// captures again.
+    pub(super) fn end_refreeze(&mut self) {
+        self.screen_tool.refreezing = None;
+        self.put_overlays_back();
+    }
+
+    /// Wake at the freeze's deadline. With no timer to wake it, the freeze
+    /// is given up on at once, so the overlays never stay left out.
+    fn arm_refreeze_deadline(&mut self, wait: Duration) {
+        if self.host.handle().start_interval_timer(GRAB_DEADLINE_TIMER, wait.max(Duration::from_millis(1))).is_err() {
+            eprintln!("hexway: the wait for the new freeze has no deadline, so it is given up on");
+            self.end_refreeze();
+        }
+    }
+
+    /// The deadline may have passed: a freeze given up on ends here, and one
+    /// still waited for wakes the timer again. Returns whether one is waited
+    /// for.
+    pub(super) fn settle_refreeze(&mut self, now: Instant) -> bool {
+        let Some(ticket) = self.screen_tool.refreezing else {
+            return false;
+        };
+        if ticket.expired(now) {
+            self.end_refreeze();
+            return false;
+        }
+        self.arm_refreeze_deadline(ticket.remaining(now));
+        self.screen_tool.refreezing.is_some()
     }
 
     /// The new freeze, grab `serial`, is back: its frames replace the
@@ -135,16 +207,64 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{grab_is_clean, in_flight, upload_all_or_none};
+    use super::{exclude_all, in_flight, restore_all, upload_all_or_none};
     use crate::app::state::screen_tool::capture::{GRAB_DEADLINE, GrabTicket};
+    use std::cell::RefCell;
+    use std::rc::Rc;
     use std::time::{Duration, Instant};
 
+    type Left = Rc<RefCell<Vec<bool>>>;
+
+    /// Overlays by number: whether each is left out of captures now, and the
+    /// setter, which refuses to leave out the ones `refuses` names.
+    fn windows(refuses: &'static [usize]) -> (Left, impl Fn(&usize, bool) -> bool) {
+        let left_out = Rc::new(RefCell::new(vec![false; 3]));
+        let shared = Rc::clone(&left_out);
+        let set = move |index: &usize, on: bool| {
+            if on && refuses.contains(index) {
+                return false;
+            }
+            shared.borrow_mut()[*index] = on;
+            true
+        };
+        (left_out, set)
+    }
+
     #[test]
-    fn a_new_grab_is_clean_only_when_every_overlay_is_left_out_of_captures() {
-        assert!(grab_is_clean([true, true]));
-        assert!(!grab_is_clean([true, false]), "one overlay would show in the grab");
-        assert!(!grab_is_clean([false]));
-        assert!(!grab_is_clean([]), "no overlay, nothing to freeze under");
+    fn a_grab_asks_every_overlay_out_of_captures_and_the_answer_puts_them_back() {
+        let (state, set) = windows(&[]);
+        assert!(exclude_all(&[0, 1, 2], &set));
+        assert_eq!(*state.borrow(), [true, true, true], "composed away before the grab");
+        assert_eq!(restore_all(&[0, 1, 2], &set), 0);
+        assert_eq!(*state.borrow(), [false, false, false], "none stays out after the answer");
+    }
+
+    #[test]
+    fn one_refusal_refuses_the_grab_and_leaves_no_overlay_out_of_captures() {
+        let (state, set) = windows(&[1]);
+        assert!(!exclude_all(&[0, 1, 2], &set));
+        assert_eq!(*state.borrow(), [false, false, false], "the first one is put back");
+        assert!(!exclude_all::<usize>(&[], &set), "no overlay, nothing to freeze under");
+    }
+
+    #[test]
+    fn a_session_closed_before_the_answer_has_no_overlay_left_to_put_back() {
+        let (_, set) = windows(&[]);
+        assert_eq!(restore_all::<usize>(&[], &set), 0);
+    }
+
+    #[test]
+    fn putting_back_skips_none_for_another_s_refusal() {
+        let state = RefCell::new(vec![true, true, true]);
+        let refused = restore_all(&[0, 1, 2], |index: &usize, on| {
+            if *index == 0 {
+                return false;
+            }
+            state.borrow_mut()[*index] = on;
+            true
+        });
+        assert_eq!(refused, 1);
+        assert_eq!(*state.borrow(), [true, false, false]);
     }
 
     #[test]

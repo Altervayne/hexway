@@ -1,5 +1,7 @@
 //! What a trigger does before it grabs. It is refused while Hexway quits
-//! once a recording's file is saved, saying so on the run chip; while the
+//! once a recording's file is saved, saying so on the run chip; while another
+//! program's screen tool shows, on the error stream only, as a second tool's
+//! hotkey is ignored in one program; while the
 //! render device is lost or the displays are settling, saying so on the
 //! error stream only; and over an app in exclusive fullscreen, where no top-most
 //! window may show over it: the run chip says why on a bar of another
@@ -13,7 +15,9 @@ use super::super::AppState;
 use super::snap_delay::DelayEvent;
 use super::snap_start::{read_snap_start, with_state_kept};
 use super::{PickStart, RulerStart};
-use crate::platform::{Monitor, active_monitor, enumerate_monitors, exclusive_fullscreen_now, exclusive_fullscreen_read};
+use crate::platform::{
+    Monitor, active_monitor, enumerate_monitors, exclusive_fullscreen_now, exclusive_fullscreen_read, other_overlay_shows,
+};
 use crate::ui::copy::{NOT_OVER_FULLSCREEN, Phrase, RECORD_QUITTING};
 
 /// What a trigger does with what is in front.
@@ -60,6 +64,10 @@ impl AppState {
         if self.screen_tool.quitting() {
             eprintln!("hexway: Hexway is quitting once a recording's file is saved, so the screen tool stays closed");
             self.say_screen_tool_line(Phrase::new(RECORD_QUITTING));
+            return true;
+        }
+        if other_overlay_shows() {
+            eprintln!("hexway: another program's screen tool shows, so the screen tool stays closed");
             return true;
         }
         if self.render_device_lost {
@@ -137,7 +145,7 @@ impl AppState {
 
     /// Hide Hexway's passing surfaces at once, with no fade: Start, the
     /// window list's surface with its previews, the status window, a hover
-    /// card, the hives' outlines, the volume chip, the tray's banners and
+    /// card, the Settings converter's tip, the hives' outlines, the volume chip, the tray's banners and
     /// Hexsnap's chip, whose delay stops with it; every exit under way ends
     /// now. The run chip and the notices by the bars hide and keep what they
     /// say, until the session ends.
@@ -150,6 +158,7 @@ impl AppState {
         self.close_flyout(false);
         self.close_status_flyout(false);
         self.drop_hover_card();
+        self.drop_converter_tip();
         self.hives.outlines.clear();
         self.drop_volume_chip();
         self.close_all_banners();

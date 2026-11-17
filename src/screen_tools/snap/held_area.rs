@@ -4,12 +4,15 @@
 //! that stays within the drag threshold is a click and moves nothing. It
 //! stays on the screen it was held on. A press outside it lets the hold go
 //! and is heard afresh, as a first press would be, so a click on a window or
-//! a new drag sets the area again.
+//! a new drag sets the area again. In Region, a handle's sides and a moved
+//! area are pulled onto the lines drawing snaps to, unless Ctrl is held
+//! (`held_pull`); the arrows never pull, and Text never snaps.
 
 // -- Crate Imports --
 use super::super::session::frame_set::{VirtualPoint, VirtualRect};
 use super::super::session::session_state::Intent;
-use super::capture_kinds::{Desk, SnapAction};
+use super::capture_kinds::{Desk, Held, SnapAction, SnapMode};
+use super::held_pull::{drag_sides, kept_on, pull_move, pull_sides, shifted, still_on};
 use super::selection::drawn;
 use super::snap_tool::SnapTool;
 use super::window_snap::snap_reach;
@@ -47,6 +50,26 @@ pub(super) fn grip_at(area: VirtualRect, at: VirtualPoint, reach: i32) -> Option
     area.contains(at).then_some(Grip::Move)
 }
 
+/// The pixel at the middle of `area`, which says which screen holds it.
+fn middle(area: VirtualRect) -> VirtualPoint {
+    VirtualPoint { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }
+}
+
+/// The pixel a handle places along one axis: the moved side of `now` (the one
+/// that is not where the fixed side of `before` is), or, for a handle that
+/// moves nothing on this axis, the pointer's place on the side, kept on it.
+/// A high side is an exclusive edge, so its pixel is the last one inside.
+fn placed_on((low_moves, high_moves): (bool, bool), now: (i32, i32), before: (i32, i32), pointer: i32) -> i32 {
+    let last = now.1 - 1;
+    match (low_moves, high_moves) {
+        (true, _) if now.1 == before.1 => now.0,
+        (true, _) => last,
+        (_, true) if now.0 == before.0 => last,
+        (_, true) => now.0,
+        _ => pointer.clamp(now.0, last.max(now.0)),
+    }
+}
+
 /// `area` moved by `across` and `down`, kept whole on `screen`.
 fn moved_within(area: VirtualRect, (across, down): (i32, i32), screen: VirtualRect) -> VirtualRect {
     let across = across.clamp(screen.left - area.left, (screen.right - area.right).max(screen.left - area.left));
@@ -74,7 +97,12 @@ impl SnapTool {
 
     /// An intent on a held area: what it did, or none when the hold was let
     /// go and the intent is the tool's as if nothing were held.
-    pub(super) fn on_held<Pixels: AsRef<[u8]>>(&mut self, intent: Intent, desk: Desk<'_, Pixels>) -> Option<SnapAction> {
+    pub(super) fn on_held<Pixels: AsRef<[u8]>>(
+        &mut self,
+        intent: Intent,
+        held: Held,
+        desk: Desk<'_, Pixels>,
+    ) -> Option<SnapAction> {
         let area = self.held_area()?;
         let reach = |at: VirtualPoint| desk.frames.frame_holding(at).map_or(8, |frame| snap_reach(frame.dpi()));
         Some(match intent {
@@ -96,14 +124,13 @@ impl SnapTool {
                 let Some(grip) = grip_at(area, from, reach(from)) else {
                     return self.let_hold_go();
                 };
-                let middle = VirtualPoint { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
-                let screen = desk.frames.frame_holding(middle).map_or(area, |frame| frame.bounds());
+                let screen = desk.frames.frame_holding(middle(area)).map_or(area, |frame| frame.bounds());
                 self.grip = Some(Gripped { grip, from, area, screen });
-                self.drag_grip(to)
+                self.drag_grip(to, held, desk)
             }
-            Intent::DragMoved { to, .. } => self.drag_grip(to),
+            Intent::DragMoved { to, .. } => self.drag_grip(to, held, desk),
             Intent::DragEnded { to, .. } => {
-                let action = self.drag_grip(to);
+                let action = self.drag_grip(to, held, desk);
                 self.grip = None;
                 action
             }
@@ -121,28 +148,51 @@ impl SnapTool {
         let Some(area) = self.held_area().filter(|_| self.grip.is_none()) else {
             return false;
         };
-        let middle = VirtualPoint { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 };
-        let screen = desk.frames.frame_holding(middle).map_or(area, |frame| frame.bounds());
+        let screen = desk.frames.frame_holding(middle(area)).map_or(area, |frame| frame.bounds());
         self.replace(Some(drawn(moved_within(area, (across, down), screen), Vec::new()))) != SnapAction::Nothing
     }
 
-    /// The grip follows the pointer to `to`.
-    fn drag_grip(&mut self, to: VirtualPoint) -> SnapAction {
+    /// Where a dragged handle places: the corner it moves, or, for a side's
+    /// handle, the point of that side nearest the pointer. None while the
+    /// whole area moves or nothing is dragged.
+    pub fn placing_at(&self) -> Option<VirtualPoint> {
+        let Some(Gripped { grip: Grip::Sides { left, top, right, bottom }, area: before, .. }) = self.grip else {
+            return None;
+        };
+        let (now, pointer) = (self.held_area()?, self.pointer?);
+        let x = placed_on((left, right), (now.left, now.right), (before.left, before.right), pointer.x);
+        let y = placed_on((top, bottom), (now.top, now.bottom), (before.top, before.bottom), pointer.y);
+        Some(VirtualPoint { x, y })
+    }
+
+    /// The grip follows the pointer to `to`. In Region the sides it moves, or
+    /// the area moved whole, are pulled onto the lines drawing snaps to,
+    /// unless Ctrl is held; the pull starts from where the pointer puts the
+    /// area, never from where it was last pulled.
+    fn drag_grip<Pixels: AsRef<[u8]>>(&mut self, to: VirtualPoint, held: Held, desk: Desk<'_, Pixels>) -> SnapAction {
         let Some(Gripped { grip, from, area, screen }) = self.grip else {
             return SnapAction::Nothing;
         };
         self.pointer = Some(to);
         let (across, down) = (to.x - from.x, to.y - from.y);
-        let changed = match grip {
-            Grip::Move => moved_within(area, (across, down), screen),
+        let pulls = !held.control && self.mode == SnapMode::Region;
+        let frame = desk.frames.frame_holding(middle(area)).filter(|_| pulls);
+        let reach = frame.map_or(0, |frame| snap_reach(frame.dpi()));
+        let (placed, wanted, caught) = match grip {
+            Grip::Move => {
+                let moved = moved_within(area, (across, down), screen);
+                let (by, caught) = frame.map_or(((0, 0), Vec::new()), |frame| pull_move(frame, desk.windows, moved, reach));
+                (moved_within(moved, by, screen), shifted(moved, by), caught)
+            }
             Grip::Sides { left, top, right, bottom } => {
-                let at = |moves: bool, side: i32, by: i32, low: i32, high: i32| if moves { (side + by).clamp(low, high) } else { side };
-                let (x1, x2) = (at(left, area.left, across, screen.left, screen.right), at(right, area.right, across, screen.left, screen.right));
-                let (y1, y2) = (at(top, area.top, down, screen.top, screen.bottom), at(bottom, area.bottom, down, screen.top, screen.bottom));
-                VirtualRect { left: x1.min(x2), top: y1.min(y2), right: x1.max(x2), bottom: y1.max(y2) }
+                let (dragged, moving) = drag_sides(area, [left, top, right, bottom], (across, down), screen);
+                let (pulled, caught) =
+                    frame.map_or((dragged, Vec::new()), |frame| pull_sides(frame, desk.windows, dragged, (&moving, reach)));
+                (kept_on(pulled, screen), pulled, caught)
             }
         };
-        self.replace(Some(drawn(at_least_a_pixel(changed, screen), Vec::new())))
+        let placed = at_least_a_pixel(placed, screen);
+        self.replace(Some(drawn(placed, still_on(caught, wanted, placed))))
     }
 
     /// The hold goes: nothing is lit until the intent is heard afresh.

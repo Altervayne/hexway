@@ -209,7 +209,7 @@ impl AppState {
                 self.host.handle().stop_timer(GRAB_DEADLINE_TIMER);
                 self.open_session(waiting, outcome.frames);
             } else if self.screen_tool.refreezing.is_some_and(|ticket| ticket.takes(outcome.serial, now)) {
-                self.screen_tool.refreezing = None;
+                self.end_refreeze();
                 self.replace_frames(outcome.serial, outcome.frames);
             }
         }

@@ -27,15 +27,15 @@ fn each_stage_lists_its_own_keys_in_its_order_with_esc_first() {
         (SnapStage::AimWindow, stepping),
         (SnapStage::AimElement, stepping),
         (SnapStage::AimQuiet, &["Cancel", "Select", "Draw", "Hold to skip snap"]),
-        (SnapStage::Drawing, &["Cancel", "Hold to skip snap", "Hold to move the area"]),
+        (SnapStage::Drawing, &["Cancel", "Hold to skip snap", "Hold to move the area", "Loupe"]),
         (SnapStage::Anchored, &["Cancel", "Move 1 px", "Move 10 px", "Select"]),
         (SnapStage::WindowMode, &["Cancel", "Capture this window", "Next mode"]),
         (SnapStage::ScreenMode, &["Cancel", "Capture this screen"]),
         (SnapStage::AllScreensMode, &["Cancel", "Capture all screens"]),
         (SnapStage::TextMode, &["Cancel", "Select the text to copy"]),
-        (SnapStage::HeldVideo, &["Cancel", "Move 1 px", "Move 10 px", "Record"]),
-        (SnapStage::HeldPhoto, &["Cancel", "Move 1 px", "Move 10 px", "Capture"]),
-        (SnapStage::HeldText, &["Cancel", "Move 1 px", "Move 10 px", "Read text"]),
+        (SnapStage::HeldVideo, &["Cancel", "Hold to skip snap", "Move 1 px", "Move 10 px", "Loupe", "Record"]),
+        (SnapStage::HeldPhoto, &["Cancel", "Hold to skip snap", "Move 1 px", "Move 10 px", "Loupe", "Capture"]),
+        (SnapStage::HeldText, &["Cancel", "Move 1 px", "Move 10 px", "Loupe", "Read text"]),
     ];
     for (stage, wanted) in cases {
         assert_eq!(labels(stage, false), wanted, "{stage:?}");
@@ -66,9 +66,29 @@ fn larger_and_smaller_are_each_the_wheel_turned_its_way_or_a_page_key_in_both_la
     let held = |stage| -> Vec<String> {
         hint_items(HintFor::Snap { stage, control: false }, french()).iter().map(|item| item.label.to_owned()).collect()
     };
-    assert_eq!(held(SnapStage::HeldPhoto)[3], "Capturer");
-    assert_eq!(held(SnapStage::HeldText)[3], "Lire le texte");
-    assert_eq!(held(SnapStage::HeldVideo)[3], "D\u{e9}marrer la vid\u{e9}o");
+    assert_eq!(held(SnapStage::HeldPhoto)[5], "Capturer");
+    assert_eq!(held(SnapStage::HeldText)[4], "Lire le texte");
+    assert_eq!(held(SnapStage::HeldVideo)[5], "D\u{e9}marrer la vid\u{e9}o");
+    assert_eq!(held(SnapStage::HeldPhoto)[1], "Maintenir pour ignorer l'aimantation");
+    assert_eq!(held(SnapStage::HeldText)[3], "Loupe");
+}
+
+#[test]
+fn the_loupe_and_ctrl_are_hinted_on_a_held_area_where_they_apply_and_text_has_no_ctrl() {
+    let held = [SnapStage::HeldVideo, SnapStage::HeldPhoto, SnapStage::HeldText];
+    for stage in held {
+        assert!(labels(stage, false).contains(&"Loupe".to_owned()), "{stage:?}");
+        let skips = labels(stage, false).contains(&"Hold to skip snap".to_owned());
+        assert_eq!(skips, stage != SnapStage::HeldText, "{stage:?}: Text never snaps, so it never lists Ctrl");
+    }
+    assert!(labels(SnapStage::HeldPhoto, true).contains(&"Snapping is off while held".to_owned()));
+    for stage in [SnapStage::AimWindow, SnapStage::AimQuiet, SnapStage::Anchored, SnapStage::WindowMode] {
+        assert!(!labels(stage, false).contains(&"Loupe".to_owned()), "{stage:?}");
+    }
+    let loupe = |stage| hint_items(HintFor::Snap { stage, control: false }, Catalog::english()).into_iter().find(|item| item.label == "Loupe");
+    let drawing = loupe(SnapStage::Drawing).expect("listed while drawing");
+    assert_eq!(drawing.parts.iter().map(|part| part.text.as_str()).collect::<Vec<_>>(), ["L"]);
+    assert!(drawing.priority > 5, "dropped before Ctrl, which a narrow list keeps while drawing");
 }
 
 #[test]

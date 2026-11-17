@@ -5922,7 +5922,7 @@ snap_click_whole_window = Capture the window under the pointer
 snap_click_screen = Capture the screen under the pointer
 snap_click_all_screens = Capture every screen
 snap_drag_text = Select text to copy
-snap_wheel = A smaller or larger part of the window
+snap_wheel = Selection level, or loupe zoom once placed
 snap_drag = Draw an area
 
 [settings.hotkey]

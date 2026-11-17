@@ -11,8 +11,8 @@
 //! in `found_controls`, the roles of what it finds in `control_roles`), the
 //! boxes drawn on a frozen screen (`box_index`, from its edges in
 //! `box_edges`, kept in `edge_lines`), what taking an area does, holding it
-//! first where it can be adjusted (`take_area`, `held_area`), and a still's
-//! delay (`delay`).
+//! first where it can be adjusted (`take_area`, `held_area`, pulled onto
+//! lines as drawing is in `held_pull`), and a still's delay (`delay`).
 //! Text mode's text, and the size a crop is read at, are in
 //! `recognized_text`. A recording's rules are here too: the area it covers
 //! and the size it is encoded at (`record_area`), the free space it needs
@@ -41,6 +41,9 @@ mod found_controls;
 mod held_area;
 #[cfg(test)]
 mod held_photo_tests;
+mod held_pull;
+#[cfg(test)]
+mod held_pull_tests;
 mod laid_sound;
 mod plate_room;
 pub(super) mod pre_record;

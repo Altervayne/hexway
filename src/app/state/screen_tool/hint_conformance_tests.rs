@@ -8,8 +8,11 @@ use crate::screen_tools::{
     BoxIndex, Desk, Frame, FrameSet, Held, HitWindow, Intent, Mode, Modifiers, PickAction, PickTool, SnapAction, SnapKind, SnapMode,
     SnapOffer, SnapStage, SnapTool, SpanAction, SpanTool, Unit, VirtualPoint, VirtualRect,
 };
+use super::active_tool::ToolKind;
+use super::key_actions::{KeyAction, SnapKey, key_action};
 use super::snap_input::wheel_steps_in;
-use crate::shortcuts::{POINTER_KEYS, Pointer, ToolScope};
+use crate::platform::KeyEvent;
+use crate::shortcuts::{POINTER_KEYS, Pointer, TOOL_KEYS, ToolScope};
 
 const OVERLAY_INPUT: &str = include_str!("input.rs");
 
@@ -118,6 +121,28 @@ fn every_hexsnap_gesture_the_tables_list_does_what_its_hint_says() {
         };
         assert!(done, "{} does not do what its hint says", key.id);
     }
+}
+
+#[test]
+fn the_loupe_keys_and_the_wheel_reach_the_loupe_in_every_held_stage_and_the_hint_says_so() {
+    let heard = |letter| key_action(KeyEvent::Character(letter), ToolKind::Snap);
+    assert_eq!(heard('l'), Some(KeyAction::Capture(SnapKey::Loupe)));
+    assert_eq!(heard('+'), Some(KeyAction::Capture(SnapKey::ZoomIn)));
+    assert_eq!(heard('-'), Some(KeyAction::Capture(SnapKey::ZoomOut)));
+    let desk = desk();
+    let on = Desk { frames: &desk, windows: &[], boxes: &[] };
+    let offer = SnapOffer { screens: 1, text: true, video: true };
+    let loupe = TOOL_KEYS.iter().find(|def| def.id == "snap.loupe").and_then(|def| def.hint).expect("the loupe key is hinted");
+    for (kind, mode) in [(SnapKind::Photo, SnapMode::Region), (SnapKind::Photo, SnapMode::Text), (SnapKind::Video, SnapMode::Region)] {
+        let mut tool = SnapTool::new(kind, mode, offer, 0);
+        let (from, to) = (point(10, 10), point(50, 40));
+        tool.on_intent(Intent::DragStarted { from, to }, Held::default(), on);
+        tool.on_intent(Intent::DragEnded { from, to }, Held::default(), on);
+        assert!(tool.held(), "{kind:?} {mode:?}");
+        assert!(loupe.stages.contains(&tool.stage()), "{kind:?} {mode:?}: {:?} lists the loupe", tool.stage());
+    }
+    assert!(OVERLAY_INPUT.contains("ActiveTool::Snap(tool) => !tool.held(),"), "a held area has no level: the wheel zooms");
+    assert!(OVERLAY_INPUT.contains("Heard::Wheel(delta) if levels => self.step_snap_level(wheel_steps_in(delta))"));
 }
 
 #[test]

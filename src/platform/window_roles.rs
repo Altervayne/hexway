@@ -53,7 +53,7 @@ pub(super) enum WindowRole {
     /// minimizes, and shows on taskbars and in Alt+Tab.
     Settings,
     /// A screen tool's overlay over one whole screen: activated by a click,
-    /// a cross pointer over its client area, left out of screen captures.
+    /// a cross pointer over its client area.
     Overlay,
 }
 
@@ -167,25 +167,24 @@ pub fn create_status_window(placement: ScreenRectangle) -> Result<Window, Error>
     )
 }
 
+/// The window text of every screen tool overlay, which another process finds
+/// them by.
+pub(super) const OVERLAY_CAPTION: PCWSTR = w!("Hexway Overlay");
+
 /// Create a screen tool's overlay at `placement`, a whole screen's bounds
 /// (physical pixels), so it is born at that screen's DPI and never moves. Not
 /// layered: it takes every click, and a click activates it, so its keys
-/// arrive here. Never in Alt+Tab. It is left out of screen captures, so a
-/// grab taken while it shows sees the desktop under it. The flag returned
-/// says whether Windows took that: on one that cannot leave a window out, it
-/// is false and the overlay shows in such a grab.
-pub fn create_overlay_window(placement: ScreenRectangle) -> Result<(Window, bool), Error> {
-    let window = create_hexway_window(
+/// arrive here. Never in Alt+Tab. It is born in screen captures, so a remote
+/// tool sees it; a grab taken while it shows leaves it out first with
+/// `set_capture_exclusion`.
+pub fn create_overlay_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
         WindowRole::Overlay,
         WS_POPUP,
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
-        w!("Hexway Overlay"),
+        OVERLAY_CAPTION,
         placement,
-    )?;
-    // SAFETY: a window this thread just created; the affinity is a plain
-    // flag on it.
-    let excluded = unsafe { SetWindowDisplayAffinity(window.handle().hwnd(), WDA_EXCLUDEFROMCAPTURE) }.is_ok();
-    Ok((window, excluded))
+    )
 }
 
 /// Create the never-shown host window: the stable target for worker wakeups and
@@ -283,14 +282,14 @@ mod tests {
     use crate::platform::click_through_windows::create_recording_mark_window;
     use crate::platform::window_state::window_role;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowDisplayAffinity, GetWindowLongPtrW, IsWindowVisible, WDA_EXCLUDEFROMCAPTURE, WS_EX_NOACTIVATE,
+        GWL_EXSTYLE, GetWindowDisplayAffinity, GetWindowLongPtrW, IsWindowVisible, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+        WS_EX_NOACTIVATE,
     };
 
     #[test]
-    fn an_overlay_is_made_hidden_in_its_role_and_left_out_of_captures() {
+    fn an_overlay_is_made_hidden_in_its_role_and_in_captures() {
         let placement = ScreenRectangle { left: 0, top: 0, right: 2, bottom: 2 };
-        let (overlay, excluded) = create_overlay_window(placement).expect("an overlay window");
-        assert!(excluded, "this Windows leaves the window out of captures");
+        let overlay = create_overlay_window(placement).expect("an overlay window");
         let window = overlay.handle().hwnd();
         assert_eq!(window_role(window), Some(WindowRole::Overlay));
         let mut affinity = 0u32;
@@ -299,7 +298,7 @@ mod tests {
             GetWindowDisplayAffinity(window, &mut affinity).expect("the affinity reads");
             IsWindowVisible(window).as_bool()
         };
-        assert_eq!(affinity, WDA_EXCLUDEFROMCAPTURE.0);
+        assert_eq!(affinity, WDA_NONE.0);
         assert!(!visible, "shown only once its first frame is drawn");
     }
 

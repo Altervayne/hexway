@@ -174,7 +174,7 @@ impl SnapTool {
 
     /// Fold one of the session's intents in, with the keys held then.
     pub fn on_intent<Pixels: AsRef<[u8]>>(&mut self, intent: Intent, held: Held, desk: Desk<'_, Pixels>) -> SnapAction {
-        if let Some(action) = self.on_held(intent, desk) {
+        if let Some(action) = self.on_held(intent, held, desk) {
             return action;
         }
         let draws = matches!(self.mode, SnapMode::Region | SnapMode::Text) && !self.held;

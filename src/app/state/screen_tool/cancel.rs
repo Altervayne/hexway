@@ -78,11 +78,16 @@ impl AppState {
 
     /// The grab's deadline may have passed: a grab still waited on then is
     /// given up on and the run chip says so; one not yet due is waited for
-    /// again until it is.
+    /// again until it is. A new freeze under an open session is settled the
+    /// same way.
     pub(in crate::app::state) fn on_grab_deadline(&mut self) {
         let now = Instant::now();
+        let refreezing = self.settle_refreeze(now);
         let Some(ticket) = self.screen_tool.waiting.as_ref().map(|waiting| waiting.ticket) else {
-            return self.host.handle().stop_timer(GRAB_DEADLINE_TIMER);
+            if !refreezing {
+                self.host.handle().stop_timer(GRAB_DEADLINE_TIMER);
+            }
+            return;
         };
         if !ticket.expired(now) {
             let wait = ticket.remaining(now).max(Duration::from_millis(1));

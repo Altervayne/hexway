@@ -22,6 +22,7 @@ mod argument_quoter;
 mod bounded_wait;
 mod callback_guard;
 mod capture;
+mod capture_exclusion;
 mod click_through_windows;
 mod clipboard;
 mod com;
@@ -260,6 +261,7 @@ pub(crate) use tray::{
     TRAY_THREAD_NAMES, process_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
+pub use capture_exclusion::{other_overlay_shows, set_capture_exclusion};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};

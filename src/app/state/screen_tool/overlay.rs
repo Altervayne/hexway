@@ -34,8 +34,6 @@ pub(super) struct OverlayInstance {
     pub(super) work_area: ScreenRectangle,
     pub(super) dpi: u32,
     pub(super) frame_key: u64,
-    /// Whether Windows leaves this overlay out of screen captures.
-    pub(super) excluded: bool,
     pub(super) window: Window,
 }
 
@@ -48,7 +46,7 @@ impl OverlayInstance {
         frame_key: u64,
         pixels: &ImagePixels,
     ) -> Result<OverlayInstance, Error> {
-        let (window, excluded) = create_overlay_window(monitor.bounds)?;
+        let window = create_overlay_window(monitor.bounds)?;
         let size = PhysicalSize { width: monitor.bounds.width() as u32, height: monitor.bounds.height() as u32 };
         let dpi = window.handle().dpi();
         let surface = render_device.create_window_surface(window.handle(), size, dpi, SurfaceOpacity::Opaque)?;
@@ -61,7 +59,6 @@ impl OverlayInstance {
             work_area: monitor.work_area,
             dpi,
             frame_key,
-            excluded,
             window,
         })
     }
@@ -75,6 +72,15 @@ impl OverlayInstance {
     /// a captured drag reports positions past its edges too.
     pub(super) fn desktop_point(&self, position: PhysicalPoint) -> VirtualPoint {
         VirtualPoint { x: self.bounds.left + position.x, y: self.bounds.top + position.y }
+    }
+}
+
+/// Where the loupe is centred: the point a dragged handle of Hexsnap's held
+/// area places, else the pointer.
+fn loupe_at(tool: &ActiveTool, pointer: Option<VirtualPoint>) -> Option<VirtualPoint> {
+    match tool {
+        ActiveTool::Snap(snap) => snap.placing_at().or(pointer),
+        _ => pointer,
     }
 }
 
@@ -142,7 +148,7 @@ impl AppState {
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }
             ActiveTool::Snap(tool) => {
-                let centre = session.pointer.filter(|at| loupe.shown() && bounds.contains(*at));
+                let centre = loupe_at(&session.tool, session.pointer).filter(|at| loupe.shown() && bounds.contains(*at));
                 let shown = centre.map(|centre| {
                     let sampled = VirtualRect { left: centre.x, top: centre.y, right: centre.x + 1, bottom: centre.y + 1 };
                     LoupeShown { centre, sampled, zoom: loupe.zoom(), colour: None, pulse: false, avoid: None }
@@ -192,11 +198,11 @@ impl AppState {
         screens().position(|candidate| candidate == screen)
     }
 
-    /// The overlay the loupe is on while it shows: the one the pointer is on.
+    /// The overlay the loupe is on while it shows: the one its centre is on.
     pub(super) fn loupe_overlay(&self) -> Option<usize> {
         let session = self.screen_tool.session.as_ref().filter(|session| session.loupe.shown())?;
-        let pointer = session.pointer?;
-        session.overlays.iter().position(|overlay| overlay.screen().contains(pointer))
+        let centre = loupe_at(&session.tool, session.pointer)?;
+        session.overlays.iter().position(|overlay| overlay.screen().contains(centre))
     }
 
     /// The overlays at `indices` draw again on their next paint.

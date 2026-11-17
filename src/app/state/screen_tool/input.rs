@@ -94,11 +94,15 @@ impl AppState {
         };
         let touched = matches!(event, MouseEvent::Pressed { .. } | MouseEvent::Released { .. });
         self.follow_overlay_tip(index, touched);
-        let snap = self.screen_tool.session.as_ref().is_some_and(|session| session.tool.kind() == ToolKind::Snap);
+        // Hexsnap's wheel steps its levels until an area is held, which has none: then it zooms the loupe.
+        let levels = self.screen_tool.session.as_ref().is_some_and(|session| match &session.tool {
+            ActiveTool::Snap(tool) => !tool.held(),
+            _ => false,
+        });
         match heard {
             Heard::Session(input) => self.feed_session(input),
             Heard::Control(control) => self.on_bar_control(control),
-            Heard::Wheel(delta) if snap => self.step_snap_level(wheel_steps_in(delta)),
+            Heard::Wheel(delta) if levels => self.step_snap_level(wheel_steps_in(delta)),
             Heard::Wheel(delta) => self.step_loupe(delta > 0),
             Heard::Redraw => window.invalidate_all(),
             Heard::Nothing => {}

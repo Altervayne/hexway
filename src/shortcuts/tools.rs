@@ -46,12 +46,23 @@ const ANCHORED_OR_HELD: &[SnapStage] =
 const AIM_WITH_STEPS: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement];
 const AIM_AT_WINDOW: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimQuiet];
 const AIM: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement, SnapStage::AimQuiet];
+/// Where the loupe's key is hinted: while drawing and on a held area, which
+/// it helps place.
+const LOUPE_STAGES: &[SnapStage] = &[SnapStage::Drawing, SnapStage::HeldVideo, SnapStage::HeldPhoto, SnapStage::HeldText];
 /// Ctrl's hint: dropped first while aiming, never while drawing, where it
-/// is what the drag is about.
+/// is what the drag is about. A held area is pulled as a drawn one is,
+/// except in Text.
 const SKIP_SNAP_HINT: Option<Hint> = Some(Hint {
     priority: 5,
     modes: &[],
-    stages: &[SnapStage::AimWindow, SnapStage::AimElement, SnapStage::AimQuiet, SnapStage::Drawing],
+    stages: &[
+        SnapStage::AimWindow,
+        SnapStage::AimElement,
+        SnapStage::AimQuiet,
+        SnapStage::Drawing,
+        SnapStage::HeldVideo,
+        SnapStage::HeldPhoto,
+    ],
     kept: &[SnapStage::Drawing],
 });
 
@@ -83,7 +94,7 @@ pub(crate) const TOOL_KEYS: [ShortcutDef; 26] = [
     snap("snap.level", LEVEL, snap_hint(3, AIM_WITH_STEPS)),
     snap("snap.skip_snap", &[Combo::bare(KeyRef::Control)], SKIP_SNAP_HINT),
     snap("snap.anchor", &[Combo::bare(KeyRef::Space)], snap_hint(6, &[SnapStage::Drawing])),
-    snap("snap.loupe", &[Combo::bare(KeyRef::Letter(b'L'))], None),
+    snap("snap.loupe", &[Combo::bare(KeyRef::Letter(b'L'))], snap_hint(7, LOUPE_STAGES)),
     snap("snap.zoom", ZOOM, None),
 ];
 
