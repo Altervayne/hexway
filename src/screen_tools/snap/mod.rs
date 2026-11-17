@@ -12,7 +12,8 @@
 //! boxes drawn on a frozen screen (`box_index`, from its edges in
 //! `box_edges`, kept in `edge_lines`), what taking an area does, holding it
 //! first where it can be adjusted (`take_area`, `held_area`, pulled onto
-//! lines as drawing is in `held_pull`), and a still's delay (`delay`).
+//! lines as drawing is in `held_pull`, the pointer's shape over it in
+//! `grip_shape`), and a still's delay (`delay`).
 //! Text mode's text, and the size a crop is read at, are in
 //! `recognized_text`. A recording's rules are here too: the area it covers
 //! and the size it is encoded at (`record_area`), the free space it needs
@@ -38,6 +39,7 @@ pub(super) mod delay;
 mod edge_lines;
 pub(super) mod file_name;
 mod found_controls;
+pub(super) mod grip_shape;
 mod held_area;
 #[cfg(test)]
 mod held_photo_tests;

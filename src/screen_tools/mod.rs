@@ -42,6 +42,7 @@ pub(crate) use snap::delay::{Countdown, DELAYS};
 pub(crate) use snap::selection::{Selection, Taken, is_empty};
 pub(crate) use snap::control_roles::{ControlRole, control_role};
 pub(crate) use snap::smart_area::{ElementKind, FoundArea, FoundElements};
+pub(crate) use snap::grip_shape::{CursorFacts, GripShape, OverlayCursor, overlay_cursor};
 pub(crate) use snap::snap_tool::SnapTool;
 pub(crate) use snap::take_area::DoubleClick;
 pub(crate) use snap::window_hits::{HitWindow, uncapturable_in};

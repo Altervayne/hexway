@@ -13,11 +13,11 @@ use super::active_tool::ActiveTool;
 use super::pick_input::KeptPick;
 use crate::error::Error;
 use crate::platform::{
-    ImagePixels, Monitor, PhysicalPoint, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_overlay_window,
-    modifiers_held,
+    ImagePixels, Monitor, PhysicalPoint, PhysicalSize, PointerShape, ScreenRectangle, Window, WindowHandle,
+    create_overlay_window, modifiers_held,
 };
 use crate::render::{LogicalPoint, RenderContext, RenderDevice, SurfaceOpacity, WindowSurface};
-use crate::screen_tools::{Phase, VirtualPoint, VirtualRect};
+use crate::screen_tools::{CursorFacts, GripShape, OverlayCursor, Phase, VirtualPoint, VirtualRect, overlay_cursor};
 use crate::ui::{
     BarPhase, BarState, CapturePainter, CaptureScreen, HeldFacts, LoupeShown, PickPainter, PickScreen, SpanPainter,
     SpanScreen, colour_text,
@@ -177,6 +177,33 @@ impl AppState {
             self.draw_overlay(index);
         }
         true
+    }
+
+    /// The pointer's shape at `position` over `window`, when it is an overlay.
+    /// The bar is tested first, as a press is; a closing overlay shows the
+    /// arrow. A drag in Hexsnap holds the capture, so its shape is the
+    /// grip's, not the point's.
+    pub(in crate::app::state) fn overlay_shape_at(&self, window: WindowHandle, position: PhysicalPoint) -> Option<PointerShape> {
+        let index = self.overlay_index(window)?;
+        let session = self.screen_tool.session.as_ref()?;
+        let instance = session.overlays.get(index)?;
+        if session.cues.closing().is_some() {
+            return Some(PointerShape::Arrow);
+        }
+        let (dragged, under) = match &session.tool {
+            ActiveTool::Snap(tool) => (tool.dragged_grip_shape(), tool.grip_shape_at(instance.desktop_point(position), instance.dpi)),
+            _ => (None, None),
+        };
+        let on_bar = instance.bar.holds_press() || instance.bar.on_bar(instance.surface.to_bar_local(position));
+        Some(match overlay_cursor(CursorFacts { on_bar, dragged, under }) {
+            OverlayCursor::Arrow => PointerShape::Arrow,
+            OverlayCursor::Cross => PointerShape::Cross,
+            OverlayCursor::Grip(GripShape::Move) => PointerShape::Move,
+            OverlayCursor::Grip(GripShape::Horizontal) => PointerShape::ResizeHorizontal,
+            OverlayCursor::Grip(GripShape::Vertical) => PointerShape::ResizeVertical,
+            OverlayCursor::Grip(GripShape::NwSe) => PointerShape::ResizeNwSe,
+            OverlayCursor::Grip(GripShape::NeSw) => PointerShape::ResizeNeSw,
+        })
     }
 
     /// The overlay `window` is, by its place.

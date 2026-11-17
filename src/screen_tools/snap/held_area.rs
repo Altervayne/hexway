@@ -12,6 +12,7 @@
 use super::super::session::frame_set::{VirtualPoint, VirtualRect};
 use super::super::session::session_state::Intent;
 use super::capture_kinds::{Desk, Held, SnapAction, SnapMode};
+use super::grip_shape::{GripShape, followed, grip_shape};
 use super::held_pull::{drag_sides, kept_on, pull_move, pull_sides, shifted, still_on};
 use super::selection::drawn;
 use super::snap_tool::SnapTool;
@@ -93,6 +94,19 @@ impl SnapTool {
     /// The held area, while one is.
     pub fn held_area(&self) -> Option<VirtualRect> {
         self.shown.as_ref().filter(|_| self.held).map(|shown| shown.area)
+    }
+
+    /// The shape of what a press at `at` takes of the held area, on a screen
+    /// of `dpi`.
+    pub fn grip_shape_at(&self, at: VirtualPoint, dpi: u32) -> Option<GripShape> {
+        grip_at(self.held_area()?, at, snap_reach(dpi)).map(grip_shape)
+    }
+
+    /// The shape of the grip being dragged, as it now moves, whatever the
+    /// pointer's place.
+    pub fn dragged_grip_shape(&self) -> Option<GripShape> {
+        let Gripped { grip, area: before, .. } = self.grip?;
+        Some(grip_shape(followed(grip, before, self.held_area()?)))
     }
 
     /// An intent on a held area: what it did, or none when the hold was let

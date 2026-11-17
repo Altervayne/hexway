@@ -113,6 +113,18 @@ pub enum PointerShape {
     Arrow,
     /// The I-beam, over text that can be typed in.
     Text,
+    /// The crosshair, over a screen tool's frozen screen.
+    Cross,
+    /// Four arrows, over an area that moves whole.
+    Move,
+    /// Arrows left and right, over a vertical side.
+    ResizeHorizontal,
+    /// Arrows up and down, over a horizontal side.
+    ResizeVertical,
+    /// Arrows from the top left to the bottom right.
+    ResizeNwSe,
+    /// Arrows from the top right to the bottom left.
+    ResizeNeSw,
 }
 
 // ###############
