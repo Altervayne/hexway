@@ -10,6 +10,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::super::AppState;
@@ -29,8 +30,22 @@ struct RecoveryRequest {
 /// The worker looking, and what it answered.
 pub(super) struct RecoveryRun {
     /// Held so the worker lives until it answers.
-    _worker: RequestWorker<RecoveryRequest>,
+    worker: RequestWorker<RecoveryRequest>,
     outcomes: OutcomeQueue<Vec<PathBuf>>,
+}
+
+impl RecoveryRun {
+    /// Ask the worker to stop once its look is done, without waiting.
+    pub(super) fn signal_stop(&self) {
+        self.worker.signal_stop();
+    }
+
+    /// Wait for the worker until `deadline`. A look still under way then is
+    /// left to the process exit: each file it saves lands by a rename, and
+    /// the partials it has not reached wait for the next start.
+    pub(super) fn finish_by(&mut self, deadline: Instant) {
+        self.worker.finish_by(deadline);
+    }
 }
 
 /// The folders to look in, each once: `videos` finds a recordings folder by
@@ -68,7 +83,7 @@ impl AppState {
             Err(error) => return eprintln!("hexway: {error}; a recording a crash cut short waits for the next start"),
         };
         if worker.request(RecoveryRequest { names, chosen }) {
-            self.screen_tool.lifecycle.recovery = Some(RecoveryRun { _worker: worker, outcomes });
+            self.screen_tool.lifecycle.recovery = Some(RecoveryRun { worker, outcomes });
         }
     }
 

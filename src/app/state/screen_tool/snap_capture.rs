@@ -214,7 +214,7 @@ impl AppState {
                     }
                     (pending.outcome.saved, pending.saving) = (Some(saved), false);
                 }
-                SnapResult::State(_) | SnapResult::Recognized(_) | SnapResult::HistoryMaster => {}
+                SnapResult::State(_) | SnapResult::Recognized(_) | SnapResult::HistoryMaster | SnapResult::Skipped => {}
             }
         }
         if let Some((serial, copied)) = self.screen_tool.snap_copied.take() {
@@ -266,6 +266,10 @@ impl AppState {
         };
         pending.outcome.copied = pending.copied.unwrap_or(Ok(()));
         self.note_finished_capture(&mut pending);
+        // Noted while quitting, with no chip to come.
+        if self.screen_tool.quitting() {
+            return;
+        }
         let (Some(screen), None) = (pending.screen, &self.screen_tool.snap_delay) else {
             return eprintln!("hexway: a capture finished where its chip cannot show; it was copied and saved as said above");
         };

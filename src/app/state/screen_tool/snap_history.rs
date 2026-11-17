@@ -63,7 +63,11 @@ impl AppState {
         let answer = match result {
             SnapResult::Encoded(png) => LateAnswer::Encoded(png),
             SnapResult::Saved(saved) => LateAnswer::Saved(saved.ok()),
-            SnapResult::Thumbnail(_) | SnapResult::State(_) | SnapResult::Recognized(_) | SnapResult::HistoryMaster => return,
+            SnapResult::Thumbnail(_)
+            | SnapResult::State(_)
+            | SnapResult::Recognized(_)
+            | SnapResult::HistoryMaster
+            | SnapResult::Skipped => return,
         };
         self.note_late_capture(serial, answer);
     }

@@ -15,6 +15,7 @@ use std::os::windows::io::AsRawHandle;
 use std::path::Path;
 use std::sync::mpsc::{Sender, channel};
 use std::thread::{self, JoinHandle};
+use std::time::Instant;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
@@ -24,6 +25,9 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::Win32::System::Threading::{INFINITE, WaitForMultipleObjects};
 use windows::core::PCWSTR;
+
+// -- Crate Imports --
+use super::bounded_join::{WATCH_STOP_LIMIT, finish_watch_by};
 
 /// How long the folder must stay quiet after a change before the callback runs.
 pub(in crate::platform) const SETTLE_DELAY_MILLISECONDS: u32 = 250;
@@ -50,7 +54,7 @@ pub enum WatchedChanges {
 }
 
 /// A running watch of one folder, not its subfolders. Dropping it stops the
-/// watch and joins both of its threads.
+/// watch and joins both of its threads, waiting a moment at most.
 pub struct FolderWatcher {
     /// Dropped to end the sentinel, whose exit stops the watcher.
     stop_sender: Option<Sender<()>>,
@@ -117,16 +121,24 @@ impl FolderWatcher {
     }
 }
 
+impl FolderWatcher {
+    /// Stop the watch, without waiting: ending the sentinel signals its
+    /// handle, which wakes the watcher.
+    pub fn signal_stop(&mut self) {
+        drop(self.stop_sender.take());
+    }
+
+    /// Wait for both threads until `deadline`; a watcher stuck in the file
+    /// system is left to the process exit. Returns whether both were joined.
+    pub fn finish_by(&mut self, deadline: Instant) -> bool {
+        finish_watch_by("folder", &mut self.watcher, &mut self.sentinel, deadline)
+    }
+}
+
 impl Drop for FolderWatcher {
     fn drop(&mut self) {
-        // Ending the sentinel signals its handle, which wakes the watcher.
-        drop(self.stop_sender.take());
-        if let Some(watcher) = self.watcher.take() {
-            let _ = watcher.join();
-        }
-        if let Some(sentinel) = self.sentinel.take() {
-            let _ = sentinel.join();
-        }
+        self.signal_stop();
+        self.finish_by(Instant::now() + WATCH_STOP_LIMIT);
     }
 }
 

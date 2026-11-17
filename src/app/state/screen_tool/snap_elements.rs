@@ -153,6 +153,22 @@ impl SnapElements {
         self.taken = newest.question;
         Some((newest.query, newest.found?))
     }
+
+    /// Ask the worker to stop, without waiting; a read under way stops
+    /// between its steps.
+    pub(super) fn signal_stop(&self) {
+        if let Some(worker) = &self.worker {
+            worker.worker.signal_stop();
+        }
+    }
+
+    /// Wait for the worker until `deadline`; a read held by an app that does
+    /// not answer is left to the process exit.
+    pub(super) fn finish_by(&mut self, deadline: Instant) {
+        if let Some(worker) = &mut self.worker {
+            worker.worker.finish_by(deadline);
+        }
+    }
 }
 
 /// `text` on one line: each run of spaces, line breaks, tabs and other

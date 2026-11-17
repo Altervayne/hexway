@@ -60,6 +60,7 @@ mod span_copy;
 mod snap_text;
 mod tips;
 mod window_routes;
+mod worker_stops;
 
 // -- Std Imports --
 use std::cell::Cell;

@@ -200,7 +200,9 @@ fn a_setup_s_quit_request_ends_a_module_once_its_recording_is_finished() {
     use crate::platform::SystemEvent;
     assert_eq!(module_event(SystemEvent::QuitForSetup), ModuleEvent::End);
     let routing = include_str!("../state/tick_work.rs");
-    assert!(routing.contains("ModuleEvent::End => return self.exit_after_recordings(),"), "a recording's file first");
+    assert!(routing.contains("ModuleEvent::End => return self.quit_module_for_setup(),"));
+    let ending = method_body(include_str!("../state/quit.rs"), "quit_module_for_setup");
+    assert!(ending.contains("self.note_setup_ask();\n        self.exit_after_recordings();"), "noted as Setup's, a recording's file first");
     // The request is let through to every program's host, and Setup walks
     // every program's hosts.
     let roles = include_str!("../../platform/window_roles.rs");

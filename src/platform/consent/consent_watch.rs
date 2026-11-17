@@ -17,11 +17,13 @@ use std::io;
 use std::os::windows::io::AsRawHandle;
 use std::sync::mpsc::{Sender, channel};
 use std::thread::{self, JoinHandle};
+use std::time::Instant;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HANDLE;
 
 // -- Crate Imports --
+use crate::platform::bounded_join::{WATCH_STOP_LIMIT, finish_watch_by};
 use super::ConsentCapability;
 use super::registry_watch::RegistryWatch;
 use crate::platform::folder_watch::{Debounce, WatchEvent};
@@ -172,12 +174,7 @@ impl Drop for ConsentWatch {
     fn drop(&mut self) {
         // Ending the sentinel signals its handle, which wakes the watcher.
         drop(self.stop_sender.take());
-        if let Some(watcher) = self.watcher.take() {
-            let _ = watcher.join();
-        }
-        if let Some(sentinel) = self.sentinel.take() {
-            let _ = sentinel.join();
-        }
+        finish_watch_by("consent", &mut self.watcher, &mut self.sentinel, Instant::now() + WATCH_STOP_LIMIT);
     }
 }
 

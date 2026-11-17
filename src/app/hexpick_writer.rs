@@ -7,16 +7,19 @@
 //! once when another program holds it, so a save that finds it held waits a
 //! moment and tries again, a few times, and a save still refused is told to
 //! the UI thread in its outcome, which says so. A snapshot in hand is saved
-//! before the thread ends. Nothing here reads a personal path into a message.
+//! before the thread ends; its owner waits for that until a deadline, then
+//! leaves it to the process exit, which the save's rename makes safe: a cut
+//! leaves the file as it was. Nothing here reads a personal path into a
+//! message.
 
 // -- Std Imports --
 use std::sync::PoisonError;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 // -- Crate Imports --
-use super::request_worker::OutcomeQueue;
+use super::request_worker::{OutcomeQueue, STOP_DEADLINE, finish_thread_by};
 use super::settings_writer::WriterCommand;
 use super::settings_writer::writer_loop::{DEBOUNCE, write_until_stopped};
 use super::workers::WorkerSpawnError;
@@ -41,11 +44,15 @@ impl Waiting {
 }
 
 /// The running writer. Dropping it stops it, which saves a held snapshot,
-/// and joins the thread.
+/// and joins the thread, or leaves it once the stop deadline passed.
 pub(super) struct HexpickWriter {
     /// The module whose file it writes: `Hexspan`.
     module: &'static str,
+    /// The thread's name, for what is said of it.
+    name: String,
     commands: Sender<WriterCommand>,
+    /// Receives one message as the thread's last act.
+    done: Receiver<()>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -59,6 +66,7 @@ impl HexpickWriter {
         notify: impl Fn() + Send + 'static,
     ) -> Result<HexpickWriter, WorkerSpawnError> {
         let (commands, receiver) = channel::<WriterCommand>();
+        let (done_sender, done) = channel::<()>();
         let worker_name = format!("{}-writer", file.header);
         let thread = thread::Builder::new()
             .name(worker_name.clone())
@@ -73,9 +81,21 @@ impl HexpickWriter {
                     notify();
                 };
                 write_until_stopped(&receiver, DEBOUNCE, save, |_| {});
+                let _ = done_sender.send(());
             })
-            .map_err(|error| WorkerSpawnError::ThreadCreationFailed { worker_name, reason: error.to_string() })?;
-        Ok(HexpickWriter { module: file.folder, commands, thread: Some(thread) })
+            .map_err(|error| WorkerSpawnError::ThreadCreationFailed { worker_name: worker_name.clone(), reason: error.to_string() })?;
+        Ok(HexpickWriter { module: file.folder, name: worker_name, commands, done, thread: Some(thread) })
+    }
+
+    /// Ask the writer to save what it holds and stop, without waiting.
+    pub(super) fn signal_stop(&self) {
+        let _ = self.commands.send(WriterCommand::Stop);
+    }
+
+    /// Wait for the writer until `deadline`, then join it, or leave it to the
+    /// process exit and say so. Returns whether this call joined it.
+    pub(super) fn finish_by(&mut self, deadline: Instant) -> bool {
+        finish_thread_by(&self.name, &mut self.thread, &self.done, deadline)
     }
 
     /// Hand a snapshot to the writer. A newer one handed before this one is
@@ -95,10 +115,8 @@ impl HexpickWriter {
 
 impl Drop for HexpickWriter {
     fn drop(&mut self) {
-        let _ = self.commands.send(WriterCommand::Stop);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+        self.signal_stop();
+        self.finish_by(Instant::now() + STOP_DEADLINE);
     }
 }
 
@@ -142,7 +160,7 @@ mod tests {
     use std::os::windows::fs::OpenOptionsExt;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     const QUICK: Waiting = Waiting {
         pause: Duration::from_millis(20),
@@ -224,5 +242,35 @@ mod tests {
         assert!(matches!(saved[..], [HexpickSave::Saved { .. }]), "{saved:?}");
         assert_eq!(announced.load(Ordering::SeqCst), 1);
         assert!(paths.settings_file.exists());
+    }
+
+    #[test]
+    fn a_stop_waits_for_a_save_only_until_its_deadline_and_the_save_still_ends_on_its_own() {
+        let scratch = ScratchDirectory::new("hexpick_writer_deadline");
+        let paths = paths(&scratch);
+        let held = hold_lock(&paths);
+        let outcomes = outcome_queue();
+        let (said, heard) = std::sync::mpsc::channel();
+        let mut writer = HexpickWriter::spawn(HEXPICK_FILE, paths.clone(), Arc::clone(&outcomes), move || {
+            let _ = said.send(());
+        })
+        .expect("the thread starts");
+        writer.save(snapshot(&paths));
+        writer.signal_stop();
+        // The lock stays held, so the save waits for it as long as it ever does.
+        // Left to the process exit: had the wait run to the save's end, the
+        // writer would have been joined. The bounds are generous, as the
+        // suite runs in parallel under load.
+        let started = Instant::now();
+        assert!(!writer.finish_by(started + Duration::from_millis(50)), "left to the process exit");
+        assert!(started.elapsed() < Duration::from_secs(5), "the stop waited {:?}", started.elapsed());
+        let again = Instant::now();
+        assert!(!writer.finish_by(again + Duration::from_secs(30)), "let go once, never waited for again");
+        assert!(again.elapsed() < Duration::from_secs(5));
+        heard.recv_timeout(Duration::from_secs(10)).expect("the save gives up on the lock and says so");
+        let refused = take_outcomes(&outcomes);
+        assert!(matches!(refused[..], [HexpickSave::Locked(_)]), "{refused:?}");
+        assert!(!paths.settings_file.exists(), "nothing was written");
+        drop(held);
     }
 }

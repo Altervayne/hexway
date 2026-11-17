@@ -89,11 +89,15 @@ pub struct AppState {
     pub(super) takeover: takeover::TakeoverSide,
     /// The tray role, given back before any bar goes: a bar's last appbar call reaches Explorer's tray.
     pub(super) tray: tray::TraySide,
-    /// The modules' history and its writer: dropped before the workers, so
-    /// what it was handed is written within its stop deadline.
+    /// The modules' history and its writer: stopped as the state drops,
+    /// beside every other worker (`quit_stops`), so what it was handed is
+    /// written within the budget they share.
     pub(super) module_history: module_history::ModuleHistoryApp,
-    /// The background workers: declared before `bars` and `host`, so every worker
-    /// is joined before a bar or the host is destroyed and no final post reaches one.
+    /// The background workers, every one stopped as the state drops, before
+    /// any field (`quit_stops`): each is joined, or, still busy at its
+    /// deadline, let go to the process exit. One let go may post to the host
+    /// after it is destroyed; Windows refuses a post to a window that is
+    /// gone, the worker only says so on stderr, and the process ends next.
     pub(super) workers: WorkerSupervisor,
     /// The Start hotkey, registered on the host: released before the host goes.
     pub(super) hotkey: Option<HotkeyRegistration>,

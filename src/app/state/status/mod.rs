@@ -55,6 +55,8 @@ pub(in crate::app) use media_worker::MediaWorker;
 pub(in crate::app) use network_worker::NetworkWorker;
 pub(in crate::app) use sound_worker::SoundWorker;
 pub(super) use placement::banner_placement;
+#[cfg(test)]
+pub(in crate::app) use radio_actions::QUIT_WAIT as BLUETOOTH_QUIT_WAIT;
 pub(super) use quiet_side::now_utc;
 pub(super) use status_side::StatusSide;
 

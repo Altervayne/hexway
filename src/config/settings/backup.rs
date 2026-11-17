@@ -7,7 +7,7 @@
 //! conversion, with the time passed in.
 
 // -- Std Imports --
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
 // ###############
@@ -50,7 +50,7 @@ pub(super) fn take_rolling_backup(
         let name = backup_name(now_seconds);
         let target = backup_directory.join(&name);
         if !target.exists() {
-            std::fs::copy(current_file, &target)?;
+            write_save_point(&target, &std::fs::read(current_file)?)?;
             written = true;
         }
     }
@@ -59,6 +59,37 @@ pub(super) fn take_rolling_backup(
     let kept_others = KEPT_BACKUP_COUNT - usize::from(written);
     for (_, name) in save_points.iter().skip(kept_others) {
         std::fs::remove_file(backup_directory.join(name))?;
+    }
+    Ok(())
+}
+
+/// Write `bytes` as the save point at `target`: to `<target>.tmp` first,
+/// created new, synced and read back, then renamed to its name, so a write
+/// cut short never leaves a truncated save point under a valid name. A
+/// temporary file a cut left there is replaced; one that fails is removed.
+pub(super) fn write_save_point(target: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut name = target.as_os_str().to_owned();
+    name.push(".tmp");
+    let temporary = std::path::PathBuf::from(name);
+    match std::fs::remove_file(&temporary) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    let written = write_temporary(&temporary, bytes).and_then(|()| std::fs::rename(&temporary, target));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    written
+}
+
+/// Write `bytes` into `temporary`, created new and synced; it must read back
+/// as written.
+fn write_temporary(temporary: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(temporary)?;
+    file.write_all(bytes).and_then(|()| file.sync_all())?;
+    drop(file);
+    if std::fs::read(temporary)? != bytes {
+        return Err(io::Error::other("the save point did not read back as written"));
     }
     Ok(())
 }
@@ -204,12 +235,28 @@ fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
 mod tests {
     use super::{
         BACKUP_SPACING_SECONDS, KEPT_BACKUP_COUNT, backup_name, parse_backup_name,
-        take_rolling_backup, utc_stamp,
+        take_rolling_backup, utc_stamp, write_save_point,
     };
     use crate::config::scratch::ScratchDirectory;
 
     // 2026-10-06T12:00:00Z.
     const NOON: u64 = 1_791_288_000;
+
+    #[test]
+    fn a_save_point_lands_whole_under_its_name_through_a_temporary_file() {
+        let scratch = ScratchDirectory::new("save_point_temporary");
+        let target = scratch.path.join(backup_name(NOON));
+        let temporary = scratch.path.join(format!("{}.tmp", backup_name(NOON)));
+        // What a cut left: half a file, never under the save point's name.
+        std::fs::write(&temporary, b"[hexway]\r\nsch").unwrap();
+        assert_eq!(parse_backup_name(&format!("{}.tmp", backup_name(NOON))), None, "never taken for a save point");
+        write_save_point(&target, b"[hexway]\r\nschema = 1\r\n").expect("written");
+        assert_eq!(std::fs::read(&target).unwrap(), b"[hexway]\r\nschema = 1\r\n");
+        assert!(!temporary.exists(), "the temporary file is gone");
+        let missing = scratch.path.join("gone").join(backup_name(NOON));
+        assert!(write_save_point(&missing, b"x").is_err());
+        assert!(!scratch.path.join("gone").exists(), "nothing is made where it could not be written");
+    }
 
     #[test]
     fn stamps_match_golden_dates() {

@@ -67,6 +67,7 @@ pub enum ServeOrder {
 /// deadline.
 pub struct RequestWorker<Request: Send + 'static> {
     name: String,
+    order: ServeOrder,
     commands: Sender<WorkerCommand<Request>>,
     /// Checked between requests, so a batch stops at the next one.
     stop_flag: Arc<AtomicBool>,
@@ -156,6 +157,7 @@ impl<Request: Send + 'static> RequestWorker<Request> {
             })?;
         Ok(RequestWorker {
             name: name.to_owned(),
+            order,
             commands,
             stop_flag,
             done,
@@ -174,6 +176,14 @@ impl<Request: Send + 'static> RequestWorker<Request> {
         let _ = self.commands.send(WorkerCommand::Stop);
     }
 
+    /// Ask a worker serving in order to stop once every request handed over
+    /// before is served, without waiting. Not for one serving the newest
+    /// first, which would take the stop before the rest.
+    pub fn signal_stop_after_queue(&self) {
+        debug_assert!(self.order != ServeOrder::NewestFirst, "the {} worker serves the newest first", self.name);
+        let _ = self.commands.send(WorkerCommand::Stop);
+    }
+
     /// Whether the worker's thread has come to its end, so dropping it waits
     /// for nothing.
     pub fn has_ended(&self) -> bool {
@@ -183,22 +193,30 @@ impl<Request: Send + 'static> RequestWorker<Request> {
     /// Wait for the worker until `deadline`, then join it, or detach it and say
     /// so when it is still busy. Returns whether this call joined it.
     pub fn finish_by(&mut self, deadline: Instant) -> bool {
-        let Some(thread) = self.thread.take() else {
-            return false;
-        };
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        match self.done.recv_timeout(remaining) {
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => {
-                let _ = thread.join();
-                true
-            }
-            Err(RecvTimeoutError::Timeout) => {
-                eprintln!(
-                    "hexway: the {} worker did not stop in time; leaving it to the process exit",
-                    self.name
-                );
-                false
-            }
+        finish_thread_by(&self.name, &mut self.thread, &self.done, deadline)
+    }
+}
+
+/// Wait for the thread named `name` until `deadline`, as its last act sends
+/// on `done`, then join it, or detach it and say so when it is still busy.
+/// Returns whether this call joined it; a thread already taken is not.
+pub(in crate::app) fn finish_thread_by(
+    name: &str,
+    thread: &mut Option<JoinHandle<()>>,
+    done: &Receiver<()>,
+    deadline: Instant,
+) -> bool {
+    let Some(thread) = thread.take() else {
+        return false;
+    };
+    match done.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        Ok(()) | Err(RecvTimeoutError::Disconnected) => {
+            let _ = thread.join();
+            true
+        }
+        Err(RecvTimeoutError::Timeout) => {
+            eprintln!("hexway: the {name} worker did not stop in time; leaving it to the process exit");
+            false
         }
     }
 }
@@ -457,5 +475,25 @@ mod tests {
         drop(worker);
         assert!(started.elapsed() < Duration::from_secs(1));
         drop(clone);
+    }
+
+    #[test]
+    fn a_stop_after_the_queue_serves_every_request_handed_over_first() {
+        let (go, gate) = channel::<()>();
+        let gate = std::sync::Mutex::new(gate);
+        let outcomes = outcome_queue();
+        let serve = move |request: u32, _: &AtomicBool| {
+            if request == 1 {
+                let _ = gate.lock().unwrap().recv_timeout(Duration::from_secs(5));
+            }
+            request
+        };
+        let mut worker = RequestWorker::spawn("test-after-queue", ServeOrder::InOrderPromptly, Arc::clone(&outcomes), || {}, serve)
+            .expect("the worker starts");
+        assert!(worker.request(1) && worker.request(2) && worker.request(3));
+        worker.signal_stop_after_queue();
+        go.send(()).expect("the first request waits");
+        assert!(worker.finish_by(Instant::now() + Duration::from_secs(5)), "it ends after the queue");
+        assert_eq!(take_outcomes(&outcomes), [1, 2, 3], "every request handed over is served");
     }
 }

@@ -11,6 +11,7 @@
 // -- Std Imports --
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::super::AppState;
@@ -64,6 +65,21 @@ impl SoundOffers {
             }
         }
         self.asked = self.worker.as_ref().is_some_and(|worker| worker.request(()));
+    }
+
+    /// Ask the worker to stop, without waiting.
+    pub(super) fn signal_stop(&self) {
+        if let Some(worker) = &self.worker {
+            worker.signal_stop();
+        }
+    }
+
+    /// Wait for the worker until `deadline`; an audio service that does not
+    /// answer leaves it to the process exit.
+    pub(super) fn finish_by(&mut self, deadline: Instant) {
+        if let Some(worker) = &mut self.worker {
+            worker.finish_by(deadline);
+        }
     }
 
     /// The answer that came, when it changes the offer.

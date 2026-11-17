@@ -120,7 +120,16 @@ impl AppState {
 
     /// Quit for a setup or the uninstaller, with no confirm.
     pub(super) fn quit_for_setup(&mut self) {
+        self.note_setup_ask();
         quit_by(self, &QUIT_FOR_SETUP);
+    }
+
+    /// Setup or the uninstaller asked a module's own program to quit: it
+    /// ends once a recording's file and a still's save are done, its stops
+    /// within their limit.
+    pub(super) fn quit_module_for_setup(&mut self) {
+        self.note_setup_ask();
+        self.exit_after_recordings();
     }
 
     /// A close from outside ends Hexway: a recording is asked to stop, then

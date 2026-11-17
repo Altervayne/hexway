@@ -154,6 +154,19 @@ impl Drop for ModuleHistoryApp {
 }
 
 impl ModuleHistoryApp {
+    /// Stop as the state drops, within the quit's budget: a removal still
+    /// held goes to the writer, which is waited for until `writer_by`, then
+    /// every other worker until `others_by`. The drop that follows finds
+    /// them stopped or let go.
+    pub(super) fn stop_by(&mut self, writer_by: Instant, others_by: Instant) {
+        self.commit_held_entries();
+        if let Some(writer) = self.writer.as_mut() {
+            writer.signal_stop();
+            writer.finish_by(writer_by);
+        }
+        self.stop_workers(others_by);
+    }
+
     /// The history for the stores in `folders`, its writer and reader not
     /// started.
     pub(super) fn new(folders: Option<StoreFolders>, hands: WriterHands) -> ModuleHistoryApp {

@@ -32,7 +32,7 @@ const KEPT_OFF_SHOWN: Duration = Duration::from_secs(3);
 /// it again, until Bluetooth is on or the line is dismissed.
 const FAILED_SHOWN: Duration = Duration::from_secs(60);
 /// How long quitting waits for Windows to turn Bluetooth back on.
-const QUIT_WAIT: Duration = Duration::from_secs(3);
+pub(in crate::app) const QUIT_WAIT: Duration = Duration::from_secs(3);
 /// How long the session's end waits for it, with the settings' flush well
 /// inside the time Windows gives.
 const SESSION_END_WAIT: Duration = Duration::from_secs(2);

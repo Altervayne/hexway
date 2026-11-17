@@ -142,7 +142,7 @@ impl AppState {
                 ModuleEvent::Run => {}
                 ModuleEvent::ScreensChanged => return self.screen_tool_screens_changed(),
                 // A recording's file is finished first, as in Hexway.
-                ModuleEvent::End => return self.exit_after_recordings(),
+                ModuleEvent::End => return self.quit_module_for_setup(),
                 ModuleEvent::Ignore => return,
             }
         }

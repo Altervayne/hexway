@@ -8,12 +8,13 @@
 use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 use std::path::PathBuf;
-use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::request_worker::STOP_DEADLINE;
+use super::quit_bound::StopBudget;
+use super::request_worker::{STOP_DEADLINE, finish_thread_by};
 use super::settings_writer::SettingsWriter;
 use super::state::{
     AgendaWorker, AppsWorker, Arranger, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
@@ -35,6 +36,10 @@ pub struct Worker {
     /// drop it before the join, instead of leaving it alive until the whole
     /// struct is torn down (which would be after the join, deadlocking it).
     stop_sender: Option<Sender<()>>,
+    /// The worker's name, for what is said of it.
+    name: String,
+    /// Receives one message as the thread's last act.
+    done: Receiver<()>,
     /// The running thread, taken and joined in `Drop` once the sender is dropped.
     join_handle: Option<JoinHandle<()>>,
 }
@@ -51,6 +56,7 @@ impl Worker {
         mut sample_and_post: impl FnMut() + Send + 'static,
     ) -> Result<Worker, WorkerSpawnError> {
         let (stop_sender, stop_receiver) = channel::<()>();
+        let (done_sender, done) = channel::<()>();
 
         let join_handle = thread::Builder::new()
             .name(name.to_owned())
@@ -66,6 +72,7 @@ impl Worker {
                         Ok(()) => break,
                     }
                 }
+                let _ = done_sender.send(());
             })
             .map_err(|error| WorkerSpawnError::ThreadCreationFailed {
                 worker_name: name.to_owned(),
@@ -74,24 +81,32 @@ impl Worker {
 
         Ok(Worker {
             stop_sender: Some(stop_sender),
+            name: name.to_owned(),
+            done,
             join_handle: Some(join_handle),
         })
+    }
+
+    /// Drop the stop sender, so the loop's `recv_timeout` returns
+    /// `Disconnected` and the thread breaks out, without waiting.
+    pub(in crate::app) fn signal_stop(&mut self) {
+        drop(self.stop_sender.take());
+    }
+
+    /// Wait for the thread until `deadline`, then join it, or leave a sample
+    /// still under way to the process exit. Returns whether it was joined.
+    pub(in crate::app) fn finish_by(&mut self, deadline: Instant) -> bool {
+        finish_thread_by(&self.name, &mut self.join_handle, &self.done, deadline)
     }
 }
 
 impl Drop for Worker {
+    /// The stop sender goes first, before the join, rather than in
+    /// field-declaration order after it, which would leave the join waiting
+    /// on a thread still blocked in `recv_timeout`.
     fn drop(&mut self) {
-        // Drop the stop sender first so the loop's `recv_timeout` returns
-        // `Disconnected` and the thread breaks out; `take` forces that drop to
-        // happen here, before the join below, rather than in field-declaration
-        // order after this block, which would leave the join waiting on a thread
-        // still blocked in `recv_timeout`.
-        drop(self.stop_sender.take());
-        // Then join, so the thread has fully finished before the worker is gone.
-        // A panicked worker's join error is ignored: shutdown proceeds regardless.
-        if let Some(join_handle) = self.join_handle.take() {
-            let _ = join_handle.join();
-        }
+        self.signal_stop();
+        self.finish_by(Instant::now() + STOP_DEADLINE);
     }
 }
 
@@ -109,8 +124,8 @@ pub struct WorkerSupervisor {
     pub metrics: Option<Worker>,
     /// The watch on the settings folder.
     pub settings_watch: Option<FolderWatcher>,
-    /// The thread that saves `settings.ini`. Dropped after the watch, so a save
-    /// in progress finishes before the app goes.
+    /// The thread that saves `settings.ini`, stopped with the request workers
+    /// and waited for first.
     pub settings_writer: Option<SettingsWriter>,
     /// The launcher: every launch and path probe, off the UI thread.
     pub launcher: Option<Launcher>,
@@ -166,90 +181,13 @@ impl WorkerSupervisor {
 }
 
 impl Drop for WorkerSupervisor {
-    /// Signal every request worker first, then wait for them against one shared
-    /// deadline: a launch held by an unanswered elevation prompt or a hung shell
-    /// handler delays exit by at most the deadline, never forever. The other
-    /// workers join as their fields drop, each bounded by a period or a save.
+    /// Every worker is told to stop, then waited for against one shared
+    /// deadline (`worker_stops`); one the state already stopped is not
+    /// waited for again.
     fn drop(&mut self) {
-        let deadline = std::time::Instant::now() + STOP_DEADLINE;
-        if let Some(launcher) = &self.launcher {
-            launcher.worker.signal_stop();
-        }
-        if let Some(apps) = &self.apps {
-            apps.worker.signal_stop();
-        }
-        if let Some(imagery) = &self.imagery {
-            imagery.worker.signal_stop();
-        }
-        if let Some(window_facts) = &self.window_facts {
-            window_facts.worker.signal_stop();
-        }
-        if let Some(jump_lists) = &self.jump_lists {
-            jump_lists.worker.signal_stop();
-        }
-        if let Some(arranger) = &self.arranger {
-            arranger.worker.signal_stop();
-        }
-        if let Some(setup_io) = &self.setup_io {
-            setup_io.worker.signal_stop();
-        }
-        if let Some(sign_in) = &self.sign_in {
-            sign_in.worker.signal_stop();
-        }
-        if let Some(agenda) = &self.agenda {
-            agenda.worker.signal_stop();
-        }
-        if let Some(sound) = &self.sound {
-            sound.signal_stop();
-        }
-        if let Some(network) = &self.network {
-            network.signal_stop();
-        }
-        if let Some(media) = &self.media {
-            media.signal_stop();
-        }
-        if let Some(indicators) = &self.indicators {
-            indicators.signal_stop();
-        }
-        if let Some(launcher) = &mut self.launcher {
-            launcher.worker.finish_by(deadline);
-        }
-        if let Some(apps) = &mut self.apps {
-            apps.worker.finish_by(deadline);
-        }
-        if let Some(imagery) = &mut self.imagery {
-            imagery.worker.finish_by(deadline);
-        }
-        if let Some(window_facts) = &mut self.window_facts {
-            window_facts.worker.finish_by(deadline);
-        }
-        if let Some(jump_lists) = &mut self.jump_lists {
-            jump_lists.worker.finish_by(deadline);
-        }
-        if let Some(arranger) = &mut self.arranger {
-            arranger.worker.finish_by(deadline);
-        }
-        if let Some(setup_io) = &mut self.setup_io {
-            setup_io.worker.finish_by(deadline);
-        }
-        if let Some(sign_in) = &mut self.sign_in {
-            sign_in.worker.finish_by(deadline);
-        }
-        if let Some(agenda) = &mut self.agenda {
-            agenda.worker.finish_by(deadline);
-        }
-        if let Some(sound) = &mut self.sound {
-            sound.finish_by(deadline);
-        }
-        if let Some(network) = &mut self.network {
-            network.finish_by(deadline);
-        }
-        if let Some(media) = &mut self.media {
-            media.finish_by(deadline);
-        }
-        if let Some(indicators) = &mut self.indicators {
-            indicators.finish_by(deadline);
-        }
+        let mut budget = StopBudget::starting(Instant::now(), None);
+        self.signal_stops();
+        self.finish_by(&mut budget);
     }
 }
 

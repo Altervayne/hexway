@@ -12,9 +12,11 @@
 //! thread can put the same bytes on the clipboard, saved or not.
 
 // -- Std Imports --
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Instant, SystemTime};
 
 // -- Crate Imports --
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
@@ -84,6 +86,18 @@ pub(super) enum SnapResult {
     Recognized(Result<Vec<String>, RecognitionError>),
     /// The history thumbnail was written, or why not was said.
     HistoryMaster,
+    /// Not done: the worker was asked to stop, and nothing reads it now.
+    Skipped,
+}
+
+impl SnapWork {
+    /// Whether it is still done once the worker is asked to stop: a save,
+    /// and a change to Hexsnap's state. An encoding, a thumbnail, a reading
+    /// and a history thumbnail are for a UI thread that reads them no more,
+    /// and a thumbnail written then would name an entry never noted.
+    fn served_at_stop(&self) -> bool {
+        matches!(self, SnapWork::Save { .. } | SnapWork::State(_))
+    }
 }
 
 /// The answer to one request.
@@ -97,12 +111,19 @@ pub(super) struct SnapOutcome {
 pub(super) struct SnapOutput {
     worker: RequestWorker<SnapRequest>,
     outcomes: OutcomeQueue<SnapOutcome>,
+    /// Set as the worker is asked to stop: only what `served_at_stop` keeps
+    /// is done after it.
+    stopping: Arc<AtomicBool>,
+    /// The saves asked and not answered yet.
+    saves_out: Cell<u32>,
 }
 
 impl SnapOutput {
     /// Start the worker; each answer wakes the UI thread through `poster`.
     pub(super) fn spawn(poster: WorkerPoster) -> Result<SnapOutput, WorkerSpawnError> {
         let outcomes = outcome_queue();
+        let stopping = Arc::new(AtomicBool::new(false));
+        let asked_to_stop = Arc::clone(&stopping);
         let worker = RequestWorker::spawn_multithreaded(
             "snap-output",
             ServeOrder::InOrderPromptly,
@@ -112,19 +133,32 @@ impl SnapOutput {
                     eprintln!("hexway: the saved capture could not be reported: {error}");
                 }
             },
-            |request: SnapRequest, _| serve(request),
+            move |request: SnapRequest, _| serve_unless_stopping(request, asked_to_stop.load(Ordering::SeqCst)),
         )?;
-        Ok(SnapOutput { worker, outcomes })
+        Ok(SnapOutput { worker, outcomes, stopping, saves_out: Cell::new(0) })
     }
 
     /// Ask for a job. Returns false when the worker has stopped.
     pub(super) fn request(&self, request: SnapRequest) -> bool {
-        self.worker.request(request)
+        let save = matches!(request.work, SnapWork::Save { .. });
+        let asked = self.worker.request(request);
+        if asked && save {
+            self.saves_out.set(self.saves_out.get() + 1);
+        }
+        asked
     }
 
     /// The jobs answered since the last look.
     pub(super) fn answered(&self) -> Vec<SnapOutcome> {
-        take_outcomes(&self.outcomes)
+        let answered = take_outcomes(&self.outcomes);
+        self.saves_out.set(saves_left(self.saves_out.get(), &answered));
+        answered
+    }
+
+    /// Whether a save was asked and has not answered: a still being saved,
+    /// or one a newer capture replaced while it was.
+    pub(super) fn saves_awaited(&self) -> bool {
+        self.saves_out.get() > 0 && !self.worker.has_ended()
     }
 
     /// Whether the worker's thread has ended (while the app runs, only a job
@@ -132,6 +166,36 @@ impl SnapOutput {
     pub(super) fn has_ended(&self) -> bool {
         self.worker.has_ended()
     }
+
+    /// Ask the worker to stop once the jobs handed over are done, without
+    /// waiting: a capture asked to be saved is saved first, and what no one
+    /// reads any more is skipped.
+    pub(super) fn signal_stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
+        self.worker.signal_stop_after_queue();
+    }
+
+    /// Wait for the worker until `deadline`. A save still under way then is
+    /// left to the process exit, cut before its rename, so no file is ever
+    /// half written under a real name.
+    pub(super) fn finish_by(&mut self, deadline: Instant) {
+        self.worker.finish_by(deadline);
+    }
+}
+
+/// The saves still out of `out` once `answered` came: each save answers
+/// once, whether it landed or failed.
+fn saves_left(out: u32, answered: &[SnapOutcome]) -> u32 {
+    let saves = answered.iter().filter(|outcome| matches!(outcome.result, SnapResult::Saved(_))).count();
+    out.saturating_sub(u32::try_from(saves).unwrap_or(u32::MAX))
+}
+
+/// Do `request`, unless the worker is `stopping` and it is not kept then.
+fn serve_unless_stopping(request: SnapRequest, stopping: bool) -> SnapOutcome {
+    if stopping && !request.work.served_at_stop() {
+        return SnapOutcome { serial: request.serial, result: SnapResult::Skipped };
+    }
+    serve(request)
 }
 
 fn serve(request: SnapRequest) -> SnapOutcome {
@@ -215,7 +279,10 @@ pub(in crate::app::state) fn recordings_folder_name(catalog: &Catalog) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{SaveTo, SnapRequest, SnapResult, SnapWork, recordings_folder_name, serve, stamp_of, stem_now};
+    use super::{
+        SaveFailure, SaveTo, SnapOutcome, SnapRequest, SnapResult, SnapWork, recordings_folder_name, saves_left, serve,
+        serve_unless_stopping, stamp_of, stem_now,
+    };
     use crate::config::module_history::{EntryId, master_path};
     use crate::config::scratch::ScratchDirectory;
     use crate::locale::Catalog;
@@ -224,6 +291,19 @@ mod tests {
 
     fn image(width: u32, height: u32) -> ImagePixels {
         ImagePixels::new(width, height, [30, 60, 90, 255].repeat(width as usize * height as usize)).unwrap()
+    }
+
+    #[test]
+    fn a_save_that_failed_answers_as_one_that_landed_and_the_count_comes_back_to_nothing() {
+        let saved = |serial, result| SnapOutcome { serial, result: SnapResult::Saved(result) };
+        let answered = [
+            saved(1, Ok(std::path::PathBuf::from(r"C:\Pictures\Screenshot.png"))),
+            SnapOutcome { serial: 1, result: SnapResult::Encoded(None) },
+            saved(2, Err(SaveFailure::NoFolder)),
+        ];
+        assert_eq!(saves_left(2, &answered), 0, "a failed save is no longer awaited");
+        assert_eq!(saves_left(3, &answered[2..]), 2);
+        assert_eq!(saves_left(0, &answered), 0, "never below nothing");
     }
 
     #[test]
@@ -239,6 +319,25 @@ mod tests {
         let SnapResult::Saved(Ok(path)) = serve(SnapRequest { serial: 9, work }).result else { panic!("not saved") };
         assert_eq!(path, scratch.path.join("Screenshot 2026-11-04 145203.png"));
         assert_eq!(std::fs::read(path).unwrap(), &*png);
+    }
+
+    #[test]
+    fn once_stopping_a_save_is_still_made_and_what_no_one_reads_is_skipped() {
+        let scratch = ScratchDirectory::new("snap_output_stopping");
+        let folder = scratch.path.join("Hexsnap");
+        let skipped = [
+            SnapWork::Encode(image(4, 4)),
+            SnapWork::Thumbnail { image: image(4, 4), width: 2, height: 2 },
+            SnapWork::Recognize(image(4, 4)),
+            SnapWork::HistoryMaster { image: image(4, 4), id: EntryId::from_parts(1_794_560_400, 9, 2).expect("in range"), rev: 1, folder: folder.clone() },
+        ];
+        for work in skipped {
+            assert_eq!(serve_unless_stopping(SnapRequest { serial: 4, work }, true).result, SnapResult::Skipped);
+        }
+        assert!(!folder.exists(), "no thumbnail was written for an entry never noted");
+        let work = SnapWork::Save { png: [1, 2, 3].into(), save_to: SaveTo::Chosen(scratch.path.clone()), stem: "kept".to_owned() };
+        let SnapResult::Saved(Ok(path)) = serve_unless_stopping(SnapRequest { serial: 5, work }, true).result else { panic!("not saved") };
+        assert_eq!(std::fs::read(path).unwrap(), [1, 2, 3], "the capture asked to be saved is saved");
     }
 
     #[test]

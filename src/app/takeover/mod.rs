@@ -46,4 +46,6 @@ pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, r
 pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
 pub(in crate::app) use hold_look::{HoldLook, bring_back, look_at_hold};
 pub(in crate::app) use way_back::{ShellHands, WayBack, rehide_after_restart, take_over};
+#[cfg(test)]
+pub(in crate::app) use way_back::RETRY_AFTER;
 pub(in crate::app) use win_key_choice::{KeyChoice, KeySwitch, keep_keys, key_switch, owner_of};

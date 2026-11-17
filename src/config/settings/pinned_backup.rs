@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
-use super::backup::{newest_rolling_backup, parse_utc_stamp, utc_stamp};
+use super::backup::{newest_rolling_backup, parse_utc_stamp, utc_stamp, write_save_point};
 use super::save::{SettingsPaths, read_settings_bytes};
 
 const PINNED_PREFIX: &str = "settings-";
@@ -100,7 +100,7 @@ pub(super) fn keep_pinned_backup(
     std::fs::create_dir_all(backup_directory)?;
     let target = backup_directory.join(pinned_backup_name(now_seconds, pin));
     if !target.exists() {
-        std::fs::write(&target, bytes)?;
+        write_save_point(&target, bytes)?;
     }
     // The copy is kept whatever pruning meets: an old one that cannot go
     // never costs the save.

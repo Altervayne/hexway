@@ -11,6 +11,7 @@ use std::time::SystemTime;
 // -- Crate Imports --
 use super::{HexpickSide, SettingsFile};
 use crate::app::state::AppState;
+use crate::app::quit_bound::StopBudget;
 use crate::app::state::settings_window::SettingsApp;
 use crate::config::{
     HexpickSettings, HexsnapSettings, RulerCopy, SIDE_FILES, SettingsPaths, SideFile, copy_ruler_once, side_settings_paths,
@@ -100,6 +101,18 @@ impl SettingsApp {
     /// Hexsnap's settings as its store holds them now.
     pub(in crate::app::state) fn hexsnap_settings(&self) -> HexsnapSettings {
         self.hexsnap.snap_settings()
+    }
+
+    /// Tell every side file's writer to save what it holds and stop.
+    pub(in crate::app::state) fn signal_side_writers(&self) {
+        [&self.hexpick, &self.hexspan, &self.hexsnap].into_iter().for_each(HexpickSide::signal_writer_stop);
+    }
+
+    /// Wait for every side file's writer against `budget`.
+    pub(in crate::app::state) fn finish_side_writers(&mut self, budget: &mut StopBudget) {
+        for side in [&mut self.hexpick, &mut self.hexspan, &mut self.hexsnap] {
+            side.finish_writer(budget);
+        }
     }
 }
 

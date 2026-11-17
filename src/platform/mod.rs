@@ -19,6 +19,7 @@ mod bar_band_reading;
 mod frame_handles;
 mod fullscreen;
 mod argument_quoter;
+mod bounded_join;
 mod bounded_wait;
 mod callback_guard;
 mod capture;
@@ -59,6 +60,7 @@ mod monitor;
 mod motion_settings;
 mod mouse_activation;
 mod own_icon;
+mod own_windows_hide;
 mod network;
 mod nonclient_mouse;
 mod path_probe;
@@ -186,6 +188,7 @@ pub use motion_settings::{
     message_duration,
 };
 pub use own_icon::{OwnIcon, icon_sides};
+pub use own_windows_hide::hide_own_windows;
 pub use network::{
     Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
 };
@@ -257,6 +260,8 @@ pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config}
 pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_text};
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button};
+#[cfg(test)]
+pub(crate) use tray::STOP_WAIT as TRAY_STOP_WAIT;
 pub(crate) use tray::{
     TRAY_THREAD_NAMES, process_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };

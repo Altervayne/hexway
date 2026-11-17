@@ -8,6 +8,9 @@
 //! word, and said once if the last try fails too. A press opens Hexsnap, as
 //! its hotkey does.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::AppState;
 use super::hotkey_sync::{RetryStep, retry_step};
@@ -43,6 +46,20 @@ impl PrintScreenKey {
     /// Who Windows' option gives the key: Windows until read.
     pub(super) fn owner(&self) -> PrintScreenOwner {
         self.read.map_or(PrintScreenOwner::Windows, |(_, owner)| owner)
+    }
+
+    /// Stop the watch on Windows' option, when one runs, without waiting.
+    pub(super) fn signal_watch_stop(&mut self) {
+        if let Some(watch) = &mut self.watch {
+            watch.signal_stop();
+        }
+    }
+
+    /// Wait for the watch until `deadline`.
+    pub(super) fn finish_watch_by(&mut self, deadline: Instant) {
+        if let Some(watch) = &mut self.watch {
+            watch.finish_by(deadline);
+        }
     }
 }
 

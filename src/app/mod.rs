@@ -25,6 +25,7 @@ mod module_history;
 mod own_window_icon;
 mod power_command;
 mod quiet;
+mod quit_bound;
 mod request_worker;
 mod routine;
 mod session_end;
@@ -40,6 +41,7 @@ mod tip_surface;
 mod theme_choice;
 mod uninstall;
 mod windows;
+mod worker_stops;
 mod workers;
 
 // Re-exported for the programs built on the library.

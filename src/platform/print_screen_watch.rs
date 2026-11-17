@@ -12,6 +12,7 @@ use std::io;
 use std::os::windows::io::AsRawHandle;
 use std::sync::mpsc::{Sender, channel};
 use std::thread::{self, JoinHandle};
+use std::time::Instant;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, WAIT_OBJECT_0};
@@ -21,6 +22,7 @@ use windows::Win32::System::Registry::{
 use windows::Win32::System::Threading::{CreateEventW, INFINITE, WaitForMultipleObjects};
 
 // -- Crate Imports --
+use super::bounded_join::{WATCH_STOP_LIMIT, finish_watch_by};
 use super::consent::OpenKey;
 use super::print_screen::KEYBOARD_KEY;
 
@@ -146,16 +148,24 @@ impl PrintScreenWatch {
     }
 }
 
+impl PrintScreenWatch {
+    /// Stop the watch, without waiting: ending the sentinel signals its
+    /// handle, which wakes the watcher.
+    pub fn signal_stop(&mut self) {
+        drop(self.stop_sender.take());
+    }
+
+    /// Wait for both threads until `deadline`. Returns whether both were
+    /// joined.
+    pub fn finish_by(&mut self, deadline: Instant) -> bool {
+        finish_watch_by("Print Screen option", &mut self.watcher, &mut self.sentinel, deadline)
+    }
+}
+
 impl Drop for PrintScreenWatch {
     fn drop(&mut self) {
-        // Ending the sentinel signals its handle, which wakes the watcher.
-        drop(self.stop_sender.take());
-        if let Some(watcher) = self.watcher.take() {
-            let _ = watcher.join();
-        }
-        if let Some(sentinel) = self.sentinel.take() {
-            let _ = sentinel.join();
-        }
+        self.signal_stop();
+        self.finish_by(Instant::now() + WATCH_STOP_LIMIT);
     }
 }
 

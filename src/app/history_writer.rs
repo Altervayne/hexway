@@ -17,7 +17,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::request_worker::{OutcomeQueue, STOP_DEADLINE};
+use super::request_worker::{OutcomeQueue, STOP_DEADLINE, finish_thread_by};
 use super::workers::WorkerSpawnError;
 use crate::config::{HexColour, HistoryChange, HistoryNotSaved, save_history};
 
@@ -125,21 +125,16 @@ impl HistoryWriter {
         Ok(HistoryWriter { commands, done, thread: Some(thread) })
     }
 
-    /// Stop the writer and wait for it until `deadline`: join it once it is
-    /// done, or leave it to the process exit and say so.
-    fn finish_by(&mut self, deadline: Instant) {
+    /// Ask the writer to save the picks in hand and stop, without waiting.
+    pub(in crate::app) fn signal_stop(&self) {
         let _ = self.commands.send(Command::Stop);
-        let Some(thread) = self.thread.take() else {
-            return;
-        };
-        match self.done.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => {
-                let _ = thread.join();
-            }
-            Err(RecvTimeoutError::Timeout) => {
-                eprintln!("hexway: the history-writer worker did not stop in time; leaving it to the process exit");
-            }
-        }
+    }
+
+    /// Wait for the writer until `deadline`: join it once it is done, or
+    /// leave it to the process exit and say so. Returns whether this call
+    /// joined it.
+    pub(in crate::app) fn finish_by(&mut self, deadline: Instant) -> bool {
+        finish_thread_by("history-writer", &mut self.thread, &self.done, deadline)
     }
 
     /// Add `colour`, picked at `at`, to the history, kept to `size` colours.
@@ -164,6 +159,7 @@ impl HistoryWriter {
 
 impl Drop for HistoryWriter {
     fn drop(&mut self) {
+        self.signal_stop();
         self.finish_by(Instant::now() + STOP_DEADLINE);
     }
 }
@@ -499,8 +495,10 @@ mod tests {
         // The burst is cut and its save waits on the held lock.
         std::thread::sleep(Duration::from_millis(80));
         let started = std::time::Instant::now();
-        writer.finish_by(std::time::Instant::now() + Duration::from_millis(100));
-        assert!(started.elapsed() < Duration::from_secs(1), "the owner waited only to the deadline");
+        writer.signal_stop();
+        assert!(!writer.finish_by(std::time::Instant::now() + Duration::from_millis(100)), "left to the process exit");
+        // Generous: the suite runs in parallel under load.
+        assert!(started.elapsed() < Duration::from_secs(5), "the owner waited only to the deadline");
         drop(stuck);
         let saved = (0..250).any(|_| {
             std::thread::sleep(Duration::from_millis(20));

@@ -152,6 +152,19 @@ impl CaptureWorker {
     pub(super) fn answered(&self) -> Vec<CaptureOutcome> {
         take_outcomes(&self.outcomes)
     }
+
+    /// Ask the worker to stop, without waiting; boxes under way are read no
+    /// further.
+    pub(super) fn signal_stop(&self) {
+        self.drop_boxes();
+        self.worker.signal_stop();
+    }
+
+    /// Wait for the worker until `deadline`; a grab still under way then is
+    /// left to the process exit.
+    pub(super) fn finish_by(&mut self, deadline: Instant) {
+        self.worker.finish_by(deadline);
+    }
 }
 
 // #########

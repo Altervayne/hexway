@@ -16,8 +16,9 @@ impl AppState {
     pub(super) fn drain_work_results(&mut self) {
         // A quit asked while a dialog's own loop ran is asked again once that
         // loop has ended, and nothing the dialog picked is used; a recording
-        // finishing its file is heard until it is done.
-        if self.runs.quit_asked {
+        // finishing its file, and a still its save, is heard until it is
+        // done, in a module's own program too.
+        if self.runs.quit_asked || self.screen_tool.quitting() {
             return self.exit_after_recordings();
         }
         self.drain_launcher_outcomes();

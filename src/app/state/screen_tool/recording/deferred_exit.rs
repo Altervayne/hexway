@@ -5,9 +5,9 @@
 //! recorders and the cap: every other system event and timer is let go, so
 //! nothing it gave back on the way out (the Windows taskbar) is taken again,
 //! and a screen tool asked for says Hexway is closing. A file still
-//! finishing at the cap is left to the recorder's own stop on drop; a crash
-//! past that leaves a partial that plays to its last fragment, saved at the
-//! next start.
+//! finishing at the cap is left to the recorders' stop as the state drops,
+//! which every worker's stop shares; an end past that leaves a partial that
+//! plays to its last fragment, saved at the next start.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -17,11 +17,10 @@ use super::super::ScreenTool;
 use super::super::super::AppState;
 use super::super::super::timers::TimerTick;
 use super::super::super::timers::tool_timers::ToolTick;
+use super::worker::RecordingWorker;
+use crate::app::quit_bound::EXIT_CAP;
 use crate::platform::{SystemEvent, request_exit};
 use crate::ui::SavedAfter;
-
-/// The longest a quit waits for a recording's file.
-pub(super) const EXIT_CAP: Duration = Duration::from_secs(10);
 
 /// Whether a quit asked at `asked` ends the loop at `now`: once no recorder
 /// `owes` its file, or the cap passed.
@@ -65,6 +64,36 @@ pub(super) fn ticks_while_quitting(tick: TimerTick) -> bool {
 }
 
 impl ScreenTool {
+    /// Tell every recorder, the recovery and the sound sources' look to
+    /// stop, without waiting. A recorder told already is told again.
+    pub(in crate::app::state::screen_tool) fn signal_recording_stops(&self) {
+        let running = self.recording.iter().filter_map(|recording| recording.run.recorder.worker.as_ref());
+        let finishing = self.finishing.iter().filter_map(|finishing| finishing.recorder.worker.as_ref());
+        running.chain(finishing).for_each(RecordingWorker::signal_stop);
+        if let Some(recovery) = &self.lifecycle.recovery {
+            recovery.signal_stop();
+        }
+        self.sound_offers.signal_stop();
+    }
+
+    /// Wait for them until `deadline`. A file still finishing then is left
+    /// to the process exit as a partial that plays to its last part, saved
+    /// at the next start.
+    pub(in crate::app::state::screen_tool) fn finish_recording_stops(&mut self, deadline: Instant) {
+        let running = self.recording.iter_mut().filter_map(|recording| recording.run.recorder.worker.as_mut());
+        let finishing = self.finishing.iter_mut().filter_map(|finishing| finishing.recorder.worker.as_mut());
+        running.chain(finishing).for_each(|worker| worker.finish_by(deadline));
+        if let Some(recovery) = &mut self.lifecycle.recovery {
+            recovery.finish_by(deadline);
+        }
+        self.sound_offers.finish_by(deadline);
+    }
+
+    /// When Setup or the uninstaller first asked the quit, when one did.
+    pub(in crate::app::state) fn setup_asked(&self) -> Option<Instant> {
+        self.lifecycle.setup_asked
+    }
+
     /// Whether `event` is heard now: every one, unless Hexway quits.
     pub(in crate::app::state) fn hears_event(&self, event: SystemEvent) -> bool {
         !self.quitting() || heard_while_quitting(event)
@@ -87,19 +116,32 @@ impl AppState {
         }
     }
 
-    /// End the message loop once the recordings have finished their files,
-    /// at most the cap after the first ask; at once when none runs. Asked
-    /// again on each of their outcomes and at the cap. A removal the history
-    /// still holds for Undo is written first, while its writers run.
+    /// Note that Setup or the uninstaller asked the quit: its stops then end
+    /// by their limit, counted from the first ask.
+    pub(in crate::app::state) fn note_setup_ask(&mut self) {
+        self.screen_tool.lifecycle.setup_asked.get_or_insert_with(Instant::now);
+    }
+
+    /// End the message loop once the recordings have finished their files
+    /// and every still on its way has its save's answer and its history
+    /// note, at most the cap after the first ask; at once when nothing is
+    /// owed. Asked again on each of their outcomes and at the cap. A removal
+    /// the history still holds for Undo is written first, while its writers
+    /// run.
     pub(in crate::app::state) fn exit_after_recordings(&mut self) {
         self.commit_history_hold();
         self.stop_recordings_for_exit();
         let now = Instant::now();
         let asked = self.screen_tool.lifecycle.exit_asked.unwrap_or(now);
         self.drain_recording();
-        if exit_due(asked, now, self.screen_tool.records()) {
+        self.drain_snap_outputs();
+        let owes = self.screen_tool.records() || self.screen_tool.stills_owed();
+        if exit_due(asked, now, owes) {
             if self.screen_tool.records() {
                 eprintln!("hexway: the recording's file did not finish before the quit; it plays to its last part");
+            }
+            if self.screen_tool.stills_owed() {
+                eprintln!("hexway: a capture's save did not answer before the quit; it is not in the history");
             }
             return request_exit();
         }

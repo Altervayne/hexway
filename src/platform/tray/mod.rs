@@ -75,7 +75,7 @@ const READY_WAIT: Duration = Duration::from_secs(2);
 /// How long a late tray's answer is still taken after the wait gave up.
 const LATE_READY_WAIT: Duration = Duration::from_millis(500);
 /// How long stopping the tray may hold the UI thread, both threads together.
-const STOP_WAIT: Duration = Duration::from_secs(2);
+pub(crate) const STOP_WAIT: Duration = Duration::from_secs(2);
 
 /// Set while a `TrayHost` lives: Hexway's tray window may then be the one
 /// `SHAppBarMessage` finds.

@@ -11,11 +11,10 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::steps::{QuitAnswer, Running};
 use super::work::WorkLink;
+use crate::app::quit_bound::QUIT_LIMIT;
 use crate::platform::{running_hexways, wait_for_exit};
 
-/// How long the running Hexways get to quit, together, and how often the
-/// wait looks again.
-const QUIT_LIMIT: Duration = Duration::from_secs(15);
+/// How often the wait for the running Hexways to quit looks again.
 const QUIT_SLICE: Duration = Duration::from_millis(250);
 
 /// Ask every running Hexway to quit, or end each when `end`, and wait; the

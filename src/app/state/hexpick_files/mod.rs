@@ -28,10 +28,12 @@ pub(in crate::app::state) use order::{SettingsFile, UndoOrder};
 // -- Std Imports --
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::settings_window::LastStep;
 use crate::app::hexpick_writer::HexpickWriter;
+use crate::app::quit_bound::StopBudget;
 use crate::app::request_worker::{OutcomeQueue, outcome_queue};
 use crate::app::takeover::unix_now;
 use crate::app::settings_writer::WriterCommand;
@@ -161,5 +163,21 @@ impl HexpickSide {
     /// The queue the writer reports its saves to.
     fn outcome_queue(&self) -> OutcomeQueue<HexpickSave> {
         Arc::clone(&self.outcomes)
+    }
+
+    /// Ask the file's writer, when one runs, to save what it holds and stop,
+    /// without waiting.
+    pub(in crate::app::state) fn signal_writer_stop(&self) {
+        if let Some(writer) = &self.writer {
+            writer.signal_stop();
+        }
+    }
+
+    /// Wait for the file's writer against `budget`, with its floor once the
+    /// deadline passed.
+    pub(in crate::app::state) fn finish_writer(&mut self, budget: &mut StopBudget) {
+        if let Some(writer) = &mut self.writer {
+            writer.finish_by(budget.writer_deadline(Instant::now()));
+        }
     }
 }

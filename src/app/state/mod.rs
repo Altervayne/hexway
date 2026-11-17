@@ -78,6 +78,7 @@ mod placement_screens;
 mod pop_out;
 mod print_screen_key;
 mod quit;
+mod quit_stops;
 #[cfg(test)]
 mod quit_tests;
 mod pointer_input;
@@ -165,4 +166,6 @@ pub use app_state::AppState;
 // Re-exported for `main` to load the settings into.
 pub(super) use {apps_list::AppsWorker, arranger::Arranger, imagery_work::ImageryWorker, launch_serve::Launcher};
 pub use live_settings::StartupSettings;
+#[cfg(test)]
+pub(in crate::app) use status::BLUETOOTH_QUIT_WAIT;
 pub(super) use {calendar::AgendaWorker, setup::{SetupIoWorker, SignInWorker}, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}, window_facts::WindowFactsWorker, flyout::JumpLists};

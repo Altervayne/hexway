@@ -7,20 +7,22 @@
 //! and answers when done. Each outcome is queued for the UI thread and
 //! announced with a signal the re-entrancy guard never drops. A save that fails
 //! on I/O is tried again a few times, since an editor or a scanner can hold the
-//! file for a moment. The loop that holds and merges snapshots is
-//! `writer_loop`'s.
+//! file for a moment. Its owner waits for the last save until a deadline,
+//! then leaves it to the process exit, which the save's rename makes safe:
+//! a cut leaves the file as it was. The loop that holds and merges
+//! snapshots is `writer_loop`'s.
 
 // Submodules.
 pub(super) mod writer_loop;
 
 // -- Std Imports --
 use std::path::PathBuf;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 // -- Crate Imports --
-use super::request_worker::OutcomeQueue;
+use super::request_worker::{OutcomeQueue, STOP_DEADLINE, finish_thread_by};
 use super::workers::WorkerSpawnError;
 use crate::config::{
     BackupPin, HistorySeen, KeptContent, OpenTabs, QuietRecord, SaveOutcome, SaveSnapshot, SettingsPaths, keep_copy,
@@ -67,9 +69,11 @@ pub enum WriterCommand {
 // ###################
 
 /// The running writer. Dropping it stops it, which saves a held snapshot, and
-/// joins the thread.
+/// joins the thread, or leaves it once the stop deadline passed.
 pub struct SettingsWriter {
     commands: Sender<WriterCommand>,
+    /// Receives one message as the thread's last act.
+    done: Receiver<()>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -82,6 +86,7 @@ impl SettingsWriter {
         outcomes: OutcomeQueue<SaveOutcome>,
     ) -> Result<SettingsWriter, WorkerSpawnError> {
         let (commands, command_receiver) = channel::<WriterCommand>();
+        let (done_sender, done) = channel::<()>();
         let thread = thread::Builder::new()
             .name("settings-writer".to_owned())
             .spawn(move || {
@@ -117,6 +122,7 @@ impl SettingsWriter {
                     }
                 };
                 write_until_stopped(&command_receiver, DEBOUNCE, save, keep);
+                let _ = done_sender.send(());
             })
             .map_err(|error| WorkerSpawnError::ThreadCreationFailed {
                 worker_name: "settings-writer".to_owned(),
@@ -124,8 +130,21 @@ impl SettingsWriter {
             })?;
         Ok(SettingsWriter {
             commands,
+            done,
             thread: Some(thread),
         })
+    }
+
+    /// Ask the writer to save what it holds and stop, without waiting. An
+    /// explicit stop: a sender clone held elsewhere keeps the channel open.
+    pub fn signal_stop(&self) {
+        let _ = self.commands.send(WriterCommand::Stop);
+    }
+
+    /// Wait for the writer until `deadline`, then join it, or leave it to the
+    /// process exit and say so. Returns whether this call joined it.
+    pub fn finish_by(&mut self, deadline: Instant) -> bool {
+        finish_thread_by("settings-writer", &mut self.thread, &self.done, deadline)
     }
 
     /// Keep what a deleted or emptied `settings.ini` held, at once.
@@ -166,12 +185,8 @@ impl SettingsWriter {
 
 impl Drop for SettingsWriter {
     fn drop(&mut self) {
-        // An explicit stop: a sender clone held elsewhere would keep the
-        // channel open, and a join waiting for it to close would never return.
-        let _ = self.commands.send(WriterCommand::Stop);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+        self.signal_stop();
+        self.finish_by(Instant::now() + STOP_DEADLINE);
     }
 }
 

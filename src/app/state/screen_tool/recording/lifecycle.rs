@@ -39,6 +39,9 @@ pub(in crate::app::state::screen_tool) struct Lifecycle {
     held: Option<HeldEnd>,
     /// When a quit was asked while a recording finished its file.
     pub(super) exit_asked: Option<Instant>,
+    /// When Setup or the uninstaller first asked the quit, which then ends
+    /// by their limit.
+    pub(super) setup_asked: Option<Instant>,
     /// The host's registration for the session's lock, and the tries so far.
     session_watch: Option<SessionWatch>,
     watch_tries: u8,

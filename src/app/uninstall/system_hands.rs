@@ -10,13 +10,13 @@ use std::fs::Metadata;
 use std::io::ErrorKind;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 // -- Crate Imports --
 use super::finisher::{holds_only_own, start_finisher};
 use super::install_links::{link_folder, link_names_install, remove_entry_if_ours};
 use super::program_names::program_names;
 use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
+use crate::app::quit_bound::QUIT_LIMIT;
 use crate::app::start_with_windows::{Removal, SignInHands, SystemSignIn, remove_for_install};
 use crate::app::takeover::{Settled, settle_record};
 use crate::config::{
@@ -27,9 +27,6 @@ use crate::platform::{APPS_ENTRY_KEY, Recycling, data_folders_of, recycle_folder
 
 /// Windows' error when a rename crosses drives.
 const ERROR_NOT_SAME_DEVICE: i32 = 17;
-
-/// How long the running Hexways get to quit, together.
-const QUIT_LIMIT: Duration = Duration::from_secs(15);
 
 /// The folders a setup stages files in, inside the install folder.
 const STAGING_FOLDERS: [&str; 2] = [".incoming", ".previous"];

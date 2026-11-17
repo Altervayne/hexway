@@ -5,7 +5,10 @@
 //! apps (WK-8), never takes a Win press Windows did not register (a game's
 //! own hook swallowed it), never asks the shell in its callback, ignores only
 //! Hexway's own injected keys (WK-14), and is reinstalled once when Windows
-//! silently removes it (WK-12).
+//! silently removes it (WK-12). Its stop is in `stop`.
+
+// Submodules.
+mod stop;
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -18,7 +21,7 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, MsgWaitForMultipleObjectsEx, PeekMessageW,
-    PM_REMOVE, PostThreadMessageW, QS_ALLINPUT, SetWindowsHookExW, UnhookWindowsHookEx,
+    PM_REMOVE, QS_ALLINPUT, SetWindowsHookExW, UnhookWindowsHookEx,
     WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT, WM_SYSKEYDOWN,
 };
 
@@ -99,23 +102,12 @@ pub fn set_config(hook: &WinKeyHook, config: WinKeyConfig) {
 }
 
 /// The running hook: its thread and live configuration. Dropping posts the
-/// thread a quit message and joins it; the hook itself dies with its thread.
+/// thread a quit message and joins it, waiting a moment at most; the hook
+/// itself dies with its thread.
 pub struct WinKeyHook {
     config: Arc<RwLock<WinKeyConfig>>,
     thread_id: u32,
     thread: Option<JoinHandle<()>>,
-}
-
-impl Drop for WinKeyHook {
-    fn drop(&mut self) {
-        // SAFETY: posts a quit message to the hook thread's queue; no handle.
-        unsafe {
-            let _ = PostThreadMessageW(self.thread_id, WM_QUIT, WPARAM(0), LPARAM(0));
-        }
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
 }
 
 fn hook_main(config: Arc<RwLock<WinKeyConfig>>, poster: WorkerPoster, id_sender: std::sync::mpsc::Sender<u32>) {
