@@ -123,6 +123,11 @@ impl InstallRecord {
     pub fn interrupted(&self) -> bool {
         self.installing.is_some()
     }
+
+    /// Whether the record lists `module`'s program in the install.
+    pub fn lists(&self, module: &ModuleProgram) -> bool {
+        self.programs.iter().any(|program| program.token == module.token)
+    }
 }
 
 /// Whether `token` can name a program section.

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 // -- Crate Imports --
 use super::facts::{SetupFacts, SetupPlaces, gather};
 use super::link_plan::link_plan;
-use super::module_run::{ModuleRun, RunPrograms, is_installed, module_wish};
+use super::module_run::{ModuleRun, RunPrograms, module_wish};
 use super::steps::RunEnd;
 use super::system_run_harness::{
     SCRATCH_ROOT, ScratchKey, job_for, made, names_in, outside, payload, places, program_named, report, run_programs,
@@ -73,7 +73,7 @@ fn install_with_start(
     let hexway = payload(version, version.as_bytes());
     let facts = gather(hexway, folder.to_path_buf(), setting, &SignInReadings::default());
     let modules = MODULE_PROGRAMS.iter().zip(ticked).map(|(module, ticked)| {
-        let installed = is_installed(facts.record.as_ref(), module);
+        let installed = facts.record.as_ref().is_some_and(|record| record.lists(module));
         let program = program_named(module.file, version, format!("{} {version}", module.token).as_bytes());
         ModuleRun { module, program, installed, wish: module_wish(installed, ticked) }
     });

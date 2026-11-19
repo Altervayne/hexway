@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::folder_rules::FolderPlaces;
-use super::module_run::is_installed;
 use super::payload::{PayloadProgram, carried_modules, download_page};
 use super::versions::{dotted, flow_over, is_other_build, version_numbers};
 use crate::app::busy_marks::BusyMarks;
@@ -140,7 +139,7 @@ fn offers(record: Option<&InstallRecord>) -> Vec<ModuleOffer> {
         token: module.token,
         name: module.name,
         size: program.bytes.len() as u64,
-        installed: is_installed(record, module),
+        installed: record.is_some_and(|record| record.lists(module)),
     };
     carried_modules().into_iter().map(offer).collect()
 }

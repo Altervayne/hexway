@@ -7,8 +7,8 @@ use std::path::Path;
 
 // -- Crate Imports --
 use super::{
-    AppsEntryValue, InstallRecord, InstallRecordRead, ProgramRecord, apps_entry_values, is_bare_file_name,
-    is_bare_shortcut_name, load_install_record, save_install_record,
+    AppsEntryValue, InstallRecord, InstallRecordRead, MODULE_PROGRAMS, ProgramRecord, apps_entry_values,
+    is_bare_file_name, is_bare_shortcut_name, load_install_record, save_install_record,
 };
 use crate::config::scratch::ScratchDirectory;
 
@@ -252,4 +252,15 @@ fn a_comma_never_hides_inside_a_name_so_a_list_reads_back_as_written() {
     two.programs[0].files = vec!["a.exe".to_owned(), "b.exe".to_owned()];
     save_install_record(&path, &two).expect("saved");
     assert_eq!(read(&path).0.programs[0].files, ["a.exe", "b.exe"]);
+}
+
+#[test]
+fn a_module_is_listed_when_the_record_has_its_program() {
+    let module = &MODULE_PROGRAMS[0];
+    let mut record = InstallRecord::default();
+    assert!(!record.lists(module));
+    record.programs.push(ProgramRecord { token: "hexway".to_owned(), ..ProgramRecord::default() });
+    assert!(!record.lists(module));
+    record.programs.push(ProgramRecord { token: "hexpick".to_owned(), ..ProgramRecord::default() });
+    assert!(record.lists(module));
 }

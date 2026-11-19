@@ -20,6 +20,7 @@ mod bar_other_buttons;
 mod bar_plan;
 #[cfg(test)]
 mod bar_plan_tests;
+mod bar_resize;
 mod bar_spec;
 mod calendar;
 mod chip_place;

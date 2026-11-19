@@ -14,7 +14,7 @@ use std::path::Path;
 // -- Crate Imports --
 use super::link_plan::LinkWish;
 use super::payload::PayloadProgram;
-use crate::config::{InstallRecord, ModuleProgram};
+use crate::config::ModuleProgram;
 use crate::ui::InstallerFlow;
 
 /// What a run does with one module's program.
@@ -90,11 +90,6 @@ pub(super) fn module_wish(installed: bool, ticked: bool) -> ModuleWish {
     }
 }
 
-/// Whether `record` lists `module`'s program in the install.
-pub(super) fn is_installed(record: Option<&InstallRecord>, module: &ModuleProgram) -> bool {
-    record.is_some_and(|record| record.programs.iter().any(|program| program.token == module.token))
-}
-
 /// What a run does to each Start menu entry of a module it handles as
 /// `run` says, when it does `hexway` to Hexway's own entry;
 /// `hexway_entry` is whether that one is recorded.
@@ -113,10 +108,10 @@ pub(super) fn module_link_wish(hexway: LinkWish, run: &ModuleRun, hexway_entry: 
 
 #[cfg(test)]
 mod tests {
-    use super::{ModuleRun, ModuleWish, RunPrograms, is_installed, module_link_wish, module_wish};
+    use super::{ModuleRun, ModuleWish, RunPrograms, module_link_wish, module_wish};
     use crate::app::installer::link_plan::{LinkWish, link_plan};
     use crate::app::installer::payload::PayloadProgram;
-    use crate::config::{InstallRecord, MODULE_PROGRAMS, ProgramRecord};
+    use crate::config::MODULE_PROGRAMS;
     use crate::ui::InstallerFlow;
 
     const HEXWAY: PayloadProgram = PayloadProgram { name: "hexway.exe", bytes: b"w", sha256: "", version: "1.1.0" };
@@ -164,16 +159,5 @@ mod tests {
         }
         assert_eq!(module_link_wish(LinkWish::Write, &run(true, ModuleWish::Remove), true), LinkWish::Remove);
         assert_eq!(module_link_wish(LinkWish::Write, &run(false, ModuleWish::Leave), true), LinkWish::Keep);
-    }
-
-    #[test]
-    fn a_module_is_installed_when_the_record_lists_its_program() {
-        let module = &MODULE_PROGRAMS[0];
-        assert!(!is_installed(None, module));
-        let mut record = InstallRecord::default();
-        record.programs.push(ProgramRecord { token: "hexway".to_owned(), ..ProgramRecord::default() });
-        assert!(!is_installed(Some(&record), module));
-        record.programs.push(ProgramRecord { token: "hexpick".to_owned(), ..ProgramRecord::default() });
-        assert!(is_installed(Some(&record), module));
     }
 }

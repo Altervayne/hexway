@@ -7,7 +7,6 @@ use super::close_routing::{CloseAction, route_close_request};
 use super::metrics::{MetricKind, unpack_network_rate};
 use super::{start_close::StartClose, start_exit_flags::start_takes_input};
 use super::timers::route_timer_tick;
-use crate::error::Error;
 use crate::platform::{
     CloseSource, KeyEvent, MouseEvent, PhysicalPoint, PhysicalSize, PointerShape, SystemEvent, TimerId,
     WindowEventHandler, WindowHandle, WorkerMessage,
@@ -214,37 +213,6 @@ impl WindowEventHandler for AppState {
             self.on_start_resize(window, physical_size, dpi);
             return;
         }
-
-        let settling = self.topology_settling;
-        let Some(index) = self.bars.iter().position(|bar| bar.handle == window) else {
-            return;
-        };
-        let bar_instance = &mut self.bars[index];
-
-        // While the displays settle, the stored bounds may name a monitor that is
-        // gone, so only the surface follows the window; the reconcile re-asserts
-        // every bar once the displays are still.
-        let resized = if bar_instance.dpi != dpi && !settling {
-            // DPI changed: rescale the thickness from the logical constant and
-            // re-assert the reserved appbar space at the new scale.
-            let monitor_bounds = bar_instance.monitor_bounds;
-            bar_instance.reassert_at(monitor_bounds, dpi)
-        } else {
-            bar_instance
-                .surface
-                .resize(physical_size, dpi)
-                .map_err(Error::from)
-        };
-
-        if let Err(error) = resized {
-            self.note_render_failure("surface resize failed", &error);
-        }
-        self.draw_bar_now(index);
-        // A hidden popped-out bar draws nothing, so its rows and its line
-        // follow the new size here.
-        if self.bars[index].pop.is_some() {
-            self.apply_pop_region(index);
-            self.show_edge_line(index);
-        }
+        self.on_bar_resize(window, physical_size, dpi);
     }
 }

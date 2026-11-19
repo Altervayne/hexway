@@ -12,7 +12,7 @@ use std::sync::mpsc::channel;
 use super::driver::{SetupDriver, progress};
 use super::facts::read_running;
 use super::link_plan::{commit_step, link_plan};
-use super::module_run::{ModuleRun, RunPrograms, is_installed, module_wish};
+use super::module_run::{ModuleRun, RunPrograms, module_wish};
 use super::outside_places::OutsidePlaces;
 use super::payload::{PayloadProgram, carried_modules};
 use super::sign_in::sign_in_for;
@@ -38,7 +38,7 @@ pub(super) struct Boxes {
 /// `ticked`, and its install say.
 fn run_programs(hexway: &'static PayloadProgram, record: Option<&InstallRecord>, ticked: u32) -> RunPrograms {
     let modules = carried_modules().into_iter().enumerate().map(|(index, (module, program))| {
-        let installed = is_installed(record, module);
+        let installed = record.is_some_and(|record| record.lists(module));
         ModuleRun { module, program, installed, wish: module_wish(installed, ticked & (1 << index) != 0) }
     });
     RunPrograms { hexway, modules: modules.collect() }

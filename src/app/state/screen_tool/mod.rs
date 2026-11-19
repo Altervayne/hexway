@@ -26,8 +26,7 @@ mod capture;
 mod closing;
 mod cues;
 mod holds;
-#[cfg(test)]
-mod hint_conformance_tests;
+#[cfg(test)] mod hint_conformance_tests;
 mod input;
 mod key_actions;
 mod module_verbs;
@@ -49,16 +48,17 @@ mod snap_folder;
 mod snap_fullscreen;
 mod snap_held;
 mod snap_history;
-#[cfg(test)]
-mod snap_field_key_tests;
+#[cfg(test)] mod snap_field_key_tests;
 mod snap_input;
 mod snap_lines;
 mod snap_output;
 mod snap_save;
 mod snap_start;
+mod snap_take;
 mod span_copy;
 mod snap_text;
 mod tips;
+mod tool_lines;
 mod window_routes;
 mod worker_stops;
 
