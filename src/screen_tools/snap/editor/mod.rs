@@ -1,0 +1,16 @@
+//! The model of a Hexsnap editor session, pure data and logic: the marks over
+//! a still (`mark`), the document that holds them with its undo (`document`),
+//! thinning a freehand stroke (`simplify`), the numbers on step badges
+//! (`steps`), what lies under a point and the grips of a mark (`hit`), the
+//! blocks of a pixelated region (`mosaic`) and every cap (`limits`). Marks lie
+//! in still pixels and never name the bitmap, so the model draws on nothing.
+#![expect(dead_code, reason = "no editor window reads the document model yet")]
+
+// Submodules.
+pub(super) mod document;
+pub(super) mod hit;
+pub(super) mod limits;
+pub(super) mod mark;
+pub(super) mod mosaic;
+pub(super) mod simplify;
+pub(super) mod steps;

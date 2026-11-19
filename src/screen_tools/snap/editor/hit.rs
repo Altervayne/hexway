@@ -1,0 +1,237 @@
+//! What lies under a point: the handle of a selected mark, else the topmost
+//! mark. Every test takes a slack in still pixels, so a thin stroke is easy to
+//! land on whatever the zoom. Arrows carry two handles, boxes eight; a pen
+//! stroke, a highlighter stroke or a step badge moves whole and carries none.
+
+// -- Std Imports --
+use std::sync::Arc;
+
+// -- Crate Imports --
+use super::mark::{Mark, MarkId, MarkKind, StillPoint, StillRect};
+use super::simplify::distance_to_line;
+
+/// A grip on a selected mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Handle {
+    Start,
+    End,
+    TopLeft,
+    Top,
+    TopRight,
+    Right,
+    BottomRight,
+    Bottom,
+    BottomLeft,
+    Left,
+}
+
+/// What a point landed on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hit {
+    Handle(MarkId, Handle),
+    Body(MarkId),
+}
+
+/// The grips of `mark` and where each sits.
+pub fn handles(mark: &Mark) -> Vec<(Handle, StillPoint)> {
+    match &mark.kind {
+        MarkKind::Arrow { from, to, .. } => vec![(Handle::Start, *from), (Handle::End, *to)],
+        MarkKind::Rectangle { bounds } | MarkKind::Ellipse { bounds } | MarkKind::Text { bounds, .. } | MarkKind::Solid { bounds } | MarkKind::Mosaic { bounds, .. } => {
+            let (middle_x, middle_y) = ((bounds.left + bounds.right) / 2.0, (bounds.top + bounds.bottom) / 2.0);
+            let at = |x, y| StillPoint { x, y };
+            vec![
+                (Handle::TopLeft, at(bounds.left, bounds.top)),
+                (Handle::Top, at(middle_x, bounds.top)),
+                (Handle::TopRight, at(bounds.right, bounds.top)),
+                (Handle::Right, at(bounds.right, middle_y)),
+                (Handle::BottomRight, at(bounds.right, bounds.bottom)),
+                (Handle::Bottom, at(middle_x, bounds.bottom)),
+                (Handle::BottomLeft, at(bounds.left, bounds.bottom)),
+                (Handle::Left, at(bounds.left, middle_y)),
+            ]
+        }
+        MarkKind::Pen { .. } | MarkKind::Highlighter { .. } | MarkKind::Step { .. } => Vec::new(),
+    }
+}
+
+/// The mark with `handle` pulled to `to`. A box dragged past its opposite
+/// edge flips instead of turning inside out.
+pub fn dragged(mark: &Mark, handle: Handle, to: StillPoint) -> Mark {
+    if let MarkKind::Arrow { from, to: end, line } = &mark.kind {
+        let (from, end) = match handle {
+            Handle::Start => (to, *end),
+            _ => (*from, to),
+        };
+        return Mark { kind: MarkKind::Arrow { from, to: end, line: *line }, ..mark.clone() };
+    }
+    let frame = mark.frame();
+    let (mut left, mut top, mut right, mut bottom) = (frame.left, frame.top, frame.right, frame.bottom);
+    match handle {
+        Handle::TopLeft | Handle::Left | Handle::BottomLeft => left = to.x,
+        Handle::TopRight | Handle::Right | Handle::BottomRight => right = to.x,
+        _ => {}
+    }
+    match handle {
+        Handle::TopLeft | Handle::Top | Handle::TopRight => top = to.y,
+        Handle::BottomLeft | Handle::Bottom | Handle::BottomRight => bottom = to.y,
+        _ => {}
+    }
+    mark.fitted(StillRect::from_corners(StillPoint { x: left, y: top }, StillPoint { x: right, y: bottom }))
+}
+
+/// The handle of a selected mark within `slack` of `at`, else the topmost mark
+/// whose body is. Marks later in the order lie above earlier ones.
+pub fn hit(marks: &[Arc<Mark>], selected: &[MarkId], at: StillPoint, slack: f32) -> Option<Hit> {
+    for mark in marks.iter().rev().filter(|mark| selected.contains(&mark.id)) {
+        // A box too small to hold two grips apart keeps its inside for moving.
+        let frame = mark.frame();
+        let crowded = !matches!(mark.kind, MarkKind::Arrow { .. }) && (frame.width() < 2.0 * slack || frame.height() < 2.0 * slack) && frame.contains(at);
+        if crowded {
+            continue;
+        }
+        for (handle, place) in handles(mark) {
+            if (place.x - at.x).hypot(place.y - at.y) <= slack {
+                return Some(Hit::Handle(mark.id, handle));
+            }
+        }
+    }
+    marks.iter().rev().find(|mark| on_body(mark, at, slack)).map(|mark| Hit::Body(mark.id))
+}
+
+/// Whether `at` is inside the triangle or within `slack` of one of its sides.
+fn on_triangle(at: StillPoint, corners: [StillPoint; 3], slack: f32) -> bool {
+    let side = |from: StillPoint, to: StillPoint| (to.x - from.x) * (at.y - from.y) - (to.y - from.y) * (at.x - from.x);
+    let signs = [side(corners[0], corners[1]), side(corners[1], corners[2]), side(corners[2], corners[0])];
+    let inside = signs.iter().all(|sign| *sign >= 0.0) || signs.iter().all(|sign| *sign <= 0.0);
+    inside || (0..3).any(|index| distance_to_line(at, corners[index], corners[(index + 1) % 3]) <= slack)
+}
+
+/// Whether `at` is on the mark's drawn shape, outlines by their stroke.
+fn on_body(mark: &Mark, at: StillPoint, slack: f32) -> bool {
+    if !mark.bounds().inflated(slack).contains(at) {
+        return false;
+    }
+    let reach = mark.width / 2.0 + slack;
+    match &mark.kind {
+        MarkKind::Pen { points } | MarkKind::Highlighter { points } => match points.as_slice() {
+            [only] => (only.x - at.x).hypot(only.y - at.y) <= reach,
+            _ => points.windows(2).any(|pair| distance_to_line(at, pair[0], pair[1]) <= reach),
+        },
+        MarkKind::Arrow { from, to, .. } => {
+            distance_to_line(at, *from, *to) <= reach || mark.head().is_some_and(|[tip, left, right]| on_triangle(at, [tip, left, right], slack))
+        }
+        MarkKind::Rectangle { bounds } => bounds.inflated(slack).contains(at) && !bounds.inflated(-(mark.width + slack)).contains(at),
+        MarkKind::Ellipse { bounds } => {
+            let (radius_x, radius_y) = (bounds.width() / 2.0, bounds.height() / 2.0);
+            let (offset_x, offset_y) = (at.x - (bounds.left + radius_x), at.y - (bounds.top + radius_y));
+            if radius_x <= 0.0 || radius_y <= 0.0 {
+                return offset_x.hypot(offset_y) <= reach;
+            }
+            ((offset_x / radius_x).hypot(offset_y / radius_y) - 1.0).abs() * radius_x.min(radius_y) <= reach
+        }
+        MarkKind::Text { bounds, .. } | MarkKind::Solid { bounds } | MarkKind::Mosaic { bounds, .. } => bounds.inflated(slack).contains(at),
+        MarkKind::Step { centre } => (centre.x - at.x).hypot(centre.y - at.y) <= mark.width + slack,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::{Handle, Hit, dragged, handles, hit};
+    use crate::screen_tools::session::frame_set::Pixel;
+    use crate::screen_tools::snap::editor::mark::{Mark, MarkId, MarkKind, StillPoint, StillRect};
+
+    const INK: Pixel = Pixel { red: 1, green: 2, blue: 3 };
+
+    fn point(x: f32, y: f32) -> StillPoint {
+        StillPoint { x, y }
+    }
+
+    fn rect(left: f32, top: f32, right: f32, bottom: f32) -> StillRect {
+        StillRect { left, top, right, bottom }
+    }
+
+    fn mark(id: u32, kind: MarkKind, width: f32) -> Arc<Mark> {
+        Arc::new(Mark::new(MarkId(id), kind, INK, width))
+    }
+
+    #[test]
+    fn the_topmost_mark_wins_where_two_overlap() {
+        let marks = [mark(1, MarkKind::Solid { bounds: rect(0.0, 0.0, 50.0, 50.0) }, 1.0), mark(2, MarkKind::Mosaic { bounds: rect(20.0, 20.0, 80.0, 80.0), block: 8 }, 1.0)];
+        assert_eq!(hit(&marks, &[], point(30.0, 30.0), 2.0), Some(Hit::Body(MarkId(2))));
+        assert_eq!(hit(&marks, &[], point(5.0, 5.0), 2.0), Some(Hit::Body(MarkId(1))));
+        assert_eq!(hit(&marks, &[], point(90.0, 90.0), 2.0), None);
+    }
+
+    #[test]
+    fn a_thin_stroke_is_landed_on_within_the_slack_and_not_beyond() {
+        let marks = [mark(1, MarkKind::Pen { points: vec![point(0.0, 0.0), point(100.0, 0.0)] }, 2.0)];
+        assert_eq!(hit(&marks, &[], point(50.0, 5.0), 4.0), Some(Hit::Body(MarkId(1))));
+        assert_eq!(hit(&marks, &[], point(50.0, 5.1), 4.0), None);
+    }
+
+    #[test]
+    fn a_hollow_rectangle_is_hit_on_its_edge_and_not_in_its_middle() {
+        let marks = [mark(1, MarkKind::Rectangle { bounds: rect(0.0, 0.0, 100.0, 60.0) }, 4.0)];
+        assert_eq!(hit(&marks, &[], point(1.0, 30.0), 2.0), Some(Hit::Body(MarkId(1))));
+        assert_eq!(hit(&marks, &[], point(50.0, 30.0), 2.0), None);
+    }
+
+    #[test]
+    fn an_ellipse_is_hit_on_its_curve() {
+        let marks = [mark(1, MarkKind::Ellipse { bounds: rect(0.0, 0.0, 100.0, 100.0) }, 4.0)];
+        assert_eq!(hit(&marks, &[], point(100.0, 50.0), 1.0), Some(Hit::Body(MarkId(1))));
+        assert_eq!(hit(&marks, &[], point(50.0, 50.0), 1.0), None);
+    }
+
+    #[test]
+    fn handles_are_two_for_an_arrow_eight_for_a_box_and_none_for_a_stroke_or_a_step() {
+        let arrow = Mark::new(MarkId(1), MarkKind::Arrow { from: point(0.0, 0.0), to: point(9.0, 9.0), line: false }, INK, 3.0);
+        let boxed = Mark::new(MarkId(2), MarkKind::Rectangle { bounds: rect(0.0, 0.0, 9.0, 9.0) }, INK, 3.0);
+        let pen = Mark::new(MarkId(3), MarkKind::Pen { points: vec![point(0.0, 0.0), point(9.0, 9.0)] }, INK, 3.0);
+        let light = Mark::new(MarkId(4), MarkKind::Highlighter { points: vec![point(0.0, 0.0), point(9.0, 9.0)] }, INK, 12.0);
+        let badge = Mark::new(MarkId(5), MarkKind::Step { centre: point(4.0, 4.0) }, INK, 12.0);
+        let counts = [&arrow, &boxed, &pen, &light, &badge].map(|mark| handles(mark).len());
+        assert_eq!(counts, [2, 8, 0, 0, 0]);
+    }
+
+    #[test]
+    fn a_selected_mark_s_handle_wins_over_a_body_above_it() {
+        let marks = [mark(1, MarkKind::Rectangle { bounds: rect(0.0, 0.0, 100.0, 100.0) }, 4.0), mark(2, MarkKind::Solid { bounds: rect(0.0, 0.0, 100.0, 100.0) }, 1.0)];
+        assert_eq!(hit(&marks, &[MarkId(1)], point(100.0, 100.0), 3.0), Some(Hit::Handle(MarkId(1), Handle::BottomRight)));
+        assert_eq!(hit(&marks, &[], point(100.0, 100.0), 3.0), Some(Hit::Body(MarkId(2))));
+    }
+
+    #[test]
+    fn an_arrow_head_is_hit_as_its_triangle_and_not_past_the_tip() {
+        let marks = [mark(1, MarkKind::Arrow { from: point(0.0, 50.0), to: point(100.0, 50.0), line: false }, 4.0)];
+        assert_eq!(hit(&marks, &[], point(82.0, 56.0), 2.0), Some(Hit::Body(MarkId(1))), "on a wing");
+        assert_eq!(hit(&marks, &[], point(106.0, 50.0), 2.0), None, "past the tip");
+        assert_eq!(hit(&marks, &[], point(95.0, 56.0), 2.0), None, "beside the head, where a circle would reach");
+    }
+
+    #[test]
+    fn a_tiny_selected_box_can_still_be_moved_from_inside() {
+        let selected = [MarkId(1)];
+        for kind in [MarkKind::Solid { bounds: rect(0.0, 0.0, 10.0, 10.0) }, MarkKind::Rectangle { bounds: rect(0.0, 0.0, 10.0, 10.0) }] {
+            let marks = [mark(1, kind, 2.0)];
+            assert_eq!(hit(&marks, &selected, point(5.0, 5.0), 12.0), Some(Hit::Body(MarkId(1))));
+            assert_eq!(hit(&marks, &selected, point(9.0, 9.0), 12.0), Some(Hit::Body(MarkId(1))), "near a corner, inside");
+            assert!(matches!(hit(&marks, &selected, point(14.0, 14.0), 12.0), Some(Hit::Handle(MarkId(1), _))), "outside, the grips answer");
+        }
+    }
+
+    #[test]
+    fn dragging_a_handle_moves_one_end_or_one_edge_and_flips_past_the_other() {
+        let arrow = Mark::new(MarkId(1), MarkKind::Arrow { from: point(0.0, 0.0), to: point(10.0, 0.0), line: true }, INK, 3.0);
+        assert_eq!(dragged(&arrow, Handle::End, point(4.0, 4.0)).kind, MarkKind::Arrow { from: point(0.0, 0.0), to: point(4.0, 4.0), line: true });
+        let boxed = Mark::new(MarkId(2), MarkKind::Rectangle { bounds: rect(10.0, 10.0, 30.0, 30.0) }, INK, 3.0);
+        assert_eq!(dragged(&boxed, Handle::Right, point(50.0, 99.0)).frame(), rect(10.0, 10.0, 50.0, 30.0));
+        assert_eq!(dragged(&boxed, Handle::Left, point(40.0, 0.0)).frame(), rect(30.0, 10.0, 40.0, 30.0));
+    }
+}
