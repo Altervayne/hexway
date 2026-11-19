@@ -126,6 +126,9 @@ impl SettingsView {
                 | WindowTarget::SheetDelete
                 | WindowTarget::Toast
                 | WindowTarget::Scrim
+                | WindowTarget::SheetClose
+                | WindowTarget::ColumnRemove
+                | WindowTarget::ColumnDelete
                 | WindowTarget::Menu
                 | WindowTarget::MenuItem(_)
                 | WindowTarget::MenuAway,
@@ -137,13 +140,30 @@ impl SettingsView {
         };
     }
 
-    /// The wheel by `notches`, up when positive: it scrolls the list. The
+    /// The wheel by `notches`, up when positive: it scrolls the list, unless
+    /// the pointer is on the sheet. The
     /// rows move under a pointer at rest, so nothing stays hovered until it
     /// moves again.
     pub(super) fn modules_wheel(&mut self, notches: f32) -> SettingsOutcome {
         let viewport = self.modules_viewport();
         // The wheel closes the context menu, as Windows' does.
         let closed = self.modules.as_mut().is_some_and(|state| state.close_menu());
+        // Over the sheet the list keeps its place.
+        let over_sheet = matches!(
+            self.hover,
+            Some(Target::ModulesHistory(
+                WindowTarget::Sheet
+                    | WindowTarget::SheetAct(_)
+                    | WindowTarget::SheetRemove
+                    | WindowTarget::SheetDelete
+                    | WindowTarget::SheetClose
+                    | WindowTarget::ColumnRemove
+                    | WindowTarget::ColumnDelete
+            ))
+        );
+        if over_sheet {
+            return SettingsOutcome::redraw(closed);
+        }
         let moved = self.modules.as_mut().is_some_and(|state| state.scroll_by(-notches * RowBoxes::HEIGHT, viewport));
         if moved {
             self.hover = None;

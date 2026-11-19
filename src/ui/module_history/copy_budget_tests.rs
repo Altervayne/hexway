@@ -4,6 +4,7 @@
 //! cut list. English keeps a third more room for a translation still to come.
 
 // -- Crate Imports --
+use super::colours::dock_width;
 use super::dock::dock_parts;
 use super::draw_colours::{INSET, STAR_CELL, TAG, VALUE_LEFT};
 use super::draw_format::FORMAT_WIDTH;
@@ -194,7 +195,11 @@ fn the_clear_question_names_results_while_a_search_is_typed_with_its_count_in_ev
 fn the_colours_views_words_fit_the_strip_the_list_and_the_column_in_the_smallest_window_in_every_language() {
     let device = RenderDevice::new().expect("a render device");
     let context = device.text_core().measure_context();
-    let frame = Frame::of(MODULES_HISTORY_MINIMUM_SIZE, 40.0, false).docked(true);
+    let docked = |size| {
+        let frame = Frame::of(size, 40.0, false);
+        frame.docked(Some(dock_width(frame.main.width())))
+    };
+    let frame = docked(MODULES_HISTORY_MINIMUM_SIZE);
     let parts = dock_parts(frame.dock.expect("docked"));
     let list = frame.list.width();
     for tag in offered_languages() {
@@ -210,7 +215,7 @@ fn the_colours_views_words_fit_the_strip_the_list_and_the_column_in_the_smallest
         let (field, room, _) = frame.strip_parts(wanted, false);
         assert!(field.right + 8.0 <= room.left, "{tag}: the sort link and the formats need {wanted} and meet a search box of {}", field.width());
         // At the default size the strip sits over the list alone, and keeps its controls whole there.
-        let default = Frame::of(MODULES_HISTORY_SIZE, 40.0, false).docked(true);
+        let default = docked(MODULES_HISTORY_SIZE);
         assert!(default.dock.is_some_and(|dock| dock.top == default.main.top), "{tag}: the column runs the full height at 880");
         assert!(12.0 + widest + 4.0 + 12.0 <= 100.0, "{tag}: the sort link needs {} of the 100 the layout counts on", 12.0 + widest + 4.0 + 12.0);
         let (field, room, _) = default.strip_parts(wanted, false);

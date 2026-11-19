@@ -96,8 +96,9 @@ impl SettingsView {
         } else {
             stops.push(WindowTarget::Search);
             stops.extend(state.colours_view().then_some(WindowTarget::FormatSeg));
-            // The sort and the toggle lie under an open sheet.
-            if state.sheet_key().is_none() {
+            // The sort and the toggle lie under a sheet that lies over the list; a docked one leaves
+            // them reachable. The sheet's Close cell is no stop: Esc puts the sheet away.
+            if state.sheet_key().is_none() || state.docked_now() {
                 stops.extend([WindowTarget::Sort].into_iter().chain(state.shows_toggle().then_some(WindowTarget::Toggle)));
             }
             match state.empty() {

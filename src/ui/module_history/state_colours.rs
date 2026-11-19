@@ -1,5 +1,5 @@
-//! The Colours view in the history window's state: laying its lists out,
-//! the frame with its docked column, and which colour the column shows. The
+//! The Colours view in the history window's state: laying its lists out
+//! and which colour its docked column shows (`state_dock` has the frame). The
 //! colour shown is the one under the cursor, else the newest picked; with
 //! two entries selected the one the cursor is not on is the colour it is
 //! set against (marked B), and Swap moves the cursor to it. A new newest
@@ -8,11 +8,10 @@
 
 // -- Crate Imports --
 use super::colours::{colour_sections, place_colour_lines};
-use super::layout::{Frame, place_lines};
+use super::layout::place_lines;
 use super::model::WindowItem;
 use super::state::HistoryWindowState;
 use crate::config::{CopyFormat, HexColour};
-use crate::render::LogicalSize;
 use crate::ui::Well;
 
 /// The colour a row's swatch holds.
@@ -32,11 +31,6 @@ impl HistoryWindowState {
     /// The format a colour is copied in.
     pub(in crate::ui) fn format(&self) -> CopyFormat {
         self.format
-    }
-
-    /// The window's regions, with the Colours view's column docked.
-    pub(in crate::ui) fn frame(&self, size: LogicalSize, title: f32) -> Frame {
-        Frame::of(size, title, self.cut().is_some()).docked(self.colours_view())
     }
 
     /// Lay the list out again from the model and the choices.

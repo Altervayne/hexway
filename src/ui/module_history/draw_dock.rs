@@ -37,7 +37,7 @@ const SWAP_INSET: f32 = 10.0;
 
 /// Draw the column, recording what answers.
 pub(super) fn draw_dock(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame, drawn: &mut Drawn) -> Result<(), RenderError> {
-    let Some(dock) = frame.dock else {
+    let Some(dock) = frame.dock.filter(|_| scene.state.colours_view()) else {
         return Ok(());
     };
     context.fill_rect(dock, scene.palette.surface_raised)?;

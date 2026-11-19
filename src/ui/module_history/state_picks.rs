@@ -10,13 +10,13 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::grid::{self, HistoryView, ThumbBox, has_grid};
-use super::layout::{Line, main_width, place_lines};
+use super::grid::{HistoryView, ThumbBox, has_grid};
+use super::layout::{Line, main_width};
 use super::menu::Menu;
 use super::model::WindowItem;
 use super::selection::Selection;
 use super::state::HistoryWindowState;
-use crate::render::{LogicalPoint, LogicalRect};
+use crate::render::LogicalPoint;
 use crate::ui::start::StartModifiers;
 use crate::ui::status::RowThumb;
 
@@ -32,6 +32,9 @@ pub(super) struct Picks {
     pub(super) menu: Option<Menu>,
     /// The last click: the entry, when, and where it was pressed.
     last_click: Option<(u64, Instant, LogicalPoint)>,
+    /// The entry, the time and the place of a click that docked or undocked
+    /// the column, whose second click lands in the new layout.
+    reflowed: Option<(u64, Instant, LogicalPoint)>,
     /// The keys held and the place of the last press, which the click that
     /// follows reads.
     modifiers: StartModifiers,
@@ -48,6 +51,7 @@ impl Default for Picks {
             dismissed: None,
             menu: None,
             last_click: None,
+            reflowed: None,
             modifiers: StartModifiers::default(),
             press_at: LogicalPoint { x: 0.0, y: 0.0 },
             double_click: Duration::from_millis(500),
@@ -92,18 +96,12 @@ impl HistoryWindowState {
         self.columns().is_some()
     }
 
-    /// How many columns the list is laid out in, when it is a grid.
-    pub(super) fn columns(&self) -> Option<usize> {
-        (self.view == HistoryView::Grid && has_grid(self.filter)).then(|| grid::columns(self.width))
-    }
-
-    /// The window is `window` wide: the columns follow its main area.
+    /// The window is `window` wide: the columns follow its main area, and
+    /// the column the sheet docks in.
     pub(in crate::ui) fn resized(&mut self, window: f32) {
-        let before = self.columns();
+        let before = self.shape(None);
         self.width = main_width(window);
-        if self.columns() != before {
-            (self.placed, self.content) = place_lines(&self.sections, self.columns());
-        }
+        self.reflow(before);
     }
 
     // ===============
@@ -130,6 +128,7 @@ impl HistoryWindowState {
         let plain = !modifiers.shift && !modifiers.control;
         let within = self.picks.double_click;
         let double = plain && self.picks.last_click.is_some_and(|(held, at, _)| held == key && now.saturating_duration_since(at) <= within);
+        let before = self.shape(Some(key));
         self.cursor = Some(key);
         self.picks.dismissed = None;
         match (modifiers.shift, modifiers.control) {
@@ -140,8 +139,27 @@ impl HistoryWindowState {
             (false, true) => self.picks.selection.toggle(key),
             (false, false) => self.picks.selection.only(key),
         }
+        let moved = self.reflow(before);
+        self.picks.reflowed = (moved && !double).then_some((key, now, self.picks.press_at));
         self.picks.last_click = (!double).then_some((key, now, self.picks.press_at));
         double
+    }
+
+    /// A press that comes within the double-click time of a click that moved
+    /// the cells (docked or undocked the column), and at the same place, is
+    /// that click's second: the entry the first picked, wherever it sits now,
+    /// and the double click is used up. `None` for any other press, which
+    /// only forgets the first.
+    pub(in crate::ui) fn double_after_reflow(&mut self, modifiers: StartModifiers, now: Instant, here: LogicalPoint) -> Option<u64> {
+        let (key, at, point) = self.picks.reflowed.take()?;
+        let plain = !modifiers.shift && !modifiers.control;
+        let within = now.saturating_duration_since(at) <= self.picks.double_click;
+        let near = (point.x - here.x).abs() <= DOUBLE_CLICK_REACH && (point.y - here.y).abs() <= DOUBLE_CLICK_REACH;
+        if !(plain && within && near && self.row(key).is_some()) {
+            return None;
+        }
+        self.picks.last_click = None;
+        Some(key)
     }
 
     /// A press on the sheet's plate that is the second click of a double
@@ -171,23 +189,29 @@ impl HistoryWindowState {
         let Some(key) = self.cursor.filter(|key| self.cursor_index_of(*key).is_some()) else {
             return false;
         };
+        let before = self.shape(Some(key));
         self.picks.dismissed = None;
         self.picks.selection.toggle(key);
+        self.reflow(before);
         true
     }
 
     /// Select everything shown. Whether there was anything.
     pub(in crate::ui) fn select_all(&mut self) -> bool {
-        let order = self.shown_keys();
+        let (order, before) = (self.shown_keys(), self.shape(None));
         self.picks.dismissed = None;
         self.picks.selection.select_all(&order);
+        self.reflow(before);
         !order.is_empty()
     }
 
     /// Select nothing. Whether anything was selected.
     pub(in crate::ui) fn select_none(&mut self) -> bool {
+        let before = self.shape(None);
         self.picks.dismissed = None;
-        self.picks.selection.clear()
+        let was = self.picks.selection.clear();
+        self.reflow(before);
+        was
     }
 
     // ===============
@@ -211,22 +235,10 @@ impl HistoryWindowState {
         let Some(key) = self.sheet_key() else {
             return false;
         };
+        let before = self.shape(Some(key));
         self.picks.dismissed = Some(key);
+        self.reflow(before);
         true
-    }
-
-    /// How far the grid's cells slide left, in a main area `main`, to come
-    /// out from under the sheet.
-    pub(in crate::ui) fn pan(&self, main: LogicalRect) -> f32 {
-        let (Some(_), Some(key)) = (self.columns(), self.sheet_key()) else {
-            return 0.0;
-        };
-        // The cell the keys are on slides clear too, so its ring is never under the sheet.
-        let Some(column) = [Some(key), self.cursor].into_iter().flatten().filter_map(|held| self.column_of(held)).max() else {
-            return 0.0;
-        };
-        let left = grid::cell_left(0.0, column);
-        grid::clear_pan((left, left + grid::CELL_WIDTH), super::sheet::sheet_rect(main).left - main.left)
     }
 
     /// The column of the cell under `key` in the grid.
@@ -278,5 +290,7 @@ impl HistoryWindowState {
         }
         self.picks.dismissed = self.picks.dismissed.filter(|key| keys.contains(key));
         self.picks.last_click = self.picks.last_click.filter(|(key, ..)| keys.contains(key));
+        self.picks.reflowed = self.picks.reflowed.filter(|(key, ..)| keys.contains(key));
+        self.settle_lines();
     }
 }

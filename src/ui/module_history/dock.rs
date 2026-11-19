@@ -63,13 +63,20 @@ pub(super) fn dock_parts(dock: LogicalRect) -> DockParts {
 #[cfg(test)]
 mod tests {
     use super::dock_parts;
+    use crate::render::LogicalSize;
     use crate::ui::module_history::colours::dock_width;
     use crate::ui::module_history::layout::{Frame, MODULES_HISTORY_MINIMUM_SIZE, MODULES_HISTORY_SIZE, main_width, strip_beside};
+
+    /// The frame of a window of `size` with the Colours view's column.
+    fn docked(size: LogicalSize) -> Frame {
+        let frame = Frame::of(size, 40.0, false);
+        frame.docked(Some(dock_width(frame.main.width())))
+    }
 
     #[test]
     fn every_part_fits_the_column_at_the_largest_and_the_smallest_window() {
         for size in [MODULES_HISTORY_SIZE, MODULES_HISTORY_MINIMUM_SIZE] {
-            let frame = Frame::of(size, 40.0, false).docked(true);
+            let frame = docked(size);
             let dock = frame.dock.expect("docked");
             assert_eq!(dock.width(), dock_width(frame.main.width()));
             let parts = dock_parts(dock);
@@ -82,12 +89,12 @@ mod tests {
 
     #[test]
     fn the_column_runs_the_full_height_where_the_list_holds_the_strip_and_starts_under_it_below_that() {
-        let wide = Frame::of(MODULES_HISTORY_SIZE, 40.0, false).docked(true);
+        let wide = docked(MODULES_HISTORY_SIZE);
         let dock = wide.dock.expect("docked");
         assert_eq!(dock.top, wide.main.top, "beside the strip at 880");
         assert_eq!(wide.strip.right, dock.left - 1.0);
         assert_eq!(wide.strip.right, wide.list.right, "the strip sits over the list only");
-        let narrow = Frame::of(MODULES_HISTORY_MINIMUM_SIZE, 40.0, false).docked(true);
+        let narrow = docked(MODULES_HISTORY_MINIMUM_SIZE);
         let dock = narrow.dock.expect("docked");
         assert_eq!((dock.top, narrow.strip.right), (narrow.strip.bottom + 1.0, narrow.main.right), "under a full-width strip at 640");
         assert!(strip_beside(396.0) && !strip_beside(395.0), "the one threshold");
@@ -99,12 +106,12 @@ mod tests {
     #[test]
     fn the_list_and_the_column_share_the_main_area_without_touching() {
         for size in [MODULES_HISTORY_SIZE, MODULES_HISTORY_MINIMUM_SIZE] {
-            let frame = Frame::of(size, 40.0, false).docked(true);
+            let frame = docked(size);
             let (list, dock, rule) = (frame.list, frame.dock.expect("docked"), frame.dock_rule().expect("a rule"));
             assert!(list.right <= rule.left && rule.right <= dock.left, "{}: list {list:?}, rule {rule:?}, dock {dock:?}", size.width);
             assert_eq!(dock.right, frame.main.right);
             assert!(list.width() >= 200.0, "{}: the list keeps {}", size.width, list.width());
-            assert_eq!(Frame::of(size, 40.0, false).docked(false).dock, None);
+            assert_eq!(Frame::of(size, 40.0, false).docked(None).dock, None);
         }
     }
 }

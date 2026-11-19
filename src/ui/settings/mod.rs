@@ -81,6 +81,8 @@ mod module_history_edge_tests;
 #[cfg(test)]
 mod module_history_pick_tests;
 #[cfg(test)]
+mod module_history_dock_tests;
+#[cfg(test)]
 mod module_history_sheet_tests;
 mod module_history_pointer;
 #[cfg(test)]

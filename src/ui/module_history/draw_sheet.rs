@@ -1,14 +1,14 @@
-//! Drawing the detail sheet of the selected entry over the right of the
-//! window: its preview well (the picture at its own device size, or the
-//! kind's glyph with the value or the note under it), its name, a line for
-//! each fact, and the buttons that act on it: the lead button in the accent
-//! (Open, or Copy when there is no file), then Copy and Show in folder. A
-//! copy says "Copied" or "Not copied" on its button once the application
-//! tells how it went. Under them Remove from history (a cross) runs across
-//! the sheet, and a file that may go has the Delete file link (the bin, in
-//! the critical colour), which opens its confirm in its place. A window under
-//! 760 wide dims what the sheet covers; a click on the dimmed part puts the
-//! sheet away.
+//! Drawing the detail sheet of the selected entry: its preview well (the
+//! picture at its own device size, or the kind's glyph with the value or the
+//! note under it), its name, a line for each fact, and the buttons that act
+//! on it (`draw_sheet_act`). Under them Remove from history (a cross) runs
+//! across the sheet, and a file that may go has the Delete file link (the
+//! bin, in the critical colour), which opens its confirm in its place. At the
+//! top the Close cell puts the sheet away. In a window wide enough the sheet
+//! is the frame's docked column, a hairline between it and the list; in a
+//! narrower one it lies over the list, which it dims, and a click on the
+//! dimmed part puts it away too. With two or more entries selected the
+//! docked column is theirs (`draw_sheet_many`).
 
 // -- Crate Imports --
 use super::WindowTarget;
@@ -16,20 +16,22 @@ use super::confirm::Asked;
 use super::draw::{Drawn, Scene};
 use super::draw_confirm::{draw_confirm_buttons, draw_confirm_plate};
 use super::draw_grid::draw_picture_well;
+use super::draw_sheet_act::{PAIR_GLYPH, draw_act};
+use super::draw_sheet_many::draw_selected_column;
 use super::layout::Frame;
-use super::menu::{Acts, act_glyph, act_label};
+use super::menu::Acts;
 use super::model::{Fact, HistoryKind, WindowItem};
-use super::sheet::{CONFIRM_PADDING, LABEL_GAP, LABEL_WIDTH, QUESTION_HEIGHT, SheetBoxes, fact_label, needs_scrim, sheet_boxes, sheet_rect};
+use super::sheet::{CONFIRM_PADDING, LABEL_GAP, LABEL_WIDTH, QUESTION_HEIGHT, SheetBoxes, fact_label, sheet_boxes, sheet_rect};
 use crate::render::{Color, Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{ButtonKind, ButtonState, centred_box, control_plate, draw_button};
 use crate::ui::copy::{
-    HISTORY_COPIED, HISTORY_DELETE_FILE, HISTORY_FACT_DATE, HISTORY_NOT_COPIED, HISTORY_RECYCLE_GO, HISTORY_RECYCLE_QUESTION,
-    HISTORY_REMOVE_FROM_HISTORY, HISTORY_TEXT_NOT_KEPT, HISTORY_TEXT_TOO_LONG, clock_time,
+    HISTORY_DELETE_FILE, HISTORY_FACT_DATE, HISTORY_RECYCLE_GO, HISTORY_RECYCLE_QUESTION, HISTORY_REMOVE_FROM_HISTORY, HISTORY_TEXT_NOT_KEPT,
+    HISTORY_TEXT_TOO_LONG, clock_time,
 };
-use crate::ui::glyphs::glyph_edit::{CHECK, CLOSE, LETTERS};
+use crate::ui::glyphs::glyph_edit::{CLOSE, LETTERS};
 use crate::ui::glyphs::glyph_instruments::RULER;
 use crate::ui::glyphs::glyph_tools::BIN;
-use crate::ui::status::{RowAction, middle_trimmed, short_date};
+use crate::ui::status::{middle_trimmed, short_date};
 
 /// The alpha of the dimming under the sheet.
 const SCRIM_ALPHA: f32 = 0.55;
@@ -37,31 +39,29 @@ const SCRIM_ALPHA: f32 = 0.55;
 /// that have none.
 const PICTURE_GLYPH: f32 = 32.0;
 const KIND_GLYPH: f32 = 40.0;
-/// The glyph on the lead button, on the pair's, and the room after it.
-const LEAD_GLYPH: f32 = 16.0;
-const PAIR_GLYPH: f32 = 14.0;
-const GLYPH_GAP: f32 = 6.0;
-/// The room a button keeps clear at each side of its words.
-const BUTTON_PADDING: f32 = 8.0;
+/// The Close cell's glyph.
+const CLOSE_GLYPH: f32 = 10.0;
 /// The Delete file link's padding each side, and the room after its glyph.
 const LINK_PADDING: f32 = 6.0;
 const LINK_GAP: f32 = 4.0;
 
 /// Draw the sheet of the entry it is on, if it is on one, with its dimming
-/// and what answers.
+/// and what answers; else the column of a selection of several.
 pub(super) fn draw_sheet(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame, drawn: &mut Drawn) -> Result<(), RenderError> {
     let Some(item) = scene.state.sheet() else {
-        return Ok(());
+        return draw_selected_column(context, scene, frame, drawn);
     };
     let (palette, key) = (scene.palette, item.row.key);
-    let dimmed = needs_scrim(scene.size.width);
+    // Docked, the frame holds its column; else it lies over the list and dims it.
+    let dimmed = frame.dock.is_none();
     if dimmed {
         context.fill_rect(frame.main, palette.surface_base.with_alpha(SCRIM_ALPHA))?;
     }
-    let sheet = sheet_rect(frame.main);
+    let sheet = frame.dock.unwrap_or_else(|| sheet_rect(frame.main));
     context.fill_rect(sheet, palette.surface_raised)?;
     let edge = context.dpi_scale().device_pixel();
-    context.fill_rect(LogicalRect { right: sheet.left + edge, ..sheet }, scene.divider())?;
+    let rule = frame.dock_rule().unwrap_or(LogicalRect { right: sheet.left + edge, ..sheet });
+    context.fill_rect(rule, scene.divider())?;
     let (lead, pair) = Acts::of(&item.row).lead_and_pair();
     let lines = fact_lines(scene, item);
     let asking = item.deletable && scene.state.confirm().is_some_and(|confirm| confirm.asked == Asked::Delete(key));
@@ -94,12 +94,27 @@ pub(super) fn draw_sheet(context: &mut RenderContext<'_>, scene: &Scene<'_>, fra
         let shown = LogicalRect { bottom: bounds.bottom.min(sheet.bottom), ..bounds };
         (shown.bottom > shown.top).then_some((shown, target))
     }));
+    draw_close(context, scene, boxes.close)?;
+    hits.push((boxes.close, WindowTarget::SheetClose));
     hits.push((sheet, WindowTarget::Sheet));
     if dimmed {
         hits.push((frame.main, WindowTarget::Scrim));
     }
     drawn.hits.splice(0..0, hits);
     Ok(())
+}
+
+/// The Close cell at `bounds`: a cross, with a plate under it while the
+/// pointer is on it.
+fn draw_close(context: &mut RenderContext<'_>, scene: &Scene<'_>, bounds: LogicalRect) -> Result<(), RenderError> {
+    let palette = scene.palette;
+    let (hovered, pressed) = scene.is_hot(WindowTarget::SheetClose);
+    if hovered || pressed {
+        let plate = if pressed { palette.surface_pressed } else { palette.surface_control };
+        context.fill_shape(&control_plate(scene.style, bounds, 4.0), Fill::Solid(plate))?;
+    }
+    let ink = if hovered || pressed { palette.text_primary } else { palette.text_tertiary };
+    context.stroke_glyph(&CLOSE, centred_box(bounds, CLOSE_GLYPH), ink, scene.finish())
 }
 
 /// Remove from history across the sheet, and under it the Delete file link
@@ -149,7 +164,7 @@ fn draw_removal(
 }
 
 /// A glyph of 14 and `words` in `bounds`, centred or from its left padding.
-fn draw_glyph_words(
+pub(super) fn draw_glyph_words(
     context: &mut RenderContext<'_>,
     scene: &Scene<'_>,
     (bounds, centred): (LogicalRect, bool),
@@ -217,48 +232,4 @@ fn draw_preview(context: &mut RenderContext<'_>, scene: &Scene<'_>, well: Logica
         }
         _ => Ok(()),
     })
-}
-
-/// One button of the sheet at `bounds`: its plate, then its glyph and words
-/// centred, or how its copy went. Whether it answers a click.
-fn draw_act(
-    context: &mut RenderContext<'_>,
-    scene: &Scene<'_>,
-    bounds: LogicalRect,
-    (action, lead): (RowAction, bool),
-    key: u64,
-) -> Result<bool, RenderError> {
-    let palette = scene.palette;
-    let (hovered, pressed) = scene.is_hot(WindowTarget::SheetAct(action.act));
-    let kind = if lead { ButtonKind::Accent } else { ButtonKind::Plain };
-    let state = ButtonState { hovered: hovered && action.enabled, pressed: pressed && action.enabled, disabled: !action.enabled, small: false };
-    draw_button(context, palette, scene.style, bounds, "", kind, state)?;
-    let copied = scene.state.copied_for(key, scene.now).filter(|_| action.act.copies());
-    let (glyph, words, tint) = match copied {
-        Some(false) => (Some(&CHECK), HISTORY_COPIED, None),
-        Some(true) => (None, HISTORY_NOT_COPIED, Some(palette.status_critical)),
-        None => (act_glyph(action.act), act_label(action.act), None),
-    };
-    let ink = match (action.enabled, lead) {
-        (false, _) => palette.text_disabled,
-        (true, true) => palette.on_accent,
-        (true, false) => palette.text_primary,
-    };
-    let ink = tint.unwrap_or(ink);
-    let style = if lead && action.enabled { TextStyle::CaptionStrong } else { TextStyle::Caption };
-    let side = if lead { LEAD_GLYPH } else { PAIR_GLYPH };
-    // Words that do not fit beside their glyph lose the glyph, then are cut in the middle.
-    let (room, measure) = (bounds.width() - 2.0 * BUTTON_PADDING, |text: &str| context.measure_text(text, style).width.ceil());
-    let whole = scene.catalog.text(words);
-    let glyph = glyph.filter(|_| measure(whole) + side + GLYPH_GAP <= room);
-    let text = middle_trimmed(whole, room - glyph.map_or(0.0, |_| side + GLYPH_GAP), &measure);
-    let total = measure(&text) + glyph.map_or(0.0, |_| side + GLYPH_GAP);
-    let mut left = (bounds.left + bounds.right - total) / 2.0;
-    if let Some(glyph) = glyph {
-        let place = centred_box(LogicalRect { left, right: left + side, ..bounds }, side);
-        context.stroke_glyph(glyph, place, ink, scene.finish())?;
-        left += side + GLYPH_GAP;
-    }
-    context.draw_text(&text, style, LogicalRect { left, right: bounds.right, ..bounds }, ink, TextAlignment::Leading)?;
-    Ok(action.enabled && copied.is_none())
 }

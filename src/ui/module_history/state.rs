@@ -9,7 +9,7 @@
 //! in `state_picks`, and an inline confirm in `confirm`.
 
 // -- Std Imports --
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -90,6 +90,8 @@ pub(in crate::ui) struct HistoryWindowState {
     pub(super) placed: Vec<Placed>,
     pub(super) content: f32,
     pub(super) scroll: f32,
+    /// The viewport the list was last read in, which a reflow clamps to.
+    pub(super) viewport: Cell<f32>,
     /// The key of the row the keys act on.
     pub(super) cursor: Option<u64>,
     /// The newest colour the history holds, which the Colours view shows
@@ -137,6 +139,7 @@ impl HistoryWindowState {
             placed: Vec::new(),
             content: 0.0,
             scroll: 0.0,
+            viewport: Cell::new(0.0),
             cursor: None,
             newest: None,
             thumbs: Vec::new(),

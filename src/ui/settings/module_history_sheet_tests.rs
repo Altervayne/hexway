@@ -16,16 +16,19 @@ use super::module_history_window_tests::{SMALLEST, centre, click, draw, hit_of, 
 use super::outcome::{CaptionCommand, SettingsAction};
 use super::target::Target;
 use crate::config::BarStyle;
-use crate::render::{LogicalPoint, LogicalRect, RenderDevice};
+use crate::render::{LogicalPoint, LogicalRect, LogicalSize, RenderDevice};
 use crate::ui::module_history::sample_tests::{feed, many_shots, sample};
 use crate::ui::module_history::{HistoryFilter, MODULES_HISTORY_SIZE, WindowTarget};
 use crate::ui::start::{StartKey, StartPointerEvent};
 use crate::ui::{HistoryAction, RowAct, RowAction};
 
+/// A window just under the width the sheet docks from.
+const OVERLAID: LogicalSize = LogicalSize { width: 830.0, height: 600.0 };
+
 #[test]
-fn the_sheet_never_moves_a_cell_and_a_cell_it_covers_slides_clear_of_it() {
+fn a_sheet_lying_over_the_list_moves_no_cell_and_a_cell_it_covers_slides_clear_of_it() {
     let device = RenderDevice::new().expect("a render device");
-    let mut view = grid_window(&device, 7, MODULES_HISTORY_SIZE);
+    let mut view = grid_window(&device, 7, OVERLAID);
     let before: Vec<(u64, LogicalRect)> = (1..=7).map(|key| (key, cell(&view, key))).collect();
     assert_eq!(before[6].1.left, 201.0, "newest first: key 7 is the first cell, 8 in from the list");
     click_on(&mut view, 7, PLAIN, Instant::now());
@@ -36,22 +39,22 @@ fn the_sheet_never_moves_a_cell_and_a_cell_it_covers_slides_clear_of_it() {
         assert_eq!(cell(&view, *key), *rect, "cell {key} stayed where it was");
     }
 
-    // Key 5 is in the third column, which the sheet (left edge 600) covers.
-    let mut view = grid_window(&device, 7, MODULES_HISTORY_SIZE);
+    // Key 5 is in the third column, which the sheet (left edge 550) covers.
+    let mut view = grid_window(&device, 7, OVERLAID);
     let covered = cell(&view, 5);
-    assert!(covered.right > 600.0, "the third column lies under where the sheet will be");
+    assert!(covered.right > 550.0, "the third column lies under where the sheet will be");
     click_on(&mut view, 5, PLAIN, Instant::now());
     draw(&device, &mut view);
     assert_eq!(state(&view).sheet_key(), Some(5));
     let slid = cell(&view, 5);
-    assert!(slid.right + 8.0 <= 600.0, "the selected cell ends {} short of the sheet's edge", 600.0 - slid.right);
+    assert!(slid.right + 8.0 <= 550.0, "the selected cell ends {} short of the sheet's edge", 550.0 - slid.right);
     assert!(slid.left < covered.left, "it slid left");
     click_on(&mut view, 5, PLAIN, Instant::now() + Duration::from_secs(2));
     assert_eq!(state(&view).selection_len(), 1, "it is still there to be clicked");
 }
 
 #[test]
-fn a_window_under_760_dims_what_the_sheet_covers_and_a_click_on_the_dimming_puts_it_away() {
+fn a_window_under_838_dims_what_the_sheet_covers_and_a_click_on_the_dimming_puts_it_away() {
     let device = RenderDevice::new().expect("a render device");
     let mut wide = grid_window(&device, 7, MODULES_HISTORY_SIZE);
     click_on(&mut wide, 7, PLAIN, Instant::now());

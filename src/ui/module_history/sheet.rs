@@ -1,8 +1,10 @@
-//! The detail sheet's geometry and words. The sheet is 280 wide over the
-//! right of the window's main area, from the strip's top to its foot; the
-//! cells under it never move (one it covers slides clear, `grid::clear_pan`)
-//! and a window narrower than 760 dims what it covers. Inside, 12 in from
-//! each side: the preview well (256 by 160), the entry's name, a line for
+//! The detail sheet's geometry and words. The sheet is 280 wide at the
+//! right of the window's main area, from the strip's top to its foot. From a
+//! window 838 wide it docks (`state_dock`): the list ends before it. Narrower
+//! it lies over the list, the cells under it never move (one it covers
+//! slides clear, `grid::clear_pan`) and what it covers is dimmed. At its top
+//! a header row of 20 holds the Close cell, 8 in from the top and the right.
+//! Under it, 12 in from each side: the preview well (256 by 160), the entry's name, a line for
 //! each fact, the lead button (Open, or Copy when there is no file), the pair
 //! under it (Copy and Show in folder), then Remove from history across the
 //! sheet and, under it, the Delete file link or, while it asks, its confirm
@@ -20,9 +22,16 @@ use crate::ui::copy::{
 };
 
 pub(super) const SHEET_WIDTH: f32 = 280.0;
-/// A window narrower than this dims what the sheet covers.
-const SCRIM_BELOW: f32 = 760.0;
-const PADDING: f32 = 12.0;
+/// A window this wide or wider docks the sheet; a narrower one lies it over
+/// the list (193 for the rail, 281 for the sheet and its hairline, 364 for
+/// two columns of cells and the track).
+const DOCK_FROM: f32 = 838.0;
+pub(super) const PADDING: f32 = 12.0;
+/// The Close cell's side and its room from the sheet's top and right, and the
+/// header row that holds it, which everything else sits under.
+const CLOSE_SIDE: f32 = 20.0;
+const CLOSE_INSET: f32 = 8.0;
+pub(super) const HEADER_ROW: f32 = 20.0;
 pub(super) const PREVIEW_WIDTH: f32 = 256.0;
 pub(super) const PREVIEW_HEIGHT: f32 = 160.0;
 const NAME_HEIGHT: f32 = 20.0;
@@ -48,9 +57,9 @@ pub(super) fn sheet_rect(main: LogicalRect) -> LogicalRect {
     LogicalRect { left: (main.right - SHEET_WIDTH).max(main.left), ..main }
 }
 
-/// Whether a window `width` wide dims what the sheet covers.
-pub(super) fn needs_scrim(width: f32) -> bool {
-    width < SCRIM_BELOW
+/// Whether a window `width` wide docks the sheet.
+pub(super) fn docks(width: f32) -> bool {
+    width >= DOCK_FROM
 }
 
 /// The words of a fact's label.
@@ -71,6 +80,8 @@ pub(super) fn fact_label(label: FactLabel) -> TextKey {
 /// Where the parts of one sheet sit.
 #[derive(Debug)]
 pub(super) struct SheetBoxes {
+    /// The Close cell, in the header row over the preview.
+    pub(super) close: LogicalRect,
     pub(super) preview: LogicalRect,
     pub(super) name: LogicalRect,
     pub(super) facts: Vec<LogicalRect>,
@@ -82,7 +93,8 @@ pub(super) struct SheetBoxes {
     pub(super) delete: LogicalRect,
 }
 
-/// The parts of `sheet` for `facts` lines, a lead button when `lead`, and
+/// The parts of `sheet`: the Close cell, and under its row `facts` lines, a
+/// lead button when `lead`, and
 /// `pair` buttons (0 to 2) under it; `delete` when the entry offers Delete
 /// file, holding its confirm while it asks. The facts close up first, then
 /// the preview shrinks, down to nothing, so Remove and Delete stay whole.
@@ -91,7 +103,13 @@ pub(super) fn sheet_boxes(sheet: LogicalRect, facts: usize, (lead, pair): (bool,
     let across = |top: f32, height: f32| LogicalRect { left, top, right, bottom: top + height };
     let asking = delete == Some(true);
     let lay = |fact_gap: f32, preview_height: f32| {
-        let mut top = sheet.top + PADDING;
+        let close = LogicalRect {
+            left: sheet.right - CLOSE_INSET - CLOSE_SIDE,
+            top: sheet.top + CLOSE_INSET,
+            right: sheet.right - CLOSE_INSET,
+            bottom: sheet.top + CLOSE_INSET + CLOSE_SIDE,
+        };
+        let mut top = sheet.top + PADDING + HEADER_ROW;
         let preview = LogicalRect { left, top, right: left + PREVIEW_WIDTH, bottom: top + preview_height };
         top = preview.bottom + GAP;
         let name = across(top, NAME_HEIGHT);
@@ -122,7 +140,7 @@ pub(super) fn sheet_boxes(sheet: LogicalRect, facts: usize, (lead, pair): (bool,
         }
         let remove = across(top, BUTTON_HEIGHT);
         let delete = across(remove.bottom + GAP, if asking { CONFIRM_HEIGHT } else { DELETE_HEIGHT });
-        SheetBoxes { preview, name, facts: rows, lead, pair: buttons, remove, delete }
+        SheetBoxes { close, preview, name, facts: rows, lead, pair: buttons, remove, delete }
     };
     let drawn_bottom = |boxes: &SheetBoxes| if delete.is_some() { boxes.delete.bottom } else { boxes.remove.bottom };
     let fits = |boxes: &SheetBoxes| drawn_bottom(boxes) <= sheet.bottom - GAP;
@@ -140,7 +158,7 @@ pub(super) fn sheet_boxes(sheet: LogicalRect, facts: usize, (lead, pair): (bool,
 
 #[cfg(test)]
 mod tests {
-    use super::{SHEET_WIDTH, needs_scrim, sheet_boxes, sheet_rect};
+    use super::{SHEET_WIDTH, docks, sheet_boxes, sheet_rect};
     use crate::render::LogicalRect;
 
     fn main_area(width: f32, height: f32) -> LogicalRect {
@@ -156,16 +174,26 @@ mod tests {
     }
 
     #[test]
-    fn a_window_under_760_dims_what_the_sheet_covers() {
-        assert!(needs_scrim(759.0) && needs_scrim(640.0));
-        assert!(!needs_scrim(760.0) && !needs_scrim(880.0));
+    fn a_window_docks_the_sheet_from_838() {
+        assert!(!docks(837.0) && !docks(800.0) && !docks(640.0));
+        assert!(docks(838.0) && docks(880.0));
     }
 
     #[test]
-    fn the_preview_is_256_by_160_12_in_and_the_buttons_follow_the_facts() {
+    fn the_close_cell_is_20_square_8_in_from_the_top_and_the_right_in_a_header_row_over_the_preview() {
         let sheet = sheet_rect(main_area(687.0, 560.0));
         let boxes = sheet_boxes(sheet, 5, (true, 2), Some(false));
-        assert_eq!((boxes.preview.left, boxes.preview.top, boxes.preview.width(), boxes.preview.height()), (612.0, 52.0, 256.0, 160.0));
+        let close = boxes.close;
+        assert_eq!((close.left, close.top, close.right, close.bottom), (852.0, 48.0, 872.0, 68.0));
+        assert_eq!(boxes.preview.top - sheet.top, 32.0, "the preview sits 20 lower than the padding alone put it");
+        assert!(close.bottom <= boxes.preview.top, "the cell is over the preview, not on it");
+    }
+
+    #[test]
+    fn the_preview_is_256_by_160_12_in_under_the_header_row_and_the_buttons_follow_the_facts() {
+        let sheet = sheet_rect(main_area(687.0, 560.0));
+        let boxes = sheet_boxes(sheet, 5, (true, 2), Some(false));
+        assert_eq!((boxes.preview.left, boxes.preview.top, boxes.preview.width(), boxes.preview.height()), (612.0, 72.0, 256.0, 160.0));
         assert_eq!(boxes.facts.len(), 5);
         assert!(boxes.facts.windows(2).all(|pair| pair[1].top - pair[0].bottom == 8.0), "8 between the facts when there is room");
         let lead = boxes.lead.expect("a lead button");

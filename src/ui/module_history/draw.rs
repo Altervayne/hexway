@@ -140,8 +140,8 @@ fn draw_list(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame, 
             match placed.line {
                 Line::Header(place) if colours => draw_colour_header(context, scene, (list, top), place)?,
                 Line::Row(place) if colours => draw_colour_row(context, scene, (list, top), place, drawn)?,
-                Line::Header(place) => draw_header(context, scene, (frame.main, top), place)?,
-                Line::Row(place) => draw_row(context, scene, (frame.main, list), (top, place), drawn)?,
+                Line::Header(place) => draw_header(context, scene, (list, top), place)?,
+                Line::Row(place) => draw_row(context, scene, (list, list), (top, place), drawn)?,
                 Line::Cells { section, first, count } => {
                     draw_cells(context, scene, (frame.main, list), (top, section, first, count), (pan, drawn))?;
                 }
@@ -267,5 +267,7 @@ fn draw_foot(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame) 
         return Ok(());
     };
     let words = scene.catalog.fill(HISTORY_LATEST, [&count.to_string()]);
-    context.draw_text(&words, TextStyle::Caption, foot, scene.palette.text_tertiary, TextAlignment::Center)
+    // Centred on the list, which a docked column leaves.
+    let beside = LogicalRect { right: frame.list.right, ..foot };
+    context.draw_text(&words, TextStyle::Caption, beside, scene.palette.text_tertiary, TextAlignment::Center)
 }

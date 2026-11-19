@@ -1,14 +1,16 @@
 //! The modules history window as data and as drawn: what the list holds and
 //! how it filters, searches, sorts and groups (`model`), what the window
 //! keeps between frames (`state`, with `state_rows` for the rows in view,
-//! `state_grid` for the cursor in a grid and `state_picks` for the
-//! selection, the sheet and the menu), what it remembers past its close
+//! `state_grid` for the cursor in a grid, `state_picks` for the selection,
+//! the sheet and the menu and `state_dock` for the frame, with the sheet
+//! docked from 838), what it remembers past its close
 //! (`memory`), where its parts sit (`layout`, and `grid`, `sheet` and `menu`
 //! for the cells, the detail sheet and the context menu) and its drawing:
 //! the rail of filters (`draw_rail`), the strip with the search, the sort and
 //! the view toggle (`draw_strip`, or `draw_selection_strip` over a selection),
 //! the list of day groups and rows (`draw`) or cells (`draw_grid`), the words
-//! of an empty one (`draw_empty`), the detail sheet (`draw_sheet`) and the
+//! of an empty one (`draw_empty`), the detail sheet (`draw_sheet`, its buttons
+//! in `draw_sheet_act`, its column for several entries in `draw_sheet_many`) and the
 //! context menu (`draw_menu`). The Colours filter swaps the day groups for
 //! the favourites and the colours picked, rows of 32 (`colours`,
 //! `state_colours`, `draw_colours`), with the column docked at the main
@@ -36,6 +38,8 @@ mod draw_menu;
 mod draw_rail;
 mod draw_selection_strip;
 mod draw_sheet;
+mod draw_sheet_act;
+mod draw_sheet_many;
 mod draw_strip;
 mod draw_toast;
 mod grid;
@@ -50,6 +54,7 @@ mod selection;
 mod sheet;
 mod state;
 mod state_colours;
+mod state_dock;
 mod state_grid;
 mod state_menu;
 mod state_picks;
@@ -139,6 +144,8 @@ pub(in crate::ui) enum WindowTarget {
     SheetAct(RowAct),
     /// What a narrow window dims under the sheet: a click puts it away.
     Scrim,
+    /// The sheet's Close cell.
+    SheetClose,
     /// The context menu's plate, its items by place, and the rest of the
     /// window while it is open, a click on which closes it.
     Menu,
@@ -150,6 +157,10 @@ pub(in crate::ui) enum WindowTarget {
     /// The selection strip's Remove, and its Delete files.
     StripRemove,
     StripDelete,
+    /// The same two in the docked column of a selection of several, which
+    /// act as the strip's do.
+    ColumnRemove,
+    ColumnDelete,
     /// The rail's links under the filters.
     RemoveMissing,
     ClearHistory,

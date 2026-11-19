@@ -58,6 +58,9 @@ impl SettingsView {
             } => {
                 self.note_press_shift(modifiers.shift);
                 self.modules_note_press(modifiers, position);
+                if let Some(outcome) = self.modules_double_after_reflow(modifiers, now, position) {
+                    return outcome;
+                }
                 match self.field_press(position, modifiers.shift, now) {
                     Some(outcome) => outcome,
                     None => self.pointer_pressed(position),

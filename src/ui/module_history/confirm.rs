@@ -171,9 +171,11 @@ impl HistoryWindowState {
     /// Select the entry under `key` alone and show its sheet, as the menu's
     /// Delete file does before it asks.
     pub(in crate::ui) fn show_alone(&mut self, key: u64) {
+        let before = self.shape(Some(key));
         self.picks.selection.only(key);
         self.picks.dismissed = None;
         self.cursor = Some(key);
+        self.reflow(before);
     }
 
     /// Age the open confirm by `elapsed`, as if that much time had passed.

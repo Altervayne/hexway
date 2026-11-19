@@ -1,8 +1,8 @@
 //! Drawing the history window's foot over everything but the menu: a chip
 //! saying how many entries a removal took, with its Undo and a line along
 //! its foot that drains as its time runs, and a notice of what was kept,
-//! above it or in its place, over the part of the main area an open sheet
-//! leaves when the window is wide enough not to dim under it. The chip
+//! above it or in its place, over the list alone when the sheet is docked
+//! beside it, else over the main area. The chip
 //! answers as itself, so the pointer resting on it holds the count, and
 //! Undo as Undo.
 
@@ -10,7 +10,6 @@
 use super::WindowTarget;
 use super::draw::{Drawn, Scene};
 use super::layout::Frame;
-use super::sheet::{needs_scrim, sheet_rect};
 use super::toast::{CHIP_LEFT, CHIP_RIGHT, CHIP_WORDS_GAP, DRAIN, HistoryNotice, UNDO_HEIGHT, UNDO_PADDING, chip_rect};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
@@ -35,11 +34,8 @@ pub(super) fn notice_words(catalog: &Catalog, notice: HistoryNotice) -> String {
 pub(super) fn draw_toast(context: &mut RenderContext<'_>, scene: &Scene<'_>, frame: &Frame, drawn: &mut Drawn) -> Result<(), RenderError> {
     let toast = scene.state.toast();
     let palette = scene.palette;
-    // Beside an open sheet where the window leaves room, so it never covers the sheet's buttons.
-    let area = match scene.state.sheet_key() {
-        Some(_) if !needs_scrim(scene.size.width) => LogicalRect { right: sheet_rect(frame.main).left, ..frame.main },
-        _ => frame.main,
-    };
+    // Over the list alone beside a docked column, so it never covers the column's buttons.
+    let area = if frame.dock.is_some() && !scene.state.colours_view() { LogicalRect { right: frame.list.right, ..frame.main } } else { frame.main };
     let measure = |context: &RenderContext<'_>, text: &str| context.measure_text(text, TextStyle::Caption).width.ceil();
     let mut hits = Vec::new();
     let mut level = 0;

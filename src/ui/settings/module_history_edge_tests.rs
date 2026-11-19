@@ -17,7 +17,7 @@ use crate::config::BarStyle;
 use crate::render::{LogicalSize, RenderDevice};
 use crate::ui::module_history::sample_tests::many_shots;
 use crate::ui::module_history::{HistoryFilter, MODULES_HISTORY_SIZE, WindowTarget};
-use crate::ui::start::{StartKey, StartPointerEvent};
+use crate::ui::start::{StartButton, StartKey, StartPointerEvent};
 use crate::ui::HistoryAction;
 
 #[test]
@@ -29,7 +29,9 @@ fn a_second_click_that_lands_on_the_sheet_its_first_click_opened_still_opens_the
     super::module_history_pick_tests::click_with(&mut view, third_column, PLAIN, now);
     draw(&device, &mut view);
     assert!(view.hit_at(third_column) != own(WindowTarget::Row(5)), "the cell slid from under the pointer");
-    let second = super::module_history_pick_tests::click_with(&mut view, third_column, PLAIN, now + Duration::from_millis(100));
+    // The second press opens the entry at once: it is not hit-tested in the new layout.
+    let press = StartPointerEvent::Pressed { position: third_column, button: StartButton::Primary, modifiers: PLAIN, touch: false };
+    let second = view.on_pointer(press, now + Duration::from_millis(100)).action;
     assert_eq!(second, SettingsAction::ModulesHistory(HistoryAction::Open(5)));
     let slow = super::module_history_pick_tests::click_with(&mut view, third_column, PLAIN, now + Duration::from_millis(900));
     assert_eq!(slow, SettingsAction::None, "the double is used up, and a later click on the plate does nothing");
@@ -62,7 +64,8 @@ fn ctrl_a_from_the_sort_or_the_toggle_moves_the_focus_to_the_list() {
 #[test]
 fn the_sort_and_the_toggle_are_not_tab_stops_while_the_sheet_covers_them() {
     let device = RenderDevice::new().expect("a render device");
-    let mut view = grid_window(&device, 7, MODULES_HISTORY_SIZE);
+    // Under 838 the sheet lies over the strip's right; docked, it leaves them.
+    let mut view = grid_window(&device, 7, LogicalSize { width: 830.0, height: 600.0 });
     click_on(&mut view, 7, PLAIN, Instant::now());
     assert!(state(&view).sheet_key().is_some());
     view.focus = own(WindowTarget::Rail);

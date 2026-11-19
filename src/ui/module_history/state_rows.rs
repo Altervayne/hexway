@@ -22,12 +22,13 @@ impl HistoryWindowState {
     }
 
     /// The farthest the list scrolls in a viewport `viewport` high.
-    fn farthest(&self, viewport: f32) -> f32 {
+    pub(super) fn farthest(&self, viewport: f32) -> f32 {
         (self.content - viewport).max(0.0)
     }
 
     /// How far the list is scrolled in a viewport `viewport` high.
     pub(in crate::ui) fn scrolled(&self, viewport: f32) -> f32 {
+        self.viewport.set(viewport);
         self.scroll.clamp(0.0, self.farthest(viewport))
     }
 

@@ -43,12 +43,12 @@ impl SettingsView {
         let state = self.modules.as_ref()?;
         let (removed, missing) = match target {
             WindowTarget::SheetRemove => (state.sheet_key().into_iter().collect(), false),
-            WindowTarget::StripRemove => (state.removable(state.selected_keys()), false),
+            WindowTarget::StripRemove | WindowTarget::ColumnRemove => (state.removable(state.selected_keys()), false),
             WindowTarget::RemoveMissing => (state.missing_keys(), true),
             _ => (Vec::new(), false),
         };
         let asked = match target {
-            WindowTarget::SheetRemove | WindowTarget::StripRemove | WindowTarget::RemoveMissing => {
+            WindowTarget::SheetRemove | WindowTarget::StripRemove | WindowTarget::ColumnRemove | WindowTarget::RemoveMissing => {
                 return Some(self.modules_remove(removed, missing));
             }
             WindowTarget::Undo => return Some(SettingsOutcome::action(SettingsAction::ModulesHistory(HistoryAction::Undo))),
@@ -56,7 +56,7 @@ impl SettingsView {
             WindowTarget::ConfirmCancel => return Some(self.modules_cancel_confirm()),
             WindowTarget::ConfirmGo => return Some(self.modules_accept_confirm(began, enter)),
             WindowTarget::SheetDelete => Asked::Delete(state.sheet_key()?),
-            WindowTarget::StripDelete => Asked::DeleteMany(state.deletable_selected()),
+            WindowTarget::StripDelete | WindowTarget::ColumnDelete => Asked::DeleteMany(state.deletable_selected()),
             WindowTarget::ClearHistory if state.offers_clear() => {
                 let (keys, images) = state.clear_subject();
                 Asked::Clear { keys, images }

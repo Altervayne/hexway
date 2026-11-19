@@ -69,6 +69,17 @@ impl SettingsView {
         self.modules_settle_focus();
     }
 
+    /// A primary press at `now` that is the second click of a double click
+    /// whose first moved the cells: the entry the first picked opens, wherever
+    /// it sits now, and the press is not hit-tested. `None` for any other.
+    pub(super) fn modules_double_after_reflow(&mut self, modifiers: StartModifiers, now: Instant, at: LogicalPoint) -> Option<SettingsOutcome> {
+        let state = self.modules.as_mut()?;
+        let key = state.double_after_reflow(modifiers, now, at)?;
+        let primary = state.row(key)?.row.primary.filter(|primary| primary.enabled)?;
+        self.focus = Some(Target::ModulesHistory(WindowTarget::List));
+        Some(self.modules_do(key, primary.act))
+    }
+
     /// A primary press held `modifiers`: the click that follows reads them.
     pub(super) fn modules_note_press(&mut self, modifiers: StartModifiers, at: LogicalPoint) {
         if let Some(state) = self.modules.as_mut() {
@@ -116,7 +127,7 @@ impl SettingsView {
                 self.focus = list;
                 Some(SettingsOutcome::redraw(true))
             }
-            WindowTarget::Scrim => {
+            WindowTarget::Scrim | WindowTarget::SheetClose => {
                 state.dismiss_sheet();
                 Some(SettingsOutcome::redraw(true))
             }

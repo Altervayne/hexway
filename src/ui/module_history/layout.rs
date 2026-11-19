@@ -9,7 +9,6 @@
 //! at 880 by 600 and sizes down to 640 by 440.
 
 // -- Crate Imports --
-use super::colours::dock_width;
 use super::draw_format::FORMAT_WIDTH;
 use super::grid::{LAST_LINE, LINE};
 use super::model::{HistoryFilter, Section};
@@ -59,6 +58,11 @@ pub(super) fn main_width(width: f32) -> f32 {
     (width - (RAIL_WIDTH + 1.0)).max(0.0)
 }
 
+/// The width of the window whose main area is `main` wide.
+pub(super) fn window_width(main: f32) -> f32 {
+    main + RAIL_WIDTH + 1.0
+}
+
 /// A rect from its edges.
 pub(super) fn rect(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {
     LogicalRect { left, top, right, bottom }
@@ -75,7 +79,7 @@ pub(in crate::ui) struct Frame {
     /// Where the list shows.
     pub(in crate::ui) list: LogicalRect,
     pub(in crate::ui) foot: Option<LogicalRect>,
-    /// The Colours view's docked column, which the list ends before.
+    /// The docked column (Colours' or the sheet's), which the list ends before.
     pub(in crate::ui) dock: Option<LogicalRect>,
     /// The least the search box takes of the strip.
     search_least: f32,
@@ -102,17 +106,16 @@ impl Frame {
         Frame { rail, main, strip, list, foot, dock: None, search_least: SEARCH_LEAST }
     }
 
-    /// This frame with the Colours view's column docked at the main area's
-    /// right, its hairline between it and the list, when `docked`; the list
-    /// is what is left of it. Where the list is wide enough for the strip
-    /// (`strip_beside`) the column runs the full height and the strip sits
-    /// over the list only; else the strip spans the main area and the column
-    /// starts under it.
-    pub(in crate::ui) fn docked(self, docked: bool) -> Frame {
-        if !docked {
+    /// This frame with a column `width` wide (the Colours view's, or the
+    /// detail sheet's) docked at the main area's right, its hairline between
+    /// it and the list, when there is a width; the list is what is left of
+    /// it. Where the list is wide enough for the strip (`strip_beside`) the
+    /// column runs the full height and the strip sits over the list only;
+    /// else the strip spans the main area and the column starts under it.
+    pub(in crate::ui) fn docked(self, width: Option<f32>) -> Frame {
+        let Some(width) = width else {
             return self;
-        }
-        let width = dock_width(self.main.width());
+        };
         let beside = strip_beside(self.main.width() - width - 1.0);
         let top = if beside { self.main.top } else { self.strip.bottom + 1.0 };
         let dock = rect(self.main.right - width, top, self.main.right, self.main.bottom);
