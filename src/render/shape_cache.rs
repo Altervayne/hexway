@@ -1,20 +1,27 @@
 //! The path geometry behind each shape, built once at the origin for its kind
 //! and size and placed by a translation at draw time. The cache is a short
-//! list cleared when full. Geometries belong to the factory that built them,
-//! so the cache lives and dies with the device.
+//! list cleared when full. The stroke styles document paths draw with are kept
+//! here too, by finish. Both belong to the factory that built them, so the
+//! cache lives and dies with the device.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D_RECT_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED,
 };
-use windows::Win32::Graphics::Direct2D::{D2D1_ROUNDED_RECT, ID2D1Factory1, ID2D1Geometry};
+use windows::Win32::Graphics::Direct2D::{
+    D2D1_ROUNDED_RECT, ID2D1Factory1, ID2D1Geometry, ID2D1StrokeStyle1,
+};
 use windows::core::Interface;
 use windows_numerics::Vector2;
 
 // -- Crate Imports --
 use super::Error;
+use super::canvas_path::{PathCap, PathFinish, PathJoin, stroke_style};
 use super::device::hresult_code;
 use super::shape::{Shape, ShapeAxis};
+
+/// What makes two finishes share a stroke style: the miter limit as bits.
+type FinishKey = (PathCap, PathJoin, u32);
 
 /// The most geometries kept before the cache starts over.
 const CACHE_CAPACITY: usize = 64;
@@ -100,13 +107,32 @@ impl<Value: Clone> KeyedCache<Value> {
 
 pub(super) struct ShapeCache {
     geometries: KeyedCache<ID2D1Geometry>,
+    /// A document's marks draw with a handful of finishes at most.
+    strokes: Vec<(FinishKey, ID2D1StrokeStyle1)>,
 }
 
 impl ShapeCache {
     pub(super) fn new() -> ShapeCache {
         ShapeCache {
             geometries: KeyedCache::new(),
+            strokes: Vec::new(),
         }
+    }
+
+    /// The stroke style for `finish`, built on first use; a full list starts
+    /// over before it stores.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no editor window strokes a document's marks yet"))]
+    pub(super) fn stroke_style(&mut self, factory: &ID2D1Factory1, finish: PathFinish) -> Result<ID2D1StrokeStyle1, Error> {
+        let key = (finish.cap, finish.join, finish.miter_limit.to_bits());
+        if let Some((_, style)) = self.strokes.iter().find(|(candidate, _)| *candidate == key) {
+            return Ok(style.clone());
+        }
+        let style = stroke_style(factory, finish)?;
+        if self.strokes.len() >= CACHE_CAPACITY {
+            self.strokes.clear();
+        }
+        self.strokes.push((key, style.clone()));
+        Ok(style)
     }
 
     /// The geometry of `shape` at `width` by `height`, its top-left at the
@@ -263,6 +289,21 @@ mod tests {
         let failed = cache.get_or_build(key(11.0), || Err(Error::DrawFailed(1)));
         assert!(failed.is_err());
         assert_eq!(cache.entries.len(), 1);
+    }
+
+    #[test]
+    fn a_finish_s_stroke_style_is_built_once_and_another_finish_gets_its_own() {
+        use crate::render::RenderDevice;
+        use crate::render::canvas_path::{PathCap, PathFinish, PathJoin};
+        use windows::core::Interface;
+        let device = RenderDevice::new().expect("a render device");
+        let finish = PathFinish { cap: PathCap::Round, join: PathJoin::Round, miter_limit: 4.0 };
+        let style = |finish| {
+            device.shape_cache().borrow_mut().stroke_style(device.factory(), finish).expect("a style").as_raw()
+        };
+        assert_eq!(style(finish), style(finish), "the same style, from the cache");
+        assert_ne!(style(finish), style(PathFinish { cap: PathCap::Square, ..finish }));
+        assert_ne!(style(finish), style(PathFinish { miter_limit: 2.0, ..finish }));
     }
 
     #[test]

@@ -34,6 +34,7 @@ use windows::core::Interface;
 
 // -- Crate Imports --
 use super::Error;
+use super::big_image::BigImage;
 use super::frame_image::FrameBitmap;
 use super::image_cache::ImageCache;
 use super::opacity::SurfaceOpacity;
@@ -60,6 +61,8 @@ pub struct RenderDevice {
     images: RefCell<ImageCache<ID2D1Bitmap1>>,
     /// The frozen screen frames, outside the cache's budget.
     frames: RefCell<Vec<FrameBitmap>>,
+    /// The documents' tiled base images, outside the cache's budget too.
+    big_images: RefCell<Vec<BigImage>>,
     /// Always one device pixel wide: island and plate borders.
     hairline_style: ID2D1StrokeStyle1,
     /// Miter joins and flat caps, scaled with the frame: console glyphs and
@@ -76,6 +79,11 @@ pub struct RenderDevice {
 impl RenderDevice {
     pub fn new() -> Result<RenderDevice, Error> {
         let (d3d_device, driver_type) = create_d3d_device()?;
+        RenderDevice::on(d3d_device, driver_type)
+    }
+
+    /// The device stack on `d3d_device`, made with `driver_type`.
+    pub(super) fn on(d3d_device: ID3D11Device, driver_type: D3D_DRIVER_TYPE) -> Result<RenderDevice, Error> {
         let dxgi_device: IDXGIDevice = d3d_device
             .cast()
             .map_err(|error| Error::Direct2DInitializationFailed(hresult_code(&error)))?;
@@ -116,6 +124,7 @@ impl RenderDevice {
             shape_cache: RefCell::new(ShapeCache::new()),
             images: RefCell::new(ImageCache::new()),
             frames: RefCell::new(Vec::new()),
+            big_images: RefCell::new(Vec::new()),
             hairline_style,
             glyph_style,
             round_style,
@@ -168,6 +177,10 @@ impl RenderDevice {
 
     pub(super) fn frames(&self) -> &RefCell<Vec<FrameBitmap>> {
         &self.frames
+    }
+
+    pub(super) fn big_images(&self) -> &RefCell<Vec<BigImage>> {
+        &self.big_images
     }
 
     pub(super) fn hairline_style(&self) -> &ID2D1StrokeStyle1 {
@@ -230,7 +243,7 @@ fn create_d3d_device() -> Result<(ID3D11Device, D3D_DRIVER_TYPE), Error> {
         })
 }
 
-fn create_d3d_device_of_type(driver_type: D3D_DRIVER_TYPE) -> Result<ID3D11Device, Error> {
+pub(super) fn create_d3d_device_of_type(driver_type: D3D_DRIVER_TYPE) -> Result<ID3D11Device, Error> {
     let feature_levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0];
     let mut device: Option<ID3D11Device> = None;
     // SAFETY: out-params are valid; BGRA support is required for D2D interop.

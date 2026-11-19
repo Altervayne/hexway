@@ -8,6 +8,12 @@ use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
 // Submodules.
+#[cfg_attr(not(test), expect(dead_code, reason = "no editor window draws a document's base yet"))]
+mod big_image;
+#[cfg_attr(not(test), expect(dead_code, reason = "no editor window draws a document yet"))]
+mod canvas;
+#[cfg_attr(not(test), expect(dead_code, reason = "no editor window draws a document's marks yet"))]
+mod canvas_path;
 mod color;
 mod composition;
 mod context_text;
@@ -21,6 +27,8 @@ mod image;
 mod image_cache;
 mod layers;
 mod offscreen;
+#[cfg_attr(not(test), expect(dead_code, reason = "no editor flattens a document yet"))]
+mod offscreen_tiles;
 mod opacity;
 mod presence;
 mod render_context;

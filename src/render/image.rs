@@ -36,6 +36,19 @@ impl RenderDevice {
     /// A bitmap of this device holding `pixels`, stored at 96 DPI so one of
     /// its pixels is one DIP.
     pub(super) fn create_bitmap(&self, pixels: &ImagePixels) -> Result<ID2D1Bitmap1, Error> {
+        self.create_bitmap_region(pixels, 0, 0, pixels.width(), pixels.height())
+    }
+
+    /// A bitmap as `create_bitmap` makes, of the `width` by `height` pixels
+    /// of `pixels` from `left`, `top`. A region past the image's edge fails.
+    pub(super) fn create_bitmap_region(
+        &self,
+        pixels: &ImagePixels,
+        left: u32,
+        top: u32,
+        width: u32,
+        height: u32,
+    ) -> Result<ID2D1Bitmap1, Error> {
         let properties = D2D1_BITMAP_PROPERTIES1 {
             pixelFormat: D2D1_PIXEL_FORMAT {
                 format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -46,17 +59,23 @@ impl RenderDevice {
             bitmapOptions: D2D1_BITMAP_OPTIONS_NONE,
             ..Default::default()
         };
-        let size = D2D_SIZE_U {
-            width: pixels.width(),
-            height: pixels.height(),
+        let size = D2D_SIZE_U { width, height };
+        let pitch = pixels.width() as usize * 4;
+        let (Some(right), Some(bottom)) = (left.checked_add(width), top.checked_add(height)) else {
+            return Err(Error::DrawFailed(0));
         };
-        // SAFETY: the bytes are `width x height` premultiplied BGRA pixels,
-        // four bytes each, as the pitch says; Direct2D copies them.
+        let start = top as usize * pitch + left as usize * 4;
+        if right > pixels.width() || bottom > pixels.height() {
+            return Err(Error::DrawFailed(0));
+        }
+        // SAFETY: from `start`, `height` rows of `width` premultiplied BGRA
+        // pixels lie a pitch of the whole image apart, all inside the bytes,
+        // as checked above; Direct2D copies them.
         unsafe {
             self.device_context().CreateBitmap(
                 size,
-                Some(pixels.bytes().as_ptr() as *const core::ffi::c_void),
-                pixels.width() * 4,
+                Some(pixels.bytes()[start..].as_ptr() as *const core::ffi::c_void),
+                pitch as u32,
                 &properties,
             )
         }
