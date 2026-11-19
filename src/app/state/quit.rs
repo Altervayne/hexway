@@ -4,8 +4,9 @@
 //! setup waits. Bluetooth Hexway turned off, and not kept off, turns back on
 //! next, then the Windows taskbar Hexway hides comes back, a change waiting
 //! to be kept is reverted, a running routine stops (what it opened stays
-//! open), a hive switch stops between its steps (what moved stays), the
-//! editor window then the settings window apply what was typed and close,
+//! open), a hive switch stops between its steps (what moved stays), every
+//! Hexsnap editor closes, the editor window then the settings window apply
+//! what was typed and close,
 //! and the loop ends once the recording finished its file
 //! (`exit_after_recordings`); dropping the state then flushes the writer
 //! and releases every bar. A window the Open dialog is up over applies what
@@ -39,6 +40,9 @@ pub(super) enum QuitStep {
     RevertGuarded,
     StopRun,
     StopSwitch,
+    /// Every Hexsnap editor closes, so none stays to take clicks while the
+    /// workers stop.
+    CloseSnapEditors,
     /// The editor window applies what was typed in it and closes.
     CloseEditor,
     CloseSettings,
@@ -46,20 +50,21 @@ pub(super) enum QuitStep {
 }
 
 /// Quitting from Hexway, in order.
-pub(super) const QUIT: [QuitStep; 9] = [
+pub(super) const QUIT: [QuitStep; 10] = [
     QuitStep::StopRecording,
     QuitStep::RestoreBluetooth,
     QuitStep::RestoreTaskbar(WayBack::Quit),
     QuitStep::RevertGuarded,
     QuitStep::StopRun,
     QuitStep::StopSwitch,
+    QuitStep::CloseSnapEditors,
     QuitStep::CloseEditor,
     QuitStep::CloseSettings,
     QuitStep::Exit,
 ];
 
 /// Quitting for a setup or the uninstaller, in order.
-pub(super) const QUIT_FOR_SETUP: [QuitStep; 10] = [
+pub(super) const QUIT_FOR_SETUP: [QuitStep; 11] = [
     QuitStep::StopRecording,
     QuitStep::LeaveFirstRun,
     QuitStep::RestoreBluetooth,
@@ -67,6 +72,7 @@ pub(super) const QUIT_FOR_SETUP: [QuitStep; 10] = [
     QuitStep::RevertGuarded,
     QuitStep::StopRun,
     QuitStep::StopSwitch,
+    QuitStep::CloseSnapEditors,
     QuitStep::CloseEditor,
     QuitStep::CloseSettings,
     QuitStep::Exit,
@@ -89,6 +95,7 @@ pub(super) trait Quitting {
     fn revert_what_waits(&mut self);
     fn stop_the_run(&mut self);
     fn stop_the_switch(&mut self);
+    fn close_the_snap_editors(&mut self);
     fn close_the_editor(&mut self);
     fn close_the_settings(&mut self);
     fn end_the_loop(&mut self);
@@ -105,6 +112,7 @@ pub(super) fn quit_by(quitting: &mut impl Quitting, steps: &[QuitStep]) {
             QuitStep::RevertGuarded => quitting.revert_what_waits(),
             QuitStep::StopRun => quitting.stop_the_run(),
             QuitStep::StopSwitch => quitting.stop_the_switch(),
+            QuitStep::CloseSnapEditors => quitting.close_the_snap_editors(),
             QuitStep::CloseEditor => quitting.close_the_editor(),
             QuitStep::CloseSettings => quitting.close_the_settings(),
             QuitStep::Exit => quitting.end_the_loop(),
@@ -128,6 +136,7 @@ impl AppState {
     /// ends once a recording's file and a still's save are done, its stops
     /// within their limit.
     pub(super) fn quit_module_for_setup(&mut self) {
+        self.close_snap_editors();
         self.note_setup_ask();
         self.exit_after_recordings();
     }
@@ -173,6 +182,10 @@ impl Quitting for AppState {
 
     fn stop_the_switch(&mut self) {
         self.stop_switch(Phrase::new(QUITTING));
+    }
+
+    fn close_the_snap_editors(&mut self) {
+        self.close_snap_editors();
     }
 
     fn close_the_editor(&mut self) {

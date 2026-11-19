@@ -52,7 +52,7 @@ pub(super) fn parse_token<Value: Copy>(
 }
 
 /// The token a value is written as.
-fn token_of<Value: PartialEq>(tokens: &[(Value, &'static str)], value: &Value) -> &'static str {
+pub(super) fn token_of<Value: PartialEq>(tokens: &[(Value, &'static str)], value: &Value) -> &'static str {
     tokens
         .iter()
         .find(|(candidate, _)| candidate == value)

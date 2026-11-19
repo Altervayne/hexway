@@ -16,7 +16,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_keys::own_pane;
+use super::own_window_keys::own_window;
 use crate::app::windows::click_net::{held_by_fallback, plain_click};
 use crate::app::windows::click_trace::{ClickExit, exit_line};
 use crate::app::windows::clicks::{
@@ -45,7 +45,7 @@ impl AppState {
     /// A press went down on a window button: remember what was in front.
     pub(super) fn sample_window_press(&mut self, bar: WindowHandle, hit: WindowButtonHit) {
         let active = match hit {
-            WindowButtonHit::Slot(key) if own_pane(key).is_some() => self.own_press_now(key),
+            WindowButtonHit::Slot(key) if own_window(key).is_some() => self.own_press_now(key),
             _ => self.press_active_now(),
         };
         self.windows.press = Some(PressSample { bar, hit, active });
@@ -109,7 +109,7 @@ impl AppState {
             }
             return;
         }
-        if own_pane(key).is_some() {
+        if own_window(key).is_some() {
             trace_click(|| exit_line(key, ClickExit::OwnPane));
             if input.button == ClickButton::Primary {
                 self.on_own_button_click(key, active);

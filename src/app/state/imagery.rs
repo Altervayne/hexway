@@ -20,10 +20,11 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::AppState;
-use super::imagery_work::{ImageryJob, work_of};
+use super::icon_trace::{self, Kind, Milestone};
+use super::imagery_work::{ImageryJob, ImageryWork, work_of};
 use window_icon_keys::WindowIconKeys;
 use crate::config::resolve_start_layout;
-use crate::platform::ImagePixels;
+use crate::platform::{IconSource, ImagePixels};
 use crate::render::DpiScale;
 use crate::ui::{IconRequest, page_icon_requests};
 
@@ -111,10 +112,46 @@ impl AppState {
                 key: request.key,
                 work,
             };
+            self.trace_ask(&job);
             if imagery.worker.request(job) {
                 self.icons.in_flight.push(request.key);
             }
         }
+    }
+
+    /// Tell the icon trace, when it runs, that `job` is handed over now and
+    /// whom it is for.
+    fn trace_ask(&self, job: &ImageryJob) {
+        if !icon_trace::is_on() {
+            return;
+        }
+        let kind = match &job.work {
+            ImageryWork::WindowIcon { .. } => Kind::WindowIcon,
+            ImageryWork::Icon { source: IconSource::Jump(_), .. } => Kind::JumpList,
+            ImageryWork::Picture { .. } | ImageryWork::AccountPicture { .. } => Kind::Picture,
+            _ if self.windows.bar_icon_keys.contains(&job.key) => Kind::Bar,
+            _ if self.icons.first_page.contains(&job.key) || self.icons.start_asked.contains(&job.key) => Kind::StartTile,
+            _ => Kind::Other,
+        };
+        icon_trace::stamp(job.key, kind, matches!(job.work, ImageryWork::Icon { source: IconSource::App(_), .. }));
+    }
+
+    /// Mark the icon trace's milestones that the device's images now
+    /// settle, and write what it holds. Nothing runs while it is off.
+    pub(super) fn note_icon_trace(&self) {
+        let milestones = [
+            (Milestone::BarIconsSettled, &self.windows.bar_icon_keys, true),
+            (Milestone::StartFirstPageSettled, &self.icons.first_page, self.icons.prefetched),
+        ];
+        for (milestone, keys, asked) in milestones {
+            let answered = |key: &u64| {
+                self.render_device.holds_image(*key) || self.icons.unavailable.iter().any(|(unavailable, _)| unavailable == key)
+            };
+            if icon_trace::wants(milestone) && asked && !keys.is_empty() && keys.iter().all(answered) {
+                icon_trace::milestone(milestone);
+            }
+        }
+        icon_trace::flush();
     }
 
     /// Ask, once the apps are known, for the first page's icons at Start's

@@ -201,6 +201,7 @@ impl AppState {
         }
         if landed {
             let first_list = !self.icons.prefetched;
+            super::icon_trace::milestone(super::icon_trace::Milestone::AppsListLanded);
             self.windows.lookup = AppLookup::new(&self.apps.apps);
             self.request_program_names(true);
             self.refresh_window_lists();

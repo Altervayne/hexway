@@ -90,6 +90,12 @@ pub(super) struct Session {
     pub(super) titles: Vec<String>,
 }
 
+/// Whether a session ending for `reason` gives the focus back: not when
+/// another window took it, nor when the session handed it on.
+fn gives_focus_back(reason: CloseReason) -> bool {
+    !matches!(reason, CloseReason::FocusLost | CloseReason::HandedOn)
+}
+
 impl Waiting {
     /// The grab is dropped before any overlay showed.
     pub(super) fn give_focus_back(self) {
@@ -217,7 +223,7 @@ impl AppState {
     }
 
     /// End the session for `reason`: the focus goes back first unless
-    /// another window took it, then the overlays and their frames go, and
+    /// another window took it or was handed it, then the overlays go, and
     /// the holds are let go. The last pick is said on the run chip, even when
     /// a change of screens ended the session, since it was copied; a change
     /// of screens with no pick says nothing was copied. A history save
@@ -231,7 +237,7 @@ impl AppState {
         self.screen_tool.refreezing = None;
         self.screen_tool.capture.iter().for_each(CaptureWorker::drop_boxes);
         self.screen_tool.snap_elements.let_go();
-        if reason != CloseReason::FocusLost {
+        if gives_focus_back(reason) {
             session.return_to.into_iter().for_each(return_focus);
         }
         for overlay in &session.overlays {
@@ -270,7 +276,17 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::Waiting;
+    use super::{Waiting, gives_focus_back};
+    use crate::screen_tools::CloseReason;
+
+    #[test]
+    fn a_session_handed_on_gives_no_focus_back_as_one_that_lost_it_and_a_finished_one_does() {
+        assert!(!gives_focus_back(CloseReason::HandedOn), "the editor asked for it while the overlay held it");
+        assert!(!gives_focus_back(CloseReason::FocusLost), "another window took it");
+        for reason in [CloseReason::Finished, CloseReason::Cancelled, CloseReason::ScreensChanged] {
+            assert!(gives_focus_back(reason), "{reason:?}");
+        }
+    }
     use crate::app::state::screen_tool::active_tool::ToolKind;
     use crate::app::state::screen_tool::capture::GrabTicket;
     use crate::app::state::screen_tool::snap_start::{RecordStart, SnapStart};
@@ -293,6 +309,7 @@ mod tests {
             save: true,
             folder: None,
             find_controls: false,
+            after: crate::config::CaptureAfter::Chip,
             record: RecordStart { countdown: 3, tracks: Tracks::default(), pointer: true, folder: None },
         };
         let carried = waiting(Some((SnapKind::Photo, SnapMode::Window, 3)));

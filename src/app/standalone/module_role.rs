@@ -121,8 +121,8 @@ pub(crate) struct ModuleFacts {
     pub(crate) chip_shown: bool,
     pub(crate) chip_leaving: bool,
     /// The colour history window, the settings window, the editor window,
-    /// the modules history window.
-    pub(crate) windows: [bool; 4],
+    /// the modules history window, any Hexsnap editor.
+    pub(crate) windows: [bool; 5],
     pub(crate) snap_pending: bool,
     /// Text mode's recognition, or the clipboard's answer for its text,
     /// awaited: its history entry and its chip are still to come.
@@ -305,8 +305,14 @@ mod tests {
         assert!(!ends(ModuleFacts { chip_leaving: true, ..ModuleFacts::default() }), "the chip fades out first");
         assert!(!ends(ModuleFacts { refreezing: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { grab_waiting: true, ..ModuleFacts::default() }));
-        assert!(!ends(ModuleFacts { windows: [false, false, true, false], ..ModuleFacts::default() }));
-        assert!(!ends(ModuleFacts { windows: [false, false, false, true], ..ModuleFacts::default() }), "the history window keeps it alive");
+        assert!(!ends(ModuleFacts { windows: [false, false, true, false, false], ..ModuleFacts::default() }));
+        assert!(!ends(ModuleFacts { windows: [false, false, false, true, false], ..ModuleFacts::default() }), "the history window keeps it alive");
+        assert!(!ends(ModuleFacts { windows: [false, false, false, false, true], ..ModuleFacts::default() }), "a Hexsnap editor keeps it alive");
+        for open in 0..5 {
+            let mut windows = [false; 5];
+            windows[open] = true;
+            assert!(ModuleOpen::from(ModuleFacts { windows, ..ModuleFacts::default() }).window, "{open}");
+        }
         assert!(!ends(ModuleFacts { snap_text: true, ..ModuleFacts::default() }), "text read is noted and shown first");
         assert!(!ends(ModuleFacts { snap_delay: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { snap_chip: true, ..ModuleFacts::default() }));

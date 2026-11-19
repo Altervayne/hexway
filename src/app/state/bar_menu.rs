@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_keys::own_pane;
+use super::own_window_keys::own_window;
 use super::settings_lifecycle::SettingsOpening;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::platform::{LaunchRequest, WindowHandle};
@@ -23,7 +23,7 @@ const BAR_MENU_HIT: WindowButtonHit = WindowButtonHit::Slot(BAR_MENU_KEY);
 /// The key of the own window's button `hit` names, when it names one.
 fn own_key(hit: WindowButtonHit) -> Option<u64> {
     match hit {
-        WindowButtonHit::Slot(key) => own_pane(key).map(|_| key),
+        WindowButtonHit::Slot(key) => own_window(key).map(|_| key),
         _ => None,
     }
 }

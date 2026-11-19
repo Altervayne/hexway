@@ -20,6 +20,7 @@ mod overlays;
 mod popups;
 mod run_chip;
 mod settings;
+mod snap_editor;
 mod start;
 mod status;
 mod widget;
@@ -120,6 +121,7 @@ pub use hexsnap::{
 };
 #[cfg(test)]
 pub use hexsnap::card_fits;
+pub use snap_editor::{EDITOR_CAPTION_HEIGHT, EditorCaption, draw_snap_editor, editor_close_cell};
 pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control, span_shortcut};
 pub use instruments::bar_state::{BarControl, BarPhase, BarState};
 pub use instruments::loupe::LoupeShown;

@@ -104,6 +104,7 @@ impl AppState {
                 panes.instance.is_some(),
                 panes.record.is_some(),
                 panes.modules_window.is_some(),
+                !self.snap_editors.open.is_empty(),
             ],
             snap_pending: tool.snap_pending.is_some(),
             snap_text: tool.snap_text.awaits(),

@@ -4142,13 +4142,13 @@ schema = L'ancienne version pourrait lire vos réglages sans pouvoir les enregis
 anyway = Installer la {version} quand même
 
 [installer.tools]
-title = Outils d'écran
+title = Modules
 lead = Ajoutez-les maintenant ou plus tard ; chacun fonctionne dans Hexway, ou seul.
 hexpick = Une pipette à couleurs : copiez n'importe quelle couleur de l'écran.
 hexsnap = Captures d'écran, enregistrements d'écran et texte pris à l'écran.
 hexspan = Une règle d'écran : mesurez distances et zones à l'écran.
 removes = Retire {module} ; ses réglages et fichiers enregistrés restent.
-change = Modifier les outils d'écran
+change = Modifier les modules
 later = Relancez le programme d'installation plus tard pour les ajouter ou les retirer.
 
 [installer.confirm]
@@ -4488,6 +4488,7 @@ choose_folder = Choisir un dossier...
 folder_refused = Les captures ne sont pas enregistrées dans les dossiers de Hexway.
 not_taken = La capture n'a pas pu être copiée ni enregistrée.
 untitled = Fenêtre sans titre
+editor_title = Éditeur Hexsnap
 text_copied[one] = {count} ligne de texte copiée
 text_copied[other] = {count} lignes de texte copiées
 no_text = Aucun texte trouvé.
@@ -4713,7 +4714,7 @@ units = Unités
 no_match = Aucun résultat
 
 [settings.page]
-screen_tools = Outils d'écran
+screen_tools = Modules
 
 [settings.group]
 hexpick = Hexpick

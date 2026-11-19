@@ -2,7 +2,7 @@
 //! local-time API, so the platform boundary provides this and `app` hands it on.
 
 // -- Windows Imports --
-use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::System::SystemInformation::{GetLocalTime, GetTickCount64};
 
 /// The local wall-clock time and date.
 pub struct LocalTime {
@@ -15,6 +15,12 @@ pub struct LocalTime {
     /// 0 for Sunday.
     pub day_of_week: u8,
     pub year: u16,
+}
+
+/// Milliseconds since Windows booted. Infallible.
+pub fn milliseconds_since_boot() -> u64 {
+    // SAFETY: reads the system's tick counter.
+    unsafe { GetTickCount64() }
 }
 
 /// The current local time. Infallible: `GetLocalTime` always returns a value.

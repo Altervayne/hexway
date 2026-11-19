@@ -57,14 +57,14 @@ fn with_a_module_install_becomes_next_and_an_update_offers_change_screen_tools()
     assert!(fresh.buttons[1].primary);
     let update = spec(&model(InstallerFlow::Update, facts(true)), Choices::default());
     assert_eq!(button_ids(&update), [ButtonId::ChangeTools, ButtonId::Cancel, ButtonId::Begin]);
-    assert_eq!(update.buttons[0].label, "Change screen tools");
+    assert_eq!(update.buttons[0].label, "Change modules");
 }
 
 #[test]
 fn the_page_offers_hexpick_unticked_when_fresh_and_says_what_unticking_an_installed_one_removes() {
     let fresh = model(InstallerFlow::Install, facts(false));
     let page = spec(&fresh, Choices { tools: true, modules: installed_modules(&fresh.facts), ..Choices::default() });
-    assert_eq!(page.heading, "Screen tools");
+    assert_eq!(page.heading, "Modules");
     assert_eq!(page.leads, [("Add them now or later; each runs inside Hexway, or on its own.".to_owned(), true)]);
     let Some(Part::Row { label, help, check, on, size, state, .. }) = page.card.first() else {
         panic!("a row: {:?}", page.card);

@@ -194,7 +194,7 @@ fn logical_size(size: PhysicalSize, dpi: u32) -> LogicalSize {
 
 /// The client size the window reports, or the one asked for while it
 /// reports none.
-fn fallback_size(reported: PhysicalSize, asked: ScreenRectangle) -> PhysicalSize {
+pub(super) fn fallback_size(reported: PhysicalSize, asked: ScreenRectangle) -> PhysicalSize {
     if reported.width > 0 && reported.height > 0 {
         return reported;
     }

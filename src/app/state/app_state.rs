@@ -7,7 +7,7 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 // -- Crate Imports --
-use super::{account, calendar, hotkey_sync, language, screen_tool, screens, start_input, status, surface_exit};
+use super::{account, calendar, hotkey_sync, language, screen_tool, screens, snap_editor, start_input, status, surface_exit};
 use super::{apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
 use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
 use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
@@ -67,6 +67,8 @@ pub struct AppState {
     pub(super) start: StartInstance,
     /// The screen tools' session, its overlays and the capture worker.
     pub(super) screen_tool: screen_tool::ScreenTool,
+    /// The Hexsnap editor's windows, one per capture handed to it.
+    pub(super) snap_editors: snap_editor::SnapEditors,
     /// The click-through window a dragged tile rides in, above Start.
     pub(super) drag_window: DragWindow,
     /// Quick commands and routines: the runner and its chip, trust, history.

@@ -5235,9 +5235,9 @@ schema = The older version may only read your settings, not save them.
 anyway = Install {version} anyway
 
 [installer.tools]
-# The screen tools page, shown only when Setup carries a module: one row
+# The Modules page, shown only when Setup carries a module: one row
 # per module, ticked to install it.
-title = Screen tools
+title = Modules
 lead = Add them now or later; each runs inside Hexway, or on its own.
 # Each row's help. Hexpick, Hexsnap and Hexspan are names, never translated.
 hexpick = A colour picker: copy any colour on the screen.
@@ -5245,8 +5245,8 @@ hexsnap = Screenshots, screen recordings and text from the screen.
 hexspan = A screen ruler: measure distances and boxes on the screen.
 # Under an installed module's row once it is unticked. {module}: its name.
 removes = Removes {module}; its settings and saved files stay.
-# The update and repair pages' button that opens the screen tools page.
-change = Change screen tools
+# The update and repair pages' button that opens the Modules page.
+change = Change modules
 # Under the rows, quiet.
 later = Run Setup again later to add or remove them.
 
@@ -5728,6 +5728,8 @@ folder_refused = Captures are not saved in Hexway's own folders.
 not_taken = The capture could not be copied or saved.
 # The plate's name for a window with no title and no program name.
 untitled = Untitled window
+# The Hexsnap editor's window name, in Alt+Tab and on the taskbar.
+editor_title = Hexsnap editor
 # The chip once Text mode copied what it read. {count}: how many lines.
 text_copied[one] = Copied {count} line of text
 text_copied[other] = Copied {count} lines of text
@@ -6062,7 +6064,7 @@ units = Units
 no_match = No match
 
 [settings.page]
-screen_tools = Screen tools
+screen_tools = Modules
 
 [settings.group]
 hexpick = Hexpick
@@ -6142,7 +6144,7 @@ hexsnap_record = Recording
 hexsnap_record = Anything on screen in the area is recorded, including what you type.
 
 [settings.row]
-# Hexsnap's rows on the Screen tools page.
+# Hexsnap's rows on the Modules page.
 snap_shortcut.label = Shortcut
 snap_shortcut.help = Opens Hexsnap. Stops a recording.
 snap_shortcut.keywords = hexsnap shortcut hotkey key capture screenshot snip record
@@ -6407,7 +6409,7 @@ history = History
 manage_history = Manage in history
 
 [settings.row]
-# The History group on the Screen tools page.
+# The History group on the Modules page.
 keep_text.label = Keep text read from the screen
 keep_text.help = Off keeps counts only. On keeps the text on this PC until you clear history.
 keep_text.keywords = text read screen keep store full history ocr recognize words characters lines hexsnap

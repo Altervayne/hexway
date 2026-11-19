@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_keys::own_pane;
+use super::own_window_keys::own_window;
 use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
 use crate::app::windows::request_follow::ArrangeAct;
@@ -112,7 +112,7 @@ impl AppState {
         let Some((bar, slots)) = self.main_bar_slots() else {
             return;
         };
-        let Some(slot) = slots.iter().filter(|slot| own_pane(slot.key).is_none()).nth(usize::from(number) - 1) else {
+        let Some(slot) = slots.iter().filter(|slot| own_window(slot.key).is_none()).nth(usize::from(number) - 1) else {
             return;
         };
         let press = self.press_active_now();

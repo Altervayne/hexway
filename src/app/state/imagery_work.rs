@@ -50,7 +50,7 @@ impl AppState {
                     eprintln!("hexway: an icon could not be reported: {error}");
                 }
             },
-            serve,
+            super::icon_trace::traced(serve),
         )
         .map_err(crate::app::Error::from)?;
         self.workers.imagery = Some(ImageryWorker { worker, outcomes });

@@ -32,6 +32,9 @@ pub enum CloseReason {
     /// A screen was plugged, unplugged, rescaled or rotated: the frames no
     /// longer match the desktop.
     ScreensChanged,
+    /// The capture went on to a window of its own, which asked for the
+    /// foreground while the overlay held it: nothing is given back.
+    HandedOn,
 }
 
 /// Where a session stands.
@@ -73,6 +76,9 @@ pub enum SessionInput {
     ScreensChanged,
     /// The tool finished its work and the session ends.
     Finished,
+    /// The tool's work goes on in a window of its own: the session closes
+    /// first, so the foreground leaving for that window ends nothing more.
+    HandedOn,
 }
 
 /// What the host does next.
@@ -142,6 +148,7 @@ impl SessionState {
             SessionInput::FocusLost => self.close(CloseReason::FocusLost),
             SessionInput::ScreensChanged => self.close(CloseReason::ScreensChanged),
             SessionInput::Finished => self.close(CloseReason::Finished),
+            SessionInput::HandedOn => self.close(CloseReason::HandedOn),
         }
     }
 
@@ -329,6 +336,7 @@ mod tests {
             (SessionInput::FocusLost, CloseReason::FocusLost),
             (SessionInput::ScreensChanged, CloseReason::ScreensChanged),
             (SessionInput::Finished, CloseReason::Finished),
+            (SessionInput::HandedOn, CloseReason::HandedOn),
         ];
         for (input, reason) in cases {
             let mut session = dragging();
@@ -336,6 +344,7 @@ mod tests {
             assert_eq!(session.phase(), Phase::Closed(reason));
             assert_eq!(session.handle(moved(1, 1, false)), Intent::Nothing);
             assert_eq!(session.handle(SessionInput::Escape), Intent::Nothing);
+            assert_eq!(session.handle(SessionInput::FocusLost), Intent::Nothing, "{reason:?}: a closed session ends once");
         }
     }
 }

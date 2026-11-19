@@ -34,7 +34,7 @@ impl WindowEventHandler for AppState {
             self.redraw_run_chip();
             return;
         }
-        if self.redraw_notice(window) || self.redraw_screen_tool(window) {
+        if self.redraw_notice(window) || self.redraw_screen_tool(window) || self.redraw_snap_editor(window) {
             return;
         }
         if window == self.flyout.handle || window == self.flyout.submenu.handle() {
@@ -120,6 +120,8 @@ impl WindowEventHandler for AppState {
             self.on_settings_mouse_input(window, event);
         } else if self.screen_tool.hears(window) {
             self.on_screen_tool_mouse(window, event);
+        } else if self.snap_editors.holds(window) {
+            self.on_snap_editor_mouse(window, event);
         } else {
             self.on_notice_mouse(window, event);
         }
@@ -131,8 +133,8 @@ impl WindowEventHandler for AppState {
 
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
         // Only Start (never while it leaves), the window list surface, the status
-        // window, the settings window and an overlay take focus; a stray key is
-        // ignored.
+        // window, the settings window, an overlay and a Hexsnap editor take
+        // focus; a stray key is ignored.
         if window == self.start.handle && start_takes_input(self.start.visible, self.start.closing) {
             self.on_start_key(event);
         } else if window == self.flyout.handle && self.flyout.visible {
@@ -143,6 +145,8 @@ impl WindowEventHandler for AppState {
             self.on_settings_key(window, event);
         } else if self.screen_tool.owns(window) {
             self.on_overlay_key(event);
+        } else if self.snap_editors.holds(window) {
+            self.on_snap_editor_key(window, event);
         }
     }
 
@@ -196,6 +200,7 @@ impl WindowEventHandler for AppState {
             CloseAction::CloseStatus => self.close_status_flyout(true),
             CloseAction::CloseSettings => self.close_settings(),
             CloseAction::CloseRecord => self.close_editor_window(window),
+            CloseAction::CloseSnapEditor => self.close_snap_editor(window),
             CloseAction::Ignore => {}
             CloseAction::Exit => self.exit_from_outside(),
         }
@@ -205,6 +210,9 @@ impl WindowEventHandler for AppState {
         if let Some(pane) = self.settings_app.pane_of(window) {
             self.on_settings_resize(pane, physical_size, dpi);
             return;
+        }
+        if self.snap_editors.holds(window) {
+            return self.on_snap_editor_resize(window, physical_size, dpi);
         }
         // Start and its shadow are placed and sized at each open; a resize that
         // reaches them outside one only follows the window, at Start's own

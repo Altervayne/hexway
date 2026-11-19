@@ -10,6 +10,7 @@
 //! never writes Hexway's or Hexpick's.
 
 // Submodules.
+mod capture_after;
 mod keys;
 mod paths;
 mod save_folder;
@@ -17,6 +18,7 @@ mod state;
 mod tokens;
 
 // -- Crate Imports --
+pub use capture_after::CaptureAfter;
 pub use keys::{
     HexsnapKey, HexsnapSettings, countdown_operation, folder_operation, record_folder_operation,
 };

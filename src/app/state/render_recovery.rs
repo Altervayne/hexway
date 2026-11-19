@@ -77,6 +77,7 @@ impl AppState {
                     .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
             })
             || self.settings_app.converter_tip.rebind(&render_device).is_err()
+            || self.snap_editors.rebind(&render_device).is_err()
         {
             return;
         }
@@ -112,6 +113,7 @@ impl AppState {
         for pane in Pane::ALL {
             self.draw_pane(pane);
         }
+        self.draw_snap_editors();
         if self.flyout.visible {
             self.place_and_draw_flyout();
         }

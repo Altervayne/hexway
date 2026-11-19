@@ -173,7 +173,7 @@ pub use jump_lists::{
     CustomStamp, JumpRun, RecentKind, custom_stamp, read_custom, read_recent, remove_recent, run_jump_item,
 };
 pub use languages::preferred_ui_languages;
-pub use local_time::{LocalTime, current_local_time};
+pub use local_time::{LocalTime, current_local_time, milliseconds_since_boot};
 pub use launch::{HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched};
 #[cfg(test)]
 pub use media::ArtReading;

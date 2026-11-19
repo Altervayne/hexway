@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 // -- Crate Imports --
 use crate::config::{
-    CaptureKind, CaptureMode, HexsnapSettings, HotkeyChord, HotkeySetting, SnapState, StateChange, configured_folder,
+    CaptureAfter, CaptureKind, CaptureMode, HexsnapSettings, HotkeyChord, HotkeySetting, SnapState, StateChange, configured_folder,
     configured_record_folder, hexsnap_state_path, load_snap_state,
 };
 use crate::screen_tools::{SnapKind, SnapMode, Tracks};
@@ -44,6 +44,8 @@ pub(super) struct SnapStart {
     /// Whether smart selection asks UI Automation for the controls inside
     /// apps.
     pub(super) find_controls: bool,
+    /// What a Photo capture opens once copied and saved.
+    pub(super) after: CaptureAfter,
     pub(super) record: RecordStart,
 }
 
@@ -72,6 +74,7 @@ impl SnapStart {
             save: settings.capture.save,
             folder,
             find_controls: settings.capture.find_controls,
+            after: settings.capture.after,
             record: RecordStart { countdown: record.countdown, tracks, pointer: record.pointer, folder: record_folder },
         }
     }

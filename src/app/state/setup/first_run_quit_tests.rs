@@ -35,6 +35,7 @@ impl Quitting for FirstRun {
     fn revert_what_waits(&mut self) {}
     fn stop_the_run(&mut self) {}
     fn stop_the_switch(&mut self) {}
+    fn close_the_snap_editors(&mut self) {}
     fn close_the_editor(&mut self) {}
     fn close_the_settings(&mut self) {
         // What closing Settings does with Get started, as `finish_get_started`.

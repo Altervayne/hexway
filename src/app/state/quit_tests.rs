@@ -36,6 +36,9 @@ impl Quitting for Steps {
     fn stop_the_switch(&mut self) {
         self.0.push("switch");
     }
+    fn close_the_snap_editors(&mut self) {
+        self.0.push("snap editors");
+    }
     fn close_the_editor(&mut self) {
         self.0.push("editor");
     }
@@ -51,7 +54,10 @@ impl Quitting for Steps {
 fn every_way_out_stops_a_recording_first_then_turns_bluetooth_back_on_gives_the_taskbar_back_and_exits_last() {
     let mut quit = Steps::default();
     quit_by(&mut quit, &QUIT);
-    assert_eq!(quit.0, ["recording", "bluetooth", "taskbar on quit", "revert", "run", "switch", "editor", "settings", "exit"]);
+    assert_eq!(
+        quit.0,
+        ["recording", "bluetooth", "taskbar on quit", "revert", "run", "switch", "snap editors", "editor", "settings", "exit"]
+    );
     let mut closed = Steps::default();
     quit_by(&mut closed, &CLOSED_FROM_OUTSIDE);
     assert_eq!(closed.0, ["recording", "bluetooth", "taskbar on close", "exit"]);
@@ -63,7 +69,10 @@ fn quitting_for_a_setup_is_quit_hexway_with_the_first_run_left_before_settings_c
     quit_by(&mut setup, &QUIT_FOR_SETUP);
     assert_eq!(
         setup.0,
-        ["recording", "first run stays", "bluetooth", "taskbar on quit", "revert", "run", "switch", "editor", "settings", "exit"]
+        [
+            "recording", "first run stays", "bluetooth", "taskbar on quit", "revert", "run", "switch", "snap editors", "editor",
+            "settings", "exit",
+        ]
     );
     assert_eq!(setup.0[0], "recording", "the file finishes within the time a setup waits");
     let mut quit = Steps::default();

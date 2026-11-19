@@ -59,6 +59,7 @@ mod hive_flyout_words;
 mod hive_words;
 mod hive_view;
 mod hotkey_sync;
+mod icon_trace;
 mod imagery;
 mod imagery_work;
 mod language;
@@ -118,6 +119,7 @@ mod settings_windows;
 mod setup;
 mod shell_restart;
 mod shortcut_registry;
+mod snap_editor;
 mod start_actions;
 #[cfg(test)]
 mod start_actions_tests;
@@ -167,6 +169,7 @@ pub use app_state::AppState;
 // Re-exported for `main` to load the settings into.
 pub(super) use {apps_list::AppsWorker, arranger::Arranger, imagery_work::ImageryWorker, launch_serve::Launcher};
 pub use live_settings::StartupSettings;
+pub(in crate::app) use icon_trace::{Milestone, milestone};
 #[cfg(test)]
 pub(in crate::app) use status::BLUETOOTH_QUIT_WAIT;
 pub(super) use {calendar::AgendaWorker, setup::{SetupIoWorker, SignInWorker}, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}, window_facts::WindowFactsWorker, flyout::JumpLists};

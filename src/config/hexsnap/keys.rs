@@ -6,6 +6,7 @@
 //! Values are the file's English tokens in every language.
 
 // -- Crate Imports --
+use super::capture_after::{CaptureAfter, read_after};
 use super::tokens::{SNIP_OPENS, SnipOpens, parse_token};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniDocument, IniSection};
@@ -36,6 +37,7 @@ pub enum HexsnapKey {
     Save,
     PrintScreen,
     FindControls,
+    After,
     SaveFolder,
     Countdown,
     Microphone,
@@ -47,12 +49,13 @@ pub enum HexsnapKey {
 
 /// One row: the key, its section, its name, and its default as written. The
 /// folders' default is no text at all: the Screenshots and Videos folders.
-const KEYS: [(HexsnapKey, &str, &str, &str); 12] = [
+const KEYS: [(HexsnapKey, &str, &str, &str); 13] = [
     (HexsnapKey::Hotkey, SECTION_CAPTURE, "hotkey", "none"),
     (HexsnapKey::SnipOpens, SECTION_CAPTURE, "snip_opens", "hexsnap"),
     (HexsnapKey::Save, SECTION_CAPTURE, "save", "true"),
     (HexsnapKey::PrintScreen, SECTION_CAPTURE, "print_screen", "false"),
     (HexsnapKey::FindControls, SECTION_CAPTURE, "find_controls", "false"),
+    (HexsnapKey::After, SECTION_CAPTURE, "after", "chip"),
     (HexsnapKey::SaveFolder, SECTION_SAVE, "folder", ""),
     (HexsnapKey::Countdown, SECTION_RECORD, "countdown", "3"),
     (HexsnapKey::Microphone, SECTION_RECORD, "microphone", "false"),
@@ -159,6 +162,8 @@ pub struct CaptureSettings {
     pub print_screen: bool,
     /// Whether smart selection also asks UI Automation for controls.
     pub find_controls: bool,
+    /// What a Photo capture taken by hand opens once copied and saved.
+    pub after: CaptureAfter,
 }
 
 /// What a recording does.
@@ -202,6 +207,7 @@ impl Default for HexsnapSettings {
                 save: true,
                 print_screen: false,
                 find_controls: false,
+                after: CaptureAfter::default(),
             },
             save_folder: None,
             record: RecordSettings::default(),
@@ -256,6 +262,7 @@ fn read_capture(section: &IniSection, capture: &mut CaptureSettings, diagnostics
     if let Some((find_controls, _)) = read_value(section, "find_controls", parse_bool, false, diagnostics) {
         capture.find_controls = find_controls;
     }
+    capture.after = read_after(section, diagnostics);
 }
 
 fn read_record(section: &IniSection, record: &mut RecordSettings, diagnostics: &mut Vec<Diagnostic>) {
@@ -306,7 +313,7 @@ mod tests {
     fn every_key_absent_or_blank_reads_its_default_unreported() {
         let defaults = HexsnapSettings::default();
         assert_eq!(read(""), (defaults.clone(), Vec::new()));
-        let blank = "[capture]\nhotkey =\nsnip_opens =\nsave =\nprint_screen =\nfind_controls =\n[save]\nfolder =\n\
+        let blank = "[capture]\nhotkey =\nsnip_opens =\nsave =\nprint_screen =\nfind_controls =\nafter =\n[save]\nfolder =\n\
                      [record]\ncountdown =\nmicrophone =\nsystem_sound =\npointer =\nfolder =\n[history]\nkeep_text =\n";
         assert_eq!(read(blank), (defaults.clone(), Vec::new()));
         assert_eq!(defaults.capture.hotkey.canonical_text(), HexsnapKey::Hotkey.default_text());
@@ -317,6 +324,7 @@ mod tests {
         let record = &defaults.record;
         assert_eq!(defaults.capture.print_screen.to_string(), HexsnapKey::PrintScreen.default_text());
         assert_eq!(defaults.capture.find_controls.to_string(), HexsnapKey::FindControls.default_text());
+        assert_eq!(defaults.capture.after.token(), HexsnapKey::After.default_text());
         assert_eq!(record.countdown.to_string(), HexsnapKey::Countdown.default_text());
         assert_eq!(record.microphone.to_string(), HexsnapKey::Microphone.default_text());
         assert_eq!(record.system_sound.to_string(), HexsnapKey::SystemSound.default_text());

@@ -9,7 +9,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_keys::own_pane;
+use super::own_window_keys::own_window;
 use super::settings_window::Pane;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::menu_capture::MenuCapture;
@@ -114,7 +114,7 @@ impl AppState {
             self.open_hive_menu(bar, key, active);
             return;
         }
-        if own_pane(key).is_some() {
+        if own_window(key).is_some() {
             self.open_own_button_menu(bar, key);
             return;
         }

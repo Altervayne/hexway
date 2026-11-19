@@ -188,6 +188,7 @@ impl AppState {
             }
             self.draw_pane(pane);
         }
+        self.follow_snap_editors_front();
         self.refresh_window_lists();
         self.sync_print_screen_key();
     }

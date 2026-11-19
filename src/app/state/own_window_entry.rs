@@ -1,5 +1,5 @@
-//! The settings window, the editor window and the colour history window in
-//! Hexway's own window list.
+//! The settings window, the editor window, the colour history window and
+//! every Hexsnap editor in Hexway's own window list.
 //! The tracker leaves Hexway's windows out by design, so each joins the list
 //! as a button of its own while it is open, on the bar of the screen it is
 //! on (the main bar's when that screen has none), wearing the logo, first on
@@ -13,74 +13,86 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_keys::{own_click, own_pane, own_press, pane_slot_key};
+use super::own_window_keys::{OwnWindow, own_click, own_press, own_window, pane_slot_key, snap_editor_slot_key};
 use super::settings_window::Pane;
 use crate::app::windows::clicks::{ClickAct, PressActive};
 use crate::platform::{SystemCommand, WindowHandle, double_click_time};
-use crate::ui::copy::{CLOSE_WINDOW, HEXWAY_SETTINGS, MODULES_HISTORY_TITLE};
+use crate::ui::copy::{CLOSE_WINDOW, HEXWAY_SETTINGS, MODULES_HISTORY_TITLE, SNAP_EDITOR_TITLE};
 use crate::ui::settings_copy::HISTORY_TITLE;
 use crate::ui::{CONVERTER_TITLE, FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot};
 
 impl AppState {
-    /// The buttons of the settings window and the editor window, each with
-    /// the screen of the bar it goes on, while they are open.
+    /// The buttons of the settings window, the editor window and every
+    /// Hexsnap editor, each with the screen of the bar it goes on, while
+    /// they are open. An editor refused the foreground asks for attention.
     pub(super) fn own_slots(&self, main: &str) -> Vec<(String, WindowSlot)> {
-        Pane::ALL
-            .into_iter()
-            .filter_map(|pane| {
-                let key = pane_slot_key(pane);
-                let instance = self.settings_app.pane(pane)?;
-                let screen = instance
-                    .handle
-                    .monitor_device_name()
-                    .filter(|screen| self.bars.iter().any(|bar| bar.monitor_device_name.eq_ignore_ascii_case(screen)))
-                    .unwrap_or_else(|| main.to_owned());
-                let label = match pane {
-                    Pane::Settings => self.catalog().text(HEXWAY_SETTINGS).to_owned(),
-                    Pane::Record => instance.view.window_title(),
-                    Pane::ColourHistory => self.catalog().text(HISTORY_TITLE).to_owned(),
-                    Pane::Converter => self.catalog().text(CONVERTER_TITLE).to_owned(),
-                    Pane::ModulesHistory => self.catalog().text(MODULES_HISTORY_TITLE).to_owned(),
-                };
-                let slot = WindowSlot {
-                    key,
-                    icon: None,
-                    initial: 'H',
-                    label,
-                    windows: 1,
-                    active: instance.handle.is_foreground(),
-                    attention: false,
-                    watched: false,
-                    hung: false,
-                    starting: false,
-                    children: Vec::new(),
-                    hive: None,
-                    hive_tab: None,
-                    own: true,
-                    face: None,
-                    badge: Default::default(),
-                };
-                Some((screen, slot))
-            })
-            .collect()
+        let panes = Pane::ALL.into_iter().filter_map(|pane| {
+            let instance = self.settings_app.pane(pane)?;
+            let label = match pane {
+                Pane::Settings => self.catalog().text(HEXWAY_SETTINGS).to_owned(),
+                Pane::Record => instance.view.window_title(),
+                Pane::ColourHistory => self.catalog().text(HISTORY_TITLE).to_owned(),
+                Pane::Converter => self.catalog().text(CONVERTER_TITLE).to_owned(),
+                Pane::ModulesHistory => self.catalog().text(MODULES_HISTORY_TITLE).to_owned(),
+            };
+            Some(self.own_slot(main, pane_slot_key(pane), instance.handle, label, false))
+        });
+        let editor_label = self.catalog().text(SNAP_EDITOR_TITLE);
+        let editors = self.snap_editors.buttons().map(|(serial, handle, attention)| {
+            self.own_slot(main, snap_editor_slot_key(serial), handle, editor_label.to_owned(), attention)
+        });
+        panes.chain(editors).collect()
+    }
+
+    /// The button of the own window `handle` with `key`, and the screen of
+    /// the bar it goes on.
+    fn own_slot(&self, main: &str, key: u64, handle: WindowHandle, label: String, attention: bool) -> (String, WindowSlot) {
+        let screen = handle
+            .monitor_device_name()
+            .filter(|screen| self.bars.iter().any(|bar| bar.monitor_device_name.eq_ignore_ascii_case(screen)))
+            .unwrap_or_else(|| main.to_owned());
+        let slot = WindowSlot {
+            key,
+            icon: None,
+            initial: 'H',
+            label,
+            windows: 1,
+            active: handle.is_foreground(),
+            attention,
+            watched: false,
+            hung: false,
+            starting: false,
+            children: Vec::new(),
+            hive: None,
+            hive_tab: None,
+            own: true,
+            face: None,
+            badge: Default::default(),
+        };
+        (screen, slot)
+    }
+
+    /// The window of the own button with `key`, while it is open.
+    fn own_handle(&self, key: u64) -> Option<WindowHandle> {
+        match own_window(key)? {
+            OwnWindow::Pane(pane) => self.settings_app.pane(pane).map(|instance| instance.handle),
+            OwnWindow::SnapEditor(serial) => self.snap_editors.handle_of(serial),
+        }
     }
 
     /// Whether the own window with button `key` is in front now, as a press
     /// samples it.
     pub(super) fn own_press_now(&self, key: u64) -> PressActive {
-        let in_front = own_pane(key)
-            .and_then(|pane| self.settings_app.pane(pane))
-            .is_some_and(|instance| instance.handle.is_foreground());
+        let in_front = self.own_handle(key).is_some_and(WindowHandle::is_foreground);
         own_press(key, in_front)
     }
 
     /// A plain click on an own window's button with `key`, `press` being
     /// what its press saw.
     pub(super) fn on_own_button_click(&mut self, key: u64, press: PressActive) {
-        let Some(instance) = own_pane(key).and_then(|pane| self.settings_app.pane(pane)) else {
+        let Some(handle) = self.own_handle(key) else {
             return;
         };
-        let handle = instance.handle;
         let now = Instant::now();
         let guard = &mut self.windows.guard;
         let just_acted = guard.holds(key, now, double_click_time());
@@ -119,8 +131,8 @@ impl AppState {
     /// "Close window" on an own window's button with `key`.
     pub(super) fn close_own_from_its_button(&mut self, key: u64) {
         self.close_flyout(false);
-        if let Some(instance) = own_pane(key).and_then(|pane| self.settings_app.pane(pane)) {
-            instance.handle.post_system_command(SystemCommand::Close);
+        if let Some(handle) = self.own_handle(key) {
+            handle.post_system_command(SystemCommand::Close);
         }
     }
 }

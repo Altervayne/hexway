@@ -1,9 +1,10 @@
 //! What a close request does, decided by the surface it names and where it
 //! came from. The person's own close command (Alt+F4) on any of Hexway's
 //! surfaces does what Esc does there; on one that answers no keys, the host
-//! included, it does nothing. The settings window and the editor window are
-//! ordinary windows: a close from anywhere, its own caption, a taskbar or
-//! another tool, closes the one it names and nothing else. Only an external
+//! included, it does nothing. The settings window, the editor window and a
+//! Hexsnap editor are ordinary windows: a close from anywhere, its own
+//! caption, a taskbar or another tool, closes the one it names and nothing
+//! else. Only an external
 //! close of any other window ends the app, so a surface added later can
 //! never quit Hexway by default. Closing the window list surface or the
 //! status window gives the focus back before it leaves or hides.
@@ -32,6 +33,8 @@ pub(super) enum Surface {
     Settings,
     /// The editor window, or the colour history window.
     Record,
+    /// A Hexsnap editor's window.
+    SnapEditor,
     /// A bar, the run chip, or a click-through window: none takes keys.
     Other,
 }
@@ -49,18 +52,22 @@ pub(super) enum CloseAction {
     CloseSettings,
     /// Close the editor window, and only it.
     CloseRecord,
+    /// Close that Hexsnap editor, and only it.
+    CloseSnapEditor,
     /// Nothing to dismiss.
     Ignore,
     /// End the app.
     Exit,
 }
 
-/// Route a close request. The settings window and the editor window close
-/// whatever asks; an external `WM_CLOSE` on any other window ends the app.
+/// Route a close request. The settings window, the editor window and a
+/// Hexsnap editor close whatever asks; an external `WM_CLOSE` on any other
+/// window ends the app.
 pub(super) fn route_close_request(surface: Surface, source: CloseSource) -> CloseAction {
     match (surface, source) {
         (Surface::Settings, _) => CloseAction::CloseSettings,
         (Surface::Record, _) => CloseAction::CloseRecord,
+        (Surface::SnapEditor, _) => CloseAction::CloseSnapEditor,
         (_, CloseSource::External) => CloseAction::Exit,
         (Surface::Start, CloseSource::User) => CloseAction::HideStart,
         (Surface::Flyout, CloseSource::User) => CloseAction::CloseFlyout,
@@ -96,6 +103,9 @@ impl AppState {
     pub(super) fn surface_of(&self, window: WindowHandle) -> Surface {
         if window == self.status_flyout.handle {
             return Surface::Status;
+        }
+        if self.snap_editors.holds(window) {
+            return Surface::SnapEditor;
         }
         let editors = Pane::ALL.into_iter().filter(|pane| *pane != Pane::Settings);
         if editors.filter_map(|pane| self.settings_app.pane(pane)).any(|instance| instance.handle == window) {
@@ -186,6 +196,14 @@ mod tests {
     fn alt_f4_or_any_close_on_the_editor_window_closes_only_it() {
         for source in [CloseSource::User, CloseSource::External] {
             assert_eq!(route_close_request(Surface::Record, source), CloseAction::CloseRecord);
+        }
+    }
+
+    #[test]
+    fn alt_f4_esc_its_close_cell_or_any_close_on_a_hexsnap_editor_closes_only_it() {
+        for source in [CloseSource::User, CloseSource::External] {
+            let action = route_close_request(Surface::SnapEditor, source);
+            assert_eq!(action, CloseAction::CloseSnapEditor, "{source:?}: never Exit, never another window");
         }
     }
 

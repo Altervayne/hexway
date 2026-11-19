@@ -111,6 +111,7 @@ impl AppState {
             render_device,
             start,
             screen_tool: super::screen_tool::ScreenTool::new(),
+            snap_editors: Default::default(),
             drag_window,
             runs,
             windows: WindowTracking::default(),
@@ -140,6 +141,7 @@ impl AppState {
     /// start the clock on the host. Call before the message loop; the hotkeys
     /// register in `after_started`, once this Hexway is the one that stays.
     pub fn start(&mut self) -> Result<(), Error> {
+        super::icon_trace::begin();
         self.load_hexpick_session();
         self.read_motion_settings();
         self.listen_to_power();
@@ -154,6 +156,7 @@ impl AppState {
             self.draw_bar_now(index);
         }
         trace_start("first frames", String::new);
+        super::icon_trace::milestone(super::icon_trace::Milestone::FirstFrame);
         // Start's rows follow the main screen's work area as the bars leave it.
         self.refresh_start_rows();
         self.host

@@ -161,6 +161,7 @@ impl AppState {
         }
         for job in again {
             let key = job.key;
+            self.trace_ask(&job);
             if self
                 .workers
                 .imagery
@@ -197,6 +198,7 @@ impl AppState {
         if let (true, Some(instance)) = (settled, self.settings_app.instance.as_ref()) {
             instance.handle.invalidate_all();
         }
+        self.note_icon_trace();
     }
 }
 

@@ -73,7 +73,7 @@ pub use hexpick::{
     operations_by_file, save_hexpick_snapshot, save_history, side_settings_paths,
 };
 pub use hexsnap::{
-    CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
+    CaptureAfter, CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
     configured_record_folder, countdown_operation, folder_operation, hexsnap_state_path, load_state as load_snap_state,
     picked_folder, record_folder_operation, save_state as save_snap_state,
 };

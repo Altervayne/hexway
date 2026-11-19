@@ -88,6 +88,7 @@ impl WorkerSupervisor {
         if let Some(imagery) = &mut self.imagery {
             imagery.worker.finish_by(deadline);
         }
+        super::state::milestone(super::state::Milestone::Quit);
         if let Some(window_facts) = &mut self.window_facts {
             window_facts.worker.finish_by(deadline);
         }

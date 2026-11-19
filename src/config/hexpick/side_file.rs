@@ -111,6 +111,7 @@ mod tests {
             HexsnapKey::Save,
             HexsnapKey::PrintScreen,
             HexsnapKey::FindControls,
+            HexsnapKey::After,
             HexsnapKey::SaveFolder,
             HexsnapKey::Countdown,
             HexsnapKey::Microphone,

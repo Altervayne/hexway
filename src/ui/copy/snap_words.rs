@@ -47,6 +47,8 @@ pub const SNAP_CHOOSE_FOLDER: TextKey = TextKey::new("hexsnap.choose_folder");
 pub const SNAP_FOLDER_REFUSED: TextKey = TextKey::new("hexsnap.folder_refused");
 pub const SNAP_NOT_TAKEN: TextKey = TextKey::new("hexsnap.not_taken");
 pub const SNAP_UNTITLED: TextKey = TextKey::new("hexsnap.untitled");
+/// The Hexsnap editor's window name.
+pub const SNAP_EDITOR_TITLE: TextKey = TextKey::new("hexsnap.editor_title");
 pub const SNAP_TEXT_COPIED: PluralKey<0> = PluralKey::new("hexsnap.text_copied", []);
 pub const SNAP_NO_TEXT: TextKey = TextKey::new("hexsnap.no_text");
 pub const SNAP_NO_TEXT_LANGUAGE: TextKey = TextKey::new("hexsnap.no_text_language");
