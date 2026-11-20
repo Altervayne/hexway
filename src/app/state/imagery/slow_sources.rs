@@ -1,7 +1,9 @@
 //! The sources whose icons were slow to come: a job out on a shell lane
 //! longer than `SLOW_AFTER` is said in the icon trace, and its source is
 //! noted in memory by the hash the icon pack names it by, whatever size it
-//! was asked at, so a slow source can be told from the rest. A job with no
+//! was asked at, so a slow source's later jobs go to the recheck lane and
+//! never hold up a shell lane again. The notes live for the run only: the
+//! pack's format has no room for them. A job with no
 //! source the pack keeps, such as a window's own icon, is said in the trace
 //! only.
 

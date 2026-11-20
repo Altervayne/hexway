@@ -176,6 +176,16 @@ impl<Request: Send + 'static> RequestWorker<Request> {
         let _ = self.commands.send(WorkerCommand::Stop);
     }
 
+    /// What asks the worker to stop as `signal_stop` does, from wherever it
+    /// is held, such as an action at session end.
+    pub fn stopper(&self) -> impl Fn() + Send + 'static + use<Request> {
+        let (stop_flag, commands) = (Arc::clone(&self.stop_flag), self.commands.clone());
+        move || {
+            stop_flag.store(true, Ordering::SeqCst);
+            let _ = commands.send(WorkerCommand::Stop);
+        }
+    }
+
     /// Ask a worker serving in order to stop once every request handed over
     /// before is served, without waiting. Not for one serving the newest
     /// first, which would take the stop before the rest.

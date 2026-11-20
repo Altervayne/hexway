@@ -4,9 +4,10 @@
 //! the UI thread hands out, after it took the answers and asked again for
 //! what the cache missed. A shell call cannot be cancelled, so a source that
 //! hangs holds one lane while the other serves the rest. Every shell object
-//! a lane makes stays on it; only the answer crosses. A job out longer than
-//! `SLOW_AFTER` is noted as slow (`slow_sources`) when the UI thread next
-//! takes answers or hands out. The job a lane panicked in is
+//! a lane makes stays on it; only the answer crosses, with the stamp of the
+//! source of its image, read on the lane for the icon pack. A job out
+//! longer than `SLOW_AFTER` is noted as slow (`slow_sources`) when the UI
+//! thread next takes answers or hands out. The job a lane panicked in is
 //! answered as having no icon and never handed out again; a lane whose
 //! thread ended otherwise gives its job back to the queue. The queue is
 //! served by the lanes still running; when none runs, every job held or
@@ -21,15 +22,18 @@ use std::time::Instant;
 use super::super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork};
 use super::super::picture_words::refusal_phrase;
 use super::job_queue::{JobQueue, Priority};
+use super::recheck::answer_stamp;
 use super::slow_sources::{SlowSource, SlowSources, SlowWatch};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, STOP_DEADLINE, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
-use crate::platform::{IconResult, PictureRefusal};
+use crate::platform::{IconResult, PictureRefusal, package_full_names};
 
 /// A lane's answer, and which lane gave it.
 struct LaneAnswer {
     lane: usize,
     outcome: ImageryOutcome,
+    /// The stamp of the source of its image, read on the lane.
+    stamp: Option<[u64; 2]>,
 }
 
 /// The job a lane is serving, kept so it can be given back.
@@ -60,9 +64,9 @@ impl Lane {
 
 /// Set as the job a lane serves panics, and wakes the UI thread, which
 /// would otherwise hear nothing from the lane again.
-struct PanicWake<'a, Notify: Fn()> {
-    panicked: &'a AtomicBool,
-    notify: &'a Notify,
+pub(super) struct PanicWake<'a, Notify: Fn()> {
+    pub(super) panicked: &'a AtomicBool,
+    pub(super) notify: &'a Notify,
 }
 
 impl<Notify: Fn()> Drop for PanicWake<'_, Notify> {
@@ -79,6 +83,9 @@ pub(in crate::app::state) struct ShellLanes {
     lanes: Vec<Lane>,
     queue: JobQueue<ImageryJob>,
     answers: OutcomeQueue<LaneAnswer>,
+    /// The stamps of the sources of the images taken, by key, until
+    /// `take_stamps`.
+    stamps: Vec<(u64, [u64; 2])>,
     slow: SlowSources,
     /// Wakes the UI thread to take answers no lane will give.
     notify: Box<dyn Fn()>,
@@ -103,12 +110,14 @@ impl ShellLanes {
             let (flag, wake) = (Arc::clone(&panicked), notify.clone());
             let answer = move |job, stop: &AtomicBool| {
                 let _wake = PanicWake { panicked: &flag, notify: &wake };
-                LaneAnswer { lane, outcome: serve(job, stop) }
+                let outcome = serve(job, stop);
+                let stamp = answer_stamp(&outcome, package_full_names);
+                LaneAnswer { lane, outcome, stamp }
             };
             let worker = RequestWorker::spawn(name, ServeOrder::InOrderPromptly, Arc::clone(&answers), notify.clone(), answer)?;
             lanes.push(Lane { name, worker, out: None, panicked, ended: false });
         }
-        Ok(ShellLanes { lanes, queue: JobQueue::new(), answers, slow: SlowSources::default(), notify: Box::new(notify) })
+        Ok(ShellLanes { lanes, queue: JobQueue::new(), answers, stamps: Vec::new(), slow: SlowSources::default(), notify: Box::new(notify) })
     }
 
     /// Queue `job` at `priority`, and hand out what a free lane can take.
@@ -152,7 +161,8 @@ impl ShellLanes {
         self.lanes.iter_mut().map(Lane::has_ended).for_each(drop);
         let answers = take_outcomes(&self.answers);
         let mut outcomes = Vec::with_capacity(answers.len());
-        for LaneAnswer { lane, outcome } in answers {
+        for LaneAnswer { lane, outcome, stamp } in answers {
+            self.stamps.extend(stamp.map(|stamp| (outcome.job.key, stamp)));
             if let Some(lane) = self.lanes.get_mut(lane)
                 && let Some(mut out) = lane.out.take()
             {
@@ -174,6 +184,12 @@ impl ShellLanes {
         }
         self.note_slow_lanes(now);
         outcomes
+    }
+
+    /// Take the stamps of the sources of the images taken since last time,
+    /// by key.
+    pub(in crate::app::state) fn take_stamps(&mut self) -> Vec<(u64, [u64; 2])> {
+        std::mem::take(&mut self.stamps)
     }
 
     /// Hand each free lane the next job. A lane found ended is skipped, and
@@ -204,7 +220,6 @@ impl ShellLanes {
     }
 
     /// The sources noted as slow, the latest last.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing routes a slow source away from the shell lanes yet"))]
     pub(in crate::app::state) fn slow_sources(&self) -> &[SlowSource] {
         self.slow.notes()
     }
@@ -252,7 +267,7 @@ impl Drop for ShellLanes {
 
 /// What a job no lane will serve is answered with: a picked picture is
 /// refused as unreadable, anything else has no icon.
-fn unserved(job: ImageryJob) -> ImageryOutcome {
+pub(super) fn unserved(job: ImageryJob) -> ImageryOutcome {
     let result = match job.work {
         ImageryWork::Import { .. } => ImageryResult::Imported(Err(refusal_phrase(PictureRefusal::Unreadable))),
         _ => ImageryResult::Pixels(IconResult::Unavailable),

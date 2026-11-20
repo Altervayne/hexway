@@ -43,7 +43,7 @@ fn image() -> ImagePixels {
 
 pub(super) fn store(job: &ImageryJob) -> CacheInput {
     let source = cache_source(&job.work).expect("an app's icon is kept");
-    CacheInput::Store { key: job.key, source, pixels: 2, image: image() }
+    CacheInput::Store { key: job.key, source, pixels: 2, image: image(), stamp: [0, 0] }
 }
 
 pub(super) fn look_up(job: &ImageryJob, generation: u64) -> CacheInput {
@@ -192,11 +192,11 @@ fn a_damaged_pack_starts_empty_and_every_lookup_misses() {
     let mut opened = keeper(&path);
     assert_eq!(opened.entry_count(), 0);
     let answers = opened.serve(vec![look_up(&app_job(7), 1)], Instant::now(), TODAY);
-    assert!(matches!(&answers[..], [CacheAnswer { key: 7, generation: 1, found: None }]));
+    assert!(matches!(&answers[..], [CacheAnswer { key: 7, generation: 1, found: None, check: None }]));
     let (cache, link, signals) = cache_worker(path, CacheSenses::system());
     assert!(link.send(look_up(&app_job(7), 2)));
     let answers = cache_answers(&link, &signals);
-    assert!(matches!(&answers[..], [CacheAnswer { key: 7, generation: 2, found: None }]), "the worker misses too");
+    assert!(matches!(&answers[..], [CacheAnswer { key: 7, generation: 2, found: None, check: None }]), "the worker misses too");
     stop(cache);
 }
 

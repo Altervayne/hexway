@@ -9,20 +9,23 @@
 //! worker busy saving or reading its index, goes to the lanes, and the
 //! pack's answer is dropped when it comes. When the cache worker is gone,
 //! the jobs still waiting go to the lanes and every later one goes there at
-//! once.
+//! once. A hit not checked this run comes back as a recheck for the recheck
+//! lane, and the lane's answers are applied here: what it found goes to the
+//! pack, and other pixels are drawn in place of the kept ones.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::super::icon_trace::cache_lines::{self, PackAnswer};
+use super::super::icon_trace::cache_lines::{self, PackAnswer, RecheckNote};
 use super::super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork};
 use super::cache_asks::CacheAsks;
 use super::cache_keeper::{CacheAnswer, CacheInput};
 use super::cache_source::{cache_source, pack_asked_first};
 use super::icon_cache_worker::CacheLink;
 use super::job_queue::Priority;
-use crate::platform::IconResult;
+use super::recheck::{FullWhy, NO_STAMP, RecheckJob, Rechecked, StoredCheck, Verdict, stamp_of};
+use crate::platform::{IconPass, IconResult};
 
 /// How long a lookup waits for the pack before its job goes to the lanes.
 const PACK_PATIENCE: Duration = Duration::from_millis(400);
@@ -44,6 +47,8 @@ pub(in crate::app::state) struct PackTaken {
     /// The keys whose wait ended with nothing to draw: the device holds a
     /// fresher image already.
     pub(in crate::app::state) released: Vec<u64>,
+    /// The hits to check against their sources.
+    pub(in crate::app::state) rechecks: Vec<RecheckJob>,
 }
 
 impl PackRoute {
@@ -93,8 +98,9 @@ impl PackRoute {
 
     /// Note the shell's `outcomes` before they are applied: each image or
     /// answer of no icon for a kept kind supersedes the lookups asked
-    /// before it, and each image is stored.
-    pub(in crate::app::state) fn keep(&mut self, outcomes: &[ImageryOutcome]) {
+    /// before it, and each image is stored with its source's stamp from
+    /// `stamps`, by key, read on the lane that read it.
+    pub(in crate::app::state) fn keep(&mut self, outcomes: &[ImageryOutcome], stamps: &[(u64, [u64; 2])]) {
         for ImageryOutcome { job, result } in outcomes {
             let ImageryResult::Pixels(result @ (IconResult::Pixels(_) | IconResult::Unavailable)) = result else {
                 continue;
@@ -106,10 +112,62 @@ impl PackRoute {
             let (IconResult::Pixels(image), ImageryWork::Icon { pixels, .. }, Some(link)) = (result, &job.work, &self.link) else {
                 continue;
             };
-            let store = CacheInput::Store { key: job.key, source, pixels: *pixels, image: image.clone() };
+            let stamp = stamps.iter().find(|(key, _)| *key == job.key).map_or(NO_STAMP, |(_, stamp)| *stamp);
+            let store = CacheInput::Store { key: job.key, source, pixels: *pixels, image: image.clone(), stamp };
             if link.send(store) {
                 cache_lines::stored(job);
             }
+        }
+    }
+
+    /// Apply the recheck lane's `answers`: each still the latest word on its
+    /// key tells the pack what it found, and other pixels are kept under the
+    /// same key; they come back as answers to draw when `holds` says the
+    /// device holds the key's image, which they replace in place.
+    pub(in crate::app::state) fn rechecked(&mut self, answers: Vec<Rechecked>, holds: &dyn Fn(u64) -> bool) -> Vec<ImageryOutcome> {
+        let mut redraw = Vec::new();
+        for Rechecked { job, generation, verdict } in answers {
+            if !self.asks.rechecked(job.key, generation) {
+                cache_lines::recheck(&job, RecheckNote::Stale);
+                continue;
+            }
+            let full = |why: &FullWhy| RecheckNote::Full { stamp_changed: *why == FullWhy::Stamp };
+            match verdict {
+                Verdict::Same => {
+                    cache_lines::recheck(&job, RecheckNote::Same);
+                    self.send(CacheInput::Checked { key: job.key, stamp: None, fully: false });
+                }
+                Verdict::Restamp { stamp, why } => {
+                    cache_lines::recheck(&job, full(&why));
+                    cache_lines::recheck(&job, RecheckNote::Restamp);
+                    self.send(CacheInput::Checked { key: job.key, stamp: Some(stamp), fully: true });
+                }
+                Verdict::Replaced { image, stamp, why } => {
+                    cache_lines::recheck(&job, full(&why));
+                    cache_lines::recheck(&job, RecheckNote::Replaced);
+                    let (Some(source), ImageryWork::Icon { pixels, .. }) = (cache_source(&job.work), &job.work) else {
+                        continue;
+                    };
+                    self.send(CacheInput::Store { key: job.key, source, pixels: *pixels, image: image.clone(), stamp });
+                    // A pack lookup still out for the key is older: dropped.
+                    self.asks.shell_answer(job.key);
+                    if holds(job.key) {
+                        redraw.push(ImageryOutcome { job, result: ImageryResult::Pixels(IconResult::Pixels(image)) });
+                    }
+                }
+                Verdict::Unread { why } => {
+                    cache_lines::recheck(&job, full(&why));
+                    cache_lines::recheck(&job, RecheckNote::Unread);
+                }
+                Verdict::Unstamped => cache_lines::recheck(&job, RecheckNote::Unstamped),
+            }
+        }
+        redraw
+    }
+
+    fn send(&self, input: CacheInput) {
+        if let Some(link) = &self.link {
+            link.send(input);
         }
     }
 
@@ -129,7 +187,7 @@ impl PackRoute {
         // Seen before the answers are taken: the worker's last answers are
         // queued before it ends.
         let ended = link.has_ended();
-        for CacheAnswer { key, generation, found } in link.take() {
+        for CacheAnswer { key, generation, found, check } in link.take() {
             let superseded = self.asks.superseded(key, generation);
             let Some((job, priority)) = self.asks.answered(key, generation) else {
                 continue;
@@ -142,7 +200,11 @@ impl PackRoute {
             match found {
                 Some(image) => {
                     cache_lines::answered(&job, PackAnswer::Hit);
-                    self.asks.drawn_from_pack(key);
+                    if let Some(stored) = check
+                        && let Some(generation) = self.asks.drawn_from_pack(key)
+                    {
+                        taken.rechecks.extend(recheck_job(&job, generation, stored));
+                    }
                     taken.hits.push(ImageryOutcome { job, result: ImageryResult::Pixels(IconResult::Pixels(image)) });
                 }
                 None => {
@@ -161,6 +223,17 @@ impl PackRoute {
         }
         taken
     }
+}
+
+/// The recheck of `job`, drawn from the pack at `generation` and kept as
+/// `stored`: its icon's full pass, or `None` for work that is not an icon.
+fn recheck_job(job: &ImageryJob, generation: u64, stored: StoredCheck) -> Option<RecheckJob> {
+    let ImageryWork::Icon { source, pixels, link_target, .. } = &job.work else {
+        return None;
+    };
+    let work = ImageryWork::Icon { source: source.clone(), pixels: *pixels, pass: IconPass::Full, link_target: link_target.clone() };
+    let stamp_of = stamp_of(&work);
+    Some(RecheckJob { job: ImageryJob { key: job.key, work }, generation, stored, stamp_of })
 }
 
 // #########
@@ -210,7 +283,7 @@ mod tests {
     }
 
     fn answer(link: &CacheLink, key: u64, generation: u64, found: Option<ImagePixels>) {
-        link.answers.lock().unwrap().push(CacheAnswer { key, generation, found });
+        link.answers.lock().unwrap().push(CacheAnswer { key, generation, found, check: None });
     }
 
     #[test]
@@ -251,7 +324,7 @@ mod tests {
         route.look_up(app_job(7, IconPass::Cached), Priority::Bar, start);
         route.look_up(app_job(8, IconPass::Cached), Priority::Bar, start);
         let asked = lookups(&sent);
-        route.keep(&[pixels(app_job(7, IconPass::Full), IconResult::Pixels(image()))]);
+        route.keep(&[pixels(app_job(7, IconPass::Full), IconResult::Pixels(image()))], &[]);
         answer(&link, 7, asked[0].1, Some(image()));
         answer(&link, 8, asked[1].1, Some(image()));
         let taken = route.take(&|key| key == 8, start);
@@ -270,15 +343,16 @@ mod tests {
             pixels(app_job(11, IconPass::Full), IconResult::Unavailable),
             pixels(app_job(12, IconPass::Cached), IconResult::NotCached),
             pixels(app_job(13, IconPass::Full), IconResult::Pixels(image())),
-        ]);
-        let stored: Vec<u64> = sent
+            pixels(app_job(14, IconPass::Full), IconResult::Pixels(image())),
+        ], &[(13, [4, 5])]);
+        let stored: Vec<(u64, [u64; 2])> = sent
             .try_iter()
             .filter_map(|input| match input {
-                LoopInput::Work(CacheInput::Store { key, .. }) => Some(key),
+                LoopInput::Work(CacheInput::Store { key, stamp, .. }) => Some((key, stamp)),
                 _ => None,
             })
             .collect();
-        assert_eq!(stored, [13]);
+        assert_eq!(stored, [(13, [4, 5]), (14, [0, 0])], "stored with the stamp the lane read, or none");
     }
 
     #[test]

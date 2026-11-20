@@ -27,6 +27,7 @@ mod job_queue;
 #[cfg(test)]
 mod lanes_tests;
 mod pack_route;
+mod recheck;
 mod save_schedule;
 mod shell_lanes;
 mod slow_sources;
@@ -73,6 +74,8 @@ pub(super) struct IconState {
     window_keys: WindowIconKeys,
     /// App icons asked for before the apps list landed.
     awaiting_apps: AwaitingApps,
+    /// When the recheck lane may open.
+    rechecks: recheck::RecheckGate,
 }
 
 impl AppState {

@@ -70,6 +70,7 @@ impl AppState {
     /// The apps list landed: queue the app icons that waited for it at
     /// their ranks, and answer those behind the network as having none.
     pub(in crate::app::state) fn ask_awaiting_app_icons(&mut self) {
+        self.icons.rechecks.apps_landed();
         let lookup = &self.windows.lookup;
         let (to_queue, behind) = self.icons.awaiting_apps.release(|name| lookup.app_named(name).and_then(|app| app.link_target.clone()));
         self.queue_released(to_queue);
@@ -85,17 +86,20 @@ impl AppState {
     }
 
     /// The apps list could not be read: the held app icons go out
-    /// unscreened.
+    /// unscreened, and the recheck lane waits for it no longer.
     pub(in crate::app::state) fn release_awaiting_app_icons(&mut self) {
+        self.icons.rechecks.apps_landed();
         let held = self.icons.awaiting_apps.release_unscreened();
         self.queue_released(held);
     }
 
     /// The held app icons go out unscreened once they waited too long for
-    /// the apps list. Checked on the clock's tick and each drain.
+    /// the apps list, which may still land. Checked on the clock's tick and
+    /// each drain.
     pub(in crate::app::state) fn release_overdue_app_icons(&mut self) {
         if self.icons.awaiting_apps.overdue(Instant::now()) {
-            self.release_awaiting_app_icons();
+            let held = self.icons.awaiting_apps.release_unscreened();
+            self.queue_released(held);
         }
     }
 

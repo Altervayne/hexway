@@ -91,7 +91,8 @@ pub use held_images::{
     ImageRestore, ImageSweep, KeepingRename, default_held_images_folder, remove_unused_images, restore_images,
 };
 pub use icon_cache::{
-    CachedKind, ICON_PACK_CAP, IconPack, NewIcon, PackEnvironment, PackNotSaved, PackSaved, day_number, icon_pack_path,
+    CachedKind, FULL_CHECK_DAYS, ICON_PACK_CAP, IconPack, NewIcon, PackEnvironment, PackNotSaved, PackSaved, content_hash,
+    day_number, icon_pack_path,
 };
 pub use image_users::{image_places, used_image_names};
 pub use install_record::{

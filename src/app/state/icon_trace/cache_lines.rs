@@ -1,5 +1,6 @@
 //! The icon trace's lines for the icon pack: its index read as the cache
-//! worker starts, each save, each lookup's answer and each image stored. A
+//! worker starts, each save, each lookup's answer, each image stored, and
+//! what each recheck found or which job went to the recheck lane. A
 //! hit or a dropped answer ends its job's wait, so its ask is let go here;
 //! a miss or a lookup the pack kept waiting too long keeps it, and the
 //! shell lane's line then counts the whole wait.
@@ -90,9 +91,62 @@ pub(in crate::app::state) fn stored(job: &ImageryJob) {
     });
 }
 
+/// What became of a recheck, or of a job sent to the recheck lane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app::state) enum RecheckNote {
+    /// The stamp is as kept: nothing was read again.
+    Same,
+    /// The icon was read again in full: its stamp changed, or not.
+    Full { stamp_changed: bool },
+    /// The same pixels: only the pack's stamp changed.
+    Restamp,
+    /// Other pixels: they replace the icon in place.
+    Replaced,
+    /// The source gave no icon: the pack keeps its own.
+    Unread,
+    /// A shell answer came since: the recheck's answer is dropped.
+    Stale,
+    /// A slow source's job, sent to the recheck lane.
+    SlowRouted,
+    /// The stamp could not be read: the pack keeps its own until next run.
+    Unstamped,
+}
+
+impl RecheckNote {
+    fn token(self) -> &'static str {
+        match self {
+            RecheckNote::Same => "same",
+            RecheckNote::Full { stamp_changed: true } => "full why=stamp",
+            RecheckNote::Full { stamp_changed: false } => "full why=week",
+            RecheckNote::Restamp => "restamp",
+            RecheckNote::Replaced => "replaced",
+            RecheckNote::Unread => "unread",
+            RecheckNote::Stale => "stale",
+            RecheckNote::SlowRouted => "slow-routed",
+            RecheckNote::Unstamped => "unstamped",
+        }
+    }
+}
+
+/// `note` of `job`'s recheck, or of `job` sent to the recheck lane.
+pub(in crate::app::state) fn recheck(job: &ImageryJob, note: RecheckNote) {
+    if let Some(recorder) = RECORDER.get() {
+        let described = describe(&job.work);
+        let source = described.source.as_ref().map_or_else(|| "-".to_owned(), source_id);
+        let line = recheck_line(recorder.at_ms(), note, &source, described.pixels);
+        locked(&recorder.inner).lines.push(line);
+    }
+}
+
 /// One of the pack's lines: `at_ms` since the process started, then `words`.
 pub(super) fn pack_line(at_ms: u64, words: &str) -> String {
     format!("{at_ms}ms cache {words}")
+}
+
+/// A recheck's line: `at_ms` since the process started, the note, the
+/// source's id and the box.
+pub(super) fn recheck_line(at_ms: u64, note: RecheckNote, source: &str, pixels: u32) -> String {
+    format!("{at_ms}ms recheck {} src={source} px={pixels}", note.token())
 }
 
 /// The words of an answer: who asked, how long it waited since it was
@@ -120,8 +174,21 @@ pub(super) fn save_words(result: &Result<PackSaved, PackNotSaved>, took_ms: u64)
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, PackAnswer, answer_words, pack_line, save_words};
+    use super::{Kind, PackAnswer, RecheckNote, answer_words, pack_line, recheck_line, save_words};
     use crate::config::{PackNotSaved, PackSaved};
+
+    #[test]
+    fn a_recheck_says_what_it_found_by_a_token_and_the_source_s_id_only() {
+        assert_eq!(recheck_line(15_204, RecheckNote::Same, "9f3a01c2", 24), "15204ms recheck same src=9f3a01c2 px=24");
+        let full = recheck_line(9, RecheckNote::Full { stamp_changed: true }, "a", 48);
+        assert_eq!(full, "9ms recheck full why=stamp src=a px=48");
+        let week = recheck_line(9, RecheckNote::Full { stamp_changed: false }, "a", 48);
+        assert_eq!(week, "9ms recheck full why=week src=a px=48");
+        let tokens = [RecheckNote::Restamp, RecheckNote::Replaced, RecheckNote::Unread, RecheckNote::Stale, RecheckNote::SlowRouted, RecheckNote::Unstamped];
+        let words: Vec<String> = tokens.iter().map(|note| recheck_line(1, *note, "-", 16)).collect();
+        let expected = ["restamp", "replaced", "unread", "stale", "slow-routed", "unstamped"].map(|token| format!("1ms recheck {token} src=- px=16"));
+        assert_eq!(words, expected);
+    }
 
     #[test]
     fn an_answer_says_who_asked_how_long_it_waited_and_the_source_s_id_only() {

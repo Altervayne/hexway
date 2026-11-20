@@ -5,7 +5,9 @@
 //! answer from the pack asked before the shell answered is older and is
 //! dropped. A key waits once: an ask for a key already waiting only moves
 //! it up. A shell answer is noted only while its key waits, and let go with
-//! the wait, so the notes never outgrow the waits.
+//! the wait, so the notes never outgrow the waits. An icon drawn from the
+//! pack takes a generation too, which its recheck carries: a shell answer
+//! applied since makes the recheck's answer stale.
 
 // -- Std Imports --
 use std::collections::{HashMap, HashSet};
@@ -15,9 +17,9 @@ use std::time::{Duration, Instant};
 use super::super::imagery_work::ImageryJob;
 use super::job_queue::Priority;
 
-/// The most keys noted as drawn from the pack and not checked since; past
-/// it, a key drawn from the pack is not noted.
-const UNVERIFIED_KEPT: usize = 4096;
+/// The most keys noted as drawn from the pack and not checked since, and
+/// the most noted as checked; past it, a key is not noted.
+pub(super) const UNVERIFIED_KEPT: usize = 4096;
 
 /// A job waiting for the pack's answer.
 struct Waiting {
@@ -36,8 +38,12 @@ pub(in crate::app::state) struct CacheAsks {
     /// The generation at which a waiting key's latest shell answer was
     /// applied.
     shell_answered: HashMap<u64, u64>,
-    /// Keys drawn from the pack and not read from their source since.
-    unverified: HashSet<u64>,
+    /// Keys drawn from the pack and not read from their source since, with
+    /// the generation their recheck carries.
+    unverified: HashMap<u64, u64>,
+    /// Keys read from their source or rechecked this run: drawn from the
+    /// pack again, they are not checked again.
+    checked: HashSet<u64>,
 }
 
 impl CacheAsks {
@@ -83,9 +89,11 @@ impl CacheAsks {
         self.shell_answered.get(&key).is_some_and(|answered| *answered > generation)
     }
 
-    /// A shell answer for `key` is applied now: it is read from its source.
+    /// A shell answer for `key` is applied now: it is read from its source,
+    /// so a recheck still out for it is older and is dropped.
     pub(in crate::app::state) fn shell_answer(&mut self, key: u64) {
         self.unverified.remove(&key);
+        self.note_checked(key);
         if self.waits(key) {
             let generation = self.next_generation();
             self.shell_answered.insert(key, generation);
@@ -93,18 +101,32 @@ impl CacheAsks {
     }
 
     /// The icon under `key` is drawn from the pack, not yet checked against
-    /// its source.
-    pub(in crate::app::state) fn drawn_from_pack(&mut self, key: u64) {
-        if self.unverified.len() < UNVERIFIED_KEPT {
-            self.unverified.insert(key);
+    /// its source: the generation its recheck carries, or `None` when one is
+    /// out already, it was checked this run, or the notes are full.
+    pub(in crate::app::state) fn drawn_from_pack(&mut self, key: u64) -> Option<u64> {
+        if self.unverified.contains_key(&key) || self.checked.contains(&key) || self.unverified.len() >= UNVERIFIED_KEPT {
+            return None;
         }
+        let generation = self.next_generation();
+        self.unverified.insert(key, generation);
+        Some(generation)
     }
 
-    /// Whether the icon under `key` was drawn from the pack and not read
-    /// from its source since.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing checks a cached icon against its source yet"))]
-    pub(in crate::app::state) fn is_unverified(&self, key: u64) -> bool {
-        self.unverified.contains(&key)
+    /// The recheck of `generation` answered for `key`: whether it is still
+    /// the latest word on the key, so it applies. It is taken once.
+    pub(in crate::app::state) fn rechecked(&mut self, key: u64, generation: u64) -> bool {
+        if self.unverified.get(&key) != Some(&generation) {
+            return false;
+        }
+        self.unverified.remove(&key);
+        self.note_checked(key);
+        true
+    }
+
+    fn note_checked(&mut self, key: u64) {
+        if self.checked.len() < UNVERIFIED_KEPT {
+            self.checked.insert(key);
+        }
     }
 
     /// Let go of the jobs waiting under `keys`, and of what is noted of
@@ -193,25 +215,33 @@ mod tests {
     }
 
     #[test]
-    fn an_icon_drawn_from_the_pack_is_unverified_until_the_shell_answers() {
+    fn a_recheck_applies_once_and_only_while_no_shell_answer_came_since() {
         let mut asks = CacheAsks::default();
-        asks.drawn_from_pack(7);
-        assert!(asks.is_unverified(7));
-        asks.shell_answer(7);
-        assert!(!asks.is_unverified(7));
+        let generation = asks.drawn_from_pack(7).expect("noted");
+        assert_eq!(asks.drawn_from_pack(7), None, "one recheck at a time");
+        assert!(!asks.rechecked(7, generation + 1), "another generation");
+        assert!(asks.rechecked(7, generation));
+        assert!(!asks.rechecked(7, generation), "taken once");
+        assert_eq!(asks.drawn_from_pack(7), None, "checked this run");
+        let later = asks.drawn_from_pack(8).expect("noted");
+        asks.shell_answer(8);
+        assert!(!asks.rechecked(8, later), "the shell answered since: the recheck is stale");
+        assert_eq!(asks.drawn_from_pack(8), None, "read from its source this run");
     }
 
     #[test]
     fn the_notes_are_bounded_and_go_with_a_dropped_key() {
         let mut asks = CacheAsks::default();
-        (0..UNVERIFIED_KEPT as u64 + 10).for_each(|key| asks.drawn_from_pack(key));
+        (0..UNVERIFIED_KEPT as u64 + 10).for_each(|key| {
+            asks.drawn_from_pack(key);
+        });
         assert_eq!(asks.unverified.len(), UNVERIFIED_KEPT);
         (0..100).for_each(|key| asks.shell_answer(key));
         assert!(asks.shell_answered.is_empty(), "no key waits: nothing to supersede");
         asks.hold(job(5000), Priority::Bar, Instant::now());
         asks.shell_answer(5000);
         asks.forget(&[100, 5000]);
-        assert!(asks.shell_answered.is_empty() && !asks.is_unverified(100));
+        assert!(asks.shell_answered.is_empty() && !asks.unverified.contains_key(&100));
     }
 
     #[test]

@@ -27,12 +27,12 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
-pub use format::{CachedKind, PackEnvironment};
+pub use format::{CachedKind, PackEnvironment, content_hash};
 #[cfg(test)]
-pub use format::{IconFacts, content_hash};
+pub use format::IconFacts;
 #[cfg(test)]
-pub use pack::{CachedPixels, FULL_CHECK_DAYS};
-pub use pack::{IconPack, NewIcon};
+pub use pack::CachedPixels;
+pub use pack::{FULL_CHECK_DAYS, IconPack, NewIcon};
 pub use save::{PackNotSaved, PackSaved};
 
 /// The largest the pack file grows, in bytes.

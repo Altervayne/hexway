@@ -157,6 +157,7 @@ impl AppState {
         }
         trace_start("first frames", String::new);
         super::icon_trace::milestone(super::icon_trace::Milestone::FirstFrame);
+        self.note_first_frame_for_rechecks();
         // Start's rows follow the main screen's work area as the bars leave it.
         self.refresh_start_rows();
         self.host
