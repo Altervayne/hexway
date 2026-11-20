@@ -94,16 +94,16 @@ impl EditorView {
         self.pressed.is_some()
     }
 
-    /// Whether Esc closed Done's menu or the zoom menu, which it does before
-    /// it closes the window.
+    /// Whether Esc closed Done's menu or the zoom menu, or dropped a mark in
+    /// the making, which it does before it closes the window.
     pub fn escape(&mut self) -> bool {
-        std::mem::take(&mut self.menu_open) | std::mem::take(&mut self.zoom_menu_open)
+        std::mem::take(&mut self.menu_open) | std::mem::take(&mut self.zoom_menu_open) | self.gesture.take().is_some()
     }
 
-    /// The pointer left the window or lost its capture: nothing is held, and
-    /// no pan goes on.
+    /// The pointer left the window or lost its capture: nothing is held, no
+    /// pan goes on and no mark is in the making.
     pub fn let_go(&mut self) -> bool {
-        self.hover.take().is_some() | self.pressed.take().is_some() | self.zoom.end_pan()
+        self.hover.take().is_some() | self.pressed.take().is_some() | self.zoom.end_pan() | self.gesture.take().is_some()
     }
 
     fn activate(&mut self, target: EditorTarget) -> EditorOutcome {

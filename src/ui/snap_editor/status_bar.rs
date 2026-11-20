@@ -8,16 +8,19 @@
 use super::EditorView;
 use super::draw::rule_ink;
 use super::target::EditorTarget;
+use super::tools::MarkNote;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{centred_box, control_plate};
-use crate::ui::copy::{EDITOR_FIT, EDITOR_SIZE};
+use crate::ui::copy::{EDITOR_FIT, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS, EDITOR_SIZE};
 use crate::ui::glyphs::editor_glyphs::MINUS;
 use crate::ui::glyphs::glyph_edit::PLUS;
 
 const INSET: f32 = 16.0;
+/// The room between the still's size and a line after it.
+const NOTE_LEAD: f32 = 16.0;
 const CELL: f32 = 24.0;
 const ZOOM_WIDTH: f32 = 52.0;
 const CELL_GLYPH: f32 = 16.0;
@@ -63,6 +66,12 @@ impl EditorView {
         let size = catalog.fill(EDITOR_SIZE, [&width, &height]);
         let text = LogicalRect { left: INSET, right: status.right / 2.0, ..status };
         context.draw_text(&size, TextStyle::Caption, text, palette.text_secondary, TextAlignment::Leading)?;
+        if let Some(note) = self.note {
+            let words = catalog.text(if note == MarkNote::NoMoreMarks { EDITOR_NO_MORE_MARKS } else { EDITOR_NO_MORE_STEPS });
+            let left = INSET + context.measure_text(&size, TextStyle::Caption).width.ceil() + NOTE_LEAD;
+            let place = LogicalRect { left, right: status.right / 2.0, ..status };
+            context.draw_text(words, TextStyle::Caption, place, palette.status_critical, TextAlignment::Leading)?;
+        }
         let fit_word = catalog.text(EDITOR_FIT);
         let fit_width = context.measure_text(fit_word, TextStyle::Caption).width;
         let boxes = zoom_boxes(status, fit_width);

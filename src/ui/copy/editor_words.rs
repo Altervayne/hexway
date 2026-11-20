@@ -43,5 +43,8 @@ pub const EDITOR_TOOL_CROP: TextKey = TextKey::new("hexsnap.editor_tool_crop");
 pub const EDITOR_TIP_SELECT: TextKey = TextKey::new("hexsnap.editor_tip_select");
 pub const EDITOR_TIP_HIDE: TextKey = TextKey::new("hexsnap.editor_tip_hide");
 pub const EDITOR_TIP_CROP: TextKey = TextKey::new("hexsnap.editor_tip_crop");
+/// The status bar's line when a drag made no mark: the marks or the steps are at their most.
+pub const EDITOR_NO_MORE_MARKS: TextKey = TextKey::new("hexsnap.editor_no_more_marks");
+pub const EDITOR_NO_MORE_STEPS: TextKey = TextKey::new("hexsnap.editor_no_more_steps");
 /// A size in pixels: the title bar's, the status bar's and the crop's.
 pub const EDITOR_SIZE: TemplateKey<2> = TemplateKey::new("hexsnap.editor_size", ["width", "height"]);

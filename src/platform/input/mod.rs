@@ -173,6 +173,9 @@ pub enum Key {
     /// Ctrl on its own, going down or up; in a screen tool's overlay only,
     /// where what Ctrl inverts shows while it is held.
     Control,
+    /// Shift on its own, going down or up; in the settings role's windows
+    /// only, where a Hexsnap editor follows it during a drag.
+    Shift,
     /// Back and Forward from a mouse's side buttons or a keyboard's Browser
     /// keys, in the settings window only.
     GoBack,

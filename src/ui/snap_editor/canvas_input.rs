@@ -1,12 +1,18 @@
 //! What the pointer and the keys do to the canvas's view: the wheel zooms
 //! about the pointer with Ctrl and otherwise scrolls (Shift across), a drag
 //! with the middle button or with Space held pans, and Ctrl with 0, 1, plus or
-//! minus sets the zoom. None of it reaches the document.
+//! minus sets the zoom. None of that reaches the document. A press with a
+//! drawing tool armed starts a drag instead: it follows the pointer in still
+//! pixels, whole ones from 100 percent up and never past the still's edge,
+//! and ends as the mark for the window to add.
 
 // -- Crate Imports --
 use super::EditorView;
+use super::gesture::Gesture;
+use super::tools::{NewMark, draws};
 use super::view::{SCROLL_STEP, ZoomStop};
 use crate::render::LogicalPoint;
+use crate::screen_tools::StillPoint;
 
 /// A key that sets the zoom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,9 +58,10 @@ impl EditorView {
         true
     }
 
-    /// A pan starts at `at`, when that is over the canvas: whether it did.
+    /// A pan starts at `at`, when that is over the canvas and no mark is in
+    /// the making: whether it did.
     pub fn begin_pan(&mut self, at: LogicalPoint) -> bool {
-        let over = self.over_canvas(at);
+        let over = self.over_canvas(at) && self.gesture.is_none();
         if over {
             self.zoom.begin_pan(at);
         }
@@ -76,6 +83,60 @@ impl EditorView {
     pub fn set_dpi(&mut self, dpi: u32) {
         self.zoom.set_dpi(dpi);
     }
+
+    // ===================
+    //  Drawing: a drag of the armed tool.
+    // ===================
+
+    /// The still point under `at`: a whole pixel from 100 percent up, and
+    /// inside the still.
+    fn still_point(&self, at: LogicalPoint) -> StillPoint {
+        let (x, y) = self.zoom.still_at(at);
+        let whole = self.zoom.zoom() >= 1.0;
+        let settle = |value: f32, size: u32| (if whole { value.round() } else { value }).clamp(0.0, size as f32);
+        StillPoint { x: settle(x, self.still.0), y: settle(y, self.still.1) }
+    }
+
+    /// A drag starts at `at`, when a drawing tool is armed, no menu is open
+    /// and the pointer is over the still itself: whether it did. The tool,
+    /// ink and width are those of this press.
+    pub fn begin_mark(&mut self, at: LogicalPoint) -> bool {
+        let starts = draws(self.tool)
+            && !self.menu_open
+            && !self.zoom_menu_open
+            && self.over_canvas(at)
+            && self.zoom.still_rect().contains(at);
+        if starts {
+            self.note = None;
+            self.gesture = Some(Gesture::begin(self.tool, self.line, self.brush(), self.still, self.still_point(at)));
+        }
+        starts
+    }
+
+    /// Shift went down or up: whether a mark in the making changed.
+    pub fn hold_shift(&mut self, shift: bool) -> bool {
+        self.gesture.as_mut().is_some_and(|gesture| gesture.hold_shift(shift))
+    }
+
+    /// The pointer moved to `at` with Shift held or not: whether the mark
+    /// in the making changed.
+    pub fn drag_mark(&mut self, at: LogicalPoint, shift: bool) -> bool {
+        let at = self.still_point(at);
+        self.gesture.as_mut().is_some_and(|gesture| gesture.drag(at, shift))
+    }
+
+    /// The drag ends at `at`: the mark it made, if it made one. The tool
+    /// stays armed.
+    pub fn end_mark(&mut self, at: LogicalPoint, shift: bool) -> Option<NewMark> {
+        let mut gesture = self.gesture.take()?;
+        gesture.drag(self.still_point(at), shift);
+        gesture.made()
+    }
+
+    /// Whether a drag is going.
+    pub fn holds_mark(&self) -> bool {
+        self.gesture.is_some()
+    }
 }
 
 // #########
@@ -85,8 +146,9 @@ impl EditorView {
 #[cfg(test)]
 mod tests {
     use super::ZoomKey;
-    use crate::config::EditorState;
+    use crate::config::{EditorInk, EditorState, EditorTool};
     use crate::render::{LogicalPoint, LogicalRect};
+    use crate::screen_tools::{Mark, MarkKind, Pixel, Refusal, StillRect};
     use crate::ui::snap_editor::{EditorTarget, EditorView};
 
     fn view() -> EditorView {
@@ -122,6 +184,100 @@ mod tests {
         assert!(!view.wheel(1.0, (true, false), point(500.0, 400.0)), "over the zoom menu's plate");
         assert!(!view.begin_pan(point(500.0, 400.0)));
         assert!(view.begin_pan(point(300.0, 200.0)) && view.end_pan() && !view.end_pan());
+    }
+
+    /// A view of a 400 x 300 still at 100 percent, its middle under (526.5, 346.5).
+    fn drawing(tool: EditorTool) -> EditorView {
+        let mut view = EditorView::restored(&EditorState::default(), (400, 300), 96, true);
+        view.zoom.set_canvas(LogicalRect { left: 53.0, top: 85.0, right: 1000.0, bottom: 608.0 });
+        view.tool = tool;
+        view
+    }
+
+    #[test]
+    fn a_drag_with_a_drawing_tool_ends_as_a_mark_in_still_pixels_and_the_tool_stays_armed() {
+        let mut view = drawing(EditorTool::Rectangle);
+        assert!(view.begin_mark(point(526.5, 346.5)) && view.holds_mark());
+        assert!(view.drag_mark(point(626.4, 396.6), false));
+        let Some(Mark { kind, .. }) = view.preview() else { panic!("a mark in the making") };
+        assert_eq!(kind, MarkKind::Rectangle { bounds: StillRect { left: 200.0, top: 150.0, right: 300.0, bottom: 200.0 } }, "whole still pixels");
+        let made = view.end_mark(point(626.5, 396.5), false).expect("a rectangle");
+        assert_eq!(made.kind, kind);
+        assert_eq!((made.width, view.tool), (4.0, EditorTool::Rectangle));
+        assert!(!view.holds_mark() && view.preview().is_none());
+        assert!(view.end_mark(point(700.0, 400.0), false).is_none(), "no drag, no mark");
+    }
+
+    #[test]
+    fn a_drag_past_the_still_stops_at_its_edge_and_a_click_makes_no_box() {
+        let mut view = drawing(EditorTool::Ellipse);
+        assert!(view.begin_mark(point(526.5, 346.5)));
+        let made = view.end_mark(point(5000.0, -5000.0), false).expect("an ellipse");
+        assert_eq!(made.kind, MarkKind::Ellipse { bounds: StillRect { left: 200.0, top: 0.0, right: 400.0, bottom: 150.0 } });
+        assert!(view.begin_mark(point(526.5, 346.5)));
+        assert!(view.end_mark(point(526.5, 346.5), false).is_none(), "a click");
+        assert!(!view.holds_mark(), "and the drag is over");
+    }
+
+    #[test]
+    fn a_press_starts_no_drag_off_the_canvas_under_a_menu_or_with_another_tool() {
+        let mut view = drawing(EditorTool::Pen);
+        assert!(!view.begin_mark(point(20.0, 200.0)), "over the rail");
+        let menu = LogicalRect { left: 400.0, top: 300.0, right: 600.0, bottom: 500.0 };
+        view.hits.push((menu, EditorTarget::ZoomNote));
+        assert!(!view.begin_mark(point(500.0, 400.0)), "over the zoom menu's plate");
+        view.hits.clear();
+        view.menu_open = true;
+        assert!(!view.begin_mark(point(500.0, 400.0)), "Done's menu is open: the press only closes it");
+        view.menu_open = false;
+        for tool in [EditorTool::Select, EditorTool::Text, EditorTool::Hide, EditorTool::Crop] {
+            view.tool = tool;
+            assert!(!view.begin_mark(point(500.0, 400.0)), "{tool:?}");
+        }
+        assert!(!view.holds_mark() && !view.drag_mark(point(510.0, 410.0), false));
+    }
+
+    #[test]
+    fn a_press_in_the_margin_round_the_still_makes_no_mark_and_a_pan_cannot_start_during_a_drag() {
+        let mut view = drawing(EditorTool::Rectangle);
+        assert!(view.over_canvas(point(60.0, 100.0)) && !view.begin_mark(point(60.0, 100.0)), "the grey margin");
+        assert!(!view.holds_mark());
+        assert!(view.begin_mark(point(526.5, 346.5)));
+        assert!(!view.begin_pan(point(526.5, 346.5)), "a middle press during a drag");
+        assert!(!view.end_pan());
+    }
+
+    #[test]
+    fn shift_pressed_with_the_pointer_still_changes_the_mark_in_the_making_and_the_press_keeps_its_ink() {
+        let mut view = drawing(EditorTool::Rectangle);
+        assert!(!view.hold_shift(true), "no drag, nothing to repaint");
+        view.begin_mark(point(526.5, 346.5));
+        view.drag_mark(point(626.5, 376.5), false);
+        view.tool = EditorTool::Pen;
+        view.ink = EditorInk::Blue;
+        assert!(view.hold_shift(true) && !view.hold_shift(true));
+        let Some(Mark { kind, ink, width, .. }) = view.preview() else { panic!("a mark in the making") };
+        assert_eq!(kind, MarkKind::Rectangle { bounds: StillRect { left: 200.0, top: 150.0, right: 300.0, bottom: 250.0 } }, "squared");
+        assert_eq!((ink, width), (Pixel { red: 0xF2, green: 0x8C, blue: 0x28 }, 4.0), "the orange of the press, not the blue chosen since");
+    }
+
+    #[test]
+    fn a_refused_mark_is_named_in_the_status_bar_until_the_next_drag() {
+        let mut view = drawing(EditorTool::Step);
+        assert!(view.refused(Refusal::Steps) && view.refused(Refusal::Marks));
+        assert!(!view.refused(Refusal::NotFinite) && view.note.is_none());
+        view.refused(Refusal::Steps);
+        assert!(view.begin_mark(point(526.5, 346.5)) && view.note.is_none());
+    }
+
+    #[test]
+    fn escape_and_a_lost_capture_drop_the_mark_in_the_making() {
+        let mut view = drawing(EditorTool::Arrow);
+        view.begin_mark(point(526.5, 346.5));
+        assert!(view.escape() && !view.holds_mark());
+        view.begin_mark(point(526.5, 346.5));
+        assert!(view.let_go() && !view.holds_mark());
+        assert!(!view.escape(), "nothing left to close");
     }
 
     #[test]

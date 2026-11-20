@@ -7,6 +7,7 @@ use std::cell::Cell;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT;
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_SETCURSOR, WM_SYSKEYDOWN,
 };
@@ -19,7 +20,7 @@ use super::click_trace::{trace_focus_message, trace_mouse_message, trace_press_a
 use super::MouseEvent;
 use super::key_capture::handle_captured_key;
 use super::key_decode::{
-    decode_key_down, decode_key_up, decode_overlay_key_down, decode_overlay_key_up, decode_system_key_down,
+    decode_key_down, decode_key_up, decode_overlay_key_down, decode_overlay_key_up, decode_shift, decode_system_key_down,
 };
 use super::super::message_loop::with_current_handler;
 use super::mouse_decode::{decode_mouse_message, is_mouse_message};
@@ -32,6 +33,12 @@ thread_local! {
     /// The first half of a character past the basic plane, until its second
     /// half arrives.
     static PENDING_HIGH_SURROGATE: Cell<Option<u32>> = const { Cell::new(None) };
+}
+
+/// Whether `wparam` is Shift going down or up in a window of the settings
+/// role, which is the only kind that hears it.
+fn shift_follower(window: HWND, wparam: WPARAM) -> bool {
+    wparam.0 == usize::from(VK_SHIFT.0) && window_role(window) == Some(WindowRole::Settings)
 }
 
 /// Answer `message` when it is input, or `None` to leave it to the other arms.
@@ -74,6 +81,7 @@ pub(in crate::platform) fn handle_input_message(
         WM_KEYDOWN if window_role(window) == Some(WindowRole::Overlay) => {
             decode_overlay_key_down(wparam.0 as u16, lparam.0)
         }
+        WM_KEYDOWN if shift_follower(window, wparam) => decode_shift(wparam.0 as u16, lparam.0, true),
         WM_KEYDOWN => decode_key_down(wparam.0 as u16, lparam.0),
         // Every Alt chord this does not take keeps its default, so Alt+F4 still
         // closes.
@@ -83,6 +91,7 @@ pub(in crate::platform) fn handle_input_message(
             window_role(window) == Some(WindowRole::Settings),
         ),
         WM_KEYUP if window_role(window) == Some(WindowRole::Overlay) => decode_overlay_key_up(wparam.0 as u16),
+        WM_KEYUP if shift_follower(window, wparam) => decode_shift(wparam.0 as u16, lparam.0, false),
         WM_KEYUP => decode_key_up(wparam.0 as u16),
         WM_CHAR => {
             deliver_typed_character(window, wparam);

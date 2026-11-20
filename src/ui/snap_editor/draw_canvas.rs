@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::EditorView;
-use super::paint::{BaseStill, paint_document};
+use super::paint::{BaseStill, Live, paint_scene};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape};
@@ -44,6 +44,8 @@ impl EditorView {
         let scale = context.dpi_scale();
         let (placement, still) = (self.zoom.placement(), scale.snap_rect(self.zoom.still_rect()));
         let thumbs = self.zoom.thumbs();
+        let preview = self.preview();
+        let paths = &mut self.paths;
         context.with_clip(canvas, |context| {
             if style == BarStyle::Console {
                 // Dots round the still only: it covers the rest.
@@ -62,7 +64,8 @@ impl EditorView {
             let shadow = Shadow { offset: LogicalPoint { x: 0.0, y: 4.0 }, blur: 16.0, color: palette.shadow_key };
             context.draw_shadow_in_clips(&[plate], shadow)?;
             context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
-            context.with_clip(still, |context| paint_document(context, scene.document, scene.base, placement))?;
+            let live = Live { paths, preview: preview.as_ref() };
+            context.with_clip(still, |context| paint_scene(context, scene.document, scene.base, placement, live))?;
             context.outline_shape(&Shape::Rect(inflated(still, scale.device_pixel())), palette.stroke_strong)?;
             for thumb in [thumbs.vertical, thumbs.horizontal].into_iter().flatten() {
                 context.fill_shape(&Shape::RoundedRect { bounds: thumb, radius: THUMB_RADIUS }, Fill::Solid(palette.stroke_strong))?;

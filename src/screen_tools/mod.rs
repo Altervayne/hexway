@@ -40,7 +40,7 @@ pub(crate) use snap::record_space::{SpaceChecks, StartSpace, keeps_recording, st
 pub(crate) use snap::record_timeline::{FRAMES_PER_SECOND, RecordTimeline};
 pub(crate) use snap::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer, SnapStage};
 pub(crate) use snap::delay::{Countdown, DELAYS};
-pub(crate) use snap::editor::{Document, Mark, MarkKind, StillPoint, StillRect, arrow_head, blocks};
+pub(crate) use snap::editor::{Document, Mark, MarkId, MarkKind, Refusal, StillPoint, StillRect, arrow_head, blocks};
 pub(crate) use snap::selection::{Selection, Taken, is_empty};
 pub(crate) use snap::control_roles::{ControlRole, control_role};
 pub(crate) use snap::smart_area::{ElementKind, FoundArea, FoundElements};

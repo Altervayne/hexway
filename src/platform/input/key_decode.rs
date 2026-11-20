@@ -79,6 +79,18 @@ pub(in crate::platform) fn decode_system_key_down(
     })
 }
 
+/// Shift on its own going down (`down`) or up, for a window that follows it;
+/// any other key is `None`.
+pub(in crate::platform) fn decode_shift(virtual_key: u16, lparam: isize, down: bool) -> Option<KeyEvent> {
+    if virtual_key != VK_SHIFT.0 {
+        return None;
+    }
+    Some(match down {
+        true => KeyEvent::Pressed { key: Key::Shift, modifiers: held_modifiers(), repeat: is_auto_repeat(lparam) },
+        false => KeyEvent::Released { key: Key::Shift },
+    })
+}
+
 /// Decode a `WM_KEYDOWN` in a screen tool's overlay: the top row's number
 /// keys are commands there by their place, so the ampersand, e-acute and
 /// quote keys on AZERTY work as 1 to 3 do, and Ctrl on its own is heard;

@@ -122,10 +122,14 @@ fn on_body(mark: &Mark, at: StillPoint, slack: f32) -> bool {
         }
         MarkKind::Rectangle { bounds } => bounds.inflated(slack).contains(at) && !bounds.inflated(-(mark.width + slack)).contains(at),
         MarkKind::Ellipse { bounds } => {
-            let (radius_x, radius_y) = (bounds.width() / 2.0, bounds.height() / 2.0);
-            let (offset_x, offset_y) = (at.x - (bounds.left + radius_x), at.y - (bounds.top + radius_y));
+            // The stroke lies inside the bounds, its centre line half a width in.
+            let (outer_x, outer_y) = (bounds.width() / 2.0, bounds.height() / 2.0);
+            let (offset_x, offset_y) = (at.x - (bounds.left + outer_x), at.y - (bounds.top + outer_y));
+            let (radius_x, radius_y) = (outer_x - mark.width / 2.0, outer_y - mark.width / 2.0);
             if radius_x <= 0.0 || radius_y <= 0.0 {
-                return offset_x.hypot(offset_y) <= reach;
+                // The stroke fills it: a solid ellipse.
+                let (across_x, across_y) = (outer_x.max(f32::EPSILON), outer_y.max(f32::EPSILON));
+                return (offset_x / across_x).hypot(offset_y / across_y) <= 1.0 + slack / across_x.min(across_y).max(1.0);
             }
             ((offset_x / radius_x).hypot(offset_y / radius_y) - 1.0).abs() * radius_x.min(radius_y) <= reach
         }

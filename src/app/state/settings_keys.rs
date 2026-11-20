@@ -16,6 +16,10 @@ use crate::ui::{ChordKey, ChordKeyEvent};
 impl AppState {
     /// A key reached the settings window or the editor window.
     pub(super) fn on_settings_key(&mut self, window: WindowHandle, event: KeyEvent) {
+        // Shift on its own is heard for the Hexsnap editor; no pane takes it.
+        if matches!(event, KeyEvent::Pressed { key: Key::Shift, .. } | KeyEvent::Released { key: Key::Shift }) {
+            return;
+        }
         let Some(pane) = self.settings_app.pane_of(window) else {
             return;
         };

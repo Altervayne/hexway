@@ -303,7 +303,7 @@ mod tests {
         let untouched = Arc::clone(document.mark(first).unwrap());
         document.update(&[second], EditLabel::Moved, |mark| mark.moved(5.0, 0.0)).unwrap();
         assert!(Arc::ptr_eq(&untouched, document.mark(first).unwrap()));
-        assert_eq!(document.mark(second).unwrap().bounds().left, 14.0);
+        assert_eq!(document.mark(second).unwrap().bounds().left, 15.0);
     }
 
     #[test]

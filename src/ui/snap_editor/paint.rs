@@ -3,21 +3,19 @@
 //! the document's order, then the solid blocks over all of them. Marks lie in
 //! still pixels and the view says how many DIPs a still pixel takes, so the
 //! same marks come out the same at any zoom. It draws into a context it is
-//! handed and names neither a window nor the device.
+//! handed and names neither a window nor the device. The canvas also keeps
+//! the marks' paths between frames and paints the mark a drag is making.
 
 // -- Crate Imports --
+use super::paint_cache::{MarkPaths, PathCache, point};
 use crate::render::{
-    Color, DocumentView, Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, OwnedPath, PathCap, PathFinish,
-    PathJoin, RenderContext, Sampling,
+    Color, DocumentView, Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, PathCap, PathFinish, PathJoin,
+    RenderContext, Sampling,
 };
-use crate::screen_tools::{Document, Mark, MarkKind, StillPoint, StillRect, arrow_head, blocks};
+use crate::screen_tools::{Document, Mark, MarkKind, StillPoint, StillRect, blocks};
 
 /// The opacity of a highlighter's stroke.
 const HIGHLIGHT_ALPHA: f32 = 0.40;
-/// How much of a short arrow's length its head may take, and how far its
-/// shaft reaches into the head so the two never part.
-const HEAD_SHARE: f32 = 0.6;
-const SHAFT_OVERLAP: f32 = 1.0;
 /// The miter limit of a rectangle's corners.
 const MITRE_LIMIT: f32 = 4.0;
 
@@ -40,61 +38,102 @@ fn layer(mark: &Mark) -> u8 {
     }
 }
 
+/// What a canvas paints beside the document: the cache of the marks' paths,
+/// and the mark a drag is making, which is not in the document yet.
+pub struct Live<'a> {
+    pub paths: &'a mut PathCache,
+    pub preview: Option<&'a Mark>,
+}
+
 /// Paint `document` over `base` under `view`: the still's point `0,0` at
 /// `view.origin`, a still pixel `view.scale` DIPs across. A mark never takes
-/// less than a device pixel.
+/// less than a device pixel. Nothing is kept from one call to the next.
+#[cfg_attr(not(test), expect(dead_code, reason = "no export of a document is made yet"))]
 pub fn paint_document(
     context: &mut RenderContext<'_>,
     document: &Document,
     base: BaseStill<'_>,
     view: DocumentView,
 ) -> Result<(), RenderError> {
+    paint_scene(context, document, base, view, Live { paths: &mut PathCache::default(), preview: None })
+}
+
+/// `paint_document` with the paths kept in `live` and its preview mark over
+/// the others, as the canvas paints between frames.
+pub fn paint_scene(
+    context: &mut RenderContext<'_>,
+    document: &Document,
+    base: BaseStill<'_>,
+    view: DocumentView,
+    live: Live<'_>,
+) -> Result<(), RenderError> {
     let device_pixel = context.dpi_scale().device_pixel();
     let (zoom, thin) = (view.scale / device_pixel, device_pixel / view.scale);
     let whole = LogicalRect { left: 0.0, top: 0.0, right: base.size.0 as f32, bottom: base.size.1 as f32 };
-    context.with_document(view, |scope| {
+    let Live { paths, preview } = live;
+    paths.begin();
+    let painted = context.with_document(view, |scope| {
         scope.draw_image_scaled(base.key, whole, whole, Sampling::at_zoom(zoom))?;
         for wanted in 0..3 {
             for mark in document.marks().iter().filter(|mark| layer(mark) == wanted) {
-                paint_mark(scope, mark, (base, thin))?;
+                paint_mark(scope, mark, paths.paths(mark, thin), (base, thin))?;
+            }
+            // The mark in the making lies over the others, under the solid blocks.
+            if let Some(making) = preview.filter(|_| wanted == 1) {
+                paint_mark(scope, making, &MarkPaths::of(making, making.width.max(thin)), (base, thin))?;
             }
         }
         Ok(())
-    })
-}
-
-fn point(at: StillPoint) -> LogicalPoint {
-    LogicalPoint { x: at.x, y: at.y }
+    });
+    paths.end();
+    painted
 }
 
 fn rect(bounds: StillRect) -> LogicalRect {
     LogicalRect { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom }
 }
 
-fn middle(first: StillPoint, second: StillPoint) -> StillPoint {
-    StillPoint { x: (first.x + second.x) / 2.0, y: (first.y + second.y) / 2.0 }
-}
-
 fn finish(cap: PathCap, join: PathJoin) -> PathFinish {
     PathFinish { cap, join, miter_limit: MITRE_LIMIT }
 }
 
-/// Paint one mark; `thin` is a device pixel in still pixels.
-fn paint_mark(scope: &mut RenderContext<'_>, mark: &Mark, (base, thin): (BaseStill<'_>, f32)) -> Result<(), RenderError> {
+/// Paint one mark with its `paths`; `thin` is a device pixel in still pixels.
+fn paint_mark(
+    scope: &mut RenderContext<'_>,
+    mark: &Mark,
+    paths: &MarkPaths,
+    (base, thin): (BaseStill<'_>, f32),
+) -> Result<(), RenderError> {
     let ink = Color::from_rgb8(mark.ink.red, mark.ink.green, mark.ink.blue);
     let width = mark.width.max(thin);
     match &mark.kind {
-        MarkKind::Pen { points } => paint_stroke(scope, points, width, ink, finish(PathCap::Round, PathJoin::Round)),
+        MarkKind::Pen { points } => paint_stroke(scope, (points, paths), width, ink, finish(PathCap::Round, PathJoin::Round)),
         MarkKind::Highlighter { points } => {
-            paint_stroke(scope, points, width, ink.with_alpha(HIGHLIGHT_ALPHA), finish(PathCap::Square, PathJoin::Round))
+            let wash = ink.with_alpha(HIGHLIGHT_ALPHA);
+            paint_stroke(scope, (points, paths), width, wash, finish(PathCap::Square, PathJoin::Round))
         }
-        MarkKind::Arrow { from, to, line } => paint_arrow(scope, (*from, *to, *line), width, ink),
-        MarkKind::Rectangle { bounds } => paint_rectangle(scope, *bounds, width, ink),
+        MarkKind::Arrow { .. } => {
+            if let Some(shaft) = &paths.stroke {
+                scope.stroke_path(shaft, width, ink, finish(PathCap::Flat, PathJoin::Miter))?;
+            }
+            paths.fill.as_ref().map_or(Ok(()), |head| scope.fill_path(head, ink))
+        }
+        MarkKind::Rectangle { bounds } => match &paths.stroke {
+            Some(outline) => scope.stroke_path(outline, width, ink, finish(PathCap::Flat, PathJoin::Miter)),
+            // The stroke fills it: a solid block.
+            None => scope.fill_rectangle(rect(*bounds), ink),
+        },
         MarkKind::Ellipse { bounds } => {
+            // Like a rectangle, the stroke lies inside the bounds; one that fills it is a solid ellipse.
             let centre = LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 };
-            scope.stroke_ellipse(centre, LogicalSize { width: bounds.width() / 2.0, height: bounds.height() / 2.0 }, width, ink)
+            let (across, down) = ((bounds.width() - width) / 2.0, (bounds.height() - width) / 2.0);
+            if across <= 0.0 || down <= 0.0 {
+                let radii = LogicalSize { width: bounds.width() / 2.0, height: bounds.height() / 2.0 };
+                return scope.fill_ellipse(centre, radii, ink);
+            }
+            scope.stroke_ellipse(centre, LogicalSize { width: across, height: down }, width, ink)
         }
-        MarkKind::Step { centre } => paint_badge(scope, *centre, mark.width, ink),
+        MarkKind::Step { .. } => paths.fill.as_ref().map_or(Ok(()), |badge| scope.fill_path(badge, ink)),
         MarkKind::Solid { bounds } => scope.fill_rectangle(rect(*bounds), ink),
         MarkKind::Mosaic { bounds, block } => paint_mosaic(scope, base, (*bounds, *block), thin),
         // The canvas has no sized text, so a text mark has no glyphs here.
@@ -102,89 +141,21 @@ fn paint_mark(scope: &mut RenderContext<'_>, mark: &Mark, (base, thin): (BaseSti
     }
 }
 
-/// A freehand stroke through `points`: each sample steers a curve that passes
-/// the middle of the samples either side of it. One point is a disc.
+/// A freehand stroke along its smoothed path; one point is a disc.
 fn paint_stroke(
     scope: &mut RenderContext<'_>,
-    points: &[StillPoint],
+    (points, paths): (&[StillPoint], &MarkPaths),
     width: f32,
     ink: Color,
     finish: PathFinish,
 ) -> Result<(), RenderError> {
-    let [first, second, ..] = points else {
-        let radius = LogicalSize { width: width / 2.0, height: width / 2.0 };
-        return points.first().map_or(Ok(()), |only| scope.fill_ellipse(point(*only), radius, ink));
-    };
-    let mut path = OwnedPath::new();
-    path.move_to(point(*first)).line_to(point(middle(*first, *second)));
-    for window in points.windows(3) {
-        path.quad_to(point(window[1]), point(middle(window[1], window[2])));
+    match &paths.stroke {
+        Some(path) => scope.stroke_path(path, width, ink, finish),
+        None => {
+            let radius = LogicalSize { width: width / 2.0, height: width / 2.0 };
+            points.first().map_or(Ok(()), |only| scope.fill_ellipse(point(*only), radius, ink))
+        }
     }
-    path.line_to(point(points[points.len() - 1]));
-    scope.stroke_path(&path, width, ink, finish)
-}
-
-/// A shaft from `from` and, unless it is a plain line, a filled head on `to`.
-/// The head takes at most `HEAD_SHARE` of a short arrow's length and keeps
-/// its proportions; the shaft ends just inside the head's base.
-fn paint_arrow(
-    scope: &mut RenderContext<'_>,
-    (from, to, line): (StillPoint, StillPoint, bool),
-    width: f32,
-    ink: Color,
-) -> Result<(), RenderError> {
-    let head = arrow_head(from, to, width).filter(|_| !line);
-    let mut shaft = OwnedPath::new();
-    shaft.move_to(point(from));
-    let Some([tip, left, right]) = head else {
-        shaft.line_to(point(to));
-        return scope.stroke_path(&shaft, width, ink, finish(PathCap::Flat, PathJoin::Miter));
-    };
-    let length = (to.x - from.x).hypot(to.y - from.y);
-    let share = (HEAD_SHARE * length / (3.0 * width + 8.0)).min(1.0);
-    let shrunk = |wing: StillPoint| StillPoint { x: tip.x + (wing.x - tip.x) * share, y: tip.y + (wing.y - tip.y) * share };
-    let (left, right) = (shrunk(left), shrunk(right));
-    let base = middle(left, right);
-    let reach = (tip.x - base.x).hypot(tip.y - base.y).max(f32::EPSILON);
-    let end = StillPoint { x: base.x + (tip.x - base.x) / reach * SHAFT_OVERLAP, y: base.y + (tip.y - base.y) / reach * SHAFT_OVERLAP };
-    shaft.line_to(point(end));
-    scope.stroke_path(&shaft, width, ink, finish(PathCap::Flat, PathJoin::Miter))?;
-    let mut triangle = OwnedPath::new();
-    triangle.move_to(point(tip)).line_to(point(left)).line_to(point(right)).close();
-    scope.fill_path(&triangle, ink)
-}
-
-/// A rectangle's outline with its outer edge on `bounds` and square corners;
-/// one the stroke fills is a solid block.
-fn paint_rectangle(scope: &mut RenderContext<'_>, bounds: StillRect, width: f32, ink: Color) -> Result<(), RenderError> {
-    if bounds.width() <= width || bounds.height() <= width {
-        return scope.fill_rectangle(rect(bounds), ink);
-    }
-    let inner = rect(bounds);
-    let half = width / 2.0;
-    let corner = |x: f32, y: f32| LogicalPoint { x, y };
-    let mut path = OwnedPath::new();
-    path.move_to(corner(inner.left + half, inner.top + half))
-        .line_to(corner(inner.right - half, inner.top + half))
-        .line_to(corner(inner.right - half, inner.bottom - half))
-        .line_to(corner(inner.left + half, inner.bottom - half))
-        .close();
-    scope.stroke_path(&path, width, ink, finish(PathCap::Flat, PathJoin::Miter))
-}
-
-/// A step's badge: a flat-top hexagon of the circumradius `radius`.
-fn paint_badge(scope: &mut RenderContext<'_>, centre: StillPoint, radius: f32, ink: Color) -> Result<(), RenderError> {
-    let corner = |sixth: u8| {
-        let angle = f32::from(sixth) * std::f32::consts::FRAC_PI_3;
-        LogicalPoint { x: centre.x + radius * angle.cos(), y: centre.y + radius * angle.sin() }
-    };
-    let mut path = OwnedPath::new();
-    path.move_to(corner(0));
-    for sixth in 1..6 {
-        path.line_to(corner(sixth));
-    }
-    path.close();
-    scope.fill_path(&path, ink)
 }
 
 /// A pixelated region: each block of the still's grid inside `bounds` filled
@@ -301,6 +272,23 @@ mod tests {
         assert_eq!(at(&drawn, SIDE, (18, 18)), [204, 204, 204], "one cell, one colour, however the base differs under it");
         assert_eq!(at(&drawn, SIDE, (10, 25)), [255, 255, 255], "below the region: the base");
         assert_eq!(at(&drawn, SIDE, (25, 3)), [0, 0, 0], "beside it: the base");
+    }
+
+    #[test]
+    fn an_ellipse_s_stroke_stays_inside_its_bounds_and_one_the_stroke_fills_is_solid() {
+        let device = RenderDevice::new().expect("a render device");
+        let bgra = still(&device);
+        let mut document = document();
+        document.add(MarkKind::Ellipse { bounds: rect(2.0, 2.0, 30.0, 18.0) }, ink(255, 0, 0), 4.0).expect("ellipse");
+        document.add(MarkKind::Ellipse { bounds: rect(4.0, 24.0, 10.0, 30.0) }, ink(255, 0, 0), 6.0).expect("small ellipse");
+        let drawn = paint(&device, &document, &bgra, DocumentView::IDENTITY, SIDE);
+        let pixel = |x, y| at(&drawn, SIDE, (x, y));
+        assert_eq!(pixel(3, 10), [0, 0, 255], "the left of the ring, 2 to 6 in");
+        assert_eq!(pixel(15, 3), [0, 0, 255], "and its top");
+        assert_eq!(pixel(1, 10), [255, 255, 255], "nothing outside the bounds");
+        assert_eq!(pixel(15, 1), [255, 255, 255]);
+        assert_eq!(pixel(8, 10), [255, 255, 255], "the hole shows the base");
+        assert_eq!(pixel(7, 27), [0, 0, 255], "an ellipse the stroke fills is solid");
     }
 
     #[test]

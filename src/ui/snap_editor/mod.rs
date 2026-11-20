@@ -6,8 +6,10 @@
 //! (`status_bar`, with the zoom menu in `zoom_menu`), where each sits
 //! (`layout`) and what each click asks (`target`, `choice`). The canvas between
 //! them shows the document (`draw_canvas`, which paints it through `paint`
-//! under the zoom and pan of `view`; the wheel, the pan and the zoom keys are
-//! in `canvas_input`). The view holds what the chrome remembers between
+//! and the paths kept in `paint_cache`, under the zoom and pan of `view`; the
+//! wheel, the pan, the zoom keys and the pointer's drags are in
+//! `canvas_input`). A drag of a drawing tool is a `gesture`, made into a mark
+//! with the width and ink of `tools`. The view holds what the chrome remembers between
 //! frames: the armed tool and its ink, thickness and toggles, what Done does,
 //! the zoom, the pointer's place, and the places the last frame drew, which
 //! the pointer is tested against. The tips of the rail's cells and of Done
@@ -20,8 +22,10 @@ mod choice;
 mod done_button;
 mod draw;
 mod draw_canvas;
+mod gesture;
 mod layout;
 mod paint;
+mod paint_cache;
 mod rail;
 mod status_bar;
 mod strip;
@@ -29,6 +33,7 @@ mod strip_cells;
 mod strip_draw;
 mod target;
 mod tip;
+mod tools;
 mod view;
 mod zoom_menu;
 
@@ -37,6 +42,9 @@ use crate::config::{
     EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HexColour, HighlighterInk,
 };
 use crate::render::{LogicalPoint, LogicalRect};
+use gesture::Gesture;
+use paint_cache::PathCache;
+use tools::MarkNote;
 use view::ZoomView;
 
 pub use canvas_input::ZoomKey;
@@ -49,6 +57,10 @@ pub use paint::BaseStill;
 pub use strip::HideStyle;
 pub use target::{CaptionPart, EditorOutcome, EditorTarget};
 pub use tip::EditorTipOwner;
+pub use tools::NewMark;
+
+/// The dots per inch at which a DIP is a device pixel.
+const BASE_DPI: f32 = 96.0;
 
 /// The editor's chrome: what is armed, what the pointer is over, and where
 /// the last frame put everything.
@@ -70,7 +82,16 @@ pub struct EditorView {
     block: EditorThickness,
     /// The still's size in pixels, and where it sits in the canvas.
     still: (u32, u32),
+    /// Still pixels to a DIP of the screen the capture was taken on: the
+    /// thicknesses are in DIPs, a mark's widths in still pixels.
+    capture_scale: f32,
     zoom: ZoomView,
+    /// The drag of a drawing tool, while the button is down.
+    gesture: Option<Gesture>,
+    /// What the status bar says of the last drag, when it made no mark.
+    note: Option<MarkNote>,
+    /// The marks' paths between frames; dropped with the device.
+    paths: PathCache,
     hover: Option<EditorTarget>,
     pressed: Option<EditorTarget>,
     menu_open: bool,
@@ -103,7 +124,11 @@ impl EditorView {
             hide: HideStyle::Solid,
             block: EditorThickness::Medium,
             still,
+            capture_scale: dpi as f32 / BASE_DPI,
             zoom: ZoomView::new(still, dpi),
+            gesture: None,
+            note: None,
+            paths: PathCache::default(),
             hover: None,
             pressed: None,
             menu_open: false,
@@ -125,6 +150,11 @@ impl EditorView {
     /// The window is in front, and whether it is maximized.
     pub fn set_window(&mut self, active: bool, maximized: bool) {
         (self.active, self.maximized) = (active, maximized);
+    }
+
+    /// The device is new: the paths built for the old one go.
+    pub fn forget_paths(&mut self) {
+        self.paths.clear();
     }
 
     /// The target the last frame drew at `point`, the one drawn last when

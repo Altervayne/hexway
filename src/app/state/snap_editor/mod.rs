@@ -181,10 +181,12 @@ impl SnapEditors {
     }
 
     /// Move every editor's surface onto `render_device`, which holds none of
-    /// the stills: each is uploaded again from the pixels the editor keeps.
+    /// the stills: each is uploaded again from the pixels the editor keeps,
+    /// and the paths built for the old device go.
     pub(super) fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), crate::render::Error> {
         self.open.iter_mut().try_for_each(|editor| {
             editor.surface.rebind(render_device)?;
+            editor.view.forget_paths();
             render_device.upload_big_image(EditorInstance::key_of(editor.serial), &editor.base)
         })?;
         self.tip.rebind(render_device)

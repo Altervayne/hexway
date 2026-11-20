@@ -187,12 +187,16 @@ impl Mark {
     }
 
     /// The rectangle everything of the mark lies in, the stroke and an
-    /// arrow's head included. A rectangle's stroke is drawn inward, its outer
-    /// edge on the frame; an ellipse's is centred on its curve.
+    /// arrow's head included. A rectangle's and an ellipse's strokes are drawn
+    /// inward, their outer edge on the frame.
     pub fn bounds(&self) -> StillRect {
         match &self.kind {
             MarkKind::Step { .. } => self.frame().inflated(self.width),
-            MarkKind::Solid { .. } | MarkKind::Mosaic { .. } | MarkKind::Text { .. } | MarkKind::Rectangle { .. } => self.frame(),
+            MarkKind::Solid { .. }
+            | MarkKind::Mosaic { .. }
+            | MarkKind::Text { .. }
+            | MarkKind::Rectangle { .. }
+            | MarkKind::Ellipse { .. } => self.frame(),
             MarkKind::Arrow { .. } => {
                 let shaft = self.frame().inflated(self.width / 2.0);
                 let mut corners = vec![StillPoint { x: shaft.left, y: shaft.top }, StillPoint { x: shaft.right, y: shaft.bottom }];
@@ -310,11 +314,11 @@ mod tests {
     }
 
     #[test]
-    fn a_rectangle_s_outer_edge_is_its_bounds_and_an_ellipse_s_stroke_is_centred() {
+    fn a_rectangle_s_and_an_ellipse_s_outer_edge_is_their_bounds() {
         let outline = Mark::new(MarkId(1), MarkKind::Rectangle { bounds: rect(10.0, 10.0, 30.0, 20.0) }, INK, 4.0);
         assert_eq!(outline.bounds(), rect(10.0, 10.0, 30.0, 20.0));
         let oval = Mark::new(MarkId(6), MarkKind::Ellipse { bounds: rect(10.0, 10.0, 30.0, 20.0) }, INK, 4.0);
-        assert_eq!(oval.bounds(), rect(8.0, 8.0, 32.0, 22.0));
+        assert_eq!(oval.bounds(), rect(10.0, 10.0, 30.0, 20.0));
         let block = Mark::new(MarkId(2), MarkKind::Solid { bounds: rect(10.0, 10.0, 30.0, 20.0) }, INK, 4.0);
         assert_eq!(block.bounds(), rect(10.0, 10.0, 30.0, 20.0));
     }

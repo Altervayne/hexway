@@ -5,9 +5,11 @@
 //! itself, and a caption button asks the window for its command. Over the
 //! canvas the wheel zooms with Ctrl and scrolls without, and a drag with the
 //! middle button or with Space held pans; Ctrl with 0, 1, plus or minus sets
-//! the zoom. Esc closes a menu that is open, else the window, each through
-//! the one close request. The tail of the input that confirmed the capture is
-//! held back first (`arrival`).
+//! the zoom. A drag of a drawing tool makes a mark, added to the document
+//! when the button comes up. Esc closes a menu that is open, or drops a mark
+//! in the making, else closes the window, each through the one close
+//! request. The tail of the input that confirmed the capture is held back
+//! first (`arrival`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -18,11 +20,11 @@ use super::EditorInstance;
 use super::caption::command_of;
 use crate::platform::{
     Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, SystemCommand, WindowHandle, double_click_rect, double_click_time,
-    space_held,
+    shift_held, space_held,
 };
 use crate::render::{DpiScale, LogicalPoint};
 use crate::screen_tools::{DoubleClick, VirtualPoint};
-use crate::ui::{EditorOutcome, EditorTarget, ZoomKey};
+use crate::ui::{EditorOutcome, EditorTarget, NewMark, ZoomKey};
 
 /// One wheel notch, in the wheel's own units.
 const WHEEL_NOTCH: f32 = 120.0;
@@ -38,6 +40,14 @@ impl EditorInstance {
     /// The place the pointer is over, from the last frame.
     fn target_at(&self, position: PhysicalPoint) -> Option<EditorTarget> {
         self.view.target_at(self.point_at(position))
+    }
+
+    /// Add the mark a drag made, over the others. One the document refuses
+    /// (a cap) leaves it as it was, and the status bar says why.
+    fn add_mark(&mut self, mark: NewMark) {
+        if let Err(refusal) = self.document.add(mark.kind, mark.ink, mark.width) {
+            self.view.refused(refusal);
+        }
     }
 }
 
@@ -65,8 +75,9 @@ impl AppState {
         let changed = match event {
             MouseEvent::Moved { position } => {
                 let over = editor.target_at(position);
-                let panned = editor.view.pan_to(editor.point_at(position));
-                editor.view.hover(over) | panned
+                let at = editor.point_at(position);
+                let (panned, drawn) = (editor.view.pan_to(at), editor.view.drag_mark(at, shift_held()));
+                editor.view.hover(over) | panned | drawn
             }
             MouseEvent::Exited => editor.view.hover(None),
             MouseEvent::CaptureLost => editor.view.let_go(),
@@ -76,21 +87,26 @@ impl AppState {
                 let rule = DoubleClick { within: double_click_time(), apart: double_click_rect() };
                 let reaches = editor.arrival.lets_press(at, Instant::now(), rule);
                 let over = editor.target_at(position).filter(|_| reaches);
-                let panning = reaches && space_held() && editor.view.begin_pan(editor.point_at(position));
-                !panning && editor.view.press(over)
+                let on_canvas = editor.point_at(position);
+                let panning = reaches && space_held() && editor.view.begin_pan(on_canvas);
+                let drawing = reaches && !panning && over.is_none() && editor.view.begin_mark(on_canvas);
+                !panning && (editor.view.press(over) | drawing)
             }
             MouseEvent::Pressed { button: MouseButton::Middle, position, .. } => {
                 editor.view.begin_pan(editor.point_at(position));
                 false
             }
-            MouseEvent::Released { button, position, .. } => {
+            MouseEvent::Released { button, position, modifiers } => {
                 let panned = editor.view.end_pan();
                 if button != MouseButton::Left {
                     return;
                 }
                 let reaches = editor.arrival.lets_release();
                 let over = editor.target_at(position).filter(|_| reaches);
-                let held = editor.view.holds_press();
+                let held = editor.view.holds_press() | editor.view.holds_mark();
+                if let Some(mark) = editor.view.end_mark(editor.point_at(position), modifiers.shift) {
+                    editor.add_mark(mark);
+                }
                 outcome = editor.view.release(over);
                 held | panned
             }
@@ -115,6 +131,14 @@ impl AppState {
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
         };
+        // Shift alone moves the mark in the making, with the pointer still.
+        if let KeyEvent::Pressed { key: Key::Shift, .. } | KeyEvent::Released { key: Key::Shift } = event {
+            let shift = matches!(event, KeyEvent::Pressed { .. });
+            if editor.view.hold_shift(shift) {
+                window.invalidate_all();
+            }
+            return;
+        }
         if !editor.arrival.lets_key(&event) {
             return;
         }
