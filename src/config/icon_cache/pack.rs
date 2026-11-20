@@ -38,9 +38,8 @@ pub struct IconPack {
     pub(super) entries: HashMap<u64, IndexEntry>,
     /// What icons are drawn under now.
     pub(super) environment: PackEnvironment,
-    /// What the next save writes in the header. It stays the old environment
-    /// while a full recheck is due, so a run cut short before the recheck
-    /// finishes leaves it due for the next run.
+    /// What the next save writes in the header: the environment the file was
+    /// written under, so a pack that is due a full recheck stays due.
     pub(super) written_environment: PackEnvironment,
     pub(super) changed: bool,
 }
@@ -77,16 +76,6 @@ impl IconPack {
     /// so every entry may draw differently from its source now.
     pub fn full_recheck_due(&self) -> bool {
         self.written_environment != self.environment
-    }
-
-    /// Every entry has been read again from its source under the current
-    /// environment; the next save writes it in the header.
-    #[cfg_attr(not(test), expect(dead_code, reason = "a pack written under another environment is set aside, not rechecked"))]
-    pub fn finish_full_recheck(&mut self) {
-        if self.full_recheck_due() {
-            self.written_environment = self.environment;
-            self.changed = true;
-        }
     }
 
     pub fn facts(&self, key: u64) -> Option<&IconFacts> {
@@ -169,11 +158,5 @@ impl IconPack {
             .collect();
         due.sort_unstable();
         due
-    }
-
-    /// Drop the entry under `key`.
-    #[cfg_attr(not(test), expect(dead_code, reason = "an entry leaves the pack only as a save evicts it"))]
-    pub fn forget(&mut self, key: u64) {
-        self.changed |= self.entries.remove(&key).is_some();
     }
 }

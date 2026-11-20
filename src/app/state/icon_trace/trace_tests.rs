@@ -5,11 +5,13 @@ use super::line::{
 use super::log_file::{
     CAP_NOTICE, LOG_CAP, LOG_FILE, PREVIOUS_FILE, SWITCH_FILE, fit_to_cap, is_on, start_over, switch_file_present,
 };
-use super::traced;
+use super::{Recorder, Sink, locked, traced};
 use crate::app::state::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork};
 use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::platform::{IconPass, IconResult, IconSource, ImagePixels};
+use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 fn sample() -> JobLine {
     JobLine {
@@ -97,6 +99,24 @@ fn the_log_takes_whole_lines_up_to_its_cap_and_then_says_it_stopped() {
     assert!(full, "one fits, the next does not");
     assert_eq!(text, format!("one\r\n{CAP_NOTICE}"));
     assert!(LOG_CAP - notice - 9 + text.len() as u64 <= LOG_CAP, "the notice is inside the cap too");
+}
+
+#[test]
+fn a_recorder_that_fills_the_log_stops_at_the_cap_on_a_whole_line() {
+    let scratch = ScratchFolder::new("icon_trace_cap");
+    let path = scratch.path.join(LOG_FILE);
+    let written = start_over(&scratch.path, "first").expect("started");
+    let sink = Sink { path: path.clone(), written, full: false, failed: false };
+    let recorder = Recorder { begun: Instant::now(), age_at_begin: 0, inner: Mutex::default(), sink: Mutex::new(sink) };
+    let line = "x".repeat(9_998);
+    for _ in 0..150 {
+        locked(&recorder.inner).lines.push(line.clone());
+        recorder.flush();
+    }
+    let text = std::fs::read_to_string(&path).expect("read");
+    assert!(text.len() as u64 <= LOG_CAP, "never past the cap: {}", text.len());
+    assert!(text.ends_with(CAP_NOTICE), "it says it stopped");
+    assert!(text.lines().all(|line| line.len() <= 9_998 || line == CAP_NOTICE.trim_end()), "whole lines only");
 }
 
 #[test]

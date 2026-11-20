@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::imagery_work::ImageryJob;
 use super::line::{Kind, describe, source_id};
+use super::tally::{Count, count};
 use super::{RECORDER, locked};
 use crate::config::{PackNotSaved, PackSaved};
 
@@ -80,10 +81,17 @@ pub(in crate::app::state) fn answered(job: &ImageryJob, answer: PackAnswer) {
     let kind = stamp.map_or(described.kind, |(_, kind)| kind);
     let line = pack_line(at_ms, &answer_words(answer, kind, wait_ms, &source, described.pixels));
     inner.lines.push(line);
+    match answer {
+        PackAnswer::Hit => inner.tally.add(Count::Hit),
+        PackAnswer::Miss => inner.tally.add(Count::Miss),
+        PackAnswer::Late => inner.tally.add(Count::Late),
+        PackAnswer::Stale => {}
+    }
 }
 
 /// `job`'s image was handed to the pack to keep.
 pub(in crate::app::state) fn stored(job: &ImageryJob) {
+    count(Count::Stored);
     push(|| {
         let described = describe(&job.work);
         let source = described.source.as_ref().map_or_else(|| "-".to_owned(), source_id);
@@ -134,7 +142,13 @@ pub(in crate::app::state) fn recheck(job: &ImageryJob, note: RecheckNote) {
         let described = describe(&job.work);
         let source = described.source.as_ref().map_or_else(|| "-".to_owned(), source_id);
         let line = recheck_line(recorder.at_ms(), note, &source, described.pixels);
-        locked(&recorder.inner).lines.push(line);
+        let mut inner = locked(&recorder.inner);
+        inner.lines.push(line);
+        match note {
+            RecheckNote::Same => inner.tally.add(Count::Same),
+            RecheckNote::Replaced => inner.tally.add(Count::Replaced),
+            _ => {}
+        }
     }
 }
 
@@ -174,8 +188,24 @@ pub(super) fn save_words(result: &Result<PackSaved, PackNotSaved>, took_ms: u64)
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, PackAnswer, RecheckNote, answer_words, pack_line, recheck_line, save_words};
+    use super::super::tally::{Count, count, summarize};
+    use super::{ImageryJob, Kind, PackAnswer, RecheckNote, answer_words, answered, pack_line, push, recheck, recheck_line, save_words, stored};
+    use crate::app::state::imagery_work::ImageryWork;
     use crate::config::{PackNotSaved, PackSaved};
+    use crate::platform::{IconPass, IconSource};
+
+    #[test]
+    fn a_trace_that_is_off_formats_nothing_counts_nothing_and_writes_nothing() {
+        let source = IconSource::App("Contoso.App".to_owned());
+        let job = ImageryJob { key: 7, work: ImageryWork::Icon { source, pixels: 24, pass: IconPass::Cached, link_target: None } };
+        push(|| unreachable!("a line is formatted only while the trace runs"));
+        answered(&job, PackAnswer::Hit);
+        stored(&job);
+        recheck(&job, RecheckNote::Same);
+        count(Count::Hit);
+        summarize();
+        assert!(!super::super::is_on(), "no recorder, so no file was ever begun");
+    }
 
     #[test]
     fn a_recheck_says_what_it_found_by_a_token_and_the_source_s_id_only() {

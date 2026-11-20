@@ -71,19 +71,18 @@ fn a_save_keeps_the_most_recently_used_within_the_cap() {
 }
 
 #[test]
-fn touches_stamps_and_forgotten_entries_last_through_a_save() {
+fn touches_stamps_and_new_entries_last_through_a_save() {
     let scratch = ScratchDirectory::new("icon_pack_changes");
     let (path, written) = three_entry_pack(&scratch);
     let mut pack = IconPack::load(path.clone(), ENVIRONMENT);
     pack.touch(1, TODAY + 2);
     pack.restamp(2, [40, 41], TODAY + 1);
-    pack.forget(3);
     assert!(pack.store(4, icon(CachedKind::Path, (2, 2), 13, TODAY + 2)));
     pack.save(TODAY + 2, ICON_PACK_CAP).expect("saved");
     let mut pack = IconPack::load(path, ENVIRONMENT);
     assert_eq!(pack.facts(1).map(|facts| facts.last_used_day), Some(TODAY + 2));
     assert_eq!(pack.facts(2).map(|facts| (facts.stamp, facts.last_used_day)), Some(([40, 41], TODAY + 1)));
-    assert_eq!(pack.facts(3), None);
+    assert!(pack.facts(3).is_some(), "an entry nothing touched stays");
     let read = pack.read_pixels(&[1, 2, 4]);
     assert_eq!(read.len(), 3);
     assert_eq!(read.iter().find(|pixels| pixels.key == 1).map(|pixels| &pixels.bytes), Some(&written[0].2));

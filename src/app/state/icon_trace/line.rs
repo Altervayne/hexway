@@ -128,6 +128,12 @@ pub(super) fn source_id(source: &IconSource) -> String {
     }
 }
 
+/// The id the trace names `work`'s source by, while it runs.
+pub(in crate::app::state) fn traced_source(work: &ImageryWork) -> Option<String> {
+    super::RECORDER.get()?;
+    describe(work).source.as_ref().map(source_id)
+}
+
 /// The anonymous id of `source` and the kind of drive it lies on, as a
 /// token: `local`, `network`, `missing`, `other` (removable, no letter),
 /// `packaged` (an app of the Store's kind) or `unknown`.

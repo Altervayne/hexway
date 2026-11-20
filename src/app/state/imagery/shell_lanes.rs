@@ -144,6 +144,11 @@ impl ShellLanes {
         self.queue.promote(key, priority);
     }
 
+    /// Whether a job under `key` waits for a lane or is out on one.
+    pub(in crate::app::state) fn holds(&self, key: u64) -> bool {
+        self.queue.contains(key) || self.lanes.iter().any(|lane| lane.out.as_ref().is_some_and(|out| out.job.key == key))
+    }
+
     /// Let go of the jobs waiting under `keys`, before a lane takes them;
     /// returns their keys.
     pub(in crate::app::state) fn forget(&mut self, keys: &[u64]) -> Vec<u64> {

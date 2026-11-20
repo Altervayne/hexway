@@ -20,6 +20,7 @@ mod cache_source;
 mod cache_tests;
 #[cfg(test)]
 mod cache_worker_tests;
+mod device_icons;
 mod icon_cache_worker;
 mod imagery_drain;
 mod imagery_worker;
@@ -28,6 +29,8 @@ mod job_queue;
 mod lanes_tests;
 mod pack_route;
 mod recheck;
+#[cfg(test)]
+mod reask_tests;
 mod save_schedule;
 mod shell_lanes;
 mod slow_sources;
@@ -228,19 +231,5 @@ impl AppState {
     pub(super) fn forget_unavailable_icons(&mut self) {
         self.icons.unavailable.clear();
         self.render_device.forget_failed_images();
-    }
-
-    /// A new device holds no image: put the first page's back, and let every
-    /// other icon be asked for again.
-    pub(super) fn restore_icons(&mut self) {
-        self.icons.in_flight.clear();
-        for (key, _) in &self.icons.unavailable {
-            self.render_device.mark_image_failed(*key);
-        }
-        for (key, pixels) in &self.icons.kept {
-            if let Err(error) = self.render_device.upload_image(*key, pixels) {
-                eprintln!("hexway: an icon could not be restored: {error}");
-            }
-        }
     }
 }

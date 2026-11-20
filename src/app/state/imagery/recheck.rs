@@ -20,6 +20,8 @@ mod lane_tests;
 mod lane_work;
 #[cfg(test)]
 mod recheck_tests;
+#[cfg(test)]
+mod reask_tests;
 mod stamps;
 
 // -- Std Imports --
@@ -27,6 +29,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::icon_trace::{self, tally};
 use super::super::imagery_work::ImageryWork;
 pub(in crate::app::state) use lane::{RecheckLane, is_slow_source};
 pub(in crate::app::state) use lane_work::{FullWhy, RECHECK_NAME, RecheckJob, Rechecked, StoredCheck, Verdict, spawn_recheck_lane};
@@ -41,6 +44,10 @@ const RECHECK_DELAY: Duration = Duration::from_secs(10);
 /// How long after the first frame the files' rechecks go out, whether or
 /// not the apps list landed.
 const LIST_CEILING: Duration = Duration::from_secs(60);
+
+/// How long after the first frame the icon trace sums up, by which time the
+/// rechecks have gone out.
+const SUMMARY_DELAY: Duration = Duration::from_secs(90);
 
 /// Which rechecks may go out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -69,9 +76,19 @@ pub(in crate::app::state) struct RecheckGate {
     first_frame: Option<Instant>,
     apps_landed: bool,
     reach: RecheckReach,
+    summarized: bool,
 }
 
 impl RecheckGate {
+    /// Whether the icon trace's summary is due at `now`: once, `SUMMARY_DELAY`
+    /// after the first frame.
+    pub(in crate::app::state) fn summary_due(&mut self, now: Instant) -> bool {
+        let waited = self.first_frame.map(|at| now.saturating_duration_since(at));
+        let due = !self.summarized && waited.is_some_and(|waited| waited >= SUMMARY_DELAY);
+        self.summarized |= due;
+        due
+    }
+
     /// The first frame was drawn at `at`.
     pub(in crate::app::state) fn first_frame(&mut self, at: Instant) {
         self.first_frame.get_or_insert(at);
@@ -104,7 +121,11 @@ impl AppState {
     /// Let the rechecks the gate opened to go out; checked on the clock's
     /// tick.
     pub(in crate::app::state) fn tick_icon_rechecks(&mut self) {
-        let reach = self.icons.rechecks.reach(Instant::now());
+        let now = Instant::now();
+        if icon_trace::is_on() && self.icons.rechecks.summary_due(now) {
+            tally::summarize();
+        }
+        let reach = self.icons.rechecks.reach(now);
         if reach == RecheckReach::Nothing {
             return;
         }

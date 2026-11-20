@@ -13,6 +13,7 @@
 pub(super) mod cache_lines;
 mod line;
 mod log_file;
+pub(super) mod tally;
 #[cfg(test)]
 mod trace_tests;
 
@@ -24,11 +25,11 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
-use super::imagery_work::{ImageryJob, ImageryOutcome, ImageryWork};
+use super::imagery_work::{ImageryJob, ImageryOutcome};
 use crate::app::{LaunchMode, launch_mode};
 use crate::platform::{current_local_time, milliseconds_since_boot, own_process};
-use line::{JobLine, describe, header_line, job_line, milestone_line, pass_token, process_age_ms, result_token, slow_line, source_facts, source_id};
-pub(super) use line::Kind;
+use line::{JobLine, describe, header_line, job_line, milestone_line, pass_token, process_age_ms, result_token, slow_line, source_facts};
+pub(super) use line::{Kind, traced_source};
 
 /// A moment of the start the trace marks once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +73,7 @@ struct Inner {
     stamps: HashMap<u64, Stamp>,
     lines: Vec<String>,
     done: [bool; MILESTONES],
+    tally: tally::Tally,
 }
 
 /// The file's side: what it holds and whether it is still taking lines.
@@ -204,6 +206,8 @@ pub(in crate::app) fn milestone(milestone: Milestone) {
         }
         let line = milestone_line(recorder.at_ms(), milestone.name(), inner.stamps.len());
         inner.lines.push(line);
+        let summary = (milestone == Milestone::Quit).then(|| inner.tally.line_once(recorder.at_ms())).flatten();
+        inner.lines.extend(summary);
     }
     recorder.flush();
 }
@@ -220,14 +224,10 @@ pub(super) fn flush() {
 pub(super) fn slow(lane: &str, out_for: Duration, source: Option<&str>) {
     if let Some(recorder) = RECORDER.get() {
         let line = slow_line(recorder.at_ms(), lane, out_for.as_millis() as u64, source.unwrap_or("-"));
-        locked(&recorder.inner).lines.push(line);
+        let mut inner = locked(&recorder.inner);
+        inner.lines.push(line);
+        inner.tally.add(tally::Count::Slow);
     }
-}
-
-/// The id the trace names `work`'s source by, while it runs.
-pub(super) fn traced_source(work: &ImageryWork) -> Option<String> {
-    RECORDER.get()?;
-    describe(work).source.as_ref().map(source_id)
 }
 
 /// `serve` on the worker `lane`, timed and told to the trace when it runs;

@@ -137,6 +137,12 @@ impl RecheckLane {
         }
     }
 
+    /// Whether a slow source's job under `key` waits for the lane or is out
+    /// on it.
+    pub(in crate::app::state) fn holds_slow(&self, key: u64) -> bool {
+        self.slow.contains(key) || matches!(&self.held, Some(Held::Slow(job, _)) if job.key == key)
+    }
+
     /// Move the slow source's job under `key`, while it waits, up to
     /// `priority`.
     pub(in crate::app::state) fn promote(&mut self, key: u64, priority: Priority) {

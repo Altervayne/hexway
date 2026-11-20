@@ -60,6 +60,11 @@ impl<Job> JobQueue<Job> {
         }
     }
 
+    /// Whether a job waits under `key`, at any rank.
+    pub(in crate::app::state) fn contains(&self, key: u64) -> bool {
+        self.ranks.iter().any(|jobs| jobs.iter().any(|(queued, _)| *queued == key))
+    }
+
     /// Take out the jobs waiting under `keys`, whatever their rank; returns
     /// the keys taken out.
     pub(in crate::app::state) fn remove(&mut self, keys: &[u64]) -> Vec<u64> {

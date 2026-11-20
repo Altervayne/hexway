@@ -42,6 +42,11 @@ impl AwaitingApps {
         None
     }
 
+    /// Whether a job under `key` is held.
+    pub(in crate::app::state) fn holds(&self, key: u64) -> bool {
+        self.held.iter().any(|held| held.key == key)
+    }
+
     /// Whether the held asks have waited `WAIT_FOR_APPS` by `now`.
     pub(in crate::app::state) fn overdue(&self, now: Instant) -> bool {
         self.since.is_some_and(|since| now.saturating_duration_since(since) >= WAIT_FOR_APPS)

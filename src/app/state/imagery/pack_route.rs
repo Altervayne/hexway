@@ -84,6 +84,11 @@ impl PackRoute {
         self.asks.answered(key, generation).map(|(job, _)| job)
     }
 
+    /// Whether a job under `key` waits for the pack.
+    pub(in crate::app::state) fn waits(&self, key: u64) -> bool {
+        self.asks.waits(key)
+    }
+
     /// Move the job under `key`, while it waits for the pack, up to
     /// `priority`.
     pub(in crate::app::state) fn promote(&mut self, key: u64, priority: Priority) {

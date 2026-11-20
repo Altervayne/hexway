@@ -9,7 +9,7 @@
 //! wake the host, which outlives them, and stop with the others at quit.
 
 // -- Std Imports --
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
@@ -196,6 +196,20 @@ impl ImageryWorker {
         self.recheck.promote(key, priority);
     }
 
+    /// Whether a job under `key` waits for the pack or a lane, is out on
+    /// one, or has answered and not been taken: asking again would double it.
+    pub(in crate::app) fn pending(&self, key: u64) -> bool {
+        let read = self.read_outcomes.lock().unwrap_or_else(PoisonError::into_inner);
+        let answered = self.settled.iter().chain(read.iter()).any(|outcome| outcome.job.key == key);
+        answered || self.pack.waits(key) || self.lanes.holds(key) || self.recheck.holds_slow(key)
+    }
+
+    /// The generation of each recheck queued, by key, for a test.
+    #[cfg(test)]
+    pub(in crate::app::state) fn queued_rechecks(&self) -> Vec<(u64, u64)> {
+        self.recheck.queued_rechecks()
+    }
+
     /// Let go of the jobs under `keys` no longer wanted, while they wait for
     /// the pack or a lane; returns the keys let go, whose answers will never
     /// come. A job a lane holds already is answered as usual.
@@ -284,9 +298,30 @@ fn is_read(work: &ImageryWork) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{ImageryWork, is_read};
+    use super::super::cache_tests::{app_job, imagery, stop};
+    use super::super::icon_cache_worker::CacheSenses;
+    use super::{ImageryOutcome, ImageryResult, ImageryWork, is_read};
     use crate::app::account::AccountAsk;
-    use crate::platform::{IconPass, IconSource};
+    use crate::config::scratch::ScratchDirectory;
+    use crate::platform::{IconPass, IconResult, IconSource};
+    use std::time::Instant;
+
+    #[test]
+    fn an_answer_given_and_not_yet_taken_is_still_pending() {
+        let scratch = ScratchDirectory::new("pending_untaken");
+        let (mut workers, cache, _served, _signals) = imagery(scratch.path.join("icons.bin"), CacheSenses::system());
+        let unavailable = || ImageryResult::Pixels(IconResult::Unavailable);
+        workers.settle(app_job(7), unavailable());
+        let outcome = ImageryOutcome { job: app_job(8), result: unavailable() };
+        workers.read_outcomes.lock().expect("the answers lock").push(outcome);
+        assert!(workers.pending(7) && workers.pending(8), "answered here, not yet taken");
+        assert!(!workers.pending(9));
+        let (answers, _) = workers.take_answers(|_| false, Instant::now());
+        assert_eq!(answers.len(), 2);
+        assert!(!workers.pending(7) && !workers.pending(8), "taken");
+        drop(workers);
+        stop(cache);
+    }
 
     #[test]
     fn the_account_its_picture_and_the_programs_go_to_the_reads_worker_and_icons_to_the_lanes() {

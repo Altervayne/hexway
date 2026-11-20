@@ -138,7 +138,7 @@ fn a_size_that_does_not_fit_its_box_is_never_stored() {
 }
 
 #[test]
-fn a_changed_build_or_theme_marks_a_full_recheck_until_it_is_done() {
+fn a_changed_build_or_theme_marks_a_full_recheck_and_a_save_leaves_it_due() {
     let scratch = ScratchDirectory::new("icon_pack_environment");
     let (path, _) = three_entry_pack(&scratch);
     for changed in [PackEnvironment { os_build: 26_201, ..ENVIRONMENT }, PackEnvironment { light_theme: true, ..ENVIRONMENT }] {
@@ -147,13 +147,8 @@ fn a_changed_build_or_theme_marks_a_full_recheck_until_it_is_done() {
         assert_eq!(pack.entry_count(), 3, "entries stay until each is checked");
         pack.touch(1, TODAY + 1);
         pack.save(TODAY + 1, ICON_PACK_CAP).expect("saved");
-        let mut pack = IconPack::load(path.clone(), changed);
-        assert!(pack.full_recheck_due(), "a save before the recheck finished keeps it due");
-        pack.finish_full_recheck();
-        assert!(!pack.full_recheck_due() && pack.has_changes());
-        pack.save(TODAY + 1, ICON_PACK_CAP).expect("saved");
-        assert!(!IconPack::load(path.clone(), changed).full_recheck_due());
-        assert!(IconPack::load(path.clone(), ENVIRONMENT).full_recheck_due(), "and back again");
+        assert!(IconPack::load(path.clone(), changed).full_recheck_due(), "a save keeps it due");
+        assert!(!IconPack::load(path.clone(), ENVIRONMENT).full_recheck_due(), "the header still names the old environment");
     }
 }
 
