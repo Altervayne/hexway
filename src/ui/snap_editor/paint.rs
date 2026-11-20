@@ -7,10 +7,11 @@
 //! the marks' paths between frames and paints the mark a drag is making.
 
 // -- Crate Imports --
-use super::paint_cache::{MarkPaths, PathCache, point};
+use super::paint_cache::{MarkPaths, PathCache, point, text_inset};
+use crate::render::theme::{Palette, Rgb8, contrast_ratio, label_colour_on};
 use crate::render::{
     Color, DocumentView, Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, PathCap, PathFinish, PathJoin,
-    RenderContext, Sampling,
+    RenderContext, Sampling, SizedLayout,
 };
 use crate::screen_tools::{Document, Mark, MarkId, MarkKind, StillPoint, StillRect, blocks};
 
@@ -18,14 +19,21 @@ use crate::screen_tools::{Document, Mark, MarkId, MarkKind, StillPoint, StillRec
 const HIGHLIGHT_ALPHA: f32 = 0.40;
 /// The miter limit of a rectangle's corners.
 const MITRE_LIMIT: f32 = 4.0;
+/// A step's number, in radii of its badge: 0.52 of the badge across, and
+/// smaller with three digits.
+const NUMBER_SIZE: f32 = 1.04;
+const LONG_NUMBER_SIZE: f32 = 0.72;
 
-/// The still the marks lie on: its key on the device, its size, and its
-/// premultiplied BGRA pixels, which a pixelated region averages.
+/// The still the marks lie on: its key on the device, its size, its
+/// premultiplied BGRA pixels, which a pixelated region averages, and its
+/// still pixels to a DIP of the screen it was taken on, which a text's plate
+/// is measured in.
 #[derive(Clone, Copy, Debug)]
 pub struct BaseStill<'a> {
     pub key: u64,
     pub size: (u32, u32),
     pub bgra: &'a [u8],
+    pub scale: f32,
 }
 
 /// Where a mark paints among the others: pixelation just over the base,
@@ -76,17 +84,34 @@ pub fn paint_scene(
     paths.begin();
     let painted = context.with_document(view, |scope| {
         scope.draw_image_scaled(base.key, whole, whole, Sampling::at_zoom(zoom))?;
-        let fresh = |mark: &Mark| MarkPaths::of(mark, mark.width.max(thin));
+        let fresh = |scope: &RenderContext<'_>, mark: &Mark| {
+            MarkPaths::of(mark, mark.width.max(thin), base.scale).laid_out(mark, &scope.measure_context())
+        };
+        // A step's number is its place among the steps in the document's order.
+        let label = |paths: &mut PathCache, scope: &RenderContext<'_>, mark: &Mark, number: u32| {
+            let share = if number > 99 { LONG_NUMBER_SIZE } else { NUMBER_SIZE };
+            if mark.is_step() { paths.number(number, mark.width * share, &scope.measure_context()) } else { None }
+        };
+        let mut steps = 0;
         for wanted in 0..3 {
             for mark in document.marks().iter().filter(|mark| layer(mark) == wanted) {
+                steps += u32::from(mark.is_step());
+                let number = label(paths, scope, mark, steps);
                 match previews.iter().find(|preview| preview.id == mark.id) {
-                    Some(changed) => paint_mark(scope, changed, &fresh(changed), (base, thin))?,
-                    None => paint_mark(scope, mark, paths.paths(mark, thin), (base, thin))?,
+                    Some(changed) => {
+                        let built = fresh(scope, changed);
+                        paint_mark(scope, changed, &built, (base, thin, number.as_ref()))?;
+                    }
+                    None => {
+                        let built = paths.paths(mark, (thin, base.scale), &scope.measure_context());
+                        paint_mark(scope, mark, built, (base, thin, number.as_ref()))?;
+                    }
                 }
             }
             // A mark in the making lies over the others, under the solid blocks.
             for making in previews.iter().filter(|preview| preview.id == MarkId(0) && wanted == 1) {
-                paint_mark(scope, making, &fresh(making), (base, thin))?;
+                let (built, number) = (fresh(scope, making), label(paths, scope, making, steps + 1));
+                paint_mark(scope, making, &built, (base, thin, number.as_ref()))?;
             }
         }
         Ok(())
@@ -103,12 +128,23 @@ fn finish(cap: PathCap, join: PathJoin) -> PathFinish {
     PathFinish { cap, join, miter_limit: MITRE_LIMIT }
 }
 
-/// Paint one mark with its `paths`; `thin` is a device pixel in still pixels.
+/// The colour text takes on a plate of `ink`: the palette's text or its
+/// surface, whichever reads on it, else whichever reads better.
+pub(super) fn label_on(ink: Color) -> Color {
+    let palette = &Palette::CORRIDOR;
+    label_colour_on(ink, palette).unwrap_or_else(|| {
+        let ratio = |text: Color| contrast_ratio(Rgb8::from_color(ink), Rgb8::from_color(text));
+        if ratio(palette.text_primary) >= ratio(palette.surface_base) { palette.text_primary } else { palette.surface_base }
+    })
+}
+
+/// Paint one mark with its `paths`; `thin` is a device pixel in still pixels,
+/// and `number` a step's number laid out.
 fn paint_mark(
     scope: &mut RenderContext<'_>,
     mark: &Mark,
     paths: &MarkPaths,
-    (base, thin): (BaseStill<'_>, f32),
+    (base, thin, number): (BaseStill<'_>, f32, Option<&SizedLayout>),
 ) -> Result<(), RenderError> {
     let ink = Color::from_rgb8(mark.ink.red, mark.ink.green, mark.ink.blue);
     let width = mark.width.max(thin);
@@ -139,12 +175,31 @@ fn paint_mark(
             }
             scope.stroke_ellipse(centre, LogicalSize { width: across, height: down }, width, ink)
         }
-        MarkKind::Step { .. } => paths.fill.as_ref().map_or(Ok(()), |badge| scope.fill_path(badge, ink)),
+        MarkKind::Step { centre } => {
+            if let Some(badge) = &paths.fill {
+                scope.fill_path(badge, ink)?;
+            }
+            number.map_or(Ok(()), |number| paint_number(scope, *centre, number, ink))
+        }
         MarkKind::Solid { bounds } => scope.fill_rectangle(rect(*bounds), ink),
         MarkKind::Mosaic { bounds, block } => paint_mosaic(scope, base, (*bounds, *block), thin),
-        // The canvas has no sized text, so a text mark has no glyphs here.
-        MarkKind::Text { .. } => Ok(()),
+        MarkKind::Text { bounds, plate, .. } => {
+            if let Some(back) = &paths.fill {
+                scope.fill_path(back, ink)?;
+            }
+            let (across, down) = text_inset(base.scale, *plate);
+            let colour = if *plate { label_on(ink) } else { ink };
+            let at = LogicalPoint { x: bounds.left + across, y: bounds.top + down };
+            paths.text.as_ref().map_or(Ok(()), |layout| scope.draw_sized_layout(layout, at, colour))
+        }
     }
+}
+
+/// A step's `number`, centred on its badge about `centre`.
+fn paint_number(scope: &mut RenderContext<'_>, centre: StillPoint, number: &SizedLayout, ink: Color) -> Result<(), RenderError> {
+    let extent = number.extent;
+    let at = LogicalPoint { x: centre.x - extent.width / 2.0, y: centre.y - extent.height / 2.0 };
+    scope.draw_sized_layout(number, at, label_on(ink))
 }
 
 /// A freehand stroke along its smoothed path; one point is a disc.
@@ -226,7 +281,12 @@ mod tests {
 
     /// `document` over the still `bgra` under `view`, in a square of `side` pixels.
     fn paint(device: &RenderDevice, document: &Document, bgra: &[u8], view: DocumentView, side: u32) -> Vec<u8> {
-        let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra };
+        paint_taken_at(device, document, (bgra, 1.0), view, side)
+    }
+
+    /// `paint` of a still taken at `scale`.
+    fn paint_taken_at(device: &RenderDevice, document: &Document, (bgra, scale): (&[u8], f32), view: DocumentView, side: u32) -> Vec<u8> {
+        let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra, scale };
         let drawn = device.draw_pixels(side, 96, |context| paint_document(context, document, base, view));
         drawn.expect("painted").bytes().to_vec()
     }
@@ -250,7 +310,7 @@ mod tests {
         let moved = document.mark(id).expect("kept").moved(16.0, 16.0);
         let fresh = Mark::new(MarkId(0), MarkKind::Rectangle { bounds: rect(4.0, 20.0, 28.0, 30.0) }, ink(255, 0, 0), 2.0);
         let previews = [moved, fresh];
-        let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra: &bgra };
+        let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra: &bgra, scale: 1.0 };
         let live = Live { paths: &mut PathCache::default(), previews: &previews };
         let drawn = device.draw_pixels(SIDE, 96, |context| paint_scene(context, &document, base, DocumentView::IDENTITY, live));
         let drawn = drawn.expect("painted").bytes().to_vec();
@@ -332,5 +392,52 @@ mod tests {
         let [blue, green, red] = at(&drawn, 64, (50, 16));
         assert!(blue == 0 && (100..=104).contains(&green) && green == red, "yellow over black at 0.4 is 102: {green}");
         assert_eq!(at(&drawn, 64, (20, 30)), [255, 255, 255], "off the stroke, the base");
+    }
+
+    #[test]
+    fn a_step_badge_shows_its_place_among_the_steps_in_a_colour_unlike_its_ink() {
+        let device = RenderDevice::new().expect("a render device");
+        let bgra = still(&device);
+        let blue = ink(30, 80, 200);
+        let badge = |document: &mut Document| document.add(MarkKind::Step { centre: StillPoint { x: 16.0, y: 16.0 } }, blue, 14.0).expect("a step");
+        let mut first = document();
+        badge(&mut first);
+        let mut second = document();
+        second.add(MarkKind::Step { centre: StillPoint { x: 3.0, y: 3.0 } }, blue, 3.0).expect("an earlier step");
+        badge(&mut second);
+        let patch = |document: &Document| {
+            let drawn = paint(&device, document, &bgra, DocumentView::IDENTITY, SIDE);
+            (10..23).flat_map(|y| (11..21).map(move |x| (x, y))).map(|place| at(&drawn, SIDE, place)).collect::<Vec<[u8; 3]>>()
+        };
+        let (one, two) = (patch(&first), patch(&second));
+        let unlike_ink = |patch: &[[u8; 3]]| patch.iter().filter(|pixel| pixel.iter().zip([200, 80, 30]).any(|(got, ink)| got.abs_diff(ink) > 60)).count();
+        assert!(unlike_ink(&one) > 10 && unlike_ink(&two) > 10, "a number is drawn on each badge: {} {}", unlike_ink(&one), unlike_ink(&two));
+        assert_ne!(one, two, "the second badge in order shows 2, not 1");
+    }
+
+    #[test]
+    fn text_sits_6_by_3_capture_dips_into_its_plate_in_a_readable_colour_and_bare_text_is_drawn_in_its_ink() {
+        let device = RenderDevice::new().expect("a render device");
+        let bgra = still(&device);
+        let blue = ink(30, 80, 200);
+        let text = |plate: bool| MarkKind::Text { bounds: rect(1.0, 4.0, 31.0, 28.0), text: "W\nW".to_owned(), plate };
+        let mut plated = document();
+        plated.add(text(true), blue, 8.0).expect("text on a plate");
+        let mut bare = document();
+        bare.add(text(false), blue, 8.0).expect("bare text");
+        let on_plate = paint(&device, &plated, &bgra, DocumentView::IDENTITY, SIDE);
+        let (doubled, alone) = (paint_taken_at(&device, &plated, (&bgra, 2.0), DocumentView::IDENTITY, SIDE), paint(&device, &bare, &bgra, DocumentView::IDENTITY, SIDE));
+        // Clear of the plate's rounded corners, 8 still pixels round at 200 percent.
+        let area = || (5..27).flat_map(|y| (6..31).map(move |x| (x, y)));
+        assert_eq!(at(&on_plate, SIDE, (28, 16)), [200, 80, 30], "the plate fills the bounds in the ink");
+        assert_eq!(at(&alone, SIDE, (28, 16)), [0, 0, 0], "no plate: the base's black half past the text");
+        let bluish = |pixel: [u8; 3]| u16::from(pixel[0]) > u16::from(pixel[2]) + 60;
+        let light = |pixel: [u8; 3]| pixel.iter().all(|channel| *channel > 120) && !bluish(pixel);
+        let first_x = |picture: &[u8]| area().filter(|place| light(at(picture, SIDE, *place))).map(|(x, _)| x).min().expect("the label colour shows");
+        let first_y = |picture: &[u8]| area().filter(|place| light(at(picture, SIDE, *place))).map(|(_, y)| y).min().expect("the label colour shows");
+        assert!((7..=8).contains(&first_x(&on_plate)), "6 in from the plate's left edge at 1: {}", first_x(&on_plate));
+        assert_eq!(first_x(&doubled) - first_x(&on_plate), 6, "12 still pixels in on a capture at 200 percent");
+        assert_eq!(first_y(&doubled) - first_y(&on_plate), 3, "and 6 down instead of 3");
+        assert!(area().any(|place| bluish(at(&alone, SIDE, place))), "bare text is drawn in its ink");
     }
 }

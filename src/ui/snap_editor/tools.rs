@@ -12,10 +12,11 @@ use crate::render::theme::ink_colours::ORANGE;
 use crate::screen_tools::{Mark, MarkId, MarkKind, Pixel, Refusal};
 
 /// The widths of the three thicknesses, in DIPs: pen, arrow, rectangle and
-/// ellipse; the highlighter; and a step badge across its corners.
+/// ellipse; the highlighter; a step badge across its corners; and text.
 const STROKE_WIDTHS: [f32; 3] = [2.0, 4.0, 8.0];
 const HIGHLIGHTER_WIDTHS: [f32; 3] = [12.0, 20.0, 32.0];
 const BADGE_ACROSS: [f32; 3] = [20.0, 28.0, 36.0];
+const TEXT_SIZES: [f32; 3] = [14.0, 20.0, 32.0];
 
 /// Whether a press on the canvas with `tool` draws a mark.
 pub fn draws(tool: EditorTool) -> bool {
@@ -26,12 +27,14 @@ pub fn draws(tool: EditorTool) -> bool {
 }
 
 /// The width of a mark of `tool` at thickness `place` (0 thin to 2 thick)
-/// from a capture taken at `scale`: a stroke's width, a badge's radius.
+/// from a capture taken at `scale`: a stroke's width, a badge's radius, a
+/// text's size.
 pub fn thickness_width(tool: EditorTool, place: usize, scale: f32) -> f32 {
     let place = place.min(2);
     match tool {
         EditorTool::Highlighter => HIGHLIGHTER_WIDTHS[place] * scale,
         EditorTool::Step => BADGE_ACROSS[place] / 2.0 * scale,
+        EditorTool::Text => TEXT_SIZES[place] * scale,
         _ => STROKE_WIDTHS[place] * scale,
     }
 }
@@ -134,7 +137,7 @@ mod tests {
 
     /// `document` painted over `bgra` at the identity view.
     fn paint(device: &RenderDevice, document: &Document, bgra: &[u8]) -> Vec<u8> {
-        let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra };
+        let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra, scale: 1.0 };
         let drawn = device.draw_pixels(SIDE, 96, |context| paint_document(context, document, base, DocumentView::IDENTITY));
         drawn.expect("painted").bytes().to_vec()
     }
@@ -151,6 +154,7 @@ mod tests {
             (EditorTool::Arrow, [2.0, 4.0, 8.0]),
             (EditorTool::Highlighter, [12.0, 20.0, 32.0]),
             (EditorTool::Step, [10.0, 14.0, 18.0]),
+            (EditorTool::Text, [14.0, 20.0, 32.0]),
         ] {
             for (place, wanted) in at_one.into_iter().enumerate() {
                 assert_eq!(thickness_width(tool, place, 1.0), wanted, "{tool:?} {place}");

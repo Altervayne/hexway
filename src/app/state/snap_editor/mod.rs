@@ -125,7 +125,8 @@ impl EditorInstance {
         let scale = DpiScale::from_dots_per_inch(dpi);
         let across = LogicalSize { width: scale.physical_to_logical(size.width as i32), height: scale.physical_to_logical(size.height as i32) };
         self.view.set_window(self.handle.is_foreground(), self.handle.is_maximized());
-        let base = BaseStill { key: Self::key_of(self.serial), size: (self.base.width(), self.base.height()), bgra: self.base.bytes() };
+        let (still, scale) = ((self.base.width(), self.base.height()), self.view.capture_scale());
+        let base = BaseStill { key: Self::key_of(self.serial), size: still, bgra: self.base.bytes(), scale };
         let scene = EditorScene { document: &self.document, base };
         let view = &mut self.view;
         self.surface.draw(render_device, look.palette.surface_base, |context| draw_snap_editor(context, look, view, across, &scene))?;
@@ -243,6 +244,7 @@ impl AppState {
             editor.refused = still_refused(editor.refused, editor.handle.is_foreground());
             editor.handle.invalidate_all();
         }
+        self.follow_text_carets();
         self.drop_editor_tip();
     }
 
@@ -256,20 +258,13 @@ impl AppState {
             self.note_render_failure("Hexsnap editor resize failed", &error);
         }
         self.draw_snap_editor(window);
-    }
-
-    /// Follow the size and scale the editor `window` reports now, then draw:
-    /// a show from inside a handler loses its own size message.
-    fn sync_snap_editor(&mut self, window: WindowHandle) {
-        if window.is_minimized() {
-            return;
-        }
-        self.on_snap_editor_resize(window, window.client_size(), window.dpi());
+        self.follow_text_caret(window, true);
     }
 
     /// Close the editor `window` is, and only it; its button goes.
     pub(super) fn close_snap_editor(&mut self, window: WindowHandle) {
         self.drop_editor_tip();
+        window.place_system_caret(None);
         let device = &self.render_device;
         self.snap_editors.open.retain(|editor| {
             let stays = editor.handle != window;
@@ -286,6 +281,7 @@ impl AppState {
         if !self.snap_editors.open.is_empty() {
             self.drop_editor_tip();
             for editor in self.snap_editors.open.drain(..) {
+                editor.handle.place_system_caret(None);
                 self.render_device.release_big_image(EditorInstance::key_of(editor.serial));
             }
             self.refresh_window_lists();

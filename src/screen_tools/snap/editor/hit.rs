@@ -1,7 +1,8 @@
 //! What lies under a point: the handle of a selected mark, else the topmost
 //! mark. Every test takes a slack in still pixels, so a thin stroke is easy to
 //! land on whatever the zoom. Arrows carry two handles, boxes eight; a pen
-//! stroke, a highlighter stroke or a step badge moves whole and carries none.
+//! stroke, a highlighter stroke, a step badge or a text moves whole and
+//! carries none, a text's size being its own.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -36,7 +37,7 @@ pub enum Hit {
 pub fn handles(mark: &Mark) -> Vec<(Handle, StillPoint)> {
     match &mark.kind {
         MarkKind::Arrow { from, to, .. } => vec![(Handle::Start, *from), (Handle::End, *to)],
-        MarkKind::Rectangle { bounds } | MarkKind::Ellipse { bounds } | MarkKind::Text { bounds, .. } | MarkKind::Solid { bounds } | MarkKind::Mosaic { bounds, .. } => {
+        MarkKind::Rectangle { bounds } | MarkKind::Ellipse { bounds } | MarkKind::Solid { bounds } | MarkKind::Mosaic { bounds, .. } => {
             let (middle_x, middle_y) = ((bounds.left + bounds.right) / 2.0, (bounds.top + bounds.bottom) / 2.0);
             let at = |x, y| StillPoint { x, y };
             vec![
@@ -50,7 +51,7 @@ pub fn handles(mark: &Mark) -> Vec<(Handle, StillPoint)> {
                 (Handle::Left, at(bounds.left, middle_y)),
             ]
         }
-        MarkKind::Pen { .. } | MarkKind::Highlighter { .. } | MarkKind::Step { .. } => Vec::new(),
+        MarkKind::Pen { .. } | MarkKind::Highlighter { .. } | MarkKind::Step { .. } | MarkKind::Text { .. } => Vec::new(),
     }
 }
 
@@ -194,14 +195,17 @@ mod tests {
     }
 
     #[test]
-    fn handles_are_two_for_an_arrow_eight_for_a_box_and_none_for_a_stroke_or_a_step() {
+    fn handles_are_two_for_an_arrow_eight_for_a_box_and_none_for_a_stroke_a_step_or_a_text() {
         let arrow = Mark::new(MarkId(1), MarkKind::Arrow { from: point(0.0, 0.0), to: point(9.0, 9.0), line: false }, INK, 3.0);
         let boxed = Mark::new(MarkId(2), MarkKind::Rectangle { bounds: rect(0.0, 0.0, 9.0, 9.0) }, INK, 3.0);
         let pen = Mark::new(MarkId(3), MarkKind::Pen { points: vec![point(0.0, 0.0), point(9.0, 9.0)] }, INK, 3.0);
         let light = Mark::new(MarkId(4), MarkKind::Highlighter { points: vec![point(0.0, 0.0), point(9.0, 9.0)] }, INK, 12.0);
         let badge = Mark::new(MarkId(5), MarkKind::Step { centre: point(4.0, 4.0) }, INK, 12.0);
-        let counts = [&arrow, &boxed, &pen, &light, &badge].map(|mark| handles(mark).len());
-        assert_eq!(counts, [2, 8, 0, 0, 0]);
+        let text = Mark::new(MarkId(6), MarkKind::Text { bounds: rect(0.0, 0.0, 90.0, 30.0), text: "Hi".to_owned(), plate: true }, INK, 20.0);
+        let counts = [&arrow, &boxed, &pen, &light, &badge, &text].map(|mark| handles(mark).len());
+        assert_eq!(counts, [2, 8, 0, 0, 0, 0]);
+        let marks = [Arc::new(text)];
+        assert_eq!(hit(&marks, &[MarkId(6)], point(90.0, 30.0), 3.0), Some(Hit::Body(MarkId(6))), "a selected text's corner moves it");
     }
 
     #[test]

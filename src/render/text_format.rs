@@ -28,14 +28,14 @@ const GRAYSCALE_ENHANCED_CONTRAST: f32 = 1.0;
 // ###########
 
 /// A null-terminated UTF-16 copy of `text`, for a `PCWSTR` argument.
-fn wide(text: &str) -> Vec<u16> {
+pub(super) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 /// The family a style draws in: its optical size of the variable font when the
 /// system has it, else the fallback family, with that family's metrics at the
 /// style's weight.
-fn resolve_family(
+pub(super) fn resolve_family(
     collection: &IDWriteFontCollection,
     family: FontFamily,
     weight: DWRITE_FONT_WEIGHT,

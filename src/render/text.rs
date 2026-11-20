@@ -2,6 +2,8 @@
 //! `TextStyle`, the tabular-figures typography, and the two rendering
 //! parameter sets a surface picks between. Single-string runs only: no rich
 //! text, never wrapped, trimmed with an ellipsis when too long for its rect.
+//! The store of the formats of text at a size of its own lives here too; that
+//! text is laid out in `canvas_text`.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectWrite::{
@@ -17,6 +19,7 @@ use windows::core::Interface;
 
 // -- Crate Imports --
 use super::Error;
+use super::canvas_text::SizedFormats;
 use super::device::hresult_code;
 use super::geometry::LogicalSize;
 use super::text_format::{create_format, create_rendering_params};
@@ -52,6 +55,8 @@ pub struct TextCore {
     /// Each style's line height and baseline from the line's top, in
     /// `TextStyle::ALL` order, measured once.
     lines: Vec<(f32, f32)>,
+    /// The formats of text at a size of its own, made as asked for.
+    pub(super) sized: SizedFormats,
 }
 
 impl TextCore {
@@ -87,6 +92,7 @@ impl TextCore {
             default_rendering,
             grayscale_rendering,
             lines: Vec::new(),
+            sized: SizedFormats::new(collection),
         };
         core.lines = TextStyle::ALL.iter().map(|style| core.measure_line(*style)).collect::<Result<_, _>>()?;
         Ok(core)
@@ -244,7 +250,7 @@ impl TextCore {
 /// Safe text measurement over the shared `TextCore`, so `ui` never names a
 /// DirectWrite type.
 pub struct MeasureContext<'a> {
-    text_core: &'a TextCore,
+    pub(super) text_core: &'a TextCore,
 }
 
 impl MeasureContext<'_> {

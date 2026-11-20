@@ -142,7 +142,7 @@ mod tests {
 
     /// The canvas drawn alone in `area` of a `SIDE` square at 96 DPI.
     fn canvas_in(device: &RenderDevice, (style, area): (BarStyle, LogicalRect), view: &mut EditorView, parts: &(Vec<u8>, Document)) -> Vec<u8> {
-        let base = BaseStill { key: KEY, size: STILL, bgra: &parts.0 };
+        let base = BaseStill { key: KEY, size: STILL, bgra: &parts.0, scale: 1.0 };
         let scene = EditorScene { document: &parts.1, base };
         let drawn = device.draw_pixels(SIDE, 96, |context| view.draw_canvas(context, (&Palette::CORRIDOR, style), area, &scene));
         drawn.expect("the canvas").bytes().to_vec()
@@ -166,7 +166,7 @@ mod tests {
         assert_eq!(view.zoom.percent(), 100);
         let still = view.zoom.still_rect();
         let (left, top) = (still.left as u32, still.top as u32);
-        let base = BaseStill { key: KEY, size: STILL, bgra: &parts.0 };
+        let base = BaseStill { key: KEY, size: STILL, bgra: &parts.0, scale: 1.0 };
         let export = device
             .draw_pixels_sized(STILL.0, STILL.1, |context| paint_document(context, &parts.1, base, DocumentView::IDENTITY))
             .expect("the export");

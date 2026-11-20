@@ -45,7 +45,7 @@ pub(super) struct Look {
 }
 
 /// The look of `mark` on a capture taken at `scale`, when it has one.
-fn look_of(mark: &Mark, scale: f32) -> Option<Look> {
+pub(super) fn look_of(mark: &Mark, scale: f32) -> Option<Look> {
     let family = family_of(mark)?;
     let gap = |place: usize| (thickness_width(family, place, scale) - mark.width).abs();
     let place = (0..3).min_by(|first, second| gap(*first).total_cmp(&gap(*second))).unwrap_or(1);
@@ -79,12 +79,6 @@ impl EditorView {
         changed
     }
 
-    /// The edit that gives the selection an ink, a thickness place, or both;
-    /// none when nothing is selected.
-    pub fn restyle(&self, ink: Option<Pixel>, place: Option<usize>) -> Option<Edit> {
-        (!self.selection.is_empty()).then(|| Edit::Restyle { ids: self.selection.clone(), ink, place, scale: self.capture_scale })
-    }
-
     /// Ctrl+A, with Select armed: every mark is selected. Whether that changed.
     pub fn select_all(&mut self, document: &Document) -> bool {
         let all: Vec<MarkId> = document.marks().iter().map(|mark| mark.id).collect();
@@ -107,13 +101,13 @@ impl EditorView {
     }
 
     /// The still point under `at`, as the pointer sits on it.
-    fn exact_point(&self, at: LogicalPoint) -> StillPoint {
+    pub(super) fn exact_point(&self, at: LogicalPoint) -> StillPoint {
         let (x, y) = self.zoom.still_at(at);
         StillPoint { x, y }
     }
 
     /// `dips` of the window in still pixels at this zoom.
-    fn in_still(&self, dips: f32) -> f32 {
+    pub(super) fn in_still(&self, dips: f32) -> f32 {
         dips / self.zoom.per_pixel()
     }
 
@@ -131,7 +125,7 @@ impl EditorView {
 
     /// What lies under `at`: a grip of the lone selected mark, with Select
     /// armed, else the topmost mark.
-    fn pick(&self, document: &Document, at: LogicalPoint) -> Option<Hit> {
+    pub(super) fn pick(&self, document: &Document, at: LogicalPoint) -> Option<Hit> {
         let exact = self.exact_point(at);
         let lone: &[MarkId] = if self.tool == EditorTool::Select { &self.selection } else { &[] };
         if let [lone] = lone {
@@ -259,9 +253,9 @@ impl EditorView {
         }
     }
 
-    /// The marks a drag or a gesture changes or makes, as they stand now: the
-    /// canvas paints each over the document's own of the same id, and a new
-    /// one, which has the id 0, over all.
+    /// The marks a drag, a gesture or the text box changes or makes, as they
+    /// stand now: the canvas paints each over the document's own of the same
+    /// id, and a new one, which has the id 0, over all.
     pub fn live_marks(&self, document: &Document) -> Vec<Mark> {
         let mut live: Vec<Mark> = match self.drag {
             Some(Drag::Move { by, .. }) if by != (0.0, 0.0) => {
@@ -275,6 +269,7 @@ impl EditorView {
             _ => Vec::new(),
         };
         live.extend(self.preview());
+        live.extend(self.box_mark());
         live
     }
 

@@ -3,7 +3,7 @@
 //! the arrows edit the selection, Ctrl+A selects every mark with Select
 //! armed, and Ctrl+Enter is Done. Tab walks a ring over the rail's cells and
 //! then the strip's, in the order they are drawn, and Enter acts on the cell
-//! it rests on. Nothing acts while a menu is open or a drag is going, which
+//! it rests on, or with none opens a lone selected text mark. Nothing acts while a menu is open or a drag is going, which
 //! only Esc ends. A key makes an effect (an edit of the document, an outcome
 //! for the window) and never touches the document itself.
 
@@ -215,6 +215,8 @@ impl EditorView {
                     if self.menu_open {
                         self.focus = Some(EditorTarget::DoneChoice(self.done_choice()));
                     }
+                } else {
+                    effect.redraw = self.reopen_selected(document);
                 }
             }
             EditorKey::Done => effect.outcome = EditorOutcome::Done(self.done_choice()),
@@ -241,7 +243,7 @@ impl EditorView {
 mod tests {
     use super::{EditorKey, KeyEffect, ring, tool_of};
     use crate::config::{EditorDone, EditorState, EditorTool};
-    use crate::render::LogicalRect;
+    use crate::render::{LogicalRect, RenderDevice};
     use crate::screen_tools::{Document, EditLabel, MarkKind, Pixel, StillPoint, StillRect};
     use crate::ui::snap_editor::edit::Edit;
     use crate::ui::snap_editor::{CaptionPart, EditorOutcome, EditorTarget, EditorView};
@@ -383,17 +385,19 @@ mod tests {
         let first = view.selection()[0];
         let nudge = |held| EditorKey::Nudge { across: 1, down: 0, big: false, held };
         let left = |document: &Document| document.mark(first).expect("kept").frame().left;
-        view.press_key(&mut document, nudge(false));
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        view.press_key(&mut document, &measure, nudge(false));
         for _ in 0..4 {
-            view.press_key(&mut document, nudge(true));
+            view.press_key(&mut document, &measure, nudge(true));
         }
         assert_eq!(left(&document), 15.0);
         assert_eq!(view.undo, Some(EditLabel::Moved));
         view.end_nudge();
-        view.press_key(&mut document, nudge(true));
+        view.press_key(&mut document, &measure, nudge(true));
         assert_eq!(left(&document), 16.0);
-        view.press_key(&mut document, nudge(false));
-        view.press_key(&mut document, nudge(true));
+        view.press_key(&mut document, &measure, nudge(false));
+        view.press_key(&mut document, &measure, nudge(true));
         assert_eq!(left(&document), 18.0);
         document.undo();
         assert_eq!(left(&document), 16.0, "the new press was a step of its own");
@@ -412,13 +416,15 @@ mod tests {
         view.select_all(&document);
         let by = |view: &mut EditorView, document: &Document, across, big| view.key(EditorKey::Nudge { across, down: 0, big, held: false }, document).edit;
         assert_eq!(by(&mut view, &document, -1, true),Some(Edit::Move { ids: view.selection().to_vec(), by: (-10.0, 0.0) }), "10 to the edge");
-        view.press_key(&mut document, EditorKey::Nudge { across: -1, down: 0, big: true, held: false });
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        view.press_key(&mut document, &measure, EditorKey::Nudge { across: -1, down: 0, big: true, held: false });
         assert_eq!(by(&mut view, &document, -1, false), None, "the rectangle sits on the edge");
         assert!(document.mark(view.selection()[0]).expect("kept").bounds().left >= 0.0);
-        view.press_key(&mut document, EditorKey::Nudge { across: 1, down: 0, big: true, held: false });
+        view.press_key(&mut document, &measure, EditorKey::Nudge { across: 1, down: 0, big: true, held: false });
         let right = |document: &Document| document.marks().iter().map(|mark| mark.bounds().right).fold(0.0, f32::max);
         for _ in 0..50 {
-            view.press_key(&mut document, EditorKey::Nudge { across: 1, down: 0, big: true, held: false });
+            view.press_key(&mut document, &measure, EditorKey::Nudge { across: 1, down: 0, big: true, held: false });
         }
         assert_eq!(right(&document), 400.0, "the farthest mark stops on the right edge");
     }

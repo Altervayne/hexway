@@ -9,7 +9,8 @@
 //! armed an edit of the selection, each made in the document when the button
 //! comes up. Esc closes a menu that is open, or drops a mark or a drag in the
 //! making, or clears the selection, else closes the window, each through the
-//! one close request. The other keys are the editor's own (`keys`). The tail
+//! one close request. The other keys are the editor's own (`keys`). An open
+//! text box takes a press first and every key but the zoom's. The tail
 //! of the input that confirmed the capture is held back first (`arrival`).
 
 // -- Std Imports --
@@ -87,14 +88,25 @@ impl AppState {
             MouseEvent::Pressed { button: MouseButton::Left, position, modifiers, .. } => {
                 let origin = window.client_origin();
                 let at = VirtualPoint { x: origin.x + position.x, y: origin.y + position.y };
-                let rule = DoubleClick { within: double_click_time(), apart: double_click_rect() };
-                let reaches = editor.arrival.lets_press(at, Instant::now(), rule);
+                let (rule, now) = (DoubleClick { within: double_click_time(), apart: double_click_rect() }, Instant::now());
+                let reaches = editor.arrival.lets_press(at, now, rule);
                 let over = editor.target_at(position).filter(|_| reaches);
                 let on_canvas = editor.point_at(position);
-                let panning = reaches && space_held() && editor.view.begin_pan(on_canvas);
-                let on_still = reaches && !panning && over.is_none();
-                let drawing = on_still && (editor.view.begin_mark(on_canvas) || editor.view.begin_select(&editor.document, on_canvas, modifiers.shift));
-                !panning && (editor.view.press(over) | drawing)
+                // An open text box takes the press first: it places its caret, or closes.
+                let measure = self.render_device.text_core().measure_context();
+                let typing = reaches && editor.view.is_typing();
+                if typing && editor.view.press_while_typing(&mut editor.document, &measure, (over, on_canvas), modifiers.shift) {
+                    true
+                } else {
+                    let panning = reaches && space_held() && editor.view.begin_pan(on_canvas);
+                    let on_still = reaches && !panning && over.is_none();
+                    let view = &mut editor.view;
+                    let opened = on_still && view.reopen_at(&editor.document, (on_canvas, at), (now, rule));
+                    let begun = on_still && (opened || view.begin_mark(on_canvas) || view.begin_text(on_canvas));
+                    let drawing = begun || (on_still && view.begin_select(&editor.document, on_canvas, modifiers.shift));
+                    let pressed = !panning && (view.press(over) | drawing);
+                    typing | pressed
+                }
             }
             MouseEvent::Pressed { button: MouseButton::Middle, position, .. } => {
                 editor.view.begin_pan(editor.point_at(position));
@@ -116,7 +128,8 @@ impl AppState {
                     editor.view.make_edit(&mut editor.document, &edit);
                 }
                 outcome = editor.view.release(over);
-                held | panned | editor.view.act(&mut editor.document, outcome)
+                let measure = self.render_device.text_core().measure_context();
+                held | panned | editor.view.act(&mut editor.document, &measure, outcome)
             }
             MouseEvent::Wheel { delta, position, modifiers } => {
                 let notches = delta as f32 / WHEEL_NOTCH;
@@ -127,6 +140,7 @@ impl AppState {
         if changed {
             window.invalidate_all();
         }
+        self.follow_text_caret(window, false);
         self.follow_editor_tip(window);
         if let EditorOutcome::Caption(part) = outcome {
             window.post_system_command(command_of(part, window.is_maximized()));
@@ -156,6 +170,11 @@ impl AppState {
         if !editor.arrival.lets_key(&event) {
             return;
         }
+        if editor.view.is_typing() && zoom_command(&event).is_none() {
+            self.type_in_snap_editor(window, &event);
+            return;
+        }
+        let measure = self.render_device.text_core().measure_context();
         let changed = match event {
             // A held Esc is one Esc.
             KeyEvent::Pressed { key: Key::Escape, repeat: true, .. } => false,
@@ -166,12 +185,14 @@ impl AppState {
             }
             _ => match zoom_command(&event) {
                 Some(zoom) => editor.view.zoom_key(zoom),
-                None => editor_key(&event).is_some_and(|key| editor.view.press_key(&mut editor.document, key)),
+                None => editor_key(&event).is_some_and(|key| editor.view.press_key(&mut editor.document, &measure, key)),
             },
         };
         if changed {
             window.invalidate_all();
         }
+        // Enter on a selected text mark opened it.
+        self.follow_text_caret(window, false);
     }
 }
 

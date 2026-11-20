@@ -16,7 +16,9 @@
 //! the chrome remembers between frames: the armed tool and its ink, thickness
 //! and toggles, what Done does, the zoom, the pointer's place, the selection,
 //! and the places the last frame drew, which the pointer is tested against.
-//! The tips of the rail's cells and of Done are in `tip`.
+//! The tips of the rail's cells and of Done are in `tip`. The Text tool types
+//! in a box (`text_box`, drawn by `text_box_draw`) over the text model of
+//! `mark_text`, sharing its text with the clipboard (`text_clip`).
 
 // Submodules.
 mod canvas_input;
@@ -29,6 +31,7 @@ mod edit;
 mod gesture;
 mod keys;
 mod layout;
+mod mark_text;
 mod paint;
 mod paint_cache;
 mod rail;
@@ -39,20 +42,29 @@ mod strip;
 mod strip_cells;
 mod strip_draw;
 mod target;
+mod text_box;
+mod text_box_draw;
+#[cfg(test)]
+mod text_box_tests;
+mod text_clip;
 mod tip;
 mod tools;
 mod view;
 mod zoom_menu;
+
+// -- Std Imports --
+use std::time::Instant;
 
 // -- Crate Imports --
 use crate::config::{
     EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HexColour, HighlighterInk,
 };
 use crate::render::{LogicalPoint, LogicalRect};
-use crate::screen_tools::{EditLabel, Handle, MarkId};
+use crate::screen_tools::{EditLabel, Handle, MarkId, VirtualPoint};
 use gesture::Gesture;
 use paint_cache::PathCache;
 use select::{Drag, Look};
+use text_box::TextBox;
 use tools::MarkNote;
 use view::ZoomView;
 
@@ -63,9 +75,11 @@ pub use keys::EditorKey;
 #[cfg(test)]
 pub use layout::EDITOR_MINIMUM;
 pub use layout::{EDITOR_CAPTION_HEIGHT, caption_cells, minimum_size, open_size};
+pub use mark_text::BoxKey;
 pub use paint::BaseStill;
 pub use strip::HideStyle;
 pub use target::{CaptionPart, EditorOutcome, EditorTarget};
+pub use text_clip::{ClipKey, TextClipboard};
 pub use tip::EditorTipOwner;
 
 /// The dots per inch at which a DIP is a device pixel.
@@ -117,6 +131,12 @@ pub struct EditorView {
     focus: Option<EditorTarget>,
     /// The selection a held arrow is moving, and how far it has moved it.
     nudged: Option<(Vec<MarkId>, (f32, f32))>,
+    /// The Text tool's open box, and when and where the last press on the
+    /// canvas went down, which a double click is told by.
+    text_box: Option<TextBox>,
+    last_press: Option<(Instant, VirtualPoint)>,
+    /// The box and zoom the system caret was last placed for.
+    caret_key: Option<(Option<TextBox>, ZoomView)>,
     /// The window is the one in front, and is maximized.
     active: bool,
     maximized: bool,
@@ -159,6 +179,9 @@ impl EditorView {
             grip: None,
             focus: None,
             nudged: None,
+            text_box: None,
+            last_press: None,
+            caret_key: None,
             active: false,
             maximized: false,
             hits: Vec::new(),
@@ -176,9 +199,14 @@ impl EditorView {
         (self.active, self.maximized) = (active, maximized);
     }
 
-    /// The device is new: the paths built for the old one go.
+    /// The device is new: the paths and layouts built for the old one go.
     pub fn forget_paths(&mut self) {
         self.paths.clear();
+    }
+
+    /// Still pixels to a DIP of the screen the capture was taken on.
+    pub fn capture_scale(&self) -> f32 {
+        self.capture_scale
     }
 
     /// The target the last frame drew at `point`, the one drawn last when

@@ -11,6 +11,7 @@ use std::fmt::{self, Display, Formatter};
 mod big_image;
 mod canvas;
 mod canvas_path;
+mod canvas_text;
 mod color;
 mod composition;
 mod context_text;
@@ -54,6 +55,7 @@ pub use layers::{
 pub use big_image::Sampling;
 pub use canvas::DocumentView;
 pub use canvas_path::{OwnedPath, PathCap, PathFinish, PathJoin};
+pub use canvas_text::{SizedLayout, SizedText};
 pub use color::Color;
 pub use opacity::SurfaceOpacity;
 pub use presence::Presence;

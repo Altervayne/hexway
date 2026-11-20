@@ -4522,6 +4522,7 @@ editor_replace_hint = Seule l'image modifiée reste.
 editor_keep_both = Garder les deux
 editor_keep_both_hint = L'image modifiée est enregistrée à côté de l'original.
 editor_text_sample = A
+editor_type_text = Saisissez du texte
 editor_fit = Ajuster
 editor_zoom_note = 100 % est un pixel de l'image par pixel d'écran : une capture d'un écran à 150 % paraît donc plus grande ici.
 editor_done_clipboard = Met à jour le presse-papiers

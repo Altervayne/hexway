@@ -1,6 +1,7 @@
 //! What the workers and the clipboard leave for the UI thread: the drain of
 //! every worker's results, and the clipboard work of Start's, the settings
-//! window's and the window list surface's fields. Opening the clipboard can
+//! window's and the window list surface's fields and of a Hexsnap editor's
+//! text box. Opening the clipboard can
 //! send messages to the program that owns it, so copying and reading run
 //! outside every handler, and what a paste read comes back through the
 //! work-results signal to the surface that asked (`start_input` hands it

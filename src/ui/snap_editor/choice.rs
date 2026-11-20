@@ -40,10 +40,11 @@ impl EditorView {
         self.selected_look().map_or(self.tool, |look| look.family)
     }
 
-    /// The look of the selected mark, while Select is armed and the strip
-    /// shows it instead of the tool's own choices.
+    /// The look of the selected mark, while Select is armed, or of the text
+    /// mark open in the box: the strip shows it instead of the tool's own
+    /// choices.
     fn selected_look(&self) -> Option<Look> {
-        self.shown_look().filter(|_| self.tool == EditorTool::Select)
+        self.box_look().or_else(|| self.shown_look().filter(|_| self.tool == EditorTool::Select))
     }
 
     /// The colour of the ink cell at `index` of the tool's row; `None` for
@@ -108,7 +109,11 @@ impl EditorView {
     /// down. The view takes what concerns it; the rest comes back.
     pub fn release(&mut self, target: Option<EditorTarget>) -> EditorOutcome {
         match self.pressed.take() {
-            Some(pressed) if Some(pressed) == target => self.activate(pressed),
+            Some(pressed) if Some(pressed) == target => {
+                let outcome = self.activate(pressed);
+                self.restyle_box(pressed);
+                outcome
+            }
             _ => EditorOutcome::Nothing,
         }
     }
@@ -175,7 +180,8 @@ impl EditorView {
             EditorTarget::Thickness(index) => return self.choose_thickness(index),
             EditorTarget::Block(index) => self.block = THICKNESSES[index.min(2)],
             EditorTarget::Line => self.line = !self.line,
-            EditorTarget::Plate => self.plate = !self.plate,
+            // A mark open in the box flips its own plate, not the armed one.
+            EditorTarget::Plate => self.plate ^= self.box_look().is_none(),
             EditorTarget::Style(style) => self.hide = style,
         }
         EditorOutcome::Nothing

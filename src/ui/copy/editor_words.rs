@@ -42,6 +42,8 @@ pub const EDITOR_KEEP_BOTH: TextKey = TextKey::new("hexsnap.editor_keep_both");
 pub const EDITOR_KEEP_BOTH_HINT: TextKey = TextKey::new("hexsnap.editor_keep_both_hint");
 /// The letter the Text tool's three size cells draw at three sizes.
 pub const EDITOR_TEXT_SAMPLE: TextKey = TextKey::new("hexsnap.editor_text_sample");
+/// The hint in an empty text box on the canvas.
+pub const EDITOR_TYPE_TEXT: TextKey = TextKey::new("hexsnap.editor_type_text");
 pub const EDITOR_FIT: TextKey = TextKey::new("hexsnap.editor_fit");
 /// The note under the zoom menu: what 100 percent means.
 pub const EDITOR_ZOOM_NOTE: TextKey = TextKey::new("hexsnap.editor_zoom_note");

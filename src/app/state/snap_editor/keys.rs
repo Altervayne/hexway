@@ -3,7 +3,11 @@
 //! undo; Ctrl+A; Ctrl+Enter for Done; Enter; Tab and Shift+Tab; Delete and
 //! Backspace; the arrows, with Shift for the long step. A key held down
 //! repeats: the undo and the arrows act on each repeat, nothing else does, so
-//! an Enter held from the capture never presses a cell twice.
+//! an Enter held from the capture never presses a cell twice. While a text
+//! box is open the keyboard is its own (`typing`).
+
+// Submodules.
+mod typing;
 
 // -- Crate Imports --
 use crate::platform::{Key, KeyEvent, KeyModifiers};

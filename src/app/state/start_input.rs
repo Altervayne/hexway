@@ -21,6 +21,8 @@ pub(super) enum PasteTarget {
     Settings,
     /// The window list surface's name field.
     Flyout,
+    /// The text box of the Hexsnap editor with this serial.
+    Editor(u32),
 }
 
 impl AppState {
@@ -98,6 +100,7 @@ impl AppState {
                     self.act_on_flyout_outcome(outcome);
                 }
             }
+            Some((PasteTarget::Editor(serial), text)) => self.paste_in_snap_editor(serial, &text),
             _ => {}
         }
     }

@@ -45,6 +45,7 @@ pub fn draw_snap_editor(
     let rule = rule_ink(look.palette, look.style);
     let scale = context.dpi_scale();
     view.draw_canvas(context, (look.palette, look.style), frame.canvas, scene)?;
+    view.draw_text_box(context, (look.palette, look.catalog), frame.canvas)?;
     view.draw_caption(context, parts, frame.title)?;
     let boxes = view.draw_strip(context, parts, frame.strip)?;
     let top = scale.snap(frame.strip_rule.top);
@@ -79,7 +80,7 @@ mod tests {
     }
 
     fn scene(document: &Document, size: (u32, u32)) -> EditorScene<'_> {
-        EditorScene { document, base: BaseStill { key: 1, size, bgra: &[] } }
+        EditorScene { document, base: BaseStill { key: 1, size, bgra: &[], scale: 1.0 } }
     }
 
     const TOOLS: [EditorTool; 10] = [

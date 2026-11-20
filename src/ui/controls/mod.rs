@@ -73,5 +73,6 @@ pub(super) use text_keys::{
     ClipboardWish, TextApplied, TextCommand, first_line, pasted_line, text_command,
 };
 pub(super) use text_pointer::{FieldLayout, TextPointer, slid};
+pub(super) use text_words::{cluster_end, cluster_start, word_start_after, word_start_before};
 pub(super) use toggle_tile::{TileLook, draw_toggle_tile};
 pub(super) use wrap::wrap;

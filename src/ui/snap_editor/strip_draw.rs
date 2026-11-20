@@ -82,8 +82,9 @@ impl EditorView {
             StripPart::Block(index) => self.draw_block(context, look, (bounds, index), hot),
             StripPart::Line => self.draw_toggle(context, look, (bounds, self.line), (&LINE, EDITOR_LINE), hot),
             StripPart::Plate => {
-                let glyph = if self.plate { &CHECK } else { &RECTANGLE };
-                self.draw_toggle(context, look, (bounds, self.plate), (glyph, EDITOR_PLATE), hot)
+                let plate = self.shown_plate();
+                let glyph = if plate { &CHECK } else { &RECTANGLE };
+                self.draw_toggle(context, look, (bounds, plate), (glyph, EDITOR_PLATE), hot)
             }
             StripPart::Style(chosen) => {
                 let key = if chosen == HideStyle::Solid { EDITOR_SOLID } else { EDITOR_MOSAIC };

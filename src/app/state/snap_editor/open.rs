@@ -137,4 +137,13 @@ impl AppState {
         self.sync_snap_editor(window);
         self.refresh_window_lists();
     }
+
+    /// Follow the size and scale the editor `window` reports now, then draw:
+    /// a show from inside a handler loses its own size message.
+    fn sync_snap_editor(&mut self, window: WindowHandle) {
+        if window.is_minimized() {
+            return;
+        }
+        self.on_snap_editor_resize(window, window.client_size(), window.dpi());
+    }
 }

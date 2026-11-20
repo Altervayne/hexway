@@ -9,9 +9,11 @@
 use super::EditorView;
 use super::gesture::snap_angle;
 use super::keys::{EditorKey, KeyEffect};
+use super::paint_cache::text_inset;
 use super::target::EditorOutcome;
 use super::tools::{NewMark, thickness_width};
 use crate::config::EditorTool;
+use crate::render::{MeasureContext, SizedText};
 use crate::screen_tools::{Document, EditLabel, Handle, Mark, MarkId, MarkKind, Pixel, Refusal, StillPoint, StillRect, dragged};
 
 /// The least a box pulled by a grip keeps on a side, in still pixels.
@@ -36,8 +38,9 @@ pub enum Edit {
     Resize { id: MarkId, pull: Pull },
     Delete(Vec<MarkId>),
     /// An ink, a thickness place (0 thin to 2 thick), or both, for a capture
-    /// taken at `scale`.
-    Restyle { ids: Vec<MarkId>, ink: Option<Pixel>, place: Option<usize>, scale: f32 },
+    /// taken at `scale`; a text mark takes the bounds in `fits`, measured at
+    /// its new size.
+    Restyle { ids: Vec<MarkId>, ink: Option<Pixel>, place: Option<usize>, scale: f32, fits: Vec<(MarkId, StillRect)> },
 }
 
 impl Edit {
@@ -47,11 +50,23 @@ impl Edit {
             Edit::Move { ids, by } => document.update(ids, EditLabel::Moved, |mark| mark.moved(by.0, by.1)),
             Edit::Resize { id, pull } => document.update(&[*id], EditLabel::Resized, |mark| pull.of(mark)),
             Edit::Delete(ids) => document.remove(ids),
-            Edit::Restyle { ids, ink, place, scale } => {
-                document.update(ids, EditLabel::Restyled, |mark| restyled(mark, (*ink, *place), *scale))
+            Edit::Restyle { ids, ink, place, scale, fits } => {
+                document.update(ids, EditLabel::Restyled, |mark| restyled(mark, (*ink, *place), (*scale, fits)))
             }
         }
     }
+}
+
+/// The bounds of the text mark `mark` with its text at `size`, on a capture
+/// taken at `scale`: its top-left kept, the text measured anew.
+fn text_fit(mark: &Mark, size: f32, scale: f32, measure: &MeasureContext<'_>) -> Option<(MarkId, StillRect)> {
+    let MarkKind::Text { bounds, text, plate } = &mark.kind else {
+        return None;
+    };
+    let extent = measure.sized_extent(SizedText { text, size, semibold: true });
+    let (across, down) = text_inset(scale, *plate);
+    let (right, bottom) = (bounds.left + extent.width + 2.0 * across, bounds.top + extent.height + 2.0 * down);
+    Some((mark.id, StillRect { right, bottom, ..*bounds }))
 }
 
 impl EditorView {
@@ -76,10 +91,24 @@ impl EditorView {
         self.follow(document);
     }
 
+    /// The edit that gives the selection an ink, a thickness place, or both,
+    /// its text marks measured by `measure` at their new size; none when
+    /// nothing is selected.
+    pub fn restyle(&self, document: &Document, (ink, place): (Option<Pixel>, Option<usize>), measure: &MeasureContext<'_>) -> Option<Edit> {
+        if self.selection.is_empty() {
+            return None;
+        }
+        let (ids, scale) = (self.selection.clone(), self.capture_scale);
+        let size = place.map(|place| thickness_width(EditorTool::Text, place, scale));
+        let marks = self.selection.iter().filter_map(|id| document.mark(*id));
+        let fits = size.map(|size| marks.filter_map(|mark| text_fit(mark, size, scale, measure)).collect()).unwrap_or_default();
+        Some(Edit::Restyle { ids, ink, place, scale, fits })
+    }
+
     /// Act on what a click or a key asked of the window, as far as the
-    /// document goes: walk the undo, or restyle the selection. Whether the
-    /// document changed.
-    pub fn act(&mut self, document: &mut Document, outcome: EditorOutcome) -> bool {
+    /// document goes: walk the undo, or restyle the selection, measuring its
+    /// text with `measure`. Whether the document changed.
+    pub fn act(&mut self, document: &mut Document, measure: &MeasureContext<'_>, outcome: EditorOutcome) -> bool {
         if outcome != EditorOutcome::Nothing {
             self.nudged = None;
         }
@@ -89,8 +118,8 @@ impl EditorView {
                 self.follow(document);
                 return moved;
             }
-            EditorOutcome::Ink(ink) => self.restyle(Some(ink), None),
-            EditorOutcome::Thickness(place) => self.restyle(None, Some(place)),
+            EditorOutcome::Ink(ink) => self.restyle(document, (Some(ink), None), measure),
+            EditorOutcome::Thickness(place) => self.restyle(document, (None, Some(place)), measure),
             _ => None,
         };
         edit.inspect(|edit| self.make_edit(document, edit)).is_some()
@@ -98,18 +127,18 @@ impl EditorView {
 
     /// A key pressed: its edit made and its outcome acted on. Whether the
     /// editor draws again.
-    pub fn press_key(&mut self, document: &mut Document, key: EditorKey) -> bool {
+    pub fn press_key(&mut self, document: &mut Document, measure: &MeasureContext<'_>, key: EditorKey) -> bool {
         let KeyEffect { redraw, edit, amend, outcome } = self.key(key, document);
         if amend {
             document.undo();
         }
         let edited = edit.inspect(|edit| self.make_edit(document, edit)).is_some();
-        redraw | edited | self.act(document, outcome)
+        redraw | edited | self.act(document, measure, outcome)
     }
 }
 
 /// The tool whose ink and thickness `mark` wears: none for a hidden region,
-/// which has no ink to choose, nor for text, whose size is its own.
+/// which has no ink to choose.
 pub fn family_of(mark: &Mark) -> Option<EditorTool> {
     Some(match mark.kind {
         MarkKind::Pen { .. } => EditorTool::Pen,
@@ -118,16 +147,23 @@ pub fn family_of(mark: &Mark) -> Option<EditorTool> {
         MarkKind::Rectangle { .. } => EditorTool::Rectangle,
         MarkKind::Ellipse { .. } => EditorTool::Ellipse,
         MarkKind::Step { .. } => EditorTool::Step,
-        MarkKind::Text { .. } | MarkKind::Solid { .. } | MarkKind::Mosaic { .. } => return None,
+        MarkKind::Text { .. } => EditorTool::Text,
+        MarkKind::Solid { .. } | MarkKind::Mosaic { .. } => return None,
     })
 }
 
-fn restyled(mark: &Mark, (ink, place): (Option<Pixel>, Option<usize>), scale: f32) -> Mark {
+/// `mark` in a new ink or thickness; a text mark takes its bounds from
+/// `fits` when its size changed.
+fn restyled(mark: &Mark, (ink, place): (Option<Pixel>, Option<usize>), (scale, fits): (f32, &[(MarkId, StillRect)])) -> Mark {
     let Some(family) = family_of(mark) else {
         return mark.clone();
     };
     let width = place.map_or(mark.width, |place| thickness_width(family, place, scale));
-    Mark { ink: ink.unwrap_or(mark.ink), width, ..mark.clone() }
+    let kind = match (&mark.kind, fits.iter().find(|(id, _)| *id == mark.id)) {
+        (MarkKind::Text { text, plate, .. }, Some((_, bounds))) if place.is_some() => MarkKind::Text { bounds: *bounds, text: text.clone(), plate: *plate },
+        (kind, _) => kind.clone(),
+    };
+    Mark { ink: ink.unwrap_or(mark.ink), width, kind, ..mark.clone() }
 }
 
 impl Pull {
@@ -205,6 +241,7 @@ fn proportional(frame: StillRect, handle: Handle, to: StillPoint) -> Option<Stil
 mod tests {
     use super::{Edit, NewMark, Pull, family_of, proportional};
     use crate::config::{EditorState, EditorTool};
+    use crate::render::{RenderDevice, SizedText};
     use crate::screen_tools::{Document, EditLabel, Handle, Mark, MarkId, MarkKind, MarkTag, Pixel, Refusal, StillPoint, StillRect};
     use crate::ui::snap_editor::{EditorKey, EditorOutcome, EditorView};
 
@@ -301,7 +338,7 @@ mod tests {
     #[test]
     fn an_ink_and_a_thickness_change_the_whole_selection_in_one_step_and_the_same_ink_is_no_step() {
         let (mut document, boxed, arrow) = document();
-        let both = Edit::Restyle { ids: vec![boxed, arrow], ink: Some(RED), place: Some(2), scale: 1.5 };
+        let both = Edit::Restyle { ids: vec![boxed, arrow], ink: Some(RED), place: Some(2), scale: 1.5, fits: Vec::new() };
         both.apply(&mut document).expect("restyled");
         let restyled = document.mark(boxed).expect("kept");
         assert_eq!((restyled.ink, restyled.width), (RED, 12.0), "thick is 8 DIPs at 150 percent");
@@ -311,7 +348,7 @@ mod tests {
         assert!(document.undo() && document.mark(boxed).expect("kept").ink == INK, "one undo takes both back");
         document.redo();
         let marks = std::sync::Arc::clone(document.marks());
-        Edit::Restyle { ids: vec![boxed], ink: Some(RED), place: None, scale: 1.0 }.apply(&mut document).expect("same");
+        Edit::Restyle { ids: vec![boxed], ink: Some(RED), place: None, scale: 1.0, fits: Vec::new() }.apply(&mut document).expect("same");
         assert!(std::sync::Arc::ptr_eq(&marks, document.marks()), "nothing changed, no step");
     }
 
@@ -325,35 +362,39 @@ mod tests {
 
     #[test]
     fn a_mark_just_drawn_is_selected_and_undo_names_it_and_takes_it_back_and_redo_returns_it() {
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
         let (mut view, mut document) = session();
         let arrow = NewMark { kind: MarkKind::Arrow { from: point(0.0, 0.0), to: point(50.0, 50.0), line: false }, ink: INK, width: 4.0 };
         view.add_mark(&mut document, arrow);
         assert_eq!(view.selection().len(), 1, "a wrong colour is one click away");
         assert_eq!((view.undo, view.redo), (Some(EditLabel::Added(MarkTag::Arrow)), None));
-        assert!(view.act(&mut document, EditorOutcome::Undo));
+        assert!(view.act(&mut document, &measure, EditorOutcome::Undo));
         assert!(view.selection().is_empty() && document.marks().is_empty(), "the selection follows the document");
         assert_eq!((view.undo, view.redo), (None, Some(EditLabel::Added(MarkTag::Arrow))));
-        assert!(view.act(&mut document, EditorOutcome::Redo) && document.marks().len() == 1);
-        assert!(!view.act(&mut document, EditorOutcome::Redo), "nothing more to redo");
-        assert!(!view.act(&mut document, EditorOutcome::Ink(RED)), "a restyle of nothing selected is nothing");
+        assert!(view.act(&mut document, &measure, EditorOutcome::Redo) && document.marks().len() == 1);
+        assert!(!view.act(&mut document, &measure, EditorOutcome::Redo), "nothing more to redo");
+        assert!(!view.act(&mut document, &measure, EditorOutcome::Ink(RED)), "a restyle of nothing selected is nothing");
     }
 
     #[test]
     fn a_session_of_every_edit_is_one_step_each_named_and_undo_and_redo_walk_all_of_it() {
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
         let (mut view, mut document) = session();
         view.add_mark(&mut document, rectangle());
         let id = view.selection()[0];
-        assert!(view.press_key(&mut document, EditorKey::Nudge { across: 1, down: 0, big: true, held: false }));
+        assert!(view.press_key(&mut document, &measure, EditorKey::Nudge { across: 1, down: 0, big: true, held: false }));
         let grab = pull(Handle::BottomRight, point(300.0, 300.0), false);
         view.make_edit(&mut document, &Edit::Resize { id, pull: grab });
-        assert!(view.act(&mut document, EditorOutcome::Ink(RED)));
-        assert!(view.act(&mut document, EditorOutcome::Thickness(2)));
-        assert!(view.press_key(&mut document, EditorKey::Delete));
+        assert!(view.act(&mut document, &measure, EditorOutcome::Ink(RED)));
+        assert!(view.act(&mut document, &measure, EditorOutcome::Thickness(2)));
+        assert!(view.press_key(&mut document, &measure, EditorKey::Delete));
         assert!(view.selection().is_empty() && document.marks().is_empty());
         let mut names = Vec::new();
         while document.can_undo() {
             names.push(view.undo);
-            view.act(&mut document, EditorOutcome::Undo);
+            view.act(&mut document, &measure, EditorOutcome::Undo);
         }
         let added = Some(EditLabel::Added(MarkTag::Rectangle));
         assert_eq!(
@@ -361,24 +402,46 @@ mod tests {
             [Some(EditLabel::Deleted), Some(EditLabel::Restyled), Some(EditLabel::Restyled), Some(EditLabel::Resized), Some(EditLabel::Moved), added]
         );
         for _ in 0..5 {
-            view.act(&mut document, EditorOutcome::Redo);
+            view.act(&mut document, &measure, EditorOutcome::Redo);
         }
         let last = document.mark(id).expect("back before the delete");
         assert_eq!((last.frame(), last.ink, last.width), (rect(110.0, 100.0, 300.0, 300.0), RED, 8.0));
-        view.act(&mut document, EditorOutcome::Redo);
+        view.act(&mut document, &measure, EditorOutcome::Redo);
         assert!(document.marks().is_empty());
     }
 
     #[test]
-    fn hidden_regions_and_text_keep_their_ink_and_only_six_kinds_have_a_family() {
+    fn hidden_regions_keep_their_ink_and_seven_kinds_have_a_family_text_among_them() {
         let mut document = Document::new(100, 100).expect("a document");
         let solid = document.add(MarkKind::Solid { bounds: rect(0.0, 0.0, 10.0, 10.0) }, INK, 1.0).expect("solid");
-        Edit::Restyle { ids: vec![solid], ink: Some(RED), place: Some(2), scale: 1.0 }.apply(&mut document).expect("kept");
+        Edit::Restyle { ids: vec![solid], ink: Some(RED), place: Some(2), scale: 1.0, fits: Vec::new() }.apply(&mut document).expect("kept");
         assert_eq!(document.mark(solid).expect("kept").ink, INK);
         assert_eq!(document.undo_label(), Some(EditLabel::Added(MarkTag::Solid)), "no step was made");
         let step = Mark::new(MarkId(1), MarkKind::Step { centre: point(1.0, 1.0) }, INK, 10.0);
         assert_eq!(family_of(&step), Some(EditorTool::Step));
         let text = Mark::new(MarkId(2), MarkKind::Text { bounds: rect(0.0, 0.0, 1.0, 1.0), text: String::new(), plate: true }, INK, 14.0);
-        assert_eq!(family_of(&text), None);
+        assert_eq!(family_of(&text), Some(EditorTool::Text));
+    }
+
+    #[test]
+    fn selected_text_takes_a_new_ink_and_size_in_one_step_each_and_is_measured_anew() {
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let (mut view, mut document) = session();
+        let kind = MarkKind::Text { bounds: rect(10.0, 20.0, 40.0, 50.0), text: "Hello".to_owned(), plate: true };
+        let words = document.add(kind, INK, 20.0).expect("text");
+        view.add_mark(&mut document, rectangle());
+        view.selection = vec![words, view.selection()[0]];
+        assert!(view.act(&mut document, &measure, EditorOutcome::Thickness(2)));
+        assert_eq!(document.undo_label(), Some(EditLabel::Restyled));
+        let grown = document.mark(words).expect("kept");
+        let extent = measure.sized_extent(SizedText { text: "Hello", size: grown.width, semibold: true });
+        assert!(grown.width > 20.0, "large text is larger than medium");
+        assert!((grown.frame().width() - extent.width - 12.0).abs() < 0.01, "the text's width and 6 DIPs a side");
+        assert_eq!((grown.frame().left, grown.frame().top), (10.0, 20.0), "the corner stays");
+        assert!(view.act(&mut document, &measure, EditorOutcome::Ink(RED)));
+        assert!(view.act(&mut document, &measure, EditorOutcome::Undo) && document.mark(words).expect("kept").ink == INK);
+        assert!(view.act(&mut document, &measure, EditorOutcome::Undo));
+        assert_eq!(document.mark(words).expect("kept").frame(), rect(10.0, 20.0, 40.0, 50.0), "one step took the size and the fit back");
     }
 }

@@ -562,6 +562,7 @@ hexsnap.editor_tool_rectangle = Rectangle
 hexsnap.editor_tool_select = Select
 hexsnap.editor_tool_step = Step
 hexsnap.editor_tool_text = Text
+hexsnap.editor_type_text = Type text
 hexsnap.editor_undo = Undo
 hexsnap.editor_undo_step = Undo: {step}
 hexsnap.editor_zoom_note = 100% is one image pixel per screen pixel, so a capture from a 150% screen looks larger here.

@@ -254,6 +254,14 @@ mod tests {
     }
 
     #[test]
+    fn an_input_method_s_processing_key_is_no_command_so_its_enter_never_reads_as_enter() {
+        // VK_PROCESSKEY: what a key down reports while an input method composes.
+        assert_eq!(command_key(0xE5, NONE), None);
+        assert_eq!(command_key(0xE5, CONTROL), None);
+        assert_eq!(decode_key_down(0xE5, 0x001C_0001), None, "the confirming Enter goes on to the input method");
+    }
+
+    #[test]
     fn a_key_already_down_is_an_auto_repeat() {
         // A first press: repeat count 1, scan code 0x1C (Enter).
         assert!(!is_auto_repeat(0x001C_0001));

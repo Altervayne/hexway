@@ -5774,6 +5774,8 @@ editor_keep_both = Keep both
 editor_keep_both_hint = The edited image is saved beside the original.
 # The letter the Text tool's three size cells draw at three sizes.
 editor_text_sample = A
+# The hint in an empty text box on the canvas.
+editor_type_text = Type text
 # The status bar's word for the zoom that fits the window.
 editor_fit = Fit
 # The note under the zoom menu's choices.
