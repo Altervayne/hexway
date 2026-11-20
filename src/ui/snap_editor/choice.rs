@@ -124,8 +124,8 @@ impl EditorView {
     }
 
     /// Whether Esc closed Done's menu or the zoom menu, dropped a mark or a
-    /// drag in the making, or else cleared the selection: each before the
-    /// next, and all before it closes the window.
+    /// drag in the making, left Crop without applying it, or else cleared the
+    /// selection: each before the next, and all before it closes the window.
     pub fn escape(&mut self) -> bool {
         let menu = std::mem::take(&mut self.menu_open);
         if menu && matches!(self.focus, Some(EditorTarget::DoneChoice(_))) {
@@ -134,8 +134,9 @@ impl EditorView {
         let ended = menu
             | std::mem::take(&mut self.zoom_menu_open)
             | self.gesture.take().is_some()
-            | self.drag.take().is_some();
-        ended || !std::mem::take(&mut self.selection).is_empty()
+            | self.drag.take().is_some()
+            | self.crop.drop_drag();
+        ended || self.leave_crop() || !std::mem::take(&mut self.selection).is_empty()
     }
 
     /// The pointer left the window or lost its capture: nothing is held, no
@@ -146,6 +147,7 @@ impl EditorView {
             | self.zoom.end_pan()
             | self.gesture.take().is_some()
             | self.drag.take().is_some()
+            | self.crop.drop_drag()
             | self.grip.take().is_some()
     }
 
@@ -174,7 +176,11 @@ impl EditorView {
             }
             EditorTarget::ZoomNote => {}
             EditorTarget::Tool(tool) => {
+                let owed = self.owes_crop();
                 self.arm(tool);
+                if owed && tool != EditorTool::Crop {
+                    return EditorOutcome::Apply;
+                }
             }
             EditorTarget::Ink(index) => return self.choose_ink(index),
             EditorTarget::Thickness(index) => return self.choose_thickness(index),

@@ -108,6 +108,14 @@ impl EditorView {
         self.saving
     }
 
+    /// Show an output under way, or its end: the three buttons wait, and
+    /// take no press. Whether that changed the view.
+    pub fn set_busy(&mut self, busy: bool) -> bool {
+        let changed = self.busy != busy;
+        self.busy = busy;
+        changed
+    }
+
     /// Draw Copy, Save as... and Done in `strip`, recording their places.
     pub(super) fn draw_actions(
         &mut self,
@@ -119,12 +127,15 @@ impl EditorView {
         let boxes = action_boxes(strip, &words, self.is_split());
         let plain = |view: &EditorView, target| {
             let (hovered, pressed) = view.is_hot(target);
-            ButtonState { hovered, pressed, ..ButtonState::default() }
+            ButtonState { hovered, pressed, disabled: view.busy, ..ButtonState::default() }
         };
         let (copy, save_as) = (plain(self, EditorTarget::Copy), plain(self, EditorTarget::SaveAs));
         draw_button(context, palette, style, boxes.copy, catalog.text(EDITOR_COPY), ButtonKind::Plain, copy)?;
         draw_button(context, palette, style, boxes.save_as, catalog.text(EDITOR_SAVE_AS), ButtonKind::Plain, save_as)?;
         self.draw_done(context, (palette, style, catalog), &boxes)?;
+        if self.busy {
+            return Ok(boxes);
+        }
         self.hits.extend([(boxes.copy, EditorTarget::Copy), (boxes.save_as, EditorTarget::SaveAs), (boxes.done, EditorTarget::Done)]);
         self.hits.extend(boxes.chevron.map(|chevron| (chevron, EditorTarget::DoneMenu)));
         Ok(boxes)
@@ -152,11 +163,12 @@ impl EditorView {
             BarStyle::Premium => Shape::RoundedRect { bounds: whole, radius: 6.0 },
             BarStyle::Console => Shape::Rect(whole),
         };
-        context.fill_shape(&shape, Fill::Solid(palette.accent))?;
+        context.fill_shape(&shape, Fill::Solid(if self.busy { palette.accent_pressed } else { palette.accent }))?;
         let halves = [(boxes.done, EditorTarget::Done)].into_iter().chain(boxes.chevron.map(|chevron| (chevron, EditorTarget::DoneMenu)));
         for (half, target) in halves {
             let (hovered, pressed) = self.is_hot(target);
             let colour = match (pressed, hovered || (target == EditorTarget::DoneMenu && self.menu_open)) {
+                _ if self.busy => continue,
                 (true, _) => palette.accent_pressed,
                 (false, true) => palette.accent_hover,
                 _ => continue,

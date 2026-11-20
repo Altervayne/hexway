@@ -77,13 +77,17 @@ fn outward(handle: Handle) -> (f32, f32) {
     (across, down)
 }
 
+/// `rect` of the still in the window's DIPs, for a document laid out as `view`.
+pub(super) fn in_dips(view: DocumentView, rect: StillRect) -> LogicalRect {
+    let dips = |at: StillPoint| LogicalPoint { x: view.origin.x + at.x * view.scale, y: view.origin.y + at.y * view.scale };
+    let (first, second) = (dips(StillPoint { x: rect.left, y: rect.top }), dips(StillPoint { x: rect.right, y: rect.bottom }));
+    LogicalRect { left: first.x, top: first.y, right: second.x, bottom: second.y }
+}
+
 /// Draw `chrome` over a document laid out as `view`.
 pub(super) fn draw_chrome(context: &mut RenderContext<'_>, palette: &Palette, view: DocumentView, chrome: &Chrome) -> Result<(), RenderError> {
     let dips = |at: StillPoint| LogicalPoint { x: view.origin.x + at.x * view.scale, y: view.origin.y + at.y * view.scale };
-    let area = |rect: StillRect| {
-        let (first, second) = (dips(StillPoint { x: rect.left, y: rect.top }), dips(StillPoint { x: rect.right, y: rect.bottom }));
-        LogicalRect { left: first.x, top: first.y, right: second.x, bottom: second.y }
-    };
+    let area = |rect: StillRect| in_dips(view, rect);
     if let Some(sweep) = chrome.marquee.map(area) {
         context.fill_shape(&Shape::Rect(sweep), Fill::Solid(palette.accent_wash))?;
         context.outline_shape(&Shape::Rect(sweep), palette.accent)?;

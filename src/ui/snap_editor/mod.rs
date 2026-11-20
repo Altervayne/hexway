@@ -12,23 +12,33 @@
 //! with the width and ink of `tools`. With Select armed a press selects and
 //! drags (`select`, whose edits are `edit` and whose frames and grips are
 //! `select_chrome`), and the keys (`keys`) arm tools, walk the undo, edit the
-//! selection and walk a Tab ring over the rail and strip. The view holds what
-//! the chrome remembers between frames: the armed tool and its ink, thickness
-//! and toggles, what Done does, the zoom, the pointer's place, the selection,
-//! and the places the last frame drew, which the pointer is tested against.
-//! The tips of the rail's cells and of Done are in `tip`. The Text tool types
-//! in a box (`text_box`, drawn by `text_box_draw`) over the text model of
+//! selection and walk a Tab ring over the rail and strip. The Crop tool edits
+//! a rectangle over the still and applies it to the document (`crop`). The
+//! view holds what the chrome remembers between frames: the armed tool and
+//! its ink, thickness and toggles, what Done does, the zoom, the pointer's
+//! place, the selection, what the last Copy or Save as came to, and the
+//! places the last frame drew, which the pointer is tested against. The tips
+//! of the rail's cells and of Done are in `tip`. The Text tool types in a
+//! box (`text_box`, drawn by `text_box_draw`) over the text model of
 //! `mark_text`, sharing its text with the clipboard (`text_clip`).
 
 // Submodules.
 mod canvas_input;
 mod caption;
 mod choice;
+mod crop;
+mod crop_draw;
+#[cfg(test)]
+mod crop_tests;
+#[cfg(test)]
+mod crop_view_tests;
 mod done_button;
 mod draw;
 mod draw_canvas;
 mod edit;
 mod gesture;
+#[cfg(test)]
+mod hide_tests;
 mod keys;
 mod layout;
 mod mark_text;
@@ -60,8 +70,9 @@ use crate::config::{
     EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HexColour, HighlighterInk,
 };
 use crate::render::{LogicalPoint, LogicalRect};
-use crate::screen_tools::{EditLabel, Handle, MarkId, VirtualPoint};
+use crate::screen_tools::{EditLabel, Handle, MarkId, StillRect, VirtualPoint};
 use gesture::Gesture;
+use crop::CropState;
 use paint_cache::PathCache;
 use select::{Drag, Look};
 use text_box::TextBox;
@@ -76,7 +87,7 @@ pub use keys::EditorKey;
 pub use layout::EDITOR_MINIMUM;
 pub use layout::{EDITOR_CAPTION_HEIGHT, caption_cells, minimum_size, open_size};
 pub use mark_text::BoxKey;
-pub use paint::BaseStill;
+pub use paint::{BaseStill, paint_document};
 pub use strip::HideStyle;
 pub use target::{CaptionPart, EditorOutcome, EditorTarget};
 pub use text_clip::{ClipKey, TextClipboard};
@@ -98,6 +109,8 @@ pub struct EditorView {
     /// Whether the capture went to a file: Done then has its two choices,
     /// else it only updates the clipboard.
     saving: bool,
+    /// An output is under way: Copy, Save as and Done wait for it.
+    busy: bool,
     /// The Arrow's Line toggle and the Text's Plate toggle.
     line: bool,
     plate: bool,
@@ -111,8 +124,13 @@ pub struct EditorView {
     zoom: ZoomView,
     /// The drag of a drawing tool, while the button is down.
     gesture: Option<Gesture>,
+    /// The Crop tool's rectangle and drag.
+    crop: CropState,
     /// What the status bar says of the last drag, when it made no mark.
     note: Option<MarkNote>,
+    /// What the last output came to, said in the status bar, and whether
+    /// it failed.
+    outcome: Option<(String, bool)>,
     /// The marks' paths between frames; dropped with the device.
     paths: PathCache,
     hover: Option<EditorTarget>,
@@ -157,6 +175,7 @@ impl EditorView {
             thickness: state.thickness,
             done: state.done,
             saving,
+            busy: false,
             line: false,
             plate: true,
             hide: HideStyle::Solid,
@@ -165,7 +184,9 @@ impl EditorView {
             capture_scale: dpi as f32 / BASE_DPI,
             zoom: ZoomView::new(still, dpi),
             gesture: None,
+            crop: CropState::at(StillRect { left: 0.0, top: 0.0, right: still.0 as f32, bottom: still.1 as f32 }),
             note: None,
+            outcome: None,
             paths: PathCache::default(),
             hover: None,
             pressed: None,

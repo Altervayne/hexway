@@ -58,7 +58,6 @@ pub struct Live<'a> {
 /// Paint `document` over `base` under `view`: the still's point `0,0` at
 /// `view.origin`, a still pixel `view.scale` DIPs across. A mark never takes
 /// less than a device pixel. Nothing is kept from one call to the next.
-#[cfg_attr(not(test), expect(dead_code, reason = "no export of a document is made yet"))]
 pub fn paint_document(
     context: &mut RenderContext<'_>,
     document: &Document,
@@ -108,8 +107,8 @@ pub fn paint_scene(
                     }
                 }
             }
-            // A mark in the making lies over the others, under the solid blocks.
-            for making in previews.iter().filter(|preview| preview.id == MarkId(0) && wanted == 1) {
+            // A mark in the making lies over the others of its layer.
+            for making in previews.iter().filter(|preview| preview.id == MarkId(0) && wanted == layer(preview)) {
                 let (built, number) = (fresh(scope, making), label(paths, scope, making, steps + 1));
                 paint_mark(scope, making, &built, (base, thin, number.as_ref()))?;
             }

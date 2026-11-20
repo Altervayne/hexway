@@ -6,10 +6,10 @@
 //! times the scale the capture was taken at.
 
 // -- Crate Imports --
-use super::EditorView;
+use super::{EditorView, HideStyle};
 use crate::config::EditorTool;
 use crate::render::theme::ink_colours::ORANGE;
-use crate::screen_tools::{Mark, MarkId, MarkKind, Pixel, Refusal};
+use crate::screen_tools::{BLOCK_SIZES, Mark, MarkId, MarkKind, Pixel, Refusal};
 
 /// The widths of the three thicknesses, in DIPs: pen, arrow, rectangle and
 /// ellipse; the highlighter; a step badge across its corners; and text.
@@ -18,11 +18,20 @@ const HIGHLIGHTER_WIDTHS: [f32; 3] = [12.0, 20.0, 32.0];
 const BADGE_ACROSS: [f32; 3] = [20.0, 28.0, 36.0];
 const TEXT_SIZES: [f32; 3] = [14.0, 20.0, 32.0];
 
+/// A hidden region has no ink: its block is black, and its width unused.
+const HIDE_INK: Pixel = Pixel { red: 0, green: 0, blue: 0 };
+
 /// Whether a press on the canvas with `tool` draws a mark.
 pub fn draws(tool: EditorTool) -> bool {
     matches!(
         tool,
-        EditorTool::Pen | EditorTool::Highlighter | EditorTool::Arrow | EditorTool::Rectangle | EditorTool::Ellipse | EditorTool::Step
+        EditorTool::Pen
+            | EditorTool::Highlighter
+            | EditorTool::Arrow
+            | EditorTool::Rectangle
+            | EditorTool::Ellipse
+            | EditorTool::Step
+            | EditorTool::Hide
     )
 }
 
@@ -77,7 +86,16 @@ impl EditorView {
 
     /// The armed tool's ink and width.
     pub(super) fn brush(&self) -> (Pixel, f32) {
+        if self.tool == EditorTool::Hide {
+            return (HIDE_INK, 1.0);
+        }
         (self.drawing_ink(), thickness_width(self.tool, self.chosen_thickness(), self.capture_scale))
+    }
+
+    /// The cell size, in still pixels, a Hide drag pixelates in; none when
+    /// the armed tool covers with a solid block.
+    pub(super) fn pixelated_block(&self) -> Option<u32> {
+        (self.tool == EditorTool::Hide && self.hide == HideStyle::Mosaic).then(|| BLOCK_SIZES[self.chosen_block().min(2)])
     }
 
     /// `kind` with the armed tool's ink and width.
@@ -165,10 +183,18 @@ mod tests {
     }
 
     #[test]
-    fn only_the_six_drawing_tools_draw() {
-        let drawing = [EditorTool::Pen, EditorTool::Highlighter, EditorTool::Arrow, EditorTool::Rectangle, EditorTool::Ellipse, EditorTool::Step];
+    fn only_the_six_drawing_tools_and_hide_draw() {
+        let drawing = [
+            EditorTool::Pen,
+            EditorTool::Highlighter,
+            EditorTool::Arrow,
+            EditorTool::Rectangle,
+            EditorTool::Ellipse,
+            EditorTool::Step,
+            EditorTool::Hide,
+        ];
         assert!(drawing.into_iter().all(draws));
-        assert!(![EditorTool::Select, EditorTool::Text, EditorTool::Hide, EditorTool::Crop].into_iter().any(draws));
+        assert!(![EditorTool::Select, EditorTool::Text, EditorTool::Crop].into_iter().any(draws));
     }
 
     #[test]

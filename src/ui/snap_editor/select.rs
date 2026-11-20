@@ -17,7 +17,7 @@ use crate::screen_tools::{Document, Handle, Hit, Mark, MarkId, Pixel, StillPoint
 
 /// How far from a thin mark a click still takes it, and from a grip, in DIPs.
 const BODY_SLACK: f32 = 6.0;
-const GRIP_SLACK: f32 = 8.0;
+pub(super) const GRIP_SLACK: f32 = 8.0;
 /// The least a marquee spans, in still pixels; less is a click on the canvas.
 const MIN_MARQUEE: f32 = 2.0;
 /// A side shorter than this many DIPs shows no grip at its middle.
@@ -76,23 +76,29 @@ impl EditorView {
             changed |= !std::mem::take(&mut self.selection).is_empty();
             self.grip = None;
         }
+        // An edit of the crop left behind is applied by whoever armed the tool.
+        if tool != EditorTool::Crop {
+            self.crop.drop_drag();
+        }
         changed
     }
 
-    /// Ctrl+A, with Select armed: every mark is selected. Whether that changed.
+    /// Ctrl+A, with Select armed: every mark in the crop is selected. Whether
+    /// that changed.
     pub fn select_all(&mut self, document: &Document) -> bool {
-        let all: Vec<MarkId> = document.marks().iter().map(|mark| mark.id).collect();
+        let all: Vec<MarkId> = document.marks().iter().filter(|mark| self.in_crop(mark)).map(|mark| mark.id).collect();
         self.tool == EditorTool::Select && std::mem::replace(&mut self.selection, all.clone()) != all
     }
 
     /// Bring the view up to the document after it changed: marks that are
     /// gone leave the selection, the strip takes the look of the topmost
-    /// selected mark, and Undo and Redo name their steps.
+    /// selected mark, Undo and Redo name their steps, and the crop follows.
     pub fn follow(&mut self, document: &Document) {
         self.selection.retain(|id| document.mark(*id).is_some());
         let scale = self.capture_scale;
         self.look = self.selection.iter().rev().filter_map(|id| document.mark(*id)).find_map(|mark| look_of(mark, scale));
         (self.undo, self.redo) = (document.undo_label(), document.redo_label());
+        self.follow_crop(document);
     }
 
     /// The selected mark's look, while one is selected.

@@ -5,7 +5,8 @@
 //! stroke to a straight run along a horizontal, vertical or 45 degree line
 //! from the press, snaps an arrow's angle to 45 degree steps and squares a
 //! rectangle or ellipse into a square or circle. A step is placed where the
-//! pointer comes up.
+//! pointer comes up. A Hide drag spans its two corners as a solid block or a
+//! pixelated region.
 
 // -- Crate Imports --
 use super::tools::NewMark;
@@ -31,13 +32,21 @@ pub struct Gesture {
     /// The press first, the pointer's latest place last.
     samples: Vec<StillPoint>,
     shift: bool,
+    /// The cell size of a Hide drag that pixelates; none covers with a solid block.
+    block: Option<u32>,
 }
 
 impl Gesture {
     /// A drag of `tool` starting at `at` on a still of `still` pixels, with
     /// `ink` and `width` for its mark.
     pub fn begin(tool: EditorTool, line: bool, (ink, width): (Pixel, f32), still: (u32, u32), at: StillPoint) -> Gesture {
-        Gesture { tool, line, ink, width, limit: (still.0 as f32, still.1 as f32), samples: vec![at], shift: false }
+        Gesture { tool, line, ink, width, limit: (still.0 as f32, still.1 as f32), samples: vec![at], shift: false, block: None }
+    }
+
+    /// The drag pixelates in cells of `block` pixels when it is a Hide drag.
+    pub fn pixelating(mut self, block: Option<u32>) -> Gesture {
+        self.block = block;
+        self
     }
 
     /// The mark the drag makes as it stands, with its ink and width.
@@ -94,6 +103,14 @@ impl Gesture {
                 (bounds.width().max(bounds.height()) >= MIN_DRAG).then_some(made)
             }
             EditorTool::Step => Some(MarkKind::Step { centre: current }),
+            EditorTool::Hide => {
+                let bounds = StillRect::from_corners(start, current);
+                let hidden = match self.block {
+                    Some(block) => MarkKind::Mosaic { bounds, block },
+                    None => MarkKind::Solid { bounds },
+                };
+                (bounds.width().max(bounds.height()) >= MIN_DRAG).then_some(hidden)
+            }
             _ => None,
         }
     }
@@ -235,9 +252,27 @@ mod tests {
     #[test]
     fn a_step_lands_where_the_pointer_comes_up_and_the_other_tools_make_nothing() {
         assert_eq!(drag(EditorTool::Step, false, point(5.0, 5.0), &[(9.0, 7.0, false)]), Some(MarkKind::Step { centre: point(9.0, 7.0) }));
-        for tool in [EditorTool::Select, EditorTool::Text, EditorTool::Hide, EditorTool::Crop] {
+        for tool in [EditorTool::Select, EditorTool::Text, EditorTool::Crop] {
             assert_eq!(drag(tool, false, point(5.0, 5.0), &[(90.0, 70.0, false)]), None, "{tool:?}");
         }
+    }
+
+    #[test]
+    fn a_hide_drag_is_a_solid_block_or_a_pixelated_region_between_its_corners_and_a_click_hides_nothing() {
+        let hide = |block: Option<u32>, via: &[(f32, f32, bool)]| {
+            let mut gesture = Gesture::begin(EditorTool::Hide, false, LOOK, STILL, point(50.0, 40.0)).pixelating(block);
+            via.iter().for_each(|(x, y, shift)| {
+                gesture.drag(point(*x, *y), *shift);
+            });
+            gesture.kind()
+        };
+        let bounds = rect(10.0, 30.0, 50.0, 40.0);
+        assert_eq!(hide(None, &[(10.0, 30.0, false)]), Some(MarkKind::Solid { bounds }));
+        assert_eq!(hide(Some(12), &[(10.0, 30.0, false)]), Some(MarkKind::Mosaic { bounds, block: 12 }));
+        assert_eq!(hide(None, &[(50.5, 40.5, false)]), None, "a click");
+        let mut other = Gesture::begin(EditorTool::Rectangle, false, LOOK, STILL, point(0.0, 0.0)).pixelating(Some(8));
+        other.drag(point(30.0, 30.0), false);
+        assert!(matches!(other.kind(), Some(MarkKind::Rectangle { .. })), "only Hide reads the block");
     }
 
     #[test]

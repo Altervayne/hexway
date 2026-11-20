@@ -98,7 +98,8 @@ impl EditorView {
                 context.draw_text(words, TextStyle::Caption, text, palette.text_tertiary, TextAlignment::Leading)
             }
             StripPart::Readout => {
-                let (width, height) = (self.still.0.to_string(), self.still.1.to_string());
+                let (across, down) = self.crop_size();
+                let (width, height) = (across.to_string(), down.to_string());
                 let text = look.catalog.fill(EDITOR_SIZE, [&width, &height]);
                 context.draw_text(&text, TextStyle::Caption, bounds, palette.text_secondary, TextAlignment::Leading)
             }

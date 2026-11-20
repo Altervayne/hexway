@@ -106,23 +106,32 @@ impl EditorView {
     }
 
     /// Act on what a click or a key asked of the window, as far as the
-    /// document goes: walk the undo, or restyle the selection, measuring its
-    /// text with `measure`. Whether the document changed.
+    /// document goes: walk the undo, restyle the selection, measuring its
+    /// text with `measure`, or apply or cancel the crop. Whether the document
+    /// changed.
     pub fn act(&mut self, document: &mut Document, measure: &MeasureContext<'_>, outcome: EditorOutcome) -> bool {
         if outcome != EditorOutcome::Nothing {
             self.nudged = None;
         }
+        // An output reads the document: a crop being edited is applied first.
+        let output = matches!(outcome, EditorOutcome::Copy | EditorOutcome::SaveAs | EditorOutcome::Done(_));
+        let applied = output && self.crop.has_draft() && self.apply_crop(document);
         let edit = match outcome {
             EditorOutcome::Undo | EditorOutcome::Redo => {
                 let moved = if outcome == EditorOutcome::Undo { document.undo() } else { document.redo() };
                 self.follow(document);
                 return moved;
             }
+            EditorOutcome::Apply => return self.apply_crop(document),
+            EditorOutcome::Cancel => {
+                self.leave_crop();
+                return false;
+            }
             EditorOutcome::Ink(ink) => self.restyle(document, (Some(ink), None), measure),
             EditorOutcome::Thickness(place) => self.restyle(document, (None, Some(place)), measure),
             _ => None,
         };
-        edit.inspect(|edit| self.make_edit(document, edit)).is_some()
+        applied | edit.inspect(|edit| self.make_edit(document, edit)).is_some()
     }
 
     /// A key pressed: its edit made and its outcome acted on. Whether the

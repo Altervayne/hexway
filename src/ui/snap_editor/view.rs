@@ -8,6 +8,9 @@
 //! Everything is pure: the canvas is handed in each frame, as the window
 //! lays it out.
 
+// Submodules.
+mod thumbs;
+
 // -- Crate Imports --
 use crate::render::{DocumentView, DpiScale, LogicalPoint, LogicalRect};
 
@@ -24,11 +27,6 @@ pub const SCROLL_STEP: f32 = 48.0;
 const STEPS: [f32; 6] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
 /// How near two zooms are the same one.
 const SAME: f32 = 1e-3;
-/// The scroll thumbs: their width, their room from the canvas's edge and the
-/// least they get along it.
-const THUMB_WIDTH: f32 = 4.0;
-const THUMB_INSET: f32 = 4.0;
-const THUMB_LEAST: f32 = 24.0;
 
 /// A zoom the menu offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,39 +52,53 @@ enum Mode {
     Fixed(f32),
 }
 
-/// The scroll thumbs of a still that overflows the canvas, along its right
-/// edge and its bottom edge.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Thumbs {
-    pub vertical: Option<LogicalRect>,
-    pub horizontal: Option<LogicalRect>,
-}
-
-/// The zoom and the pan of one still.
+/// The zoom and the pan of one still, or of the part of it that shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ZoomView {
+    /// The size of the part of the still that shows, and its top-left corner.
     still: (u32, u32),
+    skip: (u32, u32),
     dpi: u32,
     canvas: LogicalRect,
     mode: Mode,
     /// The still point at the canvas's middle, in still pixels; held to the
-    /// still on every read.
+    /// part that shows on every read.
     centre: (f32, f32),
     /// Where a pan is held, in the canvas's DIPs.
     grab: Option<LogicalPoint>,
 }
 
-/// `centre` kept on one axis of a still `size` pixels long of which `shown`
-/// pixels show: the middle when all of it shows, else inside the still.
-fn held(centre: f32, size: f32, shown: f32) -> f32 {
-    if size <= shown { size / 2.0 } else { centre.clamp(shown / 2.0, size - shown / 2.0) }
+/// `centre` kept on one axis of a span that starts at `low` and is `size`
+/// pixels long, of which `shown` pixels show: the middle when all of it
+/// shows, else inside the span.
+fn held(centre: f32, (low, size): (f32, f32), shown: f32) -> f32 {
+    if size <= shown { low + size / 2.0 } else { centre.clamp(low + shown / 2.0, low + size - shown / 2.0) }
 }
 
 impl ZoomView {
     /// A view of a still of `still` pixels on a screen of `dpi`, at Fit.
     pub fn new(still: (u32, u32), dpi: u32) -> ZoomView {
         let centre = (still.0 as f32 / 2.0, still.1 as f32 / 2.0);
-        ZoomView { still, dpi, canvas: LogicalRect::default(), mode: Mode::Fit, centre, grab: None }
+        ZoomView { still, skip: (0, 0), dpi, canvas: LogicalRect::default(), mode: Mode::Fit, centre, grab: None }
+    }
+
+    /// Show the part of the still that is `size` pixels across from `skip`.
+    /// The zoom mode and centre are kept across the change unless `refit`,
+    /// which fits the new part and centres it.
+    pub fn show(&mut self, skip: (u32, u32), size: (u32, u32), refit: bool) {
+        if (skip, size) == (self.skip, self.still) {
+            return;
+        }
+        (self.skip, self.still) = (skip, size);
+        if refit {
+            self.centre = (skip.0 as f32 + size.0 as f32 / 2.0, skip.1 as f32 + size.1 as f32 / 2.0);
+            self.mode = Mode::Fit;
+        }
+    }
+
+    /// The part of the still that shows: its top-left corner and its size.
+    pub fn shown(&self) -> ((u32, u32), (u32, u32)) {
+        (self.skip, self.still)
     }
 
     /// The window moved to a screen of `dpi`: an explicit zoom stays what it
@@ -147,7 +159,8 @@ impl ZoomView {
     pub fn centre(&self) -> (f32, f32) {
         let k = self.per_pixel();
         let (width, height) = (self.canvas.width() / k, self.canvas.height() / k);
-        (held(self.centre.0, self.still.0 as f32, width), held(self.centre.1, self.still.1 as f32, height))
+        let span = |low: u32, size: u32| (low as f32, size as f32);
+        (held(self.centre.0, span(self.skip.0, self.still.0), width), held(self.centre.1, span(self.skip.1, self.still.1), height))
     }
 
     /// Where the still lands in the canvas's frame: its corner on a device
@@ -164,12 +177,8 @@ impl ZoomView {
     /// The still's rectangle in the canvas's frame.
     pub fn still_rect(&self) -> LogicalRect {
         let view = self.placement();
-        LogicalRect {
-            left: view.origin.x,
-            top: view.origin.y,
-            right: view.origin.x + self.still.0 as f32 * view.scale,
-            bottom: view.origin.y + self.still.1 as f32 * view.scale,
-        }
+        let (left, top) = (view.origin.x + self.skip.0 as f32 * view.scale, view.origin.y + self.skip.1 as f32 * view.scale);
+        LogicalRect { left, top, right: left + self.still.0 as f32 * view.scale, bottom: top + self.still.1 as f32 * view.scale }
     }
 
     /// The still pixel under `point`, in the canvas's DIPs.
@@ -266,29 +275,6 @@ impl ZoomView {
     /// The pan ends; whether one was held.
     pub fn end_pan(&mut self) -> bool {
         self.grab.take().is_some()
-    }
-
-    /// The scroll thumbs of the part of the still that shows, only along an
-    /// axis it overflows.
-    pub fn thumbs(&self) -> Thumbs {
-        let (k, centre) = (self.per_pixel(), self.centre());
-        let along = |size: u32, canvas: (f32, f32), at: f32| -> Option<(f32, f32)> {
-            let (content, view) = (size as f32 * k, canvas.1 - canvas.0);
-            if content <= view + SAME {
-                return None;
-            }
-            let track = view - THUMB_INSET * 2.0;
-            let length = (track * view / content).max(THUMB_LEAST).min(track);
-            let scrolled = (at * k - view / 2.0) / (content - view);
-            Some((canvas.0 + THUMB_INSET + (track - length) * scrolled.clamp(0.0, 1.0), length))
-        };
-        let (canvas, right, bottom) = (self.canvas, self.canvas.right - THUMB_INSET, self.canvas.bottom - THUMB_INSET);
-        Thumbs {
-            vertical: along(self.still.1, (canvas.top, canvas.bottom), centre.1)
-                .map(|(top, length)| LogicalRect { left: right - THUMB_WIDTH, top, right, bottom: top + length }),
-            horizontal: along(self.still.0, (canvas.left, canvas.right), centre.0)
-                .map(|(left, length)| LogicalRect { left, top: bottom - THUMB_WIDTH, right: left + length, bottom }),
-        }
     }
 }
 

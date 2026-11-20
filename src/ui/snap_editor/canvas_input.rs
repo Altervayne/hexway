@@ -12,6 +12,7 @@ use super::EditorView;
 use super::gesture::Gesture;
 use super::tools::{NewMark, draws};
 use super::view::{SCROLL_STEP, ZoomStop};
+use crate::config::EditorTool;
 use crate::render::LogicalPoint;
 use crate::screen_tools::StillPoint;
 
@@ -90,18 +91,23 @@ impl EditorView {
     // ===================
 
     /// The still point under `at`: a whole pixel from 100 percent up, and
-    /// inside the still.
+    /// inside the part of the still that shows.
     pub(super) fn still_point(&self, at: LogicalPoint) -> StillPoint {
         let (x, y) = self.zoom.still_at(at);
         let whole = self.zoom.zoom() >= 1.0;
-        let settle = |value: f32, size: u32| (if whole { value.round() } else { value }).clamp(0.0, size as f32);
-        StillPoint { x: settle(x, self.still.0), y: settle(y, self.still.1) }
+        let ((left, top), (width, height)) = self.zoom.shown();
+        let settle = |value: f32, (low, size): (u32, u32)| (if whole { value.round() } else { value }).clamp(low as f32, (low + size) as f32);
+        StillPoint { x: settle(x, (left, width)), y: settle(y, (top, height)) }
     }
 
-    /// A drag starts at `at`, when a drawing tool is armed, no menu is open
-    /// and the pointer is over the still itself: whether it did. The tool,
-    /// ink and width are those of this press.
+    /// A drag starts at `at`, when a drawing tool or Hide is armed, no menu
+    /// is open and the pointer is over the still itself: whether it did. The
+    /// tool, ink and width are those of this press. With Crop armed the drag
+    /// is the crop rectangle's.
     pub fn begin_mark(&mut self, at: LogicalPoint) -> bool {
+        if self.tool == EditorTool::Crop {
+            return self.begin_crop(at);
+        }
         let starts = draws(self.tool)
             && !self.menu_open
             && !self.zoom_menu_open
@@ -111,35 +117,37 @@ impl EditorView {
             self.note = None;
             self.selection.clear();
             self.grip = None;
-            self.gesture = Some(Gesture::begin(self.tool, self.line, self.brush(), self.still, self.still_point(at)));
+            let gesture = Gesture::begin(self.tool, self.line, self.brush(), self.still, self.still_point(at));
+            self.gesture = Some(gesture.pixelating(self.pixelated_block()));
         }
         starts
     }
 
-    /// Shift went down or up: whether a mark in the making, or a drag of the
-    /// selection, changed.
+    /// Shift went down or up: whether a mark in the making, a crop or a drag
+    /// of the selection changed.
     pub fn hold_shift(&mut self, shift: bool) -> bool {
-        self.gesture.as_mut().is_some_and(|gesture| gesture.hold_shift(shift)) | self.hold_drag_shift(shift)
+        self.gesture.as_mut().is_some_and(|gesture| gesture.hold_shift(shift)) | self.hold_crop_shift(shift) | self.hold_drag_shift(shift)
     }
 
     /// The pointer moved to `at` with Shift held or not: whether the mark
-    /// in the making changed.
+    /// in the making, or the crop, changed.
     pub fn drag_mark(&mut self, at: LogicalPoint, shift: bool) -> bool {
         let at = self.still_point(at);
-        self.gesture.as_mut().is_some_and(|gesture| gesture.drag(at, shift))
+        self.drag_crop(at, shift) | self.gesture.as_mut().is_some_and(|gesture| gesture.drag(at, shift))
     }
 
     /// The drag ends at `at`: the mark it made, if it made one. The tool
-    /// stays armed.
+    /// stays armed. A crop drag ends in the rectangle, which makes no mark.
     pub fn end_mark(&mut self, at: LogicalPoint, shift: bool) -> Option<NewMark> {
+        self.end_crop(self.still_point(at), shift);
         let mut gesture = self.gesture.take()?;
         gesture.drag(self.still_point(at), shift);
         gesture.made()
     }
 
-    /// Whether a drag is going.
+    /// Whether a drag of a mark or of the crop is going.
     pub fn holds_mark(&self) -> bool {
-        self.gesture.is_some()
+        self.gesture.is_some() || self.crop.holds()
     }
 }
 
@@ -234,7 +242,7 @@ mod tests {
         view.menu_open = true;
         assert!(!view.begin_mark(point(500.0, 400.0)), "Done's menu is open: the press only closes it");
         view.menu_open = false;
-        for tool in [EditorTool::Select, EditorTool::Text, EditorTool::Hide, EditorTool::Crop] {
+        for tool in [EditorTool::Select, EditorTool::Text] {
             view.tool = tool;
             assert!(!view.begin_mark(point(500.0, 400.0)), "{tool:?}");
         }

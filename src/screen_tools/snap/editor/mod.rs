@@ -20,4 +20,4 @@ pub(crate) use document::{Document, EditLabel};
 pub(crate) use hit::{Handle, Hit, dragged, handles, hit as hit_at};
 pub(crate) use limits::{MAX_TEXT_CHARS, Refusal};
 pub(crate) use mark::{Mark, MarkId, MarkKind, MarkTag, StillPoint, StillRect, arrow_head};
-pub(crate) use mosaic::blocks;
+pub(crate) use mosaic::{BLOCK_SIZES, blocks};

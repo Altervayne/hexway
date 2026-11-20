@@ -51,6 +51,24 @@ pub fn zoom_boxes(status: LogicalRect, fit_width: f32) -> ZoomBoxes {
 }
 
 impl EditorView {
+    /// Say what the last output came to, `failed` or not, after the still's
+    /// size; `None` clears it. Whether the view changed.
+    pub fn set_outcome(&mut self, outcome: Option<(String, bool)>) -> bool {
+        std::mem::replace(&mut self.outcome, outcome.clone()) != outcome
+    }
+
+    /// The line after the still's size, and whether it says a failure: a
+    /// drag's note, else the last output's outcome.
+    fn status_line<'a>(&'a self, catalog: &'a Catalog) -> Option<(&'a str, bool)> {
+        match (self.note, &self.outcome) {
+            (Some(note), _) => {
+                Some((catalog.text(if note == MarkNote::NoMoreMarks { EDITOR_NO_MORE_MARKS } else { EDITOR_NO_MORE_STEPS }), true))
+            }
+            (None, Some((words, failed))) => Some((words.as_str(), *failed)),
+            (None, None) => None,
+        }
+    }
+
     /// Draw the status bar in `status`, recording the zoom's cells, and say
     /// where they sit.
     pub(super) fn draw_status(
@@ -62,15 +80,16 @@ impl EditorView {
         let scale = context.dpi_scale();
         let top = scale.snap(status.top);
         context.fill_rect(LogicalRect { top, bottom: top + scale.device_pixel(), ..status }, rule_ink(palette, style))?;
-        let (width, height) = (self.still.0.to_string(), self.still.1.to_string());
+        let (across, down) = self.output_size();
+        let (width, height) = (across.to_string(), down.to_string());
         let size = catalog.fill(EDITOR_SIZE, [&width, &height]);
         let text = LogicalRect { left: INSET, right: status.right / 2.0, ..status };
         context.draw_text(&size, TextStyle::Caption, text, palette.text_secondary, TextAlignment::Leading)?;
-        if let Some(note) = self.note {
-            let words = catalog.text(if note == MarkNote::NoMoreMarks { EDITOR_NO_MORE_MARKS } else { EDITOR_NO_MORE_STEPS });
+        if let Some((words, failed)) = self.status_line(catalog) {
             let left = INSET + context.measure_text(&size, TextStyle::Caption).width.ceil() + NOTE_LEAD;
             let place = LogicalRect { left, right: status.right / 2.0, ..status };
-            context.draw_text(words, TextStyle::Caption, place, palette.status_critical, TextAlignment::Leading)?;
+            let ink = if failed { palette.status_critical } else { palette.text_primary };
+            context.draw_text(words, TextStyle::Caption, place, ink, TextAlignment::Leading)?;
         }
         let fit_word = catalog.text(EDITOR_FIT);
         let fit_width = context.measure_text(fit_word, TextStyle::Caption).width;
@@ -107,8 +126,28 @@ impl EditorView {
 
 #[cfg(test)]
 mod tests {
+    use super::super::EditorView;
+    use super::super::tools::MarkNote;
     use super::zoom_boxes;
+    use crate::config::EditorState;
+    use crate::locale::Catalog;
     use crate::render::LogicalRect;
+
+    #[test]
+    fn an_outcome_is_said_after_the_size_until_cleared_and_a_drag_note_comes_first() {
+        let catalog = Catalog::english();
+        let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, true);
+        assert_eq!(view.status_line(catalog), None);
+        assert!(view.set_outcome(Some(("Copied".to_owned(), false))));
+        assert!(!view.set_outcome(Some(("Copied".to_owned(), false))), "the same line changes nothing");
+        assert_eq!(view.status_line(catalog), Some(("Copied", false)));
+        view.set_outcome(Some(("Not saved: the volume is full".to_owned(), true)));
+        assert_eq!(view.status_line(catalog), Some(("Not saved: the volume is full", true)));
+        view.note = Some(MarkNote::NoMoreMarks);
+        assert!(view.status_line(catalog).is_some_and(|(words, failed)| failed && !words.starts_with("Not saved")));
+        view.note = None;
+        assert!(view.set_outcome(None) && view.status_line(catalog).is_none());
+    }
 
     #[test]
     fn the_zoom_cluster_ends_16_in_from_the_right_with_its_cells_of_24_and_52() {

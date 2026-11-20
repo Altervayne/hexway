@@ -3,8 +3,9 @@
 //! the arrows edit the selection, Ctrl+A selects every mark with Select
 //! armed, and Ctrl+Enter is Done. Tab walks a ring over the rail's cells and
 //! then the strip's, in the order they are drawn, and Enter acts on the cell
-//! it rests on, or with none opens a lone selected text mark. Nothing acts while a menu is open or a drag is going, which
-//! only Esc ends. A key makes an effect (an edit of the document, an outcome
+//! it rests on, or with none applies the crop when Crop is armed, else opens a
+//! lone selected text mark. Nothing acts while a menu is open or a drag is
+//! going, which only Esc ends. A key makes an effect (an edit of the document, an outcome
 //! for the window) and never touches the document itself.
 
 // -- Crate Imports --
@@ -188,7 +189,13 @@ impl EditorView {
         }
         let chosen = || (!self.selection.is_empty()).then(|| self.selection.clone());
         match key {
-            EditorKey::Letter(letter) => effect.redraw = tool_of(letter).is_some_and(|tool| self.arm(tool)),
+            EditorKey::Letter(letter) => {
+                let owed = self.owes_crop();
+                effect.redraw = tool_of(letter).is_some_and(|tool| self.arm(tool));
+                if owed && self.tool != EditorTool::Crop {
+                    effect.outcome = EditorOutcome::Apply;
+                }
+            }
             EditorKey::Undo if self.undo.is_some() => effect.outcome = EditorOutcome::Undo,
             EditorKey::Redo if self.redo.is_some() => effect.outcome = EditorOutcome::Redo,
             EditorKey::Undo | EditorKey::Redo => {}
@@ -215,6 +222,8 @@ impl EditorView {
                     if self.menu_open {
                         self.focus = Some(EditorTarget::DoneChoice(self.done_choice()));
                     }
+                } else if self.tool == EditorTool::Crop {
+                    effect.outcome = EditorOutcome::Apply;
                 } else {
                     effect.redraw = self.reopen_selected(document);
                 }
