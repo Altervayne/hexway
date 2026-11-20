@@ -167,6 +167,9 @@ pub enum Key {
     /// A top-row number key, 0 to 9, by its place whatever the layout types
     /// on it; in a screen tool's overlay only.
     Digit(u8),
+    /// Ctrl on its own, going down or up; in a screen tool's overlay only,
+    /// where what Ctrl inverts shows while it is held.
+    Control,
     /// Back and Forward from a mouse's side buttons or a keyboard's Browser
     /// keys, in the settings window only.
     GoBack,

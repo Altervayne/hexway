@@ -55,13 +55,15 @@ pub const RULER_UNIT_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.ruler_unit.dip"),
 ];
 
+/// The setting as a step names it, for either module's snapping.
+pub const SNAP_TO_EDGES_STEP: TextKey = TextKey::new("settings.row.snap_to_edges.step");
 pub const SNAP_TO_EDGES: RowCopy = copy(
     GROUP_HEXSPAN,
     TextKey::new("settings.row.snap_to_edges.label"),
     TextKey::new("settings.row.snap_to_edges.help"),
     TextKey::new("settings.row.snap_to_edges.keywords"),
 )
-.with_step(TextKey::new("settings.row.snap_to_edges.step"));
+.with_step(SNAP_TO_EDGES_STEP);
 
 // The colour history window.
 pub const HISTORY_TITLE: TextKey = TextKey::new("hexpick.history.title");

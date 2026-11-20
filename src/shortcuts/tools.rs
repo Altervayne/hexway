@@ -51,7 +51,8 @@ const AIM: &[SnapStage] = &[SnapStage::AimWindow, SnapStage::AimElement, SnapSta
 const LOUPE_STAGES: &[SnapStage] = &[SnapStage::Drawing, SnapStage::HeldVideo, SnapStage::HeldPhoto, SnapStage::HeldText];
 /// Ctrl's hint: dropped first while aiming, never while drawing, where it
 /// is what the drag is about. A held area is pulled as a drawn one is,
-/// except in Text.
+/// except in Text. Ctrl inverts the remembered snapping mode, so its words
+/// follow that mode.
 const SKIP_SNAP_HINT: Option<Hint> = Some(Hint {
     priority: 5,
     modes: &[],
@@ -67,7 +68,7 @@ const SKIP_SNAP_HINT: Option<Hint> = Some(Hint {
 });
 
 /// Every tool key, in hint order.
-pub(crate) const TOOL_KEYS: [ShortcutDef; 26] = [
+pub(crate) const TOOL_KEYS: [ShortcutDef; 28] = [
     tool("tool.cancel", ToolScope::Both, &[Combo::bare(KeyRef::Escape)], hint(0, &[])),
     tool("span.copy", ToolScope::Span, COPY, hint(1, &[Mode::Line, Mode::Box])),
     tool("tool.move", ToolScope::Both, &[Combo::bare(KeyRef::Arrows)], hint(2, &[])),
@@ -77,6 +78,8 @@ pub(crate) const TOOL_KEYS: [ShortcutDef; 26] = [
     tool("span.line", ToolScope::Span, &[Combo::by_place(KeyRef::Digit(2))], None),
     tool("span.box", ToolScope::Span, &[Combo::by_place(KeyRef::Digit(3))], None),
     tool("span.snap", ToolScope::Span, &[Combo::bare(KeyRef::Letter(b'S'))], hint(5, &[])),
+    // Held, it inverts the remembered mode: listed where an end can snap.
+    tool("span.skip_snap", ToolScope::Span, &[Combo::bare(KeyRef::Control)], hint(7, &[Mode::Line, Mode::Box])),
     tool("span.loupe", ToolScope::Span, &[Combo::bare(KeyRef::Letter(b'L'))], hint(6, &[Mode::Spacing])),
     tool("tool.zoom", ToolScope::Both, ZOOM, None),
     tool("pick.pick", ToolScope::Pick, PICK, None),
@@ -89,6 +92,7 @@ pub(crate) const TOOL_KEYS: [ShortcutDef; 26] = [
     snap("snap.previous_mode", &[Combo::with(Mods::SHIFT, KeyRef::Tab)], None),
     snap("snap.mode", PLACES, None),
     snap("snap.kind", &[Combo::bare(KeyRef::Letter(b'V'))], None),
+    snap("snap.snap", &[Combo::bare(KeyRef::Letter(b'S'))], None),
     // Shown as two items, each key with the wheel turned its way: Page Up
     // steps out and Page Down in, the second dropped before the first.
     snap("snap.level", LEVEL, snap_hint(3, AIM_WITH_STEPS)),

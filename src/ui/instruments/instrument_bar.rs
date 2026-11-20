@@ -11,7 +11,7 @@
 //! place: what each one does is the tool's.
 
 // -- Crate Imports --
-use super::bar_parts::{draw_chip, draw_choice, draw_menu_button, finish};
+use super::bar_parts::{draw_chip, draw_choice, draw_menu_button, draw_toggle};
 use super::bar_state::{BarControl, BarPlaced};
 use super::hint_list::{ALL_KEYS, BarHint, draw_hint, place_hint};
 use super::record_parts::{RECORD_DOT, draw_record_button, draw_switch};
@@ -20,7 +20,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, Glyph, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, TextAlignment, TextStyle,
 };
-use crate::ui::controls::{PressLook, centred_box, control_plate, draw_icon_button};
+use crate::ui::controls::{PressLook, draw_icon_button};
 
 /// The bar's height and padding, the room between parts, a button's side,
 /// and a divider's height.
@@ -55,8 +55,9 @@ pub(in crate::ui) enum BarPart<'a> {
     /// the menu is open.
     Menu { glyph: &'static Glyph, label: &'a str, open: bool },
     Divider,
-    /// A glyph button that stays on or off, with its tip.
-    Toggle { glyph: &'static Glyph, on: bool, tip: &'a str },
+    /// A glyph button that stays on or off, with its tip; `ring` frames it in
+    /// the accent where what it shows differs from what it keeps.
+    Toggle { glyph: &'static Glyph, on: bool, ring: bool, tip: &'a str },
     /// A glyph button, its glyph `side` DIPs, with its tip.
     Button { glyph: &'static Glyph, side: f32, tip: &'a str },
     /// A colour's swatch and its value in words.
@@ -229,13 +230,8 @@ pub(in crate::ui) fn draw_bar(
                 context.fill_rect(line, palette.stroke_subtle)?;
             }
             BarPart::Chip { swatch, text } => draw_chip(context, (palette, style), *bounds, (swatch, text))?,
-            BarPart::Toggle { glyph, on: true, .. } => {
-                context.fill_shape(&control_plate(style, *bounds, 6.0), Fill::Solid(palette.accent_wash))?;
-                context.stroke_glyph(glyph, centred_box(*bounds, OPTION_GLYPH), palette.accent, finish(style))?;
-            }
-            BarPart::Toggle { glyph, on: false, .. } => {
-                let ink = (glyph, OPTION_GLYPH, palette.text_secondary);
-                draw_icon_button(context, palette, style, *bounds, ink, look(control))?;
+            BarPart::Toggle { glyph, on, ring, .. } => {
+                draw_toggle(context, (palette, style), *bounds, (glyph, on, ring), look(control))?;
             }
             BarPart::Button { glyph, side, .. } => {
                 draw_icon_button(context, palette, style, *bounds, (glyph, side, palette.text_secondary), look(control))?;

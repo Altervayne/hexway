@@ -4,7 +4,7 @@
 //! the pointer when it is on. On the screen under the pointer the instrument
 //! bar and its hint ride a layer above, which fades in with the session's
 //! first frame and hides while a drag is under way. The bar reads Spacing,
-//! Line and Box, the snap toggle, the unit, the loupe toggle and Close; the
+//! Line and Box, the magnet, the unit, the loupe toggle and Close; the
 //! hint lists the keys of the mode, from the shortcut tables.
 
 // -- Crate Imports --
@@ -19,11 +19,9 @@ use crate::render::{
 };
 use crate::screen_tools::{Measured, Mode, SpanTool, Unit, VirtualPoint, VirtualRect};
 use crate::shortcuts::{Combo, key_by_id};
-use crate::ui::copy::{
-    HINT_ALL_KEYS, SPAN_BOX, SPAN_LINE, SPAN_LOUPE_TIP, SPAN_ONE_SCREEN, SPAN_SNAP_TIP, SPAN_SPACING, TIP_CLOSE,
-};
+use crate::ui::copy::{HINT_ALL_KEYS, SPAN_BOX, SPAN_LINE, SPAN_LOUPE_TIP, SPAN_ONE_SCREEN, SPAN_SPACING, TIP_CLOSE};
 use crate::ui::glyphs::glyph_edit::{CLOSE, PLUS};
-use crate::ui::glyphs::glyph_instruments::{BOX, RULER, SNAP};
+use crate::ui::glyphs::glyph_instruments::{BOX, RULER};
 use crate::ui::glyphs::glyph_set::SEARCH;
 use crate::ui::instruments::bar_state::{BarControl, BarPhase, BarState};
 use crate::ui::instruments::frame_space::{FrameDrawer, FrameSpace};
@@ -31,6 +29,7 @@ use crate::ui::instruments::hint_items::{HintFor, hint_items};
 use crate::ui::instruments::hint_list::{ALL_KEYS_PART, BarHint};
 use crate::ui::instruments::instrument_bar::{BarPart, InstrumentBar, draw_bar, place_bar};
 use crate::ui::instruments::loupe::{LoupeKit, LoupeShown, draw_loupe};
+use crate::ui::instruments::magnet_part::MagnetWords;
 use crate::ui::instruments::screen_mark::draw_screen_mark;
 
 /// The bar's layer, and its gap under the top of the work area.
@@ -99,6 +98,8 @@ pub struct SpanScreen<'a> {
     pub work_area: Option<VirtualRect>,
     /// Whether the bar fades in, rests or fades out.
     pub phase: BarPhase,
+    /// Ctrl is held: the magnet shows what the gesture does.
+    pub control: bool,
 }
 
 /// Paints one overlay: its base, and the bar's layer on the screen under the
@@ -125,15 +126,17 @@ impl SpanPainter<'_> {
         ];
         let units = UNITS.map(|unit| (None, symbol(unit)));
         let chosen_unit = UNITS.iter().position(|unit| *unit == tool.unit()).unwrap_or(0);
+        let magnet = MagnetWords::new(tool.snapping(), self.screen.control, catalog);
         let parts = [
             BarPart::Choice { options: &modes, chosen: tool.mode().index(), small: false, disabled: None },
             BarPart::Divider,
-            BarPart::Toggle { glyph: &SNAP, on: tool.snapping(), tip: catalog.text(SPAN_SNAP_TIP) },
+            magnet.part(),
             BarPart::Choice { options: &units, chosen: chosen_unit, small: true, disabled: None },
-            BarPart::Toggle { glyph: &SEARCH, on: self.screen.loupe_on, tip: catalog.text(SPAN_LOUPE_TIP) },
+            BarPart::Toggle { glyph: &SEARCH, on: self.screen.loupe_on, ring: false, tip: catalog.text(SPAN_LOUPE_TIP) },
             BarPart::Button { glyph: &CLOSE, side: 12.0, tip: catalog.text(TIP_CLOSE) },
         ];
-        let items = hint_items(HintFor::Span(tool.mode()), catalog);
+        let hint_for = HintFor::Span { mode: tool.mode(), snapping: tool.snapping(), control: self.screen.control };
+        let items = hint_items(hint_for, catalog);
         let hint = match tool.clamped() {
             true => BarHint::Warning(catalog.text(SPAN_ONE_SCREEN)),
             false => BarHint::Keys { items: &items, link: self.bar.link_words(catalog.text(HINT_ALL_KEYS)) },
@@ -223,8 +226,18 @@ impl LayerPainter for SpanPainter<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BarControl, MODES_PART, SNAP_PART, UNITS_PART, LOUPE_PART, CLOSE_PART, span_shortcut};
+    use super::{
+        BarControl, CLOSE_PART, LOUPE_PART, MODES_PART, SNAP_PART, SpanPainter, SpanScreen, UNITS_PART, span_shortcut,
+    };
+    use crate::config::BarStyle;
+    use crate::locale::Catalog;
+    use crate::render::theme::Palette;
+    use crate::render::{Error as RenderError, LogicalPoint, RenderContext, RenderDevice};
+    use crate::screen_tools::{Mode, SpanTool, Unit, VirtualRect};
     use crate::shortcuts::{Combo, KeyRef};
+    use crate::ui::glyphs::glyph_instruments::MAGNET;
+    use crate::ui::instruments::bar_state::{BarPhase, BarState};
+    use crate::ui::instruments::instrument_bar::{BarPart, bar_width};
 
     fn key_of(part: usize, option: usize) -> Option<Combo> {
         span_shortcut(BarControl { part, option })
@@ -241,5 +254,48 @@ mod tests {
         }
         assert_eq!(key_of(UNITS_PART, 0), None, "the units have no key");
         assert_eq!(key_of(usize::MAX, 0), None, "nor has the link");
+    }
+
+    /// The bar's magnet part and its width, as the painter lays it for `catalog`,
+    /// `control` being whether Ctrl is held.
+    fn laid(catalog: &'static Catalog, snapping: bool, control: bool) -> ((bool, bool), f32) {
+        let device = RenderDevice::new().expect("a render device");
+        let mut found = ((false, false), 0.0);
+        let drawn = device.draw_pixels(8, 96, |context| {
+            let tool = SpanTool::new(Mode::Line, Unit::ScreenPixels, snapping);
+            let mut bar = BarState::default();
+            let mut frame = |_: &mut RenderContext<'_>, _: VirtualRect, _: LogicalPoint, _: u32| -> Result<(), RenderError> { Ok(()) };
+            let bounds = VirtualRect { left: 0, top: 0, right: 1280, bottom: 720 };
+            let screen = SpanScreen { bounds, tool: &tool, loupe_on: false, loupe: None, work_area: None, phase: BarPhase::Shown, control };
+            let painter = SpanPainter { bar: &mut bar, screen, palette: &Palette::CORRIDOR, style: BarStyle::Premium, catalog, frame: &mut frame };
+            found = painter.with_bar(|bar| {
+                let BarPart::Toggle { glyph, on, ring, .. } = bar.parts[SNAP_PART] else {
+                    panic!("the magnet takes the place of the snap toggle");
+                };
+                assert_eq!(*glyph, MAGNET);
+                ((on, ring), bar_width(context, bar.parts))
+            });
+            Ok(())
+        });
+        drawn.expect("drawn");
+        found
+    }
+
+    #[test]
+    fn the_magnet_takes_the_snap_toggle_s_place_lit_as_the_gesture_snaps_and_ringed_while_ctrl_is_held() {
+        let english = Catalog::english();
+        assert_eq!(laid(english, true, false).0, (true, false));
+        assert_eq!(laid(english, false, false).0, (false, false));
+        assert_eq!(laid(english, true, true).0, (false, true), "Ctrl skips it once");
+        assert_eq!(laid(english, false, true).0, (true, true), "Ctrl snaps once");
+    }
+
+    #[test]
+    fn the_bar_stands_inside_the_narrowest_work_area_in_both_languages() {
+        let room = 760.0 - 32.0;
+        for catalog in [Catalog::english(), Catalog::bundled("fr").expect("French is bundled")] {
+            let width = laid(catalog, true, false).1;
+            assert!(width <= room, "{}: {width} DIPs wide, over the {room} a 760 work area leaves", catalog.tag());
+        }
     }
 }

@@ -6,7 +6,7 @@
 //! or draws (`selection`), smart selection's levels (`smart_area`) and the
 //! steps through them (`box_steps`, with where a lit element's plate stands
 //! in `plate_room`), where a drawn side snaps (`window_snap`), the tool over
-//! a session (`snap_tool`,
+//! a session (`snap_tool`, its remembered snapping mode in `snapping`,
 //! with what its keys ask in `snap_keys` and what it asks of UI Automation
 //! in `found_controls`, the roles of what it finds in `control_roles`), the
 //! boxes drawn on a frozen screen (`box_index`, from its edges in
@@ -60,6 +60,7 @@ pub(super) mod selection;
 pub(super) mod smart_area;
 mod snap_keys;
 pub(super) mod snap_tool;
+mod snapping;
 pub(super) mod sound_time;
 #[cfg(test)]
 mod snap_tool_tests;

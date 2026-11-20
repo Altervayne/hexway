@@ -61,6 +61,7 @@ pub(super) fn toggled(model: &SettingsModel, id: RowId) -> bool {
         RowId::PrintScreen => snap.capture.print_screen,
         RowId::SaveCaptures => snap.capture.save,
         RowId::FindControls => snap.capture.find_controls,
+        RowId::HexsnapSnapToEdges => snap.capture.snap,
         // Drawn off while its track cannot be recorded, whatever the file
         // says; before the devices are read, as the file says.
         RowId::Microphone => {
@@ -128,6 +129,7 @@ fn switch_key(id: RowId) -> Option<HexsnapKey> {
         RowId::PrintScreen => HexsnapKey::PrintScreen,
         RowId::SaveCaptures => HexsnapKey::Save,
         RowId::FindControls => HexsnapKey::FindControls,
+        RowId::HexsnapSnapToEdges => HexsnapKey::Snap,
         RowId::Microphone => HexsnapKey::Microphone,
         RowId::SystemSound => HexsnapKey::SystemSound,
         RowId::Pointer => HexsnapKey::Pointer,

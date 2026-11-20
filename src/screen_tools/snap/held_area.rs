@@ -5,8 +5,8 @@
 //! stays on the screen it was held on. A press outside it lets the hold go
 //! and is heard afresh, as a first press would be, so a click on a window or
 //! a new drag sets the area again. In Region, a handle's sides and a moved
-//! area are pulled onto the lines drawing snaps to, unless Ctrl is held
-//! (`held_pull`); the arrows never pull, and Text never snaps.
+//! area are pulled onto the lines drawing snaps to, as the remembered snapping
+//! mode and Ctrl say (`held_pull`); the arrows never pull, and Text never snaps.
 
 // -- Crate Imports --
 use super::super::session::frame_set::{VirtualPoint, VirtualRect};
@@ -180,16 +180,16 @@ impl SnapTool {
     }
 
     /// The grip follows the pointer to `to`. In Region the sides it moves, or
-    /// the area moved whole, are pulled onto the lines drawing snaps to,
-    /// unless Ctrl is held; the pull starts from where the pointer puts the
-    /// area, never from where it was last pulled.
+    /// the area moved whole, are pulled onto the lines drawing snaps to, as
+    /// the remembered mode and Ctrl say; the pull starts from where the
+    /// pointer puts the area, never from where it was last pulled.
     fn drag_grip<Pixels: AsRef<[u8]>>(&mut self, to: VirtualPoint, held: Held, desk: Desk<'_, Pixels>) -> SnapAction {
         let Some(Gripped { grip, from, area, screen }) = self.grip else {
             return SnapAction::Nothing;
         };
         self.pointer = Some(to);
         let (across, down) = (to.x - from.x, to.y - from.y);
-        let pulls = !held.control && self.mode == SnapMode::Region;
+        let pulls = self.snaps(held) && self.mode == SnapMode::Region;
         let frame = desk.frames.frame_holding(middle(area)).filter(|_| pulls);
         let reach = frame.map_or(0, |frame| snap_reach(frame.dpi()));
         let (placed, wanted, caught) = match grip {

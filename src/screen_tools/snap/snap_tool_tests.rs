@@ -91,6 +91,27 @@ fn a_drawn_side_snaps_to_a_content_edge_and_ctrl_keeps_it_where_the_hand_put_it(
 }
 
 #[test]
+fn with_snapping_remembered_off_a_drawn_side_stays_free_and_ctrl_snaps_it_once() {
+    let (frames, windows) = (screen(96), Vec::new());
+    let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
+    let mut tool = photo(SnapMode::Region).with_snapping(false);
+    let (from, to) = (point(145, 140), point(320, 240));
+    tool.on_intent(Intent::DragStarted { from, to }, FREE, desk);
+    let free = tool.shown().expect("drawn");
+    assert_eq!((free.area.left, free.snapped.len()), (145, 0), "off: the hand's place");
+    let control = Held { control: true, space: false };
+    tool.on_intent(Intent::DragMoved { from, to }, control, desk);
+    let once = tool.shown().expect("drawn");
+    assert_eq!((once.area.left, once.snapped.len()), (150, 1), "off, Ctrl held: the left side catches the swatch");
+    tool.on_intent(Intent::DragMoved { from, to: point(321, 240) }, FREE, desk);
+    assert_eq!(tool.shown().map(|shown| shown.area.left), Some(145), "letting go restores the remembered mode");
+    let space = Held { control: true, space: true };
+    tool.on_intent(Intent::DragMoved { from, to: point(322, 240) }, space, desk);
+    assert_eq!(tool.shown().map(|shown| shown.snapped.len()), Some(0), "Space moves the area and never snaps");
+    assert!(!tool.snapping(), "no gesture changed the mode");
+}
+
+#[test]
 fn space_held_during_a_drag_moves_the_whole_area() {
     let frames = FrameSet::new(vec![solid((0, 0), (600, 500), 96, GREY)]);
     let desk = Desk { frames: &frames, windows: &[], boxes: &[] };

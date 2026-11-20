@@ -22,6 +22,8 @@ mod hexpick;
 mod hexsnap;
 mod history_hotkey;
 mod hives;
+#[cfg_attr(not(test), expect(dead_code, reason = "no worker reads or writes the icon pack yet"))]
+mod icon_cache;
 mod image_users;
 mod images;
 mod install_record;
@@ -76,6 +78,9 @@ pub use hexsnap::{
     CaptureAfter, CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
     configured_record_folder, countdown_operation, folder_operation, hexsnap_state_path, load_state as load_snap_state,
     picked_folder, record_folder_operation, save_state as save_snap_state,
+};
+pub use hexsnap::{
+    EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HighlighterInk, load_editor_state,
 };
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,

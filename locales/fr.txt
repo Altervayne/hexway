@@ -4416,7 +4416,6 @@ box = Cadre
 one_screen = Mesure un seul écran à la fois.
 at_scale = {value} à {scale} %
 copied = {value} copié
-snap_tip = Magnétisme des bords (S)
 loupe_tip = Loupe (L)
 
 [hint]
@@ -4489,6 +4488,26 @@ folder_refused = Les captures ne sont pas enregistrées dans les dossiers de Hex
 not_taken = La capture n'a pas pu être copiée ni enregistrée.
 untitled = Fenêtre sans titre
 editor_title = Éditeur Hexsnap
+editor_caption = Hexsnap - {width} x {height}
+editor_undo = Annuler
+editor_redo = Rétablir
+editor_line = Ligne
+editor_plate = Fond
+editor_solid = Plein
+editor_mosaic = Mosaïque
+editor_not_secure = Masquage non sécurisé
+editor_apply = Appliquer
+editor_cancel = Annuler
+editor_copy = Copier
+editor_save_as = Enregistrer sous...
+editor_done = Terminé
+editor_replace = Remplacer la capture
+editor_replace_hint = Seule l'image modifiée reste.
+editor_keep_both = Garder les deux
+editor_keep_both_hint = L'image modifiée est enregistrée à côté de l'original.
+editor_text_sample = A
+editor_fit = Ajuster
+editor_size = {width} x {height} px
 text_copied[one] = {count} ligne de texte copiée
 text_copied[other] = {count} lignes de texte copiées
 no_text = Aucun texte trouvé.
@@ -4738,9 +4757,11 @@ ruler_unit.help = Montrée en premier ; l'autre s'affiche dessous.
 ruler_unit.keywords = unité pixels écran échelle mis à l'échelle règle mesure hexspan
 ruler_unit.step = unité
 snap_to_edges.label = Magnétisme des bords
-snap_to_edges.help = Ligne et Cadre se collent aux bords proches. Ctrl les libère.
+snap_to_edges.help = Ligne et Cadre se collent aux bords proches. Ctrl l'inverse une fois.
 snap_to_edges.keywords = magnétisme bords aimant règle ligne cadre ctrl hexspan
 snap_to_edges.step = magnétisme des bords
+snap_edges.help = Une zone tracée ou déplacée se colle aux bords. Ctrl l'inverse une fois.
+snap_edges.keywords = magnétisme bords aimant capture zone ctrl hexsnap
 
 [settings.choice]
 copy_format.hex = HEX
@@ -4986,3 +5007,15 @@ history.clear = Effacer supprime chaque image et chaque texte gardés par l'hist
 history.files = Vos captures d'écran et vos enregistrements sauvegardés restent où ils sont.
 history.text_apart = Le texte gardé est stocké à part des images et n'est pas compté dans la taille des images du presse-papiers seul.
 history.win_v = L'historique du presse-papiers de Windows (Win+V), quand il est activé, garde sa propre copie des captures. Effacer ne l'atteint pas.
+
+[magnet]
+tip_on = Magnétisme des bords : activé
+tip_off = Magnétisme des bords : désactivé
+tip_held_on = Magnétisme des bords : activé tant que Ctrl est tenu
+tip_held_off = Magnétisme des bords : désactivé tant que Ctrl est tenu
+click_off = Cliquer pour le désactiver. Maintenir Ctrl pour l'ignorer une fois.
+click_on = Cliquer pour l'activer. Maintenir Ctrl pour aimanter une fois.
+kept_on = Réglage retenu : activé. Un clic le change.
+kept_off = Réglage retenu : désactivé. Un clic le change.
+hint_hold_snap = Maintenir pour aimanter
+hint_snap_on = Aimantation active

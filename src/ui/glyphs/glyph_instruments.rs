@@ -1,4 +1,4 @@
-//! The screen tools' glyphs: the ruler, its edge snap and its box, the
+//! The screen tools' glyphs: the ruler, the snapping magnet and the box, the
 //! colour picker's dropper, and Hexsnap's kinds, modes and delay, on the
 //! same 20-unit canvas as Start's other glyphs. Circles are two half arcs.
 
@@ -18,6 +18,11 @@ const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
 /// A clockwise half arc of radius `r` to `(x, y)`.
 const fn half(x: f32, y: f32, r: f32) -> GlyphStep {
     Arc { x, y, radius: r, clockwise: true, large: false }
+}
+
+/// A counter-clockwise half arc of radius `r` to `(x, y)`: from the left, round the bottom.
+const fn under(x: f32, y: f32, r: f32) -> GlyphStep {
+    Arc { x, y, radius: r, clockwise: false, large: false }
 }
 
 /// A camera: its body and the lens.
@@ -110,16 +115,25 @@ pub(in crate::ui) const RULER: Glyph = glyph(&[
     Line(13.75, 8.5),
 ]);
 
-/// An edge, and a mark pulled in against it.
-pub(in crate::ui) const SNAP: Glyph = glyph(&[
-    Move(4.0, 3.0),
-    Line(4.0, 17.0),
-    Move(8.0, 10.0),
-    Line(16.0, 10.0),
-    Move(8.0, 10.0),
-    Line(11.0, 7.0),
-    Move(8.0, 10.0),
-    Line(11.0, 13.0),
+/// A horseshoe magnet, open end up: its outer and inner U are half arcs, and
+/// a line across each leg marks the pole.
+pub(in crate::ui) const MAGNET: Glyph = glyph(&[
+    Move(3.0, 2.5),
+    Line(3.0, 10.5),
+    under(17.0, 10.5, 7.0),
+    Line(17.0, 2.5),
+    Move(7.0, 2.5),
+    Line(7.0, 10.5),
+    under(13.0, 10.5, 3.0),
+    Line(13.0, 2.5),
+    Move(3.0, 2.5),
+    Line(7.0, 2.5),
+    Move(13.0, 2.5),
+    Line(17.0, 2.5),
+    Move(3.0, 6.0),
+    Line(7.0, 6.0),
+    Move(13.0, 6.0),
+    Line(17.0, 6.0),
 ]);
 
 /// A dropper: its tube from the tip up to the bulb, and the squeeze cap.
@@ -156,3 +170,38 @@ pub(in crate::ui) const SWAP: Glyph = glyph(&[
 
 /// A rectangle measured whole.
 pub(in crate::ui) const BOX: Glyph = glyph(&[Move(3.0, 5.0), Line(17.0, 5.0), Line(17.0, 15.0), Line(3.0, 15.0), Close]);
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::MAGNET;
+    use crate::render::GlyphStep;
+
+    #[test]
+    fn the_magnet_sits_on_the_canvas_with_its_arcs_as_half_circles_and_its_legs_mirrored() {
+        let mut at = (0.0f32, 0.0f32);
+        let mut lowest = 0.0f32;
+        let (mut xs, mut ys) = ((f32::MAX, f32::MIN), (f32::MAX, f32::MIN));
+        for step in MAGNET.steps {
+            match *step {
+                GlyphStep::Move(x, y) | GlyphStep::Line(x, y) => at = (x, y),
+                GlyphStep::Arc { x, y, radius, clockwise, large } => {
+                    assert_eq!(((x - at.0).abs(), y - at.1), (2.0 * radius, 0.0), "a half circle across its chord");
+                    assert!(!clockwise && !large, "round the bottom, the short way");
+                    lowest = lowest.max(y + radius);
+                    at = (x, y);
+                }
+                GlyphStep::Close => {}
+            }
+            xs = (xs.0.min(at.0), xs.1.max(at.0));
+            ys = (ys.0.min(at.1), ys.1.max(at.1));
+        }
+        assert_eq!(MAGNET.canvas, 20.0);
+        assert!(xs.0 >= 1.0 && xs.1 <= 19.0 && ys.0 >= 1.0 && lowest.max(ys.1) <= 19.0, "{xs:?} {ys:?} {lowest}");
+        assert_eq!(xs.0 + xs.1, 20.0, "centred across");
+        assert_eq!(ys.0 + lowest, 20.0, "centred down, the arc's bottom included");
+    }
+}

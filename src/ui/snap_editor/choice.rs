@@ -1,0 +1,265 @@
+//! What a press and release on a target does to the chrome: arming a tool,
+//! choosing an ink or a thickness, flipping a toggle, picking Solid or
+//! Mosaic, opening Done's menu and choosing in it. What reaches past the
+//! chrome (a caption button, Copy, Save as..., Done, Apply, Cancel, Undo and
+//! Redo) comes back as an outcome for the window to act on.
+
+// -- Crate Imports --
+use super::target::{EditorOutcome, EditorTarget};
+use super::EditorView;
+use crate::config::{EditorDone, EditorInk, EditorThickness, EditorTool, HighlighterInk};
+use crate::render::theme::Rgb8;
+use crate::render::theme::ink_colours::{FIXED_INKS, HIGHLIGHTER_INKS};
+
+const THICKNESSES: [EditorThickness; 3] = [EditorThickness::Thin, EditorThickness::Medium, EditorThickness::Thick];
+const INKS: [EditorInk; 8] = [
+    EditorInk::Orange,
+    EditorInk::Red,
+    EditorInk::Yellow,
+    EditorInk::Green,
+    EditorInk::Blue,
+    EditorInk::White,
+    EditorInk::Black,
+    EditorInk::Custom,
+];
+const HIGHLIGHTS: [HighlighterInk; 5] =
+    [HighlighterInk::Yellow, HighlighterInk::Green, HighlighterInk::Pink, HighlighterInk::Orange, HighlighterInk::Blue];
+
+/// The place of `thickness` among the three.
+fn place_of(thickness: EditorThickness) -> usize {
+    THICKNESSES.iter().position(|candidate| *candidate == thickness).unwrap_or(1)
+}
+
+impl EditorView {
+    /// The colour of the ink cell at `index` of the tool's row; `None` for
+    /// the custom cell before a colour was picked.
+    pub(super) fn ink_colour(&self, index: usize) -> Option<Rgb8> {
+        if self.tool == EditorTool::Highlighter {
+            return HIGHLIGHTER_INKS.get(index).copied();
+        }
+        match INKS.get(index)? {
+            EditorInk::Custom => self.custom_ink.map(|colour| Rgb8::new(colour.red, colour.green, colour.blue)),
+            _ => FIXED_INKS.get(index).copied(),
+        }
+    }
+
+    /// The place of the ink cell the tool draws with.
+    pub(super) fn chosen_ink(&self) -> usize {
+        if self.tool == EditorTool::Highlighter {
+            return HIGHLIGHTS.iter().position(|ink| *ink == self.highlighter_ink).unwrap_or(0);
+        }
+        INKS.iter().position(|ink| *ink == self.ink).unwrap_or(0)
+    }
+
+    /// The place of the thickness cell the tool draws with.
+    pub(super) fn chosen_thickness(&self) -> usize {
+        place_of(match self.tool {
+            EditorTool::Highlighter => self.thickness.highlighter,
+            EditorTool::Text => self.thickness.text,
+            EditorTool::Step => self.thickness.step,
+            _ => self.thickness.stroke,
+        })
+    }
+
+    /// The place of the Mosaic block size.
+    pub(super) fn chosen_block(&self) -> usize {
+        place_of(self.block)
+    }
+
+    /// The pointer went down on `target`: it is held, and a press outside
+    /// Done's open menu closes the menu and goes no further. Whether the
+    /// view changed.
+    pub fn press(&mut self, target: Option<EditorTarget>) -> bool {
+        let in_menu = matches!(target, Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneMenu));
+        let closes = self.menu_open && !in_menu;
+        self.menu_open &= !closes;
+        self.pressed = target.filter(|_| !closes);
+        closes || self.pressed.is_some()
+    }
+
+    /// The pointer came up over `target`: a click when it is where it went
+    /// down. The view takes what concerns it; the rest comes back.
+    pub fn release(&mut self, target: Option<EditorTarget>) -> EditorOutcome {
+        match self.pressed.take() {
+            Some(pressed) if Some(pressed) == target => self.activate(pressed),
+            _ => EditorOutcome::Nothing,
+        }
+    }
+
+    /// Whether a press is held, which a release then settles.
+    pub fn holds_press(&self) -> bool {
+        self.pressed.is_some()
+    }
+
+    /// Whether Esc closed Done's menu, which it does before it closes the
+    /// window.
+    pub fn escape(&mut self) -> bool {
+        std::mem::take(&mut self.menu_open)
+    }
+
+    /// The pointer left the window or lost its capture: nothing is held.
+    pub fn let_go(&mut self) -> bool {
+        self.hover.take().is_some() | self.pressed.take().is_some()
+    }
+
+    fn activate(&mut self, target: EditorTarget) -> EditorOutcome {
+        match target {
+            EditorTarget::Caption(part) => return EditorOutcome::Caption(part),
+            EditorTarget::Undo => return EditorOutcome::Undo,
+            EditorTarget::Redo => return EditorOutcome::Redo,
+            EditorTarget::Copy => return EditorOutcome::Copy,
+            EditorTarget::SaveAs => return EditorOutcome::SaveAs,
+            EditorTarget::Apply => return EditorOutcome::Apply,
+            EditorTarget::Cancel => return EditorOutcome::Cancel,
+            EditorTarget::Done => return EditorOutcome::Done(self.done_choice()),
+            EditorTarget::DoneChoice(choice) => {
+                (self.done, self.menu_open) = (choice, false);
+                return EditorOutcome::Done(choice);
+            }
+            EditorTarget::DoneMenu => self.menu_open = !self.menu_open,
+            EditorTarget::Tool(tool) => self.tool = tool,
+            EditorTarget::Ink(index) => self.choose_ink(index),
+            EditorTarget::Thickness(index) => self.choose_thickness(index),
+            EditorTarget::Block(index) => self.block = THICKNESSES[index.min(2)],
+            EditorTarget::Line => self.line = !self.line,
+            EditorTarget::Plate => self.plate = !self.plate,
+            EditorTarget::Style(style) => self.hide = style,
+        }
+        EditorOutcome::Nothing
+    }
+
+    fn choose_ink(&mut self, index: usize) {
+        if self.tool == EditorTool::Highlighter {
+            if let Some(ink) = HIGHLIGHTS.get(index) {
+                self.highlighter_ink = *ink;
+            }
+        } else if let Some(ink) = INKS.get(index).filter(|_| self.ink_colour(index).is_some()) {
+            self.ink = *ink;
+        }
+    }
+
+    fn choose_thickness(&mut self, index: usize) {
+        let chosen = THICKNESSES[index.min(2)];
+        let family = &mut self.thickness;
+        match self.tool {
+            EditorTool::Highlighter => family.highlighter = chosen,
+            EditorTool::Text => family.text = chosen,
+            EditorTool::Step => family.step = chosen,
+            _ => family.stroke = chosen,
+        }
+    }
+
+    /// What Done acts on now: its remembered choice when the capture went to
+    /// a file, else the clipboard alone, which Replace names.
+    fn done_choice(&self) -> EditorDone {
+        if self.saving { self.done } else { EditorDone::Replace }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{EditorOutcome, EditorTarget, EditorView};
+    use crate::config::{EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, HexColour};
+    use crate::ui::snap_editor::{CaptionPart, HideStyle};
+
+    fn view(state: EditorState) -> EditorView {
+        EditorView::restored(&state, (800, 450), 96, true)
+    }
+
+    fn click(view: &mut EditorView, target: EditorTarget) -> EditorOutcome {
+        view.press(Some(target));
+        view.release(Some(target))
+    }
+
+    #[test]
+    fn a_click_arms_a_tool_and_a_press_that_leaves_its_target_clicks_nothing() {
+        let mut view = view(EditorState::default());
+        assert_eq!(click(&mut view, EditorTarget::Tool(EditorTool::Arrow)), EditorOutcome::Nothing);
+        assert_eq!(view.tool, EditorTool::Arrow);
+        view.press(Some(EditorTarget::Tool(EditorTool::Pen)));
+        assert_eq!(view.release(Some(EditorTarget::Tool(EditorTool::Text))), EditorOutcome::Nothing);
+        assert_eq!(view.tool, EditorTool::Arrow, "released elsewhere");
+    }
+
+    #[test]
+    fn the_highlighter_keeps_its_own_ink_and_every_family_its_own_thickness() {
+        let mut view = view(EditorState::default());
+        click(&mut view, EditorTarget::Tool(EditorTool::Pen));
+        click(&mut view, EditorTarget::Ink(1));
+        click(&mut view, EditorTarget::Thickness(2));
+        click(&mut view, EditorTarget::Tool(EditorTool::Highlighter));
+        assert_eq!((view.chosen_ink(), view.chosen_thickness()), (0, 1), "yellow, medium");
+        click(&mut view, EditorTarget::Ink(2));
+        click(&mut view, EditorTarget::Thickness(0));
+        click(&mut view, EditorTarget::Tool(EditorTool::Pen));
+        assert_eq!((view.chosen_ink(), view.chosen_thickness()), (1, 2), "red, thick: untouched");
+        assert_eq!(view.ink, EditorInk::Red);
+        assert_eq!(view.thickness.highlighter, EditorThickness::Thin);
+    }
+
+    #[test]
+    fn the_custom_cell_selects_only_once_a_colour_was_picked() {
+        let mut view = view(EditorState::default());
+        click(&mut view, EditorTarget::Ink(7));
+        assert_eq!(view.ink, EditorInk::Orange, "empty: nothing to select");
+        view.custom_ink = HexColour::parse("#3CC4D8");
+        click(&mut view, EditorTarget::Ink(7));
+        assert_eq!(view.ink, EditorInk::Custom);
+        assert_eq!(view.ink_colour(7).map(|colour| colour.hex_text()), Some("#3CC4D8".to_owned()));
+    }
+
+    #[test]
+    fn the_toggles_flip_and_the_hide_style_and_block_size_are_chosen() {
+        let mut view = view(EditorState::default());
+        click(&mut view, EditorTarget::Line);
+        click(&mut view, EditorTarget::Plate);
+        assert!(view.line && !view.plate, "plate starts on");
+        click(&mut view, EditorTarget::Style(HideStyle::Mosaic));
+        click(&mut view, EditorTarget::Block(2));
+        assert_eq!((view.hide, view.chosen_block()), (HideStyle::Mosaic, 2));
+    }
+
+    #[test]
+    fn done_acts_on_the_remembered_choice_and_its_menu_remembers_the_one_picked() {
+        let mut view = view(EditorState::default());
+        assert_eq!(click(&mut view, EditorTarget::Done), EditorOutcome::Done(EditorDone::Replace));
+        click(&mut view, EditorTarget::DoneMenu);
+        assert!(view.menu_open);
+        let chosen = click(&mut view, EditorTarget::DoneChoice(EditorDone::Both));
+        assert_eq!(chosen, EditorOutcome::Done(EditorDone::Both));
+        assert!(!view.menu_open, "the menu closes on a choice");
+        assert_eq!(click(&mut view, EditorTarget::Done), EditorOutcome::Done(EditorDone::Both), "now remembered");
+    }
+
+    #[test]
+    fn with_saving_off_done_names_the_clipboard_alone_whatever_was_remembered() {
+        let remembered = EditorState { done: EditorDone::Both, ..EditorState::default() };
+        let mut view = EditorView::restored(&remembered, (800, 450), 96, false);
+        assert_eq!(click(&mut view, EditorTarget::Done), EditorOutcome::Done(EditorDone::Replace));
+        assert!(!view.is_split(), "one plain button, no menu to open");
+    }
+
+    #[test]
+    fn a_press_outside_the_open_menu_closes_it_and_goes_no_further_and_escape_closes_it_first() {
+        let mut view = view(EditorState::default());
+        click(&mut view, EditorTarget::DoneMenu);
+        assert!(view.press(Some(EditorTarget::Tool(EditorTool::Pen))), "the menu closed");
+        assert_eq!(view.release(Some(EditorTarget::Tool(EditorTool::Pen))), EditorOutcome::Nothing);
+        assert_eq!(view.tool, EditorTool::Select, "the press never armed the tool");
+        click(&mut view, EditorTarget::DoneMenu);
+        assert!(view.escape() && !view.escape(), "the first Esc closes the menu, the next is the window's");
+    }
+
+    #[test]
+    fn caption_buttons_and_the_actions_come_back_for_the_window_to_act_on() {
+        let mut view = view(EditorState::default());
+        assert_eq!(click(&mut view, EditorTarget::Caption(CaptionPart::Close)), EditorOutcome::Caption(CaptionPart::Close));
+        assert_eq!(click(&mut view, EditorTarget::Copy), EditorOutcome::Copy);
+        assert_eq!(click(&mut view, EditorTarget::SaveAs), EditorOutcome::SaveAs);
+        assert_eq!(click(&mut view, EditorTarget::Undo), EditorOutcome::Undo);
+    }
+}

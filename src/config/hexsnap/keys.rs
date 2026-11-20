@@ -37,6 +37,7 @@ pub enum HexsnapKey {
     Save,
     PrintScreen,
     FindControls,
+    Snap,
     After,
     SaveFolder,
     Countdown,
@@ -49,12 +50,13 @@ pub enum HexsnapKey {
 
 /// One row: the key, its section, its name, and its default as written. The
 /// folders' default is no text at all: the Screenshots and Videos folders.
-const KEYS: [(HexsnapKey, &str, &str, &str); 13] = [
+const KEYS: [(HexsnapKey, &str, &str, &str); 14] = [
     (HexsnapKey::Hotkey, SECTION_CAPTURE, "hotkey", "none"),
     (HexsnapKey::SnipOpens, SECTION_CAPTURE, "snip_opens", "hexsnap"),
     (HexsnapKey::Save, SECTION_CAPTURE, "save", "true"),
     (HexsnapKey::PrintScreen, SECTION_CAPTURE, "print_screen", "false"),
     (HexsnapKey::FindControls, SECTION_CAPTURE, "find_controls", "false"),
+    (HexsnapKey::Snap, SECTION_CAPTURE, "snap", "true"),
     (HexsnapKey::After, SECTION_CAPTURE, "after", "chip"),
     (HexsnapKey::SaveFolder, SECTION_SAVE, "folder", ""),
     (HexsnapKey::Countdown, SECTION_RECORD, "countdown", "3"),
@@ -162,6 +164,8 @@ pub struct CaptureSettings {
     pub print_screen: bool,
     /// Whether smart selection also asks UI Automation for controls.
     pub find_controls: bool,
+    /// Whether a drawn or moved area pulls to nearby edges; Ctrl flips it for one gesture.
+    pub snap: bool,
     /// What a Photo capture taken by hand opens once copied and saved.
     pub after: CaptureAfter,
 }
@@ -207,6 +211,7 @@ impl Default for HexsnapSettings {
                 save: true,
                 print_screen: false,
                 find_controls: false,
+                snap: true,
                 after: CaptureAfter::default(),
             },
             save_folder: None,
@@ -262,6 +267,9 @@ fn read_capture(section: &IniSection, capture: &mut CaptureSettings, diagnostics
     if let Some((find_controls, _)) = read_value(section, "find_controls", parse_bool, false, diagnostics) {
         capture.find_controls = find_controls;
     }
+    if let Some((snap, _)) = read_value(section, "snap", parse_bool, true, diagnostics) {
+        capture.snap = snap;
+    }
     capture.after = read_after(section, diagnostics);
 }
 
@@ -313,7 +321,7 @@ mod tests {
     fn every_key_absent_or_blank_reads_its_default_unreported() {
         let defaults = HexsnapSettings::default();
         assert_eq!(read(""), (defaults.clone(), Vec::new()));
-        let blank = "[capture]\nhotkey =\nsnip_opens =\nsave =\nprint_screen =\nfind_controls =\nafter =\n[save]\nfolder =\n\
+        let blank = "[capture]\nhotkey =\nsnip_opens =\nsave =\nprint_screen =\nfind_controls =\nsnap =\nafter =\n[save]\nfolder =\n\
                      [record]\ncountdown =\nmicrophone =\nsystem_sound =\npointer =\nfolder =\n[history]\nkeep_text =\n";
         assert_eq!(read(blank), (defaults.clone(), Vec::new()));
         assert_eq!(defaults.capture.hotkey.canonical_text(), HexsnapKey::Hotkey.default_text());
@@ -324,6 +332,7 @@ mod tests {
         let record = &defaults.record;
         assert_eq!(defaults.capture.print_screen.to_string(), HexsnapKey::PrintScreen.default_text());
         assert_eq!(defaults.capture.find_controls.to_string(), HexsnapKey::FindControls.default_text());
+        assert_eq!(defaults.capture.snap.to_string(), HexsnapKey::Snap.default_text());
         assert_eq!(defaults.capture.after.token(), HexsnapKey::After.default_text());
         assert_eq!(record.countdown.to_string(), HexsnapKey::Countdown.default_text());
         assert_eq!(record.microphone.to_string(), HexsnapKey::Microphone.default_text());
@@ -351,6 +360,21 @@ mod tests {
         assert!(matches!(&unknown[..], [Diagnostic { kind: DiagnosticKind::UnknownKey { key, .. }, .. }] if key == "hotkey"));
         let written = StoreOperation::SetKey { section: "history".to_owned(), key: "keep_text".to_owned(), value: "true".to_owned() };
         assert_eq!(HexsnapKey::KeepText.operation("true"), written);
+    }
+
+    #[test]
+    fn snapping_is_on_by_default_reads_in_any_case_and_a_value_that_is_no_switch_reads_on_reported() {
+        assert!(read("").0.capture.snap);
+        assert!(!read("[capture]\nsnap = OFF\n").0.capture.snap);
+        assert!(read("[capture]\nsnap = Yes\n").0.capture.snap);
+        let (settings, diagnostics) = read("[capture]\nsnap = sometimes\n");
+        assert!(settings.capture.snap, "the default stands");
+        assert!(
+            matches!(&diagnostics[..], [Diagnostic { kind: DiagnosticKind::InvalidValue { key, .. }, .. }] if key == "snap"),
+            "{diagnostics:?}"
+        );
+        let written = StoreOperation::SetKey { section: "capture".to_owned(), key: "snap".to_owned(), value: "false".to_owned() };
+        assert_eq!(HexsnapKey::Snap.operation("false"), written, "the bar's button writes it where the row does");
     }
 
     #[test]

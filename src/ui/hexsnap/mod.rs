@@ -11,6 +11,8 @@
 //! by `record_bar_paint`).
 
 // Submodules.
+#[cfg(test)]
+mod bar_fit_tests;
 mod capture_chip;
 mod capture_chip_actions;
 mod capture_overlay;

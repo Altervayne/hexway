@@ -1,16 +1,17 @@
 //! Hexsnap's own files, apart from Hexway's and Hexpick's: its `settings.ini`
 //! (the capture shortcut, what Snip opens, whether captures are saved, and
 //! where, and the recording options) and its `state.ini` (the kind, mode and
-//! loupe used last). The settings file is one of the side files
-//! (`hexpick::side_file`): read, edited and saved by the same store, the
-//! same save sequence and the same writer lock across processes as Hexpick's
-//! and Hexspan's, under Hexsnap's header, in Hexsnap's folders. This module
-//! holds its key table, its tokens, the folders its keys name and the
-//! state file. Hexway's own key table never writes this file, and this one
+//! loupe used last, and the editor's own section). The settings file is one
+//! of the side files (`hexpick::side_file`): read, edited and saved by the
+//! same store, the same save sequence and the same writer lock across
+//! processes as Hexpick's and Hexspan's, under Hexsnap's header, in Hexsnap's
+//! folders. This module holds its key table, its tokens, the folders its keys
+//! name and the state file. Hexway's own key table never writes this file, and this one
 //! never writes Hexway's or Hexpick's.
 
 // Submodules.
 mod capture_after;
+mod editor_state;
 mod keys;
 mod paths;
 mod save_folder;
@@ -19,6 +20,9 @@ mod tokens;
 
 // -- Crate Imports --
 pub use capture_after::CaptureAfter;
+pub use editor_state::{
+    EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HighlighterInk, load_editor_state,
+};
 pub use keys::{
     HexsnapKey, HexsnapSettings, countdown_operation, folder_operation, record_folder_operation,
 };

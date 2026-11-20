@@ -1,41 +1,132 @@
-//! The Hexsnap editor as drawn: its background, and the Close cell at the
-//! right end of the caption band, drawn as every Hexway caption's Close is,
-//! its plate under the pointer and its glyph dimmed while the window is not
-//! in front.
+//! The Hexsnap editor as drawn: its title bar with Undo and Redo and the
+//! three caption buttons (`caption`), the property strip under it with the
+//! armed tool's parts on the left (`strip`, drawn by `strip_draw` and
+//! `strip_cells`) and Copy, Save as... and Done on the right (`done_button`,
+//! the Done menu included), the tool rail (`rail`) and the status bar
+//! (`status_bar`), where each sits (`layout`) and what each click asks
+//! (`target`, `choice`). The canvas between them is flat background. The view
+//! holds what the chrome remembers between frames: the armed tool and its ink,
+//! thickness and toggles, what Done does, the pointer's place, and the places
+//! the last frame drew, which the pointer is tested against.
+
+// Submodules.
+mod caption;
+mod choice;
+mod done_button;
+mod draw;
+mod layout;
+mod rail;
+mod status_bar;
+mod strip;
+mod strip_cells;
+mod strip_draw;
+mod target;
 
 // -- Crate Imports --
-use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, LogicalRect, RenderContext};
-use crate::ui::controls::{CaptionButtonState, CaptionGlyph, draw_caption_button};
+use crate::config::{
+    EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HexColour, HighlighterInk,
+};
+use crate::render::{LogicalPoint, LogicalRect};
 
-/// The caption band along the top, which drags the window.
-pub const EDITOR_CAPTION_HEIGHT: f32 = 40.0;
-/// The Close cell's width, every caption button's.
-const CLOSE_WIDTH: f32 = 46.0;
+pub use draw::{EditorLook, draw_snap_editor};
+#[cfg(test)]
+pub use layout::EDITOR_MINIMUM;
+pub use layout::{EDITOR_CAPTION_HEIGHT, caption_cells, minimum_size, open_size};
+pub use strip::HideStyle;
+pub use target::{CaptionPart, EditorOutcome, EditorTarget};
 
-/// How the Close cell draws now.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct EditorCaption {
-    pub hovered: bool,
-    pub pressed: bool,
-    /// The window is the one in front.
-    pub active: bool,
+/// The editor's chrome: what is armed, what the pointer is over, and where
+/// the last frame put everything.
+#[derive(Clone, Debug)]
+pub struct EditorView {
+    tool: EditorTool,
+    ink: EditorInk,
+    highlighter_ink: HighlighterInk,
+    custom_ink: Option<HexColour>,
+    thickness: FamilyThickness,
+    done: EditorDone,
+    /// Whether the capture went to a file: Done then has its two choices,
+    /// else it only updates the clipboard.
+    saving: bool,
+    /// The Arrow's Line toggle and the Text's Plate toggle.
+    line: bool,
+    plate: bool,
+    hide: HideStyle,
+    block: EditorThickness,
+    /// The still's size in pixels, and the screen scale it was taken on.
+    still: (u32, u32),
+    dpi: u32,
+    hover: Option<EditorTarget>,
+    pressed: Option<EditorTarget>,
+    menu_open: bool,
+    /// Whether Undo and Redo have a step to walk.
+    can_undo: bool,
+    can_redo: bool,
+    /// The window is the one in front, and is maximized.
+    active: bool,
+    maximized: bool,
+    hits: Vec<(LogicalRect, EditorTarget)>,
+    /// How far right the strip's parts reached in the last frame.
+    strip_reach: f32,
 }
 
-/// The Close cell of a window `width` DIPs across.
-pub fn editor_close_cell(width: f32) -> LogicalRect {
-    LogicalRect { left: width - CLOSE_WIDTH, top: 0.0, right: width, bottom: EDITOR_CAPTION_HEIGHT }
-}
+impl EditorView {
+    /// A view for a still of `still` pixels taken at `dpi`, armed as `state`
+    /// remembers; Done has two choices when the capture `saving` to a file.
+    pub fn restored(state: &EditorState, still: (u32, u32), dpi: u32, saving: bool) -> EditorView {
+        EditorView {
+            tool: state.tool.restored(),
+            ink: state.ink,
+            highlighter_ink: state.ink_highlighter,
+            custom_ink: state.custom_ink,
+            thickness: state.thickness,
+            done: state.done,
+            saving,
+            line: false,
+            plate: true,
+            hide: HideStyle::Solid,
+            block: EditorThickness::Medium,
+            still,
+            dpi,
+            hover: None,
+            pressed: None,
+            menu_open: false,
+            can_undo: false,
+            can_redo: false,
+            active: false,
+            maximized: false,
+            hits: Vec::new(),
+            strip_reach: 0.0,
+        }
+    }
 
-/// Draw the editor in a window `width` DIPs across, over its background.
-pub fn draw_snap_editor(
-    context: &mut RenderContext<'_>,
-    palette: &Palette,
-    width: f32,
-    caption: EditorCaption,
-) -> Result<(), RenderError> {
-    let state = CaptionButtonState { hovered: caption.hovered, pressed: caption.pressed, active: caption.active };
-    draw_caption_button(context, palette, editor_close_cell(width), CaptionGlyph::Close, state)
+    /// Whether `target` is under the pointer, and whether it is held down.
+    fn is_hot(&self, target: EditorTarget) -> (bool, bool) {
+        (self.hover == Some(target), self.pressed == Some(target))
+    }
+
+    /// The window is in front, and whether it is maximized.
+    pub fn set_window(&mut self, active: bool, maximized: bool) {
+        (self.active, self.maximized) = (active, maximized);
+    }
+
+    /// The target the last frame drew at `point`, the one drawn last when
+    /// they overlap.
+    pub fn target_at(&self, point: LogicalPoint) -> Option<EditorTarget> {
+        self.hits.iter().rev().find(|(bounds, _)| bounds.contains(point)).map(|(_, target)| *target)
+    }
+
+    /// The pointer moved over `target`; whether the view changed.
+    pub fn hover(&mut self, target: Option<EditorTarget>) -> bool {
+        std::mem::replace(&mut self.hover, target) != target
+    }
+
+    /// The controls drawn in the title bar as the last frame placed them,
+    /// which take clicks rather than drag the window.
+    pub fn caption_controls(&self) -> Vec<LogicalRect> {
+        let in_caption = |target: &EditorTarget| matches!(target, EditorTarget::Undo | EditorTarget::Redo);
+        self.hits.iter().filter(|(_, target)| in_caption(target)).map(|(bounds, _)| *bounds).collect()
+    }
 }
 
 // #########
@@ -44,13 +135,33 @@ pub fn draw_snap_editor(
 
 #[cfg(test)]
 mod tests {
-    use super::{EDITOR_CAPTION_HEIGHT, editor_close_cell};
-    use crate::render::LogicalRect;
+    use super::{EditorTarget, EditorView};
+    use crate::config::{EditorState, EditorTool};
+    use crate::render::{LogicalPoint, LogicalRect};
+
+    fn view() -> EditorView {
+        EditorView::restored(&EditorState::default(), (800, 450), 96, true)
+    }
 
     #[test]
-    fn the_close_cell_is_a_caption_button_at_the_band_s_right_end() {
-        let cell = editor_close_cell(720.0);
-        assert_eq!(cell, LogicalRect { left: 674.0, top: 0.0, right: 720.0, bottom: 40.0 });
-        assert_eq!(cell.bottom, EDITOR_CAPTION_HEIGHT);
+    fn a_view_opens_armed_as_the_remembered_state_says_and_crop_and_hide_come_back_as_select() {
+        let remembered = EditorState { tool: EditorTool::Highlighter, ..EditorState::default() };
+        assert_eq!(EditorView::restored(&remembered, (800, 450), 96, true).tool, EditorTool::Highlighter);
+        for tool in [EditorTool::Crop, EditorTool::Hide] {
+            let state = EditorState { tool, ..EditorState::default() };
+            assert_eq!(EditorView::restored(&state, (800, 450), 96, true).tool, EditorTool::Select, "{tool:?}");
+        }
+    }
+
+    #[test]
+    fn the_pointer_finds_the_target_drawn_last_where_two_overlap() {
+        let mut view = view();
+        let whole = LogicalRect { left: 0.0, top: 0.0, right: 100.0, bottom: 100.0 };
+        let part = LogicalRect { left: 10.0, top: 10.0, right: 20.0, bottom: 20.0 };
+        view.hits = vec![(whole, EditorTarget::Copy), (part, EditorTarget::Done)];
+        assert_eq!(view.target_at(LogicalPoint { x: 15.0, y: 15.0 }), Some(EditorTarget::Done));
+        assert_eq!(view.target_at(LogicalPoint { x: 50.0, y: 50.0 }), Some(EditorTarget::Copy));
+        assert_eq!(view.target_at(LogicalPoint { x: 150.0, y: 50.0 }), None);
+        assert!(view.hover(Some(EditorTarget::Copy)) && !view.hover(Some(EditorTarget::Copy)));
     }
 }

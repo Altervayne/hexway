@@ -1,7 +1,7 @@
 //! The pre-record bar that takes the place of Hexsnap's bar on a held area:
 //! Record, the countdown button with its menu (the bar's painted menu, as
 //! the Delay menu is), a divider, the Microphone and System sound toggles,
-//! a divider, the area's size and Close. Record is dim while the area is
+//! a divider, the area's size, the magnet and Close. Record is dim while the area is
 //! too small, and each toggle while its track cannot be recorded, the
 //! microphone's saying Windows blocks it or there is none. Its hint is
 //! the held area's keys, or what the area is noted for. What a click on a
@@ -23,13 +23,15 @@ use crate::ui::instruments::bar_menu::{MENU_PART, MenuItem};
 use crate::ui::instruments::bar_state::BarControl;
 use crate::ui::instruments::hint_list::ALL_KEYS_PART;
 use crate::ui::instruments::instrument_bar::BarPart;
+use crate::ui::instruments::magnet_part::MagnetWords;
 
 /// Each part's place on the bar.
 const RECORD_PART: usize = 0;
 pub(super) const COUNTDOWN_PART: usize = 1;
 const MICROPHONE_PART: usize = 3;
 const SYSTEM_SOUND_PART: usize = 4;
-const CLOSE_PART: usize = 7;
+const MAGNET_PART: usize = 7;
+const CLOSE_PART: usize = 8;
 
 /// What the app worked out about the held area for the bar: its size as
 /// recorded, in real pixels, what to note about it, and whether Record is
@@ -52,6 +54,7 @@ pub(super) struct PreRecordWords<'a> {
     blocked: &'a str,
     absent: &'a str,
     size: String,
+    magnet: MagnetWords,
     close_tip: &'a str,
     countdowns: Vec<String>,
     /// The menu's last entry: the way into a value of the person's own, or
@@ -68,7 +71,8 @@ fn countdown_item(seconds: u8, catalog: &Catalog) -> String {
 }
 
 impl<'a> PreRecordWords<'a> {
-    pub(super) fn new(tool: &SnapTool, (width, height): (u32, u32), catalog: &'a Catalog) -> PreRecordWords<'a> {
+    /// The words for the area of `tool`, `control` being whether Ctrl is held.
+    pub(super) fn new(tool: &SnapTool, (width, height): (u32, u32), control: bool, catalog: &'a Catalog) -> PreRecordWords<'a> {
         let chosen = match tool.pre_record().countdown {
             0 => catalog.text(RECORD_COUNTDOWN_OFF).to_owned(),
             seconds => catalog.fill(SNAP_DELAY_SHORT, [&seconds.to_string()]),
@@ -83,6 +87,7 @@ impl<'a> PreRecordWords<'a> {
             blocked: catalog.text(RECORD_TRACK_BLOCKED),
             absent: catalog.text(RECORD_TRACK_ABSENT),
             size: catalog.fill(RECORD_AREA, [&format!("{width} x {height}")]),
+            magnet: MagnetWords::new(tool.snapping(), control, catalog),
             close_tip: catalog.text(TIP_CLOSE),
             countdowns: tool.countdowns().into_iter().map(|seconds| countdown_item(seconds, catalog)).collect(),
             other: match tool.countdown_edit() {
@@ -138,6 +143,7 @@ pub(super) fn pre_record_parts<'w>(tool: &SnapTool, words: &'w PreRecordWords<'w
         },
         BarPart::Divider,
         BarPart::Words { text: &words.size },
+        words.magnet.part(),
         BarPart::Button { glyph: &CLOSE, side: 12.0, tip: words.close_tip },
     ]
 }
@@ -151,6 +157,7 @@ pub(super) fn pre_record_control(control: BarControl, tool: &SnapTool) -> Option
         COUNTDOWN_PART => Some(SnapControl::Countdown),
         MICROPHONE_PART => Some(SnapControl::Track(Track::Microphone)),
         SYSTEM_SOUND_PART => Some(SnapControl::Track(Track::SystemSound)),
+        MAGNET_PART => Some(SnapControl::Magnet),
         CLOSE_PART => Some(SnapControl::Close),
         _ => None,
     }
@@ -184,7 +191,8 @@ mod tests {
         assert_eq!(pre_record_control(at(MENU_PART, 5), &tool), None, "four countdowns and Other... by default");
         assert_eq!(pre_record_control(at(3, 0), &tool), Some(SnapControl::Track(Track::Microphone)));
         assert_eq!(pre_record_control(at(4, 0), &tool), Some(SnapControl::Track(Track::SystemSound)));
-        assert_eq!(pre_record_control(at(7, 0), &tool), Some(SnapControl::Close));
+        assert_eq!(pre_record_control(at(7, 0), &tool), Some(SnapControl::Magnet), "between the size and Close");
+        assert_eq!(pre_record_control(at(8, 0), &tool), Some(SnapControl::Close));
         assert_eq!(pre_record_control(at(6, 0), &tool), None, "the size takes no click");
     }
 
@@ -194,7 +202,7 @@ mod tests {
         let mut tool = SnapTool::new(SnapKind::Video, SnapMode::Region, SnapOffer { screens: 1, text: true, video: true }, 0);
         let offer = SoundOffer { microphone, system_sound: true };
         tool.set_pre_record(PreRecord::from_settings(3, Tracks { microphone: true, system_sound: true }, offer));
-        let words = PreRecordWords::new(&tool, (640, 480), catalog);
+        let words = PreRecordWords::new(&tool, (640, 480), false, catalog);
         let parts = pre_record_parts(&tool, &words, false);
         parts
             .iter()

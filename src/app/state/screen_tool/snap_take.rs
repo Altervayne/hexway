@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::snap_editor::EditorCapture;
 use super::overlay::OverlayInstance;
 use super::session_host::Session;
 use super::snap_cut::{cut_image, hidden_app};
@@ -47,19 +48,23 @@ impl AppState {
         let editor = holding_overlay(session, region).map(|overlay| (overlay.work_area, overlay.dpi));
         let editor = editor.filter(|_| self.screen_tool.snap.after == CaptureAfter::Editor);
         let pointer = session.pointer;
-        match cut_image(&session.frames, area) {
-            Some(image) => self.begin_capture(image, (hidden, false), chip_screen),
+        let capture = match cut_image(&session.frames, area) {
+            Some(image) => {
+                let capture = EditorCapture { size: (image.width(), image.height()), saving: self.screen_tool.snap.save };
+                self.begin_capture(image, (hidden, false), chip_screen);
+                capture
+            }
             None => {
                 eprintln!("hexway: the capture held no pixel of any screen, so nothing was copied");
                 return self.feed_session(SessionInput::Finished);
             }
-        }
+        };
         // A capture the output worker refused is neither copied nor saved,
         // and its chip says so: no editor opens on it.
         let serial = self.screen_tool.snap_serial;
         let taken = self.screen_tool.snap_pending.as_ref().is_some_and(|pending| pending.serial == serial);
         match editor.filter(|_| taken) {
-            Some(screen) => self.hand_off_to_editor(screen, pointer),
+            Some(screen) => self.hand_off_to_editor(screen, pointer, capture),
             None => self.feed_session(SessionInput::Finished),
         }
     }

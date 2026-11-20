@@ -6,7 +6,8 @@
 //! and R freezes again in Hexpick. Hexsnap's overlay has its own keys: Esc,
 //! the arrows and the zoom keys as the others, Enter takes, Space drops a
 //! corner, Tab and Shift+Tab and the top row's first five keys change the
-//! mode, V the kind, Page Up and Page Down the level, and L the loupe.
+//! mode, V the kind, S the snapping, Page Up and Page Down the level, and L
+//! the loupe.
 
 // -- Crate Imports --
 use super::active_tool::ToolKind;
@@ -26,6 +27,8 @@ pub(super) enum SnapKey {
     Mode(u8),
     /// Photo or Video.
     Kind,
+    /// The magnet: snapping off, or on again, and remembered.
+    Snapping,
     /// A level in, or out.
     Level { inward: bool },
     /// Drop a corner at the pointer.
@@ -87,6 +90,7 @@ fn snap_action(event: KeyEvent) -> Option<SnapKey> {
         KeyEvent::Pressed { key: Key::PageUp, .. } => SnapKey::Level { inward: false },
         KeyEvent::Character(' ') => SnapKey::Anchor,
         KeyEvent::Character('v' | 'V') => SnapKey::Kind,
+        KeyEvent::Character('s' | 'S') => SnapKey::Snapping,
         KeyEvent::Character('l' | 'L') => SnapKey::Loupe,
         KeyEvent::Character('+' | '=') => SnapKey::ZoomIn,
         KeyEvent::Character('-') => SnapKey::ZoomOut,
@@ -148,6 +152,7 @@ mod tests {
                 SnapKey::PreviousMode => "snap.previous_mode",
                 SnapKey::Mode(_) => "snap.mode",
                 SnapKey::Kind => "snap.kind",
+                SnapKey::Snapping => "snap.snap",
                 SnapKey::Level { .. } => "snap.level",
                 SnapKey::Anchor => "snap.anchor",
                 SnapKey::Loupe => "snap.loupe",
@@ -261,7 +266,12 @@ mod tests {
         assert_eq!(key_action(KeyEvent::Character('r'), ToolKind::Span), None);
         assert_eq!(key_action(KeyEvent::Character('s'), ToolKind::Pick), None);
         assert_eq!(key_action(KeyEvent::Character('v'), ToolKind::Span), None, "V is Hexsnap's alone");
-        assert_eq!(key_action(KeyEvent::Character('s'), ToolKind::Snap), None, "Hexsnap has no snap toggle key");
+        assert_eq!(key_action(KeyEvent::Character('s'), ToolKind::Span), Some(KeyAction::Snap));
+        assert_eq!(key_action(KeyEvent::Character('S'), ToolKind::Snap), Some(KeyAction::Capture(SnapKey::Snapping)), "Hexsnap's magnet");
+        let alone = KeyEvent::Pressed { key: Key::Control, modifiers: KeyModifiers { control: true, ..KeyModifiers::default() }, repeat: false };
+        for kind in [ToolKind::Span, ToolKind::Pick, ToolKind::Snap] {
+            assert_eq!(key_action(alone, kind), None, "{kind:?}: Ctrl alone redraws the bar and asks the tool nothing");
+        }
     }
 
     #[test]

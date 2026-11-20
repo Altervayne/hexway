@@ -12,7 +12,6 @@ pub const SPAN_LINE: TextKey = TextKey::new("hexspan.line");
 pub const SPAN_BOX: TextKey = TextKey::new("hexspan.box");
 pub const SPAN_ONE_SCREEN: TextKey = TextKey::new("hexspan.one_screen");
 pub const SPAN_AT_SCALE: TemplateKey<2> = TemplateKey::new("hexspan.at_scale", ["value", "scale"]);
-pub const SPAN_SNAP_TIP: TextKey = TextKey::new("hexspan.snap_tip");
 pub const SPAN_LOUPE_TIP: TextKey = TextKey::new("hexspan.loupe_tip");
 pub const SPAN_COPIED: TemplateKey<1> = TemplateKey::new("hexspan.copied", ["value"]);
 pub const HEXPICK_REFRESH_TIP: TextKey = TextKey::new("hexpick.refresh_tip");

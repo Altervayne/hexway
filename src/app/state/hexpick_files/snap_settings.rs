@@ -1,8 +1,9 @@
 //! Hexsnap's rows as the application backs them: what the Screen tools page
 //! is told of Hexsnap's file and of Windows' Print Screen option, a folder
 //! picked for captures or recordings written to Hexsnap's file, and the
-//! countdown chosen on the pre-record bar remembered there. Every change is a
-//! step of Hexsnap's own history, in Hexsnap's file alone.
+//! countdown chosen on the pre-record bar remembered there. The snapping mode
+//! a magnet button or S flips on either tool's bar is remembered in that
+//! tool's own file. Every change is a step of that file's own history.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -12,8 +13,8 @@ use crate::app::state::AppState;
 use crate::app::state::screen_tool::recordings_folder_name;
 use crate::app::state::setup::PathUse;
 use crate::config::{
-    HexsnapSettings, StoreOperation, configured_folder, configured_record_folder, countdown_operation, folder_operation,
-    picked_folder, record_folder_operation,
+    HexpickKey, HexsnapKey, HexsnapSettings, StoreOperation, configured_folder, configured_record_folder, countdown_operation,
+    folder_operation, picked_folder, record_folder_operation,
 };
 use crate::platform::{PrintScreenOwner, shown_recordings_folder, shown_screenshots_folder};
 use crate::ui::copy::Phrase;
@@ -87,6 +88,42 @@ impl AppState {
         let label = Phrase::new(copy::STEP_COUNTDOWN_REMEMBERED).with("seconds", seconds.to_string());
         self.commit_hexpick_change(label, vec![operation], None);
     }
+
+    /// Hexspan's magnet button or S turned snapping `on` or off: it becomes
+    /// the mode Hexspan's settings hold, which its row shows and the next
+    /// session opens with.
+    pub(in crate::app::state) fn remember_span_snapping(&mut self, on: bool) {
+        let stored = self.settings_app.hexpick_settings().ruler.snap;
+        self.remember_snapping(snapping_change(stored, on, HexpickKey::Snap.operation(switch_text(on))), on);
+    }
+
+    /// Hexsnap's magnet button or S turned snapping `on` or off: it becomes
+    /// the mode Hexsnap's settings hold, as `remember_span_snapping` does.
+    pub(in crate::app::state) fn remember_snap_snapping(&mut self, on: bool) {
+        let stored = self.settings_app.hexsnap_settings().capture.snap;
+        self.remember_snapping(snapping_change(stored, on, HexsnapKey::Snap.operation(switch_text(on))), on);
+    }
+
+    /// Commit `change`, when there is one, as the step "Snap to edges on" or "off".
+    fn remember_snapping(&mut self, change: Option<StoreOperation>, on: bool) {
+        let Some(operation) = change else {
+            return;
+        };
+        let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
+        let label = Phrase::new(step).with_copy("setting", copy::SNAP_TO_EDGES_STEP);
+        self.commit_hexpick_change(label, vec![operation], None);
+    }
+}
+
+/// How a switch is written in the file.
+fn switch_text(on: bool) -> &'static str {
+    if on { "true" } else { "false" }
+}
+
+/// `operation`, when the mode stored is not `on` already: a flip that changes
+/// nothing writes nothing.
+fn snapping_change(stored: bool, on: bool, operation: StoreOperation) -> Option<StoreOperation> {
+    (stored != on).then_some(operation)
 }
 
 /// The operation that makes `seconds` the stored countdown, when it is not
@@ -101,9 +138,31 @@ fn countdown_change(stored: u32, seconds: u32) -> Option<StoreOperation> {
 
 #[cfg(test)]
 mod tests {
-    use super::{countdown_change, folder_text};
-    use crate::config::countdown_operation;
+    use super::{countdown_change, folder_text, snapping_change, switch_text};
+    use crate::config::{HexpickKey, HexsnapKey, countdown_operation};
+    use crate::locale::Catalog;
+    use crate::ui::copy::Phrase;
+    use crate::ui::settings_copy as copy;
     use std::path::PathBuf;
+
+    #[test]
+    fn a_flip_writes_its_tool_s_key_only_when_it_changes_the_mode_stored() {
+        let hexsnap = |on: bool| HexsnapKey::Snap.operation(switch_text(on));
+        let hexspan = |on: bool| HexpickKey::Snap.operation(switch_text(on));
+        assert_eq!(snapping_change(true, true, hexsnap(true)), None, "the same mode writes nothing");
+        assert_eq!(snapping_change(true, false, hexsnap(false)), Some(HexsnapKey::Snap.operation("false")));
+        assert_eq!(snapping_change(false, true, hexspan(true)), Some(HexpickKey::Snap.operation("true")));
+        assert_ne!(HexsnapKey::Snap.operation("false"), HexpickKey::Snap.operation("false"), "each tool has its own file");
+    }
+
+    #[test]
+    fn the_step_a_flip_leaves_for_undo_reads_snap_to_edges_on_or_off() {
+        let step = |on: bool| {
+            let words = if on { copy::STEP_ON } else { copy::STEP_OFF };
+            Phrase::new(words).with_copy("setting", copy::SNAP_TO_EDGES_STEP).render(Catalog::english())
+        };
+        assert_eq!((step(true).as_str(), step(false).as_str()), ("Snap to edges on", "Snap to edges off"));
+    }
 
     #[test]
     fn the_countdown_is_written_only_when_it_changes_and_never_past_30() {

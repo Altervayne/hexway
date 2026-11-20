@@ -77,6 +77,13 @@ pub struct CapturePainter<'a> {
 }
 
 impl<'a> CapturePainter<'a> {
+    /// What the hint list is for: where the overlay stands, the remembered
+    /// snapping mode and whether Ctrl is held.
+    fn snap_hint(&self) -> HintFor {
+        let tool = self.screen.tool;
+        HintFor::Snap { stage: tool.stage(), snapping: tool.snapping(), control: self.screen.control }
+    }
+
     /// Run `body` with the bar as the tool stands, its words and the menu's,
     /// fitted to the work area's room.
     fn with_bar<Answer>(
@@ -85,14 +92,14 @@ impl<'a> CapturePainter<'a> {
         body: impl FnOnce(&mut RenderContext<'_>, &InstrumentBar<'_>, &BarWords<'_>) -> Answer,
     ) -> Answer {
         let tool = self.screen.tool;
-        let words = BarWords::new(tool, self.catalog);
+        let words = BarWords::new(tool, self.screen.control, self.catalog);
         let mut modes = Vec::new();
         let scale = context.dpi_scale();
         let room = self.screen.work_area.map_or(f32::MAX, |work| {
             scale.physical_to_logical(work.right - work.left) - BAR_MARGIN * 2.0
         });
         let parts = bar_parts(context, (tool, &words, &mut modes), (self.screen.loupe_on, room));
-        let items = hint_items(HintFor::Snap { stage: tool.stage(), control: self.screen.control }, self.catalog);
+        let items = hint_items(self.snap_hint(), self.catalog);
         let hint = BarHint::Keys { items: &items, link: self.bar.link_words(self.catalog.text(HINT_ALL_KEYS)) };
         let bar = InstrumentBar { parts: &parts, hint, hovered: self.bar.hovered, pressed: self.bar.pressed };
         body(context, &bar, &words)

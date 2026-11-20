@@ -15,8 +15,12 @@ use crate::shortcuts::{POINTER_KEYS, TOOL_KEYS};
 use crate::ui::hexpick::{PickControl, pick_control};
 use crate::ui::hexspan::{SpanControl, span_control};
 
-const TOOLS: [HintFor; 4] =
-    [HintFor::Span(Mode::Spacing), HintFor::Span(Mode::Line), HintFor::Span(Mode::Box), HintFor::Pick];
+/// Hexspan's list in `mode`, snapping remembered on and Ctrl up.
+const fn span(mode: Mode) -> HintFor {
+    HintFor::Span { mode, snapping: true, control: false }
+}
+
+const TOOLS: [HintFor; 4] = [span(Mode::Spacing), span(Mode::Line), span(Mode::Box), HintFor::Pick];
 
 fn french() -> &'static Catalog {
     Catalog::bundled("fr").expect("bundled")
@@ -43,11 +47,11 @@ fn measuring() -> impl Fn(&str, TextStyle) -> f32 {
 fn each_tool_and_mode_lists_what_the_tables_name_for_it_in_the_tables_order() {
     let english = Catalog::english();
     let spacing = ["Cancel", "Copy", "Move 1 px", "Move 10 px", "Next mode", "Snap", "Loupe"];
-    assert_eq!(labels(HintFor::Span(Mode::Spacing), english), spacing);
-    let line = ["Cancel", "Measure", "Copy", "Move 1 px", "Next mode", "Snap"];
-    assert_eq!(labels(HintFor::Span(Mode::Line), english), line);
-    let boxed = ["Cancel", "Measure a box", "Copy", "Move 1 px", "Next mode", "Snap"];
-    assert_eq!(labels(HintFor::Span(Mode::Box), english), boxed);
+    assert_eq!(labels(span(Mode::Spacing), english), spacing);
+    let line = ["Cancel", "Measure", "Copy", "Move 1 px", "Next mode", "Snap", "Hold to skip snap"];
+    assert_eq!(labels(span(Mode::Line), english), line);
+    let boxed = ["Cancel", "Measure a box", "Copy", "Move 1 px", "Next mode", "Snap", "Hold to skip snap"];
+    assert_eq!(labels(span(Mode::Box), english), boxed);
     let pick = ["Cancel", "Pick", "Move 1 px", "Move 10 px", "Refresh", "Pick more"];
     assert_eq!(labels(HintFor::Pick, english), pick);
 }
@@ -60,12 +64,29 @@ fn an_item_draws_the_first_chord_of_its_entry_and_a_gesture_as_a_mouse_chip() {
         item.parts.into_iter().map(|part| (part.text, part.pointer.is_some())).collect::<Vec<_>>()
     };
     let text = |words: &[(&str, bool)]| words.iter().map(|(text, mouse)| ((*text).to_owned(), *mouse)).collect::<Vec<_>>();
-    assert_eq!(parts(HintFor::Span(Mode::Spacing), "Cancel"), text(&[("Esc", false)]));
-    assert_eq!(parts(HintFor::Span(Mode::Line), "Copy"), text(&[("Enter", false)]));
-    assert_eq!(parts(HintFor::Span(Mode::Spacing), "Move 10 px"), text(&[("Shift", false), ("Arrows", false)]));
-    assert_eq!(parts(HintFor::Span(Mode::Spacing), "Copy"), text(&[("Click", true)]));
-    assert_eq!(parts(HintFor::Span(Mode::Line), "Measure"), text(&[("Drag", true)]));
+    assert_eq!(parts(span(Mode::Spacing), "Cancel"), text(&[("Esc", false)]));
+    assert_eq!(parts(span(Mode::Line), "Copy"), text(&[("Enter", false)]));
+    assert_eq!(parts(span(Mode::Spacing), "Move 10 px"), text(&[("Shift", false), ("Arrows", false)]));
+    assert_eq!(parts(span(Mode::Spacing), "Copy"), text(&[("Click", true)]));
+    assert_eq!(parts(span(Mode::Line), "Measure"), text(&[("Drag", true)]));
+    assert_eq!(parts(span(Mode::Line), "Hold to skip snap"), text(&[("Ctrl", false)]));
     assert_eq!(parts(HintFor::Pick, "Pick more"), text(&[("Shift", false), ("Click", true)]));
+}
+
+#[test]
+fn the_ctrl_item_follows_the_remembered_mode_is_lit_while_held_and_is_listed_only_where_ends_snap() {
+    let english = Catalog::english();
+    let ctrl = |mode, snapping, control| {
+        let items = hint_items(HintFor::Span { mode, snapping, control }, english);
+        items.into_iter().find(|item| item.parts.iter().any(|part| part.text == "Ctrl")).map(|item| (item.label.to_owned(), item.lit))
+    };
+    let words = |snapping, control| ctrl(Mode::Line, snapping, control);
+    assert_eq!(words(true, false), Some(("Hold to skip snap".to_owned(), false)));
+    assert_eq!(words(true, true), Some(("Snapping is off while held".to_owned(), true)));
+    assert_eq!(words(false, false), Some(("Hold to snap".to_owned(), false)));
+    assert_eq!(words(false, true), Some(("Snapping is on while held".to_owned(), true)));
+    assert_eq!(ctrl(Mode::Box, true, false), Some(("Hold to skip snap".to_owned(), false)));
+    assert_eq!(ctrl(Mode::Spacing, true, false), None, "Spacing has no end to snap");
 }
 
 #[test]
@@ -146,7 +167,7 @@ fn at_960_760_and_1280_esc_and_the_main_gesture_stay_and_what_goes_goes_from_the
 fn english_spacing_fits_whole_with_its_link_at_960_and_1280_and_gives_up_words_not_items_at_760() {
     let measure = measuring();
     let english = Catalog::english();
-    let tool = HintFor::Span(Mode::Spacing);
+    let tool = span(Mode::Spacing);
     let sizes = sizes_of(tool, english, &measure);
     let link = measure("All keys", TextStyle::Caption).ceil();
     for width in [960.0, 1280.0] {
@@ -163,7 +184,7 @@ fn english_spacing_fits_whole_with_its_link_at_960_and_1280_and_gives_up_words_n
 fn in_french_at_760_what_is_dropped_makes_room_for_the_words_that_come_back() {
     let measure = measuring();
     let catalog = french();
-    for tool in [HintFor::Span(Mode::Spacing), HintFor::Pick] {
+    for tool in [span(Mode::Spacing), HintFor::Pick] {
         let sizes = sizes_of(tool, catalog, &measure);
         let fitted = fit(&sizes, 0.0, 760.0 - 48.0);
         assert!(fitted.shown.len() < sizes.len(), "{tool:?}: French at 760 drops an item");
@@ -188,10 +209,10 @@ fn the_plate_sits_six_dip_under_the_bar_centred_and_24_tall_for_both_tools_and_t
     let measure = measuring();
     let english = Catalog::english();
     for bar in [plate(300.0, 660.0), plate(420.0, 540.0)] {
-        let span = hint_items(HintFor::Span(Mode::Spacing), english);
+        let spacing = hint_items(span(Mode::Spacing), english);
         let pick = hint_items(HintFor::Pick, english);
         let keys = |items| BarHint::Keys { items, link: "All keys" };
-        let hints = [keys(&span), keys(&pick), BarHint::Warning("Measures one screen at a time.")];
+        let hints = [keys(&spacing), keys(&pick), BarHint::Warning("Measures one screen at a time.")];
         for hint in hints {
             let (rect, _) = place_hint(&measure, &hint, bar, 960.0);
             assert_eq!((rect.top, rect.bottom - rect.top), (bar.bottom + 6.0, 24.0));
@@ -217,7 +238,7 @@ fn a_bar_without_the_link_lays_out_no_link_and_its_plate_is_no_wider_than_its_ke
 #[test]
 fn the_link_is_a_control_of_the_bar_and_a_press_on_the_plate_is_the_bars_without_one() {
     let measure = measuring();
-    let items = hint_items(HintFor::Span(Mode::Spacing), Catalog::english());
+    let items = hint_items(span(Mode::Spacing), Catalog::english());
     let hint = BarHint::Keys { items: &items, link: "All keys" };
     let bar = plate(300.0, 660.0);
     let (rect, laid) = place_hint(&measure, &hint, bar, 1280.0);

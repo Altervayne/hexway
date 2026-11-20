@@ -80,6 +80,14 @@ impl AppState {
         self.apply_tip_step(step);
     }
 
+    /// The tip showing is worded again, as the bar it stands under now says
+    /// it: a key held or let go changes what some tips say.
+    pub(super) fn reword_overlay_tip(&mut self) {
+        if let Some(owner) = self.screen_tool.tip.timing.shown() {
+            self.show_overlay_tip(owner);
+        }
+    }
+
     /// Any tip goes at once, and its timer stops.
     pub(super) fn drop_overlay_tip(&mut self) {
         let step = self.screen_tool.tip.timing.cancel();
@@ -140,7 +148,7 @@ impl AppState {
             return;
         };
         let place = TipPlace { anchor, screen: bounds, dpi };
-        let content = CardContent { title: None, lines: vec![words] };
+        let content = CardContent { title: None, lines: words.lines().map(str::to_owned).collect() };
         let look = TipLook { style, palette: &palette, motion, recording };
         let drawn = surface.show(&self.render_device, (&content, &chord), (place, look));
         if let Err(error) = drawn {

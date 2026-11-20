@@ -175,6 +175,32 @@ mod tests {
         assert!(session.snap_settings().capture.print_screen && !session.snap_settings().capture.save);
     }
 
+    /// The remembered snapping mode of each tool, written through the store as
+    /// the bar's button writes it and read again from the bytes saved.
+    #[test]
+    fn each_tool_s_snapping_mode_round_trips_through_its_own_file() {
+        use super::session::HexpickSession;
+        use super::store::HexpickStore;
+        use crate::config::{HEXSPAN_FILE, HexpickKey, HexsnapKey};
+        let flip = |file: super::SideFile, header: &str, operation, on: bool| -> HexpickStore {
+            let text = format!("[{header}]\r\nschema = 1\r\n");
+            let mut diagnostics = Vec::new();
+            let store = HexpickStore::from_bytes(file, Some(text.as_bytes()), &mut diagnostics).unwrap();
+            let mut session = HexpickSession::new(store, Some(text.into_bytes()));
+            let saved = session.commit(&[operation]).unwrap().snapshot.expect("a snapshot");
+            let written = String::from_utf8(saved.bytes.clone()).unwrap();
+            assert!(written.contains(&format!("snap = {on}")), "{written}");
+            HexpickStore::from_bytes(file, Some(&saved.bytes), &mut diagnostics).unwrap()
+        };
+        let snap = flip(HEXSNAP_FILE, "hexsnap", HexsnapKey::Snap.operation("false"), false);
+        assert!(!snap.snap_settings().capture.snap, "Hexsnap reads back what the button wrote");
+        assert!(crate::config::HexsnapSettings::default().capture.snap, "absent reads on");
+        let span = flip(HEXSPAN_FILE, "hexspan", HexpickKey::Snap.operation("false"), false);
+        assert!(!span.settings().ruler.snap, "Hexspan reads back what the button wrote");
+        let again = flip(HEXSPAN_FILE, "hexspan", HexpickKey::Snap.operation("true"), true);
+        assert!(again.settings().ruler.snap, "and turned on again");
+    }
+
     #[test]
     fn the_tools_read_their_keys_or_their_defaults_and_write_nothing() {
         let scratch = ScratchDirectory::new("hexpick_ruler");

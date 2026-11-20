@@ -44,6 +44,8 @@ pub(super) struct SnapStart {
     /// Whether smart selection asks UI Automation for the controls inside
     /// apps.
     pub(super) find_controls: bool,
+    /// The remembered snapping mode a session opens with.
+    pub(super) snapping: bool,
     /// What a Photo capture opens once copied and saved.
     pub(super) after: CaptureAfter,
     pub(super) record: RecordStart,
@@ -74,6 +76,7 @@ impl SnapStart {
             save: settings.capture.save,
             folder,
             find_controls: settings.capture.find_controls,
+            snapping: settings.capture.snap,
             after: settings.capture.after,
             record: RecordStart { countdown: record.countdown, tracks, pointer: record.pointer, folder: record_folder },
         }
@@ -165,14 +168,17 @@ mod tests {
         assert_eq!((start.kind, start.mode, start.loupe), (SnapKind::Video, SnapMode::Window, true));
         assert_eq!((start.hotkey, start.save, start.folder.clone()), (None, true, None), "no hotkey, saved to Screenshots");
         assert!(!start.find_controls, "UI Automation is asked nothing by default");
+        assert!(start.snapping, "snapping opens on");
         assert_eq!((start.record.countdown, start.record.tracks, start.record.pointer), (3, super::Tracks::default(), true));
         assert_eq!(start.record.folder, None, "Videos\\Screen Recordings");
         settings.capture.hotkey = HotkeySetting::Chord(HotkeyChord::DEFAULT);
         settings.capture.save = false;
         settings.capture.find_controls = true;
+        settings.capture.snap = false;
         settings.save_folder = Some("relative".to_owned());
         let changed = SnapStart::from_files(&settings, SnapState::default());
         assert_eq!((changed.hotkey, changed.save, changed.find_controls), (Some(HotkeyChord::DEFAULT), false, true));
+        assert!(!changed.snapping, "the remembered mode follows the file");
         assert_eq!(changed.folder, None, "a refused folder leaves captures in Screenshots");
     }
 

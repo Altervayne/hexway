@@ -18,7 +18,9 @@ use super::super::mouse_activation::settle_click_activation;
 use super::click_trace::{trace_focus_message, trace_mouse_message, trace_press_activation};
 use super::MouseEvent;
 use super::key_capture::handle_captured_key;
-use super::key_decode::{decode_key_down, decode_key_up, decode_overlay_key_down, decode_system_key_down};
+use super::key_decode::{
+    decode_key_down, decode_key_up, decode_overlay_key_down, decode_overlay_key_up, decode_system_key_down,
+};
 use super::super::message_loop::with_current_handler;
 use super::mouse_decode::{decode_mouse_message, is_mouse_message};
 use super::pointer_shape::answer_set_cursor;
@@ -80,6 +82,7 @@ pub(in crate::platform) fn handle_input_message(
             lparam.0,
             window_role(window) == Some(WindowRole::Settings),
         ),
+        WM_KEYUP if window_role(window) == Some(WindowRole::Overlay) => decode_overlay_key_up(wparam.0 as u16),
         WM_KEYUP => decode_key_up(wparam.0 as u16),
         WM_CHAR => {
             deliver_typed_character(window, wparam);

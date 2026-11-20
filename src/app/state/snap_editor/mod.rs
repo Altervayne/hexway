@@ -1,16 +1,18 @@
 //! The Hexsnap editor's windows: one per capture handed to it, each an
 //! ordinary window on the settings window's frame, with its own surface on
-//! the shared device. A window holds its background and the Close cell at
-//! the right end of its caption band. The band drags it and the cell closes
-//! it, as Esc, Alt+F4, its button's menu on Hexway's bar and a close from
-//! outside do: each closes that window and only it, through the one close
-//! request, and quitting closes them all first. Each has its own button on
-//! Hexway's bar, which asks for attention while Windows keeps the
+//! the shared device. A window holds the editor's chrome (`EditorView`): its
+//! title bar, tool rail, property strip and status bar, armed as the last
+//! session left them. The band drags it and its buttons minimize, maximize
+//! and close it, as Esc, Alt+F4, its button's menu on Hexway's bar and a
+//! close from outside do: each closes that window and only it, through the
+//! one close request, and quitting closes them all first. Each has its own
+//! button on Hexway's bar, which asks for attention while Windows keeps the
 //! foreground from it. Field order is drop order, so the surface releases
 //! before the window is destroyed.
 
 // Submodules.
 mod arrival;
+mod caption;
 mod input;
 mod open;
 
@@ -22,20 +24,13 @@ use super::AppState;
 use super::settings_instance::fallback_size;
 use crate::app::own_window_icon::OwnWindowIcon;
 use crate::error::Error;
-use crate::platform::{
-    CaptionButton, CaptionHitMap, PhysicalPoint, PhysicalSize, ScreenRectangle, Window, WindowHandle,
-    create_settings_window, double_click_time,
-};
-use crate::render::theme::Palette;
+use crate::platform::{CaptionHitMap, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window, double_click_time};
 use crate::render::{DpiScale, LogicalSize, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::screen_tools::VirtualPoint;
-use crate::ui::{EDITOR_CAPTION_HEIGHT, EditorCaption, draw_snap_editor, editor_close_cell};
+use crate::ui::{EditorLook, EditorView, draw_snap_editor};
 use arrival::Arrival;
-
-/// The client size an editor opens at, and the smallest it can be made.
-const OPEN_SIZE: LogicalSize = LogicalSize { width: 720.0, height: 560.0 };
-/// How far down from the top a restored window resizes.
-const RESIZE_BAND: f32 = 4.0;
+use caption::caption_map;
+pub(super) use open::EditorCapture;
 
 /// The editors open, oldest first, and the serial the next one takes.
 #[derive(Default)]
@@ -53,42 +48,15 @@ pub(super) struct EditorInstance {
     /// Windows kept the foreground from it, and it has not been in front
     /// since: its button asks for attention.
     refused: bool,
-    /// The Close cell under the pointer, and a press on it not up yet.
-    close: EditorCaption,
+    /// The chrome: what is armed, what the pointer is over, where the last
+    /// frame put each part.
+    view: EditorView,
     /// The confirming input's tail, and whether the caption answers yet.
     arrival: Arrival,
     caption_ready: bool,
     _window: Window,
     /// After the window: an icon outlives the window showing it.
     icon: OwnWindowIcon,
-}
-
-/// Where the caption's parts sit in a client `width` pixels across at
-/// `dpi`: the band that drags, the top band that resizes, the Close cell.
-fn caption_map(width: u32, dpi: u32) -> CaptionHitMap {
-    let scale = DpiScale::from_dots_per_inch(dpi);
-    let cell = editor_close_cell(scale.physical_to_logical(width as i32));
-    let close = ScreenRectangle {
-        left: scale.logical_to_physical(cell.left),
-        top: 0,
-        right: width as i32,
-        bottom: scale.logical_to_physical(cell.bottom),
-    };
-    CaptionHitMap {
-        caption_bottom: scale.logical_to_physical(EDITOR_CAPTION_HEIGHT),
-        resize_band: scale.logical_to_physical(RESIZE_BAND),
-        buttons: vec![(CaptionButton::Close, close)],
-        controls: Vec::new(),
-    }
-}
-
-/// Whether `position` is on the Close cell of `map`.
-fn on_close(map: &CaptionHitMap, position: PhysicalPoint) -> bool {
-    map.buttons.iter().any(|(button, cell)| {
-        *button == CaptionButton::Close
-            && (cell.left..cell.right).contains(&position.x)
-            && (cell.top..cell.bottom).contains(&position.y)
-    })
 }
 
 /// Whether an editor's button still asks for attention: refused the
@@ -100,33 +68,36 @@ fn still_refused(refused: bool, in_front: bool) -> bool {
 impl EditorInstance {
     /// Create the window, hidden, its client at `client` on a screen of
     /// `dpi`, named `title`, its surface at the client's size as the window
-    /// reports it; `pointer` is where the confirming input left the pointer.
+    /// reports it; `pointer` is where the confirming input left the pointer,
+    /// and `view` the chrome it opens with.
     fn new(
         render_device: &RenderDevice,
         (client, dpi): (ScreenRectangle, u32),
         (title, serial): (&str, u32),
-        pointer: Option<VirtualPoint>,
+        (pointer, view, minimum): (Option<VirtualPoint>, EditorView, LogicalSize),
     ) -> Result<EditorInstance, Error> {
         let window = create_settings_window(client, dpi, title)?;
         let handle = window.handle();
-        handle.set_minimum_size(OPEN_SIZE.width as u32, OPEN_SIZE.height as u32);
+        handle.set_minimum_size(minimum.width as u32, minimum.height as u32);
         let dpi = handle.dpi();
         let size = fallback_size(handle.client_size(), client);
         let surface = render_device.create_window_surface(handle, size, dpi, SurfaceOpacity::Opaque)?;
         let mut icon = OwnWindowIcon::default();
         icon.follow(handle, dpi, render_device);
-        let (close, arrival) = (EditorCaption::default(), Arrival::new(pointer, Instant::now()));
-        Ok(EditorInstance { handle, surface, serial, refused: false, close, arrival, caption_ready: false, _window: window, icon })
+        let arrival = Arrival::new(pointer, Instant::now());
+        Ok(EditorInstance { handle, surface, serial, refused: false, view, arrival, caption_ready: false, _window: window, icon })
     }
 
-    /// Draw the background and the Close cell, then hand the caption's
-    /// places to the hit test: none while a second click of the confirming
-    /// one could still come, so it lands on the client and is held back.
-    fn draw(&mut self, render_device: &RenderDevice, palette: &Palette) -> Result<(), Error> {
+    /// Draw the chrome, then hand the caption's places to the hit test: none
+    /// while a second click of the confirming one could still come, so it
+    /// lands on the client and is held back.
+    fn draw(&mut self, render_device: &RenderDevice, look: EditorLook<'_>) -> Result<(), Error> {
         let (dpi, size) = self.surface.scale_and_size();
-        let width = DpiScale::from_dots_per_inch(dpi).physical_to_logical(size.width as i32);
-        let caption = EditorCaption { active: self.handle.is_foreground(), ..self.close };
-        self.surface.draw(render_device, palette.surface_base, |context| draw_snap_editor(context, palette, width, caption))?;
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let across = LogicalSize { width: scale.physical_to_logical(size.width as i32), height: scale.physical_to_logical(size.height as i32) };
+        self.view.set_window(self.handle.is_foreground(), self.handle.is_maximized());
+        let view = &mut self.view;
+        self.surface.draw(render_device, look.palette.surface_base, |context| draw_snap_editor(context, look, view, across))?;
         self.follow_caption();
         Ok(())
     }
@@ -135,7 +106,10 @@ impl EditorInstance {
     fn follow_caption(&mut self) {
         self.caption_ready = self.arrival.caption_ready(Instant::now(), double_click_time());
         let (dpi, size) = self.surface.scale_and_size();
-        let map = if self.caption_ready { caption_map(size.width, dpi) } else { CaptionHitMap::default() };
+        let map = match self.caption_ready {
+            true => caption_map(size.width, dpi, &self.view.caption_controls()),
+            false => CaptionHitMap::default(),
+        };
         self.handle.set_caption_hit_map(map);
     }
 
@@ -198,10 +172,15 @@ impl AppState {
         if self.render_device_lost {
             return;
         }
+        let look = EditorLook {
+            palette: &self.settings.palette,
+            style: self.settings.effective.look.start_style,
+            catalog: self.catalog(),
+        };
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
         };
-        let drawn = editor.draw(&self.render_device, &self.settings.palette);
+        let drawn = editor.draw(&self.render_device, look);
         if let Err(error) = drawn {
             self.note_render_failure("Hexsnap editor draw failed", &error);
         }
@@ -264,31 +243,7 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{caption_map, on_close, still_refused};
-    use crate::platform::{CaptionButton, PhysicalPoint, ScreenRectangle};
-
-    #[test]
-    fn the_caption_band_drags_its_top_edge_resizes_and_its_right_end_closes_at_every_scale() {
-        let at_100 = caption_map(720, 96);
-        assert_eq!((at_100.caption_bottom, at_100.resize_band), (40, 4));
-        let close = ScreenRectangle { left: 674, top: 0, right: 720, bottom: 40 };
-        assert_eq!(at_100.buttons, [(CaptionButton::Close, close)], "the only button");
-        assert!(at_100.controls.is_empty());
-        let at_150 = caption_map(1080, 144);
-        assert_eq!((at_150.caption_bottom, at_150.resize_band), (60, 6));
-        let close = ScreenRectangle { left: 1011, top: 0, right: 1080, bottom: 60 };
-        assert_eq!(at_150.buttons, [(CaptionButton::Close, close)]);
-    }
-
-    #[test]
-    fn only_a_point_on_the_close_cell_closes() {
-        let map = caption_map(720, 96);
-        let point = |x, y| PhysicalPoint { x, y };
-        assert!(on_close(&map, point(674, 0)) && on_close(&map, point(719, 39)));
-        assert!(!on_close(&map, point(673, 20)), "the band beside it drags");
-        assert!(!on_close(&map, point(700, 40)), "the canvas under it");
-        assert!(!on_close(&map, point(720, 20)), "past the client");
-    }
+    use super::still_refused;
 
     #[test]
     fn a_refused_editor_asks_for_attention_until_it_has_been_in_front() {

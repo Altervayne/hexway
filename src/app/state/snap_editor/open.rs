@@ -14,10 +14,21 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::settings_windows::centred_client;
-use super::{EditorInstance, OPEN_SIZE};
+use super::EditorInstance;
+use crate::config::{hexsnap_state_path, load_editor_state};
 use crate::platform::{Monitor, ScreenRectangle, WindowHandle};
+use crate::render::{DpiScale, LogicalSize};
 use crate::screen_tools::{CloseReason, VirtualPoint};
 use crate::ui::copy::SNAP_EDITOR_TITLE;
+use crate::ui::{EditorView, minimum_size, open_size};
+
+/// What an editor opens on: the capture's size in pixels, and whether it
+/// went to a file, which gives Done its two choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app::state) struct EditorCapture {
+    pub(in crate::app::state) size: (u32, u32),
+    pub(in crate::app::state) saving: bool,
+}
 
 /// One step of handing a capture, already cut, copied and on its way to
 /// its file, from Hexsnap's overlay to its editor.
@@ -53,12 +64,13 @@ impl AppState {
         &mut self,
         (work_area, dpi): (ScreenRectangle, u32),
         pointer: Option<VirtualPoint>,
+        capture: EditorCapture,
     ) {
         let mut opened = None;
         for step in HAND_OFF_STEPS {
             match (step, opened) {
                 (HandOffStep::CloseSession, _) => self.close_session_for_hand_off(),
-                (HandOffStep::CreateHidden, _) => match self.create_snap_editor(work_area, dpi, pointer) {
+                (HandOffStep::CreateHidden, _) => match self.create_snap_editor((work_area, dpi), pointer, capture) {
                     Some(window) => opened = Some(window),
                     None => return self.end_screen_tool(CloseReason::Finished),
                 },
@@ -70,14 +82,24 @@ impl AppState {
         }
     }
 
-    /// A new editor, hidden, centred in `work_area`: its window, once made.
-    fn create_snap_editor(&mut self, work_area: ScreenRectangle, dpi: u32, pointer: Option<VirtualPoint>) -> Option<WindowHandle> {
+    /// A new editor, hidden, centred in `work_area` at the size its capture
+    /// asks for and armed as the last one left it: its window, once made.
+    fn create_snap_editor(
+        &mut self,
+        (work_area, dpi): (ScreenRectangle, u32),
+        pointer: Option<VirtualPoint>,
+        capture: EditorCapture,
+    ) -> Option<WindowHandle> {
         // The centring reads only the work area and the scale.
         let screen = Monitor { device_name: String::new(), bounds: work_area, work_area, is_primary: false, dpi };
-        let client = centred_client(&screen, OPEN_SIZE);
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let room = LogicalSize { width: scale.physical_to_logical(work_area.width()), height: scale.physical_to_logical(work_area.height()) };
+        let client = centred_client(&screen, open_size(capture.size, dpi, room));
+        let state = load_editor_state(hexsnap_state_path().as_deref());
+        let view = EditorView::restored(&state, capture.size, dpi, capture.saving);
         let title = self.catalog().text(SNAP_EDITOR_TITLE);
         let serial = self.snap_editors.take_serial();
-        match EditorInstance::new(&self.render_device, (client, dpi), (title, serial), pointer) {
+        match EditorInstance::new(&self.render_device, (client, dpi), (title, serial), (pointer, view, minimum_size(room))) {
             Ok(editor) => {
                 let window = editor.handle;
                 self.snap_editors.open.push(editor);

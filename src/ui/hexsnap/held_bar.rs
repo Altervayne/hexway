@@ -1,7 +1,7 @@
 //! A held area's bar, laid out and drawn on the overlay in the place of
 //! Hexsnap's bar: a video's pre-record bar with its countdown menu and the
 //! note it makes of the area on a plate of its own under the keys, or a
-//! still's bar of one button, the area's size and Close. Both sit centred
+//! still's bar of one button, the area's size, the magnet and Close. Both sit centred
 //! at the top of the work area, and their hint is the area's keys.
 
 // -- Crate Imports --
@@ -11,7 +11,7 @@ use super::pre_record_bar::{COUNTDOWN_PART, HeldFacts, PreRecordWords, pre_recor
 use crate::locale::Catalog;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 use crate::screen_tools::{SnapKind, SnapMode, SnapTool};
-use crate::ui::copy::{HINT_ALL_KEYS, HINT_SKIP_SNAP, HINT_SNAP_OFF};
+use crate::ui::copy::{HINT_ALL_KEYS, ctrl_hint_words};
 use crate::ui::instruments::bar_menu::{draw_bar_menu, place_bar_menu};
 use crate::ui::instruments::bar_state::{BarControl, BarPlaced};
 use crate::ui::instruments::hint_items::{HintFor, hint_items};
@@ -20,12 +20,13 @@ use crate::ui::instruments::instrument_bar::{InstrumentBar, bar_width, draw_bar,
 
 /// The keys under a held area's bar, without Ctrl's where the area does not
 /// snap: only a Region area is pulled, so a video held from Window or Screen
-/// lists no skip.
+/// lists no Ctrl item, in either of its modes' words.
 fn held_items<'c>(tool: &SnapTool, control: bool, catalog: &'c Catalog) -> Vec<HintItem<'c>> {
-    let mut items = hint_items(HintFor::Snap { stage: tool.stage(), control }, catalog);
+    let mut items = hint_items(HintFor::Snap { stage: tool.stage(), snapping: tool.snapping(), control }, catalog);
     if tool.mode() != SnapMode::Region {
-        let skips = [catalog.text(HINT_SKIP_SNAP), catalog.text(HINT_SNAP_OFF)];
-        items.retain(|item| !skips.contains(&item.label));
+        let ctrl = [(true, false), (true, true), (false, false), (false, true)]
+            .map(|(snapping, control)| catalog.text(ctrl_hint_words(snapping, control)));
+        items.retain(|item| !ctrl.contains(&item.label));
     }
     items
 }
@@ -49,7 +50,7 @@ impl<'a> CapturePainter<'a> {
         body: impl FnOnce(&mut RenderContext<'_>, &InstrumentBar<'_>, &PreRecordWords<'_>) -> Answer,
     ) -> Answer {
         let (tool, facts) = (self.screen.tool, self.held_facts());
-        let words = PreRecordWords::new(tool, facts.size, self.catalog);
+        let words = PreRecordWords::new(tool, facts.size, self.screen.control, self.catalog);
         let parts = pre_record_parts(tool, &words, facts.record_off);
         let items = held_items(tool, self.screen.control, self.catalog);
         let bar = InstrumentBar { parts: &parts, hint: self.held_hint(&items), hovered: self.bar.hovered, pressed: self.bar.pressed };
@@ -63,7 +64,7 @@ impl<'a> CapturePainter<'a> {
         body: impl FnOnce(&mut RenderContext<'_>, &InstrumentBar<'_>) -> Answer,
     ) -> Answer {
         let (tool, facts) = (self.screen.tool, self.held_facts());
-        let words = HeldPhotoWords::new(tool, facts.size, self.catalog);
+        let words = HeldPhotoWords::new(tool, facts.size, self.screen.control, self.catalog);
         let parts = held_photo_parts(&words);
         let items = held_items(tool, self.screen.control, self.catalog);
         let bar = InstrumentBar { parts: &parts, hint: self.held_hint(&items), hovered: self.bar.hovered, pressed: self.bar.pressed };
@@ -157,5 +158,20 @@ mod tests {
         assert!(!skips(&holding(SnapKind::Video, SnapMode::Window), false), "a window's frame is not pulled");
         assert!(!skips(&holding(SnapKind::Video, SnapMode::Screen), true));
         assert!(!skips(&holding(SnapKind::Photo, SnapMode::Text), false));
+    }
+
+    #[test]
+    fn with_snapping_remembered_off_the_ctrl_item_reads_hold_to_snap_where_the_area_snaps_and_is_absent_elsewhere() {
+        let english = Catalog::english();
+        let words = |tool: &SnapTool, control| {
+            let items = held_items(tool, control, english);
+            items.iter().map(|item| item.label.to_owned()).find(|label| label.contains("snap") || label.contains("Snap"))
+        };
+        let region = holding(SnapKind::Photo, SnapMode::Region).with_snapping(false);
+        assert_eq!(words(&region, false).as_deref(), Some("Hold to snap"));
+        assert_eq!(words(&region, true).as_deref(), Some("Snapping is on while held"));
+        let window = holding(SnapKind::Video, SnapMode::Window).with_snapping(false);
+        assert_eq!(words(&window, false), None, "a window's frame is not pulled, whatever is remembered");
+        assert_eq!(words(&window, true), None);
     }
 }

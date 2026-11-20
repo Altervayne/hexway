@@ -1,0 +1,55 @@
+//! What the pointer can be over in a Hexsnap editor, and what a click on it
+//! asks of the window.
+
+// -- Crate Imports --
+use super::strip::HideStyle;
+use crate::config::{EditorDone, EditorTool};
+
+/// A caption button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaptionPart {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+/// A place that answers the pointer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorTarget {
+    Caption(CaptionPart),
+    Undo,
+    Redo,
+    Tool(EditorTool),
+    /// An ink cell by its place in the tool's row.
+    Ink(usize),
+    Thickness(usize),
+    Block(usize),
+    Line,
+    Plate,
+    Style(HideStyle),
+    Apply,
+    Cancel,
+    Copy,
+    SaveAs,
+    /// Done's label, which acts with the remembered choice.
+    Done,
+    /// Done's chevron, which opens its menu.
+    DoneMenu,
+    DoneChoice(EditorDone),
+}
+
+/// What a click asks of the window once the view has taken what concerns it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorOutcome {
+    /// Nothing, or only a change of the view: it draws again.
+    Nothing,
+    Caption(CaptionPart),
+    Undo,
+    Redo,
+    Copy,
+    SaveAs,
+    /// Done, with the choice it acts on.
+    Done(EditorDone),
+    Apply,
+    Cancel,
+}

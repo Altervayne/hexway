@@ -84,6 +84,7 @@ fn every_switch_and_choice_writes_hexsnap_s_key_and_the_option_chosen_already_wr
     let switches = [
         (RowId::SaveCaptures, HexsnapKey::Save, "false"),
         (RowId::FindControls, HexsnapKey::FindControls, "true"),
+        (RowId::HexsnapSnapToEdges, HexsnapKey::Snap, "false"),
         (RowId::Pointer, HexsnapKey::Pointer, "false"),
     ];
     for (row, key, value) in switches {
@@ -93,6 +94,24 @@ fn every_switch_and_choice_writes_hexsnap_s_key_and_the_option_chosen_already_wr
     let (words, operation) = change(view.activate(Target::Segment(RowId::SnipOpens, 1), now).action);
     assert_eq!((words.as_str(), operation), ("Snip opens to Snipping Tool", HexsnapKey::SnipOpens.operation(SnipOpens::Windows.token())));
     assert_eq!(view.activate(Target::Segment(RowId::SnipOpens, 0), now).action, SettingsAction::None, "Hexsnap is chosen already");
+}
+
+#[test]
+fn the_snapping_row_shows_the_mode_the_bar_remembers_and_says_so_in_both_languages() {
+    let on = test_model::model();
+    let off = model_with(|model| model.screen_tools.snap.settings.capture.snap = false);
+    assert!(view_of(on.clone()).toggled(RowId::HexsnapSnapToEdges), "on until the file says otherwise");
+    assert!(!view_of(off).toggled(RowId::HexsnapSnapToEdges), "the file's mode, set from the bar, shows here");
+    let english = words(&on, RowId::HexsnapSnapToEdges, Catalog::english());
+    assert_eq!(english.label, "Snap to edges");
+    assert_eq!(english.help, "A drawn or moved area pulls to nearby edges. Ctrl flips it once.");
+    let french = words(&on, RowId::HexsnapSnapToEdges, Catalog::bundled("fr").expect("bundled"));
+    assert_eq!(french.label, "Magn\u{e9}tisme des bords");
+    assert!(french.help.starts_with("Une zone trac\u{e9}e ou d\u{e9}plac\u{e9}e"), "{}", french.help);
+    let (words_on, operation) = change(view_of(model_with(|model| model.screen_tools.snap.settings.capture.snap = false))
+        .activate(Target::Toggle(RowId::HexsnapSnapToEdges), Instant::now())
+        .action);
+    assert_eq!((words_on.as_str(), operation), ("Snap to edges on", HexsnapKey::Snap.operation("true")));
 }
 
 /// A model whose recordings can take the system's sound, and the microphone

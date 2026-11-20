@@ -178,8 +178,8 @@ impl Template {
 }
 
 /// The placeholders that hold a number a unit may follow.
-const NUMBERS: [&str; 7] = [
-    "count", "value", "number", "scale", "hours", "minutes", "seconds",
+const NUMBERS: [&str; 9] = [
+    "count", "value", "number", "scale", "hours", "minutes", "seconds", "width", "height",
 ];
 /// The units a number keeps beside it: hours, minutes, seconds, sizes,
 /// percent, pixels.

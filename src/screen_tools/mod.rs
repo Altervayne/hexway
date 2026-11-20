@@ -10,6 +10,7 @@
 
 // Submodules.
 mod edges;
+mod magnetism;
 mod pick;
 mod session;
 mod snap;
@@ -50,6 +51,7 @@ pub(crate) use snap::window_hits::{HitWindow, uncapturable_in};
 pub(crate) use snap::window_hits::window_at;
 pub(crate) use snap::window_snap::{Catch, Side as SnapSide};
 pub(crate) use edges::{Axis, Run};
+pub(crate) use magnetism::effective_snapping;
 pub(crate) use span::measure::{LineMeasure, Reading};
 pub(crate) use span::shown::{Measured, SnappedEdge};
 pub(crate) use span::span_tool::{Mode, Modifiers, SpanAction, SpanTool};

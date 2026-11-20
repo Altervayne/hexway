@@ -132,7 +132,8 @@ impl AppState {
                     let sampled = VirtualRect { left: centre.x, top: centre.y, right: centre.x + 1, bottom: centre.y + 1 };
                     LoupeShown { centre, sampled, zoom: loupe.zoom(), colour: None, pulse: false, avoid: None }
                 });
-                let screen = SpanScreen { bounds, tool, loupe_on: loupe.shown(), loupe: shown, work_area, phase };
+                let control = modifiers_held().control;
+                let screen = SpanScreen { bounds, tool, loupe_on: loupe.shown(), loupe: shown, work_area, phase, control };
                 let mut painter = SpanPainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }

@@ -1,7 +1,7 @@
 //! The bar that takes the place of Hexsnap's bar on a still's held area, as
 //! the pre-record bar does on a video's: one accent button that takes it,
-//! "Capture", or "Read text" in Text, a divider, the area's size and Close.
-//! It is drawn and placed as the pre-record bar is (`held_bar`), with the
+//! "Capture", or "Read text" in Text, a divider, the area's size, the magnet
+//! and Close. It is drawn and placed as the pre-record bar is (`held_bar`), with the
 //! same button (`pre_record_bar`). What a click on a part asks for is read
 //! here, by the part's place.
 
@@ -17,10 +17,12 @@ use crate::ui::glyphs::glyph_instruments::PHOTO;
 use crate::ui::instruments::bar_state::BarControl;
 use crate::ui::instruments::hint_list::ALL_KEYS_PART;
 use crate::ui::instruments::instrument_bar::{BarPart, HEIGHT as BAR_HEIGHT};
+use crate::ui::instruments::magnet_part::MagnetWords;
 
 /// Each part's place on the bar.
 const TAKE_PART: usize = 0;
-const CLOSE_PART: usize = 3;
+const MAGNET_PART: usize = 3;
+const CLOSE_PART: usize = 4;
 
 /// How far a handle reaches past its area's edge, and what the hint takes
 /// under the plate: its gap and its height.
@@ -60,16 +62,19 @@ pub(super) fn bar_room(work_area: LogicalRect, width: f32, gap: f32, held: Optio
 pub(super) struct HeldPhotoWords<'a> {
     take: &'a str,
     size: String,
+    magnet: MagnetWords,
     close_tip: &'a str,
 }
 
 impl<'a> HeldPhotoWords<'a> {
-    /// The words for the area of `tool`, `width` by `height` pixels.
-    pub(super) fn new(tool: &SnapTool, (width, height): (u32, u32), catalog: &'a Catalog) -> HeldPhotoWords<'a> {
+    /// The words for the area of `tool`, `width` by `height` pixels, `control`
+    /// being whether Ctrl is held.
+    pub(super) fn new(tool: &SnapTool, (width, height): (u32, u32), control: bool, catalog: &'a Catalog) -> HeldPhotoWords<'a> {
         let take = if tool.mode() == SnapMode::Text { HINT_READ_TEXT } else { HINT_CAPTURE };
         HeldPhotoWords {
             take: catalog.text(take),
             size: catalog.fill(RECORD_AREA, [&format!("{width} x {height}")]),
+            magnet: MagnetWords::new(tool.snapping(), control, catalog),
             close_tip: catalog.text(TIP_CLOSE),
         }
     }
@@ -81,6 +86,7 @@ pub(super) fn held_photo_parts<'w>(words: &'w HeldPhotoWords<'w>) -> Vec<BarPart
         BarPart::Record { label: words.take, glyph: Some(&PHOTO), disabled: false },
         BarPart::Divider,
         BarPart::Words { text: &words.size },
+        words.magnet.part(),
         BarPart::Button { glyph: &CLOSE, side: 12.0, tip: words.close_tip },
     ]
 }
@@ -94,6 +100,7 @@ pub(super) fn held_control(control: BarControl, tool: &SnapTool) -> Option<SnapC
     match control.part {
         ALL_KEYS_PART => Some(SnapControl::AllKeys),
         TAKE_PART => Some(SnapControl::Take),
+        MAGNET_PART => Some(SnapControl::Magnet),
         CLOSE_PART => Some(SnapControl::Close),
         _ => None,
     }
@@ -130,10 +137,11 @@ mod tests {
         assert_eq!(held_control(at(0), &tool), Some(SnapControl::Take));
         assert_eq!(held_control(at(1), &tool), None, "a divider answers nothing");
         assert_eq!(held_control(at(2), &tool), None, "the size takes no click");
-        assert_eq!(held_control(at(3), &tool), Some(SnapControl::Close));
+        assert_eq!(held_control(at(3), &tool), Some(SnapControl::Magnet), "between the size and Close");
+        assert_eq!(held_control(at(4), &tool), Some(SnapControl::Close));
         assert_eq!(held_control(at(ALL_KEYS_PART), &tool), Some(SnapControl::AllKeys));
         assert_eq!(held_control(at(MENU_PART), &tool), None, "no menu, no countdown, no sound");
-        assert_eq!(held_control(at(4), &tool), None);
+        assert_eq!(held_control(at(5), &tool), None);
     }
 
     #[test]
@@ -157,13 +165,14 @@ mod tests {
         let video = tool(SnapKind::Video, SnapMode::Region);
         assert_eq!(held_control(at(0), &video), Some(SnapControl::Take), "Record");
         assert_eq!(held_control(at(1), &video), Some(SnapControl::Countdown));
-        assert_eq!(held_control(at(7), &video), Some(SnapControl::Close));
+        assert_eq!(held_control(at(7), &video), Some(SnapControl::Magnet));
+        assert_eq!(held_control(at(8), &video), Some(SnapControl::Close));
     }
 
     /// The button's words and the area's, in `catalog`, for `mode`.
     fn words(mode: SnapMode, catalog: &Catalog) -> (String, String, usize) {
         let tool = tool(SnapKind::Photo, mode);
-        let words = HeldPhotoWords::new(&tool, (1920, 1080), catalog);
+        let words = HeldPhotoWords::new(&tool, (1920, 1080), false, catalog);
         let parts = held_photo_parts(&words);
         let BarPart::Record { label, glyph, disabled } = parts[0] else {
             panic!("the first part is the button");
@@ -177,7 +186,7 @@ mod tests {
     #[test]
     fn the_button_says_capture_or_read_text_and_the_bar_shows_the_area_s_size_in_both_languages() {
         let (english, french) = (Catalog::english(), Catalog::bundled("fr").expect("French is bundled"));
-        assert_eq!(words(SnapMode::Region, english), ("Capture".to_owned(), "Area 1920 x 1080".to_owned(), 4));
+        assert_eq!(words(SnapMode::Region, english), ("Capture".to_owned(), "Area 1920 x 1080".to_owned(), 5));
         assert_eq!(words(SnapMode::Text, english).0, "Read text");
         assert_eq!(words(SnapMode::Region, french).0, "Capturer");
         assert_eq!(words(SnapMode::Text, french).0, "Lire le texte");

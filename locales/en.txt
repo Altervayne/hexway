@@ -5619,8 +5619,7 @@ at_scale = {value} at {scale} %
 # On the run chip once a measurement is copied. {value}: what was copied,
 # code that never changes with the language ("300 x 120").
 copied = Copied {value}
-# The tips on the bar's snap and loupe toggles.
-snap_tip = Snap to edges (S)
+# The tip on the bar's loupe toggle.
 loupe_tip = Loupe (L)
 
 [hint]
@@ -5730,6 +5729,36 @@ not_taken = The capture could not be copied or saved.
 untitled = Untitled window
 # The Hexsnap editor's window name, in Alt+Tab and on the taskbar.
 editor_title = Hexsnap editor
+# The editor's title bar: the product's name and the still's size.
+# {width}, {height}: the still's pixels.
+editor_caption = Hexsnap - {width} x {height}
+# Its Undo and Redo, dimmed while there is no step to walk.
+editor_undo = Undo
+editor_redo = Redo
+# The property strip: the Arrow's and the Text's toggles, Hide's two styles,
+# the note under Mosaic and the crop's two buttons.
+editor_line = Line
+editor_plate = Plate
+editor_solid = Solid
+editor_mosaic = Mosaic
+editor_not_secure = Not a secure hide
+editor_apply = Apply
+editor_cancel = Cancel
+# The strip's actions, and Done's two choices with the line under each.
+editor_copy = Copy
+editor_save_as = Save as...
+editor_done = Done
+editor_replace = Replace the capture
+editor_replace_hint = Only the edited image remains.
+editor_keep_both = Keep both
+editor_keep_both_hint = The edited image is saved beside the original.
+# The letter the Text tool's three size cells draw at three sizes.
+editor_text_sample = A
+# The status bar's word for the zoom that fits the window.
+editor_fit = Fit
+# A size in pixels, in the title bar, the status bar and the crop's readout.
+# {width}, {height}: the pixels.
+editor_size = {width} x {height} px
 # The chip once Text mode copied what it read. {count}: how many lines.
 text_copied[one] = Copied {count} line of text
 text_copied[other] = Copied {count} lines of text
@@ -6092,9 +6121,12 @@ ruler_unit.help = Shown first. On a scaled screen the other shows below it.
 ruler_unit.keywords = unit pixels screen scaled scale dip ruler measure hexspan
 ruler_unit.step = Unit
 snap_to_edges.label = Snap to edges
-snap_to_edges.help = Line and Box ends jump to a nearby edge. Hold Ctrl to skip it once.
+snap_to_edges.help = Line and Box ends jump to a nearby edge. Ctrl flips it once.
 snap_to_edges.keywords = snap edges magnet ruler line box ctrl hexspan
 snap_to_edges.step = Snap to edges
+# Hexsnap's row of the same name: its help and the words search finds it by.
+snap_edges.help = A drawn or moved area pulls to nearby edges. Ctrl flips it once.
+snap_edges.keywords = snap edges magnet capture area ctrl hexsnap
 
 [settings.choice]
 # The copy formats are code and read the same in every language.
@@ -6434,3 +6466,17 @@ history.clear = Clear deletes every image and piece of text the history kept, it
 history.files = Your saved screenshots and recordings stay where they are.
 history.text_apart = Kept text is stored apart from images and is not counted in the clipboard-only images figure.
 history.win_v = Windows' clipboard history (Win+V), when it is on, keeps its own copy of captures. Clear does not reach it.
+
+[magnet]
+# The snapping magnet on Hexsnap's and Hexspan's bars. The tip: the mode, then what a click and Ctrl do.
+tip_on = Snap to edges: on
+tip_off = Snap to edges: off
+tip_held_on = Snap to edges: on while Ctrl is held
+tip_held_off = Snap to edges: off while Ctrl is held
+click_off = Click to turn off. Hold Ctrl to skip it once.
+click_on = Click to turn on. Hold Ctrl to snap once.
+kept_on = Remembered: on. A click changes that.
+kept_off = Remembered: off. A click changes that.
+# The hint line's Ctrl item when snapping is remembered off, at rest and while held.
+hint_hold_snap = Hold to snap
+hint_snap_on = Snapping is on while held

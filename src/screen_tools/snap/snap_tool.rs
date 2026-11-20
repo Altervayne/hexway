@@ -2,8 +2,8 @@
 //! what is lit or drawn, and what a gesture takes. Region lights the
 //! innermost of smart selection's levels and steps out from it
 //! (`box_steps`); a click takes what is lit, a drag draws an area whose
-//! sides snap (Ctrl held keeps them where the hand puts them, and Space held
-//! moves the whole area), and the release takes it. A corner dropped by
+//! sides snap (as the remembered snapping mode and Ctrl say, `snapping`, and
+//! Space held moves the whole area), and the release takes it. A corner dropped by
 //! Space is drawn from exactly, for the arrows to finish (`snap_keys`).
 //! Window, Screen and All screens light one window, one screen or every
 //! screen, and a still of them is taken at once. In Region, in Text and in
@@ -61,6 +61,8 @@ pub struct SnapTool {
     pub(super) last_click: Option<(VirtualPoint, Instant)>,
     /// The digits typed in the countdown menu's field, while it is open.
     pub(super) countdown_edit: Option<super::pre_record::TypedSeconds>,
+    /// The remembered snapping mode, which Ctrl inverts for a gesture.
+    pub(super) snapping: bool,
 }
 
 impl SnapTool {
@@ -88,6 +90,7 @@ impl SnapTool {
             pre: PreRecord::default(),
             last_click: None,
             countdown_edit: None,
+            snapping: true,
         };
         if !tool.can_choose(mode) {
             tool.mode = SnapMode::Region;
@@ -255,8 +258,9 @@ impl SnapTool {
         self.replace(shown)
     }
 
-    /// The drag went on to `to`: the area follows, snapped unless Ctrl or
-    /// Space is held, and kept to the screen it began on.
+    /// The drag went on to `to`: the area follows, snapped as the remembered
+    /// mode and Ctrl say (never with Space held), and kept to the screen it
+    /// began on.
     fn follow<Pixels: AsRef<[u8]>>(&mut self, to: VirtualPoint, held: Held, desk: Desk<'_, Pixels>) -> SnapAction {
         let Some(drag) = self.drag.as_mut() else {
             return SnapAction::Nothing;
@@ -269,7 +273,7 @@ impl SnapTool {
         self.pointer = Some(to);
         let raw = rect_between(from, to);
         let screen = desk.frames.frame_holding(from);
-        let snaps = !held.control && !held.space && self.mode == SnapMode::Region;
+        let snaps = self.snaps(held) && !held.space && self.mode == SnapMode::Region;
         let (area, snapped) = match screen {
             Some(frame) if snaps => snap_area(frame, desk.windows, raw, snap_reach(frame.dpi())),
             _ => (raw, Vec::new()),

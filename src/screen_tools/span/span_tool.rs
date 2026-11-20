@@ -3,11 +3,13 @@
 //! intents into what to draw and what to copy. Spacing follows the pointer,
 //! and a click copies the pair under it; Line and Box take a press, a drag
 //! and a release and keep what they measured, which a click, Enter or Ctrl+C
-//! copies. A copy ends the session unless Shift was held. Ctrl held keeps
-//! ends from snapping while it is held; S turns snapping off or on for the
-//! session. A measurement stays on the screen it began on.
+//! copies. A copy ends the session unless Shift was held. Snapping is the
+//! remembered mode the bar's magnet button and S turn off or on; Ctrl held
+//! inverts it for the gesture (`magnetism`). A measurement stays on the
+//! screen it began on.
 
 // -- Crate Imports --
+use super::super::magnetism::effective_snapping;
 use super::super::session::frame_set::{FrameSet, VirtualPoint, VirtualRect};
 use super::super::session::session_state::Intent;
 use super::copy_text::copy_text;
@@ -89,6 +91,7 @@ impl SpanTool {
         self.unit
     }
 
+    /// The remembered snapping mode, which Ctrl inverts for a gesture.
     pub fn snapping(&self) -> bool {
         self.snapping
     }
@@ -168,9 +171,10 @@ impl SpanTool {
         Mode::ALL[(self.mode.index() + 1) % Mode::ALL.len()]
     }
 
-    /// Turn snapping off, or on again.
-    pub fn toggle_snapping(&mut self) {
+    /// Turn the remembered snapping mode off, or on again; returns the new mode.
+    pub fn toggle_snapping(&mut self) -> bool {
         self.snapping = !self.snapping;
+        self.snapping
     }
 
     /// Read in `unit` from now. Returns whether it changed.
@@ -266,8 +270,10 @@ impl SpanTool {
         SpanAction::Redraw
     }
 
+    /// Whether a drag's ends snap. Only Line and Box drags reach it: Spacing
+    /// folds every drag into `aim` and has no end to pull.
     fn snaps(&self, modifiers: Modifiers) -> bool {
-        self.snapping && !modifiers.control
+        effective_snapping(self.snapping, modifiers.control)
     }
 }
 
@@ -375,10 +381,16 @@ mod tests {
         assert!(tool.shown().expect("held").edges.is_empty());
         drag(&mut tool, &desk, (136, 340), (428, 340), FREE);
         assert_eq!(tool.copied_text().as_deref(), Some("300"), "snapping is back once Ctrl is up");
-        tool.toggle_snapping();
+        assert!(!tool.toggle_snapping());
         assert!(!tool.snapping());
         drag(&mut tool, &desk, (136, 340), (428, 340), FREE);
         assert_eq!(tool.copied_text().as_deref(), Some("293"), "S turned it off");
+        drag(&mut tool, &desk, (136, 340), (428, 340), CONTROL);
+        assert_eq!(tool.copied_text().as_deref(), Some("300"), "with snapping off, Ctrl snaps once");
+        assert!(!tool.snapping(), "Ctrl never changes the remembered mode");
+        drag(&mut tool, &desk, (136, 340), (428, 340), FREE);
+        assert_eq!(tool.copied_text().as_deref(), Some("293"), "free again once Ctrl is up");
+        assert!(tool.toggle_snapping(), "the button turns it back on");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Hexsnap's instrument bar: the Photo and Video toggle first, a divider,
 //! the modes of that kind, then in Photo a divider and the Delay button with
-//! its menu, the loupe toggle, a divider and Close. Text shows dim while
+//! its menu, the magnet and loupe toggles, a divider and Close. Text shows dim while
 //! recognition cannot take it. Where the screen leaves the bar too little
 //! room, the modes not chosen give up their words and keep their glyphs.
 //! What a click on a part asks for is read here, by the part's place, which
@@ -25,6 +25,7 @@ use crate::ui::instruments::bar_menu::{MENU_PART, MenuItem};
 use crate::ui::instruments::bar_state::BarControl;
 use crate::ui::instruments::hint_list::ALL_KEYS_PART;
 use crate::ui::instruments::instrument_bar::{BarPart, bar_width};
+use crate::ui::instruments::magnet_part::MagnetWords;
 
 /// What a click on Hexsnap's bar asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +37,8 @@ pub enum SnapControl {
     /// A delay chosen from the menu, in seconds.
     DelayChoice(u8),
     Loupe,
+    /// The magnet: snapping off, or on again, and remembered.
+    Magnet,
     Close,
     /// The hint's link to the list of every shortcut.
     AllKeys,
@@ -55,12 +58,21 @@ const KINDS: [SnapKind; 2] = [SnapKind::Photo, SnapKind::Video];
 /// The modes' place on the bar, whatever the kind.
 pub(super) const MODES_PART: usize = 2;
 
-/// Where each part sits on the bar of `kind`: the toggle, the modes, the
-/// Delay button (Photo only), the loupe and Close.
-fn places(kind: SnapKind) -> (usize, usize, Option<usize>, usize, usize) {
+/// Where each part sits on the bar of a kind: the toggle, the modes, the
+/// Delay button (Photo only), the magnet, the loupe and Close.
+struct Places {
+    toggle: usize,
+    modes: usize,
+    delay: Option<usize>,
+    magnet: usize,
+    loupe: usize,
+    close: usize,
+}
+
+fn places(kind: SnapKind) -> Places {
     match kind {
-        SnapKind::Photo => (0, 2, Some(4), 5, 7),
-        SnapKind::Video => (0, 2, None, 3, 5),
+        SnapKind::Photo => Places { toggle: 0, modes: 2, delay: Some(4), magnet: 5, loupe: 6, close: 8 },
+        SnapKind::Video => Places { toggle: 0, modes: 2, delay: None, magnet: 3, loupe: 4, close: 6 },
     }
 }
 
@@ -69,15 +81,16 @@ pub fn snap_control(control: BarControl, tool: &SnapTool) -> Option<SnapControl>
     if tool.held() {
         return held_control(control, tool);
     }
-    let (toggle, modes, delay, loupe, close) = places(tool.kind());
+    let places = places(tool.kind());
     match control.part {
         ALL_KEYS_PART => Some(SnapControl::AllKeys),
         MENU_PART => DELAYS.get(control.option).map(|seconds| SnapControl::DelayChoice(*seconds)),
-        part if part == toggle => KINDS.get(control.option).map(|kind| SnapControl::Kind(*kind)),
-        part if part == modes => tool.modes().get(control.option).map(|mode| SnapControl::Mode(*mode)),
-        part if Some(part) == delay => Some(SnapControl::Delay),
-        part if part == loupe => Some(SnapControl::Loupe),
-        part if part == close => Some(SnapControl::Close),
+        part if part == places.toggle => KINDS.get(control.option).map(|kind| SnapControl::Kind(*kind)),
+        part if part == places.modes => tool.modes().get(control.option).map(|mode| SnapControl::Mode(*mode)),
+        part if Some(part) == places.delay => Some(SnapControl::Delay),
+        part if part == places.magnet => Some(SnapControl::Magnet),
+        part if part == places.loupe => Some(SnapControl::Loupe),
+        part if part == places.close => Some(SnapControl::Close),
         _ => None,
     }
 }
@@ -89,6 +102,7 @@ pub fn snap_shortcut(control: BarControl, tool: &SnapTool) -> Option<Combo> {
         SnapControl::Kind(_) => ("snap.kind", 0),
         SnapControl::Mode(mode) => ("snap.mode", tool.modes().iter().position(|each| *each == mode)?),
         SnapControl::Loupe => ("snap.loupe", 0),
+        SnapControl::Magnet => ("snap.snap", 0),
         SnapControl::Close => ("snap.cancel", 0),
         SnapControl::Take => ("snap.capture", 0),
         SnapControl::Delay
@@ -107,12 +121,14 @@ pub(super) struct BarWords<'a> {
     modes: Vec<(Option<&'static Glyph>, &'a str)>,
     delay: String,
     loupe_tip: &'a str,
+    magnet: MagnetWords,
     close_tip: &'a str,
     pub(super) delays: Vec<String>,
 }
 
 impl<'a> BarWords<'a> {
-    pub(super) fn new(tool: &SnapTool, catalog: &'a Catalog) -> BarWords<'a> {
+    /// The words for `tool`, `control` being whether Ctrl is held.
+    pub(super) fn new(tool: &SnapTool, control: bool, catalog: &'a Catalog) -> BarWords<'a> {
         let mode = |mode: SnapMode| -> (Option<&'static Glyph>, &'a str) {
             match mode {
                 SnapMode::Region => (Some(&REGION), catalog.text(SNAP_REGION)),
@@ -138,6 +154,7 @@ impl<'a> BarWords<'a> {
             modes: tool.modes().into_iter().map(mode).collect(),
             delay,
             loupe_tip: catalog.text(SPAN_LOUPE_TIP),
+            magnet: MagnetWords::new(tool.snapping(), control, catalog),
             close_tip: catalog.text(TIP_CLOSE),
             delays,
         }
@@ -178,7 +195,8 @@ pub(super) fn bar_parts<'w>(
             parts.push(BarPart::Divider);
             parts.push(BarPart::Menu { glyph: &CLOCK, label: &words.delay, open: tool.menu_open() });
         }
-        parts.push(BarPart::Toggle { glyph: &SEARCH, on, tip: words.loupe_tip });
+        parts.push(words.magnet.part());
+        parts.push(BarPart::Toggle { glyph: &SEARCH, on, ring: false, tip: words.loupe_tip });
         parts.push(BarPart::Divider);
         parts.push(BarPart::Button { glyph: &CLOSE, side: 12.0, tip: words.close_tip });
         parts
@@ -224,19 +242,22 @@ mod tests {
         assert_eq!(snap_control(at(2, 3), &tool), Some(SnapControl::Mode(SnapMode::AllScreens)));
         assert_eq!(snap_control(at(4, 0), &tool), Some(SnapControl::Delay));
         assert_eq!(snap_control(at(MENU_PART, 2), &tool), Some(SnapControl::DelayChoice(5)));
-        assert_eq!(snap_control(at(5, 0), &tool), Some(SnapControl::Loupe));
-        assert_eq!(snap_control(at(7, 0), &tool), Some(SnapControl::Close));
+        assert_eq!(snap_control(at(5, 0), &tool), Some(SnapControl::Magnet), "right after Delay");
+        assert_eq!(snap_control(at(6, 0), &tool), Some(SnapControl::Loupe));
+        assert_eq!(snap_control(at(8, 0), &tool), Some(SnapControl::Close));
         assert_eq!(snap_control(at(ALL_KEYS_PART, 0), &tool), Some(SnapControl::AllKeys));
         assert_eq!(snap_control(at(1, 0), &tool), None, "a divider answers nothing");
+        assert_eq!(snap_control(at(7, 0), &tool), None, "nor the divider before Close");
     }
 
     #[test]
     fn the_video_bar_has_no_delay_and_its_parts_move_up() {
         let tool = tool(SnapKind::Video, 2);
         assert_eq!(snap_control(at(2, 3), &tool), None, "three modes in Video");
-        assert_eq!(snap_control(at(3, 0), &tool), Some(SnapControl::Loupe));
-        assert_eq!(snap_control(at(5, 0), &tool), Some(SnapControl::Close));
-        assert_eq!(snap_control(at(4, 0), &tool), None);
+        assert_eq!(snap_control(at(3, 0), &tool), Some(SnapControl::Magnet), "right after the modes");
+        assert_eq!(snap_control(at(4, 0), &tool), Some(SnapControl::Loupe));
+        assert_eq!(snap_control(at(6, 0), &tool), Some(SnapControl::Close));
+        assert_eq!(snap_control(at(5, 0), &tool), None);
     }
 
     #[test]
@@ -244,8 +265,9 @@ mod tests {
         let tool = tool(SnapKind::Photo, 1);
         assert_eq!(snap_shortcut(at(0, 0), &tool), Some(Combo::bare(KeyRef::Letter(b'V'))));
         assert_eq!(snap_shortcut(at(2, 3), &tool), Some(Combo::by_place(KeyRef::Digit(4))), "Text is fourth on one screen");
-        assert_eq!(snap_shortcut(at(5, 0), &tool), Some(Combo::bare(KeyRef::Letter(b'L'))));
-        assert_eq!(snap_shortcut(at(7, 0), &tool), Some(Combo::bare(KeyRef::Escape)));
+        assert_eq!(snap_shortcut(at(5, 0), &tool), Some(Combo::bare(KeyRef::Letter(b'S'))), "the magnet");
+        assert_eq!(snap_shortcut(at(6, 0), &tool), Some(Combo::bare(KeyRef::Letter(b'L'))));
+        assert_eq!(snap_shortcut(at(8, 0), &tool), Some(Combo::bare(KeyRef::Escape)));
         assert_eq!(snap_shortcut(at(4, 0), &tool), None, "the Delay button has no key");
     }
 }

@@ -1,7 +1,8 @@
 //! Drawing the instrument bar's richer parts: a segmented choice, with its
 //! chosen option on the pressed plate, each option's glyph and label and an
-//! option that cannot be taken dim; a chip of a swatch and its value; and a
-//! button that opens a menu under it. Where they go is `instrument_bar`'s.
+//! option that cannot be taken dim; a chip of a swatch and its value; a
+//! toggle, lit or plain and ringed while it shows what a held key changes;
+//! and a button that opens a menu under it. Where they go is `instrument_bar`'s.
 
 // -- Crate Imports --
 use super::instrument_bar::{
@@ -12,7 +13,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Color, Error as RenderError, Fill, Glyph, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
 };
-use crate::ui::controls::{PressLook, centred_box, control_plate, draw_corner_ticks};
+use crate::ui::controls::{PressLook, centred_box, control_plate, draw_corner_ticks, draw_press_plate};
 use crate::ui::glyphs::glyph_tools::CHEVRON_DOWN;
 
 /// A menu button: transparent at rest, the control plate on a hover, and
@@ -66,6 +67,34 @@ pub(super) fn draw_chip(
     context.outline_shape(&shape, palette.stroke_strong)?;
     let words = LogicalRect { left: swatch.right + CHIP_GAP, right: bounds.right - TEXT_PADDING, ..bounds };
     context.draw_text(text, TextStyle::Caption, words, palette.text_primary, TextAlignment::Leading)
+}
+
+/// A toggle: lit in the accent wash, stronger under the pointer, or the plain
+/// press plate; `ring` frames it in the accent, and an unlit ringed glyph
+/// reads in the primary ink.
+pub(super) fn draw_toggle(
+    context: &mut RenderContext<'_>,
+    (palette, style): (&Palette, BarStyle),
+    bounds: LogicalRect,
+    (glyph, on, ring): (&Glyph, bool, bool),
+    look: PressLook,
+) -> Result<(), RenderError> {
+    let plate = control_plate(style, bounds, 6.0);
+    if on {
+        let wash = if look.hovered { palette.accent_wash_strong } else { palette.accent_wash };
+        context.fill_shape(&plate, Fill::Solid(wash))?;
+    } else {
+        draw_press_plate(context, palette, style, bounds, look)?;
+    }
+    if ring {
+        context.outline_shape(&plate, palette.accent)?;
+    }
+    let ink = match (on, ring) {
+        (true, _) => palette.accent,
+        (false, true) => palette.text_primary,
+        (false, false) => palette.text_secondary,
+    };
+    context.stroke_glyph(glyph, centred_box(bounds, OPTION_GLYPH), ink, finish(style))
 }
 
 pub(super) fn finish(style: BarStyle) -> GlyphFinish {

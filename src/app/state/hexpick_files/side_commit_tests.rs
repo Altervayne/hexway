@@ -160,6 +160,31 @@ fn a_hexsnap_change_lands_in_hexsnap_s_scratch_file_alone_and_keeps_the_lines_it
 }
 
 #[test]
+fn a_magnet_flip_is_remembered_in_its_own_tool_s_file_and_both_tools_read_it_back_on_a_new_start() {
+    let scratch = ScratchDirectory::new("side_commit_magnet");
+    let (hexpick, hexspan, hexsnap) = (paths(&scratch, "Hexpick"), paths(&scratch, "Hexspan"), paths(&scratch, "Hexsnap"));
+    write(&hexpick, b"[hexpick]\r\nschema = 1\r\n");
+    write(&hexspan, b"[hexspan]\r\nschema = 1\r\n");
+    write(&hexsnap, b"[hexsnap]\r\nschema = 1\r\n");
+    let mut app = sides(&scratch, &hexpick, &hexspan);
+    assert!(app.hexpick_settings().ruler.snap && app.hexsnap_settings().capture.snap, "both open on");
+
+    let span = commit(&mut app, vec![HexpickKey::Snap.operation("false")]);
+    assert!(matches!(&span[..], [SidePart { file: SettingsFile::Hexspan, recorded: Some(_), .. }]), "{span:?}");
+    assert!(!app.hexpick_settings().ruler.snap && app.hexsnap_settings().capture.snap, "Hexspan's mode alone moved");
+    let snap = commit(&mut app, vec![HexsnapKey::Snap.operation("false")]);
+    assert!(matches!(&snap[..], [SidePart { file: SettingsFile::Hexsnap, recorded: Some(_), .. }]), "{snap:?}");
+    assert!(!app.hexsnap_settings().capture.snap, "the row reads what the button wrote");
+
+    (app.hexpick.writer, app.hexspan.writer, app.hexsnap.writer) = (None, None, None);
+    let started = sides(&scratch, &hexpick, &hexspan);
+    assert!(!started.hexpick_settings().ruler.snap, "a new start reads Hexspan's file");
+    assert!(!started.hexsnap_settings().capture.snap, "and Hexsnap's");
+    let text = std::fs::read_to_string(&hexsnap.settings_file).unwrap();
+    assert!(text.contains("[capture]") && text.contains("snap = false"), "{text}");
+}
+
+#[test]
 fn undo_takes_the_newest_step_of_any_of_the_four_files_in_the_order_they_were_made() {
     let scratch = ScratchDirectory::new("side_commit_undo_four");
     let (hexpick, hexspan) = (paths(&scratch, "Hexpick"), paths(&scratch, "Hexspan"));

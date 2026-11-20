@@ -13,7 +13,21 @@ use crate::ui::controls::Join;
 use crate::ui::instruments::hint_items::{HintFor, hint_items};
 
 fn labels(stage: SnapStage, control: bool) -> Vec<String> {
-    hint_items(HintFor::Snap { stage, control }, Catalog::english()).iter().map(|item| item.label.to_owned()).collect()
+    hint_items(HintFor::Snap { stage, snapping: true, control }, Catalog::english()).iter().map(|item| item.label.to_owned()).collect()
+}
+
+/// The Ctrl item's words while drawing, for the remembered mode and Ctrl.
+fn ctrl_words(snapping: bool, control: bool) -> String {
+    let items = hint_items(HintFor::Snap { stage: SnapStage::Drawing, snapping, control }, Catalog::english());
+    items.into_iter().find(|item| item.parts.iter().any(|part| part.text == "Ctrl")).map(|item| item.label.to_owned()).unwrap_or_default()
+}
+
+#[test]
+fn hexsnap_s_ctrl_item_reads_from_the_remembered_mode_and_whether_ctrl_is_down() {
+    assert_eq!(ctrl_words(true, false), "Hold to skip snap");
+    assert_eq!(ctrl_words(true, true), "Snapping is off while held");
+    assert_eq!(ctrl_words(false, false), "Hold to snap");
+    assert_eq!(ctrl_words(false, true), "Snapping is on while held");
 }
 
 fn french() -> &'static Catalog {
@@ -45,7 +59,7 @@ fn each_stage_lists_its_own_keys_in_its_order_with_esc_first() {
 #[test]
 fn larger_and_smaller_are_each_the_wheel_turned_its_way_or_a_page_key_in_both_languages() {
     let chips = |catalog: &'static Catalog| {
-        let items = hint_items(HintFor::Snap { stage: SnapStage::AimElement, control: false }, catalog);
+        let items = hint_items(HintFor::Snap { stage: SnapStage::AimElement, snapping: true, control: false }, catalog);
         let steps: Vec<(String, Vec<String>, bool, Join)> = items[1..3]
             .iter()
             .map(|item| {
@@ -60,11 +74,11 @@ fn larger_and_smaller_are_each_the_wheel_turned_its_way_or_a_page_key_in_both_la
     assert_eq!(chips(Catalog::english()), english, "the wheel's chip first, then the key, either one");
     let in_french = [words("Plus grand", "Molette haut", "Page Up"), words("Plus petit", "Molette bas", "Page Down")];
     assert_eq!(chips(french()), in_french);
-    let french_list = hint_items(HintFor::Snap { stage: SnapStage::AimQuiet, control: false }, french());
+    let french_list = hint_items(HintFor::Snap { stage: SnapStage::AimQuiet, snapping: true, control: false }, french());
     let french_labels: Vec<&str> = french_list.iter().map(|item| item.label).collect();
     assert_eq!(french_labels, ["Annuler", "Choisir", "Dessiner", "Maintenir pour ignorer l'aimantation"]);
     let held = |stage| -> Vec<String> {
-        hint_items(HintFor::Snap { stage, control: false }, french()).iter().map(|item| item.label.to_owned()).collect()
+        hint_items(HintFor::Snap { stage, snapping: true, control: false }, french()).iter().map(|item| item.label.to_owned()).collect()
     };
     assert_eq!(held(SnapStage::HeldPhoto)[5], "Capturer");
     assert_eq!(held(SnapStage::HeldText)[4], "Lire le texte");
@@ -85,7 +99,7 @@ fn the_loupe_and_ctrl_are_hinted_on_a_held_area_where_they_apply_and_text_has_no
     for stage in [SnapStage::AimWindow, SnapStage::AimQuiet, SnapStage::Anchored, SnapStage::WindowMode] {
         assert!(!labels(stage, false).contains(&"Loupe".to_owned()), "{stage:?}");
     }
-    let loupe = |stage| hint_items(HintFor::Snap { stage, control: false }, Catalog::english()).into_iter().find(|item| item.label == "Loupe");
+    let loupe = |stage| hint_items(HintFor::Snap { stage, snapping: true, control: false }, Catalog::english()).into_iter().find(|item| item.label == "Loupe");
     let drawing = loupe(SnapStage::Drawing).expect("listed while drawing");
     assert_eq!(drawing.parts.iter().map(|part| part.text.as_str()).collect::<Vec<_>>(), ["L"]);
     assert!(drawing.priority > 5, "dropped before Ctrl, which a narrow list keeps while drawing");
@@ -93,7 +107,7 @@ fn the_loupe_and_ctrl_are_hinted_on_a_held_area_where_they_apply_and_text_has_no
 
 #[test]
 fn a_narrow_list_drops_ctrl_then_smaller_then_larger_and_never_esc_capture_or_draw() {
-    let items = hint_items(HintFor::Snap { stage: SnapStage::AimElement, control: false }, Catalog::english());
+    let items = hint_items(HintFor::Snap { stage: SnapStage::AimElement, snapping: true, control: false }, Catalog::english());
     let priority = |label: &str| items.iter().find(|item| item.label == label).map(|item| item.priority).expect("listed");
     let (ctrl, smaller, larger) = (priority("Hold to skip snap"), priority("Smaller"), priority("Larger"));
     assert!(ctrl > smaller && smaller > larger && larger > 0, "dropped highest first: {ctrl}, {smaller}, {larger}");
@@ -104,7 +118,7 @@ fn a_narrow_list_drops_ctrl_then_smaller_then_larger_and_never_esc_capture_or_dr
 fn ctrl_held_says_snapping_is_off_and_is_never_dropped_while_drawing() {
     assert_eq!(labels(SnapStage::Drawing, true)[1], "Snapping is off while held");
     let ctrl = |stage| {
-        let items = hint_items(HintFor::Snap { stage, control: false }, Catalog::english());
+        let items = hint_items(HintFor::Snap { stage, snapping: true, control: false }, Catalog::english());
         items.into_iter().find(|item| item.label == "Hold to skip snap").map(|item| item.priority)
     };
     assert_eq!(ctrl(SnapStage::Drawing), Some(0), "kept while a drag draws");

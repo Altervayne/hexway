@@ -1,5 +1,6 @@
 //! Hexsnap's state, `%LOCALAPPDATA%\Hexsnap\state.ini`: under `[state]`, the
-//! capture kind and mode last used and whether the loupe was on. It is state, not
+//! capture kind and mode last used and whether the loupe was on; the editor's
+//! own section is `editor_state`, saved the same way. It is state, not
 //! intent: it never roams and keeps no save point. A change is applied to the
 //! file as it reads under the writer lock and every key is written, so what
 //! another process or an earlier failed read missed is never lost. A value
@@ -12,6 +13,7 @@ use std::io;
 use std::path::Path;
 
 // -- Crate Imports --
+use super::editor_state::{EditorChange, EditorState};
 use super::tokens::{CAPTURE_KINDS, CAPTURE_MODES, CaptureKind, CaptureMode, parse_token};
 use crate::config::decode::decode;
 use crate::config::ini::parse;
@@ -26,7 +28,7 @@ const SECTION_STATE: &str = "state";
 const KEY_KIND: &str = "kind";
 const KEY_MODE: &str = "mode";
 const KEY_LOUPE: &str = "loupe";
-const HEADER: &str = "; Hexsnap keeps here the capture kind, mode and loupe you used last. Deleting it resets them.";
+const HEADER: &str = "; Hexsnap keeps here the capture kind, mode and loupe you used last, and the editor's last tool, ink and thickness. Deleting it resets them.";
 
 /// What Hexsnap remembers between captures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,11 +141,33 @@ pub fn load_state(path: Option<&Path>) -> SnapState {
 /// afresh, and one that cannot be read refuses the save. Returns the state as
 /// written.
 pub fn save_state(path: &Path, change: StateChange) -> Result<SnapState, StateNotSaved> {
+    save_as_read(path, |current| {
+        let state = current.and_then(SnapState::from_bytes).unwrap_or_default().changed(change);
+        (state, state.operations().into())
+    })
+}
+
+/// Apply `change` to the editor's `[editor]` section of the `state.ini` at
+/// `path` the same way: read again under the writer lock, every key written,
+/// the capture state and the person's own lines kept. Returns the editor's
+/// state as written.
+#[cfg_attr(not(test), expect(dead_code, reason = "no editor window saves its state yet"))]
+pub fn save_editor_state(path: &Path, change: EditorChange) -> Result<EditorState, StateNotSaved> {
+    save_as_read(path, |current| {
+        let state = current.and_then(EditorState::from_bytes).unwrap_or_default().changed(change);
+        (state, state.operations())
+    })
+}
+
+/// Write what `apply` makes of the file as it reads under the writer lock.
+fn save_as_read<State>(
+    path: &Path,
+    apply: impl FnOnce(Option<&[u8]>) -> (State, Vec<StoreOperation>),
+) -> Result<State, StateNotSaved> {
     let _lock = WriteLock::take(path).map_err(StateNotSaved::Locked)?;
     let current = read_settings_bytes(path).map_err(StateNotSaved::Unreadable)?;
-    let stored = current.as_deref().and_then(SnapState::from_bytes).unwrap_or_default();
-    let state = stored.changed(change);
-    let snapshot = snapshot_with(current, &state.operations(), HEADER).map_err(StateNotSaved::Failed)?;
+    let (state, operations) = apply(current.as_deref());
+    let snapshot = snapshot_with(current, &operations, HEADER).map_err(StateNotSaved::Failed)?;
     let paths = SettingsPaths {
         settings_file: path.to_path_buf(),
         backup_directory: None,

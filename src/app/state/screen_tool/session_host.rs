@@ -309,6 +309,7 @@ mod tests {
             save: true,
             folder: None,
             find_controls: false,
+            snapping: true,
             after: crate::config::CaptureAfter::Chip,
             record: RecordStart { countdown: 3, tracks: Tracks::default(), pointer: true, folder: None },
         };

@@ -16,8 +16,8 @@ use super::closing::hurries_close;
 use super::key_actions::{KeyAction, key_action};
 use super::snap_input::wheel_steps_in;
 use crate::platform::{
-    KeyEvent, MouseButton, MouseEvent, WindowHandle, double_click_rect, double_click_time, modifiers_held, mouse_button_held,
-    space_held,
+    Key, KeyEvent, MouseButton, MouseEvent, WindowHandle, double_click_rect, double_click_time, modifiers_held,
+    mouse_button_held, space_held,
 };
 use crate::screen_tools::{
     Desk, DoubleClick, Held, Intent, Modifiers, PickAction, Phase, Pixel, SessionInput, SnapAction, SpanAction, VirtualPoint,
@@ -111,6 +111,16 @@ impl AppState {
 
     /// A key on an overlay.
     pub(in crate::app::state) fn on_overlay_key(&mut self, event: KeyEvent) {
+        match event {
+            KeyEvent::Pressed { key: Key::Control, repeat, .. } => {
+                if !repeat {
+                    self.show_what_ctrl_inverts();
+                }
+                return;
+            }
+            KeyEvent::Released { key: Key::Control } => return self.show_what_ctrl_inverts(),
+            _ => {}
+        }
         if self.hurry_close_on_key() {
             return;
         }
@@ -211,6 +221,21 @@ impl AppState {
         }
     }
 
+    /// Ctrl went down or up: the overlay holding the bar draws again at once,
+    /// so the magnet shows what the key inverts, and a tip showing is worded
+    /// afresh. Hexpick has nothing Ctrl inverts.
+    fn show_what_ctrl_inverts(&mut self) {
+        let Some(session) = self.screen_tool.session.as_ref() else {
+            return;
+        };
+        if session.tool.kind() == ToolKind::Pick || session.cues.closing().is_some() {
+            return;
+        }
+        let bar = session.bar_on;
+        self.draw_overlay(bar);
+        self.reword_overlay_tip();
+    }
+
     /// A click on one of the bar's controls.
     fn on_bar_control(&mut self, control: BarControl) {
         match self.screen_tool.session.as_ref().map(|session| session.tool.kind()) {
@@ -224,7 +249,8 @@ impl AppState {
         }
     }
 
-    /// A click on Hexspan's bar's control, or its key.
+    /// A click on Hexspan's bar's control, or its key. The magnet's flip is
+    /// remembered in Hexspan's settings as well.
     fn on_span_control(&mut self, control: SpanControl) {
         let Some(session) = self.screen_tool.session.as_mut() else {
             return;
@@ -232,16 +258,20 @@ impl AppState {
         let ActiveTool::Span(tool) = &mut session.tool else {
             return;
         };
+        let mut remembered = None;
         match control {
             SpanControl::Mode(mode) => {
                 tool.set_mode(mode, &session.frames);
             }
-            SpanControl::Snap => tool.toggle_snapping(),
+            SpanControl::Snap => remembered = Some(tool.toggle_snapping()),
             SpanControl::Unit(unit) => {
                 tool.set_unit(unit);
             }
             SpanControl::Loupe => session.loupe.toggle(),
             SpanControl::Close | SpanControl::AllKeys => return self.leave_by_bar(control == SpanControl::AllKeys),
+        }
+        if let Some(on) = remembered {
+            self.remember_span_snapping(on);
         }
         self.invalidate_overlays();
     }

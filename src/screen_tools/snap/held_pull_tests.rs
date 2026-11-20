@@ -131,6 +131,24 @@ fn ctrl_held_skips_the_pull_and_text_and_the_arrows_never_pull() {
 }
 
 #[test]
+fn with_snapping_remembered_off_a_held_area_is_free_and_ctrl_pulls_it_once() {
+    let frames = screen();
+    let windows = windows();
+    let desk = Desk { frames: &frames, windows: &windows, boxes: &[] };
+    let control = Held { control: true, space: false };
+    let off = |frames: &FrameSet<Vec<u8>>| holding(frames, PHOTO, (point(146, 100), point(300, 200))).with_snapping(false);
+    let mut resized = off(&frames);
+    drag(&mut resized, desk, Held::default(), point(300, 150), &[point(447, 150)]);
+    assert_eq!((resized.held_area(), snapped_sides(&resized)), (Some(area(146, 100, 447, 200)), Vec::new()), "off: free");
+    let mut resized = off(&frames);
+    drag(&mut resized, desk, control, point(300, 150), &[point(447, 150)]);
+    assert_eq!(resized.held_area(), Some(area(146, 100, 450, 200)), "off, Ctrl: the right side pulls once");
+    let mut moved = off(&frames);
+    drag(&mut moved, desk, control, point(200, 150), &[point(202, 150)]);
+    assert_eq!(moved.held_area(), Some(area(150, 100, 304, 200)), "a moved area as well");
+}
+
+#[test]
 fn the_loupe_is_centred_on_the_point_a_handle_places() {
     let frames = screen();
     let windows = windows();

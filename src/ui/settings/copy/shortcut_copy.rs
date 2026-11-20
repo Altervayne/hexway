@@ -130,7 +130,7 @@ const CONVERTER_CLOSE_HELP: Option<TextKey> = Some(TextKey::new("settings.shortc
 const CONVERTER_COPY_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_converter_copy"));
 
 /// The label and help of every tool key and surface key.
-pub const TABLE_WORDS: [TableWords; 45] = [
+pub const TABLE_WORDS: [TableWords; 47] = [
     words("tool.cancel", TextKey::new("settings.shortcut_list.tool_cancel"), CANCEL_HELP),
     words("span.copy", TextKey::new("settings.shortcut_list.span_copy"), None),
     words("tool.move", TextKey::new("settings.shortcut_list.tool_move"), None),
@@ -140,6 +140,7 @@ pub const TABLE_WORDS: [TableWords; 45] = [
     words("span.line", TextKey::new("settings.shortcut_list.span_line"), None),
     words("span.box", TextKey::new("settings.shortcut_list.span_box"), None),
     words("span.snap", TextKey::new("settings.shortcut_list.span_snap"), None),
+    words("span.skip_snap", TextKey::new("settings.shortcut_list.snap_skip_snap"), None),
     words("span.loupe", TextKey::new("settings.shortcut_list.span_loupe"), None),
     words("tool.zoom", TextKey::new("settings.shortcut_list.tool_zoom"), ZOOM_HELP),
     words("pick.pick", TextKey::new("settings.shortcut_list.pick_pick"), None),
@@ -152,6 +153,7 @@ pub const TABLE_WORDS: [TableWords; 45] = [
     words("snap.previous_mode", TextKey::new("settings.shortcut_list.snap_previous_mode"), None),
     words("snap.mode", TextKey::new("settings.shortcut_list.snap_mode"), BY_PLACE),
     words("snap.kind", TextKey::new("settings.shortcut_list.snap_kind"), None),
+    words("snap.snap", TextKey::new("settings.shortcut_list.span_snap"), None),
     words("snap.level", TextKey::new("settings.shortcut_list.snap_level"), None),
     words("snap.skip_snap", TextKey::new("settings.shortcut_list.snap_skip_snap"), None),
     words("snap.anchor", TextKey::new("settings.shortcut_list.snap_anchor"), None),

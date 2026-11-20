@@ -4,7 +4,8 @@
 //! move a held area; a capture, or a Text-mode area to read, is cut from the
 //! frozen frames before the session closes, which gives the focus back; a
 //! delay closes the session at once and counts down on the chip; Record
-//! starts a recording of the held area.
+//! starts a recording of the held area; the magnet's button and S flip the
+//! remembered snapping mode.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -99,6 +100,7 @@ impl AppState {
             }
             SnapKey::ZoomIn => self.step_loupe(true),
             SnapKey::ZoomOut => self.step_loupe(false),
+            SnapKey::Snapping => self.flip_snapping(),
             other => {
                 let changed = self.with_snap(|tool, desk, loupe| match other {
                     SnapKey::NextMode => tool.cycle_mode(true, desk),
@@ -137,6 +139,17 @@ impl AppState {
         true
     }
 
+    /// The magnet's button or S: snapping turns off, or on again, in the
+    /// tool and in Hexsnap's settings, the mode the next session opens with.
+    /// It is a plain flip whatever keys are held.
+    fn flip_snapping(&mut self) {
+        let Some(on) = self.with_snap(|tool, _, _| tool.toggle_snapping()) else {
+            return;
+        };
+        self.remember_snap_snapping(on);
+        self.invalidate_overlays();
+    }
+
     /// The pre-record bar's countdown is the one Hexsnap's settings keep now.
     fn remember_pre_record_countdown(&mut self) {
         if let Some(seconds) = self.with_snap(|tool, _, _| tool.pre_record().countdown) {
@@ -166,6 +179,7 @@ impl AppState {
                 let action = self.with_snap(|tool, _, _| tool.take_shown());
                 action.into_iter().for_each(|action| self.act_on_snap(action));
             }
+            SnapControl::Magnet => self.flip_snapping(),
             SnapControl::CountdownChoice(place) => {
                 if self.with_snap(|tool, _, _| tool.choose_countdown(place)) == Some(true) {
                     self.remember_pre_record_countdown();

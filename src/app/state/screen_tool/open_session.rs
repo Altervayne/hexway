@@ -93,7 +93,7 @@ impl AppState {
                 // Text always can be taken; a missing recognition language is
                 // said once read.
                 let offer = SnapOffer { screens: frames.frames().len(), text: true, video: true };
-                let mut tool = SnapTool::new(kind, mode, offer, delay);
+                let mut tool = SnapTool::new(kind, mode, offer, delay).with_snapping(start.snapping);
                 // The offer as last read; a fresher one reaches the bar when it lands.
                 tool.set_pre_record(PreRecord::from_settings(start.record.countdown, start.record.tracks, self.sound_offer()));
                 (ActiveTool::Snap(Box::new(tool)), start.loupe)

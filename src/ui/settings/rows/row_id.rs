@@ -189,7 +189,7 @@ pub(in crate::ui) enum RowId {
     SnapToEdges,
     /// Hexsnap's rows: its shortcut, Print Screen and the Windows page that
     /// holds it, what Snip opens, whether captures are saved and where,
-    /// smart selection's controls; and the recording rows: the folder, the
+    /// smart selection's controls, edge snapping; and the recording rows: the folder, the
     /// countdown, the two sound switches and the pointer.
     SnapHotkey,
     PrintScreen,
@@ -198,6 +198,7 @@ pub(in crate::ui) enum RowId {
     SaveCaptures,
     SaveFolder,
     FindControls,
+    HexsnapSnapToEdges,
     RecordFolder,
     Countdown,
     Microphone,

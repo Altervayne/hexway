@@ -78,6 +78,15 @@ pub const SNAP_FIND_CONTROLS: RowCopy = copy(
 )
 .with_step(TextKey::new("settings.row.find_controls.step"));
 
+/// Hexsnap's snapping row: Hexspan's label and step, its own help and search words.
+pub const SNAP_SNAP_TO_EDGES: RowCopy = copy(
+    GROUP_HEXSNAP,
+    TextKey::new("settings.row.snap_to_edges.label"),
+    TextKey::new("settings.row.snap_edges.help"),
+    TextKey::new("settings.row.snap_edges.keywords"),
+)
+.with_step(super::screen_tools_copy::SNAP_TO_EDGES_STEP);
+
 pub const SNAP_RECORD_FOLDER: RowCopy = copy(
     GROUP_RECORD,
     TextKey::new("settings.row.record_folder.label"),

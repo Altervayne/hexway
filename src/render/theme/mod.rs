@@ -13,6 +13,7 @@ mod colour_parse;
 mod colour_tests;
 mod derive;
 mod guards;
+pub mod ink_colours;
 mod object_colours;
 mod palette;
 #[cfg(test)]

@@ -81,13 +81,23 @@ pub(in crate::platform) fn decode_system_key_down(
 
 /// Decode a `WM_KEYDOWN` in a screen tool's overlay: the top row's number
 /// keys are commands there by their place, so the ampersand, e-acute and
-/// quote keys on AZERTY work as 1 to 3 do; every other key decodes as
-/// anywhere else.
+/// quote keys on AZERTY work as 1 to 3 do, and Ctrl on its own is heard;
+/// every other key decodes as anywhere else.
 pub(in crate::platform) fn decode_overlay_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEvent> {
     let modifiers = held_modifiers();
-    match overlay_digit(virtual_key, modifiers) {
+    let key = if virtual_key == VK_CONTROL.0 { Some(Key::Control) } else { overlay_digit(virtual_key, modifiers) };
+    match key {
         Some(key) => Some(KeyEvent::Pressed { key, modifiers, repeat: is_auto_repeat(lparam) }),
         None => decode_key_down(virtual_key, lparam),
+    }
+}
+
+/// Decode a `WM_KEYUP` in a screen tool's overlay: Ctrl coming up is heard,
+/// every other key as anywhere else.
+pub(in crate::platform) fn decode_overlay_key_up(virtual_key: u16) -> Option<KeyEvent> {
+    match virtual_key == VK_CONTROL.0 {
+        true => Some(KeyEvent::Released { key: Key::Control }),
+        false => decode_key_up(virtual_key),
     }
 }
 
@@ -168,8 +178,11 @@ pub(in crate::platform) fn system_command_key(
 
 #[cfg(test)]
 mod tests {
-    use super::{command_key, is_auto_repeat, overlay_digit, system_command_key};
-    use crate::platform::input::{Key, KeyModifiers};
+    use super::{
+        command_key, decode_key_down, decode_overlay_key_down, decode_overlay_key_up, is_auto_repeat, overlay_digit,
+        system_command_key,
+    };
+    use crate::platform::input::{Key, KeyEvent, KeyModifiers};
 
     const NONE: KeyModifiers = KeyModifiers {
         shift: false,
@@ -212,6 +225,15 @@ mod tests {
         assert_eq!(overlay_digit(0x32, CONTROL), None);
         assert_eq!(overlay_digit(0x61, NONE), None, "the number pad is not the top row");
         assert_eq!(command_key(0x31, NONE), None, "anywhere else a number key is text");
+    }
+
+    #[test]
+    fn ctrl_on_its_own_is_heard_in_an_overlay_going_down_and_up_and_nowhere_else() {
+        assert!(matches!(decode_overlay_key_down(0x11, 0), Some(KeyEvent::Pressed { key: Key::Control, .. })));
+        assert!(matches!(decode_overlay_key_down(0x11, 0x4000_0000), Some(KeyEvent::Pressed { repeat: true, .. })));
+        assert_eq!(decode_overlay_key_up(0x11), Some(KeyEvent::Released { key: Key::Control }));
+        assert_eq!(decode_overlay_key_up(0x1B), Some(KeyEvent::Released { key: Key::Escape }), "other keys read as ever");
+        assert_eq!(decode_key_down(0x11, 0), None, "a window that is no overlay hears no Ctrl alone");
     }
 
     #[test]
