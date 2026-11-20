@@ -3,9 +3,6 @@
 //! `config` works against the safe types and functions re-exported here; raw
 //! `HWND`s, `SHAppBarMessage`, and the message pump never leak into them.
 
-// -- Windows Imports --
-use windows::Win32::Foundation::GetLastError;
-
 // Submodules.
 mod account;
 mod activation_messages;
@@ -35,6 +32,7 @@ mod error;
 mod file_dialog;
 mod file_identity;
 mod file_move;
+mod file_replace;
 mod folder_watch;
 mod foreign;
 mod held_chord;
@@ -52,6 +50,7 @@ mod installed_apps;
 mod jump_lists;
 mod key_legend;
 mod languages;
+mod last_error;
 mod launch;
 mod local_time;
 mod media;
@@ -143,6 +142,7 @@ pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
 pub use file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id, volume_serial};
 pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
+pub use file_replace::{ReplaceRefused, replace_file};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;
@@ -177,6 +177,7 @@ pub use jump_lists::{
     CustomStamp, JumpRun, RecentKind, custom_stamp, read_custom, read_recent, remove_recent, run_jump_item,
 };
 pub use languages::preferred_ui_languages;
+use last_error::most_recent_error_code;
 pub use local_time::{LocalTime, current_local_time, milliseconds_since_boot};
 pub use launch::{HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched};
 #[cfg(test)]
@@ -235,7 +236,7 @@ pub use run_at_sign_in::{
 pub use sign_in_task::{TaskEntry, delete_sign_in_task, read_sign_in_task, write_sign_in_task};
 #[cfg(test)]
 pub use run_at_sign_in::RunValue;
-pub use save_dialog::{SaveWords, pick_save_path};
+pub use save_dialog::{SaveKind, SaveWords, pick_save_path};
 pub use screen_identity::{ScreenIdentity, screen_identity};
 pub use session::{fast_startup_on, lock_workstation, sign_out, suspend, switch_user};
 pub use account::{
@@ -283,16 +284,6 @@ pub use click_through_windows::{
     create_tip_window, create_volume_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
-
-// ###########
-// # Helpers #
-// ###########
-
-/// The most recent Win32 thread-error code, for attaching to error variants.
-pub(super) fn most_recent_error_code() -> u32 {
-    // SAFETY: GetLastError only reads this thread's last-error value.
-    unsafe { GetLastError().0 }
-}
 
 // ##############
 // # Line guard #

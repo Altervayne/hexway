@@ -50,9 +50,12 @@ impl AppState {
         let pointer = session.pointer;
         let capture = match cut_image(&session.frames, area) {
             Some(image) => {
-                let capture = EditorCapture { image: image.clone(), saving: self.screen_tool.snap.save };
-                self.begin_capture(image, (hidden, false), chip_screen);
-                capture
+                self.begin_capture(image.clone(), (hidden, false), chip_screen);
+                let (serial, saving) = (self.screen_tool.snap_serial, self.screen_tool.snap.save);
+                let pending = self.screen_tool.snap_pending.as_ref().filter(|pending| pending.serial == serial);
+                let stem = pending.map(|pending| pending.stem.clone()).unwrap_or_default();
+                let history = pending.and_then(|pending| pending.history.as_ref()).map(|note| note.id().clone());
+                EditorCapture { image, saving, serial, stem, history }
             }
             None => {
                 eprintln!("hexway: the capture held no pixel of any screen, so nothing was copied");

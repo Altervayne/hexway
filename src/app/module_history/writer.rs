@@ -18,6 +18,7 @@
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
@@ -30,7 +31,7 @@ use crate::app::workers::WorkerSpawnError;
 use crate::config::KeepingRename;
 use crate::config::module_history::{
     BurnEvent, EntryId, EntryUpdate, FOLD_AT, FileReference, HistoryEntry, HistoryModule, SpoolRecord, StoreNotSaved,
-    burn_masters, fold, next_order, spool_count, write_payload, write_record,
+    PayloadKind, burn_masters, fold, next_order, payload_path, spool_count, write_payload, write_record,
 };
 use crate::platform::rename_never_replacing;
 
@@ -91,6 +92,10 @@ pub(in crate::app) enum WriterCommand {
     Burn(EntryId, BurnEvent),
     /// Take entries out of a store, after every record handed over before.
     Purge(PurgeOrder),
+    /// Replace the image Hexsnap's entry with that id keeps with an edit of
+    /// it, when it keeps one; handed over after the entry's own add, so the
+    /// edit never lands under it.
+    Image(EntryId, Arc<[u8]>),
 }
 
 /// The running writer.
@@ -181,6 +186,10 @@ impl Writer {
                 serve_purge(order, self.folders.of(module), now);
                 None
             }
+            WriterCommand::Image(id, png) => {
+                replace_image(self.folders.of(HistoryModule::Hexsnap), &id, &png);
+                None
+            }
         }
     }
 
@@ -261,6 +270,18 @@ impl Writer {
 
     fn seconds(&self) -> i64 {
         i64::try_from(self.since_1970().as_secs()).unwrap_or(i64::MAX)
+    }
+}
+
+/// Replace the image entry `id` keeps in the store in `folder` with `png`;
+/// an entry that keeps none, as one pointing at a file, is left alone.
+fn replace_image(folder: &Path, id: &EntryId, png: &[u8]) {
+    if !payload_path(folder, id, PayloadKind::Image).is_file() {
+        eprintln!("hexway: a Hexsnap history entry keeps no copy of its image, so the edit was not kept there");
+        return;
+    }
+    if let Err(error) = write_payload(folder, id, PayloadKind::Image, png) {
+        eprintln!("hexway: a Hexsnap history entry still keeps the image before its edit: it could not be written ({error})");
     }
 }
 

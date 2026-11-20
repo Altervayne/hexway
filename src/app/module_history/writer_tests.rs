@@ -145,6 +145,23 @@ fn a_later_save_points_the_entry_at_its_file_and_its_image_goes() {
 }
 
 #[test]
+fn an_edited_image_lands_after_the_entry_it_replaces_the_image_of() {
+    let scratch = ScratchDirectory::new("module_history_writer_image");
+    let folders = folders(&scratch);
+    let mut note = CaptureNote::new(new_id(), NOW as i64, CaptureMode::Region, (8, 8));
+    let CaptureWrite::Add(shot, payload) = note.write(None, Some(&png(b"raw"))) else { panic!("an add") };
+    let (id, unkept) = (shot.id.clone(), new_id());
+    let writer = ModuleHistoryWriter::spawn(folders.clone(), HANDS).expect("started");
+    assert!(writer.send(WriterCommand::Add(shot, payload)));
+    assert!(writer.send(WriterCommand::Image(id.clone(), png(b"edited"))), "handed over at once, behind the add");
+    assert!(writer.send(WriterCommand::Image(unkept.clone(), png(b"edited"))));
+    drop(writer);
+    let image = |id: &EntryId| crate::config::module_history::payload_path(&folders.hexsnap, id, PayloadKind::Image);
+    assert_eq!(std::fs::read(image(&id)).expect("the image kept"), b"edited", "the kept copy is never the raw one");
+    assert!(!image(&unkept).exists(), "an entry that keeps no image is given none");
+}
+
+#[test]
 fn the_spool_folds_once_it_holds_fold_at_records_and_not_before() {
     let scratch = ScratchDirectory::new("module_history_writer_fold_at");
     let folders = folders(&scratch);

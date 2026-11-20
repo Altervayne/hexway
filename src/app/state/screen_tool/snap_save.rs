@@ -23,7 +23,7 @@ const SPACE_RESERVE: u64 = 1 << 20;
 
 /// Why a capture was not saved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SaveFailure {
+pub(in crate::app::state) enum SaveFailure {
     /// The folder does not exist or is not a folder.
     NoFolder,
     /// The volume has less room than the file needs.
@@ -41,7 +41,7 @@ pub(super) enum SaveFailure {
 /// Save `bytes` in `folder` as `stem`'s file of `kind`, and give its path.
 /// `free` is the room on the folder's volume when known; `now` dates the
 /// partial files the sweep considers.
-pub(super) fn save_file(
+pub(in crate::app::state) fn save_file(
     folder: &Path,
     stem: &str,
     kind: FileKind,
@@ -61,13 +61,7 @@ fn save_numbered(
     now: SystemTime,
     highest: u32,
 ) -> Result<PathBuf, SaveFailure> {
-    if !folder.is_dir() {
-        return Err(SaveFailure::NoFolder);
-    }
-    let needed = (bytes.len() as u64).saturating_add(SPACE_RESERVE);
-    if free.is_some_and(|free| free < needed) {
-        return Err(SaveFailure::NoSpace);
-    }
+    has_room(folder, bytes, free)?;
     sweep_partials(folder, now);
     let partial = written_partial(folder, stem, kind, bytes, highest)?;
     for number in 1..=highest {
@@ -83,6 +77,32 @@ fn save_numbered(
     }
     let _ = std::fs::remove_file(&partial);
     Err(SaveFailure::NamesTaken)
+}
+
+/// Whether `folder` is a folder whose volume, with `free` room when known,
+/// takes `bytes` and the reserve.
+fn has_room(folder: &Path, bytes: &[u8], free: Option<u64>) -> Result<(), SaveFailure> {
+    if !folder.is_dir() {
+        return Err(SaveFailure::NoFolder);
+    }
+    let needed = (bytes.len() as u64).saturating_add(SPACE_RESERVE);
+    if free.is_some_and(|free| free < needed) {
+        return Err(SaveFailure::NoSpace);
+    }
+    Ok(())
+}
+
+/// A still's partial file holding `bytes` in `folder`, named after `stem`,
+/// once the volume has room for it: the first half of a file that then
+/// replaces another rather than taking a free name.
+pub(in crate::app::state) fn partial_with_room(
+    folder: &Path,
+    stem: &str,
+    bytes: &[u8],
+    free: Option<u64>,
+) -> Result<PathBuf, SaveFailure> {
+    has_room(folder, bytes, free)?;
+    written_partial(folder, stem, FileKind::Still, bytes, MAXIMUM_SUFFIX)
 }
 
 /// The partial file holding `bytes`, at the first partial name that is free:

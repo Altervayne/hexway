@@ -9,9 +9,6 @@
 //! save never queues behind it. The chip's link to the history opens from
 //! here too.
 
-// -- Std Imports --
-use std::path::PathBuf;
-
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::ActiveTool;
@@ -38,31 +35,42 @@ impl AppState {
     }
 
     /// Await `pending`'s answers; the still it replaces keeps its history
-    /// entry, to be noted when its own answers come.
+    /// entry, to be noted when its own answers come. One with nothing more
+    /// to come is final for an editor on it, behind its note.
     pub(super) fn await_capture(&mut self, pending: PendingCapture) {
         let Some(replaced) = self.screen_tool.snap_pending.replace(pending) else {
             return;
         };
+        let final_now = !replaced.saving && replaced.png.is_some();
+        let saved = replaced.outcome.saved.as_ref().and_then(|saved| saved.as_ref().ok().cloned());
         if let Some(note) = replaced.history {
             self.keep_replaced_capture(replaced.serial, note, replaced.png, replaced.saving);
         }
+        if final_now {
+            self.editor_capture_reached(replaced.serial, saved);
+        }
     }
 
-    /// Note `pending`, whose clipboard and save have answered.
+    /// Note `pending`, whose clipboard and save have answered; an editor on
+    /// it follows, behind the note.
     pub(super) fn note_finished_capture(&mut self, pending: &mut PendingCapture) {
-        let Some(note) = pending.history.as_mut() else {
-            return;
-        };
-        let saved = pending.outcome.saved.as_ref().and_then(|saved| saved.as_ref().ok());
-        self.note_capture(note, saved.map(PathBuf::as_path), pending.png.as_ref());
+        let saved = pending.outcome.saved.as_ref().and_then(|saved| saved.as_ref().ok().cloned());
+        if let Some(note) = pending.history.as_mut() {
+            self.note_capture(note, saved.as_deref(), pending.png.as_ref());
+        }
+        self.editor_capture_reached(pending.serial, saved);
     }
 
     /// An answer for still `serial`, no longer the one awaited: a replaced
-    /// still's encoding or save.
+    /// still's encoding, after which it is never saved, or its save. Either
+    /// is final for an editor on it, behind its note.
     pub(super) fn note_late_answer(&mut self, serial: u64, result: SnapResult) {
-        let answer = match result {
-            SnapResult::Encoded(png) => LateAnswer::Encoded(png),
-            SnapResult::Saved(saved) => LateAnswer::Saved(saved.ok()),
+        let (answer, saved) = match result {
+            SnapResult::Encoded(png) => (LateAnswer::Encoded(png), None),
+            SnapResult::Saved(saved) => {
+                let path = saved.as_ref().ok().cloned();
+                (LateAnswer::Saved(saved.ok()), path)
+            }
             SnapResult::Thumbnail(_)
             | SnapResult::State(_)
             | SnapResult::Recognized(_)
@@ -70,6 +78,7 @@ impl AppState {
             | SnapResult::Skipped => return,
         };
         self.note_late_capture(serial, answer);
+        self.editor_capture_reached(serial, saved);
     }
 
     /// Keep still `serial`'s `image` (its pixels shared, not copied) for its

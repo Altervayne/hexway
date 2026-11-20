@@ -13,9 +13,12 @@
 // Submodules.
 mod arrival;
 mod caption;
+mod edit_worker;
+mod flatten;
 mod input;
 mod keys;
 mod open;
+mod output;
 mod tip;
 
 // -- Std Imports --
@@ -44,6 +47,8 @@ pub(super) struct SnapEditors {
     pub(super) open: Vec<EditorInstance>,
     next_serial: u32,
     tip: EditorTipSide,
+    /// Copy, Save as and Done under way, and the worker writing them.
+    outputs: output::EditorOutputs,
 }
 
 /// One editor window and what backs it.

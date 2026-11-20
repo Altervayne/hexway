@@ -57,7 +57,7 @@ pub(super) struct PendingCapture {
     save_to: Option<SaveTo>,
     /// A save was asked for and has not answered.
     pub(super) saving: bool,
-    stem: String,
+    pub(super) stem: String,
     /// The screen its chip shows on; none where no screen may show one.
     pub(super) screen: Option<ScreenRectangle>,
     /// Its history entry; none while the clock can name no id.

@@ -26,7 +26,6 @@ mod image;
 mod image_cache;
 mod layers;
 mod offscreen;
-#[cfg_attr(not(test), expect(dead_code, reason = "no editor flattens a document yet"))]
 mod offscreen_tiles;
 mod opacity;
 mod presence;

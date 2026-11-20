@@ -52,7 +52,7 @@ mod snap_history;
 mod snap_input;
 mod snap_lines;
 mod snap_output;
-mod snap_save;
+pub(in crate::app::state) mod snap_save;
 mod snap_start;
 mod snap_take;
 mod span_copy;

@@ -17,7 +17,7 @@ use super::PathUse;
 use super::setup_io::{ExportFailed, SetupIoJob};
 use crate::config::{BundlePart, ExportPlan, Personal, export_bundle, image_file, utc_stamp};
 use crate::locale::{TemplateKey, TextKey};
-use crate::platform::{SaveWords, SystemEvent, pick_save_path};
+use crate::platform::{SaveKind, SaveWords, SystemEvent, pick_save_path};
 use crate::ui::ExportReview;
 use crate::ui::copy::{Phrase, routine_name};
 use crate::ui::settings_copy as copy;
@@ -129,6 +129,8 @@ impl AppState {
             title: catalog.text(SAVE_TITLE).to_owned(),
             file_type: catalog.text(FILE_TYPE).to_owned(),
             file_name: format!("{}.ini", catalog.fill(FILE_NAME, [date])),
+            kind: SaveKind::Setup,
+            folder: None,
         };
         let open = Rc::clone(&self.runs.dialog_open);
         let slot = Rc::clone(&self.runs.picked_path);

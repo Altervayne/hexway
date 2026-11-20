@@ -31,7 +31,6 @@ pub struct DocumentView {
 impl DocumentView {
     /// One document unit to one DIP, from the frame's own origin: the view an
     /// export at 96 DPI draws under.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no export of a document is made yet"))]
     pub const IDENTITY: DocumentView = DocumentView { origin: ZERO, scale: 1.0 };
 }
 

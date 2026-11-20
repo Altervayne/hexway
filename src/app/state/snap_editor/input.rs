@@ -68,9 +68,18 @@ fn zoom_command(event: &KeyEvent) -> Option<ZoomKey> {
 impl AppState {
     /// A pointer event on the editor `window`.
     pub(in crate::app::state) fn on_snap_editor_mouse(&mut self, window: WindowHandle, event: MouseEvent) {
+        let busy = self.snap_editors.holds_output(window);
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
         };
+        // An output under way takes no press, and a release drops what the
+        // pointer held: no mark lands on a document already flattened.
+        if busy && matches!(event, MouseEvent::Pressed { .. } | MouseEvent::Released { .. }) {
+            if editor.view.let_go() {
+                editor.handle.invalidate_all();
+            }
+            return;
+        }
         if !editor.caption_ready {
             editor.follow_caption();
         }
@@ -145,6 +154,7 @@ impl AppState {
         if let EditorOutcome::Caption(part) = outcome {
             window.post_system_command(command_of(part, window.is_maximized()));
         }
+        self.ask_editor_output(window, outcome);
     }
 
     /// A key on the editor `window`: Esc closes a menu that is open, drops a
@@ -152,6 +162,10 @@ impl AppState {
     /// window; Ctrl with 0, 1, plus or minus sets the zoom; the rest are the
     /// editor's own keys (`keys`).
     pub(in crate::app::state) fn on_snap_editor_key(&mut self, window: WindowHandle, event: KeyEvent) {
+        // An output under way takes no key.
+        if !matches!(event, KeyEvent::Released { .. }) && self.snap_editors.holds_output(window) {
+            return;
+        }
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
         };
@@ -175,6 +189,7 @@ impl AppState {
             return;
         }
         let measure = self.render_device.text_core().measure_context();
+        let mut outcome = EditorOutcome::Nothing;
         let changed = match event {
             // A held Esc is one Esc.
             KeyEvent::Pressed { key: Key::Escape, repeat: true, .. } => false,
@@ -185,7 +200,16 @@ impl AppState {
             }
             _ => match zoom_command(&event) {
                 Some(zoom) => editor.view.zoom_key(zoom),
-                None => editor_key(&event).is_some_and(|key| editor.view.press_key(&mut editor.document, &measure, key)),
+                // The view's own key handling, its outcome kept for an output.
+                None => editor_key(&event).is_some_and(|key| {
+                    let effect = editor.view.key(key, &editor.document);
+                    if effect.amend {
+                        editor.document.undo();
+                    }
+                    let edited = effect.edit.inspect(|edit| editor.view.make_edit(&mut editor.document, edit)).is_some();
+                    outcome = effect.outcome;
+                    effect.redraw | edited | editor.view.act(&mut editor.document, &measure, outcome)
+                }),
             },
         };
         if changed {
@@ -193,6 +217,7 @@ impl AppState {
         }
         // Enter on a selected text mark opened it.
         self.follow_text_caret(window, false);
+        self.ask_editor_output(window, outcome);
     }
 }
 

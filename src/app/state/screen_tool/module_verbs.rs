@@ -131,7 +131,7 @@ impl AppState {
 
     /// The snap output worker ended with jobs owed: the capture and the text
     /// it was answering are let go, so nothing holds the program open for
-    /// answers that will never come.
+    /// answers that will never come, and no editor waits for them.
     fn forget_lost_snap_answers(&mut self) {
         if !self.screen_tool.snap_output.as_ref().is_some_and(SnapOutput::has_ended) {
             return;
@@ -141,6 +141,7 @@ impl AppState {
         self.screen_tool.snap_pending = None;
         self.screen_tool.snap_text.forget();
         self.drop_history_masters();
+        self.editor_captures_lost();
     }
 }
 

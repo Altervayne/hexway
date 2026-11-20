@@ -29,6 +29,12 @@ impl AppState {
         self.light_history_pip(created);
     }
 
+    /// Keep `png`, an edit of still entry `id`'s image, as the image the
+    /// entry keeps, through the writer's queue behind the entry's own add.
+    pub(in crate::app::state) fn keep_edited_image(&mut self, id: EntryId, png: Arc<[u8]>) {
+        self.module_history.send(WriterCommand::Image(id, png));
+    }
+
     /// The folder of `module`'s store; `None` when `%LOCALAPPDATA%` is unset.
     pub(in crate::app::state) fn history_folder(&self, module: HistoryModule) -> Option<PathBuf> {
         self.module_history.folders.as_ref().map(|folders| folders.of(module).to_owned())

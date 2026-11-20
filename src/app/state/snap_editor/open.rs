@@ -15,6 +15,8 @@
 use super::super::AppState;
 use super::super::settings_windows::centred_client;
 use super::EditorInstance;
+use super::output::Facts;
+use crate::config::module_history::EntryId;
 use crate::config::{hexsnap_state_path, load_editor_state};
 use crate::platform::{ImagePixels, Monitor, ScreenRectangle, WindowHandle};
 use crate::render::{DpiScale, LogicalSize};
@@ -22,12 +24,16 @@ use crate::screen_tools::{CloseReason, Document, VirtualPoint};
 use crate::ui::copy::SNAP_EDITOR_TITLE;
 use crate::ui::{EditorView, minimum_size, open_size};
 
-/// What an editor opens on: the capture's pixels, and whether it went to a
-/// file, which gives Done its two choices.
+/// What an editor opens on: the capture's pixels, whether it went to a
+/// file, which gives Done its two choices, and what its output follows: the
+/// still's serial, the name it is saved under and its history entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app::state) struct EditorCapture {
     pub(in crate::app::state) image: ImagePixels,
     pub(in crate::app::state) saving: bool,
+    pub(in crate::app::state) serial: u64,
+    pub(in crate::app::state) stem: String,
+    pub(in crate::app::state) history: Option<EntryId>,
 }
 
 /// One step of handing a capture, already cut, copied and on its way to
@@ -107,6 +113,7 @@ impl AppState {
         let view = EditorView::restored(&state, size, dpi, capture.saving);
         let title = self.catalog().text(SNAP_EDITOR_TITLE);
         let serial = self.snap_editors.take_serial();
+        let facts = Facts { capture: capture.serial, saving: capture.saving, stem: capture.stem, history: capture.history };
         let still = (document, capture.image);
         if let Err(error) = self.render_device.upload_big_image(EditorInstance::key_of(serial), &still.1) {
             eprintln!("hexway: the Hexsnap editor could not hold its still: {error}");
@@ -116,6 +123,7 @@ impl AppState {
             Ok(editor) => {
                 let window = editor.handle;
                 self.snap_editors.open.push(editor);
+                self.follow_editor_output(serial, facts);
                 Some(window)
             }
             Err(error) => {
