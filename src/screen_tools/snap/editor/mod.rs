@@ -16,7 +16,8 @@ pub(super) mod simplify;
 pub(super) mod steps;
 
 // What a window draws a document from.
-pub(crate) use document::Document;
+pub(crate) use document::{Document, EditLabel};
+pub(crate) use hit::{Handle, Hit, dragged, handles, hit as hit_at};
 pub(crate) use limits::Refusal;
-pub(crate) use mark::{Mark, MarkId, MarkKind, StillPoint, StillRect, arrow_head};
+pub(crate) use mark::{Mark, MarkId, MarkKind, MarkTag, StillPoint, StillRect, arrow_head};
 pub(crate) use mosaic::blocks;

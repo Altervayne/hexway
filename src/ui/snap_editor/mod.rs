@@ -9,11 +9,14 @@
 //! and the paths kept in `paint_cache`, under the zoom and pan of `view`; the
 //! wheel, the pan, the zoom keys and the pointer's drags are in
 //! `canvas_input`). A drag of a drawing tool is a `gesture`, made into a mark
-//! with the width and ink of `tools`. The view holds what the chrome remembers between
-//! frames: the armed tool and its ink, thickness and toggles, what Done does,
-//! the zoom, the pointer's place, and the places the last frame drew, which
-//! the pointer is tested against. The tips of the rail's cells and of Done
-//! are in `tip`.
+//! with the width and ink of `tools`. With Select armed a press selects and
+//! drags (`select`, whose edits are `edit` and whose frames and grips are
+//! `select_chrome`), and the keys (`keys`) arm tools, walk the undo, edit the
+//! selection and walk a Tab ring over the rail and strip. The view holds what
+//! the chrome remembers between frames: the armed tool and its ink, thickness
+//! and toggles, what Done does, the zoom, the pointer's place, the selection,
+//! and the places the last frame drew, which the pointer is tested against.
+//! The tips of the rail's cells and of Done are in `tip`.
 
 // Submodules.
 mod canvas_input;
@@ -22,11 +25,15 @@ mod choice;
 mod done_button;
 mod draw;
 mod draw_canvas;
+mod edit;
 mod gesture;
+mod keys;
 mod layout;
 mod paint;
 mod paint_cache;
 mod rail;
+mod select;
+mod select_chrome;
 mod status_bar;
 mod strip;
 mod strip_cells;
@@ -42,14 +49,17 @@ use crate::config::{
     EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HexColour, HighlighterInk,
 };
 use crate::render::{LogicalPoint, LogicalRect};
+use crate::screen_tools::{EditLabel, Handle, MarkId};
 use gesture::Gesture;
 use paint_cache::PathCache;
+use select::{Drag, Look};
 use tools::MarkNote;
 use view::ZoomView;
 
 pub use canvas_input::ZoomKey;
 pub use draw::{EditorLook, draw_snap_editor};
 pub use draw_canvas::EditorScene;
+pub use keys::EditorKey;
 #[cfg(test)]
 pub use layout::EDITOR_MINIMUM;
 pub use layout::{EDITOR_CAPTION_HEIGHT, caption_cells, minimum_size, open_size};
@@ -57,7 +67,6 @@ pub use paint::BaseStill;
 pub use strip::HideStyle;
 pub use target::{CaptionPart, EditorOutcome, EditorTarget};
 pub use tip::EditorTipOwner;
-pub use tools::NewMark;
 
 /// The dots per inch at which a DIP is a device pixel.
 const BASE_DPI: f32 = 96.0;
@@ -96,9 +105,18 @@ pub struct EditorView {
     pressed: Option<EditorTarget>,
     menu_open: bool,
     zoom_menu_open: bool,
-    /// Whether Undo and Redo have a step to walk.
-    can_undo: bool,
-    can_redo: bool,
+    /// The steps Undo and Redo would walk, named; none when they have none.
+    undo: Option<EditLabel>,
+    redo: Option<EditLabel>,
+    /// The marks selected, the strip's view of them, the drag editing them,
+    /// the grip under the pointer, and the cell the Tab ring rests on.
+    selection: Vec<MarkId>,
+    look: Option<Look>,
+    drag: Option<Drag>,
+    grip: Option<(MarkId, Handle)>,
+    focus: Option<EditorTarget>,
+    /// The selection a held arrow is moving, and how far it has moved it.
+    nudged: Option<(Vec<MarkId>, (f32, f32))>,
     /// The window is the one in front, and is maximized.
     active: bool,
     maximized: bool,
@@ -133,8 +151,14 @@ impl EditorView {
             pressed: None,
             menu_open: false,
             zoom_menu_open: false,
-            can_undo: false,
-            can_redo: false,
+            undo: None,
+            redo: None,
+            selection: Vec::new(),
+            look: None,
+            drag: None,
+            grip: None,
+            focus: None,
+            nudged: None,
             active: false,
             maximized: false,
             hits: Vec::new(),

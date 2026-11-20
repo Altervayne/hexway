@@ -8,6 +8,24 @@ use crate::locale::{TemplateKey, TextKey};
 pub const EDITOR_CAPTION: TemplateKey<2> = TemplateKey::new("hexsnap.editor_caption", ["width", "height"]);
 pub const EDITOR_UNDO: TextKey = TextKey::new("hexsnap.editor_undo");
 pub const EDITOR_REDO: TextKey = TextKey::new("hexsnap.editor_redo");
+/// Undo and Redo once there is a step to walk: the step is named after the colon.
+pub const EDITOR_UNDO_STEP: TemplateKey<1> = TemplateKey::new("hexsnap.editor_undo_step", ["step"]);
+pub const EDITOR_REDO_STEP: TemplateKey<1> = TemplateKey::new("hexsnap.editor_redo_step", ["step"]);
+/// What a step is called: a mark added by each tool, and each edit of a mark.
+pub const EDITOR_EDIT_PEN: TextKey = TextKey::new("hexsnap.editor_edit_pen");
+pub const EDITOR_EDIT_HIGHLIGHTER: TextKey = TextKey::new("hexsnap.editor_edit_highlighter");
+pub const EDITOR_EDIT_ARROW: TextKey = TextKey::new("hexsnap.editor_edit_arrow");
+pub const EDITOR_EDIT_RECTANGLE: TextKey = TextKey::new("hexsnap.editor_edit_rectangle");
+pub const EDITOR_EDIT_ELLIPSE: TextKey = TextKey::new("hexsnap.editor_edit_ellipse");
+pub const EDITOR_EDIT_TEXT: TextKey = TextKey::new("hexsnap.editor_edit_text");
+pub const EDITOR_EDIT_STEP: TextKey = TextKey::new("hexsnap.editor_edit_step");
+pub const EDITOR_EDIT_HIDE: TextKey = TextKey::new("hexsnap.editor_edit_hide");
+pub const EDITOR_EDIT_MOVE: TextKey = TextKey::new("hexsnap.editor_edit_move");
+pub const EDITOR_EDIT_RESIZE: TextKey = TextKey::new("hexsnap.editor_edit_resize");
+pub const EDITOR_EDIT_STYLE: TextKey = TextKey::new("hexsnap.editor_edit_style");
+pub const EDITOR_EDIT_TEXT_EDIT: TextKey = TextKey::new("hexsnap.editor_edit_text_edit");
+pub const EDITOR_EDIT_DELETE: TextKey = TextKey::new("hexsnap.editor_edit_delete");
+pub const EDITOR_EDIT_CROP: TextKey = TextKey::new("hexsnap.editor_edit_crop");
 pub const EDITOR_LINE: TextKey = TextKey::new("hexsnap.editor_line");
 pub const EDITOR_PLATE: TextKey = TextKey::new("hexsnap.editor_plate");
 pub const EDITOR_SOLID: TextKey = TextKey::new("hexsnap.editor_solid");

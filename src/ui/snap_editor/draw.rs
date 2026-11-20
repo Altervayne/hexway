@@ -1,6 +1,7 @@
 //! One frame of the Hexsnap editor: the canvas, the title bar, the strip with
 //! its rule, the rail with its rule, the status bar, and Done's menu and the
-//! zoom menu over them when open. The window is cleared to the base surface
+//! zoom menu over them when open, then the ring of the cell the keyboard rests
+//! on. The window is cleared to the base surface
 //! first, which is also the canvas's ground; each part records where it
 //! answers as it draws.
 
@@ -53,7 +54,8 @@ pub fn draw_snap_editor(
     context.fill_rect(LogicalRect { left, right: left + scale.device_pixel(), ..frame.rail_rule }, rule)?;
     let zoom = view.draw_status(context, parts, frame.status)?;
     view.draw_done_menu(context, parts, &boxes)?;
-    view.draw_zoom_menu(context, parts, (frame.status, &zoom))
+    view.draw_zoom_menu(context, parts, (frame.status, &zoom))?;
+    view.draw_focus(context, (look.palette, look.style))
 }
 
 // #########

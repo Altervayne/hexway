@@ -69,7 +69,7 @@ impl EditorView {
         let bar = |context: &mut RenderContext<'_>, width: f32, height: f32| {
             context.fill_rect(LogicalRect { left: x - width / 2.0, top: y - height / 2.0, right: x + width / 2.0, bottom: y + height / 2.0 }, colour)
         };
-        let family = if self.tool == EditorTool::Select { EditorTool::Pen } else { self.tool };
+        let family = if self.strip_tool() == EditorTool::Select { EditorTool::Pen } else { self.strip_tool() };
         match family {
             EditorTool::Highlighter => bar(context, 22.0, [5.0, 9.0, 14.0][index]),
             EditorTool::Text => {

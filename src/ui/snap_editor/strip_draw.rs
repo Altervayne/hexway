@@ -2,7 +2,8 @@
 //! placed by `strip`, and the actions on the right (`done_button`). An ink is
 //! a flat-top hexagon with a 1 device pixel outline so Black and White read
 //! on the surface, the chosen one ringed; the sizes, toggles and segments are
-//! `strip_cells`'. With Select the parts are dimmed and take no pointer.
+//! `strip_cells`'. With Select and no mark to edit the parts are dimmed and
+//! take no pointer; with a mark selected they show its own ink and thickness.
 
 // -- Crate Imports --
 use super::done_button::ActionBoxes;
@@ -39,8 +40,8 @@ impl EditorView {
         strip: LogicalRect,
     ) -> Result<ActionBoxes, RenderError> {
         let words = strip_words(context, catalog);
-        let placed = place_strip(strip, &strip_parts(self.tool, self.hide), &words);
-        let dimmed = is_dimmed(self.tool);
+        let placed = place_strip(strip, &strip_parts(self.strip_tool(), self.hide), &words);
+        let dimmed = is_dimmed(self.strip_tool());
         let look = StripLook { palette, style, catalog, alpha: if dimmed { DIMMED } else { 1.0 } };
         if let Some(track) = style_track(&placed) {
             let plate = control_plate(style, track, 6.0);

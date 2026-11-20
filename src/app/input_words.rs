@@ -41,7 +41,7 @@ pub(in crate::app) fn start_key(key: Key, modifiers: KeyModifiers) -> Option<Sta
         Key::Letter('Z') if modifiers.shift => StartKey::Redo,
         Key::Letter('Z') => StartKey::Undo,
         Key::Letter('Y') => StartKey::Redo,
-        Key::Letter(_) | Key::Digit(_) | Key::ControlDigit(_) | Key::Control | Key::Shift | Key::GoBack | Key::GoForward => return None,
+        Key::Letter(_) | Key::Digit(_) | Key::ControlDigit(_) | Key::Control | Key::Shift | Key::Typing | Key::GoBack | Key::GoForward => return None,
     };
     Some(key)
 }

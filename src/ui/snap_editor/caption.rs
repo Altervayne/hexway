@@ -1,19 +1,25 @@
 //! The title bar: the family icon, the product's name and the still's size,
 //! then Undo and Redo as text actions beside the three caption buttons. An
-//! action with no step to walk is dimmed and takes no pointer. Close turns the
-//! critical colour under the pointer, as every Windows close does, and an
-//! inactive window dims its words and glyphs.
+//! action with no step to walk is dimmed and takes no pointer; one with a step
+//! names it ("Undo: arrow"). Close turns the critical colour under the
+//! pointer, as every Windows close does, and an inactive window dims its words
+//! and glyphs.
 
 // -- Crate Imports --
 use super::EditorView;
 use super::layout::caption_cells;
 use super::target::{CaptionPart, EditorTarget};
 use crate::config::BarStyle;
-use crate::locale::{Catalog, TextKey};
+use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
+use crate::screen_tools::{EditLabel, MarkTag};
 use crate::ui::controls::{CaptionButtonState, CaptionGlyph, draw_caption_button};
-use crate::ui::copy::{EDITOR_CAPTION, EDITOR_REDO, EDITOR_UNDO};
+use crate::ui::copy::{
+    EDITOR_CAPTION, EDITOR_EDIT_ARROW, EDITOR_EDIT_CROP, EDITOR_EDIT_DELETE, EDITOR_EDIT_ELLIPSE, EDITOR_EDIT_HIDE,
+    EDITOR_EDIT_HIGHLIGHTER, EDITOR_EDIT_MOVE, EDITOR_EDIT_PEN, EDITOR_EDIT_RECTANGLE, EDITOR_EDIT_RESIZE, EDITOR_EDIT_STEP,
+    EDITOR_EDIT_STYLE, EDITOR_EDIT_TEXT, EDITOR_EDIT_TEXT_EDIT, EDITOR_REDO, EDITOR_REDO_STEP, EDITOR_UNDO, EDITOR_UNDO_STEP,
+};
 use crate::ui::glyphs::glyph_set::CAPTURE;
 
 /// The icon's place and side, and the room before the words.
@@ -27,13 +33,37 @@ const ACTION_PADDING: f32 = 6.0;
 const ACTION_GAP: f32 = 10.0;
 const BUTTONS_GAP: f32 = 18.0;
 
-impl EditorView {
-    /// Whether Undo and Redo have a step to walk.
-    #[expect(dead_code, reason = "no document walks its steps in an editor window yet")]
-    pub fn set_steps(&mut self, undo: bool, redo: bool) {
-        (self.can_undo, self.can_redo) = (undo, redo);
+/// What a step is called: the mark a tool added, or the edit made.
+fn step_word(label: EditLabel) -> TextKey {
+    match label {
+        EditLabel::Added(tag) => match tag {
+            MarkTag::Pen => EDITOR_EDIT_PEN,
+            MarkTag::Highlighter => EDITOR_EDIT_HIGHLIGHTER,
+            MarkTag::Arrow => EDITOR_EDIT_ARROW,
+            MarkTag::Rectangle => EDITOR_EDIT_RECTANGLE,
+            MarkTag::Ellipse => EDITOR_EDIT_ELLIPSE,
+            MarkTag::Text => EDITOR_EDIT_TEXT,
+            MarkTag::Step => EDITOR_EDIT_STEP,
+            MarkTag::Solid | MarkTag::Mosaic => EDITOR_EDIT_HIDE,
+        },
+        EditLabel::Moved => EDITOR_EDIT_MOVE,
+        EditLabel::Resized => EDITOR_EDIT_RESIZE,
+        EditLabel::Restyled => EDITOR_EDIT_STYLE,
+        EditLabel::TextEdited => EDITOR_EDIT_TEXT_EDIT,
+        EditLabel::Deleted => EDITOR_EDIT_DELETE,
+        EditLabel::Cropped => EDITOR_EDIT_CROP,
     }
+}
 
+/// What an action says: its plain word with no step, else the step named.
+fn action_word(catalog: &Catalog, (plain, named): (TextKey, TemplateKey<1>), step: Option<EditLabel>) -> String {
+    match step {
+        Some(label) => catalog.fill(named, [catalog.text(step_word(label))]),
+        None => catalog.text(plain).to_owned(),
+    }
+}
+
+impl EditorView {
     /// Draw the title bar in `title`, recording what answers.
     pub(super) fn draw_caption(
         &mut self,
@@ -51,11 +81,12 @@ impl EditorView {
         context.draw_text(&name, TextStyle::Caption, name_box, ink, TextAlignment::Leading)?;
         let cells = caption_cells(title.right);
         let mut right = cells[0].left - BUTTONS_GAP;
-        for (target, key, enabled) in [
-            (EditorTarget::Redo, EDITOR_REDO, self.can_redo),
-            (EditorTarget::Undo, EDITOR_UNDO, self.can_undo),
+        for (target, step, words) in [
+            (EditorTarget::Redo, self.redo, (EDITOR_REDO, EDITOR_REDO_STEP)),
+            (EditorTarget::Undo, self.undo, (EDITOR_UNDO, EDITOR_UNDO_STEP)),
         ] {
-            let action = self.draw_action(context, (palette, style, catalog), (target, key, enabled), (right, middle))?;
+            let word = action_word(catalog, words, step);
+            let action = self.draw_action(context, (palette, style), (target, &word, step.is_some()), (right, middle))?;
             right = action.left - ACTION_GAP;
         }
         for (cell, part) in cells.into_iter().zip([CaptionPart::Minimize, CaptionPart::Maximize, CaptionPart::Close]) {
@@ -77,11 +108,10 @@ impl EditorView {
     fn draw_action(
         &mut self,
         context: &mut RenderContext<'_>,
-        (palette, style, catalog): (&Palette, BarStyle, &Catalog),
-        (target, key, enabled): (EditorTarget, TextKey, bool),
+        (palette, style): (&Palette, BarStyle),
+        (target, word, enabled): (EditorTarget, &str, bool),
         (right, middle): (f32, f32),
     ) -> Result<LogicalRect, RenderError> {
-        let word = catalog.text(key);
         let width = context.measure_text(word, TextStyle::Caption).width.ceil() + ACTION_PADDING * 2.0;
         let action = LogicalRect { left: right - width, top: middle - ACTION_HEIGHT / 2.0, right, bottom: middle + ACTION_HEIGHT / 2.0 };
         let (hovered, pressed) = self.is_hot(target);
@@ -104,5 +134,62 @@ impl EditorView {
             self.hits.push((action, target));
         }
         Ok(action)
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{action_word, step_word};
+    use crate::locale::Catalog;
+    use crate::screen_tools::{EditLabel, MarkTag};
+    use crate::ui::copy::{EDITOR_REDO, EDITOR_REDO_STEP, EDITOR_UNDO, EDITOR_UNDO_STEP};
+
+    const LABELS: [EditLabel; 14] = [
+        EditLabel::Added(MarkTag::Pen),
+        EditLabel::Added(MarkTag::Highlighter),
+        EditLabel::Added(MarkTag::Arrow),
+        EditLabel::Added(MarkTag::Rectangle),
+        EditLabel::Added(MarkTag::Ellipse),
+        EditLabel::Added(MarkTag::Text),
+        EditLabel::Added(MarkTag::Step),
+        EditLabel::Added(MarkTag::Solid),
+        EditLabel::Moved,
+        EditLabel::Resized,
+        EditLabel::Restyled,
+        EditLabel::TextEdited,
+        EditLabel::Deleted,
+        EditLabel::Cropped,
+    ];
+
+    #[test]
+    fn undo_names_the_step_and_a_hidden_region_of_either_kind_is_a_hide() {
+        let english = Catalog::english();
+        let undo = |label| action_word(english, (EDITOR_UNDO, EDITOR_UNDO_STEP), label);
+        assert_eq!(undo(None), "Undo");
+        assert_eq!(undo(Some(EditLabel::Added(MarkTag::Arrow))), "Undo: arrow");
+        assert_eq!(undo(Some(EditLabel::Added(MarkTag::Solid))), "Undo: hide");
+        assert_eq!(undo(Some(EditLabel::Added(MarkTag::Mosaic))), "Undo: hide");
+        assert_eq!(undo(Some(EditLabel::Moved)), "Undo: move");
+        assert_eq!(undo(Some(EditLabel::Resized)), "Undo: resize");
+        assert_eq!(undo(Some(EditLabel::Restyled)), "Undo: style");
+        assert_eq!(undo(Some(EditLabel::Deleted)), "Undo: delete");
+        assert_eq!(action_word(english, (EDITOR_REDO, EDITOR_REDO_STEP), Some(EditLabel::Moved)), "Redo: move");
+        assert_eq!(action_word(english, (EDITOR_REDO, EDITOR_REDO_STEP), None), "Redo");
+    }
+
+    #[test]
+    fn every_step_has_a_name_in_both_languages() {
+        let french = Catalog::bundled("fr").expect("bundled");
+        for label in LABELS {
+            for catalog in [Catalog::english(), french] {
+                let word = catalog.text(step_word(label));
+                assert!(!word.is_empty() && !word.contains("editor_edit"), "{label:?}: {word:?}");
+            }
+        }
+        assert_eq!(action_word(french, (EDITOR_UNDO, EDITOR_UNDO_STEP), Some(EditLabel::Added(MarkTag::Arrow))), "Annuler\u{a0}: fl\u{e8}che");
     }
 }

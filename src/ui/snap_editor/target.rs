@@ -5,6 +5,7 @@
 use super::strip::HideStyle;
 use super::view::ZoomStop;
 use crate::config::{EditorDone, EditorTool};
+use crate::screen_tools::Pixel;
 
 /// A caption button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,11 +50,17 @@ pub enum EditorTarget {
     ZoomNote,
 }
 
-/// What a click asks of the window once the view has taken what concerns it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a click or a key asks of the window once the view has taken what
+/// concerns it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EditorOutcome {
     /// Nothing, or only a change of the view: it draws again.
+    #[default]
     Nothing,
+    /// An ink or a thickness (0 thin to 2 thick) chosen while marks are
+    /// selected, which restyles them.
+    Ink(Pixel),
+    Thickness(usize),
     Caption(CaptionPart),
     Undo,
     Redo,

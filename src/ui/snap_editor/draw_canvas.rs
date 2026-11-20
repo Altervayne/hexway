@@ -1,12 +1,14 @@
 //! The canvas: the flat base surface the window is cleared to, with faint
 //! dots on an 8 DIP pitch in Console, the still on a raised plate with an
 //! outline one device pixel outside it and a shadow, the document painted over
-//! it and clipped to it, and scroll thumbs along the edges the still overflows.
-//! The outline and the shadow belong to the view, never to the image.
+//! it and clipped to it, the selection's frames and grips over it, and scroll
+//! thumbs along the edges the still overflows. The outline, the shadow and the
+//! selection's chrome belong to the view, never to the image.
 
 // -- Crate Imports --
 use super::EditorView;
 use super::paint::{BaseStill, Live, paint_scene};
+use super::select_chrome::draw_chrome;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape};
@@ -44,7 +46,8 @@ impl EditorView {
         let scale = context.dpi_scale();
         let (placement, still) = (self.zoom.placement(), scale.snap_rect(self.zoom.still_rect()));
         let thumbs = self.zoom.thumbs();
-        let preview = self.preview();
+        let previews = self.live_marks(scene.document);
+        let chrome = self.chrome(scene.document, &previews);
         let paths = &mut self.paths;
         context.with_clip(canvas, |context| {
             if style == BarStyle::Console {
@@ -64,9 +67,10 @@ impl EditorView {
             let shadow = Shadow { offset: LogicalPoint { x: 0.0, y: 4.0 }, blur: 16.0, color: palette.shadow_key };
             context.draw_shadow_in_clips(&[plate], shadow)?;
             context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
-            let live = Live { paths, preview: preview.as_ref() };
+            let live = Live { paths, previews: &previews };
             context.with_clip(still, |context| paint_scene(context, scene.document, scene.base, placement, live))?;
             context.outline_shape(&Shape::Rect(inflated(still, scale.device_pixel())), palette.stroke_strong)?;
+            draw_chrome(context, palette, placement, &chrome)?;
             for thumb in [thumbs.vertical, thumbs.horizontal].into_iter().flatten() {
                 context.fill_shape(&Shape::RoundedRect { bounds: thumb, radius: THUMB_RADIUS }, Fill::Solid(palette.stroke_strong))?;
             }

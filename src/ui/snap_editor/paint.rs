@@ -12,7 +12,7 @@ use crate::render::{
     Color, DocumentView, Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, PathCap, PathFinish, PathJoin,
     RenderContext, Sampling,
 };
-use crate::screen_tools::{Document, Mark, MarkKind, StillPoint, StillRect, blocks};
+use crate::screen_tools::{Document, Mark, MarkId, MarkKind, StillPoint, StillRect, blocks};
 
 /// The opacity of a highlighter's stroke.
 const HIGHLIGHT_ALPHA: f32 = 0.40;
@@ -39,10 +39,12 @@ fn layer(mark: &Mark) -> u8 {
 }
 
 /// What a canvas paints beside the document: the cache of the marks' paths,
-/// and the mark a drag is making, which is not in the document yet.
+/// and the marks a drag is changing or making, which the document does not
+/// hold yet. One with a document mark's id is painted in its place; one with
+/// the id 0 is new and lies over the others.
 pub struct Live<'a> {
     pub paths: &'a mut PathCache,
-    pub preview: Option<&'a Mark>,
+    pub previews: &'a [Mark],
 }
 
 /// Paint `document` over `base` under `view`: the still's point `0,0` at
@@ -55,11 +57,11 @@ pub fn paint_document(
     base: BaseStill<'_>,
     view: DocumentView,
 ) -> Result<(), RenderError> {
-    paint_scene(context, document, base, view, Live { paths: &mut PathCache::default(), preview: None })
+    paint_scene(context, document, base, view, Live { paths: &mut PathCache::default(), previews: &[] })
 }
 
-/// `paint_document` with the paths kept in `live` and its preview mark over
-/// the others, as the canvas paints between frames.
+/// `paint_document` with the paths kept in `live` and its previews in place,
+/// as the canvas paints between frames.
 pub fn paint_scene(
     context: &mut RenderContext<'_>,
     document: &Document,
@@ -70,17 +72,21 @@ pub fn paint_scene(
     let device_pixel = context.dpi_scale().device_pixel();
     let (zoom, thin) = (view.scale / device_pixel, device_pixel / view.scale);
     let whole = LogicalRect { left: 0.0, top: 0.0, right: base.size.0 as f32, bottom: base.size.1 as f32 };
-    let Live { paths, preview } = live;
+    let Live { paths, previews } = live;
     paths.begin();
     let painted = context.with_document(view, |scope| {
         scope.draw_image_scaled(base.key, whole, whole, Sampling::at_zoom(zoom))?;
+        let fresh = |mark: &Mark| MarkPaths::of(mark, mark.width.max(thin));
         for wanted in 0..3 {
             for mark in document.marks().iter().filter(|mark| layer(mark) == wanted) {
-                paint_mark(scope, mark, paths.paths(mark, thin), (base, thin))?;
+                match previews.iter().find(|preview| preview.id == mark.id) {
+                    Some(changed) => paint_mark(scope, changed, &fresh(changed), (base, thin))?,
+                    None => paint_mark(scope, mark, paths.paths(mark, thin), (base, thin))?,
+                }
             }
-            // The mark in the making lies over the others, under the solid blocks.
-            if let Some(making) = preview.filter(|_| wanted == 1) {
-                paint_mark(scope, making, &MarkPaths::of(making, making.width.max(thin)), (base, thin))?;
+            // A mark in the making lies over the others, under the solid blocks.
+            for making in previews.iter().filter(|preview| preview.id == MarkId(0) && wanted == 1) {
+                paint_mark(scope, making, &fresh(making), (base, thin))?;
             }
         }
         Ok(())
@@ -189,9 +195,10 @@ fn paint_mosaic(scope: &mut RenderContext<'_>, base: BaseStill<'_>, (bounds, blo
 
 #[cfg(test)]
 mod tests {
-    use super::{BaseStill, paint_document};
+    use super::{BaseStill, Live, paint_document, paint_scene};
     use crate::render::{Color, DocumentView, LogicalPoint, LogicalRect, RenderDevice};
-    use crate::screen_tools::{Document, MarkKind, Pixel, StillPoint, StillRect};
+    use crate::screen_tools::{Document, Mark, MarkId, MarkKind, Pixel, StillPoint, StillRect};
+    use crate::ui::snap_editor::paint_cache::PathCache;
 
     const KEY: u64 = 7;
     const SIDE: u32 = 32;
@@ -232,6 +239,25 @@ mod tests {
 
     fn document() -> Document {
         Document::new(SIDE, SIDE).expect("a document")
+    }
+
+    #[test]
+    fn a_preview_with_a_mark_s_id_is_painted_in_its_place_and_one_with_the_id_0_lies_over_the_others() {
+        let device = RenderDevice::new().expect("a render device");
+        let bgra = still(&device);
+        let mut document = document();
+        let id = document.add(MarkKind::Solid { bounds: rect(2.0, 2.0, 10.0, 10.0) }, ink(10, 20, 30), 1.0).expect("solid");
+        let moved = document.mark(id).expect("kept").moved(16.0, 16.0);
+        let fresh = Mark::new(MarkId(0), MarkKind::Rectangle { bounds: rect(4.0, 20.0, 28.0, 30.0) }, ink(255, 0, 0), 2.0);
+        let previews = [moved, fresh];
+        let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra: &bgra };
+        let live = Live { paths: &mut PathCache::default(), previews: &previews };
+        let drawn = device.draw_pixels(SIDE, 96, |context| paint_scene(context, &document, base, DocumentView::IDENTITY, live));
+        let drawn = drawn.expect("painted").bytes().to_vec();
+        assert_eq!(at(&drawn, SIDE, (5, 5)), [255, 255, 255], "where the block was: the base shows");
+        assert_eq!(at(&drawn, SIDE, (22, 12)), [0, 0, 0], "above the moved block: the base");
+        assert_eq!(at(&drawn, SIDE, (22, 21)), [30, 20, 10], "the moved block");
+        assert_eq!(at(&drawn, SIDE, (4, 25)), [0, 0, 255], "the new rectangle's edge");
     }
 
     #[test]

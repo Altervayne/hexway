@@ -5,11 +5,12 @@
 //! itself, and a caption button asks the window for its command. Over the
 //! canvas the wheel zooms with Ctrl and scrolls without, and a drag with the
 //! middle button or with Space held pans; Ctrl with 0, 1, plus or minus sets
-//! the zoom. A drag of a drawing tool makes a mark, added to the document
-//! when the button comes up. Esc closes a menu that is open, or drops a mark
-//! in the making, else closes the window, each through the one close
-//! request. The tail of the input that confirmed the capture is held back
-//! first (`arrival`).
+//! the zoom. A drag of a drawing tool makes a mark, and a drag with Select
+//! armed an edit of the selection, each made in the document when the button
+//! comes up. Esc closes a menu that is open, or drops a mark or a drag in the
+//! making, or clears the selection, else closes the window, each through the
+//! one close request. The other keys are the editor's own (`keys`). The tail
+//! of the input that confirmed the capture is held back first (`arrival`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -18,13 +19,14 @@ use std::time::Instant;
 use super::super::AppState;
 use super::EditorInstance;
 use super::caption::command_of;
+use super::keys::editor_key;
 use crate::platform::{
     Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, SystemCommand, WindowHandle, double_click_rect, double_click_time,
     shift_held, space_held,
 };
 use crate::render::{DpiScale, LogicalPoint};
 use crate::screen_tools::{DoubleClick, VirtualPoint};
-use crate::ui::{EditorOutcome, EditorTarget, NewMark, ZoomKey};
+use crate::ui::{EditorOutcome, EditorTarget, ZoomKey};
 
 /// One wheel notch, in the wheel's own units.
 const WHEEL_NOTCH: f32 = 120.0;
@@ -41,14 +43,6 @@ impl EditorInstance {
     fn target_at(&self, position: PhysicalPoint) -> Option<EditorTarget> {
         self.view.target_at(self.point_at(position))
     }
-
-    /// Add the mark a drag made, over the others. One the document refuses
-    /// (a cap) leaves it as it was, and the status bar says why.
-    fn add_mark(&mut self, mark: NewMark) {
-        if let Err(refusal) = self.document.add(mark.kind, mark.ink, mark.width) {
-            self.view.refused(refusal);
-        }
-    }
 }
 
 /// The zoom a command key stands for, held with Ctrl.
@@ -58,6 +52,14 @@ fn zoom_key(key: Key) -> Option<ZoomKey> {
         Key::ControlDigit(1) => Some(ZoomKey::Actual),
         Key::Plus => Some(ZoomKey::In),
         Key::Minus => Some(ZoomKey::Out),
+        _ => None,
+    }
+}
+
+/// The zoom `event` asks for: a command key held with Ctrl and without Alt.
+fn zoom_command(event: &KeyEvent) -> Option<ZoomKey> {
+    match *event {
+        KeyEvent::Pressed { key, modifiers, .. } if modifiers.control && !modifiers.alt => zoom_key(key),
         _ => None,
     }
 }
@@ -75,13 +77,14 @@ impl AppState {
         let changed = match event {
             MouseEvent::Moved { position } => {
                 let over = editor.target_at(position);
-                let at = editor.point_at(position);
-                let (panned, drawn) = (editor.view.pan_to(at), editor.view.drag_mark(at, shift_held()));
-                editor.view.hover(over) | panned | drawn
+                let (at, shift) = (editor.point_at(position), shift_held());
+                let (panned, drawn) = (editor.view.pan_to(at), editor.view.drag_mark(at, shift) | editor.view.drag_select(at, shift));
+                let grip = editor.view.hover_grip(&editor.document, at);
+                editor.view.hover(over) | panned | drawn | grip
             }
             MouseEvent::Exited => editor.view.hover(None),
             MouseEvent::CaptureLost => editor.view.let_go(),
-            MouseEvent::Pressed { button: MouseButton::Left, position, .. } => {
+            MouseEvent::Pressed { button: MouseButton::Left, position, modifiers, .. } => {
                 let origin = window.client_origin();
                 let at = VirtualPoint { x: origin.x + position.x, y: origin.y + position.y };
                 let rule = DoubleClick { within: double_click_time(), apart: double_click_rect() };
@@ -89,7 +92,8 @@ impl AppState {
                 let over = editor.target_at(position).filter(|_| reaches);
                 let on_canvas = editor.point_at(position);
                 let panning = reaches && space_held() && editor.view.begin_pan(on_canvas);
-                let drawing = reaches && !panning && over.is_none() && editor.view.begin_mark(on_canvas);
+                let on_still = reaches && !panning && over.is_none();
+                let drawing = on_still && (editor.view.begin_mark(on_canvas) || editor.view.begin_select(&editor.document, on_canvas, modifiers.shift));
                 !panning && (editor.view.press(over) | drawing)
             }
             MouseEvent::Pressed { button: MouseButton::Middle, position, .. } => {
@@ -103,12 +107,16 @@ impl AppState {
                 }
                 let reaches = editor.arrival.lets_release();
                 let over = editor.target_at(position).filter(|_| reaches);
-                let held = editor.view.holds_press() | editor.view.holds_mark();
-                if let Some(mark) = editor.view.end_mark(editor.point_at(position), modifiers.shift) {
-                    editor.add_mark(mark);
+                let held = editor.view.holds_press() | editor.view.holds_mark() | editor.view.holds_drag();
+                let at = editor.point_at(position);
+                if let Some(mark) = editor.view.end_mark(at, modifiers.shift) {
+                    editor.view.add_mark(&mut editor.document, mark);
+                }
+                if let Some(edit) = editor.view.end_select(&editor.document, at, modifiers.shift) {
+                    editor.view.make_edit(&mut editor.document, &edit);
                 }
                 outcome = editor.view.release(over);
-                held | panned
+                held | panned | editor.view.act(&mut editor.document, outcome)
             }
             MouseEvent::Wheel { delta, position, modifiers } => {
                 let notches = delta as f32 / WHEEL_NOTCH;
@@ -125,8 +133,10 @@ impl AppState {
         }
     }
 
-    /// A key on the editor `window`: Esc closes a menu that is open, else the
-    /// window; Ctrl with 0, 1, plus or minus sets the zoom.
+    /// A key on the editor `window`: Esc closes a menu that is open, drops a
+    /// mark or a drag in the making, clears the selection, else closes the
+    /// window; Ctrl with 0, 1, plus or minus sets the zoom; the rest are the
+    /// editor's own keys (`keys`).
     pub(in crate::app::state) fn on_snap_editor_key(&mut self, window: WindowHandle, event: KeyEvent) {
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
@@ -139,20 +149,25 @@ impl AppState {
             }
             return;
         }
+        // Any key coming up ends a held arrow's single step.
+        if matches!(event, KeyEvent::Released { .. }) {
+            editor.view.end_nudge();
+        }
         if !editor.arrival.lets_key(&event) {
             return;
         }
-        let KeyEvent::Pressed { key, modifiers, .. } = event else {
-            return;
-        };
-        let changed = match key {
-            Key::Escape if editor.view.escape() => true,
-            Key::Escape => {
+        let changed = match event {
+            // A held Esc is one Esc.
+            KeyEvent::Pressed { key: Key::Escape, repeat: true, .. } => false,
+            KeyEvent::Pressed { key: Key::Escape, .. } if editor.view.escape() => true,
+            KeyEvent::Pressed { key: Key::Escape, .. } => {
                 window.post_system_command(SystemCommand::Close);
                 false
             }
-            _ if modifiers.control && !modifiers.alt => zoom_key(key).is_some_and(|zoom| editor.view.zoom_key(zoom)),
-            _ => false,
+            _ => match zoom_command(&event) {
+                Some(zoom) => editor.view.zoom_key(zoom),
+                None => editor_key(&event).is_some_and(|key| editor.view.press_key(&mut editor.document, key)),
+            },
         };
         if changed {
             window.invalidate_all();

@@ -5735,6 +5735,26 @@ editor_caption = Hexsnap - {width} x {height}
 # Its Undo and Redo, dimmed while there is no step to walk.
 editor_undo = Undo
 editor_redo = Redo
+# Undo and Redo while there is a step to walk. {step}: what the step is, as
+# named just below.
+editor_undo_step = Undo: {step}
+# {step}: the same, for the step a redo would bring back.
+editor_redo_step = Redo: {step}
+# What a step is called: a mark added with each tool, then each edit of a mark.
+editor_edit_pen = pen
+editor_edit_highlighter = highlighter
+editor_edit_arrow = arrow
+editor_edit_rectangle = rectangle
+editor_edit_ellipse = ellipse
+editor_edit_text = text
+editor_edit_step = step
+editor_edit_hide = hide
+editor_edit_move = move
+editor_edit_resize = resize
+editor_edit_style = style
+editor_edit_text_edit = text edit
+editor_edit_delete = delete
+editor_edit_crop = crop
 # The property strip: the Arrow's and the Text's toggles, Hide's two styles,
 # the note under Mosaic and the crop's two buttons.
 editor_line = Line

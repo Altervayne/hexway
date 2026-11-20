@@ -1,7 +1,9 @@
 //! The tail of the input that confirmed a capture, as its new editor meets
 //! it. Keys held down at the hand-off (Enter, the hotkey's keys, Print
 //! Screen) come up, or repeat, in the editor: until a fresh key goes down,
-//! no key reaches it. A click by habit doubled lands on the editor as its
+//! no key reaches it. A typed letter is no command key: the platform sends a
+//! `Key::Typing` press ahead of one that is fresh, and a letter held from the
+//! hotkey comes without it. A click by habit doubled lands on the editor as its
 //! second click: a press within the double-click time and distance of the
 //! pointer at the hand-off reaches nothing, nor does its release, and the
 //! caption neither drags nor maximizes until that time has passed.
@@ -85,9 +87,12 @@ mod tests {
     fn the_confirming_keys_coming_up_or_repeating_never_reach_the_editor_and_a_fresh_press_does() {
         let mut arrival = Arrival::new(None, Instant::now());
         assert!(!arrival.lets_key(&pressed(Key::Enter, true)), "Enter held from the overlay repeats");
+        assert!(!arrival.lets_key(&KeyEvent::Character('a')), "a letter held from the hotkey repeats");
         assert!(!arrival.lets_key(&KeyEvent::Released { key: Key::Enter }), "Enter comes up");
-        assert!(!arrival.lets_key(&KeyEvent::Released { key: Key::Letter('S') }), "a hotkey's letter comes up");
-        assert!(!arrival.lets_key(&KeyEvent::Character('a')));
+        assert!(!arrival.lets_key(&pressed(Key::Enter, true)), "a repeat never opens the keys");
+        assert!(!arrival.lets_key(&KeyEvent::Character('a')), "still held back");
+        assert!(arrival.lets_key(&pressed(Key::Typing, false)), "a fresh letter is announced");
+        assert!(arrival.lets_key(&KeyEvent::Character('a')), "and then its character reaches the editor");
         assert!(arrival.lets_key(&pressed(Key::Escape, false)), "a fresh Esc");
         assert!(arrival.lets_key(&KeyEvent::Released { key: Key::Escape }), "and everything after");
         assert!(arrival.lets_key(&pressed(Key::Enter, true)));

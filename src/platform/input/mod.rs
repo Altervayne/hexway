@@ -176,6 +176,10 @@ pub enum Key {
     /// Shift on its own, going down or up; in the settings role's windows
     /// only, where a Hexsnap editor follows it during a drag.
     Shift,
+    /// A character typed fresh, not by auto-repeat, heard ahead of its
+    /// `Character`, in the settings role's windows only: a Hexsnap editor
+    /// tells a new letter from one held down from the capture.
+    Typing,
     /// Back and Forward from a mouse's side buttons or a keyboard's Browser
     /// keys, in the settings window only.
     GoBack,

@@ -13,7 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
-use super::KeyEvent;
+use super::{Key, KeyEvent, KeyModifiers};
 use super::super::input_styles::note_first_hit_test;
 use super::super::mouse_activation::settle_click_activation;
 use super::click_trace::{trace_focus_message, trace_mouse_message, trace_press_activation};
@@ -94,7 +94,7 @@ pub(in crate::platform) fn handle_input_message(
         WM_KEYUP if shift_follower(window, wparam) => decode_shift(wparam.0 as u16, lparam.0, false),
         WM_KEYUP => decode_key_up(wparam.0 as u16),
         WM_CHAR => {
-            deliver_typed_character(window, wparam);
+            deliver_typed_character(window, (wparam, lparam));
             return Some(LRESULT(0));
         }
         _ => return None,
@@ -119,10 +119,17 @@ pub(in crate::platform) fn handle_input_message(
 /// commands handled on `WM_KEYDOWN`, so letting them through would corrupt the
 /// query the moment one is pressed. A character past the basic plane arrives
 /// as two surrogates, one message each: the first waits for the second.
-fn deliver_typed_character(window: HWND, wparam: WPARAM) {
+fn deliver_typed_character(window: HWND, (wparam, lparam): (WPARAM, LPARAM)) {
     let code_unit = wparam.0 as u32;
     if code_unit < 0x20 || code_unit == 0x7F {
         return;
+    }
+    // Bit 30 of `lparam` is the key's previous state: clear, it is a fresh press.
+    if lparam.0 & (1 << 30) == 0 && window_role(window) == Some(WindowRole::Settings) {
+        with_current_handler(|handler| {
+            let event = KeyEvent::Pressed { key: Key::Typing, modifiers: KeyModifiers::default(), repeat: false };
+            handler.on_key_input(WindowHandle::from_raw(window), event);
+        });
     }
     let pending = PENDING_HIGH_SURROGATE.with(|pending| pending.take());
     if let Some(character) = assemble_character(pending, code_unit, &mut |high| {

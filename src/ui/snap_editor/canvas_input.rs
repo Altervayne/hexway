@@ -4,7 +4,8 @@
 //! minus sets the zoom. None of that reaches the document. A press with a
 //! drawing tool armed starts a drag instead: it follows the pointer in still
 //! pixels, whole ones from 100 percent up and never past the still's edge,
-//! and ends as the mark for the window to add.
+//! and ends as the mark for the window to add. A press with Select armed
+//! selects and drags instead (`select`).
 
 // -- Crate Imports --
 use super::EditorView;
@@ -90,7 +91,7 @@ impl EditorView {
 
     /// The still point under `at`: a whole pixel from 100 percent up, and
     /// inside the still.
-    fn still_point(&self, at: LogicalPoint) -> StillPoint {
+    pub(super) fn still_point(&self, at: LogicalPoint) -> StillPoint {
         let (x, y) = self.zoom.still_at(at);
         let whole = self.zoom.zoom() >= 1.0;
         let settle = |value: f32, size: u32| (if whole { value.round() } else { value }).clamp(0.0, size as f32);
@@ -108,14 +109,17 @@ impl EditorView {
             && self.zoom.still_rect().contains(at);
         if starts {
             self.note = None;
+            self.selection.clear();
+            self.grip = None;
             self.gesture = Some(Gesture::begin(self.tool, self.line, self.brush(), self.still, self.still_point(at)));
         }
         starts
     }
 
-    /// Shift went down or up: whether a mark in the making changed.
+    /// Shift went down or up: whether a mark in the making, or a drag of the
+    /// selection, changed.
     pub fn hold_shift(&mut self, shift: bool) -> bool {
-        self.gesture.as_mut().is_some_and(|gesture| gesture.hold_shift(shift))
+        self.gesture.as_mut().is_some_and(|gesture| gesture.hold_shift(shift)) | self.hold_drag_shift(shift)
     }
 
     /// The pointer moved to `at` with Shift held or not: whether the mark

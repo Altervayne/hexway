@@ -5,12 +5,14 @@
 //! Redo) comes back as an outcome for the window to act on.
 
 // -- Crate Imports --
+use super::select::Look;
 use super::target::{EditorOutcome, EditorTarget};
 use super::view::ZoomStop;
 use super::EditorView;
 use crate::config::{EditorDone, EditorInk, EditorThickness, EditorTool, HighlighterInk};
 use crate::render::theme::Rgb8;
 use crate::render::theme::ink_colours::{FIXED_INKS, HIGHLIGHTER_INKS};
+use crate::screen_tools::Pixel;
 
 const THICKNESSES: [EditorThickness; 3] = [EditorThickness::Thin, EditorThickness::Medium, EditorThickness::Thick];
 const INKS: [EditorInk; 8] = [
@@ -32,10 +34,22 @@ fn place_of(thickness: EditorThickness) -> usize {
 }
 
 impl EditorView {
+    /// The tool whose parts the strip shows: the armed one, or with Select
+    /// armed the family of the mark selected, when it has one.
+    pub(super) fn strip_tool(&self) -> EditorTool {
+        self.selected_look().map_or(self.tool, |look| look.family)
+    }
+
+    /// The look of the selected mark, while Select is armed and the strip
+    /// shows it instead of the tool's own choices.
+    fn selected_look(&self) -> Option<Look> {
+        self.shown_look().filter(|_| self.tool == EditorTool::Select)
+    }
+
     /// The colour of the ink cell at `index` of the tool's row; `None` for
     /// the custom cell before a colour was picked.
     pub(super) fn ink_colour(&self, index: usize) -> Option<Rgb8> {
-        if self.tool == EditorTool::Highlighter {
+        if self.strip_tool() == EditorTool::Highlighter {
             return HIGHLIGHTER_INKS.get(index).copied();
         }
         match INKS.get(index)? {
@@ -44,16 +58,25 @@ impl EditorView {
         }
     }
 
-    /// The place of the ink cell the tool draws with.
+    /// The place of the ink cell the tool draws with, or the selected mark's;
+    /// none of the row's when that mark wears another colour.
     pub(super) fn chosen_ink(&self) -> usize {
+        if let Some(look) = self.selected_look() {
+            let wears = |colour: Rgb8| (colour.red, colour.green, colour.blue) == (look.ink.red, look.ink.green, look.ink.blue);
+            return (0..INKS.len()).find(|index| self.ink_colour(*index).is_some_and(wears)).unwrap_or(usize::MAX);
+        }
         if self.tool == EditorTool::Highlighter {
             return HIGHLIGHTS.iter().position(|ink| *ink == self.highlighter_ink).unwrap_or(0);
         }
         INKS.iter().position(|ink| *ink == self.ink).unwrap_or(0)
     }
 
-    /// The place of the thickness cell the tool draws with.
+    /// The place of the thickness cell the tool draws with, or the selected
+    /// mark's.
     pub(super) fn chosen_thickness(&self) -> usize {
+        if let Some(look) = self.selected_look() {
+            return look.place;
+        }
         place_of(match self.tool {
             EditorTool::Highlighter => self.thickness.highlighter,
             EditorTool::Text => self.thickness.text,
@@ -71,6 +94,7 @@ impl EditorView {
     /// Done's open menu closes the menu and goes no further. Whether the
     /// view changed.
     pub fn press(&mut self, target: Option<EditorTarget>) -> bool {
+        (self.focus, self.nudged) = (None, None);
         let in_done = matches!(target, Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneMenu));
         let in_zoom = matches!(target, Some(EditorTarget::ZoomChoice(_) | EditorTarget::ZoomMenu | EditorTarget::ZoomNote));
         let closes = (self.menu_open && !in_done) || (self.zoom_menu_open && !in_zoom);
@@ -94,19 +118,33 @@ impl EditorView {
         self.pressed.is_some()
     }
 
-    /// Whether Esc closed Done's menu or the zoom menu, or dropped a mark in
-    /// the making, which it does before it closes the window.
+    /// Whether Esc closed Done's menu or the zoom menu, dropped a mark or a
+    /// drag in the making, or else cleared the selection: each before the
+    /// next, and all before it closes the window.
     pub fn escape(&mut self) -> bool {
-        std::mem::take(&mut self.menu_open) | std::mem::take(&mut self.zoom_menu_open) | self.gesture.take().is_some()
+        let menu = std::mem::take(&mut self.menu_open);
+        if menu && matches!(self.focus, Some(EditorTarget::DoneChoice(_))) {
+            self.focus = Some(EditorTarget::DoneMenu);
+        }
+        let ended = menu
+            | std::mem::take(&mut self.zoom_menu_open)
+            | self.gesture.take().is_some()
+            | self.drag.take().is_some();
+        ended || !std::mem::take(&mut self.selection).is_empty()
     }
 
     /// The pointer left the window or lost its capture: nothing is held, no
-    /// pan goes on and no mark is in the making.
+    /// pan goes on and no mark is in the making or being dragged.
     pub fn let_go(&mut self) -> bool {
-        self.hover.take().is_some() | self.pressed.take().is_some() | self.zoom.end_pan() | self.gesture.take().is_some()
+        self.hover.take().is_some()
+            | self.pressed.take().is_some()
+            | self.zoom.end_pan()
+            | self.gesture.take().is_some()
+            | self.drag.take().is_some()
+            | self.grip.take().is_some()
     }
 
-    fn activate(&mut self, target: EditorTarget) -> EditorOutcome {
+    pub(super) fn activate(&mut self, target: EditorTarget) -> EditorOutcome {
         match target {
             EditorTarget::Caption(part) => return EditorOutcome::Caption(part),
             EditorTarget::Undo => return EditorOutcome::Undo,
@@ -130,9 +168,11 @@ impl EditorView {
                 self.zoom_menu_open = false;
             }
             EditorTarget::ZoomNote => {}
-            EditorTarget::Tool(tool) => self.tool = tool,
-            EditorTarget::Ink(index) => self.choose_ink(index),
-            EditorTarget::Thickness(index) => self.choose_thickness(index),
+            EditorTarget::Tool(tool) => {
+                self.arm(tool);
+            }
+            EditorTarget::Ink(index) => return self.choose_ink(index),
+            EditorTarget::Thickness(index) => return self.choose_thickness(index),
             EditorTarget::Block(index) => self.block = THICKNESSES[index.min(2)],
             EditorTarget::Line => self.line = !self.line,
             EditorTarget::Plate => self.plate = !self.plate,
@@ -141,24 +181,41 @@ impl EditorView {
         EditorOutcome::Nothing
     }
 
-    fn choose_ink(&mut self, index: usize) {
-        if self.tool == EditorTool::Highlighter {
-            if let Some(ink) = HIGHLIGHTS.get(index) {
-                self.highlighter_ink = *ink;
+    /// An ink cell was clicked. The armed tool remembers it, but Select, which
+    /// has none of its own, does not; with marks selected it comes back as
+    /// the ink for them.
+    fn choose_ink(&mut self, index: usize) -> EditorOutcome {
+        let Some(colour) = self.ink_colour(index) else {
+            return EditorOutcome::Nothing;
+        };
+        if self.selected_look().is_none() {
+            if self.tool == EditorTool::Highlighter {
+                self.highlighter_ink = HIGHLIGHTS.get(index).copied().unwrap_or(self.highlighter_ink);
+            } else if let Some(ink) = INKS.get(index) {
+                self.ink = *ink;
             }
-        } else if let Some(ink) = INKS.get(index).filter(|_| self.ink_colour(index).is_some()) {
-            self.ink = *ink;
+        }
+        match self.selection.is_empty() {
+            true => EditorOutcome::Nothing,
+            false => EditorOutcome::Ink(Pixel { red: colour.red, green: colour.green, blue: colour.blue }),
         }
     }
 
-    fn choose_thickness(&mut self, index: usize) {
+    /// A thickness cell was clicked, remembered and handed back like an ink.
+    fn choose_thickness(&mut self, index: usize) -> EditorOutcome {
         let chosen = THICKNESSES[index.min(2)];
+        let (tool, borrowed) = (self.tool, self.selected_look().is_some());
         let family = &mut self.thickness;
-        match self.tool {
-            EditorTool::Highlighter => family.highlighter = chosen,
-            EditorTool::Text => family.text = chosen,
-            EditorTool::Step => family.step = chosen,
+        match (tool, borrowed) {
+            (_, true) => {}
+            (EditorTool::Highlighter, _) => family.highlighter = chosen,
+            (EditorTool::Text, _) => family.text = chosen,
+            (EditorTool::Step, _) => family.step = chosen,
             _ => family.stroke = chosen,
+        }
+        match self.selection.is_empty() {
+            true => EditorOutcome::Nothing,
+            false => EditorOutcome::Thickness(index.min(2)),
         }
     }
 
@@ -177,6 +234,7 @@ impl EditorView {
 mod tests {
     use super::{EditorOutcome, EditorTarget, EditorView};
     use crate::config::{EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, HexColour};
+    use crate::screen_tools::MarkId;
     use crate::ui::snap_editor::{CaptionPart, HideStyle};
 
     fn view(state: EditorState) -> EditorView {
@@ -293,6 +351,48 @@ mod tests {
         assert!(!view.zoom_menu_open);
         click(&mut view, EditorTarget::ZoomMenu);
         assert!(view.escape() && !view.zoom_menu_open && !view.escape());
+    }
+
+    #[test]
+    fn with_a_mark_selected_the_strip_shows_its_own_ink_and_thickness_and_a_click_hands_back_a_restyle() {
+        use crate::render::theme::Rgb8;
+        use crate::screen_tools::{Document, MarkKind, Pixel, StillRect};
+        use crate::ui::snap_editor::strip::is_dimmed;
+        let pixel = |colour: Rgb8| Pixel { red: colour.red, green: colour.green, blue: colour.blue };
+        let mut view = view(EditorState::default());
+        let (red, blue) = (pixel(view.ink_colour(1).expect("red")), pixel(view.ink_colour(4).expect("blue")));
+        let mut document = Document::new(800, 450).expect("a document");
+        let bounds = StillRect { left: 10.0, top: 10.0, right: 90.0, bottom: 60.0 };
+        let id = document.add(MarkKind::Rectangle { bounds }, red, 8.0).expect("a rectangle");
+        assert!(is_dimmed(view.strip_tool()), "Select with nothing selected: the dimmed defaults");
+        assert_eq!(click(&mut view, EditorTarget::Ink(4)), EditorOutcome::Nothing, "nothing selected: nothing to restyle");
+        view.select_only(id);
+        view.follow(&document);
+        assert_eq!(view.strip_tool(), EditorTool::Rectangle);
+        assert!(!is_dimmed(view.strip_tool()));
+        assert_eq!((view.chosen_ink(), view.chosen_thickness()), (1, 2), "the mark's red and its thick");
+        view.ink = EditorInk::Green;
+        assert_eq!(click(&mut view, EditorTarget::Ink(4)), EditorOutcome::Ink(blue));
+        assert_eq!(click(&mut view, EditorTarget::Thickness(0)), EditorOutcome::Thickness(0));
+        assert_eq!((view.ink, view.thickness.stroke), (EditorInk::Green, EditorThickness::Medium), "Select remembers none of it");
+        view.tool = EditorTool::Pen;
+        assert_eq!(click(&mut view, EditorTarget::Ink(2)), EditorOutcome::Ink(pixel(view.ink_colour(2).expect("yellow"))));
+        assert_eq!(view.ink, EditorInk::Yellow, "a drawing tool remembers it as well");
+        view.select_only(MarkId(99));
+        view.tool = EditorTool::Select;
+        view.follow(&document);
+        assert!(is_dimmed(view.strip_tool()), "the mark is gone");
+    }
+
+    #[test]
+    fn a_press_puts_the_keyboard_ring_away_and_the_rail_arms_through_the_one_routine() {
+        let mut view = view(EditorState::default());
+        view.focus = Some(EditorTarget::Copy);
+        view.press(None);
+        assert_eq!(view.focus, None);
+        view.selection = vec![MarkId(1)];
+        click(&mut view, EditorTarget::Tool(EditorTool::Pen));
+        assert!(view.selection.is_empty(), "arming a drawing tool drops the selection");
     }
 
     #[test]
