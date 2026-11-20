@@ -1,5 +1,7 @@
 //! What Hexway does when Windows ends the session, in order: a recording is
-//! asked to stop first, so its file finishes while the rest runs; Bluetooth
+//! asked to stop first, so its file finishes while the rest runs; the icon
+//! cache is told to stop next, so it starts no save of a file it can
+//! rebuild while the session ends, and nothing waits on it; Bluetooth
 //! it turned off goes back on next, since a person whose mouse and keyboard
 //! are Bluetooth needs them at the sign-in screen, then the Windows taskbar
 //! Hexway hides comes back with its auto-hide as it was, then the settings
@@ -12,6 +14,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum SessionEndWork {
     StopRecording,
+    StopIconCache,
     RestoreBluetooth,
     RestoreTaskbar,
     SaveSettings,
@@ -26,13 +29,14 @@ impl SessionEndWork {
     pub(in crate::app) fn rank(self) -> u32 {
         match self {
             SessionEndWork::StopRecording => 0,
-            SessionEndWork::RestoreBluetooth => 1,
-            SessionEndWork::RestoreTaskbar => 2,
-            SessionEndWork::SaveSettings => 3,
-            SessionEndWork::SaveHexpick => 4,
-            SessionEndWork::SaveHexspan => 5,
-            SessionEndWork::SaveHexsnap => 6,
-            SessionEndWork::AwaitRecording => 7,
+            SessionEndWork::StopIconCache => 1,
+            SessionEndWork::RestoreBluetooth => 2,
+            SessionEndWork::RestoreTaskbar => 3,
+            SessionEndWork::SaveSettings => 4,
+            SessionEndWork::SaveHexpick => 5,
+            SessionEndWork::SaveHexspan => 6,
+            SessionEndWork::SaveHexsnap => 7,
+            SessionEndWork::AwaitRecording => 8,
         }
     }
 }
@@ -55,6 +59,7 @@ mod tests {
     fn a_recording_is_asked_to_stop_before_anything_and_waited_for_after_everything() {
         let every = [
             SessionEndWork::StopRecording,
+            SessionEndWork::StopIconCache,
             SessionEndWork::RestoreBluetooth,
             SessionEndWork::RestoreTaskbar,
             SessionEndWork::SaveSettings,

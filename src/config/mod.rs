@@ -22,7 +22,6 @@ mod hexpick;
 mod hexsnap;
 mod history_hotkey;
 mod hives;
-#[cfg_attr(not(test), expect(dead_code, reason = "no worker reads or writes the icon pack yet"))]
 mod icon_cache;
 mod image_users;
 mod images;
@@ -90,6 +89,9 @@ pub use hives::{
 };
 pub use held_images::{
     ImageRestore, ImageSweep, KeepingRename, default_held_images_folder, remove_unused_images, restore_images,
+};
+pub use icon_cache::{
+    CachedKind, ICON_PACK_CAP, IconPack, NewIcon, PackEnvironment, PackNotSaved, PackSaved, day_number, icon_pack_path,
 };
 pub use image_users::{image_places, used_image_names};
 pub use install_record::{

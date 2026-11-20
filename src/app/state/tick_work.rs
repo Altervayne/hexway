@@ -127,6 +127,7 @@ impl AppState {
             SurfaceTick::AccountName => self.on_account_name_waited(),
             SurfaceTick::TrayMenu => self.on_face_menu_timer(),
             SurfaceTick::SubmenuHover => self.on_submenu_hover_timer(),
+            SurfaceTick::IconPack => self.drain_icons(),
         }
     }
 

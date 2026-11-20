@@ -33,6 +33,9 @@ impl WorkerSupervisor {
         if let Some(imagery) = &self.imagery {
             imagery.signal_stop();
         }
+        if let Some(icon_cache) = &self.icon_cache {
+            icon_cache.signal_stop();
+        }
         if let Some(window_facts) = &self.window_facts {
             window_facts.worker.signal_stop();
         }
@@ -87,6 +90,9 @@ impl WorkerSupervisor {
         }
         if let Some(imagery) = &mut self.imagery {
             imagery.finish_by(deadline);
+        }
+        if let Some(icon_cache) = &mut self.icon_cache {
+            icon_cache.finish_by(deadline);
         }
         super::state::milestone(super::state::Milestone::Quit);
         if let Some(window_facts) = &mut self.window_facts {

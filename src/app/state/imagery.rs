@@ -1,23 +1,35 @@
 //! Icons, from the imagery workers to the device. Start says which icons its
 //! view wants at the exact pixel size; each one the device does not hold and
 //! no request is out for is queued for the shell lanes by how soon it is
-//! wanted (a bar's first), first from the shell's cache and then, if that
-//! misses, extracted. The pixels upload on the UI thread. The
-//! first page's icons keep a copy in memory, so a rebuilt device shows them
-//! at once; everything else is asked for again as it is wanted. An icon on
-//! its way shows as loading; a source the shell cannot give an icon for is
-//! marked on the device and keeps its initial. A tile's own picture goes
-//! the same way, decoded for its exact box; one that cannot be read leaves
-//! the tile its automatic look. Its answers are taken in `imagery_drain`.
+//! wanted (a bar's first), first from the icon pack kept on disk, then from
+//! the shell's cache, and then, if both miss, extracted. The pixels upload
+//! on the UI thread. The first page's icons keep a copy in memory, so a
+//! rebuilt device shows them at once; everything else is asked for again as
+//! it is wanted. An icon on its way shows as loading; a source the shell
+//! cannot give an icon for is marked on the device and keeps its initial. A
+//! tile's own picture goes the same way, decoded for its exact box; one that
+//! cannot be read leaves the tile its automatic look. Its answers are taken
+//! in `imagery_drain`.
 
 // Submodules.
 mod awaiting_apps;
+mod cache_asks;
+mod cache_keeper;
+mod cache_source;
+#[cfg(test)]
+mod cache_tests;
+#[cfg(test)]
+mod cache_worker_tests;
+mod icon_cache_worker;
 mod imagery_drain;
 mod imagery_worker;
 mod job_queue;
 #[cfg(test)]
 mod lanes_tests;
+mod pack_route;
+mod save_schedule;
 mod shell_lanes;
+mod slow_sources;
 mod window_icon_keys;
 #[cfg(test)]
 mod work_tests;
@@ -30,6 +42,7 @@ use super::AppState;
 use super::icon_trace::{self, Kind, Milestone};
 use super::imagery_work::{ImageryJob, ImageryWork, work_of};
 use awaiting_apps::AwaitingApps;
+pub(in crate::app) use icon_cache_worker::IconCacheWorker;
 pub(in crate::app) use imagery_worker::ImageryWorker;
 pub(in crate::app) use job_queue::Priority;
 use window_icon_keys::WindowIconKeys;

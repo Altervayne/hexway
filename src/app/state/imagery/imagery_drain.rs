@@ -75,7 +75,9 @@ impl AppState {
         let Some(imagery) = &mut self.workers.imagery else {
             return;
         };
-        let outcomes = imagery.take_answers();
+        let device = &self.render_device;
+        let (outcomes, released) = imagery.take_answers(|key| device.holds_image(key), Instant::now());
+        self.icons.in_flight.retain(|key| !released.contains(key));
         self.release_overdue_app_icons();
         let flyout_keys = self.open_flyout_icon_keys();
         let mut settled_keys = Vec::new();

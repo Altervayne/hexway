@@ -1,22 +1,30 @@
 //! The imagery workers as the UI thread holds them: two shell lanes for
 //! icons and pictures (`shell_lanes`), and one plain worker that reads the
 //! Windows account and the names programs give themselves, in order, so a
-//! read never waits behind a slow icon and never holds one up. All three
-//! wake the host, which outlives them, and stop with the others at quit.
+//! read never waits behind a slow icon and never holds one up. An icon the
+//! icon pack keeps is looked up there before it is queued for the lanes
+//! (`pack_route`); the pack's worker is the supervisor's to stop. All of
+//! them wake the host, which outlives them, and stop with the others at
+//! quit.
 
 // -- Std Imports --
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::icon_trace::traced;
 use super::super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork, serve};
+use super::super::timers::surface_timers::ICON_PACK_TIMER;
+use super::icon_cache_worker::{CacheSenses, spawn_icon_cache};
 use super::job_queue::Priority;
+use super::pack_route::PackRoute;
 use super::shell_lanes::ShellLanes;
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, STOP_DEADLINE, ServeOrder, outcome_queue, take_outcomes};
+use crate::app::session_end::SessionEndWork;
+use crate::config::{PackEnvironment, icon_pack_path};
 use crate::error::Error;
-use crate::platform::SystemEvent;
+use crate::platform::{IconResult, SystemEvent, WindowHandle, apps_use_light_theme, set_session_end_action, windows_build};
 
 /// The shell lanes, by the names their threads and the icon trace give them.
 const LANE_NAMES: [&str; 2] = ["imagery", "imagery-2"];
@@ -31,10 +39,17 @@ pub(in crate::app) struct ImageryWorker {
     read_outcomes: OutcomeQueue<ImageryOutcome>,
     /// Answers given on the UI thread, without a worker.
     settled: Vec<ImageryOutcome>,
+    pack: PackRoute,
+    /// The window whose timer wakes the UI thread for a lookup the pack
+    /// keeps waiting.
+    host: Option<WindowHandle>,
+    /// When that timer is set to wake it.
+    wake_at: Option<Instant>,
 }
 
 impl AppState {
-    /// Start the shell lanes and the reads worker.
+    /// Start the icon cache worker, the shell lanes and the reads worker.
+    /// Without the icon cache, every icon goes to the shell lanes.
     pub(in crate::app::state) fn spawn_imagery_worker(&mut self) -> Result<(), Error> {
         let poster = self.host.handle().worker_poster();
         let notify = move || {
@@ -42,26 +57,44 @@ impl AppState {
                 eprintln!("hexway: an icon could not be reported: {error}");
             }
         };
+        let environment = PackEnvironment { os_build: windows_build().unwrap_or(0), light_theme: apps_use_light_theme() };
+        let link = match icon_pack_path().map(|path| spawn_icon_cache(path, environment, CacheSenses::system(), notify)) {
+            Some(Ok((cache, link))) => {
+                set_session_end_action(SessionEndWork::StopIconCache.rank(), cache.session_end_stop());
+                self.workers.icon_cache = Some(cache);
+                Some(link)
+            }
+            Some(Err(error)) => {
+                eprintln!("hexway: the icon cache could not start: {error}");
+                None
+            }
+            None => None,
+        };
         let lanes = ShellLanes::spawn(&LANE_NAMES, notify, |name| traced(name, serve)).map_err(crate::app::Error::from)?;
         let read_outcomes = outcome_queue();
         // In order, each answer as it comes: the account is not held behind
         // a long read of the programs.
         let reads = RequestWorker::spawn(READS_NAME, ServeOrder::InOrderPromptly, Arc::clone(&read_outcomes), notify, traced(READS_NAME, serve))
             .map_err(crate::app::Error::from)?;
-        self.workers.imagery = Some(ImageryWorker { lanes, reads, read_outcomes, settled: Vec::new() });
+        let pack = PackRoute::new(link);
+        let host = Some(self.host.handle());
+        self.workers.imagery = Some(ImageryWorker { lanes, reads, read_outcomes, settled: Vec::new(), pack, host, wake_at: None });
         Ok(())
     }
 }
 
 impl ImageryWorker {
     /// Hand `job` over: a read of the account or of programs to the reads
-    /// worker, in order; anything else to the shell lanes at `priority`.
-    /// Returns false when the worker it goes to has stopped.
+    /// worker, in order; an icon the pack keeps to the pack first; anything
+    /// else to the shell lanes at `priority`. Returns false when the worker
+    /// it goes to has stopped.
     pub(in crate::app) fn ask(&mut self, job: ImageryJob, priority: Priority) -> bool {
         if is_read(&job.work) {
             return self.reads.request(job);
         }
-        self.lanes.ask(job, priority)
+        let queued = self.queue(job, priority);
+        self.lanes.hand_out();
+        queued
     }
 
     /// As `ask`, leaving a job for the shell lanes queued until `hand_out`,
@@ -70,7 +103,44 @@ impl ImageryWorker {
         if is_read(&job.work) {
             return self.reads.request(job);
         }
-        self.lanes.queue(job, priority)
+        let now = Instant::now();
+        match self.pack.look_up(job, priority, now) {
+            Some(job) => self.lanes.queue(job, priority),
+            None => {
+                if self.wake_at.is_none() {
+                    self.arm_pack_wake(now);
+                }
+                true
+            }
+        }
+    }
+
+    /// Imagery workers of their parts, for a test: no host is woken.
+    #[cfg(test)]
+    pub(in crate::app::state) fn of_parts(lanes: ShellLanes, reads: RequestWorker<ImageryJob>, read_outcomes: OutcomeQueue<ImageryOutcome>, pack: PackRoute) -> ImageryWorker {
+        ImageryWorker { lanes, reads, read_outcomes, settled: Vec::new(), pack, host: None, wake_at: None }
+    }
+
+    /// Wake the host as the oldest lookup the pack has not answered runs
+    /// out of patience, so its job goes to the lanes even when nothing else
+    /// wakes it; or stop the wake when no lookup is out.
+    fn arm_pack_wake(&mut self, now: Instant) {
+        let (Some(host), next) = (self.host, self.pack.next_overdue()) else {
+            return;
+        };
+        if next == self.wake_at {
+            return;
+        }
+        self.wake_at = next;
+        match next {
+            Some(at) => {
+                let wait = at.saturating_duration_since(now).max(Duration::from_millis(1));
+                if let Err(error) = host.start_interval_timer(ICON_PACK_TIMER, wait) {
+                    eprintln!("hexway: the wait for the icon cache could not be timed: {error}");
+                }
+            }
+            None => host.stop_timer(ICON_PACK_TIMER),
+        }
     }
 
     /// Hand each free shell lane the next queued job.
@@ -78,10 +148,20 @@ impl ImageryWorker {
         self.lanes.hand_out();
     }
 
-    /// Move the job under `key`, while it waits for a shell lane, up to
-    /// `priority`.
+    /// Move the job under `key`, while it waits for the pack or a shell
+    /// lane, up to `priority`.
     pub(in crate::app) fn promote(&mut self, key: u64, priority: Priority) {
+        self.pack.promote(key, priority);
         self.lanes.promote(key, priority);
+    }
+
+    /// Let go of the jobs under `keys` no longer wanted, while they wait for
+    /// the pack or a shell lane; returns the keys let go, whose answers will
+    /// never come. A job a lane holds already is answered as usual.
+    pub(in crate::app) fn forget(&mut self, keys: &[u64]) -> Vec<u64> {
+        let mut forgotten = self.pack.forget(keys);
+        forgotten.extend(self.lanes.forget(keys));
+        forgotten
     }
 
     /// Answer `job` with `result` here, without a worker: it is taken with
@@ -90,13 +170,29 @@ impl ImageryWorker {
         self.settled.push(ImageryOutcome { job, result });
     }
 
-    /// Take every answer that came. The freed lanes take their next jobs at
-    /// the next `hand_out`.
-    pub(in crate::app) fn take_answers(&mut self) -> Vec<ImageryOutcome> {
+    /// Take every answer that came, and the keys whose wait for the pack
+    /// ended with nothing to draw; `holds` says whether the device holds a
+    /// key's image already. The shell's answers are noted by the pack before
+    /// its own, so a pack answer they supersede is dropped; its misses are
+    /// queued for the lanes, which take their next jobs at the next
+    /// `hand_out`, with the lookups it kept waiting too long by `now`.
+    pub(in crate::app) fn take_answers(&mut self, holds: impl Fn(u64) -> bool, now: Instant) -> (Vec<ImageryOutcome>, Vec<u64>) {
         let mut answers = std::mem::take(&mut self.settled);
-        answers.extend(self.lanes.take());
+        let from_shell = self.lanes.take();
+        self.pack.keep(&from_shell);
+        answers.extend(from_shell);
         answers.extend(take_outcomes(&self.read_outcomes));
-        answers
+        let taken = self.pack.take(&holds, now);
+        self.arm_pack_wake(now);
+        answers.extend(taken.hits);
+        for (job, priority) in taken.misses {
+            // With every lane stopped, the miss has no icon, as a job they
+            // will never serve.
+            if !self.lanes.queue(job.clone(), priority) {
+                answers.push(ImageryOutcome { job, result: ImageryResult::Pixels(IconResult::Unavailable) });
+            }
+        }
+        (answers, taken.released)
     }
 
     /// Tell every lane and the reads worker to stop, without waiting.

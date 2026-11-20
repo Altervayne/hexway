@@ -10,6 +10,7 @@
 //! and its drive kind, never by a path or a name (`line`).
 
 // Submodules.
+pub(super) mod cache_lines;
 mod line;
 mod log_file;
 #[cfg(test)]

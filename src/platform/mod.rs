@@ -14,6 +14,7 @@ mod appbar_autohide;
 mod appbar_direct;
 mod appbar_landing;
 mod appbar_negotiation;
+mod apps_theme;
 mod bar_band;
 mod bar_band_reading;
 mod frame_handles;
@@ -119,6 +120,7 @@ mod worker_wakeup;
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::{PopOutRefusal, auto_hide_holders, say_auto_hide_holders};
 pub use appbar_negotiation::BandReading;
+pub use apps_theme::apps_use_light_theme;
 pub use bar_band::{BandCause, check_bar_band};
 pub use fullscreen::{
     exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen,

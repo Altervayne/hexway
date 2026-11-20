@@ -5,8 +5,8 @@
 //! what the cache missed. A shell call cannot be cancelled, so a source that
 //! hangs holds one lane while the other serves the rest. Every shell object
 //! a lane makes stays on it; only the answer crosses. A job out longer than
-//! `SLOW_AFTER` is noted as slow, in memory and in the icon trace, when the
-//! UI thread next takes answers or hands out. The job a lane panicked in is
+//! `SLOW_AFTER` is noted as slow (`slow_sources`) when the UI thread next
+//! takes answers or hands out. The job a lane panicked in is
 //! answered as having no icon and never handed out again; a lane whose
 //! thread ended otherwise gives its job back to the queue. The queue is
 //! served by the lanes still running; when none runs, every job held or
@@ -15,22 +15,16 @@
 // -- Std Imports --
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 // -- Crate Imports --
-use super::super::icon_trace;
 use super::super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork};
 use super::super::picture_words::refusal_phrase;
 use super::job_queue::{JobQueue, Priority};
+use super::slow_sources::{SlowSource, SlowSources, SlowWatch};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, STOP_DEADLINE, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
 use crate::platform::{IconResult, PictureRefusal};
-
-/// How long a job may be out before it is noted as slow.
-const SLOW_AFTER: Duration = Duration::from_millis(1500);
-
-/// The most slow jobs kept in memory; the oldest note goes first.
-const SLOW_KEPT: usize = 64;
 
 /// A lane's answer, and which lane gave it.
 struct LaneAnswer {
@@ -42,11 +36,7 @@ struct LaneAnswer {
 struct Outstanding {
     job: ImageryJob,
     priority: Priority,
-    handed: Instant,
-    /// Already noted as slow.
-    slow: bool,
-    /// What the icon trace names its source by, while the trace runs.
-    traced_source: Option<String>,
+    watch: SlowWatch,
 }
 
 struct Lane {
@@ -84,19 +74,12 @@ impl<Notify: Fn()> Drop for PanicWake<'_, Notify> {
     }
 }
 
-/// A job noted as slow: its key, and how long it was out when last seen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::app::state) struct SlowJob {
-    pub(in crate::app::state) key: u64,
-    pub(in crate::app::state) out_for: Duration,
-}
-
-/// The lanes, the jobs waiting for them, and the slow jobs seen.
+/// The lanes, the jobs waiting for them, and the slow sources seen.
 pub(in crate::app::state) struct ShellLanes {
     lanes: Vec<Lane>,
     queue: JobQueue<ImageryJob>,
     answers: OutcomeQueue<LaneAnswer>,
-    slow: Vec<SlowJob>,
+    slow: SlowSources,
     /// Wakes the UI thread to take answers no lane will give.
     notify: Box<dyn Fn()>,
 }
@@ -125,11 +108,12 @@ impl ShellLanes {
             let worker = RequestWorker::spawn(name, ServeOrder::InOrderPromptly, Arc::clone(&answers), notify.clone(), answer)?;
             lanes.push(Lane { name, worker, out: None, panicked, ended: false });
         }
-        Ok(ShellLanes { lanes, queue: JobQueue::new(), answers, slow: Vec::new(), notify: Box::new(notify) })
+        Ok(ShellLanes { lanes, queue: JobQueue::new(), answers, slow: SlowSources::default(), notify: Box::new(notify) })
     }
 
     /// Queue `job` at `priority`, and hand out what a free lane can take.
     /// Returns false when every lane has stopped.
+    #[cfg(test)]
     pub(in crate::app::state) fn ask(&mut self, job: ImageryJob, priority: Priority) -> bool {
         let queued = self.queue(job, priority);
         self.hand_out();
@@ -151,6 +135,12 @@ impl ShellLanes {
         self.queue.promote(key, priority);
     }
 
+    /// Let go of the jobs waiting under `keys`, before a lane takes them;
+    /// returns their keys.
+    pub(in crate::app::state) fn forget(&mut self, keys: &[u64]) -> Vec<u64> {
+        self.queue.remove(keys)
+    }
+
     /// Take every answer the lanes gave, oldest first, each freeing its lane
     /// for the next hand-out. A lane found ended answers the job it panicked
     /// in as unserved, or else gives its job back; when no lane runs, every
@@ -166,7 +156,7 @@ impl ShellLanes {
             if let Some(lane) = self.lanes.get_mut(lane)
                 && let Some(mut out) = lane.out.take()
             {
-                note_if_slow(&mut self.slow, lane.name, &mut out, now);
+                self.slow.note_if_slow(lane.name, &mut out.watch, now);
             }
             outcomes.push(outcome);
         }
@@ -199,8 +189,7 @@ impl ShellLanes {
             let Some((job, priority)) = self.queue.pop() else {
                 break;
             };
-            let traced_source = icon_trace::traced_source(&job.work);
-            let out = Outstanding { job: job.clone(), priority, handed: now, slow: false, traced_source };
+            let out = Outstanding { watch: SlowWatch::new(&job.work, now), job: job.clone(), priority };
             if lane.worker.request(job) {
                 lane.out = Some(out);
             } else {
@@ -214,10 +203,10 @@ impl ShellLanes {
         }
     }
 
-    /// The jobs noted as slow, the latest last.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing keeps the slow sources past the session yet"))]
-    pub(in crate::app::state) fn slow_jobs(&self) -> &[SlowJob] {
-        &self.slow
+    /// The sources noted as slow, the latest last.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing routes a slow source away from the shell lanes yet"))]
+    pub(in crate::app::state) fn slow_sources(&self) -> &[SlowSource] {
+        self.slow.notes()
     }
 
     /// The key of the job each lane holds, in lane order.
@@ -246,7 +235,7 @@ impl ShellLanes {
     fn note_slow_lanes(&mut self, now: Instant) {
         for lane in &mut self.lanes {
             if let Some(out) = &mut lane.out {
-                note_if_slow(&mut self.slow, lane.name, out, now);
+                self.slow.note_if_slow(lane.name, &mut out.watch, now);
             }
         }
     }
@@ -271,74 +260,19 @@ fn unserved(job: ImageryJob) -> ImageryOutcome {
     ImageryOutcome { job, result }
 }
 
-/// Note `out`, which `lane` holds, as slow once it has been out
-/// `SLOW_AFTER`: the first time in `slow` and the icon trace, then by how
-/// long it has been out since.
-fn note_if_slow(slow: &mut Vec<SlowJob>, lane: &str, out: &mut Outstanding, now: Instant) {
-    let out_for = now.saturating_duration_since(out.handed);
-    if out_for < SLOW_AFTER {
-        return;
-    }
-    let key = out.job.key;
-    if std::mem::replace(&mut out.slow, true) {
-        if let Some(noted) = slow.iter_mut().rev().find(|noted| noted.key == key) {
-            noted.out_for = out_for;
-        }
-        return;
-    }
-    icon_trace::slow(lane, out_for, out.traced_source.as_deref());
-    slow.retain(|noted| noted.key != key);
-    if slow.len() >= SLOW_KEPT {
-        slow.remove(0);
-    }
-    slow.push(SlowJob { key, out_for });
-}
-
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{ImageryJob, ImageryResult, ImageryWork, Outstanding, Priority, SLOW_AFTER, SLOW_KEPT, SlowJob, note_if_slow, unserved};
+    use super::{ImageryJob, ImageryResult, ImageryWork, unserved};
     use crate::platform::IconResult;
-    use std::time::{Duration, Instant};
-
-    fn out(key: u64, handed: Instant) -> Outstanding {
-        let job = ImageryJob { key, work: ImageryWork::AccountPicture { size: (1, 1) } };
-        Outstanding { job, priority: Priority::Bar, handed, slow: false, traced_source: None }
-    }
-
-    #[test]
-    fn a_job_out_past_the_limit_is_noted_once_and_then_by_how_long_it_was_out() {
-        assert_eq!(SLOW_AFTER, Duration::from_millis(1500));
-        let handed = Instant::now();
-        let mut slow = Vec::new();
-        let mut held = out(7, handed);
-        note_if_slow(&mut slow, "imagery", &mut held, handed + Duration::from_millis(1499));
-        assert!(slow.is_empty() && !held.slow, "not yet slow");
-        note_if_slow(&mut slow, "imagery", &mut held, handed + SLOW_AFTER);
-        assert_eq!(slow, [SlowJob { key: 7, out_for: SLOW_AFTER }]);
-        note_if_slow(&mut slow, "imagery", &mut held, handed + Duration::from_secs(15));
-        assert_eq!(slow, [SlowJob { key: 7, out_for: Duration::from_secs(15) }], "one note, kept up to date");
-        note_if_slow(&mut slow, "imagery-2", &mut out(7, handed), handed + Duration::from_secs(2));
-        assert_eq!(slow, [SlowJob { key: 7, out_for: Duration::from_secs(2) }], "asked again, the newer note replaces it");
-    }
-
-    #[test]
-    fn the_slow_notes_keep_the_latest_up_to_their_cap() {
-        let handed = Instant::now();
-        let mut slow = Vec::new();
-        for key in 0..SLOW_KEPT as u64 + 3 {
-            note_if_slow(&mut slow, "imagery", &mut out(key, handed), handed + SLOW_AFTER);
-        }
-        assert_eq!(slow.len(), SLOW_KEPT);
-        assert_eq!(slow.first().map(|noted| noted.key), Some(3), "the oldest went first");
-    }
 
     #[test]
     fn a_job_no_lane_serves_has_no_icon_and_a_picked_picture_is_refused() {
-        assert!(matches!(unserved(out(1, Instant::now()).job).result, ImageryResult::Pixels(IconResult::Unavailable)));
+        let picture = ImageryJob { key: 1, work: ImageryWork::AccountPicture { size: (1, 1) } };
+        assert!(matches!(unserved(picture).result, ImageryResult::Pixels(IconResult::Unavailable)));
         let import = ImageryWork::Import { path: "a.png".into(), folder: "images".into(), longest_side: 64 };
         assert!(matches!(unserved(ImageryJob { key: 0, work: import }).result, ImageryResult::Imported(Err(_))));
     }

@@ -60,6 +60,22 @@ impl<Job> JobQueue<Job> {
         }
     }
 
+    /// Take out the jobs waiting under `keys`, whatever their rank; returns
+    /// the keys taken out.
+    pub(in crate::app::state) fn remove(&mut self, keys: &[u64]) -> Vec<u64> {
+        let mut removed = Vec::new();
+        for jobs in &mut self.ranks {
+            jobs.retain(|(key, _)| {
+                let gone = keys.contains(key);
+                if gone {
+                    removed.push(*key);
+                }
+                !gone
+            });
+        }
+        removed
+    }
+
     /// Whether no job waits.
     pub(in crate::app::state) fn is_empty(&self) -> bool {
         self.ranks.iter().all(VecDeque::is_empty)
@@ -125,5 +141,12 @@ mod tests {
         let mut queue = queue_of(&[(1, Priority::Bar), (2, Priority::InView)]);
         queue.promote(2, Priority::Bar);
         assert_eq!(queue.take_all(), [1, 2], "moved up to the bar's rank, it goes after the bar's earlier ones");
+    }
+
+    #[test]
+    fn a_dropped_key_leaves_the_queue_at_any_rank_and_the_rest_keep_their_order() {
+        let mut queue = queue_of(&[(1, Priority::Prefetch), (2, Priority::InView), (3, Priority::Bar), (4, Priority::InView)]);
+        assert_eq!(queue.remove(&[1, 4, 9]), [4, 1], "a key not queued is not reported");
+        assert_eq!(queue.take_all(), [3, 2]);
     }
 }

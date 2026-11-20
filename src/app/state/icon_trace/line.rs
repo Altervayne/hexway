@@ -37,7 +37,7 @@ pub(in crate::app) enum Kind {
 }
 
 impl Kind {
-    fn token(self) -> &'static str {
+    pub(super) fn token(self) -> &'static str {
         match self {
             Kind::Bar => "bar",
             Kind::StartTile => "start-tile",

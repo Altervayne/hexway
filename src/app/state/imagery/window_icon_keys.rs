@@ -143,6 +143,16 @@ impl AppState {
     /// will not come, and any ask still out for them.
     pub(in crate::app::state) fn retire_window_icons(&mut self, keys: &[u64]) {
         retire(&self.render_device, &mut self.icons, keys);
+        self.forget_icon_asks(keys);
+    }
+
+    /// Let go of the asks for `keys` still waiting for the icon pack or a
+    /// shell lane: no surface draws them any more.
+    pub(in crate::app::state) fn forget_icon_asks(&mut self, keys: &[u64]) {
+        if let (false, Some(imagery)) = (keys.is_empty(), &mut self.workers.imagery) {
+            let forgotten = imagery.forget(keys);
+            self.icons.in_flight.retain(|key| !forgotten.contains(key));
+        }
     }
 }
 

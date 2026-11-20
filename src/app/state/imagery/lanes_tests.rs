@@ -103,7 +103,7 @@ fn a_bar_s_jobs_go_out_in_order_before_a_view_s_and_a_prefetch_last() {
     lanes.promote(10, Priority::InView);
     release.send(()).expect("job 1 waits at the gate");
     assert_eq!(gather_keys(&mut lanes, &signals, 5), [1, 20, 40, 10, 30], "the bar's in order, then the view's, newest first");
-    assert!(lanes.slow_jobs().is_empty(), "no job was out long enough to be slow");
+    assert!(lanes.slow_sources().is_empty(), "no job was out long enough to be slow");
 }
 
 #[test]

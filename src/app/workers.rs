@@ -17,7 +17,7 @@ use super::quit_bound::StopBudget;
 use super::request_worker::{STOP_DEADLINE, finish_thread_by};
 use super::settings_writer::SettingsWriter;
 use super::state::{
-    AgendaWorker, AppsWorker, Arranger, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
+    AgendaWorker, AppsWorker, Arranger, IconCacheWorker, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
     NetworkWorker, SetupIoWorker, SignInWorker, SoundWorker, WindowFactsWorker,
 };
 use crate::platform::FolderWatcher;
@@ -134,6 +134,9 @@ pub struct WorkerSupervisor {
     /// The imagery workers: two shell lanes for icons at exact sizes, and
     /// the reads of the account and the programs, off the UI thread.
     pub imagery: Option<ImageryWorker>,
+    /// The icon cache: the icon pack on disk, read and saved off the UI
+    /// thread. Its file can be thrown away, so a quit never waits on a save.
+    pub icon_cache: Option<IconCacheWorker>,
     /// What app each window belongs to, read off the UI thread.
     pub window_facts: Option<WindowFactsWorker>,
     /// Other apps' jump lists, read off the UI thread, and the last of each.
@@ -166,6 +169,7 @@ impl WorkerSupervisor {
             launcher: None,
             apps: None,
             imagery: None,
+            icon_cache: None,
             window_facts: None,
             jump_lists: None,
             arranger: None,

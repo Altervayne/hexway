@@ -27,11 +27,12 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
-#[cfg_attr(not(test), expect(unused_imports, reason = "no worker reads or writes the icon pack yet"))]
-pub use format::{CachedKind, IconFacts, PackEnvironment, content_hash};
-#[cfg_attr(not(test), expect(unused_imports, reason = "no worker reads or writes the icon pack yet"))]
-pub use pack::{CachedPixels, FULL_CHECK_DAYS, IconPack, NewIcon};
-#[cfg_attr(not(test), expect(unused_imports, reason = "no worker reads or writes the icon pack yet"))]
+pub use format::{CachedKind, PackEnvironment};
+#[cfg(test)]
+pub use format::{IconFacts, content_hash};
+#[cfg(test)]
+pub use pack::{CachedPixels, FULL_CHECK_DAYS};
+pub use pack::{IconPack, NewIcon};
 pub use save::{PackNotSaved, PackSaved};
 
 /// The largest the pack file grows, in bytes.

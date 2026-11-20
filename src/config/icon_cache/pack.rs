@@ -15,6 +15,7 @@ pub type HeldPixels = Box<dyn AsRef<[u8]> + Send>;
 
 /// Days after which an icon is read again from its source even though its
 /// stamp is unchanged, to catch what no stamp sees.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing checks a cached icon against its source yet"))]
 pub const FULL_CHECK_DAYS: u32 = 7;
 
 /// Where an entry's pixels are.
@@ -81,6 +82,7 @@ impl IconPack {
 
     /// Every entry has been read again from its source under the current
     /// environment; the next save writes it in the header.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing checks a cached icon against its source yet"))]
     pub fn finish_full_recheck(&mut self) {
         if self.full_recheck_due() {
             self.written_environment = self.environment;
@@ -137,6 +139,7 @@ impl IconPack {
 
     /// The source of the icon under `key` changed its stamp on `day` but
     /// still draws the same pixels. The full check day is left as it is.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing checks a cached icon against its source yet"))]
     pub fn restamp(&mut self, key: u64, stamp: [u64; 2], day: u32) {
         if let Some(entry) = self.entries.get_mut(&key) {
             entry.facts.stamp = stamp;
@@ -147,6 +150,7 @@ impl IconPack {
 
     /// The icon under `key` was read again from its source on `day`, whatever
     /// its stamp said, and drew the pixels the pack holds.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing checks a cached icon against its source yet"))]
     pub fn mark_fully_checked(&mut self, key: u64, day: u32) {
         if let Some(entry) = self.entries.get_mut(&key)
             && entry.facts.full_check_day != day
@@ -159,6 +163,7 @@ impl IconPack {
     /// The keys, in order, whose last full check is `FULL_CHECK_DAYS` or
     /// more before `today`. A day after `today` (the clock moved back) is
     /// not due.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing checks a cached icon against its source yet"))]
     pub fn due_full_check(&self, today: u32) -> Vec<u64> {
         let mut due: Vec<u64> = self
             .entries
@@ -171,6 +176,7 @@ impl IconPack {
     }
 
     /// Drop the entry under `key`.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing checks a cached icon against its source yet"))]
     pub fn forget(&mut self, key: u64) {
         self.changed |= self.entries.remove(&key).is_some();
     }

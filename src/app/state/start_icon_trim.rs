@@ -47,12 +47,15 @@ fn status_image_key(image: &StatusImage) -> u64 {
 impl AppState {
     /// Start hides: let go of the icons its view asked for since it showed,
     /// but the first page's, the page it shows, and every one another
-    /// surface draws. The bars' keys must be current: a window opened while
-    /// Start showed has its icon there.
+    /// surface draws, with the asks for them still waiting. The bars' keys
+    /// must be current: a window opened while Start showed has its icon
+    /// there.
     pub(super) fn trim_icons(&mut self) {
         let keep = kept_keys(&self.drawn_keys());
         let asked = std::mem::take(&mut self.icons.start_asked);
-        self.render_device.drop_images(&start_leftovers(&asked, &keep));
+        let leftovers = start_leftovers(&asked, &keep);
+        self.render_device.drop_images(&leftovers);
+        self.forget_icon_asks(&leftovers);
     }
 
     /// The image keys Start, the bars, the open window list surface, the open
