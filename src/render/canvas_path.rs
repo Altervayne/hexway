@@ -37,6 +37,7 @@ pub enum PathCap {
 pub enum PathJoin {
     /// Mitred up to the finish's limit, bevelled past it.
     Miter,
+    #[cfg_attr(not(test), expect(dead_code, reason = "no mark has a bevelled corner"))]
     Bevel,
     Round,
 }
@@ -85,11 +86,13 @@ impl OwnedPath {
         self.push(PathStep::Quad { control, to })
     }
 
+    #[cfg_attr(not(test), expect(dead_code, reason = "no mark is drawn with a cubic curve"))]
     pub fn cubic_to(&mut self, first: LogicalPoint, second: LogicalPoint, to: LogicalPoint) -> &mut OwnedPath {
         self.push(PathStep::Cubic { first, second, to })
     }
 
     /// An arc to `to` along an ellipse of `radii`, turned `rotation` degrees.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no mark is drawn with an arc"))]
     pub fn arc_to(
         &mut self,
         to: LogicalPoint,

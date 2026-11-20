@@ -148,6 +148,8 @@ pub(in crate::platform) fn command_key(virtual_key: u16, modifiers: KeyModifiers
         VK_OEM_MINUS | VK_SUBTRACT if chord => Key::Minus,
         // Letters are their own upper-case ASCII codes.
         VIRTUAL_KEY(code @ 0x41..=0x5A) if chord => Key::Letter(code as u8 as char),
+        // So are the top row's digits.
+        VIRTUAL_KEY(code @ 0x30..=0x39) if chord => Key::ControlDigit((code - 0x30) as u8),
         _ => return None,
     };
     Some(key)
@@ -212,6 +214,9 @@ mod tests {
         assert_eq!(command_key(0x20, NONE), None);
         assert_eq!(command_key(0xBB, CONTROL), Some(Key::Plus));
         assert_eq!(command_key(0x6D, CONTROL), Some(Key::Minus));
+        assert_eq!(command_key(0x30, CONTROL), Some(Key::ControlDigit(0)));
+        assert_eq!(command_key(0x31, CONTROL), Some(Key::ControlDigit(1)));
+        assert_eq!(command_key(0x31, ALT_GR), None, "AltGr types a character on a number key");
     }
 
     #[test]
@@ -253,7 +258,8 @@ mod tests {
         assert_eq!(command_key(0x2E, NONE), Some(Key::Delete));
         assert_eq!(command_key(0x71, NONE), Some(Key::F2));
         assert_eq!(command_key(0x5D, NONE), Some(Key::Apps));
-        assert_eq!(command_key(0x31, CONTROL), None);
+        assert_eq!(command_key(0x31, CONTROL), Some(Key::ControlDigit(1)));
+        assert_eq!(command_key(0x31, NONE), None);
     }
 
     #[test]

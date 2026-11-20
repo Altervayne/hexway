@@ -1,5 +1,6 @@
 use super::line::{
-    JobLine, Kind, anonymous_id, header_line, job_line, milestone_line, pass_token, process_age_ms, result_token, source_facts,
+    JobLine, Kind, anonymous_id, header_line, job_line, milestone_line, pass_token, process_age_ms, result_token, slow_line,
+    source_facts, source_id,
 };
 use super::log_file::{
     CAP_NOTICE, LOG_CAP, LOG_FILE, PREVIOUS_FILE, SWITCH_FILE, fit_to_cap, is_on, start_over, switch_file_present,
@@ -13,6 +14,7 @@ use std::sync::atomic::AtomicBool;
 fn sample() -> JobLine {
     JobLine {
         at_ms: 5230,
+        lane: "imagery-2",
         wait_ms: Some(4012),
         call_ms: 187,
         kind: Kind::Bar,
@@ -29,14 +31,15 @@ fn sample() -> JobLine {
 fn a_finished_job_is_one_line_in_a_fixed_order() {
     assert_eq!(
         job_line(&sample()),
-        "5230ms wait=4012ms call=187ms kind=bar pass=cached result=miss drive=packaged src=9f3a01c2 px=24 depth=31"
+        "5230ms lane=imagery-2 wait=4012ms call=187ms kind=bar pass=cached result=miss drive=packaged src=9f3a01c2 px=24 depth=31"
     );
-    let unstamped = JobLine { wait_ms: None, depth: None, kind: Kind::Account, ..sample() };
+    let unstamped = JobLine { lane: "reads", wait_ms: None, depth: None, kind: Kind::Account, ..sample() };
     assert_eq!(
         job_line(&unstamped),
-        "5230ms wait=- call=187ms kind=account pass=cached result=miss drive=packaged src=9f3a01c2 px=24 depth=-"
+        "5230ms lane=reads wait=- call=187ms kind=account pass=cached result=miss drive=packaged src=9f3a01c2 px=24 depth=-"
     );
     assert_eq!(milestone_line(900, "first-frame", 3), "900ms milestone first-frame queue=3");
+    assert_eq!(slow_line(7100, "imagery", 1532, "9f3a01c2"), "7100ms slow lane=imagery out=1532ms src=9f3a01c2");
     assert_eq!(
         header_line("1.1.1", [2026, 11, 9, 8, 5, 3], true, 61_000, 1_250),
         "hexway 1.1.1 icon trace; started 2026-11-09 08:05:03 local; sign-in start yes; boot+61000ms at trace start; \
@@ -76,6 +79,9 @@ fn a_source_is_named_by_a_hash_and_never_by_its_path_or_name() {
     assert_eq!(drive, "packaged");
     assert!(!packaged.to_lowercase().contains("contoso"));
     assert_eq!(source_facts(&IconSource::Path(r"\\server\share\tool.exe".to_owned())).1, "network");
+    for source in [IconSource::Path(path), IconSource::App("Contoso.Notes_8wekyb3d8bbwe!App".to_owned())] {
+        assert_eq!(source_id(&source), source_facts(&source).0, "a slow line names a source as its job line does");
+    }
 }
 
 #[test]
@@ -128,7 +134,7 @@ fn a_process_age_is_read_from_its_creation_time() {
 
 #[test]
 fn a_trace_that_is_off_serves_exactly_as_the_worker_does() {
-    let mut serve = traced(|job: ImageryJob, _: &AtomicBool| ImageryOutcome { job, result: ImageryResult::ProgramsRead });
+    let mut serve = traced("imagery", |job: ImageryJob, _: &AtomicBool| ImageryOutcome { job, result: ImageryResult::ProgramsRead });
     let job = ImageryJob { key: 7, work: ImageryWork::AccountPicture { size: (1, 1) } };
     let outcome = serve(job, &AtomicBool::new(false));
     assert_eq!(outcome.job.key, 7);

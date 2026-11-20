@@ -15,6 +15,7 @@ mod arrival;
 mod caption;
 mod input;
 mod open;
+mod tip;
 
 // -- Std Imports --
 use std::time::Instant;
@@ -24,19 +25,24 @@ use super::AppState;
 use super::settings_instance::fallback_size;
 use crate::app::own_window_icon::OwnWindowIcon;
 use crate::error::Error;
-use crate::platform::{CaptionHitMap, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window, double_click_time};
+use crate::platform::{
+    CaptionHitMap, ImagePixels, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window, double_click_time,
+};
 use crate::render::{DpiScale, LogicalSize, RenderDevice, SurfaceOpacity, WindowSurface};
-use crate::screen_tools::VirtualPoint;
-use crate::ui::{EditorLook, EditorView, draw_snap_editor};
+use crate::screen_tools::{Document, VirtualPoint};
+use crate::ui::{BaseStill, EditorLook, EditorScene, EditorView, draw_snap_editor};
 use arrival::Arrival;
 use caption::caption_map;
 pub(super) use open::EditorCapture;
+use tip::EditorTipSide;
 
-/// The editors open, oldest first, and the serial the next one takes.
+/// The editors open, oldest first, the serial the next one takes, and the
+/// tip they share.
 #[derive(Default)]
 pub(super) struct SnapEditors {
     pub(super) open: Vec<EditorInstance>,
     next_serial: u32,
+    tip: EditorTipSide,
 }
 
 /// One editor window and what backs it.
@@ -51,6 +57,10 @@ pub(super) struct EditorInstance {
     /// The chrome: what is armed, what the pointer is over, where the last
     /// frame put each part.
     view: EditorView,
+    /// The marks over the still, and the still: the device holds a copy
+    /// under `key_of(serial)`, uploaded again after a new device.
+    document: Document,
+    base: ImagePixels,
     /// The confirming input's tail, and whether the caption answers yet.
     arrival: Arrival,
     caption_ready: bool,
@@ -75,6 +85,7 @@ impl EditorInstance {
         (client, dpi): (ScreenRectangle, u32),
         (title, serial): (&str, u32),
         (pointer, view, minimum): (Option<VirtualPoint>, EditorView, LogicalSize),
+        (document, base): (Document, ImagePixels),
     ) -> Result<EditorInstance, Error> {
         let window = create_settings_window(client, dpi, title)?;
         let handle = window.handle();
@@ -85,19 +96,38 @@ impl EditorInstance {
         let mut icon = OwnWindowIcon::default();
         icon.follow(handle, dpi, render_device);
         let arrival = Arrival::new(pointer, Instant::now());
-        Ok(EditorInstance { handle, surface, serial, refused: false, view, arrival, caption_ready: false, _window: window, icon })
+        Ok(EditorInstance {
+            handle,
+            surface,
+            serial,
+            refused: false,
+            view,
+            document,
+            base,
+            arrival,
+            caption_ready: false,
+            _window: window,
+            icon,
+        })
     }
 
-    /// Draw the chrome, then hand the caption's places to the hit test: none
-    /// while a second click of the confirming one could still come, so it
-    /// lands on the client and is held back.
+    /// The key the device holds editor `serial`'s still under.
+    fn key_of(serial: u32) -> u64 {
+        u64::from(serial)
+    }
+
+    /// Draw the canvas and the chrome, then hand the caption's places to the
+    /// hit test: none while a second click of the confirming one could still
+    /// come, so it lands on the client and is held back.
     fn draw(&mut self, render_device: &RenderDevice, look: EditorLook<'_>) -> Result<(), Error> {
         let (dpi, size) = self.surface.scale_and_size();
         let scale = DpiScale::from_dots_per_inch(dpi);
         let across = LogicalSize { width: scale.physical_to_logical(size.width as i32), height: scale.physical_to_logical(size.height as i32) };
         self.view.set_window(self.handle.is_foreground(), self.handle.is_maximized());
+        let base = BaseStill { key: Self::key_of(self.serial), size: (self.base.width(), self.base.height()), bgra: self.base.bytes() };
+        let scene = EditorScene { document: &self.document, base };
         let view = &mut self.view;
-        self.surface.draw(render_device, look.palette.surface_base, |context| draw_snap_editor(context, look, view, across))?;
+        self.surface.draw(render_device, look.palette.surface_base, |context| draw_snap_editor(context, look, view, across, &scene))?;
         self.follow_caption();
         Ok(())
     }
@@ -119,6 +149,7 @@ impl EditorInstance {
             return Ok(());
         }
         self.surface.resize(size, dpi)?;
+        self.view.set_dpi(dpi);
         self.icon.follow(self.handle, dpi, render_device);
         Ok(())
     }
@@ -128,6 +159,10 @@ impl SnapEditors {
     /// Whether `window` is an editor's.
     pub(super) fn holds(&self, window: WindowHandle) -> bool {
         self.open.iter().any(|editor| editor.handle == window)
+    }
+
+    fn find(&self, window: WindowHandle) -> Option<&EditorInstance> {
+        self.open.iter().find(|editor| editor.handle == window)
     }
 
     fn find_mut(&mut self, window: WindowHandle) -> Option<&mut EditorInstance> {
@@ -145,9 +180,14 @@ impl SnapEditors {
         self.open.iter().find(|editor| editor.serial == serial).map(|editor| editor.handle)
     }
 
-    /// Move every editor's surface onto `render_device`.
+    /// Move every editor's surface onto `render_device`, which holds none of
+    /// the stills: each is uploaded again from the pixels the editor keeps.
     pub(super) fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), crate::render::Error> {
-        self.open.iter_mut().try_for_each(|editor| editor.surface.rebind(render_device))
+        self.open.iter_mut().try_for_each(|editor| {
+            editor.surface.rebind(render_device)?;
+            render_device.upload_big_image(EditorInstance::key_of(editor.serial), &editor.base)
+        })?;
+        self.tip.rebind(render_device)
     }
 
     /// The serial a new editor takes.
@@ -200,10 +240,12 @@ impl AppState {
             editor.refused = still_refused(editor.refused, editor.handle.is_foreground());
             editor.handle.invalidate_all();
         }
+        self.drop_editor_tip();
     }
 
     /// The editor `window` took a new client size or scale: it draws at it.
     pub(super) fn on_snap_editor_resize(&mut self, window: WindowHandle, size: PhysicalSize, dpi: u32) {
+        self.drop_editor_tip();
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
         };
@@ -224,14 +266,25 @@ impl AppState {
 
     /// Close the editor `window` is, and only it; its button goes.
     pub(super) fn close_snap_editor(&mut self, window: WindowHandle) {
-        self.snap_editors.open.retain(|editor| editor.handle != window);
+        self.drop_editor_tip();
+        let device = &self.render_device;
+        self.snap_editors.open.retain(|editor| {
+            let stays = editor.handle != window;
+            if !stays {
+                device.release_big_image(EditorInstance::key_of(editor.serial));
+            }
+            stays
+        });
         self.refresh_window_lists();
     }
 
     /// Close every editor, as quitting begins.
     pub(super) fn close_snap_editors(&mut self) {
         if !self.snap_editors.open.is_empty() {
-            self.snap_editors.open.clear();
+            self.drop_editor_tip();
+            for editor in self.snap_editors.open.drain(..) {
+                self.render_device.release_big_image(EditorInstance::key_of(editor.serial));
+            }
             self.refresh_window_lists();
         }
     }

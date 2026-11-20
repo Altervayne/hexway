@@ -31,7 +31,7 @@ impl WorkerSupervisor {
             apps.worker.signal_stop();
         }
         if let Some(imagery) = &self.imagery {
-            imagery.worker.signal_stop();
+            imagery.signal_stop();
         }
         if let Some(window_facts) = &self.window_facts {
             window_facts.worker.signal_stop();
@@ -86,7 +86,7 @@ impl WorkerSupervisor {
             apps.worker.finish_by(deadline);
         }
         if let Some(imagery) = &mut self.imagery {
-            imagery.worker.finish_by(deadline);
+            imagery.finish_by(deadline);
         }
         super::state::milestone(super::state::Milestone::Quit);
         if let Some(window_facts) = &mut self.window_facts {

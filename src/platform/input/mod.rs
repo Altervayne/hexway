@@ -164,6 +164,9 @@ pub enum Key {
     Minus,
     /// An upper-case ASCII letter, with Ctrl held.
     Letter(char),
+    /// A top-row number key, 0 to 9, with Ctrl held and Alt not: Ctrl+0 and
+    /// Ctrl+1 set the Hexsnap editor's zoom.
+    ControlDigit(u8),
     /// A top-row number key, 0 to 9, by its place whatever the layout types
     /// on it; in a screen tool's overlay only.
     Digit(u8),

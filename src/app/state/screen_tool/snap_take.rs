@@ -50,7 +50,7 @@ impl AppState {
         let pointer = session.pointer;
         let capture = match cut_image(&session.frames, area) {
             Some(image) => {
-                let capture = EditorCapture { size: (image.width(), image.height()), saving: self.screen_tool.snap.save };
+                let capture = EditorCapture { image: image.clone(), saving: self.screen_tool.snap.save };
                 self.begin_capture(image, (hidden, false), chip_screen);
                 capture
             }

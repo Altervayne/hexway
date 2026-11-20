@@ -1,4 +1,4 @@
-//! The Windows account on the UI thread, memory only: read on the imagery
+//! The Windows account on the UI thread, memory only: read on the reads
 //! worker at startup (every name step) and at each Start open (the local
 //! steps, the picture's stamp, the policies, the power offer), never while
 //! the person's own name or picture stands in for that half, and read as
@@ -9,6 +9,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::imagery::Priority;
 use super::imagery_work::{ImageryJob, ImageryResult, ImageryWork};
 use super::setup::START_BUTTON_IMPORT;
 use super::timers::surface_timers::{ACCOUNT_NAME_TIMER, ACCOUNT_NAME_WAIT};
@@ -88,7 +89,7 @@ impl AppState {
             key: ACCOUNT_READ,
             work: ImageryWork::Account(ask),
         };
-        let sent = self.workers.imagery.as_ref().is_some_and(|imagery| imagery.worker.request(job));
+        let sent = self.workers.imagery.as_mut().is_some_and(|imagery| imagery.ask(job, Priority::Bar));
         let windows = &mut self.account.windows;
         let waiting = ask.name.is_some() && windows.name.is_none() && !windows.fallen_back;
         if !sent {

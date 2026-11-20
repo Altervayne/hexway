@@ -25,5 +25,23 @@ pub const EDITOR_KEEP_BOTH_HINT: TextKey = TextKey::new("hexsnap.editor_keep_bot
 /// The letter the Text tool's three size cells draw at three sizes.
 pub const EDITOR_TEXT_SAMPLE: TextKey = TextKey::new("hexsnap.editor_text_sample");
 pub const EDITOR_FIT: TextKey = TextKey::new("hexsnap.editor_fit");
+/// The note under the zoom menu: what 100 percent means.
+pub const EDITOR_ZOOM_NOTE: TextKey = TextKey::new("hexsnap.editor_zoom_note");
+/// Done's tip when the capture went to no file: it updates the clipboard.
+pub const EDITOR_DONE_CLIPBOARD: TextKey = TextKey::new("hexsnap.editor_done_clipboard");
+/// The tool rail's tips: each tool's name, and the line under three of them.
+pub const EDITOR_TOOL_SELECT: TextKey = TextKey::new("hexsnap.editor_tool_select");
+pub const EDITOR_TOOL_PEN: TextKey = TextKey::new("hexsnap.editor_tool_pen");
+pub const EDITOR_TOOL_HIGHLIGHTER: TextKey = TextKey::new("hexsnap.editor_tool_highlighter");
+pub const EDITOR_TOOL_ARROW: TextKey = TextKey::new("hexsnap.editor_tool_arrow");
+pub const EDITOR_TOOL_RECTANGLE: TextKey = TextKey::new("hexsnap.editor_tool_rectangle");
+pub const EDITOR_TOOL_ELLIPSE: TextKey = TextKey::new("hexsnap.editor_tool_ellipse");
+pub const EDITOR_TOOL_TEXT: TextKey = TextKey::new("hexsnap.editor_tool_text");
+pub const EDITOR_TOOL_STEP: TextKey = TextKey::new("hexsnap.editor_tool_step");
+pub const EDITOR_TOOL_HIDE: TextKey = TextKey::new("hexsnap.editor_tool_hide");
+pub const EDITOR_TOOL_CROP: TextKey = TextKey::new("hexsnap.editor_tool_crop");
+pub const EDITOR_TIP_SELECT: TextKey = TextKey::new("hexsnap.editor_tip_select");
+pub const EDITOR_TIP_HIDE: TextKey = TextKey::new("hexsnap.editor_tip_hide");
+pub const EDITOR_TIP_CROP: TextKey = TextKey::new("hexsnap.editor_tip_crop");
 /// A size in pixels: the title bar's, the status bar's and the crop's.
 pub const EDITOR_SIZE: TemplateKey<2> = TemplateKey::new("hexsnap.editor_size", ["width", "height"]);

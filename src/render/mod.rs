@@ -8,16 +8,14 @@ use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
 // Submodules.
-#[cfg_attr(not(test), expect(dead_code, reason = "no editor window draws a document's base yet"))]
 mod big_image;
-#[cfg_attr(not(test), expect(dead_code, reason = "no editor window draws a document yet"))]
 mod canvas;
-#[cfg_attr(not(test), expect(dead_code, reason = "no editor window draws a document's marks yet"))]
 mod canvas_path;
 mod color;
 mod composition;
 mod context_text;
 mod device;
+mod dot_grid;
 mod fill;
 mod frame;
 mod frame_image;
@@ -53,6 +51,9 @@ pub use layers::{
     Easing, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec, MotionScale, RevealEdge,
     Timing,
 };
+pub use big_image::Sampling;
+pub use canvas::DocumentView;
+pub use canvas_path::{OwnedPath, PathCap, PathFinish, PathJoin};
 pub use color::Color;
 pub use opacity::SurfaceOpacity;
 pub use presence::Presence;

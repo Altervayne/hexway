@@ -192,7 +192,7 @@ pub use own_windows_hide::hide_own_windows;
 pub use network::{
     Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
 };
-pub use path_probe::{DriveKind, PathPresence, drive_kind, probe_path};
+pub use path_probe::{DriveKind, PathPresence, drive_kind, is_network_path, probe_path};
 #[cfg(test)]
 pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};

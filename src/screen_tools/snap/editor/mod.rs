@@ -4,7 +4,7 @@
 //! (`steps`), what lies under a point and the grips of a mark (`hit`), the
 //! blocks of a pixelated region (`mosaic`) and every cap (`limits`). Marks lie
 //! in still pixels and never name the bitmap, so the model draws on nothing.
-#![expect(dead_code, reason = "no editor window reads the document model yet")]
+#![expect(dead_code, reason = "no tool edits a document and nothing hit-tests one yet")]
 
 // Submodules.
 pub(super) mod document;
@@ -14,3 +14,8 @@ pub(super) mod mark;
 pub(super) mod mosaic;
 pub(super) mod simplify;
 pub(super) mod steps;
+
+// What a window draws a document from.
+pub(crate) use document::Document;
+pub(crate) use mark::{Mark, MarkKind, StillPoint, StillRect, arrow_head};
+pub(crate) use mosaic::blocks;

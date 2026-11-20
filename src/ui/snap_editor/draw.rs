@@ -1,9 +1,11 @@
-//! One frame of the Hexsnap editor: the title bar, the strip with its rule,
-//! the rail with its rule, the status bar, and Done's menu over them when it
-//! is open. The window is cleared to the base surface first, which is also
-//! the canvas; each part records where it answers as it draws.
+//! One frame of the Hexsnap editor: the canvas, the title bar, the strip with
+//! its rule, the rail with its rule, the status bar, and Done's menu and the
+//! zoom menu over them when open. The window is cleared to the base surface
+//! first, which is also the canvas's ground; each part records where it
+//! answers as it draws.
 
 // -- Crate Imports --
+use super::draw_canvas::EditorScene;
 use super::layout::EditorFrame;
 use super::EditorView;
 use crate::config::BarStyle;
@@ -27,18 +29,21 @@ pub(super) fn rule_ink(palette: &Palette, style: BarStyle) -> Color {
     }
 }
 
-/// Draw the editor in a window of `size`, recording what answers in `view`.
+/// Draw the editor in a window of `size` showing `scene`, recording what
+/// answers in `view`.
 pub fn draw_snap_editor(
     context: &mut RenderContext<'_>,
     look: EditorLook<'_>,
     view: &mut EditorView,
     size: LogicalSize,
+    scene: &EditorScene<'_>,
 ) -> Result<(), RenderError> {
     view.hits.clear();
     let frame = EditorFrame::standard(size);
     let parts = (look.palette, look.style, look.catalog);
     let rule = rule_ink(look.palette, look.style);
     let scale = context.dpi_scale();
+    view.draw_canvas(context, (look.palette, look.style), frame.canvas, scene)?;
     view.draw_caption(context, parts, frame.title)?;
     let boxes = view.draw_strip(context, parts, frame.strip)?;
     let top = scale.snap(frame.strip_rule.top);
@@ -46,8 +51,9 @@ pub fn draw_snap_editor(
     view.draw_rail(context, (look.palette, look.style), frame.rail)?;
     let left = scale.snap(frame.rail_rule.left);
     context.fill_rect(LogicalRect { left, right: left + scale.device_pixel(), ..frame.rail_rule }, rule)?;
-    view.draw_status(context, parts, (frame.status, frame.canvas))?;
-    view.draw_done_menu(context, parts, &boxes)
+    let zoom = view.draw_status(context, parts, frame.status)?;
+    view.draw_done_menu(context, parts, &boxes)?;
+    view.draw_zoom_menu(context, parts, (frame.status, &zoom))
 }
 
 // #########
@@ -61,7 +67,18 @@ mod tests {
     use crate::locale::Catalog;
     use crate::render::RenderDevice;
     use crate::render::theme::Palette;
-    use crate::ui::snap_editor::{EDITOR_MINIMUM, EditorTarget, EditorView, HideStyle};
+    use crate::screen_tools::Document;
+    use crate::ui::snap_editor::{BaseStill, EDITOR_MINIMUM, EditorScene, EditorTarget, EditorView, HideStyle};
+
+    /// A document over a still of `size` pixels that the device holds no
+    /// image of, so the canvas draws the chrome's ground alone.
+    fn bare(size: (u32, u32)) -> Document {
+        Document::new(size.0, size.1).expect("a document")
+    }
+
+    fn scene(document: &Document, size: (u32, u32)) -> EditorScene<'_> {
+        EditorScene { document, base: BaseStill { key: 1, size, bgra: &[] } }
+    }
 
     const TOOLS: [EditorTool; 10] = [
         EditorTool::Select,
@@ -93,7 +110,9 @@ mod tests {
                     for (tool, hide) in variants {
                         let mut view = EditorView::restored(&EditorState::default(), (1920, 1080), dpi, true);
                         (view.tool, view.hide) = (tool, hide);
-                        let drawn = device.draw_pixels(side, dpi, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM));
+                        let document = bare((1920, 1080));
+                        let scene = scene(&document, (1920, 1080));
+                        let drawn = device.draw_pixels(side, dpi, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM, &scene));
                         drawn.expect("drawn");
                         let copy = left_of(&view, EditorTarget::Copy);
                         assert!(view.strip_reach <= copy, "{tag} {style:?} {dpi} {tool:?} {hide:?} reaches {}, Copy starts {copy}", view.strip_reach);
@@ -113,9 +132,31 @@ mod tests {
         for (saving, open, expected) in [(true, false, 0), (true, true, 2), (false, true, 0)] {
             let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, saving);
             view.menu_open = open;
-            device.draw_pixels(720, 96, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM)).expect("drawn");
+            let document = bare((800, 450));
+            let scene = scene(&document, (800, 450));
+            device.draw_pixels(720, 96, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM, &scene)).expect("drawn");
             assert_eq!(menu_choices(&view), expected, "saving {saving}, open {open}");
             assert_eq!(view.hits.iter().any(|(_, target)| *target == EditorTarget::DoneMenu), saving, "the chevron only when split");
+        }
+    }
+
+    #[test]
+    fn the_status_bar_answers_with_its_four_zoom_cells_and_the_zoom_menu_with_its_seven_choices_only_while_open() {
+        let device = RenderDevice::new().expect("a render device");
+        for tag in ["en", "fr"] {
+            let look = EditorLook { palette: &Palette::CORRIDOR, style: BarStyle::Console, catalog: Catalog::bundled(tag).expect("bundled") };
+            for (open, choices) in [(false, 0), (true, 7)] {
+                let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, true);
+                view.zoom_menu_open = open;
+                let document = bare((800, 450));
+                let scene = scene(&document, (800, 450));
+                device.draw_pixels(720, 96, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM, &scene)).expect("drawn");
+                let count = |wanted: fn(&EditorTarget) -> bool| view.hits.iter().filter(|(_, target)| wanted(target)).count();
+                assert_eq!(count(|target| matches!(target, EditorTarget::ZoomChoice(_))), choices, "{tag} open {open}");
+                let cells = |target: &EditorTarget| matches!(target, EditorTarget::ZoomOut | EditorTarget::ZoomIn | EditorTarget::ZoomMenu | EditorTarget::ZoomFit);
+                assert_eq!(count(cells), 4, "{tag}");
+                assert_eq!(count(|target| *target == EditorTarget::ZoomNote), usize::from(open));
+            }
         }
     }
 }

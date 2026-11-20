@@ -16,17 +16,17 @@ use super::super::AppState;
 use super::super::settings_windows::centred_client;
 use super::EditorInstance;
 use crate::config::{hexsnap_state_path, load_editor_state};
-use crate::platform::{Monitor, ScreenRectangle, WindowHandle};
+use crate::platform::{ImagePixels, Monitor, ScreenRectangle, WindowHandle};
 use crate::render::{DpiScale, LogicalSize};
-use crate::screen_tools::{CloseReason, VirtualPoint};
+use crate::screen_tools::{CloseReason, Document, VirtualPoint};
 use crate::ui::copy::SNAP_EDITOR_TITLE;
 use crate::ui::{EditorView, minimum_size, open_size};
 
-/// What an editor opens on: the capture's size in pixels, and whether it
-/// went to a file, which gives Done its two choices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What an editor opens on: the capture's pixels, and whether it went to a
+/// file, which gives Done its two choices.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app::state) struct EditorCapture {
-    pub(in crate::app::state) size: (u32, u32),
+    pub(in crate::app::state) image: ImagePixels,
     pub(in crate::app::state) saving: bool,
 }
 
@@ -66,11 +66,11 @@ impl AppState {
         pointer: Option<VirtualPoint>,
         capture: EditorCapture,
     ) {
-        let mut opened = None;
+        let (mut opened, mut capture) = (None, Some(capture));
         for step in HAND_OFF_STEPS {
             match (step, opened) {
                 (HandOffStep::CloseSession, _) => self.close_session_for_hand_off(),
-                (HandOffStep::CreateHidden, _) => match self.create_snap_editor((work_area, dpi), pointer, capture) {
+                (HandOffStep::CreateHidden, _) => match capture.take().and_then(|capture| self.create_snap_editor((work_area, dpi), pointer, capture)) {
                     Some(window) => opened = Some(window),
                     None => return self.end_screen_tool(CloseReason::Finished),
                 },
@@ -90,22 +90,36 @@ impl AppState {
         pointer: Option<VirtualPoint>,
         capture: EditorCapture,
     ) -> Option<WindowHandle> {
+        let size = (capture.image.width(), capture.image.height());
+        let document = match Document::new(size.0, size.1) {
+            Ok(document) => document,
+            Err(refusal) => {
+                eprintln!("hexway: the Hexsnap editor does not open a still of {} x {} pixels: {refusal:?}", size.0, size.1);
+                return None;
+            }
+        };
         // The centring reads only the work area and the scale.
         let screen = Monitor { device_name: String::new(), bounds: work_area, work_area, is_primary: false, dpi };
         let scale = DpiScale::from_dots_per_inch(dpi);
         let room = LogicalSize { width: scale.physical_to_logical(work_area.width()), height: scale.physical_to_logical(work_area.height()) };
-        let client = centred_client(&screen, open_size(capture.size, dpi, room));
+        let client = centred_client(&screen, open_size(size, dpi, room));
         let state = load_editor_state(hexsnap_state_path().as_deref());
-        let view = EditorView::restored(&state, capture.size, dpi, capture.saving);
+        let view = EditorView::restored(&state, size, dpi, capture.saving);
         let title = self.catalog().text(SNAP_EDITOR_TITLE);
         let serial = self.snap_editors.take_serial();
-        match EditorInstance::new(&self.render_device, (client, dpi), (title, serial), (pointer, view, minimum_size(room))) {
+        let still = (document, capture.image);
+        if let Err(error) = self.render_device.upload_big_image(EditorInstance::key_of(serial), &still.1) {
+            eprintln!("hexway: the Hexsnap editor could not hold its still: {error}");
+            return None;
+        }
+        match EditorInstance::new(&self.render_device, (client, dpi), (title, serial), (pointer, view, minimum_size(room)), still) {
             Ok(editor) => {
                 let window = editor.handle;
                 self.snap_editors.open.push(editor);
                 Some(window)
             }
             Err(error) => {
+                self.render_device.release_big_image(EditorInstance::key_of(serial));
                 eprintln!("hexway: the Hexsnap editor could not open: {error}");
                 None
             }

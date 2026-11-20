@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::target::{EditorOutcome, EditorTarget};
+use super::view::ZoomStop;
 use super::EditorView;
 use crate::config::{EditorDone, EditorInk, EditorThickness, EditorTool, HighlighterInk};
 use crate::render::theme::Rgb8;
@@ -70,9 +71,11 @@ impl EditorView {
     /// Done's open menu closes the menu and goes no further. Whether the
     /// view changed.
     pub fn press(&mut self, target: Option<EditorTarget>) -> bool {
-        let in_menu = matches!(target, Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneMenu));
-        let closes = self.menu_open && !in_menu;
-        self.menu_open &= !closes;
+        let in_done = matches!(target, Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneMenu));
+        let in_zoom = matches!(target, Some(EditorTarget::ZoomChoice(_) | EditorTarget::ZoomMenu | EditorTarget::ZoomNote));
+        let closes = (self.menu_open && !in_done) || (self.zoom_menu_open && !in_zoom);
+        self.menu_open &= in_done;
+        self.zoom_menu_open &= in_zoom;
         self.pressed = target.filter(|_| !closes);
         closes || self.pressed.is_some()
     }
@@ -91,15 +94,16 @@ impl EditorView {
         self.pressed.is_some()
     }
 
-    /// Whether Esc closed Done's menu, which it does before it closes the
-    /// window.
+    /// Whether Esc closed Done's menu or the zoom menu, which it does before
+    /// it closes the window.
     pub fn escape(&mut self) -> bool {
-        std::mem::take(&mut self.menu_open)
+        std::mem::take(&mut self.menu_open) | std::mem::take(&mut self.zoom_menu_open)
     }
 
-    /// The pointer left the window or lost its capture: nothing is held.
+    /// The pointer left the window or lost its capture: nothing is held, and
+    /// no pan goes on.
     pub fn let_go(&mut self) -> bool {
-        self.hover.take().is_some() | self.pressed.take().is_some()
+        self.hover.take().is_some() | self.pressed.take().is_some() | self.zoom.end_pan()
     }
 
     fn activate(&mut self, target: EditorTarget) -> EditorOutcome {
@@ -117,6 +121,15 @@ impl EditorView {
                 return EditorOutcome::Done(choice);
             }
             EditorTarget::DoneMenu => self.menu_open = !self.menu_open,
+            EditorTarget::ZoomOut => self.zoom.step(false),
+            EditorTarget::ZoomIn => self.zoom.step(true),
+            EditorTarget::ZoomFit => self.zoom.choose(ZoomStop::Fit),
+            EditorTarget::ZoomMenu => self.zoom_menu_open = !self.zoom_menu_open,
+            EditorTarget::ZoomChoice(stop) => {
+                self.zoom.choose(stop);
+                self.zoom_menu_open = false;
+            }
+            EditorTarget::ZoomNote => {}
             EditorTarget::Tool(tool) => self.tool = tool,
             EditorTarget::Ink(index) => self.choose_ink(index),
             EditorTarget::Thickness(index) => self.choose_thickness(index),
@@ -151,7 +164,7 @@ impl EditorView {
 
     /// What Done acts on now: its remembered choice when the capture went to
     /// a file, else the clipboard alone, which Replace names.
-    fn done_choice(&self) -> EditorDone {
+    pub(super) fn done_choice(&self) -> EditorDone {
         if self.saving { self.done } else { EditorDone::Replace }
     }
 }
@@ -252,6 +265,34 @@ mod tests {
         assert_eq!(view.tool, EditorTool::Select, "the press never armed the tool");
         click(&mut view, EditorTarget::DoneMenu);
         assert!(view.escape() && !view.escape(), "the first Esc closes the menu, the next is the window's");
+    }
+
+    #[test]
+    fn the_zoom_cells_step_the_zoom_and_the_percentage_opens_a_menu_a_choice_a_press_outside_or_escape_closes() {
+        use crate::render::LogicalRect;
+        use crate::ui::snap_editor::view::ZoomStop;
+        let mut view = view(EditorState::default());
+        view.zoom.set_canvas(LogicalRect { left: 53.0, top: 85.0, right: 1000.0, bottom: 608.0 });
+        assert_eq!(view.zoom.percent(), 100);
+        click(&mut view, EditorTarget::ZoomIn);
+        assert_eq!(view.zoom.percent(), 200);
+        click(&mut view, EditorTarget::ZoomOut);
+        click(&mut view, EditorTarget::ZoomOut);
+        assert_eq!(view.zoom.percent(), 50);
+        click(&mut view, EditorTarget::ZoomFit);
+        assert!(view.zoom.is_fit());
+        click(&mut view, EditorTarget::ZoomMenu);
+        assert!(view.zoom_menu_open);
+        assert_eq!(click(&mut view, EditorTarget::ZoomNote), EditorOutcome::Nothing);
+        assert!(view.zoom_menu_open, "the plate's own click leaves the menu open");
+        click(&mut view, EditorTarget::ZoomChoice(ZoomStop::Percent(25)));
+        assert_eq!(view.zoom.percent(), 25);
+        assert!(!view.zoom_menu_open, "a choice closes it");
+        click(&mut view, EditorTarget::ZoomMenu);
+        assert!(view.press(Some(EditorTarget::Tool(EditorTool::Pen))), "a press outside closes it and goes no further");
+        assert!(!view.zoom_menu_open);
+        click(&mut view, EditorTarget::ZoomMenu);
+        assert!(view.escape() && !view.zoom_menu_open && !view.escape());
     }
 
     #[test]

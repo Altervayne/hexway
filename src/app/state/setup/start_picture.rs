@@ -8,6 +8,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use super::super::picture_words::{NO_FOLDER, NOT_NOW};
 use super::super::settings_window::Pane;
@@ -105,11 +106,7 @@ impl AppState {
                 longest_side: STORED_SIDE,
             },
         };
-        let sent = self
-            .workers
-            .imagery
-            .as_ref()
-            .is_some_and(|imagery| imagery.worker.request(job));
+        let sent = self.workers.imagery.as_mut().is_some_and(|imagery| imagery.ask(job, Priority::Bar));
         if !sent {
             self.announce_in_settings(Phrase::new(NOT_NOW), None);
         }

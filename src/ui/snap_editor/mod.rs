@@ -3,37 +3,52 @@
 //! armed tool's parts on the left (`strip`, drawn by `strip_draw` and
 //! `strip_cells`) and Copy, Save as... and Done on the right (`done_button`,
 //! the Done menu included), the tool rail (`rail`) and the status bar
-//! (`status_bar`), where each sits (`layout`) and what each click asks
-//! (`target`, `choice`). The canvas between them is flat background. The view
-//! holds what the chrome remembers between frames: the armed tool and its ink,
-//! thickness and toggles, what Done does, the pointer's place, and the places
-//! the last frame drew, which the pointer is tested against.
+//! (`status_bar`, with the zoom menu in `zoom_menu`), where each sits
+//! (`layout`) and what each click asks (`target`, `choice`). The canvas between
+//! them shows the document (`draw_canvas`, which paints it through `paint`
+//! under the zoom and pan of `view`; the wheel, the pan and the zoom keys are
+//! in `canvas_input`). The view holds what the chrome remembers between
+//! frames: the armed tool and its ink, thickness and toggles, what Done does,
+//! the zoom, the pointer's place, and the places the last frame drew, which
+//! the pointer is tested against. The tips of the rail's cells and of Done
+//! are in `tip`.
 
 // Submodules.
+mod canvas_input;
 mod caption;
 mod choice;
 mod done_button;
 mod draw;
+mod draw_canvas;
 mod layout;
+mod paint;
 mod rail;
 mod status_bar;
 mod strip;
 mod strip_cells;
 mod strip_draw;
 mod target;
+mod tip;
+mod view;
+mod zoom_menu;
 
 // -- Crate Imports --
 use crate::config::{
     EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HexColour, HighlighterInk,
 };
 use crate::render::{LogicalPoint, LogicalRect};
+use view::ZoomView;
 
+pub use canvas_input::ZoomKey;
 pub use draw::{EditorLook, draw_snap_editor};
+pub use draw_canvas::EditorScene;
 #[cfg(test)]
 pub use layout::EDITOR_MINIMUM;
 pub use layout::{EDITOR_CAPTION_HEIGHT, caption_cells, minimum_size, open_size};
+pub use paint::BaseStill;
 pub use strip::HideStyle;
 pub use target::{CaptionPart, EditorOutcome, EditorTarget};
+pub use tip::EditorTipOwner;
 
 /// The editor's chrome: what is armed, what the pointer is over, and where
 /// the last frame put everything.
@@ -53,12 +68,13 @@ pub struct EditorView {
     plate: bool,
     hide: HideStyle,
     block: EditorThickness,
-    /// The still's size in pixels, and the screen scale it was taken on.
+    /// The still's size in pixels, and where it sits in the canvas.
     still: (u32, u32),
-    dpi: u32,
+    zoom: ZoomView,
     hover: Option<EditorTarget>,
     pressed: Option<EditorTarget>,
     menu_open: bool,
+    zoom_menu_open: bool,
     /// Whether Undo and Redo have a step to walk.
     can_undo: bool,
     can_redo: bool,
@@ -87,10 +103,11 @@ impl EditorView {
             hide: HideStyle::Solid,
             block: EditorThickness::Medium,
             still,
-            dpi,
+            zoom: ZoomView::new(still, dpi),
             hover: None,
             pressed: None,
             menu_open: false,
+            zoom_menu_open: false,
             can_undo: false,
             can_redo: false,
             active: false,

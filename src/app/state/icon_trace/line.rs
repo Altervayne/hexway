@@ -66,7 +66,7 @@ pub(super) struct Described {
 /// `work` as the trace describes it.
 pub(super) fn describe(work: &ImageryWork) -> Described {
     let (kind, pass, pixels, source) = match work {
-        ImageryWork::Icon { source, pixels, pass } => {
+        ImageryWork::Icon { source, pixels, pass, .. } => {
             let kind = if matches!(source, IconSource::Jump(_)) { Kind::JumpList } else { Kind::Other };
             (kind, Some(*pass), *pixels, Some(source.clone()))
         }
@@ -117,27 +117,35 @@ pub(super) fn anonymous_id(kind: &str, text: &str) -> String {
     format!("{:08x}", (hash ^ (hash >> 32)) as u32)
 }
 
+/// The anonymous id of `source`. Nothing on a drive is touched, so the UI
+/// thread may ask.
+pub(super) fn source_id(source: &IconSource) -> String {
+    match source {
+        IconSource::App(name) => anonymous_id("app", name),
+        IconSource::Path(path) => anonymous_id("path", path.trim()),
+        IconSource::Jump(JumpIcon::Location { path, index }) => anonymous_id("jump", &format!("{path}#{index}")),
+        IconSource::Jump(JumpIcon::Item(bytes)) => anonymous_id("jump-item", &format!("{bytes:?}")),
+    }
+}
+
 /// The anonymous id of `source` and the kind of drive it lies on, as a
 /// token: `local`, `network`, `missing`, `other` (removable, no letter),
 /// `packaged` (an app of the Store's kind) or `unknown`.
 pub(super) fn source_facts(source: &IconSource) -> (String, &'static str) {
-    let on_drive = |path: &str| match drive_kind(path) {
+    let on_drive = |path: &str| match drive_kind(&expand_environment_variables(path)) {
         DriveKind::Fixed => "local",
         DriveKind::Network => "network",
         DriveKind::Missing => "missing",
         DriveKind::Other => "other",
     };
-    match source {
-        IconSource::App(name) => {
-            let drive = if name.contains('!') { "packaged" } else { on_drive(&expand_environment_variables(name)) };
-            (anonymous_id("app", name), drive)
-        }
-        IconSource::Path(path) => (anonymous_id("path", path.trim()), on_drive(&expand_environment_variables(path.trim()))),
-        IconSource::Jump(JumpIcon::Location { path, index }) => {
-            (anonymous_id("jump", &format!("{path}#{index}")), on_drive(&expand_environment_variables(path)))
-        }
-        IconSource::Jump(JumpIcon::Item(bytes)) => (anonymous_id("jump-item", &format!("{bytes:?}")), "unknown"),
-    }
+    let drive = match source {
+        IconSource::App(name) if name.contains('!') => "packaged",
+        IconSource::App(name) => on_drive(name),
+        IconSource::Path(path) => on_drive(path.trim()),
+        IconSource::Jump(JumpIcon::Location { path, .. }) => on_drive(path),
+        IconSource::Jump(JumpIcon::Item(_)) => "unknown",
+    };
+    (source_id(source), drive)
 }
 
 /// How old a process is, in milliseconds, when the system created it at
@@ -153,6 +161,8 @@ pub(super) fn process_age_ms(created_ticks: u64, now_unix_ms: u64) -> u64 {
 /// The facts of one finished job, as the line says them.
 pub(super) struct JobLine {
     pub(super) at_ms: u64,
+    /// The worker that served it, by its thread's name.
+    pub(super) lane: &'static str,
     /// How long it waited in the queue; none when no one stamped its ask.
     pub(super) wait_ms: Option<u64>,
     pub(super) call_ms: u64,
@@ -167,13 +177,14 @@ pub(super) struct JobLine {
 }
 
 /// One line for a finished job:
-/// `5230ms wait=4012ms call=187ms kind=bar pass=cached result=miss
-/// drive=packaged src=9f3a01c2 px=24 depth=31`, all on one line.
+/// `5230ms lane=imagery wait=4012ms call=187ms kind=bar pass=cached
+/// result=miss drive=packaged src=9f3a01c2 px=24 depth=31`, all on one line.
 pub(super) fn job_line(job: &JobLine) -> String {
     let or_dash = |value: Option<String>| value.unwrap_or_else(|| "-".to_owned());
     format!(
-        "{}ms wait={} call={}ms kind={} pass={} result={} drive={} src={} px={} depth={}",
+        "{}ms lane={} wait={} call={}ms kind={} pass={} result={} drive={} src={} px={} depth={}",
         job.at_ms,
+        job.lane,
         or_dash(job.wait_ms.map(|wait| format!("{wait}ms"))),
         job.call_ms,
         job.kind.token(),
@@ -190,6 +201,12 @@ pub(super) fn job_line(job: &JobLine) -> String {
 /// the `queued` jobs not yet served.
 pub(super) fn milestone_line(at_ms: u64, name: &str, queued: usize) -> String {
     format!("{at_ms}ms milestone {name} queue={queued}")
+}
+
+/// A slow job's line: `at_ms` since the process started, the `lane` that
+/// holds it, how long it has been out, and its source's id or `-`.
+pub(super) fn slow_line(at_ms: u64, lane: &str, out_ms: u64, source: &str) -> String {
+    format!("{at_ms}ms slow lane={lane} out={out_ms}ms src={source}")
 }
 
 /// The first line: the version, the local start time, whether the sign-in

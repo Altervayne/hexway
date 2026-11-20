@@ -12,6 +12,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::imagery::Priority;
 use super::imagery_work::{ImageryJob, ImageryWork};
 use super::picture_words::{
     DIALOG_ALL_FILES, DIALOG_PICTURES, DIALOG_TITLE, NO_DIALOG, NO_FOLDER, NOT_NOW,
@@ -91,11 +92,7 @@ impl AppState {
                 longest_side,
             },
         };
-        let sent = self
-            .workers
-            .imagery
-            .as_ref()
-            .is_some_and(|imagery| imagery.worker.request(job));
+        let sent = self.workers.imagery.as_mut().is_some_and(|imagery| imagery.ask(job, Priority::Bar));
         if !sent {
             self.on_picture_imported(Err(Phrase::new(NOT_NOW)));
             return;

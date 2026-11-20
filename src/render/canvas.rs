@@ -6,6 +6,7 @@
 //! both, so they belong outside a scope, never inside one.
 
 // -- Windows Imports --
+use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
 use windows::Win32::Graphics::Direct2D::{D2D1_ELLIPSE, ID2D1DeviceContext};
 use windows_numerics::{Matrix3x2, Vector2};
 
@@ -13,7 +14,7 @@ use windows_numerics::{Matrix3x2, Vector2};
 use super::Error;
 use super::canvas_path::{OwnedPath, PathFinish};
 use super::color::Color;
-use super::geometry::{LogicalPoint, LogicalSize};
+use super::geometry::{LogicalPoint, LogicalRect, LogicalSize};
 use super::render_context::RenderContext;
 
 const ZERO: LogicalPoint = LogicalPoint { x: 0.0, y: 0.0 };
@@ -30,6 +31,7 @@ pub struct DocumentView {
 impl DocumentView {
     /// One document unit to one DIP, from the frame's own origin: the view an
     /// export at 96 DPI draws under.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no export of a document is made yet"))]
     pub const IDENTITY: DocumentView = DocumentView { origin: ZERO, scale: 1.0 };
 }
 
@@ -107,6 +109,18 @@ impl RenderContext<'_> {
         self.at_origin(|context| {
             // SAFETY: a fill on the bound device context.
             unsafe { context.FillEllipse(&ellipse, &brush) }
+        });
+        Ok(())
+    }
+
+    /// Fill `bounds` with `color`, unsnapped: an edge inside a device pixel
+    /// covers part of it.
+    pub fn fill_rectangle(&mut self, bounds: LogicalRect, color: Color) -> Result<(), Error> {
+        let brush = self.solid_brush(color)?;
+        let rectangle = D2D_RECT_F { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom };
+        self.at_origin(|context| {
+            // SAFETY: a fill on the bound device context.
+            unsafe { context.FillRectangle(&rectangle, &brush) }
         });
         Ok(())
     }

@@ -11,5 +11,5 @@ mod module_history;
 mod placement;
 mod record_window;
 
-pub(super) use converter_tip::ConverterTipSide;
+pub(super) use converter_tip::{ConverterTipSide, tip_anchor};
 pub(super) use placement::centred_client;

@@ -37,7 +37,7 @@ pub(super) mod countdown;
 pub(super) mod crop;
 pub(super) mod delay;
 mod edge_lines;
-mod editor;
+pub(super) mod editor;
 pub(super) mod file_name;
 mod found_controls;
 pub(super) mod grip_shape;

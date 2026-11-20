@@ -1,16 +1,18 @@
 //! The status bar: the still's size in pixels at the left, and at the right
-//! the zoom, out and in cells of 24 round a 52 wide percentage and a Fit
-//! word. A window opens with the still at 100 percent when it fits its canvas
-//! with 24 DIPs round it, else at Fit, which never passes 100.
+//! the zoom, out and in cells of 24 round a 52 wide percentage, which opens
+//! the zoom menu, and a Fit word. The percentage is the view's zoom: a window
+//! opens with the still at 100 percent when it fits its canvas with 24 DIPs
+//! round it, else at Fit, which never passes 100.
 
 // -- Crate Imports --
 use super::EditorView;
 use super::draw::rule_ink;
+use super::target::EditorTarget;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
-use crate::render::{DpiScale, Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::controls::centred_box;
+use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::ui::controls::{centred_box, control_plate};
 use crate::ui::copy::{EDITOR_FIT, EDITOR_SIZE};
 use crate::ui::glyphs::editor_glyphs::MINUS;
 use crate::ui::glyphs::glyph_edit::PLUS;
@@ -22,8 +24,6 @@ const CELL_GLYPH: f32 = 16.0;
 const GAP: f32 = 2.0;
 const FIT_LEAD: f32 = 4.0;
 const FIT_PADDING: f32 = 6.0;
-/// The room kept round a still at Fit.
-const FIT_ROOM: f32 = 24.0;
 
 /// Where the zoom's parts sit in the status bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -47,24 +47,15 @@ pub fn zoom_boxes(status: LogicalRect, fit_width: f32) -> ZoomBoxes {
     ZoomBoxes { out, level, into, fit }
 }
 
-/// The zoom, in whole percent, a still of `still` pixels taken at `dpi` shows
-/// at in `canvas`: 100 when it fits with 24 DIPs round it, else the fit.
-pub fn open_zoom_percent(canvas: LogicalRect, still: (u32, u32), dpi: u32) -> u32 {
-    let scale = DpiScale::from_dots_per_inch(dpi);
-    let across = scale.physical_to_logical(still.0 as i32).max(1.0);
-    let down = scale.physical_to_logical(still.1 as i32).max(1.0);
-    let fit = ((canvas.width() - FIT_ROOM * 2.0) / across).min((canvas.height() - FIT_ROOM * 2.0) / down).min(1.0);
-    ((fit * 100.0).round().max(1.0)) as u32
-}
-
 impl EditorView {
-    /// Draw the status bar in `status`, over its canvas `canvas`.
+    /// Draw the status bar in `status`, recording the zoom's cells, and say
+    /// where they sit.
     pub(super) fn draw_status(
-        &self,
+        &mut self,
         context: &mut RenderContext<'_>,
         (palette, style, catalog): (&Palette, BarStyle, &Catalog),
-        (status, canvas): (LogicalRect, LogicalRect),
-    ) -> Result<(), RenderError> {
+        status: LogicalRect,
+    ) -> Result<ZoomBoxes, RenderError> {
         let scale = context.dpi_scale();
         let top = scale.snap(status.top);
         context.fill_rect(LogicalRect { top, bottom: top + scale.device_pixel(), ..status }, rule_ink(palette, style))?;
@@ -75,12 +66,29 @@ impl EditorView {
         let fit_word = catalog.text(EDITOR_FIT);
         let fit_width = context.measure_text(fit_word, TextStyle::Caption).width;
         let boxes = zoom_boxes(status, fit_width);
+        let cells = [
+            (boxes.out, EditorTarget::ZoomOut),
+            (boxes.level, EditorTarget::ZoomMenu),
+            (boxes.into, EditorTarget::ZoomIn),
+            (boxes.fit, EditorTarget::ZoomFit),
+        ];
+        let mut inks = [palette.text_secondary, palette.text_primary, palette.text_secondary, palette.text_secondary];
+        for (index, (cell, target)) in cells.into_iter().enumerate() {
+            let (hovered, pressed) = self.is_hot(target);
+            if pressed || hovered || (target == EditorTarget::ZoomMenu && self.zoom_menu_open) {
+                let fill = if pressed { palette.surface_pressed } else { palette.surface_control };
+                context.fill_shape(&control_plate(style, cell, 4.0), Fill::Solid(fill))?;
+                inks[index] = palette.text_primary;
+            }
+            self.hits.push((cell, target));
+        }
         let finish = if style == BarStyle::Console { GlyphFinish::Square } else { GlyphFinish::Round };
-        context.stroke_glyph(&MINUS, centred_box(boxes.out, CELL_GLYPH), palette.text_secondary, finish)?;
-        context.stroke_glyph(&PLUS, centred_box(boxes.into, CELL_GLYPH), palette.text_secondary, finish)?;
-        let percent = format!("{}%", open_zoom_percent(canvas, self.still, self.dpi));
-        context.draw_text(&percent, TextStyle::Caption, boxes.level, palette.text_primary, TextAlignment::Center)?;
-        context.draw_text(fit_word, TextStyle::Caption, boxes.fit, palette.text_secondary, TextAlignment::Center)
+        context.stroke_glyph(&MINUS, centred_box(boxes.out, CELL_GLYPH), inks[0], finish)?;
+        context.stroke_glyph(&PLUS, centred_box(boxes.into, CELL_GLYPH), inks[2], finish)?;
+        let percent = format!("{}%", self.zoom.percent());
+        context.draw_text(&percent, TextStyle::Caption, boxes.level, inks[1], TextAlignment::Center)?;
+        context.draw_text(fit_word, TextStyle::Caption, boxes.fit, inks[3], TextAlignment::Center)?;
+        Ok(boxes)
     }
 }
 
@@ -90,7 +98,7 @@ impl EditorView {
 
 #[cfg(test)]
 mod tests {
-    use super::{open_zoom_percent, zoom_boxes};
+    use super::zoom_boxes;
     use crate::render::LogicalRect;
 
     #[test]
@@ -101,15 +109,5 @@ mod tests {
         assert_eq!((boxes.out.width(), boxes.level.width(), boxes.into.width()), (24.0, 52.0, 24.0));
         assert_eq!(boxes.level.left - boxes.out.right, 2.0);
         assert_eq!((boxes.out.top, boxes.out.bottom), (612.0, 636.0), "24 tall, centred on the bar");
-    }
-
-    #[test]
-    fn a_still_that_fits_opens_at_100_and_a_larger_one_at_fit_never_past_100() {
-        let canvas = LogicalRect { left: 53.0, top: 85.0, right: 954.0, bottom: 640.0 - 32.0 };
-        assert_eq!(open_zoom_percent(canvas, (800, 450), 96), 100);
-        assert_eq!(open_zoom_percent(canvas, (100, 50), 96), 100, "a small still is never enlarged");
-        let large = LogicalRect { left: 53.0, top: 85.0, right: 1888.0, bottom: 1008.0 - 32.0 };
-        assert_eq!(open_zoom_percent(large, (1920, 1080), 96), 78, "(891 - 48) / 1080, the height being the tighter");
-        assert_eq!(open_zoom_percent(canvas, (1200, 675), 144), 100, "the 150 percent screen's still is 800 x 450 DIPs");
     }
 }

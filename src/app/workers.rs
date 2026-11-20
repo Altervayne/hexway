@@ -131,7 +131,8 @@ pub struct WorkerSupervisor {
     pub launcher: Option<Launcher>,
     /// The apps worker: the installed apps, enumerated off the UI thread.
     pub apps: Option<AppsWorker>,
-    /// The imagery worker: icons at exact sizes, off the UI thread.
+    /// The imagery workers: two shell lanes for icons at exact sizes, and
+    /// the reads of the account and the programs, off the UI thread.
     pub imagery: Option<ImageryWorker>,
     /// What app each window belongs to, read off the UI thread.
     pub window_facts: Option<WindowFactsWorker>,

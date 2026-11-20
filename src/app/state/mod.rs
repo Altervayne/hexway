@@ -167,7 +167,7 @@ mod work_drain;
 pub use app_state::AppState;
 
 // Re-exported for `main` to load the settings into.
-pub(super) use {apps_list::AppsWorker, arranger::Arranger, imagery_work::ImageryWorker, launch_serve::Launcher};
+pub(super) use {apps_list::AppsWorker, arranger::Arranger, imagery::ImageryWorker, launch_serve::Launcher};
 pub use live_settings::StartupSettings;
 pub(in crate::app) use icon_trace::{Milestone, milestone};
 #[cfg(test)]

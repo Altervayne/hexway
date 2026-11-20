@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use super::badge_view::overlays_hidden;
 use crate::app::windows::badge_rules::{badge_of, is_entry};
@@ -106,12 +107,12 @@ impl AppState {
                 }
             }
         }
-        let Some(imagery) = &self.workers.imagery else {
+        let Some(imagery) = &mut self.workers.imagery else {
             return;
         };
         for (job, sequence) in jobs {
             let key = job.key;
-            if imagery.worker.request(job) {
+            if imagery.ask(job, Priority::Bar) {
                 side.thumb_asked.push(key);
                 side.thumb_held.push((key, sequence));
             }

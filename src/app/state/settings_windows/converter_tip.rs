@@ -14,7 +14,7 @@ use super::super::AppState;
 use super::super::timers::CONVERTER_TIP_TIMER;
 use crate::app::status::{CardStep, CardTiming, TimerAsk};
 use super::super::settings_instance::SettingsInstance;
-use crate::app::tip_surface::{TipLook, TipPlace, TipSurface};
+use crate::app::tip_surface::{TipLook, TipPlace, TipStand, TipSurface};
 use crate::platform::ScreenRectangle;
 use crate::render::{DpiScale, LogicalRect, RenderDevice};
 use crate::ui::{CardContent, ConverterTip, ConverterTipOwner};
@@ -143,7 +143,7 @@ impl AppState {
         let Some((tip, origin, (screen, dpi))) = shown else {
             return self.settings_app.converter_tip.surface.iter_mut().for_each(TipSurface::hide);
         };
-        let place = TipPlace { anchor: tip_anchor(origin, dpi, tip.anchor), screen, dpi };
+        let place = TipPlace { anchor: tip_anchor(origin, dpi, tip.anchor), screen, dpi, side: TipStand::Under };
         if self.settings_app.converter_tip.surface.is_none() {
             match TipSurface::new(&self.render_device) {
                 Ok(surface) => self.settings_app.converter_tip.surface = Some(surface),
@@ -165,7 +165,7 @@ impl AppState {
 /// The rectangle a control's tip stands under, on the desktop: `control`, in
 /// the window's DIPs, moved to the screen from the point where the window's
 /// client area starts.
-fn tip_anchor((left, top): (i32, i32), dpi: u32, control: LogicalRect) -> ScreenRectangle {
+pub(in crate::app::state) fn tip_anchor((left, top): (i32, i32), dpi: u32, control: LogicalRect) -> ScreenRectangle {
     let scale = DpiScale::from_dots_per_inch(dpi);
     let physical = |value: f32| scale.logical_to_physical(value);
     ScreenRectangle {

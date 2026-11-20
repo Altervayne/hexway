@@ -18,7 +18,7 @@ use super::super::timers::OVERLAY_TIP_TIMER;
 use super::ScreenTool;
 use super::active_tool::ActiveTool;
 use crate::app::status::{CardStep, CardTiming, TimerAsk};
-use crate::app::tip_surface::{TipLook, TipPlace, TipSurface};
+use crate::app::tip_surface::{TipLook, TipPlace, TipStand, TipSurface};
 use crate::platform::{ScreenRectangle, enumerate_monitors};
 use crate::render::{DpiScale, LogicalRect, RenderDevice};
 use crate::ui::copy::{HISTORY, KeyPart, combo_parts, layout_legend};
@@ -147,7 +147,7 @@ impl AppState {
         let Some(surface) = self.screen_tool.tip.surface.as_mut() else {
             return;
         };
-        let place = TipPlace { anchor, screen: bounds, dpi };
+        let place = TipPlace { anchor, screen: bounds, dpi, side: TipStand::Under };
         let content = CardContent { title: None, lines: words.lines().map(str::to_owned).collect() };
         let look = TipLook { style, palette: &palette, motion, recording };
         let drawn = surface.show(&self.render_device, (&content, &chord), (place, look));
@@ -192,7 +192,8 @@ impl AppState {
             return;
         };
         let look = TipLook { style, palette: &palette, motion, recording };
-        if let Err(error) = surface.show(&self.render_device, (&content, &[]), (TipPlace { anchor, screen, dpi }, look)) {
+        let place = TipPlace { anchor, screen, dpi, side: TipStand::Under };
+        if let Err(error) = surface.show(&self.render_device, (&content, &[]), (place, look)) {
             self.note_render_failure("a tip failed", &error);
         }
     }
@@ -224,7 +225,7 @@ fn tip_anchor(bounds: ScreenRectangle, scale: DpiScale, control: LogicalRect, fl
 #[cfg(test)]
 mod tests {
     use super::tip_anchor;
-    use crate::app::tip_surface::{TipPlace, tip_origin};
+    use crate::app::tip_surface::{TipPlace, TipStand, tip_origin};
     use crate::platform::ScreenRectangle;
     use crate::render::{DpiScale, LogicalRect};
 
@@ -234,7 +235,7 @@ mod tests {
 
     /// A 100 by 44 panel with an 8 pixel margin, 8 off the anchor.
     fn top_of(anchor: ScreenRectangle) -> i32 {
-        tip_origin(TipPlace { anchor, screen: SCREEN, dpi: 96 }, (116, 60), (8, 8)).1 + 8
+        tip_origin(TipPlace { anchor, screen: SCREEN, dpi: 96, side: TipStand::Under }, (116, 60), (8, 8)).1 + 8
     }
 
     #[test]
@@ -255,7 +256,8 @@ mod tests {
         assert_eq!((anchor.left, anchor.bottom), (1920 + 600, 135), "DIPs to the screen's pixels");
         let at_the_edge = LogicalRect { left: 1270.0, right: 1280.0, ..CONTROL };
         let edge = tip_anchor(SCREEN, scale, at_the_edge, 90.0);
-        let (left, _) = tip_origin(TipPlace { anchor: edge, screen: SCREEN, dpi: 144 }, (116, 60), (8, 8));
+        let place = TipPlace { anchor: edge, screen: SCREEN, dpi: 144, side: TipStand::Under };
+        let (left, _) = tip_origin(place, (116, 60), (8, 8));
         assert_eq!(left + 116, 3840, "clamped to the screen's right edge");
     }
 }

@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use super::cell_id;
 use crate::render::DpiScale;
@@ -55,11 +56,11 @@ impl AppState {
                 TrayPicture::Copied(copy) => Some((cell_id(icon.key), Arc::clone(copy))),
                 TrayPicture::Unavailable => None,
             });
-            let (Some((icon, copy)), Some(imagery)) = (copy, &self.workers.imagery) else {
+            let (Some((icon, copy)), Some(imagery)) = (copy, &mut self.workers.imagery) else {
                 continue;
             };
             let job = ImageryJob { key, work: ImageryWork::TrayPicture { copy, pixels, ink, surface, icon, serial } };
-            if imagery.worker.request(job) {
+            if imagery.ask(job, Priority::Bar) {
                 self.tray.asked.push(key);
                 self.note_tray_request(icon, serial, key);
             }

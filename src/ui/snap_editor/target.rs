@@ -3,6 +3,7 @@
 
 // -- Crate Imports --
 use super::strip::HideStyle;
+use super::view::ZoomStop;
 use crate::config::{EditorDone, EditorTool};
 
 /// A caption button.
@@ -36,6 +37,16 @@ pub enum EditorTarget {
     /// Done's chevron, which opens its menu.
     DoneMenu,
     DoneChoice(EditorDone),
+    /// The status bar's out and in cells, its percentage (which opens the
+    /// zoom menu) and its Fit word.
+    ZoomOut,
+    ZoomIn,
+    ZoomMenu,
+    ZoomFit,
+    ZoomChoice(ZoomStop),
+    /// The zoom menu's plate under its choices, which takes a click and does
+    /// nothing.
+    ZoomNote,
 }
 
 /// What a click asks of the window once the view has taken what concerns it.

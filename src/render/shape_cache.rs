@@ -121,7 +121,6 @@ impl ShapeCache {
 
     /// The stroke style for `finish`, built on first use; a full list starts
     /// over before it stores.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no editor window strokes a document's marks yet"))]
     pub(super) fn stroke_style(&mut self, factory: &ID2D1Factory1, finish: PathFinish) -> Result<ID2D1StrokeStyle1, Error> {
         let key = (finish.cap, finish.join, finish.miter_limit.to_bits());
         if let Some((_, style)) = self.strokes.iter().find(|(candidate, _)| *candidate == key) {

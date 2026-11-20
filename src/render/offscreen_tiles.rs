@@ -13,11 +13,25 @@ use super::offscreen::read_back;
 use super::render_context::RenderContext;
 use crate::platform::ImagePixels;
 
-/// Pixels a side of the tiles a picture draws in.
+/// The side of the tiles a picture past `LARGE_PICTURE` pixels draws in, so
+/// no tile takes long.
+const LARGE_TILE_SIDE: u32 = 2048;
+const LARGE_PICTURE: u64 = 16 << 20;
+/// A side the tests tile a small picture at, to cross a tile's edge.
+#[cfg(test)]
 const TILE_SIDE: u32 = 4096;
 
 /// One DIP to one pixel.
 const PICTURE_DPI: u32 = 96;
+
+/// The side of the tiles a picture of `width` by `height` pixels draws in on
+/// a device whose bitmaps reach `limit` a side: one tile for a picture up to
+/// `LARGE_PICTURE` pixels, whatever its shape, unless it is wider than the
+/// device allows; smaller tiles above.
+fn tile_side_for(width: u32, height: u32, limit: u32) -> u32 {
+    let side = if u64::from(width) * u64::from(height) > LARGE_PICTURE { LARGE_TILE_SIDE } else { width.max(height) };
+    side.min(limit)
+}
 
 impl RenderDevice {
     /// Draw `paint` into a transparent picture `width` by `height` pixels at
@@ -30,7 +44,9 @@ impl RenderDevice {
         height: u32,
         paint: impl FnMut(&mut RenderContext<'_>) -> Result<(), Error>,
     ) -> Result<ImagePixels, Error> {
-        self.draw_pixels_tiled(width, height, TILE_SIDE, paint)
+        // SAFETY: a plain query on the device context.
+        let limit = unsafe { self.device_context().GetMaximumBitmapSize() };
+        self.draw_pixels_tiled(width, height, tile_side_for(width, height, limit), paint)
     }
 
     /// `draw_pixels_sized` in tiles `tile_side` pixels a side.
@@ -75,7 +91,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     // -- Crate Imports --
-    use super::TILE_SIDE;
+    use super::{LARGE_TILE_SIDE, TILE_SIDE, tile_side_for};
     use crate::platform::ImagePixels;
     use crate::render::big_image::Sampling;
     use crate::render::canvas::DocumentView;
@@ -193,6 +209,20 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_past_16_megapixels_draws_in_smaller_tiles() {
+        const LIMIT: u32 = 16384;
+        assert_eq!(tile_side_for(4096, 4096, LIMIT), 4096, "16 MP exactly is one tile");
+        assert_eq!(tile_side_for(5120, 2880, LIMIT), 5120, "14.7 MP is one tile whatever its shape");
+        assert_eq!(tile_side_for(5000, 300, LIMIT), 5000);
+        assert_eq!(tile_side_for(16384, 1000, LIMIT), 16384);
+        assert_eq!(tile_side_for(20000, 500, LIMIT), LIMIT, "wider than the device allows: tiled at its limit");
+        assert_eq!(tile_side_for(5760, 3600, LIMIT), LARGE_TILE_SIDE, "20.7 MP is tiled at 2048");
+        assert_eq!(tile_side_for(11520, 2160, LIMIT), LARGE_TILE_SIDE, "24.9 MP");
+        assert_eq!(tile_side_for(8000, 8000, LIMIT), LARGE_TILE_SIDE, "64 MP");
+        assert_eq!(tile_side_for(8000, 8000, 1024), 1024, "a small device keeps to its own limit");
+    }
+
+    #[test]
     fn a_tiled_picture_matches_the_same_picture_read_back_in_one_tile() {
         let device = RenderDevice::new().expect("a render device");
         let size = (5000, 300);
@@ -200,7 +230,7 @@ mod tests {
         let marks = mixed_marks(size.0, size.1, 120);
         let mut tiles = 0;
         let tiled = device
-            .draw_pixels_sized(size.0, size.1, |context| {
+            .draw_pixels_tiled(size.0, size.1, TILE_SIDE, |context| {
                 tiles += 1;
                 paint_document(context, size, &marks)
             })
@@ -239,7 +269,7 @@ mod tests {
         slant.move_to(point(4060.0, 18.0)).line_to(point(4130.0, 35.0));
         let white = Color::from_rgb8(255, 255, 255);
         let drawn = device
-            .draw_pixels_sized(width, height, |context| {
+            .draw_pixels_tiled(width, height, TILE_SIDE, |context| {
                 context.with_document(DocumentView::IDENTITY, |document| {
                     document.stroke_path(&level, 5.0, white, ROUND)?;
                     document.stroke_path(&slant, 3.0, white, ROUND)
@@ -277,7 +307,7 @@ mod tests {
         let white = Color::from_rgb8(255, 255, 255);
         let mut tiles = 0;
         let drawn = device
-            .draw_pixels_sized(width, height, |context| {
+            .draw_pixels_tiled(width, height, TILE_SIDE, |context| {
                 tiles += 1;
                 context.with_document(DocumentView::IDENTITY, |document| {
                     document.stroke_path(&upright, 5.0, white, ROUND)?;

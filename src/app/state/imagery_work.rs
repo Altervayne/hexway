@@ -1,69 +1,44 @@
-//! The imagery worker, started with the application, and what it does off
-//! the UI thread: a shell icon at an exact size, another app's window's own
-//! icon (asking the window, under a short timeout), a tray icon, an app's
-//! overlay icon or a thumbnail toolbar button's icon from the tray's own
-//! copy, a tile's own picture decoded for the exact box it fills, a media
-//! session's art decoded from memory for its box, the Windows account (its
-//! name, policies and power offer, and its picture for the avatar), the
-//! names programs give themselves, and a picked picture imported into the
-//! images folder (caps checked, shrunk, encoded as PNG, then written once
-//! under its content name). Only a stored picture's bare name is ever turned
-//! into a path, and only inside the images folder.
+//! What the imagery workers do off the UI thread (`imagery_worker` starts
+//! them): a shell icon at an exact size (none for an app whose shortcut
+//! points at a network path), another app's window's own icon (asking the
+//! window, under a short timeout), a tray icon, an app's overlay icon or a
+//! thumbnail toolbar button's icon from the tray's own copy, a tile's own
+//! picture decoded for the exact box it fills, a media session's art decoded
+//! from memory for its box, the Windows account (its name, policies and
+//! power offer, and its picture for the avatar), the names programs give
+//! themselves, and a picked picture imported into the images folder (caps
+//! checked, shrunk, encoded as PNG, then written once under its content
+//! name). Only a stored picture's bare name is ever turned into a path, and
+//! only inside the images folder.
 
 // -- Std Imports --
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 
 // -- Crate Imports --
-use super::AppState;
 use super::apps_list::program_names::read_programs;
 use super::picture_words::{not_stored, refusal_phrase};
 use crate::app::windows::program_cache::SharedProgramCache;
 use crate::app::account::{AccountAsk, AccountReading, read_account};
-use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue};
-use crate::error::Error;
-use crate::config::{image_file, store_image};
+use crate::config::{expand_environment_variables, image_file, store_image};
+use crate::jump::JumpIcon;
 use crate::platform::{
-    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, SystemEvent, decode_art, decode_picture,
-    import_picture, read_account_picture, shell_icon, window_icon,
+    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, decode_art, decode_picture, import_picture,
+    is_network_path, read_account_picture, shell_icon, window_icon,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::{IconOf, PictureFit as ShownFit};
 
-/// The imagery worker and the queue it answers through.
-pub(in crate::app) struct ImageryWorker {
-    pub(in crate::app) worker: RequestWorker<ImageryJob>,
-    pub(in crate::app) outcomes: OutcomeQueue<ImageryOutcome>,
-}
-
-impl AppState {
-    /// Start the imagery worker.
-    pub(super) fn spawn_imagery_worker(&mut self) -> Result<(), Error> {
-        let outcomes = outcome_queue();
-        let poster = self.host.handle().worker_poster();
-        let worker = RequestWorker::spawn(
-            "imagery",
-            ServeOrder::NewestFirst,
-            std::sync::Arc::clone(&outcomes),
-            move || {
-                if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
-                    eprintln!("hexway: an icon could not be reported: {error}");
-                }
-            },
-            super::icon_trace::traced(serve),
-        )
-        .map_err(crate::app::Error::from)?;
-        self.workers.imagery = Some(ImageryWorker { worker, outcomes });
-        Ok(())
-    }
-}
-
 /// One piece of work for the worker.
+#[derive(Clone)]
 pub(in crate::app) enum ImageryWork {
     Icon {
         source: IconSource,
         pixels: u32,
         pass: IconPass,
+        /// The target of the shortcut an app is, when it is one: on a
+        /// network path, the app has no icon, as a path there has none.
+        link_target: Option<String>,
     },
     /// A window's own icon.
     WindowIcon { window: ForeignWindow, pixels: u32 },
@@ -117,6 +92,7 @@ pub(in crate::app) enum ImageryWork {
 }
 
 /// A job: its work and the key its pixels are kept under.
+#[derive(Clone)]
 pub(in crate::app) struct ImageryJob {
     pub(in crate::app) key: u64,
     pub(in crate::app) work: ImageryWork,
@@ -139,11 +115,10 @@ pub(in crate::app) struct ImageryOutcome {
 
 pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
     let result = match &job.work {
-        ImageryWork::Icon {
-            source,
-            pixels,
-            pass,
-        } => ImageryResult::Pixels(shell_icon(source, *pixels, *pass)),
+        ImageryWork::Icon { source, pixels, pass, link_target } => ImageryResult::Pixels(match link_target {
+            Some(target) if behind_network(target) => IconResult::Unavailable,
+            _ => shell_icon(source, *pixels, *pass),
+        }),
         ImageryWork::WindowIcon { window, pixels } => {
             ImageryResult::Pixels(window_icon(*window, *pixels))
         }
@@ -181,6 +156,12 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
     ImageryOutcome { job, result }
 }
 
+/// Whether a shortcut's `link_target` (`%VAR%` expanded) is on a network
+/// path, so the app it opens is given no icon and the shell is not asked.
+pub(in crate::app::state) fn behind_network(link_target: &str) -> bool {
+    is_network_path(&expand_environment_variables(link_target.trim()))
+}
+
 /// A tray icon's copy at `pixels` square, re-inked to `ink` when it is a
 /// dark grey glyph against a surface of relative luminance `surface`.
 fn tray_pixels(copy: &crate::platform::TrayIconCopy, pixels: u32, ink: (u8, u8, u8), surface: f32) -> IconResult {
@@ -196,12 +177,14 @@ fn tray_pixels(copy: &crate::platform::TrayIconCopy, pixels: u32, ink: (u8, u8, 
 
 /// The work an icon request asks for, or `None` for a picture with no folder
 /// or with a name that is not one, or a window no longer there. `window_of`
-/// finds a tracked window by its handle bits and process.
+/// finds a tracked window by its handle bits and process; `link_of` the
+/// target of the shortcut an installed app is, by its parsing name.
 pub(in crate::app) fn work_of(
     of: &IconOf,
     pixels: u32,
     images_folder: Option<&PathBuf>,
     window_of: &dyn Fn(isize, u32) -> Option<ForeignWindow>,
+    link_of: &dyn Fn(&str) -> Option<String>,
 ) -> Option<ImageryWork> {
     Some(match of {
         IconOf::Window { bits, process_id, .. } => ImageryWork::WindowIcon {
@@ -212,11 +195,13 @@ pub(in crate::app) fn work_of(
             source: IconSource::App(name.clone()),
             pixels,
             pass: IconPass::Cached,
+            link_target: link_of(name),
         },
         IconOf::Path(path) => ImageryWork::Icon {
             source: IconSource::Path(path.clone()),
             pixels,
             pass: IconPass::Cached,
+            link_target: None,
         },
         IconOf::Picture {
             name,
@@ -234,7 +219,12 @@ pub(in crate::app) fn work_of(
             fit: picture_fit(*fit),
         },
         IconOf::AccountPicture { width, height, .. } => ImageryWork::AccountPicture { size: (*width, *height) },
-        IconOf::Jump(icon) => ImageryWork::Icon { source: IconSource::Jump(icon.clone()), pixels, pass: IconPass::Cached },
+        // A location is read from its file, which the shell's cache never
+        // holds, so it skips the cached pass.
+        IconOf::Jump(icon) => {
+            let pass = if matches!(icon, JumpIcon::Location { .. }) { IconPass::Full } else { IconPass::Cached };
+            ImageryWork::Icon { source: IconSource::Jump(icon.clone()), pixels, pass, link_target: None }
+        }
     })
 }
 

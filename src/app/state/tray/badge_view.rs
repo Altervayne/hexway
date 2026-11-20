@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use crate::app::quiet::Calm;
 use crate::app::windows::badge_rules::{badge_of, group_overlay, group_progress};
@@ -125,7 +126,7 @@ impl AppState {
         scales.push(self.start.dpi);
         scales.sort_unstable();
         scales.dedup();
-        let Some(imagery) = &self.workers.imagery else {
+        let Some(imagery) = &mut self.workers.imagery else {
             return;
         };
         let side = &mut self.tray.badges;
@@ -134,7 +135,7 @@ impl AppState {
         let jobs = overlay_jobs(&side.book, &scales, skip);
         for job in jobs {
             let key = job.key;
-            if imagery.worker.request(job) {
+            if imagery.ask(job, Priority::Bar) {
                 side.asked.push(key);
             }
         }

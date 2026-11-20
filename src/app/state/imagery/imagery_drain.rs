@@ -1,10 +1,12 @@
-//! Taking the imagery worker's answers on the UI thread: pixels upload to the
-//! device, a cache miss is asked for again in full, and a source the shell
-//! has no icon for is marked so its row keeps its initial. Each surface that
-//! draws a settled key repaints once: the bars, the window list surface by
-//! the keys its own rows draw, the status window while it shows the tray's
-//! face, the balloon banners that show a tray picture that settled, Start
-//! and Settings.
+//! Taking the imagery workers' answers on the UI thread, which frees each
+//! shell lane for its next job, handed out once the answers are through:
+//! pixels upload to the device, a cache miss is queued again in full at its
+//! rank, and a source the shell has no icon
+//! for is marked so its row keeps its initial. Each surface that draws a
+//! settled key repaints once: the bars, the window list surface by the keys
+//! its own rows draw, the status window while it shows the tray's face, the
+//! balloon banners that show a tray picture that settled, Start and
+//! Settings.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -14,7 +16,6 @@ use super::super::AppState;
 use super::super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork};
 use super::super::status::StatusKind;
 use super::window_icon_keys::WindowIconKeys;
-use crate::app::request_worker::take_outcomes;
 use crate::platform::{IconPass, IconResult};
 
 /// What became of one of the worker's answers on the UI thread.
@@ -71,10 +72,11 @@ impl AppState {
     /// Take the worker's icons: upload what came, ask again for what the
     /// cache missed.
     pub(in crate::app::state) fn drain_icons(&mut self) {
-        let Some(imagery) = &self.workers.imagery else {
+        let Some(imagery) = &mut self.workers.imagery else {
             return;
         };
-        let outcomes = take_outcomes(&imagery.outcomes);
+        let outcomes = imagery.take_answers();
+        self.release_overdue_app_icons();
         let flyout_keys = self.open_flyout_icon_keys();
         let mut settled_keys = Vec::new();
         let mut settled_for_bars = false;
@@ -125,12 +127,8 @@ impl AppState {
                     }
                 }
                 IconResult::NotCached => {
-                    if let ImageryWork::Icon { source, pixels, .. } = job.work {
-                        let work = ImageryWork::Icon {
-                            source,
-                            pixels,
-                            pass: IconPass::Full,
-                        };
+                    if let ImageryWork::Icon { source, pixels, link_target, .. } = job.work {
+                        let work = ImageryWork::Icon { source, pixels, pass: IconPass::Full, link_target };
                         again.push(ImageryJob { key: job.key, work });
                     }
                     IconAnswer::Missed
@@ -161,15 +159,16 @@ impl AppState {
         }
         for job in again {
             let key = job.key;
+            let priority = self.icon_priority(key);
             self.trace_ask(&job);
-            if self
-                .workers
-                .imagery
-                .as_ref()
-                .is_some_and(|imagery| imagery.worker.request(job))
-            {
+            if self.workers.imagery.as_mut().is_some_and(|imagery| imagery.queue(job, priority)) {
                 self.icons.in_flight.push(key);
             }
+        }
+        // Once, after the misses are queued, so a bar's full pass never
+        // waits behind a prefetch handed out before it.
+        if let Some(imagery) = &mut self.workers.imagery {
+            imagery.hand_out();
         }
         if let Some(error) = failure {
             self.note_render_failure("icon upload failed", &error);

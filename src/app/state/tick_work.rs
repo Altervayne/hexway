@@ -39,6 +39,7 @@ impl AppState {
                 self.tick_takeover();
                 self.click_net_tick();
                 self.mark_busy_for_setup();
+                self.release_overdue_app_icons();
                 self.tick_start_badges(reading.second);
                 for index in 0..self.bars.len() {
                     let changed = self.bars[index].bar.on_clock_tick(reading);
@@ -98,6 +99,7 @@ impl AppState {
             TimerTick::ConverterTip => self.on_converter_tip_timer(),
             TimerTick::ConverterJump => self.on_converter_jump_timer(),
             TimerTick::PrintScreenRetry => self.on_print_screen_retry(),
+            TimerTick::EditorTip => self.on_editor_tip_timer(),
             TimerTick::Unrecognized => {}
         }
     }

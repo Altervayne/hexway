@@ -1,12 +1,13 @@
 //! The icon trace: a file that says, for one run of Hexway, how long each
-//! icon job waited and ran, who asked for it, which pass it was, and how it
-//! ended, with a line at each milestone of the start. It is off unless the
-//! person switches it on (`log_file`), and changes nothing of how icons load:
-//! the imagery worker's `serve` is wrapped, never altered. The worker pushes
-//! each line to a buffer under a short lock; the UI thread writes the buffer
-//! to the file after each batch of answers, at each milestone and at quit, so
-//! a line never holds the worker up on the disk. A source is named by a
-//! short hash and its drive kind, never by a path or a name (`line`).
+//! icon job waited and ran, on which lane, who asked for it, which pass it
+//! was, and how it ended, with a line at each milestone of the start and for
+//! each job out long enough to be slow. It is off unless the person switches
+//! it on (`log_file`), and changes nothing of how icons load: each imagery
+//! worker's `serve` is wrapped, never altered. A worker pushes each line to
+//! a buffer under a short lock; the UI thread writes the buffer to the file
+//! after each batch of answers, at each milestone and at quit, so a line
+//! never holds the worker up on the disk. A source is named by a short hash
+//! and its drive kind, never by a path or a name (`line`).
 
 // Submodules.
 mod line;
@@ -19,13 +20,13 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
-use super::imagery_work::{ImageryJob, ImageryOutcome};
+use super::imagery_work::{ImageryJob, ImageryOutcome, ImageryWork};
 use crate::app::{LaunchMode, launch_mode};
 use crate::platform::{current_local_time, milliseconds_since_boot, own_process};
-use line::{JobLine, describe, header_line, job_line, milestone_line, pass_token, process_age_ms, result_token, source_facts};
+use line::{JobLine, describe, header_line, job_line, milestone_line, pass_token, process_age_ms, result_token, slow_line, source_facts, source_id};
 pub(super) use line::Kind;
 
 /// A moment of the start the trace marks once.
@@ -120,13 +121,14 @@ impl Recorder {
         }
     }
 
-    /// Say one finished job.
-    fn note_served(&self, outcome: &ImageryOutcome, stamp: Option<Stamp>, started: Instant) {
+    /// Say one finished job, which `lane` served.
+    fn note_served(&self, lane: &'static str, outcome: &ImageryOutcome, stamp: Option<Stamp>, started: Instant) {
         let (at_ms, call_ms) = (self.at_ms(), started.elapsed().as_millis() as u64);
         let described = describe(&outcome.job.work);
         let (source, drive) = described.source.as_ref().map_or_else(|| ("-".to_owned(), "unknown"), source_facts);
         let line = job_line(&JobLine {
             at_ms,
+            lane,
             wait_ms: stamp.as_ref().map(|stamp| started.saturating_duration_since(stamp.at).as_millis() as u64),
             call_ms,
             kind: stamp.as_ref().map_or(described.kind, |stamp| stamp.kind),
@@ -212,9 +214,24 @@ pub(super) fn flush() {
     }
 }
 
-/// `serve`, timed and told to the trace when it runs; its answers are
-/// exactly `serve`'s.
-pub(super) fn traced<Serve>(mut serve: Serve) -> impl FnMut(ImageryJob, &AtomicBool) -> ImageryOutcome + Send + 'static
+/// Note that the job `lane` holds has been out `out_for`, which counts as
+/// slow; `source` is its source's id, when known.
+pub(super) fn slow(lane: &str, out_for: Duration, source: Option<&str>) {
+    if let Some(recorder) = RECORDER.get() {
+        let line = slow_line(recorder.at_ms(), lane, out_for.as_millis() as u64, source.unwrap_or("-"));
+        locked(&recorder.inner).lines.push(line);
+    }
+}
+
+/// The id the trace names `work`'s source by, while it runs.
+pub(super) fn traced_source(work: &ImageryWork) -> Option<String> {
+    RECORDER.get()?;
+    describe(work).source.as_ref().map(source_id)
+}
+
+/// `serve` on the worker `lane`, timed and told to the trace when it runs;
+/// its answers are exactly `serve`'s.
+pub(super) fn traced<Serve>(lane: &'static str, mut serve: Serve) -> impl FnMut(ImageryJob, &AtomicBool) -> ImageryOutcome + Send + 'static
 where
     Serve: FnMut(ImageryJob, &AtomicBool) -> ImageryOutcome + Send + 'static,
 {
@@ -225,7 +242,7 @@ where
         let started = Instant::now();
         let stamp = locked(&recorder.inner).stamps.remove(&job.key);
         let outcome = serve(job, stop);
-        recorder.note_served(&outcome, stamp, started);
+        recorder.note_served(lane, &outcome, stamp, started);
         outcome
     }
 }

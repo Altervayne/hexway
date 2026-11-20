@@ -1,7 +1,8 @@
-//! Icons, from the imagery worker to the device. Start says which icons its
+//! Icons, from the imagery workers to the device. Start says which icons its
 //! view wants at the exact pixel size; each one the device does not hold and
-//! no request is out for goes to the worker, first from the shell's cache and
-//! then, if that misses, extracted. The pixels upload on the UI thread. The
+//! no request is out for is queued for the shell lanes by how soon it is
+//! wanted (a bar's first), first from the shell's cache and then, if that
+//! misses, extracted. The pixels upload on the UI thread. The
 //! first page's icons keep a copy in memory, so a rebuilt device shows them
 //! at once; everything else is asked for again as it is wanted. An icon on
 //! its way shows as loading; a source the shell cannot give an icon for is
@@ -10,7 +11,13 @@
 //! the tile its automatic look. Its answers are taken in `imagery_drain`.
 
 // Submodules.
+mod awaiting_apps;
 mod imagery_drain;
+mod imagery_worker;
+mod job_queue;
+#[cfg(test)]
+mod lanes_tests;
+mod shell_lanes;
 mod window_icon_keys;
 #[cfg(test)]
 mod work_tests;
@@ -22,6 +29,9 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::icon_trace::{self, Kind, Milestone};
 use super::imagery_work::{ImageryJob, ImageryWork, work_of};
+use awaiting_apps::AwaitingApps;
+pub(in crate::app) use imagery_worker::ImageryWorker;
+pub(in crate::app) use job_queue::Priority;
 use window_icon_keys::WindowIconKeys;
 use crate::config::resolve_start_layout;
 use crate::platform::{IconSource, ImagePixels};
@@ -48,6 +58,8 @@ pub(super) struct IconState {
     pub(super) prefetched: bool,
     /// The keys window-own icons were asked for under.
     window_keys: WindowIconKeys,
+    /// App icons asked for before the apps list landed.
+    awaiting_apps: AwaitingApps,
 }
 
 impl AppState {
@@ -78,12 +90,17 @@ impl AppState {
         };
         let gone = self.icons.window_keys.note(&wanted, tracked);
         self.retire_window_icons(&gone);
-        let Some(imagery) = &self.workers.imagery else {
-            return;
-        };
         for request in wanted {
+            if self.icons.in_flight.contains(&request.key) {
+                // Still waiting, it moves up to how soon it is wanted now,
+                // as Start's first page does when Start opens.
+                let priority = self.icon_priority(request.key);
+                if let Some(imagery) = &mut self.workers.imagery {
+                    imagery.promote(request.key, priority);
+                }
+                continue;
+            }
             let known = self.render_device.holds_image(request.key)
-                || self.icons.in_flight.contains(&request.key)
                 || self
                     .icons
                     .unavailable
@@ -99,12 +116,9 @@ impl AppState {
                     .map(|entry| entry.window())
                     .filter(|window| window.process_id() == process_id)
             };
-            let Some(work) = work_of(
-                &request.of,
-                request.pixels,
-                self.runs.images_folder.as_ref(),
-                &window_of,
-            ) else {
+            let lookup = &self.windows.lookup;
+            let link_of = |name: &str| lookup.app_named(name).and_then(|app| app.link_target.clone());
+            let Some(work) = work_of(&request.of, request.pixels, self.runs.images_folder.as_ref(), &window_of, &link_of) else {
                 self.render_device.mark_image_failed(request.key);
                 continue;
             };
@@ -112,10 +126,32 @@ impl AppState {
                 key: request.key,
                 work,
             };
+            let Some(job) = self.icons.awaiting_apps.hold(job, self.apps.is_known(), Instant::now()) else {
+                self.icons.in_flight.push(request.key);
+                continue;
+            };
+            let priority = self.icon_priority(job.key);
             self.trace_ask(&job);
-            if imagery.worker.request(job) {
+            if self.workers.imagery.as_mut().is_some_and(|imagery| imagery.queue(job, priority)) {
                 self.icons.in_flight.push(request.key);
             }
+        }
+        // Once the whole batch is queued, so it goes out by rank.
+        if let Some(imagery) = &mut self.workers.imagery {
+            imagery.hand_out();
+        }
+    }
+
+    /// How soon the icon under `key` is wanted: what a bar draws first, then
+    /// what an open surface shows, then Start's first page asked for while
+    /// Start is hidden.
+    pub(super) fn icon_priority(&self, key: u64) -> Priority {
+        if self.windows.bar_icon_keys.contains(&key) || self.status_asked(key) {
+            Priority::Bar
+        } else if self.icons.first_page.contains(&key) && !self.start.visible {
+            Priority::Prefetch
+        } else {
+            Priority::InView
         }
     }
 

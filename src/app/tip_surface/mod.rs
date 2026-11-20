@@ -2,7 +2,9 @@
 //! short card of words beside a rectangle, drawn as the hover card is, and
 //! left out of screen captures only while a recording runs, so no tip lands
 //! in the video. It stands 8 DIP off the rectangle, below it or above where the
-//! screen has no room, centred on it and kept inside the screen. The caller
+//! screen has no room, centred on it and kept inside the screen; a tip asked
+//! to stand beside it stands 4 DIP to its right, or to its left where the
+//! screen has no room, centred on its height. The caller
 //! owns the timing (a rest before it shows, a press or a leave that hides
 //! it); the surface only places, draws and hides. Its surface moves to a
 //! rebuilt render device with every other.
@@ -19,8 +21,20 @@ use crate::ui::motion::HOVER;
 use crate::ui::copy::KeyPart;
 use crate::ui::{CARD_MARGIN, CardContent, ChordTipPainter, with_chord_row};
 
-/// How far the panel stands off the rectangle it belongs to, in DIPs.
+/// How far the panel stands off the rectangle it belongs to, in DIPs, under
+/// it and beside it.
 const OFF_ANCHOR: f32 = 8.0;
+const OFF_ANCHOR_BESIDE: f32 = 4.0;
+
+/// Which side of its rectangle a tip stands on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TipStand {
+    /// Under the rectangle, over it where the screen has no room below.
+    Under,
+    /// To the right of the rectangle, to its left where the screen has no
+    /// room on the right.
+    Beside,
+}
 
 /// Where a tip belongs: the rectangle it is about and the screen it shows
 /// on, both in physical pixels of the desktop, and that screen's DPI. A tip
@@ -31,6 +45,7 @@ pub(crate) struct TipPlace {
     pub(crate) anchor: ScreenRectangle,
     pub(crate) screen: ScreenRectangle,
     pub(crate) dpi: u32,
+    pub(crate) side: TipStand,
 }
 
 /// What a tip is drawn with.
@@ -80,7 +95,8 @@ impl TipSurface {
         let physical = |value: f32| scale.logical_to_physical(value);
         let window_size = layout.window_size();
         let size = (physical(window_size.width), physical(window_size.height));
-        let (left, top) = tip_origin(place, size, (physical(OFF_ANCHOR), physical(CARD_MARGIN)));
+        let off = if place.side == TipStand::Beside { OFF_ANCHOR_BESIDE } else { OFF_ANCHOR };
+        let (left, top) = tip_origin(place, size, (physical(off), physical(CARD_MARGIN)));
         self.handle.move_to(ScreenRectangle { left, top, right: left + size.0, bottom: top + size.1 });
         let presence = match self.shown {
             true => Presence::Rest(1.0),
@@ -133,16 +149,27 @@ fn exclusion_to_set(excluded: bool, recording: bool) -> Option<bool> {
 /// The top-left of a tip window of `size` (physical pixels) for `place`,
 /// given the gap off the anchor and the shadow margin round the panel: the
 /// panel centred under the anchor, or over it where the screen has no room
-/// below, and the panel with its margin kept inside the screen.
+/// below, and the panel with its margin kept inside the screen. A tip beside
+/// its anchor stands to its right, or to its left where the screen has no
+/// room, centred on the anchor's height.
 pub(crate) fn tip_origin(place: TipPlace, size: (i32, i32), (gap, margin): (i32, i32)) -> (i32, i32) {
     let (panel_width, panel_height) = (size.0 - margin * 2, size.1 - margin * 2);
-    let TipPlace { anchor, screen, .. } = place;
-    let centred = (anchor.left + anchor.right - panel_width) / 2;
-    let left = centred.min(screen.right - margin - panel_width).max(screen.left + margin);
-    let below = anchor.bottom + gap;
-    let above = anchor.top - gap - panel_height;
-    let top = if below + panel_height + margin <= screen.bottom { below } else { above };
-    let top = top.min(screen.bottom - margin - panel_height).max(screen.top + margin);
+    let TipPlace { anchor, screen, side, .. } = place;
+    let kept_across = |left: i32| left.min(screen.right - margin - panel_width).max(screen.left + margin);
+    let kept_down = |top: i32| top.min(screen.bottom - margin - panel_height).max(screen.top + margin);
+    let (left, top) = match side {
+        TipStand::Under => {
+            let below = anchor.bottom + gap;
+            let above = anchor.top - gap - panel_height;
+            let top = if below + panel_height + margin <= screen.bottom { below } else { above };
+            (kept_across((anchor.left + anchor.right - panel_width) / 2), kept_down(top))
+        }
+        TipStand::Beside => {
+            let right = anchor.right + gap;
+            let left = if right + panel_width + margin <= screen.right { right } else { anchor.left - gap - panel_width };
+            (kept_across(left), kept_down((anchor.top + anchor.bottom - panel_height) / 2))
+        }
+    };
     (left - margin, top - margin)
 }
 
@@ -152,7 +179,7 @@ pub(crate) fn tip_origin(place: TipPlace, size: (i32, i32), (gap, margin): (i32,
 
 #[cfg(test)]
 mod tests {
-    use super::{TipPlace, exclusion_to_set, tip_origin};
+    use super::{TipPlace, TipStand, exclusion_to_set, tip_origin};
     use crate::platform::ScreenRectangle;
 
     const SCREEN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
@@ -167,7 +194,11 @@ mod tests {
 
     fn place(left: i32, top: i32) -> TipPlace {
         let anchor = ScreenRectangle { left, top, right: left + 32, bottom: top + 32 };
-        TipPlace { anchor, screen: SCREEN, dpi: 96 }
+        TipPlace { anchor, screen: SCREEN, dpi: 96, side: TipStand::Under }
+    }
+
+    fn beside(left: i32, top: i32) -> TipPlace {
+        TipPlace { side: TipStand::Beside, ..place(left, top) }
     }
 
     #[test]
@@ -201,6 +232,25 @@ mod tests {
         assert_eq!(left_edge.0, 0, "the panel keeps its margin inside the screen");
         let right_edge = origin(place(1900, 100));
         assert_eq!(right_edge.0 + 116, 1920, "the window ends at the screen's edge");
+    }
+
+    #[test]
+    fn a_tip_beside_its_anchor_stands_4_to_the_right_centred_on_its_height() {
+        // The anchor is 32 square at 100, 200; the panel is 100 by 44.
+        let (left, top) = origin(beside(100, 200));
+        assert_eq!(left + 8, 132 + 8, "4 off the anchor's right edge with the gap of 8 given");
+        assert_eq!(top + 8, 200 + 16 - 22, "the panel's middle is the anchor's");
+    }
+
+    #[test]
+    fn a_tip_beside_an_anchor_at_the_right_edge_flips_to_its_left_and_one_at_a_corner_stays_inside() {
+        let flipped = origin(beside(1880, 200));
+        assert_eq!(flipped.0 + 8, 1880 - 8 - 100, "the panel ends 8 before the anchor");
+        let corner = origin(beside(1888, 1060));
+        assert_eq!(corner.1 + 8 + 44 + 8, 1080, "kept inside the screen's bottom");
+        assert!(corner.0 + 116 <= 1920, "and its right edge");
+        let top_left = origin(beside(0, 0));
+        assert_eq!((top_left.0 + 8, top_left.1 + 8), (40, 8), "beside the anchor, its margin inside the top");
     }
 
     #[test]

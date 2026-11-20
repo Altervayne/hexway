@@ -175,6 +175,7 @@ impl AppState {
             self.request_app_list();
         }
         let mut landed = false;
+        let mut failed = false;
         let mut shells_changed = false;
         for (outcome, shells) in outcomes {
             shells_changed |= self.apps.shells.as_ref() != Some(&shells);
@@ -190,19 +191,24 @@ impl AppState {
                     self.apps.refreshed_at = Some(Instant::now());
                     landed = true;
                 }
-                Err(EnumerationEnd::Failed(code)) => eprintln!(
-                    "hexway: the installed apps could not be listed (hresult 0x{code:08X})"
-                ),
+                Err(EnumerationEnd::Failed(code)) => {
+                    failed = true;
+                    eprintln!("hexway: the installed apps could not be listed (hresult 0x{code:08X})");
+                }
                 Err(EnumerationEnd::Stopped) => {}
             }
         }
         if shells_changed {
             self.refresh_settings_window();
         }
+        if failed && !landed {
+            self.release_awaiting_app_icons();
+        }
         if landed {
             let first_list = !self.icons.prefetched;
             super::icon_trace::milestone(super::icon_trace::Milestone::AppsListLanded);
             self.windows.lookup = AppLookup::new(&self.apps.apps);
+            self.ask_awaiting_app_icons();
             self.request_program_names(true);
             self.refresh_window_lists();
             self.hand_apps_to_start();

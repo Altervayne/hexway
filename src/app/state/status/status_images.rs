@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use crate::ui::StatusImage;
 
@@ -55,14 +56,14 @@ impl AppState {
             .filter_map(|session| session.art.as_ref())
             .find(|held| held.key == art)
             .map(|held| Arc::clone(&held.bytes));
-        let (Some(bytes), Some(imagery)) = (bytes, &self.workers.imagery) else {
+        let (Some(bytes), Some(imagery)) = (bytes, &mut self.workers.imagery) else {
             return;
         };
         let job = ImageryJob {
             key,
             work: ImageryWork::Art { bytes, pixels },
         };
-        if imagery.worker.request(job) {
+        if imagery.ask(job, Priority::Bar) {
             self.status.asked.push(key);
         }
     }
@@ -78,6 +79,12 @@ impl AppState {
             self.status.refused.push(key);
         }
         self.status_image_arrived(key)
+    }
+
+    /// Whether the status side asked for the picture under `key`, which the
+    /// bars draw.
+    pub(in crate::app::state) fn status_asked(&self, key: u64) -> bool {
+        self.status.asked.contains(&key)
     }
 
     /// A picture under `key` arrived or will not come: when the status side

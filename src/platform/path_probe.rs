@@ -88,7 +88,7 @@ pub fn probe_path(raw_path: &str) -> PathPresence {
 /// may touch: a share name, or a drive letter mapped to one. Forward slashes
 /// read as backslashes, and a verbatim (`\\?\`) or NT (`\??\`) prefix names
 /// its drive or share after it, `UNC\` for a share.
-pub(super) fn is_network_path(path: &str) -> bool {
+pub fn is_network_path(path: &str) -> bool {
     let path = path.trim().replace('/', "\\");
     let unprefixed = ["\\\\?\\", "\\??\\"].into_iter().find_map(|prefix| path.strip_prefix(prefix));
     let Some(rest) = unprefixed else {

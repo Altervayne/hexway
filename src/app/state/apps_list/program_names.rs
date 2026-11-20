@@ -1,10 +1,10 @@
 //! The programs of pins and tiles whose app the list no longer holds, read
-//! for the names they give themselves. The UI thread asks the imagery
-//! worker, so a launch never waits behind a read, and the worker looks at
-//! each one: a share or a drive that is not connected is never touched and
-//! counts as not there, and a file is read again only once it was written
-//! since. What it finds lands in the cache both share (`program_cache`), and
-//! what the pins and tiles show follows.
+//! for the names they give themselves. The UI thread asks the reads worker,
+//! so neither a launch nor an icon waits behind a read, and the worker looks
+//! at each one: a share or a drive that is not connected is never touched
+//! and counts as not there, and a file is read again only once it was
+//! written since. What it finds lands in the cache both share
+//! (`program_cache`), and what the pins and tiles show follows.
 
 // -- Std Imports --
 use std::path::Path;
@@ -12,6 +12,7 @@ use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use crate::app::windows::program_cache::{ProgramKey, SharedProgramCache, held, program_path_key};
 use crate::config::expand_environment_variables;
@@ -21,7 +22,7 @@ use crate::platform::{PathPresence, ProgramStrings, probe_path, program_strings}
 const PROGRAM_READS: u64 = 3;
 
 impl AppState {
-    /// Ask the imagery worker to look at the programs pins and tiles may
+    /// Ask the reads worker to look at the programs pins and tiles may
     /// show as: with `again`, every one not asked for already, so one written
     /// since is read again; else only those never looked at, or not since the
     /// installed apps changed.
@@ -33,8 +34,8 @@ impl AppState {
         }
         let cache = std::sync::Arc::clone(&self.apps.programs);
         let job = ImageryJob { key: PROGRAM_READS, work: ImageryWork::ReadPrograms { paths, cache } };
-        if !self.workers.imagery.as_ref().is_some_and(|imagery| imagery.worker.request(job)) {
-            eprintln!("hexway: the imagery worker is not running; programs keep the names they have");
+        if !self.workers.imagery.as_mut().is_some_and(|imagery| imagery.ask(job, Priority::Bar)) {
+            eprintln!("hexway: the reads worker is not running; programs keep the names they have");
         }
     }
 
@@ -47,7 +48,7 @@ impl AppState {
 }
 
 /// Look at each program in `paths` and note in `cache` what is there. Blocking
-/// file I/O: the imagery worker's.
+/// file I/O: the reads worker's.
 pub(in crate::app::state) fn read_programs(paths: &[String], cache: &SharedProgramCache) {
     for path in paths {
         let found = (probe_path(path) == PathPresence::Present)
