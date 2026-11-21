@@ -72,6 +72,8 @@ pub const EDITOR_TIP_CROP: TextKey = TextKey::new("hexsnap.editor_tip_crop");
 /// The status bar's line when a drag made no mark: the marks or the steps are at their most.
 pub const EDITOR_NO_MORE_MARKS: TextKey = TextKey::new("hexsnap.editor_no_more_marks");
 pub const EDITOR_NO_MORE_STEPS: TextKey = TextKey::new("hexsnap.editor_no_more_steps");
+/// The one-time line the first editor says on its status bar, naming the setting.
+pub const EDITOR_INTRODUCED: TextKey = TextKey::new("hexsnap.editor_introduced");
 /// A size in pixels: the title bar's, the status bar's and the crop's.
 pub const EDITOR_SIZE: TemplateKey<2> = TemplateKey::new("hexsnap.editor_size", ["width", "height"]);
 /// The custom ink's popup: Pick from screen, the HEX field's refusal, and the

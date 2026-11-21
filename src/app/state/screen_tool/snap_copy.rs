@@ -37,6 +37,14 @@ impl AppState {
         }
     }
 
+    /// Write, off this thread, that the one-time line naming the setting was
+    /// shown, to the `[editor]` section of Hexsnap's state.
+    pub(in crate::app::state) fn keep_editor_introduced(&mut self) {
+        if self.ask_snap_output(SnapRequest { serial: 0, work: SnapWork::Editor(EditorChange::Introduced) }) {
+            self.screen_tool.snap_state_writes += 1;
+        }
+    }
+
     /// Put the pending capture's image and `png` on the clipboard, outside
     /// every handler; the answer comes back by the work signal. With an
     /// editor open on it, it stays out of the clipboard history, and the

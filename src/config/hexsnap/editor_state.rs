@@ -203,7 +203,6 @@ impl Default for EditorState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditorChange {
     Remember(EditorState),
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing shows the one-time line yet; its save is in place for it"))]
     Introduced,
 }
 

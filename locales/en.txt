@@ -5212,7 +5212,7 @@ running = Hexway closes for a moment and opens again.
 holding = The Windows taskbar shows for a moment, then Hexway takes its place again.
 # What quitting Hexway for the update ends, one line, the first that applies.
 recording = The recording stops, and its video is saved.
-unsaved_edit = Unsaved edits in the Hexsnap editor are lost.
+unsaved_edit = Unsaved changes in the Hexsnap editor are lost.
 trial = The 15 s trial ends, and the Windows taskbar stays.
 keep_or_revert = Your last change in Hexway is undone unless you keep it first.
 bluetooth = Bluetooth turns back on first.
@@ -5727,8 +5727,8 @@ choose_folder = Choose a folder...
 # the open editors already hold the most pixels they may.
 too_large = Too large to edit.
 too_many = Too many editors open.
-# The chip's line when a still could not be opened in the editor.
-not_edited = The still could not be opened in the editor.
+# The chip's line when a capture could not be opened in the Hexsnap editor.
+not_edited = The capture could not be opened in the Hexsnap editor.
 # Under "Not saved" when the folder chosen is one Hexway keeps its own files in.
 folder_refused = Captures are not saved in Hexway's own folders.
 # The chip when a capture could not be handed on at all.
@@ -5856,6 +5856,8 @@ editor_output_why_dialog = the Save dialog failed
 editor_pick_from_screen = Pick from screen
 editor_hex_invalid = Use six hex digits, like #F28C28.
 editor_pick_refused = Pick from screen cannot open right now
+# The status bar's one line in the first editor that opens: where the choice is made.
+editor_introduced = Captures now open here. Change this in Settings: After a capture.
 # The chip once Text mode copied what it read. {count}: how many lines.
 text_copied[one] = Copied {count} line of text
 text_copied[other] = Copied {count} lines of text
@@ -6303,6 +6305,10 @@ save_folder.now = Where captures are saved: {folder}
 save_folder.refused = Not usable, so captures go to Screenshots: {folder}
 save_folder.keywords = folder captures screenshots pictures save where hexsnap
 save_folder.step = Capture folder
+after_capture.label = After a capture
+after_capture.help = What happens when Hexsnap takes a still. It is always copied.
+after_capture.keywords = after capture editor open edit chip copy save screenshot still hexsnap
+after_capture.step = After a capture
 find_controls.label = Find controls inside apps
 find_controls.help = Off: faster. On: names buttons and fields; can slow browsers.
 find_controls.keywords = find controls buttons panels ui automation chromium smart selection hexsnap
@@ -6343,6 +6349,8 @@ pointer.step = Include the pointer
 [settings.choice]
 snip_opens.hexsnap = Hexsnap
 snip_opens.windows = Snipping Tool
+after_capture.editor = Open the editor
+after_capture.chip = Copy and save
 countdown.off = Off
 countdown.s3 = 3 s
 countdown.s5 = 5 s

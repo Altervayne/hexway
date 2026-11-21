@@ -57,7 +57,7 @@ const KEYS: [(HexsnapKey, &str, &str, &str); 14] = [
     (HexsnapKey::PrintScreen, SECTION_CAPTURE, "print_screen", "false"),
     (HexsnapKey::FindControls, SECTION_CAPTURE, "find_controls", "false"),
     (HexsnapKey::Snap, SECTION_CAPTURE, "snap", "true"),
-    (HexsnapKey::After, SECTION_CAPTURE, "after", "chip"),
+    (HexsnapKey::After, SECTION_CAPTURE, "after", "editor"),
     (HexsnapKey::SaveFolder, SECTION_SAVE, "folder", ""),
     (HexsnapKey::Countdown, SECTION_RECORD, "countdown", "3"),
     (HexsnapKey::Microphone, SECTION_RECORD, "microphone", "false"),

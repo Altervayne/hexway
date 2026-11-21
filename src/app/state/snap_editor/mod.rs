@@ -20,6 +20,7 @@ mod edit_worker;
 mod flatten;
 mod history;
 mod input;
+mod introduction;
 mod keys;
 mod open;
 mod output;
@@ -56,6 +57,8 @@ pub(super) struct SnapEditors {
     picking: Option<WindowHandle>,
     /// A quit waiting on the editors: an output to end, or an answer.
     walk: Option<closing::QuitWalk>,
+    /// Where the one-time line naming the "After a capture" setting stands.
+    introduction: introduction::Introduction,
 }
 
 /// One editor window and what backs it.

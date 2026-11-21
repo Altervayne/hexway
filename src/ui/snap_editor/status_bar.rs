@@ -1,6 +1,7 @@
 //! The status bar: the still's size in pixels at the left, and at the right
 //! the zoom, out and in cells of 24 round a 52 wide percentage, which opens
-//! the zoom menu, and a Fit word. The percentage is the view's zoom: a window
+//! the zoom menu, and a Fit word; a line after the size has the room up to
+//! the zoom. The percentage is the view's zoom: a window
 //! opens with the still at 100 percent when it fits its canvas with 24 DIPs
 //! round it, else at Fit, which never passes 100.
 
@@ -85,15 +86,15 @@ impl EditorView {
         let size = catalog.fill(EDITOR_SIZE, [&width, &height]);
         let text = LogicalRect { left: INSET, right: status.right / 2.0, ..status };
         context.draw_text(&size, TextStyle::Caption, text, palette.text_secondary, TextAlignment::Leading)?;
-        if let Some((words, failed)) = self.status_line(catalog) {
-            let left = INSET + context.measure_text(&size, TextStyle::Caption).width.ceil() + NOTE_LEAD;
-            let place = LogicalRect { left, right: status.right / 2.0, ..status };
-            let ink = if failed { palette.status_critical } else { palette.text_primary };
-            context.draw_text(words, TextStyle::Caption, place, ink, TextAlignment::Leading)?;
-        }
         let fit_word = catalog.text(EDITOR_FIT);
         let fit_width = context.measure_text(fit_word, TextStyle::Caption).width;
         let boxes = zoom_boxes(status, fit_width);
+        if let Some((words, failed)) = self.status_line(catalog) {
+            let left = INSET + context.measure_text(&size, TextStyle::Caption).width.ceil() + NOTE_LEAD;
+            let place = LogicalRect { left, right: boxes.out.left - NOTE_LEAD, ..status };
+            let ink = if failed { palette.status_critical } else { palette.text_primary };
+            context.draw_text(words, TextStyle::Caption, place, ink, TextAlignment::Leading)?;
+        }
         let cells = [
             (boxes.out, EditorTarget::ZoomOut),
             (boxes.level, EditorTarget::ZoomMenu),
@@ -147,6 +148,28 @@ mod tests {
         assert!(view.status_line(catalog).is_some_and(|(words, failed)| failed && !words.starts_with("Not saved")));
         view.note = None;
         assert!(view.set_outcome(None) && view.status_line(catalog).is_none());
+    }
+
+    #[test]
+    fn the_one_time_line_and_the_notes_fit_between_the_size_and_the_zoom_at_the_least_width_in_every_language() {
+        use super::{INSET, NOTE_LEAD};
+        use crate::locale::offered_languages;
+        use crate::render::{RenderDevice, TextStyle};
+        use crate::ui::copy::{EDITOR_FIT, EDITOR_INTRODUCED, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS, EDITOR_SIZE};
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let width = |text: &str| measure.measure_text(text, TextStyle::Caption).width.ceil();
+        let status = LogicalRect { left: 0.0, top: 0.0, right: 720.0, bottom: 32.0 };
+        for tag in offered_languages() {
+            let catalog = Catalog::bundled(tag).expect("bundled");
+            let room = zoom_boxes(status, width(catalog.text(EDITOR_FIT))).out.left - NOTE_LEAD;
+            let size = catalog.fill(EDITOR_SIZE, ["20000", "20000"]);
+            for line in [EDITOR_INTRODUCED, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS] {
+                let words = catalog.text(line);
+                let end = INSET + width(&size) + NOTE_LEAD + width(words);
+                assert!(end <= room, "{tag}: {words:?} ends at {end}, the zoom's room ends at {room}");
+            }
+        }
     }
 
     #[test]

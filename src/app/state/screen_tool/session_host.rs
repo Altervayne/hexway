@@ -313,7 +313,7 @@ mod tests {
             folder: None,
             find_controls: false,
             snapping: true,
-            after: crate::config::CaptureAfter::Chip,
+            after: crate::config::CaptureAfter::Editor,
             record: RecordStart { countdown: 3, tracks: Tracks::default(), pointer: true, folder: None },
         };
         let carried = waiting(Some((SnapKind::Photo, SnapMode::Window, 3)));

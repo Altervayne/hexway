@@ -13,13 +13,15 @@ use super::outcome::{SettingsAction, SettingsOutcome, StepRow};
 use super::row_rule::Reason;
 use super::rows::{RowId, spec_of};
 use super::values::choice_step;
-use crate::config::{HexsnapKey, SnipOpens, StoreOperation, countdown_operation};
+use crate::config::{CaptureAfter, HexsnapKey, SnipOpens, StoreOperation, countdown_operation};
 use crate::locale::Catalog;
 use crate::screen_tools::{MicrophoneAccess, Track};
 use crate::ui::copy::Phrase;
 
 /// What Snip opens, in the row's order.
 const SNIPS: [SnipOpens; 2] = [SnipOpens::Hexsnap, SnipOpens::Windows];
+/// What a capture opens after it, in the row's order.
+const AFTERS: [CaptureAfter; 2] = [CaptureAfter::Editor, CaptureAfter::Chip];
 /// The countdowns the row offers by name, in its order; a fifth choice opens
 /// the field.
 const COUNTDOWNS: [u32; 4] = [0, 3, 5, 10];
@@ -31,6 +33,7 @@ pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
     let snap = &model.screen_tools.snap.settings;
     match id {
         RowId::SnipOpens => SNIPS.iter().position(|opens| *opens == snap.capture.snip_opens),
+        RowId::AfterCapture => AFTERS.iter().position(|after| *after == snap.capture.after),
         RowId::Countdown => Some(COUNTDOWNS.iter().position(|seconds| *seconds == snap.record.countdown).unwrap_or(OTHER)),
         _ => None,
     }
@@ -150,6 +153,7 @@ impl SettingsView {
         };
         let operation = match row {
             RowId::SnipOpens => HexsnapKey::SnipOpens.operation(SNIPS.get(index)?.token()),
+            RowId::AfterCapture => HexsnapKey::After.operation(AFTERS.get(index)?.token()),
             RowId::Countdown => countdown_operation(*COUNTDOWNS.get(index)?),
             _ => return None,
         };

@@ -18,10 +18,11 @@ const EXPECTED_AFTER: &str = "editor or chip";
 /// What a Photo capture taken by hand opens.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CaptureAfter {
-    /// The Hexsnap editor, on the capture's screen, in front.
-    Editor,
-    /// The capture's chip. What an absent or blank key reads.
+    /// The Hexsnap editor, on the capture's screen, in front. What an absent
+    /// or blank key reads.
     #[default]
+    Editor,
+    /// The capture's chip.
     Chip,
 }
 
@@ -68,9 +69,10 @@ mod tests {
 
     #[test]
     fn an_absent_or_blank_key_reads_the_default_unreported() {
-        assert_eq!(read(""), (CaptureAfter::Chip, Vec::new()));
-        assert_eq!(read("[capture]\n"), (CaptureAfter::Chip, Vec::new()));
-        assert_eq!(read("[capture]\nafter =\n"), (CaptureAfter::Chip, Vec::new()));
+        assert_eq!(read(""), (CaptureAfter::Editor, Vec::new()));
+        assert_eq!(read("[capture]\n"), (CaptureAfter::Editor, Vec::new()));
+        assert_eq!(read("[capture]\nafter =\n"), (CaptureAfter::Editor, Vec::new()));
+        assert_eq!(CaptureAfter::default(), CaptureAfter::Editor);
         assert_eq!(CaptureAfter::default().token(), HexsnapKey::After.default_text());
     }
 

@@ -24,7 +24,7 @@ use crate::config::{hexsnap_state_path, load_editor_state};
 use crate::platform::{ImagePixels, Monitor, ScreenRectangle, WindowHandle};
 use crate::render::{DpiScale, LogicalSize};
 use crate::screen_tools::{CloseReason, Document, PixelLedger, Refusal, VirtualPoint};
-use crate::ui::copy::SNAP_EDITOR_TITLE;
+use crate::ui::copy::{EDITOR_INTRODUCED, SNAP_EDITOR_TITLE};
 use crate::ui::{EditorView, minimum_size, open_size};
 
 /// What an editor opens on: the capture's pixels, whether it went to a
@@ -95,7 +95,7 @@ impl AppState {
         for step in HAND_OFF_STEPS {
             match (step, opened) {
                 (HandOffStep::CloseSession, _) => self.close_session_for_hand_off(),
-                (HandOffStep::CreateHidden, _) => match capture.take().and_then(|capture| self.create_snap_editor((work_area, dpi), pointer, capture)) {
+                (HandOffStep::CreateHidden, _) => match capture.take().and_then(|capture| self.create_snap_editor((work_area, dpi), pointer, capture, true)) {
                     Some(window) => opened = Some(window),
                     None => return self.end_screen_tool(CloseReason::Finished),
                 },
@@ -114,6 +114,7 @@ impl AppState {
         (work_area, dpi): (ScreenRectangle, u32),
         pointer: Option<VirtualPoint>,
         capture: EditorCapture,
+        handed_off: bool,
     ) -> Option<WindowHandle> {
         let size = (capture.image.width(), capture.image.height());
         if self.snap_editors.ledger().claim(size.0, size.1) == Err(Refusal::Ledger) {
@@ -133,7 +134,11 @@ impl AppState {
         let room = LogicalSize { width: scale.physical_to_logical(work_area.width()), height: scale.physical_to_logical(work_area.height()) };
         let client = centred_client(&screen, open_size(size, dpi, room));
         let state = load_editor_state(hexsnap_state_path().as_deref());
-        let view = EditorView::restored(&state, size, dpi, capture.saving);
+        let mut view = EditorView::restored(&state, size, dpi, capture.saving);
+        let introduce = self.snap_editors.introduction_due(&state, handed_off);
+        if introduce {
+            view.set_outcome(Some((self.catalog().text(EDITOR_INTRODUCED).to_owned(), false)));
+        }
         let title = self.catalog().text(SNAP_EDITOR_TITLE);
         let serial = self.snap_editors.take_serial();
         let facts = Facts { capture: capture.serial, saving: capture.saving, stem: capture.stem, history: capture.history, reopened: capture.reopened };
@@ -147,6 +152,9 @@ impl AppState {
             Ok(editor) => {
                 let window = editor.handle;
                 self.snap_editors.open.push(editor);
+                if introduce {
+                    self.snap_editors.introduction_carried(serial);
+                }
                 if let Some(id) = entry {
                     self.entry_edits.note(id, serial, &self.snap_editors);
                 }
@@ -168,7 +176,7 @@ impl AppState {
     /// Whether an editor opened.
     pub(in crate::app::state) fn open_editor_on_still(&mut self, (work_area, dpi): (ScreenRectangle, u32), capture: EditorCapture, saved: Option<PathBuf>) -> bool {
         let serial = capture.serial;
-        let Some(window) = self.create_snap_editor((work_area, dpi), None, capture) else {
+        let Some(window) = self.create_snap_editor((work_area, dpi), None, capture, false) else {
             return false;
         };
         self.draw_snap_editor(window);
@@ -181,6 +189,10 @@ impl AppState {
     /// button joins Hexway's bar, asking for attention when refused.
     fn show_snap_editor(&mut self, window: WindowHandle) {
         window.show_normal();
+        let shown = self.snap_editors.find(window).map(|editor| editor.serial);
+        if shown.is_some_and(|serial| self.snap_editors.introduction_shown(serial)) {
+            self.keep_editor_introduced();
+        }
         if !window.request_foreground() {
             eprintln!("hexway: Windows kept the foreground from the Hexsnap editor, so its button asks for attention");
             self.snap_editors.find_mut(window).into_iter().for_each(|editor| editor.refused = true);

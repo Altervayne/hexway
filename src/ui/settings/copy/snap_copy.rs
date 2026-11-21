@@ -70,6 +70,19 @@ pub const SAVE_FOLDER_NOW: TemplateKey<1> = TemplateKey::new("settings.row.save_
 /// what is written.
 pub const SAVE_FOLDER_REFUSED: TemplateKey<1> = TemplateKey::new("settings.row.save_folder.refused", ["folder"]);
 
+pub const SNAP_AFTER_CAPTURE: RowCopy = copy(
+    GROUP_HEXSNAP,
+    TextKey::new("settings.row.after_capture.label"),
+    TextKey::new("settings.row.after_capture.help"),
+    TextKey::new("settings.row.after_capture.keywords"),
+)
+.with_step(TextKey::new("settings.row.after_capture.step"));
+/// Open the editor, or copy and save with the chip.
+pub const AFTER_CAPTURE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.after_capture.editor"),
+    TextKey::new("settings.choice.after_capture.chip"),
+];
+
 pub const SNAP_FIND_CONTROLS: RowCopy = copy(
     GROUP_HEXSNAP,
     TextKey::new("settings.row.find_controls.label"),

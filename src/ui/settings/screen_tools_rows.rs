@@ -33,6 +33,7 @@ pub(super) const SCREEN_TOOLS: &[RowSpec] = &[
     row(RowId::SnipOpens, copy::SNAP_SNIP_OPENS, None, Control::Segmented(copy::SNIP_OPENS_CHOICES)),
     row(RowId::SaveCaptures, copy::SNAP_SAVE_CAPTURES, None, ON_OFF),
     row(RowId::SaveFolder, copy::SNAP_SAVE_FOLDER, None, Control::Button(copy::CHANGE_FOLDER_BUTTON)),
+    row(RowId::AfterCapture, copy::SNAP_AFTER_CAPTURE, None, Control::Segmented(copy::AFTER_CAPTURE_CHOICES)),
     row(RowId::FindControls, copy::SNAP_FIND_CONTROLS, None, ON_OFF),
     row(RowId::HexsnapSnapToEdges, copy::SNAP_SNAP_TO_EDGES, None, ON_OFF),
     row(RowId::RecordFolder, copy::SNAP_RECORD_FOLDER, None, Control::Button(copy::CHANGE_FOLDER_BUTTON)),
@@ -180,7 +181,7 @@ mod tests {
     #[test]
     fn the_page_holds_the_rows_of_the_three_tools_after_keyboard_and_none_writes_hexways_file() {
         assert_eq!(page_rows(Page::ScreenTools), SCREEN_TOOLS);
-        assert_eq!(SCREEN_TOOLS.len(), 21);
+        assert_eq!(SCREEN_TOOLS.len(), 22);
         assert!(SCREEN_TOOLS.iter().all(|spec| spec.key.is_none()), "no key of Hexway's own");
         assert!(Page::ScreenTools.keys().is_empty(), "no reset of the page takes a Hexway key");
         let keyboard = Page::ALL.iter().position(|page| *page == Page::Keyboard).unwrap();
@@ -214,6 +215,30 @@ mod tests {
         assert_eq!(snap, crate::config::HexpickKey::Snap.operation("true"));
         assert_eq!(view.chosen(RowId::CopyFormat), Some(2));
         assert_eq!(view.chosen(RowId::RulerUnit), Some(1));
+    }
+
+    #[test]
+    fn after_a_capture_opens_the_editor_by_default_and_writes_hexsnap_s_after_key_in_both_languages() {
+        use crate::config::{CaptureAfter, HexsnapKey};
+        use crate::ui::settings::rows::{Control, spec_of};
+        use crate::ui::settings::screen_text::option_names;
+        let now = Instant::now();
+        let mut view = view();
+        assert_eq!(view.chosen(RowId::AfterCapture), Some(0), "Open the editor is the default");
+        assert_eq!(view.activate(Target::Segment(RowId::AfterCapture, 0), now).action, SettingsAction::None, "chosen already");
+        let (step, set) = operation(view.activate(Target::Segment(RowId::AfterCapture, 1), now).action);
+        assert_eq!((step.as_str(), set), ("After a capture to Copy and save", HexsnapKey::After.operation(CaptureAfter::Chip.token())));
+        let mut model = test_model::model();
+        model.screen_tools.snap.settings.capture.after = CaptureAfter::Chip;
+        let mut chip = SettingsView::new(model, BarStyle::Premium, Catalog::english());
+        assert_eq!(chip.chosen(RowId::AfterCapture), Some(1));
+        let (_, back) = operation(chip.activate(Target::Segment(RowId::AfterCapture, 0), now).action);
+        assert_eq!(back, HexsnapKey::After.operation("editor"));
+        let Some(Control::Segmented(labels)) = spec_of(RowId::AfterCapture).map(|spec| spec.control) else { panic!("a choice") };
+        let model = test_model::model();
+        let french = Catalog::bundled("fr").expect("bundled");
+        assert_eq!(option_names(&model, RowId::AfterCapture, labels, Catalog::english()), ["Open the editor", "Copy and save"]);
+        assert_eq!(option_names(&model, RowId::AfterCapture, labels, french), ["Ouvrir l'\u{e9}diteur", "Copier et enregistrer"]);
     }
 
     #[test]
