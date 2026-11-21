@@ -27,6 +27,8 @@ pub enum InstallerFlow {
 pub enum Busy {
     /// A recording, which stops and keeps its video.
     Recording,
+    /// A Hexsnap editor with edits not saved, which the quit loses.
+    UnsavedEdit,
     Routine,
     Trial,
     KeepOrRevert,

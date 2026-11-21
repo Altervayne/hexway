@@ -1,9 +1,12 @@
 //! Every worker and watch of the app stopped within one budget as the state
 //! drops, before any of its fields (`quit_bound`): every one is told first,
 //! then the modules' history writes a removal it still holds and stops, then
-//! the writers of what the person made are waited for until the writers'
-//! deadline, then the rest until the stop deadline. On a quit Setup asked
-//! for, both deadlines run from its ask. Every window of the app leaves the
+//! the writers of what the person made, the editors' saves among them, are
+//! waited for until the writers' deadline, then the rest until the stop
+//! deadline. The editors' writer drops what it holds when the end was
+//! forced: a quit Setup asked for, or a close from outside that found an
+//! editor still open, whose edits drop unasked. On a quit Setup asked for,
+//! both deadlines run from its ask. Every window of the app leaves the
 //! screen first, so none shows frozen while no message loop runs; the
 //! Windows taskbar came back in the quit's steps, and a tray role still held
 //! (a quit that never ran them) is given back within the stop deadline. A
@@ -21,8 +24,15 @@ use crate::platform::hide_own_windows;
 impl Drop for AppState {
     fn drop(&mut self) {
         hide_own_windows();
-        let mut budget = StopBudget::starting(Instant::now(), self.screen_tool.setup_asked());
+        let setup_asked = self.screen_tool.setup_asked();
+        let mut budget = StopBudget::starting(Instant::now(), setup_asked);
         self.screen_tool.signal_stops();
+        // An editor still open here met a close from outside, past the quit's
+        // walk: its edits drop unasked, as on Setup's end.
+        self.snap_editors.signal_stop(setup_asked.is_some() || !self.snap_editors.open.is_empty());
+        if let Some(reader) = &self.entry_edits.reader {
+            reader.signal_stop();
+        }
         self.settings_app.signal_side_writers();
         self.workers.signal_stops();
         self.hives.print_screen.signal_watch_stop();
@@ -34,9 +44,13 @@ impl Drop for AppState {
         let writer_by = budget.writer_deadline(Instant::now());
         self.module_history.stop_by(writer_by, budget.deadline());
         self.screen_tool.finish_stops(&mut budget);
+        self.snap_editors.finish_stop(&mut budget);
         self.settings_app.finish_side_writers(&mut budget);
         self.workers.finish_by(&mut budget);
         let deadline = budget.deadline();
+        if let Some(reader) = &mut self.entry_edits.reader {
+            reader.finish_by(deadline);
+        }
         self.hives.print_screen.finish_watch_by(deadline);
         if let Some((hook, _)) = &mut self.win_key {
             hook.finish_by(deadline);

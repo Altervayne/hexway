@@ -1,11 +1,12 @@
 //! A capture's way out of the UI thread: the pending capture's image and PNG
 //! go on the clipboard outside every handler, and the snap output worker,
 //! started on first use, takes the encoding, the save and the other work
-//! asked of it.
+//! asked of it, what an editor closed with among it.
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::snap_output::{SnapOutput, SnapRequest};
+use super::snap_output::{SnapOutput, SnapRequest, SnapWork};
+use crate::config::{EditorChange, EditorState};
 use crate::platform::{CopyFailure, SystemEvent, copy_image, copy_image_unlisted};
 
 impl AppState {
@@ -26,6 +27,14 @@ impl AppState {
             self.drop_history_masters();
         }
         taken
+    }
+
+    /// Write what an editor closed with, `state`, to the `[editor]` section
+    /// of Hexsnap's state, off this thread; the next editor opens armed so.
+    pub(in crate::app::state) fn keep_editor_state(&mut self, state: EditorState) {
+        if self.ask_snap_output(SnapRequest { serial: 0, work: SnapWork::Editor(EditorChange::Remember(state)) }) {
+            self.screen_tool.snap_state_writes += 1;
+        }
     }
 
     /// Put the pending capture's image and `png` on the clipboard, outside

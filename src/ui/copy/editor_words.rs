@@ -40,6 +40,12 @@ pub const EDITOR_REPLACE: TextKey = TextKey::new("hexsnap.editor_replace");
 pub const EDITOR_REPLACE_HINT: TextKey = TextKey::new("hexsnap.editor_replace_hint");
 pub const EDITOR_KEEP_BOTH: TextKey = TextKey::new("hexsnap.editor_keep_both");
 pub const EDITOR_KEEP_BOTH_HINT: TextKey = TextKey::new("hexsnap.editor_keep_both_hint");
+/// The band asking before an edited capture closes: its question with saving
+/// on and off, and its Save and Discard buttons.
+pub const EDITOR_CLOSE_SAVE_ASK: TextKey = TextKey::new("hexsnap.editor_close_save_ask");
+pub const EDITOR_CLOSE_COPY_ASK: TextKey = TextKey::new("hexsnap.editor_close_copy_ask");
+pub const EDITOR_CLOSE_SAVE: TextKey = TextKey::new("hexsnap.editor_close_save");
+pub const EDITOR_CLOSE_DISCARD: TextKey = TextKey::new("hexsnap.editor_close_discard");
 /// The letter the Text tool's three size cells draw at three sizes.
 pub const EDITOR_TEXT_SAMPLE: TextKey = TextKey::new("hexsnap.editor_text_sample");
 /// The hint in an empty text box on the canvas.

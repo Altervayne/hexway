@@ -1,11 +1,13 @@
 //! Where the editor's parts sit in a client of a given size: the title bar
 //! with the three caption buttons at its right end, the property strip, the
 //! tool rail, the status bar and the canvas between them. A bottom dock, kept
-//! at 0 for a still, takes room above the status bar for a timeline. A part's
+//! at 0 for a still, takes room above the status bar for a timeline; the
+//! band asking before a close lies over the canvas's top. A part's
 //! rule takes the DIP after it; a window opens at its still's size at 100
 //! percent with the chrome round it, or as large as its screen allows.
 
 // -- Crate Imports --
+use super::close_band::BAND_HEIGHT;
 use crate::render::{DpiScale, LogicalRect, LogicalSize};
 
 /// The title bar along the top, which drags the window.
@@ -43,6 +45,9 @@ pub struct EditorFrame {
     /// The room of a timeline above the status bar, when there is one.
     pub dock: Option<LogicalRect>,
     pub status: LogicalRect,
+    /// The band asking before the window closes, under the strip's rule,
+    /// while it shows.
+    pub band: Option<LogicalRect>,
 }
 
 impl EditorFrame {
@@ -64,12 +69,22 @@ impl EditorFrame {
             canvas: rect(canvas_left, canvas_top, size.width, dock_top),
             dock: (bottom_dock > 0.0).then(|| rect(canvas_left, dock_top, size.width, status_top)),
             status: rect(0.0, status_top, size.width, size.height),
+            band: None,
         }
     }
 
     /// The frame with the standard title bar and no dock.
     pub fn standard(size: LogicalSize) -> EditorFrame {
         EditorFrame::of(size, EDITOR_CAPTION_HEIGHT, 0.0)
+    }
+
+    /// This frame with the close band over the top of the canvas, under the
+    /// strip's rule: the rail and the canvas keep their room, so the still
+    /// keeps its scale and the rail fits as it did.
+    pub fn asking(self) -> EditorFrame {
+        let top = self.canvas.top;
+        let band = LogicalRect { top, bottom: (top + BAND_HEIGHT).min(self.canvas.bottom), ..self.canvas };
+        EditorFrame { band: Some(band), ..self }
     }
 }
 
@@ -132,6 +147,18 @@ mod tests {
         assert_eq!(frame.canvas, LogicalRect { left: 53.0, top: 85.0, right: 1000.0, bottom: 608.0 });
         assert_eq!(frame.status, LogicalRect { left: 0.0, top: 608.0, right: 1000.0, bottom: 640.0 });
         assert_eq!(frame.dock, None);
+        assert_eq!(frame.band, None);
+    }
+
+    #[test]
+    fn the_close_band_lies_48_tall_over_the_canvas_top_and_moves_nothing() {
+        let standard = EditorFrame::standard(LogicalSize { width: 1000.0, height: 640.0 });
+        let frame = standard.asking();
+        assert_eq!(frame.band, Some(LogicalRect { left: 53.0, top: 85.0, right: 1000.0, bottom: 133.0 }));
+        assert_eq!(EditorFrame { band: None, ..frame }, standard, "the canvas keeps its room, so a fit keeps its scale");
+        let least = EditorFrame::standard(EDITOR_MINIMUM);
+        assert_eq!(least.asking().rail, least.rail, "at the minimum size the rail fits as it did");
+        assert!(least.rail.height() >= 412.0, "its cells fit: {}", least.rail.height());
     }
 
     #[test]

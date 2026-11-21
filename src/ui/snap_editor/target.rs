@@ -2,6 +2,7 @@
 //! asks of the window.
 
 // -- Crate Imports --
+use super::close_band::BandChoice;
 use super::strip::HideStyle;
 use super::view::ZoomStop;
 use crate::config::{EditorDone, EditorTool};
@@ -55,6 +56,8 @@ pub enum EditorTarget {
     InkHex,
     InkTrack(usize),
     PickInk,
+    /// A button of the band asking before the window closes.
+    Band(BandChoice),
 }
 
 /// What a click or a key asks of the window once the view has taken what
@@ -79,4 +82,8 @@ pub enum EditorOutcome {
     Cancel,
     /// Pick from screen: Hexpick's pick runs for the custom ink.
     PickInk,
+    /// The band asking before the window closes: the edits are let go and
+    /// it closes, or it stays open.
+    Discard,
+    StayOpen,
 }

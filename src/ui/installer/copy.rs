@@ -73,6 +73,7 @@ pub(in crate::ui) const UPDATE_SETTINGS: TextKey = TextKey::new("installer.updat
 pub(in crate::ui) const UPDATE_RUNNING: TextKey = TextKey::new("installer.update.running");
 pub(in crate::ui) const UPDATE_HOLDING: TextKey = TextKey::new("installer.update.holding");
 pub(in crate::ui) const BUSY_RECORDING: TextKey = TextKey::new("installer.update.recording");
+pub(in crate::ui) const BUSY_UNSAVED_EDIT: TextKey = TextKey::new("installer.update.unsaved_edit");
 pub(in crate::ui) const BUSY_ROUTINE: TextKey = TextKey::new("settings.help.quit_routine_running");
 pub(in crate::ui) const BUSY_TRIAL: TextKey = TextKey::new("installer.update.trial");
 pub(in crate::ui) const BUSY_KEEP_OR_REVERT: TextKey = TextKey::new("installer.update.keep_or_revert");

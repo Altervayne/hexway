@@ -136,7 +136,7 @@ impl AppState {
         let view = EditorView::restored(&state, size, dpi, capture.saving);
         let title = self.catalog().text(SNAP_EDITOR_TITLE);
         let serial = self.snap_editors.take_serial();
-        let facts = Facts { capture: capture.serial, saving: capture.saving, stem: capture.stem, history: capture.history };
+        let facts = Facts { capture: capture.serial, saving: capture.saving, stem: capture.stem, history: capture.history, reopened: capture.reopened };
         let entry = facts.history.clone();
         let still = (document, capture.image);
         if let Err(error) = self.render_device.upload_big_image(EditorInstance::key_of(serial), &still.1) {

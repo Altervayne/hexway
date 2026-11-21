@@ -6,7 +6,6 @@
 //! position are not remembered. A value that does not read is its default
 //! alone, and Crop and Hide never come back as the tool: Select does. The
 //! tokens are English in every language, read ignoring ASCII case.
-#![cfg_attr(not(test), expect(dead_code, reason = "no editor window saves the editor's state yet"))]
 
 // -- Std Imports --
 use std::path::Path;
@@ -204,6 +203,7 @@ impl Default for EditorState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditorChange {
     Remember(EditorState),
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing shows the one-time line yet; its save is in place for it"))]
     Introduced,
 }
 

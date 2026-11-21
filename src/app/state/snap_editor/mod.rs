@@ -3,16 +3,18 @@
 //! the shared device. A window holds the editor's chrome (`EditorView`): its
 //! title bar, tool rail, property strip and status bar, armed as the last
 //! session left them. The band drags it and its buttons minimize, maximize
-//! and close it, as Esc, Alt+F4, its button's menu on Hexway's bar and a
-//! close from outside do: each closes that window and only it, through the
-//! one close request, and quitting closes them all first. Each has its own
-//! button on Hexway's bar, which asks for attention while Windows keeps the
-//! foreground from it. Field order is drop order, so the surface releases
-//! before the window is destroyed.
+//! and close it, as Esc, Ctrl+W, Alt+F4, its button's menu on Hexway's bar
+//! and a close from outside do: each closes that window and only it, through
+//! the one close request, which asks first while it holds edits; quitting
+//! asks of each edited one in turn, then closes them all (`closing`). Each
+//! has its own button on Hexway's bar, which asks for attention while
+//! Windows keeps the foreground from it. Field order is drop order, so the
+//! surface releases before the window is destroyed.
 
 // Submodules.
 mod arrival;
 mod caption;
+mod closing;
 mod draw;
 mod edit_worker;
 mod flatten;
@@ -52,6 +54,8 @@ pub(super) struct SnapEditors {
     /// The modules the install carries, and the editor picking its ink.
     presence: crate::app::module_presence::ModulePresence,
     picking: Option<WindowHandle>,
+    /// A quit waiting on the editors: an output to end, or an answer.
+    walk: Option<closing::QuitWalk>,
 }
 
 /// One editor window and what backs it.
@@ -73,6 +77,11 @@ pub(super) struct EditorInstance {
     /// The confirming input's tail, and whether the caption answers yet.
     arrival: Arrival,
     caption_ready: bool,
+    /// The person chose Discard: it closes with nothing written.
+    discarded: bool,
+    /// A close came while an output was under way: it is asked again once
+    /// the output ends.
+    close_after: bool,
     _window: Window,
     /// After the window: an icon outlives the window showing it.
     icon: OwnWindowIcon,
@@ -115,6 +124,8 @@ impl EditorInstance {
             base,
             arrival,
             caption_ready: false,
+            discarded: false,
+            close_after: false,
             _window: window,
             icon,
         })
@@ -209,37 +220,6 @@ impl AppState {
         self.follow_text_caret(window, true);
     }
 
-    /// Close the editor `window` is, and only it; its button goes, and a
-    /// pick it asked for no longer comes to it.
-    pub(super) fn close_snap_editor(&mut self, window: WindowHandle) {
-        if self.follow_clipboard_closing(window) {
-            return;
-        }
-        self.snap_editors.picking = self.snap_editors.picking.filter(|picking| *picking != window);
-        self.drop_editor_tip();
-        window.place_system_caret(None);
-        let device = &self.render_device;
-        self.snap_editors.open.retain(|editor| {
-            let stays = editor.handle != window;
-            if !stays {
-                device.release_big_image(EditorInstance::key_of(editor.serial));
-            }
-            stays
-        });
-        self.refresh_window_lists();
-    }
-
-    /// Close every editor, as quitting begins.
-    pub(super) fn close_snap_editors(&mut self) {
-        if !self.snap_editors.open.is_empty() {
-            self.drop_editor_tip();
-            for editor in self.snap_editors.open.drain(..) {
-                editor.handle.place_system_caret(None);
-                self.render_device.release_big_image(EditorInstance::key_of(editor.serial));
-            }
-            self.refresh_window_lists();
-        }
-    }
 }
 
 // #########

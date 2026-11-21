@@ -151,7 +151,6 @@ pub fn save_state(path: &Path, change: StateChange) -> Result<SnapState, StateNo
 /// `path` the same way: read again under the writer lock, every key written,
 /// the capture state and the person's own lines kept. Returns the editor's
 /// state as written.
-#[cfg_attr(not(test), expect(dead_code, reason = "no editor window saves its state yet"))]
 pub fn save_editor_state(path: &Path, change: EditorChange) -> Result<EditorState, StateNotSaved> {
     save_as_read(path, |current| {
         let state = current.and_then(EditorState::from_bytes).unwrap_or_default().changed(change);

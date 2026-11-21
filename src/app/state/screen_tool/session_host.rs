@@ -239,6 +239,9 @@ impl AppState {
         self.screen_tool.snap_elements.let_go();
         if gives_focus_back(reason) {
             session.return_to.into_iter().for_each(return_focus);
+        } else if reason == CloseReason::HandedOn && self.role.is_module() {
+            // A lone Hexsnap gives it back once its last editor closes.
+            self.screen_tool.launch_return = session.return_to.take();
         }
         for overlay in &session.overlays {
             overlay.window.hide();

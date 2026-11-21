@@ -79,7 +79,8 @@ pub use hexsnap::{
     picked_folder, record_folder_operation, save_state as save_snap_state,
 };
 pub use hexsnap::{
-    EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HighlighterInk, load_editor_state,
+    EditorChange, EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HighlighterInk,
+    load_editor_state, save_editor_state,
 };
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,

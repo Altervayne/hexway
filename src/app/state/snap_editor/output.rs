@@ -14,7 +14,8 @@
 //! capture is held for the editor: its own save goes ahead as ever. The
 //! capture's history entry follows what Done writes (`noting`), and the
 //! clipboard follows the document while it still holds the editor's image
-//! (`follow`).
+//! (`follow`). A quit waits for the saves and copies on their way, unless
+//! forced (`writer`).
 
 // Submodules.
 mod drive;
@@ -31,6 +32,7 @@ mod line;
 mod noting;
 mod outside;
 mod plan;
+mod writer;
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -40,7 +42,7 @@ use std::sync::Arc;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::edit_worker::{EditJob, EditOutcome, EditRequest, EditWorker};
+use super::edit_worker::{EditJob, EditOutcome, EditWorker};
 use super::history::NewEntry;
 use super::{EditorInstance, SnapEditors};
 use crate::locale::TemplateKey;
@@ -149,34 +151,6 @@ impl AppState {
         }
     }
 
-    /// Hand `job` to the `snap-edit` worker; a job it cannot take is lost to
-    /// editor `editor`'s output.
-    fn ask_snap_edit(&mut self, editor: u32, job: EditJob) {
-        let entry = self.entry_edit(editor, &job);
-        if !self.request_snap_edit(EditRequest { editor, job, entry }) {
-            let effect = self.snap_editors.outputs.step(editor, EditorOutput::lost);
-            self.carry_out(editor, effect);
-        }
-    }
-
-    /// Hand `request` to the `snap-edit` worker, started on first use.
-    /// Returns whether it took it.
-    fn request_snap_edit(&mut self, request: EditRequest) -> bool {
-        let outputs = &mut self.snap_editors.outputs;
-        if outputs.worker.is_none() {
-            match EditWorker::spawn(self.host.handle().worker_poster()) {
-                Ok(worker) => outputs.worker = Some(worker),
-                Err(error) => eprintln!("hexway: {error}"),
-            }
-        }
-        let taken = outputs.worker.as_ref().is_some_and(|worker| worker.request(request));
-        if !taken {
-            eprintln!("hexway: the snap-edit worker stopped, so a job for the editor was not done");
-            outputs.worker = None;
-        }
-        taken
-    }
-
     /// Take what the worker, the clipboard and the Save dialog answered,
     /// and move each editor's output on by one step: a large flatten draws
     /// one tile per call, asking for the next. A worker that ended loses
@@ -222,6 +196,7 @@ impl AppState {
         busy.into_iter().for_each(|editor| self.advance_editor_output(editor));
         self.run_clipboard_follows();
         self.show_editor_busy();
+        self.follow_quit_walk();
     }
 
     /// Carry out what editor `editor`'s output came to. An output to move
@@ -288,12 +263,17 @@ impl AppState {
         self.step_flatten(editor);
     }
 
-    /// Each editor shows whether an output is under way.
+    /// Each editor shows whether an output is under way; one asked to close
+    /// meanwhile is asked again once its output ends.
     fn show_editor_busy(&mut self) {
         let SnapEditors { open, outputs, .. } = &mut self.snap_editors;
         for editor in open.iter_mut() {
-            if editor.view.set_busy(outputs.busy(editor.serial)) {
+            let busy = outputs.busy(editor.serial);
+            if editor.view.set_busy(busy) {
                 editor.handle.invalidate_all();
+            }
+            if !busy && std::mem::take(&mut editor.close_after) {
+                editor.handle.post_system_command(SystemCommand::Close);
             }
         }
     }

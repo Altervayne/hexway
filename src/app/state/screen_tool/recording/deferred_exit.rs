@@ -124,7 +124,8 @@ impl AppState {
 
     /// End the message loop once the recordings have finished their files
     /// and every still on its way has its save's answer and its history
-    /// note, at most the cap after the first ask; at once when nothing is
+    /// note, and every editor's save and clipboard copy handed on landed,
+    /// at most the cap after the first ask; at once when nothing is
     /// owed. Asked again on each of their outcomes and at the cap. A removal
     /// the history still holds for Undo is written first, while its writers
     /// run.
@@ -135,13 +136,18 @@ impl AppState {
         let asked = self.screen_tool.lifecycle.exit_asked.unwrap_or(now);
         self.drain_recording();
         self.drain_snap_outputs();
-        let owes = self.screen_tool.records() || self.screen_tool.stills_owed();
+        self.drain_snap_edits();
+        let edits = self.snap_editors.owes_writes();
+        let owes = self.screen_tool.records() || self.screen_tool.stills_owed() || edits;
         if exit_due(asked, now, owes) {
             if self.screen_tool.records() {
                 eprintln!("hexway: the recording's file did not finish before the quit; it plays to its last part");
             }
             if self.screen_tool.stills_owed() {
                 eprintln!("hexway: a capture's save did not answer before the quit; it is not in the history");
+            }
+            if edits {
+                eprintln!("hexway: an editor's save or clipboard copy did not answer before the quit");
             }
             return request_exit();
         }

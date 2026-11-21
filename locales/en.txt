@@ -5212,6 +5212,7 @@ running = Hexway closes for a moment and opens again.
 holding = The Windows taskbar shows for a moment, then Hexway takes its place again.
 # What quitting Hexway for the update ends, one line, the first that applies.
 recording = The recording stops, and its video is saved.
+unsaved_edit = Unsaved edits in the Hexsnap editor are lost.
 trial = The 15 s trial ends, and the Windows taskbar stays.
 keep_or_revert = Your last change in Hexway is undone unless you keep it first.
 bluetooth = Bluetooth turns back on first.
@@ -5779,6 +5780,13 @@ editor_replace = Replace the capture
 editor_replace_hint = Only the edited image remains.
 editor_keep_both = Keep both
 editor_keep_both_hint = The edited image is saved beside the original.
+# The band under the strip when an edited capture is closed: its question,
+# with the capture going to a file or with saving off, and its buttons.
+# Save acts as Done does; with saving off the band offers Copy instead.
+editor_close_save_ask = Save your changes before closing?
+editor_close_copy_ask = Copy your changes before closing?
+editor_close_save = Save
+editor_close_discard = Discard
 # The letter the Text tool's three size cells draw at three sizes.
 editor_text_sample = A
 # The hint in an empty text box on the canvas.

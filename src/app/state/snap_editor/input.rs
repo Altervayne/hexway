@@ -8,11 +8,15 @@
 //! the zoom. A drag of a drawing tool makes a mark, and a drag with Select
 //! armed an edit of the selection, each made in the document when the button
 //! comes up. Esc closes a menu that is open, or drops a mark or a drag in the
-//! making, or clears the selection, else closes the window, each through the
-//! one close request. The other keys are the editor's own (`keys`). An open
-//! text box takes a press first and every key but the zoom's, and so does
-//! the custom ink's popup, whose Pick from screen opens the pick (`pick`). The tail
-//! of the input that confirmed the capture is held back first (`arrival`).
+//! making, or clears the selection, else closes the window, as Ctrl+W does,
+//! each through the one close request. While the band asks before a close,
+//! the pointer and the keys are its own, and its answer is carried out here:
+//! Save writes what an open text box or a crop being drawn holds, Discard
+//! closes without writing, Cancel keeps the window and stops a quit asking
+//! of it. The other keys are the editor's own (`keys`). An open text box
+//! takes a press first and every key but the zoom's, and so does the custom
+//! ink's popup, whose Pick from screen opens the pick (`pick`). The tail of
+//! the input that confirmed the capture is held back first (`arrival`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -21,12 +25,12 @@ use std::time::Instant;
 use super::super::AppState;
 use super::EditorInstance;
 use super::caption::command_of;
-use super::keys::editor_key;
+use super::keys::{band_key, closes_window, editor_key};
 use crate::platform::{
     Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, SystemCommand, WindowHandle, double_click_rect, double_click_time,
     shift_held, space_held,
 };
-use crate::render::{DpiScale, LogicalPoint};
+use crate::render::{DpiScale, LogicalPoint, MeasureContext};
 use crate::screen_tools::{DoubleClick, VirtualPoint};
 use crate::ui::{EditorOutcome, EditorTarget, ZoomKey};
 
@@ -44,6 +48,27 @@ impl EditorInstance {
     /// The place the pointer is over, from the last frame.
     fn target_at(&self, position: PhysicalPoint) -> Option<EditorTarget> {
         self.view.target_at(self.point_at(position))
+    }
+
+    /// A pointer event while the band asks: its buttons alone light and
+    /// press, measured with `measure`. Whether to redraw, and what a
+    /// release on one answered.
+    fn band_mouse(&mut self, event: MouseEvent, measure: &MeasureContext<'_>) -> (bool, EditorOutcome) {
+        let nothing = EditorOutcome::Nothing;
+        let band_at = |editor: &EditorInstance, position| editor.view.band_target_at(editor.point_at(position));
+        match event {
+            MouseEvent::Moved { position } => (self.view.hover(band_at(self, position)), nothing),
+            MouseEvent::Exited => (self.view.hover(None), nothing),
+            MouseEvent::CaptureLost => (self.view.let_go(), nothing),
+            MouseEvent::Pressed { button: MouseButton::Left, position, .. } => (self.view.press(band_at(self, position)), nothing),
+            MouseEvent::Released { button: MouseButton::Left, position, .. } => {
+                let panned = self.view.end_pan();
+                let outcome = self.view.release(band_at(self, position));
+                (panned | self.view.act(&mut self.document, measure, outcome), outcome)
+            }
+            MouseEvent::Released { .. } => (self.view.end_pan(), nothing),
+            _ => (false, nothing),
+        }
     }
 }
 
@@ -83,6 +108,18 @@ impl AppState {
         }
         if !editor.caption_ready {
             editor.follow_caption();
+        }
+        // The band asking before a close takes the pointer: nothing under it,
+        // nor the chrome round it, is lit or pressed.
+        if editor.view.asks_close() {
+            let measure = self.render_device.text_core().measure_context();
+            let (changed, outcome) = editor.band_mouse(event, &measure);
+            if changed {
+                window.invalidate_all();
+            }
+            self.follow_editor_tip(window);
+            self.answer_close(window, outcome);
+            return self.ask_editor_output(window, outcome);
         }
         let mut outcome = EditorOutcome::Nothing;
         let changed = match event {
@@ -159,13 +196,15 @@ impl AppState {
         if outcome == EditorOutcome::PickInk {
             self.pick_for_ink(window);
         }
+        self.answer_close(window, outcome);
         self.ask_editor_output(window, outcome);
     }
 
-    /// A key on the editor `window`: Esc closes a menu that is open, drops a
-    /// mark or a drag in the making, clears the selection, else closes the
-    /// window; Ctrl with 0, 1, plus or minus sets the zoom; the rest are the
-    /// editor's own keys (`keys`).
+    /// A key on the editor `window`: the band's own while it asks; Esc
+    /// closes a menu that is open, drops a mark or a drag in the making,
+    /// clears the selection, else closes the window, as Ctrl+W does; Ctrl
+    /// with 0, 1, plus or minus sets the zoom; the rest are the editor's own
+    /// keys (`keys`).
     pub(in crate::app::state) fn on_snap_editor_key(&mut self, window: WindowHandle, event: KeyEvent) {
         // An output under way takes no key.
         if !matches!(event, KeyEvent::Released { .. }) && self.snap_editors.holds_output(window) {
@@ -187,6 +226,21 @@ impl AppState {
             editor.view.end_nudge();
         }
         if !editor.arrival.lets_key(&event) {
+            return;
+        }
+        // The band asking before a close takes its own keys and no other.
+        if editor.view.asks_close() {
+            if let Some(key) = band_key(&event) {
+                let measure = self.render_device.text_core().measure_context();
+                let outcome = editor.view.band_key_on(key, &mut editor.document, &measure);
+                window.invalidate_all();
+                self.answer_close(window, outcome);
+                self.ask_editor_output(window, outcome);
+            }
+            return;
+        }
+        if closes_window(&event) {
+            window.post_system_command(SystemCommand::Close);
             return;
         }
         if editor.view.holds_ink_popup() && zoom_command(&event).is_none() {

@@ -113,6 +113,19 @@ fn an_update_over_a_busy_hexway_holding_the_taskbar_says_so_in_order() {
 }
 
 #[test]
+fn an_update_over_a_hexway_with_unsaved_edits_says_they_are_lost_in_both_languages() {
+    let mut facts = facts();
+    facts.running = true;
+    facts.busy = Some(Busy::UnsavedEdit);
+    let page = spec(&setup(InstallerFlow::Update, InstallerPage::First, facts), Choices::default());
+    let last = lines(&page).last().cloned().expect("a busy line");
+    assert_eq!(last, ("Unsaved edits in the Hexsnap editor are lost.".to_owned(), LineLook::Reason));
+    let french = Catalog::bundled("fr").expect("bundled");
+    let said = french.text(super::copy::BUSY_UNSAVED_EDIT);
+    assert_eq!(said, "Les modifications non enregistr\u{e9}es de l'\u{e9}diteur Hexsnap sont perdues.");
+}
+
+#[test]
 fn repair_offers_close_and_an_older_setup_makes_close_the_primary() {
     let repair = spec(&setup(InstallerFlow::Repair, InstallerPage::First, facts()), Choices::default());
     assert_eq!(buttons(&repair), [(ButtonId::Close, false, true, false), (ButtonId::Begin, true, false, false)]);

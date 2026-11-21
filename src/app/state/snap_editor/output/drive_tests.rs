@@ -22,7 +22,7 @@ fn history() -> Option<EntryId> {
 }
 
 fn output(saving: bool) -> EditorOutput {
-    EditorOutput::new(3, Facts { capture: CAPTURE, saving, stem: "Screenshot 2026-11-20 101500".to_owned(), history: history() })
+    EditorOutput::new(3, Facts { capture: CAPTURE, saving, stem: "Screenshot 2026-11-20 101500".to_owned(), history: history(), reopened: false })
 }
 
 fn path() -> PathBuf {
@@ -248,4 +248,20 @@ fn a_read_lost_with_the_worker_counts_as_not_saved_and_ends_the_output() {
     let mut idle = self::output(true);
     idle.reach(CAPTURE, Some(path()));
     assert_eq!(idle.lost(), Effect::Quiet, "no output under way, nothing to say");
+}
+
+#[test]
+fn a_reopened_capture_s_entry_follows_only_its_done_never_a_copy() {
+    let kept = |reopened: bool, ask: Ask| {
+        let facts = Facts { capture: CAPTURE, saving: false, stem: "shot".to_owned(), history: history(), reopened };
+        let mut output = EditorOutput::new(3, facts);
+        output.reach(CAPTURE, None);
+        assert!(output.ask(ask));
+        assert_eq!(output.decide(true, EDITED), Some(Decision::Flatten));
+        assert!(output.flattened(image()).is_some(), "to the clipboard");
+        output.copying().expect("the image").1
+    };
+    assert_eq!(kept(true, Ask::Copy), None, "a reopened entry is left as it was");
+    assert_eq!(kept(true, REPLACE), history(), "Done asked for it");
+    assert_eq!(kept(false, Ask::Copy), history(), "a fresh capture's entry follows its copy");
 }

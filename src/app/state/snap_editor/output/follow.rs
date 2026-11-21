@@ -156,6 +156,21 @@ impl AppState {
         }
     }
 
+    /// The editor `window` closes as Hexway quits: the clipboard takes its
+    /// last edit as `follow_clipboard_closing` has it, a drawing it waits
+    /// for drawn whole now, as the quit starts, then handed on.
+    pub(in crate::app::state) fn follow_clipboard_quitting(&mut self, window: WindowHandle) {
+        if !self.follow_clipboard_closing(window) {
+            return;
+        }
+        let Some(editor) = self.snap_editors.find(window).map(|instance| instance.serial) else {
+            return;
+        };
+        let flights = self.snap_editors.outputs.flights.iter_mut();
+        flights.filter(|flight| flight.editor == editor).for_each(|flight| flight.closing = false);
+        while self.step_follow(editor) {}
+    }
+
     /// Follow each editor that went behind, and draw the next part of each
     /// follow under way.
     pub(super) fn run_clipboard_follows(&mut self) {

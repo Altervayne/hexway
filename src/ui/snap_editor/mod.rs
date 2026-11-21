@@ -22,12 +22,14 @@
 //! box (`text_box`, drawn by `text_box_draw`) over the text model of
 //! `mark_text`, sharing its text with the clipboard (`text_clip`). The
 //! custom ink cell opens a popup choosing its colour (`ink_popup`, drawn by
-//! `ink_popup_draw`, with its keys in `ink_popup_keys`).
+//! `ink_popup_draw`, with its keys in `ink_popup_keys`). Closing an edited
+//! capture asks first, in a band under the strip (`close_band`).
 
 // Submodules.
 mod canvas_input;
 mod caption;
 mod choice;
+mod close_band;
 mod crop;
 mod crop_draw;
 #[cfg(test)]
@@ -90,6 +92,7 @@ use tools::MarkNote;
 use view::ZoomView;
 
 pub use canvas_input::ZoomKey;
+pub use close_band::BandKey;
 pub use draw::{EditorLook, draw_snap_editor};
 pub use draw_canvas::EditorScene;
 pub use keys::EditorKey;
@@ -151,6 +154,9 @@ pub struct EditorView {
     pressed: Option<EditorTarget>,
     menu_open: bool,
     zoom_menu_open: bool,
+    /// The band asking before the window closes, while it shows: its
+    /// focused button.
+    band: Option<close_band::BandChoice>,
     /// The steps Undo and Redo would walk, named; none when they have none.
     undo: Option<EditLabel>,
     redo: Option<EditLabel>,
@@ -208,6 +214,7 @@ impl EditorView {
             pressed: None,
             menu_open: false,
             zoom_menu_open: false,
+            band: None,
             undo: None,
             redo: None,
             selection: Vec::new(),

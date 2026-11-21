@@ -1,7 +1,8 @@
 //! One frame of the Hexsnap editor: the canvas, the title bar, the strip with
 //! its rule, the rail with its rule, the status bar, and Done's menu, the
-//! zoom menu and the custom ink's popup over them when open, then the ring of
-//! the cell the keyboard rests on. The window is cleared to the base surface
+//! zoom menu and the custom ink's popup over them when open, the band asking
+//! before a close over the canvas's top while it shows, then the ring of the
+//! cell the keyboard rests on. The window is cleared to the base surface
 //! first, which is also the canvas's ground; each part records where it
 //! answers as it draws.
 
@@ -40,7 +41,8 @@ pub fn draw_snap_editor(
     scene: &EditorScene<'_>,
 ) -> Result<(), RenderError> {
     view.hits.clear();
-    let frame = EditorFrame::standard(size);
+    let standard = EditorFrame::standard(size);
+    let frame = if view.asks_close() { standard.asking() } else { standard };
     let parts = (look.palette, look.style, look.catalog);
     let rule = rule_ink(look.palette, look.style);
     let scale = context.dpi_scale();
@@ -57,6 +59,10 @@ pub fn draw_snap_editor(
     view.draw_done_menu(context, parts, &boxes)?;
     view.draw_zoom_menu(context, parts, (frame.status, &zoom))?;
     view.draw_ink_popup(context, parts, (frame.strip, size))?;
+    // Last, so its buttons answer before what lies under it.
+    if let Some(band) = frame.band {
+        view.draw_band(context, parts, band)?;
+    }
     view.draw_focus(context, (look.palette, look.style))
 }
 
@@ -160,6 +166,32 @@ mod tests {
                 let cells = |target: &EditorTarget| matches!(target, EditorTarget::ZoomOut | EditorTarget::ZoomIn | EditorTarget::ZoomMenu | EditorTarget::ZoomFit);
                 assert_eq!(count(cells), 4, "{tag}");
                 assert_eq!(count(|target| *target == EditorTarget::ZoomNote), usize::from(open));
+            }
+        }
+    }
+
+    #[test]
+    fn the_close_band_draws_its_three_buttons_right_of_its_question_in_both_languages_and_styles() {
+        let device = RenderDevice::new().expect("a render device");
+        for tag in ["en", "fr"] {
+            for (style, saving) in [(BarStyle::Premium, true), (BarStyle::Console, false)] {
+                let look = EditorLook { palette: &Palette::CORRIDOR, style, catalog: Catalog::bundled(tag).expect("bundled") };
+                let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, saving);
+                let document = bare((800, 450));
+                let scene = scene(&document, (800, 450));
+                let band = |view: &EditorView| view.hits.iter().filter(|(_, target)| matches!(target, EditorTarget::Band(_))).map(|(bounds, _)| *bounds).collect::<Vec<_>>();
+                device.draw_pixels(720, 96, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM, &scene)).expect("drawn");
+                assert!(band(&view).is_empty(), "{tag}: no band until a close asks");
+                let (fit, origin) = (view.zoom.per_pixel(), view.zoom.placement().origin);
+                view.ask_close();
+                device.draw_pixels(720, 96, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM, &scene)).expect("drawn");
+                assert_eq!((view.zoom.per_pixel(), view.zoom.placement().origin), (fit, origin), "{tag}: the band moves nothing under it");
+                let buttons = band(&view);
+                assert_eq!(buttons.len(), 3, "{tag} {style:?}");
+                let middle = |bounds: &crate::render::LogicalRect| crate::render::LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 };
+                assert!(matches!(view.target_at(middle(&buttons[2])), Some(EditorTarget::Band(_))), "{tag}: its buttons answer first");
+                assert!(buttons.iter().all(|button| button.top >= 85.0 && button.bottom <= 133.0), "{tag}: inside the band");
+                assert!(buttons[0].left > 360.0 && buttons[2].right <= 708.0, "{tag}: at the right end, {buttons:?}");
             }
         }
     }

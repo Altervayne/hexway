@@ -111,6 +111,7 @@ impl AppState {
             snap_delay: tool.snap_delay.is_some(),
             snap_chip: tool.snap_chip.showing(),
             recording: tool.records(),
+            snap_edit: self.snap_editors.owes_writes(),
             history_work: self.history_work().map(|work| work.holds(now)),
         })
     }

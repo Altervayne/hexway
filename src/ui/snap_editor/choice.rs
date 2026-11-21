@@ -2,7 +2,8 @@
 //! choosing an ink or a thickness, flipping a toggle, picking Solid or
 //! Mosaic, opening Done's menu and choosing in it. What reaches past the
 //! chrome (a caption button, Copy, Save as..., Done, Apply, Cancel, Undo and
-//! Redo, Pick from screen) comes back as an outcome for the window to act on.
+//! Redo, Pick from screen, the close band's answers) comes back as an
+//! outcome for the window to act on.
 
 // -- Crate Imports --
 use super::select::Look;
@@ -184,6 +185,7 @@ impl EditorView {
             EditorTarget::ZoomNote | EditorTarget::InkPopup | EditorTarget::InkTrack(_) => {}
             EditorTarget::InkHex => self.focus = Some(EditorTarget::InkHex),
             EditorTarget::PickInk => return EditorOutcome::PickInk,
+            EditorTarget::Band(choice) => return self.answer_band(choice),
             EditorTarget::Tool(tool) => {
                 let owed = self.owes_crop();
                 self.arm(tool);

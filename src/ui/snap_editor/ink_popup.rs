@@ -229,8 +229,7 @@ impl EditorView {
 
     /// What the editor remembers as it closes: the tool, the inks with the
     /// custom one, the thicknesses and what Done does.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the editor's close writes it"))]
-    pub(super) fn remembered(&self) -> EditorState {
+    pub fn remembered(&self) -> EditorState {
         EditorState {
             tool: self.tool,
             ink: self.ink,

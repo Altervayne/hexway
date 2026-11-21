@@ -204,8 +204,8 @@ pub(super) struct ScreenTool {
     snap_delay: Option<snap_delay::DelayRun>,
     snap_reopen: Option<snap_delay::Reopen>,
     /// In a module's own process, the window the person was in at its
-    /// launch: the focus goes back there when the launch's tool closes.
-    launch_return: Option<ForeignWindow>,
+    /// launch: the focus goes back there as its tool or last editor closes.
+    pub(in crate::app::state) launch_return: Option<ForeignWindow>,
 }
 
 impl ScreenTool {

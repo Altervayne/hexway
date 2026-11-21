@@ -10,22 +10,24 @@
 //! reads a file's identity, encodes for the clipboard, and has a
 //! clipboard-only entry follow the image the clipboard took. Jobs are served
 //! in order, each answer signalled at once, and every job handed over is
-//! served before it stops; a job that panics answers as failed, a follow's
-//! as its own.
+//! served before it stops, unless the stop is forced (`stopping`); a job
+//! that panics answers as failed, a follow's as its own.
 
 // Submodules.
 mod replace;
+mod stopping;
 
 // -- Std Imports --
+use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Instant, SystemTime};
+use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::super::screen_tool::snap_save::{SaveFailure, save_file};
 use super::history::{EntryEdit, follow_kept, keep_beside, replace_noted};
-use crate::app::request_worker::{OutcomeQueue, RequestWorker, STOP_DEADLINE, ServeOrder, outcome_queue, take_outcomes};
+use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
 use crate::platform::{
     FileIdentity, FileLook, ImagePixels, ReplaceRefused, SystemEvent, WorkerPoster, encode_image, file_identity, free_space,
@@ -136,10 +138,12 @@ pub(super) struct EditOutcome {
     pub(super) answer: EditAnswer,
 }
 
-/// The running worker and what it answered.
+/// The running worker, what it answered, and how many jobs handed over have
+/// not answered yet.
 pub(super) struct EditWorker {
     worker: RequestWorker<EditRequest>,
     outcomes: OutcomeQueue<EditOutcome>,
+    pending: Cell<usize>,
 }
 
 impl EditWorker {
@@ -152,7 +156,8 @@ impl EditWorker {
         })
     }
 
-    fn start(notify: impl Fn() + Send + 'static) -> Result<EditWorker, WorkerSpawnError> {
+    /// Start the worker; `notify` wakes whoever waits on its answers.
+    pub(super) fn start(notify: impl Fn() + Send + 'static) -> Result<EditWorker, WorkerSpawnError> {
         let outcomes = outcome_queue();
         let worker = RequestWorker::spawn_multithreaded(
             "snap-edit",
@@ -164,31 +169,26 @@ impl EditWorker {
                 guarded(request.editor, failed, || serve(request.job, request.entry))
             },
         )?;
-        Ok(EditWorker { worker, outcomes })
+        Ok(EditWorker { worker, outcomes, pending: Cell::new(0) })
     }
 
     /// Ask for a job. Returns false when the worker has stopped.
     pub(super) fn request(&self, request: EditRequest) -> bool {
-        self.worker.request(request)
+        let taken = self.worker.request(request);
+        self.pending.set(self.pending.get() + usize::from(taken));
+        taken
     }
 
     /// The jobs answered since the last look.
     pub(super) fn answered(&self) -> Vec<EditOutcome> {
-        take_outcomes(&self.outcomes)
+        let answered = take_outcomes(&self.outcomes);
+        self.pending.set(self.pending.get().saturating_sub(answered.len()));
+        answered
     }
 
     /// Whether the worker's thread has ended, so no answer comes again.
     pub(super) fn has_ended(&self) -> bool {
         self.worker.has_ended()
-    }
-}
-
-impl Drop for EditWorker {
-    /// Every job handed over is served first: a person's file is never left
-    /// unwritten once asked for.
-    fn drop(&mut self) {
-        self.worker.signal_stop_after_queue();
-        self.worker.finish_by(Instant::now() + STOP_DEADLINE);
     }
 }
 

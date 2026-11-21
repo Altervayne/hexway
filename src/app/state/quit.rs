@@ -6,9 +6,11 @@
 //! to be kept is reverted, a running routine stops (what it opened stays
 //! open), a hive switch stops between its steps (what moved stays), every
 //! Hexsnap editor closes, the editor window then the settings window apply
-//! what was typed and close,
-//! and the loop ends once the recording finished its file
-//! (`exit_after_recordings`); dropping the state then flushes the writer
+//! what was typed and close. Before any of it, an editor's output under way
+//! ends and each editor holding edits asks in turn; Cancel stops the quit.
+//! A quit for a setup writes nothing of the editors' edits. The loop ends
+//! once the recording finished its file and the editors' saves and copies
+//! landed (`exit_after_recordings`); dropping the state then flushes the writer
 //! and releases every bar. A window the Open dialog is up over applies what
 //! was typed and stays: the dialog's own loop ends with the quit, and the
 //! window goes with the state. Quitting for a setup or the uninstaller asks
@@ -121,8 +123,12 @@ pub(super) fn quit_by(quitting: &mut impl Quitting, steps: &[QuitStep]) {
 }
 
 impl AppState {
-    /// Quit Hexway.
+    /// Quit Hexway, once no editor's output is under way and each edited
+    /// editor has answered in turn; Cancel on any one stops the quit.
     pub(super) fn quit_hexway(&mut self) {
+        if self.editors_hold_quit() {
+            return;
+        }
         quit_by(self, &QUIT);
     }
 
@@ -134,9 +140,9 @@ impl AppState {
 
     /// Setup or the uninstaller asked a module's own program to quit: it
     /// ends once a recording's file and a still's save are done, its stops
-    /// within their limit.
+    /// within their limit, and its editors' edits are dropped unwritten.
     pub(super) fn quit_module_for_setup(&mut self) {
-        self.close_snap_editors();
+        self.drop_snap_editors();
         self.note_setup_ask();
         self.exit_after_recordings();
     }

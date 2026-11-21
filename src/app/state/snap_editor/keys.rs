@@ -4,7 +4,8 @@
 //! Backspace; the arrows, with Shift for the long step. A key held down
 //! repeats: the undo and the arrows act on each repeat, nothing else does, so
 //! an Enter held from the capture never presses a cell twice. While a text
-//! box is open the keyboard is its own (`typing`).
+//! box is open the keyboard is its own (`typing`). Ctrl+W closes the window;
+//! the band asking before a close takes its own few keys, none on a repeat.
 
 // Submodules.
 mod typing;
@@ -13,7 +14,7 @@ pub(super) use typing::ClipboardAsks;
 
 // -- Crate Imports --
 use crate::platform::{Key, KeyEvent, KeyModifiers};
-use crate::ui::EditorKey;
+use crate::ui::{BandKey, EditorKey};
 
 /// The editor key `event` stands for, if it is one.
 pub(super) fn editor_key(event: &KeyEvent) -> Option<EditorKey> {
@@ -45,7 +46,33 @@ fn pressed(key: Key, modifiers: KeyModifiers, repeat: bool) -> Option<EditorKey>
         Key::ArrowDown => nudge(0, 1)?,
         _ => return None,
     };
-    let repeats = matches!(command, EditorKey::Undo | EditorKey::Redo | EditorKey::Nudge { .. });    (!repeat || repeats).then_some(command)
+    let repeats = matches!(command, EditorKey::Undo | EditorKey::Redo | EditorKey::Nudge { .. });
+    (!repeat || repeats).then_some(command)
+}
+
+/// The key `event` stands for on the band asking before a close: Esc,
+/// Enter, Tab and Shift+Tab, and the arrows. A repeat is none of them, so a
+/// key held from the close never answers it.
+pub(super) fn band_key(event: &KeyEvent) -> Option<BandKey> {
+    let KeyEvent::Pressed { key, modifiers, repeat: false } = *event else {
+        return None;
+    };
+    if modifiers.control || modifiers.alt {
+        return None;
+    }
+    match key {
+        Key::Escape => Some(BandKey::Cancel),
+        Key::Enter => Some(BandKey::Answer),
+        Key::Tab if modifiers.shift => Some(BandKey::Previous),
+        Key::Tab | Key::ArrowRight | Key::ArrowDown => Some(BandKey::Next),
+        Key::ArrowLeft | Key::ArrowUp => Some(BandKey::Previous),
+        _ => None,
+    }
+}
+
+/// Whether `event` is Ctrl+W, which closes the editor, held down once.
+pub(super) fn closes_window(event: &KeyEvent) -> bool {
+    matches!(*event, KeyEvent::Pressed { key: Key::Letter('W'), modifiers: KeyModifiers { control: true, alt: false, .. }, repeat: false })
 }
 
 // #########
@@ -54,9 +81,9 @@ fn pressed(key: Key, modifiers: KeyModifiers, repeat: bool) -> Option<EditorKey>
 
 #[cfg(test)]
 mod tests {
-    use super::editor_key;
+    use super::{band_key, closes_window, editor_key};
     use crate::platform::{Key, KeyEvent, KeyModifiers};
-    use crate::ui::EditorKey;
+    use crate::ui::{BandKey, EditorKey};
 
     const PLAIN: KeyModifiers = KeyModifiers { shift: false, control: false, alt: false };
     const CONTROL: KeyModifiers = KeyModifiers { control: true, ..PLAIN };
@@ -112,5 +139,27 @@ mod tests {
         assert_eq!(repeat(Key::Letter('A'), CONTROL), None);
         assert_eq!(repeat(Key::Letter('Z'), CONTROL), Some(EditorKey::Undo));
         assert_eq!(repeat(Key::ArrowLeft, SHIFT), Some(EditorKey::Nudge { across: -1, down: 0, big: true, held: true }));
+    }
+
+    #[test]
+    fn the_close_band_takes_esc_enter_tab_and_the_arrows_and_never_the_key_held_from_the_close() {
+        let band = |key, modifiers| band_key(&KeyEvent::Pressed { key, modifiers, repeat: false });
+        assert_eq!(band(Key::Escape, PLAIN), Some(BandKey::Cancel));
+        assert_eq!(band(Key::Enter, PLAIN), Some(BandKey::Answer));
+        assert_eq!(band(Key::Tab, PLAIN), Some(BandKey::Next));
+        assert_eq!(band(Key::Tab, SHIFT), Some(BandKey::Previous));
+        assert_eq!((band(Key::ArrowRight, PLAIN), band(Key::ArrowDown, PLAIN)), (Some(BandKey::Next), Some(BandKey::Next)));
+        assert_eq!((band(Key::ArrowLeft, PLAIN), band(Key::ArrowUp, PLAIN)), (Some(BandKey::Previous), Some(BandKey::Previous)));
+        assert_eq!(band(Key::Enter, CONTROL), None, "Ctrl+Enter is Done's, not the band's");
+        assert_eq!(band(Key::Letter('W'), CONTROL), None, "a second Ctrl+W changes nothing");
+        assert_eq!(band(Key::Letter('S'), PLAIN), None);
+        for key in [Key::Enter, Key::Escape, Key::Tab] {
+            assert_eq!(band_key(&KeyEvent::Pressed { key, modifiers: PLAIN, repeat: true }), None, "a repeat answers nothing");
+        }
+        assert_eq!(band_key(&KeyEvent::Released { key: Key::Enter }), None);
+        assert!(closes_window(&KeyEvent::Pressed { key: Key::Letter('W'), modifiers: CONTROL, repeat: false }));
+        assert!(!closes_window(&KeyEvent::Pressed { key: Key::Letter('W'), modifiers: CONTROL, repeat: true }), "held: one close");
+        assert!(!closes_window(&KeyEvent::Pressed { key: Key::Letter('W'), modifiers: KeyModifiers { alt: true, ..CONTROL }, repeat: false }));
+        assert!(!closes_window(&KeyEvent::Pressed { key: Key::Letter('W'), modifiers: PLAIN, repeat: false }));
     }
 }

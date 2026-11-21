@@ -243,6 +243,7 @@ fn damaged_page(facts: &InstallerFacts, catalog: &Catalog) -> PageSpec {
 pub(in crate::ui) fn busy_line(busy: Option<Busy>, catalog: &Catalog) -> Option<Part> {
     let key = match busy? {
         Busy::Recording => copy::BUSY_RECORDING,
+        Busy::UnsavedEdit => copy::BUSY_UNSAVED_EDIT,
         Busy::Routine => copy::BUSY_ROUTINE,
         Busy::Trial => copy::BUSY_TRIAL,
         Busy::KeepOrRevert => copy::BUSY_KEEP_OR_REVERT,

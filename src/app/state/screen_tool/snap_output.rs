@@ -2,7 +2,8 @@
 //! it as a PNG, saves that to the Screenshots folder or the person's chosen
 //! one, and scales thumbnails, each its own job so the clipboard never waits
 //! for a save; it also reads the text in a Text-mode crop, writes the
-//! kind, mode and loupe a session left to Hexsnap's state, and writes a
+//! kind, mode and loupe a session left to Hexsnap's state and what an editor
+//! closed with to its `[editor]` section, and writes a
 //! still's history thumbnail from the pixels it already holds. It runs in
 //! the multithreaded apartment,
 //! off the UI thread, and queues each outcome for it; the signal is a
@@ -22,7 +23,7 @@ use std::time::{Instant, SystemTime};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
 use crate::config::module_history::{EntryId, master_size, write_master};
-use crate::config::{StateChange, hexsnap_state_path, save_snap_state};
+use crate::config::{EditorChange, StateChange, hexsnap_state_path, save_editor_state, save_snap_state};
 use crate::locale::{Catalog, TextKey};
 use super::snap_save::{SaveFailure, save_file};
 use super::snap_text::read_text;
@@ -54,8 +55,9 @@ pub(super) enum SnapWork {
     Save { png: Arc<[u8]>, save_to: SaveTo, stem: String },
     /// Scale the image to `width` by `height`.
     Thumbnail { image: ImagePixels, width: u32, height: u32 },
-    /// Write one change to Hexsnap's state.
+    /// Write one change to Hexsnap's state, or to its editor's.
     State(StateChange),
+    Editor(EditorChange),
     /// Read the text in the image.
     Recognize(ImagePixels),
     /// Write the image's history thumbnail, entry `id`'s master of
@@ -96,7 +98,7 @@ impl SnapWork {
     /// and a history thumbnail are for a UI thread that reads them no more,
     /// and a thumbnail written then would name an entry never noted.
     fn served_at_stop(&self) -> bool {
-        matches!(self, SnapWork::Save { .. } | SnapWork::State(_))
+        matches!(self, SnapWork::Save { .. } | SnapWork::State(_) | SnapWork::Editor(_))
     }
 }
 
@@ -216,6 +218,7 @@ fn serve(request: SnapRequest) -> SnapOutcome {
                 SnapResult::State(Ok(()))
             }
         },
+        SnapWork::Editor(change) => SnapResult::State(keep_editor(hexsnap_state_path().as_deref(), change)),
         SnapWork::Recognize(image) => SnapResult::Recognized(read_text(&image, largest_recognized_side, recognize_text)),
         SnapWork::HistoryMaster { image, id, rev, folder } => {
             if let Err(reason) = write_history_master(image, &folder, &id, rev) {
@@ -225,6 +228,16 @@ fn serve(request: SnapRequest) -> SnapOutcome {
         }
     };
     SnapOutcome { serial: request.serial, result }
+}
+
+/// Write `change` to the `[editor]` section of the state file at `path`;
+/// with no path, that is said and nothing is tried.
+fn keep_editor(path: Option<&Path>, change: EditorChange) -> Result<(), String> {
+    let Some(path) = path else {
+        eprintln!("hexway: %LOCALAPPDATA% is unset; the Hexsnap editor's tool, inks and Done are not kept");
+        return Ok(());
+    };
+    save_editor_state(path, change).map(|_| ()).map_err(|refused| refused.to_string())
 }
 
 /// Scale `image` down to its master's size, encode it and write it as
@@ -280,14 +293,30 @@ pub(in crate::app::state) fn recordings_folder_name(catalog: &Catalog) -> &str {
 #[cfg(test)]
 mod tests {
     use super::{
-        SaveFailure, SaveTo, SnapOutcome, SnapRequest, SnapResult, SnapWork, recordings_folder_name, saves_left, serve,
-        serve_unless_stopping, stamp_of, stem_now,
+        SaveFailure, SaveTo, SnapOutcome, SnapRequest, SnapResult, SnapWork, keep_editor, recordings_folder_name, saves_left,
+        serve, serve_unless_stopping, stamp_of, stem_now,
     };
     use crate::config::module_history::{EntryId, master_path};
     use crate::config::scratch::ScratchDirectory;
+    use crate::config::{EditorChange, EditorInk, EditorState, HexColour, load_editor_state};
     use crate::locale::Catalog;
     use crate::platform::{ComApartment, ImagePixels, LocalTime};
     use crate::screen_tools::FileKind;
+
+    #[test]
+    fn what_an_editor_closed_with_is_written_to_its_section_custom_ink_and_all_and_kept_at_stop() {
+        let scratch = ScratchDirectory::new("snap_output_editor_state");
+        let path = scratch.path.join("state.ini");
+        let closing = EditorState { ink: EditorInk::Custom, custom_ink: HexColour::parse("#3CC4D8"), ..EditorState::default() };
+        assert_eq!(keep_editor(Some(&path), EditorChange::Remember(closing)), Ok(()));
+        assert_eq!(keep_editor(Some(&path), EditorChange::Remember(closing)), Ok(()), "a second close rewrites it");
+        let read = load_editor_state(Some(&path));
+        assert_eq!((read.ink, read.custom_ink), (EditorInk::Custom, HexColour::parse("#3CC4D8")));
+        let text = std::fs::read_to_string(&path).expect("written");
+        assert_eq!(text.matches("[editor]").count(), 1, "one section");
+        assert_eq!(keep_editor(None, EditorChange::Remember(closing)), Ok(()), "nowhere to write: said, not failed");
+        assert!(SnapWork::Editor(EditorChange::Remember(closing)).served_at_stop(), "a quit still writes it");
+    }
 
     fn image(width: u32, height: u32) -> ImagePixels {
         ImagePixels::new(width, height, [30, 60, 90, 255].repeat(width as usize * height as usize)).unwrap()

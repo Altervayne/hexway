@@ -1,10 +1,10 @@
 //! What a running Hexway tells a setup or the uninstaller before they ask it
 //! to quit: whether it holds the Windows taskbar's place, and what its quit
-//! would end (a recording, which stops and keeps its video, a routine
-//! running, the 15 s taskbar trial, a change waiting for Keep, the Bluetooth
-//! guard). Hexway puts the marks on its host as they change; the installer
-//! reads them, so its first page says what the person will see and lose, in
-//! one line.
+//! would end (a recording, which stops and keeps its video, edits in a
+//! Hexsnap editor not saved, which are lost, a routine running, the 15 s
+//! taskbar trial, a change waiting for Keep, the Bluetooth guard). Hexway
+//! puts the marks on its host as they change; the installer reads them, so
+//! its first page says what the person will see and lose, in one line.
 
 // -- Crate Imports --
 use crate::ui::Busy;
@@ -18,6 +18,8 @@ pub(in crate::app) struct BusyMarks {
     pub(in crate::app) keep_or_revert: bool,
     pub(in crate::app) bluetooth: bool,
     pub(in crate::app) recording: bool,
+    /// A Hexsnap editor holds edits not saved.
+    pub(in crate::app) unsaved_edit: bool,
 }
 
 const HOLDS_TASKBAR: u32 = 1;
@@ -26,6 +28,7 @@ const TRIAL: u32 = 4;
 const KEEP_OR_REVERT: u32 = 8;
 const BLUETOOTH: u32 = 16;
 const RECORDING: u32 = 32;
+const UNSAVED_EDIT: u32 = 64;
 
 impl BusyMarks {
     /// The marks as the host carries them.
@@ -37,6 +40,7 @@ impl BusyMarks {
             (self.keep_or_revert, KEEP_OR_REVERT),
             (self.bluetooth, BLUETOOTH),
             (self.recording, RECORDING),
+            (self.unsaved_edit, UNSAVED_EDIT),
         ]
         .into_iter()
         .filter(|(set, _)| *set)
@@ -52,14 +56,17 @@ impl BusyMarks {
             keep_or_revert: bits & KEEP_OR_REVERT != 0,
             bluetooth: bits & BLUETOOTH != 0,
             recording: bits & RECORDING != 0,
+            unsaved_edit: bits & UNSAVED_EDIT != 0,
         }
     }
 
     /// The one line the page says: the first that applies. A recording
-    /// comes first: its video is what the quit could lose.
+    /// comes first: its video is what the quit could lose; edits not saved
+    /// come next.
     pub(in crate::app) fn busy(self) -> Option<Busy> {
         [
             (self.recording, Busy::Recording),
+            (self.unsaved_edit, Busy::UnsavedEdit),
             (self.routine, Busy::Routine),
             (self.trial, Busy::Trial),
             (self.keep_or_revert, Busy::KeepOrRevert),
@@ -106,5 +113,19 @@ mod tests {
         assert_eq!(ended.busy(), Some(Busy::Routine));
         let older = BusyMarks::from_bits(recording.bits() & !32);
         assert!(!older.recording, "a Hexway that never records never says so");
+    }
+
+    #[test]
+    fn an_unsaved_edit_has_bit_64_and_its_line_comes_after_the_recording_and_before_the_rest() {
+        let edit = BusyMarks { unsaved_edit: true, ..BusyMarks::default() };
+        assert_eq!(edit.bits(), 64);
+        assert_eq!(BusyMarks::from_bits(64), edit);
+        let everything = BusyMarks::from_bits(127);
+        assert_eq!(everything.busy(), Some(Busy::Recording), "the video still comes first");
+        assert_eq!(BusyMarks { recording: false, ..everything }.busy(), Some(Busy::UnsavedEdit));
+        let behind = BusyMarks { routine: true, trial: true, keep_or_revert: true, bluetooth: true, ..edit };
+        assert_eq!(behind.busy(), Some(Busy::UnsavedEdit), "before the routine and the rest");
+        assert_eq!(BusyMarks { unsaved_edit: false, ..behind }.busy(), Some(Busy::Routine), "saved: the next line");
+        assert!(!BusyMarks::from_bits(63).unsaved_edit, "an older Hexway never says so");
     }
 }

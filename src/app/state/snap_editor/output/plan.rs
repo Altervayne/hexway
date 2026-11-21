@@ -38,6 +38,8 @@ pub(in crate::app::state) struct Facts {
     /// The name it was saved under, without its extension.
     pub(in crate::app::state) stem: String,
     pub(in crate::app::state) history: Option<EntryId>,
+    /// An earlier capture opened again: its entry changes only on Done.
+    pub(in crate::app::state) reopened: bool,
 }
 
 /// Where the capture's own save stands.
@@ -284,11 +286,13 @@ impl EditorOutput {
     }
 
     /// The flattened image and its `png` go to the clipboard: with saving
-    /// off, the history entry whose image follows once the clipboard holds it.
+    /// off, the history entry whose image follows once the clipboard holds
+    /// it, a reopened capture's only on Done.
     pub(super) fn copying(&mut self) -> Option<(ImagePixels, Option<EntryId>)> {
+        let closes = self.closes();
         let run = self.run.as_mut()?;
         run.phase = Phase::Copying;
-        let keep = if self.facts.saving { None } else { self.facts.history.clone() };
+        let keep = if self.facts.saving || (self.facts.reopened && !closes) { None } else { self.facts.history.clone() };
         Some((run.image.clone()?, keep))
     }
 }

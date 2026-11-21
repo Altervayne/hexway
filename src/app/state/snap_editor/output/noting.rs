@@ -68,10 +68,11 @@ impl AppState {
         }
     }
 
-    /// Editor `editor`'s clipboard-only entry, with saving off.
+    /// Editor `editor`'s clipboard-only entry, with saving off; a reopened
+    /// capture's entry never follows the clipboard, only its Done.
     pub(super) fn kept_follow(&self, editor: u32) -> Option<EntryFollow> {
         let output = self.snap_editors.outputs.each.iter().find(|output| output.editor == editor)?;
-        let id = output.facts.history.clone().filter(|_| !output.facts.saving)?;
+        let id = output.facts.history.clone().filter(|_| !output.facts.saving && !output.facts.reopened)?;
         self.entry_follow(editor, id)
     }
 
@@ -165,7 +166,7 @@ mod tests {
 
     /// An output whose capture is saved, asked `ask`.
     fn asked(ask: Ask) -> EditorOutput {
-        let mut output = EditorOutput::new(1, Facts { capture: 7, saving: true, stem: "shot".to_owned(), history: None });
+        let mut output = EditorOutput::new(1, Facts { capture: 7, saving: true, stem: "shot".to_owned(), history: None, reopened: false });
         output.reach(7, Some(capture()));
         output.looked(Expected::Missing);
         output.ask(ask);

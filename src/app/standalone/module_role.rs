@@ -131,6 +131,9 @@ pub(crate) struct ModuleFacts {
     pub(crate) snap_chip: bool,
     /// A recording runs, or a file of one is still being finished.
     pub(crate) recording: bool,
+    /// An editor's save or clipboard copy, handed on as it closed, not yet
+    /// answered.
+    pub(crate) snap_edit: bool,
     /// From the history window and the chips: a file sent to the Recycle
     /// Bin, a still or kept text being copied, a launch (Open, Show in
     /// folder) not yet run: each while its `Awaited` holds.
@@ -143,7 +146,7 @@ impl From<ModuleFacts> for ModuleOpen {
             session: facts.session || facts.grab_waiting || facts.refreezing,
             chip: facts.chip_shown || facts.chip_leaving,
             window: facts.windows.iter().any(|open| *open),
-            snap: facts.snap_pending || facts.snap_text || facts.snap_delay || facts.snap_chip || facts.recording,
+            snap: facts.snap_pending || facts.snap_text || facts.snap_delay || facts.snap_chip || facts.recording || facts.snap_edit,
             work: facts.history_work.iter().any(|holds| *holds),
         }
     }
@@ -317,6 +320,15 @@ mod tests {
         assert!(!ends(ModuleFacts { snap_delay: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { snap_chip: true, ..ModuleFacts::default() }));
         assert!(!ends(ModuleFacts { recording: true, ..ModuleFacts::default() }), "a lone Hexsnap records on");
+    }
+
+    #[test]
+    fn a_lone_hexsnap_stays_while_an_edited_image_is_open_or_its_save_or_copy_is_on_its_way() {
+        let ends = |facts: ModuleFacts| ends_now(ModuleOpen::from(facts));
+        let dirty = ModuleFacts { windows: [false, false, false, false, true], ..ModuleFacts::default() };
+        assert!(!ends(dirty), "a dirty editor is open: it stays");
+        assert!(!ends(ModuleFacts { snap_edit: true, ..ModuleFacts::default() }), "closed, its save still writes");
+        assert!(ModuleOpen::from(ModuleFacts { snap_edit: true, ..ModuleFacts::default() }).snap, "counted with the stills");
     }
 
     #[test]
