@@ -16,6 +16,7 @@ mod bar_band;
 mod bar_band_reading;
 mod frame_handles;
 mod fullscreen;
+mod fullscreen_front;
 mod argument_quoter;
 mod bounded_join;
 mod bounded_wait;

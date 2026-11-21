@@ -77,22 +77,25 @@ fn read_one(window: HWND) -> AboveBar {
     let (visible, minimized) = unsafe { (IsWindowVisible(window).as_bool(), IsIconic(window).as_bool()) };
     let shown = shows(visible, minimized, || is_cloaked(window));
     let topmost = has_topmost_style(window);
-    let above_band = shown && !topmost && {
-        let class = class_of(window);
-        FOUND_ABOVE_BAND.with(|found| stands_above_band(&class, &found.borrow()))
-    };
+    let above_band = shown && !topmost && is_above_band_class(&class_of(window));
     AboveBar { bits: window.0 as isize, shown, topmost, above_band }
 }
 
 /// Whether a window shows: visible, not minimized and not `cloaked`, which
 /// is read only for a window that passes the first two.
-fn shows(visible: bool, minimized: bool, cloaked: impl FnOnce() -> bool) -> bool {
+pub(super) fn shows(visible: bool, minimized: bool, cloaked: impl FnOnce() -> bool) -> bool {
     visible && !minimized && !cloaked()
+}
+
+/// Whether a window of `class` stands above the top-most band, classes found
+/// there during this run included.
+pub(super) fn is_above_band_class(class: &str) -> bool {
+    FOUND_ABOVE_BAND.with(|found| stands_above_band(class, &found.borrow()))
 }
 
 /// Whether a window of `class` stands above the top-most band: one of the
 /// shell's surfaces, or a class already `found` there.
-fn stands_above_band(class: &str, found: &[String]) -> bool {
+pub(super) fn stands_above_band(class: &str, found: &[String]) -> bool {
     is_immersive_class(class) || ABOVE_BAND_CLASSES.contains(&class) || found.iter().any(|known| known == class)
 }
 

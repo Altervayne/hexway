@@ -115,6 +115,7 @@ impl AppState {
         // Win+B that stayed Windows'): give it back (WK-6).
         self.give_back_hidden_taskbar_focus();
         let changes = take_window_changes();
+        self.arm_fullscreen_settle_for(&changes.marks, changes.overflowed, !changes.foreground.is_empty());
         if changes.overflowed {
             self.reconcile_windows();
             return;

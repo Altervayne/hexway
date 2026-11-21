@@ -264,7 +264,8 @@ fn follow_scale(handle: HWND, frame: ScreenRectangle, work: ScreenRectangle, dpi
     }
 }
 
-fn overlaps(first: ScreenRectangle, second: ScreenRectangle) -> bool {
+/// Whether two rectangles share an area larger than zero.
+pub(in crate::platform) fn overlaps(first: ScreenRectangle, second: ScreenRectangle) -> bool {
     first.left < second.right
         && second.left < first.right
         && first.top < second.bottom

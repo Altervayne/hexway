@@ -111,7 +111,7 @@ pub(super) extern "system" fn window_procedure(
             LRESULT(0)
         }
         APPBAR_CALLBACK_MESSAGE => {
-            handle_appbar_callback(window, wparam, lparam);
+            handle_appbar_callback(window, wparam);
             LRESULT(0)
         }
         APPBAR_REASSERT_MESSAGE => {

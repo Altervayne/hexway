@@ -62,27 +62,26 @@ fn read_handle(handle: HWND) -> Option<WindowReading> {
 
 /// Every tracked window, top of the z-order first.
 pub fn enumerate_windows() -> Vec<WindowReading> {
-    let mut handles: Vec<isize> = Vec::new();
-    // SAFETY: the callback receives the vector's address for the duration of
-    // the call and only pushes into it.
-    unsafe {
-        let _ = EnumWindows(
-            Some(receive_window),
-            LPARAM(&mut handles as *mut Vec<isize> as isize),
-        );
-    }
-    handles.into_iter().filter_map(read_window).collect()
+    top_level_handles().into_iter().filter_map(read_window).collect()
 }
 
 /// Every top-level window the list tracks, by its handle bits, Hexway's own
 /// left out; nothing else is read of them.
 pub(in crate::platform) fn tracked_handles() -> Vec<isize> {
+    let mut handles = top_level_handles();
+    handles.retain(|bits| is_tracked(read_traits(HWND(*bits as *mut core::ffi::c_void))));
+    handles
+}
+
+/// Every top-level window by its handle bits, top of the z-order first;
+/// nothing is read of them.
+pub(in crate::platform) fn top_level_handles() -> Vec<isize> {
     let mut handles: Vec<isize> = Vec::new();
-    // SAFETY: as in `enumerate_windows`.
+    // SAFETY: the callback receives the vector's address for the duration of
+    // the call and only pushes into it.
     unsafe {
         let _ = EnumWindows(Some(receive_window), LPARAM(&mut handles as *mut Vec<isize> as isize));
     }
-    handles.retain(|bits| is_tracked(read_traits(HWND(*bits as *mut core::ffi::c_void))));
     handles
 }
 
@@ -97,7 +96,7 @@ pub(in crate::platform) fn check_badge_window(bits: isize) -> Result<bool, &'sta
 }
 
 unsafe extern "system" fn receive_window(window: HWND, context: LPARAM) -> BOOL {
-    // SAFETY: `context` is the vector `enumerate_windows` lent for this call.
+    // SAFETY: `context` is the vector `top_level_handles` lent for this call.
     let handles = unsafe { &mut *(context.0 as *mut Vec<isize>) };
     handles.push(window.0 as isize);
     BOOL(1)

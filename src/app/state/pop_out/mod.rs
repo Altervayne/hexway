@@ -13,6 +13,7 @@
 mod edge_parts;
 mod first_line;
 mod follow;
+mod fullscreen_settle;
 mod holds;
 mod island_rules;
 mod islands;

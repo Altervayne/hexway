@@ -62,10 +62,14 @@ impl AppState {
             StartSource::Hotkey | StartSource::WinTaskbar => self.hotkey_source(),
             bar => Some(bar),
         };
-        // Over a fullscreen app the bars rejoin the topmost band now, so they
-        // sit beneath Start's shadow, not above it.
-        self.follow_fullscreen_for_hexway();
-        if let Some(StartSource::Bar { window, .. }) = source {
+        let source_bar = match source {
+            Some(StartSource::Bar { window, .. }) => Some(window),
+            _ => None,
+        };
+        // Over a fullscreen app the bar Start opens from rejoins the topmost
+        // band now, so it sits beneath Start's shadow, not above it.
+        self.follow_fullscreen_for_hexway(source_bar);
+        if let Some(window) = source_bar {
             self.show_bar_for_start(window);
         }
         let Some(StartSpot { frame, seam, flush_edge, opened_from, edge }) = self.start_frame_for(source) else {

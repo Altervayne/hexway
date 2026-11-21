@@ -1,15 +1,16 @@
 //! Bringing each bar in line with its visibility: a bar set to pop out
 //! releases its band and claims its edge's auto-hide slot, or stays visible
 //! when the Windows taskbar or another app holds that edge; a bar set back
-//! to always visible reserves its band again. A fullscreen window on a
-//! bar's screen puts it aside, its line gone and its edge deaf, until it
-//! closes.
+//! to always visible reserves its band again. A fullscreen window in front
+//! on a bar's screen puts it aside, its line gone and its edge deaf, until
+//! it leaves the front there; a second look after a window comes forward
+//! catches an app that fills its screen only once active.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::PopOut;
 use crate::config::BarVisibility;
-use crate::platform::{BandCause, PopOutRefusal, check_bar_band, follow_fullscreen};
+use crate::platform::{BandCause, PopOutRefusal, WindowHandle, check_bar_band, follow_fullscreen};
 
 impl AppState {
     /// Pop the bar at `index` out, or keep it in, as its screen's settings
@@ -79,23 +80,25 @@ impl AppState {
     /// line nor hears its edge. A bar left in the band that is found below
     /// an ordinary window goes back into it; `cause` names what asked.
     pub(in crate::app::state) fn follow_fullscreen(&mut self, cause: BandCause) {
-        self.follow_fullscreen_with(false, cause);
+        self.follow_fullscreen_with(None, cause);
     }
 
-    /// The same, with a Hexway surface about to take the foreground: no bar
-    /// steps aside for it, so the bars are in place before it shows.
-    pub(in crate::app::state) fn follow_fullscreen_for_hexway(&mut self) {
-        self.follow_fullscreen_with(true, BandCause::StartOpening);
+    /// The same, with a Hexway surface about to take the foreground over the
+    /// bar `bar`: that bar stays in the band, so it is in place before the
+    /// surface shows, and the bars on other screens follow their own.
+    pub(in crate::app::state) fn follow_fullscreen_for_hexway(&mut self, bar: Option<WindowHandle>) {
+        self.follow_fullscreen_with(bar, BandCause::StartOpening);
     }
 
-    fn follow_fullscreen_with(&mut self, hexway_front: bool, cause: BandCause) {
+    fn follow_fullscreen_with(&mut self, hexway_bar: Option<WindowHandle>, cause: BandCause) {
         // A screen tool's overlay in front holds the bars where they stand.
         if self.screen_tool.holds_bars() {
             return self.keep_overlays_on_top();
         }
         for index in 0..self.bars.len() {
-            let aside = follow_fullscreen(self.bars[index].handle, hexway_front);
-            check_bar_band(self.bars[index].handle, cause);
+            let handle = self.bars[index].handle;
+            let aside = follow_fullscreen(handle, hexway_bar == Some(handle));
+            check_bar_band(handle, cause);
             let Some(pop) = self.bars[index].pop.as_mut() else {
                 continue;
             };
@@ -103,17 +106,6 @@ impl AppState {
                 pop.aside = aside;
                 self.apply_pop_region(index);
             }
-        }
-    }
-
-    /// Check only that every bar left in the band still stands in it, with
-    /// no new decision on stepping aside; `cause` names what asked.
-    pub(in crate::app::state) fn check_bar_bands(&self, cause: BandCause) {
-        if self.screen_tool.holds_bars() {
-            return;
-        }
-        for bar in &self.bars {
-            check_bar_band(bar.handle, cause);
         }
     }
 }

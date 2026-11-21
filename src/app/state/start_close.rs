@@ -155,7 +155,10 @@ impl AppState {
         if let Some(window) = self.start.opened_from.take() {
             self.mark_start_open_on(window, false);
         }
-        self.check_bar_bands(BandCause::StartClosed);
+        // The bar Start kept up over a fullscreen app goes aside again, now
+        // and once the foreground has left Start.
+        self.follow_fullscreen(BandCause::StartClosed);
+        self.arm_fullscreen_settle();
         self.release_pop_holds();
         self.sync_drag_window();
         self.refresh_window_lists();

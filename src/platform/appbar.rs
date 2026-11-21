@@ -25,7 +25,7 @@ use super::Error;
 use super::appbar_autohide::{release_auto_hide, set_auto_hide};
 use super::appbar_direct::appbar_message;
 use super::appbar_landing::note_position_changed;
-use super::fullscreen::{follow_fullscreen, note_fullscreen};
+use super::fullscreen::follow_fullscreen;
 use super::message_loop::with_current_handler;
 use super::system_event::{SystemEvent, note_system_event};
 use super::window::WindowHandle;
@@ -196,10 +196,11 @@ pub fn hold_appbar_reasserts(held: bool) {
 /// coalesced into one posted re-assert: the notification can arrive nested
 /// inside another appbar's `SHAppBarMessage`, and renegotiating there would run
 /// a second negotiation inside the first. The re-asserts are also capped per
-/// bar, so two appbars that disagree cannot answer each other forever. A
-/// fullscreen window opening or closing moves the bar out of the topmost band
-/// and back when it covers the bar's own screen, and the app hears of it.
-pub(super) fn handle_appbar_callback(window: HWND, wparam: WPARAM, lparam: LPARAM) {
+/// bar, so two appbars that disagree cannot answer each other forever. The
+/// shell's report of a fullscreen window opening or closing only asks for a
+/// new decision: the bar's own screen is read again, then the app follows
+/// every bar.
+pub(super) fn handle_appbar_callback(window: HWND, wparam: WPARAM) {
     let Some(state) = window_state_mut(window) else {
         return;
     };
@@ -230,7 +231,6 @@ pub(super) fn handle_appbar_callback(window: HWND, wparam: WPARAM, lparam: LPARA
             }
         }
         ABN_FULLSCREENAPP => {
-            note_fullscreen(lparam.0 != 0);
             follow_fullscreen(WindowHandle::from_raw(window), false);
             note_system_event(SystemEvent::FullscreenChanged);
         }
