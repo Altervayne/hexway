@@ -72,7 +72,7 @@ impl AppState {
         };
         self.host.handle().stop_timer(GRAB_DEADLINE_TIMER);
         waiting.give_focus_back();
-        self.release_screen_tool_holds();
+        self.release_screen_tool_holds(None);
         true
     }
 

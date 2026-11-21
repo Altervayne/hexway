@@ -5,10 +5,16 @@
 //! partial then replaces the target in one step, or takes a new numbered
 //! name beside it. A replace that must find the target unchanged checks it
 //! last, against what it was known to be; a refused or failed replace
-//! leaves the target whole and takes the partial away. It also reads a
-//! file's identity and encodes for the clipboard. Jobs are served in order,
-//! each answer signalled at once, and every job handed over is served
-//! before it stops; a job that panics answers as failed.
+//! leaves the target whole and takes the partial away (`replace`). A job
+//! with a history entry has the entry follow its file (`history`). It also
+//! reads a file's identity, encodes for the clipboard, and has a
+//! clipboard-only entry follow the image the clipboard took. Jobs are served
+//! in order, each answer signalled at once, and every job handed over is
+//! served before it stops; a job that panics answers as failed, a follow's
+//! as its own.
+
+// Submodules.
+mod replace;
 
 // -- Std Imports --
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -17,14 +23,18 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 // -- Crate Imports --
-use super::super::screen_tool::snap_save::{SaveFailure, partial_with_room, save_file};
+use super::super::screen_tool::snap_save::{SaveFailure, save_file};
+use super::history::{EntryEdit, follow_kept, keep_beside, replace_noted};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, STOP_DEADLINE, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
 use crate::platform::{
-    FileIdentity, FileLook, ImagePixels, ReplaceRefused, SystemEvent, WorkerPoster, encode_image, file_identity,
-    find_by_file_id, free_space, is_network_path, replace_file,
+    FileIdentity, FileLook, ImagePixels, ReplaceRefused, SystemEvent, WorkerPoster, encode_image, file_identity, free_space,
+    is_network_path,
 };
 use crate::screen_tools::FileKind;
+
+pub(super) use replace::{check, drop_partial, stage, swap};
+use replace::replace_through_partial;
 
 /// What a file was known to be when it was last read or written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,12 +82,17 @@ pub(super) enum EditJob {
     Encode(ImagePixels),
     /// Encode the image and write it.
     Write { image: ImagePixels, to: WriteTo },
+    /// Encode the image for the clipboard to follow the document.
+    Follow(ImagePixels),
+    /// The clipboard took the image: its clipboard-only entry follows it.
+    Raise(ImagePixels),
 }
 
-/// A job and the editor that asked for it.
+/// A job, the editor that asked for it, and the history entry it changes.
 pub(super) struct EditRequest {
     pub(super) editor: u32,
     pub(super) job: EditJob,
+    pub(super) entry: Option<EntryEdit>,
 }
 
 /// A file written: where, and what it now is.
@@ -105,6 +120,11 @@ pub(super) enum EditAnswer {
     /// The PNG, or why the image could not be encoded.
     Encoded(Result<Arc<[u8]>, String>),
     Written(Result<Written, WriteFailure>),
+    /// The PNG the clipboard follows the document with, or none, said in
+    /// the error stream.
+    Followed(Option<Arc<[u8]>>),
+    /// A clipboard-only entry followed its image, or said why not.
+    Raised,
     /// The job panicked, so it came to nothing.
     Failed,
 }
@@ -139,7 +159,10 @@ impl EditWorker {
             ServeOrder::InOrderPromptly,
             Arc::clone(&outcomes),
             notify,
-            |request: EditRequest, _| guarded(request.editor, || serve(request.job)),
+            |request: EditRequest, _| {
+                let failed = failed_answer(&request.job);
+                guarded(request.editor, failed, || serve(request.job, request.entry))
+            },
         )?;
         Ok(EditWorker { worker, outcomes })
     }
@@ -169,21 +192,44 @@ impl Drop for EditWorker {
     }
 }
 
-/// Editor `editor`'s answer from `serve`, or `Failed` when it panicked,
+/// Editor `editor`'s answer from `serve`, or `failed` when it panicked,
 /// so the editor always hears back.
-fn guarded(editor: u32, serve: impl FnOnce() -> EditAnswer) -> EditOutcome {
+fn guarded(editor: u32, failed: EditAnswer, serve: impl FnOnce() -> EditAnswer) -> EditOutcome {
     let answer = catch_unwind(AssertUnwindSafe(serve)).unwrap_or_else(|_| {
         eprintln!("hexway: an editor's output job panicked; it came to nothing");
-        EditAnswer::Failed
+        failed
     });
     EditOutcome { editor, answer }
 }
 
-fn serve(job: EditJob) -> EditAnswer {
+/// What `job` answers when it came to nothing: the clipboard's follow and
+/// its entry hear it as theirs, so an output under way is never failed by it.
+pub(super) fn failed_answer(job: &EditJob) -> EditAnswer {
+    match job {
+        EditJob::Follow(_) => EditAnswer::Followed(None),
+        EditJob::Raise(_) => EditAnswer::Raised,
+        EditJob::Look(_) | EditJob::Encode(_) | EditJob::Write { .. } => EditAnswer::Failed,
+    }
+}
+
+fn serve(job: EditJob, entry: Option<EntryEdit>) -> EditAnswer {
     match job {
         EditJob::Look(path) => EditAnswer::Looked(look(&path)),
         EditJob::Encode(image) => EditAnswer::Encoded(encode(&image).map(Arc::from)),
-        EditJob::Write { image, to } => EditAnswer::Written(write(&image, to)),
+        EditJob::Follow(image) => EditAnswer::Followed(match encode(&image) {
+            Ok(png) => Some(Arc::from(png)),
+            Err(reason) => {
+                eprintln!("hexway: the edited image could not be encoded for the clipboard ({reason})");
+                None
+            }
+        }),
+        EditJob::Raise(image) => {
+            if let Some(EntryEdit::Follow(entry)) = &entry {
+                follow_kept(entry, &image);
+            }
+            EditAnswer::Raised
+        }
+        EditJob::Write { image, to } => EditAnswer::Written(write(&image, to, entry.as_ref())),
     }
 }
 
@@ -197,7 +243,7 @@ fn current(path: &Path) -> FileLook<FileIdentity> {
 }
 
 /// What the file at `path` is known to be now.
-fn look(path: &Path) -> Expected {
+pub(super) fn look(path: &Path) -> Expected {
     match current(path) {
         FileLook::Found(identity) => Expected::Known(identity),
         FileLook::Absent => Expected::Missing,
@@ -205,75 +251,34 @@ fn look(path: &Path) -> Expected {
     }
 }
 
-/// Whether the file found `now` is still the one `expected`: the same
-/// size, last write and id on the same volume. A file gone may have moved,
-/// which `moved` finds by its id. A volume that keeps no file id (FAT,
-/// exFAT) is judged by its size and last write alone.
-pub(super) fn guard(
-    expected: Expected,
-    now: FileLook<FileIdentity>,
-    moved: impl FnOnce([u8; 16]) -> Option<PathBuf>,
-) -> Result<(), Mismatch> {
-    let same = |known: &FileIdentity, now: &FileIdentity| {
-        (known.size, known.written, known.volume, known.id) == (now.size, now.written, now.volume, now.id)
-    };
-    match (expected, now) {
-        (Expected::Unchecked, _) => Err(Mismatch::Unchecked),
-        (Expected::Missing, _) => Err(Mismatch::Missing),
-        (Expected::Known(known), FileLook::Found(now)) if same(&known, &now) => Ok(()),
-        (Expected::Known(_), FileLook::Found(_)) => Err(Mismatch::Changed),
-        (Expected::Known(known), FileLook::Absent) => Err(known.id.and_then(moved).map_or(Mismatch::Missing, Mismatch::Moved)),
-        (Expected::Known(_), FileLook::NotReady | FileLook::Refused(_)) => Err(Mismatch::Unchecked),
-    }
-}
-
-/// Where the file with `id`, once at `target`, is now on its volume.
-fn moved_to(target: &Path, id: [u8; 16]) -> Option<PathBuf> {
-    let hint = target.ancestors().find(|folder| folder.is_dir())?;
-    match find_by_file_id(hint, id) {
-        FileLook::Found(path) => Some(path),
-        FileLook::Absent | FileLook::NotReady | FileLook::Refused(_) => None,
-    }
-}
-
-fn write(image: &ImagePixels, to: WriteTo) -> Result<Written, WriteFailure> {
+/// Write `image` to `to`; with `entry`, its history entry follows the file
+/// written over, or a new one is kept for the file written beside or where
+/// Save as chose.
+fn write(image: &ImagePixels, to: WriteTo, entry: Option<&EntryEdit>) -> Result<Written, WriteFailure> {
     let png = encode(image).map_err(WriteFailure::NotEncoded)?;
-    match to {
-        WriteTo::Replace { target, expected } => replace_through_partial(&target, expected, &png),
-        WriteTo::Beside { folder, stem } => {
+    match (to, entry) {
+        (WriteTo::Replace { target, expected }, Some(EntryEdit::Follow(entry))) => {
+            replace_noted(&target, expected, (image, &png), entry, &mut |_| {})
+        }
+        (WriteTo::Replace { target, expected }, entry) => {
+            let written = replace_through_partial(&target, expected, &png)?;
+            if let Some(EntryEdit::Beside(entry)) = entry {
+                keep_beside(entry, image);
+            }
+            Ok(written)
+        }
+        (WriteTo::Beside { folder, stem }, entry) => {
             let saved = save_file(&folder, &stem, FileKind::Still, &png, free_space(&folder), SystemTime::now());
             let path = saved.map_err(|failure| match failure {
                 SaveFailure::NoFolder => WriteFailure::Refused(Mismatch::NoFolder),
                 failure => WriteFailure::Save(failure),
             })?;
+            if let Some(EntryEdit::Beside(entry)) = entry {
+                keep_beside(entry, image);
+            }
             Ok(Written { identity: look(&path), path })
         }
     }
-}
-
-/// Write `bytes` to a partial file beside `target`, read its identity, and
-/// let it replace `target` while that is still `expected`. On any refusal
-/// the partial goes and `target` stays as it was. The check and the
-/// replace are two calls: a write by another program in the moment between
-/// them is replaced, a window as narrow as the rename itself.
-fn replace_through_partial(target: &Path, expected: Option<Expected>, bytes: &[u8]) -> Result<Written, WriteFailure> {
-    let (Some(folder), Some(stem)) = (target.parent(), target.file_stem()) else {
-        return Err(WriteFailure::Refused(Mismatch::NoFolder));
-    };
-    if !folder.is_dir() {
-        return Err(WriteFailure::Refused(Mismatch::NoFolder));
-    }
-    let partial = partial_with_room(folder, &stem.to_string_lossy(), bytes, free_space(folder)).map_err(WriteFailure::Save)?;
-    let identity = look(&partial);
-    let checked = expected.map_or(Ok(()), |expected| guard(expected, current(target), |id| moved_to(target, id)));
-    let replaced = checked.map_err(WriteFailure::Refused).and_then(|()| replace_file(&partial, target).map_err(WriteFailure::Replace));
-    if let Err(failure) = replaced {
-        if let Err(error) = std::fs::remove_file(&partial) {
-            eprintln!("hexway: the partial file {} was not removed: {error}", partial.display());
-        }
-        return Err(failure);
-    }
-    Ok(Written { path: target.to_path_buf(), identity })
 }
 
 // #########
@@ -282,9 +287,10 @@ fn replace_through_partial(target: &Path, expected: Option<Expected>, bytes: &[u
 
 #[cfg(test)]
 mod tests {
+    use super::replace::guard;
     use super::{
-        EditAnswer, EditJob, EditRequest, EditWorker, Expected, Mismatch, WriteFailure, WriteTo, Written, guard, guarded, look,
-        replace_through_partial, write,
+        EditAnswer, EditJob, EditRequest, EditWorker, Expected, Mismatch, WriteFailure, WriteTo, Written, failed_answer,
+        guarded, look, replace_through_partial,
     };
     use crate::config::scratch::ScratchDirectory;
     use crate::platform::{ComApartment, FileIdentity, FileLook, ImagePixels, ReplaceRefused};
@@ -299,6 +305,11 @@ mod tests {
 
     fn image() -> ImagePixels {
         ImagePixels::new(2, 2, vec![0x40; 16]).expect("a 2 x 2 image")
+    }
+
+    /// Write `image` to `to` with no history entry.
+    fn write(image: &ImagePixels, to: WriteTo) -> Result<Written, WriteFailure> {
+        super::write(image, to, None)
     }
 
     fn names(scratch: &ScratchDirectory) -> Vec<String> {
@@ -391,10 +402,14 @@ mod tests {
     }
 
     #[test]
-    fn a_job_that_panics_answers_as_failed() {
-        let answered = guarded(4, || panic!("a job that breaks"));
+    fn a_job_that_panics_answers_as_failed_and_a_follow_hears_it_as_its_own() {
+        let answered = guarded(4, failed_answer(&EditJob::Look("a.png".into())), || panic!("a job that breaks"));
         assert_eq!((answered.editor, answered.answer), (4, EditAnswer::Failed));
-        assert_eq!(guarded(5, || EditAnswer::Looked(Expected::Missing)).answer, EditAnswer::Looked(Expected::Missing));
+        let looked = guarded(5, EditAnswer::Failed, || EditAnswer::Looked(Expected::Missing));
+        assert_eq!(looked.answer, EditAnswer::Looked(Expected::Missing));
+        let follow = guarded(6, failed_answer(&EditJob::Follow(image())), || panic!("a follow that breaks"));
+        assert!(matches!(follow.answer, EditAnswer::Followed(None)), "never an output's failure");
+        assert_eq!(failed_answer(&EditJob::Raise(image())), EditAnswer::Raised);
     }
 
     #[test]
@@ -404,7 +419,7 @@ mod tests {
         let outcomes = Arc::clone(&worker.outcomes);
         for editor in 0..4 {
             let to = WriteTo::Beside { folder: scratch.path.clone(), stem: "shot (edited)".to_owned() };
-            assert!(worker.request(EditRequest { editor, job: EditJob::Write { image: image(), to } }));
+            assert!(worker.request(EditRequest { editor, job: EditJob::Write { image: image(), to }, entry: None }));
         }
         drop(worker);
         let answers = std::mem::take(&mut *outcomes.lock().expect("answers"));

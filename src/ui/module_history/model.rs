@@ -46,6 +46,9 @@ pub enum Fact {
     Row(FactLabel, String),
     /// The day and time the entry was made, which the window writes.
     Taken,
+    /// The day and time a still was last edited, written the same way; its
+    /// cell carries a pen mark.
+    Edited { day: Option<CivilDate>, at: Option<(u8, u8)> },
     /// The preview says the text of this entry was not kept.
     TextNotKept,
     /// The preview says the text was left out for being past the size kept.
@@ -156,6 +159,11 @@ pub struct WindowItem {
 }
 
 impl WindowItem {
+    /// Whether the still was edited after it was captured.
+    pub fn edited(&self) -> bool {
+        self.facts.iter().any(|fact| matches!(fact, Fact::Edited { .. }))
+    }
+
     /// The value of the row labelled `label` among its facts.
     pub fn fact(&self, label: FactLabel) -> Option<&str> {
         self.facts.iter().find_map(|fact| match fact {

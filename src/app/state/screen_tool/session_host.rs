@@ -252,7 +252,7 @@ impl AppState {
         .map(|(last, overlay)| (last, overlay.map(|overlay| overlay.bounds)));
         drop(session);
         self.stop_overlay_cues();
-        self.release_screen_tool_holds();
+        self.release_screen_tool_holds(Some(reason));
         if let Some((last, screen)) = snap {
             self.keep_snap_state(last);
             if reason == CloseReason::ScreensChanged {

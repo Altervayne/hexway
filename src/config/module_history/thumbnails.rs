@@ -33,12 +33,12 @@ pub const MASTER_BOX: (u32, u32) = (768, 480);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BurnEvent {
     /// The entry's file was checked and is in `state`; `rev` is the
-    /// thumbnail revision the entry had as it was read. A changed file
-    /// burns no revision above it: an editor may have written that one
-    /// before its update reached the store.
+    /// thumbnail revision the entry had as it was read. Every check burns
+    /// the revisions below it, which an editor's save cut short left. A
+    /// changed file burns it too, and none above it: an editor may have
+    /// written that one before its update reached the store.
     Checked { state: FileState, rev: u32 },
     /// An editor saved over the file: its thumbnail is now revision `to`.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the screenshot editor raises the revision when it saves"))]
     RevRaised { to: u32 },
 }
 
@@ -95,9 +95,9 @@ pub fn burn_list(event: &BurnEvent, kept: &[u32]) -> Vec<u32> {
         BurnEvent::Checked { state: FileState::Changed { .. }, rev } => kept.iter().copied().filter(|kept| kept <= rev).collect(),
         BurnEvent::Checked {
             state: FileState::Present | FileState::Moved(_) | FileState::DriveAbsent | FileState::NotChecked,
-            ..
-        } => Vec::new(),
-        BurnEvent::RevRaised { to } => kept.iter().copied().filter(|rev| rev < to).collect(),
+            rev: to,
+        }
+        | BurnEvent::RevRaised { to } => kept.iter().copied().filter(|rev| rev < to).collect(),
     }
 }
 
@@ -153,10 +153,12 @@ mod tests {
         assert_eq!(changed_at(1), [0, 1], "an editor's newer master, not read yet, stays");
         let missing_at = burn_list(&BurnEvent::Checked { state: FileState::Missing, rev: 1 }, &kept);
         assert_eq!(missing_at, [0, 1, 2], "a missing file takes even the newer one");
-        assert!(checked(FileState::DriveAbsent).is_empty(), "the drive may come back: nothing goes");
-        assert!(checked(FileState::NotChecked).is_empty(), "never decided: nothing goes");
-        assert!(checked(FileState::Present).is_empty());
-        assert!(checked(FileState::Moved(PathBuf::from(r"D:\b.png"))).is_empty());
+        assert_eq!(checked(FileState::DriveAbsent), [0, 1], "the drive may come back: only what a cut save left goes");
+        assert_eq!(checked(FileState::NotChecked), [0, 1], "never decided: the current revision stays");
+        assert_eq!(checked(FileState::Present), [0, 1]);
+        assert_eq!(checked(FileState::Moved(PathBuf::from(r"D:\b.png"))), [0, 1]);
+        let present_at = |rev| burn_list(&BurnEvent::Checked { state: FileState::Present, rev }, &kept);
+        assert!(present_at(0).is_empty(), "never edited: nothing is below it");
         assert_eq!(checked(FileState::Changed { now_at: None }), [0, 1, 2], "a changed file takes the old pixels with it");
         assert_eq!(checked(FileState::Changed { now_at: Some(PathBuf::from(r"D:\b.png")) }), [0, 1, 2]);
         assert_eq!(burn_list(&BurnEvent::RevRaised { to: 2 }, &kept), [0, 1], "the older revisions go");
@@ -175,9 +177,12 @@ mod tests {
         let half_written = format!("{}.tmp", path.display());
         std::fs::write(half_written, b"half").unwrap();
         assert_eq!(master_revisions(&scratch.path, &id(1)), [0, 3], "a temporary file is no revision");
-        assert_eq!(burn_masters(&scratch.path, &id(1), &BurnEvent::Checked { state: FileState::DriveAbsent, rev: 3 }), 0);
+        assert_eq!(burn_masters(&scratch.path, &id(1), &BurnEvent::Checked { state: FileState::DriveAbsent, rev: 0 }), 0);
         assert_eq!(burn_masters(&scratch.path, &id(1), &BurnEvent::RevRaised { to: 3 }), 1);
         assert_eq!(master_revisions(&scratch.path, &id(1)), [3]);
+        write_master(&scratch.path, &id(1), 2, b"\x89PNG left by a cut save").expect("written");
+        assert_eq!(burn_masters(&scratch.path, &id(1), &BurnEvent::Checked { state: FileState::Present, rev: 3 }), 1);
+        assert_eq!(master_revisions(&scratch.path, &id(1)), [3], "a check burns what is below the entry's revision");
         assert_eq!(burn_masters(&scratch.path, &id(1), &BurnEvent::Checked { state: FileState::Missing, rev: 0 }), 1);
         assert!(master_revisions(&scratch.path, &id(1)).is_empty());
         assert_eq!(master_revisions(&scratch.path, &id(2)), [0], "another entry's master stays");

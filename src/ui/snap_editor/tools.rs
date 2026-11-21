@@ -79,7 +79,7 @@ impl EditorView {
     /// The ink the armed tool draws with, resolved now so a later change of
     /// ink or theme never recolours a mark. A custom ink not picked yet is
     /// the brand orange.
-    fn drawing_ink(&self) -> Pixel {
+    pub(super) fn drawing_ink(&self) -> Pixel {
         let ink = self.ink_colour(self.chosen_ink()).unwrap_or(ORANGE);
         Pixel { red: ink.red, green: ink.green, blue: ink.blue }
     }

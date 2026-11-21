@@ -73,7 +73,7 @@ pub(super) struct KeptCapture {
     pub(super) thumbnail: Option<ImagePixels>,
     pub(super) outcome: CaptureOutcome,
     pub(super) stem: String,
-    history: Option<CaptureNote>,
+    pub(super) history: Option<CaptureNote>,
 }
 
 impl KeptCapture {
@@ -98,7 +98,7 @@ impl AppState {
         let start = self.screen_tool.snap.clone();
         let stem = stem_now(self.catalog(), FileKind::Still);
         let save_to = start.save.then(|| start.folder.clone().map_or(SaveTo::Screenshots, SaveTo::Chosen));
-        let outcome = CaptureOutcome { copied: Ok(()), saved: None, hidden_app, fullscreen, thumbnail: None };
+        let outcome = CaptureOutcome { copied: Ok(()), saved: None, hidden_app, fullscreen, thumbnail: None, edit: self.edit_offer(&image), pixels: (image.width(), image.height()), entry: false };
         self.screen_tool.snap_serial += 1;
         let serial = self.screen_tool.snap_serial;
         let scale = DpiScale::from_dots_per_inch(dpi);
@@ -264,7 +264,7 @@ impl AppState {
         let Some(mut pending) = self.screen_tool.snap_pending.take_if(|pending| done(pending)) else {
             return;
         };
-        pending.outcome.copied = pending.copied.unwrap_or(Ok(()));
+        pending.outcome.copied = pending.copied.unwrap_or(Ok(())); pending.outcome.entry = pending.history.is_some();
         self.note_finished_capture(&mut pending);
         // Noted while quitting, with no chip to come.
         if self.screen_tool.quitting() {

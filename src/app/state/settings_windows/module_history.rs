@@ -99,6 +99,7 @@ impl AppState {
     /// panel's rows do. A copy's row says how it went once told.
     pub(in crate::app::state) fn act_on_modules_history(&mut self, action: HistoryAction) {
         match action {
+            HistoryAction::Edit(key) => self.edit_history_entry(key),
             HistoryAction::Open(key) => self.open_history_entry(key),
             HistoryAction::ShowInFolder(key) => self.show_history_entry(key),
             HistoryAction::Copy(key) => self.copy_history_entry(key),

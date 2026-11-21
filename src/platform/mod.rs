@@ -129,7 +129,7 @@ pub use window_region::{cursor_position, mouse_button_held, set_cursor_position}
 pub use capture::{
     GrabFailure, default_screenshots_folder, encode_image, flush_composition, grab_screen, hdr_screens, scale_image,
 };
-pub use capture::{CopyFailure, copy_image};
+pub use capture::{CopyFailure, copy_image, copy_image_unlisted};
 #[cfg_attr(test, expect(unused_imports, reason = "the recorder's tests save into a scratch folder of their own"))]
 pub use capture::default_recordings_folder;
 pub use capture::{existing_recordings_folder, shown_recordings_folder, shown_screenshots_folder};
@@ -165,6 +165,8 @@ pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed
 pub use icon_recheck::{enter_background_mode, package_full_names};
 pub use image_codec::import_picture;
 pub use image_decode::{decode_art, decode_capture_png, decode_capture_whole, decode_picture};
+#[cfg(test)]
+pub use image_decode::MAXIMUM_COPY_PIXELS;
 pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,

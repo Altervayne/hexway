@@ -1,0 +1,115 @@
+//! The updates an editor's save makes to a screenshot's entry. The edited
+//! record points it at its file as written, gives its new size, when it was
+//! edited and its thumbnail's revision; the same keys as they were undo it
+//! when the file was not replaced after all. The size of the image a
+//! clipboard-only entry keeps follows in a record of its own, after the
+//! edited one: a build that refuses to set it still takes the edit.
+
+// -- Crate Imports --
+use super::entry::FileReference;
+use super::entry_fields::{EntryUpdate, file_fields};
+use super::entry_id::EntryId;
+use crate::config::state_file::format_instant;
+
+/// A screenshot's facts that an edit changes, as written or as they were.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditedFacts {
+    /// Its file; `None` for a clipboard-only one, whose file keys stay.
+    pub file: Option<FileReference>,
+    pub size: (u32, u32),
+    /// Its thumbnail's revision.
+    pub rev: u32,
+    /// When it was edited; `None` takes the mark out.
+    pub at: Option<i64>,
+}
+
+impl EntryUpdate {
+    /// The update that gives screenshot `id` the `facts` of an edit, or puts
+    /// back those it had. Nothing for a path that is not valid Unicode.
+    pub fn edited(id: &EntryId, facts: &EditedFacts) -> Option<EntryUpdate> {
+        let mut keys = Vec::new();
+        if let Some(file) = &facts.file {
+            file_fields(Some(file), &mut |key, value| keys.extend(value.map(|value| (key.to_owned(), value))));
+            if keys.is_empty() {
+                return None;
+            }
+        }
+        let rev = if facts.rev == 0 { String::new() } else { facts.rev.to_string() };
+        keys.extend([
+            ("width".to_owned(), facts.size.0.to_string()),
+            ("height".to_owned(), facts.size.1.to_string()),
+            ("edited".to_owned(), facts.at.and_then(format_instant).unwrap_or_default()),
+            ("thumb_rev".to_owned(), rev),
+        ]);
+        Some(EntryUpdate { id: id.clone(), keys })
+    }
+
+    /// The update that gives the image screenshot `id` keeps its new size,
+    /// `bytes`; it applies only to an entry that keeps one.
+    pub fn payload_kept(id: &EntryId, bytes: u64) -> EntryUpdate {
+        EntryUpdate { id: id.clone(), keys: vec![("payload_bytes".to_owned(), bytes.to_string())] }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::super::entry::{EntryBody, FileReference, Payload, Screenshot};
+    use super::super::fold::fold;
+    use super::super::fold_tests::{SNAP, add, write};
+    use super::super::spool_record::{SpoolRecord, next_order};
+    use super::super::store_tests::{AT, entry, id, shot};
+    use super::{EditedFacts, EntryUpdate};
+    use crate::config::scratch::ScratchDirectory;
+    use std::path::PathBuf;
+
+    /// The keys a build before this one refused on any update.
+    const REFUSED_BEFORE: [&str; 2] = ["payload_bytes", "text_kept"];
+
+    fn file(path: &str, size: u64) -> FileReference {
+        FileReference { path: PathBuf::from(path), size, written: 9, file_id: None, volume: None }
+    }
+
+    fn screenshot(body: &EntryBody) -> &Screenshot {
+        match body {
+            EntryBody::Screenshot(shot) => shot,
+            other => panic!("not a screenshot: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_edited_record_sets_the_file_size_mark_and_revision_and_its_undo_puts_them_back() {
+        let facts = EditedFacts { file: Some(file(r"C:\Shots\a.png", 70)), size: (40, 30), rev: 2, at: Some(AT) };
+        let edited = EntryUpdate::edited(&id(1), &facts).expect("a Unicode path");
+        let keys: Vec<&str> = edited.keys.iter().map(|(key, _)| key.as_str()).collect();
+        assert_eq!(keys, ["file", "size", "written", "width", "height", "edited", "thumb_rev"]);
+        assert!(keys.iter().all(|key| !REFUSED_BEFORE.contains(key)), "an older build takes the edit");
+        let undo = EntryUpdate::edited(&id(1), &EditedFacts { file: None, size: (8, 6), rev: 0, at: None }).expect("no file");
+        let removed: Vec<&str> = undo.keys.iter().filter(|(_, value)| value.is_empty()).map(|(key, _)| key.as_str()).collect();
+        assert_eq!(removed, ["edited", "thumb_rev"], "never edited, revision 0: both keys go");
+        assert_eq!(EntryUpdate::payload_kept(&id(1), 99).keys, [("payload_bytes".to_owned(), "99".to_owned())]);
+    }
+
+    #[test]
+    fn the_size_of_a_kept_image_follows_only_an_entry_that_keeps_one() {
+        let scratch = ScratchDirectory::new("module_history_payload_follows");
+        add(&scratch.path, &entry(1, AT, shot(Some(Payload::Kept { bytes: 10 }), None)), 1);
+        add(&scratch.path, &entry(2, AT, shot(None, Some(file(r"C:\Shots\b.png", 5)))), 2);
+        add(&scratch.path, &entry(3, AT, shot(Some(Payload::Dropped), None)), 3);
+        let facts = EditedFacts { file: None, size: (40, 30), rev: 1, at: Some(AT) };
+        for counter in [1, 2, 3] {
+            write(&scratch.path, &SpoolRecord::update(&EntryUpdate::edited(&id(counter), &facts).unwrap(), next_order(1)));
+            write(&scratch.path, &SpoolRecord::update(&EntryUpdate::payload_kept(&id(counter), 77), next_order(2)));
+        }
+        let folded = fold(SNAP, &scratch.path, AT).expect("folded");
+        let kept = screenshot(&folded.store.entry(&id(1)).expect("kept").body);
+        assert_eq!((kept.payload, kept.width, kept.thumb_rev), (Some(Payload::Kept { bytes: 77 }), 40, 1));
+        let filed = screenshot(&folded.store.entry(&id(2)).expect("filed").body);
+        assert_eq!((filed.payload, filed.width, filed.edited), (None, 40, Some(AT)), "the edit applies, the size is refused");
+        let dropped = screenshot(&folded.store.entry(&id(3)).expect("dropped").body);
+        assert_eq!((dropped.payload, dropped.width), (Some(Payload::Dropped), 40), "a dropped image takes no size");
+    }
+}

@@ -175,6 +175,7 @@ impl HistoryPanel {
             return PanelOutcome::redraw(false);
         };
         let action = match act {
+            RowAct::Edit => PanelAction::EditHistoryEntry(key),
             RowAct::Open => PanelAction::OpenHistoryEntry(key),
             RowAct::ShowInFolder => PanelAction::ShowHistoryEntry(key),
             RowAct::Copy | RowAct::CopyImage => PanelAction::CopyHistoryEntry(key),

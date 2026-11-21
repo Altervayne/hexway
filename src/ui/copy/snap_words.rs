@@ -42,6 +42,13 @@ pub const SNAP_FULLSCREEN: TextKey = TextKey::new("hexsnap.fullscreen");
 pub const SNAP_SCREENS_CHANGED: TextKey = TextKey::new("hexsnap.screens_changed");
 pub const SNAP_CAPTURING_IN: TemplateKey<1> = TemplateKey::new("hexsnap.capturing_in", ["seconds"]);
 pub const SNAP_OPEN: TextKey = TextKey::new("hexsnap.open");
+/// The chip's action that opens the capture in the editor, and the two
+/// lines that lead a chip whose capture cannot be edited.
+pub const SNAP_EDIT: TextKey = TextKey::new("hexsnap.edit");
+/// The chip's line when an Edit could not open an editor.
+pub const SNAP_NOT_EDITED: TextKey = TextKey::new("hexsnap.not_edited");
+pub const SNAP_TOO_LARGE: TextKey = TextKey::new("hexsnap.too_large");
+pub const SNAP_TOO_MANY: TextKey = TextKey::new("hexsnap.too_many");
 pub const SNAP_SHOW_IN_FOLDER: TextKey = TextKey::new("hexsnap.show_in_folder");
 pub const SNAP_CHOOSE_FOLDER: TextKey = TextKey::new("hexsnap.choose_folder");
 pub const SNAP_FOLDER_REFUSED: TextKey = TextKey::new("hexsnap.folder_refused");

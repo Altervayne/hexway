@@ -101,8 +101,8 @@ fn delete_file_from_the_menu_by_its_keys_waits_for_that_enter_to_come_up() {
     state_mut(&mut view).set_cursor(Some(2));
     plain(&mut view, StartKey::ContextMenu);
     draw(&device, &mut view);
-    assert!(has(&view, WindowTarget::MenuItem(4)), "Open, Show in folder, Copy, Remove, Delete file");
-    for _ in 0..4 {
+    assert!(has(&view, WindowTarget::MenuItem(5)), "Edit, Open, Show in folder, Copy, Remove, Delete file");
+    for _ in 0..5 {
         plain(&mut view, StartKey::Down);
     }
     assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::None);
@@ -126,12 +126,12 @@ fn the_menu_offers_remove_to_every_entry_and_delete_file_only_to_a_file_that_may
         let at = centre(hit_of(view, WindowTarget::Row(key)));
         right_click(view, at);
         draw(&device, view);
-        (0..6).filter(|index| has(view, WindowTarget::MenuItem(*index))).count()
+        (0..7).filter(|index| has(view, WindowTarget::MenuItem(*index))).count()
     };
-    assert_eq!(on(&mut view, 3), 5, "a file that may go: Delete file too");
+    assert_eq!(on(&mut view, 3), 6, "a file that may go: Delete file too");
     plain(&mut view, StartKey::Escape);
-    assert_eq!(on(&mut view, 2), 4, "another: Remove, no Delete file");
-    let remove = hit_of(&view, WindowTarget::MenuItem(3));
+    assert_eq!(on(&mut view, 2), 5, "another: Remove, no Delete file");
+    let remove = hit_of(&view, WindowTarget::MenuItem(4));
     assert_eq!(click(&mut view, centre(remove)), act(HistoryAction::Remove(vec![2])));
 }
 

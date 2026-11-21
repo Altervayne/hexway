@@ -11,8 +11,9 @@
 //! - an update for a removed id, or for an entry whose section has a bad
 //!   line, is stale;
 //! - an update that would leave its entry unreadable (a required key
-//!   emptied or broken), or that sets `payload_bytes` or `text_kept`, is
-//!   refused: a payload is attached by its add only;
+//!   emptied or broken), or that sets `text_kept`, or `payload_bytes` on an
+//!   entry that keeps no image, is refused: a payload is attached by its add
+//!   only, and only an image kept may take a new size;
 //! - an update for an id not there waits until its id is a day old, then
 //!   is stale;
 //! - anything else applies, an update for an entry of a kind this build
@@ -25,15 +26,19 @@
 use std::path::PathBuf;
 
 // -- Crate Imports --
-use super::entry::HistoryEntry;
+use super::entry::{EntryBody, HistoryEntry, Payload};
 use super::spool::DAY;
 use super::spool_record::{RecordAction, SpoolRecord};
 use super::store_read::{OtherEntry, StoreRead};
 use crate::config::settings::StoreOperation;
 use crate::config::state_file::parse_instant;
 
-// The keys only an add may give a value: they attach a payload.
-const ATTACHING_KEYS: [&str; 2] = ["payload_bytes", "text_kept"];
+/// Whether setting `key` on `entry` attaches a payload: kept text always
+/// does, the size of a kept image unless `entry` keeps one already.
+fn attaches(entry: &HistoryEntry, key: &str) -> bool {
+    let keeps_image = matches!(&entry.body, EntryBody::Screenshot(shot) if matches!(shot.payload, Some(Payload::Kept { .. })));
+    key == "text_kept" || (key == "payload_bytes" && !keeps_image)
+}
 
 /// What became of one record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,7 +110,8 @@ impl Applied {
         }
         let update = record.as_update();
         if let Some(position) = self.read.entries.iter().position(|entry| entry.id == *id) {
-            let attaches = record.keys.iter().any(|(key, value)| ATTACHING_KEYS.contains(&key.as_str()) && !value.is_empty());
+            let entry = &self.read.entries[position];
+            let attaches = record.keys.iter().any(|(key, value)| !value.is_empty() && attaches(entry, key));
             let Some(updated) = self.read.entries[position].updated(&update).filter(|_| !attaches) else {
                 return Verdict::Refused;
             };

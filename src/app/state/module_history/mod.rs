@@ -23,6 +23,7 @@
 mod actions;
 #[cfg(test)]
 mod birth_tests;
+mod edit_lookup;
 mod hold;
 #[cfg(test)]
 mod hold_tests;

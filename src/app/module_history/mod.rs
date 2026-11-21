@@ -50,6 +50,7 @@ pub(in crate::app) use entries::{
 #[cfg(test)]
 pub(in crate::app) use entries::entry_of_text;
 pub(in crate::app) use feed::{FeedItem, UNTIMED};
+pub(in crate::app) use file_facts::file_facts;
 pub(in crate::app) use image_copy::{CopyJob, CopyRead, StillReader};
 pub(in crate::app) use known::KnownHistory;
 pub(in crate::app) use purge_order::{PurgeDone, PurgeOrder};

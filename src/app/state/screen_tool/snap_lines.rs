@@ -12,15 +12,17 @@
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
+use super::snap_chip_edit::EditOffer;
 use super::snap_save::SaveFailure;
 use crate::locale::Catalog;
 use crate::platform::CopyFailure;
 use crate::screen_tools::RecognizedText;
 use crate::ui::copy::{
     SNAP_CHOOSE_FOLDER, SNAP_CLIPBOARD_BUSY, SNAP_CLIPBOARD_CHANGED, SNAP_CLIPBOARD_REFUSED, SNAP_COPIED,
-    SNAP_COPIED_SAVED, SNAP_COPY_TEXT, SNAP_FULLSCREEN, SNAP_LANGUAGE_SETTINGS, SNAP_NOT_COPIED, SNAP_NOT_COPIED_EITHER,
+    SNAP_COPIED_SAVED, SNAP_COPY_TEXT, SNAP_EDIT, SNAP_FULLSCREEN, SNAP_LANGUAGE_SETTINGS, SNAP_NOT_COPIED, SNAP_NOT_COPIED_EITHER,
     SNAP_NOT_SAVED, SNAP_NO_TEXT, SNAP_NO_TEXT_LANGUAGE, SNAP_ON_CLIPBOARD, SNAP_OPEN, SNAP_PRIVACY, SNAP_SAVED_TO,
     SNAP_SAVE_OFF, SNAP_SHOW_IN_FOLDER, SNAP_TEXT_COPIED, SNAP_TEXT_NOT_COPIED, SNAP_TEXT_NOT_READ, SNAP_TEXT_REFUSED,
+    SNAP_TOO_LARGE, SNAP_TOO_MANY,
 };
 use crate::ui::copy::HISTORY;
 use crate::ui::{ChipAction, ChipFace, NoteMark};
@@ -37,6 +39,12 @@ pub(super) struct CaptureOutcome {
     pub(super) fullscreen: bool,
     /// The thumbnail's size in pixels, once made.
     pub(super) thumbnail: Option<(u32, u32)>,
+    /// Whether it can be edited, and the limit that says no.
+    pub(super) edit: EditOffer,
+    /// Its size in pixels, which Edit is checked against when it is asked.
+    pub(super) pixels: (u32, u32),
+    /// Its history entry is known, so Edit can read the image it keeps.
+    pub(super) entry: bool,
 }
 
 /// The chip for `outcome`, in `catalog`'s words.
@@ -47,10 +55,19 @@ pub(super) fn capture_face(outcome: &CaptureOutcome, catalog: &Catalog) -> ChipF
         (None, true) => Some(text(SNAP_FULLSCREEN)),
         (None, false) => None,
     };
-    let opened = |path: &Path| match path.file_name() {
-        Some(_) => vec![(ChipAction::Open, text(SNAP_OPEN)), (ChipAction::ShowInFolder, text(SNAP_SHOW_IN_FOLDER))],
-        None => Vec::new(),
+    let editable = outcome.edit == EditOffer::Offered;
+    let opened = |path: &Path| -> Vec<(ChipAction, String)> {
+        match path.file_name() {
+            Some(_) => editable
+                .then(|| (ChipAction::Edit, text(SNAP_EDIT)))
+                .into_iter()
+                .chain([(ChipAction::Open, text(SNAP_OPEN)), (ChipAction::ShowInFolder, text(SNAP_SHOW_IN_FOLDER))])
+                .collect(),
+            None => Vec::new(),
+        }
     };
+    // A capture with no file is edited from the image its history entry keeps.
+    let unsaved: Vec<(ChipAction, String)> = (editable && outcome.entry).then(|| (ChipAction::Edit, text(SNAP_EDIT))).into_iter().collect();
     // An image that could not be encoded has nothing to save elsewhere.
     let encoded = !matches!(outcome.saved, Some(Err(SaveFailure::NotEncoded)));
     let choose: Vec<(ChipAction, String)> = encoded.then(|| (ChipAction::ChooseFolder, text(SNAP_CHOOSE_FOLDER))).into_iter().collect();
@@ -60,19 +77,25 @@ pub(super) fn capture_face(outcome: &CaptureOutcome, catalog: &Catalog) -> ChipF
     };
     let (title, detail, actions) = match (&outcome.copied, &outcome.saved) {
         (Ok(()), Some(Ok(path))) => (SNAP_COPIED_SAVED, note.unwrap_or_else(|| file_name(path)), opened(path)),
-        (Ok(()), None) => (SNAP_COPIED, note.unwrap_or_else(|| text(SNAP_SAVE_OFF)), Vec::new()),
+        (Ok(()), None) => (SNAP_COPIED, note.unwrap_or_else(|| text(SNAP_SAVE_OFF)), unsaved),
         (Ok(()), Some(Err(_))) => (SNAP_NOT_SAVED, text(SNAP_ON_CLIPBOARD), choose),
         (Err(failure), Some(Ok(path))) => {
             let folder = path.parent().map(file_name).unwrap_or_default();
             let detail = format!("{} {}", reason(failure), catalog.fill(SNAP_SAVED_TO, [&folder]));
             (SNAP_NOT_COPIED, detail, opened(path))
         }
-        (Err(failure), None) => (SNAP_NOT_COPIED, format!("{} {}", reason(failure), text(SNAP_SAVE_OFF)), Vec::new()),
+        (Err(failure), None) => (SNAP_NOT_COPIED, format!("{} {}", reason(failure), text(SNAP_SAVE_OFF)), unsaved),
         (Err(_), Some(Err(_))) => (SNAP_NOT_SAVED, text(SNAP_NOT_COPIED_EITHER), choose),
     };
     // Every capture is in the history, saved or not, so the link ends each card.
     let actions = actions.into_iter().chain([(ChipAction::History, text(HISTORY))]).collect();
-    ChipFace::Card { thumbnail: outcome.thumbnail, title: text(title), detail, actions }
+    // A limit that kept the editor shut leads the first line, as a sentence of its own.
+    let title = match outcome.edit {
+        EditOffer::Offered => text(title),
+        EditOffer::TooLarge => format!("{} {}", text(SNAP_TOO_LARGE), text(title)),
+        EditOffer::TooMany => format!("{} {}", text(SNAP_TOO_MANY), text(title)),
+    };
+    ChipFace::Card { thumbnail: outcome.thumbnail, title, detail, actions }
 }
 
 /// What became of the text read from a capture.
@@ -154,7 +177,7 @@ fn file_name(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{CaptureOutcome, TextOutcome, capture_face, text_face};
+    use super::{CaptureOutcome, EditOffer, TextOutcome, capture_face, text_face};
     use crate::app::state::screen_tool::snap_save::SaveFailure;
     use crate::locale::Catalog;
     use crate::platform::CopyFailure;
@@ -167,7 +190,7 @@ mod tests {
     }
 
     fn outcome(copied: Result<(), CopyFailure>, saved: Option<Result<PathBuf, SaveFailure>>) -> CaptureOutcome {
-        CaptureOutcome { copied, saved, hidden_app: None, fullscreen: false, thumbnail: Some((80, 45)) }
+        CaptureOutcome { copied, saved, hidden_app: None, fullscreen: false, thumbnail: Some((80, 45)), edit: EditOffer::Offered, pixels: (80, 45), entry: true }
     }
 
     fn lines(face: ChipFace) -> (String, String, Vec<ChipAction>) {
@@ -180,10 +203,14 @@ mod tests {
         let english = Catalog::english();
         let (title, detail, actions) = lines(capture_face(&outcome(Ok(()), saved()), english));
         assert_eq!((title.as_str(), detail.as_str()), ("Copied and saved", "Screenshot 2026-11-04 145203.png"));
-        assert_eq!(actions, [ChipAction::Open, ChipAction::ShowInFolder, ChipAction::History]);
+        assert_eq!(actions, [ChipAction::Edit, ChipAction::Open, ChipAction::ShowInFolder, ChipAction::History], "Edit leads");
         let (title, detail, actions) = lines(capture_face(&outcome(Ok(()), None), english));
         assert_eq!((title.as_str(), detail.as_str()), ("Copied", "Save captures is off."));
-        assert_eq!(actions, [ChipAction::History], "a capture kept only on the clipboard still links to the history");
+        assert_eq!(actions, [ChipAction::Edit, ChipAction::History], "saving off: Edit reads the image the history kept");
+        let unnoted = CaptureOutcome { entry: false, ..outcome(Ok(()), None) };
+        assert_eq!(lines(capture_face(&unnoted, english)).2, [ChipAction::History], "no entry, no image to edit");
+        let limited = CaptureOutcome { edit: EditOffer::TooLarge, ..outcome(Ok(()), None) };
+        assert_eq!(lines(capture_face(&limited, english)).2, [ChipAction::History], "past the limit: no Edit");
         let refused = Some(Err(SaveFailure::NoSpace));
         let (title, detail, actions) = lines(capture_face(&outcome(Ok(()), refused.clone()), english));
         assert_eq!((title.as_str(), detail.as_str()), ("Not saved", "It is on the clipboard."));
@@ -195,6 +222,20 @@ mod tests {
         let unencoded = Some(Err(SaveFailure::NotEncoded));
         let (_, _, actions) = lines(capture_face(&outcome(Err(CopyFailure::Failed(0)), unencoded), english));
         assert_eq!(actions, [ChipAction::History], "nothing to save elsewhere, the entry is still in the history");
+    }
+
+    #[test]
+    fn a_limit_leads_the_first_line_and_drops_edit_while_the_rest_of_the_chip_stays() {
+        let english = Catalog::english();
+        for (edit, said) in [
+            (EditOffer::TooLarge, "Too large to edit. Copied and saved"),
+            (EditOffer::TooMany, "Too many editors open. Copied and saved"),
+        ] {
+            let limited = CaptureOutcome { edit, ..outcome(Ok(()), saved()) };
+            let (title, detail, actions) = lines(capture_face(&limited, english));
+            assert_eq!((title.as_str(), detail.as_str()), (said, "Screenshot 2026-11-04 145203.png"), "{edit:?}");
+            assert_eq!(actions, [ChipAction::Open, ChipAction::ShowInFolder, ChipAction::History], "{edit:?}");
+        }
     }
 
     #[test]
@@ -263,6 +304,8 @@ mod tests {
             let catalog = Catalog::bundled(tag).expect("bundled");
             let faces = [
                 capture_face(&outcome(Ok(()), short.clone()), catalog),
+                capture_face(&CaptureOutcome { edit: EditOffer::TooLarge, ..outcome(Ok(()), short.clone()) }, catalog),
+                capture_face(&CaptureOutcome { edit: EditOffer::TooMany, ..outcome(Ok(()), short.clone()) }, catalog),
                 capture_face(&outcome(Ok(()), refused.clone()), catalog),
                 text_face(&TextOutcome::NotCopied(CopyFailure::Busy), catalog),
                 text_face(&TextOutcome::Copied(read.clone()), catalog),

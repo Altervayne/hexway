@@ -45,6 +45,12 @@ fn tiles_of(width: u32, height: u32) -> Vec<Tile> {
     tiles
 }
 
+/// Whether a picture of `area` draws in tiles, over more than one turn.
+pub(super) fn is_tiled(area: VirtualRect) -> bool {
+    let (width, height) = Flatten::new(area).size();
+    u64::from(width) * u64::from(height) > ONE_PASS_PIXELS
+}
+
 impl Flatten {
     /// A flatten of the document's output `area`.
     pub(super) fn new(area: VirtualRect) -> Flatten {
@@ -93,7 +99,7 @@ impl Flatten {
 
 #[cfg(test)]
 mod tests {
-    use super::{Flatten, TILE_SIDE, tiles_of};
+    use super::{Flatten, TILE_SIDE, is_tiled, tiles_of};
     use crate::render::RenderDevice;
     use crate::screen_tools::{Document, VirtualRect};
     use crate::ui::BaseStill;
@@ -101,6 +107,8 @@ mod tests {
     #[test]
     fn up_to_sixteen_megapixels_draws_in_one_pass_and_more_in_tiles() {
         assert_eq!(tiles_of(4096, 4096), [(0, 0, 4096, 4096)]);
+        assert!(!is_tiled(VirtualRect { left: 10, top: 10, right: 4106, bottom: 4106 }));
+        assert!(is_tiled(VirtualRect { left: 0, top: 0, right: 5000, bottom: 4000 }));
         assert_eq!(tiles_of(16_000, 1000), [(0, 0, 16_000, 1000)], "a wide strip is one pass");
         let tiles = tiles_of(5000, 4000);
         assert_eq!(tiles.len(), 6);

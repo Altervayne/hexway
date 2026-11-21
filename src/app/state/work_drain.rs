@@ -30,6 +30,7 @@ impl AppState {
         self.drain_setup_workers();
         self.drain_screen_grabs();
         self.drain_snap_edits();
+        self.drain_entry_edits();
         self.drain_window_facts();
         self.drain_jump_lists();
         self.drain_arranger();

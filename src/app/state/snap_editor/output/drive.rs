@@ -72,6 +72,8 @@ impl EditorOutput {
                 eprintln!("hexway: the edited image was not saved ({failure:?})");
                 self.fail(Why::of_write(&failure))
             }
+            // The clipboard's follow is taken before an output hears the answer.
+            EditAnswer::Followed(_) | EditAnswer::Raised => Effect::Quiet,
             EditAnswer::Failed => self.lost(),
         }
     }

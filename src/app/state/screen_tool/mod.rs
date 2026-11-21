@@ -39,6 +39,7 @@ mod session_host;
 mod snap_boxes;
 mod snap_capture;
 mod snap_chip;
+mod snap_chip_edit;
 mod snap_chip_place;
 mod snap_copy;
 mod snap_cut;
@@ -67,7 +68,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 // -- Crate Imports --
-pub(in crate::app::state) use snap_output::recordings_folder_name;
+pub(in crate::app::state) use snap_output::{recordings_folder_name, write_history_master};
 use crate::app::{history_writer::HistoryWriter, request_worker::{OutcomeQueue, outcome_queue}};
 use crate::config::{
     CopyFormat, HexpickSettings, HexsnapSettings, HistoryNotSaved, HotkeyChord, HotkeySetting, RulerMode, RulerUnit,

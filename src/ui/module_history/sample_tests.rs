@@ -55,16 +55,19 @@ fn row(key: u64, well: Well, title: &str, detail: &str) -> HistoryRow {
         detail: RowDetail { mark: None, ink: DetailInk::Secondary, text: detail.to_owned() },
         actions: Vec::new(),
         primary: None,
+        open: None,
     }
 }
 
-/// A screenshot saved as `path`, `bytes` big.
+/// A screenshot saved as `path`, `bytes` big: it leads with Edit and keeps
+/// Open for the menu.
 pub(in crate::ui) fn shot(key: u64, path: &str, day: CivilDate, bytes: u64) -> WindowItem {
     let name = path.rsplit('\\').next().unwrap_or(path);
     let mut made_row = row(key, Well::Picture, name, "1920 x 1080 - 14:52");
     made_row.thumb = RowThumb::Loading;
     made_row.actions = vec![action(RowAct::CopyImage, true), action(RowAct::ShowInFolder, true)];
-    made_row.primary = Some(action(RowAct::Open, true));
+    made_row.primary = Some(action(RowAct::Edit, true));
+    made_row.open = Some(action(RowAct::Open, true));
     let mut made = item(made_row, HistoryKind::Screenshot, day);
     made.bytes = Some(bytes);
     made.search = vec![name.to_owned(), path.to_owned()];

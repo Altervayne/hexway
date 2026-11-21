@@ -11,16 +11,19 @@
 //! button on Hexway's bar asks for attention instead, beside the flash
 //! Windows gives its own taskbar.
 
+// -- Std Imports --
+use std::path::PathBuf;
+
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::settings_windows::centred_client;
-use super::EditorInstance;
 use super::output::Facts;
+use super::{EditorInstance, SnapEditors};
 use crate::config::module_history::EntryId;
 use crate::config::{hexsnap_state_path, load_editor_state};
 use crate::platform::{ImagePixels, Monitor, ScreenRectangle, WindowHandle};
 use crate::render::{DpiScale, LogicalSize};
-use crate::screen_tools::{CloseReason, Document, VirtualPoint};
+use crate::screen_tools::{CloseReason, Document, PixelLedger, Refusal, VirtualPoint};
 use crate::ui::copy::SNAP_EDITOR_TITLE;
 use crate::ui::{EditorView, minimum_size, open_size};
 
@@ -34,6 +37,10 @@ pub(in crate::app::state) struct EditorCapture {
     pub(in crate::app::state) serial: u64,
     pub(in crate::app::state) stem: String,
     pub(in crate::app::state) history: Option<EntryId>,
+    /// The still is an earlier capture opened again from the history, not
+    /// the one just taken: its edits are never written without being asked
+    /// for, and closing or quitting treats it as older work.
+    pub(in crate::app::state) reopened: bool,
 }
 
 /// One step of handing a capture, already cut, copied and on its way to
@@ -60,6 +67,18 @@ const HAND_OFF_STEPS: [HandOffStep; 5] = [
     HandOffStep::ShowInFront,
     HandOffStep::DropOverlays,
 ];
+
+impl SnapEditors {
+    /// The pixels the open editors' stills hold, against the shared cap.
+    pub(in crate::app::state) fn ledger(&self) -> PixelLedger {
+        let mut ledger = PixelLedger::new();
+        for editor in &self.open {
+            // Stills already open were claimed once; one past the cap cannot recur.
+            let _ = ledger.claim(editor.base.width(), editor.base.height());
+        }
+        ledger
+    }
+}
 
 impl AppState {
     /// Hand the session's capture on to a new editor centred in
@@ -97,6 +116,10 @@ impl AppState {
         capture: EditorCapture,
     ) -> Option<WindowHandle> {
         let size = (capture.image.width(), capture.image.height());
+        if self.snap_editors.ledger().claim(size.0, size.1) == Err(Refusal::Ledger) {
+            eprintln!("hexway: the open Hexsnap editors hold too many pixels for a still of {} x {}", size.0, size.1);
+            return None;
+        }
         let document = match Document::new(size.0, size.1) {
             Ok(document) => document,
             Err(refusal) => {
@@ -114,6 +137,7 @@ impl AppState {
         let title = self.catalog().text(SNAP_EDITOR_TITLE);
         let serial = self.snap_editors.take_serial();
         let facts = Facts { capture: capture.serial, saving: capture.saving, stem: capture.stem, history: capture.history };
+        let entry = facts.history.clone();
         let still = (document, capture.image);
         if let Err(error) = self.render_device.upload_big_image(EditorInstance::key_of(serial), &still.1) {
             eprintln!("hexway: the Hexsnap editor could not hold its still: {error}");
@@ -123,6 +147,9 @@ impl AppState {
             Ok(editor) => {
                 let window = editor.handle;
                 self.snap_editors.open.push(editor);
+                if let Some(id) = entry {
+                    self.entry_edits.note(id, serial, &self.snap_editors);
+                }
                 self.follow_editor_output(serial, facts);
                 Some(window)
             }
@@ -132,6 +159,22 @@ impl AppState {
                 None
             }
         }
+    }
+
+    /// Open an editor on a still read from a file or the history's kept
+    /// image, centred in `work_area` on a screen of `dpi`, with no capture
+    /// overlay to hand on from. `saved` is its file, when it has one: the
+    /// editor reads what the file is now before Done may write over it.
+    /// Whether an editor opened.
+    pub(in crate::app::state) fn open_editor_on_still(&mut self, (work_area, dpi): (ScreenRectangle, u32), capture: EditorCapture, saved: Option<PathBuf>) -> bool {
+        let serial = capture.serial;
+        let Some(window) = self.create_snap_editor((work_area, dpi), None, capture) else {
+            return false;
+        };
+        self.draw_snap_editor(window);
+        self.show_snap_editor(window);
+        self.editor_capture_reached(serial, saved);
+        true
     }
 
     /// Show the editor `window` and ask for the foreground, once; its

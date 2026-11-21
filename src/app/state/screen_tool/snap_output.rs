@@ -229,7 +229,7 @@ fn serve(request: SnapRequest) -> SnapOutcome {
 
 /// Scale `image` down to its master's size, encode it and write it as
 /// entry `id`'s master of revision `rev`.
-fn write_history_master(image: ImagePixels, folder: &Path, id: &EntryId, rev: u32) -> Result<(), String> {
+pub(in crate::app::state) fn write_history_master(image: ImagePixels, folder: &Path, id: &EntryId, rev: u32) -> Result<(), String> {
     let (width, height) = master_size((image.width(), image.height()));
     let small = if (width, height) == (image.width(), image.height()) {
         image

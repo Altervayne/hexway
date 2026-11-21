@@ -68,3 +68,8 @@ pub const EDITOR_NO_MORE_MARKS: TextKey = TextKey::new("hexsnap.editor_no_more_m
 pub const EDITOR_NO_MORE_STEPS: TextKey = TextKey::new("hexsnap.editor_no_more_steps");
 /// A size in pixels: the title bar's, the status bar's and the crop's.
 pub const EDITOR_SIZE: TemplateKey<2> = TemplateKey::new("hexsnap.editor_size", ["width", "height"]);
+/// The custom ink's popup: Pick from screen, the HEX field's refusal, and the
+/// status bar's line when the pick cannot open.
+pub const EDITOR_PICK_FROM_SCREEN: TextKey = TextKey::new("hexsnap.editor_pick_from_screen");
+pub const EDITOR_HEX_INVALID: TextKey = TextKey::new("hexsnap.editor_hex_invalid");
+pub const EDITOR_PICK_REFUSED: TextKey = TextKey::new("hexsnap.editor_pick_refused");

@@ -122,6 +122,7 @@ impl SettingsView {
                 | WindowTarget::Dead(_)
                 | WindowTarget::Sheet
                 | WindowTarget::SheetAct(_)
+                | WindowTarget::SheetMore
                 | WindowTarget::SheetRemove
                 | WindowTarget::SheetDelete
                 | WindowTarget::Toast
@@ -154,6 +155,7 @@ impl SettingsView {
             Some(Target::ModulesHistory(
                 WindowTarget::Sheet
                     | WindowTarget::SheetAct(_)
+                    | WindowTarget::SheetMore
                     | WindowTarget::SheetRemove
                     | WindowTarget::SheetDelete
                     | WindowTarget::SheetClose

@@ -64,6 +64,7 @@ impl AppState {
             PanelAction::OpenTraySettings => self.open_tray_settings(),
             PanelAction::OpenHistoryEntry(key) => self.open_history_entry(key),
             PanelAction::ShowHistoryEntry(key) => self.show_history_entry(key),
+            PanelAction::EditHistoryEntry(key) => self.edit_history_entry(key),
             PanelAction::CopyHistoryEntry(key) => self.copy_history_entry(key),
             PanelAction::CopyHistoryFile(key) => self.copy_history_file(key),
             PanelAction::StarHistoryEntry(key) => self.star_history_entry(key),

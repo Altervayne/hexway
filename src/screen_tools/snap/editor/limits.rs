@@ -2,14 +2,12 @@
 //! editors share, how many marks, steps and characters a document takes. A
 //! limit refuses the one past it and changes nothing.
 
-// -- Crate Imports --
-use crate::screen_tools::snap::crop::MAXIMUM_PIXELS;
-
-/// The most pixels a still may have to open in an editor (64 MP).
-pub const OPEN_PIXELS: usize = 1 << 26;
+/// The most pixels a still may have to open in an editor (64 MP, decimal):
+/// the same count the decoder and the clipboard copy accept.
+pub const OPEN_PIXELS: usize = 64_000_000;
 
 /// The most pixels the bases of every open editor may hold together (128 MP).
-pub const LEDGER_PIXELS: usize = MAXIMUM_PIXELS;
+pub const LEDGER_PIXELS: usize = 2 * OPEN_PIXELS;
 
 /// The most marks in one document.
 pub const MAX_MARKS: usize = 2000;
@@ -109,8 +107,8 @@ mod tests {
 
     #[test]
     fn a_still_opens_up_to_the_cap_and_not_one_pixel_past() {
-        assert_eq!(open_pixels(8192, 8192), Ok(OPEN_PIXELS));
-        assert_eq!(open_pixels(8192, 8193), Err(Refusal::StillSize));
+        assert_eq!(open_pixels(8000, 8000), Ok(OPEN_PIXELS));
+        assert_eq!(open_pixels(8000, 8001), Err(Refusal::StillSize));
         assert_eq!(open_pixels(0, 100), Err(Refusal::StillSize));
         assert_eq!(open_pixels(u32::MAX, u32::MAX), Err(Refusal::StillSize));
     }
@@ -118,8 +116,8 @@ mod tests {
     #[test]
     fn the_ledger_refuses_the_still_that_passes_its_budget_and_takes_it_back_on_release() {
         let mut ledger = PixelLedger::new();
-        let first = ledger.claim(8192, 8192).expect("the first 64 MP");
-        let second = ledger.claim(8192, 8192).expect("the second 64 MP");
+        let first = ledger.claim(8000, 8000).expect("the first 64 MP");
+        let second = ledger.claim(8000, 8000).expect("the second 64 MP");
         assert_eq!(ledger.held(), LEDGER_PIXELS);
         assert_eq!(ledger.claim(1, 1), Err(Refusal::Ledger));
         assert_eq!(ledger.held(), LEDGER_PIXELS, "a refusal takes nothing");

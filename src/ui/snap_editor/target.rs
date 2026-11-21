@@ -48,6 +48,13 @@ pub enum EditorTarget {
     /// The zoom menu's plate under its choices, which takes a click and does
     /// nothing.
     ZoomNote,
+    /// The custom ink's popup: its plate, which takes a click and does
+    /// nothing, its HEX field, its three tracks by place, and its Pick from
+    /// screen button.
+    InkPopup,
+    InkHex,
+    InkTrack(usize),
+    PickInk,
 }
 
 /// What a click or a key asks of the window once the view has taken what
@@ -70,4 +77,6 @@ pub enum EditorOutcome {
     Done(EditorDone),
     Apply,
     Cancel,
+    /// Pick from screen: Hexpick's pick runs for the custom ink.
+    PickInk,
 }

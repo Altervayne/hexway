@@ -45,7 +45,7 @@ const STORED_CAPS: DecodeCaps = DecodeCaps { bytes: MAXIMUM_STORED_BYTES, side: 
 
 /// The most pixels a still read for the clipboard may declare: it is held
 /// whole, four bytes to a pixel, beside its PNG.
-const MAXIMUM_COPY_PIXELS: u64 = 64 * 1000 * 1000;
+pub const MAXIMUM_COPY_PIXELS: u64 = 64 * 1000 * 1000;
 /// What a PNG read for the clipboard may be: the bytes are bounded by the
 /// caller that read them.
 const COPY_CAPS: DecodeCaps = DecodeCaps { bytes: u64::MAX, side: MAXIMUM_CAPTURE_SIDE, pixels: MAXIMUM_COPY_PIXELS };

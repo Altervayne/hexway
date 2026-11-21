@@ -20,7 +20,7 @@ impl AppState {
     /// said: give the focus back and let go of the holds.
     pub(super) fn abandon_grab(&mut self, return_to: Option<ForeignWindow>) {
         return_to.into_iter().for_each(return_focus);
-        self.release_screen_tool_holds();
+        self.release_screen_tool_holds(None);
         self.show_parked_text();
     }
 

@@ -7,6 +7,7 @@
 //! selection to another one.
 
 // -- Crate Imports --
+use super::super::history_edit::edit_source;
 use super::thumbs::ThumbShown;
 use crate::app::module_history::{FeedItem, UNTIMED};
 use crate::calendar::WallTime;
@@ -15,7 +16,7 @@ use crate::config::{CopyFormat, HexColour, RulerMode};
 use crate::locale::Catalog;
 use crate::screen_tools::{Pixel, StampTime, file_stem};
 use crate::ui::copy::{
-    HISTORY_CHANGED, HISTORY_CHARACTERS, HISTORY_CLIPBOARD_ONLY, HISTORY_COLOUR, HISTORY_DRIVE_ABSENT, HISTORY_LINES,
+    HISTORY_CHANGED, HISTORY_CHARACTERS, HISTORY_CLIPBOARD_ONLY, HISTORY_COLOUR, HISTORY_DRIVE_ABSENT, HISTORY_FACT_EDITED, HISTORY_LINES,
     HISTORY_MEASURE_MODE, HISTORY_MISSING, HISTORY_NETWORK, HISTORY_NOT_KEPT, HISTORY_TEXT_READ, SNAP_FILE_SCREENSHOT,
     SPAN_BOX, SPAN_LINE, SPAN_SPACING, clock_time,
 };
@@ -110,6 +111,15 @@ pub(super) fn history_row(item: &FeedItem, state: Option<&FileState>, thumb: Row
     }
 }
 
+/// `row` as the panel shows it: with no menu there, the Open a still keeps
+/// for the menu takes the first slot among its icons.
+pub(super) fn panel_row(mut row: HistoryRow) -> HistoryRow {
+    if let Some(open) = row.open.take() {
+        row.actions.insert(0, open);
+    }
+    row
+}
+
 /// A measure's mode as its row and the window's sheet word it: "Box, px".
 pub(super) fn measure_mode_text(mode: RulerMode, facts: &RowFacts<'_>) -> String {
     let name = facts.catalog.text(match mode {
@@ -132,6 +142,7 @@ fn row(key: u64, well: Well, title: String, detail: RowDetail) -> HistoryRow {
         detail,
         actions: Vec::new(),
         primary: None,
+        open: None,
     }
 }
 
@@ -159,16 +170,18 @@ fn screenshot_row(key: u64, entry: &HistoryEntry, shot: &Screenshot, state: Opti
     };
     let size = format!("{} x {}", shot.width, shot.height);
     let clip = shot.file.is_none().then(|| facts.catalog.text(HISTORY_CLIPBOARD_ONLY).to_owned());
-    let normal = joined(clip.into_iter().chain([size, time_text(facts, entry.created)]));
+    let edited = shot.edited.map(|_| facts.catalog.text(HISTORY_FACT_EDITED).to_owned());
+    let normal = joined(clip.into_iter().chain(edited).chain([size, time_text(facts, entry.created)]));
     let enabled = look.reachable();
     let mut made = row(key, Well::Picture, title, detail_of(look, normal, entry.created, facts));
     made.thumb = thumb;
     made.dimmed = look == Look::Missing;
     made.actions = vec![RowAction { act: RowAct::CopyImage, enabled }];
-    made.primary = made.actions.first().copied();
+    // A still leads with Edit, which a file on a share, never probed, does not allow.
+    made.primary = Some(RowAction { act: RowAct::Edit, enabled: edit_source(shot, state).is_some() });
     if shot.file.is_some() {
         made.actions.push(RowAction { act: RowAct::ShowInFolder, enabled });
-        made.primary = Some(RowAction { act: RowAct::Open, enabled });
+        made.open = Some(RowAction { act: RowAct::Open, enabled });
     }
     made
 }
@@ -323,7 +336,25 @@ mod tests {
         assert_eq!(made.well, Well::Picture);
         let acts: Vec<(RowAct, bool)> = made.actions.iter().map(|action| (action.act, action.enabled)).collect();
         assert_eq!(acts, [(RowAct::CopyImage, true), (RowAct::ShowInFolder, true)]);
-        assert_eq!(made.primary.map(|primary| primary.act), Some(RowAct::Open));
+        assert_eq!(made.primary.map(|primary| primary.act), Some(RowAct::Edit), "a still leads with Edit");
+        assert_eq!(made.open.map(|open| (open.act, open.enabled)), Some((RowAct::Open, true)), "Open is kept for the menu");
+        let recorded = row_in(&recording(4, Some(file(r"C:\v.mp4")), None), Some(&FileState::Present), "en");
+        assert_eq!((recorded.primary.map(|primary| primary.act), recorded.open), (Some(RowAct::Open), None), "a recording keeps Open");
+    }
+
+    #[test]
+    fn the_panel_has_no_menu_so_open_takes_the_first_icon_slot_of_a_still() {
+        let item = shot(1, Some(file(r"C:\a.png")), None);
+        let row = super::panel_row(row_in(&item, Some(&FileState::Present), "en"));
+        let acts: Vec<RowAct> = row.actions.iter().map(|action| action.act).collect();
+        assert_eq!((acts, row.primary.map(|primary| primary.act), row.open), (vec![RowAct::Open, RowAct::CopyImage, RowAct::ShowInFolder], Some(RowAct::Edit), None));
+    }
+
+    #[test]
+    fn an_edited_still_says_so_before_its_pixels() {
+        let body = EntryBody::Screenshot(Screenshot { mode: CaptureMode::Region, width: 1920, height: 1080, file: Some(file(r"C:\a.png")), payload: None, edited: Some(NOON + 60), thumb_rev: 1 });
+        let item = FeedItem::Entry(HistoryEntry { id: id(1), created: NOON, body });
+        assert_eq!(row_in(&item, Some(&FileState::Present), "en").detail.text, "Edited - 1920 x 1080 - 14:52");
     }
 
     #[test]
@@ -338,7 +369,10 @@ mod tests {
         ] {
             let made = row_in(&item, Some(&state), "en");
             assert_eq!((made.detail.text.as_str(), made.detail.mark, made.detail.ink), (words, mark, ink), "{state:?}");
-            assert!(made.actions.iter().all(|action| action.enabled == usable) && made.primary.is_some_and(|main| main.enabled == usable), "{state:?}");
+            // A file on a share, never probed, opens and copies but is not edited.
+            let editable = usable && !matches!(state, FileState::NotChecked);
+            assert!(made.actions.iter().all(|action| action.enabled == usable) && made.open.is_some_and(|open| open.enabled == usable), "{state:?}");
+            assert!(made.primary.is_some_and(|main| main.act == RowAct::Edit && main.enabled == editable), "{state:?}");
         }
         let gone = row_in(&item, Some(&FileState::Missing), "en");
         assert!(gone.dimmed, "a missing file's name goes quiet");
@@ -351,10 +385,12 @@ mod tests {
         assert_eq!(kept.title, "Screenshot 2026-11-13 145200");
         assert_eq!(kept.detail.text, "Clipboard only - 1920 x 1080 - 14:52");
         assert_eq!(kept.actions.iter().map(|action| action.act).collect::<Vec<_>>(), [RowAct::CopyImage]);
-        assert_eq!(kept.primary.map(|main| main.act), Some(RowAct::CopyImage), "no file to open");
+        assert_eq!(kept.primary.map(|main| (main.act, main.enabled)), Some((RowAct::Edit, true)), "the kept image is edited; no file to open");
+        assert!(kept.open.is_none());
         let dropped = row_in(&shot(3, None, Some(Payload::Dropped)), None, "en");
         assert_eq!((dropped.detail.text.as_str(), dropped.detail.mark), ("Image no longer kept - 14:52", Some(DetailMark::Clipboard)));
         assert!(dropped.actions.iter().all(|action| !action.enabled));
+        assert_eq!(dropped.primary.map(|main| (main.act, main.enabled)), Some((RowAct::Edit, false)), "Edit is offered dimmed");
         let in_french = row_in(&shot(3, None, Some(Payload::Dropped)), None, "fr");
         assert_eq!(in_french.detail.text, "Image non conserv\u{e9}e - 14:52");
     }

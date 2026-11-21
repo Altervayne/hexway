@@ -5,7 +5,8 @@
 //! slides clear, `grid::clear_pan`) and what it covers is dimmed. At its top
 //! a header row of 20 holds the Close cell, 8 in from the top and the right.
 //! Under it, 12 in from each side: the preview well (256 by 160), the entry's name, a line for
-//! each fact, the lead button (Open, or Copy when there is no file), the pair
+//! each fact, the lead button (Edit for a still, split with a chevron that
+//! opens a menu of Open; Open for a recording; Copy when there is no file), the pair
 //! under it (Copy and Show in folder), then Remove from history across the
 //! sheet and, under it, the Delete file link or, while it asks, its confirm
 //! (a plate with the question over its two buttons). When the lines do not
@@ -51,6 +52,16 @@ const GAP: f32 = 8.0;
 const PAIR_GAP: f32 = 6.0;
 /// The room between the facts, from the most down to none, as the height lets.
 const FACT_GAPS: [f32; 5] = [8.0, 6.0, 4.0, 2.0, 0.0];
+
+/// The chevron half of a split lead button: its width.
+pub(super) const CHEVRON_WIDTH: f32 = 32.0;
+
+/// A lead button split in two: the Edit half, which fills what the chevron
+/// leaves, and the chevron half, 32 wide, at its right.
+pub(super) fn split_lead(lead: LogicalRect) -> (LogicalRect, LogicalRect) {
+    let edge = (lead.right - CHEVRON_WIDTH).max(lead.left);
+    (LogicalRect { right: edge, ..lead }, LogicalRect { left: edge, ..lead })
+}
 
 /// The sheet over `main`, the window's main area.
 pub(super) fn sheet_rect(main: LogicalRect) -> LogicalRect {
@@ -158,8 +169,20 @@ pub(super) fn sheet_boxes(sheet: LogicalRect, facts: usize, (lead, pair): (bool,
 
 #[cfg(test)]
 mod tests {
-    use super::{SHEET_WIDTH, docks, sheet_boxes, sheet_rect};
+    use super::{SHEET_WIDTH, docks, sheet_boxes, sheet_rect, split_lead};
     use crate::render::LogicalRect;
+
+    #[test]
+    fn a_split_lead_is_an_edit_half_and_a_chevron_half_of_32_that_meet_without_a_gap() {
+        let sheet = sheet_rect(main_area(687.0, 560.0));
+        let lead = sheet_boxes(sheet, 5, (true, 2), Some(false)).lead.expect("a lead button");
+        let (edit, more) = split_lead(lead);
+        assert_eq!((more.width(), more.right, more.top, more.bottom), (32.0, lead.right, lead.top, lead.bottom));
+        assert_eq!((edit.left, edit.right, edit.height()), (lead.left, more.left, 32.0));
+        assert!(edit.width() > more.width(), "Edit keeps the room");
+        let tiny = split_lead(LogicalRect { left: 0.0, top: 0.0, right: 20.0, bottom: 32.0 });
+        assert!(tiny.0.width() >= 0.0, "a lead narrower than the chevron never turns inside out");
+    }
 
     fn main_area(width: f32, height: f32) -> LogicalRect {
         LogicalRect { left: 193.0, top: 40.0, right: 193.0 + width, bottom: 40.0 + height }

@@ -86,6 +86,8 @@ pub(super) struct Run {
     pub(super) reason: Option<Mismatch>,
     /// Done asked: the window closes once it is written.
     pub(super) closes: bool,
+    /// Done asked to keep both, even once it asks with Save as.
+    both: bool,
     /// The capture's file was read once more for this Done.
     relooked: bool,
     pub(super) image: Option<ImagePixels>,
@@ -114,6 +116,9 @@ pub(super) struct EditorOutput {
     pub(super) facts: Facts,
     pub(super) file: CaptureFile,
     pub(super) run: Option<Run>,
+    /// The image the last Done flattened, for the clipboard to follow as
+    /// the window closes.
+    pub(super) done: Option<ImagePixels>,
 }
 
 /// What `run`'s ask comes to with the capture's file at `file`, the
@@ -151,7 +156,7 @@ fn job_of(goal: &Goal, image: ImagePixels) -> EditJob {
 
 impl EditorOutput {
     pub(super) fn new(editor: u32, facts: Facts) -> EditorOutput {
-        EditorOutput { editor, facts, file: CaptureFile::Awaited, run: None }
+        EditorOutput { editor, facts, file: CaptureFile::Awaited, run: None, done: None }
     }
 
     /// The capture's file name, without its extension.
@@ -174,13 +179,21 @@ impl EditorOutput {
         if self.run.is_some() {
             return false;
         }
-        let closes = matches!(ask, Ask::Done(_));
-        self.run = Some(Run { ask, phase: Phase::Waiting, goal: None, reason: None, closes, relooked: false, image: None });
+        let (closes, both) = (matches!(ask, Ask::Done(_)), ask == Ask::Done(EditorDone::Both));
+        self.run = Some(Run { ask, phase: Phase::Waiting, goal: None, reason: None, closes, both, relooked: false, image: None });
         true
     }
 
+    /// Done asked to keep both: what it writes is a new entry's.
+    pub(super) fn keeps_both(&self) -> bool {
+        self.run.as_ref().is_some_and(|run| run.both)
+    }
+
+    /// End the output; Done keeps the image it flattened.
     pub(super) fn end(&mut self) {
-        self.run = None;
+        if let Some(run) = self.run.take().filter(|run| run.closes) {
+            self.done = run.image;
+        }
     }
 
     /// Still `capture` answered, saved at `saved` or not: when it is this
@@ -270,12 +283,12 @@ impl EditorOutput {
         matches!(self.file, CaptureFile::Reading(_)) || self.run.as_ref().is_some_and(|run| matches!(run.phase, Phase::Working))
     }
 
-    /// The flattened image and its `png` go to the clipboard: with Done,
-    /// the history entry whose copy they replace first.
+    /// The flattened image and its `png` go to the clipboard: with saving
+    /// off, the history entry whose image follows once the clipboard holds it.
     pub(super) fn copying(&mut self) -> Option<(ImagePixels, Option<EntryId>)> {
         let run = self.run.as_mut()?;
         run.phase = Phase::Copying;
-        let keep = if run.closes { self.facts.history.clone() } else { None };
+        let keep = if self.facts.saving { None } else { self.facts.history.clone() };
         Some((run.image.clone()?, keep))
     }
 }

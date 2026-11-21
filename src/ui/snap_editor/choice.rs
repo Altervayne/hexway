@@ -2,7 +2,7 @@
 //! choosing an ink or a thickness, flipping a toggle, picking Solid or
 //! Mosaic, opening Done's menu and choosing in it. What reaches past the
 //! chrome (a caption button, Copy, Save as..., Done, Apply, Cancel, Undo and
-//! Redo) comes back as an outcome for the window to act on.
+//! Redo, Pick from screen) comes back as an outcome for the window to act on.
 
 // -- Crate Imports --
 use super::select::Look;
@@ -92,13 +92,14 @@ impl EditorView {
     }
 
     /// The pointer went down on `target`: it is held, and a press outside
-    /// Done's open menu closes the menu and goes no further. Whether the
-    /// view changed.
+    /// Done's open menu, the zoom menu or the custom ink's popup closes it
+    /// and goes no further. Whether the view changed.
     pub fn press(&mut self, target: Option<EditorTarget>) -> bool {
         (self.focus, self.nudged) = (None, None);
         let in_done = matches!(target, Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneMenu));
         let in_zoom = matches!(target, Some(EditorTarget::ZoomChoice(_) | EditorTarget::ZoomMenu | EditorTarget::ZoomNote));
-        let closes = (self.menu_open && !in_done) || (self.zoom_menu_open && !in_zoom);
+        let popup = self.press_outside_popup(target);
+        let closes = (self.menu_open && !in_done) || (self.zoom_menu_open && !in_zoom) || popup;
         self.menu_open &= in_done;
         self.zoom_menu_open &= in_zoom;
         self.pressed = target.filter(|_| !closes);
@@ -108,6 +109,10 @@ impl EditorView {
     /// The pointer came up over `target`: a click when it is where it went
     /// down. The view takes what concerns it; the rest comes back.
     pub fn release(&mut self, target: Option<EditorTarget>) -> EditorOutcome {
+        if let Some(outcome) = self.end_track() {
+            self.pressed = None;
+            return outcome;
+        }
         match self.pressed.take() {
             Some(pressed) if Some(pressed) == target => {
                 let outcome = self.activate(pressed);
@@ -133,6 +138,7 @@ impl EditorView {
         }
         let ended = menu
             | std::mem::take(&mut self.zoom_menu_open)
+            | self.close_ink_popup()
             | self.gesture.take().is_some()
             | self.drag.take().is_some()
             | self.crop.drop_drag();
@@ -149,6 +155,7 @@ impl EditorView {
             | self.drag.take().is_some()
             | self.crop.drop_drag()
             | self.grip.take().is_some()
+            | self.drop_track()
     }
 
     pub(super) fn activate(&mut self, target: EditorTarget) -> EditorOutcome {
@@ -174,7 +181,9 @@ impl EditorView {
                 self.zoom.choose(stop);
                 self.zoom_menu_open = false;
             }
-            EditorTarget::ZoomNote => {}
+            EditorTarget::ZoomNote | EditorTarget::InkPopup | EditorTarget::InkTrack(_) => {}
+            EditorTarget::InkHex => self.focus = Some(EditorTarget::InkHex),
+            EditorTarget::PickInk => return EditorOutcome::PickInk,
             EditorTarget::Tool(tool) => {
                 let owed = self.owes_crop();
                 self.arm(tool);
@@ -182,7 +191,7 @@ impl EditorView {
                     return EditorOutcome::Apply;
                 }
             }
-            EditorTarget::Ink(index) => return self.choose_ink(index),
+            EditorTarget::Ink(index) => return self.click_ink(index),
             EditorTarget::Thickness(index) => return self.choose_thickness(index),
             EditorTarget::Block(index) => self.block = THICKNESSES[index.min(2)],
             EditorTarget::Line => self.line = !self.line,
@@ -196,7 +205,7 @@ impl EditorView {
     /// An ink cell was clicked. The armed tool remembers it, but Select, which
     /// has none of its own, does not; with marks selected it comes back as
     /// the ink for them.
-    fn choose_ink(&mut self, index: usize) -> EditorOutcome {
+    pub(super) fn choose_ink(&mut self, index: usize) -> EditorOutcome {
         let Some(colour) = self.ink_colour(index) else {
             return EditorOutcome::Nothing;
         };

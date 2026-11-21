@@ -19,9 +19,11 @@ impl AppState {
 
     /// The session ended or never opened: the re-asserts go on again unless
     /// a display settle still holds them, the chips hidden for it show again,
-    /// the bars follow the window in front, and a
-    /// popped-out bar the pointer left may hide.
-    pub(super) fn release_screen_tool_holds(&mut self) {
+    /// the bars follow the window in front, a
+    /// popped-out bar the pointer left may hide, and an editor that asked
+    /// for a pick hears how it `ended`: none when its grab never opened.
+    pub(super) fn release_screen_tool_holds(&mut self, ended: Option<CloseReason>) {
+        self.end_ink_pick(ended);
         if !self.topology_settling {
             hold_appbar_reasserts(false);
         }

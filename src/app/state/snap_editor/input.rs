@@ -10,7 +10,8 @@
 //! comes up. Esc closes a menu that is open, or drops a mark or a drag in the
 //! making, or clears the selection, else closes the window, each through the
 //! one close request. The other keys are the editor's own (`keys`). An open
-//! text box takes a press first and every key but the zoom's. The tail
+//! text box takes a press first and every key but the zoom's, and so does
+//! the custom ink's popup, whose Pick from screen opens the pick (`pick`). The tail
 //! of the input that confirmed the capture is held back first (`arrival`).
 
 // -- Std Imports --
@@ -90,7 +91,7 @@ impl AppState {
                 let (at, shift) = (editor.point_at(position), shift_held());
                 let (panned, drawn) = (editor.view.pan_to(at), editor.view.drag_mark(at, shift) | editor.view.drag_select(at, shift));
                 let grip = editor.view.hover_grip(&editor.document, at);
-                editor.view.hover(over) | panned | drawn | grip
+                editor.view.hover(over) | panned | drawn | grip | editor.view.drag_track(at)
             }
             MouseEvent::Exited => editor.view.hover(None),
             MouseEvent::CaptureLost => editor.view.let_go(),
@@ -114,7 +115,8 @@ impl AppState {
                     let begun = on_still && (opened || view.begin_mark(on_canvas) || view.begin_text(on_canvas));
                     let drawing = begun || (on_still && view.begin_select(&editor.document, on_canvas, modifiers.shift));
                     let pressed = !panning && (view.press(over) | drawing);
-                    typing | pressed
+                    // A press on a track of the custom ink's popup takes its value at once.
+                    typing | pressed | view.hold_track(on_canvas)
                 }
             }
             MouseEvent::Pressed { button: MouseButton::Middle, position, .. } => {
@@ -154,6 +156,9 @@ impl AppState {
         if let EditorOutcome::Caption(part) = outcome {
             window.post_system_command(command_of(part, window.is_maximized()));
         }
+        if outcome == EditorOutcome::PickInk {
+            self.pick_for_ink(window);
+        }
         self.ask_editor_output(window, outcome);
     }
 
@@ -182,6 +187,10 @@ impl AppState {
             editor.view.end_nudge();
         }
         if !editor.arrival.lets_key(&event) {
+            return;
+        }
+        if editor.view.holds_ink_popup() && zoom_command(&event).is_none() {
+            self.key_in_ink_popup(window, event);
             return;
         }
         if editor.view.is_typing() && zoom_command(&event).is_none() {

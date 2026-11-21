@@ -195,6 +195,16 @@ fn a_module_s_history_window_keeps_it_running_and_its_path_calls_nothing_of_the_
 }
 
 #[test]
+fn a_pick_an_editor_asked_for_is_routed_before_any_copy_history_or_chip_line() {
+    let commit = method_body(include_str!("../state/screen_tool/pick_input.rs"), "commit_pick");
+    let at = |call: &str| commit.find(call).unwrap_or_else(|| panic!("commit_pick calls {call}"));
+    let routed = at("give_pick_to_editor(");
+    for later in ["copy_to_clipboard(", "add_to_history(", "KeptPick"] {
+        assert!(routed < at(later), "routed before {later}");
+    }
+}
+
+#[test]
 fn a_setup_s_quit_request_ends_a_module_once_its_recording_is_finished() {
     use super::{ModuleEvent, module_event};
     use crate::platform::SystemEvent;

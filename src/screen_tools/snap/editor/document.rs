@@ -396,8 +396,8 @@ mod tests {
         assert_eq!(texts.update(&[id], EditLabel::TextEdited, |mark| crate::screen_tools::snap::editor::mark::Mark { kind: text(MAX_TEXT_CHARS + 1), ..mark.clone() }), Err(Refusal::Text));
         assert_eq!(texts.marks().len(), 1);
 
-        assert!(Document::new(8192, 8192).is_ok());
-        assert_eq!(Document::new(8192, 8193).unwrap_err(), Refusal::StillSize);
+        assert!(Document::new(8000, 8000).is_ok());
+        assert_eq!(Document::new(8000, 8001).unwrap_err(), Refusal::StillSize);
     }
 
     #[test]

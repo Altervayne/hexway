@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::snap_output::{SnapOutput, SnapRequest};
-use crate::platform::{CopyFailure, SystemEvent, copy_image};
+use crate::platform::{CopyFailure, SystemEvent, copy_image, copy_image_unlisted};
 
 impl AppState {
     /// Hand `request` to the snap output worker, started on first use.
@@ -29,7 +29,9 @@ impl AppState {
     }
 
     /// Put the pending capture's image and `png` on the clipboard, outside
-    /// every handler; the answer comes back by the work signal.
+    /// every handler; the answer comes back by the work signal. With an
+    /// editor open on it, it stays out of the clipboard history, and the
+    /// editor learns that the clipboard holds it.
     pub(super) fn copy_capture(&mut self, png: std::sync::Arc<[u8]>) {
         let Some((serial, image)) = self.screen_tool.snap_pending.as_mut().and_then(|pending| Some((pending.serial, pending.image.take()?))) else {
             return;
@@ -37,10 +39,16 @@ impl AppState {
         let owner = self.host.handle();
         let poster = owner.worker_poster();
         let slot = std::rc::Rc::clone(&self.screen_tool.snap_copied);
+        let follower = self.snap_editors.capture_follower(serial);
         let scheduled = owner.run_outside_handler(move || {
-            let copied = copy_image(owner, &image, &png);
-            if let Err(failure) = &copied {
-                eprintln!("hexway: the capture was not copied: {failure}");
+            let copied = match &follower {
+                Some(_) => copy_image_unlisted(owner, &image, &png),
+                None => copy_image(owner, &image, &png),
+            };
+            match (&copied, &follower) {
+                (Err(failure), _) => eprintln!("hexway: the capture was not copied: {failure}"),
+                (Ok(()), Some(follower)) => follower.copied(),
+                (Ok(()), None) => {}
             }
             slot.set(Some((serial, copied)));
             let _ = poster.post_signal(SystemEvent::WorkResultsReady);

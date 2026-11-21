@@ -16,16 +16,17 @@ use super::confirm::Asked;
 use super::draw::{Drawn, Scene};
 use super::draw_confirm::{draw_confirm_buttons, draw_confirm_plate};
 use super::draw_grid::draw_picture_well;
-use super::draw_sheet_act::{PAIR_GLYPH, draw_act};
+use super::draw_sheet_act::{PAIR_GLYPH, draw_act, draw_chevron};
 use super::draw_sheet_many::draw_selected_column;
 use super::layout::Frame;
 use super::menu::Acts;
 use super::model::{Fact, HistoryKind, WindowItem};
-use super::sheet::{CONFIRM_PADDING, LABEL_GAP, LABEL_WIDTH, QUESTION_HEIGHT, SheetBoxes, fact_label, sheet_boxes, sheet_rect};
+use super::sheet::{CONFIRM_PADDING, LABEL_GAP, LABEL_WIDTH, QUESTION_HEIGHT, SheetBoxes, fact_label, sheet_boxes, sheet_rect, split_lead};
+use crate::calendar::CivilDate;
 use crate::render::{Color, Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{ButtonKind, ButtonState, centred_box, control_plate, draw_button};
 use crate::ui::copy::{
-    HISTORY_DELETE_FILE, HISTORY_FACT_DATE, HISTORY_RECYCLE_GO, HISTORY_RECYCLE_QUESTION, HISTORY_REMOVE_FROM_HISTORY, HISTORY_TEXT_NOT_KEPT,
+    HISTORY_DELETE_FILE, HISTORY_FACT_DATE, HISTORY_FACT_EDITED, HISTORY_RECYCLE_GO, HISTORY_RECYCLE_QUESTION, HISTORY_REMOVE_FROM_HISTORY, HISTORY_TEXT_NOT_KEPT,
     HISTORY_TEXT_TOO_LONG, clock_time,
 };
 use crate::ui::glyphs::glyph_edit::{CLOSE, LETTERS};
@@ -62,7 +63,9 @@ pub(super) fn draw_sheet(context: &mut RenderContext<'_>, scene: &Scene<'_>, fra
     let edge = context.dpi_scale().device_pixel();
     let rule = frame.dock_rule().unwrap_or(LogicalRect { right: sheet.left + edge, ..sheet });
     context.fill_rect(rule, scene.divider())?;
-    let (lead, pair) = Acts::of(&item.row).lead_and_pair();
+    let acts = Acts::of(&item.row);
+    let (lead, pair) = acts.lead_and_pair();
+    let split = acts.split_open();
     let lines = fact_lines(scene, item);
     let asking = item.deletable && scene.state.confirm().is_some_and(|confirm| confirm.asked == Asked::Delete(key));
     let boxes = sheet_boxes(sheet, lines.len(), (lead.is_some(), pair.len()), item.deletable.then_some(asking));
@@ -81,10 +84,17 @@ pub(super) fn draw_sheet(context: &mut RenderContext<'_>, scene: &Scene<'_>, fra
     }
     let mut hits = Vec::new();
     let buttons = lead.map(|action| (action, true)).into_iter().chain(pair.into_iter().map(|action| (action, false)));
-    for ((action, is_lead), bounds) in buttons.zip(boxes.lead.iter().chain(&boxes.pair)) {
+    // A still's Edit shares its button with the chevron that opens Open's menu.
+    let halves = boxes.lead.map(|lead| if split.is_some() { split_lead(lead) } else { (lead, lead) });
+    for ((action, is_lead), bounds) in buttons.zip(halves.map(|halves| halves.0).iter().chain(&boxes.pair)) {
         let live = draw_act(context, scene, *bounds, (action, is_lead), key)?;
         if live {
             hits.push((*bounds, WindowTarget::SheetAct(action.act)));
+        }
+    }
+    if let (Some(open), Some((_, more))) = (split, halves) {
+        if draw_chevron(context, scene, more, open.enabled)? {
+            hits.push((more, WindowTarget::SheetMore));
         }
     }
     let mut removal = Vec::new();
@@ -188,16 +198,17 @@ fn fact_lines(scene: &Scene<'_>, item: &WindowItem) -> Vec<(String, String)> {
         .iter()
         .filter_map(|fact| match fact {
             Fact::Row(label, value) => Some((catalog.text(fact_label(*label)).to_owned(), value.clone())),
-            Fact::Taken => Some((catalog.text(HISTORY_FACT_DATE).to_owned(), date_text(scene, item))),
+            Fact::Taken => Some((catalog.text(HISTORY_FACT_DATE).to_owned(), date_text(scene, item.day, item.at))),
+            Fact::Edited { day, at } => Some((catalog.text(HISTORY_FACT_EDITED).to_owned(), date_text(scene, *day, *at))),
             Fact::TextNotKept | Fact::TextTooLong => None,
         })
         .collect()
 }
 
-/// The day and time the entry was made, as the sheet writes them.
-fn date_text(scene: &Scene<'_>, item: &WindowItem) -> String {
-    let day = item.day.map(|day| format!("{} {}", short_date(scene.catalog, day), day.year));
-    let time = item.at.map(clock_time);
+/// A day and time, as the sheet writes them.
+fn date_text(scene: &Scene<'_>, day: Option<CivilDate>, at: Option<(u8, u8)>) -> String {
+    let day = day.map(|day| format!("{} {}", short_date(scene.catalog, day), day.year));
+    let time = at.map(clock_time);
     match (day, time) {
         (Some(day), Some(time)) => format!("{day} {time}"),
         (Some(only), None) | (None, Some(only)) => only,

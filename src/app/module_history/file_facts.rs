@@ -20,7 +20,7 @@ use crate::platform::{DriveKind, FileIdentity, FileLook, drive_kind, file_identi
 /// The file at `path` as it is now: its size and write time, both 0 when
 /// it cannot be read, its volume's serial, and its file id where the drive
 /// keeps one.
-pub(super) fn file_facts(path: &Path) -> FileReference {
+pub(in crate::app) fn file_facts(path: &Path) -> FileReference {
     let metadata = std::fs::metadata(path).ok();
     let identity = local_identity(path);
     FileReference {

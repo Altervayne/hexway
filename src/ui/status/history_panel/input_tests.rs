@@ -31,6 +31,7 @@ pub(super) fn row(key: u64, primary: Option<RowAction>, actions: &[RowAction]) -
         detail: RowDetail::plain("1920 x 1080 - 14:52".to_owned()),
         actions: actions.to_vec(),
         primary,
+        open: None,
     }
 }
 

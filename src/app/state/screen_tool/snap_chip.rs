@@ -7,7 +7,7 @@
 //! memory until it goes, so one not saved can still be saved elsewhere, and
 //! so is text read and not copied, so it can still be copied, and the path
 //! of a recording it is about. Its thumbnail is a frame of its own on the
-//! render device.
+//! render device. Its Edit is `snap_chip_edit`.
 
 // -- Std Imports --
 use std::cell::Cell;

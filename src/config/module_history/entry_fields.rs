@@ -232,7 +232,7 @@ pub(in crate::config) fn writable_instant(instant: i64) -> i64 {
 
 /// Write a file reference's keys; nothing for none, or for a path that is
 /// not valid Unicode.
-fn file_fields(file: Option<&FileReference>, put: &mut impl FnMut(&'static str, Option<String>)) {
+pub(super) fn file_fields(file: Option<&FileReference>, put: &mut impl FnMut(&'static str, Option<String>)) {
     let Some((file, path)) = file.and_then(|file| Some((file, file.path.to_str()?))) else {
         return;
     };

@@ -13,12 +13,15 @@
 // Submodules.
 mod arrival;
 mod caption;
+mod draw;
 mod edit_worker;
 mod flatten;
+mod history;
 mod input;
 mod keys;
 mod open;
 mod output;
+mod pick;
 mod tip;
 
 // -- Std Imports --
@@ -29,14 +32,11 @@ use super::AppState;
 use super::settings_instance::fallback_size;
 use crate::app::own_window_icon::OwnWindowIcon;
 use crate::error::Error;
-use crate::platform::{
-    CaptionHitMap, ImagePixels, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window, double_click_time,
-};
-use crate::render::{DpiScale, LogicalSize, RenderDevice, SurfaceOpacity, WindowSurface};
+use crate::platform::{ImagePixels, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window};
+use crate::render::{LogicalSize, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::screen_tools::{Document, VirtualPoint};
-use crate::ui::{BaseStill, EditorLook, EditorScene, EditorView, draw_snap_editor};
+use crate::ui::EditorView;
 use arrival::Arrival;
-use caption::caption_map;
 pub(super) use open::EditorCapture;
 use tip::EditorTipSide;
 
@@ -49,6 +49,9 @@ pub(super) struct SnapEditors {
     tip: EditorTipSide,
     /// Copy, Save as and Done under way, and the worker writing them.
     outputs: output::EditorOutputs,
+    /// The modules the install carries, and the editor picking its ink.
+    presence: crate::app::module_presence::ModulePresence,
+    picking: Option<WindowHandle>,
 }
 
 /// One editor window and what backs it.
@@ -122,34 +125,6 @@ impl EditorInstance {
         u64::from(serial)
     }
 
-    /// Draw the canvas and the chrome, then hand the caption's places to the
-    /// hit test: none while a second click of the confirming one could still
-    /// come, so it lands on the client and is held back.
-    fn draw(&mut self, render_device: &RenderDevice, look: EditorLook<'_>) -> Result<(), Error> {
-        let (dpi, size) = self.surface.scale_and_size();
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let across = LogicalSize { width: scale.physical_to_logical(size.width as i32), height: scale.physical_to_logical(size.height as i32) };
-        self.view.set_window(self.handle.is_foreground(), self.handle.is_maximized());
-        let (still, scale) = ((self.base.width(), self.base.height()), self.view.capture_scale());
-        let base = BaseStill { key: Self::key_of(self.serial), size: still, bgra: self.base.bytes(), scale };
-        let scene = EditorScene { document: &self.document, base };
-        let view = &mut self.view;
-        self.surface.draw(render_device, look.palette.surface_base, |context| draw_snap_editor(context, look, view, across, &scene))?;
-        self.follow_caption();
-        Ok(())
-    }
-
-    /// Hand the hit test the caption map once the caption may answer.
-    fn follow_caption(&mut self) {
-        self.caption_ready = self.arrival.caption_ready(Instant::now(), double_click_time());
-        let (dpi, size) = self.surface.scale_and_size();
-        let map = match self.caption_ready {
-            true => caption_map(size.width, dpi, &self.view.caption_controls()),
-            false => CaptionHitMap::default(),
-        };
-        self.handle.set_caption_hit_map(map);
-    }
-
     /// Take a new client size and scale; a minimized window keeps its own.
     fn resize(&mut self, size: PhysicalSize, dpi: u32, render_device: &RenderDevice) -> Result<(), Error> {
         if size.width == 0 || size.height == 0 {
@@ -208,39 +183,6 @@ impl SnapEditors {
 }
 
 impl AppState {
-    /// Draw the editor `window` is: whether it is one.
-    pub(super) fn redraw_snap_editor(&mut self, window: WindowHandle) -> bool {
-        let held = self.snap_editors.holds(window);
-        if held {
-            self.draw_snap_editor(window);
-        }
-        held
-    }
-
-    fn draw_snap_editor(&mut self, window: WindowHandle) {
-        if self.render_device_lost {
-            return;
-        }
-        let look = EditorLook {
-            palette: &self.settings.palette,
-            style: self.settings.effective.look.start_style,
-            catalog: self.catalog(),
-        };
-        let Some(editor) = self.snap_editors.find_mut(window) else {
-            return;
-        };
-        let drawn = editor.draw(&self.render_device, look);
-        if let Err(error) = drawn {
-            self.note_render_failure("Hexsnap editor draw failed", &error);
-        }
-    }
-
-    /// Draw every editor, as after a new render device.
-    pub(super) fn draw_snap_editors(&mut self) {
-        let windows: Vec<WindowHandle> = self.snap_editors.open.iter().map(|editor| editor.handle).collect();
-        windows.into_iter().for_each(|window| self.draw_snap_editor(window));
-    }
-
     /// The foreground moved among Hexway's windows: an editor in front no
     /// longer asks for attention, and each draws its Close cell as active
     /// or not.
@@ -251,6 +193,7 @@ impl AppState {
         }
         self.follow_text_carets();
         self.drop_editor_tip();
+        self.ask_clipboard_follows();
     }
 
     /// The editor `window` took a new client size or scale: it draws at it.
@@ -266,8 +209,13 @@ impl AppState {
         self.follow_text_caret(window, true);
     }
 
-    /// Close the editor `window` is, and only it; its button goes.
+    /// Close the editor `window` is, and only it; its button goes, and a
+    /// pick it asked for no longer comes to it.
     pub(super) fn close_snap_editor(&mut self, window: WindowHandle) {
+        if self.follow_clipboard_closing(window) {
+            return;
+        }
+        self.snap_editors.picking = self.snap_editors.picking.filter(|picking| *picking != window);
         self.drop_editor_tip();
         window.place_system_caret(None);
         let device = &self.render_device;

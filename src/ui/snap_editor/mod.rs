@@ -20,7 +20,9 @@
 //! places the last frame drew, which the pointer is tested against. The tips
 //! of the rail's cells and of Done are in `tip`. The Text tool types in a
 //! box (`text_box`, drawn by `text_box_draw`) over the text model of
-//! `mark_text`, sharing its text with the clipboard (`text_clip`).
+//! `mark_text`, sharing its text with the clipboard (`text_clip`). The
+//! custom ink cell opens a popup choosing its colour (`ink_popup`, drawn by
+//! `ink_popup_draw`, with its keys in `ink_popup_keys`).
 
 // Submodules.
 mod canvas_input;
@@ -39,6 +41,13 @@ mod edit;
 mod gesture;
 #[cfg(test)]
 mod hide_tests;
+mod ink_popup;
+mod ink_popup_draw;
+#[cfg(test)]
+mod ink_popup_edit_tests;
+mod ink_popup_keys;
+#[cfg(test)]
+mod ink_popup_tests;
 mod keys;
 mod layout;
 mod mark_text;
@@ -73,6 +82,7 @@ use crate::render::{LogicalPoint, LogicalRect};
 use crate::screen_tools::{EditLabel, Handle, MarkId, StillRect, VirtualPoint};
 use gesture::Gesture;
 use crop::CropState;
+use ink_popup::InkPopup;
 use paint_cache::PathCache;
 use select::{Drag, Look};
 use text_box::TextBox;
@@ -104,6 +114,10 @@ pub struct EditorView {
     ink: EditorInk,
     highlighter_ink: HighlighterInk,
     custom_ink: Option<HexColour>,
+    /// The custom ink's popup while open, and whether it offers Pick from
+    /// screen.
+    ink_popup: Option<InkPopup>,
+    offers_pick: bool,
     thickness: FamilyThickness,
     done: EditorDone,
     /// Whether the capture went to a file: Done then has its two choices,
@@ -172,6 +186,8 @@ impl EditorView {
             ink: state.ink,
             highlighter_ink: state.ink_highlighter,
             custom_ink: state.custom_ink,
+            ink_popup: None,
+            offers_pick: false,
             thickness: state.thickness,
             done: state.done,
             saving,

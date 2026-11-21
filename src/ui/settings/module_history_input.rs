@@ -120,6 +120,7 @@ impl SettingsView {
             StartKey::Tab => return self.modules_move_focus(!modifiers.shift),
             StartKey::SelectAll if self.modules_focus() != Some(WindowTarget::Search) => return self.modules_select_all(),
             StartKey::ContextMenu => return self.modules_menu_by_key(),
+            StartKey::Down if modifiers.alt && self.modules_focus() == Some(WindowTarget::List) => return self.modules_split_by_key(),
             // Pasting anywhere pastes into the search, as typing does.
             StartKey::Paste if self.modules_focus() != Some(WindowTarget::Search) => {
                 self.focus = Some(Target::ModulesHistory(WindowTarget::Search));

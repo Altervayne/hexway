@@ -147,6 +147,10 @@ impl SettingsView {
                     None => SettingsOutcome::unchanged(),
                 })
             }
+            WindowTarget::SheetMore => {
+                let frame = state.frame(self.size, TITLE_HEIGHT);
+                Some(SettingsOutcome::redraw(state.open_split_menu(&frame, false)))
+            }
             WindowTarget::MenuItem(index) => {
                 let chosen = state.menu_action(index);
                 state.close_menu();
@@ -200,6 +204,17 @@ impl SettingsView {
         state.reveal_cursor(viewport);
         let opened = state.menu_anchor(key, &frame).is_some_and(|at| state.open_menu(key, at, true));
         SettingsOutcome::redraw(opened)
+    }
+
+    /// Alt+Down on the list: the menu of the sheet's split Edit button opens,
+    /// its key on Open.
+    pub(super) fn modules_split_by_key(&mut self) -> SettingsOutcome {
+        let size = self.size;
+        let Some(state) = self.modules.as_mut() else {
+            return SettingsOutcome::unchanged();
+        };
+        let frame = state.frame(size, TITLE_HEIGHT);
+        SettingsOutcome::redraw(state.open_split_menu(&frame, true))
     }
 
     /// A key while the menu is open: it takes them all.

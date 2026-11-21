@@ -70,9 +70,9 @@ fn typing(event: &KeyEvent) -> Option<Typing> {
 /// What a clipboard key asked of the clipboard, done once the editor is let
 /// go: the text to put on it, and whether a paste wants its text.
 #[derive(Default)]
-struct ClipboardAsks {
-    put: Option<String>,
-    paste: bool,
+pub(in crate::app::state::snap_editor) struct ClipboardAsks {
+    pub(in crate::app::state::snap_editor) put: Option<String>,
+    pub(in crate::app::state::snap_editor) paste: bool,
 }
 
 impl TextClipboard for ClipboardAsks {
@@ -124,7 +124,15 @@ impl AppState {
             return;
         };
         let measure = self.render_device.text_core().measure_context();
-        if editor.view.paste_text(&measure, text) {
+        // The custom ink's HEX field, when it has the ring, takes it first.
+        let pasted = match editor.view.paste_in_ink_popup(text) {
+            Some(outcome) => {
+                editor.view.act(&mut editor.document, &measure, outcome);
+                true
+            }
+            None => editor.view.paste_text(&measure, text),
+        };
+        if pasted {
             window.invalidate_all();
         }
         self.follow_text_caret(window, false);

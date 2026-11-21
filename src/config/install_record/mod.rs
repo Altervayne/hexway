@@ -24,9 +24,9 @@ pub use apps_entry_values::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, QUIET_ARGUMENT, UNINSTALL_ARGUMENT, apps_entry_values,
 };
 pub use bare_name::{is_bare_file_name, is_bare_shortcut_name};
-pub use module_programs::{MODULE_PROGRAMS, ModuleEntry, ModuleProgram};
+pub use module_programs::{HEXPICK_PROGRAM, MODULE_PROGRAMS, ModuleEntry, ModuleProgram};
 #[cfg(test)]
-pub use module_programs::{HEXPICK_PROGRAM, HEXSPAN_PROGRAM};
+pub use module_programs::HEXSPAN_PROGRAM;
 pub use record_write::save_install_record;
 
 // -- Std Imports --

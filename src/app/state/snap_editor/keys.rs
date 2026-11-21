@@ -9,6 +9,8 @@
 // Submodules.
 mod typing;
 
+pub(super) use typing::ClipboardAsks;
+
 // -- Crate Imports --
 use crate::platform::{Key, KeyEvent, KeyModifiers};
 use crate::ui::EditorKey;

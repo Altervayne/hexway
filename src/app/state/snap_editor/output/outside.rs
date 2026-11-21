@@ -11,10 +11,14 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::super::super::AppState;
 use super::super::edit_worker::Mismatch;
+use super::follow_state::{FollowCopy, Shown};
 use super::line::Why;
+use super::noting::Kept;
 use super::plan::EditorOutput;
 use crate::locale::TextKey;
-use crate::platform::{CopyFailure, ImagePixels, SaveKind, SaveWords, SystemEvent, copy_image, pick_save_path};
+use crate::platform::{
+    CopyFailure, ImagePixels, SaveKind, SaveWords, SystemEvent, clipboard_sequence, copy_image, pick_save_path,
+};
 
 const SAVE_AS: TextKey = TextKey::new("hexsnap.editor_output_save_as");
 const CHANGED: TextKey = TextKey::new("hexsnap.editor_output_changed");
@@ -29,6 +33,13 @@ const PNG_TYPE: TextKey = TextKey::new("hexsnap.editor_output_type");
 pub(super) enum Outside {
     Picked(Result<Option<PathBuf>, String>),
     Copied(Result<(), CopyFailure>),
+    /// The clipboard took the editor's image, showing the document as
+    /// given, or the capture's; or it was not taken.
+    Followed(FollowCopy, Option<Shown>),
+    /// A follow of the document as given landed.
+    Landed(FollowCopy, Shown),
+    /// The clipboard took an image its clipboard-only entry keeps.
+    Kept(Kept),
 }
 
 /// The Save dialog's title for `reason`.
@@ -84,14 +95,22 @@ impl AppState {
     }
 
     /// Put editor `editor`'s flattened `image` and its `png` on the
-    /// clipboard, outside the handler.
-    pub(super) fn copy_edited(&mut self, editor: u32, image: ImagePixels, png: Arc<[u8]>) {
-        let Some(owner) = self.snap_editors.handle_of(editor) else {
+    /// clipboard, outside the handler; the clipboard then holds what the
+    /// document shows, for it to follow, and the clipboard-only entry keeps
+    /// `kept` once it does.
+    pub(super) fn copy_edited(&mut self, editor: u32, image: ImagePixels, png: Arc<[u8]>, kept: Option<Kept>) {
+        let Some(instance) = self.snap_editors.open.iter().find(|instance| instance.serial == editor) else {
             return;
         };
+        let (owner, shown) = (instance.handle, Shown::of(&instance.document));
         let (slot, poster) = (Rc::clone(&self.snap_editors.outputs.outside), self.host.handle().worker_poster());
         let scheduled = self.host.handle().run_outside_handler(move || {
             let copied = copy_image(owner, &image, &png);
+            if copied.is_ok() {
+                let mut slot = slot.borrow_mut();
+                slot.push((editor, Outside::Followed(FollowCopy::Copied(clipboard_sequence()), Some(shown))));
+                slot.extend(kept.map(|kept| (editor, Outside::Kept(kept))));
+            }
             slot.borrow_mut().push((editor, Outside::Copied(copied)));
             let _ = poster.post_signal(SystemEvent::WorkResultsReady);
         });

@@ -32,7 +32,7 @@ fn a_second_click_that_lands_on_the_sheet_its_first_click_opened_still_opens_the
     // The second press opens the entry at once: it is not hit-tested in the new layout.
     let press = StartPointerEvent::Pressed { position: third_column, button: StartButton::Primary, modifiers: PLAIN, touch: false };
     let second = view.on_pointer(press, now + Duration::from_millis(100)).action;
-    assert_eq!(second, SettingsAction::ModulesHistory(HistoryAction::Open(5)));
+    assert_eq!(second, SettingsAction::ModulesHistory(HistoryAction::Edit(5)));
     let slow = super::module_history_pick_tests::click_with(&mut view, third_column, PLAIN, now + Duration::from_millis(900));
     assert_eq!(slow, SettingsAction::None, "the double is used up, and a later click on the plate does nothing");
 }
@@ -46,7 +46,7 @@ fn the_double_click_time_is_the_systems() {
     click_on(&mut view, 7, PLAIN, now);
     assert_eq!(click_on(&mut view, 7, PLAIN, now + Duration::from_millis(200)), SettingsAction::None, "past 100 ms");
     state_mut(&mut view).set_double_click(Duration::from_millis(900));
-    assert_eq!(click_on(&mut view, 7, PLAIN, now + Duration::from_millis(400)), SettingsAction::ModulesHistory(HistoryAction::Open(7)), "within 900 ms");
+    assert_eq!(click_on(&mut view, 7, PLAIN, now + Duration::from_millis(400)), SettingsAction::ModulesHistory(HistoryAction::Edit(7)), "within 900 ms");
 }
 
 #[test]
@@ -144,11 +144,11 @@ fn enter_and_ctrl_c_over_a_selection_act_on_the_cursor_only_when_it_is_selected(
     assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::None, "the cursor is on an entry that is not selected");
     assert_eq!(press(&mut view, StartKey::Copy, CONTROL), SettingsAction::None);
     state_mut(&mut view).set_cursor(Some(6));
-    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::Open(6)));
+    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::Edit(6)), "Enter edits a screenshot");
     assert_eq!(press(&mut view, StartKey::Copy, CONTROL), SettingsAction::ModulesHistory(HistoryAction::Copy(6)));
     state_mut(&mut view).select_none();
     state_mut(&mut view).set_cursor(Some(3));
-    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::Open(3)), "with none selected, as before");
+    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::Edit(3)), "with none selected, as before");
 }
 
 #[test]

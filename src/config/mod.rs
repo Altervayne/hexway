@@ -100,8 +100,9 @@ pub use install_record::{
     InstallRecordRead, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, ProgramRecord, QUIET_ARGUMENT,
     SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record, save_install_record,
 };
+pub use install_record::HEXPICK_PROGRAM;
 #[cfg(test)]
-pub use install_record::{HEXPICK_PROGRAM, HEXSPAN_PROGRAM};
+pub use install_record::HEXSPAN_PROGRAM;
 pub use keys::parse_leave_win_key_to;
 pub use images::{
     default_images_folder, image_file, image_names_in, image_reference, image_reference_text,

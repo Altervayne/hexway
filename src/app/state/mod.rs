@@ -35,6 +35,8 @@ mod flyout_choices;
 mod flyout_input;
 mod held_ids;
 mod hexpick_files;
+mod history_edit;
+mod history_edit_run;
 mod hive_capture;
 mod hive_capture_panel;
 mod hive_extras;

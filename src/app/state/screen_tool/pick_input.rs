@@ -3,7 +3,8 @@
 //! format, unless the setting keeps it off, handed to the history writer, and
 //! kept to be said on the run chip with its swatch (and the HDR line on an
 //! HDR screen) once the session ends. Shift+click picks and stays. R, or the
-//! bar's Refresh, freezes the screens again.
+//! bar's Refresh, freezes the screens again. A pick a Hexsnap editor asked
+//! for goes to its custom ink only, and ends the session.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -77,8 +78,12 @@ impl AppState {
     }
 
     /// A colour was picked at `at`: copy it, add it to the history, keep what
-    /// the chip will say, and end the session when `close`.
+    /// the chip will say, and end the session when `close`. A pick an editor
+    /// asked for is its custom ink alone, and ends the session.
     pub(super) fn commit_pick(&mut self, colour: Pixel, at: VirtualPoint, close: bool) {
+        if self.give_pick_to_editor(colour) {
+            return self.feed_session(SessionInput::Finished);
+        }
         let start = self.screen_tool.picker;
         let text = colour_text(start.format, colour);
         if start.copy_on_pick {

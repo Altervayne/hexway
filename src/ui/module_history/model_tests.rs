@@ -3,7 +3,7 @@
 //! including a list seen after midnight.
 
 // -- Crate Imports --
-use super::model::{DayGroup, HistoryFilter, HistoryKind, HistoryModel, HistorySort, day_group};
+use super::model::{DayGroup, Fact, HistoryFilter, HistoryKind, HistoryModel, HistorySort, day_group};
 use super::sample_tests::{TODAY, colour, days_ago, sample, shot};
 
 fn keys(model: &HistoryModel, shown: &[usize]) -> Vec<u64> {
@@ -143,6 +143,14 @@ fn a_list_by_time_has_a_section_per_group_with_the_dates_of_today_and_yesterday(
     let flat = model.sections(&by_name, HistorySort::Name);
     assert_eq!((flat.len(), flat[0].group, flat[0].items.len()), (1, None, 19), "a sort by name has no day groups");
     assert!(model.sections(&[], HistorySort::Newest).is_empty());
+}
+
+#[test]
+fn a_still_is_edited_only_once_its_sheet_says_when() {
+    let mut edited = shot(1, r"C:\a.png", TODAY, 1);
+    assert!(!edited.edited(), "an untouched capture has no pen mark");
+    edited.facts.push(Fact::Edited { day: Some(TODAY), at: Some((10, 44)) });
+    assert!(edited.edited());
 }
 
 #[test]

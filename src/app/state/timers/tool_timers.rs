@@ -23,6 +23,9 @@ pub(in crate::app::state) const RECORDING_TIMER: TimerId = TimerId(58);
 /// The repeating step of the history window's foot and confirms: a removal's
 /// Undo counting down, a notice ending, an inline confirm arming.
 pub(in crate::app::state) const HISTORY_UNDO_TIMER: TimerId = TimerId(60);
+/// The repeating look, on a Hexsnap editor's own window, at whether an edit
+/// has rested long enough for the clipboard to take it; the editor routes it.
+pub(in crate::app::state) const EDITOR_FOLLOW_TIMER: TimerId = TimerId(64);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

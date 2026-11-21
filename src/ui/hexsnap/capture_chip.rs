@@ -1,5 +1,5 @@
 //! Hexsnap's chip, in the run chip's family: a card for a capture, with its
-//! thumbnail, what became of it, a second line and its actions (Open and
+//! thumbnail, what became of it, a second line and its actions (Edit, Open and
 //! Show in folder, Choose a folder... when it was not saved, Copy text for
 //! text not copied), or a line for a note (a delay counting down, a
 //! fullscreen app, screens that changed, text copied or none found, no
@@ -39,6 +39,8 @@ const NOTE_GLYPH: f32 = 14.0;
 /// What a click on the chip asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChipAction {
+    /// Open the capture in the Hexsnap editor, first on a saved capture.
+    Edit,
     Open,
     ShowInFolder,
     ChooseFolder,

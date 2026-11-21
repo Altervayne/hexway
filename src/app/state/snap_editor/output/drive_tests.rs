@@ -96,6 +96,21 @@ fn with_saving_off_done_keeps_the_edit_in_the_history_first_then_copies_then_clo
 }
 
 #[test]
+fn copy_with_saving_off_has_the_entry_follow_as_done_does_and_done_keeps_its_flatten_for_the_close() {
+    let mut output = output(false);
+    assert!(matches!(job_of(&mut output, Ask::Copy), EditJob::Encode(_)));
+    let png: Arc<[u8]> = Arc::from(&b"png"[..]);
+    let effect = output.answer(EditAnswer::Encoded(Ok(Arc::clone(&png))));
+    assert_eq!(effect, Effect::Copy { image: image(), png, keep: history() }, "the clipboard-only image follows the copy");
+    assert_eq!(output.copied(Ok(())), Effect::Say(Line::Copied));
+    assert_eq!(output.done, None, "a copy is no Done");
+    let mut saved = saved(known(5));
+    assert!(matches!(job_of(&mut saved, REPLACE), EditJob::Write { .. }));
+    assert_eq!(saved.answer(EditAnswer::Written(Ok(Written { path: path(), identity: known(6) }))), Effect::Close);
+    assert_eq!(saved.done, Some(image()), "the clipboard follows the close with Done's own flatten");
+}
+
+#[test]
 fn done_with_nothing_changed_closes_and_with_no_file_asks_where() {
     let mut output = output(true);
     output.reach(CAPTURE, None);

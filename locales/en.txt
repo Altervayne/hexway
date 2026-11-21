@@ -5718,9 +5718,16 @@ screens_changed = The screens changed, so the capture was cancelled.
 # The chip while a delay counts down. {seconds}: the whole seconds left.
 capturing_in = Capturing in {seconds} s
 # The chip's actions.
+edit = Edit
 open = Open
 show_in_folder = Show in folder
 choose_folder = Choose a folder...
+# Lead the chip's first line when the capture cannot be edited: past 64 megapixels, or
+# the open editors already hold the most pixels they may.
+too_large = Too large to edit.
+too_many = Too many editors open.
+# The chip's line when a still could not be opened in the editor.
+not_edited = The still could not be opened in the editor.
 # Under "Not saved" when the folder chosen is one Hexway keeps its own files in.
 folder_refused = Captures are not saved in Hexway's own folders.
 # The chip when a capture could not be handed on at all.
@@ -5835,6 +5842,12 @@ editor_output_why_clipboard_busy = another program is using the clipboard
 editor_output_why_clipboard = the clipboard refused
 editor_output_why_dialog_open = another dialog is open
 editor_output_why_dialog = the Save dialog failed
+# The custom ink's popup: its button running Hexpick's pick, the line under a
+# HEX field that reads as no colour, and the status bar's line when the pick
+# cannot open (another screen tool shows, or one is open).
+editor_pick_from_screen = Pick from screen
+editor_hex_invalid = Use six hex digits, like #F28C28.
+editor_pick_refused = Pick from screen cannot open right now
 # The chip once Text mode copied what it read. {count}: how many lines.
 text_copied[one] = Copied {count} line of text
 text_copied[other] = Copied {count} lines of text
@@ -6431,12 +6444,16 @@ selected = {number} selected
 select_none = Select none
 # The act that opens an entry's file, in the detail sheet and the context menu.
 open = Open
+# The act that opens a still in the editor, which leads for a screenshot.
+edit = Edit
 # What kind of entry the detail sheet says it is.
 kind_screenshot = Screenshot
 kind_recording = Recording
 # The labels of the detail sheet's lines.
 fact_type = Type
 fact_date = Date
+# When the still was last edited, and the word that leads the row of an edited one.
+fact_edited = Edited
 fact_pixels = Pixels
 fact_length = Length
 fact_size = Size

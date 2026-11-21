@@ -15,7 +15,7 @@ use std::time::SystemTime;
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::status::StatusKind;
-use super::panel_rows::{RowFacts, history_row, picture_entry, row_thumb};
+use super::panel_rows::{RowFacts, history_row, panel_row, picture_entry, row_thumb};
 use crate::app::module_history::FeedItem;
 use crate::calendar::{WallTime, ZoneProvider, wall_of_instant};
 use crate::config::module_history::EntryId;
@@ -167,7 +167,7 @@ impl AppState {
             .map(|item| {
                 let entry = picture_entry(item);
                 let thumb = entry.map_or(RowThumb::None, |_| shown.next().map_or(RowThumb::Loading, row_thumb));
-                history_row(item, entry.and_then(|entry| known.state_of(&entry.id)), thumb, &facts)
+                panel_row(history_row(item, entry.and_then(|entry| known.state_of(&entry.id)), thumb, &facts))
             })
             .collect();
         HistoryFeed { rows, capture_key: self.capture_key_text() }

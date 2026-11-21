@@ -167,6 +167,19 @@ pub(super) fn keep_local() -> Result<(), Error> {
     put_bytes(format, &0u32.to_le_bytes())
 }
 
+/// On the open clipboard, ask Windows to keep the content out of the
+/// clipboard history (Win+V): the `CanIncludeInClipboardHistory` format, a
+/// DWORD of 0.
+pub(super) fn keep_out_of_history() -> Result<(), Error> {
+    // SAFETY: registers a format by a null-terminated name that outlives the
+    // call.
+    let format = unsafe { RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")) };
+    if format == 0 {
+        return Err(Error::ClipboardFailed(most_recent_error_code()));
+    }
+    put_bytes(format, &0u32.to_le_bytes())
+}
+
 /// The clipboard's text, or `None` when it holds none or only spaces. The
 /// field it lands in makes it one line.
 pub fn paste_text(owner: WindowHandle) -> Option<String> {

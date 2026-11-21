@@ -107,6 +107,8 @@ pub enum PanelAction {
     /// in its folder.
     OpenHistoryEntry(u64),
     ShowHistoryEntry(u64),
+    /// Close, and open the still of the entry in the editor.
+    EditHistoryEntry(u64),
     /// Copy the entry: its image, its colour or its measure, or the
     /// recording's file; the panel stays.
     CopyHistoryEntry(u64),

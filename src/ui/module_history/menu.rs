@@ -1,19 +1,21 @@
 //! The history window's context menu and the acts it shares with the detail
-//! sheet. A row offers Open, Show in folder and Copy (a recording's file, a
-//! still's image, a colour's code or a measure's text) when it has them: an
-//! entry with no file has no Open or Show in folder, and one whose file
-//! cannot be reached keeps them dimmed. Under a separator every entry offers
-//! Remove from history (a cross), and an entry whose file is there as it
-//! was captured offers Delete file (the bin), in the critical colour. A
-//! starred colour offers its copy alone.
-//! The menu is a plate inside the window, 232 wide, at the pointer or at the
-//! row the key opened it on, kept inside the window.
+//! sheet. A row offers Edit (a still), Open, Show in folder and Copy (a
+//! recording's file, a still's image, a colour's code or a measure's text)
+//! when it has them: an entry with no file has no Open or Show in folder,
+//! and one whose file cannot be reached keeps them dimmed. Under a separator
+//! every entry offers Remove from history (a cross), and an entry whose file
+//! is there as it was captured offers Delete file (the bin), in the critical
+//! colour. A starred colour offers its copy alone. The menu is a plate
+//! inside the window, 232 wide, at the pointer or at the row the key opened
+//! it on, kept inside the window. A still's split Edit button on the sheet
+//! opens a menu of Open alone.
 
 // -- Crate Imports --
 use super::model::{HistoryKind, WindowItem};
 use crate::locale::TextKey;
 use crate::render::{Glyph, LogicalPoint, LogicalRect, LogicalSize};
 use crate::ui::copy::HISTORY_OPEN;
+use crate::ui::glyphs::editor_glyphs::PEN;
 use crate::ui::glyphs::glyph_edit::{EXTERNAL, FOLDER};
 use crate::ui::glyphs::glyph_tools::DUPLICATE;
 use crate::ui::status::{HistoryRow, RowAct, RowAction};
@@ -66,37 +68,56 @@ pub(super) fn menu_entries(item: &WindowItem) -> (Vec<MenuEntry>, Option<usize>)
     (entries, separated)
 }
 
+/// The items of `menu` on `item`: the entry's own, or Open alone for the
+/// sheet's Edit button, and the place of the separator, when there is one.
+pub(super) fn entries_of(menu: &Menu, item: &WindowItem) -> (Vec<MenuEntry>, Option<usize>) {
+    match (menu.split, Acts::of(&item.row).split_open()) {
+        (true, Some(open)) => (vec![MenuEntry::Act(open)], None),
+        _ => menu_entries(item),
+    }
+}
+
 /// The acts a row offers beyond its own icons.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Acts {
+    pub(super) edit: Option<RowAction>,
     pub(super) open: Option<RowAction>,
     pub(super) show: Option<RowAction>,
     pub(super) copy: Option<RowAction>,
 }
 
 impl Acts {
-    /// What `row` offers: the Open it does on a click, its Show in folder,
-    /// and the first copy among its icons.
+    /// What `row` offers: the Edit a still leads with, the Open of its file
+    /// (the row's own act, or the one a still keeps for the menu), its Show
+    /// in folder, and the first copy among its icons.
     pub(super) fn of(row: &HistoryRow) -> Acts {
         let named = |act: RowAct| row.actions.iter().copied().find(|action| action.act == act);
+        let primary = |wanted: RowAct| row.primary.filter(|primary| primary.act == wanted);
         Acts {
-            open: row.primary.filter(|primary| primary.act == RowAct::Open),
+            edit: primary(RowAct::Edit),
+            open: row.open.or_else(|| primary(RowAct::Open)),
             show: named(RowAct::ShowInFolder),
             copy: row.actions.iter().copied().find(|action| action.act.copies()),
         }
     }
 
-    /// The menu's items, top to bottom.
-    pub(super) fn items(&self) -> Vec<RowAction> {
-        [self.open, self.show, self.copy].into_iter().flatten().collect()
+    /// The Open held in the menu of the sheet's split Edit button: only a
+    /// still that leads with Edit keeps one.
+    pub(super) fn split_open(&self) -> Option<RowAction> {
+        self.edit.and(self.open)
     }
 
-    /// The detail sheet's lead button and the pair under it: Open leads with
-    /// Copy and Show in folder under it; an entry with no file leads with
-    /// its Copy.
+    /// The menu's items, top to bottom.
+    pub(super) fn items(&self) -> Vec<RowAction> {
+        [self.edit, self.open, self.show, self.copy].into_iter().flatten().collect()
+    }
+
+    /// The detail sheet's lead button and the pair under it: Edit leads a
+    /// still, Open a recording, with Copy and Show in folder under it; an
+    /// entry with no file leads with its Copy.
     pub(super) fn lead_and_pair(&self) -> (Option<RowAction>, Vec<RowAction>) {
-        match self.open {
-            Some(open) => (Some(open), [self.copy, self.show].into_iter().flatten().collect()),
+        match self.edit.or(self.open) {
+            Some(lead) => (Some(lead), [self.copy, self.show].into_iter().flatten().collect()),
             None => (self.copy, self.show.into_iter().collect()),
         }
     }
@@ -113,6 +134,7 @@ pub(super) fn act_label(act: RowAct) -> TextKey {
 /// The glyph of an act, `None` for one the menu never offers.
 pub(super) fn act_glyph(act: RowAct) -> Option<&'static Glyph> {
     match act {
+        RowAct::Edit => Some(&PEN),
         RowAct::Open => Some(&EXTERNAL),
         RowAct::ShowInFolder => Some(&FOLDER),
         RowAct::Copy | RowAct::CopyImage | RowAct::CopyFile => Some(&DUPLICATE),
@@ -127,6 +149,9 @@ pub(in crate::ui) struct Menu {
     pub(in crate::ui) key: u64,
     pub(super) at: LogicalPoint,
     pub(super) selected: Option<usize>,
+    /// The one-item menu of the sheet's Edit button, holding Open, in place
+    /// of the entry's whole menu.
+    pub(super) split: bool,
 }
 
 impl Menu {
@@ -183,8 +208,8 @@ mod tests {
     }
 
     #[test]
-    fn a_screenshot_offers_open_show_in_folder_and_copy_a_recording_copies_its_file() {
-        assert_eq!(acts(&shot(1, r"C:\a.png", TODAY, 1)), [RowAct::Open, RowAct::ShowInFolder, RowAct::CopyImage]);
+    fn a_screenshot_offers_edit_open_show_in_folder_and_copy_a_recording_copies_its_file() {
+        assert_eq!(acts(&shot(1, r"C:\a.png", TODAY, 1)), [RowAct::Edit, RowAct::Open, RowAct::ShowInFolder, RowAct::CopyImage]);
         assert_eq!(acts(&recording(2, r"C:\a.mp4", TODAY, 1)), [RowAct::Open, RowAct::ShowInFolder, RowAct::CopyFile]);
     }
 
@@ -193,6 +218,7 @@ mod tests {
         let mut clipboard = shot(1, r"C:\a.png", TODAY, 1);
         clipboard.row.actions = vec![RowAction { act: RowAct::CopyImage, enabled: true }];
         clipboard.row.primary = clipboard.row.actions.first().copied();
+        clipboard.row.open = None;
         assert_eq!(acts(&clipboard), [RowAct::CopyImage]);
         assert!(acts(&text(3, TODAY)).is_empty());
         assert_eq!(acts(&measure(4, "142 x 68", TODAY)), [RowAct::Copy]);
@@ -214,11 +240,14 @@ mod tests {
     }
 
     #[test]
-    fn the_sheet_leads_with_open_and_pairs_copy_with_show_in_folder_or_leads_with_copy_without_a_file() {
+    fn the_sheet_leads_a_still_with_edit_a_recording_with_open_and_without_a_file_with_copy() {
         let acts_of = |item: &crate::ui::WindowItem| Acts::of(&item.row).lead_and_pair();
         let (lead, pair) = acts_of(&shot(1, r"C:\a.png", TODAY, 1));
-        assert_eq!(lead.map(|action| action.act), Some(RowAct::Open));
+        assert_eq!(lead.map(|action| action.act), Some(RowAct::Edit), "Open moved to the menu");
         assert_eq!(pair.iter().map(|action| action.act).collect::<Vec<_>>(), [RowAct::CopyImage, RowAct::ShowInFolder]);
+        let (lead, pair) = acts_of(&recording(2, r"C:\a.mp4", TODAY, 1));
+        assert_eq!(lead.map(|action| action.act), Some(RowAct::Open), "recordings keep Open");
+        assert_eq!(pair.iter().map(|action| action.act).collect::<Vec<_>>(), [RowAct::CopyFile, RowAct::ShowInFolder]);
         let (lead, pair) = acts_of(&measure(4, "142 x 68", TODAY));
         assert_eq!((lead.map(|action| action.act), pair.len()), (Some(RowAct::Copy), 0));
         let (lead, pair) = acts_of(&text(3, TODAY));
@@ -230,14 +259,15 @@ mod tests {
         let mut gone = shot(1, r"C:\a.png", TODAY, 1);
         gone.row.actions.iter_mut().for_each(|action| action.enabled = false);
         gone.row.primary = gone.row.primary.map(|primary| RowAction { enabled: false, ..primary });
+        gone.row.open = gone.row.open.map(|open| RowAction { enabled: false, ..open });
         let items = Acts::of(&gone.row).items();
-        assert_eq!(items.len(), 3);
+        assert_eq!(items.len(), 4);
         assert!(items.iter().all(|action| !action.enabled));
     }
 
     #[test]
     fn the_keys_step_over_dimmed_items_round_the_ends_and_a_step_going_nowhere_says_so() {
-        let mut menu = Menu { key: 1, at: LogicalPoint { x: 0.0, y: 0.0 }, selected: None };
+        let mut menu = Menu { key: 1, at: LogicalPoint { x: 0.0, y: 0.0 }, selected: None, split: false };
         assert!(menu.step(true, &[false, true, true]));
         assert_eq!(menu.selected, Some(1));
         assert!(menu.step(true, &[false, true, true]));
@@ -270,10 +300,10 @@ mod tests {
     fn remove_follows_a_separator_and_delete_file_comes_only_for_a_file_that_may_go() {
         let mut saved = shot(1, r"C:\a.png", TODAY, 1);
         let (entries, separated) = menu_entries(&saved);
-        assert_eq!(entries[3..], [MenuEntry::Remove]);
-        assert_eq!(separated, Some(3), "under Open, Show in folder and Copy");
+        assert_eq!(entries[4..], [MenuEntry::Remove]);
+        assert_eq!(separated, Some(4), "under Edit, Open, Show in folder and Copy");
         saved.deletable = true;
-        assert_eq!(menu_entries(&saved).0[3..], [MenuEntry::Remove, MenuEntry::Delete]);
+        assert_eq!(menu_entries(&saved).0[4..], [MenuEntry::Remove, MenuEntry::Delete]);
         assert_eq!(menu_entries(&text(3, TODAY)), (vec![MenuEntry::Remove], None), "text: Remove alone, no separator");
         let (plate, boxes) = menu_layout(LogicalPoint { x: 100.0, y: 100.0 }, 5, Some(3), LogicalSize { width: 880.0, height: 600.0 });
         assert_eq!(boxes[3].top - boxes[2].bottom, 9.0, "the separator's room");

@@ -29,10 +29,10 @@ pub enum ZoomKey {
 }
 
 impl EditorView {
-    /// Whether `at` is over the canvas itself: inside it, and under no menu
-    /// drawn over it.
+    /// Whether `at` is over the canvas itself: inside it, under no menu drawn
+    /// over it, and with no custom ink's popup open, which a press closes.
     pub fn over_canvas(&self, at: LogicalPoint) -> bool {
-        self.zoom.canvas().contains(at) && self.target_at(at).is_none()
+        self.zoom.canvas().contains(at) && self.target_at(at).is_none() && self.ink_popup.is_none()
     }
 
     /// The wheel turned `notches` (up is positive) with the pointer at `at`:

@@ -9,7 +9,7 @@
 // -- Crate Imports --
 use super::WindowTarget;
 use super::draw::{Drawn, Scene};
-use super::menu::{MenuEntry, act_glyph, act_label, menu_entries, menu_layout, separator_line};
+use super::menu::{MenuEntry, act_glyph, act_label, entries_of, menu_layout, separator_line};
 use crate::config::BarStyle;
 use crate::locale::TextKey;
 use crate::render::{Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
@@ -45,7 +45,7 @@ pub(super) fn draw_menu(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
         return Ok(());
     };
     let palette = scene.palette;
-    let (entries, separated) = menu_entries(item);
+    let (entries, separated) = entries_of(menu, item);
     let (plate, boxes) = menu_layout(menu.at, entries.len(), separated, scene.size);
     let shape = match scene.style {
         BarStyle::Premium => Shape::RoundedRect { bounds: plate, radius: 8.0 },

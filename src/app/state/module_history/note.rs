@@ -16,8 +16,8 @@ use crate::app::module_history::{
     CaptureNote, CaptureWrite, LateAnswer, NotePayload, WriterCommand, entry_of_measure, entry_of_recording,
     entry_of_recovered, text_note,
 };
-use crate::config::RulerMode;
-use crate::config::module_history::{EntryId, HistoryEntry, HistoryModule};
+use crate::config::module_history::{EditedFacts, EntryBody, EntryId, EntryUpdate, HistoryEntry, HistoryModule};
+use crate::config::{CaptureMode, RulerMode};
 use crate::platform::ImagePixels;
 use crate::ui::RecordEnd;
 
@@ -30,9 +30,25 @@ impl AppState {
     }
 
     /// Keep `png`, an edit of still entry `id`'s image, as the image the
-    /// entry keeps, through the writer's queue behind the entry's own add.
+    /// entry keeps, through the writer's queue behind the entry's own add;
+    /// its size follows in a record of its own, which applies only while
+    /// the entry keeps an image.
     pub(in crate::app::state) fn keep_edited_image(&mut self, id: EntryId, png: Arc<[u8]>) {
-        self.module_history.send(WriterCommand::Image(id, png));
+        let bytes = png.len() as u64;
+        self.module_history.send(WriterCommand::Image(id.clone(), png));
+        self.module_history.send(WriterCommand::Facts(EntryUpdate::payload_kept(&id, bytes)));
+    }
+
+    /// What still entry `id` had that an edit changes, and its mode, as the
+    /// history was last read; `None` when it was not read yet.
+    pub(in crate::app::state) fn edited_was(&self, id: &EntryId) -> Option<(EditedFacts, CaptureMode)> {
+        match &self.module_history.known.entry(id)?.body {
+            EntryBody::Screenshot(shot) => {
+                let was = EditedFacts { file: None, size: (shot.width, shot.height), rev: shot.thumb_rev, at: shot.edited };
+                Some((was, shot.mode))
+            }
+            EntryBody::Recording(_) | EntryBody::Text(_) | EntryBody::Measure(_) => None,
+        }
     }
 
     /// The folder of `module`'s store; `None` when `%LOCALAPPDATA%` is unset.

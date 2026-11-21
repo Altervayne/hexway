@@ -17,6 +17,7 @@ mod adoption;
 mod apply;
 mod caps;
 mod entry;
+mod entry_edits;
 mod entry_fields;
 mod entry_id;
 mod file_state;
@@ -50,6 +51,7 @@ pub use caps::{PAYLOAD_BYTES_CAP, PAYLOAD_COUNT_CAP};
 pub use entry::{
     EntryBody, FileId, FileReference, HistoryEntry, Measure, Payload, Recording, Screenshot, Sound, TEXT_KEPT_MOST_BYTES, TextRead,
 };
+pub use entry_edits::EditedFacts;
 pub use entry_fields::EntryUpdate;
 pub(in crate::config) use entry_fields::writable_instant;
 pub use entry_id::EntryId;

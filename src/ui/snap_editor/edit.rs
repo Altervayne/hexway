@@ -127,7 +127,10 @@ impl EditorView {
                 self.leave_crop();
                 return false;
             }
-            EditorOutcome::Ink(ink) => self.restyle(document, (Some(ink), None), measure),
+            EditorOutcome::Ink(ink) => {
+                self.fold_popup_restyle(document);
+                self.restyle(document, (Some(ink), None), measure)
+            }
             EditorOutcome::Thickness(place) => self.restyle(document, (None, Some(place)), measure),
             _ => None,
         };

@@ -269,6 +269,7 @@ impl SettingsView {
     /// "Copied" only once the application tells it went through.
     pub(super) fn modules_do(&mut self, key: u64, act: RowAct) -> SettingsOutcome {
         let action = match act {
+            RowAct::Edit => HistoryAction::Edit(key),
             RowAct::Open => HistoryAction::Open(key),
             RowAct::ShowInFolder => HistoryAction::ShowInFolder(key),
             RowAct::Copy | RowAct::CopyImage => HistoryAction::Copy(key),

@@ -22,6 +22,7 @@ mod installer_window;
 mod launch_mode;
 mod loop_worker;
 mod module_history;
+mod module_presence;
 mod own_window_icon;
 mod power_command;
 mod quiet;

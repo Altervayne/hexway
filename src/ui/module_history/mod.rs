@@ -84,6 +84,8 @@ pub(in crate::ui) use state::{Empty, HistoryWindowState};
 /// What the history window asks of the application, by the rows' keys.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HistoryAction {
+    /// Open a still in the Hexsnap editor.
+    Edit(u64),
     Open(u64),
     ShowInFolder(u64),
     /// Copy a colour's code, a measure's text, or a still as an image.
@@ -142,6 +144,9 @@ pub(in crate::ui) enum WindowTarget {
     /// entry the sheet is on.
     Sheet,
     SheetAct(RowAct),
+    /// The chevron half of a still's split Edit button, which opens the
+    /// menu holding Open.
+    SheetMore,
     /// What a narrow window dims under the sheet: a click puts it away.
     Scrim,
     /// The sheet's Close cell.

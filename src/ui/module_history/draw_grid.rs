@@ -1,11 +1,11 @@
 //! Drawing a line of the grid: each cell's plate (a wash while hovered,
 //! pressed or selected), its well with the picture or the kind's glyph, a
-//! recording's play badge and length, the strip over the bottom of the well
-//! that says what is amiss with the file, a check badge and a 2 DIP accent
-//! outline while selected, the focus ring a key leaves, and the caption: the
-//! time (with the date past yesterday) and the pixels or the length. A
-//! picture is drawn one pixel to one pixel, as the row's is. The well is
-//! shared with the detail sheet's preview.
+//! recording's play badge and length, an edited still's pen mark, the strip
+//! over the bottom of the well that says what is amiss with the file, a check
+//! badge and a 2 DIP accent outline while selected, the focus ring a key
+//! leaves, and the caption: the time (with the date past yesterday) and the
+//! pixels or the length. A picture is drawn one pixel to one pixel, as the
+//! row's is. The well is shared with the detail sheet's preview.
 
 // -- Crate Imports --
 use super::WindowTarget;
@@ -19,6 +19,7 @@ use crate::ui::controls::{centred_box, control_plate, draw_focus_ring};
 use crate::ui::copy::{
     HISTORY_CHANGED, HISTORY_DRIVE_ABSENT, HISTORY_MISSING, HISTORY_NETWORK, HISTORY_NOT_KEPT, clock_time,
 };
+use crate::ui::glyphs::editor_glyphs::PEN;
 use crate::ui::glyphs::glyph_edit::CHECK;
 use crate::ui::glyphs::glyph_instruments::VIDEO;
 use crate::ui::glyphs::glyph_tools::CLIPBOARD;
@@ -42,6 +43,10 @@ const CAPTION_HEIGHT: f32 = 16.0;
 const CHECK_WIDTH: f32 = 18.0;
 const CHECK_HEIGHT: f32 = 16.0;
 const CHECK_INSET: f32 = 3.0;
+/// The pen mark of an edited still: its size and its inset from the well's top right.
+const EDITED_WIDTH: f32 = 20.0;
+const EDITED_HEIGHT: f32 = 18.0;
+const EDITED_INSET: f32 = 4.0;
 
 /// The cells of the line at `top` holding `count` entries of section
 /// `section` from `first`, slid `pan` left, hit where `list` shows them.
@@ -99,6 +104,9 @@ fn draw_cell(
     }
     let well = LogicalRect { bottom: cell.top + CELL_WELL, ..cell };
     draw_picture_well(context, scene, well, (item, state.thumb_of(key, item.row.thumb)), WELL_GLYPH)?;
+    if item.edited() {
+        draw_edited_mark(context, scene, well)?;
+    }
     if selected {
         let inset = LogicalRect { left: well.left + 1.0, top: well.top + 1.0, right: well.right - 1.0, bottom: well.bottom - 1.0 };
         context.stroke_shape(&control_plate(scene.style, inset, 3.0), 2.0, palette.accent)?;
@@ -210,6 +218,16 @@ fn draw_state_strip(context: &mut RenderContext<'_>, scene: &Scene<'_>, inner: L
         }
         context.draw_text(scene.catalog.text(key), TextStyle::Caption, words, ink, TextAlignment::Leading)
     })
+}
+
+/// The pen mark of an edited still: a hexagon on the well's top right, over
+/// whatever the thumbnail shows, with the accent pen in it.
+fn draw_edited_mark(context: &mut RenderContext<'_>, scene: &Scene<'_>, well: LogicalRect) -> Result<(), RenderError> {
+    let (left, top) = (well.right - EDITED_INSET - EDITED_WIDTH, well.top + EDITED_INSET);
+    let badge = rect(left, top, left + EDITED_WIDTH, top + EDITED_HEIGHT);
+    let shape = Shape::Hexagon { bounds: badge, point_depth: 5.0, axis: ShapeAxis::Horizontal };
+    context.fill_shape(&shape, Fill::Solid(scene.palette.surface_base.with_alpha(STRIP_ALPHA)))?;
+    context.stroke_glyph(&PEN, centred_box(badge, MARK), scene.palette.accent, scene.finish())
 }
 
 /// The check badge, a hexagon of the accent with a tick, its corner at `from`.

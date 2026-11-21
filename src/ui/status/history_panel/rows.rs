@@ -7,7 +7,7 @@
 // -- Crate Imports --
 use crate::locale::TextKey;
 use crate::ui::copy::{
-    HISTORY_TIP_COPY, HISTORY_TIP_COPY_FILE, HISTORY_TIP_SHOW_FOLDER, HISTORY_TIP_STAR, HISTORY_TIP_STARRED,
+    HISTORY_EDIT, HISTORY_OPEN, HISTORY_TIP_COPY, HISTORY_TIP_COPY_FILE, HISTORY_TIP_SHOW_FOLDER, HISTORY_TIP_STAR, HISTORY_TIP_STARRED,
 };
 
 /// What a row's well shows when it has no picture to show.
@@ -70,6 +70,8 @@ impl RowDetail {
 /// What a row can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowAct {
+    /// Open a still in the Hexsnap editor, which it leads with.
+    Edit,
     Open,
     ShowInFolder,
     /// Copy a colour's code or a measure's text.
@@ -89,7 +91,9 @@ impl RowAct {
         match self {
             RowAct::Copy | RowAct::CopyImage => HISTORY_TIP_COPY,
             RowAct::CopyFile => HISTORY_TIP_COPY_FILE,
-            RowAct::Open | RowAct::ShowInFolder => HISTORY_TIP_SHOW_FOLDER,
+            RowAct::Edit => HISTORY_EDIT,
+            RowAct::Open => HISTORY_OPEN,
+            RowAct::ShowInFolder => HISTORY_TIP_SHOW_FOLDER,
             RowAct::Star { on: false } => HISTORY_TIP_STAR,
             RowAct::Star { on: true } => HISTORY_TIP_STARRED,
         }
@@ -97,7 +101,7 @@ impl RowAct {
 
     /// Whether doing it leaves the panel: it opens something else.
     pub(super) fn leaves(self) -> bool {
-        matches!(self, RowAct::Open | RowAct::ShowInFolder)
+        matches!(self, RowAct::Edit | RowAct::Open | RowAct::ShowInFolder)
     }
 
     /// Whether it is a copy, which Ctrl+C does.
@@ -130,6 +134,9 @@ pub struct HistoryRow {
     pub actions: Vec<RowAction>,
     /// What a click or Enter on the row does.
     pub primary: Option<RowAction>,
+    /// Open with the program Windows keeps for the file, when the row's
+    /// primary act is another one (a still's Edit): the menu offers it.
+    pub open: Option<RowAction>,
 }
 
 /// What the panel lists, newest first, and the capture key the empty panel

@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::SettingsView;
 use super::module_history_pick_tests::{CONTROL, PLAIN, cell, click_on, grid_window, has, right_click, state_mut};
-use super::module_history_window_tests::{SMALLEST, centre, click, draw, hit_of, own, plain, state, type_text, window, window_hits, window_of};
+use super::module_history_window_tests::{SMALLEST, centre, click, draw, hit_of, own, plain, press, state, type_text, window, window_hits, window_of};
+use crate::ui::start::StartModifiers;
 use super::outcome::{CaptionCommand, SettingsAction};
 use super::target::Target;
 use crate::config::BarStyle;
@@ -34,7 +35,7 @@ fn a_sheet_lying_over_the_list_moves_no_cell_and_a_cell_it_covers_slides_clear_o
     click_on(&mut view, 7, PLAIN, Instant::now());
     draw(&device, &mut view);
     assert_eq!(state(&view).sheet_key(), Some(7));
-    assert!(has(&view, WindowTarget::SheetAct(RowAct::Open)));
+    assert!(has(&view, WindowTarget::SheetAct(RowAct::Edit)));
     for (key, rect) in &before {
         assert_eq!(cell(&view, *key), *rect, "cell {key} stayed where it was");
     }
@@ -101,9 +102,10 @@ fn the_menu_offers_what_each_entry_can_do_and_dims_what_its_file_cannot() {
     let gone = items.iter_mut().find(|item| item.row.key == 9).expect("a screenshot");
     gone.row.actions.iter_mut().for_each(|action| action.enabled = false);
     gone.row.primary = gone.row.primary.map(|primary| RowAction { enabled: false, ..primary });
+    gone.row.open = gone.row.open.map(|open| RowAction { enabled: false, ..open });
     let mut view = window_of("en", BarStyle::Premium, MODULES_HISTORY_SIZE, items);
     draw(&device, &mut view);
-    let count = |view: &SettingsView| (0..6).filter(|index| has(view, WindowTarget::MenuItem(*index))).count();
+    let count = |view: &SettingsView| (0..7).filter(|index| has(view, WindowTarget::MenuItem(*index))).count();
     let open_on = |view: &mut SettingsView, key: u64| {
         draw(&device, view);
         let at = centre(hit_of(view, WindowTarget::Row(key)));
@@ -111,8 +113,8 @@ fn the_menu_offers_what_each_entry_can_do_and_dims_what_its_file_cannot() {
         draw(&device, view);
     };
     open_on(&mut view, 1);
-    assert_eq!(count(&view), 4, "a screenshot: Open, Show in folder, Copy, then Remove from history");
-    let copy = hit_of(&view, WindowTarget::MenuItem(2));
+    assert_eq!(count(&view), 5, "a screenshot: Edit, Open, Show in folder, Copy, then Remove from history");
+    let copy = hit_of(&view, WindowTarget::MenuItem(3));
     assert_eq!(click(&mut view, centre(copy)), SettingsAction::ModulesHistory(HistoryAction::Copy(1)));
     assert!(state(&view).menu().is_none(), "choosing closes the menu");
     open_on(&mut view, 2);
@@ -144,7 +146,8 @@ fn the_menu_key_opens_the_menu_on_the_entry_the_keys_are_on_and_the_arrows_and_e
     draw(&device, &mut view);
     assert!(has(&view, WindowTarget::MenuItem(0)));
     plain(&mut view, StartKey::Down);
-    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::ShowInFolder(1)));
+    plain(&mut view, StartKey::Down);
+    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::ShowInFolder(1)), "Edit, Open, then Show in folder");
     assert!(state(&view).menu().is_none());
     plain(&mut view, StartKey::ContextMenu);
     assert!(state(&view).menu().is_some());
@@ -155,13 +158,43 @@ fn the_menu_key_opens_the_menu_on_the_entry_the_keys_are_on_and_the_arrows_and_e
 }
 
 #[test]
+fn a_stills_edit_button_is_split_and_its_chevron_opens_a_menu_holding_open_by_pointer_and_by_alt_down() {
+    let device = RenderDevice::new().expect("a render device");
+    let mut view = grid_window(&device, 7, MODULES_HISTORY_SIZE);
+    click_on(&mut view, 7, PLAIN, Instant::now());
+    draw(&device, &mut view);
+    let edit = hit_of(&view, WindowTarget::SheetAct(RowAct::Edit));
+    let more = hit_of(&view, WindowTarget::SheetMore);
+    assert_eq!((more.width(), edit.right, edit.top, edit.bottom), (32.0, more.left, more.top, more.bottom), "one button, two halves that meet");
+    assert_eq!(click(&mut view, centre(more)), SettingsAction::None);
+    assert!(state(&view).menu().is_some(), "the chevron opens the menu");
+    draw(&device, &mut view);
+    assert!(has(&view, WindowTarget::MenuItem(0)) && !has(&view, WindowTarget::MenuItem(1)), "Open alone");
+    let open = hit_of(&view, WindowTarget::MenuItem(0));
+    assert!(open.top >= more.bottom, "the menu hangs under the button");
+    assert_eq!(click(&mut view, centre(open)), SettingsAction::ModulesHistory(HistoryAction::Open(7)));
+    assert!(state(&view).menu().is_none());
+    view.focus = own(WindowTarget::List);
+    state_mut(&mut view).set_cursor(Some(7));
+    let alt = StartModifiers { alt: true, ..StartModifiers::default() };
+    press(&mut view, StartKey::Down, alt);
+    assert!(state(&view).menu().is_some(), "Alt+Down opens it from the keyboard");
+    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::Open(7)), "its key is on Open");
+    let mut recording = window("en", BarStyle::Premium);
+    draw(&device, &mut recording);
+    click_on(&mut recording, 2, PLAIN, Instant::now());
+    draw(&device, &mut recording);
+    assert!(!has(&recording, WindowTarget::SheetMore), "a recording keeps its plain Open");
+}
+
+#[test]
 fn the_sheets_buttons_act_on_its_entry_and_a_stale_one_acts_on_nothing() {
     let device = RenderDevice::new().expect("a render device");
     let mut view = grid_window(&device, 7, MODULES_HISTORY_SIZE);
     click_on(&mut view, 7, PLAIN, Instant::now());
     draw(&device, &mut view);
-    let open = hit_of(&view, WindowTarget::SheetAct(RowAct::Open));
-    assert_eq!(click(&mut view, centre(open)), SettingsAction::ModulesHistory(HistoryAction::Open(7)));
+    let edit = hit_of(&view, WindowTarget::SheetAct(RowAct::Edit));
+    assert_eq!(click(&mut view, centre(edit)), SettingsAction::ModulesHistory(HistoryAction::Edit(7)), "a screenshot's lead is Edit");
     let show = hit_of(&view, WindowTarget::SheetAct(RowAct::ShowInFolder));
     assert_eq!(click(&mut view, centre(show)), SettingsAction::ModulesHistory(HistoryAction::ShowInFolder(7)));
     let copy = hit_of(&view, WindowTarget::SheetAct(RowAct::CopyImage));
@@ -226,7 +259,8 @@ fn every_control_of_the_sheet_and_the_menu_lies_inside_the_window_in_both_langua
                     plain(&mut view, StartKey::Escape);
                     draw(&device, &mut view);
                     if matches!(picked, HistoryFilter::Screenshots | HistoryFilter::Recordings) {
-                        for act in [RowAct::Open, RowAct::ShowInFolder] {
+                        let lead = if picked == HistoryFilter::Screenshots { RowAct::Edit } else { RowAct::Open };
+                        for act in [lead, RowAct::ShowInFolder] {
                             let found = window_hits(&view).into_iter().find(|(_, target)| *target == WindowTarget::SheetAct(act));
                             let bounds = found.expect("a sheet button").0;
                             assert!(bounds.bottom <= size.height - 8.0, "{here}: the {act:?} button ends at {} of {}", bounds.bottom, size.height);

@@ -30,7 +30,7 @@ fn the_list_takes_the_arrows_enter_and_ctrl_c_and_up_from_the_first_row_returns_
     assert_eq!(view.focus, own(WindowTarget::List));
     let first = state(&view).cursor().expect("a row under the cursor");
     assert_eq!(first, 1, "the newest entry, a screenshot");
-    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::Open(first)));
+    assert_eq!(plain(&mut view, StartKey::Enter), SettingsAction::ModulesHistory(HistoryAction::Edit(first)));
     let control = StartModifiers { control: true, ..StartModifiers::default() };
     assert_eq!(press(&mut view, StartKey::Copy, control), SettingsAction::ModulesHistory(HistoryAction::Copy(first)));
     assert!(state(&view).copied_for(first, Instant::now()).is_none(), "a still waits for the application to say how it went");

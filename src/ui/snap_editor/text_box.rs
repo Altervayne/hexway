@@ -83,12 +83,16 @@ impl TextBox {
     }
 }
 
-/// Whether a press on `target` leaves the box open: the strip's text options
-/// and the zoom.
+/// Whether a press on `target` leaves the box open: the strip's text options,
+/// the custom ink's popup, whose colour the box takes, and the zoom.
 fn keeps_box(target: EditorTarget) -> bool {
     matches!(
         target,
         EditorTarget::Ink(_)
+            | EditorTarget::InkPopup
+            | EditorTarget::InkHex
+            | EditorTarget::InkTrack(_)
+            | EditorTarget::PickInk
             | EditorTarget::Thickness(_)
             | EditorTarget::Plate
             | EditorTarget::ZoomOut
@@ -157,7 +161,8 @@ impl EditorView {
         let near = |place: VirtualPoint| (on.x - place.x).abs() <= rule.apart.0 / 2 && (on.y - place.y).abs() <= rule.apart.1 / 2;
         let last = self.last_press.replace((now, on));
         let double = last.is_some_and(|(then, place)| now.saturating_duration_since(then) <= rule.within && near(place));
-        if !double || self.tool != EditorTool::Select || self.menu_open || self.zoom_menu_open || self.text_box.is_some() {
+        let covered = self.menu_open || self.zoom_menu_open || self.ink_popup.is_some();
+        if !double || self.tool != EditorTool::Select || covered || self.text_box.is_some() {
             return false;
         }
         let is_text = |id: MarkId| document.mark(id).is_some_and(|mark| matches!(mark.kind, MarkKind::Text { .. }));

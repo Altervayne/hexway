@@ -193,7 +193,7 @@ fn a_second_click_on_an_entry_opens_it_and_a_slow_one_or_one_elsewhere_does_not(
     assert_eq!(click_on(&mut view, 7, PLAIN, at(900)), SettingsAction::None, "too slow");
     assert_eq!(click_on(&mut view, 6, PLAIN, at(1000)), SettingsAction::None);
     assert_eq!(click_on(&mut view, 7, PLAIN, at(1100)), SettingsAction::None, "another entry in between");
-    assert_eq!(click_on(&mut view, 7, PLAIN, at(1200)), SettingsAction::ModulesHistory(HistoryAction::Open(7)), "the second click of a double");
+    assert_eq!(click_on(&mut view, 7, PLAIN, at(1200)), SettingsAction::ModulesHistory(HistoryAction::Edit(7)), "the second click of a double");
 }
 
 #[test]

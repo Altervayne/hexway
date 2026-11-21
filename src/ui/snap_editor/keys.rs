@@ -174,11 +174,12 @@ impl EditorView {
         effect
     }
 
-    /// `key` is pressed. Nothing acts while the zoom menu is open or a drag is
-    /// going, and while Done's menu is open only its own keys do.
+    /// `key` is pressed. Nothing acts while the zoom menu or the custom ink's
+    /// popup (which takes its own keys) is open or a drag is going, and while
+    /// Done's menu is open only its own keys do.
     pub fn key(&mut self, key: EditorKey, document: &Document) -> KeyEffect {
         let mut effect = KeyEffect::default();
-        if self.zoom_menu_open || self.holds_mark() || self.holds_drag() {
+        if self.zoom_menu_open || self.ink_popup.is_some() || self.holds_mark() || self.holds_drag() {
             return effect;
         }
         if self.menu_open {
@@ -233,13 +234,13 @@ impl EditorView {
         effect
     }
 
-    /// Draw the ring round the cell the keyboard rests on. A cell the frame
-    /// did not draw loses it.
+    /// Draw the ring round the cell the keyboard rests on; the HEX field
+    /// shows its own focus. A cell the frame did not draw loses it.
     pub(super) fn draw_focus(&mut self, context: &mut RenderContext<'_>, (palette, style): (&Palette, BarStyle)) -> Result<(), RenderError> {
         if self.focused().is_none() {
             self.focus = None;
         }
-        let bounds = self.focused().and_then(|focus| self.hits.iter().rev().find(|(_, target)| *target == focus));
+        let bounds = self.focused().filter(|focus| *focus != EditorTarget::InkHex).and_then(|focus| self.hits.iter().rev().find(|(_, target)| *target == focus));
         bounds.map_or(Ok(()), |(bounds, _)| draw_focus_ring(context, palette, style, *bounds, FOCUS_RADIUS))
     }
 }

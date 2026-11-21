@@ -39,7 +39,7 @@ fn a_click_on_another_cell_while_docked_swaps_the_sheet_s_content_and_moves_noth
     click_on(&mut view, 6, PLAIN, Instant::now() + Duration::from_secs(2));
     draw(&device, &mut view);
     assert_eq!(state(&view).sheet_key(), Some(6), "the sheet follows the entry");
-    assert!(has(&view, WindowTarget::SheetAct(RowAct::Open)));
+    assert!(has(&view, WindowTarget::SheetAct(RowAct::Edit)));
     assert_eq!(cells(&view), docked, "no cell moved");
 }
 
@@ -210,7 +210,7 @@ fn a_double_click_in_the_third_column_opens_the_entry_the_first_press_picked_tho
     assert_ne!(view.hit_at(at), own(WindowTarget::Row(5)), "the entry is no longer under the pointer");
     let pressed = StartPointerEvent::Pressed { position: at, button: StartButton::Primary, modifiers: PLAIN, touch: false };
     let outcome = view.on_pointer(pressed, first + Duration::from_millis(200));
-    assert_eq!(outcome.action, SettingsAction::ModulesHistory(HistoryAction::Open(5)));
+    assert_eq!(outcome.action, SettingsAction::ModulesHistory(HistoryAction::Edit(5)));
     // A press after the double-click time is an ordinary one.
     let mut later = grid_window(&device, 7, MODULES_HISTORY_SIZE);
     let there = centre(cell(&later, 5));
@@ -232,5 +232,5 @@ fn a_double_click_where_the_first_press_moved_nothing_is_hit_tested_as_before() 
     assert_eq!(state(&view).sheet_key(), Some(6));
     draw(&device, &mut view);
     let action = click_with(&mut view, at, PLAIN, first + Duration::from_millis(200));
-    assert_eq!(action, SettingsAction::ModulesHistory(HistoryAction::Open(6)));
+    assert_eq!(action, SettingsAction::ModulesHistory(HistoryAction::Edit(6)));
 }

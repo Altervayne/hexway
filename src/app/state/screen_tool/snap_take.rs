@@ -10,8 +10,8 @@ use super::super::AppState;
 use super::super::snap_editor::EditorCapture;
 use super::overlay::OverlayInstance;
 use super::session_host::Session;
+use super::snap_chip_edit::opens_editor;
 use super::snap_cut::{cut_image, hidden_app};
-use crate::config::CaptureAfter;
 use crate::platform::ScreenRectangle;
 use crate::screen_tools::{SessionInput, VirtualPoint, VirtualRect};
 
@@ -46,7 +46,6 @@ impl AppState {
         let hidden = hidden_app(&session.windows, region);
         let chip_screen = chip_screen(session, region);
         let editor = holding_overlay(session, region).map(|overlay| (overlay.work_area, overlay.dpi));
-        let editor = editor.filter(|_| self.screen_tool.snap.after == CaptureAfter::Editor);
         let pointer = session.pointer;
         let capture = match cut_image(&session.frames, area) {
             Some(image) => {
@@ -55,7 +54,7 @@ impl AppState {
                 let pending = self.screen_tool.snap_pending.as_ref().filter(|pending| pending.serial == serial);
                 let stem = pending.map(|pending| pending.stem.clone()).unwrap_or_default();
                 let history = pending.and_then(|pending| pending.history.as_ref()).map(|note| note.id().clone());
-                EditorCapture { image, saving, serial, stem, history }
+                EditorCapture { image, saving, serial, stem, history, reopened: false }
             }
             None => {
                 eprintln!("hexway: the capture held no pixel of any screen, so nothing was copied");
@@ -63,10 +62,13 @@ impl AppState {
             }
         };
         // A capture the output worker refused is neither copied nor saved,
-        // and its chip says so: no editor opens on it.
+        // and its chip says so: no editor opens on it. Nor does one while
+        // Quiet mode holds windows back, or past what an editor may hold:
+        // the chip shows, with Edit where it can.
         let serial = self.screen_tool.snap_serial;
         let taken = self.screen_tool.snap_pending.as_ref().is_some_and(|pending| pending.serial == serial);
-        match editor.filter(|_| taken) {
+        let opens = opens_editor(self.screen_tool.snap.after, self.calm_now(), self.edit_offer(&capture.image));
+        match editor.filter(|_| taken && opens) {
             Some(screen) => self.hand_off_to_editor(screen, pointer, capture),
             None => self.feed_session(SessionInput::Finished),
         }

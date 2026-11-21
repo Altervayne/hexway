@@ -11,13 +11,24 @@
 //! waits for the capture's own save and history note (`plan`). What each
 //! answer comes to is an effect carried out here (`drive`), and what an
 //! output came to is said in the status bar (`line`). Nothing of the
-//! capture is held for the editor: its own save goes ahead as ever.
+//! capture is held for the editor: its own save goes ahead as ever. The
+//! capture's history entry follows what Done writes (`noting`), and the
+//! clipboard follows the document while it still holds the editor's image
+//! (`follow`).
 
 // Submodules.
 mod drive;
 #[cfg(test)]
 mod drive_tests;
+mod flatten_step;
+mod follow;
+mod follow_flight;
+mod follow_land;
+mod follow_state;
+#[cfg(test)]
+mod follow_tests;
 mod line;
+mod noting;
 mod outside;
 mod plan;
 
@@ -30,12 +41,15 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::super::AppState;
 use super::edit_worker::{EditJob, EditOutcome, EditRequest, EditWorker};
+use super::history::NewEntry;
 use super::{EditorInstance, SnapEditors};
 use crate::locale::TemplateKey;
-use crate::platform::{SystemCommand, SystemEvent, WindowHandle};
-use crate::ui::{BaseStill, EditorOutcome};
+use crate::platform::{ImagePixels, SystemCommand, WindowHandle};
+use crate::ui::EditorOutcome;
 use drive::Effect;
-use line::Why;
+use follow_flight::Flight;
+use follow_state::{ClipboardFollow, Shown};
+use noting::Kept;
 use outside::Outside;
 use plan::{Ask, Decision, EditorOutput};
 
@@ -44,11 +58,16 @@ pub(super) use plan::Facts;
 const EDITED_NAME: TemplateKey<1> = TemplateKey::new("hexsnap.editor_output_name", ["stem"]);
 
 /// The editors' outputs: the worker, started on first use, each editor's
-/// output, and what the clipboard and the Save dialog answered.
+/// output and clipboard, its follows and Done's image as it closes, the new
+/// entries under way, and what the clipboard and the Save dialog answered.
 #[derive(Default)]
 pub(super) struct EditorOutputs {
     worker: Option<EditWorker>,
     each: Vec<EditorOutput>,
+    follows: Vec<ClipboardFollow>,
+    flights: Vec<Flight>,
+    closed: Vec<(u32, ImagePixels, Shown)>,
+    beside: Vec<(u32, NewEntry, (u32, u32))>,
     outside: Rc<RefCell<Vec<(u32, Outside)>>>,
 }
 
@@ -83,7 +102,10 @@ impl SnapEditors {
 impl AppState {
     /// Follow editor `editor`'s capture, still `facts.capture`, to its output.
     pub(super) fn follow_editor_output(&mut self, editor: u32, facts: Facts) {
-        self.snap_editors.outputs.each.push(EditorOutput::new(editor, facts));
+        let shown = self.snap_editors.open.iter().find(|instance| instance.serial == editor).map(|instance| Shown::of(&instance.document));
+        let outputs = &mut self.snap_editors.outputs;
+        outputs.follows.extend(shown.map(|shown| ClipboardFollow::new(editor, shown)));
+        outputs.each.push(EditorOutput::new(editor, facts));
     }
 
     /// Still `serial`'s own save and history note have answered: saved at
@@ -110,6 +132,7 @@ impl AppState {
     /// What a press or a key on the editor `window` asked: Copy, Save as or
     /// Done start an output, unless one is under way.
     pub(super) fn ask_editor_output(&mut self, window: WindowHandle, outcome: EditorOutcome) {
+        self.see_editor_document(window);
         let ask = match outcome {
             EditorOutcome::Copy => Ask::Copy,
             EditorOutcome::SaveAs => Ask::SaveAs,
@@ -126,9 +149,19 @@ impl AppState {
         }
     }
 
-    /// Hand `job` to the `snap-edit` worker, started on first use; a job
-    /// it cannot take is lost to editor `editor`'s output.
+    /// Hand `job` to the `snap-edit` worker; a job it cannot take is lost to
+    /// editor `editor`'s output.
     fn ask_snap_edit(&mut self, editor: u32, job: EditJob) {
+        let entry = self.entry_edit(editor, &job);
+        if !self.request_snap_edit(EditRequest { editor, job, entry }) {
+            let effect = self.snap_editors.outputs.step(editor, EditorOutput::lost);
+            self.carry_out(editor, effect);
+        }
+    }
+
+    /// Hand `request` to the `snap-edit` worker, started on first use.
+    /// Returns whether it took it.
+    fn request_snap_edit(&mut self, request: EditRequest) -> bool {
         let outputs = &mut self.snap_editors.outputs;
         if outputs.worker.is_none() {
             match EditWorker::spawn(self.host.handle().worker_poster()) {
@@ -136,12 +169,12 @@ impl AppState {
                 Err(error) => eprintln!("hexway: {error}"),
             }
         }
-        if !outputs.worker.as_ref().is_some_and(|worker| worker.request(EditRequest { editor, job })) {
-            eprintln!("hexway: the snap-edit worker stopped, so the editor's output was not made");
+        let taken = outputs.worker.as_ref().is_some_and(|worker| worker.request(request));
+        if !taken {
+            eprintln!("hexway: the snap-edit worker stopped, so a job for the editor was not done");
             outputs.worker = None;
-            let effect = outputs.step(editor, EditorOutput::lost);
-            self.carry_out(editor, effect);
         }
+        taken
     }
 
     /// Take what the worker, the clipboard and the Save dialog answered,
@@ -151,9 +184,15 @@ impl AppState {
     pub(in crate::app::state) fn drain_snap_edits(&mut self) {
         let open: Vec<u32> = self.snap_editors.open.iter().map(|editor| editor.serial).collect();
         self.snap_editors.outputs.each.retain(|output| open.contains(&output.editor));
+        self.snap_editors.outputs.follows.retain(|follow| open.contains(&follow.editor));
+        self.snap_editors.outputs.closed.retain(|(editor, _, _)| open.contains(editor));
+        self.snap_editors.outputs.flights.retain(|flight| !flight.flattening() || open.contains(&flight.editor));
         let ended = self.snap_editors.outputs.worker.as_ref().is_some_and(EditWorker::has_ended);
         let answered = self.snap_editors.outputs.worker.as_ref().map(EditWorker::answered).unwrap_or_default();
         for EditOutcome { editor, answer } in answered {
+            let Some(answer) = self.edit_answered(editor, answer) else {
+                continue;
+            };
             let effect = self.snap_editors.outputs.step(editor, |output| output.answer(answer));
             self.carry_out(editor, effect);
         }
@@ -166,17 +205,22 @@ impl AppState {
                 let effect = self.snap_editors.outputs.step(editor, EditorOutput::lost);
                 self.carry_out(editor, effect);
             }
+            self.follows_lost();
         }
         let outside = std::mem::take(&mut *self.snap_editors.outputs.outside.borrow_mut());
         for (editor, answer) in outside {
             let effect = match answer {
                 Outside::Picked(picked) => self.snap_editors.outputs.step(editor, |output| output.picked(picked)),
                 Outside::Copied(copied) => self.snap_editors.outputs.step(editor, |output| output.copied(copied)),
+                Outside::Followed(copy, shown) => self.follow_copied(editor, copy, shown),
+                Outside::Landed(copy, shown) => self.follow_landed(editor, copy, shown),
+                Outside::Kept(kept) => self.keep_followed(editor, kept),
             };
             self.carry_out(editor, effect);
         }
         let busy: Vec<u32> = self.snap_editors.outputs.each.iter().filter(|output| output.busy()).map(|output| output.editor).collect();
         busy.into_iter().for_each(|editor| self.advance_editor_output(editor));
+        self.run_clipboard_follows();
         self.show_editor_busy();
     }
 
@@ -187,15 +231,17 @@ impl AppState {
             Effect::Advance | Effect::Quiet => {}
             Effect::Job(job) => self.ask_snap_edit(editor, job),
             Effect::Copy { image, png, keep } => {
-                if let Some(id) = keep {
-                    self.keep_edited_image(id, Arc::clone(&png));
-                }
-                self.copy_edited(editor, image, png);
+                let entry = keep.and_then(|_| self.kept_follow(editor));
+                let kept = entry.map(|entry| Kept { entry, image: image.clone(), png: Arc::clone(&png) });
+                self.copy_edited(editor, image, png, kept);
             }
             Effect::Close => {
+                let done = self.snap_editors.outputs.find_mut(editor).and_then(|output| output.done.take());
                 if let Some(instance) = self.snap_editors.editor_mut(editor) {
                     instance.document.mark_saved();
                     instance.handle.post_system_command(SystemCommand::Close);
+                    let shown = Shown::of(&instance.document);
+                    self.snap_editors.outputs.closed.extend(done.map(|image| (editor, image, shown)));
                 }
             }
             Effect::Say(line) => {
@@ -240,50 +286,6 @@ impl AppState {
             None => {}
         }
         self.step_flatten(editor);
-    }
-
-    /// Draw the next part of editor `editor`'s flatten; with the picture
-    /// whole, hand its job on, else ask for the next turn.
-    fn step_flatten(&mut self, editor: u32) {
-        let lost = self.render_device_lost;
-        let Some(instance) = self.snap_editors.open.iter().find(|instance| instance.serial == editor) else {
-            return;
-        };
-        let Some(output) = self.snap_editors.outputs.each.iter_mut().find(|output| output.editor == editor) else {
-            return;
-        };
-        let stepped = match output.flatten_mut() {
-            Some(_) if lost => {
-                eprintln!("hexway: the render device is lost, so the edited image was not drawn; nothing was output");
-                let effect = output.fail(Why::NotDrawn);
-                return self.carry_out(editor, effect);
-            }
-            Some(flatten) => {
-                let base = BaseStill {
-                    key: EditorInstance::key_of(instance.serial),
-                    size: (instance.base.width(), instance.base.height()),
-                    bgra: instance.base.bytes(),
-                    scale: instance.view.capture_scale(),
-                };
-                flatten.step(&self.render_device, &instance.document, base).map_err(|error| error.to_string())
-            }
-            None => return,
-        };
-        let effect = match stepped {
-            Ok(Some(image)) => output.flattened(image).map_or(Effect::Quiet, Effect::Job),
-            Ok(None) => match self.host.handle().worker_poster().post_signal(SystemEvent::WorkResultsReady) {
-                Ok(()) => Effect::Quiet,
-                Err(error) => {
-                    eprintln!("hexway: the edited image's next part could not be asked for: {error}");
-                    output.fail(Why::NotDrawn)
-                }
-            },
-            Err(reason) => {
-                eprintln!("hexway: the edited image could not be drawn ({reason}); nothing was output");
-                output.fail(Why::NotDrawn)
-            }
-        };
-        self.carry_out(editor, effect);
     }
 
     /// Each editor shows whether an output is under way.

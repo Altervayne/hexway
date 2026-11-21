@@ -19,7 +19,7 @@ use crate::render::{
 };
 use crate::ui::controls::{PressLook, centred_box, control_plate, draw_focus_ring, draw_press_plate};
 use crate::ui::copy::{HISTORY_COPIED, HISTORY_NOT_COPIED};
-use crate::ui::glyphs::glyph_edit::{CHECK, FOLDER, LETTERS};
+use crate::ui::glyphs::glyph_edit::{CHECK, EXTERNAL, FOLDER, LETTERS};
 use crate::ui::glyphs::glyph_instruments::{RULER, VIDEO};
 use crate::ui::glyphs::glyph_tools::{CLIPBOARD, DUPLICATE};
 use crate::ui::glyphs::place_glyphs::PICTURES;
@@ -212,7 +212,8 @@ fn draw_action(
     let glyph = match act {
         RowAct::Copy | RowAct::CopyFile | RowAct::CopyImage => &DUPLICATE,
         RowAct::ShowInFolder => &FOLDER,
-        RowAct::Open => return Ok(()),
+        RowAct::Open => &EXTERNAL,
+        RowAct::Edit => return Ok(()),
         RowAct::Star { on } => {
             let mark = Shape::Hexagon { bounds: centred_rect(bounds, 12.0, 10.0), point_depth: 3.0, axis: ShapeAxis::Horizontal };
             if on {

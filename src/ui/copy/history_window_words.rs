@@ -55,6 +55,11 @@ pub const HISTORY_SELECT_NONE: TextKey = TextKey::new("history.window.select_non
 /// The act that opens an entry's file, in the detail sheet and the context
 /// menu.
 pub const HISTORY_OPEN: TextKey = TextKey::new("history.window.open");
+/// The act that opens a still in the editor, which leads for a screenshot.
+pub const HISTORY_EDIT: TextKey = TextKey::new("history.window.edit");
+/// The sheet's line holding when the still was last edited, and the word that
+/// leads the row of an edited one.
+pub const HISTORY_FACT_EDITED: TextKey = TextKey::new("history.window.fact_edited");
 /// What kind of entry the detail sheet says it is: its first line.
 pub const HISTORY_KIND_SCREENSHOT: TextKey = TextKey::new("history.window.kind_screenshot");
 pub const HISTORY_KIND_RECORDING: TextKey = TextKey::new("history.window.kind_recording");

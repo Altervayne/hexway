@@ -1,6 +1,8 @@
 //! An image on the clipboard, in the three ways programs take one: a 32-bit
 //! bottom-up DIB with an alpha mask (`CF_DIBV5`), the registered `PNG` format,
-//! and the flag that keeps it out of the cloud clipboard. All three are
+//! and the flag that keeps it out of the cloud clipboard; an image the editor
+//! may still change is kept out of the clipboard history too, and taken off
+//! the clipboard again when it cannot be marked so. All three are
 //! rendered up front, never on request, since a request would send a message
 //! back into the program that is copying. Opening the clipboard can send
 //! messages to the program that owns it, so the copy runs from
@@ -16,7 +18,7 @@ use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenC
 use windows::core::w;
 
 // -- Crate Imports --
-use super::super::clipboard::{keep_local, put_bytes};
+use super::super::clipboard::{keep_local, keep_out_of_history, put_bytes};
 use super::super::image_pixels::ImagePixels;
 use super::super::window::WindowHandle;
 use super::super::{Error, most_recent_error_code};
@@ -58,6 +60,16 @@ impl Display for CopyFailure {
 /// Put the image on the clipboard, replacing what it held: as a DIB, as the
 /// finished `png` bytes, and marked to stay on this PC.
 pub fn copy_image(owner: WindowHandle, pixels: &ImagePixels, png: &[u8]) -> Result<(), CopyFailure> {
+    copy_marked(owner, (pixels, png), false)
+}
+
+/// As `copy_image`, also kept out of the clipboard history: an image the
+/// editor may still change, which the clipboard then follows.
+pub fn copy_image_unlisted(owner: WindowHandle, pixels: &ImagePixels, png: &[u8]) -> Result<(), CopyFailure> {
+    copy_marked(owner, (pixels, png), true)
+}
+
+fn copy_marked(owner: WindowHandle, (pixels, png): (&ImagePixels, &[u8]), unlisted: bool) -> Result<(), CopyFailure> {
     let dib = dib_v5(pixels);
     open_with_retries(
         || {
@@ -73,14 +85,42 @@ pub fn copy_image(owner: WindowHandle, pixels: &ImagePixels, png: &[u8]) -> Resu
     // SAFETY: registers a format by a null-terminated name that outlives the
     // call.
     let png_format = unsafe { RegisterClipboardFormatW(w!("PNG")) };
-    // SAFETY: empties the clipboard opened above, which is closed on every path.
-    let result = unsafe { EmptyClipboard() }
-        .map_err(|_| CopyFailure::Failed(most_recent_error_code()))
-        .and_then(|()| put_bytes(DIB_V5_FORMAT, &dib).map_err(failed))
-        .and_then(|()| put_bytes(png_format, png).map_err(failed))
-        .and_then(|()| keep_local().map_err(failed));
+    let result = fill_marked(unlisted, |fill| match fill {
+        // SAFETY: empties the clipboard opened above, which is closed below.
+        Fill::Empty => unsafe { EmptyClipboard() }.map_err(|_| CopyFailure::Failed(most_recent_error_code())),
+        Fill::Dib => put_bytes(DIB_V5_FORMAT, &dib).map_err(failed),
+        Fill::Png => put_bytes(png_format, png).map_err(failed),
+        Fill::KeepLocal => keep_local().map_err(failed),
+        Fill::KeepOutOfHistory => keep_out_of_history().map_err(failed),
+    });
     // SAFETY: closes the clipboard opened above.
     let _ = unsafe { CloseClipboard() };
+    result
+}
+
+/// One step of filling the open clipboard with an image.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fill {
+    Empty,
+    Dib,
+    Png,
+    KeepLocal,
+    KeepOutOfHistory,
+}
+
+/// Fill the open clipboard through `fill`: emptied, the image's formats,
+/// then its marks, kept out of the history when `unlisted`. An unlisted copy
+/// that fails once emptied is emptied again, so no part of it is left on
+/// the clipboard unmarked; the failure is reported all the same.
+fn fill_marked(unlisted: bool, mut fill: impl FnMut(Fill) -> Result<(), CopyFailure>) -> Result<(), CopyFailure> {
+    fill(Fill::Empty)?;
+    let marks: &[Fill] = if unlisted { &[Fill::KeepLocal, Fill::KeepOutOfHistory] } else { &[Fill::KeepLocal] };
+    let result = [Fill::Dib, Fill::Png].iter().chain(marks).try_for_each(|step| fill(*step));
+    if let (Err(_), true) = (result, unlisted) {
+        if let Err(failure) = fill(Fill::Empty) {
+            eprintln!("hexway: an image the clipboard history was to skip could not be taken off the clipboard: {failure}");
+        }
+    }
     result
 }
 
@@ -145,9 +185,30 @@ fn dib_v5(pixels: &ImagePixels) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CopyFailure, HEADER_BYTES, OPEN_ATTEMPTS, dib_v5, open_with_retries};
+    use super::{CopyFailure, Fill, HEADER_BYTES, OPEN_ATTEMPTS, dib_v5, fill_marked, open_with_retries};
     use crate::platform::ImagePixels;
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
+
+    /// The steps a fill took on a fake clipboard that refuses `refused`.
+    fn filled(unlisted: bool, refused: Option<Fill>) -> (Result<(), CopyFailure>, Vec<Fill>) {
+        let steps = RefCell::new(Vec::new());
+        let result = fill_marked(unlisted, |step| {
+            steps.borrow_mut().push(step);
+            if Some(step) == refused { Err(CopyFailure::Failed(87)) } else { Ok(()) }
+        });
+        (result, steps.into_inner())
+    }
+
+    #[test]
+    fn an_unlisted_image_that_cannot_be_marked_is_taken_off_the_clipboard_and_the_copy_fails() {
+        use Fill::{Dib, Empty, KeepLocal, KeepOutOfHistory, Png};
+        assert_eq!(filled(true, None), (Ok(()), vec![Empty, Dib, Png, KeepLocal, KeepOutOfHistory]));
+        assert_eq!(filled(false, None), (Ok(()), vec![Empty, Dib, Png, KeepLocal]), "a listed copy is never kept out");
+        let failed = Err(CopyFailure::Failed(87));
+        assert_eq!(filled(true, Some(KeepOutOfHistory)), (failed, vec![Empty, Dib, Png, KeepLocal, KeepOutOfHistory, Empty]));
+        assert_eq!(filled(true, Some(KeepLocal)), (failed, vec![Empty, Dib, Png, KeepLocal, Empty]));
+        assert_eq!(filled(false, Some(KeepLocal)), (failed, vec![Empty, Dib, Png, KeepLocal]), "as before for a listed copy");
+    }
 
     fn word(block: &[u8], offset: usize) -> u32 {
         u32::from_le_bytes(block[offset..offset + 4].try_into().unwrap())

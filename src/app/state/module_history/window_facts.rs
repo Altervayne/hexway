@@ -62,6 +62,7 @@ pub(super) fn sheet_facts(item: &FeedItem, row: &HistoryRow, state: Option<&File
                 text_row(FactLabel::Pixels, format!("{} x {}", shot.width, shot.height)),
             ];
             lines.extend(size.map(|bytes| text_row(FactLabel::Size, file_size_words(bytes, catalog))));
+            lines.extend(shot.edited.map(|instant| Fact::Edited { day: (facts.wall)(instant).map(|wall| wall.date), at: time_of(instant, facts) }));
             lines.extend(location(shot.file.as_ref(), state).map(|place| text_row(FactLabel::Location, place)));
             lines
         }
@@ -208,6 +209,17 @@ mod tests {
         let big = shot(Some(FileReference { size: 5 << 20, ..file(r"C:\a.png") }), None);
         assert!(lines(&big, None).contains(&row_of(FactLabel::Size, "5 MB")), "a megabyte and over reads as the chip's");
         assert!(!clipboard.iter().any(|fact| matches!(fact, Fact::Row(FactLabel::Location, _))), "no file, no location");
+    }
+
+    #[test]
+    fn an_edited_still_says_when_it_was_last_edited_between_its_size_and_its_place() {
+        let body = EntryBody::Screenshot(Screenshot { mode: CaptureMode::Region, width: 1920, height: 1080, file: Some(file(r"C:\a.png")), payload: None, edited: Some(NOON + 3600), thumb_rev: 1 });
+        let edited = FeedItem::Entry(HistoryEntry { id: id(1), created: NOON, body });
+        let shown = lines(&edited, None);
+        let at = shown.iter().position(|fact| matches!(fact, Fact::Edited { at: Some((10, 0)), day: Some(_) }));
+        assert_eq!(at, Some(4), "after Type, Date, Pixels and Size: {shown:?}");
+        assert!(matches!(shown[5], Fact::Row(FactLabel::Location, _)));
+        assert!(!lines(&shot(Some(file(r"C:\a.png")), None), None).iter().any(|fact| matches!(fact, Fact::Edited { .. })), "an untouched still has none");
     }
 
     #[test]

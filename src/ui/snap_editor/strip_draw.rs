@@ -52,6 +52,8 @@ impl EditorView {
         for (bounds, part) in placed {
             let target = part_target(part).filter(|_| !dimmed);
             let (hovered, pressed) = target.map_or((false, false), |target| self.is_hot(target));
+            // The custom cell stays hot while its popup is open.
+            let hovered = hovered || target.is_some_and(|target| self.opens_popup(target));
             self.draw_part(context, &look, (bounds, part), (hovered, pressed))?;
             if let Some(target) = target {
                 self.hits.push((bounds, target));

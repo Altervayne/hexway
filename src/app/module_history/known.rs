@@ -36,6 +36,9 @@ pub(in crate::app) struct KnownHistory {
     /// instant, one to a colour.
     picks: Vec<(HexColour, i64)>,
     states: Vec<(EntryId, FileState)>,
+    /// The clipboard-only images whose older thumbnails were handed back
+    /// this run, once each.
+    swept: Vec<EntryId>,
     /// The entries checked whose file is on a fixed disk, the only kind
     /// whose Recycle Bin is sure.
     fixed: Vec<EntryId>,
@@ -55,7 +58,10 @@ impl KnownHistory {
     }
 
     /// Take in `answer`; the entries whose file it found missing or changed,
-    /// not known so before, with that state: their thumbnails go.
+    /// not known so before, and those an edit raised the thumbnail of, at
+    /// their first check, with that state: what the state burns of their
+    /// thumbnails goes. A clipboard-only image an edit raised, whose file is
+    /// never checked, is handed back as present the first time it is listed.
     pub(in crate::app) fn take(&mut self, answer: ReadAnswer) -> Vec<(EntryId, FileState)> {
         // A pick the list holds is let go; the others are still on their way to the file.
         let feed = answer.feed.map(|feed| {
@@ -69,9 +75,12 @@ impl KnownHistory {
         if moved {
             self.revision += 1;
         }
+        let mut gone = Vec::new();
         if let Some(feed) = feed {
             let listed = |id: &EntryId| feed.iter().any(|item| matches!(item, FeedItem::Entry(entry) if entry.id == *id));
             self.states.retain(|(id, _)| listed(id));
+            self.swept.retain(|id| listed(id));
+            gone.extend(raised_kept(&feed, &mut self.swept));
             self.fixed.retain(|id| listed(id));
             self.gone.retain(|item| feed.iter().any(|listed| listed.is_same(item)));
             self.read = Some(feed);
@@ -80,12 +89,12 @@ impl KnownHistory {
         let checked: Vec<&EntryId> = answer.states.iter().map(|(id, _)| id).collect();
         self.fixed.retain(|id| !checked.contains(&id));
         self.fixed.extend(answer.fixed);
-        let mut gone = Vec::new();
         for (id, state) in answer.states {
+            let raised = self.thumb_rev(&id) > 0;
             let known = self.states.iter_mut().find(|(known, _)| *known == id);
             let burns = matches!(state, FileState::Missing | FileState::Changed { .. });
             let same = known.as_ref().is_some_and(|was| std::mem::discriminant(&was.1) == std::mem::discriminant(&state));
-            if burns && !same {
+            if (burns && !same) || (raised && known.is_none()) {
                 gone.push((id.clone(), state.clone()));
             }
             match known {
@@ -217,6 +226,18 @@ impl KnownHistory {
         let images = items.iter().filter(|item| matches!(item, FeedItem::Entry(entry) if entry.kept_payload_bytes().is_some())).count();
         Some((self.payload_bytes(), images))
     }
+}
+
+/// The clipboard-only images in `feed` an edit raised the thumbnail of,
+/// not in `swept`, as present: each is added to `swept`.
+fn raised_kept(feed: &[FeedItem], swept: &mut Vec<EntryId>) -> Vec<(EntryId, FileState)> {
+    let raised = feed.iter().filter_map(|item| match item {
+        FeedItem::Entry(HistoryEntry { id, body: EntryBody::Screenshot(shot), .. }) if shot.file.is_none() && shot.thumb_rev > 0 => Some(id),
+        _ => None,
+    });
+    let fresh: Vec<EntryId> = raised.filter(|id| !swept.contains(id)).cloned().collect();
+    swept.extend(fresh.iter().cloned());
+    fresh.into_iter().map(|id| (id, FileState::Present)).collect()
 }
 
 // #########
@@ -407,6 +428,25 @@ mod tests {
         known.let_go(&refused);
         known.kept(&[id(1)]);
         assert_eq!(listed(&known), [id(2), id(1)], "the store kept it: it shows again");
+    }
+
+    #[test]
+    fn a_raised_thumbnail_burns_at_its_first_present_check_and_a_kept_image_at_its_first_listing_and_not_again() {
+        use crate::config::CaptureMode;
+        use crate::config::module_history::{EntryBody, FileReference, HistoryEntry, Payload, Screenshot};
+        let shot = |counter: u16, file: Option<FileReference>, thumb_rev: u32| {
+            let payload = file.is_none().then_some(Payload::Kept { bytes: 9 });
+            let body = EntryBody::Screenshot(Screenshot { mode: CaptureMode::Region, width: 4, height: 3, file, payload, edited: Some(NOON), thumb_rev });
+            FeedItem::Entry(HistoryEntry { id: id(counter), created: NOON, body })
+        };
+        let file = FileReference { path: PathBuf::from(r"C:\Shots\a.png"), size: 9, written: 9, file_id: None, volume: None };
+        let feed = || -> Arc<[FeedItem]> { Arc::from(vec![shot(1, Some(file.clone()), 2), shot(2, None, 3), shot(3, None, 0)]) };
+        let mut known = KnownHistory::default();
+        let first = known.take(ReadAnswer { states: vec![(id(1), FileState::Present)], ..answer_of(feed()) });
+        assert_eq!(first, [(id(2), FileState::Present), (id(1), FileState::Present)], "raised: the older masters go");
+        assert_eq!((known.thumb_rev(&id(1)), known.thumb_rev(&id(2))), (2, 3));
+        let again = known.take(ReadAnswer { states: vec![(id(1), FileState::Present)], ..answer_of(feed()) });
+        assert!(again.is_empty(), "once a run");
     }
 
     #[test]
