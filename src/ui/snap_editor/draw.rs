@@ -150,6 +150,75 @@ mod tests {
         }
     }
 
+    fn middle_of(view: &EditorView, wanted: EditorTarget) -> crate::render::LogicalPoint {
+        let (bounds, _) = view.hits.iter().find(|(_, target)| *target == wanted).expect("drawn");
+        crate::render::LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 }
+    }
+
+    #[test]
+    fn done_s_open_menu_lights_the_choice_under_the_pointer_and_a_click_on_it_picks_it() {
+        use crate::config::EditorDone;
+        use crate::ui::snap_editor::EditorOutcome;
+        let device = RenderDevice::new().expect("a render device");
+        let look = EditorLook { palette: &Palette::CORRIDOR, style: BarStyle::Premium, catalog: Catalog::english() };
+        let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, true);
+        let document = bare((800, 450));
+        let scene = scene(&document, (800, 450));
+        let draw = |view: &mut EditorView| device.draw_pixels(720, 96, |context| draw_snap_editor(context, look, view, EDITOR_MINIMUM, &scene)).expect("drawn");
+        draw(&mut view);
+        let chevron = middle_of(&view, EditorTarget::DoneMenu);
+        view.press(view.target_at(chevron));
+        assert_eq!(view.release(view.target_at(chevron)), EditorOutcome::Nothing);
+        assert!(view.menu_open, "the chevron opens the menu");
+        draw(&mut view);
+        let both = EditorTarget::DoneChoice(EditorDone::Both);
+        let row = middle_of(&view, both);
+        assert_eq!(view.target_at(row), Some(both), "the row answers over the plate");
+        assert!(view.hover(view.target_at(row)) && view.is_hot(both).0, "the pointer lights the row");
+        let first = view.hits.iter().find(|(_, target)| matches!(target, EditorTarget::DoneChoice(_))).map(|(bounds, _)| *bounds).expect("drawn");
+        let edge = crate::render::LogicalPoint { x: first.left + 10.0, y: first.top - 2.0 };
+        assert_eq!(view.target_at(edge), Some(EditorTarget::DoneNote), "the plate's own margin round the rows");
+        view.press(view.target_at(edge));
+        assert_eq!(view.release(view.target_at(edge)), EditorOutcome::Nothing);
+        assert!(view.menu_open && view.done == EditorDone::Replace, "a click on the margin leaves the menu open and picks nothing");
+        assert!(view.press(view.target_at(row)) && view.menu_open, "a press on a row keeps the menu open");
+        assert_eq!(view.release(view.target_at(row)), EditorOutcome::Done(EditorDone::Both));
+        assert!(!view.menu_open && view.done == EditorDone::Both, "picked, remembered, and the menu closes");
+        draw(&mut view);
+        view.press(view.target_at(chevron));
+        view.release(view.target_at(chevron));
+        draw(&mut view);
+        let copy = middle_of(&view, EditorTarget::Copy);
+        assert!(view.press(view.target_at(copy)) && !view.menu_open, "a press outside closes it");
+        assert_eq!(view.release(view.target_at(copy)), EditorOutcome::Nothing, "and goes no further");
+    }
+
+    #[test]
+    fn the_zoom_menu_s_choices_answer_over_its_plate() {
+        use crate::ui::snap_editor::view::ZoomStop;
+        let device = RenderDevice::new().expect("a render device");
+        let look = EditorLook { palette: &Palette::CORRIDOR, style: BarStyle::Console, catalog: Catalog::english() };
+        let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, true);
+        view.zoom_menu_open = true;
+        let document = bare((800, 450));
+        let scene = scene(&document, (800, 450));
+        device.draw_pixels(720, 96, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM, &scene)).expect("drawn");
+        let choice = EditorTarget::ZoomChoice(ZoomStop::Percent(200));
+        let row = middle_of(&view, choice);
+        assert_eq!(view.target_at(row), Some(choice));
+        assert!(view.hover(view.target_at(row)) && view.is_hot(choice).0, "the pointer lights the row");
+        let first = view.hits.iter().find(|(_, target)| matches!(target, EditorTarget::ZoomChoice(_))).map(|(bounds, _)| *bounds).expect("drawn");
+        let edge = crate::render::LogicalPoint { x: first.left + 10.0, y: first.top - 2.0 };
+        assert_eq!(view.target_at(edge), Some(EditorTarget::ZoomNote), "the plate's own margin");
+        let before = view.zoom.percent();
+        view.press(view.target_at(edge));
+        view.release(view.target_at(edge));
+        assert!(view.zoom_menu_open && view.zoom.percent() == before, "a click on the margin leaves the menu open and picks nothing");
+        view.press(view.target_at(row));
+        view.release(view.target_at(row));
+        assert!(!view.zoom_menu_open && view.zoom.percent() == 200, "picked, and the menu closes");
+    }
+
     #[test]
     fn the_status_bar_answers_with_its_four_zoom_cells_and_the_zoom_menu_with_its_seven_choices_only_while_open() {
         let device = RenderDevice::new().expect("a render device");

@@ -94,19 +94,22 @@ pub(in crate::ui) const STEP: Glyph = glyph(&[
     Line(10.5, 13.0),
 ]);
 
-/// A square half covered by hatch lines.
+/// A square hatched by three evenly spaced diagonals. The square sits on even
+/// units, so its edges land on whole device pixels at 100 and 150 percent,
+/// and each diagonal ends on its inner edge (one unit in, the widest half
+/// stroke), so no cap crosses the outline.
 pub(in crate::ui) const HIDE: Glyph = glyph(&[
-    Move(3.5, 4.5),
-    Line(16.5, 4.5),
-    Line(16.5, 15.5),
-    Line(3.5, 15.5),
+    Move(4.0, 4.0),
+    Line(16.0, 4.0),
+    Line(16.0, 16.0),
+    Line(4.0, 16.0),
     Close,
-    Move(3.5, 12.0),
-    Line(11.0, 4.5),
-    Move(3.5, 15.5),
-    Line(15.0, 4.5),
-    Move(8.5, 15.5),
-    Line(16.5, 7.5),
+    Move(5.0, 10.0),
+    Line(10.0, 5.0),
+    Move(5.0, 15.0),
+    Line(15.0, 5.0),
+    Move(10.0, 15.0),
+    Line(15.0, 10.0),
 ]);
 
 /// Two overlapping L brackets.
@@ -165,6 +168,39 @@ mod tests {
             assert!(!glyph.steps.is_empty());
             for (x, y) in points(&glyph) {
                 assert!((2.0..=18.0).contains(&x) && (2.0..=18.0).contains(&y), "({x}, {y}) of {glyph:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn hide_s_hatch_lines_are_evenly_spaced_diagonals_inside_the_square_s_inner_edge() {
+        use crate::render::DpiScale;
+        let ends = points(&HIDE);
+        let (outline, hatch) = ends.split_at(4);
+        let (left, top) = outline[0];
+        let (right, bottom) = outline[2];
+        assert_eq!((left, top, right, bottom), (4.0, 4.0, 16.0, 16.0));
+        // The rail draws the 20-unit canvas 20 DIPs across: a unit is a DIP.
+        let scales = [96, 144, 192].map(DpiScale::from_dots_per_inch);
+        let half = scales.iter().map(|scale| scale.glyph_stroke() / 2.0).fold(0.0, f32::max);
+        for (x, y) in hatch {
+            assert!((left + half..=right - half).contains(x) && (top + half..=bottom - half).contains(y), "({x}, {y}) past the inner edge");
+        }
+        for line in hatch.chunks(2) {
+            let ((x1, y1), (x2, y2)) = (line[0], line[1]);
+            assert_eq!(x2 - x1, y1 - y2, "a 45 degree diagonal");
+        }
+        let sums: Vec<f32> = hatch.chunks(2).map(|line| line[0].0 + line[0].1).collect();
+        assert_eq!(sums.len(), 3);
+        let step = sums[1] - sums[0];
+        assert_eq!(sums[2] - sums[1], step, "evenly spaced");
+        let (near, far) = (left + top + half * 2.0, right + bottom - half * 2.0);
+        assert_eq!((sums[0] - near, far - sums[2]), (step, step), "as far from the inner corners as from each other");
+        for scale in &scales[..2] {
+            let pixel = scale.device_pixel();
+            for edge in [left, top, right, bottom] {
+                let outer = (edge - scale.glyph_stroke() / 2.0) / pixel;
+                assert!((outer - outer.round()).abs() < 1e-3, "edge {edge} off the pixel grid at {pixel}");
             }
         }
     }

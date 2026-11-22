@@ -39,6 +39,9 @@ pub enum EditorTarget {
     /// Done's chevron, which opens its menu.
     DoneMenu,
     DoneChoice(EditorDone),
+    /// Done's menu plate round its choices, which takes a click and does
+    /// nothing.
+    DoneNote,
     /// The status bar's out and in cells, its percentage (which opens the
     /// zoom menu) and its Fit word.
     ZoomOut,

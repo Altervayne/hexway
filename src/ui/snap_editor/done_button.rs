@@ -216,6 +216,9 @@ impl EditorView {
         context.draw_shadow(&[plate], shadow)?;
         context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
         context.outline_shape(&plate, palette.stroke_strong)?;
+        // The plate before its choices: the pointer finds the place recorded
+        // last, so each choice answers over the plate.
+        self.hits.push((menu.bounds, EditorTarget::DoneNote));
         for ((item, choice), (title, hint, _)) in menu.items.into_iter().zip(lines) {
             let target = EditorTarget::DoneChoice(choice);
             if self.is_hot(target).0 {
@@ -232,7 +235,6 @@ impl EditorView {
             context.draw_text(catalog.text(hint), TextStyle::Caption, hint_box, palette.text_tertiary, TextAlignment::Leading)?;
             self.hits.push((item, target));
         }
-        self.hits.push((menu.bounds, EditorTarget::DoneMenu));
         Ok(())
     }
 }

@@ -97,7 +97,7 @@ impl EditorView {
     /// and goes no further. Whether the view changed.
     pub fn press(&mut self, target: Option<EditorTarget>) -> bool {
         (self.focus, self.nudged) = (None, None);
-        let in_done = matches!(target, Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneMenu));
+        let in_done = matches!(target, Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneMenu | EditorTarget::DoneNote));
         let in_zoom = matches!(target, Some(EditorTarget::ZoomChoice(_) | EditorTarget::ZoomMenu | EditorTarget::ZoomNote));
         let popup = self.press_outside_popup(target);
         let closes = (self.menu_open && !in_done) || (self.zoom_menu_open && !in_zoom) || popup;
@@ -182,7 +182,7 @@ impl EditorView {
                 self.zoom.choose(stop);
                 self.zoom_menu_open = false;
             }
-            EditorTarget::ZoomNote | EditorTarget::InkPopup | EditorTarget::InkTrack(_) => {}
+            EditorTarget::DoneNote | EditorTarget::ZoomNote | EditorTarget::InkPopup | EditorTarget::InkTrack(_) => {}
             EditorTarget::InkHex => self.focus = Some(EditorTarget::InkHex),
             EditorTarget::PickInk => return EditorOutcome::PickInk,
             EditorTarget::Band(choice) => return self.answer_band(choice),

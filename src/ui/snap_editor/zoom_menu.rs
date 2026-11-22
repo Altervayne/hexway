@@ -87,6 +87,8 @@ impl EditorView {
         context.draw_shadow(&[plate], shadow)?;
         context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
         context.outline_shape(&plate, palette.stroke_strong)?;
+        // The plate before its choices, so each choice answers over it.
+        self.hits.push((menu.bounds, EditorTarget::ZoomNote));
         for (item, stop) in menu.items {
             let target = EditorTarget::ZoomChoice(stop);
             if self.is_hot(target).0 {
@@ -114,7 +116,6 @@ impl EditorView {
             let bounds = LogicalRect { top, bottom: top + NOTE_LINE, ..menu.note };
             context.draw_text(line, TextStyle::Caption, bounds, palette.text_tertiary, TextAlignment::Leading)?;
         }
-        self.hits.push((menu.bounds, EditorTarget::ZoomNote));
         Ok(())
     }
 }
