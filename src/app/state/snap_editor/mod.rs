@@ -25,6 +25,7 @@ mod keys;
 mod open;
 mod output;
 mod pick;
+mod pointer;
 mod tip;
 
 // -- Std Imports --
@@ -41,6 +42,7 @@ use crate::screen_tools::{Document, VirtualPoint};
 use crate::ui::EditorView;
 use arrival::Arrival;
 pub(super) use open::EditorCapture;
+pub(super) use pointer::grip_pointer;
 use tip::EditorTipSide;
 
 /// The editors open, oldest first, the serial the next one takes, and the

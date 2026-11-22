@@ -419,7 +419,7 @@ mod tests {
         let device = RenderDevice::new().expect("a render device");
         let bgra = still(&device);
         let blue = ink(30, 80, 200);
-        let text = |plate: bool| MarkKind::Text { bounds: rect(1.0, 4.0, 31.0, 28.0), text: "W\nW".to_owned(), plate };
+        let text = |plate: bool| MarkKind::Text { bounds: rect(1.0, 4.0, 31.0, 28.0), text: "W\nW".to_owned(), plate, wrap: None };
         let mut plated = document();
         plated.add(text(true), blue, 8.0).expect("text on a plate");
         let mut bare = document();

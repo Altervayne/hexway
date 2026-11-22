@@ -1,12 +1,14 @@
-//! The Text tool's box. A click on the still with Text armed opens one, and a
-//! double click on a text mark with Select armed, or Enter on a lone selected
-//! one, opens that mark in one. The box types into a `MarkText`. Enter, Esc, a
-//! click away and a press on any chrome but the strip's text options and the
-//! zoom close it: what it holds becomes a mark, or the mark's new text, in one
-//! undo step, and the editor returns to Select. A new box left empty, or
-//! holding only white space, leaves nothing and keeps Text armed; a mark so
-//! emptied goes. The box is drawn by `text_box_draw`; its clipboard keys,
-//! and what the strip shows of it, are `text_clip`'s.
+//! The Text tool's box. A click on the still with Text armed opens one, or
+//! on a text mark opens that mark in one with the caret where it landed, and
+//! a double click on a text mark with Select armed, or Enter on a lone
+//! selected one, opens that mark too. The box types into a `MarkText`.
+//! Enter, Esc, a click away and a press on any chrome but the strip's text
+//! options and the zoom close it: what it holds becomes a mark, or the mark's
+//! new text, in one undo step, and the editor returns to Select. A new box
+//! left empty, or holding only white space, leaves nothing and keeps Text
+//! armed; a mark so emptied goes. The box is drawn by `text_box_draw`; its
+//! clipboard keys, and what the strip shows of it, are `text_clip`'s, and the
+//! pointer's presses and drags in it `text_pointer`'s.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -20,15 +22,13 @@ use super::target::EditorTarget;
 use super::tools::{NewMark, thickness_width};
 use crate::config::EditorTool;
 use crate::render::{LogicalPoint, MeasureContext, SizedText};
-use crate::screen_tools::{DoubleClick, Document, EditLabel, Hit, Mark, MarkId, MarkKind, Pixel, StillPoint, StillRect, VirtualPoint};
-
-/// How far round the box a press still lands in it, in DIPs.
-const BOX_SLACK: f32 = 6.0;
+use crate::screen_tools::{DoubleClick, Document, EditLabel, Handle, Hit, Mark, MarkId, MarkKind, Pixel, StillPoint, StillRect, VirtualPoint};
 
 /// An open box: its text and the text it opened with, the mark it edits
 /// (none for a new one), its mark's top-left in still pixels, the ink, size
-/// and plate it paints with, its text's width and height as last measured,
-/// and the capture's scale, which the plate's padding is measured in.
+/// and plate it paints with, the width its lines wrap at, its text's width
+/// and height as last measured, and the capture's scale, which the plate's
+/// padding is measured in.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct TextBox {
     pub text: MarkText,
@@ -38,13 +38,14 @@ pub(super) struct TextBox {
     pub ink: Pixel,
     pub size: f32,
     pub plate: bool,
+    pub wrap: Option<f32>,
     pub extent: (f32, f32),
     pub scale: f32,
 }
 
 impl TextBox {
     pub fn sized<'a>(&self, text: &'a str) -> SizedText<'a> {
-        SizedText { text, size: self.size, semibold: true }
+        SizedText { text, size: self.size, semibold: true, wrap: self.wrap }
     }
 
     /// Where the first line starts: in from the top-left by the plate's padding.
@@ -75,33 +76,13 @@ impl TextBox {
         let sized = self.sized(&text);
         let (caret, line) = (measure.sized_caret(sized, self.text.caret()), sized.line_height());
         let y = if down { caret.bottom + line / 2.0 } else { caret.top - line / 2.0 };
+        // The measured height counts the wrapped lines too.
         match y {
             y if y < 0.0 => 0,
-            y if y > sized.lines() as f32 * line => self.text.len(),
+            y if y > self.extent.1 => self.text.len(),
             y => measure.sized_hit(sized, LogicalPoint { x: caret.left, y }),
         }
     }
-}
-
-/// Whether a press on `target` leaves the box open: the strip's text options,
-/// the custom ink's popup, whose colour the box takes, and the zoom.
-fn keeps_box(target: EditorTarget) -> bool {
-    matches!(
-        target,
-        EditorTarget::Ink(_)
-            | EditorTarget::InkPopup
-            | EditorTarget::InkHex
-            | EditorTarget::InkTrack(_)
-            | EditorTarget::PickInk
-            | EditorTarget::Thickness(_)
-            | EditorTarget::Plate
-            | EditorTarget::ZoomOut
-            | EditorTarget::ZoomIn
-            | EditorTarget::ZoomMenu
-            | EditorTarget::ZoomFit
-            | EditorTarget::ZoomChoice(_)
-            | EditorTarget::ZoomNote
-    )
 }
 
 impl EditorView {
@@ -118,29 +99,29 @@ impl EditorView {
         if starts {
             let ((ink, size), point, scale) = (self.brush(), self.exact_point(at), self.capture_scale);
             let (across, down) = text_inset(scale, self.plate);
-            let line = SizedText { text: "", size, semibold: true }.line_height();
+            let line = SizedText { text: "", size, semibold: true, wrap: None }.line_height();
             let corner = StillPoint { x: point.x - across, y: point.y - down - line / 2.0 };
             self.note = None;
-            let (text, opened, plate) = (MarkText::default(), String::new(), self.plate);
-            self.text_box = Some(TextBox { text, opened, editing: None, at: corner, ink, size, plate, extent: (0.0, line), scale });
+            let (text, opened, plate, extent) = (MarkText::default(), String::new(), self.plate, (0.0, line));
+            self.text_box = Some(TextBox { text, opened, editing: None, at: corner, ink, size, plate, wrap: None, extent, scale });
         }
         starts
     }
 
     /// Open the text mark `id` in a box, with the caret after its text.
-    fn reopen(&mut self, document: &Document, id: MarkId) -> bool {
+    pub(super) fn reopen(&mut self, document: &Document, id: MarkId) -> bool {
         let Some(mark) = document.mark(id) else {
             return false;
         };
-        let MarkKind::Text { bounds, text, plate } = &mark.kind else {
+        let MarkKind::Text { bounds, text, plate, wrap } = &mark.kind else {
             return false;
         };
         let scale = self.capture_scale;
         let (across, down) = text_inset(scale, *plate);
         let extent = ((bounds.width() - 2.0 * across).max(0.0), (bounds.height() - 2.0 * down).max(0.0));
         let (at, edited) = (StillPoint { x: bounds.left, y: bounds.top }, MarkText::new(text));
-        let (ink, size, plate, opened) = (mark.ink, mark.width, *plate, edited.text());
-        let opened = TextBox { text: edited, opened, editing: Some(id), at, ink, size, plate, extent, scale };
+        let (ink, size, plate, wrap, opened) = (mark.ink, mark.width, *plate, *wrap, edited.text());
+        let opened = TextBox { text: edited, opened, editing: Some(id), at, ink, size, plate, wrap, extent, scale };
         self.arm(EditorTool::Text);
         (self.text_box, self.note, self.drag) = (Some(opened), None, None);
         true
@@ -155,9 +136,16 @@ impl EditorView {
     }
 
     /// A press on the canvas at `at`, `on` the desktop, at `now`: the second
-    /// press of a double click on a text mark with Select armed opens it.
-    /// Whether it did.
-    pub fn reopen_at(&mut self, document: &Document, (at, on): (LogicalPoint, VirtualPoint), (now, rule): (Instant, DoubleClick)) -> bool {
+    /// press of a double click with Select armed opens a text mark under it,
+    /// and on a text's side grip clears its width, measured by `measure`, in
+    /// one undo step. Whether it did either.
+    pub fn reopen_at(
+        &mut self,
+        document: &mut Document,
+        measure: &MeasureContext<'_>,
+        (at, on): (LogicalPoint, VirtualPoint),
+        (now, rule): (Instant, DoubleClick),
+    ) -> bool {
         let near = |place: VirtualPoint| (on.x - place.x).abs() <= rule.apart.0 / 2 && (on.y - place.y).abs() <= rule.apart.1 / 2;
         let last = self.last_press.replace((now, on));
         let double = last.is_some_and(|(then, place)| now.saturating_duration_since(then) <= rule.within && near(place));
@@ -171,39 +159,12 @@ impl EditorView {
                 self.last_press = None;
                 self.reopen(document, id)
             }
+            Some(Hit::Handle(id, Handle::Left | Handle::Right)) if is_text(id) => {
+                self.last_press = None;
+                self.unwrap_text(document, measure, id)
+            }
             _ => false,
         }
-    }
-
-    /// A press while a box is open, at `at` over `target`: inside the box it
-    /// places the caret, Shift carrying the selection; on the strip's text
-    /// options or the zoom it leaves the box be; anywhere else it closes the
-    /// box. Whether the press goes no further: one on the canvas that closed
-    /// a box with text in it only closes it.
-    pub fn press_while_typing(
-        &mut self,
-        document: &mut Document,
-        measure: &MeasureContext<'_>,
-        (target, at): (Option<EditorTarget>, LogicalPoint),
-        shift: bool,
-    ) -> bool {
-        let Some(open) = self.text_box.as_ref() else {
-            return false;
-        };
-        if target.is_some_and(keeps_box) {
-            return false;
-        }
-        let point = self.exact_point(at);
-        if target.is_none() && open.bounds().inflated(self.in_still(BOX_SLACK)).contains(point) {
-            let (origin, text) = (open.origin(), open.text.text());
-            let index = measure.sized_hit(open.sized(&text), LogicalPoint { x: point.x - origin.x, y: point.y - origin.y });
-            if let Some(open) = self.text_box.as_mut() {
-                open.text.place(index, shift);
-            }
-            return true;
-        }
-        self.commit_text(document, measure);
-        target.is_none() && self.tool != EditorTool::Text
     }
 
     /// A key for the open box. Whether the view changed.
@@ -247,7 +208,7 @@ impl EditorView {
             return false;
         };
         let (text, blank) = (open.text.text(), open.text.is_blank());
-        let kind = MarkKind::Text { bounds: open.bounds(), text: text.clone(), plate: open.plate };
+        let kind = MarkKind::Text { bounds: open.bounds(), text: text.clone(), plate: open.plate, wrap: open.wrap };
         match open.editing {
             None if blank => return true,
             None => self.add_mark(document, NewMark { kind, ink: open.ink, width: open.size }),

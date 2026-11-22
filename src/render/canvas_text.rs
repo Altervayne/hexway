@@ -1,51 +1,42 @@
-//! Text at a size of its own, for the marks of a document: a format per size
-//! and weight, made on first use and kept; lines that break only where the
-//! text breaks them; the caret's place before any character and the character
-//! under a point, for a text box; a layout kept for a canvas to draw again;
+//! Text at a size of its own, for the marks of a document: lines that break
+//! where the text breaks them and, given a width, wrap at it too; the caret's
+//! place before any character, the character under a point and the washes of
+//! a selection, for a text box; a layout kept for a canvas to draw again;
 //! and drawing with grayscale antialiasing, since an exported image cannot
-//! hold ClearType and the canvas shows what the file will hold.
-
-// -- Std Imports --
-use std::cell::RefCell;
+//! hold ClearType and the canvas shows what the file will hold. The formats
+//! are kept in `sized_formats`, and the lines and caret places a layout holds
+//! are read in `laid_lines`.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::{D2D1_DRAW_TEXT_OPTIONS_NO_SNAP, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE};
-use windows::Win32::Graphics::DirectWrite::{
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-    DWRITE_HIT_TEST_METRICS, DWRITE_LINE_SPACING_METHOD_UNIFORM, DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_NO_WRAP,
-    IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat, IDWriteTextLayout,
-};
-use windows::core::{BOOL, PCWSTR, w};
+use windows::Win32::Graphics::DirectWrite::{DWRITE_HIT_TEST_METRICS, DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_WRAP, IDWriteTextLayout};
+use windows::core::BOOL;
 use windows_numerics::Vector2;
 
 // -- Crate Imports --
 use super::Error;
 use super::color::Color;
 use super::geometry::{LogicalPoint, LogicalRect, LogicalSize};
+use super::laid_lines::{caret_x, character_index, cluster_places, laid_lines, snapped};
 use super::render_context::RenderContext;
 use super::text::{MeasureContext, TextCore, text_error};
-use super::text_format::{resolve_family, wide};
-use super::text_style::{FontFamily, uniform_baseline};
 
 /// The height of a line of sized text, in sizes.
-const LINE_BOX: f32 = 1.25;
-/// The size from which text takes the display optical size.
-const DISPLAY_FROM: f32 = 28.0;
+pub(super) const LINE_BOX: f32 = 1.25;
 /// The sizes a format is made at: a size outside is held to them.
-const SMALLEST: f32 = 1.0;
-const LARGEST: f32 = 4096.0;
-/// How many formats are kept before the store starts over.
-const KEPT_FORMATS: usize = 16;
+pub(super) const SMALLEST: f32 = 1.0;
+pub(super) const LARGEST: f32 = 4096.0;
 /// The width a character takes when measuring fails, in sizes.
 const FALLBACK_SHARE: f32 = 0.5;
 
 /// A run of text at a size of its own, in the units it is drawn in. Its
-/// lines break at each `\n` and nowhere else.
+/// lines break at each `\n`, and wrap at `wrap` when it has one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SizedText<'a> {
     pub text: &'a str,
     pub size: f32,
     pub semibold: bool,
+    pub wrap: Option<f32>,
 }
 
 impl SizedText<'_> {
@@ -54,118 +45,19 @@ impl SizedText<'_> {
         self.size.clamp(SMALLEST, LARGEST) * LINE_BOX
     }
 
-    /// How many lines the text takes: one more than its breaks.
+    /// How many lines its breaks make: one more than its breaks.
     pub fn lines(&self) -> usize {
         self.text.matches('\n').count() + 1
     }
-
-    /// The characters from the start of the line holding the character
-    /// boundary `index` to its end, before its break.
-    fn line_around(&self, index: usize) -> (usize, usize) {
-        let characters: Vec<char> = self.text.chars().collect();
-        let index = index.min(characters.len());
-        let start = characters[..index].iter().rposition(|character| *character == '\n').map_or(0, |at| at + 1);
-        let end = characters[index..].iter().position(|character| *character == '\n').map_or(characters.len(), |at| index + at);
-        (start, end)
-    }
-}
-
-/// The UTF-16 offset of the character boundary `index` in `text`.
-fn utf16_offset(text: &str, index: usize) -> u32 {
-    text.chars().take(index).map(|character| character.len_utf16() as u32).sum()
-}
-
-/// The character boundary at or after the UTF-16 offset `offset` in `text`.
-fn character_index(text: &str, offset: u32) -> usize {
-    let mut reached = 0u32;
-    text.chars().take_while(|character| {
-        let before = reached;
-        reached += character.len_utf16() as u32;
-        before < offset
-    })
-    .count()
 }
 
 /// Sized text laid out once, for a canvas to draw frame after frame without
-/// laying it out again, and its extent: the widest line's width and the
-/// lines' height.
+/// laying it out again, and its extent: the widest line's width, or the wrap
+/// width, and the lines' height.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SizedLayout {
     layout: IDWriteTextLayout,
     pub extent: LogicalSize,
-}
-
-// ###########
-// # Formats #
-// ###########
-
-/// The formats sized text has asked for, by size and weight, and the system
-/// collection their families resolve against.
-pub(super) struct SizedFormats {
-    collection: IDWriteFontCollection,
-    kept: RefCell<Vec<(u32, bool, IDWriteTextFormat)>>,
-}
-
-impl SizedFormats {
-    pub(super) fn new(collection: IDWriteFontCollection) -> SizedFormats {
-        SizedFormats { collection, kept: RefCell::new(Vec::new()) }
-    }
-
-    /// The format of `size` and weight, made the first time it is asked for.
-    fn format(&self, factory: &IDWriteFactory, size: f32, semibold: bool) -> Result<IDWriteTextFormat, Error> {
-        let size = size.clamp(SMALLEST, LARGEST);
-        let key = (size.to_bits(), semibold);
-        if let Some((.., format)) = self.kept.borrow().iter().find(|(bits, weight, _)| (*bits, *weight) == key) {
-            return Ok(format.clone());
-        }
-        let format = create_sized_format(factory, &self.collection, size, semibold)?;
-        let mut kept = self.kept.borrow_mut();
-        if kept.len() >= KEPT_FORMATS {
-            kept.clear();
-        }
-        kept.push((key.0, key.1, format.clone()));
-        Ok(format)
-    }
-}
-
-/// A format of `size`: the text optical size, the display one from
-/// `DISPLAY_FROM`, never wrapped, and a uniform line box of `LINE_BOX` sizes
-/// with the baseline placed as CSS does.
-fn create_sized_format(
-    factory: &IDWriteFactory,
-    collection: &IDWriteFontCollection,
-    size: f32,
-    semibold: bool,
-) -> Result<IDWriteTextFormat, Error> {
-    let weight = if semibold { DWRITE_FONT_WEIGHT_SEMI_BOLD } else { DWRITE_FONT_WEIGHT_NORMAL };
-    let family = if size >= DISPLAY_FROM { FontFamily::Display } else { FontFamily::Text };
-    let (family_name, metrics) = resolve_family(collection, family, weight)?;
-    let wide_name = wide(family_name);
-    // SAFETY: the system collection (`None`) and a null-terminated family name.
-    let format = unsafe {
-        factory.CreateTextFormat(
-            PCWSTR(wide_name.as_ptr()),
-            None,
-            weight,
-            DWRITE_FONT_STYLE_NORMAL,
-            DWRITE_FONT_STRETCH_NORMAL,
-            size,
-            w!("en-us"),
-        )
-    }
-    .map_err(text_error)?;
-    let design_units = f32::from(metrics.designUnitsPerEm.max(1));
-    let ascent = f32::from(metrics.ascent) * size / design_units;
-    let descent = f32::from(metrics.descent) * size / design_units;
-    let line_box = size * LINE_BOX;
-    // SAFETY: configures the format just created.
-    unsafe {
-        format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP).map_err(text_error)?;
-        format
-            .SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, line_box, uniform_baseline(line_box, ascent, descent))
-            .map_err(text_error)?;
-    }
-    Ok(format)
 }
 
 // ##########
@@ -173,12 +65,18 @@ fn create_sized_format(
 // ##########
 
 impl TextCore {
-    /// A transient layout of `sized`, unbounded.
+    /// A transient layout of `sized`, unbounded unless it wraps.
     fn sized_layout(&self, sized: SizedText<'_>) -> Result<IDWriteTextLayout, Error> {
         let format = self.sized.format(&self.factory, sized.size, sized.semibold)?;
         let encoded: Vec<u16> = sized.text.encode_utf16().collect();
+        let width = sized.wrap.map_or(f32::MAX, |wrap| wrap.max(0.0));
         // SAFETY: a valid format; `encoded` outlives the call.
-        unsafe { self.factory.CreateTextLayout(&encoded, &format, f32::MAX, f32::MAX) }.map_err(text_error)
+        let layout = unsafe { self.factory.CreateTextLayout(&encoded, &format, width, f32::MAX) }.map_err(text_error)?;
+        if sized.wrap.is_some() {
+            // SAFETY: configures the layout just made; the shared format stays unwrapped.
+            unsafe { layout.SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP) }.map_err(text_error)?;
+        }
+        Ok(layout)
     }
 
     /// `sized` laid out and measured, kept to draw again.
@@ -187,37 +85,53 @@ impl TextCore {
         let mut metrics = DWRITE_TEXT_METRICS::default();
         // SAFETY: a valid layout writes its metrics into `metrics`.
         unsafe { layout.GetMetrics(&mut metrics) }.map_err(text_error)?;
-        let extent = LogicalSize { width: metrics.widthIncludingTrailingWhitespace, height: sized.lines() as f32 * sized.line_height() };
-        Ok(SizedLayout { layout, extent })
+        let lines = laid_lines(&layout, sized.text, &cluster_places(&layout, sized.text)?)?.len();
+        let width = sized.wrap.unwrap_or(metrics.widthIncludingTrailingWhitespace);
+        Ok(SizedLayout { layout, extent: LogicalSize { width, height: lines as f32 * sized.line_height() } })
     }
 
     fn sized_caret(&self, sized: SizedText<'_>, index: usize) -> Result<LogicalRect, Error> {
-        let (start, _) = sized.line_around(index);
-        let top = sized.text.chars().take(index).filter(|character| *character == '\n').count() as f32 * sized.line_height();
-        let mut x = 0.0f32;
-        if index > start {
-            let layout = self.sized_layout(sized)?;
-            let (mut y, mut metrics) = (0.0f32, DWRITE_HIT_TEST_METRICS::default());
-            // SAFETY: a valid layout writes the trailing edge of the character
-            // before the caret, a UTF-16 offset inside its own text.
-            unsafe { layout.HitTestTextPosition(utf16_offset(sized.text, index - 1), true, &mut x, &mut y, &mut metrics) }
-                .map_err(text_error)?;
-        }
+        let layout = self.sized_layout(sized)?;
+        let places = cluster_places(&layout, sized.text)?;
+        let lines = laid_lines(&layout, sized.text, &places)?;
+        let index = snapped(&places, index);
+        let line = lines.iter().position(|line| (line.start..=line.last).contains(&index)).unwrap_or(lines.len() - 1);
+        let (x, top) = (caret_x(&layout, sized.text, index, lines[line].start)?, line as f32 * sized.line_height());
         Ok(LogicalRect { left: x, top, right: x, bottom: top + sized.line_height() })
     }
 
     fn sized_hit(&self, sized: SizedText<'_>, at: LogicalPoint) -> Result<usize, Error> {
         let line_height = sized.line_height();
-        let line = (at.y / line_height).floor().clamp(0.0, (sized.lines() - 1) as f32);
-        let line_start = sized.text.split('\n').take(line as usize).map(|text| text.chars().count() + 1).sum::<usize>();
-        let (start, end) = sized.line_around(line_start);
         let layout = self.sized_layout(sized)?;
+        let places = cluster_places(&layout, sized.text)?;
+        let lines = laid_lines(&layout, sized.text, &places)?;
+        let line = ((at.y / line_height).floor().max(0.0) as usize).min(lines.len() - 1);
         let (mut trailing, mut inside, mut metrics) = (BOOL::default(), BOOL::default(), DWRITE_HIT_TEST_METRICS::default());
+        let y = (line as f32 + 0.5) * line_height;
         // SAFETY: a valid layout writes the cluster under the point.
-        unsafe { layout.HitTestPoint(at.x, (line + 0.5) * line_height, &mut trailing, &mut inside, &mut metrics) }
-            .map_err(text_error)?;
+        unsafe { layout.HitTestPoint(at.x, y, &mut trailing, &mut inside, &mut metrics) }.map_err(text_error)?;
         let offset = metrics.textPosition + if trailing.as_bool() { metrics.length } else { 0 };
-        Ok(character_index(sized.text, offset).clamp(start, end))
+        Ok(snapped(&places, character_index(sized.text, offset).clamp(lines[line].start, lines[line].last)))
+    }
+
+    fn sized_washes(&self, sized: SizedText<'_>, (from, to): (usize, usize), share: f32) -> Result<Vec<LogicalRect>, Error> {
+        let layout = self.sized_layout(sized)?;
+        let mut washes = Vec::new();
+        for (index, line) in laid_lines(&layout, sized.text, &cluster_places(&layout, sized.text)?)?.iter().enumerate() {
+            if from >= to || from > line.last || to <= line.start {
+                continue;
+            }
+            let left = caret_x(&layout, sized.text, from.max(line.start), line.start)?;
+            // A wrapped line's last character ends at its right; a selected break shows past it.
+            let right = match to > line.last {
+                true if line.wrapped => caret_x(&layout, sized.text, line.last + 1, line.start)?,
+                true => caret_x(&layout, sized.text, line.last, line.start)? + sized.size * share,
+                false => caret_x(&layout, sized.text, to, line.start)?,
+            };
+            let top = index as f32 * sized.line_height();
+            washes.push(LogicalRect { left, top, right, bottom: top + sized.line_height() });
+        }
+        Ok(washes)
     }
 }
 
@@ -226,13 +140,14 @@ impl TextCore {
 // ################
 
 impl MeasureContext<'_> {
-    /// The width of the widest line of `sized` and the height of its lines.
-    /// A failure measures half a size a character of the longest line, at
-    /// least one, so a box round it never closes up.
+    /// The width of the widest line of `sized`, or its wrap width, and the
+    /// height of its lines. A failure measures half a size a character of the
+    /// longest line, at least one, so a box round it never closes up.
     pub fn sized_extent(&self, sized: SizedText<'_>) -> LogicalSize {
         self.text_core.kept_layout(sized).map(|kept| kept.extent).unwrap_or_else(|_| {
             let longest = sized.text.split('\n').map(|line| line.chars().count()).max().unwrap_or(0);
-            LogicalSize { width: longest.max(1) as f32 * sized.size * FALLBACK_SHARE, height: sized.lines() as f32 * sized.line_height() }
+            let width = sized.wrap.unwrap_or(longest.max(1) as f32 * sized.size * FALLBACK_SHARE);
+            LogicalSize { width, height: sized.lines() as f32 * sized.line_height() }
         })
     }
 
@@ -255,6 +170,13 @@ impl MeasureContext<'_> {
     /// the point is in. A failure finds the start.
     pub fn sized_hit(&self, sized: SizedText<'_>, at: LogicalPoint) -> usize {
         self.text_core.sized_hit(sized, at).unwrap_or(0)
+    }
+
+    /// The washes of the characters `from..to` of `sized`, one a line, from
+    /// the text's top-left; a selected break shows `share` sizes past its
+    /// line's end. A failure shows none.
+    pub fn sized_washes(&self, sized: SizedText<'_>, selected: (usize, usize), share: f32) -> Vec<LogicalRect> {
+        self.text_core.sized_washes(sized, selected, share).unwrap_or_default()
     }
 }
 
@@ -298,11 +220,12 @@ impl RenderContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{SizedText, character_index, utf16_offset};
+    use super::SizedText;
+    use crate::render::laid_lines::{character_index, utf16_offset};
     use crate::render::{Color, LogicalPoint, LogicalRect, RenderDevice};
 
     fn sized(text: &str) -> SizedText<'_> {
-        SizedText { text, size: 20.0, semibold: true }
+        SizedText { text, size: 20.0, semibold: true, wrap: None }
     }
 
     #[test]
@@ -323,6 +246,7 @@ mod tests {
         assert!(three.width < one.width && three.width > 0.0, "the widest line: {} of {}", three.width, one.width);
         let bigger = measure.sized_extent(SizedText { size: 40.0, ..sized("Check the total") });
         assert!(bigger.width > one.width * 1.8, "a size of its own");
+        assert_eq!(measure.sized_extent(sized("a\n")).height, 50.0, "a break at the end opens an empty line");
     }
 
     #[test]
@@ -341,6 +265,59 @@ mod tests {
         assert_eq!(measure.sized_hit(text, LogicalPoint { x: 4.0, y: 400.0 }), count, "below: the empty last line");
         let second = measure.sized_caret(text, 3);
         assert!(second.left > measure.sized_caret(text, 1).left, "carets move along the line");
+    }
+
+    #[test]
+    fn a_wrapped_text_breaks_at_its_width_and_its_carets_and_washes_follow_the_lines() {
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let words = "one two three four five six";
+        let single = measure.sized_extent(sized(words));
+        let wrapped = SizedText { wrap: Some(single.width / 2.0), ..sized(words) };
+        let extent = measure.sized_extent(wrapped);
+        assert_eq!(extent.width, single.width / 2.0, "as wide as it wraps");
+        assert!(extent.height >= 50.0 && extent.height % 25.0 == 0.0, "two lines or more, each a line box: {}", extent.height);
+        let count = words.chars().count();
+        for index in 0..=count {
+            let caret = measure.sized_caret(wrapped, index);
+            assert!(caret.left <= single.width / 2.0 + 1.0, "caret {index} inside the width: {caret:?}");
+            let middle = LogicalPoint { x: caret.left, y: (caret.top + caret.bottom) / 2.0 };
+            assert_eq!(measure.sized_hit(wrapped, middle), index, "caret {index} at {caret:?}");
+        }
+        let washes = measure.sized_washes(wrapped, (0, count), 0.3);
+        assert_eq!(washes.len() as f32 * 25.0, extent.height, "a wash a line");
+        let broken = measure.sized_washes(sized("ab\ncd"), (1, 4), 0.3);
+        assert_eq!(broken.len(), 2);
+        assert!(broken[0].right > measure.sized_caret(sized("ab\ncd"), 2).left, "the selected break shows past its line");
+    }
+
+    #[test]
+    fn every_point_on_a_wrapped_text_of_clusters_hits_a_cluster_boundary() {
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        // An emoji with a skin tone, a flag and a letter with a combining accent, each two characters.
+        let clusters = ["a", "\u{1F44D}\u{1F3FD}", "\u{1F1EB}\u{1F1F7}", "e\u{301}", " ", "\u{1F44D}\u{1F3FD}", "e\u{301}", "\u{1F1EB}\u{1F1F7}", "b"];
+        let text: String = clusters.concat();
+        let boundaries: Vec<usize> = clusters
+            .iter()
+            .scan(0, |reached, cluster| {
+                *reached += cluster.chars().count();
+                Some(*reached)
+            })
+            .chain([0])
+            .collect();
+        let wrapped = SizedText { wrap: Some(50.0), ..sized(&text) };
+        let extent = measure.sized_extent(wrapped);
+        assert!(extent.height >= 50.0, "it wraps: {}", extent.height);
+        for row in 0..(extent.height / 5.0) as usize {
+            for column in -2..=14 {
+                let at = LogicalPoint { x: column as f32 * 5.0, y: row as f32 * 5.0 + 1.0 };
+                let hit = measure.sized_hit(wrapped, at);
+                assert!(boundaries.contains(&hit), "{at:?} hit {hit}, inside a cluster");
+            }
+        }
+        let inside = measure.sized_caret(wrapped, 2);
+        assert_eq!(inside, measure.sized_caret(wrapped, 1), "a caret inside a cluster stands before it");
     }
 
     #[test]

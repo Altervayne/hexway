@@ -2,26 +2,23 @@
 //! armed. A click takes the topmost mark under it (Shift adds or takes one
 //! off), a drag from a mark moves the selection, a drag from a grip of a lone
 //! selected mark resizes it, and a drag from empty canvas sweeps a marquee. A
-//! drag changes nothing in the document while it lasts: the view shows the
-//! marks as they would be, and the drag ends as one `Edit` for the window to
-//! apply, one undo step. A mark a drawing tool just made is selected too, and
-//! arming any tool but Select drops the selection.
+//! side grip of a lone selected text sets the width its lines wrap at
+//! (`text_wrap`). A drag changes nothing in the document while it lasts: the
+//! view shows the marks as they would be, and the drag ends as one `Edit` for
+//! the window to apply, one undo step. A mark a drawing tool just made is
+//! selected too, and arming any tool but Select drops the selection. What
+//! lies under the pointer, and the shape it shows there, are `pointer`'s.
 
 // -- Crate Imports --
 use super::EditorView;
-use super::edit::{Edit, Pull, family_of};
+use super::edit::{Edit, Pull, family_of, wrapped};
 use super::tools::thickness_width;
 use crate::config::EditorTool;
 use crate::render::LogicalPoint;
-use crate::screen_tools::{Document, Handle, Hit, Mark, MarkId, Pixel, StillPoint, StillRect, handles, hit_at};
+use crate::screen_tools::{Document, Handle, Hit, Mark, MarkId, MarkKind, Pixel, StillPoint, StillRect, handles};
 
-/// How far from a thin mark a click still takes it, and from a grip, in DIPs.
-const BODY_SLACK: f32 = 6.0;
-pub(super) const GRIP_SLACK: f32 = 8.0;
 /// The least a marquee spans, in still pixels; less is a click on the canvas.
 const MIN_MARQUEE: f32 = 2.0;
-/// A side shorter than this many DIPs shows no grip at its middle.
-const MIDDLE_GRIP_SPAN: f32 = 32.0;
 
 /// The drag in progress, in still pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -32,7 +29,13 @@ pub(super) enum Drag {
     /// A grip pulled: the pointer went down at `from` and is at `to`, and the
     /// grip follows it at the offset `grab` the press found it at.
     Resize { id: MarkId, handle: Handle, from: StillPoint, to: StillPoint, grab: (f32, f32), shift: bool },
+    /// A text's side grip pulled, as a resize's: its lines wrap at the width
+    /// the grip reached, and the text measured at it fits in the bounds of
+    /// `fitted`, once the pointer has moved.
+    Wrap { id: MarkId, handle: Handle, from: StillPoint, to: StillPoint, grab: f32, fitted: Option<(StillRect, f32)> },
     Marquee { from: StillPoint, to: StillPoint, shift: bool },
+    /// A press in the open text box, selecting its text as the pointer moves.
+    Text,
 }
 
 /// What the strip shows while a mark is selected: that mark's family, ink
@@ -117,49 +120,6 @@ impl EditorView {
         dips / self.zoom.per_pixel()
     }
 
-    /// Whether the grip of `mark` is drawn, and answers: a side too short
-    /// to hold three grips keeps none at its middle.
-    pub(super) fn grip_shown(&self, mark: &Mark, handle: Handle) -> bool {
-        let frame = mark.frame();
-        let side = match handle {
-            Handle::Top | Handle::Bottom => frame.width(),
-            Handle::Left | Handle::Right => frame.height(),
-            _ => return true,
-        };
-        side * self.zoom.per_pixel() >= MIDDLE_GRIP_SPAN
-    }
-
-    /// What lies under `at`: a grip of the lone selected mark, with Select
-    /// armed, else the topmost mark.
-    pub(super) fn pick(&self, document: &Document, at: LogicalPoint) -> Option<Hit> {
-        let exact = self.exact_point(at);
-        let lone: &[MarkId] = if self.tool == EditorTool::Select { &self.selection } else { &[] };
-        if let [lone] = lone {
-            let marks = document.marks();
-            let grabbed = hit_at(marks, &[*lone], exact, self.in_still(GRIP_SLACK));
-            let shown = |hit: &Hit| match hit {
-                Hit::Handle(id, handle) => document.mark(*id).is_some_and(|mark| self.grip_shown(mark, *handle)),
-                Hit::Body(_) => false,
-            };
-            if grabbed.as_ref().is_some_and(shown) {
-                return grabbed;
-            }
-        }
-        hit_at(document.marks(), &[], exact, self.in_still(BODY_SLACK))
-    }
-
-    /// The pointer is at `at`: the grip under it lights. Whether that changed.
-    pub fn hover_grip(&mut self, document: &Document, at: LogicalPoint) -> bool {
-        if self.selection.len() != 1 || self.tool != EditorTool::Select {
-            return self.grip.take().is_some();
-        }
-        let over = match self.pick(document, at) {
-            Some(Hit::Handle(id, handle)) if self.over_canvas(at) && self.drag.is_none() => Some((id, handle)),
-            _ => None,
-        };
-        std::mem::replace(&mut self.grip, over) != over
-    }
-
     /// The pull of a grip the pointer is at `to` on, holding it where the
     /// press found it.
     fn pull(&self, (handle, to, grab): (Handle, StillPoint, (f32, f32)), shift: bool) -> Pull {
@@ -180,7 +140,11 @@ impl EditorView {
             Some(Hit::Handle(id, handle)) => {
                 let place = document.mark(id).and_then(|mark| handles(mark).into_iter().find(|(held, _)| *held == handle));
                 let grab = place.map_or((0.0, 0.0), |(_, place)| (place.x - on.x, place.y - on.y));
-                self.drag = Some(Drag::Resize { id, handle, from: on, to: on, grab, shift });
+                let text = document.mark(id).is_some_and(|mark| matches!(mark.kind, MarkKind::Text { .. }));
+                self.drag = Some(match text {
+                    true => Drag::Wrap { id, handle, from: on, to: on, grab: grab.0, fitted: None },
+                    false => Drag::Resize { id, handle, from: on, to: on, grab, shift },
+                });
             }
             Some(Hit::Body(id)) if shift => match self.selection.iter().position(|held| *held == id) {
                 Some(place) => {
@@ -218,7 +182,12 @@ impl EditorView {
                 (*to, *held) = (now, shift);
                 changed
             }
-            None => false,
+            // The text measured at the new width is what shows; `fit_wrap` measures it.
+            Some(Drag::Wrap { to, .. }) => {
+                *to = now;
+                false
+            }
+            Some(Drag::Text) | None => false,
         }
     }
 
@@ -244,6 +213,8 @@ impl EditorView {
             Drag::Move { by, .. } => Some(Edit::Move { ids: self.selection.clone(), by }),
             Drag::Resize { from, to, .. } if from == to => None,
             Drag::Resize { id, handle, to, grab, shift, .. } => Some(Edit::Resize { id, pull: self.pull((handle, to, grab), shift) }),
+            Drag::Wrap { id, fitted: Some((bounds, wrap)), .. } => Some(Edit::Wrap { id, bounds, wrap: Some(wrap) }),
+            Drag::Wrap { .. } | Drag::Text => None,
             Drag::Marquee { from, to, shift } => {
                 let area = StillRect::from_corners(from, to);
                 if area.width().max(area.height()) >= MIN_MARQUEE {
@@ -271,6 +242,9 @@ impl EditorView {
             Some(Drag::Resize { id, handle, to, grab, shift, .. }) => {
                 let pull = self.pull((handle, to, grab), shift);
                 document.mark(id).map(|mark| pull.of(mark)).into_iter().collect()
+            }
+            Some(Drag::Wrap { id, fitted: Some((bounds, wrap)), .. }) => {
+                document.mark(id).map(|mark| wrapped(mark, bounds, Some(wrap))).into_iter().collect()
             }
             _ => Vec::new(),
         };

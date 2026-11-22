@@ -11,23 +11,27 @@
 //! `canvas_input`). A drag of a drawing tool is a `gesture`, made into a mark
 //! with the width and ink of `tools`. With Select armed a press selects and
 //! drags (`select`, whose edits are `edit` and whose frames and grips are
-//! `select_chrome`), and the keys (`keys`) arm tools, walk the undo, edit the
-//! selection and walk a Tab ring over the rail and strip. The Crop tool edits
-//! a rectangle over the still and applies it to the document (`crop`). The
-//! view holds what the chrome remembers between frames: the armed tool and
-//! its ink, thickness and toggles, what Done does, the zoom, the pointer's
-//! place, the selection, what the last Copy or Save as came to, and the
-//! places the last frame drew, which the pointer is tested against. The tips
-//! of the rail's cells and of Done are in `tip`. The Text tool types in a
-//! box (`text_box`, drawn by `text_box_draw`) over the text model of
-//! `mark_text`, sharing its text with the clipboard (`text_clip`). The
-//! custom ink cell opens a popup choosing its colour (`ink_popup`, drawn by
-//! `ink_popup_draw`, with its keys in `ink_popup_keys`). Closing an edited
-//! capture asks first, in a band under the strip (`close_band`).
+//! `select_chrome`; a text's side grips set its width in `text_wrap`), the
+//! pointer shows the shape of what it is over (`pointer`), and the keys
+//! (`keys`) arm tools, walk the undo, edit the selection and walk a Tab ring
+//! over the rail and strip. The Crop tool edits a rectangle over the still
+//! and applies it to the document (`crop`). The view holds what the chrome
+//! remembers between frames: the armed tool and its ink, thickness and
+//! toggles, what Done does, the zoom, the pointer's place, the selection,
+//! what the last Copy or Save as came to, and the places the last frame drew,
+//! which the pointer is tested against. The tips of the rail's cells and of
+//! Done are in `tip`. The Text tool types in a box (`text_box`, drawn by
+//! `text_box_draw`, its caret blinking by `caret_blink`, its text selected
+//! by the pointer in `text_pointer`) over the text model of `mark_text`,
+//! sharing its text with the clipboard (`text_clip`). The custom ink cell
+//! opens a popup choosing its colour (`ink_popup`, drawn by `ink_popup_draw`,
+//! with its keys in `ink_popup_keys`). Closing an edited capture asks first,
+//! in a band under the strip (`close_band`).
 
 // Submodules.
 mod canvas_input;
 mod caption;
+mod caret_blink;
 mod choice;
 mod close_band;
 mod crop;
@@ -55,6 +59,7 @@ mod layout;
 mod mark_text;
 mod paint;
 mod paint_cache;
+mod pointer;
 mod rail;
 mod select;
 mod select_chrome;
@@ -68,6 +73,10 @@ mod text_box_draw;
 #[cfg(test)]
 mod text_box_tests;
 mod text_clip;
+#[cfg(test)]
+mod text_drag_tests;
+mod text_pointer;
+mod text_wrap;
 mod tip;
 mod tools;
 mod view;
@@ -82,6 +91,7 @@ use crate::config::{
 };
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::screen_tools::{EditLabel, Handle, MarkId, StillRect, VirtualPoint};
+use caret_blink::CaretBlink;
 use gesture::Gesture;
 use crop::CropState;
 use ink_popup::InkPopup;
@@ -92,6 +102,7 @@ use tools::MarkNote;
 use view::ZoomView;
 
 pub use canvas_input::ZoomKey;
+pub use caret_blink::CaretTimer;
 pub use close_band::BandKey;
 pub use draw::{EditorLook, draw_snap_editor};
 pub use draw_canvas::EditorScene;
@@ -101,6 +112,7 @@ pub use layout::EDITOR_MINIMUM;
 pub use layout::{EDITOR_CAPTION_HEIGHT, caption_cells, minimum_size, open_size};
 pub use mark_text::BoxKey;
 pub use paint::{BaseStill, paint_document};
+pub use pointer::EditorPointer;
 pub use strip::HideStyle;
 pub use target::{CaptionPart, EditorOutcome, EditorTarget};
 pub use text_clip::{ClipKey, TextClipboard};
@@ -173,8 +185,10 @@ pub struct EditorView {
     /// canvas went down, which a double click is told by.
     text_box: Option<TextBox>,
     last_press: Option<(Instant, VirtualPoint)>,
-    /// The box and zoom the system caret was last placed for.
+    /// The box and zoom the system caret was last placed for, and the drawn
+    /// caret's blink.
     caret_key: Option<(Option<TextBox>, ZoomView)>,
+    blink: CaretBlink,
     /// The window is the one in front, and is maximized.
     active: bool,
     maximized: bool,
@@ -226,6 +240,7 @@ impl EditorView {
             text_box: None,
             last_press: None,
             caret_key: None,
+            blink: CaretBlink::default(),
             active: false,
             maximized: false,
             hits: Vec::new(),

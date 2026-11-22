@@ -5,7 +5,7 @@
 //! BGRA, top row first, averaged as they stand.
 
 // -- Crate Imports --
-use super::mark::StillRect;
+use super::still::StillRect;
 
 /// The cell sizes a Mosaic mark offers, in still pixels.
 pub const BLOCK_SIZES: [u32; 3] = [8, 12, 20];
@@ -81,7 +81,7 @@ fn average(pixels: &[u8], width: u32, left: u32, top: u32, right: u32, bottom: u
 #[cfg(test)]
 mod tests {
     use super::{blocks, clamp_block};
-    use crate::screen_tools::snap::editor::mark::StillRect;
+    use crate::screen_tools::snap::editor::still::StillRect;
 
     fn rect(left: f32, top: f32, right: f32, bottom: f32) -> StillRect {
         StillRect { left, top, right, bottom }

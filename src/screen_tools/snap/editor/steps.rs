@@ -35,7 +35,8 @@ mod tests {
     use super::{count, has_room, number_of};
     use crate::screen_tools::session::frame_set::Pixel;
     use crate::screen_tools::snap::editor::limits::MAX_STEPS;
-    use crate::screen_tools::snap::editor::mark::{Mark, MarkId, MarkKind, StillPoint, StillRect};
+    use crate::screen_tools::snap::editor::mark::{Mark, MarkId, MarkKind};
+    use crate::screen_tools::snap::editor::still::{StillPoint, StillRect};
 
     const INK: Pixel = Pixel { red: 0, green: 0, blue: 0 };
 

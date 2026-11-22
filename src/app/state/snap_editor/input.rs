@@ -39,7 +39,7 @@ const WHEEL_NOTCH: f32 = 120.0;
 
 impl EditorInstance {
     /// `position`, a client pixel, in the window's DIPs.
-    fn point_at(&self, position: PhysicalPoint) -> LogicalPoint {
+    pub(super) fn point_at(&self, position: PhysicalPoint) -> LogicalPoint {
         let (dpi, _) = self.surface.scale_and_size();
         let scale = DpiScale::from_dots_per_inch(dpi);
         LogicalPoint { x: scale.physical_to_logical(position.x), y: scale.physical_to_logical(position.y) }
@@ -125,8 +125,8 @@ impl AppState {
         let changed = match event {
             MouseEvent::Moved { position } => {
                 let over = editor.target_at(position);
-                let (at, shift) = (editor.point_at(position), shift_held());
-                let (panned, drawn) = (editor.view.pan_to(at), editor.view.drag_mark(at, shift) | editor.view.drag_select(at, shift));
+                let (at, shift, measure) = (editor.point_at(position), shift_held(), self.render_device.text_core().measure_context());
+                let (panned, drawn) = (editor.view.pan_to(at), editor.view.drag_to(&editor.document, &measure, at, shift));
                 let grip = editor.view.hover_grip(&editor.document, at);
                 editor.view.hover(over) | panned | drawn | grip | editor.view.drag_track(at)
             }
@@ -148,7 +148,8 @@ impl AppState {
                     let panning = reaches && space_held() && editor.view.begin_pan(on_canvas);
                     let on_still = reaches && !panning && over.is_none();
                     let view = &mut editor.view;
-                    let opened = on_still && view.reopen_at(&editor.document, (on_canvas, at), (now, rule));
+                    let opened = on_still && view.reopen_at(&mut editor.document, &measure, (on_canvas, at), (now, rule));
+                    let opened = opened || (on_still && view.write_into(&editor.document, &measure, on_canvas));
                     let begun = on_still && (opened || view.begin_mark(on_canvas) || view.begin_text(on_canvas));
                     let drawing = begun || (on_still && view.begin_select(&editor.document, on_canvas, modifiers.shift));
                     let pressed = !panning && (view.press(over) | drawing);
@@ -168,7 +169,9 @@ impl AppState {
                 let reaches = editor.arrival.lets_release();
                 let over = editor.target_at(position).filter(|_| reaches);
                 let held = editor.view.holds_press() | editor.view.holds_mark() | editor.view.holds_drag();
-                let at = editor.point_at(position);
+                let (at, measure) = (editor.point_at(position), self.render_device.text_core().measure_context());
+                // An edit's drag follows the pointer to where it came up, then ends.
+                editor.view.drag_edit(&editor.document, &measure, at, modifiers.shift);
                 if let Some(mark) = editor.view.end_mark(at, modifiers.shift) {
                     editor.view.add_mark(&mut editor.document, mark);
                 }
@@ -176,7 +179,6 @@ impl AppState {
                     editor.view.make_edit(&mut editor.document, &edit);
                 }
                 outcome = editor.view.release(over);
-                let measure = self.render_device.text_core().measure_context();
                 held | panned | editor.view.act(&mut editor.document, &measure, outcome)
             }
             MouseEvent::Wheel { delta, position, modifiers } => {

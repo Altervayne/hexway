@@ -1,9 +1,9 @@
 //! What an edit of the selection does to the document, each one undo step: a
-//! move, a resize by one grip, a delete, or a new ink or thickness. An edit is
-//! plain data, so the preview a drag shows and the mark the document keeps at
-//! its end come out of the one routine and cannot differ. The view makes
-//! edits, adds a mark a drag made and walks the undo in the document the
-//! window holds, and follows it after each.
+//! move, a resize by one grip, a text's new width, a delete, or a new ink or
+//! thickness. An edit is plain data, so the preview a drag shows and the mark
+//! the document keeps at its end come out of the one routine and cannot
+//! differ. The view makes edits, adds a mark a drag made and walks the undo in
+//! the document the window holds, and follows it after each.
 
 // -- Crate Imports --
 use super::EditorView;
@@ -11,6 +11,7 @@ use super::gesture::snap_angle;
 use super::keys::{EditorKey, KeyEffect};
 use super::paint_cache::text_inset;
 use super::target::EditorOutcome;
+use super::text_wrap::MIN_WRAP_SIZES;
 use super::tools::{NewMark, thickness_width};
 use crate::config::EditorTool;
 use crate::render::{MeasureContext, SizedText};
@@ -38,10 +39,16 @@ pub enum Edit {
     Resize { id: MarkId, pull: Pull },
     Delete(Vec<MarkId>),
     /// An ink, a thickness place (0 thin to 2 thick), or both, for a capture
-    /// taken at `scale`; a text mark takes the bounds in `fits`, measured at
-    /// its new size.
-    Restyle { ids: Vec<MarkId>, ink: Option<Pixel>, place: Option<usize>, scale: f32, fits: Vec<(MarkId, StillRect)> },
+    /// taken at `scale`; a text mark takes the bounds and wrap width in
+    /// `fits`, measured at its new size.
+    Restyle { ids: Vec<MarkId>, ink: Option<Pixel>, place: Option<usize>, scale: f32, fits: Vec<TextFit> },
+    /// A text mark's lines wrapped at `wrap` still pixels, or not wrapped, in
+    /// `bounds`.
+    Wrap { id: MarkId, bounds: StillRect, wrap: Option<f32> },
 }
+
+/// A text mark measured anew: its bounds and the width its lines wrap at.
+pub(super) type TextFit = (MarkId, StillRect, Option<f32>);
 
 impl Edit {
     /// Make the change as one undo step; one that changes nothing makes none.
@@ -53,20 +60,35 @@ impl Edit {
             Edit::Restyle { ids, ink, place, scale, fits } => {
                 document.update(ids, EditLabel::Restyled, |mark| restyled(mark, (*ink, *place), (*scale, fits)))
             }
+            Edit::Wrap { id, bounds, wrap } => document.update(&[*id], EditLabel::Resized, |mark| wrapped(mark, *bounds, *wrap)),
         }
     }
 }
 
-/// The bounds of the text mark `mark` with its text at `size`, on a capture
-/// taken at `scale`: its top-left kept, the text measured anew.
-fn text_fit(mark: &Mark, size: f32, scale: f32, measure: &MeasureContext<'_>) -> Option<(MarkId, StillRect)> {
-    let MarkKind::Text { bounds, text, plate } = &mark.kind else {
+/// The text mark `mark` with its text at `size`, on a capture taken at
+/// `scale`, measured anew with its top-left kept. While `wraps`, its lines
+/// wrap as they did, at no less than `MIN_WRAP_SIZES` sizes; else they no
+/// longer wrap.
+pub(super) fn text_fit(mark: &Mark, (size, wraps): (f32, bool), scale: f32, measure: &MeasureContext<'_>) -> Option<TextFit> {
+    let MarkKind::Text { bounds, text, plate, wrap } = &mark.kind else {
         return None;
     };
-    let extent = measure.sized_extent(SizedText { text, size, semibold: true });
+    let wrap = wrap.filter(|_| wraps).map(|wrap| wrap.max(MIN_WRAP_SIZES * size));
+    let extent = measure.sized_extent(SizedText { text, size, semibold: true, wrap });
     let (across, down) = text_inset(scale, *plate);
     let (right, bottom) = (bounds.left + extent.width + 2.0 * across, bounds.top + extent.height + 2.0 * down);
-    Some((mark.id, StillRect { right, bottom, ..*bounds }))
+    Some((mark.id, StillRect { right, bottom, ..*bounds }, wrap))
+}
+
+/// The text mark `mark` wrapped at `wrap`, or not, in `bounds`; any other
+/// mark as it is.
+pub(super) fn wrapped(mark: &Mark, bounds: StillRect, wrap: Option<f32>) -> Mark {
+    match &mark.kind {
+        MarkKind::Text { text, plate, .. } => {
+            Mark { kind: MarkKind::Text { bounds, text: text.clone(), plate: *plate, wrap }, ..mark.clone() }
+        }
+        _ => mark.clone(),
+    }
 }
 
 impl EditorView {
@@ -101,7 +123,7 @@ impl EditorView {
         let (ids, scale) = (self.selection.clone(), self.capture_scale);
         let size = place.map(|place| thickness_width(EditorTool::Text, place, scale));
         let marks = self.selection.iter().filter_map(|id| document.mark(*id));
-        let fits = size.map(|size| marks.filter_map(|mark| text_fit(mark, size, scale, measure)).collect()).unwrap_or_default();
+        let fits = size.map(|size| marks.filter_map(|mark| text_fit(mark, (size, true), scale, measure)).collect()).unwrap_or_default();
         Some(Edit::Restyle { ids, ink, place, scale, fits })
     }
 
@@ -164,15 +186,17 @@ pub fn family_of(mark: &Mark) -> Option<EditorTool> {
     })
 }
 
-/// `mark` in a new ink or thickness; a text mark takes its bounds from
-/// `fits` when its size changed.
-fn restyled(mark: &Mark, (ink, place): (Option<Pixel>, Option<usize>), (scale, fits): (f32, &[(MarkId, StillRect)])) -> Mark {
+/// `mark` in a new ink or thickness; a text mark takes its bounds and wrap
+/// width from `fits` when its size changed.
+fn restyled(mark: &Mark, (ink, place): (Option<Pixel>, Option<usize>), (scale, fits): (f32, &[TextFit])) -> Mark {
     let Some(family) = family_of(mark) else {
         return mark.clone();
     };
     let width = place.map_or(mark.width, |place| thickness_width(family, place, scale));
-    let kind = match (&mark.kind, fits.iter().find(|(id, _)| *id == mark.id)) {
-        (MarkKind::Text { text, plate, .. }, Some((_, bounds))) if place.is_some() => MarkKind::Text { bounds: *bounds, text: text.clone(), plate: *plate },
+    let kind = match (&mark.kind, fits.iter().find(|(id, ..)| *id == mark.id)) {
+        (MarkKind::Text { text, plate, .. }, Some((_, bounds, wrap))) if place.is_some() => {
+            MarkKind::Text { bounds: *bounds, text: text.clone(), plate: *plate, wrap: *wrap }
+        }
         (kind, _) => kind.clone(),
     };
     Mark { ink: ink.unwrap_or(mark.ink), width, kind, ..mark.clone() }
@@ -431,7 +455,7 @@ mod tests {
         assert_eq!(document.undo_label(), Some(EditLabel::Added(MarkTag::Solid)), "no step was made");
         let step = Mark::new(MarkId(1), MarkKind::Step { centre: point(1.0, 1.0) }, INK, 10.0);
         assert_eq!(family_of(&step), Some(EditorTool::Step));
-        let text = Mark::new(MarkId(2), MarkKind::Text { bounds: rect(0.0, 0.0, 1.0, 1.0), text: String::new(), plate: true }, INK, 14.0);
+        let text = Mark::new(MarkId(2), MarkKind::Text { bounds: rect(0.0, 0.0, 1.0, 1.0), text: String::new(), plate: true, wrap: None }, INK, 14.0);
         assert_eq!(family_of(&text), Some(EditorTool::Text));
     }
 
@@ -440,14 +464,14 @@ mod tests {
         let device = RenderDevice::new().expect("a render device");
         let measure = device.text_core().measure_context();
         let (mut view, mut document) = session();
-        let kind = MarkKind::Text { bounds: rect(10.0, 20.0, 40.0, 50.0), text: "Hello".to_owned(), plate: true };
+        let kind = MarkKind::Text { bounds: rect(10.0, 20.0, 40.0, 50.0), text: "Hello".to_owned(), plate: true, wrap: None };
         let words = document.add(kind, INK, 20.0).expect("text");
         view.add_mark(&mut document, rectangle());
         view.selection = vec![words, view.selection()[0]];
         assert!(view.act(&mut document, &measure, EditorOutcome::Thickness(2)));
         assert_eq!(document.undo_label(), Some(EditLabel::Restyled));
         let grown = document.mark(words).expect("kept");
-        let extent = measure.sized_extent(SizedText { text: "Hello", size: grown.width, semibold: true });
+        let extent = measure.sized_extent(SizedText { text: "Hello", size: grown.width, semibold: true, wrap: None });
         assert!(grown.width > 20.0, "large text is larger than medium");
         assert!((grown.frame().width() - extent.width - 12.0).abs() < 0.01, "the text's width and 6 DIPs a side");
         assert_eq!((grown.frame().left, grown.frame().top), (10.0, 20.0), "the corner stays");
@@ -455,5 +479,26 @@ mod tests {
         assert!(view.act(&mut document, &measure, EditorOutcome::Undo) && document.mark(words).expect("kept").ink == INK);
         assert!(view.act(&mut document, &measure, EditorOutcome::Undo));
         assert_eq!(document.mark(words).expect("kept").frame(), rect(10.0, 20.0, 40.0, 50.0), "one step took the size and the fit back");
+    }
+
+    #[test]
+    fn a_bigger_size_raises_a_narrow_wrap_to_its_least_in_the_same_step() {
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let (mut view, mut document) = session();
+        let kind = MarkKind::Text { bounds: rect(10.0, 20.0, 52.0, 80.0), text: "Hi there".to_owned(), plate: true, wrap: Some(30.0) };
+        let words = document.add(kind, INK, 14.0).expect("text");
+        view.select_only(words);
+        let wrap_of = |document: &Document| match &document.mark(words).expect("kept").kind {
+            MarkKind::Text { wrap, .. } => *wrap,
+            _ => None,
+        };
+        assert!(view.act(&mut document, &measure, EditorOutcome::Thickness(2)));
+        let size = document.mark(words).expect("kept").width;
+        assert_eq!(wrap_of(&document), Some(2.0 * size), "twice the new size, as a drag of its grip keeps");
+        let frame = document.mark(words).expect("kept").frame();
+        assert!((frame.width() - 2.0 * size - 12.0).abs() < 0.01, "measured at the raised wrap: {frame:?}");
+        assert!(view.act(&mut document, &measure, EditorOutcome::Undo));
+        assert_eq!((wrap_of(&document), document.mark(words).expect("kept").width), (Some(30.0), 14.0), "one step took both back");
     }
 }

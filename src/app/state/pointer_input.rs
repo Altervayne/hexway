@@ -213,11 +213,12 @@ impl AppState {
 
 impl AppState {
     /// The pointer's shape at `position` over `window`: a screen tool's
-    /// overlay says its own (`overlay_shape_at`), the text cursor shows over
-    /// a field that takes typing in Start, the hive naming popover, Settings
-    /// and the editor window; the arrow everywhere else, the bars included.
+    /// overlay and a Hexsnap editor say their own (`overlay_shape_at`,
+    /// `snap_editor_shape_at`), the text cursor shows over a field that takes
+    /// typing in Start, the hive naming popover, Settings and the windows on
+    /// its frame; the arrow everywhere else, the bars included.
     pub(super) fn pointer_shape_at(&self, window: WindowHandle, position: PhysicalPoint) -> PointerShape {
-        if let Some(shape) = self.overlay_shape_at(window, position) { return shape; }
+        if let Some(shape) = self.overlay_shape_at(window, position).or_else(|| self.snap_editor_shape_at(window, position)) { return shape; }
         let takes_text = if window == self.start.handle {
             self.start.visible && self.start.start.takes_text_at(self.start.surface.to_bar_local(position))
         } else if window == self.flyout.handle {

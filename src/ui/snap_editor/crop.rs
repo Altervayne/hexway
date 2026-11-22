@@ -13,7 +13,7 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::EditorView;
 use super::edit::Pull;
-use super::select::GRIP_SLACK;
+use super::pointer::GRIP_SLACK;
 use crate::config::EditorTool;
 use crate::render::LogicalPoint;
 use crate::screen_tools::{Document, Handle, Hit, Mark, MarkId, MarkKind, Pixel, StillPoint, StillRect, VirtualRect, handles, hit_at};
@@ -200,19 +200,34 @@ impl EditorView {
             return false;
         }
         let (on, exact, rect) = (self.still_point(at), self.exact_point(at), self.crop_rect());
-        let frame = frame_mark(rect);
-        let near = hit_at(&[Arc::new(frame.clone())], &[frame.id], exact, self.in_still(GRIP_SLACK));
-        let grab = match near {
-            Some(Hit::Handle(_, handle)) => {
-                let place = handles(&frame).into_iter().find(|(held, _)| *held == handle).map(|(_, place)| place);
-                Grab::Grip(handle, place.map_or((0.0, 0.0), |place| (place.x - on.x, place.y - on.y)))
-            }
-            _ if rect.contains(exact) => Grab::Body,
-            _ if self.zoom.still_rect().contains(at) => Grab::Fresh,
-            _ => return false,
+        let grab = match self.crop_grip(at) {
+            Some((handle, place)) => Grab::Grip(handle, (place.x - on.x, place.y - on.y)),
+            None if rect.contains(exact) => Grab::Body,
+            None if self.zoom.still_rect().contains(at) => Grab::Fresh,
+            None => return false,
         };
         self.crop.drag = Some(CropDrag { grab, start: rect, from: on, to: on, shift: false });
         true
+    }
+
+    /// The rectangle's grip within reach of `at`, and where it sits.
+    fn crop_grip(&self, at: LogicalPoint) -> Option<(Handle, StillPoint)> {
+        let frame = frame_mark(self.crop_rect());
+        match hit_at(&[Arc::new(frame.clone())], &[frame.id], self.exact_point(at), self.in_still(GRIP_SLACK)) {
+            Some(Hit::Handle(_, handle)) => handles(&frame).into_iter().find(|(held, _)| *held == handle),
+            _ => None,
+        }
+    }
+
+    /// With Crop armed, the grip a drag pulls, or with no drag going the
+    /// one under `at`: the pointer shows its resize there.
+    pub(super) fn crop_grip_at(&self, at: LogicalPoint) -> Option<Handle> {
+        match self.crop.drag {
+            _ if self.tool != EditorTool::Crop => None,
+            Some(CropDrag { grab: Grab::Grip(handle, _), .. }) => Some(handle),
+            Some(_) => None,
+            None => self.crop_grip(at).map(|(handle, _)| handle),
+        }
     }
 
     /// The pointer is at `to`, a point on the still, with Shift held or not:

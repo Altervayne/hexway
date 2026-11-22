@@ -264,7 +264,8 @@ mod tests {
     use super::{Document, EditLabel};
     use crate::screen_tools::session::frame_set::{Pixel, VirtualRect};
     use crate::screen_tools::snap::editor::limits::{MAX_MARKS, MAX_STEPS, MAX_STROKE_POINTS, MAX_TEXT_CHARS, Refusal};
-    use crate::screen_tools::snap::editor::mark::{MarkId, MarkKind, MarkTag, StillPoint, StillRect, TimeSpan};
+    use crate::screen_tools::snap::editor::mark::{MarkId, MarkKind, MarkTag, TimeSpan};
+    use crate::screen_tools::snap::editor::still::{StillPoint, StillRect};
     use crate::screen_tools::snap::editor::steps::number_of;
 
     const INK: Pixel = Pixel { red: 255, green: 107, blue: 0 };
@@ -389,7 +390,7 @@ mod tests {
         assert!(Arc::ptr_eq(&full, document.marks()));
 
         let mut texts = self::document();
-        let text = |count: usize| MarkKind::Text { bounds: bounds(), text: "e".repeat(count), plate: true };
+        let text = |count: usize| MarkKind::Text { bounds: bounds(), text: "e".repeat(count), plate: true, wrap: None };
         assert!(texts.add(text(MAX_TEXT_CHARS), INK, 16.0).is_ok());
         assert_eq!(texts.add(text(MAX_TEXT_CHARS + 1), INK, 16.0), Err(Refusal::Text));
         let id = texts.marks()[0].id;

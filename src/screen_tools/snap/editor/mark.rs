@@ -1,91 +1,10 @@
 //! One mark on a still: what it is, where it lies and in which ink. Geometry
-//! is in still pixels (f32, origin at the still's top-left) and never refers
-//! to the bitmap, so a mark means the same over any still of any size. A mark
-//! is never changed once made: an edit builds a new one, and a document shares
-//! the old ones between its states.
+//! is in still pixels (`still`). A mark is never changed once made: an edit
+//! builds a new one, and a document shares the old ones between its states.
 
 // -- Crate Imports --
+use super::still::{StillPoint, StillRect};
 use crate::screen_tools::session::frame_set::Pixel;
-
-// ##########
-// # Points #
-// ##########
-
-/// A point in still pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StillPoint {
-    pub x: f32,
-    pub y: f32,
-}
-
-/// A rectangle in still pixels, `left <= right` and `top <= bottom`.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StillRect {
-    pub left: f32,
-    pub top: f32,
-    pub right: f32,
-    pub bottom: f32,
-}
-
-impl StillPoint {
-    pub fn is_finite(self) -> bool {
-        self.x.is_finite() && self.y.is_finite()
-    }
-}
-
-impl StillRect {
-    /// The rectangle two opposite corners span, whichever way they were dragged.
-    pub fn from_corners(first: StillPoint, second: StillPoint) -> StillRect {
-        StillRect {
-            left: first.x.min(second.x),
-            top: first.y.min(second.y),
-            right: first.x.max(second.x),
-            bottom: first.y.max(second.y),
-        }
-    }
-
-    pub fn width(self) -> f32 {
-        self.right - self.left
-    }
-
-    pub fn height(self) -> f32 {
-        self.bottom - self.top
-    }
-
-    pub fn contains(self, point: StillPoint) -> bool {
-        point.x >= self.left && point.x <= self.right && point.y >= self.top && point.y <= self.bottom
-    }
-
-    /// The rectangle grown by `amount` on every side.
-    pub fn inflated(self, amount: f32) -> StillRect {
-        StillRect { left: self.left - amount, top: self.top - amount, right: self.right + amount, bottom: self.bottom + amount }
-    }
-
-    /// Whether the two rectangles share any area or edge.
-    pub fn meets(self, other: StillRect) -> bool {
-        self.left <= other.right && other.left <= self.right && self.top <= other.bottom && other.top <= self.bottom
-    }
-
-    pub fn is_finite(self) -> bool {
-        self.left.is_finite() && self.top.is_finite() && self.right.is_finite() && self.bottom.is_finite()
-    }
-
-    /// The smallest rectangle holding every point, or `None` with no point.
-    pub fn around(points: &[StillPoint]) -> Option<StillRect> {
-        let (first, rest) = points.split_first()?;
-        let start = StillRect { left: first.x, top: first.y, right: first.x, bottom: first.y };
-        Some(rest.iter().fold(start, |whole, point| StillRect {
-            left: whole.left.min(point.x),
-            top: whole.top.min(point.y),
-            right: whole.right.max(point.x),
-            bottom: whole.bottom.max(point.y),
-        }))
-    }
-}
-
-// #########
-// # Marks #
-// #########
 
 /// A mark's identity, kept across every edit of it and never reused in a
 /// document.
@@ -113,8 +32,9 @@ pub enum MarkKind {
     Rectangle { bounds: StillRect },
     /// An ellipse outline inside `bounds`.
     Ellipse { bounds: StillRect },
-    /// Text in a box; the mark's width is the text size.
-    Text { bounds: StillRect, text: String, plate: bool },
+    /// Text in a box; the mark's width is the text size. Its lines wrap at
+    /// `wrap` still pixels when it has one, else only where a break was typed.
+    Text { bounds: StillRect, text: String, plate: bool, wrap: Option<f32> },
     /// A numbered badge about `centre`; its number comes from its place in
     /// the document's order, and the mark's width is the badge radius.
     Step { centre: StillPoint },
@@ -236,11 +156,10 @@ impl Mark {
                 MarkKind::Pen { points } | MarkKind::Highlighter { points } => points.iter().all(|point| point.is_finite()),
                 MarkKind::Arrow { from, to, .. } => from.is_finite() && to.is_finite(),
                 MarkKind::Step { centre } => centre.is_finite(),
-                MarkKind::Rectangle { bounds }
-                | MarkKind::Ellipse { bounds }
-                | MarkKind::Text { bounds, .. }
-                | MarkKind::Solid { bounds }
-                | MarkKind::Mosaic { bounds, .. } => bounds.is_finite(),
+                MarkKind::Text { bounds, wrap, .. } => bounds.is_finite() && wrap.is_none_or(f32::is_finite),
+                MarkKind::Rectangle { bounds } | MarkKind::Ellipse { bounds } | MarkKind::Solid { bounds } | MarkKind::Mosaic { bounds, .. } => {
+                    bounds.is_finite()
+                }
             }
     }
 
@@ -253,7 +172,7 @@ impl Mark {
             MarkKind::Arrow { from, to, line } => MarkKind::Arrow { from: map(*from), to: map(*to), line: *line },
             MarkKind::Rectangle { bounds } => MarkKind::Rectangle { bounds: map_box(*bounds) },
             MarkKind::Ellipse { bounds } => MarkKind::Ellipse { bounds: map_box(*bounds) },
-            MarkKind::Text { bounds, text, plate } => MarkKind::Text { bounds: map_box(*bounds), text: text.clone(), plate: *plate },
+            MarkKind::Text { bounds, text, plate, wrap } => MarkKind::Text { bounds: map_box(*bounds), text: text.clone(), plate: *plate, wrap: *wrap },
             MarkKind::Step { centre } => MarkKind::Step { centre: map(*centre) },
             MarkKind::Solid { bounds } => MarkKind::Solid { bounds: map_box(*bounds) },
             MarkKind::Mosaic { bounds, block } => MarkKind::Mosaic { bounds: map_box(*bounds), block: *block },
@@ -273,7 +192,7 @@ impl Mark {
         let kind = match &self.kind {
             MarkKind::Rectangle { .. } => Some(MarkKind::Rectangle { bounds: target }),
             MarkKind::Ellipse { .. } => Some(MarkKind::Ellipse { bounds: target }),
-            MarkKind::Text { text, plate, .. } => Some(MarkKind::Text { bounds: target, text: text.clone(), plate: *plate }),
+            MarkKind::Text { text, plate, wrap, .. } => Some(MarkKind::Text { bounds: target, text: text.clone(), plate: *plate, wrap: *wrap }),
             MarkKind::Solid { .. } => Some(MarkKind::Solid { bounds: target }),
             MarkKind::Mosaic { block, .. } => Some(MarkKind::Mosaic { bounds: target, block: *block }),
             _ => None,

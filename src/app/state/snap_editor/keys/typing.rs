@@ -11,14 +11,17 @@
 //! and never closes the box, and only its coming up is heard, which acts on
 //! nothing. The hidden system caret follows the box's caret so a candidate
 //! window and the Magnifier stay with the typing; it goes when the box
-//! closes or the window steps back, and comes back with the window.
+//! closes or the window steps back, and comes back with the window. The
+//! drawn caret blinks at the system's rate on a timer of the window's own,
+//! which runs only while the box is open in front.
 
 // -- Crate Imports --
 use super::super::super::AppState;
 use super::super::super::start_input::PasteTarget;
-use crate::platform::{Key, KeyEvent, KeyModifiers, ScreenRectangle, WindowHandle};
-use crate::render::DpiScale;
-use crate::ui::{BoxKey, ClipKey, EditorKey, TextClipboard};
+use super::super::super::timers::tool_timers::EDITOR_CARET_TIMER;
+use crate::platform::{Key, KeyEvent, KeyModifiers, ScreenRectangle, TimerId, WindowHandle};
+use crate::render::{DpiScale, MotionScale};
+use crate::ui::{BoxKey, CaretTimer, ClipKey, EditorKey, TextClipboard};
 
 /// What a key does to an open box.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,6 +85,19 @@ impl TextClipboard for ClipboardAsks {
 
     fn ask(&mut self) {
         self.paste = true;
+    }
+}
+
+/// Start, stop or keep the caret timer of the editor `window` as `blink` asks.
+fn run_caret_timer(window: WindowHandle, blink: CaretTimer) {
+    match blink {
+        CaretTimer::Start(half_period) => {
+            if let Err(error) = window.start_interval_timer(EDITOR_CARET_TIMER, half_period) {
+                eprintln!("hexway: the editor's caret stays solid: {error}");
+            }
+        }
+        CaretTimer::Stop => window.stop_timer(EDITOR_CARET_TIMER),
+        CaretTimer::Keep => {}
     }
 }
 
@@ -162,6 +178,24 @@ impl AppState {
             bottom: scale.logical_to_physical(caret.bottom),
         });
         window.place_system_caret(caret);
+        // The caret shows solid again, and blinks from now while the box is open in front.
+        let half_period = self.caret_blink.filter(|_| self.motion_scale == MotionScale::Full);
+        let blink = editor.view.wake_caret(editor.view.is_typing() && window.is_foreground(), half_period);
+        run_caret_timer(window, blink);
+    }
+
+    /// The caret timer on the editor `window`, when `timer` is it: the
+    /// caret flips, or rests and the timer stops.
+    pub(in crate::app::state) fn on_editor_caret_timer(&mut self, window: WindowHandle, timer: TimerId) -> bool {
+        let Some(editor) = self.snap_editors.find_mut(window).filter(|_| timer == EDITOR_CARET_TIMER) else {
+            return false;
+        };
+        let (blink, flipped) = editor.view.tick_caret(editor.view.is_typing() && window.is_foreground());
+        run_caret_timer(window, blink);
+        if flipped {
+            window.invalidate_all();
+        }
+        true
     }
 
     /// Place or take away every editor's system caret, as the foreground

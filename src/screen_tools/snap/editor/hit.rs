@@ -1,15 +1,18 @@
 //! What lies under a point: the handle of a selected mark, else the topmost
 //! mark. Every test takes a slack in still pixels, so a thin stroke is easy to
-//! land on whatever the zoom. Arrows carry two handles, boxes eight; a pen
-//! stroke, a highlighter stroke, a step badge or a text moves whole and
-//! carries none, a text's size being its own.
+//! land on whatever the zoom. Arrows carry two handles, boxes eight, and a
+//! text two at its sides, which set the width its lines wrap at, its height
+//! being its text's; a pen stroke, a highlighter stroke or a step badge moves
+//! whole and carries none. Each handle shows the pointer its own shape.
 
 // -- Std Imports --
 use std::sync::Arc;
 
 // -- Crate Imports --
-use super::mark::{Mark, MarkId, MarkKind, StillPoint, StillRect};
+use super::super::grip_shape::GripShape;
+use super::mark::{Mark, MarkId, MarkKind};
 use super::simplify::distance_to_line;
+use super::still::{StillPoint, StillRect};
 
 /// A grip on a selected mark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +54,23 @@ pub fn handles(mark: &Mark) -> Vec<(Handle, StillPoint)> {
                 (Handle::Left, at(bounds.left, middle_y)),
             ]
         }
-        MarkKind::Pen { .. } | MarkKind::Highlighter { .. } | MarkKind::Step { .. } | MarkKind::Text { .. } => Vec::new(),
+        MarkKind::Text { bounds, .. } => {
+            let middle_y = (bounds.top + bounds.bottom) / 2.0;
+            vec![(Handle::Right, StillPoint { x: bounds.right, y: middle_y }), (Handle::Left, StillPoint { x: bounds.left, y: middle_y })]
+        }
+        MarkKind::Pen { .. } | MarkKind::Highlighter { .. } | MarkKind::Step { .. } => Vec::new(),
+    }
+}
+
+/// The shape the pointer shows over `handle`: the arrows of the way its side
+/// or corner moves, and the move cross for an arrow's end, which goes any way.
+pub fn grip_shape_of(handle: Handle) -> GripShape {
+    match handle {
+        Handle::Left | Handle::Right => GripShape::Horizontal,
+        Handle::Top | Handle::Bottom => GripShape::Vertical,
+        Handle::TopLeft | Handle::BottomRight => GripShape::NwSe,
+        Handle::TopRight | Handle::BottomLeft => GripShape::NeSw,
+        Handle::Start | Handle::End => GripShape::Move,
     }
 }
 
@@ -90,8 +109,11 @@ pub fn hit(marks: &[Arc<Mark>], selected: &[MarkId], at: StillPoint, slack: f32)
         if crowded {
             continue;
         }
+        // A narrow text's middle third is its body, so it can still be moved.
+        let text_middle = matches!(mark.kind, MarkKind::Text { .. }) && frame.contains(at);
         for (handle, place) in handles(mark) {
-            if (place.x - at.x).hypot(place.y - at.y) <= slack {
+            let middle = text_middle && (place.x - at.x).abs() > frame.width() / 3.0;
+            if !middle && (place.x - at.x).hypot(place.y - at.y) <= slack {
                 return Some(Hit::Handle(mark.id, handle));
             }
         }
@@ -149,7 +171,8 @@ mod tests {
 
     use super::{Handle, Hit, dragged, handles, hit};
     use crate::screen_tools::session::frame_set::Pixel;
-    use crate::screen_tools::snap::editor::mark::{Mark, MarkId, MarkKind, StillPoint, StillRect};
+    use crate::screen_tools::snap::editor::mark::{Mark, MarkId, MarkKind};
+    use crate::screen_tools::snap::editor::still::{StillPoint, StillRect};
 
     const INK: Pixel = Pixel { red: 1, green: 2, blue: 3 };
 
@@ -195,17 +218,52 @@ mod tests {
     }
 
     #[test]
-    fn handles_are_two_for_an_arrow_eight_for_a_box_and_none_for_a_stroke_a_step_or_a_text() {
+    fn handles_are_two_for_an_arrow_or_a_text_eight_for_a_box_and_none_for_a_stroke_or_a_step() {
         let arrow = Mark::new(MarkId(1), MarkKind::Arrow { from: point(0.0, 0.0), to: point(9.0, 9.0), line: false }, INK, 3.0);
         let boxed = Mark::new(MarkId(2), MarkKind::Rectangle { bounds: rect(0.0, 0.0, 9.0, 9.0) }, INK, 3.0);
         let pen = Mark::new(MarkId(3), MarkKind::Pen { points: vec![point(0.0, 0.0), point(9.0, 9.0)] }, INK, 3.0);
         let light = Mark::new(MarkId(4), MarkKind::Highlighter { points: vec![point(0.0, 0.0), point(9.0, 9.0)] }, INK, 12.0);
         let badge = Mark::new(MarkId(5), MarkKind::Step { centre: point(4.0, 4.0) }, INK, 12.0);
-        let text = Mark::new(MarkId(6), MarkKind::Text { bounds: rect(0.0, 0.0, 90.0, 30.0), text: "Hi".to_owned(), plate: true }, INK, 20.0);
+        let text = Mark::new(MarkId(6), MarkKind::Text { bounds: rect(0.0, 0.0, 90.0, 30.0), text: "Hi".to_owned(), plate: true, wrap: None }, INK, 20.0);
         let counts = [&arrow, &boxed, &pen, &light, &badge, &text].map(|mark| handles(mark).len());
-        assert_eq!(counts, [2, 8, 0, 0, 0, 0]);
+        assert_eq!(counts, [2, 8, 0, 0, 0, 2]);
         let marks = [Arc::new(text)];
         assert_eq!(hit(&marks, &[MarkId(6)], point(90.0, 30.0), 3.0), Some(Hit::Body(MarkId(6))), "a selected text's corner moves it");
+        assert_eq!(hit(&marks, &[MarkId(6)], point(90.0, 15.0), 3.0), Some(Hit::Handle(MarkId(6), Handle::Right)), "its side sets the width");
+    }
+
+    #[test]
+    fn a_narrow_text_keeps_its_middle_for_moving_and_its_grips_no_wider_than_a_box_s() {
+        let narrow = Mark::new(MarkId(7), MarkKind::Text { bounds: rect(0.0, 0.0, 30.0, 24.0), text: "a".to_owned(), plate: true, wrap: None }, INK, 14.0);
+        let boxed = Mark::new(MarkId(8), MarkKind::Rectangle { bounds: rect(100.0, 0.0, 130.0, 24.0) }, INK, 3.0);
+        let marks = [Arc::new(narrow), Arc::new(boxed)];
+        let selected = [MarkId(7), MarkId(8)];
+        assert_eq!(hit(&marks, &selected, point(15.0, 12.0), 8.0), Some(Hit::Body(MarkId(7))), "under three grips wide: the middle moves it");
+        assert_eq!(hit(&marks, &selected, point(6.0, 12.0), 8.0), Some(Hit::Handle(MarkId(7), Handle::Left)), "near its side, the grip");
+        assert_eq!(hit(&marks, &selected, point(36.0, 12.0), 8.0), Some(Hit::Handle(MarkId(7), Handle::Right)), "outside, the grip's whole reach");
+        assert_eq!(hit(&marks, &selected, point(39.0, 12.0), 8.0), None, "no wider than a box's grip");
+        assert_eq!(hit(&marks, &selected, point(139.0, 12.0), 8.0), None, "the box's own reach");
+        assert_eq!(hit(&marks, &selected, point(138.0, 12.0), 8.0), Some(Hit::Handle(MarkId(8), Handle::Right)));
+    }
+
+    #[test]
+    fn each_grip_maps_to_the_cursor_of_the_way_it_drags() {
+        use crate::screen_tools::snap::grip_shape::GripShape;
+        let shapes = [
+            (Handle::Left, GripShape::Horizontal),
+            (Handle::Right, GripShape::Horizontal),
+            (Handle::Top, GripShape::Vertical),
+            (Handle::Bottom, GripShape::Vertical),
+            (Handle::TopLeft, GripShape::NwSe),
+            (Handle::BottomRight, GripShape::NwSe),
+            (Handle::TopRight, GripShape::NeSw),
+            (Handle::BottomLeft, GripShape::NeSw),
+            (Handle::Start, GripShape::Move),
+            (Handle::End, GripShape::Move),
+        ];
+        for (handle, shape) in shapes {
+            assert_eq!(super::grip_shape_of(handle), shape, "{handle:?}");
+        }
     }
 
     #[test]

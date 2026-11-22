@@ -81,7 +81,7 @@ fn enter_makes_one_selected_text_mark_on_its_plate_and_returns_to_select_and_one
     let mark = document.marks()[0].clone();
     assert_eq!(text_of(&document, mark.id), ("Hi\nthere".to_owned(), true), "the plate is on by default");
     assert_eq!((view.selection.as_slice(), mark.width), ([mark.id].as_slice(), 20.0), "medium text is 20 at 100 percent");
-    let line = SizedText { text: "", size: 20.0, semibold: true }.line_height();
+    let line = SizedText { text: "", size: 20.0, semibold: true, wrap: None }.line_height();
     let StillRect { top, bottom, .. } = mark.frame();
     assert!((top + 3.0 + line / 2.0 - 100.0).abs() < 0.01, "the first line's middle is where the click was");
     assert!((bottom - top - 2.0 * line - 2.0 * 3.0).abs() < 0.01, "two lines and the plate's 3 DIPs above and below");
@@ -141,9 +141,9 @@ fn a_double_click_or_enter_opens_a_text_mark_and_its_edit_is_one_undo_step() {
     let id = written(&mut view, &mut document, &measure, "first");
     let rule = DoubleClick { within: Duration::from_millis(500), apart: (4, 4) };
     let (now, on) = (Instant::now(), VirtualPoint { x: 10, y: 10 });
-    assert!(!view.reopen_at(&document, (at(104.0, 100.0), on), (now, rule)), "one click selects");
-    assert!(!view.reopen_at(&document, (at(104.0, 100.0), on), (now + Duration::from_secs(2), rule)), "too slow");
-    assert!(view.reopen_at(&document, (at(104.0, 100.0), on), (now + Duration::from_millis(2100), rule)));
+    assert!(!view.reopen_at(&mut document, &measure, (at(104.0, 100.0), on), (now, rule)), "one click selects");
+    assert!(!view.reopen_at(&mut document, &measure, (at(104.0, 100.0), on), (now + Duration::from_secs(2), rule)), "too slow");
+    assert!(view.reopen_at(&mut document, &measure, (at(104.0, 100.0), on), (now + Duration::from_millis(2100), rule)));
     assert_eq!((view.tool, view.text_box.as_ref().map(|open| open.text.text())), (EditorTool::Text, Some("first".to_owned())));
     assert_eq!(view.live_marks(&document)[0].id, id, "the box paints in the mark's place");
     view.text_key(&mut document, &measure, BoxKey::SelectAll);
@@ -237,14 +237,14 @@ fn white_space_alone_counts_as_empty_a_new_box_leaves_nothing_and_a_mark_goes() 
 }
 
 #[test]
-fn a_selected_text_mark_shows_a_frame_and_no_grips() {
+fn a_selected_text_mark_shows_a_frame_and_its_two_side_grips_even_on_one_line() {
     let device = RenderDevice::new().expect("a render device");
     let measure = device.text_core().measure_context();
     let (mut view, mut document) = session();
     written(&mut view, &mut document, &measure, "moved whole");
     assert_eq!(view.tool, EditorTool::Select);
     let chrome = view.chrome(&document, &[]);
-    assert_eq!((chrome.frames.len(), chrome.grips.len()), (1, 0));
+    assert_eq!((chrome.frames.len(), chrome.grips.len()), (1, 2));
 }
 
 #[test]

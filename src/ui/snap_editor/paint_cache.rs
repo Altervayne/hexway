@@ -60,10 +60,10 @@ impl MarkPaths {
 
     /// The paths with a text mark's text laid out by `measure`.
     pub fn laid_out(self, mark: &Mark, measure: &MeasureContext<'_>) -> MarkPaths {
-        let MarkKind::Text { text, .. } = &mark.kind else {
+        let MarkKind::Text { text, wrap, .. } = &mark.kind else {
             return self;
         };
-        MarkPaths { text: measure.sized_layout(SizedText { text, size: mark.width, semibold: true }), ..self }
+        MarkPaths { text: measure.sized_layout(SizedText { text, size: mark.width, semibold: true, wrap: *wrap }), ..self }
     }
 }
 
@@ -222,7 +222,7 @@ impl PathCache {
             return Some(layout.clone());
         }
         let text = number.to_string();
-        let layout = measure.sized_layout(SizedText { text: &text, size, semibold: true })?;
+        let layout = measure.sized_layout(SizedText { text: &text, size, semibold: true, wrap: None })?;
         self.numbers.insert(key, (layout.clone(), round));
         Some(layout)
     }
@@ -265,7 +265,7 @@ mod tests {
 
     fn text(id: u32, words: &str) -> Arc<Mark> {
         let bounds = StillRect { left: 10.0, top: 10.0, right: 90.0, bottom: 40.0 };
-        Arc::new(Mark::new(MarkId(id), MarkKind::Text { bounds, text: words.to_owned(), plate: true }, INK, 20.0))
+        Arc::new(Mark::new(MarkId(id), MarkKind::Text { bounds, text: words.to_owned(), plate: true, wrap: None }, INK, 20.0))
     }
 
     fn frame(cache: &mut PathCache, marks: &[&Arc<Mark>], thin: f32, measure: &MeasureContext<'_>) -> Vec<MarkPaths> {

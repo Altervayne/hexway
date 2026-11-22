@@ -26,6 +26,9 @@ pub(in crate::app::state) const HISTORY_UNDO_TIMER: TimerId = TimerId(60);
 /// The repeating look, on a Hexsnap editor's own window, at whether an edit
 /// has rested long enough for the clipboard to take it; the editor routes it.
 pub(in crate::app::state) const EDITOR_FOLLOW_TIMER: TimerId = TimerId(64);
+/// The repeating blink, on a Hexsnap editor's own window, of an open text
+/// box's caret; the editor routes it.
+pub(in crate::app::state) const EDITOR_CARET_TIMER: TimerId = TimerId(66);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

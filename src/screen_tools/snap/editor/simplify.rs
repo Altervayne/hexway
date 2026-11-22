@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::limits::MAX_STROKE_POINTS;
-use super::mark::StillPoint;
+use super::still::StillPoint;
 
 /// How far, in still pixels, a dropped point may lie from the thinned line.
 pub const TOLERANCE: f32 = 0.5;
@@ -78,7 +78,7 @@ pub fn distance_to_line(point: StillPoint, start: StillPoint, end: StillPoint) -
 mod tests {
     use super::{simplify, simplify_stroke};
     use crate::screen_tools::snap::editor::limits::MAX_STROKE_POINTS;
-    use crate::screen_tools::snap::editor::mark::StillPoint;
+    use crate::screen_tools::snap::editor::still::StillPoint;
 
     fn point(x: f32, y: f32) -> StillPoint {
         StillPoint { x, y }

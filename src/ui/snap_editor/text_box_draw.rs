@@ -2,10 +2,11 @@
 //! will be, from `box_mark`, in the document's place of the mark it edits or
 //! over all for a new one. Over the still the view draws the rest, which never
 //! reaches the image: a one device pixel accent frame 2 DIPs outside the box,
-//! as a selected mark's, the selection's washes, the caret, and the hint in an
-//! empty box on a backing of the chrome's surface, all clipped to the still.
-//! The caret's place in the window is also where the system caret
-//! goes, so a magnifier or an input method's window follows the typing.
+//! as a selected mark's, the selection's washes, the caret while its blink
+//! shows it, and the hint in an empty box on a backing of the chrome's
+//! surface, all clipped to the still. The caret's place in the window is also
+//! where the system caret goes, so a magnifier or an input method's window
+//! follows the typing.
 
 // -- Crate Imports --
 use super::EditorView;
@@ -31,24 +32,12 @@ impl TextBox {
         if self.plate && !self.text.is_blank() { label_on(ink) } else { ink }
     }
 
-    /// The selection's washes, one a line, in still pixels from the first
-    /// line's start; a selected break shows a little past its line's end.
+    /// The selection's washes, one a line as laid out, wrapped lines
+    /// included, in still pixels from the first line's start; a selected
+    /// break shows a little past its line's end.
     fn washes(&self, measure: &MeasureContext<'_>) -> Vec<LogicalRect> {
-        let (from, to) = self.text.selected();
         let text = self.text.text();
-        let sized = self.sized(&text);
-        let mut washes = Vec::new();
-        let mut start = 0;
-        for line in text.split('\n') {
-            let end = start + line.chars().count();
-            if from < to && from <= end && to > start {
-                let left = measure.sized_caret(sized, from.max(start));
-                let right = measure.sized_caret(sized, to.min(end)).left + if to > end { self.size * BREAK_SHARE } else { 0.0 };
-                washes.push(LogicalRect { right, ..left });
-            }
-            start = end + 1;
-        }
-        washes
+        measure.sized_washes(self.sized(&text), self.text.selected(), BREAK_SHARE)
     }
 }
 
@@ -62,7 +51,7 @@ impl EditorView {
         if open.editing.is_none() && text.is_empty() {
             return None;
         }
-        let kind = MarkKind::Text { bounds: open.bounds(), plate: open.plate && !open.text.is_blank(), text };
+        let kind = MarkKind::Text { bounds: open.bounds(), plate: open.plate && !open.text.is_blank(), text, wrap: open.wrap };
         Some(Mark::new(open.editing.unwrap_or(MarkId(0)), kind, open.ink, open.size))
     }
 
@@ -92,7 +81,7 @@ impl EditorView {
         let Some(open) = self.text_box.as_ref() else {
             return Ok(());
         };
-        let hint = SizedText { text: catalog.text(EDITOR_TYPE_TEXT), size: open.size * self.zoom.per_pixel(), semibold: true };
+        let hint = SizedText { text: catalog.text(EDITOR_TYPE_TEXT), size: open.size * self.zoom.per_pixel(), semibold: true, wrap: None };
         let (washes, caret, hint_extent) = {
             let measure = context.measure_context();
             (open.washes(&measure), self.text_caret(&measure), measure.sized_extent(hint))
@@ -128,7 +117,9 @@ impl EditorView {
                 context.fill_rect(backing, palette.surface_raised)?;
                 context.draw_sized_text(hint, LogicalPoint { x: at.left, y: at.top }, palette.text_secondary)?;
             }
-            caret.map_or(Ok(()), |caret| context.fill_rect(caret, open.text_colour()))
+            // The caret blinks: a half period off leaves it undrawn.
+            let shown = caret.filter(|_| self.blink.shown());
+            shown.map_or(Ok(()), |caret| context.fill_rect(caret, open.text_colour()))
         })
     }
 }

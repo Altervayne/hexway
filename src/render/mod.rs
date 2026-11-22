@@ -24,6 +24,7 @@ mod geometry;
 mod glyph;
 mod image;
 mod image_cache;
+mod laid_lines;
 mod layers;
 mod offscreen;
 mod offscreen_tiles;
@@ -34,6 +35,7 @@ mod shadow;
 mod shape;
 mod shape_cache;
 mod shape_clip;
+mod sized_formats;
 mod surface;
 mod text;
 #[cfg(test)]

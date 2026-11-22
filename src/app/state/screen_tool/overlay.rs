@@ -9,6 +9,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::snap_editor::grip_pointer;
 use super::active_tool::ActiveTool;
 use super::pick_input::KeptPick;
 use crate::error::Error;
@@ -17,7 +18,7 @@ use crate::platform::{
     create_overlay_window, modifiers_held,
 };
 use crate::render::{LogicalPoint, RenderContext, RenderDevice, SurfaceOpacity, WindowSurface};
-use crate::screen_tools::{CursorFacts, GripShape, OverlayCursor, Phase, VirtualPoint, VirtualRect, overlay_cursor};
+use crate::screen_tools::{CursorFacts, OverlayCursor, Phase, VirtualPoint, VirtualRect, overlay_cursor};
 use crate::ui::{
     BarPhase, BarState, CapturePainter, CaptureScreen, HeldFacts, LoupeShown, PickPainter, PickScreen, SpanPainter,
     SpanScreen, colour_text, pre_record_folded,
@@ -203,11 +204,7 @@ impl AppState {
         Some(match overlay_cursor(CursorFacts { on_bar, dragged, under }) {
             OverlayCursor::Arrow => PointerShape::Arrow,
             OverlayCursor::Cross => PointerShape::Cross,
-            OverlayCursor::Grip(GripShape::Move) => PointerShape::Move,
-            OverlayCursor::Grip(GripShape::Horizontal) => PointerShape::ResizeHorizontal,
-            OverlayCursor::Grip(GripShape::Vertical) => PointerShape::ResizeVertical,
-            OverlayCursor::Grip(GripShape::NwSe) => PointerShape::ResizeNwSe,
-            OverlayCursor::Grip(GripShape::NeSw) => PointerShape::ResizeNeSw,
+            OverlayCursor::Grip(shape) => grip_pointer(shape),
         })
     }
 

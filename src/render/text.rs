@@ -2,8 +2,8 @@
 //! `TextStyle`, the tabular-figures typography, and the two rendering
 //! parameter sets a surface picks between. Single-string runs only: no rich
 //! text, never wrapped, trimmed with an ellipsis when too long for its rect.
-//! The store of the formats of text at a size of its own lives here too; that
-//! text is laid out in `canvas_text`.
+//! The store of the formats of text at a size of its own (`sized_formats`) is
+//! held here too; that text is laid out in `canvas_text`.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectWrite::{
@@ -19,9 +19,9 @@ use windows::core::Interface;
 
 // -- Crate Imports --
 use super::Error;
-use super::canvas_text::SizedFormats;
 use super::device::hresult_code;
 use super::geometry::LogicalSize;
+use super::sized_formats::SizedFormats;
 use super::text_format::{create_format, create_rendering_params};
 use super::text_style::{TextAlignment, TextStyle};
 
