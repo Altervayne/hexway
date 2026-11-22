@@ -120,6 +120,21 @@ pub(in crate::config) fn resolved_open_text(target: &TileTarget) -> String {
     format!("[runs]\nopen={}\n", target.to_text())
 }
 
+/// The fingerprint of a routine as it runs: `stored`, its fingerprint as
+/// written, while every step runs as written; else that followed by what
+/// each step of `rematched`, by its place in the run, runs instead.
+pub(in crate::config) fn ran_fingerprint(stored: &str, rematched: &[(usize, &Runnable)]) -> String {
+    if rematched.is_empty() {
+        return stored.to_owned();
+    }
+    let mut texts = vec![stored.to_owned()];
+    for (index, run) in rematched {
+        texts.push(format!("[step]\nindex={index}\n"));
+        texts.push(resolved_text(run));
+    }
+    fingerprint_of(&texts)
+}
+
 /// The fingerprint of canonical texts joined in order.
 pub(in crate::config) fn fingerprint_of(texts: &[String]) -> String {
     sha256_hex(texts.concat().as_bytes())

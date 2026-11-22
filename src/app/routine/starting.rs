@@ -44,6 +44,14 @@ impl RoutineRunner {
         true
     }
 
+    /// Let go of `routine` about to start, with nothing said: it gives way
+    /// to an ask. Any other run carries on.
+    pub(in crate::app) fn let_go_starting(&mut self, routine: &str) {
+        if self.is_starting(routine) {
+            self.run = None;
+        }
+    }
+
     /// Whether the run shown is `routine` about to start.
     pub(in crate::app) fn is_starting(&self, routine: &str) -> bool {
         self.run.as_ref().is_some_and(|run| {

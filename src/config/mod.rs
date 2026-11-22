@@ -160,7 +160,7 @@ pub use start::{
     StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource, shown_grid, ends_session,
     TerminalChoice, TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace, SideEdit,
     WindowState, add_path_to_side, side_entry_change, SideRefusal, flow_cells, launcher_named, make_room,
-    path_name, resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile,
+    path_name, resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile, untrusted_running,
 };
 pub use bundle::{BUNDLE_CAP, BundlePart, ChordHolder, ExportPlan, HeldChord, ImportContext};
 pub use bundle::{BundleSaveFailed, ImportMode, ImportPlan, ImportRefusal, LeftOut, PICTURE_CAP};

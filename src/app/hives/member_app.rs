@@ -7,12 +7,13 @@
 //! list. A member that stores an AppUserModelID is re-matched only to an app
 //! with that same ID, so a shared host (a browser behind a web app) never
 //! stands for the app that ran in it. A member with no app, or no program to
-//! go by, shows as stored.
+//! go by, shows as stored. A routine step's app target is re-matched by the
+//! same rule (`stored_app_shown`).
 
 // -- Crate Imports --
 use crate::app::windows::app_lookup::AppLookup;
 use crate::app::windows::pin_identity::Shown;
-use crate::config::{HiveMember, TileTarget};
+use crate::config::{HiveMember, TileTarget, WindowMatcher};
 use crate::platform::InstalledApp;
 
 /// What `member`'s stored app shows as: that app while the list holds it;
@@ -24,13 +25,24 @@ pub(in crate::app) fn member_shown<'lookup>(
     lookup: &'lookup AppLookup,
     apps_known: bool,
 ) -> Shown<'lookup> {
-    let Some(name) = member.app.as_deref() else {
+    stored_app_shown(member.app.as_deref(), member.matcher.as_ref(), lookup, apps_known)
+}
+
+/// What the stored app `name` shows as, `matcher` naming the program its
+/// window runs (and its AppUserModelID, when stored), by `member_shown`'s
+/// rule.
+pub(in crate::app) fn stored_app_shown<'lookup>(
+    name: Option<&str>,
+    matcher: Option<&WindowMatcher>,
+    lookup: &'lookup AppLookup,
+    apps_known: bool,
+) -> Shown<'lookup> {
+    let Some(name) = name else {
         return Shown::AsStored;
     };
     if let Some(app) = lookup.app_named(name) {
         return Shown::App(app);
     }
-    let matcher = member.matcher.as_ref();
     let program = matcher.and_then(|matcher| matcher.process.as_deref());
     let id = matcher.and_then(|matcher| matcher.app_user_model_id.as_deref());
     let same_id = |app: &InstalledApp| {

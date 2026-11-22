@@ -18,7 +18,7 @@ use super::routines::plan::{ask_line_of, hive_step_name, with_expansion, work_of
 use super::routines::window_plan::window_work;
 use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
 use super::start_close::StartClose;
-use crate::config::{Runnable, StepRun, TileTarget, came_from_import};
+use crate::config::{HiveRecord, Runnable, StepRun, TileTarget, came_from_import};
 use crate::locale::{TemplateKey, TextKey};
 use crate::ui::copy::{routine_name, seconds_text};
 use crate::ui::{AskAnswer, AskLine, Landing, RunAsk, StartRun};
@@ -39,17 +39,20 @@ impl AppState {
     pub(super) fn run_or_ask(&mut self, run: StartRun) {
         let run = self.terminal_command(run);
         match self.ask_before(&run) {
-            Some(ask) => {
-                let outcome = self.start.start.show_ask(ask);
-                self.start.handle.invalidate_all();
-                self.arm_start_deadline(outcome.deadline);
-            }
+            Some(ask) => self.show_run_ask(ask),
             None => {
                 self.note_run_origin();
                 self.close_start(StartClose::HandOver);
                 self.run_from_start(run);
             }
         }
+    }
+
+    /// Show `ask` in Start, which is open; nothing runs until it is answered.
+    pub(super) fn show_run_ask(&mut self, ask: RunAsk) {
+        let outcome = self.start.start.show_ask(ask);
+        self.start.handle.invalidate_all();
+        self.arm_start_deadline(outcome.deadline);
     }
 
     /// The ask was answered: trust what it showed as the answer says, then run
@@ -67,7 +70,7 @@ impl AppState {
                 _ => eprintln!("hexway: trust.ini has no place to go; trusted for this session"),
             }
         }
-        if changed_since_asked(&self.untrusted_for(&ask.run)) {
+        if changed_since_asked(&self.untrusted_for(&ask.run, self.rebuilt_by(&ask.run))) {
             eprintln!("hexway: it changed while you were asked; nothing ran");
             self.refresh_start_layout(Landing {
                 announcement: Some(self.catalog().text(CHANGED).to_owned()),
@@ -91,8 +94,12 @@ impl AppState {
     }
 
     /// The records a run needs trusted that are not, at their fingerprints
-    /// now.
-    fn untrusted_for(&self, run: &StartRun) -> Vec<(String, String)> {
+    /// now: a routine's on what its steps run, `rebuilt` the hive it
+    /// rebuilds.
+    fn untrusted_for(&self, run: &StartRun, rebuilt: Option<&HiveRecord>) -> Vec<(String, String)> {
+        if let Some(untrusted) = self.untrusted_routine(run, rebuilt) {
+            return untrusted;
+        }
         let store = self.settings.session.store();
         untrusted_of(store.start(), store.pins(), run, &|record, fingerprint| {
             self.runs.trusts(record, fingerprint)
@@ -102,12 +109,17 @@ impl AppState {
     /// The ask a run needs, if it needs one. One for a record an import
     /// brought says so.
     pub(super) fn ask_before(&self, run: &StartRun) -> Option<RunAsk> {
-        let untrusted = self.untrusted_for(run);
+        self.ask_in(run, self.rebuilt_by(run))
+    }
+
+    /// `ask_before`, for a run that rebuilds `rebuilt` when it is given.
+    pub(super) fn ask_in(&self, run: &StartRun, rebuilt: Option<&HiveRecord>) -> Option<RunAsk> {
+        let untrusted = self.untrusted_for(run, rebuilt);
         let store = self.settings.session.store();
         let imported = untrusted
             .iter()
             .any(|(record, _)| !record.is_empty() && came_from_import(store, record));
-        let (name, lines, asks_anyway) = self.describe_run(run)?;
+        let (name, lines, asks_anyway) = self.describe_run(run, rebuilt)?;
         let mut ask = ask_of(run, &name, lines, asks_anyway, untrusted, self.catalog())?;
         if imported {
             ask.intro = self.catalog().text(INTRO_IMPORTED).to_owned();
@@ -117,7 +129,11 @@ impl AppState {
 
     /// What a run would do, step by step, and whether it asks even when
     /// trusted: a step cannot be undone, or a command asks every time.
-    fn describe_run(&self, run: &StartRun) -> Option<(String, Vec<AskLine>, bool)> {
+    fn describe_run(
+        &self,
+        run: &StartRun,
+        rebuilt: Option<&HiveRecord>,
+    ) -> Option<(String, Vec<AskLine>, bool)> {
         let records = self.settings.session.store().start();
         let catalog = self.catalog();
         let command_named = |id: &str| records.commands().iter().find(|command| command.id == id);
@@ -144,12 +160,14 @@ impl AppState {
                     .iter()
                     .find(|routine| routine.id == *id)?;
                 let asks = records.asks_anyway(&TileTarget::Routine(id.clone()));
+                let own = self.own_runs_of(routine, rebuilt);
                 let lines = routine
                     .steps
                     .iter()
-                    .map(|step| {
+                    .zip(&own)
+                    .map(|(step, own)| {
                         let run = match &step.run {
-                            StepRun::Do(run) => Some(run),
+                            StepRun::Do(stored) => Some(own.as_deref().unwrap_or(stored)),
                             StepRun::Command(command) => {
                                 command_named(command).map(|command| &command.run)
                             }
@@ -160,7 +178,7 @@ impl AppState {
                                 .is_some_and(|window| window.uses_open_window())
                         });
                         let mut line = match &step.run {
-                            StepRun::Do(run) => line_of(run),
+                            StepRun::Do(stored) => line_of(run.unwrap_or(stored)),
                             StepRun::Command(command) => match command_named(command) {
                                 Some(command) => {
                                     let line = ask_line_of(&command.run, catalog, &app_name);

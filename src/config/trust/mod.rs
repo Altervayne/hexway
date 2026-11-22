@@ -26,7 +26,8 @@ use super::settings::{
 
 pub(crate) use sha256::sha256_hex;
 pub(in crate::config) use fingerprint::{
-    canonical_text, fingerprint_of, resolved_open_text, resolved_step_text, resolved_text,
+    canonical_text, fingerprint_of, ran_fingerprint, resolved_open_text, resolved_step_text,
+    resolved_text,
 };
 
 const TRUST_FILE_NAME: &str = "trust.ini";

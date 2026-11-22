@@ -17,6 +17,7 @@ mod notice;
 #[cfg(test)]
 mod runner_tests;
 mod starting;
+mod step_app;
 mod stepping;
 mod timing;
 mod vocabulary;
@@ -32,6 +33,7 @@ use crate::ui::StationState;
 use crate::ui::copy::Phrase;
 
 use notice::Notice;
+pub(super) use step_app::{own_runs, rematched};
 pub(super) use vocabulary::{
     Answer, Effect, FoundWindow, LaunchReport, PlaceReport, PlannedStep, RunPlan, StepWork, Ticket,
     WindowWork,

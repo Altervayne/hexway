@@ -138,7 +138,7 @@ pub(in crate::config) use step_window::read_matcher;
 pub use target::TileTarget;
 pub use terminal_choice::TerminalChoice;
 pub use trust_carry::{carried_trust, made_routine_trust, trust_fingerprints};
-pub use trust_verdict::{untrusted_records, untrusted_tile};
+pub use trust_verdict::{untrusted_records, untrusted_running, untrusted_tile};
 pub use window_matcher::{IfOpen, TitleRule, WindowMatcher};
 
 // #################

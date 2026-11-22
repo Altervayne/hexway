@@ -9,5 +9,6 @@ pub(super) mod plan;
 #[cfg(test)]
 mod plan_tests;
 pub(super) mod run;
+mod run_trust;
 pub(super) mod run_windows;
 pub(super) mod window_plan;

@@ -7,9 +7,9 @@
 
 // -- Crate Imports --
 use super::StartRecords;
-use super::runnable::StepRun;
+use super::runnable::{Runnable, StepRun};
 use super::target::TileTarget;
-use crate::config::trust::{fingerprint_of, resolved_open_text};
+use crate::config::trust::{fingerprint_of, ran_fingerprint, resolved_open_text};
 
 /// The records running `target` needs trusted that `trusted` does not yet
 /// trust at their current fingerprint, each with that fingerprint: what the
@@ -18,6 +18,19 @@ pub fn untrusted_records(
     records: &StartRecords,
     target: &TileTarget,
     tile: Option<&str>,
+    trusted: &dyn Fn(&str, &str) -> bool,
+) -> Vec<(String, String)> {
+    untrusted_running(records, target, tile, &[], trusted)
+}
+
+/// `untrusted_records`, a routine's steps in `rematched`, by their place in
+/// the run, running another app entry than they store: the routine is
+/// fingerprinted on what they run instead, so a re-match asks again.
+pub fn untrusted_running(
+    records: &StartRecords,
+    target: &TileTarget,
+    tile: Option<&str>,
+    rematched: &[(usize, &Runnable)],
     trusted: &dyn Fn(&str, &str) -> bool,
 ) -> Vec<(String, String)> {
     let mut needed: Vec<(String, String)> = Vec::new();
@@ -33,7 +46,8 @@ pub fn untrusted_records(
         TileTarget::Command(id) => need_command(id, &mut needed),
         TileTarget::Routine(id) => {
             if let Some(routine) = records.routines.iter().find(|routine| routine.id == *id) {
-                needed.push((format!("routine.{id}"), routine.fingerprint.clone()));
+                let fingerprint = ran_fingerprint(&routine.fingerprint, rematched);
+                needed.push((format!("routine.{id}"), fingerprint));
                 for step in &routine.steps {
                     if let StepRun::Command(command) = &step.run {
                         need_command(command, &mut needed);

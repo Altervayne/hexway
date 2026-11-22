@@ -47,8 +47,12 @@ impl AppState {
         self.start_routine_now(id);
     }
 
-    /// Start the routine with `id` with what is known now.
+    /// Start the routine with `id` with what is known now, unless what its
+    /// steps run now is not trusted: then it asks again.
     pub(in crate::app::state) fn start_routine_now(&mut self, id: &str) {
+        if self.asks_as_it_starts(id) {
+            return;
+        }
         let records = self.settings.session.store().start();
         let Some(routine) = records.routines().iter().find(|routine| routine.id == id) else {
             return;
@@ -56,7 +60,8 @@ impl AppState {
         let apps = &self.apps;
         let list = apps.list();
         let hives = self.settings.session.store().hives();
-        let Some(plan) = plan_of(routine, records.commands(), hives, list, &|name| {
+        let own = self.own_runs_of(routine, None);
+        let Some(plan) = plan_of(routine, records.commands(), hives, &own, list, &|name| {
             apps.app_name(name)
         }) else {
             eprintln!("hexway: {} did not run: {UNUSABLE_STEP}", routine.name);

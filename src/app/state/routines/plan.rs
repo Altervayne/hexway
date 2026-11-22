@@ -7,6 +7,7 @@
 //! written.
 
 // -- Std Imports --
+use std::borrow::Cow;
 use std::time::Duration;
 
 // -- Crate Imports --
@@ -205,11 +206,14 @@ pub(in crate::app::state) fn hive_step_name(hives: &[HiveRecord], id: &str) -> P
 }
 
 /// The plan of a usable routine. A command step runs the command it names; a
-/// hive step shows the name of one of `hives`.
+/// hive step shows the name of one of `hives`; a step running something of
+/// its own runs what `own` (`own_runs`) holds for it, its app target
+/// re-matched when the stored entry is gone.
 pub(in crate::app::state) fn plan_of(
     routine: &RoutineRecord,
     commands: &[CommandRecord],
     hives: &[HiveRecord],
+    own: &[Option<Cow<'_, Runnable>>],
     apps: &[InstalledApp],
     app_name: &dyn Fn(&str) -> Option<String>,
 ) -> Option<RunPlan> {
@@ -219,15 +223,21 @@ pub(in crate::app::state) fn plan_of(
     let steps = routine
         .steps
         .iter()
-        .map(|step| {
+        .enumerate()
+        .map(|(index, step)| {
             let command = |id: &str| commands.iter().find(|command| command.id == id);
             let run = match &step.run {
-                StepRun::Do(run) => Some(run),
+                StepRun::Do(stored) => {
+                    Some(own.get(index).and_then(Option::as_deref).unwrap_or(stored))
+                }
                 StepRun::Command(id) => command(id).map(|command| &command.run),
                 StepRun::Wait(_) | StepRun::Hive(_) => None,
             };
             let (label, work) = match &step.run {
-                StepRun::Do(run) => (label_of(run, app_name), work_of(run)),
+                StepRun::Do(stored) => {
+                    let run = run.unwrap_or(stored);
+                    (label_of(run, app_name), work_of(run))
+                }
                 StepRun::Command(id) => match command(id) {
                     Some(command) => (Phrase::verbatim(&command.name), work_of(&command.run)),
                     None => (

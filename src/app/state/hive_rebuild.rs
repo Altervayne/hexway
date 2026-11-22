@@ -76,7 +76,7 @@ impl AppState {
             target: TileTarget::Routine(routine.clone()),
             label: name,
         };
-        if self.ask_before(&run).is_none() {
+        if self.ask_in(&run, Some(hive)).is_none() {
             self.start_rebuild(hive, mode, routine, plan);
             return true;
         }
@@ -117,7 +117,8 @@ impl AppState {
             .find(|record| record.id == routine)?;
         let apps = &self.apps;
         let hives = self.settings.session.store().hives();
-        let mut plan = plan_of(record, records.commands(), hives, apps.list(), &|name| {
+        let own = self.own_runs_of(record, Some(hive));
+        let mut plan = plan_of(record, records.commands(), hives, &own, apps.list(), &|name| {
             apps.app_name(name)
         })?;
         let step_members: Vec<Option<&str>> = record.steps.iter().map(|step| step.member.as_deref()).collect();
