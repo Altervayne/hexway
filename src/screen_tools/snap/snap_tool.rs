@@ -52,6 +52,8 @@ pub struct SnapTool {
     pub(super) pointer: Option<VirtualPoint>,
     pub(super) delay: u8,
     pub(super) menu: bool,
+    /// The menu open is the pre-record bar's "..." menu, not its countdown's.
+    pub(super) more: bool,
     /// What UI Automation last found under the pointer.
     pub(super) found: Option<FoundElements>,
     /// A held area being dragged by a handle or whole.
@@ -85,6 +87,7 @@ impl SnapTool {
             pointer: None,
             delay,
             menu: false,
+            more: false,
             found: None,
             grip: None,
             pre: PreRecord::default(),
@@ -128,8 +131,9 @@ impl SnapTool {
         self.delay
     }
 
+    /// Whether the Delay or countdown menu is open.
     pub fn menu_open(&self) -> bool {
-        self.menu
+        self.menu && !self.more
     }
 
     #[cfg(test)]

@@ -168,6 +168,47 @@ pub(in crate::ui) const SWAP: Glyph = glyph(&[
     Line(7.0, 16.5),
 ]);
 
+/// The pointer: an arrow, its tip at the top left.
+pub(in crate::ui) const POINTER: Glyph = glyph(&[
+    Move(5.0, 3.0),
+    Line(5.0, 15.5),
+    Line(8.5, 12.5),
+    Line(10.8, 17.0),
+    Line(12.8, 16.0),
+    Line(10.6, 11.6),
+    Line(15.0, 11.6),
+    Close,
+]);
+
+/// The pointer struck through: hidden.
+pub(in crate::ui) const POINTER_HIDDEN: Glyph = glyph(&[
+    Move(5.0, 3.0),
+    Line(5.0, 15.5),
+    Line(8.5, 12.5),
+    Line(10.8, 17.0),
+    Line(12.8, 16.0),
+    Line(10.6, 11.6),
+    Line(15.0, 11.6),
+    Close,
+    Move(3.0, 17.0),
+    Line(17.0, 3.0),
+]);
+
+/// A click: a smaller arrow whose tip sits in a ring that opens toward the
+/// arrow's body.
+pub(in crate::ui) const CLICKS: Glyph = glyph(&[
+    Move(7.0, 7.0),
+    Line(7.0, 16.0),
+    Line(9.3, 14.0),
+    Line(10.8, 17.5),
+    Line(12.4, 16.8),
+    Line(11.0, 13.4),
+    Line(14.0, 13.4),
+    Close,
+    Move(6.05, 12.4),
+    Arc { x: 12.4, y: 7.95, radius: 5.5, clockwise: true, large: true },
+]);
+
 /// A rectangle measured whole.
 pub(in crate::ui) const BOX: Glyph = glyph(&[Move(3.0, 5.0), Line(17.0, 5.0), Line(17.0, 15.0), Line(3.0, 15.0), Close]);
 

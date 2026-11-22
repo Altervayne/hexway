@@ -21,7 +21,8 @@
 //! countdown (`countdown`), its flow from Record to its end (`record_flow`),
 //! where its border and control bar go (`record_chrome`) and its sound laid
 //! on the video's time (`audio_fill`, against its clock in `sound_time`),
-//! each source apart, then mixed into one track (`audio_mix`).
+//! each source apart, then mixed into one track (`audio_mix`), and the
+//! rings it draws where the person clicks (`click_rings`).
 
 // Submodules.
 pub(super) mod audio_fill;
@@ -32,6 +33,7 @@ mod box_steps;
 #[cfg(test)]
 mod box_steps_tests;
 pub(super) mod capture_kinds;
+pub(super) mod click_rings;
 pub(super) mod control_roles;
 pub(super) mod countdown;
 pub(super) mod crop;

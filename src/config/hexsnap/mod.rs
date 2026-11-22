@@ -14,6 +14,7 @@ mod capture_after;
 mod editor_state;
 mod keys;
 mod paths;
+mod record_keys;
 mod save_folder;
 mod state;
 mod tokens;

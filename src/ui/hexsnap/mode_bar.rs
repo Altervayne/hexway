@@ -50,6 +50,14 @@ pub enum SnapControl {
     CountdownChoice(usize),
     /// A sound toggle.
     Track(Track),
+    /// The pointer toggle: the pointer in the video or not, and remembered.
+    Pointer,
+    /// The clicks toggle: a ring at each click in the video or not, and
+    /// remembered.
+    Clicks,
+    /// The "..." button of a bar too narrow for its toggles: their menu
+    /// opens or closes.
+    More,
 }
 
 /// The kinds, in the toggle's order.
@@ -110,7 +118,10 @@ pub fn snap_shortcut(control: BarControl, tool: &SnapTool) -> Option<Combo> {
         | SnapControl::AllKeys
         | SnapControl::Countdown
         | SnapControl::CountdownChoice(_)
-        | SnapControl::Track(_) => return None,
+        | SnapControl::Track(_)
+        | SnapControl::Pointer
+        | SnapControl::Clicks
+        | SnapControl::More => return None,
     };
     key_by_id(id)?.keys.get(place).copied()
 }
@@ -169,7 +180,7 @@ impl<'a> BarWords<'a> {
     /// The menu's items, the chosen delay ticked.
     pub(super) fn menu_items(&self, tool: &SnapTool) -> Vec<MenuItem<'_>> {
         let chosen = |seconds: u8| seconds == tool.delay();
-        DELAYS.iter().zip(&self.delays).map(|(seconds, label)| MenuItem { label, chosen: chosen(*seconds) }).collect()
+        DELAYS.iter().zip(&self.delays).map(|(seconds, label)| MenuItem::words(label, chosen(*seconds))).collect()
     }
 }
 

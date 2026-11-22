@@ -20,7 +20,7 @@ use crate::render::{LogicalPoint, RenderContext, RenderDevice, SurfaceOpacity, W
 use crate::screen_tools::{CursorFacts, GripShape, OverlayCursor, Phase, VirtualPoint, VirtualRect, overlay_cursor};
 use crate::ui::{
     BarPhase, BarState, CapturePainter, CaptureScreen, HeldFacts, LoupeShown, PickPainter, PickScreen, SpanPainter,
-    SpanScreen, colour_text,
+    SpanScreen, colour_text, pre_record_folded,
 };
 
 /// An overlay over one whole screen.
@@ -162,6 +162,10 @@ impl AppState {
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }
         };
+        // A "..." menu left open on a bar that now fits whole closes.
+        if shows_bar && let ActiveTool::Snap(tool) = &mut session.tool {
+            tool.bar_folded(pre_record_folded(&session.overlays[index].bar));
+        }
         if let Err(error) = drawn {
             self.note_render_failure("an overlay's frame failed", &error);
         }

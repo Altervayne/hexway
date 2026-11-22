@@ -52,7 +52,7 @@ impl AppState {
                 let wanted = VirtualRect { left, top, right: left + placement.width(), bottom: top + placement.height() };
                 if let Some(moved) = chrome.dragged_to(wanted, &drag.works) {
                     chrome.dragged = Some((moved.left, moved.top));
-                    if let Err(error) = chrome.bar.place(screen_rectangle(moved)) {
+                    if let Err(error) = chrome.place_bar(screen_rectangle(moved)) {
                         self.note_render_failure("the recording's bar did not move", &error);
                     }
                 }

@@ -73,6 +73,7 @@ pub(super) fn toggled(model: &SettingsModel, id: RowId) -> bool {
         }
         RowId::SystemSound => snap.record.system_sound && model.screen_tools.snap.sound.has(Track::SystemSound),
         RowId::Pointer => snap.record.pointer,
+        RowId::Clicks => snap.record.clicks,
         RowId::KeepHistoryText => snap.keep_text,
         _ => false,
     }
@@ -136,6 +137,7 @@ fn switch_key(id: RowId) -> Option<HexsnapKey> {
         RowId::Microphone => HexsnapKey::Microphone,
         RowId::SystemSound => HexsnapKey::SystemSound,
         RowId::Pointer => HexsnapKey::Pointer,
+        RowId::Clicks => HexsnapKey::Clicks,
         RowId::KeepHistoryText => HexsnapKey::KeepText,
         _ => return None,
     })

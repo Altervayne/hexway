@@ -118,6 +118,7 @@ mod tests {
             HexsnapKey::Microphone,
             HexsnapKey::SystemSound,
             HexsnapKey::Pointer,
+            HexsnapKey::Clicks,
             HexsnapKey::RecordFolder,
             HexsnapKey::KeepText,
         ];

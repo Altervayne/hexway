@@ -225,8 +225,8 @@ pub use install::write_shortcut;
 pub use installer_window::{InstallerWindow, bring_installer_forward, create_installer_window};
 pub use quit_for_setup::{running_hexways, wait_for_exit};
 pub use recording::{
-    CapturedSound, ClockWake, EncoderProbe, FirstFrame, FrameClock, FrameNews, RecordingFailure, RecordingSetup,
-    RecordingStop, ScreenRecorder, SoundCapture, SoundDevice, SoundFailure, first_frame, lower_thread_priority,
+    CapturedSound, ClickSource, ClockWake, EncoderProbe, FirstFrame, FrameClock, FrameNews, RawClick, RecordingFailure,
+    RecordingSetup, RecordingStop, RingInk, RingMark, ScreenRecorder, SoundCapture, SoundDevice, SoundFailure, first_frame, lower_thread_priority,
     microphone_present, performance_time, probe_video_encoders, screen_present,
 };
 #[cfg(test)]

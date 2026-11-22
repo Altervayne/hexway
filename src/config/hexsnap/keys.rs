@@ -7,23 +7,20 @@
 
 // -- Crate Imports --
 use super::capture_after::{CaptureAfter, read_after};
+use super::record_keys::{COUNTDOWN_RANGE, RecordSettings, read_record};
 use super::tokens::{SNIP_OPENS, SnipOpens, parse_token};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::settings::StoreOperation;
 use crate::config::start::HotkeySetting;
-use crate::config::values::{clamp_reported, parse_bool, read_value, report_unknown_keys};
+use crate::config::values::{parse_bool, read_value, report_unknown_keys};
 
 const SECTION_HEXSNAP: &str = "hexsnap";
 const KEY_SCHEMA: &str = "schema";
 const SECTION_CAPTURE: &str = "capture";
 const SECTION_SAVE: &str = "save";
-const SECTION_RECORD: &str = "record";
+pub(super) const SECTION_RECORD: &str = "record";
 const SECTION_HISTORY: &str = "history";
-
-/// The countdown's range in whole seconds; 0 is none.
-const COUNTDOWN_RANGE: (i64, i64) = (0, 30);
-const EXPECTED_COUNTDOWN: &str = "a whole number of seconds, 0 to 30";
 
 // #################
 // # The key table #
@@ -44,13 +41,14 @@ pub enum HexsnapKey {
     Microphone,
     SystemSound,
     Pointer,
+    Clicks,
     RecordFolder,
     KeepText,
 }
 
 /// One row: the key, its section, its name, and its default as written. The
 /// folders' default is no text at all: the Screenshots and Videos folders.
-const KEYS: [(HexsnapKey, &str, &str, &str); 14] = [
+const KEYS: [(HexsnapKey, &str, &str, &str); 15] = [
     (HexsnapKey::Hotkey, SECTION_CAPTURE, "hotkey", "none"),
     (HexsnapKey::SnipOpens, SECTION_CAPTURE, "snip_opens", "hexsnap"),
     (HexsnapKey::Save, SECTION_CAPTURE, "save", "true"),
@@ -63,6 +61,7 @@ const KEYS: [(HexsnapKey, &str, &str, &str); 14] = [
     (HexsnapKey::Microphone, SECTION_RECORD, "microphone", "false"),
     (HexsnapKey::SystemSound, SECTION_RECORD, "system_sound", "false"),
     (HexsnapKey::Pointer, SECTION_RECORD, "pointer", "true"),
+    (HexsnapKey::Clicks, SECTION_RECORD, "clicks", "false"),
     (HexsnapKey::RecordFolder, SECTION_RECORD, "folder", ""),
     (HexsnapKey::KeepText, SECTION_HISTORY, "keep_text", "false"),
 ];
@@ -145,7 +144,7 @@ pub fn countdown_operation(seconds: u32) -> StoreOperation {
 }
 
 /// The names of every key of `section`.
-fn names_in(section: &str) -> Vec<&'static str> {
+pub(super) fn names_in(section: &str) -> Vec<&'static str> {
     KEYS.iter().filter(|row| row.1 == section).map(|row| row.2).collect()
 }
 
@@ -168,25 +167,6 @@ pub struct CaptureSettings {
     pub snap: bool,
     /// What a Photo capture taken by hand opens once copied and saved.
     pub after: CaptureAfter,
-}
-
-/// What a recording does.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecordSettings {
-    /// Whole seconds before recording starts, 0 to 30; 0 is none.
-    pub countdown: u32,
-    pub microphone: bool,
-    pub system_sound: bool,
-    /// Whether the pointer is in the recording.
-    pub pointer: bool,
-    /// The folder as written, `%VAR%` kept; `None` is Videos\Screen Recordings.
-    pub folder: Option<String>,
-}
-
-impl Default for RecordSettings {
-    fn default() -> RecordSettings {
-        RecordSettings { countdown: 3, microphone: false, system_sound: false, pointer: true, folder: None }
-    }
 }
 
 /// Every setting of Hexsnap's file, defaults filled in.
@@ -273,27 +253,6 @@ fn read_capture(section: &IniSection, capture: &mut CaptureSettings, diagnostics
     capture.after = read_after(section, diagnostics);
 }
 
-fn read_record(section: &IniSection, record: &mut RecordSettings, diagnostics: &mut Vec<Diagnostic>) {
-    report_unknown_keys(section, &names_in(SECTION_RECORD), diagnostics);
-    let whole = |text: &str| text.parse::<i64>().map_err(|_| EXPECTED_COUNTDOWN);
-    if let Some((seconds, entry)) = read_value(section, "countdown", whole, 3, diagnostics) {
-        let (minimum, maximum) = COUNTDOWN_RANGE;
-        let clamped = clamp_reported(section, entry, seconds, minimum, maximum, diagnostics);
-        record.countdown = u32::try_from(clamped).unwrap_or_default();
-    }
-    if let Some((microphone, _)) = read_value(section, "microphone", parse_bool, false, diagnostics) {
-        record.microphone = microphone;
-    }
-    if let Some((system_sound, _)) = read_value(section, "system_sound", parse_bool, false, diagnostics) {
-        record.system_sound = system_sound;
-    }
-    if let Some((pointer, _)) = read_value(section, "pointer", parse_bool, true, diagnostics) {
-        record.pointer = pointer;
-    }
-    let folder = read_value(section, "folder", |text| Ok(text.to_owned()), "", diagnostics);
-    record.folder = folder.map(|(text, _)| text);
-}
-
 // #########
 // # Tests #
 // #########
@@ -322,7 +281,7 @@ mod tests {
         let defaults = HexsnapSettings::default();
         assert_eq!(read(""), (defaults.clone(), Vec::new()));
         let blank = "[capture]\nhotkey =\nsnip_opens =\nsave =\nprint_screen =\nfind_controls =\nsnap =\nafter =\n[save]\nfolder =\n\
-                     [record]\ncountdown =\nmicrophone =\nsystem_sound =\npointer =\nfolder =\n[history]\nkeep_text =\n";
+                     [record]\ncountdown =\nmicrophone =\nsystem_sound =\npointer =\nclicks =\nfolder =\n[history]\nkeep_text =\n";
         assert_eq!(read(blank), (defaults.clone(), Vec::new()));
         assert_eq!(defaults.capture.hotkey.canonical_text(), HexsnapKey::Hotkey.default_text());
         assert_eq!(defaults.capture.snip_opens.token(), HexsnapKey::SnipOpens.default_text());
@@ -338,7 +297,8 @@ mod tests {
         assert_eq!(record.microphone.to_string(), HexsnapKey::Microphone.default_text());
         assert_eq!(record.system_sound.to_string(), HexsnapKey::SystemSound.default_text());
         assert_eq!(record.pointer.to_string(), HexsnapKey::Pointer.default_text());
-        assert_eq!((record.countdown, record.pointer, record.folder.as_deref()), (3, true, None));
+        assert_eq!(record.clicks.to_string(), HexsnapKey::Clicks.default_text());
+        assert_eq!((record.countdown, record.pointer, record.clicks, record.folder.as_deref()), (3, true, false, None));
         assert_eq!(HexsnapKey::RecordFolder.default_text(), "");
         assert_eq!(defaults.keep_text.to_string(), HexsnapKey::KeepText.default_text());
     }
@@ -393,6 +353,15 @@ mod tests {
     }
 
     #[test]
+    fn the_click_rings_are_off_by_default_read_in_any_case_and_write_where_the_bar_and_the_row_do() {
+        assert!(!read("").0.record.clicks);
+        assert!(read("[record]\nclicks = TRUE\n").0.record.clicks);
+        assert!(!read("[record]\nclicks = off\n").0.record.clicks);
+        let written = StoreOperation::SetKey { section: "record".to_owned(), key: "clicks".to_owned(), value: "true".to_owned() };
+        assert_eq!(HexsnapKey::Clicks.operation("true"), written);
+    }
+
+    #[test]
     fn the_countdown_is_clamped_into_zero_to_thirty_and_reported() {
         for (text, seconds, reported) in
             [("0", 0, 0), ("30", 30, 0), ("3", 3, 0), ("31", 30, 1), ("-1", 0, 1), ("99999", 30, 1)]
@@ -441,6 +410,7 @@ mod tests {
             ("[record]\nmicrophone = loud\n", "microphone"),
             ("[record]\nsystem_sound = maybe\n", "system_sound"),
             ("[record]\npointer = arrow\n", "pointer"),
+            ("[record]\nclicks = rings\n", "clicks"),
         ] {
             let (settings, diagnostics) = read(text);
             assert_eq!(settings, HexsnapSettings::default(), "{text:?}");

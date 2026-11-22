@@ -10,13 +10,17 @@
 //! are all on screen, which the run's start and its recording hang on. A
 //! drag by the bar's handle moves it within the screens' work areas, never
 //! over the area unless captures leave it out, after which it stays there.
+//! Wherever the bar is placed, its place is kept for the recording thread,
+//! which leaves a click on it unmarked.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::super::AppState;
+use super::super::overlay::virtual_rect;
 use super::chrome_windows::{ChromeRole, ChromeWindow};
+use super::record_clicks::BarSpot;
 use super::run::{ChromeHealth, Recorder};
 use crate::error::Error;
 use crate::locale::Catalog;
@@ -65,6 +69,8 @@ pub(super) struct RecordChrome {
     /// The bar's top-left once dragged: it stays there.
     pub(super) dragged: Option<(i32, i32)>,
     pub(super) drag: Option<BarDrag>,
+    /// Where the bar stands, kept for the recording thread.
+    pub(super) bar_spot: BarSpot,
 }
 
 /// Why the chrome could not be made.
@@ -99,10 +105,19 @@ impl RecordChrome {
         let first = ScreenRectangle { left: area.left, top: area.top, right: area.left + size.0, bottom: area.top + size.1 };
         let (bar, excluded) = ChromeWindow::new(device, ChromeRole::Bar, first).map_err(ChromeRefusal::Window)?;
         let painter = RecordBar::default();
-        let mut chrome = RecordChrome { strips, face, bar, painter, area, work, dpi, excluded, dragged: None, drag: None };
+        let bar_spot = BarSpot::default();
+        let mut chrome = RecordChrome { strips, face, bar, painter, area, work, dpi, excluded, dragged: None, drag: None, bar_spot };
         let placement = chrome.bar_placement(size).ok_or(ChromeRefusal::NoRoom)?;
-        chrome.bar.place(placement).map_err(|error| ChromeRefusal::Window(error.into()))?;
+        chrome.place_bar(placement).map_err(|error| ChromeRefusal::Window(error.into()))?;
         Ok(chrome)
+    }
+
+    /// Move the bar to `placement`, and once it is there keep where it
+    /// stands, so a click on it makes no ring in the recording.
+    pub(super) fn place_bar(&mut self, placement: ScreenRectangle) -> Result<(), crate::render::Error> {
+        self.bar.place(placement)?;
+        self.bar_spot.set(Some(virtual_rect(placement)));
+        Ok(())
     }
 
     /// Whether `window` is one of its windows.
@@ -136,6 +151,7 @@ impl RecordChrome {
         self.strips.iter_mut().for_each(|strip| strip.window.hide());
         self.face.iter_mut().for_each(ChromeWindow::hide);
         self.bar.hide();
+        self.bar_spot.set(None);
     }
 
     /// Move every surface onto `device`; each draws anew.
@@ -232,7 +248,7 @@ impl AppState {
         }
         let face = bar_face(&flow, bytes, catalog, now);
         let size = bar_pixels(device, &face, catalog, DpiScale::from_dots_per_inch(chrome.bar.handle.dpi()));
-        let placed = chrome.bar_placement(size).map_or(Ok(()), |placement| chrome.bar.place(placement));
+        let placed = chrome.bar_placement(size).map_or(Ok(()), |placement| chrome.place_bar(placement));
         let painter = &mut chrome.painter;
         let drawn = placed.and_then(|()| chrome.bar.draw(device, |context| painter.draw(context, (&palette, style), &face, catalog)));
         let health = match chrome.strips.iter().all(|strip| strip.window.on_screen()) && chrome.bar.on_screen() {

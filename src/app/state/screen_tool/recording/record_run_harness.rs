@@ -19,7 +19,8 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::fake_engine::{FakeEngine, SoundNotes};
+use super::fake_engine::{ClickNotes, FakeEngine, SoundNotes};
+use super::record_clicks::ClickFeed;
 use super::record_run::{RecordingHost, run_recording};
 use super::record_sound::SoundFeed;
 use super::{RecordTo, RecordingControls, RecordingOutcome, RecordingRequest};
@@ -127,6 +128,8 @@ pub(super) struct FakeHost {
     pub(super) capture_shut: bool,
     pub(super) microphone_shut: bool,
     pub(super) feed: Option<SoundFeed>,
+    /// The stand-in click source's script and what became of it.
+    pub(super) clicks: ClickNotes,
 }
 
 impl FakeHost {
@@ -150,6 +153,7 @@ impl FakeHost {
             capture_shut: false,
             microphone_shut: false,
             feed: None,
+            clicks: ClickNotes::default(),
         }
     }
 }
@@ -202,6 +206,7 @@ impl RecordingHost for FakeHost {
             fail_next_write: None,
             finish_fails: self.stage.finish_fails,
             sound: (setup.sound && !self.stream_refused).then(|| Rc::clone(&self.sounds)),
+            clicks: self.clicks.clone(),
         })
     }
 
@@ -215,6 +220,10 @@ impl RecordingHost for FakeHost {
         heard.drain(..).for_each(|packet| sender.send(packet).expect("the feed is open"));
         let opened = Arc::new(AtomicBool::new(!shut));
         self.feed.take().unwrap_or(SoundFeed { packets, worker: None, opened })
+    }
+
+    fn start_clicks(&mut self) -> Result<Box<dyn ClickFeed>, RecordingFailure> {
+        self.clicks.start(self.written.borrow().len())
     }
 
     fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {
@@ -257,10 +266,8 @@ impl RecordingHost for FakeHost {
 
 /// The file names in `folder`, sorted.
 pub(super) fn names(folder: &Path) -> Vec<String> {
-    let mut found: Vec<String> = std::fs::read_dir(folder)
-        .expect("the folder")
-        .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
-        .collect();
+    let entries = std::fs::read_dir(folder).expect("the folder");
+    let mut found: Vec<String> = entries.map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned()).collect();
     found.sort();
     found
 }
@@ -272,6 +279,7 @@ pub(super) fn request(folder: &Path) -> RecordingRequest {
         area: VirtualRect { left: 0, top: 0, right: 1920, bottom: 1080 },
         border: 3,
         pointer: true,
+        clicks: None,
         tracks: Tracks::default(),
         save_to: RecordTo::Chosen(folder.to_path_buf()),
         stem: STEM.to_owned(),
@@ -285,13 +293,8 @@ pub(super) fn run(host: &mut FakeHost, request: &RecordingRequest) -> Vec<Record
 
 /// Run `request` on `host` with `controls` to its end and give every
 /// outcome with the host's clock when it came.
-pub(super) fn run_with(
-    host: &mut FakeHost,
-    request: &RecordingRequest,
-    controls: &RecordingControls,
-) -> Vec<(RecordingOutcome, Duration)> {
-    let clock = Rc::clone(&host.clock);
-    let mut outcomes = Vec::new();
+pub(super) fn run_with(host: &mut FakeHost, request: &RecordingRequest, controls: &RecordingControls) -> Vec<(RecordingOutcome, Duration)> {
+    let (clock, mut outcomes) = (Rc::clone(&host.clock), Vec::new());
     run_recording(request, host, controls, &mut |outcome| outcomes.push((outcome, clock.get())));
     outcomes
 }

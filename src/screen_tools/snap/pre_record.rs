@@ -1,8 +1,9 @@
 //! The pre-record bar's choices on a held area: the countdown, from its own
 //! menu (the delay's steps and a value written by hand in Hexsnap's
 //! settings), and the two sound tracks, each a toggle that is only offered
-//! where its track can be recorded, the microphone saying why it cannot. A
-//! choice holds for the recording it starts.
+//! where its track can be recorded, the microphone saying why it cannot; and
+//! the pointer and the click rings, each a toggle. A choice holds for the
+//! recording it starts.
 
 // -- Crate Imports --
 use super::capture_kinds::SnapKind;
@@ -69,11 +70,22 @@ pub struct PreRecord {
     /// The tracks that can be recorded: a toggle takes no click without its
     /// track.
     pub available: SoundOffer,
+    /// Whether the pointer is in the video.
+    pub pointer: bool,
+    /// Whether a ring marks each click in the video.
+    pub clicks: bool,
 }
 
 impl Default for PreRecord {
     fn default() -> PreRecord {
-        PreRecord { countdown: 3, stored: 3, tracks: Tracks::default(), available: SoundOffer::default() }
+        PreRecord {
+            countdown: 3,
+            stored: 3,
+            tracks: Tracks::default(),
+            available: SoundOffer::default(),
+            pointer: true,
+            clicks: false,
+        }
     }
 }
 
@@ -100,7 +112,13 @@ impl PreRecord {
             microphone: tracks.microphone && available.has(Track::Microphone),
             system_sound: tracks.system_sound && available.has(Track::SystemSound),
         };
-        PreRecord { countdown, stored: countdown, tracks, available }
+        PreRecord { countdown, stored: countdown, tracks, available, ..PreRecord::default() }
+    }
+
+    /// These choices with the pointer and the click rings as Hexsnap's
+    /// settings set them.
+    pub fn with_cursor(self, pointer: bool, clicks: bool) -> PreRecord {
+        PreRecord { pointer, clicks, ..self }
     }
 }
 
@@ -130,8 +148,29 @@ impl SnapTool {
     /// The countdown button: open its menu, or close it. Only a held video's
     /// area has one.
     pub fn toggle_countdown_menu(&mut self) {
-        self.menu = !self.menu && self.held && self.kind == SnapKind::Video;
+        (self.menu, self.more) = (!self.menu_open() && self.held && self.kind == SnapKind::Video, false);
         self.countdown_edit = None;
+    }
+
+    /// The "..." button of a pre-record bar too narrow for its toggles: open
+    /// their menu, or close it. Opening it closes the countdown's.
+    pub fn toggle_more_menu(&mut self) {
+        (self.menu, self.more) = (!self.more_open() && self.held && self.kind == SnapKind::Video, true);
+        self.countdown_edit = None;
+    }
+
+    /// Whether the "..." menu is open.
+    pub fn more_open(&self) -> bool {
+        self.menu && self.more
+    }
+
+    /// The pre-record bar was laid, `folded` when toggles left it for the
+    /// "..." button. With none gone, the button is not there and its menu
+    /// closes, so no unseen menu takes the next Esc or click.
+    pub fn bar_folded(&mut self, folded: bool) {
+        if !folded && std::mem::take(&mut self.more) {
+            self.menu = false;
+        }
     }
 
     /// The countdown at `place` in the menu, chosen; the menu closes. The
@@ -211,6 +250,24 @@ impl SnapTool {
         true
     }
 
+    /// The pointer toggle: the pointer in the video, or out of it. Returns
+    /// the new value; none without a held area.
+    pub fn toggle_pointer(&mut self) -> Option<bool> {
+        self.held.then(|| {
+            self.pre.pointer = !self.pre.pointer;
+            self.pre.pointer
+        })
+    }
+
+    /// The clicks toggle: a ring at each click in the video, or none.
+    /// Returns the new value; none without a held area.
+    pub fn toggle_clicks(&mut self) -> Option<bool> {
+        self.held.then(|| {
+            self.pre.clicks = !self.pre.clicks;
+            self.pre.clicks
+        })
+    }
+
     /// What can be recorded was read again: a track newly offered takes the
     /// setting `stored`, one no longer offered goes off, the rest keep the
     /// person's choice. Returns whether the bar changed.
@@ -234,7 +291,9 @@ impl SnapTool {
 mod tests {
     use super::{MicrophoneAccess, PreRecord, SoundOffer};
     use crate::screen_tools::FrameSet;
-    use crate::screen_tools::snap::capture_kinds::{Desk, SnapKind, SnapMode, SnapOffer};
+    use crate::screen_tools::session::frame_set::VirtualPoint;
+    use crate::screen_tools::session::session_state::Intent;
+    use crate::screen_tools::snap::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode, SnapOffer};
     use crate::screen_tools::snap::record_flow::{Track, Tracks};
     use crate::screen_tools::snap::snap_tool::SnapTool;
 
@@ -335,6 +394,26 @@ mod tests {
     }
 
     #[test]
+    fn an_open_more_menu_closes_once_the_bar_fits_whole_so_esc_and_a_click_act_on_the_area() {
+        let mut tool = held(PreRecord::default());
+        tool.toggle_more_menu();
+        tool.bar_folded(true);
+        assert!(tool.more_open(), "still folded: the menu stays");
+        tool.bar_folded(false);
+        assert!(!tool.more_open() && !tool.menu_open(), "re-fitted whole: no unseen menu");
+        let frames = FrameSet::<Vec<u8>>::new(Vec::new());
+        let desk = Desk { frames: &frames, windows: &[], boxes: &[] };
+        let click = Intent::Click { at: VirtualPoint { x: 5, y: 5 }, shift: false };
+        assert_eq!(tool.on_intent(click, Held::default(), desk), SnapAction::Nothing, "the held area's click");
+        assert!(tool.held());
+        assert!(tool.cancel(desk) && !tool.held(), "Esc lets go of the area");
+        let mut countdown = held(PreRecord::default());
+        countdown.toggle_countdown_menu();
+        countdown.bar_folded(false);
+        assert!(countdown.menu_open(), "the countdown's menu is not the \"...\" menu");
+    }
+
+    #[test]
     fn a_sound_toggle_turns_only_where_its_track_can_be_recorded() {
         let mut silent = held(PreRecord::from_settings(3, Tracks::default(), NONE));
         assert!(!silent.toggle_track(Track::Microphone));
@@ -348,6 +427,21 @@ mod tests {
         let mut both = held(PreRecord::from_settings(3, Tracks::default(), ALL));
         assert!(both.toggle_track(Track::Microphone) && both.toggle_track(Track::SystemSound));
         assert_eq!(both.pre_record().tracks, Tracks { microphone: true, system_sound: true });
+    }
+
+    #[test]
+    fn the_pointer_and_clicks_toggles_come_from_the_settings_and_flip_only_on_a_held_area() {
+        let defaults = PreRecord::from_settings(3, Tracks::default(), NONE);
+        assert_eq!((defaults.pointer, defaults.clicks), (true, false), "the pointer shown, no rings");
+        let mut tool = held(PreRecord::from_settings(3, Tracks::default(), NONE).with_cursor(false, true));
+        assert_eq!((tool.pre_record().pointer, tool.pre_record().clicks), (false, true));
+        assert_eq!(tool.toggle_pointer(), Some(true));
+        assert_eq!(tool.toggle_clicks(), Some(false));
+        assert_eq!(tool.toggle_clicks(), Some(true));
+        assert_eq!((tool.pre_record().pointer, tool.pre_record().clicks), (true, true));
+        tool.held = false;
+        assert_eq!((tool.toggle_pointer(), tool.toggle_clicks()), (None, None), "no held area, no bar");
+        assert_eq!((tool.pre_record().pointer, tool.pre_record().clicks), (true, true));
     }
 
     #[test]

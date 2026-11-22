@@ -314,7 +314,7 @@ mod tests {
             find_controls: false,
             snapping: true,
             after: crate::config::CaptureAfter::Editor,
-            record: RecordStart { countdown: 3, tracks: Tracks::default(), pointer: true, folder: None },
+            record: RecordStart { countdown: 3, tracks: Tracks::default(), pointer: true, clicks: false, folder: None },
         };
         let carried = waiting(Some((SnapKind::Photo, SnapMode::Window, 3)));
         assert_eq!(carried.snap_opening(&start), (SnapKind::Photo, SnapMode::Window, 3), "the bar shows 3 s");

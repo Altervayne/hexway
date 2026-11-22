@@ -10,7 +10,8 @@
 //! For each sound source asked for, the system's sound and the microphone,
 //! a `record-audio` thread captures it (`audio_worker`, on the platform in
 //! `platform_sound`) and the run lays it on the video's time and mixes the
-//! two into the file's one track (`record_sound`). Which sources can be
+//! two into the file's one track (`record_sound`). The clicks it marks with
+//! rings are heard and drawn as `record_clicks` says. Which sources can be
 //! recorded is read on a worker and kept for the UI thread (`sound_offers`).
 //! The flow from Record to the chip, and the border, bar and countdown it
 //! shows, are Hexway's side of it: what each event asks is decided in
@@ -38,6 +39,9 @@ mod lifecycle_tests;
 mod outcomes;
 mod platform_host;
 mod platform_sound;
+mod record_clicks;
+#[cfg(test)]
+mod record_clicks_tests;
 mod record_end;
 mod record_file;
 #[cfg(test)]
@@ -79,6 +83,8 @@ use std::time::Duration;
 use crate::platform::{RecordingFailure, ScreenRectangle};
 use crate::screen_tools::{Track, Tracks, VirtualRect};
 
+use record_clicks::ClickMarks;
+
 pub(super) use flow::{FinishingRecorder, Recording};
 pub(super) use lifecycle::Lifecycle;
 pub(super) use sound_offers::SoundOffers;
@@ -93,7 +99,7 @@ pub(super) enum RecordTo {
 }
 
 /// What to record and where.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct RecordingRequest {
     /// The recorded screen's bounds on the virtual desktop.
     pub(super) screen: ScreenRectangle,
@@ -103,6 +109,8 @@ pub(super) struct RecordingRequest {
     pub(super) border: u32,
     /// Record the pointer.
     pub(super) pointer: bool,
+    /// Mark the clicks with rings.
+    pub(super) clicks: Option<ClickMarks>,
     /// The sound sources recorded beside the video, mixed into one track.
     pub(super) tracks: Tracks,
     pub(super) save_to: RecordTo,

@@ -38,7 +38,7 @@ use crate::ui::instruments::selection::{Edge, draw_drawn, draw_handles, draw_lit
 /// screen leaves either side of it, and the Delay button's place on the bar.
 const BAR_LAYER: LayerKey = LayerKey(1);
 pub(super) const BAR_TOP_GAP: f32 = 16.0;
-const BAR_MARGIN: f32 = 16.0;
+pub(super) const BAR_MARGIN: f32 = 16.0;
 const DELAY_PART: usize = 4;
 
 /// What one overlay shows this frame.
@@ -84,6 +84,14 @@ impl<'a> CapturePainter<'a> {
         HintFor::Snap { stage: tool.stage(), snapping: tool.snapping(), control: self.screen.control }
     }
 
+    /// The width, in DIPs, a bar may take: the work area's, less the room
+    /// either side.
+    pub(super) fn bar_room_width(&self, context: &RenderContext<'_>) -> f32 {
+        let scale = context.dpi_scale();
+        let width = |work: VirtualRect| scale.physical_to_logical(work.right - work.left) - BAR_MARGIN * 2.0;
+        self.screen.work_area.map_or(f32::MAX, width)
+    }
+
     /// Run `body` with the bar as the tool stands, its words and the menu's,
     /// fitted to the work area's room.
     fn with_bar<Answer>(
@@ -94,10 +102,7 @@ impl<'a> CapturePainter<'a> {
         let tool = self.screen.tool;
         let words = BarWords::new(tool, self.screen.control, self.catalog);
         let mut modes = Vec::new();
-        let scale = context.dpi_scale();
-        let room = self.screen.work_area.map_or(f32::MAX, |work| {
-            scale.physical_to_logical(work.right - work.left) - BAR_MARGIN * 2.0
-        });
+        let room = self.bar_room_width(context);
         let parts = bar_parts(context, (tool, &words, &mut modes), (self.screen.loupe_on, room));
         let items = hint_items(self.snap_hint(), self.catalog);
         let hint = BarHint::Keys { items: &items, link: self.bar.link_words(self.catalog.text(HINT_ALL_KEYS)) };

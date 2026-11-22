@@ -95,7 +95,8 @@ impl AppState {
                 let offer = SnapOffer { screens: frames.frames().len(), text: true, video: true };
                 let mut tool = SnapTool::new(kind, mode, offer, delay).with_snapping(start.snapping);
                 // The offer as last read; a fresher one reaches the bar when it lands.
-                tool.set_pre_record(PreRecord::from_settings(start.record.countdown, start.record.tracks, self.sound_offer()));
+                let pre = PreRecord::from_settings(start.record.countdown, start.record.tracks, self.sound_offer());
+                tool.set_pre_record(pre.with_cursor(start.record.pointer, start.record.clicks));
                 (ActiveTool::Snap(Box::new(tool)), start.loupe)
             }
         };

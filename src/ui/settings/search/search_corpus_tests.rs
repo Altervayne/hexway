@@ -215,6 +215,8 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("mic", "en", RowId::Microphone),
     ("speakers", "en", RowId::SystemSound),
     ("cursor", "en", RowId::Pointer),
+    ("click", "en", RowId::Clicks),
+    ("ring", "en", RowId::Clicks),
     ("impr", "fr", RowId::PrintScreen),
     ("outil capture", "fr", RowId::SnipOpens),
     ("png", "fr", RowId::SaveCaptures),
@@ -228,6 +230,8 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("micro", "fr", RowId::Microphone),
     ("haut-parleurs", "fr", RowId::SystemSound),
     ("curseur", "fr", RowId::Pointer),
+    ("clic", "fr", RowId::Clicks),
+    ("anneau", "fr", RowId::Clicks),
 ];
 
 #[test]

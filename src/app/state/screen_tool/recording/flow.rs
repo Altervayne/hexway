@@ -21,6 +21,7 @@ use super::super::overlay::virtual_rect;
 use super::super::snap_output::{recordings_folder_name, stem_now};
 use super::chrome::{ChromeRefusal, RecordChrome, bar_face};
 use super::deferred_exit::{exit_wake, timer_wake};
+use super::record_clicks::{ClickMarks, ring_ink};
 use super::run::{ChromeHealth, Finishing, Recorder, RecordingRun, RunNews};
 use super::worker::RecordingWorker;
 use super::{RecordTo, RecordingOutcome, RecordingRequest};
@@ -159,16 +160,13 @@ impl AppState {
         let (left, top) = (bounds.left + recorded.left as i32, bounds.top + recorded.top as i32);
         let area = VirtualRect { left, top, right: left + recorded.width as i32, bottom: top + recorded.height as i32 };
         let now = Instant::now();
-        let tracks = pre.tracks;
+        let (tracks, pointer, clicks) = (pre.tracks, pre.pointer, pre.clicks);
         let flow = RecordFlow::new(pre.countdown, tracks, now);
-        let start = &self.screen_tool.snap.record;
-        let save_to = match start.folder.clone() {
+        let save_to = match self.screen_tool.snap.record.folder.clone() {
             Some(folder) => RecordTo::Chosen(folder),
             None => RecordTo::Recordings(recordings_folder_name(self.catalog()).to_owned()),
         };
         let stem = stem_now(self.catalog(), FileKind::Recording);
-        let pointer = start.pointer;
-        let request = RecordingRequest { screen, area, border, pointer, tracks, save_to, stem };
         let first = bar_face(&flow, 0, self.catalog(), now);
         let counts = matches!(flow.stage(), RecordStage::Countdown(countdown) if countdown.counts());
         let chrome = RecordChrome::new(&self.render_device, (area, work, dpi), (counts, &first, self.catalog()));
@@ -191,6 +189,8 @@ impl AppState {
                 return self.say_record_end(RecordEnd::NoChrome, screen);
             }
         };
+        let clicks = clicks.then(|| ClickMarks { ink: ring_ink(&self.settings.palette), dpi, bar: chrome.bar_spot.clone() });
+        let request = RecordingRequest { screen, area, border, pointer, clicks, tracks, save_to, stem };
         let recorder = WorkerRecorder::new(self.host.handle().worker_poster());
         let run = RecordingRun::new(flow, request, recorder, screen);
         self.screen_tool.recording = Some(Recording { chrome: Some(chrome), run, dpi });

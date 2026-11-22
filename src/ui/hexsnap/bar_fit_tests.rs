@@ -1,17 +1,21 @@
 //! Hexsnap's bars with the magnet on each, in both languages and with Ctrl up
 //! and down, against the narrowest work area each is laid in: the drawing
 //! bar gives up its modes' words to fit, the capture bar is short, and the
-//! pre-record bar, which carries the most, keeps to the work areas a screen
-//! of 1920 pixels leaves it at 200 percent and a little narrower in English.
+//! pre-record bar, which carries the most, gives its toggles up to its "..."
+//! menu, from the end, on the work areas a screen of 1920 pixels leaves it at
+//! 200 percent and a little narrower in English, and keeps them all at 1280.
 
 // -- Crate Imports --
 use super::held_photo_bar::{HeldPhotoWords, held_photo_parts};
 use super::mode_bar::{BarWords, bar_parts};
-use super::pre_record_bar::{PreRecordWords, pre_record_parts};
+use super::pre_record_bar::{PreRecordWords, fitted_parts};
 use crate::locale::Catalog;
-use crate::render::RenderDevice;
+use crate::render::{Glyph, RenderDevice};
 use crate::screen_tools::{SnapKind, SnapMode, SnapOffer, SnapTool};
-use crate::ui::glyphs::glyph_instruments::MAGNET;
+use crate::ui::glyphs::glyph_edit::{CLOSE, MORE};
+use crate::ui::glyphs::glyph_instruments::{CLICKS, MAGNET, POINTER};
+use crate::ui::glyphs::shell_glyphs::MICROPHONE;
+use crate::ui::glyphs::status_glyphs::SPEAKER;
 use crate::ui::instruments::instrument_bar::{BarPart, bar_width};
 
 /// The room a bar keeps either side of it, in DIPs.
@@ -58,12 +62,59 @@ fn bars(catalog: &Catalog, control: bool) -> Vec<(&'static str, f32, f32, usize)
         found.push(("capture bar", bar_width(context, &parts), room_of("capture bar"), magnets(&parts)));
         let video = tool(SnapKind::Video);
         let words = PreRecordWords::new(&video, LARGEST_AREA, control, catalog);
-        let parts = pre_record_parts(&video, &words, false);
+        let (parts, _) = fitted_parts(context, (&video, &words), (false, room_of("pre-record bar")));
         found.push(("pre-record bar", bar_width(context, &parts), room_of("pre-record bar"), magnets(&parts)));
         Ok(())
     });
     drawn.expect("drawn");
     found
+}
+
+/// The pre-record bar of `catalog` on a work area `wide` DIPs across, Ctrl as
+/// `control`: how many toggles left it, its width, and the room it had.
+fn fitted(catalog: &Catalog, wide: f32, control: bool) -> (usize, f32, f32, Vec<&'static Glyph>) {
+    let device = RenderDevice::new().expect("a render device");
+    let (room, mut found) = (wide - MARGIN * 2.0, (0, 0.0, Vec::new()));
+    let drawn = device.draw_pixels(8, 96, |context| {
+        let video = tool(SnapKind::Video);
+        let words = PreRecordWords::new(&video, LARGEST_AREA, control, catalog);
+        let (parts, hidden) = fitted_parts(context, (&video, &words), (false, room));
+        let glyphs = parts.iter().filter_map(|part| match part {
+            BarPart::Toggle { glyph, .. } | BarPart::Switch { glyph, .. } | BarPart::Button { glyph, .. } => Some(*glyph),
+            _ => None,
+        });
+        found = (hidden, bar_width(context, &parts), glyphs.collect());
+        Ok(())
+    });
+    drawn.expect("drawn");
+    (found.0, found.1, room, found.2)
+}
+
+#[test]
+fn the_pre_record_bar_gives_its_toggles_up_from_the_end_where_its_screen_is_narrow_and_keeps_them_all_at_1280() {
+    let english = Catalog::english();
+    let french = Catalog::bundled("fr").expect("French is bundled");
+    let cases = [(english, 800.0, 3), (english, 960.0, 0), (english, 1280.0, 0), (french, 800.0, 3), (french, 960.0, 3), (french, 1280.0, 0)];
+    let mut laid = Vec::new();
+    for (catalog, wide, _) in cases {
+        laid.push((catalog.tag().to_owned(), wide, fitted(catalog, wide, false), fitted(catalog, wide, true)));
+    }
+    let hidden: Vec<_> = laid.iter().map(|(tag, wide, up, down)| (tag.as_str(), *wide, up.0, down.0)).collect();
+    let widths: Vec<_> = laid.iter().map(|(tag, wide, up, down)| format!("{tag} {wide}: {} / {} in {}", up.1, down.1, up.2)).collect();
+    let expected: Vec<_> = cases.iter().map(|(catalog, wide, gone)| (catalog.tag(), *wide, *gone, *gone)).collect();
+    assert_eq!(hidden, expected, "toggles gone with Ctrl up and down; widths {widths:?}");
+    for (catalog, wide, _) in cases {
+        for control in [false, true] {
+            let (hidden, width, room, glyphs) = fitted(catalog, wide, control);
+            let context = format!("{}, {wide}, Ctrl {control}: {width} DIPs in {room}", catalog.tag());
+            assert!(width <= room, "{context}");
+            let toggles = [&MICROPHONE, &SPEAKER, &POINTER, &CLICKS];
+            let kept: Vec<_> = toggles.iter().filter(|glyph| glyphs.contains(*glyph)).copied().collect();
+            assert_eq!(kept, toggles[..4 - hidden].to_vec(), "{context}: the last toggles leave first");
+            assert_eq!(glyphs.contains(&&MORE), hidden > 0, "{context}: \"...\" only where a toggle left");
+            assert!(glyphs.contains(&&MAGNET) && glyphs.contains(&&CLOSE), "{context}: the magnet and Close stay");
+        }
+    }
 }
 
 #[test]

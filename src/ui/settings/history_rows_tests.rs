@@ -41,7 +41,10 @@ fn space(bytes: u64, images: usize) -> Option<ClipboardSpace> {
 #[test]
 fn the_history_group_closes_the_screen_tools_page_with_its_three_rows() {
     let ids: Vec<RowId> = page_rows(Page::ScreenTools).iter().map(|spec| spec.id).collect();
-    assert_eq!(ids[ids.len() - 4..], [RowId::Pointer, RowId::KeepHistoryText, RowId::ClipboardImages, RowId::ManageHistory]);
+    assert_eq!(
+        ids[ids.len() - 5..],
+        [RowId::Pointer, RowId::Clicks, RowId::KeepHistoryText, RowId::ClipboardImages, RowId::ManageHistory]
+    );
     let group = page_rows(Page::ScreenTools)[ids.len() - 3].group;
     assert!(page_rows(Page::ScreenTools)[ids.len() - 3..].iter().all(|spec| spec.group == group), "one group");
     assert_eq!(Catalog::english().text(group), "History");

@@ -9,11 +9,13 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::platform_host::PlatformHost;
+use super::record_clicks::ClickFeed;
 use super::record_run::{RecordingEngine, RecordingHost};
 use super::record_sound::SoundFeed;
 use super::RecordTo;
 use crate::platform::{
-    ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, ScreenRecorder, ScreenRectangle, SoundDevice,
+    ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, RingMark, ScreenRecorder, ScreenRectangle,
+    SoundDevice,
 };
 use crate::screen_tools::VirtualRect;
 
@@ -151,9 +153,9 @@ impl RecordingEngine for SpyEngine {
         news
     }
 
-    fn hold_frame(&mut self, time: i64) -> Result<(), RecordingFailure> {
+    fn hold_frame(&mut self, time: i64, marks: &[RingMark]) -> Result<(), RecordingFailure> {
         let begun = Instant::now();
-        let held = self.inner.hold_frame(time);
+        let held = self.inner.hold_frame(time, marks);
         with(&self.stats, |stats| {
             stats.hold.push(begun.elapsed());
             stats.held += 1;
@@ -178,6 +180,10 @@ impl RecordingEngine for SpyEngine {
 
     fn has_sound(&self) -> bool {
         self.inner.has_sound()
+    }
+
+    fn draws_rings(&self) -> bool {
+        self.inner.draws_rings()
     }
 
     fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure> {
@@ -231,6 +237,10 @@ impl RecordingHost for SpikeHost {
 
     fn start_sound(&mut self, device: SoundDevice) -> SoundFeed {
         self.inner.start_sound(device)
+    }
+
+    fn start_clicks(&mut self) -> Result<Box<dyn ClickFeed>, RecordingFailure> {
+        self.inner.start_clicks()
     }
 
     fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {

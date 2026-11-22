@@ -116,8 +116,8 @@ pub use hexpick::{
 pub use hexsnap::{
     BORDER, CaptureChip, CapturePainter, CaptureScreen, ChipAction, ChipFace, FACE_SIDE, HeldFacts, NoteMark,
     RECORD_BAR_MARGIN, RecordBar, RecordBarAction, RecordBarFace, RecordEnd, SavedAfter, SnapControl, StripSide,
-    THUMBNAIL, chip_size, draw_countdown_face, draw_record_strip, file_size_words, length_words, record_bar_size,
-    record_chip_face, size_words, snap_control, snap_shortcut,
+    THUMBNAIL, chip_size, draw_countdown_face, draw_record_strip, file_size_words, length_words, pre_record_folded,
+    record_bar_size, record_chip_face, size_words, snap_control, snap_shortcut,
 };
 #[cfg(test)]
 pub use hexsnap::card_fits;

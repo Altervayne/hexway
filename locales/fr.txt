@@ -4647,6 +4647,17 @@ interrupted = Un enregistrement a été interrompu.
 click_to_stop = Enregistrement en cours. Cliquez pour arrêter.
 quitting = Hexway se ferme une fois la vidéo enregistrée.
 
+[hexsnap.record_cursor]
+pointer_on = Pointeur : affiché
+pointer_off = Pointeur : masqué
+pointer_click_off = Cliquer pour le masquer dans la vidéo. Réglage retenu pour la prochaine.
+pointer_click_on = Cliquer pour l'afficher dans la vidéo. Réglage retenu pour la prochaine.
+clicks_on = Clics : affichés
+clicks_off = Clics : masqués
+clicks_click_off = Un anneau marque chaque clic dans la vidéo. Cliquer pour les masquer.
+clicks_click_on = Un anneau marque chaque clic dans la vidéo. Cliquer pour les afficher.
+more = Plus
+
 [hexsnap.role]
 button = bouton
 link = lien
@@ -4928,6 +4939,10 @@ pointer.label = Inclure le pointeur
 pointer.help = Affiche le pointeur dans les vidéos. Pas dans les captures.
 pointer.keywords = pointeur curseur souris enregistrer hexsnap
 pointer.step = Inclure le pointeur
+clicks.label = Afficher les clics
+clicks.help = Un anneau marque chaque clic dans les vidéos, pointeur masqué ou non.
+clicks.keywords = clics clic anneau souris pointeur curseur enregistrer hexsnap
+clicks.step = Afficher les clics
 
 [settings.choice]
 snip_opens.hexsnap = Hexsnap

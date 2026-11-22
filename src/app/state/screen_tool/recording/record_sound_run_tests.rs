@@ -14,7 +14,7 @@ use std::sync::mpsc::{Sender, channel};
 use super::RecordingControls;
 use super::record_run::RecordingEngine;
 use super::record_sound::{SoundFeed, SoundRun};
-use crate::platform::{FrameNews, RecordingFailure};
+use crate::platform::{FrameNews, RecordingFailure, RingMark};
 use crate::screen_tools::{FRAMES_PER_SECOND, RecordTimeline, SoundPacket, Track, clock_units};
 
 /// The clock's 10 ms in 100-nanosecond units, and its frames.
@@ -33,7 +33,7 @@ impl RecordingEngine for SoundOnly {
         Ok(FrameNews::New)
     }
 
-    fn hold_frame(&mut self, _time: i64) -> Result<(), RecordingFailure> {
+    fn hold_frame(&mut self, _time: i64, _marks: &[RingMark]) -> Result<(), RecordingFailure> {
         Ok(())
     }
 
@@ -47,6 +47,10 @@ impl RecordingEngine for SoundOnly {
 
     fn has_sound(&self) -> bool {
         true
+    }
+
+    fn draws_rings(&self) -> bool {
+        false
     }
 
     fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure> {

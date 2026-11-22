@@ -55,9 +55,21 @@ impl BarPlaced {
         self.controls.iter().find(|(_, bounds)| bounds.contains(point)).map(|(control, _)| *control)
     }
 
+    /// Whether `control` is on the bar.
+    pub(in crate::ui) fn holds(&self, control: BarControl) -> bool {
+        self.controls.iter().any(|(placed, _)| *placed == control)
+    }
+
     /// Give `control` a tip: an option of a choice shown without its words.
     pub(in crate::ui) fn add_tip(&mut self, control: BarControl, words: &str) {
         self.tips.push((control, words.to_owned()));
+    }
+
+    /// Give every control and tip the control `renumber` makes of it, so a
+    /// bar laid without some of its parts answers as the whole bar does.
+    pub(in crate::ui) fn renumber(&mut self, renumber: impl Fn(BarControl) -> BarControl) {
+        self.controls.iter_mut().for_each(|(control, _)| *control = renumber(*control));
+        self.tips.iter_mut().for_each(|(control, _)| *control = renumber(*control));
     }
 
     /// Everything the bar paints, its shadow and an open menu included.

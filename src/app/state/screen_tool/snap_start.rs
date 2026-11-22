@@ -26,6 +26,8 @@ pub(super) struct RecordStart {
     pub(super) tracks: Tracks,
     /// Whether the pointer is in the video.
     pub(super) pointer: bool,
+    /// Whether a ring marks each click in the video.
+    pub(super) clicks: bool,
     /// The chosen folder; `None` for Videos\Screen Recordings.
     pub(super) folder: Option<PathBuf>,
 }
@@ -78,7 +80,13 @@ impl SnapStart {
             find_controls: settings.capture.find_controls,
             snapping: settings.capture.snap,
             after: settings.capture.after,
-            record: RecordStart { countdown: record.countdown, tracks, pointer: record.pointer, folder: record_folder },
+            record: RecordStart {
+                countdown: record.countdown,
+                tracks,
+                pointer: record.pointer,
+                clicks: record.clicks,
+                folder: record_folder,
+            },
         }
     }
 
@@ -170,6 +178,7 @@ mod tests {
         assert!(!start.find_controls, "UI Automation is asked nothing by default");
         assert!(start.snapping, "snapping opens on");
         assert_eq!((start.record.countdown, start.record.tracks, start.record.pointer), (3, super::Tracks::default(), true));
+        assert!(!start.record.clicks, "no click rings by default");
         assert_eq!(start.record.folder, None, "Videos\\Screen Recordings");
         settings.capture.hotkey = HotkeySetting::Chord(HotkeyChord::DEFAULT);
         settings.capture.save = false;

@@ -27,6 +27,7 @@ pub(crate) use snap::audio_fill::{AudioFill, SOUND_CHANNELS, SoundBlock, SoundPa
 pub(crate) use snap::audio_mix::AudioMix;
 pub(crate) use snap::sound_time::{FrameLag, SEED_WINDOW, clock_units, packet_start};
 pub(crate) use snap::box_index::BoxIndex;
+pub(crate) use snap::click_rings::{Click, ClickButton, Ring, RingSet};
 pub(crate) use snap::crop::{crop, fit_within, stitch};
 pub(crate) use snap::file_name::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_sweepable, numbered_name};
 pub(crate) use snap::recognized_text::{RecognizedText, recognition_size, recognized};

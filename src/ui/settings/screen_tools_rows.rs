@@ -41,6 +41,7 @@ pub(super) const SCREEN_TOOLS: &[RowSpec] = &[
     row(RowId::Microphone, copy::SNAP_MICROPHONE, None, ON_OFF),
     row(RowId::SystemSound, copy::SNAP_SYSTEM_SOUND, None, ON_OFF),
     row(RowId::Pointer, copy::SNAP_POINTER, None, ON_OFF),
+    row(RowId::Clicks, copy::SNAP_CLICKS, None, ON_OFF),
     row(RowId::KeepHistoryText, copy::KEEP_TEXT, None, ON_OFF),
     row(RowId::ClipboardImages, copy::CLIPBOARD_IMAGES, None, Control::Value),
     row(RowId::ManageHistory, copy::CLEAR_HISTORY, None, Control::Button(copy::MANAGE_HISTORY_BUTTON)),
@@ -181,7 +182,7 @@ mod tests {
     #[test]
     fn the_page_holds_the_rows_of_the_three_tools_after_keyboard_and_none_writes_hexways_file() {
         assert_eq!(page_rows(Page::ScreenTools), SCREEN_TOOLS);
-        assert_eq!(SCREEN_TOOLS.len(), 22);
+        assert_eq!(SCREEN_TOOLS.len(), 23);
         assert!(SCREEN_TOOLS.iter().all(|spec| spec.key.is_none()), "no key of Hexway's own");
         assert!(Page::ScreenTools.keys().is_empty(), "no reset of the page takes a Hexway key");
         let keyboard = Page::ALL.iter().position(|page| *page == Page::Keyboard).unwrap();

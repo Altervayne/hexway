@@ -132,6 +132,7 @@ fn the_real_engine_records_as_the_spike_variables_say() {
         area,
         border: 0,
         pointer: true,
+        clicks: None,
         tracks: Tracks::default(),
         save_to: RecordTo::Chosen(folder.clone()),
         stem: stem.clone(),

@@ -23,7 +23,7 @@ use std::time::Duration;
 use super::RecordingControls;
 use super::audio_worker::SoundWorker;
 use super::record_run::RecordingEngine;
-use crate::platform::RecordingFailure;
+use crate::platform::{RecordingFailure, SoundDevice};
 use crate::screen_tools::{AudioFill, AudioMix, FrameLag, RecordTimeline, SEED_WINDOW, SoundBlock, SoundPacket, Track, Tracks, clock_units};
 
 /// The packets of one source's capture, and the thread making them. A
@@ -167,6 +167,14 @@ impl SoundRun {
 
     fn raise(&self) {
         self.sources.iter().filter_map(|source| source.feed.worker.as_ref()).for_each(SoundWorker::raise);
+    }
+}
+
+/// The device that records `track`.
+pub(super) fn device_of(track: Track) -> SoundDevice {
+    match track {
+        Track::SystemSound => SoundDevice::SystemSound,
+        Track::Microphone => SoundDevice::Microphone,
     }
 }
 

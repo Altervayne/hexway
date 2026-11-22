@@ -165,6 +165,14 @@ pub const SNAP_POINTER: RowCopy = copy(
 )
 .with_step(TextKey::new("settings.row.pointer.step"));
 
+pub const SNAP_CLICKS: RowCopy = copy(
+    GROUP_RECORD,
+    TextKey::new("settings.row.clicks.label"),
+    TextKey::new("settings.row.clicks.help"),
+    TextKey::new("settings.row.clicks.keywords"),
+)
+.with_step(TextKey::new("settings.row.clicks.step"));
+
 /// What the history calls a folder picked for captures, and for recordings.
 /// `{folder}`: the folder.
 pub const STEP_SAVE_FOLDER: TemplateKey<1> = TemplateKey::new("settings.step.save_folder", ["folder"]);

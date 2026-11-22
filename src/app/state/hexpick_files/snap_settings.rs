@@ -1,7 +1,8 @@
 //! Hexsnap's rows as the application backs them: what the Screen tools page
 //! is told of Hexsnap's file and of Windows' Print Screen option, a folder
 //! picked for captures or recordings written to Hexsnap's file, and the
-//! countdown chosen on the pre-record bar remembered there. The snapping mode
+//! countdown, pointer and click rings chosen on the pre-record bar
+//! remembered there. The snapping mode
 //! a magnet button or S flips on either tool's bar is remembered in that
 //! tool's own file. Every change is a step of that file's own history.
 
@@ -104,6 +105,26 @@ impl AppState {
         self.remember_snapping(snapping_change(stored, on, HexsnapKey::Snap.operation(switch_text(on))), on);
     }
 
+    /// The pre-record bar's Pointer or Clicks toggle, `key`, turned `on` or
+    /// off: it becomes the value Hexsnap's settings hold, which its row shows
+    /// and the next recording starts from. The step reads as the row's does.
+    pub(in crate::app::state) fn remember_record_switch(&mut self, key: HexsnapKey, on: bool) {
+        let record = self.settings_app.hexsnap_settings().record;
+        let (stored, setting) = match key {
+            HexsnapKey::Pointer => (record.pointer, copy::SNAP_POINTER.step),
+            HexsnapKey::Clicks => (record.clicks, copy::SNAP_CLICKS.step),
+            other => {
+                eprintln!("hexway: {other:?} is not a switch of the pre-record bar; nothing is remembered");
+                return;
+            }
+        };
+        let (Some(operation), Some(setting)) = (snapping_change(stored, on, key.operation(switch_text(on))), setting) else {
+            return;
+        };
+        let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
+        self.commit_hexpick_change(Phrase::new(step).with_copy("setting", setting), vec![operation], None);
+    }
+
     /// Commit `change`, when there is one, as the step "Snap to edges on" or "off".
     fn remember_snapping(&mut self, change: Option<StoreOperation>, on: bool) {
         let Some(operation) = change else {
@@ -162,6 +183,15 @@ mod tests {
             Phrase::new(words).with_copy("setting", copy::SNAP_TO_EDGES_STEP).render(Catalog::english())
         };
         assert_eq!((step(true).as_str(), step(false).as_str()), ("Snap to edges on", "Snap to edges off"));
+    }
+
+    #[test]
+    fn a_record_switch_flipped_on_the_bar_writes_its_key_and_steps_as_its_row() {
+        assert_eq!(snapping_change(false, true, HexsnapKey::Clicks.operation(switch_text(true))), Some(HexsnapKey::Clicks.operation("true")));
+        assert_eq!(snapping_change(true, true, HexsnapKey::Pointer.operation(switch_text(true))), None, "the same value writes nothing");
+        let step = |setting| Phrase::new(copy::STEP_OFF).with_copy("setting", setting).render(Catalog::english());
+        assert_eq!(step(copy::SNAP_CLICKS.step.expect("a step")), "Show clicks off");
+        assert_eq!(step(copy::SNAP_POINTER.step.expect("a step")), "Include the pointer off");
     }
 
     #[test]

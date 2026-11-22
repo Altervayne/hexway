@@ -94,7 +94,7 @@ impl SnapTool {
     /// The Delay button: open its menu, or close it. Video has none, and a
     /// held area's bar has none.
     pub fn toggle_menu(&mut self) {
-        self.menu = !self.menu && self.kind == SnapKind::Photo && !self.held;
+        (self.menu, self.more) = (!self.menu_open() && self.kind == SnapKind::Photo && !self.held, false);
     }
 
     /// A delay chosen from the menu: none stays open, any other asks to wait.

@@ -10,7 +10,9 @@
 //! `frame_clock` paces the frames and carries the stop. The system's sound
 //! and the microphone are each read on a thread of their own
 //! (`audio_capture`). A finished file's first frame is read back for the
-//! history's thumbnail (`first_frame`). Every COM object here is
+//! history's thumbnail (`first_frame`). The clicks a recording marks are
+//! heard by a mouse hook (`click_hook`) and drawn as rings on a copy of the
+//! frame (`ring_compositor`). Every COM object here is
 //! made, used and released on the thread that made it; only safe values and
 //! a stop that any thread can raise leave the module.
 
@@ -25,21 +27,25 @@ use windows::core::HRESULT;
 // Submodules.
 mod audio_capture;
 mod capture_session;
+mod click_hook;
 mod encoder_probe;
 mod first_frame;
 mod frame_clock;
 mod media_foundation;
 mod recording_device;
+mod ring_compositor;
 mod screen_recorder;
 mod sound_stream;
 mod video_format;
 mod video_writer;
 
 pub use audio_capture::{CapturedSound, SoundCapture, SoundDevice, SoundFailure, microphone_present, performance_time};
+pub use click_hook::{ClickSource, RawClick};
 pub use encoder_probe::{EncoderProbe, probe_video_encoders};
 pub use first_frame::{FirstFrame, first_frame};
 pub use frame_clock::{ClockWake, FrameClock, RecordingStop, lower_thread_priority};
 pub use recording_device::screen_present;
+pub use ring_compositor::{RingInk, RingMark};
 pub use screen_recorder::{FrameNews, RecordingSetup, ScreenRecorder};
 
 /// The step of a recording that failed.
@@ -81,6 +87,10 @@ pub enum RecordingStep {
     Clock,
     /// Reading a finished recording's first frame back.
     FirstFrame,
+    /// Starting the hook that hears the clicks a recording marks.
+    Clicks,
+    /// Making or drawing the rings that mark the clicks.
+    Rings,
 }
 
 impl RecordingStep {
@@ -104,6 +114,8 @@ impl RecordingStep {
             RecordingStep::Close => "closing the file",
             RecordingStep::Clock => "pacing the frames",
             RecordingStep::FirstFrame => "reading a recording's first frame",
+            RecordingStep::Clicks => "starting the click hook",
+            RecordingStep::Rings => "drawing the click rings",
         }
     }
 }

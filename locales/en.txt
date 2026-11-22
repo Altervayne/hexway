@@ -5971,6 +5971,21 @@ click_to_stop = Recording. Click to stop.
 # recording's file.
 quitting = Hexway is closing once the video is saved.
 
+[hexsnap.record_cursor]
+# The pre-record bar's Pointer and Clicks toggles. The tip: the state, then
+# what a click does.
+pointer_on = Pointer: shown
+pointer_off = Pointer: hidden
+pointer_click_off = Click to hide it in the video. Kept for the next recording.
+pointer_click_on = Click to show it in the video. Kept for the next recording.
+clicks_on = Clicks: shown
+clicks_off = Clicks: hidden
+clicks_click_off = A ring marks each click in the video. Click to turn it off.
+clicks_click_on = A ring marks each click in the video. Click to turn it on.
+# The tip of the button that takes the place of the toggles a narrow screen
+# has no room for, and opens them in a menu.
+more = More
+
 [hexsnap.role]
 # The plate's word for the role of a control found inside an app, after its
 # name, as the plate's other kinds are: lower case.
@@ -6345,6 +6360,10 @@ pointer.label = Include the pointer
 pointer.help = Shows the pointer in recordings. Screenshots stay without it.
 pointer.keywords = pointer cursor mouse record hexsnap
 pointer.step = Include the pointer
+clicks.label = Show clicks
+clicks.help = Rings each click in recordings, even with the pointer hidden.
+clicks.keywords = click clicks ring mouse pointer cursor record hexsnap
+clicks.step = Show clicks
 
 [settings.choice]
 snip_opens.hexsnap = Hexsnap

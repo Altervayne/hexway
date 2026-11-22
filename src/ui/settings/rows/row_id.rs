@@ -205,6 +205,7 @@ pub(in crate::ui) enum RowId {
     Microphone,
     SystemSound,
     Pointer,
+    Clicks,
     /// The History group: whether text read from the screen is kept, the space
     /// the clipboard-only images take, and the way to the history window.
     KeepHistoryText,

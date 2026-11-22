@@ -86,11 +86,14 @@ fn every_switch_and_choice_writes_hexsnap_s_key_and_the_option_chosen_already_wr
         (RowId::FindControls, HexsnapKey::FindControls, "true"),
         (RowId::HexsnapSnapToEdges, HexsnapKey::Snap, "false"),
         (RowId::Pointer, HexsnapKey::Pointer, "false"),
+        (RowId::Clicks, HexsnapKey::Clicks, "true"),
     ];
     for (row, key, value) in switches {
         let (_, operation) = change(view.activate(Target::Toggle(row), now).action);
         assert_eq!(operation, key.operation(value), "{row:?}");
     }
+    let (words, _) = change(view.activate(Target::Toggle(RowId::Clicks), now).action);
+    assert_eq!(words, "Show clicks on", "the Undo step names the row");
     let (words, operation) = change(view.activate(Target::Segment(RowId::SnipOpens, 1), now).action);
     assert_eq!((words.as_str(), operation), ("Snip opens to Snipping Tool", HexsnapKey::SnipOpens.operation(SnipOpens::Windows.token())));
     assert_eq!(view.activate(Target::Segment(RowId::SnipOpens, 0), now).action, SettingsAction::None, "Hexsnap is chosen already");

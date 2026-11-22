@@ -165,8 +165,8 @@ mod tests {
         let video = tool(SnapKind::Video, SnapMode::Region);
         assert_eq!(held_control(at(0), &video), Some(SnapControl::Take), "Record");
         assert_eq!(held_control(at(1), &video), Some(SnapControl::Countdown));
-        assert_eq!(held_control(at(7), &video), Some(SnapControl::Magnet));
-        assert_eq!(held_control(at(8), &video), Some(SnapControl::Close));
+        assert_eq!(held_control(at(9), &video), Some(SnapControl::Magnet));
+        assert_eq!(held_control(at(10), &video), Some(SnapControl::Close));
     }
 
     /// The button's words and the area's, in `catalog`, for `mode`.

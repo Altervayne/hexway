@@ -3,7 +3,7 @@
 //! source recorded. The clock starts when the host is made, before the
 //! recorder opens; each sound thread is handed the same start on the
 //! performance counter, so every packet is stamped on the clock the frames
-//! are ticked on.
+//! are ticked on, and so is every click the mouse hook hears.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -16,13 +16,14 @@ use std::time::{Duration, Instant};
 use super::RecordTo;
 use super::audio_worker::SoundWorker;
 use super::platform_sound::PlatformSound;
+use super::record_clicks::{ClickFeed, PlatformClicks};
 use super::record_run::{RecordingEngine, RecordingHost};
 use super::record_sound::SoundFeed;
 #[cfg(not(test))]
 use crate::platform::default_recordings_folder;
 use crate::platform::{
-    ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop, ScreenRecorder,
-    ScreenRectangle, SoundDevice, free_space, lower_thread_priority, performance_time, probe_video_encoders,
+    ClickSource, ClockWake, EncoderProbe, FrameClock, FrameNews, RecordingFailure, RecordingSetup, RecordingStop,
+    RingMark, ScreenRecorder, ScreenRectangle, SoundDevice, free_space, lower_thread_priority, performance_time, probe_video_encoders,
     screen_present,
 };
 use crate::screen_tools::clock_units;
@@ -38,6 +39,12 @@ pub(super) struct PlatformHost {
 impl PlatformHost {
     pub(super) fn new(stop: RecordingStop) -> Result<PlatformHost, RecordingFailure> {
         Ok(PlatformHost { clock: FrameClock::new()?, stop, started: Instant::now() })
+    }
+
+    /// The clock's start on the performance counter: now on both, less the
+    /// time since.
+    fn counter_start(&self) -> i64 {
+        performance_time() - clock_units(self.started.elapsed())
     }
 }
 
@@ -77,15 +84,17 @@ impl RecordingHost for PlatformHost {
 
     fn start_sound(&mut self, device: SoundDevice) -> SoundFeed {
         let (sender, packets) = channel();
-        let started = self.started;
-        // The clock's start on the performance counter: now on both, less
-        // the time since.
-        let counter_start = performance_time() - clock_units(started.elapsed());
+        let (started, counter_start) = (self.started, self.counter_start());
         let opened = Arc::new(AtomicBool::new(false));
         let thread_opened = Arc::clone(&opened);
         let make = move |stop| PlatformSound::new(stop, device, (started, counter_start));
         let worker = SoundWorker::spawn(device, (sender, thread_opened), make);
         SoundFeed { packets, worker, opened }
+    }
+
+    fn start_clicks(&mut self) -> Result<Box<dyn ClickFeed>, RecordingFailure> {
+        let source = ClickSource::start()?;
+        Ok(Box::new(PlatformClicks { source, counter_start: self.counter_start() }))
     }
 
     fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {
@@ -102,8 +111,8 @@ impl RecordingEngine for ScreenRecorder {
         ScreenRecorder::take_newest_frame(self)
     }
 
-    fn hold_frame(&mut self, time: i64) -> Result<(), RecordingFailure> {
-        ScreenRecorder::hold_frame(self, time)
+    fn hold_frame(&mut self, time: i64, marks: &[RingMark]) -> Result<(), RecordingFailure> {
+        ScreenRecorder::hold_frame(self, time, marks)
     }
 
     fn write_held(&mut self, length: i64) -> Result<(), RecordingFailure> {
@@ -116,6 +125,10 @@ impl RecordingEngine for ScreenRecorder {
 
     fn has_sound(&self) -> bool {
         ScreenRecorder::has_sound(self)
+    }
+
+    fn draws_rings(&self) -> bool {
+        ScreenRecorder::draws_rings(self)
     }
 
     fn write_sound(&mut self, time: i64, length: i64, samples: &[i16]) -> Result<(), RecordingFailure> {

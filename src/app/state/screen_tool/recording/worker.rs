@@ -197,6 +197,7 @@ impl Drop for RecordingWorker {
 #[cfg(test)]
 mod tests {
     use super::super::platform_host::PlatformHost;
+    use super::super::record_clicks::ClickFeed;
     use super::super::record_run::RecordingHost;
     use super::super::record_sound::SoundFeed;
     use super::super::{RecordTo, RecordingOutcome, RecordingRequest};
@@ -246,6 +247,10 @@ mod tests {
             self.0.start_sound(device)
         }
 
+        fn start_clicks(&mut self) -> Result<Box<dyn ClickFeed>, RecordingFailure> {
+            self.0.start_clicks()
+        }
+
         fn wait_until(&mut self, due: Duration) -> Result<ClockWake, RecordingFailure> {
             self.0.wait_until(due)
         }
@@ -274,6 +279,7 @@ mod tests {
             area,
             border: 0,
             pointer: true,
+            clicks: None,
             tracks,
             save_to: RecordTo::Chosen(folder.clone()),
             stem: stem.clone(),

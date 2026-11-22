@@ -11,6 +11,7 @@
 use super::super::AppState;
 use super::active_tool::ActiveTool;
 use super::key_actions::SnapKey;
+use crate::config::HexsnapKey;
 use crate::platform::{ImagePixels, Key, KeyEvent, ScreenRectangle};
 use crate::screen_tools::{CloseReason, Desk, Loupe, SessionInput, SnapAction, SnapTool, VirtualRect};
 use crate::ui::{BarControl, SnapControl, snap_control};
@@ -150,6 +151,17 @@ impl AppState {
         self.invalidate_overlays();
     }
 
+    /// The pre-record bar's Pointer or Clicks toggle: `flip` turns it in the
+    /// tool, and the value is remembered under `key`, the one the next
+    /// recording and the Settings row start from.
+    fn flip_record_switch(&mut self, key: HexsnapKey, flip: fn(&mut SnapTool) -> Option<bool>) {
+        let Some(on) = self.with_snap(|tool, _, _| flip(tool)).flatten() else {
+            return;
+        };
+        self.remember_record_switch(key, on);
+        self.invalidate_overlays();
+    }
+
     /// The pre-record bar's countdown is the one Hexsnap's settings keep now.
     fn remember_pre_record_countdown(&mut self) {
         if let Some(seconds) = self.with_snap(|tool, _, _| tool.pre_record().countdown) {
@@ -180,6 +192,8 @@ impl AppState {
                 action.into_iter().for_each(|action| self.act_on_snap(action));
             }
             SnapControl::Magnet => self.flip_snapping(),
+            SnapControl::Pointer => self.flip_record_switch(HexsnapKey::Pointer, SnapTool::toggle_pointer),
+            SnapControl::Clicks => self.flip_record_switch(HexsnapKey::Clicks, SnapTool::toggle_clicks),
             SnapControl::CountdownChoice(place) => {
                 if self.with_snap(|tool, _, _| tool.choose_countdown(place)) == Some(true) {
                     self.remember_pre_record_countdown();
@@ -196,6 +210,10 @@ impl AppState {
                     }
                     SnapControl::Countdown => {
                         tool.toggle_countdown_menu();
+                        true
+                    }
+                    SnapControl::More => {
+                        tool.toggle_more_menu();
                         true
                     }
                     SnapControl::Track(track) => tool.toggle_track(track),
