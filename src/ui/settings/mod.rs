@@ -207,6 +207,8 @@ pub struct SettingsView {
     listed_apps: Option<Vec<String>>,
     hover: Option<Target>,
     pressed: Option<Target>,
+    /// How far below the scroll thumb's top it was grabbed.
+    thumb_grab: f32,
     focus: Option<Target>,
     active: bool,
     maximized: bool,

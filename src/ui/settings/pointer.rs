@@ -159,13 +159,7 @@ impl SettingsView {
             return outcome;
         }
         if self.pressed == Some(Target::Scrollbar) {
-            let viewport = self.regions().viewport;
-            let limit = self.scroll_limit();
-            let travel = viewport.height().max(1.0);
-            self.scroll = (((position.y - viewport.top) / travel) * self.layout.height
-                - viewport.height() / 2.0)
-                .clamp(0.0, limit)
-                .round();
+            self.scroll = self.thumb_drag_scroll(position.y);
             return SettingsOutcome::redraw(true);
         }
         if self.colours.drag.is_some() {
@@ -192,6 +186,9 @@ impl SettingsView {
         let target = self.hit_at(position);
         self.focus_visible = false;
         self.pressed = target;
+        if target == Some(Target::Scrollbar) {
+            self.thumb_grab_at(position.y);
+        }
         // A city the place field narrows to keeps the field and what it
         // holds until the click lands, so the city pressed stays in place.
         let on_field = matches!(target, Some(Target::Search | Target::Field(_) | Target::Line(RowId::WorldCities, _)));
