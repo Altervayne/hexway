@@ -15,7 +15,11 @@
 //! looked for. A stop, or a reason of its own, ends the run (`record_end`):
 //! the last sample and the rest of the sound written, the file finished and
 //! renamed to its first free real name; a discard closes it and removes it
-//! instead.
+//! instead. The start is in `opening` and a tick's work in `ticking`.
+
+// Submodules.
+mod opening;
+mod ticking;
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -24,18 +28,18 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::record_end::{close_sound, finish, write_last};
-use super::record_file::{open_partial, remove_discarded_partial};
+use super::record_file::remove_discarded_partial;
 use super::audio_worker::SoundWorker;
-use super::record_clicks::{ClickFeed, ClickRun, start_feed, stop_undrawn};
-use super::record_sound::{SoundFeed, SoundRun, device_of};
-use super::{RecordTo, RecordingCause, RecordingControls, RecordingOutcome, RecordingRequest, StopReason};
-use crate::platform::{
-    ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, RingMark, ScreenRectangle, SoundDevice,
-};
-use crate::screen_tools::{
-    FRAMES_PER_SECOND, HARDWARE_LIMIT, RecordTimeline, SOFTWARE_LIMIT, SpaceChecks, StartSpace, Track, Tracks,
-    VirtualRect, clock_units, encoded_size, keeps_recording, recorded_area, start_space,
-};
+use super::record_clicks::{ClickFeed, ClickRun, start_feed};
+use super::record_sound::{SoundFeed, SoundRun};
+use super::{RecordTo, RecordingControls, RecordingOutcome, RecordingRequest, StopReason};
+use crate::platform::{ClockWake, EncoderProbe, FrameNews, RecordingFailure, RecordingSetup, RingMark, ScreenRectangle, SoundDevice};
+use crate::screen_tools::{RecordTimeline, SpaceChecks, Tracks, keeps_recording};
+
+use opening::start;
+use ticking::advance;
+
+pub(super) use ticking::write_held;
 
 /// The recorder a run drives: the platform's, or a stand-in in tests.
 pub(super) trait RecordingEngine {
@@ -151,54 +155,6 @@ pub(super) fn run_recording<Host: RecordingHost>(
     drop(sound_threads);
 }
 
-/// Everything up to the first tick: the running recording and its Started.
-fn start<Host: RecordingHost>(
-    request: &RecordingRequest,
-    host: &mut Host,
-) -> Result<(Running<Host::Engine>, RecordingOutcome), RecordingCause> {
-    let folder = host.folder(&request.save_to).filter(|folder| folder.is_dir()).ok_or(RecordingCause::NoFolder)?;
-    if start_space(host.free_space(&folder)) == StartSpace::Refused {
-        return Err(RecordingCause::NoSpace);
-    }
-    let screen = request.screen;
-    let bounds = VirtualRect { left: screen.left, top: screen.top, right: screen.right, bottom: screen.bottom };
-    let area = recorded_area(request.area, bounds, request.border).ok_or(RecordingCause::AreaTooSmall)?;
-    let probe = host.probe().map_err(RecordingCause::Engine)?;
-    if !probe.hardware && !probe.software {
-        return Err(RecordingCause::NoEncoder);
-    }
-    let software = !probe.hardware;
-    if software {
-        host.lower_priority();
-    }
-    let limit = if software { SOFTWARE_LIMIT } else { HARDWARE_LIMIT };
-    let (left, top) = (area.left as i32, area.top as i32);
-    let mut setup = RecordingSetup {
-        screen,
-        area: ScreenRectangle { left, top, right: left + area.width as i32, bottom: top + area.height as i32 },
-        encoded: encoded_size(area.width, area.height, limit),
-        frame_rate: FRAMES_PER_SECOND,
-        pointer: request.pointer,
-        clicks: request.clicks.as_ref().map(|marks| marks.ink),
-        hardware: !software,
-        sound: request.tracks != Tracks::default(),
-        partial: PathBuf::new(),
-    };
-    let engine = open_partial(host, &folder, &request.stem, &mut setup)?;
-    let asked: Vec<Track> = [Track::SystemSound, Track::Microphone].into_iter().filter(|track| request.tracks.has(*track)).collect();
-    // Before the first frame, so the sound is there when it lands.
-    let sound = (!asked.is_empty() && engine.has_sound())
-        .then(|| SoundRun::new(asked.iter().map(|track| (*track, host.start_sound(device_of(*track)))).collect()));
-    let with_sound = sound.is_some();
-    let sound_lost = if with_sound { Tracks::default() } else { request.tracks };
-    let (partial, sound_threads) = (setup.partial, Vec::new());
-    let (tracks, (left, top)) = (request.tracks, (screen.left + left, screen.top + top));
-    let recorded = VirtualRect { left, top, right: left + area.width as i32, bottom: top + area.height as i32 };
-    let clicks = request.clicks.as_ref().map(|marks| ClickRun::new(recorded, marks));
-    let running = Running { engine, partial, folder, screen, written: 0, holding: false, sound, tracks, sound_lost, sound_threads, clicks };
-    Ok((running, RecordingOutcome::Started { software, sound: with_sound }))
-}
-
 /// Tick until the stop or a reason of its own; `first_frame` runs once the
 /// first frame is held.
 fn record<Host: RecordingHost>(
@@ -252,49 +208,4 @@ fn record<Host: RecordingHost>(
             return Ending::Stopped(StopReason::Fault(failure));
         }
     }
-}
-
-/// The tick at `now`, `new_frame` saying whether a frame came: passed while
-/// paused, else the sample before it written and the newest held with the
-/// rings alive at its time, from what `clicks` heard. Returns whether a frame
-/// is held.
-fn advance<Engine: RecordingEngine>(
-    running: &mut Running<Engine>,
-    timeline: &mut RecordTimeline,
-    (now, new_frame): (Duration, bool),
-    paused: bool,
-    clicks: &mut Option<Box<dyn ClickFeed>>,
-) -> Result<bool, RecordingFailure> {
-    if paused {
-        timeline.pass(now);
-        running.sound.iter_mut().for_each(|sound| sound.paused(timeline));
-        running.clicks.iter_mut().for_each(|rings| rings.pause(clock_units(now), clicks));
-        return Ok(false);
-    }
-    let Some(sample) = timeline.on_tick(now, new_frame) else {
-        return Ok(false);
-    };
-    if let Some(length) = sample.previous_length {
-        write_held(running, length)?;
-    }
-    let tick = timeline.origin().map(|origin| origin + sample.time);
-    let marks = running.clicks.as_mut().zip(tick).map(|(rings, tick)| rings.marks_at(tick, clicks)).unwrap_or_default();
-    running.engine.hold_frame(sample.time, &marks)?;
-    stop_undrawn(running.engine.draws_rings(), &mut running.clicks, clicks);
-    running.holding = true;
-    if let Some(sound) = running.sound.as_mut() {
-        sound.recorded(timeline);
-        if let (true, Some(tick), Some(age)) = (new_frame, tick, running.engine.frame_age()) {
-            sound.frame_shown(tick, now, age);
-        }
-    }
-    Ok(true)
-}
-
-/// Write the held sample lasting `length`.
-pub(super) fn write_held<Engine: RecordingEngine>(running: &mut Running<Engine>, length: i64) -> Result<(), RecordingFailure> {
-    running.holding = false;
-    running.engine.write_held(length)?;
-    running.written += 1;
-    Ok(())
 }
