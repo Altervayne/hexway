@@ -18,14 +18,69 @@ use crate::platform::MouseEvent;
 use crate::screen_tools::{CloseReason, SessionInput};
 use crate::ui::motion::INSTRUMENTS;
 
-/// Whether a mouse event ends a close under way instead of acting: a press,
-/// a release or the wheel, on the bar or off it. A move or the pointer
-/// leaving is ignored.
-pub(super) fn hurries_close(event: &MouseEvent) -> bool {
-    matches!(event, MouseEvent::Pressed { .. } | MouseEvent::Released { .. } | MouseEvent::Wheel { .. })
+/// What a pointer event on an overlay does while a close fades.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OnClose {
+    /// It goes on to the overlay, which ignores it: a move, the pointer
+    /// leaving.
+    Heard,
+    /// It ends the session instead of acting: a press, a release or the
+    /// wheel, on the bar or off it.
+    Hurries,
+    /// Nothing: the overlays let clicks through, so a press is the screen's.
+    Dropped,
+}
+
+/// What `event` does to a close under way, the overlays letting clicks
+/// `through` or not.
+pub(super) fn pointer_on_close(event: &MouseEvent, through: bool) -> OnClose {
+    match event {
+        _ if through => OnClose::Dropped,
+        MouseEvent::Pressed { .. } | MouseEvent::Released { .. } | MouseEvent::Wheel { .. } => OnClose::Hurries,
+        _ => OnClose::Heard,
+    }
+}
+
+/// Whether a session must end before a recording's chrome shows: it is
+/// still `open` and its close never began.
+pub(super) fn ends_before_chrome(open: Option<bool>) -> bool {
+    open == Some(true)
 }
 
 impl AppState {
+    /// Close the session for a recording's start. Its overlays let every
+    /// click through while they fade, so the screen under them takes the
+    /// pointer at once; a session still open and not closing after that ends
+    /// now, so the chrome never shows over it.
+    pub(super) fn close_for_recording(&mut self) {
+        if let Some(session) = self.screen_tool.session.as_mut() {
+            session.cues.let_through();
+            session.overlays.iter().for_each(|overlay| overlay.handle.set_click_through(true));
+        }
+        self.feed_session(SessionInput::Finished);
+        let open = self.screen_tool.session.as_ref().map(|session| session.cues.closing().is_none());
+        if ends_before_chrome(open) {
+            eprintln!("hexway: the screen tool did not close at the recording's start, so it ends now");
+            self.end_screen_tool(CloseReason::Finished);
+        }
+    }
+
+    /// A pointer event on an overlay: whether a close under way took it.
+    pub(super) fn close_took_pointer(&mut self, event: &MouseEvent) -> bool {
+        let session = self.screen_tool.session.as_ref();
+        let Some((reason, through)) = session.and_then(|session| session.cues.closing().map(|reason| (reason, session.cues.through()))) else {
+            return false;
+        };
+        match pointer_on_close(event, through) {
+            OnClose::Heard => false,
+            OnClose::Dropped => true,
+            OnClose::Hurries => {
+                self.end_screen_tool(reason);
+                true
+            }
+        }
+    }
+
     /// The session reached a close for `reason`: a close asked for fades the
     /// chrome first when animations are on, the rest end now.
     pub(super) fn close_screen_tool(&mut self, reason: CloseReason) {
@@ -138,17 +193,35 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::hurries_close;
-    use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, PointerModifiers};
+    use super::{OnClose, ends_before_chrome, pointer_on_close};
+    use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers};
 
     #[test]
     fn a_click_or_the_wheel_during_a_fade_ends_it_and_a_move_does_not() {
         let position = PhysicalPoint { x: 10, y: 10 };
         let modifiers = PointerModifiers::default();
         let released = MouseEvent::Released { button: MouseButton::Left, position, modifiers };
-        assert!(hurries_close(&released), "a click on Refresh must end the fade, not act");
-        assert!(hurries_close(&MouseEvent::Wheel { delta: 120, position, modifiers }));
-        assert!(!hurries_close(&MouseEvent::Moved { position }));
-        assert!(!hurries_close(&MouseEvent::Exited));
+        assert_eq!(pointer_on_close(&released, false), OnClose::Hurries, "a click on Refresh must end the fade, not act");
+        assert_eq!(pointer_on_close(&MouseEvent::Wheel { delta: 120, position, modifiers }, false), OnClose::Hurries);
+        assert_eq!(pointer_on_close(&MouseEvent::Moved { position }, false), OnClose::Heard);
+        assert_eq!(pointer_on_close(&MouseEvent::Exited, false), OnClose::Heard);
+    }
+
+    #[test]
+    fn a_close_from_recording_lets_every_press_through_and_never_hurries() {
+        let position = PhysicalPoint { x: 10, y: 10 };
+        let modifiers = PointerModifiers::default();
+        let pressed = MouseEvent::Pressed { button: MouseButton::Left, position, modifiers, kind: PointerKind::Mouse, front: None };
+        let released = MouseEvent::Released { button: MouseButton::Left, position, modifiers };
+        for event in [pressed, released, MouseEvent::Wheel { delta: 120, position, modifiers }, MouseEvent::Moved { position }] {
+            assert_eq!(pointer_on_close(&event, true), OnClose::Dropped, "{event:?}: the screen's, not the close's");
+        }
+    }
+
+    #[test]
+    fn the_chrome_shows_only_once_the_session_is_closing_or_gone() {
+        assert!(ends_before_chrome(Some(true)), "open and not closing: it ends first");
+        assert!(!ends_before_chrome(Some(false)), "its fade runs under the chrome, letting clicks through");
+        assert!(!ends_before_chrome(None), "already gone");
     }
 }

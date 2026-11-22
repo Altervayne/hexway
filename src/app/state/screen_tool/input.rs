@@ -12,7 +12,6 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::{ActiveTool, ToolKind};
-use super::closing::hurries_close;
 use super::key_actions::{KeyAction, key_action};
 use super::snap_input::wheel_steps_in;
 use crate::platform::{
@@ -49,7 +48,7 @@ impl AppState {
         let Some(index) = self.overlay_index(window) else {
             return;
         };
-        if hurries_close(&event) && self.hurry_close_on_key() {
+        if self.close_took_pointer(&event) {
             return;
         }
         if self.overlay_rescaled(index) {

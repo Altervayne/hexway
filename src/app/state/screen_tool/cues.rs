@@ -23,6 +23,8 @@ pub(super) const POINTER_REST: Duration = Duration::from_millis(80);
 #[derive(Debug, Default)]
 pub(super) struct Cues {
     closing: Option<(CloseReason, Instant)>,
+    /// The overlays let every click through while the close fades.
+    through: bool,
     frame_until: Option<Instant>,
     ring_until: Option<Instant>,
     rest_at: Option<Instant>,
@@ -72,6 +74,16 @@ impl Cues {
         self.closing.map(|(reason, _)| reason)
     }
 
+    /// The overlays let every click through until the session ends, so a
+    /// press is the screen's and never the close's.
+    pub(super) fn let_through(&mut self) {
+        self.through = true;
+    }
+
+    pub(super) fn through(&self) -> bool {
+        self.through
+    }
+
     /// The pointer moved at `now`: it is at rest once it stays still for
     /// `POINTER_REST`. Returns whether no rest was awaited, so the timer
     /// must be armed; one awaited is pushed back and the timer, waking at the
@@ -88,11 +100,14 @@ impl Cues {
         self.rest_at = None;
     }
 
-    /// How long until the next cue ends, at least a millisecond.
+    /// How long until the next cue ends, at least a millisecond. A cue
+    /// already due wakes at once: `settle` lets go of each that ended, so a
+    /// fade that ran out between a settle and this look still ends the
+    /// session instead of stopping the timer.
     pub(super) fn next_wake(&self, now: Instant) -> Option<Duration> {
         let ends = [self.closing.map(|(_, until)| until), self.frame_until, self.ring_until, self.rest_at];
-        let soonest = ends.into_iter().flatten().filter(|until| *until > now).min()?;
-        Some((soonest - now).max(Duration::from_millis(1)))
+        let soonest = ends.into_iter().flatten().min()?;
+        Some(soonest.saturating_duration_since(now).max(Duration::from_millis(1)))
     }
 
     /// Let go of the accents that have ended by `now`, and say what ended.
@@ -188,5 +203,27 @@ mod tests {
         cues.flash_frame(start, MotionScale::Full);
         cues.begin_close(CloseReason::Finished, after(start, 100), Duration::from_millis(120));
         assert_eq!(cues.next_wake(after(start, 100)), Some(Duration::from_millis(120)));
+    }
+
+    #[test]
+    fn a_fade_that_ran_out_before_the_timer_is_armed_wakes_it_at_once_and_never_stops_it() {
+        let start = Instant::now();
+        let mut cues = Cues::default();
+        cues.begin_close(CloseReason::Finished, start, Duration::from_millis(120));
+        assert_eq!(cues.settle(after(start, 119)).close, None, "the timer woke a moment early");
+        assert_eq!(cues.next_wake(after(start, 121)), Some(Duration::from_millis(1)), "due by the time it is armed again");
+        assert_eq!(cues.settle(after(start, 122)).close, Some(CloseReason::Finished));
+    }
+
+    #[test]
+    fn letting_clicks_through_holds_until_the_session_ends_and_a_plain_close_takes_them() {
+        let start = Instant::now();
+        let mut plain = Cues::default();
+        plain.begin_close(CloseReason::Finished, start, Duration::from_millis(120));
+        assert!(!plain.through(), "a copy's close still takes a press");
+        let mut through = Cues::default();
+        through.let_through();
+        through.begin_close(CloseReason::Finished, start, Duration::from_millis(120));
+        assert!(through.through() && through.closing() == Some(CloseReason::Finished));
     }
 }

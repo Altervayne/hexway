@@ -79,6 +79,16 @@ fn a_countdown_is_cancelled_instead_and_only_a_change_of_screens_says_so() {
     }
 }
 
+#[test]
+fn the_hotkey_again_during_a_countdown_cancels_it_and_never_starts_the_recorder() {
+    let now = Instant::now();
+    let mut run = RecordingRun::new(RecordFlow::new(3, Tracks::default(), now), request(&PathBuf::from("unused")), FakeRecorder::default(), SCREEN);
+    let news = run.on(FlowEvent::Hotkey, now);
+    assert!(news.over && news.hide && news.say.is_none(), "{news:?}");
+    assert!(!run.tick(now + Duration::from_secs(4)).start, "the countdown's end starts nothing");
+    assert_eq!(run.recorder.starts, 0);
+}
+
 /// Whether the red dot shows for `run`, taken away once it is `over`.
 fn dot_after(run: &RecordingRun<FakeRecorder>, over: bool) -> bool {
     dot_shows((!over).then(|| run.flow.stage()))

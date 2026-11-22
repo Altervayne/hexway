@@ -47,6 +47,10 @@ pub(super) enum WindowRole {
     /// The click-through window that shows, on one screen, where a hive's
     /// windows land while they move.
     Outline,
+    /// A strip of a recording's border or its countdown's face: click-through
+    /// like an outline, and answering every hit test transparent as well, so
+    /// no click ever lands on it.
+    Mark,
     /// The hidden host: the only window that acts on system broadcasts.
     Host,
     /// The settings window: an ordinary app window that activates, resizes,
@@ -68,10 +72,17 @@ impl WindowRole {
                 | WindowRole::Shadow
                 | WindowRole::Drag
                 | WindowRole::Outline
+                | WindowRole::Mark
                 | WindowRole::Chip
                 | WindowRole::Flyout
                 | WindowRole::Overlay
         )
+    }
+
+    /// Whether the window answers every hit test transparent, so the pointer
+    /// passes to the window under it even where its style would not.
+    pub(super) fn passes_hit_tests(self) -> bool {
+        self == WindowRole::Mark
     }
 }
 
@@ -308,7 +319,7 @@ mod tests {
         let (bar, bar_excluded) = create_record_bar_window(placement).expect("a bar window");
         let (mark, mark_excluded) = create_recording_mark_window(placement).expect("a mark window");
         assert!(bar_excluded && mark_excluded, "this Windows leaves both out of captures");
-        for (window, role) in [(bar.handle().hwnd(), WindowRole::Chip), (mark.handle().hwnd(), WindowRole::Outline)] {
+        for (window, role) in [(bar.handle().hwnd(), WindowRole::Chip), (mark.handle().hwnd(), WindowRole::Mark)] {
             assert_eq!(window_role(window), Some(role));
             let mut affinity = 0u32;
             // SAFETY: plain reads of a window this thread made and never showed.
@@ -319,6 +330,14 @@ mod tests {
             assert_eq!(affinity, WDA_EXCLUDEFROMCAPTURE.0);
             assert!(!visible);
             assert_ne!(styles & WS_EX_NOACTIVATE.0, 0, "never activated");
+        }
+    }
+
+    #[test]
+    fn only_a_recording_s_mark_answers_its_hit_tests_transparent() {
+        assert!(WindowRole::Mark.passes_hit_tests());
+        for role in [WindowRole::Outline, WindowRole::Chip, WindowRole::Overlay, WindowRole::Bar, WindowRole::Popup] {
+            assert!(!role.passes_hit_tests(), "{role:?} takes its own hit tests");
         }
     }
 }

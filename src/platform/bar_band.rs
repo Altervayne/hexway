@@ -209,6 +209,7 @@ fn role_name(role: WindowRole) -> &'static str {
         WindowRole::Chip => "chip",
         WindowRole::Flyout => "flyout",
         WindowRole::Outline => "outline",
+        WindowRole::Mark => "recording mark",
         WindowRole::Host => "host window",
         WindowRole::Settings => "settings window",
         WindowRole::Overlay => "screen tool overlay",

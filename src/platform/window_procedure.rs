@@ -10,8 +10,8 @@
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
-    WM_ACTIVATE, WM_CLOSE, WM_DPICHANGED, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_SYSCOMMAND,
+    DefWindowProcW, HTTRANSPARENT, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+    WM_ACTIVATE, WM_CLOSE, WM_DPICHANGED, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_NCHITTEST, WM_PAINT, WM_SIZE, WM_SYSCOMMAND,
     WM_TIMER, WM_WINDOWPOSCHANGED,
 };
 
@@ -61,6 +61,10 @@ pub(super) extern "system" fn window_procedure(
         return result;
     }
     match message {
+        // A recording's mark refuses every hit, beside its click-through style.
+        WM_NCHITTEST if window_role(window).is_some_and(WindowRole::passes_hit_tests) => {
+            LRESULT(HTTRANSPARENT as isize)
+        }
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
             // SAFETY: a valid window. With no redirection surface the class brush

@@ -28,7 +28,7 @@ use crate::app::workers::WorkerSpawnError;
 use crate::platform::{WindowHandle, WorkerPoster, flush_composition};
 use crate::render::DpiScale;
 use crate::screen_tools::{
-    CloseReason, FileKind, FlowEvent, RecordFlow, RecordStage, SessionInput, Track, VirtualPoint, VirtualRect, recorded_area,
+    CloseReason, FileKind, FlowEvent, RecordFlow, RecordStage, Track, VirtualPoint, VirtualRect, recorded_area,
 };
 use crate::ui::{BORDER, RecordEnd, SavedAfter};
 
@@ -172,10 +172,11 @@ impl AppState {
         let first = bar_face(&flow, 0, self.catalog(), now);
         let counts = matches!(flow.stage(), RecordStage::Countdown(countdown) if countdown.counts());
         let chrome = RecordChrome::new(&self.render_device, (area, work, dpi), (counts, &first, self.catalog()));
-        // The overlays fade out: left out of captures first so none lands in
-        // the first frames; with Windows refusing, they end at once.
+        // The overlays fade out letting every click through: left out of
+        // captures first so none lands in the first frames; with Windows
+        // refusing, they end at once.
         match self.leave_overlays_out() {
-            true => self.feed_session(SessionInput::Finished),
+            true => self.close_for_recording(),
             false => self.end_screen_tool(CloseReason::Finished),
         }
         // A tip shown before the recording began was made for captures that held it.

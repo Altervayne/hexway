@@ -114,12 +114,13 @@ pub fn create_card_window(placement: ScreenRectangle) -> Result<Window, Error> {
 
 /// Create a window of a recording's chrome over the person's apps: a strip
 /// of its border, or its countdown's face. Click-through and never
-/// activated, so a click aimed at the app under it lands there and the focus
-/// stays with that app, and left out of screen captures, so it is never in
+/// activated, its every hit test answered transparent too, so a click aimed
+/// at the app under it lands there and the focus stays with that app, and
+/// left out of screen captures, so it is never in
 /// the video. The flag returned says whether Windows took that.
 pub fn create_recording_mark_window(placement: ScreenRectangle) -> Result<(Window, bool), Error> {
     let window = create_hexway_window(
-        WindowRole::Outline,
+        WindowRole::Mark,
         WS_POPUP,
         WS_EX_TOOLWINDOW
             | WS_EX_NOACTIVATE

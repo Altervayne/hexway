@@ -30,7 +30,7 @@ pub(super) const SCREEN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, ri
 #[derive(Default)]
 pub(super) struct FakeRecorder {
     refuses: bool,
-    starts: u32,
+    pub(super) starts: u32,
     pub(super) stops: u32,
     pub(super) discards: u32,
     /// Each source's mutes, in order.
