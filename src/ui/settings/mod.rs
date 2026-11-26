@@ -157,6 +157,7 @@ use {band_list::BandEditing, capture::Capture, fields::FieldEdit, history::Histo
 use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, target::Target};
 
 pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft, converter_mode::ConverterAction};
+pub use colours::{ColoursModel, GroundVerdict};
 pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{

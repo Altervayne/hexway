@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use crate::config::BarStyle;
-use crate::render::theme::Palette;
+use crate::render::theme::InstrumentPalette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextStyle};
 
 /// The face's side.
@@ -14,7 +14,7 @@ pub const FACE_SIDE: f32 = 220.0;
 const PLATE_OPACITY: f32 = 0.62;
 
 /// Draw the face filling the window, saying `seconds`.
-pub fn draw_countdown_face(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarStyle), seconds: u32) -> Result<(), RenderError> {
+pub fn draw_countdown_face(context: &mut RenderContext<'_>, (palette, style): (&InstrumentPalette, BarStyle), seconds: u32) -> Result<(), RenderError> {
     let size = context.bar_size();
     let bounds = LogicalRect { left: 0.0, top: 0.0, right: size.width, bottom: size.height };
     let plate = match style {

@@ -18,7 +18,7 @@ use super::pre_record_bar::HeldFacts;
 use super::snap_readout::{draw_snap_readout, plate_place, readout_words};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::theme::Palette;
+use crate::render::theme::{InstrumentPalette, Palette};
 use crate::render::{Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalPoint, LogicalRect, RenderContext};
 use crate::screen_tools::{Axis, Catch, SnapSide, SnapTool, Taken, VirtualPoint, VirtualRect, is_empty};
 use crate::ui::copy::HINT_ALL_KEYS;
@@ -69,6 +69,8 @@ pub struct CapturePainter<'a> {
     pub bar: &'a mut BarState,
     pub screen: CaptureScreen<'a>,
     pub palette: &'a Palette,
+    /// What lies over the frozen screen draws with this one.
+    pub instrument: &'a InstrumentPalette,
     pub style: BarStyle,
     pub catalog: &'static Catalog,
     /// Draws the frozen frame, one to one, over the whole overlay, and the
@@ -113,7 +115,7 @@ impl<'a> CapturePainter<'a> {
     /// The marks over the frozen frame: the dim, the outline, its guides,
     /// handles and pin, and the plate naming what would be taken.
     fn paint_marks(&mut self, context: &mut RenderContext<'_>, space: FrameSpace, screen: LogicalRect) -> Result<(), RenderError> {
-        let (palette, style, tool) = (self.palette, self.style, self.screen.tool);
+        let (palette, style, tool) = (self.instrument, self.style, self.screen.tool);
         let shown = tool.shown().filter(|shown| !is_empty(shown.area) || tool.anchor().is_some());
         let lit = shown.map(|shown| space.rect(shown.area.left, shown.area.top, shown.area.right, shown.area.bottom));
         draw_dim(context, palette, screen, lit)?;
@@ -193,9 +195,9 @@ impl LayerPainter for CapturePainter<'_> {
         let size = context.bar_size();
         let screen = LogicalRect { left: 0.0, top: 0.0, right: size.width, bottom: size.height };
         self.paint_marks(context, space, screen)?;
-        draw_screen_mark(context, self.palette, false)?;
+        draw_screen_mark(context, self.instrument, false)?;
         if let Some(shown) = self.screen.loupe {
-            let kit = LoupeKit { space, palette: self.palette, style: self.style };
+            let kit = LoupeKit { space, palette: self.instrument, style: self.style };
             draw_loupe(context, kit, shown, &mut *self.frame)?;
         }
         let placed = self.screen.work_area.map(|work| {

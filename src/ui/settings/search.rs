@@ -146,7 +146,8 @@ mod tests {
             .count();
         assert!(opens <= 1);
         let accent = search_rows("Accent", english);
-        assert_eq!(accent[0].matched, Some((0, 6)));
+        let row = accent.iter().find(|hit| hit.spec.id == RowId::Accent).expect("the accent row");
+        assert_eq!(row.matched, Some((0, 6)));
         assert!(search_rows("   ", english).is_empty());
         assert!(search_rows("wallpaper", english).is_empty());
     }

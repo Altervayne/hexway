@@ -57,6 +57,16 @@ impl AppState {
     /// Draw every notice chip up now again by its bar, Identify's numbers
     /// and the edge lines, on the device just rebuilt.
     pub(in crate::app::state) fn redraw_floating_surfaces(&mut self) {
+        self.redraw_notices();
+        match identify_after_rebuild(self.screens.identify.plates.len(), self.screens.identify.fading) {
+            IdentifyAfter::StartOver => self.identify_screens(),
+            IdentifyAfter::Go => self.screens.identify = super::identify::Identify::default(),
+        }
+        self.remake_edge_lines();
+    }
+
+    /// Draw every notice chip up now again by its bar.
+    pub(in crate::app::state) fn redraw_notices(&mut self) {
         let (device, palette, bars) = (&self.render_device, self.settings.palette, &self.bars);
         let screens = &mut self.screens;
         let notices = [
@@ -77,11 +87,6 @@ impl AppState {
         if let Some(error) = failed {
             self.note_render_failure("notice draw failed", &error);
         }
-        match identify_after_rebuild(self.screens.identify.plates.len(), self.screens.identify.fading) {
-            IdentifyAfter::StartOver => self.identify_screens(),
-            IdentifyAfter::Go => self.screens.identify = super::identify::Identify::default(),
-        }
-        self.remake_edge_lines();
     }
 }
 

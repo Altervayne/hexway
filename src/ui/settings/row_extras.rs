@@ -17,7 +17,7 @@ use crate::locale::TextKey;
 use crate::render::theme::{AccentPreset, Palette};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{
-    ButtonKind, FIELD_HEIGHT, FieldLook, SMALL_BUTTON_HEIGHT, Swatch, WELL_HEIGHT, WellContent,
+    ButtonKind, FIELD_HEIGHT, FieldLook, SMALL_BUTTON_HEIGHT, Swatch, SwatchFill, WELL_HEIGHT, WellContent,
     draw_chord_well, draw_swatches, draw_text_field, flow, swatch_cells,
 };
 use crate::ui::copy::chord_keys;
@@ -179,14 +179,14 @@ impl SettingsView {
         let catalog = self.catalog;
         let mut swatches: Vec<Swatch<'_>> = ACCENTS
             .iter()
-            .map(|(_, preset, name)| Swatch {
+            .map(|(accent, preset, name)| Swatch {
                 name: catalog.text(*name),
-                colour: Some(preset.swatch()),
+                fill: SwatchFill::Colour(self.model.colours.drawn_accent(*accent).unwrap_or_else(|| preset.swatch())),
             })
             .collect();
         swatches.push(Swatch {
             name: catalog.text(copy::CUSTOM_SWATCH),
-            colour: None,
+            fill: SwatchFill::Custom,
         });
         let measure = |text: &str| context.measure_text(text, TextStyle::Caption).width;
         let cells = accent_cells(&measure, catalog);

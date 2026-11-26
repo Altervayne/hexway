@@ -10,7 +10,7 @@
 
 // -- Crate Imports --
 use crate::config::BarStyle;
-use crate::render::theme::{HALO_ALPHA, Palette};
+use crate::render::theme::{HALO_ALPHA, InstrumentPalette};
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, RenderContext};
 use crate::screen_tools::{Axis, LineMeasure, SnappedEdge, VirtualPoint, VirtualRect};
 use crate::ui::instruments::frame_space::FrameSpace;
@@ -32,7 +32,7 @@ pub(super) struct MarkKit<'a> {
     pub(super) space: FrameSpace,
     pub(super) bounds: VirtualRect,
     pub(super) screen: LogicalRect,
-    pub(super) palette: &'a Palette,
+    pub(super) palette: &'a InstrumentPalette,
     pub(super) style: BarStyle,
 }
 

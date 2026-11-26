@@ -18,7 +18,7 @@ use crate::config::{
     SettingsSession, SettingsStore, StartNet, kept_bar_message, resolve_with,
 };
 use crate::platform::{WatchedChanges, system_uses_light_theme};
-use crate::render::theme::Palette;
+use crate::render::theme::{InstrumentPalette, Palette};
 
 // ####################
 // # Startup settings #
@@ -51,7 +51,7 @@ pub(super) struct LiveSettings {
     pub(super) palette: Palette,
     /// The dark-ground palette of the same look, for what lies over the
     /// screen's own content.
-    pub(super) instrument_palette: Palette,
+    pub(super) instrument_palette: InstrumentPalette,
     /// Whether Windows draws its taskbar light: the ground `mode = system`
     /// takes. Read once at startup.
     pub(super) system_uses_light: bool,
@@ -97,7 +97,7 @@ impl LiveSettings {
             session,
             paths,
             palette: palette_for(&resolved.settings.look),
-            instrument_palette: instrument_palette(&resolved.settings.look),
+            instrument_palette: InstrumentPalette::new(instrument_palette(&resolved.settings.look)),
             system_uses_light,
             effective: resolved.settings.clone(),
             screens: screens.to_vec(),
@@ -129,7 +129,7 @@ impl LiveSettings {
         self.net = resolved.net;
         let look_changed = resolved.settings.look != self.effective.look;
         self.palette = palette_for(&resolved.settings.look);
-        self.instrument_palette = instrument_palette(&resolved.settings.look);
+        self.instrument_palette = InstrumentPalette::new(instrument_palette(&resolved.settings.look));
         self.effective = resolved.settings;
         self.screens = screens.to_vec();
         self.show_reports(resolved.colour_reports, resolved.kept_bar_device_name);

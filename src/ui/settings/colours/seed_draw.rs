@@ -1,8 +1,9 @@
 //! A seed's row, drawn: the seed as a hexagon and its `#RRGGBB` field, then
 //! its three sliders, each with its channel's name and value, and under the
 //! accent's a line when part of a track is out of reach, wrapped where the
-//! row is narrow. The row keeps its height whether that line shows or not,
-//! so nothing moves under the pointer while a thumb is dragged.
+//! row is narrow, then the accent's verdict on both grounds. The row keeps
+//! its height whether that line shows or not, so nothing moves under the
+//! pointer while a thumb is dragged.
 
 // -- Crate Imports --
 use super::super::SettingsView;
@@ -13,7 +14,8 @@ use super::super::rows::RowId;
 use super::super::target::Target;
 use super::Seed;
 use super::seed_values::refused_spans;
-use crate::config::{AccentSeed, SurfaceSetting};
+use super::verdict_draw::VERDICTS_HEIGHT;
+use crate::config::{AccentSeed, HexColour, LightSurfaceSetting, SurfaceSetting};
 use crate::locale::{Catalog, TextKey};
 use crate::render::theme::Palette;
 use crate::render::{
@@ -21,7 +23,7 @@ use crate::render::{
     TextStyle,
 };
 use crate::ui::controls::{
-    FIELD_HEIGHT, FieldLook, SeedChannel, TrackLook, channel_values, draw_seed_track,
+    FIELD_HEIGHT, FieldLook, SeedChannel, TrackLook, channel_values, colour_of, draw_seed_track,
     draw_text_field, track_stops, wrap,
 };
 
@@ -46,16 +48,26 @@ fn stop_lines(room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Cat
     wrap(&caption, catalog.text(copy::SEED_STOPPED), (room - NAME_WIDTH).max(80.0))
 }
 
-/// A seed row's whole height in a row `room` wide.
-pub(super) fn seed_height(room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) -> f32 {
-    let stop = stop_lines(room, measure, catalog).len() as f32 * STOP_LINE + STOP_PADDING * 2.0;
-    FIELD_HEIGHT + HEAD_GAP + SLIDER_LINE * 3.0 + stop
+/// Where the stop line starts under the head and the three sliders.
+const STOPS_TOP: f32 = FIELD_HEIGHT + HEAD_GAP + SLIDER_LINE * 3.0;
+
+/// The stop line's whole height in a row `room` wide.
+fn stops_height(room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) -> f32 {
+    stop_lines(room, measure, catalog).len() as f32 * STOP_LINE + STOP_PADDING * 2.0
+}
+
+/// `seed`'s row's whole height in a row `room` wide: the accent's carries
+/// its verdict on both grounds under the stop line.
+pub(super) fn seed_height(seed: Seed, room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) -> f32 {
+    let verdicts = if seed == Seed::Accent { VERDICTS_HEIGHT } else { 0.0 };
+    STOPS_TOP + stops_height(room, measure, catalog) + verdicts
 }
 
 /// What a seed's field holds at rest: the value the file sets, or nothing
 /// when it sets none of its own.
 pub(in crate::ui) fn seed_text(model: &SettingsModel, seed: Seed) -> String {
     let look = &model.settings.look;
+    let colour = |colour: Option<HexColour>| colour.map(|colour| colour.canonical_text()).unwrap_or_default();
     match seed {
         Seed::Accent => match look.accent {
             custom @ AccentSeed::Custom { .. } => custom.canonical_text(),
@@ -65,7 +77,12 @@ pub(in crate::ui) fn seed_text(model: &SettingsModel, seed: Seed) -> String {
             SurfaceSetting::Custom(colour) => colour.canonical_text(),
             SurfaceSetting::Family(_) => String::new(),
         },
-        Seed::Text => look.text.map(|text| text.canonical_text()).unwrap_or_default(),
+        Seed::Text => colour(look.text),
+        Seed::LightSurfaces => match look.light_surfaces {
+            LightSurfaceSetting::Custom(colour) => colour.canonical_text(),
+            LightSurfaceSetting::Family(_) => String::new(),
+        },
+        Seed::LightText => colour(look.light_text),
     }
 }
 
@@ -97,9 +114,15 @@ impl SettingsView {
         disabled: bool,
     ) -> Result<(), RenderError> {
         let id = RowId::Seed(seed);
-        let shown = seed.shown(palette);
+        let shown = seed.shown(&self.model);
         self.colours.shown.retain(|(kept, _)| *kept != seed);
         self.colours.shown.push((seed, shown));
+        let channels = seed.channels();
+        let values = match self.colours.drag {
+            Some(drag) if drag.seed == seed => drag.values,
+            _ => channel_values(shown, &channels),
+        };
+        let held = self.colours.drag.filter(|drag| drag.seed == seed).map(|_| colour_of(values, &channels));
         let swatch = Shape::Hexagon {
             bounds: LogicalRect {
                 left: bounds.left,
@@ -110,7 +133,7 @@ impl SettingsView {
             point_depth: 7.0,
             axis: ShapeAxis::Horizontal,
         };
-        context.fill_shape(&swatch, Fill::Solid(shown.to_color()))?;
+        context.fill_shape(&swatch, Fill::Solid(held.unwrap_or(shown).to_color()))?;
         context.outline_shape(&swatch, palette.stroke_strong)?;
         let field = LogicalRect {
             left: bounds.left + 40.0,
@@ -138,11 +161,6 @@ impl SettingsView {
             self.caret = caret;
         }
         self.field_hit(context, palette, field, id, disabled)?;
-        let channels = seed.channels();
-        let values = match self.colours.drag {
-            Some(drag) if drag.seed == seed => drag.values,
-            _ => channel_values(shown, &channels),
-        };
         let mut stopped = false;
         for (index, range) in channels.iter().enumerate() {
             let top = field.bottom + HEAD_GAP + index as f32 * SLIDER_LINE;
@@ -196,6 +214,16 @@ impl SettingsView {
             if !disabled {
                 self.hits.push((track, Target::SeedTrack(seed, index)));
             }
+        }
+        let measure = |text: &str, style| context.measure_text(text, style).width;
+        let stops = stops_height(bounds.width(), &measure, self.catalog);
+        if seed == Seed::Accent {
+            let verdicts = LogicalRect {
+                top: bounds.top + STOPS_TOP + stops,
+                bottom: bounds.top + STOPS_TOP + stops + VERDICTS_HEIGHT,
+                ..bounds
+            };
+            self.draw_verdicts(context, palette, verdicts)?;
         }
         if stopped {
             let measure = |text: &str, style| context.measure_text(text, style).width;

@@ -236,8 +236,10 @@ pub(in crate::ui) enum RowId {
     StartButtonFill,
     StartButtonCrop,
     /// The colours: Appearance's surfaces and its way to the Colours page,
-    /// that page's rows, and the person's presets by their place.
+    /// that page's mode and other rows, and the person's presets by their
+    /// place.
     Surfaces,
+    Mode,
     CustomizeColours,
     ThemePreview,
     Seed(super::super::colours::Seed),

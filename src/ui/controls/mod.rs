@@ -56,7 +56,7 @@ pub(super) use segmented::{
 #[cfg(test)]
 pub(super) use swatches::SWATCH_CELL_WIDTH;
 pub(super) use swatches::{
-    SWATCH_GAP, Swatch, draw_swatches, swatch_cell_width, swatch_cells, swatches_size,
+    SWATCH_GAP, Swatch, SwatchFill, draw_swatches, swatch_cell_width, swatch_cells, swatches_size,
 };
 pub(super) use seed_track::{
     ChannelRange, SeedChannel, TrackLook, channel_values, colour_of, draw_seed_track, fraction_at,

@@ -1,18 +1,18 @@
 //! The colours' input: a slider held, followed and let go (the draft first,
 //! one write at the end, nothing when the press is lost), the fields of the
-//! seeds, a new object colour and a preset's name, and the page's buttons.
-//! Each hands the application at most one change.
+//! seeds, a new object colour and a preset's name, the page's buttons, and
+//! the mode and surface families, which set the ground previewed. Each hands
+//! the application at most one change.
 
 // -- Crate Imports --
 use super::super::SettingsView;
 use super::super::copy;
 use super::super::outcome::{SettingsAction, SettingsOutcome};
-use super::super::pages::Page;
 use super::super::rows::RowId;
 use super::super::target::Target;
-use super::super::values::choice_step;
+use super::super::values::{choice_step, option_edits};
 use super::seed_draw::seed_text;
-use super::{Seed, SeedDrag};
+use super::{Seed, SeedDrag, entry_ground, preview_of, surface_edits};
 use crate::config::{Edit, HexColour, with_object_colour};
 use crate::render::LogicalPoint;
 use crate::render::theme::{AccentRefusalKind, Palette, Rgb8, accent_verdict_on, label_colour_on};
@@ -159,9 +159,20 @@ impl SettingsView {
     pub(in crate::ui) fn colours_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
         let act = SettingsOutcome::action;
         Some(match target {
-            Target::Segment(RowId::Surfaces, 3) => {
-                self.go_to(Page::Colours);
-                SettingsOutcome::redraw(true)
+            // A family previews its ground; the mode previews the one it draws.
+            Target::Segment(RowId::Surfaces, index) => {
+                self.model.colours.previewing = preview_of(&self.model, entry_ground(index));
+                match surface_edits(&self.model, index) {
+                    Some(change) => self.commit_edits(change, Some(RowId::Surfaces)),
+                    None => SettingsOutcome::redraw(true),
+                }
+            }
+            Target::Segment(RowId::Mode, index) => {
+                self.model.colours.previewing = None;
+                match option_edits(&self.model, RowId::Mode, index) {
+                    Some(change) => self.commit_edits(change, Some(RowId::Mode)),
+                    None => SettingsOutcome::redraw(true),
+                }
             }
             Target::Button(RowId::SavePreset) => act(SettingsAction::SavePreset),
             Target::Button(RowId::ResetColours) => act(SettingsAction::ResetColours),

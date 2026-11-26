@@ -7,7 +7,7 @@
 use crate::config::DockEdge;
 use crate::error::Error;
 use crate::platform::{PhysicalSize, ScreenRectangle, Window, create_outline_window};
-use crate::render::theme::Palette;
+use crate::render::theme::InstrumentPalette;
 use crate::render::{
     Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
@@ -46,7 +46,7 @@ impl EdgeOverlay {
     pub(super) fn show(
         &mut self,
         render_device: &RenderDevice,
-        palette: &Palette,
+        palette: &InstrumentPalette,
         (bar, dpi): (ScreenRectangle, u32),
         line: &EdgeLine,
     ) -> Result<(), Error> {

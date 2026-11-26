@@ -1,16 +1,21 @@
 //! The colours: the Colours page, a page the rail does not list, reached
-//! from Appearance and leading back to it, with the preview, the three seeds
-//! on sliders, the checks, the tile and hive colours, saving the look as a
-//! preset and the reset; and the person's own presets on Appearance. A
-//! slider shows its colour live while it is held, through a draft the
-//! application draws and never writes, and writes once when let go. The
-//! Start button's page, Appearance's other page, lives beside it
-//! (`start_button`).
+//! from Appearance and leading back to it, with the mode, the preview, the
+//! three seeds on sliders, the checks, the tile and hive colours, saving the
+//! look as a preset and the reset; and Appearance's surface families and the
+//! person's own presets. The preview, the checks and the surface and text
+//! seeds show the ground previewed: the live one, or the other once one of
+//! its families is chosen. A slider shows its colour live while it is held,
+//! through a draft the application draws and never writes, and writes once
+//! when let go. The Start button's page, Appearance's other page, lives
+//! beside it (`start_button`).
 
 // Submodules.
 mod checks_draw;
+mod colours_model;
 #[cfg(test)]
 mod colours_tests;
+#[cfg(test)]
+mod ground_tests;
 mod notes;
 mod preset_rows;
 mod preview_draw;
@@ -19,7 +24,9 @@ mod seed_draw;
 mod seed_input;
 mod seed_values;
 mod start_button;
+mod surface_row;
 mod swatch_draw;
+mod verdict_draw;
 
 // -- Crate Imports --
 use super::copy;
@@ -27,16 +34,22 @@ use super::control_size::ControlSize;
 use super::model::SettingsModel;
 use super::pages::Page;
 use super::rows::{Control, RowId, RowSpec, row};
+use crate::config::SettingKey;
 use crate::render::TextStyle;
-use crate::render::theme::Rgb8;
+use crate::render::theme::{Palette, Rgb8};
 
+pub use colours_model::{ColoursModel, GroundVerdict};
+pub(in crate::ui) use colours_model::{live_ground, preview_of, previewed_ground};
 pub(in crate::ui) use notes::colour_note;
 pub(in crate::ui) use remedy::{Remedy, accent_remedy, object_colour_remedy, refusals_of};
 pub(in crate::ui) use seed_values::Seed;
 pub(in crate::ui) use start_button::{START_BUTTON_PAGE, filling, pictured, start_button_help};
+pub(in crate::ui) use surface_row::{entry_ground, surface_edits, surfaces_chosen};
 
-/// The rows of the Colours page.
+/// The rows of the Colours page. The seed rows of the ground not previewed
+/// are left out (`row_rule`).
 pub(in crate::ui) const COLOURS: &[RowSpec] = &[
+    row(RowId::Mode, copy::MODE, Some(SettingKey::Mode), Control::Segmented(copy::MODE_CHOICES)),
     row(RowId::ThemePreview, copy::THEME_PREVIEW, None, Control::Theme),
     row(
         RowId::Seed(Seed::Accent),
@@ -56,6 +69,8 @@ pub(in crate::ui) const COLOURS: &[RowSpec] = &[
         Some(crate::config::SettingKey::Text),
         Control::Theme,
     ),
+    row(RowId::Seed(Seed::LightSurfaces), copy::SEED_SURFACES, Some(SettingKey::LightSurfaces), Control::Theme),
+    row(RowId::Seed(Seed::LightText), copy::SEED_TEXT, Some(SettingKey::LightText), Control::Theme),
     row(RowId::ThemeChecks, copy::THEME_CHECKS, None, Control::Theme),
     row(
         RowId::ObjectColours,
@@ -106,6 +121,8 @@ pub enum SeedDraft {
     Accent(Rgb8),
     Surfaces(Rgb8),
     Text(Rgb8),
+    LightSurfaces(Rgb8),
+    LightText(Rgb8),
 }
 
 /// A slider being held: its seed, its channel, and the three values it
@@ -187,7 +204,8 @@ pub(in crate::ui) fn colours_control_size(
     };
     Some(match spec.id {
         RowId::ThemePreview => wide(preview_draw::PREVIEW_HEIGHT),
-        RowId::Seed(_) => wide(seed_draw::seed_height(room, measure, catalog)),
+        RowId::Seed(seed) => wide(seed_draw::seed_height(seed, room, measure, catalog)),
+        RowId::Surfaces => surface_row::surface_row_size(room, measure, catalog),
         RowId::ThemeChecks => wide(checks_draw::CHECKS_HEIGHT),
         RowId::ObjectColours => wide(swatch_draw::swatches_height(model, room)),
         RowId::UserPreset(_) => preset_rows::preset_row_size(room, measure, catalog),
@@ -209,7 +227,12 @@ impl super::SettingsView {
             return Ok(false);
         }
         match row.spec.id {
-            RowId::ThemePreview => self.draw_preview(context, palette, bounds)?,
+            RowId::ThemePreview => {
+                self.draw_preview_chip(context, palette, row.label_box)?;
+                let previewed = self.previewed_palette(palette);
+                self.draw_preview(context, &previewed, bounds)?;
+            }
+            RowId::Surfaces => self.draw_surface_row(context, palette, row, bounds)?,
             RowId::Seed(seed) => self.draw_seed(context, palette, (seed, bounds), row.text.disabled())?,
             RowId::ThemeChecks => self.draw_checks(context, palette, bounds)?,
             RowId::ObjectColours => self.draw_object_colours(context, palette, bounds)?,
@@ -220,5 +243,23 @@ impl super::SettingsView {
             }
         }
         Ok(true)
+    }
+
+    /// The palette the colours preview, with the window drawn in `palette`:
+    /// the window's own on the live ground, else the model's on the other.
+    pub(in crate::ui) fn previewed_palette(&self, palette: &Palette) -> Palette {
+        let ground = previewed_ground(&self.model);
+        if ground == live_ground(&self.model) {
+            *palette
+        } else {
+            *self.model.colours.palette_on(ground)
+        }
+    }
+
+    /// Take both grounds' colours as a held slider draws them; the ground
+    /// previewed stays.
+    pub fn set_colours(&mut self, mut colours: ColoursModel) {
+        colours.previewing = self.model.colours.previewing;
+        self.model.colours = colours;
     }
 }

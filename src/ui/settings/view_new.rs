@@ -77,6 +77,8 @@ impl SettingsView {
         // the application tells of Hexsnap's file meanwhile.
         let editing_countdown = self.field.as_ref().is_some_and(|field| field.row == Some(rows::RowId::Countdown));
         model.screen_tools.snap.countdown_field = editing_countdown || self.model.screen_tools.snap.countdown_field;
+        // The ground the Colours page previews is the window's own choice.
+        model.colours.previewing = self.model.colours.previewing;
         self.model = model;
         if let Some(state) = self.history_state.as_mut() {
             state.follow(&self.model.screen_tools);

@@ -9,7 +9,7 @@
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::theme::Palette;
+use crate::render::theme::{InstrumentPalette, Palette};
 use crate::render::{Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalPoint, RenderContext};
 use crate::screen_tools::{VirtualPoint, VirtualRect};
 use crate::shortcuts::{Combo, key_by_id};
@@ -89,6 +89,8 @@ pub struct PickPainter<'a> {
     pub bar: &'a mut BarState,
     pub screen: PickScreen<'a>,
     pub palette: &'a Palette,
+    /// What lies over the frozen screen draws with this one.
+    pub instrument: &'a InstrumentPalette,
     pub style: BarStyle,
     pub catalog: &'static Catalog,
     /// Draws the frozen frame, one to one, over the whole overlay, and the
@@ -122,11 +124,11 @@ impl LayerPainter for PickPainter<'_> {
         let bounds = self.screen.bounds;
         let whole = VirtualRect { left: 0, top: 0, right: bounds.right - bounds.left, bottom: bounds.bottom - bounds.top };
         (self.frame)(context, whole, LogicalPoint { x: 0.0, y: 0.0 }, 1)?;
-        draw_screen_mark(context, self.palette, self.screen.frame_lit)?;
+        draw_screen_mark(context, self.instrument, self.screen.frame_lit)?;
         let origin = VirtualPoint { x: bounds.left, y: bounds.top };
         let space = FrameSpace::new(origin, context.dpi_scale());
         if let Some(shown) = self.screen.loupe {
-            let kit = LoupeKit { space, palette: self.palette, style: self.style };
+            let kit = LoupeKit { space, palette: self.instrument, style: self.style };
             draw_loupe(context, kit, shown, &mut *self.frame)?;
         }
         let placed = self.screen.work_area.map(|work| {

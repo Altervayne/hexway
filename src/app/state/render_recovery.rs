@@ -10,6 +10,7 @@ use std::fmt::Display;
 
 // -- Crate Imports --
 use super::AppState;
+use super::palette_repaint::SurfaceKind;
 use super::settings_window::Pane;
 use super::timers::{RENDER_RECOVERY_PERIOD, RENDER_RECOVERY_TIMER};
 use crate::render::RenderDevice;
@@ -57,29 +58,7 @@ impl AppState {
         let Ok(render_device) = RenderDevice::new() else {
             return;
         };
-        for bar_instance in &mut self.bars {
-            if bar_instance.surface.rebind(&render_device).is_err() {
-                return;
-            }
-        }
-        if self.start.rebind(&render_device).is_err()
-            || self.drag_window.surface.rebind(&render_device).is_err()
-            || self.runs.chip.surface.rebind(&render_device).is_err()
-            || self.flyout.surface.rebind(&render_device).is_err()
-            || self.flyout.submenu.surface.rebind(&render_device).is_err()
-            || self.status_flyout.surface.rebind(&render_device).is_err()
-            || self.status.card.rebind(&render_device).is_err()
-            || self.rebind_notices(&render_device).is_err()
-            || self.rebind_banners(&render_device).is_err()
-            || self.screen_tool.rebind(&render_device).is_err()
-            || Pane::ALL.into_iter().any(|pane| {
-                self.settings_app
-                    .pane_mut(pane)
-                    .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
-            })
-            || self.settings_app.converter_tip.rebind(&render_device).is_err()
-            || self.snap_editors.rebind(&render_device).is_err()
-        {
+        if SurfaceKind::ALL.into_iter().any(|kind| self.rebind_surface(kind, &render_device).is_err()) {
             return;
         }
         self.drag_window.forget();

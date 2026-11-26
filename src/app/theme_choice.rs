@@ -1,7 +1,8 @@
 //! From the look as it resolves to what the renderer draws it with: the
 //! accent, the surfaces and the text seeds in the theme's own terms, and the
-//! palette they resolve to, with a seed drawn but not yet written standing
-//! in for its key. `config` names no render type, so the mapping lives here.
+//! palette they resolve to on either ground, with a seed drawn but not yet
+//! written standing in for its key, and both grounds as the colours show
+//! them. `config` names no render type, so the mapping lives here.
 
 // -- Crate Imports --
 use crate::config::{
@@ -10,9 +11,19 @@ use crate::config::{
 };
 use crate::render::theme::{
     AccentChoice, AccentPreset, AccentRefusalKind, Ground, Palette, Rgb8, SurfaceChoice,
-    SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed,
+    SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed, verdicts_both,
 };
-use crate::ui::SeedDraft;
+use crate::ui::{ColoursModel, GroundVerdict, SeedDraft};
+
+/// The curated accents, each shown as the live ground draws it.
+const CURATED: [CuratedAccent; 6] = [
+    CuratedAccent::Corridor,
+    CuratedAccent::Signal,
+    CuratedAccent::Ion,
+    CuratedAccent::Verdant,
+    CuratedAccent::Nebula,
+    CuratedAccent::Mono,
+];
 
 /// The renderer's colour rules in the resolver's terms.
 pub(in crate::app) const THEME_RULES: ThemeRules = ThemeRules {
@@ -36,22 +47,67 @@ pub(in crate::app) fn instrument_palette(look: &EffectiveLook) -> Palette {
     palette_for_ground(look, Ground::Dark)
 }
 
-/// The palette a look resolves to with `draft` drawn in place of its seed.
-/// A surfaces or text draft is a dark seed, so it is drawn on the dark
-/// ground; an accent draft on the ground in effect.
-pub(in crate::app) fn palette_with_draft(look: &EffectiveLook, draft: Option<SeedDraft>) -> Palette {
-    let ground = match draft {
-        Some(SeedDraft::Surfaces(_) | SeedDraft::Text(_)) => Ground::Dark,
-        _ => ground_of(look.ground),
+/// The palette a look resolves to on `ground` with `draft` drawn in place of
+/// its seed: the accent's on either ground, a surfaces or text draft on its
+/// own ground only.
+pub(in crate::app) fn palette_with_draft(look: &EffectiveLook, draft: Option<SeedDraft>, ground: Ground) -> Palette {
+    Palette::resolve(&drafted_choice(look, draft, ground)).0
+}
+
+/// The ground a look is drawn on now.
+pub(in crate::app) fn live_ground(look: &EffectiveLook) -> Ground {
+    ground_of(look.ground)
+}
+
+/// What the colours show of both grounds, with `draft` drawn in place of
+/// its seed: each ground's palette, the accent's verdict on each, and the
+/// curated accents as the live ground draws them.
+pub(in crate::app) fn colours_model(look: &EffectiveLook, draft: Option<SeedDraft>) -> ColoursModel {
+    let [dark, light] = [Ground::Dark, Ground::Light].map(|ground| drafted_choice(look, draft, ground));
+    let [dark_palette, light_palette] = [dark, light].map(|choice| Palette::resolve(&choice).0);
+    let raised = |ground: Ground| match ground {
+        Ground::Dark => Rgb8::from_color(dark_palette.surface_raised),
+        Ground::Light => Rgb8::from_color(light_palette.surface_raised),
     };
-    let mut choice = choice_on(look, ground);
-    match draft {
-        Some(SeedDraft::Accent(colour)) => choice.accent = AccentChoice::Custom(colour),
-        Some(SeedDraft::Surfaces(colour)) => choice.surfaces = SurfaceChoice::Seed(colour),
-        Some(SeedDraft::Text(colour)) => choice.text = Some(colour),
-        None => {}
+    let verdicts = verdicts_both(&dark, &light).map(|(ground, drawn, ratio, verdict)| GroundVerdict {
+        drawn,
+        raised: raised(ground),
+        ratio,
+        passes: verdict.is_ok(),
+    });
+    let live = live_ground(look) == Ground::Light;
+    let accents = CURATED
+        .into_iter()
+        .map(|curated| {
+            let accent = accent_choice(AccentSeed::Curated(curated));
+            let measured = verdicts_both(&ThemeChoice { accent, ..dark }, &ThemeChoice { accent, ..light });
+            (curated, measured[usize::from(live)].1)
+        })
+        .collect();
+    ColoursModel {
+        dark: dark_palette,
+        light: light_palette,
+        verdicts,
+        accents,
+        previewing: None,
     }
-    Palette::resolve(&choice).0
+}
+
+/// `look`'s choice on `ground` with `draft` in place of its seed, when the
+/// draft is that ground's or the accent.
+fn drafted_choice(look: &EffectiveLook, draft: Option<SeedDraft>, ground: Ground) -> ThemeChoice {
+    let mut choice = choice_on(look, ground);
+    match (draft, ground) {
+        (Some(SeedDraft::Accent(colour)), _) => choice.accent = AccentChoice::Custom(colour),
+        (Some(SeedDraft::Surfaces(colour)), Ground::Dark) | (Some(SeedDraft::LightSurfaces(colour)), Ground::Light) => {
+            choice.surfaces = SurfaceChoice::Seed(colour);
+        }
+        (Some(SeedDraft::Text(colour)), Ground::Dark) | (Some(SeedDraft::LightText(colour)), Ground::Light) => {
+            choice.text = Some(colour);
+        }
+        _ => {}
+    }
+    choice
 }
 
 /// What the renderer resolves a look's palette from, on the ground in
@@ -175,10 +231,10 @@ fn accent_choice(accent: AccentSeed) -> AccentChoice {
 
 #[cfg(test)]
 mod tests {
-    use super::{THEME_RULES, instrument_palette, palette_for, palette_with_draft, theme_choice};
+    use super::{THEME_RULES, colours_model, instrument_palette, palette_for, palette_with_draft, theme_choice};
     use crate::config::{
-        AccentRefusal, AccentSeed, ConfigFile, GroundToken, HexColour, LightSurfaceSetting, LookLayer,
-        LookPreset, ScreenFacts, SurfaceSetting, ThemeGround, resolve, store_from_text,
+        AccentRefusal, AccentSeed, ConfigFile, CuratedAccent, GroundToken, HexColour, LightSurfaceSetting,
+        LookLayer, LookPreset, ScreenFacts, SurfaceSetting, ThemeGround, resolve, store_from_text,
     };
     use crate::render::theme::{Ground, Palette, Rgb8};
     use crate::ui::SeedDraft;
@@ -277,9 +333,45 @@ mod tests {
         let drafted = palette_with_draft(
             &look_of(""),
             Some(SeedDraft::Surfaces(Rgb8::new(0x10, 0x12, 0x16))),
+            Ground::Dark,
         );
         assert_eq!(Rgb8::from_color(drafted.surface_base), Rgb8::new(0x10, 0x12, 0x16));
         let _ = LookLayer::default();
+    }
+
+    #[test]
+    fn a_draft_is_drawn_on_its_own_ground_and_the_accent_on_both() {
+        let look = look_of("");
+        let fog = Rgb8::new(0xE9, 0xEC, 0xF0);
+        let light = palette_with_draft(&look, Some(SeedDraft::LightSurfaces(fog)), Ground::Light);
+        assert_eq!(Rgb8::from_color(light.surface_base), fog);
+        let dark = palette_with_draft(&look, Some(SeedDraft::LightSurfaces(fog)), Ground::Dark);
+        assert_eq!(dark, Palette::CORRIDOR, "a light seed leaves the dark ground as it is");
+        let unchanged = palette_with_draft(&look, Some(SeedDraft::Text(Rgb8::new(0xE0, 0xE4, 0xE8))), Ground::Light);
+        assert_eq!(unchanged, Palette::CORRIDOR_LIGHT);
+        let teal = Rgb8::new(0x3C, 0xC4, 0xD8);
+        let colours = colours_model(&look, Some(SeedDraft::Accent(teal)));
+        assert_eq!(Rgb8::from_color(colours.dark.accent), teal);
+        assert_eq!(colours.verdicts[0].drawn, teal);
+        assert_ne!(colours.verdicts[1].drawn, teal, "deepened on light");
+        assert_eq!(colours.verdicts[1].raised, Rgb8::from_color(colours.light.surface_raised));
+    }
+
+    #[test]
+    fn the_colours_model_measures_both_grounds_and_shows_the_live_ground_s_accents() {
+        let dark = colours_model(&look_of(""), None);
+        assert_eq!((dark.dark, dark.light), (Palette::CORRIDOR, Palette::CORRIDOR_LIGHT));
+        assert!(dark.verdicts.iter().all(|verdict| verdict.passes && verdict.ratio >= 4.5), "{:?}", dark.verdicts);
+        assert_eq!(dark.verdicts[1].drawn, Rgb8::new(0xB0, 0x54, 0x0A));
+        let corridor = |model: &crate::ui::ColoursModel| {
+            model.accents.iter().find(|(accent, _)| *accent == CuratedAccent::Corridor).map(|(_, drawn)| *drawn)
+        };
+        assert_eq!(dark.accents.len(), 6);
+        assert_eq!(corridor(&dark), Some(Rgb8::new(0xF2, 0x8C, 0x28)));
+        let light = colours_model(&look_of("[colors]\nmode = light\n"), None);
+        assert_eq!(corridor(&light), Some(Rgb8::new(0xB0, 0x54, 0x0A)));
+        let refused = colours_model(&look_of("[colors]\naccent = #202020\nmode = light\n"), None);
+        assert!(!refused.verdicts[0].passes && refused.verdicts[1].passes, "{:?}", refused.verdicts);
     }
 
     #[test]

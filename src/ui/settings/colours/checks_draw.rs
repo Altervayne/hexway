@@ -1,5 +1,5 @@
 //! The checks, drawn: each rule the colours must keep, measured on the
-//! palette being drawn (a held slider's draft included), with whether it
+//! palette previewed (a held slider's draft included), with whether it
 //! passes. The active line never fails: it moves to the secondary text.
 //! The paused call's two checks never refuse an accent either.
 
@@ -26,7 +26,7 @@ impl SettingsView {
         palette: &Palette,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let checks = check_theme(palette);
+        let checks = check_theme(&self.previewed_palette(palette));
         for (index, (check, name)) in checks.checks.iter().zip(copy::CHECK_NAMES).enumerate() {
             let top = bounds.top + index as f32 * CHECK_LINE;
             let line = LogicalRect {

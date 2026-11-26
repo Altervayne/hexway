@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use crate::locale::Catalog;
-use crate::render::theme::Palette;
+use crate::render::theme::InstrumentPalette;
 use crate::screen_tools::{Reading, Unit, in_unit, number_text, scale_percent};
 use crate::ui::copy::SPAN_AT_SCALE;
 use crate::ui::instruments::readout::{ReadoutLines, ReadoutRun};
@@ -42,7 +42,7 @@ pub(super) fn reading_lines(
     (reading, unit, dpi): (Reading, Unit, u32),
     extents: Option<(u32, u32)>,
     catalog: &Catalog,
-    palette: &Palette,
+    palette: &InstrumentPalette,
 ) -> ReadoutLines {
     let mark = catalog.decimal();
     let mut lines = vec![vec![
@@ -72,7 +72,7 @@ pub(super) fn reading_lines(
 mod tests {
     use super::reading_lines;
     use crate::locale::Catalog;
-    use crate::render::theme::Palette;
+    use crate::render::theme::{InstrumentPalette, Palette};
     use crate::screen_tools::{Reading, Unit};
     use crate::ui::instruments::readout::ReadoutLines;
 
@@ -85,7 +85,7 @@ mod tests {
     #[test]
     fn a_scaled_screen_reads_both_units_and_an_unscaled_one_only_the_chosen() {
         let english = Catalog::english();
-        let palette = Palette::CORRIDOR;
+        let palette = InstrumentPalette::new(Palette::CORRIDOR);
         let read = |unit, dpi| texts(&reading_lines((SWATCH, unit, dpi), None, english, &palette));
         assert_eq!(read(Unit::ScreenPixels, 144), ["300 x 120 px", "200 x 80 at 150 %"]);
         assert_eq!(read(Unit::ScaledPixels, 144), ["200 x 80 DIP", "300 x 120 px at 150 %"]);
@@ -95,7 +95,7 @@ mod tests {
     #[test]
     fn french_writes_its_decimal_comma_and_a_slanted_line_adds_its_extents() {
         let french = Catalog::bundled("fr").expect("French is bundled");
-        let palette = Palette::CORRIDOR;
+        let palette = InstrumentPalette::new(Palette::CORRIDOR);
         let line = Reading::Length { pixels: 301.0, straight: true };
         let read = texts(&reading_lines((line, Unit::ScaledPixels, 120), None, french, &palette));
         assert_eq!(read[0], "240,8 DIP");

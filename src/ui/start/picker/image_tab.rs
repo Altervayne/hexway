@@ -202,7 +202,7 @@ impl Start {
             right: shown.right.round(),
             bottom: shown.bottom.round(),
         };
-        let dim = palette.surface_base.with_alpha(0.72);
+        let dim = palette.scrim;
         for part in [
             LogicalRect {
                 bottom: current.top,

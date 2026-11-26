@@ -11,6 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
+use super::apps_theme::is_colour_set_change;
 use super::foreign::{is_shell_hook, receive_shell_hook};
 use super::held_chord::note_hotkey_chord;
 use super::hotkey::{ESCAPE_HOTKEY_ID, START_HOTKEY_ID, note_numbered_hotkey, numbered_hotkey};
@@ -65,6 +66,14 @@ pub(super) fn handle_system_message(window: HWND, message: u32, wparam: WPARAM, 
         }
         WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETWORKAREA.0 => {
             receive_system_broadcast(window, SystemEvent::AppbarLayout, message, wparam, lparam)
+        }
+        // Windows' colour switch, ahead of the badge arm so that arm cannot
+        // swallow it; the badge reread still runs on the same broadcast.
+        WM_SETTINGCHANGE if is_colour_set_change(message, lparam) => {
+            if is_host_window(window) && reread_taskbar_badges() {
+                note_system_event(SystemEvent::TrayChanged);
+            }
+            receive_system_broadcast(window, SystemEvent::ColourSetChanged, message, wparam, lparam)
         }
         // Windows' badge switch: the tray's wake carries it to the bars, and
         // a time or region change in the same message is still heard.

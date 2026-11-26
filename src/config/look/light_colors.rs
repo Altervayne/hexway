@@ -36,7 +36,6 @@ impl ColourMode {
         (ColourMode::System, "system"),
     ];
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes the mode"))]
     pub fn token(self) -> &'static str {
         token_of(self, &Self::TOKENS)
     }

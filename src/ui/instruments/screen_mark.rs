@@ -4,7 +4,7 @@
 //! wears the accent whole.
 
 // -- Crate Imports --
-use crate::render::theme::{FROZEN_MARK_ALPHA, Palette};
+use crate::render::theme::{FROZEN_MARK_ALPHA, InstrumentPalette};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 
 /// The frame's width, in DIPs.
@@ -13,7 +13,7 @@ const WIDTH: f32 = 2.0;
 /// Draw the frame round the whole overlay, lit or at its quiet alpha.
 pub(in crate::ui) fn draw_screen_mark(
     context: &mut RenderContext<'_>,
-    palette: &Palette,
+    palette: &InstrumentPalette,
     lit: bool,
 ) -> Result<(), RenderError> {
     let size = context.bar_size();

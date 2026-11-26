@@ -208,6 +208,7 @@ impl AppState {
             SystemEvent::WinKeyHookGone => self.on_win_key_hook_gone(),
             SystemEvent::PrintScreenOptionChanged => self.sync_print_screen_key(),
             SystemEvent::ModuleOpenRequested => self.on_module_verbs(),
+            SystemEvent::ColourSetChanged => self.on_colour_set_changed(),
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }

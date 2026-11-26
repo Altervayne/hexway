@@ -213,7 +213,7 @@ fn dim_around(
     stage: LogicalRect,
     framed: LogicalRect,
 ) -> Result<(), RenderError> {
-    let dim = palette.surface_base.with_alpha(0.72);
+    let dim = palette.scrim;
     let parts = [
         LogicalRect { bottom: framed.top, ..stage },
         LogicalRect { top: framed.bottom, ..stage },

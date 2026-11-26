@@ -9,9 +9,9 @@
 use super::operation::StoreOperation;
 use crate::config::hives::HiveMode;
 use crate::config::look::{
-    AccentSeed, BarForm, BarStyle, BarWidth, Details, KEY_BAND, LanguageSetting, LookPreset, HexColour,
-    MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem, StartButtonMode, StartButtonSearch, SurfaceSetting,
-    object_colours_text,
+    AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, KEY_BAND, LanguageSetting, LightSurfaceSetting,
+    LookPreset, HexColour, MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem, StartButtonMode,
+    StartButtonSearch, SurfaceSetting, object_colours_text,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowScope;
@@ -77,6 +77,10 @@ pub enum Edit {
     StartButtonSearch(StartButtonSearch),
     Surfaces(SurfaceSetting),
     Text(HexColour),
+    /// The ground drawn on, and the light ground's own surfaces and text.
+    Mode(ColourMode),
+    LightSurfaces(LightSurfaceSetting),
+    LightText(HexColour),
     ObjectColors(Vec<HexColour>),
     /// Choose the person's preset with this id.
     UserPreset(String),
@@ -206,7 +210,9 @@ impl Edit {
             }
             Edit::StartButtonZoom(zoom) | Edit::AccountPictureZoom(zoom) => fraction_text(*zoom),
             Edit::Surfaces(surfaces) => surfaces.canonical_text(),
-            Edit::Text(text) => text.canonical_text(),
+            Edit::LightSurfaces(surfaces) => surfaces.canonical_text(),
+            Edit::Text(text) | Edit::LightText(text) => text.canonical_text(),
+            Edit::Mode(mode) => mode.token().to_owned(),
             Edit::ObjectColors(colours) => object_colours_text(colours),
             Edit::UserPreset(id) => format!("preset.{id}"),
             Edit::MediaLinger(linger) => linger.token().to_owned(),
@@ -313,6 +319,21 @@ mod tests {
         assert_eq!(Edit::ObjectColors(Vec::new()).value_text(), "none");
         let chosen = round_trip(&Edit::UserPreset("0a1b2c3d".to_owned()));
         assert_eq!(chosen.user_preset.as_deref(), Some("0a1b2c3d"));
+    }
+
+    #[test]
+    fn the_mode_and_the_light_seeds_read_back_as_they_wrote() {
+        use crate::config::look::{ColourMode, HexColour, LightFamilyToken, LightSurfaceSetting};
+        for mode in ColourMode::ALL {
+            assert_eq!(round_trip(&Edit::Mode(mode)).colour_mode, Some(mode));
+        }
+        assert_eq!(Edit::Mode(ColourMode::System).value_text(), "system");
+        let fog = LightSurfaceSetting::Family(LightFamilyToken::Fog);
+        assert_eq!(round_trip(&Edit::LightSurfaces(fog)).colour_seeds.light_surfaces, Some(fog));
+        let colour = HexColour { red: 0x1F, green: 0x1B, blue: 0x16 };
+        assert_eq!(round_trip(&Edit::LightText(colour)).colour_seeds.light_text, Some(colour));
+        assert_eq!(Edit::LightText(colour).key(), SettingKey::LightText);
+        assert_eq!(Edit::Mode(ColourMode::Light).key(), SettingKey::Mode);
     }
 
     #[test]

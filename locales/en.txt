@@ -483,7 +483,7 @@ hive_hotkeys.keywords = hive shortcuts hotkeys keyboard
 # same thing in this language), and the setting as a step names it inside a
 # sentence ("Undid Thickness to 40.").
 preset.label = Preset
-preset.help = A whole look at once; settings you changed yourself stay.
+preset.help = A preset sets the accent and both modes' colours, never the mode.
 preset.keywords = theme preset corridor bridge dock night shift deep space mono look
 preset.step = Preset
 form.label = Form
@@ -860,9 +860,13 @@ start_button_crop.label = Picture position
 start_button_crop.help = Drag the frame to what the button shows; the slider zooms.
 start_button_crop.keywords = start button picture position crop focus zoom
 surfaces.label = Surfaces
-surfaces.help = The dark panels everything is drawn on.
-surfaces.keywords = surfaces background dark panels warm graphite void theme colours
+surfaces.help = The panels everything is drawn on, dark or light.
+surfaces.keywords = surfaces background dark light panels warm graphite void parchment fog daylight theme colours
 surfaces.step = Surfaces
+mode.label = Mode
+mode.help = Light, dark, or whichever Windows uses for the taskbar.
+mode.keywords = mode light dark theme follow windows system colours
+mode.step = Mode
 customize_colours.help = Your own accent, surfaces and text, kept readable.
 customize_colours.keywords = colours colors theme custom accent surfaces text editor checked
 theme_preview.label = How it looks
@@ -873,11 +877,11 @@ seed_accent.help = The corridor line, selections, switches and the open Start bu
 seed_accent.keywords = accent colour colors hue saturation lightness slider
 seed_accent.step = Accent
 seed_surfaces.label = Surfaces
-seed_surfaces.help = What everything sits on, held dark enough for text to read.
-seed_surfaces.keywords = surfaces background dark hue chroma lightness slider
+seed_surfaces.help = What everything sits on, kept readable against the text.
+seed_surfaces.keywords = surfaces background dark light hue chroma lightness slider
 seed_surfaces.step = Surfaces
 seed_text.label = Text
-seed_text.help = The main text, held light enough to read on every surface.
+seed_text.help = The main text, held clear enough to read on every surface.
 seed_text.keywords = text font colour hue chroma lightness slider
 seed_text.step = Text
 theme_checks.label = Readability
@@ -894,7 +898,7 @@ save_preset.label = Save as a preset
 save_preset.help = Keeps this whole look, colours and Start button included.
 save_preset.keywords = preset save look theme
 reset_colours.label = Reset colours to Corridor
-reset_colours.help = Takes out your accent, surfaces and text; tile colours stay.
+reset_colours.help = Takes out your accent, surfaces, text and mode; tile colours stay.
 reset_colours.keywords = reset colours colors corridor default hive
 user_preset.keywords = preset mine look theme
 # A preset of the person's own. {base}: the built-in preset it starts from, as the preset row names it.
@@ -1044,7 +1048,9 @@ start_search_field.off = Off
 surfaces.warm = Warm
 surfaces.graphite = Graphite
 surfaces.void = Void
-surfaces.custom = Custom
+surfaces.parchment = Parchment
+surfaces.fog = Fog
+surfaces.daylight = Daylight
 mode.dark = Dark
 mode.light = Light
 mode.system = Follow Windows
@@ -4103,6 +4109,9 @@ specimen_failed = Step 2 failed
 specimen_selected = Selected
 specimen_row = A result
 specimen_confirm = Restart now?
+# The chip over the preview while it shows the mode not drawn now.
+previewing_light = Previewing light
+previewing_dark = Previewing dark
 # The Start button preview's three views, named under each.
 start_view_rest = At rest
 start_view_pointed = Pointed at
@@ -4116,6 +4125,11 @@ saturation = Saturation
 chroma = Colourfulness
 lightness = Lightness
 stopped = Thin stretches are out of reach: the accent would be hard to read there.
+# The accent's verdict on each mode, under its sliders.
+on_dark = On dark
+on_light = On light
+# {accent}: the accent as the mode draws it, as #RRGGBB. {surface}: the panel it is measured on, as #RRGGBB.
+verdict_on = {accent} on {surface}
 # An accent refused on the surfaces and text in use. {accent}: the accent asked for, its
 # name or #RRGGBB; {used}: the accent Hexway shows instead, the same way.
 accent_refused_dark = {accent} is too dark on these surfaces, so Hexway shows {used}.

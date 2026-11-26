@@ -123,6 +123,10 @@ pub enum SystemEvent {
     SessionLocked,
     /// The session was unlocked or switched back to.
     SessionUnlocked,
+    /// Windows' light or dark switch, or its accent, changed
+    /// (`WM_SETTINGCHANGE` naming "ImmersiveColorSet"): the ground a `system`
+    /// mode follows is read again once the burst of broadcasts settles.
+    ColourSetChanged,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,
@@ -284,6 +288,22 @@ mod tests {
                 SystemEvent::InputLanguageChanged
             ]
         );
+    }
+
+    #[test]
+    fn a_colour_set_change_comes_before_the_quit_and_after_the_session_events() {
+        assert_eq!(SystemEvent::ColourSetChanged.bit(), 1 << 36);
+        let pending = PendingSystemEvents::default()
+            .with(SystemEvent::QuitForSetup)
+            .with(SystemEvent::ColourSetChanged)
+            .with(SystemEvent::SessionUnlocked)
+            .with(SystemEvent::ColourSetChanged);
+        assert_eq!(
+            pending.events().collect::<Vec<_>>(),
+            [SystemEvent::SessionUnlocked, SystemEvent::ColourSetChanged, SystemEvent::QuitForSetup]
+        );
+        let carried = usize::try_from(SystemEvent::ColourSetChanged.bit()).expect("fits a wparam");
+        assert_eq!(SystemEvent::from_bit(carried as u64), Some(SystemEvent::ColourSetChanged));
     }
 
     #[test]

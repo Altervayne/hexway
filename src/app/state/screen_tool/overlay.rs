@@ -99,6 +99,7 @@ impl AppState {
             return;
         }
         let (palette, style, catalog) = (self.settings.palette, self.settings.effective.look.start_style, self.catalog());
+        let instrument = self.settings.instrument_palette;
         let (motion, format) = (self.motion_scale, self.screen_tool.picker.format);
         let held_words = self.held_words();
         let Some(session) = self.screen_tool.session.as_mut() else {
@@ -135,7 +136,7 @@ impl AppState {
                 });
                 let control = modifiers_held().control;
                 let screen = SpanScreen { bounds, tool, loupe_on: loupe.shown(), loupe: shown, work_area, phase, control };
-                let mut painter = SpanPainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
+                let mut painter = SpanPainter { bar, screen, palette: &palette, instrument: &instrument, style, catalog, frame: &mut frame };
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }
             ActiveTool::Pick(tool) => {
@@ -146,7 +147,7 @@ impl AppState {
                 });
                 let last_pick = session.kept.as_ref().map(KeptPick::chip);
                 let screen = PickScreen { bounds, loupe: shown, work_area, phase, last_pick, frame_lit };
-                let mut painter = PickPainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
+                let mut painter = PickPainter { bar, screen, palette: &palette, instrument: &instrument, style, catalog, frame: &mut frame };
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }
             ActiveTool::Snap(tool) => {
@@ -159,7 +160,7 @@ impl AppState {
                 let (screens, titles) = (&screens, session.titles.as_slice());
                 let held = held_words.as_ref().map(|words| HeldFacts { size: words.size, note: words.note.as_deref(), record_off: words.record_off });
                 let screen = CaptureScreen { bounds, screens, tool, titles, loupe_on: loupe.shown(), loupe: shown, work_area, phase, control, held };
-                let mut painter = CapturePainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
+                let mut painter = CapturePainter { bar, screen, palette: &palette, instrument: &instrument, style, catalog, frame: &mut frame };
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }
         };

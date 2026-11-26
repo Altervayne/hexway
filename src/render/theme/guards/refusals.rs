@@ -61,7 +61,6 @@ pub fn choice_verdict(choice: &ThemeChoice) -> Result<(), AccentRefusalKind> {
 
 /// The accent of `dark` and `light` measured on each one's ground: the
 /// ground, the accent as drawn there, its contrast on raised, and the verdict.
-#[cfg_attr(not(test), expect(dead_code, reason = "the Colours page shows one ground's verdict"))]
 pub fn verdicts_both(
     dark: &ThemeChoice,
     light: &ThemeChoice,

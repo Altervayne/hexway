@@ -151,7 +151,7 @@ impl AppState {
             }
             return;
         }
-        let palette = self.settings.palette;
+        let palette = self.settings.instrument_palette;
         let device = &self.render_device;
         let pop = self.bars[index].pop.as_mut().expect("checked above");
         if pop.overlay.is_none() {

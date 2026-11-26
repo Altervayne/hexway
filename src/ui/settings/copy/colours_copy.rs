@@ -1,6 +1,7 @@
 //! The words of the colours: Appearance's surfaces row and its way to the
-//! Colours page, the page's preview, seeds, checks, tile and hive colours,
-//! presets and reset, and the person's presets on Appearance.
+//! Colours page, the page's mode, preview, seeds and the accent's verdict on
+//! both grounds, checks, tile and hive colours, presets and reset, and the
+//! person's presets on Appearance.
 
 // -- Crate Imports --
 use super::look_copy::{GROUP_COLOUR, GROUP_PRESETS};
@@ -25,12 +26,22 @@ pub const SURFACES: RowCopy = copy(
     TextKey::new("settings.row.surfaces.keywords"),
 )
 .with_step(SURFACES_STEP);
-pub const SURFACES_CHOICES: &[TextKey] = &[
+/// The surface families by name: the dark ones, then the light ones.
+pub const SURFACE_FAMILIES: [TextKey; 6] = [
     TextKey::new("settings.choice.surfaces.warm"),
     TextKey::new("settings.choice.surfaces.graphite"),
     TextKey::new("settings.choice.surfaces.void"),
-    TextKey::new("settings.choice.surfaces.custom"),
+    TextKey::new("settings.choice.surfaces.parchment"),
+    TextKey::new("settings.choice.surfaces.fog"),
+    TextKey::new("settings.choice.surfaces.daylight"),
 ];
+pub const MODE: RowCopy = copy(
+    GROUP_COLOUR,
+    TextKey::new("settings.row.mode.label"),
+    TextKey::new("settings.row.mode.help"),
+    TextKey::new("settings.row.mode.keywords"),
+)
+.with_step(TextKey::new("settings.row.mode.step"));
 /// The modes by name, in `ColourMode::ALL` order.
 pub const MODE_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.mode.dark"),
@@ -61,6 +72,9 @@ pub const SPECIMEN_FAILED: TextKey = TextKey::new("settings.colours.specimen_fai
 pub const SPECIMEN_SELECTED: TextKey = TextKey::new("settings.colours.specimen_selected");
 pub const SPECIMEN_ROW: TextKey = TextKey::new("settings.colours.specimen_row");
 pub const SPECIMEN_CONFIRM: TextKey = TextKey::new("settings.colours.specimen_confirm");
+/// The chip over the preview while it shows the ground not drawn now.
+pub const PREVIEWING_LIGHT: TextKey = TextKey::new("settings.colours.previewing_light");
+pub const PREVIEWING_DARK: TextKey = TextKey::new("settings.colours.previewing_dark");
 
 pub const SEED_ACCENT: RowCopy = copy(
     GROUP_SEEDS,
@@ -90,6 +104,11 @@ pub const CHANNEL_CHROMA: TextKey = TextKey::new("settings.colours.chroma");
 pub const CHANNEL_LIGHTNESS: TextKey = TextKey::new("settings.colours.lightness");
 /// Under the accent's sliders when part of a track is out of reach.
 pub const SEED_STOPPED: TextKey = TextKey::new("settings.colours.stopped");
+/// The accent's verdict on each ground, and the colours it is measured
+/// between. Each colour: `#RRGGBB`, the accent as drawn, then the surface.
+pub const ON_DARK: TextKey = TextKey::new("settings.colours.on_dark");
+pub const ON_LIGHT: TextKey = TextKey::new("settings.colours.on_light");
+pub const VERDICT_ON: TemplateKey<2> = TemplateKey::new("settings.colours.verdict_on", ["accent", "surface"]);
 /// An accent refused on the surfaces and text drawn, and the one used.
 pub const ACCENT_REFUSED_DARK: TemplateKey<2> =
     TemplateKey::new("settings.colours.accent_refused_dark", ["accent", "used"]);

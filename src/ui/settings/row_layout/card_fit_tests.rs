@@ -127,6 +127,38 @@ fn every_part_of_every_page_stays_in_its_card_in_english_and_french_narrow_and_w
 }
 
 #[test]
+fn the_six_surface_families_stay_in_their_card_on_one_line_from_the_default_width_and_light_previews_fit() {
+    use crate::render::theme::Ground;
+    use crate::ui::settings::colours::Seed;
+    let device = RenderDevice::new().expect("a render device");
+    for tag in ["en", "fr"] {
+        let catalog = Catalog::bundled(tag).expect("a bundled catalog");
+        for width in [SETTINGS_MINIMUM_SIZE.width, SETTINGS_SIZE.width, 1900.0] {
+            let mut view = view(catalog, width);
+            view.activate(Target::Nav(Page::Appearance), Instant::now());
+            draw(&device, &mut view);
+            assert_eq!(strays(&view), [], "Appearance in {tag} at {width}");
+            let tops: Vec<f32> = view
+                .hits
+                .iter()
+                .filter(|(_, target)| matches!(target, Target::Segment(RowId::Surfaces, _)))
+                .map(|(part, _)| part.top)
+                .collect();
+            assert_eq!(tops.len(), 6, "{tag} at {width}");
+            if width >= SETTINGS_SIZE.width {
+                assert!(tops.iter().all(|top| *top == tops[0]), "one line in {tag} at {width}: {tops:?}");
+            }
+            view.model.colours.previewing = Some(Ground::Light);
+            view.activate(Target::Button(RowId::CustomizeColours), Instant::now());
+            draw(&device, &mut view);
+            assert_eq!(strays(&view), [], "Colours previewing light in {tag} at {width}");
+            let light = view.hits.iter().any(|(_, target)| *target == Target::SeedTrack(Seed::LightSurfaces, 0));
+            assert!(light, "the light seeds show in {tag} at {width}");
+        }
+    }
+}
+
+#[test]
 fn the_history_group_and_the_bar_page_stay_in_their_cards_in_every_state_of_the_space_used() {
     const MEGABYTE: u64 = 1 << 20;
     let device = RenderDevice::new().expect("a render device");

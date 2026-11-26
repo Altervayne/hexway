@@ -13,7 +13,7 @@ use super::spacing::draw_spacing;
 use super::span_readout::{reading_lines, symbol};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::theme::Palette;
+use crate::render::theme::{InstrumentPalette, Palette};
 use crate::render::{
     Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalPoint, LogicalRect, RenderContext,
 };
@@ -108,6 +108,8 @@ pub struct SpanPainter<'a> {
     pub bar: &'a mut BarState,
     pub screen: SpanScreen<'a>,
     pub palette: &'a Palette,
+    /// What lies over the frozen screen draws with this one.
+    pub instrument: &'a InstrumentPalette,
     pub style: BarStyle,
     pub catalog: &'static Catalog,
     /// Draws the frozen frame, one to one, over the whole overlay, and the
@@ -156,7 +158,7 @@ impl SpanPainter<'_> {
             space,
             bounds: self.screen.bounds,
             screen: LogicalRect { left: 0.0, top: 0.0, right: size.width, bottom: size.height },
-            palette: self.palette,
+            palette: self.instrument,
             style: self.style,
         };
         let tool = self.screen.tool;
@@ -170,7 +172,7 @@ impl SpanPainter<'_> {
             Measured::Line(line) if !line.is_straight() => Some(line.spans()),
             _ => None,
         };
-        let lines = reading_lines((shown.measured.reading(), tool.unit(), shown.dpi), extents, self.catalog, self.palette);
+        let lines = reading_lines((shown.measured.reading(), tool.unit(), shown.dpi), extents, self.catalog, self.instrument);
         let label = match shown.measured {
             Measured::Spacing { spacing, at } => {
                 draw_spacing(context, kit, (at, spacing.horizontal, spacing.vertical), &lines)?
@@ -187,12 +189,12 @@ impl LayerPainter for SpanPainter<'_> {
         let bounds = self.screen.bounds;
         let whole = VirtualRect { left: 0, top: 0, right: bounds.right - bounds.left, bottom: bounds.bottom - bounds.top };
         (self.frame)(context, whole, LogicalPoint { x: 0.0, y: 0.0 }, 1)?;
-        draw_screen_mark(context, self.palette, false)?;
+        draw_screen_mark(context, self.instrument, false)?;
         let origin = VirtualPoint { x: bounds.left, y: bounds.top };
         let space = FrameSpace::new(origin, context.dpi_scale());
         let label = self.paint_marks(context, space)?;
         if let Some(shown) = self.screen.loupe {
-            let kit = LoupeKit { space, palette: self.palette, style: self.style };
+            let kit = LoupeKit { space, palette: self.instrument, style: self.style };
             draw_loupe(context, kit, LoupeShown { avoid: label, ..shown }, &mut *self.frame)?;
         }
         let placed = self.screen.work_area.map(|work| {
@@ -231,7 +233,7 @@ mod tests {
     };
     use crate::config::BarStyle;
     use crate::locale::Catalog;
-    use crate::render::theme::Palette;
+    use crate::render::theme::{InstrumentPalette, Palette};
     use crate::render::{Error as RenderError, LogicalPoint, RenderContext, RenderDevice};
     use crate::screen_tools::{Mode, SpanTool, Unit, VirtualRect};
     use crate::shortcuts::{Combo, KeyRef};
@@ -267,7 +269,7 @@ mod tests {
             let mut frame = |_: &mut RenderContext<'_>, _: VirtualRect, _: LogicalPoint, _: u32| -> Result<(), RenderError> { Ok(()) };
             let bounds = VirtualRect { left: 0, top: 0, right: 1280, bottom: 720 };
             let screen = SpanScreen { bounds, tool: &tool, loupe_on: false, loupe: None, work_area: None, phase: BarPhase::Shown, control };
-            let painter = SpanPainter { bar: &mut bar, screen, palette: &Palette::CORRIDOR, style: BarStyle::Premium, catalog, frame: &mut frame };
+            let painter = SpanPainter { bar: &mut bar, screen, palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style: BarStyle::Premium, catalog, frame: &mut frame };
             found = painter.with_bar(|bar| {
                 let BarPart::Toggle { glyph, on, ring, .. } = bar.parts[SNAP_PART] else {
                     panic!("the magnet takes the place of the snap toggle");

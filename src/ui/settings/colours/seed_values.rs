@@ -1,15 +1,18 @@
-//! The three seeds as the editor sees them: each one's slider channels and
-//! ranges, the colour it shows (the drawn palette's, so a clamped seed
-//! shows where it really is), the spans of the accent's tracks the guards
-//! refuse, and the edit a colour makes, with the words the history names it
-//! by.
+//! The seeds as the editor sees them: each one's slider channels and ranges
+//! on its own ground, the colour it shows (the accent as chosen, the others
+//! as their ground draws them, so a clamped seed shows where it really is),
+//! the spans of the accent's tracks the guards refuse, and the edit a colour
+//! makes, with the words the history names it by.
 
 // -- Crate Imports --
 use super::super::copy;
+use super::super::model::SettingsModel;
+use super::super::row_extras::ACCENTS;
 use super::super::values::choice_step;
-use crate::config::{AccentSeed, Edit, HexColour, SurfaceSetting};
+use crate::config::{AccentSeed, Edit, HexColour, LightSurfaceSetting, SurfaceSetting};
 use crate::render::theme::{
-    Palette, Rgb8, SURFACE_CHROMA, SURFACE_LIGHTNESS, TEXT_CHROMA, TEXT_LIGHTNESS, accent_verdict_on,
+    Ground, Palette, Rgb8, SURFACE_CHROMA, SURFACE_LIGHTNESS, SURFACE_LIGHTNESS_LIGHT, TEXT_CHROMA,
+    TEXT_LIGHTNESS, TEXT_LIGHTNESS_LIGHT, accent_verdict_on,
 };
 use crate::ui::controls::{ChannelRange, SeedChannel, colour_of};
 use crate::ui::copy::Phrase;
@@ -17,12 +20,15 @@ use crate::ui::copy::Phrase;
 /// How many samples a refused span is found from.
 const REFUSAL_SAMPLES: usize = 48;
 
-/// A seed of the theme.
+/// A seed of the theme: the accent both grounds share, and each ground's
+/// own surfaces and text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) enum Seed {
     Accent,
     Surfaces,
     Text,
+    LightSurfaces,
+    LightText,
 }
 
 const HUE: ChannelRange = ChannelRange {
@@ -32,34 +38,43 @@ const HUE: ChannelRange = ChannelRange {
 };
 
 impl Seed {
+    /// The ground the seed belongs to; `None` for the accent, both grounds'.
+    pub(in crate::ui) fn ground(self) -> Option<Ground> {
+        match self {
+            Seed::Accent => None,
+            Seed::Surfaces | Seed::Text => Some(Ground::Dark),
+            Seed::LightSurfaces | Seed::LightText => Some(Ground::Light),
+        }
+    }
+
     /// The seed's three sliders, in order.
     pub(in crate::ui) fn channels(self) -> [ChannelRange; 3] {
         let range = |channel, (low, high)| ChannelRange { channel, low, high };
+        let surface = |lightness| [HUE, range(SeedChannel::Chroma, (0.0, SURFACE_CHROMA)), range(SeedChannel::Lightness, lightness)];
+        let text = |lightness| [HUE, range(SeedChannel::Chroma, (0.0, TEXT_CHROMA)), range(SeedChannel::Lightness, lightness)];
         match self {
             Seed::Accent => [
                 HUE,
                 range(SeedChannel::Saturation, (0.0, 1.0)),
                 range(SeedChannel::Lightness, (0.20, 0.95)),
             ],
-            Seed::Surfaces => [
-                HUE,
-                range(SeedChannel::Chroma, (0.0, SURFACE_CHROMA)),
-                range(SeedChannel::Lightness, SURFACE_LIGHTNESS),
-            ],
-            Seed::Text => [
-                HUE,
-                range(SeedChannel::Chroma, (0.0, TEXT_CHROMA)),
-                range(SeedChannel::Lightness, TEXT_LIGHTNESS),
-            ],
+            Seed::Surfaces => surface(SURFACE_LIGHTNESS),
+            Seed::Text => text(TEXT_LIGHTNESS),
+            Seed::LightSurfaces => surface(SURFACE_LIGHTNESS_LIGHT),
+            Seed::LightText => text(TEXT_LIGHTNESS_LIGHT),
         }
     }
 
-    /// The colour the seed shows in `palette`.
-    pub(in crate::ui) fn shown(self, palette: &Palette) -> Rgb8 {
+    /// The colour the seed shows: the accent as chosen, the others as their
+    /// own ground draws them.
+    pub(in crate::ui) fn shown(self, model: &SettingsModel) -> Rgb8 {
+        let colours = &model.colours;
         Rgb8::from_color(match self {
-            Seed::Accent => palette.accent,
-            Seed::Surfaces => palette.surface_base,
-            Seed::Text => palette.text_primary,
+            Seed::Accent => return accent_colour(model.settings.look.accent),
+            Seed::Surfaces => colours.dark.surface_base,
+            Seed::Text => colours.dark.text_primary,
+            Seed::LightSurfaces => colours.light.surface_base,
+            Seed::LightText => colours.light.text_primary,
         })
     }
 
@@ -69,6 +84,8 @@ impl Seed {
             Seed::Accent => super::SeedDraft::Accent(colour),
             Seed::Surfaces => super::SeedDraft::Surfaces(colour),
             Seed::Text => super::SeedDraft::Text(colour),
+            Seed::LightSurfaces => super::SeedDraft::LightSurfaces(colour),
+            Seed::LightText => super::SeedDraft::LightText(colour),
         }
     }
 
@@ -99,9 +116,23 @@ impl Seed {
                 copy::SURFACES_STEP,
             ),
             Seed::Text => (Edit::Text(hex), copy::TEXT_STEP),
+            Seed::LightSurfaces => (Edit::LightSurfaces(LightSurfaceSetting::Custom(hex)), copy::SURFACES_STEP),
+            Seed::LightText => (Edit::LightText(hex), copy::TEXT_STEP),
         };
         let label = choice_step(step).with("choice", hex.canonical_text());
         (vec![edit], label)
+    }
+}
+
+/// An accent seed's own colour: a curated accent's swatch, or the custom
+/// colour.
+fn accent_colour(accent: AccentSeed) -> Rgb8 {
+    match accent {
+        AccentSeed::Curated(curated) => ACCENTS
+            .iter()
+            .find(|(kept, _, _)| *kept == curated)
+            .map_or(Rgb8::new(0, 0, 0), |(_, preset, _)| Rgb8::from_color(preset.swatch())),
+        AccentSeed::Custom { red, green, blue } => Rgb8::new(red, green, blue),
     }
 }
 
@@ -144,14 +175,16 @@ mod tests {
     use super::{Seed, refused_spans};
     use crate::render::theme::{Palette, Rgb8};
     use crate::ui::controls::{channel_values, colour_of};
+    use crate::ui::settings::test_model::model;
 
     #[test]
     fn the_corridor_seeds_show_the_brand_colours_and_keep_their_place() {
-        let palette = Palette::CORRIDOR;
-        assert_eq!(Seed::Accent.shown(&palette), Rgb8::new(0xF2, 0x8C, 0x28));
-        assert_eq!(Seed::Surfaces.shown(&palette), Rgb8::new(0x15, 0x12, 0x0E));
-        for seed in [Seed::Accent, Seed::Surfaces, Seed::Text] {
-            let shown = seed.shown(&palette);
+        let model = model();
+        assert_eq!(Seed::Accent.shown(&model), Rgb8::new(0xF2, 0x8C, 0x28));
+        assert_eq!(Seed::Surfaces.shown(&model), Rgb8::new(0x15, 0x12, 0x0E));
+        assert_eq!(Seed::LightSurfaces.shown(&model), Rgb8::from_color(Palette::CORRIDOR_LIGHT.surface_base));
+        for seed in [Seed::Accent, Seed::Surfaces, Seed::Text, Seed::LightSurfaces, Seed::LightText] {
+            let shown = seed.shown(&model);
             let channels = seed.channels();
             let back = colour_of(channel_values(shown, &channels), &channels);
             assert!(back.red.abs_diff(shown.red) <= 1, "{seed:?}");

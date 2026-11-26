@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use crate::config::DockEdge;
-use crate::render::theme::Palette;
+use crate::render::theme::InstrumentPalette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 use crate::ui::bar::CallKind;
 
@@ -49,7 +49,7 @@ fn bead_pieces(kind: CallKind) -> &'static [(f32, f32)] {
 /// Draw `line` filling its strip.
 pub fn draw_edge_line(
     context: &mut RenderContext<'_>,
-    palette: &Palette,
+    palette: &InstrumentPalette,
     line: &EdgeLine,
 ) -> Result<(), RenderError> {
     let size = context.bar_size();

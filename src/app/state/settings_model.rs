@@ -1,12 +1,14 @@
 //! What the settings window is handed after every change: the settings as
 //! they resolve now, which keys differ from their defaults, the side panel
 //! and what it could take, each hive's hotkey, why saving is refused, the
-//! folders, the history's next steps, and whether a routine runs.
+//! folders, the history's next steps, whether a routine runs, and the look
+//! on both grounds.
 
 // -- Crate Imports --
 use super::AppState;
 use super::settings_window::Pane;
 use super::hive_words::SUGGESTED_NAME;
+use crate::app::theme_choice::colours_model;
 use crate::app::uninstall::is_installed_copy;
 use crate::config::{Details, SettingKey, StatusIcons, default_config_path, default_trust_path};
 use crate::ui::copy::Phrase;
@@ -78,6 +80,7 @@ impl AppState {
             start_seed: store.start().shows_seed(),
             handover: self.handover_facts(),
             user_presets: store.look().user_presets.clone(),
+            colours: colours_model(&effective.look, None),
             hives: self.hive_lines(),
             export_review: self.export_review(),
             import_preview: self.import_preview(),

@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::frame_space::FrameSpace;
-use crate::render::theme::{HALO_ALPHA, Palette};
+use crate::render::theme::{HALO_ALPHA, InstrumentPalette};
 use crate::render::{Color, Error as RenderError, RenderContext};
 
 /// Which flanks a hairline keeps.
@@ -23,7 +23,7 @@ pub(in crate::ui) enum Flanks {
 /// included.
 pub(in crate::ui) fn halo_row(
     context: &mut RenderContext<'_>,
-    (space, palette): (FrameSpace, &Palette),
+    (space, palette): (FrameSpace, &InstrumentPalette),
     (left, right): (i32, i32),
     y: i32,
     (core, flanks): (Color, Flanks),
@@ -42,7 +42,7 @@ pub(in crate::ui) fn halo_row(
 /// both included.
 pub(in crate::ui) fn halo_column(
     context: &mut RenderContext<'_>,
-    (space, palette): (FrameSpace, &Palette),
+    (space, palette): (FrameSpace, &InstrumentPalette),
     x: i32,
     (top, bottom): (i32, i32),
     (core, flanks): (Color, Flanks),

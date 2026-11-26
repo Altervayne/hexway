@@ -1,7 +1,7 @@
 //! The rule for rows that depend on a state. A row is absent only when the
 //! person's own choice on the same card reveals it in place, when it is an
-//! item of a list, when there is nothing to choose between, or on the first
-//! run alone. Every other row stays where it is: when it cannot act now it
+//! item of a list, when there is nothing to choose between, when it seeds the
+//! ground the Colours page does not preview, or on the first run alone. Every other row stays where it is: when it cannot act now it
 //! draws dimmed with one reason and, where that changes elsewhere, a link
 //! there; a group that waits on one thing says so once, atop its card.
 //! Search finds a revealed row through the control that reveals it, with
@@ -14,7 +14,7 @@ use super::pages::Page;
 use super::rows::RowId;
 use super::screen_rows::is_screen_row;
 use super::taskbar_page::{TaskbarState, replaces};
-use super::colours::{filling, pictured};
+use super::colours::{filling, pictured, previewed_ground};
 use crate::config::{BarForm, BarProfile, BarVisibility, StartButtonMode};
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -64,6 +64,8 @@ pub(in crate::ui) fn row_shown(model: &SettingsModel, page: Page, screen: usize,
         RowId::HiveHotkeysEmpty => model.hive_hotkeys.is_empty(),
         // Windows' page for the key shows while Windows holds the key.
         RowId::PrintScreenWindows | RowId::ManageHistory => super::snap_rows::shown(model, id),
+        // A ground's own seeds show while the Colours page previews it.
+        RowId::Seed(seed) => seed.ground().is_none_or(|ground| ground == previewed_ground(model)),
         id if is_screen_row(id) => bar.is_some(),
         _ => true,
     }

@@ -10,7 +10,7 @@
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::theme::Palette;
+use crate::render::theme::InstrumentPalette;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, RenderContext};
 use super::role_words::role_word;
 use crate::screen_tools::{ElementKind, FoundElements, Selection, Taken};
@@ -102,7 +102,7 @@ pub(super) fn readout_origin(framed: LogicalRect, size: (f32, f32), screen: Logi
 /// Draw the plate naming `selection` at `framed`, on `screen`, at `place`.
 pub(super) fn draw_snap_readout(
     context: &mut RenderContext<'_>,
-    (palette, style): (&Palette, BarStyle),
+    (palette, style): (&InstrumentPalette, BarStyle),
     (words, framed, screen): (PlateWords, LogicalRect, LogicalRect),
     place: PlatePlace,
 ) -> Result<LogicalRect, RenderError> {

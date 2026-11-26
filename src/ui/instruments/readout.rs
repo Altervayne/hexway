@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::contrast_plate::draw_contrast_plate;
 use crate::config::BarStyle;
-use crate::render::theme::Palette;
+use crate::render::theme::InstrumentPalette;
 use crate::render::{
     Color, Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, RenderContext, TextAlignment, TextStyle,
 };
@@ -53,7 +53,7 @@ pub(in crate::ui) fn readout_size(context: &RenderContext<'_>, lines: &ReadoutLi
 /// Draw `lines` on a plate with its top-left at `origin`; returns the plate.
 pub(in crate::ui) fn draw_readout(
     context: &mut RenderContext<'_>,
-    (palette, style): (&Palette, BarStyle),
+    (palette, style): (&InstrumentPalette, BarStyle),
     lines: &ReadoutLines,
     origin: LogicalPoint,
 ) -> Result<LogicalRect, RenderError> {

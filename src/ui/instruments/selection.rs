@@ -9,7 +9,7 @@
 
 // -- Crate Imports --
 use crate::config::BarStyle;
-use crate::render::theme::{HALO_ALPHA, Palette};
+use crate::render::theme::{HALO_ALPHA, InstrumentPalette};
 use crate::render::{Color, Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, RenderContext, Shape};
 use crate::ui::controls::centred_box;
 use crate::ui::glyphs::glyph_edit::PLUS;
@@ -57,7 +57,7 @@ fn fill_frame(context: &mut RenderContext<'_>, rect: LogicalRect, (out, width): 
 /// the window traced round an element.
 pub(in crate::ui) fn draw_lit(
     context: &mut RenderContext<'_>,
-    palette: &Palette,
+    palette: &InstrumentPalette,
     area: LogicalRect,
     trace: Option<LogicalRect>,
 ) -> Result<(), RenderError> {
@@ -74,7 +74,7 @@ pub(in crate::ui) fn draw_lit(
 /// accent over each side in `snapped`.
 pub(in crate::ui) fn draw_drawn(
     context: &mut RenderContext<'_>,
-    palette: &Palette,
+    palette: &InstrumentPalette,
     area: LogicalRect,
     snapped: &[Edge],
 ) -> Result<(), RenderError> {
@@ -93,7 +93,7 @@ pub(in crate::ui) fn draw_drawn(
 }
 
 /// The window round a lit element, in short dashes of the accent.
-fn draw_trace(context: &mut RenderContext<'_>, palette: &Palette, window: LogicalRect) -> Result<(), RenderError> {
+fn draw_trace(context: &mut RenderContext<'_>, palette: &InstrumentPalette, window: LogicalRect) -> Result<(), RenderError> {
     let ink = palette.accent.with_alpha(TRACE_ALPHA);
     let dashes = |from: f32, to: f32| {
         let count = ((to - from) / (DASH * 2.0)).ceil().max(0.0) as usize;
@@ -116,7 +116,7 @@ fn draw_trace(context: &mut RenderContext<'_>, palette: &Palette, window: Logica
 /// A held area's handles: one at each corner and the middle of each side.
 pub(in crate::ui) fn draw_handles(
     context: &mut RenderContext<'_>,
-    (palette, style): (&Palette, BarStyle),
+    (palette, style): (&InstrumentPalette, BarStyle),
     area: LogicalRect,
 ) -> Result<(), RenderError> {
     let across = [area.left, (area.left + area.right) / 2.0, area.right];
@@ -142,7 +142,7 @@ pub(in crate::ui) fn draw_handles(
 /// The pin a corner dropped by Space wears, centred on it.
 pub(in crate::ui) fn draw_pin(
     context: &mut RenderContext<'_>,
-    (palette, style): (&Palette, BarStyle),
+    (palette, style): (&InstrumentPalette, BarStyle),
     corner: LogicalPoint,
 ) -> Result<(), RenderError> {
     let half = PIN / 2.0;

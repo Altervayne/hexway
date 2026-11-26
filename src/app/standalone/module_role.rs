@@ -60,7 +60,9 @@ pub(crate) fn module_event(event: SystemEvent) -> ModuleEvent {
         // The colour history and history windows' own: their caption's look,
         // their size, and the history read again as its window comes forward.
         | SystemEvent::SettingsActivationChanged
-        | SystemEvent::SettingsMoved => ModuleEvent::Run,
+        | SystemEvent::SettingsMoved
+        // Windows' light or dark switch: the module's windows follow it too.
+        | SystemEvent::ColourSetChanged => ModuleEvent::Run,
         SystemEvent::QuitForSetup => ModuleEvent::End,
         _ => ModuleEvent::Ignore,
     }
@@ -229,6 +231,7 @@ mod tests {
             SystemEvent::MotionSettingChanged,
             SystemEvent::EscapePressed,
             SystemEvent::ModuleOpenRequested,
+            SystemEvent::ColourSetChanged,
         ] {
             assert_eq!(module_event(event), ModuleEvent::Run, "{event:?}");
         }
@@ -261,7 +264,7 @@ mod tests {
             SettingsMoved, FullscreenChanged, EscapePressed, TimeChanged, CalendarFolderChanged, StatusChanged,
             PowerChanged, Resumed, InputLanguageChanged, TrayChanged, TaskbarShown, AppbarLayout, WinChordPressed,
             WinKeyHookBack, WinKeyHookGone, BarActivatedUnasked, PrintScreenOptionChanged, ModuleOpenRequested,
-            SessionLocked, SessionUnlocked, Suspending, QuitForSetup,
+            SessionLocked, SessionUnlocked, Suspending, ColourSetChanged, QuitForSetup,
         ];
         for event in &every {
             match event {
@@ -272,7 +275,7 @@ mod tests {
                 | StatusChanged | PowerChanged | Resumed | InputLanguageChanged | TrayChanged | TaskbarShown
                 | AppbarLayout | WinChordPressed | WinKeyHookBack | WinKeyHookGone | BarActivatedUnasked
                 | PrintScreenOptionChanged | ModuleOpenRequested | SessionLocked | SessionUnlocked | Suspending
-                | QuitForSetup => {}
+                | ColourSetChanged | QuitForSetup => {}
             }
         }
         every
@@ -287,9 +290,10 @@ mod tests {
             SystemEvent::ModuleOpenRequested,
             SystemEvent::SettingsActivationChanged,
             SystemEvent::SettingsMoved,
+            SystemEvent::ColourSetChanged,
         ];
         let every = every_event();
-        assert_eq!(every.len(), 37, "every event, once");
+        assert_eq!(every.len(), 38, "every event, once");
         for event in every {
             let expected = match event {
                 SystemEvent::DisplayChanged => ModuleEvent::ScreensChanged,

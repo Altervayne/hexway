@@ -80,7 +80,7 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
         RowId::Surfaces,
         copy::SURFACES,
         Some(SettingKey::Surfaces),
-        Control::Segmented(copy::SURFACES_CHOICES),
+        Control::Theme,
     ),
     row(
         RowId::CustomizeColours,

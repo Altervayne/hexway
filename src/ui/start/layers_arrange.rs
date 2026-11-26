@@ -145,8 +145,7 @@ impl Start {
         let opened = std::mem::take(&mut self.motion.overlay_opened);
         let dirty = std::mem::take(&mut self.motion.overlay_dirty);
         if let Some(panel) = self.folder_panel_rect().filter(|_| !self.in_results()) {
-            let scrim = palette.surface_base.with_alpha(0.72);
-            layers.push(LayerSpec::solid(SCRIM_KEY, scrim, self.scrim_rect(), 0.0));
+            layers.push(LayerSpec::solid(SCRIM_KEY, palette.scrim, self.scrim_rect(), 0.0));
             let folder_above = self.open_folder_tile().is_some_and(|tile| panel.bottom <= tile.top);
             let spec =
                 LayerSpec::painted(OVERLAY_KEY, grown(panel, OVERLAY_MARGIN), dirty || opened);

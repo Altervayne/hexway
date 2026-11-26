@@ -189,7 +189,7 @@ impl AppState {
                 return self.say_record_end(RecordEnd::NoChrome, screen);
             }
         };
-        let clicks = clicks.then(|| ClickMarks { ink: ring_ink(&self.settings.palette), dpi, bar: chrome.bar_spot.clone() });
+        let clicks = clicks.then(|| ClickMarks { ink: ring_ink(&self.settings.instrument_palette), dpi, bar: chrome.bar_spot.clone() });
         let request = RecordingRequest { screen, area, border, pointer, clicks, tracks, save_to, stem };
         let recorder = WorkerRecorder::new(self.host.handle().worker_poster());
         let run = RecordingRun::new(flow, request, recorder, screen);

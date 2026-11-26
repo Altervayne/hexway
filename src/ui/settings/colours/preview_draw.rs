@@ -1,6 +1,7 @@
-//! The preview, drawn: three crops in the palette being drawn (a held
+//! The preview, drawn: three crops in the palette previewed (a held
 //! slider's draft included), each laid out in its own coordinates and drawn
-//! through a viewport. Start: the search row, an "on" chip, a plain tile and
+//! through a viewport, and a chip naming the ground when it is not the live
+//! one. Start: the search row, an "on" chip, a plain tile and
 //! an object-coloured one. Controls: a switch on, an accent button, a ticked
 //! checkbox and a failed step in the critical colour, every guarded signal
 //! Hexway shows. Results: a selected row with its rail, a plain row and the
@@ -9,8 +10,9 @@
 // -- Crate Imports --
 use super::super::SettingsView;
 use super::super::copy;
+use super::live_ground;
 use crate::config::BarStyle;
-use crate::render::theme::{OBJECT_COLOURS, Palette, label_colour_on};
+use crate::render::theme::{Ground, OBJECT_COLOURS, Palette, label_colour_on};
 use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, ShapeAxis,
     TextAlignment, TextStyle,
@@ -29,6 +31,10 @@ const PADDING: f32 = 12.0;
 
 /// The preview's whole height.
 pub(super) const PREVIEW_HEIGHT: f32 = CROP_HEIGHT + NAME_LINE;
+/// The chip naming the ground previewed: its height, and the room either
+/// side of its words.
+const CHIP_HEIGHT: f32 = 20.0;
+const CHIP_PADDING: f32 = 10.0;
 
 /// What draws one crop's content, in the crop's own coordinates.
 type CropPainter = fn(&SettingsView, &mut RenderContext<'_>, &Palette) -> Result<(), RenderError>;
@@ -92,6 +98,29 @@ impl SettingsView {
             )?;
         }
         Ok(())
+    }
+
+    /// The chip naming the ground previewed, at the end of the row's label
+    /// line, while it is not the live one.
+    pub(super) fn draw_preview_chip(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        label: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let words = match self.model.colours.previewing {
+            Some(ground) if ground != live_ground(&self.model) => match ground {
+                Ground::Light => copy::PREVIEWING_LIGHT,
+                Ground::Dark => copy::PREVIEWING_DARK,
+            },
+            _ => return Ok(()),
+        };
+        let text = self.catalog.text(words);
+        let width = (context.measure_text(text, TextStyle::Caption).width + CHIP_PADDING * 2.0).ceil();
+        let middle = (label.top + label.bottom) / 2.0;
+        let chip = local(label.right - width, middle - CHIP_HEIGHT / 2.0, label.right, middle + CHIP_HEIGHT / 2.0);
+        context.fill_shape(&plate(self.style, chip, CHIP_HEIGHT / 2.0), Fill::Solid(palette.accent))?;
+        context.draw_text(text, TextStyle::Caption, chip, palette.on_accent, TextAlignment::Center)
     }
 
     fn draw_start_crop(&self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {

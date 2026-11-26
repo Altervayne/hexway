@@ -5,7 +5,7 @@
 // -- Crate Imports --
 use super::frame_space::FrameSpace;
 use super::halo_line::{Flanks, halo_column, halo_row};
-use crate::render::theme::Palette;
+use crate::render::theme::InstrumentPalette;
 use crate::render::{Error as RenderError, RenderContext};
 use crate::screen_tools::Axis;
 
@@ -25,7 +25,7 @@ pub(in crate::ui) struct Guide {
 /// Draw `guide` on the overlay at `space`.
 pub(in crate::ui) fn draw_guide(
     context: &mut RenderContext<'_>,
-    (space, palette): (FrameSpace, &Palette),
+    (space, palette): (FrameSpace, &InstrumentPalette),
     guide: Guide,
 ) -> Result<(), RenderError> {
     let overrun = space.pixels_of(OVERRUN);

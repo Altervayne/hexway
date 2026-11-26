@@ -221,6 +221,8 @@ pub struct SettingsModel {
     pub hives: Vec<super::editor::HiveLine>,
     /// The person's own presets, in file order.
     pub user_presets: Vec<crate::config::UserPreset>,
+    /// Both grounds of the look, and the one the Colours page previews.
+    pub colours: super::colours::ColoursModel,
     /// The export being reviewed, and the import being previewed.
     pub export_review: Option<ExportReview>,
     pub import_preview: Option<ImportPreview>,

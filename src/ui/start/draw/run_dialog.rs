@@ -26,10 +26,9 @@ impl Start {
         let Some(dialog) = &self.runs.ask else {
             return;
         };
-        let scrim = palette.surface_base.with_alpha(0.72);
         layers.push(LayerSpec::solid(
             ASK_SCRIM_KEY,
-            scrim,
+            palette.scrim,
             self.scrim_rect(),
             0.0,
         ));

@@ -1,7 +1,8 @@
 //! The lines the colours say on their rows when what is drawn is not what
 //! the files hold: an accent refused on the surfaces and text it would be
-//! drawn on, with the one standing in for it, and a surface or text seed
-//! held in its range, with the colour it is drawn with.
+//! drawn on, with the one standing in for it, a surface or text seed held in
+//! its range, with the colour it is drawn with, and the line locking the
+//! surfaces row's light half.
 
 // -- Crate Imports --
 use super::super::copy;
@@ -9,7 +10,7 @@ use super::super::model::SettingsModel;
 use super::super::row_extras::ACCENTS;
 use super::super::rows::RowId;
 use super::Seed;
-use crate::config::{AccentRefusal, AccentSeed};
+use crate::config::{AccentRefusal, AccentSeed, LightSurfaceSetting, SettingKey};
 use crate::locale::Catalog;
 
 /// The line `id`'s row says before its help, when it is a colours row and
@@ -38,6 +39,23 @@ pub(in crate::ui) fn colour_note(model: &SettingsModel, id: RowId, catalog: &Cat
         RowId::Seed(Seed::Text) => {
             let (written, used) = (look.text?, look.text_used?);
             Some(catalog.fill(copy::SEED_CLAMPED, [&used.canonical_text(), &written.canonical_text()]))
+        }
+        RowId::Seed(Seed::LightSurfaces) => {
+            let written = match look.light_surfaces {
+                LightSurfaceSetting::Custom(colour) => colour,
+                LightSurfaceSetting::Family(_) => return None,
+            };
+            let used = look.light_surfaces_used?;
+            Some(catalog.fill(copy::SEED_CLAMPED, [&used.canonical_text(), &written.canonical_text()]))
+        }
+        RowId::Seed(Seed::LightText) => {
+            let (written, used) = (look.light_text?, look.light_text_used?);
+            Some(catalog.fill(copy::SEED_CLAMPED, [&used.canonical_text(), &written.canonical_text()]))
+        }
+        // The light half's lock, while the dark half's own does not stand in.
+        RowId::Surfaces => {
+            let line = model.settings.lock(SettingKey::LightSurfaces)?;
+            Some(catalog.fill(copy::SET_IN_CONFIG_BY_LINE, [&line.text()]))
         }
         _ => None,
     }

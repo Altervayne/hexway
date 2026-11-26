@@ -14,7 +14,7 @@ use super::contrast_plate::draw_contrast_plate;
 use super::frame_space::{FrameDrawer, FrameSpace};
 use super::placement::beside_clear_of;
 use crate::config::BarStyle;
-use crate::render::theme::{GRID_ALPHA, Palette};
+use crate::render::theme::{GRID_ALPHA, InstrumentPalette};
 use crate::render::{
     Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, LogicalSize, RenderContext, Shape, ShapeAxis,
     TextAlignment, TextStyle,
@@ -70,7 +70,7 @@ pub struct LoupeShown<'a> {
 #[derive(Clone, Copy)]
 pub(in crate::ui) struct LoupeKit<'a> {
     pub(in crate::ui) space: FrameSpace,
-    pub(in crate::ui) palette: &'a Palette,
+    pub(in crate::ui) palette: &'a InstrumentPalette,
     pub(in crate::ui) style: BarStyle,
 }
 

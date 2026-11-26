@@ -26,6 +26,12 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("titre", "fr", RowId::Width),
     ("connexion", "fr", RowId::LivingMark),
     // Colours.
+    ("light", "en", RowId::Surfaces),
+    ("fog", "en", RowId::Surfaces),
+    ("light", "en", RowId::Mode),
+    ("clair", "fr", RowId::Surfaces),
+    ("fog", "fr", RowId::Surfaces),
+    ("suivre windows", "fr", RowId::Mode),
     ("selections", "en", RowId::Seed(Seed::Accent)),
     ("outlined", "en", RowId::ObjectColours),
     ("oldest", "en", RowId::AddObjectColour),

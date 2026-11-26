@@ -66,10 +66,9 @@ impl Start {
         if self.picker.open.is_none() {
             return;
         }
-        let scrim = palette.surface_base.with_alpha(0.72);
         layers.push(LayerSpec::solid(
             PICKER_SCRIM_KEY,
-            scrim,
+            palette.scrim,
             self.scrim_rect(),
             0.0,
         ));

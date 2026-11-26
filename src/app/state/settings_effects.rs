@@ -117,10 +117,9 @@ impl AppState {
         }
     }
 
-    /// The run chip and an open flyout, drawn again with the palette now.
+    /// Every open window, drawn again with the palette now.
     pub(super) fn repaint_with_palette(&mut self) {
-        self.redraw_run_chip();
-        self.place_and_draw_flyout();
+        self.repaint_every_window();
     }
 }
 

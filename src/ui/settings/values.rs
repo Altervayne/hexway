@@ -5,14 +5,14 @@
 mod look_values;
 
 // -- Crate Imports --
-use self::look_values::{FAMILIES, MOTIONS, STYLES, THICKNESSES};
+use self::look_values::{MOTIONS, STYLES, THICKNESSES};
 use super::copy;
 use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
-    BarAlignment, BarForm, BarModule, BarWidth, CentredMediaPlace, Details, Edit, HiveMode, HotkeyScreen, LookPreset,
-    MediaLinger, MediaPlace, NewScreens, PanelSide, StartButtonMode, StartButtonSearch, SurfaceSetting,
-    WindowButtons, WindowExpand, WindowGrouping, WindowScope,
+    BarAlignment, BarForm, BarModule, BarWidth, CentredMediaPlace, ColourMode, Details, Edit, HiveMode, HotkeyScreen,
+    LookPreset, MediaLinger, MediaPlace, NewScreens, PanelSide, StartButtonMode, StartButtonSearch, WindowButtons,
+    WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -108,10 +108,8 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         RowId::StartButtonSearch => position(&START_SEARCHES, &look.start_button.search),
         RowId::PanelSide => position(&PANEL_SIDES, &settings.start_side),
         RowId::HiveOwnMode => super::editor::hive_editor::chosen_mode(model),
-        RowId::Surfaces => Some(match look.surfaces {
-            SurfaceSetting::Family(family) => position(&FAMILIES, &family).unwrap_or(0),
-            SurfaceSetting::Custom(_) => 3,
-        }),
+        RowId::Surfaces => super::colours::surfaces_chosen(model),
+        RowId::Mode => position(&ColourMode::ALL, &look.mode),
         RowId::ImportMode => model
             .import_preview
             .as_ref()
@@ -174,7 +172,7 @@ pub(in crate::ui) fn option_edits(
         RowId::StartButton => vec![Edit::StartButton(*START_BUTTONS.get(index)?)],
         RowId::StartButtonSearch => vec![Edit::StartButtonSearch(*START_SEARCHES.get(index)?)],
         RowId::PanelSide => vec![Edit::StartSide(*PANEL_SIDES.get(index)?)],
-        RowId::Surfaces => vec![Edit::Surfaces(SurfaceSetting::Family(*FAMILIES.get(index)?))],
+        RowId::Mode => vec![Edit::Mode(*ColourMode::ALL.get(index)?)],
         _ => return None,
     };
     Some((edits, label))

@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use super::record_run::RecordingHost;
 use crate::platform::{ClickSource, RawClick, RingInk, RingMark, performance_time};
 use crate::render::Color;
-use crate::render::theme::{DIM_ALPHA, Palette};
+use crate::render::theme::{DIM_ALPHA, InstrumentPalette};
 use crate::screen_tools::{Click, ClickButton, Ring, RingSet, VirtualPoint, VirtualRect};
 
 /// Where the clicks come from: the platform's hook, or a stand-in in tests.
@@ -112,7 +112,7 @@ pub(in crate::app::state::screen_tool) struct ClickMarks {
 
 /// The rings' ink in `palette`: the accent over a halo of the base surface,
 /// as dark as the dim round a frozen screen.
-pub(super) fn ring_ink(palette: &Palette) -> RingInk {
+pub(super) fn ring_ink(palette: &InstrumentPalette) -> RingInk {
     let rgba = |color: Color| [color.red, color.green, color.blue, color.alpha];
     RingInk { ring: rgba(palette.accent), halo: rgba(palette.surface_base.with_alpha(DIM_ALPHA)) }
 }
@@ -189,17 +189,17 @@ mod tests {
     use super::{BarSpot, SPOT_KEPT, click_of, ring_ink};
     use crate::platform::RawClick;
     use crate::render::Color;
-    use crate::render::theme::Palette;
+    use crate::render::theme::{InstrumentPalette, Palette};
     use crate::screen_tools::{ClickButton, VirtualPoint, VirtualRect};
 
     #[test]
     fn the_rings_are_the_palette_s_accent_over_its_base_surface_at_the_mockup_s_strength() {
         let near = |found: [f32; 4], wanted: [f32; 4]| found.iter().zip(wanted).all(|(found, wanted)| (found - wanted).abs() < 1e-3);
-        let ink = ring_ink(&Palette::CORRIDOR);
+        let ink = ring_ink(&InstrumentPalette::new(Palette::CORRIDOR));
         assert!(near(ink.ring, [242.0 / 255.0, 140.0 / 255.0, 40.0 / 255.0, 1.0]), "{:?}", ink.ring);
         assert!(near(ink.halo, [21.0 / 255.0, 18.0 / 255.0, 14.0 / 255.0, 0.55]), "{:?}", ink.halo);
         let other = Palette { accent: Color::from_rgb8(40, 120, 220), surface_base: Color::from_rgb8(240, 236, 228), ..Palette::CORRIDOR };
-        let ink = ring_ink(&other);
+        let ink = ring_ink(&InstrumentPalette::new(other));
         assert!(near(ink.ring, [40.0 / 255.0, 120.0 / 255.0, 220.0 / 255.0, 1.0]), "another accent: {:?}", ink.ring);
         assert!(near(ink.halo, [240.0 / 255.0, 236.0 / 255.0, 228.0 / 255.0, 0.55]), "another surface: {:?}", ink.halo);
     }

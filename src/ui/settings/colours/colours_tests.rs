@@ -139,13 +139,11 @@ fn the_persons_presets_follow_the_preset_row_and_answer_use_delete_and_a_name() 
 #[test]
 fn the_colours_page_opens_from_appearance_and_back_returns_there() {
     let mut view = SettingsView::new(model(), BarStyle::Premium, Catalog::english());
-    view.activate(Target::Segment(RowId::Surfaces, 3), Instant::now());
-    assert_eq!(view.page, Page::Colours);
+    view.activate(Target::Button(RowId::CustomizeColours), Instant::now());
+    assert_eq!(view.page, Page::Colours, "the door opens it");
     assert_eq!(Page::Colours.parent(), Some(Page::Appearance), "listed under Appearance");
     view.go_back();
     assert_eq!(view.page, Page::Appearance);
-    view.activate(Target::Button(RowId::CustomizeColours), Instant::now());
-    assert_eq!(view.page, Page::Colours, "the door opens it too");
 }
 
 #[test]

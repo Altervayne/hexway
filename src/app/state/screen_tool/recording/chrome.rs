@@ -217,6 +217,7 @@ impl AppState {
     /// lost render device draws nothing, and none of it is.
     pub(super) fn draw_record_chrome(&mut self) -> ChromeHealth {
         let (palette, style, catalog, now) = (self.settings.palette, self.settings.effective.look.start_style, self.catalog(), Instant::now());
+        let instrument = self.settings.instrument_palette;
         let lost = self.render_device_lost;
         let Some(recording) = self.screen_tool.recording.as_mut() else {
             return ChromeHealth::Lost;
@@ -239,7 +240,7 @@ impl AppState {
         match (chrome.face.as_mut(), flow.stage()) {
             (Some(face), RecordStage::Countdown(countdown)) => {
                 let seconds = countdown.seconds_left(now).max(1);
-                if let Err(error) = face.draw(device, |context| draw_countdown_face(context, (&palette, style), seconds)) {
+                if let Err(error) = face.draw(device, |context| draw_countdown_face(context, (&instrument, style), seconds)) {
                     failed = Some(error);
                 }
             }

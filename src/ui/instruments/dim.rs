@@ -3,13 +3,13 @@
 //! the frozen pixels as they are. With nothing lit the whole screen dims.
 
 // -- Crate Imports --
-use crate::render::theme::{DIM_ALPHA, Palette};
+use crate::render::theme::{DIM_ALPHA, InstrumentPalette};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 
 /// Dim the overlay, `screen` in its DIPs, all but `lit`.
 pub(in crate::ui) fn draw_dim(
     context: &mut RenderContext<'_>,
-    palette: &Palette,
+    palette: &InstrumentPalette,
     screen: LogicalRect,
     lit: Option<LogicalRect>,
 ) -> Result<(), RenderError> {
@@ -47,10 +47,32 @@ fn dim_bands(screen: LogicalRect, lit: Option<LogicalRect>) -> Vec<LogicalRect> 
 
 #[cfg(test)]
 mod tests {
-    use super::dim_bands;
-    use crate::render::LogicalRect;
+    use super::{dim_bands, draw_dim};
+    use crate::render::theme::{DIM_ALPHA, InstrumentPalette, Palette};
+    use crate::render::{Color, LogicalRect, RenderDevice};
 
     const SCREEN: LogicalRect = LogicalRect { left: 0.0, top: 0.0, right: 1280.0, bottom: 720.0 };
+
+    #[test]
+    fn the_dim_over_a_white_screen_is_dark_whatever_the_live_ground() {
+        let device = RenderDevice::new().expect("a render device");
+        let (live, instrument) = (Palette::CORRIDOR_LIGHT, InstrumentPalette::new(Palette::CORRIDOR));
+        let side = 16.0;
+        let whole = LogicalRect { left: 0.0, top: 0.0, right: side, bottom: side };
+        let drawn = device
+            .draw_pixels(16, 96, |context| {
+                context.fill_rect(whole, Color::from_rgb8(255, 255, 255))?;
+                draw_dim(context, &instrument, whole, None)
+            })
+            .expect("drawn");
+        let pixel = &drawn.bytes()[(8 * 16 + 8) * 4..][..4];
+        let over_white = |base: f32| ((1.0 - DIM_ALPHA) + DIM_ALPHA * base) * 255.0;
+        for (found, base) in pixel[..3].iter().zip([instrument.surface_base.blue, instrument.surface_base.green, instrument.surface_base.red]) {
+            assert!((f32::from(*found) - over_white(base)).abs() <= 3.0, "the dark base veils the white: {pixel:?}");
+            assert!(*found < 140, "dark, not milk: {pixel:?}");
+        }
+        assert!(over_white(live.surface_base.red) > 230.0, "a live light base would have left the screen white");
+    }
 
     fn area(bands: &[LogicalRect]) -> f32 {
         bands.iter().map(|band| (band.right - band.left) * (band.bottom - band.top)).sum()

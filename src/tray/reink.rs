@@ -1,11 +1,13 @@
 //! Other apps' tray icons keep their own colours, but an app on a light
-//! Windows theme often sends a near-black glyph that vanishes on a dark bar.
+//! Windows theme often sends a near-black glyph that vanishes on a dark bar,
+//! and one on a dark theme a near-white glyph that vanishes on a light bar.
 //! Such an icon is judged once per picture from its own pixels: when nine in
 //! ten of its opaque pixels (alpha half or more) are grey (chroma under
 //! 0.08), and their mean relative luminance gives under 2:1 contrast against
-//! the bar's surface, it is drawn as its own alpha filled with the text
-//! colour. A colourful or a light icon is left exactly as sent. Pixels are
-//! premultiplied BGRA, as the imagery path makes them.
+//! the bar's surface, either way round, it is drawn as its own alpha filled
+//! with the text colour. A colourful icon, or a grey one that already reads
+//! on the bar, is left exactly as sent. Pixels are premultiplied BGRA, as the
+//! imagery path makes them.
 
 /// The share of opaque pixels that must be grey, in tenths.
 const GREY_TENTHS: usize = 9;
@@ -68,10 +70,17 @@ pub(crate) fn reinked(bytes: &[u8], (red, green, blue): (u8, u8, u8)) -> Vec<u8>
 #[cfg(test)]
 mod tests {
     use super::{relative_luminance, reinked, wants_reink};
+    use crate::render::theme::Palette;
 
     /// Corridor's charcoal surface.
     fn charcoal() -> f32 {
         relative_luminance(21.0 / 255.0, 18.0 / 255.0, 14.0 / 255.0)
+    }
+
+    /// The light ground's base surface.
+    fn parchment() -> f32 {
+        let base = Palette::CORRIDOR_LIGHT.surface_base;
+        relative_luminance(base.red, base.green, base.blue)
     }
 
     /// A 4 x 4 icon of one straight colour at `alpha`, premultiplied.
@@ -85,6 +94,22 @@ mod tests {
         assert!(wants_reink(&icon(40, 40, 40, 200), charcoal()));
         assert!(!wants_reink(&icon(230, 230, 230, 255), charcoal()), "a light glyph reads");
         assert!(!wants_reink(&icon(20, 20, 120, 255), charcoal()), "a dark blue is a colour the app chose");
+    }
+
+    #[test]
+    fn on_a_light_bar_a_near_white_glyph_is_reinked_and_a_dark_or_colourful_one_is_not() {
+        assert!(wants_reink(&icon(240, 240, 240, 255), parchment()));
+        assert!(wants_reink(&icon(215, 215, 215, 200), parchment()));
+        assert!(!wants_reink(&icon(10, 10, 12, 255), parchment()), "a dark glyph reads");
+        assert!(!wants_reink(&icon(230, 120, 20, 255), parchment()), "an orange is a colour the app chose");
+        assert!(!wants_reink(&icon(20, 20, 120, 255), parchment()), "a dark blue is a colour the app chose");
+    }
+
+    #[test]
+    fn a_colourful_icon_is_kept_on_both_grounds() {
+        let green = icon(40, 170, 80, 255);
+        assert!(!wants_reink(&green, charcoal()));
+        assert!(!wants_reink(&green, parchment()));
     }
 
     #[test]

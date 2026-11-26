@@ -241,7 +241,7 @@ impl Start {
                 bounds: halo,
                 radius: 3.0,
             },
-            Fill::Solid(palette.surface_base.with_alpha(0.72)),
+            Fill::Solid(palette.scrim),
         )
     }
 }

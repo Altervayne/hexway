@@ -34,8 +34,6 @@ use crate::ui::glyphs::glyph_instruments::RULER;
 use crate::ui::glyphs::glyph_tools::BIN;
 use crate::ui::status::{middle_trimmed, short_date};
 
-/// The alpha of the dimming under the sheet.
-const SCRIM_ALPHA: f32 = 0.55;
 /// The glyph of a picture's preview while it has no picture, and of the kinds
 /// that have none.
 const PICTURE_GLYPH: f32 = 32.0;
@@ -56,7 +54,7 @@ pub(super) fn draw_sheet(context: &mut RenderContext<'_>, scene: &Scene<'_>, fra
     // Docked, the frame holds its column; else it lies over the list and dims it.
     let dimmed = frame.dock.is_none();
     if dimmed {
-        context.fill_rect(frame.main, palette.surface_base.with_alpha(SCRIM_ALPHA))?;
+        context.fill_rect(frame.main, palette.scrim)?;
     }
     let sheet = frame.dock.unwrap_or_else(|| sheet_rect(frame.main));
     context.fill_rect(sheet, palette.surface_raised)?;
