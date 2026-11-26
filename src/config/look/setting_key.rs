@@ -55,6 +55,10 @@ pub enum SettingKey {
     Surfaces,
     Text,
     ObjectColors,
+    /// The ground drawn on, and the light ground's surfaces and text seed.
+    Mode,
+    LightSurfaces,
+    LightText,
     /// One calendar file slot, from 0.
     CalendarFile(u8),
     /// Whether the bar names the next event, and whether the calendar shows
@@ -106,7 +110,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 76] = [
+    pub const ALL: [SettingKey; 79] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -149,6 +153,9 @@ impl SettingKey {
         SettingKey::Surfaces,
         SettingKey::Text,
         SettingKey::ObjectColors,
+        SettingKey::Mode,
+        SettingKey::LightSurfaces,
+        SettingKey::LightText,
         SettingKey::CalendarFile(0),
         SettingKey::CalendarFile(1),
         SettingKey::CalendarFile(2),

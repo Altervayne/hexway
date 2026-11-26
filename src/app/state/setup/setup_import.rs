@@ -16,7 +16,7 @@ use super::super::AppState;
 use super::super::routines::plan::ask_line_of;
 use super::PathUse;
 use super::setup_io::{ImportJob, PlanFailed, Planned, SetupIoJob};
-use super::setup_words::{import_counts, left_out_lines, refusal_line, removed_counts};
+use super::setup_words::{import_counts, kept_mode_line, left_out_lines, refusal_line, removed_counts};
 use crate::config::{
     BackupPin, ImportMode, ImportPlan, StoreOperation, image_reference, image_reference_text,
 };
@@ -138,6 +138,7 @@ impl AppState {
             lines.extend(plan.runs.iter().map(|run| ask_line_of(run, catalog, &app_name)));
         }
         lines.extend(left_out_lines(plan, catalog));
+        lines.extend(kept_mode_line(plan, self.settings.effective.look.mode, catalog));
         lines.push(catalog.text(copy::IMPORT_TAKEOVER).to_owned());
         let replace = shown.mode == ImportMode::ReplacePages;
         let removes = if replace {

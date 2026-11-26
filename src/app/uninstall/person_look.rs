@@ -12,7 +12,7 @@ use crate::config::{
     load_settings, resolve_with,
 };
 use crate::locale::{Catalog, choose_language};
-use crate::platform::preferred_ui_languages;
+use crate::platform::{preferred_ui_languages, system_uses_light_theme};
 use crate::render::theme::Palette;
 
 /// The person's look, or the defaults.
@@ -31,7 +31,11 @@ pub(super) fn person_look() -> WindowLook {
         Some(path) => load(&path).0,
         None => ConfigFile::default(),
     };
-    let resolved = resolve_with(store.look(), &config_file, &[], BarContext::default(), THEME_RULES);
+    let context = BarContext {
+        system_uses_light: system_uses_light_theme(),
+        ..BarContext::default()
+    };
+    let resolved = resolve_with(store.look(), &config_file, &[], context, THEME_RULES);
     let look = &resolved.settings.look;
     WindowLook {
         catalog: catalog_for(resolved.settings.language.tag()),

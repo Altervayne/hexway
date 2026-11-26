@@ -1,7 +1,9 @@
 //! The look as it resolves: `config.ini`'s key, then `settings.ini`'s, then
 //! the chosen user preset's, then the base preset's row. The preset itself is
 //! layered the same way; a user preset the file no longer holds reads as its
-//! built-in base, Corridor when none is named. Thickness is clamped here.
+//! built-in base, Corridor when none is named. Thickness is clamped here. The
+//! mode is the exception: only the two files set it, so loading a preset
+//! never changes the ground.
 
 // -- Crate Imports --
 use super::accent::{
@@ -11,8 +13,9 @@ use super::accent::{
 use super::{clamp_thickness, layered};
 use crate::config::diagnostic::FilePolicy;
 use crate::config::look::{
-    AccentSeed, BarForm, BarStyle, BarWidth, ColourSeeds, Details, HexColour, LookLayer, LookPreset,
-    PRESET_PREFIX, SECTION_COLORS, StartButtonLook, SurfaceSetting, UserPreset,
+    AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, ColourSeeds, Details, GroundToken, HexColour,
+    LightSurfaceSetting, LookLayer, LookPreset, PRESET_PREFIX, SECTION_COLORS, StartButtonLook, SurfaceSetting,
+    UserPreset,
 };
 
 /// The look every bar and Start draw from.
@@ -38,10 +41,18 @@ pub struct EffectiveLook {
     pub show_desktop_button: bool,
     /// The Start button's own look; not a preset column.
     pub start_button: StartButtonLook,
+    /// The mode as set, and the ground it draws on: `system` follows
+    /// whether Windows' taskbar is light.
+    pub mode: ColourMode,
+    pub ground: GroundToken,
     /// The surfaces as written; the renderer clamps a custom seed.
     pub surfaces: SurfaceSetting,
     /// The primary text's seed as written; `None` keeps the kept text.
     pub text: Option<HexColour>,
+    /// The light ground's surfaces and text seed, as `surfaces` and `text`;
+    /// Parchment when nothing names light surfaces.
+    pub light_surfaces: LightSurfaceSetting,
+    pub light_text: Option<HexColour>,
     /// The person's own object colours, oldest first.
     pub object_colors: Vec<HexColour>,
     /// The accent the files chose, when the guard refused it on these
@@ -51,14 +62,18 @@ pub struct EffectiveLook {
     /// when the renderer holds them in their range.
     pub surfaces_used: Option<HexColour>,
     pub text_used: Option<HexColour>,
+    pub light_surfaces_used: Option<HexColour>,
+    pub light_text_used: Option<HexColour>,
 }
 
 /// Resolve the look, with a line for each accent the guard refused and
-/// each seed drawn held in its range.
+/// each seed drawn held in its range; `system_uses_light` settles the ground
+/// of `mode = system`.
 pub(super) fn resolve_look(
     config_look: &LookLayer,
     settings_look: &LookLayer,
     rules: ThemeRules,
+    system_uses_light: bool,
 ) -> (EffectiveLook, Vec<String>) {
     let (built_in, chosen_id) = if config_look.preset.is_some() || config_look.user_preset.is_some() {
         (config_look.preset, config_look.user_preset.as_deref())
@@ -88,22 +103,41 @@ pub(super) fn resolve_look(
         seeds.surfaces.map(|surfaces| (surfaces, seeds.surfaces_line))
     });
     let text_written = first_written(&layers, |seeds| seeds.text.map(|text| (text, seeds.text_line)));
+    let light_surfaces_written = first_written(&layers, |seeds| {
+        seeds.light_surfaces.map(|surfaces| (surfaces, seeds.light_surfaces_line))
+    });
+    let light_text_written =
+        first_written(&layers, |seeds| seeds.light_text.map(|text| (text, seeds.light_text_line)));
     let surfaces = surfaces_written.as_ref().map_or(row.surfaces, |written| written.value);
-    let custom_surfaces = surfaces_written.and_then(|written| match written.value {
-        SurfaceSetting::Custom(colour) => Some(Written {
-            policy: written.policy,
-            section: written.section,
-            value: colour,
-            line_number: written.line_number,
-        }),
+    let light_surfaces = light_surfaces_written
+        .as_ref()
+        .map_or(LightSurfaceSetting::PARCHMENT, |written| written.value);
+    let custom_surfaces = custom_seed(surfaces_written, |surfaces| match surfaces {
+        SurfaceSetting::Custom(colour) => Some(colour),
         SurfaceSetting::Family(_) => None,
     });
-    let (surfaces_used, mut reports) = drawn_seed(custom_surfaces.as_ref(), ClampedSeed::Surfaces, rules);
-    let (text_used, text_reports) = drawn_seed(text_written.as_ref(), ClampedSeed::Text, rules);
-    reports.extend(text_reports);
+    let custom_light_surfaces = custom_seed(light_surfaces_written, |surfaces| match surfaces {
+        LightSurfaceSetting::Custom(colour) => Some(colour),
+        LightSurfaceSetting::Family(_) => None,
+    });
+    let mut reports = Vec::new();
+    let mut drawn = |written: Option<&Written<HexColour>>, seed: ClampedSeed| {
+        let (used, lines) = drawn_seed(written, seed, rules);
+        reports.extend(lines);
+        used
+    };
+    let surfaces_used = drawn(custom_surfaces.as_ref(), ClampedSeed::Surfaces);
+    let text_used = drawn(text_written.as_ref(), ClampedSeed::Text);
+    let light_surfaces_used = drawn(custom_light_surfaces.as_ref(), ClampedSeed::LightSurfaces);
+    let light_text_used = drawn(light_text_written.as_ref(), ClampedSeed::LightText);
+    // Only the two files set the mode: a preset never moves it.
+    let mode = layered(config_look.colour_mode, settings_look.colour_mode, ColourMode::DEFAULT);
     let ground = ThemeGround {
+        ground: mode.ground(system_uses_light),
         surfaces,
         text: text_written.as_ref().map(|written| written.value),
+        light_surfaces,
+        light_text: light_text_written.as_ref().map(|written| written.value),
     };
     let own_accent = own.accent.map(|setting| Written {
         policy: FilePolicy::SettingsFile,
@@ -161,8 +195,12 @@ pub(super) fn resolve_look(
             &config_look.start_button,
             &settings_look.start_button.under(&own.start_button),
         ),
+        mode,
+        ground: ground.ground,
         surfaces,
         text: ground.text,
+        light_surfaces,
+        light_text: ground.light_text,
         object_colors: config_seeds
             .object_colors
             .or(settings_seeds.object_colors)
@@ -171,8 +209,24 @@ pub(super) fn resolve_look(
         accent_refused,
         surfaces_used,
         text_used,
+        light_surfaces_used,
+        light_text_used,
     };
     (look, reports)
+}
+
+/// A surfaces setting as written, as its custom seed where it is one.
+fn custom_seed<Setting>(
+    written: Option<Written<Setting>>,
+    custom: impl Fn(Setting) -> Option<HexColour>,
+) -> Option<Written<HexColour>> {
+    let written = written?;
+    Some(Written {
+        value: custom(written.value)?,
+        policy: written.policy,
+        section: written.section,
+        line_number: written.line_number,
+    })
 }
 
 /// The first layer that writes a colour key, with where it is written.
@@ -197,9 +251,12 @@ fn first_written<Value>(
 #[cfg(test)]
 mod tests {
     use super::resolve_look;
-    use crate::config::look::{BarForm, LookPreset, SurfaceFamilyToken, SurfaceSetting};
-    use crate::config::resolve::ThemeRules;
-    use crate::config::{LookLayer, store_from_text};
+    use crate::config::look::{
+        BarForm, ColourMode, GroundToken, HexColour, LightFamilyToken, LightSurfaceSetting, LookPreset, SettingKey,
+        SurfaceFamilyToken, SurfaceSetting,
+    };
+    use crate::config::resolve::{ScreenFacts, ThemeRules, resolve};
+    use crate::config::{ConfigFile, LookLayer, store_from_text};
 
     const PASSES: ThemeRules = ThemeRules::UNCHECKED;
 
@@ -209,7 +266,7 @@ mod tests {
             "[look]\npreset = preset.0a1b2c3d\nthickness = 32\n\n[preset.0a1b2c3d]\nname = Mine\n\
              base = deep_space\nform = docked\nthickness = 40\nsurfaces = void\n",
         );
-        let (look, _) = resolve_look(&LookLayer::default(), store.look(), PASSES);
+        let (look, _) = resolve_look(&LookLayer::default(), store.look(), PASSES, false);
         assert_eq!(look.preset, LookPreset::DeepSpace);
         assert_eq!(look.user_preset.as_deref(), Some("0a1b2c3d"));
         assert_eq!(look.form, BarForm::Docked);
@@ -225,7 +282,7 @@ mod tests {
     #[test]
     fn a_missing_user_preset_reads_as_corridor_and_config_ini_chooses_first() {
         let dangling = store_from_text("[look]\npreset = preset.0a1b2c3d\n");
-        let (look, _) = resolve_look(&LookLayer::default(), dangling.look(), PASSES);
+        let (look, _) = resolve_look(&LookLayer::default(), dangling.look(), PASSES, false);
         assert_eq!(look.preset, LookPreset::Corridor);
         assert_eq!(look.user_preset, None);
         let config = LookLayer {
@@ -235,11 +292,67 @@ mod tests {
         let chosen = store_from_text(
             "[look]\npreset = preset.0a1b2c3d\n\n[preset.0a1b2c3d]\nbase = dock\n",
         );
-        let (look, _) = resolve_look(&config, chosen.look(), PASSES);
+        let (look, _) = resolve_look(&config, chosen.look(), PASSES, false);
         assert_eq!(look.preset, LookPreset::Mono);
         assert_eq!(
             look.surfaces,
             SurfaceSetting::Family(SurfaceFamilyToken::Void)
         );
+    }
+
+    #[test]
+    fn system_follows_the_fact_both_ways_and_dark_is_the_default() {
+        let system = store_from_text("[colors]\nmode = system\n");
+        let (light, _) = resolve_look(&LookLayer::default(), system.look(), PASSES, true);
+        assert_eq!((light.mode, light.ground), (ColourMode::System, GroundToken::Light));
+        let (dark, _) = resolve_look(&LookLayer::default(), system.look(), PASSES, false);
+        assert_eq!((dark.mode, dark.ground), (ColourMode::System, GroundToken::Dark));
+        let (unset, _) = resolve_look(&LookLayer::default(), &LookLayer::default(), PASSES, true);
+        assert_eq!((unset.mode, unset.ground), (ColourMode::Dark, GroundToken::Dark));
+    }
+
+    #[test]
+    fn missing_light_surfaces_resolve_to_parchment_and_a_preset_fills_them() {
+        let none = store_from_text("[colors]\nmode = light\n");
+        let (look, reports) = resolve_look(&LookLayer::default(), none.look(), PASSES, false);
+        assert_eq!(look.light_surfaces, LightSurfaceSetting::PARCHMENT);
+        assert_eq!(look.light_text, None);
+        assert!(reports.is_empty(), "{reports:?}");
+        let preset = store_from_text(
+            "[look]\npreset = preset.0a1b2c3d\n\n[preset.0a1b2c3d]\nlight_surfaces = daylight\n\
+             light_text = #101010\n",
+        );
+        let (look, _) = resolve_look(&LookLayer::default(), preset.look(), PASSES, false);
+        assert_eq!(look.light_surfaces, LightSurfaceSetting::Family(LightFamilyToken::Daylight));
+        assert_eq!(look.light_text.map(HexColour::canonical_text).as_deref(), Some("#101010"));
+    }
+
+    #[test]
+    fn a_preset_carrying_a_mode_does_not_move_it_and_config_ini_wins() {
+        let preset = store_from_text(
+            "[look]\npreset = preset.0a1b2c3d\n\n[preset.0a1b2c3d]\nmode = light\naccent = ion\n",
+        );
+        let chosen = &preset.look().user_presets[0];
+        assert_eq!(chosen.look.colour_mode, None);
+        let (look, _) = resolve_look(&LookLayer::default(), preset.look(), PASSES, false);
+        assert_eq!((look.mode, look.ground), (ColourMode::Dark, GroundToken::Dark));
+        let settings = store_from_text("[colors]\nmode = dark\n");
+        let config = LookLayer {
+            colour_mode: Some(ColourMode::Light),
+            ..LookLayer::default()
+        };
+        let (look, _) = resolve_look(&config, settings.look(), PASSES, false);
+        assert_eq!(look.mode, ColourMode::Light);
+        let screens = [ScreenFacts {
+            device_name: r"\\.\DISPLAY1",
+            is_main: true,
+            is_primary: true,
+            bar: None,
+        }];
+        let config_file = ConfigFile { look: config, ..ConfigFile::default() };
+        let resolved = resolve(settings.look(), &config_file, &screens, PASSES).settings;
+        assert_eq!(resolved.look.ground, GroundToken::Light);
+        assert!(resolved.is_locked(SettingKey::Mode));
+        assert!(!resolved.is_locked(SettingKey::LightSurfaces));
     }
 }

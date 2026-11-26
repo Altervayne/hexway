@@ -10,6 +10,7 @@ use super::look_keys::{
     SECTION_COLORS, SECTION_LOOK, SECTION_START,
 };
 use super::colors::{KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
+use super::light_colors::{KEY_LIGHT_SURFACES, KEY_LIGHT_TEXT, KEY_MODE};
 use super::region_keys::{KEY_LANGUAGE, SECTION_REGION};
 use super::start_button::{
     KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_SEARCH,
@@ -43,7 +44,10 @@ impl SettingKey {
             SettingKey::Accent
             | SettingKey::Surfaces
             | SettingKey::Text
-            | SettingKey::ObjectColors => SECTION_COLORS,
+            | SettingKey::ObjectColors
+            | SettingKey::Mode
+            | SettingKey::LightSurfaces
+            | SettingKey::LightText => SECTION_COLORS,
             SettingKey::StartHotkey
             | SettingKey::StartLockLayout
             | SettingKey::StartSide
@@ -142,6 +146,9 @@ impl SettingKey {
             SettingKey::Surfaces => KEY_SURFACES,
             SettingKey::Text => KEY_TEXT,
             SettingKey::ObjectColors => KEY_OBJECT_COLORS,
+            SettingKey::Mode => KEY_MODE,
+            SettingKey::LightSurfaces => KEY_LIGHT_SURFACES,
+            SettingKey::LightText => KEY_LIGHT_TEXT,
             SettingKey::CalendarFile(slot) => calendar_file_key(usize::from(slot)),
             SettingKey::CalendarNextEvent => KEY_NEXT_EVENT,
             SettingKey::CalendarAgenda => KEY_AGENDA,

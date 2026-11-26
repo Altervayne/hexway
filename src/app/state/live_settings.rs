@@ -11,13 +11,13 @@ use super::screens::{KnownScreen, MainScreen, main_away, screen_places};
 use super::watch_restart::WatchRestarts;
 use crate::app::settings_watch::WatchSlot;
 use crate::app::request_worker::OutcomeQueue;
-use crate::app::theme_choice::{THEME_RULES, palette_for};
+use crate::app::theme_choice::{THEME_RULES, instrument_palette, palette_for};
 use crate::config::{
     BarRecord, ConfigFile, EffectiveSettings,
     BarContext, NetFacts, Resolved, SaveOutcome, SaveRefused, ScreenFacts, SettingsPaths,
     SettingsSession, SettingsStore, StartNet, kept_bar_message, resolve_with,
 };
-use crate::platform::WatchedChanges;
+use crate::platform::{WatchedChanges, system_uses_light_theme};
 use crate::render::theme::Palette;
 
 // ####################
@@ -49,6 +49,12 @@ pub(super) struct LiveSettings {
     /// bars' screen indices point into it.
     pub(super) screens: Vec<KnownScreen>,
     pub(super) palette: Palette,
+    /// The dark-ground palette of the same look, for what lies over the
+    /// screen's own content.
+    pub(super) instrument_palette: Palette,
+    /// Whether Windows draws its taskbar light: the ground `mode = system`
+    /// takes. Read once at startup.
+    pub(super) system_uses_light: bool,
     /// Where the watch leaves the bytes it read.
     pub(super) watch_slot: WatchSlot,
     /// What the running watch wakes for: files in the settings folder, or that
@@ -83,13 +89,16 @@ impl LiveSettings {
             session,
             paths,
         } = startup;
-        let resolved = resolve_live(&config_file, session.store(), screens, main, (true, false));
+        let system_uses_light = system_uses_light_theme();
+        let resolved = resolve_live(&config_file, session.store(), screens, main, (true, false, system_uses_light));
         let mut live = LiveSettings {
             config_file,
             config_file_bytes,
             session,
             paths,
             palette: palette_for(&resolved.settings.look),
+            instrument_palette: instrument_palette(&resolved.settings.look),
+            system_uses_light,
             effective: resolved.settings.clone(),
             screens: screens.to_vec(),
             net: resolved.net,
@@ -115,10 +124,12 @@ impl LiveSettings {
         hotkey_held: bool,
     ) -> bool {
         let store = self.session.store();
-        let resolved = resolve_live(&self.config_file, store, screens, main, (hotkey_held, self.status_net));
+        let facts = (hotkey_held, self.status_net, self.system_uses_light);
+        let resolved = resolve_live(&self.config_file, store, screens, main, facts);
         self.net = resolved.net;
         let look_changed = resolved.settings.look != self.effective.look;
         self.palette = palette_for(&resolved.settings.look);
+        self.instrument_palette = instrument_palette(&resolved.settings.look);
         self.effective = resolved.settings;
         self.screens = screens.to_vec();
         self.show_reports(resolved.colour_reports, resolved.kept_bar_device_name);
@@ -140,14 +151,14 @@ impl LiveSettings {
 
 /// What `store` resolves to against `screens`, with the net keeping Start
 /// reachable, and the status modules while Hexway replaces the Windows
-/// taskbar (`status_net`), and a screen standing in for a main screen not
-/// connected.
+/// taskbar (`status_net`), a screen standing in for a main screen not
+/// connected, and the ground `mode = system` takes (`system_uses_light`).
 pub(super) fn resolve_live(
     config_file: &ConfigFile,
     store: &SettingsStore,
     screens: &[KnownScreen],
     main: Option<&MainScreen>,
-    (hotkey_held, status_net): (bool, bool),
+    (hotkey_held, status_net, system_uses_light): (bool, bool, bool),
 ) -> Resolved {
     let (boxes, taskbar_edges) = screen_places(screens);
     let context = BarContext {
@@ -158,6 +169,7 @@ pub(super) fn resolve_live(
             hotkey_held,
             status_net,
         }),
+        system_uses_light,
     };
     let facts = screen_facts(screens, main, store.bars());
     resolve_with(store.look(), config_file, &facts, context, THEME_RULES)

@@ -163,7 +163,8 @@ pub fn resolve_with(
     rules: ThemeRules,
 ) -> Resolved {
     let config_look = &config_file.look;
-    let (look, colour_reports) = look::resolve_look(config_look, settings_look, rules);
+    let (look, colour_reports) =
+        look::resolve_look(config_look, settings_look, rules, context.system_uses_light);
 
     let window_list =
         EffectiveWindowList::layered(&config_look.window_list, &settings_look.window_list);

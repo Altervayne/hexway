@@ -8,6 +8,7 @@ use super::accent::AccentSeed;
 use super::details::Details;
 use super::vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
 use super::colors::{ColourSeeds, KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
+use super::light_colors::{ColourMode, KEY_LIGHT_SURFACES, KEY_LIGHT_TEXT, KEY_MODE};
 use super::setting_key::SettingKey;
 use super::user_preset::UserPreset;
 use super::start_button::{
@@ -66,8 +67,15 @@ pub(in crate::config) const LOOK_KEYS: &[&str] = &[
     KEY_START_BUTTON_UNDERLINE,
     KEY_START_BUTTON_SEARCH,
 ];
-pub(in crate::config) const COLORS_KEYS: &[&str] =
-    &[KEY_ACCENT, KEY_SURFACES, KEY_TEXT, KEY_OBJECT_COLORS];
+pub(in crate::config) const COLORS_KEYS: &[&str] = &[
+    KEY_MODE,
+    KEY_ACCENT,
+    KEY_SURFACES,
+    KEY_TEXT,
+    KEY_LIGHT_SURFACES,
+    KEY_LIGHT_TEXT,
+    KEY_OBJECT_COLORS,
+];
 
 // ##############
 // # Look layer #
@@ -131,6 +139,8 @@ pub struct LookLayer {
     pub account: crate::config::account::AccountLayer,
     /// How much Hexway animates.
     pub motion: Option<MotionSetting>,
+    /// The ground drawn on; only the two files set it, never a preset.
+    pub colour_mode: Option<ColourMode>,
     /// Whether the clock shows seconds.
     pub clock_seconds: Option<bool>,
     /// Whether the bar's far corner is the Show desktop button.
@@ -237,6 +247,9 @@ impl LookLayer {
             SettingKey::Surfaces => self.colour_seeds.surfaces.is_some(),
             SettingKey::Text => self.colour_seeds.text.is_some(),
             SettingKey::ObjectColors => self.colour_seeds.object_colors.is_some(),
+            SettingKey::Mode => self.colour_mode.is_some(),
+            SettingKey::LightSurfaces => self.colour_seeds.light_surfaces.is_some(),
+            SettingKey::LightText => self.colour_seeds.light_text.is_some(),
         }
     }
 }

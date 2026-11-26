@@ -1045,6 +1045,9 @@ surfaces.warm = Warm
 surfaces.graphite = Graphite
 surfaces.void = Void
 surfaces.custom = Custom
+mode.dark = Dark
+mode.light = Light
+mode.system = Follow Windows
 hive_own_mode.default = Use the default
 hive_own_mode.only_this = Only this hive
 hive_own_mode.on_top = On top
@@ -4013,6 +4016,8 @@ left_out_pictures[other] = {count} keep their app's icon: their pictures are mis
 left_out_chord = {chord} for {for} left out: Windows or your apps rely on it.
 # A shortcut left out. {chord}: the shortcut; {for}: whose it was meant to be; {holder}: whose it is now.
 left_out_held = {chord} for {for} left out: {holder} already uses it.
+# The file sets no mode, so the person's stays. {mode}: the mode kept, as settings.choice.mode names it.
+kept_mode = Kept your mode: {mode}.
 holder_start = Start
 holder_put_back = Put windows back
 holder_quiet = Quiet mode

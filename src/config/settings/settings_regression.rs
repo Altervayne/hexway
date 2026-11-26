@@ -65,9 +65,12 @@ mod tests {
 
     #[test]
     fn a_save_changes_exactly_one_line_of_a_hostile_file_and_backs_up_its_bytes() {
+        // `[colors] mode` and the light keys stand beside a key no build
+        // reads, as a newer file looks to an older Hexway: every one stays.
         let text = "; c1 \r\nstray=before\n\n[Look]\r\n\tFORM   =   docked   \rmystery = keep me\r\n\
                     thickness = 300\r\nform = islands\r\n[look]\r\nform = docked\r\n\
                     [unknown.thing]\r\nx = 1\n[colors]\r\nbroken line here\r\naccent = #3CC4D8\r\n\
+                    mode = light\r\nlight_surfaces = fog\r\nlight_text = #1F1B16\r\nfuture_glow = on\r\n\
                     [hexway]\r\nschema = 1\r\n  ; tail with no newline\t";
         let fixtures: Vec<(&str, Vec<u8>)> = vec![
             ("utf8", text.as_bytes().to_vec()),

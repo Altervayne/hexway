@@ -5,6 +5,7 @@
 mod accent;
 mod colors;
 mod details;
+mod light_colors;
 mod look_keys;
 mod look_readers;
 mod preset;
@@ -31,6 +32,7 @@ pub(in crate::config) use colors::ColourSeeds;
 pub use colors::{
     HexColour, SurfaceFamilyToken, SurfaceSetting, object_colours_text, with_object_colour,
 };
+pub use light_colors::{ColourMode, GroundToken, LightFamilyToken, LightSurfaceSetting};
 pub use start_button::{StartButtonLook, StartButtonMode, StartButtonSearch};
 pub use user_preset::{UserPreset, delete_preset, preset_entries, rename_preset, save_preset};
 pub use side_items::{ICON_ROW_CAP, PanelSide, SIDE_ITEMS_CAP, SideItem};

@@ -1,7 +1,8 @@
 //! Reading a setup file into one step. A file that does not read, is over
 //! the size cap, holds more records than the limits, is not a setup, or comes
 //! from a newer Hexway is refused before anything is planned. The Look and
-//! Bar parts become the setup's own, keys it does not set taken out; its
+//! Bar parts become the setup's own, keys it does not set taken out but the
+//! mode, which stays the person's when the file sets none; its
 //! shortcuts are screened like a chord pressed in the capture box and left
 //! out, listed, when Windows keeps them, apps rely on them or another of
 //! Hexway's shortcuts holds them (`import_chords`); its records arrive with
@@ -63,6 +64,8 @@ pub struct ImportPlan {
     pub tray_icons: usize,
     /// Look, bar and shortcut keys set or taken out.
     pub settings: usize,
+    /// The file sets no mode, so the person's is kept rather than taken out.
+    pub kept_mode: bool,
     /// Each picture to store, by the name its records give it, with its
     /// bytes.
     pub pictures: Vec<(String, Vec<u8>)>,

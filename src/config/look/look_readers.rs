@@ -6,6 +6,7 @@
 use super::accent::AccentSeed;
 use super::colors::read_colour_seeds;
 use super::details::Details;
+use super::light_colors::{ColourMode, KEY_MODE};
 use super::look_keys::{
     AccentSetting, COLORS_KEYS, KEY_ACCENT, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_MOTION,
     KEY_PRESET, KEY_SHOW_DESKTOP_BUTTON, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, LOOK_KEYS, LayerSource,
@@ -120,10 +121,22 @@ pub(in crate::config) fn read_colors_section(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     report_unknown_keys(section, COLORS_KEYS, diagnostics);
+    layer.colour_mode = read_value(
+        section,
+        KEY_MODE,
+        ColourMode::parse,
+        match source {
+            LayerSource::ConfigFile => "settings.ini or dark",
+            LayerSource::SettingsFile => "dark",
+        },
+        diagnostics,
+    )
+    .map(|(mode, _)| mode);
     read_colors_keys(section, source.look_fallback(), layer, diagnostics);
 }
 
-/// Read the colour keys a section and a preset record share.
+/// Read the colour keys a section and a preset record share: every one but
+/// the mode, which a preset never holds.
 pub(in crate::config) fn read_colors_keys(
     section: &IniSection,
     fallback: &str,

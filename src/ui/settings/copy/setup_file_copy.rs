@@ -146,6 +146,9 @@ pub const LEFT_OUT_HELD: TemplateKey<3> = TemplateKey::new(
     "settings.setup_file.left_out_held",
     ["chord", "for", "holder"],
 );
+/// The file sets no mode, so the person's stays. Mode: the mode kept.
+pub const IMPORT_KEPT_MODE: TemplateKey<1> =
+    TemplateKey::new("settings.setup_file.kept_mode", ["mode"]);
 pub const HOLDER_START: TextKey = TextKey::new("settings.setup_file.holder_start");
 pub const HOLDER_PUT_BACK: TextKey = TextKey::new("settings.setup_file.holder_put_back");
 pub const HOLDER_QUIET: TextKey = TextKey::new("settings.setup_file.holder_quiet");

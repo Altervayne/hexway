@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::colors::object_colours_text;
+use super::light_colors::KEY_MODE;
 use super::look_keys::{COLORS_KEYS, LOOK_KEYS, LookLayer, SECTION_LOOK};
 use super::look_readers::{read_colors_keys, read_look_keys};
 use super::setting_key::SettingKey;
@@ -64,9 +65,11 @@ fn read_user_preset(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> 
     if !is_record_id(id) {
         return None;
     }
+    // A preset never sets the mode: a `mode` line in one is reported as
+    // unknown and never read.
     let mut known: Vec<&str> = vec![KEY_NAME, KEY_BASE];
     known.extend(LOOK_KEYS.iter().filter(|key| **key != "preset"));
-    known.extend(COLORS_KEYS);
+    known.extend(COLORS_KEYS.iter().filter(|key| **key != KEY_MODE));
     report_unknown_keys(section, &known, diagnostics);
     let mut look = LookLayer::default();
     read_look_keys(section, "the base preset", &mut look, diagnostics);
@@ -85,7 +88,8 @@ fn read_user_preset(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> 
 }
 
 /// The keys a preset saved from `look` holds: every look and colour value it
-/// shows, so the preset brings that look back whatever changes later.
+/// shows, both grounds' surfaces and text among them, so the preset brings
+/// that look back whatever changes later. Never the mode.
 pub fn preset_entries(look: &EffectiveLook) -> Vec<(SettingKey, String)> {
     let mut entries = vec![
         (SettingKey::Form, look.form.token().to_owned()),
@@ -101,6 +105,10 @@ pub fn preset_entries(look: &EffectiveLook) -> Vec<(SettingKey, String)> {
     ];
     if let Some(text) = look.text {
         entries.push((SettingKey::Text, text.canonical_text()));
+    }
+    entries.push((SettingKey::LightSurfaces, look.light_surfaces.canonical_text()));
+    if let Some(text) = look.light_text {
+        entries.push((SettingKey::LightText, text.canonical_text()));
     }
     if !look.object_colors.is_empty() {
         entries.push((SettingKey::ObjectColors, object_colours_text(&look.object_colors)));
@@ -194,6 +202,37 @@ mod tests {
         assert_eq!(chosen_user_preset("Preset.0A1B2C3D").as_deref(), Some("0a1b2c3d"));
         assert_eq!(chosen_user_preset("preset."), None);
         assert_eq!(chosen_user_preset("dock"), None);
+    }
+
+    #[test]
+    fn a_saved_preset_holds_both_grounds_colours_and_never_the_mode() {
+        use super::preset_entries;
+        use crate::config::look::SettingKey;
+        use crate::config::{ConfigFile, ThemeRules, resolve};
+        let store = store_from_text("[colors]\nmode = light\nlight_text = #101010\n");
+        let look = resolve(store.look(), &ConfigFile::default(), &[], ThemeRules::UNCHECKED).settings.look;
+        let entries = preset_entries(&look);
+        let value_of = |key: SettingKey| {
+            entries.iter().find(|(held, _)| *held == key).map(|(_, value)| value.as_str())
+        };
+        assert_eq!(value_of(SettingKey::LightSurfaces), Some("parchment"));
+        assert_eq!(value_of(SettingKey::LightText), Some("#101010"));
+        assert_eq!(value_of(SettingKey::Surfaces), Some("warm"));
+        assert_eq!(value_of(SettingKey::Mode), None);
+    }
+
+    #[test]
+    fn a_mode_in_a_preset_record_is_reported_as_unknown_and_dropped() {
+        let mut diagnostics = Vec::new();
+        let text = "[preset.0a1b2c3d]\nname = Mine\nmode = light\nlight_surfaces = fog\n";
+        let store = crate::config::settings::SettingsStore::from_bytes(Some(text.as_bytes()), &mut diagnostics)
+            .expect("decodes");
+        let preset = &store.look().user_presets[0];
+        assert_eq!(preset.look.colour_mode, None);
+        assert!(preset.look.colour_seeds.light_surfaces.is_some());
+        let reports: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert!(reports[0].contains("mode"), "{reports:?}");
     }
 
     #[test]

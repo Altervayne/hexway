@@ -5,6 +5,7 @@
 //! into its range at use, and the file keeps the value the person chose.
 
 // -- Crate Imports --
+use super::light_colors::{KEY_LIGHT_SURFACES, KEY_LIGHT_TEXT, LightSurfaceSetting};
 use super::vocabulary::{parse_token, token_of};
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::IniSection;
@@ -145,10 +146,15 @@ pub struct ColourSeeds {
     pub surfaces: Option<SurfaceSetting>,
     pub text: Option<HexColour>,
     pub object_colors: Option<Vec<HexColour>>,
-    /// The lines the surfaces and the text seed are written on, for the
+    /// The light ground's surfaces and text seed.
+    pub light_surfaces: Option<LightSurfaceSetting>,
+    pub light_text: Option<HexColour>,
+    /// The lines the surfaces and the text seeds are written on, for the
     /// line naming the value a clamped seed is drawn with.
     pub surfaces_line: usize,
     pub text_line: usize,
+    pub light_surfaces_line: usize,
+    pub light_text_line: usize,
 }
 
 /// Read the seed keys of a `[colors]` section, or a preset record, into
@@ -166,6 +172,13 @@ pub(in crate::config) fn read_colour_seeds(
     let text = read_value(section, KEY_TEXT, read_text, "#E8E6E2", diagnostics);
     seeds.text_line = text.as_ref().map_or(0, |(_, entry)| entry.line_number);
     seeds.text = text.map(|(text, _)| text);
+    let light_surfaces =
+        read_value(section, KEY_LIGHT_SURFACES, LightSurfaceSetting::parse, fallback, diagnostics);
+    seeds.light_surfaces_line = light_surfaces.as_ref().map_or(0, |(_, entry)| entry.line_number);
+    seeds.light_surfaces = light_surfaces.map(|(surfaces, _)| surfaces);
+    let light_text = read_value(section, KEY_LIGHT_TEXT, read_text, "#1F1B16", diagnostics);
+    seeds.light_text_line = light_text.as_ref().map_or(0, |(_, entry)| entry.line_number);
+    seeds.light_text = light_text.map(|(text, _)| text);
     seeds.object_colors =
         read_value(section, KEY_OBJECT_COLORS, parse_object_colours, "none", diagnostics)
             .map(|(colours, _)| colours);

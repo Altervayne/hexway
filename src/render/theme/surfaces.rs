@@ -44,9 +44,7 @@ pub enum SurfaceFamily {
     Graphite,
     Void,
     Parchment,
-    #[cfg_attr(not(test), expect(dead_code, reason = "no setting names a light family yet"))]
     Fog,
-    #[cfg_attr(not(test), expect(dead_code, reason = "no setting names a light family yet"))]
     Daylight,
 }
 

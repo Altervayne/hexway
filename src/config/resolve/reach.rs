@@ -45,6 +45,9 @@ pub struct BarContext<'a> {
     pub main_away: bool,
     /// The net's facts, or `None` to resolve without the net.
     pub net: Option<NetFacts<'a>>,
+    /// Whether Windows draws its taskbar light: the ground `mode = system`
+    /// takes. Config never reads Windows; the app passes it in.
+    pub system_uses_light: bool,
 }
 
 /// What the net did.
@@ -316,6 +319,7 @@ mod tests {
                 hotkey_held,
                 status_net: false,
             }),
+            ..BarContext::default()
         };
         let resolved = resolve_with(store.look(), config, &facts, context, crate::config::ThemeRules::UNCHECKED);
         (resolved.settings.screen_bars, resolved.net)

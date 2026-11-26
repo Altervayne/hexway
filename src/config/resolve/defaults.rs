@@ -8,7 +8,7 @@ use crate::config::account::Shown;
 use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::look::{
-    BarWidth, LanguageSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
+    BarWidth, ColourMode, LanguageSetting, LightSurfaceSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
     StartButtonSearch,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
@@ -81,6 +81,9 @@ impl EffectiveSettings {
             SettingKey::Surfaces => look.surfaces == row.surfaces,
             SettingKey::Text => look.text.is_none(),
             SettingKey::ObjectColors => look.object_colors.is_empty(),
+            SettingKey::Mode => look.mode == ColourMode::DEFAULT,
+            SettingKey::LightSurfaces => look.light_surfaces == LightSurfaceSetting::PARCHMENT,
+            SettingKey::LightText => look.light_text.is_none(),
             SettingKey::CalendarFile(slot) => self
                 .calendar_files
                 .get(usize::from(slot))

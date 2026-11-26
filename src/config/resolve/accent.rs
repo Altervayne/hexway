@@ -1,22 +1,28 @@
-//! The colours as they resolve: the surfaces and the text seed first, each
-//! from `config.ini`, then `settings.ini`, then the chosen user preset, then
-//! the preset row, with a line when the renderer draws a seed with another
-//! value than the one written; then the accent, the first that passes the
-//! renderer's guard on those surfaces and that text, so the accent the
-//! settings keep is the one the palette draws. A refused accent is reported
-//! in its file and kept in the look, so the settings can say so.
+//! The colours as they resolve: each ground's surfaces and text seed first,
+//! each from `config.ini`, then `settings.ini`, then the chosen user preset,
+//! then the preset row, with a line when the renderer draws a seed with
+//! another value than the one written; then the accent, the first that passes
+//! the renderer's guard on the surfaces and text of the ground in effect, so
+//! the accent the settings keep is the one the palette draws. A refused
+//! accent is reported in its file and kept in the look, so the settings can
+//! say so.
 
 // -- Crate Imports --
 use crate::config::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
 use crate::config::look::{
-    AccentSeed, AccentSetting, CuratedAccent, HexColour, SECTION_COLORS, SettingKey, SurfaceSetting,
+    AccentSeed, AccentSetting, CuratedAccent, GroundToken, HexColour, LightSurfaceSetting, SECTION_COLORS,
+    SettingKey, SurfaceSetting,
 };
 
-/// The surfaces and the text an accent is drawn on.
+/// The surfaces and the text an accent is drawn on: both grounds' own, and
+/// the ground in effect, whose surfaces and text the accent is judged on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ThemeGround {
+    pub ground: GroundToken,
     pub surfaces: SurfaceSetting,
     pub text: Option<HexColour>,
+    pub light_surfaces: LightSurfaceSetting,
+    pub light_text: Option<HexColour>,
 }
 
 /// A seed the renderer holds in a range.
@@ -24,6 +30,8 @@ pub struct ThemeGround {
 pub enum ClampedSeed {
     Surfaces,
     Text,
+    LightSurfaces,
+    LightText,
 }
 
 /// The renderer's colour rules, injected by the app so `config` names no
@@ -77,6 +85,8 @@ pub(super) fn drawn_seed(
     let key = match seed {
         ClampedSeed::Surfaces => SettingKey::Surfaces,
         ClampedSeed::Text => SettingKey::Text,
+        ClampedSeed::LightSurfaces => SettingKey::LightSurfaces,
+        ClampedSeed::LightText => SettingKey::LightText,
     };
     let diagnostic = Diagnostic::new(
         written.line_number,

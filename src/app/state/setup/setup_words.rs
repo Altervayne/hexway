@@ -6,7 +6,7 @@ use super::super::AppState;
 use super::super::hive_words::SUGGESTED_NAME;
 use super::setup_io::PlanFailed;
 use crate::config::{
-    ChordHolder, HeldChord, HotkeySetting, ImportPlan, ImportRefusal, LeftOut, RECORD_LIMITS,
+    ChordHolder, ColourMode, HeldChord, HotkeySetting, ImportPlan, ImportRefusal, LeftOut, RECORD_LIMITS,
 };
 use crate::locale::{Catalog, PluralKey};
 use crate::ui::copy::{Phrase, routine_name};
@@ -47,6 +47,13 @@ pub(super) fn removed_counts(plan: &ImportPlan, catalog: &Catalog) -> String {
     .map(|(key, count)| Phrase::counted(key, count).render(catalog))
     .reduce(|first, next| catalog.fill(copy::LIST_AND, [&first, &next]))
     .unwrap_or_default()
+}
+
+/// The line saying the person's mode stays, when the file sets none.
+pub(super) fn kept_mode_line(plan: &ImportPlan, mode: ColourMode, catalog: &Catalog) -> Option<String> {
+    let place = ColourMode::ALL.iter().position(|each| *each == mode)?;
+    let name = catalog.text(*copy::MODE_CHOICES.get(place)?);
+    plan.kept_mode.then(|| catalog.fill(copy::IMPORT_KEPT_MODE, [name]))
 }
 
 /// Whose a shortcut is, as a sentence names it.

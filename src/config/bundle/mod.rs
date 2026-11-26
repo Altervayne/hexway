@@ -20,6 +20,8 @@ mod bundle_hostile_tests;
 #[cfg(test)]
 mod bundle_labels_tests;
 #[cfg(test)]
+mod bundle_mode_tests;
+#[cfg(test)]
 mod bundle_older_name_tests;
 #[cfg(test)]
 mod bundle_panels_tests;

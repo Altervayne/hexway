@@ -56,6 +56,12 @@ pub(super) fn singleton_operations(
                     value,
                 }
             }
+            // A setup without the mode keeps the person's: Look is replaced
+            // whole, but the ground stays the person's own choice.
+            None if key == SettingKey::Mode && store.setting_text(key).is_some() => {
+                plan.kept_mode = true;
+                continue;
+            }
             None if part != BundlePart::Keyboard && store.setting_text(key).is_some() => {
                 StoreOperation::RemoveKey { section, key: name }
             }

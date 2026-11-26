@@ -71,7 +71,7 @@ impl ReachModel<'_> {
         let facts = screen_facts(&screens, self.main, store.bars());
         let context = BarContext {
             main_away: main_away(&screens, store.bars()),
-            net: None,
+            ..BarContext::default()
         };
         resolve_with(store.look(), self.config_file, &facts, context, crate::config::ThemeRules::UNCHECKED).settings
     }

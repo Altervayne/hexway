@@ -31,6 +31,12 @@ pub const SURFACES_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.surfaces.void"),
     TextKey::new("settings.choice.surfaces.custom"),
 ];
+/// The modes by name, in `ColourMode::ALL` order.
+pub const MODE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.mode.dark"),
+    TextKey::new("settings.choice.mode.light"),
+    TextKey::new("settings.choice.mode.system"),
+];
 pub const CUSTOMIZE_COLOURS: RowCopy = page_label(
     GROUP_COLOUR,
     TextKey::new("settings.row.customize_colours.help"),
