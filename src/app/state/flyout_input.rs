@@ -1,7 +1,8 @@
 //! Input for the window list surface: its pointer events, in its own DIPs, and
 //! the keys it takes while it has the focus, folded into the surface and acted
 //! on; its submenu's window's pointer events go to the submenu. The pointer
-//! over a preview keeps it up; leaving it starts its hide.
+//! over a preview keeps it up; leaving it starts its hide. A move rests on a
+//! card toward its window's peek; any other pointer event, or a key, ends it.
 
 // -- Crate Imports --
 use super::AppState;
@@ -35,6 +36,12 @@ impl AppState {
             MouseEvent::Exited => self.note_preview_pointer(false),
             _ => {}
         }
+        // A move rests on a card or leaves it; any other event ends a peek.
+        let moved_to = match event {
+            MouseEvent::Moved { position } => Some(local(position)),
+            _ => None,
+        };
+        self.follow_peek(moved_to);
         let shift = match event {
             MouseEvent::Pressed { modifiers, .. } | MouseEvent::Released { modifiers, .. } => Some(modifiers.shift),
             _ => None,
@@ -102,6 +109,7 @@ impl AppState {
 
     /// A key reached the surface.
     pub(super) fn on_flyout_key(&mut self, event: KeyEvent) {
+        self.end_peek();
         // The key's own Shift: a command key carries it, a character reads it.
         let shift = match event {
             KeyEvent::Pressed { modifiers, .. } => modifiers.shift,

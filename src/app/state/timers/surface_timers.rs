@@ -4,8 +4,8 @@
 //! dragged, Hexway's own balloon banners running out, and the hidden icons'
 //! face waiting on an app's menu; the wait for the account's name, and for
 //! the icon pack's answers; and the pointer's rest on a menu row before its
-//! submenu opens or closes. They route through one tick of the app-wide
-//! table.
+//! submenu opens or closes, and on a preview's card before its window peeks.
+//! They route through one tick of the app-wide table.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -36,6 +36,9 @@ pub(in crate::app::state) const SUBMENU_HOVER_TIMER: TimerId = TimerId(48);
 /// The end of the oldest icon lookup's wait for the icon pack, after which
 /// its job goes to the shell lanes.
 pub(in crate::app::state) const ICON_PACK_TIMER: TimerId = TimerId(63);
+/// The one-shot end of the pointer's rest on a preview's card, after which
+/// its window peeks.
+pub(in crate::app::state) const PEEK_TIMER: TimerId = TimerId(67);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +59,8 @@ pub(in crate::app::state) enum SurfaceTick {
     SubmenuHover,
     /// An icon lookup waited for the icon pack as long as it may.
     IconPack,
+    /// The pointer rested on a preview's card long enough to peek its window.
+    Peek,
 }
 
 /// The work `timer` asks for, when it is one of these.
@@ -70,6 +75,7 @@ pub(in crate::app::state) fn surface_tick(timer: TimerId) -> Option<SurfaceTick>
         TRAY_MENU_TIMER => Some(SurfaceTick::TrayMenu),
         SUBMENU_HOVER_TIMER => Some(SurfaceTick::SubmenuHover),
         ICON_PACK_TIMER => Some(SurfaceTick::IconPack),
+        PEEK_TIMER => Some(SurfaceTick::Peek),
         _ => None,
     }
 }

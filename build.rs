@@ -4,7 +4,7 @@
 //
 // Before the programs link: the resources each one carries, written as a
 // `.res` file `link.exe` takes as one more input (a version resource that
-// says what it is, the manifest, and its icon from `assets/`), and the
+// says what it is, the manifest, and its icons from `assets/`), and the
 // payload `hexway-setup.exe` carries. Std only: no resource compiler, no
 // crate.
 
@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 // -- Crate Imports --
 #[path = "build/icon_group.rs"]
 mod icon_group;
+#[path = "src/platform/icon_ids.rs"]
+mod icon_ids;
 #[path = "build/manifest.rs"]
 mod manifest;
 #[path = "build/payload.rs"]
@@ -26,24 +28,31 @@ mod sha256;
 mod version_info;
 
 use icon_group::icon_resources;
+use icon_ids::{HEXSNAP_ICON, PROGRAM_ICON};
 use manifest::{MANIFEST, MANIFEST_ID};
 use payload::{DOWNLOAD_PAGE_VARIABLE, PAYLOAD_VARIABLE, payload_source};
 use resource_file::{RT_ICON, RT_MANIFEST, RT_VERSION, Resource, resource_file};
 use version_info::{VersionWords, version_numbers, version_resource};
 
-/// Hexway's icon, which Setup carries too.
-const HEXWAY_ICONS: &[&str] = &["assets/hexway.ico"];
+/// A program's icon groups, each with its id, its own one first.
+type Icons = &'static [(u16, &'static str)];
+
+/// Hexway's icon, then Hexsnap's for the Hexsnap editor it runs.
+const HEXWAY_ICONS: Icons = &[(PROGRAM_ICON, "assets/hexway.ico"), (HEXSNAP_ICON, "assets/hexsnap.ico")];
+
+/// Setup's icon: Hexway's alone.
+const SETUP_ICONS: Icons = &[(PROGRAM_ICON, "assets/hexway.ico")];
 
 /// Each module's own icon.
-const HEXPICK_ICONS: &[&str] = &["assets/hexpick.ico"];
-const HEXSNAP_ICONS: &[&str] = &["assets/hexsnap.ico"];
-const HEXSPAN_ICONS: &[&str] = &["assets/hexspan.ico"];
+const HEXPICK_ICONS: Icons = &[(PROGRAM_ICON, "assets/hexpick.ico")];
+const HEXSNAP_ICONS: Icons = &[(PROGRAM_ICON, "assets/hexsnap.ico")];
+const HEXSPAN_ICONS: Icons = &[(PROGRAM_ICON, "assets/hexspan.ico")];
 
 /// Each program: its name as Cargo knows it, its file, how its Properties
-/// describe it, and its icons in order.
-const PROGRAMS: [(&str, &str, &str, &[&str]); 5] = [
+/// describe it, and its icon groups.
+const PROGRAMS: [(&str, &str, &str, Icons); 5] = [
     ("hexway", "hexway.exe", "Hexway", HEXWAY_ICONS),
-    ("hexway-setup", "hexway-setup.exe", "Hexway Setup", HEXWAY_ICONS),
+    ("hexway-setup", "hexway-setup.exe", "Hexway Setup", SETUP_ICONS),
     ("hexpick", "hexpick.exe", "Hexpick", HEXPICK_ICONS),
     ("hexsnap", "hexsnap.exe", "Hexsnap", HEXSNAP_ICONS),
     ("hexspan", "hexspan.exe", "Hexspan", HEXSPAN_ICONS),
@@ -55,7 +64,8 @@ const VERSION_ID: u16 = 1;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build");
-    for icon_file in HEXWAY_ICONS.iter().chain(HEXPICK_ICONS).chain(HEXSNAP_ICONS).chain(HEXSPAN_ICONS) {
+    println!("cargo:rerun-if-changed=src/platform/icon_ids.rs");
+    for (_, icon_file) in HEXWAY_ICONS.iter().chain(HEXPICK_ICONS).chain(HEXSNAP_ICONS).chain(HEXSPAN_ICONS) {
         println!("cargo:rerun-if-changed={icon_file}");
     }
     println!("cargo:rerun-if-env-changed={PAYLOAD_VARIABLE}");
@@ -85,14 +95,14 @@ fn main() {
     write(&out_dir.join("payload.rs"), source.as_bytes());
 }
 
-/// The resources of `icon_files`, each its own group in order, its images
-/// numbered on from the group before it; or stop the build saying why.
-fn icons(icon_files: &[&str]) -> Vec<Resource> {
+/// The resources of `icon_files`, each its own group under its id, its
+/// images numbered on from the group before it; or stop the build saying
+/// why.
+fn icons(icon_files: Icons) -> Vec<Resource> {
     let mut resources: Vec<Resource> = Vec::new();
-    for (index, icon_file) in icon_files.iter().enumerate() {
+    for &(group_id, icon_file) in icon_files {
         let bytes = std::fs::read(icon_file).unwrap_or_else(|error| panic!("{icon_file} cannot be read: {error}"));
         let first_image_id = resources.iter().filter(|resource| resource.kind == RT_ICON).count() as u16 + 1;
-        let group_id = index as u16 + 1;
         let group = icon_resources(&bytes, group_id, first_image_id).unwrap_or_else(|reason| panic!("{icon_file}: {reason}"));
         resources.extend(group);
     }

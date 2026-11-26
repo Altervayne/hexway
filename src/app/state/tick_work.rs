@@ -129,6 +129,7 @@ impl AppState {
             SurfaceTick::TrayMenu => self.on_face_menu_timer(),
             SurfaceTick::SubmenuHover => self.on_submenu_hover_timer(),
             SurfaceTick::IconPack => self.drain_icons(),
+            SurfaceTick::Peek => self.on_peek_timer(),
         }
     }
 

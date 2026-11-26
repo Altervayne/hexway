@@ -6,14 +6,18 @@
 //! arrive in either order (`hover_act` decides). A preview never takes the
 //! focus and never comes up over Start, a held surface or a drag. A click on
 //! its button holds it as the picker, in place (`preview_hold`); it rises and
-//! fades as `preview_surface` shows.
+//! fades as `preview_surface` shows. A rest on a card peeks its window
+//! (`window_peek`), and anything that settles the preview ends the peek.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use super::AppState;
+use super::timers::surface_timers::PEEK_TIMER;
 use super::timers::{FLYOUT_MOTION_TIMER, PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER};
+use super::window_peek::DesktopPeeker;
+use crate::app::windows::peek_rules::PeekHover;
 use crate::app::windows::preview_rules::{Hover, PreviewMotion, Surface, hover_act};
 use crate::platform::WindowHandle;
 use crate::ui::{WindowButtonHit, WindowFlyout};
@@ -42,6 +46,10 @@ pub(super) struct PreviewState {
     pub(super) drag_left: bool,
     /// The surface takes drags too while a drag's rest opened it.
     pub(super) drop_target: Option<crate::platform::DropTargetRegistration>,
+    /// The pointer's rest on its cards, the window one peeks, and where the
+    /// pointer last moved on it, in its DIPs.
+    pub(super) peek: PeekHover<DesktopPeeker>,
+    pub(super) peek_point: Option<crate::render::LogicalPoint>,
 }
 
 impl AppState {
@@ -181,19 +189,6 @@ impl AppState {
         }
     }
 
-    /// A preview's arrival or fade ended.
-    pub(super) fn on_flyout_motion_timer(&mut self) {
-        self.host.handle().stop_timer(FLYOUT_MOTION_TIMER);
-        if self.flyout.preview.motion.is_closing() {
-            self.close_flyout(false);
-            return;
-        }
-        if self.flyout.visible && self.flyout.preview.motion.is_rising() {
-            self.flyout.preview.motion.arrive();
-            self.sync_thumbnails();
-        }
-    }
-
     /// A press: no preview comes up from the hover it ended.
     pub(super) fn cancel_preview_wait(&mut self) {
         self.flyout.preview.pending = None;
@@ -205,7 +200,7 @@ impl AppState {
     /// starts fresh.
     pub(super) fn end_preview_motion(&mut self) {
         let host = self.host.handle();
-        for timer in [PREVIEW_SHOW_TIMER, PREVIEW_HIDE_TIMER, FLYOUT_MOTION_TIMER] {
+        for timer in [PREVIEW_SHOW_TIMER, PREVIEW_HIDE_TIMER, FLYOUT_MOTION_TIMER, PEEK_TIMER] {
             host.stop_timer(timer);
         }
         self.flyout.preview.settle();
@@ -213,8 +208,10 @@ impl AppState {
 }
 
 impl PreviewState {
-    /// Nothing waits, nothing moves, and no drag's rest holds the surface.
+    /// Nothing waits, nothing moves, nothing peeks, and no drag's rest holds
+    /// the surface.
     fn settle(&mut self) {
+        self.peek.end();
         self.pending = None;
         self.hide_armed = false;
         self.motion.hold();

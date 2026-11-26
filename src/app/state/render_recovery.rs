@@ -36,7 +36,8 @@ impl AppState {
                     Ok(()) => {
                         self.render_device_lost = true;
                         eprintln!("hexway: render device lost; rebuilding");
-                        // A lost device ends every exit at once.
+                        // A lost device ends every exit, and any peek, at once.
+                        self.end_peek();
                         self.finish_all_exits();
                     }
                     Err(timer_error) => eprintln!(

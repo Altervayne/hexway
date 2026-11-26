@@ -13,12 +13,23 @@ use super::card_toolbar::toolbar_width;
 use super::cards::{CardRows, PreviewSource, card_thumbnail, card_width, least_card_width, well_of};
 use super::flyout::WindowFlyout;
 use super::rows::FlyoutRow;
-use crate::render::{DpiScale, LogicalRect, LogicalSize};
+use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 
 impl WindowFlyout {
     /// Whether the windows show as cards.
     pub fn shows_cards(&self) -> bool {
         self.cards.is_some()
+    }
+
+    /// The window whose card is under `position`, in window DIPs, by id;
+    /// none in a list or a hive card.
+    pub fn card_window_at(&self, position: LogicalPoint) -> Option<u64> {
+        self.cards.as_ref()?;
+        let (index, _) = self.hit(position)?;
+        match self.rows.get(index)? {
+            FlyoutRow::Window { id, .. } => Some(*id),
+            _ => None,
+        }
     }
 
     /// Whether any window shows live: as cards, or in a hive card's zones.

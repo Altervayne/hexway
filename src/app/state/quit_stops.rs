@@ -6,8 +6,8 @@
 //! deadline. The editors' writer drops what it holds when the end was
 //! forced: a quit Setup asked for, or a close from outside that found an
 //! editor still open, whose edits drop unasked. On a quit Setup asked for,
-//! both deadlines run from its ask. Every window of the app leaves the
-//! screen first, so none shows frozen while no message loop runs; the
+//! both deadlines run from its ask. A peeked window comes back and every
+//! window of the app leaves the screen first, so none shows frozen while no message loop runs; the
 //! Windows taskbar came back in the quit's steps, and a tray role still held
 //! (a quit that never ran them) is given back within the stop deadline. A
 //! field's own drop then finds its worker stopped or let go, and waits for
@@ -23,6 +23,8 @@ use crate::platform::hide_own_windows;
 
 impl Drop for AppState {
     fn drop(&mut self) {
+        // A window peeked from a preview's card comes back before anything.
+        self.flyout.preview.peek.end();
         hide_own_windows();
         let setup_asked = self.screen_tool.setup_asked();
         let mut budget = StopBudget::starting(Instant::now(), setup_asked);

@@ -21,7 +21,7 @@ use std::thread;
 use super::process_hands::ProcessHands;
 use super::way_back::{GiveBack, ShellHands, WayBack, give_back, original_of};
 use crate::config::{Hold, RestoreFile};
-use crate::platform::TRAY_THREAD_NAMES;
+use crate::platform::{TRAY_THREAD_NAMES, end_any_peek};
 
 /// A hold in place, with where its record lives and the installation it is
 /// recorded for.
@@ -94,11 +94,15 @@ pub(in crate::app) fn restores_on_thread(name: Option<&str>) -> bool {
 }
 
 /// Give the taskbar back when a thread panics, before any other panic
-/// handling runs, but on the tray's own threads.
+/// handling runs, but on the tray's own threads; on any thread, bring back
+/// the windows a card's peek faded.
 pub(in crate::app) fn restore_on_panic() {
     HOOK.call_once(|| {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
+            // A panic may abort at a window procedure's boundary, where no
+            // drop runs: a window peeked from a card comes back here.
+            end_any_peek();
             if restores_on_thread(thread::current().name()) {
                 restore_held(WayBack::Panic);
             }

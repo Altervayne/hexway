@@ -1,7 +1,8 @@
 //! Bringing a preview up and taking it down. A preview, or a hive's card,
 //! rises from the bar, or takes the place of the one up now at once; its
-//! thumbnails show only once it has arrived. It fades on close,
-//! its thumbnails gone on the first frame, since a thumbnail cannot fade.
+//! thumbnails show only once it has arrived. It fades on close, its
+//! thumbnails gone on the first frame, since a thumbnail cannot fade, and
+//! any window its card peeks back at once.
 
 // -- Crate Imports --
 use super::AppState;
@@ -94,11 +95,26 @@ impl AppState {
         }
     }
 
-    /// The preview goes: its thumbnails at once, then the panel fades.
+    /// A preview's arrival or fade ended.
+    pub(super) fn on_flyout_motion_timer(&mut self) {
+        self.host.handle().stop_timer(FLYOUT_MOTION_TIMER);
+        if self.flyout.preview.motion.is_closing() {
+            self.close_flyout(false);
+            return;
+        }
+        if self.flyout.visible && self.flyout.preview.motion.is_rising() {
+            self.flyout.preview.motion.arrive();
+            self.sync_thumbnails();
+        }
+    }
+
+    /// The preview goes: its peek and thumbnails at once, then the panel
+    /// fades.
     pub(super) fn close_preview(&mut self) {
         if self.preview_showing().is_none() {
             return;
         }
+        self.end_peek();
         self.flyout.thumbnails.clear();
         let motion = self.motion_scale;
         if motion == MotionScale::Off {

@@ -36,7 +36,9 @@ use super::AppState;
 use super::settings_instance::fallback_size;
 use crate::app::own_window_icon::OwnWindowIcon;
 use crate::error::Error;
-use crate::platform::{ImagePixels, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window};
+use crate::platform::{
+    ImagePixels, OwnIconKind, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window,
+};
 use crate::render::{LogicalSize, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::screen_tools::{Document, VirtualPoint};
 use crate::ui::EditorView;
@@ -116,7 +118,7 @@ impl EditorInstance {
         let dpi = handle.dpi();
         let size = fallback_size(handle.client_size(), client);
         let surface = render_device.create_window_surface(handle, size, dpi, SurfaceOpacity::Opaque)?;
-        let mut icon = OwnWindowIcon::default();
+        let mut icon = OwnWindowIcon::of(OwnIconKind::Hexsnap);
         icon.follow(handle, dpi, render_device);
         let arrival = Arrival::new(pointer, Instant::now());
         Ok(EditorInstance {

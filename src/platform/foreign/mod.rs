@@ -7,6 +7,7 @@ mod activation;
 mod foreign_window;
 mod frame_bounds;
 mod menu_watch;
+mod peek;
 mod placement_geometry;
 mod preview_source;
 mod shell_surface;
@@ -40,6 +41,7 @@ pub use foreign_window::{
     window_process,
 };
 pub use menu_watch::{MenuWatch, take_menu_signals};
+pub use peek::{LivePeek, end_any_peek};
 pub use shell_surface::{ShellSurfaceKind, traced_foreground, traced_window_of};
 pub(in crate::platform) use shell_surface::{front_shell_surface, traced_window};
 pub use thumbnail::ThumbnailLink;

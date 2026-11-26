@@ -158,6 +158,7 @@ mod window_clicks;
 mod window_facts;
 mod window_launch;
 mod window_order;
+mod window_peek;
 mod window_pins;
 mod window_start_pin;
 mod window_tracking;

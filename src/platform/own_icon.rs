@@ -1,9 +1,13 @@
-//! The settings window's own icon, and the installer's: the program's icon
-//! resource at the window's scale, so Alt+Tab and Explorer's taskbar show the
-//! icon its file carries. A program built without one gets pixels the render
-//! device drew instead. Either way they become a small and a big `HICON`,
-//! handed to the window with a sent `WM_SETICON`. An icon must outlive the
-//! window that shows it, so the owner drops it after the window.
+//! The settings window's own icon, the installer's and the Hexsnap editor's:
+//! an icon resource of the program at the window's scale, so Alt+Tab and
+//! Explorer's taskbar show the icon its file carries, or Hexsnap's for the
+//! editor. A program built without one gets pixels the render device drew
+//! instead. Either way they become a small and a big `HICON`, handed to the
+//! window with a sent `WM_SETICON`. An icon must outlive the window that
+//! shows it, so the owner drops it after the window.
+
+// -- Std Imports --
+use std::sync::OnceLock;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, WPARAM};
@@ -17,11 +21,55 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, PCWSTR};
 
 // -- Crate Imports --
+use super::icon_ids::{HEXSNAP_ICON, PROGRAM_ICON};
 use super::image_pixels::ImagePixels;
+use super::program_identity::{HEXSNAP, ProgramIdentity, program_identity};
 use super::window::WindowHandle;
 
-/// The program's icon group, as its build writes it.
-const ICON_RESOURCE: u16 = 1;
+/// Which icon an own window wears.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OwnIconKind {
+    /// The program's own icon.
+    #[default]
+    Program,
+    /// Hexsnap's, for the Hexsnap editor whichever program runs it.
+    Hexsnap,
+}
+
+impl OwnIconKind {
+    /// The icon group carrying it in this program.
+    fn resource(self) -> u16 {
+        resource_in(self, program_identity())
+    }
+
+    /// This program's file and the icon location in it, as a link names one:
+    /// a negative index is a resource id. `None` when the file's path is not
+    /// known or not text.
+    pub fn location(self) -> Option<(&'static str, i32)> {
+        static PROGRAM_FILE: OnceLock<Option<String>> = OnceLock::new();
+        let file = PROGRAM_FILE.get_or_init(|| {
+            let path = std::env::current_exe().ok()?;
+            path.to_str().map(str::to_owned)
+        });
+        file.as_deref().map(|file| (file, location_index(self.resource())))
+    }
+}
+
+/// The icon group `resource` as a location's index: negated, as a link names
+/// a resource id.
+fn location_index(resource: u16) -> i32 {
+    -i32::from(resource)
+}
+
+/// The icon group carrying `kind` in the program that is `identity`: Hexsnap's
+/// own icon is the first group of `hexsnap.exe`, a further one in Hexway.
+fn resource_in(kind: OwnIconKind, identity: ProgramIdentity) -> u16 {
+    match kind {
+        OwnIconKind::Program => PROGRAM_ICON,
+        OwnIconKind::Hexsnap if identity == HEXSNAP => PROGRAM_ICON,
+        OwnIconKind::Hexsnap => HEXSNAP_ICON,
+    }
+}
 
 /// The pixel sides of the small and the big icon at `dpi`.
 pub fn icon_sides(dpi: u32) -> (u32, u32) {
@@ -55,12 +103,13 @@ impl OwnIcon {
         Some(OwnIcon { small, big })
     }
 
-    /// The program's own icon at the sides `dpi` asks for, from its first
-    /// icon resource; `None` when the program carries none.
-    pub fn from_resource(dpi: u32) -> Option<OwnIcon> {
+    /// The icon `kind` at the sides `dpi` asks for, from the program's icon
+    /// resource carrying it; `None` when the program carries none.
+    pub fn from_resource(kind: OwnIconKind, dpi: u32) -> Option<OwnIcon> {
         let (small_side, big_side) = icon_sides(dpi);
-        let small = load_resource_icon(small_side)?;
-        let Some(big) = load_resource_icon(big_side) else {
+        let resource = kind.resource();
+        let small = load_resource_icon(resource, small_side)?;
+        let Some(big) = load_resource_icon(resource, big_side) else {
             // SAFETY: the icon loaded just above, not yet handed to anything.
             unsafe {
                 let _ = DestroyIcon(small);
@@ -101,9 +150,9 @@ impl Drop for OwnIcon {
     }
 }
 
-/// The program's first icon resource at `side` pixels square, an icon the
+/// The program's icon group `resource` at `side` pixels square, an icon the
 /// caller destroys; `None` when the program carries none.
-fn load_resource_icon(side: u32) -> Option<HICON> {
+fn load_resource_icon(resource: u16, side: u32) -> Option<HICON> {
     // SAFETY: this program's own module, never freed while it runs.
     let module = unsafe { GetModuleHandleW(None) }.ok()?;
     // SAFETY: the resource's number as a name; a copy of the icon that the
@@ -111,7 +160,7 @@ fn load_resource_icon(side: u32) -> Option<HICON> {
     let image = unsafe {
         LoadImageW(
             Some(HINSTANCE(module.0)),
-            PCWSTR(ICON_RESOURCE as usize as *const u16),
+            PCWSTR(resource as usize as *const u16),
             IMAGE_ICON,
             side as i32,
             side as i32,
@@ -153,5 +202,33 @@ fn icon_from(pixels: &ImagePixels) -> Option<HICON> {
         let _ = DeleteObject(HGDIOBJ(colour.0));
         let _ = DeleteObject(HGDIOBJ(mask.0));
         icon.ok()
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{OwnIconKind, location_index, resource_in};
+    use crate::platform::icon_ids::{HEXSNAP_ICON, PROGRAM_ICON};
+    use crate::platform::{HEXPICK, HEXSNAP, HEXWAY};
+
+    #[test]
+    fn the_editor_wears_hexsnaps_group_in_hexway_and_the_first_in_hexsnap() {
+        assert_eq!(resource_in(OwnIconKind::Hexsnap, HEXWAY), HEXSNAP_ICON);
+        assert_eq!(resource_in(OwnIconKind::Hexsnap, HEXSNAP), PROGRAM_ICON);
+        for identity in [HEXWAY, HEXSNAP, HEXPICK] {
+            assert_eq!(resource_in(OwnIconKind::Program, identity), PROGRAM_ICON, "{}", identity.product);
+        }
+        assert_ne!(HEXSNAP_ICON, PROGRAM_ICON, "a group of its own");
+    }
+
+    #[test]
+    fn a_location_names_the_group_as_a_negative_index() {
+        assert_eq!(location_index(resource_in(OwnIconKind::Hexsnap, HEXWAY)), -2, "Hexsnap's group in Hexway");
+        assert_eq!(location_index(resource_in(OwnIconKind::Hexsnap, HEXSNAP)), -1, "Hexsnap's own first group");
+        assert_eq!(location_index(resource_in(OwnIconKind::Program, HEXWAY)), -1);
     }
 }

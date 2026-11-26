@@ -38,6 +38,7 @@ mod folder_watch;
 mod foreign;
 mod held_chord;
 mod hotkey;
+mod icon_ids;
 mod icon_recheck;
 mod image_codec;
 mod image_decode;
@@ -158,7 +159,7 @@ pub use foreign::{
     minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits, WindowHit, windows_at_freeze,
     WindowPresence, switch_target_presence, window_presence, window_presence_bits,
 };
-pub use foreign::{ShellSurfaceKind, traced_foreground, traced_window_of};
+pub use foreign::{LivePeek, ShellSurfaceKind, end_any_peek, traced_foreground, traced_window_of};
 pub use mouse_activation::window_before_shell;
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};
@@ -195,7 +196,7 @@ pub use motion_settings::{
     animations_enabled, caret_blink_half_period, double_click_rect, double_click_time, keyboard_cues, menu_show_delay,
     message_duration,
 };
-pub use own_icon::{OwnIcon, icon_sides};
+pub use own_icon::{OwnIcon, OwnIconKind, icon_sides};
 pub use own_windows_hide::hide_own_windows;
 pub use network::{
     Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,

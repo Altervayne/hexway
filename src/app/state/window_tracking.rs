@@ -191,6 +191,8 @@ impl AppState {
         }
         if !changes.foreground.is_empty() {
             self.follow_input_language();
+            // An unfocused preview hears no key: Alt+Tab shows as this.
+            self.end_peek();
         }
         let came_forward = foreign_foreground(changes.foreground, is_hexway_window);
         for bits in &came_forward {

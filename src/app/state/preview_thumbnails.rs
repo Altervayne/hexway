@@ -82,6 +82,7 @@ impl AppState {
     /// shown once the panel has arrived, and dropped when its card or zone is
     /// gone.
     pub(super) fn sync_thumbnails(&mut self) {
+        self.keep_peek_on_shown();
         let minimized = self.settings.effective.window_list.minimized_previews;
         let instance = &mut self.flyout;
         let Some(flyout) = instance.flyout.as_ref().filter(|_| instance.visible) else {
