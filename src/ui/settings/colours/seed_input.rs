@@ -120,7 +120,7 @@ impl SettingsView {
                 if let (Seed::Accent, Err(refusal)) = (seed, accent_verdict_on(&self.colours.drawn, colour)) {
                     self.colours.remedy = super::accent_remedy(row, colour, &self.colours.drawn);
                     return refuse(self, match refusal {
-                        AccentRefusalKind::TooDark => copy::ACCENT_TOO_DARK,
+                        AccentRefusalKind::TooFaint => copy::ACCENT_TOO_DARK,
                         AccentRefusalKind::NoReadableText => copy::ACCENT_UNREADABLE,
                         AccentRefusalKind::TooCloseToAlert => copy::ACCENT_NEAR_ALERT,
                     });

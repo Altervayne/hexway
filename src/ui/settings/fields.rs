@@ -190,7 +190,7 @@ impl SettingsView {
                                     self.commit_edits((vec![edit], label), Some(RowId::Accent)),
                                 );
                             }
-                            Err(AccentRefusalKind::TooDark) => copy::ACCENT_TOO_DARK,
+                            Err(AccentRefusalKind::TooFaint) => copy::ACCENT_TOO_DARK,
                             Err(AccentRefusalKind::NoReadableText) => copy::ACCENT_UNREADABLE,
                             Err(AccentRefusalKind::TooCloseToAlert) => copy::ACCENT_NEAR_ALERT,
                         }

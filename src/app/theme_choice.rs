@@ -9,8 +9,8 @@ use crate::config::{
     SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules,
 };
 use crate::render::theme::{
-    AccentChoice, AccentPreset, AccentRefusalKind, Palette, Rgb8, SurfaceChoice, SurfaceFamily,
-    ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed,
+    AccentChoice, AccentPreset, AccentRefusalKind, Ground, Palette, Rgb8, SurfaceChoice,
+    SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed,
 };
 use crate::ui::SeedDraft;
 
@@ -41,6 +41,7 @@ pub(in crate::app) fn palette_with_draft(look: &EffectiveLook, draft: Option<See
 pub(in crate::app) fn theme_choice(look: &EffectiveLook) -> ThemeChoice {
     ThemeChoice {
         accent: accent_choice(look.accent),
+        ground: Ground::Dark,
         surfaces: surface_choice(look.surfaces),
         text: look.text.map(rgb),
     }
@@ -66,11 +67,12 @@ fn surface_choice(surfaces: SurfaceSetting) -> SurfaceChoice {
 fn accent_verdict(accent: AccentSeed, ground: &ThemeGround) -> Result<(), AccentRefusal> {
     let choice = ThemeChoice {
         accent: accent_choice(accent),
+        ground: Ground::Dark,
         surfaces: surface_choice(ground.surfaces),
         text: ground.text.map(rgb),
     };
     choice_verdict(&choice).map_err(|refusal| match refusal {
-        AccentRefusalKind::TooDark => AccentRefusal::TooDark,
+        AccentRefusalKind::TooFaint => AccentRefusal::TooFaint,
         AccentRefusalKind::NoReadableText => AccentRefusal::NoReadableText,
         AccentRefusalKind::TooCloseToAlert => AccentRefusal::TooCloseToAlert,
     })
@@ -79,8 +81,8 @@ fn accent_verdict(accent: AccentSeed, ground: &ThemeGround) -> Result<(), Accent
 /// The colour the renderer draws a surface or text seed with.
 fn seed_drawn(seed: ClampedSeed, colour: HexColour) -> HexColour {
     let drawn = match seed {
-        ClampedSeed::Surfaces => clamp_surface_seed(rgb(colour)),
-        ClampedSeed::Text => clamp_text_seed(rgb(colour)),
+        ClampedSeed::Surfaces => clamp_surface_seed(rgb(colour), Ground::Dark),
+        ClampedSeed::Text => clamp_text_seed(rgb(colour), Ground::Dark),
     };
     HexColour {
         red: drawn.red,
@@ -145,7 +147,7 @@ mod tests {
         assert_eq!((THEME_RULES.accent)(custom(0x3C, 0xC4, 0xD8), &warm), Ok(()));
         assert_eq!(
             (THEME_RULES.accent)(custom(0x20, 0x20, 0x20), &warm),
-            Err(AccentRefusal::TooDark)
+            Err(AccentRefusal::TooFaint)
         );
         assert_eq!(
             (THEME_RULES.accent)(custom(0xE0, 0x53, 0x3B), &warm),
@@ -175,7 +177,7 @@ mod tests {
         let resolved = resolved_of(&on_light(&accent));
         let look = &resolved.settings.look;
         let refused = look.accent_refused.expect("refused on these surfaces");
-        assert_eq!(refused.reason, AccentRefusal::TooDark);
+        assert_eq!(refused.reason, AccentRefusal::TooFaint);
         assert_eq!(look.accent, LookPreset::Corridor.row().accent);
         assert!(Palette::resolve(&theme_choice(look)).1.is_empty());
         assert!(

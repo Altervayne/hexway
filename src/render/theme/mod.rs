@@ -11,9 +11,17 @@ mod colour_formats;
 mod colour_parse;
 #[cfg(test)]
 mod colour_tests;
+#[cfg(test)]
+mod dark_snapshot_tests;
 mod derive;
+mod ground;
 mod guards;
 pub mod ink_colours;
+#[cfg(test)]
+mod light_tests;
+mod logo_inks;
+#[cfg(test)]
+mod logo_inks_tests;
 mod object_colours;
 mod palette;
 #[cfg(test)]
@@ -27,6 +35,8 @@ pub use color_math::{Hsl, Rgb8, contrast_ratio};
 pub use colour_formats::{Colour, ColourFormat, OPAQUE};
 pub use colour_parse::parse_colour;
 pub use derive::{AccentChoice, ThemeChoice};
+pub use ground::Ground;
+pub use logo_inks::LogoInks;
 #[cfg(test)]
 use guards::accent_verdict;
 pub use guards::{

@@ -518,13 +518,13 @@ mod tests {
                 section: "colors".to_owned(),
                 key: "accent".to_owned(),
                 value: "#202020".to_owned(),
-                reason: AccentRefusal::TooDark,
+                reason: AccentRefusal::TooFaint,
                 used: "corridor".to_owned(),
             },
         );
         assert_eq!(
             settings_text(&refused),
-            "line 4: [colors] accent '#202020' is too dark to read on the bar; using corridor"
+            "line 4: [colors] accent '#202020' is too faint to read on the bar; using corridor"
         );
         let clamped = Diagnostic::new(
             5,

@@ -369,7 +369,7 @@ thickness = 40
         // A refusal stands in for the help.
         let mut refused = model_with(&ConfigFile::default());
         let asked = refused.settings.look.accent;
-        refused.settings.look.accent_refused = Some(RefusedAccent { asked, reason: AccentRefusal::TooDark });
+        refused.settings.look.accent_refused = Some(RefusedAccent { asked, reason: AccentRefusal::TooFaint });
         let line = help(&refused, RowId::Accent, Page::Appearance);
         let note = crate::ui::settings::colours::colour_note(&refused, RowId::Accent, english);
         assert_eq!(Some(line.as_str()), note.as_deref());

@@ -6,7 +6,9 @@ use super::color_math::{Hsl, contrast_ratio, hue_distance_degrees};
 use super::derive::{palette_on, preset_palette};
 use super::guards::{CheckKind, check_theme};
 use super::surfaces::paused_hue;
-use super::{AccentChoice, AccentPreset, Palette, Rgb8, SurfaceChoice, SurfaceFamily, ThemeChoice};
+use super::{
+    AccentChoice, AccentPreset, Ground, Palette, Rgb8, SurfaceChoice, SurfaceFamily, ThemeChoice,
+};
 
 fn rgb(color: crate::render::color::Color) -> Rgb8 {
     Rgb8::from_color(color)
@@ -15,6 +17,7 @@ fn rgb(color: crate::render::color::Color) -> Rgb8 {
 fn on(family: SurfaceFamily, accent: AccentChoice) -> Palette {
     let choice = ThemeChoice {
         accent,
+        ground: Ground::Dark,
         surfaces: SurfaceChoice::Family(family),
         text: None,
     };
@@ -76,7 +79,7 @@ fn the_paused_call_reads_on_every_surface_and_its_checks_never_refuse_an_accent(
     let accents: Vec<AccentChoice> = AccentPreset::ALL.into_iter().map(AccentChoice::Preset).chain(custom).collect();
     for surfaces in surfaces {
         for accent in &accents {
-            let choice = ThemeChoice { accent: *accent, surfaces, text: None };
+            let choice = ThemeChoice { accent: *accent, ground: Ground::Dark, surfaces, text: None };
             let (palette, refusals) = Palette::resolve(&choice);
             let checks = check_theme(&palette);
             let readable = checks.check(CheckKind::PausedOnPanels).expect("measured");
@@ -104,7 +107,7 @@ fn the_paused_recording_is_the_mockups_amber_and_reads_on_every_surface() {
 #[test]
 fn the_distance_check_measures_the_paused_hue_against_the_accent_and_spares_grey() {
     let measured = |accent: Rgb8| {
-        let palette = palette_on(Palette::CORRIDOR, accent, None);
+        let palette = palette_on(Palette::CORRIDOR, Ground::Dark, AccentChoice::Custom(accent));
         *check_theme(&palette).check(CheckKind::PausedVersusAccent).expect("measured")
     };
     let corridor = measured(Rgb8::new(0xF2, 0x8C, 0x28));

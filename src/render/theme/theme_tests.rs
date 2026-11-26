@@ -5,7 +5,8 @@ use super::color_math::{contrast_ratio, hue_distance_degrees};
 use super::derive::preset_palette;
 use super::guards::{CheckKind, check_theme};
 use super::{
-    AccentChoice, AccentPreset, AccentRefusalKind, Palette, Rgb8, ThemeChoice, accent_verdict,
+    AccentChoice, AccentPreset, AccentRefusalKind, Ground, Palette, Rgb8, ThemeChoice,
+    accent_verdict,
 };
 
 fn rgb(color: crate::render::color::Color) -> Rgb8 {
@@ -109,10 +110,10 @@ fn a_red_accent_is_refused_as_too_close_to_the_alert_with_two_suggestions() {
 }
 
 #[test]
-fn a_dark_accent_is_refused_as_too_dark() {
+fn a_dark_accent_is_refused_as_too_faint() {
     assert_eq!(
         accent_verdict(Rgb8::new(0x20, 0x20, 0x20)),
-        Err(AccentRefusalKind::TooDark)
+        Err(AccentRefusalKind::TooFaint)
     );
 }
 
@@ -192,13 +193,13 @@ fn every_curated_accent_passes_the_refusing_rules_on_every_family_and_at_the_see
         .collect();
     // Black, and the lightest a warm and a cold full colour clamp to.
     for seed in [Rgb8::new(0, 0, 0), Rgb8::new(0xFF, 0x80, 0x00), Rgb8::new(0x00, 0x80, 0xFF)] {
-        surfaces.push(SurfaceChoice::Seed(clamp_surface_seed(seed)));
+        surfaces.push(SurfaceChoice::Seed(clamp_surface_seed(seed, Ground::Dark)));
     }
     // The darkest grey and the most colourful text seeds clamp to, and white.
     let texts = [
         None,
-        Some(clamp_text_seed(Rgb8::new(0, 0, 0))),
-        Some(clamp_text_seed(Rgb8::new(0xFF, 0xC0, 0x00))),
+        Some(clamp_text_seed(Rgb8::new(0, 0, 0), Ground::Dark)),
+        Some(clamp_text_seed(Rgb8::new(0xFF, 0xC0, 0x00), Ground::Dark)),
         Some(Rgb8::new(0xFF, 0xFF, 0xFF)),
     ];
     for surfaces in surfaces {
@@ -206,6 +207,7 @@ fn every_curated_accent_passes_the_refusing_rules_on_every_family_and_at_the_see
             for preset in AccentPreset::ALL {
                 let choice = ThemeChoice {
                     accent: AccentChoice::Preset(preset),
+                    ground: Ground::Dark,
                     surfaces,
                     text,
                 };
@@ -224,9 +226,9 @@ fn every_curated_accent_passes_the_refusing_rules_on_every_family_and_at_the_see
 fn a_seed_is_clamped_into_its_range_and_the_families_are_exact() {
     use super::surfaces::{clamp_surface_seed, clamp_text_seed};
     use super::{SURFACE_LIGHTNESS, SurfaceChoice, SurfaceFamily, TEXT_LIGHTNESS};
-    let bright = clamp_surface_seed(Rgb8::new(0xFF, 0x80, 0x00)).to_hsl();
+    let bright = clamp_surface_seed(Rgb8::new(0xFF, 0x80, 0x00), Ground::Dark).to_hsl();
     assert!(bright.lightness <= SURFACE_LIGHTNESS.1 + 0.005, "{bright:?}");
-    let dark_text = clamp_text_seed(Rgb8::new(0x40, 0x40, 0x40)).to_hsl();
+    let dark_text = clamp_text_seed(Rgb8::new(0x40, 0x40, 0x40), Ground::Dark).to_hsl();
     assert!(dark_text.lightness >= TEXT_LIGHTNESS.0 - 0.005, "{dark_text:?}");
     let graphite = ThemeChoice {
         surfaces: SurfaceChoice::Family(SurfaceFamily::Graphite),
@@ -254,6 +256,7 @@ fn a_custom_accent_that_fails_on_the_surfaces_drawn_falls_back_to_corridor() {
         .find(|accent| {
             let choice = ThemeChoice {
                 accent: AccentChoice::Custom(*accent),
+                ground: Ground::Dark,
                 surfaces: light,
                 text: None,
             };
@@ -262,6 +265,7 @@ fn a_custom_accent_that_fails_on_the_surfaces_drawn_falls_back_to_corridor() {
         .expect("an accent readable on Warm but not on the lightest surfaces");
     let choice = ThemeChoice {
         accent: AccentChoice::Custom(failing),
+        ground: Ground::Dark,
         surfaces: light,
         text: None,
     };

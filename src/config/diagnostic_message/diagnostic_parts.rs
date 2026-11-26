@@ -72,7 +72,7 @@ impl Display for ConsequenceText<'_> {
 impl Display for AccentRefusal {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            AccentRefusal::TooDark => "is too dark to read on the bar",
+            AccentRefusal::TooFaint => "is too faint to read on the bar",
             AccentRefusal::NoReadableText => "leaves no readable text colour on top of it",
             AccentRefusal::TooCloseToAlert => "is too close to the alert red",
         })

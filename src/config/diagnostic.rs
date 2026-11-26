@@ -54,7 +54,7 @@ pub(super) enum Consequence {
 /// Why the renderer refuses a custom accent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AccentRefusal {
-    TooDark,
+    TooFaint,
     NoReadableText,
     TooCloseToAlert,
 }

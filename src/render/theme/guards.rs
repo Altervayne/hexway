@@ -12,7 +12,7 @@ use super::surfaces::{PAUSED_ACCENT_DISTANCE, PAUSED_CONTRAST};
 
 pub(super) use self::refusals::accent_refusal_on;
 #[cfg(test)]
-pub use self::refusals::accent_verdict;
+pub use self::refusals::{accent_verdict, verdicts_both};
 pub use self::refusals::{
     AccentRefusalKind, ThemeRefusal, accent_suggestions, accent_verdict_on, choice_verdict,
 };

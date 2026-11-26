@@ -20,7 +20,7 @@ pub(in crate::ui) fn colour_note(model: &SettingsModel, id: RowId, catalog: &Cat
         RowId::Accent | RowId::CustomAccent | RowId::Seed(Seed::Accent) => {
             let refused = look.accent_refused?;
             let template = match refused.reason {
-                AccentRefusal::TooDark => copy::ACCENT_REFUSED_DARK,
+                AccentRefusal::TooFaint => copy::ACCENT_REFUSED_DARK,
                 AccentRefusal::NoReadableText => copy::ACCENT_REFUSED_UNREADABLE,
                 AccentRefusal::TooCloseToAlert => copy::ACCENT_REFUSED_ALERT,
             };
@@ -79,7 +79,7 @@ mod tests {
                 green: 0x4B,
                 blue: 0xC9,
             },
-            reason: AccentRefusal::TooDark,
+            reason: AccentRefusal::TooFaint,
         });
         let note = colour_note(&model, RowId::Seed(Seed::Accent), english).expect("a note");
         assert!(note.contains("#7A4BC9") && note.contains("Corridor"), "{note}");

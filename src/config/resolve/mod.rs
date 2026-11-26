@@ -313,7 +313,7 @@ mod tests {
             AccentSeed::Custom { red, green, blue }
                 if u16::from(red) + u16::from(green) + u16::from(blue) < 200 =>
             {
-                Err(AccentRefusal::TooDark)
+                Err(AccentRefusal::TooFaint)
             }
             _ => Ok(()),
         }
@@ -500,7 +500,7 @@ mod tests {
         assert_eq!(
             resolved.colour_reports,
             [
-                "hexway: config.ini line 9: [colors] accent '#202020' is too dark to read on the \
+                "hexway: config.ini line 9: [colors] accent '#202020' is too faint to read on the \
               bar; using #3CC4D8"
             ]
         );
@@ -666,7 +666,7 @@ mod tests {
         fn only_corridor(seed: AccentSeed, _: &ThemeGround) -> Result<(), AccentRefusal> {
             match seed {
                 AccentSeed::Curated(CuratedAccent::Corridor) => Ok(()),
-                _ => Err(AccentRefusal::TooDark),
+                _ => Err(AccentRefusal::TooFaint),
             }
         }
         let corridor = AccentSeed::Curated(CuratedAccent::Corridor);
