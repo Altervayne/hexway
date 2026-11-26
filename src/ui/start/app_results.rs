@@ -151,6 +151,7 @@ mod tests {
             name: "ArtCraft".to_owned(),
             parsing_name: "ArtCraft.Desktop.2".to_owned(),
             link_target: Some(PROGRAM.to_owned()),
+            module: None,
             is_new: false,
             jump_id: "ArtCraft.Desktop.2".to_owned(),
         };

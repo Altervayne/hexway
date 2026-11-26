@@ -2,14 +2,15 @@
 //! shared by every surface of that kind. An exit is always shorter than the
 //! entry; panels settle a little back toward their bar as they fade, menus
 //! and chips fade in place; nothing scales. Reduced motion keeps every fade
-//! and moves nothing; with animations off everything lands at once. A
-//! double-click on the button that opens a surface opens it once.
+//! but a colour switch's crossfade, and moves nothing; with animations off
+//! everything lands at once. A double-click on the button that opens a
+//! surface opens it once.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use crate::render::{Easing, Timing};
+use crate::render::{Easing, MotionScale, Timing};
 
 /// How one kind of surface arrives and leaves: its entry, sliding in from
 /// `enter_travel` DIPs toward where it opens from, and its exit, settling
@@ -86,6 +87,13 @@ impl MotionToken {
     }
 }
 
+/// How a window's last frame fades out over its next when the colours switch
+/// between light and dark: as a hover card leaves, at full motion only.
+/// Reduced motion and animations off switch at once.
+pub fn palette_crossfade(motion_scale: MotionScale) -> Option<Timing> {
+    (motion_scale == MotionScale::Full).then_some(HOVER.exit)
+}
+
 /// Whether a press on the button that opened a surface, at `now`, closes
 /// it: not when it is a double-click's second press, within `double_click`
 /// of the open at `opened_at`, while the surface still enters over `entry`,
@@ -104,9 +112,17 @@ pub fn second_press_closes(opened_at: Option<Instant>, now: Instant, double_clic
 
 #[cfg(test)]
 mod tests {
-    use super::{CHIP, HOVER, MENU, MotionToken, PANEL, SUBMENU, second_press_closes};
-    use crate::render::Easing;
+    use super::{CHIP, HOVER, MENU, MotionToken, PANEL, SUBMENU, palette_crossfade, second_press_closes};
+    use crate::render::{Easing, MotionScale};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_colour_switch_crossfades_at_full_motion_only() {
+        let fade = palette_crossfade(MotionScale::Full).expect("a fade at full motion");
+        assert_eq!((fade.duration.as_millis(), fade.delay), (120, Duration::ZERO), "a hover card's exit");
+        assert_eq!(palette_crossfade(MotionScale::Reduced), None, "reduced: at once");
+        assert_eq!(palette_crossfade(MotionScale::Off), None, "off: at once");
+    }
 
     #[test]
     fn a_double_click_on_start_opens_it_once_and_a_later_press_closes_it() {

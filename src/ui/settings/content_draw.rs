@@ -192,8 +192,8 @@ impl SettingsView {
             Block::Condition { bounds, row, reason, lines } if on_screen(*bounds) => {
                 self.draw_condition(context, palette, (shifted(*bounds, by), lines), (*row, *reason))?;
             }
-            Block::Group { bounds, title, sheet } if on_screen(*bounds) => {
-                self.draw_group(context, palette, (shifted(*bounds, by), title), *sheet)?;
+            Block::Group { bounds, title, sheet, logo } if on_screen(*bounds) => {
+                self.draw_group(context, palette, (shifted(*bounds, by), title), (*sheet, *logo))?;
             }
             Block::Sheet(sheet) if on_screen(sheet.bounds) => self.draw_sheet(context, palette, sheet, by)?,
             Block::Card { bounds, scope } if on_screen(*bounds) => {

@@ -8,7 +8,7 @@
 use super::row_copy::{RowCopy, copy};
 use crate::locale::{TemplateKey, TextKey};
 
-const GROUP_HEXSNAP: TextKey = TextKey::new("settings.group.hexsnap");
+pub const GROUP_HEXSNAP: TextKey = TextKey::new("settings.group.hexsnap");
 const GROUP_RECORD: TextKey = TextKey::new("settings.group.hexsnap_record");
 
 pub const SNAP_HOTKEY: RowCopy = copy(

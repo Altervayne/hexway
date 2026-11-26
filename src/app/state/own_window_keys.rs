@@ -122,6 +122,7 @@ mod tests {
             hive: None,
             hive_tab: None,
             own: own_window(key).is_some(),
+            own_logo: None,
             face: None,
             badge: Default::default(),
         }

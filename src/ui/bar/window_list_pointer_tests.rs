@@ -33,6 +33,7 @@ pub(super) fn slot(key: u64, label: &str) -> WindowSlot {
         hive: None,
         hive_tab: None,
         own: false,
+        own_logo: None,
         face: None,
         badge: Default::default(),
     }

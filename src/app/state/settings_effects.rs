@@ -4,7 +4,8 @@
 //! over it, and hidden only when what it changes could move Start or change
 //! how it looks, the displays changed otherwise, a bar went, came or changed,
 //! or Start's own style or language changed. What a change asks for in the
-//! first place is the config's `effect_of`.
+//! first place is the config's `effect_of`. A palette that switches between
+//! light and dark grounds crossfades every window at full motion.
 
 // -- Crate Imports --
 use super::AppState;
@@ -12,6 +13,9 @@ use super::bar_plan::{BarFate, BarPlan};
 use super::bar_spec::BarSpec;
 use super::reconcile::ReconcileCause;
 use crate::config::{BarStyle, EffectiveSettings, LanguageSetting};
+use crate::render::theme::Palette;
+use crate::render::{MotionScale, Timing};
+use crate::ui::motion::palette_crossfade;
 
 /// What a reconcile does with an open Start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,10 +121,24 @@ impl AppState {
         }
     }
 
-    /// Every open window, drawn again with the palette now.
-    pub(super) fn repaint_with_palette(&mut self) {
+    /// Every open window, drawn again with the palette now; after `before`
+    /// on the other ground, at full motion, each fades from its last frame.
+    pub(super) fn repaint_with_palette(&mut self, before: &Palette) {
+        let fade = ground_switch_fade(before, &self.settings.palette, self.motion_scale);
+        if let Some(timing) = fade {
+            self.render_device.crossfade_next_frames(timing);
+        }
         self.repaint_every_window();
+        if fade.is_some() {
+            self.settle_crossfades();
+        }
     }
+}
+
+/// The crossfade a palette change from `before` to `after` shows under
+/// `motion_scale`: one only when the ground switches between light and dark.
+pub(super) fn ground_switch_fade(before: &Palette, after: &Palette, motion_scale: MotionScale) -> Option<Timing> {
+    palette_crossfade(motion_scale).filter(|_| before.is_light() != after.is_light())
 }
 
 // #########
@@ -129,7 +147,23 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{DisplayCause, StartFate, display_cause, start_fate};
+    use super::{DisplayCause, StartFate, display_cause, ground_switch_fade, start_fate};
+    use crate::render::theme::Palette;
+    use crate::render::{Color, MotionScale};
+
+    #[test]
+    fn only_a_switch_between_grounds_crossfades_and_only_at_full_motion() {
+        let dark = Palette::CORRIDOR;
+        let light = Palette { surface_base: Color::from_rgb8(240, 236, 228), ..Palette::CORRIDOR };
+        let accent = Palette { accent: Color::from_rgb8(40, 120, 220), ..Palette::CORRIDOR };
+        assert!(!dark.is_light() && light.is_light(), "the two grounds");
+        let fade = ground_switch_fade(&dark, &light, MotionScale::Full).expect("dark to light fades");
+        assert_eq!(fade.duration.as_millis(), 120);
+        assert!(ground_switch_fade(&light, &dark, MotionScale::Full).is_some(), "light to dark too");
+        assert_eq!(ground_switch_fade(&dark, &accent, MotionScale::Full), None, "an accent change: at once");
+        assert_eq!(ground_switch_fade(&dark, &light, MotionScale::Reduced), None);
+        assert_eq!(ground_switch_fade(&dark, &light, MotionScale::Off), None);
+    }
 
     #[test]
     fn start_hides_only_when_it_could_move_or_restyle_and_repaints_on_new_colours() {

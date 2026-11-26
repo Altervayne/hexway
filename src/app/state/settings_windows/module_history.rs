@@ -63,6 +63,7 @@ impl AppState {
             }
         };
         instance.view.modules_set_view(self.settings_app.modules_memory.view());
+        instance.view.modules_set_host(self.role.logo());
         self.frame_pane(&mut instance);
         self.settings_app.modules_window = Some(instance);
         if seen && counts_as_seen(seen_way(module, None)) {

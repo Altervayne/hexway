@@ -16,6 +16,7 @@ use super::answer_swatch::draw_answer_swatch;
 use super::open_in_converter::ECHO_GAP;
 use crate::ui::controls::draw_keycap;
 use crate::ui::copy::KEY_ENTER;
+use crate::ui::start::app_faces::shown_module_logo;
 use crate::ui::start::catalog::{CONFIRM_ROW_HEIGHT, Entry, ResultLine};
 use crate::ui::start::confirm::ConfirmPlace;
 use crate::ui::start::geometry::{RESULTS_PADDING, SIDE_INSET, StartGeometry};
@@ -185,7 +186,8 @@ impl Start {
         };
         let image = entry.icon.as_ref();
         let alpha = if entry.off { 0.4 } else { 1.0 };
-        self.draw_icon(context, palette, entry.glyph, icon, alpha, image)?;
+        let module = entry.app.as_deref().and_then(|app| shown_module_logo(&self.layout.app_icons, app));
+        self.draw_app_icon(context, palette, (entry.glyph, module), (icon, alpha), image)?;
         let edge = row.right - SIDE_INSET;
         let hint_left = if selected {
             let enter = self.text(KEY_ENTER);

@@ -2,8 +2,9 @@
 //! every Hexsnap editor in Hexway's own window list.
 //! The tracker leaves Hexway's windows out by design, so each joins the list
 //! as a button of its own while it is open, on the bar of the screen it is
-//! on (the main bar's when that screen has none), wearing the logo (an
-//! editor wears Hexsnap's icon once it is read), first on the bar so the
+//! on (the main bar's when that screen has none), drawing its logo (an
+//! editor Hexsnap's, the colour history Hexpick's, the rest Hexway's; the
+//! program's icon resource stays for Alt+Tab), first on the bar so the
 //! overflow never takes it. A click goes through the window
 //! buttons' click table as a button of one window (`own_window_keys`).
 //! Its menu closes it. Minimize, restore and close are posted, so their
@@ -17,12 +18,11 @@ use super::AppState;
 use super::own_window_keys::{OwnWindow, own_click, own_press, own_window, pane_slot_key, snap_editor_slot_key};
 use super::settings_window::Pane;
 use crate::app::windows::clicks::{ClickAct, PressActive};
-use crate::jump::JumpIcon;
-use crate::platform::{OwnIconKind, SystemCommand, WindowHandle, double_click_time};
+use crate::platform::{SystemCommand, WindowHandle, double_click_time};
 use crate::ui::copy::{CLOSE_WINDOW, HEXWAY_SETTINGS, MODULES_HISTORY_TITLE, SNAP_EDITOR_TITLE};
 use crate::ui::settings_copy::HISTORY_TITLE;
 use crate::ui::{
-    CONVERTER_TITLE, FlyoutKind, FlyoutRow, IconOf, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot,
+    CONVERTER_TITLE, FlyoutKind, FlyoutRow, MenuAction, ModuleLogo, WindowButtonHit, WindowFlyout, WindowSlot,
 };
 
 impl AppState {
@@ -39,24 +39,22 @@ impl AppState {
                 Pane::Converter => self.catalog().text(CONVERTER_TITLE).to_owned(),
                 Pane::ModulesHistory => self.catalog().text(MODULES_HISTORY_TITLE).to_owned(),
             };
-            Some(self.own_slot(main, (pane_slot_key(pane), None), instance.handle, label, false))
+            Some(self.own_slot(main, (pane_slot_key(pane), pane_logo(pane)), instance.handle, label, false))
         });
         let editor_label = self.catalog().text(SNAP_EDITOR_TITLE);
-        let editor_icon = own_icon_of(OwnIconKind::Hexsnap);
         let editors = self.snap_editors.buttons().map(|(serial, handle, attention)| {
-            let key = (snap_editor_slot_key(serial), editor_icon.clone());
+            let key = (snap_editor_slot_key(serial), Some(ModuleLogo::Hexsnap));
             self.own_slot(main, key, handle, editor_label.to_owned(), attention)
         });
         panes.chain(editors).collect()
     }
 
-    /// The button of the own window `handle` with `key`, wearing `icon`
-    /// once it is read (the logo until then, or with none), and the screen of
-    /// the bar it goes on.
+    /// The button of the own window `handle` with `key`, drawing `logo` (a
+    /// module's, or Hexway's with none), and the screen of the bar it goes on.
     fn own_slot(
         &self,
         main: &str,
-        (key, icon): (u64, Option<IconOf>),
+        (key, own_logo): (u64, Option<ModuleLogo>),
         handle: WindowHandle,
         label: String,
         attention: bool,
@@ -67,7 +65,7 @@ impl AppState {
             .unwrap_or_else(|| main.to_owned());
         let slot = WindowSlot {
             key,
-            icon,
+            icon: None,
             initial: 'H',
             label,
             windows: 1,
@@ -80,6 +78,7 @@ impl AppState {
             hive: None,
             hive_tab: None,
             own: true,
+            own_logo,
             face: None,
             badge: Default::default(),
         };
@@ -151,9 +150,30 @@ impl AppState {
     }
 }
 
-/// The icon `kind` as the window list reads it: from this program's file,
-/// where the window takes it from too.
-fn own_icon_of(kind: OwnIconKind) -> Option<IconOf> {
-    let (path, index) = kind.location()?;
-    Some(IconOf::Jump(JumpIcon::Location { path: path.to_owned(), index }))
+/// The logo `pane`'s button draws: the colour history's is Hexpick's, every
+/// other pane's Hexway's.
+fn pane_logo(pane: Pane) -> Option<ModuleLogo> {
+    match pane {
+        Pane::ColourHistory => Some(ModuleLogo::Hexpick),
+        Pane::Settings | Pane::Record | Pane::Converter | Pane::ModulesHistory => None,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::pane_logo;
+    use crate::app::state::settings_window::Pane;
+    use crate::ui::ModuleLogo;
+
+    #[test]
+    fn each_pane_button_draws_its_logo() {
+        assert_eq!(pane_logo(Pane::ColourHistory), Some(ModuleLogo::Hexpick));
+        for pane in [Pane::Settings, Pane::Record, Pane::Converter, Pane::ModulesHistory] {
+            assert_eq!(pane_logo(pane), None, "{pane:?}: Hexway's own");
+        }
+    }
 }

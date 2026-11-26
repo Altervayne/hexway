@@ -293,6 +293,7 @@ mod tests {
             name: name.to_owned(),
             parsing_name: name.to_owned(),
             link_target: None,
+            module: None,
             is_new: false,
             jump_id: name.to_owned(),
         }

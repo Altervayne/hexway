@@ -6,9 +6,6 @@
 //! window with a sent `WM_SETICON`. An icon must outlive the window that
 //! shows it, so the owner drops it after the window.
 
-// -- Std Imports --
-use std::sync::OnceLock;
-
 // -- Windows Imports --
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, WPARAM};
 use windows::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject, HGDIOBJ};
@@ -41,24 +38,6 @@ impl OwnIconKind {
     fn resource(self) -> u16 {
         resource_in(self, program_identity())
     }
-
-    /// This program's file and the icon location in it, as a link names one:
-    /// a negative index is a resource id. `None` when the file's path is not
-    /// known or not text.
-    pub fn location(self) -> Option<(&'static str, i32)> {
-        static PROGRAM_FILE: OnceLock<Option<String>> = OnceLock::new();
-        let file = PROGRAM_FILE.get_or_init(|| {
-            let path = std::env::current_exe().ok()?;
-            path.to_str().map(str::to_owned)
-        });
-        file.as_deref().map(|file| (file, location_index(self.resource())))
-    }
-}
-
-/// The icon group `resource` as a location's index: negated, as a link names
-/// a resource id.
-fn location_index(resource: u16) -> i32 {
-    -i32::from(resource)
 }
 
 /// The icon group carrying `kind` in the program that is `identity`: Hexsnap's
@@ -211,7 +190,7 @@ fn icon_from(pixels: &ImagePixels) -> Option<HICON> {
 
 #[cfg(test)]
 mod tests {
-    use super::{OwnIconKind, location_index, resource_in};
+    use super::{OwnIconKind, resource_in};
     use crate::platform::icon_ids::{HEXSNAP_ICON, PROGRAM_ICON};
     use crate::platform::{HEXPICK, HEXSNAP, HEXWAY};
 
@@ -223,12 +202,5 @@ mod tests {
             assert_eq!(resource_in(OwnIconKind::Program, identity), PROGRAM_ICON, "{}", identity.product);
         }
         assert_ne!(HEXSNAP_ICON, PROGRAM_ICON, "a group of its own");
-    }
-
-    #[test]
-    fn a_location_names_the_group_as_a_negative_index() {
-        assert_eq!(location_index(resource_in(OwnIconKind::Hexsnap, HEXWAY)), -2, "Hexsnap's group in Hexway");
-        assert_eq!(location_index(resource_in(OwnIconKind::Hexsnap, HEXSNAP)), -1, "Hexsnap's own first group");
-        assert_eq!(location_index(resource_in(OwnIconKind::Program, HEXWAY)), -1);
     }
 }

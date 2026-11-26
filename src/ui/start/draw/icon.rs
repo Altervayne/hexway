@@ -7,13 +7,30 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
-use crate::ui::glyphs::{draw_listed_glyph, draw_logo, logo_stands_alone, waits_for};
+use crate::ui::ModuleLogo;
+use crate::ui::glyphs::{draw_listed_glyph, draw_logo, draw_module_logo, logo_stands_alone, waits_for};
 use crate::ui::start::icons::{IconOf, icon_key};
 use crate::ui::start::start_copy::{ALL_APPS, EDIT, EMPTY_PAGE, EMPTY_PAGE_HINT};
 use crate::ui::start::tiles::TileGlyph;
 use crate::ui::start::{Start, Target};
 
 impl Start {
+    /// An installed app's icon box: its module's logo when the app is a
+    /// module's own program, else `draw_icon`.
+    pub(super) fn draw_app_icon(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        (glyph, module): (TileGlyph, Option<ModuleLogo>),
+        (bounds, alpha): (LogicalRect, f32),
+        icon: Option<&IconOf>,
+    ) -> Result<(), RenderError> {
+        match module {
+            Some(logo) => draw_module_logo(context, bounds, logo, &palette.logo, alpha),
+            None => self.draw_icon(context, palette, glyph, bounds, alpha, icon),
+        }
+    }
+
     /// The icon box: the icon itself, one pixel to one pixel, once the device
     /// holds it; its plate alone while it is on its way, which the window's
     /// spinner turns above; an app's initial or a glyph on a plate when it
@@ -184,7 +201,8 @@ mod tests {
     use crate::locale::Catalog;
     use crate::render::theme::Palette;
     use crate::render::{Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, RenderDevice};
-    use crate::ui::glyphs::{LOGO, draw_listed_glyph, draw_logo, glyph_set};
+    use crate::ui::ModuleLogo;
+    use crate::ui::glyphs::{LOGO, draw_listed_glyph, draw_logo, draw_module_logo, glyph_set};
     use crate::ui::start::Start;
     use crate::ui::start::group_layout::group_layout;
     use crate::ui::start::tiles::{TileGlyph, merging_icon_side};
@@ -205,6 +223,25 @@ mod tests {
     fn grown(bounds: LogicalRect, side: f32) -> LogicalRect {
         let (x, y) = ((bounds.left + bounds.right) / 2.0, (bounds.top + bounds.bottom) / 2.0);
         LogicalRect { left: x - side / 2.0, top: y - side / 2.0, right: x + side / 2.0, bottom: y + side / 2.0 }
+    }
+
+    #[test]
+    fn a_module_program_draws_its_logo_in_the_icon_box_and_any_other_app_its_own_face() {
+        let device = RenderDevice::new().expect("a render device");
+        let start = Start::new(Catalog::english());
+        let palette = Palette::CORRIDOR;
+        let glyph = TileGlyph::Letter('H');
+        for dpi in [96, 144] {
+            let side = 24.0;
+            let marked = drawn(&device, dpi, side, |context, bounds| {
+                start.draw_app_icon(context, &palette, (glyph, Some(ModuleLogo::Hexpick)), (bounds, 1.0), None)
+            });
+            let logo = drawn(&device, dpi, side, |context, bounds| draw_module_logo(context, bounds, ModuleLogo::Hexpick, &palette.logo, 1.0));
+            assert!(marked == logo, "the logo at {dpi}");
+            let plain = drawn(&device, dpi, side, |context, bounds| start.draw_app_icon(context, &palette, (glyph, None), (bounds, 1.0), None));
+            let face = drawn(&device, dpi, side, |context, bounds| start.draw_icon(context, &palette, glyph, bounds, 1.0, None));
+            assert!(plain == face && plain != logo, "an unmarked app keeps its face at {dpi}");
+        }
     }
 
     #[test]

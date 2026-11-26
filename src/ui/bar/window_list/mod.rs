@@ -28,6 +28,7 @@ mod tree;
 // -- Crate Imports --
 use crate::config::WindowButtons;
 use crate::ui::bar::hives::HiveFace;
+use crate::ui::ModuleLogo;
 use crate::ui::start::{IconOf, TileGlyph};
 
 pub use badges::{BadgeLook, OverlayShown, SlotBadge, overlay_picture_key};
@@ -86,9 +87,11 @@ pub struct WindowSlot {
     /// The colour of a hive one of its windows belongs to: its button wears
     /// that hive's tab.
     pub hive_tab: Option<String>,
-    /// One of Hexway's own windows: the logo stands in for its icon until
-    /// it is read, or with none.
+    /// One of Hexway's own windows: its button draws a logo, never the
+    /// program's icon resource.
     pub own: bool,
+    /// The module logo an own window's button draws; `None` is Hexway's.
+    pub own_logo: Option<ModuleLogo>,
     /// The glyph or letters the person chose for its app, in place of its
     /// icon.
     pub face: Option<SlotFace>,

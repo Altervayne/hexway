@@ -13,8 +13,7 @@ use GlyphStep::{Close, Line, Move};
 
 /// A module program's logo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no surface shows a module logo yet"))]
-pub(in crate::ui) enum ModuleLogo {
+pub enum ModuleLogo {
     /// A hexagonal aperture of six blades.
     Hexsnap,
     /// A honeycomb of seven cells, the centre one ringed by alternating petals.

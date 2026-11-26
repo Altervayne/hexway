@@ -109,7 +109,7 @@ pub use module_history::{
     Fact, FactLabel, HistoryAction, HistoryFilter, HistoryKind, HistoryMemory, HistoryNotice, HistoryToast, HistoryView, HistoryWindowFeed,
     MODULES_HISTORY_MINIMUM_SIZE, Strip, ThumbBox, WindowItem, thumb_pixels,
 };
-pub use glyphs::{LogoState, paint_own_icon};
+pub use glyphs::{LogoState, ModuleLogo, paint_own_icon};
 pub use hexpick::{
     HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control, pick_shortcut,
 };

@@ -15,6 +15,7 @@ mod canvas_text;
 mod color;
 mod composition;
 mod context_text;
+mod crossfade;
 mod device;
 mod dot_grid;
 mod fill;

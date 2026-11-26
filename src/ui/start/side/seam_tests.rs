@@ -129,6 +129,7 @@ mod tests {
             name: "Calculator".to_owned(),
             parsing_name: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".to_owned(),
             link_target: None,
+            module: None,
             is_new: false,
             jump_id: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".to_owned(),
         };

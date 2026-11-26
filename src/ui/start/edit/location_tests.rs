@@ -41,6 +41,7 @@ mod tests {
             name: parsing_name.to_owned(),
             parsing_name: parsing_name.to_owned(),
             link_target: link_target.map(str::to_owned),
+            module: None,
             is_new: false,
             jump_id: parsing_name.to_owned(),
         }

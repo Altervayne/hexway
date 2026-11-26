@@ -15,6 +15,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::caption_mark::CaptionMark;
 use super::geometry::{Regions, TITLE_HEIGHT};
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::target::Target;
@@ -23,9 +24,9 @@ use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, LogicalSize, RenderContext};
+use crate::ui::ModuleLogo;
 use crate::ui::converter::{ConverterTip, ConverterTipOwner};
 use crate::ui::copy::{HISTORY_REMOVE, HISTORY_VIEW_GRID, HISTORY_VIEW_LIST, MODULES_HISTORY_TITLE};
-use crate::ui::glyphs::history_glyphs::HISTORY;
 use crate::ui::module_history::{
     BARE_REMOVE_WIDTH, Drawn, HistoryAction, HistoryFilter, HistoryView, HistoryWindowFeed, HistoryWindowState,
     MODULES_HISTORY_SIZE, Scene, WindowTarget, draw_history_body,
@@ -53,6 +54,12 @@ impl SettingsView {
         view.focus = Some(Target::ModulesHistory(WindowTarget::Search));
         view.modules = Some(HistoryWindowState::new());
         view
+    }
+
+    /// The module program hosting the window, for its caption's logo; `None`
+    /// in Hexway.
+    pub fn modules_set_host(&mut self, host: Option<ModuleLogo>) {
+        self.host_logo = host;
     }
 
     /// Whether this view is the history window.
@@ -149,7 +156,8 @@ impl SettingsView {
     pub(super) fn draw_modules_history(&mut self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {
         let regions = self.regions();
         let catalog = self.catalog;
-        self.draw_fixed_title(context, palette, regions.title, (&HISTORY, catalog.text(MODULES_HISTORY_TITLE)), None)?;
+        let mark = CaptionMark::of_host(self.host_logo);
+        self.draw_fixed_title(context, palette, regions.title, (mark, catalog.text(MODULES_HISTORY_TITLE)), None)?;
         let Some(state) = self.modules.as_ref() else {
             return Ok(());
         };

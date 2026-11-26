@@ -42,6 +42,7 @@ pub(super) fn start_with(tag: &str, apps: &[&str]) -> Start {
                 name: (*name).to_owned(),
                 parsing_name: format!("App.{name}"),
                 link_target: None,
+                module: None,
                 is_new: false,
                 jump_id: String::new(),
             })

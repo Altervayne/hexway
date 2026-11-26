@@ -65,6 +65,7 @@ impl SettingsView {
             history_state: None,
             converter: None,
             modules: None,
+            host_logo: None,
         }
     }
 

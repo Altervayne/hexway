@@ -201,6 +201,7 @@ mod tests {
             name: "Browser".to_owned(),
             parsing_name: "Vendor.Browser".to_owned(),
             link_target: None,
+            module: None,
             is_new: false,
             jump_id: "Vendor.Browser.Id".to_owned(),
         }

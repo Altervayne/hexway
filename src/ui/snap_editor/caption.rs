@@ -1,4 +1,4 @@
-//! The title bar: the family icon, the product's name and the still's size,
+//! The title bar: Hexsnap's logo, the product's name and the still's size,
 //! then Undo and Redo as text actions beside the three caption buttons. An
 //! action with no step to walk is dimmed and takes no pointer; one with a step
 //! names it ("Undo: arrow"). Close turns the critical colour under the
@@ -12,7 +12,7 @@ use super::target::{CaptionPart, EditorTarget};
 use crate::config::BarStyle;
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
+use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
 use crate::screen_tools::{EditLabel, MarkTag};
 use crate::ui::controls::{CaptionButtonState, CaptionGlyph, draw_caption_button};
 use crate::ui::copy::{
@@ -20,7 +20,8 @@ use crate::ui::copy::{
     EDITOR_EDIT_HIGHLIGHTER, EDITOR_EDIT_MOVE, EDITOR_EDIT_PEN, EDITOR_EDIT_RECTANGLE, EDITOR_EDIT_RESIZE, EDITOR_EDIT_STEP,
     EDITOR_EDIT_STYLE, EDITOR_EDIT_TEXT, EDITOR_EDIT_TEXT_EDIT, EDITOR_REDO, EDITOR_REDO_STEP, EDITOR_UNDO, EDITOR_UNDO_STEP,
 };
-use crate::ui::glyphs::glyph_set::CAPTURE;
+use crate::ui::ModuleLogo;
+use crate::ui::glyphs::draw_module_logo;
 
 /// The icon's place and side, and the room before the words.
 const ICON_LEFT: f32 = 16.0;
@@ -74,7 +75,7 @@ impl EditorView {
         let ink = if self.active { palette.text_secondary } else { palette.text_tertiary };
         let middle = (title.top + title.bottom) / 2.0;
         let icon = LogicalRect { left: ICON_LEFT, top: middle - ICON_SIDE / 2.0, right: ICON_LEFT + ICON_SIDE, bottom: middle + ICON_SIDE / 2.0 };
-        context.stroke_glyph(&CAPTURE, icon, palette.accent, GlyphFinish::Round)?;
+        draw_module_logo(context, icon, ModuleLogo::Hexsnap, &palette.logo, 1.0)?;
         let (width, height) = (self.still.0.to_string(), self.still.1.to_string());
         let name = catalog.fill(EDITOR_CAPTION, [&width, &height]);
         let name_box = LogicalRect { left: WORDS_LEFT, right: title.right / 2.0, ..title };
@@ -144,9 +145,16 @@ impl EditorView {
 #[cfg(test)]
 mod tests {
     use super::{action_word, step_word};
+    use crate::config::{BarStyle, EditorState};
     use crate::locale::Catalog;
+    use crate::render::theme::Palette;
+    use crate::render::{Error as RenderError, GlyphFinish, LogicalRect, RenderContext, RenderDevice};
     use crate::screen_tools::{EditLabel, MarkTag};
+    use crate::ui::ModuleLogo;
     use crate::ui::copy::{EDITOR_REDO, EDITOR_REDO_STEP, EDITOR_UNDO, EDITOR_UNDO_STEP};
+    use crate::ui::glyphs::draw_module_logo;
+    use crate::ui::glyphs::glyph_set::CAPTURE;
+    use crate::ui::snap_editor::EditorView;
 
     const LABELS: [EditLabel; 14] = [
         EditLabel::Added(MarkTag::Pen),
@@ -191,5 +199,27 @@ mod tests {
             }
         }
         assert_eq!(action_word(french, (EDITOR_UNDO, EDITOR_UNDO_STEP), Some(EditLabel::Added(MarkTag::Arrow))), "Annuler\u{a0}: fl\u{e8}che");
+    }
+
+    /// The pixels of the 20 DIP square at 16, 10 of a 640 DIP square `paint` draws.
+    fn icon_box(device: &RenderDevice, paint: impl FnOnce(&mut RenderContext<'_>) -> Result<(), RenderError>) -> Vec<u8> {
+        const SIDE: usize = 640;
+        let drawn = device.draw_pixels(SIDE as u32, 96, paint).expect("drawn");
+        let bytes = drawn.bytes();
+        (10..30).flat_map(|row| bytes[(row * SIDE + 16) * 4..(row * SIDE + 36) * 4].to_vec()).collect()
+    }
+
+    #[test]
+    fn the_caption_wears_hexsnap_s_logo_and_never_the_capture_glyph() {
+        let device = RenderDevice::new().expect("a render device");
+        let palette = Palette::CORRIDOR;
+        let title = LogicalRect { left: 0.0, top: 0.0, right: 640.0, bottom: 40.0 };
+        let mark = LogicalRect { left: 16.0, top: 10.0, right: 36.0, bottom: 30.0 };
+        let mut view = EditorView::restored(&EditorState::default(), (1920, 1080), 96, true);
+        let caption = icon_box(&device, |context| view.draw_caption(context, (&palette, BarStyle::Premium, Catalog::english()), title));
+        let logo = icon_box(&device, |context| draw_module_logo(context, mark, ModuleLogo::Hexsnap, &palette.logo, 1.0));
+        let capture = icon_box(&device, |context| context.stroke_glyph(&CAPTURE, mark, palette.accent, GlyphFinish::Round));
+        assert!(caption == logo, "Hexsnap's logo in the icon box");
+        assert!(caption != capture, "not the capture glyph");
     }
 }

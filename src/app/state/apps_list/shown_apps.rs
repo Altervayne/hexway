@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::module_apps::{module_of, own_folder};
 use crate::app::windows::app_lookup::start_app_jump_list_id;
 use crate::app::windows::pin_identity::{Shown, pin_shown, shown_identity, tile_identity};
 use crate::app::windows::program_cache::held;
@@ -91,6 +92,7 @@ impl AppState {
     /// it shows instead.
     pub(in crate::app::state) fn hand_apps_to_start(&mut self) {
         let first = self.apps.first.clone().unwrap_or_default();
+        let own = own_folder();
         let list = AppList {
             known: self.apps.known,
             apps: self
@@ -103,6 +105,7 @@ impl AppState {
                         name: app.display_name.clone(),
                         parsing_name: app.parsing_name.clone(),
                         link_target: app.link_target.clone(),
+                        module: app.link_target.as_deref().zip(own).and_then(|(target, folder)| module_of(target, folder)),
                         is_new: !first.contains(&name) && !self.apps.opened.contains(&name),
                         jump_id: start_app_jump_list_id(app).0,
                     }

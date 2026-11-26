@@ -9,7 +9,8 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use crate::platform::{ProgramIdentity, SystemEvent};
+use crate::platform::{HEXPICK, HEXSNAP, HEXSPAN, ProgramIdentity, SystemEvent};
+use crate::ui::ModuleLogo;
 
 /// Which program `AppState` runs as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +24,17 @@ impl AppRole {
     /// Whether it runs as a module's own program.
     pub(crate) fn is_module(self) -> bool {
         matches!(self, AppRole::Module(_))
+    }
+
+    /// The logo of the module's program this runs as; `None` as Hexway.
+    pub(crate) fn logo(self) -> Option<ModuleLogo> {
+        match self {
+            AppRole::Hexway => None,
+            AppRole::Module(own) if own == HEXPICK => Some(ModuleLogo::Hexpick),
+            AppRole::Module(own) if own == HEXSNAP => Some(ModuleLogo::Hexsnap),
+            AppRole::Module(own) if own == HEXSPAN => Some(ModuleLogo::Hexspan),
+            AppRole::Module(_) => None,
+        }
     }
 
     /// Whether it opens a tool of `module`: Hexway every module's; a
@@ -212,6 +224,15 @@ mod tests {
     };
     use std::time::{Duration, Instant};
     use crate::platform::{HEXPICK, HEXSNAP, HEXSPAN, SystemEvent};
+    use crate::ui::ModuleLogo;
+
+    #[test]
+    fn a_module_s_program_wears_its_logo_and_hexway_none() {
+        assert_eq!(AppRole::Hexway.logo(), None);
+        assert_eq!(AppRole::Module(HEXSNAP).logo(), Some(ModuleLogo::Hexsnap));
+        assert_eq!(AppRole::Module(HEXPICK).logo(), Some(ModuleLogo::Hexpick));
+        assert_eq!(AppRole::Module(HEXSPAN).logo(), Some(ModuleLogo::Hexspan));
+    }
 
     #[test]
     fn hexway_opens_every_module_s_tool_and_a_module_only_its_own() {

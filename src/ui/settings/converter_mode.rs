@@ -10,6 +10,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::caption_mark::CaptionMark;
 use super::geometry::{Regions, TITLE_HEIGHT};
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::target::Target;
@@ -117,7 +118,7 @@ impl SettingsView {
         let regions = self.regions();
         let catalog = self.catalog;
         let pin = (Target::Converter(ConverterTarget::Pin), self.converter.as_ref().is_some_and(|state| state.pinned));
-        self.draw_fixed_title(context, palette, regions.title, (&SWAP, catalog.text(CONVERTER_TITLE)), Some(pin))?;
+        self.draw_fixed_title(context, palette, regions.title, (CaptionMark::Glyph(&SWAP), catalog.text(CONVERTER_TITLE)), Some(pin))?;
         let Some(state) = self.converter.as_mut() else {
             return Ok(());
         };

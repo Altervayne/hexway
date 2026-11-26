@@ -10,6 +10,7 @@
 // -- Crate Imports --
 use super::content::RowText;
 use super::geometry::PAGE_PADDING;
+use super::group_logo::group_logo;
 use super::head_layout::lay_out_head;
 use super::model::SettingsModel;
 use super::pages::Page;
@@ -24,6 +25,7 @@ use super::sheet::{SHEET_GAP, SheetLayout, SheetOwner, group_owner};
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalRect, TextStyle};
 use crate::ui::controls::wrap;
+use crate::ui::ModuleLogo;
 use crate::ui::copy::Phrase;
 
 pub(in crate::ui) const GROUP_HEIGHT: f32 = 32.0;
@@ -68,11 +70,13 @@ pub(in crate::ui) enum Block {
         reason: Reason,
         lines: Vec<String>,
     },
-    /// A group's heading, with its info button when the group has a sheet.
+    /// A group's heading, with its module's logo before the name and its
+    /// info button after it when the group has a sheet.
     Group {
         bounds: LogicalRect,
         title: String,
         sheet: Option<SheetOwner>,
+        logo: Option<ModuleLogo>,
     },
     /// The sheet open under its row, or atop its group's card.
     Sheet(SheetLayout),
@@ -213,7 +217,8 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
             group = Some(spec.group);
             let bounds = rect(input.column_left, y, input.column_left + input.column_width, y + GROUP_HEIGHT);
             let title = input.catalog.text(spec.group).to_owned();
-            layout.blocks.push(Block::Group { bounds, title, sheet: group_owner(spec.group) });
+            let (sheet, logo) = (group_owner(spec.group), group_logo(spec.group));
+            layout.blocks.push(Block::Group { bounds, title, sheet, logo });
             y += GROUP_HEIGHT;
             card_top = y;
             first = true;

@@ -16,6 +16,7 @@
 #[cfg(test)]
 mod apps_list_tests;
 pub(super) mod program_names;
+mod module_apps;
 mod shown_apps;
 mod slot_location;
 mod update_target;

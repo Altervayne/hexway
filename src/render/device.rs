@@ -35,6 +35,7 @@ use windows::core::Interface;
 // -- Crate Imports --
 use super::Error;
 use super::big_image::BigImage;
+use super::crossfade::Crossfades;
 use super::frame_image::FrameBitmap;
 use super::image_cache::ImageCache;
 use super::opacity::SurfaceOpacity;
@@ -63,6 +64,7 @@ pub struct RenderDevice {
     frames: RefCell<Vec<FrameBitmap>>,
     /// The documents' tiled base images, outside the cache's budget too.
     big_images: RefCell<Vec<BigImage>>,
+    pub(super) crossfades: RefCell<Crossfades>,
     /// Always one device pixel wide: island and plate borders.
     hairline_style: ID2D1StrokeStyle1,
     /// Miter joins and flat caps, scaled with the frame: console glyphs and
@@ -125,6 +127,7 @@ impl RenderDevice {
             images: RefCell::new(ImageCache::new()),
             frames: RefCell::new(Vec::new()),
             big_images: RefCell::new(Vec::new()),
+            crossfades: RefCell::default(),
             hairline_style,
             glyph_style,
             round_style,

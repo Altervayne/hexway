@@ -9,8 +9,8 @@ use crate::locale::{TemplateKey, TextKey};
 
 pub const PAGE_SCREEN_TOOLS: TextKey = TextKey::new("settings.page.screen_tools");
 
-const GROUP_HEXPICK: TextKey = TextKey::new("settings.group.hexpick");
-const GROUP_HEXSPAN: TextKey = TextKey::new("settings.group.hexspan");
+pub const GROUP_HEXPICK: TextKey = TextKey::new("settings.group.hexpick");
+pub const GROUP_HEXSPAN: TextKey = TextKey::new("settings.group.hexspan");
 
 pub const PICK_HOTKEY_STEP: TextKey = TextKey::new("settings.row.pick_hotkey.step");
 pub const PICK_HOTKEY: RowCopy = copy(

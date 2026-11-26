@@ -4,7 +4,7 @@
 //! holding the base surface, and the layers above it. A new base surface (for a
 //! new size, scale, opacity, or device) is staged, drawn, and only then made the
 //! base visual's content, in the same commit as its first frame; layer changes
-//! made in a frame land in that same commit.
+//! made in a frame land in that same commit, and so does a crossfade's start.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::ID2D1DeviceContext;
@@ -16,12 +16,13 @@ use windows::Win32::Graphics::DirectComposition::{
 use super::Error;
 use super::color::Color;
 use super::composition::{build_tree, create_composition_surface};
+use super::crossfade::SurfaceCrossfade;
 use super::device::RenderDevice;
 use super::frame::{FrameTarget, draw_frame};
 use super::geometry::{DpiScale, LogicalPoint};
 use super::layers::{LayerFrame, LayerPainter, LayerTree, MotionScale};
 use super::opacity::SurfaceOpacity;
-use super::presence::{Presence, PresenceObjects};
+use super::presence::PresenceObjects;
 use super::render_context::{RenderContext, draw_error};
 use crate::platform::{PhysicalPoint, PhysicalSize, WindowHandle};
 
@@ -36,25 +37,26 @@ use crate::platform::{PhysicalPoint, PhysicalSize, WindowHandle};
 /// logical DIPs, scaled by the stored DPI.
 pub struct WindowSurface {
     context: ID2D1DeviceContext,
-    composition_device: IDCompositionDevice,
+    pub(super) composition_device: IDCompositionDevice,
     /// Held only to keep the window composed. Optional so `rebind` can release
     /// it before the replacement is created.
     _target: Option<IDCompositionTarget>,
     root: IDCompositionVisual,
-    base: IDCompositionVisual,
+    pub(super) base: IDCompositionVisual,
     pub(super) presence: PresenceObjects,
     layers: LayerTree,
     /// The surface on screen; `None` until a first frame shows one.
-    shown: Option<IDCompositionSurface>,
+    pub(super) shown: Option<IDCompositionSurface>,
     /// A surface waiting for its first frame. The next draw draws into it and
     /// puts it on screen in the same commit; until then the window keeps
     /// showing what it showed.
-    staged: Option<IDCompositionSurface>,
-    opacity: SurfaceOpacity,
+    pub(super) staged: Option<IDCompositionSurface>,
+    pub(super) opacity: SurfaceOpacity,
+    pub(super) crossfade: SurfaceCrossfade,
     window: WindowHandle,
     physical_width: u32,
     physical_height: u32,
-    dpi: u32,
+    pub(super) dpi: u32,
 }
 
 impl WindowSurface {
@@ -79,6 +81,7 @@ impl WindowSurface {
             shown: None,
             staged: Some(staged),
             opacity,
+            crossfade: SurfaceCrossfade::default(),
             window,
             physical_width: physical_size.width,
             physical_height: physical_size.height,
@@ -91,7 +94,8 @@ impl WindowSurface {
     /// no motion), the presence the window had, and a staged surface sized
     /// from the live window rather than the stored size, which a resize that
     /// failed meanwhile left stale, and the DPI reset to the window's. The
-    /// window shows nothing until the next draw.
+    /// window shows nothing until the next draw; a crossfade under way goes
+    /// with the old device, and the new one asks none.
     pub fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), Error> {
         // A window holds one composition target at a time: creating the new one
         // while the old one lives fails, so the old one is released first. The
@@ -122,6 +126,7 @@ impl WindowSurface {
         self.layers = LayerTree::default();
         self.shown = None;
         self.staged = Some(staged);
+        self.crossfade = SurfaceCrossfade::default();
         self.physical_width = physical_size.width;
         self.physical_height = physical_size.height;
         self.dpi = self.window.dpi();
@@ -246,12 +251,6 @@ impl WindowSurface {
         }
     }
 
-    /// Set how the window arrives or leaves; it lands with the next commit.
-    pub fn set_presence(&mut self, presence: Presence, motion_scale: MotionScale) -> Result<(), Error> {
-        self.presence
-            .set(&self.composition_device, presence, self.dpi, motion_scale)
-    }
-
     /// The DPI its frames draw at, and its size in physical pixels.
     pub fn scale_and_size(&self) -> (u32, PhysicalSize) {
         (self.dpi, PhysicalSize { width: self.physical_width, height: self.physical_height })
@@ -271,6 +270,7 @@ impl WindowSurface {
         background: Color,
         paint: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
+        self.take_crossfade(render_device)?;
         let Some(surface) = self.staged.as_ref().or(self.shown.as_ref()).cloned() else {
             return Ok(());
         };
@@ -289,6 +289,7 @@ impl WindowSurface {
                 self.base.SetContent(&staged).map_err(draw_error)?;
             }
             self.shown = Some(staged);
+            self.crossfade.shown_size = Some(self.scale_and_size().1);
         }
         Ok(())
     }

@@ -131,6 +131,10 @@ mod tests {
             assert!(twin.is_none(), "timer {id} in {path} is also declared in {}", twin.map_or("", |(_, other)| other));
         }
         assert!(declared.iter().any(|(id, _)| *id == CONVERTER_TIP_TIMER.0), "the converter tip's timer is among them");
+        // The private timers, handled by their own modules before the routing.
+        for private in [65, 68, 69] {
+            assert!(declared.iter().any(|(id, _)| *id == private), "private timer {private} is among them");
+        }
     }
 
     #[test]
@@ -138,6 +142,7 @@ mod tests {
         let highest = HOST_TIMERS
             .iter()
             .map(|(timer, _)| timer.0)
+            .chain(declared_ids().into_iter().map(|(id, _)| id))
             .max()
             .unwrap_or(0);
         let unknown = TimerId(highest + 1);

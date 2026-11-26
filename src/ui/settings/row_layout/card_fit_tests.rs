@@ -13,7 +13,8 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{LayerPainter, LogicalRect, LogicalSize, RenderDevice};
 use crate::ui::settings::band_model::{BandChoice, band_lines};
-use crate::ui::settings::layout::Block;
+use crate::ui::ModuleLogo;
+use crate::ui::settings::layout::{Block, GROUP_HEIGHT};
 use crate::ui::settings::model::ClipboardSpace;
 use crate::ui::settings::pages::Page;
 use crate::ui::settings::rows::RowId;
@@ -183,6 +184,33 @@ fn the_history_group_and_the_bar_page_stay_in_their_cards_in_every_state_of_the_
                     assert_eq!(hit(Target::Button(RowId::ManageHistory)), page == Page::ScreenTools, "the way to the window");
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn the_screen_tools_page_heads_the_three_modules_with_their_logo_and_no_other_group() {
+    let device = RenderDevice::new().expect("a render device");
+    for tag in ["en", "fr"] {
+        let catalog = Catalog::bundled(tag).expect("a bundled catalog");
+        for width in [SETTINGS_MINIMUM_SIZE.width, SETTINGS_SIZE.width, 1900.0] {
+            let mut view = view(catalog, width);
+            view.activate(Target::Nav(Page::ScreenTools), Instant::now());
+            draw(&device, &mut view);
+            let heads: Vec<_> = view
+                .layout
+                .blocks
+                .iter()
+                .filter_map(|block| match block {
+                    Block::Group { bounds, logo, .. } => Some((*logo, bounds.height())),
+                    _ => None,
+                })
+                .collect();
+            let logos: Vec<_> = heads.iter().filter_map(|(logo, _)| *logo).collect();
+            assert_eq!(logos, [ModuleLogo::Hexpick, ModuleLogo::Hexspan, ModuleLogo::Hexsnap], "{tag} at {width}");
+            assert!(heads.iter().all(|(_, height)| *height == GROUP_HEIGHT), "the head keeps its height");
+            assert!(heads.len() > logos.len(), "a group of Hexsnap's recording has none");
+            assert_eq!(strays(&view), [], "the head's info button and the rows stay in their cards");
         }
     }
 }

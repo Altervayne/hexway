@@ -13,7 +13,6 @@ use crate::render::{Color, Error as RenderError, LogicalPoint, LogicalRect, Rend
 
 /// `logo` in `inks` at `opacity`, centred in the square `bounds`, grown to
 /// 16 DIP when smaller, as Hexway's logo is.
-#[cfg_attr(not(test), expect(dead_code, reason = "no surface shows a module logo yet"))]
 pub(in crate::ui) fn draw_module_logo(
     context: &mut RenderContext<'_>,
     bounds: LogicalRect,

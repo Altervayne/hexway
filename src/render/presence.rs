@@ -192,6 +192,17 @@ impl PresenceObjects {
 }
 
 impl WindowSurface {
+    /// Set how the window arrives or leaves; it lands with the next commit.
+    pub fn set_presence(&mut self, presence: Presence, motion_scale: MotionScale) -> Result<(), Error> {
+        let was_visible = self.presence.is_visible();
+        self.presence
+            .set(&self.composition_device, presence, self.dpi, motion_scale)?;
+        if !was_visible && self.presence.is_visible() {
+            self.crossfade.opened();
+        }
+        Ok(())
+    }
+
     /// How long the window's arrival or leaving still runs after `now`.
     pub fn presence_remaining(&self, now: Instant) -> Duration {
         self.presence.remaining(now)

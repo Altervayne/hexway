@@ -45,6 +45,8 @@ pub(super) mod status_glyphs;
 pub(super) use glyph_tools::action_glyph;
 pub(super) use loading::{LoadingBoxes, waits_for};
 pub(super) use logo::{LOGO, draw_caption_logo, draw_listed_glyph, draw_logo, logo_stands_alone};
+pub use module_logos::ModuleLogo;
+pub(super) use module_logo_draw::draw_module_logo;
 pub(super) use own_logo::draw_own_logo;
 pub use own_logo::paint_own_icon;
 pub use start_logo::LogoState;

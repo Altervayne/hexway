@@ -241,6 +241,7 @@ impl AppState {
             hive: None,
             hive_tab: None,
             own: false,
+            own_logo: None,
             face: face.map(SlotFace),
             badge: self.entries_badge(&entries),
         }

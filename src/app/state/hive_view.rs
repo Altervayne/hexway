@@ -134,6 +134,7 @@ impl AppState {
             children: self.hive_member_rows(hive, candidates),
             hive_tab: None,
             own: false,
+            own_logo: None,
             face: None,
             badge: Default::default(),
             hive: Some(HiveFace {

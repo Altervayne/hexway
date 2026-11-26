@@ -4,10 +4,12 @@
 //! takes the app's icon through its own look; the rest ask here.
 
 // -- Crate Imports --
+use super::apps::StartApp;
 use super::icons::IconOf;
 use super::tile_face::icon_fit;
 use super::tiles::TileGlyph;
 use crate::config::{AppIcon, AppIconTarget, TileIcon, TileTarget, app_icon_for};
+use crate::ui::ModuleLogo;
 use crate::ui::copy::upper_letter;
 use crate::ui::glyphs::glyph_tokens::glyph_for_token;
 
@@ -51,6 +53,13 @@ pub(super) fn face_of_icon(icons: &[AppIcon], of: &IconOf) -> Option<AppFace> {
     app_face(icons, &target)
 }
 
+/// The module logo `app` shows in place of the shell's icon: its module's,
+/// unless the person chose a face for the app, which wins.
+pub(super) fn shown_module_logo(icons: &[AppIcon], app: &StartApp) -> Option<ModuleLogo> {
+    let chosen = face_of_icon(icons, &IconOf::App(app.parsing_name.clone()));
+    app.module.filter(|_| chosen.is_none())
+}
+
 /// The icon and the glyph an app shows: `icon` and `glyph` as they are, or
 /// the person's choice in their place.
 pub(super) fn shown_face(
@@ -86,10 +95,28 @@ pub(super) fn target_of(target: Option<&TileTarget>) -> Option<AppIconTarget> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppFace, face_of_icon};
+    use super::{AppFace, face_of_icon, shown_module_logo};
     use crate::config::store_from_text;
+    use crate::ui::ModuleLogo;
+    use crate::ui::start::apps::StartApp;
     use crate::ui::start::icons::IconOf;
     use crate::ui::start::tiles::TileGlyph;
+
+    #[test]
+    fn a_module_program_shows_its_logo_unless_the_person_chose_a_face_for_it() {
+        let app = |parsing_name: &str| StartApp {
+            name: "Hexpick".to_owned(),
+            parsing_name: parsing_name.to_owned(),
+            link_target: None,
+            module: Some(ModuleLogo::Hexpick),
+            is_new: false,
+            jump_id: String::new(),
+        };
+        let store = store_from_text("[app_icon.a]\ntarget = app:Pkg!App\nicon = letters:ab\n");
+        let icons = store.start().app_icons();
+        assert_eq!(shown_module_logo(icons, &app("other")), Some(ModuleLogo::Hexpick));
+        assert_eq!(shown_module_logo(icons, &app("pkg!app")), None, "the chosen face wins");
+    }
 
     #[test]
     fn an_app_with_a_chosen_icon_shows_it_and_another_keeps_its_own() {

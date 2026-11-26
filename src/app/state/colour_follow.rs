@@ -4,7 +4,9 @@
 //! gone quiet. A fact that differs from the one held is stored and resolved
 //! again through the settings' own reconcile, which repaints every window
 //! when the palette changed; with a mode that is not `system` the palette
-//! does not move and nothing redraws.
+//! does not move and nothing redraws. A switch that crossfades the windows
+//! times one more host timer, which releases the faded frames once the fades
+//! have run.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -18,6 +20,9 @@ use crate::platform::{TimerId, WindowHandle, system_uses_light_theme};
 /// its wait.
 const COLOUR_SETTLE_TIMER: TimerId = TimerId(68);
 const COLOUR_SETTLE: Duration = Duration::from_millis(300);
+
+/// The one-shot host timer that releases the frames a crossfade faded out.
+const CROSSFADE_SETTLE_TIMER: TimerId = TimerId(69);
 
 /// The ground fact to store when `read` differs from the `stored` one.
 fn fact_to_follow(stored: bool, read: bool) -> Option<bool> {
@@ -34,9 +39,17 @@ impl AppState {
     }
 
     /// The settle on `window`, when `timer` is it: read the fact once and
-    /// follow it. Returns whether `timer` was the settle's.
+    /// follow it; or the crossfade's, when it is that one. Returns whether
+    /// `timer` was either.
     pub(super) fn on_colour_settle_timer(&mut self, window: WindowHandle, timer: TimerId) -> bool {
-        if timer != COLOUR_SETTLE_TIMER || window != self.host.handle() {
+        if window != self.host.handle() {
+            return false;
+        }
+        if timer == CROSSFADE_SETTLE_TIMER {
+            self.settle_crossfades();
+            return true;
+        }
+        if timer != COLOUR_SETTLE_TIMER {
             return false;
         }
         window.stop_timer(COLOUR_SETTLE_TIMER);
@@ -45,6 +58,22 @@ impl AppState {
             self.reconcile(ReconcileCause::SettingsChange);
         }
         true
+    }
+
+    /// Release the frames whose crossfade has run, and wait again for the
+    /// rest, or for a frame that can still take the fade.
+    pub(super) fn settle_crossfades(&mut self) {
+        let host = self.host.handle();
+        host.stop_timer(CROSSFADE_SETTLE_TIMER);
+        match self.render_device.settle_crossfades() {
+            Ok(None) => {}
+            Ok(Some(wait)) => {
+                if let Err(error) = host.start_interval_timer(CROSSFADE_SETTLE_TIMER, wait) {
+                    eprintln!("hexway: the crossfade could not be timed: {error}");
+                }
+            }
+            Err(error) => self.note_render_failure("crossfade settle failed", &error),
+        }
     }
 }
 

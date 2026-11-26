@@ -9,6 +9,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::caption_mark::CaptionMark;
 use super::geometry::Regions;
 use super::outcome::{CaptionCommand, ColourAction, SettingsAction, SettingsOutcome};
 use super::target::Target;
@@ -17,11 +18,10 @@ use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, Glyph, GlyphFinish, LogicalRect, MotionScale, RenderContext, Shape, TextAlignment,
-    TextStyle,
+    Error as RenderError, Fill, GlyphFinish, LogicalRect, MotionScale, RenderContext, Shape, TextAlignment, TextStyle,
 };
+use crate::ui::ModuleLogo;
 use crate::ui::glyphs::glyph_edit::PIN;
-use crate::ui::glyphs::glyph_instruments::EYEDROPPER;
 use crate::ui::hexpick::{
     HISTORY_SIZE, HistoryState, HistoryTarget, Scene, colour_in_format, draw_history_body, list_height, list_rect,
 };
@@ -90,7 +90,7 @@ impl SettingsView {
         let regions = self.regions();
         let title = self.catalog.text(copy::HISTORY_TITLE);
         let pin = (Target::History(HistoryTarget::Pin), self.keeps_on_top());
-        self.draw_fixed_title(context, palette, regions.title, (&EYEDROPPER, title), Some(pin))?;
+        self.draw_fixed_title(context, palette, regions.title, (CaptionMark::Module(ModuleLogo::Hexpick), title), Some(pin))?;
         let Some(state) = self.history_state.clone() else {
             return Ok(());
         };
@@ -120,7 +120,7 @@ impl SettingsView {
         self.draw_thumb(context, palette)
     }
 
-    /// The title bar of a window of a fixed size: its glyph, its name, Keep
+    /// The title bar of a window of a fixed size: its mark, its name, Keep
     /// on top (`pin`, and whether it is on, for a window that has one),
     /// Minimize and Close.
     pub(super) fn draw_fixed_title(
@@ -128,13 +128,12 @@ impl SettingsView {
         context: &mut RenderContext<'_>,
         palette: &Palette,
         bounds: LogicalRect,
-        (glyph, name): (&Glyph, &str),
+        (mark, name): (CaptionMark<'_>, &str),
         pin: Option<(Target, bool)>,
     ) -> Result<(), RenderError> {
         context.fill_rect(bounds, palette.surface_base)?;
         let ink = if self.active { palette.text_secondary } else { palette.text_tertiary };
-        let icon = LogicalRect { left: 16.0, top: 10.0, right: 36.0, bottom: 30.0 };
-        context.stroke_glyph(glyph, icon, palette.accent, GlyphFinish::Round)?;
+        mark.draw(context, palette)?;
         let title = LogicalRect { left: 48.0, right: bounds.right / 2.0, ..bounds };
         context.draw_text(name, TextStyle::Caption, title, ink, TextAlignment::Leading)?;
         let cells = self.regions().caption_cells();

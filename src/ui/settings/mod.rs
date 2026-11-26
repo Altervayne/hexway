@@ -12,6 +12,7 @@ mod band_list;
 mod band_menu;
 mod band_model;
 mod band_tools;
+mod caption_mark;
 mod capture;
 mod capture_input;
 mod clipboard_meter;
@@ -50,6 +51,7 @@ mod focus;
 mod frame_draw;
 mod get_started;
 mod geometry;
+mod group_logo;
 mod head_layout;
 mod header_draw;
 mod history;
@@ -250,4 +252,7 @@ pub struct SettingsView {
     converter: Option<crate::ui::converter::ConverterState>,
     /// What the history window holds, when this view is one.
     modules: Option<crate::ui::module_history::HistoryWindowState>,
+    /// The module program hosting the window: its logo on the history
+    /// window's caption; Hexway's own logo when none does.
+    host_logo: Option<crate::ui::ModuleLogo>,
 }

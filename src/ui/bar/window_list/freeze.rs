@@ -151,6 +151,7 @@ mod tests {
             hive: None,
             hive_tab: None,
             own: false,
+            own_logo: None,
             face: None,
             badge: Default::default(),
         }

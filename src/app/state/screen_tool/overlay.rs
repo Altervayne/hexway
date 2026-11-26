@@ -137,7 +137,7 @@ impl AppState {
                 let control = modifiers_held().control;
                 let screen = SpanScreen { bounds, tool, loupe_on: loupe.shown(), loupe: shown, work_area, phase, control };
                 let mut painter = SpanPainter { bar, screen, palette: &palette, instrument: &instrument, style, catalog, frame: &mut frame };
-                instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
+                instance.surface.draw_with_layers(&self.render_device, instrument.surface_base, motion, &mut painter)
             }
             ActiveTool::Pick(tool) => {
                 let under = tool.pointer().filter(|at| bounds.contains(*at)).zip(tool.colour());
@@ -148,7 +148,7 @@ impl AppState {
                 let last_pick = session.kept.as_ref().map(KeptPick::chip);
                 let screen = PickScreen { bounds, loupe: shown, work_area, phase, last_pick, frame_lit };
                 let mut painter = PickPainter { bar, screen, palette: &palette, instrument: &instrument, style, catalog, frame: &mut frame };
-                instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
+                instance.surface.draw_with_layers(&self.render_device, instrument.surface_base, motion, &mut painter)
             }
             ActiveTool::Snap(tool) => {
                 let centre = loupe_at(&session.tool, session.pointer).filter(|at| loupe.shown() && bounds.contains(*at));
@@ -161,7 +161,7 @@ impl AppState {
                 let held = held_words.as_ref().map(|words| HeldFacts { size: words.size, note: words.note.as_deref(), record_off: words.record_off });
                 let screen = CaptureScreen { bounds, screens, tool, titles, loupe_on: loupe.shown(), loupe: shown, work_area, phase, control, held };
                 let mut painter = CapturePainter { bar, screen, palette: &palette, instrument: &instrument, style, catalog, frame: &mut frame };
-                instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
+                instance.surface.draw_with_layers(&self.render_device, instrument.surface_base, motion, &mut painter)
             }
         };
         // A "..." menu left open on a bar that now fits whole closes.

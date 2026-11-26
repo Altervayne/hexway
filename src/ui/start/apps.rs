@@ -9,6 +9,7 @@
 use super::icons::IconOf;
 use crate::config::{ItemAddress, StartLayout, StartTile, TileTarget};
 use crate::locale::folded_text;
+use crate::ui::ModuleLogo;
 
 /// One installed app.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,6 +19,9 @@ pub struct StartApp {
     pub parsing_name: String,
     /// The program a shortcut points at, for "Open file location".
     pub link_target: Option<String>,
+    /// The module whose program this is, in Hexway's own folder: Start draws
+    /// its logo in place of the shell's icon.
+    pub module: Option<ModuleLogo>,
     /// It appeared since Start first listed the apps, and has not been opened.
     pub is_new: bool,
     /// The ID Windows keeps its jump list under.
@@ -168,6 +172,7 @@ mod tests {
                 name: "Calculator".to_owned(),
                 parsing_name: calculator.to_lowercase(),
                 link_target: None,
+                module: None,
                 is_new: false,
                 jump_id: calculator.to_lowercase(),
             }],

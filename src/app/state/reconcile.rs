@@ -188,7 +188,7 @@ impl AppState {
         self.follow_notice_bars();
         self.offer_new_screen_notice();
         if recolours {
-            self.repaint_with_palette();
+            self.repaint_with_palette(&palette);
         }
         // A re-dock re-fits a maximized settings window while the reconcile
         // waits on the shell, and that size change was dropped.
