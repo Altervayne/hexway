@@ -38,6 +38,8 @@ pub enum SettingKey {
     /// A minimized window's preview shows Windows' image of it.
     MinimizedPreviews,
     ClockSeconds,
+    /// Whether the bar's far corner is the Show desktop button.
+    ShowDesktopButton,
     SampleInterval,
     Language,
     NewScreens,
@@ -104,7 +106,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 75] = [
+    pub const ALL: [SettingKey; 76] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -133,6 +135,7 @@ impl SettingKey {
         SettingKey::PreviewDelay,
         SettingKey::MinimizedPreviews,
         SettingKey::ClockSeconds,
+        SettingKey::ShowDesktopButton,
         SettingKey::SampleInterval,
         SettingKey::Language,
         SettingKey::NewScreens,

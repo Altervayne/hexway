@@ -46,6 +46,8 @@ pub(super) struct BarSpec {
     /// Whether the Start button widens into a search field where there is
     /// room.
     pub(super) start_search: StartButtonSearch,
+    /// Whether the far corner is the Show desktop button.
+    pub(super) show_desktop: bool,
 }
 
 /// The icons the status cluster shows of the `wanted` ones: the battery only
@@ -83,6 +85,7 @@ impl BarSpec {
             media_place: settings.media.place,
             centred_media_place: settings.media.place_centred,
             start_search: look.start_button.search,
+            show_desktop: look.show_desktop_button,
         }
     }
 
@@ -103,6 +106,7 @@ impl BarSpec {
             media_place: self.media_place,
             centred_media_place: self.centred_media_place,
             start_search: self.start_search,
+            show_desktop: self.show_desktop,
         }
     }
 

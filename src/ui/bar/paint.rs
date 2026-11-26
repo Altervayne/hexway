@@ -1,12 +1,13 @@
 //! The bar's frame: lay out for the bar's current size, then draw shadows,
 //! containers, the console logo's glow, separators, the docked Show desktop
-//! sliver's rule, plates, each element's
+//! sliver in its tone, plates, each element's
 //! content clipped to its rect, and the console's open ticks. The layout drawn
 //! is kept as the hit-test cache. When the islands are layers of their own,
 //! the base draws nothing and each island's layer draws its part.
 
 // -- Crate Imports --
 use super::layout::{BarLayout, LayoutModule, PlacedElement, TrayFit, Zone, lay_out_zones};
+use super::sliver::{SliverTone, draw_sliver};
 use super::spec::Orientation;
 use super::spec::{BarLook, ModuleKind, WidgetFrame};
 use super::window_list::{ButtonContent, OVERFLOW_KEY, WindowListInput, draw_window_button};
@@ -146,7 +147,8 @@ impl Bar {
         }
         containers::draw_separators(context, layout, palette)?;
         if let Some(sliver) = layout.show_desktop.filter(|_| !self.spec.is_islands()) {
-            containers::draw_sliver_rule(context, sliver, self.spec.orientation(), palette)?;
+            let tone = SliverTone::of(self.interaction.sliver_hovered, self.interaction.sliver_pressed);
+            draw_sliver(context, sliver, (self.spec.orientation(), tone), palette)?;
         }
         for element in &layout.elements {
             if matches!(element.kind, ModuleKind::WindowList | ModuleKind::Media) {

@@ -12,12 +12,21 @@ use super::rows::FlyoutRow;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 
-/// A tip's narrowest and widest, and its room around the name.
-const TIP_NARROWEST: f32 = 48.0;
+/// A tip's narrowest and widest, and its room around the name. The narrowest
+/// is the tip's height (its row and the padding over and under it), so a
+/// one-character tip is square, never narrower than tall.
+const TIP_NARROWEST: f32 = 28.0;
 pub(super) const TIP_WIDEST: f32 = 240.0;
 const TIP_PADDING: f32 = 8.0;
-/// A generous width for one character of a tip's name.
+/// A generous width for one character of a tip's name, used until the name
+/// is measured.
 const TIP_CHARACTER: f32 = 7.0;
+
+/// A tip's panel width for a name `measured` wide: the same room on both
+/// sides, within the tip's bounds.
+pub(super) fn tip_width(measured: f32) -> f32 {
+    (measured.ceil() + TIP_PADDING * 2.0).clamp(TIP_NARROWEST, TIP_WIDEST)
+}
 
 /// Whether a surface holds the focus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,8 +122,11 @@ impl WindowFlyout {
     pub(super) fn panel_width(&self) -> f32 {
         match (self.kind, self.rows.first()) {
             (FlyoutKind::Tip, Some(FlyoutRow::Tip { text })) => {
-                let name = text.chars().count() as f32 * TIP_CHARACTER;
-                (name + TIP_PADDING * 2.0).clamp(TIP_NARROWEST, TIP_WIDEST)
+                if self.fitted.width > 0.0 {
+                    self.fitted.width
+                } else {
+                    tip_width(text.chars().count() as f32 * TIP_CHARACTER)
+                }
             }
             _ => self.kind.width(),
         }
@@ -155,6 +167,15 @@ mod tests {
                 card: Default::default(),
             })
             .collect()
+    }
+
+    #[test]
+    fn a_tip_follows_its_measured_name_and_the_estimate_when_the_measure_fails() {
+        let mut tip = WindowFlyout::tip("Mail", BarStyle::Console, Catalog::english());
+        tip.fit_text(&|_, _| 0.0);
+        assert_eq!(tip.panel_width(), 4.0 * 7.0 + 16.0, "a zero measure keeps the estimate");
+        tip.fit_text(&|_, _| 20.0);
+        assert_eq!(tip.panel_width(), 36.0, "the measured name and 8 each side");
     }
 
     #[test]

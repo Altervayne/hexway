@@ -1,5 +1,6 @@
 //! The bar's status side in its layout: the Show desktop sliver holds the
-//! far end's margin on every form, edge and size, apart from every hit area;
+//! far end's margin on every form, edge and size, apart from every hit area,
+//! lights under the pointer, and gives its room to the hits when it is off;
 //! the clock is a button; and the world clocks stand before the clock and
 //! are the last to leave a short bar, after the Start field and telemetry.
 
@@ -52,6 +53,62 @@ fn the_far_corner_is_the_show_desktop_sliver_on_every_bar() {
         let clock = layout.elements.iter().find(|element| element.kind == ModuleKind::Clock);
         assert!(clock.is_some_and(|clock| clock.hit.is_some()), "{spec:?}: the clock is a button");
     }
+}
+
+#[test]
+fn with_the_button_off_there_is_no_sliver_and_the_last_hit_reaches_the_far_end() {
+    let start = [module(ModuleKind::StartButton)];
+    let end = [module(ModuleKind::Clock)];
+    for spec in every_spec() {
+        let spec = super::spec::BarSpec { show_desktop: false, ..spec };
+        let size = bar_size(&spec, 1920.0, 1080.0);
+        let layout = lay_out(&spec, size, &start, &end, &WindowListInput::default());
+        assert_eq!(layout.show_desktop, None, "{spec:?}");
+        let clock = layout.elements.iter().find(|element| element.kind == ModuleKind::Clock);
+        let hit = clock.and_then(|clock| clock.hit).expect("the clock is a button");
+        let (far, length) = if spec.edge.is_horizontal() { (hit.right, size.width) } else { (hit.bottom, size.height) };
+        assert!((far - length).abs() < TOLERANCE, "{spec:?}");
+    }
+}
+
+#[test]
+fn the_sliver_lights_under_the_pointer_and_darkens_while_pressed() {
+    use super::Bar;
+    use super::pointer::PointerEvent;
+    use crate::render::{LogicalPoint, LogicalRect};
+    let look = spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim);
+    let mut bar = Bar::new(look, crate::locale::Catalog::english());
+    bar.layout.show_desktop = Some(LogicalRect { left: 1912.0, top: 0.0, right: 1920.0, bottom: 48.0 });
+    let at = |x: f32| LogicalPoint { x, y: 24.0 };
+    assert!(bar.on_mouse(PointerEvent::Moved { position: at(1916.0) }).needs_redraw, "the hover fill shows");
+    assert!(bar.interaction.sliver_hovered);
+    assert!(!bar.on_mouse(PointerEvent::Moved { position: at(1915.0) }).needs_redraw, "still on it: no repaint");
+    assert!(bar.on_mouse(PointerEvent::Pressed { position: at(1915.0) }).needs_redraw, "the pressed fill shows");
+    assert!(bar.on_mouse(PointerEvent::Released { position: at(1915.0) }).needs_redraw, "back to the hover fill");
+    assert!(bar.on_mouse(PointerEvent::Exited).needs_redraw, "the fill goes with the pointer");
+    assert!(!bar.interaction.sliver_hovered);
+    bar.on_mouse(PointerEvent::Pressed { position: at(1915.0) });
+    bar.on_mouse(PointerEvent::Exited);
+    assert!(!bar.interaction.sliver_pressed, "a press that left the bar is dropped");
+    bar.on_mouse(PointerEvent::Moved { position: at(1915.0) });
+    assert!(!bar.interaction.sliver_pressed, "no stale pressed tone on the way back");
+}
+
+#[test]
+fn an_islands_bar_draws_no_sliver_tones_so_its_corner_never_repaints() {
+    use super::Bar;
+    use super::pointer::PointerEvent;
+    use crate::render::{LogicalPoint, LogicalRect};
+    let look = spec(DockEdge::Bottom, BarForm::Islands, BarStyle::Premium, 48.0, BarWidth::Slim);
+    let mut bar = Bar::new(look, crate::locale::Catalog::english());
+    bar.layout.show_desktop = Some(LogicalRect { left: 1912.0, top: 0.0, right: 1920.0, bottom: 48.0 });
+    let at = |x: f32| LogicalPoint { x, y: 24.0 };
+    assert!(!bar.on_mouse(PointerEvent::Moved { position: at(1916.0) }).needs_redraw);
+    assert!(!bar.interaction.sliver_hovered);
+    assert!(!bar.on_mouse(PointerEvent::Pressed { position: at(1916.0) }).needs_redraw);
+    let released = bar.on_mouse(PointerEvent::Released { position: at(1916.0) });
+    assert!(!released.needs_redraw);
+    assert_eq!(released.action, crate::ui::widget::WidgetAction::RunQuickAction(crate::ui::widget::QuickAction::ShowDesktop));
 }
 
 #[test]

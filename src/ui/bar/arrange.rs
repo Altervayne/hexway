@@ -179,7 +179,8 @@ pub(super) fn lay_out_zones(
             list_index.and_then(|index| plan.place_window_list(&context, index, window_list))
         };
         let progress_line = plan.progress_line;
-        let mut layout = finish(plan, spec.edge, size, bar.frame.end_margin, spec.is_centred());
+        let sliver = if spec.show_desktop { bar.frame.end_margin } else { 0.0 };
+        let mut layout = finish(plan, spec.edge, size, sliver, spec.is_centred());
         layout.list_labelled = spec.is_wide() || fitted.is_some_and(|fitted| fitted.labelled);
         layout.media_fit = form.unwrap_or(step.media);
         layout.tray_fold = step.tray_fold;

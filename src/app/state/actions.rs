@@ -12,10 +12,7 @@ use super::start_close::StartClose;
 use crate::app::status::privacy_page;
 use crate::ui::{QuickAction, WidgetAction};
 
-/// The shell's own "Show desktop" command, which also brings the windows back.
-const SHOW_DESKTOP_TARGET: &str = "shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257}";
-/// The shell's Run dialog and its Recycle Bin.
-const RUN_DIALOG_TARGET: &str = "shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}";
+/// The shell's Recycle Bin.
 const RECYCLE_BIN_TARGET: &str = "shell:RecycleBinFolder";
 /// The known places, by the shell's own names for their folders: Explorer
 /// opens each wherever this PC keeps it, and no path (whose personal folder
@@ -77,9 +74,10 @@ impl AppState {
             QuickAction::OpenSettings => {
                 self.request_launch("Settings", LaunchRequest::open("ms-settings:"));
             }
-            QuickAction::ShowDesktop => {
-                self.request_launch("Show desktop", LaunchRequest::open(SHOW_DESKTOP_TARGET));
-            }
+            // Explorer's tray commands, else Win+D and Win+R: the shell's own
+            // commands would reach Hexway's tray window (`system_panel`).
+            QuickAction::ShowDesktop => self.open_panel(SystemPanel::Desktop),
+            QuickAction::RunDialog => self.open_panel(SystemPanel::RunDialog),
             QuickAction::Snip => {
                 let opens = self.live_hexsnap_settings().capture.snip_opens;
                 match snip_goes_to_hexsnap(opens, self.screen_tool.shows_dot()) {
@@ -127,9 +125,6 @@ impl AppState {
             QuickAction::ControlPanel => self.open_control_panel(),
             QuickAction::RecycleBin => {
                 self.request_launch("Recycle Bin", LaunchRequest::open(RECYCLE_BIN_TARGET));
-            }
-            QuickAction::RunDialog => {
-                self.request_launch("Run", LaunchRequest::open(RUN_DIALOG_TARGET));
             }
             QuickAction::TrayIcons => self.open_tray_panel_by_keyboard(),
             QuickAction::TrayIcon(id) => self.select_tray_icon_from_start(id),

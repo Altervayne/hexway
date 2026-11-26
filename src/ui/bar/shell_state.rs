@@ -7,18 +7,22 @@
 //! The bar also names the element under the pointer that carries a hover
 //! card, and says what the card of its own elements reads: a pinned app with
 //! no window gives its name there where the bar draws no titles, the red
-//! dot says its click stops the recording, and the History element gives its
-//! name.
+//! dot says its click stops the recording, and the History element and the
+//! docked Show desktop sliver give their names.
 
 // -- Crate Imports --
 use super::Bar;
 use super::layout::BarLayout;
 use super::spec::ModuleKind;
 use crate::config::{BarModule, StatusIcon};
+use crate::locale::TextKey;
 use crate::render::LogicalRect;
 use crate::ui::copy::{HISTORY, RECORD_CLICK_TO_STOP, chevron_lines, tray_icon_lines};
 use crate::ui::hover_card::{CardContent, CardTarget, bell_card, cluster_card, indicator_card};
 use crate::ui::status::{AttentionShown, IndicatorsShown, QuietShown};
+
+/// The Show desktop sliver's tip, in the words Start's action uses.
+const SHOW_DESKTOP: TextKey = TextKey::new("action.show_desktop");
 
 impl Bar {
     /// Quiet mode and Focus, as the Notifications element shows them.
@@ -90,8 +94,13 @@ impl Bar {
         changed
     }
 
-    /// The element under the pointer that carries a card, and its rect.
+    /// The element under the pointer that carries a card, and its rect: the
+    /// docked bar's Show desktop sliver, while it shows, carries its tip.
     pub fn hovered_card(&self) -> Option<(CardTarget, LogicalRect)> {
+        let sliver = self.layout.show_desktop.filter(|_| self.interaction.sliver_hovered && !self.spec.is_islands());
+        if let Some(sliver) = sliver {
+            return Some((CardTarget::ShowDesktop, sliver));
+        }
         let hovered = self.interaction.hovered?;
         let element = self.layout.elements.iter().find(|element| element.path == hovered)?;
         let target = match element.kind {
@@ -138,6 +147,7 @@ impl Bar {
             }
             CardTarget::Bell => bell_card(self.status.quiet.get(), catalog),
             CardTarget::History => CardContent { title: None, lines: vec![catalog.text(HISTORY).to_owned()] },
+            CardTarget::ShowDesktop => CardContent { title: None, lines: vec![catalog.text(SHOW_DESKTOP).to_owned()] },
             CardTarget::Indicator(kind) => indicator_card(kind, &self.status.indicators.borrow(), catalog),
             CardTarget::TrayChevron => {
                 let unread = self.status.tray.borrow().hidden.iter().filter(|cell| cell.unread).count();
@@ -209,5 +219,30 @@ mod tests {
         bar.interaction.hovered = None;
         assert!(!bar.land_pending_indicators(), "the wait was dropped");
         assert_eq!(bar.status.indicators.borrow().kinds(), [IndicatorKind::Microphone]);
+    }
+
+    #[test]
+    fn the_docked_show_desktop_sliver_carries_its_tip_and_an_islands_bar_none() {
+        use super::super::pointer::PointerEvent;
+        use crate::render::{LogicalPoint, LogicalRect};
+        use crate::ui::hover_card::{CardContent, CardTarget};
+        let sliver = LogicalRect { left: 1912.0, top: 0.0, right: 1920.0, bottom: 48.0 };
+        let on = LogicalPoint { x: 1916.0, y: 24.0 };
+        let mut docked = bar();
+        docked.layout.show_desktop = Some(sliver);
+        docked.on_mouse(PointerEvent::Moved { position: on });
+        assert_eq!(docked.hovered_card(), Some((CardTarget::ShowDesktop, sliver)));
+        let tip = CardContent { title: None, lines: vec!["Show desktop".to_owned()] };
+        assert_eq!(docked.card_content(CardTarget::ShowDesktop), Some(tip));
+        docked.on_mouse(PointerEvent::Exited);
+        assert_eq!(docked.hovered_card(), None, "the tip goes with the pointer");
+        docked.layout.show_desktop = None;
+        docked.on_mouse(PointerEvent::Moved { position: on });
+        assert_eq!(docked.hovered_card(), None, "the button is off: no sliver, no tip");
+        let look = spec(DockEdge::Bottom, BarForm::Islands, BarStyle::Premium, 48.0, BarWidth::Slim);
+        let mut islands = Bar::new(look, Catalog::english());
+        islands.layout.show_desktop = Some(sliver);
+        islands.on_mouse(PointerEvent::Moved { position: on });
+        assert_eq!(islands.hovered_card(), None);
     }
 }

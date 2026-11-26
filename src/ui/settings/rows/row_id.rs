@@ -32,6 +32,8 @@ pub(in crate::ui) enum RowId {
     PreviewDelay,
     MinimizedPreviews,
     ClockSeconds,
+    /// The bar's far corner is the Show desktop button.
+    ShowDesktopButton,
     SampleInterval,
     OpenStart,
     EditLayout,

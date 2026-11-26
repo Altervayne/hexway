@@ -33,6 +33,9 @@ pub struct EffectiveLook {
     /// Whether the clock shows seconds: a bar draws them, though no preset
     /// sets them.
     pub clock_seconds: bool,
+    /// Whether the bar's far corner is the Show desktop button; no preset
+    /// sets it.
+    pub show_desktop_button: bool,
     /// The Start button's own look; not a preset column.
     pub start_button: StartButtonLook,
     /// The surfaces as written; the renderer clamps a custom seed.
@@ -153,6 +156,7 @@ pub(super) fn resolve_look(
             BarWidth::DEFAULT,
         ),
         clock_seconds: layered(config_look.clock_seconds, settings_look.clock_seconds, false),
+        show_desktop_button: layered(config_look.show_desktop_button, settings_look.show_desktop_button, true),
         start_button: StartButtonLook::layered(
             &config_look.start_button,
             &settings_look.start_button.under(&own.start_button),

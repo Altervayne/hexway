@@ -4331,6 +4331,11 @@ media_place.step = Media on a left-aligned bar
 centred_media_place.label = Media on a centered bar
 centred_media_place.help = The left is the room a centered bar leaves free.
 centred_media_place.step = Media on a centered bar
+# The far corner's button, as Windows' own taskbar has it.
+show_desktop_button.label = Show desktop button
+show_desktop_button.help = The bar's far corner shows the desktop.
+show_desktop_button.keywords = show desktop button far corner end peek minimize all windows taskbar
+show_desktop_button.step = Show desktop button
 
 [settings.calendar]
 # A calendar file's buttons.

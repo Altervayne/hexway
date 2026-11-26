@@ -46,6 +46,8 @@ pub struct BarSpec {
     /// Whether the Start button widens into a search field where there is
     /// room.
     pub start_search: StartButtonSearch,
+    /// Whether the far corner is the Show desktop button.
+    pub show_desktop: bool,
 }
 
 /// Where the media controls sit along this bar.

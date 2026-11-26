@@ -140,6 +140,7 @@ pub(super) const BAR: &[RowSpec] = &[
     super::status_page::CALENDAR_PAGE,
     super::status_page::QUICK_SETTINGS_PAGE,
     super::status_page::TRAY_PAGE,
+    row(RowId::ShowDesktopButton, copy::SHOW_DESKTOP_BUTTON, Some(SettingKey::ShowDesktopButton), ON_OFF),
     row(
         RowId::Alignment,
         copy::ALIGNMENT,

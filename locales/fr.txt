@@ -3460,6 +3460,10 @@ media_place.step = multimédia sur une barre alignée à gauche
 centred_media_place.label = Multimédia sur une barre centrée
 centred_media_place.help = La gauche est la place qu'une barre centrée laisse libre.
 centred_media_place.step = multimédia sur une barre centrée
+show_desktop_button.label = Bouton Afficher le Bureau
+show_desktop_button.help = Le coin au bout de la barre affiche le Bureau.
+show_desktop_button.keywords = afficher bureau bouton coin éloigné fin aperçu réduire toutes fenêtres barre des tâches
+show_desktop_button.step = bouton Afficher le Bureau
 
 [settings.calendar]
 choose_file = Choisir un fichier...

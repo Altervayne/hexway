@@ -70,6 +70,7 @@ mod record_dot_tests;
 mod reveal;
 mod samples;
 mod shell_state;
+mod sliver;
 mod spec;
 mod start_anchor;
 mod start_sample;

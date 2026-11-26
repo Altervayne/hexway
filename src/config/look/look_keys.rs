@@ -39,6 +39,7 @@ pub(in crate::config) const KEY_WIDTH: &str = "width";
 pub(in crate::config) const KEY_ACCENT: &str = "accent";
 pub(in crate::config) const KEY_START_STYLE: &str = "start_style";
 pub(in crate::config) const KEY_MOTION: &str = "motion";
+pub(in crate::config) const KEY_SHOW_DESKTOP_BUTTON: &str = "show_desktop_button";
 
 pub(in crate::config) const SECTION_START: &str = "start";
 pub(in crate::config) const KEY_HOTKEY: &str = "hotkey";
@@ -57,6 +58,7 @@ pub(in crate::config) const LOOK_KEYS: &[&str] = &[
     KEY_WIDTH,
     KEY_START_STYLE,
     KEY_MOTION,
+    KEY_SHOW_DESKTOP_BUTTON,
     KEY_START_BUTTON,
     KEY_START_BUTTON_ICON,
     KEY_START_BUTTON_FOCUS,
@@ -131,6 +133,8 @@ pub struct LookLayer {
     pub motion: Option<MotionSetting>,
     /// Whether the clock shows seconds.
     pub clock_seconds: Option<bool>,
+    /// Whether the bar's far corner is the Show desktop button.
+    pub show_desktop_button: Option<bool>,
     /// How often the system status is sampled, in milliseconds, clamped.
     pub sample_interval: Option<u64>,
     /// The language Hexway shows.
@@ -219,6 +223,7 @@ impl LookLayer {
             SettingKey::PreviewDelay => self.window_list.preview_delay.is_some(),
             SettingKey::MinimizedPreviews => self.window_list.minimized_previews.is_some(),
             SettingKey::ClockSeconds => self.clock_seconds.is_some(),
+            SettingKey::ShowDesktopButton => self.show_desktop_button.is_some(),
             SettingKey::SampleInterval => self.sample_interval.is_some(),
             SettingKey::Language => self.language.is_some(),
             SettingKey::NewScreens => self.new_screens.is_some(),

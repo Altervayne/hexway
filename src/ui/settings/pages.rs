@@ -202,7 +202,7 @@ mod tests {
             (
                 Page::Bar,
                 &[
-                    MediaPlace, MediaPlaceCentred, WindowAlignment, WindowButtons, WindowGrouping, WindowShowPins,
+                    MediaPlace, MediaPlaceCentred, ShowDesktopButton, WindowAlignment, WindowButtons, WindowGrouping, WindowShowPins,
                     WindowScope, WindowExpand, WindowPreviews, PreviewDelay, MinimizedPreviews, ClockSeconds,
                     SampleInterval,
                 ],

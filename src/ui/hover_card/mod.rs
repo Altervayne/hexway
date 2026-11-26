@@ -2,9 +2,10 @@
 //! never-activated, click-through window, and drawn the same way in Start's
 //! own layer for Start's tips. A tip is lines of `Caption`, its first line in
 //! the primary text colour, wrapped pieces of it included; a card has a title
-//! in `BodyStrong` over its lines. Both are measured with the real fonts, 48 to 320 DIP wide (a
-//! card at least 160), wrapped at their widest and held to four lines, the
-//! last ending in an ellipsis when more would follow. Other apps' words
+//! in `BodyStrong` over its lines. Both are measured with the real fonts, as
+//! wide as their words and as tall (a tip never narrower than tall), up to 320
+//! DIP (a card at least 160), wrapped at their widest and held to four lines,
+//! the last ending in an ellipsis when more would follow. Other apps' words
 //! arrive as `ShownText` and show as written.
 
 // Submodules.
@@ -26,7 +27,6 @@ use crate::render::{LogicalSize, TextStyle};
 /// The margin around the panel the shadow draws in.
 pub const CARD_MARGIN: f32 = 8.0;
 /// The panel's widths and its lines.
-const NARROWEST_TIP: f32 = 48.0;
 const NARROWEST_CARD: f32 = 160.0;
 const WIDEST: f32 = 320.0;
 const MOST_LINES: usize = 4;
@@ -59,6 +59,8 @@ pub enum CardTarget {
     ThumbButton { window: u64, id: u32 },
     /// The red dot while a recording runs: its click stops it.
     RecordingDot,
+    /// The docked bar's Show desktop sliver: its name.
+    ShowDesktop,
 }
 
 /// What a card says: a title for a Hexway card, none for a tip.
@@ -84,7 +86,6 @@ impl CardContent {
     /// whose words change while it shows may grow, never shrink.
     pub fn layout(&self, measure: &dyn Fn(&str, TextStyle) -> f32, at_least: f32) -> HoverCardLayout {
         let (padding_across, padding_down) = if self.title.is_some() { CARD_PADDING } else { TIP_PADDING };
-        let narrowest = if self.title.is_some() { NARROWEST_CARD } else { NARROWEST_TIP };
         let room = WIDEST - padding_across * 2.0;
         let caption = |text: &str| measure(text, TextStyle::Caption);
         let mut lines: Vec<String> = Vec::new();
@@ -107,9 +108,11 @@ impl CardContent {
         }
         let title_width = self.title.as_deref().map_or(0.0, |title| measure(title, TextStyle::BodyStrong));
         let widest = lines.iter().map(|line| caption(line)).fold(title_width, f32::max);
-        let width = (widest.ceil() + padding_across * 2.0).clamp(narrowest, WIDEST).max(at_least.min(WIDEST));
         let title_height = if self.title.is_some() { TITLE_HEIGHT } else { 0.0 };
         let height = title_height + lines.len() as f32 * LINE_HEIGHT + padding_down * 2.0;
+        // A card has a floor; a tip has none but its height, so it is never narrower than tall.
+        let narrowest = if self.title.is_some() { NARROWEST_CARD } else { height };
+        let width = (widest.ceil() + padding_across * 2.0).clamp(narrowest, WIDEST).max(at_least.min(WIDEST));
         HoverCardLayout {
             size: LogicalSize { width, height },
             title: self.title.clone(),
@@ -161,9 +164,11 @@ mod tests {
     }
 
     #[test]
-    fn a_one_line_tip_is_twenty_eight_tall_and_no_narrower_than_forty_eight() {
+    fn a_tip_hugs_its_words_and_is_never_narrower_than_tall() {
         let tip = CardContent { title: None, lines: vec!["Hi".to_owned()] }.layout(&measure, 0.0);
-        assert_eq!((tip.size.width, tip.size.height), (48.0, 28.0));
+        assert_eq!((tip.size.width, tip.size.height), (28.0, 28.0), "12 of words and 8 each side, held to square");
+        let word = CardContent { title: None, lines: vec!["Mail".to_owned()] }.layout(&measure, 0.0);
+        assert_eq!(word.size.width, 40.0, "24 of words and 8 each side, no extra on the right");
         let wider = CardContent { title: None, lines: vec!["x".repeat(20)] }.layout(&measure, 0.0);
         assert_eq!(wider.size.width, 136.0, "120 of words and 8 each side");
     }

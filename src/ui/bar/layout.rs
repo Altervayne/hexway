@@ -136,7 +136,8 @@ pub(super) struct BarLayout {
 
 /// Map every rect onto the edge and partition the band into hit areas. The
 /// far end's margin, `sliver` long, is the Show desktop sliver, apart from
-/// every element's hit area. On a `centred` bar the start corner does
+/// every element's hit area; with no sliver the last hit area reaches the
+/// far end. On a `centred` bar the start corner does
 /// nothing: media there answer from their own plate or island, and a group
 /// reaches into the empty stretch before it as into a gap.
 pub(super) fn finish(mut plan: Plan, edge: DockEdge, (length, band): (f32, f32), sliver: f32, centred: bool) -> BarLayout {
@@ -231,14 +232,14 @@ pub(super) fn finish(mut plan: Plan, edge: DockEdge, (length, band): (f32, f32),
         progress_line: None,
         tray_fold: 0,
         group: plan.group,
-        show_desktop: Some(
+        show_desktop: (sliver > 0.0).then(|| {
             AxisRect {
                 main: length - sliver,
                 main_length: sliver,
                 cross: 0.0,
                 cross_length: band,
             }
-            .to_rect(edge, band),
-        ),
+            .to_rect(edge, band)
+        }),
     }
 }

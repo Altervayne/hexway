@@ -7,6 +7,8 @@
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
+use super::flyout_kind::FlyoutKind;
+use super::preview_mode::tip_width;
 use super::rows::{FlyoutRow, PADDING};
 use crate::config::BarStyle;
 use crate::locale::TextKey;
@@ -211,11 +213,17 @@ impl WindowFlyout {
             lines
         };
         let pair = BUTTON_PADDING + accept.1 + BUTTON_GAP + cancel.1 + BUTTON_PADDING;
+        // A tip is as wide as its measured name, the same room each side; a
+        // failed measure (zero) leaves the width to the character estimate.
+        let tip = match (self.kind, self.rows.first()) {
+            (FlyoutKind::Tip, Some(FlyoutRow::Tip { text })) => Some(caption(text)).filter(|&measured| measured > 0.0).map(tip_width),
+            _ => None,
+        };
         self.fitted = FittedText {
             width: if self.kind.fits_words() {
                 width
             } else {
-                0.0
+                tip.unwrap_or(0.0)
             },
             notes: self
                 .rows

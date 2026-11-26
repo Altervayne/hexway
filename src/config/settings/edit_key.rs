@@ -31,6 +31,7 @@ impl Edit {
             Edit::PreviewDelay(_) => SettingKey::PreviewDelay,
             Edit::MinimizedPreviews(_) => SettingKey::MinimizedPreviews,
             Edit::ClockSeconds(_) => SettingKey::ClockSeconds,
+            Edit::ShowDesktopButton(_) => SettingKey::ShowDesktopButton,
             Edit::SampleInterval(_) => SettingKey::SampleInterval,
             Edit::HiveMode(_) => SettingKey::HiveDefaultMode,
             Edit::MemberTabs(_) => SettingKey::HiveMemberTabs,

@@ -26,8 +26,10 @@ pub fn with_chord_row(
         return layout;
     }
     let (across, _) = layout.padding();
-    let width = layout.size.width.max(chord_width(chord, measure).ceil() + across * 2.0);
-    let size = LogicalSize { width, height: layout.size.height + CHORD_ROW };
+    let height = layout.size.height + CHORD_ROW;
+    // Never narrower than tall, now the chord's row is counted.
+    let width = layout.size.width.max(chord_width(chord, measure).ceil() + across * 2.0).max(height);
+    let size = LogicalSize { width, height };
     HoverCardLayout { size, ..layout }
 }
 
@@ -91,5 +93,13 @@ mod tests {
         assert_eq!(with.size.height, plain.size.height + CHORD_ROW);
         assert!(with.size.width > plain.size.width, "the chord is wider than the word");
         assert_eq!(with.lines, plain.lines);
+    }
+
+    #[test]
+    fn a_short_tip_with_a_one_key_chord_is_never_narrower_than_tall() {
+        let plain = CardContent { title: None, lines: vec!["Hi".to_owned()] }.layout(&measure, 0.0);
+        let with = with_chord_row(plain.clone(), &[part("A")], &measure);
+        assert_eq!(with.size.height, plain.size.height + CHORD_ROW);
+        assert!(with.size.width >= with.size.height, "{:?}", with.size);
     }
 }

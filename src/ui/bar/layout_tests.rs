@@ -47,6 +47,7 @@ pub(in crate::ui) fn spec(
         media_place: crate::config::MediaPlace::Middle,
         centred_media_place: crate::config::CentredMediaPlace::Left,
         start_search: crate::config::StartButtonSearch::WhenRoom,
+        show_desktop: true,
     }
 }
 

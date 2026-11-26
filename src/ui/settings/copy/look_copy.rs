@@ -243,6 +243,13 @@ pub const CLOCK_SECONDS: RowCopy = copy(
     TextKey::new("settings.row.clock_seconds.keywords"),
 )
 .with_step(TextKey::new("settings.row.clock_seconds.step"));
+pub const SHOW_DESKTOP_BUTTON: RowCopy = copy(
+    super::nav_copy::GROUP_BAR_END,
+    TextKey::new("settings.row.show_desktop_button.label"),
+    TextKey::new("settings.row.show_desktop_button.help"),
+    TextKey::new("settings.row.show_desktop_button.keywords"),
+)
+.with_step(TextKey::new("settings.row.show_desktop_button.step"));
 pub const SAMPLE_INTERVAL: RowCopy = copy(
     GROUP_SYSTEM_STATUS,
     TextKey::new("settings.row.sample_interval.label"),

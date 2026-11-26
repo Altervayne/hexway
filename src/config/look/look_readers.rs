@@ -8,7 +8,8 @@ use super::colors::read_colour_seeds;
 use super::details::Details;
 use super::look_keys::{
     AccentSetting, COLORS_KEYS, KEY_ACCENT, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_MOTION,
-    KEY_PRESET, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, LOOK_KEYS, LayerSource, LookLayer,
+    KEY_PRESET, KEY_SHOW_DESKTOP_BUTTON, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, LOOK_KEYS, LayerSource,
+    LookLayer,
 };
 use super::start_button::read_start_button_keys;
 use super::user_preset::chosen_user_preset;
@@ -16,7 +17,7 @@ use super::vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::IniSection;
 use crate::config::resolve::{MAXIMUM_THICKNESS_LOGICAL_PIXELS, MINIMUM_THICKNESS_LOGICAL_PIXELS};
-use crate::config::values::{clamp_reported, parse_thickness, read_value, report_unknown_keys};
+use crate::config::values::{clamp_reported, parse_bool, parse_thickness, read_value, report_unknown_keys};
 
 // ##########
 // # Reader #
@@ -56,6 +57,12 @@ pub(in crate::config) fn read_look_section(
         diagnostics,
     )
     .map(|(motion, _)| motion);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or true",
+        LayerSource::SettingsFile => "true",
+    };
+    layer.show_desktop_button = read_value(section, KEY_SHOW_DESKTOP_BUTTON, parse_bool, fallback, diagnostics)
+        .map(|(shown, _)| shown);
 }
 
 /// What `[look] preset` chooses: a built-in, or one of the person's own.

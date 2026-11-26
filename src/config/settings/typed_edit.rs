@@ -55,6 +55,7 @@ pub enum Edit {
     PreviewDelay(u64),
     MinimizedPreviews(bool),
     ClockSeconds(bool),
+    ShowDesktopButton(bool),
     /// In milliseconds.
     SampleInterval(u64),
     HiveMode(HiveMode),
@@ -221,6 +222,7 @@ impl Edit {
             | Edit::Previews(on)
             | Edit::MinimizedPreviews(on)
             | Edit::ClockSeconds(on)
+            | Edit::ShowDesktopButton(on)
             | Edit::MemberTabs(on)
             | Edit::Outlines(on)
             | Edit::StartButtonUnderline(on)
@@ -332,6 +334,8 @@ mod tests {
             round_trip(&Edit::ClockSeconds(true)).clock_seconds,
             Some(true)
         );
+        assert_eq!(round_trip(&Edit::ShowDesktopButton(false)).show_desktop_button, Some(false));
+        assert_eq!(Edit::ShowDesktopButton(false).value_text(), "false");
         assert_eq!(
             round_trip(&Edit::SampleInterval(2000)).sample_interval,
             Some(2000)

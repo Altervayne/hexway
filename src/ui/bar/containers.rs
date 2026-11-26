@@ -2,15 +2,14 @@
 //! (strong while the strip floats over windows, popped out, in place of a
 //! shadow that would need a margin taking clicks off what lies under), the
 //! console group plates, the islands (premium glass or flat console, textured
-//! for console telemetry), their elevation, the hairline separators, and the
-//! docked Show desktop sliver's rule.
+//! for console telemetry), their elevation, and the hairline separators.
 //! Island shadows fall toward the screen edge, where the band has room for
 //! them; the fringe toward the work area is cropped at the band.
 
 // -- Crate Imports --
 use super::layout::{BarLayout, Container, ContainerKind, IslandShape};
 use super::metrics::{GROUP_PLATE_CUT, ISLAND_POINT_DEPTH, ISLAND_RADIUS};
-use super::spec::{BarLook, Orientation};
+use super::spec::BarLook;
 use crate::config::DockEdge;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -262,37 +261,4 @@ pub(super) fn draw_separators(
         )?;
     }
     Ok(())
-}
-
-/// The docked Show desktop sliver's mark: a device pixel rule 4 DIP in from
-/// the sliver's start, 24 long and centred across the band.
-pub(super) fn draw_sliver_rule(
-    context: &mut RenderContext<'_>,
-    sliver: LogicalRect,
-    orientation: Orientation,
-    palette: &Palette,
-) -> Result<(), RenderError> {
-    let pixel = context.dpi_scale().device_pixel();
-    let rule = match orientation {
-        Orientation::Horizontal => {
-            let middle = (sliver.top + sliver.bottom) / 2.0;
-            let half = (sliver.height() / 2.0 - 8.0).clamp(0.0, 12.0);
-            LogicalRect {
-                left: sliver.left + 4.0,
-                top: middle - half,
-                right: sliver.left + 4.0 + pixel,
-                bottom: middle + half,
-            }
-        }
-        Orientation::Vertical => {
-            let middle = (sliver.left + sliver.right) / 2.0;
-            LogicalRect {
-                left: middle - 12.0,
-                top: sliver.top + 4.0,
-                right: middle + 12.0,
-                bottom: sliver.top + 4.0 + pixel,
-            }
-        }
-    };
-    context.fill_rect(rule, palette.stroke_subtle)
 }

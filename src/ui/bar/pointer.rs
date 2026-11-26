@@ -75,6 +75,8 @@ pub(super) struct InteractionState {
     pub(super) pressed: Option<WidgetPath>,
     /// A left press went down on the Show desktop sliver.
     pub(super) sliver_pressed: bool,
+    /// The pointer is on the Show desktop sliver.
+    pub(super) sliver_hovered: bool,
     /// The last pointer position lies in the tray grid's box.
     pub(super) in_tray_grid: bool,
     /// The person's own drop is landing in the tray: nothing holds it back.
@@ -115,10 +117,11 @@ impl Bar {
                 outcome.merge_rest = std::mem::take(&mut self.drag.merge_began);
             }
             // A capture-drag keeps delivering moves, so a leave means the
-            // pointer truly left the bar; a press in flight is kept, and a
-            // drag goes back.
+            // pointer truly left the bar; a press in flight is kept, except
+            // the sliver's, and a drag goes back. A lost capture leaves too.
             PointerEvent::Exited => {
                 self.interaction.hovered = None;
+                self.interaction.sliver_pressed = false;
                 dragged = self.drag_cancel();
             }
             PointerEvent::Pressed { position } => {
@@ -178,6 +181,9 @@ impl Bar {
             }
         }
         self.interaction.in_tray_grid = event_position.is_some_and(|position| self.over_tray_grid(position));
+        // Only a docked bar draws the sliver's tones.
+        self.interaction.sliver_hovered =
+            !self.spec.is_islands() && event_position.is_some_and(|position| self.on_sliver(position));
         // A change the drag held lands once it is over; the media, tray and
         // indicators the pointer held land as it leaves them.
         let reflowed = self.follow_list_hold();
@@ -191,7 +197,9 @@ impl Bar {
             || media_hover
             || dragged
             || self.interaction.hovered != previous.hovered
-            || self.interaction.pressed != previous.pressed;
+            || self.interaction.pressed != previous.pressed
+            || self.interaction.sliver_hovered != previous.sliver_hovered
+            || (!self.spec.is_islands() && self.interaction.sliver_pressed != previous.sliver_pressed);
         outcome
     }
 

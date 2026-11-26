@@ -42,6 +42,7 @@ impl EffectiveSettings {
             SettingKey::Width => look.width == BarWidth::DEFAULT,
             SettingKey::Accent => look.accent == row.accent,
             SettingKey::ClockSeconds => !look.clock_seconds,
+            SettingKey::ShowDesktopButton => look.show_desktop_button,
             SettingKey::Motion => self.motion == MotionSetting::DEFAULT,
             SettingKey::StartHotkey => self.start_hotkey == HotkeySetting::DEFAULT,
             SettingKey::StartLockLayout => !self.start_lock_layout,
