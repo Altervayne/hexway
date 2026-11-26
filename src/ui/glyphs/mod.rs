@@ -1,5 +1,6 @@
 //! The glyphs: the Hexway logo and its hinted rows, on its own and on the
-//! Start button with the state it carries, the stroked glyph set, the status
+//! Start button with the state it carries, the module programs' logos on the
+//! same brackets, the stroked glyph set, the status
 //! glyphs, and the spinner an icon on its way shows.
 
 // Submodules.
@@ -25,6 +26,10 @@ mod logo;
 #[cfg(test)]
 mod logo_fill_tests;
 mod logo_rows;
+mod module_logo_draw;
+#[cfg(test)]
+mod module_logo_tests;
+mod module_logos;
 pub(super) mod network_glyphs;
 pub(super) mod place_glyphs;
 pub(super) mod shell_glyphs;

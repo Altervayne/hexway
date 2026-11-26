@@ -38,7 +38,7 @@ const CAPTION_LOGO_SIDE: f32 = 20.0;
 
 /// The smallest box the logo is drawn in: a smaller one grows about its
 /// centre.
-const SMALLEST_BOX: f32 = 16.0;
+pub(super) const SMALLEST_BOX: f32 = 16.0;
 
 /// The logo's five figures: the corridor bar, its points running full width,
 /// then the four brackets: bottom left, bottom right, top right, top left.
