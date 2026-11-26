@@ -149,16 +149,21 @@ impl Start {
         self.draw_item(context, palette, &flight.item, flight.to, Target::Grid)
     }
 
-    /// One tile of a reflow under way, drawn where it lands.
+    /// One tile of a reflow under way, of the open group's set or the page's,
+    /// drawn where it lands.
     pub(super) fn draw_reflow_tile(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
+        in_group: bool,
         slot: usize,
     ) -> Result<(), RenderError> {
-        let Some(tile) = self.motion.reflow.get(slot) else {
+        let Some(tile) = self.motion.reflow_tile(in_group, slot) else {
             return Ok(());
         };
+        if let Some(index) = tile.group_tile {
+            return self.draw_group_reflow_tile(context, palette, index, tile.to);
+        }
         let Some(item) = self.spot_item(tile.item) else {
             return Ok(());
         };

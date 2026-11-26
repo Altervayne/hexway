@@ -79,13 +79,15 @@ impl Start {
         };
         layers.push(current.with_motion(motion));
         self.motion.page_dirty = false;
-        self.moving_layers(&mut layers);
+        let reflow_started = std::mem::take(&mut self.motion.reflow_started);
+        self.moving_layers(&mut layers, reflow_started);
         self.cue_layers(&mut layers);
 
         // The hover veils, here or above an open group's panel.
         let veils_at = layers.len();
         self.edge_layers(&mut layers, palette);
-        self.overlay_layers(&mut layers, palette);
+        let group_reflow_started = std::mem::take(&mut self.motion.group_reflow_started);
+        self.overlay_layers(&mut layers, palette, group_reflow_started);
         self.veil_layers(&mut layers, palette, showing_home, veils_at);
 
         // The power menu and a context menu.

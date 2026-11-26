@@ -296,7 +296,7 @@ mod tests {
         harness.release(at);
         assert!(matches!(
             harness.edits.last(),
-            Some(LayoutEdit::MoveIntoFolder { index: Some(2), .. })
+            Some(LayoutEdit::MoveIntoFolder { index: Some(1), .. })
         ));
     }
 

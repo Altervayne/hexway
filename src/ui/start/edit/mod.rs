@@ -204,6 +204,10 @@ impl Start {
         if folder_gone {
             self.arrange.folder = None;
         }
+        // A group left open shows its tiles as the edit left them.
+        if self.arrange.folder.is_some() {
+            self.motion.overlay_changed(false);
+        }
         if let Some(focus) = landing.focus.filter(|focus| focus.page == self.page) {
             self.focus = Some(match (focus.folder_index, focus.tab) {
                 (Some(inner), _) if self.arrange.folder.is_some() => Target::FolderItem(inner),

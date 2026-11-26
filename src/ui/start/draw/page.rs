@@ -48,7 +48,8 @@ impl Start {
         }
         let clip = page_layer_bounds(body, geometry.column);
         let drag = self.arrange.drag.as_ref();
-        let moving: Vec<Spot> = self.motion.reflow.iter().map(|tile| tile.item).collect();
+        let moving: Vec<Spot> =
+            self.motion.reflow.iter().filter(|tile| tile.group_tile.is_none()).map(|tile| tile.item).collect();
         context.with_clip(clip, |context| {
             for slot in &slots {
                 let bounds = slot.placed.bounds(body.left, body.top);

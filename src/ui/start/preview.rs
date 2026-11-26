@@ -4,7 +4,8 @@
 //! at the snapped cell, and a size handle shows the tile at the size under
 //! the pointer, pushing the same way. When the plan moves, or an edit lands,
 //! the tiles whose places changed slide from where the eye last saw them
-//! (`motion.reflow`).
+//! (`motion.reflow`); the open group's tiles slide the same way as the gap a
+//! drag aims at moves among them.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -13,9 +14,10 @@ use std::time::{Duration, Instant};
 use super::Start;
 use super::drag::{DragSource, Spot};
 use super::flow::Placed;
+use super::geometry::PAGE_BLEED;
 use super::motion::ReflowTile;
 use super::tiles::{placements, plate_of};
-use crate::config::{StartPage, TileSize, cell_at, cut_to_rows, first_free, shown_grid};
+use crate::config::{StartItem, StartPage, TileSize, cell_at, cut_to_rows, first_free, shown_grid};
 use crate::render::LogicalRect;
 
 /// How long a reflow takes.
@@ -132,7 +134,50 @@ impl Start {
             .into_iter()
             .filter_map(|(item, to)| {
                 let from = before.iter().find(|(old, _)| *old == item)?.1;
-                (from != to).then_some(ReflowTile { item, from, to })
+                (from != to).then_some(ReflowTile { item, group_tile: None, from, to })
+            })
+            .collect();
+        self.motion.start_reflow(moving, now + REFLOW);
+    }
+
+    /// Where each tile of the open group is drawn now, by its index there:
+    /// during a drag, around the gap where a release would put the tile.
+    pub(super) fn group_places(&self) -> Vec<(usize, LogicalRect)> {
+        let Some(StartItem::Folder { tiles, .. }) = self.open_folder_item() else {
+            return Vec::new();
+        };
+        self.folder_order(tiles.len())
+            .into_iter()
+            .enumerate()
+            .filter_map(|(slot, entry)| Some((entry?, self.folder_item_rect(slot)?)))
+            .collect()
+    }
+
+    /// Slide the open group's tiles whose places changed from `before` to
+    /// where they are now, as the page's slide; its panel draws again. A
+    /// moving layer is never cut, so only a tile from and to slots wholly in
+    /// view slides; one from or to a row cut by the body's edge moves at once.
+    pub(super) fn reflow_group_from(&mut self, before: &[(usize, LogicalRect)], now: Instant) {
+        let after = self.group_places();
+        if after == before {
+            return;
+        }
+        self.motion.overlay_changed(false);
+        self.motion.end_group_reflow();
+        let (Some(open), Some(body)) = (self.arrange.folder, self.folder_body_rect()) else {
+            return;
+        };
+        let group = Spot {
+            index: open.index,
+            inner: open.inner,
+        };
+        let shown = |place: LogicalRect| place.top >= body.top + PAGE_BLEED && place.bottom <= body.bottom - PAGE_BLEED;
+        let moving: Vec<ReflowTile> = after
+            .iter()
+            .filter_map(|(index, to)| {
+                let from = before.iter().find(|(old, _)| old == index)?.1;
+                let slides = from != *to && shown(from) && shown(*to);
+                slides.then_some(ReflowTile { item: group, group_tile: Some(*index), from, to: *to })
             })
             .collect();
         self.motion.start_reflow(moving, now + REFLOW);

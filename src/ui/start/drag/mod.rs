@@ -27,6 +27,8 @@ mod drag_rules_tests;
 #[cfg(test)]
 mod drag_tests;
 #[cfg(test)]
+mod folder_aim_tests;
+#[cfg(test)]
 mod grid_drag_tests;
 mod session;
 mod session_release;

@@ -737,7 +737,7 @@ mod tests {
     // ###########
 
     #[test]
-    fn a_folder_springs_open_and_its_halves_place_a_tile_before_or_after() {
+    fn a_folder_springs_open_and_the_slot_under_the_tile_takes_it() {
         let mut harness = Harness::new(&page_with_folder(3), true);
         harness.lift_to(centre(0), centre(4));
         harness.rest(800);
@@ -756,10 +756,13 @@ mod tests {
                 .as_ref()
                 .map(|drag| drag.folder_insert)
         };
-        assert_eq!(insert(&harness), Some(0), "the left half goes before");
+        assert_eq!(insert(&harness), Some(0), "the first slot");
         harness.move_to(point(slot.left + 64.0, slot.top + 44.0));
-        assert_eq!(insert(&harness), Some(1), "the right half goes after");
-        harness.release(point(slot.left + 64.0, slot.top + 44.0));
+        assert_eq!(insert(&harness), Some(0), "still the first slot, under the tile");
+        let second = point(slot.left + 96.0 + 54.0, slot.top + 44.0);
+        harness.move_to(second);
+        assert_eq!(insert(&harness), Some(1), "the second slot");
+        harness.release(second);
         assert!(
             matches!(
                 harness.edits.last(),

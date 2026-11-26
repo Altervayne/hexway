@@ -58,7 +58,7 @@ mod visiting;
 // -- Crate Imports --
 use super::geometry::PAGE_BLEED;
 use super::layers::{MENU_KEY, PAGE_KEYS};
-use super::layers_arrange::{CONTEXT_KEY, FIELD_KEY, FLIGHT_KEY, OVERLAY_KEY, REFLOW_KEYS};
+use super::layers_arrange::{CONTEXT_KEY, FIELD_KEY, FLIGHT_KEY, GROUP_REFLOW_KEYS, OVERLAY_KEY, REFLOW_KEYS};
 use super::layers_cue::{CUE_KEY, TRACE_KEYS};
 use super::{Start, Target};
 use crate::config::StartItem;
@@ -138,7 +138,9 @@ impl LayerPainter for StartPainter<'_> {
         } else if TRACE_KEYS.iter().flatten().any(|trace| *trace == key) {
             start.draw_trace(context, self.palette)
         } else if let Some(slot) = REFLOW_KEYS.iter().position(|reflow| *reflow == key) {
-            start.draw_reflow_tile(context, self.palette, slot)
+            start.draw_reflow_tile(context, self.palette, false, slot)
+        } else if let Some(slot) = GROUP_REFLOW_KEYS.iter().position(|reflow| *reflow == key) {
+            start.draw_reflow_tile(context, self.palette, true, slot)
         } else {
             Ok(())
         }

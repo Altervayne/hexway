@@ -105,8 +105,9 @@ impl DragSession {
                 Vec::new()
             };
         }
+        // Every way below sets the target; the folder's aim reads the last one
+        // first, to keep the slot it aims at.
         let mut effects = Vec::new();
-        self.target = DragTarget::Page;
         let inside = point.x >= 0.0
             && point.y >= 0.0
             && point.x < frame.size.width

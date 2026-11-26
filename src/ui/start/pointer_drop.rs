@@ -44,6 +44,7 @@ impl Start {
         if self.page >= self.layout.pages.len() {
             self.page = self.layout.pages.len().saturating_sub(1);
         }
+        self.group_drag_ended();
         self.motion.page_changed_in_place();
         Some(match edit {
             Some(edit) => StartOutcome::action(super::StartAction::Edit(edit)),
@@ -181,6 +182,16 @@ impl Start {
         if self.page >= self.layout.pages.len() {
             self.page = self.layout.pages.len().saturating_sub(1);
         }
+        self.group_drag_ended();
         self.motion.page_changed_in_place();
+    }
+
+    /// The open group's panel after a drag ends: its tiles stop sliding
+    /// around the gap, which closes, and it draws again.
+    fn group_drag_ended(&mut self) {
+        self.motion.end_group_reflow();
+        if self.arrange.folder.is_some() {
+            self.motion.overlay_changed(false);
+        }
     }
 }

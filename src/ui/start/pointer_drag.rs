@@ -108,6 +108,9 @@ impl Start {
         if self.arrange.side_drag.is_some() {
             return Some(self.side_drag_moved(position));
         }
+        // The open group's tiles as drawn before the move, the lifted one
+        // still in its slot when it lifts now.
+        let group_before = self.group_places();
         if self.arrange.drag.is_none() {
             let press = self.arrange.press.as_mut()?;
             let distance = (position.x - press.start.x).hypot(position.y - press.start.y);
@@ -140,6 +143,7 @@ impl Start {
         let effects = session.update(&self.drag_frame(), position, now);
         self.arrange.drag = Some(session);
         self.apply_drag_effects(effects, &before, now);
+        self.reflow_group_from(&group_before, now);
         self.aim_tile_at_side(position);
         self.motion.page_changed_in_place();
         Some(StartOutcome {

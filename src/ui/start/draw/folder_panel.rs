@@ -2,8 +2,10 @@
 //! page: a raised plate with its shadow, the folder's name (a click renames
 //! it) and how many apps it holds, and its tiles, clipped as they scroll, in
 //! their ordered flow, or, empty, how to fill it; a drag into it shows the
-//! ghost and an insertion marker where the tile goes in. The dimmed page
-//! around it answers a click by closing it.
+//! ghost and an insertion marker where the tile goes in, the tiles around it
+//! sliding aside in their own layers when wholly in view, the others moving
+//! at once.
+//! The dimmed page around it answers a click by closing it.
 
 // -- Crate Imports --
 use crate::config::{BarStyle, StartItem};
@@ -148,6 +150,8 @@ impl Start {
                     continue;
                 };
                 match entry {
+                    // A tile sliding to its slot draws in its own layer.
+                    Some(index) if self.motion.reflow.iter().any(|tile| tile.group_tile == Some(*index)) => {}
                     Some(index) => {
                         let tile = StartItem::Tile(tiles[*index].clone());
                         self.draw_item(
@@ -179,10 +183,29 @@ impl Start {
 }
 
 impl Start {
+    /// The open group's tile `index` sliding to `to`, drawn where it lands,
+    /// cut to the panel's body.
+    pub(super) fn draw_group_reflow_tile(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        index: usize,
+        to: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let (Some(StartItem::Folder { tiles, .. }), Some(body)) = (self.open_folder_item(), self.folder_body_rect()) else {
+            return Ok(());
+        };
+        let Some(tile) = tiles.get(index) else {
+            return Ok(());
+        };
+        let tile = StartItem::Tile(tile.clone());
+        context.with_clip(body, |context| self.draw_item(context, palette, &tile, to, Target::FolderItem(index)))
+    }
+
     /// The open folder's tiles in the order its slots show them: during a
     /// drag, without the lifted tile, and with the ghost (`None`) where a
     /// release would put it.
-    fn folder_order(&self, count: usize) -> Vec<Option<usize>> {
+    pub(in crate::ui::start) fn folder_order(&self, count: usize) -> Vec<Option<usize>> {
         let mut order: Vec<Option<usize>> = (0..count).map(Some).collect();
         let (Some(drag), Some(open)) = (&self.arrange.drag, self.arrange.folder) else {
             return order;

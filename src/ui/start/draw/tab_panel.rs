@@ -173,7 +173,7 @@ impl Start {
             };
             let spot = Spot { index, inner: Some(inner) };
             // An item sliding to its cell draws on its own layer.
-            if self.motion.reflow.iter().any(|tile| tile.item == spot) {
+            if self.motion.reflow.iter().any(|tile| tile.item == spot && tile.group_tile.is_none()) {
                 continue;
             }
             if let Some(cue) = drag.and_then(|drag| drag.merge_cue()).filter(|cue| cue.spot == spot) {

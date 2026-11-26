@@ -1,5 +1,6 @@
 //! What moves while Start is arranged, as layers above the page: the tiles of
-//! a reflow sliding to their new places, a tile flying home, the rising fill
+//! a reflow sliding to their new places (an open group's above its panel),
+//! a tile flying home, the rising fill
 //! of a page-flip dwell, the scrim and the open folder's panel (which slides
 //! in from the folder's side), the name field, and a context menu (which comes
 //! in and fades out as a menu does). Each motion is a compositor animation
@@ -10,6 +11,7 @@ use super::Start;
 use super::drag::{DragTarget, DwellZone};
 use super::draw::CONTEXT_MARGIN;
 use super::geometry::SIDE_INSET;
+use super::motion::ReflowTile;
 use crate::render::theme::Palette;
 use crate::render::{Easing, LayerKey, LayerMotion, LayerSpec, LogicalPoint, LogicalRect, Timing};
 use crate::ui::motion::MENU;
@@ -26,6 +28,16 @@ pub(super) const REFLOW_KEYS: [LayerKey; 32] = {
     let mut index = 0;
     while index < keys.len() {
         keys[index] = LayerKey(20 + index as u32);
+        index += 1;
+    }
+    keys
+};
+/// One key for each tile of the open group in view, sliding above its panel.
+pub(super) const GROUP_REFLOW_KEYS: [LayerKey; 12] = {
+    let mut keys = [LayerKey(0); 12];
+    let mut index = 0;
+    while index < keys.len() {
+        keys[index] = LayerKey(61 + index as u32);
         index += 1;
     }
     keys
@@ -52,30 +64,35 @@ fn offset_between(from: LogicalRect, to: LogicalRect) -> LogicalPoint {
     }
 }
 
+/// The slide of a reflow and of a flight home.
+const SLIDE: Timing = Timing::new(150, Easing::Decelerate);
+
+/// The layers of the reflow's tiles on the open group's panel, or on the page
+/// when `in_group` is false, each keyed by its place in its set, so one set
+/// starting never moves the other's keys; `started` slides them from where
+/// they were.
+fn reflow_layers(tiles: &[ReflowTile], in_group: bool, started: bool, layers: &mut Vec<LayerSpec>) {
+    let keys: &[LayerKey] = if in_group { &GROUP_REFLOW_KEYS } else { &REFLOW_KEYS };
+    let sliding = tiles.iter().filter(|tile| tile.group_tile.is_some() == in_group);
+    for (key, tile) in keys.iter().zip(sliding) {
+        let spec = LayerSpec::painted(*key, grown(tile.to, TILE_MARGIN), started);
+        let motion = if started {
+            LayerMotion::From {
+                opacity: 1.0,
+                offset: offset_between(tile.from, tile.to),
+                timing: SLIDE,
+            }
+        } else {
+            LayerMotion::None
+        };
+        layers.push(spec.with_motion(motion));
+    }
+}
+
 impl Start {
-    /// The tiles of a reflow and a flight home, above the page.
-    pub(super) fn moving_layers(&mut self, layers: &mut Vec<LayerSpec>) {
-        let started = std::mem::take(&mut self.motion.reflow_started);
-        let slide = Timing::new(150, Easing::Decelerate);
-        for (slot, tile) in self
-            .motion
-            .reflow
-            .iter()
-            .take(REFLOW_KEYS.len())
-            .enumerate()
-        {
-            let spec = LayerSpec::painted(REFLOW_KEYS[slot], grown(tile.to, TILE_MARGIN), started);
-            let motion = if started {
-                LayerMotion::From {
-                    opacity: 1.0,
-                    offset: offset_between(tile.from, tile.to),
-                    timing: slide,
-                }
-            } else {
-                LayerMotion::None
-            };
-            layers.push(spec.with_motion(motion));
-        }
+    /// The tiles of a reflow on the page and a flight home, above the page.
+    pub(super) fn moving_layers(&mut self, layers: &mut Vec<LayerSpec>, started: bool) {
+        reflow_layers(&self.motion.reflow, false, started, layers);
         if let Some(flight) = &self.arrange.flight {
             let started = std::mem::take(&mut self.motion.flight_started);
             let spec = LayerSpec::painted(FLIGHT_KEY, grown(flight.to, TILE_MARGIN), started);
@@ -83,7 +100,7 @@ impl Start {
                 LayerMotion::From {
                     opacity: 1.0,
                     offset: offset_between(flight.from, flight.to),
-                    timing: slide,
+                    timing: SLIDE,
                 }
             } else {
                 LayerMotion::None
@@ -122,8 +139,9 @@ impl Start {
         }
     }
 
-    /// The scrim, the open folder's panel and the name field.
-    pub(super) fn overlay_layers(&mut self, layers: &mut Vec<LayerSpec>, palette: &Palette) {
+    /// The scrim, the open folder's panel with its tiles of a reflow above it,
+    /// and the name field.
+    pub(super) fn overlay_layers(&mut self, layers: &mut Vec<LayerSpec>, palette: &Palette, started: bool) {
         let opened = std::mem::take(&mut self.motion.overlay_opened);
         let dirty = std::mem::take(&mut self.motion.overlay_dirty);
         if let Some(panel) = self.folder_panel_rect().filter(|_| !self.in_results()) {
@@ -145,6 +163,7 @@ impl Start {
                 LayerMotion::None
             };
             layers.push(spec.with_motion(motion));
+            reflow_layers(&self.motion.reflow, true, started, layers);
         }
         if let Some(field) = self.name_field_rect() {
             layers.push(LayerSpec::painted(
