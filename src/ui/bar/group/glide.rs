@@ -158,7 +158,7 @@ impl Bar {
                     let glows = self.status.logo.get().glows(self.spec.is_console(), self.start_picture.borrow().is_some());
                     if glows && element.kind == ModuleKind::StartButton {
                         let alone = BarLayout { elements: vec![element], ..BarLayout::default() };
-                        self.draw_logo_glow(context, &alone)?;
+                        self.draw_logo_glow(context, &alone, palette)?;
                     }
                     let container = self.layout.containers[element.container].kind;
                     draw_plates(context, &element, container, self.state_for(&element), &look)?;

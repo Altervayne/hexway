@@ -31,7 +31,7 @@ impl InstallerView {
         let bounds = LogicalRect { bottom: INSTALLER_CAPTION_HEIGHT, ..self.bounds() };
         context.fill_rect(bounds, palette.surface_base)?;
         let center = LogicalPoint { x: LOGO_CENTRE_X, y: INSTALLER_CAPTION_HEIGHT / 2.0 };
-        draw_caption_logo(context, center)?;
+        draw_caption_logo(context, center, &palette.logo)?;
         let ink = if self.active { palette.text_secondary } else { palette.text_tertiary };
         let cells = caption_cells(bounds.width());
         let title = LogicalRect { left: TITLE_LEFT, right: cells[0].left - 8.0, ..bounds };

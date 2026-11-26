@@ -1,6 +1,6 @@
 //! The Hexway logo: four corner brackets of a flat-top hexagon and the
-//! corridor bar through them, in the logo's own two oranges whatever the
-//! theme. It is drawn from its hinted row for the box's pixels, on whole
+//! corridor bar through them, in the palette's logo inks (the brand's two
+//! oranges on Corridor). It is drawn from its hinted row for the box's pixels, on whole
 //! pixels at every scale, in a box never under 16 DIP; the vector drawing
 //! here is the source the rows are rounded from, and fills a box past them.
 //! Where a list names a glyph for Hexway itself (its Get started page), it
@@ -10,6 +10,7 @@
 
 // -- Crate Imports --
 use super::logo_rows::{RowFit, logo_layout};
+use crate::render::theme::LogoInks;
 use crate::render::{
     Color, Error as RenderError, Glyph, GlyphFinish, GlyphPart, GlyphStep, LogicalPoint, LogicalRect, RenderContext,
     Shape, ShapeAxis,
@@ -20,9 +21,11 @@ use GlyphStep::{Close, Line, Move};
 /// The logo's canvas, its source drawing's view box.
 pub(super) const CANVAS: f32 = 500.0;
 
-/// The brackets' and the bar's fills.
-pub(super) const BRACKETS_COLOUR: Color = Color::from_rgb8(0xDD, 0x6B, 0x0D);
-pub(super) const BAR_COLOUR: Color = Color::from_rgb8(0xAC, 0x5C, 0x1A);
+/// The brackets' and the bar's fills in the shipped brand files: what the
+/// program's icon, the installer and the file icons carry. A logo drawn in
+/// the app takes the palette's logo inks instead.
+pub(super) const BRAND_BRACKETS: Color = Color::from_rgb8(0xDD, 0x6B, 0x0D);
+pub(super) const BRAND_BAR: Color = Color::from_rgb8(0xAC, 0x5C, 0x1A);
 
 /// The gap between the brackets at the top and bottom centre, across.
 pub(super) const CENTRE_GAP: (f32, f32) = (222.261, 277.739);
@@ -95,11 +98,11 @@ pub(in crate::ui) const LOGO: Glyph = Glyph {
     parts: &[
         GlyphPart {
             steps: BAR.steps,
-            color: BAR_COLOUR,
+            color: BRAND_BAR,
         },
         GlyphPart {
             steps: BRACKETS.steps,
-            color: BRACKETS_COLOUR,
+            color: BRAND_BRACKETS,
         },
     ],
 };
@@ -118,21 +121,23 @@ pub(super) const BRACKETS: Glyph = Glyph {
     parts: &[],
 };
 
-/// The logo in its own colours at `opacity`, centred in the square `bounds`,
-/// grown to 16 DIP when smaller: the hinted row nearest the box's pixels, or
-/// past the rows the vector logo filling the box.
+/// The logo in `inks` at `opacity`, centred in the square `bounds`, grown to
+/// 16 DIP when smaller: the hinted row nearest the box's pixels, or past the
+/// rows the vector logo filling the box.
 pub(in crate::ui) fn draw_logo(
     context: &mut RenderContext<'_>,
     bounds: LogicalRect,
+    inks: &LogoInks,
     opacity: f32,
 ) -> Result<(), RenderError> {
-    draw_logo_fitted(context, bounds, opacity, RowFit::Nearest)
+    draw_logo_fitted(context, bounds, inks, opacity, RowFit::Nearest)
 }
 
 /// The logo as `draw_logo` draws it, its row picked as `fit` says.
 pub(super) fn draw_logo_fitted(
     context: &mut RenderContext<'_>,
     bounds: LogicalRect,
+    inks: &LogoInks,
     opacity: f32,
     fit: RowFit,
 ) -> Result<(), RenderError> {
@@ -141,8 +146,8 @@ pub(super) fn draw_logo_fitted(
         y: (bounds.top + bounds.bottom) / 2.0,
     };
     let layout = logo_layout(center, bounds.width().max(SMALLEST_BOX), context.dpi_scale(), fit);
-    context.fill_glyph(&layout.brackets, layout.bounds, BRACKETS_COLOUR.with_alpha(opacity))?;
-    context.fill_glyph(&layout.bar, layout.bounds, BAR_COLOUR.with_alpha(opacity))
+    context.fill_glyph(&layout.brackets, layout.bounds, inks.brackets.with_alpha(opacity))?;
+    context.fill_glyph(&layout.bar, layout.bounds, inks.bar.with_alpha(opacity))
 }
 
 /// Whether `glyph` in a box `side` DIP square is the logo with no room for
@@ -151,17 +156,18 @@ pub(in crate::ui) fn logo_stands_alone(glyph: &Glyph, side: f32) -> bool {
     *glyph == LOGO && side < SMALLEST_BOX
 }
 
-/// A glyph a list names, in the square `bounds`: the logo drawn hinted at the
-/// ink's opacity, any other glyph stroked in `ink` with `finish`.
+/// A glyph a list names, in the square `bounds`: the logo drawn hinted in
+/// `logo` at the ink's opacity, any other glyph stroked in `ink` with `finish`.
 pub(in crate::ui) fn draw_listed_glyph(
     context: &mut RenderContext<'_>,
     glyph: &Glyph,
     bounds: LogicalRect,
     ink: Color,
+    logo: &LogoInks,
     finish: GlyphFinish,
 ) -> Result<(), RenderError> {
     if *glyph == LOGO {
-        return draw_logo(context, bounds, ink.alpha);
+        return draw_logo(context, bounds, logo, ink.alpha);
     }
     context.stroke_glyph(glyph, bounds, ink, finish)
 }
@@ -188,6 +194,7 @@ pub(super) fn logo_outline(bounds: LogicalRect) -> Shape {
 pub(in crate::ui) fn draw_caption_logo(
     context: &mut RenderContext<'_>,
     center: LogicalPoint,
+    inks: &LogoInks,
 ) -> Result<(), RenderError> {
     let half = CAPTION_LOGO_SIDE / 2.0;
     let bounds = LogicalRect {
@@ -196,7 +203,7 @@ pub(in crate::ui) fn draw_caption_logo(
         right: center.x + half,
         bottom: center.y + half,
     };
-    draw_logo(context, bounds, 1.0)
+    draw_logo(context, bounds, inks, 1.0)
 }
 
 // #########

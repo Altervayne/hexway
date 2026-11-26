@@ -12,8 +12,8 @@ use super::crop_draw::draw_crop;
 use super::paint::{BaseStill, Live, paint_scene};
 use super::select_chrome::draw_chrome;
 use crate::config::BarStyle;
-use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape};
+use crate::render::theme::{InstrumentPalette, Palette};
+use crate::render::{Error as RenderError, Fill,LogicalPoint, LogicalRect, RenderContext, Shadow, Shape};
 use crate::screen_tools::Document;
 
 /// The pitch of Console's dots, where the first sits from the canvas's
@@ -40,7 +40,7 @@ impl EditorView {
     pub(super) fn draw_canvas(
         &mut self,
         context: &mut RenderContext<'_>,
-        (palette, style): (&Palette, BarStyle),
+        (palette, instrument, style): (&Palette, &InstrumentPalette, BarStyle),
         canvas: LogicalRect,
         scene: &EditorScene<'_>,
     ) -> Result<(), RenderError> {
@@ -78,7 +78,7 @@ impl EditorView {
             context.outline_shape(&Shape::Rect(inflated(still, scale.device_pixel())), palette.stroke_strong)?;
             context.with_clip(clip, |context| draw_chrome(context, palette, placement, &chrome))?;
             if let Some((rect, size)) = cropping {
-                draw_crop(context, (palette, style), (placement, still, canvas), (rect, size))?;
+                draw_crop(context, (instrument, style), (placement, still, canvas), (rect, size))?;
             }
             for thumb in [thumbs.vertical, thumbs.horizontal].into_iter().flatten() {
                 context.fill_shape(&Shape::RoundedRect { bounds: thumb, radius: THUMB_RADIUS }, Fill::Solid(palette.stroke_strong))?;
@@ -96,7 +96,7 @@ impl EditorView {
 mod tests {
     use super::EditorScene;
     use crate::config::{BarStyle, EditorState};
-    use crate::render::theme::Palette;
+    use crate::render::theme::{InstrumentPalette, Palette};
     use crate::render::{Color, DocumentView, LogicalRect, RenderDevice};
     use crate::screen_tools::{Document, MarkKind, Pixel, StillPoint, StillRect};
     use crate::ui::snap_editor::paint::{BaseStill, paint_document};
@@ -153,7 +153,7 @@ mod tests {
     fn canvas_in(device: &RenderDevice, (style, area): (BarStyle, LogicalRect), view: &mut EditorView, parts: &(Vec<u8>, Document)) -> Vec<u8> {
         let base = BaseStill { key: KEY, size: STILL, bgra: &parts.0, scale: 1.0 };
         let scene = EditorScene { document: &parts.1, base };
-        let drawn = device.draw_pixels(SIDE, 96, |context| view.draw_canvas(context, (&Palette::CORRIDOR, style), area, &scene));
+        let drawn = device.draw_pixels(SIDE, 96, |context| view.draw_canvas(context, (&Palette::CORRIDOR, &InstrumentPalette::new(Palette::CORRIDOR), style), area, &scene));
         drawn.expect("the canvas").bytes().to_vec()
     }
 

@@ -96,15 +96,15 @@ impl SettingsView {
         };
         match &line {
             BandLine::Action { choice, .. } | BandLine::Icon { choice, .. } => {
-                draw_listed_glyph(context, chip_glyph(choice), glyph, ink, self.finish())?;
+                draw_listed_glyph(context, chip_glyph(choice), glyph, ink, &palette.logo, self.finish())?;
             }
-            BandLine::IconRow { .. } => draw_listed_glyph(context, &side_glyphs::ICON_ROW, glyph, ink, self.finish())?,
+            BandLine::IconRow { .. } => draw_listed_glyph(context, &side_glyphs::ICON_ROW, glyph, ink, &palette.logo, self.finish())?,
             BandLine::Divider { .. } => {
                 let pixel = context.dpi_scale().device_pixel();
                 let rule = LogicalRect { left: glyph.left, top: center, right: label_box.right, bottom: center + pixel };
                 context.fill_rect(rule, palette.stroke_subtle)?;
             }
-            BandLine::Unreadable(_) => draw_listed_glyph(context, &glyph_edit::CLOSE, glyph, ink, self.finish())?,
+            BandLine::Unreadable(_) => draw_listed_glyph(context, &glyph_edit::CLOSE, glyph, ink, &palette.logo, self.finish())?,
         }
         context.draw_text(&label, TextStyle::Body, label_box, ink, TextAlignment::Leading)?;
         let mut label_end = label_box.left + context.measure_text(&label, TextStyle::Body).width;
@@ -157,7 +157,7 @@ impl SettingsView {
                 right: tool_box.right - 6.0,
                 bottom: tool_box.bottom - 6.0,
             };
-            draw_listed_glyph(context, tool.glyph(), glyph, palette.text_secondary, self.finish())?;
+            draw_listed_glyph(context, tool.glyph(), glyph, palette.text_secondary, &palette.logo, self.finish())?;
             if self.shows_focus(target) {
                 draw_focus_ring(context, palette, self.style, tool_box, 4.0)?;
                 named = Some(*tool);

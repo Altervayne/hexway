@@ -5,7 +5,7 @@
 //! on a light ground.
 
 // -- Crate Imports --
-use super::logo::{BRACKETS, BRACKETS_COLOUR};
+use super::logo::{BRACKETS, BRAND_BRACKETS};
 use super::logo_rows::{RowFit, logo_layout, row_sides};
 use super::module_logo_draw::draw_module_logo;
 use super::module_logos::{ModuleLogo, TABS};
@@ -146,7 +146,7 @@ fn every_figure_is_the_shipped_drawing_s_points_in_its_fill() {
 #[test]
 fn the_brackets_are_hexway_s_hinted_pixels() {
     let device = RenderDevice::new().expect("a render device");
-    let brand = LogoInks { brackets: BRACKETS_COLOUR, ..LogoInks::CORRIDOR };
+    let brand = LogoInks { brackets: BRAND_BRACKETS, ..LogoInks::CORRIDOR };
     let brackets = only(brand, true);
     for dpi in [96, 120, 144, 168, 192] {
         for (side, drawn_side) in [(14.0, 16.0), (16.0, 16.0), (20.0, 20.0), (24.0, 24.0), (36.0, 36.0)] {
@@ -155,7 +155,7 @@ fn the_brackets_are_hexway_s_hinted_pixels() {
             let by_hand = device
                 .draw_pixels(48, dpi, |context| {
                     let layout = logo_layout(center, drawn_side, context.dpi_scale(), RowFit::Nearest);
-                    context.fill_glyph(&layout.brackets, layout.bounds, BRACKETS_COLOUR)
+                    context.fill_glyph(&layout.brackets, layout.bounds, BRAND_BRACKETS)
                 })
                 .expect("drawn");
             for logo in LOGOS {

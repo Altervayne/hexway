@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::logo::draw_logo;
 use super::logo_rows::{Figure, row_figures, row_sides};
+use crate::render::theme::Palette;
 use crate::render::{LogicalRect, RenderDevice};
 
 /// The brackets' and the bar's colours, as eight-bit red, green and blue.
@@ -117,7 +118,7 @@ fn the_device_draws_each_row_as_the_exact_area_rule_does() {
         // At 100 percent a box of the row's side in DIPs is its pixels.
         let box_side = side as f32;
         let bounds = LogicalRect { left: 0.0, top: 0.0, right: box_side, bottom: box_side };
-        let drawn = device.draw_pixels(side, 96, |context| draw_logo(context, bounds, 1.0)).expect("drawn");
+        let drawn = device.draw_pixels(side, 96, |context| draw_logo(context, bounds, &Palette::CORRIDOR.logo, 1.0)).expect("drawn");
         let exact = exact_area_pixels(side);
         let largest = drawn
             .bytes()

@@ -4,22 +4,26 @@
 //! none.
 
 // -- Crate Imports --
-use super::logo::draw_logo_fitted;
+use super::logo::{BRAND_BAR, BRAND_BRACKETS, draw_logo_fitted};
 use super::logo_rows::RowFit;
+use crate::render::theme::LogoInks;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 use crate::ui::glyphs::draw_logo;
 
-/// The logo filling the icon box `bounds` at `opacity`, as an app's icon is.
+/// The logo filling the icon box `bounds` in `inks` at `opacity`, as an app's
+/// icon is.
 pub(in crate::ui) fn draw_own_logo(
     context: &mut RenderContext<'_>,
     bounds: LogicalRect,
+    inks: &LogoInks,
     opacity: f32,
 ) -> Result<(), RenderError> {
-    draw_logo(context, bounds, opacity)
+    draw_logo(context, bounds, inks, opacity)
 }
 
 /// The own window icon when the program carries none: the largest row within
 /// the whole drawing, on no plate, since a bitmap cuts whatever overhangs it.
+/// It is the shipped file, so it keeps the brand pair whatever the theme.
 pub fn paint_own_icon(context: &mut RenderContext<'_>) -> Result<(), RenderError> {
     let size = context.bar_size();
     let bounds = LogicalRect {
@@ -28,5 +32,6 @@ pub fn paint_own_icon(context: &mut RenderContext<'_>) -> Result<(), RenderError
         right: size.width,
         bottom: size.height,
     };
-    draw_logo_fitted(context, bounds, 1.0, RowFit::Within)
+    let brand = LogoInks { brackets: BRAND_BRACKETS, bar: BRAND_BAR, ..LogoInks::CORRIDOR };
+    draw_logo_fitted(context, bounds, &brand, 1.0, RowFit::Within)
 }

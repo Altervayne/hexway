@@ -72,7 +72,7 @@ impl Start {
                     bottom: middle + 8.0,
                 };
                 let ink = if enabled { palette.text_secondary } else { palette.text_disabled };
-                draw_listed_glyph(context, glyph, glyph_box, ink, self.finish())?;
+                draw_listed_glyph(context, glyph, glyph_box, ink, &palette.logo, self.finish())?;
             }
             self.draw_well_icon(context, row, head)?;
             // A row with a glyph of its own shows its check at the far end.

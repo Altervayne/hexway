@@ -225,7 +225,7 @@ impl SettingsView {
         match off {
             true => {
                 let glyph_box = menu_glyph_box(row);
-                draw_listed_glyph(context, face.0, glyph_box, palette.text_disabled, self.finish())?;
+                draw_listed_glyph(context, face.0, glyph_box, palette.text_disabled, &palette.logo, self.finish())?;
                 let label_box = LogicalRect { left: row.left + 36.0, ..row };
                 context.draw_text(face.1, TextStyle::Body, label_box, palette.text_disabled, TextAlignment::Leading)?;
             }
@@ -255,7 +255,7 @@ impl SettingsView {
             };
             context.fill_shape(&self.plate(plate, 6.0), Fill::Solid(palette.plate_hover))?;
         }
-        draw_listed_glyph(context, glyph, menu_glyph_box(row), palette.text_secondary, self.finish())?;
+        draw_listed_glyph(context, glyph, menu_glyph_box(row), palette.text_secondary, &palette.logo, self.finish())?;
         let label_box = LogicalRect {
             left: row.left + 36.0,
             ..row

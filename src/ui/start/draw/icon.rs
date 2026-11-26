@@ -43,7 +43,7 @@ impl Start {
             && !waiting
             && logo_stands_alone(glyph, side)
         {
-            return draw_logo(context, bounds, alpha);
+            return draw_logo(context, bounds, &palette.logo, alpha);
         }
         let plate = self.icon_plate(bounds);
         let dim = |color: Color| color.with_alpha(color.alpha * alpha);
@@ -79,7 +79,7 @@ impl Start {
                     right: bounds.right - inset,
                     bottom: bounds.bottom - inset,
                 };
-                draw_listed_glyph(context, glyph, glyph_box, dim(palette.text_secondary), self.finish())
+                draw_listed_glyph(context, glyph, glyph_box, dim(palette.text_secondary), &palette.logo, self.finish())
             }
         }
     }
@@ -223,7 +223,7 @@ mod tests {
                         start.draw_icon(context, &palette, TileGlyph::Glyph(glyph), bounds, 1.0, None)
                     })
                 };
-                let alone = drawn(&device, dpi, side, |context, bounds| draw_logo(context, grown(bounds, 16.0), 1.0));
+                let alone = drawn(&device, dpi, side, |context, bounds| draw_logo(context, grown(bounds, 16.0), &palette.logo, 1.0));
                 assert!(icon(&LOGO) == alone, "the logo alone at 16, {side} DIP at {dpi}");
                 let on_plate = drawn(&device, dpi, side, |context, bounds| {
                     context.fill_shape(&start.icon_plate(bounds), Fill::Solid(palette.surface_control))?;
@@ -234,14 +234,14 @@ mod tests {
                         right: bounds.right - inset,
                         bottom: bounds.bottom - inset,
                     };
-                    draw_listed_glyph(context, other, glyph_box, palette.text_secondary, start.finish())
+                    draw_listed_glyph(context, other, glyph_box, palette.text_secondary, &palette.logo, start.finish())
                 });
                 assert!(icon(other) == on_plate, "another glyph keeps its plate, {side} DIP at {dpi}");
             }
             // At 24 DIP the logo keeps its plate, the logo 16 DIP on it.
             let with_plate = drawn(&device, dpi, 24.0, |context, bounds| {
                 context.fill_shape(&start.icon_plate(bounds), Fill::Solid(palette.surface_control))?;
-                draw_logo(context, grown(bounds, 16.0), 1.0)
+                draw_logo(context, grown(bounds, 16.0), &palette.logo, 1.0)
             });
             let logo = drawn(&device, dpi, 24.0, |context, bounds| {
                 start.draw_icon(context, &palette, TileGlyph::Glyph(&LOGO), bounds, 1.0, None)

@@ -14,6 +14,7 @@ use super::logo::draw_listed_glyph;
 use super::logo_fill_tests::only_the_two_oranges;
 use super::own_logo::draw_own_logo;
 use crate::line_cap::rust_files_under;
+use crate::render::theme::Palette;
 use crate::render::{Color, GlyphFinish, LogicalRect, RenderDevice};
 use crate::ui::Page;
 
@@ -107,6 +108,7 @@ fn no_source_file_names_the_mark_s_drawing_or_holds_its_points() {
 fn the_own_window_slot_and_the_get_started_page_draw_only_the_logo() {
     let device = RenderDevice::new().expect("a render device");
     let ink = Color::from_rgb8(0x20, 0xA0, 0xF0);
+    let logo = Palette::CORRIDOR.logo;
     for dpi in [96, 120, 144, 168] {
         // A 48 DIP square.
         let square = 48 * dpi / 96;
@@ -114,10 +116,10 @@ fn the_own_window_slot_and_the_get_started_page_draw_only_the_logo() {
         // larger box.
         for side in [14.0, 16.0, 24.0, 32.0] {
             let bounds = LogicalRect { left: 8.0, top: 8.0, right: 8.0 + side, bottom: 8.0 + side };
-            let slot = device.draw_pixels(square, dpi, |context| draw_own_logo(context, bounds, 1.0)).expect("drawn");
+            let slot = device.draw_pixels(square, dpi, |context| draw_own_logo(context, bounds, &logo, 1.0)).expect("drawn");
             let page = device
                 .draw_pixels(square, dpi, |context| {
-                    draw_listed_glyph(context, Page::GetStarted.glyph(), bounds, ink, GlyphFinish::Round)
+                    draw_listed_glyph(context, Page::GetStarted.glyph(), bounds, ink, &logo, GlyphFinish::Round)
                 })
                 .expect("drawn");
             for (name, pixels) in [("the own slot", slot), ("the Get started page", page)] {

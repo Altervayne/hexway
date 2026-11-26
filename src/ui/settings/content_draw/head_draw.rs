@@ -27,7 +27,7 @@ impl SettingsView {
             bottom: bounds.top + HEAD_LOGO,
             ..bounds
         };
-        draw_logo(context, logo, 1.0)?;
+        draw_logo(context, logo, &palette.logo, 1.0)?;
         let top = bounds.top + (HEAD_LOGO - HEADING_LINE) / 2.0;
         let line = LogicalRect {
             left: logo.right + VERSION_GAP,

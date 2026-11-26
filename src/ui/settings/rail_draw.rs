@@ -204,7 +204,7 @@ impl SettingsView {
                 right: plate.left + 36.0,
                 bottom: center + 10.0,
             };
-            draw_listed_glyph(context, item.page.glyph(), glyph_box, ink, self.finish())?;
+            draw_listed_glyph(context, item.page.glyph(), glyph_box, ink, &palette.logo, self.finish())?;
         }
         let label = LogicalRect {
             left: plate.left + 48.0,

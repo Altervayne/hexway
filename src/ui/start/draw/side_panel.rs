@@ -164,7 +164,7 @@ impl Start {
             (false, true) => (palette.text_primary, palette.text_primary),
             (false, false) => (palette.text_secondary, palette.text_primary),
         };
-        draw_listed_glyph(context, face.glyph, icon_box(left, row), glyph_ink, self.finish())?;
+        draw_listed_glyph(context, face.glyph, icon_box(left, row), glyph_ink, &palette.logo, self.finish())?;
         // In edit mode the name stops short of the remove button, and while
         // a recording runs, of the Snip item's dot.
         let dot = (face.recording && !self.side_editable()).then(|| row_dot(row));
@@ -225,7 +225,7 @@ impl Start {
                 right: center + ICON_SIDE / 2.0,
                 bottom: middle + ICON_SIDE / 2.0,
             };
-            draw_listed_glyph(context, face.glyph, icon, ink, self.finish())?;
+            draw_listed_glyph(context, face.glyph, icon, ink, &palette.logo, self.finish())?;
             if face.recording && !self.side_editable() {
                 draw_snip_dot(context, palette, self.style, cell_dot(cell))?;
             }

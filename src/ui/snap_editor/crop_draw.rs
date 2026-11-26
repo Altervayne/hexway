@@ -5,7 +5,7 @@
 // -- Crate Imports --
 use super::select_chrome::in_dips;
 use crate::config::BarStyle;
-use crate::render::theme::{InstrumentPalette, Palette};
+use crate::render::theme::InstrumentPalette;
 use crate::render::{DocumentView, Error as RenderError, LogicalPoint, LogicalRect, RenderContext};
 use crate::screen_tools::StillRect;
 use crate::ui::instruments::dim::draw_dim;
@@ -20,13 +20,13 @@ const READOUT_GAP: f32 = 6.0;
 /// says.
 pub(super) fn draw_crop(
     context: &mut RenderContext<'_>,
-    (palette, style): (&Palette, BarStyle),
+    (palette, style): (&InstrumentPalette, BarStyle),
     (view, still, canvas): (DocumentView, LogicalRect, LogicalRect),
     (rect, size): (StillRect, (u32, u32)),
 ) -> Result<(), RenderError> {
     let hole = context.dpi_scale().snap_rect(in_dips(view, rect));
-    // The crop lies over a still inside the editor's own window, so it keeps the window's ground.
-    let palette = &InstrumentPalette::new(*palette);
+    // The still is captured content, so the crop over it keeps the instrument kit's dark ground
+    // whatever the window's own mode.
     draw_dim(context, palette, still, Some(hole))?;
     draw_drawn(context, palette, hole, &[])?;
     draw_handles(context, (palette, style), hole)?;

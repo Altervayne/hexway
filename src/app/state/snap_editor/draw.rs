@@ -59,6 +59,7 @@ impl AppState {
         }
         let look = EditorLook {
             palette: &self.settings.palette,
+            instrument: &self.settings.instrument_palette,
             style: self.settings.effective.look.start_style,
             catalog: self.catalog(),
         };

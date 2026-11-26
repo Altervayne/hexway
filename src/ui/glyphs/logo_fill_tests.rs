@@ -10,11 +10,13 @@
 // -- Crate Imports --
 use super::action_glyph;
 use super::glyph_set::{HEXWAY_SETTINGS, SETTINGS};
-use super::logo::{BAR, BAR_COLOUR, BRACKETS, BRACKETS_COLOUR, CANVAS, LOGO, draw_listed_glyph};
+use super::logo::{BAR, BRACKETS, BRAND_BAR, BRAND_BRACKETS, CANVAS, LOGO, draw_listed_glyph};
 use super::logo_rows::{RowFit, logo_layout};
 use super::own_logo::{draw_own_logo, paint_own_icon};
 use super::start_logo::draw_start_logo_glow;
 use crate::config::{StartTile, TileSize, TileTarget};
+use crate::line_cap::rust_files_under;
+use crate::render::theme::{AccentChoice, AccentPreset, Palette, ThemeChoice};
 use crate::render::{
     Color, DpiScale, Error as RenderError, Glyph, GlyphFinish, LogicalPoint, LogicalRect, RenderContext, RenderDevice,
     Shadow, Shape,
@@ -52,8 +54,8 @@ fn drawn(device: &RenderDevice, paint: &Paint) -> Vec<u8> {
 /// The bar and the brackets filled by hand in the logo's colours at `opacity`.
 fn by_hand(opacity: f32) -> Paint {
     Box::new(move |context, bounds| {
-        context.fill_glyph(&BAR, bounds, BAR_COLOUR.with_alpha(opacity))?;
-        context.fill_glyph(&BRACKETS, bounds, BRACKETS_COLOUR.with_alpha(opacity))
+        context.fill_glyph(&BAR, bounds, BRAND_BAR.with_alpha(opacity))?;
+        context.fill_glyph(&BRACKETS, bounds, BRAND_BRACKETS.with_alpha(opacity))
     })
 }
 
@@ -63,8 +65,8 @@ fn hinted_by_hand(side: f32, opacity: f32) -> Paint {
     Box::new(move |context, bounds| {
         let center = LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 };
         let layout = logo_layout(center, side, context.dpi_scale(), RowFit::Nearest);
-        context.fill_glyph(&layout.brackets, layout.bounds, BRACKETS_COLOUR.with_alpha(opacity))?;
-        context.fill_glyph(&layout.bar, layout.bounds, BAR_COLOUR.with_alpha(opacity))
+        context.fill_glyph(&layout.brackets, layout.bounds, BRAND_BRACKETS.with_alpha(opacity))?;
+        context.fill_glyph(&layout.bar, layout.bounds, BRAND_BAR.with_alpha(opacity))
     })
 }
 
@@ -113,12 +115,37 @@ fn hexway_settings_show_the_nut_windows_settings_the_cog_and_hexway_the_logo() {
 fn hexway_s_own_window_slot_is_the_hinted_logo_on_no_plate() {
     let device = RenderDevice::new().expect("a render device");
     for (dpi, side) in [(96, 16.0), (96, 24.0), (120, 16.0), (144, 24.0), (168, 16.0), (168, 24.0)] {
-        let slot: Paint = Box::new(|context, bounds| draw_own_logo(context, bounds, 1.0));
+        let slot: Paint = Box::new(|context, bounds| draw_own_logo(context, bounds, &Palette::CORRIDOR.logo, 1.0));
         let pixels = drawn_at(&device, dpi, side, &slot);
         assert!(pixels == drawn_at(&device, dpi, side, &hinted_by_hand(side, 1.0)), "the row at {side} DIP, {dpi}");
         assert!(only_the_two_oranges(&pixels), "no plate and no ink at {side} DIP, {dpi}");
-        let faded: Paint = Box::new(|context, bounds| draw_own_logo(context, bounds, 0.5));
+        let faded: Paint = Box::new(|context, bounds| draw_own_logo(context, bounds, &Palette::CORRIDOR.logo, 0.5));
         assert!(drawn_at(&device, dpi, side, &faded) == drawn_at(&device, dpi, side, &hinted_by_hand(side, 0.5)));
+    }
+}
+
+#[test]
+fn a_derived_palette_draws_its_own_brackets_and_bar_in_every_logo_call() {
+    let device = RenderDevice::new().expect("a render device");
+    let palette = Palette::resolve(&ThemeChoice::with_accent(AccentChoice::Preset(AccentPreset::Verdant))).0;
+    let inks = [palette.logo.brackets, palette.logo.bar].map(|colour| {
+        [colour.red, colour.green, colour.blue].map(|channel| (channel * 255.0).round() as u8)
+    });
+    assert_ne!(palette.logo, Palette::CORRIDOR.logo);
+    let (logo, derived) = (Page::GetStarted.glyph(), palette.logo);
+    let paints: [Paint; 2] = [
+        Box::new(move |context, bounds| draw_own_logo(context, bounds, &derived, 1.0)),
+        Box::new(move |context, bounds| draw_listed_glyph(context, logo, bounds, INK, &derived, GlyphFinish::Round)),
+    ];
+    for paint in &paints {
+        let pixels = drawn_at(&device, 96, 24.0, paint);
+        let mut seen = [false; 2];
+        for pixel in pixels.chunks(4).filter(|pixel| pixel[3] == 255) {
+            let straight = [pixel[2], pixel[1], pixel[0]];
+            let at = inks.iter().position(|ink| *ink == straight).expect("only the derived inks");
+            seen[at] = true;
+        }
+        assert_eq!(seen, [true, true], "both derived inks draw");
     }
 }
 
@@ -160,7 +187,9 @@ fn where_a_list_names_the_logo_it_is_the_hinted_row_never_under_16_dip() {
             // A Small tile's face leaves a 14 DIP box; the logo takes 16.
             for (side, drawn_side) in [(14.0, 16.0), (16.0, 16.0), (20.0, 20.0)] {
                 let listed: Paint =
-                    Box::new(move |context, bounds| draw_listed_glyph(context, glyph, bounds, INK, GlyphFinish::Round));
+                    Box::new(move |context, bounds| {
+                        draw_listed_glyph(context, glyph, bounds, INK, &Palette::CORRIDOR.logo, GlyphFinish::Round)
+                    });
                 let pixels = drawn_at(&device, dpi, side, &listed);
                 let row = drawn_at(&device, dpi, side, &hinted_by_hand(drawn_side, 1.0));
                 assert!(pixels == row, "{name}, {side} DIP at {dpi}");
@@ -168,13 +197,15 @@ fn where_a_list_names_the_logo_it_is_the_hinted_row_never_under_16_dip() {
             }
         }
         let faded: Paint = Box::new(move |context, bounds| {
-            draw_listed_glyph(context, glyph, bounds, INK.with_alpha(0.4), GlyphFinish::Square)
+            draw_listed_glyph(context, glyph, bounds, INK.with_alpha(0.4), &Palette::CORRIDOR.logo, GlyphFinish::Square)
         });
         assert!(drawn(&device, &faded) == drawn(&device, &hinted_by_hand(40.0, 0.4)), "{name}: the ink's opacity");
     }
     for other in [&super::glyph_set::SEARCH, settings_tile_glyph()] {
         let listed: Paint =
-            Box::new(move |context, bounds| draw_listed_glyph(context, other, bounds, INK, GlyphFinish::Round));
+            Box::new(move |context, bounds| {
+                draw_listed_glyph(context, other, bounds, INK, &Palette::CORRIDOR.logo, GlyphFinish::Round)
+            });
         let stroked: Paint = Box::new(move |context, bounds| context.stroke_glyph(other, bounds, INK, GlyphFinish::Round));
         assert!(drawn(&device, &listed) == drawn(&device, &stroked), "any other glyph, the nut too, is stroked");
     }
@@ -186,7 +217,7 @@ fn the_console_glow_keeps_the_brackets_colour_and_draws_under_a_clip() {
     let whole = LogicalRect { left: 0.0, top: 0.0, right: 48.0, bottom: 48.0 };
     let center = LogicalPoint { x: 24.0, y: 24.0 };
     let glow = device
-        .draw_pixels(48, 96, |context| context.with_clip(whole, |context| draw_start_logo_glow(context, &[center])))
+        .draw_pixels(48, 96, |context| context.with_clip(whole, |context| draw_start_logo_glow(context, &[center], &Palette::CORRIDOR)))
         .expect("drawn");
     let strongest = glow.bytes().chunks(4).max_by_key(|pixel| pixel[3]).expect("pixels").to_vec();
     assert!(strongest[3] > 0, "the glow draws under a clip");
@@ -232,6 +263,26 @@ fn every_glyph_call_fills_the_logo_in_its_own_colours_and_never_strokes_it() {
     let stroked: Paint =
         Box::new(move |context, bounds| context.stroke_glyph(&outline, bounds, INK, GlyphFinish::Round));
     assert!(drawn(&device, &stroked) != filled, "an outline of the same figures draws otherwise");
+}
+
+#[test]
+fn the_brand_pair_is_named_only_where_the_shipped_icon_is_drawn() {
+    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("ui");
+    let mut files = Vec::new();
+    rust_files_under(&ui, &mut files);
+    let owners = ["logo.rs", "own_logo.rs"];
+    let mut named_in = Vec::new();
+    for path in files {
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
+        if name.ends_with("_tests.rs") || owners.contains(&name.as_str()) {
+            continue;
+        }
+        let contents = std::fs::read_to_string(&path).expect("source file is readable");
+        if contents.contains("BRAND_") {
+            named_in.push(name);
+        }
+    }
+    assert!(named_in.is_empty(), "the brand pair is for the shipped icon only: {named_in:?}");
 }
 
 #[test]

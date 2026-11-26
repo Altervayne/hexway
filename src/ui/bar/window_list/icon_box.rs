@@ -38,7 +38,7 @@ pub(super) fn draw_icon_box(
         }
     }
     if slot.own {
-        return draw_own_logo(context, bounds, opacity);
+        return draw_own_logo(context, bounds, &palette.logo, opacity);
     }
     let dim = |color: Color| color.with_alpha(color.alpha * opacity);
     let plate = Shape::RoundedRect {

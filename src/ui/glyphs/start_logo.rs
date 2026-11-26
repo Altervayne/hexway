@@ -1,4 +1,4 @@
-//! The logo on the Start button, in its own colours, able to carry one state
+//! The logo on the Start button, in the palette's logo inks, able to carry one state
 //! of the machine, by priority: with no internet the corridor bar breaks on
 //! the brackets' own centre gap, on energy saver the brackets calm to the
 //! secondary text colour, during Focus the bar drains, lit only for the time
@@ -9,7 +9,6 @@
 //! whatever edge the bar sits on.
 
 // -- Crate Imports --
-use super::logo::{BAR_COLOUR, BRACKETS_COLOUR};
 use super::logo_rows::{LogoLayout, RowFit, logo_layout};
 use crate::render::theme::Palette;
 use crate::render::{Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape};
@@ -74,15 +73,16 @@ pub(in crate::ui) const fn logo_slot_width() -> f32 {
 }
 
 /// The console glow behind the logos centred on `centers`, following the
-/// hexagon their brackets trace, in the brackets' own colour whatever the
-/// accent: the bar's, and its crop in Settings, under its clips.
+/// hexagon their brackets trace, in the palette's brackets ink: the bar's, and
+/// its crop in Settings, under its clips.
 pub(in crate::ui) fn draw_start_logo_glow(
     context: &mut RenderContext<'_>,
     centers: &[LogicalPoint],
+    palette: &Palette,
 ) -> Result<(), RenderError> {
     let scale = context.dpi_scale();
     let outlines: Vec<Shape> = centers.iter().map(|center| logo_layout(*center, LOGO_SIDE, scale, RowFit::Nearest).outline).collect();
-    let color = BRACKETS_COLOUR.with_alpha(GLOW_ALPHA);
+    let color = palette.logo.brackets.with_alpha(GLOW_ALPHA);
     for blur in [6.0, 3.0] {
         let offset = LogicalPoint { x: 0.0, y: 0.0 };
         context.draw_shadow_in_clips(&outlines, Shadow { offset, blur, color })?;
@@ -95,18 +95,19 @@ pub(in crate::ui) fn draw_start_logo_glow(
 /// Focus lit from the left in whole device pixels, the rest unlit.
 fn bar_spans(layout: &LogoLayout, state: LogoState, pixel: f32, palette: &Palette) -> Vec<((f32, f32), Color)> {
     let (left, right) = (layout.bounds.left, layout.bounds.right);
+    let bar = palette.logo.bar;
     match state {
-        LogoState::Offline => vec![((left, layout.gap.0), BAR_COLOUR), ((layout.gap.1, right), BAR_COLOUR)],
+        LogoState::Offline => vec![((left, layout.gap.0), bar), ((layout.gap.1, right), bar)],
         LogoState::Focus { lit } => {
             // Counted in whole pixels, a half rounding up, so the lit columns
             // never hang on where the button sits.
             let steps = u32::from(FOCUS_STEPS);
             let lit_pixels = (layout.pixels * u32::from(lit) + steps / 2) / steps;
             let lit_right = left + lit_pixels as f32 * pixel;
-            vec![((left, lit_right), BAR_COLOUR), ((lit_right, right), palette.stroke_subtle)]
+            vec![((left, lit_right), bar), ((lit_right, right), palette.stroke_subtle)]
         }
         LogoState::Quiet => vec![((left, right), palette.text_tertiary)],
-        LogoState::Rest | LogoState::Saver => vec![((left, right), BAR_COLOUR)],
+        LogoState::Rest | LogoState::Saver => vec![((left, right), bar)],
     }
 }
 
@@ -123,7 +124,7 @@ pub(in crate::ui) fn draw_start_logo(
     if open {
         context.fill_shape(&layout.outline, Fill::Solid(palette.accent_open))?;
     }
-    let brackets = if state == LogoState::Saver { palette.text_secondary } else { BRACKETS_COLOUR };
+    let brackets = if state == LogoState::Saver { palette.text_secondary } else { palette.logo.brackets };
     context.fill_glyph(&layout.brackets, layout.bounds, brackets)?;
     for ((left, right), colour) in bar_spans(&layout, state, scale.device_pixel(), palette) {
         if right <= left {
@@ -141,10 +142,9 @@ pub(in crate::ui) fn draw_start_logo(
 
 #[cfg(test)]
 mod tests {
-    use super::{FOCUS_STEPS, GLOW_ALPHA, LOGO_SIDE, LogoState, bar_spans, draw_start_logo};
-    use crate::render::theme::Palette;
-    use crate::render::{Color, DpiScale, GlyphStep, LogicalPoint, RenderDevice, Shape};
-    use crate::ui::glyphs::logo::{BAR_COLOUR, BRACKETS_COLOUR};
+    use super::{FOCUS_STEPS, GLOW_ALPHA, LOGO_SIDE, LogoState, bar_spans, draw_start_logo, draw_start_logo_glow};
+    use crate::render::theme::{AccentChoice, AccentPreset, Palette, ThemeChoice};
+    use crate::render::{Color, DpiScale, GlyphStep, LogicalPoint, LogicalRect, RenderDevice, Shape};
     use crate::ui::glyphs::logo_rows::{RowFit, logo_layout};
     use crate::ui::status::{LinkShown, NetworkShown};
 
@@ -232,7 +232,7 @@ mod tests {
             let layout = logo_layout(center, LOGO_SIDE, scale, RowFit::Nearest);
             let (left, right) = (layout.bounds.left, layout.bounds.right);
             let whole_bar = bar_spans(&layout, LogoState::Rest, scale.device_pixel(), &palette);
-            assert_eq!(whole_bar, [((left, right), BAR_COLOUR)]);
+            assert_eq!(whole_bar, [((left, right), palette.logo.bar)]);
             let spans = bar_spans(&layout, LogoState::Offline, scale.device_pixel(), &palette);
             let [((first_left, first_right), _), ((second_left, second_right), _)] = spans[..] else {
                 panic!("two pieces at {dpi}");
@@ -269,7 +269,7 @@ mod tests {
         let layout = logo_layout(LogicalPoint { x: 20.0, y: 20.0 }, LOGO_SIDE, scale, RowFit::Nearest);
         let left = layout.bounds.left;
         let spans = bar_spans(&layout, LogoState::Focus { lit: 17 }, 1.0, &palette);
-        assert_eq!(spans, [((left, left + 15.0), BAR_COLOUR), ((left + 15.0, left + 24.0), palette.stroke_subtle)]);
+        assert_eq!(spans, [((left, left + 15.0), palette.logo.bar),((left + 15.0, left + 24.0), palette.stroke_subtle)]);
         for dpi in DPIS {
             let scale = DpiScale::from_dots_per_inch(dpi);
             let pixel = scale.device_pixel();
@@ -314,7 +314,8 @@ mod tests {
     fn drawn_at_rest_every_opaque_pixel_is_one_of_the_two_oranges() {
         let device = RenderDevice::new().expect("a render device");
         let rgb = |colour: Color| [colour.red, colour.green, colour.blue].map(|channel| (channel * 255.0).round() as u8);
-        let inks = [rgb(BRACKETS_COLOUR), rgb(BAR_COLOUR)];
+        let logo = Palette::CORRIDOR.logo;
+        let inks = [rgb(logo.brackets), rgb(logo.bar)];
         for (dpi, wanted) in [(96, 24), (120, 30), (144, 36), (168, 42)] {
             let (at, side) = drawn_alone(&device, dpi, LogoState::Rest);
             assert_eq!(side, wanted, "the row at {dpi}");
@@ -332,7 +333,37 @@ mod tests {
 
     #[test]
     fn the_console_glow_is_the_brackets_orange_at_the_glow_strength() {
-        assert_eq!(BRACKETS_COLOUR.with_alpha(GLOW_ALPHA), Color::from_rgb8(0xDD, 0x6B, 0x0D).with_alpha(0.35));
+        let brackets = Palette::CORRIDOR.logo.brackets;
+        assert_eq!(brackets.with_alpha(GLOW_ALPHA), Color::from_rgb8(0xDD, 0x6B, 0x0D).with_alpha(0.35));
+    }
+
+    #[test]
+    fn a_derived_palette_draws_its_own_brackets_and_bar_and_glows_in_its_brackets() {
+        let device = RenderDevice::new().expect("a render device");
+        let palette = Palette::resolve(&ThemeChoice::with_accent(AccentChoice::Preset(AccentPreset::Verdant))).0;
+        assert_ne!(palette.logo, Palette::CORRIDOR.logo, "a derived accent re-inks the logo");
+        let rgb = |colour: Color| [colour.red, colour.green, colour.blue].map(|channel| (channel * 255.0).round() as u8);
+        let inks = [rgb(palette.logo.brackets), rgb(palette.logo.bar)];
+        let center = LogicalPoint { x: 24.0, y: 24.0 };
+        let drawn = device.draw_pixels(48, 96, |context| draw_start_logo(context, center, (false, LogoState::Rest), &palette)).expect("drawn");
+        let opaque: Vec<[u8; 3]> = drawn.bytes().chunks(4).filter(|p| p[3] == 255).map(|p| [p[2], p[1], p[0]]).collect();
+        assert!(!opaque.is_empty());
+        assert!(opaque.iter().all(|pixel| inks.contains(pixel)), "only the derived inks are drawn");
+        assert!(opaque.iter().any(|pixel| *pixel == inks[0]) && opaque.iter().any(|pixel| *pixel == inks[1]));
+
+        let whole = LogicalRect { left: 0.0, top: 0.0, right: 48.0, bottom: 48.0 };
+        let glow_of = |palette: &Palette| {
+            device
+                .draw_pixels(48, 96, |context| {
+                    context.with_clip(whole, |context| draw_start_logo_glow(context, &[center], palette))
+                })
+                .expect("drawn")
+                .bytes()
+                .to_vec()
+        };
+        let (ours, brand) = (glow_of(&palette), glow_of(&Palette::CORRIDOR));
+        assert!(ours.chunks(4).any(|pixel| pixel[3] > 0), "the glow draws");
+        assert_ne!(ours, brand, "the glow follows the palette's brackets");
     }
 
     #[test]

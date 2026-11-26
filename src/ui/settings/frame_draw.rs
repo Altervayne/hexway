@@ -66,6 +66,7 @@ impl SettingsView {
                 x: lead + 20.0,
                 y: center_y,
             },
+            &palette.logo,
         )?;
         let ink = if self.active {
             palette.text_secondary

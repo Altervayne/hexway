@@ -6,8 +6,8 @@
 use super::crop_draw::draw_crop;
 use super::{EditorKey, EditorOutcome, EditorTarget, EditorView};
 use crate::config::{BarStyle, EditorDone, EditorState, EditorTool};
-use crate::render::theme::Palette;
-use crate::render::{DocumentView, LogicalPoint, LogicalRect, RenderDevice};
+use crate::render::theme::{InstrumentPalette, Palette};
+use crate::render::{Color, DocumentView,LogicalPoint, LogicalRect, RenderDevice};
 use crate::screen_tools::{Document, EditLabel, MarkKind, Pixel, StillRect, VirtualRect};
 
 const INK: Pixel = Pixel { red: 9, green: 8, blue: 7 };
@@ -269,11 +269,31 @@ fn the_crop_chrome_dims_what_lies_outside_the_rectangle_and_leaves_the_inside_cl
     let side = 200.0;
     let still = LogicalRect { left: 0.0, top: 0.0, right: side, bottom: side };
     let drawn = device.draw_pixels(200, 96, |context| {
-        draw_crop(context, (&Palette::CORRIDOR, BarStyle::Premium), (DocumentView::IDENTITY, still, still), (rect(60.0, 70.0, 160.0, 170.0), (100, 100)))
+        draw_crop(context, (&InstrumentPalette::new(Palette::CORRIDOR), BarStyle::Premium), (DocumentView::IDENTITY, still, still), (rect(60.0, 70.0, 160.0, 170.0), (100, 100)))
     });
     let drawn = drawn.expect("drawn");
     let alpha = |x: usize, y: usize| drawn.bytes()[(y * 200 + x) * 4 + 3];
     assert!(alpha(10, 190) > 0, "outside: dimmed");
     assert_eq!(alpha(110, 120), 0, "inside: clear");
     assert!(alpha(110, 70) > 0 || alpha(110, 69) > 0, "the frame lies on the rectangle's edge");
+}
+
+#[test]
+fn the_crop_dims_the_still_dark_with_the_instrument_palette_whatever_the_window_s_ground() {
+    let device = RenderDevice::new().expect("a render device");
+    let side = 200.0;
+    let still = LogicalRect { left: 0.0, top: 0.0, right: side, bottom: side };
+    // The window is light; the editor hands the crop the instrument palette, not its own.
+    let (live, instrument) = (Palette::CORRIDOR_LIGHT, InstrumentPalette::new(Palette::CORRIDOR));
+    let drawn = device
+        .draw_pixels(200, 96, |context| {
+            context.fill_rect(still, Color::from_rgb8(255, 255, 255))?;
+            draw_crop(context, (&instrument, BarStyle::Premium), (DocumentView::IDENTITY, still, still), (rect(60.0, 70.0, 160.0, 170.0), (100, 100)))
+        })
+        .expect("drawn");
+    let outside = &drawn.bytes()[(190 * 200 + 10) * 4..][..4];
+    let inside = &drawn.bytes()[(120 * 200 + 110) * 4..][..4];
+    assert!(outside[..3].iter().all(|channel| *channel < 140), "dark, not milk: {outside:?}");
+    assert_eq!(inside, &[255, 255, 255, 255][..],"the crop's inside stays clear");
+    assert!(live.surface_base.red > 0.8,"the light live base would have turned the dim to milk");
 }

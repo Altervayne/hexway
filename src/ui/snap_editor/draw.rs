@@ -12,13 +12,15 @@ use super::layout::EditorFrame;
 use super::EditorView;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::theme::Palette;
+use crate::render::theme::{InstrumentPalette, Palette};
 use crate::render::{Color, Error as RenderError, LogicalRect, LogicalSize, RenderContext};
 
-/// What the editor draws with.
+/// What the editor draws with: its chrome in `palette`, and the instrument
+/// kit's dark ground over the captured still (the crop's dim).
 #[derive(Clone, Copy)]
 pub struct EditorLook<'a> {
     pub palette: &'a Palette,
+    pub instrument: &'a InstrumentPalette,
     pub style: BarStyle,
     pub catalog: &'a Catalog,
 }
@@ -46,7 +48,7 @@ pub fn draw_snap_editor(
     let parts = (look.palette, look.style, look.catalog);
     let rule = rule_ink(look.palette, look.style);
     let scale = context.dpi_scale();
-    view.draw_canvas(context, (look.palette, look.style), frame.canvas, scene)?;
+    view.draw_canvas(context, (look.palette, look.instrument, look.style), frame.canvas, scene)?;
     view.draw_text_box(context, (look.palette, look.catalog), frame.canvas)?;
     view.draw_caption(context, parts, frame.title)?;
     let boxes = view.draw_strip(context, parts, frame.strip)?;
@@ -76,7 +78,7 @@ mod tests {
     use crate::config::{BarStyle, EditorState, EditorTool};
     use crate::locale::Catalog;
     use crate::render::RenderDevice;
-    use crate::render::theme::Palette;
+    use crate::render::theme::{InstrumentPalette, Palette};
     use crate::screen_tools::Document;
     use crate::ui::snap_editor::{BaseStill, EDITOR_MINIMUM, EditorScene, EditorTarget, EditorView, HideStyle};
 
@@ -113,7 +115,7 @@ mod tests {
         for tag in ["en", "fr"] {
             let catalog = Catalog::bundled(tag).expect("bundled");
             for style in [BarStyle::Premium, BarStyle::Console] {
-                let look = EditorLook { palette: &Palette::CORRIDOR, style, catalog };
+                let look = EditorLook { palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style, catalog };
                 for dpi in [96, 120, 144, 168] {
                     let side = (EDITOR_MINIMUM.width * dpi as f32 / 96.0).ceil() as u32;
                     let variants = TOOLS.into_iter().map(|tool| (tool, HideStyle::Solid)).chain([(EditorTool::Hide, HideStyle::Mosaic)]);
@@ -137,7 +139,7 @@ mod tests {
     #[test]
     fn done_s_menu_answers_only_while_open_and_only_for_a_split_button() {
         let device = RenderDevice::new().expect("a render device");
-        let look = EditorLook { palette: &Palette::CORRIDOR, style: BarStyle::Premium, catalog: Catalog::english() };
+        let look = EditorLook { palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style: BarStyle::Premium, catalog: Catalog::english() };
         let menu_choices = |view: &EditorView| view.hits.iter().filter(|(_, target)| matches!(target, EditorTarget::DoneChoice(_))).count();
         for (saving, open, expected) in [(true, false, 0), (true, true, 2), (false, true, 0)] {
             let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, saving);
@@ -160,7 +162,7 @@ mod tests {
         use crate::config::EditorDone;
         use crate::ui::snap_editor::EditorOutcome;
         let device = RenderDevice::new().expect("a render device");
-        let look = EditorLook { palette: &Palette::CORRIDOR, style: BarStyle::Premium, catalog: Catalog::english() };
+        let look = EditorLook { palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style: BarStyle::Premium, catalog: Catalog::english() };
         let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, true);
         let document = bare((800, 450));
         let scene = scene(&document, (800, 450));
@@ -197,7 +199,7 @@ mod tests {
     fn the_zoom_menu_s_choices_answer_over_its_plate() {
         use crate::ui::snap_editor::view::ZoomStop;
         let device = RenderDevice::new().expect("a render device");
-        let look = EditorLook { palette: &Palette::CORRIDOR, style: BarStyle::Console, catalog: Catalog::english() };
+        let look = EditorLook { palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style: BarStyle::Console, catalog: Catalog::english() };
         let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, true);
         view.zoom_menu_open = true;
         let document = bare((800, 450));
@@ -223,7 +225,7 @@ mod tests {
     fn the_status_bar_answers_with_its_four_zoom_cells_and_the_zoom_menu_with_its_seven_choices_only_while_open() {
         let device = RenderDevice::new().expect("a render device");
         for tag in ["en", "fr"] {
-            let look = EditorLook { palette: &Palette::CORRIDOR, style: BarStyle::Console, catalog: Catalog::bundled(tag).expect("bundled") };
+            let look = EditorLook { palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style: BarStyle::Console, catalog: Catalog::bundled(tag).expect("bundled") };
             for (open, choices) in [(false, 0), (true, 7)] {
                 let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, true);
                 view.zoom_menu_open = open;
@@ -244,7 +246,7 @@ mod tests {
         let device = RenderDevice::new().expect("a render device");
         for tag in ["en", "fr"] {
             for (style, saving) in [(BarStyle::Premium, true), (BarStyle::Console, false)] {
-                let look = EditorLook { palette: &Palette::CORRIDOR, style, catalog: Catalog::bundled(tag).expect("bundled") };
+                let look = EditorLook { palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style, catalog: Catalog::bundled(tag).expect("bundled") };
                 let mut view = EditorView::restored(&EditorState::default(), (800, 450), 96, saving);
                 let document = bare((800, 450));
                 let scene = scene(&document, (800, 450));

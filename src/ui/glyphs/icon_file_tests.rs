@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::inflate_tests::inflate;
-use super::logo::{BAR_COLOUR, BRACKETS_COLOUR};
+use super::logo::{BRAND_BAR, BRAND_BRACKETS};
 use super::logo_rows::row_sides;
 use super::row_raster_tests::exact_area_pixels;
 use crate::render::Color;
@@ -218,7 +218,7 @@ fn the_icon_holds_exactly_its_sides_each_in_the_logo_s_two_colours() {
     let bytes = std::fs::read(icon_path()).expect("the icon");
     let frames = frames(&bytes);
     assert_eq!(frames.iter().map(|frame| frame.side).collect::<Vec<_>>(), SIDES);
-    let colours = [rgb(BRACKETS_COLOUR), rgb(BAR_COLOUR)];
+    let colours = [rgb(BRAND_BRACKETS), rgb(BRAND_BAR)];
     assert_eq!(colours, [[0xDD, 0x6B, 0x0D], [0xAC, 0x5C, 0x1A]]);
     for frame in &frames {
         assert_eq!(frame.pixels.len(), (frame.side * frame.side) as usize);

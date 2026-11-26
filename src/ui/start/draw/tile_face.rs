@@ -95,7 +95,7 @@ impl Start {
                 right: bounds.right - inset,
                 bottom: bounds.bottom - inset,
             };
-            draw_listed_glyph(context, glyph, glyph_box, ink, self.finish())?;
+            draw_listed_glyph(context, glyph, glyph_box, ink, &palette.logo, self.finish())?;
         }
         Ok(())
     }

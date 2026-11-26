@@ -8,7 +8,7 @@ use super::ink_popup::CUSTOM_CELL;
 use super::{EditorOutcome, EditorTarget, EditorView, TextClipboard};
 use crate::config::{BarStyle, EditorInk, EditorState, EditorTool, HexColour};
 use crate::locale::Catalog;
-use crate::render::theme::Palette;
+use crate::render::theme::{InstrumentPalette, Palette};
 use crate::render::{LogicalPoint, LogicalRect, RenderDevice};
 use crate::screen_tools::{Document, MarkKind, Pixel, StillRect};
 use crate::ui::snap_editor::{BaseStill, EDITOR_MINIMUM, EditorLook, EditorScene, draw_snap_editor};
@@ -264,7 +264,7 @@ fn the_popup_draws_in_both_styles_and_languages_and_answers_with_its_parts_and_c
     for tag in ["en", "fr"] {
         let catalog = Catalog::bundled(tag).expect("bundled");
         for style in [BarStyle::Premium, BarStyle::Console] {
-            let look = EditorLook { palette: &Palette::CORRIDOR, style, catalog };
+            let look = EditorLook { palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style, catalog };
             for (pick, refused) in [(true, false), (false, true)] {
                 let mut view = pen();
                 view.offer_pick(pick);
@@ -283,7 +283,7 @@ fn the_popup_draws_in_both_styles_and_languages_and_answers_with_its_parts_and_c
     let mut view = pen();
     click(&mut view, CUSTOM);
     view.tool = EditorTool::Highlighter;
-    let look = EditorLook { palette: &Palette::CORRIDOR, style: BarStyle::Premium, catalog: Catalog::english() };
+    let look = EditorLook { palette: &Palette::CORRIDOR, instrument: &InstrumentPalette::new(Palette::CORRIDOR), style: BarStyle::Premium, catalog: Catalog::english() };
     device.draw_pixels(720, 96, |context| draw_snap_editor(context, look, &mut view, EDITOR_MINIMUM, &scene)).expect("drawn");
     assert!(!view.holds_ink_popup(), "the highlighter has no custom cell: the popup goes with it");
 }
