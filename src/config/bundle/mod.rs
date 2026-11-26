@@ -42,6 +42,7 @@ mod import_pictures;
 mod import_look;
 mod import_records;
 mod import_routines;
+mod import_settings;
 mod import_side;
 mod import_tiles;
 mod import_tray;

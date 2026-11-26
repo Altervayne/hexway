@@ -6,6 +6,8 @@
 //! instead of losing it. Each event is idempotent, so two of a kind coalesce
 //! into one delivery.
 
+mod bits;
+
 // -- Std Imports --
 use std::cell::Cell;
 
@@ -127,89 +129,6 @@ pub enum SystemEvent {
 }
 
 impl SystemEvent {
-    /// Every event, in delivery order.
-    const ALL: [SystemEvent; 37] = [
-        SystemEvent::ShellRestarted,
-        SystemEvent::DisplayChanged,
-        SystemEvent::WatchedFilesChanged,
-        SystemEvent::SettingsSaveFinished,
-        SystemEvent::WorkResultsReady,
-        SystemEvent::StartHotkeyPressed,
-        SystemEvent::MotionSettingChanged,
-        SystemEvent::PopupDeactivated,
-        SystemEvent::AppsFolderChanged,
-        SystemEvent::WindowsChanged,
-        SystemEvent::FlyoutDeactivated,
-        SystemEvent::HotkeyPressed,
-        SystemEvent::DragHovered,
-        SystemEvent::SettingsRequested,
-        SystemEvent::SettingsActivationChanged,
-        SystemEvent::SettingsMoved,
-        SystemEvent::FullscreenChanged,
-        SystemEvent::EscapePressed,
-        SystemEvent::TimeChanged,
-        SystemEvent::CalendarFolderChanged,
-        SystemEvent::StatusChanged,
-        SystemEvent::PowerChanged,
-        SystemEvent::Suspending,
-        SystemEvent::Resumed,
-        SystemEvent::InputLanguageChanged,
-        SystemEvent::TrayChanged,
-        SystemEvent::TaskbarShown,
-        SystemEvent::AppbarLayout,
-        SystemEvent::WinChordPressed,
-        SystemEvent::WinKeyHookBack,
-        SystemEvent::WinKeyHookGone,
-        SystemEvent::BarActivatedUnasked,
-        SystemEvent::PrintScreenOptionChanged,
-        SystemEvent::ModuleOpenRequested,
-        SystemEvent::SessionLocked,
-        SystemEvent::SessionUnlocked,
-        SystemEvent::QuitForSetup,
-    ];
-
-    pub(super) fn bit(self) -> u64 {
-        match self {
-            SystemEvent::ShellRestarted => 1 << 0,
-            SystemEvent::DisplayChanged => 1 << 1,
-            SystemEvent::WatchedFilesChanged => 1 << 2,
-            SystemEvent::SettingsSaveFinished => 1 << 3,
-            SystemEvent::WorkResultsReady => 1 << 4,
-            SystemEvent::StartHotkeyPressed => 1 << 5,
-            SystemEvent::MotionSettingChanged => 1 << 6,
-            SystemEvent::PopupDeactivated => 1 << 7,
-            SystemEvent::AppsFolderChanged => 1 << 8,
-            SystemEvent::WindowsChanged => 1 << 9,
-            SystemEvent::FlyoutDeactivated => 1 << 10,
-            SystemEvent::HotkeyPressed => 1 << 11,
-            SystemEvent::DragHovered => 1 << 12,
-            SystemEvent::SettingsRequested => 1 << 13,
-            SystemEvent::SettingsActivationChanged => 1 << 14,
-            SystemEvent::SettingsMoved => 1 << 15,
-            SystemEvent::FullscreenChanged => 1 << 16,
-            SystemEvent::EscapePressed => 1 << 17,
-            SystemEvent::TimeChanged => 1 << 18,
-            SystemEvent::CalendarFolderChanged => 1 << 19,
-            SystemEvent::StatusChanged => 1 << 20,
-            SystemEvent::PowerChanged => 1 << 21,
-            SystemEvent::Suspending => 1 << 22,
-            SystemEvent::Resumed => 1 << 23,
-            SystemEvent::InputLanguageChanged => 1 << 24,
-            SystemEvent::TrayChanged => 1 << 25,
-            SystemEvent::TaskbarShown => 1 << 26,
-            SystemEvent::AppbarLayout => 1 << 27,
-            SystemEvent::WinChordPressed => 1 << 28,
-            SystemEvent::WinKeyHookBack => 1 << 29,
-            SystemEvent::WinKeyHookGone => 1 << 30,
-            SystemEvent::BarActivatedUnasked => 1 << 31,
-            SystemEvent::PrintScreenOptionChanged => 1 << 32,
-            SystemEvent::ModuleOpenRequested => 1 << 33,
-            SystemEvent::SessionLocked => 1 << 34,
-            SystemEvent::SessionUnlocked => 1 << 35,
-            SystemEvent::QuitForSetup => 1 << 36,
-        }
-    }
-
     /// The event a bit stands for, as a worker's signal carries it.
     pub(super) fn from_bit(bit: u64) -> Option<SystemEvent> {
         Self::ALL.into_iter().find(|event| event.bit() == bit)

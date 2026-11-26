@@ -2,26 +2,25 @@
 //! and the edit each choice makes, with the words the history names it by.
 //! A choice that changes nothing makes no edit.
 
+mod look_values;
+
 // -- Crate Imports --
+use self::look_values::{FAMILIES, MOTIONS, STYLES, THICKNESSES};
 use super::copy;
 use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
-    BarAlignment, BarForm, BarModule, BarStyle, BarWidth, CentredMediaPlace, Details, Edit, HiveMode, HotkeyScreen,
-    LookPreset, MediaLinger, MediaPlace, MotionSetting, NewScreens, PanelSide, StartButtonMode, StartButtonSearch,
-    SurfaceFamilyToken, SurfaceSetting, WindowButtons, WindowExpand, WindowGrouping, WindowScope,
+    BarAlignment, BarForm, BarModule, BarWidth, CentredMediaPlace, Details, Edit, HiveMode, HotkeyScreen, LookPreset,
+    MediaLinger, MediaPlace, NewScreens, PanelSide, StartButtonMode, StartButtonSearch, SurfaceSetting,
+    WindowButtons, WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
 
-const THICKNESSES: [u32; 3] = [32, 40, 48];
+pub(in crate::ui) use self::look_values::{custom_thickness, preset_choice_name};
+
 const PREVIEW_DELAYS: [u64; 3] = [200, 400, 700];
 const SAMPLE_INTERVALS: [u64; 4] = [500, 1000, 2000, 5000];
-const MOTIONS: [MotionSetting; 3] = [
-    MotionSetting::FollowWindows,
-    MotionSetting::Reduced,
-    MotionSetting::Off,
-];
 const BUTTONS: [WindowButtons; 3] = [
     WindowButtons::Icons,
     WindowButtons::Labels,
@@ -32,17 +31,11 @@ const EXPANDS: [WindowExpand; 3] = [
     WindowExpand::ActiveApp,
     WindowExpand::Never,
 ];
-const STYLES: [BarStyle; 2] = [BarStyle::Premium, BarStyle::Console];
 /// The general window list scope's options, in the row's order.
 pub(in crate::ui) const WINDOW_SCOPES: [WindowScope; 3] = [
     WindowScope::ThisScreen,
     WindowScope::AllScreens,
     WindowScope::MainAndThis,
-];
-const FAMILIES: [SurfaceFamilyToken; 3] = [
-    SurfaceFamilyToken::Warm,
-    SurfaceFamilyToken::Graphite,
-    SurfaceFamilyToken::Void,
 ];
 /// The logo, and an icon of one's own, filling or not.
 const START_BUTTONS: [StartButtonMode; 2] = [StartButtonMode::Logo, StartButtonMode::Icon];
@@ -61,12 +54,6 @@ const HOTKEY_SCREENS: [HotkeyScreen; 3] = [
 
 fn position<Value: PartialEq>(values: &[Value], value: &Value) -> Option<usize> {
     values.iter().position(|candidate| candidate == value)
-}
-
-/// The thickness, when it is none of the three the row offers.
-pub(in crate::ui) fn custom_thickness(model: &SettingsModel) -> Option<u32> {
-    let thickness = model.settings.look.thickness_logical_pixels.round() as u32;
-    (!THICKNESSES.contains(&thickness)).then_some(thickness)
 }
 
 /// The option chosen in `id`'s segmented control, if one is.
@@ -191,12 +178,6 @@ pub(in crate::ui) fn option_edits(
         _ => return None,
     };
     Some((edits, label))
-}
-
-/// A built-in preset's name, as the preset row offers it.
-pub(in crate::ui) fn preset_choice_name(preset: LookPreset) -> TextKey {
-    let index = position(&LookPreset::ALL, &preset).unwrap_or(0);
-    copy::PRESET_CHOICES[index]
 }
 
 /// A step setting `setting` to a choice the caller adds: "Thickness to 40".

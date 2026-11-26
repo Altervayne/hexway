@@ -11,11 +11,11 @@
 // -- Crate Imports --
 use super::import_chords::{ChordHolder, ChordScreen, HeldChord};
 use super::import_records::plan_records;
-use super::{BUNDLE_CAP, BUNDLE_SCHEMA, BundlePart, RECORD_LIMITS, SECTION_LIMIT, STAYS_LOCAL, key_part};
+use super::import_settings::singleton_operations;
+use super::{BUNDLE_CAP, BUNDLE_SCHEMA, BundlePart, RECORD_LIMITS, SECTION_LIMIT};
 use crate::config::decode::decode;
 use crate::config::ini::{IniDocument, parse};
-use crate::config::look::SettingKey;
-use crate::config::settings::{SettingsStore, StoreOperation, older_name_removal};
+use crate::config::settings::{SettingsStore, StoreOperation};
 use crate::config::start::{IdSource, Runnable};
 
 /// How a setup's Start pages arrive: after the person's, or in place of them.
@@ -232,61 +232,4 @@ fn check_limits(document: &IniDocument) -> Result<(), ImportRefusal> {
         }
     }
     Ok(())
-}
-
-/// The Look and Bar keys made the setup's own, and its shortcuts as the
-/// screen lets them through.
-fn singleton_operations(
-    store: &SettingsStore,
-    document: &IniDocument,
-    parts: &[BundlePart],
-    chords: &mut ChordScreen,
-    plan: &mut ImportPlan,
-) {
-    for key in SettingKey::ALL {
-        let value = document
-            .section(key.section())
-            .and_then(|section| key.winning_value(|name| section.entry(name), |entry| entry.value.as_str()))
-            .map(|entry| entry.value.trim().to_owned())
-            .filter(|value| !value.is_empty());
-        let Some(part) = key_part(key).filter(|part| parts.contains(part)) else {
-            // A key that stays on this PC is counted as left out, never named.
-            if STAYS_LOCAL.contains(&key) && value.is_some() {
-                plan.leave_out(LeftOut::NotCarried, 1);
-            }
-            continue;
-        };
-        let section = key.section().to_owned();
-        let name = key.name().to_owned();
-        let value = match (part, value) {
-            (BundlePart::Keyboard, Some(value)) => {
-                let holder = match key {
-                    SettingKey::StartHotkey => ChordHolder::Start,
-                    SettingKey::QuietHotkey => ChordHolder::Quiet,
-                    SettingKey::TrayHotkey => ChordHolder::Tray,
-                    SettingKey::HistoryHotkey => ChordHolder::History,
-                    _ => ChordHolder::PutBack,
-                };
-                chords.take(holder, &value, &mut plan.left_out)
-            }
-            (BundlePart::Look | BundlePart::Bar, value) => value,
-            _ => continue,
-        };
-        let operation = match value {
-            Some(value) if store.setting_text(key).as_deref() != Some(value.as_str()) => {
-                StoreOperation::SetKey {
-                    section,
-                    key: name,
-                    value,
-                }
-            }
-            None if part != BundlePart::Keyboard && store.setting_text(key).is_some() => {
-                StoreOperation::RemoveKey { section, key: name }
-            }
-            _ => continue,
-        };
-        plan.operations.push(operation);
-        plan.operations.extend(older_name_removal(key));
-        plan.settings += 1;
-    }
 }

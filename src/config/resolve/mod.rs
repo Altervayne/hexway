@@ -17,6 +17,8 @@ mod locks;
 mod look;
 mod reach;
 mod sameness;
+#[cfg(test)]
+mod test_support;
 
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
@@ -37,7 +39,7 @@ use super::look::{
 
 pub use accent::{ClampedSeed, ThemeGround, ThemeRules};
 #[cfg(test)]
-pub use accent::RefusedAccent;
+pub use test_support::{RefusedAccent, resolve};
 pub use bars::{EffectiveBar, ScreenFacts, profile_lineup};
 pub use look::EffectiveLook;
 pub use reach::{BarContext, NetFacts, StartNet, StartReach, start_reach, status_reachable};
@@ -150,18 +152,6 @@ pub struct Resolved {
 // ###########
 // # Resolve #
 // ###########
-
-/// Resolve the effective settings for `screens`, knowing nothing beyond
-/// them and with no net.
-#[cfg(test)]
-pub fn resolve(
-    settings_look: &LookLayer,
-    config_file: &ConfigFile,
-    screens: &[ScreenFacts],
-    rules: ThemeRules,
-) -> Resolved {
-    resolve_with(settings_look, config_file, screens, BarContext::default(), rules)
-}
 
 /// Resolve the effective settings for `screens`, with what `context` knows
 /// beyond them.
