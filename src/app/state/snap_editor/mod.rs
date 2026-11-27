@@ -25,6 +25,8 @@ mod keys;
 mod open;
 mod output;
 mod pick;
+#[cfg(test)]
+mod plate_trial_tests;
 mod pointer;
 mod tip;
 

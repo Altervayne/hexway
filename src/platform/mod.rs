@@ -106,6 +106,7 @@ mod text_recognition;
 mod time_zone;
 mod tray;
 mod ui_elements;
+mod video_edit;
 mod window;
 mod window_class;
 mod window_commands;
