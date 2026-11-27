@@ -7,10 +7,16 @@
 //! stderr. A window DWM refuses is refused alone; three refusals in a row
 //! turn peeking off for the session. Windows' own Peek setting (DWM's
 //! `EnableAeroPeek`) is read at each peek, and off refuses it. A minimized,
-//! cloaked (a suspended app, another desktop), gone or own window is
-//! refused before DWM is asked. The fade is DWM's own animation, as the
-//! taskbar's is, so it follows Windows' animation setting rather than
-//! Hexway's motion scale.
+//! cloaked (a suspended app, another desktop), hidden (kept in the tray),
+//! off-screen, gone or own window is refused before DWM is asked, and such a
+//! refusal does not count toward the three. The fade is DWM's own animation,
+//! as the taskbar's is, so it follows Windows' animation setting rather than
+//! Hexway's motion scale. Hexway's own windows stay shown through any peek:
+//! each is excluded from peeks as it is made.
+//!
+//! The export's kinds are not documented. The one asked for, 3, is the kind
+//! other taskbars use for a thumbnail's window peek; 1 is their desktop
+//! peek. Only a live run on each Windows confirms it.
 //!
 //! What brings the windows back: `LivePeek` dropping, which every exit of
 //! the hover and an unwinding panic run, and `end_any_peek`, which the panic
@@ -32,16 +38,17 @@ use windows::core::{BOOL, HRESULT, PCSTR, w};
 // -- Crate Imports --
 use super::foreign_window::ForeignWindow;
 use super::window_enumeration::is_hexway_window;
-use super::window_requests::window_cloaked;
+use super::window_presence::{WindowPresence, window_presence};
 use crate::platform::registry_read::{Hive, dword};
 use crate::platform::window::WindowHandle;
 
 /// The export's ordinal in dwmapi.dll.
 const ORDINAL: usize = 113;
 
-/// The kind of peek asked for: a window's live preview, the kind a
-/// thumbnail's hover asks for.
-const PEEK_KIND: u32 = 1;
+/// The kind of peek asked for, at the start and at the end alike: a window's
+/// live preview, the kind a thumbnail's hover asks for. Kind 1 is the desktop
+/// peek, which fades every window, the peeked one included.
+const PEEK_KIND: u32 = 3;
 
 /// How many refusals in a row turn peeking off for the session.
 const MOST_REFUSALS: u32 = 3;
@@ -78,6 +85,9 @@ pub enum PeekRefusal {
     Minimized,
     /// DWM cloaks the window: a suspended app, or one on another desktop.
     Cloaked,
+    /// The window is hidden (an app kept in the tray) or lies off every
+    /// screen: there is nothing in place to show.
+    Hidden,
     /// DWM refused this window.
     Refused,
 }
@@ -128,6 +138,20 @@ fn setting_allows(setting: Option<u32>) -> bool {
     setting != Some(0)
 }
 
+/// Whether a window showing as `presence` has anything in place to peek:
+/// not minimized, not cloaked, visible, and on some screen.
+fn shows_in_place(presence: WindowPresence) -> Result<(), PeekRefusal> {
+    if presence.minimized {
+        Err(PeekRefusal::Minimized)
+    } else if presence.cloaked {
+        Err(PeekRefusal::Cloaked)
+    } else if !presence.visible || !presence.on_screen {
+        Err(PeekRefusal::Hidden)
+    } else {
+        Ok(())
+    }
+}
+
 /// Ask DWM to peek `window` with `above` kept over the faded windows.
 fn activate(window: ForeignWindow, above: WindowHandle) -> Result<(), PeekRefusal> {
     if PEEK_OFF.load(Ordering::Relaxed) {
@@ -137,18 +161,11 @@ fn activate(window: ForeignWindow, above: WindowHandle) -> Result<(), PeekRefusa
     if !setting_allows(dword(Hive::User, PEEK_SETTING_KEY, PEEK_SETTING_VALUE)) {
         return Err(PeekRefusal::Off);
     }
-    if !window.is_alive() {
-        return Err(PeekRefusal::Gone);
-    }
+    let presence = window_presence(window).ok_or(PeekRefusal::Gone)?;
     if is_hexway_window(window.bits()) {
         return Err(PeekRefusal::Own);
     }
-    if window.is_minimized() {
-        return Err(PeekRefusal::Minimized);
-    }
-    if window_cloaked(window) {
-        return Err(PeekRefusal::Cloaked);
-    }
+    shows_in_place(presence)?;
     // SAFETY: both handles name live top-level windows; the export only
     // changes how DWM composes the desktop until it is ended.
     let result = unsafe { activate(true.into(), window.handle(), above.hwnd(), PEEK_KIND, 0) };
@@ -188,7 +205,34 @@ fn resolve() -> Option<ActivateLivePreview> {
 
 #[cfg(test)]
 mod tests {
-    use super::setting_allows;
+    use super::{PEEK_KIND, PeekRefusal, WindowPresence, setting_allows, shows_in_place};
+
+    fn shown() -> WindowPresence {
+        WindowPresence {
+            visible: true,
+            on_screen: true,
+            width: 800,
+            height: 600,
+            ..WindowPresence::default()
+        }
+    }
+
+    #[test]
+    fn only_a_window_shown_in_place_on_a_screen_is_peeked() {
+        assert_eq!(shows_in_place(shown()), Ok(()));
+        let minimized = WindowPresence { minimized: true, on_screen: false, ..shown() };
+        assert_eq!(shows_in_place(minimized), Err(PeekRefusal::Minimized), "parked off-screen, still minimized");
+        assert_eq!(shows_in_place(WindowPresence { cloaked: true, ..shown() }), Err(PeekRefusal::Cloaked));
+        let in_tray = WindowPresence { visible: false, ..shown() };
+        assert_eq!(shows_in_place(in_tray), Err(PeekRefusal::Hidden));
+        let off_screen = WindowPresence { on_screen: false, ..shown() };
+        assert_eq!(shows_in_place(off_screen), Err(PeekRefusal::Hidden));
+    }
+
+    #[test]
+    fn the_peek_asked_for_is_a_window_s_not_the_desktop_s() {
+        assert_eq!(PEEK_KIND, 3);
+    }
 
     #[test]
     fn only_an_explicit_zero_turns_windows_peek_off() {

@@ -1,18 +1,21 @@
 //! The one window class every Hexway window shares, registered once, and the
-//! creator every Hexway window goes through.
+//! creator every Hexway window goes through, which keeps each one out of
+//! DWM's peeks so a peek never fades Hexway's own surfaces.
 
 // -- Std Imports --
+use core::ffi::c_void;
 use std::sync::OnceLock;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::HINSTANCE;
+use windows::Win32::Foundation::{HINSTANCE, HWND};
+use windows::Win32::Graphics::Dwm::{DWMWA_EXCLUDED_FROM_PEEK, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, IDC_ARROW, LoadCursorW, RegisterClassExW,
     WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW,
 };
-use windows::core::{PCWSTR, w};
+use windows::core::{BOOL, PCWSTR, w};
 
 // -- Crate Imports --
 use super::monitor::ScreenRectangle;
@@ -62,11 +65,29 @@ pub(super) fn create_hexway_window(
     };
 
     let window = creation.map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
+    exclude_from_peek(window);
     attach_window_state(window, role);
     if role == WindowRole::Bar {
         arm_new_bar(window);
     }
     Ok(Window { window })
+}
+
+/// Keep `window` out of every peek: a card's peek of another window and
+/// Windows' own desktop peek leave it shown rather than fading it to glass.
+/// A Windows that does not know the attribute ignores it.
+fn exclude_from_peek(window: HWND) {
+    let excluded = BOOL(1);
+    // SAFETY: a window this thread just made; the call reads a value of the
+    // size it names, owned here.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            window,
+            DWMWA_EXCLUDED_FROM_PEEK,
+            &excluded as *const BOOL as *const c_void,
+            size_of::<BOOL>() as u32,
+        );
+    }
 }
 
 // ################
@@ -117,4 +138,29 @@ fn module_instance() -> Result<HINSTANCE, Error> {
     let module = unsafe { GetModuleHandleW(None) }
         .map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
     Ok(HINSTANCE(module.0))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_window_made_is_kept_out_of_peeks_before_it_is_handed_out() {
+        let source = include_str!("window_class.rs");
+        let at = |text: &str| {
+            source
+                .find(text)
+                .unwrap_or_else(|| panic!("{text} is gone from window_class.rs"))
+        };
+        let made = at("let window = creation.map_err");
+        let excluded = at(&["exclude_from_peek", "(window);"].concat());
+        let handed_out = at("Ok(Window { window })");
+        assert!(made < excluded && excluded < handed_out);
+        assert!(
+            source.contains("DWMWA_EXCLUDED_FROM_PEEK,"),
+            "the attribute asked for is the peek exclusion"
+        );
+    }
 }
