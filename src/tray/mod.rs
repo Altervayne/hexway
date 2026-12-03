@@ -4,7 +4,7 @@
 //! thread and the bar follow with it: the model of live icons and who owns
 //! them, holding the role, passing every message on to Explorer, the appbar
 //! copy Hexway's own bars send Explorer's tray while the role is held,
-//! answering where an icon is, what a click on an icon sends its app, where
+//! answering which window hides on an edge, answering where an icon is, what a click on an icon sends its app, where
 //! each icon shows (Windows' own icons Hexway shows its own of are off by
 //! default) and where a dragged one lands, how a dark glyph is
 //! re-inked, when Hexway shows an app's balloon itself, and how long the
@@ -25,6 +25,7 @@
 mod admission;
 mod appbar_copy;
 mod appbar_exchange;
+mod appbar_query;
 mod badge_message;
 mod badge_pacing;
 mod badge_replay;
@@ -61,6 +62,7 @@ mod wire;
 pub(crate) use admission::{Refusal, RefusalTally};
 pub(crate) use appbar_copy::{APPBAR_COPY_SIZE, APPBAR_DATA_SIZE, AppbarData, AppbarRoute, appbar_route};
 pub(crate) use appbar_exchange::{ExchangeHands, exchange};
+pub(crate) use appbar_query::{AutoHideSlot, auto_hide_answer};
 pub(crate) use badge_message::{
     BadgeMessage, OVERLAY_DESCRIPTION_MESSAGE, OVERLAY_MESSAGE, PROGRESS_STATE_MESSAGE, PROGRESS_VALUE_MESSAGE, ProgressState,
     THUMB_BAR_ADD_MESSAGE, THUMB_BAR_IMAGES_MESSAGE, THUMB_BAR_UPDATE_MESSAGE, decode_badge_message,

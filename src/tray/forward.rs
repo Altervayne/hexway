@@ -6,7 +6,9 @@
 //! bounded wait, so neither Explorer's time nor a hung Explorer ever lands on
 //! an app's call. An icon message is a notice, sent and forgotten. An appbar
 //! message is a request: its answer is Explorer's, so it goes ahead of the
-//! notices and the tray thread waits for it, bounded. A rect request is
+//! notices and the tray thread waits for it, bounded; only the question of
+//! which window hides on an edge is answered by Hexway and never forwarded
+//! (`appbar_query`). A rect request is
 //! answered from Hexway's own layout and never forwarded. An overlay or
 //! progress call is a notice too, and only the newest per window and call
 //! waits, so a progress flood never fills the queue. The queue is

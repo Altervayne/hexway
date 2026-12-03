@@ -6,7 +6,12 @@
 //! shown or auto-hidden, is refused, and so is a slot another live window
 //! holds; a slot left by a Hexway that ended without releasing it names a
 //! dead window and counts as free. The Windows taskbar Hexway hides keeps
-//! its edge's slot, so that edge stays refused while it is hidden.
+//! its edge's slot, so that edge stays refused while it is hidden. Each slot
+//! a bar holds is also kept here for the tray thread, which answers apps'
+//! auto-hide queries from Hexway's bars alone while it holds the role.
+
+// -- Std Imports --
+use std::sync::{Mutex, PoisonError};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
@@ -29,6 +34,10 @@ use super::monitor::{ScreenRectangle, enumerate_monitors};
 use super::taskbar::windows_taskbar_edges;
 use super::window_state::window_state_mut;
 use crate::config::DockEdge;
+use crate::tray::AutoHideSlot;
+
+/// The auto-hide slots Hexway's bars hold, as the shell granted them.
+static HELD_SLOTS: Mutex<Vec<AutoHideSlot>> = Mutex::new(Vec::new());
 
 /// Why a bar stays visible on its edge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,7 +150,25 @@ fn store(window: HWND, placement: super::appbar::AppbarPlacement) {
 pub(super) fn set_auto_hide(window: HWND, edge: DockEdge, monitor: ScreenRectangle, on: bool) -> bool {
     let mut data = slot_data(window, edge, monitor);
     data.lParam = LPARAM(isize::from(on));
-    appbar_message(ABM_SETAUTOHIDEBAREX, &mut data) != 0
+    let granted = appbar_message(ABM_SETAUTOHIDEBAREX, &mut data) != 0;
+    note_slot(window, edge, monitor, on && granted);
+    granted
+}
+
+/// Keep the slot of `edge` on `monitor` as held by `window`, or forget it.
+fn note_slot(window: HWND, edge: DockEdge, monitor: ScreenRectangle, held: bool) {
+    let ScreenRectangle { left, top, right, bottom } = monitor;
+    let slot = AutoHideSlot { window: window.0 as isize, edge: edge_code(edge), screen: (left, top, right, bottom) };
+    let mut slots = HELD_SLOTS.lock().unwrap_or_else(PoisonError::into_inner);
+    slots.retain(|kept| (kept.edge, kept.screen) != (slot.edge, slot.screen) && kept.window != slot.window);
+    if held {
+        slots.push(slot);
+    }
+}
+
+/// The auto-hide slots Hexway's bars hold now.
+pub(in crate::platform) fn held_auto_hide_slots() -> Vec<AutoHideSlot> {
+    HELD_SLOTS.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 /// Whether another live window holds the auto-hide slot of `edge` on
@@ -199,12 +226,7 @@ fn slot_data(window: HWND, edge: DockEdge, monitor: ScreenRectangle) -> APPBARDA
     APPBARDATA {
         cbSize: size_of::<APPBARDATA>() as u32,
         hWnd: window,
-        uEdge: match edge {
-            DockEdge::Left => ABE_LEFT,
-            DockEdge::Top => ABE_TOP,
-            DockEdge::Right => ABE_RIGHT,
-            DockEdge::Bottom => ABE_BOTTOM,
-        },
+        uEdge: edge_code(edge),
         rc: RECT {
             left: monitor.left,
             top: monitor.top,
@@ -212,6 +234,16 @@ fn slot_data(window: HWND, edge: DockEdge, monitor: ScreenRectangle) -> APPBARDA
             bottom: monitor.bottom,
         },
         ..Default::default()
+    }
+}
+
+/// The shell's number for `edge`.
+fn edge_code(edge: DockEdge) -> u32 {
+    match edge {
+        DockEdge::Left => ABE_LEFT,
+        DockEdge::Top => ABE_TOP,
+        DockEdge::Right => ABE_RIGHT,
+        DockEdge::Bottom => ABE_BOTTOM,
     }
 }
 

@@ -35,9 +35,10 @@ use super::tray_facts::{SystemFacts, TrayIconCopy};
 use super::tray_hooks::{follow_explorer_reorders, foreground_changed};
 use super::tray_window::{TrayWindows, create_tray_windows, destroy_tray_windows, lower_tray_window, remove_taskband_property};
 use crate::platform::WorkerPoster;
+use crate::platform::appbar_autohide::held_auto_hide_slots;
 use crate::tray::{
     BadgeBook, DRAIN_WAIT, ForwardQueue, PaceStep, PublishPacer, PromotedEntry, REQUEST_WAIT, RefusalTally, RoleHold, Routing,
-    PayloadKind, RectBook, TrayModel, payload_kind, take_payload,
+    PayloadKind, RectBook, TrayModel, auto_hide_answer, payload_kind, take_payload,
 };
 
 /// What the tray thread keeps.
@@ -197,6 +198,13 @@ pub(super) fn receive_copy(kind: usize, wparam: usize, bytes: Vec<u8>) -> isize 
         // SAFETY: ends this thread's own loop.
         unsafe { PostQuitMessage(0) };
         return 0;
+    }
+    // Which window hides on an edge is answered from Hexway's own bars,
+    // never with Explorer's hidden taskbar, and goes no further.
+    if payload_kind(kind) == Some(PayloadKind::Appbar) {
+        if let Some(answer) = auto_hide_answer(&bytes, &held_auto_hide_slots()) {
+            return answer;
+        }
     }
     let taken = with_thread(|state| {
         let asks_where = payload_kind(kind) == Some(PayloadKind::IconRect);

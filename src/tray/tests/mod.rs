@@ -6,6 +6,7 @@
 mod admission_tests;
 mod appbar_copy_tests;
 mod appbar_exchange_tests;
+mod appbar_query_tests;
 mod badge_description_tests;
 mod badge_grace_tests;
 mod badge_tests;

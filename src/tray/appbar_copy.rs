@@ -22,10 +22,10 @@ pub(crate) const APPBAR_COPY_SIZE: usize = 64;
 /// Where each field starts.
 const WINDOW_AT: usize = 4;
 const CALLBACK_AT: usize = 8;
-const EDGE_AT: usize = 12;
-const RECT_AT: usize = 16;
+pub(super) const EDGE_AT: usize = 12;
+pub(super) const RECT_AT: usize = 16;
 const LPARAM_AT: usize = 32;
-const MESSAGE_AT: usize = 40;
+pub(super) const MESSAGE_AT: usize = 40;
 const SHARED_AT: usize = 48;
 const PROCESS_AT: usize = 56;
 
