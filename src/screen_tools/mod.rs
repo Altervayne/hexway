@@ -33,7 +33,7 @@ pub(crate) use snap::file_name::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem,
 pub(crate) use snap::recognized_text::{RecognizedText, recognition_size, recognized};
 pub(crate) use snap::pre_record::{MicrophoneAccess, PreRecord, SoundOffer};
 pub(crate) use snap::record_area::{HARDWARE_LIMIT, SOFTWARE_LIMIT, encoded_size, recorded_area};
-pub(crate) use snap::record_chrome::{HeldNote, bar_place, border_strips, centred_in, dragged_place, held_note};
+pub(crate) use snap::record_chrome::{HeldNote, bar_place, border_strips, centred_in, dragged_place, held_note, strip_withheld};
 pub(crate) use snap::record_flow::{FlowEvent, FlowStep, RecordFlow, RecordStage, Track, Tracks};
 #[cfg(test)]
 pub(crate) use snap::record_flow::DISCARD_ARM;

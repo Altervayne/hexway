@@ -5941,8 +5941,6 @@ area = Area {size}
 # What the pre-record bar notes about the area.
 too_small = Too small to record. The area must be at least 64 x 64.
 scaled_down = This area is larger than the recorder allows. It will be scaled down to fit.
-# {value}: how far a side at a screen edge moved in, in pixels.
-moved_in = Area moved in by {value} px at the screen edge.
 # {app}: the program whose window refuses recordings.
 hidden_app = {app} hides its window from recordings, so it shows black.
 # The control bar during the countdown. {seconds}: the whole seconds left.

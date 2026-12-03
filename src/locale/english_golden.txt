@@ -644,7 +644,6 @@ hexsnap.record.kept_as = Kept as {file}
 hexsnap.record.length_size = {length}, {size}
 hexsnap.record.megabytes = {value} MB
 hexsnap.record.microphone = Microphone
-hexsnap.record.moved_in = Area moved in by {value} px at the screen edge.
 hexsnap.record.no_chrome = Not recorded: the recording's border could not be shown.
 hexsnap.record.no_encoder = Not recorded: no video encoder is installed.
 hexsnap.record.no_folder = Not recorded: the folder for recordings is missing.

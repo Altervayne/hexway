@@ -27,7 +27,6 @@ pub const RECORD_TRACK_ABSENT: TextKey = TextKey::new("hexsnap.record.track_abse
 pub const RECORD_AREA: TemplateKey<1> = TemplateKey::new("hexsnap.record.area", ["size"]);
 pub const RECORD_TOO_SMALL: TextKey = TextKey::new("hexsnap.record.too_small");
 pub const RECORD_SCALED_DOWN: TextKey = TextKey::new("hexsnap.record.scaled_down");
-pub const RECORD_MOVED_IN: TemplateKey<1> = TemplateKey::new("hexsnap.record.moved_in", ["value"]);
 pub const RECORD_HIDDEN_APP: TemplateKey<1> = TemplateKey::new("hexsnap.record.hidden_app", ["app"]);
 pub const RECORD_RECORDING_IN: TemplateKey<1> = TemplateKey::new("hexsnap.record.recording_in", ["seconds"]);
 pub const RECORD_STARTING: TextKey = TextKey::new("hexsnap.record.starting");

@@ -1,10 +1,14 @@
 //! Where a recording's chrome goes on the desktop, in physical pixels: the
-//! border's four strips just outside the area, the countdown's face in its
-//! middle, and the control bar centred under the area, else over it, else
-//! inside it at its foot, always within the work area. The bar goes inside
-//! only where it is left out of captures; with no room for it anywhere
-//! else, the recording does not start. What the pre-record bar says about a
-//! held area is decided here too.
+//! border's four strips, each just outside its side of the area where its
+//! screen has room, else over the area's outer edge along that side, where
+//! captures must leave it out; the strips join at the corners wherever they
+//! lie. A strip over the area whose window Windows kept in captures is
+//! never shown. The countdown's face is in the area's middle, and the
+//! control bar centred under the area, else over it, else inside it at its
+//! foot, always within the work area. The bar goes inside only where it is
+//! left out of captures; with no room for it anywhere else, the recording
+//! does not start. What the pre-record bar says about a held area is
+//! decided here too.
 
 // -- Crate Imports --
 use super::record_area::{EncoderLimit, encoded_size, recorded_area};
@@ -18,16 +22,42 @@ pub enum BarSide {
     Inside,
 }
 
-/// The border's four strips round `area`, each `width` thick: the top and
-/// bottom ones span the corners, the sides run between them.
-pub fn border_strips(area: VirtualRect, width: i32) -> [VirtualRect; 4] {
+/// One strip of the border: where it lies, and whether that is over the
+/// area, which the video would show were captures not to leave it out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BorderStrip {
+    pub rect: VirtualRect,
+    pub inside: bool,
+}
+
+/// The border's four strips (top, bottom, left, right) round `area` on
+/// `screen`, each `width` thick. A strip lies outside its side of the area
+/// where the screen has room for it, else inside the area along that side.
+/// The top and bottom ones span the corners, the sides run between them.
+pub fn border_strips(area: VirtualRect, width: i32, screen: VirtualRect) -> [BorderStrip; 4] {
     let VirtualRect { left, top, right, bottom } = area;
+    let (top_inside, left_inside) = (top - width < screen.top, left - width < screen.left);
+    let (bottom_inside, right_inside) = (bottom + width > screen.bottom, right + width > screen.right);
+    // Each side's band, outer edge first on the top and left, last on the
+    // bottom and right.
+    let top_band = if top_inside { (top, top + width) } else { (top - width, top) };
+    let bottom_band = if bottom_inside { (bottom - width, bottom) } else { (bottom, bottom + width) };
+    let left_band = if left_inside { (left, left + width) } else { (left - width, left) };
+    let right_band = if right_inside { (right - width, right) } else { (right, right + width) };
+    let (wide_left, wide_right) = (left_band.0, right_band.1);
+    let (between_top, between_bottom) = (top_band.1, bottom_band.0);
     [
-        VirtualRect { left: left - width, top: top - width, right: right + width, bottom: top },
-        VirtualRect { left: left - width, top: bottom, right: right + width, bottom: bottom + width },
-        VirtualRect { left: left - width, top, right: left, bottom },
-        VirtualRect { left: right, top, right: right + width, bottom },
+        BorderStrip { rect: VirtualRect { left: wide_left, top: top_band.0, right: wide_right, bottom: top_band.1 }, inside: top_inside },
+        BorderStrip { rect: VirtualRect { left: wide_left, top: bottom_band.0, right: wide_right, bottom: bottom_band.1 }, inside: bottom_inside },
+        BorderStrip { rect: VirtualRect { left: left_band.0, top: between_top, right: left_band.1, bottom: between_bottom }, inside: left_inside },
+        BorderStrip { rect: VirtualRect { left: right_band.0, top: between_top, right: right_band.1, bottom: between_bottom }, inside: right_inside },
     ]
+}
+
+/// Whether a strip is never shown: it lies over the area and Windows did
+/// not leave its window out of captures, so the video would hold it.
+pub fn strip_withheld(inside: bool, excluded: bool) -> bool {
+    inside && !excluded
 }
 
 /// A square of `side` centred in `area`.
@@ -102,27 +132,15 @@ pub enum HeldNote {
     TooSmall,
     /// Larger than the encoder takes: it is scaled down.
     ScaledDown,
-    /// A side at a screen edge moves in by the border.
-    MovedIn,
 }
 
-/// The note for `area` held on `screen`, with a border `border` pixels
-/// wide and the encoder's `limit`; none when it records as it is.
-pub fn held_note(area: VirtualRect, screen: VirtualRect, border: u32, limit: EncoderLimit) -> Option<HeldNote> {
-    let Some(recorded) = recorded_area(area, screen, border) else {
+/// The note for `area` held on `screen`, with the encoder's `limit`; none
+/// when it records as it is.
+pub fn held_note(area: VirtualRect, screen: VirtualRect, limit: EncoderLimit) -> Option<HeldNote> {
+    let Some(recorded) = recorded_area(area, screen) else {
         return Some(HeldNote::TooSmall);
     };
-    if encoded_size(recorded.width, recorded.height, limit) != (recorded.width, recorded.height) {
-        return Some(HeldNote::ScaledDown);
-    }
-    let (left, top) = (screen.left + recorded.left as i32, screen.top + recorded.top as i32);
-    let (right, bottom) = (left + recorded.width as i32, top + recorded.height as i32);
-    // Rounding down to even takes a pixel at most; a border takes more.
-    let moved = left > area.left.max(screen.left)
-        || top > area.top.max(screen.top)
-        || area.right.min(screen.right) - right > 1
-        || area.bottom.min(screen.bottom) - bottom > 1;
-    moved.then_some(HeldNote::MovedIn)
+    (encoded_size(recorded.width, recorded.height, limit) != (recorded.width, recorded.height)).then_some(HeldNote::ScaledDown)
 }
 
 // #########
@@ -131,7 +149,7 @@ pub fn held_note(area: VirtualRect, screen: VirtualRect, border: u32, limit: Enc
 
 #[cfg(test)]
 mod tests {
-    use super::{BarSide, HeldNote, bar_place, border_strips, centred_in, dragged_place, held_note};
+    use super::{BarSide, HeldNote, bar_place, border_strips, centred_in, dragged_place, held_note, strip_withheld};
     use super::super::record_area::HARDWARE_LIMIT;
     use crate::screen_tools::VirtualRect;
 
@@ -143,18 +161,41 @@ mod tests {
     const SCREEN: VirtualRect = VirtualRect { left: 0, top: 0, right: 1920, bottom: 1080 };
 
     #[test]
-    fn the_strips_lie_just_outside_the_area_and_never_over_it() {
+    fn the_strips_of_an_area_in_the_middle_lie_just_outside_it_and_never_over_it() {
         let area = rect(100, 100, 500, 400);
-        let strips = border_strips(area, 3);
-        assert_eq!(strips[0], rect(97, 97, 503, 100));
-        assert_eq!(strips[1], rect(97, 400, 503, 403));
-        assert_eq!(strips[2], rect(97, 100, 100, 400));
-        assert_eq!(strips[3], rect(500, 100, 503, 400));
+        let strips = border_strips(area, 3, SCREEN);
+        assert_eq!(strips.map(|strip| strip.rect), [rect(97, 97, 503, 100), rect(97, 400, 503, 403), rect(97, 100, 100, 400), rect(500, 100, 503, 400)]);
         for strip in strips {
-            let overlaps = strip.left < area.right && area.left < strip.right && strip.top < area.bottom && area.top < strip.bottom;
-            assert!(!overlaps, "{strip:?} is outside the area");
+            let overlaps = strip.rect.left < area.right && area.left < strip.rect.right && strip.rect.top < area.bottom && area.top < strip.rect.bottom;
+            assert!(!overlaps && !strip.inside, "{strip:?} is outside the area");
         }
         assert_eq!(centred_in(area, 220), rect(190, 140, 410, 360));
+    }
+
+    #[test]
+    fn the_strips_of_the_full_screen_lie_inside_it_and_join_at_the_corners() {
+        let strips = border_strips(SCREEN, 3, SCREEN);
+        assert_eq!(strips.map(|strip| strip.rect), [rect(0, 0, 1920, 3), rect(0, 1077, 1920, 1080), rect(0, 3, 3, 1077), rect(1917, 3, 1920, 1077)]);
+        assert!(strips.iter().all(|strip| strip.inside));
+    }
+
+    #[test]
+    fn a_strip_goes_inside_only_along_a_side_at_a_screen_edge() {
+        let area = rect(0, 200, 600, 1080);
+        let strips = border_strips(area, 3, SCREEN);
+        assert_eq!(strips.map(|strip| strip.inside), [false, true, true, false]);
+        assert_eq!(strips[0].rect, rect(0, 197, 603, 200), "the top strip starts at the screen's edge and ends past the right one");
+        assert_eq!(strips[1].rect, rect(0, 1077, 603, 1080));
+        assert_eq!(strips[2].rect, rect(0, 200, 3, 1077), "between the top strip and the bottom one");
+        assert_eq!(strips[3].rect, rect(600, 200, 603, 1077));
+    }
+
+    #[test]
+    fn a_strip_over_the_area_is_withheld_only_when_captures_would_hold_it() {
+        assert!(strip_withheld(true, false));
+        assert!(!strip_withheld(true, true));
+        assert!(!strip_withheld(false, false), "outside, it shows whatever its flag");
+        assert!(!strip_withheld(false, true));
     }
 
     #[test]
@@ -193,13 +234,11 @@ mod tests {
     }
 
     #[test]
-    fn a_held_area_is_noted_too_small_scaled_down_or_moved_in_at_an_edge() {
-        assert_eq!(held_note(rect(100, 100, 740, 580), SCREEN, 3, HARDWARE_LIMIT), None);
-        assert_eq!(held_note(rect(100, 100, 150, 500), SCREEN, 3, HARDWARE_LIMIT), Some(HeldNote::TooSmall));
-        assert_eq!(held_note(SCREEN, SCREEN, 3, HARDWARE_LIMIT), Some(HeldNote::MovedIn));
-        assert_eq!(held_note(rect(0, 200, 640, 680), SCREEN, 3, HARDWARE_LIMIT), Some(HeldNote::MovedIn));
-        assert_eq!(held_note(rect(101, 100, 741, 581), SCREEN, 3, HARDWARE_LIMIT), None, "rounding to even is no move");
+    fn a_held_area_is_noted_too_small_or_scaled_down() {
+        assert_eq!(held_note(rect(100, 100, 740, 580), SCREEN, HARDWARE_LIMIT), None);
+        assert_eq!(held_note(rect(100, 100, 150, 500), SCREEN, HARDWARE_LIMIT), Some(HeldNote::TooSmall));
+        assert_eq!(held_note(SCREEN, SCREEN, HARDWARE_LIMIT), None, "the full screen records as it is");
         let wide = rect(0, 0, 7680, 4320);
-        assert_eq!(held_note(wide, wide, 3, HARDWARE_LIMIT), Some(HeldNote::ScaledDown));
+        assert_eq!(held_note(wide, wide, HARDWARE_LIMIT), Some(HeldNote::ScaledDown));
     }
 }

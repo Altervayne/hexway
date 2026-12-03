@@ -110,7 +110,6 @@ pub(super) fn request(folder: &Path) -> RecordingRequest {
     RecordingRequest {
         screen: SCREEN,
         area: VirtualRect { left: 0, top: 0, right: 1920, bottom: 1080 },
-        border: 3,
         pointer: true,
         clicks: None,
         tracks: Tracks::default(),

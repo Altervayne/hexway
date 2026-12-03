@@ -1,11 +1,12 @@
 //! The area a recording covers, as an encoder takes it. It lies on one
 //! screen, in that screen's physical pixels from its top-left corner, so a
-//! change on another screen never moves it. A side that meets a screen edge
-//! is pulled in by the border's width, so the border drawn just outside the
-//! area stays on the screen. Width and height are rounded down to even, as
-//! 4:2:0 colour needs, and an area under 64 x 64 is refused. What is encoded
-//! is the area scaled down to fit the encoder's limit when it is larger, its
-//! proportions kept and its sides even again.
+//! change on another screen never moves it. The area is the one chosen,
+//! clamped to its screen: a side at a screen edge stays there, so the full
+//! screen is recorded whole, and the border that cannot be drawn outside it
+//! is drawn over its edge, left out of captures. Width and height are
+//! rounded down to even, as 4:2:0 colour needs, and an area under 64 x 64 is
+//! refused. What is encoded is the area scaled down to fit the encoder's
+//! limit when it is larger, its proportions kept and its sides even again.
 
 // -- Crate Imports --
 use super::crop::fit_within;
@@ -39,22 +40,16 @@ pub struct RecordArea {
 }
 
 /// The area recorded for `area` chosen on `screen`, both on the virtual
-/// desktop, with a border `border` physical pixels wide drawn outside it.
-/// None when what is left on the screen is under the minimum. Ruling an
-/// area it already gave returns it unchanged.
-pub fn recorded_area(area: VirtualRect, screen: VirtualRect, border: u32) -> Option<RecordArea> {
+/// desktop. None when what is left on the screen is under the minimum.
+/// Ruling an area it already gave returns it unchanged.
+pub fn recorded_area(area: VirtualRect, screen: VirtualRect) -> Option<RecordArea> {
     let screen_width = i64::from(screen.right) - i64::from(screen.left);
     let screen_height = i64::from(screen.bottom) - i64::from(screen.top);
-    let inset = i64::from(border);
     let side = |from: i32, origin: i32, extent: i64| (i64::from(from) - i64::from(origin)).clamp(0, extent);
-    let mut left = side(area.left, screen.left, screen_width);
-    let mut top = side(area.top, screen.top, screen_height);
-    let mut right = side(area.right, screen.left, screen_width);
-    let mut bottom = side(area.bottom, screen.top, screen_height);
-    left = left.max(inset);
-    top = top.max(inset);
-    right = right.min(screen_width - inset);
-    bottom = bottom.min(screen_height - inset);
+    let left = side(area.left, screen.left, screen_width);
+    let top = side(area.top, screen.top, screen_height);
+    let right = side(area.right, screen.left, screen_width);
+    let bottom = side(area.bottom, screen.top, screen_height);
     let even = |length: i64| if length > 0 { length & !1 } else { 0 };
     let (width, height) = (even(right - left), even(bottom - top));
     let minimum = i64::from(MINIMUM_SIDE);
@@ -103,39 +98,45 @@ mod tests {
 
     #[test]
     fn an_area_inside_the_screen_keeps_its_place_and_is_rounded_down_to_even() {
-        assert_eq!(recorded_area(rect(100, 50, 741, 531), SCREEN, 3), Some(area(100, 50, 640, 480)));
-        assert_eq!(recorded_area(rect(100, 50, 740, 530), SCREEN, 3), Some(area(100, 50, 640, 480)));
+        assert_eq!(recorded_area(rect(100, 50, 741, 531), SCREEN), Some(area(100, 50, 640, 480)));
+        assert_eq!(recorded_area(rect(100, 50, 740, 530), SCREEN), Some(area(100, 50, 640, 480)));
     }
 
     #[test]
     fn the_area_is_relative_to_its_screen_wherever_that_screen_is() {
         let left_screen = rect(-2560, -200, 0, 1240);
-        assert_eq!(recorded_area(rect(-2460, -100, -1820, 380), left_screen, 3), Some(area(100, 100, 640, 480)));
+        assert_eq!(recorded_area(rect(-2460, -100, -1820, 380), left_screen), Some(area(100, 100, 640, 480)));
     }
 
     #[test]
-    fn a_side_at_a_screen_edge_moves_in_by_the_border_and_the_rest_stay() {
-        assert_eq!(recorded_area(SCREEN, SCREEN, 3), Some(area(3, 3, 1914, 1074)));
-        assert_eq!(recorded_area(rect(1, 200, 801, 600), SCREEN, 3), Some(area(3, 200, 798, 400)));
-        assert_eq!(recorded_area(rect(-50, -50, 2000, 1200), SCREEN, 3), Some(area(3, 3, 1914, 1074)), "kept on the screen");
-        assert_eq!(recorded_area(SCREEN, SCREEN, 0), Some(area(0, 0, 1920, 1080)));
+    fn a_side_at_a_screen_edge_stays_there_and_the_full_screen_is_recorded_whole() {
+        assert_eq!(recorded_area(SCREEN, SCREEN), Some(area(0, 0, 1920, 1080)));
+        assert_eq!(recorded_area(rect(1, 200, 801, 600), SCREEN), Some(area(1, 200, 800, 400)));
+        assert_eq!(recorded_area(rect(-50, -50, 2000, 1200), SCREEN), Some(area(0, 0, 1920, 1080)), "kept on the screen");
+    }
+
+    #[test]
+    fn the_full_screen_of_a_second_screen_at_negative_coordinates_is_recorded_whole() {
+        let left_screen = rect(-2560, -200, 0, 1240);
+        assert_eq!(recorded_area(left_screen, left_screen), Some(area(0, 0, 2560, 1440)));
+        assert_eq!(recorded_area(rect(-2560, -200, -1000, 300), left_screen), Some(area(0, 0, 1560, 500)));
     }
 
     #[test]
     fn an_area_under_the_minimum_or_off_its_screen_is_refused() {
-        assert_eq!(recorded_area(rect(10, 10, 74, 74), SCREEN, 3), Some(area(10, 10, 64, 64)));
-        assert_eq!(recorded_area(rect(10, 10, 73, 200), SCREEN, 3), None, "62 wide once even");
-        assert_eq!(recorded_area(rect(0, 0, 66, 66), SCREEN, 3), None, "the border leaves 62");
-        assert_eq!(recorded_area(rect(3000, 0, 3500, 500), SCREEN, 3), None);
-        assert_eq!(recorded_area(rect(500, 500, 400, 400), SCREEN, 3), None, "inside out");
+        assert_eq!(recorded_area(rect(10, 10, 74, 74), SCREEN), Some(area(10, 10, 64, 64)));
+        assert_eq!(recorded_area(rect(10, 10, 73, 200), SCREEN), None, "62 wide once even");
+        assert_eq!(recorded_area(rect(0, 0, 63, 66), SCREEN), None, "62 wide once even at the edge");
+        assert_eq!(recorded_area(rect(3000, 0, 3500, 500), SCREEN), None);
+        assert_eq!(recorded_area(rect(500, 500, 400, 400), SCREEN), None, "inside out");
     }
 
     #[test]
     fn ruling_a_ruled_area_changes_nothing() {
         for chosen in [rect(0, 0, 1920, 1080), rect(1, 2, 333, 999), rect(77, 3, 1917, 1077), rect(4, 4, 101, 101)] {
-            let Some(once) = recorded_area(chosen, SCREEN, 3) else { continue };
+            let Some(once) = recorded_area(chosen, SCREEN) else { continue };
             let again = rect(once.left as i32, once.top as i32, (once.left + once.width) as i32, (once.top + once.height) as i32);
-            assert_eq!(recorded_area(again, SCREEN, 3), Some(once), "{chosen:?}");
+            assert_eq!(recorded_area(again, SCREEN), Some(once), "{chosen:?}");
         }
     }
 

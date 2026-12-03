@@ -277,7 +277,6 @@ mod tests {
         let request = RecordingRequest {
             screen: primary,
             area,
-            border: 0,
             pointer: true,
             clicks: None,
             tracks,

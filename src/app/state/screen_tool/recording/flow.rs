@@ -27,11 +27,10 @@ use super::worker::RecordingWorker;
 use super::{RecordTo, RecordingOutcome, RecordingRequest};
 use crate::app::workers::WorkerSpawnError;
 use crate::platform::{WindowHandle, WorkerPoster, flush_composition};
-use crate::render::DpiScale;
 use crate::screen_tools::{
     CloseReason, FileKind, FlowEvent, RecordFlow, RecordStage, Track, VirtualPoint, VirtualRect, recorded_area,
 };
-use crate::ui::{BORDER, RecordEnd, SavedAfter};
+use crate::ui::{RecordEnd, SavedAfter};
 
 /// What makes a recording thread for a request.
 type Spawn = Box<dyn FnMut(RecordingRequest) -> Result<RecordingWorker, WorkerSpawnError>>;
@@ -152,9 +151,8 @@ impl AppState {
             return;
         };
         let (screen, work, dpi) = (overlay.bounds, virtual_rect(overlay.work_area), overlay.dpi);
-        let border = DpiScale::from_dots_per_inch(dpi).logical_to_physical(BORDER).max(1) as u32;
         let bounds = virtual_rect(screen);
-        let Some(recorded) = recorded_area(area, bounds, border) else {
+        let Some(recorded) = recorded_area(area, bounds) else {
             return;
         };
         let (left, top) = (bounds.left + recorded.left as i32, bounds.top + recorded.top as i32);
@@ -169,7 +167,7 @@ impl AppState {
         let stem = stem_now(self.catalog(), FileKind::Recording);
         let first = bar_face(&flow, 0, self.catalog(), now);
         let counts = matches!(flow.stage(), RecordStage::Countdown(countdown) if countdown.counts());
-        let chrome = RecordChrome::new(&self.render_device, (area, work, dpi), (counts, &first, self.catalog()));
+        let chrome = RecordChrome::new(&self.render_device, (area, bounds, work, dpi), (counts, &first, self.catalog()));
         // The overlays fade out letting every click through: left out of
         // captures first so none lands in the first frames; with Windows
         // refusing, they end at once.
@@ -190,7 +188,7 @@ impl AppState {
             }
         };
         let clicks = clicks.then(|| ClickMarks { ink: ring_ink(&self.settings.instrument_palette), dpi, bar: chrome.bar_spot.clone() });
-        let request = RecordingRequest { screen, area, border, pointer, clicks, tracks, save_to, stem };
+        let request = RecordingRequest { screen, area, pointer, clicks, tracks, save_to, stem };
         let recorder = WorkerRecorder::new(self.host.handle().worker_poster());
         let run = RecordingRun::new(flow, request, recorder, screen);
         self.screen_tool.recording = Some(Recording { chrome: Some(chrome), run, dpi });

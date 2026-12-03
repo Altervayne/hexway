@@ -53,8 +53,8 @@ fn a_recording_writes_on_the_constant_timeline_and_is_only_ever_partial_until_fi
     }
     assert_eq!(names(&scratch.path), [format!("{STEM}.mp4")]);
     let setup = &host.opened[0];
-    assert_eq!(setup.area, ScreenRectangle { left: 3, top: 3, right: 1917, bottom: 1077 }, "kept off the edges");
-    assert_eq!((setup.encoded, setup.frame_rate, setup.hardware, setup.pointer), ((1914, 1074), 30, true, true));
+    assert_eq!(setup.area, ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 }, "the whole screen");
+    assert_eq!((setup.encoded, setup.frame_rate, setup.hardware, setup.pointer), ((1920, 1080), 30, true, true));
     assert!(!host.lowered);
 }
 
@@ -133,7 +133,6 @@ fn without_a_hardware_encoder_it_runs_capped_at_1080p_below_normal_priority() {
     let mut chosen = request(&scratch.path);
     chosen.screen = ScreenRectangle { left: 0, top: 0, right: 3840, bottom: 2160 };
     chosen.area = VirtualRect { left: 0, top: 0, right: 3840, bottom: 2160 };
-    chosen.border = 0;
     let outcomes = run(&mut host, &chosen);
     assert_eq!(outcomes[0], RecordingOutcome::Started { software: true, sound: false }, "1.5 GB free still starts");
     finished(&outcomes);

@@ -4639,7 +4639,6 @@ track_off = Inactif
 area = Zone {size}
 too_small = Zone trop petite pour être enregistrée. Minimum : 64 x 64.
 scaled_down = Cette zone dépasse ce que l'enregistreur accepte. Elle sera réduite pour tenir.
-moved_in = Zone décalée de {value} px au bord de l'écran.
 hidden_app = L'application {app} masque sa fenêtre aux enregistrements : elle apparaît en noir.
 recording_in = Démarrage dans {seconds}
 starting = Démarrage...

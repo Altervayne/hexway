@@ -28,7 +28,7 @@ pub(super) fn start<Host: RecordingHost>(
     }
     let screen = request.screen;
     let bounds = VirtualRect { left: screen.left, top: screen.top, right: screen.right, bottom: screen.bottom };
-    let area = recorded_area(request.area, bounds, request.border).ok_or(RecordingCause::AreaTooSmall)?;
+    let area = recorded_area(request.area, bounds).ok_or(RecordingCause::AreaTooSmall)?;
     let probe = host.probe().map_err(RecordingCause::Engine)?;
     if !probe.hardware && !probe.software {
         return Err(RecordingCause::NoEncoder);

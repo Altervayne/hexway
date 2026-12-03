@@ -2,7 +2,8 @@
 //! dark line along its inner edge, so it reads against any page, a red one
 //! included; while paused, dashes of the paused colour over the same line.
 //! The strips lie just outside the recorded area, the top and bottom ones
-//! across the corners, so none of the border is in the video.
+//! across the corners; along a side at a screen edge a strip lies over the
+//! area's edge, left out of captures, so none of the border is in the video.
 
 // -- Crate Imports --
 use crate::render::theme::Palette;

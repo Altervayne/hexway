@@ -130,7 +130,6 @@ fn the_real_engine_records_as_the_spike_variables_say() {
     let request = RecordingRequest {
         screen: primary,
         area,
-        border: 0,
         pointer: true,
         clicks: None,
         tracks: Tracks::default(),

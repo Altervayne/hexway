@@ -28,6 +28,7 @@ mod audio_worker;
 mod audio_worker_tests;
 mod bar_input;
 mod chrome;
+mod chrome_strips;
 mod chrome_windows;
 mod deferred_exit;
 #[cfg(test)]
@@ -105,8 +106,6 @@ pub(super) struct RecordingRequest {
     pub(super) screen: ScreenRectangle,
     /// The chosen area on the virtual desktop, before the area rules.
     pub(super) area: VirtualRect,
-    /// The width of the border drawn outside the area, in physical pixels.
-    pub(super) border: u32,
     /// Record the pointer.
     pub(super) pointer: bool,
     /// Mark the clicks with rings.

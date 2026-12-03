@@ -1,13 +1,15 @@
 //! A recording's chrome on the desktop: the border's four strips just
-//! outside the area, the countdown's face in its middle while it counts,
-//! and the control bar under the area, else over it, else inside it where
-//! captures leave it out. All of it is made hidden before the overlay
-//! closes; a window that cannot be made, or a bar with nowhere to go,
-//! refuses the start. Each window draws on its own, so one that fails never
-//! keeps another from drawing: a strip draws when its look changed or its
-//! last draw failed, the face each second it counts, the bar each time,
-//! sized at its own window's DPI. A draw says whether the strips and the bar
-//! are all on screen, which the run's start and its recording hang on. A
+//! outside the area, or over its edge where the screen has no room, the
+//! countdown's face in its middle while it counts, and the control bar under
+//! the area, else over it, else inside it where captures leave it out. All
+//! of it is made hidden before the overlay closes; a window that cannot be
+//! made, or a bar with nowhere to go, refuses the start. Each window draws
+//! on its own, so one that fails never keeps another from drawing: a strip
+//! draws when its look changed or its last draw failed, the face each second
+//! it counts, the bar each time, sized at its own window's DPI. A strip over
+//! the area that captures would hold is never shown, nor waited for. A draw
+//! says whether the strips and the bar are all on screen, which the run's
+//! start and its recording hang on. A
 //! drag by the bar's handle moves it within the screens' work areas, never
 //! over the area unless captures leave it out, after which it stays there.
 //! Wherever the bar is placed, its place is kept for the recording thread,
@@ -19,6 +21,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::super::super::AppState;
 use super::super::overlay::virtual_rect;
+use super::chrome_strips::{Strip, health_of};
 use super::chrome_windows::{ChromeRole, ChromeWindow};
 use super::record_clicks::BarSpot;
 use super::run::{ChromeHealth, Recorder};
@@ -43,14 +46,6 @@ pub(super) struct BarDrag {
     pub(super) from: PhysicalPoint,
     pub(super) corner: (i32, i32),
     pub(super) works: Vec<VirtualRect>,
-}
-
-/// One border strip: its window, its side, and the look it last drew.
-struct Strip {
-    window: ChromeWindow,
-    side: StripSide,
-    /// Whether it last drew paused; none until a draw took.
-    look: Option<bool>,
 }
 
 /// The chrome's windows and where they stand.
@@ -82,19 +77,21 @@ pub(super) enum ChromeRefusal {
 }
 
 impl RecordChrome {
-    /// The chrome for `area` on a screen with `work` area and `dpi`, hidden,
-    /// with the countdown's face when `counts`; the bar first shows `shown`.
+    /// The chrome for `area` on `screen`, whose `work` area and `dpi` it
+    /// takes, hidden, with the countdown's face when `counts`; the bar first
+    /// shows `shown`.
     pub(super) fn new(
         device: &RenderDevice,
-        (area, work, dpi): (VirtualRect, VirtualRect, u32),
+        (area, screen, work, dpi): (VirtualRect, VirtualRect, VirtualRect, u32),
         (counts, shown, catalog): (bool, &RecordBarFace, &Catalog),
     ) -> Result<RecordChrome, ChromeRefusal> {
         let scale = DpiScale::from_dots_per_inch(dpi);
         let sides = [StripSide::Top, StripSide::Bottom, StripSide::Left, StripSide::Right];
         let mut strips = Vec::with_capacity(4);
-        for (strip, side) in border_strips(area, border_pixels(dpi)).into_iter().zip(sides) {
-            let (window, _) = ChromeWindow::new(device, ChromeRole::Mark, screen_rectangle(strip)).map_err(ChromeRefusal::Window)?;
-            strips.push(Strip { window, side, look: None });
+        for (strip, side) in border_strips(area, border_pixels(dpi), screen).into_iter().zip(sides) {
+            let (window, excluded) =
+                ChromeWindow::new(device, ChromeRole::Mark, screen_rectangle(strip.rect)).map_err(ChromeRefusal::Window)?;
+            strips.push(Strip { window, side, inside: strip.inside, excluded, look: None });
         }
         let face_place = screen_rectangle(centred_in(area, scale.logical_to_physical(FACE_SIDE)));
         let face = match counts {
@@ -228,7 +225,7 @@ impl AppState {
         };
         let paused = flow.stage() == RecordStage::Paused;
         let mut failed = None;
-        for strip in &mut chrome.strips {
+        for strip in chrome.strips.iter_mut().filter(|strip| !strip.withheld()) {
             if strip.look != Some(paused) || !strip.window.on_screen() {
                 let side = strip.side;
                 match strip.window.draw(device, |context| draw_record_strip(context, &palette, side, paused)) {
@@ -252,10 +249,7 @@ impl AppState {
         let placed = chrome.bar_placement(size).map_or(Ok(()), |placement| chrome.place_bar(placement));
         let painter = &mut chrome.painter;
         let drawn = placed.and_then(|()| chrome.bar.draw(device, |context| painter.draw(context, (&palette, style), &face, catalog)));
-        let health = match chrome.strips.iter().all(|strip| strip.window.on_screen()) && chrome.bar.on_screen() {
-            true => ChromeHealth::Shown,
-            false => ChromeHealth::Lost,
-        };
+        let health = health_of(chrome.strips.iter().map(|strip| (strip.withheld(), strip.window.on_screen())), chrome.bar.on_screen());
         if let Some(error) = drawn.err().or(failed) {
             self.note_render_failure("the recording's chrome failed", &error);
         }
