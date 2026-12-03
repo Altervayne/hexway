@@ -23,9 +23,10 @@ pub(super) const HEAD_BOTTOM: f32 = 48.0;
 pub(super) const AXIS: f32 = 32.0;
 pub(super) const NAME_LEFT: f32 = 56.0;
 pub(super) const NAME_RIGHT: f32 = 232.0;
-/// The items start on the header's line and end on the grid's foot.
-const ITEMS_TOP: f32 = 64.0;
+/// The items end on the grid's foot; the head says where they start.
 const FOOT_ROOM: f32 = 56.0;
+/// The foot's buttons sit this far above the frame's bottom.
+pub(super) const FOOT_FROM_BOTTOM: f32 = 40.0;
 pub(super) const ACTION_HEIGHT: f32 = 40.0;
 const ICONS_LINE: f32 = 48.0;
 const DIVIDER_HEIGHT: f32 = 24.0;
@@ -98,9 +99,8 @@ fn entry_count(item: &SideSlot) -> usize {
     }
 }
 
-/// Where the items of `items` show in a frame `height` tall.
-pub(super) fn side_layout(items: &[SideSlot], height: f32) -> SideLayout {
-    let top = ITEMS_TOP;
+/// Where the items of `items` show in a frame `height` tall, from `top`.
+pub(super) fn side_layout(items: &[SideSlot], height: f32, top: f32) -> SideLayout {
     let bottom = height - FOOT_ROOM;
     let room = bottom - top;
     let total: f32 = items.iter().map(item_height).sum();
@@ -135,7 +135,7 @@ pub(super) fn side_layout(items: &[SideSlot], height: f32) -> SideLayout {
         more,
         top,
         bottom,
-        foot_top: height - 40.0,
+        foot_top: height - FOOT_FROM_BOTTOM,
     }
 }
 
@@ -172,12 +172,19 @@ pub(super) fn icon_hit(cell: LogicalRect) -> LogicalRect {
 mod tests {
     use super::{
         ACTION_HEIGHT, AXIS, BUTTON, CELL, CELL_PITCH, GEAR_LEFT, ICON_LEFT, ICON_SIDE, INNER_LEFT, INNER_RIGHT,
-        POWER_LEFT, icon_cell, item_height, side_layout,
+        POWER_LEFT, SideLayout, icon_cell, item_height,
     };
+    use crate::config::{AccountLayout, PanelSide};
     use crate::ui::QuickAction;
+    use crate::ui::start::account_head::HeadGeometry;
     use crate::ui::start::commands::{SideSlot, SideTarget};
     use crate::ui::start::geometry::{START_SIZE, StartGeometry, start_size};
-    use crate::config::PanelSide;
+
+    /// The items under the Compact head.
+    fn side_layout(items: &[SideSlot], height: f32) -> SideLayout {
+        let top = HeadGeometry::of(AccountLayout::Compact, 0.0, height).items_top;
+        super::side_layout(items, height, top)
+    }
 
     fn action(label: &str) -> SideSlot {
         SideSlot::Action(SideTarget::Action { label: label.to_owned(), action: QuickAction::Lock })

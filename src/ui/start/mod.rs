@@ -11,6 +11,8 @@
 
 // Submodules.
 mod account;
+mod account_head;
+mod account_seat;
 mod activation;
 mod add_menu;
 mod all_apps;
@@ -266,6 +268,8 @@ impl Start {
 // # Tests #
 // #########
 
+#[cfg(test)]
+mod account_head_tests;
 #[cfg(test)]
 mod arrange_tests;
 #[cfg(test)]
