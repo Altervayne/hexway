@@ -121,8 +121,8 @@ impl AppState {
             self.flyout.preview.hide_armed = false;
         }
         if act.start_hide {
-            let _ = host.start_interval_timer(PREVIEW_HIDE_TIMER, HIDE_AFTER);
-            self.flyout.preview.hide_armed = true;
+            let started = host.start_interval_timer(PREVIEW_HIDE_TIMER, HIDE_AFTER);
+            self.flyout.preview.note_hide_start(started);
         }
         if let Some(key) = act.wait {
             self.flyout.preview.pending = Some((bar, key));
@@ -168,7 +168,7 @@ impl AppState {
             .find(|instance| instance.handle == bar)
             .and_then(|instance| instance.bar.hovered_window_button())
             .is_some();
-        if !over_button && !self.flyout.preview.pointer_inside {
+        if self.flyout.preview.leaves(over_button) {
             self.close_preview();
         }
     }
@@ -184,8 +184,8 @@ impl AppState {
             host.stop_timer(PREVIEW_HIDE_TIMER);
             self.flyout.preview.hide_armed = false;
         } else if !self.flyout.preview.hide_armed {
-            let _ = host.start_interval_timer(PREVIEW_HIDE_TIMER, HIDE_AFTER);
-            self.flyout.preview.hide_armed = true;
+            let started = host.start_interval_timer(PREVIEW_HIDE_TIMER, HIDE_AFTER);
+            self.flyout.preview.note_hide_start(started);
         }
     }
 
@@ -208,39 +208,31 @@ impl AppState {
 }
 
 impl PreviewState {
-    /// Nothing waits, nothing moves, nothing peeks, and no drag's rest holds
+    /// The hide timer's start: counting only when it started; a failure is
+    /// reported and leaves the hide free to arm again.
+    pub(super) fn note_hide_start<E: std::fmt::Display>(&mut self, started: Result<(), E>) {
+        self.hide_armed = started.is_ok();
+        if let Err(error) = started {
+            eprintln!("hexway: the preview's hide could not be timed: {error}");
+        }
+    }
+
+    /// The hide's time is up: the preview goes unless the pointer is over a
+    /// window button of its bar or over the preview.
+    pub(super) fn leaves(&self, over_button: bool) -> bool {
+        !over_button && !self.pointer_inside
+    }
+
+    /// Nothing waits, nothing moves, nothing peeks, the pointer is nowhere on
+    /// the surface (a closed surface sends no leave), and no drag's rest holds
     /// the surface.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         self.peek.end();
         self.pending = None;
+        self.pointer_inside = false;
         self.hide_armed = false;
         self.motion.hold();
         self.drag_rest = None;
         self.drag_left = false;
-    }
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::PreviewState;
-    use crate::platform::WindowHandle;
-
-    #[test]
-    fn settling_forgets_the_drags_rest_and_every_wait() {
-        let bar = WindowHandle::for_test(0x40);
-        let mut preview = PreviewState {
-            pending: Some((bar, 3)),
-            hide_armed: true,
-            drag_rest: Some((bar, 3)),
-            drag_left: true,
-            ..PreviewState::default()
-        };
-        preview.settle();
-        assert!(preview.pending.is_none() && !preview.hide_armed);
-        assert!(preview.drag_rest.is_none() && !preview.drag_left);
     }
 }

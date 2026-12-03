@@ -92,6 +92,8 @@ mod preview_hold;
 mod preview_surface;
 mod preview_thumbnails;
 mod previews;
+#[cfg(test)]
+mod previews_tests;
 mod reconcile;
 mod routines;
 mod settings_effects;
