@@ -29,6 +29,8 @@ const PANEL_TOP: f32 = 57.0;
 pub(super) const PADDING: f32 = 16.0;
 pub(super) const CELL: f32 = 40.0;
 pub(super) const PITCH: f32 = 46.0;
+/// The cells in a row of the glyph and recent grids.
+pub(super) const COLUMNS: usize = 8;
 pub(super) const PREVIEW: f32 = 48.0;
 /// The room the title takes, its name trimmed first when long.
 const TITLE_WIDTH: f32 = 280.0;
