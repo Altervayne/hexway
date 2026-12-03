@@ -156,6 +156,19 @@ impl SettingsView {
         SettingsOutcome::redraw(changed)
     }
 
+    /// Whether the focus is on the mode or the width choice.
+    pub(super) fn converter_on_choice(&self) -> bool {
+        matches!(self.focus, Some(Target::Converter(ConverterTarget::ModeChoice | ConverterTarget::WidthChoice)))
+    }
+
+    /// Move the choice with the focus on, to the next option when `forward`.
+    pub(super) fn converter_step_choice(&mut self, forward: bool) -> SettingsOutcome {
+        match self.focus {
+            Some(Target::Converter(choice)) if self.converter_on_choice() => self.converter_choose(choice, forward),
+            _ => SettingsOutcome::unchanged(),
+        }
+    }
+
     /// A press on a row of the rail's Tools group: show its page.
     pub(super) fn converter_tool_activate(&mut self, target: ConverterTarget) -> SettingsOutcome {
         let ConverterTarget::Tool(tool) = target else {

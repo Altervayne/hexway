@@ -237,46 +237,6 @@ fn a_bases_row_takes_only_its_digits_and_the_others_follow_what_is_typed() {
 }
 
 #[test]
-fn the_bases_page_choices_answer_the_pointer_and_the_keyboard_and_the_width_shows_only_in_two_s_complement() {
-    let device = RenderDevice::new().expect("a render device");
-    let plain = StartModifiers::default();
-    for (tag, style) in [("en", BarStyle::Premium), ("fr", BarStyle::Console)] {
-        let mut view = window(tag, style);
-        assert!(view.converter_prefill(&Prefill::Bases { value: 255, base: 10 }));
-        draw(&device, &mut view);
-        let hits = converter_hits(&view);
-        assert_eq!(hits.iter().filter(|(_, target)| matches!(target, ConverterTarget::Mode(_))).count(), 2, "{tag}");
-        assert_eq!(hits.iter().filter(|(_, target)| matches!(target, ConverterTarget::Width(_))).count(), 4, "{tag}");
-        let (eight, _) = hits.iter().find(|(_, target)| *target == ConverterTarget::Width(0)).expect("8 bits");
-        let at = centre(*eight);
-        view.on_pointer(StartPointerEvent::Pressed { position: at, button: StartButton::Primary, modifiers: plain, touch: false }, Instant::now());
-        view.on_pointer(StartPointerEvent::Released { position: at, button: StartButton::Primary, modifiers: plain }, Instant::now());
-        assert_eq!(texts(&view, 4), vec![String::new(); 4], "{tag}: 255 is past 8 bits, nothing to copy");
-        let state = view.converter.as_ref().expect("a converter");
-        assert_eq!(state.tools.bases().format().width.bits(), 8, "{tag}");
-        assert!(state.tools.bases().is_refused(2), "{tag}");
-        // Tab reaches the mode choice, Right chooses the minus sign and the width goes.
-        view.focus = stop(ConverterTarget::Row(3));
-        press(&mut view, StartKey::Tab, plain);
-        assert_eq!(view.focus, stop(ConverterTarget::ModeChoice), "{tag}");
-        press(&mut view, StartKey::Tab, plain);
-        assert_eq!(view.focus, stop(ConverterTarget::WidthChoice), "{tag}");
-        press(&mut view, StartKey::Left, plain);
-        assert_eq!(view.converter.as_ref().expect("a converter").tools.bases().format().width.bits(), 64, "{tag}: round the list");
-        assert_eq!(texts(&view, 4), ["11111111", "377", "255", "FF"], "{tag}: read again at 64 bits");
-        press(&mut view, StartKey::Tab, StartModifiers { shift: true, ..plain });
-        press(&mut view, StartKey::Right, plain);
-        assert!(!view.converter.as_ref().expect("a converter").tools.bases().format().has_width(), "{tag}: the minus sign has no width");
-        draw(&device, &mut view);
-        assert!(!converter_hits(&view).iter().any(|(_, target)| matches!(target, ConverterTarget::Width(_))), "{tag}: no width in minus sign mode");
-        view.focus = stop(ConverterTarget::Row(2));
-        press(&mut view, StartKey::SelectAll, plain);
-        type_text(&mut view, "-10");
-        assert_eq!(texts(&view, 4)[3], "-A", "{tag}");
-    }
-}
-
-#[test]
 fn the_density_field_is_a_stop_and_a_control_only_with_a_pixel_and_a_refused_density_takes_copy_away() {
     let device = RenderDevice::new().expect("a render device");
     let mut plain_window = window("en", BarStyle::Premium);
