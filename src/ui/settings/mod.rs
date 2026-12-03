@@ -106,6 +106,7 @@ mod result_label;
 mod results_layout;
 mod row_confirm;
 mod row_controls;
+mod start_rows;
 mod edge_cross;
 mod row_draw;
 mod row_extras;

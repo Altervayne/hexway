@@ -44,6 +44,7 @@ mod running_marks;
 mod run_dialog;
 mod search;
 mod side_foot;
+mod side_head;
 mod side_marks;
 mod side_panel;
 mod snip_dot;

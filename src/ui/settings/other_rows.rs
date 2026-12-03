@@ -1,4 +1,4 @@
-//! The rows of the Start, Commands and routines, Hives, Keyboard, Setup and
+//! The rows of the Get started, Commands and routines, Hives, Keyboard, Setup and
 //! About pages; the editors' rows come from the model (`editor`).
 
 // -- Crate Imports --
@@ -7,71 +7,8 @@ use super::pages::Page;
 use super::rows::{Control, ON_OFF, RowId, RowSpec, row};
 use crate::config::SettingKey;
 
-const RESET: Control = Control::Confirm(copy::RESET_BUTTON);
+pub(super) const RESET: Control = Control::Confirm(copy::RESET_BUTTON);
 const HANDOVER: Control = Control::Confirm(copy::HANDOVER_BUTTON);
-
-pub(super) const START: &[RowSpec] = &[
-    row(
-        RowId::OpenStart,
-        copy::OPEN_START,
-        None,
-        Control::Button(copy::OPEN_START_BUTTON),
-    ),
-    row(
-        RowId::EditLayout,
-        copy::EDIT_LAYOUT,
-        None,
-        Control::Button(copy::EDIT_LAYOUT_BUTTON),
-    ),
-    row(
-        RowId::AccountName,
-        copy::ACCOUNT_NAME,
-        Some(SettingKey::AccountAlias),
-        Control::TextField,
-    ),
-    row(
-        RowId::AccountPicture,
-        copy::ACCOUNT_PICTURE,
-        Some(SettingKey::AccountPicture),
-        Control::Button(copy::ACCOUNT_PICTURE_BUTTON),
-    ),
-    row(
-        RowId::LockLayout,
-        copy::LOCK_LAYOUT,
-        Some(SettingKey::StartLockLayout),
-        ON_OFF,
-    ),
-    row(
-        RowId::PanelSide,
-        copy::PANEL_SIDE,
-        Some(SettingKey::StartSide),
-        Control::Segmented(copy::PANEL_SIDE_CHOICES),
-    ),
-    row(
-        RowId::Band,
-        copy::BAND,
-        Some(SettingKey::StartSideItems),
-        Control::BandList,
-    ),
-    row(
-        RowId::TerminalOpens,
-        copy::TERMINAL_OPENS,
-        Some(SettingKey::StartTerminal),
-        Control::Shells,
-    ),
-    row(
-        RowId::StartHotkey,
-        copy::START_HOTKEY,
-        Some(SettingKey::StartHotkey),
-        Control::Hotkey,
-    ),
-    row(
-        RowId::ResetPage(Page::Start),
-        copy::RESET_START,
-        None,
-        RESET,
-    ),
-];
 
 pub(super) const GET_STARTED: &[RowSpec] = &[
     row(RowId::Welcome, copy::WELCOME, None, Control::Note),

@@ -135,6 +135,8 @@ mod start_close_tests;
 mod start_edits;
 mod start_exit_flags;
 mod start_frame;
+#[cfg(test)]
+mod start_frame_tests;
 mod start_hotkey;
 mod start_icon_trim;
 mod start_input;
@@ -143,6 +145,7 @@ mod start_lifecycle;
 mod start_refit;
 mod start_runs;
 mod start_scale;
+mod start_surface;
 mod start_windows;
 mod startup;
 mod status;

@@ -9,7 +9,8 @@ mod row_id;
 // -- Crate Imports --
 use super::copy::{self, RowCopy};
 use super::look_rows::{APPEARANCE, BAR};
-use super::other_rows::{ABOUT, COMMANDS, GET_STARTED, HIVES, KEYBOARD, SETUP, START};
+use super::other_rows::{ABOUT, COMMANDS, GET_STARTED, HIVES, KEYBOARD, SETUP};
+use super::start_rows::START;
 use super::pages::Page;
 use super::screen_rows::SCREENS;
 pub(in crate::ui) use row_id::RowId;
