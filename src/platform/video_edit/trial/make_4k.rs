@@ -1,5 +1,6 @@
 //! Makes a 4K clip from the 1080 clip, for the trials that measure speed at
-//! 4K when no 4K recording exists. Each decoded frame is tiled 2 x 2 into a
+//! 4K when no 4K recording exists. Each decoded frame's picture, its
+//! display aperture without the decoder's padding, is tiled 2 x 2 into a
 //! frame of twice each side, so text keeps its native density as on a real 4K
 //! desktop (an upscale would be too smooth), and is encoded on the hardware
 //! encoder with the recorder's settings, at the source's rate and times,
@@ -73,7 +74,8 @@ fn make(device: &TrialDevice, clip: &Path, output: &Path) -> windows::core::Resu
         return Err(windows::core::Error::empty());
     };
     let (width, height) = reader::frame_size(&frames_in)?;
-    let doubled = (width * 2, height * 2);
+    let picture = reader::picture_area(&frames_in)?;
+    let doubled = (picture.width * 2, picture.height * 2);
     let variant = &VARIANTS[0];
     debug_assert_eq!(variant.bits, Bits::Recorder);
     let target_bits = target_bits(variant, &source, Area::whole(doubled));
@@ -84,7 +86,7 @@ fn make(device: &TrialDevice, clip: &Path, output: &Path) -> windows::core::Resu
     while let Some(frame) = next {
         let length = if frame.duration > 0 { frame.duration } else { default_length };
         let pixels = reader::cpu_pixels(&frame.sample, (width, height))?;
-        let sample = tiled_sample(&pixels, (width, height), (frame.time - start, length))?;
+        let sample = tiled_sample(&pixels, (width, picture), (frame.time - start, length))?;
         // SAFETY: a sample made here, handed once to the live writer's stream.
         unsafe { made.writer.WriteSample(made.stream, &sample) }?;
         written += 1;
@@ -95,10 +97,11 @@ fn make(device: &TrialDevice, clip: &Path, output: &Path) -> windows::core::Resu
     Ok(written)
 }
 
-/// A system-memory sample of `pixels` (a `width` by `height` frame) tiled 2 x
-/// 2, at `time` and lasting `length`, in 100-nanosecond units.
-fn tiled_sample(pixels: &[u8], (width, height): (u32, u32), (time, length): (i64, i64)) -> windows::core::Result<IMFSample> {
-    let bytes = width as usize * 2 * height as usize * 2 * PIXEL;
+/// A system-memory sample of `picture` of `pixels` (a frame `width` pixels
+/// across) tiled 2 x 2, at `time` and lasting `length`, in 100-nanosecond
+/// units.
+fn tiled_sample(pixels: &[u8], (width, picture): (u32, Area), (time, length): (i64, i64)) -> windows::core::Result<IMFSample> {
+    let bytes = picture.pixels() as usize * 4 * PIXEL;
     // SAFETY: a buffer made here and locked while its `bytes` are written,
     // then unlocked; the sample is made here.
     unsafe {
@@ -110,7 +113,7 @@ fn tiled_sample(pixels: &[u8], (width, height): (u32, u32), (time, length): (i64
             let _ = buffer.Unlock();
             return Err(windows::core::Error::empty());
         }
-        tile_into(std::slice::from_raw_parts_mut(start, bytes), pixels, (width as usize, height as usize));
+        tile_into(std::slice::from_raw_parts_mut(start, bytes), pixels, (width as usize, picture));
         buffer.Unlock()?;
         buffer.SetCurrentLength(bytes as u32)?;
         let sample = MFCreateSample()?;
@@ -121,12 +124,14 @@ fn tiled_sample(pixels: &[u8], (width, height): (u32, u32), (time, length): (i64
     }
 }
 
-/// Fill `target`, `2 * width` by `2 * height` pixels, with `source`, `width`
-/// by `height` pixels, repeated twice across and twice down.
-fn tile_into(target: &mut [u8], source: &[u8], (width, height): (usize, usize)) {
-    let row = width * PIXEL;
+/// Fill `target`, twice `picture`'s width by twice its height, with
+/// `picture` of `source`, a frame `width` pixels across, repeated twice
+/// across and twice down. The rest of the frame, the decoder's padding, is
+/// left out.
+fn tile_into(target: &mut [u8], source: &[u8], (width, picture): (usize, Area)) {
+    let row = picture.width as usize * PIXEL;
     for (line, out) in target.chunks_exact_mut(row * 2).enumerate() {
-        let from = (line % height) * row;
+        let from = ((picture.top as usize + line % picture.height as usize) * width + picture.left as usize) * PIXEL;
         let (left, right) = out.split_at_mut(row);
         left.copy_from_slice(&source[from..from + row]);
         right.copy_from_slice(&source[from..from + row]);
@@ -139,15 +144,33 @@ fn tile_into(target: &mut [u8], source: &[u8], (width, height): (usize, usize)) 
 
 #[cfg(test)]
 mod tests {
+    use super::super::Area;
     use super::tile_into;
+
+    /// BGRA pixels, one value per pixel for each of its four bytes.
+    fn pixels(values: &[u8]) -> Vec<u8> {
+        values.iter().flat_map(|value| [*value; 4]).collect()
+    }
 
     #[test]
     fn a_frame_repeats_twice_across_and_twice_down() {
-        // 2 x 2 pixels, one byte value per pixel for each of its four bytes.
-        let source: Vec<u8> = [1u8, 2, 3, 4].iter().flat_map(|value| [*value; 4]).collect();
+        let source = pixels(&[1, 2, 3, 4]);
         let mut target = vec![0u8; source.len() * 4];
-        tile_into(&mut target, &source, (2, 2));
+        tile_into(&mut target, &source, (2, Area::whole((2, 2))));
         let pixel_values: Vec<u8> = target.chunks_exact(4).map(|pixel| pixel[0]).collect();
         assert_eq!(pixel_values, [1, 2, 1, 2, 3, 4, 3, 4, 1, 2, 1, 2, 3, 4, 3, 4]);
+    }
+
+    #[test]
+    fn only_the_picture_is_tiled_never_the_padding() {
+        // A 3 x 3 frame whose picture is its 2 x 2 top left; 9 is padding.
+        let source = pixels(&[1, 2, 9, 3, 4, 9, 9, 9, 9]);
+        let mut target = vec![0u8; 16 * 4];
+        tile_into(&mut target, &source, (3, Area { left: 0, top: 0, width: 2, height: 2 }));
+        let pixel_values: Vec<u8> = target.chunks_exact(4).map(|pixel| pixel[0]).collect();
+        assert_eq!(pixel_values, [1, 2, 1, 2, 3, 4, 3, 4, 1, 2, 1, 2, 3, 4, 3, 4]);
+        let mut offset = vec![0u8; 4 * 4];
+        tile_into(&mut offset, &source, (3, Area { left: 1, top: 1, width: 1, height: 1 }));
+        assert!(offset.chunks_exact(4).all(|pixel| pixel[0] == 4), "an offset picture is read from its own place");
     }
 }

@@ -3,7 +3,8 @@
 //! also export its middle three quarters; each output's video is weighed
 //! against the source's, and every 30th frame's luma is compared with the
 //! source frame shown at the same time (`likeness`). Both files are decoded
-//! on the GPU and only the compared frames are read back.
+//! on the GPU and only the compared frames are read back, each within its
+//! picture (the display aperture), never the decoder's padding.
 
 // -- Crate Imports --
 use super::export::{StoredVideo, export, size_fields, stored_video};
@@ -84,9 +85,8 @@ fn compare(device: &TrialDevice, (clip, source): (&std::path::Path, &StoredVideo
     let (source_in, _) = reader::open(clip, Some(&device.manager), Output::Frames(None))?;
     let (output_in, _) = reader::open(output, Some(&device.manager), Output::Frames(None))?;
     let (source_size, output_size) = (reader::frame_size(&source_in)?, reader::frame_size(&output_in)?);
-    if output_size.0 < area.width || output_size.1 < area.height {
-        return Err(windows::core::Error::empty());
-    }
+    let pictures = (reader::picture_area(&source_in)?, reader::picture_area(&output_in)?);
+    let (source_area, output_area) = compared_areas(pictures, area).ok_or_else(windows::core::Error::empty)?;
     let half = source.frame_length() / 2;
     let first = |frame: Option<Frame>| frame.ok_or_else(windows::core::Error::empty);
     let mut shown = first(reader::next(&source_in)?)?;
@@ -106,8 +106,8 @@ fn compare(device: &TrialDevice, (clip, source): (&std::path::Path, &StoredVideo
         if (shown.time - source_start - time).abs() > half {
             continue;
         }
-        let a = luma(&reader::cpu_pixels(&shown.sample, source_size)?, source_size.0, area);
-        let b = luma(&reader::cpu_pixels(&frame.sample, output_size)?, output_size.0, Area::whole((area.width, area.height)));
+        let a = luma(&reader::cpu_pixels(&shown.sample, source_size)?, source_size.0, source_area);
+        let b = luma(&reader::cpu_pixels(&frame.sample, output_size)?, output_size.0, output_area);
         psnrs.push(psnr(&a, &b).min(PSNR_CEILING));
         ssims.push(ssim(&a, &b, area.width as usize));
     }
@@ -121,4 +121,44 @@ fn compare(device: &TrialDevice, (clip, source): (&std::path::Path, &StoredVideo
         least(&ssims),
         psnrs.len()
     ))
+}
+
+/// Where the compared pixels lie in the decoded frames: `area` of the
+/// source's picture, and the output's picture from its corner, the same
+/// size. None when either picture does not hold them.
+fn compared_areas((source_picture, output_picture): (Area, Area), area: Area) -> Option<(Area, Area)> {
+    let holds = |picture: Area, left: u32, top: u32| left + area.width <= picture.width && top + area.height <= picture.height;
+    if !holds(source_picture, area.left, area.top) || !holds(output_picture, 0, 0) {
+        return None;
+    }
+    let source = Area { left: source_picture.left + area.left, top: source_picture.top + area.top, ..area };
+    Some((source, Area { left: output_picture.left, top: output_picture.top, ..area }))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::super::Area;
+    use super::compared_areas;
+
+    #[test]
+    fn the_compared_pixels_are_placed_in_each_picture() {
+        let source = Area { left: 2, top: 4, width: 1914, height: 1074 };
+        let output = Area { left: 0, top: 0, width: 1436, height: 806 };
+        let middle = Area { left: 238, top: 134, width: 1436, height: 806 };
+        let (in_source, in_output) = compared_areas((source, output), middle).expect("both pictures hold the area");
+        assert_eq!(in_source, Area { left: 240, top: 138, width: 1436, height: 806 });
+        assert_eq!(in_output, Area { left: 0, top: 0, width: 1436, height: 806 });
+    }
+
+    #[test]
+    fn an_area_past_either_picture_is_not_compared() {
+        let picture = Area::whole((1914, 1074));
+        assert_eq!(compared_areas((picture, picture), Area { left: 8, ..picture }), None, "past the source's right edge");
+        let smaller = Area::whole((1912, 1074));
+        assert_eq!(compared_areas((picture, smaller), picture), None, "an output smaller than the area");
+    }
 }

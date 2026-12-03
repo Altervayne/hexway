@@ -11,7 +11,7 @@
 //! No real 4K recording exists on a machine without a 4K screen, so
 //! `make_a_4k_clip_from_the_1080_clip` makes one from the 1080 clip: it
 //! writes `HEXWAY_TRIAL_MAKE_4K`, a new file path (never an existing file),
-//! with each frame tiled 2 x 2. Point `HEXWAY_TRIAL_CLIP_4K` at the result
+//! with each frame's picture tiled 2 x 2. Point `HEXWAY_TRIAL_CLIP_4K` at the result
 //! afterwards. A made 4K clip measures speed only; its size and quality rows
 //! are not a real 4K desktop's.
 //!
@@ -33,6 +33,7 @@ use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_LITE, MFShutd
 use crate::platform::ComApartment;
 
 // Submodules.
+mod boxes;
 mod encode;
 mod export;
 mod gpu;

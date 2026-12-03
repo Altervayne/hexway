@@ -1,6 +1,8 @@
 //! One export as the trials run it: the clip decoded on the GPU, each frame
-//! copied, cropped, into the ring and written with its own time (rebased to
-//! the first frame's) and length, then the file finished. The wall time
+//! copied, cropped, into a texture of its own and written with its own time
+//! (rebased to the first frame's) and length, then the file finished. A
+//! crop is placed in the decoded picture, never in the decoder's padding
+//! around it. The wall time
 //! covers decoding, cropping and encoding together. A clip's video stream
 //! is also read as stored, for the bytes it spends and where its keyframes
 //! fall.
@@ -10,7 +12,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::gpu::{CropRing, TrialDevice, sample_texture, surface_sample};
+use super::gpu::{Cropper, TrialDevice, sample_texture, surface_sample};
 use super::reader::{self, Output, StreamFacts};
 use super::writer::{self, Bits, Variant, WriterSetup};
 use super::{Area, UNITS_PER_MS};
@@ -108,7 +110,8 @@ impl ExportRun {
     }
 }
 
-/// Export `area` of the clip at `clip` (the whole frame when none) into a
+/// Export `area` of the clip at `clip`'s picture (the whole picture when
+/// none) into a
 /// new file at `output`, on the hardware encoder or the software one, set by
 /// `variant`.
 pub(super) fn export(
@@ -124,9 +127,13 @@ pub(super) fn export(
     let Some(first) = reader::next(&frames_in)? else {
         return Err(windows::core::Error::empty());
     };
-    let (width, height) = reader::frame_size(&frames_in)?;
-    let area = area.unwrap_or(Area::whole((width, height)));
-    let mut ring = CropRing::new(&device.device, &sample_texture(&first.sample)?.0, area)?;
+    let picture = reader::picture_area(&frames_in)?;
+    let area = area.unwrap_or(Area::whole((picture.width, picture.height)));
+    if area.left + area.width > picture.width || area.top + area.height > picture.height {
+        return Err(windows::core::Error::empty());
+    }
+    let placed = Area { left: picture.left + area.left, top: picture.top + area.top, ..area };
+    let cropper = Cropper::new(&sample_texture(&first.sample)?.0, placed);
     let target_bits = target_bits(variant, source, area);
     let setup = WriterSetup { size: (area.width, area.height), rate: source.facts.rate, subtype, hardware, target_bits };
     let made = writer::create(output, &device.manager, setup, variant)?;
@@ -137,7 +144,7 @@ pub(super) fn export(
         let length = if frame.duration > 0 { frame.duration } else { default_length };
         let time = frame.time - start;
         let texture = sample_texture(&frame.sample)?;
-        let cropped = ring.crop(&device.context, (&texture.0, texture.1));
+        let cropped = cropper.crop((&device.device, &device.context), (&texture.0, texture.1))?;
         // Released before the write, so the decoder can reuse its texture.
         drop((texture, frame));
         let sample = surface_sample(&cropped, time, length)?;

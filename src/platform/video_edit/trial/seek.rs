@@ -5,6 +5,11 @@
 //! the view's size. Both are timed, on the GPU decoder and the CPU one, over
 //! the same 50 points on every run. The keyframe spacing is read from the
 //! stream as stored.
+//!
+//! Each point is sought two ways: at the point itself, and at the stored
+//! keyframe at or before it. Media Foundation's fragmented-MP4 source ends
+//! the stream on some seeks between keyframes in a file's later part, while
+//! a seek to a keyframe's own time lands there; the lines show both.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -36,33 +41,50 @@ fn seeks_land_on_a_keyframe_and_reach_the_exact_frame() {
     let device = TrialDevice::new().expect("a hardware D3D11 device");
     for clip in &clips {
         for (mode, manager) in [("gpu", Some(&device.manager)), ("cpu", None)] {
-            if let Err(error) = seek_clip(clip, mode, manager) {
-                measure(GATE, clip.label, &format!("mode={mode} failed=0x{:08X}", error.code().0 as u32));
+            for at_keyframe in [false, true] {
+                if let Err(error) = seek_clip(clip, (mode, manager), at_keyframe) {
+                    measure(GATE, clip.label, &format!("mode={mode} failed=0x{:08X}", error.code().0 as u32));
+                }
             }
         }
     }
 }
 
+/// The time a seek for `target` asks for: the target itself, or the last
+/// of `keyframes` (in ascending order) at or before it, else the first.
+fn seek_time(target: i64, keyframes: &[i64], at_keyframe: bool) -> i64 {
+    if !at_keyframe {
+        return target;
+    }
+    match keyframes.partition_point(|&keyframe| keyframe <= target) {
+        0 => keyframes.first().copied().unwrap_or(target),
+        after => keyframes[after - 1],
+    }
+}
+
 fn seek_clip(
     clip: &Clip,
-    mode: &str,
-    manager: Option<&IMFDXGIDeviceManager>,
+    (mode, manager): (&str, Option<&IMFDXGIDeviceManager>),
+    at_keyframe: bool,
 ) -> windows::core::Result<()> {
     let stored = stored_video(&clip.path)?;
     let (frames_in, _) = reader::open(&clip.path, manager, Output::Frames(Some(VIEW_SIZE)))?;
     let size = reader::frame_size(&frames_in)?;
     let span_ms = (stored.span / UNITS_PER_MS).max(0) as u64;
+    let seek_to = if at_keyframe { "keyframe" } else { "target" };
+    let mode = format!("{mode} seek_to={seek_to}");
     let (mut firsts, mut exacts) = (Vec::new(), Vec::new());
-    let (mut before, mut on_keyframe) = (0, 0);
+    let (mut before, mut on_keyframe, mut ended) = (0, 0, 0);
     for (index, point) in spread_points(POINTS, span_ms.saturating_sub(1000)).into_iter().enumerate() {
         let target = point as i64 * UNITS_PER_MS;
         let begun = Instant::now();
-        if let Err(error) = reader::seek(&frames_in, target) {
+        if let Err(error) = reader::seek(&frames_in, seek_time(target, &stored.keyframes, at_keyframe)) {
             measure(GATE, clip.label, &format!("mode={mode} point={index} target_ms={point} seek=refused hresult=0x{:08X}", error.code().0 as u32));
             return Ok(());
         }
         let Some(mut frame) = reader::next(&frames_in)? else {
             measure(GATE, clip.label, &format!("mode={mode} point={index} target_ms={point} landed=end"));
+            ended += 1;
             continue;
         };
         let first_ms = begun.elapsed().as_secs_f64() * 1000.0;
@@ -98,8 +120,8 @@ fn seek_clip(
         GATE,
         clip.label,
         &format!(
-            "mode={mode} summary points={} at_or_before={before} on_keyframe={on_keyframe} size={}x{} first_p50_ms={:.1} \
-             exact_p50_ms={:.1} exact_p95_ms={:.1} exact_max_ms={:.1}",
+            "mode={mode} summary points={} ended={ended} at_or_before={before} on_keyframe={on_keyframe} size={}x{} \
+             first_p50_ms={:.1} exact_p50_ms={:.1} exact_p95_ms={:.1} exact_max_ms={:.1}",
             exacts.len(),
             size.0,
             size.1,
@@ -143,5 +165,29 @@ fn keyframes_are_this_far_apart() {
                 median / frame_ms.max(1e-9)
             ),
         );
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::seek_time;
+
+    #[test]
+    fn a_keyframe_seek_asks_for_the_last_keyframe_at_or_before_the_target() {
+        let keyframes = [0, 10, 20, 30];
+        assert_eq!(seek_time(25, &keyframes, true), 20);
+        assert_eq!(seek_time(20, &keyframes, true), 20, "a target on a keyframe asks for it");
+        assert_eq!(seek_time(99, &keyframes, true), 30);
+        assert_eq!(seek_time(25, &keyframes, false), 25, "a target seek asks for the target");
+    }
+
+    #[test]
+    fn a_target_before_every_keyframe_asks_for_the_first() {
+        assert_eq!(seek_time(5, &[10, 20], true), 10);
+        assert_eq!(seek_time(5, &[], true), 5, "no keyframe known: the target");
     }
 }

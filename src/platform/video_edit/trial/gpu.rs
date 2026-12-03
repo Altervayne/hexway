@@ -3,7 +3,7 @@
 //! Media Foundation's own threads use it too. One DXGI device manager on it
 //! is shared by the source reader and the sink writer, so a frame stays on
 //! the GPU from the decoder to the encoder: each decoded texture is copied,
-//! cropped, into a ring of textures the encoder reads.
+//! cropped, into a texture of its own the encoder reads.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HMODULE;
@@ -22,9 +22,6 @@ use windows::core::Interface;
 
 // -- Crate Imports --
 use super::Area;
-
-/// Textures in the ring: more than the encoder holds at once.
-const RING_LENGTH: usize = 8;
 
 /// The device, its immediate context and the manager the reader and the
 /// writer share.
@@ -84,16 +81,19 @@ pub(super) fn sample_texture(sample: &IMFSample) -> windows::core::Result<(ID3D1
     }
 }
 
-/// Textures the size of a crop, of the decoder's format, taken in turn.
-pub(super) struct CropRing {
-    textures: Vec<ID3D11Texture2D>,
-    next: usize,
+/// Crops of decoded frames, each into a texture of its own, of the
+/// decoder's format. A texture is never reused: the sink writer and the
+/// encoder hold a sample for as long as they need it (B-frames and
+/// look-ahead hold several), and a texture rewritten while held would put a
+/// later frame's picture under an earlier frame's time.
+pub(super) struct Cropper {
+    description: D3D11_TEXTURE2D_DESC,
     area: Area,
 }
 
-impl CropRing {
-    /// A ring for `area` of frames like `source`.
-    pub(super) fn new(device: &ID3D11Device, source: &ID3D11Texture2D, area: Area) -> windows::core::Result<CropRing> {
+impl Cropper {
+    /// A cropper for `area` of frames like `source`.
+    pub(super) fn new(source: &ID3D11Texture2D, area: Area) -> Cropper {
         let mut found = D3D11_TEXTURE2D_DESC::default();
         // SAFETY: fills a local description of a live texture.
         unsafe { source.GetDesc(&mut found) };
@@ -109,26 +109,25 @@ impl CropRing {
             CPUAccessFlags: 0,
             MiscFlags: 0,
         };
-        let mut textures = Vec::with_capacity(RING_LENGTH);
-        for _ in 0..RING_LENGTH {
-            let mut texture = None;
-            // SAFETY: a valid description and out-param; no initial data.
-            unsafe { device.CreateTexture2D(&description, None, Some(&mut texture)) }?;
-            textures.push(texture.ok_or_else(windows::core::Error::empty)?);
-        }
-        Ok(CropRing { textures, next: 0, area })
+        Cropper { description, area }
     }
 
-    /// Copy the ring's area of `source`'s `index` into the next texture.
-    pub(super) fn crop(&mut self, context: &ID3D11DeviceContext, (source, index): (&ID3D11Texture2D, u32)) -> ID3D11Texture2D {
-        let target = self.textures[self.next].clone();
-        self.next = (self.next + 1) % self.textures.len();
+    /// Copy the cropper's area of `source`'s `index` into a new texture.
+    pub(super) fn crop(
+        &self,
+        (device, context): (&ID3D11Device, &ID3D11DeviceContext),
+        (source, index): (&ID3D11Texture2D, u32),
+    ) -> windows::core::Result<ID3D11Texture2D> {
+        let mut target = None;
+        // SAFETY: a valid description and out-param; no initial data.
+        unsafe { device.CreateTexture2D(&self.description, None, Some(&mut target)) }?;
+        let target = target.ok_or_else(windows::core::Error::empty)?;
         let Area { left, top, width, height } = self.area;
         let region = D3D11_BOX { left, top, front: 0, right: left + width, bottom: top + height, back: 1 };
         // SAFETY: two live textures of one format on the context's device;
-        // the region lies inside the source (`Area::middle`, or the whole).
+        // the region lies inside the source (the picture, or a part of it).
         unsafe { context.CopySubresourceRegion(&target, 0, 0, 0, 0, source, index, Some(&region)) };
-        target
+        Ok(target)
     }
 }
 

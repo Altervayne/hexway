@@ -10,7 +10,8 @@ use std::path::Path;
 // -- Windows Imports --
 use windows::Win32::Media::MediaFoundation::{
     IMF2DBuffer2, IMFDXGIDeviceManager, IMFMediaType, IMFSample, IMFSourceReader, MF_MT_AVG_BITRATE, MF_MT_FRAME_RATE,
-    MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_PD_DURATION, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
+    MF_MT_FRAME_SIZE, MF_MT_GEOMETRIC_APERTURE, MF_MT_MAJOR_TYPE, MF_MT_MINIMUM_DISPLAY_APERTURE, MF_MT_SUBTYPE,
+    MF_PD_DURATION, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
     MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_D3D_MANAGER, MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING,
     MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE,
     MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MF2DBuffer_LockFlags_Read, MFCreateAttributes,
@@ -22,6 +23,7 @@ use windows::Win32::System::Variant::{VT_I8, VT_UI8};
 use windows::core::{GUID, Interface, PCWSTR};
 
 // -- Crate Imports --
+use super::Area;
 use crate::platform::file_move::wide;
 
 /// The video stream, as the reader names it.
@@ -143,6 +145,38 @@ pub(super) fn frame_size(reader: &IMFSourceReader) -> windows::core::Result<(u32
     Ok(((packed >> 32) as u32, packed as u32))
 }
 
+/// The part of the frames the reader gives now that holds the picture: the
+/// current type's minimum display aperture, else its geometric aperture,
+/// else the whole frame. A decoder's frames are padded to whole macroblocks
+/// (1920 x 1088 for a 1914 x 1074 picture); the padding is not picture.
+pub(super) fn picture_area(reader: &IMFSourceReader) -> windows::core::Result<Area> {
+    let size = frame_size(reader)?;
+    // SAFETY: values read from the reader's current type into a local
+    // buffer of the aperture's exact size.
+    let current = unsafe { reader.GetCurrentMediaType(VIDEO) }?;
+    for key in [MF_MT_MINIMUM_DISPLAY_APERTURE, MF_MT_GEOMETRIC_APERTURE] {
+        let mut aperture = [0u8; 16];
+        // SAFETY: as above.
+        let named = unsafe { current.GetBlob(&key, &mut aperture, None) }.is_ok();
+        if let Some(area) = named.then(|| aperture_area(size, &aperture)).flatten() {
+            return Ok(area);
+        }
+    }
+    Ok(Area::whole(size))
+}
+
+/// The area an `MFVideoArea` names in a frame of `size`: two offsets, each
+/// a 16-bit fraction then a 16-bit whole, then the 32-bit width and height,
+/// little-endian. None when it does not lie inside the frame.
+fn aperture_area((width, height): (u32, u32), aperture: &[u8; 16]) -> Option<Area> {
+    let short = |at: usize| i16::from_le_bytes([aperture[at], aperture[at + 1]]);
+    let long = |at: usize| i32::from_le_bytes([aperture[at], aperture[at + 1], aperture[at + 2], aperture[at + 3]]);
+    let (left, top, shown_width, shown_height) = (short(2), short(6), long(8), long(12));
+    let fits = |offset: i16, side: i32, frame: u32| offset >= 0 && side > 0 && i64::from(offset) + i64::from(side) <= i64::from(frame);
+    let area = Area { left: left as u32, top: top as u32, width: shown_width as u32, height: shown_height as u32 };
+    (fits(left, shown_width, width) && fits(top, shown_height, height)).then_some(area)
+}
+
 /// What the stream declares of itself, from its native type.
 pub(super) fn stream_facts(reader: &IMFSourceReader) -> windows::core::Result<StreamFacts> {
     // SAFETY: values read from the stream's first native type.
@@ -219,5 +253,41 @@ pub(super) fn cpu_pixels(sample: &IMFSample, (width, height): (u32, u32)) -> win
         }
         let _ = buffer.Unlock();
         if enough { Ok(pixels) } else { Err(windows::core::Error::empty()) }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::super::Area;
+    use super::aperture_area;
+
+    /// An `MFVideoArea` at whole offsets `left` and `top`, `width` by
+    /// `height`.
+    fn aperture(left: i16, top: i16, width: i32, height: i32) -> [u8; 16] {
+        let mut bytes = [0u8; 16];
+        bytes[2..4].copy_from_slice(&left.to_le_bytes());
+        bytes[6..8].copy_from_slice(&top.to_le_bytes());
+        bytes[8..12].copy_from_slice(&width.to_le_bytes());
+        bytes[12..16].copy_from_slice(&height.to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_padded_frame_keeps_only_its_picture() {
+        let area = aperture_area((1920, 1088), &aperture(0, 0, 1914, 1074));
+        assert_eq!(area, Some(Area { left: 0, top: 0, width: 1914, height: 1074 }));
+        let offset = aperture_area((1920, 1088), &aperture(2, 4, 1916, 1080));
+        assert_eq!(offset, Some(Area { left: 2, top: 4, width: 1916, height: 1080 }));
+    }
+
+    #[test]
+    fn an_aperture_outside_the_frame_names_nothing() {
+        assert_eq!(aperture_area((1920, 1088), &aperture(8, 0, 1914, 1074)), None, "past the right edge");
+        assert_eq!(aperture_area((1920, 1088), &aperture(-2, 0, 1914, 1074)), None, "a negative offset");
+        assert_eq!(aperture_area((1920, 1088), &aperture(0, 0, 0, 1074)), None, "no width");
     }
 }
