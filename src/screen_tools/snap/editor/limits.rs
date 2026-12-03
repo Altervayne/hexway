@@ -46,6 +46,13 @@ pub enum Refusal {
     NotFinite,
     /// An edit that would turn a mark into another kind.
     KindChanged,
+    /// A cut that would leave no part of the recording.
+    EmptyCut,
+    /// A time span that is empty or reaches past the end of the recording.
+    Span,
+    /// A video crop under the least size the encoder takes, or with none of
+    /// the picture in it.
+    CropTooSmall,
 }
 
 /// The pixel count of a `width` by `height` still, or the refusal when it is

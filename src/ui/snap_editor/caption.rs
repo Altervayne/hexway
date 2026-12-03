@@ -16,7 +16,7 @@ use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shap
 use crate::screen_tools::{EditLabel, MarkTag};
 use crate::ui::controls::{CaptionButtonState, CaptionGlyph, draw_caption_button};
 use crate::ui::copy::{
-    EDITOR_CAPTION, EDITOR_EDIT_ARROW, EDITOR_EDIT_CROP, EDITOR_EDIT_DELETE, EDITOR_EDIT_ELLIPSE, EDITOR_EDIT_HIDE,
+    EDITOR_CAPTION, EDITOR_EDIT_ARROW, EDITOR_EDIT_CROP, EDITOR_EDIT_CUT, EDITOR_EDIT_DELETE, EDITOR_EDIT_ELLIPSE, EDITOR_EDIT_HIDE,
     EDITOR_EDIT_HIGHLIGHTER, EDITOR_EDIT_MOVE, EDITOR_EDIT_PEN, EDITOR_EDIT_RECTANGLE, EDITOR_EDIT_RESIZE, EDITOR_EDIT_STEP,
     EDITOR_EDIT_STYLE, EDITOR_EDIT_TEXT, EDITOR_EDIT_TEXT_EDIT, EDITOR_REDO, EDITOR_REDO_STEP, EDITOR_UNDO, EDITOR_UNDO_STEP,
 };
@@ -53,6 +53,7 @@ fn step_word(label: EditLabel) -> TextKey {
         EditLabel::TextEdited => EDITOR_EDIT_TEXT_EDIT,
         EditLabel::Deleted => EDITOR_EDIT_DELETE,
         EditLabel::Cropped => EDITOR_EDIT_CROP,
+        EditLabel::Cut => EDITOR_EDIT_CUT,
     }
 }
 
@@ -156,7 +157,7 @@ mod tests {
     use crate::ui::glyphs::glyph_set::CAPTURE;
     use crate::ui::snap_editor::EditorView;
 
-    const LABELS: [EditLabel; 14] = [
+    const LABELS: [EditLabel; 15] = [
         EditLabel::Added(MarkTag::Pen),
         EditLabel::Added(MarkTag::Highlighter),
         EditLabel::Added(MarkTag::Arrow),
@@ -171,6 +172,7 @@ mod tests {
         EditLabel::TextEdited,
         EditLabel::Deleted,
         EditLabel::Cropped,
+        EditLabel::Cut,
     ];
 
     #[test]

@@ -19,6 +19,14 @@ pub struct TimeSpan {
     pub end_ms: u64,
 }
 
+impl TimeSpan {
+    /// The span from `start_ms` up to `end_ms` of a recording lasting
+    /// `duration_ms`: none unless `start_ms < end_ms <= duration_ms`.
+    pub fn new(start_ms: u64, end_ms: u64, duration_ms: u64) -> Option<TimeSpan> {
+        (start_ms < end_ms && end_ms <= duration_ms).then_some(TimeSpan { start_ms, end_ms })
+    }
+}
+
 /// What a mark is and its geometry.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MarkKind {
@@ -86,6 +94,12 @@ pub struct Mark {
 impl Mark {
     pub fn new(id: MarkId, kind: MarkKind, ink: Pixel, width: f32) -> Mark {
         Mark { id, kind, ink, width, span: None }
+    }
+
+    /// Whether the mark shows at `ms` of the recording: always when it has no
+    /// span, else from its start up to but not including its end.
+    pub fn shows_at(&self, ms: u64) -> bool {
+        self.span.is_none_or(|span| span.start_ms <= ms && ms < span.end_ms)
     }
 
     pub fn is_step(&self) -> bool {
@@ -219,7 +233,7 @@ const EMPTY: StillRect = StillRect { left: 0.0, top: 0.0, right: 0.0, bottom: 0.
 
 #[cfg(test)]
 mod tests {
-    use super::{Mark, MarkId, MarkKind, StillPoint, StillRect};
+    use super::{Mark, MarkId, MarkKind, StillPoint, StillRect, TimeSpan};
     use crate::screen_tools::session::frame_set::Pixel;
 
     const INK: Pixel = Pixel { red: 255, green: 107, blue: 0 };
@@ -259,6 +273,23 @@ mod tests {
         let bad = Mark::new(MarkId(10), MarkKind::Pen { points: vec![point(0.0, 0.0), point(f32::NAN, 1.0)] }, INK, 2.0);
         assert!(!bad.is_finite());
         assert!(!Mark::new(MarkId(11), MarkKind::Step { centre: point(1.0, 1.0) }, INK, f32::INFINITY).is_finite());
+    }
+
+    #[test]
+    fn a_span_needs_a_start_before_its_end_and_an_end_within_the_recording() {
+        assert_eq!(TimeSpan::new(1000, 4000, 4000), Some(TimeSpan { start_ms: 1000, end_ms: 4000 }));
+        assert_eq!(TimeSpan::new(0, 1, 10), Some(TimeSpan { start_ms: 0, end_ms: 1 }));
+        assert_eq!(TimeSpan::new(5, 5, 10), None, "empty");
+        assert_eq!(TimeSpan::new(6, 5, 10), None, "backwards");
+        assert_eq!(TimeSpan::new(5, 11, 10), None, "past the end");
+    }
+
+    #[test]
+    fn a_mark_shows_through_its_span_up_to_its_end_and_always_without_one() {
+        let mut mark = Mark::new(MarkId(12), MarkKind::Step { centre: point(1.0, 1.0) }, INK, 2.0);
+        assert!(mark.shows_at(0) && mark.shows_at(u64::MAX));
+        mark.span = TimeSpan::new(100, 200, 1000);
+        assert!(!mark.shows_at(99) && mark.shows_at(100) && mark.shows_at(199) && !mark.shows_at(200));
     }
 
     #[test]

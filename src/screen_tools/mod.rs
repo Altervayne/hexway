@@ -45,6 +45,8 @@ pub(crate) use snap::editor::{
     BLOCK_SIZES, Document, EditLabel, Handle, Hit, MAX_TEXT_CHARS, Mark, MarkId, MarkKind, MarkTag, PixelLedger, Refusal, StillPoint, StillRect,
     arrow_head, blocks, dragged, grip_shape_of, handles, hit_at,
 };
+#[expect(unused_imports, reason = "the video editor's shell reads the kept ranges, the time span and the snap")]
+pub(crate) use snap::editor::{KeptRanges, TimeSpan, snap_ms};
 pub(crate) use snap::selection::{Selection, Taken, is_empty};
 pub(crate) use snap::control_roles::{ControlRole, control_role};
 pub(crate) use snap::smart_area::{ElementKind, FoundArea, FoundElements};

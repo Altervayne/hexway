@@ -4547,6 +4547,7 @@ editor_edit_style = style
 editor_edit_text_edit = texte modifié
 editor_edit_delete = suppression
 editor_edit_crop = recadrage
+editor_edit_cut = coupe
 editor_line = Ligne
 editor_plate = Fond
 editor_solid = Plein

@@ -26,6 +26,7 @@ pub const EDITOR_EDIT_STYLE: TextKey = TextKey::new("hexsnap.editor_edit_style")
 pub const EDITOR_EDIT_TEXT_EDIT: TextKey = TextKey::new("hexsnap.editor_edit_text_edit");
 pub const EDITOR_EDIT_DELETE: TextKey = TextKey::new("hexsnap.editor_edit_delete");
 pub const EDITOR_EDIT_CROP: TextKey = TextKey::new("hexsnap.editor_edit_crop");
+pub const EDITOR_EDIT_CUT: TextKey = TextKey::new("hexsnap.editor_edit_cut");
 pub const EDITOR_LINE: TextKey = TextKey::new("hexsnap.editor_line");
 pub const EDITOR_PLATE: TextKey = TextKey::new("hexsnap.editor_plate");
 pub const EDITOR_SOLID: TextKey = TextKey::new("hexsnap.editor_solid");

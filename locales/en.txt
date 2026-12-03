@@ -5806,6 +5806,7 @@ editor_edit_style = style
 editor_edit_text_edit = text edit
 editor_edit_delete = delete
 editor_edit_crop = crop
+editor_edit_cut = cut
 # The property strip: the Arrow's and the Text's toggles, Hide's two styles,
 # the note under Mosaic and the crop's two buttons.
 editor_line = Line

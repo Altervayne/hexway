@@ -527,6 +527,7 @@ hexsnap.editor_done = Done
 hexsnap.editor_done_clipboard = Updates the clipboard
 hexsnap.editor_edit_arrow = arrow
 hexsnap.editor_edit_crop = crop
+hexsnap.editor_edit_cut = cut
 hexsnap.editor_edit_delete = delete
 hexsnap.editor_edit_ellipse = ellipse
 hexsnap.editor_edit_hide = hide

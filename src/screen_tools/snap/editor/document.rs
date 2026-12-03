@@ -4,16 +4,22 @@
 //! index and a whole session of undo costs pointers, never pixels. A new edit
 //! drops the states ahead of the index. The document knows only the still's
 //! size: the pixels live elsewhere, and the marks mean the same over any still.
+//! A document over a video also holds the parts of the recording kept (`video`).
+
+// Submodules.
+mod video;
 
 // -- Std Imports --
 use std::sync::Arc;
 
 // -- Crate Imports --
+use super::kept_ranges::KeptRanges;
 use super::limits::{self, MAX_MARKS, MAX_TEXT_CHARS, Refusal};
 use super::mark::{Mark, MarkId, MarkKind, MarkTag, TimeSpan};
 use super::mosaic::clamp_block;
 use super::simplify::simplify_stroke;
 use super::steps;
+use super::video_crop;
 use crate::screen_tools::session::frame_set::{Pixel, VirtualRect};
 
 /// What made a state, for a caption such as "Undo: arrow".
@@ -26,6 +32,7 @@ pub enum EditLabel {
     TextEdited,
     Deleted,
     Cropped,
+    Cut,
 }
 
 /// The marks and crop at one point of the session.
@@ -35,6 +42,8 @@ pub struct DocumentState {
     /// The part of the still an output keeps, in still pixels; marks outside
     /// it stay until the output.
     pub crop: Option<VirtualRect>,
+    /// The parts of a recording an output keeps; none for a still.
+    pub kept: Option<Arc<KeptRanges>>,
     /// The edit that led here; none for the untouched start.
     pub label: Option<EditLabel>,
 }
@@ -58,7 +67,7 @@ impl Document {
     /// still has no pixel or is past the size an editor opens.
     pub fn new(width: u32, height: u32) -> Result<Document, Refusal> {
         limits::open_pixels(width, height)?;
-        let start = DocumentState { marks: Arc::from(Vec::new()), crop: None, label: None };
+        let start = DocumentState { marks: Arc::from(Vec::new()), crop: None, kept: None, label: None };
         Ok(Document { width, height, states: vec![start], at: 0, clean: Some(0), next_id: 1 })
     }
 
@@ -98,6 +107,7 @@ impl Document {
 
     /// `add` for a mark that shows only during `span` of a recording.
     pub fn add_with_span(&mut self, kind: MarkKind, ink: Pixel, width: f32, span: Option<TimeSpan>) -> Result<MarkId, Refusal> {
+        self.span_fits(span)?;
         let marks = self.marks();
         if marks.len() >= MAX_MARKS {
             return Err(Refusal::Marks);
@@ -139,6 +149,7 @@ impl Document {
                 return Err(Refusal::KindChanged);
             }
             differs = true;
+            self.span_fits(changed.span)?;
             next.push(Arc::new(admit(changed)?));
         }
         if differs {
@@ -161,9 +172,11 @@ impl Document {
     }
 
     /// Sets or clears the crop, cut to the still. Refused when nothing of the
-    /// still is left in it. The marks stay whole.
+    /// still is left in it. The marks stay whole. Over a video the crop takes
+    /// the video's rule (`video_crop`) instead.
     pub fn set_crop(&mut self, crop: Option<VirtualRect>) -> Result<(), Refusal> {
         let crop = match crop {
+            Some(area) if self.is_video() => Some(video_crop::fit(area, self.width, self.height)?),
             Some(area) => {
                 let cut = VirtualRect { left: area.left.max(0), top: area.top.max(0), right: area.right.min(self.width as i32), bottom: area.bottom.min(self.height as i32) };
                 if cut.left >= cut.right || cut.top >= cut.bottom {
@@ -184,7 +197,8 @@ impl Document {
         if self.clean.is_some_and(|clean| clean > self.at) {
             self.clean = None;
         }
-        self.states.push(DocumentState { marks: Arc::from(marks), crop, label: Some(label) });
+        let kept = self.state().kept.clone();
+        self.states.push(DocumentState { marks: Arc::from(marks), crop, kept, label: Some(label) });
         self.at += 1;
     }
 
