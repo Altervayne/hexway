@@ -16,6 +16,7 @@ mod color;
 mod composition;
 mod context_text;
 mod crossfade;
+mod cutout;
 mod device;
 mod dot_grid;
 mod fill;
@@ -38,6 +39,7 @@ mod shape_cache;
 mod shape_clip;
 mod sized_formats;
 mod surface;
+mod surface_origin;
 mod text;
 #[cfg(test)]
 mod text_coverage;

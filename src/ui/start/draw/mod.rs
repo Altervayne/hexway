@@ -31,6 +31,7 @@ mod menu_fit;
 mod menu_layout;
 mod menu_rows;
 mod name_field;
+mod notch;
 mod open_in_converter;
 mod page;
 mod page_bar;
@@ -183,7 +184,8 @@ impl Start {
         self.record_ask_hits(context);
         let measure = |text: &str, style| context.measure_text(text, style).width;
         self.account.tip_drawn = self.tip_layout(&measure);
-        self.draw_panel_edge(context, palette, geometry.frame)
+        self.draw_panel_edge(context, palette, geometry.frame)?;
+        self.draw_notch(context, palette)
     }
 
     /// The tiles' places on the current page, for the pointer, with edit

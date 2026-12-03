@@ -11,7 +11,7 @@ use super::commands::CommandContent;
 use super::icons::IconOf;
 use super::tiles::paths_of;
 use super::Start;
-use crate::config::{BarStyle, DockEdge, PanelSide, StartLayout, TileTarget};
+use crate::config::{AccountLayout, BarStyle, DockEdge, PanelSide, StartLayout, TileTarget};
 use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::widget::QuickAction;
@@ -151,11 +151,14 @@ pub struct StartContent {
     pub account: super::AccountView,
 }
 
-/// Where Start opens: its size, the seam toward a docked bar, and the side it
-/// sits flush against, whose corners stay square.
+/// Where Start opens: its size, the seam toward a docked bar, the side it
+/// sits flush against, whose corners stay square, and the account layout it
+/// draws there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StartPlacement {
     pub size: LogicalSize,
     pub seam: Option<StartSeam>,
     pub flush_edge: Option<DockEdge>,
+    /// The chosen layout as the bar Start opens from and the screen allow it.
+    pub account_layout: AccountLayout,
 }

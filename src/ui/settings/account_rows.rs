@@ -113,10 +113,11 @@ impl SettingsView {
                     BarStyle::Premium => GlyphFinish::Round,
                     BarStyle::Console => GlyphFinish::Square,
                 };
-                if let Some(request) = avatar_request(&picture, self.style, context.dpi_scale()) {
+                if let Some(request) = avatar_request(&picture, (self.style, AVATAR_SIDE), context.dpi_scale()) {
                     self.want_picture(request);
                 }
-                draw_avatar(context, palette, (self.style, finish), &picture, avatar_box(self.style, bounds.left, middle))?;
+                let avatar = avatar_box(self.style, AVATAR_SIDE, bounds.left, middle);
+                draw_avatar(context, palette, (self.style, finish), &picture, avatar)?;
                 let button = LogicalRect {
                     left: bounds.left + AVATAR_SIDE + AVATAR_GAP,
                     ..bounds

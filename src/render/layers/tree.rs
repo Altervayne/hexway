@@ -20,14 +20,16 @@ use super::realized::{Placement, RealizedLayer};
 use super::spec::{LayerKey, LayerScene};
 use crate::render::Error;
 use crate::render::device::RenderDevice;
-use crate::render::geometry::DpiScale;
+use crate::render::geometry::{DpiScale, LogicalPoint};
 use crate::render::render_context::{RenderContext, draw_error};
 
-/// The scale a scene is realized at, and whether it moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The scale a scene is realized at, whether it moves, and where the
+/// window's content origin sits in it.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::render) struct LayerFrame {
     pub(in crate::render) dpi: u32,
     pub(in crate::render) motion_scale: MotionScale,
+    pub(in crate::render) origin: LogicalPoint,
 }
 
 /// A window's realized layers, in stacking order.
@@ -58,7 +60,7 @@ impl LayerTree {
         frame: LayerFrame,
         paint: &mut dyn FnMut(LayerKey, &mut RenderContext<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
-        let LayerFrame { dpi, motion_scale } = frame;
+        let LayerFrame { dpi, motion_scale, origin } = frame;
         let scale = DpiScale::from_dots_per_inch(dpi);
         let now = Instant::now();
         let previous_order: Vec<LayerKey> =
@@ -70,7 +72,7 @@ impl LayerTree {
         let mut old = std::mem::take(&mut self.layers);
         let mut next = Vec::with_capacity(scene.layers.len());
         for spec in &scene.layers {
-            let placement = Placement::of(spec, scale);
+            let placement = Placement::of(spec, scale, origin);
             let existing = old
                 .iter()
                 .position(|layer| layer.spec.key == spec.key && layer.holds(spec))

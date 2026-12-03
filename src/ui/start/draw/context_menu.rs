@@ -3,7 +3,8 @@
 //! and the inline confirm a destructive row expands into. It opens at the
 //! pointer and stays inside Start, opening upward when there is no room
 //! below and wrapping into columns side by side when Start is too short for
-//! its rows; the account's opens downward under the side panel's head. An
+//! its rows; the account's opens downward under the side panel's head, or
+//! upward from the foot line in the footer layout. An
 //! app's jump list well, leading the menu, is painted under its rows. A
 //! cascade opens beside its row on a plate of its own, toward the grid
 //! column: left of the menu while the panel is on the right, right of it

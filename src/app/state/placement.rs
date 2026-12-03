@@ -95,7 +95,7 @@ pub(super) fn shadow_placement(
 }
 
 /// The work area pulled in by the margin on every side but `flush`.
-fn inset_except(
+pub(super) fn inset_except(
     work_area: ScreenRectangle,
     flush: Option<DockEdge>,
     scale: DpiScale,
@@ -112,7 +112,7 @@ fn inset_except(
 
 /// Shift `rectangle` so it sits within `bounds`, preserving its size. If it is
 /// larger than `bounds` on an axis, its start edge pins to the bounds' start.
-fn clamp_rectangle_into(rectangle: ScreenRectangle, bounds: ScreenRectangle) -> ScreenRectangle {
+pub(super) fn clamp_rectangle_into(rectangle: ScreenRectangle, bounds: ScreenRectangle) -> ScreenRectangle {
     let width = rectangle.width();
     let height = rectangle.height();
     let left = rectangle.left.min(bounds.right - width).max(bounds.left);

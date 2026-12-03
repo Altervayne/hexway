@@ -1,5 +1,5 @@
 //! The side panel, drawn over its recessed fill: the account head (the avatar
-//! and the name, one control whose menu opens down), the person's items (an
+//! and the name, one control whose menu opens from it), the person's items (an
 //! action's icon and name, an icon row's cells, a divider's line, "+N"), the
 //! line an empty middle says, then the foot (`side_foot`) and in edit mode
 //! each item's marks (`side_marks`). Plates show only pressed, held or
@@ -34,7 +34,7 @@ impl Start {
         self.side_trimmed.clear();
         // The panel's own space answers under everything in it, for its menu.
         self.hits.push((geometry.side, Target::SidePanel));
-        self.draw_side_head(context, palette, left)?;
+        self.draw_side_head(context, palette)?;
         let layout = self.side_layout();
         let editable = self.side_editable();
         for place in &layout.slots {

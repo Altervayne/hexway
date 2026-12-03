@@ -5,6 +5,8 @@
 //! new size, scale, opacity, or device) is staged, drawn, and only then made the
 //! base visual's content, in the same commit as its first frame; layer changes
 //! made in a frame land in that same commit, and so does a crossfade's start.
+//! Where the content sits on the window, and the pointer, are in
+//! `surface_origin`.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::ID2D1DeviceContext;
@@ -19,12 +21,12 @@ use super::composition::{build_tree, create_composition_surface};
 use super::crossfade::SurfaceCrossfade;
 use super::device::RenderDevice;
 use super::frame::{FrameTarget, draw_frame};
-use super::geometry::{DpiScale, LogicalPoint};
+use super::geometry::LogicalPoint;
 use super::layers::{LayerFrame, LayerPainter, LayerTree, MotionScale};
 use super::opacity::SurfaceOpacity;
 use super::presence::PresenceObjects;
 use super::render_context::{RenderContext, draw_error};
-use crate::platform::{PhysicalPoint, PhysicalSize, WindowHandle};
+use crate::platform::{PhysicalSize, WindowHandle};
 
 // ##################
 // # Window surface #
@@ -57,6 +59,9 @@ pub struct WindowSurface {
     physical_width: u32,
     physical_height: u32,
     pub(super) dpi: u32,
+    /// Where the content's (0, 0) sits on the window, in whole device pixels
+    /// as DIPs (`set_content_origin`).
+    pub(super) content_origin: LogicalPoint,
 }
 
 impl WindowSurface {
@@ -86,6 +91,7 @@ impl WindowSurface {
             physical_width: physical_size.width,
             physical_height: physical_size.height,
             dpi,
+            content_origin: LogicalPoint { x: 0.0, y: 0.0 },
         })
     }
 
@@ -170,25 +176,6 @@ impl WindowSurface {
         Ok(())
     }
 
-    /// Convert a pointer position in physical client pixels to window-local
-    /// logical DIPs, the exact inverse of the scaling a frame draws with. It
-    /// divides by the surface's stored DPI and adds nothing else.
-    ///
-    /// It must NOT add the atlas offset, even though a frame does. A frame
-    /// offsets by the compositor's atlas position because it writes into a
-    /// possibly-atlased backing texture; the OS delivers cursor coordinates in
-    /// already-composited client space, where that offset is resolved away.
-    /// That offset is usually `(0, 0)`, so adding it here would pass every test
-    /// until the compositor atlases the surface, then silently mis-hit every
-    /// widget.
-    pub fn to_bar_local(&self, point: PhysicalPoint) -> LogicalPoint {
-        let scale = DpiScale::from_dots_per_inch(self.dpi);
-        LogicalPoint {
-            x: scale.physical_to_logical(point.x),
-            y: scale.physical_to_logical(point.y),
-        }
-    }
-
     /// Draw one base frame and commit; a staged surface goes on screen in that
     /// same commit. The layers stay as they are. An opaque surface clears to
     /// `background`; a translucent one clears to nothing. A failed frame leaves
@@ -218,6 +205,7 @@ impl WindowSurface {
         let frame = LayerFrame {
             dpi: self.dpi,
             motion_scale,
+            origin: self.content_origin,
         };
         self.layers.apply(
             render_device,
@@ -279,7 +267,7 @@ impl WindowSurface {
             physical_size: self.scale_and_size().1,
             dpi: self.dpi,
             opacity: self.opacity,
-            window_origin: LogicalPoint { x: 0.0, y: 0.0 },
+            window_origin: LogicalPoint { x: -self.content_origin.x, y: -self.content_origin.y },
         };
         draw_frame(&self.context, render_device, target, background, paint)?;
         if let Some(staged) = self.staged.take() {

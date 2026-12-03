@@ -5,11 +5,15 @@
 //! or settings change, never stored). A screen that cannot hold them draws
 //! Start at a smaller scale (`start_scale`), and one too small even at 100
 //! percent shows the whole rows it holds, so nothing is cut or scrolls; what
-//! such a screen cannot show visits a later page. Pure geometry in physical
-//! screen pixels.
+//! such a screen cannot show visits a later page. The notch's avatar hangs
+//! above the frame: the window grows up by its overhang, which a tall Start
+//! pays for with a row, never one under its fewest. Pure geometry in
+//! physical screen pixels.
 
 // -- Crate Imports --
-use super::placement::{HEIGHT_ALLOWANCE, centred_start_placement, shadow_placement, start_placement};
+use super::placement::{
+    HEIGHT_ALLOWANCE, centred_start_placement, clamp_rectangle_into, inset_except, shadow_placement, start_placement,
+};
 use super::start_scale::start_dpi;
 use crate::config::{DockEdge, GRID_ROWS};
 use crate::platform::ScreenRectangle;
@@ -27,57 +31,91 @@ pub(super) fn main_rows(work_area: ScreenRectangle, dpi: u32) -> u32 {
     rows_within(available).clamp(FEWEST_MAIN_ROWS, GRID_ROWS)
 }
 
-/// Start's rows on `work_area` with the main screen's `rows`: the whole rows
-/// the work area holds when that is fewer, never under one.
-fn rows_for(rows: u32, work_area: ScreenRectangle, dpi: u32) -> u32 {
+/// Start's rows on `work_area` with the main screen's `rows`, `overhang`
+/// DIPs kept free above the frame: the whole rows the work area holds when
+/// that is fewer, never under one.
+fn rows_for(rows: u32, work_area: ScreenRectangle, dpi: u32, overhang: f32) -> u32 {
     let scale = DpiScale::from_dots_per_inch(dpi);
-    let available = scale.physical_to_logical(work_area.height()) - HEIGHT_ALLOWANCE;
+    let available = scale.physical_to_logical(work_area.height()) - HEIGHT_ALLOWANCE - overhang;
     rows.min(rows_within(available)).max(1)
+}
+
+/// Start's rows with the notch's `overhang` and the overhang it keeps. The
+/// notch may cost Start a row, never one that takes it under its fewest
+/// rows: there Start keeps its rows and no overhang, and draws no notch.
+pub(super) fn notch_rows(rows: u32, work_area: ScreenRectangle, dpi: u32, overhang: f32) -> (u32, f32) {
+    let plain = rows_for(rows, work_area, dpi, 0.0);
+    let notched = rows_for(rows, work_area, dpi, overhang);
+    match notched == plain || notched >= FEWEST_MAIN_ROWS {
+        true => (notched, overhang),
+        false => (plain, 0.0),
+    }
 }
 
 /// Start's rectangle and its shadow's, at Start's own DPI, and the rows it
 /// shows: carried as they are, never read back from the rounded pixels.
+/// Start's window is its frame grown up by the notch's overhang.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct StartFrame {
     pub(super) placement: ScreenRectangle,
+    /// Start's window: the frame and the overhang's margin above it.
+    pub(super) window: ScreenRectangle,
     pub(super) shadow: ScreenRectangle,
     /// Start's DPI: the screen's, or a smaller scale the frame fits at.
     pub(super) dpi: u32,
     pub(super) rows: u32,
+    /// The margin above the frame in DIPs, on whole pixels; zero without a
+    /// notch or where the notch has no room.
+    pub(super) overhang: f32,
 }
 
 impl StartFrame {
     /// Against a bar's Start button, whose bar-local box is `anchor` in the
-    /// DIPs of the bar at `bar_dpi`, with the main screen's `rows`.
+    /// DIPs of the bar at `bar_dpi`, with the main screen's `rows` and the
+    /// notch's `overhang` (zero without one).
     pub(super) fn anchored(
         anchor: LogicalRect,
         bar_screen_bounds: ScreenRectangle,
         (bar_dpi, edge): (u32, DockEdge),
         work_area: ScreenRectangle,
-        rows: u32,
+        (rows, overhang): (u32, f32),
     ) -> StartFrame {
         let dpi = start_dpi(work_area, bar_dpi, rows);
-        let rows = rows_for(rows, work_area, dpi);
+        let (rows, overhang) = notch_rows(rows, work_area, dpi, overhang);
         let size = start_size(rows);
         let placement = start_placement(anchor, bar_screen_bounds, (bar_dpi, dpi), edge, size, work_area);
-        StartFrame::around(placement, work_area, (dpi, rows))
+        StartFrame::around(placement, work_area, (dpi, rows), (overhang, Some(edge)))
     }
 
     /// Centred on a screen of `screen_dpi` with no bar, with the main
-    /// screen's `rows`.
-    pub(super) fn centred(work_area: ScreenRectangle, screen_dpi: u32, rows: u32) -> StartFrame {
+    /// screen's `rows` and the notch's `overhang` (zero without one).
+    pub(super) fn centred(work_area: ScreenRectangle, screen_dpi: u32, (rows, overhang): (u32, f32)) -> StartFrame {
         let dpi = start_dpi(work_area, screen_dpi, rows);
-        let rows = rows_for(rows, work_area, dpi);
+        let (rows, overhang) = notch_rows(rows, work_area, dpi, overhang);
         let placement = centred_start_placement(start_size(rows), work_area, dpi);
-        StartFrame::around(placement, work_area, (dpi, rows))
+        StartFrame::around(placement, work_area, (dpi, rows), (overhang, None))
     }
 
-    fn around(placement: ScreenRectangle, work_area: ScreenRectangle, (dpi, rows): (u32, u32)) -> StartFrame {
+    /// The frame at `placement` with the overhang's margin above it, moved
+    /// down as far as the margin needs to stay in the work area.
+    fn around(
+        placement: ScreenRectangle,
+        work_area: ScreenRectangle,
+        (dpi, rows): (u32, u32),
+        (overhang, flush): (f32, Option<DockEdge>),
+    ) -> StartFrame {
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let margin = scale.logical_to_physical(overhang);
+        let grown = ScreenRectangle { top: placement.top - margin, ..placement };
+        let window = clamp_rectangle_into(grown, inset_except(work_area, flush, scale));
+        let placement = ScreenRectangle { top: window.top + margin, ..window };
         StartFrame {
             placement,
+            window,
             shadow: shadow_placement(placement, work_area, dpi),
             dpi,
             rows,
+            overhang: scale.physical_to_logical(margin),
         }
     }
 

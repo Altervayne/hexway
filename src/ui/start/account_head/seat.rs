@@ -4,10 +4,10 @@
 //! top.
 
 // -- Crate Imports --
-use super::account_head::NameFace;
-use super::geometry::SIDE_WIDTH;
-use super::side_panel::{AXIS, HEAD_BOTTOM, HEAD_TOP, INNER_LEFT, INNER_RIGHT, NAME_LEFT, NAME_RIGHT};
+use super::NameFace;
 use crate::config::AccountLayout;
+use crate::ui::start::geometry::SIDE_WIDTH;
+use crate::ui::start::side_panel::{AXIS, HEAD_BOTTOM, HEAD_TOP, INNER_LEFT, INNER_RIGHT, NAME_LEFT, NAME_RIGHT};
 use crate::ui::widgets::AVATAR_SIDE;
 
 /// The avatar's side where the panel gives it room.

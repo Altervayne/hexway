@@ -21,7 +21,7 @@ use crate::ui::start::start_menu_copy::{
 };
 use crate::ui::start::target::Target;
 use crate::ui::start::tile_face::{PictureFit, icon_fit, picture_request};
-use crate::ui::widgets::avatar_box;
+use crate::ui::widgets::{AVATAR_SIDE, avatar_box};
 
 const SHAPES: [(IconShape, TextKey); 4] = [
     (IconShape::AsIs, SHAPE_AS_IS),
@@ -191,7 +191,7 @@ impl Start {
     ) -> Result<(), RenderError> {
         // Whole DIPs, so the dimmed parts around the frame meet without a seam.
         let account = self.picking_for_account();
-        let avatar = avatar_box(self.style, 0.0, 0.0);
+        let avatar = avatar_box(self.style, AVATAR_SIDE, 0.0, 0.0);
         let shown = match account {
             true => box_frame(fit, (avatar.width(), avatar.height()), look.focus, look.zoom),
             false => frame(fit, size, look),

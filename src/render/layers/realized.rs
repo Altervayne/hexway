@@ -39,15 +39,18 @@ pub(super) struct Placement {
 }
 
 impl Placement {
-    /// Where `spec` rests at `scale`, on whole device pixels.
-    pub(super) fn of(spec: &LayerSpec, scale: DpiScale) -> Placement {
+    /// Where `spec` rests at `scale`, on whole device pixels, its window
+    /// coordinates moved by the window's content `origin`.
+    pub(super) fn of(spec: &LayerSpec, scale: DpiScale, origin: LogicalPoint) -> Placement {
         let pixels = |logical: f32| scale.logical_to_physical(logical) as f32;
         let bounds = spec.bounds;
+        let (left, top) = (bounds.left + origin.x, bounds.top + origin.y);
+        let (right, bottom) = (bounds.right + origin.x, bounds.bottom + origin.y);
         Placement {
-            x: pixels(bounds.left),
-            y: pixels(bounds.top),
-            width: pixels(bounds.right) - pixels(bounds.left),
-            height: pixels(bounds.bottom) - pixels(bounds.top),
+            x: pixels(left),
+            y: pixels(top),
+            width: pixels(right) - pixels(left),
+            height: pixels(bottom) - pixels(top),
             radius: spec.corner_radius * scale.logical_to_physical(100.0) as f32 / 100.0,
         }
     }

@@ -103,7 +103,8 @@ impl Start {
     /// the rows All apps or the results show.
     pub fn wanted_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
         let mut wanted = self.picker_pictures(scale);
-        wanted.extend(crate::ui::widgets::avatar_request(&self.account.view.picture, self.style, scale));
+        let avatar = (self.style, self.account_head().avatar_side);
+        wanted.extend(crate::ui::widgets::avatar_request(&self.account.view.picture, avatar, scale));
         if let Some(menu) = &self.arrange.menu {
             let cascade = menu.cascade.as_ref().map_or(&[][..], |cascade| cascade.rows.as_slice());
             super::draw::wanted_well_icons(&[&menu.rows, cascade], scale, &mut wanted);

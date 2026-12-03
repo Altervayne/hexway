@@ -12,7 +12,6 @@
 // Submodules.
 mod account;
 mod account_head;
-mod account_seat;
 mod activation;
 mod add_menu;
 mod all_apps;
@@ -50,6 +49,7 @@ mod layers_cue;
 mod layers_veil;
 mod match_rank;
 mod motion;
+mod notch;
 mod open;
 mod picker;
 mod pointer;
@@ -106,6 +106,7 @@ pub use events::{
 pub use self::{app_faces::button_face, geometry::{START_SIZE, rows_within, start_size}};
 pub use icons::{HeldRevision, IconOf, IconRequest, page_icon_requests};
 pub use jump_lists::{JumpAsk, StartJumpList, jump_heading};
+pub use notch::head_overhang;
 pub(crate) use icons::icon_key;
 pub(in crate::ui) use drawn_keys::drawn_keys;
 pub use self::{tile_face::{PictureFit, picture_request}, tiles::TileGlyph};
@@ -258,18 +259,12 @@ impl Start {
     fn page_count(&self) -> usize {
         self.layout.pages.len() + usize::from(self.arrange.drag_added_page())
     }
-
-    fn in_results(&self) -> bool {
-        !self.query.is_empty() || self.windows_view
-    }
 }
 
 // #########
 // # Tests #
 // #########
 
-#[cfg(test)]
-mod account_head_tests;
 #[cfg(test)]
 mod arrange_tests;
 #[cfg(test)]

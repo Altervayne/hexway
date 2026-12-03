@@ -2,12 +2,17 @@
 //! on the frame: the control's plate, the avatar, the name and its look, the
 //! rename field, where the account's menu opens, and the top of the items
 //! under it. Panel layouts hang off the side panel's left edge (their numbers
-//! are in `account_seat`); "in search" sits in the search row and "footer" on
-//! the foot line, so the side head is empty for both. The notch's avatar
-//! hangs above the frame, `overhang` DIPs.
+//! are in `seat`); "in search" sits in the search row and "footer" on the
+//! foot line, so the side head is empty for both. The notch's avatar hangs
+//! above the frame, `overhang` DIPs.
+
+// Submodules.
+mod seat;
+#[cfg(test)]
+mod tests;
 
 // -- Crate Imports --
-use super::account_seat::Seat;
+use self::seat::Seat;
 use super::geometry::{COLUMN_WIDTH, SEARCH_HEIGHT, SIDE_INSET, SIDE_WIDTH};
 use super::side_panel::{FOOT_FROM_BOTTOM, GEAR_LEFT, INNER_LEFT, NAME_LEFT, POWER_LEFT};
 use crate::config::AccountLayout;
@@ -221,7 +226,6 @@ fn square(left: f32, top: f32, side: f32) -> LogicalRect {
 /// `room` by `measure`, then the rest, which the line below trims. One word
 /// wider than the room stays alone on the first line. A name that fits has
 /// no second line.
-#[cfg_attr(not(test), expect(dead_code, reason = "start draws only the compact head"))]
 pub(super) fn break_name(name: &str, room: f32, measure: impl Fn(&str) -> f32) -> (&str, &str) {
     let name = name.trim();
     if measure(name) <= room {

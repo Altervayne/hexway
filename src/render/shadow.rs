@@ -1,6 +1,6 @@
-//! The shadow primitive: the silhouettes of a set of shapes, recorded into a
-//! command list off the frame's target, blurred by the shadow effect, and
-//! drawn back at an offset. Leaving the target is not allowed under a pushed
+//! The shadow primitive: the silhouettes of a set of shapes, less any cuts
+//! taken out of them (`cutout`), recorded into a command list off the
+//! frame's target, blurred by the shadow effect, and drawn back at an offset. Leaving the target is not allowed under a pushed
 //! clip, so every clip comes off while the silhouettes record. A shadow casts
 //! only at a frame's top level, except where it is asked for under the clips
 //! open, which go back on before it draws.
@@ -8,7 +8,8 @@
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::Common::D2D1_COMPOSITE_MODE_SOURCE_OVER;
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_PROPERTY_TYPE_FLOAT,
+    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_PRIMITIVE_BLEND_COPY,
+    D2D1_PRIMITIVE_BLEND_SOURCE_OVER, D2D1_PROPERTY_TYPE_FLOAT,
     D2D1_PROPERTY_TYPE_VECTOR4, D2D1_SHADOW_PROP_BLUR_STANDARD_DEVIATION, D2D1_SHADOW_PROP_COLOR,
 };
 use windows_numerics::{Matrix3x2, Vector2};
@@ -28,17 +29,19 @@ impl RenderContext<'_> {
         if !self.clips.is_empty() {
             return Ok(());
         }
-        self.cast_shadow(shapes, shadow)
+        self.cast_shadow(shapes, &[], shadow)
     }
 
     /// Cast a shadow as `draw_shadow` does, under whatever clips are open:
     /// they come off while the silhouettes record and go back on before the
     /// shadow draws, so the shadow is clipped as anything drawn there is.
     pub fn draw_shadow_in_clips(&mut self, shapes: &[Shape], shadow: Shadow) -> Result<(), Error> {
-        self.cast_shadow(shapes, shadow)
+        self.cast_shadow(shapes, &[], shadow)
     }
 
-    fn cast_shadow(&mut self, shapes: &[Shape], shadow: Shadow) -> Result<(), Error> {
+    /// Cast the shadow of `shapes` with `cuts` taken out of their
+    /// silhouettes, so a hole in what casts it is a hole in the shadow.
+    pub(super) fn cast_shadow(&mut self, shapes: &[Shape], cuts: &[Shape], shadow: Shadow) -> Result<(), Error> {
         if shapes.is_empty() {
             return Ok(());
         }
@@ -47,7 +50,12 @@ impl RenderContext<'_> {
             let placed = shape.with_bounds(self.scale.snap_rect(shape.bounds()));
             placed_shapes.push(self.place(&placed)?);
         }
+        let mut placed_cuts = Vec::with_capacity(cuts.len());
+        for cut in cuts {
+            placed_cuts.push(self.place(&cut.with_bounds(self.scale.snap_rect(cut.bounds())))?);
+        }
         let silhouette = self.solid_brush(Color::from_rgb8(0, 0, 0))?;
+        let clear = self.solid_brush(Color::TRANSPARENT)?;
         let effect = self.device.shadow_effect();
         let blur_deviation = (shadow.blur / 2.0).to_ne_bytes();
         let color = shadow.color;
@@ -75,6 +83,14 @@ impl RenderContext<'_> {
                 self.context.SetTransform(transform);
                 self.context.FillGeometry(geometry, &silhouette, None);
             }
+            // A cut copies transparency over the silhouettes rather than
+            // blending onto them; the blend goes back before anything else.
+            self.context.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
+            for (geometry, transform) in &placed_cuts {
+                self.context.SetTransform(transform);
+                self.context.FillGeometry(geometry, &clear, None);
+            }
+            self.context.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
             self.context.SetTransform(&Matrix3x2::identity());
             self.context.SetTarget(self.target);
             for clip in std::iter::once(&self.frame_clip).chain(&self.clips) {

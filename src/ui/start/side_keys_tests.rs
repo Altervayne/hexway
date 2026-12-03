@@ -6,8 +6,9 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::config::{PanelSide, StartItem, StartTile, TileAppearance, TileSize};
+    use crate::config::{AccountLayout, PanelSide, StartItem, StartTile, TileAppearance, TileSize};
     use crate::ui::QuickAction;
+    use crate::ui::start::side_keys::{AccountStop, account_stop};
     use crate::ui::start::commands::{SideSlot, SideTarget};
     use crate::ui::start::drag::drag_harness::{Harness, page_of, point};
     use crate::ui::start::start_tests::{opened, press};
@@ -96,6 +97,50 @@ mod tests {
         harness.move_to(point(100.0, 300.0));
         harness.pointer(wheel);
         assert_eq!(harness.start.page, 1, "over the grid");
+    }
+
+    #[test]
+    fn the_account_is_the_first_stop_in_every_layout_that_keeps_it_in_the_head() {
+        for layout in [AccountLayout::Compact, AccountLayout::Row, AccountLayout::TwoLines, AccountLayout::Stacked] {
+            let mut start = left_panel();
+            start.account.layout = layout;
+            let stops = start.side_stops();
+            assert_eq!(
+                stops,
+                [Target::Account, Target::SideIcon(0, 0), Target::SideItem(1), Target::Gear, Target::Power],
+                "{layout:?}"
+            );
+            start.focus = Some(Target::SideIcon(0, 0));
+            assert_eq!(key(&mut start, StartKey::Up), Some(Target::Account), "{layout:?}");
+        }
+    }
+
+    #[test]
+    fn the_account_stop_falls_by_layout_in_the_head_on_the_foot_line_or_out_of_the_panel() {
+        for layout in [AccountLayout::Compact, AccountLayout::Row, AccountLayout::TwoLines, AccountLayout::Stacked, AccountLayout::Notch] {
+            assert_eq!(account_stop(layout), AccountStop::Head, "{layout:?}");
+        }
+        assert_eq!(account_stop(AccountLayout::Footer), AccountStop::Foot);
+        assert_eq!(account_stop(AccountLayout::InSearch), AccountStop::Search);
+    }
+
+    #[test]
+    fn the_footer_account_is_a_stop_after_the_items_and_walks_the_foot_line() {
+        let mut start = left_panel();
+        start.account.layout = AccountLayout::Footer;
+        assert_eq!(
+            start.side_stops(),
+            [Target::SideIcon(0, 0), Target::SideItem(1), Target::Account, Target::Gear, Target::Power]
+        );
+        start.focus = Some(Target::Account);
+        assert_eq!(key(&mut start, StartKey::Right), Some(Target::Gear));
+        assert_eq!(key(&mut start, StartKey::Left), Some(Target::Account));
+        assert_eq!(key(&mut start, StartKey::Down), Some(Target::Account), "nothing under the foot line");
+        assert_eq!(key(&mut start, StartKey::Up), Some(Target::SideItem(1)), "Up leaves the line");
+        start.focus = Some(Target::SideItem(1));
+        assert_eq!(key(&mut start, StartKey::Down), Some(Target::Account));
+        start.focus = Some(Target::Power);
+        assert_eq!(key(&mut start, StartKey::Up), Some(Target::SideItem(1)), "the whole line is left at once");
     }
 
     #[test]

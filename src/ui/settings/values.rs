@@ -107,6 +107,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         RowId::StartButton => Some(usize::from(look.start_button.mode != StartButtonMode::Logo)),
         RowId::StartButtonSearch => position(&START_SEARCHES, &look.start_button.search),
         RowId::PanelSide => position(&PANEL_SIDES, &settings.start_side),
+        RowId::AccountLayout => super::account_layout_row::chosen(model),
         RowId::HiveOwnMode => super::editor::hive_editor::chosen_mode(model),
         RowId::Surfaces => super::colours::surfaces_chosen(model),
         RowId::Mode => position(&ColourMode::ALL, &look.mode),

@@ -18,7 +18,6 @@ use crate::render::{
 };
 use crate::ui::start::account::account_words::off_note;
 use crate::ui::start::confirm::ConfirmPlace;
-use crate::ui::start::side_panel::POWER_LEFT;
 use crate::ui::start::{Start, Target};
 
 const PADDING: f32 = 4.0;
@@ -44,7 +43,7 @@ impl Start {
             } else {
                 0.0
             };
-        let left = (geometry.side.left + POWER_LEFT).min(geometry.frame.right - MENU_MARGIN - fit.power_width);
+        let left = self.foot_lefts().1.min(geometry.frame.right - MENU_MARGIN - fit.power_width);
         LogicalRect {
             left,
             top: (foot - 8.0 - height).max(MENU_MARGIN),

@@ -1,7 +1,8 @@
 //! The side panel's and the page bar's keyboard. The panel's stops, top to
-//! bottom: the account, each action, each icon row as one stop (Left and
-//! Right walk its icons), "+N", then Gear and Power on one line, with edit
-//! mode's dividers, empty rows and "+ Add" among them. Up and Down
+//! bottom: the account (first in the head; on the foot line, just before
+//! Gear; none when it sits in the search row), each action, each icon row as
+//! one stop (Left and Right walk its icons), "+N", then Gear and Power on one
+//! line, with edit mode's dividers, empty rows and "+ Add" among them. Up and Down
 //! walk them; the arrow toward the grid crosses the seam to the tile nearest
 //! that line, as the arrow toward the panel from the grid's edge lands on
 //! the stop nearest the row it left. The page bar is one stop, the current
@@ -10,21 +11,61 @@
 // -- Crate Imports --
 use super::commands::SideSlot;
 use super::side_panel::{
-    ACTION_HEIGHT, ADD_LEFT, ADD_RIGHT, BUTTON, GEAR_LEFT, HEAD_BOTTOM, HEAD_TOP, INNER_LEFT, INNER_RIGHT, POWER_LEFT,
-    icon_cell,
+    ACTION_HEIGHT, ADD_LEFT, ADD_RIGHT, BUTTON, GEAR_LEFT, INNER_LEFT, INNER_RIGHT, POWER_LEFT, icon_cell,
 };
 use super::{Start, StartKey, StartOutcome, Target};
-use crate::config::PanelSide;
+use crate::config::{AccountLayout, PanelSide};
 use crate::render::LogicalRect;
 
+/// Where the account's stop falls among the panel's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AccountStop {
+    /// First: the account sits in the head.
+    Head,
+    /// After the items, before Gear: the account is on the foot line.
+    Foot,
+    /// Not in the panel: the account is in the search row.
+    Search,
+}
+
+/// The place of the account's stop for `layout`.
+pub(super) fn account_stop(layout: AccountLayout) -> AccountStop {
+    match layout {
+        AccountLayout::Footer => AccountStop::Foot,
+        AccountLayout::InSearch => AccountStop::Search,
+        _ => AccountStop::Head,
+    }
+}
+
 impl Start {
+    /// Whether the account sits on the foot line: the footer layout, outside
+    /// edit mode, which keeps the foot it always had.
+    pub(super) fn foot_account(&self) -> bool {
+        account_stop(self.account_head().layout) == AccountStop::Foot && !self.arrange.editing
+    }
+
+    /// The lefts of Gear and Power in Start's DIPs: beside the account on the
+    /// foot line, else on the panel's first two columns.
+    pub(super) fn foot_lefts(&self) -> (f32, f32) {
+        if self.foot_account() {
+            let head = self.account_head();
+            return (head.gear_left, head.power_left);
+        }
+        let left = self.geometry().side.left;
+        (left + GEAR_LEFT, left + POWER_LEFT)
+    }
+
     /// The panel's stops, top to bottom; an icon row is one, its first icon.
     /// In edit mode a divider and an empty icon row are stops too, and
     /// "+ Add" follows Power on the foot line.
     pub(super) fn side_stops(&self) -> Vec<Target> {
         let layout = self.side_layout();
         let editing = self.side_editable();
-        let mut stops = vec![Target::Account];
+        let account = account_stop(self.account_head().layout);
+        let mut stops = Vec::new();
+        if account == AccountStop::Head {
+            stops.push(Target::Account);
+        }
         for place in &layout.slots {
             match self.runs.commands.side.get(place.index) {
                 Some(SideSlot::Action(_)) => stops.push(Target::SideItem(place.index)),
@@ -35,6 +76,9 @@ impl Start {
         }
         if layout.more.is_some() {
             stops.push(Target::SideMore);
+        }
+        if account == AccountStop::Foot && self.foot_account() {
+            stops.push(Target::Account);
         }
         stops.extend([Target::Gear, Target::Power]);
         if editing {
@@ -60,11 +104,7 @@ impl Start {
             bottom: layout.foot_top + BUTTON,
         };
         Some(match target {
-            Target::Account => LogicalRect {
-                top: HEAD_TOP,
-                bottom: HEAD_BOTTOM,
-                ..row(HEAD_TOP)
-            },
+            Target::Account => self.account_head().hit,
             Target::SideItem(index) => row(layout.slots.iter().find(|slot| slot.index == index)?.top),
             Target::SideIcon(index, entry) => {
                 let cell = icon_cell(layout.slots.iter().find(|slot| slot.index == index)?.top, entry);
@@ -75,8 +115,8 @@ impl Start {
                 }
             }
             Target::SideMore => row(layout.more?.top),
-            Target::Gear => button(GEAR_LEFT),
-            Target::Power => button(POWER_LEFT),
+            Target::Gear => button(self.foot_lefts().0 - left),
+            Target::Power => button(self.foot_lefts().1 - left),
             Target::SideAdd => LogicalRect {
                 right: left + ADD_RIGHT,
                 ..button(ADD_LEFT)
@@ -110,6 +150,7 @@ impl Start {
             (stop, focus) => stop == focus,
         })?;
         let toward_grid = key == self.toward_grid();
+        let foot_account = self.foot_account();
         Some(match (focus, key) {
             (Target::SideIcon(index, entry), StartKey::Left | StartKey::Right) => {
                 let count = match self.runs.commands.side.get(index) {
@@ -123,6 +164,9 @@ impl Start {
                     None => StartOutcome::unchanged(),
                 }
             }
+            (Target::Account, StartKey::Right) if foot_account => self.focus_stop(Some(Target::Gear)),
+            (Target::Gear, StartKey::Left) if foot_account => self.focus_stop(Some(Target::Account)),
+            (Target::Account, StartKey::Down) if foot_account => StartOutcome::unchanged(),
             (Target::Gear, StartKey::Right) => self.focus_stop(Some(Target::Power)),
             (Target::Power, StartKey::Left) => self.focus_stop(Some(Target::Gear)),
             (Target::Power, StartKey::Right) if stops.contains(&Target::SideAdd) => {
@@ -131,9 +175,12 @@ impl Start {
             (Target::SideAdd, StartKey::Left) => self.focus_stop(Some(Target::Power)),
             (_, StartKey::Left | StartKey::Right) if toward_grid => self.cross_to_grid(focus),
             (_, StartKey::Up) => {
-                // Gear, Power and "+ Add" share one line: Up from any leaves it.
-                let foot = matches!(focus, Target::Gear | Target::Power | Target::SideAdd);
-                let line = stops.iter().position(|stop| *stop == Target::Gear).filter(|_| foot).unwrap_or(at);
+                // The account (on the foot line), Gear, Power and "+ Add" share
+                // one line: Up from any leaves it.
+                let foot = matches!(focus, Target::Gear | Target::Power | Target::SideAdd)
+                    || (focus == Target::Account && foot_account);
+                let first = if foot_account { Target::Account } else { Target::Gear };
+                let line = stops.iter().position(|stop| *stop == first).filter(|_| foot).unwrap_or(at);
                 match line.checked_sub(1).and_then(|index| stops.get(index)) {
                     Some(up) => self.focus_stop(Some(*up)),
                     None => StartOutcome::unchanged(),

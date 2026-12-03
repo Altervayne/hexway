@@ -11,12 +11,12 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::AppState;
 use super::start_frame::StartFrame;
-use super::start_lifecycle::{StartSource, physical_size};
+use super::start_lifecycle::StartSource;
 use super::start_scale::start_width_on_bar;
-use crate::config::DockEdge;
+use crate::config::{AccountLayout, DockEdge, drawn_layout};
 use crate::error::Error;
 use crate::platform::WindowHandle;
-use crate::ui::{StartPlacement, StartSeam};
+use crate::ui::{StartPlacement, StartSeam, head_overhang};
 
 /// How long after Start opens over an app in exclusive fullscreen a display
 /// change that begins still counts as that app leaving exclusive mode.
@@ -32,16 +32,31 @@ pub(super) fn settle_keeps_start(over_exclusive: bool, since_open: Option<Durati
 }
 
 /// Where Start goes: its frame, its seam and the edge it sits flush on at a
-/// bar's Start button, and that bar with its edge.
+/// bar's Start button, that bar with its edge, and the account layout drawn
+/// there.
 pub(super) struct StartSpot {
     pub(super) frame: StartFrame,
     pub(super) seam: Option<StartSeam>,
     pub(super) flush_edge: Option<DockEdge>,
     pub(super) opened_from: Option<WindowHandle>,
     pub(super) edge: Option<DockEdge>,
+    pub(super) account_layout: AccountLayout,
 }
 
 impl AppState {
+    /// How far the notch hangs over Start's top edge when the bar on `edge`
+    /// allows the chosen layout one, else zero; a hotkey open has no bar, so
+    /// no edge.
+    fn notch_overhang(&self, edge: Option<DockEdge>) -> f32 {
+        head_overhang(drawn_layout(self.settings.effective.account.layout, edge, true))
+    }
+
+    /// The chosen account layout as the bar on `edge` and the room `frame`
+    /// found allow it: the notch only where the frame kept its overhang.
+    fn account_layout_in(&self, edge: Option<DockEdge>, frame: &StartFrame) -> AccountLayout {
+        drawn_layout(self.settings.effective.account.layout, edge, frame.overhang > 0.0)
+    }
+
     /// Where Start goes from `source`: at a bar's Start button, or centred on
     /// the hotkey's screen without one. `None` when that bar or screen is gone.
     pub(super) fn start_frame_for(&self, source: Option<StartSource>) -> Option<StartSpot> {
@@ -57,18 +72,22 @@ impl AppState {
                 let anchor = start_width_on_bar(work_area, dpi, rows)
                     .and_then(|width| bar.bar.start_button_anchor_for(width))
                     .unwrap_or(anchor);
-                let frame = StartFrame::anchored(anchor.rect, bar_bounds, (dpi, edge), work_area, rows);
+                let overhang = self.notch_overhang(Some(edge));
+                let frame = StartFrame::anchored(anchor.rect, bar_bounds, (dpi, edge), work_area, (rows, overhang));
                 let seam = anchor.seam_center.map(|center| StartSeam {
                     edge,
                     center: frame.seam_center(center, bar_bounds, (dpi, edge)),
                 });
                 let flush_edge = anchor.seam_center.map(|_| edge);
-                Some(StartSpot { frame, seam, flush_edge, opened_from: Some(window), edge: Some(edge) })
+                let account_layout = self.account_layout_in(Some(edge), &frame);
+                Some(StartSpot { frame, seam, flush_edge, opened_from: Some(window), edge: Some(edge), account_layout })
             }
             _ => {
                 let monitor = self.hotkey_monitor()?;
-                let frame = StartFrame::centred(monitor.work_area, monitor.dpi, self.start.main_rows);
-                Some(StartSpot { frame, seam: None, flush_edge: None, opened_from: None, edge: None })
+                let rows = (self.start.main_rows, self.notch_overhang(None));
+                let frame = StartFrame::centred(monitor.work_area, monitor.dpi, rows);
+                let account_layout = self.account_layout_in(None, &frame);
+                Some(StartSpot { frame, seam: None, flush_edge: None, opened_from: None, edge: None, account_layout })
             }
         }
     }
@@ -92,21 +111,13 @@ impl AppState {
             }
             None => None,
         };
-        let Some(StartSpot { frame, seam, flush_edge, .. }) = self.start_frame_for(source) else {
+        let Some(StartSpot { frame, seam, flush_edge, account_layout, .. }) = self.start_frame_for(source) else {
             return self.hide_start_now();
         };
-        self.start.start.place_again(StartPlacement { size: frame.size(), seam, flush_edge });
-        let StartFrame { placement, shadow, dpi, .. } = frame;
+        self.start.start.place_again(StartPlacement { size: frame.size(), seam, flush_edge, account_layout });
         let instance = &mut self.start;
-        // Start's scale before the move: any resize the move reports takes it.
-        instance.dpi = dpi;
-        instance.handle.move_to(placement);
-        instance.shadow_panel = frame.panel_in_shadow();
-        instance.shadow_handle.place_beneath(instance.handle, shadow);
-        let resized = instance
-            .surface
-            .resize(physical_size(placement), dpi)
-            .and_then(|()| instance.shadow_surface.resize(physical_size(shadow), dpi));
+        let resized = instance.place_on(&frame);
+        instance.shadow_handle.place_beneath(instance.handle, frame.shadow);
         let (palette, style) = (self.settings.palette, self.settings.effective.look.start_style);
         let drawn = resized
             .map_err(Error::from)

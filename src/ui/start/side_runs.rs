@@ -18,7 +18,6 @@ use super::commands::{SideSlot, SideTarget};
 use super::edit::{MenuAction, MenuRow};
 use super::side_panel::{SideLayout, icon_cell, side_layout};
 use super::{Start, StartAction, StartOutcome, StartRun, Target};
-use crate::config::AccountLayout;
 use crate::render::{Glyph, LogicalPoint, LogicalRect};
 use crate::ui::copy::RECORD_CLICK_TO_STOP;
 use crate::ui::widget::QuickAction;
@@ -49,9 +48,9 @@ impl Start {
         side_layout(&self.runs.commands.side, self.size.height, self.account_head().items_top)
     }
 
-    /// The account head's geometry: Start draws the Compact head.
+    /// The account head's geometry for the layout drawn.
     pub(super) fn account_head(&self) -> HeadGeometry {
-        HeadGeometry::of(AccountLayout::Compact, self.geometry().side.left, self.size.height)
+        HeadGeometry::of(self.account.layout, self.geometry().side.left, self.size.height)
     }
 
     /// What `target` shows; `None` for a quick command or routine gone.

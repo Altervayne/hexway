@@ -28,6 +28,13 @@ pub enum TextStyle {
     Label,
     /// The console network lines.
     Readout,
+    /// The person's name in Start's head: a row, two lines, stacked; and on
+    /// console the larger and the smaller tracked-out label.
+    NameRow,
+    NameTwoLines,
+    NameStacked,
+    LabelLarge,
+    LabelMedium,
     /// The value on Start's answer card.
     Answer,
     /// A screen's number as Identify shows it.
@@ -38,7 +45,7 @@ pub enum TextStyle {
 }
 
 impl TextStyle {
-    pub(super) const ALL: [TextStyle; 14] = [
+    pub(super) const ALL: [TextStyle; 19] = [
         TextStyle::Heading,
         TextStyle::Search,
         TextStyle::Body,
@@ -49,6 +56,11 @@ impl TextStyle {
         TextStyle::CaptionStrong,
         TextStyle::Label,
         TextStyle::Readout,
+        TextStyle::NameRow,
+        TextStyle::NameTwoLines,
+        TextStyle::NameStacked,
+        TextStyle::LabelLarge,
+        TextStyle::LabelMedium,
         TextStyle::Answer,
         TextStyle::Numeral,
         TextStyle::Countdown,
@@ -61,6 +73,11 @@ impl TextStyle {
             .iter()
             .position(|style| *style == self)
             .unwrap_or_default()
+    }
+
+    /// The height of one line of this style, in DIPs.
+    pub fn line_box(self) -> f32 {
+        self.spec().line_box
     }
 
     pub(super) fn spec(self) -> StyleSpec {
@@ -87,6 +104,18 @@ impl TextStyle {
                 ..row(FontFamily::Small, 11.0, 14.0, true, true)
             },
             TextStyle::Readout => row(FontFamily::Small, 11.0, 12.0, false, true),
+            TextStyle::NameRow => row(FontFamily::Text, 16.0, 22.0, true, false),
+            TextStyle::NameTwoLines => row(FontFamily::Text, 15.0, 20.0, true, false),
+            TextStyle::NameStacked => row(FontFamily::Display, 18.0, 24.0, true, false),
+            // Six percent of the size, after every character.
+            TextStyle::LabelLarge => StyleSpec {
+                tracking: 0.78,
+                ..row(FontFamily::Small, 13.0, 18.0, true, true)
+            },
+            TextStyle::LabelMedium => StyleSpec {
+                tracking: 0.72,
+                ..row(FontFamily::Small, 12.0, 16.0, true, true)
+            },
             TextStyle::Answer => row(FontFamily::Display, 28.0, 36.0, true, true),
             TextStyle::Numeral => row(FontFamily::Display, 200.0, 200.0, true, true),
             TextStyle::Countdown => row(FontFamily::Display, 150.0, 150.0, true, true),
@@ -168,6 +197,19 @@ mod tests {
             assert_eq!(style.index(), position);
             let spec = style.spec();
             assert!(spec.line_box >= spec.size, "{style:?}");
+        }
+    }
+
+    #[test]
+    fn the_name_styles_set_each_head_layouts_name_in_its_own_size_and_line_box() {
+        let sizes = |style: TextStyle| (style.spec().size, style.line_box(), style.spec().tracking);
+        assert_eq!(sizes(TextStyle::NameRow), (16.0, 22.0, 0.0));
+        assert_eq!(sizes(TextStyle::NameTwoLines), (15.0, 20.0, 0.0));
+        assert_eq!(sizes(TextStyle::NameStacked), (18.0, 24.0, 0.0));
+        assert_eq!(sizes(TextStyle::LabelLarge), (13.0, 18.0, 0.78));
+        assert_eq!(sizes(TextStyle::LabelMedium), (12.0, 16.0, 0.72));
+        for style in [TextStyle::NameRow, TextStyle::NameTwoLines, TextStyle::NameStacked, TextStyle::LabelLarge, TextStyle::LabelMedium] {
+            assert!(style.spec().semibold, "{style:?}");
         }
     }
 

@@ -130,9 +130,11 @@ impl AppState {
         };
         let dpi = self.start.dpi;
         let scale = DpiScale::from_dots_per_inch(dpi);
+        // Start's content may sit below its window's top, under the notch.
         let origin = self.start.handle.screen_bounds();
-        let left = origin.left + scale.logical_to_physical(lifted.rect.left - LIFT_MARGIN);
-        let top = origin.top + scale.logical_to_physical(lifted.rect.top - LIFT_MARGIN);
+        let content = self.start.surface.content_origin();
+        let left = origin.left + scale.logical_to_physical(lifted.rect.left + content.x - LIFT_MARGIN);
+        let top = origin.top + scale.logical_to_physical(lifted.rect.top + content.y - LIFT_MARGIN);
         let width = scale.logical_to_physical(lifted.rect.width() + LIFT_MARGIN * 2.0);
         let height = scale.logical_to_physical(lifted.rect.height() + LIFT_MARGIN * 2.0);
         let wanted = (lifted.rendition, width, height, dpi, lifted.cue);

@@ -16,6 +16,8 @@ impl Start {
 
 // The search row and the results.
 pub(super) const SEARCH_PLACEHOLDER: TextKey = TextKey::new("start.search.placeholder");
+/// The empty search row beside the person's picture. {name}: their first name.
+pub(super) const SEARCH_GREETING: TemplateKey<1> = TemplateKey::new("start.search.greeting", ["name"]);
 pub(super) const HEADER_WINDOWS: TextKey = TextKey::new("start.results.windows");
 pub(super) const HEADER_APPS: TextKey = TextKey::new("start.results.apps");
 pub(super) const HEADER_COMMANDS: TextKey = TextKey::new("start.results.commands");

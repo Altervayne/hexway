@@ -5,6 +5,10 @@
 //! at once, a text field on Enter or when it loses the focus.
 
 // Submodules.
+mod account_layout_row;
+#[cfg(test)]
+mod account_layout_row_tests;
+mod account_layout_thumb;
 mod account_rows;
 mod alignment_rows;
 mod band_line_draw;
@@ -31,6 +35,8 @@ mod converter_picker_input;
 mod converter_picker_tests;
 mod converter_rail_input;
 mod converter_tool_input;
+#[cfg(test)]
+mod converter_bases_tests;
 #[cfg(test)]
 mod converter_tool_tests;
 #[cfg(test)]

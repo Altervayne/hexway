@@ -1,6 +1,5 @@
 //! The name field in the side panel's head, Start's rename field in the
-//! name's place. It
-//! opens holding the alias, all selected, or empty with its placeholder,
+//! name's place. It opens holding the alias, all selected, or empty with its placeholder,
 //! never holding the Windows name, so a shared screen shows nothing of it.
 //! A paste keeps its first line, and typing stops at 64 characters. It writes only
 //! when the text changed, through the one normalization the reader uses;
@@ -9,18 +8,11 @@
 //! click elsewhere when the keyboard opened the field.
 
 // -- Crate Imports --
-use crate::config::{ALIAS_CAP, LABEL_TEXT_CAP, TAB_NAME_CAP, normalize_alias};
-use crate::render::LogicalRect;
+use crate::config::{ALIAS_CAP, AccountLayout, LABEL_TEXT_CAP, TAB_NAME_CAP, normalize_alias};
+use crate::render::{LogicalRect, TextStyle};
 use crate::ui::controls::{first_line, pasted_line};
 use crate::ui::start::edit::{NameField, NameSubject};
 use crate::ui::start::{Start, StartAction, StartOutcome, Target};
-
-/// Where the field sits in the side panel's head: over the name, its text
-/// 4 DIP right of the name's, centred on the head.
-const FIELD_LEFT: f32 = 52.0;
-const FIELD_RIGHT: f32 = 236.0;
-const FIELD_TOP: f32 = 14.0;
-const FIELD_HEIGHT: f32 = 28.0;
 
 impl Start {
     /// Turn the head's name into the field.
@@ -29,14 +21,17 @@ impl Start {
         self.begin_rename(NameSubject::Account { by_keyboard });
     }
 
-    /// The field's place in the side panel's head.
+    /// The field's place: over the name, as the layout drawn puts it.
     pub(in crate::ui::start) fn account_field_rect(&self) -> LogicalRect {
-        let left = self.geometry().side.left;
-        LogicalRect {
-            left: left + FIELD_LEFT,
-            top: FIELD_TOP,
-            right: left + FIELD_RIGHT,
-            bottom: FIELD_TOP + FIELD_HEIGHT,
+        self.account_head().field
+    }
+
+    /// The style the open field's text takes: the account's, in a head
+    /// roomier than the compact one, is set larger.
+    pub(in crate::ui::start) fn field_text_style(&self) -> TextStyle {
+        match self.editing_account_name() && self.account_head().layout != AccountLayout::Compact {
+            true => TextStyle::Search,
+            false => TextStyle::Body,
         }
     }
 
@@ -46,6 +41,12 @@ impl Start {
             self.arrange.name.as_ref().map(|field| &field.subject),
             Some(NameSubject::Account { .. })
         )
+    }
+
+    /// Whether the name field open is the account's, typed in the search
+    /// row: the query and its results wait.
+    pub(in crate::ui::start) fn renaming_in_search(&self) -> bool {
+        self.account.layout == AccountLayout::InSearch && self.editing_account_name()
     }
 
     /// The field closed: what keeps its text, if it changed. A click

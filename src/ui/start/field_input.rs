@@ -36,6 +36,12 @@ fn clipboard_action(wish: ClipboardWish) -> StartAction {
 }
 
 impl Start {
+    /// Whether results show: a query or Win+T's view, and not while the
+    /// account's name is typed in the search row, where the query waits.
+    pub(super) fn in_results(&self) -> bool {
+        (!self.query.is_empty() || self.windows_view) && !self.renaming_in_search()
+    }
+
     /// Do `command` to the query; results are found again when its text
     /// changed.
     pub(super) fn query_command(&mut self, command: TextCommand) -> StartOutcome {

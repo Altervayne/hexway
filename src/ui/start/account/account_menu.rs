@@ -1,5 +1,5 @@
-//! The account's menu: Start's context menu, opened down from the side
-//! panel's head with its left edge on the head's. The identity rows come first (the two
+//! The account's menu: Start's context menu, opened down from the account as
+//! the layout drawn anchors it. The identity rows come first (the two
 //! "Use my Windows" rows only while the person's own is set), then Windows
 //! account settings, then the session actions, Sign out last behind the
 //! inline confirm. A row Windows does not allow stays, off, with its reason;
@@ -13,11 +13,10 @@ use super::account_words::{
     ACCOUNT_SETTINGS, CHANGE_NAME, CHANGE_PICTURE, LOCK, PICTURE_MISSING, SIGN_OUT, SIGN_OUT_QUESTION,
     SWITCH_USER, USE_WINDOWS_NAME, USE_WINDOWS_PICTURE, off_note,
 };
-use crate::render::{Glyph, LogicalPoint};
+use crate::render::Glyph;
 use crate::ui::glyphs::{account_glyphs, glyph_edit, glyph_set};
 use crate::ui::start::confirm::ConfirmPlace;
 use crate::ui::start::edit::{ContextMenu, MenuAction, MenuRow};
-use crate::ui::start::side_panel::{HEAD_BOTTOM, INNER_LEFT};
 use crate::ui::start::start_menu_copy::SET_IN_LAUNCHER;
 use crate::ui::start::{Start, StartAction, StartOutcome, StartRun, Target};
 use crate::ui::widget::QuickAction;
@@ -88,8 +87,8 @@ impl Start {
         rows
     }
 
-    /// Open the menu down from the side panel's head; by the keyboard, its
-    /// first row is selected.
+    /// Open the menu down from the account; by the keyboard, its first row
+    /// is selected.
     pub(in crate::ui::start) fn open_account_menu(&mut self, by_keyboard: bool) -> StartOutcome {
         if self.picker.open.is_some() {
             return StartOutcome::unchanged();
@@ -97,11 +96,7 @@ impl Start {
         self.power_menu_open = false;
         self.confirm = None;
         self.account.tip = None;
-        let side = self.geometry().side;
-        let anchor = LogicalPoint {
-            x: side.left + INNER_LEFT,
-            y: HEAD_BOTTOM + 4.0,
-        };
+        let anchor = self.account_head().menu.point;
         self.arrange.menu = Some(ContextMenu {
             selected: by_keyboard.then_some(0),
             account: Some(by_keyboard),

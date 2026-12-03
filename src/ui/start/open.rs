@@ -38,6 +38,7 @@ impl Start {
         self.size = placement.size;
         self.seam = placement.seam;
         self.flush_edge = placement.flush_edge;
+        self.account.layout = placement.account_layout;
         self.page = 0;
         self.focus = None;
         self.arrange.reset_for_open();
@@ -62,12 +63,13 @@ impl Start {
     }
 
     /// Place this open again where a display change moved it: its size, its
-    /// seam and the edge it sits flush on. The query, the page and the focus
-    /// stay as they are.
+    /// seam, the edge it sits flush on and the account layout that fits
+    /// there. The query, the page and the focus stay as they are.
     pub fn place_again(&mut self, placement: StartPlacement) {
         self.size = placement.size;
         self.seam = placement.seam;
         self.flush_edge = placement.flush_edge;
+        self.account.layout = placement.account_layout;
     }
 
     /// Open on the Windows section (Win+T): every window, the first selected,

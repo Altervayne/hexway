@@ -1908,6 +1908,8 @@ rename_member = Rename window
 [start.search]
 # The search box before anything is typed.
 placeholder = Search apps and actions
+# The empty search row when the person's picture sits in it. {name}: their first name.
+greeting = Search, {name}
 
 [start.results]
 # Section headers of Start's results.
@@ -5076,6 +5078,8 @@ change_name = Change the name shown
 use_windows_name = Use my Windows name
 change_picture = Change the picture shown...
 use_windows_picture = Use my Windows picture
+# The line under the name in the two-line head.
+windows_account = Windows account
 windows_settings = Windows account settings
 # Under "Change the picture shown..." when the person's own picture's file is
 # gone: the glyph shows in its place.
@@ -5126,6 +5130,21 @@ account_picture.label = Picture shown in Start
 account_picture.help = Opens the picture picker in Start.
 account_picture.keywords = account picture photo avatar image user profile anonymous
 account_picture.step = Picture shown in Start
+account_layout.label = Account layout
+account_layout.help = How your picture and name sit in Start.
+account_layout.keywords = account layout picture name avatar compact row stacked two lines notch search foot footer
+account_layout.step = Account layout
+# Under the notch layout while the bar is on top of the screen.
+account_layout.no_top_bar = Not with a top bar
+
+[settings.choice]
+account_layout.compact = Compact
+account_layout.row = Row
+account_layout.stacked = Stacked
+account_layout.two_lines = Two lines
+account_layout.notch = Notch
+account_layout.search = In search
+account_layout.footer = At the foot
 
 [settings.step]
 # A change to the name Start shows, from Settings: never a name.

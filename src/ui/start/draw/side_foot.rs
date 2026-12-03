@@ -1,16 +1,19 @@
 //! The side panel's foot, on the page bar's middle line: Gear on the axis
 //! and Power on the second column, Power held while its menu is open, and in
 //! edit mode "+ Add" after them, outlined, its plate held while its menu is
-//! open.
+//! open. In the footer layout the account joins the line (avatar and name on
+//! a plate) and Gear and Power move right of it; edit mode keeps the foot
+//! without it.
 
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment};
 use crate::ui::glyphs::{glyph_edit, glyph_set};
-use crate::ui::start::side_panel::{ADD_LEFT, ADD_RIGHT, BUTTON, GEAR_LEFT, POWER_LEFT};
+use crate::ui::start::side_panel::{ADD_LEFT, ADD_RIGHT, BUTTON};
 use crate::ui::start::start_copy::SIDE_ADD;
 use crate::ui::start::{Start, Target};
+use crate::ui::widgets::{avatar_box, draw_avatar};
 
 impl Start {
     /// Gear and Power, and "+ Add" while the panel can be edited.
@@ -25,14 +28,18 @@ impl Start {
             BarStyle::Premium => &glyph_set::HEXWAY_SETTINGS,
             BarStyle::Console => &glyph_set::HEXWAY_SETTINGS_CONSOLE,
         };
-        for (offset, target, glyph, held) in [
-            (GEAR_LEFT, Target::Gear, settings_glyph, false),
-            (POWER_LEFT, Target::Power, &glyph_set::POWER, self.power_menu_open),
+        if self.foot_account() {
+            self.draw_foot_account(context, palette)?;
+        }
+        let (gear_left, power_left) = self.foot_lefts();
+        for (button_left, target, glyph, held) in [
+            (gear_left, Target::Gear, settings_glyph, false),
+            (power_left, Target::Power, &glyph_set::POWER, self.power_menu_open),
         ] {
             let bounds = LogicalRect {
-                left: left + offset,
+                left: button_left,
                 top,
-                right: left + offset + BUTTON,
+                right: button_left + BUTTON,
                 bottom: top + BUTTON,
             };
             self.control_plate(context, palette, target, bounds, None, held)?;
@@ -52,6 +59,30 @@ impl Start {
         if self.arrange.editing && !self.runs.commands.side_locked {
             self.draw_side_add(context, palette, left, top)?;
         }
+        Ok(())
+    }
+
+    /// The account on the foot line: its plate (held while its menu is open),
+    /// the avatar and the name, one control. While its rename field is open
+    /// the field covers the name and the plate goes.
+    fn draw_foot_account(&mut self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {
+        let head = self.account_head();
+        let field_open = self.editing_account_name();
+        if !field_open {
+            let held = self.arrange.menu.as_ref().is_some_and(|menu| menu.is_account());
+            self.control_plate(context, palette, Target::Account, head.hit, None, held)?;
+        }
+        let slot = head.avatar;
+        let avatar = avatar_box(self.style, head.avatar_side, slot.left, (slot.top + slot.bottom) / 2.0);
+        let picture = self.account.view.picture.clone();
+        self.account.picture_missing = draw_avatar(context, palette, (self.style, self.finish()), &picture, avatar)?;
+        if field_open {
+            return Ok(());
+        }
+        if let Some(name) = head.name {
+            self.draw_head_name(context, palette, name)?;
+        }
+        self.hits.push((head.hit, Target::Account));
         Ok(())
     }
 

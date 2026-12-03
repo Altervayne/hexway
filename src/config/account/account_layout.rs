@@ -51,7 +51,6 @@ impl AccountLayout {
 /// What Start draws for the `chosen` layout. The notch cannot hang off a top
 /// bar's edge, nor take Start below its fewest rows (`room_for_notch` false):
 /// both draw Stacked. Every other layout is drawn as chosen.
-#[cfg_attr(not(test), expect(dead_code, reason = "Start does not read the layout yet"))]
 pub fn drawn_layout(chosen: AccountLayout, edge: Option<DockEdge>, room_for_notch: bool) -> AccountLayout {
     match chosen {
         AccountLayout::Notch if edge == Some(DockEdge::Top) || !room_for_notch => AccountLayout::Stacked,

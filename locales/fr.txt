@@ -1417,6 +1417,7 @@ rename_member = Nom d'une fenêtre de la ruche
 
 [start.search]
 placeholder = Rechercher des applications et des actions
+greeting = Rechercher, {name}
 
 [start.results]
 windows = Fenêtres
@@ -4034,6 +4035,7 @@ change_name = Changer le nom affiché
 use_windows_name = Utiliser mon nom Windows
 change_picture = Changer l'image affichée...
 use_windows_picture = Utiliser mon image Windows
+windows_account = Compte Windows
 windows_settings = Paramètres du compte Windows
 picture_missing = Image introuvable : celle par défaut s'affiche
 name_placeholder = Votre nom Windows
@@ -4068,6 +4070,20 @@ account_picture.label = Image affichée dans Démarrer
 account_picture.help = Ouvre le choix d'image dans Démarrer.
 account_picture.keywords = compte image photo avatar utilisateur profil anonyme
 account_picture.step = Image affichée dans Démarrer
+account_layout.label = Disposition du compte
+account_layout.help = Comment votre image et votre nom se placent dans Démarrer.
+account_layout.keywords = compte disposition image nom avatar compact ligne empilé deux lignes encoche recherche bas pied
+account_layout.step = Disposition du compte
+account_layout.no_top_bar = Pas avec une barre en haut
+
+[settings.choice]
+account_layout.compact = Compact
+account_layout.row = Ligne
+account_layout.stacked = Empilé
+account_layout.two_lines = Deux lignes
+account_layout.notch = Encoche
+account_layout.search = Dans la recherche
+account_layout.footer = En bas
 
 [settings.step]
 account_name = Changer le nom affiché

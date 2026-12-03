@@ -4,11 +4,14 @@
 //! says why it asks on at most two lines, its buttons within the dialog, the
 //! pseudo-locale included; what reading the layout moved, and what a short
 //! screen shows away from home, fits the page bar beside its chip in at most
-//! two lines, whole; and the answer card's copy hint, whole beside its
-//! keycap, leaves the value most of the card.
+//! two lines, whole; the line under the name in the two-line head, whole; and
+//! the answer card's copy hint, whole beside its keycap, leaves the value
+//! most of the card.
 
 // -- Crate Imports --
-use crate::config::LayoutNotice;
+use crate::config::{AccountLayout, LayoutNotice};
+use crate::ui::start::account::account_words::WINDOWS_ACCOUNT;
+use crate::ui::start::account_head::HeadGeometry;
 use crate::ui::start::layout_notice_words;
 use super::menu_fit::{LABEL_END, LABEL_INSET, PADDING, WIDEST};
 use crate::locale::{Catalog, PSEUDO_TAG, PluralKey, TextKey, offered_languages};
@@ -226,6 +229,20 @@ fn the_answer_cards_open_in_converter_action_stays_whole_and_leaves_the_echo_roo
             "{} the action takes {used} of a {card} card, leaving the echo too little",
             catalog.tag()
         );
+    }
+}
+
+#[test]
+fn the_line_under_the_name_in_the_two_line_head_shows_whole_in_every_language_and_style() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let room = HeadGeometry::of(AccountLayout::TwoLines, 0.0, 600.0).name.expect("a name").rect.width();
+    for catalog in shipped() {
+        let words = catalog.text(WINDOWS_ACCOUNT);
+        for (text, style) in [(words.to_owned(), TextStyle::Caption), (console_upper(words), TextStyle::Label)] {
+            let width = context.measure_text(&text, style).width;
+            assert!(width <= room, "{} {text:?} needs {width}, the name's room is {room}", catalog.tag());
+        }
     }
 }
 

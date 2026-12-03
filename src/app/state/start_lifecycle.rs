@@ -7,7 +7,6 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::start_frame::StartFrame;
 use super::start_refit::StartSpot;
 use super::surface_exit::{ReopenPlan, SurfaceId, reopen_plan};
 use crate::config::DockEdge;
@@ -72,7 +71,7 @@ impl AppState {
         if let Some(window) = source_bar {
             self.show_bar_for_start(window);
         }
-        let Some(StartSpot { frame, seam, flush_edge, opened_from, edge }) = self.start_frame_for(source) else {
+        let Some(StartSpot { frame, seam, flush_edge, opened_from, edge, account_layout }) = self.start_frame_for(source) else {
             self.follow_fullscreen(BandCause::StartOpening);
             return;
         };
@@ -101,6 +100,7 @@ impl AppState {
                     size: frame.size(),
                     seam,
                     flush_edge,
+                    account_layout,
                 },
             );
             instance.start.set_open_tabs(open_tabs);
@@ -117,20 +117,7 @@ impl AppState {
         instance.closing = false;
 
         // Place both windows while still hidden.
-        let StartFrame {
-            placement,
-            shadow,
-            dpi,
-            ..
-        } = frame;
-        // Start's scale before the move: any resize the move reports takes it.
-        instance.dpi = dpi;
-        instance.handle.move_to(placement);
-        instance.shadow_panel = frame.panel_in_shadow();
-        let resized = instance
-            .surface
-            .resize(physical_size(placement), dpi)
-            .and_then(|()| instance.shadow_surface.resize(physical_size(shadow), dpi));
+        let resized = instance.place_on(&frame);
         self.show_start_badges();
         if let Err(error) = resized {
             self.note_render_failure("Start surface resize failed", &error);
@@ -155,7 +142,7 @@ impl AppState {
         instance.shadow_window.show();
         instance
             .shadow_handle
-            .place_beneath(instance.handle, shadow);
+            .place_beneath(instance.handle, frame.shadow);
 
         // The shadow's frame commits while still invisible; the reveal of both
         // lands with Start's first frame, in one commit.

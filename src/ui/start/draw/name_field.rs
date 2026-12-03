@@ -11,9 +11,7 @@
 // -- Crate Imports --
 use crate::config::{StartItem, TabAddress};
 use crate::render::theme::Palette;
-use crate::render::{
-    Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
-};
+use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment};
 use crate::ui::controls::{FieldLayout, slid};
 use crate::ui::start::account::account_words::NAME_PLACEHOLDER;
 use crate::ui::start::edit::NameSubject;
@@ -142,30 +140,38 @@ impl Start {
         let Some(field) = &self.arrange.name else {
             return Ok(());
         };
-        let shape = self.plate_shape(bounds, 6.0);
-        context.fill_shape(&shape, Fill::Solid(palette.surface_control))?;
-        context.outline_shape(&shape, palette.accent)?;
-        let foot = LogicalRect {
-            left: bounds.left + 2.0,
-            top: bounds.bottom - 2.0,
-            right: bounds.right - 2.0,
-            bottom: bounds.bottom,
-        };
-        context.fill_rect(foot, palette.accent)?;
+        // In the search row the field is the row itself: no box, and the
+        // row's divider turns accent.
+        let unboxed = self.renaming_in_search();
+        if !unboxed {
+            let shape = self.plate_shape(bounds, 6.0);
+            context.fill_shape(&shape, Fill::Solid(palette.surface_control))?;
+            context.outline_shape(&shape, palette.accent)?;
+            let foot = LogicalRect {
+                left: bounds.left + 2.0,
+                top: bounds.bottom - 2.0,
+                right: bounds.right - 2.0,
+                bottom: bounds.bottom,
+            };
+            context.fill_rect(foot, palette.accent)?;
+        }
         let text = field.text.text();
+        let padding = if unboxed { 0.0 } else { PADDING };
         let text_box = LogicalRect {
-            left: bounds.left + PADDING,
-            right: bounds.right - PADDING,
+            left: bounds.left + padding,
+            right: bounds.right - padding,
             ..bounds
         };
         let middle = (bounds.top + bounds.bottom) / 2.0;
+        let style = self.field_text_style();
+        let line = style.line_box();
         if text.is_empty() && self.editing_account_name() {
             let words = self.text(NAME_PLACEHOLDER);
-            context.draw_text(words, TextStyle::Body, text_box, palette.text_tertiary, TextAlignment::Leading)?;
+            context.draw_text(words, style, text_box, palette.text_tertiary, TextAlignment::Leading)?;
         }
         // The text slides only as far as keeps the caret in view; a whole
         // selection shows its start.
-        let stops = context.caret_stops(text, TextStyle::Body);
+        let stops = context.caret_stops(text, style);
         let width = stops.last().copied().unwrap_or_default();
         let before = stops.get(field.text.caret()).copied().unwrap_or(width);
         let room = text_box.width() - 3.0;
@@ -185,21 +191,21 @@ impl Start {
             if let Some((start, end)) = selection {
                 let selected = LogicalRect {
                     left: layout.stop(start),
-                    top: middle - 9.0,
+                    top: middle - (line - 2.0) / 2.0,
                     right: layout.stop(end),
-                    bottom: middle + 9.0,
+                    bottom: middle + (line - 2.0) / 2.0,
                 };
                 context.fill_rect(selected, palette.text_selection)?;
             }
-            context.draw_text(text, TextStyle::Body, drawn, palette.text_primary, TextAlignment::Leading)
+            context.draw_text(text, style, drawn, palette.text_primary, TextAlignment::Leading)
         })?;
         if selection.is_none() {
             let x = (text_box.left + before - shift + 1.0).min(text_box.right);
             let caret = LogicalRect {
                 left: x,
-                top: middle - 8.0,
+                top: middle - (line - 4.0) / 2.0,
                 right: x + 2.0,
-                bottom: middle + 8.0,
+                bottom: middle + (line - 4.0) / 2.0,
             };
             context.fill_rect(caret, palette.accent)?;
         }

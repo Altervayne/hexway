@@ -65,6 +65,7 @@ impl SettingsView {
                 Some((record, _)) => self.open_terminal_command(&record),
                 None => SettingsOutcome::unchanged(),
             },
+            Target::Segment(RowId::AccountLayout, index) => self.choose_account_layout(index),
             Target::Segment(RowId::Language, index) => {
                 match super::language_row::language_edit(&self.model, index, self.catalog) {
                     Some((edits, label)) => {

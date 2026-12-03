@@ -142,6 +142,7 @@ mod start_icon_trim;
 mod start_input;
 mod start_instance;
 mod start_lifecycle;
+mod start_notch;
 mod start_refit;
 mod start_runs;
 mod start_scale;

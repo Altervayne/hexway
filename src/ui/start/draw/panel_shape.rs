@@ -1,17 +1,21 @@
 //! The panel's shape and the fills that follow it: the rounded or chamfered
-//! outline, the strip whose corners go square against a docked bar, a part of
-//! the panel filled in its shape, and the elevation drawn into the shadow
-//! window beneath Start.
+//! outline, the notch's bite, the strip whose corners go square against a
+//! docked bar, a part of the panel filled in its shape, and the elevation
+//! drawn into the shadow window beneath Start, bitten as the panel is.
 
 // -- Crate Imports --
 use crate::config::{BarStyle, DockEdge};
 use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
+    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis,
 };
 
 pub(in crate::ui) const PREMIUM_RADIUS: f32 = 12.0;
 const CONSOLE_CUT: f32 = 12.0;
+/// The console bite: how deep its side points are, and how much it is cut
+/// off its square at the top and the bottom.
+const BITE_POINT: f32 = 16.0;
+const BITE_TRIM: f32 = 2.0;
 
 /// The panel's shape in `bounds`.
 pub(in crate::ui) fn panel_shape(style: BarStyle, bounds: LogicalRect) -> Shape {
@@ -49,21 +53,46 @@ pub(in crate::ui) fn corner_strip(bounds: LogicalRect, edge: DockEdge) -> Logica
     }
 }
 
+/// The notch's bite out of the panel's top edge, in `bite`'s square: a
+/// circle on premium; on console a hexagon pointing left and right, as much
+/// shorter than wide as the console avatar it rings.
+pub(in crate::ui) fn bite_shape(style: BarStyle, bite: LogicalRect) -> Shape {
+    match style {
+        BarStyle::Premium => Shape::RoundedRect {
+            bounds: bite,
+            radius: bite.width() / 2.0,
+        },
+        BarStyle::Console => Shape::Hexagon {
+            bounds: LogicalRect {
+                top: bite.top + BITE_TRIM,
+                bottom: bite.bottom - BITE_TRIM,
+                ..bite
+            },
+            point_depth: BITE_POINT,
+            axis: ShapeAxis::Horizontal,
+        },
+    }
+}
+
 /// Draw Start's elevation, the key and the ambient shadow of the panel at
-/// `panel` (window-local DIPs in the shadow's window).
+/// `panel` (window-local DIPs in the shadow's window), with the notch's
+/// `bite` (in the same DIPs) taken out of it when there is one.
 pub fn draw_start_shadow(
     context: &mut RenderContext<'_>,
     palette: &Palette,
     style: BarStyle,
     panel: LogicalRect,
+    bite: Option<LogicalRect>,
 ) -> Result<(), RenderError> {
     let shapes = [panel_shape(style, panel)];
+    let cuts: Vec<Shape> = bite.map(|bite| bite_shape(style, bite)).into_iter().collect();
     for (offset, blur, color) in [
         (12.0, 32.0, palette.shadow_key),
         (2.0, 6.0, palette.shadow_ambient),
     ] {
-        context.draw_shadow(
+        context.draw_shadow_with_cuts(
             &shapes,
+            &cuts,
             Shadow {
                 offset: LogicalPoint { x: 0.0, y: offset },
                 blur,

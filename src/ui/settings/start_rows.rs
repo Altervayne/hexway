@@ -33,6 +33,12 @@ pub(super) const START: &[RowSpec] = &[
         Control::Button(copy::ACCOUNT_PICTURE_BUTTON),
     ),
     row(
+        RowId::AccountLayout,
+        copy::ACCOUNT_LAYOUT,
+        Some(SettingKey::AccountLayout),
+        Control::AccountLayouts,
+    ),
+    row(
         RowId::LockLayout,
         copy::LOCK_LAYOUT,
         Some(SettingKey::StartLockLayout),

@@ -11,7 +11,11 @@ mod account_field;
 #[cfg(test)]
 mod account_field_tests;
 #[cfg(test)]
+mod account_layout_tests;
+#[cfg(test)]
 mod account_tests;
+#[cfg(test)]
+mod search_account_tests;
 pub(super) mod account_words;
 mod account_keys;
 mod account_menu;
@@ -22,7 +26,7 @@ pub(super) use account_tips::Tip;
 
 // -- Crate Imports --
 use super::Start;
-use crate::config::AccountPicture;
+use crate::config::{AccountLayout, AccountPicture};
 
 /// Why a row Windows does not allow is off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,6 +98,9 @@ impl AccountView {
 #[derive(Debug, Default)]
 pub(in crate::ui::start) struct AccountState {
     pub(in crate::ui::start) view: AccountView,
+    /// The layout this open draws, after the bar and the screen have had
+    /// their say.
+    pub(in crate::ui::start) layout: AccountLayout,
     /// The person's own picture could not be read at the last frame.
     pub(in crate::ui::start) picture_missing: bool,
     /// A tip on its way or showing.

@@ -80,7 +80,7 @@ impl Start {
     }
 
     /// The tip showing now, laid out with `measure`, and where its panel
-    /// sits: over Gear and Power on the foot line, under anything else.
+    /// sits: over the foot line's controls, under anything else.
     pub(in crate::ui::start) fn tip_layout(
         &self,
         measure: &dyn Fn(&str, crate::render::TextStyle) -> f32,
@@ -92,6 +92,7 @@ impl Start {
         let size = layout.size;
         let top = match target {
             Target::Gear | Target::Power => under.top - TIP_GAP - size.height,
+            Target::Account if self.foot_account() => under.top - TIP_GAP - size.height,
             _ => under.bottom + TIP_GAP,
         };
         let left = under.left.min(self.size.width - CARD_MARGIN - size.width).max(CARD_MARGIN);

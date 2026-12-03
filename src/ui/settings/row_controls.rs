@@ -229,6 +229,7 @@ impl SettingsView {
             | Control::Keys
             | Control::Status => {}
             Control::EdgeCross => self.draw_edge_cross(context, palette, bounds, disabled)?,
+            Control::AccountLayouts => self.draw_account_layouts(context, palette, bounds, disabled)?,
         }
         Ok(())
     }

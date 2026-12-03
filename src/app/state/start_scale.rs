@@ -73,7 +73,7 @@ mod tests {
     /// Start's DPI and rows, centred on `work_area` at `dpi` with the main
     /// screen's `rows`.
     fn drawn(work_area: ScreenRectangle, dpi: u32, rows: u32) -> (u32, u32) {
-        let frame = StartFrame::centred(work_area, dpi, rows);
+        let frame = StartFrame::centred(work_area, dpi, (rows, 0.0));
         (frame.dpi, frame.rows)
     }
 
@@ -146,7 +146,7 @@ mod tests {
         let bar = ScreenRectangle { left: 2560, top: 1008, right: 4480, bottom: 1080 };
         let work_area = ScreenRectangle { left: 2560, top: 0, right: 4480, bottom: 1008 };
         let anchor = LogicalRect { left: 100.0, top: 0.0, right: 148.0, bottom: 48.0 };
-        let frame = StartFrame::anchored(anchor, bar, (144, DockEdge::Bottom), work_area, 12);
+        let frame = StartFrame::anchored(anchor, bar, (144, DockEdge::Bottom), work_area, (12, 0.0));
         assert_eq!((frame.dpi, frame.rows), (120, 12));
         // The button's edge 150 pixels in, flush on the bar, 856 x 728 at 125.
         let placement = ScreenRectangle { left: 2710, top: 98, right: 3780, bottom: 1008 };
@@ -161,7 +161,7 @@ mod tests {
         assert_eq!(frame.seam_center(logo, bar, (144, DockEdge::Bottom)), 24.0);
         // Pushed against the work area's far side, 8 DIP off it at 125: 10 pixels.
         let far = LogicalRect { left: 1800.0, top: 0.0, right: 1848.0, bottom: 48.0 };
-        let frame = StartFrame::anchored(far, bar, (144, DockEdge::Bottom), work_area, 12);
+        let frame = StartFrame::anchored(far, bar, (144, DockEdge::Bottom), work_area, (12, 0.0));
         assert_eq!(frame.placement.right, work_area.right - 10);
     }
 
@@ -171,7 +171,7 @@ mod tests {
         let bar = ScreenRectangle { left: 2560, top: 0, right: 2632, bottom: 1080 };
         let work_area = ScreenRectangle { left: 2632, top: 0, right: 4480, bottom: 1080 };
         let anchor = LogicalRect { left: 0.0, top: 100.0, right: 48.0, bottom: 148.0 };
-        let frame = StartFrame::anchored(anchor, bar, (144, DockEdge::Left), work_area, 12);
+        let frame = StartFrame::anchored(anchor, bar, (144, DockEdge::Left), work_area, (12, 0.0));
         assert_eq!((frame.dpi, frame.rows), (120, 12));
         assert_eq!((frame.placement.left, frame.placement.top), (2632, 150), "flush, at the button's edge");
         // The logo 120 bar DIP down is 180 pixels, 30 inside Start: 24 of its DIPs.
@@ -185,7 +185,7 @@ mod tests {
         let mut stepped = 0;
         for dpi in [144, 168, 192] {
             for rows in 6..=12 {
-                let frame = StartFrame::centred(laptop, dpi, rows);
+                let frame = StartFrame::centred(laptop, dpi, (rows, 0.0));
                 let size = frame.size();
                 stepped += usize::from(frame.dpi < dpi);
                 assert_eq!(frame.rows, rows_within(size.height), "{dpi} dpi, {rows} rows");

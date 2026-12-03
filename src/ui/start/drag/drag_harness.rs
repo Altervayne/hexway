@@ -75,6 +75,7 @@ impl Harness {
                 size: start_size(rows),
                 seam: None,
                 flush_edge: None,
+                account_layout: Default::default(),
             },
         );
         if editing {

@@ -50,6 +50,8 @@ pub(in crate::ui) enum Control {
     ScreenMap,
     /// Four edges round a screen.
     EdgeCross,
+    /// Start's account layouts as thumbnails, one chosen.
+    AccountLayouts,
     /// Nothing: the label and help say it all.
     Note,
     /// A value shown at the row's end, as text: Hexway's version.

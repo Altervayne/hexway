@@ -203,6 +203,11 @@ impl SettingsView {
     /// Up or Down: the rail's pages, the results, a line of the side panel's
     /// list (Alt moves it).
     fn vertical_key(&mut self, down: bool, modifiers: StartModifiers) -> SettingsOutcome {
+        if let Some(Target::Segment(RowId::AccountLayout, index)) = self.focus {
+            if let Some(outcome) = self.account_layout_arrow(index, down) {
+                return outcome;
+            }
+        }
         match self.focus {
             Some(Target::StepRow(index)) => self.step_row_key(index, down, modifiers.alt),
             Some(Target::MapScreen(_)) => self.map_arrow(down),

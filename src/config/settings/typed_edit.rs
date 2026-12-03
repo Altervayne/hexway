@@ -131,7 +131,6 @@ pub enum Edit {
     AccountPictureFocus((u16, u16)),
     AccountPictureZoom(u16),
     /// How Start's head shows the person.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no row sets the layout yet"))]
     AccountLayout(AccountLayout),
 }
 

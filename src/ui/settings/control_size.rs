@@ -234,6 +234,7 @@ pub(in crate::ui) fn control_size(
         | Control::HiveEditor
         | Control::Keys
         | Control::Status => size(0.0, 0.0),
+        Control::AccountLayouts => super::account_layout_row::control_size(model, room, measure, catalog),
         Control::EdgeCross => {
             let measure = |text: &str| measure(text, TextStyle::Caption);
             let side = |edge| catalog.text(edge_name(edge));

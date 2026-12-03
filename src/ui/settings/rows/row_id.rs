@@ -219,9 +219,11 @@ pub(in crate::ui) enum RowId {
     WinKeyStart,
     WinKeyShortcuts,
     LeaveWinKeyTo,
-    /// Start's mirror of the name and picture its footer shows.
+    /// Start's mirror of the name and picture its footer shows, and the
+    /// layout they sit in.
     AccountName,
     AccountPicture,
+    AccountLayout,
     /// The Start button: Appearance's way to its page, the preview, what it
     /// shows, the line under it and the search field, its glyph, letters and
     /// picture, whether a picture fills it, and where a filling one sits.

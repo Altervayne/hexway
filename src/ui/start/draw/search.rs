@@ -1,24 +1,29 @@
 //! The search row, across the grid column: the glyph (a magnifier, or the
-//! console's prompt), the query or its placeholder, the selection behind
-//! selected text, the "Esc" keycap while results show, and the divider under
-//! it. The caret is a layer; its
-//! place is measured here, and where the query's characters fell is kept for
-//! the pointer.
+//! console's prompt; the person's avatar in its place when the account sits
+//! in search, where the empty row greets by first name), the query or its
+//! placeholder, the selection behind selected text, the "Esc" keycap while
+//! results show, and the divider under it. While the account's name is typed
+//! in the row, the query waits and the divider is the accent's. The caret is
+//! a layer; its place is measured here, and where the query's characters fell
+//! is kept for the pointer.
 
 // -- Crate Imports --
-use crate::config::BarStyle;
+use crate::config::{AccountLayout, BarStyle};
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
+    Color, Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::controls::{FieldLayout, draw_keycap, slid};
 use crate::ui::copy::KEY_ESCAPE;
 use crate::ui::glyphs::glyph_set;
 use crate::ui::start::{Start, Target};
 use crate::ui::start::geometry::{SEARCH_HEIGHT, SIDE_INSET};
-use crate::ui::start::start_copy::SEARCH_PLACEHOLDER;
+use crate::ui::start::start_copy::{SEARCH_GREETING, SEARCH_PLACEHOLDER};
+use crate::ui::widgets::{avatar_box, draw_avatar};
 
 const GLYPH_SIZE: f32 = 20.0;
+/// How far the avatar's pressed plate and focus ring stand off its edge.
+const PLATE_MARGIN: f32 = 4.0;
 const QUERY_LEFT: f32 = 48.0;
 const CARET_GAP: f32 = 1.0;
 
@@ -37,19 +42,32 @@ impl Start {
             right: column.left + SIDE_INSET + GLYPH_SIZE,
             bottom: middle + GLYPH_SIZE / 2.0,
         };
-        match self.style {
-            BarStyle::Premium => context.stroke_glyph(
-                &glyph_set::SEARCH,
-                glyph_box,
-                palette.text_secondary,
-                GlyphFinish::Round,
-            )?,
-            BarStyle::Console => context.stroke_glyph(
-                &glyph_set::PROMPT,
-                glyph_box,
-                palette.accent,
-                GlyphFinish::Square,
-            )?,
+        // In search the person's avatar takes the glyph's place.
+        let in_search = self.account.layout == AccountLayout::InSearch;
+        if in_search {
+            self.draw_search_avatar(context, palette)?;
+        } else {
+            match self.style {
+                BarStyle::Premium => context.stroke_glyph(
+                    &glyph_set::SEARCH,
+                    glyph_box,
+                    palette.text_secondary,
+                    GlyphFinish::Round,
+                )?,
+                BarStyle::Console => context.stroke_glyph(
+                    &glyph_set::PROMPT,
+                    glyph_box,
+                    palette.accent,
+                    GlyphFinish::Square,
+                )?,
+            }
+        }
+        // While the name is typed here the query waits: only the divider,
+        // in the accent, shows the row is the field.
+        if self.renaming_in_search() {
+            self.motion.caret_rect = None;
+            self.fields.query = None;
+            return self.draw_search_divider(context, palette.accent);
         }
 
         let right_slot = if self.in_results() {
@@ -87,8 +105,12 @@ impl Start {
                 left: query_left + caret_width(self.style) + CARET_GAP * 2.0,
                 ..row
             };
+            let words = match first_name(self.account.view.name.as_deref()).filter(|_| in_search) {
+                Some(name) => self.catalog.fill(SEARCH_GREETING, [name]),
+                None => self.text(SEARCH_PLACEHOLDER).to_owned(),
+            };
             context.draw_text(
-                self.text(SEARCH_PLACEHOLDER),
+                &words,
                 TextStyle::Search,
                 after_caret,
                 palette.text_tertiary,
@@ -129,22 +151,83 @@ impl Start {
             bottom: middle + caret_height / 2.0,
         });
 
-        // The divider runs under the column only, meeting the panel's.
-        let pixel = scale.device_pixel();
+        self.draw_search_divider(context, palette.stroke_subtle)
+    }
+
+    /// The divider under the row, over the column only, meeting the panel's.
+    fn draw_search_divider(&self, context: &mut RenderContext<'_>, color: Color) -> Result<(), RenderError> {
+        let pixel = context.dpi_scale().device_pixel();
         context.fill_rect(
             LogicalRect {
                 top: SEARCH_HEIGHT,
                 bottom: SEARCH_HEIGHT + pixel,
-                ..column
+                ..self.geometry().column
             },
-            palette.stroke_subtle,
+            color,
         )
     }
+
+    /// The avatar in the row's first slot: one control, its plate shown
+    /// pressed or while its menu is open, answering a click with the menu.
+    fn draw_search_avatar(&mut self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {
+        let head = self.account_head();
+        let slot = head.avatar;
+        let renaming = self.renaming_in_search();
+        if !renaming {
+            let held = self.arrange.menu.as_ref().is_some_and(|menu| menu.is_account());
+            let plate = LogicalRect {
+                left: slot.left - PLATE_MARGIN,
+                top: slot.top - PLATE_MARGIN,
+                right: slot.right + PLATE_MARGIN,
+                bottom: slot.bottom + PLATE_MARGIN,
+            };
+            self.control_plate(context, palette, Target::Account, plate, None, held)?;
+        }
+        let avatar = avatar_box(self.style, head.avatar_side, slot.left, (slot.top + slot.bottom) / 2.0);
+        let picture = self.account.view.picture.clone();
+        self.account.picture_missing = draw_avatar(context, palette, (self.style, self.finish()), &picture, avatar)?;
+        if !renaming {
+            self.hits.push((head.hit, Target::Account));
+        }
+        Ok(())
+    }
+}
+
+/// The first word of the name the head shows, for the greeting; none when
+/// no name shows.
+fn first_name(name: Option<&str>) -> Option<&str> {
+    name?.split_whitespace().next()
 }
 
 fn caret_width(style: BarStyle) -> f32 {
     match style {
         BarStyle::Premium => 2.0,
         BarStyle::Console => 8.0,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::first_name;
+    use crate::ui::start::start_copy::{SEARCH_GREETING, SEARCH_PLACEHOLDER};
+    use crate::ui::start::start_tests::opened;
+
+    #[test]
+    fn the_greeting_takes_the_first_word_of_the_name_and_none_without_a_name() {
+        assert_eq!(first_name(Some("Ada Lovelace")), Some("Ada"));
+        assert_eq!(first_name(Some("  Ada ")), Some("Ada"));
+        assert_eq!(first_name(Some("   ")), None);
+        assert_eq!(first_name(None), None);
+    }
+
+    #[test]
+    fn the_greeting_and_the_plain_placeholder_are_told_apart() {
+        let start = opened(Vec::new());
+        assert_eq!(start.catalog.fill(SEARCH_GREETING, ["Ada"]), "Search, Ada");
+        assert!(!start.text(SEARCH_PLACEHOLDER).contains("Ada"));
     }
 }

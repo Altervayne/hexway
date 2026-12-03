@@ -65,6 +65,7 @@ pub use start::{
 };
 pub use start::{AccountPickerEvent, AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
 pub use start::{JumpAsk, StartJumpList, jump_heading};
+pub use start::head_overhang;
 pub use widgets::AVATAR_SIDE;
 pub use start::{AnswerSources, Prefill, button_face};
 pub use status::{

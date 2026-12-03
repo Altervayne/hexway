@@ -1,9 +1,9 @@
 //! Home's keyboard: the arrows move between tiles by their places, cross
 //! page edges and the seam to the side panel (`side_keys`), Home and End
 //! reach the first and last tile, PageUp and PageDown flip pages, and Tab
-//! walks every control in reading order: the tiles (a tab panel's strip and
-//! its shown tab's items among them), the page bar, then the side panel's
-//! account, items, Gear and Power. An open folder
+//! walks every control in reading order: the account when it sits in the
+//! search row, the tiles (a tab panel's strip and its shown tab's items among
+//! them), the page bar, then the side panel's account, items, Gear and Power. An open folder
 //! takes the arrows and Enter for its own tiles; All apps moves its selection.
 //! The editing keys (`edit::edit_keys`) come first. Only a tile that is drawn
 //! takes focus: one placed below the grid's last row is not on screen, so
@@ -15,7 +15,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::tiles::{is_shown, placements};
 use super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, StartRun, Target};
-use crate::config::StartItem;
+use crate::config::{AccountLayout, StartItem};
 
 impl Start {
     pub(super) fn home_key(&mut self, key: StartKey, modifiers: StartModifiers) -> StartOutcome {
@@ -225,6 +225,10 @@ impl Start {
     /// page's), then the side panel top to bottom.
     pub(super) fn focus_order(&self) -> Vec<Target> {
         let mut order: Vec<Target> = self.page_stops().into_iter().map(|stop| stop.target).collect();
+        // The account in the search row is the first stop after the query.
+        if self.account.layout == AccountLayout::InSearch {
+            order.insert(0, Target::Account);
+        }
         if self.page_count() > 1 {
             order.push(Target::PageDot(self.page));
         }

@@ -155,7 +155,8 @@ impl StartInstance {
         Ok(())
     }
 
-    /// Draw the shadow beneath Start's panel.
+    /// Draw the shadow beneath Start's panel, bitten where the notch bites
+    /// the panel.
     pub(super) fn draw_shadow(
         &mut self,
         render_device: &RenderDevice,
@@ -163,9 +164,15 @@ impl StartInstance {
         style: BarStyle,
     ) -> Result<(), Error> {
         let panel = self.shadow_panel;
+        let bite = self.start.notch_bite().map(|bite| LogicalRect {
+            left: panel.left + bite.left,
+            top: panel.top + bite.top,
+            right: panel.left + bite.right,
+            bottom: panel.top + bite.bottom,
+        });
         self.shadow_surface
             .draw(render_device, Color::TRANSPARENT, |context| {
-                draw_start_shadow(context, palette, style, panel)
+                draw_start_shadow(context, palette, style, panel, bite)
             })?;
         Ok(())
     }

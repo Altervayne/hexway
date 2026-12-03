@@ -14,6 +14,5 @@ pub(in crate::config) use account_keys::{
     KEY_ALIAS, KEY_LAYOUT, KEY_PICTURE, KEY_PICTURE_FOCUS, KEY_PICTURE_ZOOM, SECTION_ACCOUNT, read_account_section,
 };
 pub use account_layout::AccountLayout;
-#[cfg_attr(not(test), expect(unused_imports, reason = "Start does not read the layout yet"))]
 pub use account_layout::drawn_layout;
 pub use alias::{ALIAS_CAP, normalize_alias};

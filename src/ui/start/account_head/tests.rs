@@ -2,13 +2,13 @@
 //! axis, and what each layout costs the items against Compact.
 
 // -- Crate Imports --
-use super::account_head::{HeadGeometry, NameFace, break_name};
-use super::commands::{SideSlot, SideTarget};
-use super::geometry::{SIDE_WIDTH, start_size};
-use super::side_panel::{AXIS, side_layout};
+use super::{HeadGeometry, NameFace, break_name};
 use crate::config::AccountLayout;
 use crate::render::LogicalRect;
 use crate::ui::QuickAction;
+use crate::ui::start::commands::{SideSlot, SideTarget};
+use crate::ui::start::geometry::{SIDE_WIDTH, start_size};
+use crate::ui::start::side_panel::{AXIS, side_layout};
 
 const ROWS: [u32; 4] = [6, 8, 10, 12];
 const LAYOUTS: [AccountLayout; 7] = [
@@ -34,7 +34,7 @@ fn action(label: &str) -> SideSlot {
 }
 
 fn icons() -> SideSlot {
-    SideSlot::Icons((0..5).map(|index| SideTarget::Action { label: format!("i{index}"), action: QuickAction::Snip }).collect())
+    SideSlot::Icons((0..5).map(|index| SideTarget::Action { label: index.to_string(), action: QuickAction::Snip }).collect())
 }
 
 /// The fresh install's list: seven actions around a divider.
