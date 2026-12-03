@@ -3,14 +3,15 @@
 //! it on this PC (exports never carry it, imports never touch it, Reset all
 //! keeps it, presets never hold it).
 
-use super::{AccountPicture, EffectiveAccount, Shown};
+use super::{AccountLayout, AccountPicture, EffectiveAccount, Shown, drawn_layout};
 use crate::config::bundle::STAYS_LOCAL;
 use crate::config::decode::decode;
 use crate::config::diagnostic::{Diagnostic, FilePolicy, report_lines};
+use crate::config::docking::DockEdge;
 use crate::config::ini::parse;
 use crate::config::look::{LookLayer, SettingKey};
 use crate::config::mapping::map_document;
-use crate::config::settings::SettingsStore;
+use crate::config::settings::{Edit, SettingsStore, StoreOperation};
 use crate::config::start::TileIcon;
 
 /// What `settings.ini` holding `text` says, and its reports.
@@ -110,4 +111,76 @@ fn the_account_stays_on_this_pc_and_reset_all_keeps_it() {
         assert!(key.kept_by_reset_all(), "{key:?}");
     }
     assert!(!SettingKey::Accent.kept_by_reset_all());
+}
+
+#[test]
+fn the_layout_is_compact_when_absent_and_reads_each_value() {
+    assert_eq!(account("", "").layout, AccountLayout::Compact);
+    for (token, layout) in [
+        ("compact", AccountLayout::Compact),
+        ("row", AccountLayout::Row),
+        ("stacked", AccountLayout::Stacked),
+        ("two_lines", AccountLayout::TwoLines),
+        ("notch", AccountLayout::Notch),
+        ("search", AccountLayout::InSearch),
+        ("footer", AccountLayout::Footer),
+    ] {
+        assert_eq!(layout.token(), token);
+        assert_eq!(account("", &format!("[account]\nlayout = {token}\n")).layout, layout);
+        assert_eq!(account("", &format!("[ACCOUNT]\nLayout =  {}  \n", token.to_uppercase())).layout, layout);
+    }
+}
+
+#[test]
+fn an_unknown_layout_is_compact_and_reported_without_its_value() {
+    let (look, reports) = settings("[account]\nlayout = SENTINEL\n");
+    assert_eq!(EffectiveAccount::layered(&LookLayer::default().account, &look.account).layout, AccountLayout::Compact);
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    for line in report_lines("settings.ini", FilePolicy::SettingsFile, reports) {
+        assert!(!line.contains("SENTINEL"), "{line}");
+    }
+    assert_eq!(account("[account]\nlayout = SENTINEL\n", "[account]\nlayout = row\n").layout, AccountLayout::Row);
+    assert_eq!(account("", "[account]\nlayout =   \n").layout, AccountLayout::Compact);
+}
+
+#[test]
+fn config_ini_sets_and_locks_the_layout() {
+    assert!(!config("").0.sets(SettingKey::AccountLayout));
+    assert!(config("[account]\nlayout = stacked\n").0.sets(SettingKey::AccountLayout));
+    assert!(!config("[account]\nlayout = nonsense\n").0.sets(SettingKey::AccountLayout));
+    assert_eq!(account("[account]\nlayout = stacked\n", "[account]\nlayout = footer\n").layout, AccountLayout::Stacked);
+}
+
+#[test]
+fn the_layout_is_written_and_read_back_in_settings_ini() {
+    for layout in AccountLayout::TOKENS.map(|(layout, _)| layout) {
+        let StoreOperation::SetKey { section, key, value } = Edit::AccountLayout(layout).operation() else {
+            panic!("a layout edit sets a key");
+        };
+        assert_eq!((section.as_str(), key.as_str()), ("account", "layout"));
+        assert_eq!(account("", &format!("[{section}]\n{key} = {value}\n")).layout, layout);
+    }
+}
+
+#[test]
+fn the_layout_is_never_exported_and_reset_all_keeps_it() {
+    assert!(STAYS_LOCAL.contains(&SettingKey::AccountLayout));
+    assert!(SettingKey::AccountLayout.kept_by_reset_all());
+    assert!(SettingKey::ALL.contains(&SettingKey::AccountLayout));
+}
+
+#[test]
+fn the_notch_draws_stacked_on_a_top_bar_or_without_room_and_nothing_else_changes() {
+    let edges = [None, Some(DockEdge::Top), Some(DockEdge::Bottom), Some(DockEdge::Left), Some(DockEdge::Right)];
+    for chosen in AccountLayout::TOKENS.map(|(layout, _)| layout) {
+        for edge in edges {
+            for room in [true, false] {
+                let notch_falls = chosen == AccountLayout::Notch && (edge == Some(DockEdge::Top) || !room);
+                let expected = if notch_falls { AccountLayout::Stacked } else { chosen };
+                assert_eq!(drawn_layout(chosen, edge, room), expected, "{chosen:?} {edge:?} {room}");
+            }
+        }
+    }
+    assert_eq!(drawn_layout(AccountLayout::Notch, None, true), AccountLayout::Notch);
+    assert_eq!(drawn_layout(AccountLayout::Notch, Some(DockEdge::Bottom), true), AccountLayout::Notch);
 }

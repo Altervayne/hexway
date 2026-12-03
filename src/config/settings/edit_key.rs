@@ -79,6 +79,7 @@ impl Edit {
             Edit::AccountPicture(_) => SettingKey::AccountPicture,
             Edit::AccountPictureFocus(_) => SettingKey::AccountPictureFocus,
             Edit::AccountPictureZoom(_) => SettingKey::AccountPictureZoom,
+            Edit::AccountLayout(_) => SettingKey::AccountLayout,
             Edit::MediaTitles(_) => SettingKey::MediaTitles,
             Edit::MediaLinger(_) => SettingKey::MediaLinger,
             Edit::MediaHidden(_) => SettingKey::MediaHidden,

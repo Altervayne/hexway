@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::operation::StoreOperation;
+use crate::config::account::AccountLayout;
 use crate::config::hives::HiveMode;
 use crate::config::look::{
     AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, KEY_BAND, LanguageSetting, LightSurfaceSetting,
@@ -129,6 +130,9 @@ pub enum Edit {
     AccountPicture(TileIcon),
     AccountPictureFocus((u16, u16)),
     AccountPictureZoom(u16),
+    /// How Start's head shows the person.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no row sets the layout yet"))]
+    AccountLayout(AccountLayout),
 }
 
 impl Edit {
@@ -202,6 +206,7 @@ impl Edit {
             Edit::Alignment(alignment) => alignment.token().to_owned(),
             Edit::MediaPlace(place) => place.token().to_owned(),
             Edit::MediaPlaceCentred(place) => place.token().to_owned(),
+            Edit::AccountLayout(layout) => layout.token().to_owned(),
             Edit::StartButton(mode) => mode.token().to_owned(),
             Edit::StartButtonSearch(search) => search.token().to_owned(),
             Edit::StartButtonIcon(icon) | Edit::AccountPicture(icon) => icon_text(icon),

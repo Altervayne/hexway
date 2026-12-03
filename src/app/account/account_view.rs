@@ -169,6 +169,7 @@ mod tests {
         let own = EffectiveAccount {
             name: Shown::Own("Night shift".to_owned()),
             picture: Shown::Windows,
+            ..EffectiveAccount::default()
         };
         let view = account_view(&own, &windows(Some("Display Name"), false), (false, false));
         assert_eq!(view.name.as_deref(), Some("Night shift"));
@@ -193,6 +194,7 @@ mod tests {
                 focus: (50, 50),
                 zoom: 100,
             }),
+            ..EffectiveAccount::default()
         };
         let never = WindowsAccount::default();
         assert_eq!(halves_to_read(&own, &never, (false, false)), (false, false), "the alias stands in");
@@ -232,6 +234,7 @@ mod tests {
         let withheld = EffectiveAccount {
             name: Shown::Withheld,
             picture: Shown::Withheld,
+            ..EffectiveAccount::default()
         };
         let view = account_view(&withheld, &windows(Some("Display Name"), true), (false, false));
         assert_eq!((view.name, view.picture), (None, AvatarPicture::Glyph));
@@ -243,6 +246,7 @@ mod tests {
         let pictured = EffectiveAccount {
             name: Shown::Windows,
             picture: Shown::Own(own.clone()),
+            ..EffectiveAccount::default()
         };
         assert_eq!(account_view(&pictured, &windows(None, false), (false, false)).picture, AvatarPicture::Own(own));
         let none = WindowsAccount {

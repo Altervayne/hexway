@@ -106,11 +106,13 @@ pub enum SettingKey {
     AccountPicture,
     AccountPictureFocus,
     AccountPictureZoom,
+    /// How Start's head shows the person.
+    AccountLayout,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 79] = [
+    pub const ALL: [SettingKey; 80] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -190,11 +192,12 @@ impl SettingKey {
         SettingKey::AccountPicture,
         SettingKey::AccountPictureFocus,
         SettingKey::AccountPictureZoom,
+        SettingKey::AccountLayout,
     ];
 
     /// The keys Reset all leaves as they are: the calendar files name files on
-    /// this PC, and the account's name and picture are the person's cover,
-    /// which a reset made while sharing the screen must not take away.
+    /// this PC, and the account's name, picture and layout are the person's
+    /// own, which a reset made while sharing the screen must not take away.
     pub fn kept_by_reset_all(self) -> bool {
         matches!(
             self,
@@ -203,6 +206,7 @@ impl SettingKey {
                 | SettingKey::AccountPicture
                 | SettingKey::AccountPictureFocus
                 | SettingKey::AccountPictureZoom
+                | SettingKey::AccountLayout
         )
     }
 }

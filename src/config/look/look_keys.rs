@@ -214,6 +214,7 @@ impl LookLayer {
             }
             SettingKey::AccountPictureFocus => self.account.focus.is_some(),
             SettingKey::AccountPictureZoom => self.account.zoom.is_some(),
+            SettingKey::AccountLayout => self.account.layout.is_some(),
             SettingKey::LivingMark => self.personality.living_mark.is_some(),
             SettingKey::CalmOnSaver => self.personality.calm_on_saver.is_some(),
             SettingKey::StartupReveal => self.personality.startup_reveal.is_some(),

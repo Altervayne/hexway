@@ -27,7 +27,7 @@ use crate::config::status::{
     SECTION_QUICK_SETTINGS, SECTION_QUIET, calendar_file_key, world_label_key, world_zone_key,
 };
 use crate::config::account::{
-    KEY_ALIAS, KEY_PICTURE, KEY_PICTURE_FOCUS, KEY_PICTURE_ZOOM, SECTION_ACCOUNT,
+    KEY_ALIAS, KEY_LAYOUT, KEY_PICTURE, KEY_PICTURE_FOCUS, KEY_PICTURE_ZOOM, SECTION_ACCOUNT,
 };
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
@@ -96,7 +96,8 @@ impl SettingKey {
             SettingKey::AccountAlias
             | SettingKey::AccountPicture
             | SettingKey::AccountPictureFocus
-            | SettingKey::AccountPictureZoom => SECTION_ACCOUNT,
+            | SettingKey::AccountPictureZoom
+            | SettingKey::AccountLayout => SECTION_ACCOUNT,
             _ => SECTION_LOOK,
         }
     }
@@ -178,6 +179,7 @@ impl SettingKey {
             SettingKey::AccountPicture => KEY_PICTURE,
             SettingKey::AccountPictureFocus => KEY_PICTURE_FOCUS,
             SettingKey::AccountPictureZoom => KEY_PICTURE_ZOOM,
+            SettingKey::AccountLayout => KEY_LAYOUT,
         }
     }
 

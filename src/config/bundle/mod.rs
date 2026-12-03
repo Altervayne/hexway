@@ -178,8 +178,9 @@ fn record_part(name: &str) -> Option<BundlePart> {
 /// replaced its part's keys would erase the person's list whenever the
 /// exporting PC had none. The account's name and picture can identify the
 /// person as surely as their real name, and an import that lacked them would
-/// put the real name back on screen.
-pub(in crate::config) const STAYS_LOCAL: [SettingKey; 9] = [
+/// put the real name back on screen; its layout follows them, as part of how
+/// they are shown.
+pub(in crate::config) const STAYS_LOCAL: [SettingKey; 10] = [
     SettingKey::Language,
     SettingKey::CalendarFile(0),
     SettingKey::CalendarFile(1),
@@ -189,6 +190,7 @@ pub(in crate::config) const STAYS_LOCAL: [SettingKey; 9] = [
     SettingKey::AccountPicture,
     SettingKey::AccountPictureFocus,
     SettingKey::AccountPictureZoom,
+    SettingKey::AccountLayout,
 ];
 
 /// The part a settings key belongs to, by its section and name.

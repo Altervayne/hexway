@@ -8,6 +8,7 @@
 //! ever echoes a value of this section.
 
 // -- Crate Imports --
+use super::account_layout::AccountLayout;
 use super::alias::normalize_alias;
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniEntry, IniSection};
@@ -19,8 +20,9 @@ pub(in crate::config) const KEY_ALIAS: &str = "alias";
 pub(in crate::config) const KEY_PICTURE: &str = "picture";
 pub(in crate::config) const KEY_PICTURE_FOCUS: &str = "picture_focus";
 pub(in crate::config) const KEY_PICTURE_ZOOM: &str = "picture_zoom";
+pub(in crate::config) const KEY_LAYOUT: &str = "layout";
 
-const ACCOUNT_KEYS: &[&str] = &[KEY_ALIAS, KEY_PICTURE, KEY_PICTURE_FOCUS, KEY_PICTURE_ZOOM];
+const ACCOUNT_KEYS: &[&str] = &[KEY_ALIAS, KEY_PICTURE, KEY_PICTURE_FOCUS, KEY_PICTURE_ZOOM, KEY_LAYOUT];
 
 /// A value one file holds: one Hexway can show, or one it cannot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +41,8 @@ pub struct AccountLayer {
     pub focus: Option<(u16, u16)>,
     /// How far a picture zooms, in percent: 100 to 400.
     pub zoom: Option<u16>,
+    /// How Start's head shows the person.
+    pub layout: Option<AccountLayout>,
     /// The section was set aside, or the file could not be read: what it says
     /// is not known.
     pub faulted: bool,
@@ -65,6 +69,8 @@ pub struct AccountPicture {
 pub struct EffectiveAccount {
     pub name: Shown<String>,
     pub picture: Shown<AccountPicture>,
+    /// Never withheld: a layout shows nothing about the person.
+    pub layout: AccountLayout,
 }
 
 impl Default for EffectiveAccount {
@@ -72,6 +78,7 @@ impl Default for EffectiveAccount {
         EffectiveAccount {
             name: Shown::Windows,
             picture: Shown::Windows,
+            layout: AccountLayout::Compact,
         }
     }
 }
@@ -92,6 +99,7 @@ impl EffectiveAccount {
         EffectiveAccount {
             name: shown([&config.alias, &settings.alias], faulted),
             picture,
+            layout: config.layout.or(settings.layout).unwrap_or_default(),
         }
     }
 }
@@ -169,6 +177,12 @@ pub(in crate::config) fn read_account_section(
         layer.zoom = parse_percent(entry.value.trim()).filter(|zoom| (100..=400).contains(zoom));
         if layer.zoom.is_none() {
             unusable(entry, "a number from 1.0 to 4.0", "using 1.0");
+        }
+    }
+    if let Some(entry) = entry(KEY_LAYOUT) {
+        layer.layout = AccountLayout::parse(&entry.value);
+        if layer.layout.is_none() {
+            unusable(entry, AccountLayout::EXPECTED, "using compact");
         }
     }
 }

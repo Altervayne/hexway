@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::EffectiveSettings;
-use crate::config::account::Shown;
+use crate::config::account::{AccountLayout, Shown};
 use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::look::{
@@ -132,6 +132,7 @@ impl EffectiveSettings {
             SettingKey::AccountPictureZoom => {
                 !matches!(&self.account.picture, Shown::Own(picture) if picture.zoom != 100)
             }
+            SettingKey::AccountLayout => self.account.layout == AccountLayout::Compact,
             SettingKey::WorldZone(slot) => self
                 .world_clocks
                 .get(usize::from(slot))
