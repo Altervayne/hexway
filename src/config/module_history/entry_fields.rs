@@ -121,6 +121,8 @@ impl HistoryEntry {
                 put("duration_ms", recording.duration_ms.map(|duration| duration.to_string()));
                 put("sound", Some(token_of(&SOUNDS, recording.sound).to_owned()));
                 put("recovered", recording.recovered.then(|| "true".to_owned()));
+                put("edited", recording.edited.and_then(format_instant));
+                put("thumb_rev", (recording.thumb_rev != 0).then(|| recording.thumb_rev.to_string()));
             }
             EntryBody::Text(text) => {
                 put("characters", Some(text.characters.to_string()));
@@ -205,6 +207,8 @@ fn entry_of<'a>(id: EntryId, lookup: impl Fn(&str) -> Option<&'a str>) -> Option
                 duration_ms,
                 sound: value_of(&SOUNDS, lookup("sound")?)?,
                 recovered,
+                edited: lookup("edited").and_then(parse_instant),
+                thumb_rev: size("thumb_rev").unwrap_or(0),
             })
         }
         EntryKind::Text => EntryBody::Text(TextRead {

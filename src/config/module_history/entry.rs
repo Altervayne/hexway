@@ -72,6 +72,10 @@ pub struct Recording {
     pub sound: Sound,
     /// Saved from a recording a crash cut short.
     pub recovered: bool,
+    /// When an editor last saved over the file.
+    pub edited: Option<i64>,
+    /// The revision of its thumbnail, raised on every editor save.
+    pub thumb_rev: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

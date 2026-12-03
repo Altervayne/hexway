@@ -109,7 +109,7 @@ fn the_merged_read_gives_what_the_fold_writes_for_an_update_ahead_of_its_add() {
 #[test]
 fn an_update_that_would_break_its_entry_or_attach_a_payload_is_set_aside() {
     let scratch = ScratchDirectory::new("module_history_refused");
-    let recording = Recording { file: None, width: None, height: None, duration_ms: Some(9), sound: Sound::None, recovered: false };
+    let recording = Recording { file: None, width: None, height: None, duration_ms: Some(9), sound: Sound::None, recovered: false, edited: None, thumb_rev: 0 };
     add(&scratch.path, &entry(1, AT, EntryBody::Recording(recording)), 0);
     add(&scratch.path, &text(2, false), 1);
     update(&scratch.path, 1, &[("duration_ms", "")], 2);

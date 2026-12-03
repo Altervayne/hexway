@@ -150,6 +150,8 @@ mod tests {
             duration_ms: Some(42_000),
             sound: Sound::None,
             recovered: false,
+            edited: None,
+            thumb_rev: 0,
         });
         FeedItem::Entry(HistoryEntry { id: id(2), created: NOON, body })
     }

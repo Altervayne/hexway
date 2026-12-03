@@ -105,7 +105,8 @@ impl ThumbKey {
     pub(in crate::app) fn of(entry: &HistoryEntry, source: &ThumbSource, (width, height): (u32, u32)) -> ThumbKey {
         let rev = match &entry.body {
             EntryBody::Screenshot(shot) => shot.thumb_rev,
-            _ => 0,
+            EntryBody::Recording(recording) => recording.thumb_rev,
+            EntryBody::Text(_) | EntryBody::Measure(_) => 0,
         };
         ThumbKey {
             module: entry.kind().module(),
@@ -151,7 +152,7 @@ pub(in crate::app) fn thumb_source(folder: &Path, entry: &HistoryEntry, state: O
             (None, Some(Payload::Dropped) | None) => return ThumbPlan::Placeholder,
         },
         EntryBody::Recording(recording) => match &recording.file {
-            Some(file) => (&file.path, master_path(folder, &entry.id, 0)),
+            Some(file) => (&file.path, master_path(folder, &entry.id, recording.thumb_rev)),
             None => return ThumbPlan::Placeholder,
         },
         EntryBody::Text(_) | EntryBody::Measure(_) => return ThumbPlan::Placeholder,
@@ -309,5 +310,23 @@ mod tests {
         assert_eq!(thumb_source(folder, &measure, Some(&FileState::Present)), ThumbPlan::Placeholder, "no picture for a measure");
         let current = ThumbKey::of(&entry, &ThumbSource::CurrentRecording(file.to_owned()), (64, 40));
         assert!(current.current && current.rev == 0 && current.module == HistoryModule::Hexsnap);
+    }
+
+    #[test]
+    fn a_raised_recording_revision_asks_for_a_new_thumbnail() {
+        let folder = Path::new(FOLDER);
+        let mut entry = entry_of_recovered(id(3), AT, Path::new(r"D:\Videos\Screen Recording.mp4"));
+        let key_of = |entry: &HistoryEntry| {
+            let ThumbPlan::Make(source) = thumb_source(folder, entry, Some(&FileState::Present)) else { panic!("a picture") };
+            (ThumbKey::of(entry, &source, (64, 40)).image_key(), source)
+        };
+        let (first, _) = key_of(&entry);
+        if let EntryBody::Recording(recording) = &mut entry.body {
+            recording.thumb_rev = 1;
+        }
+        let (raised, source) = key_of(&entry);
+        assert_ne!(first, raised, "a new key for the new revision");
+        let ThumbSource::Recording { master, .. } = source else { panic!("a recording") };
+        assert_eq!(master, master_path(folder, &id(3), 1), "its master is the raised revision's");
     }
 }

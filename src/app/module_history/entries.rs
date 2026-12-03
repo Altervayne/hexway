@@ -111,6 +111,8 @@ pub(in crate::app) fn entry_of_recording(id: EntryId, created: i64, end: &Record
         duration_ms: Some(u64::try_from(length.as_millis()).unwrap_or(u64::MAX)),
         sound: sound_of(*sound),
         recovered: false,
+        edited: None,
+        thumb_rev: 0,
     };
     Some(HistoryEntry { id, created, body: EntryBody::Recording(recording) })
 }
@@ -126,6 +128,8 @@ pub(in crate::app) fn entry_of_recovered(id: EntryId, created: i64, path: &Path)
         duration_ms: None,
         sound: Sound::None,
         recovered: true,
+        edited: None,
+        thumb_rev: 0,
     };
     HistoryEntry { id, created, body: EntryBody::Recording(recording) }
 }

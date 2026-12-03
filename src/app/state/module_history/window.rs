@@ -305,7 +305,7 @@ mod tests {
     #[test]
     fn a_recording_a_colour_a_measure_and_text_each_say_what_the_filters_and_the_search_need() {
         let file = FileReference { path: PathBuf::from(r"C:\Videos\a.mp4"), size: 48_000_000, written: 1, file_id: None, volume: None };
-        let body = EntryBody::Recording(Recording { file: Some(file), width: None, height: None, duration_ms: Some(42_000), sound: Sound::None, recovered: false });
+        let body = EntryBody::Recording(Recording { file: Some(file), width: None, height: None, duration_ms: Some(42_000), sound: Sound::None, recovered: false, edited: None, thumb_rev: 0 });
         let recording = item(&FeedItem::Entry(HistoryEntry { id: id(4), created: NOON, body }), &[]);
         assert_eq!((recording.kind, recording.bytes), (HistoryKind::Recording, Some(48_000_000)));
 

@@ -200,7 +200,8 @@ impl KnownHistory {
     pub(in crate::app) fn thumb_rev(&self, id: &EntryId) -> u32 {
         match self.entry(id).map(|entry| &entry.body) {
             Some(EntryBody::Screenshot(shot)) => shot.thumb_rev,
-            _ => 0,
+            Some(EntryBody::Recording(recording)) => recording.thumb_rev,
+            Some(EntryBody::Text(_) | EntryBody::Measure(_)) | None => 0,
         }
     }
 

@@ -313,7 +313,7 @@ mod tests {
     }
 
     fn recording(counter: u16, file: Option<FileReference>, duration_ms: Option<u64>) -> FeedItem {
-        let body = EntryBody::Recording(Recording { file, width: None, height: None, duration_ms, sound: Sound::None, recovered: false });
+        let body = EntryBody::Recording(Recording { file, width: None, height: None, duration_ms, sound: Sound::None, recovered: false, edited: None, thumb_rev: 0 });
         FeedItem::Entry(HistoryEntry { id: id(counter), created: NOON, body })
     }
 

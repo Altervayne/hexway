@@ -69,6 +69,8 @@ fn every_kind() -> Vec<HistoryEntry> {
         duration_ms: Some(42_000),
         sound: Sound::Both,
         recovered: false,
+        edited: Some(AT + 120),
+        thumb_rev: 3,
     };
     let recovered = Recording { width: None, height: None, duration_ms: None, sound: Sound::None, recovered: true, ..recording.clone() };
     vec![

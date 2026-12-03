@@ -192,7 +192,7 @@ mod tests {
         ] {
             assert!(!may_go(refused.as_ref(), true), "{refused:?}");
         }
-        let body = EntryBody::Recording(Recording { file: Some(file()), width: None, height: None, duration_ms: None, sound: Sound::None, recovered: false });
+        let body = EntryBody::Recording(Recording { file: Some(file()), width: None, height: None, duration_ms: None, sound: Sound::None, recovered: false, edited: None, thumb_rev: 0 });
         let items = vec![
             shot(1, Some(file()), None),
             shot(2, None, Some(Payload::Kept { bytes: 9 })),

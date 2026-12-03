@@ -57,7 +57,7 @@ impl EntryUpdate {
 
 #[cfg(test)]
 mod tests {
-    use super::super::entry::{EntryBody, FileReference, Payload, Screenshot};
+    use super::super::entry::{EntryBody, FileReference, HistoryEntry, Payload, Screenshot};
     use super::super::fold::fold;
     use super::super::fold_tests::{SNAP, add, write};
     use super::super::spool_record::{SpoolRecord, next_order};
@@ -91,6 +91,31 @@ mod tests {
         let removed: Vec<&str> = undo.keys.iter().filter(|(_, value)| value.is_empty()).map(|(key, _)| key.as_str()).collect();
         assert_eq!(removed, ["edited", "thumb_rev"], "never edited, revision 0: both keys go");
         assert_eq!(EntryUpdate::payload_kept(&id(1), 99).keys, [("payload_bytes".to_owned(), "99".to_owned())]);
+    }
+
+    #[test]
+    fn an_old_recording_reads_without_the_edit_keys_and_writes_back_the_same() {
+        let keys = [
+            "kind = recording",
+            "created = 2026-11-09T14:48:11Z",
+            "file = C:\\Videos\\Recording.mp4",
+            "size = 50331648",
+            "written = 134072548910000000",
+            "width = 1920",
+            "height = 1080",
+            "duration_ms = 42000",
+            "sound = system",
+        ]
+        .map(String::from);
+        let pairs: Vec<(String, String)> = keys
+            .iter()
+            .map(|line| line.split_once(" = ").map(|(key, value)| (key.to_owned(), value.to_owned())).unwrap())
+            .collect();
+        let read = HistoryEntry::from_keys(id(1), &pairs).expect("reads");
+        let EntryBody::Recording(recording) = &read.body else { panic!("a recording") };
+        assert_eq!((recording.edited, recording.thumb_rev), (None, 0));
+        let written: Vec<String> = read.fields().into_iter().map(|(key, value)| format!("{key} = {value}")).collect();
+        assert_eq!(written, keys, "no key added, none reordered");
     }
 
     #[test]
