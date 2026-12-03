@@ -165,6 +165,9 @@ impl SettingsView {
             }
             ConverterTarget::Tool(_) => return self.converter_tool_activate(target),
             ConverterTarget::RowCopy(at) => return self.converter_copy_row(at, began),
+            ConverterTarget::Mode(_) | ConverterTarget::Width(_) | ConverterTarget::ModeChoice | ConverterTarget::WidthChoice => {
+                return self.converter_choose(target, true);
+            }
             ConverterTarget::Unit(side) => return self.converter_toggle_picker(side),
             ConverterTarget::Picker(unit) => return self.converter_pick(unit),
             _ => {}
@@ -210,6 +213,10 @@ impl SettingsView {
             | ConverterTarget::SearchClear
             | ConverterTarget::Tool(_)
             | ConverterTarget::RowCopy(_)
+            | ConverterTarget::Mode(_)
+            | ConverterTarget::Width(_)
+            | ConverterTarget::ModeChoice
+            | ConverterTarget::WidthChoice
             | ConverterTarget::Unit(_)
             | ConverterTarget::Picker(_) => SettingsOutcome::unchanged(),
         }

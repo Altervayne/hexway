@@ -4803,7 +4803,10 @@ from = De
 to = Vers
 copy = Copier
 dpi = PPP
-bases_note = Nombres entiers de 0 à 18446744073709551615.
+bases_note = De {min} à {max}.
+bases_mode_twos = Complément à deux
+bases_mode_minus = Signe moins
+bases_bits = {bits} bits
 not_a_number = Nombre non reconnu
 echo = {from} = {to}
 echo_note = {from} = {to} ({note})

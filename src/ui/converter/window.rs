@@ -63,6 +63,13 @@ pub(in crate::ui) enum ConverterTarget {
     RowCopy(usize),
     /// The pixel density field.
     Dpi,
+    /// An option of the Number bases page's mode choice and of its width
+    /// choice, by its place in the list.
+    Mode(usize),
+    Width(usize),
+    /// The two choices as stops of the keyboard, on the option chosen.
+    ModeChoice,
+    WidthChoice,
     /// The scroll thumb of a list, and the track beside it.
     Thumb(ScrollList),
     Track(ScrollList),

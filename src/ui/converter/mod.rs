@@ -12,7 +12,9 @@
 //! its type-to-jump letters (`picker_jump`), what it does to the window
 //! (`picker_actions`), its drawing (`picker_draw`) and the marks a unit's line
 //! carries (`marks`); the tips of its lines and of Swap are in `tip`. The rail's Tools pages are the Colour page (`colour_model`,
-//! `colour_page`) and the Number bases page (`bases_model`, `bases_page`),
+//! `colour_page`) and the Number bases page (`bases_model` over the signed
+//! formats of `bases_mode`, `bases_page`, its mode and width choices in
+//! `bases_choice`),
 //! both a card of rows (`code_card`, placed by `tool_layout`) and kept by
 //! `tool_pages`; the pixel density field is `dpi_field`. It reads, converts
 //! and writes numbers only through the core Start answers with, so the two
@@ -20,6 +22,8 @@
 //! view's (`ui/settings/converter_mode`).
 
 // Submodules.
+mod bases_choice;
+mod bases_mode;
 mod bases_model;
 mod bases_page;
 mod buttons;
@@ -77,7 +81,6 @@ pub(in crate::ui) use model::{ConverterModel, Side};
 pub(in crate::ui) use picker::Travel;
 pub(in crate::ui) use rail::rail_column;
 pub(in crate::ui) use thumb::{ScrollList, TrackPress, dragged_scroll, paged_scroll, press_on_track, thumb_span};
-#[cfg(test)]
 pub(in crate::ui) use rail_rows::Tool;
 pub(in crate::ui) use window::{
     ConverterState, ConverterTarget, DPI_LAYOUT, ROW_LAYOUT, SEARCH_LAYOUT, Scene, draw_converter_body,

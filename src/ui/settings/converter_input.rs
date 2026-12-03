@@ -71,7 +71,11 @@ impl SettingsView {
             // hit, and copies from a field: the result on the unit page, the
             // row's code on a Tools page.
             (Some(KeyCommand::Copy), _) => match self.focus {
-                Some(target @ Target::Converter(ConverterTarget::Swap | ConverterTarget::Unit(_))) => self.activate(target, now),
+                Some(
+                    target @ Target::Converter(
+                        ConverterTarget::Swap | ConverterTarget::Unit(_) | ConverterTarget::ModeChoice | ConverterTarget::WidthChoice,
+                    ),
+                ) => self.activate(target, now),
                 Some(Target::Converter(ConverterTarget::Search)) => self.converter_commit_search(),
                 Some(Target::Converter(ConverterTarget::Row(at))) => self.converter_copy_row(at, now),
                 _ if self.converter_on_tool() => SettingsOutcome::unchanged(),
@@ -97,6 +101,14 @@ impl SettingsView {
                 Some(Target::Converter(ConverterTarget::Search)) => self.converter_search_arrow(step),
                 _ => SettingsOutcome::unchanged(),
             },
+            (None, StartKey::Left | StartKey::Right)
+                if matches!(self.focus, Some(Target::Converter(ConverterTarget::ModeChoice | ConverterTarget::WidthChoice))) =>
+            {
+                match self.focus {
+                    Some(Target::Converter(choice)) => self.converter_choose(choice, key == StartKey::Right),
+                    _ => SettingsOutcome::unchanged(),
+                }
+            }
             (None, StartKey::Home | StartKey::End) if self.focus == Some(Target::Converter(ConverterTarget::Rail)) => {
                 self.converter_end_category(key == StartKey::End)
             }

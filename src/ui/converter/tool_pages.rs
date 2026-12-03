@@ -5,6 +5,7 @@
 //! state while another page shows, for as long as the window is open.
 
 // -- Crate Imports --
+use super::bases_mode::{Mode, Width};
 use super::bases_model::BasesModel;
 use super::colour_model::ColourModel;
 use super::rail_rows::{RailRow, Tool};
@@ -86,8 +87,15 @@ impl ConverterState {
                 self.select_tool(Tool::Colour);
                 true
             }
-            Prefill::Bases { value, .. } => {
-                self.tools.bases = BasesModel::showing(*value);
+            Prefill::Bases { value, base } => {
+                let source = BasesModel::row_of(*base).unwrap_or_default();
+                self.tools.bases = self.tools.bases.opened_on(i128::from(*value), source);
+                self.select_tool(Tool::Bases);
+                true
+            }
+            Prefill::NegativeBases { value } => {
+                let source = BasesModel::row_of(10).unwrap_or_default();
+                self.tools.bases = self.tools.bases.opened_on(i128::from(*value), source);
                 self.select_tool(Tool::Bases);
                 true
             }
@@ -110,7 +118,38 @@ impl ConverterState {
             Prefill::Bases { base, .. } => {
                 ConverterTarget::Row(BasesModel::row_of(*base).unwrap_or_default())
             }
+            Prefill::NegativeBases { .. } => ConverterTarget::Row(BasesModel::row_of(10).unwrap_or_default()),
             _ => self.entry_stop(),
+        }
+    }
+
+    /// Choose the mode at place `at` of `Mode::ALL`. Reports whether the page
+    /// changed.
+    pub(in crate::ui) fn choose_mode(&mut self, at: usize) -> bool {
+        Mode::ALL.get(at).is_some_and(|mode| self.tools.bases.set_mode(*mode))
+    }
+
+    /// Choose the width at place `at` of `Width::ALL`. Reports whether the
+    /// page changed.
+    pub(in crate::ui) fn choose_width(&mut self, at: usize) -> bool {
+        Width::ALL.get(at).is_some_and(|width| self.tools.bases.set_width(*width))
+    }
+
+    /// The mode or the width after the one chosen, round the list, for
+    /// `target`'s choice when `forward`, else the one before.
+    pub(in crate::ui) fn step_choice(&mut self, target: ConverterTarget, forward: bool) -> bool {
+        let format = self.tools.bases.format();
+        let step = |at: usize, count: usize| if forward { (at + 1) % count } else { (at + count - 1) % count };
+        match target {
+            ConverterTarget::ModeChoice => {
+                let at = Mode::ALL.iter().position(|mode| *mode == format.mode).unwrap_or_default();
+                self.choose_mode(step(at, Mode::ALL.len()))
+            }
+            ConverterTarget::WidthChoice => {
+                let at = Width::ALL.iter().position(|width| *width == format.width).unwrap_or_default();
+                self.choose_width(step(at, Width::ALL.len()))
+            }
+            _ => false,
         }
     }
 

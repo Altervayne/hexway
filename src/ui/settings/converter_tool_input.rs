@@ -14,7 +14,7 @@ use super::outcome::{SettingsAction, SettingsOutcome};
 use super::target::Target;
 use crate::locale::Catalog;
 use crate::ui::controls::TextEdit;
-use crate::ui::converter::{ConverterState, ConverterTarget, Side};
+use crate::ui::converter::{ConverterState, ConverterTarget, Side, Tool};
 
 /// The focus stops of the unit page in Tab order, Copy last, with the density
 /// field before it while a pixel is a unit.
@@ -55,7 +55,14 @@ impl SettingsView {
         };
         if state.tools.shown().is_some() {
             let rows = (0..state.tools.row_count()).map(ConverterTarget::Row);
-            return [ConverterTarget::Search, ConverterTarget::Rail].into_iter().chain(rows).collect();
+            let mut stops: Vec<ConverterTarget> = [ConverterTarget::Search, ConverterTarget::Rail].into_iter().chain(rows).collect();
+            if state.tools.shown() == Some(Tool::Bases) {
+                stops.push(ConverterTarget::ModeChoice);
+                if state.tools.bases().format().has_width() {
+                    stops.push(ConverterTarget::WidthChoice);
+                }
+            }
+            return stops;
         }
         let copies = state.model.copy_text(self.catalog).is_some();
         let mut stops = Vec::new();
@@ -80,7 +87,9 @@ impl SettingsView {
             | ConverterTarget::Swap
             | ConverterTarget::Copy
             | ConverterTarget::Dpi
-            | ConverterTarget::Row(_)),
+            | ConverterTarget::Row(_)
+            | ConverterTarget::ModeChoice
+            | ConverterTarget::WidthChoice),
         )) = self.focus
         else {
             return SettingsOutcome::unchanged();
@@ -126,6 +135,25 @@ impl SettingsView {
             }
             None => SettingsOutcome::unchanged(),
         }
+    }
+
+    /// Choose on the Number bases page: an option pressed, or the choice with
+    /// the focus moved on to the next (`forward`) or the previous option.
+    /// Choosing minus sign takes the width away, and a focus on it with it.
+    pub(super) fn converter_choose(&mut self, target: ConverterTarget, forward: bool) -> SettingsOutcome {
+        let Some(state) = self.converter.as_mut() else {
+            return SettingsOutcome::unchanged();
+        };
+        let changed = match target {
+            ConverterTarget::Mode(at) => state.choose_mode(at),
+            ConverterTarget::Width(at) => state.choose_width(at),
+            ConverterTarget::ModeChoice | ConverterTarget::WidthChoice => state.step_choice(target, forward),
+            _ => false,
+        };
+        if changed && !state.tools.bases().format().has_width() && self.focus == Some(Target::Converter(ConverterTarget::WidthChoice)) {
+            self.focus = Some(Target::Converter(ConverterTarget::ModeChoice));
+        }
+        SettingsOutcome::redraw(changed)
     }
 
     /// A press on a row of the rail's Tools group: show its page.

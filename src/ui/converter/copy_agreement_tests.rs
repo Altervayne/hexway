@@ -151,6 +151,23 @@ fn the_colour_and_bases_pages_copy_the_codes_start_copies_in_both_languages() {
 }
 
 #[test]
+fn the_bases_page_copies_what_start_copies_for_negatives_and_for_numbers_past_the_signed_range() {
+    for (tag, queries) in [
+        ("en", ["-10 in hex", "-10 in bin", "-10 in dec", "-10 in oct", "18446744073709551615 in hex", "18446744073709551615 in dec", "-1 in hex", "-9223372036854775808 in hex"]),
+        ("fr", ["-10 en hex", "-10 en binaire", "-10 en d\u{e9}cimal", "-10 en octal", "18446744073709551615 en hex", "18446744073709551615 en d\u{e9}cimal", "-1 en hex", "-9223372036854775808 en hex"]),
+    ] {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        let mut state = ConverterState::new(ConverterModel::opened(ConverterMemory::default(), catalog).expect("a model"));
+        let rows = [3, 0, 2, 1, 3, 2, 3, 3];
+        for (query, row) in queries.into_iter().zip(rows) {
+            let (prefill, start_copy) = answered(query, catalog);
+            assert!(state.apply_prefill(&prefill, catalog), "{tag} {query}");
+            assert_eq!(state.row_code(row).as_deref(), Some(start_copy.as_str()), "{tag} {query}");
+        }
+    }
+}
+
+#[test]
 fn the_window_copies_what_start_copies_for_thirty_queries_in_both_languages() {
     for (tag, queries) in [("en", ENGLISH), ("fr", FRENCH)] {
         let catalog = Catalog::bundled(tag).expect("bundled");

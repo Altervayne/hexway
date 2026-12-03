@@ -1,9 +1,10 @@
 //! Whole numbers between binary, octal, decimal and hexadecimal: the words
-//! that name a base, the prefixes, the 64-bit limit, the grouping, and what
-//! gives no answer.
+//! that name a base, the prefixes, the 64-bit limit, the grouping, the minus
+//! sign of a decimal number, and what gives no answer.
 
 use super::answer;
 use super::bases::conversion;
+use super::converter_core::Prefill;
 use crate::locale::Catalog;
 
 fn english(query: &str) -> Option<String> {
@@ -55,9 +56,54 @@ fn the_largest_64_bit_number_converts_and_one_more_does_not() {
 }
 
 #[test]
-fn only_a_non_negative_integer_with_digits_of_its_base_converts() {
+fn a_decimal_with_a_minus_sign_is_written_in_64_bit_two_s_complement() {
+    let table = [
+        ("-1 in hex", "FFFFFFFFFFFFFFFF"),
+        ("-10 in hex", "FFFFFFFFFFFFFFF6"),
+        ("-10 to bin", "1111111111111111111111111111111111111111111111111111111111110110"),
+        ("-10 in oct", "1777777777777777777766"),
+        ("-10 in dec", "-10"),
+        ("-10 dec to hex", "FFFFFFFFFFFFFFF6"),
+        ("-9223372036854775808 in hex", "8000000000000000"),
+        ("-9,223,372,036,854,775,808 in hex", "8000000000000000"),
+        ("- 1_0 in hex", "FFFFFFFFFFFFFFF6"),
+        ("-0 in hex", "0"),
+        ("-128 -> hex", "FFFFFFFFFFFFFF80"),
+    ];
+    for (query, expected) in table {
+        assert_eq!(english(query).as_deref(), Some(expected), "{query}");
+    }
+    assert_eq!(french("-10 en hex").as_deref(), Some("FFFFFFFFFFFFFFF6"));
+    let found = answer("-10 in hex", Catalog::english()).expect("an answer");
+    assert_eq!(found.echo, "-10 in hex =");
+    assert_eq!(found.open_with, Some(Prefill::NegativeBases { value: -10 }));
+    let found = answer("-10 in dec", Catalog::english()).expect("an answer");
+    assert_eq!(found.open_with, Some(Prefill::NegativeBases { value: -10 }));
+}
+
+#[test]
+fn a_minus_sign_on_another_base_or_past_64_bits_gives_no_answer() {
+    for query in [
+        "-ff hex to dec",
+        "-0xff to dec",
+        "-0b101 to dec",
+        "-101 bin to dec",
+        "-17 oct to dec",
+        "-9223372036854775809 in hex",
+        "-18446744073709551615 in hex",
+        "-",
+        "- in hex",
+        "--1 in hex",
+        "1-1 in hex",
+        "-1,00 in hex",
+    ] {
+        assert_eq!(english(query), None, "{query}");
+    }
+}
+
+#[test]
+fn only_a_non_negative_integer_with_digits_of_its_base_converts_without_a_sign() {
     let nothing = [
-        "-1 in hex",
         "1.5 in hex",
         "1e3 in hex",
         "ff in bin",

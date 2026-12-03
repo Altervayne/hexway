@@ -245,7 +245,10 @@ common.seconds = {value} s
 common.sentences = {first} {next}
 common.under_a_tenth = under 0.1 s
 common.undo = Undo
-converter.bases_note = Whole numbers from 0 to 18446744073709551615.
+converter.bases_bits = {bits} bits
+converter.bases_mode_minus = Minus sign
+converter.bases_mode_twos = Two's complement
+converter.bases_note = From {min} to {max}.
 converter.copy = Copy
 converter.dpi = DPI
 converter.echo = {from} = {to}

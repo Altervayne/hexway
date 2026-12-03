@@ -33,6 +33,8 @@ pub enum Prefill {
     Colour { rgb: Rgb8, alpha: u8 },
     /// A whole number, and the base it was typed in.
     Bases { value: u64, base: u32 },
+    /// A negative decimal number, written in 64-bit two's complement.
+    NegativeBases { value: i64 },
 }
 
 /// A kind of unit (length, mass, ...).

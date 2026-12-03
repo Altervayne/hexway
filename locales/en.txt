@@ -6181,8 +6181,17 @@ copy = Copy
 # The label of the pixel density field, which shows while a pixel is one of the
 # two units: dots per inch.
 dpi = DPI
-# The line under the Number bases page's rows.
-bases_note = Whole numbers from 0 to 18446744073709551615.
+# The line under the Number bases page's rows: the smallest and the largest
+# number the chosen mode and width hold. {min}: the smallest ("-128"); {max}:
+# the largest ("127").
+bases_note = From {min} to {max}.
+# The Number bases page's choice of how a negative number is written: in two's
+# complement, where BIN, OCT and HEX show the bits and DEC the signed value, or
+# with a minus sign in every row.
+bases_mode_twos = Two's complement
+bases_mode_minus = Minus sign
+# A width of two's complement, in bits. {bits}: the count ("32").
+bases_bits = {bits} bits
 # Under a field whose text cannot be read as a number.
 not_a_number = Not a number
 # The line under the rows: one of the From unit in the To unit. {from}: the
