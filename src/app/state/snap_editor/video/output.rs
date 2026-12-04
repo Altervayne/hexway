@@ -6,13 +6,17 @@
 //! swaps the export in only while the recording is still the file it was
 //! known to be, its history entry following (`history`); a player that does
 //! not let go in time refuses it. Save as puts it where the Save dialog
-//! chose, which asked before replacing a file. Any refusal or failure takes
-//! the partial away and leaves every other file as it was. No export starts
-//! while a recording runs or finishes: the recording holds the encoder.
+//! chose, which asked before replacing a file; Save as onto the recording
+//! itself is a Replace (`export_request`). A cancel that comes before the
+//! export takes its place stops it there. Any refusal, failure or cancel
+//! takes the partial away and leaves every other file as it was. No export
+//! starts while a recording runs or finishes: the recording holds the
+//! encoder.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
@@ -20,7 +24,7 @@ use super::super::super::AppState;
 use super::super::edit_worker::{Expected, Mismatch, WriteFailure, drop_partial, swap};
 use super::export_worker::{ExportRequest, Exported};
 use super::history::replace_noted;
-use super::player::PlayerRelease;
+use super::player::{PlayerRelease, Released};
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::platform::{MoveRefused, ReplaceRefused, SaveKind, SaveWords, SystemEvent, pick_save_path, rename_keeping_others};
 use crate::screen_tools::{EXPORT_PARTIAL_EXTENSION, FileKind, MAXIMUM_SUFFIX, numbered_name};
@@ -112,21 +116,31 @@ impl OutputFailure {
 }
 
 /// Put the export `exported`, written to `partial`, where `request` sends
-/// it; the path it is saved at.
-pub(super) fn finish(request: &ExportRequest, partial: &Path, exported: Exported) -> Result<PathBuf, OutputFailure> {
+/// it: the path it is saved at, or none when `cancel` was set before it took
+/// its place, the partial gone.
+pub(super) fn finish(request: &ExportRequest, partial: &Path, exported: Exported, cancel: &AtomicBool) -> Result<Option<PathBuf>, OutputFailure> {
+    let cancelled = || {
+        let set = cancel.load(Ordering::Relaxed);
+        if set {
+            drop_partial(partial);
+        }
+        set
+    };
     match &request.to {
-        OutputTo::KeepBoth { folder, stem } => keep_both(partial, folder, stem),
+        OutputTo::KeepBoth { .. } | OutputTo::SaveAs { .. } if cancelled() => Ok(None),
+        OutputTo::KeepBoth { folder, stem } => keep_both(partial, folder, stem).map(Some),
         OutputTo::Replace { target, expected } => {
-            let_go(request.release.as_ref(), partial)?;
+            let released = let_go(request.release.as_ref());
+            if cancelled() {
+                return Ok(None);
+            }
+            released.inspect_err(|_| drop_partial(partial))?;
             replace_noted(partial, target, *expected, exported, request.entry.as_ref()).map_err(OutputFailure::Write)?;
-            Ok(target.clone())
+            Ok(Some(target.clone()))
         }
         OutputTo::SaveAs { target } => {
-            if *target == request.source {
-                let_go(request.release.as_ref(), partial)?;
-            }
             swap(partial, target, None).map_err(OutputFailure::Write)?;
-            Ok(target.clone())
+            Ok(Some(target.clone()))
         }
     }
 }
@@ -149,14 +163,22 @@ pub(super) fn keep_both(partial: &Path, folder: &Path, stem: &str) -> Result<Pat
 }
 
 /// Have the player let go of the recording before it is written over; a
-/// player that does not in time refuses it, and the partial goes.
-fn let_go(release: Option<&PlayerRelease>, partial: &Path) -> Result<(), OutputFailure> {
-    if release.is_none_or(|release| release.release_by(Instant::now() + RELEASE_WAIT)) {
-        return Ok(());
+/// player that does not in time refuses it. A player whose thread ended
+/// without letting go holds nothing either: its reader went with the thread,
+/// unwound by a panic or stopped, and a handle still open anywhere makes the
+/// swap refuse rather than write over the recording.
+fn let_go(release: Option<&PlayerRelease>) -> Result<(), OutputFailure> {
+    match release.map_or(Released::LetGo, |release| release.release_by(Instant::now() + RELEASE_WAIT)) {
+        Released::LetGo => Ok(()),
+        Released::Gone => {
+            eprintln!("hexway: the video player had stopped before the recording was replaced; nothing of it holds the file");
+            Ok(())
+        }
+        Released::Held => {
+            eprintln!("hexway: the video player did not let go of the recording in time, so it was not replaced");
+            Err(OutputFailure::Held)
+        }
     }
-    eprintln!("hexway: the video player did not let go of the recording in time, so it was not replaced");
-    drop_partial(partial);
-    Err(OutputFailure::Held)
 }
 
 /// The Save dialog's words for an edit of the recording at `source`: it
@@ -223,11 +245,17 @@ mod tests {
     use crate::platform::{ReplaceRefused, SaveKind, WorkerPoster};
     use crate::screen_tools::Document;
     use std::path::Path;
+    use std::sync::atomic::AtomicBool;
 
     const EXPORTED: Exported = Exported { duration_ms: 1_000, width: 640, height: 360, sound: false };
 
     fn document() -> Document {
         Document::new_video(640, 360, 2_000).expect("a video document")
+    }
+
+    /// No cancel asked.
+    fn going() -> AtomicBool {
+        AtomicBool::new(false)
     }
 
     #[test]
@@ -268,18 +296,18 @@ mod tests {
         std::fs::write(&target, b"changed by another program").expect("written");
         let partial = scratch.write("Clip.hexsnap-export", b"the edit");
         let to = OutputTo::Replace { target: target.clone(), expected };
-        let refused = finish(&request(&source, to, &document()), &partial, EXPORTED);
+        let refused = finish(&request(&source, to, &document()), &partial, EXPORTED, &going());
         assert_eq!(refused, Err(OutputFailure::Write(WriteFailure::Refused(Mismatch::Changed))));
         assert_eq!(names(&scratch.path), ["Clip.mp4"], "the partial goes");
         assert_eq!(std::fs::read(&target).expect("read"), b"changed by another program");
         let partial = scratch.write("Clip.hexsnap-export", b"the edit");
         let to = OutputTo::Replace { target: target.clone(), expected: look(&target) };
-        assert_eq!(finish(&request(&source, to, &document()), &partial, EXPORTED), Ok(target.clone()));
+        assert_eq!(finish(&request(&source, to, &document()), &partial, EXPORTED, &going()), Ok(Some(target.clone())));
         assert_eq!((std::fs::read(&target).expect("read"), names(&scratch.path)), (b"the edit".to_vec(), vec!["Clip.mp4".to_owned()]));
         let chosen = scratch.write("Chosen.mp4", b"a file the dialog asked to replace");
         let partial = scratch.write("Chosen.hexsnap-export", b"the edit again");
         let to = OutputTo::SaveAs { target: chosen.clone() };
-        assert_eq!(finish(&request(&source, to, &document()), &partial, EXPORTED), Ok(chosen.clone()));
+        assert_eq!(finish(&request(&source, to, &document()), &partial, EXPORTED, &going()), Ok(Some(chosen.clone())));
         assert_eq!(std::fs::read(&chosen).expect("read"), b"the edit again");
     }
 
@@ -292,15 +320,34 @@ mod tests {
         let mut asked = request(&target, OutputTo::Replace { target: target.clone(), expected: look(&target) }, &document());
         asked.release = Some(player.release_handle());
         let partial = scratch.write("Clip.hexsnap-export", b"the edit");
-        assert_eq!(finish(&asked, &partial, EXPORTED), Ok(target.clone()), "let go before the swap");
+        assert_eq!(finish(&asked, &partial, EXPORTED, &going()), Ok(Some(target.clone())), "let go before the swap");
         drop(player);
         let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&target).expect("held");
         let partial = scratch.write("Clip.hexsnap-export", b"another edit");
         let to = OutputTo::Replace { target: target.clone(), expected: look(&target) };
-        let failed = finish(&request(&target, to, &document()), &partial, EXPORTED);
+        let failed = finish(&request(&target, to, &document()), &partial, EXPORTED, &going());
         drop(held);
         assert_eq!(failed, Err(OutputFailure::Write(WriteFailure::Replace(ReplaceRefused::InUse))));
         assert_eq!((std::fs::read(&target).expect("read"), names(&scratch.path)), (b"the edit".to_vec(), vec!["Clip.mp4".to_owned()]));
+    }
+
+    #[test]
+    fn a_cancel_that_comes_before_the_swap_takes_the_partial_away_and_touches_nothing_else() {
+        let scratch = ScratchDirectory::new("video_output_cancel");
+        let target = scratch.write("Clip.mp4", b"the recording");
+        let chosen = scratch.write("Chosen.mp4", b"a file the dialog asked to replace");
+        let player = Player::start(target.clone(), (64, 36), WorkerPoster::nowhere()).expect("a player");
+        let mut replace = request(&target, OutputTo::Replace { target: target.clone(), expected: look(&target) }, &document());
+        replace.release = Some(player.release_handle());
+        let keep = OutputTo::KeepBoth { folder: scratch.path.clone(), stem: "Clip (edited)".to_owned() };
+        let save_as = OutputTo::SaveAs { target: chosen.clone() };
+        for asked in [replace, request(&target, keep, &document()), request(&target, save_as, &document())] {
+            let partial = scratch.write("Clip.hexsnap-export", b"the edit");
+            assert_eq!(finish(&asked, &partial, EXPORTED, &AtomicBool::new(true)), Ok(None), "{:?}", asked.to);
+            assert_eq!(names(&scratch.path), ["Chosen.mp4", "Clip.mp4"], "the partial goes and nothing is added");
+        }
+        assert_eq!(std::fs::read(&target).expect("read"), b"the recording");
+        assert_eq!(std::fs::read(&chosen).expect("read"), b"a file the dialog asked to replace");
     }
 
     #[test]

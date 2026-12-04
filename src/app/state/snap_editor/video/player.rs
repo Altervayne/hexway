@@ -6,7 +6,8 @@
 //! arrive together are folded, each kind's latest winning, so a drag's
 //! burst of seeks costs one seek. Release lets go of the file and says so
 //! in the state, which a thread about to write over the file waits on
-//! (`PlayerRelease`); stop ends the thread.
+//! (`PlayerRelease`); stop ends the thread. A thread that panics still says
+//! it ended, with a failure, so nothing waits on it.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -90,6 +91,20 @@ pub(in crate::app) struct PlayerState {
     pub(in crate::app) failure: Option<VideoEditFailure>,
     /// The file is let go.
     pub(in crate::app) released: bool,
+    /// The player's thread has ended: stopped, or broken off by a panic.
+    pub(in crate::app) stopped: bool,
+}
+
+/// What asking a player to let go of its file came to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum Released {
+    /// It let go.
+    LetGo,
+    /// Its thread had ended without letting go: stopped, or broken off by a
+    /// panic.
+    Gone,
+    /// It still held the file at the deadline.
+    Held,
 }
 
 /// What the player hands the UI.
@@ -143,18 +158,19 @@ pub(in crate::app) struct PlayerRelease {
 
 impl PlayerRelease {
     /// Ask the player to let go of its file, and wait until it says it has,
-    /// or until `deadline`. Returns whether it let go; a player whose thread
-    /// has ended holds nothing.
-    pub(in crate::app) fn release_by(&self, deadline: Instant) -> bool {
-        if self.commands.send(LoopInput::Work(PlayerCommand::Release)).is_err() {
-            return true;
-        }
+    /// its thread ends, or `deadline` passes.
+    pub(in crate::app) fn release_by(&self, deadline: Instant) -> Released {
+        let sent = self.commands.send(LoopInput::Work(PlayerCommand::Release)).is_ok();
         loop {
-            if self.output.state.lock().unwrap_or_else(PoisonError::into_inner).released {
-                return true;
+            let state = *self.output.state.lock().unwrap_or_else(PoisonError::into_inner);
+            if state.released {
+                return Released::LetGo;
+            }
+            if !sent || state.stopped {
+                return Released::Gone;
             }
             if Instant::now() >= deadline {
-                return false;
+                return Released::Held;
             }
             std::thread::sleep(RELEASE_POLL);
         }
@@ -167,7 +183,34 @@ impl PlayerRelease {
 
 #[cfg(test)]
 mod tests {
-    use super::{Orders, PlayerCommand, fold_commands};
+    use super::super::player_open::guarded;
+    use super::{Orders, PlayerCommand, PlayerOutput, PlayerRelease, PlayerState, Released, fold_commands};
+    use crate::app::loop_worker::LoopWorker;
+    use crate::platform::{VideoEditStep, WorkerPoster};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    fn state_of(output: &PlayerOutput) -> PlayerState {
+        *output.state.lock().expect("the state")
+    }
+
+    #[test]
+    fn a_player_whose_thread_panics_says_it_failed_and_a_release_finds_it_gone_never_let_go() {
+        let output = Arc::new(PlayerOutput::default());
+        let shared = Arc::clone(&output);
+        let worker = LoopWorker::<PlayerCommand>::spawn("test-player-panic", move |_receiver, _callbacks| {
+            guarded(&shared, WorkerPoster::nowhere(), || panic!("a player that breaks"));
+        })
+        .expect("the worker starts");
+        let release = PlayerRelease { commands: worker.sender(), output: Arc::clone(&output) };
+        assert_eq!(release.release_by(Instant::now() + Duration::from_secs(10)), Released::Gone);
+        let state = state_of(&output);
+        assert!(state.stopped && !state.released && !state.playing, "{state:?}");
+        assert_eq!(state.failure.map(|failure| failure.step), Some(VideoEditStep::Play), "an opening says it cannot be edited");
+        let ended = PlayerOutput::default();
+        guarded(&ended, WorkerPoster::nowhere(), || {});
+        assert!(state_of(&ended).stopped && state_of(&ended).failure.is_none(), "a stop is no failure");
+    }
 
     #[test]
     fn a_burst_of_seeks_folds_to_the_latest_and_each_kind_keeps_its_own() {

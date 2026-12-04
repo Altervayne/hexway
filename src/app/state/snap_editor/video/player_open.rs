@@ -4,12 +4,16 @@
 //! opens the recording again at the clock's position once; a second
 //! failure soon after, or a recording that does not open, is the player's
 //! failure, said in its state, and the file is let go as a release lets it
-//! go.
+//! go. A panic on the thread is a failure too: unwinding drops the reader,
+//! the sound and Media Foundation, so the file is let go, and the state says
+//! the thread ended with it, so an opening window says the recording cannot
+//! be edited and an open one goes on without its player.
 
 // -- Std Imports --
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
@@ -17,7 +21,7 @@ use super::player::{PlayerCommand, PlayerOutput, PlayerState};
 use super::player_clock::PlayerClock;
 use super::player_loop::Playback;
 use crate::app::loop_worker::{LoopInput, serve_batches};
-use crate::platform::{SoundSource, VideoEditFailure, VideoSource, WorkerPoster, start_media};
+use crate::platform::{SoundSource, SystemEvent, VideoEditFailure, VideoEditStep, VideoSource, WorkerPoster, start_media};
 
 /// A second failure within this long of opening again is the player's end.
 const RECOVERY_SPACING: Duration = Duration::from_secs(2);
@@ -30,16 +34,36 @@ pub(super) fn run_player(
     output: Arc<PlayerOutput>,
     poster: WorkerPoster,
 ) {
-    let media = start_media();
-    let mut playback = Playback::new(path, size, output, poster);
-    match &media {
-        Ok(_) => playback.open(),
-        Err(failure) => playback.fail(*failure),
+    let shared = Arc::clone(&output);
+    guarded(&shared, poster, || {
+        let media = start_media();
+        let mut playback = Playback::new(path, size, output, poster);
+        match &media {
+            Ok(_) => playback.open(),
+            Err(failure) => playback.fail(*failure),
+        }
+        serve_batches(receiver, |batch| playback.serve(&batch.inputs));
+        // Every Media Foundation object goes before Media Foundation does.
+        drop(playback);
+        drop(media);
+    });
+}
+
+/// Run `body`, the player's life on its thread, then say in `output` that
+/// the thread ended; a panic in it is the player's failure, signalled
+/// through `poster`.
+pub(super) fn guarded(output: &PlayerOutput, poster: WorkerPoster, body: impl FnOnce()) {
+    let ran = catch_unwind(AssertUnwindSafe(body));
+    let mut state = output.state.lock().unwrap_or_else(PoisonError::into_inner);
+    state.stopped = true;
+    if ran.is_err() {
+        eprintln!("hexway: the video player's thread panicked; its recording is let go");
+        (state.playing, state.failure) = (false, Some(VideoEditFailure { step: VideoEditStep::Play, code: 0 }));
+        drop(state);
+        if let Err(error) = poster.post_signal(SystemEvent::PlayerFrameReady) {
+            eprintln!("hexway: the video player's end could not be signalled: {error}");
+        }
     }
-    serve_batches(receiver, |batch| playback.serve(&batch.inputs));
-    // Every Media Foundation object goes before Media Foundation does.
-    drop(playback);
-    drop(media);
 }
 
 impl Playback {

@@ -52,6 +52,7 @@ pub use recording_device::screen_present;
 pub use ring_compositor::{RingInk, RingMark};
 pub(in crate::platform) use ring_compositor::{DeviceLock, target_bitmap};
 pub use screen_recorder::{FrameNews, RecordingSetup, ScreenRecorder};
+pub use video_format::average_bitrate;
 pub(in crate::platform) use video_format::{EncoderSettings, WriterFormat};
 pub(in crate::platform) use video_writer::VideoWriter;
 
@@ -80,6 +81,8 @@ pub enum RecordingStep {
     Writer,
     /// Setting what the encoder takes and gives: the frame sizes and format.
     Format,
+    /// Giving the encoder a setting the file cannot go without.
+    Settings,
     /// Starting to write.
     Begin,
     /// Writing a frame.
@@ -114,6 +117,7 @@ impl RecordingStep {
             RecordingStep::File => "creating the recording file",
             RecordingStep::Writer => "creating the sink writer",
             RecordingStep::Format => "setting the encoder's frame size and format",
+            RecordingStep::Settings => "giving the encoder a setting it needs",
             RecordingStep::Begin => "starting to write",
             RecordingStep::Write => "writing a frame",
             RecordingStep::Sound => "writing the sound",

@@ -49,7 +49,7 @@ pub(crate) use snap::editor::{
 };
 pub(crate) use snap::editor::{KeptRanges, TimeSpan, ms_of_tick, snap_ms, tick_of_ms};
 pub(crate) use snap::editor::DocumentState;
-pub(crate) use snap::video::{ExportPlan, PieceCut, SoundPiece, sound_pieces};
+pub(crate) use snap::video::{ExportPlan, PieceCut, SoundPiece, sound_pieces, source_rate};
 pub(crate) use snap::video::{export_estimate, export_has_room};
 pub(crate) use snap::selection::{Selection, Taken, is_empty};
 pub(crate) use snap::control_roles::{ControlRole, control_role};

@@ -172,10 +172,14 @@ impl EditorView {
         let playhead = video.playhead_ms;
         match part {
             TransportPart::PlayPause if video.playing => video.ask(VideoAsk::Pause),
-            // A play that starts in a removed span starts after it.
+            // A play that starts in a removed span starts after it, and one on
+            // the last kept frame or past it starts over from the first, sent
+            // there even when it is the playhead so the player never starts
+            // over from the recording's own start.
             TransportPart::PlayPause => {
-                let from = ahead(&kept, playhead).unwrap_or_else(|| first_kept(&kept));
-                if from != playhead {
+                let over = playhead.saturating_add(ms_of_tick(1)) > last_kept(&kept);
+                let from = if over { first_kept(&kept) } else { ahead(&kept, playhead).unwrap_or_else(|| first_kept(&kept)) };
+                if over || from != playhead {
                     self.seek_to(from, true);
                 }
                 if let Some(video) = self.video.as_mut() {
@@ -253,7 +257,8 @@ impl EditorView {
 #[cfg(test)]
 mod tests {
     use super::{VideoAsk, ahead, behind, first_kept, jumped, last_kept, nearest, new_span, stepped};
-    use crate::config::EditorState;
+    use crate::config::{EditorState, EditorTool};
+    use crate::render::{LogicalPoint, LogicalRect};
     use crate::screen_tools::{Document, EditLabel, KeptRanges, MarkKind, Pixel, StillRect, TimeSpan};
     use std::time::{Duration, Instant};
     use crate::ui::snap_editor::edit::Edit;
@@ -499,5 +504,58 @@ mod tests {
         assert_eq!(step(3_966, TransportPart::FrameForward), seek(5_000), "the tick after 3 966 is in the gap");
         assert_eq!(step(5_000, TransportPart::FrameBack), seek(3_999));
         assert_eq!(step(8_966, TransportPart::FrameForward), seek(8_966), "nothing kept ahead: it stays");
+    }
+
+    #[test]
+    fn play_on_the_last_kept_frame_or_past_it_starts_over_from_the_first_kept_frame() {
+        let play_from = |playhead: u64| {
+            let (mut view, mut document) = cut_video();
+            at(&mut view, playhead, false);
+            view.transport(TransportPart::PlayPause, &mut document);
+            view.take_video_asks()
+        };
+        let over = [VideoAsk::Seek { ms: 1_000, exact: true }, VideoAsk::Play];
+        assert_eq!(play_from(8_999), over, "the last kept frame, a cut tail after it");
+        assert_eq!(play_from(9_500), over, "inside the cut tail");
+        assert_eq!(play_from(10_000), over, "the recording's end, never through the removed head");
+        assert_eq!(play_from(8_000), [VideoAsk::Play], "inside a kept range it plays on");
+        let (mut view, mut document) = video(10_000);
+        at(&mut view, 10_000, false);
+        view.transport(TransportPart::PlayPause, &mut document);
+        assert_eq!(view.take_video_asks(), [VideoAsk::Seek { ms: 0, exact: true }, VideoAsk::Play], "an uncut recording from its start");
+        at(&mut view, 0, false);
+        view.transport(TransportPart::PlayPause, &mut document);
+        assert_eq!(view.take_video_asks(), [VideoAsk::Play]);
+    }
+
+    #[test]
+    fn arming_crop_or_text_or_starting_a_crop_while_the_recording_plays_pauses_it_first() {
+        let (mut view, _) = video(10_000);
+        at(&mut view, 1_000, true);
+        assert!(!view.arm(EditorTool::Select) && view.take_video_asks().is_empty(), "Select is no edit");
+        view.arm(EditorTool::Text);
+        assert_eq!(view.take_video_asks(), [VideoAsk::Pause]);
+        view.arm(EditorTool::Crop);
+        assert_eq!(view.take_video_asks(), [VideoAsk::Pause]);
+        view.zoom.set_canvas(LogicalRect { left: 0.0, top: 0.0, right: 1000.0, bottom: 600.0 });
+        assert!(view.begin_crop(LogicalPoint { x: 500.0, y: 300.0 }), "a drag of the crop");
+        assert_eq!(view.take_video_asks(), [VideoAsk::Pause]);
+        at(&mut view, 1_000, false);
+        view.arm(EditorTool::Text);
+        assert!(view.take_video_asks().is_empty(), "paused already");
+    }
+
+    #[test]
+    fn the_selection_shows_no_frame_or_grip_while_the_recording_plays() {
+        let (mut view, mut document) = video(10_000);
+        let id = document.add_with_span(text(), INK, 16.0, TimeSpan::new(0, 10_000, 10_000)).expect("a mark");
+        view.select_only(id);
+        at(&mut view, 1_000, false);
+        let paused = view.chrome(&document, &[]);
+        assert!(!paused.frames.is_empty() && !paused.grips.is_empty(), "paused: the box and its grips");
+        at(&mut view, 1_000, true);
+        let playing = view.chrome(&document, &[]);
+        assert!(playing.frames.is_empty() && playing.grips.is_empty(), "{playing:?}");
+        assert_eq!(view.selection(), [id], "still selected once it pauses");
     }
 }

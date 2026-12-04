@@ -4,12 +4,15 @@
 //! the source's video really spends, works out the plan, paints each plate
 //! once (`plates`), then writes the kept frames to a partial file beside
 //! where the export goes, each followed by the sound up to its end, cut to
-//! the same runs; the finished partial then takes its place (`output`). The
-//! cancel is read after every frame; the progress is a percent, signalled
+//! the same runs (`export_sound`); the finished partial then takes its place
+//! (`output`). The cancel is read after every frame and once more right
+//! before the partial takes its place; the progress is a percent, signalled
 //! when it changes. A cancel or a failure deletes the partial it made; the
 //! outcome waits for the UI, signalled once. Without a hardware encoder an
 //! output past the software encoder's 1080p is refused before anything is
-//! written, as is one the volume has no room for.
+//! written, as is one the volume has no room for, and so is one the hardware
+//! encoder will only write with B-frames. A source whose rate cannot be read
+//! is taken to spend what the recorder aims at for its size.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -18,6 +21,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 // -- Crate Imports --
 use super::export_guard::guarded;
+use super::export_sound::SoundTrack;
 use super::history::RecordingFollow;
 use super::output::{OutputFailure, OutputTo, finish};
 use super::player::PlayerRelease;
@@ -25,11 +29,13 @@ use super::plates::paint_plates;
 use crate::app::loop_worker::LoopWorker;
 use crate::app::workers::WorkerSpawnError;
 use crate::platform::{
-    ExportFormat, ExportRun, ExportSource, SoundSource, SystemEvent, Transcode, VideoEditFailure, WorkerPoster, free_space,
-    probe_video_encoders, start_media, stored_video,
+    ExportFormat, ExportRun, ExportSource, SoundSource, SystemEvent, VideoEditFailure, VideoEditStep, WorkerPoster, average_bitrate,
+    free_space, probe_video_encoders, start_media, stored_video,
 };
 use crate::render::RenderDevice;
-use crate::screen_tools::{DocumentState, ExportPlan, PieceCut, SOFTWARE_LIMIT, SoundPiece, export_estimate, export_has_room, sound_pieces};
+use crate::screen_tools::{
+    DocumentState, ExportPlan, FRAMES_PER_SECOND, SOFTWARE_LIMIT, export_estimate, export_has_room, sound_pieces, source_rate,
+};
 
 /// What to export.
 pub(in crate::app::state::snap_editor) struct ExportRequest {
@@ -103,10 +109,13 @@ pub(super) struct ExportShared {
     outcome: Mutex<Option<ExportOutcome>>,
 }
 
-/// An export under way. Dropping it cancels the export and waits for it.
+/// An export under way. Dropping it cancels the export and lets its thread
+/// go without waiting: the thread ends on its own at the next frame, or
+/// right before its partial would take its place, and takes the partial
+/// away.
 pub(in crate::app::state::snap_editor) struct ExportJob {
     shared: Arc<ExportShared>,
-    _worker: LoopWorker<()>,
+    worker: Option<LoopWorker<()>>,
 }
 
 impl ExportJob {
@@ -115,7 +124,7 @@ impl ExportJob {
         let shared = Arc::new(ExportShared::default());
         let worker_shared = Arc::clone(&shared);
         let worker = LoopWorker::spawn("snap-export", move |_, _| run_export(&request, &worker_shared, poster))?;
-        Ok(ExportJob { shared, _worker: worker })
+        Ok(ExportJob { shared, worker: Some(worker) })
     }
 
     /// How much is written, in percent of the output.
@@ -123,8 +132,9 @@ impl ExportJob {
         self.shared.percent.load(Ordering::Relaxed)
     }
 
-    /// Stop before the next frame; the outcome says so. A written export
-    /// already on its way to where it goes is not stopped.
+    /// Stop before the next frame, or before the written export takes its
+    /// place; the outcome says so. One already taking its place is not
+    /// stopped.
     pub(in crate::app::state::snap_editor) fn cancel(&self) {
         self.shared.cancel.store(true, Ordering::Relaxed);
     }
@@ -138,6 +148,7 @@ impl ExportJob {
 impl Drop for ExportJob {
     fn drop(&mut self) {
         self.cancel();
+        self.worker.take().into_iter().for_each(LoopWorker::release);
     }
 }
 
@@ -171,8 +182,9 @@ fn write_and_finish(request: &ExportRequest, partial: &Path, shared: &ExportShar
         Err(failure) => Err(failure.into()),
     };
     match written {
-        Ok(Some(exported)) => match finish(request, partial, exported) {
-            Ok(path) => ExportOutcome::Saved { path, exported },
+        Ok(Some(exported)) => match finish(request, partial, exported, &shared.cancel) {
+            Ok(Some(path)) => ExportOutcome::Saved { path, exported },
+            Ok(None) => ExportOutcome::Cancelled,
             Err(failure) => ExportOutcome::Failed(ExportFailure::Output(failure)),
         },
         cancelled_or_failed => {
@@ -199,10 +211,11 @@ pub(super) fn export(
     let source = ExportSource::open(&request.source)?;
     let facts = source.facts();
     let spent = stored_video(&request.source)?.bits_per_second().or(facts.bits_per_second.map(f64::from));
-    let source_bits = spent.unwrap_or(0.0).min(f64::from(u32::MAX)) as u32;
+    let source_bits = source_rate(spent, average_bitrate(facts.width, facts.height, FRAMES_PER_SECOND));
     let plan = ExportPlan::new(kept, (facts.width, facts.height), state.crop, source_bits, &state.marks).ok_or(ExportFailure::NothingKept)?;
     let (width, height) = (plan.area[2], plan.area[3]);
-    if !hardware && (width.max(height) > SOFTWARE_LIMIT.longest || width.min(height) > SOFTWARE_LIMIT.shortest) {
+    let software_fits = width.max(height) <= SOFTWARE_LIMIT.longest && width.min(height) <= SOFTWARE_LIMIT.shortest;
+    if !hardware && !software_fits {
         return Err(ExportFailure::NeedsHardware);
     }
     let estimate = export_estimate((plan.output_length() / 10_000) as u64, plan.target_bits);
@@ -219,13 +232,16 @@ pub(super) fn export(
         eprintln!("hexway: an export goes without its sound: {failure}");
         None
     });
-    let format = ExportFormat { area: plan.area, target_bits: plan.target_bits, hardware, sound: sound.is_some() };
+    let format = ExportFormat { area: plan.area, target_bits: plan.target_bits, hardware, software_fits, sound: sound.is_some() };
     let runs = plan.timed_runs().into_iter().map(|(start, end, output)| ExportRun { start, end, output }).collect();
-    let mut transcode = source.begin(partial, format, runs, &plates)?;
+    let mut transcode = source.begin(partial, format, runs, &plates).map_err(|failure| match failure.step {
+        VideoEditStep::BFrames => ExportFailure::NeedsHardware,
+        _ => ExportFailure::Video(failure),
+    })?;
     *made = true;
     drop(plates);
     let has_sound = sound.is_some();
-    let mut track = sound.map(|source| SoundTrack { source, pieces: sound_pieces(&plan.runs), next: 0, cut: None, packet: Vec::new() });
+    let mut track = sound.map(|source| SoundTrack::new(source, sound_pieces(&plan.runs)));
     let total = plan.output_length().max(1);
     while let Some(written) = transcode.step()? {
         if let Some(track) = &mut track {
@@ -246,46 +262,4 @@ pub(super) fn export(
     transcode.finish()?;
     let duration_ms = (plan.output_length() / 10_000) as u64;
     Ok(Some(Exported { duration_ms, width, height, sound: has_sound }))
-}
-
-/// The export's sound: the source's, read a piece at a time from a seek to
-/// the piece's start, cut as it comes.
-struct SoundTrack {
-    source: SoundSource,
-    pieces: Vec<SoundPiece>,
-    /// The piece read after the one being cut.
-    next: usize,
-    cut: Option<PieceCut>,
-    packet: Vec<i16>,
-}
-
-impl SoundTrack {
-    /// Write the sound up to output time `until`, in 100-nanosecond units,
-    /// or past it to the end of the packet that reaches it.
-    fn write_to(&mut self, transcode: &mut Transcode, until: i64) -> Result<(), VideoEditFailure> {
-        loop {
-            if self.cut.is_none_or(|cut| cut.is_done()) {
-                let Some(&piece) = self.pieces.get(self.next) else {
-                    return Ok(());
-                };
-                let (ms, from) = piece.seek_point();
-                self.source.seek(ms)?;
-                (self.next, self.cut) = (self.next + 1, Some(PieceCut::new(piece, from)));
-            }
-            let Some(cut) = self.cut.as_mut() else {
-                return Ok(());
-            };
-            if cut.given_to() >= until {
-                return Ok(());
-            }
-            self.packet.clear();
-            if !self.source.ended() {
-                self.source.read(&mut self.packet)?;
-            }
-            let block = if self.packet.is_empty() { cut.rest() } else { cut.take(&self.packet) };
-            if let Some(block) = block {
-                transcode.write_sound(block.time, block.length, &block.samples)?;
-            }
-        }
-    }
 }

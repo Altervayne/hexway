@@ -229,7 +229,7 @@ pub use installer_window::{InstallerWindow, bring_installer_forward, create_inst
 pub use quit_for_setup::{running_hexways, wait_for_exit};
 pub use recording::{
     CapturedSound, ClickSource, ClockWake, EncoderProbe, FirstFrame, FrameClock, FrameNews, RawClick, RecordingFailure,
-    RecordingSetup, RecordingStop, RingInk, RingMark, ScreenRecorder, SoundCapture, SoundDevice, SoundFailure, first_frame, lower_thread_priority,
+    RecordingSetup, RecordingStop, RingInk, RingMark, ScreenRecorder, SoundCapture, SoundDevice, SoundFailure, average_bitrate, first_frame, lower_thread_priority,
     microphone_present, performance_time, probe_video_encoders, screen_present,
 };
 #[cfg(test)]
@@ -277,7 +277,7 @@ pub(crate) use tray::{
     TRAY_THREAD_NAMES, process_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
-pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, VideoFacts, VideoSource, start_media};
+pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, VideoEditStep, VideoFacts, VideoSource, start_media};
 pub use video_edit::{ExportFormat, ExportPlate, ExportRun, ExportSource, Transcode, stored_video};
 pub use capture_exclusion::{other_overlay_shows, set_capture_exclusion};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};

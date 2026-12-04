@@ -73,11 +73,15 @@ impl EditorView {
     }
 
     /// `tool` is armed. Whether the view changed: any tool but Select drops
-    /// the selection.
+    /// the selection. Over a recording that plays, Crop and Text pause it
+    /// first.
     pub fn arm(&mut self, tool: EditorTool) -> bool {
         // The tools a video's rail leaves off cannot be armed by a key either.
         if self.video.is_some() && !on_video_rail(tool) {
             return false;
+        }
+        if tool != EditorTool::Select {
+            self.pause_for_edit();
         }
         let mut changed = std::mem::replace(&mut self.tool, tool) != tool;
         if tool != EditorTool::Select {

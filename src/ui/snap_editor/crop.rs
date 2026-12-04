@@ -193,7 +193,8 @@ impl EditorView {
 
     /// A press at `at` with Crop armed and no menu open, over the canvas:
     /// whether it began a drag. A grip pulls, the inside moves, and the rest
-    /// of the still sweeps a new rectangle.
+    /// of the still sweeps a new rectangle; a recording that plays pauses
+    /// first.
     pub(super) fn begin_crop(&mut self, at: LogicalPoint) -> bool {
         let ready = self.tool == EditorTool::Crop && !self.menu_open && !self.zoom_menu_open && self.over_canvas(at);
         if !ready {
@@ -206,6 +207,7 @@ impl EditorView {
             None if self.zoom.still_rect().contains(at) => Grab::Fresh,
             None => return false,
         };
+        self.pause_for_edit();
         self.crop.drag = Some(CropDrag { grab, start: rect, from: on, to: on, shift: false });
         true
     }

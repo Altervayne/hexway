@@ -8,6 +8,6 @@ mod export_plan;
 mod export_space;
 mod sound_cut;
 
-pub(crate) use export_plan::ExportPlan;
+pub(crate) use export_plan::{ExportPlan, source_rate};
 pub(crate) use export_space::{export_estimate, export_has_room};
 pub(crate) use sound_cut::{PieceCut, SoundPiece, sound_pieces};

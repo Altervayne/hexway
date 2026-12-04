@@ -2,22 +2,28 @@
 //! frame or a state in its slot; every editor with a player takes its newest
 //! frame as the base its document draws over, follows where the player is
 //! (the playhead, playing, muted) and draws again only when something moved.
-//! A recording still waiting on its player is moved on first. The pointer's
-//! answers of the window that says a recording cannot be edited are carried
-//! out here too.
+//! A recording still waiting on its player is moved on first, and a player
+//! that failed or broke off in an open window is started again at the
+//! playhead, the status bar saying so. The pointer's answers of the window
+//! that says a recording cannot be edited are carried out here too.
 
 // -- Crate Imports --
 use super::super::super::AppState;
 use super::super::super::start_runs::folder_request;
 use super::super::EditorInstance;
+use super::editing::VideoEditing;
 use crate::platform::{LaunchRequest, WindowHandle};
+use crate::ui::copy::VIDEO_PLAYER_AGAIN;
 use crate::ui::{CannotEditAct, EditorOutcome};
 
 impl AppState {
-    /// A player has something new: move the openings on, then give each
-    /// editor the frame and the state its player holds.
+    /// A player has something new: move the openings on, start again the
+    /// players that stopped, then give each editor the frame and the state
+    /// its player holds.
     pub(in crate::app::state) fn on_player_frame_ready(&mut self) {
         self.advance_video_opens();
+        let stopped: Vec<u32> = self.snap_editors.open.iter().filter(|editor| editor.video.as_ref().is_some_and(VideoEditing::needs_restart)).map(|editor| editor.serial).collect();
+        stopped.into_iter().for_each(|serial| self.restart_video_player(serial));
         if self.render_device_lost {
             return;
         }
@@ -50,6 +56,20 @@ impl AppState {
         }
         if let Some(error) = failure {
             self.note_render_failure("Hexsnap editor frame upload failed", &error);
+        }
+    }
+
+    /// Start the player of editor `serial` again at the playhead; the status
+    /// bar says so once one started.
+    pub(super) fn restart_video_player(&mut self, serial: u32) {
+        let (line, poster) = (self.catalog().text(VIDEO_PLAYER_AGAIN).to_owned(), self.host.handle().worker_poster());
+        let Some(editor) = self.snap_editors.open.iter_mut().find(|editor| editor.serial == serial) else {
+            return;
+        };
+        let at = editor.view.playhead_ms().unwrap_or(0);
+        if editor.video.as_mut().is_some_and(|video| video.reopen(poster, at)) {
+            editor.view.set_outcome(Some((line, true)));
+            editor.handle.invalidate_all();
         }
     }
 

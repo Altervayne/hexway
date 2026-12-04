@@ -3,7 +3,9 @@
 //! and one that snaps to nothing goes. The output is the part of the picture
 //! the crop keeps, each side even. Its bit rate is the source's own bits per
 //! pixel per frame over the output's pixels, never above the source's rate,
-//! so a crop or a cut only ever makes a file smaller. The marks show over
+//! so a crop or a cut only ever makes a file smaller; a source whose rate
+//! cannot be read counts as spending what the recorder aims at for its size,
+//! so the ceiling and the room it needs stay real. The marks show over
 //! stretches of output, each with the same marks throughout: a stretch
 //! breaks where a run starts or ends or a mark's span does, its marks are
 //! those that show at the moment of the source it starts on, and stretches
@@ -113,6 +115,16 @@ fn kept_area((width, height): (u32, u32), crop: Option<VirtualRect>) -> Option<[
     (kept_width > 0 && kept_height > 0).then_some([left as u32, top as u32, kept_width, kept_height])
 }
 
+/// The rate a source spends, in bits a second: `spent`, as read from its
+/// stream, or `recorder_bits`, what the recorder aims at for its size, when
+/// that cannot be read. Never below one.
+pub fn source_rate(spent: Option<f64>, recorder_bits: u32) -> u32 {
+    match spent {
+        Some(bits) if bits >= 1.0 => bits.min(f64::from(u32::MAX)) as u32,
+        _ => recorder_bits.max(1),
+    }
+}
+
 /// The rate an output `output` large aims under: the source's bits per
 /// pixel over the output's pixels, at most the source's rate, at least one.
 fn target_bits(source_bits: u32, (width, height): (u32, u32), (output_width, output_height): (u32, u32)) -> u32 {
@@ -171,7 +183,8 @@ fn plate_spans(runs: &[TickRun], marks: &[Arc<Mark>]) -> Vec<PlateSpan> {
 mod tests {
     use std::sync::Arc;
 
-    use super::{ExportPlan, PlateSpan, TickRun, kept_area, target_bits};
+    use super::super::export_space::export_estimate;
+    use super::{ExportPlan, PlateSpan, TickRun, kept_area, source_rate, target_bits};
     use crate::screen_tools::session::frame_set::{Pixel, VirtualRect};
     use crate::screen_tools::snap::editor::kept_ranges::KeptRanges;
     use crate::screen_tools::snap::editor::mark::{Mark, MarkId, MarkKind, TimeSpan};
@@ -220,6 +233,23 @@ mod tests {
         let crop = VirtualRect { left: 100, top: 100, right: 1060, bottom: 640 };
         let cropped = ExportPlan::new(&kept(&[]), PICTURE, Some(crop), SOURCE_BITS, &[]).expect("a crop");
         assert_eq!((cropped.area, cropped.target_bits), ([100, 100, 960, 540], SOURCE_BITS / 4));
+    }
+
+    #[test]
+    fn a_source_whose_rate_cannot_be_read_aims_at_the_recorder_s_rate_for_the_output() {
+        // What the recorder aims at for 1920 x 1080 at 30 frames a second.
+        let recorder = 6_220_800;
+        assert_eq!(source_rate(Some(4_500_000.4), recorder), 4_500_000, "a rate read is kept");
+        assert_eq!(source_rate(None, recorder), recorder);
+        assert_eq!(source_rate(Some(0.0), recorder), recorder, "a stream read as spending nothing");
+        assert_eq!(source_rate(Some(f64::NAN), recorder), recorder);
+        assert_eq!(source_rate(Some(1e12), recorder), u32::MAX, "held to what the encoder takes");
+        assert_eq!(source_rate(None, 0), 1);
+        let crop = VirtualRect { left: 0, top: 0, right: 960, bottom: 540 };
+        let cropped = ExportPlan::new(&kept(&[]), PICTURE, Some(crop), source_rate(None, recorder), &[]).expect("a crop");
+        assert_eq!(cropped.target_bits, recorder / 4, "the recorder's rate for the output's size");
+        let estimate = export_estimate((cropped.output_length() / 10_000) as u64, cropped.target_bits);
+        assert_eq!(estimate, 2_332_800, "ten seconds at that rate, and a fifth");
     }
 
     #[test]

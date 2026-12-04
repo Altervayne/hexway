@@ -1,7 +1,7 @@
 //! The video editor's words: the dock's Cut button and key letters, the
 //! readout's total, the status line of the cuts made, the lines of the Done
-//! menu that differ from a still's, and the window that says a recording
-//! cannot be edited.
+//! menu that differ from a still's, the export's and the player's lines, and
+//! the window that says a recording cannot be edited.
 
 // -- Crate Imports --
 use crate::locale::{PluralKey, TemplateKey, TextKey};
@@ -46,6 +46,8 @@ pub const VIDEO_EXPORT_FAILED: TextKey = TextKey::new("hexsnap.video_export_fail
 pub const VIDEO_EXPORT_NO_SPACE: TemplateKey<2> = TemplateKey::new("hexsnap.video_export_no_space", ["drive", "size"]);
 pub const VIDEO_NEEDS_HARDWARE: TextKey = TextKey::new("hexsnap.video_needs_hardware");
 pub const VIDEO_RETRY: TextKey = TextKey::new("hexsnap.video_retry");
+/// The status bar when the video player stopped and was started again.
+pub const VIDEO_PLAYER_AGAIN: TextKey = TextKey::new("hexsnap.video_player_again");
 /// The window in place of the editor for a recording that cannot be edited.
 pub const VIDEO_CANT_TITLE: TextKey = TextKey::new("hexsnap.video_cant_title");
 pub const VIDEO_CANT_BODY: TextKey = TextKey::new("hexsnap.video_cant_body");

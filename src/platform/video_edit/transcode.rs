@@ -10,10 +10,10 @@
 //! would put a later picture under an earlier frame's time. A frame that a
 //! cut runs through is split: the part before the cut ends its stretch and
 //! the part after starts the next. The writer is the recorder's, on the
-//! source's device, asking the hardware encoder for no B-frames and the
-//! software one for its tuned quality level, each with the target as its
-//! ceiling, a keyframe every two seconds and the High profile where the
-//! encoder takes it.
+//! source's device, asking the hardware encoder for no B-frames, which it
+//! must take, and the software one for its tuned quality level, each with
+//! the target as its ceiling, a keyframe every two seconds and the High
+//! profile where the encoder takes it.
 
 // -- Std Imports --
 use std::path::Path;
@@ -52,6 +52,8 @@ pub struct ExportFormat {
     pub target_bits: u32,
     /// Encode on the hardware encoder, the software one after it fails.
     pub hardware: bool,
+    /// The software encoder takes the area's size.
+    pub software_fits: bool,
     /// Give the file a sound stream.
     pub sound: bool,
 }
@@ -220,25 +222,37 @@ fn place(run: ExportRun, (start, end): (i64, i64)) -> Placed {
 }
 
 /// A writer on a new file at `partial` for `format`: the hardware encoder
-/// first when asked, then the software one; each with the High profile,
-/// then Main, then the encoder's own. A taken name is refused at once.
+/// first when asked, then the software one when it takes the size; each with
+/// the High profile, then Main, then the encoder's own. A taken name is
+/// refused at once. A hardware encoder that will not write without B-frames
+/// is never used with them: the software encoder writes instead, and with a
+/// size it does not take the export is refused.
 fn writer_for(device: &RecordingDevice, partial: &Path, format: ExportFormat, frame_rate: u32) -> Result<VideoWriter, VideoEditFailure> {
     let size = (format.area[2], format.area[3]);
-    let encoders: &[bool] = if format.hardware { &[true, false] } else { &[false] };
     let profiles = [Some(eAVEncH264VProfile_High.0 as u32), Some(eAVEncH264VProfile_Main.0 as u32), None];
     let mut last = refused_at(VideoEditStep::Write);
-    for &hardware in encoders {
+    for hardware in encoders(format) {
         for profile in profiles {
             let encoder = export_settings(hardware, format.target_bits, frame_rate, profile);
             let writer_format = WriterFormat { input: size, output: size, frame_rate, hardware, sound: format.sound, encoder };
             match VideoWriter::create(device, partial, writer_format) {
                 Ok(writer) => return Ok(writer),
                 Err(failure) if failure.step == RecordingStep::File => return Err(written(VideoEditStep::Write)(failure)),
+                Err(failure) if failure.step == RecordingStep::Settings => {
+                    eprintln!("hexway: the hardware encoder will not write without B-frames, so it does not write this export");
+                    last = refused_at(VideoEditStep::BFrames);
+                    break;
+                }
                 Err(failure) => last = written(VideoEditStep::Write)(failure),
             }
         }
     }
     Err(last)
+}
+
+/// The encoders an export of `format` tries, in order: hardware is true.
+fn encoders(format: ExportFormat) -> Vec<bool> {
+    [true, false].into_iter().filter(|hardware| if *hardware { format.hardware } else { format.software_fits }).collect()
 }
 
 /// What an export asks of the hardware encoder, or of the software one.
@@ -251,6 +265,7 @@ fn export_settings(hardware: bool, target_bits: u32, frame_rate: u32, profile: O
         profile,
         b_frames: Some(if hardware { 0 } else { SOFTWARE_B_FRAMES }),
         gop: Some(KEYFRAME_SECONDS * frame_rate),
+        b_frames_required: hardware,
     }
 }
 
@@ -271,7 +286,7 @@ fn written(step: VideoEditStep) -> impl Fn(RecordingFailure) -> VideoEditFailure
 
 #[cfg(test)]
 mod tests {
-    use super::{ExportRun, Placed, export_settings, frames_a_second, place};
+    use super::{ExportFormat, ExportRun, Placed, encoders, export_settings, frames_a_second, place};
 
     const RUN: ExportRun = ExportRun { start: 1_000_000, end: 2_000_000, output: 300_000 };
 
@@ -302,5 +317,14 @@ mod tests {
         assert_eq!((software.b_frames, software.profile, software.target_bits), (Some(2), Some(100), 5_000_000));
         assert!(software.quality.is_some_and(|level| level < 100));
         assert_eq!((frames_a_second((30, 1)), frames_a_second((30_000, 1001)), frames_a_second((0, 0))), (30, 30, 1));
+        assert!(hardware.b_frames_required && !software.b_frames_required, "only the hardware encoder must go without them");
+    }
+
+    #[test]
+    fn the_software_encoder_follows_the_hardware_one_only_for_a_size_it_takes() {
+        let format = |hardware, software_fits| ExportFormat { area: [0, 0, 1920, 1080], target_bits: 1, hardware, sound: false, software_fits };
+        assert_eq!(encoders(format(true, true)), [true, false]);
+        assert_eq!(encoders(format(true, false)), [true], "past 1080p the hardware encoder alone");
+        assert_eq!(encoders(format(false, true)), [false]);
     }
 }

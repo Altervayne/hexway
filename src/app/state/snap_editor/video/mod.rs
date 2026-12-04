@@ -12,8 +12,9 @@
 //! their windows. What the person asks of a player, with the dock, the keys
 //! and the timeline, is carried to it by `transport`, which also pauses the
 //! player of a window that loses the front. An export runs on a thread of
-//! its own (`export_worker`), and what it wrote goes where Done or Save as
-//! sends it (`output`), the history following (`history`). Done, Save as and
+//! its own (`export_worker`, its sound cut by `export_sound`), and what it
+//! wrote goes where Done or Save as sends it (`output`), the history
+//! following (`history`). Done, Save as and
 //! Retry start the export (`export_run`), and the window answers only Close,
 //! Cancel and the question a close asks while it runs (`export_input`); what
 //! it came to is said, acted on and noted in the history by `export_land`.
@@ -25,6 +26,7 @@ mod export_input;
 mod export_land;
 mod export_request;
 mod export_run;
+mod export_sound;
 #[cfg(test)]
 mod export_tests;
 mod export_worker;

@@ -68,10 +68,15 @@ pub enum VideoEditStep {
     Sound,
     /// Opening or feeding the sound output.
     SoundOut,
+    /// Playing the recording: the player broke off.
+    Play,
     /// Drawing the marks over an export's frames.
     Plates,
     /// Creating an export's file or writing to it.
     Write,
+    /// The hardware encoder would not write without B-frames, and the
+    /// software encoder does not take the size.
+    BFrames,
     /// Finishing an export's file.
     Finish,
 }
@@ -88,8 +93,10 @@ impl VideoEditStep {
             VideoEditStep::Pixels => "copying a frame's pixels",
             VideoEditStep::Sound => "reading the recording's sound",
             VideoEditStep::SoundOut => "playing the sound",
+            VideoEditStep::Play => "playing the recording",
             VideoEditStep::Plates => "drawing the marks over the export",
             VideoEditStep::Write => "writing the export",
+            VideoEditStep::BFrames => "turning off the hardware encoder's B-frames",
             VideoEditStep::Finish => "finishing the export",
         }
     }

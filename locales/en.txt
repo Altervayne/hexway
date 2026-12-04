@@ -5947,9 +5947,10 @@ video_replace_hint = Overwrites the recording.
 video_replace_off = The recording changed on disk.
 video_save_as_hint = Choose a name and a folder.
 # What the editor's window says in place of the editor when a recording cannot
-# be edited: this Windows has no H.264 decoder, or the file has no index.
+# be edited: this Windows has no H.264 decoder, or the file is damaged or holds
+# no video.
 video_cant_title = Can't edit this recording
-video_cant_body = This Windows has no H.264 decoder, or the recovered file has no index. You can still open it.
+video_cant_body = This Windows has no H.264 decoder, or the file is damaged or holds no video. You can still open it.
 # The file type in the Save dialog's type list when an edited video is saved.
 video_output_type = MP4 video
 # Reasons after "Not saved:" when an edited video is not saved: a recording
@@ -5979,6 +5980,9 @@ video_retry = Retry
 # The drive lacks room for the export. {drive}: the drive, as D:. {size}: what
 # the export is expected to need, as 1.2 GB.
 video_export_no_space = Not enough space on {drive} - about {size} needed.
+# The status bar when the video player stopped and was started again where the
+# playhead is.
+video_player_again = The video player stopped and started again.
 # The chip once Text mode copied what it read. {count}: how many lines.
 text_copied[one] = Copied {count} line of text
 text_copied[other] = Copied {count} lines of text

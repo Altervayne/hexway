@@ -1,7 +1,8 @@
 //! Done, Save as... and Retry on a recording: an export of the editor's
 //! document. Done keeps both or replaces, as its menu chose; Save as asks for
 //! a place first. Each starts only while no recording runs (it holds the
-//! encoder), with Replace only while the recording is still the file the
+//! encoder) and the window's player is on the recording (one gone is started
+//! again first), with Replace only while the recording is still the file the
 //! window opened, and runs on a thread of its own while the window sits under
 //! the scrim. Its percent redraws the status bar only when it changes. What
 //! the window answers meanwhile is `export_input`, and what the export came
@@ -62,8 +63,8 @@ impl Exports {
         self.running.is_some()
     }
 
-    /// Stop the export under way: dropping its job cancels it, waits for its
-    /// thread and leaves no partial.
+    /// Stop the export under way: dropping its job cancels it and lets its
+    /// thread go without waiting; the thread takes its partial away.
     pub(super) fn stop(&mut self) {
         self.running = None;
     }
@@ -123,7 +124,8 @@ impl AppState {
 
     /// Start exporting the recording of editor `serial` as `wanted`, unless
     /// a recording runs or Replace is no longer allowed; the status bar says
-    /// why.
+    /// why. A window whose player is gone starts one again first and says
+    /// so, and Done can be pressed again.
     pub(in crate::app::state::snap_editor) fn start_video_export(&mut self, serial: u32, wanted: Wanted) {
         self.drop_editor_tip();
         if let Some(why) = self.video_export_refused() {
@@ -131,9 +133,14 @@ impl AppState {
             return self.say_video(serial, Some(line), None);
         }
         let found = self.snap_editors.open.iter().find(|editor| editor.serial == serial);
-        let Some((source, known, history)) = found.and_then(|editor| editor.video.as_ref()).filter(|video| video.player.is_some() && !video.exports.running()).map(|video| (video.path.clone(), video.exports.known, video.exports.history.clone())) else {
+        let Some(video) = found.and_then(|editor| editor.video.as_ref()).filter(|video| !video.exports.running()) else {
             return;
         };
+        if !video.player_lives() {
+            return self.restart_video_player(serial);
+        }
+        let (source, known, history) = (video.path.clone(), video.exports.known, video.exports.history.clone());
+        let wanted = wanted.onto(&source);
         if wanted == Wanted::Replace && let Err(failure) = check(&source, Some(known)) {
             if let Some(editor) = self.snap_editors.open.iter_mut().find(|editor| editor.serial == serial) {
                 editor.view.set_replace_offered(false);

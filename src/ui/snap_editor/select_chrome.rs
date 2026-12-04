@@ -3,7 +3,7 @@
 //! selected mark, the grips of a lone selected mark (a 10 DIP disc of the base
 //! surface under an 8 DIP one of the text colour, the lit grip 12 under an
 //! accent one), and the marquee a sweep makes. An arrow shows its two ends
-//! alone, with no frame.
+//! alone, with no frame. Over a recording that plays only the marquee shows.
 
 // -- Crate Imports --
 use super::EditorView;
@@ -40,7 +40,11 @@ pub(super) struct Chrome {
 impl EditorView {
     /// The chrome of the selection: each mark as `live` has it, else as the
     /// `document` does. A grip is lit under the pointer and while it pulls.
+    /// A recording that plays shows no frame and no grip over its picture.
     pub(super) fn chrome(&self, document: &Document, live: &[Mark]) -> Chrome {
+        if self.playback().is_some_and(|(playing, _)| playing) {
+            return Chrome { marquee: self.marquee(), ..Chrome::default() };
+        }
         let shown = |id: MarkId| live.iter().find(|mark| mark.id == id).or_else(|| document.mark(id).map(|mark| mark.as_ref()));
         let marks: Vec<&Mark> = self.selection.iter().filter_map(|id| shown(*id)).filter(|mark| self.shows(mark)).collect();
         let lit = match self.drag {

@@ -40,6 +40,9 @@ pub(in crate::platform) struct EncoderSettings {
     pub(in crate::platform) b_frames: Option<u32>,
     /// Frames from one keyframe to the next.
     pub(in crate::platform) gop: Option<u32>,
+    /// An encoder that refuses `b_frames` refuses the writer, rather than
+    /// keep its own count.
+    pub(in crate::platform) b_frames_required: bool,
 }
 
 impl EncoderSettings {
@@ -54,6 +57,7 @@ impl EncoderSettings {
             profile: None,
             b_frames: None,
             gop: None,
+            b_frames_required: false,
         }
     }
 }
@@ -120,8 +124,9 @@ pub(super) fn input_type(format: WriterFormat) -> windows::core::Result<IMFMedia
     Ok(media_type)
 }
 
-/// The average bit rate told the encoder for frames of `width` by `height`.
-fn average_bitrate(width: u32, height: u32, frame_rate: u32) -> u32 {
+/// The average bit rate told the encoder for frames of `width` by `height`:
+/// what a recording of that size aims at.
+pub fn average_bitrate(width: u32, height: u32, frame_rate: u32) -> u32 {
     let bits = u128::from(width) * u128::from(height) * u128::from(frame_rate) * BITS_PER_PIXEL_TENTHS / 10;
     bits.min(u128::from(u32::MAX)) as u32
 }
