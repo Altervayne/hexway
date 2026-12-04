@@ -1,13 +1,18 @@
 //! The recorder's own D3D11 device, on the graphics adapter that shows the
 //! recorded screen, so its frames never cross adapters and the encoder on a
-//! two-GPU laptop is the one beside them. Never Hexway's render device: that
+//! two-GPU laptop is the one beside them; work on a finished file, which no
+//! screen ties to an adapter, makes one on the default hardware adapter. A
+//! device manager on it hands it to Media Foundation's readers and writers.
+//! Never Hexway's render device: that
 //! one and its context belong to the UI thread. The device is made with
 //! video support for the encoder, and multithread protected, since Media
 //! Foundation's own threads use it too.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HMODULE, POINT};
-use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1};
+use windows::Win32::Graphics::Direct3D::{
+    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
+};
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
     D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
@@ -16,6 +21,7 @@ use windows::Win32::Graphics::Direct3D11::{
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter1, IDXGIFactory1};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromPoint};
+use windows::Win32::Media::MediaFoundation::{IMFDXGIDeviceManager, MFCreateDXGIDeviceManager};
 use windows::core::Interface;
 
 // -- Crate Imports --
@@ -45,26 +51,37 @@ pub fn screen_present(screen: ScreenRectangle) -> bool {
 }
 
 /// The recorder's device and its immediate context, used only on the
-/// recording thread.
-pub(super) struct RecordingDevice {
-    pub(super) device: ID3D11Device,
-    pub(super) context: ID3D11DeviceContext,
+/// thread that made it.
+pub(in crate::platform) struct RecordingDevice {
+    pub(in crate::platform) device: ID3D11Device,
+    pub(in crate::platform) context: ID3D11DeviceContext,
 }
 
 impl RecordingDevice {
     /// A device on the adapter that shows `monitor`.
     pub(super) fn for_monitor(monitor: HMONITOR) -> Result<RecordingDevice, RecordingFailure> {
-        let adapter = adapter_showing(monitor)?;
+        RecordingDevice::on(Some(&adapter_showing(monitor)?))
+    }
+
+    /// A device on the default hardware adapter, for work no screen ties to
+    /// an adapter: decoding and encoding a finished file.
+    pub(in crate::platform) fn default_adapter() -> Result<RecordingDevice, RecordingFailure> {
+        RecordingDevice::on(None)
+    }
+
+    /// A device on `adapter`, else on the default hardware adapter.
+    fn on(adapter: Option<&IDXGIAdapter1>) -> Result<RecordingDevice, RecordingFailure> {
         let feature_levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0];
         let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
         let mut device: Option<ID3D11Device> = None;
         let mut context: Option<ID3D11DeviceContext> = None;
-        // SAFETY: an adapter this function holds and valid out-params; an
-        // explicit adapter takes the unknown driver type.
+        // An explicit adapter takes the unknown driver type.
+        let driver = if adapter.is_some() { D3D_DRIVER_TYPE_UNKNOWN } else { D3D_DRIVER_TYPE_HARDWARE };
+        // SAFETY: an adapter the caller holds, or none, and valid out-params.
         unsafe {
             D3D11CreateDevice(
-                &adapter,
-                D3D_DRIVER_TYPE_UNKNOWN,
+                adapter.map(|adapter| &**adapter),
+                driver,
                 HMODULE::default(),
                 flags,
                 Some(&feature_levels),
@@ -83,6 +100,19 @@ impl RecordingDevice {
         // is not needed.
         let _ = unsafe { multithread.SetMultithreadProtected(true) };
         Ok(RecordingDevice { device, context })
+    }
+
+    /// A DXGI device manager holding this device, through which Media
+    /// Foundation's readers and writers reach it.
+    pub(in crate::platform) fn manager(&self) -> windows::core::Result<IMFDXGIDeviceManager> {
+        let mut token = 0u32;
+        let mut manager: Option<IMFDXGIDeviceManager> = None;
+        // SAFETY: valid out-params.
+        unsafe { MFCreateDXGIDeviceManager(&mut token, &mut manager) }?;
+        let manager = manager.ok_or_else(windows::core::Error::empty)?;
+        // SAFETY: the live device and the token the manager was made with.
+        unsafe { manager.ResetDevice(&self.device, token) }?;
+        Ok(manager)
     }
 
     /// A texture of `width` by `height` that a frame's crop is copied into

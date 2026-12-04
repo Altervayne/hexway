@@ -1,27 +1,22 @@
-//! The trials' D3D11 device: hardware, on the default adapter, made with
-//! video support and multithread protected as the recorder's is, since
-//! Media Foundation's own threads use it too. One DXGI device manager on it
-//! is shared by the source reader and the sink writer, so a frame stays on
-//! the GPU from the decoder to the encoder: each decoded texture is copied,
-//! cropped, into a texture of its own the encoder reads.
+//! The trials' D3D11 device: the recorder's kind, on the default adapter.
+//! One DXGI device manager on it is shared by the source reader and the
+//! sink writer, so a frame stays on the GPU from the decoder to the
+//! encoder: each decoded texture is copied, cropped, into a texture of its
+//! own the encoder reads.
 
 // -- Windows Imports --
-use windows::Win32::Foundation::HMODULE;
-use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1};
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_BOX, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-    D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11CreateDevice,
-    ID3D11Device, ID3D11DeviceContext, ID3D11Multithread, ID3D11Texture2D,
+    D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_BOX, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
+    ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
-use windows::Win32::Media::MediaFoundation::{
-    IMF2DBuffer, IMFDXGIBuffer, IMFDXGIDeviceManager, IMFSample, MFCreateDXGIDeviceManager, MFCreateDXGISurfaceBuffer,
-    MFCreateSample,
-};
-use windows::core::Interface;
+use windows::Win32::Media::MediaFoundation::{IMF2DBuffer, IMFDXGIDeviceManager, IMFSample, MFCreateDXGISurfaceBuffer, MFCreateSample};
+use windows::core::{HRESULT, Interface};
 
 // -- Crate Imports --
 use super::Area;
+use crate::platform::recording::RecordingDevice;
+pub(super) use crate::platform::video_edit::source::sample_texture;
 
 /// The device, its immediate context and the manager the reader and the
 /// writer share.
@@ -33,51 +28,9 @@ pub(super) struct TrialDevice {
 
 impl TrialDevice {
     pub(super) fn new() -> windows::core::Result<TrialDevice> {
-        let feature_levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0];
-        let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
-        let (mut device, mut context) = (None, None);
-        // SAFETY: valid out-params; the default adapter.
-        unsafe {
-            D3D11CreateDevice(
-                None,
-                D3D_DRIVER_TYPE_HARDWARE,
-                HMODULE::default(),
-                flags,
-                Some(&feature_levels),
-                D3D11_SDK_VERSION,
-                Some(&mut device),
-                None,
-                Some(&mut context),
-            )
-        }?;
-        let (Some(device), Some(context)) = (device, context) else {
-            return Err(windows::core::Error::empty());
-        };
-        let multithread: ID3D11Multithread = device.cast()?;
-        // SAFETY: a flag on the live device; the previous state is not needed.
-        let _ = unsafe { multithread.SetMultithreadProtected(true) };
-        let (mut token, mut manager) = (0u32, None);
-        // SAFETY: valid out-params, then the live device and the token the
-        // manager was made with.
-        let manager: IMFDXGIDeviceManager = unsafe {
-            MFCreateDXGIDeviceManager(&mut token, &mut manager)?;
-            let manager = manager.ok_or_else(windows::core::Error::empty)?;
-            manager.ResetDevice(&device, token)?;
-            manager
-        };
-        Ok(TrialDevice { device, context, manager })
-    }
-}
-
-/// The texture a decoded GPU sample lies in, and its index there.
-pub(super) fn sample_texture(sample: &IMFSample) -> windows::core::Result<(ID3D11Texture2D, u32)> {
-    // SAFETY: the sample's first buffer, a DXGI buffer from a reader on the
-    // device manager; the texture is returned owned.
-    unsafe {
-        let buffer: IMFDXGIBuffer = sample.GetBufferByIndex(0)?.cast()?;
-        let mut raw = std::ptr::null_mut();
-        buffer.GetResource(&ID3D11Texture2D::IID, &mut raw)?;
-        Ok((ID3D11Texture2D::from_raw(raw), buffer.GetSubresourceIndex()?))
+        let made = RecordingDevice::default_adapter().map_err(|failure| windows::core::Error::from(HRESULT(failure.code as i32)))?;
+        let manager = made.manager()?;
+        Ok(TrialDevice { device: made.device, context: made.context, manager })
     }
 }
 

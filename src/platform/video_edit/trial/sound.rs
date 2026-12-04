@@ -15,23 +15,11 @@ use windows::Win32::Media::Audio::{
     IAudioClock, IAudioRenderClient, IMMDeviceEnumerator, MMDeviceEnumerator, WAVE_FORMAT_PCM, WAVEFORMATEX, eConsole,
     eRender,
 };
-use windows::Win32::Media::MediaFoundation::{
-    MF_MT_AUDIO_AVG_BYTES_PER_SECOND, MF_MT_AUDIO_BITS_PER_SAMPLE, MF_MT_AUDIO_BLOCK_ALIGNMENT, MF_MT_AUDIO_NUM_CHANNELS,
-    MF_MT_AUDIO_SAMPLES_PER_SECOND, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SOURCE_READER_ALL_STREAMS,
-    MF_SOURCE_READER_FIRST_AUDIO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MFAudioFormat_PCM,
-    MFCreateMediaType, MFCreateSourceReaderFromURL, MFMediaType_Audio,
-};
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
-use windows::core::PCWSTR;
 
 // -- Crate Imports --
 use super::{clips, measure, trial_thread};
-use crate::platform::file_move::wide;
-
-const RATE: u32 = 48_000;
-const CHANNELS: u16 = 2;
-/// Bytes in one frame: two 16-bit samples.
-const BLOCK: u16 = 4;
+use crate::platform::video_edit::sound_source::{BLOCK, CHANNELS, RATE, SoundSource};
 /// The play's length.
 const PLAY: Duration = Duration::from_secs(300);
 /// The engine's buffer, in 100-nanosecond units.
@@ -50,7 +38,7 @@ fn sound_plays_on_a_steady_clock() {
         return;
     };
     let _thread = trial_thread();
-    let Ok(pcm) = decoded_sound(&clip.path) else {
+    let Some(pcm) = decoded_sound(&clip.path) else {
         measure(GATE, clip.label, "sound=none");
         return;
     };
@@ -102,46 +90,16 @@ fn sound_plays_on_a_steady_clock() {
     measure(GATE, clip.label, &format!("seek reset_position={reset_at} seek_start_ms={seek_ms:.1}"));
 }
 
-/// The sound of the clip at `path` as 48 kHz 16-bit stereo, left then right.
-fn decoded_sound(path: &std::path::Path) -> windows::core::Result<Vec<i16>> {
-    let name = wide(path);
-    let audio = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
-    let ended = (MF_SOURCE_READERF_ENDOFSTREAM.0 | MF_SOURCE_READERF_ERROR.0) as u32;
+/// The sound of the clip at `path` as 48 kHz 16-bit stereo, left then
+/// right, decoded whole by the editor's own sound source; none when it has
+/// no sound.
+fn decoded_sound(path: &std::path::Path) -> Option<Vec<i16>> {
+    let mut source = SoundSource::open(path).ok()?;
     let mut samples = Vec::new();
-    // SAFETY: Media Foundation runs on this thread; the reader and the type
-    // are made and used here; each buffer is locked while its bytes are
-    // read, within the length its lock gives, and unlocked after.
-    unsafe {
-        let reader = MFCreateSourceReaderFromURL(PCWSTR(name.as_ptr()), None)?;
-        reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
-        reader.SetStreamSelection(audio, true)?;
-        let wanted = MFCreateMediaType()?;
-        wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
-        wanted.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
-        wanted.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, RATE)?;
-        wanted.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, u32::from(CHANNELS))?;
-        wanted.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)?;
-        wanted.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, u32::from(BLOCK))?;
-        wanted.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, RATE * u32::from(BLOCK))?;
-        reader.SetCurrentMediaType(audio, None, &wanted)?;
-        loop {
-            let mut flags = 0u32;
-            let mut sample = None;
-            reader.ReadSample(audio, 0, None, Some(&raw mut flags), None, Some(&raw mut sample))?;
-            if let Some(sample) = sample {
-                let buffer = sample.ConvertToContiguousBuffer()?;
-                let (mut start, mut length) = (std::ptr::null_mut::<u8>(), 0u32);
-                buffer.Lock(&raw mut start, None, Some(&raw mut length))?;
-                let bytes = std::slice::from_raw_parts(start, length as usize);
-                samples.extend(bytes.chunks_exact(2).map(|pair| i16::from_le_bytes([pair[0], pair[1]])));
-                let _ = buffer.Unlock();
-            }
-            if flags & ended != 0 {
-                break;
-            }
-        }
+    while !source.ended() {
+        source.read(&mut samples).ok()?;
     }
-    if samples.is_empty() { Err(windows::core::Error::empty()) } else { Ok(samples) }
+    (!samples.is_empty()).then_some(samples)
 }
 
 /// A shared-mode render stream on the default output.

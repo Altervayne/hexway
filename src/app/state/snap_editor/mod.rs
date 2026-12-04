@@ -29,6 +29,8 @@ mod pick;
 mod plate_trial_tests;
 mod pointer;
 mod tip;
+#[cfg_attr(not(test), expect(dead_code, reason = "no editor window opens on a recording yet, so none starts a player"))]
+mod video;
 
 // -- Std Imports --
 use std::time::Instant;

@@ -209,6 +209,8 @@ impl AppState {
             SystemEvent::PrintScreenOptionChanged => self.sync_print_screen_key(),
             SystemEvent::ModuleOpenRequested => self.on_module_verbs(),
             SystemEvent::ColourSetChanged => self.on_colour_set_changed(),
+            // TODO: take the newest frame into its editor once an editor window holds a player.
+            SystemEvent::PlayerFrameReady => {}
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }

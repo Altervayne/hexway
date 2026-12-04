@@ -106,6 +106,7 @@ mod text_recognition;
 mod time_zone;
 mod tray;
 mod ui_elements;
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing opens the video editor's player yet"))]
 mod video_edit;
 mod window;
 mod window_class;
@@ -276,6 +277,7 @@ pub(crate) use tray::{
     TRAY_THREAD_NAMES, process_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
+pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, VideoFacts, VideoSource, start_media};
 pub use capture_exclusion::{other_overlay_shows, set_capture_exclusion};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;

@@ -206,7 +206,7 @@ impl Drop for SoundCapture {
 }
 
 /// The endpoint id of `device`, when it gives one.
-fn endpoint_id(device: &IMMDevice) -> Option<String> {
+pub(in crate::platform) fn endpoint_id(device: &IMMDevice) -> Option<String> {
     // SAFETY: a live device; the id it allocates is taken and freed once.
     unsafe { device.GetId().ok().and_then(|id| take_text(id)) }
 }

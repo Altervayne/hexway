@@ -1,5 +1,6 @@
-//! Media Foundation started on the recording thread for as long as the
-//! recording lives, and shut down after every object made under it.
+//! Media Foundation started on a thread that records, plays or reads media
+//! for as long as that work lives, and shut down after every object made
+//! under it.
 
 // -- Std Imports --
 use std::marker::PhantomData;
@@ -12,12 +13,12 @@ use super::{RecordingFailure, RecordingStep, failed_at};
 
 /// Media Foundation started on this thread, shut down when dropped, after
 /// every object made under it. Not `Send`.
-pub(super) struct MediaFoundation {
+pub(in crate::platform) struct MediaFoundation {
     _not_send: PhantomData<*const ()>,
 }
 
 impl MediaFoundation {
-    pub(super) fn start() -> Result<MediaFoundation, RecordingFailure> {
+    pub(in crate::platform) fn start() -> Result<MediaFoundation, RecordingFailure> {
         // SAFETY: balanced by the `MFShutdown` of `drop`; without sockets,
         // which a local file never needs.
         unsafe { MFStartup(MF_VERSION, MFSTARTUP_LITE) }.map_err(failed_at(RecordingStep::MediaStart))?;

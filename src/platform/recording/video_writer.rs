@@ -19,7 +19,7 @@ use windows::Win32::Media::MediaFoundation::{
     CODECAPI_AVEncCommonRateControlMode, IMF2DBuffer, IMFAttributes, IMFByteStream, IMFDXGIDeviceManager,
     IMFMediaSink, IMFSample, IMFSinkWriter, MF_ACCESSMODE_WRITE, MF_E_SHUTDOWN, MF_FILEFLAGS_NONE,
     MF_OPENMODE_FAIL_IF_EXIST, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SINK_WRITER_D3D_MANAGER,
-    MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateDXGISurfaceBuffer, MFCreateFMPEG4MediaSink, MFCreateFile,
+    MFCreateAttributes, MFCreateDXGISurfaceBuffer, MFCreateFMPEG4MediaSink, MFCreateFile,
     MFCreateSample, MFCreateSinkWriterFromMediaSink, eAVEncCommonRateControlMode_Quality,
 };
 use windows::core::{HRESULT, Interface, PCWSTR};
@@ -48,7 +48,7 @@ pub(super) struct VideoWriter {
 impl VideoWriter {
     /// A writer on a new file at `path`, refused when a file has that name.
     pub(super) fn create(device: &RecordingDevice, path: &Path, format: WriterFormat) -> Result<VideoWriter, RecordingFailure> {
-        let manager = device_manager(device)?;
+        let manager = device.manager().map_err(failed_at(RecordingStep::Writer))?;
         let name = wide(path);
         // SAFETY: a null-terminated path that outlives the call.
         let stream = unsafe {
@@ -190,18 +190,6 @@ impl Drop for VideoWriter {
     fn drop(&mut self) {
         self.release();
     }
-}
-
-/// A DXGI device manager holding the recorder's device.
-fn device_manager(device: &RecordingDevice) -> Result<IMFDXGIDeviceManager, RecordingFailure> {
-    let mut token = 0u32;
-    let mut manager: Option<IMFDXGIDeviceManager> = None;
-    // SAFETY: valid out-params.
-    unsafe { MFCreateDXGIDeviceManager(&mut token, &mut manager) }.map_err(failed_at(RecordingStep::Writer))?;
-    let manager = manager.ok_or(refused_at(RecordingStep::Writer))?;
-    // SAFETY: the live device and the token the manager was made with.
-    unsafe { manager.ResetDevice(&device.device, token) }.map_err(failed_at(RecordingStep::Writer))?;
-    Ok(manager)
 }
 
 /// The fragmented MP4 sink on `stream` and a sink writer on it, ready to

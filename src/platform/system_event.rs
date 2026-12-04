@@ -127,6 +127,9 @@ pub enum SystemEvent {
     /// (`WM_SETTINGCHANGE` naming "ImmersiveColorSet"): the ground a `system`
     /// mode follows is read again once the burst of broadcasts settles.
     ColourSetChanged,
+    /// A video editor's player put a new frame or a new state in its slot:
+    /// a worker's signal. The editor takes the newest.
+    PlayerFrameReady,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,

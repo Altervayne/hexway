@@ -22,6 +22,7 @@ use super::export::stored_video;
 use super::gpu::TrialDevice;
 use super::reader::{self, Output};
 use super::{Clip, UNITS_PER_MS, VIEW_SIZE, clips, measure, percentile, spread_points, trial_thread};
+use crate::platform::video_edit::keyframes::keyframe_at_or_before;
 
 const POINTS: usize = 50;
 /// The gate the seek lines are printed under.
@@ -56,10 +57,7 @@ fn seek_time(target: i64, keyframes: &[i64], at_keyframe: bool) -> i64 {
     if !at_keyframe {
         return target;
     }
-    match keyframes.partition_point(|&keyframe| keyframe <= target) {
-        0 => keyframes.first().copied().unwrap_or(target),
-        after => keyframes[after - 1],
-    }
+    keyframe_at_or_before(keyframes, target).unwrap_or(target)
 }
 
 fn seek_clip(
