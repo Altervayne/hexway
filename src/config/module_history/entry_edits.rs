@@ -3,7 +3,9 @@
 //! edited and its thumbnail's revision; the same keys as they were undo it
 //! when the file was not replaced after all. The size of the image a
 //! clipboard-only entry keeps follows in a record of its own, after the
-//! edited one: a build that refuses to set it still takes the edit.
+//! edited one: a build that refuses to set it still takes the edit. A
+//! recording's edit sets its length too, and takes out the recovered mark,
+//! since the file is then the editor's own.
 
 // -- Crate Imports --
 use super::entry::FileReference;
@@ -21,6 +23,21 @@ pub struct EditedFacts {
     pub rev: u32,
     /// When it was edited; `None` takes the mark out.
     pub at: Option<i64>,
+}
+
+/// A recording's facts that an edit changes, as written or as they were.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordingFacts {
+    pub file: FileReference,
+    /// Its frame size; `None` takes it out.
+    pub size: Option<(u32, u32)>,
+    /// Its length; `None` takes it out, which only a recovered one reads.
+    pub duration_ms: Option<u64>,
+    /// Its thumbnail's revision.
+    pub rev: u32,
+    /// When it was edited; `None` takes the mark out.
+    pub at: Option<i64>,
+    pub recovered: bool,
 }
 
 impl EntryUpdate {
@@ -44,6 +61,26 @@ impl EntryUpdate {
         Some(EntryUpdate { id: id.clone(), keys })
     }
 
+    /// The update that gives recording `id` the `facts` of an edit, or puts
+    /// back those it had. Nothing for a path that is not valid Unicode.
+    pub fn recording_edited(id: &EntryId, facts: &RecordingFacts) -> Option<EntryUpdate> {
+        let mut keys = Vec::new();
+        file_fields(Some(&facts.file), &mut |key, value| keys.extend(value.map(|value| (key.to_owned(), value))));
+        if keys.is_empty() {
+            return None;
+        }
+        let number = |value: Option<u64>| value.map(|value| value.to_string()).unwrap_or_default();
+        keys.extend([
+            ("width".to_owned(), number(facts.size.map(|size| u64::from(size.0)))),
+            ("height".to_owned(), number(facts.size.map(|size| u64::from(size.1)))),
+            ("duration_ms".to_owned(), number(facts.duration_ms)),
+            ("edited".to_owned(), facts.at.and_then(format_instant).unwrap_or_default()),
+            ("thumb_rev".to_owned(), number(Some(u64::from(facts.rev)).filter(|rev| *rev != 0))),
+            ("recovered".to_owned(), if facts.recovered { "true".to_owned() } else { String::new() }),
+        ]);
+        Some(EntryUpdate { id: id.clone(), keys })
+    }
+
     /// The update that gives the image screenshot `id` keeps its new size,
     /// `bytes`; it applies only to an entry that keeps one.
     pub fn payload_kept(id: &EntryId, bytes: u64) -> EntryUpdate {
@@ -62,7 +99,7 @@ mod tests {
     use super::super::fold_tests::{SNAP, add, write};
     use super::super::spool_record::{SpoolRecord, next_order};
     use super::super::store_tests::{AT, entry, id, shot};
-    use super::{EditedFacts, EntryUpdate};
+    use super::{EditedFacts, EntryUpdate, RecordingFacts};
     use crate::config::scratch::ScratchDirectory;
     use std::path::PathBuf;
 
@@ -116,6 +153,37 @@ mod tests {
         assert_eq!((recording.edited, recording.thumb_rev), (None, 0));
         let written: Vec<String> = read.fields().into_iter().map(|(key, value)| format!("{key} = {value}")).collect();
         assert_eq!(written, keys, "no key added, none reordered");
+    }
+
+    #[test]
+    fn a_recording_s_edit_sets_its_length_and_takes_out_the_recovered_mark_and_its_undo_puts_them_back() {
+        let recovered = [
+            "kind = recording",
+            "created = 2026-11-09T14:48:11Z",
+            "file = C:\\Videos\\Recording.mp4",
+            "size = 50",
+            "written = 9",
+            "sound = none",
+            "recovered = true",
+        ]
+        .map(|line| line.split_once(" = ").map(|(key, value)| (key.to_owned(), value.to_owned())).unwrap());
+        let was = HistoryEntry::from_keys(id(1), &recovered).expect("reads");
+        let facts = RecordingFacts {
+            file: file(r"C:\Videos\Recording.mp4", 30),
+            size: Some((1280, 720)),
+            duration_ms: Some(4_000),
+            rev: 1,
+            at: Some(AT),
+            recovered: false,
+        };
+        let edited = was.updated(&EntryUpdate::recording_edited(&id(1), &facts).expect("a Unicode path")).expect("still reads");
+        let EntryBody::Recording(recording) = &edited.body else { panic!("a recording") };
+        let read = (recording.width, recording.height, recording.duration_ms, recording.thumb_rev, recording.edited, recording.recovered);
+        assert_eq!(read, (Some(1280), Some(720), Some(4_000), 1, Some(AT), false));
+        assert_eq!(recording.file.as_ref().map(|file| file.size), Some(30));
+        let back = RecordingFacts { file: file(r"C:\Videos\Recording.mp4", 50), size: None, duration_ms: None, rev: 0, at: None, recovered: true };
+        let undone = edited.updated(&EntryUpdate::recording_edited(&id(1), &back).expect("an update")).expect("reads again");
+        assert_eq!(undone, was, "the recovered recording it was");
     }
 
     #[test]

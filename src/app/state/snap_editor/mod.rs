@@ -31,7 +31,7 @@ mod pick;
 mod plate_trial_tests;
 mod pointer;
 mod tip;
-#[cfg_attr(not(test), expect(dead_code, reason = "a window on a recording starts its player, but nothing sends it a play, pause, seek, mute or release yet"))]
+#[cfg_attr(not(test), expect(dead_code, reason = "a window on a recording sends its player play, pause, seek and mute, but nothing sends it a release yet"))]
 mod video;
 
 // -- Std Imports --
@@ -220,6 +220,7 @@ impl AppState {
     pub(super) fn follow_snap_editors_front(&mut self) {
         for editor in &mut self.snap_editors.open {
             editor.refused = still_refused(editor.refused, editor.handle.is_foreground());
+            editor.pause_if_behind();
             editor.handle.invalidate_all();
         }
         self.follow_text_carets();

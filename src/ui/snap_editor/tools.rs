@@ -62,6 +62,8 @@ pub struct NewMark {
 pub enum MarkNote {
     NoMoreMarks,
     NoMoreSteps,
+    /// Cut would have taken the whole recording.
+    CutAll,
 }
 
 impl EditorView {
@@ -71,6 +73,7 @@ impl EditorView {
         self.note = match refusal {
             Refusal::Marks => Some(MarkNote::NoMoreMarks),
             Refusal::Steps => Some(MarkNote::NoMoreSteps),
+            Refusal::EmptyCut => Some(MarkNote::CutAll),
             _ => None,
         };
         self.note.is_some()

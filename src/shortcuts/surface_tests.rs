@@ -20,6 +20,7 @@ fn a_surface_key_is_fixed_has_keys_and_no_two_in_one_window_share_one() {
             Surface::Settings => "settings.",
             Surface::Editor => "editor.",
             Surface::Converter => "converter.",
+            Surface::Video => "video.",
         }));
         for other in &SURFACE_KEYS[index + 1..] {
             if other.scope == def.scope {

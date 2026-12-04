@@ -5,18 +5,24 @@
 //! it, and wakes the UI with one idempotent signal. The commands that
 //! arrive together are folded, each kind's latest winning, so a drag's
 //! burst of seeks costs one seek. Release lets go of the file and says so
-//! in the state; stop ends the thread.
+//! in the state, which a thread about to write over the file waits on
+//! (`PlayerRelease`); stop ends the thread.
 
 // -- Std Imports --
 use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::frame_slot::FrameSlot;
 use super::player_open::run_player;
-use crate::app::loop_worker::LoopWorker;
+use crate::app::loop_worker::{LoopInput, LoopWorker};
 use crate::app::workers::WorkerSpawnError;
 use crate::platform::{ImagePixels, VideoEditFailure, VideoFacts, WorkerPoster};
+
+/// How often a release waiting on the player looks whether it let go.
+const RELEASE_POLL: Duration = Duration::from_millis(10);
 
 /// What the UI asks of the player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,6 +127,40 @@ impl Player {
 
     pub(in crate::app) fn state(&self) -> PlayerState {
         *self.output.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What lets another thread have the player let go of its file.
+    #[cfg_attr(not(test), expect(dead_code, reason = "Replace hands it to the export once the editor's Done asks for it"))]
+    pub(in crate::app) fn release_handle(&self) -> PlayerRelease {
+        PlayerRelease { commands: self.worker.sender(), output: Arc::clone(&self.output) }
+    }
+}
+
+/// A player's release, for a thread that writes over the player's file.
+#[cfg_attr(not(test), expect(dead_code, reason = "Replace hands it to the export once the editor's Done asks for it"))]
+pub(in crate::app) struct PlayerRelease {
+    commands: Sender<LoopInput<PlayerCommand>>,
+    output: Arc<PlayerOutput>,
+}
+
+impl PlayerRelease {
+    /// Ask the player to let go of its file, and wait until it says it has,
+    /// or until `deadline`. Returns whether it let go; a player whose thread
+    /// has ended holds nothing.
+    #[cfg_attr(not(test), expect(dead_code, reason = "Replace waits on it once the editor's Done asks for it"))]
+    pub(in crate::app) fn release_by(&self, deadline: Instant) -> bool {
+        if self.commands.send(LoopInput::Work(PlayerCommand::Release)).is_err() {
+            return true;
+        }
+        loop {
+            if self.output.state.lock().unwrap_or_else(PoisonError::into_inner).released {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(RELEASE_POLL);
+        }
     }
 }
 

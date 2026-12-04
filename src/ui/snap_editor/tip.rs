@@ -8,14 +8,17 @@
 // -- Crate Imports --
 use super::EditorView;
 use super::target::EditorTarget;
+use super::video::TransportPart;
 use crate::config::{EditorDone, EditorTool};
 use crate::locale::{Catalog, TextKey};
 use crate::render::LogicalRect;
+use crate::shortcuts::KeyRef;
 use crate::ui::copy::{
     EDITOR_DONE, EDITOR_DONE_CLIPBOARD, EDITOR_KEEP_BOTH, EDITOR_REPLACE, EDITOR_TIP_CROP, EDITOR_TIP_HIDE,
     EDITOR_TIP_SELECT, EDITOR_TOOL_ARROW, EDITOR_TOOL_CROP, EDITOR_TOOL_ELLIPSE, EDITOR_TOOL_HIDE, EDITOR_TOOL_HIGHLIGHTER,
     EDITOR_TOOL_PEN, EDITOR_TOOL_RECTANGLE, EDITOR_TOOL_SELECT, EDITOR_TOOL_STEP, EDITOR_TOOL_TEXT, KEY_CTRL, KEY_ENTER,
-    KeyPart,
+    KeyPart, VIDEO_CUT, VIDEO_TIP_BACK, VIDEO_TIP_FORWARD, VIDEO_TIP_MUTE, VIDEO_TIP_PAUSE, VIDEO_TIP_PLAY, VIDEO_TIP_UNMUTE,
+    key_text, layout_legend,
 };
 
 /// Which control a tip is about.
@@ -23,6 +26,8 @@ use crate::ui::copy::{
 pub enum EditorTipOwner {
     Tool(EditorTool),
     Done,
+    /// A control of a video's dock.
+    Transport(TransportPart),
 }
 
 /// A tip: its owner, the lines it says, the keys it shows as chips and the
@@ -80,6 +85,19 @@ fn key_part(text: &str) -> KeyPart {
     KeyPart { text: text.to_owned(), pointer: None }
 }
 
+/// The name and key of a transport control's tip: the key of the one that
+/// plays or mutes names what it will do now.
+fn transport_words(part: TransportPart, (playing, muted): (bool, bool), catalog: &Catalog) -> (TextKey, String) {
+    let named = |key| key_text(key, false, catalog, &layout_legend);
+    match part {
+        TransportPart::FrameBack => (VIDEO_TIP_BACK, named(KeyRef::Left)),
+        TransportPart::FrameForward => (VIDEO_TIP_FORWARD, named(KeyRef::Right)),
+        TransportPart::PlayPause => (if playing { VIDEO_TIP_PAUSE } else { VIDEO_TIP_PLAY }, named(KeyRef::Space)),
+        TransportPart::Mute => (if muted { VIDEO_TIP_UNMUTE } else { VIDEO_TIP_MUTE }, named(KeyRef::Letter(b'M'))),
+        TransportPart::Cut => (VIDEO_CUT, named(KeyRef::Letter(b'X'))),
+    }
+}
+
 impl EditorView {
     /// The control the pointer rests on that carries a tip: a rail cell, or
     /// Done's label. None while a button is held or a menu is open.
@@ -90,6 +108,7 @@ impl EditorView {
         match self.hover? {
             EditorTarget::Tool(tool) => Some(EditorTipOwner::Tool(tool)),
             EditorTarget::Done => Some(EditorTipOwner::Done),
+            EditorTarget::Transport(part) => Some(EditorTipOwner::Transport(part)),
             _ => None,
         }
     }
@@ -111,6 +130,10 @@ impl EditorView {
                 };
                 let words = [EDITOR_DONE, line].map(|line| catalog.text(line).to_owned()).to_vec();
                 (EditorTarget::Done, words, vec![key_part(catalog.text(KEY_CTRL)), key_part(catalog.text(KEY_ENTER))])
+            }
+            EditorTipOwner::Transport(part) => {
+                let (name, key) = transport_words(part, self.playback()?, catalog);
+                (EditorTarget::Transport(part), vec![catalog.text(name).to_owned()], vec![key_part(&key)])
             }
         };
         let anchor = self.hits.iter().find(|(_, drawn)| *drawn == target).map(|(bounds, _)| *bounds)?;
@@ -210,6 +233,33 @@ mod tests {
         view.release(None);
         view.menu_open = true;
         assert_eq!(view.tip_owner(), None, "an open menu stands where the tip would");
+    }
+
+    #[test]
+    fn the_dock_s_controls_name_themselves_with_their_keys_and_say_what_they_will_do_now() {
+        use crate::ui::snap_editor::VideoView;
+        use crate::ui::snap_editor::video::TransportPart;
+        let mut view = EditorView::restored_video(&EditorState::default(), (1920, 1080), 96, VideoView::editing((960, 540), false, true));
+        let at = LogicalRect { left: 400.0, top: 500.0, right: 428.0, bottom: 528.0 };
+        let parts = [TransportPart::FrameBack, TransportPart::PlayPause, TransportPart::FrameForward, TransportPart::Mute, TransportPart::Cut];
+        view.hits.extend(parts.map(|part| (at, EditorTarget::Transport(part))));
+        let tip = |view: &EditorView, part| {
+            let tip = view.tip(EditorTipOwner::Transport(part), Catalog::english()).expect("a drawn control has a tip");
+            (tip.words, tip.chord.into_iter().map(|key| key.text).collect::<Vec<_>>())
+        };
+        let said = |words: &str, key: &str| (vec![words.to_owned()], vec![key.to_owned()]);
+        assert_eq!(tip(&view, TransportPart::FrameBack), said("Previous frame", "Left"));
+        assert_eq!(tip(&view, TransportPart::FrameForward), said("Next frame", "Right"));
+        assert_eq!(tip(&view, TransportPart::PlayPause), said("Play", "Space"));
+        assert_eq!(tip(&view, TransportPart::Mute), said("Mute", "M"));
+        assert_eq!(tip(&view, TransportPart::Cut), said("Cut", "X"), "Cut's key is X, the ruling for the video editor");
+        view.set_playback((0, true, true), None);
+        assert_eq!(tip(&view, TransportPart::PlayPause).0, ["Pause"]);
+        assert_eq!(tip(&view, TransportPart::Mute).0, ["Unmute"]);
+        view.hover(Some(EditorTarget::Transport(TransportPart::Mute)));
+        assert_eq!(view.tip_owner(), Some(EditorTipOwner::Transport(TransportPart::Mute)));
+        let french = view.tip(EditorTipOwner::Transport(TransportPart::Mute), Catalog::bundled("fr").expect("bundled")).expect("tip");
+        assert_eq!(french.words, ["R\u{e9}tablir le son"]);
     }
 
     #[test]

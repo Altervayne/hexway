@@ -58,6 +58,9 @@ fn layer(mark: &Mark) -> u8 {
 pub struct Live<'a> {
     pub paths: &'a mut PathCache,
     pub previews: &'a [Mark],
+    /// The moment of a recording the canvas shows: a mark that does not show
+    /// then is left out. None paints every mark, as a still does.
+    pub at_ms: Option<u64>,
 }
 
 /// What the marks are painted over.
@@ -79,7 +82,7 @@ pub fn paint_document(
     base: BaseStill<'_>,
     view: DocumentView,
 ) -> Result<(), RenderError> {
-    paint_scene(context, document, base, view, Live { paths: &mut PathCache::default(), previews: &[] })
+    paint_scene(context, document, base, view, Live { paths: &mut PathCache::default(), previews: &[], at_ms: None })
 }
 
 /// `paint_document` with the paths kept in `live` and its previews in place,
@@ -99,7 +102,7 @@ pub fn paint_scene(
 /// paints them: the marks an export lays over its frames. `scale` is a
 /// still pixel to a DIP of the screen the recording was made on.
 pub fn paint_marks(context: &mut RenderContext<'_>, marks: &[Arc<Mark>], view: DocumentView, scale: f32, source_ms: u64) -> Result<(), RenderError> {
-    let live = Live { paths: &mut PathCache::default(), previews: &[] };
+    let live = Live { paths: &mut PathCache::default(), previews: &[], at_ms: None };
     paint_over(context, marks, Ground::Clear { scale, source_ms }, view, live)
 }
 
@@ -110,12 +113,12 @@ fn paint_over(context: &mut RenderContext<'_>, marks: &[Arc<Mark>], ground: Grou
         Ground::Still(base) => base,
         Ground::Clear { scale, .. } => BaseStill { key: 0, size: (0, 0), bgra: &[], scale },
     };
+    let Live { paths, previews, at_ms } = live;
     let shown = |mark: &Mark| match ground {
-        Ground::Still(_) => true,
+        Ground::Still(_) => at_ms.is_none_or(|ms| mark.shows_at(ms)),
         Ground::Clear { source_ms, .. } => mark.shows_at(source_ms) && layer(mark) != 0,
     };
     let whole = LogicalRect { left: 0.0, top: 0.0, right: base.size.0 as f32, bottom: base.size.1 as f32 };
-    let Live { paths, previews } = live;
     paths.begin();
     let painted = context.with_document(view, |scope| {
         if let Ground::Still(_) = ground {
@@ -351,13 +354,33 @@ mod tests {
         let fresh = Mark::new(MarkId(0), MarkKind::Rectangle { bounds: rect(4.0, 20.0, 28.0, 30.0) }, ink(255, 0, 0), 2.0);
         let previews = [moved, fresh];
         let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra: &bgra, scale: 1.0 };
-        let live = Live { paths: &mut PathCache::default(), previews: &previews };
+        let live = Live { paths: &mut PathCache::default(), previews: &previews, at_ms: None };
         let drawn = device.draw_pixels(SIDE, 96, |context| paint_scene(context, &document, base, DocumentView::IDENTITY, live));
         let drawn = drawn.expect("painted").bytes().to_vec();
         assert_eq!(at(&drawn, SIDE, (5, 5)), [255, 255, 255], "where the block was: the base shows");
         assert_eq!(at(&drawn, SIDE, (22, 12)), [0, 0, 0], "above the moved block: the base");
         assert_eq!(at(&drawn, SIDE, (22, 21)), [30, 20, 10], "the moved block");
         assert_eq!(at(&drawn, SIDE, (4, 25)), [0, 0, 255], "the new rectangle's edge");
+    }
+
+    #[test]
+    fn the_canvas_over_a_recording_leaves_out_a_mark_outside_its_span_and_a_still_shows_every_mark() {
+        let device = RenderDevice::new().expect("a render device");
+        let bgra = still(&device);
+        let mut document = document();
+        let (early, late) = (TimeSpan::new(0, 100, 1000), TimeSpan::new(100, 200, 1000));
+        document.add_with_span(MarkKind::Solid { bounds: rect(2.0, 2.0, 10.0, 10.0) }, ink(10, 20, 30), 1.0, early).expect("early");
+        document.add_with_span(MarkKind::Solid { bounds: rect(20.0, 2.0, 30.0, 10.0) }, ink(200, 0, 0), 1.0, late).expect("late");
+        let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra: &bgra, scale: 1.0 };
+        let painted = |at_ms| {
+            let live = Live { paths: &mut PathCache::default(), previews: &[], at_ms };
+            let drawn = device.draw_pixels(SIDE, 96, |context| paint_scene(context, &document, base, DocumentView::IDENTITY, live));
+            drawn.expect("painted").bytes().to_vec()
+        };
+        let (first, second, every) = (painted(Some(50)), painted(Some(150)), painted(None));
+        assert_eq!((at(&first, SIDE, (5, 5)), at(&first, SIDE, (25, 5))), ([30, 20, 10], [0, 0, 0]), "only the early one");
+        assert_eq!((at(&second, SIDE, (5, 5)), at(&second, SIDE, (25, 5))), ([255, 255, 255], [0, 0, 200]), "only the late one");
+        assert_eq!((at(&every, SIDE, (5, 5)), at(&every, SIDE, (25, 5))), ([30, 20, 10], [0, 0, 200]), "no moment: every mark");
     }
 
     #[test]

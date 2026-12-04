@@ -29,7 +29,9 @@ pub(crate) use snap::sound_time::{FrameLag, SEED_WINDOW, clock_units, packet_sta
 pub(crate) use snap::box_index::BoxIndex;
 pub(crate) use snap::click_rings::{Click, ClickButton, Ring, RingSet};
 pub(crate) use snap::crop::{crop, fit_within, stitch};
-pub(crate) use snap::file_name::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_sweepable, numbered_name};
+pub(crate) use snap::file_name::{
+    EXPORT_PARTIAL_EXTENSION, FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_export_partial, is_sweepable, numbered_name,
+};
 pub(crate) use snap::recognized_text::{RecognizedText, recognition_size, recognized};
 pub(crate) use snap::pre_record::{MicrophoneAccess, PreRecord, SoundOffer};
 pub(crate) use snap::record_area::{HARDWARE_LIMIT, SOFTWARE_LIMIT, encoded_size, recorded_area};
@@ -45,10 +47,10 @@ pub(crate) use snap::editor::{
     BLOCK_SIZES, Document, EditLabel, Handle, Hit, MAX_TEXT_CHARS, Mark, MarkId, MarkKind, MarkTag, PixelLedger, Refusal, StillPoint, StillRect,
     arrow_head, blocks, dragged, grip_shape_of, handles, hit_at,
 };
-#[expect(unused_imports, reason = "the video editor's shell reads the kept ranges, the time span and the snap")]
-pub(crate) use snap::editor::{KeptRanges, TimeSpan, snap_ms};
+pub(crate) use snap::editor::{KeptRanges, TimeSpan, ms_of_tick, snap_ms, tick_of_ms};
 pub(crate) use snap::editor::DocumentState;
 pub(crate) use snap::video::{ExportPlan, PieceCut, SoundPiece, sound_pieces};
+pub(crate) use snap::video::{export_estimate, export_has_room};
 pub(crate) use snap::selection::{Selection, Taken, is_empty};
 pub(crate) use snap::control_roles::{ControlRole, control_role};
 pub(crate) use snap::smart_area::{ElementKind, FoundArea, FoundElements};

@@ -1,8 +1,8 @@
 //! Saving the recordings a crash cut short, off the UI thread: once the app
 //! has started, one worker looks in the Videos folder's recordings folder,
 //! by its name in every language Hexway speaks (a recording made in another
-//! language left its partial there), and in the chosen folder, then wakes
-//! the UI thread. A folder that hangs, on a network drive, holds up only the
+//! language left its partial there), and in the chosen folder, sweeping the
+//! export partials an edit left there too, then wakes the UI thread. A folder that hangs, on a network drive, holds up only the
 //! worker. The chip names the newest file saved; the worker goes once it
 //! answered.
 

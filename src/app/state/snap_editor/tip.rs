@@ -46,7 +46,7 @@ impl EditorTipSide {
 fn side_of(owner: EditorTipOwner) -> TipStand {
     match owner {
         EditorTipOwner::Tool(_) => TipStand::Beside,
-        EditorTipOwner::Done => TipStand::Under,
+        EditorTipOwner::Done | EditorTipOwner::Transport(_) => TipStand::Under,
     }
 }
 
@@ -141,11 +141,12 @@ mod tests {
     use super::side_of;
     use crate::app::tip_surface::TipStand;
     use crate::config::EditorTool;
-    use crate::ui::EditorTipOwner;
+    use crate::ui::{EditorTipOwner, TransportPart};
 
     #[test]
     fn a_rail_cell_s_tip_stands_beside_it_and_done_s_under_it() {
         assert_eq!(side_of(EditorTipOwner::Tool(EditorTool::Pen)), TipStand::Beside);
         assert_eq!(side_of(EditorTipOwner::Done), TipStand::Under);
+        assert_eq!(side_of(EditorTipOwner::Transport(TransportPart::Mute)), TipStand::Under, "the dock's, which has no room beside");
     }
 }

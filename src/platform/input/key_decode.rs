@@ -133,6 +133,16 @@ pub(in crate::platform) fn decode_key_up(virtual_key: u16) -> Option<KeyEvent> {
     Some(KeyEvent::Released { key })
 }
 
+/// Decode a `WM_KEYUP` in a settings role window: Space coming up is heard
+/// too, though it is a command only with Ctrl, since a recording's editor
+/// acts on a press of it when it comes up; every other key as anywhere else.
+pub(in crate::platform) fn decode_settings_key_up(virtual_key: u16) -> Option<KeyEvent> {
+    match virtual_key == VK_SPACE.0 {
+        true => Some(KeyEvent::Released { key: Key::Space }),
+        false => decode_key_up(virtual_key),
+    }
+}
+
 /// The command a virtual key stands for. A letter, Space, Plus and Minus are
 /// commands only with Ctrl and without Alt: AltGr arrives as Ctrl+Alt, and
 /// AltGr with a key types a character. Anything unlisted is text.

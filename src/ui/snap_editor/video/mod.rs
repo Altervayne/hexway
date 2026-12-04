@@ -7,19 +7,25 @@
 //! (`picture`), and the window that says a recording cannot be edited
 //! (`cant_edit`). The playhead, the play and mute state and the size of the
 //! frame under the document come from the player, through the setters here.
-//! The rail keeps Select, Text and Crop.
+//! What the person does goes the other way as asks the window carries to the
+//! player: the transport's buttons and Cut (`transport`), the player's keys
+//! (`keys`) and the pointer on the timeline (`dock_input`). The rail keeps
+//! Select, Text and Crop.
 
 // Submodules.
 mod cant_edit;
 mod dock;
+mod dock_input;
 mod done_menu;
 #[cfg(test)]
 mod draw_tests;
+mod keys;
 mod picture;
 mod readout;
 mod status_line;
 mod timeline;
 mod timeline_draw;
+mod transport;
 mod transport_draw;
 
 // -- Crate Imports --
@@ -27,11 +33,25 @@ use super::EditorView;
 use super::paint::BaseStill;
 use crate::config::{EditorDone, EditorState, EditorTool};
 use crate::render::{DocumentView, Error as RenderError, LogicalRect, RenderContext, Sampling};
+use crate::screen_tools::Mark;
+use dock_input::Scrub;
+use std::time::{Duration, Instant};
 
 pub use cant_edit::CannotEditAct;
+pub use dock_input::ChipEnd;
 pub use picture::open_picture;
+pub use transport::VideoAsk;
 pub use transport_draw::TransportPart;
 pub(super) use status_line::cuts_line;
+
+/// How near the player's position must come to the time the view sent it to
+/// before the view follows the player again, in milliseconds: less than a
+/// tick of the grid, so the frame of the step before is never taken for the
+/// one asked.
+const ARRIVED: u64 = 20;
+/// How long the view waits for the player to come near the time it was sent
+/// to before it follows the player anyway.
+const GIVE_UP: Duration = Duration::from_millis(500);
 
 /// The key no image is uploaded under: the document's own base paints
 /// nothing, the frame having been drawn under it.
@@ -80,6 +100,21 @@ pub struct VideoView {
     still_done: EditorDone,
     /// The window says the recording cannot be edited, and draws no editor.
     cannot_edit: bool,
+    /// What the player is yet to be asked, and the time it was last sent to:
+    /// the playhead keeps there until the player's position is near it.
+    asks: Vec<VideoAsk>,
+    target: Option<u64>,
+    /// What the pointer holds on the timeline, and where the last frame
+    /// drew it.
+    scrub: Option<Scrub>,
+    timeline: LogicalRect,
+    /// A character was typed fresh and its key has not come yet.
+    fresh: bool,
+    /// When `target` was sent, so a player that never comes near it is
+    /// followed again after `GIVE_UP`.
+    sent_at: Option<Instant>,
+    /// Space is held down: whether a pan was begun while it was.
+    space: Option<bool>,
 }
 
 impl VideoView {
@@ -97,6 +132,13 @@ impl VideoView {
             replace_offered,
             still_done: EditorDone::Replace,
             cannot_edit: false,
+            asks: Vec::new(),
+            target: None,
+            scrub: None,
+            timeline: LogicalRect { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 },
+            fresh: false,
+            sent_at: None,
+            space: None,
         }
     }
 }
@@ -146,15 +188,44 @@ impl EditorView {
 
     /// The player's state now: the playhead, whether it plays and whether it
     /// is muted, and the size of the frame it last put under the document.
-    /// Whether the view changed.
+    /// Whether the view changed. The playhead stays where the view sent it
+    /// while the pointer holds it, or until the player's position comes near
+    /// it; a player that plays leads at once.
     pub fn set_playback(&mut self, (playhead_ms, playing, muted): (u64, bool, bool), frame: Option<(u32, u32)>) -> bool {
         let Some(video) = self.video.as_mut() else {
             return false;
         };
         let was = (video.playhead_ms, video.playing, video.muted, video.frame);
-        (video.playhead_ms, video.playing, video.muted) = (playhead_ms, playing, muted);
+        let patient = video.sent_at.is_some_and(|sent| sent.elapsed() < GIVE_UP);
+        let waits = video.scrub.is_some() || (patient && video.target.is_some_and(|target| !playing && playhead_ms.abs_diff(target) > ARRIVED));
+        if !waits {
+            (video.playhead_ms, video.target) = (playhead_ms, None);
+        }
+        (video.playing, video.muted) = (playing, muted);
         video.frame = frame.unwrap_or(video.frame);
         was != (video.playhead_ms, video.playing, video.muted, video.frame)
+    }
+
+    /// The recording's time under the playhead while a video is edited: the
+    /// marks that do not show then are neither drawn nor hit.
+    pub(super) fn now_ms(&self) -> Option<u64> {
+        self.video.as_ref().filter(|video| !video.cannot_edit).map(|video| video.playhead_ms)
+    }
+
+    /// The cut's in and out points, for a video.
+    #[cfg(test)]
+    pub fn cut_points(&self) -> Option<(Option<u64>, Option<u64>)> {
+        self.video.as_ref().map(|video| (video.cut_in, video.cut_out))
+    }
+
+    /// Whether the recording plays and whether it is muted; none for a still.
+    pub(super) fn playback(&self) -> Option<(bool, bool)> {
+        self.video.as_ref().map(|video| (video.playing, video.muted))
+    }
+
+    /// Whether `mark` shows at the playhead; every mark of a still does.
+    pub(super) fn shows(&self, mark: &Mark) -> bool {
+        self.now_ms().is_none_or(|ms| mark.shows_at(ms))
     }
 
     /// The size the player should decode at to fill the picture as drawn:

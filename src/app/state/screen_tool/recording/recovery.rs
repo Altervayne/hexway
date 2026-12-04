@@ -7,7 +7,10 @@
 //! nothing is left as it is and never offered; one a recorder still holds
 //! open cannot be renamed and is left too, and one the person discarded is
 //! never saved. Once renamed it is no partial, so no start offers it twice.
-//! The folders are read off the UI thread (`recovery_worker`).
+//! An edited recording's export partial is never taken for a recording: a
+//! leftover one is removed, unless something still holds it open, as an
+//! export in another Hexway does. The folders are read off the UI thread
+//! (`recovery_worker`).
 
 // -- Std Imports --
 use std::fs::File;
@@ -18,7 +21,7 @@ use std::time::SystemTime;
 // -- Crate Imports --
 use super::record_file::{DISCARDED_EXTENSION, discarded_name};
 use crate::platform::{MoveRefused, rename_keeping_others};
-use crate::screen_tools::{FileKind, MAXIMUM_SUFFIX, numbered_name};
+use crate::screen_tools::{FileKind, MAXIMUM_SUFFIX, is_export_partial, numbered_name};
 
 /// The whole fragments a fragmented MP4 holds, read box by box from its
 /// headers alone: none unless its file type and movie boxes come whole, and
@@ -109,8 +112,24 @@ pub(super) fn recover_partials(folder: &Path) -> Vec<(PathBuf, SystemTime)> {
     saved
 }
 
-/// The files saved in every one of `folders`, oldest first.
+/// Remove each export partial in `folder` that nothing holds open: one an
+/// export still writes cannot be removed, and waits for a later start.
+fn sweep_exports(folder: &Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    for path in entries.filter_map(|entry| entry.ok().map(|entry| entry.path())) {
+        let named = path.file_name().is_some_and(|name| is_export_partial(&name.to_string_lossy()));
+        if named && path.is_file() {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+/// The files saved in every one of `folders`, oldest first, once their
+/// leftover export partials are swept.
 pub(super) fn recover_folders(folders: &[PathBuf]) -> Vec<PathBuf> {
+    folders.iter().for_each(|folder| sweep_exports(folder));
     let mut saved: Vec<(PathBuf, SystemTime)> = folders.iter().flat_map(|folder| recover_partials(folder)).collect();
     saved.sort_by_key(|(_, written)| *written);
     saved.into_iter().map(|(path, _)| path).collect()
@@ -122,7 +141,7 @@ pub(super) fn recover_folders(folders: &[PathBuf]) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{recover_partials, whole_fragments};
+    use super::{recover_folders, recover_partials, whole_fragments};
     use crate::config::scratch::ScratchDirectory;
     use std::io::Cursor;
 
@@ -183,6 +202,7 @@ mod tests {
         scratch.write("Screen Recording 3.hexsnap-recording", &playable);
         scratch.write("Screen Recording 3.mp4", b"taken");
         scratch.write("Screenshot.hexsnap-partial", &playable);
+        scratch.write("Screen Recording 4 (edited).hexsnap-export", &playable);
         let mut saved: Vec<String> = recover_partials(&scratch.path)
             .into_iter()
             .map(|(path, _)| path.file_name().expect("a name").to_string_lossy().into_owned())
@@ -193,7 +213,28 @@ mod tests {
         assert_eq!(std::fs::read(scratch.path.join("Screen Recording 3.mp4")).expect("kept"), b"taken", "never replaced");
         assert!(scratch.path.join("Screen Recording 2.hexsnap-recording").exists(), "one that plays nothing stays as it is");
         assert!(scratch.path.join("Screenshot.hexsnap-partial").exists(), "a still's partial is not a recording");
+        assert!(scratch.path.join("Screen Recording 4 (edited).hexsnap-export").exists(), "an export's partial is never recovered");
         assert!(recover_partials(&scratch.path).is_empty(), "nothing is offered twice");
+    }
+
+    #[test]
+    fn the_sweep_removes_only_export_partials_that_nothing_holds() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let scratch = ScratchDirectory::new("recording_recovery_exports");
+        let playable = file(&[HEAD[0], HEAD[1], (b"moof", 100), (b"mdat", 4000)]);
+        let left = scratch.write("Clip (edited).hexsnap-export", &playable);
+        let open = scratch.write("Clip (edited) (2).hexsnap-export", &playable);
+        let recording = scratch.write("Clip.hexsnap-recording", &playable);
+        let still = scratch.write("Shot.hexsnap-partial", b"png");
+        let video = scratch.write("Clip.mp4", b"a video");
+        // Shared for reading and writing but not for deleting, as a writer holds it.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2).open(&open).expect("held");
+        let saved = recover_folders(std::slice::from_ref(&scratch.path));
+        drop(held);
+        assert!(!left.exists(), "a leftover export partial goes");
+        assert!(open.exists(), "one still open stays for a later start");
+        assert_eq!(saved, [scratch.path.join("Clip (2).mp4")], "the recording's partial is recovered as ever");
+        assert!(!recording.exists() && still.exists() && video.exists());
     }
 
     #[test]

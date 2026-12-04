@@ -42,7 +42,7 @@ impl EditorView {
     /// `document` does. A grip is lit under the pointer and while it pulls.
     pub(super) fn chrome(&self, document: &Document, live: &[Mark]) -> Chrome {
         let shown = |id: MarkId| live.iter().find(|mark| mark.id == id).or_else(|| document.mark(id).map(|mark| mark.as_ref()));
-        let marks: Vec<&Mark> = self.selection.iter().filter_map(|id| shown(*id)).collect();
+        let marks: Vec<&Mark> = self.selection.iter().filter_map(|id| shown(*id)).filter(|mark| self.shows(mark)).collect();
         let lit = match self.drag {
             Some(Drag::Resize { id, handle, .. } | Drag::Wrap { id, handle, .. }) => Some((id, handle)),
             _ => self.grip,

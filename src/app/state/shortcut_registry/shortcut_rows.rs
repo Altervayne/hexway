@@ -133,7 +133,7 @@ fn groups_of(def: &ShortcutDef) -> Vec<ListGroup> {
         Scope::Tool(ToolScope::Both) => vec![ListGroup::Hexspan, ListGroup::Hexpick],
         Scope::Tool(ToolScope::Snap) => vec![ListGroup::Hexsnap],
         Scope::Surface(Surface::Start) => vec![ListGroup::Start],
-        Scope::Surface(Surface::Settings | Surface::Editor) => vec![ListGroup::Windows],
+        Scope::Surface(Surface::Settings | Surface::Editor | Surface::Video) => vec![ListGroup::Windows],
         Scope::Surface(Surface::Converter) => vec![ListGroup::Converter],
         Scope::Global => Vec::new(),
     }

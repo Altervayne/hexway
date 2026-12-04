@@ -128,6 +128,7 @@ impl AppState {
             self.paste_from_clipboard(window, PasteTarget::Editor(serial));
         }
         self.follow_text_caret(window, false);
+        self.carry_video_asks(window);
     }
 
     /// The clipboard's text came back for the box of editor `serial`: it goes

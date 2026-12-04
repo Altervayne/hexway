@@ -66,6 +66,7 @@ impl EditorView {
         let over = self.over_canvas(at) && self.gesture.is_none();
         if over {
             self.zoom.begin_pan(at);
+            self.space_panned();
         }
         over
     }

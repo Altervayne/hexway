@@ -39,6 +39,8 @@ pub(in crate::ui) enum Key {
     PrintScreen,
     PageUp,
     PageDown,
+    Home,
+    End,
     /// The digits 1 to 9 together.
     OneToNine,
 }
@@ -84,6 +86,8 @@ impl Chord {
             KeyRef::Control => return Chord { control: true, alt: mods.alt, shift: mods.shift, windows: false, key: None },
             KeyRef::PageUp => Key::PageUp,
             KeyRef::PageDown => Key::PageDown,
+            KeyRef::Home => Key::Home,
+            KeyRef::End => Key::End,
             KeyRef::Escape => Key::Escape,
             KeyRef::Enter => Key::Enter,
             KeyRef::Tab => Key::Tab,
@@ -131,9 +135,11 @@ impl Key {
     }
 
     /// The keys a person can name that have a word in the catalog.
-    const NAMED: [Key; 14] = [
+    const NAMED: [Key; 16] = [
         Key::PageUp,
         Key::PageDown,
+        Key::Home,
+        Key::End,
         Key::Space,
         Key::Escape,
         Key::Enter,
@@ -171,6 +177,8 @@ impl Key {
             Key::PrintScreen => table(KeyRef::PrintScreen, false),
             Key::PageUp => table(KeyRef::PageUp, false),
             Key::PageDown => table(KeyRef::PageDown, false),
+            Key::Home => table(KeyRef::Home, false),
+            Key::End => table(KeyRef::End, false),
             Key::OneToNine => Some("1-9".to_owned()),
             Key::Up => word(KEY_UP),
             Key::Down => word(KEY_DOWN),

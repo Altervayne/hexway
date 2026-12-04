@@ -15,7 +15,7 @@ use super::text_wrap::MIN_WRAP_SIZES;
 use super::tools::{NewMark, thickness_width};
 use crate::config::EditorTool;
 use crate::render::{MeasureContext, SizedText};
-use crate::screen_tools::{Document, EditLabel, Handle, Mark, MarkId, MarkKind, Pixel, Refusal, StillPoint, StillRect, dragged};
+use crate::screen_tools::{Document, EditLabel, Handle, Mark, MarkId, MarkKind, Pixel, Refusal, StillPoint, StillRect, TimeSpan, dragged};
 
 /// The least a box pulled by a grip keeps on a side, in still pixels.
 const MIN_SIDE: f32 = 4.0;
@@ -45,6 +45,8 @@ pub enum Edit {
     /// A text mark's lines wrapped at `wrap` still pixels, or not wrapped, in
     /// `bounds`.
     Wrap { id: MarkId, bounds: StillRect, wrap: Option<f32> },
+    /// A mark of a recording shown during `span` instead.
+    Span { id: MarkId, span: TimeSpan },
 }
 
 /// A text mark measured anew: its bounds and the width its lines wrap at.
@@ -61,6 +63,7 @@ impl Edit {
                 document.update(ids, EditLabel::Restyled, |mark| restyled(mark, (*ink, *place), (*scale, fits)))
             }
             Edit::Wrap { id, bounds, wrap } => document.update(&[*id], EditLabel::Resized, |mark| wrapped(mark, *bounds, *wrap)),
+            Edit::Span { id, span } => document.update(&[*id], EditLabel::Resized, |mark| Mark { span: Some(*span), ..mark.clone() }),
         }
     }
 }
@@ -95,6 +98,7 @@ impl EditorView {
     /// Make `edit` in `document`, one undo step. One the document refuses
     /// leaves it as it was, and the status bar says why when it is a cap.
     pub fn make_edit(&mut self, document: &mut Document, edit: &Edit) {
+        self.pause_for_edit();
         if let Err(refusal) = edit.apply(document) {
             self.refused(refusal);
         }
@@ -104,7 +108,8 @@ impl EditorView {
     /// Add the mark a drag made, over the others, and select it.
     pub fn add_mark(&mut self, document: &mut Document, mark: NewMark) {
         self.nudged = None;
-        match document.add(mark.kind, mark.ink, mark.width) {
+        self.pause_for_edit();
+        match document.add_with_span(mark.kind, mark.ink, mark.width, self.new_span(document)) {
             Ok(id) => self.select_only(id),
             Err(refusal) => {
                 self.refused(refusal);
@@ -139,12 +144,17 @@ impl EditorView {
         let output = matches!(outcome, EditorOutcome::Copy | EditorOutcome::SaveAs | EditorOutcome::Done(_));
         let applied = output && self.crop.has_draft() && self.apply_crop(document);
         let edit = match outcome {
+            EditorOutcome::Transport(part) => return self.transport(part, document),
             EditorOutcome::Undo | EditorOutcome::Redo => {
+                self.pause_for_edit();
                 let moved = if outcome == EditorOutcome::Undo { document.undo() } else { document.redo() };
                 self.follow(document);
                 return moved;
             }
-            EditorOutcome::Apply => return self.apply_crop(document),
+            EditorOutcome::Apply => {
+                self.pause_for_edit();
+                return self.apply_crop(document);
+            }
             EditorOutcome::Cancel => {
                 self.leave_crop();
                 return false;

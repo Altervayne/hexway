@@ -4,13 +4,19 @@
 //! gets " (2)" to " (999)" before its extension. The two kinds of partial
 //! file differ in what becomes of a leftover: a still's is swept once it is a
 //! day old, a recording's is never touched, since it may be all that is left
-//! of a long recording.
+//! of a long recording. An edited recording's export has a partial name of
+//! its own, so the recovery of recordings never takes one for a recording;
+//! a leftover one holds nothing a person made and goes at the next start.
 
 // -- Std Imports --
 use std::time::Duration;
 
 /// The highest number a taken name is tried with.
 pub const MAXIMUM_SUFFIX: u32 = 999;
+
+/// The extension of an edited recording's export while it is being written,
+/// without the dot.
+pub const EXPORT_PARTIAL_EXTENSION: &str = "hexsnap-export";
 
 /// How old a still's partial file must be before it is swept.
 const STILL_PARTIAL_AGE: Duration = Duration::from_secs(24 * 60 * 60);
@@ -93,12 +99,20 @@ pub fn numbered_name(stem: &str, number: u32, extension: &str) -> String {
 /// are never swept.
 pub fn is_sweepable(name: &str, age: Duration) -> bool {
     let kind = FileKind::Still;
-    let extension = kind.partial_extension();
-    let named = name.len() > extension.len() + 1
+    has_extension(name, kind.partial_extension()) && kind.sweep_age().is_some_and(|least| age >= least)
+}
+
+/// Whether a file `name` is an edited recording's export partial.
+pub fn is_export_partial(name: &str) -> bool {
+    has_extension(name, EXPORT_PARTIAL_EXTENSION)
+}
+
+/// Whether `name` is a name followed by `.extension`, in any case.
+fn has_extension(name: &str, extension: &str) -> bool {
+    name.len() > extension.len() + 1
         && name.is_char_boundary(name.len() - extension.len())
         && name[name.len() - extension.len()..].eq_ignore_ascii_case(extension)
-        && name[..name.len() - extension.len()].ends_with('.');
-    named && kind.sweep_age().is_some_and(|least| age >= least)
+        && name[..name.len() - extension.len()].ends_with('.')
 }
 
 // #########
@@ -107,7 +121,7 @@ pub fn is_sweepable(name: &str, age: Duration) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_sweepable, numbered_name};
+    use super::{EXPORT_PARTIAL_EXTENSION, FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_export_partial, is_sweepable, numbered_name};
     use std::time::Duration;
 
     fn at(hour: u8, minute: u8, second: u8) -> StampTime {
@@ -157,5 +171,18 @@ mod tests {
         assert!(!is_sweepable(".hexsnap-partial", day * 30), "no name before the extension");
         assert!(!is_sweepable("Screenshot-hexsnap-partial", day * 30));
         assert!(!is_sweepable("\u{e9}.png", day * 30));
+        assert!(!is_sweepable("Screen Recording.hexsnap-export", day * 30), "an export's partial is not a still's");
+    }
+
+    #[test]
+    fn an_export_partial_is_named_apart_from_both_kinds_of_partial() {
+        assert_eq!(numbered_name("Clip (edited)", 2, EXPORT_PARTIAL_EXTENSION), "Clip (edited) (2).hexsnap-export");
+        assert!(is_export_partial("Clip (edited).hexsnap-export"));
+        assert!(is_export_partial("Clip.HEXSNAP-EXPORT"));
+        assert!(!is_export_partial("Clip.hexsnap-recording"), "a recording's partial");
+        assert!(!is_export_partial("Clip.hexsnap-partial"), "a still's partial");
+        assert!(!is_export_partial("Clip.mp4"));
+        assert!(!is_export_partial(".hexsnap-export"), "no name before the extension");
+        assert!(!is_export_partial("Clip-hexsnap-export"));
     }
 }

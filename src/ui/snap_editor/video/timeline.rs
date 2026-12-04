@@ -70,6 +70,13 @@ impl Timeline {
         self.area.left + (f64::from(self.area.width()) * share) as f32
     }
 
+    /// The time of the source `x` falls on, held to the bar's ends: the
+    /// inverse of `x_of`.
+    pub fn ms_at(&self, x: f32) -> u64 {
+        let share = (f64::from(x - self.area.left) / f64::from(self.area.width()).max(1.0)).clamp(0.0, 1.0);
+        (share * self.duration_ms as f64).round() as u64
+    }
+
     pub fn ruler(&self) -> LogicalRect {
         LogicalRect { bottom: self.area.top + RULER_HEIGHT, ..self.area }
     }
@@ -107,14 +114,15 @@ impl Timeline {
     }
 
     /// The chips of the marks that have a span, the later mark over the
-    /// earlier and the selected ones in front of all.
-    pub fn chips(&self, document: &Document, selection: &[MarkId]) -> Vec<ChipBox> {
+    /// earlier and the selected ones in front of all. The chip of the mark
+    /// whose end is being pulled lies over `pulled`'s span.
+    pub fn chips(&self, document: &Document, selection: &[MarkId], pulled: Option<(MarkId, TimeSpan)>) -> Vec<ChipBox> {
         let lane = self.lane();
         let mut chips: Vec<ChipBox> = document
             .marks()
             .iter()
             .filter_map(|mark| {
-                let span = mark.span?;
+                let span = pulled.filter(|(id, _)| *id == mark.id).map_or(mark.span, |(_, span)| Some(span))?;
                 let mut bounds = self.span_rect(span, lane);
                 bounds.right = bounds.right.max(bounds.left + CHIP_LEAST);
                 let text = match &mark.kind {
@@ -226,7 +234,7 @@ mod tests {
         let timeline = Timeline::new(area(1000.0), 100_000);
         document.add(text("always"), INK, 16.0).expect("a mark");
         let id = document.add_with_span(text("Pick CSV,\nthen click Export"), INK, 16.0, Some(span(10_000, 20_000))).expect("a mark");
-        let chips = timeline.chips(&document, &[]);
+        let chips = timeline.chips(&document, &[], None);
         assert_eq!(chips.len(), 1);
         assert_eq!((chips[0].id, chips[0].text.as_str(), chips[0].selected), (id, "Pick CSV, then click Export", false));
         assert_eq!(chips[0].bounds, LogicalRect { left: 169.0, top: 142.0, right: 269.0, bottom: 156.0 });
@@ -240,10 +248,10 @@ mod tests {
             .into_iter()
             .map(|(from, to)| document.add_with_span(text("x"), INK, 16.0, Some(span(from, to))).expect("a mark"))
             .collect();
-        let order = |selection: &[_]| timeline.chips(&document, selection).iter().map(|chip| chip.id).collect::<Vec<_>>();
+        let order = |selection: &[_]| timeline.chips(&document, selection, None).iter().map(|chip| chip.id).collect::<Vec<_>>();
         assert_eq!(order(&[]), ids, "the document's order: the later on top");
         assert_eq!(order(&[ids[0]]), [ids[1], ids[2], ids[0]], "the selected one comes to the front");
-        let chips = timeline.chips(&document, &[ids[1]]);
+        let chips = timeline.chips(&document, &[ids[1]], None);
         assert!(chips.last().is_some_and(|chip| chip.id == ids[1] && chip.selected));
     }
 
@@ -251,7 +259,21 @@ mod tests {
     fn a_very_short_span_still_draws_a_chip_wide_enough_to_see() {
         let mut document = Document::new_video(1920, 1080, 3_600_000).expect("a video");
         document.add_with_span(text("x"), INK, 16.0, Some(span(1_000, 1_100))).expect("a mark");
-        let chip = &Timeline::new(area(500.0), 3_600_000).chips(&document, &[])[0];
+        let chip = &Timeline::new(area(500.0), 3_600_000).chips(&document, &[], None)[0];
         assert!(chip.bounds.width() >= 6.0, "{:?}", chip.bounds);
+    }
+
+    #[test]
+    fn a_place_maps_back_to_its_time_held_to_the_bar_and_a_pulled_chip_lies_over_its_new_span() {
+        let timeline = Timeline::new(area(1000.0), 100_000);
+        assert_eq!((timeline.ms_at(69.0), timeline.ms_at(569.0), timeline.ms_at(1069.0)), (0, 50_000, 100_000));
+        assert_eq!((timeline.ms_at(-50.0), timeline.ms_at(9_999.0)), (0, 100_000), "beyond the bar is its end");
+        for ms in [0, 1_000, 33_333, 99_000] {
+            assert!(timeline.ms_at(timeline.x_of(ms)).abs_diff(ms) <= 100, "{ms}: one DIP is 100 ms here");
+        }
+        let mut document = Document::new_video(1920, 1080, 100_000).expect("a video");
+        let id = document.add_with_span(text("x"), INK, 16.0, Some(span(10_000, 20_000))).expect("a mark");
+        let pulled = timeline.chips(&document, &[id], Some((id, span(10_000, 40_000))));
+        assert_eq!((pulled[0].bounds.left, pulled[0].bounds.right), (169.0, 469.0));
     }
 }

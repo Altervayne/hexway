@@ -64,6 +64,9 @@ right = Right
 up = Up
 down = Down
 backspace = Backspace
+# The Home and End keys, as their keycaps name them.
+home = Home
+end = End
 # The mouse as a chip names it: a click, a drag, the wheel turning.
 click = Click
 drag = Drag
@@ -1240,6 +1243,7 @@ routine_help = Runs the routine.
 help_by_place = By place on the keyboard, whatever the layout.
 help_in_settings = In Settings.
 help_in_editor = In the routine and hive editor.
+help_in_video = In the Hexsnap editor, over a recording.
 help_converter_close = Closes the unit list first, then empties the search, then the window.
 help_converter_copy = On the Colour and Number bases pages, copies the code of the row.
 # The fixed keys of the tools and windows.
@@ -1277,6 +1281,15 @@ settings_back = Back
 settings_forward = Forward
 editor_duplicate = Duplicate the step
 editor_close = Close the editor
+video_play = Play or pause
+video_step = Back or forward one frame
+video_jump = Back or forward one second
+video_to_start = Go to the start
+video_to_end = Go to the end
+video_mark_in = Set the cut's in point
+video_mark_out = Set the cut's out point
+video_cut = Cut between the in and out points
+video_mute = Mute or unmute
 converter_close = Close the converter
 converter_copy = Copy the result
 converter_swap = Swap the units
@@ -5917,6 +5930,15 @@ video_no_cuts = No cuts - result {result}
 # length that is left. {count}: the cuts. {removed}, {result}: times as 00:18.00.
 video_cuts[one] = {count} cut - {removed} removed - result {result}
 video_cuts[other] = {count} cuts - {removed} removed - result {result}
+# The status bar's line when Cut would take the whole recording.
+video_cut_all = Can't cut the whole recording.
+# The tips of the dock's transport; the key shows beside each as a chip.
+video_tip_back = Previous frame
+video_tip_forward = Next frame
+video_tip_play = Play
+video_tip_pause = Pause
+video_tip_mute = Mute
+video_tip_unmute = Unmute
 # The Done menu of a video: Keep both's line, Replace with its line and the
 # reason it is off, and Save as...'s line.
 video_keep_both_hint = The edited video is saved beside the original.
@@ -5928,6 +5950,17 @@ video_save_as_hint = Choose a name and a folder.
 # be edited: this Windows has no H.264 decoder, or the file has no index.
 video_cant_title = Can't edit this recording
 video_cant_body = This Windows has no H.264 decoder, or the recovered file has no index. You can still open it.
+# The file type in the Save dialog's type list when an edited video is saved.
+video_output_type = MP4 video
+# Reasons after "Not saved:" when an edited video is not saved: a recording
+# holds the video encoder, the drive lacks room for the video, the folder it
+# goes in is gone, the video player did not close the recording in time, and
+# the recording was changed by another program since it was opened.
+video_why_recording = a recording is running
+video_why_room = the drive does not have room for it
+video_why_no_folder = the folder is gone
+video_why_held = the recording is still open
+video_why_changed = the recording changed on disk
 # The chip once Text mode copied what it read. {count}: how many lines.
 text_copied[one] = Copied {count} line of text
 text_copied[other] = Copied {count} lines of text

@@ -99,10 +99,19 @@ pub fn dragged(mark: &Mark, handle: Handle, to: StillPoint) -> Mark {
     mark.fitted(StillRect::from_corners(StillPoint { x: left, y: top }, StillPoint { x: right, y: bottom }))
 }
 
-/// The handle of a selected mark within `slack` of `at`, else the topmost mark
-/// whose body is. Marks later in the order lie above earlier ones.
+/// `hit_during` of a still, where every mark counts.
+#[cfg(test)]
 pub fn hit(marks: &[Arc<Mark>], selected: &[MarkId], at: StillPoint, slack: f32) -> Option<Hit> {
-    for mark in marks.iter().rev().filter(|mark| selected.contains(&mark.id)) {
+    hit_during(marks, selected, at, slack, None)
+}
+
+/// The handle of a selected mark within `slack` of `at`, else the topmost mark
+/// whose body is, over a recording at `ms`: a mark that does not show then is
+/// neither grabbed by a handle nor landed on. With no time every mark counts.
+/// Marks later in the order lie above earlier ones.
+pub fn hit_during(marks: &[Arc<Mark>], selected: &[MarkId], at: StillPoint, slack: f32, ms: Option<u64>) -> Option<Hit> {
+    let shown = |mark: &&Arc<Mark>| ms.is_none_or(|ms| mark.shows_at(ms));
+    for mark in marks.iter().rev().filter(&shown).filter(|mark| selected.contains(&mark.id)) {
         // A box too small to hold two grips apart keeps its inside for moving.
         let frame = mark.frame();
         let crowded = !matches!(mark.kind, MarkKind::Arrow { .. }) && (frame.width() < 2.0 * slack || frame.height() < 2.0 * slack) && frame.contains(at);
@@ -118,7 +127,7 @@ pub fn hit(marks: &[Arc<Mark>], selected: &[MarkId], at: StillPoint, slack: f32)
             }
         }
     }
-    marks.iter().rev().find(|mark| on_body(mark, at, slack)).map(|mark| Hit::Body(mark.id))
+    marks.iter().rev().filter(&shown).find(|mark| on_body(mark, at, slack)).map(|mark| Hit::Body(mark.id))
 }
 
 /// Whether `at` is inside the triangle or within `slack` of one of its sides.
@@ -169,9 +178,9 @@ fn on_body(mark: &Mark, at: StillPoint, slack: f32) -> bool {
 mod tests {
     use std::sync::Arc;
 
-    use super::{Handle, Hit, dragged, handles, hit};
+    use super::{Handle, Hit, dragged, handles, hit, hit_during};
     use crate::screen_tools::session::frame_set::Pixel;
-    use crate::screen_tools::snap::editor::mark::{Mark, MarkId, MarkKind};
+    use crate::screen_tools::snap::editor::mark::{Mark, MarkId, MarkKind, TimeSpan};
     use crate::screen_tools::snap::editor::still::{StillPoint, StillRect};
 
     const INK: Pixel = Pixel { red: 1, green: 2, blue: 3 };
@@ -194,6 +203,22 @@ mod tests {
         assert_eq!(hit(&marks, &[], point(30.0, 30.0), 2.0), Some(Hit::Body(MarkId(2))));
         assert_eq!(hit(&marks, &[], point(5.0, 5.0), 2.0), Some(Hit::Body(MarkId(1))));
         assert_eq!(hit(&marks, &[], point(90.0, 90.0), 2.0), None);
+    }
+
+    #[test]
+    fn a_mark_outside_its_span_is_neither_landed_on_nor_grabbed_and_the_one_under_it_is() {
+        let timed = |id, from, to| {
+            let kind = MarkKind::Solid { bounds: rect(0.0, 0.0, 50.0, 50.0) };
+            Arc::new(Mark { span: TimeSpan::new(from, to, 10_000), ..Mark::new(MarkId(id), kind, INK, 1.0) })
+        };
+        let marks = [timed(1, 0, 10_000), timed(2, 2_000, 4_000)];
+        let at = point(25.0, 25.0);
+        assert_eq!(hit_during(&marks, &[], at, 2.0, Some(3_000)), Some(Hit::Body(MarkId(2))), "inside its span");
+        assert_eq!(hit_during(&marks, &[], at, 2.0, Some(4_000)), Some(Hit::Body(MarkId(1))), "its end is outside it");
+        assert_eq!(hit_during(&marks, &[], at, 2.0, Some(1_999)), Some(Hit::Body(MarkId(1))), "before it starts");
+        assert_eq!(hit_during(&marks, &[MarkId(2)], point(50.0, 25.0), 3.0, Some(5_000)), Some(Hit::Body(MarkId(1))), "no grip of a hidden mark");
+        assert_eq!(hit_during(&marks[1..], &[], at, 2.0, Some(5_000)), None);
+        assert_eq!(hit_during(&marks[1..], &[], at, 2.0, None), Some(Hit::Body(MarkId(2))), "no time: every mark counts");
     }
 
     #[test]

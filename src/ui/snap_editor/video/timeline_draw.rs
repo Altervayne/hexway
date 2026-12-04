@@ -6,6 +6,7 @@
 //! playhead: a 2 DIP accent line under a hexagon cap.
 
 // -- Crate Imports --
+use super::dock_input::ChipEnd;
 use super::readout::ruler_text;
 use super::timeline::{ChipBox, Timeline, gaps};
 use crate::config::BarStyle;
@@ -17,6 +18,7 @@ use crate::ui::controls::control_plate;
 use crate::ui::copy::{VIDEO_KEY_IN, VIDEO_KEY_OUT};
 use crate::ui::snap_editor::EditorView;
 use crate::ui::snap_editor::draw::rule_ink;
+use crate::ui::snap_editor::target::EditorTarget;
 
 /// How far a ruler label sits right of its tick, and the room it keeps from
 /// the window's edge.
@@ -54,6 +56,10 @@ impl EditorView {
             return Ok(());
         };
         let timeline = Timeline::new(area, kept.duration_ms());
+        if let Some(own) = self.video.as_mut() {
+            own.timeline = area;
+        }
+        self.hits.push((area, EditorTarget::Timeline));
         draw_ruler(context, palette, &timeline, area.right + 16.0)?;
         let bar = timeline.bar();
         let track = control_plate(style, bar, CHIP_RADIUS);
@@ -63,8 +69,15 @@ impl EditorView {
             draw_gap(context, palette, timeline.span_rect(gap, bar))?;
         }
         draw_range(context, (palette, catalog), &timeline, (video.cut_in, video.cut_out))?;
-        for chip in timeline.chips(document, &self.selection) {
-            draw_chip(context, (palette, style), &chip, chip.selected && !video.playing)?;
+        for chip in timeline.chips(document, &self.selection, video.chip_preview()) {
+            let handled = chip.selected && !video.playing;
+            draw_chip(context, (palette, style), &chip, handled)?;
+            self.hits.push((chip.bounds, EditorTarget::Chip(chip.id)));
+            if handled {
+                let [start, end] = handle_rects(chip.bounds);
+                self.hits.push((start, EditorTarget::ChipEnd(chip.id, ChipEnd::Start)));
+                self.hits.push((end, EditorTarget::ChipEnd(chip.id, ChipEnd::End)));
+            }
         }
         draw_playhead(context, palette, &timeline, video.playhead_ms)
     }
@@ -138,6 +151,12 @@ fn draw_gap(context: &mut RenderContext<'_>, palette: &Palette, gap: LogicalRect
     context.outline_shape(&Shape::Rect(gap), palette.stroke_strong)
 }
 
+/// Where a selected chip's two end handles sit: each sticks out of its end
+/// by `HANDLE_REACH`.
+fn handle_rects(chip: LogicalRect) -> [LogicalRect; 2] {
+    [chip.left - HANDLE_REACH, chip.right + HANDLE_REACH - HANDLE_WIDTH].map(|left| LogicalRect { left, right: left + HANDLE_WIDTH, ..chip })
+}
+
 /// A chip on the lane: its plate, its text clipped to it and, when
 /// `handled`, the two handles on its ends.
 fn draw_chip(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarStyle), chip: &ChipBox, handled: bool) -> Result<(), RenderError> {
@@ -156,8 +175,7 @@ fn draw_chip(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarSt
     if !handled {
         return Ok(());
     }
-    for left in [chip.bounds.left - HANDLE_REACH, chip.bounds.right + HANDLE_REACH - HANDLE_WIDTH] {
-        let handle = LogicalRect { left, right: left + HANDLE_WIDTH, ..chip.bounds };
+    for handle in handle_rects(chip.bounds) {
         context.fill_shape(&control_plate(style, handle, CHIP_RADIUS), Fill::Solid(palette.accent))?;
         let (x, y) = ((handle.left + handle.right) / 2.0, (handle.top + handle.bottom) / 2.0);
         let grip = LogicalRect { left: x - GRIP.0 / 2.0, right: x + GRIP.0 / 2.0, top: y - GRIP.1 / 2.0, bottom: y + GRIP.1 / 2.0 };

@@ -16,6 +16,16 @@ pub const VIDEO_TOTAL: TemplateKey<1> = TemplateKey::new("hexsnap.video_total", 
 /// with no cut, the length alone.
 pub const VIDEO_CUTS: PluralKey<2> = PluralKey::new("hexsnap.video_cuts", ["removed", "result"]);
 pub const VIDEO_NO_CUTS: TemplateKey<1> = TemplateKey::new("hexsnap.video_no_cuts", ["result"]);
+/// The status bar's line when Cut would take the whole recording.
+pub const VIDEO_CUT_ALL: TextKey = TextKey::new("hexsnap.video_cut_all");
+/// The tips of the dock's transport: each control's name, the key beside it
+/// showing as a chip.
+pub const VIDEO_TIP_BACK: TextKey = TextKey::new("hexsnap.video_tip_back");
+pub const VIDEO_TIP_FORWARD: TextKey = TextKey::new("hexsnap.video_tip_forward");
+pub const VIDEO_TIP_PLAY: TextKey = TextKey::new("hexsnap.video_tip_play");
+pub const VIDEO_TIP_PAUSE: TextKey = TextKey::new("hexsnap.video_tip_pause");
+pub const VIDEO_TIP_MUTE: TextKey = TextKey::new("hexsnap.video_tip_mute");
+pub const VIDEO_TIP_UNMUTE: TextKey = TextKey::new("hexsnap.video_tip_unmute");
 /// The Done menu of a video: the lines under Keep both, Replace and Save as...,
 /// and why Replace is off.
 pub const VIDEO_KEEP_BOTH_HINT: TextKey = TextKey::new("hexsnap.video_keep_both_hint");

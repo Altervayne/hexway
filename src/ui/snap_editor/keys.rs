@@ -1,7 +1,8 @@
 //! The keyboard in a Hexsnap editor, as the window hands it over: a letter
 //! arms its tool, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z walk the undo, Delete and
 //! the arrows edit the selection, Ctrl+A selects every mark with Select
-//! armed, and Ctrl+Enter is Done. Tab walks a ring over the rail's cells and
+//! armed, and Ctrl+Enter is Done. Over a recording the player's keys come
+//! first (`video::keys`). Tab walks a ring over the rail's cells and
 //! then the strip's, in the order they are drawn, and Enter acts on the cell
 //! it rests on, or with none applies the crop when Crop is armed, else opens a
 //! lone selected text mark. Nothing acts while a menu is open or a drag is
@@ -54,6 +55,16 @@ pub enum EditorKey {
     Enter,
     /// Ctrl+Enter.
     Done,
+    /// Space, Home and End, which a recording's player answers.
+    Space,
+    /// Space coming up, which plays or pauses a recording unless a drag
+    /// panned while it was held.
+    SpaceUp,
+    Home,
+    End,
+    /// A character typed fresh, ahead of its `Letter` or `Space`: a held key's
+    /// repeats come without it.
+    Typing,
 }
 
 /// What a key asks of the window.
@@ -188,6 +199,9 @@ impl EditorView {
         if !matches!(key, EditorKey::Nudge { .. }) {
             self.nudged = None;
         }
+        if let Some(effect) = self.video_key(key, document) {
+            return effect;
+        }
         let chosen = || (!self.selection.is_empty()).then(|| self.selection.clone());
         match key {
             EditorKey::Letter(letter) => {
@@ -230,6 +244,8 @@ impl EditorView {
                 }
             }
             EditorKey::Done => effect.outcome = EditorOutcome::Done(self.done_choice()),
+            // Only a recording's player answers these.
+            EditorKey::Space | EditorKey::SpaceUp | EditorKey::Home | EditorKey::End | EditorKey::Typing => {}
         }
         effect
     }

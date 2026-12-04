@@ -1,14 +1,19 @@
 //! The keys a Hexsnap editor acts on, read from the window's events: a typed
 //! letter, which may name a tool; Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z for the
 //! undo; Ctrl+A; Ctrl+Enter for Done; Enter; Tab and Shift+Tab; Delete and
-//! Backspace; the arrows, with Shift for the long step. A key held down
-//! repeats: the undo and the arrows act on each repeat, nothing else does, so
-//! an Enter held from the capture never presses a cell twice. While a text
+//! Backspace; the arrows, with Shift for the long step; over a recording
+//! Space, Home and End as well. A key held down repeats: the undo and the
+//! arrows act on each repeat, nothing else does, so an Enter held from the
+//! capture never presses a cell twice. A character typed fresh is announced
+//! ahead of its key, so the view tells a press of Space or a letter from the
+//! repeat of one held. While a text
 //! box is open the keyboard is its own (`typing`). Ctrl+W closes the window;
 //! the band asking before a close takes its own few keys, none on a repeat.
 
 // Submodules.
 mod typing;
+#[cfg(test)]
+mod video_tests;
 
 pub(super) use typing::ClipboardAsks;
 
@@ -19,8 +24,10 @@ use crate::ui::{BandKey, EditorKey};
 /// The editor key `event` stands for, if it is one.
 pub(super) fn editor_key(event: &KeyEvent) -> Option<EditorKey> {
     match *event {
+        KeyEvent::Character(' ') => Some(EditorKey::Space),
         KeyEvent::Character(letter) => letter.is_ascii_alphabetic().then_some(EditorKey::Letter(letter)),
         KeyEvent::Pressed { key, modifiers, repeat } => pressed(key, modifiers, repeat),
+        KeyEvent::Released { key: Key::Space } => Some(EditorKey::SpaceUp),
         KeyEvent::Released { .. } | KeyEvent::Captured(_) => None,
     }
 }
@@ -40,6 +47,9 @@ fn pressed(key: Key, modifiers: KeyModifiers, repeat: bool) -> Option<EditorKey>
         Key::Enter => EditorKey::Enter,
         Key::Tab if !control => EditorKey::Tab { back: shift },
         Key::Delete | Key::Backspace if !control => EditorKey::Delete,
+        Key::Home if !control && !shift => EditorKey::Home,
+        Key::End if !control && !shift => EditorKey::End,
+        Key::Typing => EditorKey::Typing,
         Key::ArrowLeft => nudge(-1, 0)?,
         Key::ArrowRight => nudge(1, 0)?,
         Key::ArrowUp => nudge(0, -1)?,
@@ -127,6 +137,17 @@ mod tests {
         assert_eq!(editor_key(&KeyEvent::Character('p')), Some(EditorKey::Letter('p')));
         assert_eq!(editor_key(&KeyEvent::Character('7')), None);
         assert_eq!(editor_key(&KeyEvent::Released { key: Key::Enter }), None);
+    }
+
+    #[test]
+    fn space_home_and_end_and_the_fresh_character_signal_are_keys_and_home_with_ctrl_or_shift_is_not() {
+        assert_eq!(editor_key(&KeyEvent::Character(' ')), Some(EditorKey::Space));
+        assert_eq!(press(Key::Home, PLAIN), Some(EditorKey::Home));
+        assert_eq!(press(Key::End, PLAIN), Some(EditorKey::End));
+        assert_eq!((press(Key::Home, CONTROL), press(Key::End, SHIFT)), (None, None), "the table lists them bare");
+        assert_eq!(press(Key::Typing, PLAIN), Some(EditorKey::Typing));
+        let repeat = |key| editor_key(&KeyEvent::Pressed { key, modifiers: PLAIN, repeat: true });
+        assert_eq!((repeat(Key::Home), repeat(Key::End)), (None, None), "a held Home does not repeat");
     }
 
     #[test]

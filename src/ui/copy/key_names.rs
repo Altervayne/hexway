@@ -27,6 +27,8 @@ const KEY_LEFT: TextKey = TextKey::new("key.left");
 const KEY_RIGHT: TextKey = TextKey::new("key.right");
 const KEY_PAGE_UP: TextKey = TextKey::new("key.page_up");
 const KEY_PAGE_DOWN: TextKey = TextKey::new("key.page_down");
+const KEY_HOME: TextKey = TextKey::new("key.home");
+const KEY_END: TextKey = TextKey::new("key.end");
 const KEY_CLICK: TextKey = TextKey::new("key.click");
 const KEY_DRAG: TextKey = TextKey::new("key.drag");
 const KEY_WHEEL: TextKey = TextKey::new("key.wheel");
@@ -112,6 +114,8 @@ pub fn key_text(key: KeyRef, by_place: bool, catalog: &Catalog, legend: &dyn Fn(
         KeyRef::Control => word(KEY_CTRL),
         KeyRef::PageUp => word(KEY_PAGE_UP),
         KeyRef::PageDown => word(KEY_PAGE_DOWN),
+        KeyRef::Home => word(KEY_HOME),
+        KeyRef::End => word(KEY_END),
         KeyRef::Plus => "+".to_owned(),
         KeyRef::Minus => "-".to_owned(),
         KeyRef::Function(number) => catalog.fill(KEY_FUNCTION, [&number.to_string()]),

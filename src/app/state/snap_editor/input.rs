@@ -128,7 +128,7 @@ impl AppState {
                 let (at, shift, measure) = (editor.point_at(position), shift_held(), self.render_device.text_core().measure_context());
                 let (panned, drawn) = (editor.view.pan_to(at), editor.view.drag_to(&editor.document, &measure, at, shift));
                 let grip = editor.view.hover_grip(&editor.document, at);
-                editor.view.hover(over) | panned | drawn | grip | editor.view.drag_track(at)
+                editor.view.hover(over) | panned | drawn | grip | editor.view.drag_track(at) | editor.view.dock_drag(&editor.document, at)
             }
             MouseEvent::Exited => editor.view.hover(None),
             MouseEvent::CaptureLost => editor.view.let_go(),
@@ -152,7 +152,7 @@ impl AppState {
                     let opened = opened || (on_still && view.write_into(&editor.document, &measure, on_canvas));
                     let begun = on_still && (opened || view.begin_mark(on_canvas) || view.begin_text(on_canvas));
                     let drawing = begun || (on_still && view.begin_select(&editor.document, on_canvas, modifiers.shift));
-                    let pressed = !panning && (view.press(over) | drawing);
+                    let pressed = !panning && (view.press(over) | drawing | view.dock_press(&editor.document, on_canvas, over));
                     // A press on a track of the custom ink's popup takes its value at once.
                     typing | pressed | view.hold_track(on_canvas)
                 }
@@ -178,8 +178,9 @@ impl AppState {
                 if let Some(edit) = editor.view.end_select(&editor.document, at, modifiers.shift) {
                     editor.view.make_edit(&mut editor.document, &edit);
                 }
+                let docked = editor.view.dock_release(&mut editor.document, at);
                 outcome = editor.view.release(over);
-                held | panned | editor.view.act(&mut editor.document, &measure, outcome)
+                held | panned | docked | editor.view.act(&mut editor.document, &measure, outcome)
             }
             MouseEvent::Wheel { delta, position, modifiers } => {
                 let notches = delta as f32 / WHEEL_NOTCH;
@@ -192,6 +193,7 @@ impl AppState {
         }
         self.follow_text_caret(window, false);
         self.follow_editor_tip(window);
+        self.carry_video_asks(window);
         if let EditorOutcome::Caption(part) = outcome {
             window.post_system_command(command_of(part, window.is_maximized()));
         }
@@ -283,6 +285,7 @@ impl AppState {
         }
         // Enter on a selected text mark opened it.
         self.follow_text_caret(window, false);
+        self.carry_video_asks(window);
         self.ask_editor_output(window, outcome);
     }
 }

@@ -126,11 +126,12 @@ const ZOOM_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.hel
 const SNAP_CANCEL_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_snap_cancel"));
 const IN_SETTINGS: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_in_settings"));
 const IN_EDITOR: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_in_editor"));
+const IN_VIDEO: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_in_video"));
 const CONVERTER_CLOSE_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_converter_close"));
 const CONVERTER_COPY_HELP: Option<TextKey> = Some(TextKey::new("settings.shortcut_list.help_converter_copy"));
 
 /// The label and help of every tool key and surface key.
-pub const TABLE_WORDS: [TableWords; 47] = [
+pub const TABLE_WORDS: [TableWords; 56] = [
     words("tool.cancel", TextKey::new("settings.shortcut_list.tool_cancel"), CANCEL_HELP),
     words("span.copy", TextKey::new("settings.shortcut_list.span_copy"), None),
     words("tool.move", TextKey::new("settings.shortcut_list.tool_move"), None),
@@ -173,6 +174,15 @@ pub const TABLE_WORDS: [TableWords; 47] = [
     words("settings.forward", TextKey::new("settings.shortcut_list.settings_forward"), IN_SETTINGS),
     words("editor.duplicate", TextKey::new("settings.shortcut_list.editor_duplicate"), IN_EDITOR),
     words("editor.close", TextKey::new("settings.shortcut_list.editor_close"), IN_EDITOR),
+    words("video.play", TextKey::new("settings.shortcut_list.video_play"), IN_VIDEO),
+    words("video.step", TextKey::new("settings.shortcut_list.video_step"), IN_VIDEO),
+    words("video.jump", TextKey::new("settings.shortcut_list.video_jump"), IN_VIDEO),
+    words("video.to_start", TextKey::new("settings.shortcut_list.video_to_start"), IN_VIDEO),
+    words("video.to_end", TextKey::new("settings.shortcut_list.video_to_end"), IN_VIDEO),
+    words("video.mark_in", TextKey::new("settings.shortcut_list.video_mark_in"), IN_VIDEO),
+    words("video.mark_out", TextKey::new("settings.shortcut_list.video_mark_out"), IN_VIDEO),
+    words("video.cut", TextKey::new("settings.shortcut_list.video_cut"), IN_VIDEO),
+    words("video.mute", TextKey::new("settings.shortcut_list.video_mute"), IN_VIDEO),
     words("converter.close", TextKey::new("settings.shortcut_list.converter_close"), CONVERTER_CLOSE_HELP),
     words("converter.copy", TextKey::new("settings.shortcut_list.converter_copy"), CONVERTER_COPY_HELP),
     words("converter.swap", TextKey::new("settings.shortcut_list.converter_swap"), None),

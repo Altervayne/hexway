@@ -1,7 +1,7 @@
-//! The system's Save dialog, for a setup file or an image. Like the Open
-//! dialog it is modal to its owner and pumps messages, so it runs only from
-//! `run_outside_handler`. It asks before replacing a file, and it only
-//! chooses a path: nothing is written here.
+//! The system's Save dialog, for a setup file, an image or a video. Like
+//! the Open dialog it is modal to its owner and pumps messages, so it runs
+//! only from `run_outside_handler`. It asks before replacing a file, and it
+//! only chooses a path: nothing is written here.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -28,6 +28,8 @@ pub enum SaveKind {
     Setup,
     /// A PNG image.
     Png,
+    /// An MP4 video.
+    Mp4,
 }
 
 /// The words the Save dialog shows, in the language Hexway shows, the file
@@ -65,6 +67,7 @@ pub fn pick_save_path(
     let (spec, extension) = match words.kind {
         SaveKind::Setup => (w!("*.ini"), w!("ini")),
         SaveKind::Png => (w!("*.png"), w!("png")),
+        SaveKind::Mp4 => (w!("*.mp4"), w!("mp4")),
     };
     let filters = [COMDLG_FILTERSPEC {
         pszName: PCWSTR(file_type.as_ptr()),

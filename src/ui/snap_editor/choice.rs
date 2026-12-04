@@ -160,6 +160,7 @@ impl EditorView {
             | self.crop.drop_drag()
             | self.grip.take().is_some()
             | self.drop_track()
+            | self.drop_scrub()
     }
 
     pub(super) fn activate(&mut self, target: EditorTarget) -> EditorOutcome {
@@ -192,6 +193,8 @@ impl EditorView {
                 self.zoom_menu_open = false;
             }
             EditorTarget::DoneNote | EditorTarget::ZoomNote | EditorTarget::InkPopup | EditorTarget::InkTrack(_) => {}
+            // The timeline acts when the pointer goes down and moves, not on a click.
+            EditorTarget::Timeline | EditorTarget::Chip(_) | EditorTarget::ChipEnd(..) => {}
             EditorTarget::InkHex => self.focus = Some(EditorTarget::InkHex),
             EditorTarget::PickInk => return EditorOutcome::PickInk,
             EditorTarget::Band(choice) => return self.answer_band(choice),

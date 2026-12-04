@@ -102,6 +102,7 @@ impl EditorView {
             let line = SizedText { text: "", size, semibold: true, wrap: None }.line_height();
             let corner = StillPoint { x: point.x - across, y: point.y - down - line / 2.0 };
             self.note = None;
+            self.pause_for_edit();
             let (text, opened, plate, extent) = (MarkText::default(), String::new(), self.plate, (0.0, line));
             self.text_box = Some(TextBox { text, opened, editing: None, at: corner, ink, size, plate, wrap: None, extent, scale });
         }
@@ -207,6 +208,7 @@ impl EditorView {
         let Some(open) = self.text_box.take() else {
             return false;
         };
+        self.pause_for_edit();
         let (text, blank) = (open.text.text(), open.text.is_blank());
         let kind = MarkKind::Text { bounds: open.bounds(), text: text.clone(), plate: open.plate, wrap: open.wrap };
         match open.editing {

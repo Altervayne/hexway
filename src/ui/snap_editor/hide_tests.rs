@@ -33,7 +33,7 @@ fn a_mosaic_in_the_making_paints_under_the_strokes_as_it_will_once_added() {
     let preview = Mark::new(MarkId(0), MarkKind::Mosaic { bounds: rect(0.0, 0.0, 64.0, 64.0), block: 20 }, RED, 1.0);
     let previews = [preview];
     let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra: pixels.bytes(), scale: 1.0 };
-    let live = Live { paths: &mut PathCache::default(), previews: &previews };
+    let live = Live { paths: &mut PathCache::default(), previews: &previews, at_ms: None };
     let drawn = device.draw_pixels(SIDE, 96, |context| paint_scene(context, &document, base, DocumentView::IDENTITY, live));
     let drawn = drawn.expect("painted");
     let start = ((32 * SIDE + 30) * 4) as usize;

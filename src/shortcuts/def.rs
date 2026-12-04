@@ -60,6 +60,8 @@ pub(crate) enum Surface {
     Editor,
     /// The converter window.
     Converter,
+    /// The Hexsnap editor over a recording.
+    Video,
 }
 
 /// Which screen tool hears a tool key. `Both` is Hexpick's module's two,
@@ -183,6 +185,8 @@ pub(crate) enum KeyRef {
     Control,
     PageUp,
     PageDown,
+    Home,
+    End,
 }
 
 /// A tool key's place in the hint list.

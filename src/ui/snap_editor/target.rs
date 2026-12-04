@@ -4,10 +4,10 @@
 // -- Crate Imports --
 use super::close_band::BandChoice;
 use super::strip::HideStyle;
-use super::video::{CannotEditAct, TransportPart};
+use super::video::{CannotEditAct, ChipEnd, TransportPart};
 use super::view::ZoomStop;
 use crate::config::{EditorDone, EditorTool};
-use crate::screen_tools::Pixel;
+use crate::screen_tools::{MarkId, Pixel};
 
 /// A caption button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +47,11 @@ pub enum EditorTarget {
     DoneNote,
     /// A control of a video's transport row.
     Transport(TransportPart),
+    /// The timeline's ruler, bar and lane, where a press moves the playhead.
+    Timeline,
+    /// A text mark's chip in the lane, and one of its end handles.
+    Chip(MarkId),
+    ChipEnd(MarkId, ChipEnd),
     /// A button of the window that says a recording cannot be edited.
     CannotEdit(CannotEditAct),
     /// The status bar's out and in cells, its percentage (which opens the

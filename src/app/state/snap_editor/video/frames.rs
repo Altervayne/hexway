@@ -37,7 +37,14 @@ impl AppState {
                 size = Some((frame.pixels.width(), frame.pixels.height()));
                 editor.base = frame.pixels;
             }
-            if editor.view.set_playback((position, state.playing, state.muted), size) {
+            let moved = editor.view.set_playback((position, state.playing, state.muted), size);
+            // A play that reaches a removed span goes on after it.
+            let skipped = editor.view.follow_gaps(&editor.document);
+            let asks = editor.view.take_video_asks();
+            if !asks.is_empty() && !editor.video.as_ref().is_some_and(|video| video.carry(&asks)) {
+                eprintln!("hexway: a recording's player took no command ({asks:?}): it has stopped");
+            }
+            if moved | skipped {
                 editor.handle.invalidate_all();
             }
         }

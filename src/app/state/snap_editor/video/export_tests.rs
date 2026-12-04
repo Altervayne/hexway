@@ -17,7 +17,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::export_worker::{ExportFailure, ExportJob, ExportOutcome, ExportRequest, ExportShared, export};
+use super::export_worker::{ExportFailure, ExportJob, ExportOutcome, ExportRequest, ExportShared, Exported, export};
+use super::output::{OutputFailure, OutputTo};
 use crate::config::scratch::ScratchDirectory;
 use crate::platform::{ComApartment, ExportSource, SoundSource, VideoSource, WorkerPoster, probe_video_encoders, start_media, stored_video};
 use crate::screen_tools::{Document, MarkKind, Pixel, StillRect, TimeSpan, VirtualRect};
@@ -31,20 +32,44 @@ const UNITS_PER_MS: i64 = 10_000;
 fn a_source_that_does_not_open_fails_and_leaves_no_partial() {
     let scratch = ScratchDirectory::new("export_worker_missing_source");
     let document = Document::new_video(640, 360, 2000).expect("a video document");
-    let partial = scratch.path.join("out.hexsnap-export");
-    let request = ExportRequest { source: scratch.path.join("missing.mp4"), partial: partial.clone(), state: document.state().clone(), scale: 1.0 };
-    let job = ExportJob::start(request, WorkerPoster::nowhere()).expect("the worker starts");
-    let deadline = Instant::now() + Duration::from_secs(20);
-    let outcome = loop {
+    let job = ExportJob::start(request(&scratch.path.join("missing.mp4"), keep_both(&scratch), &document), WorkerPoster::nowhere()).expect("the worker starts");
+    let outcome = outcome_of(&job);
+    assert!(matches!(outcome, ExportOutcome::Failed(ExportFailure::Video(_))), "{outcome:?}");
+    assert_eq!(names(&scratch.path), Vec::<String>::new(), "nothing is written");
+    assert_eq!((job.take_outcome(), job.percent()), (None, 0), "the outcome is taken once, and nothing was written");
+    let gone = OutputTo::KeepBoth { folder: scratch.path.join("gone"), stem: "out".to_owned() };
+    let refused = outcome_of(&ExportJob::start(request(&scratch.path.join("missing.mp4"), gone, &document), WorkerPoster::nowhere()).expect("starts"));
+    assert_eq!(refused, ExportOutcome::Failed(ExportFailure::Output(OutputFailure::NoFolder)));
+}
+
+/// An export of `document` over the recording at `source`, sent `to`.
+pub(super) fn request(source: &Path, to: OutputTo, document: &Document) -> ExportRequest {
+    ExportRequest { source: source.to_owned(), to, state: document.state().clone(), scale: 1.0, release: None, entry: None }
+}
+
+/// Keep both beside the recordings in `scratch`.
+fn keep_both(scratch: &ScratchDirectory) -> OutputTo {
+    OutputTo::KeepBoth { folder: scratch.path.clone(), stem: "out (edited)".to_owned() }
+}
+
+/// What `job` came to, once it ended.
+pub(super) fn outcome_of(job: &ExportJob) -> ExportOutcome {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    loop {
         if let Some(outcome) = job.take_outcome() {
-            break outcome;
+            return outcome;
         }
         assert!(Instant::now() < deadline, "the export ends");
         std::thread::sleep(Duration::from_millis(10));
-    };
-    assert!(matches!(outcome, ExportOutcome::Failed(ExportFailure::Video(_))), "{outcome:?}");
-    assert!(!partial.exists(), "nothing is written");
-    assert_eq!((job.take_outcome(), job.percent()), (None, 0), "the outcome is taken once, and nothing was written");
+    }
+}
+
+/// The names in `folder`, sorted.
+pub(super) fn names(folder: &Path) -> Vec<String> {
+    let mut found: Vec<String> =
+        std::fs::read_dir(folder).expect("read").map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned()).collect();
+    found.sort();
+    found
 }
 
 #[test]
@@ -64,10 +89,10 @@ fn an_export_with_two_cuts_a_crop_and_a_text_span_keeps_its_length_and_size() {
     let source_rate = stored_video(&clip).expect("the clip's video").bits_per_second().expect("a rate");
     for (name, hardware) in [("hw", true), ("sw", false)].into_iter().filter(|(_, hardware)| !hardware || probe.hardware) {
         let partial = scratch.path.join(format!("{name}.hexsnap-export"));
-        let request = ExportRequest { source: clip.clone(), partial: partial.clone(), state: document.state().clone(), scale: 1.0 };
+        let asked = request(&clip, keep_both(&scratch), &document);
         let begun = Instant::now();
-        let outcome = export(&request, (&ExportShared::default(), WorkerPoster::nowhere()), hardware, &mut false).expect("the export is written");
-        let ExportOutcome::Written { duration_ms, width, height } = outcome else { panic!("{outcome:?}") };
+        let written = export(&asked, &partial, (&ExportShared::default(), WorkerPoster::nowhere()), hardware, &mut false);
+        let Exported { duration_ms, width, height, .. } = written.expect("the export is written").expect("not cancelled");
         let stored = stored_video(&partial).expect("the output's video");
         let expected = duration_ms as i64 * UNITS_PER_MS;
         let frame = 333_333;

@@ -213,7 +213,7 @@ impl EditorView {
     /// The rectangle's grip within reach of `at`, and where it sits.
     fn crop_grip(&self, at: LogicalPoint) -> Option<(Handle, StillPoint)> {
         let frame = frame_mark(self.crop_rect());
-        match hit_at(&[Arc::new(frame.clone())], &[frame.id], self.exact_point(at), self.in_still(GRIP_SLACK)) {
+        match hit_at(&[Arc::new(frame.clone())], &[frame.id], self.exact_point(at), self.in_still(GRIP_SLACK), None) {
             Some(Hit::Handle(_, handle)) => handles(&frame).into_iter().find(|(held, _)| *held == handle),
             _ => None,
         }

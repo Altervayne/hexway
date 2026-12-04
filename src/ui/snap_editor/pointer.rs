@@ -51,7 +51,7 @@ impl EditorView {
         let lone: &[MarkId] = if self.tool == EditorTool::Select { &self.selection } else { &[] };
         if let [lone] = lone {
             let marks = document.marks();
-            let grabbed = hit_at(marks, &[*lone], exact, self.in_still(GRIP_SLACK));
+            let grabbed = hit_at(marks, &[*lone], exact, self.in_still(GRIP_SLACK), self.now_ms());
             let shown = |hit: &Hit| match hit {
                 Hit::Handle(id, handle) => document.mark(*id).is_some_and(|mark| self.grip_shown(mark, *handle)),
                 Hit::Body(_) => false,
@@ -60,7 +60,7 @@ impl EditorView {
                 return grabbed;
             }
         }
-        hit_at(document.marks(), &[], exact, self.in_still(BODY_SLACK))
+        hit_at(document.marks(), &[], exact, self.in_still(BODY_SLACK), self.now_ms())
     }
 
     /// The pointer is at `at`: the grip under it lights. Whether that changed.

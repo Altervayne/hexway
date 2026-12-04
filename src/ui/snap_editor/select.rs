@@ -94,7 +94,7 @@ impl EditorView {
     /// Ctrl+A, with Select armed: every mark in the crop is selected. Whether
     /// that changed.
     pub fn select_all(&mut self, document: &Document) -> bool {
-        let all: Vec<MarkId> = document.marks().iter().filter(|mark| self.in_crop(mark)).map(|mark| mark.id).collect();
+        let all: Vec<MarkId> = document.marks().iter().filter(|mark| self.in_crop(mark) && self.shows(mark)).map(|mark| mark.id).collect();
         self.tool == EditorTool::Select && std::mem::replace(&mut self.selection, all.clone()) != all
     }
 
@@ -223,11 +223,11 @@ impl EditorView {
             Drag::Marquee { from, to, shift } => {
                 let area = StillRect::from_corners(from, to);
                 if area.width().max(area.height()) >= MIN_MARQUEE {
-                    let swept = document.marks().iter().filter(|mark| mark.bounds().meets(area)).map(|mark| mark.id);
+                    let swept: Vec<MarkId> = document.marks().iter().filter(|mark| mark.bounds().meets(area) && self.shows(mark)).map(|mark| mark.id).collect();
                     if shift {
-                        swept.for_each(|id| if !self.selection.contains(&id) { self.selection.push(id) });
+                        swept.into_iter().for_each(|id| if !self.selection.contains(&id) { self.selection.push(id) });
                     } else {
-                        self.selection = swept.collect();
+                        self.selection = swept;
                     }
                 }
                 None

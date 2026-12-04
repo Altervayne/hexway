@@ -22,8 +22,8 @@ pub(super) mod video_crop;
 
 // What a window draws a document from.
 pub(crate) use document::{Document, DocumentState, EditLabel};
-pub(crate) use hit::{Handle, Hit, dragged, grip_shape_of, handles, hit as hit_at};
-pub(crate) use kept_ranges::{KeptRanges, snap_ms};
+pub(crate) use hit::{Handle, Hit, dragged, grip_shape_of, handles, hit_during as hit_at};
+pub(crate) use kept_ranges::{KeptRanges, ms_of_tick, snap_ms, tick_of_ms};
 pub(crate) use limits::{MAX_TEXT_CHARS, PixelLedger, Refusal};
 pub(crate) use mark::{Mark, MarkId, MarkKind, MarkTag, TimeSpan, arrow_head};
 pub(crate) use still::{StillPoint, StillRect};

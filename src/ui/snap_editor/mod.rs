@@ -125,7 +125,9 @@ pub use strip::HideStyle;
 pub use target::{CaptionPart, EditorOutcome, EditorTarget};
 pub use text_clip::{ClipKey, TextClipboard};
 pub use tip::EditorTipOwner;
-pub use video::{CannotEditAct, VideoView, open_picture};
+#[cfg(test)]
+pub use video::TransportPart;
+pub use video::{CannotEditAct, VideoAsk, VideoView, open_picture};
 
 /// The dots per inch at which a DIP is a device pixel.
 const BASE_DPI: f32 = 96.0;

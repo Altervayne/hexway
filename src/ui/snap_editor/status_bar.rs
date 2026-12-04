@@ -17,7 +17,7 @@ use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::screen_tools::Document;
 use crate::ui::controls::{centred_box, control_plate};
-use crate::ui::copy::{EDITOR_FIT, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS, EDITOR_SIZE};
+use crate::ui::copy::{EDITOR_FIT, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS, EDITOR_SIZE, VIDEO_CUT_ALL};
 use crate::ui::glyphs::editor_glyphs::MINUS;
 use crate::ui::glyphs::glyph_edit::PLUS;
 
@@ -65,7 +65,12 @@ impl EditorView {
     fn status_line<'a>(&'a self, catalog: &'a Catalog) -> Option<(&'a str, bool)> {
         match (self.note, &self.outcome) {
             (Some(note), _) => {
-                Some((catalog.text(if note == MarkNote::NoMoreMarks { EDITOR_NO_MORE_MARKS } else { EDITOR_NO_MORE_STEPS }), true))
+                let line = match note {
+                    MarkNote::NoMoreMarks => EDITOR_NO_MORE_MARKS,
+                    MarkNote::NoMoreSteps => EDITOR_NO_MORE_STEPS,
+                    MarkNote::CutAll => VIDEO_CUT_ALL,
+                };
+                Some((catalog.text(line), true))
             }
             (None, Some((words, failed))) => Some((words.as_str(), *failed)),
             (None, None) => None,
@@ -160,7 +165,7 @@ mod tests {
         use super::{INSET, NOTE_LEAD};
         use crate::locale::offered_languages;
         use crate::render::{RenderDevice, TextStyle};
-        use crate::ui::copy::{EDITOR_FIT, EDITOR_INTRODUCED, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS, EDITOR_SIZE};
+        use crate::ui::copy::{EDITOR_FIT, EDITOR_INTRODUCED, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS, EDITOR_SIZE, VIDEO_CUT_ALL};
         let device = RenderDevice::new().expect("a render device");
         let measure = device.text_core().measure_context();
         let width = |text: &str| measure.measure_text(text, TextStyle::Caption).width.ceil();
@@ -169,7 +174,7 @@ mod tests {
             let catalog = Catalog::bundled(tag).expect("bundled");
             let room = zoom_boxes(status, width(catalog.text(EDITOR_FIT))).out.left - NOTE_LEAD;
             let size = catalog.fill(EDITOR_SIZE, ["20000", "20000"]);
-            for line in [EDITOR_INTRODUCED, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS] {
+            for line in [EDITOR_INTRODUCED, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS, VIDEO_CUT_ALL] {
                 let words = catalog.text(line);
                 let end = INSET + width(&size) + NOTE_LEAD + width(words);
                 assert!(end <= room, "{tag}: {words:?} ends at {end}, the zoom's room ends at {room}");
