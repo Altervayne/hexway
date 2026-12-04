@@ -33,6 +33,19 @@ pub const VIDEO_REPLACE: TextKey = TextKey::new("hexsnap.video_replace");
 pub const VIDEO_REPLACE_HINT: TextKey = TextKey::new("hexsnap.video_replace_hint");
 pub const VIDEO_REPLACE_OFF: TextKey = TextKey::new("hexsnap.video_replace_off");
 pub const VIDEO_SAVE_AS_HINT: TextKey = TextKey::new("hexsnap.video_save_as_hint");
+/// The status bar while an edited video is exported: its percent, and the
+/// question a close or a quit asks with its two answers.
+pub const VIDEO_EXPORTING: TemplateKey<1> = TemplateKey::new("hexsnap.video_exporting", ["value"]);
+pub const VIDEO_STOP_CLOSE_ASK: TextKey = TextKey::new("hexsnap.video_stop_close_ask");
+pub const VIDEO_STOP_QUIT_ASK: TextKey = TextKey::new("hexsnap.video_stop_quit_ask");
+pub const VIDEO_KEEP_EXPORTING: TextKey = TextKey::new("hexsnap.video_keep_exporting");
+pub const VIDEO_STOP_CLOSE: TextKey = TextKey::new("hexsnap.video_stop_close");
+pub const VIDEO_STOP_QUIT: TextKey = TextKey::new("hexsnap.video_stop_quit");
+/// What the status bar says once an export wrote nothing, and its Retry.
+pub const VIDEO_EXPORT_FAILED: TextKey = TextKey::new("hexsnap.video_export_failed");
+pub const VIDEO_EXPORT_NO_SPACE: TemplateKey<2> = TemplateKey::new("hexsnap.video_export_no_space", ["drive", "size"]);
+pub const VIDEO_NEEDS_HARDWARE: TextKey = TextKey::new("hexsnap.video_needs_hardware");
+pub const VIDEO_RETRY: TextKey = TextKey::new("hexsnap.video_retry");
 /// The window in place of the editor for a recording that cannot be edited.
 pub const VIDEO_CANT_TITLE: TextKey = TextKey::new("hexsnap.video_cant_title");
 pub const VIDEO_CANT_BODY: TextKey = TextKey::new("hexsnap.video_cant_body");

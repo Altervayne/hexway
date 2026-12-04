@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 // -- Crate Imports --
+use super::export_guard::guarded;
 use super::history::RecordingFollow;
 use super::output::{OutputFailure, OutputTo, finish};
 use super::player::PlayerRelease;
@@ -65,11 +66,14 @@ pub(in crate::app::state::snap_editor) enum ExportFailure {
     Plates,
     /// No part of the recording is left to write.
     NothingKept,
+    /// The export's thread panicked.
+    Panicked,
     /// The output is larger than the software encoder takes, and there is
     /// no hardware encoder.
     NeedsHardware,
-    /// The volume has no room for the export and the floor beside it.
-    NoRoom,
+    /// The volume has no room for the export and the floor beside it: the
+    /// bytes the export is expected to take.
+    NoRoom(u64),
     /// The export was written but not put where it goes.
     Output(OutputFailure),
 }
@@ -140,7 +144,7 @@ impl Drop for ExportJob {
 /// Run the export on the worker's thread and hand over its outcome.
 fn run_export(request: &ExportRequest, shared: &ExportShared, poster: WorkerPoster) {
     let outcome = match request.to.partial() {
-        Ok(partial) => write_and_finish(request, &partial, shared, poster),
+        Ok(partial) => guarded(&partial, || write_and_finish(request, &partial, shared, poster)),
         Err(failure) => ExportOutcome::Failed(ExportFailure::Output(failure)),
     };
     if let ExportOutcome::Failed(failure) = &outcome {
@@ -203,7 +207,7 @@ pub(super) fn export(
     }
     let estimate = export_estimate((plan.output_length() / 10_000) as u64, plan.target_bits);
     if !export_has_room(partial.parent().and_then(free_space), estimate) {
-        return Err(ExportFailure::NoRoom);
+        return Err(ExportFailure::NoRoom(estimate));
     }
     let plates = RenderDevice::new()
         .and_then(|device| paint_plates(&device, &plan, &state.marks, request.scale))

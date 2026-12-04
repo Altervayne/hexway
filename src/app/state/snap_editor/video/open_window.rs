@@ -7,6 +7,7 @@
 use super::super::super::AppState;
 use super::super::super::settings_windows::centred_client;
 use super::super::EditorInstance;
+use super::super::edit_worker::look;
 use super::editing::VideoEditing;
 use super::open::{Opening, VideoRequest, room_of};
 use crate::config::{hexsnap_state_path, load_editor_state};
@@ -50,7 +51,8 @@ impl AppState {
         let made = EditorInstance::new(&self.render_device, (client, dpi), (title, serial), (None, view, minimum_size_video(room)), (document, frame.pixels));
         match made {
             Ok(mut editor) => {
-                editor.video = Some(VideoEditing::new(Some(player), request.path, frame_size));
+                let file = look(&request.path);
+                editor.video = Some(VideoEditing::new(Some(player), request.path, frame_size).known(request.history.clone(), file));
                 let window = editor.handle;
                 self.snap_editors.open.push(editor);
                 if let Some(id) = request.history {

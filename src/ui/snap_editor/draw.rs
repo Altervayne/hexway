@@ -3,7 +3,8 @@
 //! its rule, the rail with its rule, the status bar, and Done's menu, the
 //! zoom menu and the custom ink's popup over them when open, the band asking
 //! before a close over the canvas's top while it shows, then the ring of the
-//! cell the keyboard rests on. The window is cleared to the base surface
+//! cell the keyboard rests on. A recording being exported has all of it but
+//! the status bar under the scrim, the title bar's Close excepted. The window is cleared to the base surface
 //! first, which is also the canvas's ground; each part records where it
 //! answers as it draws.
 
@@ -64,6 +65,9 @@ pub fn draw_snap_editor(
     view.draw_rail(context, (look.palette, look.style), frame.rail)?;
     let left = scale.snap(frame.rail_rule.left);
     context.fill_rect(LogicalRect { left, right: left + scale.device_pixel(), ..frame.rail_rule }, rule)?;
+    if view.is_exporting() {
+        view.draw_export_scrim(context, look.palette, &frame)?;
+    }
     let zoom = view.draw_status(context, parts, (frame.status, scene.document))?;
     view.draw_done_menu(context, parts, &boxes)?;
     view.draw_zoom_menu(context, parts, (frame.status, &zoom))?;

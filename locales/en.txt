@@ -5961,6 +5961,24 @@ video_why_room = the drive does not have room for it
 video_why_no_folder = the folder is gone
 video_why_held = the recording is still open
 video_why_changed = the recording changed on disk
+# The status bar while an edited video is exported. {value}: the percent
+# written, as 42.
+video_exporting = Exporting... {value}%
+# The question a close or a quit asks while it is exported, with the two
+# answers; "Stop and quit" and its question are for a quit.
+video_stop_close_ask = Stop exporting and close? The recording is untouched.
+video_stop_quit_ask = Stop exporting and quit? The recording is untouched.
+video_keep_exporting = Keep exporting
+video_stop_close = Stop and close
+video_stop_quit = Stop and quit
+# What the status bar says once an export did not write: it failed, and Retry
+# runs it again; this size needs a hardware encoder this PC does not have.
+video_export_failed = Export failed. Nothing was written.
+video_needs_hardware = This size needs a hardware encoder; crop to 1920 x 1080 or less.
+video_retry = Retry
+# The drive lacks room for the export. {drive}: the drive, as D:. {size}: what
+# the export is expected to need, as 1.2 GB.
+video_export_no_space = Not enough space on {drive} - about {size} needed.
 # The chip once Text mode copied what it read. {count}: how many lines.
 text_copied[one] = Copied {count} line of text
 text_copied[other] = Copied {count} lines of text

@@ -5,6 +5,9 @@
 //! Redo, Pick from screen, the close band's answers) comes back as an
 //! outcome for the window to act on.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::select::Look;
 use super::target::{EditorOutcome, EditorTarget};
@@ -183,6 +186,7 @@ impl EditorView {
             }
             EditorTarget::Transport(part) => return EditorOutcome::Transport(part),
             EditorTarget::CannotEdit(act) => return EditorOutcome::CannotEdit(act),
+            EditorTarget::Export(act) => return self.activate_export(act, Instant::now()),
             EditorTarget::DoneMenu => self.menu_open = !self.menu_open,
             EditorTarget::ZoomOut => self.zoom.step(false),
             EditorTarget::ZoomIn => self.zoom.step(true),

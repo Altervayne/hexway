@@ -13,7 +13,8 @@
 //! the pointer and the keys are its own, and its answer is carried out here:
 //! Save writes what an open text box or a crop being drawn holds, Discard
 //! closes without writing, Cancel keeps the window and stops a quit asking
-//! of it. The other keys are the editor's own (`keys`). An open text box
+//! of it. A recording being exported answers only Close, Cancel and its
+//! question (`video`). The other keys are the editor's own (`keys`). An open text box
 //! takes a press first and every key but the zoom's, and so does the custom
 //! ink's popup, whose Pick from screen opens the pick (`pick`). The tail of
 //! the input that confirmed the capture is held back first (`arrival`).
@@ -98,6 +99,7 @@ impl AppState {
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
         };
+        if editor.view.is_exporting() { return self.on_export_mouse(window, event) }
         // An output under way takes no press, and a release drops what the
         // pointer held: no mark lands on a document already flattened.
         if busy && matches!(event, MouseEvent::Pressed { .. } | MouseEvent::Released { .. }) {
@@ -211,10 +213,11 @@ impl AppState {
     /// with 0, 1, plus or minus sets the zoom; the rest are the editor's own
     /// keys (`keys`).
     pub(in crate::app::state) fn on_snap_editor_key(&mut self, window: WindowHandle, event: KeyEvent) {
-        // An output under way takes no key.
+        // An output under way takes no key, and an export only its question's.
         if !matches!(event, KeyEvent::Released { .. }) && self.snap_editors.holds_output(window) {
             return;
         }
+        if self.snap_editors.find(window).is_some_and(|editor| editor.view.is_exporting()) { return self.on_export_key(window, event) }
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
         };

@@ -10,7 +10,9 @@
 //! What the person does goes the other way as asks the window carries to the
 //! player: the transport's buttons and Cut (`transport`), the player's keys
 //! (`keys`) and the pointer on the timeline (`dock_input`). The rail keeps
-//! Select, Text and Crop.
+//! Select, Text and Crop. While an export runs the window sits under the
+//! scrim and the status bar shows its progress (`export_status`) or the
+//! question a close asks (`export_ask`).
 
 // Submodules.
 mod cant_edit;
@@ -19,6 +21,10 @@ mod dock_input;
 mod done_menu;
 #[cfg(test)]
 mod draw_tests;
+mod export_ask;
+mod export_status;
+#[cfg(test)]
+mod export_tests;
 mod keys;
 mod picture;
 mod readout;
@@ -39,10 +45,13 @@ use std::time::{Duration, Instant};
 
 pub use cant_edit::CannotEditAct;
 pub use dock_input::ChipEnd;
+pub use export_status::ExportAct;
 pub use picture::open_picture;
 pub use transport::VideoAsk;
 pub use transport_draw::TransportPart;
+pub(super) use export_status::{TAIL_LEAD, link_width};
 pub(super) use status_line::cuts_line;
+use export_status::ExportShown;
 
 /// How near the player's position must come to the time the view sent it to
 /// before the view follows the player again, in milliseconds: less than a
@@ -115,6 +124,9 @@ pub struct VideoView {
     sent_at: Option<Instant>,
     /// Space is held down: whether a pan was begun while it was.
     space: Option<bool>,
+    /// The export under way, and the link the status line keeps after one.
+    export: Option<ExportShown>,
+    tail: Option<ExportAct>,
 }
 
 impl VideoView {
@@ -139,6 +151,8 @@ impl VideoView {
             fresh: false,
             sent_at: None,
             space: None,
+            export: None,
+            tail: None,
         }
     }
 }

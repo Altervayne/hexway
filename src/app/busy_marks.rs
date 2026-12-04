@@ -1,7 +1,8 @@
 //! What a running Hexway tells a setup or the uninstaller before they ask it
 //! to quit: whether it holds the Windows taskbar's place, and what its quit
 //! would end (a recording, which stops and keeps its video, edits in a
-//! Hexsnap editor not saved, which are lost, a routine running, the 15 s
+//! Hexsnap editor not saved, or an edited recording being exported, which
+//! are lost, a routine running, the 15 s
 //! taskbar trial, a change waiting for Keep, the Bluetooth guard). Hexway
 //! puts the marks on its host as they change; the installer reads them, so
 //! its first page says what the person will see and lose, in one line.
@@ -18,7 +19,7 @@ pub(in crate::app) struct BusyMarks {
     pub(in crate::app) keep_or_revert: bool,
     pub(in crate::app) bluetooth: bool,
     pub(in crate::app) recording: bool,
-    /// A Hexsnap editor holds edits not saved.
+    /// A Hexsnap editor holds edits not saved, or exports a recording.
     pub(in crate::app) unsaved_edit: bool,
 }
 

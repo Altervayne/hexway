@@ -134,6 +134,10 @@ impl AppState {
     /// What a press or a key on the editor `window` asked: Copy, Save as or
     /// Done start an output, unless one is under way.
     pub(super) fn ask_editor_output(&mut self, window: WindowHandle, outcome: EditorOutcome) {
+        // A recording's outputs are exports, which start and end in `video`.
+        if self.is_video_window(window) {
+            return self.ask_video_output(window, outcome);
+        }
         self.see_editor_document(window);
         let ask = match outcome {
             EditorOutcome::Copy => Ask::Copy,

@@ -35,6 +35,9 @@ const WHY_WRITE: TextKey = TextKey::new("hexsnap.editor_output_why_write");
 const WHY_NO_FOLDER: TextKey = TextKey::new("hexsnap.video_why_no_folder");
 const WHY_HELD: TextKey = TextKey::new("hexsnap.video_why_held");
 const WHY_CHANGED: TextKey = TextKey::new("hexsnap.video_why_changed");
+/// Why the Save dialog gave no place: another dialog is open, or it failed.
+pub(in crate::app::state::snap_editor) const WHY_DIALOG_OPEN: TextKey = TextKey::new("hexsnap.editor_output_why_dialog_open");
+pub(in crate::app::state::snap_editor) const WHY_DIALOG: TextKey = TextKey::new("hexsnap.editor_output_why_dialog");
 /// Why no export starts while a recording runs.
 pub(in crate::app::state::snap_editor) const WHY_RECORDING: TextKey = TextKey::new("hexsnap.video_why_recording");
 /// Why an export the volume has no room for does not start.
@@ -172,7 +175,6 @@ pub(in crate::app::state::snap_editor) fn save_as_words(catalog: &Catalog, sourc
 impl AppState {
     /// Whether an export may not start now, and why: a recording counting
     /// down, running or finishing holds the encoder.
-    #[cfg_attr(test, expect(dead_code, reason = "the editor's Done asks it before an export; tests have no app"))]
     pub(in crate::app::state::snap_editor) fn video_export_refused(&self) -> Option<TextKey> {
         (self.screen_tool.recording_runs() || self.screen_tool.records()).then_some(WHY_RECORDING)
     }
@@ -180,7 +182,6 @@ impl AppState {
     /// The Save dialog over editor `editor`, outside the handler, for an
     /// edit of its recording; the answer lands in the editor's slot, with a
     /// wake of the work drain. Returns whether the dialog was asked for.
-    #[cfg_attr(test, expect(dead_code, reason = "the editor's Save as opens it; tests have no app"))]
     pub(in crate::app::state::snap_editor) fn pick_video_path(&mut self, editor: u32) -> bool {
         let Some(instance) = self.snap_editors.open.iter().find(|instance| instance.serial == editor) else {
             return false;

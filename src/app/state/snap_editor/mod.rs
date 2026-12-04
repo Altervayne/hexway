@@ -9,7 +9,8 @@
 //! asks of each edited one in turn, then closes them all (`closing`). Each
 //! has its own button on Hexway's bar, which asks for attention while
 //! Windows keeps the foreground from it. A window may be over a recording
-//! instead of a still: it holds the player that plays it (`video`). Field
+//! instead of a still: it holds the player that plays it and the exports of
+//! what was edited (`video`). Field
 //! order is drop order, so the surface releases before the window is
 //! destroyed.
 
@@ -31,7 +32,6 @@ mod pick;
 mod plate_trial_tests;
 mod pointer;
 mod tip;
-#[cfg_attr(not(test), expect(dead_code, reason = "a window on a recording sends its player play, pause, seek and mute, but nothing sends it a release yet"))]
 mod video;
 
 // -- Std Imports --
@@ -221,6 +221,7 @@ impl AppState {
         for editor in &mut self.snap_editors.open {
             editor.refused = still_refused(editor.refused, editor.handle.is_foreground());
             editor.pause_if_behind();
+            editor.follow_replace_offer();
             editor.handle.invalidate_all();
         }
         self.follow_text_carets();

@@ -124,7 +124,7 @@ pub use hexsnap::{
 pub use hexsnap::card_fits;
 pub use snap_editor::{
     BandKey, BaseStill, BoxKey, CANNOT_EDIT_SIZE, CannotEditAct, CaptionPart, CaretTimer, ClipKey, EDITOR_CAPTION_HEIGHT, EditorKey,
-    EditorLook, EditorOutcome, EditorPointer, EditorScene, EditorTarget, EditorTipOwner, EditorView, TextClipboard,
+    EditorLook, EditorOutcome, EditorPointer, EditorScene, EditorTarget, EditorTipOwner, EditorView, ExportAct, TextClipboard,
     VideoAsk, VideoView, ZoomKey, caption_cells, draw_snap_editor, minimum_size, minimum_size_video, open_picture, open_size, open_size_video,
     paint_document, paint_marks,
 };

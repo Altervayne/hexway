@@ -16,7 +16,7 @@ use crate::app::module_history::{
     CaptureNote, CaptureWrite, LateAnswer, NotePayload, WriterCommand, entry_of_measure, entry_of_recording,
     entry_of_recovered, text_note,
 };
-use crate::config::module_history::{EditedFacts, EntryBody, EntryId, EntryUpdate, HistoryEntry, HistoryModule};
+use crate::config::module_history::{EditedFacts, EntryBody, EntryId, EntryUpdate, HistoryEntry, HistoryModule, Sound};
 use crate::config::{CaptureMode, RulerMode};
 use crate::platform::ImagePixels;
 use crate::ui::RecordEnd;
@@ -48,6 +48,15 @@ impl AppState {
                 Some((was, shot.mode))
             }
             EntryBody::Recording(_) | EntryBody::Text(_) | EntryBody::Measure(_) => None,
+        }
+    }
+
+    /// What recording entry `id` was recorded with, as the history was last
+    /// read; `None` when it was not read yet or `id` is not a recording.
+    pub(in crate::app::state) fn recorded_with(&self, id: &EntryId) -> Option<Sound> {
+        match &self.module_history.known.entry(id)?.body {
+            EntryBody::Recording(recording) => Some(recording.sound),
+            EntryBody::Screenshot(_) | EntryBody::Text(_) | EntryBody::Measure(_) => None,
         }
     }
 

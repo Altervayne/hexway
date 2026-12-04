@@ -10,7 +10,7 @@ use super::EditorView;
 use super::draw::rule_ink;
 use super::target::EditorTarget;
 use super::tools::MarkNote;
-use super::video::cuts_line;
+use super::video::{TAIL_LEAD, cuts_line, link_width};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
@@ -88,6 +88,11 @@ impl EditorView {
         let scale = context.dpi_scale();
         let top = scale.snap(status.top);
         context.fill_rect(LogicalRect { top, bottom: top + scale.device_pixel(), ..status }, rule_ink(palette, style))?;
+        // An export's bar is its own: no size, cuts or zoom.
+        if self.is_exporting() {
+            self.draw_export_bar(context, (palette, style, catalog), status)?;
+            return Ok(zoom_boxes(status, 0.0));
+        }
         let (across, down) = self.output_size();
         let (width, height) = (across.to_string(), down.to_string());
         let size = catalog.fill(EDITOR_SIZE, [&width, &height]);
@@ -99,11 +104,20 @@ impl EditorView {
         // Nothing said after a video's size: the cuts made, and what is left.
         let cuts = document.kept().map(|kept| cuts_line(kept, catalog));
         let said = self.status_line(catalog).or_else(|| cuts.as_deref().map(|line| (line, false)));
+        let said = said.map(|(words, failed)| (words.to_owned(), failed));
         if let Some((words, failed)) = said {
+            let words = words.as_str();
             let left = INSET + context.measure_text(&size, TextStyle::Caption).width.ceil() + NOTE_LEAD;
-            let place = LogicalRect { left, right: boxes.out.left - NOTE_LEAD, ..status };
+            // A link after the line (Retry, Show in folder) keeps its own room.
+            let tail = self.tail_word(catalog).map(|(act, word)| (act, word, link_width(context, word)));
+            let reserved = tail.map_or(0.0, |(_, _, width)| width + TAIL_LEAD);
+            let place = LogicalRect { left, right: boxes.out.left - NOTE_LEAD - reserved, ..status };
             let ink = if failed { palette.status_critical } else { palette.text_primary };
-            context.draw_text(words, TextStyle::Caption, place, ink, TextAlignment::Leading)?;
+            context.with_clip(place, |context| context.draw_text(words, TextStyle::Caption, place, ink, TextAlignment::Leading))?;
+            if let Some((act, word, width)) = tail {
+                let end = left + context.measure_text(words, TextStyle::Caption).width.ceil().min(place.width());
+                self.draw_tail(context, (palette, style), status, (act, word, end + TAIL_LEAD, width))?;
+            }
         }
         let cells = [
             (boxes.out, EditorTarget::ZoomOut),

@@ -4,7 +4,7 @@
 // -- Crate Imports --
 use super::close_band::BandChoice;
 use super::strip::HideStyle;
-use super::video::{CannotEditAct, ChipEnd, TransportPart};
+use super::video::{CannotEditAct, ChipEnd, ExportAct, TransportPart};
 use super::view::ZoomStop;
 use crate::config::{EditorDone, EditorTool};
 use crate::screen_tools::{MarkId, Pixel};
@@ -54,6 +54,9 @@ pub enum EditorTarget {
     ChipEnd(MarkId, ChipEnd),
     /// A button of the window that says a recording cannot be edited.
     CannotEdit(CannotEditAct),
+    /// A part of the status bar of an export: Cancel, the question's two
+    /// answers, or the link after a line.
+    Export(ExportAct),
     /// The status bar's out and in cells, its percentage (which opens the
     /// zoom menu) and its Fit word.
     ZoomOut,
@@ -96,6 +99,9 @@ pub enum EditorOutcome {
     /// Open the recording, or show it in its folder, from the window that
     /// says it cannot be edited.
     CannotEdit(CannotEditAct),
+    /// Cancel, Retry or Show in folder of an export's status bar; its
+    /// question's answers come back as Discard and StayOpen.
+    Export(ExportAct),
     /// Done, with the choice it acts on.
     Done(EditorDone),
     Apply,

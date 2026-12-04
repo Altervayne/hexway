@@ -130,14 +130,12 @@ impl Player {
     }
 
     /// What lets another thread have the player let go of its file.
-    #[cfg_attr(not(test), expect(dead_code, reason = "Replace hands it to the export once the editor's Done asks for it"))]
     pub(in crate::app) fn release_handle(&self) -> PlayerRelease {
         PlayerRelease { commands: self.worker.sender(), output: Arc::clone(&self.output) }
     }
 }
 
 /// A player's release, for a thread that writes over the player's file.
-#[cfg_attr(not(test), expect(dead_code, reason = "Replace hands it to the export once the editor's Done asks for it"))]
 pub(in crate::app) struct PlayerRelease {
     commands: Sender<LoopInput<PlayerCommand>>,
     output: Arc<PlayerOutput>,
@@ -147,7 +145,6 @@ impl PlayerRelease {
     /// Ask the player to let go of its file, and wait until it says it has,
     /// or until `deadline`. Returns whether it let go; a player whose thread
     /// has ended holds nothing.
-    #[cfg_attr(not(test), expect(dead_code, reason = "Replace waits on it once the editor's Done asks for it"))]
     pub(in crate::app) fn release_by(&self, deadline: Instant) -> bool {
         if self.commands.send(LoopInput::Work(PlayerCommand::Release)).is_err() {
             return true;

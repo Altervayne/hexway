@@ -13,21 +13,26 @@
 //! and the timeline, is carried to it by `transport`, which also pauses the
 //! player of a window that loses the front. An export runs on a thread of
 //! its own (`export_worker`), and what it wrote goes where Done or Save as
-//! sends it (`output`), the history following (`history`).
+//! sends it (`output`), the history following (`history`). Done, Save as and
+//! Retry start the export (`export_run`), and the window answers only Close,
+//! Cancel and the question a close asks while it runs (`export_input`); what
+//! it came to is said, acted on and noted in the history by `export_land`.
 
 // Submodules.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing starts an export until the editor's Done does"))]
-mod export_worker;
+mod editing;
+mod export_guard;
+mod export_input;
+mod export_land;
+mod export_request;
+mod export_run;
 #[cfg(test)]
 mod export_tests;
-mod editing;
+mod export_worker;
 mod frame_slot;
 mod frames;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing writes an export's history until the editor's Done does"))]
 mod history;
 mod open;
 mod open_window;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing puts an export anywhere until the editor's Done does"))]
 mod output;
 #[cfg(test)]
 mod output_tests;

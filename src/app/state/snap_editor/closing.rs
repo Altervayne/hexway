@@ -7,9 +7,12 @@
 //! clipboard follows its last edit unless it was discarded, its caret is
 //! let go, its surface goes before its window, and what it closed with is
 //! written to `[editor]`; the last one of a lone Hexsnap gives the focus
-//! back to the window it was launched from. A quit the person asked for
+//! back to the window it was launched from. A close of a window exporting a
+//! recording asks in its status bar whether to stop the export, which ends
+//! with its partial deleted. A quit the person asked for
 //! walks the editors (`walk`): an output under way ends first, then each
-//! edited editor asks in turn, Cancel on the one asking stopping the quit;
+//! edited or exporting editor asks in turn ("Stop exporting and quit?"),
+//! Cancel or Keep exporting on the one asking stopping the quit;
 //! the rest then close at once, each follow drawn whole as the quit starts.
 //! A forced end (Setup's) writes nothing of them: no file, no history entry,
 //! no clipboard image and no `[editor]`.
@@ -17,8 +20,12 @@
 // Submodules.
 mod walk;
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::super::AppState;
+use super::video::VideoEditing;
 use super::{EditorInstance, SnapEditors};
 use crate::config::EditorState;
 use crate::platform::{SystemCommand, WindowHandle, return_focus};
@@ -32,22 +39,33 @@ use walk::{Standing, WalkStep, cancels_walk, walk_from, walk_on};
 enum CloseStep {
     /// An output is under way: the close is asked again once it ends.
     Defer,
-    /// The band shows already: nothing changes.
+    /// The band or the question shows already: nothing changes.
     Ignore,
     /// It holds edits: the band asks.
     Ask,
+    /// It exports a recording: the status bar asks whether to stop.
+    Stop,
     Close,
 }
 
-/// What a close does to an editor with an output `busy`, its band
-/// `asking`, holding `edits` not discarded.
-fn close_step(busy: bool, asking: bool, edits: bool) -> CloseStep {
-    match (busy, asking, edits) {
-        (true, ..) => CloseStep::Defer,
-        (false, true, _) => CloseStep::Ignore,
-        (false, false, true) => CloseStep::Ask,
-        (false, false, false) => CloseStep::Close,
+/// What a close does to an editor with an output `busy`, a recording being
+/// `exporting`, its band or question `asking`, holding `edits` not
+/// discarded.
+fn close_step(busy: bool, exporting: bool, asking: bool, edits: bool) -> CloseStep {
+    match (exporting, busy, asking, edits) {
+        (true, _, true, _) => CloseStep::Ignore,
+        (true, ..) => CloseStep::Stop,
+        (false, true, ..) => CloseStep::Defer,
+        (false, false, true, _) => CloseStep::Ignore,
+        (false, false, false, true) => CloseStep::Ask,
+        (false, false, false, false) => CloseStep::Close,
     }
+}
+
+/// Whether a quit would lose an editor's work: edits not written, or an
+/// export under way.
+fn loses_on_quit(edits: bool, exporting: bool) -> bool {
+    edits || exporting
 }
 
 /// What `[editor]` takes as the editors in `closed` go: the last one's
@@ -61,13 +79,18 @@ impl EditorInstance {
     fn holds_edits(&self) -> bool {
         !self.discarded && self.view.holds_edits(&self.document)
     }
+
+    /// Whether it exports a recording.
+    fn exports(&self) -> bool {
+        self.video.as_ref().is_some_and(VideoEditing::exports_running)
+    }
 }
 
 impl SnapEditors {
-    /// Whether an open editor holds edits not written or copied: Setup
-    /// says they are lost.
+    /// Whether an open editor holds edits not written or copied, or exports
+    /// a recording: Setup says they are lost.
     pub(in crate::app::state) fn holds_unsaved(&self) -> bool {
-        self.open.iter().any(EditorInstance::holds_edits)
+        self.open.iter().any(|editor| loses_on_quit(editor.holds_edits(), editor.exports()))
     }
 
     /// Each open editor, as the walk reads it.
@@ -76,7 +99,8 @@ impl SnapEditors {
             window: editor.handle,
             edited: editor.holds_edits(),
             busy: self.holds_output(editor.handle),
-            asking: editor.view.asks_close(),
+            exporting: editor.exports(),
+            asking: editor.view.asks_close() || editor.view.asks_stop(),
         };
         self.open.iter().map(stand).collect()
     }
@@ -88,17 +112,24 @@ impl AppState {
     /// comes to it.
     pub(in crate::app::state) fn close_snap_editor(&mut self, window: WindowHandle) {
         let busy = self.snap_editors.holds_output(window);
+        let quitting = self.snap_editors.walk.is_some();
         if !busy {
             self.settle_editor(window);
         }
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return self.follow_quit_walk();
         };
-        match close_step(busy, editor.view.asks_close(), editor.holds_edits()) {
+        let asking = editor.view.asks_close() || editor.view.asks_stop();
+        match close_step(busy, editor.exports(), asking, editor.holds_edits()) {
             CloseStep::Defer => return editor.close_after = true,
             CloseStep::Ignore => return,
             CloseStep::Ask => {
                 editor.view.ask_close();
+                self.drop_editor_tip();
+                return self.bring_editor_forward(window);
+            }
+            CloseStep::Stop => {
+                editor.view.ask_stop_export(quitting, Instant::now());
                 self.drop_editor_tip();
                 return self.bring_editor_forward(window);
             }
@@ -162,7 +193,12 @@ impl AppState {
     pub(super) fn answer_close(&mut self, window: WindowHandle, outcome: EditorOutcome) {
         match outcome {
             EditorOutcome::Discard => {
-                self.snap_editors.find_mut(window).into_iter().for_each(|editor| editor.discarded = true);
+                // Stop on the question of an export: it ends, its partial gone.
+                if let Some(editor) = self.snap_editors.find_mut(window) {
+                    editor.discarded = true;
+                    editor.video.iter_mut().for_each(VideoEditing::stop_export);
+                    editor.view.end_export();
+                }
                 window.post_system_command(SystemCommand::Close);
             }
             EditorOutcome::StayOpen if cancels_walk(self.snap_editors.walk, window) => self.snap_editors.walk = None,
@@ -250,17 +286,32 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{CloseStep, close_step, kept_at_close};
+    use super::{CloseStep, close_step, kept_at_close, loses_on_quit};
     use crate::config::scratch::ScratchDirectory;
     use crate::config::{EditorChange, EditorInk, EditorState, HexColour, save_editor_state};
 
     #[test]
     fn a_close_during_an_output_waits_for_it_and_a_held_close_changes_nothing() {
-        assert_eq!(close_step(true, false, true), CloseStep::Defer, "asked again once the output ends");
-        assert_eq!(close_step(true, false, false), CloseStep::Defer);
-        assert_eq!(close_step(false, true, true), CloseStep::Ignore, "the band shows already");
-        assert_eq!(close_step(false, false, true), CloseStep::Ask, "edits, a text box or a crop draft among them");
-        assert_eq!(close_step(false, false, false), CloseStep::Close, "untouched or discarded");
+        assert_eq!(close_step(true, false, false, true), CloseStep::Defer, "asked again once the output ends");
+        assert_eq!(close_step(true, false, false, false), CloseStep::Defer);
+        assert_eq!(close_step(false, false, true, true), CloseStep::Ignore, "the band shows already");
+        assert_eq!(close_step(false, false, false, true), CloseStep::Ask, "edits, a text box or a crop draft among them");
+        assert_eq!(close_step(false, false, false, false), CloseStep::Close, "untouched or discarded");
+    }
+
+    #[test]
+    fn a_close_during_an_export_asks_whether_to_stop_with_or_without_edits_and_asked_again_changes_nothing() {
+        assert_eq!(close_step(false, true, false, false), CloseStep::Stop, "the export asks, edited or not");
+        assert_eq!(close_step(false, true, false, true), CloseStep::Stop);
+        assert_eq!(close_step(false, true, true, true), CloseStep::Ignore, "the question shows already");
+    }
+
+    #[test]
+    fn a_quit_loses_what_is_not_written_and_an_export_under_way() {
+        assert!(loses_on_quit(true, false), "edits not written: bit 64");
+        assert!(loses_on_quit(false, true), "an export: bit 64");
+        assert!(loses_on_quit(true, true));
+        assert!(!loses_on_quit(false, false), "written or untouched: the bit goes");
     }
 
     #[test]

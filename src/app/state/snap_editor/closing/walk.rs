@@ -1,6 +1,7 @@
 //! The walk a quit the person asked for takes through the open editors,
 //! read from where each stands: an output under way ends first, then each
-//! edited editor asks in turn, and Cancel on the one asking stops the quit.
+//! edited editor, or one exporting a recording, asks in turn, and Cancel (or
+//! Keep exporting) on the one asking stops the quit.
 
 // -- Crate Imports --
 use crate::platform::WindowHandle;
@@ -22,7 +23,9 @@ pub(super) struct Standing {
     pub(super) edited: bool,
     /// An output is under way.
     pub(super) busy: bool,
-    /// Its band shows.
+    /// It exports a recording.
+    pub(super) exporting: bool,
+    /// Its band or its question shows.
     pub(super) asking: bool,
 }
 
@@ -39,16 +42,17 @@ pub(super) enum WalkStep {
 }
 
 /// Where a quit starts with `editors` open: outputs end first, then the
-/// oldest edited editor asks.
+/// oldest edited or exporting editor asks.
 pub(super) fn walk_from(editors: &[Standing]) -> WalkStep {
     if editors.iter().any(|editor| editor.busy) {
         return WalkStep::Wait(QuitWalk::Outputs);
     }
-    editors.iter().find(|editor| editor.edited).map_or(WalkStep::Go, |editor| WalkStep::Ask(editor.window))
+    editors.iter().find(|editor| editor.edited || editor.exporting).map_or(WalkStep::Go, |editor| WalkStep::Ask(editor.window))
 }
 
 /// Where a quit waiting at `walk` stands now, with `editors` open: the
-/// editor asked kept open, with its edits and no band, cancels it.
+/// editor asked kept open, with its edits or its export and no band, cancels
+/// it.
 pub(super) fn walk_on(walk: QuitWalk, editors: &[Standing]) -> WalkStep {
     let asked = match walk {
         QuitWalk::Outputs => None,
@@ -57,7 +61,7 @@ pub(super) fn walk_on(walk: QuitWalk, editors: &[Standing]) -> WalkStep {
     match (walk, asked) {
         (QuitWalk::Outputs, _) if editors.iter().any(|editor| editor.busy) => WalkStep::Wait(walk),
         (QuitWalk::Asking(_), Some(editor)) if editor.asking || editor.busy => WalkStep::Wait(walk),
-        (QuitWalk::Asking(_), Some(editor)) if editor.edited => WalkStep::Cancel,
+        (QuitWalk::Asking(_), Some(editor)) if editor.edited || editor.exporting => WalkStep::Cancel,
         _ => WalkStep::Go,
     }
 }
@@ -78,7 +82,7 @@ mod tests {
     use crate::platform::WindowHandle;
 
     fn editor(raw: isize, edited: bool) -> Standing {
-        Standing { window: WindowHandle::for_test(raw), edited, busy: false, asking: false }
+        Standing { window: WindowHandle::for_test(raw), edited, busy: false, exporting: false, asking: false }
     }
 
     #[test]
@@ -114,5 +118,21 @@ mod tests {
         assert!(walk_from(&[edited, busy]) == WalkStep::Wait(QuitWalk::Outputs), "the output first");
         assert!(walk_on(QuitWalk::Outputs, &[edited, busy]) == WalkStep::Wait(QuitWalk::Outputs), "still under way");
         assert!(walk_on(QuitWalk::Outputs, &[edited]) == WalkStep::Go, "ended: the walk starts over");
+    }
+
+    #[test]
+    fn a_quit_asks_to_stop_an_export_even_when_nothing_is_edited_and_each_answer_has_its_outcome() {
+        let exporting = Standing { exporting: true, ..editor(6, false) };
+        let clean = editor(7, false);
+        assert!(walk_from(&[clean, exporting]) == WalkStep::Ask(exporting.window), "the exporting editor asks, not waits");
+        let asking = QuitWalk::Asking(exporting.window);
+        let question = Standing { asking: true, ..exporting };
+        assert!(walk_on(asking, &[question]) == WalkStep::Wait(asking), "its question shows");
+        assert!(walk_on(asking, &[exporting]) == WalkStep::Cancel, "Keep exporting: no question, still exporting");
+        let stopped = Standing { exporting: false, ..exporting };
+        assert!(walk_on(asking, &[stopped]) == WalkStep::Go, "Stop: the export ended, nothing left to ask");
+        assert!(cancels_walk(Some(asking), exporting.window), "Keep exporting answers StayOpen, which stops the quit");
+        let finishing = Standing { busy: true, ..exporting };
+        assert!(walk_on(asking, &[finishing]) == WalkStep::Wait(asking), "an output on it still waits");
     }
 }
