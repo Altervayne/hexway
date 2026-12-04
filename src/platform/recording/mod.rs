@@ -38,6 +38,7 @@ mod screen_recorder;
 mod sound_stream;
 mod video_format;
 mod video_writer;
+mod writer_start;
 
 pub use audio_capture::{CapturedSound, SoundCapture, SoundDevice, SoundFailure, microphone_present, performance_time};
 pub use click_hook::{ClickSource, RawClick};
@@ -49,7 +50,10 @@ pub(in crate::platform) use media_foundation::MediaFoundation;
 pub(in crate::platform) use recording_device::RecordingDevice;
 pub use recording_device::screen_present;
 pub use ring_compositor::{RingInk, RingMark};
+pub(in crate::platform) use ring_compositor::{DeviceLock, target_bitmap};
 pub use screen_recorder::{FrameNews, RecordingSetup, ScreenRecorder};
+pub(in crate::platform) use video_format::{EncoderSettings, WriterFormat};
+pub(in crate::platform) use video_writer::VideoWriter;
 
 /// The step of a recording that failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

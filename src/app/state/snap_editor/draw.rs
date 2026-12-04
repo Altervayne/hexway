@@ -22,11 +22,15 @@ impl EditorInstance {
         let scale = DpiScale::from_dots_per_inch(dpi);
         let across = LogicalSize { width: scale.physical_to_logical(size.width as i32), height: scale.physical_to_logical(size.height as i32) };
         self.view.set_window(self.handle.is_foreground(), self.handle.is_maximized());
-        let (still, scale) = ((self.base.width(), self.base.height()), self.view.capture_scale());
+        // A video's frame is smaller than its picture: the view scales it over the picture's size.
+        let (still, scale) = (if self.video.is_some() { self.document.size() } else { (self.base.width(), self.base.height()) }, self.view.capture_scale());
         let base = BaseStill { key: Self::key_of(self.serial), size: still, bgra: self.base.bytes(), scale };
         let scene = EditorScene { document: &self.document, base };
         let view = &mut self.view;
         self.surface.draw(render_device, look.palette.surface_base, |context| draw_snap_editor(context, look, view, across, &scene))?;
+        if let (Some(video), Some(wanted)) = (self.video.as_mut(), self.view.picture_pixels()) {
+            video.follow_size(wanted);
+        }
         self.follow_caption();
         Ok(())
     }

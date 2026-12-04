@@ -74,6 +74,13 @@ pub(super) const EXPORT: Variant = Variant {
     keyframe_seconds: Some(2),
 };
 
+impl Variant {
+    /// This variant at quality `level`.
+    pub(super) const fn at_quality(self, level: u32) -> Variant {
+        Variant { quality: Some(level), ..self }
+    }
+}
+
 /// Every variant a quality run compares: the recorder's own settings, the
 /// export's, and the export's with one setting changed.
 pub(super) const VARIANTS: [Variant; 8] = [

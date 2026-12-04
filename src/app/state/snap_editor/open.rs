@@ -187,7 +187,7 @@ impl AppState {
 
     /// Show the editor `window` and ask for the foreground, once; its
     /// button joins Hexway's bar, asking for attention when refused.
-    fn show_snap_editor(&mut self, window: WindowHandle) {
+    pub(super) fn show_snap_editor(&mut self, window: WindowHandle) {
         window.show_normal();
         let shown = self.snap_editors.find(window).map(|editor| editor.serial);
         if shown.is_some_and(|serial| self.snap_editors.introduction_shown(serial)) {

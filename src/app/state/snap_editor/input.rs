@@ -199,6 +199,7 @@ impl AppState {
             self.pick_for_ink(window);
         }
         self.answer_close(window, outcome);
+        self.answer_video_outcome(window, outcome);
         self.ask_editor_output(window, outcome);
     }
 

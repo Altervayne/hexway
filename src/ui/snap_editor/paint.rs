@@ -4,7 +4,12 @@
 //! still pixels and the view says how many DIPs a still pixel takes, so the
 //! same marks come out the same at any zoom. It draws into a context it is
 //! handed and names neither a window nor the device. The canvas also keeps
-//! the marks' paths between frames and paints the mark a drag is making.
+//! the marks' paths between frames and paints the mark a drag is making. An
+//! export of a recording paints the marks alone, with no base, only those
+//! showing at a moment of the recording.
+
+// -- Std Imports --
+use std::sync::Arc;
 
 // -- Crate Imports --
 use super::paint_cache::{MarkPaths, PathCache, point, text_inset};
@@ -55,6 +60,16 @@ pub struct Live<'a> {
     pub previews: &'a [Mark],
 }
 
+/// What the marks are painted over.
+#[derive(Clone, Copy)]
+enum Ground<'a> {
+    /// A still, drawn first, whose pixels a pixelated region averages.
+    Still(BaseStill<'a>),
+    /// Nothing: only the marks showing at `source_ms` of a recording, a
+    /// pixelated region left out for want of pixels; `scale` as a still's.
+    Clear { scale: f32, source_ms: u64 },
+}
+
 /// Paint `document` over `base` under `view`: the still's point `0,0` at
 /// `view.origin`, a still pixel `view.scale` DIPs across. A mark never takes
 /// less than a device pixel. Nothing is kept from one call to the next.
@@ -76,13 +91,36 @@ pub fn paint_scene(
     view: DocumentView,
     live: Live<'_>,
 ) -> Result<(), RenderError> {
+    paint_over(context, document.marks(), Ground::Still(base), view, live)
+}
+
+/// Paint only those of `marks`, in a document's order, that show at
+/// `source_ms` of a recording, with nothing under them, as `paint_document`
+/// paints them: the marks an export lays over its frames. `scale` is a
+/// still pixel to a DIP of the screen the recording was made on.
+pub fn paint_marks(context: &mut RenderContext<'_>, marks: &[Arc<Mark>], view: DocumentView, scale: f32, source_ms: u64) -> Result<(), RenderError> {
+    let live = Live { paths: &mut PathCache::default(), previews: &[] };
+    paint_over(context, marks, Ground::Clear { scale, source_ms }, view, live)
+}
+
+fn paint_over(context: &mut RenderContext<'_>, marks: &[Arc<Mark>], ground: Ground<'_>, view: DocumentView, live: Live<'_>) -> Result<(), RenderError> {
     let device_pixel = context.dpi_scale().device_pixel();
     let (zoom, thin) = (view.scale / device_pixel, device_pixel / view.scale);
+    let base = match ground {
+        Ground::Still(base) => base,
+        Ground::Clear { scale, .. } => BaseStill { key: 0, size: (0, 0), bgra: &[], scale },
+    };
+    let shown = |mark: &Mark| match ground {
+        Ground::Still(_) => true,
+        Ground::Clear { source_ms, .. } => mark.shows_at(source_ms) && layer(mark) != 0,
+    };
     let whole = LogicalRect { left: 0.0, top: 0.0, right: base.size.0 as f32, bottom: base.size.1 as f32 };
     let Live { paths, previews } = live;
     paths.begin();
     let painted = context.with_document(view, |scope| {
-        scope.draw_image_scaled(base.key, whole, whole, Sampling::at_zoom(zoom))?;
+        if let Ground::Still(_) = ground {
+            scope.draw_image_scaled(base.key, whole, whole, Sampling::at_zoom(zoom))?;
+        }
         let fresh = |scope: &RenderContext<'_>, mark: &Mark| {
             MarkPaths::of(mark, mark.width.max(thin), base.scale).laid_out(mark, &scope.measure_context())
         };
@@ -93,8 +131,11 @@ pub fn paint_scene(
         };
         let mut steps = 0;
         for wanted in 0..3 {
-            for mark in document.marks().iter().filter(|mark| layer(mark) == wanted) {
+            for mark in marks.iter().filter(|mark| layer(mark) == wanted) {
                 steps += u32::from(mark.is_step());
+                if !shown(mark) {
+                    continue;
+                }
                 let number = label(paths, scope, mark, steps);
                 match previews.iter().find(|preview| preview.id == mark.id) {
                     Some(changed) => {
@@ -249,9 +290,9 @@ fn paint_mosaic(scope: &mut RenderContext<'_>, base: BaseStill<'_>, (bounds, blo
 
 #[cfg(test)]
 mod tests {
-    use super::{BaseStill, Live, paint_document, paint_scene};
+    use super::{BaseStill, Live, paint_document, paint_marks, paint_scene};
     use crate::render::{Color, DocumentView, LogicalPoint, LogicalRect, RenderDevice};
-    use crate::screen_tools::{Document, Mark, MarkId, MarkKind, Pixel, StillPoint, StillRect};
+    use crate::screen_tools::{Document, Mark, MarkId, MarkKind, Pixel, StillPoint, StillRect, TimeSpan};
     use crate::ui::snap_editor::paint_cache::PathCache;
 
     const KEY: u64 = 7;
@@ -317,6 +358,30 @@ mod tests {
         assert_eq!(at(&drawn, SIDE, (22, 12)), [0, 0, 0], "above the moved block: the base");
         assert_eq!(at(&drawn, SIDE, (22, 21)), [30, 20, 10], "the moved block");
         assert_eq!(at(&drawn, SIDE, (4, 25)), [0, 0, 255], "the new rectangle's edge");
+    }
+
+    #[test]
+    fn marks_alone_paint_on_nothing_and_only_those_showing_at_the_moment() {
+        let device = RenderDevice::new().expect("a render device");
+        let mut document = document();
+        let (early, late) = (TimeSpan::new(0, 100, 1000), TimeSpan::new(100, 200, 1000));
+        document.add_with_span(MarkKind::Solid { bounds: rect(2.0, 2.0, 10.0, 10.0) }, ink(10, 20, 30), 1.0, early).expect("early");
+        document.add_with_span(MarkKind::Solid { bounds: rect(20.0, 2.0, 30.0, 10.0) }, ink(200, 0, 0), 1.0, late).expect("late");
+        let painted = |ms: u64| {
+            let drawn = device.draw_pixels(SIDE, 96, |context| paint_marks(context, document.marks(), DocumentView::IDENTITY, 1.0, ms));
+            drawn.expect("painted").bytes().to_vec()
+        };
+        let pixel = |picture: &[u8], (x, y): (u32, u32)| {
+            let start = ((y * SIDE + x) * 4) as usize;
+            [picture[start], picture[start + 1], picture[start + 2], picture[start + 3]]
+        };
+        let at_50 = painted(50);
+        assert_eq!(pixel(&at_50, (5, 5)), [30, 20, 10, 255], "the early block shows");
+        assert_eq!(pixel(&at_50, (25, 5))[3], 0, "the late one does not yet");
+        assert_eq!(pixel(&at_50, (15, 20)), [0, 0, 0, 0], "nothing is drawn under the marks");
+        let at_150 = painted(150);
+        assert_eq!(pixel(&at_150, (5, 5))[3], 0, "the early block has ended");
+        assert_eq!(pixel(&at_150, (25, 5)), [0, 0, 200, 255]);
     }
 
     #[test]

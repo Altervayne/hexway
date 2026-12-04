@@ -30,6 +30,12 @@ const SCREEN_MARGIN: f32 = 16.0;
 /// The smallest a window can be made: the rail needs 412 of height and the
 /// strip 610 of width.
 pub const EDITOR_MINIMUM: LogicalSize = LogicalSize { width: 720.0, height: 560.0 };
+/// A video's window is as wide and 40 taller, for the dock under its picture.
+pub const VIDEO_MINIMUM: LogicalSize = LogicalSize { width: 720.0, height: 600.0 };
+/// The dock of a video: its transport row of 40 and its timeline of 56.
+pub const VIDEO_DOCK: f32 = 96.0;
+/// The window that says a recording cannot be edited.
+pub const CANNOT_EDIT_SIZE: LogicalSize = LogicalSize { width: 720.0, height: 420.0 };
 
 /// The parts of a window `size` DIPs across.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,6 +80,7 @@ impl EditorFrame {
     }
 
     /// The frame with the standard title bar and no dock.
+    #[cfg(test)]
     pub fn standard(size: LogicalSize) -> EditorFrame {
         EditorFrame::of(size, EDITOR_CAPTION_HEIGHT, 0.0)
     }
@@ -105,11 +112,23 @@ pub fn caption_cells(width: f32) -> [LogicalRect; 3] {
 /// percent with the chrome round it, at least the minimum and at most what
 /// the work area leaves after its margins. A larger still opens at Fit.
 pub fn open_size(still: (u32, u32), dpi: u32, work: LogicalSize) -> LogicalSize {
+    sized_for(still, dpi, work, (0.0, EDITOR_MINIMUM))
+}
+
+/// `open_size` for a video of `picture` pixels: its dock takes room under the
+/// picture, and its window is not smaller than the video's minimum.
+pub fn open_size_video(picture: (u32, u32), dpi: u32, work: LogicalSize) -> LogicalSize {
+    sized_for(picture, dpi, work, (VIDEO_DOCK, VIDEO_MINIMUM))
+}
+
+/// The window for a picture of `still` pixels with a bottom dock `dock` tall
+/// and a window no smaller than `least`.
+fn sized_for(still: (u32, u32), dpi: u32, work: LogicalSize, (dock, least): (f32, LogicalSize)) -> LogicalSize {
     let scale = DpiScale::from_dots_per_inch(dpi);
-    let chrome = EDITOR_CAPTION_HEIGHT + STRIP_HEIGHT + RULE + STATUS_HEIGHT;
+    let chrome = EDITOR_CAPTION_HEIGHT + STRIP_HEIGHT + RULE + STATUS_HEIGHT + dock;
     let wanted_width = scale.physical_to_logical(still.0 as i32).ceil() + RAIL_WIDTH + RULE + ROUND;
     let wanted_height = scale.physical_to_logical(still.1 as i32).ceil() + chrome + ROUND;
-    let minimum = minimum_size(work);
+    let minimum = held_minimum(work, least);
     let held = |wanted: f32, room: f32, minimum: f32| wanted.min((room - SCREEN_MARGIN * 2.0).floor()).max(minimum);
     LogicalSize {
         width: held(wanted_width, work.width, minimum.width),
@@ -121,8 +140,17 @@ pub fn open_size(still: (u32, u32), dpi: u32, work: LogicalSize) -> LogicalSize 
 /// minimum, or what the work area leaves after its margins when that is less,
 /// so placement and the minimum never disagree. The rail clips below 560 high.
 pub fn minimum_size(work: LogicalSize) -> LogicalSize {
+    held_minimum(work, EDITOR_MINIMUM)
+}
+
+/// `minimum_size` of a video's window.
+pub fn minimum_size_video(work: LogicalSize) -> LogicalSize {
+    held_minimum(work, VIDEO_MINIMUM)
+}
+
+fn held_minimum(work: LogicalSize, least: LogicalSize) -> LogicalSize {
     let room = |area: f32, minimum: f32| minimum.min((area - SCREEN_MARGIN * 2.0).floor());
-    LogicalSize { width: room(work.width, EDITOR_MINIMUM.width), height: room(work.height, EDITOR_MINIMUM.height) }
+    LogicalSize { width: room(work.width, least.width), height: room(work.height, least.height) }
 }
 
 // #########
@@ -131,7 +159,10 @@ pub fn minimum_size(work: LogicalSize) -> LogicalSize {
 
 #[cfg(test)]
 mod tests {
-    use super::{EDITOR_MINIMUM, EditorFrame, caption_cells, minimum_size, open_size};
+    use super::{
+        CANNOT_EDIT_SIZE, EDITOR_CAPTION_HEIGHT, EDITOR_MINIMUM, EditorFrame, VIDEO_DOCK, VIDEO_MINIMUM, caption_cells,
+        minimum_size, minimum_size_video, open_size, open_size_video,
+    };
     use crate::render::{LogicalRect, LogicalSize};
 
     const WORK: LogicalSize = LogicalSize { width: 1920.0, height: 1040.0 };
@@ -194,6 +225,28 @@ mod tests {
         assert_eq!(size, minimum_size(work));
         assert_eq!(open_size((3840, 2160), 168, work), LogicalSize { width: 1065.0, height: 545.0 });
         assert_eq!(minimum_size(WORK), EDITOR_MINIMUM, "a roomy screen keeps the full minimum");
+    }
+
+    #[test]
+    fn a_video_window_opens_with_its_dock_under_the_picture_and_never_below_600_high() {
+        // 800 x 450 at 100 percent: 800 + 53 + 48 wide, 450 + 117 + 96 + 48 tall.
+        assert_eq!(open_size_video((800, 450), 96, WORK), LogicalSize { width: 901.0, height: 711.0 });
+        assert_eq!(open_size_video((200, 100), 96, WORK), VIDEO_MINIMUM, "the video's minimum holds");
+        assert_eq!(minimum_size_video(WORK), VIDEO_MINIMUM);
+        assert_eq!(VIDEO_MINIMUM.height, EDITOR_MINIMUM.height + 40.0);
+        let small = LogicalSize { width: 1097.0, height: 577.0 };
+        assert_eq!(minimum_size_video(small), LogicalSize { width: 720.0, height: 545.0 }, "yields to a small work area");
+        assert_eq!(open_size_video((1920, 1080), 96, WORK), LogicalSize { width: 1888.0, height: 1008.0 });
+    }
+
+    #[test]
+    fn the_dock_is_96_tall_above_the_status_bar_and_the_rail_still_fits_at_the_video_minimum() {
+        let frame = EditorFrame::of(VIDEO_MINIMUM, EDITOR_CAPTION_HEIGHT, VIDEO_DOCK);
+        let dock = frame.dock.expect("a dock");
+        assert_eq!((dock.height(), dock.bottom, dock.left), (96.0, frame.status.top, 53.0));
+        assert_eq!(frame.canvas.bottom, dock.top, "the picture's room ends where the dock starts");
+        assert!(frame.rail.height() >= 412.0, "{}", frame.rail.height());
+        assert_eq!(CANNOT_EDIT_SIZE, LogicalSize { width: 720.0, height: 420.0 });
     }
 
     #[test]

@@ -8,6 +8,7 @@
 
 // -- Crate Imports --
 use super::super::history_edit::edit_source;
+use super::edit_lookup::recording_source;
 use super::thumbs::ThumbShown;
 use crate::app::module_history::{FeedItem, UNTIMED};
 use crate::calendar::WallTime;
@@ -199,7 +200,9 @@ fn recording_row(key: u64, entry: &HistoryEntry, recording: &Recording, state: O
     made.thumb = thumb;
     made.length = length;
     made.dimmed = look == Look::Missing;
-    made.actions = vec![RowAction { act: RowAct::CopyFile, enabled }, RowAction { act: RowAct::ShowInFolder, enabled }];
+    // Open still leads a recording; Edit comes after it, for a file that can be read.
+    let edit = RowAction { act: RowAct::Edit, enabled: recording_source(recording, state).is_some() };
+    made.actions = vec![edit, RowAction { act: RowAct::CopyFile, enabled }, RowAction { act: RowAct::ShowInFolder, enabled }];
     made.primary = Some(RowAction { act: RowAct::Open, enabled });
     made
 }
@@ -401,7 +404,13 @@ mod tests {
         let made = row_in(&item, Some(&FileState::Present), "en");
         assert_eq!((made.detail.text.as_str(), made.length.as_deref()), ("0:42 - 14:52", Some("0:42")));
         let acts: Vec<RowAct> = made.actions.iter().map(|action| action.act).collect();
-        assert_eq!((made.well, acts), (Well::Video, vec![RowAct::CopyFile, RowAct::ShowInFolder]));
+        assert_eq!((made.well, acts), (Well::Video, vec![RowAct::Edit, RowAct::CopyFile, RowAct::ShowInFolder]));
+        assert_eq!(made.primary.map(|primary| primary.act), Some(RowAct::Open), "Open still leads");
+        let gone = row_in(&item, Some(&FileState::Missing), "en");
+        assert_eq!(gone.actions.iter().find(|action| action.act == RowAct::Edit).map(|action| action.enabled), Some(false), "no file, no Edit");
+        let on_a_share = row_in(&item, Some(&FileState::NotChecked), "en");
+        let edit = |row: &crate::ui::HistoryRow| row.actions.iter().find(|action| action.act == RowAct::Edit).map(|action| action.enabled);
+        assert_eq!((edit(&on_a_share), on_a_share.primary.map(|open| open.enabled)), (Some(false), Some(true)), "a share opens but is not edited");
         let recovered = row_in(&recording(5, Some(file(r"C:\v.mp4")), None), Some(&FileState::Present), "en");
         assert_eq!(recovered.detail.text, "14:52", "no length known");
         assert_eq!(length_text(3_725_000), "1:02:05");

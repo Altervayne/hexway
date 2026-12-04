@@ -118,8 +118,8 @@ fn the_menu_offers_what_each_entry_can_do_and_dims_what_its_file_cannot() {
     assert_eq!(click(&mut view, centre(copy)), SettingsAction::ModulesHistory(HistoryAction::Copy(1)));
     assert!(state(&view).menu().is_none(), "choosing closes the menu");
     open_on(&mut view, 2);
-    let file = hit_of(&view, WindowTarget::MenuItem(2));
-    assert_eq!(click(&mut view, centre(file)), SettingsAction::ModulesHistory(HistoryAction::CopyFile(2)), "a recording copies its file");
+    let file = hit_of(&view, WindowTarget::MenuItem(3));
+    assert_eq!(click(&mut view, centre(file)), SettingsAction::ModulesHistory(HistoryAction::CopyFile(2)), "a recording: Open, Edit, Show in folder, then Copy its file");
     open_on(&mut view, 3);
     assert_eq!(count(&view), 1, "text: Remove from history alone");
     plain(&mut view, StartKey::Escape);

@@ -26,7 +26,11 @@
 //! sharing its text with the clipboard (`text_clip`). The custom ink cell
 //! opens a popup choosing its colour (`ink_popup`, drawn by `ink_popup_draw`,
 //! with its keys in `ink_popup_keys`). Closing an edited capture asks first,
-//! in a band under the strip (`close_band`).
+//! in a band under the strip (`close_band`). Over a recording the editor
+//! adds a dock under the picture, the rail's Select, Text and Crop alone and
+//! a Done menu with Save as... in it (`video`), or the window that says the
+//! recording cannot be edited. What the window and the pointer ask of the
+//! view is in `view_access`.
 
 // Submodules.
 mod canvas_input;
@@ -79,7 +83,9 @@ mod text_pointer;
 mod text_wrap;
 mod tip;
 mod tools;
+mod video;
 mod view;
+mod view_access;
 mod zoom_menu;
 
 // -- Std Imports --
@@ -89,7 +95,7 @@ use std::time::Instant;
 use crate::config::{
     EditorDone, EditorInk, EditorState, EditorThickness, EditorTool, FamilyThickness, HexColour, HighlighterInk,
 };
-use crate::render::{LogicalPoint, LogicalRect};
+use crate::render::LogicalRect;
 use crate::screen_tools::{EditLabel, Handle, MarkId, StillRect, VirtualPoint};
 use caret_blink::CaretBlink;
 use gesture::Gesture;
@@ -109,14 +115,17 @@ pub use draw_canvas::EditorScene;
 pub use keys::EditorKey;
 #[cfg(test)]
 pub use layout::EDITOR_MINIMUM;
-pub use layout::{EDITOR_CAPTION_HEIGHT, caption_cells, minimum_size, open_size};
+pub use layout::{
+    CANNOT_EDIT_SIZE, EDITOR_CAPTION_HEIGHT, caption_cells, minimum_size, minimum_size_video, open_size, open_size_video,
+};
 pub use mark_text::BoxKey;
-pub use paint::{BaseStill, paint_document};
+pub use paint::{BaseStill, paint_document, paint_marks};
 pub use pointer::EditorPointer;
 pub use strip::HideStyle;
 pub use target::{CaptionPart, EditorOutcome, EditorTarget};
 pub use text_clip::{ClipKey, TextClipboard};
 pub use tip::EditorTipOwner;
+pub use video::{CannotEditAct, VideoView, open_picture};
 
 /// The dots per inch at which a DIP is a device pixel.
 const BASE_DPI: f32 = 96.0;
@@ -195,6 +204,8 @@ pub struct EditorView {
     hits: Vec<(LogicalRect, EditorTarget)>,
     /// How far right the strip's parts reached in the last frame.
     strip_reach: f32,
+    /// What the chrome holds of a video, when the document is over one.
+    video: Option<VideoView>,
 }
 
 impl EditorView {
@@ -245,45 +256,8 @@ impl EditorView {
             maximized: false,
             hits: Vec::new(),
             strip_reach: 0.0,
+            video: None,
         }
-    }
-
-    /// Whether `target` is under the pointer, and whether it is held down.
-    fn is_hot(&self, target: EditorTarget) -> (bool, bool) {
-        (self.hover == Some(target), self.pressed == Some(target))
-    }
-
-    /// The window is in front, and whether it is maximized.
-    pub fn set_window(&mut self, active: bool, maximized: bool) {
-        (self.active, self.maximized) = (active, maximized);
-    }
-
-    /// The device is new: the paths and layouts built for the old one go.
-    pub fn forget_paths(&mut self) {
-        self.paths.clear();
-    }
-
-    /// Still pixels to a DIP of the screen the capture was taken on.
-    pub fn capture_scale(&self) -> f32 {
-        self.capture_scale
-    }
-
-    /// The target the last frame drew at `point`, the one drawn last when
-    /// they overlap.
-    pub fn target_at(&self, point: LogicalPoint) -> Option<EditorTarget> {
-        self.hits.iter().rev().find(|(bounds, _)| bounds.contains(point)).map(|(_, target)| *target)
-    }
-
-    /// The pointer moved over `target`; whether the view changed.
-    pub fn hover(&mut self, target: Option<EditorTarget>) -> bool {
-        std::mem::replace(&mut self.hover, target) != target
-    }
-
-    /// The controls drawn in the title bar as the last frame placed them,
-    /// which take clicks rather than drag the window.
-    pub fn caption_controls(&self) -> Vec<LogicalRect> {
-        let in_caption = |target: &EditorTarget| matches!(target, EditorTarget::Undo | EditorTarget::Redo);
-        self.hits.iter().filter(|(_, target)| in_caption(target)).map(|(bounds, _)| *bounds).collect()
     }
 }
 

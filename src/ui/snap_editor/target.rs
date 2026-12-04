@@ -4,6 +4,7 @@
 // -- Crate Imports --
 use super::close_band::BandChoice;
 use super::strip::HideStyle;
+use super::video::{CannotEditAct, TransportPart};
 use super::view::ZoomStop;
 use crate::config::{EditorDone, EditorTool};
 use crate::screen_tools::Pixel;
@@ -39,9 +40,15 @@ pub enum EditorTarget {
     /// Done's chevron, which opens its menu.
     DoneMenu,
     DoneChoice(EditorDone),
+    /// Save as... in the Done menu of a video.
+    DoneSaveAs,
     /// Done's menu plate round its choices, which takes a click and does
     /// nothing.
     DoneNote,
+    /// A control of a video's transport row.
+    Transport(TransportPart),
+    /// A button of the window that says a recording cannot be edited.
+    CannotEdit(CannotEditAct),
     /// The status bar's out and in cells, its percentage (which opens the
     /// zoom menu) and its Fit word.
     ZoomOut,
@@ -79,6 +86,11 @@ pub enum EditorOutcome {
     Redo,
     Copy,
     SaveAs,
+    /// A transport control of a video: the player's to carry out.
+    Transport(TransportPart),
+    /// Open the recording, or show it in its folder, from the window that
+    /// says it cannot be edited.
+    CannotEdit(CannotEditAct),
     /// Done, with the choice it acts on.
     Done(EditorDone),
     Apply,

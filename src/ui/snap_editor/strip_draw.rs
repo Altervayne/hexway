@@ -40,7 +40,7 @@ impl EditorView {
         strip: LogicalRect,
     ) -> Result<ActionBoxes, RenderError> {
         let words = strip_words(context, catalog);
-        let placed = place_strip(strip, &strip_parts(self.strip_tool(), self.hide), &words);
+        let placed = place_strip(strip, &strip_parts(self.strip_shown(), self.hide), &words);
         let dimmed = is_dimmed(self.strip_tool());
         let look = StripLook { palette, style, catalog, alpha: if dimmed { DIMMED } else { 1.0 } };
         if let Some(track) = style_track(&placed) {

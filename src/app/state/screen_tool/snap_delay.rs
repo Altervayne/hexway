@@ -206,6 +206,10 @@ impl AppState {
         match (action, path) {
             (ChipAction::Close, _) if self.screen_tool.snap_delay.is_some() => self.on_delay(DelayEvent::ChipClose),
             (ChipAction::Close, _) => self.hide_snap_chip(),
+            // The chip of a saved recording has no still behind it.
+            (ChipAction::Edit, Some(path)) if self.screen_tool.snap_chip.kept.is_none() && self.screen_tool.snap_chip.video.is_some() => {
+                self.edit_recording_from_chip(path);
+            }
             (ChipAction::Edit, _) => self.edit_from_chip(),
             (ChipAction::Open, Some(path)) => {
                 self.request_launch("the capture", LaunchRequest::open(path.to_string_lossy().into_owned()));

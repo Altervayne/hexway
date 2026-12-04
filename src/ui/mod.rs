@@ -123,9 +123,10 @@ pub use hexsnap::{
 #[cfg(test)]
 pub use hexsnap::card_fits;
 pub use snap_editor::{
-    BandKey, BaseStill, BoxKey, CaptionPart, CaretTimer, ClipKey, EDITOR_CAPTION_HEIGHT, EditorKey, EditorLook, EditorOutcome,
-    EditorPointer, EditorScene, EditorTarget, EditorTipOwner, EditorView, TextClipboard, ZoomKey, caption_cells, draw_snap_editor,
-    minimum_size, open_size, paint_document,
+    BandKey, BaseStill, BoxKey, CANNOT_EDIT_SIZE, CannotEditAct, CaptionPart, CaretTimer, ClipKey, EDITOR_CAPTION_HEIGHT, EditorKey,
+    EditorLook, EditorOutcome, EditorPointer, EditorScene, EditorTarget, EditorTipOwner, EditorView, TextClipboard,
+    VideoView, ZoomKey, caption_cells, draw_snap_editor, minimum_size, minimum_size_video, open_picture, open_size, open_size_video,
+    paint_document, paint_marks,
 };
 pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control, span_shortcut};
 pub use instruments::bar_state::{BarControl, BarPhase, BarState};

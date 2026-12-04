@@ -41,6 +41,7 @@ mod retired_mark_tests;
 mod row_raster_tests;
 mod start_logo;
 pub(super) mod status_glyphs;
+pub(super) mod video_glyphs;
 
 pub(super) use glyph_tools::action_glyph;
 pub(super) use loading::{LoadingBoxes, waits_for};

@@ -10,10 +10,12 @@ use super::EditorView;
 use super::draw::rule_ink;
 use super::target::EditorTarget;
 use super::tools::MarkNote;
+use super::video::cuts_line;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::screen_tools::Document;
 use crate::ui::controls::{centred_box, control_plate};
 use crate::ui::copy::{EDITOR_FIT, EDITOR_NO_MORE_MARKS, EDITOR_NO_MORE_STEPS, EDITOR_SIZE};
 use crate::ui::glyphs::editor_glyphs::MINUS;
@@ -76,7 +78,7 @@ impl EditorView {
         &mut self,
         context: &mut RenderContext<'_>,
         (palette, style, catalog): (&Palette, BarStyle, &Catalog),
-        status: LogicalRect,
+        (status, document): (LogicalRect, &Document),
     ) -> Result<ZoomBoxes, RenderError> {
         let scale = context.dpi_scale();
         let top = scale.snap(status.top);
@@ -89,7 +91,10 @@ impl EditorView {
         let fit_word = catalog.text(EDITOR_FIT);
         let fit_width = context.measure_text(fit_word, TextStyle::Caption).width;
         let boxes = zoom_boxes(status, fit_width);
-        if let Some((words, failed)) = self.status_line(catalog) {
+        // Nothing said after a video's size: the cuts made, and what is left.
+        let cuts = document.kept().map(|kept| cuts_line(kept, catalog));
+        let said = self.status_line(catalog).or_else(|| cuts.as_deref().map(|line| (line, false)));
+        if let Some((words, failed)) = said {
             let left = INSET + context.measure_text(&size, TextStyle::Caption).width.ceil() + NOTE_LEAD;
             let place = LogicalRect { left, right: boxes.out.left - NOTE_LEAD, ..status };
             let ink = if failed { palette.status_critical } else { palette.text_primary };
@@ -168,6 +173,33 @@ mod tests {
                 let words = catalog.text(line);
                 let end = INSET + width(&size) + NOTE_LEAD + width(words);
                 assert!(end <= room, "{tag}: {words:?} ends at {end}, the zoom's room ends at {room}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_video_s_cut_line_fits_between_its_size_and_the_zoom_at_the_least_width_in_every_language() {
+        use super::{INSET, NOTE_LEAD, cuts_line};
+        use crate::locale::offered_languages;
+        use crate::render::{RenderDevice, TextStyle};
+        use crate::screen_tools::KeptRanges;
+        use crate::ui::copy::{EDITOR_FIT, EDITOR_SIZE};
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let width = |text: &str| measure.measure_text(text, TextStyle::Caption).width.ceil();
+        let status = LogicalRect { left: 0.0, top: 0.0, right: 720.0, bottom: 32.0 };
+        // An hour long with 99 cuts of 20 s: the widest count and times.
+        let mut kept = KeptRanges::whole(3_599_990).expect("a recording");
+        for index in 0..99 {
+            kept = kept.cut(index * 36_000, index * 36_000 + 20_000).expect("a cut");
+        }
+        for tag in offered_languages() {
+            let catalog = Catalog::bundled(tag).expect("bundled");
+            let room = zoom_boxes(status, width(catalog.text(EDITOR_FIT))).out.left - NOTE_LEAD;
+            let size = catalog.fill(EDITOR_SIZE, ["8000", "8000"]);
+            for line in [cuts_line(&kept, catalog), cuts_line(&kept.cut(0, 1_000).expect("a cut"), catalog)] {
+                let end = INSET + width(&size) + NOTE_LEAD + width(&line);
+                assert!(end <= room, "{tag}: {line:?} ends at {end}, the zoom's room ends at {room}");
             }
         }
     }

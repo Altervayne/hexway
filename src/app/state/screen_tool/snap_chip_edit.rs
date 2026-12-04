@@ -10,6 +10,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::history_edit::{EditFailure, EditRequest};
+use super::super::snap_editor::VideoRequest;
 use crate::config::CaptureAfter;
 use crate::platform::{ImagePixels, ScreenRectangle, presenting_now};
 use crate::screen_tools::Refusal;
@@ -79,6 +80,13 @@ impl AppState {
             Some(request) => self.edit_still(request),
             None => self.say_edit_line(EditFailure::NotRead, screen),
         }
+    }
+
+    /// Edit on the chip of a saved recording: the video editor opens on the
+    /// file, on the screen the chip is on, and the chip goes once it is open.
+    pub(super) fn edit_recording_from_chip(&mut self, path: std::path::PathBuf) {
+        let near = self.screen_tool.snap_chip.screen;
+        self.edit_recording(VideoRequest { path, history: None, near, from_chip: true });
     }
 
     /// Say on a line of the chip, on `screen`, why an Edit did not open an

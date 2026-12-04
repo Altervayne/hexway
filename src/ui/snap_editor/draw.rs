@@ -1,4 +1,5 @@
-//! One frame of the Hexsnap editor: the canvas, the title bar, the strip with
+//! One frame of the Hexsnap editor: the canvas and, over a video, the dock
+//! under it, the title bar, the strip with
 //! its rule, the rail with its rule, the status bar, and Done's menu, the
 //! zoom menu and the custom ink's popup over them when open, the band asking
 //! before a close over the canvas's top while it shows, then the ring of the
@@ -8,7 +9,7 @@
 
 // -- Crate Imports --
 use super::draw_canvas::EditorScene;
-use super::layout::EditorFrame;
+use super::layout::{EDITOR_CAPTION_HEIGHT, EditorFrame};
 use super::EditorView;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
@@ -43,13 +44,19 @@ pub fn draw_snap_editor(
     scene: &EditorScene<'_>,
 ) -> Result<(), RenderError> {
     view.hits.clear();
-    let standard = EditorFrame::standard(size);
-    let frame = if view.asks_close() { standard.asking() } else { standard };
     let parts = (look.palette, look.style, look.catalog);
+    if view.is_cannot_edit() {
+        return view.draw_cannot_edit(context, parts, size);
+    }
+    let standard = EditorFrame::of(size, EDITOR_CAPTION_HEIGHT, view.dock_height());
+    let frame = if view.asks_close() { standard.asking() } else { standard };
     let rule = rule_ink(look.palette, look.style);
     let scale = context.dpi_scale();
     view.draw_canvas(context, (look.palette, look.instrument, look.style), frame.canvas, scene)?;
     view.draw_text_box(context, (look.palette, look.catalog), frame.canvas)?;
+    if let Some(dock) = frame.dock {
+        view.draw_dock(context, parts, dock, scene.document)?;
+    }
     view.draw_caption(context, parts, frame.title)?;
     let boxes = view.draw_strip(context, parts, frame.strip)?;
     let top = scale.snap(frame.strip_rule.top);
@@ -57,7 +64,7 @@ pub fn draw_snap_editor(
     view.draw_rail(context, (look.palette, look.style), frame.rail)?;
     let left = scale.snap(frame.rail_rule.left);
     context.fill_rect(LogicalRect { left, right: left + scale.device_pixel(), ..frame.rail_rule }, rule)?;
-    let zoom = view.draw_status(context, parts, frame.status)?;
+    let zoom = view.draw_status(context, parts, (frame.status, scene.document))?;
     view.draw_done_menu(context, parts, &boxes)?;
     view.draw_zoom_menu(context, parts, (frame.status, &zoom))?;
     view.draw_ink_popup(context, parts, (frame.strip, size))?;

@@ -9,8 +9,8 @@
 //! file cut short with none, from a read of every sample. The index lists
 //! a keyframe per second; one it leaves out only costs a little more
 //! decoding. An exact seek then decodes forward, unshown, to the frame
-//! showing the point. Not
-//! `Send`: it lives and drops on the thread that opened it.
+//! showing the point. Not `Send`: it lives and drops on the thread that
+//! opened it.
 
 // -- Std Imports --
 use std::fs::File;
@@ -59,7 +59,7 @@ pub struct VideoFacts {
 /// A device to decode on, and its manager.
 struct DecodeDevice {
     manager: IMFDXGIDeviceManager,
-    _device: RecordingDevice,
+    device: RecordingDevice,
 }
 
 /// A recording's video, open for decoding.
@@ -117,6 +117,11 @@ impl VideoSource {
     /// How many seeks opened the reader again.
     pub fn reopened(&self) -> u32 {
         self.reopened
+    }
+
+    /// The device a GPU source decodes on, where its textures lie.
+    pub(in crate::platform) fn device(&self) -> Option<&RecordingDevice> {
+        self.device.as_ref().map(|device| &device.device)
     }
 
     /// Decode at `size` from now on, from the start until the next seek.
@@ -203,6 +208,11 @@ impl DecodedFrame {
         self.length as f64 / UNITS_PER_MS as f64
     }
 
+    /// When it shows and for how long, in 100-nanosecond units.
+    pub(in crate::platform) fn span(&self) -> (i64, i64) {
+        (self.frame.time, self.length)
+    }
+
     /// Its picture's pixels, opaque, copied to the CPU.
     pub fn pixels(&self) -> Result<ImagePixels, VideoEditFailure> {
         let rows = frame_rows(&self.frame.sample, self.layout).map_err(failed_at(VideoEditStep::Pixels))?;
@@ -236,7 +246,7 @@ fn decode_device() -> Result<DecodeDevice, VideoEditFailure> {
     let device = RecordingDevice::default_adapter()
         .map_err(|failure| VideoEditFailure { step: VideoEditStep::Device, code: failure.code })?;
     let manager = device.manager().map_err(failed_at(VideoEditStep::Device))?;
-    Ok(DecodeDevice { manager, _device: device })
+    Ok(DecodeDevice { manager, device })
 }
 
 fn cpu_reader(path: &Path, size: Option<(u32, u32)>) -> Result<IMFSourceReader, VideoEditFailure> {

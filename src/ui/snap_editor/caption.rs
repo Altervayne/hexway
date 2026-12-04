@@ -3,7 +3,8 @@
 //! action with no step to walk is dimmed and takes no pointer; one with a step
 //! names it ("Undo: arrow"). Close turns the critical colour under the
 //! pointer, as every Windows close does, and an inactive window dims its words
-//! and glyphs.
+//! and glyphs. The window that says a recording cannot be edited shows the
+//! editor's name alone, with no Undo and Redo.
 
 // -- Crate Imports --
 use super::EditorView;
@@ -18,7 +19,7 @@ use crate::ui::controls::{CaptionButtonState, CaptionGlyph, draw_caption_button}
 use crate::ui::copy::{
     EDITOR_CAPTION, EDITOR_EDIT_ARROW, EDITOR_EDIT_CROP, EDITOR_EDIT_CUT, EDITOR_EDIT_DELETE, EDITOR_EDIT_ELLIPSE, EDITOR_EDIT_HIDE,
     EDITOR_EDIT_HIGHLIGHTER, EDITOR_EDIT_MOVE, EDITOR_EDIT_PEN, EDITOR_EDIT_RECTANGLE, EDITOR_EDIT_RESIZE, EDITOR_EDIT_STEP,
-    EDITOR_EDIT_STYLE, EDITOR_EDIT_TEXT, EDITOR_EDIT_TEXT_EDIT, EDITOR_REDO, EDITOR_REDO_STEP, EDITOR_UNDO, EDITOR_UNDO_STEP,
+    EDITOR_EDIT_STYLE, EDITOR_EDIT_TEXT, EDITOR_EDIT_TEXT_EDIT, EDITOR_REDO, EDITOR_REDO_STEP, EDITOR_UNDO, EDITOR_UNDO_STEP, SNAP_EDITOR_TITLE,
 };
 use crate::ui::ModuleLogo;
 use crate::ui::glyphs::draw_module_logo;
@@ -78,15 +79,18 @@ impl EditorView {
         let icon = LogicalRect { left: ICON_LEFT, top: middle - ICON_SIDE / 2.0, right: ICON_LEFT + ICON_SIDE, bottom: middle + ICON_SIDE / 2.0 };
         draw_module_logo(context, icon, ModuleLogo::Hexsnap, &palette.logo, 1.0)?;
         let (width, height) = (self.still.0.to_string(), self.still.1.to_string());
-        let name = catalog.fill(EDITOR_CAPTION, [&width, &height]);
+        // The window that says a recording cannot be edited has no picture to size and nothing to undo.
+        let cannot_edit = self.is_cannot_edit();
+        let name = if cannot_edit { catalog.text(SNAP_EDITOR_TITLE).to_owned() } else { catalog.fill(EDITOR_CAPTION, [&width, &height]) };
         let name_box = LogicalRect { left: WORDS_LEFT, right: title.right / 2.0, ..title };
         context.draw_text(&name, TextStyle::Caption, name_box, ink, TextAlignment::Leading)?;
         let cells = caption_cells(title.right);
         let mut right = cells[0].left - BUTTONS_GAP;
-        for (target, step, words) in [
+        let actions = [
             (EditorTarget::Redo, self.redo, (EDITOR_REDO, EDITOR_REDO_STEP)),
             (EditorTarget::Undo, self.undo, (EDITOR_UNDO, EDITOR_UNDO_STEP)),
-        ] {
+        ];
+        for (target, step, words) in actions.into_iter().filter(|_| !cannot_edit) {
             let word = action_word(catalog, words, step);
             let action = self.draw_action(context, (palette, style), (target, &word, step.is_some()), (right, middle))?;
             right = action.left - ACTION_GAP;

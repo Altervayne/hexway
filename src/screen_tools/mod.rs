@@ -47,6 +47,8 @@ pub(crate) use snap::editor::{
 };
 #[expect(unused_imports, reason = "the video editor's shell reads the kept ranges, the time span and the snap")]
 pub(crate) use snap::editor::{KeptRanges, TimeSpan, snap_ms};
+pub(crate) use snap::editor::DocumentState;
+pub(crate) use snap::video::{ExportPlan, PieceCut, SoundPiece, sound_pieces};
 pub(crate) use snap::selection::{Selection, Taken, is_empty};
 pub(crate) use snap::control_roles::{ControlRole, control_role};
 pub(crate) use snap::smart_area::{ElementKind, FoundArea, FoundElements};

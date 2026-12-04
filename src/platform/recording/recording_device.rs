@@ -117,7 +117,7 @@ impl RecordingDevice {
 
     /// A texture of `width` by `height` that a frame's crop is copied into
     /// and the encoder reads.
-    pub(super) fn frame_texture(&self, width: u32, height: u32) -> Result<ID3D11Texture2D, RecordingFailure> {
+    pub(in crate::platform) fn frame_texture(&self, width: u32, height: u32) -> Result<ID3D11Texture2D, RecordingFailure> {
         let description = D3D11_TEXTURE2D_DESC {
             Width: width,
             Height: height,

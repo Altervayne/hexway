@@ -213,7 +213,7 @@ fn draw_action(
         RowAct::Copy | RowAct::CopyFile | RowAct::CopyImage => &DUPLICATE,
         RowAct::ShowInFolder => &FOLDER,
         RowAct::Open => &EXTERNAL,
-        RowAct::Edit => return Ok(()),
+        RowAct::Edit => &crate::ui::glyphs::editor_glyphs::PEN,
         RowAct::Star { on } => {
             let mark = Shape::Hexagon { bounds: centred_rect(bounds, 12.0, 10.0), point_depth: 3.0, axis: ShapeAxis::Horizontal };
             if on {

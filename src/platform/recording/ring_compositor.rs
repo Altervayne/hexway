@@ -73,18 +73,19 @@ pub(super) struct RingCompositor {
     lock: ID3D11Multithread,
 }
 
-/// The device's multithread lock, held until dropped.
-struct Held<'lock>(&'lock ID3D11Multithread);
+/// A device's multithread lock, held until dropped, so Direct2D's run of
+/// calls on the device's context is not interleaved with Media Foundation's.
+pub(in crate::platform) struct DeviceLock<'lock>(&'lock ID3D11Multithread);
 
-impl<'lock> Held<'lock> {
-    fn enter(lock: &'lock ID3D11Multithread) -> Held<'lock> {
+impl<'lock> DeviceLock<'lock> {
+    pub(in crate::platform) fn enter(lock: &'lock ID3D11Multithread) -> DeviceLock<'lock> {
         // SAFETY: the lock of the live device, left in `drop` on every path.
         unsafe { lock.Enter() };
-        Held(lock)
+        DeviceLock(lock)
     }
 }
 
-impl Drop for Held<'_> {
+impl Drop for DeviceLock<'_> {
     fn drop(&mut self) {
         // SAFETY: left once, after the one `enter`.
         unsafe { self.0.Leave() };
@@ -134,7 +135,7 @@ impl RingCompositor {
         self.next = (slot + 1) % self.outputs.len();
         let (texture, bitmap) = self.outputs[slot].clone();
         let lock = self.lock.clone();
-        let _held = Held::enter(&lock);
+        let _held = DeviceLock::enter(&lock);
         // SAFETY: two textures of one size and format on the recorder's
         // device, under its lock.
         unsafe { device_context.CopyResource(&texture, clean) };
@@ -221,7 +222,7 @@ fn stroke_style(factory: &ID2D1Factory1, dashes: Option<&[f32]>) -> Result<ID2D1
 }
 
 /// A bitmap Direct2D draws into `texture` through, a pixel to a unit.
-fn target_bitmap(context: &ID2D1DeviceContext, texture: &ID3D11Texture2D) -> Result<ID2D1Bitmap1, RecordingFailure> {
+pub(in crate::platform) fn target_bitmap(context: &ID2D1DeviceContext, texture: &ID3D11Texture2D) -> Result<ID2D1Bitmap1, RecordingFailure> {
     let surface: IDXGISurface = texture.cast().map_err(failed_at(RecordingStep::Rings))?;
     let properties = D2D1_BITMAP_PROPERTIES1 {
         pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_IGNORE },

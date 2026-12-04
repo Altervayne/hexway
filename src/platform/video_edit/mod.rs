@@ -6,10 +6,14 @@
 //! where a decoded frame's picture lies in its buffer. `sound_source`
 //! decodes the sound to 48 kHz 16-bit stereo and `sound_out` plays it in
 //! shared mode on the default output, with the clock the player paces its
-//! frames by. Every COM object here is made, used and released on the
-//! thread that made it; only safe values leave the module. The by-hand
-//! trials (`trial`) measured how Media Foundation seeks, scales, decodes
-//! and encodes real recordings and how WASAPI plays their sound.
+//! frames by. An export (`transcode`) decodes on the GPU at the clip's own
+//! size, crops each kept frame into a texture of its own, draws the marks
+//! over it (`plate_compositor`) and writes it through the recorder's writer;
+//! `stored` reads what a video stream really spends. Every COM object here
+//! is made, used and released on the thread that made it; only safe values
+//! leave the module. The by-hand trials (`trial`) measured how Media
+//! Foundation seeks, scales, decodes and encodes real recordings and how
+//! WASAPI plays their sound.
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
@@ -23,12 +27,15 @@ use super::recording::MediaFoundation;
 // Submodules.
 mod frame_layout;
 mod keyframes;
+mod plate_compositor;
 mod reader;
 mod sound_out;
 mod sound_source;
 mod source;
 #[cfg(test)]
 mod source_tests;
+mod stored;
+mod transcode;
 #[cfg(test)]
 mod trial;
 
@@ -37,6 +44,8 @@ pub(in crate::platform) use reader::duration_ms;
 pub use sound_out::SoundOut;
 pub use sound_source::SoundSource;
 pub use source::{DecodedFrame, VideoFacts, VideoSource};
+pub use stored::stored_video;
+pub use transcode::{ExportFormat, ExportPlate, ExportRun, ExportSource, Transcode};
 
 /// The step of reading or playing a recording that failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +68,12 @@ pub enum VideoEditStep {
     Sound,
     /// Opening or feeding the sound output.
     SoundOut,
+    /// Drawing the marks over an export's frames.
+    Plates,
+    /// Creating an export's file or writing to it.
+    Write,
+    /// Finishing an export's file.
+    Finish,
 }
 
 impl VideoEditStep {
@@ -73,6 +88,9 @@ impl VideoEditStep {
             VideoEditStep::Pixels => "copying a frame's pixels",
             VideoEditStep::Sound => "reading the recording's sound",
             VideoEditStep::SoundOut => "playing the sound",
+            VideoEditStep::Plates => "drawing the marks over the export",
+            VideoEditStep::Write => "writing the export",
+            VideoEditStep::Finish => "finishing the export",
         }
     }
 }

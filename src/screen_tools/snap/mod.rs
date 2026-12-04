@@ -22,7 +22,8 @@
 //! where its border and control bar go (`record_chrome`) and its sound laid
 //! on the video's time (`audio_fill`, against its clock in `sound_time`),
 //! each source apart, then mixed into one track (`audio_mix`), and the
-//! rings it draws where the person clicks (`click_rings`).
+//! rings it draws where the person clicks (`click_rings`). What an edited
+//! recording's export writes, its sound included, is worked out in `video`.
 
 // Submodules.
 pub(super) mod audio_fill;
@@ -67,5 +68,6 @@ pub(super) mod sound_time;
 #[cfg(test)]
 mod snap_tool_tests;
 pub(super) mod take_area;
+pub(super) mod video;
 pub(super) mod window_hits;
 pub(super) mod window_snap;

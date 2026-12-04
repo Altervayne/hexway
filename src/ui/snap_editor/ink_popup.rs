@@ -236,7 +236,7 @@ impl EditorView {
             ink_highlighter: self.highlighter_ink,
             custom_ink: self.custom_ink,
             thickness: self.thickness,
-            done: self.done,
+            done: self.remembered_done(),
             introduced: false,
         }
     }

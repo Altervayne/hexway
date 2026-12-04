@@ -26,7 +26,7 @@ use super::capture_session::CaptureSession;
 use super::media_foundation::MediaFoundation;
 use super::recording_device::{RecordingDevice, monitor_of};
 use super::ring_compositor::{RingCompositor, RingInk, RingMark};
-use super::video_format::WriterFormat;
+use super::video_format::{EncoderSettings, WriterFormat};
 use super::video_writer::VideoWriter;
 use super::{RecordingFailure, RecordingStep, refused_at};
 
@@ -104,6 +104,7 @@ impl ScreenRecorder {
             frame_rate: setup.frame_rate,
             hardware: setup.hardware,
             sound: setup.sound,
+            encoder: EncoderSettings::recording(setup.encoded, setup.frame_rate),
         };
         let writer = match VideoWriter::create(&device, &setup.partial, format) {
             Err(failure) if format.sound && failure.step != RecordingStep::File => {

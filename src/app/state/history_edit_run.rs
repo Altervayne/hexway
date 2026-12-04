@@ -3,7 +3,8 @@
 //! the reader, and each answer opens an editor on the screen the person acted
 //! on. A request that cannot go on, the reader failing or ending included,
 //! says so on the chip's line, never silently; the chip an Edit came from
-//! goes only once the editor is open.
+//! goes only once the editor is open. A recording's Edit opens the video
+//! editor on the screen the same way, once its player has a first frame.
 
 // -- Std Imports --
 use std::path::Path;
@@ -12,7 +13,7 @@ use std::path::Path;
 use super::AppState;
 use super::history_edit::{EditFailure, EditRequest, Reading, Step, answer_step, edit_refusal};
 use super::settings_lifecycle::bring_forward;
-use super::snap_editor::EditorCapture;
+use super::snap_editor::{EditorCapture, VideoRequest};
 use crate::app::module_history::{CopyJob, CopyRead, StillReader};
 use crate::platform::{ImagePixels, Monitor, ScreenRectangle, SystemEvent, enumerate_monitors};
 use crate::ui::copy::SNAP_FILE_SCREENSHOT;
@@ -21,12 +22,25 @@ impl AppState {
     /// Edit the still of the history row under `key`: its editor comes
     /// forward when it is open, else the still is read and one opens.
     pub(in crate::app::state) fn edit_history_entry(&mut self, key: u64) {
+        if let Some(target) = self.history_video_target(key) {
+            return self.edit_recording(VideoRequest { path: target.path, history: Some(target.id), near: None, from_chip: false });
+        }
         let Some(target) = self.history_edit_target(key) else {
             return;
         };
         let saved = target.saved.then(|| target.path.clone());
         let request = EditRequest { id: Some(target.id), path: target.path, saved, near: None, pixels: target.pixels, from_chip: false };
         self.edit_still(request);
+    }
+
+    /// Edit the recording `request` names, on the screen the person acted
+    /// on: its editor comes forward when it is open, else one opens once
+    /// its player has a first frame.
+    pub(in crate::app::state) fn edit_recording(&mut self, request: VideoRequest) {
+        match self.edit_monitor(request.near) {
+            Some(screen) => self.open_video_editor(request, (screen.work_area, screen.dpi)),
+            None => self.say_edit_failed(EditFailure::NotRead, request.near),
+        }
     }
 
     /// Edit the still `request` names.

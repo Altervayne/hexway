@@ -11,6 +11,7 @@ use super::EditorView;
 use super::crop_draw::draw_crop;
 use super::paint::{BaseStill, Live, paint_scene};
 use super::select_chrome::draw_chrome;
+use super::video::paint_frame;
 use crate::config::BarStyle;
 use crate::render::theme::{InstrumentPalette, Palette};
 use crate::render::{Error as RenderError, Fill,LogicalPoint, LogicalRect, RenderContext, Shadow, Shape};
@@ -52,6 +53,7 @@ impl EditorView {
         let previews = self.live_marks(scene.document);
         let chrome = self.chrome(scene.document, &previews);
         let cropping = self.crop_chrome();
+        let frame = self.frame_size();
         // With a crop applied no unseen mark's chrome shows: it stops at the still.
         let clip = if self.cropped() { still } else { canvas };
         let paths = &mut self.paths;
@@ -74,7 +76,11 @@ impl EditorView {
             context.draw_shadow_in_clips(&[plate], shadow)?;
             context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
             let live = Live { paths, previews: &previews };
-            context.with_clip(still, |context| paint_scene(context, scene.document, scene.base, placement, live))?;
+            // A video's frame goes under the marks, scaled over the whole picture.
+            context.with_clip(still, |context| {
+                let base = paint_frame(context, (scene.base, frame), placement)?;
+                paint_scene(context, scene.document, base, placement, live)
+            })?;
             context.outline_shape(&Shape::Rect(inflated(still, scale.device_pixel())), palette.stroke_strong)?;
             context.with_clip(clip, |context| draw_chrome(context, palette, placement, &chrome))?;
             if let Some((rect, size)) = cropping {

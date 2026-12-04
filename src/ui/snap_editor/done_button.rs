@@ -2,7 +2,8 @@
 //! right inset. Done is a split button while the capture went to a file: its
 //! label acts with the choice remembered, its chevron opens a menu of the two
 //! choices, the remembered one checked, each with a line under it. With
-//! saving off Done is one plain button that updates the clipboard.
+//! saving off Done is one plain button that updates the clipboard. Over a video
+//! only Done is on the strip, and its menu is the video's (`video::done_menu`).
 
 // -- Crate Imports --
 use super::strip::STRIP_INSET;
@@ -29,12 +30,12 @@ const PADDING: f32 = 12.0;
 const CHEVRON_GLYPH: f32 = 12.0;
 /// The menu's room round its items, an item's height, the check's column and
 /// the gap after it, and the room either side of an item.
-const MENU_PADDING: f32 = 4.0;
-const ITEM_HEIGHT: f32 = 48.0;
-const CHECK_COLUMN: f32 = 16.0;
-const ITEM_GAP: f32 = 10.0;
-const ITEM_SIDE: f32 = 10.0;
-const MENU_OFF: f32 = 2.0;
+pub(super) const MENU_PADDING: f32 = 4.0;
+pub(super) const ITEM_HEIGHT: f32 = 48.0;
+pub(super) const CHECK_COLUMN: f32 = 16.0;
+pub(super) const ITEM_GAP: f32 = 10.0;
+pub(super) const ITEM_SIDE: f32 = 10.0;
+pub(super) const MENU_OFF: f32 = 2.0;
 
 /// The widths of the actions' words.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,14 +130,21 @@ impl EditorView {
             let (hovered, pressed) = view.is_hot(target);
             ButtonState { hovered, pressed, disabled: view.busy, ..ButtonState::default() }
         };
-        let (copy, save_as) = (plain(self, EditorTarget::Copy), plain(self, EditorTarget::SaveAs));
-        draw_button(context, palette, style, boxes.copy, catalog.text(EDITOR_COPY), ButtonKind::Plain, copy)?;
-        draw_button(context, palette, style, boxes.save_as, catalog.text(EDITOR_SAVE_AS), ButtonKind::Plain, save_as)?;
+        // A video's Save as... is in Done's menu: only Done is on the strip.
+        let on_strip = self.video.is_none();
+        if on_strip {
+            let (copy, save_as) = (plain(self, EditorTarget::Copy), plain(self, EditorTarget::SaveAs));
+            draw_button(context, palette, style, boxes.copy, catalog.text(EDITOR_COPY), ButtonKind::Plain, copy)?;
+            draw_button(context, palette, style, boxes.save_as, catalog.text(EDITOR_SAVE_AS), ButtonKind::Plain, save_as)?;
+        }
         self.draw_done(context, (palette, style, catalog), &boxes)?;
         if self.busy {
             return Ok(boxes);
         }
-        self.hits.extend([(boxes.copy, EditorTarget::Copy), (boxes.save_as, EditorTarget::SaveAs), (boxes.done, EditorTarget::Done)]);
+        if on_strip {
+            self.hits.extend([(boxes.copy, EditorTarget::Copy), (boxes.save_as, EditorTarget::SaveAs)]);
+        }
+        self.hits.push((boxes.done, EditorTarget::Done));
         self.hits.extend(boxes.chevron.map(|chevron| (chevron, EditorTarget::DoneMenu)));
         Ok(boxes)
     }
@@ -193,6 +201,9 @@ impl EditorView {
         (palette, style, catalog): (&Palette, BarStyle, &Catalog),
         boxes: &ActionBoxes,
     ) -> Result<(), RenderError> {
+        if self.video.is_some() {
+            return self.draw_video_done_menu(context, (palette, style, catalog), boxes);
+        }
         if !self.menu_open || boxes.chevron.is_none() {
             return Ok(());
         }

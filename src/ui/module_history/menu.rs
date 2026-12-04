@@ -82,20 +82,24 @@ pub(super) fn entries_of(menu: &Menu, item: &WindowItem) -> (Vec<MenuEntry>, Opt
 pub(super) struct Acts {
     pub(super) edit: Option<RowAction>,
     pub(super) open: Option<RowAction>,
+    /// The Edit a recording offers after its Open, which still leads.
+    pub(super) then_edit: Option<RowAction>,
     pub(super) show: Option<RowAction>,
     pub(super) copy: Option<RowAction>,
 }
 
 impl Acts {
     /// What `row` offers: the Edit a still leads with, the Open of its file
-    /// (the row's own act, or the one a still keeps for the menu), its Show
-    /// in folder, and the first copy among its icons.
+    /// (the row's own act, or the one a still keeps for the menu), the Edit a
+    /// recording offers after it, its Show in folder, and the first copy
+    /// among its icons.
     pub(super) fn of(row: &HistoryRow) -> Acts {
         let named = |act: RowAct| row.actions.iter().copied().find(|action| action.act == act);
         let primary = |wanted: RowAct| row.primary.filter(|primary| primary.act == wanted);
         Acts {
             edit: primary(RowAct::Edit),
             open: row.open.or_else(|| primary(RowAct::Open)),
+            then_edit: named(RowAct::Edit),
             show: named(RowAct::ShowInFolder),
             copy: row.actions.iter().copied().find(|action| action.act.copies()),
         }
@@ -109,7 +113,7 @@ impl Acts {
 
     /// The menu's items, top to bottom.
     pub(super) fn items(&self) -> Vec<RowAction> {
-        [self.edit, self.open, self.show, self.copy].into_iter().flatten().collect()
+        [self.edit, self.open, self.then_edit, self.show, self.copy].into_iter().flatten().collect()
     }
 
     /// The detail sheet's lead button and the pair under it: Edit leads a
@@ -208,9 +212,13 @@ mod tests {
     }
 
     #[test]
-    fn a_screenshot_offers_edit_open_show_in_folder_and_copy_a_recording_copies_its_file() {
+    fn a_screenshot_offers_edit_open_show_in_folder_and_copy_a_recording_opens_then_edits_and_copies_its_file() {
         assert_eq!(acts(&shot(1, r"C:\a.png", TODAY, 1)), [RowAct::Edit, RowAct::Open, RowAct::ShowInFolder, RowAct::CopyImage]);
-        assert_eq!(acts(&recording(2, r"C:\a.mp4", TODAY, 1)), [RowAct::Open, RowAct::ShowInFolder, RowAct::CopyFile]);
+        assert_eq!(
+            acts(&recording(2, r"C:\a.mp4", TODAY, 1)),
+            [RowAct::Open, RowAct::Edit, RowAct::ShowInFolder, RowAct::CopyFile],
+            "Open still leads; Edit comes after it"
+        );
     }
 
     #[test]

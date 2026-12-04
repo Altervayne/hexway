@@ -13,6 +13,7 @@
 use super::EditorView;
 use super::edit::{Edit, Pull, family_of, wrapped};
 use super::tools::thickness_width;
+use super::video::on_video_rail;
 use crate::config::EditorTool;
 use crate::render::LogicalPoint;
 use crate::screen_tools::{Document, Handle, Hit, Mark, MarkId, MarkKind, Pixel, StillPoint, StillRect, handles};
@@ -74,6 +75,10 @@ impl EditorView {
     /// `tool` is armed. Whether the view changed: any tool but Select drops
     /// the selection.
     pub fn arm(&mut self, tool: EditorTool) -> bool {
+        // The tools a video's rail leaves off cannot be armed by a key either.
+        if self.video.is_some() && !on_video_rail(tool) {
+            return false;
+        }
         let mut changed = std::mem::replace(&mut self.tool, tool) != tool;
         if tool != EditorTool::Select {
             changed |= !std::mem::take(&mut self.selection).is_empty();

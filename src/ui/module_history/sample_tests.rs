@@ -87,7 +87,7 @@ pub(in crate::ui) fn recording(key: u64, path: &str, day: CivilDate, bytes: u64)
     let mut made_row = row(key, Well::Video, name, "0:42 - 14:48");
     made_row.thumb = RowThumb::Loading;
     made_row.length = Some("0:42".to_owned());
-    made_row.actions = vec![action(RowAct::CopyFile, true), action(RowAct::ShowInFolder, true)];
+    made_row.actions = vec![action(RowAct::Edit, true), action(RowAct::CopyFile, true), action(RowAct::ShowInFolder, true)];
     made_row.primary = Some(action(RowAct::Open, true));
     let mut made = item(made_row, HistoryKind::Recording, day);
     made.bytes = Some(bytes);

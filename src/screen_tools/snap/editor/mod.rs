@@ -21,7 +21,7 @@ pub(super) mod still;
 pub(super) mod video_crop;
 
 // What a window draws a document from.
-pub(crate) use document::{Document, EditLabel};
+pub(crate) use document::{Document, DocumentState, EditLabel};
 pub(crate) use hit::{Handle, Hit, dragged, grip_shape_of, handles, hit as hit_at};
 pub(crate) use kept_ranges::{KeptRanges, snap_ms};
 pub(crate) use limits::{MAX_TEXT_CHARS, PixelLedger, Refusal};

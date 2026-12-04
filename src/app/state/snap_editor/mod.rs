@@ -8,8 +8,10 @@
 //! the one close request, which asks first while it holds edits; quitting
 //! asks of each edited one in turn, then closes them all (`closing`). Each
 //! has its own button on Hexway's bar, which asks for attention while
-//! Windows keeps the foreground from it. Field order is drop order, so the
-//! surface releases before the window is destroyed.
+//! Windows keeps the foreground from it. A window may be over a recording
+//! instead of a still: it holds the player that plays it (`video`). Field
+//! order is drop order, so the surface releases before the window is
+//! destroyed.
 
 // Submodules.
 mod arrival;
@@ -29,7 +31,7 @@ mod pick;
 mod plate_trial_tests;
 mod pointer;
 mod tip;
-#[cfg_attr(not(test), expect(dead_code, reason = "no editor window opens on a recording yet, so none starts a player"))]
+#[cfg_attr(not(test), expect(dead_code, reason = "a window on a recording starts its player, but nothing sends it a play, pause, seek, mute or release yet"))]
 mod video;
 
 // -- Std Imports --
@@ -49,6 +51,7 @@ use crate::ui::EditorView;
 use arrival::Arrival;
 pub(super) use open::EditorCapture;
 pub(super) use pointer::grip_pointer;
+pub(super) use video::VideoRequest;
 use tip::EditorTipSide;
 
 /// The editors open, oldest first, the serial the next one takes, and the
@@ -67,6 +70,8 @@ pub(super) struct SnapEditors {
     walk: Option<closing::QuitWalk>,
     /// Where the one-time line naming the "After a capture" setting stands.
     introduction: introduction::Introduction,
+    /// The recordings waiting on their players before a window opens.
+    video_opens: video::VideoOpens,
 }
 
 /// One editor window and what backs it.
@@ -93,6 +98,9 @@ pub(super) struct EditorInstance {
     /// A close came while an output was under way: it is asked again once
     /// the output ends.
     close_after: bool,
+    /// The recording it edits and the player that plays it, when the
+    /// document is over a video.
+    video: Option<video::VideoEditing>,
     _window: Window,
     /// After the window: an icon outlives the window showing it.
     icon: OwnWindowIcon,
@@ -137,6 +145,7 @@ impl EditorInstance {
             caption_ready: false,
             discarded: false,
             close_after: false,
+            video: None,
             _window: window,
             icon,
         })

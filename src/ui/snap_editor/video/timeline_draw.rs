@@ -1,0 +1,178 @@
+//! The timeline as drawn: the ruler with its ticks and labels, the bar the
+//! whole recording lies on, the stretches the cuts took out as hatched gaps
+//! in the outline role, the accent range of the pending cut, the text spans
+//! as chips stacked on one lane (the later over the earlier, the selected in
+//! front, its end handles shown only while the video is paused), and the
+//! playhead: a 2 DIP accent line under a hexagon cap.
+
+// -- Crate Imports --
+use super::readout::ruler_text;
+use super::timeline::{ChipBox, Timeline, gaps};
+use crate::config::BarStyle;
+use crate::locale::Catalog;
+use crate::render::theme::Palette;
+use crate::render::{Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle};
+use crate::screen_tools::Document;
+use crate::ui::controls::control_plate;
+use crate::ui::copy::{VIDEO_KEY_IN, VIDEO_KEY_OUT};
+use crate::ui::snap_editor::EditorView;
+use crate::ui::snap_editor::draw::rule_ink;
+
+/// How far a ruler label sits right of its tick, and the room it keeps from
+/// the window's edge.
+const LABEL_LEAD: f32 = 3.0;
+/// A major tick's height and a minor one's, above the ruler's foot.
+const MAJOR_TICK: f32 = 7.0;
+const MINOR_TICK: f32 = 4.0;
+/// The distance between the hatch's strokes along the bar, which is 5 DIPs
+/// across the strokes.
+const HATCH_PITCH: f32 = 7.07;
+/// The playhead's cap, and where its line starts under the timeline's top.
+const CAP_WIDTH: f32 = 10.0;
+const CAP_HEIGHT: f32 = 9.0;
+const LINE_START: f32 = 8.0;
+/// A chip's radius, and its end handles' width and the room round its text.
+const CHIP_RADIUS: f32 = 4.0;
+const HANDLE_WIDTH: f32 = 8.0;
+const HANDLE_REACH: f32 = 3.0;
+const TEXT_INSET: f32 = 4.0;
+const HANDLED_INSET: f32 = 8.0;
+/// A cut point's letter room, and the grip's size inside a handle.
+const POINT_LABEL: f32 = 20.0;
+const GRIP: (f32, f32) = (2.0, 6.0);
+
+impl EditorView {
+    /// Draw the timeline in `area` over `document`'s kept ranges and spans.
+    pub(in crate::ui::snap_editor) fn draw_timeline(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        (palette, style, catalog): (&Palette, BarStyle, &Catalog),
+        area: LogicalRect,
+        document: &Document,
+    ) -> Result<(), RenderError> {
+        let (Some(kept), Some(video)) = (document.kept(), self.video.clone()) else {
+            return Ok(());
+        };
+        let timeline = Timeline::new(area, kept.duration_ms());
+        draw_ruler(context, palette, &timeline, area.right + 16.0)?;
+        let bar = timeline.bar();
+        let track = control_plate(style, bar, CHIP_RADIUS);
+        context.fill_shape(&track, Fill::Solid(palette.surface_pressed))?;
+        context.outline_shape(&track, rule_ink(palette, style))?;
+        for gap in gaps(kept) {
+            draw_gap(context, palette, timeline.span_rect(gap, bar))?;
+        }
+        draw_range(context, (palette, catalog), &timeline, (video.cut_in, video.cut_out))?;
+        for chip in timeline.chips(document, &self.selection) {
+            draw_chip(context, (palette, style), &chip, chip.selected && !video.playing)?;
+        }
+        draw_playhead(context, palette, &timeline, video.playhead_ms)
+    }
+}
+
+/// The pending cut: each point's line and key letter, and between two
+/// points the accent wash.
+fn draw_range(
+    context: &mut RenderContext<'_>,
+    (palette, catalog): (&Palette, &Catalog),
+    timeline: &Timeline,
+    (cut_in, cut_out): (Option<u64>, Option<u64>),
+) -> Result<(), RenderError> {
+    let pixel = context.dpi_scale().device_pixel();
+    if let Some(points) = cut_in.zip(cut_out).filter(|(from, to)| from < to) {
+        context.fill_rect(timeline.range_rect(points), palette.accent_wash)?;
+    }
+    for (point, key, trailing) in [(cut_in, VIDEO_KEY_IN, false), (cut_out, VIDEO_KEY_OUT, true)] {
+        let Some(ms) = point else {
+            continue;
+        };
+        let x = context.dpi_scale().snap(timeline.x_of(ms));
+        let whole = timeline.range_rect((ms, ms));
+        context.fill_rect(LogicalRect { left: x, right: x + pixel, ..whole }, palette.accent)?;
+        let top = timeline.area.top + 1.0;
+        let (left, alignment) = if trailing { (x - LABEL_LEAD - POINT_LABEL, TextAlignment::Trailing) } else { (x + LABEL_LEAD, TextAlignment::Leading) };
+        let place = LogicalRect { left, top, right: left + POINT_LABEL, bottom: top + 16.0 };
+        context.draw_text(catalog.text(key), TextStyle::CaptionStrong, place, palette.accent, alignment)?;
+    }
+    Ok(())
+}
+
+/// The ruler's ticks along its foot, and a label after each major one that
+/// fits before `limit`.
+fn draw_ruler(context: &mut RenderContext<'_>, palette: &Palette, timeline: &Timeline, limit: f32) -> Result<(), RenderError> {
+    let ruler = timeline.ruler();
+    let scale = context.dpi_scale();
+    for tick in timeline.ruler_ticks() {
+        let height = if tick.major { MAJOR_TICK } else { MINOR_TICK };
+        let x = scale.snap(tick.x);
+        context.fill_rect(LogicalRect { left: x, right: x + scale.device_pixel(), top: ruler.bottom - height, bottom: ruler.bottom }, palette.stroke_strong)?;
+        if !tick.major {
+            continue;
+        }
+        let label = ruler_text(tick.ms);
+        let width = context.measure_text(&label, TextStyle::Caption).width.ceil();
+        if x + LABEL_LEAD + width <= limit {
+            let place = LogicalRect { left: x + LABEL_LEAD, right: x + LABEL_LEAD + width, ..ruler };
+            context.draw_text(&label, TextStyle::Caption, place, palette.text_tertiary, TextAlignment::Leading)?;
+        }
+    }
+    Ok(())
+}
+
+/// A gap the cuts left: the base ground, hatched with the outline role's
+/// strokes slanting up to the right, under a strong edge.
+fn draw_gap(context: &mut RenderContext<'_>, palette: &Palette, gap: LogicalRect) -> Result<(), RenderError> {
+    context.fill_rect(gap, palette.surface_base)?;
+    let pixel = context.dpi_scale().device_pixel();
+    let (reach, height) = (gap.width() + gap.height(), gap.height());
+    context.with_clip(gap, |context| {
+        let mut offset = 0.0;
+        while offset < reach {
+            let from = LogicalPoint { x: gap.left + offset - height, y: gap.bottom };
+            let to = LogicalPoint { x: gap.left + offset, y: gap.top };
+            context.draw_line(from, to, pixel, palette.stroke_strong)?;
+            offset += HATCH_PITCH;
+        }
+        Ok(())
+    })?;
+    context.outline_shape(&Shape::Rect(gap), palette.stroke_strong)
+}
+
+/// A chip on the lane: its plate, its text clipped to it and, when
+/// `handled`, the two handles on its ends.
+fn draw_chip(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarStyle), chip: &ChipBox, handled: bool) -> Result<(), RenderError> {
+    let plate = control_plate(style, chip.bounds, CHIP_RADIUS);
+    let (fill, outline, ink) = match chip.selected {
+        true => (palette.accent_wash_strong, palette.accent, palette.text_primary),
+        false => (palette.surface_control, palette.stroke_strong, palette.text_secondary),
+    };
+    context.fill_shape(&plate, Fill::Solid(fill))?;
+    context.outline_shape(&plate, outline)?;
+    let inset = if handled { HANDLED_INSET } else { TEXT_INSET };
+    let text = LogicalRect { left: chip.bounds.left + inset, right: chip.bounds.right - inset, ..chip.bounds };
+    if text.width() > 0.0 && !chip.text.is_empty() {
+        context.with_clip(chip.bounds, |context| context.draw_text(&chip.text, TextStyle::Caption, text, ink, TextAlignment::Leading))?;
+    }
+    if !handled {
+        return Ok(());
+    }
+    for left in [chip.bounds.left - HANDLE_REACH, chip.bounds.right + HANDLE_REACH - HANDLE_WIDTH] {
+        let handle = LogicalRect { left, right: left + HANDLE_WIDTH, ..chip.bounds };
+        context.fill_shape(&control_plate(style, handle, CHIP_RADIUS), Fill::Solid(palette.accent))?;
+        let (x, y) = ((handle.left + handle.right) / 2.0, (handle.top + handle.bottom) / 2.0);
+        let grip = LogicalRect { left: x - GRIP.0 / 2.0, right: x + GRIP.0 / 2.0, top: y - GRIP.1 / 2.0, bottom: y + GRIP.1 / 2.0 };
+        context.fill_rect(grip, palette.on_accent)?;
+    }
+    Ok(())
+}
+
+/// The playhead at `ms`: a line the timeline's height under a hexagon cap.
+fn draw_playhead(context: &mut RenderContext<'_>, palette: &Palette, timeline: &Timeline, ms: u64) -> Result<(), RenderError> {
+    let scale = context.dpi_scale();
+    let area = timeline.area;
+    let x = scale.snap(timeline.x_of(ms));
+    let line = LogicalRect { left: x - 1.0, right: x + 1.0, top: area.top + LINE_START, bottom: area.bottom };
+    context.fill_rect(line, palette.accent)?;
+    let cap = LogicalRect { left: x - CAP_WIDTH / 2.0, right: x + CAP_WIDTH / 2.0, top: area.top, bottom: area.top + CAP_HEIGHT };
+    context.fill_shape(&Shape::Hexagon { bounds: cap, point_depth: CAP_WIDTH * 0.25, axis: ShapeAxis::Horizontal }, Fill::Solid(palette.accent))
+}

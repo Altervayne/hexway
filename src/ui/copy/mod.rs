@@ -35,6 +35,7 @@ mod snap_words;
 mod status_words;
 mod start_words;
 mod tray_words;
+mod video_editor_words;
 mod window_names;
 
 pub use access_label::Access;
@@ -77,6 +78,7 @@ pub use start_words::{
     default_name, edit_label, edit_said, folder_name, item_name, list_text, routine_name, routine_phrase,
 };
 pub use start_words::SENTENCES;
+pub use video_editor_words::*;
 pub use window_names::{
     CREATE_HIVE, FEWER_COLOURS, HIVE_ACTIVE, HIVE_ALL_OPEN, HIVE_MEMBER_NOT_OPEN, HIVE_MEMBER_OPEN,
     HIVE_NONE_OPEN, HIVE_OPEN_OF, MORE_COLOURS,

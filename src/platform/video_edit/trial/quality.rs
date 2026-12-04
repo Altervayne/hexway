@@ -1,6 +1,7 @@
 //! What an export costs in size and in picture: each variant of the
 //! encoder's settings exports the clip whole, and the export's settings
-//! also export its middle three quarters; each output's video is weighed
+//! also export its middle three quarters, on the software encoder at a
+//! range of quality levels too; each output's video is weighed
 //! against the source's, and every 30th frame's luma is compared with the
 //! source frame shown at the same time (`likeness`). Both files are decoded
 //! on the GPU and only the compared frames are read back, each within its
@@ -74,6 +75,40 @@ fn exports_keep_their_size_and_picture() {
                 measure(GATE, clip.label, &line);
                 let _ = std::fs::remove_file(&output);
             }
+        }
+    }
+}
+
+/// Prints, for the 1080 clip on the software encoder, the export's crop of
+/// the middle three quarters at each quality level: its size against the
+/// area's share of the source and its PSNR and SSIM.
+#[test]
+#[ignore = "exports the clip named by HEXWAY_TRIAL_CLIP_1080 at several quality levels; run by hand"]
+fn software_crop_size_and_picture_by_quality_level() {
+    const GATE: &str = "g7-sw-level";
+    let clips = clips(GATE, &["1080"]);
+    if clips.is_empty() {
+        return;
+    }
+    let _thread = trial_thread();
+    let device = TrialDevice::new().expect("a hardware D3D11 device");
+    let scratch = ScratchDirectory::new("video_edit_trial_levels");
+    for clip in &clips {
+        let source = stored_video(&clip.path).expect("the clip's video stream");
+        let area = Area::middle(source.facts.size, 3, 4);
+        for level in [70, 60, 57, 55, 50, 40] {
+            let variant = EXPORT.at_quality(level);
+            let output = scratch.path.join(format!("{}-sw-q{level}-crop.mp4", clip.label));
+            let measured = export(&device, (&clip.path, &source), &output, Some(area), (false, &variant)).and_then(|run| {
+                let written = stored_video(&output)?;
+                Ok((run, size_fields(&source, &written, area), compare(&device, (&clip.path, &source), &output, area)?))
+            });
+            let line = match measured {
+                Ok((run, size, likeness)) => format!("level={level} target_kbps={} {size} {likeness} {}", run.target_bits / 1000, run.said),
+                Err(error) => format!("level={level} failed=0x{:08X}", error.code().0 as u32),
+            };
+            measure(GATE, clip.label, &line);
+            let _ = std::fs::remove_file(&output);
         }
     }
 }

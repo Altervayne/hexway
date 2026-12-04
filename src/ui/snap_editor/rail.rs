@@ -1,11 +1,13 @@
 //! The tool rail: ten cells of 36 in five groups (Select; Pen and
 //! Highlighter; Arrow, Rectangle, Ellipse, Text and Step; Hide; Crop), a
 //! hairline between groups. Only the armed tool wears the accent: a wash in
-//! Premium, a pressed plate with corner ticks in Console.
+//! Premium, a pressed plate with corner ticks in Console. Over a video the
+//! rail keeps Select, Text and Crop, in the same order.
 
 // -- Crate Imports --
 use super::EditorView;
 use super::target::EditorTarget;
+use super::video::on_video_rail;
 use crate::config::{BarStyle, EditorTool};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, Glyph, GlyphFinish, LogicalRect, RenderContext};
@@ -37,19 +39,25 @@ fn rail_height() -> f32 {
     PADDING * 2.0 + cells as f32 * CELL + (GROUPS.len() - 1) as f32 * DIVIDER_ROOM
 }
 
-/// Each tool's cell in `rail`, and the hairlines between the groups.
-pub fn rail_cells(rail: LogicalRect) -> (Vec<(LogicalRect, EditorTool)>, Vec<LogicalRect>) {
+/// Each tool's cell in `rail`, and the hairlines between the groups; a
+/// video's rail leaves the image-only tools off, with no empty group's
+/// hairline.
+pub fn rail_cells(rail: LogicalRect, video: bool) -> (Vec<(LogicalRect, EditorTool)>, Vec<LogicalRect>) {
     let left = rail.left + PADDING;
     let mut top = rail.top + PADDING;
     let (mut cells, mut dividers) = (Vec::new(), Vec::new());
-    for (index, group) in GROUPS.iter().enumerate() {
-        if index > 0 {
+    for group in GROUPS {
+        let tools: Vec<EditorTool> = group.iter().copied().filter(|tool| !video || on_video_rail(*tool)).collect();
+        if tools.is_empty() {
+            continue;
+        }
+        if !cells.is_empty() {
             let line = (rail.left + rail.right - DIVIDER_WIDTH) / 2.0;
             let at = top + DIVIDER_ABOVE;
             dividers.push(LogicalRect { left: line, top: at, right: line + DIVIDER_WIDTH, bottom: at + 1.0 });
             top += DIVIDER_ROOM;
         }
-        for &tool in *group {
+        for tool in tools {
             cells.push((LogicalRect { left, top, right: left + CELL, bottom: top + CELL }, tool));
             top += CELL;
         }
@@ -81,7 +89,7 @@ impl EditorView {
         (palette, style): (&Palette, BarStyle),
         rail: LogicalRect,
     ) -> Result<(), RenderError> {
-        let (cells, dividers) = rail_cells(rail);
+        let (cells, dividers) = rail_cells(rail, self.video.is_some());
         let scale = context.dpi_scale();
         for line in dividers {
             let top = scale.snap(line.top);
@@ -132,7 +140,7 @@ mod tests {
         let frame = EditorFrame::standard(EDITOR_MINIMUM);
         assert_eq!(frame.rail.height(), 443.0, "560 less the title, strip, its rule and the status bar");
         assert!(rail_height() <= frame.rail.height());
-        let (cells, _) = rail_cells(frame.rail);
+        let (cells, _) = rail_cells(frame.rail, false);
         let last = cells.last().expect("cells").0;
         assert!(last.bottom + 8.0 <= frame.rail.bottom, "the last cell and its padding stay on the rail");
     }
@@ -140,7 +148,7 @@ mod tests {
     #[test]
     fn ten_cells_of_36_sit_in_five_groups_divided_by_four_hairlines() {
         let rail = LogicalRect { left: 0.0, top: 85.0, right: 52.0, bottom: 608.0 };
-        let (cells, dividers) = rail_cells(rail);
+        let (cells, dividers) = rail_cells(rail, false);
         assert_eq!(cells.len(), 10);
         assert_eq!(dividers.len(), 4);
         assert_eq!(cells[0].0, LogicalRect { left: 8.0, top: 93.0, right: 44.0, bottom: 129.0 });
@@ -154,7 +162,7 @@ mod tests {
     #[test]
     fn the_cells_come_in_the_groups_order_and_every_tool_has_one() {
         let tools: Vec<EditorTool> =
-            rail_cells(LogicalRect { left: 0.0, top: 0.0, right: 52.0, bottom: 500.0 }).0.into_iter().map(|(_, tool)| tool).collect();
+            rail_cells(LogicalRect { left: 0.0, top: 0.0, right: 52.0, bottom: 500.0 }, false).0.into_iter().map(|(_, tool)| tool).collect();
         assert_eq!(
             tools,
             [
@@ -170,5 +178,18 @@ mod tests {
                 EditorTool::Crop,
             ]
         );
+    }
+
+    #[test]
+    fn a_video_s_rail_keeps_select_text_and_crop_in_three_groups_and_leaves_the_rest_off() {
+        let rail = LogicalRect { left: 0.0, top: 85.0, right: 52.0, bottom: 608.0 };
+        let (cells, dividers) = rail_cells(rail, true);
+        let tools: Vec<EditorTool> = cells.iter().map(|(_, tool)| *tool).collect();
+        assert_eq!(tools, [EditorTool::Select, EditorTool::Text, EditorTool::Crop]);
+        assert_eq!(dividers.len(), 2, "one between each pair of groups left, none for a group left off");
+        assert_eq!(cells[1].0.top, cells[0].0.top + CELL + 9.0);
+        assert_eq!(cells[2].0.top, cells[1].0.top + CELL + 9.0);
+        assert_eq!(dividers[0].top, cells[0].0.bottom + 4.0);
+        assert!(cells[2].0.bottom + 8.0 <= rail.bottom, "all three fit the video's rail");
     }
 }

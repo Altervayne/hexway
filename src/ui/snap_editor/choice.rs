@@ -97,7 +97,10 @@ impl EditorView {
     /// and goes no further. Whether the view changed.
     pub fn press(&mut self, target: Option<EditorTarget>) -> bool {
         (self.focus, self.nudged) = (None, None);
-        let in_done = matches!(target, Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneMenu | EditorTarget::DoneNote));
+        let in_done = matches!(
+            target,
+            Some(EditorTarget::DoneChoice(_) | EditorTarget::DoneSaveAs | EditorTarget::DoneMenu | EditorTarget::DoneNote)
+        );
         let in_zoom = matches!(target, Some(EditorTarget::ZoomChoice(_) | EditorTarget::ZoomMenu | EditorTarget::ZoomNote));
         let popup = self.press_outside_popup(target);
         let closes = (self.menu_open && !in_done) || (self.zoom_menu_open && !in_zoom) || popup;
@@ -173,6 +176,12 @@ impl EditorView {
                 (self.done, self.menu_open) = (choice, false);
                 return EditorOutcome::Done(choice);
             }
+            EditorTarget::DoneSaveAs => {
+                self.menu_open = false;
+                return EditorOutcome::SaveAs;
+            }
+            EditorTarget::Transport(part) => return EditorOutcome::Transport(part),
+            EditorTarget::CannotEdit(act) => return EditorOutcome::CannotEdit(act),
             EditorTarget::DoneMenu => self.menu_open = !self.menu_open,
             EditorTarget::ZoomOut => self.zoom.step(false),
             EditorTarget::ZoomIn => self.zoom.step(true),

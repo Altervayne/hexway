@@ -1,33 +1,74 @@
-//! What the sink writer is told it takes and gives. The input is top-down
-//! BGRA at the captured area's size, full range; the output is H.264 at the
-//! encoded size, progressive, tagged BT.709 with limited range, with an
-//! average bit rate the encoder's quality control works around. A different
-//! input and output size asks the sink writer to scale.
+//! What the sink writer is told it takes and gives, and how its encoder
+//! spends its bits. The input is top-down BGRA at the frames' size, full
+//! range; the output is H.264 at the encoded size, progressive, tagged
+//! BT.709 with limited range, with an average bit rate the encoder's rate
+//! control works around and, when named, a profile. A different input and
+//! output size asks the sink writer to scale. A recording asks for quality
+//! control around a tenth of a bit per pixel per frame and leaves the rest
+//! to the encoder; an export names each setting.
 
 // -- Windows Imports --
 use windows::Win32::Media::MediaFoundation::{
     IMFMediaType, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
-    MF_MT_MAJOR_TYPE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_NOMINAL_RANGE,
-    MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MFCreateMediaType, MFMediaType_Video, MFNominalRange_0_255,
-    MFNominalRange_16_235, MFVideoFormat_ARGB32, MFVideoFormat_H264, MFVideoInterlace_Progressive,
-    MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT709,
+    MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MF_MT_TRANSFER_FUNCTION,
+    MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MFCreateMediaType, MFMediaType_Video,
+    MFNominalRange_0_255, MFNominalRange_16_235, MFVideoFormat_ARGB32, MFVideoFormat_H264, MFVideoInterlace_Progressive,
+    MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, eAVEncCommonRateControlMode_Quality,
 };
 use windows::core::GUID;
 
-/// The average rate the encoder is told, in tenths of a bit per pixel per
-/// frame: quality control spends more on a busy screen and less on a still one.
+/// The average rate a recording tells the encoder, in tenths of a bit per
+/// pixel per frame: quality control spends more on a busy screen and less on
+/// a still one.
 const BITS_PER_PIXEL_TENTHS: u128 = 1;
+
+/// How the encoder spends its bits. A setting left as none stays the
+/// encoder's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::platform) struct EncoderSettings {
+    /// The average rate the output declares, in bits a second.
+    pub(in crate::platform) target_bits: u32,
+    /// The rate control, as `eAVEncCommonRateControlMode`.
+    pub(in crate::platform) rate_mode: Option<u32>,
+    /// The quality level, 0 to 100, under quality control.
+    pub(in crate::platform) quality: Option<u32>,
+    /// The target is also the encoder's highest rate.
+    pub(in crate::platform) ceiling: bool,
+    /// The H.264 profile, as `eAVEncH264VProfile`.
+    pub(in crate::platform) profile: Option<u32>,
+    /// B-frames between the reference frames.
+    pub(in crate::platform) b_frames: Option<u32>,
+    /// Frames from one keyframe to the next.
+    pub(in crate::platform) gop: Option<u32>,
+}
+
+impl EncoderSettings {
+    /// What a recording of frames `output` large at `frame_rate` asks: quality
+    /// control around the recorder's average rate, the rest the encoder's.
+    pub(super) fn recording((width, height): (u32, u32), frame_rate: u32) -> EncoderSettings {
+        EncoderSettings {
+            target_bits: average_bitrate(width, height, frame_rate),
+            rate_mode: Some(eAVEncCommonRateControlMode_Quality.0 as u32),
+            quality: None,
+            ceiling: false,
+            profile: None,
+            b_frames: None,
+            gop: None,
+        }
+    }
+}
 
 /// The sizes and rate a writer is made for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct WriterFormat {
-    pub(super) input: (u32, u32),
-    pub(super) output: (u32, u32),
-    pub(super) frame_rate: u32,
+pub(in crate::platform) struct WriterFormat {
+    pub(in crate::platform) input: (u32, u32),
+    pub(in crate::platform) output: (u32, u32),
+    pub(in crate::platform) frame_rate: u32,
     /// Ask the sink writer for a hardware encoder.
-    pub(super) hardware: bool,
+    pub(in crate::platform) hardware: bool,
     /// Give the file a sound stream beside the video.
-    pub(super) sound: bool,
+    pub(in crate::platform) sound: bool,
+    pub(in crate::platform) encoder: EncoderSettings,
 }
 
 /// Two 32-bit values packed as Media Foundation stores sizes and ratios.
@@ -54,18 +95,20 @@ fn video_type(subtype: &GUID, (width, height): (u32, u32), frame_rate: u32) -> w
 /// H.264 at the encoded size, tagged BT.709 with limited range.
 pub(super) fn output_type(format: WriterFormat) -> windows::core::Result<IMFMediaType> {
     let media_type = video_type(&MFVideoFormat_H264, format.output, format.frame_rate)?;
-    let (width, height) = format.output;
     // SAFETY: values set on the type made above.
     unsafe {
-        media_type.SetUINT32(&MF_MT_AVG_BITRATE, average_bitrate(width, height, format.frame_rate))?;
+        media_type.SetUINT32(&MF_MT_AVG_BITRATE, format.encoder.target_bits)?;
         media_type.SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709.0 as u32)?;
         media_type.SetUINT32(&MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_709.0 as u32)?;
         media_type.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235.0 as u32)?;
+        if let Some(profile) = format.encoder.profile {
+            media_type.SetUINT32(&MF_MT_MPEG2_PROFILE, profile)?;
+        }
     }
     Ok(media_type)
 }
 
-/// Top-down BGRA at the captured area's size, full range.
+/// Top-down BGRA at the frames' size, full range.
 pub(super) fn input_type(format: WriterFormat) -> windows::core::Result<IMFMediaType> {
     let media_type = video_type(&MFVideoFormat_ARGB32, format.input, format.frame_rate)?;
     // SAFETY: values set on the type made above; a positive stride is
@@ -89,7 +132,8 @@ fn average_bitrate(width: u32, height: u32, frame_rate: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{average_bitrate, packed};
+    use super::{EncoderSettings, average_bitrate, packed};
+    use windows::Win32::Media::MediaFoundation::eAVEncCommonRateControlMode_Quality;
 
     #[test]
     fn sizes_and_ratios_pack_high_then_low() {
@@ -102,5 +146,13 @@ mod tests {
         assert_eq!(average_bitrate(1920, 1080, 30), 6_220_800);
         assert!(average_bitrate(3840, 2160, 30) > average_bitrate(1920, 1080, 30));
         assert_eq!(average_bitrate(u32::MAX, u32::MAX, 30), u32::MAX);
+    }
+
+    #[test]
+    fn a_recording_asks_for_quality_control_around_its_average_and_nothing_else() {
+        let settings = EncoderSettings::recording((1920, 1080), 30);
+        assert_eq!(settings.target_bits, 6_220_800);
+        assert_eq!(settings.rate_mode, Some(eAVEncCommonRateControlMode_Quality.0 as u32));
+        assert_eq!((settings.quality, settings.ceiling, settings.profile, settings.b_frames, settings.gop), (None, false, None, None, None));
     }
 }

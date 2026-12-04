@@ -1,11 +1,12 @@
 //! What Hexsnap's chip says once a recording ends, on the capture chip's
 //! card and line: a saved video with its length and size and the actions
-//! Open, Show in folder and Copy file; one kept under its partial name, or
-//! discarded and not removed, with Show in folder; a stop of its own that
-//! kept the file; a recording a crash cut short, saved at the next start,
-//! with Show in folder; or a line for a discard, a recording that never
-//! started and why, a file still being saved, and a file not copied. A
-//! recording's length and size are worded here for the control bar too.
+//! Open, Edit (after Open, which leads), Show in folder and Copy file; one
+//! kept under its partial name, or discarded and not removed, with Show in
+//! folder; a stop of its own that kept the file; a recording a crash cut
+//! short, saved at the next start, with Show in folder; or a line for a
+//! discard, a recording that never started and why, a file still being
+//! saved, and a file not copied. A recording's length and size are worded
+//! here for the control bar too.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -18,7 +19,7 @@ use crate::ui::copy::{
     RECORD_FILE_NOT_COPIED, RECORD_GIGABYTES, RECORD_INTERRUPTED, RECORD_KEPT_AS, RECORD_LENGTH_SIZE, RECORD_MEGABYTES, RECORD_NO_CHROME,
     RECORD_NO_ENCODER, RECORD_NO_FOLDER, RECORD_NO_SPACE, RECORD_NOT_DISCARDED, RECORD_NOT_SAVED, RECORD_NOT_STARTED,
     RECORD_NOTHING, RECORD_SAVED, RECORD_SCREENS_CHANGED, RECORD_STILL_SAVING, RECORD_STOPPED, RECORD_TOO_SMALL,
-    RECORD_WITHOUT_EITHER, RECORD_WITHOUT_MICROPHONE, RECORD_WITHOUT_SOUND, SNAP_OPEN, SNAP_SHOW_IN_FOLDER,
+    RECORD_WITHOUT_EITHER, RECORD_WITHOUT_MICROPHONE, RECORD_WITHOUT_SOUND, SNAP_EDIT, SNAP_OPEN, SNAP_SHOW_IN_FOLDER,
 };
 use crate::ui::copy::{HISTORY, HISTORY_SIZE_KILOBYTES};
 use crate::screen_tools::Tracks;
@@ -132,8 +133,10 @@ pub fn record_chip_face(end: &RecordEnd, catalog: &Catalog) -> ChipFace {
                 (false, true) => catalog.fill(RECORD_WITHOUT_MICROPHONE, [&detail]),
                 (false, false) => detail,
             };
+            // Open leads; Edit comes after it.
             let actions = vec![
                 action(ChipAction::Open, SNAP_OPEN),
+                action(ChipAction::Edit, SNAP_EDIT),
                 action(ChipAction::ShowInFolder, SNAP_SHOW_IN_FOLDER),
                 action(ChipAction::CopyFile, RECORD_COPY_FILE),
                 action(ChipAction::History, HISTORY),
@@ -239,7 +242,7 @@ mod tests {
         };
         assert_eq!((title.as_str(), detail.as_str(), thumbnail), ("Video saved", "0:42, 48 MB", None));
         let chosen: Vec<ChipAction> = actions.iter().map(|(action, _)| *action).collect();
-        assert_eq!(chosen, [ChipAction::Open, ChipAction::ShowInFolder, ChipAction::CopyFile, ChipAction::History]);
+        assert_eq!(chosen, [ChipAction::Open, ChipAction::Edit, ChipAction::ShowInFolder, ChipAction::CopyFile, ChipAction::History], "Open leads");
         assert_eq!(actions.last().map(|(_, tip)| tip.as_str()), Some("History"), "the icon's tip names it");
         let ChipFace::Card { title, detail, .. } = record_chip_face(&saved(137, None, SavedAfter::LowSpace), english) else { panic!("a card") };
         assert_eq!((title.as_str(), detail.as_str()), ("Stopped: the disk is almost full. Kept.", "2:17"));

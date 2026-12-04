@@ -10,7 +10,7 @@ use super::super::AppState;
 use super::super::history_edit::{EditSource, edit_source};
 use super::panel_rows::row_key;
 use crate::app::module_history::FeedItem;
-use crate::config::module_history::{EntryBody, EntryId, FileState, HistoryEntry, PayloadKind, payload_path};
+use crate::config::module_history::{EntryBody, EntryId, FileState, HistoryEntry, PayloadKind, Recording, payload_path};
 
 /// What an Edit on a history entry reads.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,6 +20,25 @@ pub(in crate::app::state) struct EditTarget {
     /// Whether `path` is the capture's file, not the image the history kept.
     pub(in crate::app::state) saved: bool,
     pub(in crate::app::state) pixels: (u32, u32),
+}
+
+/// What an Edit on a recording's entry reads: the file, where it is now.
+#[derive(Debug, PartialEq, Eq)]
+pub(in crate::app::state) struct VideoTarget {
+    pub(in crate::app::state) id: EntryId,
+    pub(in crate::app::state) path: PathBuf,
+}
+
+/// The file an Edit of `recording`, its file in `state` (`None` before it
+/// was checked), reads now: a file changed in place is read as it is on disk;
+/// none when the file is gone, on an absent drive or on a share, never probed.
+pub(in crate::app::state) fn recording_source(recording: &Recording, state: Option<&FileState>) -> Option<PathBuf> {
+    let file = recording.file.as_ref()?;
+    match state {
+        Some(FileState::Missing | FileState::DriveAbsent | FileState::NotChecked) => None,
+        Some(FileState::Moved(path) | FileState::Changed { now_at: Some(path) }) => Some(path.clone()),
+        Some(FileState::Present | FileState::Changed { now_at: None }) | None => Some(file.path.clone()),
+    }
 }
 
 /// The target of `entry`, its file in `state`, when it can be edited;
@@ -48,6 +67,19 @@ impl AppState {
         self.edit_target_where(|item| matches!(item, FeedItem::Entry(entry) if entry.id == *id))
     }
 
+    /// The recording of the row under `key` and where it is read from, when
+    /// it can be edited now.
+    pub(in crate::app::state) fn history_video_target(&self, key: u64) -> Option<VideoTarget> {
+        let FeedItem::Entry(entry) = self.module_history.known.feed()?.iter().find(|item| row_key(item) == key)? else {
+            return None;
+        };
+        let EntryBody::Recording(recording) = &entry.body else {
+            return None;
+        };
+        let path = recording_source(recording, self.module_history.known.state_of(&entry.id))?;
+        Some(VideoTarget { id: entry.id.clone(), path })
+    }
+
     fn edit_target_where(&self, wanted: impl Fn(&FeedItem) -> bool) -> Option<EditTarget> {
         let FeedItem::Entry(entry) = self.module_history.known.feed()?.iter().find(|item| wanted(item))? else {
             return None;
@@ -63,10 +95,33 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::entry_target;
+    use super::{entry_target, recording_source};
     use crate::config::CaptureMode;
-    use crate::config::module_history::{EntryBody, EntryId, FileState, HistoryEntry, Payload, Screenshot};
+    use crate::config::module_history::{
+        EntryBody, EntryId, FileReference, FileState, HistoryEntry, Payload, Recording, Screenshot, Sound,
+    };
     use std::path::PathBuf;
+
+    fn recording(file: bool) -> Recording {
+        let file = file.then(|| FileReference { path: PathBuf::from(r"C:\v.mp4"), size: 1, written: 1, file_id: None, volume: None });
+        Recording { file, width: None, height: None, duration_ms: None, sound: Sound::None, recovered: false, edited: None, thumb_rev: 0 }
+    }
+
+    #[test]
+    fn a_recording_is_edited_where_it_is_now_and_not_when_it_is_gone_on_an_absent_drive_or_never_probed() {
+        let here = Some(PathBuf::from(r"C:\v.mp4"));
+        let elsewhere = PathBuf::from(r"D:\w.mp4");
+        let saved = recording(true);
+        assert_eq!(recording_source(&saved, Some(&FileState::Present)), here);
+        assert_eq!(recording_source(&saved, None), here, "not checked yet: the file is tried");
+        assert_eq!(recording_source(&saved, Some(&FileState::Changed { now_at: None })), here, "changed in place: as it is on disk");
+        assert_eq!(recording_source(&saved, Some(&FileState::Moved(elsewhere.clone()))), Some(elsewhere.clone()));
+        assert_eq!(recording_source(&saved, Some(&FileState::Changed { now_at: Some(elsewhere.clone()) })), Some(elsewhere));
+        for state in [FileState::Missing, FileState::DriveAbsent, FileState::NotChecked] {
+            assert_eq!(recording_source(&saved, Some(&state)), None, "{state:?}");
+        }
+        assert_eq!(recording_source(&recording(false), Some(&FileState::Present)), None, "an entry with no file");
+    }
 
     fn entry(file: bool, payload: Option<Payload>) -> HistoryEntry {
         let file = file.then(|| crate::config::module_history::FileReference { path: PathBuf::from(r"C:\a.png"), size: 1, written: 1, file_id: None, volume: None });

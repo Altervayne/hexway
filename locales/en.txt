@@ -5902,6 +5902,32 @@ editor_hex_invalid = Use six hex digits, like #F28C28.
 editor_pick_refused = Pick from screen cannot open right now
 # The status bar's one line in the first editor that opens: where the choice is made.
 editor_introduced = Captures now open here. Change this in Settings: After a capture.
+# The video editor's dock: the Cut button, and the key letters of the in and
+# out times it cuts between.
+video_cut = Cut
+video_key_in = I
+video_key_out = O
+# The clip's length after the current time in the dock's readout.
+# {total}: the length, as 03:05.00.
+video_total = / {total}
+# The video editor's status line with no cut: the length that is left.
+# {result}: the length, as 02:47.00.
+video_no_cuts = No cuts - result {result}
+# The same line once cuts were made: the cuts, the time they removed and the
+# length that is left. {count}: the cuts. {removed}, {result}: times as 00:18.00.
+video_cuts[one] = {count} cut - {removed} removed - result {result}
+video_cuts[other] = {count} cuts - {removed} removed - result {result}
+# The Done menu of a video: Keep both's line, Replace with its line and the
+# reason it is off, and Save as...'s line.
+video_keep_both_hint = The edited video is saved beside the original.
+video_replace = Replace
+video_replace_hint = Overwrites the recording.
+video_replace_off = The recording changed on disk.
+video_save_as_hint = Choose a name and a folder.
+# What the editor's window says in place of the editor when a recording cannot
+# be edited: this Windows has no H.264 decoder, or the file has no index.
+video_cant_title = Can't edit this recording
+video_cant_body = This Windows has no H.264 decoder, or the recovered file has no index. You can still open it.
 # The chip once Text mode copied what it read. {count}: how many lines.
 text_copied[one] = Copied {count} line of text
 text_copied[other] = Copied {count} lines of text
