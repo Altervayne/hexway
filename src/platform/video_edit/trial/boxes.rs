@@ -10,6 +10,7 @@
 // -- Std Imports --
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
+use std::path::Path;
 
 // -- Crate Imports --
 use super::{clips, measure};
@@ -20,6 +21,8 @@ const GATE: &str = "boxes";
 const CONTAINERS: [&[u8; 4]; 10] = [b"moov", b"trak", b"mdia", b"minf", b"stbl", b"mvex", b"moof", b"traf", b"mfra", b"edts"];
 /// The largest leaf box read whole; a larger one is only named.
 const LEAF_MOST: u64 = 1 << 24;
+/// The composition offsets a run line shows, its first samples'.
+const OFFSETS_SHOWN: usize = 6;
 
 /// Prints, per clip, a line per box of interest and per track run, then a
 /// summary of each track's runs.
@@ -27,31 +30,37 @@ const LEAF_MOST: u64 = 1 << 24;
 #[ignore = "reads the boxes of the clips named by the HEXWAY_TRIAL variables; run by hand"]
 fn boxes_say_where_each_fragment_starts() {
     for clip in clips(GATE, &["1080", "4k", "partial"]) {
-        let mut walk = Walk { label: clip.label, ..Walk::default() };
-        let read = File::open(&clip.path).and_then(|mut file| {
-            let end = file.metadata()?.len();
-            walk.boxes(&mut file, (0, end))
-        });
-        if let Err(error) = read {
-            measure(GATE, clip.label, &format!("failed={error}"));
-        }
-        for track in &walk.tracks {
-            measure(
-                GATE,
-                clip.label,
-                &format!(
-                    "summary track={} kind={} scale={} runs={} samples={} end_ms={} jumps={} jump_total_ms={}",
-                    track.id,
-                    track.kind,
-                    track.scale,
-                    track.runs,
-                    track.samples,
-                    ms(track.next, track.scale),
-                    track.jumps,
-                    ms(track.jump_total, track.scale)
-                ),
-            );
-        }
+        print_boxes(clip.label, &clip.path);
+    }
+}
+
+/// Prints the boxes of the file at `path` under `label`, then a summary of
+/// each track's runs.
+pub(super) fn print_boxes(label: &'static str, path: &Path) {
+    let mut walk = Walk { label, ..Walk::default() };
+    let read = File::open(path).and_then(|mut file| {
+        let end = file.metadata()?.len();
+        walk.boxes(&mut file, (0, end))
+    });
+    if let Err(error) = read {
+        measure(GATE, label, &format!("failed={error}"));
+    }
+    for track in &walk.tracks {
+        measure(
+            GATE,
+            label,
+            &format!(
+                "summary track={} kind={} scale={} runs={} samples={} end_ms={} jumps={} jump_total_ms={}",
+                track.id,
+                track.kind,
+                track.scale,
+                track.runs,
+                track.samples,
+                ms(track.next, track.scale),
+                track.jumps,
+                ms(track.jump_total, track.scale)
+            ),
+        );
     }
 }
 
@@ -240,7 +249,7 @@ impl Walk {
         let (version, flags, count) = (body.first().copied().unwrap_or(0), number(body, 1, 3), number(body, 4, 4));
         let mut at = 8 + if flags & 0x1 != 0 { 4 } else { 0 } + if flags & 0x4 != 0 { 4 } else { 0 };
         let fields = [0x100, 0x200, 0x400, 0x800].iter().filter(|&&flag| flags & flag != 0).count();
-        let (mut span, mut first_offset) = (0i64, None);
+        let (mut span, mut offsets) = (0i64, Vec::new());
         for _ in 0..count {
             let mut field = at;
             let length = if flags & 0x100 != 0 {
@@ -250,9 +259,9 @@ impl Walk {
                 i64::from(self.fragment.0)
             };
             field += if flags & 0x200 != 0 { 4 } else { 0 } + if flags & 0x400 != 0 { 4 } else { 0 };
-            if flags & 0x800 != 0 && first_offset.is_none() {
+            if flags & 0x800 != 0 && offsets.len() < OFFSETS_SHOWN {
                 let raw = number(body, field, 4) as u32;
-                first_offset = Some(if version == 1 { i64::from(raw as i32) } else { i64::from(raw) });
+                offsets.push(if version == 1 { i64::from(raw as i32) } else { i64::from(raw) }.to_string());
             }
             span += length;
             at += fields * 4;
@@ -266,7 +275,7 @@ impl Walk {
         self.fragment.1 = base + span;
         format!(
             "run fragment={} moof_at={} track={} kind={} start={base} start_ms={} samples={count} span_ms={} jump_ms={} \
-             first_offset={}",
+             version={version} offsets={}",
             self.fragments,
             self.moof_at,
             track.id,
@@ -274,7 +283,7 @@ impl Walk {
             ms(base, track.scale),
             ms(span, track.scale),
             ms(jump, track.scale),
-            first_offset.map_or("none".to_owned(), |offset| offset.to_string())
+            if offsets.is_empty() { "none".to_owned() } else { offsets.join(",") }
         )
     }
 }

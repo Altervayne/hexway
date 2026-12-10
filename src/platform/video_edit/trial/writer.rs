@@ -61,7 +61,7 @@ pub(super) struct Variant {
 const QUALITY: i32 = eAVEncCommonRateControlMode_Quality.0;
 const HIGH: Option<i32> = Some(eAVEncH264VProfile_High.0);
 /// The settings an export starts from: quality control under the target as
-/// a ceiling, High profile, two B-frames, a keyframe every 2 s.
+/// a ceiling, High profile, no B-frames, a keyframe every 2 s.
 pub(super) const EXPORT: Variant = Variant {
     name: "export",
     bits: Bits::Source,
@@ -70,7 +70,7 @@ pub(super) const EXPORT: Variant = Variant {
     ceiling: true,
     mean: false,
     profile: HIGH,
-    b_frames: Some(2),
+    b_frames: Some(0),
     keyframe_seconds: Some(2),
 };
 
@@ -91,7 +91,7 @@ pub(super) const VARIANTS: [Variant; 8] = [
     Variant { name: "export-q90", quality: Some(90), ..EXPORT },
     Variant { name: "export-pcvbr", mode: eAVEncCommonRateControlMode_PeakConstrainedVBR.0, mean: true, ..EXPORT },
     Variant { name: "export-main", profile: Some(eAVEncH264VProfile_Main.0), ..EXPORT },
-    Variant { name: "export-no-b", b_frames: Some(0), ..EXPORT },
+    Variant { name: "export-b2", b_frames: Some(2), ..EXPORT },
 ];
 
 /// What a writer is made for.

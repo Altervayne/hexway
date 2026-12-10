@@ -47,6 +47,8 @@ fn hides_over_an_export_cover_their_spans_and_leave_the_length_and_size() {
     let _apartment = ComApartment::enter_multithreaded();
     let media = start_media().expect("Media Foundation starts");
     let probe = probe_video_encoders().expect("the encoders are listed");
+    // A line of its own: the harness writes the test's name ahead of the first.
+    println!("\nhides encoders hardware={} software={}", probe.hardware, probe.software);
     let scratch = ScratchDirectory::new("hide_export_by_hand");
     let copy = scratch.path.join("source.mp4");
     std::fs::copy(&clip, &copy).expect("a scratch copy of the clip");

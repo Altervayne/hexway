@@ -82,6 +82,8 @@ fn an_export_with_two_cuts_a_crop_and_a_text_span_keeps_its_length_and_size() {
     let _apartment = ComApartment::enter_multithreaded();
     let media = start_media().expect("Media Foundation starts");
     let probe = probe_video_encoders().expect("the encoders are listed");
+    // A line of its own: the harness writes the test's name ahead of the first.
+    println!("\nexport encoders hardware={} software={}", probe.hardware, probe.software);
     let scratch = ScratchDirectory::new("export_worker_by_hand");
     let facts = ExportSource::open(&clip).expect("the clip opens on the GPU").facts();
     let (document, text_span) = edited(facts.width, facts.height, facts.duration_ms);

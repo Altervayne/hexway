@@ -39,8 +39,8 @@ use crate::platform::recording::{EncoderSettings, RecordingDevice, RecordingFail
 /// Media Foundation's time unit, 100 nanoseconds, in a millisecond.
 const UNITS_PER_MS: i64 = 10_000;
 /// The software encoder's quality level, 0 to 100: at it, a crop of a busy
-/// recording and of a still one each spent its area's share of the source's
-/// bits; at 60 the busy one spent a tenth more.
+/// recording and of a still one each spent less than its area's share of
+/// the source's bits; at 60 the busy one spent nearly a tenth more.
 const SOFTWARE_QUALITY: u32 = 57;
 /// Seconds from one keyframe to the next.
 const KEYFRAME_SECONDS: u32 = 2;

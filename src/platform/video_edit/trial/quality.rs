@@ -96,7 +96,7 @@ fn software_crop_size_and_picture_by_quality_level() {
     for clip in &clips {
         let source = stored_video(&clip.path).expect("the clip's video stream");
         let area = Area::middle(source.facts.size, 3, 4);
-        for level in [70, 60, 57, 55, 50, 40] {
+        for level in [60, 57, 55, 52, 50, 48, 45, 40] {
             let variant = EXPORT.at_quality(level);
             let output = scratch.path.join(format!("{}-sw-q{level}-crop.mp4", clip.label));
             let measured = export(&device, (&clip.path, &source), &output, Some(area), (false, &variant)).and_then(|run| {

@@ -44,6 +44,7 @@ mod reader;
 mod scale;
 mod seek;
 mod sound;
+mod timing;
 mod writer;
 
 /// Media Foundation's time unit, 100 nanoseconds, in a millisecond.
