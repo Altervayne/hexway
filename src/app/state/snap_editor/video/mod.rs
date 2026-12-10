@@ -32,6 +32,8 @@ mod export_tests;
 mod export_worker;
 mod frame_slot;
 mod frames;
+#[cfg(test)]
+mod hide_export_tests;
 mod history;
 mod open;
 mod open_window;

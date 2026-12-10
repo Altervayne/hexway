@@ -5,7 +5,7 @@
 //! Done menu with Save as... in it.
 
 // -- Crate Imports --
-use super::{TransportPart, VideoView};
+use super::{ChipEnd, TransportPart, VideoView};
 use crate::config::{BarStyle, EditorDone, EditorState, EditorTool};
 use crate::locale::{Catalog, offered_languages};
 use crate::render::theme::{InstrumentPalette, Palette};
@@ -77,7 +77,7 @@ fn count(picture: &[u8], side: u32, area: LogicalRect, colour: [u8; 4]) -> usize
 }
 
 #[test]
-fn a_video_draws_the_rail_of_three_tools_the_transport_and_only_done_on_the_strip() {
+fn a_video_draws_the_rail_of_four_tools_the_transport_and_only_done_on_the_strip() {
     let device = RenderDevice::new().expect("a render device");
     for tag in offered_languages() {
         for style in STYLES {
@@ -87,8 +87,8 @@ fn a_video_draws_the_rail_of_three_tools_the_transport_and_only_done_on_the_stri
                 let found = targets(&view);
                 let tools: Vec<EditorTool> = found.iter().filter_map(|target| if let EditorTarget::Tool(tool) = target { Some(*tool) } else { None }).collect();
                 let which = format!("{tag} {style:?} {size:?}");
-                assert_eq!(tools, [EditorTool::Select, EditorTool::Text, EditorTool::Crop], "{which}");
-                for part in [TransportPart::FrameBack, TransportPart::PlayPause, TransportPart::FrameForward, TransportPart::Mute] {
+                assert_eq!(tools, [EditorTool::Select, EditorTool::Text, EditorTool::Hide, EditorTool::Crop], "{which}");
+                for part in [TransportPart::FrameBack, TransportPart::PlayPause, TransportPart::FrameForward, TransportPart::Mute, TransportPart::MarkStart, TransportPart::MarkEnd] {
                     assert!(found.contains(&EditorTarget::Transport(part)), "{which}: {part:?}");
                 }
                 assert!(!found.contains(&EditorTarget::Transport(TransportPart::Cut)), "{which}: Cut waits for both points");
@@ -131,9 +131,38 @@ fn at_the_minimum_width_in_every_language_the_transport_s_parts_stay_apart_and_i
             assert!(back.right <= play.left && play.right <= forward.left, "{which}");
             assert!(forward.right <= mute.left, "{which}: the centred parts end at {}, mute starts at {}", forward.right, mute.left);
             assert!(mute.right <= cut.left && cut.right <= VIDEO_MINIMUM.width - 15.9, "{which}: Cut ends at {}", cut.right);
+            let (start, end) = (part(TransportPart::MarkStart), part(TransportPart::MarkEnd));
+            assert!(mute.right <= start.left && start.right <= end.left && end.right <= cut.left, "{which}: the mark buttons lie between Mute and Cut: {start:?} {end:?}");
             assert_eq!((back.left + forward.right) / 2.0, (53.0 + VIDEO_MINIMUM.width) / 2.0, "{which}: centred in the dock");
         }
     }
+}
+
+#[test]
+fn a_selected_range_draws_its_handles_and_a_cut_pill_that_answers_as_cut_and_an_empty_bar_draws_neither() {
+    let device = RenderDevice::new().expect("a render device");
+    let palette = &Palette::CORRIDOR;
+    let (document, _) = document();
+    let side = WIDE.width as u32;
+    let mut view = video_view(false, true);
+    let empty = draw(&device, &mut view, &document, ("en", BarStyle::Premium), WIDE);
+    assert!(targets(&view).contains(&EditorTarget::Bar), "the bar answers on its own");
+    assert!(!targets(&view).iter().any(|target| matches!(target, EditorTarget::RangeEnd(_))), "no range: no handle");
+    // 90 to 102 s of 185 s over 1195 DIPs from 69: the range starts at x = 650, its handle 646 to 654, the bar 724 high.
+    let handle = (647, 735);
+    assert_ne!(at(&empty, side, handle), bgra(palette.accent));
+    let points = view.video.as_mut().expect("a video");
+    (points.cut_in, points.cut_out) = (Some(90_000), Some(102_000));
+    let drawn = draw(&device, &mut view, &document, ("en", BarStyle::Premium), WIDE);
+    let found = targets(&view);
+    assert!(found.contains(&EditorTarget::RangeEnd(ChipEnd::Start)) && found.contains(&EditorTarget::RangeEnd(ChipEnd::End)));
+    assert_eq!(at(&drawn, side, handle), bgra(palette.accent), "the start handle's plate");
+    let cuts: Vec<LogicalRect> = view.hits.iter().filter(|(_, target)| *target == EditorTarget::Transport(TransportPart::Cut)).map(|(bounds, _)| *bounds).collect();
+    assert_eq!(cuts.len(), 2, "the dock's Cut, and the pill over the range");
+    let pill = cuts[1];
+    assert_eq!((pill.top, pill.bottom), (682.0, 706.0), "24 high, 30 above the timeline's top");
+    assert!(pill.left <= 689.0 && 689.0 <= pill.right, "centred on the range: {pill:?}");
+    assert_eq!(at(&drawn, side, (pill.left as u32 + 3, 694)), bgra(palette.accent), "the pill is the accent");
 }
 
 #[test]
@@ -209,7 +238,8 @@ fn done_s_menu_of_a_video_offers_keep_both_replace_while_it_may_and_save_as_and_
 fn the_rail_of_a_video_never_arms_a_tool_it_leaves_off_and_the_strip_dims_the_text_s_parts_with_nothing_selected() {
     let mut view = video_view(false, true);
     assert!(!view.arm(EditorTool::Pen) && view.tool == EditorTool::Select, "a key cannot arm what the rail leaves off");
-    assert!(!view.arm(EditorTool::Hide) && view.tool == EditorTool::Select);
+    assert!(!view.arm(EditorTool::Step) && view.tool == EditorTool::Select);
+    assert!(view.arm(EditorTool::Hide) && view.tool == EditorTool::Hide);
     assert!(view.arm(EditorTool::Text) && view.tool == EditorTool::Text);
     assert!(view.arm(EditorTool::Select));
     assert_eq!(view.strip_shown(), EditorTool::Text, "text is the one mark a video can make");

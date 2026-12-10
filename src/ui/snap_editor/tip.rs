@@ -1,14 +1,15 @@
 //! The editor's tips: a rail cell's tip says the tool's name with its key as
-//! a chip, and a line more for the tools with something to warn of or to
-//! say; Done's tip names what a plain click does, with Ctrl+Enter as chips.
-//! The view only says which control a tip is about, what it holds and where
-//! the control sat in the last frame; the application owns when it shows and
-//! the window it shows in.
+//! a chip (none for Hide over a recording, where X cuts), and a line more
+//! for the tools with something to warn of or to say; Done's tip names
+//! what a plain click does, with Ctrl+Enter as chips. The view only says
+//! which control a tip is about, what it holds and where the control sat in
+//! the last frame; the application owns when it shows and the window it
+//! shows in.
 
 // -- Crate Imports --
 use super::EditorView;
 use super::target::EditorTarget;
-use super::video::TransportPart;
+use super::video::{ChipEnd, TransportPart};
 use crate::config::{EditorDone, EditorTool};
 use crate::locale::{Catalog, TextKey};
 use crate::render::LogicalRect;
@@ -17,8 +18,8 @@ use crate::ui::copy::{
     EDITOR_DONE, EDITOR_DONE_CLIPBOARD, EDITOR_KEEP_BOTH, EDITOR_REPLACE, EDITOR_TIP_CROP, EDITOR_TIP_HIDE,
     EDITOR_TIP_SELECT, EDITOR_TOOL_ARROW, EDITOR_TOOL_CROP, EDITOR_TOOL_ELLIPSE, EDITOR_TOOL_HIDE, EDITOR_TOOL_HIGHLIGHTER,
     EDITOR_TOOL_PEN, EDITOR_TOOL_RECTANGLE, EDITOR_TOOL_SELECT, EDITOR_TOOL_STEP, EDITOR_TOOL_TEXT, KEY_CTRL, KEY_ENTER,
-    KeyPart, VIDEO_CUT, VIDEO_TIP_BACK, VIDEO_TIP_FORWARD, VIDEO_TIP_MUTE, VIDEO_TIP_PAUSE, VIDEO_TIP_PLAY, VIDEO_TIP_UNMUTE,
-    key_text, layout_legend,
+    KeyPart, VIDEO_CUT, VIDEO_HINT_SELECT, VIDEO_MARK_END, VIDEO_MARK_START, VIDEO_TIP_BACK, VIDEO_TIP_FORWARD, VIDEO_TIP_MUTE,
+    VIDEO_TIP_PAUSE, VIDEO_TIP_PLAY, VIDEO_TIP_UNMUTE, key_text, layout_legend,
 };
 
 /// Which control a tip is about.
@@ -28,6 +29,10 @@ pub enum EditorTipOwner {
     Done,
     /// A control of a video's dock.
     Transport(TransportPart),
+    /// The timeline's bar while no part is selected, and a handle of the
+    /// range selected.
+    Bar,
+    RangeEnd(ChipEnd),
 }
 
 /// A tip: its owner, the lines it says, the keys it shows as chips and the
@@ -94,6 +99,8 @@ fn transport_words(part: TransportPart, (playing, muted): (bool, bool), catalog:
         TransportPart::FrameForward => (VIDEO_TIP_FORWARD, named(KeyRef::Right)),
         TransportPart::PlayPause => (if playing { VIDEO_TIP_PAUSE } else { VIDEO_TIP_PLAY }, named(KeyRef::Space)),
         TransportPart::Mute => (if muted { VIDEO_TIP_UNMUTE } else { VIDEO_TIP_MUTE }, named(KeyRef::Letter(b'M'))),
+        TransportPart::MarkStart => (VIDEO_MARK_START, named(KeyRef::Letter(b'I'))),
+        TransportPart::MarkEnd => (VIDEO_MARK_END, named(KeyRef::Letter(b'O'))),
         TransportPart::Cut => (VIDEO_CUT, named(KeyRef::Letter(b'X'))),
     }
 }
@@ -109,6 +116,8 @@ impl EditorView {
             EditorTarget::Tool(tool) => Some(EditorTipOwner::Tool(tool)),
             EditorTarget::Done => Some(EditorTipOwner::Done),
             EditorTarget::Transport(part) => Some(EditorTipOwner::Transport(part)),
+            EditorTarget::Bar => self.hint_at().map(|_| EditorTipOwner::Bar),
+            EditorTarget::RangeEnd(end) => Some(EditorTipOwner::RangeEnd(end)),
             _ => None,
         }
     }
@@ -120,7 +129,10 @@ impl EditorView {
             EditorTipOwner::Tool(tool) => {
                 let words = [Some(tool_name(tool)), tool_note(tool)].into_iter().flatten();
                 let key = tool_key(tool).to_string();
-                (EditorTarget::Tool(tool), words.map(|line| catalog.text(line).to_owned()).collect(), vec![key_part(&key)])
+                // Over a recording X cuts, so Hide shows no key.
+                let keyed = self.video.is_none() || tool != EditorTool::Hide;
+                let chord = if keyed { vec![key_part(&key)] } else { Vec::new() };
+                (EditorTarget::Tool(tool), words.map(|line| catalog.text(line).to_owned()).collect(), chord)
             }
             EditorTipOwner::Done => {
                 let line = match (self.is_split(), self.done_choice()) {
@@ -135,8 +147,18 @@ impl EditorView {
                 let (name, key) = transport_words(part, self.playback()?, catalog);
                 (EditorTarget::Transport(part), vec![catalog.text(name).to_owned()], vec![key_part(&key)])
             }
+            EditorTipOwner::Bar => (EditorTarget::Bar, vec![catalog.text(VIDEO_HINT_SELECT).to_owned()], Vec::new()),
+            EditorTipOwner::RangeEnd(end) => {
+                let (name, key) = if end == ChipEnd::Start { (VIDEO_MARK_START, 'I') } else { (VIDEO_MARK_END, 'O') };
+                (EditorTarget::RangeEnd(end), vec![catalog.text(name).to_owned()], vec![key_part(&key.to_string())])
+            }
         };
         let anchor = self.hits.iter().find(|(_, drawn)| *drawn == target).map(|(bounds, _)| *bounds)?;
+        // The bar's hint stands at the pointer, not at the bar's middle.
+        let anchor = match self.hint_at().filter(|_| owner == EditorTipOwner::Bar) {
+            Some(x) => LogicalRect { left: x, right: x + 1.0, ..anchor },
+            None => anchor,
+        };
         Some(EditorTip { owner, words, chord, anchor })
     }
 }
@@ -241,7 +263,15 @@ mod tests {
         use crate::ui::snap_editor::video::TransportPart;
         let mut view = EditorView::restored_video(&EditorState::default(), (1920, 1080), 96, VideoView::editing((960, 540), false, true));
         let at = LogicalRect { left: 400.0, top: 500.0, right: 428.0, bottom: 528.0 };
-        let parts = [TransportPart::FrameBack, TransportPart::PlayPause, TransportPart::FrameForward, TransportPart::Mute, TransportPart::Cut];
+        let parts = [
+            TransportPart::FrameBack,
+            TransportPart::PlayPause,
+            TransportPart::FrameForward,
+            TransportPart::Mute,
+            TransportPart::MarkStart,
+            TransportPart::MarkEnd,
+            TransportPart::Cut,
+        ];
         view.hits.extend(parts.map(|part| (at, EditorTarget::Transport(part))));
         let tip = |view: &EditorView, part| {
             let tip = view.tip(EditorTipOwner::Transport(part), Catalog::english()).expect("a drawn control has a tip");
@@ -253,6 +283,11 @@ mod tests {
         assert_eq!(tip(&view, TransportPart::PlayPause), said("Play", "Space"));
         assert_eq!(tip(&view, TransportPart::Mute), said("Mute", "M"));
         assert_eq!(tip(&view, TransportPart::Cut), said("Cut", "X"), "Cut's key is X, the ruling for the video editor");
+        assert_eq!(tip(&view, TransportPart::MarkStart), said("Mark start", "I"));
+        assert_eq!(tip(&view, TransportPart::MarkEnd), said("Mark end", "O"));
+        view.hits.push((at, EditorTarget::Tool(EditorTool::Hide)));
+        let hide = view.tip(EditorTipOwner::Tool(EditorTool::Hide), Catalog::english()).expect("a drawn cell has a tip");
+        assert!(hide.chord.is_empty() && hide.words[0] == "Hide", "over a recording X cuts, so Hide shows no key");
         view.set_playback((0, true, true), None);
         assert_eq!(tip(&view, TransportPart::PlayPause).0, ["Pause"]);
         assert_eq!(tip(&view, TransportPart::Mute).0, ["Unmute"]);
@@ -260,6 +295,42 @@ mod tests {
         assert_eq!(view.tip_owner(), Some(EditorTipOwner::Transport(TransportPart::Mute)));
         let french = view.tip(EditorTipOwner::Transport(TransportPart::Mute), Catalog::bundled("fr").expect("bundled")).expect("tip");
         assert_eq!(french.words, ["R\u{e9}tablir le son"]);
+    }
+
+    #[test]
+    fn the_bar_hints_how_to_select_while_no_range_is_selected_and_a_handle_names_its_mark_and_key() {
+        use crate::ui::snap_editor::VideoView;
+        use crate::ui::snap_editor::video::{ChipEnd, TransportPart};
+        let mut view = EditorView::restored_video(&EditorState::default(), (1920, 1080), 96, VideoView::editing((960, 540), false, true));
+        let bar = LogicalRect { left: 69.0, top: 456.0, right: 1200.0, bottom: 482.0 };
+        view.hits.push((bar, EditorTarget::Bar));
+        view.hover(Some(EditorTarget::Bar));
+        assert_eq!(view.tip_owner(), Some(EditorTipOwner::Bar));
+        let hint = view.tip(EditorTipOwner::Bar, Catalog::english()).expect("a drawn bar has a hint");
+        assert_eq!(hint.words, ["Drag across the timeline to select a part"]);
+        assert!(hint.chord.is_empty());
+        assert_eq!((hint.anchor.top, hint.anchor.bottom), (456.0, 482.0), "at the bar's height, a DIP wide at the pointer");
+        let french = view.tip(EditorTipOwner::Bar, Catalog::bundled("fr").expect("bundled")).expect("tip");
+        assert_eq!(french.words, ["Faites glisser sur la chronologie pour s\u{e9}lectionner une partie"]);
+        let mut document = crate::screen_tools::Document::new_video(1920, 1080, 10_000).expect("a video");
+        view.set_playback((1_000, false, false), None);
+        view.transport(TransportPart::MarkStart, &mut document);
+        view.set_playback((2_000, false, false), None);
+        view.transport(TransportPart::MarkEnd, &mut document);
+        assert_eq!(view.tip_owner(), None, "a range is selected: no hint");
+        let handle = LogicalRect { left: 100.0, top: 468.0, right: 108.0, bottom: 502.0 };
+        view.hits.push((handle, EditorTarget::RangeEnd(ChipEnd::Start)));
+        view.hover(Some(EditorTarget::RangeEnd(ChipEnd::Start)));
+        assert_eq!(view.tip_owner(), Some(EditorTipOwner::RangeEnd(ChipEnd::Start)));
+        let tip = view.tip(EditorTipOwner::RangeEnd(ChipEnd::Start), Catalog::english()).expect("tip");
+        assert_eq!((tip.words, tip.anchor), (vec!["Mark start".to_owned()], handle));
+        assert_eq!(tip.chord.iter().map(|part| part.text.as_str()).collect::<Vec<_>>(), ["I"]);
+        let end = view.tip(EditorTipOwner::RangeEnd(ChipEnd::End), Catalog::english());
+        assert!(end.is_none(), "a handle not drawn has no tip");
+        view.hits.push((handle, EditorTarget::RangeEnd(ChipEnd::End)));
+        let end = view.tip(EditorTipOwner::RangeEnd(ChipEnd::End), Catalog::english()).expect("tip");
+        assert_eq!(end.words, ["Mark end"]);
+        assert_eq!(end.chord.iter().map(|part| part.text.as_str()).collect::<Vec<_>>(), ["O"]);
     }
 
     #[test]

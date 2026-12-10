@@ -16,6 +16,13 @@ pub fn time_text(ms: u64, decimal: char) -> String {
     }
 }
 
+/// `ms` as seconds and hundredths, with no minutes: `4.12`, `75,30`. A
+/// hundredth is cut, as in `time_text`.
+pub fn seconds_text(ms: u64, decimal: char) -> String {
+    let hundredths = ms / 10;
+    format!("{}{decimal}{:02}", hundredths / 100, hundredths % 100)
+}
+
 /// What a cut point reads before it is set: the same shape, no figures.
 pub fn empty_time(decimal: char) -> String {
     format!("--:--{decimal}--")
@@ -35,7 +42,14 @@ pub fn ruler_text(ms: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{empty_time, ruler_text, time_text};
+    use super::{empty_time, ruler_text, seconds_text, time_text};
+
+    #[test]
+    fn a_length_in_seconds_has_no_minutes_and_cuts_its_hundredths() {
+        assert_eq!(seconds_text(4_120, '.'), "4.12");
+        assert_eq!(seconds_text(75_309, ','), "75,30");
+        assert_eq!(seconds_text(990, '.'), "0.99");
+    }
 
     #[test]
     fn a_time_reads_minutes_seconds_and_hundredths_with_the_languages_mark() {

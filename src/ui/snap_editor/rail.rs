@@ -2,7 +2,7 @@
 //! Highlighter; Arrow, Rectangle, Ellipse, Text and Step; Hide; Crop), a
 //! hairline between groups. Only the armed tool wears the accent: a wash in
 //! Premium, a pressed plate with corner ticks in Console. Over a video the
-//! rail keeps Select, Text and Crop, in the same order.
+//! rail keeps Select, Text, Hide and Crop, in the same order.
 
 // -- Crate Imports --
 use super::EditorView;
@@ -181,15 +181,16 @@ mod tests {
     }
 
     #[test]
-    fn a_video_s_rail_keeps_select_text_and_crop_in_three_groups_and_leaves_the_rest_off() {
+    fn a_video_s_rail_keeps_select_text_hide_and_crop_in_four_groups_and_leaves_the_rest_off() {
         let rail = LogicalRect { left: 0.0, top: 85.0, right: 52.0, bottom: 608.0 };
         let (cells, dividers) = rail_cells(rail, true);
         let tools: Vec<EditorTool> = cells.iter().map(|(_, tool)| *tool).collect();
-        assert_eq!(tools, [EditorTool::Select, EditorTool::Text, EditorTool::Crop]);
-        assert_eq!(dividers.len(), 2, "one between each pair of groups left, none for a group left off");
-        assert_eq!(cells[1].0.top, cells[0].0.top + CELL + 9.0);
-        assert_eq!(cells[2].0.top, cells[1].0.top + CELL + 9.0);
+        assert_eq!(tools, [EditorTool::Select, EditorTool::Text, EditorTool::Hide, EditorTool::Crop]);
+        assert_eq!(dividers.len(), 3, "one between each pair of groups left, none for a group left off");
+        for pair in cells.windows(2) {
+            assert_eq!(pair[1].0.top, pair[0].0.top + CELL + 9.0, "each its own group");
+        }
         assert_eq!(dividers[0].top, cells[0].0.bottom + 4.0);
-        assert!(cells[2].0.bottom + 8.0 <= rail.bottom, "all three fit the video's rail");
+        assert!(cells[3].0.bottom + 8.0 <= rail.bottom, "all four fit the video's rail");
     }
 }

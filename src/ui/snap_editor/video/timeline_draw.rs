@@ -1,12 +1,14 @@
 //! The timeline as drawn: the ruler with its ticks and labels, the bar the
 //! whole recording lies on, the stretches the cuts took out as hatched gaps
-//! in the outline role, the accent range of the pending cut, the text spans
+//! in the outline role, the selected range (`range_draw`), the text spans
 //! as chips stacked on one lane (the later over the earlier, the selected in
-//! front, its end handles shown only while the video is paused), and the
-//! playhead: a 2 DIP accent line under a hexagon cap.
+//! front, its end handles shown only while the video is paused), the
+//! range's handles and Cut pill over them, and the playhead: a 2 DIP accent
+//! line under a hexagon cap.
 
 // -- Crate Imports --
 use super::dock_input::ChipEnd;
+use super::range_draw::draw_range;
 use super::readout::ruler_text;
 use super::timeline::{ChipBox, Timeline, gaps};
 use crate::config::BarStyle;
@@ -15,14 +17,13 @@ use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle};
 use crate::screen_tools::Document;
 use crate::ui::controls::control_plate;
-use crate::ui::copy::{VIDEO_KEY_IN, VIDEO_KEY_OUT};
 use crate::ui::snap_editor::EditorView;
 use crate::ui::snap_editor::draw::rule_ink;
 use crate::ui::snap_editor::target::EditorTarget;
 
 /// How far a ruler label sits right of its tick, and the room it keeps from
 /// the window's edge.
-const LABEL_LEAD: f32 = 3.0;
+pub(super) const LABEL_LEAD: f32 = 3.0;
 /// A major tick's height and a minor one's, above the ruler's foot.
 const MAJOR_TICK: f32 = 7.0;
 const MINOR_TICK: f32 = 4.0;
@@ -39,8 +40,7 @@ const HANDLE_WIDTH: f32 = 8.0;
 const HANDLE_REACH: f32 = 3.0;
 const TEXT_INSET: f32 = 4.0;
 const HANDLED_INSET: f32 = 8.0;
-/// A cut point's letter room, and the grip's size inside a handle.
-const POINT_LABEL: f32 = 20.0;
+/// The grip's size inside a handle.
 const GRIP: (f32, f32) = (2.0, 6.0);
 
 impl EditorView {
@@ -62,13 +62,16 @@ impl EditorView {
         self.hits.push((area, EditorTarget::Timeline));
         draw_ruler(context, palette, &timeline, area.right + 16.0)?;
         let bar = timeline.bar();
+        self.hits.push((bar, EditorTarget::Bar));
         let track = control_plate(style, bar, CHIP_RADIUS);
         context.fill_shape(&track, Fill::Solid(palette.surface_pressed))?;
         context.outline_shape(&track, rule_ink(palette, style))?;
         for gap in gaps(kept) {
             draw_gap(context, palette, timeline.span_rect(gap, bar))?;
         }
-        draw_range(context, (palette, catalog), &timeline, (video.cut_in, video.cut_out))?;
+        let band = video.band();
+        let points = if video.pulling() { (None, None) } else { (video.cut_in, video.cut_out) };
+        draw_range(context, (palette, catalog), &timeline, (points, band))?;
         for chip in timeline.chips(document, &self.selection, video.chip_preview()) {
             let handled = chip.selected && !video.playing;
             draw_chip(context, (palette, style), &chip, handled)?;
@@ -79,35 +82,16 @@ impl EditorView {
                 self.hits.push((end, EditorTarget::ChipEnd(chip.id, ChipEnd::End)));
             }
         }
-        draw_playhead(context, palette, &timeline, video.playhead_ms)
+        if let Some(band) = band.filter(|band| !band.pulled) {
+            let handles = timeline.range_handles((band.from, band.to));
+            for (handle, end) in handles.into_iter().zip([ChipEnd::Start, ChipEnd::End]) {
+                draw_handle(context, (palette, style), handle)?;
+                self.hits.push((handle, EditorTarget::RangeEnd(end)));
+            }
+        }
+        draw_playhead(context, palette, &timeline, video.playhead_ms)?;
+        self.draw_cut_pill(context, (palette, style, catalog), &timeline, band.filter(|band| !band.pulled))
     }
-}
-
-/// The pending cut: each point's line and key letter, and between two
-/// points the accent wash.
-fn draw_range(
-    context: &mut RenderContext<'_>,
-    (palette, catalog): (&Palette, &Catalog),
-    timeline: &Timeline,
-    (cut_in, cut_out): (Option<u64>, Option<u64>),
-) -> Result<(), RenderError> {
-    let pixel = context.dpi_scale().device_pixel();
-    if let Some(points) = cut_in.zip(cut_out).filter(|(from, to)| from < to) {
-        context.fill_rect(timeline.range_rect(points), palette.accent_wash)?;
-    }
-    for (point, key, trailing) in [(cut_in, VIDEO_KEY_IN, false), (cut_out, VIDEO_KEY_OUT, true)] {
-        let Some(ms) = point else {
-            continue;
-        };
-        let x = context.dpi_scale().snap(timeline.x_of(ms));
-        let whole = timeline.range_rect((ms, ms));
-        context.fill_rect(LogicalRect { left: x, right: x + pixel, ..whole }, palette.accent)?;
-        let top = timeline.area.top + 1.0;
-        let (left, alignment) = if trailing { (x - LABEL_LEAD - POINT_LABEL, TextAlignment::Trailing) } else { (x + LABEL_LEAD, TextAlignment::Leading) };
-        let place = LogicalRect { left, top, right: left + POINT_LABEL, bottom: top + 16.0 };
-        context.draw_text(catalog.text(key), TextStyle::CaptionStrong, place, palette.accent, alignment)?;
-    }
-    Ok(())
 }
 
 /// The ruler's ticks along its foot, and a label after each major one that
@@ -176,12 +160,17 @@ fn draw_chip(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarSt
         return Ok(());
     }
     for handle in handle_rects(chip.bounds) {
-        context.fill_shape(&control_plate(style, handle, CHIP_RADIUS), Fill::Solid(palette.accent))?;
-        let (x, y) = ((handle.left + handle.right) / 2.0, (handle.top + handle.bottom) / 2.0);
-        let grip = LogicalRect { left: x - GRIP.0 / 2.0, right: x + GRIP.0 / 2.0, top: y - GRIP.1 / 2.0, bottom: y + GRIP.1 / 2.0 };
-        context.fill_rect(grip, palette.on_accent)?;
+        draw_handle(context, (palette, style), handle)?;
     }
     Ok(())
+}
+
+/// A grab handle in `handle`: an accent plate with a grip in its middle.
+pub(super) fn draw_handle(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarStyle), handle: LogicalRect) -> Result<(), RenderError> {
+    context.fill_shape(&control_plate(style, handle, CHIP_RADIUS), Fill::Solid(palette.accent))?;
+    let (x, y) = ((handle.left + handle.right) / 2.0, (handle.top + handle.bottom) / 2.0);
+    let grip = LogicalRect { left: x - GRIP.0 / 2.0, right: x + GRIP.0 / 2.0, top: y - GRIP.1 / 2.0, bottom: y + GRIP.1 / 2.0 };
+    context.fill_rect(grip, palette.on_accent)
 }
 
 /// The playhead at `ms`: a line the timeline's height under a hexagon cap.

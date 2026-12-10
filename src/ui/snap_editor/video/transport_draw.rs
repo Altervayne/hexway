@@ -1,22 +1,24 @@
 //! The dock's transport row as drawn: the readout at the left (the current
 //! time, and from 880 DIPs the length after it), frame back, play or pause
-//! and frame forward centred, and at the right the mute toggle, the in and
-//! out times with their keys, and Cut. Mute is off for a recording with no
-//! sound, and Cut until both points are set. Each part records where it
-//! answers; what a press on one does is the transport's, not drawn here.
+//! and frame forward centred, and at the right the mute toggle, the Mark
+//! start and Mark end buttons and Cut (`cut_draw`). Mute is off for a
+//! recording with no sound, and Cut until a part is selected. Each part
+//! records where it answers; what a press on one does is the transport's,
+//! not drawn here.
 
 // -- Crate Imports --
-use super::dock::{CUT_GLYPH, DockBoxes, DockWords, PointBoxes, dock_boxes};
-use super::readout::{empty_time, time_text};
+use super::cut_draw::{cut_words, dock_words};
+use super::dock::{DockBoxes, dock_boxes};
+use super::readout::time_text;
 use crate::config::BarStyle;
-use crate::locale::{Catalog, TextKey};
+use crate::locale::Catalog;
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
+use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::screen_tools::Document;
-use crate::ui::controls::{PressLook, centred_box, control_plate, draw_icon_button, draw_keycap};
-use crate::ui::copy::{VIDEO_CUT, VIDEO_KEY_IN, VIDEO_KEY_OUT, VIDEO_TOTAL};
+use crate::ui::controls::{PressLook, centred_box, control_plate, draw_icon_button};
+use crate::ui::copy::VIDEO_TOTAL;
 use crate::ui::glyphs::status_glyphs::PAUSE;
-use crate::ui::glyphs::video_glyphs::{PLAY, SCISSORS, STEP_BACK, STEP_FORWARD, VOLUME, VOLUME_OFF};
+use crate::ui::glyphs::video_glyphs::{PLAY, STEP_BACK, STEP_FORWARD, VOLUME, VOLUME_OFF};
 use crate::ui::snap_editor::EditorView;
 use crate::ui::snap_editor::draw::rule_ink;
 use crate::ui::snap_editor::target::EditorTarget;
@@ -33,6 +35,9 @@ pub enum TransportPart {
     PlayPause,
     FrameForward,
     Mute,
+    /// Set the cut's in point, or its out point, at the playhead.
+    MarkStart,
+    MarkEnd,
     Cut,
 }
 
@@ -52,13 +57,8 @@ impl EditorView {
         let scale = context.dpi_scale();
         let top = scale.snap(dock.top);
         context.fill_rect(LogicalRect { top, bottom: top + scale.device_pixel(), ..dock }, rule_ink(palette, style))?;
-        let measure = |text: &str, text_style| context.measure_text(text, text_style).width;
-        let words = DockWords {
-            time: measure(&time_text(0, catalog.decimal()), TextStyle::Caption),
-            key_in: measure(catalog.text(VIDEO_KEY_IN), TextStyle::Label),
-            key_out: measure(catalog.text(VIDEO_KEY_OUT), TextStyle::Label),
-            cut: measure(catalog.text(VIDEO_CUT), TextStyle::Caption),
-        };
+        let cut = cut_words(catalog, video.selected_len());
+        let words = dock_words(&|text, text_style| context.measure_text(text, text_style).width, catalog, &cut);
         let boxes = dock_boxes(dock, &words);
         let duration = document.kept().map_or(0, |kept| kept.duration_ms());
         let parts = (palette, style, catalog);
@@ -82,11 +82,8 @@ impl EditorView {
             let line = LogicalRect { left: (divider.left + divider.right) / 2.0, right: (divider.left + divider.right) / 2.0 + scale.device_pixel(), ..divider };
             context.fill_rect(line, rule_ink(palette, style))?;
         }
-        let ready = matches!((video.cut_in, video.cut_out), (Some(from), Some(to)) if from < to);
-        for (point, key, time) in [(boxes.mark_in, VIDEO_KEY_IN, video.cut_in), (boxes.mark_out, VIDEO_KEY_OUT, video.cut_out)] {
-            self.draw_point(context, parts, (&point, key, time), boxes.wide)?;
-        }
-        self.draw_cut(context, parts, boxes.cut, ready)?;
+        self.draw_point_buttons(context, parts, &boxes, (video.cut_in, video.cut_out))?;
+        self.draw_cut(context, (palette, style), (boxes.cut, &cut, boxes.tier), video.selected().is_some())?;
         self.draw_timeline(context, (palette, style, catalog), boxes.timeline, document)
     }
 
@@ -125,67 +122,25 @@ impl EditorView {
             _ => palette.accent,
         };
         context.fill_shape(&control_plate(style, cell, 6.0), Fill::Solid(fill))?;
-        let glyph = if playing { &PAUSE } else { &PLAY };
-        let finish = if style == BarStyle::Console { GlyphFinish::Square } else { GlyphFinish::Round };
-        context.fill_glyph(glyph, centred_box(cell, GLYPH), palette.on_accent)?;
-        context.stroke_glyph(glyph, centred_box(cell, GLYPH), palette.on_accent, finish)?;
-        self.hits.push((cell, target));
-        Ok(())
-    }
-
-    /// A cut point: its key, a block when wide, and its time, or the empty
-    /// time while it is not set.
-    fn draw_point(
-        &self,
-        context: &mut RenderContext<'_>,
-        (palette, style, catalog): (&Palette, BarStyle, &Catalog),
-        (point, key, time): (&PointBoxes, TextKey, Option<u64>),
-        wide: bool,
-    ) -> Result<(), RenderError> {
-        let middle = (point.whole.top + point.whole.bottom) / 2.0;
-        let letter = catalog.text(key);
-        if wide {
-            draw_keycap(context, palette, style, letter, point.key.left, middle, false)?;
+        // On whole DIPs, so the glyph's half-unit edges fall where the grid
+        // puts them rather than wherever the cell's centre lands.
+        let glyph_box = centred_box(cell, GLYPH);
+        let glyph_box = LogicalRect {
+            left: glyph_box.left.round(),
+            top: glyph_box.top.round(),
+            right: glyph_box.left.round() + GLYPH,
+            bottom: glyph_box.top.round() + GLYPH,
+        };
+        if playing {
+            // Pause's two bars are filled only: an outline would close the
+            // gap between them and round them into one blur.
+            context.fill_glyph(&PAUSE, glyph_box, palette.on_accent)?;
         } else {
-            context.draw_text(letter, TextStyle::Label, point.key, palette.text_secondary, TextAlignment::Center)?;
+            let finish = if style == BarStyle::Console { GlyphFinish::Square } else { GlyphFinish::Round };
+            context.fill_glyph(&PLAY, glyph_box, palette.on_accent)?;
+            context.stroke_glyph(&PLAY, glyph_box, palette.on_accent, finish)?;
         }
-        let (words, ink) = match time {
-            Some(ms) => (time_text(ms, catalog.decimal()), palette.text_primary),
-            None => (empty_time(catalog.decimal()), palette.text_disabled),
-        };
-        context.draw_text(&words, TextStyle::Caption, point.time, ink, TextAlignment::Leading)
-    }
-
-    /// Cut: scissors and its word on a plate, off until both points are set.
-    fn draw_cut(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        (palette, style, catalog): (&Palette, BarStyle, &Catalog),
-        bounds: LogicalRect,
-        ready: bool,
-    ) -> Result<(), RenderError> {
-        let target = EditorTarget::Transport(TransportPart::Cut);
-        let (hovered, pressed) = self.is_hot(target);
-        let plate: Shape = control_plate(style, bounds, 6.0);
-        let (fill, outline, ink) = match (ready, pressed, hovered) {
-            (false, _, _) => (None, palette.stroke_subtle, palette.text_disabled),
-            (true, true, _) => (Some(palette.surface_pressed), palette.stroke_strong, palette.text_primary),
-            (true, false, true) => (Some(palette.plate_hover), palette.stroke_strong, palette.text_primary),
-            (true, false, false) => (Some(palette.surface_control), palette.stroke_strong, palette.text_primary),
-        };
-        if let Some(fill) = fill {
-            context.fill_shape(&plate, Fill::Solid(fill))?;
-        }
-        context.outline_shape(&plate, outline)?;
-        let middle = (bounds.top + bounds.bottom) / 2.0;
-        let glyph = LogicalRect { left: bounds.left + 12.0, top: middle - CUT_GLYPH / 2.0, right: bounds.left + 12.0 + CUT_GLYPH, bottom: middle + CUT_GLYPH / 2.0 };
-        let finish = if style == BarStyle::Console { GlyphFinish::Square } else { GlyphFinish::Round };
-        context.stroke_glyph(&SCISSORS, glyph, ink, finish)?;
-        let word = LogicalRect { left: glyph.right + 6.0, right: bounds.right - 12.0, ..bounds };
-        context.draw_text(catalog.text(VIDEO_CUT), TextStyle::Caption, word, ink, TextAlignment::Leading)?;
-        if ready {
-            self.hits.push((bounds, target));
-        }
+        self.hits.push((cell, target));
         Ok(())
     }
 }

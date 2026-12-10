@@ -48,7 +48,7 @@ pub(super) fn request(source: &Path, to: OutputTo, document: &Document) -> Expor
 }
 
 /// Keep both beside the recordings in `scratch`.
-fn keep_both(scratch: &ScratchDirectory) -> OutputTo {
+pub(super) fn keep_both(scratch: &ScratchDirectory) -> OutputTo {
     OutputTo::KeepBoth { folder: scratch.path.clone(), stem: "out (edited)".to_owned() }
 }
 
@@ -116,7 +116,7 @@ fn an_export_with_two_cuts_a_crop_and_a_text_span_keeps_its_length_and_size() {
 /// A document over a video `width` by `height` lasting `duration_ms`: two
 /// cuts, a crop of the middle three quarters, and a text mark showing from
 /// a tenth of the way in to past the first cut; the text's span comes back.
-fn edited(width: u32, height: u32, duration_ms: u64) -> (Document, (u64, u64)) {
+pub(super) fn edited(width: u32, height: u32, duration_ms: u64) -> (Document, (u64, u64)) {
     let mut document = Document::new_video(width, height, duration_ms).expect("a video document");
     let at = |share: u64| duration_ms * share / 100;
     document.cut(at(20), at(30)).expect("the first cut");

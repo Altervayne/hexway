@@ -10,6 +10,20 @@ use crate::locale::{PluralKey, TemplateKey, TextKey};
 pub const VIDEO_CUT: TextKey = TextKey::new("hexsnap.video_cut");
 pub const VIDEO_KEY_IN: TextKey = TextKey::new("hexsnap.video_key_in");
 pub const VIDEO_KEY_OUT: TextKey = TextKey::new("hexsnap.video_key_out");
+/// The key letter on the Cut pill over a selected part.
+pub const VIDEO_KEY_CUT: TextKey = TextKey::new("hexsnap.video_key_cut");
+/// The buttons that set the in and out points, and their short labels for a
+/// narrow window.
+pub const VIDEO_MARK_START: TextKey = TextKey::new("hexsnap.video_mark_start");
+pub const VIDEO_MARK_END: TextKey = TextKey::new("hexsnap.video_mark_end");
+pub const VIDEO_MARK_START_SHORT: TextKey = TextKey::new("hexsnap.video_mark_start_short");
+pub const VIDEO_MARK_END_SHORT: TextKey = TextKey::new("hexsnap.video_mark_end_short");
+/// Cut once a part is set: with the length it takes out as a time, and in
+/// seconds for a narrow window.
+pub const VIDEO_CUT_LENGTH: TemplateKey<1> = TemplateKey::new("hexsnap.video_cut_length", ["length"]);
+pub const VIDEO_CUT_SECONDS: TemplateKey<1> = TemplateKey::new("hexsnap.video_cut_seconds", ["seconds"]);
+/// The tip over the timeline's bar while no part is selected.
+pub const VIDEO_HINT_SELECT: TextKey = TextKey::new("hexsnap.video_hint_select");
 /// The clip's length after the current time in the readout.
 pub const VIDEO_TOTAL: TemplateKey<1> = TemplateKey::new("hexsnap.video_total", ["total"]);
 /// The status line: the cuts made, the time they removed, the length left;

@@ -63,6 +63,7 @@ mod layout;
 mod mark_text;
 mod paint;
 mod paint_cache;
+mod paint_mosaic;
 mod pointer;
 mod rail;
 mod select;

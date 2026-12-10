@@ -13,12 +13,13 @@ use std::sync::Arc;
 
 // -- Crate Imports --
 use super::paint_cache::{MarkPaths, PathCache, point, text_inset};
+use super::paint_mosaic::paint_mosaic;
 use crate::render::theme::{Palette, Rgb8, contrast_ratio, label_colour_on};
 use crate::render::{
     Color, DocumentView, Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, PathCap, PathFinish, PathJoin,
     RenderContext, Sampling, SizedLayout,
 };
-use crate::screen_tools::{Document, Mark, MarkId, MarkKind, StillPoint, StillRect, blocks};
+use crate::screen_tools::{Document, Mark, MarkId, MarkKind, StillPoint, StillRect};
 
 /// The opacity of a highlighter's stroke.
 const HIGHLIGHT_ALPHA: f32 = 0.40;
@@ -61,6 +62,10 @@ pub struct Live<'a> {
     /// The moment of a recording the canvas shows: a mark that does not show
     /// then is left out. None paints every mark, as a still does.
     pub at_ms: Option<u64>,
+    /// The size of the video frame the base's pixels hold, drawn over the
+    /// whole picture, which a pixelated region averages; none when they are
+    /// the still's own.
+    pub frame: Option<(u32, u32)>,
 }
 
 /// What the marks are painted over.
@@ -82,7 +87,7 @@ pub fn paint_document(
     base: BaseStill<'_>,
     view: DocumentView,
 ) -> Result<(), RenderError> {
-    paint_scene(context, document, base, view, Live { paths: &mut PathCache::default(), previews: &[], at_ms: None })
+    paint_scene(context, document, base, view, Live { paths: &mut PathCache::default(), previews: &[], at_ms: None, frame: None })
 }
 
 /// `paint_document` with the paths kept in `live` and its previews in place,
@@ -102,7 +107,7 @@ pub fn paint_scene(
 /// paints them: the marks an export lays over its frames. `scale` is a
 /// still pixel to a DIP of the screen the recording was made on.
 pub fn paint_marks(context: &mut RenderContext<'_>, marks: &[Arc<Mark>], view: DocumentView, scale: f32, source_ms: u64) -> Result<(), RenderError> {
-    let live = Live { paths: &mut PathCache::default(), previews: &[], at_ms: None };
+    let live = Live { paths: &mut PathCache::default(), previews: &[], at_ms: None, frame: None };
     paint_over(context, marks, Ground::Clear { scale, source_ms }, view, live)
 }
 
@@ -113,7 +118,8 @@ fn paint_over(context: &mut RenderContext<'_>, marks: &[Arc<Mark>], ground: Grou
         Ground::Still(base) => base,
         Ground::Clear { scale, .. } => BaseStill { key: 0, size: (0, 0), bgra: &[], scale },
     };
-    let Live { paths, previews, at_ms } = live;
+    let Live { paths, previews, at_ms, frame } = live;
+    let sampled = (base, frame.unwrap_or(base.size));
     let shown = |mark: &Mark| match ground {
         Ground::Still(_) => at_ms.is_none_or(|ms| mark.shows_at(ms)),
         Ground::Clear { source_ms, .. } => mark.shows_at(source_ms) && layer(mark) != 0,
@@ -143,18 +149,18 @@ fn paint_over(context: &mut RenderContext<'_>, marks: &[Arc<Mark>], ground: Grou
                 match previews.iter().find(|preview| preview.id == mark.id) {
                     Some(changed) => {
                         let built = fresh(scope, changed);
-                        paint_mark(scope, changed, &built, (base, thin, number.as_ref()))?;
+                        paint_mark(scope, changed, &built, (sampled, thin, number.as_ref()))?;
                     }
                     None => {
                         let built = paths.paths(mark, (thin, base.scale), &scope.measure_context());
-                        paint_mark(scope, mark, built, (base, thin, number.as_ref()))?;
+                        paint_mark(scope, mark, built, (sampled, thin, number.as_ref()))?;
                     }
                 }
             }
             // A mark in the making lies over the others of its layer.
             for making in previews.iter().filter(|preview| preview.id == MarkId(0) && wanted == layer(preview)) {
                 let (built, number) = (fresh(scope, making), label(paths, scope, making, steps + 1));
-                paint_mark(scope, making, &built, (base, thin, number.as_ref()))?;
+                paint_mark(scope, making, &built, (sampled, thin, number.as_ref()))?;
             }
         }
         Ok(())
@@ -181,13 +187,14 @@ pub(super) fn label_on(ink: Color) -> Color {
     })
 }
 
-/// Paint one mark with its `paths`; `thin` is a device pixel in still pixels,
-/// and `number` a step's number laid out.
+/// Paint one mark with its `paths` over `base`, whose pixels are `pixels`
+/// large; `thin` is a device pixel in still pixels, and `number` a step's
+/// number laid out.
 fn paint_mark(
     scope: &mut RenderContext<'_>,
     mark: &Mark,
     paths: &MarkPaths,
-    (base, thin, number): (BaseStill<'_>, f32, Option<&SizedLayout>),
+    ((base, pixels), thin, number): ((BaseStill<'_>, (u32, u32)), f32, Option<&SizedLayout>),
 ) -> Result<(), RenderError> {
     let ink = Color::from_rgb8(mark.ink.red, mark.ink.green, mark.ink.blue);
     let width = mark.width.max(thin);
@@ -225,7 +232,7 @@ fn paint_mark(
             number.map_or(Ok(()), |number| paint_number(scope, *centre, number, ink))
         }
         MarkKind::Solid { bounds } => scope.fill_rectangle(rect(*bounds), ink),
-        MarkKind::Mosaic { bounds, block } => paint_mosaic(scope, base, (*bounds, *block), thin),
+        MarkKind::Mosaic { bounds, block } => paint_mosaic(scope, (base, pixels), (*bounds, *block), thin),
         MarkKind::Text { bounds, plate, .. } => {
             if let Some(back) = &paths.fill {
                 scope.fill_path(back, ink)?;
@@ -260,31 +267,6 @@ fn paint_stroke(
             points.first().map_or(Ok(()), |only| scope.fill_ellipse(point(*only), radius, ink))
         }
     }
-}
-
-/// A pixelated region: each block of the still's grid inside `bounds` filled
-/// with the average of its pixels. A block reaches a device pixel into the
-/// next, which the next paints over, so no seam shows between blocks at a
-/// zoom that cuts through a pixel; the last of a row or column stops at the
-/// region's edge.
-fn paint_mosaic(scope: &mut RenderContext<'_>, base: BaseStill<'_>, (bounds, block): (StillRect, u32), thin: f32) -> Result<(), RenderError> {
-    let (limit_right, limit_bottom) = (bounds.right.ceil().min(base.size.0 as f32), bounds.bottom.ceil().min(base.size.1 as f32));
-    for cell in blocks(base.bgra, base.size.0, base.size.1, bounds, block) {
-        if cell.bgra[3] == 0 {
-            continue;
-        }
-        let alpha = f32::from(cell.bgra[3]) / 255.0;
-        let straight = |channel: u8| (f32::from(channel) / 255.0 / alpha).min(1.0);
-        let colour = Color { red: straight(cell.bgra[2]), green: straight(cell.bgra[1]), blue: straight(cell.bgra[0]), alpha };
-        let area = LogicalRect {
-            left: cell.left as f32,
-            top: cell.top as f32,
-            right: (cell.right as f32 + thin).min(limit_right),
-            bottom: (cell.bottom as f32 + thin).min(limit_bottom),
-        };
-        scope.fill_rectangle(area, colour)?;
-    }
-    Ok(())
 }
 
 // #########
@@ -354,7 +336,7 @@ mod tests {
         let fresh = Mark::new(MarkId(0), MarkKind::Rectangle { bounds: rect(4.0, 20.0, 28.0, 30.0) }, ink(255, 0, 0), 2.0);
         let previews = [moved, fresh];
         let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra: &bgra, scale: 1.0 };
-        let live = Live { paths: &mut PathCache::default(), previews: &previews, at_ms: None };
+        let live = Live { paths: &mut PathCache::default(), previews: &previews, at_ms: None, frame: None };
         let drawn = device.draw_pixels(SIDE, 96, |context| paint_scene(context, &document, base, DocumentView::IDENTITY, live));
         let drawn = drawn.expect("painted").bytes().to_vec();
         assert_eq!(at(&drawn, SIDE, (5, 5)), [255, 255, 255], "where the block was: the base shows");
@@ -373,7 +355,7 @@ mod tests {
         document.add_with_span(MarkKind::Solid { bounds: rect(20.0, 2.0, 30.0, 10.0) }, ink(200, 0, 0), 1.0, late).expect("late");
         let base = BaseStill { key: KEY, size: (SIDE, SIDE), bgra: &bgra, scale: 1.0 };
         let painted = |at_ms| {
-            let live = Live { paths: &mut PathCache::default(), previews: &[], at_ms };
+            let live = Live { paths: &mut PathCache::default(), previews: &[], at_ms, frame: None };
             let drawn = device.draw_pixels(SIDE, 96, |context| paint_scene(context, &document, base, DocumentView::IDENTITY, live));
             drawn.expect("painted").bytes().to_vec()
         };

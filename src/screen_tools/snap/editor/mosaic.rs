@@ -29,10 +29,48 @@ pub struct Block {
 
 /// The cells `area` touches, each cut to the area, from a still of `width` by
 /// `height` pixels. Empty when the area lies off the still, the block size is
-/// zero or `pixels` is shorter than the still.
+/// zero or `pixels` is shorter than the still. What `scaled_blocks` gives for
+/// a picture at the still's size, which the tests hold it to.
+#[cfg(test)]
 pub fn blocks(pixels: &[u8], width: u32, height: u32, area: StillRect, block: u32) -> Vec<Block> {
+    if !holds(pixels, (width, height)) {
+        return Vec::new();
+    }
+    grid((width, height), area, block, |left, top, right, bottom| average(pixels, width, left, top, right, bottom))
+}
+
+/// `blocks` of a still `still` pixels large, read from a picture of it
+/// `width` by `height` pixels drawn over the whole still, as a video's frame
+/// decoded at the view's size is: the cells lie on the still's grid, each
+/// the average of the picture's pixels under it, at least one. The same as
+/// `blocks` when the picture is the still's size.
+pub fn scaled_blocks(pixels: &[u8], (width, height): (u32, u32), still: (u32, u32), area: StillRect, block: u32) -> Vec<Block> {
+    if !holds(pixels, (width, height)) || still.0 == 0 || still.1 == 0 {
+        return Vec::new();
+    }
+    // A still edge in the picture's pixels: rounded down for a near edge,
+    // up for a far one, so the picture's pixels under a cell are all read.
+    let near = |edge: u32, side: u32, of: u32| (u64::from(edge) * u64::from(side) / u64::from(of)) as u32;
+    let far = |edge: u32, side: u32, of: u32| (u64::from(edge) * u64::from(side)).div_ceil(u64::from(of)) as u32;
+    grid(still, area, block, |left, top, right, bottom| {
+        let (from_x, from_y) = (near(left, width, still.0).min(width - 1), near(top, height, still.1).min(height - 1));
+        let to_x = far(right, width, still.0).clamp(from_x + 1, width);
+        let to_y = far(bottom, height, still.1).clamp(from_y + 1, height);
+        average(pixels, width, from_x, from_y, to_x, to_y)
+    })
+}
+
+/// Whether `pixels` hold a picture of `width` by `height` with a pixel.
+fn holds(pixels: &[u8], (width, height): (u32, u32)) -> bool {
     let wanted = (width as usize).saturating_mul(height as usize).saturating_mul(4);
-    if block == 0 || width == 0 || height == 0 || pixels.len() < wanted {
+    width > 0 && height > 0 && pixels.len() >= wanted
+}
+
+/// The cells of a grid of `block` pixels from the corner of a still `width`
+/// by `height` that `area` touches, each cut to the area, its colour from
+/// `colour` over the whole cell held to the still.
+fn grid((width, height): (u32, u32), area: StillRect, block: u32, colour: impl Fn(u32, u32, u32, u32) -> [u8; 4]) -> Vec<Block> {
+    if block == 0 {
         return Vec::new();
     }
     let left = area.left.floor().max(0.0) as u32;
@@ -52,7 +90,7 @@ pub fn blocks(pixels: &[u8], width: u32, height: u32, area: StillRect, block: u3
                 top: cell_top.max(top),
                 right: cell_right.min(right),
                 bottom: cell_bottom.min(bottom),
-                bgra: average(pixels, width, cell_left, cell_top, cell_right.min(width), cell_bottom.min(height)),
+                bgra: colour(cell_left, cell_top, cell_right.min(width), cell_bottom.min(height)),
             });
         }
     }
@@ -80,7 +118,7 @@ fn average(pixels: &[u8], width: u32, left: u32, top: u32, right: u32, bottom: u
 
 #[cfg(test)]
 mod tests {
-    use super::{blocks, clamp_block};
+    use super::{blocks, clamp_block, scaled_blocks};
     use crate::screen_tools::snap::editor::still::StillRect;
 
     fn rect(left: f32, top: f32, right: f32, bottom: f32) -> StillRect {
@@ -132,6 +170,25 @@ mod tests {
         assert_eq!((cells[0].left, cells[0].top, cells[0].right, cells[0].bottom), (2, 2, 6, 6));
         assert_eq!(clamp_block(u32::MAX - 3), 20);
         assert_eq!((clamp_block(0), clamp_block(9), clamp_block(11), clamp_block(12)), (8, 8, 12, 12));
+    }
+
+    #[test]
+    fn a_picture_at_the_still_s_size_gives_the_still_s_cells_and_a_smaller_one_the_same_grid() {
+        let still = ramp(40, 20);
+        let area = rect(3.0, 2.0, 37.0, 19.0);
+        assert_eq!(scaled_blocks(&still, (40, 20), (40, 20), area, 8), blocks(&still, 40, 20, area, 8));
+        // Half the size: each picture pixel stands for two still pixels a side.
+        let half: Vec<u8> = (0..10).flat_map(|y| (0..20).flat_map(move |x| [(x + 10 * y) as u8, 0, 0, 255])).collect();
+        let cells = scaled_blocks(&half, (20, 10), (40, 20), area, 8);
+        let spans: Vec<(u32, u32)> = cells.iter().map(|cell| (cell.left, cell.top)).collect();
+        assert_eq!(spans.len(), 5 * 3, "the still's grid of 8, not the picture's");
+        assert_eq!(spans[0], (3, 2));
+        // Still cell x 8..16, y 0..8 is picture x 4..8, y 0..4: mean of x + 10y is 5.5 + 15, rounds to 21.
+        assert_eq!(cells[1].bgra, [21, 0, 0, 255]);
+        // A tiny picture still gives every cell a pixel.
+        let one = [9, 9, 9, 255];
+        assert!(scaled_blocks(&one, (1, 1), (40, 20), area, 8).iter().all(|cell| cell.bgra == [9, 9, 9, 255]));
+        assert!(scaled_blocks(&half, (20, 10), (0, 20), area, 8).is_empty());
     }
 
     #[test]

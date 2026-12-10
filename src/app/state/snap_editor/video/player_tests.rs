@@ -1,7 +1,8 @@
 //! By hand: the player plays ten seconds of a real recording with its
 //! sound, and says how late its frames came against the clock and how far
 //! the clock drifted from the wall's time; then a pause holds, an exact
-//! seek lands, and a release lets go.
+//! seek lands, and a release lets go. An exact seek made while it plays, to
+//! the end of a removed span, goes on playing from there.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -104,4 +105,38 @@ fn the_player_plays_ten_seconds_in_time_with_its_sound() {
     let released = wait_for(&player, Duration::from_secs(2), |state| state.released);
     assert!(released.released && !released.playing, "the file is let go");
     println!("player pause_held_ms={held:.2} seek_landed_ms={:.1} released=true", sought.time_ms);
+}
+
+/// By hand, as above: `cargo test --release the_player_plays_on_past -- --ignored --nocapture`.
+#[test]
+#[ignore = "plays the recording named by HEXWAY_TRIAL_CLIP_1080 out loud for two seconds; run by hand"]
+fn the_player_plays_on_past_an_exact_seek_made_while_it_plays() {
+    let Some(path) = std::env::var_os("HEXWAY_TRIAL_CLIP_1080").map(PathBuf::from).filter(|path| path.is_file()) else {
+        println!("player skipped=no-file variable=HEXWAY_TRIAL_CLIP_1080");
+        return;
+    };
+    let _apartment = ComApartment::enter_multithreaded();
+    let player = Player::start(path, (960, 540), WorkerPoster::nowhere()).expect("the player starts");
+    next_frame(&player, Duration::from_secs(10)).expect("the first frame");
+    assert!(player.send(PlayerCommand::Seek { ms: 5_000, exact: true }) && player.send(PlayerCommand::Play));
+    std::thread::sleep(Duration::from_millis(500));
+    // A removed span's end, as the view sends it: tick 184, which starts at
+    // 6 133.3, cut to the millisecond.
+    let gap_end = 6_133.0;
+    assert!(player.send(PlayerCommand::Seek { ms: 6_133, exact: true }));
+    let begun = Instant::now();
+    let (mut first, mut last, mut frames) = (None, None, 0u32);
+    while begun.elapsed() < Duration::from_millis(1_500) {
+        std::thread::sleep(POLL);
+        let Some(frame) = player.take_frame().filter(|frame| frame.time_ms >= 6_000.0) else { continue };
+        first.get_or_insert((frame.time_ms, frame.clock_ms));
+        (last, frames) = (Some(frame.clock_ms), frames + 1);
+    }
+    let state = player.state();
+    let (first, last) = (first.expect("a frame after the seek"), last.expect("a frame after the seek"));
+    println!("player across first_time_ms={:.1} first_clock_ms={:.1} last_clock_ms={last:.1} frames={frames}", first.0, first.1);
+    assert!(state.playing && state.failure.is_none(), "it still plays: {state:?}");
+    assert!(first.1 >= gap_end, "the clock starts at the asked time: {}", first.1);
+    assert!(first.0 >= gap_end, "no frame from before tick 184 shows: {}", first.0);
+    assert!(last > gap_end + 1_000.0, "and goes on past it: {last}");
 }

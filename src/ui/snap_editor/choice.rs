@@ -136,8 +136,9 @@ impl EditorView {
     }
 
     /// Whether Esc closed Done's menu or the zoom menu, dropped a mark or a
-    /// drag in the making, left Crop without applying it, or else cleared the
-    /// selection: each before the next, and all before it closes the window.
+    /// drag in the making, cleared the range of a recording, left Crop
+    /// without applying it, or else cleared the selection: each before the
+    /// next, and all before it closes the window.
     pub fn escape(&mut self) -> bool {
         let menu = std::mem::take(&mut self.menu_open);
         if menu && matches!(self.focus, Some(EditorTarget::DoneChoice(_))) {
@@ -149,7 +150,7 @@ impl EditorView {
             | self.gesture.take().is_some()
             | self.drag.take().is_some()
             | self.crop.drop_drag();
-        ended || self.leave_crop() || !std::mem::take(&mut self.selection).is_empty()
+        ended || self.escape_range() || self.leave_crop() || !std::mem::take(&mut self.selection).is_empty()
     }
 
     /// The pointer left the window or lost its capture: nothing is held, no
@@ -198,7 +199,7 @@ impl EditorView {
             }
             EditorTarget::DoneNote | EditorTarget::ZoomNote | EditorTarget::InkPopup | EditorTarget::InkTrack(_) => {}
             // The timeline acts when the pointer goes down and moves, not on a click.
-            EditorTarget::Timeline | EditorTarget::Chip(_) | EditorTarget::ChipEnd(..) => {}
+            EditorTarget::Timeline | EditorTarget::Bar | EditorTarget::RangeEnd(_) | EditorTarget::Chip(_) | EditorTarget::ChipEnd(..) => {}
             EditorTarget::InkHex => self.focus = Some(EditorTarget::InkHex),
             EditorTarget::PickInk => return EditorOutcome::PickInk,
             EditorTarget::Band(choice) => return self.answer_band(choice),

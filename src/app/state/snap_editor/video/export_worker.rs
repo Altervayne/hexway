@@ -2,8 +2,9 @@
 //! of its own with its own Media Foundation, decoding device and render
 //! device, so neither the UI nor the player ever waits on it. It reads what
 //! the source's video really spends, works out the plan, paints each plate
-//! once (`plates`), then writes the kept frames to a partial file beside
-//! where the export goes, each followed by the sound up to its end, cut to
+//! once and lists the pixelated regions (`plates`), then writes the kept
+//! frames to a partial file beside where the export goes, each followed by
+//! the sound up to its end, cut to
 //! the same runs (`export_sound`); the finished partial then takes its place
 //! (`output`). The cancel is read after every frame and once more right
 //! before the partial takes its place; the progress is a percent, signalled
@@ -25,7 +26,7 @@ use super::export_sound::SoundTrack;
 use super::history::RecordingFollow;
 use super::output::{OutputFailure, OutputTo, finish};
 use super::player::PlayerRelease;
-use super::plates::paint_plates;
+use super::plates::{export_mosaics, paint_plates};
 use crate::app::loop_worker::LoopWorker;
 use crate::app::workers::WorkerSpawnError;
 use crate::platform::{
@@ -234,7 +235,8 @@ pub(super) fn export(
     });
     let format = ExportFormat { area: plan.area, target_bits: plan.target_bits, hardware, software_fits, sound: sound.is_some() };
     let runs = plan.timed_runs().into_iter().map(|(start, end, output)| ExportRun { start, end, output }).collect();
-    let mut transcode = source.begin(partial, format, runs, &plates).map_err(|failure| match failure.step {
+    let mosaics = export_mosaics(&plan, &state.marks, (facts.width, facts.height));
+    let mut transcode = source.begin(partial, format, runs, (&plates, &mosaics)).map_err(|failure| match failure.step {
         VideoEditStep::BFrames => ExportFailure::NeedsHardware,
         _ => ExportFailure::Video(failure),
     })?;

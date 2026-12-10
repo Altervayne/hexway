@@ -7,7 +7,8 @@
 //! decodes the sound to 48 kHz 16-bit stereo and `sound_out` plays it in
 //! shared mode on the default output, with the clock the player paces its
 //! frames by. An export (`transcode`) decodes on the GPU at the clip's own
-//! size, crops each kept frame into a texture of its own, draws the marks
+//! size, crops each kept frame into a texture of its own, pixelates its
+//! hidden regions from its own pixels (`frame_mosaic`), draws the marks
 //! over it (`plate_compositor`) and writes it through the recorder's writer;
 //! `stored` reads what a video stream really spends. Every COM object here
 //! is made, used and released on the thread that made it; only safe values
@@ -26,6 +27,7 @@ use super::recording::MediaFoundation;
 
 // Submodules.
 mod frame_layout;
+mod frame_mosaic;
 mod keyframes;
 mod plate_compositor;
 mod reader;
@@ -46,6 +48,7 @@ pub use sound_source::SoundSource;
 pub use source::{DecodedFrame, VideoFacts, VideoSource};
 pub use stored::stored_video;
 pub use transcode::{ExportFormat, ExportPlate, ExportRun, ExportSource, Transcode};
+pub use frame_mosaic::ExportMosaic;
 
 /// The step of reading or playing a recording that failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

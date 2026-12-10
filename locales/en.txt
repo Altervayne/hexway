@@ -5920,6 +5920,21 @@ editor_introduced = Captures now open here. Change this in Settings: After a cap
 video_cut = Cut
 video_key_in = I
 video_key_out = O
+# The key letter on the Cut pill that floats over a selected part.
+video_key_cut = X
+# The buttons that set the in and out points: their labels, and the short ones
+# a narrow window uses.
+video_mark_start = Mark start
+video_mark_end = Mark end
+video_mark_start_short = Start
+video_mark_end_short = End
+# Cut once a part is set, with the length it takes out. {length}: the length,
+# as 00:04.12.
+video_cut_length = Cut {length}
+# The same for a narrow window. {seconds}: the length in seconds, as 4.12.
+video_cut_seconds = Cut {seconds} s
+# The tip over the timeline's bar while no part is selected.
+video_hint_select = Drag across the timeline to select a part
 # The clip's length after the current time in the dock's readout.
 # {total}: the length, as 03:05.00.
 video_total = / {total}

@@ -46,7 +46,7 @@ impl EditorTipSide {
 fn side_of(owner: EditorTipOwner) -> TipStand {
     match owner {
         EditorTipOwner::Tool(_) => TipStand::Beside,
-        EditorTipOwner::Done | EditorTipOwner::Transport(_) => TipStand::Under,
+        EditorTipOwner::Done | EditorTipOwner::Transport(_) | EditorTipOwner::Bar | EditorTipOwner::RangeEnd(_) => TipStand::Under,
     }
 }
 

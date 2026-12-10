@@ -1,7 +1,10 @@
-//! The pointer on the dock's timeline. A press on the ruler, the bar or the
-//! empty lane puts the playhead under the pointer and holds it there as the
-//! pointer moves: while it is held the player is sent the keyframe at or before
-//! each place, and on release the exact frame. A press on a text chip selects
+//! The pointer on the dock's timeline. A press on the ruler or the empty lane
+//! puts the playhead under the pointer and holds it there as the pointer
+//! moves: while it is held the player is sent the keyframe at or before each
+//! place, and on release the exact frame. A press on the bar does the same on
+//! release when it comes up where it went down (a click), and when it travels
+//! pulls a range from there, as does a press on a handle of the range selected
+//! (`range`). A press elsewhere than the dock clears a range selected. A press on a text chip selects
 //! its mark and parks the playhead inside its span, and a press on the end
 //! handle of the selected chip pulls that end: the span shows its new ends as
 //! the pointer moves and the mark takes them as one undo step on release. A
@@ -11,6 +14,7 @@
 
 // -- Crate Imports --
 use super::VideoView;
+use super::range::{DRAG_SLACK, ordered, pulled_to};
 use super::timeline::Timeline;
 use super::transport::{last_frame, nearest};
 use crate::render::LogicalPoint;
@@ -33,6 +37,11 @@ pub(super) enum Scrub {
     Playhead,
     /// A chip's end follows it: the span the mark had and the one it shows.
     Chip { id: MarkId, end: ChipEnd, was: TimeSpan, now: TimeSpan },
+    /// A press on the bar at `x` that has not travelled yet: a click scrubs,
+    /// a drag pulls a range.
+    Bar { x: f32 },
+    /// A range is pulled: the end that stays and the end the pointer holds.
+    Range { fixed: u64, to: u64 },
 }
 
 /// `was` with its `end` moved to the grid time nearest `to_ms`, kept inside
@@ -67,9 +76,19 @@ impl EditorView {
         self.video.as_ref().and_then(|video| video.scrub)
     }
 
-    /// The pointer went down at `at` over `over`: the playhead or a chip's
-    /// end is taken, or a chip selected. Whether the view changed.
+    /// The pointer went down at `at` over `over`: the playhead, a range or a
+    /// chip's end is taken, or a chip selected; a press beyond the dock
+    /// clears a range selected. Whether the view changed.
     pub fn dock_press(&mut self, document: &Document, at: LogicalPoint, over: Option<EditorTarget>) -> bool {
+        let in_dock = matches!(
+            over,
+            Some(EditorTarget::Timeline | EditorTarget::Bar | EditorTarget::Chip(_) | EditorTarget::ChipEnd(..) | EditorTarget::RangeEnd(_) | EditorTarget::Transport(_))
+        );
+        let cleared = !in_dock && self.dock_timeline(document).is_some() && self.clear_range();
+        self.press_target(document, at, over) | cleared
+    }
+
+    fn press_target(&mut self, document: &Document, at: LogicalPoint, over: Option<EditorTarget>) -> bool {
         let Some(timeline) = self.dock_timeline(document) else {
             return false;
         };
@@ -79,6 +98,20 @@ impl EditorView {
                 self.pause_for_edit();
                 self.set_scrub(Some(Scrub::Playhead));
                 self.seek_to(timeline.ms_at(at.x), false);
+                true
+            }
+            Some(EditorTarget::Bar) => {
+                self.pause_for_edit();
+                self.set_scrub(Some(Scrub::Bar { x: at.x }));
+                true
+            }
+            Some(EditorTarget::RangeEnd(end)) => {
+                let Some((from, to)) = self.video.as_ref().and_then(VideoView::selected) else {
+                    return false;
+                };
+                self.pause_for_edit();
+                let (fixed, held) = if end == ChipEnd::Start { (to, from) } else { (from, to) };
+                self.set_scrub(Some(Scrub::Range { fixed, to: held }));
                 true
             }
             Some(EditorTarget::Chip(id)) => {
@@ -110,12 +143,25 @@ impl EditorView {
     /// The pointer moved to `at`: what it holds follows. Whether the view
     /// changed.
     pub fn dock_drag(&mut self, document: &Document, at: LogicalPoint) -> bool {
+        if let Some(video) = self.video.as_mut() {
+            video.pointer_x = at.x;
+        }
         let (Some(scrub), Some(timeline)) = (self.scrub(), self.dock_timeline(document)) else {
             return false;
         };
         let to = timeline.ms_at(at.x);
+        let pulled = pulled_to(to, timeline.duration_ms);
         match scrub {
             Scrub::Playhead => self.seek_to(to, false),
+            Scrub::Bar { x } if (at.x - x).abs() < DRAG_SLACK => false,
+            Scrub::Bar { x } => {
+                self.set_scrub(Some(Scrub::Range { fixed: pulled_to(timeline.ms_at(x), timeline.duration_ms), to: pulled }));
+                true
+            }
+            Scrub::Range { fixed, to: was } => {
+                self.set_scrub(Some(Scrub::Range { fixed, to: pulled }));
+                pulled != was
+            }
             Scrub::Chip { id, end, was, now } => {
                 let next = dragged_span(was, end, to, timeline.duration_ms);
                 self.set_scrub(Some(Scrub::Chip { id, end, was, now: next }));
@@ -125,18 +171,25 @@ impl EditorView {
     }
 
     /// The pointer came up at `at`: the playhead goes to the exact frame
-    /// there, or the chip's mark takes its new span in one undo step. Whether
-    /// the view changed.
+    /// there (a click on the bar too), a pulled range becomes the cut's
+    /// points, or the chip's mark takes its new span in one undo step.
+    /// Whether the view changed.
     pub fn dock_release(&mut self, document: &mut Document, at: LogicalPoint) -> bool {
         let (Some(scrub), Some(timeline)) = (self.scrub(), self.dock_timeline(document)) else {
             return false;
         };
         self.set_scrub(None);
         match scrub {
-            Scrub::Playhead => {
+            Scrub::Playhead | Scrub::Bar { .. } => {
                 let snapped = snap_ms(timeline.ms_at(at.x));
                 let to = last_frame(document.kept().map_or(snapped, |kept| nearest(kept, snapped)), timeline.duration_ms);
                 self.seek_to(to, true);
+            }
+            Scrub::Range { fixed, to } => {
+                let (from, end) = ordered(fixed, to);
+                if let Some(video) = self.video.as_mut().filter(|_| from < end) {
+                    (video.cut_in, video.cut_out) = (Some(from), Some(end));
+                }
             }
             Scrub::Chip { id, was, now, .. } => {
                 if now != was {

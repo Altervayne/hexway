@@ -12,8 +12,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::VideoView;
 use super::transport_draw::TransportPart;
+use super::{GIVE_UP, VideoView};
 use crate::screen_tools::{Document, KeptRanges, TimeSpan, ms_of_tick, snap_ms, tick_of_ms};
 use crate::ui::snap_editor::EditorView;
 
@@ -131,27 +131,41 @@ impl EditorView {
         if !exact && video.target == Some(ms) {
             return false;
         }
-        (video.target, video.sent_at) = (Some(ms), Some(Instant::now()));
+        (video.target, video.sent_at, video.skipped) = (Some(ms), Some(Instant::now()), None);
         video.ask(VideoAsk::Seek { ms, exact });
         std::mem::replace(&mut video.playhead_ms, ms) != ms
     }
 
     /// The recording plays and its position has come into a removed span: it
     /// goes on from the end of that span, or, with nothing kept after it,
-    /// pauses on the last kept frame. Whether the view changed.
+    /// pauses on the last kept frame. A frame put out before the last skip
+    /// keeps the playhead past the span instead, until `GIVE_UP`. Whether the
+    /// view changed.
     pub fn follow_gaps(&mut self, document: &Document) -> bool {
         let Some(kept) = document.kept() else {
             return false;
         };
-        let Some(ms) = self.video.as_ref().filter(|video| video.playing && !video.cannot_edit).map(|video| video.playhead_ms) else {
+        let Some(video) = self.video.as_mut().filter(|video| !video.cannot_edit) else {
             return false;
         };
-        if ms >= kept.duration_ms() {
+        let (ms, to) = (video.playhead_ms, ahead(kept, video.playhead_ms));
+        if to == Some(ms) {
+            video.skipped = None;
+        }
+        if !video.playing || ms >= kept.duration_ms() {
             return false;
         }
-        match ahead(kept, ms) {
+        let patient = video.sent_at.is_some_and(|sent| sent.elapsed() < GIVE_UP);
+        match to {
             Some(to) if to == ms => false,
-            Some(to) => self.seek_to(to, true),
+            Some(to) if patient && video.skipped == Some(to) => std::mem::replace(&mut video.playhead_ms, to) != to,
+            Some(to) => {
+                let moved = self.seek_to(to, true);
+                if let Some(video) = self.video.as_mut() {
+                    video.skipped = Some(to);
+                }
+                moved
+            }
             None => {
                 self.pause_for_edit();
                 self.seek_to(last_kept(kept), true)
@@ -201,6 +215,7 @@ impl EditorView {
                 let to = if forward { ahead(&kept, to) } else { behind(&kept, to) }.unwrap_or(playhead);
                 return self.seek_to(to, true);
             }
+            TransportPart::MarkStart | TransportPart::MarkEnd => return self.set_point(part == TransportPart::MarkEnd, duration),
             TransportPart::Cut => return self.cut(document),
         }
         false
@@ -486,6 +501,29 @@ mod tests {
         assert!(!view.follow_gaps(&document) && view.take_video_asks().is_empty(), "paused: the person may stand anywhere");
         at(&mut view, 10_000, true);
         assert!(!view.follow_gaps(&document), "the natural end is the player's");
+    }
+
+    #[test]
+    fn a_frame_from_before_the_skip_is_no_reason_to_skip_again_until_the_player_had_its_time() {
+        let (mut view, document) = cut_video();
+        at(&mut view, 4_000, true);
+        view.follow_gaps(&document);
+        assert_eq!(view.take_video_asks(), [VideoAsk::Seek { ms: 5_000, exact: true }]);
+        at(&mut view, 4_033, true);
+        assert!(view.follow_gaps(&document) && view.take_video_asks().is_empty(), "the player is on its way");
+        assert_eq!(view.video.as_ref().map(|video| video.playhead_ms), Some(5_000), "the playhead stays past the span");
+        let long_ago = Instant::now().checked_sub(Duration::from_millis(600)).expect("a clock past 600 ms");
+        view.video.as_mut().expect("a video view").sent_at = Some(long_ago);
+        at(&mut view, 4_066, true);
+        view.follow_gaps(&document);
+        assert_eq!(view.take_video_asks(), [VideoAsk::Seek { ms: 5_000, exact: true }], "given up: asked again");
+        at(&mut view, 5_100, true);
+        assert!(!view.follow_gaps(&document) && view.take_video_asks().is_empty(), "arrived");
+        at(&mut view, 3_966, true);
+        assert!(!view.follow_gaps(&document), "played again from before the span");
+        at(&mut view, 4_000, true);
+        view.follow_gaps(&document);
+        assert_eq!(view.take_video_asks(), [VideoAsk::Seek { ms: 5_000, exact: true }], "a play from before the span skips it again");
     }
 
     #[test]

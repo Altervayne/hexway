@@ -75,7 +75,7 @@ impl EditorView {
             let shadow = Shadow { offset: LogicalPoint { x: 0.0, y: 4.0 }, blur: 16.0, color: palette.shadow_key };
             context.draw_shadow_in_clips(&[plate], shadow)?;
             context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
-            let live = Live { paths, previews: &previews, at_ms };
+            let live = Live { paths, previews: &previews, at_ms, frame };
             // A video's frame goes under the marks, scaled over the whole picture.
             context.with_clip(still, |context| {
                 let base = paint_frame(context, (scene.base, frame), placement)?;

@@ -278,7 +278,7 @@ pub(crate) use tray::{
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
 pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, VideoEditStep, VideoFacts, VideoSource, start_media};
-pub use video_edit::{ExportFormat, ExportPlate, ExportRun, ExportSource, Transcode, stored_video};
+pub use video_edit::{ExportFormat, ExportMosaic, ExportPlate, ExportRun, ExportSource, Transcode, stored_video};
 pub use capture_exclusion::{other_overlay_shows, set_capture_exclusion};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;

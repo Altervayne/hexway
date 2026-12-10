@@ -27,4 +27,7 @@ pub(crate) use kept_ranges::{KeptRanges, ms_of_tick, snap_ms, tick_of_ms};
 pub(crate) use limits::{MAX_TEXT_CHARS, PixelLedger, Refusal};
 pub(crate) use mark::{Mark, MarkId, MarkKind, MarkTag, TimeSpan, arrow_head};
 pub(crate) use still::{StillPoint, StillRect};
-pub(crate) use mosaic::{BLOCK_SIZES, blocks};
+pub(crate) use mosaic::BLOCK_SIZES;
+#[cfg(test)]
+pub(crate) use mosaic::blocks;
+pub(crate) use mosaic::scaled_blocks;

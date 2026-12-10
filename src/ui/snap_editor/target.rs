@@ -49,6 +49,10 @@ pub enum EditorTarget {
     Transport(TransportPart),
     /// The timeline's ruler, bar and lane, where a press moves the playhead.
     Timeline,
+    /// The timeline's bar, where a click scrubs and a drag selects a range,
+    /// and one end handle of the range selected.
+    Bar,
+    RangeEnd(ChipEnd),
     /// A text mark's chip in the lane, and one of its end handles.
     Chip(MarkId),
     ChipEnd(MarkId, ChipEnd),

@@ -9,13 +9,16 @@
 //! frame under the document come from the player, through the setters here.
 //! What the person does goes the other way as asks the window carries to the
 //! player: the transport's buttons and Cut (`transport`), the player's keys
-//! (`keys`) and the pointer on the timeline (`dock_input`). The rail keeps
-//! Select, Text and Crop. While an export runs the window sits under the
+//! (`keys`) and the pointer on the timeline (`dock_input`), where a drag on
+//! the bar selects the range the cut's points stand for (`range`, drawn by
+//! `range_draw`, with the Cut pill and the mark buttons by `cut_draw`). The rail keeps
+//! Select, Text, Hide and Crop. While an export runs the window sits under the
 //! scrim and the status bar shows its progress (`export_status`) or the
 //! question a close asks (`export_ask`).
 
 // Submodules.
 mod cant_edit;
+mod cut_draw;
 mod dock;
 mod dock_input;
 mod done_menu;
@@ -27,6 +30,8 @@ mod export_status;
 mod export_tests;
 mod keys;
 mod picture;
+mod range;
+mod range_draw;
 mod readout;
 mod status_line;
 mod timeline;
@@ -66,10 +71,10 @@ const GIVE_UP: Duration = Duration::from_millis(500);
 /// nothing, the frame having been drawn under it.
 const NO_IMAGE: u64 = u64::MAX;
 
-/// Whether the rail offers `tool` over a video: Select, Text and Crop. The
-/// image-only tools are left off.
+/// Whether the rail offers `tool` over a video: Select, Text, Hide and Crop.
+/// The image-only tools are left off.
 pub(super) fn on_video_rail(tool: EditorTool) -> bool {
-    matches!(tool, EditorTool::Select | EditorTool::Text | EditorTool::Crop)
+    matches!(tool, EditorTool::Select | EditorTool::Text | EditorTool::Hide | EditorTool::Crop)
 }
 
 /// The video's `frame` under the document, drawn over the whole picture,
@@ -117,11 +122,18 @@ pub struct VideoView {
     /// drew it.
     scrub: Option<Scrub>,
     timeline: LogicalRect,
+    /// The pointer's last place across the window, where the bar's hint
+    /// stands.
+    pointer_x: f32,
     /// A character was typed fresh and its key has not come yet.
     fresh: bool,
     /// When `target` was sent, so a player that never comes near it is
     /// followed again after `GIVE_UP`.
     sent_at: Option<Instant>,
+    /// The end of the removed span the play was last sent past, until the
+    /// player shows a kept frame: a frame put out before that seek is no
+    /// reason to send it there again.
+    skipped: Option<u64>,
     /// Space is held down: whether a pan was begun while it was.
     space: Option<bool>,
     /// The export under way, and the link the status line keeps after one.
@@ -148,8 +160,10 @@ impl VideoView {
             target: None,
             scrub: None,
             timeline: LogicalRect { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 },
+            pointer_x: 0.0,
             fresh: false,
             sent_at: None,
+            skipped: None,
             space: None,
             export: None,
             tail: None,
@@ -274,9 +288,11 @@ mod tests {
     }
 
     #[test]
-    fn the_rail_offers_select_text_and_crop_and_a_remembered_pen_comes_back_as_select() {
-        let offered: Vec<EditorTool> = [EditorTool::Select, EditorTool::Pen, EditorTool::Text, EditorTool::Hide, EditorTool::Crop].into_iter().filter(|tool| on_video_rail(*tool)).collect();
-        assert_eq!(offered, [EditorTool::Select, EditorTool::Text, EditorTool::Crop]);
+    fn the_rail_offers_select_text_hide_and_crop_and_a_remembered_pen_comes_back_as_select() {
+        let offered: Vec<EditorTool> = [EditorTool::Select, EditorTool::Pen, EditorTool::Text, EditorTool::Step, EditorTool::Hide, EditorTool::Crop].into_iter().filter(|tool| on_video_rail(*tool)).collect();
+        assert_eq!(offered, [EditorTool::Select, EditorTool::Text, EditorTool::Hide, EditorTool::Crop]);
+        let hide = EditorState { tool: EditorTool::Hide, ..EditorState::default() };
+        assert_eq!(EditorView::restored_video(&hide, (1920, 1080), 96, VideoView::editing((960, 540), false, true)).tool, EditorTool::Select, "Hide is never armed on its own");
         let pen = EditorState { tool: EditorTool::Pen, ..EditorState::default() };
         assert_eq!(EditorView::restored_video(&pen, (1920, 1080), 96, VideoView::editing((960, 540), false, true)).tool, EditorTool::Select);
         let text = EditorState { tool: EditorTool::Text, ..EditorState::default() };

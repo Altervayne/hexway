@@ -3,17 +3,22 @@
 //! from its stored keyframe forward to the exact frame. Each frame is copied,
 //! cropped, out of the decoder's texture into a new texture of its own, its
 //! area placed in the decoded picture and never in the decoder's padding;
-//! the marks of its stretch of output are drawn over it (`plate_compositor`)
-//! and it is written at its time on the output, rebased past the cuts. A
-//! texture handed to the writer is never drawn into again: the encoder holds
+//! the pixelated regions of its stretch of output are worked out from its
+//! own pixels (`frame_mosaic`), the marks of the stretch are drawn over them
+//! (`plate_compositor`) and it is written at its time on the output,
+//! rebased past the cuts. A texture handed to the writer is never drawn
+//! into again: the encoder holds
 //! frames for as long as it needs them, and a texture rewritten while held
 //! would put a later picture under an earlier frame's time. A frame that a
 //! cut runs through is split: the part before the cut ends its stretch and
 //! the part after starts the next. The writer is the recorder's, on the
-//! source's device, asking the hardware encoder for no B-frames, which it
-//! must take, and the software one for its tuned quality level, each with
-//! the target as its ceiling, a keyframe every two seconds and the High
-//! profile where the encoder takes it.
+//! source's device, asking each encoder for no B-frames, which the hardware
+//! one must take, and the software one for its tuned quality level, each
+//! with the target as its ceiling, a keyframe every two seconds and the High
+//! profile where the encoder takes it. B-frames would put every frame late:
+//! the fragmented MP4 sink writes no edit list and only positive composition
+//! offsets, so the first frame of a stream that reorders shows a frame
+//! after its time, and the picture trails the sound.
 
 // -- Std Imports --
 use std::path::Path;
@@ -24,6 +29,7 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Media::MediaFoundation::{eAVEncCommonRateControlMode_Quality, eAVEncH264VProfile_High, eAVEncH264VProfile_Main};
 
 // -- Crate Imports --
+use super::frame_mosaic::{ExportMosaic, MosaicPass};
 use super::plate_compositor::PlateCompositor;
 use super::source::{DecodedFrame, VideoFacts, VideoSource};
 use super::{VideoEditFailure, VideoEditStep, refused_at};
@@ -36,9 +42,6 @@ const UNITS_PER_MS: i64 = 10_000;
 /// recording and of a still one each spent its area's share of the source's
 /// bits; at 60 the busy one spent a tenth more.
 const SOFTWARE_QUALITY: u32 = 57;
-/// B-frames the software encoder puts between its reference frames. The
-/// hardware encoder gets none: with them it wrote some frames badly wrong.
-const SOFTWARE_B_FRAMES: u32 = 2;
 /// Seconds from one keyframe to the next.
 const KEYFRAME_SECONDS: u32 = 2;
 
@@ -90,6 +93,7 @@ pub struct ExportSource {
 pub struct Transcode {
     writer: VideoWriter,
     plates: Option<PlateCompositor>,
+    mosaics: Option<MosaicPass>,
     source: VideoSource,
     runs: Vec<ExportRun>,
     /// The run written now.
@@ -110,9 +114,10 @@ impl ExportSource {
     }
 
     /// Start writing `format` to a new file at `partial`: `runs` of the
-    /// source, in order, with `plates` over them. Refused when an area lies
-    /// past the picture or a file has the name.
-    pub fn begin(self, partial: &Path, format: ExportFormat, runs: Vec<ExportRun>, plates: &[ExportPlate]) -> Result<Transcode, VideoEditFailure> {
+    /// source, in order, with `mosaics` pixelated and `plates` over them.
+    /// Refused when an area lies past the picture or a file has the name.
+    pub fn begin(self, partial: &Path, format: ExportFormat, runs: Vec<ExportRun>, over: (&[ExportPlate], &[ExportMosaic])) -> Result<Transcode, VideoEditFailure> {
+        let (plates, mosaics) = over;
         let facts = self.source.facts();
         let [left, top, width, height] = format.area;
         let inside = width > 0 && height > 0 && left + width <= facts.width && top + height <= facts.height;
@@ -121,8 +126,9 @@ impl ExportSource {
             return Err(refused_at(VideoEditStep::Open));
         }
         let plates = if plates.is_empty() { None } else { Some(PlateCompositor::new(device, plates)?) };
+        let mosaics = MosaicPass::new(device, mosaics)?;
         let writer = writer_for(device, partial, format, frames_a_second(facts.frame_rate))?;
-        Ok(Transcode { writer, plates, source: self.source, runs, next: 0, sought: false, area: format.area })
+        Ok(Transcode { writer, plates, mosaics, source: self.source, runs, next: 0, sought: false, area: format.area })
     }
 }
 
@@ -163,14 +169,15 @@ impl Transcode {
 
     /// Finish the file and close it, so it can be renamed.
     pub fn finish(self) -> Result<(), VideoEditFailure> {
-        let Transcode { writer, plates, source, .. } = self;
+        let Transcode { writer, plates, mosaics, source, .. } = self;
         let finished = writer.finish().map_err(written(VideoEditStep::Finish));
-        drop((plates, source));
+        drop((plates, mosaics, source));
         finished
     }
 
-    /// Crop `frame` into a texture of its own, draw its plate over it and
-    /// write it at output `time` for `length`.
+    /// Crop `frame` into a texture of its own, pixelate its regions from its
+    /// own pixels, draw its plate over it and write it at output `time` for
+    /// `length`.
     fn write(&mut self, frame: DecodedFrame, time: i64, length: i64) -> Result<(), VideoEditFailure> {
         let (texture, index, picture) = frame.texture()?;
         let device = self.source.device().ok_or(refused_at(VideoEditStep::Device))?;
@@ -188,6 +195,9 @@ impl Transcode {
         // which is multithread protected; the region lies inside the
         // decoded picture, checked above.
         unsafe { device.context.CopySubresourceRegion(&cropped, 0, 0, 0, 0, &texture, index, Some(&region)) };
+        if let Some(mosaics) = &mut self.mosaics {
+            mosaics.draw(device, (&texture, index, picture), (&cropped, self.area), time)?;
+        }
         // Let go of the decoder's texture before the write, so it can reuse it.
         drop((texture, frame));
         if let Some(plates) = &self.plates {
@@ -263,7 +273,7 @@ fn export_settings(hardware: bool, target_bits: u32, frame_rate: u32, profile: O
         quality: (!hardware).then_some(SOFTWARE_QUALITY),
         ceiling: true,
         profile,
-        b_frames: Some(if hardware { 0 } else { SOFTWARE_B_FRAMES }),
+        b_frames: Some(0),
         gop: Some(KEYFRAME_SECONDS * frame_rate),
         b_frames_required: hardware,
     }
@@ -310,11 +320,11 @@ mod tests {
     }
 
     #[test]
-    fn the_hardware_encoder_gets_no_b_frames_and_the_software_one_its_quality_level() {
+    fn neither_encoder_gets_b_frames_and_the_software_one_gets_its_quality_level() {
         let hardware = export_settings(true, 5_000_000, 30, None);
         assert_eq!((hardware.b_frames, hardware.quality, hardware.gop, hardware.ceiling), (Some(0), None, Some(60), true));
         let software = export_settings(false, 5_000_000, 30, Some(100));
-        assert_eq!((software.b_frames, software.profile, software.target_bits), (Some(2), Some(100), 5_000_000));
+        assert_eq!((software.b_frames, software.profile, software.target_bits), (Some(0), Some(100), 5_000_000));
         assert!(software.quality.is_some_and(|level| level < 100));
         assert_eq!((frames_a_second((30, 1)), frames_a_second((30_000, 1001)), frames_a_second((0, 0))), (30, 30, 1));
         assert!(hardware.b_frames_required && !software.b_frames_required, "only the hardware encoder must go without them");

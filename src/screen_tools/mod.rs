@@ -45,10 +45,13 @@ pub(crate) use snap::capture_kinds::{Desk, Held, SnapAction, SnapKind, SnapMode,
 pub(crate) use snap::delay::{Countdown, DELAYS};
 pub(crate) use snap::editor::{
     BLOCK_SIZES, Document, EditLabel, Handle, Hit, MAX_TEXT_CHARS, Mark, MarkId, MarkKind, MarkTag, PixelLedger, Refusal, StillPoint, StillRect,
-    arrow_head, blocks, dragged, grip_shape_of, handles, hit_at,
+    arrow_head, dragged, grip_shape_of, handles, hit_at,
 };
 pub(crate) use snap::editor::{KeptRanges, TimeSpan, ms_of_tick, snap_ms, tick_of_ms};
 pub(crate) use snap::editor::DocumentState;
+pub(crate) use snap::editor::scaled_blocks;
+#[cfg(test)]
+pub(crate) use snap::editor::blocks;
 pub(crate) use snap::video::{ExportPlan, PieceCut, SoundPiece, sound_pieces, source_rate};
 pub(crate) use snap::video::{export_estimate, export_has_room};
 pub(crate) use snap::selection::{Selection, Taken, is_empty};

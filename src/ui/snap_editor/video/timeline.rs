@@ -13,6 +13,11 @@ pub const RULER_HEIGHT: f32 = 16.0;
 pub const BAR_HEIGHT: f32 = 26.0;
 pub const LANE_HEIGHT: f32 = 14.0;
 pub const TIMELINE_HEIGHT: f32 = RULER_HEIGHT + BAR_HEIGHT + LANE_HEIGHT;
+/// The selected range's grab handles: their width, and where they start under
+/// the timeline's top and how tall they are.
+const RANGE_HANDLE_WIDTH: f32 = 8.0;
+const RANGE_HANDLE_TOP: f32 = 12.0;
+const RANGE_HANDLE_HEIGHT: f32 = 34.0;
 /// The least a label's major tick may be from the next, so labels never touch.
 const MAJOR_ROOM: f32 = 64.0;
 /// The narrowest a chip is drawn, so a short span is still there to see.
@@ -95,9 +100,22 @@ impl Timeline {
         LogicalRect { left: self.x_of(span.start_ms), right: self.x_of(span.end_ms), ..row }
     }
 
-    /// The pending cut's range: the ruler and the bar, from `from` to `to`.
+    /// The selected range: the ruler and the bar, from `from` to `to`.
     pub fn range_rect(&self, (from, to): (u64, u64)) -> LogicalRect {
         LogicalRect { left: self.x_of(from), right: self.x_of(to), bottom: self.bar().bottom, ..self.area }
+    }
+
+    /// The two grab handles of the selected range: each 8 DIPs wide and
+    /// centred on its edge, from 12 under the timeline's top to 46, a little
+    /// into the lane.
+    pub fn range_handles(&self, (from, to): (u64, u64)) -> [LogicalRect; 2] {
+        let reach = RANGE_HANDLE_WIDTH / 2.0;
+        [self.x_of(from), self.x_of(to)].map(|x| LogicalRect {
+            left: x - reach,
+            right: x + reach,
+            top: self.area.top + RANGE_HANDLE_TOP,
+            bottom: self.area.top + RANGE_HANDLE_TOP + RANGE_HANDLE_HEIGHT,
+        })
     }
 
     /// The ruler's ticks: a labelled one at each major step, shorter ones at
@@ -195,6 +213,9 @@ mod tests {
         assert_eq!((timeline.lane().top, timeline.lane().bottom), (142.0, 156.0));
         let range = timeline.range_rect((2_000, 4_000));
         assert_eq!((range.top, range.bottom, range.left, range.right), (100.0, 142.0, 169.0, 269.0), "ruler and bar, not the lane");
+        let [start, end] = timeline.range_handles((2_000, 4_000));
+        assert_eq!((start.left, start.right, end.left, end.right), (165.0, 173.0, 265.0, 273.0), "8 wide, centred on the edges");
+        assert_eq!((start.top, start.bottom), (112.0, 146.0), "12 under the top, 34 tall");
     }
 
     #[test]
