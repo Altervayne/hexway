@@ -108,6 +108,12 @@ impl VideoWriter {
         }
     }
 
+    /// The sink writer, for a trial that asks its encoder what it holds.
+    #[cfg(test)]
+    pub(in crate::platform) fn sink_writer(&self) -> &IMFSinkWriter {
+        &self.writer
+    }
+
     /// Whether the file has a sound stream.
     pub(super) fn has_sound(&self) -> bool {
         self.sound

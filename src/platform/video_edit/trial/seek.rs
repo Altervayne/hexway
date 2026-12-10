@@ -60,7 +60,9 @@ fn seek_time(target: i64, keyframes: &[i64], at_keyframe: bool) -> i64 {
     keyframe_at_or_before(keyframes, target).unwrap_or(target)
 }
 
-fn seek_clip(
+/// Seeks `clip` at the 50 points on one decoder, at each point or at the
+/// stored keyframe at or before it; a line per point and a summary.
+pub(super) fn seek_clip(
     clip: &Clip,
     (mode, manager): (&str, Option<&IMFDXGIDeviceManager>),
     at_keyframe: bool,

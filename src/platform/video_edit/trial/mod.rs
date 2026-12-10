@@ -41,6 +41,7 @@ mod likeness;
 mod make_4k;
 mod quality;
 mod reader;
+mod record_size;
 mod scale;
 mod seek;
 mod sound;

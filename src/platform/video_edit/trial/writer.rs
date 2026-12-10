@@ -220,7 +220,7 @@ fn parameters(setup: WriterSetup, variant: &Variant) -> windows::core::Result<IM
 }
 
 /// The encoder's name and what it holds for each setting.
-fn held(writer: &IMFSinkWriter, stream: u32) -> String {
+pub(super) fn held(writer: &IMFSinkWriter, stream: u32) -> String {
     let named = [
         ("rate_mode", CODECAPI_AVEncCommonRateControlMode),
         ("quality", CODECAPI_AVEncCommonQuality),

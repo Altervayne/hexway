@@ -117,6 +117,29 @@ fn software_crop_size_and_picture_by_quality_level() {
 /// every `EVERY`th frame of `output` against `area` of the source frame
 /// shown at its time, both timed from their first frame.
 fn compare(device: &TrialDevice, (clip, source): (&std::path::Path, &StoredVideo), output: &std::path::Path, area: Area) -> windows::core::Result<String> {
+    let (psnrs, ssims) = likeness_series(device, (clip, source), output, area, EVERY)?;
+    let mean = |values: &[f64]| values.iter().sum::<f64>() / values.len().max(1) as f64;
+    let least = |values: &[f64]| values.iter().copied().fold(f64::INFINITY, f64::min);
+    Ok(format!(
+        "psnr_mean={:.2} psnr_min={:.2} ssim_mean={:.4} ssim_min={:.4} compared={}",
+        mean(&psnrs),
+        least(&psnrs),
+        mean(&ssims),
+        least(&ssims),
+        psnrs.len()
+    ))
+}
+
+/// The PSNR and SSIM of every `every`th frame of `output` against `area` of
+/// the source frame shown at its time, both timed from their first frame,
+/// in the output's order.
+pub(super) fn likeness_series(
+    device: &TrialDevice,
+    (clip, source): (&std::path::Path, &StoredVideo),
+    output: &std::path::Path,
+    area: Area,
+    every: u64,
+) -> windows::core::Result<(Vec<f64>, Vec<f64>)> {
     let (source_in, _) = reader::open(clip, Some(&device.manager), Output::Frames(None))?;
     let (output_in, _) = reader::open(output, Some(&device.manager), Output::Frames(None))?;
     let (source_size, output_size) = (reader::frame_size(&source_in)?, reader::frame_size(&output_in)?);
@@ -131,7 +154,7 @@ fn compare(device: &TrialDevice, (clip, source): (&std::path::Path, &StoredVideo
     while let Some(frame) = reader::next(&output_in)? {
         let time = frame.time - *output_start.get_or_insert(frame.time);
         index += 1;
-        if (index - 1) % EVERY != 0 {
+        if (index - 1) % every != 0 {
             continue;
         }
         while shown.time - source_start + half <= time {
@@ -146,16 +169,7 @@ fn compare(device: &TrialDevice, (clip, source): (&std::path::Path, &StoredVideo
         psnrs.push(psnr(&a, &b).min(PSNR_CEILING));
         ssims.push(ssim(&a, &b, area.width as usize));
     }
-    let mean = |values: &[f64]| values.iter().sum::<f64>() / values.len().max(1) as f64;
-    let least = |values: &[f64]| values.iter().copied().fold(f64::INFINITY, f64::min);
-    Ok(format!(
-        "psnr_mean={:.2} psnr_min={:.2} ssim_mean={:.4} ssim_min={:.4} compared={}",
-        mean(&psnrs),
-        least(&psnrs),
-        mean(&ssims),
-        least(&ssims),
-        psnrs.len()
-    ))
+    Ok((psnrs, ssims))
 }
 
 /// Where the compared pixels lie in the decoded frames: `area` of the
