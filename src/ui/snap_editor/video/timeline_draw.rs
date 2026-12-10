@@ -1,7 +1,8 @@
 //! The timeline as drawn: the ruler with its ticks and labels, the bar the
 //! whole recording lies on, the stretches the cuts took out as hatched gaps
 //! in the outline role, the selected range (`range_draw`), the text spans
-//! as chips stacked on one lane (the later over the earlier, the selected in
+//! as chips stacked on one lane and the hide spans on a second, each with a
+//! glyph for its kind (the later over the earlier, the selected in
 //! front, its end handles shown only while the video is paused), the
 //! range's handles and Cut pill over them, and the playhead: a 2 DIP accent
 //! line under a hexagon cap.
@@ -10,11 +11,11 @@
 use super::dock_input::ChipEnd;
 use super::range_draw::draw_range;
 use super::readout::ruler_text;
-use super::timeline::{ChipBox, Timeline, gaps};
+use super::timeline::{ChipBox, ChipKind, Timeline, gaps};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle};
+use crate::render::{Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle};
 use crate::screen_tools::Document;
 use crate::ui::controls::control_plate;
 use crate::ui::snap_editor::EditorView;
@@ -42,6 +43,11 @@ const TEXT_INSET: f32 = 4.0;
 const HANDLED_INSET: f32 = 8.0;
 /// The grip's size inside a handle.
 const GRIP: (f32, f32) = (2.0, 6.0);
+/// A hide chip's glyph: its side, the cells of a mosaic's checker along it and
+/// the room it keeps from the chip's ends.
+const GLYPH_SIDE: f32 = 6.0;
+const GLYPH_CELLS: f32 = 3.0;
+const GLYPH_ROOM: f32 = 3.0;
 
 impl EditorView {
     /// Draw the timeline in `area` over `document`'s kept ranges and spans.
@@ -151,6 +157,9 @@ fn draw_chip(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarSt
     };
     context.fill_shape(&plate, Fill::Solid(fill))?;
     context.outline_shape(&plate, outline)?;
+    if chip.kind != ChipKind::Text {
+        draw_glyph(context, chip, palette.text_primary)?;
+    }
     let inset = if handled { HANDLED_INSET } else { TEXT_INSET };
     let text = LogicalRect { left: chip.bounds.left + inset, right: chip.bounds.right - inset, ..chip.bounds };
     if text.width() > 0.0 && !chip.text.is_empty() {
@@ -161,6 +170,26 @@ fn draw_chip(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarSt
     }
     for handle in handle_rects(chip.bounds) {
         draw_handle(context, (palette, style), handle)?;
+    }
+    Ok(())
+}
+
+/// A hide chip's type glyph in the middle of its plate when the plate is wide
+/// enough to hold it: a filled square for a solid, a checker of squares for a
+/// mosaic.
+fn draw_glyph(context: &mut RenderContext<'_>, chip: &ChipBox, ink: Color) -> Result<(), RenderError> {
+    let bounds = chip.bounds;
+    if bounds.width() < GLYPH_SIDE + 2.0 * GLYPH_ROOM {
+        return Ok(());
+    }
+    let (left, top) = ((bounds.left + bounds.right - GLYPH_SIDE) / 2.0, (bounds.top + bounds.bottom - GLYPH_SIDE) / 2.0);
+    let cell = if chip.kind == ChipKind::Mosaic { GLYPH_SIDE / GLYPH_CELLS } else { GLYPH_SIDE };
+    let cells = if chip.kind == ChipKind::Mosaic { GLYPH_CELLS as u32 } else { 1 };
+    for row in 0..cells {
+        for column in (0..cells).filter(|column| (row + column) % 2 == 0) {
+            let (x, y) = (left + column as f32 * cell, top + row as f32 * cell);
+            context.fill_rect(LogicalRect { left: x, top: y, right: x + cell, bottom: y + cell }, ink)?;
+        }
     }
     Ok(())
 }

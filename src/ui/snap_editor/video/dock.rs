@@ -179,9 +179,9 @@ mod tests {
 
     const WORDS: DockWords = DockWords { time: 54.0, key_in: 5.0, key_out: 7.0, label_in: (58.0, 28.0), label_out: (52.0, 22.0), cut: (70.0, 60.0) };
 
-    /// The dock of a window `width` across, 96 tall, from the rail's edge.
+    /// The dock of a window `width` across, 110 tall, from the rail's edge.
     fn dock(width: f32) -> LogicalRect {
-        LogicalRect { left: 53.0, top: 400.0, right: width, bottom: 496.0 }
+        LogicalRect { left: 53.0, top: 400.0, right: width, bottom: 510.0 }
     }
 
     #[test]
@@ -226,7 +226,7 @@ mod tests {
     #[test]
     fn the_timeline_lies_under_the_row_16_in_from_each_side_and_fills_the_dock() {
         let boxes = dock_boxes(dock(1280.0), &WORDS);
-        assert_eq!(boxes.timeline, LogicalRect { left: 69.0, top: 440.0, right: 1264.0, bottom: 496.0 });
+        assert_eq!(boxes.timeline, LogicalRect { left: 69.0, top: 440.0, right: 1264.0, bottom: 510.0 });
         assert_eq!(boxes.transport.bottom, 440.0);
     }
 

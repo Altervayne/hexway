@@ -1,18 +1,19 @@
 //! Where the timeline bar's parts sit and how a time maps to a place: the
-//! 56 DIP bar is a 16 DIP ruler, a 26 DIP bar that shows the recording's
-//! whole length, and a 14 DIP lane of text spans under it. Time maps linearly
-//! to the bar's width, in source time. The ruler's ticks, the gaps the cuts
-//! leave and the chips of the marks that have a span are laid out here as
-//! pure data; `timeline_draw` paints them.
+//! 70 DIP timeline is a 16 DIP ruler, a 26 DIP bar that shows the recording's
+//! whole length, a 14 DIP lane of text spans under it and a 14 DIP lane of
+//! hide spans under that. Time maps linearly to the bar's width, in source
+//! time. The ruler's ticks, the gaps the cuts leave and the chips of the marks
+//! that have a span are laid out here as pure data; `timeline_draw` paints
+//! them.
 
 // -- Crate Imports --
 use crate::render::LogicalRect;
-use crate::screen_tools::{Document, KeptRanges, MarkId, MarkKind, TimeSpan};
+use crate::screen_tools::{Document, KeptRanges, MarkId, MarkKind, MarkTag, TimeSpan};
 
 pub const RULER_HEIGHT: f32 = 16.0;
 pub const BAR_HEIGHT: f32 = 26.0;
 pub const LANE_HEIGHT: f32 = 14.0;
-pub const TIMELINE_HEIGHT: f32 = RULER_HEIGHT + BAR_HEIGHT + LANE_HEIGHT;
+pub const TIMELINE_HEIGHT: f32 = RULER_HEIGHT + BAR_HEIGHT + LANE_HEIGHT * 2.0;
 /// The selected range's grab handles: their width, and where they start under
 /// the timeline's top and how tall they are.
 const RANGE_HANDLE_WIDTH: f32 = 8.0;
@@ -55,10 +56,20 @@ pub struct RulerTick {
     pub major: bool,
 }
 
-/// One mark's chip in the lane.
+/// What a chip is: a text mark's, on the text lane, or a hide's of either
+/// kind, on the hide lane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChipKind {
+    Text,
+    Solid,
+    Mosaic,
+}
+
+/// One mark's chip in its lane.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChipBox {
     pub id: MarkId,
+    pub kind: ChipKind,
     pub bounds: LogicalRect,
     pub selected: bool,
     pub text: String,
@@ -91,8 +102,16 @@ impl Timeline {
         LogicalRect { top: self.area.top + RULER_HEIGHT, bottom: self.area.top + RULER_HEIGHT + BAR_HEIGHT, ..self.area }
     }
 
+    /// The lane of text spans, under the bar.
     pub fn lane(&self) -> LogicalRect {
-        LogicalRect { top: self.area.top + RULER_HEIGHT + BAR_HEIGHT, bottom: self.area.bottom, ..self.area }
+        let top = self.area.top + RULER_HEIGHT + BAR_HEIGHT;
+        LogicalRect { top, bottom: top + LANE_HEIGHT, ..self.area }
+    }
+
+    /// The lane of hide spans, under the text lane.
+    pub fn hide_lane(&self) -> LogicalRect {
+        let lane = self.lane();
+        LogicalRect { top: lane.bottom, bottom: lane.bottom + LANE_HEIGHT, ..self.area }
     }
 
     /// `span` across `row`'s height.
@@ -133,21 +152,26 @@ impl Timeline {
 
     /// The chips of the marks that have a span, the later mark over the
     /// earlier and the selected ones in front of all. The chip of the mark
-    /// whose end is being pulled lies over `pulled`'s span.
+    /// whose end is being pulled lies over `pulled`'s span. A hide's chip lies
+    /// on the hide lane and every other mark's on the text lane.
     pub fn chips(&self, document: &Document, selection: &[MarkId], pulled: Option<(MarkId, TimeSpan)>) -> Vec<ChipBox> {
-        let lane = self.lane();
         let mut chips: Vec<ChipBox> = document
             .marks()
             .iter()
             .filter_map(|mark| {
                 let span = pulled.filter(|(id, _)| *id == mark.id).map_or(mark.span, |(_, span)| Some(span))?;
-                let mut bounds = self.span_rect(span, lane);
+                let kind = match mark.tag() {
+                    MarkTag::Solid => ChipKind::Solid,
+                    MarkTag::Mosaic => ChipKind::Mosaic,
+                    _ => ChipKind::Text,
+                };
+                let mut bounds = self.span_rect(span, if kind == ChipKind::Text { self.lane() } else { self.hide_lane() });
                 bounds.right = bounds.right.max(bounds.left + CHIP_LEAST);
                 let text = match &mark.kind {
                     MarkKind::Text { text, .. } => text.split_whitespace().collect::<Vec<_>>().join(" "),
                     _ => String::new(),
                 };
-                Some(ChipBox { id: mark.id, bounds, selected: selection.contains(&mark.id), text })
+                Some(ChipBox { id: mark.id, kind, bounds, selected: selection.contains(&mark.id), text })
             })
             .collect();
         chips.sort_by_key(|chip| chip.selected);
@@ -178,7 +202,7 @@ pub fn gaps(kept: &KeptRanges) -> Vec<TimeSpan> {
 
 #[cfg(test)]
 mod tests {
-    use super::{TIMELINE_HEIGHT, Timeline, gaps};
+    use super::{ChipKind, TIMELINE_HEIGHT, Timeline, gaps};
     use crate::render::LogicalRect;
     use crate::screen_tools::{Document, KeptRanges, MarkKind, Pixel, StillRect, TimeSpan};
 
@@ -205,12 +229,14 @@ mod tests {
     }
 
     #[test]
-    fn the_bar_is_a_ruler_of_16_a_bar_of_26_and_a_lane_of_14() {
+    fn the_bar_is_a_ruler_of_16_a_bar_of_26_and_two_lanes_of_14() {
         let timeline = Timeline::new(area(500.0), 10_000);
-        assert_eq!(TIMELINE_HEIGHT, 56.0);
+        assert_eq!(TIMELINE_HEIGHT, 70.0);
         assert_eq!((timeline.ruler().top, timeline.ruler().bottom), (100.0, 116.0));
         assert_eq!((timeline.bar().top, timeline.bar().bottom), (116.0, 142.0));
         assert_eq!((timeline.lane().top, timeline.lane().bottom), (142.0, 156.0));
+        assert_eq!((timeline.hide_lane().top, timeline.hide_lane().bottom), (156.0, 170.0), "the hide lane ends at the timeline's foot");
+        assert_eq!(timeline.hide_lane().bottom, timeline.area.bottom);
         let range = timeline.range_rect((2_000, 4_000));
         assert_eq!((range.top, range.bottom, range.left, range.right), (100.0, 142.0, 169.0, 269.0), "ruler and bar, not the lane");
         let [start, end] = timeline.range_handles((2_000, 4_000));
@@ -259,6 +285,27 @@ mod tests {
         assert_eq!(chips.len(), 1);
         assert_eq!((chips[0].id, chips[0].text.as_str(), chips[0].selected), (id, "Pick CSV, then click Export", false));
         assert_eq!(chips[0].bounds, LogicalRect { left: 169.0, top: 142.0, right: 269.0, bottom: 156.0 });
+    }
+
+    #[test]
+    fn a_hide_s_chip_lies_on_the_hide_lane_keyed_by_its_kind_and_the_text_lane_has_none() {
+        let mut document = Document::new_video(1920, 1080, 100_000).expect("a video");
+        let timeline = Timeline::new(area(1000.0), 100_000);
+        let bounds = StillRect { left: 10.0, top: 10.0, right: 80.0, bottom: 30.0 };
+        let words = document.add_with_span(text("hello"), INK, 16.0, Some(span(10_000, 20_000))).expect("a mark");
+        let solid = document.add_with_span(MarkKind::Solid { bounds }, INK, 1.0, Some(span(10_000, 20_000))).expect("a mark");
+        let mosaic = document.add_with_span(MarkKind::Mosaic { bounds, block: 20 }, INK, 1.0, Some(span(30_000, 50_000))).expect("a mark");
+        let chips = timeline.chips(&document, &[solid], None);
+        let of = |id| chips.iter().find(|chip| chip.id == id).expect("a chip");
+        assert_eq!((of(words).kind, of(solid).kind, of(mosaic).kind), (ChipKind::Text, ChipKind::Solid, ChipKind::Mosaic));
+        assert_eq!((of(words).bounds.top, of(words).bounds.bottom), (142.0, 156.0));
+        assert_eq!((of(solid).bounds.top, of(solid).bounds.bottom), (156.0, 170.0));
+        assert_eq!((of(mosaic).bounds.left, of(mosaic).bounds.right), (369.0, 569.0), "source time, as a text chip's");
+        assert!(of(solid).selected && of(solid).text.is_empty());
+        let on_text = chips.iter().filter(|chip| chip.bounds.top == timeline.lane().top).count();
+        assert_eq!((on_text, chips.len() - on_text), (1, 2), "no hide on the text lane, no text on the hide lane");
+        let pulled = timeline.chips(&document, &[], Some((mosaic, span(30_000, 100_000))));
+        assert_eq!(pulled.iter().find(|chip| chip.id == mosaic).map(|chip| chip.bounds.right), Some(1069.0));
     }
 
     #[test]

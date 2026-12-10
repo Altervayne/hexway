@@ -148,8 +148,8 @@ fn a_selected_range_draws_its_handles_and_a_cut_pill_that_answers_as_cut_and_an_
     let empty = draw(&device, &mut view, &document, ("en", BarStyle::Premium), WIDE);
     assert!(targets(&view).contains(&EditorTarget::Bar), "the bar answers on its own");
     assert!(!targets(&view).iter().any(|target| matches!(target, EditorTarget::RangeEnd(_))), "no range: no handle");
-    // 90 to 102 s of 185 s over 1195 DIPs from 69: the range starts at x = 650, its handle 646 to 654, the bar 724 high.
-    let handle = (647, 735);
+    // 90 to 102 s of 185 s over 1195 DIPs from 69: the range starts at x = 650, its handle 646 to 654, the bar 710 high.
+    let handle = (647, 721);
     assert_ne!(at(&empty, side, handle), bgra(palette.accent));
     let points = view.video.as_mut().expect("a video");
     (points.cut_in, points.cut_out) = (Some(90_000), Some(102_000));
@@ -160,9 +160,9 @@ fn a_selected_range_draws_its_handles_and_a_cut_pill_that_answers_as_cut_and_an_
     let cuts: Vec<LogicalRect> = view.hits.iter().filter(|(_, target)| *target == EditorTarget::Transport(TransportPart::Cut)).map(|(bounds, _)| *bounds).collect();
     assert_eq!(cuts.len(), 2, "the dock's Cut, and the pill over the range");
     let pill = cuts[1];
-    assert_eq!((pill.top, pill.bottom), (682.0, 706.0), "24 high, 30 above the timeline's top");
+    assert_eq!((pill.top, pill.bottom), (668.0, 692.0), "24 high, 30 above the timeline's top");
     assert!(pill.left <= 689.0 && 689.0 <= pill.right, "centred on the range: {pill:?}");
-    assert_eq!(at(&drawn, side, (pill.left as u32 + 3, 694)), bgra(palette.accent), "the pill is the accent");
+    assert_eq!(at(&drawn, side, (pill.left as u32 + 3, 680)), bgra(palette.accent), "the pill is the accent");
 }
 
 #[test]
@@ -174,21 +174,21 @@ fn the_timeline_shows_the_gap_hatched_the_playhead_in_the_accent_and_the_play_ce
     view.set_playback((72_400, false, false), None);
     let side = WIDE.width as u32;
     let picture = draw(&device, &mut view, &document, ("en", BarStyle::Premium), WIDE);
-    // The dock runs 672 to 768; its row is 40 and the timeline's ruler, bar and lane follow.
+    // The dock runs 658 to 768; its row is 40 and the timeline's ruler, bar and two lanes follow.
     let play = place_of(&view, EditorTarget::Transport(TransportPart::PlayPause));
     assert_eq!((play.left + play.right) / 2.0, (53.0 + 1280.0) / 2.0, "centred in the dock");
-    assert_eq!(at(&picture, side, (play.left as u32 + 4, 692)), bgra(palette.accent), "the primary cell is the accent");
-    assert_eq!(at(&picture, side, (100, 741)), bgra(palette.surface_pressed), "the bar before the cut");
+    assert_eq!(at(&picture, side, (play.left as u32 + 4, 678)), bgra(palette.accent), "the primary cell is the accent");
+    assert_eq!(at(&picture, side, (100, 727)), bgra(palette.surface_pressed), "the bar before the cut");
     // The cut of 20 to 38 s lies between x = 198 and 315: the base ground, crossed by strokes.
-    let gap = LogicalRect { left: 202.0, top: 730.0, right: 312.0, bottom: 752.0 };
+    let gap = LogicalRect { left: 202.0, top: 716.0, right: 312.0, bottom: 738.0 };
     let ground = count(&picture, side, gap, bgra(palette.surface_base));
     let strokes = 110 * 22 - ground;
     assert!(ground > 600 && strokes > 150, "the gap is the base ground under strokes: {strokes} stroked, {ground} ground");
     // 72.4 s of 185 s over 1195 DIPs from 69: the line stands at x = 537, under its cap.
-    let line = LogicalRect { left: 534.0, top: 728.0, right: 541.0, bottom: 754.0 };
+    let line = LogicalRect { left: 534.0, top: 714.0, right: 541.0, bottom: 740.0 };
     assert!(count(&picture, side, line, bgra(palette.accent)) >= 26 * 2 - 4, "the playhead's 2 DIP line crosses the bar");
-    assert_eq!(at(&picture, side, (537, 714)), bgra(palette.accent), "the cap's middle");
-    assert_ne!(at(&picture, side, (532, 713)), bgra(palette.accent), "the cap is a hexagon: its corner is cut");
+    assert_eq!(at(&picture, side, (537, 700)), bgra(palette.accent), "the cap's middle");
+    assert_ne!(at(&picture, side, (532, 699)), bgra(palette.accent), "the cap is a hexagon: its corner is cut");
 }
 
 #[test]
@@ -198,7 +198,7 @@ fn a_selected_chip_shows_its_handles_while_paused_and_only_its_outline_while_pla
     let (document, id) = document();
     let side = WIDE.width as u32;
     // The chip of 68 to 78 s starts near x = 508; its left handle reaches 3 out from it.
-    let ends = LogicalRect { left: 500.0, top: 755.0, right: 520.0, bottom: 767.0 };
+    let ends = LogicalRect { left: 500.0, top: 742.0, right: 520.0, bottom: 752.0 };
     let accent_at_the_start = |selected: bool, playing: bool| {
         let mut view = video_view(false, true);
         if selected {
@@ -244,4 +244,56 @@ fn the_rail_of_a_video_never_arms_a_tool_it_leaves_off_and_the_strip_dims_the_te
     assert!(view.arm(EditorTool::Select));
     assert_eq!(view.strip_shown(), EditorTool::Text, "text is the one mark a video can make");
     assert_eq!(video_view(false, true).strip_tool(), EditorTool::Select, "and the strip still reads as Select's: dimmed");
+}
+
+/// `document()` with a solid hide over 100 to 110 s and a mosaic over 150 to 160 s.
+fn hidden_document() -> (Document, MarkId, MarkId) {
+    let (mut document, _) = document();
+    let bounds = StillRect { left: 100.0, top: 100.0, right: 400.0, bottom: 140.0 };
+    let solid = document.add_with_span(MarkKind::Solid { bounds }, INK, 1.0, TimeSpan::new(100_000, 110_000, 185_000)).expect("a hide");
+    let mosaic = document.add_with_span(MarkKind::Mosaic { bounds, block: 20 }, INK, 1.0, TimeSpan::new(150_000, 160_000, 185_000)).expect("a hide");
+    (document, solid, mosaic)
+}
+
+#[test]
+fn a_hide_draws_its_chip_on_the_second_lane_with_a_glyph_for_its_kind_and_the_text_chip_stays_on_the_first() {
+    let device = RenderDevice::new().expect("a render device");
+    let palette = &Palette::CORRIDOR;
+    let (document, solid, mosaic) = hidden_document();
+    let side = WIDE.width as u32;
+    let mut view = video_view(false, true);
+    let picture = draw(&device, &mut view, &document, ("en", BarStyle::Premium), WIDE);
+    let (solid_chip, mosaic_chip) = (place_of(&view, EditorTarget::Chip(solid)), place_of(&view, EditorTarget::Chip(mosaic)));
+    assert_eq!([solid_chip, mosaic_chip].map(|chip| (chip.top, chip.bottom)), [(754.0, 768.0); 2], "the hide lane of a dock that runs 658 to 768");
+    let text = view.hits.iter().find(|(_, target)| matches!(target, EditorTarget::Chip(id) if *id != solid && *id != mosaic)).map(|(bounds, _)| *bounds);
+    assert_eq!(text.map(|bounds| (bounds.top, bounds.bottom)), Some((740.0, 754.0)));
+    let ink = |chip: LogicalRect| {
+        let middle = ((chip.left + chip.right) / 2.0, (chip.top + chip.bottom) / 2.0);
+        let glyph = LogicalRect { left: middle.0 - 4.0, top: middle.1 - 4.0, right: middle.0 + 4.0, bottom: middle.1 + 4.0 };
+        count(&picture, side, glyph, bgra(palette.text_primary))
+    };
+    let (filled, checker) = (ink(solid_chip), ink(mosaic_chip));
+    assert!(filled >= 20, "a filled square: {filled}");
+    assert!(checker > 0 && checker < filled, "a checker is part of the square: {checker} against {filled}");
+}
+
+#[test]
+fn at_720_by_600_in_both_languages_the_dock_is_110_tall_with_the_hide_lane_at_its_foot_and_the_row_above_it() {
+    let device = RenderDevice::new().expect("a render device");
+    let (document, solid, _) = hidden_document();
+    for tag in offered_languages() {
+        for style in STYLES {
+            let mut view = video_view(false, true);
+            draw(&device, &mut view, &document, (tag, style), VIDEO_MINIMUM);
+            let which = format!("{tag} {style:?}");
+            let (timeline, chip) = (place_of(&view, EditorTarget::Timeline), place_of(&view, EditorTarget::Chip(solid)));
+            assert_eq!((timeline.top, timeline.bottom, timeline.bottom - timeline.top), (498.0, 568.0, 70.0), "{which}");
+            assert_eq!((chip.top, chip.bottom), (554.0, 568.0), "{which}: the hide lane is the timeline's last 14");
+            assert!(chip.left >= timeline.left && chip.right <= timeline.right, "{which}");
+            for part in [TransportPart::FrameBack, TransportPart::PlayPause, TransportPart::Mute, TransportPart::MarkStart, TransportPart::MarkEnd] {
+                let bounds = place_of(&view, EditorTarget::Transport(part));
+                assert!(bounds.top >= 458.0 && bounds.bottom <= timeline.top, "{which} {part:?}: the row of 40 sits above the timeline: {bounds:?}");
+            }
+        }
+    }
 }

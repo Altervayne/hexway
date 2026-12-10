@@ -113,7 +113,7 @@ mod tests {
     fn drawn() -> (EditorView, Document) {
         let mut view = EditorView::restored_video(&EditorState::default(), (1920, 1080), 96, VideoView::editing((960, 540), false, true));
         let document = Document::new_video(1920, 1080, 10_000).expect("a video");
-        view.video.as_mut().expect("a video view").timeline = LogicalRect { left: 100.0, top: 440.0, right: 1100.0, bottom: 496.0 };
+        view.video.as_mut().expect("a video view").timeline = LogicalRect { left: 100.0, top: 440.0, right: 1100.0, bottom: 510.0 };
         (view, document)
     }
 

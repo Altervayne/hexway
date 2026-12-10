@@ -32,8 +32,8 @@ const SCREEN_MARGIN: f32 = 16.0;
 pub const EDITOR_MINIMUM: LogicalSize = LogicalSize { width: 720.0, height: 560.0 };
 /// A video's window is as wide and 40 taller, for the dock under its picture.
 pub const VIDEO_MINIMUM: LogicalSize = LogicalSize { width: 720.0, height: 600.0 };
-/// The dock of a video: its transport row of 40 and its timeline of 56.
-pub const VIDEO_DOCK: f32 = 96.0;
+/// The dock of a video: its transport row of 40 and its timeline of 70.
+pub const VIDEO_DOCK: f32 = 110.0;
 /// The window that says a recording cannot be edited.
 pub const CANNOT_EDIT_SIZE: LogicalSize = LogicalSize { width: 720.0, height: 420.0 };
 
@@ -229,8 +229,8 @@ mod tests {
 
     #[test]
     fn a_video_window_opens_with_its_dock_under_the_picture_and_never_below_600_high() {
-        // 800 x 450 at 100 percent: 800 + 53 + 48 wide, 450 + 117 + 96 + 48 tall.
-        assert_eq!(open_size_video((800, 450), 96, WORK), LogicalSize { width: 901.0, height: 711.0 });
+        // 800 x 450 at 100 percent: 800 + 53 + 48 wide, 450 + 117 + 110 + 48 tall.
+        assert_eq!(open_size_video((800, 450), 96, WORK), LogicalSize { width: 901.0, height: 725.0 });
         assert_eq!(open_size_video((200, 100), 96, WORK), VIDEO_MINIMUM, "the video's minimum holds");
         assert_eq!(minimum_size_video(WORK), VIDEO_MINIMUM);
         assert_eq!(VIDEO_MINIMUM.height, EDITOR_MINIMUM.height + 40.0);
@@ -240,12 +240,13 @@ mod tests {
     }
 
     #[test]
-    fn the_dock_is_96_tall_above_the_status_bar_and_the_rail_still_fits_at_the_video_minimum() {
+    fn the_dock_is_110_tall_above_the_status_bar_and_the_rail_still_fits_at_the_video_minimum() {
         let frame = EditorFrame::of(VIDEO_MINIMUM, EDITOR_CAPTION_HEIGHT, VIDEO_DOCK);
         let dock = frame.dock.expect("a dock");
-        assert_eq!((dock.height(), dock.bottom, dock.left), (96.0, frame.status.top, 53.0));
+        assert_eq!((dock.height(), dock.bottom, dock.left), (110.0, frame.status.top, 53.0));
         assert_eq!(frame.canvas.bottom, dock.top, "the picture's room ends where the dock starts");
         assert!(frame.rail.height() >= 412.0, "{}", frame.rail.height());
+        assert_eq!(frame.canvas.height(), 600.0 - 40.0 - 44.0 - 1.0 - 32.0 - 110.0, "14 less picture room than at 96");
         assert_eq!(CANNOT_EDIT_SIZE, LogicalSize { width: 720.0, height: 420.0 });
     }
 

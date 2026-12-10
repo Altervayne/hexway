@@ -50,9 +50,9 @@ mod tests {
 
     #[test]
     fn a_window_that_opens_at_fit_decodes_at_the_picture_it_will_draw() {
-        // 1888 x 1008: the canvas is 1835 x 795, and 24 DIPs are kept round the picture.
+        // 1888 x 1008: the canvas is 1835 x 781, and 24 DIPs are kept round the picture.
         let size = open_picture((1920, 1080), 96, LogicalSize { width: 1888.0, height: 1008.0 });
-        assert_eq!(size, (1328, 746));
+        assert_eq!(size, (1302, 732));
         let large = open_picture((1920, 1080), 96, LogicalSize { width: 3000.0, height: 2000.0 });
         assert_eq!(large, (1920, 1080), "Fit never passes 100 percent");
     }

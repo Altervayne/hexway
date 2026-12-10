@@ -45,9 +45,14 @@ pub(super) enum Scrub {
 }
 
 /// `was` with its `end` moved to the grid time nearest `to_ms`, kept inside
-/// the recording and a tick away from its other end.
+/// the recording and a tick away from its other end. A time less than a tick
+/// short of the recording's end is its end, so the whole recording is reachable
+/// when its length is off the grid.
 pub(super) fn dragged_span(was: TimeSpan, end: ChipEnd, to_ms: u64, duration_ms: u64) -> TimeSpan {
-    let (to, least) = (snap_ms(to_ms), ms_of_tick(1));
+    let (mut to, least) = (snap_ms(to_ms), ms_of_tick(1));
+    if to + least > duration_ms {
+        to = duration_ms;
+    }
     match end {
         ChipEnd::Start => TimeSpan { start_ms: to.min(was.end_ms.saturating_sub(least)), ..was },
         ChipEnd::End => TimeSpan { end_ms: to.max(was.start_ms + least).min(duration_ms), ..was },
@@ -247,7 +252,7 @@ mod tests {
         let mut view = EditorView::restored_video(&EditorState::default(), (1920, 1080), 96, VideoView::editing((960, 540), false, true));
         let mut document = Document::new_video(1920, 1080, 10_000).expect("a video");
         let id = document.add_with_span(text(), INK, 16.0, TimeSpan::new(2_000, 5_000, 10_000)).expect("a mark");
-        let area = LogicalRect { left: 100.0, top: 440.0, right: 1100.0, bottom: 496.0 };
+        let area = LogicalRect { left: 100.0, top: 440.0, right: 1100.0, bottom: 510.0 };
         view.video.as_mut().expect("a video view").timeline = area;
         (view, document, id)
     }
@@ -265,6 +270,58 @@ mod tests {
         assert_eq!(dragged_span(was, ChipEnd::Start, 0, 10_000), span(0, 5_000), "held to its start");
         assert_eq!(dragged_span(was, ChipEnd::End, 1_000, 10_000), span(2_000, 2_033), "not past the start: a tick of span stays");
         assert_eq!(dragged_span(was, ChipEnd::Start, 9_000, 10_000), span(4_967, 5_000), "not past the end");
+    }
+
+    #[test]
+    fn a_span_end_dragged_to_either_end_of_the_recording_lands_on_it_even_when_its_length_is_off_the_grid() {
+        let was = span(2_000, 5_000);
+        assert_eq!(dragged_span(was, ChipEnd::End, 10_010, 10_010), span(2_000, 10_010), "the end itself, not the grid tick before it");
+        assert_eq!(dragged_span(was, ChipEnd::End, 10_000, 10_010), span(2_000, 10_010), "less than a tick short is the end");
+        assert_eq!(dragged_span(was, ChipEnd::End, 9_970, 10_010), span(2_000, 9_966), "a tick or more short stays on the grid");
+        assert_eq!(dragged_span(was, ChipEnd::Start, 0, 10_010), span(0, 5_000));
+        assert_eq!(dragged_span(span(9_000, 10_010), ChipEnd::Start, 10_010, 10_010), span(9_000 + 977, 10_010), "a tick of span stays");
+    }
+
+    /// A video of 10 s with a solid hide over 1 to 4 s and a mosaic over 6 to 8 s.
+    fn hidden() -> (EditorView, Document, crate::screen_tools::MarkId, crate::screen_tools::MarkId) {
+        let (view, mut document, _) = drawn();
+        let bounds = StillRect { left: 10.0, top: 10.0, right: 80.0, bottom: 30.0 };
+        let solid = document.add_with_span(MarkKind::Solid { bounds }, INK, 1.0, TimeSpan::new(1_000, 4_000, 10_000)).expect("a hide");
+        let mosaic = document.add_with_span(MarkKind::Mosaic { bounds, block: 20 }, INK, 1.0, TimeSpan::new(6_000, 8_000, 10_000)).expect("a hide");
+        (view, document, solid, mosaic)
+    }
+
+    #[test]
+    fn a_click_on_a_hide_chip_selects_its_mark_and_parks_the_playhead_inside_its_span_only_when_outside() {
+        let (mut view, document, solid, mosaic) = hidden();
+        view.set_playback((8_500, false, false), None);
+        assert!(view.dock_press(&document, x(2_000), Some(EditorTarget::Chip(solid))));
+        assert_eq!(view.selection(), [solid], "the picture's selection follows the chip");
+        assert_eq!(view.take_video_asks(), [VideoAsk::Seek { ms: 1_000, exact: true }], "the span's start");
+        view.set_playback((1_000, false, false), None);
+        view.set_playback((7_000, false, false), None);
+        view.dock_press(&document, x(7_000), Some(EditorTarget::Chip(mosaic)));
+        assert_eq!(view.selection(), [mosaic]);
+        assert!(view.take_video_asks().is_empty(), "already inside: it stays");
+    }
+
+    #[test]
+    fn a_hide_chip_end_pulled_to_either_end_of_the_video_is_one_undo_step_and_the_whole_video_is_reachable() {
+        let (mut view, mut document, solid, _) = hidden();
+        view.select_only(solid);
+        assert!(view.dock_press(&document, x(4_000), Some(EditorTarget::ChipEnd(solid, ChipEnd::End))));
+        assert!(view.dock_drag(&document, x(9_000)));
+        view.dock_drag(&document, LogicalPoint { x: 5_000.0, y: 500.0 });
+        assert_eq!(view.video.as_ref().and_then(|video| video.chip_preview()), Some((solid, span(1_000, 10_000))), "held to the end while pulled");
+        assert!(view.dock_release(&mut document, LogicalPoint { x: 5_000.0, y: 500.0 }));
+        assert_eq!(document.mark(solid).and_then(|mark| mark.span), TimeSpan::new(1_000, 10_000, 10_000));
+        assert_eq!(document.undo_label(), Some(EditLabel::Resized));
+        view.dock_press(&document, x(1_000), Some(EditorTarget::ChipEnd(solid, ChipEnd::Start)));
+        view.dock_drag(&document, LogicalPoint { x: 40.0, y: 500.0 });
+        view.dock_release(&mut document, LogicalPoint { x: 40.0, y: 500.0 });
+        assert_eq!(document.mark(solid).and_then(|mark| mark.span), TimeSpan::new(0, 10_000, 10_000), "the whole video, never forced");
+        assert!(document.undo() && document.undo());
+        assert_eq!(document.mark(solid).and_then(|mark| mark.span), TimeSpan::new(1_000, 4_000, 10_000), "two pulls, two steps");
     }
 
     #[test]

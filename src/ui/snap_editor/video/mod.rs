@@ -1,5 +1,5 @@
 //! The video editor's part of the Hexsnap editor: what the chrome adds when
-//! the document is over a recording. The 96 DIP dock under the picture
+//! the document is over a recording. The 110 DIP dock under the picture
 //! (`dock` lays out its transport row, drawn by `transport_draw`, with the
 //! times in `readout`; the timeline under it is placed by `timeline` and drawn
 //! by `timeline_draw`), the Done menu of a video (`done_menu`), the status
@@ -305,7 +305,7 @@ mod tests {
         let view = EditorView::restored_video(&remembered, (1920, 1080), 96, VideoView::editing((960, 540), false, true));
         assert_eq!(view.done, EditorDone::Both);
         assert_eq!(view.remembered().done, EditorDone::Replace, "the editor's close does not rewrite what Done did for stills");
-        assert!(view.video.is_some() && view.dock_height() == 96.0);
+        assert!(view.video.is_some() && view.dock_height() == 110.0);
         let still = EditorView::restored(&remembered, (800, 450), 96, true);
         assert!(still.video.is_none() && still.dock_height() == 0.0 && still.picture_pixels().is_none());
     }

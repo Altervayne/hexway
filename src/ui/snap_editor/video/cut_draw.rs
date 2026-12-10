@@ -239,7 +239,7 @@ mod tests {
         for tag in offered_languages() {
             let catalog = Catalog::bundled(tag).expect("bundled");
             let words = dock_words(&measure, catalog, &cut_words(catalog, Some(4_120)));
-            let dock = LogicalRect { left: 53.0, top: 400.0, right: VIDEO_MINIMUM.width, bottom: 496.0 };
+            let dock = LogicalRect { left: 53.0, top: 400.0, right: VIDEO_MINIMUM.width, bottom: 510.0 };
             let boxes = dock_boxes(dock, &words);
             assert_ne!(boxes.tier, DockTier::Whole, "{tag}: the whole labels and times do not fit at the minimum");
             assert!(boxes.mark_in.time.is_none() && boxes.mark_out.time.is_none(), "{tag}: the mark times drop");
