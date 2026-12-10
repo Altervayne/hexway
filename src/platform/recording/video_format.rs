@@ -4,8 +4,9 @@
 //! BT.709 with limited range, with an average bit rate the encoder's rate
 //! control works around and, when named, a profile. A different input and
 //! output size asks the sink writer to scale. A recording asks for quality
-//! control around a tenth of a bit per pixel per frame and leaves the rest
-//! to the encoder; an export names each setting.
+//! control at level 60 around a tenth of a bit per pixel per frame, with a
+//! keyframe every two seconds, and leaves the rest to the encoder; an export
+//! names each setting.
 
 // -- Windows Imports --
 use windows::Win32::Media::MediaFoundation::{
@@ -21,6 +22,16 @@ use windows::core::GUID;
 /// pixel per frame: quality control spends more on a busy screen and less on
 /// a still one.
 const BITS_PER_PIXEL_TENTHS: u128 = 1;
+
+/// The quality level a recording asks. The hardware encoder's own 70 spent a
+/// fifth more on a busy screen and a third more on a still one, for a picture
+/// the owner could not tell apart (the size trial of 2026-12-10).
+const RECORDING_QUALITY: u32 = 60;
+
+/// Seconds from one keyframe of a recording to the next: half the keyframes
+/// of the encoder's own second, while a jump in the editor still decodes at
+/// most two seconds of frames.
+const RECORDING_KEYFRAME_SECONDS: u32 = 2;
 
 /// How the encoder spends its bits. A setting left as none stays the
 /// encoder's own.
@@ -47,16 +58,17 @@ pub(in crate::platform) struct EncoderSettings {
 
 impl EncoderSettings {
     /// What a recording of frames `output` large at `frame_rate` asks: quality
-    /// control around the recorder's average rate, the rest the encoder's.
+    /// control at the recording level around the recorder's average rate, a
+    /// keyframe every two seconds, the rest the encoder's.
     pub(super) fn recording((width, height): (u32, u32), frame_rate: u32) -> EncoderSettings {
         EncoderSettings {
             target_bits: average_bitrate(width, height, frame_rate),
             rate_mode: Some(eAVEncCommonRateControlMode_Quality.0 as u32),
-            quality: None,
+            quality: Some(RECORDING_QUALITY),
             ceiling: false,
             profile: None,
             b_frames: None,
-            gop: None,
+            gop: Some(frame_rate.saturating_mul(RECORDING_KEYFRAME_SECONDS)),
             b_frames_required: false,
         }
     }
@@ -154,10 +166,12 @@ mod tests {
     }
 
     #[test]
-    fn a_recording_asks_for_quality_control_around_its_average_and_nothing_else() {
+    fn a_recording_asks_for_quality_60_and_a_keyframe_every_two_seconds_and_nothing_else() {
         let settings = EncoderSettings::recording((1920, 1080), 30);
         assert_eq!(settings.target_bits, 6_220_800);
         assert_eq!(settings.rate_mode, Some(eAVEncCommonRateControlMode_Quality.0 as u32));
-        assert_eq!((settings.quality, settings.ceiling, settings.profile, settings.b_frames, settings.gop), (None, false, None, None, None));
+        assert_eq!((settings.quality, settings.gop), (Some(60), Some(60)));
+        assert_eq!((settings.ceiling, settings.profile, settings.b_frames, settings.b_frames_required), (false, None, None, false));
+        assert_eq!(EncoderSettings::recording((1920, 1080), 60).gop, Some(120), "the spacing is seconds, not frames");
     }
 }

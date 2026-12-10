@@ -185,8 +185,8 @@ mod tests {
     }
 
     #[test]
-    fn a_recording_asks_for_its_rate_control_alone() {
+    fn a_recording_asks_for_its_rate_control_quality_and_keyframe_spacing() {
         let names: Vec<&str> = asked_settings(EncoderSettings::recording((1920, 1080), 30)).iter().map(|(name, ..)| *name).collect();
-        assert_eq!(names, ["rate control"]);
+        assert_eq!(names, ["rate control", "quality", "keyframe spacing"]);
     }
 }
