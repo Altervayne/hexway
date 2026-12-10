@@ -19,6 +19,8 @@ const MOST_MOVIE_BOX: u64 = 1 << 24;
 const MOST_INDEX_BOX: u64 = 1 << 26;
 /// Media Foundation's time units in a second.
 const UNITS_PER_SECOND: i128 = 10_000_000;
+/// The same units in a millisecond.
+const UNITS_PER_MS: i64 = 10_000;
 
 /// The video track: its id and its time units a second.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +55,14 @@ pub(in crate::platform) fn keyframe_at_or_before(keyframes: &[i64], target: i64)
         0 => keyframes.first().copied(),
         after => Some(keyframes[after - 1]),
     }
+}
+
+/// Where a seek to `ms` goes, in 100-nanosecond units: the last instant of
+/// that millisecond. A frame belongs to the millisecond its start falls in,
+/// as a tick's time is cut to it, so the frame showing `ms` is the one
+/// showing that instant.
+pub(in crate::platform) fn seek_point(ms: u64) -> i64 {
+    (ms as i64 + 1) * UNITS_PER_MS - 1
 }
 
 /// The body of the movie box, walking the top-level boxes from the start

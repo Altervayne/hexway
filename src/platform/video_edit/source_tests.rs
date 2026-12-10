@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::keyframes::indexed_keyframes;
+use super::keyframes::{indexed_keyframes, seek_point};
 use super::reader::{self, Output};
 use super::source::{VideoSource, frame_length};
 use super::sound_source::SoundSource;
@@ -20,6 +20,20 @@ fn a_frame_lasts_one_period_of_its_rate() {
     assert_eq!(frame_length((30, 1)), 333_333);
     assert_eq!(frame_length((30_000, 1001)), 333_666);
     assert_eq!(frame_length((0, 1)), 333_333, "no rate: 30 a second");
+}
+
+#[test]
+fn an_exact_seek_to_a_tick_s_millisecond_shows_that_tick_s_frame_and_one_a_millisecond_before_the_frame_before() {
+    // The recorder's grid: tick `t` starts at t * 10^7 / 30, cut to the
+    // 100 ns, and the editor names it by its millisecond, cut the same way.
+    // An exact seek passes over the frames ending at or before its point.
+    let start = |tick: i64| tick * 10_000_000 / 30;
+    let shown = |ms: u64| (0..400).find(|&tick| start(tick + 1) > seek_point(ms)).expect("a frame");
+    for tick in 1..300 {
+        let ms = (start(tick) / 10_000) as u64;
+        assert_eq!(shown(ms), tick, "{ms} ms is tick {tick}");
+        assert_eq!(shown(ms - 1), tick - 1, "{} ms is still tick {}", ms - 1, tick - 1);
+    }
 }
 
 /// The keyframes of the file at `path`, as a read of its samples finds them.
@@ -69,12 +83,12 @@ fn a_recording_seeks_to_its_stored_keyframes_and_lands_on_the_frame_asked() {
             let frame = source.next_frame().expect("a frame").expect("a frame at the point, not the end");
             let took = begun.elapsed().as_secs_f64() * 1000.0;
             (slowest, total) = (slowest.max(took), total + took);
-            let shown = frame.time_ms() <= target as f64 + 0.5 && target as f64 <= frame.time_ms() + frame.length_ms() + 0.5;
+            let shown = frame.time_ms() < target as f64 + 1.0 && target as f64 <= frame.time_ms() + frame.length_ms() + 0.5;
             assert!(shown, "{target} ms shows {} ms", frame.time_ms());
             source.seek(target, false).expect("a keyframe seek");
             let keyframe = source.next_frame().expect("a frame").expect("a keyframe");
             let stored = scanned.iter().any(|&time| (time as f64 / 10_000.0 - keyframe.time_ms()).abs() < 0.01);
-            assert!(stored && keyframe.time_ms() <= target as f64 + 0.5, "{target} ms lands on {} ms", keyframe.time_ms());
+            assert!(stored && keyframe.time_ms() < target as f64 + 1.0, "{target} ms lands on {} ms", keyframe.time_ms());
         }
         println!(
             "source {variable} seeks=100 exact_mean_ms={:.1} exact_max_ms={slowest:.1} reopened={}",

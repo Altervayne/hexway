@@ -27,7 +27,7 @@ use windows::core::Interface;
 
 // -- Crate Imports --
 use super::frame_layout::{FrameLayout, frame_layout, frame_rows};
-use super::keyframes::{indexed_keyframes, keyframe_at_or_before};
+use super::keyframes::{indexed_keyframes, keyframe_at_or_before, seek_point};
 use super::reader::{self, Frame, Output, VIDEO};
 use super::{VideoEditFailure, VideoEditStep, failed_at, refused_at};
 use crate::platform::image_pixels::ImagePixels;
@@ -132,11 +132,11 @@ impl VideoSource {
         Ok(())
     }
 
-    /// Move to `ms`: the next frame is the keyframe at or before it, or,
-    /// when `exact`, the frame showing it. A file with no index can land
-    /// before the keyframe asked, so both decode forward to their frame.
+    /// Move to `ms` (`seek_point`): the next frame is the keyframe at or before
+    /// it, or, when `exact`, the frame showing it. A file with no index can
+    /// land before the keyframe asked, so both decode forward to their frame.
     pub fn seek(&mut self, ms: u64, exact: bool) -> Result<(), VideoEditFailure> {
-        let target = ms as i64 * UNITS_PER_MS;
+        let target = seek_point(ms);
         let keyframe = keyframe_at_or_before(&self.keyframes, target).unwrap_or(0);
         reader::seek(&self.reader, keyframe).map_err(failed_at(VideoEditStep::Seek))?;
         self.skip_before = Some(if exact { target } else { keyframe });
