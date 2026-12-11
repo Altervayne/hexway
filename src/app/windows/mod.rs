@@ -28,6 +28,8 @@ pub(super) mod pin_heal;
 mod pin_heal_tests;
 pub(super) mod pin_identity;
 pub(super) mod pin_target;
+#[cfg(test)]
+mod pin_target_tests;
 pub(super) mod preview_rules;
 pub(super) mod program_cache;
 pub(super) mod program_location;
