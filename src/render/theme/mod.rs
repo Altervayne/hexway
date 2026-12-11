@@ -16,6 +16,8 @@ mod dark_snapshot_tests;
 mod derive;
 mod ground;
 mod guards;
+#[cfg(test)]
+mod hide_tint_tests;
 pub mod ink_colours;
 mod instrument;
 #[cfg(test)]

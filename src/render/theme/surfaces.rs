@@ -158,6 +158,7 @@ pub(super) fn with_surfaces(ground: Ground, surfaces: SurfaceChoice, text: Optio
         palette.status_critical = critical_on(Rgb8::from_color(palette.surface_raised), ground);
     }
     palette.texture_dot = palette.text_primary.with_alpha(base.texture_dot.alpha);
+    palette.hide_tint = palette.text_primary.with_alpha(base.hide_tint.alpha);
     palette.scrim = palette.surface_base.with_alpha(SCRIM_ALPHA);
     palette
 }

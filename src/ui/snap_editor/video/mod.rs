@@ -18,6 +18,8 @@
 
 // Submodules.
 mod cant_edit;
+#[cfg(test)]
+mod chip_colour_tests;
 mod cut_draw;
 mod dock;
 mod dock_input;

@@ -65,6 +65,9 @@ pub struct Palette {
     pub shadow_key: Color,
     pub shadow_ambient: Color,
     pub texture_dot: Color,
+    /// A hide mark's chip on the video timeline: the primary text over the
+    /// bar, so a hide reads apart from a text span's control-coloured chip.
+    pub hide_tint: Color,
     /// Start's tiles and chips at rest, hovered and pressed.
     pub plate_rest: Color,
     pub plate_hover: Color,
@@ -92,6 +95,10 @@ pub(super) const ACCENT_WASH_ALPHA: f32 = 0.14;
 pub(super) const ACCENT_OPEN_ALPHA: f32 = 0.18;
 pub(super) const ACCENT_WASH_STRONG_ALPHA: f32 = 0.25;
 pub(super) const TEXT_SELECTION_ALPHA: f32 = 0.35;
+
+/// The hide chip's tint, as alphas over the primary text on each ground.
+pub(super) const HIDE_TINT_ALPHA: f32 = 0.20;
+pub(super) const HIDE_TINT_ALPHA_LIGHT: f32 = 0.18;
 
 /// The hover veil's strength over the base surface and over a plate.
 pub const HOVER_VEIL_ON_SURFACE: f32 = 0.075;
@@ -157,6 +164,7 @@ impl Palette {
         shadow_key: BLACK.with_alpha(0.40),
         shadow_ambient: BLACK.with_alpha(0.30),
         texture_dot: TEXT_PRIMARY.with_alpha(0.035),
+        hide_tint: TEXT_PRIMARY.with_alpha(HIDE_TINT_ALPHA),
         plate_rest: Color::from_rgb8(0x21, 0x1C, 0x16),
         plate_hover: Color::from_rgb8(0x2A, 0x23, 0x1C),
         plate_pressed: Color::from_rgb8(0x33, 0x2B, 0x22),
@@ -201,6 +209,7 @@ impl Palette {
         shadow_key: BLACK.with_alpha(0.16),
         shadow_ambient: BLACK.with_alpha(0.10),
         texture_dot: LIGHT_TEXT_PRIMARY.with_alpha(0.035),
+        hide_tint: LIGHT_TEXT_PRIMARY.with_alpha(HIDE_TINT_ALPHA_LIGHT),
         plate_rest: Color::from_rgb8(0xE8, 0xE3, 0xDA),
         plate_hover: Color::from_rgb8(0xE3, 0xDD, 0xD3),
         plate_pressed: Color::from_rgb8(0xDF, 0xD8, 0xCC),

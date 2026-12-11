@@ -147,14 +147,22 @@ fn handle_rects(chip: LogicalRect) -> [LogicalRect; 2] {
     [chip.left - HANDLE_REACH, chip.right + HANDLE_REACH - HANDLE_WIDTH].map(|left| LogicalRect { left, right: left + HANDLE_WIDTH, ..chip })
 }
 
+/// A chip's fill, outline and text ink: the accent wash selected; at rest a
+/// text chip on the control surface and a hide on its own tint, in the
+/// primary text the tint is made to carry.
+pub(super) fn chip_colours(palette: &Palette, chip: &ChipBox) -> (Color, Color, Color) {
+    match (chip.selected, chip.kind) {
+        (true, _) => (palette.accent_wash_strong, palette.accent, palette.text_primary),
+        (false, ChipKind::Text) => (palette.surface_control, palette.stroke_strong, palette.text_secondary),
+        (false, _) => (palette.hide_tint, palette.stroke_strong, palette.text_primary),
+    }
+}
+
 /// A chip on the lane: its plate, its text clipped to it and, when
 /// `handled`, the two handles on its ends.
 fn draw_chip(context: &mut RenderContext<'_>, (palette, style): (&Palette, BarStyle), chip: &ChipBox, handled: bool) -> Result<(), RenderError> {
     let plate = control_plate(style, chip.bounds, CHIP_RADIUS);
-    let (fill, outline, ink) = match chip.selected {
-        true => (palette.accent_wash_strong, palette.accent, palette.text_primary),
-        false => (palette.surface_control, palette.stroke_strong, palette.text_secondary),
-    };
+    let (fill, outline, ink) = chip_colours(palette, chip);
     context.fill_shape(&plate, Fill::Solid(fill))?;
     context.outline_shape(&plate, outline)?;
     if chip.kind != ChipKind::Text {
