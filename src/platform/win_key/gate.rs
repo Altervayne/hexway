@@ -1,6 +1,7 @@
 //! The Windows key hook's two small decisions, kept pure so they are tested
-//! without Windows: whether the gate lets the hook take anything, and whether
-//! the Windows key counts as held at a key event.
+//! without Windows: whether the gate lets the hook take anything, whether the
+//! Windows key counts as held at a key event, and whether a pressed key was
+//! already down.
 
 /// Whether the hook takes anything now: a switch is on and the app in front
 /// is not excluded. `excluded` asks which app is in front, so it runs only
@@ -19,6 +20,14 @@ pub(super) fn win_held_from(ours: bool, is_win: bool, tracked: bool, down: bool,
     ours || (is_win && (!tracked || down)) || read()
 }
 
+/// Whether Windows already had a pressed key down: the repeat of a key held
+/// from before the hold. `read` is Windows' own state of that key, before
+/// this event, and runs only for a press of a key other than Win while a hold
+/// is tracked.
+pub(super) fn already_down_from(ours: bool, is_win: bool, tracked: bool, down: bool, read: impl FnOnce() -> bool) -> bool {
+    !ours && !is_win && tracked && down && read()
+}
+
 // #########
 // # Tests #
 // #########
@@ -26,7 +35,7 @@ pub(super) fn win_held_from(ours: bool, is_win: bool, tracked: bool, down: bool,
 #[cfg(test)]
 mod tests {
     use super::super::rules::{HookDirective, HookGate, HookKey, HookRules, VK_LWIN, WinChord, WinKeyConfig};
-    use super::{gate_allows, win_held_from};
+    use super::{already_down_from, gate_allows, win_held_from};
 
     #[test]
     fn the_gate_closes_for_no_switch_or_an_excluded_app_only_and_asks_for_the_app_only_when_listed() {
@@ -49,7 +58,7 @@ mod tests {
     fn with_the_gate_open_a_win_press_windows_never_registered_is_still_not_taken() {
         let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
         let gate = HookGate { take: gate_allows(config.takes_anything(), false, || unreachable!("nothing is excluded")) };
-        let key = |down, win_held| HookKey { vk: VK_LWIN, down, ours: false, win_held };
+        let key = |down, win_held| HookKey { vk: VK_LWIN, down, ours: false, win_held, already_down: false };
         let mut rules = HookRules::default();
         assert_eq!(rules.on_key(key(true, true), &config, gate), HookDirective::Pass);
         // A game's own hook swallowed the press: Windows reports the key up.
@@ -78,5 +87,37 @@ mod tests {
         assert_eq!(read(false, true, true, false, true), (true, true), "tracked Win release, registered");
         assert_eq!(read(false, false, true, true, false), (false, true), "tracked other key");
         assert_eq!(read(true, false, true, true, false), (true, false), "Hexway's own key");
+    }
+
+    #[test]
+    fn a_key_is_read_as_already_down_only_for_a_tracked_press_of_another_key() {
+        let read = |ours, is_win, tracked, down, state: bool| {
+            let mut reads = 0;
+            let already = already_down_from(ours, is_win, tracked, down, || {
+                reads += 1;
+                state
+            });
+            (already, reads == 1)
+        };
+        assert_eq!(read(false, false, true, true, true), (true, true), "a repeat of a key held from before");
+        assert_eq!(read(false, false, true, true, false), (false, true), "a fresh press");
+        assert_eq!(read(false, false, false, true, true), (false, false), "no hold tracked");
+        assert_eq!(read(false, false, true, false, true), (false, false), "a release");
+        assert_eq!(read(false, true, true, true, true), (false, false), "the Windows key");
+        assert_eq!(read(true, false, true, true, true), (false, false), "Hexway's own key");
+    }
+
+    #[test]
+    fn a_key_held_from_before_win_reaches_the_system_both_ways() {
+        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
+        let gate = HookGate { take: true };
+        let mut rules = HookRules::default();
+        let win = HookKey { vk: VK_LWIN, down: true, ours: false, win_held: true, already_down: false };
+        rules.on_key(win, &config, gate);
+        // Windows still holds the B pressed before Win: its repeat and release pass.
+        let already_down = already_down_from(false, false, rules.win_down(), true, || true);
+        let b = HookKey { vk: 0x42, down: true, ours: false, win_held: true, already_down };
+        assert_eq!(rules.on_key(b, &config, gate), HookDirective::Pass);
+        assert_eq!(rules.on_key(HookKey { down: false, already_down: false, ..b }, &config, gate), HookDirective::Pass);
     }
 }

@@ -53,8 +53,14 @@ pub(super) fn is_own_injection(vk: u32) -> bool {
 /// Whether Windows itself reports a Windows key down. In the hook it reflects
 /// every earlier event, and Hexway never swallows a Win press.
 pub(super) fn windows_key_down() -> bool {
+    key_down(VK_LWIN) || key_down(VK_RWIN)
+}
+
+/// Whether Windows itself reports `vk` down. In the hook it reflects every
+/// earlier event but not the current one, and never a press Hexway swallowed.
+pub(super) fn key_down(vk: u32) -> bool {
     // SAFETY: reads the system's key state; no pointers.
-    unsafe { GetAsyncKeyState(VK_LWIN as i32) < 0 || GetAsyncKeyState(VK_RWIN as i32) < 0 }
+    unsafe { GetAsyncKeyState(vk as i32) < 0 }
 }
 
 /// A key press and release, with Hexway's mark.

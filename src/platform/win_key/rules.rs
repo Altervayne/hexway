@@ -42,13 +42,16 @@ impl WinKeyConfig {
 /// One key event, as the hook decodes it. `ours` marks Hexway's own injected
 /// keys (matched by virtual key and a short window, so an on-screen
 /// keyboard's injected keys still count). `win_held` is whether Windows itself
-/// reports a Windows key down at this event.
+/// reports a Windows key down at this event. `already_down` is whether Windows
+/// already had this key down before a press: the repeat of a key held from
+/// before the hold, whose press the system saw and whose release it must see.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HookKey {
     pub vk: u32,
     pub down: bool,
     pub ours: bool,
     pub win_held: bool,
+    pub already_down: bool,
 }
 
 /// Whether the hook takes anything right now: false while an excluded app is
@@ -197,7 +200,9 @@ impl HookRules {
         if !key.down {
             return HookDirective::Pass;
         }
-        if config.shortcuts {
+        // A key held from before the hold is no chord key: the system saw its
+        // press, so its repeats and its release pass like any other key's.
+        if config.shortcuts && !key.already_down {
             if let Some(number) = digit(key.vk) {
                 self.pending = Some(PendingKey::Digit(number));
                 return HookDirective::Swallow;
@@ -282,21 +287,27 @@ mod tests {
     const TAKE: bool = true;
 
     fn down(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false, win_held: true }
+        HookKey { vk, down: true, ours: false, win_held: true, already_down: false }
     }
 
     fn up(vk: u32) -> HookKey {
-        HookKey { vk, down: false, ours: false, win_held: true }
+        HookKey { vk, down: false, ours: false, win_held: true, already_down: false }
     }
 
     /// A key event after Windows' own state lost the Windows key (its release
     /// went to the lock screen).
     fn after_release(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false, win_held: false }
+        HookKey { vk, down: true, ours: false, win_held: false, already_down: false }
     }
 
     fn after_release_up(vk: u32) -> HookKey {
-        HookKey { vk, down: false, ours: false, win_held: false }
+        HookKey { vk, down: false, ours: false, win_held: false, already_down: false }
+    }
+
+    /// The auto-repeat of a key pressed before the Windows key: its press
+    /// already reached the system.
+    fn repeat(vk: u32) -> HookKey {
+        HookKey { vk, down: true, ours: false, win_held: true, already_down: true }
     }
 
     fn fresh() -> HookRules {
@@ -479,7 +490,7 @@ mod tests {
     fn hexways_own_injected_keys_are_ignored_and_never_count() {
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
-        let ours = HookKey { vk: VK_CONTROL, down: true, ours: true, win_held: true };
+        let ours = HookKey { vk: VK_CONTROL, down: true, ours: true, win_held: true, already_down: false };
         assert_eq!(rules.on_key(ours, &both(), HookGate { take: TAKE }), PASS);
         assert_eq!(rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
             HookDirective::TakeChord(vec![WinChord::Start]),
@@ -519,7 +530,7 @@ mod tests {
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
         rules.on_key(down(VK_B), &both(), HookGate { take: TAKE });
-        let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false };
+        let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false, already_down: false };
         assert_eq!(
             rules.on_key(win_up, &both(), HookGate { take: TAKE }),
             HookDirective::FlushInject(InjectedKey { vk: VK_B }),
@@ -534,7 +545,7 @@ mod tests {
 
     #[test]
     fn a_win_press_windows_never_registered_is_never_a_tap_or_a_chord() {
-        let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false };
+        let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false, already_down: false };
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
         assert_eq!(rules.on_key(win_up, &both(), HookGate { take: TAKE }), PASS, "no Start");
@@ -563,6 +574,36 @@ mod tests {
             rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }),
             SWALLOW,
             "Quick Link, not Win+Shift+X"
+        );
+    }
+
+    #[test]
+    fn a_chord_key_held_from_before_win_passes_its_repeats_and_its_release() {
+        for vk in [VK_B, VK_T, VK_X, 0x33] {
+            // Released while Win is still held.
+            let mut rules = fresh();
+            rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+            assert_eq!(rules.on_key(repeat(vk), &both(), HookGate { take: TAKE }), PASS, "{vk:#x} repeat");
+            assert_eq!(rules.on_key(up(vk), &both(), HookGate { take: TAKE }), PASS, "{vk:#x} is not left down");
+            assert_eq!(rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }), PASS, "{vk:#x} no chord");
+            // Released after Win.
+            let mut rules = fresh();
+            rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+            assert_eq!(rules.on_key(repeat(vk), &both(), HookGate { take: TAKE }), PASS, "{vk:#x} repeat");
+            assert_eq!(rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }), PASS, "{vk:#x} no chord");
+            assert_eq!(rules.on_key(up(vk), &both(), HookGate { take: TAKE }), PASS, "{vk:#x} is not left down");
+        }
+        // A fresh press of the same key in the next hold is Hexway's again.
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(repeat(VK_B), &both(), HookGate { take: TAKE });
+        rules.on_key(up(VK_B), &both(), HookGate { take: TAKE });
+        rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(VK_B), &both(), HookGate { take: TAKE }), SWALLOW);
+        assert_eq!(
+            rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
+            HookDirective::TakeChord(vec![WinChord::Tray])
         );
     }
 

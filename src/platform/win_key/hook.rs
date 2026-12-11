@@ -8,11 +8,12 @@
 //! silently removes it (WK-12). Its stop is in `stop`.
 
 // Submodules.
+mod pressed;
 mod stop;
 
 // -- Std Imports --
 use std::cell::RefCell;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -26,11 +27,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
-use super::gate::{gate_allows, win_held_from};
+use super::gate::{already_down_from, gate_allows, win_held_from};
 use super::inject;
 use super::rules::{
     HookDirective, HookGate, HookKey, HookRules, VK_LWIN, VK_RWIN, WinChord, WinKeyConfig,
 };
+use pressed::note_chord;
+pub(super) use pressed::take_pressed_chords;
 use crate::platform::SystemEvent;
 use crate::platform::tray::trace_win_key;
 use crate::platform::worker_wakeup::WorkerPoster;
@@ -42,18 +45,18 @@ const HEALTH_CHECK: Duration = Duration::from_secs(30);
 /// start (WK-12).
 const REMOVAL_GRACE: Duration = Duration::from_secs(60);
 
-/// The chords pressed and not yet taken, oldest first. The hook thread notes
-/// them and the UI thread takes them, so the queue is shared, never per thread.
-static PRESSED: Mutex<Vec<WinChord>> = Mutex::new(Vec::new());
-
 thread_local! {
     static RULES: RefCell<HookRules> = RefCell::new(HookRules::default());
 }
 
+/// The live configuration, swapped whole on a change, so the callback takes
+/// it with a reference count, never a copy of its exclusion list.
+type SharedConfig = Arc<RwLock<Arc<WinKeyConfig>>>;
+
 /// What the callback needs that it cannot hold itself: the live
 /// configuration and the host's poster.
 struct HookContext {
-    config: Arc<RwLock<WinKeyConfig>>,
+    config: SharedConfig,
     poster: WorkerPoster,
 }
 
@@ -63,26 +66,11 @@ thread_local! {
     static THREAD_ID: RefCell<Option<u32>> = const { RefCell::new(None) };
 }
 
-/// Note a chord the app takes at the next handler call.
-fn note_chord(chord: WinChord) {
-    if let Ok(mut pressed) = PRESSED.lock() {
-        pressed.push(chord);
-    }
-}
-
-/// Every chord pressed since the last call, oldest first.
-pub(super) fn take_pressed_chords() -> Vec<WinChord> {
-    let Ok(mut pressed) = PRESSED.lock() else {
-        return Vec::new();
-    };
-    std::mem::take(&mut *pressed)
-}
-
 /// Start the hook thread with `config`, waking `poster`'s window with
 /// `SystemEvent::WinChordPressed` when a chord is taken. Returns `None` when
 /// the hook cannot be installed.
 pub fn start(config: WinKeyConfig, poster: WorkerPoster) -> Option<WinKeyHook> {
-    let shared = Arc::new(RwLock::new(config));
+    let shared = Arc::new(RwLock::new(Arc::new(config)));
     let thread_config = Arc::clone(&shared);
     let (id_sender, id_receiver) = std::sync::mpsc::channel();
     let thread = std::thread::Builder::new()
@@ -94,23 +82,28 @@ pub fn start(config: WinKeyConfig, poster: WorkerPoster) -> Option<WinKeyHook> {
     Some(WinKeyHook { config: shared, thread_id, thread: Some(thread) })
 }
 
-/// Replace the hook's live configuration (WK-15: an off switch applies at once).
+/// Replace the hook's live configuration (WK-15: an off switch applies at
+/// once). The new value is built and the old one freed outside the lock, so
+/// the hook's read never waits on the allocator.
 pub fn set_config(hook: &WinKeyHook, config: WinKeyConfig) {
-    if let Ok(mut held) = hook.config.write() {
-        *held = config;
-    }
+    let config = Arc::new(config);
+    let previous = match hook.config.write() {
+        Ok(mut held) => std::mem::replace(&mut *held, config),
+        Err(_) => return,
+    };
+    drop(previous);
 }
 
 /// The running hook: its thread and live configuration. Dropping posts the
 /// thread a quit message and joins it, waiting a moment at most; the hook
 /// itself dies with its thread.
 pub struct WinKeyHook {
-    config: Arc<RwLock<WinKeyConfig>>,
+    config: SharedConfig,
     thread_id: u32,
     thread: Option<JoinHandle<()>>,
 }
 
-fn hook_main(config: Arc<RwLock<WinKeyConfig>>, poster: WorkerPoster, id_sender: std::sync::mpsc::Sender<u32>) {
+fn hook_main(config: SharedConfig, poster: WorkerPoster, id_sender: std::sync::mpsc::Sender<u32>) {
     THREAD_ID.with(|id| *id.borrow_mut() = Some(unsafe { GetCurrentThreadId() }));
     let _ = id_sender.send(unsafe { GetCurrentThreadId() });
     CONTEXT.with(|context| *context.borrow_mut() = Some(HookContext { config, poster }));
@@ -207,38 +200,36 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     }
     // SAFETY: the caller guarantees a KBDLLHOOKSTRUCT for keyboard events.
     let event = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+    let is_win = event.vkCode == VK_LWIN || event.vkCode == VK_RWIN;
+    let tracked = RULES.with(|rules| rules.borrow().win_down());
+    if !is_win && !tracked {
+        return unsafe { CallNextHookEx(None, code, wparam, lparam) };
+    }
+    // A short read that takes a reference, never a copy.
     let config = CONTEXT.with(|context| {
         context
             .borrow()
             .as_ref()
-            .and_then(|context| context.config.read().ok().map(|held| held.clone()))
+            .and_then(|context| context.config.read().ok().map(|held| Arc::clone(&held)))
     });
     let Some(config) = config else {
         return unsafe { CallNextHookEx(None, code, wparam, lparam) };
     };
-    let is_win = event.vkCode == VK_LWIN || event.vkCode == VK_RWIN;
-    if !is_win && !RULES.with(|rules| rules.borrow().win_down()) {
-        return unsafe { CallNextHookEx(None, code, wparam, lparam) };
-    }
     let ours = event.flags.0 & LLKHF_INJECTED.0 != 0 && inject::is_own_injection(event.vkCode);
+    let down = wparam_is_down(wparam);
     // Windows' own key state is read only for a tracked hold, where it proves
     // the hold is real: a Win release lost to the lock screen never clears it,
     // and a Win press another hook swallowed is never taken. A Win press and
     // Hexway's own keys need no read.
-    let tracked = RULES.with(|rules| rules.borrow().win_down());
-    let win_held = win_held_from(ours, is_win, tracked, wparam_is_down(wparam), inject::windows_key_down);
+    let win_held = win_held_from(ours, is_win, tracked, down, inject::windows_key_down);
     if !win_held {
         trace_win_key(|| {
             let pending = RULES.with(|rules| rules.borrow().pending_label());
             format!("hold dropped: Windows reports the Windows key up; pending {pending}")
         });
     }
-    let key = HookKey {
-        vk: event.vkCode,
-        down: wparam_is_down(wparam),
-        ours,
-        win_held,
-    };
+    let already_down = already_down_from(ours, is_win, tracked, down, || inject::key_down(event.vkCode));
+    let key = HookKey { vk: event.vkCode, down, ours, win_held, already_down };
     let gate = HookGate { take: gate_open(&config) };
     let directive = RULES.with(|rules| rules.borrow_mut().on_key(key, &config, gate));
     match directive {
@@ -273,30 +264,4 @@ fn wparam_is_down(wparam: WPARAM) -> bool {
 fn gate_open(config: &WinKeyConfig) -> bool {
     let excluded = &config.exclusions;
     gate_allows(config.takes_anything(), !excluded.is_empty(), || inject::foreground_excluded(excluded))
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::super::rules::WinChordMods;
-    use super::{WinChord, note_chord, take_pressed_chords};
-
-    #[test]
-    fn a_chord_noted_on_the_hook_thread_is_taken_on_another_thread() {
-        let _ = take_pressed_chords();
-        std::thread::spawn(|| {
-            note_chord(WinChord::Start);
-            note_chord(WinChord::Number(2, WinChordMods::default()));
-        })
-        .join()
-        .expect("the noting thread");
-        assert_eq!(
-            take_pressed_chords(),
-            vec![WinChord::Start, WinChord::Number(2, WinChordMods::default())]
-        );
-        assert!(take_pressed_chords().is_empty(), "each chord is taken once");
-    }
 }
