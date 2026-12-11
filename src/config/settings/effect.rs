@@ -26,7 +26,7 @@ pub enum SettingsEffect {
 }
 
 /// The keys only Start reads.
-const START_KEYS: [SettingKey; 9] = [
+const START_KEYS: [SettingKey; 10] = [
     SettingKey::StartSide,
     SettingKey::StartSideItems,
     SettingKey::StartLockLayout,
@@ -36,6 +36,7 @@ const START_KEYS: [SettingKey; 9] = [
     SettingKey::AccountPictureFocus,
     SettingKey::AccountPictureZoom,
     SettingKey::AccountLayout,
+    SettingKey::AccountNotchSize,
 ];
 
 /// What `operations` ask for: the most any one of them does.

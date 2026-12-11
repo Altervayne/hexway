@@ -11,8 +11,8 @@ use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
     BarAlignment, BarForm, BarModule, BarWidth, CentredMediaPlace, ColourMode, Details, Edit, HiveMode, HotkeyScreen,
-    LookPreset, MediaLinger, MediaPlace, NewScreens, PanelSide, StartButtonMode, StartButtonSearch, WindowButtons,
-    WindowExpand, WindowGrouping, WindowScope,
+    LookPreset, MediaLinger, MediaPlace, NewScreens, NotchSize, PanelSide, StartButtonMode, StartButtonSearch,
+    WindowButtons, WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -41,6 +41,7 @@ pub(in crate::ui) const WINDOW_SCOPES: [WindowScope; 3] = [
 const START_BUTTONS: [StartButtonMode; 2] = [StartButtonMode::Logo, StartButtonMode::Icon];
 const START_SEARCHES: [StartButtonSearch; 2] = [StartButtonSearch::WhenRoom, StartButtonSearch::Off];
 const PANEL_SIDES: [PanelSide; 2] = [PanelSide::Left, PanelSide::Right];
+const NOTCH_SIZES: [NotchSize; 3] = [NotchSize::Small, NotchSize::Medium, NotchSize::Large];
 const LINGERS: [MediaLinger; 3] = [MediaLinger::TenMinutes, MediaLinger::UntilClosed, MediaLinger::Off];
 /// The alignments, in the rows' order.
 pub(in crate::ui) const ALIGNMENTS: [BarAlignment; 2] = [BarAlignment::Left, BarAlignment::Centred];
@@ -108,6 +109,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         RowId::StartButtonSearch => position(&START_SEARCHES, &look.start_button.search),
         RowId::PanelSide => position(&PANEL_SIDES, &settings.start_side),
         RowId::AccountLayout => super::account_layout_row::chosen(model),
+        RowId::NotchSize => position(&NOTCH_SIZES, &settings.account.notch_size),
         RowId::HiveOwnMode => super::editor::hive_editor::chosen_mode(model),
         RowId::Surfaces => super::colours::surfaces_chosen(model),
         RowId::Mode => position(&ColourMode::ALL, &look.mode),
@@ -173,6 +175,7 @@ pub(in crate::ui) fn option_edits(
         RowId::StartButton => vec![Edit::StartButton(*START_BUTTONS.get(index)?)],
         RowId::StartButtonSearch => vec![Edit::StartButtonSearch(*START_SEARCHES.get(index)?)],
         RowId::PanelSide => vec![Edit::StartSide(*PANEL_SIDES.get(index)?)],
+        RowId::NotchSize => vec![Edit::AccountNotchSize(*NOTCH_SIZES.get(index)?)],
         RowId::Mode => vec![Edit::Mode(*ColourMode::ALL.get(index)?)],
         _ => return None,
     };

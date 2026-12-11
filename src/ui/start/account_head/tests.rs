@@ -3,7 +3,7 @@
 
 // -- Crate Imports --
 use super::{HeadGeometry, NameFace, break_name};
-use crate::config::AccountLayout;
+use crate::config::{AccountLayout, NotchSize};
 use crate::render::LogicalRect;
 use crate::ui::QuickAction;
 use crate::ui::start::commands::{SideSlot, SideTarget};
@@ -26,7 +26,7 @@ fn at(side_left: f32, [left, top, right, bottom]: [f32; 4]) -> LogicalRect {
 }
 
 fn head(layout: AccountLayout) -> HeadGeometry {
-    HeadGeometry::of(layout, 0.0, start_size(8).height)
+    HeadGeometry::of(layout, NotchSize::Medium, 0.0, start_size(8).height)
 }
 
 fn action(label: &str) -> SideSlot {
@@ -57,7 +57,7 @@ fn eleven() -> Vec<SideSlot> {
 /// The items shown (dividers apart) and the entries in "+N", at `rows`.
 fn cost(layout: AccountLayout, items: &[SideSlot], rows: u32) -> (usize, usize) {
     let height = start_size(rows).height;
-    let top = HeadGeometry::of(layout, 0.0, height).items_top;
+    let top = HeadGeometry::of(layout, NotchSize::Medium, 0.0, height).items_top;
     let placed = side_layout(items, height, top);
     let shown = placed.slots.iter().filter(|slot| items[slot.index] != SideSlot::Divider).count();
     (shown, placed.more.map_or(0, |more| more.count))
@@ -79,7 +79,7 @@ fn each_panel_layout_sits_where_the_mockup_puts_it() {
     ];
     for side_left in [0.0, 600.0] {
         for (layout, plate, (side, left, top), name, field, menu_top, items_top) in cases {
-            let found = HeadGeometry::of(layout, side_left, 440.0);
+            let found = HeadGeometry::of(layout, NotchSize::Medium, side_left, 440.0);
             assert_eq!(found.plate, Some(at(side_left, plate)), "{layout:?} plate");
             assert_eq!(found.hit, at(side_left, plate), "{layout:?} hit");
             assert_eq!(found.avatar_side, side, "{layout:?} avatar side");
@@ -129,7 +129,7 @@ fn the_avatar_centres_on_the_axis_or_the_panel() {
 
 #[test]
 fn the_notch_hangs_28_over_the_edge_with_a_bite_of_radius_32_on_the_panels_middle() {
-    let found = HeadGeometry::of(AccountLayout::Notch, 600.0, 440.0);
+    let found = HeadGeometry::of(AccountLayout::Notch, NotchSize::Medium, 600.0, 440.0);
     assert_eq!(found.overhang, 28.0);
     assert_eq!(found.avatar.top, -found.overhang);
     assert_eq!(found.bite, Some(LogicalRect { left: 696.0, top: -32.0, right: 760.0, bottom: 32.0 }));
@@ -153,13 +153,13 @@ fn in_search_and_footer_leave_the_side_head_empty_and_start_the_items_at_16() {
     assert_eq!(search.name, None);
     assert_eq!(search.field, LogicalRect { left: 304.0, top: 0.0, right: 840.0, bottom: 56.0 });
     assert_eq!((search.menu.point.x, search.menu.point.y, search.menu.opens_up), (268.0, 60.0, false));
-    let right = HeadGeometry::of(AccountLayout::InSearch, 600.0, 440.0);
+    let right = HeadGeometry::of(AccountLayout::InSearch, NotchSize::Medium, 600.0, 440.0);
     assert_eq!((right.avatar.left, right.menu.point.x), (16.0, 12.0), "the column's left follows the side");
 }
 
 #[test]
 fn footer_puts_the_account_on_the_foot_line_with_gear_and_power_moved_right() {
-    let found = HeadGeometry::of(AccountLayout::Footer, 0.0, 440.0);
+    let found = HeadGeometry::of(AccountLayout::Footer, NotchSize::Medium, 0.0, 440.0);
     let foot_top = 400.0;
     assert_eq!(found.hit, LogicalRect { left: 12.0, top: foot_top, right: 164.0, bottom: foot_top + 32.0 });
     assert_eq!(found.avatar, LogicalRect { left: 18.0, top: foot_top + 2.0, right: 46.0, bottom: foot_top + 30.0 });
@@ -227,4 +227,49 @@ fn a_name_breaks_after_the_longest_run_of_whole_words_that_fits() {
     assert_eq!(break_name("Extraordinarily Long", 40.0, width), ("Extraordinarily", "Long"));
     assert_eq!(break_name("  Ada   Lovelace  ", 80.0, width), ("Ada", "Lovelace"));
     assert_eq!(break_name("", 40.0, width), ("", ""));
+}
+
+#[test]
+fn the_notch_moves_its_head_by_half_the_pictures_growth_and_medium_is_unchanged() {
+    // Size: avatar side, overhang, bite radius, then the plate's, name's and
+    // field's tops and bottoms, the menu's top and the items' top.
+    let cases = [
+        (NotchSize::Small, 44.0, 22.0, 26.0, [28.0, 58.0], [30.0, 54.0], [26.0, 58.0], 62.0, 70.0),
+        (NotchSize::Medium, 56.0, 28.0, 32.0, [34.0, 64.0], [36.0, 60.0], [32.0, 64.0], 68.0, 76.0),
+        (NotchSize::Large, 72.0, 36.0, 40.0, [42.0, 72.0], [44.0, 68.0], [40.0, 72.0], 76.0, 84.0),
+    ];
+    for (size, side, overhang, radius, [plate_top, plate_bottom], [name_top, name_bottom], [field_top, field_bottom], menu_top, items_top) in cases {
+        let found = HeadGeometry::of(AccountLayout::Notch, size, 600.0, 440.0);
+        assert_eq!((found.avatar_side, found.overhang), (side, overhang), "{size:?}");
+        let middle = 600.0 + SIDE_WIDTH / 2.0;
+        let avatar = LogicalRect { left: middle - side / 2.0, top: -overhang, right: middle + side / 2.0, bottom: side - overhang };
+        assert_eq!(found.avatar, avatar, "{size:?}: half above the frame, on the panel's middle");
+        let bite = LogicalRect { left: middle - radius, top: -radius, right: middle + radius, bottom: radius };
+        assert_eq!(found.bite, Some(bite), "{size:?}: a 4 DIP ring around the avatar");
+        assert_eq!(found.plate, Some(at(600.0, [12.0, plate_top, 244.0, plate_bottom])), "{size:?}");
+        assert_eq!(found.name.map(|name| name.rect), Some(at(600.0, [20.0, name_top, 236.0, name_bottom])), "{size:?}");
+        assert_eq!(found.field, at(600.0, [16.0, field_top, 240.0, field_bottom]), "{size:?}");
+        assert_eq!((found.menu.point.y, found.items_top), (menu_top, items_top), "{size:?}");
+    }
+    for layout in LAYOUTS.into_iter().filter(|layout| *layout != AccountLayout::Notch) {
+        let medium = HeadGeometry::of(layout, NotchSize::Medium, 600.0, 440.0);
+        for size in [NotchSize::Small, NotchSize::Large] {
+            assert_eq!(HeadGeometry::of(layout, size, 600.0, 440.0), medium, "{layout:?} ignores the notch's size");
+        }
+    }
+}
+
+#[test]
+fn a_large_notch_costs_the_eleven_item_list_a_row_where_a_small_one_costs_none() {
+    let at_size = |size| {
+        ROWS.map(|rows| {
+            let height = start_size(rows).height;
+            let top = HeadGeometry::of(AccountLayout::Notch, size, 0.0, height).items_top;
+            side_layout(&eleven(), height, top).slots.iter().filter(|slot| eleven()[slot.index] != SideSlot::Divider).count()
+        })
+    };
+    let compact = table(AccountLayout::Compact, &eleven()).map(|(shown, _)| shown);
+    assert_eq!(at_size(NotchSize::Small), compact);
+    assert_eq!(at_size(NotchSize::Medium), compact);
+    assert_eq!(at_size(NotchSize::Large), [5, 8, 10, 10], "one item fewer at six rows");
 }

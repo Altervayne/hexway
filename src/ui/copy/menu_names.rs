@@ -35,6 +35,9 @@ pub const ADMINISTRATOR_SOME: PluralKey<0> = PluralKey::new("window_menu.adminis
 pub const PIN_NO_PROGRAM: TextKey = TextKey::new("window_menu.pin_no_program");
 pub const PIN_WITH_OPTIONS: TextKey = TextKey::new("window_menu.pin_with_options");
 pub const PIN_ALREADY: TextKey = TextKey::new("window_menu.pin_already");
+/// On the run chip: how many stored pins and tiles now open the installed
+/// app that runs their program.
+pub const PINS_UPDATED: PluralKey<0> = PluralKey::new("window_menu.pins_updated", []);
 
 /// A window button menu's jump list: its headings over Windows' recent and
 /// frequent items and the app's tasks, a section's "more" row, a recent

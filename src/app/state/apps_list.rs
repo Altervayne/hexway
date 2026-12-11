@@ -10,13 +10,15 @@
 //! for it (`shown_apps`), from each list and the names their programs give
 //! themselves (`program_names`), which a change and each new list read again;
 //! the person may point one at the app now listed (`update_target`), and open
-//! the folder of the program a button stands for (`slot_location`).
+//! the folder of the program a button stands for (`slot_location`). A stored
+//! pin or tile of a program a listed app runs is pointed at it (`pin_heal`).
 
 // Submodules.
 #[cfg(test)]
 mod apps_list_tests;
 pub(super) mod program_names;
 mod module_apps;
+mod pin_heal;
 mod shown_apps;
 mod slot_location;
 mod update_target;
@@ -67,6 +69,8 @@ pub(super) struct InstalledApps {
     pub(super) shells: Option<DetectedShells>,
     /// What programs say about themselves, shared with the imagery worker.
     pub(super) programs: SharedProgramCache,
+    /// The session healed its stored pins on its first complete list.
+    pins_healed: bool,
 }
 
 impl InstalledApps {
@@ -214,6 +218,7 @@ impl AppState {
             self.refresh_window_lists();
             self.hand_apps_to_start();
             self.start_routine_waiting_for_apps(true);
+            self.heal_pins_on_first_list();
             if first_list {
                 self.prefetch_first_page_icons();
             }

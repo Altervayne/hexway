@@ -8,7 +8,7 @@
 //! ever echoes a value of this section.
 
 // -- Crate Imports --
-use super::account_layout::AccountLayout;
+use super::account_layout::{AccountLayout, NotchSize};
 use super::alias::normalize_alias;
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniEntry, IniSection};
@@ -21,8 +21,9 @@ pub(in crate::config) const KEY_PICTURE: &str = "picture";
 pub(in crate::config) const KEY_PICTURE_FOCUS: &str = "picture_focus";
 pub(in crate::config) const KEY_PICTURE_ZOOM: &str = "picture_zoom";
 pub(in crate::config) const KEY_LAYOUT: &str = "layout";
+pub(in crate::config) const KEY_NOTCH_SIZE: &str = "notch_size";
 
-const ACCOUNT_KEYS: &[&str] = &[KEY_ALIAS, KEY_PICTURE, KEY_PICTURE_FOCUS, KEY_PICTURE_ZOOM, KEY_LAYOUT];
+const ACCOUNT_KEYS: &[&str] = &[KEY_ALIAS, KEY_PICTURE, KEY_PICTURE_FOCUS, KEY_PICTURE_ZOOM, KEY_LAYOUT, KEY_NOTCH_SIZE];
 
 /// A value one file holds: one Hexway can show, or one it cannot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +44,8 @@ pub struct AccountLayer {
     pub zoom: Option<u16>,
     /// How Start's head shows the person.
     pub layout: Option<AccountLayout>,
+    /// How large the notch's picture is.
+    pub notch_size: Option<NotchSize>,
     /// The section was set aside, or the file could not be read: what it says
     /// is not known.
     pub faulted: bool,
@@ -71,6 +74,8 @@ pub struct EffectiveAccount {
     pub picture: Shown<AccountPicture>,
     /// Never withheld: a layout shows nothing about the person.
     pub layout: AccountLayout,
+    /// Never withheld, as the layout.
+    pub notch_size: NotchSize,
 }
 
 impl Default for EffectiveAccount {
@@ -79,6 +84,7 @@ impl Default for EffectiveAccount {
             name: Shown::Windows,
             picture: Shown::Windows,
             layout: AccountLayout::Compact,
+            notch_size: NotchSize::Medium,
         }
     }
 }
@@ -100,6 +106,7 @@ impl EffectiveAccount {
             name: shown([&config.alias, &settings.alias], faulted),
             picture,
             layout: config.layout.or(settings.layout).unwrap_or_default(),
+            notch_size: config.notch_size.or(settings.notch_size).unwrap_or_default(),
         }
     }
 }
@@ -183,6 +190,12 @@ pub(in crate::config) fn read_account_section(
         layer.layout = AccountLayout::parse(&entry.value);
         if layer.layout.is_none() {
             unusable(entry, AccountLayout::EXPECTED, "using compact");
+        }
+    }
+    if let Some(entry) = entry(KEY_NOTCH_SIZE) {
+        layer.notch_size = NotchSize::parse(&entry.value);
+        if layer.notch_size.is_none() {
+            unusable(entry, NotchSize::EXPECTED, "using medium");
         }
     }
 }

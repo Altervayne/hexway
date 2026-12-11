@@ -39,6 +39,7 @@ impl Start {
         self.seam = placement.seam;
         self.flush_edge = placement.flush_edge;
         self.account.layout = placement.account_layout;
+        self.account.notch_size = placement.notch_size;
         self.page = 0;
         self.focus = None;
         self.arrange.reset_for_open();
@@ -70,6 +71,7 @@ impl Start {
         self.seam = placement.seam;
         self.flush_edge = placement.flush_edge;
         self.account.layout = placement.account_layout;
+        self.account.notch_size = placement.notch_size;
     }
 
     /// Open on the Windows section (Win+T): every window, the first selected,

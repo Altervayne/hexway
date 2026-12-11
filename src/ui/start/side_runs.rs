@@ -50,7 +50,8 @@ impl Start {
 
     /// The account head's geometry for the layout drawn.
     pub(super) fn account_head(&self) -> HeadGeometry {
-        HeadGeometry::of(self.account.layout, self.geometry().side.left, self.size.height)
+        let side_left = self.geometry().side.left;
+        HeadGeometry::of(self.account.layout, self.account.notch_size, side_left, self.size.height)
     }
 
     /// What `target` shows; `None` for a quick command or routine gone.

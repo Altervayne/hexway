@@ -99,6 +99,8 @@ mod module_history_list_tests;
 mod module_history_window_tests;
 mod nav_input;
 mod navigation;
+#[cfg(test)]
+mod notch_size_row_tests;
 mod other_rows;
 mod outcome;
 mod page_words;

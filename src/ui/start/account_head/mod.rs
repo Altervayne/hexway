@@ -4,7 +4,8 @@
 //! under it. Panel layouts hang off the side panel's left edge (their numbers
 //! are in `seat`); "in search" sits in the search row and "footer" on the
 //! foot line, so the side head is empty for both. The notch's avatar hangs
-//! above the frame, `overhang` DIPs.
+//! above the frame, `overhang` DIPs: half its side, which the notch's size
+//! sets.
 
 // Submodules.
 mod seat;
@@ -15,7 +16,7 @@ mod tests;
 use self::seat::Seat;
 use super::geometry::{COLUMN_WIDTH, SEARCH_HEIGHT, SIDE_INSET, SIDE_WIDTH};
 use super::side_panel::{FOOT_FROM_BOTTOM, GEAR_LEFT, INNER_LEFT, NAME_LEFT, POWER_LEFT};
-use crate::config::AccountLayout;
+use crate::config::{AccountLayout, NotchSize};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::widgets::AVATAR_SIDE;
 
@@ -30,9 +31,9 @@ const FOOT_FIELD_RIGHT: f32 = 162.0;
 const FOOT_GEAR_LEFT: f32 = 172.0;
 const FOOT_POWER_LEFT: f32 = 208.0;
 const FOOT_HEIGHT: f32 = 32.0;
-/// The notch's bite: a circle of this radius centred on the frame's top
-/// edge, on the panel's middle.
-const BITE_RADIUS: f32 = 32.0;
+/// The notch's bite: a circle centred on the frame's top edge, on the
+/// panel's middle, this much wider all round than the avatar it rings.
+pub(in crate::ui::start) const BITE_GAP: f32 = 4.0;
 /// The gap between the plate or row and the menu under it.
 const MENU_GAP: f32 = 4.0;
 
@@ -97,27 +98,28 @@ pub(super) struct HeadGeometry {
 }
 
 impl HeadGeometry {
-    /// The geometry of `layout` for a side panel whose left edge is at
-    /// `side_left` in a frame `frame_height` tall.
-    pub(super) fn of(layout: AccountLayout, side_left: f32, frame_height: f32) -> HeadGeometry {
+    /// The geometry of `layout`, the notch's picture `notch_size`, for a side
+    /// panel whose left edge is at `side_left` in a frame `frame_height` tall.
+    pub(super) fn of(layout: AccountLayout, notch_size: NotchSize, side_left: f32, frame_height: f32) -> HeadGeometry {
         let at = |[left, top, right, bottom]: [f32; 4]| LogicalRect {
             left: side_left + left,
             top,
             right: side_left + right,
             bottom,
         };
-        let Some(seat) = Seat::of(layout) else {
+        let Some(seat) = Seat::of(layout, notch_size) else {
             return Self::away(layout, side_left, frame_height);
         };
         let (side, left, top) = seat.avatar;
         let plate = at(seat.plate);
         let bite = (seat.overhang > 0.0).then(|| {
             let middle = side_left + SIDE_WIDTH / 2.0;
+            let radius = side / 2.0 + BITE_GAP;
             LogicalRect {
-                left: middle - BITE_RADIUS,
-                top: -BITE_RADIUS,
-                right: middle + BITE_RADIUS,
-                bottom: BITE_RADIUS,
+                left: middle - radius,
+                top: -radius,
+                right: middle + radius,
+                bottom: radius,
             }
         });
         HeadGeometry {

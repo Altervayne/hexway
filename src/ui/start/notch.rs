@@ -6,13 +6,14 @@
 // -- Crate Imports --
 use super::Start;
 use super::account_head::HeadGeometry;
-use crate::config::AccountLayout;
+use crate::config::{AccountLayout, NotchSize};
 use crate::render::LogicalRect;
 
-/// How far `layout`'s avatar hangs above Start's frame: the margin Start's
-/// window grows by over the frame's top edge.
-pub fn head_overhang(layout: AccountLayout) -> f32 {
-    HeadGeometry::of(layout, 0.0, 0.0).overhang
+/// How far `layout`'s avatar hangs above Start's frame with the notch's
+/// picture `notch_size`: the margin Start's window grows by over the frame's
+/// top edge.
+pub fn head_overhang(layout: AccountLayout, notch_size: NotchSize) -> f32 {
+    HeadGeometry::of(layout, notch_size, 0.0, 0.0).overhang
 }
 
 impl Start {

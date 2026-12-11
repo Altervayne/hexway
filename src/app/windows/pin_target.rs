@@ -9,7 +9,9 @@
 //! stands for the program, not the app: a pin of a generic host such as
 //! `javaw.exe` holds every window that host runs. A pin holds a program
 //! alone, so a relaunch command with options is refused, as is a window whose
-//! program cannot be told; each refusal is said, never silent.
+//! program cannot be told; each refusal is said, never silent. A program an
+//! installed app runs pins as that app (`program_pin`), the one rule a new
+//! pin and the healing of a stored one share.
 
 // -- Crate Imports --
 use super::app_lookup::{AppLookup, FRAME_HOST, relaunch_of};
@@ -42,10 +44,15 @@ pub(in crate::app) fn pin_target_of(
     lookup: &AppLookup,
 ) -> Result<PinTarget, PinRefusal> {
     if let Some((target, _)) = relaunch_of(entry, lookup) {
+        if let TileTarget::Path(program) = &target {
+            if let Some(pinned) = program_pin(program, lookup) {
+                return Ok(pinned);
+            }
+        }
         let target_path = matches!(target, TileTarget::App(_))
             .then(|| program_path(entry).to_owned())
             .filter(|path| !path.is_empty());
-        return Ok(squirrel_app(&target, lookup).unwrap_or(PinTarget { target, target_path }));
+        return Ok(PinTarget { target, target_path });
     }
     // An AppUserModelID no installed app has: its relaunch command, else
     // its own program.
@@ -59,11 +66,8 @@ pub(in crate::app) fn pin_target_of(
         Some(CommandLine::WithOptions(_)) => Err(PinRefusal::WithOptions),
         Some(CommandLine::Unclear) => Err(PinRefusal::NoProgram),
         Some(CommandLine::Program(program)) => {
-            match lookup.app_of_program(&expand_environment_variables(program)) {
-                Some(app) => Ok(PinTarget {
-                    target: TileTarget::App(app.parsing_name.clone()),
-                    target_path: Some(program.to_owned()),
-                }),
+            match program_pin(program, lookup) {
+                Some(pinned) => Ok(pinned),
                 // A pin never runs what the search path finds.
                 None if !is_rooted(program) => Err(PinRefusal::NoProgram),
                 None => Ok(PinTarget {
@@ -85,16 +89,21 @@ pub(in crate::app) fn pin_target_of(
     }
 }
 
-/// The pin of a Squirrel program in its versioned folder, which the next update
-/// moves: the installed app whose shortcut runs the folder's stub, with the
-/// stub as its program. `None` for any other target, or with no such app.
-fn squirrel_app(target: &TileTarget, lookup: &AppLookup) -> Option<PinTarget> {
-    let TileTarget::Path(path) = target else {
-        return None;
+/// The pin of the program at `program`, written as stored or as a window
+/// runs it, when an installed app runs it: for a Squirrel program in its
+/// versioned folder, which the next update moves, the app whose shortcut
+/// runs the folder's stub, with the stub as its program; else the app whose
+/// one shortcut runs the program itself, with the program as written. The
+/// program falls back to its spelling, so a `%VAR%` stays, and is looked up
+/// expanded. `None` when no listed app runs either.
+pub(in crate::app) fn program_pin(program: &str, lookup: &AppLookup) -> Option<PinTarget> {
+    let app_of = |path: &str| lookup.app_of_program(&expand_environment_variables(path));
+    let squirrel = squirrel_stub(program).and_then(|stub| Some((app_of(&stub)?, stub)));
+    let (app, target_path) = match squirrel {
+        Some(found) => found,
+        None => (app_of(program)?, program.to_owned()),
     };
-    let stub = squirrel_stub(path)?;
-    let app = lookup.app_of_program(&stub)?;
-    Some(PinTarget { target: TileTarget::App(app.parsing_name.clone()), target_path: Some(stub) })
+    Some(PinTarget { target: TileTarget::App(app.parsing_name.clone()), target_path: Some(target_path) })
 }
 
 /// Whether `path` names a program wherever it runs from: a drive path, a
@@ -166,14 +175,18 @@ mod tests {
         assert_eq!(pin_target_of(&window, &AppLookup::new(&[])), Ok(path(VERSIONED)), "not listed: as before");
         let store = store_from_text(&format!("[pin.d]\norder = 1\ntarget = app:{}\ntarget_path = {STUB}\n", discord.parsing_name));
         assert!(pin_holds(&store.pins()[0], &window, &lookup), "the new pin holds its window");
-        assert_eq!(pin_target_of(&entry_of(8, STUB), &lookup), Ok(path(STUB)), "the stub itself: unchanged");
+        assert_eq!(
+            pin_target_of(&entry_of(8, STUB), &lookup),
+            Ok(PinTarget { target: TileTarget::App(discord.parsing_name.clone()), target_path: Some(STUB.to_owned()) }),
+            "the stub itself: the app its shortcut runs"
+        );
         let loose = entry_of(9, r"C:\Tools\tool.exe");
         assert_eq!(pin_target_of(&loose, &lookup), Ok(path(r"C:\Tools\tool.exe")), "no app-<version> folder: unchanged");
     }
 
     #[test]
     fn a_stub_two_shortcuts_share_leaves_the_squirrel_pin_a_path() {
-        use super::squirrel_app;
+        use super::program_pin;
         const STUB: &str = r"C:\Local\Chat\Chat.exe";
         let shortcut = |parsing: &str| InstalledApp {
             display_name: "Chat".to_owned(),
@@ -181,10 +194,11 @@ mod tests {
             app_user_model_id: None,
             link_target: Some(STUB.to_owned()),
         };
-        let target = TileTarget::Path(r"C:\Local\Chat\app-2.0.1\Chat.exe".to_owned());
-        assert!(squirrel_app(&target, &AppLookup::new(&[shortcut(r"{A}\Chat.lnk")])).is_some());
+        let versioned = r"C:\Local\Chat\app-2.0.1\Chat.exe";
+        assert!(program_pin(versioned, &AppLookup::new(&[shortcut(r"{A}\Chat.lnk")])).is_some());
         let shared = AppLookup::new(&[shortcut(r"{A}\Chat.lnk"), shortcut(r"{B}\Chat.lnk")]);
-        assert_eq!(squirrel_app(&target, &shared), None);
+        assert_eq!(program_pin(versioned, &shared), None);
+        assert_eq!(program_pin(STUB, &shared), None, "nor the stub itself");
     }
 
     #[test]

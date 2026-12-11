@@ -26,7 +26,7 @@ pub(super) use account_tips::Tip;
 
 // -- Crate Imports --
 use super::Start;
-use crate::config::{AccountLayout, AccountPicture};
+use crate::config::{AccountLayout, AccountPicture, NotchSize};
 
 /// Why a row Windows does not allow is off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +101,8 @@ pub(in crate::ui::start) struct AccountState {
     /// The layout this open draws, after the bar and the screen have had
     /// their say.
     pub(in crate::ui::start) layout: AccountLayout,
+    /// How large the notch's picture is, when the layout drawn is the notch.
+    pub(in crate::ui::start) notch_size: NotchSize,
     /// The person's own picture could not be read at the last frame.
     pub(in crate::ui::start) picture_missing: bool,
     /// A tip on its way or showing.

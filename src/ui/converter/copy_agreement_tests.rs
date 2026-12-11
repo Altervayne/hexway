@@ -48,7 +48,7 @@ fn start_on(query: &str, catalog: &'static Catalog) -> Start {
         answer_sources: AnswerSources { zones: Rc::new(Utc), region: RegionalFormat::FALLBACK },
         account: Default::default(),
     };
-    start.prepare_open(content, StartPlacement { size: START_SIZE, seam: None, flush_edge: None, account_layout: Default::default() });
+    start.prepare_open(content, StartPlacement { size: START_SIZE, seam: None, flush_edge: None, account_layout: Default::default(), notch_size: Default::default() });
     for character in query.chars() {
         start.on_key(StartKeyEvent::Character(character));
     }

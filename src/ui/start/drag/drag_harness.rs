@@ -76,6 +76,7 @@ impl Harness {
                 seam: None,
                 flush_edge: None,
                 account_layout: Default::default(),
+                notch_size: Default::default(),
             },
         );
         if editing {

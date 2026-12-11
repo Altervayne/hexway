@@ -174,7 +174,7 @@ mod tests {
         ACTION_HEIGHT, AXIS, BUTTON, CELL, CELL_PITCH, GEAR_LEFT, ICON_LEFT, ICON_SIDE, INNER_LEFT, INNER_RIGHT,
         POWER_LEFT, SideLayout, icon_cell, item_height,
     };
-    use crate::config::{AccountLayout, PanelSide};
+    use crate::config::{AccountLayout, NotchSize, PanelSide};
     use crate::ui::QuickAction;
     use crate::ui::start::account_head::HeadGeometry;
     use crate::ui::start::commands::{SideSlot, SideTarget};
@@ -182,7 +182,7 @@ mod tests {
 
     /// The items under the Compact head.
     fn side_layout(items: &[SideSlot], height: f32) -> SideLayout {
-        let top = HeadGeometry::of(AccountLayout::Compact, 0.0, height).items_top;
+        let top = HeadGeometry::of(AccountLayout::Compact, NotchSize::Medium, 0.0, height).items_top;
         super::side_layout(items, height, top)
     }
 

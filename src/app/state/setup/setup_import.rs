@@ -248,6 +248,7 @@ impl AppState {
             self.refresh_settings_window();
             return;
         };
+        self.heal_pins_after_import();
         self.refresh_start_layout(Default::default());
         let line = Phrase::new(copy::SETUP_IMPORTED).with("what", what);
         self.announce_with_undo(line, serial);

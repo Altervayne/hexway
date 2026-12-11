@@ -60,9 +60,10 @@ pub(super) fn hit_parts(frame: &StartFrame, avatar: Option<LogicalRect>) -> Opti
 mod tests {
     use super::hit_parts;
     use crate::app::state::start_frame::{StartFrame, notch_rows};
-    use crate::config::DockEdge;
+    use crate::config::{AccountLayout, DockEdge, NotchSize, drawn_layout};
     use crate::platform::ScreenRectangle;
     use crate::render::LogicalRect;
+    use crate::ui::head_overhang;
 
     /// A work area `height` pixels tall over the whole width of a screen.
     fn tall(height: i32) -> ScreenRectangle {
@@ -92,6 +93,26 @@ mod tests {
         assert_eq!(notch_rows(12, short, 96, 28.0), (4, 28.0), "the overhang fits in what is left over");
         let tight = tall(152 + 48 * 4 + 16 + 8);
         assert_eq!(notch_rows(12, tight, 96, 28.0), (4, 0.0));
+    }
+
+    #[test]
+    fn a_large_notch_costs_a_row_where_a_medium_one_fits_and_draws_stacked_under_the_fewest_rows() {
+        // 30 DIP to spare under the whole rows: the medium overhang (28) fits,
+        // the large one (36) does not.
+        let spare = |rows: i32| tall(152 + 48 * rows + 16 + 30);
+        let overhangs = [(NotchSize::Small, 22.0), (NotchSize::Medium, 28.0), (NotchSize::Large, 36.0)];
+        for (size, overhang) in overhangs {
+            assert_eq!(head_overhang(AccountLayout::Notch, size), overhang, "{size:?}");
+        }
+        assert_eq!(notch_rows(12, spare(9), 96, 22.0), (9, 22.0), "small");
+        assert_eq!(notch_rows(12, spare(9), 96, 28.0), (9, 28.0), "medium");
+        assert_eq!(notch_rows(12, spare(9), 96, 36.0), (8, 36.0), "large gives up a row");
+        let (rows, kept) = notch_rows(12, spare(6), 96, 36.0);
+        assert_eq!((rows, kept), (6, 0.0), "never under the fewest rows: no overhang");
+        let edge = Some(DockEdge::Bottom);
+        assert_eq!(drawn_layout(AccountLayout::Notch, edge, kept > 0.0), AccountLayout::Stacked, "so Start draws stacked");
+        let (_, medium) = notch_rows(12, spare(6), 96, 28.0);
+        assert_eq!(drawn_layout(AccountLayout::Notch, edge, medium > 0.0), AccountLayout::Notch, "the medium one still fits");
     }
 
     #[test]

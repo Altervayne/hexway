@@ -48,6 +48,7 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
             seam: None,
             flush_edge: None,
             account_layout: Default::default(),
+            notch_size: Default::default(),
         },
     );
     start

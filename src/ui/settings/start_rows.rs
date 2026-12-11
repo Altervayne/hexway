@@ -39,6 +39,12 @@ pub(super) const START: &[RowSpec] = &[
         Control::AccountLayouts,
     ),
     row(
+        RowId::NotchSize,
+        copy::NOTCH_SIZE,
+        Some(SettingKey::AccountNotchSize),
+        Control::Segmented(copy::NOTCH_SIZE_CHOICES),
+    ),
+    row(
         RowId::LockLayout,
         copy::LOCK_LAYOUT,
         Some(SettingKey::StartLockLayout),

@@ -81,6 +81,8 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("toggles", "en", RowId::StartHotkey),
     ("deposer", "fr", RowId::LockLayout),
     ("premier plan", "fr", RowId::StartHotkey),
+    ("bigger picture", "en", RowId::NotchSize),
+    ("taille encoche", "fr", RowId::NotchSize),
     // Routines.
     ("wait", "en", RowId::NewRoutine),
     ("search", "en", RowId::NewCommand),

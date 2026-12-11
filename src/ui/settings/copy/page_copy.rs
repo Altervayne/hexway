@@ -3,7 +3,8 @@
 
 // -- Crate Imports --
 use super::account_layout_copy::{
-    ACCOUNT_LAYOUT_HELP, ACCOUNT_LAYOUT_KEYWORDS, ACCOUNT_LAYOUT_LABEL, ACCOUNT_LAYOUT_STEP,
+    ACCOUNT_LAYOUT_HELP, ACCOUNT_LAYOUT_KEYWORDS, ACCOUNT_LAYOUT_LABEL, ACCOUNT_LAYOUT_STEP, NOTCH_SIZE_HELP,
+    NOTCH_SIZE_KEYWORDS, NOTCH_SIZE_LABEL, NOTCH_SIZE_STEP,
 };
 use super::row_copy::{GROUP_DEFAULTS, GROUP_HOTKEY, GROUP_RESET, RowCopy, copy, page_label};
 use crate::locale::TextKey;
@@ -72,6 +73,13 @@ pub const ACCOUNT_LAYOUT: RowCopy = copy(
     ACCOUNT_LAYOUT_KEYWORDS,
 )
 .with_step(ACCOUNT_LAYOUT_STEP);
+pub const NOTCH_SIZE: RowCopy = copy(
+    GROUP_START,
+    NOTCH_SIZE_LABEL,
+    NOTCH_SIZE_HELP,
+    NOTCH_SIZE_KEYWORDS,
+)
+.with_step(NOTCH_SIZE_STEP);
 /// The name and picture rows' changes, as the history names them: never a
 /// name.
 pub const ACCOUNT_NAME_CHANGED: TextKey = TextKey::new("settings.step.account_name");

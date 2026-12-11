@@ -3,10 +3,12 @@
 //! redo included) that alters what a trusted record runs keeps it trusted at
 //! its new fingerprint: on this machine when `trust.ini` trusted it, for the
 //! session when "Run once" did. A record no one trusted stays untrusted. A
-//! bar pin made from Hexway's own menu is trusted as it is made.
+//! bar pin made from Hexway's own menu is trusted as it is made. A pin or a
+//! tile the healing pointed at its app keeps the trust it had, no more.
 
 // -- Crate Imports --
 use super::super::AppState;
+use crate::app::windows::pin_heal::{TrustEntry, carried_entries};
 use crate::config::{StartRecords, carried_trust, made_routine_trust, trust_fingerprints};
 
 impl AppState {
@@ -66,6 +68,17 @@ impl AppState {
     /// plan figured them (`pin_from_menu`).
     pub(in crate::app::state) fn trust_made_pin(&mut self, entries: Vec<(String, String)>) {
         self.save_trusted(entries);
+    }
+
+    /// Trust each pin and tile the healing rewrote at its new entry where its
+    /// old one was trusted: on this machine, or for the session.
+    pub(in crate::app::state) fn carry_healed_trust(&mut self, trust: &[(TrustEntry, TrustEntry)]) {
+        let session = carried_entries(trust, &|record, fingerprint| self.runs.session_trust.trusts(record, fingerprint));
+        for (record, fingerprint) in &session {
+            self.runs.session_trust.trust(record, fingerprint);
+        }
+        let saved = carried_entries(trust, &|record, fingerprint| self.runs.trust.trusts(record, fingerprint));
+        self.save_trusted(saved);
     }
 
     /// Trust `entries` on this machine, saved to `trust.ini` when it has a

@@ -227,7 +227,7 @@ mod tests {
     use crate::ui::QuickAction;
     use crate::ui::start::commands::{SideSlot, SideTarget};
     use crate::ui::start::geometry::start_size;
-    use crate::config::AccountLayout;
+    use crate::config::{AccountLayout, NotchSize};
     use crate::ui::start::account_head::HeadGeometry;
     use crate::ui::start::side_panel::side_layout;
 
@@ -254,7 +254,7 @@ mod tests {
     fn an_action_over_a_full_row_is_refused_and_between_items_lands_at_the_line() {
         let items = panel();
         let height = start_size(12).height;
-        let top = HeadGeometry::of(AccountLayout::Compact, 0.0, height).items_top;
+        let top = HeadGeometry::of(AccountLayout::Compact, NotchSize::Medium, 0.0, height).items_top;
         let layout = side_layout(&items, height, top);
         // The row is 64..112, the divider 112..136, "a" 136..176.
         assert_eq!(side_drop_at(&items, &layout, at(700.0, 80.0), (true, None)), Some(SideDrop::Full(0)));

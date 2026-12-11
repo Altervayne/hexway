@@ -1,6 +1,7 @@
 //! The account layout row's words: its label, help, search words and
 //! history step, the name of each layout, and the note under the notch while
-//! the bar is on top of the screen.
+//! the bar is on top of the screen. The notch's picture size row's words and
+//! its three sizes.
 
 // -- Crate Imports --
 use crate::locale::TextKey;
@@ -20,4 +21,16 @@ pub const ACCOUNT_LAYOUT_CHOICES: [TextKey; 7] = [
     TextKey::new("settings.choice.account_layout.notch"),
     TextKey::new("settings.choice.account_layout.search"),
     TextKey::new("settings.choice.account_layout.footer"),
+];
+
+pub const NOTCH_SIZE_LABEL: TextKey = TextKey::new("settings.row.notch_size.label");
+pub const NOTCH_SIZE_HELP: TextKey = TextKey::new("settings.row.notch_size.help");
+pub const NOTCH_SIZE_KEYWORDS: TextKey = TextKey::new("settings.row.notch_size.keywords");
+pub const NOTCH_SIZE_STEP: TextKey = TextKey::new("settings.row.notch_size.step");
+
+/// The notch's picture sizes, smallest first.
+pub const NOTCH_SIZE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.notch_size.small"),
+    TextKey::new("settings.choice.notch_size.medium"),
+    TextKey::new("settings.choice.notch_size.large"),
 ];

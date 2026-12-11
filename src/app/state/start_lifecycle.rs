@@ -101,6 +101,7 @@ impl AppState {
                     seam,
                     flush_edge,
                     account_layout,
+                    notch_size: self.settings.effective.account.notch_size,
                 },
             );
             instance.start.set_open_tabs(open_tabs);

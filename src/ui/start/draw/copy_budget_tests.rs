@@ -9,7 +9,7 @@
 //! most of the card.
 
 // -- Crate Imports --
-use crate::config::{AccountLayout, LayoutNotice};
+use crate::config::{AccountLayout, LayoutNotice, NotchSize};
 use crate::ui::start::account::account_words::WINDOWS_ACCOUNT;
 use crate::ui::start::account_head::HeadGeometry;
 use crate::ui::start::layout_notice_words;
@@ -236,7 +236,7 @@ fn the_answer_cards_open_in_converter_action_stays_whole_and_leaves_the_echo_roo
 fn the_line_under_the_name_in_the_two_line_head_shows_whole_in_every_language_and_style() {
     let device = RenderDevice::new().expect("a render device");
     let context = device.text_core().measure_context();
-    let room = HeadGeometry::of(AccountLayout::TwoLines, 0.0, 600.0).name.expect("a name").rect.width();
+    let room = HeadGeometry::of(AccountLayout::TwoLines, NotchSize::Medium, 0.0, 600.0).name.expect("a name").rect.width();
     for catalog in shipped() {
         let words = catalog.text(WINDOWS_ACCOUNT);
         for (text, style) in [(words.to_owned(), TextStyle::Caption), (console_upper(words), TextStyle::Label)] {

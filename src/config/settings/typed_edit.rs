@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::operation::StoreOperation;
-use crate::config::account::AccountLayout;
+use crate::config::account::{AccountLayout, NotchSize};
 use crate::config::hives::HiveMode;
 use crate::config::look::{
     AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, KEY_BAND, LanguageSetting, LightSurfaceSetting,
@@ -132,6 +132,8 @@ pub enum Edit {
     AccountPictureZoom(u16),
     /// How Start's head shows the person.
     AccountLayout(AccountLayout),
+    /// How large the notch's picture is.
+    AccountNotchSize(NotchSize),
 }
 
 impl Edit {
@@ -206,6 +208,7 @@ impl Edit {
             Edit::MediaPlace(place) => place.token().to_owned(),
             Edit::MediaPlaceCentred(place) => place.token().to_owned(),
             Edit::AccountLayout(layout) => layout.token().to_owned(),
+            Edit::AccountNotchSize(size) => size.token().to_owned(),
             Edit::StartButton(mode) => mode.token().to_owned(),
             Edit::StartButtonSearch(search) => search.token().to_owned(),
             Edit::StartButtonIcon(icon) | Edit::AccountPicture(icon) => icon_text(icon),

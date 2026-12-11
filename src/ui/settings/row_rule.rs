@@ -15,7 +15,7 @@ use super::rows::RowId;
 use super::screen_rows::is_screen_row;
 use super::taskbar_page::{TaskbarState, replaces};
 use super::colours::{filling, pictured, previewed_ground};
-use crate::config::{BarForm, BarProfile, BarVisibility, StartButtonMode};
+use crate::config::{AccountLayout, BarForm, BarProfile, BarVisibility, StartButtonMode};
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
 
@@ -109,6 +109,11 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
     };
     if let Some(row) = start_button {
         return Some(Revealer { row, condition: None });
+    }
+    // The notch reveals its picture's size.
+    if id == RowId::NotchSize && model.settings.account.layout != AccountLayout::Notch {
+        let condition = shows_when(label(copy::ACCOUNT_LAYOUT), copy::ACCOUNT_LAYOUT_CHOICES[4]);
+        return Some(Revealer { row: RowId::AccountLayout, condition });
     }
     let bar = model.screens.get(screen).map(|line| &line.bar)?;
     let pop_out = bar.pop_out.visibility == BarVisibility::PopOut;

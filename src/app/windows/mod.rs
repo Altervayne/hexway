@@ -23,6 +23,9 @@ pub(super) mod model;
 #[cfg(test)]
 mod model_tests;
 pub(super) mod peek_rules;
+pub(super) mod pin_heal;
+#[cfg(test)]
+mod pin_heal_tests;
 pub(super) mod pin_identity;
 pub(super) mod pin_target;
 pub(super) mod preview_rules;

@@ -44,11 +44,12 @@ pub(super) struct StartSpot {
 }
 
 impl AppState {
-    /// How far the notch hangs over Start's top edge when the bar on `edge`
-    /// allows the chosen layout one, else zero; a hotkey open has no bar, so
-    /// no edge.
+    /// How far the notch hangs over Start's top edge, at its chosen size, when
+    /// the bar on `edge` allows the chosen layout one, else zero; a hotkey
+    /// open has no bar, so no edge.
     fn notch_overhang(&self, edge: Option<DockEdge>) -> f32 {
-        head_overhang(drawn_layout(self.settings.effective.account.layout, edge, true))
+        let account = &self.settings.effective.account;
+        head_overhang(drawn_layout(account.layout, edge, true), account.notch_size)
     }
 
     /// The chosen account layout as the bar on `edge` and the room `frame`
@@ -114,7 +115,8 @@ impl AppState {
         let Some(StartSpot { frame, seam, flush_edge, account_layout, .. }) = self.start_frame_for(source) else {
             return self.hide_start_now();
         };
-        self.start.start.place_again(StartPlacement { size: frame.size(), seam, flush_edge, account_layout });
+        let notch_size = self.settings.effective.account.notch_size;
+        self.start.start.place_again(StartPlacement { size: frame.size(), seam, flush_edge, account_layout, notch_size });
         let instance = &mut self.start;
         let resized = instance.place_on(&frame);
         instance.shadow_handle.place_beneath(instance.handle, frame.shadow);

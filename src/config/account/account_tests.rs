@@ -3,7 +3,7 @@
 //! it on this PC (exports never carry it, imports never touch it, Reset all
 //! keeps it, presets never hold it).
 
-use super::{AccountLayout, AccountPicture, EffectiveAccount, Shown, drawn_layout};
+use super::{AccountLayout, AccountPicture, EffectiveAccount, NotchSize, Shown, drawn_layout};
 use crate::config::bundle::STAYS_LOCAL;
 use crate::config::decode::decode;
 use crate::config::diagnostic::{Diagnostic, FilePolicy, report_lines};
@@ -183,4 +183,53 @@ fn the_notch_draws_stacked_on_a_top_bar_or_without_room_and_nothing_else_changes
     }
     assert_eq!(drawn_layout(AccountLayout::Notch, None, true), AccountLayout::Notch);
     assert_eq!(drawn_layout(AccountLayout::Notch, Some(DockEdge::Bottom), true), AccountLayout::Notch);
+}
+
+#[test]
+fn the_notch_size_is_medium_when_absent_and_reads_each_value() {
+    assert_eq!(account("", "").notch_size, NotchSize::Medium);
+    assert_eq!(EffectiveAccount::default().notch_size, NotchSize::Medium);
+    for (token, size) in [("small", NotchSize::Small), ("medium", NotchSize::Medium), ("large", NotchSize::Large)] {
+        assert_eq!(size.token(), token);
+        assert_eq!(account("", &format!("[account]\nnotch_size = {token}\n")).notch_size, size);
+        assert_eq!(account("", &format!("[ACCOUNT]\nNotch_Size =  {}  \n", token.to_uppercase())).notch_size, size);
+    }
+}
+
+#[test]
+fn an_unknown_notch_size_is_medium_and_reported_without_its_value() {
+    let (look, reports) = settings("[account]\nnotch_size = SENTINEL\n");
+    let read = EffectiveAccount::layered(&LookLayer::default().account, &look.account);
+    assert_eq!(read.notch_size, NotchSize::Medium);
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    for line in report_lines("settings.ini", FilePolicy::SettingsFile, reports) {
+        assert!(!line.contains("SENTINEL"), "{line}");
+        assert!(line.contains("notch_size"), "{line}");
+    }
+    let under = account("[account]\nnotch_size = SENTINEL\n", "[account]\nnotch_size = large\n");
+    assert_eq!(under.notch_size, NotchSize::Large);
+    assert_eq!(account("", "[account]\nnotch_size =   \n").notch_size, NotchSize::Medium);
+}
+
+#[test]
+fn config_ini_sets_and_locks_the_notch_size() {
+    assert!(!config("").0.sets(SettingKey::AccountNotchSize));
+    assert!(config("[account]\nnotch_size = small\n").0.sets(SettingKey::AccountNotchSize));
+    assert!(!config("[account]\nnotch_size = huge\n").0.sets(SettingKey::AccountNotchSize));
+    let locked = account("[account]\nnotch_size = small\n", "[account]\nnotch_size = large\n");
+    assert_eq!(locked.notch_size, NotchSize::Small);
+}
+
+#[test]
+fn the_notch_size_is_written_and_read_back_never_exported_and_kept_by_reset_all() {
+    for size in NotchSize::TOKENS.map(|(size, _)| size) {
+        let StoreOperation::SetKey { section, key, value } = Edit::AccountNotchSize(size).operation() else {
+            panic!("a notch size edit sets a key");
+        };
+        assert_eq!((section.as_str(), key.as_str()), ("account", "notch_size"));
+        assert_eq!(account("", &format!("[{section}]\n{key} = {value}\n")).notch_size, size);
+    }
+    assert!(STAYS_LOCAL.contains(&SettingKey::AccountNotchSize));
+    assert!(SettingKey::AccountNotchSize.kept_by_reset_all());
+    assert!(SettingKey::ALL.contains(&SettingKey::AccountNotchSize));
 }

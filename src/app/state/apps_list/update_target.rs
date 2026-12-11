@@ -1,8 +1,9 @@
 //! "Update pin to ..." and "Update tile to ...". A pin or a tile whose
 //! stored app left the list, while one listed app's own shortcut runs its
 //! program, is offered to point at that app, unless one of that app is there
-//! already. Only the person's choice does it, never Hexway on its own, since
-//! people keep several versions of an app on purpose. It is one undoable
+//! already. Only the person's choice does it, since people keep several
+//! versions of an app on purpose; Hexway itself points only a `path:` record
+//! at the app that runs its program (`pin_heal`). It is one undoable
 //! step changing the record's target keys, its label and icon keys kept, and
 //! copying the icon the person chose for the old app to the new one: a pin's
 //! on the bar's history, trusted again as a pin made from the menu is, and a

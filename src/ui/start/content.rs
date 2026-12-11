@@ -11,7 +11,7 @@ use super::commands::CommandContent;
 use super::icons::IconOf;
 use super::tiles::paths_of;
 use super::Start;
-use crate::config::{AccountLayout, BarStyle, DockEdge, PanelSide, StartLayout, TileTarget};
+use crate::config::{AccountLayout, BarStyle, DockEdge, NotchSize, PanelSide, StartLayout, TileTarget};
 use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::widget::QuickAction;
@@ -153,7 +153,7 @@ pub struct StartContent {
 
 /// Where Start opens: its size, the seam toward a docked bar, the side it
 /// sits flush against, whose corners stay square, and the account layout it
-/// draws there.
+/// draws there with the notch's size.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StartPlacement {
     pub size: LogicalSize,
@@ -161,4 +161,6 @@ pub struct StartPlacement {
     pub flush_edge: Option<DockEdge>,
     /// The chosen layout as the bar Start opens from and the screen allow it.
     pub account_layout: AccountLayout,
+    /// How large the notch's picture is.
+    pub notch_size: NotchSize,
 }

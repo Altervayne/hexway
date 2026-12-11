@@ -19,7 +19,7 @@ impl Start {
         let Some(bite) = head.bite else {
             return Ok(());
         };
-        context.cut_out(&bite_shape(self.style, bite))?;
+        context.cut_out(&bite_shape(self.style, bite, 0.0))?;
         // The rim sits a device pixel out, so its line lies on the frame.
         let pixel = context.dpi_scale().device_pixel();
         let rim = LogicalRect {
@@ -34,7 +34,7 @@ impl Start {
         };
         let frame = self.geometry().frame;
         context.with_clip(LogicalRect { top: frame.top, ..rim }, |context| {
-            context.outline_shape(&bite_shape(self.style, rim), ink)
+            context.outline_shape(&bite_shape(self.style, bite, pixel), ink)
         })?;
         self.draw_head_avatar(context, palette, &head)?;
         if !self.editing_account_name() {
@@ -50,8 +50,9 @@ impl Start {
 
 #[cfg(test)]
 mod tests {
-    use crate::config::{AccountLayout, BarStyle};
-    use crate::render::{LayerPainter, LogicalPoint, RenderDevice};
+    use super::bite_shape;
+    use crate::config::{AccountLayout, BarStyle, NotchSize};
+    use crate::render::{LayerPainter, LogicalPoint, LogicalRect, RenderDevice, Shape, ShapeAxis};
     use crate::render::theme::Palette;
     use crate::ui::start::drag::drag_harness::Harness;
     use crate::ui::start::{Start, StartButton, StartModifiers, StartPainter, StartPointerEvent};
@@ -86,6 +87,39 @@ mod tests {
             assert!(alpha(middle - 60.0, 10) > 0, "{style:?}: the frame beside the bite");
             assert!(alpha(middle, 40) > 0, "{style:?}: the frame under it");
         }
+    }
+
+    #[test]
+    fn a_large_notch_rings_its_larger_avatar_in_a_larger_bite() {
+        for style in [BarStyle::Premium, BarStyle::Console] {
+            let mut start = notched(style);
+            start.account.notch_size = NotchSize::Large;
+            let middle = start.geometry().side.left + 128.0;
+            let alphas = drawn(&mut start);
+            let alpha = |x: f32, y: usize| alphas[y * 860 + x as usize];
+            assert_eq!(alpha(middle, 37), 0, "{style:?}: the gap ring under the avatar");
+            assert_eq!(alpha(middle - 38.0, 2), 0, "{style:?}: the ring beside it");
+            assert!(alpha(middle, 10) > 0, "{style:?}: the avatar over the bite");
+            assert!(alpha(middle, 45) > 0, "{style:?}: the frame under it");
+        }
+    }
+
+    #[test]
+    fn the_console_bite_scales_with_the_avatar_and_the_medium_one_is_unchanged() {
+        let square = |radius: f32| LogicalRect { left: 128.0 - radius, top: -radius, right: 128.0 + radius, bottom: radius };
+        let hexagon = |bounds, point_depth| Shape::Hexagon { bounds, point_depth, axis: ShapeAxis::Horizontal };
+        let medium = LogicalRect { left: 96.0, top: -30.0, right: 160.0, bottom: 30.0 };
+        assert_eq!(bite_shape(BarStyle::Console, square(32.0), 0.0), hexagon(medium, 16.0));
+        let rim = LogicalRect { left: 95.0, top: -31.0, right: 161.0, bottom: 31.0 };
+        assert_eq!(bite_shape(BarStyle::Console, square(32.0), 1.0), hexagon(rim, 16.0), "the rim a pixel out");
+        let Shape::Hexagon { bounds, point_depth, .. } = bite_shape(BarStyle::Console, square(40.0), 0.0) else {
+            panic!("a hexagon");
+        };
+        let scale = 72.0 / 56.0;
+        assert!((bounds.width() - 64.0 * scale).abs() < 1e-4, "{bounds:?}");
+        assert!((bounds.height() - 60.0 * scale).abs() < 1e-4, "{bounds:?}");
+        assert!((point_depth - 16.0 * scale).abs() < 1e-4);
+        assert_eq!(bite_shape(BarStyle::Premium, square(40.0), 0.0), Shape::RoundedRect { bounds: square(40.0), radius: 40.0 });
     }
 
     #[test]

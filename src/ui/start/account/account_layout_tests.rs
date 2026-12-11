@@ -4,7 +4,7 @@
 
 use super::AccountView;
 use super::account_tests::with_account;
-use crate::config::AccountLayout;
+use crate::config::{AccountLayout, NotchSize};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect, TextStyle};
 use crate::ui::start::{AvatarPicture, IconOf, Start, Target};
 
@@ -106,10 +106,32 @@ fn the_notch_hangs_its_avatar_over_the_top_edge_in_a_bite_on_the_panels_middle()
     let left = side_left(&start);
     assert_eq!(start.notch_avatar(), Some(rect([100.0, -28.0, 156.0, 28.0], left)), "half above the frame");
     assert_eq!(start.notch_bite(), Some(rect([96.0, -32.0, 160.0, 32.0], left)), "a 4 DIP gap ring around it");
-    assert_eq!(crate::ui::head_overhang(AccountLayout::Notch), 28.0);
+    assert_eq!(crate::ui::head_overhang(AccountLayout::Notch, NotchSize::Medium), 28.0);
     for layout in [AccountLayout::Compact, AccountLayout::Stacked, AccountLayout::Footer] {
         assert_eq!((in_layout(layout).notch_bite(), in_layout(layout).notch_avatar()), (None, None), "{layout:?}");
-        assert_eq!(crate::ui::head_overhang(layout), 0.0, "{layout:?}");
+        for size in [NotchSize::Small, NotchSize::Medium, NotchSize::Large] {
+            assert_eq!(crate::ui::head_overhang(layout, size), 0.0, "{layout:?} {size:?}");
+        }
+    }
+}
+
+#[test]
+fn the_notch_hangs_half_its_picture_over_the_edge_at_each_size_and_its_bite_follows() {
+    // Size, overhang, bite radius, items top.
+    for (size, overhang, radius, items_top) in [
+        (NotchSize::Small, 22.0, 26.0, 70.0),
+        (NotchSize::Medium, 28.0, 32.0, 76.0),
+        (NotchSize::Large, 36.0, 40.0, 84.0),
+    ] {
+        let mut start = in_layout(AccountLayout::Notch);
+        start.account.notch_size = size;
+        let middle = side_left(&start) + 128.0;
+        let avatar = LogicalRect { left: middle - overhang, top: -overhang, right: middle + overhang, bottom: overhang };
+        assert_eq!(start.notch_avatar(), Some(avatar), "{size:?}: half above the frame");
+        let bite = LogicalRect { left: middle - radius, top: -radius, right: middle + radius, bottom: radius };
+        assert_eq!(start.notch_bite(), Some(bite), "{size:?}: a 4 DIP gap ring around it");
+        assert_eq!(crate::ui::head_overhang(AccountLayout::Notch, size), overhang, "{size:?}");
+        assert_eq!(start.account_head().items_top, items_top, "{size:?}");
     }
 }
 

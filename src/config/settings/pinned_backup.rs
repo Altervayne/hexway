@@ -46,10 +46,13 @@ pub enum BackupPin {
     BeforeUpgrade,
     /// An older Hexway is about to be installed over this one.
     BeforeDowngrade,
+    /// Stored pins and tiles are about to be pointed at the apps that run
+    /// their programs: the copy holds their old targets.
+    BeforeMigration,
 }
 
 impl BackupPin {
-    const ALL: [BackupPin; 8] = [
+    const ALL: [BackupPin; 9] = [
         BackupPin::BeforeReset,
         BackupPin::LargeDelete,
         BackupPin::Removed,
@@ -58,6 +61,7 @@ impl BackupPin {
         BackupPin::BeforeImport,
         BackupPin::BeforeUpgrade,
         BackupPin::BeforeDowngrade,
+        BackupPin::BeforeMigration,
     ];
 
     /// The reason as a file name carries it.
@@ -71,6 +75,7 @@ impl BackupPin {
             BackupPin::BeforeImport => "before-import",
             BackupPin::BeforeUpgrade => "before-upgrade",
             BackupPin::BeforeDowngrade => "before-downgrade",
+            BackupPin::BeforeMigration => "before-migration",
         }
     }
 }
@@ -175,7 +180,8 @@ pub(super) fn take_pinned_backups(
             | BackupPin::BeforeHandover
             | BackupPin::BeforeImport
             | BackupPin::BeforeUpgrade
-            | BackupPin::BeforeDowngrade => {
+            | BackupPin::BeforeDowngrade
+            | BackupPin::BeforeMigration => {
                 keep_pinned_backup(replaced, backup_directory, now_seconds, *pin)?;
             }
             BackupPin::BeforeEmpty => {
@@ -328,10 +334,10 @@ mod tests {
     }
 
     #[test]
-    fn the_twenty_pin_pruning_counts_the_version_change_pins() {
+    fn the_twenty_pin_pruning_counts_the_version_change_and_migration_pins() {
         let scratch = ScratchDirectory::new("pinned_version_prune");
         let backups = scratch.path.join("backups");
-        for pin in [BackupPin::BeforeUpgrade, BackupPin::BeforeDowngrade] {
+        for pin in [BackupPin::BeforeUpgrade, BackupPin::BeforeDowngrade, BackupPin::BeforeMigration] {
             let name = pinned_backup_name(NOON, pin);
             assert_eq!(parse_pinned_name(&name), Some(NOON), "{name}");
         }

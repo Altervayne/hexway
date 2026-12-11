@@ -142,9 +142,10 @@ impl Page {
             let written = match spec.id {
                 RowId::PreviewDelay => vec![SettingKey::WindowPreviews, SettingKey::PreviewDelay],
                 RowId::WorldClocks => super::status_page::RESET_KEYS.to_vec(),
-                // The name, picture and layout Start shows are the person's
-                // cover: no page reset takes them, only their own rows' resets.
-                RowId::AccountName | RowId::AccountPicture | RowId::AccountLayout => Vec::new(),
+                // The name, picture, layout and notch size Start shows are the
+                // person's cover: no page reset takes them, only their own
+                // rows' resets.
+                RowId::AccountName | RowId::AccountPicture | RowId::AccountLayout | RowId::NotchSize => Vec::new(),
                 _ => spec.key.into_iter().collect(),
             };
             for key in written {

@@ -158,6 +158,8 @@ administrator_some[other] = {count} fenêtres s'exécutent en tant qu'administra
 pin_no_program = Hexway ne trouve pas le programme de cette fenêtre
 pin_with_options = Cette application se lance avec des options qu'une épingle ne garde pas
 pin_already = Une épingle existe déjà sur la barre
+pins_updated[one] = {count} épingle mise à jour pour suivre les mises à jour de son application.
+pins_updated[other] = {count} épingles mises à jour pour suivre les mises à jour de leurs applications.
 
 [jump_list]
 recent = Récent
@@ -4087,6 +4089,10 @@ account_layout.help = Comment votre image et votre nom se placent dans Démarrer
 account_layout.keywords = compte disposition image nom avatar compact ligne empilé deux lignes encoche recherche bas pied
 account_layout.step = Disposition du compte
 account_layout.no_top_bar = Pas avec une barre en haut
+notch_size.label = Taille de l'image (encoche)
+notch_size.help = La taille de votre image dans l'encoche.
+notch_size.keywords = encoche image photo avatar taille petite moyenne grande plus grande plus petite
+notch_size.step = Taille de l'image (encoche)
 
 [settings.choice]
 account_layout.compact = Compact
@@ -4096,6 +4102,9 @@ account_layout.two_lines = Deux lignes
 account_layout.notch = Encoche
 account_layout.search = Dans la recherche
 account_layout.footer = En bas
+notch_size.small = Petite
+notch_size.medium = Moyenne
+notch_size.large = Grande
 
 [settings.step]
 account_name = Changer le nom affiché
