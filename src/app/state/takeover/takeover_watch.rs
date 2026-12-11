@@ -23,9 +23,10 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::takeover::{
-    BandStep, HELD, HoldLook, RehideStep, ShellHands, WayBack, look_at_hold, rehide_after_restart,
+    BandStep, HELD, HoldLook, RehideStep, ShellHands, WayBack, fight_detail, look_at_hold, rehide_after_restart, restart_detail,
+    unix_now,
 };
-use crate::platform::{TaskbarShowWatch, TrayOrder, windows_taskbar_process};
+use crate::platform::{TaskbarShowWatch, TrayOrder, trace_start, windows_taskbar_process};
 use crate::ui::LineOffer;
 use crate::ui::settings_copy as copy;
 
@@ -73,6 +74,8 @@ impl AppState {
             }
             RehideStep::GiveUp => {
                 eprintln!("hexway: the Windows taskbar keeps coming back, so it is left visible");
+                let taken_at = self.takeover.hold.map_or(unix_now(), |hold| hold.taken_at);
+                trace_start("sustained fight", || fight_detail(unix_now() - taken_at));
                 self.bring_taskbar_back(WayBack::ShownAgain);
                 self.say_taskbar_line(copy::TASKBAR_KEEPS_COMING_BACK, Some(LineOffer::RetryTaskbar));
             }
@@ -88,7 +91,11 @@ impl AppState {
         let Some(hold) = self.takeover.hold.filter(|_| self.takeover.phase.holds() && HELD.holds()) else {
             return;
         };
+        let explorer_before = self.takeover.explorer;
         rehide_after_restart(self, &hold);
+        let new_process = self.takeover.explorer != explorer_before;
+        let heard = self.takeover.watch.is_some();
+        trace_start("restart re-hide", || restart_detail(new_process, heard));
         self.tray_look_again();
         self.start_band_check();
     }

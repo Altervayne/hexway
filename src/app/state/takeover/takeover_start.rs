@@ -4,16 +4,19 @@
 //! record (Task Manager's End task, a native crash, a hang, power lost), how
 //! it ended is said, and the taskbar is hidden again only when the person
 //! kept that on this PC and the last hold ended clean. A Windows feature
-//! update since Keep asks again on a trial.
+//! update since Keep asks again on a trial. The settle runs under the settle
+//! lock; a start that finds another process settling or taking leaves the
+//! taskbar as it is.
 
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::session_end::SessionEndWork;
 use crate::app::takeover::{
-    Settled, WayBack, may_take, may_take_by_itself, restore_held, restore_on_panic, settle, this_installation,
+    BY_START, Settled, WayBack, lock_held_detail, may_take, may_take_by_itself, restore_held, restore_on_panic, settle,
+    settled_detail, this_installation,
 };
 use crate::config::{RecordRead, RestoreFile, default_restore_path};
-use crate::platform::{process_runs, set_session_end_action, trace_start, windows_build};
+use crate::platform::{SettleLock, process_runs, set_session_end_action, trace_start, windows_build};
 use crate::ui::LineOffer;
 use crate::ui::settings_copy as copy;
 
@@ -42,8 +45,13 @@ impl AppState {
     /// read first.
     pub(in crate::app::state) fn start_takeover(&mut self) {
         trace_start("take begins", String::new);
-        let settled = self.settle_taskbar_record();
-        trace_start("record settled", String::new);
+        let Some(lock) = SettleLock::take() else {
+            eprintln!("hexway: the Windows taskbar is being settled by another process, so this start leaves it as it is");
+            trace_start("settle refused", || lock_held_detail(BY_START));
+            return;
+        };
+        let settled = self.settle_taskbar_record(BY_START);
+        drop(lock);
         match settled {
             Settled::ShownOnly => self.say_taskbar_line(copy::TASKBAR_UNREADABLE, None),
             Settled::Restored { checked: false } => self.say_taskbar_line(copy::TASKBAR_NOT_PUT_BACK, None),
@@ -69,8 +77,9 @@ impl AppState {
         }
     }
 
-    /// Put back a hold nobody gave back, the end recorded as unknown.
-    pub(super) fn settle_taskbar_record(&mut self) -> Settled {
+    /// Put back a hold nobody gave back, the end recorded as unknown, `by`
+    /// naming the caller for the trace. The caller holds the settle lock.
+    pub(super) fn settle_taskbar_record(&mut self, by: &'static str) -> Settled {
         let installation = self.takeover.installation.clone().unwrap_or_default();
         let Some(read) = self.takeover.record.as_mut().map(|record| record.read(&installation)) else {
             return Settled::Nothing;
@@ -78,6 +87,7 @@ impl AppState {
         self.takeover.settling = true;
         let settled = settle(self, &read, WayBack::NextLaunch.last_end(), process_runs);
         self.takeover.settling = false;
+        trace_start("record settled", || settled_detail(settled, by));
         settled
     }
 }

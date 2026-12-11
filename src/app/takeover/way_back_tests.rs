@@ -25,6 +25,8 @@ pub(super) struct Recorder {
     pub(super) record_writes: bool,
     pub(super) taskbars: bool,
     pub(super) hidden: bool,
+    /// Explorer shows its main taskbar window again at once after a hide.
+    pub(super) shows_again: bool,
     pub(super) tray_takes: bool,
     /// Settling the bands makes Explorer show a secondary screen's taskbar.
     pub(super) bands_show_secondary: bool,
@@ -46,6 +48,7 @@ impl Default for Recorder {
             record_writes: true,
             taskbars: true,
             hidden: false,
+            shows_again: false,
             tray_takes: true,
             bands_show_secondary: false,
             secondary_shown: false,
@@ -78,6 +81,11 @@ impl ShellHands for Recorder {
         self.hidden = self.taskbars;
         self.secondary_shown &= !self.taskbars;
         self.taskbars
+    }
+    fn await_hidden(&mut self) -> bool {
+        self.steps.push("await hidden".to_owned());
+        self.hidden &= !self.shows_again;
+        self.hidden
     }
     fn show_taskbars(&mut self) {
         self.steps.push("show".to_owned());
@@ -142,7 +150,8 @@ pub(super) fn steps(hands: &Recorder) -> Vec<&str> {
 fn a_take_records_before_it_changes_anything() {
     let mut hands = Recorder::default();
     let hold = take_over(&mut hands, (14212, 99), 1_000).expect("taken");
-    assert_eq!(steps(&hands), ["read", "hold 2 3", "watch", "set 3", "await", "hide", "bands", "take tray"]);
+    let take = ["read", "hold 2 3", "watch", "set 3", "await", "read", "hide", "await hidden", "bands", "take tray"];
+    assert_eq!(steps(&hands), take);
     assert_eq!(hold, Hold { owner_id: 14212, owner_started: 99, before: 2, applied: 2 | AUTO_HIDE, taken_at: 1_000 });
     let mut already = Recorder { state: Some(3), ..Recorder::default() };
     take_over(&mut already, (1, 1), 0).expect("taken");
@@ -169,31 +178,6 @@ fn a_take_that_cannot_record_changes_nothing() {
     let mut no_record = Recorder { record_writes: false, ..Recorder::default() };
     assert_eq!(take_over(&mut no_record, (1, 1), 0), Err(TakeRefusal::NoRecord));
     assert_eq!(steps(&no_record), ["read", "hold 2 3"], "no record, no takeover");
-}
-
-#[test]
-fn a_take_with_no_taskbar_to_hide_puts_back_what_it_set() {
-    let mut hands = Recorder { taskbars: false, ..Recorder::default() };
-    assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NotHidden));
-    assert_eq!(
-        steps(&hands),
-        ["read", "hold 2 3", "watch", "set 3", "await", "hide", "unwatch", "show", "tray", "set 2", "read", "release Clean"]
-    );
-    assert_eq!(hands.state, Some(2));
-}
-
-#[test]
-fn a_take_whose_tray_is_not_taken_gives_everything_back() {
-    let mut hands = Recorder { tray_takes: false, ..Recorder::default() };
-    assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NoTray));
-    assert_eq!(
-        steps(&hands),
-        [
-            "read", "hold 2 3", "watch", "set 3", "await", "hide", "bands", "take tray", "unwatch", "show", "tray", "set 2",
-            "read", "release Clean"
-        ]
-    );
-    assert!(!hands.hidden && hands.state == Some(2), "no taskbar is left hidden with no tray");
 }
 
 #[test]

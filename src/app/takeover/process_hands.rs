@@ -52,6 +52,10 @@ impl ShellHands for ProcessHands {
         false
     }
 
+    fn await_hidden(&mut self) -> bool {
+        false
+    }
+
     fn show_taskbars(&mut self) {
         show_windows_taskbars();
     }

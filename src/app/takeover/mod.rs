@@ -12,10 +12,13 @@ mod band_follow;
 mod band_push;
 mod band_push_log;
 mod commands;
+mod failure_lines;
 mod hold_look;
 mod process_hands;
 mod recovery;
 mod restore_guard;
+#[cfg(test)]
+mod take_check_tests;
 #[cfg(test)]
 mod show_watch_tests;
 mod trial;
@@ -38,6 +41,10 @@ pub(in crate::app) use band_push_log::{
     BandsLog, BarBand, LOG_FILE_NAME, PushReport, PushedEdge, edge_name, look_label, occupant_text, report_lines, taskbar_text,
 };
 pub use commands::restore_shell;
+pub(in crate::app) use failure_lines::{
+    BY_SETUP, BY_START, BY_TAKE, BY_UNINSTALL, fight_detail, give_back_detail, lock_held_detail, refusal_detail, restart_detail,
+    settled_detail, unsettled_detail,
+};
 pub(in crate::app) use commands::{settle_record, this_installation};
 pub(in crate::app) use process_hands::unix_now;
 pub use recovery::Settled;

@@ -10,7 +10,9 @@
 //! a show heard meanwhile waits until the hold stands, and a refused take
 //! stops listening. Once auto-hide is set it waits, bounded, for Explorer to
 //! release its taskbar's strips before it hides them, since a taskbar window
-//! hidden first can keep its strip. Its bars settle their bands once the
+//! hidden first can keep its strip. A take stands only on what reads back:
+//! auto-hide as set before the hide, and the main window hidden after it,
+//! within a bounded wait; else it gives back. Its bars settle their bands once the
 //! taskbar is hidden and before Hexway's tray is first, while the shell's
 //! appbar calls still reach Explorer. A give-back shows the taskbar
 //! before anything else, lets the tray go, and puts auto-hide back last,
@@ -39,6 +41,9 @@ pub(in crate::app) trait ShellHands {
     fn await_release(&mut self);
     /// Hide every window of the Windows taskbar. Returns whether one was.
     fn hide_taskbars(&mut self) -> bool;
+    /// Wait, bounded, for the Windows taskbar's main window to read hidden
+    /// once its hide was asked. Returns whether it does.
+    fn await_hidden(&mut self) -> bool;
     fn show_taskbars(&mut self);
     /// Hide the windows of the Windows taskbar of the Explorer process
     /// `explorer` that show now, `by` naming the look for the trace. Returns
@@ -71,7 +76,11 @@ pub(in crate::app) enum TakeRefusal {
     StateUnread,
     /// The record could not be written and read back.
     NoRecord,
-    /// There was no Windows taskbar to hide; what was set is put back.
+    /// Auto-hide did not read back as the take set it; what was set is put
+    /// back.
+    StateNotApplied,
+    /// There was no Windows taskbar to hide, or its main window did not read
+    /// hidden within the wait; what was set is put back.
     NotHidden,
     /// Hexway's tray could not take the role: a taskbar with no tray is no
     /// taskbar, so what was set is put back.
@@ -96,9 +105,10 @@ pub(in crate::app) fn awaits_release(before: u32) -> bool {
 
 /// Take the Windows taskbar's place for the process `owner` (its id and
 /// start time) at `now`, in seconds since 1970 UTC: read, record, watch,
-/// set, wait for the strips to be released, hide, settle the bands, take the
-/// tray; a take that does not hide or whose tray is not taken stops watching
-/// and gives everything back.
+/// set, wait for the strips to be released, check auto-hide reads back as
+/// set, hide, wait for the main window to read hidden, settle the bands,
+/// take the tray; a take whose auto-hide does not land, that does not hide,
+/// or whose tray is not taken stops watching and gives everything back.
 pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), now: i64) -> Result<Hold, TakeRefusal> {
     let before = hands.taskbar_state().ok_or(TakeRefusal::StateUnread)?;
     let hold = Hold { owner_id: owner.0, owner_started: owner.1, before, applied: before | AUTO_HIDE, taken_at: now };
@@ -110,18 +120,25 @@ pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), 
     if awaits_release(before) {
         hands.await_release();
     }
-    if !hands.hide_taskbars() {
-        hands.stop_watching_shows();
-        give_back(hands, Some(before), LastEnd::Clean);
-        return Err(TakeRefusal::NotHidden);
+    if hands.taskbar_state() != Some(hold.applied) {
+        return Err(refuse(hands, before, TakeRefusal::StateNotApplied));
+    }
+    if !hands.hide_taskbars() || !hands.await_hidden() {
+        return Err(refuse(hands, before, TakeRefusal::NotHidden));
     }
     hands.settle_bands();
     if !hands.take_tray() {
-        hands.stop_watching_shows();
-        give_back(hands, Some(before), LastEnd::Clean);
-        return Err(TakeRefusal::NoTray);
+        return Err(refuse(hands, before, TakeRefusal::NoTray));
     }
     Ok(hold)
+}
+
+/// End a take as `refusal` once it set something: stop watching, give back
+/// what it changed, the state found `before` put back.
+fn refuse(hands: &mut impl ShellHands, before: u32, refusal: TakeRefusal) -> TakeRefusal {
+    hands.stop_watching_shows();
+    give_back(hands, Some(before), LastEnd::Clean);
+    refusal
 }
 
 /// Hide a restarted Explorer's taskbar again for `hold`: its new taskbar

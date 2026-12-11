@@ -244,7 +244,7 @@ pub(super) fn trace_state() -> Option<MutexGuard<'static, TraceState>> {
 /// Write the line `line` makes when the limiter lets it through, after the
 /// count the last second held back. Written under the lock, so lines from
 /// both threads keep their order; a failed write is dropped.
-fn write_admitted(state: &mut TraceState, line: impl FnOnce() -> String) {
+pub(super) fn write_admitted(state: &mut TraceState, line: impl FnOnce() -> String) {
     let now = state.origin.elapsed().as_millis() as u64;
     let admission = state.limiter.admit(now);
     let mut stderr = std::io::stderr().lock();

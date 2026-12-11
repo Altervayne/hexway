@@ -18,10 +18,11 @@ use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 use std::thread;
 
 // -- Crate Imports --
+use super::failure_lines::give_back_detail;
 use super::process_hands::ProcessHands;
 use super::way_back::{GiveBack, ShellHands, WayBack, give_back, original_of};
 use crate::config::{Hold, RestoreFile};
-use crate::platform::{TRAY_THREAD_NAMES, end_any_peek};
+use crate::platform::{TRAY_THREAD_NAMES, end_any_peek, say_hold_tally, trace_start};
 
 /// A hold in place, with where its record lives and the installation it is
 /// recorded for.
@@ -82,7 +83,15 @@ static HOOK: Once = Once::new();
 /// Give the taskbar back as `way` with the guard's own hands, when a hold is
 /// kept: the record's file, and Explorer told to gather the tray's icons.
 pub(in crate::app) fn restore_held(way: WayBack) -> Option<GiveBack> {
-    HELD.give_back_with(way, |held| ProcessHands::new(RestoreFile::new(held.record.clone()), held.installation.clone()))
+    let back =
+        HELD.give_back_with(way, |held| ProcessHands::new(RestoreFile::new(held.record.clone()), held.installation.clone()))?;
+    // A panic can come while its thread holds the trace's lock: a panicking
+    // thread writes no line, and the app's follow-up says the give-back.
+    if !thread::panicking() {
+        trace_start("given back", || give_back_detail(way, back, false));
+        say_hold_tally();
+    }
+    Some(back)
 }
 
 /// Whether a panic on the thread named `name` gives the taskbar back. Not on

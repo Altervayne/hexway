@@ -1,7 +1,9 @@
 //! The takeover's flow as the person drives it: the switch unfolding the
 //! page, Replace now taking the taskbar's place on a trial, Keep writing the
 //! choice, and every way back; and the lines each says. A take waits until
-//! any hold nobody gave back is put back and checked.
+//! any hold nobody gave back is put back and checked, both under the settle
+//! lock; a take refused and a give-back each leave one trace line, the
+//! give-back with the hold's counts.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -9,11 +11,12 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::takeover::{
-    HELD, KeySwitch, TakeoverPhase, WayBack, bring_back, keep_keys, may_take, owner_of, take_over, unix_now,
+    BY_TAKE, HELD, KeySwitch, TakeoverPhase, WayBack, bring_back, give_back_detail, keep_keys, lock_held_detail, may_take,
+    owner_of, refusal_detail, take_over, unix_now, unsettled_detail,
 };
 use crate::config::{save_shell_kept, save_shell_off};
 use crate::locale::TextKey;
-use crate::platform::{own_process, taskbar_state};
+use crate::platform::{SettleLock, own_process, say_hold_tally, taskbar_state, trace_start};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 use crate::ui::{LineOffer, TaskbarAction};
@@ -81,17 +84,30 @@ impl AppState {
         if self.takeover.phase.holds() || self.takeover_barred() {
             return false;
         }
-        if !may_take(self.settle_taskbar_record()) {
+        // Held through the settle and the take, so no other process settles
+        // the record between them or while the take changes Windows.
+        let Some(lock) = SettleLock::take() else {
+            eprintln!("hexway: the Windows taskbar is being settled by another process, so it is not hidden");
+            trace_start("take refused", || lock_held_detail(BY_TAKE));
+            self.say_taskbar_line(copy::TASKBAR_NOT_HIDDEN, Some(LineOffer::RetryTaskbar));
+            return false;
+        };
+        let settled = self.settle_taskbar_record(BY_TAKE);
+        if !may_take(settled) {
             eprintln!("hexway: an earlier hold of the Windows taskbar is not settled, so it is not hidden");
+            trace_start("take refused", || unsettled_detail(settled));
             self.say_taskbar_line(copy::TASKBAR_NOT_HIDDEN, Some(LineOffer::RetryTaskbar));
             return false;
         }
-        let hold = match take_over(self, own_process(), unix_now()) {
+        let taken = take_over(self, own_process(), unix_now());
+        drop(lock);
+        let hold = match taken {
             Ok(hold) => hold,
             Err(refusal) => {
                 // The take gave back what it changed: nothing is held.
                 HELD.take();
                 eprintln!("hexway: the Windows taskbar was not hidden: {refusal:?}");
+                trace_start("take refused", || refusal_detail(refusal));
                 self.say_taskbar_line(copy::TASKBAR_NOT_HIDDEN, Some(LineOffer::RetryTaskbar));
                 return false;
             }
@@ -147,9 +163,12 @@ impl AppState {
             self.forget_win_keys();
         }
         let holds = self.takeover.phase.holds();
+        let by_guard = !HELD.holds();
         let Some(back) = bring_back(self, &HELD, holds, taskbar_state, way) else {
             return;
         };
+        trace_start("given back", || give_back_detail(way, back, by_guard));
+        say_hold_tally();
         self.close_takeover_chip();
         let side = &mut self.takeover;
         side.phase = TakeoverPhase::Beside;

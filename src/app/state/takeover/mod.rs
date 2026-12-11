@@ -32,7 +32,7 @@ use super::screens::NoticeWindow;
 use crate::app::takeover::{BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, TakeoverPhase, unix_now};
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
-    TaskbarShowWatch, hide_shown_taskbars, hide_windows_taskbars, say_auto_hide_holders, set_taskbar_state,
+    TaskbarShowWatch, await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, say_auto_hide_holders, set_taskbar_state,
     show_windows_taskbars, taskbar_state, trace_start, windows_taskbar_hidden,
 };
 
@@ -123,11 +123,9 @@ impl ShellHands for AppState {
     /// Only the take's own read is traced.
     fn taskbar_state(&mut self) -> Option<u32> {
         let state = taskbar_state();
-        if is_take_read(self.takeover.settling, self.takeover.phase.holds(), HELD.holds()) {
-            match state {
-                Some(bits) => trace_start("state read", || format!("(auto-hide bits {bits})")),
-                None => trace_start("take refused: state unread", String::new),
-            }
+        let take_read = is_take_read(self.takeover.settling, self.takeover.phase.holds(), HELD.holds());
+        if let Some(bits) = state.filter(|_| take_read) {
+            trace_start("state read", || format!("(auto-hide bits {bits})"));
         }
         state
     }
@@ -144,13 +142,15 @@ impl ShellHands for AppState {
     /// take that hid it says who holds each edge's auto-hide slot now.
     fn hide_taskbars(&mut self) -> bool {
         let hidden = hide_windows_taskbars();
-        if !self.takeover.phase.holds() {
-            trace_start(if hidden { "hidden" } else { "take refused: not hidden" }, String::new);
-            if hidden {
-                say_auto_hide_holders();
-            }
+        if hidden && !self.takeover.phase.holds() {
+            trace_start("hidden", String::new);
+            say_auto_hide_holders();
         }
         hidden
+    }
+
+    fn await_hidden(&mut self) -> bool {
+        await_taskbar_hidden()
     }
 
     fn show_taskbars(&mut self) {
@@ -183,7 +183,9 @@ impl ShellHands for AppState {
         self.tray.replaces_taskbar = true;
         self.follow_tray_role();
         let held = self.tray.role.holds();
-        trace_start(if held { "take done" } else { "take refused: no tray" }, String::new);
+        if held {
+            trace_start("take done", String::new);
+        }
         held
     }
 
@@ -197,11 +199,9 @@ impl ShellHands for AppState {
     fn write_hold(&mut self, hold: &Hold) -> bool {
         let side = &mut self.takeover;
         let (Some(record), Some(installation)) = (side.record.as_mut(), side.installation.as_deref()) else {
-            trace_start("take refused: no record", String::new);
             return false;
         };
         if record.write_hold(installation, hold).is_err() {
-            trace_start("take refused: no record", String::new);
             return false;
         }
         HELD.note(Held { hold: *hold, record: record.path().to_path_buf(), installation: installation.to_owned() });

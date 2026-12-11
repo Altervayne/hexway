@@ -13,6 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{KillTimer, PostQuitMessage, SetTim
 // -- Crate Imports --
 use super::badge_asks::ask_shown_windows;
 use super::badge_events::{badge_owner, replay_badges};
+use super::hold_tally::{DemotionTrigger, follow_demotion};
 use super::promoted_read::read_promoted_icons;
 use super::shell_trays::{broadcast_taskbar_created, look, raise};
 use super::tray_facts::SystemFacts;
@@ -55,7 +56,7 @@ pub(super) fn take_orders() {
                     return state.pacer.note(crate::tray::Change::Structure, now);
                 }
                 TrayOrder::LookAgain => {
-                    look_again_soon();
+                    look_again_soon(DemotionTrigger::Layout);
                     return PaceStep::Idle;
                 }
                 TrayOrder::AskBadges => return ask_shown_windows(state),
@@ -87,7 +88,9 @@ pub(super) fn timer_fired(id: usize) {
                 let now = state.now();
                 state.role.recheck(seen, now)
             });
-            perform(actions.unwrap_or_default());
+            let actions = actions.unwrap_or_default();
+            follow_demotion(&actions, DemotionTrigger::Recheck);
+            perform(actions);
         }
         RETAKE_TIMER => {
             let actions = with_thread(|state| {

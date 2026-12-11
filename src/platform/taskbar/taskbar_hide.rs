@@ -11,6 +11,7 @@
 
 // -- Std Imports --
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 // -- Windows Imports --
 use windows::Win32::UI::Shell::{ABM_GETSTATE, ABM_SETSTATE, APPBARDATA, SHAppBarMessage};
@@ -25,8 +26,14 @@ use windows::core::{PCWSTR, w};
 use super::show_notes::{WindowLook, note_looked};
 use super::taskbar_exemption::exempt;
 use super::windows_taskbar::windows_taskbar_windows;
-use crate::platform::foreign::{class_of, process_facts, screen_of};
-use crate::platform::tray::{TRAY_THREAD_NAMES, trace_start};
+use crate::platform::foreign::{class_of, screen_of};
+use crate::platform::sent_rest::rest_answering_sent;
+use crate::platform::tray::{TRAY_THREAD_NAMES, note_unheard_show, trace_start};
+
+/// The longest a take waits for the main taskbar window to read hidden, and
+/// how often it looks meanwhile.
+const HIDDEN_BOUND: Duration = Duration::from_secs(1);
+const HIDDEN_POLL: Duration = Duration::from_millis(50);
 
 /// Hexway hid the Windows taskbar and has not shown it again.
 static HEXWAY_HIDES: AtomicBool = AtomicBool::new(false);
@@ -108,8 +115,8 @@ fn hidden_by_level(owner: u32, process: u32, exempt: bool) -> bool {
 /// `process` that show again; another process's, such as a restarted
 /// Explorer's before its auto-hide is set back, are left alone, and so is a
 /// window shown on purpose. Returns how many there were. Each one shown with
-/// no show event heard and no hide in flight is traced, with `by` naming the
-/// look that found it.
+/// no show event heard and no hide in flight is traced and counted for the
+/// hold, with `by` naming the look that found it.
 pub fn hide_shown_taskbars(process: u32, by: &str) -> usize {
     let mut hidden = 0;
     let windows = windows_taskbar_windows().into_iter();
@@ -125,6 +132,7 @@ pub fn hide_shown_taskbars(process: u32, by: &str) -> usize {
         }
         hidden += 1;
         if unheard {
+            note_unheard_show(by);
             trace_start("taskbar window hidden with no show heard", || {
                 unheard_detail(&class_of(window), screen_of(window).as_deref(), by)
             });
@@ -161,13 +169,28 @@ pub fn windows_taskbar_hidden() -> bool {
         .is_some_and(|(window, _)| !unsafe { IsWindowVisible(window) }.as_bool())
 }
 
+/// Wait, at most `HIDDEN_BOUND`, for Explorer's main taskbar window to read
+/// hidden after a hide was asked without waiting. Returns whether it does.
+/// The rest answers what is sent to this thread meanwhile, as Explorer lays
+/// out its appbars and waits on the bars.
+pub fn await_taskbar_hidden() -> bool {
+    let began = Instant::now();
+    loop {
+        if windows_taskbar_hidden() {
+            return true;
+        }
+        let waited = began.elapsed();
+        if waited >= HIDDEN_BOUND {
+            return false;
+        }
+        rest_answering_sent(HIDDEN_POLL.min(HIDDEN_BOUND - waited));
+    }
+}
+
 /// The `explorer.exe` process that owns the Windows taskbar, for watching
 /// its windows show.
 pub fn windows_taskbar_process() -> Option<u32> {
-    windows_taskbar_windows()
-        .into_iter()
-        .map(|(_, process)| process)
-        .find(|process| process_facts(*process).image_path.to_ascii_lowercase().ends_with("\\explorer.exe"))
+    windows_taskbar_windows().into_iter().map(|(_, process)| process).next()
 }
 
 // #########

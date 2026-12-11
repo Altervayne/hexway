@@ -3,9 +3,12 @@
 //! milliseconds since the operating system created the process (the loader and
 //! any scan before `main` included), so a sign-in reads against any other
 //! process's start time. These lines sit outside the limiter, about two dozen
-//! in all, and keep their order with the other trace lines; a hide that
-//! finds a taskbar window shown with no show event heard adds one on the same
-//! clock. The `process`
+//! in all, and keep their order with the other trace lines. While Hexway
+//! holds the taskbar, each way the hold fails adds one on the same clock: a
+//! refused take, a settle, a give-back with the hold's counts, a sustained
+//! fight, a re-hide after Explorer restarts, a taskbar window shown with no
+//! show event heard, and the tray demoted, which alone goes through the
+//! limiter since it can come again and again. The `process`
 //! line also says whether Explorer's taskbar window exists, how long before
 //! this process Explorer started, the window its tray names as
 //! `TaskbandHWND`, and whether the launch came from sign-in.
@@ -19,7 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use windows::Win32::Foundation::HWND;
 
 // -- Crate Imports --
-use super::shell_trace::{shell_trace_enabled, trace_state};
+use super::shell_trace::{shell_trace_enabled, trace_state, write_admitted};
 use super::shell_trays::ExplorerTray;
 use super::taskband_forward::explorer_taskband;
 use crate::platform::foreign::{class_of, process_start, window_process};
@@ -45,15 +48,32 @@ pub(crate) fn trace_start(name: &str, detail: impl FnOnce() -> String) {
     if !shell_trace_enabled() {
         return;
     }
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64);
-    let created = own_start();
-    let elapsed = (created != 0).then(|| ms_since(created, now));
-    let line = start_line(name, elapsed, &detail());
+    let line = start_line(name, elapsed_ms(), &detail());
     // Held across the write, so lines from both threads keep their order.
     let Some(_order) = trace_state() else {
         return;
     };
     let _ = writeln!(std::io::stderr().lock(), "{line}");
+}
+
+/// Trace one step as `trace_start` does, but through the shell limiter: a
+/// step that can come again and again while Hexway holds the taskbar.
+pub(super) fn trace_start_limited(name: &str, detail: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    let elapsed = elapsed_ms();
+    if let Some(mut state) = trace_state() {
+        write_admitted(&mut state, || start_line(name, elapsed, &detail()));
+    }
+}
+
+/// The milliseconds since this process was created, `None` when its
+/// creation time is unknown.
+fn elapsed_ms() -> Option<u64> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64);
+    let created = own_start();
+    (created != 0).then(|| ms_since(created, now))
 }
 
 /// The `process` line's detail: Explorer's taskbar as this process starts,

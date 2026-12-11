@@ -1,15 +1,17 @@
 //! `hexway.exe --restore-shell`: the one way Hexway runs without a window. It
 //! puts the Windows taskbar back from the record, as the documented fix,
-//! through the same settling a start uses; the uninstaller settles the
+//! through the same settling a start uses, under the settle lock, so it
+//! never runs beside another settle or a take; the uninstaller settles the
 //! record the same way, in its own process. A Hexway that still runs and
 //! holds the taskbar is left to give it back itself.
 
 // -- Crate Imports --
+use super::failure_lines::{BY_RESTORE_COMMAND, lock_held_detail, settled_detail};
 use super::process_hands::ProcessHands;
 use super::recovery::{Settled, settle};
 use super::way_back::WayBack;
 use crate::config::{RestoreFile, default_restore_path, installation_of};
-use crate::platform::{machine_guid, process_runs};
+use crate::platform::{SettleLock, machine_guid, process_runs, trace_start};
 
 /// This installation, as the record and `state.ini` name it, when its
 /// `MachineGuid` reads.
@@ -24,18 +26,26 @@ pub(in crate::app) fn process_hands() -> Option<ProcessHands> {
     Some(ProcessHands::new(RestoreFile::new(path), this_installation().unwrap_or_default()))
 }
 
-/// Put the Windows taskbar back from a record nobody gave back. `None`
-/// without a `%LOCALAPPDATA%`, so no record to read.
-pub(in crate::app) fn settle_record() -> Option<Settled> {
+/// Put the Windows taskbar back from a record nobody gave back, `by` naming
+/// the caller for the trace. `None` without a `%LOCALAPPDATA%`, so no record
+/// to read.
+pub(in crate::app) fn settle_record(by: &'static str) -> Option<Settled> {
     let mut hands = process_hands()?;
     let read = hands.read_record();
-    Some(settle(&mut hands, &read, WayBack::RestoreCommand.last_end(), process_runs))
+    let settled = settle(&mut hands, &read, WayBack::RestoreCommand.last_end(), process_runs);
+    trace_start("record settled", || settled_detail(settled, by));
+    Some(settled)
 }
 
 /// `--restore-shell`: put the Windows taskbar back from a record nobody gave
 /// back, and say what was done.
 pub fn restore_shell() {
-    let Some(settled) = settle_record() else {
+    let Some(_lock) = SettleLock::take() else {
+        trace_start("settle refused", || lock_held_detail(BY_RESTORE_COMMAND));
+        eprintln!("hexway: Hexway is putting back or hiding Windows' taskbar right now: try again in a moment");
+        return;
+    };
+    let Some(settled) = settle_record(BY_RESTORE_COMMAND) else {
         eprintln!("hexway: %LOCALAPPDATA% is unset; there is no note about Windows' taskbar to read");
         return;
     };

@@ -29,7 +29,7 @@ use super::steps::{Answer, LinksWritten, QuitAnswer, Running, SetupHands, StageF
 use super::work::WorkLink;
 use crate::app::install_folder::same_path_text;
 use crate::app::start_with_windows::{SignInHands, SystemSignIn};
-use crate::app::takeover::settle_record;
+use crate::app::takeover::{BY_SETUP, settle_record};
 use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, VersionChange, apps_entry_values, default_settings_paths,
     pin_before_version_change, save_install_record,
@@ -178,7 +178,7 @@ impl SetupHands for SystemHands {
     }
 
     fn settle_taskbar(&mut self) {
-        let _ = settle_record();
+        let _ = settle_record(BY_SETUP);
     }
 
     fn pin_settings(&mut self, change: VersionChange) -> Result<(), String> {

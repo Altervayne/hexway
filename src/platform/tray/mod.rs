@@ -13,6 +13,7 @@ mod badge_asks;
 mod badge_events;
 mod callbacks;
 mod forwarder;
+mod hold_tally;
 mod promoted_read;
 mod shared_section;
 mod shell_trace;
@@ -46,6 +47,8 @@ pub(in crate::platform) use shell_trace::{
     watch_foreground_in_trace,
 };
 pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};
+pub(in crate::platform) use hold_tally::note_unheard_show;
+pub(crate) use hold_tally::say_hold_tally;
 pub(crate) use start_trace::{process_at_start, trace_start};
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 

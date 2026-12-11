@@ -1,12 +1,14 @@
 //! The Windows taskbar from Hexway's side: reading where it sits, hiding it
 //! and putting it back with its auto-hide setting, hearing it show again,
 //! what binds the takeover to this installation and build, which process
-//! holds it, and whether it shows apps' badges.
+//! holds it, the lock that lets one settle or take run at a time, and
+//! whether it shows apps' badges.
 
 // Submodules.
 mod badge_switch;
 mod holder;
 mod machine;
+mod settle_lock;
 mod show_notes;
 mod taskbar_exemption;
 mod taskbar_hide;
@@ -19,8 +21,9 @@ pub use badge_switch::taskbar_badges_shown;
 pub(in crate::platform) use badge_switch::reread_taskbar_badges;
 pub use machine::{machine_guid, windows_build};
 pub use holder::{own_process, process_runs};
+pub use settle_lock::SettleLock;
 pub use taskbar_hide::{
-    hide_shown_taskbars, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
+    await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
     windows_taskbar_hidden, windows_taskbar_process,
 };
 pub use taskbar_exemption::{EXEMPT_LIMIT, end_taskbar_exemption, hide_taskbar_window, show_taskbar_window};

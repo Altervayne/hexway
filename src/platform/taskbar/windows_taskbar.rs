@@ -1,7 +1,8 @@
 //! The Windows taskbar's windows, read and never watched: the main screen's
 //! `Shell_TrayWnd` and each other screen's `Shell_SecondaryTrayWnd`, the edge
-//! each sits on and how far into its screen it reaches. A window of those
-//! classes in Hexway's own process is never the Windows taskbar. While
+//! each sits on and how far into its screen it reaches. Only a window of
+//! those classes that `explorer.exe` owns is the Windows taskbar: Hexway's
+//! own tray window, seen from any process, or another shell's never is. While
 //! Hexway hides the Windows taskbar, its hidden windows reserve no strip, but
 //! the edge stays the taskbar's: it keeps that edge's auto-hide slot, so no
 //! bar of Hexway's pops out there.
@@ -15,6 +16,7 @@ use windows::core::PCWSTR;
 // -- Crate Imports --
 use super::taskbar_hide::hexway_hides_taskbars;
 use crate::config::DockEdge;
+use crate::platform::foreign::process_facts;
 use crate::platform::monitor::ScreenRectangle;
 
 /// The window classes of the Windows taskbar on the main screen and on the
@@ -22,10 +24,20 @@ use crate::platform::monitor::ScreenRectangle;
 pub(super) const TASKBAR_CLASSES: [&str; 2] = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
 
 /// Every window of the Windows taskbar, on every screen, with the process
-/// that owns it: Hexway's own windows of those classes are left out.
+/// that owns it: windows of those classes another program owns are left
+/// out, each owner's image read once per call.
 pub(super) fn windows_taskbar_windows() -> Vec<(HWND, u32)> {
     // SAFETY: reads this process's id.
     let own = unsafe { GetCurrentProcessId() };
+    let mut explorers: Vec<(u32, bool)> = Vec::new();
+    let mut runs_explorer = |owner: u32| match explorers.iter().find(|(process, _)| *process == owner) {
+        Some((_, explorer)) => *explorer,
+        None => {
+            let explorer = is_explorer_image(&process_facts(owner).image_path);
+            explorers.push((owner, explorer));
+            explorer
+        }
+    };
     let mut windows = Vec::new();
     for class in TASKBAR_CLASSES {
         let wide: Vec<u16> = class.encode_utf16().chain(Some(0)).collect();
@@ -36,7 +48,7 @@ pub(super) fn windows_taskbar_windows() -> Vec<(HWND, u32)> {
             let mut owner = 0;
             // SAFETY: a window the system just named, and an out process id.
             unsafe { GetWindowThreadProcessId(taskbar, Some(&mut owner)) };
-            if is_windows_taskbar(owner, own) {
+            if is_windows_taskbar(owner, own) && runs_explorer(owner) {
                 windows.push((taskbar, owner));
             }
         }
@@ -68,10 +80,16 @@ pub fn windows_taskbar_edges(monitor: ScreenRectangle) -> Vec<DockEdge> {
     taskbars_on(monitor, false).into_iter().map(|(edge, _)| edge).collect()
 }
 
-/// Whether a taskbar-class window of the process `owner` is the Windows
+/// Whether a taskbar-class window of the process `owner` may be the Windows
 /// taskbar: one of Hexway's own is not, nor a window no process owns.
 fn is_windows_taskbar(owner: u32, own: u32) -> bool {
     owner != 0 && owner != own
+}
+
+/// Whether the full image path `image` names the program `explorer.exe`; an
+/// image that cannot be read is not.
+fn is_explorer_image(image: &str) -> bool {
+    image.to_ascii_lowercase().ends_with("\\explorer.exe")
 }
 
 /// Each edge of the screen `monitor` the Windows taskbar sits on, with how
@@ -172,7 +190,7 @@ pub(super) fn taskbar_edge(taskbar: ScreenRectangle, monitor: ScreenRectangle) -
 
 #[cfg(test)]
 mod tests {
-    use super::{is_windows_taskbar, reaches_into_screen, taskbar_edge};
+    use super::{is_explorer_image, is_windows_taskbar, reaches_into_screen, taskbar_edge};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -240,5 +258,14 @@ mod tests {
         assert!(is_windows_taskbar(4120, 9000));
         assert!(!is_windows_taskbar(9000, 9000), "Hexway's own tray window");
         assert!(!is_windows_taskbar(0, 9000), "a window that is gone");
+    }
+
+    #[test]
+    fn only_a_window_explorer_exe_owns_is_the_windows_taskbar() {
+        assert!(is_explorer_image("C:\\Windows\\explorer.exe"));
+        assert!(is_explorer_image("C:\\WINDOWS\\EXPLORER.EXE"), "any case");
+        assert!(!is_explorer_image("C:\\Users\\a\\AppData\\Local\\Programs\\Hexway\\hexway.exe"), "Hexway's tray window");
+        assert!(!is_explorer_image("C:\\Tools\\cairo_explorer.exe"), "another shell");
+        assert!(!is_explorer_image(""), "an image that cannot be read");
     }
 }

@@ -1,6 +1,7 @@
 //! The tray thread's two event hooks: the foreground hook, and the hook on
 //! Explorer's own z-order changes, with the look at the tray windows each
-//! one leads to.
+//! one leads to; a look that finds Explorer's tray window first again is a
+//! demotion, counted and traced by what made it look.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
@@ -10,6 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
+use super::hold_tally::{DemotionTrigger, follow_demotion};
 use super::shell_trays::look;
 use super::tray_events::perform;
 use super::tray_thread::with_thread;
@@ -25,7 +27,7 @@ pub(super) unsafe extern "system" fn foreground_changed(
     _thread: u32,
     _time: u32,
 ) {
-    if caught(look_again_soon).is_none() {
+    if caught(|| look_again_soon(DemotionTrigger::Foreground)).is_none() {
         // SAFETY: ends this thread's own loop: the role is given back.
         unsafe { PostQuitMessage(0) };
     }
@@ -83,7 +85,9 @@ unsafe extern "system" fn explorer_reordered(
             let now = state.now();
             state.role.reordered(seen, now)
         });
-        perform(actions.unwrap_or_default());
+        let actions = actions.unwrap_or_default();
+        follow_demotion(&actions, DemotionTrigger::Reorder);
+        perform(actions);
     });
     if looked.is_none() {
         // SAFETY: ends this thread's own loop: the role is given back.
@@ -91,13 +95,16 @@ unsafe extern "system" fn explorer_reordered(
     }
 }
 
-/// Look at the tray windows now and twice more: the foreground changed, or
-/// the app changed Explorer's taskbar.
-pub(super) fn look_again_soon() {
+/// Look at the tray windows now and twice more, `trigger` naming why: the
+/// foreground changed, or the app saw a layout pass or changed Explorer's
+/// taskbar.
+pub(super) fn look_again_soon(trigger: DemotionTrigger) {
     let actions = with_thread(|state| {
         let seen = look(state.windows.tray, &mut state.explorer);
         let now = state.now();
         state.role.foreground_changed(seen, now)
     });
-    perform(actions.unwrap_or_default());
+    let actions = actions.unwrap_or_default();
+    follow_demotion(&actions, trigger);
+    perform(actions);
 }
