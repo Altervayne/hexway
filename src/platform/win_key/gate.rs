@@ -1,7 +1,10 @@
-//! The Windows key hook's two small decisions, kept pure so they are tested
+//! The Windows key hook's small decisions, kept pure so they are tested
 //! without Windows: whether the gate lets the hook take anything, whether the
-//! Windows key counts as held at a key event, and whether a pressed key was
-//! already down.
+//! Windows key counts as held at a key event, whether a pressed key was
+//! already down, and which modifiers were already down when a hold starts.
+
+// -- Crate Imports --
+use super::rules::{VK_CONTROL, VK_MENU, VK_SHIFT, WinChordMods};
 
 /// Whether the hook takes anything now: a switch is on and the app in front
 /// is not excluded. `excluded` asks which app is in front, so it runs only
@@ -28,14 +31,34 @@ pub(super) fn already_down_from(ours: bool, is_win: bool, tracked: bool, down: b
     !ours && !is_win && tracked && down && read()
 }
 
+/// Which of Shift, Ctrl and Alt Windows already had down at a Win press that
+/// starts a hold: the hook never saw their presses. `read` is Windows' own
+/// state of one key, before this event, and runs once per modifier, only for
+/// a Win press while no hold is tracked.
+pub(super) fn modifiers_down_from(
+    ours: bool,
+    is_win: bool,
+    tracked: bool,
+    down: bool,
+    mut read: impl FnMut(u32) -> bool,
+) -> WinChordMods {
+    if ours || !is_win || tracked || !down {
+        return WinChordMods::default();
+    }
+    WinChordMods { shift: read(VK_SHIFT), control: read(VK_CONTROL), alt: read(VK_MENU) }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::super::rules::{HookDirective, HookGate, HookKey, HookRules, VK_LWIN, WinChord, WinKeyConfig};
-    use super::{already_down_from, gate_allows, win_held_from};
+    use super::super::rules::{
+        HookDirective, HookGate, HookKey, HookRules, VK_LWIN, WinChord, WinChordMods, WinKeyConfig,
+    };
+    use super::super::rules::{VK_CONTROL, VK_MENU, VK_SHIFT};
+    use super::{already_down_from, gate_allows, modifiers_down_from, win_held_from};
 
     #[test]
     fn the_gate_closes_for_no_switch_or_an_excluded_app_only_and_asks_for_the_app_only_when_listed() {
@@ -58,7 +81,9 @@ mod tests {
     fn with_the_gate_open_a_win_press_windows_never_registered_is_still_not_taken() {
         let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
         let gate = HookGate { take: gate_allows(config.takes_anything(), false, || unreachable!("nothing is excluded")) };
-        let key = |down, win_held| HookKey { vk: VK_LWIN, down, ours: false, win_held, already_down: false };
+        let key = |down, win_held| HookKey {
+            vk: VK_LWIN, down, ours: false, win_held, already_down: false, modifiers_down: WinChordMods::default(),
+        };
         let mut rules = HookRules::default();
         assert_eq!(rules.on_key(key(true, true), &config, gate), HookDirective::Pass);
         // A game's own hook swallowed the press: Windows reports the key up.
@@ -112,12 +137,57 @@ mod tests {
         let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
         let gate = HookGate { take: true };
         let mut rules = HookRules::default();
-        let win = HookKey { vk: VK_LWIN, down: true, ours: false, win_held: true, already_down: false };
+        let win = HookKey {
+            vk: VK_LWIN,
+            down: true,
+            ours: false,
+            win_held: true,
+            already_down: false,
+            modifiers_down: WinChordMods::default(),
+        };
         rules.on_key(win, &config, gate);
         // Windows still holds the B pressed before Win: its repeat and release pass.
         let already_down = already_down_from(false, false, rules.win_down(), true, || true);
-        let b = HookKey { vk: 0x42, down: true, ours: false, win_held: true, already_down };
+        let b = HookKey { vk: 0x42, already_down, ..win };
         assert_eq!(rules.on_key(b, &config, gate), HookDirective::Pass);
         assert_eq!(rules.on_key(HookKey { down: false, already_down: false, ..b }, &config, gate), HookDirective::Pass);
+    }
+
+    #[test]
+    fn modifiers_are_read_once_each_and_only_for_a_win_press_that_starts_a_hold() {
+        let read = |ours, is_win, tracked, down| {
+            let mut asked = Vec::new();
+            let held = modifiers_down_from(ours, is_win, tracked, down, |vk| {
+                asked.push(vk);
+                vk != VK_MENU
+            });
+            (held, asked)
+        };
+        assert_eq!(
+            read(false, true, false, true),
+            (WinChordMods { shift: true, control: true, alt: false }, vec![VK_SHIFT, VK_CONTROL, VK_MENU]),
+            "a Win press that starts a hold"
+        );
+        let none = (WinChordMods::default(), Vec::new());
+        assert_eq!(read(false, true, true, true), none, "a Win repeat keeps the hold's own");
+        assert_eq!(read(false, true, false, false), none, "a Win release");
+        assert_eq!(read(false, false, false, true), none, "another key");
+        assert_eq!(read(true, true, false, true), none, "Hexway's own key");
+    }
+
+    #[test]
+    fn shift_held_from_before_win_reaches_a_taken_number() {
+        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
+        let gate = HookGate { take: true };
+        let mut rules = HookRules::default();
+        let modifiers_down = modifiers_down_from(false, true, rules.win_down(), true, |vk| vk == VK_SHIFT);
+        let win = HookKey { vk: VK_LWIN, down: true, ours: false, win_held: true, already_down: false, modifiers_down };
+        rules.on_key(win, &config, gate);
+        let three = HookKey { vk: 0x33, modifiers_down: WinChordMods::default(), ..win };
+        assert_eq!(rules.on_key(three, &config, gate), HookDirective::Swallow);
+        assert_eq!(
+            rules.on_key(HookKey { down: false, ..win }, &config, gate),
+            HookDirective::TakeChord(vec![WinChord::Number(3, WinChordMods { shift: true, ..WinChordMods::default() })])
+        );
     }
 }

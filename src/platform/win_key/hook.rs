@@ -27,7 +27,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
-use super::gate::{already_down_from, gate_allows, win_held_from};
+use super::gate::{already_down_from, gate_allows, modifiers_down_from, win_held_from};
 use super::inject;
 use super::rules::{
     HookDirective, HookGate, HookKey, HookRules, VK_LWIN, VK_RWIN, WinChord, WinKeyConfig,
@@ -229,7 +229,10 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
         });
     }
     let already_down = already_down_from(ours, is_win, tracked, down, || inject::key_down(event.vkCode));
-    let key = HookKey { vk: event.vkCode, down, ours, win_held, already_down };
+    // Shift, Ctrl and Alt pressed before Win were never seen: a Win press that
+    // starts a hold reads them once from Windows' state.
+    let modifiers_down = modifiers_down_from(ours, is_win, tracked, down, inject::key_down);
+    let key = HookKey { vk: event.vkCode, down, ours, win_held, already_down, modifiers_down };
     let gate = HookGate { take: gate_open(&config) };
     let directive = RULES.with(|rules| rules.borrow_mut().on_key(key, &config, gate));
     match directive {

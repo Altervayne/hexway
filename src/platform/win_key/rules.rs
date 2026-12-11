@@ -12,9 +12,9 @@ use super::chords::{DIGIT_BASE, PendingKey, VK_B, VK_T, VK_X};
 /// `VK_LWIN` / `VK_RWIN`.
 pub const VK_LWIN: u32 = 0x5B;
 pub const VK_RWIN: u32 = 0x5C;
-const VK_SHIFT: u32 = 0x10;
-const VK_CONTROL: u32 = 0x11;
-const VK_MENU: u32 = 0x12;
+pub(super) const VK_SHIFT: u32 = 0x10;
+pub(super) const VK_CONTROL: u32 = 0x11;
+pub(super) const VK_MENU: u32 = 0x12;
 
 /// Which of the two switches takes what, and the apps that keep the key.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,6 +45,8 @@ impl WinKeyConfig {
 /// reports a Windows key down at this event. `already_down` is whether Windows
 /// already had this key down before a press: the repeat of a key held from
 /// before the hold, whose press the system saw and whose release it must see.
+/// `modifiers_down` is which of Shift, Ctrl and Alt Windows already had down
+/// at a Win press that starts a hold: held from before, they count as held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HookKey {
     pub vk: u32,
@@ -52,6 +54,7 @@ pub struct HookKey {
     pub ours: bool,
     pub win_held: bool,
     pub already_down: bool,
+    pub modifiers_down: WinChordMods,
 }
 
 /// Whether the hook takes anything right now: false while an excluded app is
@@ -130,10 +133,11 @@ impl HookRules {
             if !gate.take {
                 return HookDirective::Pass;
             }
-            // Modifiers are seen only while Win is down: a release after Win's
-            // never arrives, so each hold starts clear, and a repeat keeps it.
+            // Modifiers are seen only while Win is down: a press before Win's
+            // and a release after it never arrive, so each hold starts from
+            // Windows' own state at its press, and a repeat keeps it.
             if !self.win_down {
-                self.modifiers = WinChordMods::default();
+                self.modifiers = key.modifiers_down;
                 self.flushed_up = None;
             }
             self.win_down = true;
@@ -285,29 +289,35 @@ mod tests {
     const PASS: HookDirective = HookDirective::Pass;
     const SWALLOW: HookDirective = HookDirective::Swallow;
     const TAKE: bool = true;
+    const NO_MODS: WinChordMods = WinChordMods { shift: false, control: false, alt: false };
 
     fn down(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false, win_held: true, already_down: false }
+        HookKey { vk, down: true, ours: false, win_held: true, already_down: false, modifiers_down: NO_MODS }
     }
 
     fn up(vk: u32) -> HookKey {
-        HookKey { vk, down: false, ours: false, win_held: true, already_down: false }
+        HookKey { vk, down: false, ours: false, win_held: true, already_down: false, modifiers_down: NO_MODS }
     }
 
     /// A key event after Windows' own state lost the Windows key (its release
     /// went to the lock screen).
     fn after_release(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false, win_held: false, already_down: false }
+        HookKey { vk, down: true, ours: false, win_held: false, already_down: false, modifiers_down: NO_MODS }
     }
 
     fn after_release_up(vk: u32) -> HookKey {
-        HookKey { vk, down: false, ours: false, win_held: false, already_down: false }
+        HookKey { vk, down: false, ours: false, win_held: false, already_down: false, modifiers_down: NO_MODS }
     }
 
     /// The auto-repeat of a key pressed before the Windows key: its press
     /// already reached the system.
     fn repeat(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false, win_held: true, already_down: true }
+        HookKey { vk, down: true, ours: false, win_held: true, already_down: true, modifiers_down: NO_MODS }
+    }
+
+    /// A Win press that starts a hold while Windows already has `held` down.
+    fn win_over(vk: u32, held: WinChordMods) -> HookKey {
+        HookKey { modifiers_down: held, ..down(vk) }
     }
 
     fn fresh() -> HookRules {
@@ -490,7 +500,7 @@ mod tests {
     fn hexways_own_injected_keys_are_ignored_and_never_count() {
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
-        let ours = HookKey { vk: VK_CONTROL, down: true, ours: true, win_held: true, already_down: false };
+        let ours = HookKey { ours: true, ..down(VK_CONTROL) };
         assert_eq!(rules.on_key(ours, &both(), HookGate { take: TAKE }), PASS);
         assert_eq!(rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
             HookDirective::TakeChord(vec![WinChord::Start]),
@@ -530,7 +540,7 @@ mod tests {
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
         rules.on_key(down(VK_B), &both(), HookGate { take: TAKE });
-        let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false, already_down: false };
+        let win_up = after_release_up(VK_LWIN);
         assert_eq!(
             rules.on_key(win_up, &both(), HookGate { take: TAKE }),
             HookDirective::FlushInject(InjectedKey { vk: VK_B }),
@@ -545,7 +555,7 @@ mod tests {
 
     #[test]
     fn a_win_press_windows_never_registered_is_never_a_tap_or_a_chord() {
-        let win_up = HookKey { vk: VK_LWIN, down: false, ours: false, win_held: false, already_down: false };
+        let win_up = after_release_up(VK_LWIN);
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
         assert_eq!(rules.on_key(win_up, &both(), HookGate { take: TAKE }), PASS, "no Start");
@@ -621,5 +631,74 @@ mod tests {
         assert_eq!(rules.on_key(down(0x31), &both(), HookGate { take: TAKE }), PASS);
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
         assert_eq!(rules.on_key(up(0x31), &both(), HookGate { take: TAKE }), PASS, "its release is not swallowed");
+    }
+
+    #[test]
+    fn a_modifier_held_from_before_win_counts_for_the_chord() {
+        let shift = WinChordMods { shift: true, ..NO_MODS };
+        let mut rules = fresh();
+        rules.on_key(win_over(VK_LWIN, shift), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(0x33), &both(), HookGate { take: TAKE }), SWALLOW);
+        assert_eq!(
+            rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
+            HookDirective::TakeChord(vec![WinChord::Number(3, shift)]),
+            "Shift held, then Win+3, is Win+Shift+3"
+        );
+        // Ctrl or Alt held from before makes Win+X Windows'.
+        for held in [WinChordMods { control: true, ..NO_MODS }, WinChordMods { alt: true, ..NO_MODS }] {
+            let mut rules = fresh();
+            rules.on_key(win_over(VK_RWIN, held), &both(), HookGate { take: TAKE });
+            assert_eq!(rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }), PASS, "{held:?}");
+            assert_eq!(rules.on_key(up(VK_RWIN), &both(), HookGate { take: TAKE }), PASS, "{held:?}");
+        }
+    }
+
+    #[test]
+    fn a_modifier_held_from_before_win_and_let_go_during_the_hold_no_longer_counts() {
+        let held = WinChordMods { shift: true, control: true, alt: false };
+        let mut rules = fresh();
+        rules.on_key(win_over(VK_LWIN, held), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(up(0xA0), &both(), HookGate { take: TAKE }), PASS, "its release reaches the system");
+        rules.on_key(down(0x35), &both(), HookGate { take: TAKE });
+        assert_eq!(
+            rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
+            HookDirective::TakeChord(vec![WinChord::Number(5, WinChordMods { control: true, ..NO_MODS })]),
+            "Ctrl still held, Shift let go"
+        );
+        let mut rules = fresh();
+        rules.on_key(win_over(VK_LWIN, WinChordMods { alt: true, ..NO_MODS }), &both(), HookGate { take: TAKE });
+        rules.on_key(up(0xA5), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }), SWALLOW, "plain Win+X again");
+    }
+
+    #[test]
+    fn win_repeats_keep_the_modifiers_read_at_its_press_and_a_new_hold_reads_them_again() {
+        let shift = WinChordMods { shift: true, ..NO_MODS };
+        let mut rules = fresh();
+        rules.on_key(win_over(VK_LWIN, shift), &both(), HookGate { take: TAKE });
+        // A repeat is no new hold: the hook reads nothing for it.
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(down(0x32), &both(), HookGate { take: TAKE });
+        assert_eq!(
+            rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
+            HookDirective::TakeChord(vec![WinChord::Number(2, shift)])
+        );
+        // Shift let go between the holds, unseen: the next hold reads it up.
+        rules.on_key(win_over(VK_LWIN, NO_MODS), &both(), HookGate { take: TAKE });
+        rules.on_key(down(0x32), &both(), HookGate { take: TAKE });
+        assert_eq!(
+            rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
+            HookDirective::TakeChord(vec![WinChord::Number(2, NO_MODS)])
+        );
+    }
+
+    #[test]
+    fn a_win_press_the_gate_refuses_reads_no_modifiers_into_the_next_hold() {
+        let mut rules = fresh();
+        let all = WinChordMods { shift: true, control: true, alt: true };
+        rules.on_key(win_over(VK_LWIN, all), &both(), HookGate { take: false });
+        rules.on_key(up(VK_LWIN), &both(), HookGate { take: false });
+        rules.on_key(win_over(VK_LWIN, NO_MODS), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }), SWALLOW);
     }
 }
