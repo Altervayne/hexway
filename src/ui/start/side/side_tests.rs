@@ -409,6 +409,7 @@ mod tests {
             usable: true,
             search: None,
             path: None,
+            app: None,
         }];
         start.runs.commands.side = vec![SideSlot::Action(SideTarget::Command(routine)), SideSlot::Action(action("b"))];
         start.runs.progress = Some(RoutineProgress {
@@ -436,6 +437,7 @@ mod tests {
             usable: true,
             search: None,
             path: Some(path.to_owned()),
+            app: None,
         };
         start.runs.commands.commands = vec![opening("projects", r"F:\Projects"), opening("notes", r"F:\notes.txt")];
         let (folder, file) = (TileTarget::Command("projects".to_owned()), TileTarget::Command("notes".to_owned()));

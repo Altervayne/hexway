@@ -62,7 +62,7 @@ pub use loaders::{load, load_settings, read_settings_only, reload_config_file};
 pub use account::{
     ALIAS_CAP, AccountLayout, AccountPicture, EffectiveAccount, NotchSize, Shown, drawn_layout, normalize_alias,
 };
-pub use config_file::ConfigFile;
+pub use config_file::{ConfigFile, LauncherEntry};
 #[cfg(test)]
 pub use self::{config_file::ScreenSection, look::LookLayer, resolve::resolve, settings::store_from_text, start::IdSource};
 pub(crate) use decode::split_text_lines;

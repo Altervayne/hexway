@@ -72,7 +72,7 @@ impl ScreenSection {
 /// One launcher entry: the section it came from, which is its identity (a Start
 /// tile names it as `config:<section>`), the label its tile shows, and what it
 /// opens.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LauncherEntry {
     /// The section name as written: `launcher.Terminal`, or `launcher`.
     pub section_name: String,

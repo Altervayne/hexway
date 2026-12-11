@@ -279,6 +279,7 @@ mod tests {
             usable: true,
             search: None,
             path: None,
+            app: None,
         }
     }
 

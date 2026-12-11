@@ -1,5 +1,6 @@
 //! The side panel's menus. An item's own: what its target offers as a tile
-//! (Run or Open, Stop routine while it runs, its editor, Terminal (admin)),
+//! (Run or Open, its file's folder, Stop routine while it runs, its editor,
+//! Terminal (admin)),
 //! then Rename for a quick command or routine, Pin to Start, Show as an icon
 //! or Show with its name, Move up and Move down, Remove from the side panel,
 //! and edit mode; an icon row with no icons and a divider offer the moves
@@ -40,8 +41,10 @@ impl Start {
         let target = self.side_target(control);
         let face = target.as_ref().and_then(|target| self.side_face(target));
         let mut rows = match (&target, &face) {
-            (Some(SideTarget::Command(command)), Some(face)) if !face.off => {
-                self.record_rows(command, MenuAction::Activate(control))
+            (Some(side @ SideTarget::Command(command)), Some(face)) if !face.off => {
+                let mut rows = self.record_rows(command, MenuAction::Activate(control));
+                rows.splice(1..1, self.side_location_row(side));
+                rows
             }
             (Some(SideTarget::Action { action, .. }), Some(face)) if !face.off => {
                 let mut rows = vec![MenuRow::new(self.text(OPEN), Some(&glyph_edit::EXTERNAL), MenuAction::Activate(control))];

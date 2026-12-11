@@ -1,7 +1,8 @@
 //! What Start offers beside its tiles, built at each open: every quick command
 //! and routine with one line saying what it does, the side panel's items in
 //! the order the settings give and what they run, the places and tools its
-//! "+ Add" offers, and what was opened lately. An entry that names something
+//! "+ Add" offers, what was opened lately, and the `config.ini` launchers,
+//! whose targets the menus of their tiles read. An entry that names something
 //! gone, one this build cannot read, or a built-in action that cannot be
 //! undone, is left off the panel: an item runs on one click.
 
@@ -48,6 +49,10 @@ impl AppState {
                     Runnable::Open { target: TileTarget::Path(path), .. } => Some(path.clone()),
                     _ => None,
                 },
+                app: match &command.run {
+                    Runnable::Open { target: TileTarget::App(name), .. } => Some(name.clone()),
+                    _ => None,
+                },
             })
             .collect();
         for routine in records.routines() {
@@ -82,6 +87,7 @@ impl AppState {
                 usable: routine.usable,
                 search: None,
                 path: None,
+                app: None,
             });
         }
         let effective = &self.settings.effective;
@@ -105,6 +111,7 @@ impl AppState {
             commands,
             recent: self.runs.history.recent(),
             folders: super::start_input::probed_folders(&self.start.probed),
+            launchers: effective.launcher.entries.clone(),
         }
     }
 

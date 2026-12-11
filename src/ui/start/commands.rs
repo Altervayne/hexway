@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::{Start, StartAction, StartOutcome, StartRun};
-use crate::config::TileTarget;
+use crate::config::{LauncherEntry, TileTarget};
 use crate::render::Glyph;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 use crate::ui::run_chip::RoutineProgress;
@@ -62,6 +62,8 @@ pub struct StartCommand {
     pub search: Option<String>,
     /// The file or folder an opening command opens, as written.
     pub path: Option<String>,
+    /// The installed app an app command opens, by its AppsFolder name.
+    pub app: Option<String>,
 }
 
 /// What an item of the side panel runs.
@@ -122,6 +124,8 @@ pub struct CommandContent {
     pub recent: Vec<TileTarget>,
     /// The paths the commands open that were last found to be folders.
     pub folders: Vec<String>,
+    /// The `config.ini` launchers, for what a launcher's tile opens.
+    pub launchers: Vec<LauncherEntry>,
 }
 
 impl CommandContent {
