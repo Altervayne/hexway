@@ -42,10 +42,10 @@ pub(in crate::app) use band_push_log::{
 };
 pub use commands::restore_shell;
 pub(in crate::app) use failure_lines::{
-    BY_SETUP, BY_START, BY_TAKE, BY_UNINSTALL, fight_detail, give_back_detail, lock_held_detail, refusal_detail, restart_detail,
-    settled_detail, unsettled_detail,
+    BY_GUARDIAN, BY_SETUP, BY_START, BY_TAKE, BY_UNINSTALL, fight_detail, give_back_detail, guardian_lost_detail, lock_held_detail,
+    refusal_detail, restart_detail, settled_detail, unsettled_detail,
 };
-pub(in crate::app) use commands::{settle_record, this_installation};
+pub(in crate::app) use commands::{SETTLE_WAIT, process_hands, settle_record_locked, this_installation};
 pub(in crate::app) use process_hands::unix_now;
 pub use recovery::Settled;
 pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};

@@ -3,8 +3,8 @@
 // ##########
 //
 // `hexway.exe`: run the restore command, the uninstaller or the uninstall's
-// finisher when asked to, with no window of Hexway's at all; otherwise run
-// Hexway.
+// finisher when asked to, with no window of Hexway's at all, or a Hexway's
+// guardian, with its hidden host only; otherwise run Hexway.
 
 // A release build has no console window; a debug build keeps one for its
 // diagnostics. Without a console, stderr writes are dropped, never failed.
@@ -14,7 +14,7 @@
 use std::process::ExitCode;
 
 // -- Crate Imports --
-use hexway::{Error, LaunchMode, finish_uninstall, launch_mode, restore_shell, run_hexway, uninstall};
+use hexway::{Error, LaunchMode, finish_uninstall, guard_hexway, launch_mode, restore_shell, run_hexway, uninstall};
 
 fn main() -> Result<ExitCode, Error> {
     match launch_mode(std::env::args_os()) {
@@ -30,6 +30,10 @@ fn main() -> Result<ExitCode, Error> {
         LaunchMode::Uninstall { quiet } => Ok(uninstall(quiet)),
         LaunchMode::FinishUninstall { process_id, folder } => Ok(finish_uninstall(process_id, folder)),
         LaunchMode::BrokenFinish => Ok(ExitCode::FAILURE),
+        // The guardian's host carries its own names, so no launch of Hexway
+        // ever takes it for a Hexway.
+        LaunchMode::Guardian { process_id, started } => Ok(guard_hexway(process_id, started)),
+        LaunchMode::BrokenGuardian => Ok(ExitCode::FAILURE),
         LaunchMode::Normal => run_hexway(false).map(|()| ExitCode::SUCCESS),
         LaunchMode::SignIn => run_hexway(true).map(|()| ExitCode::SUCCESS),
     }

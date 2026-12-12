@@ -34,7 +34,7 @@ mod tray;
 mod ui;
 
 pub use crate::app::{
-    LaunchMode, SettingsLeft, Settled, UninstallChoice, UninstallReport, UninstallStep, UninstallStop,
+    LaunchMode, SettingsLeft, Settled, UninstallChoice, UninstallReport, UninstallStep, UninstallStop, guard_hexway,
     finish_uninstall, launch_mode, restore_shell, run_setup, uninstall, uninstall_this_copy,
 };
 pub use crate::error::Error;

@@ -11,6 +11,7 @@ mod account;
 mod arranger_jobs;
 mod arranger_watch;
 mod busy_marks;
+mod guardian;
 mod carried_language;
 mod hexpick_writer;
 mod history_writer;
@@ -48,6 +49,7 @@ mod workers;
 // Re-exported for the programs built on the library.
 pub use standalone::{AppRole, run_module};
 pub use state::{AppState, StartupSettings};
+pub use guardian::guard_hexway;
 pub use installer::run_setup;
 pub use launch_mode::{LaunchMode, launch_mode};
 pub use launch_mode::SIGN_IN_ARGUMENT;

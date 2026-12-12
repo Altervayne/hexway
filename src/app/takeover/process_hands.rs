@@ -82,6 +82,10 @@ impl ShellHands for ProcessHands {
         announce_taskbar_to_apps();
     }
 
+    fn start_guardian(&mut self) -> bool {
+        false
+    }
+
     fn write_hold(&mut self, _hold: &Hold) -> bool {
         false
     }

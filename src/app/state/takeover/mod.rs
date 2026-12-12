@@ -1,16 +1,17 @@
 //! Replacing the Windows taskbar, on the UI side. The person turns it on in
-//! Settings; Replace now records how Windows was, hides the taskbar on every
-//! screen and takes the tray, then waits 15 s to be kept; only Keep writes
-//! the choice. While Hexway holds it, the taskbar is hidden again whenever
+//! Settings; Replace now has a guardian process watch Hexway, records how
+//! Windows was, hides the taskbar on every screen and takes the tray, then
+//! waits 15 s to be kept; only Keep writes the choice. While Hexway holds
+//! it, the taskbar is hidden again whenever
 //! Explorer shows it, until Explorer fights every hide for 10 s, and the
 //! status net keeps the tray, quick settings, the clock and the bell on a
 //! bar. Meanwhile Windows' auto-hide is Hexway's: a change to it is not
 //! kept, and the setting recorded before the take is what comes back.
 //! Turning it off, quitting, a close from outside, the session ending,
 //! Reset all, a panic on any thread and a tray that stops give it back, each
-//! through the one owner of the hold; a start puts back a hold nobody gave
-//! back and never hides it again by itself after that. The app state is the
-//! hands the steps run on.
+//! through the one owner of the hold; the guardian, or else a start, puts
+//! back a hold nobody gave back, and Hexway never hides it again by itself
+//! after that. The app state is the hands the steps run on.
 
 // Submodules.
 mod setup_marks;
@@ -18,6 +19,7 @@ mod takeover_bands;
 mod takeover_chip;
 mod takeover_choices;
 mod takeover_flow;
+mod takeover_guardian;
 mod takeover_page;
 mod takeover_repair;
 mod takeover_start;
@@ -73,6 +75,8 @@ pub(super) struct TakeoverSide {
     pub(super) marked_busy: u32,
     /// The record is being settled, which reads the taskbar's state too.
     pub(super) settling: bool,
+    /// The guardian process that watches the hold.
+    guardian: takeover_guardian::GuardianSide,
     /// The clock the trial and the re-hide budget count on.
     origin: Instant,
     /// Gives the taskbar back if nothing did before the state drops.
@@ -100,6 +104,7 @@ impl Default for TakeoverSide {
             unclean: false,
             marked_busy: 0,
             settling: false,
+            guardian: takeover_guardian::GuardianSide::default(),
             origin: Instant::now(),
             _guard: RestoreGuard,
         }
@@ -192,6 +197,10 @@ impl ShellHands for AppState {
     fn give_back_tray(&mut self) {
         self.tray.replaces_taskbar = false;
         self.follow_tray_role();
+    }
+
+    fn start_guardian(&mut self) -> bool {
+        self.guard_take()
     }
 
     /// The hold is the restore guard's from the moment it is recorded, so a

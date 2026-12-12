@@ -3,7 +3,7 @@
 //! window must read hidden after the hide; a take that finds either not so,
 //! that has no taskbar to hide, or whose tray is not taken stops listening
 //! and gives back what it set, the state found before put back and the
-//! release recorded clean.
+//! release recorded clean. A take no guardian watches changes nothing.
 
 // -- Crate Imports --
 use super::way_back::{TakeRefusal, take_over};
@@ -15,7 +15,7 @@ fn a_take_whose_auto_hide_does_not_read_back_hides_nothing_and_puts_back_what_it
     assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::StateNotApplied));
     assert_eq!(
         steps(&hands),
-        ["read", "hold 2 3", "watch", "set 3", "await", "read", "unwatch", "show", "tray", "set 2", "read", "release Clean"]
+        ["read", "guardian", "hold 2 3", "watch", "set 3", "await", "read", "unwatch", "show", "tray", "set 2", "read", "release Clean"]
     );
     assert!(!hands.watching && hands.state == Some(2), "nothing left set");
 }
@@ -27,7 +27,7 @@ fn a_take_whose_main_window_does_not_read_hidden_settles_no_band_and_gives_back(
     assert_eq!(
         steps(&hands),
         [
-            "read", "hold 2 3", "watch", "set 3", "await", "read", "hide", "await hidden", "unwatch", "show", "tray", "set 2",
+            "read", "guardian", "hold 2 3", "watch", "set 3", "await", "read", "hide", "await hidden", "unwatch", "show", "tray", "set 2",
             "read", "release Clean"
         ]
     );
@@ -40,7 +40,7 @@ fn a_take_with_no_taskbar_to_hide_puts_back_what_it_set() {
     assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NotHidden));
     assert_eq!(
         steps(&hands),
-        ["read", "hold 2 3", "watch", "set 3", "await", "read", "hide", "unwatch", "show", "tray", "set 2", "read", "release Clean"],
+        ["read", "guardian", "hold 2 3", "watch", "set 3", "await", "read", "hide", "unwatch", "show", "tray", "set 2", "read", "release Clean"],
         "nothing hid, so nothing is waited for"
     );
     assert_eq!(hands.state, Some(2));
@@ -53,7 +53,7 @@ fn a_take_whose_tray_is_not_taken_gives_everything_back() {
     assert_eq!(
         steps(&hands),
         [
-            "read", "hold 2 3", "watch", "set 3", "await", "read", "hide", "await hidden", "bands", "take tray", "unwatch",
+            "read", "guardian", "hold 2 3", "watch", "set 3", "await", "read", "hide", "await hidden", "bands", "take tray", "unwatch",
             "show", "tray", "set 2", "read", "release Clean"
         ]
     );
@@ -64,6 +64,14 @@ fn a_take_whose_tray_is_not_taken_gives_everything_back() {
 fn a_take_with_auto_hide_already_on_still_reads_it_back_and_waits_for_the_hide() {
     let mut hands = Recorder { state: Some(3), ..Recorder::default() };
     take_over(&mut hands, (1, 1), 0).expect("taken");
-    assert_eq!(steps(&hands), ["read", "hold 3 3", "watch", "set 3", "read", "hide", "await hidden", "bands", "take tray"]);
+    assert_eq!(steps(&hands), ["read", "guardian", "hold 3 3", "watch", "set 3", "read", "hide", "await hidden", "bands", "take tray"]);
     assert!(hands.hidden && hands.watching);
+}
+
+#[test]
+fn a_take_with_no_guardian_records_nothing_and_changes_nothing() {
+    let mut hands = Recorder { guardian: false, ..Recorder::default() };
+    assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NoGuardian));
+    assert_eq!(steps(&hands), ["read", "guardian"], "no guardian, no take");
+    assert!(!hands.watching && hands.state == Some(2));
 }

@@ -130,6 +130,9 @@ pub enum SystemEvent {
     /// A video editor's player put a new frame or a new state in its slot:
     /// a worker's signal. The editor takes the newest.
     PlayerFrameReady,
+    /// The guardian that watches this Hexway's hold of the Windows taskbar
+    /// ended: a worker's signal.
+    GuardianEnded,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,

@@ -2,8 +2,9 @@
 //! order, asked of whoever holds the hands: the app while it runs, the
 //! restore guard when it ends by a panic or with the session, a start or the
 //! restore command when a hold was never given back. The order is the
-//! safety. A take records how Windows was before it changes anything, and
-//! with no record nothing changes, so whatever ends Hexway afterwards, its
+//! safety. A take has a guardian process watch Hexway first, and records how
+//! Windows was before it changes anything; with no guardian or no record
+//! nothing changes, so whatever ends Hexway afterwards, the guardian or its
 //! next start can put the taskbar back. It then listens for Explorer showing
 //! the taskbar before it sets auto-hide, since setting it, hiding and
 //! settling the bands each make Explorer lay out and show its taskbars again;
@@ -59,6 +60,9 @@ pub(in crate::app) trait ShellHands {
     /// Take the tray role. Returns whether Hexway's tray now holds it.
     fn take_tray(&mut self) -> bool;
     fn give_back_tray(&mut self);
+    /// Have a guardian process watch this one, so the taskbar comes back if
+    /// it ends holding it. Returns whether one watches.
+    fn start_guardian(&mut self) -> bool;
     /// Write `hold` to the record and read it back. Returns whether it is
     /// there.
     fn write_hold(&mut self, hold: &Hold) -> bool;
@@ -74,6 +78,9 @@ pub(in crate::app) trait ShellHands {
 pub(in crate::app) enum TakeRefusal {
     /// The taskbar's state could not be read: nothing to record.
     StateUnread,
+    /// No guardian watches Hexway: nothing would put the taskbar back if
+    /// Hexway were ended, so nothing is recorded.
+    NoGuardian,
     /// The record could not be written and read back.
     NoRecord,
     /// Auto-hide did not read back as the take set it; what was set is put
@@ -104,7 +111,8 @@ pub(in crate::app) fn awaits_release(before: u32) -> bool {
 }
 
 /// Take the Windows taskbar's place for the process `owner` (its id and
-/// start time) at `now`, in seconds since 1970 UTC: read, record, watch,
+/// start time) at `now`, in seconds since 1970 UTC: read, have a guardian
+/// watch, record, watch,
 /// set, wait for the strips to be released, check auto-hide reads back as
 /// set, hide, wait for the main window to read hidden, settle the bands,
 /// take the tray; a take whose auto-hide does not land, that does not hide,
@@ -112,6 +120,9 @@ pub(in crate::app) fn awaits_release(before: u32) -> bool {
 pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), now: i64) -> Result<Hold, TakeRefusal> {
     let before = hands.taskbar_state().ok_or(TakeRefusal::StateUnread)?;
     let hold = Hold { owner_id: owner.0, owner_started: owner.1, before, applied: before | AUTO_HIDE, taken_at: now };
+    if !hands.start_guardian() {
+        return Err(TakeRefusal::NoGuardian);
+    }
     if !hands.write_hold(&hold) {
         return Err(TakeRefusal::NoRecord);
     }
@@ -204,13 +215,16 @@ pub(in crate::app) enum WayBack {
     /// A start found a hold nobody gave back: Task Manager's End task, a
     /// native crash, a hang, power lost.
     NextLaunch,
+    /// Hexway's guardian found Hexway ended with its hold standing: Task
+    /// Manager's End task or a native crash.
+    Guardian,
 }
 
 impl WayBack {
     /// How the hold ended, as the record keeps it.
     pub(in crate::app) fn last_end(self) -> LastEnd {
         match self {
-            WayBack::Panic => LastEnd::Crash,
+            WayBack::Panic | WayBack::Guardian => LastEnd::Crash,
             // Nothing says how a hold nobody gave back ended.
             WayBack::NextLaunch | WayBack::RestoreCommand => LastEnd::Unknown,
             _ => LastEnd::Clean,

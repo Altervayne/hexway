@@ -1,9 +1,10 @@
 //! The shell trace's details for each way a hold of the Windows taskbar
 //! fails or ends: a refused take, a record settled and who settled it, a
-//! give-back, Explorer's sustained fight, and the re-hide after Explorer
-//! restarts. Each is a run of `key=value` tokens a tester's log is searched
-//! by. Pure; the app hands each to the trace, which asks for it only while
-//! it is on. No detail names a window title or a path.
+//! give-back, Explorer's sustained fight, the re-hide after Explorer
+//! restarts, and a guardian lost. Each is a run of `key=value` tokens a
+//! tester's log is searched by. Pure; the app hands each to the trace, which
+//! asks for it only while it is on. No detail names a window title or a
+//! path.
 
 // -- Crate Imports --
 use super::recovery::Settled;
@@ -15,6 +16,7 @@ pub(in crate::app) const BY_TAKE: &str = "take";
 pub(in crate::app) const BY_RESTORE_COMMAND: &str = "restore_command";
 pub(in crate::app) const BY_SETUP: &str = "setup";
 pub(in crate::app) const BY_UNINSTALL: &str = "uninstall";
+pub(in crate::app) const BY_GUARDIAN: &str = "guardian";
 
 fn yes_no(value: bool) -> &'static str {
     if value { "yes" } else { "no" }
@@ -70,6 +72,13 @@ pub(in crate::app) fn fight_detail(held_secs: i64) -> String {
     format!("(held_secs={})", held_secs.max(0))
 }
 
+/// The detail of the line for a guardian that ended while the hold stands:
+/// whether a new one was `started` in its place, and whether it is the
+/// `second` lost in this hold, which no new one follows.
+pub(in crate::app) fn guardian_lost_detail(started: bool, second: bool) -> String {
+    format!("(restarted={} second={})", yes_no(started), yes_no(second))
+}
+
 /// The detail of the line for the re-hide after Explorer restarted:
 /// whether its taskbar now belongs to a `new_process`, and whether that
 /// process's shows are `heard`.
@@ -84,7 +93,7 @@ pub(in crate::app) fn restart_detail(new_process: bool, heard: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        fight_detail, give_back_detail, lock_held_detail, refusal_detail, restart_detail, settled_detail,
+        fight_detail, give_back_detail, guardian_lost_detail, lock_held_detail, refusal_detail, restart_detail, settled_detail,
         unsettled_detail,
     };
     use crate::app::takeover::recovery::Settled;
@@ -94,6 +103,7 @@ mod tests {
     fn a_refused_take_names_its_refusal() {
         assert_eq!(refusal_detail(TakeRefusal::StateNotApplied), "(refusal=StateNotApplied)");
         assert_eq!(refusal_detail(TakeRefusal::NotHidden), "(refusal=NotHidden)");
+        assert_eq!(refusal_detail(TakeRefusal::NoGuardian), "(refusal=NoGuardian)");
         assert_eq!(unsettled_detail(Settled::HolderRuns), "(refusal=Unsettled settled=holder_runs)");
         assert_eq!(lock_held_detail("take"), "(lock=held by=take)");
     }
@@ -125,5 +135,13 @@ mod tests {
         assert_eq!(fight_detail(-4), "(held_secs=0)", "a clock set back");
         assert_eq!(restart_detail(true, true), "(new_explorer=yes shows_heard=yes)");
         assert_eq!(restart_detail(false, false), "(new_explorer=no shows_heard=no)");
+    }
+
+    #[test]
+    fn a_lost_guardian_says_whether_another_took_its_place() {
+        assert_eq!(guardian_lost_detail(true, false), "(restarted=yes second=no)");
+        assert_eq!(guardian_lost_detail(false, false), "(restarted=no second=no)");
+        assert_eq!(guardian_lost_detail(false, true), "(restarted=no second=yes)");
+        assert_eq!(settled_detail(Settled::Restored { checked: true }, super::BY_GUARDIAN), "(settled=restored_checked by=guardian)");
     }
 }

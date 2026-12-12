@@ -3,7 +3,8 @@
 //! choice, and every way back; and the lines each says. A take waits until
 //! any hold nobody gave back is put back and checked, both under the settle
 //! lock; a take refused and a give-back each leave one trace line, the
-//! give-back with the hold's counts.
+//! give-back with the hold's counts, and each tells the guardian the take
+//! started.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -104,8 +105,10 @@ impl AppState {
         let hold = match taken {
             Ok(hold) => hold,
             Err(refusal) => {
-                // The take gave back what it changed: nothing is held.
+                // The take gave back what it changed: nothing is held, and
+                // the guardian it started has nothing to watch.
                 HELD.take();
+                self.release_guardian();
                 eprintln!("hexway: the Windows taskbar was not hidden: {refusal:?}");
                 trace_start("take refused", || refusal_detail(refusal));
                 self.say_taskbar_line(copy::TASKBAR_NOT_HIDDEN, Some(LineOffer::RetryTaskbar));
@@ -164,7 +167,10 @@ impl AppState {
         }
         let holds = self.takeover.phase.holds();
         let by_guard = !HELD.holds();
-        let Some(back) = bring_back(self, &HELD, holds, taskbar_state, way) else {
+        let back = bring_back(self, &HELD, holds, taskbar_state, way);
+        // After the give-back's record write, so the guardian reads it.
+        self.release_guardian();
+        let Some(back) = back else {
             return;
         };
         trace_start("given back", || give_back_detail(way, back, by_guard));

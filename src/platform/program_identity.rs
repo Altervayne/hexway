@@ -73,8 +73,21 @@ pub const HEXSPAN: ProgramIdentity = ProgramIdentity {
     run_value_name: "Hexspan",
 };
 
+/// Hexway's guardian, `hexway.exe --guardian`: the small process that puts
+/// the Windows taskbar back when the Hexway it watches ends while holding
+/// it. A setup finds its host as it finds every program's. It never starts
+/// at sign-in, so its `Run` value name is never written.
+pub const GUARDIAN: ProgramIdentity = ProgramIdentity {
+    product: "Hexway Guardian",
+    host_title: "Hexway Guardian Host",
+    started_mark: "Hexway.Guardian.Started",
+    busy_mark: "Hexway.Guardian.Busy",
+    second_launch_message: "Hexway.Guardian.Show",
+    run_value_name: "Hexway Guardian",
+};
+
 /// Every program built on this library, Hexway first.
-pub(super) const PROGRAMS: [ProgramIdentity; 4] = [HEXWAY, HEXPICK, HEXSNAP, HEXSPAN];
+pub(super) const PROGRAMS: [ProgramIdentity; 5] = [HEXWAY, HEXPICK, HEXSNAP, HEXSPAN, GUARDIAN];
 
 // ######################
 // # This process's own #
@@ -102,7 +115,7 @@ pub(super) fn program_identity() -> ProgramIdentity {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, PROGRAMS, ProgramIdentity, program_identity, set_program_identity};
+    use super::{GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, PROGRAMS, ProgramIdentity, program_identity, set_program_identity};
     use crate::platform::run_at_sign_in::{SIGN_IN_APPROVED, SIGN_IN_RUN};
     use crate::platform::window_class::{HEXWAY_WINDOW_CLASS, HEXWAY_WINDOW_CLASS_NAME};
     use windows::core::{HSTRING, w};
@@ -186,6 +199,15 @@ mod tests {
         }
         for name in names(&HEXSNAP) {
             assert!(name.starts_with("Hexsnap"), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_guardian_has_a_host_of_its_own_that_no_launch_of_hexway_takes_for_hexway_s() {
+        assert_eq!(GUARDIAN.host_title, "Hexway Guardian Host");
+        assert!(PROGRAMS.contains(&GUARDIAN), "a setup sees and waits for it");
+        for (own, theirs) in names(&GUARDIAN).into_iter().zip(names(&HEXWAY)) {
+            assert!(!own.eq_ignore_ascii_case(theirs), "{own}");
         }
     }
 

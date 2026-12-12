@@ -53,7 +53,7 @@ fn a_take_waits_for_the_strips_between_setting_auto_hide_and_hiding_unless_it_wa
     assert!(at("set 3") < at("await") && at("await") < at("hide"));
     let mut already = Recorder { state: Some(3), ..Recorder::default() };
     take_over(&mut already, (1, 1), 0).expect("taken");
-    let steps_taken = ["read", "hold 3 3", "watch", "set 3", "read", "hide", "await hidden", "bands", "take tray"];
+    let steps_taken = ["read", "guardian", "hold 3 3", "watch", "set 3", "read", "hide", "await hidden", "bands", "take tray"];
     assert_eq!(steps(&already), steps_taken, "no strips to wait for");
     assert!(awaits_release(0) && awaits_release(2) && !awaits_release(1) && !awaits_release(3));
 }

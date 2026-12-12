@@ -186,6 +186,7 @@ impl AppState {
             SystemEvent::InputLanguageChanged => self.follow_input_language(),
             SystemEvent::TrayChanged => self.on_tray_changed(),
             SystemEvent::TaskbarShown => self.on_taskbar_shown(),
+            SystemEvent::GuardianEnded => self.on_guardian_ended(),
             SystemEvent::AppbarLayout => self.on_appbar_layout(),
             SystemEvent::TimeChanged => self.on_time_changed(),
             SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),

@@ -6,7 +6,7 @@ use super::SystemEvent;
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    pub(super) const ALL: [SystemEvent; 39] = [
+    pub(super) const ALL: [SystemEvent; 40] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -45,6 +45,7 @@ impl SystemEvent {
         SystemEvent::SessionUnlocked,
         SystemEvent::ColourSetChanged,
         SystemEvent::PlayerFrameReady,
+        SystemEvent::GuardianEnded,
         SystemEvent::QuitForSetup,
     ];
 
@@ -88,7 +89,8 @@ impl SystemEvent {
             SystemEvent::SessionUnlocked => 1 << 35,
             SystemEvent::ColourSetChanged => 1 << 36,
             SystemEvent::PlayerFrameReady => 1 << 37,
-            SystemEvent::QuitForSetup => 1 << 38,
+            SystemEvent::GuardianEnded => 1 << 38,
+            SystemEvent::QuitForSetup => 1 << 39,
         }
     }
 }

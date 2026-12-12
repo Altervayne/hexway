@@ -1,6 +1,7 @@
 //! `Hexway.QuitForSetup`: what a setup or the uninstaller posts to the host
 //! of each running program of the install, Hexway's and every module's, so
-//! it quits as Quit Hexway does, with no confirm, before its files change.
+//! it quits as Quit Hexway does, with no confirm, before its files change;
+//! a guardian, also found by its host, ends once its Hexway has ended.
 //! The host takes it as a pending event, so a handler pumping a nested loop
 //! never drops it, and it is let through to an elevated program. Only these
 //! two programs ask: a launch still never ends another (`single_instance.rs`
@@ -25,7 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PWSTR, w};
 
 // -- Crate Imports --
-use super::program_identity::{HEXWAY, PROGRAMS, ProgramIdentity};
+use super::program_identity::{GUARDIAN, HEXWAY, PROGRAMS, ProgramIdentity};
 use super::single_instance::{busy_mark, hosts_of, set_busy_mark};
 use super::window::WindowHandle;
 use super::taskbar_created::matches_registered_message;
@@ -93,6 +94,19 @@ impl RunningHexway {
         self.identity == HEXWAY
     }
 
+    /// Whether it is a Hexway's guardian, which ends once its Hexway has.
+    pub fn is_guardian(&self) -> bool {
+        self.identity == GUARDIAN
+    }
+
+    /// Ask it to quit, or end it at once when `end`. A guardian is only ever
+    /// asked: it ends once its Hexway has, after putting the taskbar back
+    /// for a Hexway that was ended holding it. Returns whether it was asked
+    /// or ended.
+    pub fn stop(&self, end: bool) -> bool {
+        if ends_on_choice(self.identity, end) { self.end() } else { self.ask_to_quit() }
+    }
+
     /// Whether its process could be opened, so its end can be waited on.
     pub fn watchable(&self) -> bool {
         self.process.is_some()
@@ -156,6 +170,12 @@ impl Drop for RunningHexway {
     }
 }
 
+/// Whether a program of `identity` is ended at once when the person chose
+/// `end`: never a guardian.
+fn ends_on_choice(identity: ProgramIdentity, end: bool) -> bool {
+    end && identity != GUARDIAN
+}
+
 /// Every running program of the install, Hexway's first, each process
 /// pinned as it is found; never this process's own.
 pub fn running_hexways() -> Vec<RunningHexway> {
@@ -196,8 +216,8 @@ pub fn wait_for_exit(hexways: &[RunningHexway], limit: Duration) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{RunningHexway, is_quit_for_setup, quit_for_setup_message, running_where, wait_for_exit};
-    use crate::platform::program_identity::{HEXPICK, HEXWAY};
+    use super::{RunningHexway, ends_on_choice, is_quit_for_setup, quit_for_setup_message, running_where, wait_for_exit};
+    use crate::platform::program_identity::{GUARDIAN, HEXPICK, HEXWAY};
     use crate::platform::window_roles::{create_host_window, host_window_of};
     use std::time::{Duration, Instant};
     use windows::Win32::Foundation::HWND;
@@ -231,6 +251,15 @@ mod tests {
         hexpick.handle().mark_busy_for_setup(5);
         assert_eq!(found_hexpick.busy_marks(), 0);
         hexpick.handle().mark_busy_for_setup(0);
+    }
+
+    #[test]
+    fn a_guardian_is_only_ever_asked_and_never_reopened() {
+        assert!(ends_on_choice(HEXWAY, true) && ends_on_choice(HEXPICK, true));
+        assert!(!ends_on_choice(GUARDIAN, true), "it puts the taskbar back once its Hexway is ended");
+        assert!(!ends_on_choice(GUARDIAN, false) && !ends_on_choice(HEXWAY, false));
+        let guardian = RunningHexway { host: HWND::default(), process: None, identity: GUARDIAN };
+        assert!(guardian.is_guardian() && !guardian.is_hexway(), "a setup never opens it again");
     }
 
     #[test]

@@ -15,6 +15,7 @@ mod apps_theme;
 mod bar_band;
 mod bar_band_reading;
 mod frame_handles;
+mod guardian;
 mod fullscreen;
 mod fullscreen_front;
 mod argument_quoter;
@@ -126,9 +127,7 @@ pub use appbar_autohide::{PopOutRefusal, auto_hide_holders, say_auto_hide_holder
 pub use appbar_negotiation::BandReading;
 pub use apps_theme::{apps_use_light_theme, system_uses_light_theme};
 pub use bar_band::{BandCause, check_bar_band};
-pub use fullscreen::{
-    exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen,
-};
+pub use fullscreen::{exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen};
 pub use window_region::{cursor_position, mouse_button_held, set_cursor_position};
 pub use capture::{
     GrabFailure, default_screenshots_folder, encode_image, flush_composition, grab_screen, hdr_screens, scale_image,
@@ -148,6 +147,7 @@ pub use file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id, 
 pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
 pub use file_replace::{ReplaceRefused, replace_file};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
+pub use guardian::{GuardWake, GuardianHost, GuardianMutex, GuardianProcess, WatchedHexway};
 #[cfg(test)]
 pub use foreign::WindowFlags;
 pub use foreign::{
@@ -212,7 +212,7 @@ pub use presentation::{exclusive_fullscreen_now, exclusive_fullscreen_read, pres
 pub use print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press};
 pub use print_screen_watch::PrintScreenWatch;
 pub use module_hand_off::{ModuleVerb, hand_off_verb, take_module_verbs};
-pub use program_identity::{HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ProgramIdentity, set_program_identity};
+pub use program_identity::{GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ProgramIdentity, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{
     APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramStrings, Recycling, SetupLock, ShortcutFailed, StartRefused,
@@ -226,7 +226,7 @@ pub use install::{
 #[cfg(test)]
 pub use install::write_shortcut;
 pub use installer_window::{InstallerWindow, bring_installer_forward, create_installer_window};
-pub use quit_for_setup::{running_hexways, wait_for_exit};
+pub use quit_for_setup::{RunningHexway, running_hexways, wait_for_exit};
 pub use recording::{
     CapturedSound, ClickSource, ClockWake, EncoderProbe, FirstFrame, FrameClock, FrameNews, RawClick, RecordingFailure,
     RecordingSetup, RecordingStop, RingInk, RingMark, ScreenRecorder, SoundCapture, SoundDevice, SoundFailure, average_bitrate, first_frame, lower_thread_priority,

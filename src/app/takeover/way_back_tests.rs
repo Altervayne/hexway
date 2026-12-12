@@ -28,6 +28,8 @@ pub(super) struct Recorder {
     /// Explorer shows its main taskbar window again at once after a hide.
     pub(super) shows_again: bool,
     pub(super) tray_takes: bool,
+    /// A guardian starts and watches.
+    pub(super) guardian: bool,
     /// Settling the bands makes Explorer show a secondary screen's taskbar.
     pub(super) bands_show_secondary: bool,
     pub(super) secondary_shown: bool,
@@ -50,6 +52,7 @@ impl Default for Recorder {
             hidden: false,
             shows_again: false,
             tray_takes: true,
+            guardian: true,
             bands_show_secondary: false,
             secondary_shown: false,
             watching: false,
@@ -126,6 +129,10 @@ impl ShellHands for Recorder {
     fn give_back_tray(&mut self) {
         self.steps.push("tray".to_owned());
     }
+    fn start_guardian(&mut self) -> bool {
+        self.steps.push("guardian".to_owned());
+        self.guardian
+    }
     fn write_hold(&mut self, hold: &Hold) -> bool {
         self.steps.push(format!("hold {} {}", hold.before, hold.applied));
         self.record_writes
@@ -150,12 +157,12 @@ pub(super) fn steps(hands: &Recorder) -> Vec<&str> {
 fn a_take_records_before_it_changes_anything() {
     let mut hands = Recorder::default();
     let hold = take_over(&mut hands, (14212, 99), 1_000).expect("taken");
-    let take = ["read", "hold 2 3", "watch", "set 3", "await", "read", "hide", "await hidden", "bands", "take tray"];
+    let take = ["read", "guardian", "hold 2 3", "watch", "set 3", "await", "read", "hide", "await hidden", "bands", "take tray"];
     assert_eq!(steps(&hands), take);
     assert_eq!(hold, Hold { owner_id: 14212, owner_started: 99, before: 2, applied: 2 | AUTO_HIDE, taken_at: 1_000 });
     let mut already = Recorder { state: Some(3), ..Recorder::default() };
     take_over(&mut already, (1, 1), 0).expect("taken");
-    assert_eq!(already.steps[1], "hold 3 3", "auto-hide already on is put back on");
+    assert_eq!(already.steps[2], "hold 3 3", "auto-hide already on is put back on");
 }
 
 #[test]
@@ -177,7 +184,7 @@ fn a_take_that_cannot_record_changes_nothing() {
     assert_eq!(steps(&unread), ["read"]);
     let mut no_record = Recorder { record_writes: false, ..Recorder::default() };
     assert_eq!(take_over(&mut no_record, (1, 1), 0), Err(TakeRefusal::NoRecord));
-    assert_eq!(steps(&no_record), ["read", "hold 2 3"], "no record, no takeover");
+    assert_eq!(steps(&no_record), ["read", "guardian", "hold 2 3"], "no record, no takeover");
 }
 
 #[test]
@@ -194,6 +201,7 @@ fn every_way_back_shows_the_taskbar_first_and_records_its_own_end_last() {
         (WayBack::RestoreCommand, "release Unknown"),
         (WayBack::Panic, "release Crash"),
         (WayBack::NextLaunch, "release Unknown"),
+        (WayBack::Guardian, "release Crash"),
     ];
     for (way, release) in ends {
         let mut hands = Recorder { state: Some(3), ..Recorder::default() };

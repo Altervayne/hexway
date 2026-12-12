@@ -18,7 +18,7 @@ use super::program_names::program_names;
 use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
 use crate::app::quit_bound::QUIT_LIMIT;
 use crate::app::start_with_windows::{Removal, SignInHands, SystemSignIn, remove_for_install};
-use crate::app::takeover::{BY_UNINSTALL, Settled, settle_record};
+use crate::app::takeover::{BY_UNINSTALL, Settled, settle_record_locked};
 use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecordRead, MODULE_PROGRAMS, default_state_path,
     load_install_record, load_state, save_shell_off,
@@ -141,18 +141,15 @@ impl UninstallHands for SystemHands {
         if !running.iter().all(|hexway| hexway.watchable()) {
             return QuitAnswer::Unwatched;
         }
+        // A guardian is only asked, and ends once its Hexway has.
         for hexway in &running {
-            if self.ending {
-                hexway.end();
-            } else {
-                hexway.ask_to_quit();
-            }
+            hexway.stop(self.ending);
         }
         if wait_for_exit(&running, QUIT_LIMIT) { QuitAnswer::Ended } else { QuitAnswer::StillRunning }
     }
 
     fn settle_taskbar(&mut self) -> Option<Settled> {
-        settle_record(BY_UNINSTALL)
+        settle_record_locked(BY_UNINSTALL)
     }
 
     fn clear_kept_takeover(&mut self) -> Result<(), String> {
