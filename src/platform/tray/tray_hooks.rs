@@ -17,6 +17,7 @@ use super::tray_events::perform;
 use super::tray_thread::with_thread;
 use crate::platform::foreign::window_process;
 use crate::platform::callback_guard::caught;
+use crate::platform::guardian::{HangTestThread, hang_for_test};
 
 pub(super) unsafe extern "system" fn foreground_changed(
     _hook: HWINEVENTHOOK,
@@ -27,7 +28,11 @@ pub(super) unsafe extern "system" fn foreground_changed(
     _thread: u32,
     _time: u32,
 ) {
-    if caught(|| look_again_soon(DemotionTrigger::Foreground)).is_none() {
+    let looked = caught(|| {
+        hang_for_test(HangTestThread::Tray);
+        look_again_soon(DemotionTrigger::Foreground)
+    });
+    if looked.is_none() {
         // SAFETY: ends this thread's own loop: the role is given back.
         unsafe { PostQuitMessage(0) };
     }

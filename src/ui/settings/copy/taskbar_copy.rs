@@ -1,8 +1,8 @@
 //! The words of the Windows taskbar page: the switch that replaces the
 //! Windows taskbar, what changes and what must be on the bar first, Replace
 //! now and Not now, the trial's Keep and Bring it back, the way back with its
-//! floor, and the lines the takeover says on the run chip and the status
-//! line.
+//! floor, the lines the takeover says on the run chip and the status line,
+//! and the question its guardian asks when Hexway stops responding.
 
 // -- Crate Imports --
 use super::row_copy::{RowCopy, copy, page_label};
@@ -144,3 +144,8 @@ pub const TASKBAR_LATER: RowCopy = page_label(
 pub const IMPORT_TAKEOVER: TextKey = TextKey::new("taskbar.import");
 /// Reset all gave the Windows taskbar back: its Undo does not hide it again.
 pub const RESET_ALL_TASKBAR_BACK: TextKey = TextKey::new("taskbar.back_reset_all");
+/// The question Hexway's guardian asks when Hexway stopped responding while
+/// it holds the taskbar's place, and its two buttons.
+pub const HANG_QUESTION: TextKey = TextKey::new("taskbar.hang_question");
+pub const HANG_END: TextKey = TextKey::new("taskbar.hang_end");
+pub const HANG_WAIT: TextKey = TextKey::new("taskbar.hang_wait");

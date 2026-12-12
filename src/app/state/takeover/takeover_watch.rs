@@ -26,7 +26,7 @@ use crate::app::takeover::{
     BandStep, HELD, HoldLook, RehideStep, ShellHands, WayBack, fight_detail, look_at_hold, rehide_after_restart, restart_detail,
     unix_now,
 };
-use crate::platform::{TaskbarShowWatch, TrayOrder, trace_start, windows_taskbar_process};
+use crate::platform::{HangTestThread, TaskbarShowWatch, TrayOrder, hang_for_test, trace_start, windows_taskbar_process};
 use crate::ui::LineOffer;
 use crate::ui::settings_copy as copy;
 
@@ -161,7 +161,10 @@ impl AppState {
         match self.look_at_taskbar_hold("tick") {
             HoldLook::Beside => {}
             HoldLook::GivenBack => self.bring_taskbar_back(WayBack::Panic),
-            HoldLook::Held { .. } => self.rewrite_deleted_record(),
+            HoldLook::Held { .. } => {
+                hang_for_test(HangTestThread::Ui);
+                self.rewrite_deleted_record();
+            }
         }
     }
 

@@ -2,15 +2,18 @@
 //! under the guardian's names, so a setup finds it, posts its quit request
 //! to it, and waits on its process like any program's; and the Hexway it
 //! watches posts it `Hexway.GuardianReleased` after each give-back. The
-//! wait sleeps on the watched Hexway's end and the host's queue together,
-//! in one `MsgWaitForMultipleObjects`, so the guardian costs nothing while
-//! nothing happens. Every message it does not act on is dispatched.
+//! wait sleeps on the watched Hexway's end, the host's queue and, while one
+//! is shown, the thread of the question about a hang, in one
+//! `MsgWaitForMultipleObjects`, until the next look at Hexway's threads is
+//! due, so the guardian costs nothing between looks. Every message it does
+//! not act on is dispatched.
 
 // -- Std Imports --
 use std::sync::OnceLock;
+use std::time::Instant;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{HWND, LPARAM, WAIT_OBJECT_0, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::System::Threading::INFINITE;
 use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, DispatchMessageW, MSG, MSGFLT_ALLOW, MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW,
@@ -19,6 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::w;
 
 // -- Crate Imports --
+use super::hang_question::HangQuestion;
 use super::watched_hexway::WatchedHexway;
 use crate::platform::Error;
 use crate::platform::program_identity::GUARDIAN;
@@ -52,6 +56,16 @@ pub enum GuardWake {
     Released,
     /// A setup or the uninstaller asked the guardian to quit.
     QuitAsked,
+    /// The next look at Hexway's threads is due.
+    LookDue,
+    /// The question about a hang has its answer.
+    Answered,
+}
+
+/// The milliseconds left until `at`, never the infinite wait.
+fn milliseconds_until(at: Instant) -> u32 {
+    let left = at.saturating_duration_since(Instant::now()).as_millis();
+    u32::try_from(left).unwrap_or(INFINITE).min(INFINITE - 1)
 }
 
 /// What a drained queue held for the guardian: a release before a quit
@@ -85,17 +99,28 @@ impl GuardianHost {
     }
 
     /// Wait for what the guardian acts on: `hexway`'s end, a release or a
-    /// quit request posted to the host.
-    pub fn wait(&self, hexway: &WatchedHexway) -> GuardWake {
-        let handles = [hexway.handle()];
+    /// quit request posted to the host, the answer to `question` while one
+    /// is shown, or the time `look_at` for the next look, when given.
+    pub fn wait(&self, hexway: &WatchedHexway, question: Option<&HangQuestion>, look_at: Option<Instant>) -> GuardWake {
+        let answer = question.and_then(HangQuestion::handle);
+        let both = [hexway.handle(), answer.unwrap_or_default()];
+        let handles = &both[..if answer.is_some() { 2 } else { 1 }];
+        let queue = WAIT_OBJECT_0.0 + handles.len() as u32;
         loop {
-            // SAFETY: a handle `hexway` keeps open for the wait, and this
-            // thread's own queue.
-            let woken = unsafe { MsgWaitForMultipleObjects(Some(&handles), false, INFINITE, QS_ALLINPUT) };
+            let limit = look_at.map_or(INFINITE, milliseconds_until);
+            // SAFETY: handles `hexway` and `question` keep open for the wait,
+            // and this thread's own queue.
+            let woken = unsafe { MsgWaitForMultipleObjects(Some(handles), false, limit, QS_ALLINPUT) };
             if woken == WAIT_OBJECT_0 {
                 return GuardWake::HexwayEnded;
             }
-            if woken.0 != WAIT_OBJECT_0.0 + 1 {
+            if woken == WAIT_TIMEOUT {
+                return GuardWake::LookDue;
+            }
+            if answer.is_some() && woken.0 == WAIT_OBJECT_0.0 + 1 {
+                return GuardWake::Answered;
+            }
+            if woken.0 != queue {
                 // A wait that fails can never see the end: the record decides.
                 return GuardWake::HexwayEnded;
             }
@@ -151,16 +176,18 @@ mod tests {
     }
 
     #[test]
-    fn the_host_wakes_for_a_release_and_a_quit_request_posted_to_it() {
+    fn the_host_wakes_for_a_release_and_a_quit_request_posted_to_it_and_for_the_next_look() {
         let host = GuardianHost::create().expect("a guardian host");
         let (id, started) = own_process();
         let watched = WatchedHexway::open(id, started).expect("this test process runs");
         let bits = host.host.handle().hwnd().0 as isize;
         assert!(post_released(bits));
-        assert_eq!(host.wait(&watched), GuardWake::Released);
+        assert_eq!(host.wait(&watched, None, None), GuardWake::Released);
         let quit = crate::platform::quit_for_setup::quit_for_setup_message();
         // SAFETY: posts to a window this thread owns.
         unsafe { PostMessageW(Some(host.host.handle().hwnd()), quit, WPARAM(0), LPARAM(0)) }.expect("posted");
-        assert_eq!(host.wait(&watched), GuardWake::QuitAsked);
+        assert_eq!(host.wait(&watched, None, None), GuardWake::QuitAsked);
+        let due = std::time::Instant::now() + std::time::Duration::from_millis(20);
+        assert_eq!(host.wait(&watched, None, Some(due)), GuardWake::LookDue, "nothing came before the look");
     }
 }

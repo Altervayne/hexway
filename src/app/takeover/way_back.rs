@@ -218,6 +218,8 @@ pub(in crate::app) enum WayBack {
     /// Hexway's guardian found Hexway ended with its hold standing: Task
     /// Manager's End task or a native crash.
     Guardian,
+    /// Hexway stopped responding, and the person had its guardian end it.
+    Hang,
 }
 
 impl WayBack {
@@ -225,6 +227,7 @@ impl WayBack {
     pub(in crate::app) fn last_end(self) -> LastEnd {
         match self {
             WayBack::Panic | WayBack::Guardian => LastEnd::Crash,
+            WayBack::Hang => LastEnd::Hang,
             // Nothing says how a hold nobody gave back ended.
             WayBack::NextLaunch | WayBack::RestoreCommand => LastEnd::Unknown,
             _ => LastEnd::Clean,

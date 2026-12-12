@@ -3959,6 +3959,11 @@ win_key_locked = Défini dans config.ini : {line}.
 win_key.no_keyboard = Démarrer n'a pas pu prendre le clavier : il est resté fermé.
 import = Le remplacement de la barre des tâches Windows se règle sur chaque PC : une importation ne l'active jamais.
 back_reset_all = La barre des tâches Windows est revenue. Annuler rétablit vos paramètres, pas ceci : activez Remplacer la barre des tâches Windows pour la masquer à nouveau.
+# La question que pose le gardien de Hexway quand Hexway ne répond plus alors qu'il
+# remplace la barre des tâches Windows, et ses deux boutons. Terminer arrête Hexway aussitôt.
+hang_question = Hexway ne répond plus. Le terminer et faire revenir la barre des tâches Windows ?
+hang_end = Terminer
+hang_wait = Attendre
 
 [settings.row]
 taskbar_later.help = Hexway prend sa place quand vous le choisissez, avec un essai de 15 s.

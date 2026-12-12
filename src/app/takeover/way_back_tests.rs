@@ -202,6 +202,7 @@ fn every_way_back_shows_the_taskbar_first_and_records_its_own_end_last() {
         (WayBack::Panic, "release Crash"),
         (WayBack::NextLaunch, "release Unknown"),
         (WayBack::Guardian, "release Crash"),
+        (WayBack::Hang, "release Hang"),
     ];
     for (way, release) in ends {
         let mut hands = Recorder { state: Some(3), ..Recorder::default() };

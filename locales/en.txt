@@ -4982,6 +4982,11 @@ win_key.no_keyboard = Start could not take the keyboard, so it stayed closed.
 import = Replacing the Windows taskbar is set on each PC, so an import never turns it on.
 # The status line after Reset all gave the Windows taskbar back.
 back_reset_all = The Windows taskbar is back. Undo brings your settings back, not this: turn on Replace the Windows taskbar to hide it again.
+# The question Hexway's guardian asks when Hexway stopped responding while it
+# replaces the Windows taskbar, and its two buttons. End ends Hexway at once.
+hang_question = Hexway is not responding. End it and bring back the Windows taskbar?
+hang_end = End
+hang_wait = Wait
 
 [settings.row]
 taskbar_later.help = Hexway takes its place when you choose, with a 15 s trial.

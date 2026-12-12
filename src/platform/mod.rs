@@ -147,7 +147,7 @@ pub use file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id, 
 pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
 pub use file_replace::{ReplaceRefused, replace_file};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
-pub use guardian::{GuardWake, GuardianHost, GuardianMutex, GuardianProcess, WatchedHexway};
+pub use guardian::{GuardWake, GuardianHost, GuardianMutex, GuardianProcess, HangAnswer, HangQuestion, HangTestThread, QuestionWords, WatchedHexway, hang_for_test, look_at_threads};
 #[cfg(test)]
 pub use foreign::WindowFlags;
 pub use foreign::{

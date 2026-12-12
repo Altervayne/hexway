@@ -8,10 +8,18 @@
 //! start would, under the settle lock, the end recorded as a crash so that
 //! start never hides the taskbar again by itself; then it ends. Told the
 //! taskbar was given back, it ends once the record no longer names its
-//! Hexway. What it does leaves a line on stderr and in `shell-bands.log`.
+//! Hexway. While it watches, it looks at Hexway's threads without waking
+//! them and, once Hexway stopped responding, asks the person whether to end
+//! it; a Hexway ended so is recorded as a hang. What it does leaves a line
+//! on stderr and in `shell-bands.log`.
 
 // Submodules.
 mod guard_judge;
+mod hang_judge;
+#[cfg(test)]
+mod hang_judge_tests;
+mod hang_watch;
+mod question_words;
 
 // -- Std Imports --
 use std::process::ExitCode;
@@ -26,6 +34,7 @@ use crate::platform::{
     trace_start,
 };
 use guard_judge::{GuardEvent, GuardStep, first_event, judge, lock_held_line, record_view, settled_line};
+use hang_watch::HangWatch;
 
 /// Watch the Hexway process `process_id` that started at `started` until it
 /// ends or says it gave the taskbar back, and act as the record says.
@@ -38,7 +47,7 @@ pub fn guard_hexway(process_id: u32, started: u64) -> ExitCode {
     };
     let watched = WatchedHexway::open(process_id, started);
     if let Some(event) = first_event(watched.is_some()) {
-        act(event, owner);
+        act(event, owner, WayBack::Guardian);
         return ExitCode::SUCCESS;
     }
     let (Some(watched), Ok(host)) = (watched, GuardianHost::create()) else {
@@ -46,13 +55,25 @@ pub fn guard_hexway(process_id: u32, started: u64) -> ExitCode {
         return ExitCode::FAILURE;
     };
     trace_start("guardian watches", || format!("(hexway={process_id})"));
+    let mut hang = HangWatch::new(process_id);
     loop {
-        let event = match host.wait(&watched) {
+        let event = match host.wait(&watched, hang.question(), hang.look_at()) {
+            GuardWake::LookDue => {
+                hang.look();
+                continue;
+            }
+            GuardWake::Answered => {
+                hang.hear_answer(&watched);
+                continue;
+            }
             GuardWake::HexwayEnded => GuardEvent::HexwayEnded,
             GuardWake::Released => GuardEvent::Released,
             GuardWake::QuitAsked => GuardEvent::QuitAsked,
         };
-        let step = act(event, owner);
+        if event == GuardEvent::HexwayEnded {
+            hang.close();
+        }
+        let step = act(event, owner, hang.way_back());
         trace_start("guardian woken", || format!("(event={event:?} step={step:?})"));
         if step != GuardStep::Wait {
             return ExitCode::SUCCESS;
@@ -60,11 +81,12 @@ pub fn guard_hexway(process_id: u32, started: u64) -> ExitCode {
     }
 }
 
-/// Act on `event` for the Hexway `owner` as the record says. A Hexway that
-/// ended is judged under the settle lock, so a start, a setup or the restore
-/// command never settles beside the guardian; one that holds the lock past
-/// the wait has the record in hand, and the guardian leaves it to them.
-fn act(event: GuardEvent, owner: (u32, u64)) -> GuardStep {
+/// Act on `event` for the Hexway `owner` as the record says, a hold put back
+/// recorded as ended by `way`. A Hexway that ended is judged under the
+/// settle lock, so a start, a setup or the restore command never settles
+/// beside the guardian; one that holds the lock past the wait has the record
+/// in hand, and the guardian leaves it to them.
+fn act(event: GuardEvent, owner: (u32, u64), way: WayBack) -> GuardStep {
     let lock = match event {
         GuardEvent::HexwayEnded => match SettleLock::take_within(SETTLE_WAIT) {
             Some(lock) => Some(lock),
@@ -82,7 +104,7 @@ fn act(event: GuardEvent, owner: (u32, u64)) -> GuardStep {
     let read = hands.read_record();
     let step = judge(event, record_view(&read, owner));
     if step == GuardStep::Settle {
-        let settled = settle(&mut hands, &read, WayBack::Guardian.last_end(), process_runs);
+        let settled = settle(&mut hands, &read, way.last_end(), process_runs);
         drop(lock);
         trace_start("record settled", || settled_detail(settled, BY_GUARDIAN));
         say(&settled_line(settled, unix_now()));
