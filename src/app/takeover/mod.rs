@@ -55,8 +55,8 @@ pub use recovery::Settled;
 pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};
 pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
 pub(in crate::app) use touch_check::{
-    CommandStep, ShellTouch, TakeStage, TouchOutcome, UnheardShows, forced_failure, judge_appbar_copy, judge_icon_probe, judge_tray_command,
-    touch_detail, touch_failed_line, verdict,
+    CommandStep, ProbeVerdict, ShellTouch, TakeStage, TouchOutcome, UnheardShows, forced_failure, judge_appbar_copy, judge_icon_probes,
+    judge_tray_command, touch_detail, touch_failed_line, touch_inconclusive_line, verdict,
 };
 pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
 pub(in crate::app) use hold_look::{HoldLook, bring_back, look_at_hold};

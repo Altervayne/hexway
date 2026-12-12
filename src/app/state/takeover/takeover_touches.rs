@@ -7,8 +7,9 @@
 //! command for the desktop or the Run dialog is looked at for a second after
 //! each use; one that opened nothing gives way to its chord for the session.
 //! The keyboard given back from the hidden taskbar is looked at once, best
-//! effort, and only traced. Every other failure says one line, the Windows
-//! build in it, on stderr and in `shell-bands.log`.
+//! effort, and only traced. A probe icon unanswered twice says one line on
+//! stderr and passes. Every other failure says one line, the Windows build
+//! in it, on stderr and in `shell-bands.log`.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -16,8 +17,8 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::takeover::{
-    BandsLog, CommandStep, LOG_FILE_NAME, ShellTouch, TakeStage, TouchOutcome, UnheardShows, WayBack, forced_failure,
-    judge_appbar_copy, judge_icon_probe, judge_tray_command, touch_detail, touch_failed_line, verdict,
+    BandsLog, CommandStep, LOG_FILE_NAME, ProbeVerdict, ShellTouch, TakeStage, TouchOutcome, UnheardShows, WayBack, forced_failure,
+    judge_appbar_copy, judge_icon_probes, judge_tray_command, touch_detail, touch_failed_line, touch_inconclusive_line, verdict,
 };
 use crate::platform::{
     CopyReading, TimerId, TrayOrder, WindowHandle, await_tray_first, end_tray_command_look, explorer_names_taskband,
@@ -50,7 +51,12 @@ impl AppState {
             return judge_appbar_copy(&readings, forced);
         }
         verdict(ShellTouch::FirstTray, await_tray_first(), forced)?;
-        judge_icon_probe(&probe_tray_icon(self.host.handle()), forced)?;
+        let owner = self.host.handle();
+        if let ProbeVerdict::Inconclusive(touch) = judge_icon_probes(|| probe_tray_icon(owner), forced)? {
+            let build = self.takeover.build;
+            trace_start("self-check inconclusive", || touch_detail(touch, build));
+            eprintln!("{}", touch_inconclusive_line(touch, build));
+        }
         if verdict(ShellTouch::Taskband, explorer_names_taskband(), forced).is_err() {
             if let Some(host) = self.tray.role.host() {
                 host.order(TrayOrder::BadgesOff);

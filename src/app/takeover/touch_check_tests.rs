@@ -1,15 +1,17 @@
 //! The touches' verdicts on fake observations, one row at a time: each holds
 //! on what Windows answers today and fails on what a changed Windows would
-//! answer, a forced failure fails exactly its own touch, and the forced
-//! touch is read from its variable's value by name alone.
+//! answer, a probe heard only in part is inconclusive and sent once more, a
+//! forced failure fails exactly its own touch, and the forced touch is read
+//! from its variable's value by name alone.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use super::touch_check::{
-    COMMAND_WAIT, CommandStep, ShellTouch, TouchOutcome, UNHEARD_LIMIT, UNHEARD_SPAN, UnheardShows, forced_touch_of, judge_appbar_copy,
-    judge_icon_probe, judge_tray_command, touch_detail, touch_failed_line, verdict,
+    COMMAND_WAIT, CommandStep, ProbeVerdict, ShellTouch, TouchOutcome, UNHEARD_LIMIT, UNHEARD_SPAN, UnheardShows, forced_touch_of,
+    judge_appbar_copy, judge_icon_probe, judge_icon_probes, judge_tray_command, touch_detail, touch_failed_line, touch_inconclusive_line,
+    verdict,
 };
 use crate::platform::{CopyReading, ScreenRectangle, SystemPanel, TrayCommandLook};
 use crate::tray::{IconMessage, IconProbe, PROBE_STATE, PROBE_UID, ProbeLook, RectPart, RectRequest, TrayCommand};
@@ -34,10 +36,20 @@ fn message(command: TrayCommand) -> IconMessage {
     }
 }
 
-fn probe(answers: [usize; 2]) -> IconProbe {
+/// The probe as the tray notes it once every call came back, Explorer
+/// answering the add and the delete with `answers`.
+fn probe(answers: [Option<usize>; 2]) -> IconProbe {
     let rect = RectRequest { part: RectPart::Size, owner: 9, uid: PROBE_UID, guid: Some(GUID) };
     let icons = vec![(Ok(message(TrayCommand::Add)), answers[0]), (Ok(message(TrayCommand::Delete)), answers[1])];
-    IconProbe { owner: 9, guid: GUID, look: ProbeLook { icons, rects: vec![Ok(rect)] } }
+    IconProbe { owner: 9, guid: GUID, replied: [true, true], look: ProbeLook { icons, rects: vec![Ok(rect)] } }
+}
+
+/// The probe with its delete not noted yet, shell32 having given up on it.
+fn late_probe() -> IconProbe {
+    let mut late = probe([Some(1), Some(1)]);
+    late.look.icons.truncate(1);
+    late.replied[1] = false;
+    late
 }
 
 #[test]
@@ -84,17 +96,55 @@ fn the_appbar_copy_holds_only_when_every_message_came_back_alike_both_ways() {
 
 #[test]
 fn the_probe_names_its_layouts_before_its_forwarding() {
-    assert_eq!(judge_icon_probe(&probe([1, 1]), None), Ok(()));
-    assert_eq!(judge_icon_probe(&probe([1, 0]), None), Err(ShellTouch::Forwarding), "Explorer refused the delete");
-    assert_eq!(judge_icon_probe(&probe([0, 1]), None), Err(ShellTouch::Forwarding), "Explorer refused the add");
-    let mut unread = probe([1, 1]);
+    assert_eq!(judge_icon_probe(&probe([Some(1), Some(1)]), None), Ok(ProbeVerdict::Held));
+    assert_eq!(judge_icon_probe(&probe([Some(1), Some(0)]), None), Err(ShellTouch::Forwarding), "Explorer refused the delete");
+    assert_eq!(judge_icon_probe(&probe([Some(0), Some(1)]), None), Err(ShellTouch::Forwarding), "Explorer refused the add");
+    let mut unread = probe([Some(1), Some(1)]);
     unread.look.icons[0].0 = Err(crate::tray::Refusal::Size);
-    assert_eq!(judge_icon_probe(&unread, None), Err(ShellTouch::IconLayouts));
-    let mut moved = probe([0, 0]);
+    assert_eq!(judge_icon_probe(&unread, None), Err(ShellTouch::IconLayouts), "a payload the tray refused to decode");
+    let mut moved = probe([Some(0), Some(0)]);
     moved.owner = 10;
     assert_eq!(judge_icon_probe(&moved, None), Err(ShellTouch::IconLayouts), "its layout first");
-    assert_eq!(judge_icon_probe(&probe([1, 1]), Some(ShellTouch::Forwarding)), Err(ShellTouch::Forwarding));
-    assert_eq!(judge_icon_probe(&probe([1, 1]), Some(ShellTouch::IconLayouts)), Err(ShellTouch::IconLayouts));
+    let probe = probe([Some(1), Some(1)]);
+    assert_eq!(judge_icon_probe(&probe, Some(ShellTouch::Forwarding)), Err(ShellTouch::Forwarding));
+    assert_eq!(judge_icon_probe(&probe, Some(ShellTouch::IconLayouts)), Err(ShellTouch::IconLayouts));
+}
+
+#[test]
+fn a_probe_heard_only_in_part_is_inconclusive_unless_forced() {
+    assert_eq!(judge_icon_probe(&late_probe(), None), Ok(ProbeVerdict::Inconclusive(ShellTouch::IconLayouts)));
+    let mut unknown = late_probe();
+    unknown.replied[1] = true;
+    assert_eq!(judge_icon_probe(&unknown, None), Err(ShellTouch::IconLayouts), "the tray replied to a delete it did not know");
+    let unanswered = probe([Some(1), None]);
+    assert_eq!(judge_icon_probe(&unanswered, None), Ok(ProbeVerdict::Inconclusive(ShellTouch::Forwarding)), "no answer in time");
+    assert_eq!(judge_icon_probe(&late_probe(), Some(ShellTouch::IconLayouts)), Err(ShellTouch::IconLayouts));
+    assert_eq!(judge_icon_probe(&late_probe(), Some(ShellTouch::Forwarding)), Err(ShellTouch::Forwarding));
+    assert_eq!(judge_icon_probe(&unanswered, Some(ShellTouch::Forwarding)), Err(ShellTouch::Forwarding));
+}
+
+#[test]
+fn an_inconclusive_probe_is_sent_once_more_and_the_second_one_stands() {
+    let judged = |probes: Vec<IconProbe>| {
+        let mut sent = probes.into_iter();
+        let mut count = 0;
+        let verdict = judge_icon_probes(
+            || {
+                count += 1;
+                sent.next().unwrap_or_else(late_probe)
+            },
+            None,
+        );
+        (verdict, count)
+    };
+    assert_eq!(judged(vec![probe([Some(1), Some(1)])]), (Ok(ProbeVerdict::Held), 1));
+    assert_eq!(judged(vec![late_probe(), probe([Some(1), Some(1)])]), (Ok(ProbeVerdict::Held), 2), "the retry completes");
+    let still = Ok(ProbeVerdict::Inconclusive(ShellTouch::IconLayouts));
+    assert_eq!(judged(vec![late_probe(), late_probe(), probe([Some(1), Some(1)])]), (still, 2), "once more only");
+    assert_eq!(judged(vec![probe([None, Some(1)]), probe([Some(1), Some(0)])]), (Err(ShellTouch::Forwarding), 2));
+    assert_eq!(judged(vec![probe([Some(0), Some(1)])]), (Err(ShellTouch::Forwarding), 1), "a FALSE is not retried");
+    let line = touch_inconclusive_line(ShellTouch::Forwarding, Some(26100));
+    assert!(line.starts_with("hexway: self-check: forwarding could not be checked on Windows build 26100") && !line.contains('\n'));
 }
 
 #[test]

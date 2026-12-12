@@ -49,7 +49,7 @@ pub(in crate::platform) use shell_trace::{
 };
 pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};
 pub(in crate::platform) use hold_tally::note_unheard_show;
-pub(in crate::platform) use probe_seen::{clear_probe_look, own_probe_guid, take_probe_look};
+pub(in crate::platform) use probe_seen::{clear_probe_look, noted_probe_look, own_probe_guid};
 pub(in crate::platform) use taskband_forward::explorer_taskband;
 pub(crate) use hold_tally::{say_hold_tally, take_unheard_shows};
 pub(crate) use start_trace::{process_at_start, trace_start};

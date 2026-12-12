@@ -89,7 +89,9 @@ pub(crate) use rect_answer::RectBook;
 pub(crate) use reink::{relative_luminance, reinked, wants_reink};
 pub(crate) use role::{FIRST_RECHECK, RoleAction, RoleHold, SECOND_RECHECK, TrayLook};
 pub(crate) use section::{description_of, section_data};
-pub(crate) use self_probe::{IconProbe, PROBE_STATE, PROBE_UID, ProbeLook, ProbeSighting, probe_guid, probe_sighting};
+pub(crate) use self_probe::{
+    ExplorerAnswer, IconProbe, PROBE_STATE, PROBE_UID, ProbeLook, ProbeReading, ProbeSighting, probe_guid, probe_sighting,
+};
 pub(crate) use system_icons::{WindowsIcon, duplicates_hexway, windows_icon};
 pub(crate) use text::SenderPath;
 pub(crate) use thumb_bar::{ButtonCall, ImageStrip, decode_buttons, decode_image_list};

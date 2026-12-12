@@ -46,6 +46,12 @@ impl AnswerSlot {
     /// Explorer's answer, waiting at most `milliseconds`; zero when it never
     /// came, and the request is then given up.
     pub(super) fn wait(&self, milliseconds: u32) -> usize {
+        self.wait_for(milliseconds).unwrap_or(0)
+    }
+
+    /// Explorer's answer as `wait` has it, but `None` when none came: the
+    /// wait ran out or the copy did not land, apart from Explorer's FALSE.
+    pub(super) fn wait_for(&self, milliseconds: u32) -> Option<usize> {
         let answer = self.answer.lock().ok().and_then(|held| {
             let waited = self.ready.wait_timeout_while(held, Duration::from_millis(u64::from(milliseconds)), |answer| answer.is_none());
             waited.ok().and_then(|(answer, _)| *answer)
@@ -53,7 +59,7 @@ impl AnswerSlot {
         if answer.is_none() {
             self.given_up.store(true, Ordering::Relaxed);
         }
-        answer.flatten().unwrap_or(0)
+        answer.flatten()
     }
 
     /// Whether the app was already answered with nothing.
@@ -261,6 +267,20 @@ mod tests {
         slot.put(Some(1));
         assert_eq!(slot.wait(0), 1);
         assert!(still_wanted(&request(&slot)));
+    }
+
+    #[test]
+    fn explorer_s_false_reads_apart_from_no_answer() {
+        let refused = Arc::new(AnswerSlot::default());
+        refused.put(Some(0));
+        assert_eq!(refused.wait_for(0), Some(0), "Explorer answered FALSE");
+        let lost = Arc::new(AnswerSlot::default());
+        lost.put(None);
+        assert_eq!(lost.wait_for(0), None, "the copy did not land");
+        let late = Arc::new(AnswerSlot::default());
+        assert_eq!(late.wait_for(0), None, "the wait ran out");
+        assert!(!still_wanted(&request(&late)));
+        assert_eq!(lost.wait(0), 0, "an app hears both as nothing");
     }
 
     #[test]

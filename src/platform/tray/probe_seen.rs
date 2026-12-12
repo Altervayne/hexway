@@ -2,9 +2,9 @@
 //! GUID, never reach the model. An add or a delete goes on to Explorer as a
 //! request, so Explorer's own answer is the one the probe hears and the one
 //! noted; a rect request is answered with nothing and goes no further. What
-//! the tray decoded of each is noted for the probe to read once its calls
-//! returned, which is after every note, since each call waits on the tray
-//! thread's reply.
+//! the tray decoded of each is noted before the tray replies, so a call that
+//! came back TRUE was noted; one shell32 gave up on waiting may still be
+//! noted later, and the probe waits for it.
 
 // -- Std Imports --
 use std::os::windows::ffi::OsStrExt;
@@ -33,12 +33,12 @@ pub(in crate::platform) fn clear_probe_look() {
     }
 }
 
-/// What the tray noted since the last clear, leaving nothing.
-pub(in crate::platform) fn take_probe_look() -> ProbeLook {
-    LOOK.lock().map(|mut look| std::mem::take(&mut *look)).unwrap_or_default()
+/// What the tray noted since the last clear.
+pub(in crate::platform) fn noted_probe_look() -> ProbeLook {
+    LOOK.lock().map(|look| look.clone()).unwrap_or_default()
 }
 
-fn note(sighting: ProbeSighting, answer: usize) {
+fn note(sighting: ProbeSighting, answer: Option<usize>) {
     if let Ok(mut look) = LOOK.lock() {
         look.note(sighting, answer);
     }
@@ -49,14 +49,14 @@ fn note(sighting: ProbeSighting, answer: usize) {
 pub(super) fn receive_probe(kind: usize, wparam: usize, bytes: &[u8]) -> Option<isize> {
     let sighting = probe_sighting(payload_kind(kind), bytes, own_probe_guid())?;
     if matches!(sighting, ProbeSighting::Rect(_)) {
-        note(sighting, 0);
+        note(sighting, None);
         return Some(0);
     }
     let lane = with_thread(|state| Arc::clone(&state.lane));
     let slot = Arc::new(AnswerSlot::default());
     let outgoing = Outgoing::Copy(CopyOutgoing { kind, wparam, bytes: bytes.to_vec(), answer: Some(Arc::clone(&slot)), balloon: None });
     let queued = lane.and_then(|lane| lane.with_queue(|queue| queue.push_request(outgoing))).unwrap_or(false);
-    let answer = if queued { slot.wait(REQUEST_WAIT) } else { 0 };
+    let answer = if queued { slot.wait_for(REQUEST_WAIT) } else { None };
     note(sighting, answer);
-    Some(answer as isize)
+    Some(answer.unwrap_or(0) as isize)
 }

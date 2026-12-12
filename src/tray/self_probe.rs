@@ -58,11 +58,13 @@ pub(crate) fn probe_sighting(kind: Option<PayloadKind>, bytes: &[u8], guid: u128
     }
 }
 
+
 /// What the tray noted of one probe, in the order it came.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ProbeLook {
-    /// Each icon message decoded, with Explorer's answer to its copy.
-    pub(crate) icons: Vec<(Result<IconMessage, Refusal>, usize)>,
+    /// Each icon message decoded, with Explorer's answer to its copy: `None`
+    /// when none came in time.
+    pub(crate) icons: Vec<(Result<IconMessage, Refusal>, Option<usize>)>,
     pub(crate) rects: Vec<Result<RectRequest, Refusal>>,
 }
 
@@ -72,7 +74,7 @@ impl ProbeLook {
     }
 
     /// Note `sighting`, an icon message's with Explorer's `answer`.
-    pub(crate) fn note(&mut self, sighting: ProbeSighting, answer: usize) {
+    pub(crate) fn note(&mut self, sighting: ProbeSighting, answer: Option<usize>) {
         match sighting {
             ProbeSighting::Icon(decoded) if self.icons.len() < MOST_NOTED => self.icons.push((decoded, answer)),
             ProbeSighting::Rect(decoded) if self.rects.len() < MOST_NOTED => self.rects.push(decoded),
@@ -81,38 +83,94 @@ impl ProbeLook {
     }
 }
 
+/// How the probe's payloads read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ProbeReading {
+    /// The add, a rect request and the delete, each as it was sent.
+    AsSent,
+    /// A payload read other than as it was sent, or not known as the probe's.
+    Changed,
+    /// A payload whose call shell32 gave up on is not noted yet.
+    Pending,
+}
+
+/// What Explorer answered to the probe's add and delete.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ExplorerAnswer {
+    /// TRUE to both.
+    Took,
+    /// FALSE to either.
+    Refused,
+    /// No answer to one in time, or one not noted.
+    Unanswered,
+}
+
 /// One probe: the window that owned the icon, as a 32-bit value, its GUID,
-/// and what the tray noted between the add and the delete.
+/// how shell32's calls came back, and what the tray noted from the add on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct IconProbe {
     pub(crate) owner: u32,
     pub(crate) guid: u128,
+    /// Whether shell32's add and delete came back TRUE. The tray replies to
+    /// the probe's payload only once it is noted, so a note missing behind a
+    /// TRUE is a payload the tray did not know as the probe's.
+    pub(crate) replied: [bool; 2],
     pub(crate) look: ProbeLook,
 }
 
 impl IconProbe {
-    /// Whether the tray read the add, every rect request and the delete as
-    /// they were sent: the command, the owner, the id, the GUID, and the
-    /// add's hidden state.
-    pub(crate) fn reads_as_sent(&self) -> bool {
-        let [(Ok(add), _), (Ok(delete), _)] = self.look.icons.as_slice() else {
-            return false;
+    /// How the probe reads, judged by content: the first add, then the icon
+    /// message after it as the delete, both naming the owner, the id and the
+    /// GUID, the add hidden, and every rect request naming them too. What
+    /// came before the add is left from the cleanup delete. A payload the
+    /// tray refused to decode is a change. A missing one is pending while
+    /// shell32 gave up on its call, and a change once that call came back or
+    /// a later payload was noted: the tray takes them in order.
+    pub(crate) fn reading(&self) -> ProbeReading {
+        let (icons, rects) = (&self.look.icons, &self.look.rects);
+        if icons.iter().any(|(decoded, _)| decoded.is_err()) || rects.iter().any(Result::is_err) {
+            return ProbeReading::Changed;
+        }
+        let Some(at) = self.add_at() else {
+            return if self.replied[0] || !rects.is_empty() { ProbeReading::Changed } else { ProbeReading::Pending };
         };
         let names_probe = |message: &IconMessage| {
             message.owner == self.owner && message.uid == PROBE_UID && message.guid == Some(self.guid)
         };
-        let added = add.command == TrayCommand::Add && names_probe(add) && add.state == Some((PROBE_STATE, PROBE_STATE));
-        let deleted = delete.command == TrayCommand::Delete && names_probe(delete);
-        let asked = !self.look.rects.is_empty()
-            && self.look.rects.iter().all(|rect| {
+        let added = matches!(&icons[at].0, Ok(add) if names_probe(add) && add.state == Some((PROBE_STATE, PROBE_STATE)));
+        if !added {
+            return ProbeReading::Changed;
+        }
+        let Some((next, _)) = icons.get(at + 1) else {
+            return if self.replied[1] { ProbeReading::Changed } else { ProbeReading::Pending };
+        };
+        let deleted = matches!(next, Ok(delete) if delete.command == TrayCommand::Delete && names_probe(delete));
+        let asked = !rects.is_empty()
+            && rects.iter().all(|rect| {
                 rect.is_ok_and(|rect| rect.owner == self.owner && rect.uid == PROBE_UID && rect.guid == Some(self.guid))
             });
-        added && deleted && asked
+        if deleted && asked { ProbeReading::AsSent } else { ProbeReading::Changed }
     }
 
-    /// Whether Explorer answered TRUE to the add and the delete the tray
+    /// What Explorer answered to the add and the delete after it the tray
     /// passed on.
-    pub(crate) fn forwarded(&self) -> bool {
-        self.look.icons.len() == 2 && self.look.icons.iter().all(|(_, answer)| *answer != 0)
+    pub(crate) fn forwarded(&self) -> ExplorerAnswer {
+        let Some(at) = self.add_at() else {
+            return ExplorerAnswer::Unanswered;
+        };
+        let answer = |offset: usize| self.look.icons.get(at + offset).and_then(|(_, answer)| *answer);
+        let answers = [answer(0), answer(1)];
+        if answers.contains(&Some(0)) {
+            ExplorerAnswer::Refused
+        } else if answers.contains(&None) {
+            ExplorerAnswer::Unanswered
+        } else {
+            ExplorerAnswer::Took
+        }
+    }
+
+    /// Where the first add the tray noted is.
+    fn add_at(&self) -> Option<usize> {
+        self.look.icons.iter().position(|(decoded, _)| decoded.as_ref().is_ok_and(|message| message.command == TrayCommand::Add))
     }
 }

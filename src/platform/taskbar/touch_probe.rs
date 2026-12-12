@@ -23,14 +23,19 @@ use windows::core::GUID;
 use super::taskbar_hide::hexway_tray_first;
 use crate::platform::foreign::{class_of, is_desktop_window, window_process};
 use crate::platform::sent_rest::rest_answering_sent;
-use crate::platform::tray::{ExplorerTray, clear_probe_look, explorer_taskband, own_probe_guid, take_probe_look};
+use crate::platform::tray::{ExplorerTray, clear_probe_look, explorer_taskband, noted_probe_look, own_probe_guid};
 use crate::platform::{SystemPanel, WindowHandle};
-use crate::tray::{IconProbe, PROBE_STATE, PROBE_UID};
+use crate::tray::{IconProbe, PROBE_STATE, PROBE_UID, ProbeReading, REQUEST_WAIT};
 
 /// The longest a take waits for Hexway's tray window to come first, and how
 /// often it looks meanwhile.
 const FIRST_BOUND: Duration = Duration::from_secs(1);
 const FIRST_POLL: Duration = Duration::from_millis(50);
+/// The longest the probe waits for the tray to note what shell32 gave up
+/// on, the longest the tray thread holds one of its payloads, and how often
+/// it looks meanwhile.
+const NOTES_BOUND: Duration = Duration::from_millis(REQUEST_WAIT as u64);
+const NOTES_POLL: Duration = Duration::from_millis(50);
 
 /// Explorer's tray commands are posted while this holds.
 static TRAY_COMMANDS: AtomicBool = AtomicBool::new(true);
@@ -71,8 +76,10 @@ fn probe_identifier(guid: u128) -> GUID {
 
 /// Send the probe icon through whichever tray is first, Hexway's once a take
 /// holds it: a delete of any probe an earlier run left, then the add, hidden
-/// and owned by `owner`, a rect request and the delete. Returns what the
-/// tray noted of the last three. UI thread only; each call waits on the tray
+/// and owned by `owner`, a rect request and the delete. Then wait, at most
+/// `NOTES_BOUND`, for the tray to note what shell32 gave up on waiting for,
+/// answering what is sent to this thread meanwhile. Returns what the tray
+/// noted from the add on. UI thread only; each call waits on the tray
 /// thread, which waits, bounded, on Explorer.
 pub(crate) fn probe_tray_icon(owner: WindowHandle) -> IconProbe {
     let guid = own_probe_guid();
@@ -91,14 +98,22 @@ pub(crate) fn probe_tray_icon(owner: WindowHandle) -> IconProbe {
         NOTIFYICONIDENTIFIER { cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32, hWnd: window, uID: PROBE_UID, guidItem: data.guidItem };
     // SAFETY: a correctly sized structure naming Hexway's own window, read
     // during each call only. Shell32 copies it into its message to the tray.
-    unsafe {
+    let replied = unsafe {
         let _ = Shell_NotifyIconW(NIM_DELETE, &data);
         clear_probe_look();
-        let _ = Shell_NotifyIconW(NIM_ADD, &data);
+        let added = Shell_NotifyIconW(NIM_ADD, &data).as_bool();
         let _ = Shell_NotifyIconGetRect(&identifier);
-        let _ = Shell_NotifyIconW(NIM_DELETE, &data);
+        [added, Shell_NotifyIconW(NIM_DELETE, &data).as_bool()]
+    };
+    let began = Instant::now();
+    loop {
+        let probe = IconProbe { owner: window.0 as usize as u32, guid, replied, look: noted_probe_look() };
+        let waited = began.elapsed();
+        if probe.reading() != ProbeReading::Pending || waited >= NOTES_BOUND {
+            return probe;
+        }
+        rest_answering_sent(NOTES_POLL.min(NOTES_BOUND - waited));
     }
-    IconProbe { owner: window.0 as usize as u32, guid, look: take_probe_look() }
 }
 
 // #################
