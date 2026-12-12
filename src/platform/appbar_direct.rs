@@ -7,7 +7,8 @@
 //! answers every copy alike, so a position is taken as set only once the
 //! work area stops at the band or Explorer tells the bars their positions
 //! changed. A copy that does not land goes through the shell after all,
-//! said once for each kind of message.
+//! said once for each kind of message. A self-check asks a query both ways
+//! before Hexway's tray is first, so the two answers can be compared.
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
@@ -62,6 +63,20 @@ fn route_message(message: u32, data: &mut APPBARDATA) -> usize {
     }
     // SAFETY: a correctly sized APPBARDATA the caller filled for `message`.
     unsafe { SHAppBarMessage(message, data) }
+}
+
+/// Ask `message`, which brings a rectangle back, of `data` both ways while
+/// Explorer's tray is the one the shell finds: through the shell, and as the
+/// copy built by hand sent straight to Explorer's tray. Returns each
+/// rectangle; the copy's is `None` when it did not land or read back.
+pub(super) fn query_both_ways(message: u32, data: &APPBARDATA) -> (RECT, Option<RECT>) {
+    let mut through_shell = *data;
+    // SAFETY: a correctly sized APPBARDATA the caller filled for `message`.
+    unsafe { SHAppBarMessage(message, &mut through_shell) };
+    let mut through_copy = *data;
+    let target = EXPLORER_TRAY.with(|tray| tray.try_borrow_mut().ok()?.find());
+    let landed = target.and_then(|target| send_direct(target, message, &mut through_copy));
+    (through_shell.rc, landed.map(|_| through_copy.rc))
 }
 
 /// Say once per message kind that it went through the shell instead.

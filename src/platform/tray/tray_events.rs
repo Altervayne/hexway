@@ -19,6 +19,7 @@ use super::shell_trays::{broadcast_taskbar_created, look, raise};
 use super::tray_facts::SystemFacts;
 use super::tray_hooks::{follow_explorer_reorders, look_again_soon};
 use super::tray_thread::{BROADCASTING, TrayThread, with_thread};
+use super::tray_window::remove_taskband_property;
 use super::{TrayOrder, TraySnapshot};
 use crate::platform::SystemEvent;
 use crate::tray::{FIRST_RECHECK, PaceStep, RefusalTally, RoleAction, SECOND_RECHECK};
@@ -60,6 +61,11 @@ pub(super) fn take_orders() {
                     return PaceStep::Idle;
                 }
                 TrayOrder::AskBadges => return ask_shown_windows(state),
+                TrayOrder::BadgesOff => {
+                    remove_taskband_property(state.windows);
+                    state.windows.taskband = false;
+                    state.badges.on = false;
+                }
                 TrayOrder::GiveBack => {
                     state.role.give_back();
                     // SAFETY: ends this thread's own loop.

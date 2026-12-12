@@ -34,6 +34,9 @@ pub(crate) enum TrayOrder {
     LookAgain,
     /// Ask the windows left in `TrayShared::asks` to send their badges again.
     AskBadges,
+    /// Explorer's tray names no window for the taskbar list's calls: stop
+    /// naming Hexway's, so no app's badge is taken that cannot be passed on.
+    BadgesOff,
     /// Give the role back.
     GiveBack,
 }

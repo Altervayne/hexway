@@ -3,8 +3,9 @@
 //! hands a test can fake; the one owner of the hold, which gives the
 //! taskbar back however Hexway ends; what a start does about a hold nobody
 //! gave back; the trial and the cap on hiding it again; the looks at the
-//! bars' bands and the repair of a bar pushed off its edge; and the
-//! windowless `--restore-shell`.
+//! bars' bands and the repair of a bar pushed off its edge; the
+//! windowless `--restore-shell`; and the self-checks of what a hold asks of
+//! Explorer with no documented contract.
 
 // Submodules.
 mod band_check;
@@ -21,6 +22,9 @@ mod restore_guard;
 mod take_check_tests;
 #[cfg(test)]
 mod show_watch_tests;
+mod touch_check;
+#[cfg(test)]
+mod touch_check_tests;
 mod trial;
 mod way_back;
 #[cfg(test)]
@@ -50,6 +54,10 @@ pub(in crate::app) use process_hands::unix_now;
 pub use recovery::Settled;
 pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};
 pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
+pub(in crate::app) use touch_check::{
+    CommandStep, ShellTouch, TakeStage, TouchOutcome, UnheardShows, forced_failure, judge_appbar_copy, judge_icon_probe, judge_tray_command,
+    touch_detail, touch_failed_line, verdict,
+};
 pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
 pub(in crate::app) use hold_look::{HoldLook, bring_back, look_at_hold};
 pub(in crate::app) use way_back::{ShellHands, WayBack, rehide_after_restart, take_over};

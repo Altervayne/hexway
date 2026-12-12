@@ -15,6 +15,7 @@ mod generation_tests;
 mod hostile_tests;
 mod layout_tests;
 mod model_tests;
+mod probe_tests;
 mod role_tests;
 mod section_fuzz_tests;
 mod support;

@@ -1,18 +1,19 @@
 //! The appbar negotiation: register and remove a window as an appbar, and the
 //! query, set and move sequence that reserves its band, skipped when a re-assert
-//! would change nothing; and a read of a band that only queries.
+//! would change nothing; a read of a band that only queries; and the same
+//! queries asked both through the shell and as Hexway's own copy.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::Shell::{
-    ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS,
+    ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_GETTASKBARPOS, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS,
     APPBARDATA,
 };
 use windows::Win32::UI::WindowsAndMessaging::{SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
 
 // -- Crate Imports --
 use super::appbar::{AppbarPlacement, AppbarReservation};
-use super::appbar_direct::appbar_message;
+use super::appbar_direct::{appbar_message, query_both_ways};
 use super::monitor::ScreenRectangle;
 use super::reserved_messages::APPBAR_CALLBACK_MESSAGE;
 use super::window::WindowHandle;
@@ -136,13 +137,7 @@ impl AppbarReservation {
     /// an appbar.
     pub fn band_reading(&self) -> Option<BandReading> {
         let placement = window_state_mut(self.window).and_then(|state| state.appbar)?;
-        let mut data = APPBARDATA {
-            cbSize: size_of::<APPBARDATA>() as u32,
-            hWnd: self.window,
-            uEdge: edge_to_appbar_edge(placement.edge),
-            rc: rect_from(placement.desired),
-            ..Default::default()
-        };
+        let mut data = query_of(self.window, placement);
         appbar_message(ABM_QUERYPOS, &mut data);
         Some(BandReading {
             edge: placement.edge,
@@ -150,6 +145,46 @@ impl AppbarReservation {
             queried: screen_rectangle_from(data.rc),
             granted: placement.granted,
         })
+    }
+
+    /// The bar's `ABM_QUERYPOS`, when it reserves a band, and the taskbar's
+    /// `ABM_GETTASKBARPOS`, each asked through the shell and as the copy sent
+    /// straight to Explorer's tray, before Hexway's tray is first. A query
+    /// Explorer has nothing to adjust in comes back unchanged even from a
+    /// copy it could not read, so the taskbar's position, which starts out
+    /// empty, is asked too.
+    pub fn copy_readings(&self) -> Vec<CopyReading> {
+        let placement = window_state_mut(self.window).and_then(|state| state.appbar);
+        let taskbar = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: self.window, ..Default::default() };
+        let mut asked = vec![(ABM_GETTASKBARPOS, taskbar)];
+        let band = placement.filter(|placement| placement.auto_hide.is_none());
+        asked.extend(band.map(|placement| (ABM_QUERYPOS, query_of(self.window, placement))));
+        asked
+            .into_iter()
+            .map(|(message, data)| {
+                let (shell, copy) = query_both_ways(message, &data);
+                CopyReading { through_shell: screen_rectangle_from(shell), through_copy: copy.map(screen_rectangle_from) }
+            })
+            .collect()
+    }
+}
+
+/// One appbar message asked through the shell and as Hexway's own copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CopyReading {
+    pub through_shell: ScreenRectangle,
+    /// `None` when the copy did not land or its rectangle did not read back.
+    pub through_copy: Option<ScreenRectangle>,
+}
+
+/// The query of `window`'s band as `placement` wants it.
+fn query_of(window: HWND, placement: AppbarPlacement) -> APPBARDATA {
+    APPBARDATA {
+        cbSize: size_of::<APPBARDATA>() as u32,
+        hWnd: window,
+        uEdge: edge_to_appbar_edge(placement.edge),
+        rc: rect_from(placement.desired),
+        ..Default::default()
     }
 }
 

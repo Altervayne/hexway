@@ -4,7 +4,8 @@
 //! nested pump on the UI thread can never drop an app's message and nothing
 //! an app sends ever waits on the UI. It answers an app before anything is
 //! forwarded, queues the copy for the forwarding thread, and hands the model
-//! to the UI as a whole value, paced, behind an undroppable signal. Giving
+//! to the UI as a whole value, paced, behind an undroppable signal; only the
+//! probe icon's payloads stay out of the model and wait on Explorer. Giving
 //! the role back stops the hold first, lowers the window so apps find
 //! Explorer's, lets the queue drain, destroys the windows, and only then, if
 //! a copy ever failed to reach Explorer, tells every app to add its icons
@@ -28,6 +29,7 @@ use super::TrayShared;
 use super::badge_asks::give_back_badges;
 use super::badge_events::{BadgeDesk, publish_badges};
 use super::forwarder::{AnswerSlot, CopyOutgoing, ForwardLane, Outgoing};
+use super::probe_seen::receive_probe;
 use super::shell_trays::{ExplorerTray, broadcast_taskbar_created, look};
 use super::start_trace::trace_start;
 use super::tray_events::{arm_missed_icon, pace, perform, publish};
@@ -198,6 +200,9 @@ pub(super) fn receive_copy(kind: usize, wparam: usize, bytes: Vec<u8>) -> isize 
         // SAFETY: ends this thread's own loop.
         unsafe { PostQuitMessage(0) };
         return 0;
+    }
+    if let Some(reply) = receive_probe(kind, wparam, &bytes) {
+        return reply;
     }
     // Which window hides on an edge is answered from Hexway's own bars,
     // never with Explorer's hidden taskbar, and goes no further.

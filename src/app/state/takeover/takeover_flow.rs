@@ -2,7 +2,8 @@
 //! page, Replace now taking the taskbar's place on a trial, Keep writing the
 //! choice, and every way back; and the lines each says. A take waits until
 //! any hold nobody gave back is put back and checked, both under the settle
-//! lock; a take refused and a give-back each leave one trace line, the
+//! lock; a take refused and a give-back each leave one trace line (a refusal
+//! by a self-check also its line with the Windows build), the
 //! give-back with the hold's counts, and each tells the guardian the take
 //! started.
 
@@ -12,8 +13,8 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::takeover::{
-    BY_TAKE, HELD, KeySwitch, TakeoverPhase, WayBack, bring_back, give_back_detail, keep_keys, lock_held_detail, may_take,
-    owner_of, refusal_detail, take_over, unix_now, unsettled_detail,
+    BY_TAKE, HELD, KeySwitch, TakeoverPhase, TouchOutcome, WayBack, bring_back, give_back_detail, keep_keys, lock_held_detail,
+    may_take, owner_of, refusal_detail, take_over, unix_now, unsettled_detail,
 };
 use crate::config::{save_shell_kept, save_shell_off};
 use crate::locale::TextKey;
@@ -111,10 +112,14 @@ impl AppState {
                 self.release_guardian();
                 eprintln!("hexway: the Windows taskbar was not hidden: {refusal:?}");
                 trace_start("take refused", || refusal_detail(refusal));
+                if let Some(touch) = refusal.touch() {
+                    self.say_touch_failed(touch, TouchOutcome::NotHidden);
+                }
                 self.say_taskbar_line(copy::TASKBAR_NOT_HIDDEN, Some(LineOffer::RetryTaskbar));
                 return false;
             }
         };
+        self.start_touch_watch();
         let side = &mut self.takeover;
         side.hold = Some(hold);
         side.flow_open = false;
@@ -190,7 +195,7 @@ impl AppState {
             self.announce_in_settings(Phrase::new(copy::RESET_ALL_TASKBAR_BACK), None);
         } else if matches!(way, WayBack::TurnedOff | WayBack::TrialRanOut) {
             self.announce_in_settings(Phrase::new(copy::TASKBAR_BACK_LINE), None);
-        } else if matches!(way, WayBack::TrayLost | WayBack::Panic) {
+        } else if matches!(way, WayBack::TrayLost | WayBack::Panic | WayBack::WindowsChanged(_)) {
             self.say_taskbar_line(copy::TASKBAR_FAILED, Some(LineOffer::RetryTaskbar));
         }
     }

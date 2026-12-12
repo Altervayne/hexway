@@ -9,7 +9,8 @@
 //! administrator cannot refuse them. The shell's own Show desktop and Run
 //! commands ask the first `Shell_TrayWnd`, which is Hexway's while it holds
 //! the tray role, so Explorer's is found by its process. With no Explorer
-//! tray window, they fall back to their chord.
+//! tray window, or once a tray command was found to open nothing this
+//! session, they fall back to their chord.
 //!
 //! A chord goes out as one batch of synthetic key events, so no real key can
 //! land between its presses and releases: Win goes down, every Ctrl, Alt or
@@ -31,6 +32,7 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::foreign::grant_foreground;
+use super::taskbar::{end_tray_command_look, note_tray_command, tray_commands_on};
 use super::tray::{trace_click, watch_foreground_in_trace};
 use super::{Error, most_recent_error_code};
 
@@ -167,11 +169,14 @@ fn post_tray_command(command: usize) -> bool {
 /// foreground window running as administrator refuses it) has its keys
 /// released again, so no key is left held down.
 pub fn open_system_panel(panel: SystemPanel) -> Result<(), Error> {
-    if let Some(command) = tray_command(panel) {
+    if let Some(command) = tray_command(panel).filter(|_| tray_commands_on()) {
+        // Noted first, so what was in front is read before Explorer acts.
+        note_tray_command(panel);
         if post_tray_command(command) {
             trace_click(|| format!("{panel:?}: tray command {command} posted to Explorer"));
             return Ok(());
         }
+        end_tray_command_look();
         trace_click(|| format!("{panel:?}: no Explorer tray window, the chord instead"));
     }
     let planned = chord_events(panel, &held_modifiers());

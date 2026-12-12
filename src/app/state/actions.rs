@@ -160,8 +160,10 @@ impl AppState {
                 eprintln!("hexway: {error}");
             }
         });
-        if let Err(error) = scheduled {
-            eprintln!("hexway: the panel did not open: {error}");
+        match scheduled {
+            Err(error) => eprintln!("hexway: the panel did not open: {error}"),
+            Ok(()) if matches!(panel, SystemPanel::Desktop | SystemPanel::RunDialog) => self.watch_tray_command(),
+            Ok(()) => {}
         }
     }
 }

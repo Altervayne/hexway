@@ -13,7 +13,9 @@
 //! window Explorer showed with no show event heard (one shown before the
 //! listening began, or one that stays shown through later passes) is hidden
 //! by level: on every layout pass, at every look at the bands, and each
-//! second. Only the held Explorer's windows: a restarted Explorer's wait
+//! second; too many of those in a short span mean Hexway no longer hears
+//! Explorer's shows, and give the taskbar back. Only the held
+//! Explorer's windows: a restarted Explorer's wait
 //! until its auto-hide is back. A window shown on purpose to free a bar
 //! pushed off its edge is neither heard nor hidden while it is exempt.
 
@@ -155,13 +157,16 @@ impl AppState {
     }
 
     /// A second passed: a hold the restore guard gave back is followed; while
-    /// one stands, a taskbar window that shows unheard is hidden, and a
-    /// record deleted is written again.
+    /// one stands, a taskbar window that shows unheard is hidden, too many
+    /// of those give the taskbar back, and a record deleted is written again.
     pub(super) fn check_hold(&mut self) {
         match self.look_at_taskbar_hold("tick") {
             HoldLook::Beside => {}
             HoldLook::GivenBack => self.bring_taskbar_back(WayBack::Panic),
             HoldLook::Held { .. } => {
+                if self.judge_show_events() {
+                    return;
+                }
                 hang_for_test(HangTestThread::Ui);
                 self.rewrite_deleted_record();
             }

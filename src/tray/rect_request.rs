@@ -12,6 +12,8 @@ use super::wire::{MOST_PAYLOAD_BYTES, SIGNATURE, guid_at, word_at};
 pub(super) const REQUEST_SIZE: usize = 40;
 /// The identifier's own size, as it says.
 const IDENTIFIER_SIZE: u32 = 32;
+/// Where the identifier's GUID sits.
+pub(super) const GUID_AT: usize = 24;
 
 /// Which half of the rect a request asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +53,7 @@ pub(crate) fn decode_rect_request(bytes: &[u8]) -> Result<RectRequest, Refusal> 
         part,
         owner: word_at(bytes, 16).ok_or(Refusal::Size)?,
         uid: word_at(bytes, 20).ok_or(Refusal::Size)?,
-        guid: guid_at(bytes, 24),
+        guid: guid_at(bytes, GUID_AT),
     })
 }
 

@@ -12,6 +12,7 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::recovery::{Settled, settle};
 use super::restore_guard::HeldSlot;
+use super::touch_check::{ShellTouch, TakeStage};
 use super::way_back::{AUTO_HIDE, ShellHands, TakeRefusal, WayBack, give_back, original_of, take_over};
 use crate::config::{Hold, LastEnd, RecordRead, RestoreRecord, SetAside};
 
@@ -39,6 +40,9 @@ pub(super) struct Recorder {
     /// Whether `slot` held a hold at each show, when one is watched.
     pub(super) slot: Option<&'static HeldSlot>,
     pub(super) held_at_show: Vec<bool>,
+    /// The check that fails, at its stage, and the touch a debug build forces.
+    pub(super) touch_fails: Option<(TakeStage, ShellTouch)>,
+    pub(super) forced: Option<ShellTouch>,
 }
 
 impl Default for Recorder {
@@ -59,6 +63,8 @@ impl Default for Recorder {
             explorer: 1,
             slot: None,
             held_at_show: Vec::new(),
+            touch_fails: None,
+            forced: None,
         }
     }
 }
@@ -147,6 +153,12 @@ impl ShellHands for Recorder {
     fn pause(&mut self, wait: Duration) {
         self.steps.push(format!("pause {}", wait.as_secs()));
     }
+    fn check_touches(&mut self, stage: TakeStage) -> Result<(), ShellTouch> {
+        self.touch_fails.filter(|(at, _)| *at == stage).map_or(Ok(()), |(_, touch)| Err(touch))
+    }
+    fn forced_failure(&mut self) -> Option<ShellTouch> {
+        self.forced
+    }
 }
 
 pub(super) fn steps(hands: &Recorder) -> Vec<&str> {
@@ -203,6 +215,7 @@ fn every_way_back_shows_the_taskbar_first_and_records_its_own_end_last() {
         (WayBack::NextLaunch, "release Unknown"),
         (WayBack::Guardian, "release Crash"),
         (WayBack::Hang, "release Hang"),
+        (WayBack::WindowsChanged(ShellTouch::ShowEvents), "release Clean"),
     ];
     for (way, release) in ends {
         let mut hands = Recorder { state: Some(3), ..Recorder::default() };

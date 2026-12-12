@@ -1,5 +1,6 @@
 //! The shell trace's details for each way a hold of the Windows taskbar
-//! fails or ends: a refused take, a record settled and who settled it, a
+//! fails or ends: a refused take (with the touch whose self-check refused
+//! it), a record settled and who settled it, a
 //! give-back, Explorer's sustained fight, the re-hide after Explorer
 //! restarts, and a guardian lost. Each is a run of `key=value` tokens a
 //! tester's log is searched by. Pure; the app hands each to the trace, which
@@ -25,7 +26,20 @@ fn yes_no(value: bool) -> &'static str {
 /// The detail of the line for a take refused as `refusal`, after it gave
 /// back what it changed.
 pub(in crate::app) fn refusal_detail(refusal: TakeRefusal) -> String {
-    format!("(refusal={refusal:?})")
+    match (refusal, refusal.touch()) {
+        (TakeRefusal::WindowsChanged(_), Some(touch)) => format!("(refusal=WindowsChanged touch={})", touch.name()),
+        (_, Some(touch)) => format!("(refusal={refusal:?} touch={})", touch.name()),
+        (_, None) => format!("(refusal={refusal:?})"),
+    }
+}
+
+/// A way back as its token, and a failed self-check's touch as one more.
+fn way_token(way: WayBack) -> String {
+    let named = format!("{way:?}");
+    match way {
+        WayBack::WindowsChanged(touch) => format!("{} touch={}", named.split('(').next().unwrap_or_default(), touch.name()),
+        _ => named,
+    }
 }
 
 /// The detail of the line for a take refused before it began: the record
@@ -60,10 +74,11 @@ fn settled_token(settled: Settled) -> &'static str {
 /// `by_guard` when the restore guard gave the hold back before the app
 /// followed.
 pub(in crate::app) fn give_back_detail(way: WayBack, back: GiveBack, by_guard: bool) -> String {
+    let way = way_token(way);
     if by_guard {
-        return format!("(way={way:?} by=restore_guard)");
+        return format!("(way={way} by=restore_guard)");
     }
-    format!("(way={way:?} put_back={} recorded={})", yes_no(back.put_back), yes_no(back.recorded))
+    format!("(way={way} put_back={} recorded={})", yes_no(back.put_back), yes_no(back.recorded))
 }
 
 /// The detail of the line for Explorer's sustained fight, which gives the
@@ -97,13 +112,23 @@ mod tests {
         unsettled_detail,
     };
     use crate::app::takeover::recovery::Settled;
+    use crate::app::takeover::touch_check::ShellTouch;
     use crate::app::takeover::way_back::{GiveBack, TakeRefusal, WayBack};
 
     #[test]
     fn a_refused_take_names_its_refusal() {
-        assert_eq!(refusal_detail(TakeRefusal::StateNotApplied), "(refusal=StateNotApplied)");
-        assert_eq!(refusal_detail(TakeRefusal::NotHidden), "(refusal=NotHidden)");
+        assert_eq!(refusal_detail(TakeRefusal::StateNotApplied), "(refusal=StateNotApplied touch=auto_hide)");
+        assert_eq!(refusal_detail(TakeRefusal::NotHidden), "(refusal=NotHidden touch=hide_windows)");
         assert_eq!(refusal_detail(TakeRefusal::NoGuardian), "(refusal=NoGuardian)");
+        assert_eq!(
+            refusal_detail(TakeRefusal::WindowsChanged(ShellTouch::AppbarCopy)),
+            "(refusal=WindowsChanged touch=appbar_copy)"
+        );
+        let changed = GiveBack { put_back: true, recorded: true };
+        assert_eq!(
+            give_back_detail(WayBack::WindowsChanged(ShellTouch::ShowEvents), changed, false),
+            "(way=WindowsChanged touch=show_events put_back=yes recorded=yes)"
+        );
         assert_eq!(unsettled_detail(Settled::HolderRuns), "(refusal=Unsettled settled=holder_runs)");
         assert_eq!(lock_held_detail("take"), "(lock=held by=take)");
     }

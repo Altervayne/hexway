@@ -1,7 +1,8 @@
 //! Replacing the Windows taskbar, on the UI side. The person turns it on in
 //! Settings; Replace now has a guardian process watch Hexway, records how
 //! Windows was, hides the taskbar on every screen and takes the tray, then
-//! waits 15 s to be kept; only Keep writes the choice. While Hexway holds
+//! waits 15 s to be kept; only Keep writes the choice. Every take stands only
+//! on the self-checks of what it asks of Explorer undocumented. While Hexway holds
 //! it, the taskbar is hidden again whenever
 //! Explorer shows it, until Explorer fights every hide for 10 s, and the
 //! status net keeps the tray, quick settings, the clock and the bell on a
@@ -23,6 +24,7 @@ mod takeover_guardian;
 mod takeover_page;
 mod takeover_repair;
 mod takeover_start;
+mod takeover_touches;
 mod takeover_watch;
 
 // -- Std Imports --
@@ -31,7 +33,9 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::screens::NoticeWindow;
-use crate::app::takeover::{BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, TakeoverPhase, unix_now};
+use crate::app::takeover::{
+    BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, ShellTouch, TakeStage, TakeoverPhase, forced_failure, unix_now,
+};
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
     TaskbarShowWatch, await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, say_auto_hide_holders, set_taskbar_state,
@@ -77,6 +81,8 @@ pub(super) struct TakeoverSide {
     pub(super) settling: bool,
     /// The guardian process that watches the hold.
     guardian: takeover_guardian::GuardianSide,
+    /// The self-checks of Explorer's touches.
+    touches: takeover_touches::TouchSide,
     /// The clock the trial and the re-hide budget count on.
     origin: Instant,
     /// Gives the taskbar back if nothing did before the state drops.
@@ -105,6 +111,7 @@ impl Default for TakeoverSide {
             marked_busy: 0,
             settling: false,
             guardian: takeover_guardian::GuardianSide::default(),
+            touches: takeover_touches::TouchSide::default(),
             origin: Instant::now(),
             _guard: RestoreGuard,
         }
@@ -163,7 +170,9 @@ impl ShellHands for AppState {
     }
 
     fn hide_shown_taskbars(&mut self, explorer: u32, by: &'static str) -> usize {
-        hide_shown_taskbars(explorer, by)
+        let hidden = hide_shown_taskbars(explorer, by);
+        self.note_unheard_shows();
+        hidden
     }
 
     fn watch_shows(&mut self) {
@@ -248,6 +257,14 @@ impl ShellHands for AppState {
 
     fn pause(&mut self, wait: Duration) {
         std::thread::sleep(wait);
+    }
+
+    fn check_touches(&mut self, stage: TakeStage) -> Result<(), ShellTouch> {
+        self.check_take_touches(stage)
+    }
+
+    fn forced_failure(&mut self) -> Option<ShellTouch> {
+        forced_failure()
     }
 }
 

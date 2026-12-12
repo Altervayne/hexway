@@ -3,9 +3,12 @@
 //! window must read hidden after the hide; a take that finds either not so,
 //! that has no taskbar to hide, or whose tray is not taken stops listening
 //! and gives back what it set, the state found before put back and the
-//! release recorded clean. A take no guardian watches changes nothing.
+//! release recorded clean. A take no guardian watches changes nothing. A
+//! self-check that fails before the tray is first never takes it; one that
+//! fails once it is gives the tray back with the rest.
 
 // -- Crate Imports --
+use super::touch_check::{ShellTouch, TakeStage};
 use super::way_back::{TakeRefusal, take_over};
 use super::way_back_tests::{Recorder, steps};
 
@@ -74,4 +77,40 @@ fn a_take_with_no_guardian_records_nothing_and_changes_nothing() {
     assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NoGuardian));
     assert_eq!(steps(&hands), ["read", "guardian"], "no guardian, no take");
     assert!(!hands.watching && hands.state == Some(2));
+}
+
+#[test]
+fn a_check_before_the_tray_refuses_the_take_without_taking_the_tray_and_gives_back() {
+    let touch = ShellTouch::AppbarCopy;
+    let mut hands = Recorder { touch_fails: Some((TakeStage::BeforeTray, touch)), ..Recorder::default() };
+    assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::WindowsChanged(touch)));
+    let given_back = ["unwatch", "show", "tray", "set 2", "read", "release Clean"];
+    assert_eq!(steps(&hands)[..10], ["read", "guardian", "hold 2 3", "watch", "set 3", "await", "read", "hide", "await hidden", "bands"]);
+    assert_eq!(steps(&hands)[10..], given_back, "the tray is never taken");
+    assert!(!hands.hidden && hands.state == Some(2));
+}
+
+#[test]
+fn a_check_once_the_tray_is_first_gives_the_tray_and_the_taskbar_back() {
+    for touch in [ShellTouch::FirstTray, ShellTouch::IconLayouts, ShellTouch::Forwarding] {
+        let mut hands = Recorder { touch_fails: Some((TakeStage::AfterTray, touch)), ..Recorder::default() };
+        assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::WindowsChanged(touch)));
+        assert_eq!(steps(&hands)[9..], ["bands", "take tray", "unwatch", "show", "tray", "set 2", "read", "release Clean"], "{touch:?}");
+        assert_eq!(TakeRefusal::WindowsChanged(touch).touch(), Some(touch));
+    }
+}
+
+#[test]
+fn a_forced_auto_hide_or_hide_failure_refuses_as_its_read_back_would() {
+    let mut auto_hide = Recorder { forced: Some(ShellTouch::AutoHide), ..Recorder::default() };
+    assert_eq!(take_over(&mut auto_hide, (1, 1), 0), Err(TakeRefusal::StateNotApplied));
+    assert!(!steps(&auto_hide).contains(&"hide"), "nothing hid");
+    let mut hide = Recorder { forced: Some(ShellTouch::HideWindows), ..Recorder::default() };
+    assert_eq!(take_over(&mut hide, (1, 1), 0), Err(TakeRefusal::NotHidden));
+    assert!(steps(&hide).contains(&"hide") && !hide.hidden, "hidden, then shown again");
+    assert_eq!(TakeRefusal::StateNotApplied.touch(), Some(ShellTouch::AutoHide));
+    assert_eq!(TakeRefusal::NotHidden.touch(), Some(ShellTouch::HideWindows));
+    assert_eq!(TakeRefusal::NoTray.touch(), None);
+    let mut other = Recorder { forced: Some(ShellTouch::TrayCommands), ..Recorder::default() };
+    assert!(take_over(&mut other, (1, 1), 0).is_ok(), "a touch the take does not check");
 }

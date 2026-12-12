@@ -132,7 +132,7 @@ mod tests {
         }
         assert!(declared.iter().any(|(id, _)| *id == CONVERTER_TIP_TIMER.0), "the converter tip's timer is among them");
         // The private timers, handled by their own modules before the routing.
-        for private in [65, 68, 69] {
+        for private in [65, 68, 69, 70] {
             assert!(declared.iter().any(|(id, _)| *id == private), "private timer {private} is among them");
         }
     }

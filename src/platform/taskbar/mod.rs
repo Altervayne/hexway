@@ -1,7 +1,8 @@
 //! The Windows taskbar from Hexway's side: reading where it sits, hiding it
 //! and putting it back with its auto-hide setting, hearing it show again,
 //! what binds the takeover to this installation and build, which process
-//! holds it, the lock that lets one settle or take run at a time, and
+//! holds it, the lock that lets one settle or take run at a time, the looks
+//! behind the self-checks of what it asks of Explorer undocumented, and
 //! whether it shows apps' badges.
 
 // Submodules.
@@ -15,6 +16,7 @@ mod taskbar_hide;
 mod taskbar_release;
 mod taskbar_report;
 mod taskbar_watch;
+mod touch_probe;
 mod windows_taskbar;
 
 pub use badge_switch::taskbar_badges_shown;
@@ -30,6 +32,11 @@ pub use taskbar_exemption::{EXEMPT_LIMIT, end_taskbar_exemption, hide_taskbar_wi
 pub use taskbar_release::{TaskbarRelease, await_taskbar_release};
 pub use taskbar_report::{TaskbarWindowFacts, taskbar_windows_on};
 pub use taskbar_watch::TaskbarShowWatch;
+pub use touch_probe::{
+    TrayCommandLook, await_tray_first, end_tray_command_look, explorer_names_taskband, look_at_tray_command, stop_tray_commands,
+};
+pub(crate) use touch_probe::probe_tray_icon;
+pub(in crate::platform) use touch_probe::{note_tray_command, tray_commands_on};
 pub use windows_taskbar::{hidden_taskbar_front, windows_taskbar_depths, windows_taskbar_edges};
 
 /// Tell every app to add its icons again, to whichever tray it finds first:

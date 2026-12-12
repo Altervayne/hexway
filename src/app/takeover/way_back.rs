@@ -15,7 +15,9 @@
 //! auto-hide as set before the hide, and the main window hidden after it,
 //! within a bounded wait; else it gives back. Its bars settle their bands once the
 //! taskbar is hidden and before Hexway's tray is first, while the shell's
-//! appbar calls still reach Explorer. A give-back shows the taskbar
+//! appbar calls still reach Explorer. The self-checks of Explorer's other
+//! touches run there and once the tray is first; one that fails gives back
+//! too. A give-back shows the taskbar
 //! before anything else, lets the tray go, and puts auto-hide back last,
 //! checking it landed; only a checked give-back writes the record clean, so
 //! a failed one is tried again at the next start. A record that cannot be
@@ -25,6 +27,7 @@
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::touch_check::{ShellTouch, TakeStage};
 use crate::config::{Hold, LastEnd, SetAside};
 
 /// The `ABM_GETSTATE` bit for "Automatically hide the taskbar".
@@ -71,6 +74,15 @@ pub(in crate::app) trait ShellHands {
     /// Rename the record out of the way as `kind`, never deleting it.
     fn set_record_aside(&mut self, kind: SetAside);
     fn pause(&mut self, wait: Duration);
+    /// Run the self-checks of Explorer's touches a take makes at `stage`.
+    /// Returns the first that failed.
+    fn check_touches(&mut self, _stage: TakeStage) -> Result<(), ShellTouch> {
+        Ok(())
+    }
+    /// The touch whose check a debug build forces to fail.
+    fn forced_failure(&mut self) -> Option<ShellTouch> {
+        None
+    }
 }
 
 /// Why a take changed nothing in the end.
@@ -92,6 +104,22 @@ pub(in crate::app) enum TakeRefusal {
     /// Hexway's tray could not take the role: a taskbar with no tray is no
     /// taskbar, so what was set is put back.
     NoTray,
+    /// The self-check of one of Explorer's touches failed: Windows changed
+    /// it, so what was set is put back.
+    WindowsChanged(ShellTouch),
+}
+
+impl TakeRefusal {
+    /// The touch whose check refused the take: auto-hide not reading back is
+    /// `AutoHide`'s, a hide that does not land `HideWindows`'.
+    pub(in crate::app) fn touch(self) -> Option<ShellTouch> {
+        match self {
+            TakeRefusal::StateNotApplied => Some(ShellTouch::AutoHide),
+            TakeRefusal::NotHidden => Some(ShellTouch::HideWindows),
+            TakeRefusal::WindowsChanged(touch) => Some(touch),
+            _ => None,
+        }
+    }
 }
 
 /// How a give-back went.
@@ -115,10 +143,13 @@ pub(in crate::app) fn awaits_release(before: u32) -> bool {
 /// watch, record, watch,
 /// set, wait for the strips to be released, check auto-hide reads back as
 /// set, hide, wait for the main window to read hidden, settle the bands,
-/// take the tray; a take whose auto-hide does not land, that does not hide,
-/// or whose tray is not taken stops watching and gives everything back.
+/// check what must hold before the tray is first, take the tray, check what
+/// must hold once it is; a take whose auto-hide does not land, that does not
+/// hide, whose tray is not taken or whose check fails stops watching and
+/// gives everything back.
 pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), now: i64) -> Result<Hold, TakeRefusal> {
     let before = hands.taskbar_state().ok_or(TakeRefusal::StateUnread)?;
+    let forced = hands.forced_failure();
     let hold = Hold { owner_id: owner.0, owner_started: owner.1, before, applied: before | AUTO_HIDE, taken_at: now };
     if !hands.start_guardian() {
         return Err(TakeRefusal::NoGuardian);
@@ -131,15 +162,21 @@ pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), 
     if awaits_release(before) {
         hands.await_release();
     }
-    if hands.taskbar_state() != Some(hold.applied) {
+    if hands.taskbar_state() != Some(hold.applied) || forced == Some(ShellTouch::AutoHide) {
         return Err(refuse(hands, before, TakeRefusal::StateNotApplied));
     }
-    if !hands.hide_taskbars() || !hands.await_hidden() {
+    if !hands.hide_taskbars() || !hands.await_hidden() || forced == Some(ShellTouch::HideWindows) {
         return Err(refuse(hands, before, TakeRefusal::NotHidden));
     }
     hands.settle_bands();
+    if let Err(touch) = hands.check_touches(TakeStage::BeforeTray) {
+        return Err(refuse(hands, before, TakeRefusal::WindowsChanged(touch)));
+    }
     if !hands.take_tray() {
         return Err(refuse(hands, before, TakeRefusal::NoTray));
+    }
+    if let Err(touch) = hands.check_touches(TakeStage::AfterTray) {
+        return Err(refuse(hands, before, TakeRefusal::WindowsChanged(touch)));
     }
     Ok(hold)
 }
@@ -220,6 +257,8 @@ pub(in crate::app) enum WayBack {
     Guardian,
     /// Hexway stopped responding, and the person had its guardian end it.
     Hang,
+    /// The self-check of one of Explorer's touches failed while held.
+    WindowsChanged(ShellTouch),
 }
 
 impl WayBack {

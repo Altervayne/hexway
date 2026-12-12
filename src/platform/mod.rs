@@ -124,7 +124,7 @@ mod worker_wakeup;
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::{PopOutRefusal, auto_hide_holders, say_auto_hide_holders};
-pub use appbar_negotiation::BandReading;
+pub use appbar_negotiation::{BandReading, CopyReading};
 pub use apps_theme::{apps_use_light_theme, system_uses_light_theme};
 pub use bar_band::{BandCause, check_bar_band};
 pub use fullscreen::{exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen};
@@ -262,7 +262,7 @@ pub use sound::{
 };
 pub use system_event::SystemEvent;
 pub use system_panel::{SystemPanel, open_system_panel};
-pub use taskbar::{TaskbarShowWatch, announce_taskbar_to_apps, hide_shown_taskbars, hidden_taskbar_front};
+pub use taskbar::{TaskbarShowWatch, TrayCommandLook, announce_taskbar_to_apps, await_tray_first, end_tray_command_look, explorer_names_taskband, hide_shown_taskbars, hidden_taskbar_front, look_at_tray_command, stop_tray_commands};
 pub use taskbar::{EXEMPT_LIMIT, TaskbarRelease, TaskbarWindowFacts, await_taskbar_release, end_taskbar_exemption};
 pub use taskbar::{hide_taskbar_window, show_taskbar_window, taskbar_windows_on};
 pub use taskbar::{SettleLock, await_taskbar_hidden, hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
@@ -270,11 +270,11 @@ pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_ta
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_text};
 pub use time_zone::WindowsZones;
-pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button};
+pub(crate) use {taskbar::probe_tray_icon, tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button}};
 #[cfg(test)]
 pub(crate) use tray::STOP_WAIT as TRAY_STOP_WAIT;
 pub(crate) use tray::{
-    TRAY_THREAD_NAMES, process_at_start, resolved_program, say_hold_tally, trace_click, trace_jump_list, trace_menu_hold, trace_start,
+    TRAY_THREAD_NAMES, process_at_start, resolved_program, say_hold_tally, take_unheard_shows, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
 pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, VideoEditStep, VideoFacts, VideoSource, start_media};

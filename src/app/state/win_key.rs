@@ -202,6 +202,7 @@ impl AppState {
         }
         if let Some(previous) = self.press_active_now().previous {
             self.activate_window(previous, None);
+            self.check_keyboard_back();
         }
     }
 }

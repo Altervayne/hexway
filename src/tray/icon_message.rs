@@ -38,6 +38,8 @@ const INFO_TITLE_CHARACTERS: usize = 64;
 const INFO_FLAGS: usize = 932;
 const GUID: usize = 936;
 const BALLOON_ICON: usize = 952;
+/// Where the GUID sits in the whole payload.
+pub(super) const GUID_AT: usize = DATA_OFFSET + GUID;
 
 /// The flags naming which fields carry something.
 const NIF_MESSAGE: u32 = 0x01;

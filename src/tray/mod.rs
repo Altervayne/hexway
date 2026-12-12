@@ -8,7 +8,8 @@
 //! each icon shows (Windows' own icons Hexway shows its own of are off by
 //! default) and where a dragged one lands, how a dark glyph is
 //! re-inked, when Hexway shows an app's balloon itself, and how long the
-//! hidden icons' face stays open for an app's menu. Beside the icons,
+//! hidden icons' face stays open for an app's menu, and the probe icon a take
+//! sends to check those layouts still hold. Beside the icons,
 //! the badge book: the overlay icons, their descriptions and progress apps
 //! set on their windows through the taskbar list, when the bar is handed it,
 //! and when the apps are asked to send them again; the thumbnail toolbars
@@ -50,6 +51,7 @@ mod rect_request;
 mod reink;
 mod role;
 mod section;
+mod self_probe;
 mod system_icons;
 #[cfg(test)]
 mod tests;
@@ -87,6 +89,7 @@ pub(crate) use rect_answer::RectBook;
 pub(crate) use reink::{relative_luminance, reinked, wants_reink};
 pub(crate) use role::{FIRST_RECHECK, RoleAction, RoleHold, SECOND_RECHECK, TrayLook};
 pub(crate) use section::{description_of, section_data};
+pub(crate) use self_probe::{IconProbe, PROBE_STATE, PROBE_UID, ProbeLook, ProbeSighting, probe_guid, probe_sighting};
 pub(crate) use system_icons::{WindowsIcon, duplicates_hexway, windows_icon};
 pub(crate) use text::SenderPath;
 pub(crate) use thumb_bar::{ButtonCall, ImageStrip, decode_buttons, decode_image_list};
@@ -105,6 +108,6 @@ pub(crate) use {
     window_marks::MOST_MARKED,
     forward::{Pushed, routing},
     icon_message::{IconMessage, TrayCommand, decode_icon_message},
-    rect_request::{RectPart, decode_rect_request, rect_reply},
+    rect_request::{RectPart, RectRequest, decode_rect_request, rect_reply},
     role::{REBROADCAST_SPACING, REORDER_SPACING, RETAKE_DELAY, STAND_ASIDE_LIMIT},
 };

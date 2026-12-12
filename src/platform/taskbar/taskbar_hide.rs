@@ -48,7 +48,7 @@ fn on_tray_thread() -> bool {
 }
 
 /// Whether the first `Shell_TrayWnd`, the one the shell asks, is Hexway's.
-fn hexway_tray_first() -> bool {
+pub(super) fn hexway_tray_first() -> bool {
     // SAFETY: a static class name; finds the window the shell would ask.
     let Ok(first) = (unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }) else {
         return false;
