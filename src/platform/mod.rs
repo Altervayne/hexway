@@ -270,7 +270,7 @@ pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_ta
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_text};
 pub use time_zone::WindowsZones;
-pub(crate) use {taskbar::probe_tray_icon, tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button}};
+pub(crate) use {taskbar::{probe_tray_icon, trace_probe_detail}, tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button}};
 #[cfg(test)]
 pub(crate) use tray::STOP_WAIT as TRAY_STOP_WAIT;
 pub(crate) use tray::{

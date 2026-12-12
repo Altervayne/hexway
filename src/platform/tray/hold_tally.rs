@@ -4,7 +4,9 @@
 //! shown with no show event heard, by the look that found it. Counted from
 //! the tray thread and the UI thread alike, said once at each give-back and
 //! cleared there, so each hold's line counts its own. The unheard shows are
-//! also counted since the app last asked, for the rule that gives a hold up.
+//! also counted since the app last asked, for the rule that gives a hold up,
+//! and the demotions for the process's life, for the probe icon's look at
+//! Hexway's tray staying first.
 
 // -- Std Imports --
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -48,6 +50,9 @@ const LOOKS: [&str; 6] = ["show", "layout", "bands", "repair", "tick", "other"];
 static DEMOTIONS: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
 static UNHEARD: [AtomicU32; 6] = [const { AtomicU32::new(0) }; 6];
 static FRESH_UNHEARD: AtomicU32 = AtomicU32::new(0);
+/// Every demotion since the process started, never cleared, so a look can
+/// tell whether one came between two reads.
+static EVERY_DEMOTION: AtomicU32 = AtomicU32::new(0);
 
 /// One hold's counts, in the order of `DemotionTrigger::ALL` and `LOOKS`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -69,7 +74,13 @@ pub(super) fn follow_demotion(actions: &[RoleAction], trigger: DemotionTrigger) 
         return;
     }
     DEMOTIONS[trigger as usize].fetch_add(1, Ordering::Relaxed);
+    EVERY_DEMOTION.fetch_add(1, Ordering::Relaxed);
     trace_start_limited("tray demoted", || demotion_detail(trigger));
+}
+
+/// How many demotions came since the process started.
+pub(in crate::platform) fn demotions_so_far() -> u32 {
+    EVERY_DEMOTION.load(Ordering::Relaxed)
 }
 
 /// Count a taskbar window found shown with no show event heard by the look

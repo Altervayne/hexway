@@ -7,7 +7,8 @@
 //! command for the desktop or the Run dialog is looked at for a second after
 //! each use; one that opened nothing gives way to its chord for the session.
 //! The keyboard given back from the hidden taskbar is looked at once, best
-//! effort, and only traced. A probe icon unanswered twice says one line on
+//! effort, and only traced. A probe icon inconclusive twice, unanswered or
+//! sent while Hexway's tray window did not stay first, says one line on
 //! stderr and passes. Every other failure says one line, the Windows build
 //! in it, on stderr and in `shell-bands.log`.
 
@@ -18,11 +19,12 @@ use std::time::{Duration, Instant};
 use super::super::AppState;
 use crate::app::takeover::{
     BandsLog, CommandStep, LOG_FILE_NAME, ProbeVerdict, ShellTouch, TakeStage, TouchOutcome, UnheardShows, WayBack, forced_failure,
-    judge_appbar_copy, judge_icon_probes, judge_tray_command, touch_detail, touch_failed_line, touch_inconclusive_line, verdict,
+    judge_appbar_copy, judge_icon_probes, judge_tray_command, probe_verdict_word, touch_detail, touch_failed_line, touch_inconclusive_line,
+    verdict,
 };
 use crate::platform::{
     CopyReading, TimerId, TrayOrder, WindowHandle, await_tray_first, end_tray_command_look, explorer_names_taskband,
-    hidden_taskbar_front, look_at_tray_command, probe_tray_icon, stop_tray_commands, take_unheard_shows, trace_start,
+    hidden_taskbar_front, look_at_tray_command, probe_tray_icon, stop_tray_commands, take_unheard_shows, trace_probe_detail, trace_start,
 };
 
 /// The repeating look at a tray command just asked for, and how often.
@@ -39,6 +41,8 @@ pub(super) struct TouchSide {
     unheard: UnheardShows,
     /// When the look at a tray command began.
     command_look: Option<Instant>,
+    /// The probe detail of a probe that held was traced this session.
+    held_probe_said: bool,
 }
 
 impl AppState {
@@ -52,10 +56,20 @@ impl AppState {
         }
         verdict(ShellTouch::FirstTray, await_tray_first(), forced)?;
         let owner = self.host.handle();
-        if let ProbeVerdict::Inconclusive(touch) = judge_icon_probes(|| probe_tray_icon(owner), forced)? {
+        let held_said = &mut self.takeover.touches.held_probe_said;
+        // Each probe that did not hold is traced, and the first that held.
+        let probe = || {
+            let probe = probe_tray_icon(owner);
+            let word = probe_verdict_word(&probe, forced);
+            if word != "held" || !std::mem::replace(held_said, true) {
+                trace_probe_detail(&probe, word);
+            }
+            probe
+        };
+        if let ProbeVerdict::Inconclusive(touch, doubt) = judge_icon_probes(probe, forced)? {
             let build = self.takeover.build;
             trace_start("self-check inconclusive", || touch_detail(touch, build));
-            eprintln!("{}", touch_inconclusive_line(touch, build));
+            eprintln!("{}", touch_inconclusive_line(touch, build, doubt));
         }
         if verdict(ShellTouch::Taskband, explorer_names_taskband(), forced).is_err() {
             if let Some(host) = self.tray.role.host() {

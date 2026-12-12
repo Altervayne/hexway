@@ -9,6 +9,8 @@
 mod badge_switch;
 mod holder;
 mod machine;
+mod probe_place;
+mod probe_scene;
 mod settle_lock;
 mod show_notes;
 mod taskbar_exemption;
@@ -35,6 +37,7 @@ pub use taskbar_watch::TaskbarShowWatch;
 pub use touch_probe::{
     TrayCommandLook, await_tray_first, end_tray_command_look, explorer_names_taskband, look_at_tray_command, stop_tray_commands,
 };
+pub(crate) use probe_scene::trace_probe_detail;
 pub(crate) use touch_probe::probe_tray_icon;
 pub(in crate::platform) use touch_probe::{note_tray_command, tray_commands_on};
 pub use windows_taskbar::{hidden_taskbar_front, windows_taskbar_depths, windows_taskbar_edges};

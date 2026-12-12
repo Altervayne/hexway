@@ -1,20 +1,21 @@
 //! The touches' verdicts on fake observations, one row at a time: each holds
 //! on what Windows answers today and fails on what a changed Windows would
-//! answer, a probe heard only in part is inconclusive and sent once more, a
-//! forced failure fails exactly its own touch, and the forced touch is read
-//! from its variable's value by name alone.
+//! answer, a probe heard only in part or sent while Hexway's tray window did
+//! not stay first is inconclusive and sent once more, a forced failure fails
+//! exactly its own touch, and the forced touch is read from its variable's
+//! value by name alone.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::probe_check::{ProbeDoubt, ProbeVerdict, judge_icon_probe, judge_icon_probes, touch_inconclusive_line};
 use super::touch_check::{
-    COMMAND_WAIT, CommandStep, ProbeVerdict, ShellTouch, TouchOutcome, UNHEARD_LIMIT, UNHEARD_SPAN, UnheardShows, forced_touch_of,
-    judge_appbar_copy, judge_icon_probe, judge_icon_probes, judge_tray_command, touch_detail, touch_failed_line, touch_inconclusive_line,
-    verdict,
+    COMMAND_WAIT, CommandStep, ShellTouch, TouchOutcome, UNHEARD_LIMIT, UNHEARD_SPAN, UnheardShows, forced_touch_of, judge_appbar_copy,
+    judge_tray_command, touch_detail, touch_failed_line, verdict,
 };
 use crate::platform::{CopyReading, ScreenRectangle, SystemPanel, TrayCommandLook};
-use crate::tray::{IconMessage, IconProbe, PROBE_STATE, PROBE_UID, ProbeLook, RectPart, RectRequest, TrayCommand};
+use crate::tray::{IconMessage, IconProbe, PROBE_STATE, PROBE_UID, ProbeCalls, ProbeLook, ProbePlace, RectPart, RectRequest, TrayCommand};
 
 const SECOND: Duration = Duration::from_secs(1);
 const GUID: u128 = 0x1234_5678_9ABC_DEF0_0FED_CBA9_8765_4321;
@@ -41,7 +42,8 @@ fn message(command: TrayCommand) -> IconMessage {
 fn probe(answers: [Option<usize>; 2]) -> IconProbe {
     let rect = RectRequest { part: RectPart::Size, owner: 9, uid: PROBE_UID, guid: Some(GUID) };
     let icons = vec![(Ok(message(TrayCommand::Add)), answers[0]), (Ok(message(TrayCommand::Delete)), answers[1])];
-    IconProbe { owner: 9, guid: GUID, replied: [true, true], look: ProbeLook { icons, rects: vec![Ok(rect)] } }
+    let look = ProbeLook { icons, rects: vec![Ok(rect)] };
+    IconProbe { owner: 9, guid: GUID, replied: [true, true], look, calls: ProbeCalls::default(), place: ProbePlace::Held }
 }
 
 /// The probe with its delete not noted yet, shell32 having given up on it.
@@ -112,12 +114,14 @@ fn the_probe_names_its_layouts_before_its_forwarding() {
 
 #[test]
 fn a_probe_heard_only_in_part_is_inconclusive_unless_forced() {
-    assert_eq!(judge_icon_probe(&late_probe(), None), Ok(ProbeVerdict::Inconclusive(ShellTouch::IconLayouts)));
+    let late = Ok(ProbeVerdict::Inconclusive(ShellTouch::IconLayouts, ProbeDoubt::Unanswered));
+    assert_eq!(judge_icon_probe(&late_probe(), None), late);
     let mut unknown = late_probe();
     unknown.replied[1] = true;
     assert_eq!(judge_icon_probe(&unknown, None), Err(ShellTouch::IconLayouts), "the tray replied to a delete it did not know");
     let unanswered = probe([Some(1), None]);
-    assert_eq!(judge_icon_probe(&unanswered, None), Ok(ProbeVerdict::Inconclusive(ShellTouch::Forwarding)), "no answer in time");
+    let unheard = Ok(ProbeVerdict::Inconclusive(ShellTouch::Forwarding, ProbeDoubt::Unanswered));
+    assert_eq!(judge_icon_probe(&unanswered, None), unheard, "no answer in time");
     assert_eq!(judge_icon_probe(&late_probe(), Some(ShellTouch::IconLayouts)), Err(ShellTouch::IconLayouts));
     assert_eq!(judge_icon_probe(&late_probe(), Some(ShellTouch::Forwarding)), Err(ShellTouch::Forwarding));
     assert_eq!(judge_icon_probe(&unanswered, Some(ShellTouch::Forwarding)), Err(ShellTouch::Forwarding));
@@ -139,12 +143,43 @@ fn an_inconclusive_probe_is_sent_once_more_and_the_second_one_stands() {
     };
     assert_eq!(judged(vec![probe([Some(1), Some(1)])]), (Ok(ProbeVerdict::Held), 1));
     assert_eq!(judged(vec![late_probe(), probe([Some(1), Some(1)])]), (Ok(ProbeVerdict::Held), 2), "the retry completes");
-    let still = Ok(ProbeVerdict::Inconclusive(ShellTouch::IconLayouts));
+    let still = Ok(ProbeVerdict::Inconclusive(ShellTouch::IconLayouts, ProbeDoubt::Unanswered));
     assert_eq!(judged(vec![late_probe(), late_probe(), probe([Some(1), Some(1)])]), (still, 2), "once more only");
     assert_eq!(judged(vec![probe([None, Some(1)]), probe([Some(1), Some(0)])]), (Err(ShellTouch::Forwarding), 2));
     assert_eq!(judged(vec![probe([Some(0), Some(1)])]), (Err(ShellTouch::Forwarding), 1), "a FALSE is not retried");
-    let line = touch_inconclusive_line(ShellTouch::Forwarding, Some(26100));
+    let line = touch_inconclusive_line(ShellTouch::Forwarding, Some(26100), ProbeDoubt::Unanswered);
     assert!(line.starts_with("hexway: self-check: forwarding could not be checked on Windows build 26100") && !line.contains('\n'));
+}
+
+/// The probe whose add went to Explorer's tray, which took it, while
+/// Hexway's tray noted its rect request and its delete.
+fn raced_probe(place: ProbePlace) -> IconProbe {
+    let mut raced = probe([Some(1), Some(1)]);
+    raced.look.icons = raced.look.icons.split_off(1);
+    raced.place = place;
+    raced
+}
+
+#[test]
+fn a_probe_sent_while_hexway_s_tray_did_not_stay_first_is_inconclusive_never_a_failure() {
+    assert_eq!(judge_icon_probe(&raced_probe(ProbePlace::Held), None), Err(ShellTouch::IconLayouts), "first throughout: judged");
+    let moved = Ok(ProbeVerdict::Inconclusive(ShellTouch::IconLayouts, ProbeDoubt::TrayMoved));
+    assert_eq!(judge_icon_probe(&raced_probe(ProbePlace::Lost), None), moved, "demoted during the probe");
+    let mut unsent = late_probe();
+    (unsent.look.icons, unsent.look.rects, unsent.replied, unsent.place) = (Vec::new(), Vec::new(), [false, false], ProbePlace::Unsettled);
+    let unsettled = Ok(ProbeVerdict::Inconclusive(ShellTouch::IconLayouts, ProbeDoubt::TrayUnsettled));
+    assert_eq!(judge_icon_probe(&unsent, None), unsettled, "first place never settled");
+    let mut whole = probe([Some(1), Some(1)]);
+    whole.place = ProbePlace::Lost;
+    assert_eq!(judge_icon_probe(&whole, None), Ok(ProbeVerdict::Held), "every call reached Hexway's tray all the same");
+    let forced = Some(ShellTouch::IconLayouts);
+    assert_eq!(judge_icon_probe(&raced_probe(ProbePlace::Lost), forced), Err(ShellTouch::IconLayouts), "a forced failure still fails");
+    let mut sent = vec![raced_probe(ProbePlace::Lost), late_probe()].into_iter();
+    assert_eq!(judge_icon_probes(|| sent.next().unwrap_or_else(late_probe), None), moved, "the doubt that was not an unanswered call");
+    let mut sent = vec![raced_probe(ProbePlace::Lost), probe([Some(1), Some(1)])].into_iter();
+    assert_eq!(judge_icon_probes(|| sent.next().unwrap_or_else(late_probe), None), Ok(ProbeVerdict::Held), "the retry settles it");
+    let line = touch_inconclusive_line(ShellTouch::IconLayouts, Some(26100), ProbeDoubt::TrayMoved);
+    assert!(line.ends_with("Hexway's tray window lost first place while the probe icon was sent, so it is taken to hold"), "{line}");
 }
 
 #[test]

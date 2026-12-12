@@ -4,16 +4,14 @@
 //! a tray command gives way to its chord for the session, badges stop being
 //! taken, and each says so in one line naming the touch and the Windows
 //! build. Every check runs again at every take; nothing is remembered per
-//! build. The probe icon unanswered twice is inconclusive and holds, saying
-//! so in one line. A debug build can force one touch's check to fail. Pure;
-//! the looks are `platform`'s.
+//! build. The probe icon's verdict is `probe_check`'s. A debug build can
+//! force one touch's check to fail. Pure; the looks are `platform`'s.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use crate::platform::{CopyReading, SystemPanel, TrayCommandLook};
-use crate::tray::{ExplorerAnswer, IconProbe, ProbeReading};
 
 /// The variable a debug build reads to force one touch's check to fail.
 #[cfg(debug_assertions)]
@@ -127,39 +125,6 @@ pub(in crate::app) fn judge_appbar_copy(readings: &[CopyReading], forced: Option
     verdict(ShellTouch::AppbarCopy, agree, forced)
 }
 
-/// What a probe icon that failed neither check showed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::app) enum ProbeVerdict {
-    Held,
-    /// The tray or Explorer did not answer in time, so the touch could not
-    /// be told either way.
-    Inconclusive(ShellTouch),
-}
-
-/// The verdict on one probe icon: the tray read it as sent, then Explorer
-/// answered its add and delete TRUE. A payload read otherwise or a FALSE
-/// fails; a payload or an answer that never came is inconclusive.
-pub(in crate::app) fn judge_icon_probe(probe: &IconProbe, forced: Option<ShellTouch>) -> Result<ProbeVerdict, ShellTouch> {
-    let reading = probe.reading();
-    verdict(ShellTouch::IconLayouts, reading != ProbeReading::Changed, forced)?;
-    let answer = probe.forwarded();
-    verdict(ShellTouch::Forwarding, answer != ExplorerAnswer::Refused, forced)?;
-    Ok(match (reading, answer) {
-        (ProbeReading::Pending, _) => ProbeVerdict::Inconclusive(ShellTouch::IconLayouts),
-        (_, ExplorerAnswer::Unanswered) => ProbeVerdict::Inconclusive(ShellTouch::Forwarding),
-        _ => ProbeVerdict::Held,
-    })
-}
-
-/// The verdict on the probe icon `probe` sends, sent once more when the
-/// first was inconclusive.
-pub(in crate::app) fn judge_icon_probes(mut probe: impl FnMut() -> IconProbe, forced: Option<ShellTouch>) -> Result<ProbeVerdict, ShellTouch> {
-    match judge_icon_probe(&probe(), forced)? {
-        ProbeVerdict::Held => Ok(ProbeVerdict::Held),
-        ProbeVerdict::Inconclusive(_) => judge_icon_probe(&probe(), forced),
-    }
-}
-
 /// The taskbar windows found shown with no show event heard, on the
 /// takeover's clock, while one hold stands.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -247,11 +212,4 @@ pub(in crate::app) fn touch_failed_line(touch: ShellTouch, build: Option<u32>, o
 pub(in crate::app) fn touch_detail(touch: ShellTouch, build: Option<u32>) -> String {
     let build = build.map_or_else(|| "unread".to_owned(), |build| build.to_string());
     format!("(touch={} build={build})", touch.name())
-}
-
-/// The one line on stderr for a check of `touch` that could not tell either
-/// way, on Windows build `build`.
-pub(in crate::app) fn touch_inconclusive_line(touch: ShellTouch, build: Option<u32>) -> String {
-    let (touch, build) = (touch.name(), build.map_or_else(|| "unread".to_owned(), |build| build.to_string()));
-    format!("hexway: self-check: {touch} could not be checked on Windows build {build}: the probe icon went unanswered twice, so it is taken to hold")
 }

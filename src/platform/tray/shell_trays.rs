@@ -55,10 +55,15 @@ fn first_explorer_tray() -> Option<isize> {
         let Some(process) = window_process(bits).filter(|process| *process != own) else {
             continue;
         };
-        if process_facts(process).image_path.to_ascii_lowercase().ends_with("\\explorer.exe") {
+        if is_explorer_process(process) {
             return Some(bits);
         }
     }
+}
+
+/// Whether the process `process` runs `explorer.exe`.
+pub(in crate::platform) fn is_explorer_process(process: u32) -> bool {
+    process_facts(process).image_path.to_ascii_lowercase().ends_with("\\explorer.exe")
 }
 
 /// What the tray role sees now, Hexway's tray window being `ours`.

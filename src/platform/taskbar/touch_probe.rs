@@ -20,12 +20,15 @@ use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows::core::GUID;
 
 // -- Crate Imports --
+use super::probe_place::{PlaceWatch, await_settled_first};
+use super::probe_scene::first_tray_window;
 use super::taskbar_hide::hexway_tray_first;
 use crate::platform::foreign::{class_of, is_desktop_window, window_process};
+use crate::platform::most_recent_error_code;
 use crate::platform::sent_rest::rest_answering_sent;
 use crate::platform::tray::{ExplorerTray, clear_probe_look, explorer_taskband, noted_probe_look, own_probe_guid};
 use crate::platform::{SystemPanel, WindowHandle};
-use crate::tray::{IconProbe, PROBE_STATE, PROBE_UID, ProbeReading, REQUEST_WAIT};
+use crate::tray::{IconProbe, PROBE_STATE, PROBE_UID, ProbeCalls, ProbeLook, ProbePlace, ProbeReading, REQUEST_WAIT};
 
 /// The longest a take waits for Hexway's tray window to come first, and how
 /// often it looks meanwhile.
@@ -75,15 +78,28 @@ fn probe_identifier(guid: u128) -> GUID {
 }
 
 /// Send the probe icon through whichever tray is first, Hexway's once a take
-/// holds it: a delete of any probe an earlier run left, then the add, hidden
-/// and owned by `owner`, a rect request and the delete. Then wait, at most
-/// `NOTES_BOUND`, for the tray to note what shell32 gave up on waiting for,
-/// answering what is sent to this thread meanwhile. Returns what the tray
-/// noted from the add on. UI thread only; each call waits on the tray
-/// thread, which waits, bounded, on Explorer.
+/// holds it, once first place settled: a delete of any probe an earlier run
+/// left, then the add, hidden and owned by `owner`, a rect request and the
+/// delete. Then wait, at most `NOTES_BOUND`, for the tray to note what
+/// shell32 gave up on waiting for, answering what is sent to this thread
+/// meanwhile. Returns what the tray noted from the add on, how each call
+/// came back, and whether Hexway's tray stayed first throughout; a probe
+/// whose first place never settled is not sent. UI thread only; each call
+/// waits on the tray thread, which waits, bounded, on Explorer.
 pub(crate) fn probe_tray_icon(owner: WindowHandle) -> IconProbe {
     let guid = own_probe_guid();
     let window = owner.hwnd();
+    let unsent = |place| IconProbe {
+        owner: window.0 as usize as u32,
+        guid,
+        replied: [false, false],
+        look: ProbeLook::new(),
+        calls: ProbeCalls::default(),
+        place,
+    };
+    if !await_settled_first() {
+        return unsent(ProbePlace::Unsettled);
+    }
     let data = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: window,
@@ -96,24 +112,37 @@ pub(crate) fn probe_tray_icon(owner: WindowHandle) -> IconProbe {
     };
     let identifier =
         NOTIFYICONIDENTIFIER { cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32, hWnd: window, uID: PROBE_UID, guidItem: data.guidItem };
+    // Each call's error is read right after it, for the trace.
+    let failed = |done: bool| (!done).then(most_recent_error_code);
+    let mut calls = ProbeCalls::default();
+    let mut watch = PlaceWatch::start();
     // SAFETY: a correctly sized structure naming Hexway's own window, read
     // during each call only. Shell32 copies it into its message to the tray.
     let replied = unsafe {
-        let _ = Shell_NotifyIconW(NIM_DELETE, &data);
+        calls.cleanup = failed(Shell_NotifyIconW(NIM_DELETE, &data).as_bool());
         clear_probe_look();
+        calls.first_at_add = first_tray_window();
+        watch.look();
         let added = Shell_NotifyIconW(NIM_ADD, &data).as_bool();
-        let _ = Shell_NotifyIconGetRect(&identifier);
-        [added, Shell_NotifyIconW(NIM_DELETE, &data).as_bool()]
+        calls.add = failed(added);
+        watch.look();
+        calls.rect = Shell_NotifyIconGetRect(&identifier).err().map(|error| error.code().0 as u32);
+        watch.look();
+        let deleted = Shell_NotifyIconW(NIM_DELETE, &data).as_bool();
+        calls.delete = failed(deleted);
+        [added, deleted]
     };
     let began = Instant::now();
-    loop {
-        let probe = IconProbe { owner: window.0 as usize as u32, guid, replied, look: noted_probe_look() };
+    let mut probe = loop {
+        let probe = IconProbe { look: noted_probe_look(), calls, replied, ..unsent(ProbePlace::Held) };
         let waited = began.elapsed();
         if probe.reading() != ProbeReading::Pending || waited >= NOTES_BOUND {
-            return probe;
+            break probe;
         }
         rest_answering_sent(NOTES_POLL.min(NOTES_BOUND - waited));
-    }
+    };
+    probe.place = watch.end(probe.reading() != ProbeReading::AsSent);
+    probe
 }
 
 // #################

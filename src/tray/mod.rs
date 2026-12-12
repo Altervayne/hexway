@@ -45,6 +45,7 @@ mod live_icon;
 mod model;
 mod pacing;
 mod places;
+mod probe_detail;
 mod promoted;
 mod rect_answer;
 mod rect_request;
@@ -84,13 +85,14 @@ pub(crate) use live_icon::{LiveIcon, TrayPicture};
 pub(crate) use model::{Change, TrayModel};
 pub(crate) use pacing::{PaceStep, PublishPacer};
 pub(crate) use places::{PlaceFacts, TrayArrangement, arrange, join_place, place_move};
+pub(crate) use probe_detail::{ProbeCalls, probe_notes_detail};
 pub(crate) use promoted::{PromotedEntry, windows_promotes};
 pub(crate) use rect_answer::RectBook;
 pub(crate) use reink::{relative_luminance, reinked, wants_reink};
 pub(crate) use role::{FIRST_RECHECK, RoleAction, RoleHold, SECOND_RECHECK, TrayLook};
 pub(crate) use section::{description_of, section_data};
 pub(crate) use self_probe::{
-    ExplorerAnswer, IconProbe, PROBE_STATE, PROBE_UID, ProbeLook, ProbeReading, ProbeSighting, probe_guid, probe_sighting,
+    ExplorerAnswer, IconProbe, PROBE_STATE, PROBE_UID, ProbeLook, ProbePlace, ProbeReading, ProbeSighting, probe_guid, probe_sighting,
 };
 pub(crate) use system_icons::{WindowsIcon, duplicates_hexway, windows_icon};
 pub(crate) use text::SenderPath;
@@ -112,4 +114,5 @@ pub(crate) use {
     icon_message::{IconMessage, TrayCommand, decode_icon_message},
     rect_request::{RectPart, RectRequest, decode_rect_request, rect_reply},
     role::{REBROADCAST_SPACING, REORDER_SPACING, RETAKE_DELAY, STAND_ASIDE_LIMIT},
+    self_probe::ProbeRule,
 };

@@ -3,13 +3,14 @@
 //! as not sent, any other leaves it whole, and nothing panics. The appbar
 //! copy's shared section, mutated the same way, reads back changed or not at
 //! all. The probe reads by content, a missing payload pending only while
-//! shell32 gave up on its call. The probe's GUID is Hexway's own per
-//! program path.
+//! shell32 gave up on its call, and each way it reads names the rule that
+//! decided it, which its trace detail says beside its calls and notes. The
+//! probe's GUID is Hexway's own per program path.
 
 use super::support::{IconPayload, rect_payload, wide};
 use crate::tray::{
-    AppbarData, ExplorerAnswer, IconProbe, PROBE_STATE, PROBE_UID, PayloadKind, ProbeLook, ProbeReading, ProbeSighting, probe_guid,
-    probe_sighting, rect_read_back,
+    AppbarData, ExplorerAnswer, IconProbe, PROBE_STATE, PROBE_UID, PayloadKind, ProbeCalls, ProbeLook, ProbePlace, ProbeReading,
+    ProbeRule, ProbeSighting, probe_guid, probe_notes_detail, probe_sighting, rect_read_back,
 };
 
 const OWNER: u32 = 0x0002_04F6;
@@ -50,7 +51,7 @@ fn probe_of(add: &[u8], rect: &[u8], delete: &[u8], answer: usize) -> IconProbe 
             look.note(sighting, Some(answer));
         }
     }
-    IconProbe { owner: OWNER, guid: guid(), replied: [true, true], look }
+    IconProbe { owner: OWNER, guid: guid(), replied: [true, true], look, calls: ProbeCalls::default(), place: ProbePlace::Held }
 }
 
 fn reads(probe: &IconProbe) -> bool {
@@ -66,7 +67,7 @@ fn noted(sent: &[(PayloadKind, Vec<u8>, Option<usize>)], replied: [bool; 2]) -> 
             look.note(sighting, *answer);
         }
     }
-    IconProbe { owner: OWNER, guid: guid(), replied, look }
+    IconProbe { owner: OWNER, guid: guid(), replied, look, calls: ProbeCalls::default(), place: ProbePlace::Held }
 }
 
 #[test]
@@ -191,4 +192,74 @@ fn a_mutated_section_reads_back_changed_or_not_at_all() {
         }
     }
     assert_eq!(rect_read_back(&section[..39]), None);
+}
+
+#[test]
+fn each_way_a_probe_reads_names_the_rule_that_decided_it() {
+    let (add, rect, delete) = (icon_bytes(0), rect_bytes(), icon_bytes(2));
+    let whole = [
+        (PayloadKind::Icon, add.clone(), Some(1)),
+        (PayloadKind::IconRect, rect.clone(), None),
+        (PayloadKind::Icon, delete.clone(), Some(1)),
+    ];
+    let no_delete = [(PayloadKind::Icon, add.clone(), Some(1)), (PayloadKind::IconRect, rect.clone(), None)];
+    let no_rect = [(PayloadKind::Icon, add.clone(), Some(1)), (PayloadKind::Icon, delete.clone(), Some(1))];
+    let twice = [(PayloadKind::Icon, add.clone(), Some(1)), (PayloadKind::Icon, add.clone(), Some(1))];
+    let rows = [
+        (noted(&whole, [true, true]), ProbeRule::AsSent),
+        (noted(&[], [true, true]), ProbeRule::NoAddBehindTrue),
+        (noted(&[(PayloadKind::IconRect, rect.clone(), None)], [false, false]), ProbeRule::NoAddBeforeRect),
+        (noted(&[], [false, false]), ProbeRule::NoAddYet),
+        (noted(&no_delete, [true, true]), ProbeRule::NoDeleteBehindTrue),
+        (noted(&no_delete, [true, false]), ProbeRule::NoDeleteYet),
+        (noted(&twice, [true, true]), ProbeRule::DeleteChanged),
+        (noted(&no_rect, [true, true]), ProbeRule::NoRect),
+    ];
+    for (probe, rule) in rows {
+        assert_eq!(probe.rule(), rule);
+        assert_eq!(probe.reading(), rule.reading(), "{}", rule.word());
+    }
+    let mut other_owner = noted(&whole, [true, true]);
+    other_owner.owner ^= 1;
+    assert_eq!(other_owner.rule(), ProbeRule::AddChanged);
+    let mut other_rect = noted(&whole, [true, true]);
+    other_rect.look.rects[0] = other_rect.look.rects[0].map(|mut request| {
+        request.uid ^= 1;
+        request
+    });
+    assert_eq!(other_rect.rule(), ProbeRule::RectChanged);
+    let mut refused = noted(&whole, [true, true]);
+    refused.look.rects[0] = Err(crate::tray::Refusal::Size);
+    assert_eq!(refused.rule(), ProbeRule::Refused);
+    assert_eq!((ProbeRule::NoAddYet.reading(), ProbeRule::Refused.reading()), (ProbeReading::Pending, ProbeReading::Changed));
+}
+
+#[test]
+fn the_probe_detail_says_the_rule_each_call_and_each_note_with_what_it_named() {
+    let (add, rect, delete) = (icon_bytes(0), rect_bytes(), icon_bytes(2));
+    let sent = [(PayloadKind::Icon, add, Some(1)), (PayloadKind::IconRect, rect, None), (PayloadKind::Icon, delete, None)];
+    let mut probe = noted(&sent, [true, false]);
+    probe.calls = ProbeCalls { cleanup: Some(0x490), add: None, rect: Some(0x8000_4005), delete: Some(0x5B4), first_at_add: Some(0x1A2B) };
+    assert_eq!(
+        probe_notes_detail(&probe),
+        concat!(
+            "place held, rule as-sent; calls: cleanup failed 0x490, add ok, rect failed 0x80004005, delete failed 0x5B4, ",
+            "first tray at add 0x1A2B; ",
+            "notes: add (owner yes, uid yes, guid yes, answer 1), delete (owner yes, uid yes, guid yes, answer none), ",
+            "rect (owner yes, uid yes, guid yes)"
+        )
+    );
+    let mut nothing = noted(&[], [true, true]);
+    nothing.owner ^= 1;
+    assert_eq!(
+        probe_notes_detail(&nothing),
+        "place held, rule no-add-behind-true; calls: cleanup ok, add ok, rect ok, delete ok, first tray at add none; notes: none"
+    );
+    let mut refused = noted(&sent[..1], [true, true]);
+    refused.owner ^= 1;
+    refused.look.rects.push(Err(crate::tray::Refusal::Signature));
+    let detail = probe_notes_detail(&refused);
+    assert!(detail.ends_with("notes: add (owner no, uid yes, guid yes, answer 1), rect refused signature"), "{detail}");
+    refused.look.icons[0].0 = Err(crate::tray::Refusal::Size);
+    assert!(probe_notes_detail(&refused).contains("notes: icon refused size (answer 1), "));
 }

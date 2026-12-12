@@ -12,6 +12,7 @@
 // -- Crate Imports --
 use super::admission::Refusal;
 use super::icon_message::{GUID_AT as ICON_GUID_AT, IconMessage, TrayCommand, decode_icon_message};
+use super::probe_detail::ProbeCalls;
 use super::rect_request::{GUID_AT as RECT_GUID_AT, RectRequest, decode_rect_request};
 use super::wire::{PayloadKind, guid_at};
 
@@ -94,6 +95,61 @@ pub(crate) enum ProbeReading {
     Pending,
 }
 
+/// Which rule of `IconProbe::reading` decided how the probe reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ProbeRule {
+    /// The add, a rect request and the delete, each as it was sent.
+    AsSent,
+    /// The tray refused to decode a payload.
+    Refused,
+    /// No add noted, though shell32's add came back TRUE.
+    NoAddBehindTrue,
+    /// No add noted, though a rect request was.
+    NoAddBeforeRect,
+    /// No add noted yet, shell32 having given up on its call.
+    NoAddYet,
+    /// The add named another owner, id or GUID, or was not hidden.
+    AddChanged,
+    /// No message after the add, though shell32's delete came back TRUE.
+    NoDeleteBehindTrue,
+    /// No message after the add yet, shell32 having given up on the delete.
+    NoDeleteYet,
+    /// The message after the add is not the probe's delete.
+    DeleteChanged,
+    /// No rect request noted.
+    NoRect,
+    /// A rect request named another owner, id or GUID.
+    RectChanged,
+}
+
+impl ProbeRule {
+    /// How a probe this rule decided reads.
+    pub(crate) fn reading(self) -> ProbeReading {
+        match self {
+            ProbeRule::AsSent => ProbeReading::AsSent,
+            ProbeRule::NoAddYet | ProbeRule::NoDeleteYet => ProbeReading::Pending,
+            _ => ProbeReading::Changed,
+        }
+    }
+
+    /// The rule's name in the probe's trace line.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            ProbeRule::AsSent => "as-sent",
+            ProbeRule::Refused => "refused",
+            ProbeRule::NoAddBehindTrue => "no-add-behind-true",
+            ProbeRule::NoAddBeforeRect => "no-add-before-rect",
+            ProbeRule::NoAddYet => "no-add-yet",
+            ProbeRule::AddChanged => "add-changed",
+            ProbeRule::NoDeleteBehindTrue => "no-delete-behind-true",
+            ProbeRule::NoDeleteYet => "no-delete-yet",
+            ProbeRule::DeleteChanged => "delete-changed",
+            ProbeRule::NoRect => "no-rect",
+            ProbeRule::RectChanged => "rect-changed",
+        }
+    }
+}
+
 /// What Explorer answered to the probe's add and delete.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ExplorerAnswer {
@@ -116,40 +172,73 @@ pub(crate) struct IconProbe {
     /// TRUE is a payload the tray did not know as the probe's.
     pub(crate) replied: [bool; 2],
     pub(crate) look: ProbeLook,
+    /// How each of shell32's calls came back, for the trace.
+    pub(crate) calls: ProbeCalls,
+    pub(crate) place: ProbePlace,
+}
+
+/// Whether Hexway's tray window, the one shell32 sends to, stayed first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ProbePlace {
+    /// First before each call and after the last, and never demoted.
+    Held,
+    /// Not first, or demoted, at some point during the probe.
+    Lost,
+    /// It never stayed first long enough, so the probe was not sent.
+    Unsettled,
 }
 
 impl IconProbe {
-    /// How the probe reads, judged by content: the first add, then the icon
-    /// message after it as the delete, both naming the owner, the id and the
-    /// GUID, the add hidden, and every rect request naming them too. What
-    /// came before the add is left from the cleanup delete. A payload the
-    /// tray refused to decode is a change. A missing one is pending while
-    /// shell32 gave up on its call, and a change once that call came back or
-    /// a later payload was noted: the tray takes them in order.
+    /// How the probe reads.
     pub(crate) fn reading(&self) -> ProbeReading {
+        self.rule().reading()
+    }
+
+    /// The rule that decides how the probe reads, judged by content: the
+    /// first add, then the icon message after it as the delete, both naming
+    /// the owner, the id and the GUID, the add hidden, and every rect request
+    /// naming them too. What came before the add is left from the cleanup
+    /// delete. A payload the tray refused to decode is a change. A missing
+    /// one is pending while shell32 gave up on its call, and a change once
+    /// that call came back or a later payload was noted: the tray takes them
+    /// in order.
+    pub(crate) fn rule(&self) -> ProbeRule {
         let (icons, rects) = (&self.look.icons, &self.look.rects);
         if icons.iter().any(|(decoded, _)| decoded.is_err()) || rects.iter().any(Result::is_err) {
-            return ProbeReading::Changed;
+            return ProbeRule::Refused;
         }
         let Some(at) = self.add_at() else {
-            return if self.replied[0] || !rects.is_empty() { ProbeReading::Changed } else { ProbeReading::Pending };
+            return match (self.replied[0], rects.is_empty()) {
+                (true, _) => ProbeRule::NoAddBehindTrue,
+                (false, false) => ProbeRule::NoAddBeforeRect,
+                (false, true) => ProbeRule::NoAddYet,
+            };
         };
-        let names_probe = |message: &IconMessage| {
-            message.owner == self.owner && message.uid == PROBE_UID && message.guid == Some(self.guid)
-        };
-        let added = matches!(&icons[at].0, Ok(add) if names_probe(add) && add.state == Some((PROBE_STATE, PROBE_STATE)));
+        let added = matches!(&icons[at].0, Ok(add) if self.names_probe(add) && add.state == Some((PROBE_STATE, PROBE_STATE)));
         if !added {
-            return ProbeReading::Changed;
+            return ProbeRule::AddChanged;
         }
         let Some((next, _)) = icons.get(at + 1) else {
-            return if self.replied[1] { ProbeReading::Changed } else { ProbeReading::Pending };
+            return if self.replied[1] { ProbeRule::NoDeleteBehindTrue } else { ProbeRule::NoDeleteYet };
         };
-        let deleted = matches!(next, Ok(delete) if delete.command == TrayCommand::Delete && names_probe(delete));
-        let asked = !rects.is_empty()
-            && rects.iter().all(|rect| {
-                rect.is_ok_and(|rect| rect.owner == self.owner && rect.uid == PROBE_UID && rect.guid == Some(self.guid))
-            });
-        if deleted && asked { ProbeReading::AsSent } else { ProbeReading::Changed }
+        if !matches!(next, Ok(delete) if delete.command == TrayCommand::Delete && self.names_probe(delete)) {
+            return ProbeRule::DeleteChanged;
+        }
+        if rects.is_empty() {
+            return ProbeRule::NoRect;
+        }
+        let asked = rects.iter().all(|rect| rect.is_ok_and(|rect| self.names(rect.owner, rect.uid, rect.guid)));
+        if asked { ProbeRule::AsSent } else { ProbeRule::RectChanged }
+    }
+
+    /// Whether `message` names the owner, the id and the GUID.
+    fn names_probe(&self, message: &IconMessage) -> bool {
+        self.names(message.owner, message.uid, message.guid)
+    }
+
+    /// Whether `owner`, `uid` and `guid` are the probe's.
+    fn names(&self, owner: u32, uid: u32, guid: Option<u128>) -> bool {
+        owner == self.owner && uid == PROBE_UID && guid == Some(self.guid)
     }
 
     /// What Explorer answered to the add and the delete after it the tray

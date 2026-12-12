@@ -15,6 +15,7 @@ mod band_push_log;
 mod commands;
 mod failure_lines;
 mod hold_look;
+mod probe_check;
 mod process_hands;
 mod recovery;
 mod restore_guard;
@@ -52,11 +53,12 @@ pub(in crate::app) use failure_lines::{
 pub(in crate::app) use commands::{SETTLE_WAIT, process_hands, settle_record_locked, this_installation};
 pub(in crate::app) use process_hands::unix_now;
 pub use recovery::Settled;
+pub(in crate::app) use probe_check::{ProbeVerdict, judge_icon_probes, probe_verdict_word, touch_inconclusive_line};
 pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};
 pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
 pub(in crate::app) use touch_check::{
-    CommandStep, ProbeVerdict, ShellTouch, TakeStage, TouchOutcome, UnheardShows, forced_failure, judge_appbar_copy, judge_icon_probes,
-    judge_tray_command, touch_detail, touch_failed_line, touch_inconclusive_line, verdict,
+    CommandStep, ShellTouch, TakeStage, TouchOutcome, UnheardShows, forced_failure, judge_appbar_copy, judge_tray_command, touch_detail,
+    touch_failed_line, verdict,
 };
 pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
 pub(in crate::app) use hold_look::{HoldLook, bring_back, look_at_hold};
