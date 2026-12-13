@@ -21,5 +21,5 @@ pub use guardian_mutex::GuardianMutex;
 pub use guardian_process::GuardianProcess;
 pub use hang_look::look_at_threads;
 pub use hang_question::{HangAnswer, HangQuestion, QuestionWords};
-pub use hang_test::{HangTestThread, hang_for_test};
+pub use hang_test::{HangTestThread, hang_ask_forced, hang_for_test};
 pub use watched_hexway::WatchedHexway;

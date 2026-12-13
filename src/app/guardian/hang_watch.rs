@@ -3,7 +3,8 @@
 //! question shown and closed, and the person's answer, End ending Hexway.
 //! The taskbar is never touched here: once Hexway is ended, its end wakes
 //! the guardian like any other, and the record is settled then, under the
-//! settle lock, as a hang. Debug builds never ask, and only trace the hang.
+//! settle lock, as a hang. Debug builds only trace the hang, unless
+//! `HEXWAY_HANG_ASK=1` has them ask, for checking the question by hand.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -16,7 +17,7 @@ use super::hang_judge::{
 use super::question_words::question_words;
 use super::say;
 use crate::app::takeover::{WayBack, unix_now};
-use crate::platform::{HangAnswer, HangQuestion, WatchedHexway, look_at_threads, trace_start};
+use crate::platform::{HangAnswer, HangQuestion, WatchedHexway, hang_ask_forced, look_at_threads, trace_start};
 
 /// The watch, its clock counted from its start.
 pub(super) struct HangWatch {
@@ -33,7 +34,7 @@ impl HangWatch {
         let origin = Instant::now();
         HangWatch {
             process_id,
-            judge: HangJudge::new(!cfg!(debug_assertions)),
+            judge: HangJudge::new(!cfg!(debug_assertions) || hang_ask_forced()),
             origin,
             next_look: origin + LOOK_EVERY,
             question: None,
