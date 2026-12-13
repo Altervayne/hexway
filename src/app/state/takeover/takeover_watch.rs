@@ -8,8 +8,10 @@
 //! strip comes and goes under them, again on the layout passes that follow
 //! while Explorer releases its strip, and its tray looks again so it ends up
 //! first, also on every layout pass, since Explorer raises its tray window
-//! on one without showing its taskbar. Each second, a hold the restore guard already gave back is
-//! followed, and a record deleted mid-hold is written again. A taskbar
+//! on one without showing its taskbar. A hold the restore guard gave back
+//! wakes the app, which follows; each second only follows one whose wake was
+//! lost, and writes a record deleted mid-hold again while its folder is not
+//! watched (the record's own file is `takeover_record.rs`). A taskbar
 //! window Explorer showed with no show event heard (one shown before the
 //! listening began, or one that stays shown through later passes) is hidden
 //! by level: on every layout pass, at every look at the bands, and each
@@ -25,8 +27,8 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::takeover::{
-    BandStep, HELD, HoldLook, RehideStep, ShellHands, WayBack, fight_detail, look_at_hold, rehide_after_restart, restart_detail,
-    unix_now,
+    BandStep, HELD, HoldLook, RehideStep, ShellHands, WayBack, fight_detail, follows_given_back, look_at_hold, rehide_after_restart,
+    restart_detail, unix_now,
 };
 use crate::platform::{HangTestThread, TaskbarShowWatch, TrayOrder, hang_for_test, trace_start, windows_taskbar_process};
 use crate::ui::LineOffer;
@@ -156,9 +158,20 @@ impl AppState {
         look_at_hold(self, phase, &HELD, explorer, by)
     }
 
-    /// A second passed: a hold the restore guard gave back is followed; while
-    /// one stands, a taskbar window that shows unheard is hidden, too many
-    /// of those give the taskbar back, and a record deleted is written again.
+    /// The restore guard gave the hold back and woke the UI thread: the app
+    /// follows, once; a wake with no hold, or after the app's own give-back,
+    /// does nothing.
+    pub(in crate::app::state) fn on_hold_given_back(&mut self) {
+        if follows_given_back(self.takeover.phase, &HELD) {
+            self.bring_taskbar_back(WayBack::Panic);
+        }
+    }
+
+    /// A second passed: while a hold stands, a taskbar window that shows
+    /// unheard is hidden, too many of those give the taskbar back, and with
+    /// no watch on the record's folder a record deleted is written again. A
+    /// hold the restore guard gave back is followed here too, only if its
+    /// wake was lost (a full queue).
     pub(super) fn check_hold(&mut self) {
         match self.look_at_taskbar_hold("tick") {
             HoldLook::Beside => {}
@@ -168,22 +181,9 @@ impl AppState {
                     return;
                 }
                 hang_for_test(HangTestThread::Ui);
-                self.rewrite_deleted_record();
-            }
-        }
-    }
-
-    /// The record was deleted mid-hold: it is written again.
-    fn rewrite_deleted_record(&mut self) {
-        let gone = self.takeover.record.as_ref().is_some_and(|record| !record.path().exists());
-        if let (true, Some(hold)) = (gone, self.takeover.hold) {
-            eprintln!("hexway: the note about Windows' taskbar was deleted, so it is written again");
-            let installation = self.takeover.installation.clone().unwrap_or_default();
-            if let Some(record) = self.takeover.record.as_mut() {
-                record.read(&installation);
-            }
-            if !self.write_hold(&hold) {
-                eprintln!("hexway: the note about Windows' taskbar could not be written again");
+                if !self.takeover.record_watch.listening() {
+                    self.rewrite_deleted_record();
+                }
             }
         }
     }

@@ -22,6 +22,7 @@ mod takeover_choices;
 mod takeover_flow;
 mod takeover_guardian;
 mod takeover_page;
+mod takeover_record;
 mod takeover_repair;
 mod takeover_start;
 mod takeover_touches;
@@ -34,7 +35,7 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::screens::NoticeWindow;
 use crate::app::takeover::{
-    BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, ShellTouch, TakeStage, TakeoverPhase, forced_failure, unix_now,
+    BandCheck, BandFollow, HELD, Held, RecordWatchSide, RehideWatch, RestoreGuard, ShellHands, ShellTouch, TakeStage, TakeoverPhase, forced_failure, unix_now,
 };
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
@@ -52,6 +53,8 @@ pub(super) struct TakeoverSide {
     pub(super) build: Option<u32>,
     /// The restore record, when `%LOCALAPPDATA%` gives it a place.
     pub(super) record: Option<RestoreFile>,
+    /// The watch of the record's folder, while a hold stands.
+    record_watch: RecordWatchSide,
     /// The hold in place, while Hexway holds the taskbar.
     pub(super) hold: Option<Hold>,
     /// Hearing Explorer show its taskbar while it is hidden.
@@ -97,6 +100,7 @@ impl Default for TakeoverSide {
             installation: None,
             build: None,
             record: None,
+            record_watch: RecordWatchSide::default(),
             hold: None,
             watch: None,
             explorer: None,
@@ -215,6 +219,7 @@ impl ShellHands for AppState {
     /// The hold is the restore guard's from the moment it is recorded, so a
     /// panic halfway through a take still gives the taskbar back.
     fn write_hold(&mut self, hold: &Hold) -> bool {
+        let poster = self.host.handle().worker_poster();
         let side = &mut self.takeover;
         let (Some(record), Some(installation)) = (side.record.as_mut(), side.installation.as_deref()) else {
             return false;
@@ -222,6 +227,7 @@ impl ShellHands for AppState {
         if record.write_hold(installation, hold).is_err() {
             return false;
         }
+        HELD.wake_through(poster);
         HELD.note(Held { hold: *hold, record: record.path().to_path_buf(), installation: installation.to_owned() });
         trace_start("hold recorded", String::new);
         true

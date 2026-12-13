@@ -4,7 +4,7 @@
 //! taskbar back however Hexway ends; what a start does about a hold nobody
 //! gave back; the trial and the cap on hiding it again; the looks at the
 //! bars' bands and the repair of a bar pushed off its edge; the
-//! windowless `--restore-shell`; and the self-checks of what a hold asks of
+//! windowless `--restore-shell`; the watch of the restore record's folder; and the self-checks of what a hold asks of
 //! Explorer with no documented contract.
 
 // Submodules.
@@ -17,6 +17,9 @@ mod failure_lines;
 mod hold_look;
 mod probe_check;
 mod process_hands;
+mod record_watch;
+#[cfg(test)]
+mod record_watch_tests;
 mod recovery;
 mod restore_guard;
 #[cfg(test)]
@@ -53,6 +56,7 @@ pub(in crate::app) use failure_lines::{
 pub(in crate::app) use commands::{SETTLE_WAIT, process_hands, settle_record_locked, this_installation};
 pub(in crate::app) use process_hands::unix_now;
 pub use recovery::Settled;
+pub(in crate::app) use record_watch::{EndStep, RecordWatch, RecordWatchSide, record_gone};
 pub(in crate::app) use probe_check::{ProbeVerdict, judge_icon_probes, probe_verdict_word, touch_inconclusive_line};
 pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};
 pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
@@ -61,7 +65,7 @@ pub(in crate::app) use touch_check::{
     touch_failed_line, verdict,
 };
 pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
-pub(in crate::app) use hold_look::{HoldLook, bring_back, look_at_hold};
+pub(in crate::app) use hold_look::{HoldLook, bring_back, follows_given_back, look_at_hold};
 pub(in crate::app) use way_back::{ShellHands, WayBack, rehide_after_restart, take_over};
 #[cfg(test)]
 pub(in crate::app) use way_back::RETRY_AFTER;

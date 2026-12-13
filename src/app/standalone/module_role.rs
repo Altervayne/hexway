@@ -268,6 +268,8 @@ mod tests {
             SystemEvent::TrayChanged,
             SystemEvent::TaskbarShown,
             SystemEvent::GuardianEnded,
+            SystemEvent::HoldGivenBack,
+            SystemEvent::RecordFolderChanged,
             SystemEvent::AppbarLayout,
             SystemEvent::WatchedFilesChanged,
             SystemEvent::SettingsSaveFinished,
@@ -289,7 +291,8 @@ mod tests {
             SettingsMoved, FullscreenChanged, EscapePressed, TimeChanged, CalendarFolderChanged, StatusChanged,
             PowerChanged, Resumed, InputLanguageChanged, TrayChanged, TaskbarShown, AppbarLayout, WinChordPressed,
             WinKeyHookBack, WinKeyHookGone, BarActivatedUnasked, PrintScreenOptionChanged, ModuleOpenRequested,
-            SessionLocked, SessionUnlocked, Suspending, ColourSetChanged, PlayerFrameReady, GuardianEnded, QuitForSetup,
+            SessionLocked, SessionUnlocked, Suspending, ColourSetChanged, PlayerFrameReady, GuardianEnded, HoldGivenBack,
+            RecordFolderChanged, QuitForSetup,
         ];
         for event in &every {
             match event {
@@ -300,7 +303,8 @@ mod tests {
                 | StatusChanged | PowerChanged | Resumed | InputLanguageChanged | TrayChanged | TaskbarShown
                 | AppbarLayout | WinChordPressed | WinKeyHookBack | WinKeyHookGone | BarActivatedUnasked
                 | PrintScreenOptionChanged | ModuleOpenRequested | SessionLocked | SessionUnlocked | Suspending
-                | ColourSetChanged | PlayerFrameReady | GuardianEnded | QuitForSetup => {}
+                | ColourSetChanged | PlayerFrameReady | GuardianEnded | HoldGivenBack
+                | RecordFolderChanged | QuitForSetup => {}
             }
         }
         every
@@ -319,7 +323,7 @@ mod tests {
             SystemEvent::PlayerFrameReady,
         ];
         let every = every_event();
-        assert_eq!(every.len(), 40, "every event, once");
+        assert_eq!(every.len(), 42, "every event, once");
         for event in every {
             let expected = match event {
                 SystemEvent::DisplayChanged => ModuleEvent::ScreensChanged,

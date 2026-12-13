@@ -133,6 +133,12 @@ pub enum SystemEvent {
     /// The guardian that watches this Hexway's hold of the Windows taskbar
     /// ended: a worker's signal.
     GuardianEnded,
+    /// The restore guard gave back the hold of the Windows taskbar: a worker's
+    /// signal. The UI thread follows it.
+    HoldGivenBack,
+    /// The folder of the Windows taskbar's restore record changed or can no
+    /// longer be watched, while the hold stands: a worker's signal.
+    RecordFolderChanged,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,

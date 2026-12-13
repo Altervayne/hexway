@@ -187,6 +187,8 @@ impl AppState {
             SystemEvent::TrayChanged => self.on_tray_changed(),
             SystemEvent::TaskbarShown => self.on_taskbar_shown(),
             SystemEvent::GuardianEnded => self.on_guardian_ended(),
+            SystemEvent::HoldGivenBack => self.on_hold_given_back(),
+            SystemEvent::RecordFolderChanged => self.on_record_folder_changed(),
             SystemEvent::AppbarLayout => self.on_appbar_layout(),
             SystemEvent::TimeChanged => self.on_time_changed(),
             SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),

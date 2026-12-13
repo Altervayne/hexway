@@ -48,6 +48,13 @@ pub(in crate::app) fn look_at_hold(
     HoldLook::Held { hidden }
 }
 
+/// Whether the app follows a wake of the restore guard's: the phase holds
+/// and `held` no longer does. A wake with no hold, or one after the app's
+/// own give-back, which ended the phase, follows nothing.
+pub(in crate::app) fn follows_given_back(phase: TakeoverPhase, held: &HeldSlot) -> bool {
+    phase.holds() && !held.holds()
+}
+
 /// Give the Windows taskbar back as `way` on the app's side, the phase
 /// holding when `phase_holds`: the hold comes out of `held` before anything
 /// shows, and the show watch stops; `live` reads auto-hide once it is out.

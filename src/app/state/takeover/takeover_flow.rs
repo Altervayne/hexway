@@ -120,6 +120,7 @@ impl AppState {
             }
         };
         self.start_touch_watch();
+        self.start_record_watch();
         let side = &mut self.takeover;
         side.hold = Some(hold);
         side.flow_open = false;
@@ -182,6 +183,7 @@ impl AppState {
         say_hold_tally();
         self.close_takeover_chip();
         let side = &mut self.takeover;
+        side.record_watch.stop();
         side.phase = TakeoverPhase::Beside;
         side.hold = None;
         side.flow_open = false;

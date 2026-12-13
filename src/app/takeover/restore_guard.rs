@@ -8,7 +8,8 @@
 //! UI thread. The tray's own threads are the exception: they hold up the
 //! tray window the shell would ask, so their panic ends the tray instead,
 //! and the UI thread gives the taskbar back once that window is gone. Holding nothing, every one of
-//! them does nothing. What ends the process without running its code (Task
+//! them does nothing; one that gave it back wakes the UI thread, which
+//! follows. What ends the process without running its code (Task
 //! Manager's End task, a hard crash, a hang ended from outside, power lost)
 //! is settled by the next start from the record.
 
@@ -22,7 +23,7 @@ use super::failure_lines::give_back_detail;
 use super::process_hands::ProcessHands;
 use super::way_back::{GiveBack, ShellHands, WayBack, give_back, original_of};
 use crate::config::{Hold, RestoreFile};
-use crate::platform::{TRAY_THREAD_NAMES, end_any_peek, say_hold_tally, trace_start};
+use crate::platform::{SystemEvent, TRAY_THREAD_NAMES, WorkerPoster, end_any_peek, say_hold_tally, trace_start};
 
 /// A hold in place, with where its record lives and the installation it is
 /// recorded for.
@@ -33,12 +34,26 @@ pub(in crate::app) struct Held {
     pub(in crate::app) installation: String,
 }
 
-/// Where the hold is kept, at most one.
-pub(in crate::app) struct HeldSlot(Mutex<Option<Held>>);
+/// Where the hold is kept, at most one, and whom to wake when the guard
+/// gives it back.
+pub(in crate::app) struct HeldSlot(Mutex<Option<Held>>, Mutex<Option<WorkerPoster>>);
 
 impl HeldSlot {
     pub(in crate::app) const fn new() -> HeldSlot {
-        HeldSlot(Mutex::new(None))
+        HeldSlot(Mutex::new(None), Mutex::new(None))
+    }
+
+    /// Keep `poster`, which wakes the UI thread when the guard gives the
+    /// hold back.
+    pub(in crate::app) fn wake_through(&self, poster: WorkerPoster) {
+        *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Some(poster);
+    }
+
+    /// Wake the UI thread with `SystemEvent::HoldGivenBack`: the guard gave
+    /// the hold back, and the app follows. Returns whether a wake was posted.
+    pub(in crate::app) fn wake_given_back(&self) -> bool {
+        let poster = *self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        poster.is_some_and(|poster| poster.post_signal(SystemEvent::HoldGivenBack).is_ok())
     }
 
     /// The slot, even after a panic elsewhere left its lock poisoned: the
@@ -91,6 +106,8 @@ pub(in crate::app) fn restore_held(way: WayBack) -> Option<GiveBack> {
         trace_start("given back", || give_back_detail(way, back, false));
         say_hold_tally();
     }
+    // The app follows at once, not at its next second.
+    HELD.wake_given_back();
     Some(back)
 }
 

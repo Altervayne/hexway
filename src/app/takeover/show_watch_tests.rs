@@ -10,7 +10,7 @@
 //! anything, is never fought.
 
 // -- Crate Imports --
-use super::hold_look::{HoldLook, bring_back, look_at_hold};
+use super::hold_look::{HoldLook, bring_back, follows_given_back, look_at_hold};
 use super::restore_guard::{Held, HeldSlot};
 use super::trial::TakeoverPhase;
 use super::way_back::{WayBack, awaits_release, rehide_after_restart, take_over};
@@ -146,6 +146,28 @@ fn a_hold_the_restore_guard_gave_back_is_shown_once_more_and_nothing_held_does_n
     let mut beside = Recorder::default();
     assert_eq!(bring_back(&mut beside, &HeldSlot::new(), false, || None, WayBack::Quit), None);
     assert!(beside.steps.is_empty());
+}
+
+#[test]
+fn the_guard_s_wake_is_followed_once_and_a_stray_wake_follows_nothing() {
+    let trial = TakeoverPhase::trial(std::time::Duration::ZERO, false);
+    let slot = HeldSlot::new();
+    for phase in [trial, KEPT] {
+        assert!(follows_given_back(phase, &slot), "{phase:?}: the guard gave the hold back");
+        assert!(!follows_given_back(phase, holding(&HeldSlot::new())), "{phase:?}: a hold still stands");
+    }
+    assert!(!follows_given_back(TakeoverPhase::Beside, &slot), "a wake with no hold follows nothing");
+    // The follow is the app's give-back: the phase ends, so a second wake finds nothing.
+    let mut hands = Recorder::default();
+    assert!(bring_back(&mut hands, &slot, true, || None, WayBack::Panic).is_some());
+    assert!(!follows_given_back(TakeoverPhase::Beside, &slot), "acted on once");
+    assert!(!slot.wake_given_back(), "no poster kept, no wake posted");
+    let watch = include_str!("../state/takeover/takeover_watch.rs");
+    assert!(watch.contains("if follows_given_back(self.takeover.phase, &HELD) {"));
+    let tick = include_str!("../state/tick_work.rs");
+    assert!(tick.contains("SystemEvent::HoldGivenBack => self.on_hold_given_back(),"));
+    let guard = include_str!("restore_guard.rs");
+    assert!(guard.contains("HELD.wake_given_back();"), "the guard wakes the app after it gave the hold back");
 }
 
 #[test]

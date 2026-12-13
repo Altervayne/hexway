@@ -42,6 +42,8 @@ pub(in crate::platform) const SETTLE_DELAY_MILLISECONDS: u32 = 250;
 pub enum WatchPurpose {
     Settings,
     CalendarFolder,
+    /// The folder of the Windows taskbar's restore record.
+    RestoreRecord,
 }
 
 /// What a watch wakes for.
@@ -93,6 +95,7 @@ impl FolderWatcher {
         let described = match purpose {
             WatchPurpose::Settings => format!("{} for settings changes", folder.display()),
             WatchPurpose::CalendarFolder => "a calendar file's folder".to_owned(),
+            WatchPurpose::RestoreRecord => "the folder of the note about Windows' taskbar".to_owned(),
         };
 
         let watcher = thread::Builder::new()
