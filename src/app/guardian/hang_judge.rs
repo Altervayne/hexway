@@ -17,11 +17,14 @@ use std::time::Duration;
 use crate::app::takeover::WayBack;
 
 /// How often the guardian looks at Hexway's threads.
-pub(in crate::app) const LOOK_EVERY: Duration = Duration::from_secs(2);
+pub(in crate::app) const LOOK_EVERY: Duration = Duration::from_secs(1);
 /// How long a thread reads hung at every look before Hexway counts as hung.
-pub(in crate::app) const HUNG_FOR: Duration = Duration::from_secs(20);
+/// Windows reads a thread hung only after 5 s without a message, so the
+/// person is asked about 7 s into a hang: a taskbar frozen much longer than
+/// that is one people reboot over.
+pub(in crate::app) const HUNG_FOR: Duration = Duration::from_secs(2);
 /// A gap between looks longer than this is a sleep or a suspend.
-pub(in crate::app) const GAP_LIMIT: Duration = Duration::from_secs(6);
+pub(in crate::app) const GAP_LIMIT: Duration = Duration::from_secs(4);
 /// How long after Wait the same hang is asked about again.
 pub(in crate::app) const ASK_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
