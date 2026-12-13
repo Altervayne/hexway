@@ -35,11 +35,11 @@ fn looks(judge: &mut HangJudge, from: u64, to: u64, looks: ThreadLooks) -> Vec<(
         .collect()
 }
 
-#[test]
-fn the_question_comes_soon_enough_to_beat_a_reboot() {
-    assert!(H + STEP <= 3, "the guardian adds at most 3 s to the 5 s Windows takes");
-    assert!(GAP > STEP, "a gap is longer than one interval");
-}
+// The question comes soon enough to beat a reboot: the guardian adds at most
+// 3 s to the 5 s Windows takes, and a gap is longer than one interval. Held
+// at compile time, so a retune past either fails the build.
+const _: () = assert!(H + STEP <= 3);
+const _: () = assert!(GAP > STEP);
 
 #[test]
 fn threads_idle_in_their_message_wait_never_read_hung() {
