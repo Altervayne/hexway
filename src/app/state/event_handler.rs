@@ -73,6 +73,7 @@ impl WindowEventHandler for AppState {
             || self.on_fullscreen_settle_timer(window, timer)
             || self.on_colour_settle_timer(window, timer)
             || self.on_touch_timer(window, timer)
+            || self.on_start_retry_timer(window, timer)
             || self.on_editor_follow_timer(window, timer)
             || self.on_editor_caret_timer(window, timer)
         {

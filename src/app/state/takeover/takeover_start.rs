@@ -71,9 +71,7 @@ impl AppState {
         }
         if kept && !self.settings.config_file.shell_lock.any() && may_take(settled) {
             let updated = self.takeover.build.is_none() || self.screens.state.shell.kept_on_build != self.takeover.build;
-            if !self.replace_taskbar(updated.then_some(true)) {
-                eprintln!("hexway: the Windows taskbar could not be hidden at start, so Hexway runs beside it");
-            }
+            self.take_at_start(updated.then_some(true));
         }
     }
 

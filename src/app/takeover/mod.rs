@@ -22,6 +22,7 @@ mod record_watch;
 mod record_watch_tests;
 mod recovery;
 mod restore_guard;
+mod start_retry;
 #[cfg(test)]
 mod take_check_tests;
 #[cfg(test)]
@@ -60,13 +61,16 @@ pub(in crate::app) use record_watch::{EndStep, RecordWatch, RecordWatchSide, rec
 pub(in crate::app) use probe_check::{ProbeVerdict, judge_icon_probes, probe_verdict_word, touch_inconclusive_line};
 pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};
 pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
+pub(in crate::app) use start_retry::{RetryStep, StartRetry, explorer_starting};
+#[cfg(test)]
+pub(in crate::app) use start_retry::EXPLORER_STARTING;
 pub(in crate::app) use touch_check::{
-    CommandStep, ShellTouch, TakeStage, TouchOutcome, UnheardShows, forced_failure, judge_appbar_copy, judge_tray_command, touch_detail,
-    touch_failed_line, verdict,
+    CommandStep, ShellTouch, TakeStage, TouchOutcome, UnheardShows, forced_failure, judge_appbar_copy, judge_tray_command, taskbar_not_ready_line,
+    touch_detail, touch_failed_line, verdict,
 };
 pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
 pub(in crate::app) use hold_look::{HoldLook, bring_back, follows_given_back, look_at_hold};
-pub(in crate::app) use way_back::{ShellHands, WayBack, rehide_after_restart, take_over};
+pub(in crate::app) use way_back::{ShellHands, TakeRefusal, WayBack, rehide_after_restart, take_over};
 #[cfg(test)]
 pub(in crate::app) use way_back::RETRY_AFTER;
 pub(in crate::app) use win_key_choice::{KeyChoice, KeySwitch, keep_keys, key_switch, owner_of};

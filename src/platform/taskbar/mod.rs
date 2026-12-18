@@ -7,6 +7,7 @@
 
 // Submodules.
 mod badge_switch;
+mod explorer_look;
 mod holder;
 mod machine;
 mod probe_place;
@@ -22,6 +23,7 @@ mod touch_probe;
 mod windows_taskbar;
 
 pub use badge_switch::taskbar_badges_shown;
+pub use explorer_look::{ExplorerLook, look_at_explorer};
 pub(in crate::platform) use badge_switch::reread_taskbar_badges;
 pub use machine::{machine_guid, windows_build};
 pub use holder::{own_process, process_runs};

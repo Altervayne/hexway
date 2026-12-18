@@ -12,7 +12,7 @@ use std::time::Duration;
 use super::probe_check::{ProbeDoubt, ProbeVerdict, judge_icon_probe, judge_icon_probes, touch_inconclusive_line};
 use super::touch_check::{
     COMMAND_WAIT, CommandStep, ShellTouch, TouchOutcome, UNHEARD_LIMIT, UNHEARD_SPAN, UnheardShows, forced_touch_of, judge_appbar_copy,
-    judge_tray_command, touch_detail, touch_failed_line, verdict,
+    judge_tray_command, taskbar_not_ready_line, touch_detail, touch_failed_line, verdict,
 };
 use crate::platform::{CopyReading, ScreenRectangle, SystemPanel, TrayCommandLook};
 use crate::tray::{IconMessage, IconProbe, PROBE_STATE, PROBE_UID, ProbeCalls, ProbeLook, ProbePlace, RectPart, RectRequest, TrayCommand};
@@ -236,4 +236,15 @@ fn a_failed_check_says_its_touch_its_build_and_what_followed_in_one_line() {
     let badges = touch_failed_line(ShellTouch::Taskband, Some(26200), TouchOutcome::BadgesOff);
     assert!(badges.contains("taskband") && badges.contains("26200") && !badges.contains('\n'));
     assert_eq!(touch_detail(ShellTouch::FirstTray, Some(26100)), "(touch=first_tray build=26100)");
+}
+
+#[test]
+fn a_start_refused_while_explorer_had_just_started_says_its_taskbar_was_not_ready_not_that_windows_changed() {
+    let line = taskbar_not_ready_line(ShellTouch::HideWindows, Some(26300), 4);
+    assert_eq!(
+        line,
+        "hexway: Explorer had just started and its taskbar was not ready yet after 4 tries (hide_windows on Windows build 26300), so the Windows taskbar was not hidden"
+    );
+    assert!(!line.contains("no longer works") && line.is_ascii());
+    assert!(taskbar_not_ready_line(ShellTouch::AutoHide, None, 1).contains("auto_hide on Windows build unread"));
 }

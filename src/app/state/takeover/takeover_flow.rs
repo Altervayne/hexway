@@ -12,8 +12,9 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::takeover_retry::TakeRefused;
 use crate::app::takeover::{
-    BY_TAKE, HELD, KeySwitch, TakeoverPhase, TouchOutcome, WayBack, bring_back, give_back_detail, keep_keys, lock_held_detail,
+    BY_TAKE, HELD, KeySwitch, TakeoverPhase, WayBack, bring_back, give_back_detail, keep_keys, lock_held_detail,
     may_take, owner_of, refusal_detail, take_over, unix_now, unsettled_detail,
 };
 use crate::config::{save_shell_kept, save_shell_off};
@@ -29,6 +30,7 @@ const LINE_SHOWN: Duration = Duration::from_secs(30);
 impl AppState {
     /// Do what the Windows taskbar page asks.
     pub(in crate::app::state) fn act_on_taskbar_action(&mut self, action: TaskbarAction) {
+        self.stop_start_retry();
         match action {
             TaskbarAction::OpenFlow => self.takeover.flow_open = true,
             TaskbarAction::CloseFlow => {
@@ -74,32 +76,42 @@ impl AppState {
 
     /// Whether `config.ini` locks the takeover off, or this PC cannot keep
     /// its note about the taskbar.
-    fn takeover_barred(&self) -> bool {
+    pub(super) fn takeover_barred(&self) -> bool {
         let side = &self.takeover;
         self.settings.config_file.shell_lock.replace.is_some() || side.record.is_none() || side.installation.is_none()
     }
 
-    /// Take the Windows taskbar's place: on a trial when `trial` says so
-    /// (and whether a Windows feature update asks again), else kept at once.
-    /// Returns whether it was taken.
+    /// Take the Windows taskbar's place as the person asks, which ends a
+    /// start's tries: on a trial when `trial` says so (and whether a Windows
+    /// feature update asks again), else kept at once. Returns whether it was
+    /// taken.
     pub(in crate::app::state) fn replace_taskbar(&mut self, trial: Option<bool>) -> bool {
+        self.stop_start_retry();
+        let taken = self.take_taskbar(trial);
+        if let Err(refused) = taken {
+            self.say_take_refused(refused, None);
+        }
+        taken.is_ok()
+    }
+
+    /// Take the Windows taskbar's place on a trial as `trial` says. A
+    /// refusal is traced and on stderr; its lines are the caller's to say.
+    pub(super) fn take_taskbar(&mut self, trial: Option<bool>) -> Result<(), TakeRefused> {
         if self.takeover.phase.holds() || self.takeover_barred() {
-            return false;
+            return Err(TakeRefused::Barred);
         }
         // Held through the settle and the take, so no other process settles
         // the record between them or while the take changes Windows.
         let Some(lock) = SettleLock::take() else {
             eprintln!("hexway: the Windows taskbar is being settled by another process, so it is not hidden");
             trace_start("take refused", || lock_held_detail(BY_TAKE));
-            self.say_taskbar_line(copy::TASKBAR_NOT_HIDDEN, Some(LineOffer::RetryTaskbar));
-            return false;
+            return Err(TakeRefused::Before);
         };
         let settled = self.settle_taskbar_record(BY_TAKE);
         if !may_take(settled) {
             eprintln!("hexway: an earlier hold of the Windows taskbar is not settled, so it is not hidden");
             trace_start("take refused", || unsettled_detail(settled));
-            self.say_taskbar_line(copy::TASKBAR_NOT_HIDDEN, Some(LineOffer::RetryTaskbar));
-            return false;
+            return Err(TakeRefused::Before);
         }
         let taken = take_over(self, own_process(), unix_now());
         drop(lock);
@@ -112,11 +124,7 @@ impl AppState {
                 self.release_guardian();
                 eprintln!("hexway: the Windows taskbar was not hidden: {refusal:?}");
                 trace_start("take refused", || refusal_detail(refusal));
-                if let Some(touch) = refusal.touch() {
-                    self.say_touch_failed(touch, TouchOutcome::NotHidden);
-                }
-                self.say_taskbar_line(copy::TASKBAR_NOT_HIDDEN, Some(LineOffer::RetryTaskbar));
-                return false;
+                return Err(TakeRefused::Take(refusal));
             }
         };
         self.start_touch_watch();
@@ -133,7 +141,7 @@ impl AppState {
         self.after_taskbar_changed();
         self.show_takeover_chip();
         self.sync_win_key_hook();
-        true
+        Ok(())
     }
 
     /// Keep the trial: the choice is written for this installation and build,
@@ -165,6 +173,7 @@ impl AppState {
     /// gave back, after a panic, has the taskbar shown once more and the tray
     /// let go, and leaves the app's own state to follow.
     pub(in crate::app::state) fn bring_taskbar_back(&mut self, way: WayBack) {
+        self.stop_start_retry();
         if matches!(way, WayBack::TurnedOff | WayBack::ResetAll) {
             self.forget_kept_taskbar();
         }

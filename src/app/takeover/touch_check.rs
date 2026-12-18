@@ -208,6 +208,16 @@ pub(in crate::app) fn touch_failed_line(touch: ShellTouch, build: Option<u32>, o
     }
 }
 
+/// The line said instead of `touch_failed_line` when the check of `touch`
+/// refused the last of a start's `tries` while Explorer had just started:
+/// its taskbar was not ready yet, on Windows build `build`.
+pub(in crate::app) fn taskbar_not_ready_line(touch: ShellTouch, build: Option<u32>, tries: usize) -> String {
+    let (touch, build) = (touch.name(), build.map_or_else(|| "unread".to_owned(), |build| build.to_string()));
+    format!(
+        "hexway: Explorer had just started and its taskbar was not ready yet after {tries} tries ({touch} on Windows build {build}), so the Windows taskbar was not hidden"
+    )
+}
+
 /// The detail of the trace line for a failed check of `touch`.
 pub(in crate::app) fn touch_detail(touch: ShellTouch, build: Option<u32>) -> String {
     let build = build.map_or_else(|| "unread".to_owned(), |build| build.to_string());

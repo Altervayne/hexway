@@ -11,13 +11,15 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::hang_judge::{
-    Choice, HangJudge, HangStep, LOOK_EVERY, ThreadLooks, asked_line, choice_line, end_failed_line, responds_line,
-    thread_token, unasked_line,
+    Choice, HangJudge, HangStep, LOOK_EVERY, ThreadLooks, asked_line, choice_line, end_failed_line, explorer_busy,
+    explorer_busy_line, responds_line, thread_token, unasked_line,
 };
 use super::question_words::question_words;
 use super::say;
 use crate::app::takeover::{WayBack, unix_now};
-use crate::platform::{HangAnswer, HangQuestion, WatchedHexway, hang_ask_forced, look_at_threads, trace_start};
+use crate::platform::{
+    HangAnswer, HangQuestion, WatchedHexway, hang_ask_forced, look_at_explorer, look_at_threads, trace_start,
+};
 
 /// The watch, its clock counted from its start.
 pub(super) struct HangWatch {
@@ -64,8 +66,14 @@ impl HangWatch {
     pub(super) fn look(&mut self) {
         self.next_look = Instant::now() + LOOK_EVERY;
         let threads = look_at_threads(self.process_id);
-        match self.judge.look(self.at(), ThreadLooks { ui: threads.ui, tray: threads.tray }) {
+        // Explorer is looked at only while the UI thread reads hung.
+        let explorer_busy = threads.ui == Some(true) && explorer_busy(look_at_explorer());
+        match self.judge.look(self.at(), ThreadLooks { ui: threads.ui, tray: threads.tray, explorer_busy }) {
             HangStep::Nothing => {}
+            HangStep::ExplorerBusy => {
+                trace_start("guardian hang waits on explorer", String::new);
+                say(&explorer_busy_line(unix_now()));
+            }
             HangStep::Hung(thread) => {
                 trace_start("guardian hang", || format!("(thread={} asks=no)", thread_token(thread)));
             }

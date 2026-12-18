@@ -24,6 +24,7 @@ mod takeover_guardian;
 mod takeover_page;
 mod takeover_record;
 mod takeover_repair;
+mod takeover_retry;
 mod takeover_start;
 mod takeover_touches;
 mod takeover_watch;
@@ -35,7 +36,7 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::screens::NoticeWindow;
 use crate::app::takeover::{
-    BandCheck, BandFollow, HELD, Held, RecordWatchSide, RehideWatch, RestoreGuard, ShellHands, ShellTouch, TakeStage, TakeoverPhase, forced_failure, unix_now,
+    BandCheck, BandFollow, HELD, Held, RecordWatchSide, RehideWatch, RestoreGuard, ShellHands, ShellTouch, StartRetry, TakeStage, TakeoverPhase, forced_failure, unix_now,
 };
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
@@ -78,6 +79,8 @@ pub(super) struct TakeoverSide {
     pub(super) keys_refused: Option<crate::app::takeover::KeySwitch>,
     /// The last hold ended without Hexway giving the taskbar back.
     pub(super) unclean: bool,
+    /// The tries of the take Hexway's start makes.
+    start_retry: StartRetry,
     /// The busy marks the host carries for a setup, as last put there.
     pub(super) marked_busy: u32,
     /// The record is being settled, which reads the taskbar's state too.
@@ -112,6 +115,7 @@ impl Default for TakeoverSide {
             chip: None,
             keys_refused: None,
             unclean: false,
+            start_retry: StartRetry::default(),
             marked_busy: 0,
             settling: false,
             guardian: takeover_guardian::GuardianSide::default(),
