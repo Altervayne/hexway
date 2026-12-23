@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::{
-    BarSpec, ScreenPart, bar_screens, bar_showing, carry_orders, handle_showing, main_or_first, main_showing, notice_part,
+    BarSpec, ScreenPart, bar_screens, bar_showing, carry_orders, handle_showing, hive_host, main_or_first, main_showing, notice_part,
     order_bars, part_showing, window_buttons,
 };
 use crate::app::windows::shared_order::{order_of, store_order};
@@ -240,5 +240,27 @@ fn a_dragged_order_passes_to_the_bar_that_takes_its_place_on_its_screen() {
             carry_orders(&gone, &bars, &mut kept);
             assert!(kept[1] == (heir(SECOND), vec![4]), "a bar's own order stays");
         }
+    }
+}
+
+#[test]
+fn a_new_hive_is_named_where_hives_show_else_on_the_bar_asked_from() {
+    let from = |bars: &[Seen], device: &str, part: BarPart| {
+        let asked = bars.iter().find(|bar| bar.device == device && bar.spec.part == part).expect("that bar");
+        let host = hive_host(bars, asked.handle);
+        at(bars, bars.iter().position(|bar| bar.handle == host).expect("a bar"))
+    };
+    for bars in both_orders(DOCKS) {
+        assert_eq!(from(&bars, SECOND, BarPart::TopBar), (SECOND, BarPart::Dock), "the dock below");
+        assert_eq!(from(&bars, FIRST, BarPart::TopBar), (SECOND, BarPart::Dock), "a second screen's dock holds no hive");
+    }
+    let bare = format!("[{FIRST}]\nprofile = minimal\n");
+    for bars in both_orders(&bare) {
+        assert_eq!(from(&bars, FIRST, BarPart::Whole), (SECOND, BarPart::Whole), "the main screen shows them");
+        assert_eq!(from(&bars, SECOND, BarPart::Whole), (SECOND, BarPart::Whole));
+    }
+    let none = format!("[{FIRST}]\nprofile = minimal\n[{SECOND}]\nprofile = minimal\n");
+    for bars in both_orders(&none) {
+        assert_eq!(from(&bars, FIRST, BarPart::Whole), (FIRST, BarPart::Whole), "no bar shows them");
     }
 }

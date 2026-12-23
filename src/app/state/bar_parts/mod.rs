@@ -68,6 +68,17 @@ pub(super) fn handle_showing(bars: &[impl ScreenPart], handle: WindowHandle, mod
     index.map_or(handle, |index| bars[part_showing(bars, index, module)].handle())
 }
 
+/// The bar a new hive's naming popover opens on, asked for from the bar
+/// `handle`: the one of that screen that shows hives, else the main screen's,
+/// else any that does, else `handle` itself, which shows none.
+pub(super) fn hive_host(bars: &[impl ScreenPart], handle: WindowHandle) -> WindowHandle {
+    let here = handle_showing(bars, handle, BarModule::Hives);
+    bars.iter()
+        .filter(|bar| bar.spec().lineup.contains(BarModule::Hives))
+        .min_by_key(|bar| (bar.handle() != here, !bar.spec().is_main))
+        .map_or(handle, |bar| bar.handle())
+}
+
 /// The bar a notice or a chip of the screen of the one at `index` stands by:
 /// the top bar when there is one.
 pub(super) fn notice_part(bars: &[impl ScreenPart], index: usize) -> usize {

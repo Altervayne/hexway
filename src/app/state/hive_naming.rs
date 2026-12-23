@@ -14,6 +14,7 @@ use super::hive_words::SUGGESTED_NAME;
 use crate::config::{HiveMode, HiveRecord};
 use crate::platform::WindowHandle;
 use crate::render::theme::OBJECT_COLOURS;
+use crate::render::{DpiScale, LogicalRect};
 use crate::ui::{FIRST_COLOURS, FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
 
 impl AppState {
@@ -81,12 +82,13 @@ impl AppState {
         } else {
             self.flyout.return_to
         };
-        self.open_flyout(
-            bar,
-            WindowButtonHit::Slot(hive_key(&hive.id)),
-            flyout,
-            return_to,
-        );
+        let hit = WindowButtonHit::Slot(hive_key(&hive.id));
+        self.flyout.anchor = self.bars.iter().find(|instance| instance.handle == bar).and_then(|instance| {
+            let (bounds, scale) = (instance.handle.screen_bounds(), DpiScale::from_dots_per_inch(instance.dpi));
+            let size = (scale.physical_to_logical(bounds.width()), scale.physical_to_logical(bounds.height()));
+            standing_anchor(instance.bar.window_button_rect(hit), size)
+        });
+        self.open_flyout(bar, hit, flyout, return_to);
     }
 
     /// The naming popover's Done: save what it shows.
@@ -115,6 +117,14 @@ impl AppState {
     }
 }
 
+/// Where the popover stands on a bar `width` by `height` that shows no
+/// `button` for the hive: at the bar's own middle, held there while it is up.
+/// `None` while the button shows, which it follows.
+fn standing_anchor(button: Option<LogicalRect>, (width, height): (f32, f32)) -> Option<LogicalRect> {
+    let (x, y) = (width / 2.0, height / 2.0);
+    button.is_none().then_some(LogicalRect { left: x, top: y, right: x, bottom: y })
+}
+
 /// The mode Done writes: `None` while what the popover shows is what the hive
 /// has, `written` its own mode and `shown` the one it was opened with, so a
 /// hive with no mode of its own gets one only when the person picks it.
@@ -128,4 +138,22 @@ pub(super) fn chosen_mode(
         false => HiveMode::OnTop,
     };
     (chosen != written.unwrap_or(shown)).then_some(chosen)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::standing_anchor;
+    use crate::render::LogicalRect;
+
+    #[test]
+    fn the_popover_follows_the_hives_button_and_stands_at_the_bars_middle_without_one() {
+        let button = LogicalRect { left: 100.0, top: 0.0, right: 140.0, bottom: 40.0 };
+        assert_eq!(standing_anchor(Some(button), (1920.0, 48.0)), None);
+        let middle = LogicalRect { left: 960.0, top: 24.0, right: 960.0, bottom: 24.0 };
+        assert_eq!(standing_anchor(None, (1920.0, 48.0)), Some(middle));
+    }
 }

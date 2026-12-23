@@ -137,7 +137,7 @@ impl AppState {
         self.drop_hover_card();
         let kind = flyout.kind();
         self.settle_exit(SurfaceId::Flyout, (self.flyout.leaving, kind), true);
-        if !matches!(kind, FlyoutKind::BarMenu | FlyoutKind::Capture | FlyoutKind::QuickLink) {
+        if !matches!(kind, FlyoutKind::BarMenu | FlyoutKind::Capture | FlyoutKind::QuickLink | FlyoutKind::Naming) {
             self.flyout.anchor = None;
         }
         self.flyout.flyout = Some(flyout);

@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::bar_parts::handle_showing;
+use super::bar_parts::hive_host;
 use super::hive_screens::HiveScreen;
 use super::hive_words::{
     ADDED, ADDED_MANY, CREATED, HISTORY_ADD, HISTORY_NEW, NOT_ADDED, SUGGESTED_NAME, hive_phrase,
@@ -17,7 +17,7 @@ use super::hive_words::{
 use crate::app::windows::identity::{app_user_model_id, program_path};
 use crate::app::windows::model::WindowEntry;
 use crate::config::{
-    BarModule, CaptureContext, CapturedPlace, CapturedWindow, NewHive, PixelBox, SeenScreen, add_all_to_hive,
+    CaptureContext, CapturedPlace, CapturedWindow, NewHive, PixelBox, SeenScreen, add_all_to_hive,
     capture_rect, create_hive, utc_stamp,
 };
 use crate::platform::{ScreenRectangle, WindowHandle, WindowSnapshot, snapshot_windows};
@@ -164,8 +164,8 @@ impl AppState {
         }
         if let Some(created) = self.hive_named(&id) {
             self.seed_bindings(&created, &[], &handles);
-            // Asked for from a top bar, its button is on the dock below.
-            let bar = handle_showing(&self.bars, bar, BarModule::Hives);
+            // Asked for from a bar that shows no hives, its button is elsewhere.
+            let bar = hive_host(&self.bars, bar);
             if let Some(index) = self.bars.iter().position(|instance| instance.handle == bar) {
                 self.draw_bar_now(index);
             }
