@@ -9,7 +9,7 @@
 //! itself, as the shell reads it, never beside one its package gives.
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER, PROPERTYKEY};
+use windows::Win32::Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER, HWND, PROPERTYKEY};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantClear};
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::FindWindowExW;
 use windows::core::{GUID, PCWSTR, PWSTR, w};
 
 // -- Crate Imports --
-use super::foreign_window::{ForeignWindow, process_facts, process_of};
+use super::foreign_window::{ForeignWindow, class_of, process_facts, process_of};
 use super::shell_windows::{EXPLORER_CLASS, explorer_folder};
 
 /// `System.AppUserModel.ID`, defined locally as the app list defines it.
@@ -170,13 +170,24 @@ fn hosted_process(frame: ForeignWindow) -> Option<u32> {
     process_of(core).filter(|process_id| *process_id != frame.process_id())
 }
 
+/// The process of the app `window` shows: for a Store app's frame the one it
+/// hosts, else its own. Local reads; nothing is sent to the window.
+pub(in crate::platform) fn app_process(window: HWND) -> Option<u32> {
+    let frame = ForeignWindow::from_handle(window)?;
+    Some(app_process_of(&class_of(window), frame.process_id(), || hosted_process(frame)))
+}
+
+fn app_process_of(class_name: &str, own: u32, hosted: impl FnOnce() -> Option<u32>) -> u32 {
+    if class_name == FRAME_CLASS { hosted().unwrap_or(own) } else { own }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{process_app_user_model_id, read_app_id};
+    use super::{app_process_of, process_app_user_model_id, read_app_id};
     use windows::Win32::Foundation::{APPMODEL_ERROR_NO_APPLICATION, ERROR_INSUFFICIENT_BUFFER};
 
     const PHOTOS: &str = "Microsoft.Windows.Photos_8wekyb3d8bbwe!App";
@@ -212,5 +223,12 @@ mod tests {
     #[ignore = "asks a real process: this test run's own, which runs no package"]
     fn this_unpackaged_process_runs_no_app() {
         assert_eq!(process_app_user_model_id(std::process::id()), None);
+    }
+
+    #[test]
+    fn a_store_frame_stands_for_the_app_it_hosts_and_any_other_window_for_itself() {
+        assert_eq!(app_process_of("ApplicationFrameWindow", 4, || Some(8)), 8);
+        assert_eq!(app_process_of("ApplicationFrameWindow", 4, || None), 4, "hosting nothing yet");
+        assert_eq!(app_process_of("Notepad", 4, || Some(8)), 4);
     }
 }

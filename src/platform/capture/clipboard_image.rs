@@ -124,19 +124,28 @@ fn fill_marked(unlisted: bool, mut fill: impl FnMut(Fill) -> Result<(), CopyFail
     result
 }
 
+/// `open_with_schedule` as a copy the person waits for tries it.
+pub(in crate::platform) fn open_with_retries(open: impl FnMut() -> Result<(), u32>, pause: impl FnMut(Duration)) -> Result<(), CopyFailure> {
+    open_with_schedule(&[OPEN_PAUSE; OPEN_ATTEMPTS as usize - 1], open, pause)
+}
+
 /// Open the clipboard with `open`, which gives the Windows error code of a
-/// refusal. A held clipboard is tried again after `pause`, up to the number
-/// of attempts, then reported as busy; any other refusal ends it at once.
-pub(in crate::platform) fn open_with_retries(mut open: impl FnMut() -> Result<(), u32>, mut pause: impl FnMut(Duration)) -> Result<(), CopyFailure> {
-    for attempt in 1..=OPEN_ATTEMPTS {
-        match open() {
-            Ok(()) => return Ok(()),
-            Err(CLIPBOARD_HELD) if attempt < OPEN_ATTEMPTS => pause(OPEN_PAUSE),
-            Err(CLIPBOARD_HELD) => return Err(CopyFailure::Busy),
-            Err(code) => return Err(CopyFailure::Failed(code)),
+/// refusal. A held clipboard is tried again after each of `pauses`, handed to
+/// `pause` in turn, then reported as busy; any other refusal ends it at once.
+pub(in crate::platform) fn open_with_schedule(
+    pauses: &[Duration],
+    mut open: impl FnMut() -> Result<(), u32>,
+    mut pause: impl FnMut(Duration),
+) -> Result<(), CopyFailure> {
+    let mut pauses = pauses.iter();
+    loop {
+        match (open(), pauses.next()) {
+            (Ok(()), _) => return Ok(()),
+            (Err(CLIPBOARD_HELD), Some(next)) => pause(*next),
+            (Err(CLIPBOARD_HELD), None) => return Err(CopyFailure::Busy),
+            (Err(code), _) => return Err(CopyFailure::Failed(code)),
         }
     }
-    Err(CopyFailure::Busy)
 }
 
 /// The image as a `CF_DIBV5` block: the 124-byte header, then the rows
@@ -185,9 +194,10 @@ fn dib_v5(pixels: &ImagePixels) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CopyFailure, Fill, HEADER_BYTES, OPEN_ATTEMPTS, dib_v5, fill_marked, open_with_retries};
+    use super::{CopyFailure, Fill, HEADER_BYTES, OPEN_ATTEMPTS, dib_v5, fill_marked, open_with_retries, open_with_schedule};
     use crate::platform::ImagePixels;
     use std::cell::{Cell, RefCell};
+    use std::time::Duration;
 
     /// The steps a fill took on a fake clipboard that refuses `refused`.
     fn filled(unlisted: bool, refused: Option<Fill>) -> (Result<(), CopyFailure>, Vec<Fill>) {
@@ -283,5 +293,26 @@ mod tests {
             |_| {},
         );
         assert_eq!((refused, tries.get()), (Err(CopyFailure::Failed(1400)), 1));
+    }
+
+    #[test]
+    fn a_held_clipboard_is_tried_once_more_than_its_schedule_has_pauses() {
+        let schedule = [15, 30, 60].map(Duration::from_millis);
+        for (refusals, expected, tries) in [(0, Ok(()), 1), (3, Ok(()), 4), (9, Err(CopyFailure::Busy), 4)] {
+            let (tried, paused) = (Cell::new(0), RefCell::new(Vec::new()));
+            let opened = open_with_schedule(
+                &schedule,
+                || {
+                    tried.set(tried.get() + 1);
+                    if tried.get() > refusals { Ok(()) } else { Err(5) }
+                },
+                |pause| paused.borrow_mut().push(pause),
+            );
+            assert_eq!((opened, tried.get()), (expected, tries));
+            assert_eq!(paused.into_inner(), schedule[..tries - 1]);
+        }
+        let shipped = RefCell::new(Vec::new());
+        let _ = open_with_retries(|| Err(5), |pause| shipped.borrow_mut().push(pause));
+        assert_eq!(shipped.into_inner(), [Duration::from_millis(30); 4]);
     }
 }

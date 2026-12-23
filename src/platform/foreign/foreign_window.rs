@@ -249,6 +249,14 @@ pub fn process_facts(process_id: u32) -> ProcessFacts {
     }
 }
 
+/// Whether `programs` lists the program at `image_path`. An entry is a full
+/// path or a file name, lower-cased; the path is read ignoring ASCII case.
+pub(in crate::platform) fn is_listed_program(programs: &[String], image_path: &str) -> bool {
+    let full = image_path.to_ascii_lowercase();
+    let name = full.rsplit(['\\', '/']).next().unwrap_or(full.as_str());
+    programs.iter().any(|entry| *entry == full || *entry == name)
+}
+
 /// When `process_id` started, zero when it cannot be read.
 pub(in crate::platform) fn process_start(process_id: u32) -> u64 {
     // SAFETY: opens a query-only handle, closed below.
@@ -291,7 +299,7 @@ fn printable(raw: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{ForeignWindow, printable, window_owner};
+    use super::{ForeignWindow, is_listed_program, printable, window_owner};
     use windows::Win32::UI::WindowsAndMessaging::GetDesktopWindow;
 
     #[test]
@@ -321,5 +329,27 @@ mod tests {
         let owner = window_owner(desktop.0 as isize).expect("the desktop window has an owner");
         assert_eq!(window_owner(desktop.0 as isize), Some(owner), "read twice, the same owner");
         assert_eq!(window_owner(0), None);
+    }
+
+    #[test]
+    fn a_program_is_listed_by_its_full_path_or_its_file_name() {
+        let path = r"C:\Games\Shooter\Shooter.EXE";
+        for (entry, listed) in [
+            ("shooter.exe", true),
+            (r"c:\games\shooter\shooter.exe", true),
+            ("Shooter.exe", false),
+            ("shooter", false),
+            (r"shooter\shooter.exe", false),
+            (r"d:\games\shooter\shooter.exe", false),
+            ("ooter.exe", false),
+            ("", false),
+        ] {
+            assert_eq!(is_listed_program(&[entry.to_owned()], path), listed, "{entry}");
+        }
+        assert!(is_listed_program(&["other.exe".to_owned(), "shooter.exe".to_owned()], path));
+        assert!(is_listed_program(&["a.exe".to_owned()], "a.exe"), "a path of a name alone");
+        assert!(is_listed_program(&["a.exe".to_owned()], "c:/tools/A.exe"));
+        assert!(!is_listed_program(&["\u{e9}.exe".to_owned()], "c:\\\u{c9}.exe"), "only ASCII letters fold");
+        assert!(!is_listed_program(&[], path));
     }
 }

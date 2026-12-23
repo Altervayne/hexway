@@ -103,9 +103,7 @@ pub(super) fn foreground_excluded(excluded: &[String]) -> bool {
         if read.is_err() {
             return false;
         }
-        let full = String::from_utf16_lossy(&buffer[..length as usize]).to_ascii_lowercase();
-        let name = full.rsplit(['\\', '/']).next().unwrap_or(full.as_str());
-        excluded.iter().any(|entry| *entry == full || *entry == name)
+        crate::platform::foreign::is_listed_program(excluded, &String::from_utf16_lossy(&buffer[..length as usize]))
     }
 }
 

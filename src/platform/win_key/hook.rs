@@ -268,3 +268,44 @@ fn gate_open(config: &WinKeyConfig) -> bool {
     let excluded = &config.exclusions;
     gate_allows(config.takes_anything(), !excluded.is_empty(), || inject::foreground_excluded(excluded))
 }
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::inject::foreground_excluded;
+    use crate::platform::foreign::{process_facts, process_of};
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+
+    /// The full path of the program in front, when there is one to read.
+    fn front() -> Option<String> {
+        // SAFETY: returns the foreground window's handle and takes nothing.
+        let path = process_facts(process_of(unsafe { GetForegroundWindow() })?).image_path;
+        // The hook reads no path longer than this.
+        (!path.is_empty() && path.encode_utf16().count() < 260).then(|| path.to_ascii_lowercase())
+    }
+
+    /// The hook's answers for the program in front by its path, its file name,
+    /// a part of its name and none; `None` while the front keeps changing.
+    fn answers() -> Option<(bool, [bool; 4])> {
+        (0..50).find_map(|_| {
+            let before = front();
+            let path = before.clone().unwrap_or_else(|| r"c:\nobody\nobody.exe".to_owned());
+            let name = path.rsplit('\\').next().unwrap_or_default();
+            let lists = [vec![path.clone()], vec!["other.exe".to_owned(), name.to_owned()], vec![name[1..].to_owned()], vec![]];
+            let given = lists.map(|list| foreground_excluded(&list));
+            (front() == before).then_some((before.is_some(), given))
+        })
+    }
+
+    #[test]
+    fn the_program_in_front_is_excluded_by_its_path_or_its_file_name() {
+        match answers() {
+            Some((true, given)) => assert_eq!(given, [true, true, false, false]),
+            Some((false, given)) => assert_eq!(given, [false; 4], "nothing in front"),
+            None => println!("the front kept changing: nothing was checked"),
+        }
+    }
+}
