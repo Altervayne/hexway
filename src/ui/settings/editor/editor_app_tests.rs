@@ -1,7 +1,7 @@
 //! An app step's field: it shows the app by its listed name, typing in it
 //! lists the matching apps under it, and only a pick changes what opens.
 
-use super::model::{AppChoice, EditorItem, EditorModel};
+use super::model::{AppChoice, EditorItem, EditorModel, RematchedStep};
 use super::record_open::{RecordOpen, RecordRequest};
 use super::record_rows;
 use super::rows::{EditorRow, Field};
@@ -69,6 +69,29 @@ fn an_app_step_shows_its_app_by_name_and_never_as_a_path() {
         super::editor_text(&view.model.editor, field),
         "Contoso Mail"
     );
+}
+
+#[test]
+fn a_step_re_matched_after_an_update_names_the_app_it_opens_and_keeps_what_it_stores() {
+    let mut view = view();
+    let field = RowId::Editor(EditorRow::StepField(0, Field::App));
+    let row = RowId::Editor(EditorRow::Step(0));
+    let says = |view: &SettingsView| {
+        super::row_words(&view.model.editor, row, Catalog::english()).map(|(says, _)| says).unwrap_or_default()
+    };
+    view.model.editor.apps[0].parsing_name = "Contoso.Mail.2!App".to_owned();
+    assert_eq!(super::editor_text(&view.model.editor, field), "Contoso.Mail!App", "no app stands for it");
+    view.model.editor.rematched = vec![RematchedStep {
+        section: "routine_step.r1.s1".to_owned(),
+        parsing_name: "Contoso.Mail.2!App".to_owned(),
+    }];
+    assert_eq!(super::editor_text(&view.model.editor, field), "Contoso Mail");
+    assert!(says(&view).contains("Contoso Mail"), "{}", says(&view));
+    assert!(!says(&view).contains("Contoso.Mail"), "{}", says(&view));
+    view.begin_field(Some(field));
+    assert!(view.leave_field().is_none(), "showing it writes nothing");
+    let step = view.model.editor.step(0).expect("the step");
+    assert_eq!(step.keys.value("target"), Some("app:Contoso.Mail!App"));
 }
 
 #[test]

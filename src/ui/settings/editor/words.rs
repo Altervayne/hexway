@@ -140,7 +140,7 @@ pub(in crate::ui) fn step_says(
             catalog.fill(copy::SAYS_OPEN, [&bare_target(keys)])
         }
         StepKind::OpenApp => {
-            let name = super::values::app_name_of(model, &bare_target(keys));
+            let name = super::values::app_name_of(model, keys);
             catalog.fill(copy::SAYS_OPEN, [&name])
         }
         StepKind::Run => {

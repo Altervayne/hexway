@@ -44,7 +44,7 @@ pub(in crate::ui) use draw_steps::StepAction;
 pub(in crate::ui) use draw_zones::template_widths;
 pub use hive_editor::{HiveAction, HiveLine, HiveZone, MemberLine};
 pub use model::{
-    ActionChoice, AppChoice, EditorItem, EditorModel, EditorRun, HiveChoice, WindowChoice,
+    ActionChoice, AppChoice, EditorItem, EditorModel, EditorRun, HiveChoice, RematchedStep, WindowChoice,
 };
 pub(in crate::ui) use model::DraftKind;
 pub(in crate::ui) use zones::template_of;

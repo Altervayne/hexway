@@ -141,14 +141,15 @@ pub(in crate::ui) fn follow_typing(model: &mut EditorModel, row: RowId, text: &s
     }
 }
 
-/// The name the app `parsing_name` is listed by, or the name itself for an
-/// app not installed here.
-pub(in crate::ui) fn app_name_of(model: &EditorModel, parsing_name: &str) -> String {
-    model
-        .apps
-        .iter()
-        .find(|app| app.parsing_name.eq_ignore_ascii_case(parsing_name))
-        .map_or_else(|| parsing_name.to_owned(), |app| app.name.clone())
+/// The name of the app the record `keys` opens: as listed, by its new entry
+/// when an update left the stored one off the list, or the stored name
+/// itself for an app not installed here.
+pub(in crate::ui) fn app_name_of(model: &EditorModel, keys: &RecordKeys) -> String {
+    let stored = bare_target(keys);
+    let rematched = model.rematched.iter().find(|step| step.section.eq_ignore_ascii_case(&keys.section));
+    let opened = rematched.map_or(stored.as_str(), |step| step.parsing_name.as_str());
+    let listed = model.apps.iter().find(|app| app.parsing_name.eq_ignore_ascii_case(opened));
+    listed.map(|app| app.name.clone()).unwrap_or(stored)
 }
 
 /// The text an editor row's field shows when it takes the focus.
@@ -164,7 +165,7 @@ pub(in crate::ui) fn editor_text(model: &EditorModel, id: RowId) -> String {
     };
     match field {
         Field::Target => bare_target(keys),
-        Field::App => app_name_of(model, &bare_target(keys)),
+        Field::App => app_name_of(model, keys),
         Field::Program => value("program"),
         Field::Folder => value("folder"),
         Field::Query => value("query"),

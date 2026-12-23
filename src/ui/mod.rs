@@ -90,7 +90,7 @@ pub use overlays::{
 };
 pub use settings::editor::{
     ActionChoice, AppChoice, EditorItem, EditorModel, EditorRun, HiveAction, HiveChoice, HiveLine, HiveZone,
-    MemberLine, RecordOpen, RecordRequest, WindowChoice,
+    MemberLine, RecordOpen, RecordRequest, RematchedStep, WindowChoice,
 };
 pub use settings::{
     ClipboardSpace, BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, ColourAction, ColoursModel, GroundVerdict, TrayLine, WindowsTrayLine, ChordKey, ChordKeyEvent,

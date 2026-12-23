@@ -30,6 +30,16 @@ pub struct AppChoice {
     pub parsing_name: String,
 }
 
+/// A routine step whose stored app is listed under a new entry since an
+/// update: the app it opens now. The step keeps what it stores.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RematchedStep {
+    /// `routine_step.<routine>.<step>`.
+    pub section: String,
+    /// The app's AppsFolder name now.
+    pub parsing_name: String,
+}
+
 /// A window open now, whose facts can fill a step's matcher.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowChoice {
@@ -79,6 +89,7 @@ pub struct EditorModel {
     pub routines: Vec<EditorItem>,
     pub commands: Vec<EditorItem>,
     pub apps: Vec<AppChoice>,
+    pub rematched: Vec<RematchedStep>,
     pub windows: Vec<WindowChoice>,
     pub hives: Vec<HiveChoice>,
     pub actions: Vec<ActionChoice>,

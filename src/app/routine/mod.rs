@@ -33,7 +33,7 @@ use crate::ui::StationState;
 use crate::ui::copy::Phrase;
 
 use notice::Notice;
-pub(super) use step_app::{own_runs, rematched};
+pub(super) use step_app::{own_runs, rematched, rematched_targets};
 pub(super) use vocabulary::{
     Answer, Effect, FoundWindow, LaunchReport, PlaceReport, PlannedStep, RunPlan, StepWork, Ticket,
     WindowWork,

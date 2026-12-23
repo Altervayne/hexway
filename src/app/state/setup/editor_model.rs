@@ -6,10 +6,12 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::side_builtins::SIDE_BUILTINS;
+use crate::app::routine::rematched_targets;
 use crate::config::{TileTarget, editor_records};
 use crate::ui::copy::builtin_name;
 use crate::ui::{
-    ActionChoice, AppChoice, CommandKind, EditorItem, EditorModel, HiveChoice, WindowChoice,
+    ActionChoice, AppChoice, CommandKind, EditorItem, EditorModel, HiveChoice, RematchedStep,
+    WindowChoice,
 };
 
 /// The actions a step can run beyond the side panel's: these ask first.
@@ -120,6 +122,7 @@ impl AppState {
                 })
                 .collect(),
             apps,
+            rematched: self.rematched_steps(),
             windows,
             hives,
             actions,
@@ -132,5 +135,22 @@ impl AppState {
             run: self.runs.runner.editor_run(self.catalog()),
             view: Default::default(),
         }
+    }
+
+    /// The routine steps whose stored app is listed under a new entry now,
+    /// resolved as a run resolves them: a hive's rebuild routine as that
+    /// hive's rebuild does.
+    fn rematched_steps(&self) -> Vec<RematchedStep> {
+        let store = self.settings.session.store();
+        let steps = store.start().routines().iter().flat_map(|routine| {
+            let rebuilt = store.hives().iter().find(|hive| hive.rebuild.as_deref() == Some(routine.id.as_str()));
+            rematched_targets(routine, rebuilt, &self.windows.lookup, self.apps.is_known())
+                .into_iter()
+                .map(|(step, parsing_name)| RematchedStep {
+                    section: format!("routine_step.{}.{step}", routine.id),
+                    parsing_name,
+                })
+        });
+        steps.collect()
     }
 }

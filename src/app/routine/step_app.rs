@@ -48,6 +48,22 @@ pub(in crate::app) fn rematched<'run>(
     runs.iter().enumerate().filter_map(owned).collect()
 }
 
+/// The steps of `routine` that run another app entry than they store, by id,
+/// each with the entry's AppsFolder name: what its editor names them by.
+pub(in crate::app) fn rematched_targets(
+    routine: &RoutineRecord,
+    rebuilt: Option<&HiveRecord>,
+    lookup: &AppLookup,
+    apps_known: bool,
+) -> Vec<(String, String)> {
+    let runs = own_runs(routine, rebuilt, lookup, apps_known);
+    let named = |(index, run): (usize, &Runnable)| match run {
+        Runnable::Open { target: TileTarget::App(name), .. } => Some((routine.steps[index].id.clone(), name.clone())),
+        _ => None,
+    };
+    rematched(&runs).into_iter().filter_map(named).collect()
+}
+
 /// What `step` runs when it runs `run`, its own: `run`, its app target
 /// re-matched to the current entry when the stored one is gone. `lookup`
 /// holds the installed apps, a complete list when `apps_known`; `rebuilt`
@@ -96,7 +112,7 @@ mod tests {
     use std::borrow::Cow;
 
     // -- Crate Imports --
-    use super::{own_runs, rematched, step_run};
+    use super::{own_runs, rematched, rematched_targets, step_run};
     use crate::app::windows::app_lookup::AppLookup;
     use crate::config::{Runnable, SettingsStore, StepRun, TileTarget, store_from_text};
     use crate::platform::InstalledApp;
@@ -220,5 +236,18 @@ mod tests {
         assert_eq!(listed[0].0, 1);
         let new = TileTarget::App(NEW.to_owned());
         assert!(matches!(listed[0].1, Runnable::Open { target, .. } if *target == new));
+    }
+
+    #[test]
+    fn an_editor_names_a_re_matched_step_by_the_app_that_opens_and_the_record_is_as_written() {
+        let store = stale();
+        let routine = &store.start().routines()[0];
+        let written = routine.clone();
+        let lookup = AppLookup::new(&[app("ArtCraft", NEW, Some(PROGRAM))]);
+        assert_eq!(rematched_targets(routine, None, &lookup, true), [("s".to_owned(), NEW.to_owned())]);
+        assert_eq!(*routine, written);
+        assert!(rematched_targets(routine, None, &lookup, false).is_empty(), "an incomplete list");
+        let listed = AppLookup::new(&[app("ArtCraft", OLD, Some(PROGRAM))]);
+        assert!(rematched_targets(routine, None, &listed, true).is_empty(), "still listed");
     }
 }
