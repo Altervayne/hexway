@@ -23,7 +23,7 @@ use crate::config::paths::product_folder;
 
 /// The folder names the products keep their files in, under `%APPDATA%` and
 /// `%LOCALAPPDATA%`.
-const PRODUCT_FOLDERS: [&str; 3] = ["Hexway", "Hexpick", "Hexsnap"];
+const PRODUCT_FOLDERS: [&str; 4] = ["Hexway", "Hexpick", "Hexsnap", "Hexspan"];
 
 /// Why a chosen folder is not used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -242,7 +242,7 @@ mod tests {
         // Read only: the variables are this session's own.
         let roaming = PathBuf::from(std::env::var_os("APPDATA").expect("APPDATA is set"));
         assert!(found.contains(&roaming.join("Hexsnap")) && found.contains(&roaming.join("Hexpick")));
-        assert!(found.contains(&roaming.join("Hexway")));
+        assert!(found.contains(&roaming.join("Hexway")) && found.contains(&roaming.join("Hexspan")));
         let settings = HexsnapSettings { save_folder: Some(roaming.join("Hexsnap").join("Shots").display().to_string()), ..HexsnapSettings::default() };
         assert_eq!(configured_folder(&settings), Err(FolderRefusal::InsideProductFolder));
         let settings = HexsnapSettings { save_folder: Some("%HEXSNAP_TEST_NEVER_SET%\\Shots".to_owned()), ..HexsnapSettings::default() };
