@@ -176,10 +176,7 @@ impl Bar {
         }
         let drag = std::mem::take(&mut self.drag);
         let (key, _) = drag.pressed?;
-        drag.order
-            .iter()
-            .position(|slot| *slot == key)
-            .map(|index| (key, index))
+        self.listed_index(&drag.order, key).map(|index| (key, index))
     }
 
     /// The drag ends with nothing moved, its buttons flying home. Returns
@@ -213,14 +210,29 @@ impl Bar {
 
     /// The slots a drag can move, in the order shown: the windows' buttons,
     /// never a hive's or Hexway's own, which keep their places first.
+    /// The dock folds slots from anywhere in its row, so there a drag moves
+    /// only those it shows.
     pub(super) fn reorderable_keys(&self) -> Vec<u64> {
-        self.window_list
-            .shown()
-            .slots
-            .iter()
-            .filter(|slot| reorderable(slot))
-            .map(|slot| slot.key)
-            .collect()
+        let folded = if self.spec.is_dock() { self.overflow_slots() } else { Vec::new() };
+        self.listed_keys().filter(|key| !folded.contains(key)).collect()
+    }
+
+    /// Every slot a drag could move, folded or not, in the list's order.
+    fn listed_keys(&self) -> impl Iterator<Item = u64> {
+        self.window_list.shown().slots.iter().filter(|slot| reorderable(slot)).map(|slot| slot.key)
+    }
+
+    /// Where `key` goes in the whole list, folded slots counted, dropped where
+    /// `order` shows it: just after the slot it follows there, else just before
+    /// the one it leads.
+    fn listed_index(&self, order: &[u64], key: u64) -> Option<usize> {
+        let at = order.iter().position(|slot| *slot == key)?;
+        let mut others = self.listed_keys().filter(|slot| *slot != key);
+        Some(match (at.checked_sub(1), order.get(at + 1)) {
+            (Some(before), _) => others.position(|slot| slot == order[before]).map_or(at, |index| index + 1),
+            (None, Some(after)) => others.position(|slot| slot == *after).unwrap_or(at),
+            (None, None) => at,
+        })
     }
 
     /// Whether the base leaves `key`'s place empty: it rides or slides.

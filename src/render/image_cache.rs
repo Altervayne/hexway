@@ -18,6 +18,8 @@ struct Cached<Bitmap> {
     bitmap: Bitmap,
     width: u32,
     height: u32,
+    /// Its picture has a plate of its own (`icon_plate`).
+    plated: bool,
     /// When it was last drawn or stored, by a counter.
     used: u64,
 }
@@ -62,6 +64,7 @@ impl<Bitmap: Clone> ImageCache<Bitmap> {
             bitmap,
             width,
             height,
+            plated: false,
             used: self.clock,
         });
         while self.held_bytes() > self.budget && self.entries.len() > 1 {
@@ -86,6 +89,17 @@ impl<Bitmap: Clone> ImageCache<Bitmap> {
         let entry = self.entries.iter_mut().find(|entry| entry.key == key)?;
         entry.used = clock;
         Some((entry.bitmap.clone(), entry.width, entry.height))
+    }
+
+    /// Note whether the image under `key` has a plate of its own.
+    pub(super) fn note_plated(&mut self, key: u64, plated: bool) {
+        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.key == key) {
+            entry.plated = plated;
+        }
+    }
+
+    pub(super) fn is_plated(&self, key: u64) -> bool {
+        self.entries.iter().any(|entry| entry.key == key && entry.plated)
     }
 
     pub(super) fn contains(&self, key: u64) -> bool {

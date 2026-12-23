@@ -110,6 +110,7 @@ mod tests {
                 children: Vec::new(),
                 mode: Some(FitMode::Icons),
                 hives: 0,
+                dock: Vec::new(),
             };
             let icons = whole_list_run(&context, &input);
             let labels = whole_list_run(&context, &WindowListInput { mode: Some(FitMode::Labels), ..input.clone() });
@@ -141,7 +142,7 @@ mod tests {
                 tray_fold: 0,
                 tray_hidden: false,
             };
-            let input = |hives| WindowListInput { keys: vec![1, 2, 3], children: Vec::new(), mode: Some(FitMode::Icons), hives };
+            let input = |hives| WindowListInput { keys: vec![1, 2, 3], children: Vec::new(), mode: Some(FitMode::Icons), hives, dock: Vec::new() };
             let parted = whole_list_run(&context, &input(1)) - whole_list_run(&context, &input(0));
             assert_eq!(parted, parting, "{form:?} {style:?}");
         }

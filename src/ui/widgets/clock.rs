@@ -247,6 +247,7 @@ mod tests {
 
     fn spec(edge: DockEdge, aesthetic: BarStyle, width: BarWidth) -> BarSpec {
         BarSpec {
+            part: crate::config::BarPart::Whole,
             edge,
             form: BarForm::Docked,
             aesthetic,

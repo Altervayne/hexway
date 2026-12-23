@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::Bar;
-use super::layout::{BarLayout, Container, ContainerKind, LayoutModule, PlacedElement, TrayFit, Zone, lay_out_zones};
+use super::layout::{BarLayout, Container, LayoutModule, PlacedElement, TrayFit, Zone, lay_out_zones};
 use super::spec::{BarSpec, ModuleKind, Orientation};
 use super::veil::paint_veil;
 use crate::locale::Catalog;
@@ -35,7 +35,7 @@ impl StartSlice {
     /// bar's whole thickness, and along it the button, an island whole, with
     /// a margin each side, kept on the bar.
     pub fn view(&self) -> LogicalRect {
-        let island = matches!(self.container.kind, ContainerKind::Island { .. });
+        let island = self.container.kind.floats();
         let button = if island { self.container.bounds } else { self.element.visual };
         let size = self.bar_size;
         match self.spec.orientation() {

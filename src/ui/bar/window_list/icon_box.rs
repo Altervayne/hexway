@@ -50,6 +50,17 @@ pub(super) fn draw_icon_box(
     if waiting {
         return Ok(());
     }
+    draw_stand_in(context, slot, bounds, (TextStyle::CaptionStrong, dim(palette.text_secondary)))
+}
+
+/// What stands for an app with no icon: the glyph or letters the person chose,
+/// else its initial, in `bounds` in `style` and `ink`.
+pub(in crate::ui::bar) fn draw_stand_in(
+    context: &mut RenderContext<'_>,
+    slot: &WindowSlot,
+    bounds: LogicalRect,
+    (style, ink): (TextStyle, Color),
+) -> Result<(), RenderError> {
     let text = match slot.face.map(|face| face.0) {
         Some(TileGlyph::Glyph(glyph)) => {
             let inset = (bounds.width() * 0.2).round();
@@ -59,20 +70,13 @@ pub(super) fn draw_icon_box(
                 right: bounds.right - inset,
                 bottom: bounds.bottom - inset,
             };
-            let ink = dim(palette.text_secondary);
             return context.stroke_glyph(glyph, glyph_box, ink, GlyphFinish::Round);
         }
         Some(TileGlyph::Pair(first, second)) => format!("{first}{second}"),
         Some(TileGlyph::Letter(letter)) => letter.to_string(),
         None => slot.initial.to_string(),
     };
-    context.draw_text(
-        &text,
-        TextStyle::CaptionStrong,
-        bounds,
-        dim(palette.text_secondary),
-        TextAlignment::Center,
-    )
+    context.draw_text(&text, style, bounds, ink, TextAlignment::Center)
 }
 
 // #########

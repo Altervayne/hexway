@@ -24,6 +24,7 @@ mod frame;
 mod frame_image;
 mod geometry;
 mod glyph;
+mod icon_plate;
 mod image;
 mod image_cache;
 mod laid_lines;

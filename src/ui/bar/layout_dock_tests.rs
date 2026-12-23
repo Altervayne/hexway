@@ -1,49 +1,18 @@
-//! The two bars of a screen in dock form, laid out as a screen's only bar is:
-//! the dock's row (Start, the hives and the windows, and no other island)
-//! stands on the bar's centre, and the top bar holds the rest at its end with
-//! nothing at its start.
+//! The top bar of a screen in dock form, laid out as a screen's only bar is: it
+//! holds everything the dock does not at its end, with nothing at its start.
 
 // -- Crate Imports --
-use super::layout::{BarLayout, LayoutModule, TrayFit, lay_out_zones};
-use super::layout_centred_tests::{centred_logo, overflows, windows};
+use super::layout::{LayoutModule, TrayFit, lay_out_zones};
 use super::layout_tests::{STYLES, bar_size, spec};
 use super::spec::ModuleKind;
-use super::window_list::{FitMode, WindowListInput};
-use crate::config::{BarForm, BarStyle, BarWidth, DockEdge, MediaPlace};
+use super::window_list::WindowListInput;
+use crate::config::{BarForm, BarPart, BarStyle, BarWidth, DockEdge, MediaPlace};
 use crate::ui::bar::BarSpec;
 
 const LENGTHS: [f32; 3] = [1366.0, 1920.0, 2560.0];
 
 fn module(kind: ModuleKind) -> LayoutModule {
     LayoutModule { kind, interactive: kind != ModuleKind::Telemetry }
-}
-
-fn span(layout: &BarLayout) -> (f32, f32) {
-    layout.elements.iter().fold((f32::MAX, f32::MIN), |(left, right), element| {
-        let bounds = layout.containers[element.container].bounds;
-        (left.min(bounds.left), right.max(bounds.right))
-    })
-}
-
-#[test]
-fn a_dock_s_row_stands_centred_with_no_other_island() {
-    for style in STYLES {
-        for length in LENGTHS {
-            for count in [0, 1, 7, 12] {
-                let look = centred_logo(BarForm::Islands, style, 48.0);
-                let start = [module(ModuleKind::StartButton), module(ModuleKind::WindowList)];
-                let list = windows(count, FitMode::Icons, 0);
-                let layout = lay_out_zones(&look, bar_size(&look, length, 1080.0), [&start, &[], &[]], &list, TrayFit::default());
-                let label = format!("{style:?} {length} n{count}");
-                assert!(!overflows(&layout), "{label}");
-                assert!(layout.elements.iter().any(|element| element.kind == ModuleKind::StartButton), "{label}");
-                let islands = if count == 0 { 1 } else { 2 };
-                assert_eq!(layout.containers.len(), islands, "{label}: Start's and the windows'");
-                let (left, right) = span(&layout);
-                assert!(((left + right) / 2.0 - length / 2.0).abs() <= 2.0, "{label}: {left} to {right}");
-            }
-        }
-    }
 }
 
 #[test]
@@ -76,6 +45,7 @@ fn a_top_bar_holds_everything_else_toward_its_end() {
 
 fn top_bar(style: BarStyle) -> BarSpec {
     let mut look = spec(DockEdge::Top, BarForm::Docked, style, 32.0, BarWidth::Slim);
+    look.part = BarPart::TopBar;
     look.media_place = MediaPlace::BarEnd;
     look.show_desktop = false;
     look

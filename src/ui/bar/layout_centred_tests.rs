@@ -44,7 +44,7 @@ pub(super) fn lay_out_lineup(spec: &BarSpec, length: f32, list: &WindowListInput
 }
 
 pub(super) fn windows(count: u64, mode: FitMode, hives: usize) -> WindowListInput {
-    WindowListInput { keys: (1..=count).collect(), children: vec![Vec::new(); count as usize], mode: Some(mode), hives }
+    WindowListInput { keys: (1..=count).collect(), children: vec![Vec::new(); count as usize], mode: Some(mode), hives, dock: Vec::new() }
 }
 
 pub(super) fn centred(form: BarForm, style: BarStyle, thickness: f32) -> BarSpec {

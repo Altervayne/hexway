@@ -51,4 +51,4 @@ pub(super) use module_logo_draw::draw_module_logo;
 pub(super) use own_logo::draw_own_logo;
 pub use own_logo::paint_own_icon;
 pub use start_logo::LogoState;
-pub(super) use start_logo::{draw_start_logo, draw_start_logo_glow, logo_slot_width};
+pub(super) use start_logo::{LOGO_SIDE, draw_start_logo, draw_start_logo_glow, logo_slot_width};

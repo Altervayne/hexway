@@ -4,7 +4,6 @@
 
 // -- Crate Imports --
 use super::Bar;
-use super::layout::ContainerKind;
 use super::spec::{ModuleKind, Orientation};
 use super::window_list::CallKind;
 use crate::render::LogicalRect;
@@ -20,7 +19,7 @@ impl Bar {
             self.layout
                 .containers
                 .iter()
-                .filter(|container| matches!(container.kind, ContainerKind::Island { .. }))
+                .filter(|container| container.kind.floats())
                 .map(|container| container.bounds)
                 .collect(),
         )

@@ -10,6 +10,7 @@
 
 // -- Crate Imports --
 use super::Bar;
+use super::dock::{back_plate_rect, dock_shape};
 use super::spec::Orientation;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, RenderContext, Shape};
@@ -17,6 +18,8 @@ use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, RenderConte
 /// The drop ring's width, and how far inside the target it runs.
 const RING_WIDTH: f32 = 2.0;
 const RING_INSET: f32 = 2.0;
+/// The ring's corners round an icon of the dock.
+const DOCK_RING_RADIUS: f32 = 12.0;
 
 /// What a dragged button aims at: another app's button, or a hive, by key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,15 +146,20 @@ impl Bar {
         }) else {
             return Ok(());
         };
-        let bounds = LogicalRect {
-            left: element.visual.left + RING_INSET,
-            top: element.visual.top + RING_INSET,
-            right: element.visual.right - RING_INSET,
-            bottom: element.visual.bottom - RING_INSET,
+        let around = match layout.dock_plate() {
+            Some((_, step)) => back_plate_rect(element.visual, step),
+            None => element.visual,
         };
-        let shape = match self.spec.is_console() {
-            true => Shape::Chamfer { bounds, cut: 2.0 },
-            false => Shape::RoundedRect { bounds, radius: 4.0 },
+        let bounds = LogicalRect {
+            left: around.left + RING_INSET,
+            top: around.top + RING_INSET,
+            right: around.right - RING_INSET,
+            bottom: around.bottom - RING_INSET,
+        };
+        let shape = match (self.spec.is_dock(), self.spec.is_console()) {
+            (true, console) => dock_shape(bounds, DOCK_RING_RADIUS, console),
+            (false, true) => Shape::Chamfer { bounds, cut: 2.0 },
+            (false, false) => Shape::RoundedRect { bounds, radius: 4.0 },
         };
         context.stroke_shape(&shape, RING_WIDTH, palette.accent)
     }

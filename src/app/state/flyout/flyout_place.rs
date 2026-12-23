@@ -37,7 +37,8 @@ impl AppState {
             return;
         };
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
+        let stand = bar.stand();
+        let work_area = stand.work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
         let anchor = self.flyout.anchor.or_else(|| bar.bar.window_button_rect(hit));
         let button = anchor.unwrap_or_default();
@@ -69,7 +70,7 @@ impl AppState {
                     bar_bounds.left + scale.logical_to_physical((button.left + button.right) / 2.0),
                     bar_bounds.top + scale.logical_to_physical((button.top + button.bottom) / 2.0),
                 );
-                let beside = chip_placement(edge, bar_bounds, center, work_area, (width, height));
+                let beside = chip_placement(edge, stand.bounds, center, work_area, (width, height));
                 clear_of_chip(edge, beside, self.runs.chip.bounds(), work_area)
             }
         };

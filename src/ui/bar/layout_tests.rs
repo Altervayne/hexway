@@ -31,6 +31,7 @@ pub(in crate::ui) fn spec(
     width: BarWidth,
 ) -> BarSpec {
     BarSpec {
+        part: crate::config::BarPart::Whole,
         edge,
         form,
         aesthetic,

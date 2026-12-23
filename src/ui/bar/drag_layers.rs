@@ -7,7 +7,7 @@ use super::Bar;
 use super::button_drag::SLIDE_KEYS;
 use super::layout::PlacedElement;
 use super::spec::{BarLook, ModuleKind};
-use super::window_list::{ButtonContent, draw_window_button};
+use super::window_list::{ButtonContent, SlotBadge, WindowSlot, draw_window_button};
 use crate::render::theme::Palette;
 use crate::render::{
     Easing, Error as RenderError, LayerKey, LayerMotion, LayerSpec, LogicalPoint, RenderContext,
@@ -78,6 +78,16 @@ impl Bar {
         let Some(slot) = self.window_list.slot(slot_key) else {
             return Ok(true);
         };
+        // An icon lifted off the dock leaves its marks behind.
+        let lifted = key == RIDDEN_KEY && self.spec.is_dock();
+        let bare = lifted.then(|| WindowSlot {
+            windows: 0,
+            starting: false,
+            attention: false,
+            badge: SlotBadge::default(),
+            ..slot.clone()
+        });
+        let slot = bare.as_ref().unwrap_or(slot);
         let Some(template) = self.slot_elements().into_iter().next() else {
             return Ok(true);
         };
@@ -101,7 +111,7 @@ impl Bar {
             labelled: self.layout.list_labelled,
         };
         let state = WidgetState {
-            pressed: key == RIDDEN_KEY,
+            pressed: key == RIDDEN_KEY && !lifted,
             ..WidgetState::default()
         };
         draw_window_button(context, &element, container, &look, content, state)?;

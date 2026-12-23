@@ -98,6 +98,7 @@ impl BarSpec {
     /// What the bar's content is laid out and drawn to.
     pub(super) fn ui_spec(self) -> UiBarSpec {
         UiBarSpec {
+            part: self.part,
             edge: self.edge,
             form: self.form,
             aesthetic: self.style,

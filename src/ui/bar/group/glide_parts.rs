@@ -26,6 +26,13 @@ const EDGE_ROOM: f32 = 1.0;
 /// How far an island's or a plate's rounded, pointed or cut end reaches in.
 const END_CAP: f32 = 12.0;
 
+fn end_cap(container: Container) -> f32 {
+    match container.kind {
+        ContainerKind::DockPlate(step) => step.plate_radius(),
+        _ => END_CAP,
+    }
+}
+
 /// What a glide layer shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum PartContent {
@@ -206,7 +213,7 @@ fn container_glide(
     }
     let middle = (is.bounds.left + is.bounds.right) / 2.0;
     let overlap = (from_end - from_start).abs() / 2.0 + EDGE_ROOM;
-    if overlap * 2.0 > is.bounds.width() - END_CAP * 2.0 {
+    if overlap * 2.0 > is.bounds.width() - end_cap(is) * 2.0 {
         return vec![
             (PartContent::Container(was), grown(was.bounds, EDGE_ROOM, bar), 0.0, fade_out()),
             (PartContent::Container(is), whole, 1.0, fade()),

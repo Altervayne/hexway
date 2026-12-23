@@ -142,9 +142,11 @@ impl AppState {
         let bar = here.and_then(|index| {
             [notice_part(&self.bars, index), index].into_iter().map(|index| &self.bars[index]).find(|bar| bar.shown)
         });
-        let docked = bar.map(|bar| (bar.spec.edge, bar.handle.screen_bounds()));
+        let stand = bar.map(|bar| (bar.spec.edge, bar.stand()));
+        let docked = stand.map(|(edge, stand)| (edge, stand.bounds));
         let monitor = monitors.into_iter().find(|monitor| monitor.bounds == screen);
-        let work_area = monitor.as_ref().map_or(screen, |monitor| monitor.work_area);
+        let whole = monitor.as_ref().map_or(screen, |monitor| monitor.work_area);
+        let work_area = stand.map_or(whole, |(_, stand)| stand.work_area);
         let dpi = monitor.map_or(96, |monitor| monitor.dpi);
         let scale = DpiScale::from_dots_per_inch(dpi);
         let measure = self.render_device.text_core().measure_context();

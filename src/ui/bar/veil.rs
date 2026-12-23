@@ -67,6 +67,10 @@ impl Bar {
             .elements
             .iter()
             .find(|element| element.path == hovered)?;
+        // The dock paints its hovered plate behind the icon, with the button.
+        if self.spec.is_dock() {
+            return None;
+        }
         let container = self.layout.containers.get(element.container)?.kind;
         let look = BarLook {
             palette,

@@ -15,7 +15,7 @@ use crate::render::{Color, Error as RenderError, Fill, LogicalPoint, LogicalRect
 use crate::ui::status::NetworkShown;
 
 /// The logo's square box on the Start button.
-const LOGO_SIDE: f32 = 24.0;
+pub(in crate::ui) const LOGO_SIDE: f32 = 24.0;
 /// The room the logo takes along the button, which content after it clears.
 const SLOT_WIDTH: f32 = 28.0;
 /// The steps a focus session's bar drains in.
@@ -111,16 +111,16 @@ fn bar_spans(layout: &LogoLayout, state: LogoState, pixel: f32, palette: &Palett
     }
 }
 
-/// Draw the logo centred on `center`, washed in the open accent when Start
-/// is `open`, carrying `state`.
+/// Draw the logo centred on `center` in a box `side` long, washed in the open
+/// accent when Start is `open`, carrying `state`.
 pub(in crate::ui) fn draw_start_logo(
     context: &mut RenderContext<'_>,
-    center: LogicalPoint,
+    (center, side): (LogicalPoint, f32),
     (open, state): (bool, LogoState),
     palette: &Palette,
 ) -> Result<(), RenderError> {
     let scale = context.dpi_scale();
-    let layout = logo_layout(center, LOGO_SIDE, scale, RowFit::Nearest);
+    let layout = logo_layout(center, side, scale, RowFit::Nearest);
     if open {
         context.fill_shape(&layout.outline, Fill::Solid(palette.accent_open))?;
     }
@@ -165,7 +165,7 @@ mod tests {
         let square = scale.logical_to_physical(48.0) as u32;
         let palette = Palette::CORRIDOR;
         let drawn = device
-            .draw_pixels(square, dpi, |context| draw_start_logo(context, center, (false, state), &palette))
+            .draw_pixels(square, dpi, |context| draw_start_logo(context, (center, LOGO_SIDE), (false, state), &palette))
             .expect("drawn");
         let bounds = logo_layout(center, LOGO_SIDE, scale, RowFit::Nearest).bounds;
         let (left, top) = ((bounds.left / pixel).round() as usize, (bounds.top / pixel).round() as usize);
@@ -345,7 +345,7 @@ mod tests {
         let rgb = |colour: Color| [colour.red, colour.green, colour.blue].map(|channel| (channel * 255.0).round() as u8);
         let inks = [rgb(palette.logo.brackets), rgb(palette.logo.bar)];
         let center = LogicalPoint { x: 24.0, y: 24.0 };
-        let drawn = device.draw_pixels(48, 96, |context| draw_start_logo(context, center, (false, LogoState::Rest), &palette)).expect("drawn");
+        let drawn = device.draw_pixels(48, 96, |context| draw_start_logo(context, (center, LOGO_SIDE), (false, LogoState::Rest), &palette)).expect("drawn");
         let opaque: Vec<[u8; 3]> = drawn.bytes().chunks(4).filter(|p| p[3] == 255).map(|p| [p[2], p[1], p[0]]).collect();
         assert!(!opaque.is_empty());
         assert!(opaque.iter().all(|pixel| inks.contains(pixel)), "only the derived inks are drawn");

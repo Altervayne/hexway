@@ -42,6 +42,7 @@ pub(super) fn lay_out_with_list(
         children: Vec::new(),
         mode: Some(FitMode::Adaptive),
         hives: 0,
+        dock: Vec::new(),
     };
     lay_out(spec, size, &start, &end, &input)
 }
@@ -158,6 +159,7 @@ fn on_islands_the_hives_stand_in_an_island_of_their_own_and_docked_keeps_one_gro
             children: Vec::new(),
             mode: Some(FitMode::Icons),
             hives: 2,
+            dock: Vec::new(),
         };
         let layout = lay_out(&spec, size, &start, &[], &input);
         let container_of = |key: u64| {

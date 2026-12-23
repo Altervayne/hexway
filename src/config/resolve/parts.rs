@@ -11,8 +11,9 @@ use crate::config::look::{BarForm, BarWidth};
 use crate::config::screens::{BarModule, BarVisibility};
 use crate::config::windows::BarAlignment;
 
-/// The dock's and the top bar's thickness, in DIPs.
-const DOCK_THICKNESS: f32 = 48.0;
+/// The dock's and the top bar's thickness, in DIPs: the dock's holds its
+/// plate at every size step, so an app opening never moves the desktop.
+const DOCK_THICKNESS: f32 = 88.0;
 const TOP_BAR_THICKNESS: f32 = 32.0;
 
 /// Which bar of its screen a bar is.

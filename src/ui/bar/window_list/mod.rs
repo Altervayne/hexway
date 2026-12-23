@@ -33,14 +33,17 @@ use crate::ui::start::{IconOf, TileGlyph};
 
 pub use badges::{BadgeLook, OverlayShown, SlotBadge, overlay_picture_key};
 pub(in crate::ui) use badge_draw::{LaneLook, draw_lane, draw_overlay, overlay_opacity};
-pub(in crate::ui) use badges::{LaneTrack, button_lane, corner_rect, member_lane, wide_lane};
+pub(in crate::ui) use badges::{LaneTrack, button_lane, corner_rect, member_lane, overflow_disc, wide_lane};
 pub(super) use button::{ButtonContent, draw_window_button, slot_call};
 pub use call_plates::{CallKind, CallShown};
 pub(in crate::ui) use call_plates::{CallPlate, call_plate, draw_call_plate, worst_call};
 pub(super) use fit::{Fit, FitMode};
 pub(in crate::ui) use fit::LABEL_NARROWEST;
 pub(super) use freeze::WindowListState;
-pub(super) use marks::{active_line_rect, icon_rect, pip_rect, segment_rects};
+pub(super) use icon_box::draw_stand_in;
+pub(super) use marks::{
+    LANE_INSET, active_line_rect, device_length, icon_rect, lane_rect, main_center, pip_rect, segment_rects,
+};
 #[cfg(test)]
 pub(super) use marks::slot_icon_rect;
 pub(super) use placement::{LaidList, WindowListInput, lay_window_list};
@@ -71,6 +74,10 @@ pub struct WindowSlot {
     pub windows: usize,
     /// It holds the active window.
     pub active: bool,
+    /// It holds the window in front, whatever surface of Hexway's is over it.
+    pub front: bool,
+    /// It stands for an app kept on the bar, running or not.
+    pub pinned: bool,
     /// A window of it asked for attention.
     pub attention: bool,
     /// Its window is watched.

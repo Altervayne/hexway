@@ -20,10 +20,8 @@ use super::tree::draw_child;
 use super::{WindowChild, WindowSlot};
 use crate::config::Detail;
 use crate::render::theme::{object_colour, object_tint};
-use crate::render::{
-    Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
-    TextStyle,
-};
+use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle};
+use crate::ui::bar::dock::draw_dock_button;
 use crate::ui::bar::hives::{draw_hive_button, tab_rect};
 use crate::ui::bar::layout::{ContainerKind, PlacedElement};
 use crate::ui::bar::plates::{draw_open_ticks, draw_plates, plate_shape};
@@ -86,6 +84,9 @@ pub(in crate::ui::bar) fn draw_window_button(
     content: ButtonContent<'_>,
     state: WidgetState,
 ) -> Result<(), RenderError> {
+    if let ContainerKind::DockPlate(step) = container {
+        return draw_dock_button(context, element, step, look, content, state);
+    }
     let palette = look.palette;
     let plate = element.visual;
     let shape = plate_shape(element, container, look);

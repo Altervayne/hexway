@@ -6,6 +6,7 @@
 //! corner ticks.
 
 // -- Crate Imports --
+use super::dock::back_plate;
 use super::end_groups::is_square_kind;
 use super::layout::{ContainerKind, IslandShape, PlacedElement};
 use super::spec::BarLook;
@@ -39,6 +40,9 @@ pub(super) fn plate_shape(
     // A Wide tray cell is a 28 DIP square: a hexagon would read as a diamond,
     // so on console it takes the chamfer whatever its island.
     let grid_cell = is_grid(look.spec) && is_square_kind(element.kind);
+    if let ContainerKind::DockPlate(step) = container {
+        return back_plate(bounds, step, look.spec.is_console());
+    }
     match container {
         ContainerKind::Island {
             shape: IslandShape::Hexagon,
@@ -99,7 +103,8 @@ fn draw_plate(
 
 /// The held plate while the element's Start is open, then the pressed plate. The
 /// hover fill is a compositor veil (`veil`); a console element hovered keeps its
-/// frame here. An element at rest draws nothing.
+/// frame here. An element at rest draws nothing, and the dock's buttons draw
+/// their own.
 pub(super) fn draw_plates(
     context: &mut RenderContext<'_>,
     element: &PlacedElement,
@@ -107,7 +112,8 @@ pub(super) fn draw_plates(
     state: WidgetState,
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
-    if !(state.open || state.hovered || state.pressed) {
+    let dock = matches!(container, ContainerKind::DockPlate(_));
+    if dock || !(state.open || state.hovered || state.pressed) {
         return Ok(());
     }
     let shape = plate_shape(element, container, look);

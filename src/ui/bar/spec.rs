@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use crate::config::{
-    BarAlignment, BarForm, BarLineup, BarModule, BarStyle, BarWidth, CentredMediaPlace, Detail, Details, DockEdge,
+    BarAlignment, BarForm, BarLineup, BarModule, BarPart, BarStyle, BarWidth, CentredMediaPlace, Detail, Details, DockEdge,
     MediaPlace, StartButtonSearch, StatusIcons,
 };
 use crate::locale::Catalog;
@@ -22,6 +22,8 @@ use super::media_fit::MediaFit;
 /// One bar's look, straight from the resolved settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarSpec {
+    /// Which bar of its screen it is.
+    pub part: BarPart,
     pub edge: DockEdge,
     pub form: BarForm,
     pub aesthetic: BarStyle,
@@ -114,6 +116,12 @@ impl BarSpec {
 
     pub fn is_islands(&self) -> bool {
         self.form == BarForm::Islands
+    }
+
+    /// Whether the bar is a screen's dock: its own layout and drawing, on an
+    /// islands bar's transparent surface.
+    pub fn is_dock(&self) -> bool {
+        self.part == BarPart::Dock
     }
 
     /// Whether the slim class applies: a vertical bar of the narrow width.

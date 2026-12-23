@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::centred_group::{CentredRun, centred_group_clamps};
+use super::dock;
 use super::layout::{BarLayout, LayoutModule, TrayFit, WidgetPath, Zone, finish};
 use super::media_fit::{FitStep, MediaFit, ladder};
 use super::metrics::{CrossFrame, cross_frame, start_always_compact};
@@ -102,7 +103,7 @@ impl Placing<'_> {
 /// short for its content gives way down the ladder (`media_fit`), keeping the
 /// window list's floor; the Start button, the status cluster and the clock
 /// always stay, and tray icons fold behind the chevron before the world
-/// clocks drop.
+/// clocks drop. A dock lays out a row of its own.
 pub(super) fn lay_out_zones(
     spec: &BarSpec,
     bar_size: LogicalSize,
@@ -111,6 +112,9 @@ pub(super) fn lay_out_zones(
     tray: TrayFit,
 ) -> BarLayout {
     let [start, center, _] = zones;
+    if spec.is_dock() {
+        return dock::lay_out(spec, bar_size, start, window_list);
+    }
     let horizontal = spec.orientation() == Orientation::Horizontal;
     let size = if horizontal { (bar_size.width, bar_size.height) } else { (bar_size.height, bar_size.width) };
     let list_index = start.iter().position(|module| module.kind == ModuleKind::WindowList);

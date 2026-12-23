@@ -151,7 +151,7 @@ impl Bar {
             }
             PartContent::Separator(separator) => {
                 let layout = BarLayout { separators: vec![separator], ..BarLayout::default() };
-                draw_separators(context, &layout, palette)?;
+                draw_separators(context, &layout, &look)?;
             }
             PartContent::Element(element) => {
                 if element.kind != ModuleKind::WindowList {

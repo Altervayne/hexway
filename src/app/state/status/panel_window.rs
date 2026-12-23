@@ -109,7 +109,7 @@ impl AppState {
         };
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
         let docked = bar.spec.form == crate::config::BarForm::Docked;
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
+        let work_area = bar.stand().work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
         let to_screen = |rect: crate::render::LogicalRect| ScreenRectangle {
             left: bar_bounds.left + scale.logical_to_physical(rect.left),

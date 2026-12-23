@@ -79,7 +79,8 @@ impl NoticeWindow {
         bar: &BarInstance,
     ) -> Result<(), Error> {
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
+        let stand = bar.stand();
+        let work_area = stand.work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
         let measure = render_device.text_core().measure_context();
         let screen_width = scale.physical_to_logical(work_area.width());
@@ -99,7 +100,7 @@ impl NoticeWindow {
                 bar_bounds.top + scale.logical_to_physical((rect.top + rect.bottom) / 2.0),
             )
         });
-        let placement = chip_placement(edge, bar_bounds, center, work_area, (width, height));
+        let placement = chip_placement(edge, stand.bounds, center, work_area, (width, height));
         self.handle.move_to(placement);
         self.surface.resize(
             PhysicalSize {

@@ -47,7 +47,8 @@ impl AppState {
             return Some((chip_in_corner(monitor.work_area, size), monitor.dpi, None));
         };
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
+        let stand = bar.stand();
+        let work_area = stand.work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
         let anchor = bar.bar.start_button_anchor().map(|anchor| anchor.rect);
         let size = self.chip_size(scale, work_area);
@@ -57,6 +58,6 @@ impl AppState {
                 bar_bounds.top + scale.logical_to_physical((rect.top + rect.bottom) / 2.0),
             )
         });
-        Some((chip_placement(edge, bar_bounds, center, work_area, size), dpi, Some(edge)))
+        Some((chip_placement(edge, stand.bounds, center, work_area, size), dpi, Some(edge)))
     }
 }

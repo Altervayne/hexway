@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::Bar;
 use super::call_breaths::{BREATH_CYCLES, BREATH_FADE, BREATH_PERIOD, Breath, breath_step, still_due};
+use super::dock::front_line_rect;
 use super::layout::PlacedElement;
 use super::plates::plate_shape;
 use super::spec::BarLook;
@@ -31,6 +32,10 @@ const PULSE_KEY_BIT: u32 = 0x8000_0000;
 const ARRIVE: Timing = Timing::new(83, Easing::Linear);
 const GLIDE: Timing = Timing::new(150, Easing::Decelerate);
 const LEAVE: Timing = Timing::new(150, Easing::Linear);
+/// The active line's corners, on the dock's thicker line, square on
+/// console, and on every other.
+const DOCK_LINE_RADIUS: f32 = 2.0;
+const LINE_RADIUS: f32 = 1.5;
 
 /// What the list's layers showed last.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -46,9 +51,10 @@ pub(super) struct ListLayers {
 }
 
 impl Bar {
-    /// Whether this bar draws its marks as hex-bars.
+    /// Whether this bar draws its marks as hex-bars; the dock has marks of its
+    /// own.
     fn hex_bars(&self) -> bool {
-        self.spec.is_console() || self.spec.details.contains(Detail::HexBars)
+        !self.spec.is_dock() && (self.spec.is_console() || self.spec.details.contains(Detail::HexBars))
     }
 
     /// The list's layers for this frame.
@@ -81,7 +87,10 @@ impl Bar {
                         .find(|element| element.path.item == OVERFLOW_KEY)
                 })?;
             let lane_shown = element.path.item == slot.key && slot.badge.progress.is_some();
-            (!lane_shown).then(|| active_line_rect(element.visual, self.spec.edge, scale))
+            (!lane_shown).then(|| match self.spec.is_dock() {
+                true => front_line_rect(element.visual, scale),
+                false => active_line_rect(element.visual, self.spec.edge, scale),
+            })
         });
         let previous = self.list_layers.active;
         let changed = target != previous;
@@ -93,6 +102,11 @@ impl Bar {
             timing: ARRIVE,
         };
         let hex_bars = self.hex_bars();
+        let radius = match (self.spec.is_dock(), self.spec.is_console()) {
+            (true, true) => 0.0,
+            (true, false) => DOCK_LINE_RADIUS,
+            (false, _) => LINE_RADIUS,
+        };
         match (target, hex_bars) {
             (Some(rect), false) => {
                 let motion = still(if previous.is_some() {
@@ -101,7 +115,7 @@ impl Bar {
                     arrive
                 });
                 layers.push(
-                    LayerSpec::solid(ACTIVE_SOLID_KEY, palette.active_line, rect, 1.5)
+                    LayerSpec::solid(ACTIVE_SOLID_KEY, palette.active_line, rect, radius)
                         .with_motion(motion),
                 );
                 self.list_layers.last_active = Some(rect);
@@ -118,7 +132,7 @@ impl Bar {
                     let leaving = if hex_bars {
                         LayerSpec::painted(ACTIVE_PAINTED_KEY, last, false)
                     } else {
-                        LayerSpec::solid(ACTIVE_SOLID_KEY, palette.active_line, last, 1.5)
+                        LayerSpec::solid(ACTIVE_SOLID_KEY, palette.active_line, last, radius)
                     };
                     layers.push(
                         leaving

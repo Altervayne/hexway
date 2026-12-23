@@ -25,6 +25,7 @@ mod bar_retry;
 mod bar_plan_tests;
 mod bar_resize;
 mod bar_spec;
+mod bar_stand;
 mod calendar;
 mod chip_place;
 mod close_routing;

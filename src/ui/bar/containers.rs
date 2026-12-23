@@ -7,6 +7,8 @@
 //! them; the fringe toward the work area is cropped at the band.
 
 // -- Crate Imports --
+use super::dock::dock_shape;
+use super::ground::{GroundShape, draw_ground};
 use super::layout::{BarLayout, Container, ContainerKind, IslandShape};
 use super::metrics::{GROUP_PLATE_CUT, ISLAND_POINT_DEPTH, ISLAND_RADIUS};
 use super::spec::BarLook;
@@ -24,6 +26,8 @@ const TEXTURE_DOT_OFFSET: f32 = 3.0;
 const TEXTURE_POINT_CLEARANCE: f32 = 16.0;
 const TEXTURE_SIDE_CLEARANCE: f32 = 1.0;
 const TEXTURE_DOT: f32 = 1.0;
+/// The strength of the primary text on the dock's separators.
+const DOCK_SEPARATOR_ALPHA: f32 = 0.26;
 
 /// An island's outline.
 pub(super) fn island_shape(bounds: LogicalRect, shape: IslandShape) -> Shape {
@@ -83,6 +87,9 @@ pub(super) fn draw_elevation(
                 ContainerKind::Island { shape, .. } if (shape == IslandShape::Round) == round => {
                     Some(island_shape(container.bounds, shape))
                 }
+                ContainerKind::DockPlate(step) if round != look.spec.is_console() => {
+                    Some(dock_shape(container.bounds, step.plate_radius(), look.spec.is_console()))
+                }
                 _ => None,
             })
             .collect()
@@ -124,6 +131,9 @@ pub(super) fn draw_containers(
             ContainerKind::Island { shape, textured } => {
                 draw_island(context, container.bounds, shape, textured, look)?;
             }
+            ContainerKind::DockPlate(step) => {
+                draw_ground(context, container.bounds, GroundShape::Plate { radius: step.plate_radius() }, look)?;
+            }
         }
     }
     Ok(())
@@ -137,7 +147,7 @@ fn draw_strip(
 ) -> Result<(), RenderError> {
     let palette = look.palette;
     let bounds = container.bounds;
-    context.fill_rect(bounds, palette.surface_base)?;
+    draw_ground(context, bounds, GroundShape::Strip, look)?;
     let pixel = context.dpi_scale().device_pixel();
     let line = match look.spec.edge {
         DockEdge::Bottom => LogicalRect {
@@ -237,12 +247,15 @@ fn draw_texture(
     Ok(())
 }
 
-/// One device pixel thick, centred on each separator's point.
+/// One device pixel thick, centred on each separator's point; on the dock
+/// in its marks' ink, faint.
 pub(super) fn draw_separators(
     context: &mut RenderContext<'_>,
     layout: &BarLayout,
-    palette: &Palette,
+    look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
+    let palette = look.palette;
+    let color = if look.spec.is_dock() { palette.text_primary.with_alpha(DOCK_SEPARATOR_ALPHA) } else { palette.stroke_subtle };
     let pixel = context.dpi_scale().device_pixel();
     for separator in &layout.separators {
         let (half_width, half_height) = match separator.direction {
@@ -257,7 +270,7 @@ pub(super) fn draw_separators(
                 right: center.x + half_width,
                 bottom: center.y + half_height,
             },
-            palette.stroke_subtle,
+            color,
         )?;
     }
     Ok(())

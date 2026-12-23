@@ -182,6 +182,8 @@ pub(in crate::app::state) fn banner_placement(
 #[cfg(test)]
 mod tests {
     use super::{Margins, banner_placement, card_placement, centred_panel_placement, panel_placement, volume_chip_placement};
+    use crate::app::state::bar_stand::stand_on;
+    use crate::app::state::chip_place::clear_of_chip;
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -213,6 +215,20 @@ mod tests {
         let middle = rectangle(900, 1032, 980, 1080);
         let centred = panel_placement(DockEdge::Bottom, band, middle, (336, 404), FLUSH_BOTTOM, work);
         assert_eq!((centred.window.left, centred.seam), (764, Some(168)));
+    }
+
+    #[test]
+    fn over_a_dock_a_panel_stands_off_the_plate_and_clear_of_the_chip() {
+        let (work, margin) = (rectangle(0, 32, 1920, 992), Margins { left: 8, top: 8, right: 8, bottom: 8 });
+        let stand = stand_on(rectangle(0, 992, 1920, 1080), work, 9);
+        let button = rectangle(900, stand.bounds.top - 8, 956, 1072);
+        let placed = panel_placement(DockEdge::Bottom, button, button, (300, 400), margin, stand.work_area).window;
+        assert_eq!(placed.bottom - margin.bottom, 993, "8 over the plate at 1001");
+        let chip = rectangle(800, 901, 1000, 1001);
+        let past = clear_of_chip(DockEdge::Bottom, placed, Some(chip), stand.work_area);
+        assert_eq!(past.bottom, chip.top, "off the plate past the chip");
+        let tall = stand.work_area.height() - work.height();
+        assert_eq!(tall, 9, "the room down to the plate is the panel's to fill");
     }
 
     #[test]

@@ -114,6 +114,8 @@ mod tests {
             label: String::new(),
             windows: 1,
             active: false,
+            front: false,
+            pinned: false,
             attention: false,
             watched: false,
             hung: false,

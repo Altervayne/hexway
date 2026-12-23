@@ -207,7 +207,7 @@ impl AppState {
     }
 
     fn place_card(&mut self, owner: CardOwner, anchor: LogicalRect, layout: &HoverCardLayout) {
-        let Some((edge, dpi, bounds, work_area, on_face)) = self.card_ground(owner) else {
+        let Some((edge, dpi, bounds, work_area, ground)) = self.card_ground(owner) else {
             return;
         };
         let scale = DpiScale::from_dots_per_inch(dpi);
@@ -221,7 +221,7 @@ impl AppState {
             bottom: bounds.top + physical(anchor.bottom),
         };
         // A face's card stands off its cell, over the face's other cells.
-        let inner = if on_face { anchor_screen } else { bounds };
+        let inner = ground.unwrap_or(anchor_screen);
         let placed = card_placement((edge, inner, anchor_screen), size, (physical(OFF_BAR), physical(CARD_MARGIN)), work_area);
         let style = self.settings.effective.look.start_style;
         let palette = self.settings.palette;

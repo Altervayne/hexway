@@ -224,6 +224,8 @@ impl AppState {
             label,
             windows: entries.len(),
             active: in_front.is_some() && !surface_in_front,
+            front: in_front.is_some(),
+            pinned: slot.pin.is_some(),
             attention: entries.iter().any(|entry| entry.attention),
             watched: entries.iter().any(|entry| self.is_watched(entry.bits())),
             hung: entries.len() == 1 && entries[0].reading.flags.hung,

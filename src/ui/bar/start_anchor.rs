@@ -2,7 +2,8 @@
 //! standing off it toward the work area, or flush on a docked band with its
 //! seam under the logo. On a centred bar Start opens centred on the bar
 //! instead, so its tiles stay in one place as windows come and go, and slides
-//! along just far enough to keep the logo a seam's length inside its edge.
+//! along just far enough to keep the logo a seam's length inside its edge. From a
+//! dock it begins at the plate's own start, standing off the plate.
 
 // -- Crate Imports --
 use super::Bar;
@@ -60,7 +61,7 @@ impl Bar {
     pub fn start_menu_anchor(&self) -> Option<LogicalRect> {
         let element = self.layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton)?;
         let container = self.layout.containers.get(element.container)?;
-        if let ContainerKind::Island { .. } = container.kind {
+        if container.kind.floats() {
             return Some(container.bounds);
         }
         let visual = element.visual;
@@ -68,6 +69,13 @@ impl Bar {
             Orientation::Horizontal => LogicalRect { top: 0.0, bottom: self.bar_size.height, ..visual },
             Orientation::Vertical => LogicalRect { left: 0.0, right: self.bar_size.width, ..visual },
         })
+    }
+
+    /// How far under the top of its window the bar's ground begins, in the
+    /// bar's DIPs, from the last frame: a dock's plate; zero on any other bar,
+    /// which stands on its whole band.
+    pub fn ground_inset(&self) -> f32 {
+        self.layout.dock_plate().map_or(0.0, |(plate, _)| plate.top)
     }
 
     /// Where Start opens from the element at `path`.
@@ -87,6 +95,14 @@ impl Bar {
             .iter()
             .find(|element| element.path == path)?;
         let container = self.layout.containers.get(element.container)?;
+        // Along the dock Start begins where the plate does, whatever its row, and
+        // any other surface stands over its own button.
+        if let ContainerKind::DockPlate(_) = container.kind {
+            let plate = container.bounds;
+            let left = if element.kind == ModuleKind::StartButton { plate.left } else { element.visual.left };
+            let rect = LogicalRect { left, top: plate.top - START_ISLAND_GAP, right: element.visual.right, bottom: plate.bottom };
+            return Some(StartAnchor { rect, seam_center: None });
+        }
         let centred = |mut rect: LogicalRect| {
             if self.spec.is_centred() && element.kind == ModuleKind::StartButton {
                 let logo = logo_center(element.visual, element.compact, self.spec.is_islands()).x;

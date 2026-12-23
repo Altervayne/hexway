@@ -94,7 +94,7 @@ fn a_dock_form_screen_shows_a_dock_at_the_bottom_and_a_top_bar() {
         panic!("two bars: {:?}", settings.bars);
     };
     assert_eq!((dock.part, dock.edge, dock.form), (BarPart::Dock, DockEdge::Bottom, BarForm::Islands));
-    assert_eq!((dock.thickness_logical_pixels, dock.alignment), (48.0, BarAlignment::Centred));
+    assert_eq!((dock.thickness_logical_pixels, dock.alignment), (88.0, BarAlignment::Centred));
     assert_eq!((top.part, top.edge, top.form), (BarPart::TopBar, DockEdge::Top, BarForm::Docked));
     assert_eq!((top.thickness_logical_pixels, top.alignment), (32.0, BarAlignment::Left));
     assert_eq!((dock.screen_index, top.screen_index), (0, 0));

@@ -15,9 +15,11 @@ mod center_zone;
 mod centred_group;
 mod clock_state;
 mod containers;
+mod dock;
 mod drag_layers;
 mod drag_merge;
 mod end_groups;
+mod ground;
 mod group;
 #[cfg(test)]
 mod hive_gesture_tests;
@@ -105,6 +107,7 @@ use crate::ui::widgets::{ClockReading, StartPicture, TelemetryCells};
 use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
 
+pub(in crate::ui) use dock::{dock_logo_side, dock_tile_shape};
 pub use metrics::band_thickness;
 pub use drag_merge::{MergeDrop, MergeTarget};
 pub use pointer::{PointerEvent, StartAnchor};

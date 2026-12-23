@@ -32,6 +32,7 @@ fn windows(count: u64) -> WindowListInput {
         children: vec![Vec::new(); count as usize],
         mode: Some(FitMode::Icons),
         hives: 0,
+        dock: Vec::new(),
     }
 }
 

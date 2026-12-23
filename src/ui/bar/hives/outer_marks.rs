@@ -19,6 +19,8 @@ const COUNT_REACH: f32 = 3.0;
 /// Whether `spec`'s hives draw their tab and count outside the plate.
 pub(in crate::ui::bar) fn marks_outside(spec: &BarSpec) -> bool {
     match spec.orientation() {
+        // A hive on the dock is its tile alone.
+        _ if spec.is_dock() => false,
         Orientation::Vertical => spec.is_slim(),
         Orientation::Horizontal if spec.is_islands() => spec.density() == Density::Comfortable,
         Orientation::Horizontal => spec.density() != Density::Thin,
@@ -111,6 +113,7 @@ mod tests {
 
     fn spec(edge: DockEdge, form: BarForm, thickness: f32) -> BarSpec {
         BarSpec {
+            part: crate::config::BarPart::Whole,
             edge,
             form,
             aesthetic: BarStyle::Premium,

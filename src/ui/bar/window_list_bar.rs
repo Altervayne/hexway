@@ -59,19 +59,19 @@ impl Bar {
     /// pixel size they draw at.
     pub fn wanted_window_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
         let cross = cross_frame(&self.spec).element_cross;
-        let side = if self.spec.is_wide() || cross >= 32.0 {
-            24.0
+        let sides = if self.spec.is_dock() {
+            self.dock_icon_sides()
+        } else if self.spec.is_wide() || cross >= 32.0 {
+            vec![24.0]
         } else if cross >= 28.0 {
-            20.0
+            vec![20.0]
         } else {
-            16.0
+            vec![16.0]
         };
-        let pixels = scale.logical_to_physical(side).max(1) as u32;
+        let sizes: Vec<u32> = sides.into_iter().map(|side| scale.logical_to_physical(side).max(1) as u32).collect();
         let mut wanted: Vec<IconRequest> = Vec::new();
-        for slot in &self.window_list.shown().slots {
-            let Some(of) = &slot.icon else {
-                continue;
-            };
+        let icons = self.window_list.shown().slots.iter().filter_map(|slot| slot.icon.as_ref());
+        for (of, pixels) in icons.flat_map(|of| sizes.iter().map(move |pixels| (of, *pixels))) {
             let key = icon_key(of, pixels);
             if !wanted.iter().any(|request| request.key == key) {
                 wanted.push(IconRequest {
@@ -109,7 +109,7 @@ impl Bar {
             .find(|element| element.kind == ModuleKind::StartButton)?;
         picture
             .as_ref()?
-            .request(&self.spec, (element.visual, element.compact), scale)
+            .request(&self.spec, (self.start_picture_box(element.visual), element.compact), scale)
     }
 
     /// Whether the buttons draw their titles, as laid out last.

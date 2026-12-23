@@ -25,6 +25,8 @@ pub(super) fn slot(key: u64, label: &str) -> WindowSlot {
         label: label.to_owned(),
         windows: 1,
         active: false,
+        front: false,
+        pinned: false,
         attention: false,
         watched: false,
         hung: false,

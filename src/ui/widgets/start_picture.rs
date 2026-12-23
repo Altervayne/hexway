@@ -12,7 +12,7 @@ use crate::render::{
     DpiScale, Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, RenderContext,
     Shape, ShapeAxis, TextAlignment, TextStyle,
 };
-use crate::ui::bar::{BarSpec, Density, Orientation};
+use crate::ui::bar::{BarSpec, Density, Orientation, dock_tile_shape};
 use crate::ui::glyphs::glyph_tokens::glyph_for_token;
 use crate::ui::start::{IconRequest, PictureFit, picture_request};
 
@@ -110,7 +110,7 @@ pub(in crate::ui) fn draw_start_picture(
         return Ok(false);
     }
     let fills = picture.fills(compact);
-    if open && compact && !fills {
+    if open && compact && !fills && !spec.is_dock() {
         let shape = container(spec, bounds);
         context.fill_shape(&shape, Fill::Solid(palette.accent_open))?;
         context.outline_shape(&shape, palette.accent)?;
@@ -130,7 +130,7 @@ pub(in crate::ui) fn draw_start_picture(
             Some(key) => context.fill_shape_with_image(&shape, key, 1.0)?,
             None => false,
         };
-        if filled && open {
+        if filled && open && !spec.is_dock() {
             context.stroke_shape(&shape, OPEN_STROKE, palette.accent)?;
         }
         if filled && picture.underline {
@@ -205,8 +205,11 @@ fn draw_underline(
 }
 
 /// The compact container's shape over the element: the docked plate, the
-/// hexagon island, or the round island inside its inset.
+/// hexagon island, the round island inside its inset, or the dock's tile.
 pub(in crate::ui) fn container(spec: &BarSpec, bounds: LogicalRect) -> Shape {
+    if spec.is_dock() {
+        return dock_tile_shape(bounds, spec.is_console());
+    }
     let vertical = spec.orientation() == Orientation::Vertical;
     match (spec.is_islands(), spec.hexagon_start(), spec.is_console()) {
         (true, true, _) => Shape::Hexagon {
@@ -249,6 +252,7 @@ mod tests {
 
     fn spec(edge: DockEdge, form: BarForm, thickness: f32) -> BarSpec {
         BarSpec {
+            part: crate::config::BarPart::Whole,
             edge,
             form,
             aesthetic: BarStyle::Premium,

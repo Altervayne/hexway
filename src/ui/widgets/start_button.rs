@@ -17,9 +17,9 @@ use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, TextAlignment,
     TextStyle,
 };
-use crate::ui::bar::WidgetFrame;
+use crate::ui::bar::{WidgetFrame, dock_logo_side};
 use super::start_picture::{StartPicture, draw_start_picture};
-use crate::ui::glyphs::{LogoState, draw_start_logo, logo_slot_width};
+use crate::ui::glyphs::{LOGO_SIDE, LogoState, draw_start_logo, logo_slot_width};
 use crate::ui::widget::{Widget, WidgetAction};
 
 /// The placeholder in the field.
@@ -134,7 +134,9 @@ impl Widget for StartButton {
             None => false,
         };
         if !pictured {
-            draw_start_logo(context, center, (frame.state.open, self.logo.get()), palette)?;
+            // On the dock the plate behind the tile says Start is open.
+            let (side, open) = if spec.is_dock() { (dock_logo_side(bounds), false) } else { (LOGO_SIDE, frame.state.open) };
+            draw_start_logo(context, (center, side), (open, self.logo.get()), palette)?;
         }
         draw_attention_count(
             context,

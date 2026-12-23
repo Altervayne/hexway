@@ -9,7 +9,7 @@
 // -- Crate Imports --
 use super::Bar;
 use super::containers::toward_screen_edge;
-use super::layout::{BarLayout, ContainerKind, Zone};
+use super::layout::{BarLayout, Zone};
 use super::spec::{ModuleKind, Orientation};
 use crate::render::theme::Palette;
 use crate::render::{
@@ -232,7 +232,7 @@ fn island_containers(layout: &BarLayout) -> Vec<usize> {
         .containers
         .iter()
         .enumerate()
-        .filter(|(_, container)| matches!(container.kind, ContainerKind::Island { .. }))
+        .filter(|(_, container)| container.kind.floats())
         .map(|(index, _)| index)
         .collect()
 }

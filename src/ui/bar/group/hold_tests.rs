@@ -133,7 +133,7 @@ fn no_frame_of_any_glide_reaches_past_the_group_s_run() {
                     let spec = BarSpec { alignment: BarAlignment::Centred, ..spec(DockEdge::Bottom, form, style, thickness, BarWidth::Slim) };
                     let size = bar_size(&spec, length, 1080.0);
                     let lay = |keys: Vec<u64>| {
-                        let input = crate::ui::bar::window_list::WindowListInput { children: vec![Vec::new(); keys.len()], keys, mode: Some(FitMode::Icons), hives: 0 };
+                        let input = crate::ui::bar::window_list::WindowListInput { children: vec![Vec::new(); keys.len()], keys, mode: Some(FitMode::Icons), hives: 0, dock: Vec::new() };
                         lay_out_lineup(&spec, length, &input, media)
                     };
                     for count in 0..=24_u64 {

@@ -65,7 +65,7 @@ impl AppState {
             Some(StartSource::Bar { window, anchor }) => {
                 let bar = self.bars.iter().find(|bar| bar.handle == window)?;
                 let (dpi, edge) = (bar.dpi, bar.spec.edge);
-                let work_area = window.monitor_work_area().unwrap_or(bar.monitor_bounds);
+                let work_area = bar.stand().work_area;
                 let bar_bounds = window.screen_bounds();
                 let rows = self.start.main_rows;
                 // Start drawn smaller than its bar is shorter on it, which moves

@@ -16,7 +16,7 @@ use super::spec::ModuleKind;
 use super::window_list::{Fit, LaidList, WindowListInput, lay_window_list, list_padding};
 
 /// The grid a centred group's edges land on.
-const GRID: f32 = 4.0;
+pub(super) const GRID: f32 = 4.0;
 /// How far off a grid line a value may sit and still count as on it.
 const GRID_SLACK: f32 = 1e-4;
 

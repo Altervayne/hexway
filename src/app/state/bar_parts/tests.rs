@@ -183,7 +183,7 @@ fn a_part_s_spec_has_its_own_look_and_a_single_bar_s_the_person_s() {
     }
     assert_eq!((part(BarPart::Dock).form, part(BarPart::Dock).opacity()), (BarForm::Islands, SurfaceOpacity::Translucent));
     assert_eq!((part(BarPart::TopBar).form, part(BarPart::TopBar).edge), (BarForm::Docked, DockEdge::Top));
-    assert_eq!((part(BarPart::Dock).band_thickness_logical, part(BarPart::TopBar).band_thickness_logical), (48.0, 32.0));
+    assert_eq!((part(BarPart::Dock).band_thickness_logical, part(BarPart::TopBar).band_thickness_logical), (88.0, 32.0));
     let whole = seen(&format!("{look}docked\n"))[0].spec;
     assert_eq!((whole.start_search, whole.show_desktop), (StartButtonSearch::WhenRoom, true));
     assert_eq!(whole.media_place, MediaPlace::Middle);

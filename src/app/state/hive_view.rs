@@ -127,6 +127,8 @@ impl AppState {
             label: hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
             windows: open,
             active: self.hives.active.as_deref() == Some(hive.id.as_str()) && !surface_in_front,
+            front: self.hives.active.as_deref() == Some(hive.id.as_str()),
+            pinned: false,
             attention: false,
             watched: false,
             hung: false,

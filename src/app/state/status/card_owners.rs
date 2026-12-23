@@ -84,9 +84,10 @@ impl AppState {
 
     /// What `owner`'s card stands on: its bar's edge, the DPI and the screen
     /// rect of the window its element is in, that screen's work area, and
-    /// whether that window is a surface off the bar (the tray's face or the
-    /// preview), whose card stands off its element over the rest.
-    pub(super) fn card_ground(&self, owner: CardOwner) -> Option<(DockEdge, u32, ScreenRectangle, ScreenRectangle, bool)> {
+    /// what the card stands off: the bar's own ground, or `None` on a surface
+    /// off the bar (the tray's face or the preview), whose card stands off its
+    /// element over the rest.
+    pub(super) fn card_ground(&self, owner: CardOwner) -> Option<(DockEdge, u32, ScreenRectangle, ScreenRectangle, Option<ScreenRectangle>)> {
         let surface = if self.on_face(owner) {
             Some((self.status_flyout.handle, self.status_flyout.opened_for?.0))
         } else if self.on_preview(owner) {
@@ -97,8 +98,9 @@ impl AppState {
         let bar_window = surface.map_or(owner.0, |(_, bar)| bar);
         let bar = self.bars.iter().find(|bar| bar.handle == bar_window)?;
         let (window, dpi) = surface.map_or((bar.handle, bar.dpi), |(window, _)| (window, window.dpi()));
-        let work_area = window.monitor_work_area().unwrap_or(bar.monitor_bounds);
-        Some((bar.spec.edge, dpi, window.screen_bounds(), work_area, surface.is_some()))
+        let stand = bar.stand();
+        let work_area = if surface.is_some() { window.monitor_work_area().unwrap_or(bar.monitor_bounds) } else { stand.work_area };
+        Some((bar.spec.edge, dpi, window.screen_bounds(), work_area, surface.is_none().then_some(stand.bounds)))
     }
 }
 

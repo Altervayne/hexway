@@ -19,6 +19,7 @@ use windows_numerics::Matrix3x2;
 use super::Error;
 use super::device::RenderDevice;
 use super::geometry::LogicalRect;
+use super::icon_plate::has_plate;
 use super::render_context::{RenderContext, draw_error};
 use super::shape::Shape;
 use crate::platform::ImagePixels;
@@ -27,9 +28,9 @@ impl RenderDevice {
     /// Upload `pixels` as the image under `key`, replacing an older one.
     pub fn upload_image(&self, key: u64, pixels: &ImagePixels) -> Result<(), Error> {
         let bitmap = self.create_bitmap(pixels)?;
-        self.images()
-            .borrow_mut()
-            .insert(key, bitmap, pixels.width(), pixels.height());
+        let mut images = self.images().borrow_mut();
+        images.insert(key, bitmap, pixels.width(), pixels.height());
+        images.note_plated(key, has_plate(pixels));
         Ok(())
     }
 
@@ -120,6 +121,17 @@ impl RenderContext<'_> {
     /// Whether the image under `key` is marked as one that will not come.
     pub fn image_failed(&self, key: u64) -> bool {
         self.device.images().borrow().is_failed(key)
+    }
+
+    /// Whether the device holds the image under `key`.
+    pub fn holds_image(&self, key: u64) -> bool {
+        self.device.holds_image(key)
+    }
+
+    /// Whether the image under `key` is here and has a plate of its own: it
+    /// fills a rounded square, so it needs no plate drawn under it.
+    pub fn image_has_plate(&self, key: u64) -> bool {
+        self.device.images().borrow().is_plated(key)
     }
 
     /// Note that `bounds` (window DIPs) waits for the image under `key`, so

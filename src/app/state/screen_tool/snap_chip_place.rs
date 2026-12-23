@@ -57,6 +57,7 @@ pub(super) fn screen_now(wanted: ScreenRectangle, screens: &[(ScreenRectangle, b
 #[cfg(test)]
 mod tests {
     use super::snap_chip_placement;
+    use crate::app::state::bar_stand::stand_on;
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -76,6 +77,13 @@ mod tests {
         assert_eq!(left, rectangle(80, 964, 440, 1064), "bottom, 16 off a left bar");
         let right = snap_chip_placement(Some((DockEdge::Right, rectangle(1856, 0, 1920, 1080))), rectangle(0, 0, 1856, 1080), SIZE, 16);
         assert_eq!(right, rectangle(1480, 964, 1840, 1064), "bottom, 16 off a right bar");
+    }
+
+    #[test]
+    fn over_a_dock_the_chip_stands_off_its_plate() {
+        let stand = stand_on(rectangle(0, 992, 1920, 1080), rectangle(0, 32, 1920, 992), 9);
+        let over = snap_chip_placement(Some((DockEdge::Bottom, stand.bounds)), stand.work_area, SIZE, 16);
+        assert_eq!(over, rectangle(1544, 885, 1904, 985), "16 over the plate at 1001");
     }
 
     #[test]

@@ -70,6 +70,8 @@ impl AppState {
             label,
             windows: 1,
             active: handle.is_foreground(),
+            front: handle.is_foreground(),
+            pinned: false,
             attention,
             watched: false,
             hung: false,

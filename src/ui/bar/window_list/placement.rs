@@ -13,6 +13,7 @@ use super::OVERFLOW_KEY;
 use super::fit::{CHILD, Fit, FitInput, FitMode, fit, fit_rows};
 use super::room::{HIVE_PARTING, button_gap, hive_parting, icon_main, list_padding};
 use crate::ui::bar::axis_rect::AxisRect;
+use crate::ui::bar::dock::DockSlot;
 use crate::ui::bar::layout::{ContainerKind, IslandShape, LayoutModule, WidgetPath, Zone};
 use crate::ui::bar::metrics::{GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP};
 use crate::ui::bar::plan::{Item, Plan, PlanContext};
@@ -29,6 +30,9 @@ pub(in crate::ui::bar) struct WindowListInput {
     /// How many of the first keys are hives: a group gap parts them from
     /// the windows.
     pub(in crate::ui::bar) hives: usize,
+    /// Each slot as the dock's row needs it, in the list's own order whatever a
+    /// drag shows; empty on every other bar.
+    pub(in crate::ui::bar) dock: Vec<DockSlot>,
 }
 
 /// The list fitted to a run and laid out from the run's start at 0: the

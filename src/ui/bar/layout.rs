@@ -9,6 +9,7 @@
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
 use super::centred_group::GroupPlace;
+use super::dock::IconStep;
 use super::hit_areas::{Span, leading_reach, partition};
 use super::media_fit::MediaFit;
 use super::plan::Plan;
@@ -82,6 +83,16 @@ pub(super) enum ContainerKind {
         shape: IslandShape,
         textured: bool,
     },
+    /// The dock's plate, its icons at a step.
+    DockPlate(IconStep),
+}
+
+impl ContainerKind {
+    /// Whether it stands off the screen's edge on its own: an island, or the
+    /// dock's plate.
+    pub(super) fn floats(self) -> bool {
+        matches!(self, ContainerKind::Island { .. } | ContainerKind::DockPlate(_))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -128,6 +139,16 @@ pub(super) struct BarLayout {
     pub(super) tray_fold: usize,
     /// Where a centred group landed.
     pub(super) group: Option<GroupPlace>,
+}
+
+impl BarLayout {
+    /// The dock's plate and its icons' step, on a dock.
+    pub(super) fn dock_plate(&self) -> Option<(LogicalRect, IconStep)> {
+        self.containers.iter().find_map(|container| match container.kind {
+            ContainerKind::DockPlate(step) => Some((container.bounds, step)),
+            _ => None,
+        })
+    }
 }
 
 // ##########

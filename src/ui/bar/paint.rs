@@ -6,6 +6,7 @@
 //! the base draws nothing and each island's layer draws its part.
 
 // -- Crate Imports --
+use super::dock::{DockSlot, draw_dock_shadows, draw_dock_start};
 use super::layout::{BarLayout, LayoutModule, PlacedElement, TrayFit, Zone, lay_out_zones};
 use super::sliver::{SliverTone, draw_sliver};
 use super::spec::Orientation;
@@ -57,6 +58,7 @@ impl Bar {
                 .iter()
                 .take_while(|slot| slot.hive.is_some())
                 .count(),
+            dock: if self.spec.is_dock() { view.slots.iter().map(DockSlot::of).collect() } else { Vec::new() },
         }
     }
 
@@ -145,7 +147,11 @@ impl Bar {
         if self.status.logo.get().glows(self.spec.is_console(), self.start_picture.borrow().is_some()) {
             self.draw_logo_glow(context, layout, palette)?;
         }
-        containers::draw_separators(context, layout, palette)?;
+        containers::draw_separators(context, layout, &look)?;
+        if let Some((_, step)) = layout.dock_plate() {
+            let shown = layout.elements.iter().filter(|element| !self.drag_hides(element.path.item));
+            draw_dock_shadows(context, shown.map(|element| (element.visual, self.window_list.slot(element.path.item))), step, &look)?;
+        }
         if let Some(sliver) = layout.show_desktop.filter(|_| !self.spec.is_islands()) {
             let tone = SliverTone::of(self.interaction.sliver_hovered, self.interaction.sliver_pressed);
             draw_sliver(context, sliver, (self.spec.orientation(), tone), palette)?;
@@ -163,7 +169,7 @@ impl Bar {
         self.draw_progress_line(context, layout, palette)?;
         self.draw_outer_marks(context, layout, &look)?;
         self.draw_merge_ring(context, layout, palette)?;
-        if self.spec.is_console() {
+        if self.spec.is_console() && !self.spec.is_dock() {
             for element in &layout.elements {
                 if self.state_for(element).open {
                     plates::draw_open_ticks(context, element.visual, palette)?;
@@ -188,14 +194,20 @@ impl Bar {
         let Some(widget) = self.widget_at(element.path) else {
             return Ok(());
         };
-        let frame = WidgetFrame {
-            bounds: element.visual,
-            state: self.state_for(element),
+        let state = self.state_for(element);
+        let frame = |bounds| WidgetFrame {
+            bounds,
+            state,
             compact: element.compact,
             media_fit: layout.media_fit,
             look,
         };
-        context.with_clip(element.visual, |context| widget.draw(context, &frame))
+        if let Some((_, step)) = layout.dock_plate() {
+            return context.with_clip(element.visual, |context| {
+                draw_dock_start(context, element, step, look, state, |context, tile| widget.draw(context, &frame(tile)))
+            });
+        }
+        context.with_clip(element.visual, |context| widget.draw(context, &frame(element.visual)))
     }
 
     /// One window button: a slot, its placeholder, or the overflow tile.
@@ -244,13 +256,17 @@ impl Bar {
         })
     }
 
-    /// The console logo's glow, behind the logo of each Start button.
+    /// The console logo's glow, behind the logo of each Start button; none on
+    /// the dock, whose logo stands on a plate.
     pub(super) fn draw_logo_glow(
         &self,
         context: &mut RenderContext<'_>,
         layout: &BarLayout,
         palette: &Palette,
     ) -> Result<(), RenderError> {
+        if self.spec.is_dock() {
+            return Ok(());
+        }
         let centers: Vec<_> = layout
             .elements
             .iter()
