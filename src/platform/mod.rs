@@ -55,6 +55,7 @@ mod key_legend;
 mod languages;
 mod last_error;
 mod launch;
+mod launch_environment;
 mod local_time;
 mod media;
 mod message_loop;
@@ -282,8 +283,7 @@ pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, Vide
 pub use video_edit::{ExportFormat, ExportMosaic, ExportPlate, ExportRun, ExportSource, Transcode, stored_video};
 pub use capture_exclusion::{other_overlay_shows, set_capture_exclusion};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
-pub use window_commands::SystemCommand;
-pub use window_frame::{CaptionButton, CaptionHitMap};
+pub use {window_commands::SystemCommand, window_frame::{CaptionButton, CaptionHitMap}};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_flyout_window, create_host_window, create_popup_window,
     create_fixed_window, create_overlay_window, create_record_bar_window, create_settings_window, create_status_window,

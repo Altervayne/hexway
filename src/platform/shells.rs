@@ -14,6 +14,7 @@
 use std::path::Path;
 
 // -- Crate Imports --
+use super::launch_environment::refresh_launch_environment;
 use super::path_probe::is_network_path;
 use super::registry_read::{Hive, dword, subkeys, text};
 
@@ -52,8 +53,9 @@ pub struct DetectedShells {
     pub wsl: Vec<String>,
 }
 
-/// Find the shells this PC has.
+/// Find the shells this PC has, on the `PATH` Windows holds now.
 pub fn detect_shells() -> DetectedShells {
+    refresh_launch_environment();
     let system = std::env::var(SYSTEM_ROOT_VARIABLE).unwrap_or_else(|_| WINDOWS_FOLDER.to_owned());
     let local = std::env::var("LOCALAPPDATA").ok();
     let system32 = format!("{system}\\System32");

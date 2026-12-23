@@ -3,9 +3,10 @@
 //! a quoter that follows the Microsoft C runtime rules (a request may carry its
 //! own quotes instead, for a program that parses its own line), and the hidden route
 //! hands them to `std::process::Command`, which quotes them itself. `%VAR%`
-//! references in the target and the folder expand here, at use. Called on the
-//! launcher worker, never on the UI thread: `ShellExecuteExW` can block for as
-//! long as the target takes to resolve.
+//! references in the target and the folder expand here, at use, after the
+//! process's variables are brought up to date. Called on a worker, never on the
+//! UI thread: `ShellExecuteExW` can block for as long as the target takes to
+//! resolve.
 
 // -- Std Imports --
 use std::ffi::OsStr;
@@ -30,6 +31,7 @@ use windows::core::{PCWSTR, w};
 // -- Crate Imports --
 use super::argument_quoter::shell_parameters;
 use super::foreign::grant_foreground;
+use super::launch_environment::refresh_launch_environment;
 use super::most_recent_error_code;
 use crate::config::expand_environment_variables;
 
@@ -95,17 +97,12 @@ pub enum LaunchOutcome {
 
 /// Run one launch request and report what happened.
 pub fn launch(request: &LaunchRequest) -> LaunchOutcome {
-    let target = expand_environment_variables(request.target.trim());
+    let (target, directory) = resolve(request);
     if target.is_empty() {
         return LaunchOutcome::Failed {
             code: ERROR_FILE_NOT_FOUND.0,
         };
     }
-    let directory = request
-        .directory
-        .as_deref()
-        .map(expand_environment_variables)
-        .filter(|directory| !directory.trim().is_empty());
     match request.window {
         LaunchWindow::Normal => launch_through_shell(
             &target,
@@ -182,12 +179,7 @@ impl HiddenProcess {
 /// Start a hidden run (the request's window is ignored) and keep its process,
 /// so its exit code can be read. Fails with the system's error code.
 pub fn launch_hidden_watched(request: &LaunchRequest) -> Result<HiddenProcess, u32> {
-    let target = expand_environment_variables(request.target.trim());
-    let directory = request
-        .directory
-        .as_deref()
-        .map(expand_environment_variables)
-        .filter(|directory| !directory.trim().is_empty());
+    let (target, directory) = resolve(request);
     hidden_command(&target, &request.arguments, directory.as_deref())
         .spawn()
         .map(|child| HiddenProcess { child })
@@ -195,6 +187,14 @@ pub fn launch_hidden_watched(request: &LaunchRequest) -> Result<HiddenProcess, u
             LaunchOutcome::Failed { code } => code,
             LaunchOutcome::Launched { .. } => ERROR_FILE_NOT_FOUND.0,
         })
+}
+
+/// The target and the folder to start in, expanded with the variables Windows
+/// holds now, which the launched program then inherits.
+fn resolve(request: &LaunchRequest) -> (String, Option<String>) {
+    refresh_launch_environment();
+    let directory = request.directory.as_deref().map(expand_environment_variables).filter(|directory| !directory.trim().is_empty());
+    (expand_environment_variables(request.target.trim()), directory)
 }
 
 fn spawn_failure(error: &std::io::Error) -> LaunchOutcome {

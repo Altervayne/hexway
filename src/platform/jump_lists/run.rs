@@ -20,6 +20,7 @@ use windows::core::{HRESULT, Interface, PCSTR, PCWSTR, PSTR};
 use super::custom::load_link;
 use super::recent::shell_item;
 use crate::jump::JumpTarget;
+use crate::platform::launch_environment::refresh_launch_environment;
 use crate::platform::trace_jump_list;
 
 /// The command ids the menu is asked to use.
@@ -43,8 +44,9 @@ pub enum JumpRun {
     Failed,
 }
 
-/// Run `target`'s default verb.
+/// Run `target`'s default verb, with the variables Windows holds now.
 pub fn run_jump_item(target: &JumpTarget) -> JumpRun {
+    refresh_launch_environment();
     let kind = match target {
         JumpTarget::Item(_) => "item",
         JumpTarget::Link(_) => "link",
