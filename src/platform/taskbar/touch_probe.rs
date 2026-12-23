@@ -22,7 +22,7 @@ use windows::core::GUID;
 // -- Crate Imports --
 use super::probe_place::{PlaceWatch, await_settled_first};
 use super::probe_scene::first_tray_window;
-use super::taskbar_hide::hexway_tray_first;
+use super::taskbar_state::hexway_tray_first;
 use crate::platform::foreign::{class_of, is_desktop_window, window_process};
 use crate::platform::most_recent_error_code;
 use crate::platform::sent_rest::rest_answering_sent;

@@ -174,6 +174,9 @@ impl ProgressStep {
 pub enum RunFailure {
     /// The running Hexway did not quit in time; nothing changed.
     NotQuitting,
+    /// Another task still puts the taskbar back, or Windows did not confirm it.
+    TaskbarBusy { goes_on_next: bool },
+    TaskbarUnchecked { goes_on_next: bool },
     /// A file was held at the swap; the old Hexway runs again.
     InUse,
     /// The save point before the version change could not be written.

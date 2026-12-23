@@ -178,6 +178,29 @@ fn each_failure_says_what_still_stands_and_offers_its_way_out() {
 }
 
 #[test]
+fn an_uninstall_the_taskbar_holds_up_says_why_and_offers_only_to_try_again() {
+    let busy = "Another Hexway task is putting the Windows taskbar back.";
+    let again = "Nothing was removed. Try again in a moment.";
+    for (failure, first, second) in [
+        (RunFailure::TaskbarBusy { goes_on_next: false }, busy, again),
+        (RunFailure::TaskbarBusy { goes_on_next: true }, busy, "Nothing was removed yet. The next try removes Hexway anyway."),
+        (RunFailure::TaskbarUnchecked { goes_on_next: false }, "Windows has not put its taskbar's auto-hide setting back yet.", again),
+        (
+            RunFailure::TaskbarUnchecked { goes_on_next: true },
+            "Windows is still not answering about its taskbar.",
+            "Nothing was removed yet. The next try removes Hexway anyway, and you may need to check auto-hide in the Windows taskbar settings.",
+        ),
+    ] {
+        let mut stopped = setup(InstallerFlow::Uninstall, progress(Some(failure), 0), facts());
+        stopped.program = InstallerProgram::Uninstaller;
+        let page = spec(&stopped, Choices::default());
+        let said = lines(&page);
+        assert_eq!((said[0].0.as_str(), said[1].0.as_str()), (first, second));
+        assert_eq!(page.buttons.iter().map(|button| button.id).collect::<Vec<_>>(), [ButtonId::Cancel, ButtonId::TryAgain]);
+    }
+}
+
+#[test]
 fn another_build_of_the_same_version_names_the_build_and_ends_plainly() {
     let facts = InstallerFacts { installed: Some("1.1.0".to_owned()), other_build: true, ..facts() };
     let page = spec(&setup(InstallerFlow::Update, InstallerPage::First, facts.clone()), Choices::default());

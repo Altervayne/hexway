@@ -21,6 +21,8 @@ mod steps;
 #[cfg(test)]
 mod steps_tests;
 mod system_hands;
+mod taskbar_stops;
+mod taskbar_words;
 mod window;
 
 pub use finisher::{FINISH_ARGUMENT, finish_uninstall};

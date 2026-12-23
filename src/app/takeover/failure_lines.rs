@@ -18,6 +18,7 @@ pub(in crate::app) const BY_RESTORE_COMMAND: &str = "restore_command";
 pub(in crate::app) const BY_SETUP: &str = "setup";
 pub(in crate::app) const BY_UNINSTALL: &str = "uninstall";
 pub(in crate::app) const BY_GUARDIAN: &str = "guardian";
+pub(in crate::app) const BY_GIVE_BACK: &str = "give_back";
 
 fn yes_no(value: bool) -> &'static str {
     if value { "yes" } else { "no" }
@@ -67,6 +68,7 @@ fn settled_token(settled: Settled) -> &'static str {
         Settled::HolderRuns => "holder_runs",
         Settled::ShownOnly => "shown_only",
         Settled::Foreign => "foreign_set_aside",
+        Settled::LockHeld => "lock_held",
     }
 }
 

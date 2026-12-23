@@ -164,6 +164,12 @@ pub(in crate::ui) const STILL_RUNNING: TemplateKey<1> =
     TemplateKey::new("installer.failure.still_running", ["installed"]);
 pub(in crate::ui) const NOTHING_REMOVED: TemplateKey<1> =
     TemplateKey::new("installer.failure.nothing_removed", ["installed"]);
+pub(in crate::ui) const TASKBAR_BUSY: TextKey = TextKey::new("installer.failure.taskbar_busy");
+pub(in crate::ui) const TASKBAR_BUSY_AGAIN: TextKey = TextKey::new("installer.failure.taskbar_busy_again");
+pub(in crate::ui) const TASKBAR_BUSY_LAST: TextKey = TextKey::new("installer.failure.taskbar_busy_last");
+pub(in crate::ui) const TASKBAR_UNCHECKED: TextKey = TextKey::new("installer.failure.taskbar_unchecked");
+pub(in crate::ui) const TASKBAR_STILL_UNCHECKED: TextKey = TextKey::new("installer.failure.taskbar_still_unchecked");
+pub(in crate::ui) const TASKBAR_UNCHECKED_LAST: TextKey = TextKey::new("installer.failure.taskbar_unchecked_last");
 pub(in crate::ui) const SAVE_POINT: TextKey = TextKey::new("installer.failure.save_point");
 pub(in crate::ui) const REOPENED: TemplateKey<1> = TemplateKey::new("installer.failure.reopened", ["installed"]);
 pub(in crate::ui) const IN_USE: TextKey = TextKey::new("installer.failure.in_use");

@@ -2,11 +2,13 @@
 //! and keeps the settings unless the person chooses otherwise; Uninstall
 //! runs the steps on a worker, saying each stage, and can no longer be
 //! stopped. A Hexway that will not quit leaves everything as it was and
-//! offers Try again, End Hexway behind a confirm, and Cancel. The end says
-//! the Windows taskbar is back only when it had been hidden and reads as
-//! shown, where settings the Recycle Bin refused stay, when auto-hide could
-//! not be put back, and what else stays; every run leaves the same report
-//! in `%TEMP%` as the quiet uninstall.
+//! offers Try again, End Hexway behind a confirm, and Cancel; another
+//! Hexway task still putting the taskbar back, or auto-hide Windows does not
+//! confirm back, does too, with Try again and Cancel; the second such stop
+//! says that the next try goes on whatever the taskbar says. The end says the Windows taskbar is back only when it had been
+//! hidden and reads as shown, where settings the Recycle Bin refused stay,
+//! when auto-hide could not be put back, and what else stays; every run
+//! leaves the same report in `%TEMP%` as the quiet uninstall.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -19,17 +21,20 @@ use super::install_links::{link_folder, link_names_install};
 use super::person_look::person_look;
 use super::reporting_hands::{ReportingHands, UninstallWork, work_of};
 use super::run::{leave_report, report_lines};
-use super::steps::{SettingsLeft, UninstallChoice, UninstallHands, UninstallReport, UninstallStop, run_steps};
+use super::steps::{
+    SettingsLeft, UninstallChoice, UninstallHands, UninstallReport, UninstallStop, run_steps,
+};
 use super::system_hands::SystemHands;
+use super::taskbar_stops::TaskbarStops;
+use super::taskbar_words::{taskbar_end, taskbar_failure};
 use crate::app::busy_marks::BusyMarks;
 use crate::app::installer_window::{InstallerDriver, Reply, open_outside, run_installer_window};
 use crate::app::start_with_windows::{SignInReadings, SystemSignIn};
-use crate::app::takeover::Settled;
 use crate::platform::{ComApartment, WorkerPoster, running_hexways, windows_taskbar_hidden};
 use crate::ui::{
     InstallerAction, InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram, LeftBehind,
     ProgressStep,
-    RunFailure, RunProgress, SettingsEnd, TaskbarEnd,
+    RunFailure, RunProgress, SettingsEnd,
 };
 
 /// Windows' own page for the taskbar's settings.
@@ -55,6 +60,7 @@ pub(super) fn uninstall_with_window(own_program: PathBuf, folder: PathBuf) -> Ex
         worker: None,
         choice: UninstallChoice::KeepSettings,
         steps: Vec::new(),
+        taskbar_stops: TaskbarStops::default(),
         left: Vec::new(),
         finished: false,
     });
@@ -107,6 +113,8 @@ struct UninstallDriver {
     worker: Option<JoinHandle<()>>,
     choice: UninstallChoice,
     steps: Vec<ProgressStep>,
+    /// The tries the taskbar stopped.
+    taskbar_stops: TaskbarStops,
     /// The folders that stay, which Open folder opens: those the Recycle
     /// Bin refused, then the install folder.
     left: Vec<PathBuf>,
@@ -127,11 +135,11 @@ impl UninstallDriver {
             hands = hands.ending();
         }
         let mut hands = ReportingHands { hands, work: Arc::clone(&self.work), poster: self.poster };
-        let choice = self.choice;
+        let (choice, not_back) = (self.choice, self.taskbar_stops.next_try());
         let spawned = std::thread::Builder::new().name("uninstall-work".to_owned()).spawn(move || {
             // The Recycle Bin's file operation runs in an apartment.
             let _apartment = ComApartment::enter_single_threaded();
-            let report = run_steps(&mut hands, choice);
+            let report = run_steps(&mut hands, choice, not_back);
             work_of(&hands.work).report = Some(report);
             let _ = hands.poster.post(crate::platform::WorkerMessage { code: 0, payload: 0 });
         });
@@ -185,6 +193,11 @@ impl UninstallDriver {
             }
             Some(UninstallStop::HexwayRunning | UninstallStop::HexwayUnwatched | UninstallStop::HolderRuns) => {
                 self.progress(0, Some(RunFailure::NotQuitting))
+            }
+            Some(stop @ (UninstallStop::TaskbarBusy | UninstallStop::TaskbarUnchecked)) => {
+                let index = self.steps.iter().position(|step| *step == ProgressStep::TaskbarBack).unwrap_or(0);
+                self.taskbar_stops.count();
+                self.progress(index, Some(taskbar_failure(&stop, self.taskbar_stops)))
             }
             Some(stop) => {
                 eprintln!("hexway: the uninstall stopped: {stop:?}");
@@ -263,51 +276,5 @@ impl Drop for UninstallDriver {
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
-    }
-}
-
-/// What the end says of the Windows taskbar: back only when it had been
-/// hidden and reads as shown now (`hidden_now`); a record that settled
-/// nothing, a holder still running or a record of another Hexway's never
-/// says it is back.
-fn taskbar_end(report: &UninstallReport, facts: &InstallerFacts, hidden_now: bool) -> TaskbarEnd {
-    if hidden_now {
-        return TaskbarEnd::Unchanged;
-    }
-    match report.taskbar {
-        Some(Settled::Restored { checked: false } | Settled::ShownOnly) => TaskbarEnd::AutoHideNotBack,
-        Some(Settled::Restored { checked: true }) => TaskbarEnd::Back,
-        None if facts.holding => TaskbarEnd::Back,
-        Some(Settled::Nothing | Settled::HolderRuns | Settled::Foreign) | None => TaskbarEnd::Unchanged,
-    }
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::taskbar_end;
-    use crate::app::takeover::Settled;
-    use crate::app::uninstall::steps::UninstallReport;
-    use crate::ui::{InstallerFacts, TaskbarEnd};
-
-    #[test]
-    fn the_taskbar_is_back_only_when_it_was_hidden_and_reads_as_shown_now() {
-        let holding = InstallerFacts { holding: true, ..InstallerFacts::default() };
-        let idle = InstallerFacts::default();
-        let settled = |taskbar| UninstallReport { taskbar, ..UninstallReport::default() };
-        let restored = settled(Some(Settled::Restored { checked: true }));
-        assert_eq!(taskbar_end(&restored, &holding, false), TaskbarEnd::Back);
-        assert_eq!(taskbar_end(&restored, &holding, true), TaskbarEnd::Unchanged, "still hidden: never said back");
-        for partly in [Settled::Restored { checked: false }, Settled::ShownOnly] {
-            assert_eq!(taskbar_end(&settled(Some(partly)), &holding, false), TaskbarEnd::AutoHideNotBack);
-        }
-        for nothing in [Settled::Nothing, Settled::HolderRuns, Settled::Foreign] {
-            assert_eq!(taskbar_end(&settled(Some(nothing)), &holding, false), TaskbarEnd::Unchanged, "{nothing:?}");
-        }
-        assert_eq!(taskbar_end(&settled(None), &holding, false), TaskbarEnd::Back, "the Hexway that quit gave it back");
-        assert_eq!(taskbar_end(&settled(None), &idle, false), TaskbarEnd::Unchanged, "never hidden: not named");
     }
 }

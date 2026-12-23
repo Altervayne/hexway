@@ -9,8 +9,9 @@
 //! not act on is dispatched.
 
 // -- Std Imports --
+use std::cell::Cell;
 use std::sync::OnceLock;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM};
@@ -81,6 +82,8 @@ fn wake_of(released: bool, quit_asked: bool) -> Option<GuardWake> {
 /// The guardian's host, destroyed on drop.
 pub struct GuardianHost {
     host: Window,
+    /// When the last quit request was taken from the queue.
+    quit_asked_at: Cell<Option<Instant>>,
 }
 
 impl GuardianHost {
@@ -95,7 +98,14 @@ impl GuardianHost {
                 let _ = ChangeWindowMessageFilterEx(host.handle().hwnd(), message, MSGFLT_ALLOW, None);
             }
         }
-        Ok(GuardianHost { host })
+        Ok(GuardianHost { host, quit_asked_at: Cell::new(None) })
+    }
+
+    /// How long ago a setup or the uninstaller last asked the guardian to
+    /// quit, a request still queued counting from now.
+    pub fn quit_asked_ago(&self) -> Option<Duration> {
+        self.drain();
+        self.quit_asked_at.get().map(|asked| asked.elapsed())
     }
 
     /// Wait for what the guardian acts on: `hexway`'s end, a release or a
@@ -145,6 +155,7 @@ impl GuardianHost {
                     released = true;
                 } else if own && is_quit_for_setup(message.message) {
                     quit_asked = true;
+                    self.quit_asked_at.set(Some(Instant::now()));
                 } else {
                     DispatchMessageW(&message);
                 }
@@ -189,5 +200,26 @@ mod tests {
         assert_eq!(host.wait(&watched, None, None), GuardWake::QuitAsked);
         let due = std::time::Instant::now() + std::time::Duration::from_millis(20);
         assert_eq!(host.wait(&watched, None, Some(due)), GuardWake::LookDue, "nothing came before the look");
+    }
+
+    #[test]
+    fn the_host_remembers_a_quit_request_whatever_woke_it() {
+        let host = GuardianHost::create().expect("a guardian host");
+        let (id, started) = own_process();
+        let watched = WatchedHexway::open(id, started).expect("this test process runs");
+        assert_eq!(host.quit_asked_ago(), None);
+        let quit = crate::platform::quit_for_setup::quit_for_setup_message();
+        let ask = || {
+            // SAFETY: posts to a window this thread owns.
+            unsafe { PostMessageW(Some(host.host.handle().hwnd()), quit, WPARAM(0), LPARAM(0)) }.expect("posted");
+        };
+        ask();
+        assert!(post_released(host.host.handle().hwnd().0 as isize));
+        assert_eq!(host.wait(&watched, None, None), GuardWake::Released, "a release counts first");
+        let first = host.quit_asked_ago().expect("the request under it is kept");
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        assert!(host.quit_asked_ago().is_some_and(|ago| ago > first), "it ages");
+        ask();
+        assert!(host.quit_asked_ago().is_some_and(|ago| ago < std::time::Duration::from_millis(30)), "a queued one is new");
     }
 }

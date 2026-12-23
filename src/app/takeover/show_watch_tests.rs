@@ -14,7 +14,7 @@ use super::hold_look::{HoldLook, bring_back, follows_given_back, look_at_hold};
 use super::restore_guard::{Held, HeldSlot};
 use super::trial::TakeoverPhase;
 use super::way_back::{WayBack, awaits_release, rehide_after_restart, take_over};
-use super::way_back_tests::{Recorder, steps};
+use super::recorder_harness::{Recorder, steps};
 use crate::config::Hold;
 
 /// A slot holding a hold Hexway set auto-hide on for (from 2 to 3).

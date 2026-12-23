@@ -14,10 +14,13 @@ mod probe_place;
 mod probe_scene;
 mod settle_lock;
 mod show_notes;
+mod state_calls;
+mod state_line;
 mod taskbar_exemption;
 mod taskbar_hide;
 mod taskbar_release;
 mod taskbar_report;
+mod taskbar_state;
 mod taskbar_watch;
 mod touch_probe;
 mod windows_taskbar;
@@ -29,12 +32,13 @@ pub use machine::{machine_guid, windows_build};
 pub use holder::{own_process, process_runs};
 pub use settle_lock::SettleLock;
 pub use taskbar_hide::{
-    await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
+    await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, show_windows_taskbars,
     windows_taskbar_hidden, windows_taskbar_process,
 };
 pub use taskbar_exemption::{EXEMPT_LIMIT, end_taskbar_exemption, hide_taskbar_window, show_taskbar_window};
 pub use taskbar_release::{TaskbarRelease, await_taskbar_release};
 pub use taskbar_report::{TaskbarWindowFacts, taskbar_windows_on};
+pub use taskbar_state::{TASKBAR_CALL_BOUND, set_taskbar_state, taskbar_state};
 pub use taskbar_watch::TaskbarShowWatch;
 pub use touch_probe::{
     TrayCommandLook, await_tray_first, end_tray_command_look, explorer_names_taskband, look_at_tray_command, stop_tray_commands,

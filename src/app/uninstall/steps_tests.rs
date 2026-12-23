@@ -13,18 +13,19 @@ use super::steps::{
     DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SettingsLeft, SignInStart, UninstallChoice, UninstallHands,
     UninstallStep, UninstallStop, run_steps,
 };
+use super::taskbar_stops::TaskbarNotBack;
 use crate::app::takeover::Settled;
 
 /// Hands that record each step and answer as told.
-struct Recorder {
-    steps: Vec<String>,
-    quits: QuitAnswer,
-    links: Vec<PathBuf>,
-    settled: Option<Settled>,
-    sign_in: SignInStart,
-    refuses: Vec<DataFolder>,
-    fails_on: Option<&'static str>,
-    folder_end: FolderEnd,
+pub(super) struct Recorder {
+    pub(super) steps: Vec<String>,
+    pub(super) quits: QuitAnswer,
+    pub(super) links: Vec<PathBuf>,
+    pub(super) settled: Option<Settled>,
+    pub(super) sign_in: SignInStart,
+    pub(super) refuses: Vec<DataFolder>,
+    pub(super) fails_on: Option<&'static str>,
+    pub(super) folder_end: FolderEnd,
 }
 
 impl Default for Recorder {
@@ -67,6 +68,11 @@ impl UninstallHands for Recorder {
 
     fn settle_taskbar(&mut self) -> Option<Settled> {
         self.steps.push("settle".to_owned());
+        self.settled
+    }
+
+    fn settle_taskbar_once(&mut self) -> Option<Settled> {
+        self.steps.push("settle once".to_owned());
         self.settled
     }
 
@@ -118,7 +124,7 @@ impl UninstallHands for Recorder {
     }
 }
 
-const KEPT_ORDER: [&str; 13] = [
+pub(super) const KEPT_ORDER: [&str; 13] = [
     "read the record",
     "quit",
     "settle",
@@ -137,7 +143,7 @@ const KEPT_ORDER: [&str; 13] = [
 #[test]
 fn keeping_the_settings_runs_every_step_in_order_and_never_removes_the_running_program() {
     let mut hands = Recorder::default();
-    let report = run_steps(&mut hands, UninstallChoice::KeepSettings);
+    let report = run_steps(&mut hands, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
     assert_eq!(hands.steps, KEPT_ORDER);
     assert_eq!(report.stopped, None);
     assert_eq!(report.settings, SettingsLeft::Kept);
@@ -147,7 +153,7 @@ fn keeping_the_settings_runs_every_step_in_order_and_never_removes_the_running_p
 #[test]
 fn removing_the_settings_recycles_local_then_roaming_after_the_programs_and_before_the_record() {
     let mut hands = Recorder::default();
-    let report = run_steps(&mut hands, UninstallChoice::RemoveSettings);
+    let report = run_steps(&mut hands, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
     let mut expected: Vec<&str> = KEPT_ORDER.to_vec();
     expected.splice(9..9, EIGHT_FOLDERS);
     assert_eq!(hands.steps, expected);
@@ -157,7 +163,7 @@ fn removing_the_settings_recycles_local_then_roaming_after_the_programs_and_befo
 #[test]
 fn a_folder_the_recycle_bin_refuses_stays_named_and_the_rest_goes_on() {
     let mut hands = Recorder { refuses: vec![DataFolder::Roaming], ..Recorder::default() };
-    let report = run_steps(&mut hands, UninstallChoice::RemoveSettings);
+    let report = run_steps(&mut hands, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
     assert_eq!(report.settings, SettingsLeft::NotRecycled(vec![PathBuf::from("Roaming")]));
     assert_eq!(report.stopped, None);
     assert_eq!(hands.steps.last().map(String::as_str), Some("folder"));
@@ -179,36 +185,44 @@ const EIGHT_FOLDERS: [&str; 8] = [
 #[test]
 fn removing_the_settings_sends_each_module_s_two_folders_too_and_keeping_them_sends_none() {
     let mut hands = Recorder::default();
-    run_steps(&mut hands, UninstallChoice::RemoveSettings);
+    run_steps(&mut hands, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
     let recycled: Vec<&str> = hands.steps.iter().filter(|step| step.starts_with("recycle")).map(String::as_str).collect();
     assert_eq!(recycled, EIGHT_FOLDERS);
     let mut kept = Recorder::default();
-    run_steps(&mut kept, UninstallChoice::KeepSettings);
+    run_steps(&mut kept, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
     assert!(!kept.steps.iter().any(|step| step.starts_with("recycle")));
 }
 
 #[test]
-fn a_hexway_that_will_not_quit_or_still_holds_the_taskbar_changes_nothing() {
-    for (quits, stop) in [
-        (QuitAnswer::StillRunning, UninstallStop::HexwayRunning),
-        (QuitAnswer::Unwatched, UninstallStop::HexwayUnwatched),
+fn a_hexway_that_will_not_quit_or_a_taskbar_not_free_yet_changes_nothing() {
+    for (quits, stop, steps) in [
+        (QuitAnswer::StillRunning, UninstallStop::HexwayRunning, &["read the record", "quit", "settle once"][..]),
+        (QuitAnswer::Unwatched, UninstallStop::HexwayUnwatched, &["read the record", "quit"][..]),
     ] {
         let mut running = Recorder { quits, ..Recorder::default() };
-        let report = run_steps(&mut running, UninstallChoice::RemoveSettings);
+        let report = run_steps(&mut running, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
         assert_eq!(report.stopped, Some(stop));
-        assert_eq!(running.steps, ["read the record", "quit"]);
+        assert_eq!(running.steps, steps, "one not asked keeps its taskbar");
     }
-    let mut holder = Recorder { settled: Some(Settled::HolderRuns), ..Recorder::default() };
-    let report = run_steps(&mut holder, UninstallChoice::RemoveSettings);
-    assert_eq!(report.stopped, Some(UninstallStop::HolderRuns));
-    assert_eq!(holder.steps, ["read the record", "quit", "settle"]);
+    for (settled, stop) in
+        [
+            (Settled::HolderRuns, UninstallStop::HolderRuns),
+            (Settled::LockHeld, UninstallStop::TaskbarBusy),
+            (Settled::Restored { checked: false }, UninstallStop::TaskbarUnchecked),
+        ]
+    {
+        let mut holder = Recorder { settled: Some(settled), ..Recorder::default() };
+        let report = run_steps(&mut holder, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
+        assert_eq!(report.stopped, Some(stop));
+        assert_eq!(holder.steps, ["read the record", "quit", "settle"]);
+    }
 }
 
 #[test]
 fn a_sign_in_start_naming_another_program_is_left_and_said() {
     let other = r#""F:\Dev\hexway\target\release\hexway.exe""#.to_owned();
     let mut hands = Recorder { sign_in: SignInStart::Another(other.clone()), ..Recorder::default() };
-    let report = run_steps(&mut hands, UninstallChoice::KeepSettings);
+    let report = run_steps(&mut hands, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
     assert_eq!(report.other_sign_in, Some(other));
     assert_eq!(report.stopped, None);
 }
@@ -217,7 +231,7 @@ fn a_sign_in_start_naming_another_program_is_left_and_said() {
 fn a_sign_in_task_that_cannot_be_checked_is_said_and_the_uninstall_goes_on() {
     let unchecked = SignInStart::Unchecked { reason: "refused".to_owned(), other: None };
     let mut hands = Recorder { sign_in: unchecked, ..Recorder::default() };
-    let report = run_steps(&mut hands, UninstallChoice::KeepSettings);
+    let report = run_steps(&mut hands, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
     assert_eq!((report.stopped, report.sign_in_unchecked.as_deref()), (None, Some("refused")));
     assert_eq!(hands.steps, KEPT_ORDER, "every step still runs");
 }
@@ -233,7 +247,7 @@ fn a_failure_stops_before_the_record_and_the_apps_entry_so_it_can_run_again() {
         ("record", UninstallStep::Record),
     ] {
         let mut hands = Recorder { fails_on: Some(failing), ..Recorder::default() };
-        let report = run_steps(&mut hands, UninstallChoice::KeepSettings);
+        let report = run_steps(&mut hands, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
         assert_eq!(report.stopped, Some(UninstallStop::Failed { step, reason: "refused".to_owned() }), "{failing}");
         assert!(!hands.steps.iter().any(|done| done == "apps entry"), "{failing}: the entry stays to run it again");
         assert!(!hands.steps.iter().any(|done| done == "move aside"), "{failing}");
@@ -244,7 +258,7 @@ fn a_failure_stops_before_the_record_and_the_apps_entry_so_it_can_run_again() {
 fn a_taskbar_without_a_record_to_read_or_already_given_back_goes_on() {
     for settled in [None, Some(Settled::Nothing), Some(Settled::ShownOnly), Some(Settled::Foreign)] {
         let mut hands = Recorder { settled, ..Recorder::default() };
-        let report = run_steps(&mut hands, UninstallChoice::KeepSettings);
+        let report = run_steps(&mut hands, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
         assert_eq!(report.stopped, None, "{settled:?}");
         assert_eq!(report.taskbar, settled);
     }
@@ -253,11 +267,11 @@ fn a_taskbar_without_a_record_to_read_or_already_given_back_goes_on() {
 #[test]
 fn a_folder_the_finisher_takes_reads_as_scheduled_and_one_that_stays_is_named() {
     let mut finishing = Recorder { folder_end: FolderEnd::Scheduled, ..Recorder::default() };
-    let report = run_steps(&mut finishing, UninstallChoice::KeepSettings);
+    let report = run_steps(&mut finishing, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
     assert!(report.folder_scheduled && report.folder_left.is_none());
     let folder = PathBuf::from(r"D:\Apps\Hexway");
     let mut staying = Recorder { folder_end: FolderEnd::Stays(folder.clone()), ..Recorder::default() };
-    let report = run_steps(&mut staying, UninstallChoice::KeepSettings);
+    let report = run_steps(&mut staying, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
     assert_eq!((report.folder_scheduled, report.folder_left), (false, Some(folder)));
 }
 
@@ -265,7 +279,7 @@ fn a_folder_the_finisher_takes_reads_as_scheduled_and_one_that_stays_is_named() 
 fn a_staging_folder_that_is_a_link_is_left_named_and_the_rest_goes_on() {
     let link = PathBuf::from(r"C:\Programs\Hexway\.incoming");
     let mut hands = Recorder { links: vec![link.clone()], ..Recorder::default() };
-    let report = run_steps(&mut hands, UninstallChoice::KeepSettings);
+    let report = run_steps(&mut hands, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
     assert_eq!(report.links_left, [link]);
     assert_eq!(report.stopped, None);
     assert_eq!(hands.steps, KEPT_ORDER);

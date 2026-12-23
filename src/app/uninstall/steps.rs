@@ -1,7 +1,9 @@
 //! The uninstall's order, apart from Windows and the disk, over hands a test
 //! can fake. Nothing changes until every Hexway has quit and the Windows
 //! taskbar is back: a Hexway that will not quit, or one that still holds the
-//! taskbar, stops it there. Then the kept takeover is cleared, so a stop
+//! taskbar, stops it there. A taskbar not free yet, or whose auto-hide
+//! Windows does not confirm, stops it twice at most, so nobody is kept from
+//! uninstalling. Then the kept takeover is cleared, so a stop
 //! further on still leaves it off; the sign-in start goes when it names this
 //! copy; the program files, modules' included, the shortcuts that still name
 //! this install, the data folders when the person asked for that (Hexway's,
@@ -15,6 +17,7 @@
 use std::path::PathBuf;
 
 // -- Crate Imports --
+use super::taskbar_stops::TaskbarNotBack;
 use crate::app::takeover::Settled;
 use crate::config::MODULE_PROGRAMS;
 use crate::platform::HEXWAY_FOLDER_NAME;
@@ -52,6 +55,12 @@ pub enum UninstallStop {
     HexwayUnwatched,
     /// A Hexway still holds the Windows taskbar: nothing was changed.
     HolderRuns,
+    /// Another Hexway task is still putting the Windows taskbar back, past
+    /// the wait for it: nothing was changed, and it can run again.
+    TaskbarBusy,
+    /// Windows did not confirm the taskbar's auto-hide put back: nothing was
+    /// removed, and it can run again.
+    TaskbarUnchecked,
     Failed { step: UninstallStep, reason: String },
 }
 
@@ -164,6 +173,8 @@ pub(super) trait UninstallHands {
     /// Ask every running Hexway to quit and wait for them.
     fn quit_running_hexways(&mut self) -> QuitAnswer;
     fn settle_taskbar(&mut self) -> Option<Settled>;
+    /// Settle it once, with no wait, when the Hexway that held it is gone.
+    fn settle_taskbar_once(&mut self) -> Option<Settled>;
     fn clear_kept_takeover(&mut self) -> Result<(), String>;
     /// Remove the sign-in start when it names this copy.
     fn remove_sign_in_start(&mut self) -> Result<SignInStart, String>;
@@ -185,8 +196,19 @@ pub(super) trait UninstallHands {
     fn remove_install_folder(&mut self) -> FolderEnd;
 }
 
-/// Uninstall through `hands`, the settings as `choice` says.
-pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice) -> UninstallReport {
+/// Uninstall through `hands` with nobody to ask: a stop for the taskbar is
+/// tried once more at once, and that try goes on.
+pub(super) fn run_steps_unasked(hands: &mut impl UninstallHands, choice: UninstallChoice) -> UninstallReport {
+    let report = run_steps(hands, choice, TaskbarNotBack::Stops);
+    match report.stopped {
+        Some(UninstallStop::TaskbarBusy | UninstallStop::TaskbarUnchecked) => run_steps(hands, choice, TaskbarNotBack::GoesOn),
+        _ => report,
+    }
+}
+
+/// Uninstall through `hands`, the settings as `choice` says, a taskbar not
+/// back yet doing as `not_back` says.
+pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice, not_back: TaskbarNotBack) -> UninstallReport {
     let names = hands.read_names();
     let mut report = UninstallReport { refused_names: names.refused.clone(), ..UninstallReport::default() };
     report.stopped = match hands.quit_running_hexways() {
@@ -194,12 +216,22 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
         QuitAnswer::StillRunning => Some(UninstallStop::HexwayRunning),
         QuitAnswer::Unwatched => Some(UninstallStop::HexwayUnwatched),
     };
+    if report.stopped == Some(UninstallStop::HexwayRunning) {
+        // One of those asked may have ended holding the taskbar.
+        report.taskbar = hands.settle_taskbar_once();
+    }
     if report.stopped.is_some() {
         return report;
     }
     report.taskbar = hands.settle_taskbar();
-    if report.taskbar == Some(Settled::HolderRuns) {
-        report.stopped = Some(UninstallStop::HolderRuns);
+    let stops = not_back == TaskbarNotBack::Stops;
+    report.stopped = match report.taskbar {
+        Some(Settled::HolderRuns) => Some(UninstallStop::HolderRuns),
+        Some(Settled::LockHeld) if stops => Some(UninstallStop::TaskbarBusy),
+        Some(Settled::Restored { checked: false }) if stops => Some(UninstallStop::TaskbarUnchecked),
+        _ => None,
+    };
+    if report.stopped.is_some() {
         return report;
     }
     if let Err(reason) = hands.clear_kept_takeover() {

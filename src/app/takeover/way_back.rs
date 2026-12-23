@@ -69,6 +69,9 @@ pub(in crate::app) trait ShellHands {
     /// Write `hold` to the record and read it back. Returns whether it is
     /// there.
     fn write_hold(&mut self, hold: &Hold) -> bool;
+    /// Keep in the held record that its hold ended as `end`, the give-back
+    /// not checked yet, so whoever settles it later records that end.
+    fn note_end(&mut self, end: LastEnd);
     /// Write the hold released with `end`. Returns whether it landed.
     fn write_release(&mut self, end: LastEnd) -> bool;
     /// Rename the record out of the way as `kind`, never deleting it.
@@ -88,7 +91,8 @@ pub(in crate::app) trait ShellHands {
 /// Why a take changed nothing in the end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum TakeRefusal {
-    /// The taskbar's state could not be read: nothing to record.
+    /// The taskbar's state could not be read, or an earlier give-back not be
+    /// checked: nothing to record.
     StateUnread,
     /// No guardian watches Hexway: nothing would put the taskbar back if
     /// Hexway were ended, so nothing is recorded.
@@ -202,7 +206,8 @@ pub(in crate::app) fn rehide_after_restart(hands: &mut impl ShellHands, hold: &H
 
 /// Give the Windows taskbar back: show it, let the tray go, then put
 /// auto-hide back to `original` when it is known, checked and tried once
-/// more; a checked give-back records the release with `end`.
+/// more; a checked give-back records the release with `end`. An end that is
+/// known is noted before the wait, since the process may not outlast it.
 pub(in crate::app) fn give_back(hands: &mut impl ShellHands, original: Option<u32>, end: LastEnd) -> GiveBack {
     hands.show_taskbars();
     hands.give_back_tray();
@@ -211,6 +216,9 @@ pub(in crate::app) fn give_back(hands: &mut impl ShellHands, original: Option<u3
         Some(original) => {
             hands.set_taskbar_state(original);
             hands.taskbar_state() == Some(original) || {
+                if end != LastEnd::Unknown {
+                    hands.note_end(end);
+                }
                 hands.pause(RETRY_AFTER);
                 hands.set_taskbar_state(original);
                 hands.taskbar_state() == Some(original)

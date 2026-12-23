@@ -250,6 +250,7 @@ pub use account::{
     pick_display_name, read_account_picture, read_display_name, read_power_offer, read_session_place,
     read_session_policies,
 };
+pub use sent_rest::pause_answering_sent;
 pub use session_end::set_session_end_action;
 pub use session_watch::{SessionWatch, session_locked};
 pub use shell_change::ShellChangeRegistration;
@@ -265,7 +266,7 @@ pub use system_panel::{SystemPanel, open_system_panel};
 pub use taskbar::{TaskbarShowWatch, TrayCommandLook, announce_taskbar_to_apps, await_tray_first, end_tray_command_look, explorer_names_taskband, hide_shown_taskbars, hidden_taskbar_front, look_at_tray_command, stop_tray_commands};
 pub use taskbar::{EXEMPT_LIMIT, TaskbarRelease, TaskbarWindowFacts, await_taskbar_release, end_taskbar_exemption};
 pub use taskbar::{hide_taskbar_window, show_taskbar_window, taskbar_windows_on};
-pub use taskbar::{SettleLock, await_taskbar_hidden, hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
+pub use taskbar::{SettleLock, TASKBAR_CALL_BOUND, await_taskbar_hidden, hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
 pub use taskbar::{ExplorerLook, look_at_explorer, taskbar_badges_shown, taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_text};

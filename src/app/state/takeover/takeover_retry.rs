@@ -4,7 +4,8 @@
 //! `shell-bands.log` and the run chip's, so a start that recovers says
 //! nothing. When Explorer had just started before the first try, the log's
 //! line says its taskbar was not ready yet rather than that Windows changed
-//! a touch. A person acting on the takeover, a hold taken another way, or
+//! a touch. A start that finds another process settling the record waits on
+//! the same timer to settle it. A person acting on the takeover, a hold taken another way, or
 //! settings that no longer allow it end the tries.
 
 // -- Crate Imports --
@@ -24,8 +25,9 @@ const START_RETRY_TIMER: TimerId = TimerId(71);
 pub(super) enum TakeRefused {
     /// Hexway holds the taskbar already, or the takeover is barred here.
     Barred,
-    /// Refused before the take began: another process holds the settle
-    /// lock, or an earlier hold is not settled.
+    /// Another process holds the settle lock.
+    Busy,
+    /// An earlier hold is not settled.
     Before,
     /// The take itself refused, and gave back what it changed.
     Take(TakeRefusal),
@@ -49,25 +51,50 @@ impl AppState {
             Ok(()) => return,
             Err(refused) => refused,
         };
-        let refusal = match refused {
-            TakeRefused::Take(refusal) => Some(refusal),
-            TakeRefused::Barred | TakeRefused::Before => None,
+        let retry = &mut self.takeover.start_retry;
+        let next = match refused {
+            TakeRefused::Take(refusal) => retry.refused(Some(refusal)),
+            TakeRefused::Busy => retry.lock_held(),
+            TakeRefused::Barred | TakeRefused::Before => retry.refused(None),
         };
-        if let RetryStep::Again(wait) = self.takeover.start_retry.refused(refusal) {
-            match self.host.handle().start_interval_timer(START_RETRY_TIMER, wait) {
-                Ok(()) => {
-                    trace_start("take retry", || format!("(after_ms={})", wait.as_millis()));
-                    return;
-                }
-                Err(error) => {
-                    eprintln!("hexway: the next try at hiding the Windows taskbar could not be scheduled: {error}");
-                    self.takeover.start_retry.stop();
-                }
-            }
+        if self.wait_for_next_try(next) {
+            return;
         }
         eprintln!("hexway: the Windows taskbar could not be hidden at start, so Hexway runs beside it");
         let not_ready = self.takeover.start_retry.explorer_was_starting().then_some(tried);
         self.say_take_refused(refused, not_ready);
+    }
+
+    /// Start the wait `next` asks for before the start's next try. Returns
+    /// whether one comes.
+    fn wait_for_next_try(&mut self, next: RetryStep) -> bool {
+        let RetryStep::Again(wait) = next else {
+            return false;
+        };
+        match self.host.handle().start_interval_timer(START_RETRY_TIMER, wait) {
+            Ok(()) => trace_start("take retry", || format!("(after_ms={})", wait.as_millis())),
+            Err(error) => {
+                eprintln!("hexway: the next try at hiding the Windows taskbar could not be scheduled: {error}");
+                self.takeover.start_retry.stop();
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The start found another process settling the record: it settles after
+    /// the next wait, or, after the last, leaves the taskbar as it is and
+    /// says so when it was to be hidden.
+    pub(super) fn wait_to_settle(&mut self) {
+        let next = self.takeover.start_retry.lock_held();
+        if self.wait_for_next_try(next) {
+            return;
+        }
+        eprintln!("hexway: the Windows taskbar is being settled by another process, so this start leaves it as it is");
+        let kept = self.screens.state.shell.kept_here(self.takeover.installation.as_deref());
+        if kept && !self.settings.config_file.shell_lock.any() {
+            self.say_take_refused(TakeRefused::Busy, None);
+        }
     }
 
     /// The wait before the start's next try, when `timer` on `window` is
@@ -77,10 +104,16 @@ impl AppState {
             return false;
         }
         window.stop_timer(START_RETRY_TIMER);
+        let holds = self.takeover.phase.holds();
+        if self.takeover.start_retry.waits_to_settle() {
+            if self.takeover.start_retry.due(holds, true) {
+                self.settle_at_start(true);
+            }
+            return true;
+        }
         let side = &self.takeover;
         let kept = self.screens.state.shell.kept_here(side.installation.as_deref());
         let allowed = kept && !side.unclean && !self.settings.config_file.shell_lock.any() && !self.takeover_barred();
-        let holds = self.takeover.phase.holds();
         if self.takeover.start_retry.due(holds, allowed) {
             self.try_start_take();
         }
@@ -100,7 +133,7 @@ impl AppState {
     pub(super) fn say_take_refused(&mut self, refused: TakeRefused, not_ready: Option<usize>) {
         let touch = match refused {
             TakeRefused::Barred => return,
-            TakeRefused::Before => None,
+            TakeRefused::Busy | TakeRefused::Before => None,
             TakeRefused::Take(refusal) => refusal.touch(),
         };
         match (touch, not_ready) {

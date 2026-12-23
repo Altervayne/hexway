@@ -102,6 +102,7 @@ impl SetupHands for ScratchHands {
         QuitAnswer::Ended
     }
     fn settle_taskbar(&mut self) {}
+    fn settle_taskbar_once(&mut self) {}
     fn pin_settings(&mut self, change: VersionChange) -> Result<(), String> {
         self.1.push(change);
         Ok(())

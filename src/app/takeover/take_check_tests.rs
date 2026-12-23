@@ -5,12 +5,14 @@
 //! and gives back what it set, the state found before put back and the
 //! release recorded clean. A take no guardian watches changes nothing. A
 //! self-check that fails before the tray is first never takes it; one that
-//! fails once it is gives the tray back with the rest.
+//! fails once it is gives the tray back with the rest. A give-back nobody
+//! could read back is never recorded as done.
 
 // -- Crate Imports --
 use super::touch_check::{ShellTouch, TakeStage};
-use super::way_back::{TakeRefusal, take_over};
-use super::way_back_tests::{Recorder, steps};
+use super::way_back::{TakeRefusal, give_back, take_over};
+use super::recorder_harness::{Recorder, steps};
+use crate::config::LastEnd;
 
 #[test]
 fn a_take_whose_auto_hide_does_not_read_back_hides_nothing_and_puts_back_what_it_set() {
@@ -113,4 +115,28 @@ fn a_forced_auto_hide_or_hide_failure_refuses_as_its_read_back_would() {
     assert_eq!(TakeRefusal::NoTray.touch(), None);
     let mut other = Recorder { forced: Some(ShellTouch::TrayCommands), ..Recorder::default() };
     assert!(take_over(&mut other, (1, 1), 0).is_ok(), "a touch the take does not check");
+}
+
+#[test]
+fn a_take_an_explorer_stops_answering_is_refused_and_its_record_keeps_the_person_s_state() {
+    // Whether its sets land or not: with no read back the take never stands,
+    // and a give-back nobody could check does not release the record.
+    for sets_ignored in [0, usize::MAX] {
+        let mut hands = Recorder { answered_reads: 1, sets_ignored, ..Recorder::default() };
+        assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::StateNotApplied));
+        let done = steps(&hands);
+        assert!(done.contains(&"hold 2 3") && !done.contains(&"hide"), "{done:?}");
+        assert_eq!(done.iter().filter(|step| **step == "set 2").count(), 2, "put back, and once more");
+        assert!(!done.iter().any(|step| step.starts_with("release")), "the record stands");
+    }
+}
+
+#[test]
+fn an_answer_that_cannot_be_trusted_is_never_taken_for_a_put_back() {
+    // Hexway's own tray window would answer for Explorer's: the state reads
+    // as unknown, so the give-back is unchecked and the record stays held.
+    let mut hands = Recorder { state: None, sets_ignored: 2, ..Recorder::default() };
+    let back = give_back(&mut hands, Some(0), LastEnd::Crash);
+    assert!(!back.put_back && !back.recorded);
+    assert!(!steps(&hands).contains(&"release Crash"), "the next start tries again");
 }

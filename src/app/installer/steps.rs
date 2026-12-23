@@ -106,8 +106,11 @@ pub(super) trait SetupHands {
     /// Ask every running program of the install to quit, or end each when
     /// `end`, and wait.
     fn quit_hexways(&mut self, end: bool) -> QuitAnswer;
-    /// Put the Windows taskbar back from the record an ended Hexway left.
+    /// Put the Windows taskbar back from the record a Hexway that is gone
+    /// left, if any.
     fn settle_taskbar(&mut self);
+    /// Put it back once, with no wait, when the Hexway that held it is gone.
+    fn settle_taskbar_once(&mut self);
     fn pin_settings(&mut self, change: VersionChange) -> Result<(), String>;
     /// Open again the Hexway that quit for the run.
     fn reopen_old(&mut self);
@@ -248,7 +251,9 @@ fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
 
 /// Ask the running Hexways to quit until they do, or the person chooses to
 /// end them or gives up; the Close step is said when the progress line names
-/// it. Returns whether they were ended.
+/// it. The taskbar's record is settled once they are gone, whether they quit
+/// or were ended: a guardian asked to quit leaves it to Setup. Returns
+/// whether they were ended.
 fn quit(hands: &mut impl SetupHands, named: bool) -> Result<bool, RunEnd> {
     if named {
         hands.report(ProgressStep::Close);
@@ -261,13 +266,15 @@ fn quit(hands: &mut impl SetupHands, named: bool) -> Result<bool, RunEnd> {
             QuitAnswer::StillRunning => match hands.ask(RunFailure::NotQuitting) {
                 Answer::TryAgain => ending = false,
                 Answer::End => ending = true,
-                Answer::Stop => return Err(RunEnd::Stopped),
+                Answer::Stop => {
+                    // It may have ended since the last wait.
+                    hands.settle_taskbar_once();
+                    return Err(RunEnd::Stopped);
+                }
             },
         }
     }
-    if ending {
-        hands.settle_taskbar();
-    }
+    hands.settle_taskbar();
     Ok(ending)
 }
 

@@ -3,8 +3,9 @@
 //! watches, by process id and start time: a Hexway that ended with that hold
 //! standing has the taskbar put back; a hold of another Hexway, or none, is
 //! left alone and the guardian ends. A release keeps it watching while the
-//! record still names its Hexway, and a quit request changes nothing, since
-//! the guardian ends once its Hexway has. Pure, with the lines it leaves.
+//! record still names its Hexway, and a quit request does not end the watch,
+//! since the guardian ends once its Hexway has. Pure, with the lines it
+//! leaves.
 
 // -- Crate Imports --
 use crate::app::takeover::{BY_GUARDIAN, Settled, settled_detail};
@@ -65,6 +66,13 @@ pub(in crate::app) fn judge(event: GuardEvent, view: RecordView) -> GuardStep {
     }
 }
 
+
+/// The line left when a setup or the uninstaller asked the guardian to quit
+/// as its Hexway's hold still stood, at `at`.
+pub(in crate::app) fn left_line(at: i64) -> String {
+    format!("hexway: guardian: asked to quit, so Windows' taskbar is shown and its auto-hide left to whoever asked (unix time {at})")
+}
+
 /// The line a settle leaves, `settled` at `at`, in seconds since 1970 UTC.
 pub(in crate::app) fn settled_line(settled: Settled, at: i64) -> String {
     let detail = settled_detail(settled, BY_GUARDIAN);
@@ -83,7 +91,7 @@ pub(in crate::app) fn lock_held_line(at: i64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{GuardEvent, GuardStep, RecordView, first_event, judge, lock_held_line, record_view, settled_line};
+    use super::{GuardEvent, GuardStep, RecordView, first_event, judge, left_line, lock_held_line, record_view, settled_line};
     use crate::app::takeover::Settled;
     use crate::config::{Hold, RecordRead, RestoreRecord};
 
@@ -121,6 +129,7 @@ mod tests {
         }
     }
 
+
     #[test]
     fn a_hexway_gone_before_the_open_reads_as_ended() {
         assert_eq!(first_event(false), Some(GuardEvent::HexwayEnded));
@@ -137,5 +146,6 @@ mod tests {
              (settled=restored_checked by=guardian) (unix time 1700000000)"
         );
         assert!(lock_held_line(5).ends_with("nothing done (unix time 5)"));
+        assert!(left_line(5).ends_with("(unix time 5)"));
     }
 }

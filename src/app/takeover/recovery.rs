@@ -5,9 +5,20 @@
 //! record is set aside. After an end that was not clean, Hexway never hides
 //! the taskbar again by itself: the person decides. Pure.
 
+// -- Std Imports --
+use std::time::Duration;
+
 // -- Crate Imports --
-use super::way_back::{ShellHands, give_back, original_of};
+use super::way_back::{RETRY_AFTER, ShellHands, give_back, original_of};
 use crate::config::{Hold, LastEnd, RecordRead, RestoreRecord, SetAside};
+use crate::platform::TASKBAR_CALL_BOUND;
+
+/// The longest one settle waits on Explorer: the reads and sets of
+/// auto-hide, each as long as it may be, and the wait before the second try.
+pub(in crate::app) const SETTLE_BOUND: Duration = TASKBAR_CALL_BOUND.saturating_mul(SETTLE_CALLS).saturating_add(RETRY_AFTER);
+/// The reads and sets one settle makes at most: one to look, then a set and
+/// a read back, twice.
+const SETTLE_CALLS: u32 = 5;
 
 /// What to do about the record found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,11 +70,23 @@ pub enum Settled {
     /// original.
     ShownOnly,
     Foreign,
+    /// Another settle or take held the settle lock past the wait: the record
+    /// was not read and nothing changed.
+    LockHeld,
+}
+
+/// How the hold in `read` ended: as its own unchecked give-back noted, else
+/// as its settler takes it, `end`.
+fn end_of(read: &RecordRead, end: LastEnd) -> LastEnd {
+    match read {
+        RecordRead::Here(record) => record.intended_end.unwrap_or(end),
+        _ => end,
+    }
 }
 
 /// Settle the record `hands` read as `read`, a hold nobody gave back being
-/// recorded as ended with `end`; `holder_runs` tells whether a holder
-/// still runs.
+/// recorded as ended with `end` unless the record says how; `holder_runs`
+/// tells whether a holder still runs.
 pub(in crate::app) fn settle(
     hands: &mut impl ShellHands,
     read: &RecordRead,
@@ -75,7 +98,9 @@ pub(in crate::app) fn settle(
     match recovery_of(read, |hold| holder_runs(hold.owner_id, hold.owner_started), live, hidden) {
         Recovery::Nothing => Settled::Nothing,
         Recovery::HolderRuns => Settled::HolderRuns,
-        Recovery::Restore { original } => Settled::Restored { checked: give_back(hands, Some(original), end).put_back },
+        Recovery::Restore { original } => {
+            Settled::Restored { checked: give_back(hands, Some(original), end_of(read, end)).put_back }
+        }
         Recovery::ShowOnly { set_aside } => {
             if let Some(kind) = set_aside {
                 hands.set_record_aside(kind);
@@ -153,6 +178,7 @@ mod tests {
         assert!(!may_take(Settled::Restored { checked: false }), "auto-hide not put back");
         assert!(!may_take(Settled::HolderRuns), "another Hexway holds it");
         assert!(!may_take(Settled::ShownOnly), "its original is unknown");
+        assert!(!may_take(Settled::LockHeld), "another one settles");
     }
 
     #[test]

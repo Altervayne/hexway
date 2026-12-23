@@ -12,10 +12,11 @@ use crate::ui::settings_copy as copy;
 use crate::ui::{NoticeButton, NoticeChip};
 
 impl AppState {
-    /// The clock ticked: the hold is checked, and the trial counts down, or
-    /// runs out.
+    /// The clock ticked: the hold is checked, a give-back still due is
+    /// looked at, and the trial counts down, or runs out.
     pub(in crate::app::state) fn tick_takeover(&mut self) {
         self.check_hold();
+        self.finish_give_back();
         match self.takeover.phase.tick(self.takeover.clock()) {
             TrialStep::None => {}
             TrialStep::Countdown(_) => {

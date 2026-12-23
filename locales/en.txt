@@ -5406,6 +5406,17 @@ not_responding = Hexway is not responding, so it cannot close by itself.
 still_running = Nothing changed: Hexway {installed} is still running.
 # {installed}: the version still running.
 nothing_removed = Nothing was removed: Hexway {installed} is still running.
+# The uninstaller waited for another Hexway task, such as the one that puts
+# the taskbar back after a crash, and stopped before removing anything.
+taskbar_busy = Another Hexway task is putting the Windows taskbar back.
+taskbar_busy_again = Nothing was removed. Try again in a moment.
+# The second stop in a row: the next try no longer waits for the taskbar.
+taskbar_busy_last = Nothing was removed yet. The next try removes Hexway anyway.
+# Windows did not confirm the person's auto-hide setting put back: the first
+# stop, followed by taskbar_busy_again, then the second one's two lines.
+taskbar_unchecked = Windows has not put its taskbar's auto-hide setting back yet.
+taskbar_still_unchecked = Windows is still not answering about its taskbar.
+taskbar_unchecked_last = Nothing was removed yet. The next try removes Hexway anyway, and you may need to check auto-hide in the Windows taskbar settings.
 save_point = Your settings could not be saved before the update.
 # {installed}: the version opened again.
 reopened = Nothing changed: Hexway {installed} was reopened.

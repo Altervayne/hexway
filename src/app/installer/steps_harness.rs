@@ -98,6 +98,9 @@ impl SetupHands for Recorder {
     fn settle_taskbar(&mut self) {
         self.note("settle");
     }
+    fn settle_taskbar_once(&mut self) {
+        self.note("settle once");
+    }
     fn pin_settings(&mut self, change: VersionChange) -> Result<(), String> {
         self.note(format!("pin {change:?}"));
         if self.pin_fails { Err("refused".to_owned()) } else { Ok(()) }

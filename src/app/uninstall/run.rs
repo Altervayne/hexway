@@ -5,7 +5,8 @@
 //! whole run. `--uninstall` opens the window
 //! that asks first; a second one brings the first forward. `--uninstall
 //! --quiet` keeps the settings and shows nothing: it leaves a short report in
-//! `%TEMP%`, and a stop also a failing exit code. A copy that is not the
+//! `%TEMP%`, and a stop also a failing exit code; a taskbar Windows does not
+//! confirm back is waited for twice, then no longer stops it. A copy that is not the
 //! installed one changes nothing and says so in the report.
 
 // -- Std Imports --
@@ -14,7 +15,7 @@ use std::process::ExitCode;
 use std::sync::OnceLock;
 
 // -- Crate Imports --
-use super::steps::{SettingsLeft, UninstallChoice, UninstallReport, UninstallStop, run_steps};
+use super::steps::{SettingsLeft, UninstallChoice, UninstallReport, UninstallStop, run_steps_unasked};
 use super::system_hands::SystemHands;
 use super::window::uninstall_with_window;
 use crate::app::install_folder::{resolved_folder, trusted_record};
@@ -62,7 +63,7 @@ pub fn uninstall_this_copy(choice: UninstallChoice) -> UninstallReport {
     };
     // The Recycle Bin's file operation runs in an apartment.
     let _apartment = ComApartment::enter_single_threaded();
-    run_steps(&mut SystemHands::new(folder, own_program), choice)
+    run_steps_unasked(&mut SystemHands::new(folder, own_program), choice)
 }
 
 /// Whether this program is the copy Setup installed, read once: its place
@@ -118,12 +119,21 @@ pub(super) fn report_lines(report: &UninstallReport) -> Vec<String> {
         Some(UninstallStop::HolderRuns) => {
             "hexway: not uninstalled: a Hexway still holds the Windows taskbar, and nothing was changed".to_owned()
         }
+        Some(UninstallStop::TaskbarBusy) => "hexway: not uninstalled: another Hexway task is putting the Windows \
+             taskbar back, and nothing was changed; run the uninstaller again in a moment"
+            .to_owned(),
+        Some(UninstallStop::TaskbarUnchecked) => "hexway: not uninstalled: Windows has not put its taskbar's auto-hide \
+             setting back yet, and nothing was removed; run the uninstaller again in a moment"
+            .to_owned(),
         Some(UninstallStop::Failed { step, reason }) => {
             format!("hexway: not fully uninstalled ({step:?}): {reason}; run the uninstaller again")
         }
     }];
     if report.taskbar == Some(Settled::Restored { checked: false }) {
         lines.push("hexway: the Windows taskbar is back, but its auto-hide was not put back".to_owned());
+    }
+    if report.taskbar == Some(Settled::LockHeld) && report.stopped.is_none() {
+        lines.push("hexway: another Hexway task was still putting the Windows taskbar back, so its auto-hide was not checked".to_owned());
     }
     if let Some(command) = &report.other_sign_in {
         lines.push(format!("hexway: Start with Windows runs another program and was left as it is: {command}"));
@@ -202,6 +212,29 @@ mod tests {
         assert!(lines.iter().any(|line| line.contains(r"\server\profile\Hexway")));
         assert!(lines.iter().any(|line| line.contains(".incoming") && line.contains("never followed")));
         assert!(lines.iter().all(|line| line.is_ascii() && line.starts_with("hexway: ")));
+    }
+
+    #[test]
+    fn an_uninstall_stopped_by_another_task_on_the_taskbar_says_so_and_to_run_it_again() {
+        let lines = report_lines(&UninstallReport::stopped_before(UninstallStop::TaskbarBusy));
+        assert_eq!(
+            lines,
+            ["hexway: not uninstalled: another Hexway task is putting the Windows taskbar back, and nothing was \
+              changed; run the uninstaller again in a moment"]
+        );
+        let unchecked = report_lines(&UninstallReport::stopped_before(UninstallStop::TaskbarUnchecked));
+        assert!(unchecked[0].contains("auto-hide") && unchecked[0].contains("again"), "{unchecked:?}");
+    }
+
+    #[test]
+    fn an_uninstall_that_went_on_past_the_taskbar_says_its_auto_hide_was_not_put_back() {
+        for (settled, said) in [
+            (Settled::Restored { checked: false }, "hexway: the Windows taskbar is back, but its auto-hide was not put back"),
+            (Settled::LockHeld, "hexway: another Hexway task was still putting the Windows taskbar back, so its auto-hide was not checked"),
+        ] {
+            let lines = report_lines(&UninstallReport { taskbar: Some(settled), ..UninstallReport::default() });
+            assert_eq!(lines, ["hexway: Hexway is uninstalled", said]);
+        }
     }
 
     #[test]

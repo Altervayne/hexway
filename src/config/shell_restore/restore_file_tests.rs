@@ -57,6 +57,55 @@ fn a_release_takes_out_what_was_put_back_and_keeps_the_unclean_ends() {
 }
 
 #[test]
+fn a_hold_whose_give_back_is_not_checked_keeps_how_it_ended_until_it_is_released() {
+    let folder = ScratchDirectory::new("restore_intended");
+    let path = folder.path.join("shell-restore.ini");
+    let mut file = RestoreFile::new(path.clone());
+    file.write_intended_end(HERE, LastEnd::Clean).expect("no record, nothing written");
+    assert!(!path.exists());
+    file.write_hold(HERE, &hold()).expect("written");
+    let before = std::fs::read_to_string(&path).expect("read");
+    // The restore guard's file was never read when it notes the end.
+    RestoreFile::new(path.clone()).write_intended_end(HERE, LastEnd::Clean).expect("noted");
+    let text = std::fs::read_to_string(&path).expect("read");
+    let kept: String = text.lines().filter(|line| !line.starts_with("intended_end")).map(|line| format!("{line}\r\n")).collect();
+    let before: String = before.lines().map(|line| format!("{line}\r\n")).collect();
+    assert_eq!(kept, before, "nothing else a version without the key reads has changed");
+    let RecordRead::Here(record) = file.read(HERE) else { panic!("held") };
+    assert_eq!((record.hold, record.intended_end), (Some(hold()), Some(LastEnd::Clean)));
+    file.write_release(HERE, LastEnd::Clean, 0).expect("released");
+    file.write_intended_end(HERE, LastEnd::Crash).expect("no hold, nothing written");
+    assert!(!std::fs::read_to_string(&path).expect("read").contains("intended_end"));
+    file.write_hold(HERE, &hold()).expect("written");
+    file.write_intended_end(HERE, LastEnd::Crash).expect("noted");
+    file.write_hold(HERE, &hold()).expect("held again");
+    assert!(!std::fs::read_to_string(&path).expect("read").contains("intended_end"), "a new hold has not ended");
+}
+
+#[test]
+fn an_end_a_version_without_the_key_left_behind_is_not_the_next_hold_s() {
+    let folder = ScratchDirectory::new("restore_stale_end");
+    let held = |started: u64, end: &str| {
+        format!(
+            "[restore]\nschema = 1\ninstallation = {HERE}\nheld = yes\nowner_pid = 7\nowner_started = {started}\n\
+             taskbar_state_before = 2\ntaskbar_state_applied = 3\nlast_end = clean\nintended_end = {end}\n"
+        )
+    };
+    let read = |text: String| {
+        let path = folder.write("shell-restore.ini", text.as_bytes());
+        match RestoreFile::new(path).read(HERE) {
+            RecordRead::Here(record) => (record.hold.map(|hold| hold.owner_started), record.intended_end),
+            other => panic!("the hold still reads: {other:?}"),
+        }
+    };
+    assert_eq!(read(held(70, "clean 70")), (Some(70), Some(LastEnd::Clean)));
+    assert_eq!(read(held(90, "clean 70")), (Some(90), None), "of an earlier hold");
+    for damaged in ["clean", "", "soon 70", "clean 70 1"] {
+        assert_eq!(read(held(70, damaged)), (Some(70), None), "{damaged:?}");
+    }
+}
+
+#[test]
 fn a_write_over_another_writer_s_change_is_refused() {
     let folder = ScratchDirectory::new("restore_changed");
     let path = folder.path.join("shell-restore.ini");

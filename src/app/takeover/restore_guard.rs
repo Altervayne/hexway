@@ -15,6 +15,7 @@
 
 // -- Std Imports --
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 use std::thread;
 
@@ -34,13 +35,29 @@ pub(in crate::app) struct Held {
     pub(in crate::app) installation: String,
 }
 
-/// Where the hold is kept, at most one, and whom to wake when the guard
-/// gives it back.
-pub(in crate::app) struct HeldSlot(Mutex<Option<Held>>, Mutex<Option<WorkerPoster>>);
+/// Where the hold is kept, at most one, whom to wake when the guard gives
+/// it back, and how many threads are giving one back now.
+pub(in crate::app) struct HeldSlot(Mutex<Option<Held>>, Mutex<Option<WorkerPoster>>, AtomicUsize);
+
+/// A give-back under way, over when dropped.
+struct GivingBack<'a>(&'a AtomicUsize);
+
+impl<'a> GivingBack<'a> {
+    fn begin(under_way: &'a AtomicUsize) -> GivingBack<'a> {
+        under_way.fetch_add(1, Ordering::SeqCst);
+        GivingBack(under_way)
+    }
+}
+
+impl Drop for GivingBack<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
 
 impl HeldSlot {
     pub(in crate::app) const fn new() -> HeldSlot {
-        HeldSlot(Mutex::new(None), Mutex::new(None))
+        HeldSlot(Mutex::new(None), Mutex::new(None), AtomicUsize::new(0))
     }
 
     /// Keep `poster`, which wakes the UI thread when the guard gives the
@@ -75,6 +92,14 @@ impl HeldSlot {
         self.slot().is_some()
     }
 
+    /// Whether this process's record is spoken for: a hold is kept, or a
+    /// thread that took it out is still giving it back.
+    pub(in crate::app) fn stands(&self) -> bool {
+        // Read under the slot's lock, which a give-back begins under.
+        let slot = self.slot();
+        slot.is_some() || self.2.load(Ordering::SeqCst) > 0
+    }
+
     /// Give the taskbar back with the hands `hands_for` makes for the hold,
     /// as `way`, when a hold is kept.
     pub(in crate::app) fn give_back_with<Hands: ShellHands>(
@@ -82,7 +107,10 @@ impl HeldSlot {
         way: WayBack,
         hands_for: impl FnOnce(&Held) -> Hands,
     ) -> Option<GiveBack> {
-        let held = self.take()?;
+        let mut slot = self.slot();
+        let held = slot.take()?;
+        let _giving_back = GivingBack::begin(&self.2);
+        drop(slot);
         let mut hands = hands_for(&held);
         let live = hands.taskbar_state();
         Some(give_back(&mut hands, Some(original_of(&held.hold, live)), way.last_end()))
@@ -161,7 +189,7 @@ impl Drop for RestoreGuard {
 mod tests {
     use super::{Held, HeldSlot, restores_on_thread, way_on_drop};
     use crate::app::takeover::way_back::WayBack;
-    use crate::app::takeover::way_back_tests::Recorder;
+    use crate::app::takeover::recorder_harness::Recorder;
     use crate::config::Hold;
 
     fn held() -> Held {
@@ -187,6 +215,24 @@ mod tests {
             Recorder::default()
         });
         assert!(again.is_none() && steps.is_empty(), "the second way out finds it done");
+    }
+
+    #[test]
+    fn a_hold_being_given_back_still_stands_until_it_is_done_or_its_thread_panics() {
+        let slot = HeldSlot::new();
+        assert!(!slot.stands());
+        slot.note(held());
+        assert!(slot.stands());
+        slot.give_back_with(WayBack::Panic, |_| {
+            assert!(!slot.holds() && slot.stands(), "out of the slot, not given back yet");
+            Recorder { state: Some(1), ..Recorder::default() }
+        });
+        assert!(!slot.stands());
+        slot.note(held());
+        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            slot.give_back_with(WayBack::Panic, |_| -> Recorder { panic!("the give-back itself fails") })
+        }));
+        assert!(failed.is_err() && !slot.stands(), "no take is refused for ever");
     }
 
     #[test]

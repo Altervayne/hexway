@@ -18,7 +18,8 @@ fn an_update_stages_while_hexway_runs_pins_after_it_quits_and_writes_the_entry_l
     for (first, then) in [
         ("stage", "wait"),
         ("wait", "quit"),
-        ("quit", "pin Upgrade"),
+        ("quit", "settle"),
+        ("settle", "pin Upgrade"),
         ("pin Upgrade", "mark"),
         ("mark", "swap"),
         ("swap", "shortcut"),
@@ -41,7 +42,7 @@ fn a_fresh_install_quits_nothing_pins_nothing_and_says_the_settings_from_before(
     let mut hands = Recorder::default();
     let end = run_install(&mut hands, &fresh());
     assert_eq!(end, RunEnd::Finished(FinishCase { settings_found: true, ..FinishCase::default() }));
-    assert!(!hands.had("quit") && !hands.calls.iter().any(|call| call.starts_with("pin")));
+    assert!(!hands.had("quit") && !hands.had("settle") && !hands.calls.iter().any(|call| call.starts_with("pin")));
     assert!(hands.had("sign in Point") && !hands.had("start new"), "Finish opens it, after the window");
     assert_eq!(hands.calls.iter().filter(|call| call.starts_with("report")).count(), 3);
 }
@@ -60,7 +61,8 @@ fn a_hexway_that_will_not_quit_waits_on_the_person_and_ending_it_settles_the_tas
     let mut gave_up = Recorder { quits: vec![QuitAnswer::StillRunning], answers: vec![Answer::Stop], ..Recorder::default() };
     assert_eq!(run_install(&mut gave_up, &update()), RunEnd::Stopped);
     assert!(gave_up.had("unstage") && !gave_up.had("reopen old"), "it never quit: nothing to reopen");
-    assert!(!gave_up.had("swap"));
+    assert!(!gave_up.had("swap") && !gave_up.had("settle"), "a stop waits for nothing");
+    assert!(gave_up.before("ask NotQuitting", "settle once"), "a Hexway gone since leaves its taskbar to Setup");
 }
 
 #[test]

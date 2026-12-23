@@ -13,12 +13,20 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use super::way_back::ShellHands;
 use crate::config::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
-    announce_taskbar_to_apps, set_taskbar_state, show_windows_taskbars, taskbar_state, windows_taskbar_hidden,
+    announce_taskbar_to_apps, pause_answering_sent, set_taskbar_state, show_windows_taskbars, taskbar_state, windows_taskbar_hidden,
 };
 
 /// Now, in seconds since 1970 UTC.
 pub(in crate::app) fn unix_now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64)
+}
+
+/// Say on stderr when how a hold ended could not be noted: a later settle
+/// then records its own guess.
+pub(in crate::app) fn say_end_not_noted(noted: Result<(), RecordWriteError>) {
+    if let Err(error) = noted {
+        eprintln!("hexway: how the hold of Windows' taskbar ended could not be noted: {error:?}");
+    }
 }
 
 /// The record and this installation.
@@ -90,6 +98,10 @@ impl ShellHands for ProcessHands {
         false
     }
 
+    fn note_end(&mut self, end: LastEnd) {
+        say_end_not_noted(self.file.write_intended_end(&self.installation, end));
+    }
+
     fn write_release(&mut self, end: LastEnd) -> bool {
         for _ in 0..2 {
             match self.file.write_release(&self.installation, end, unix_now()) {
@@ -111,6 +123,6 @@ impl ShellHands for ProcessHands {
     }
 
     fn pause(&mut self, wait: Duration) {
-        std::thread::sleep(wait);
+        pause_answering_sent(wait);
     }
 }

@@ -52,10 +52,12 @@ impl AppState {
     }
 
     /// Tell the guardian the taskbar was given back, or that a take was
-    /// refused; it ends once the record no longer names this Hexway.
+    /// refused; it ends once the record no longer names this Hexway. One
+    /// told before, that still watches, is told again.
     pub(in crate::app::state) fn release_guardian(&mut self) {
         let side = &mut self.takeover.guardian;
-        if let Some(guardian) = side.watching.take() {
+        let leaving = side.leaving.take().filter(|guardian| !guardian.has_ended());
+        if let Some(guardian) = side.watching.take().or(leaving) {
             if !guardian.post_released() {
                 eprintln!("hexway: the guardian of Windows' taskbar could not be told it was given back");
             }

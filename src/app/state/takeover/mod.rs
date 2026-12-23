@@ -19,6 +19,7 @@ mod setup_marks;
 mod takeover_bands;
 mod takeover_chip;
 mod takeover_choices;
+mod takeover_due;
 mod takeover_flow;
 mod takeover_guardian;
 mod takeover_page;
@@ -36,11 +37,11 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::screens::NoticeWindow;
 use crate::app::takeover::{
-    BandCheck, BandFollow, HELD, Held, RecordWatchSide, RehideWatch, RestoreGuard, ShellHands, ShellTouch, StartRetry, TakeStage, TakeoverPhase, forced_failure, unix_now,
+    BandCheck, BandFollow, GiveBackDue, HELD, Held, RecordWatchSide, RehideWatch, RestoreGuard, ShellHands, ShellTouch, StartRetry, TakeStage, TakeoverPhase, forced_failure, say_end_not_noted, unix_now,
 };
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
-    TaskbarShowWatch, await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, say_auto_hide_holders, set_taskbar_state,
+    TaskbarShowWatch, await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, pause_answering_sent, say_auto_hide_holders, set_taskbar_state,
     show_windows_taskbars, taskbar_state, trace_start, windows_taskbar_hidden,
 };
 
@@ -79,6 +80,8 @@ pub(super) struct TakeoverSide {
     pub(super) keys_refused: Option<crate::app::takeover::KeySwitch>,
     /// The last hold ended without Hexway giving the taskbar back.
     pub(super) unclean: bool,
+    /// A give-back whose record may still stand.
+    give_back_due: Option<GiveBackDue>,
     /// The tries of the take Hexway's start makes.
     start_retry: StartRetry,
     /// The busy marks the host carries for a setup, as last put there.
@@ -115,6 +118,7 @@ impl Default for TakeoverSide {
             chip: None,
             keys_refused: None,
             unclean: false,
+            give_back_due: None,
             start_retry: StartRetry::default(),
             marked_busy: 0,
             settling: false,
@@ -237,6 +241,13 @@ impl ShellHands for AppState {
         true
     }
 
+    fn note_end(&mut self, end: LastEnd) {
+        let side = &mut self.takeover;
+        if let (Some(record), Some(installation)) = (side.record.as_mut(), side.installation.as_deref()) {
+            say_end_not_noted(record.write_intended_end(installation, end));
+        }
+    }
+
     fn write_release(&mut self, end: LastEnd) -> bool {
         let side = &mut self.takeover;
         let (Some(record), Some(installation)) = (side.record.as_mut(), side.installation.as_deref()) else {
@@ -266,7 +277,7 @@ impl ShellHands for AppState {
     }
 
     fn pause(&mut self, wait: Duration) {
-        std::thread::sleep(wait);
+        pause_answering_sent(wait);
     }
 
     fn check_touches(&mut self, stage: TakeStage) -> Result<(), ShellTouch> {

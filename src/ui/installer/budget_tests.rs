@@ -137,6 +137,9 @@ fn every_model() -> Vec<InstallerModel> {
         uninstaller(InstallerPage::First),
         uninstaller(progress(0, None)),
         uninstaller(progress(0, Some(RunFailure::NotQuitting))),
+        uninstaller(progress(2, Some(RunFailure::TaskbarBusy { goes_on_next: true }))),
+        uninstaller(progress(2, Some(RunFailure::TaskbarUnchecked { goes_on_next: false }))),
+        uninstaller(progress(2, Some(RunFailure::TaskbarUnchecked { goes_on_next: true }))),
         uninstaller(progress(2, Some(RunFailure::Other))),
         uninstaller(InstallerPage::Done {
             settings: refused,

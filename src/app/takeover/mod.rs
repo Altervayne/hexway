@@ -17,11 +17,16 @@ mod failure_lines;
 mod hold_look;
 mod probe_check;
 mod process_hands;
+#[cfg(test)]
+mod record_end_tests;
 mod record_watch;
 #[cfg(test)]
 mod record_watch_tests;
+#[cfg(test)]
+pub(in crate::app) mod recorder_harness;
 mod recovery;
 mod restore_guard;
+mod settle_again;
 mod start_retry;
 #[cfg(test)]
 mod take_check_tests;
@@ -51,16 +56,17 @@ pub(in crate::app) use band_push_log::{
 };
 pub use commands::restore_shell;
 pub(in crate::app) use failure_lines::{
-    BY_GUARDIAN, BY_SETUP, BY_START, BY_TAKE, BY_UNINSTALL, fight_detail, give_back_detail, guardian_lost_detail, lock_held_detail,
+    BY_GIVE_BACK, BY_GUARDIAN, BY_SETUP, BY_START, BY_TAKE, BY_UNINSTALL, fight_detail, give_back_detail, guardian_lost_detail, lock_held_detail,
     refusal_detail, restart_detail, settled_detail, unsettled_detail,
 };
-pub(in crate::app) use commands::{SETTLE_WAIT, process_hands, settle_record_locked, this_installation};
-pub(in crate::app) use process_hands::unix_now;
+pub(in crate::app) use commands::{SETTLE_WAIT, process_hands, settle_record_locked, settle_record_once, this_installation};
+pub(in crate::app) use process_hands::{say_end_not_noted, unix_now};
 pub use recovery::Settled;
 pub(in crate::app) use record_watch::{EndStep, RecordWatch, RecordWatchSide, record_gone};
 pub(in crate::app) use probe_check::{ProbeVerdict, judge_icon_probes, probe_verdict_word, touch_inconclusive_line};
-pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};
+pub(in crate::app) use recovery::{SETTLE_BOUND, may_take, may_take_by_itself, settle};
 pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
+pub(in crate::app) use settle_again::{DueStep, GiveBackDue, SETTLE_LOOK_EVERY, hold_stands, settle_again};
 pub(in crate::app) use start_retry::{RetryStep, StartRetry, explorer_starting};
 #[cfg(test)]
 pub(in crate::app) use start_retry::EXPLORER_STARTING;

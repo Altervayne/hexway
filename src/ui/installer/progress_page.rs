@@ -48,7 +48,10 @@ pub(super) fn progress_page(model: &InstallerModel, progress: &RunProgress, cata
     let step = progress.steps.get(progress.index.min(progress.steps.len().saturating_sub(1))).copied();
     // A failure past Closing Hexway has put the old one back: the step it
     // stopped on would be stale.
-    let step_shown = matches!(progress.failure, None | Some(RunFailure::NotQuitting));
+    let step_shown = matches!(
+        progress.failure,
+        None | Some(RunFailure::NotQuitting | RunFailure::TaskbarBusy { .. } | RunFailure::TaskbarUnchecked { .. })
+    );
     let note_shown = facts.holding && !uninstalling && progress.failure.is_none();
     page.progress = Some(ProgressSpec {
         fraction: ((progress.index as f32 + progress.fraction) / count).clamp(0.0, 1.0),
@@ -77,6 +80,16 @@ pub(super) fn progress_page(model: &InstallerModel, progress: &RunProgress, cata
                 button(ButtonId::End, catalog.text(copy::END_HEXWAY), ButtonKind::Critical),
                 try_again(),
             ];
+        }
+        Some(stop @ (RunFailure::TaskbarBusy { .. } | RunFailure::TaskbarUnchecked { .. })) => {
+            let (first, second) = match stop {
+                RunFailure::TaskbarUnchecked { goes_on_next: true } => (copy::TASKBAR_STILL_UNCHECKED, copy::TASKBAR_UNCHECKED_LAST),
+                RunFailure::TaskbarUnchecked { .. } => (copy::TASKBAR_UNCHECKED, copy::TASKBAR_BUSY_AGAIN),
+                RunFailure::TaskbarBusy { goes_on_next: true } => (copy::TASKBAR_BUSY, copy::TASKBAR_BUSY_LAST),
+                _ => (copy::TASKBAR_BUSY, copy::TASKBAR_BUSY_AGAIN),
+            };
+            page.failure = failure(catalog.text(first).to_owned(), catalog.text(second).to_owned());
+            page.buttons = vec![cancel(), try_again()];
         }
         Some(RunFailure::InUse) => {
             page.failure = failure(catalog.text(copy::IN_USE).to_owned(), fill(copy::UPDATE_KEPT));

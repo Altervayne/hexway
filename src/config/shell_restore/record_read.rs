@@ -15,6 +15,10 @@ const MOST_RECORD_BYTES: usize = 64 * 1024;
 /// The bits `ABM_GETSTATE` answers with: auto-hide and always on top.
 const MOST_TASKBAR_STATE: u32 = 3;
 
+/// The key of how the hold in place ended, its give-back not checked, with
+/// its holder's start time.
+pub(super) const INTENDED_END: &str = "intended_end";
+
 /// How the last hold ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LastEnd {
@@ -66,6 +70,8 @@ pub struct RestoreRecord {
     /// `held = yes`, with what it holds.
     pub hold: Option<Hold>,
     pub last_end: Option<LastEnd>,
+    /// How the hold in place ended, when its give-back could not be checked.
+    pub intended_end: Option<LastEnd>,
     /// When the last unclean end was found, and the one before it, in
     /// seconds since 1970 UTC.
     pub unclean_at: Option<i64>,
@@ -115,6 +121,7 @@ fn read_document(document: &IniDocument, installation: &str) -> RecordRead {
     let released = RestoreRecord {
         hold: None,
         last_end: value("last_end").and_then(|text| LastEnd::parse(&text)),
+        intended_end: None,
         unclean_at: instant("unclean_at"),
         previous_unclean_at: instant("previous_unclean_at"),
     };
@@ -142,7 +149,22 @@ fn read_document(document: &IniDocument, installation: &str) -> RecordRead {
     if schema > u64::from(RESTORE_SCHEMA) {
         return RecordRead::Newer(hold);
     }
-    RecordRead::Here(RestoreRecord { hold: Some(hold), ..released })
+    let intended_end = value(INTENDED_END).and_then(|text| end_of_hold(&text, owner_started));
+    RecordRead::Here(RestoreRecord { hold: Some(hold), intended_end, ..released })
+}
+
+/// The text `INTENDED_END` holds: `end`, of the hold whose holder started at
+/// `owner_started`.
+pub(super) fn intended_end_text(end: LastEnd, owner_started: u64) -> String {
+    format!("{} {owner_started}", end.token())
+}
+
+/// The end `text` gives, when it is of the hold whose holder started at
+/// `owner_started`: a version that does not know the key leaves an earlier
+/// hold's behind.
+fn end_of_hold(text: &str, owner_started: u64) -> Option<LastEnd> {
+    let (end, started) = text.split_once(' ')?;
+    LastEnd::parse(end).filter(|_| started.trim().parse() == Ok(owner_started))
 }
 
 // #########

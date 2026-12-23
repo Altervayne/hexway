@@ -13,6 +13,7 @@ use super::steps::{
     UninstallReport, run_steps,
 };
 use super::system_hands::SystemHands;
+use super::taskbar_stops::TaskbarNotBack;
 use crate::app::takeover::Settled;
 use crate::platform::ComApartment;
 
@@ -28,6 +29,9 @@ impl UninstallHands for ScratchHands {
         QuitAnswer::Ended
     }
     fn settle_taskbar(&mut self) -> Option<Settled> {
+        None
+    }
+    fn settle_taskbar_once(&mut self) -> Option<Settled> {
         None
     }
     fn clear_kept_takeover(&mut self) -> Result<(), String> {
@@ -80,5 +84,5 @@ pub(in crate::app) fn uninstall_on_scratch(
     let hands = SystemHands::new(folder.to_path_buf(), own_program.to_path_buf())
         .with_link_folders(link_folders)
         .with_places(apps_entry_key, state_path.to_path_buf());
-    run_steps(&mut ScratchHands(hands), UninstallChoice::KeepSettings)
+    run_steps(&mut ScratchHands(hands), UninstallChoice::KeepSettings, TaskbarNotBack::Stops)
 }

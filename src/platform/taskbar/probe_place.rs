@@ -11,7 +11,7 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::taskbar_hide::hexway_tray_first;
+use super::taskbar_state::hexway_tray_first;
 use crate::platform::sent_rest::rest_answering_sent;
 use crate::platform::tray::demotions_so_far;
 use crate::tray::ProbePlace;

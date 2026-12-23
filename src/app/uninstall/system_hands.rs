@@ -18,7 +18,7 @@ use super::program_names::program_names;
 use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
 use crate::app::quit_bound::QUIT_LIMIT;
 use crate::app::start_with_windows::{Removal, SignInHands, SystemSignIn, remove_for_install};
-use crate::app::takeover::{BY_UNINSTALL, Settled, settle_record_locked};
+use crate::app::takeover::{BY_UNINSTALL, Settled, settle_record_locked, settle_record_once};
 use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecordRead, MODULE_PROGRAMS, default_state_path,
     load_install_record, load_state, save_shell_off,
@@ -150,6 +150,10 @@ impl UninstallHands for SystemHands {
 
     fn settle_taskbar(&mut self) -> Option<Settled> {
         settle_record_locked(BY_UNINSTALL)
+    }
+
+    fn settle_taskbar_once(&mut self) -> Option<Settled> {
+        settle_record_once(BY_UNINSTALL)
     }
 
     fn clear_kept_takeover(&mut self) -> Result<(), String> {

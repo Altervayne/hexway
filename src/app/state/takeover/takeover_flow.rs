@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use super::super::AppState;
 use super::takeover_retry::TakeRefused;
 use crate::app::takeover::{
-    BY_TAKE, HELD, KeySwitch, TakeoverPhase, WayBack, bring_back, give_back_detail, keep_keys, lock_held_detail,
+    BY_TAKE, HELD, KeySwitch, Settled, TakeRefusal, TakeoverPhase, WayBack, bring_back, give_back_detail, keep_keys, lock_held_detail,
     may_take, owner_of, refusal_detail, take_over, unix_now, unsettled_detail,
 };
 use crate::config::{save_shell_kept, save_shell_off};
@@ -105,13 +105,22 @@ impl AppState {
         let Some(lock) = SettleLock::take() else {
             eprintln!("hexway: the Windows taskbar is being settled by another process, so it is not hidden");
             trace_start("take refused", || lock_held_detail(BY_TAKE));
-            return Err(TakeRefused::Before);
+            return Err(TakeRefused::Busy);
         };
         let settled = self.settle_taskbar_record(BY_TAKE);
         if !may_take(settled) {
             eprintln!("hexway: an earlier hold of the Windows taskbar is not settled, so it is not hidden");
             trace_start("take refused", || unsettled_detail(settled));
-            return Err(TakeRefused::Before);
+            if settled != (Settled::Restored { checked: false }) {
+                return Err(TakeRefused::Before);
+            }
+            // Explorer has not taken the earlier auto-hide yet: the clock
+            // looks again, and a start tries again as for an unread state.
+            self.expect_give_back();
+            return Err(TakeRefused::Take(TakeRefusal::StateUnread));
+        }
+        if self.takeover.give_back_due.take().is_some() {
+            self.release_guardian();
         }
         let taken = take_over(self, own_process(), unix_now());
         drop(lock);
@@ -121,6 +130,7 @@ impl AppState {
                 // The take gave back what it changed: nothing is held, and
                 // the guardian it started has nothing to watch.
                 HELD.take();
+                self.expect_give_back();
                 self.release_guardian();
                 eprintln!("hexway: the Windows taskbar was not hidden: {refusal:?}");
                 trace_start("take refused", || refusal_detail(refusal));
@@ -190,6 +200,9 @@ impl AppState {
         };
         trace_start("given back", || give_back_detail(way, back, by_guard));
         say_hold_tally();
+        if by_guard || !back.recorded {
+            self.expect_give_back();
+        }
         self.close_takeover_chip();
         let side = &mut self.takeover;
         side.record_watch.stop();

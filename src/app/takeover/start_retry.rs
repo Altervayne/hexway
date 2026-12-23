@@ -1,7 +1,9 @@
 //! The take a start makes, tried again. At the first sign-in after a
 //! restart Explorer can still be starting its taskbar when Hexway's start
 //! takes its place, and a take refused for what such an Explorer causes
-//! goes again after each wait of `START_RETRY_WAITS`, then stops. The tries
+//! goes again after each wait of `START_RETRY_WAITS`, then stops. A start
+//! that finds another process settling the record waits the same way for the
+//! lock, before its settle or its take. The tries
 //! stop once the person acts on the takeover, the hold is taken another
 //! way, or the settings no longer allow the take. Only the last refusal is
 //! said; when Explorer had started within `EXPLORER_STARTING` of the first
@@ -28,13 +30,14 @@ pub(in crate::app) fn explorer_starting(age: Option<Duration>) -> bool {
 }
 
 /// Whether a take refused as `refusal` is one an Explorer still starting
-/// causes: auto-hide that does not land, a hide that does not, a tray role
-/// not taken, or a probe icon that Explorer's tray did not read or forward.
+/// causes: auto-hide not read in time or that does not land, a hide that does
+/// not, a tray role not taken, or a probe icon that Explorer's tray did not
+/// read or forward.
 pub(in crate::app) fn retried(refusal: TakeRefusal) -> bool {
     match refusal {
-        TakeRefusal::StateNotApplied | TakeRefusal::NotHidden | TakeRefusal::NoTray => true,
+        TakeRefusal::StateUnread | TakeRefusal::StateNotApplied | TakeRefusal::NotHidden | TakeRefusal::NoTray => true,
         TakeRefusal::WindowsChanged(touch) => matches!(touch, ShellTouch::IconLayouts | ShellTouch::Forwarding),
-        TakeRefusal::StateUnread | TakeRefusal::NoGuardian | TakeRefusal::NoRecord => false,
+        TakeRefusal::NoGuardian | TakeRefusal::NoRecord => false,
     }
 }
 
@@ -58,13 +61,29 @@ pub(in crate::app) struct StartRetry {
     trial: Option<bool>,
     /// Explorer had started within `EXPLORER_STARTING` of the first try.
     explorer_starting: bool,
+    /// The start has not settled the record yet: its tries are for the lock.
+    settling: bool,
 }
 
 impl StartRetry {
+    /// A start is about to settle the record, `again` when it already waited
+    /// for the lock.
+    pub(in crate::app) fn begin_settle(&mut self, again: bool) {
+        if !again {
+            *self = StartRetry { settling: true, ..StartRetry::default() };
+        }
+        self.try_made();
+    }
+
+    /// Whether the start still waits for the lock to settle the record.
+    pub(in crate::app) fn waits_to_settle(&self) -> bool {
+        self.settling
+    }
+
     /// A start's take begins, on a trial as `trial` says, Explorer having
     /// started `explorer_age` before.
     pub(in crate::app) fn begin(trial: Option<bool>, explorer_age: Option<Duration>) -> StartRetry {
-        StartRetry { tries: 0, pending: false, trial, explorer_starting: explorer_starting(explorer_age) }
+        StartRetry { tries: 0, pending: false, trial, explorer_starting: explorer_starting(explorer_age), settling: false }
     }
 
     /// A try begins. Returns its number, counting from 1.
@@ -77,8 +96,18 @@ impl StartRetry {
     /// The try was refused as `refusal`, `None` when it was refused before
     /// the take began.
     pub(in crate::app) fn refused(&mut self, refusal: Option<TakeRefusal>) -> RetryStep {
+        self.after_try(refusal.is_some_and(retried))
+    }
+
+    /// The try found another process settling the record or taking the
+    /// taskbar, which it is done with soon.
+    pub(in crate::app) fn lock_held(&mut self) -> RetryStep {
+        self.after_try(true)
+    }
+
+    fn after_try(&mut self, again: bool) -> RetryStep {
         let wait = START_RETRY_WAITS.get(self.tries.saturating_sub(1)).copied();
-        match wait.filter(|_| refusal.is_some_and(retried)) {
+        match wait.filter(|_| again) {
             Some(wait) => {
                 self.pending = true;
                 RetryStep::Again(wait)
@@ -129,13 +158,12 @@ mod tests {
 
     #[test]
     fn a_refusal_a_starting_explorer_causes_is_tried_again_and_any_other_is_not() {
-        for refusal in [TakeRefusal::StateNotApplied, TakeRefusal::NotHidden, TakeRefusal::NoTray] {
+        for refusal in [TakeRefusal::StateUnread, TakeRefusal::StateNotApplied, TakeRefusal::NotHidden, TakeRefusal::NoTray] {
             assert!(retried(refusal), "{refusal:?}");
         }
         assert!(retried(TakeRefusal::WindowsChanged(ShellTouch::IconLayouts)));
         assert!(retried(TakeRefusal::WindowsChanged(ShellTouch::Forwarding)));
         for refusal in [
-            TakeRefusal::StateUnread,
             TakeRefusal::NoGuardian,
             TakeRefusal::NoRecord,
             TakeRefusal::WindowsChanged(ShellTouch::AppbarCopy),
@@ -165,6 +193,39 @@ mod tests {
         assert_eq!(waits, [Duration::from_secs(2), Duration::from_secs(4), Duration::from_secs(8)]);
         assert!(!retry.due(false, true), "nothing is due after the last");
         assert_eq!(retry.trial(), Some(true), "every try keeps the start's trial");
+    }
+
+    #[test]
+    fn a_start_that_finds_the_lock_held_settles_once_it_is_free_or_stops_after_the_last_wait() {
+        let mut freed = StartRetry::default();
+        freed.begin_settle(false);
+        assert_eq!(freed.lock_held(), RetryStep::Again(START_RETRY_WAITS[0]));
+        assert!(freed.waits_to_settle() && freed.due(false, true));
+        freed.begin_settle(true);
+        let taking = StartRetry::begin(None, None);
+        assert!(!taking.waits_to_settle(), "settled: the take has its own tries");
+        let mut never = StartRetry::default();
+        never.begin_settle(false);
+        let mut waits = Vec::new();
+        while let RetryStep::Again(wait) = never.lock_held() {
+            waits.push(wait);
+            assert!(never.due(false, true));
+            never.begin_settle(true);
+        }
+        assert_eq!(waits, START_RETRY_WAITS);
+        assert!(!never.due(false, true), "nothing is due after the last");
+        let mut stopped = StartRetry::default();
+        stopped.begin_settle(false);
+        stopped.lock_held();
+        stopped.stop();
+        assert!(!stopped.due(false, true), "the person acted");
+    }
+
+    #[test]
+    fn a_take_that_finds_the_lock_held_goes_again_too() {
+        let mut retry = StartRetry::begin(None, None);
+        retry.try_made();
+        assert_eq!(retry.lock_held(), RetryStep::Again(START_RETRY_WAITS[0]));
     }
 
     #[test]

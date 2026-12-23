@@ -57,6 +57,10 @@ impl<H: UninstallHands> UninstallHands for ReportingHands<H> {
         self.hands.settle_taskbar()
     }
 
+    fn settle_taskbar_once(&mut self) -> Option<Settled> {
+        self.hands.settle_taskbar_once()
+    }
+
     fn clear_kept_takeover(&mut self) -> Result<(), String> {
         self.reach(ProgressStep::Remove);
         self.hands.clear_kept_takeover()

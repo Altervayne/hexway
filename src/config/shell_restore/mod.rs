@@ -6,7 +6,9 @@
 //! start time, and how the last hold ended. Its own file, apart from
 //! `state.ini`: losing the choice is safe, losing this is not, and neither
 //! failure takes the other with it. Never roams, keeps no save point, and
-//! holds no heartbeat: it changes only when a hold begins or ends.
+//! holds no heartbeat: it changes only when a hold begins or ends. A hold
+//! whose give-back could not be checked stays held and keeps how it ended
+//! (`intended_end`), for whoever settles it.
 //!
 //! Reading is strict. A held record must read whole from `installation` to
 //! `taskbar_state_applied`, or it is damaged: its original is unknown and no
@@ -25,6 +27,7 @@ pub use record_read::{Hold, LastEnd, RecordRead, RestoreRecord};
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
+use record_read::{INTENDED_END, intended_end_text};
 use super::settings::{SaveOutcome, SettingsPaths, StoreOperation, read_settings_bytes, save_without_save_points};
 use super::state_file::{format_instant, snapshot_with};
 
@@ -109,7 +112,20 @@ impl RestoreFile {
             set("last_end", LastEnd::Clean.token().to_owned()),
         ];
         operations.extend(format_instant(hold.taken_at).map(|stamp| set("taken_at", stamp)));
+        operations.push(remove(INTENDED_END));
         self.write(&operations)
+    }
+
+    /// Write that the hold in the record ended as `end`, its give-back not
+    /// checked yet; it stays held. A record with no hold of this version's
+    /// is left as it is.
+    pub fn write_intended_end(&mut self, installation: &str, end: LastEnd) -> Result<(), RecordWriteError> {
+        match self.read(installation) {
+            RecordRead::Here(RestoreRecord { hold: Some(hold), intended_end, .. }) if intended_end != Some(end) => {
+                self.write(&[set(INTENDED_END, intended_end_text(end, hold.owner_started))])
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Write the hold released: `held = no`, how it ended, and, for an end
@@ -132,7 +148,7 @@ impl RestoreFile {
                 None => operations.push(remove("previous_unclean_at")),
             }
         }
-        for key in ["owner_pid", "owner_started", "taskbar_state_before", "taskbar_state_applied", "taken_at"] {
+        for key in ["owner_pid", "owner_started", "taskbar_state_before", "taskbar_state_applied", "taken_at", INTENDED_END] {
             operations.push(remove(key));
         }
         self.write(&operations)
