@@ -5,9 +5,12 @@
 //! takes the focus from a window a step just opened; a right click opens its
 //! menu (`run_chip_menu`). It is drawn again only when what it shows changes,
 //! and placed again with it. It comes in from the bar and fades out in place,
-//! clicks passing through as it goes.
+//! clicks passing through as it goes. Beside a dock it sits under its top
+//! bar's run cell, and stands in that cell alone while a step runs
+//! (`bar_chips`).
 
 // Submodules.
+mod bar_chips;
 mod chip_pointer;
 mod chip_spot;
 mod run_chip_menu;
@@ -42,6 +45,10 @@ pub(super) struct ChipInstance {
     /// A right press on the chip, until its release.
     menu_press: bool,
     pub(super) shown: bool,
+    /// The person called it up from a top bar's run cell.
+    pub(super) called: bool,
+    /// The bars aside for a fullscreen window, as last decided.
+    pub(super) covered: Vec<WindowHandle>,
     /// With no bar, the screen a line names for the chip, as one beside a
     /// fullscreen app; else it shows on the screen worked on.
     pub(super) screen: Option<Monitor>,
@@ -80,6 +87,8 @@ impl ChipInstance {
             chip: RunChip::default(),
             menu_press: false,
             shown: false,
+            called: false,
+            covered: Vec::new(),
             screen: None,
             window,
         })
@@ -99,7 +108,8 @@ impl AppState {
         let style = self.settings.effective.look.bar_style;
         let catalog = self.catalog();
         let changed = self.runs.chip.chip.set_view(view, style, catalog);
-        if !self.runs.chip.chip.is_shown() {
+        self.sync_bar_chips();
+        if !self.runs.chip.chip.is_shown() || self.run_stands_in_bar() {
             // It fades out in place, clicks passing through.
             let leaves = self.exit_motion() != MotionScale::Off;
             if std::mem::take(&mut self.runs.chip.shown)

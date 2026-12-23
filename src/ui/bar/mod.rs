@@ -81,6 +81,9 @@ mod start_sample;
 mod status_input;
 mod status_paint;
 mod status_state;
+mod top_bar;
+#[cfg(test)]
+mod top_bar_tests;
 mod tray;
 mod tray_grid;
 mod veil;
@@ -109,6 +112,7 @@ use pointer::InteractionState;
 
 pub(in crate::ui) use dock::{dock_logo_side, dock_tile_shape};
 pub use metrics::band_thickness;
+pub(in crate::ui) use metrics::TOP_CLOCK_ALONE;
 pub use drag_merge::{MergeDrop, MergeTarget};
 pub use pointer::{PointerEvent, StartAnchor};
 pub use media_fit::MediaFit;

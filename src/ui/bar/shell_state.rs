@@ -113,6 +113,7 @@ impl Bar {
             ModuleKind::TrayIcon(slot) => CardTarget::TrayIcon(self.status.tray.borrow().on_bar.get(usize::from(slot))?.id),
             ModuleKind::WindowList if self.pin_named_by_card(element.path.item) => CardTarget::PinnedApp(element.path.item),
             ModuleKind::RecordingDot => CardTarget::RecordingDot,
+            ModuleKind::Chip(kind, _) => CardTarget::BarChip(kind),
             ModuleKind::StartButton
             | ModuleKind::WindowList
             | ModuleKind::Media
@@ -161,6 +162,10 @@ impl Bar {
             CardTarget::PinnedApp(key) => {
                 let name = self.window_list.slot(key).filter(|_| self.pin_named_by_card(key))?.label.clone();
                 CardContent { title: None, lines: vec![name] }
+            }
+            CardTarget::BarChip(kind) => {
+                let lines = self.status.chips.borrow().get(kind).map(|chip| chip.tip.clone());
+                CardContent { title: None, lines: lines.unwrap_or_default() }
             }
             CardTarget::RecordingDot => {
                 let line = self.status.record_dot.shows().then(|| catalog.text(RECORD_CLICK_TO_STOP).to_owned());

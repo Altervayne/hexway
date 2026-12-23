@@ -11,7 +11,7 @@ use super::end_groups::{end_groups, group_main, is_cell};
 use super::layout::{ContainerKind, LayoutModule, WidgetPath, Zone};
 use super::media_fit::{MediaFit, media_main};
 use super::metrics::{
-    CrossFrame, GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP, SEPARATOR_LENGTH, footprint, indicator_gap,
+    CrossFrame, GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP, SEPARATOR_LENGTH, TOP_CLOCK_ALONE, footprint, indicator_gap,
 };
 use super::spec::{BarSpec, ModuleKind, Orientation};
 use super::tray_grid::{GridHits, grid_main, is_grid_group, place_grid};
@@ -39,6 +39,10 @@ pub(super) struct PlanContext<'plan> {
     /// hidden: the chevron shows for either.
     pub(super) tray_fold: usize,
     pub(super) tray_hidden: bool,
+    /// A top bar's chips show their glyph alone.
+    pub(super) compact_chips: bool,
+    /// A top bar's clock shows its time alone.
+    pub(super) drop_date: bool,
 }
 
 impl PlanContext<'_> {
@@ -55,6 +59,9 @@ impl PlanContext<'_> {
     }
 
     pub(super) fn footprint_of(&self, item: &Item) -> f32 {
+        if self.drop_date && item.module.kind == ModuleKind::Clock {
+            return TOP_CLOCK_ALONE;
+        }
         footprint(item.module.kind, self.spec, self.compact).unwrap_or(0.0)
     }
 }
@@ -117,6 +124,8 @@ impl Plan {
                 .iter()
                 .enumerate()
                 .filter(|(_, module)| footprint(module.kind, spec, compact).is_some())
+                // The chips are placed once the media controls are.
+                .filter(|(_, module)| !matches!(module.kind, ModuleKind::Chip(..)))
                 .filter(|(_, module)| !(drop_telemetry && module.kind == ModuleKind::Telemetry))
                 .filter(|(_, module)| !(drop_world && matches!(module.kind, ModuleKind::WorldClocks(_))))
                 .filter(|(_, module)| match module.kind {

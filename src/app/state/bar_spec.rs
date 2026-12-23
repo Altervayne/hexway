@@ -114,6 +114,7 @@ impl BarSpec {
             centred_media_place: self.centred_media_place,
             start_search: self.start_search,
             show_desktop: self.show_desktop,
+            reserved_middle: self.part == BarPart::TopBar && self.is_main,
         }
     }
 

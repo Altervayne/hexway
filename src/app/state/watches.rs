@@ -78,12 +78,14 @@ impl AppState {
         let watch = Watch::new(window, until, name, Instant::now());
         self.watches.retain(|held| held.window != bits);
         self.watches.push(watch);
+        self.sync_run_chip();
         self.refresh_window_lists();
     }
 
     /// Stop watching the window `bits`.
     pub(super) fn stop_watch(&mut self, bits: isize) {
         self.watches.retain(|watch| watch.window != bits);
+        self.sync_run_chip();
         self.refresh_window_lists();
     }
 
@@ -132,6 +134,7 @@ impl AppState {
             self.say_watch_line(line, window);
         }
         if refresh {
+            self.sync_bar_chips();
             self.refresh_window_lists();
         }
     }

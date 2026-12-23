@@ -13,7 +13,7 @@ use super::tray::{TrayCell, TrayChevron};
 use super::{clock_state, module_order, status_state};
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
-    Bell, Clock, ClockReading, HistoryButton, Indicator, MediaChip, StartButton, StartPicture, StatusCluster,
+    BarChipCell, Bell, Clock, ClockReading, HistoryButton, Indicator, MediaChip, StartButton, StartPicture, StatusCluster,
     Telemetry, TelemetryCells, WorldClocks,
 };
 
@@ -37,6 +37,10 @@ pub(super) fn build_zones(
     if status.record_dot.shows() {
         drawn[2].1.insert(0, ModuleKind::RecordingDot);
     }
+    super::Bar::head_chips(&status.chips.borrow(), &mut drawn[2].1);
+    if spec.is_top_bar() {
+        super::top_bar::clock_last(&mut drawn[2].1);
+    }
     drawn.map(|(_, kinds)| {
         kinds
             .into_iter()
@@ -58,6 +62,7 @@ pub(super) fn build_zones(
                     ModuleKind::TrayChevron => Box::new(TrayChevron::new(Rc::clone(&status.tray))),
                     ModuleKind::TrayIcon(slot) => Box::new(TrayCell::new(usize::from(slot), Rc::clone(&status.tray))),
                     ModuleKind::RecordingDot => Box::new(RecordDotCell),
+                    ModuleKind::Chip(kind, _) => Box::new(BarChipCell::new(kind, Rc::clone(&status.chips))),
                     _ => return None,
                 };
                 Some((kind, widget))

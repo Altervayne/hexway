@@ -1414,6 +1414,7 @@ run.searches = Searches Start for "{query}"
 run.terminal_command_stood_in = {command} cannot open this way; opened Windows PowerShell.
 run.terminal_stood_in = {shell} is not installed; opened Windows PowerShell.
 run.turned_off = Turned off on this PC
+run_chip.bar_step = {name}, {step} of {steps}
 run_chip.history = History
 run_chip.retry = Retry
 run_chip.skip = Skip

@@ -51,6 +51,7 @@ pub(super) struct StatusState {
     pub(super) pending_tray: Option<super::tray::TrayShown>,
     /// The red dot while a recording runs.
     pub(super) record_dot: super::record_dot::RecordDot,
+    pub(super) chips: Rc<RefCell<crate::ui::widgets::BarChips>>,
 }
 
 /// A picture a bar's status element wants, at its exact pixel size.

@@ -61,6 +61,11 @@ pub enum WidgetAction {
     TrayIcon(u64),
     /// Stop the recording, keeping its file, from the bar's red dot.
     StopRecording,
+    /// Show the run chip, or put it away again, from a top bar's cell for
+    /// the run.
+    CallRunChip,
+    /// Bring the watched window forward, from a top bar's watch cell.
+    ShowWatched,
 }
 
 // ################

@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::spec::{BarSpec, Density, ModuleKind, Orientation};
-use crate::config::{BarWidth, DockEdge, StartButtonSearch};
+use crate::config::{BarModule, BarWidth, DockEdge, StartButtonSearch};
 use crate::ui::status::IndicatorKind;
 use crate::ui::widgets::{cluster_main, telemetry_main};
 
@@ -24,6 +24,13 @@ pub(super) const ISLAND_POINT_DEPTH: f32 = 12.0;
 pub(super) const START_ISLAND_INSET: f32 = 2.0;
 /// The length of a separator across a horizontal bar.
 pub(super) const SEPARATOR_LENGTH: f32 = 16.0;
+/// Half the middle a main screen's top bar keeps empty: 132 across, and 18
+/// beside each end of it.
+pub(super) const RESERVE_HALF: f32 = 132.0 / 2.0 + 18.0;
+/// The margin at each end of a top bar.
+const TOP_BAR_MARGIN: f32 = 12.0;
+/// A top bar's clock with its time alone.
+pub(crate) const TOP_CLOCK_ALONE: f32 = 80.0;
 
 /// The band of a left or right bar, by width class.
 const SLIM_VERTICAL_BAND: f32 = 56.0;
@@ -84,7 +91,11 @@ pub(super) fn cross_frame(spec: &BarSpec) -> CrossFrame {
             }
         };
     // Islands keep their outer margin at the ends too; docked content sits 8 in.
-    let end_margin = if islands { container_inset } else { 8.0 };
+    let end_margin = match () {
+        () if islands => container_inset,
+        () if spec.is_top_bar() => TOP_BAR_MARGIN,
+        () => 8.0,
+    };
     let island_padding = if spec.is_console() {
         16.0
     } else {
@@ -127,6 +138,7 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         ModuleKind::StartButton if horizontal => 220.0,
         ModuleKind::StartButton => 40.0,
         ModuleKind::Telemetry => telemetry_main(spec),
+        ModuleKind::Clock if spec.is_top_bar() => top_clock_main(spec),
         ModuleKind::Clock if horizontal => match (spec.is_islands(), spec.shows_seconds()) {
             (true, true) => 148.0,
             (true, false) => 120.0,
@@ -147,10 +159,22 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         ModuleKind::TrayChevron | ModuleKind::TrayIcon(_) | ModuleKind::RecordingDot => {
             indicator_main(spec, IndicatorKind::Microphone)
         }
+        ModuleKind::Chip(_, size) => f32::from(size.full),
         // The media controls sit in the centre zone, at the ladder's length.
         ModuleKind::WindowList | ModuleKind::Media => return None,
     };
     Some(main)
+}
+
+/// A top bar's clock, the date before the time on one line: wider with
+/// seconds, narrower with one of the two alone.
+fn top_clock_main(spec: &BarSpec) -> f32 {
+    match (spec.shows(BarModule::Date), spec.shows(BarModule::Clock), spec.shows_seconds()) {
+        (true, true, false) => 144.0,
+        (true, true, true) => 168.0,
+        (true, false, _) => 96.0,
+        _ => TOP_CLOCK_ALONE,
+    }
 }
 
 /// One world clock's extent along the bar: the time over the place on a

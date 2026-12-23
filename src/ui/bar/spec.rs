@@ -50,6 +50,8 @@ pub struct BarSpec {
     pub start_search: StartButtonSearch,
     /// Whether the far corner is the Show desktop button.
     pub show_desktop: bool,
+    /// Whether the middle of a top bar stays empty: the main screen's.
+    pub reserved_middle: bool,
 }
 
 /// Where the media controls sit along this bar.
@@ -211,6 +213,8 @@ pub enum ModuleKind {
     /// The red dot opening the status side while a recording runs; a click
     /// stops it.
     RecordingDot,
+    /// A top bar's cell for the run under way, or for the watched windows.
+    Chip(crate::ui::widgets::BarChipKind, crate::ui::widgets::ChipSize),
 }
 
 // ################

@@ -1,9 +1,11 @@
 //! The widget set: the Start button, telemetry, Hexway's indicators, the
 //! status cluster, the media controls, the world clocks, the clock, the
-//! Notifications and History elements, and the person's avatar.
+//! Notifications and History elements, a top bar's run and watch chips, and
+//! the person's avatar.
 
 // Submodules.
 mod avatar;
+mod bar_chip;
 mod bell;
 mod clock;
 #[cfg(test)]
@@ -24,6 +26,8 @@ mod world_clock;
 mod text_budget_tests;
 
 pub use avatar::AVATAR_SIDE;
+pub(in crate::ui) use bar_chip::BarChipCell;
+pub use bar_chip::{BAR_CHIP_TEXT, BarChip, BarChipKind, BarChips, ChipSize};
 pub(in crate::ui) use avatar::{avatar_box, avatar_request, draw_avatar};
 pub(super) use bell::Bell;
 #[cfg(test)]

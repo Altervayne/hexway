@@ -59,6 +59,8 @@ pub enum CardTarget {
     ThumbButton { window: u64, id: u32 },
     /// The red dot while a recording runs: its click stops it.
     RecordingDot,
+    /// A top bar's run or watch chip: what it says in full.
+    BarChip(crate::ui::widgets::BarChipKind),
     /// The docked bar's Show desktop sliver: its name.
     ShowDesktop,
 }

@@ -36,7 +36,7 @@ fn a_top_bar_holds_everything_else_toward_its_end() {
             for kind in end.into_iter().chain([ModuleKind::Media]) {
                 let element = layout.elements.iter().find(|element| element.kind == kind);
                 let element = element.unwrap_or_else(|| panic!("{style:?} {length}: {kind:?} is left out"));
-                assert!(element.visual.left > length / 2.0 - 200.0, "{style:?} {length}: {kind:?}");
+                assert!(element.visual.left > length / 4.0, "{style:?} {length}: {kind:?}");
                 assert!(element.visual.right <= length && element.visual.bottom <= 32.0, "{style:?} {length}: {kind:?}");
             }
         }

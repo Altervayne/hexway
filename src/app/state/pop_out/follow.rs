@@ -95,9 +95,13 @@ impl AppState {
         if self.screen_tool.holds_bars() {
             return self.keep_overlays_on_top();
         }
+        let mut covered = Vec::new();
         for index in 0..self.bars.len() {
             let handle = self.bars[index].handle;
             let aside = follow_fullscreen(handle, hexway_bar == Some(handle));
+            if aside {
+                covered.push(handle);
+            }
             check_bar_band(handle, cause);
             let Some(pop) = self.bars[index].pop.as_mut() else {
                 continue;
@@ -107,6 +111,7 @@ impl AppState {
                 self.apply_pop_region(index);
             }
         }
+        self.note_covered_bars(covered);
     }
 }
 

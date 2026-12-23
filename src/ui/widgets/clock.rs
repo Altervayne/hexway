@@ -1,6 +1,7 @@
 //! The clock: the time and the date in the catalog's forms, laid out per
 //! placement (two lines on a docked bar, one line on islands, a stacked column
-//! on a slim bar, a heading on a Wide one). The reading is pushed in by the
+//! on a slim bar, a heading on a Wide one; a top bar beside a dock puts the
+//! date before the time on one line). The reading is pushed in by the
 //! bar, which repaints only when a shown line changes: once a minute on
 //! premium, once a second on console, which shows seconds. A click opens the
 //! calendar; in the ten minutes before an event, when the person asked for
@@ -14,7 +15,7 @@ use std::rc::Rc;
 use super::clock_text::{ClockReading, clock_lines};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::config::BarModule;
-use crate::ui::bar::{Density, Orientation, WidgetFrame};
+use crate::ui::bar::{Density, Orientation, TOP_CLOCK_ALONE, WidgetFrame};
 use crate::ui::widget::{Widget, WidgetAction};
 
 /// The gap between the time and the date on one line.
@@ -158,6 +159,26 @@ impl Widget for Clock {
             );
         }
 
+        if spec.is_top_bar() {
+            // One line against the bar's end, the date before the time.
+            let row = line(bounds, (height - 18.0) / 2.0, 18.0);
+            let time_width = context.measure_text(&lines.time, TextStyle::BarValue).width;
+            let time_left = bounds.right - ONE_LINE_GAP - time_width - 1.0;
+            let time_rect = LogicalRect { left: time_left, right: bounds.right - ONE_LINE_GAP, ..row };
+            let date_rect = LogicalRect { left: bounds.left, right: time_left - ONE_LINE_GAP, ..row };
+            // A clock short of room shows its time alone.
+            if bounds.width() > TOP_CLOCK_ALONE {
+                context.draw_text(&lines.date, TextStyle::Caption, date_rect, date_colour, TextAlignment::Trailing)?;
+            }
+            return context.draw_text(
+                &lines.time,
+                TextStyle::BarValue,
+                time_rect,
+                palette.text_primary,
+                TextAlignment::Trailing,
+            );
+        }
+
         if spec.is_islands() {
             // One line: the time and the date centred together as a group.
             let time_width = context.measure_text(&lines.time, TextStyle::BarValue).width;
@@ -263,6 +284,7 @@ mod tests {
             centred_media_place: crate::config::CentredMediaPlace::Left,
             start_search: crate::config::StartButtonSearch::WhenRoom,
             show_desktop: true,
+            reserved_middle: false,
         }
     }
 

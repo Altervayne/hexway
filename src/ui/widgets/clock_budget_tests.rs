@@ -69,6 +69,7 @@ fn spec(
         centred_media_place: crate::config::CentredMediaPlace::Left,
         start_search: crate::config::StartButtonSearch::WhenRoom,
         show_desktop: true,
+        reserved_middle: false,
     }
 }
 
@@ -235,8 +236,21 @@ fn clock_lines_fit(measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) 
             true,
         ),
     ];
+    // A top bar's clock, less the margin its time keeps from the end.
+    let top = |aesthetic, shows_seconds| {
+        let mut look = spec(DockEdge::Top, BarForm::Docked, aesthetic, 32.0, slim);
+        look.part = crate::config::BarPart::TopBar;
+        look.clock_seconds = shows_seconds;
+        look
+    };
+    let top_bar = [
+        (top(BarStyle::Premium, false), 136.0),
+        (top(BarStyle::Premium, true), 160.0),
+        (top(BarStyle::Console, false), 160.0),
+    ]
+    .map(|(look, width)| (look, TextStyle::BarValue, Some(TextStyle::Caption), width, true));
     for (spec, time_style, date_style, width, one_line) in
-        placements.into_iter().chain(with_seconds)
+        placements.into_iter().chain(with_seconds).chain(top_bar)
     {
         let lines: Vec<_> = readings()
             .into_iter()

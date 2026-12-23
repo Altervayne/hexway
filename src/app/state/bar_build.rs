@@ -24,6 +24,7 @@ impl AppState {
                 bar_instance.bar.set_history_unseen(self.history_unseen());
                 self.bars.push(bar_instance);
                 self.draw_bar_now(self.bars.len() - 1);
+                self.sync_bar_chips();
             }
             Err(error) => {
                 self.reconcile_owed = true;

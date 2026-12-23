@@ -160,8 +160,15 @@ impl BarLayout {
 /// every element's hit area; with no sliver the last hit area reaches the
 /// far end. On a `centred` bar the start corner does
 /// nothing: media there answer from their own plate or island, and a group
-/// reaches into the empty stretch before it as into a gap.
-pub(super) fn finish(mut plan: Plan, edge: DockEdge, (length, band): (f32, f32), sliver: f32, centred: bool) -> BarLayout {
+/// reaches into the empty stretch before it as into a gap. No hit area begins
+/// before `floor`.
+pub(super) fn finish(
+    mut plan: Plan,
+    edge: DockEdge,
+    (length, band): (f32, f32),
+    sliver: f32,
+    (centred, floor): (bool, f32),
+) -> BarLayout {
     // Stable: cells sharing a row stay in model order, left to right on both edges.
     plan.elements
         .sort_by(|first, second| first.1.main.total_cmp(&second.1.main));
@@ -188,7 +195,7 @@ pub(super) fn finish(mut plan: Plan, edge: DockEdge, (length, band): (f32, f32),
         Some((_, rect, _, _)) if centred => leading_reach(rect.main),
         _ => 0.0,
     };
-    let row_hits = partition(&spans, lead, length - sliver);
+    let row_hits = partition(&spans, lead.max(floor), length - sliver);
     let hits = row_of.iter().map(|row| row_hits[*row]);
     let vertical = matches!(edge, DockEdge::Left | DockEdge::Right);
     BarLayout {

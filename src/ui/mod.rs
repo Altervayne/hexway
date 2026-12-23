@@ -68,7 +68,7 @@ pub use start::{
 pub use start::{AccountPickerEvent, AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
 pub use start::{JumpAsk, StartJumpList, jump_heading};
 pub use start::head_overhang;
-pub use widgets::AVATAR_SIDE;
+pub use widgets::{AVATAR_SIDE, BAR_CHIP_TEXT, BarChip, BarChips};
 pub use start::{AnswerSources, Prefill, button_face};
 pub use status::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,

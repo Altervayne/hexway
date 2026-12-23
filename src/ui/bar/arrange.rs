@@ -10,7 +10,7 @@ use super::centred_group::{CentredRun, centred_group_clamps};
 use super::dock;
 use super::layout::{BarLayout, LayoutModule, TrayFit, WidgetPath, Zone, finish};
 use super::media_fit::{FitStep, MediaFit, ladder};
-use super::metrics::{CrossFrame, cross_frame, start_always_compact};
+use super::metrics::{CrossFrame, RESERVE_HALF, cross_frame, start_always_compact};
 use super::plan::{Item, Plan, PlanContext};
 use super::spec::{BarSpec, ModuleKind, Orientation};
 use super::window_list::{WindowListInput, list_floor, whole_list_run};
@@ -61,7 +61,9 @@ impl Placing<'_> {
             compact: step.compact,
             drop_telemetry: step.drop_telemetry,
             drop_world: step.drop_world,
-            media,
+            media: media.filter(|_| !step.drop_media),
+            compact_chips: step.compact_chips,
+            drop_date: step.drop_date,
             floor: 0.0,
             tray_fold: step.tray_fold,
             tray_hidden: self.tray.hidden,
@@ -77,6 +79,7 @@ impl Placing<'_> {
             Some((index, module)) => plan.place_media(context, index, module, self.list.map(|(_, input)| input)),
             None => context.frame.end_margin,
         };
+        plan.place_chips(context, end);
         let run = plan.centred_run(context, lo);
         let room = if self.spec.is_centred() {
             Plan::centred_list_room(context, run, !self.start_items.is_empty())
@@ -143,7 +146,12 @@ pub(super) fn lay_out_zones(
     let steps: Vec<_> = ladder(spec, start_always_compact(spec), tray.icons).collect();
     for (number, step) in steps.iter().enumerate() {
         let probe = bar.context(step, bar.media.map(|_| step.media));
-        let fits = Plan::build(&probe, start, zones[2]).fits(&probe, !bar.start_items.is_empty());
+        // A top bar is judged with the media controls and the chips placed.
+        let fits = if spec.is_top_bar() {
+            bar.arrange(&probe).plan.clears(&probe)
+        } else {
+            Plan::build(&probe, start, zones[2]).fits(&probe, !bar.start_items.is_empty())
+        };
         if !fits && number + 1 < steps.len() {
             continue;
         }
@@ -184,7 +192,11 @@ pub(super) fn lay_out_zones(
         };
         let progress_line = plan.progress_line;
         let sliver = if spec.show_desktop { bar.frame.end_margin } else { 0.0 };
-        let mut layout = finish(plan, spec.edge, size, sliver, spec.is_centred());
+        // A top bar with no Start at its corner leaves that stretch dead, as
+        // a centred bar does, and no hit area reaches into a reserved middle.
+        let dead_start = spec.is_centred() || (spec.is_top_bar() && bar.start_items.is_empty());
+        let floor = if spec.reserved_middle { size.0 / 2.0 + RESERVE_HALF } else { 0.0 };
+        let mut layout = finish(plan, spec.edge, size, sliver, (dead_start, floor));
         layout.list_labelled = spec.is_wide() || fitted.is_some_and(|fitted| fitted.labelled);
         layout.media_fit = form.unwrap_or(step.media);
         layout.tray_fold = step.tray_fold;

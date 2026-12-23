@@ -1312,6 +1312,7 @@ line.wait = attente de {time}
 retry = Réessayer
 skip = Passer
 stop = Arrêter
+bar_step = {name}, {step} sur {steps}
 
 [launch]
 not_found = introuvable

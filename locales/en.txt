@@ -1725,6 +1725,9 @@ line.wait = wait {time}
 retry = Retry
 skip = Skip
 stop = Stop
+# On a top bar while a routine runs. {name}: the routine; {step} of {steps}:
+# the step under way.
+bar_step = {name}, {step} of {steps}
 
 [launch]
 # Why a launch failed.

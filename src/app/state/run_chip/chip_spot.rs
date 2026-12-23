@@ -1,5 +1,6 @@
 //! Where the run chip goes: by the Start button of the bar the run started
-//! from (or the first bar, the top one of two), or, with no bar, in the
+//! from (or the first bar; the top one of two, by its run cell), or, with no
+//! bar, in the
 //! corner of the screen a line names, else of the screen the person works on;
 //! at that screen's scale, with the edge it comes in from.
 
@@ -7,7 +8,7 @@
 use super::super::AppState;
 use super::super::bar_parts::notice_part;
 use super::super::chip_place::{chip_in_corner, chip_placement};
-use crate::config::DockEdge;
+use crate::config::{BarPart, DockEdge};
 use crate::platform::{ScreenRectangle, WindowHandle, active_monitor};
 use crate::render::DpiScale;
 
@@ -15,8 +16,8 @@ impl AppState {
     /// The bar the chip sits on: the one the run started from, else the
     /// first, or the top bar beside it.
     pub(in crate::app::state) fn chip_bar(&self) -> Option<WindowHandle> {
-        let started = self.runs.started_from.filter(|window| self.bars.iter().any(|bar| bar.handle == *window));
-        started.or_else(|| self.bars.get(notice_part(&self.bars, 0)).map(|bar| bar.handle))
+        let started = self.bars.iter().position(|bar| Some(bar.handle) == self.runs.started_from);
+        self.bars.get(notice_part(&self.bars, started.unwrap_or(0))).map(|bar| bar.handle)
     }
 
     /// A copied measurement's History link: the panel of the chip's bar when
@@ -50,9 +51,12 @@ impl AppState {
         let stand = bar.stand();
         let work_area = stand.work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
-        let anchor = bar.bar.start_button_anchor().map(|anchor| anchor.rect);
+        // A top bar holds it by the run's cell, or else at its end.
+        let top_bar = bar.spec.part == BarPart::TopBar;
+        let anchor = if top_bar { bar.bar.run_cell() } else { bar.bar.start_button_anchor().map(|anchor| anchor.rect) };
+        let resting = if top_bar { bar_bounds.right } else { bar_bounds.left };
         let size = self.chip_size(scale, work_area);
-        let center = anchor.map_or((bar_bounds.left, bar_bounds.top), |rect| {
+        let center = anchor.map_or((resting, bar_bounds.top), |rect| {
             (
                 bar_bounds.left + scale.logical_to_physical((rect.left + rect.right) / 2.0),
                 bar_bounds.top + scale.logical_to_physical((rect.top + rect.bottom) / 2.0),

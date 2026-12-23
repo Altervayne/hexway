@@ -31,17 +31,23 @@ pub(super) struct FitStep {
     pub(super) drop_world: bool,
     /// How many tray icons fold behind the chevron.
     pub(super) tray_fold: usize,
+    /// A top bar's chips show their glyph alone.
+    pub(super) compact_chips: bool,
+    /// A top bar's clock shows its time alone.
+    pub(super) drop_date: bool,
+    /// The media controls leave the bar.
+    pub(super) drop_media: bool,
 }
 
 /// The ladder, from everything at full size to everything that can give way
 /// given way.
 pub(super) const LADDER: [FitStep; 6] = [
-    FitStep { compact: false, media: MediaFit::Full, drop_telemetry: false, drop_world: false, tray_fold: 0 },
-    FitStep { compact: true, media: MediaFit::Full, drop_telemetry: false, drop_world: false, tray_fold: 0 },
-    FitStep { compact: true, media: MediaFit::Untitled, drop_telemetry: false, drop_world: false, tray_fold: 0 },
-    FitStep { compact: true, media: MediaFit::Untitled, drop_telemetry: true, drop_world: false, tray_fold: 0 },
-    FitStep { compact: true, media: MediaFit::Minimal, drop_telemetry: true, drop_world: false, tray_fold: 0 },
-    FitStep { compact: true, media: MediaFit::Minimal, drop_telemetry: true, drop_world: true, tray_fold: 0 },
+    FitStep { compact: false, media: MediaFit::Full, drop_telemetry: false, drop_world: false, tray_fold: 0, compact_chips: false, drop_date: false, drop_media: false },
+    FitStep { compact: true, media: MediaFit::Full, drop_telemetry: false, drop_world: false, tray_fold: 0, compact_chips: false, drop_date: false, drop_media: false },
+    FitStep { compact: true, media: MediaFit::Untitled, drop_telemetry: false, drop_world: false, tray_fold: 0, compact_chips: false, drop_date: false, drop_media: false },
+    FitStep { compact: true, media: MediaFit::Untitled, drop_telemetry: true, drop_world: false, tray_fold: 0, compact_chips: false, drop_date: false, drop_media: false },
+    FitStep { compact: true, media: MediaFit::Minimal, drop_telemetry: true, drop_world: false, tray_fold: 0, compact_chips: false, drop_date: false, drop_media: false },
+    FitStep { compact: true, media: MediaFit::Minimal, drop_telemetry: true, drop_world: true, tray_fold: 0, compact_chips: false, drop_date: false, drop_media: false },
 ];
 
 /// The ladder's steps for `spec`: a slim bar's Start is always compact, and
@@ -49,11 +55,13 @@ pub(super) const LADDER: [FitStep; 6] = [
 /// media controls go minimal, the `tray_icons` on the bar fold one at a
 /// time before the world clocks drop, which keep every icon folded.
 pub(super) fn ladder(spec: &BarSpec, always_compact: bool, tray_icons: usize) -> impl Iterator<Item = FitStep> + '_ {
+    let top_bar = spec.is_top_bar().then(|| super::top_bar::ladder(tray_icons));
     let minimal = LADDER[4];
     let folds = (1..=tray_icons).map(move |tray_fold| FitStep { tray_fold, ..minimal });
     let mut last = LADDER[5];
     last.tray_fold = tray_icons;
-    LADDER[..5].iter().copied().chain(folds).chain(std::iter::once(last)).map(move |step| FitStep {
+    let steps = top_bar.unwrap_or_else(|| LADDER[..5].iter().copied().chain(folds).chain(std::iter::once(last)).collect());
+    steps.into_iter().map(move |step| FitStep {
         compact: step.compact || always_compact,
         media: if spec.media_titles { step.media } else { step.media.max(MediaFit::Untitled) },
         ..step
@@ -83,9 +91,14 @@ pub(crate) fn media_button(element: f32) -> f32 {
     if element >= 32.0 { 28.0 } else { 24.0 }
 }
 
-/// The title area's length: docked or on islands.
+/// The title area's length: docked, on islands, or on a top bar, whose sides
+/// are half as long.
 pub(crate) fn title_area(spec: &BarSpec) -> f32 {
-    if spec.is_islands() { 180.0 } else { 212.0 }
+    match () {
+        () if spec.is_islands() => 180.0,
+        () if spec.is_top_bar() => 168.0,
+        () => 212.0,
+    }
 }
 
 // #########
