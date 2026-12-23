@@ -9,7 +9,7 @@ use windows::Win32::Graphics::Direct2D::Common::{
     D2D_RECT_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ROUNDED_RECT, ID2D1Factory1, ID2D1Geometry, ID2D1StrokeStyle1,
+    D2D1_QUADRATIC_BEZIER_SEGMENT, D2D1_ROUNDED_RECT, ID2D1Factory1, ID2D1Geometry, ID2D1StrokeStyle1,
 };
 use windows::core::Interface;
 use windows_numerics::Vector2;
@@ -18,6 +18,7 @@ use windows_numerics::Vector2;
 use super::Error;
 use super::canvas_path::{PathCap, PathFinish, PathJoin, stroke_style};
 use super::device::hresult_code;
+use super::geometry::LogicalPoint;
 use super::shape::{Shape, ShapeAxis};
 
 /// What makes two finishes share a stroke style: the miter limit as bits.
@@ -40,6 +41,7 @@ struct ShapeKey {
     width: i32,
     height: i32,
     parameter: i32,
+    corner: i32,
 }
 
 impl ShapeKey {
@@ -57,15 +59,30 @@ impl ShapeKey {
                 axis: ShapeAxis::Vertical,
                 ..
             } => (3, point_depth),
+            Shape::RoundedHexagon {
+                point_depth,
+                axis: ShapeAxis::Horizontal,
+                ..
+            } => (6, point_depth),
+            Shape::RoundedHexagon {
+                point_depth,
+                axis: ShapeAxis::Vertical,
+                ..
+            } => (7, point_depth),
             Shape::Chamfer { cut, .. } => (4, cut),
             Shape::LeadingPoint { point_depth, .. } => (5, point_depth),
         };
         let steps = |value: f32| (value * KEY_STEPS_PER_DIP).round() as i32;
+        let corner = match *shape {
+            Shape::RoundedHexagon { corner, .. } => corner,
+            _ => 0.0,
+        };
         ShapeKey {
             kind,
             width: steps(width),
             height: steps(height),
             parameter: steps(parameter),
+            corner: steps(corner),
         }
     }
 }
@@ -156,6 +173,9 @@ fn build_geometry(
     width: f32,
     height: f32,
 ) -> Result<ID2D1Geometry, Error> {
+    if let Some(corners) = shape.rounded_corners_at_origin(width, height) {
+        return rounded_path(factory, &corners);
+    }
     let Some(points) = shape.polygon_at_origin(width, height) else {
         let radius = match *shape {
             Shape::RoundedRect { radius, .. } => radius.min(width / 2.0).min(height / 2.0),
@@ -191,6 +211,30 @@ fn build_geometry(
         let sink = path.Open().map_err(draw_error)?;
         sink.BeginFigure(vertices[0], D2D1_FIGURE_BEGIN_FILLED);
         sink.AddLines(&vertices[1..]);
+        sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        sink.Close().map_err(draw_error)?;
+        path.cast().map_err(draw_error)
+    }
+}
+
+/// One closed figure of straight edges joined by a curve at each corner.
+fn rounded_path(factory: &ID2D1Factory1, corners: &[[LogicalPoint; 3]]) -> Result<ID2D1Geometry, Error> {
+    let vector = |point: LogicalPoint| Vector2 { X: point.x, Y: point.y };
+    // SAFETY: a path geometry opened, filled with one closed figure of plain
+    // values, and closed before anything draws it.
+    unsafe {
+        let path = factory.CreatePathGeometry().map_err(draw_error)?;
+        let sink = path.Open().map_err(draw_error)?;
+        sink.BeginFigure(vector(corners[0][0]), D2D1_FIGURE_BEGIN_FILLED);
+        for (index, [start, point, end]) in corners.iter().enumerate() {
+            if index > 0 {
+                sink.AddLine(vector(*start));
+            }
+            sink.AddQuadraticBezier(&D2D1_QUADRATIC_BEZIER_SEGMENT {
+                point1: vector(*point),
+                point2: vector(*end),
+            });
+        }
         sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         sink.Close().map_err(draw_error)?;
         path.cast().map_err(draw_error)
@@ -265,6 +309,16 @@ mod tests {
                 "{index}"
             );
         }
+    }
+
+    #[test]
+    fn a_rounded_hexagon_is_keyed_by_its_corner_too() {
+        let rounded = |corner| {
+            let shape = Shape::RoundedHexagon { bounds: BOUNDS, point_depth: 12.0, axis: ShapeAxis::Horizontal, corner };
+            ShapeKey::new(&shape, 56.0, 40.0)
+        };
+        assert_ne!(rounded(4.0), rounded(6.0));
+        assert_ne!(rounded(0.0), ShapeKey::new(&hexagon(ShapeAxis::Horizontal, 12.0), 56.0, 40.0));
     }
 
     fn key(width: f32) -> ShapeKey {

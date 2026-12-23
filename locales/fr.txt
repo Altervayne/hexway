@@ -5230,3 +5230,8 @@ kept_on = Réglage retenu : activé. Un clic le change.
 kept_off = Réglage retenu : désactivé. Un clic le change.
 hint_hold_snap = Maintenir pour aimanter
 hint_snap_on = Aimantation active
+
+[ring]
+empty = Vide
+choose_items = Choisir des éléments
+tip_why = {name} - {why}

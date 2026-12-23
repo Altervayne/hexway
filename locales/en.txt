@@ -6783,3 +6783,13 @@ kept_off = Remembered: off. A click changes that.
 # The hint line's Ctrl item when snapping is remembered off, at rest and while held.
 hint_hold_snap = Hold to snap
 hint_snap_on = Snapping is on while held
+
+[ring]
+# The quick ring: the menu of items that opens round the pointer.
+# The word in a slot that holds nothing.
+empty = Empty
+# The one item of a ring with nothing in it: it opens the ring's settings.
+choose_items = Choose items
+# The line under the ring for an item that cannot be picked. {name}: the item;
+# {why}: the reason, such as "Not installed".
+tip_why = {name} - {why}

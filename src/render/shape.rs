@@ -34,6 +34,15 @@ pub enum Shape {
         point_depth: f32,
         axis: ShapeAxis,
     },
+    /// A `Hexagon` with each corner rounded: the outline leaves an edge
+    /// `corner` short of the point and curves through it to the next edge.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing opens a ring yet"))]
+    RoundedHexagon {
+        bounds: LogicalRect,
+        point_depth: f32,
+        axis: ShapeAxis,
+        corner: f32,
+    },
     /// 45-degree cuts of `cut` on the top-left and bottom-right corners only.
     Chamfer {
         bounds: LogicalRect,
@@ -52,6 +61,7 @@ impl Shape {
             Shape::Rect(bounds)
             | Shape::RoundedRect { bounds, .. }
             | Shape::Hexagon { bounds, .. }
+            | Shape::RoundedHexagon { bounds, .. }
             | Shape::Chamfer { bounds, .. }
             | Shape::LeadingPoint { bounds, .. } => bounds,
         }
@@ -68,6 +78,17 @@ impl Shape {
                 bounds,
                 point_depth,
                 axis,
+            },
+            Shape::RoundedHexagon {
+                point_depth,
+                axis,
+                corner,
+                ..
+            } => Shape::RoundedHexagon {
+                bounds,
+                point_depth,
+                axis,
+                corner,
             },
             Shape::Chamfer { cut, .. } => Shape::Chamfer { bounds, cut },
             Shape::LeadingPoint { point_depth, .. } => Shape::LeadingPoint {
@@ -97,8 +118,8 @@ impl Shape {
     }
 
     /// The outline of a polygonal shape built at the origin, `width` by
-    /// `height`, clockwise from the top-left. `None` for a rounded rect, whose
-    /// arcs are not a polygon.
+    /// `height`, clockwise from the top-left. `None` for a rounded shape, whose
+    /// curves are not a polygon.
     pub(super) fn polygon_at_origin(&self, width: f32, height: f32) -> Option<Vec<LogicalPoint>> {
         let point = |x: f32, y: f32| LogicalPoint { x, y };
         match *self {
@@ -108,7 +129,7 @@ impl Shape {
                 point(width, height),
                 point(0.0, height),
             ]),
-            Shape::RoundedRect { .. } => None,
+            Shape::RoundedRect { .. } | Shape::RoundedHexagon { .. } => None,
             Shape::Hexagon {
                 point_depth,
                 axis: ShapeAxis::Horizontal,
@@ -161,6 +182,33 @@ impl Shape {
                 ])
             }
         }
+    }
+
+    /// The corners of a rounded hexagon built at the origin, `width` by
+    /// `height`, clockwise: for each, where the curve starts, the point it
+    /// bends toward and where it ends. `None` for any other shape.
+    pub(super) fn rounded_corners_at_origin(&self, width: f32, height: f32) -> Option<Vec<[LogicalPoint; 3]>> {
+        let Shape::RoundedHexagon { bounds, point_depth, axis, corner } = *self else {
+            return None;
+        };
+        let points = Shape::Hexagon { bounds, point_depth, axis }.polygon_at_origin(width, height)?;
+        let count = points.len();
+        let toward = |from: LogicalPoint, to: LogicalPoint| {
+            let length = (to.x - from.x).hypot(to.y - from.y);
+            // Half an edge at most, so two corners never cross.
+            let share = if length > 0.0 { corner.min(length / 2.0) / length } else { 0.0 };
+            LogicalPoint { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }
+        };
+        Some(
+            (0..count)
+                .map(|index| {
+                    let point = points[index];
+                    let before = points[(index + count - 1) % count];
+                    let after = points[(index + 1) % count];
+                    [toward(point, before), point, toward(point, after)]
+                })
+                .collect(),
+        )
     }
 }
 
@@ -282,5 +330,24 @@ mod tests {
                 radius: 11.5,
             }
         );
+    }
+
+    #[test]
+    fn a_rounded_hexagon_curves_inside_its_box_from_edge_to_edge() {
+        let shape = Shape::RoundedHexagon { bounds: BOUNDS, point_depth: 10.0, axis: ShapeAxis::Vertical, corner: 4.0 };
+        assert_eq!(shape.polygon_at_origin(56.0, 40.0), None);
+        let corners = shape.rounded_corners_at_origin(56.0, 40.0).expect("corners");
+        assert_eq!(corners.len(), 6);
+        for [start, point, end] in &corners {
+            for at in [start, end] {
+                assert!(((at.x - point.x).hypot(at.y - point.y) - 4.0).abs() < 1e-4);
+                assert!((0.0..=56.0).contains(&at.x) && (0.0..=40.0).contains(&at.y));
+            }
+        }
+        // A corner longer than half an edge stops half way.
+        let wide = Shape::RoundedHexagon { bounds: BOUNDS, point_depth: 10.0, axis: ShapeAxis::Vertical, corner: 100.0 };
+        let corners = wide.rounded_corners_at_origin(56.0, 40.0).expect("corners");
+        assert_eq!((corners[1][2].x, corners[1][2].y), (56.0, 20.0));
+        assert_eq!((corners[2][0].x, corners[2][0].y), (56.0, 20.0));
     }
 }

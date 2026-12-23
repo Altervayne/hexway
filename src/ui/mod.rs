@@ -18,6 +18,8 @@ mod module_history;
 pub mod motion;
 mod overlays;
 mod popups;
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing opens a ring yet"))]
+mod ring;
 mod run_chip;
 mod settings;
 mod snap_editor;

@@ -29,6 +29,7 @@ mod line_cap;
 mod locale;
 mod platform;
 mod render;
+mod ring;
 mod screen_tools;
 mod sha256;
 mod shortcuts;
