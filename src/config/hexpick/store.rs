@@ -1,6 +1,7 @@
-//! A side module's `settings.ini` store, Hexpick's, Hexspan's or Hexsnap's:
-//! the file kept as its decoded lines, with the settings and favourites read
-//! from them (Hexsnap's file holds its own keys and no favourites). Edits are the shipped store operations on those lines, so every
+//! A side module's `settings.ini` store, Hexpick's, Hexspan's, Hexsnap's or
+//! Hexboard's: the file kept as its decoded lines, with the settings and
+//! records read from them (Hexsnap's file holds its own keys and no records,
+//! Hexboard's its own keys and its exclusions). Edits are the shipped store operations on those lines, so every
 //! line the app does not edit goes back as it was read. The file's header
 //! names its product: a file without its own header (`[hexpick]`,
 //! `[hexspan]`) may be anyone's and is read but never saved, and a file that
@@ -11,23 +12,16 @@
 
 // -- Crate Imports --
 use super::favourites::{Palette, is_favourite_record, read_palettes};
-use super::keys::{HexpickSettings, KEY_SCHEMA, read_settings};
-use super::side_file::{HEXPICK_FILE, HEXSNAP_FILE, SideFile};
+use super::keys::{HexpickSettings, read_settings};
+use super::refused::{HeaderFault, HexpickRefused, SUPPORTED_SCHEMA, header_fault};
+use super::side_file::{HEXBOARD_FILE, HEXSNAP_FILE, SideFile};
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, UndecodableFile, decode};
 use crate::config::diagnostic::Diagnostic;
+use crate::config::hexboard::{Exclusion, HexboardSettings, read_board_settings, read_exclusions};
 use crate::config::hexsnap::{HexsnapSettings, read_snap_settings};
-use crate::config::ini::{IniDocument, parse};
+use crate::config::ini::parse;
 use crate::config::line_kind::{LineKind, classify_line};
-use crate::config::record_span::RecordHealth;
 use crate::config::settings::{Change, EditRefused, LineEditor, SaveSnapshot, StoreOperation, StoreSource};
-use crate::config::write_lock::LockRefused;
-
-/// The header of Hexway's own `settings.ini`.
-const SECTION_HEXWAY: &str = "hexway";
-// The only schema this build writes.
-const SUPPORTED_SCHEMA: &str = "1";
-// What a faulted `[hexpick]` reports as its schema.
-const UNREADABLE_SCHEMA: &str = "unreadable";
 
 /// A new file's lines: the comment naming it, a blank line, its header and
 /// its schema.
@@ -41,52 +35,6 @@ fn fresh_file_lines(file: SideFile) -> [String; 4] {
         format!("[{}]", file.header),
         format!("schema = {SUPPORTED_SCHEMA}"),
     ]
-}
-
-// ############
-// # Refusals #
-// ############
-
-/// Why a save is not attempted. The file on disk was not touched.
-#[derive(Debug)]
-pub enum HexpickRefused {
-    FailedToLoad,
-    NoSettingsPath,
-    UndecodableLines { line: usize },
-    /// The file has no header of its own, so it may be another program's.
-    MissingHeader,
-    /// The file carries `[hexway]`: Hexway's settings in Hexpick's folder.
-    HexwayFile,
-    /// Hexsnap's file carries `[hexpick]`: Hexpick's settings in Hexsnap's folder.
-    HexpickFile,
-    UnsupportedSchema { found: String },
-    /// Another writer holds the lock, or it could not be taken.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the app saves through snapshots, whose lock outcome is `HexpickSave::Locked`"))]
-    Locked(LockRefused),
-}
-
-impl std::fmt::Display for HexpickRefused {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            HexpickRefused::FailedToLoad => formatter.write_str("the file did not load"),
-            HexpickRefused::NoSettingsPath => formatter.write_str("there is nowhere to save it"),
-            HexpickRefused::UndecodableLines { line } => write!(formatter, "line {line} does not decode"),
-            HexpickRefused::MissingHeader => formatter.write_str("the file has no header of its own"),
-            HexpickRefused::HexwayFile => formatter.write_str("the file is Hexway's"),
-            HexpickRefused::HexpickFile => formatter.write_str("the file is Hexpick's"),
-            HexpickRefused::UnsupportedSchema { found } => write!(formatter, "schema {found} is not one this build writes"),
-            HexpickRefused::Locked(refused) => refused.fmt(formatter),
-        }
-    }
-}
-
-/// What the header says of a file that may not be saved.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum HeaderFault {
-    MissingHeader,
-    HexwayFile,
-    HexpickFile,
-    UnsupportedSchema(String),
 }
 
 // #########
@@ -104,6 +52,9 @@ pub struct HexpickStore {
     settings: HexpickSettings,
     /// Hexsnap's settings, read only from Hexsnap's file.
     snap: HexsnapSettings,
+    /// Hexboard's settings and exclusions, read only from Hexboard's file.
+    board: HexboardSettings,
+    exclusions: Vec<Exclusion>,
     palettes: Vec<Palette>,
     header_fault: Option<HeaderFault>,
 }
@@ -136,13 +87,20 @@ impl HexpickStore {
         let fresh = holds_nothing(&lines);
         let text = DecodedText { encoding, lines };
         let document = parse(&text, diagnostics);
-        // Hexsnap's file has its own keys and no favourites.
-        let (settings, snap, palettes) = if file == HEXSNAP_FILE {
-            (HexpickSettings::default(), read_snap_settings(&document, diagnostics), Vec::new())
+        let mut settings = HexpickSettings::default();
+        let mut snap = HexsnapSettings::default();
+        let mut board = HexboardSettings::default();
+        let (mut palettes, mut exclusions) = (Vec::new(), Vec::new());
+        // Hexsnap's and Hexboard's files have their own keys and no favourites.
+        if file == HEXSNAP_FILE {
+            snap = read_snap_settings(&document, diagnostics);
+        } else if file == HEXBOARD_FILE {
+            board = read_board_settings(&document, diagnostics);
+            exclusions = read_exclusions(&document, diagnostics);
         } else {
-            let settings = read_settings(&document, file.header, is_favourite_record, diagnostics);
-            (settings, HexsnapSettings::default(), read_palettes(&document, diagnostics))
-        };
+            settings = read_settings(&document, file.header, is_favourite_record, diagnostics);
+            palettes = read_palettes(&document, diagnostics);
+        }
         HexpickStore {
             file,
             source,
@@ -150,6 +108,8 @@ impl HexpickStore {
             lines: text.lines,
             settings,
             snap,
+            board,
+            exclusions,
             palettes,
             header_fault: if fresh { None } else { header_fault(&document, file.header) },
         }
@@ -174,6 +134,19 @@ impl HexpickStore {
     /// file.
     pub fn snap_settings(&self) -> &HexsnapSettings {
         &self.snap
+    }
+
+    /// Hexboard's settings, defaults filled in; the defaults for any other
+    /// file.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
+    pub fn board_settings(&self) -> &HexboardSettings {
+        &self.board
+    }
+
+    /// The apps Hexboard's file never keeps, in order.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
+    pub fn exclusions(&self) -> &[Exclusion] {
+        &self.exclusions
     }
 
     /// The favourites' palettes, in order.
@@ -267,33 +240,6 @@ fn holds_nothing(lines: &[DecodedLine]) -> bool {
         .all(|line| matches!(classify_line(&line.text), LineKind::Blank | LineKind::Comment))
 }
 
-/// What keeps a file with a section or a key from being saved, by its
-/// headers, its own being `own`. A header with no schema is schema 1.
-fn header_fault(document: &IniDocument, own: &str) -> Option<HeaderFault> {
-    let named = |name: &str| document.spans().iter().any(|span| span.name.eq_ignore_ascii_case(name));
-    if named(SECTION_HEXWAY) {
-        return Some(HeaderFault::HexwayFile);
-    }
-    if own.eq_ignore_ascii_case(HEXSNAP_FILE.header) && named(HEXPICK_FILE.header) {
-        return Some(HeaderFault::HexpickFile);
-    }
-    let header = document.spans().iter().find(|span| {
-        span.name.eq_ignore_ascii_case(own) && span.health != RecordHealth::Duplicate
-    });
-    let Some(header) = header else {
-        return Some(HeaderFault::MissingHeader);
-    };
-    if header.health == RecordHealth::Faulted {
-        return Some(HeaderFault::UnsupportedSchema(UNREADABLE_SCHEMA.to_owned()));
-    }
-    let schema = document
-        .section(own)?
-        .entry(KEY_SCHEMA)
-        .map(|entry| entry.value.as_str())
-        .filter(|value| !value.is_empty())?;
-    (schema != SUPPORTED_SCHEMA).then(|| HeaderFault::UnsupportedSchema(schema.to_owned()))
-}
-
 // #########
 // # Tests #
 // #########
@@ -301,8 +247,9 @@ fn header_fault(document: &IniDocument, own: &str) -> Option<HeaderFault> {
 #[cfg(test)]
 mod tests {
     use super::{HexpickRefused, HexpickStore};
+    use crate::config::hexboard::{HexboardKey, HexboardSettings, exclusion_operations};
     use crate::config::hexpick::keys::HexpickKey;
-    use crate::config::hexpick::side_file::{HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE};
+    use crate::config::hexpick::side_file::{HEXBOARD_FILE, HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE};
     use crate::config::hexpick::save::save_hexpick_settings;
     use crate::config::hexsnap::{HexsnapKey, folder_operation};
     use crate::config::hexpick::tokens::{CopyFormat, RulerUnit};
@@ -527,6 +474,30 @@ mod tests {
         // Hexpick's own file does not read Hexsnap's sections as its keys.
         let hexpick = HexpickStore::from_bytes(HEXPICK_FILE, Some(b"[hexpick]\n[capture]\nsave = no\n"), &mut Vec::new()).unwrap();
         assert!(hexpick.snap_settings().capture.save, "the defaults for another file");
+    }
+
+    #[test]
+    fn hexboard_s_file_reads_its_keys_and_exclusions_and_is_saved_only_under_its_own_header() {
+        let fresh = HexpickStore::empty(HEXBOARD_FILE, StoreSource::Absent);
+        assert_eq!(fresh.board_settings(), &HexboardSettings::default());
+        assert!(fresh.exclusions().is_empty() && fresh.save_refusal().is_none());
+        let mut operations = exclusion_operations(&[], "keys.exe", Some("Keys")).unwrap();
+        operations.push(HexboardKey::Capture.operation("true"));
+        let edited = fresh.with_operations(&operations).unwrap();
+        let text: String = edited.snapshot(None, 0).lines.join("\n");
+        assert!(text.starts_with("; Hexboard settings.") && text.contains("[hexboard]\nschema = 1"), "{text}");
+        assert!(!text.contains("[hexpick]") && !text.contains("[hexway]"), "{text}");
+        let read = |old: &str| HexpickStore::from_bytes(HEXBOARD_FILE, Some(old.as_bytes()), &mut Vec::new()).unwrap();
+        let saved = read(&text);
+        assert!(saved.board_settings().capture && saved.save_refusal().is_none());
+        assert_eq!(saved.exclusions(), edited.exclusions());
+        assert_eq!(saved.exclusions()[0].process, "keys.exe");
+        assert!(saved.palettes().is_empty() && saved.settings() == &crate::config::HexpickSettings::default());
+        assert!(matches!(read("[hexway]\nschema = 1\n").save_refusal(), Some(HexpickRefused::HexwayFile)));
+        assert!(matches!(read("[hexboard]\n[hexway]\n").save_refusal(), Some(HexpickRefused::HexwayFile)));
+        assert!(matches!(read("[history]\ncapture = true\n").save_refusal(), Some(HexpickRefused::MissingHeader)));
+        let other = HexpickStore::from_bytes(HEXPICK_FILE, Some(b"[hexpick]\n[exclude.a]\nprocess = a.exe\n"), &mut Vec::new());
+        assert!(other.unwrap().exclusions().is_empty(), "no other file reads the records");
     }
 
     #[test]

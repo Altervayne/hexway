@@ -18,6 +18,7 @@ mod environment;
 mod file_location;
 mod handover;
 mod held_images;
+mod hexboard;
 mod hexpick;
 mod hexsnap;
 mod history_hotkey;
@@ -75,6 +76,14 @@ pub use hexpick::{
     SideFile, copy_ruler_once, favourite_operations, hexpick_history_path, load_side_settings,
     operations_by_file, save_hexpick_snapshot, save_history, side_settings_paths,
 };
+#[expect(unused_imports, reason = "nothing records the clipboard yet")]
+pub use hexboard::{
+    Exclusion, ExclusionRefused, HexboardKey, HexboardSettings, HexboardState, HexboardStateChange, HidePreviews,
+    HistoryOpens, PanelFilter, Pause, exclusion_operations, hexboard_state_path, hexboard_store_path,
+    load_hexboard_state, save_hexboard_state,
+};
+#[cfg_attr(not(test), expect(unused_imports, reason = "nothing records the clipboard yet"))]
+pub use hexpick::HEXBOARD_FILE;
 pub use hexsnap::{
     CaptureAfter, CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
     configured_record_folder, countdown_operation, folder_operation, hexsnap_state_path, load_state as load_snap_state,

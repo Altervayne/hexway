@@ -70,6 +70,10 @@ pub enum StartProblem {
     AppIconWithoutApp,
     /// An app icon with no icon Hexway can show.
     AppIconWithoutIcon,
+    /// An exclusion for a program an earlier one names.
+    DuplicateExclusion,
+    /// The first exclusion past the cap; it and the rest are unused.
+    ExclusionsOverCap,
     /// A tray icon record for an icon an earlier record is for.
     SecondTrayIcon,
     /// The first tray icon record past the cap; it and the rest are unused.
@@ -235,6 +239,13 @@ impl Display for StartProblem {
             StartProblem::AppIconWithoutIcon => {
                 write!(formatter, "has no icon Hexway can show; {KEPT}")
             }
+            StartProblem::DuplicateExclusion => {
+                write!(formatter, "names a program an earlier exclusion names; {KEPT}")
+            }
+            StartProblem::ExclusionsOverCap => write!(
+                formatter,
+                "and every exclusion after it are past the 200 Hexboard uses; not used (kept in the file)"
+            ),
             StartProblem::SecondTrayIcon => {
                 write!(formatter, "is for a tray icon an earlier record is for; {KEPT}")
             }

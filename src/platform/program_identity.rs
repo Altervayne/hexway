@@ -73,6 +73,18 @@ pub const HEXSPAN: ProgramIdentity = ProgramIdentity {
     run_value_name: "Hexspan",
 };
 
+/// Hexboard, the clipboard history. Its names are reserved: no program of its
+/// own exists, so it is not in `PROGRAMS`.
+#[cfg_attr(not(test), expect(dead_code, reason = "no Hexboard program exists"))]
+pub const HEXBOARD: ProgramIdentity = ProgramIdentity {
+    product: "Hexboard",
+    host_title: "Hexboard Host",
+    started_mark: "Hexboard.Started",
+    busy_mark: "Hexboard.Busy",
+    second_launch_message: "Hexboard.Show",
+    run_value_name: "Hexboard",
+};
+
 /// Hexway's guardian, `hexway.exe --guardian`: the small process that puts
 /// the Windows taskbar back when the Hexway it watches ends while holding
 /// it. A setup finds its host as it finds every program's. It never starts
@@ -115,7 +127,7 @@ pub(super) fn program_identity() -> ProgramIdentity {
 
 #[cfg(test)]
 mod tests {
-    use super::{GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, PROGRAMS, ProgramIdentity, program_identity, set_program_identity};
+    use super::{GUARDIAN, HEXBOARD, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, PROGRAMS, ProgramIdentity, program_identity, set_program_identity};
     use crate::platform::run_at_sign_in::{SIGN_IN_APPROVED, SIGN_IN_RUN};
     use crate::platform::window_class::{HEXWAY_WINDOW_CLASS, HEXWAY_WINDOW_CLASS_NAME};
     use windows::core::{HSTRING, w};
@@ -176,6 +188,17 @@ mod tests {
                 for own in names(first) {
                     assert!(names(second).iter().all(|theirs| !own.eq_ignore_ascii_case(theirs)), "{own}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn hexboard_s_reserved_names_match_no_program_s() {
+        for program in &PROGRAMS {
+            assert_ne!(HEXBOARD.product, program.product);
+            for own in names(&HEXBOARD) {
+                assert!(own.starts_with("Hexboard"), "{own}");
+                assert!(names(program).iter().all(|theirs| !own.eq_ignore_ascii_case(theirs)), "{own}");
             }
         }
     }

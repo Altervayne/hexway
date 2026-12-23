@@ -1,7 +1,8 @@
 //! The side modules' own files, apart from Hexway's: Hexpick's
 //! `settings.ini` (the picker's keys and the favourites' palettes) and its
 //! pick history, Hexspan's `settings.ini` (the ruler's keys) and Hexsnap's
-//! (the capture and recording keys, whose table is `config::hexsnap`). The same
+//! (the capture and recording keys, whose table is `config::hexsnap`) and
+//! Hexboard's (the clipboard history's, `config::hexboard`). The same
 //! reader, store operations and save sequence as Hexway's files, each under
 //! its own header in its own folders (`side_file`), with a writer lock
 //! across processes. Hexway's own key table never writes these files, and
@@ -15,6 +16,7 @@ mod history;
 mod keys;
 mod paths;
 mod picked;
+mod refused;
 mod ruler_copy;
 mod save;
 mod session;
@@ -30,10 +32,11 @@ pub use paths::hexpick_history_path;
 pub use ruler_copy::{RulerCopy, copy_ruler_once};
 pub use save::{HexpickSave, save_hexpick_snapshot};
 pub use session::{HexpickDisk, HexpickSession};
+pub use refused::HexpickRefused;
 pub use side_file::{
-    HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES, SideFile, operations_by_file, side_settings_paths,
+    HEXBOARD_FILE, HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES, SideFile, operations_by_file,
+    side_settings_paths,
 };
-pub use store::HexpickRefused;
 pub use tokens::{CopyFormat, RulerMode, RulerUnit};
 
 // -- Crate Imports --

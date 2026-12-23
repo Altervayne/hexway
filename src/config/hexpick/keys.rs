@@ -12,13 +12,11 @@ use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::settings::StoreOperation;
 use crate::config::start::HotkeySetting;
-use crate::config::values::{clamp_reported, parse_bool, read_value, report_unknown_keys};
+use crate::config::values::{parse_bool, read_value, read_whole, report_unknown_keys};
 
 pub(super) const KEY_SCHEMA: &str = "schema";
 const SECTION_PICKER: &str = "picker";
 pub(super) const SECTION_RULER: &str = "ruler";
-
-const EXPECTED_WHOLE_NUMBER: &str = "a whole number, 0 or more";
 
 // #################
 // # The key table #
@@ -218,20 +216,6 @@ fn read_ruler(section: &IniSection, ruler: &mut RulerSettings, diagnostics: &mut
     if let Some((hotkey, _)) = read_value(section, "hotkey", HotkeySetting::parse, "none", diagnostics) {
         ruler.hotkey = hotkey;
     }
-}
-
-/// A whole number clamped into `(minimum, maximum)`; a value that is not one
-/// reads as absent, reported with `default`.
-fn read_whole(
-    section: &IniSection,
-    key: &str,
-    (minimum, maximum): (u32, u32),
-    default: u32,
-    diagnostics: &mut Vec<Diagnostic>,
-) -> Option<u32> {
-    let parse = |value: &str| value.parse::<u32>().map_err(|_| EXPECTED_WHOLE_NUMBER);
-    let (value, entry) = read_value(section, key, parse, default, diagnostics)?;
-    Some(clamp_reported(section, entry, value, minimum, maximum, diagnostics))
 }
 
 // #########

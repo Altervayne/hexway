@@ -141,7 +141,7 @@ pub fn load_state(path: Option<&Path>) -> SnapState {
 /// afresh, and one that cannot be read refuses the save. Returns the state as
 /// written.
 pub fn save_state(path: &Path, change: StateChange) -> Result<SnapState, StateNotSaved> {
-    save_as_read(path, |current| {
+    save_as_read(path, HEADER, |current| {
         let state = current.and_then(SnapState::from_bytes).unwrap_or_default().changed(change);
         (state, state.operations().into())
     })
@@ -152,21 +152,23 @@ pub fn save_state(path: &Path, change: StateChange) -> Result<SnapState, StateNo
 /// the capture state and the person's own lines kept. Returns the editor's
 /// state as written.
 pub fn save_editor_state(path: &Path, change: EditorChange) -> Result<EditorState, StateNotSaved> {
-    save_as_read(path, |current| {
+    save_as_read(path, HEADER, |current| {
         let state = current.and_then(EditorState::from_bytes).unwrap_or_default().changed(change);
         (state, state.operations())
     })
 }
 
-/// Write what `apply` makes of the file as it reads under the writer lock.
-fn save_as_read<State>(
+/// Write what `apply` makes of the file as it reads under the writer lock,
+/// a new file headed by `header`.
+pub(in crate::config) fn save_as_read<State>(
     path: &Path,
+    header: &str,
     apply: impl FnOnce(Option<&[u8]>) -> (State, Vec<StoreOperation>),
 ) -> Result<State, StateNotSaved> {
     let _lock = WriteLock::take(path).map_err(StateNotSaved::Locked)?;
     let current = read_settings_bytes(path).map_err(StateNotSaved::Unreadable)?;
     let (state, operations) = apply(current.as_deref());
-    let snapshot = snapshot_with(current, &operations, HEADER).map_err(StateNotSaved::Failed)?;
+    let snapshot = snapshot_with(current, &operations, header).map_err(StateNotSaved::Failed)?;
     let paths = SettingsPaths {
         settings_file: path.to_path_buf(),
         backup_directory: None,

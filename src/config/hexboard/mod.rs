@@ -1,0 +1,24 @@
+//! Hexboard's own files, the clipboard history's: its `settings.ini` (whether
+//! and how much is kept, what it opens from, and the apps never kept) and its
+//! `state.ini` (the pause and the panel's filter). The settings file is a side
+//! file (`hexpick::side_file`): read, edited and saved by the same store under
+//! Hexboard's header, in Hexboard's folders. This module holds its key table,
+//! its tokens, the exclusion records, the state file and where the files sit.
+//! Loading and naming a path create nothing.
+
+#![cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
+
+// Submodules.
+mod exclusions;
+mod keys;
+mod paths;
+mod state;
+mod tokens;
+
+pub use exclusions::{Exclusion, ExclusionRefused, exclusion_operations};
+pub(in crate::config) use exclusions::read_exclusions;
+pub use keys::{HexboardKey, HexboardSettings};
+pub(in crate::config) use keys::read_settings as read_board_settings;
+pub use paths::{hexboard_state_path, hexboard_store_path};
+pub use state::{HexboardState, HexboardStateChange, load_hexboard_state, save_hexboard_state};
+pub use tokens::{HidePreviews, HistoryOpens, PanelFilter, Pause};

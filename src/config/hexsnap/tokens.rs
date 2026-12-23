@@ -38,7 +38,7 @@ pub(super) const CAPTURE_MODES: [(CaptureMode, &str); 5] = [
 ];
 
 /// The value a token names, ignoring ASCII case, or what a valid one is.
-pub(super) fn parse_token<Value: Copy>(
+pub(in crate::config) fn parse_token<Value: Copy>(
     tokens: &[(Value, &'static str)],
     expected: &'static str,
 ) -> impl Fn(&str) -> Result<Value, &'static str> {
@@ -52,7 +52,7 @@ pub(super) fn parse_token<Value: Copy>(
 }
 
 /// The token a value is written as.
-pub(super) fn token_of<Value: PartialEq>(tokens: &[(Value, &'static str)], value: &Value) -> &'static str {
+pub(in crate::config) fn token_of<Value: PartialEq>(tokens: &[(Value, &'static str)], value: &Value) -> &'static str {
     tokens
         .iter()
         .find(|(candidate, _)| candidate == value)

@@ -60,11 +60,11 @@ pub fn save_hexpick_settings(
     baseline: Option<&[u8]>,
     now: SystemTime,
     first_save_of_session: bool,
-) -> Result<SaveOutcome, super::store::HexpickRefused> {
+) -> Result<SaveOutcome, super::refused::HexpickRefused> {
     if let Some(refused) = store.save_refusal() {
         return Err(refused);
     }
     let snapshot = store.snapshot(baseline.map(<[u8]>::to_vec), 0);
-    let _lock = WriteLock::take(&paths.settings_file).map_err(super::store::HexpickRefused::Locked)?;
+    let _lock = WriteLock::take(&paths.settings_file).map_err(super::refused::HexpickRefused::Locked)?;
     Ok(save_snapshot(paths, &snapshot, now, first_save_of_session))
 }

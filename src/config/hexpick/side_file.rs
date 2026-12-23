@@ -1,5 +1,5 @@
-//! The side modules' own `settings.ini` files (Hexpick's, Hexspan's and
-//! Hexsnap's), one per module: the section
+//! The side modules' own `settings.ini` files (Hexpick's, Hexspan's,
+//! Hexsnap's and Hexboard's), one per module: the section
 //! that heads each, the folder it sits in under `%APPDATA%`, with its save
 //! points under `%LOCALAPPDATA%`, and the name reports give it. One store,
 //! one reader and one save sequence serve every file on the list; a file is
@@ -32,7 +32,10 @@ pub const HEXSPAN_FILE: SideFile = SideFile { header: "hexspan", folder: "Hexspa
 /// Hexsnap's file: the capture and recording keys.
 pub const HEXSNAP_FILE: SideFile = SideFile { header: "hexsnap", folder: "Hexsnap", reported: r"Hexsnap\settings.ini" };
 
-/// Every side file, in the order the settings window keeps them.
+/// Hexboard's file: the clipboard history's keys and exclusions.
+pub const HEXBOARD_FILE: SideFile = SideFile { header: "hexboard", folder: "Hexboard", reported: r"Hexboard\settings.ini" };
+
+/// Every side file the settings window saves, in the order the settings window keeps them.
 pub const SIDE_FILES: [SideFile; 3] = [HEXPICK_FILE, HEXSPAN_FILE, HEXSNAP_FILE];
 
 /// The side file `operation` goes to: Hexspan's for a ruler key, Hexsnap's

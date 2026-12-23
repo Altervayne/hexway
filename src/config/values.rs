@@ -16,6 +16,7 @@ use super::ini::{IniEntry, IniSection};
 // ##########
 
 // What a message says a broken value should have been.
+const EXPECTED_WHOLE_NUMBER: &str = "a whole number, 0 or more";
 const EXPECTED_NUMBER: &str = "a number";
 const EXPECTED_FINITE_NUMBER: &str = "a finite number";
 const EXPECTED_MILLISECONDS: &str = "a whole number of milliseconds";
@@ -113,6 +114,20 @@ pub(super) fn non_empty_value(section: &IniSection, key: &str) -> Option<String>
         .map(|entry| entry.value.as_str())
         .filter(|value| !value.is_empty())
         .map(str::to_owned)
+}
+
+/// A whole number clamped into `(minimum, maximum)`; a value that is not one
+/// reads as absent, reported with `default`.
+pub(super) fn read_whole(
+    section: &IniSection,
+    key: &str,
+    (minimum, maximum): (u32, u32),
+    default: u32,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Option<u32> {
+    let parse = |value: &str| value.parse::<u32>().map_err(|_| EXPECTED_WHOLE_NUMBER);
+    let (value, entry) = read_value(section, key, parse, default, diagnostics)?;
+    Some(clamp_reported(section, entry, value, minimum, maximum, diagnostics))
 }
 
 /// Parse a thickness, rejecting a non-finite number (`NaN`, `inf`) so it

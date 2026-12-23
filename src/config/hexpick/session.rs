@@ -10,7 +10,8 @@
 // -- Crate Imports --
 use super::favourites::Palette;
 use super::keys::HexpickSettings;
-use super::store::{HexpickRefused, HexpickStore};
+use super::refused::HexpickRefused;
+use super::store::HexpickStore;
 use crate::config::hexsnap::HexsnapSettings;
 use crate::config::settings::{
     Change, EditRefused, SaveSnapshot, Step, StepDirection, StoreOperation, plan_step_on,
