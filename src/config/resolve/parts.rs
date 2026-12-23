@@ -1,13 +1,14 @@
 //! The bars a screen's form makes of its one resolved bar: itself, or, as a
-//! dock, two parts. The dock holds Start, the hives and the windows at the
-//! bottom; the top bar holds everything else. Each module sits in exactly
-//! one part, where the lineup has it. The settings, the undo history and the
-//! net read the screen's whole bar; only the bars shown are split. Pure.
+//! dock, two parts. The dock holds the hives and the windows at the bottom,
+//! the top bar everything else, and Start sits on the one `[dock] start`
+//! names. Each module sits in exactly one part, where the lineup has it. The
+//! settings, the undo history and the net read the screen's whole bar; only
+//! the bars shown are split. Pure.
 
 // -- Crate Imports --
 use super::bars::EffectiveBar;
 use crate::config::docking::DockEdge;
-use crate::config::look::{BarForm, BarWidth};
+use crate::config::look::{BarForm, BarWidth, DockStart};
 use crate::config::screens::{BarModule, BarVisibility};
 use crate::config::windows::BarAlignment;
 
@@ -28,9 +29,13 @@ pub enum BarPart {
 }
 
 impl BarPart {
-    /// Whether this part is where `module` sits.
-    fn holds(self, module: BarModule) -> bool {
-        let on_dock = matches!(module, BarModule::StartButton | BarModule::Hives | BarModule::Windows);
+    /// Whether this part is where `module` sits, with Start where `start` says.
+    fn holds(self, module: BarModule, start: DockStart) -> bool {
+        let on_dock = match module {
+            BarModule::StartButton => start == DockStart::Dock,
+            BarModule::Hives | BarModule::Windows => true,
+            _ => false,
+        };
         match self {
             BarPart::Whole => true,
             BarPart::Dock => on_dock,
@@ -45,14 +50,15 @@ impl EffectiveBar {
         self.form == BarForm::Dock
     }
 
-    /// The edge the bar with Start sits on: a dock's is the bottom, whatever
+    /// The edge the screen's bar shows on: a dock's is the bottom, whatever
     /// `edge` says.
     pub fn shown_edge(&self) -> DockEdge {
         if self.is_dock_form() { DockEdge::Bottom } else { self.edge }
     }
 
-    /// This bar's `part` of a screen in dock form, drawn as `form`.
-    fn part_of(&self, part: BarPart, form: BarForm) -> EffectiveBar {
+    /// This bar's `part` of a screen in dock form, drawn as `form`, with Start
+    /// where `start` says.
+    fn part_of(&self, part: BarPart, form: BarForm, start: DockStart) -> EffectiveBar {
         let (edge, thickness_logical_pixels, alignment) = match part {
             BarPart::TopBar => (DockEdge::Top, TOP_BAR_THICKNESS, BarAlignment::Left),
             BarPart::Whole | BarPart::Dock => (DockEdge::Bottom, DOCK_THICKNESS, BarAlignment::Centred),
@@ -64,7 +70,7 @@ impl EffectiveBar {
             thickness_logical_pixels,
             width: BarWidth::DEFAULT,
             alignment,
-            lineup: self.lineup.only(|module| part.holds(module)),
+            lineup: self.lineup.only(|module| part.holds(module, start)),
             ..*self
         }
     }
@@ -82,18 +88,18 @@ pub(super) fn settle_dock_form(bar: &mut EffectiveBar) {
 /// The bars shown for the screens' `bars`, in screen order: each enabled one,
 /// a dock form's as its dock then its top bar. A dock with nothing on it is
 /// left out; the top bar never is.
-pub(super) fn shown_bars(bars: &[EffectiveBar]) -> Vec<EffectiveBar> {
+pub(super) fn shown_bars(bars: &[EffectiveBar], start: DockStart) -> Vec<EffectiveBar> {
     let mut shown = Vec::with_capacity(bars.len());
     for bar in bars.iter().filter(|bar| bar.enabled) {
         if !bar.is_dock_form() {
             shown.push(*bar);
             continue;
         }
-        let dock = bar.part_of(BarPart::Dock, BarForm::Islands);
+        let dock = bar.part_of(BarPart::Dock, BarForm::Islands, start);
         if BarModule::ALL.into_iter().any(|module| dock.lineup.contains(module)) {
             shown.push(dock);
         }
-        shown.push(bar.part_of(BarPart::TopBar, BarForm::Docked));
+        shown.push(bar.part_of(BarPart::TopBar, BarForm::Docked, start));
     }
     shown
 }

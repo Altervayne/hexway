@@ -20,6 +20,8 @@ impl Edit {
             Edit::Motion(_) => SettingKey::Motion,
             Edit::LockLayout(_) => SettingKey::StartLockLayout,
             Edit::StartTerminal(_) => SettingKey::StartTerminal,
+            Edit::DockStart(_) => SettingKey::DockStart,
+            Edit::Magnification(_) => SettingKey::Magnification,
             Edit::StartSide(_) => SettingKey::StartSide,
             Edit::SideItems(_) => SettingKey::StartSideItems,
             Edit::StartHotkey(_) => SettingKey::StartHotkey,

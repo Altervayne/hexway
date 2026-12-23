@@ -17,7 +17,7 @@ use super::screen_text::screen_words;
 use super::target::Target;
 use super::test_model::{SCREEN, model_on_screens};
 use super::values::{chosen_option, option_edits, toggle_edit};
-use crate::config::{BarEdit, BarForm, BarStyle, Detail, DockEdge, Edit, reload_config_file};
+use crate::config::{BarEdit, BarForm, BarStyle, Detail, DockEdge, DockStart, Edit, reload_config_file};
 use crate::locale::Catalog;
 
 /// The rows every bar shares that a dock does not take.
@@ -112,4 +112,33 @@ fn form_offers_the_dock_for_the_whole_look_and_for_one_screen() {
     let docks = view_of("[look]\nform = dock\n");
     assert_eq!(chosen_option(&docks.model, RowId::Form), Some(2));
     assert!(!waits(&docks, RowId::Form) && !waits(&docks, RowId::ScreenForm), "the way back stays open");
+}
+
+#[test]
+fn where_start_sits_waits_while_no_screen_is_a_dock() {
+    let needs = |view: &SettingsView| {
+        assert!(row_shown(&view.model, Page::Appearance, 0, RowId::DockStart), "the row stays where it is");
+        reason(&view.model, Page::Appearance, 0, RowId::DockStart)
+    };
+    for none in ["", "[look]\nform = islands\n"] {
+        let view = view_of(none);
+        let waiting = needs(&view).expect("waits");
+        assert_eq!((waiting.text, waiting.link, waiting.holds), (copy::NEEDS_A_DOCK, None, true), "{none}");
+        assert!(option_edits(&view.model, RowId::DockStart, 1).is_none(), "{none}: writes nothing");
+    }
+    for some in ["[look]\nform = dock\n".to_owned(), format!("[{SCREEN}]\nform = dock\n")] {
+        let view = view_of(&some);
+        assert_eq!(needs(&view), None, "{some}");
+        assert_eq!(chosen_option(&view.model, RowId::DockStart), Some(0), "{some}");
+        let (edits, _) = option_edits(&view.model, RowId::DockStart, 1).expect("an edit");
+        assert_eq!(edits, [Edit::DockStart(DockStart::Corner)], "{some}");
+    }
+}
+
+#[test]
+fn start_in_the_corner_puts_the_main_bar_with_start_on_top() {
+    let view = view_of("[look]\nform = dock\n[dock]\nstart = corner\n");
+    assert_eq!(chosen_option(&view.model, RowId::DockStart), Some(1));
+    assert!(main_bar_on_top(&view.model));
+    assert!(!main_bar_on_top(&view_of("[dock]\nstart = corner\n").model), "a single bar stays where it is");
 }

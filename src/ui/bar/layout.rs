@@ -10,7 +10,7 @@
 use super::axis_rect::AxisRect;
 use super::centred_group::GroupPlace;
 use super::dock::IconStep;
-use super::hit_areas::{Span, leading_reach, partition};
+use super::hit_areas::{Span, WIDE_GAP_REACH, leading_reach, partition};
 use super::media_fit::MediaFit;
 use super::plan::Plan;
 use super::spec::ModuleKind;
@@ -160,8 +160,9 @@ impl BarLayout {
 /// every element's hit area; with no sliver the last hit area reaches the
 /// far end. On a `centred` bar the start corner does
 /// nothing: media there answer from their own plate or island, and a group
-/// reaches into the empty stretch before it as into a gap. No hit area begins
-/// before `floor`.
+/// reaches into the empty stretch before it as into a gap. What ends short of
+/// `floor`, a Start button in the corner, keeps its own hit area; no other
+/// begins before it.
 pub(super) fn finish(
     mut plan: Plan,
     edge: DockEdge,
@@ -195,7 +196,12 @@ pub(super) fn finish(
         Some((_, rect, _, _)) if centred => leading_reach(rect.main),
         _ => 0.0,
     };
-    let row_hits = partition(&spans, lead.max(floor), length - sliver);
+    let corner = spans.iter().take_while(|span| span.end <= floor).count();
+    let mut row_hits = match spans[..corner].last() {
+        Some(last) => partition(&spans[..corner], lead, last.end + WIDE_GAP_REACH),
+        None => Vec::new(),
+    };
+    row_hits.extend(partition(&spans[corner..], lead.max(floor), length - sliver));
     let hits = row_of.iter().map(|row| row_hits[*row]);
     let vertical = matches!(edge, DockEdge::Left | DockEdge::Right);
     BarLayout {

@@ -206,3 +206,27 @@ fn a_pop_out_asked_for_in_dock_form_leaves_start_and_the_tray_in_reach() {
     let settings = dock_with("edge = right\nvisibility = pop_out");
     assert_eq!(resolved(&settings, "", 2, true).net, StartNet::Clear);
 }
+
+#[test]
+fn start_stands_in_the_part_the_dock_key_names() {
+    for (value, holder) in [("dock", BarPart::Dock), ("corner", BarPart::TopBar), ("middle", BarPart::Dock)] {
+        let settings = resolved(&format!("[look]\nform = dock\n[dock]\nstart = {value}\n"), "", 2, false).settings;
+        for bar in &settings.bars {
+            assert_eq!(bar.lineup.contains(BarModule::StartButton), bar.part == holder, "{value}: {:?}", bar.part);
+        }
+        assert!(settings.screen_bars.iter().all(|bar| bar.lineup.contains(BarModule::StartButton)), "{value}");
+    }
+    let whole = resolved("[dock]\nstart = corner\n", "", 1, false).settings;
+    assert_eq!(whole.bars, whole.screen_bars, "a single bar has no corner to move to");
+}
+
+#[test]
+fn start_in_the_corner_leaves_a_dock_with_nothing_else_out_and_the_net_uses_the_top_bar() {
+    let corner = |keys: &str| format!("{}[dock]\nstart = corner\n", dock_with(keys));
+    let alone = bars(&corner("profile = custom\nstart = start_button\ncenter = none\nend = clock"), 1);
+    assert_eq!(alone.iter().map(|bar| bar.part).collect::<Vec<_>>(), [BarPart::TopBar]);
+    let caught = resolved(&corner("profile = custom\nstart = windows\ncenter = none\nend = none"), "", 1, true);
+    assert_eq!(caught.net, StartNet::ShowedMain(0));
+    let top = caught.settings.bars.iter().find(|bar| bar.part == BarPart::TopBar).expect("a top bar");
+    assert!(top.lineup.contains(BarModule::StartButton));
+}

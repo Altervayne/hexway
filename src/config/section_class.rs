@@ -1,6 +1,6 @@
 //! The `config.ini` section classifier. A section's class comes from its name
 //! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, `[monitoring]`,
-//! `[clock]`, `[start]`, `[window_list]`, `[hives]`, `[calendar]`, `[quick_settings]`, `[media]`
+//! `[clock]`, `[start]`, `[window_list]`, `[hives]`, `[dock]`, `[calendar]`, `[quick_settings]`, `[media]`
 //! `[personality]`, `[quiet]`, `[tray]`, `[history]`, `[account]` and `[shell]` sections, the bare `[launcher]` and named `[launcher.<name>]`
 //! entries, and monitor sections shaped `\\.\DISPLAY<digits>`. Any other name
 //! is unknown, never a preference for a monitor that does not exist.
@@ -11,7 +11,7 @@ use super::status::{SECTION_CALENDAR, SECTION_MEDIA, SECTION_PERSONALITY, SECTIO
 use super::screens::SECTION_SCREENS;
 use super::shell_lock::SECTION_SHELL;
 use super::look::{
-    SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
+    SECTION_CLOCK, SECTION_COLORS, SECTION_DOCK, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
 };
 use super::windows::SECTION_WINDOW_LIST;
 
@@ -41,6 +41,7 @@ pub(super) enum SectionClass {
     Start,
     WindowList,
     Hives,
+    Dock,
     Calendar,
     QuickSettings,
     Media,
@@ -80,6 +81,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::WindowList
     } else if name.eq_ignore_ascii_case(SECTION_HIVES) {
         SectionClass::Hives
+    } else if name.eq_ignore_ascii_case(SECTION_DOCK) {
+        SectionClass::Dock
     } else if name.eq_ignore_ascii_case(SECTION_CALENDAR) {
         SectionClass::Calendar
     } else if name.eq_ignore_ascii_case(SECTION_QUICK_SETTINGS) {
@@ -146,6 +149,8 @@ mod tests {
             ("Colors", SectionClass::Colors),
             ("Monitoring", SectionClass::Monitoring),
             ("START", SectionClass::Start),
+            ("Dock", SectionClass::Dock),
+            ("dock.x", SectionClass::Unknown),
             ("Personality", SectionClass::Personality),
             ("QUIET", SectionClass::Quiet),
             ("quiet.x", SectionClass::Unknown),

@@ -8,7 +8,7 @@ use crate::config::account::{AccountLayout, NotchSize, Shown};
 use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::look::{
-    BarWidth, ColourMode, LanguageSetting, LightSurfaceSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
+    BarWidth, ColourMode, EffectiveDock, LanguageSetting, LightSurfaceSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
     StartButtonSearch,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
@@ -46,6 +46,8 @@ impl EffectiveSettings {
             SettingKey::Motion => self.motion == MotionSetting::DEFAULT,
             SettingKey::StartHotkey => self.start_hotkey == HotkeySetting::DEFAULT,
             SettingKey::StartLockLayout => !self.start_lock_layout,
+            SettingKey::DockStart => self.dock.start == EffectiveDock::DEFAULT.start,
+            SettingKey::Magnification => self.dock.magnification == EffectiveDock::DEFAULT.magnification,
             SettingKey::StartSide => self.start_side == PanelSide::default(),
             SettingKey::StartSideItems => self.start_side_items == SideItem::default_items(),
             SettingKey::StartTerminal => self.start_terminal == crate::config::start::TerminalChoice::Automatic,

@@ -7,6 +7,7 @@ use crate::locale::TextKey;
 pub const GROUP_PRESETS: TextKey = TextKey::new("settings.group.presets");
 const GROUP_LOOK: TextKey = TextKey::new("settings.group.look");
 pub const GROUP_COLOUR: TextKey = TextKey::new("settings.group.colour");
+const GROUP_DOCK: TextKey = TextKey::new("settings.group.dock");
 const GROUP_SIZE: TextKey = TextKey::new("settings.group.size");
 const GROUP_MOTION: TextKey = TextKey::new("settings.group.motion");
 pub(super) const GROUP_WINDOW_LIST: TextKey = TextKey::new("settings.group.window_list");
@@ -112,6 +113,18 @@ pub const CUSTOM_ACCENT: RowCopy = copy(
     TextKey::new("settings.row.custom_accent.help"),
     TextKey::new("settings.row.custom_accent.keywords"),
 );
+
+pub const DOCK_START: RowCopy = copy(
+    GROUP_DOCK,
+    TextKey::new("settings.row.dock_start.label"),
+    TextKey::new("settings.row.dock_start.help"),
+    TextKey::new("settings.row.dock_start.keywords"),
+)
+.with_step(TextKey::new("settings.row.dock_start.step"));
+pub const DOCK_START_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.dock_start.dock"),
+    TextKey::new("settings.choice.dock_start.corner"),
+];
 
 pub const THICKNESS: RowCopy = copy(
     GROUP_SIZE,

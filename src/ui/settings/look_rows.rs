@@ -98,6 +98,12 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
     row(RowId::CalmOnSaver, copy::CALM_ON_SAVER, Some(SettingKey::CalmOnSaver), ON_OFF),
     row(RowId::StartupReveal, copy::STARTUP_REVEAL, Some(SettingKey::StartupReveal), ON_OFF),
     row(
+        RowId::DockStart,
+        copy::DOCK_START,
+        Some(SettingKey::DockStart),
+        Control::Segmented(copy::DOCK_START_CHOICES),
+    ),
+    row(
         RowId::Thickness,
         copy::THICKNESS,
         Some(SettingKey::Thickness),

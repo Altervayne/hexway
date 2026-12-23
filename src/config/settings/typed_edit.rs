@@ -10,7 +10,7 @@ use super::operation::StoreOperation;
 use crate::config::account::{AccountLayout, NotchSize};
 use crate::config::hives::HiveMode;
 use crate::config::look::{
-    AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, KEY_BAND, LanguageSetting, LightSurfaceSetting,
+    AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, DockStart, KEY_BAND, LanguageSetting, LightSurfaceSetting,
     LookPreset, HexColour, MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem, StartButtonMode,
     StartButtonSearch, SurfaceSetting, object_colours_text,
 };
@@ -42,6 +42,10 @@ pub enum Edit {
     LockLayout(bool),
     /// The shell Terminal opens, by name.
     StartTerminal(TerminalChoice),
+    /// Where a dock screen's Start sits, and whether its icons grow.
+    DockStart(DockStart),
+    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it while nothing magnifies"))]
+    Magnification(bool),
     /// The side Start's side panel runs down, and what it holds: every
     /// write of it takes the retired `band` out (`operations`).
     StartSide(PanelSide),
@@ -186,6 +190,7 @@ impl Edit {
             Edit::Accent(accent) => accent.canonical_text(),
             Edit::Motion(motion) => motion.token().to_owned(),
             Edit::StartTerminal(choice) => choice.token(),
+            Edit::DockStart(start) => start.token().to_owned(),
             Edit::StartSide(side) => side.token().to_owned(),
             Edit::SideItems(items) => SideItem::list_text(items),
             Edit::StartHotkey(hotkey)
@@ -231,6 +236,7 @@ impl Edit {
             | Edit::LeaveWinKeyTo(text)
             | Edit::AccountAlias(text) => text.clone(),
             Edit::LockLayout(on)
+            | Edit::Magnification(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)
             | Edit::MinimizedPreviews(on)

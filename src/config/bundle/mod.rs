@@ -200,7 +200,7 @@ fn key_part(key: SettingKey) -> Option<BundlePart> {
         return None;
     }
     Some(match (key.section(), key.name()) {
-        ("look" | "colors", _) => BundlePart::Look,
+        ("look" | "colors" | "dock", _) => BundlePart::Look,
         ("window_list" | "clock" | "monitoring" | "calendar" | "quick_settings" | "media" | "personality", _) => {
             BundlePart::Bar
         }

@@ -264,3 +264,21 @@ fn a_new_hive_is_named_where_hives_show_else_on_the_bar_asked_from() {
         assert_eq!(from(&bars, FIRST, BarPart::Whole), (FIRST, BarPart::Whole), "no bar shows them");
     }
 }
+
+#[test]
+fn start_in_the_corner_is_found_on_the_top_bar_of_every_dock_screen() {
+    let corner = |config: &str| format!("{config}[dock]\nstart = corner\n");
+    let mixed = format!("[{FIRST}]\nform = dock\n");
+    for config in [corner(DOCKS), corner(&mixed)] {
+        for bars in both_orders(&config) {
+            for device in [FIRST, SECOND] {
+                let index = bar_showing(&bars, device, BarModule::StartButton).expect("a bar there");
+                let dock_screen = bars.iter().filter(|bar| bar.device == device).count() == 2;
+                let part = if dock_screen { BarPart::TopBar } else { BarPart::Whole };
+                assert_eq!(at(&bars, index), (device, part), "{config}");
+            }
+            let main = main_showing(&bars, BarModule::StartButton).expect("the main screen");
+            assert!(bars[main].spec.lineup.contains(BarModule::StartButton), "{config}");
+        }
+    }
+}

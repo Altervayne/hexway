@@ -10,7 +10,7 @@ use super::diagnostic::{Diagnostic, DiagnosticKind};
 use super::lock_lines::{lock_lines, screen_lock_lines};
 use super::ini::{IniDocument, IniSection};
 use super::look::{
-    LayerSource, LookLayer, read_clock_section, read_colors_section, read_region_section,
+    LayerSource, LookLayer, read_clock_section, read_colors_section, read_dock_section, read_region_section,
     read_look_section, read_monitoring_section, read_start_section,
 };
 use super::hives::read_hives_section;
@@ -110,6 +110,7 @@ pub(super) fn map_document(
                 &mut look,
                 diagnostics,
             ),
+            SectionClass::Dock => read_dock_section(section, LayerSource::ConfigFile, &mut look, diagnostics),
             SectionClass::Clock => {
                 read_clock_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
             }

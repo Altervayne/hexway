@@ -17,7 +17,7 @@ use super::outcome::SettingsOutcome;
 use super::rows::RowId;
 use super::target::Target;
 use super::values::choice_step;
-use crate::config::{AccountLayout, DockEdge, Edit, SettingKey};
+use crate::config::{AccountLayout, DockEdge, DockStart, Edit, SettingKey};
 use crate::locale::{Catalog, TextKey};
 use crate::render::theme::Palette;
 use crate::render::{
@@ -117,7 +117,10 @@ pub(super) fn chosen(model: &SettingsModel) -> Option<usize> {
 /// draws the notch.
 pub(super) fn main_bar_on_top(model: &SettingsModel) -> bool {
     let main = model.screens.iter().find(|line| line.bar.is_main);
-    main.is_some_and(|line| line.bar.shown_edge() == DockEdge::Top)
+    main.is_some_and(|line| {
+        let corner = line.bar.is_dock_form() && model.settings.dock.start == DockStart::Corner;
+        corner || line.bar.shown_edge() == DockEdge::Top
+    })
 }
 
 /// The room the grid takes in `room` of width.

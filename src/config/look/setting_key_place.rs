@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::setting_key::SettingKey;
+use super::dock_keys::{KEY_DOCK_START, KEY_MAGNIFICATION, SECTION_DOCK};
 use super::look_keys::{
     KEY_ACCENT, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_HOTKEY, KEY_LOCK_LAYOUT, KEY_MOTION,
     KEY_PRESET, KEY_SHOW_DESKTOP_BUTTON, KEY_SIDE, KEY_SIDE_ITEMS, KEY_START_STYLE, KEY_TERMINAL, KEY_THICKNESS, KEY_WIDTH,
@@ -67,6 +68,7 @@ impl SettingKey {
                 SECTION_CLOCK
             }
             SettingKey::SampleInterval => SECTION_MONITORING,
+            SettingKey::DockStart | SettingKey::Magnification => SECTION_DOCK,
             SettingKey::Language => SECTION_REGION,
             SettingKey::NewScreens => SECTION_SCREENS,
             SettingKey::HiveDefaultMode
@@ -119,6 +121,8 @@ impl SettingKey {
             SettingKey::StartSide => KEY_SIDE,
             SettingKey::StartSideItems => KEY_SIDE_ITEMS,
             SettingKey::StartTerminal => KEY_TERMINAL,
+            SettingKey::DockStart => KEY_DOCK_START,
+            SettingKey::Magnification => KEY_MAGNIFICATION,
             SettingKey::WindowAlignment => KEY_ALIGNMENT,
             SettingKey::WindowButtons => KEY_BUTTONS,
             SettingKey::WindowGrouping => KEY_GROUPING,

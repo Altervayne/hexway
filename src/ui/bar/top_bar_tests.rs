@@ -224,3 +224,26 @@ fn at_1920_both_chips_leave_room_for_the_tray_icons_and_the_media_title() {
         assert!(layout.tray_fold < 5, "{style:?}: every tray icon folded");
     }
 }
+
+#[test]
+fn start_in_the_corner_takes_the_pointer_and_opens_off_the_band() {
+    for (style, reserved) in STYLES.into_iter().flat_map(|style| [(style, true), (style, false)]) {
+        for length in [1280.0, 1366.0, 1920.0] {
+            let look = top_bar(style, reserved);
+            let mut bar = Bar::new(look, Catalog::english());
+            let zones = [vec![module(ModuleKind::StartButton)], vec![], vec![module(ModuleKind::Clock)]];
+            let size = bar_size(&look, length, 1080.0);
+            let tray = TrayFit { icons: 0, hidden: false };
+            bar.layout = lay_out_zones(&look, size, zones.each_ref().map(Vec::as_slice), &WindowListInput::default(), tray);
+            bar.bar_size = size;
+            let start = bar.layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton).expect("Start");
+            let (visual, hit) = (start.visual, start.hit.expect("a hit area"));
+            let said = format!("{style:?} {reserved} {length}");
+            assert!(visual.left < 16.0 && start.compact, "{said}: the logo at the left end");
+            assert!(hit.left == 0.0 && hit.right >= visual.right && hit.right < length / 2.0 - 84.0, "{said}: {hit:?}");
+            assert!(bar.start_button_at(LogicalPoint { x: 1.0, y: 1.0 }), "{said}: the screen's corner");
+            let anchor = bar.start_button_anchor().expect("an anchor");
+            assert_eq!((anchor.rect.left, anchor.rect.bottom, anchor.seam_center), (0.0, size.height + 8.0, None), "{said}");
+        }
+    }
+}

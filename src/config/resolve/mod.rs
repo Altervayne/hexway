@@ -24,7 +24,7 @@ mod test_support;
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::start::HotkeySetting;
-use super::look::{LanguageSetting, PanelSide, SideItem};
+use super::look::{EffectiveDock, LanguageSetting, PanelSide, SideItem};
 use super::hives::EffectiveHives;
 use super::status::{
     CALENDAR_FILE_SLOTS, EffectiveMedia, EffectivePersonality, EffectiveQuickSettings, EffectiveQuiet, WORLD_CLOCK_SLOTS,
@@ -102,6 +102,8 @@ pub struct EffectiveSettings {
     pub start_terminal: crate::config::start::TerminalChoice,
     pub window_list: EffectiveWindowList,
     pub hives: EffectiveHives,
+    /// Where Start sits on a dock, and the dock's magnification.
+    pub dock: EffectiveDock,
     /// Each calendar file slot's path, `config.ini`'s over `settings.ini`'s.
     pub calendar_files: [Option<String>; CALENDAR_FILE_SLOTS],
     /// Whether the bar names the next event, and whether the calendar shows
@@ -194,7 +196,8 @@ pub fn resolve_with(
     let net = context.net.map_or(StartNet::Clear, |facts| {
         reach::apply_net(&mut screen_bars, start_hotkey, &facts)
     });
-    let bars = parts::shown_bars(&screen_bars);
+    let dock = EffectiveDock::layered(&config_look.dock, &settings_look.dock);
+    let bars = parts::shown_bars(&screen_bars, dock.start);
 
     Resolved {
         settings: EffectiveSettings {
@@ -240,6 +243,7 @@ pub fn resolve_with(
                 .unwrap_or_default(),
             window_list,
             hives: EffectiveHives::layered(&config_look.hives, &settings_look.hives),
+            dock,
             calendar_files: std::array::from_fn(|slot| {
                 let file = |layer: &LookLayer| layer.calendar.files[slot].clone();
                 file(config_look).or_else(|| file(settings_look))

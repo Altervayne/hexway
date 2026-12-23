@@ -1,0 +1,137 @@
+//! The `[dock]` keys of the look layer: where Start sits on a screen in dock
+//! form, and whether the dock's icons grow under the pointer. Both files read
+//! them through here.
+
+// -- Crate Imports --
+use super::look_keys::{LayerSource, LookLayer};
+use super::vocabulary::{parse_token, token_of};
+use crate::config::diagnostic::Diagnostic;
+use crate::config::ini::IniSection;
+use crate::config::values::{parse_bool, read_value, report_unknown_keys};
+
+pub(in crate::config) const SECTION_DOCK: &str = "dock";
+pub(in crate::config) const KEY_DOCK_START: &str = "start";
+pub(in crate::config) const KEY_MAGNIFICATION: &str = "magnification";
+
+// ##########
+// # Values #
+// ##########
+
+/// Where the Start button of a screen in dock form sits.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DockStart {
+    /// First on the dock, beside the apps.
+    #[default]
+    Dock,
+    /// At the left end of the top bar.
+    Corner,
+}
+
+impl DockStart {
+    const TOKENS: [(DockStart, &'static str); 2] = [(DockStart::Dock, "dock"), (DockStart::Corner, "corner")];
+
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
+    }
+
+    pub(in crate::config) fn parse(raw_value: &str) -> Result<DockStart, &'static str> {
+        parse_token(raw_value, &Self::TOKENS, "dock or corner")
+    }
+}
+
+/// What one file says under `[dock]`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DockLayer {
+    pub start: Option<DockStart>,
+    pub magnification: Option<bool>,
+}
+
+/// The `[dock]` keys as they apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EffectiveDock {
+    pub start: DockStart,
+    pub magnification: bool,
+}
+
+impl EffectiveDock {
+    pub const DEFAULT: EffectiveDock = EffectiveDock { start: DockStart::Dock, magnification: true };
+
+    /// `config.ini`'s keys over `settings.ini`'s over the defaults.
+    pub(in crate::config) fn layered(config: &DockLayer, settings: &DockLayer) -> EffectiveDock {
+        EffectiveDock {
+            start: config.start.or(settings.start).unwrap_or(Self::DEFAULT.start),
+            magnification: config.magnification.or(settings.magnification).unwrap_or(Self::DEFAULT.magnification),
+        }
+    }
+}
+
+// ###########
+// # Section #
+// ###########
+
+/// Read the `[dock]` section into a layer, reporting unknown keys and invalid
+/// values.
+pub(in crate::config) fn read_dock_section(
+    section: &IniSection,
+    source: LayerSource,
+    layer: &mut LookLayer,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    report_unknown_keys(section, &[KEY_DOCK_START, KEY_MAGNIFICATION], diagnostics);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or dock",
+        LayerSource::SettingsFile => "dock",
+    };
+    layer.dock.start = read_value(section, KEY_DOCK_START, DockStart::parse, fallback, diagnostics).map(|(start, _)| start);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or on",
+        LayerSource::SettingsFile => "on",
+    };
+    layer.dock.magnification =
+        read_value(section, KEY_MAGNIFICATION, parse_bool, fallback, diagnostics).map(|(on, _)| on);
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{DockStart, EffectiveDock};
+    use crate::config::{ConfigFile, Edit, ScreenFacts, SettingKey, reload_config_file, resolve, store_from_text};
+
+    fn resolved(settings: &str, config: &str) -> (EffectiveDock, bool) {
+        let store = store_from_text(settings);
+        let config: ConfigFile = reload_config_file(Some(config.as_bytes())).expect("the file reads");
+        let screen = [ScreenFacts { device_name: r"\\.\DISPLAY1", is_main: true, is_primary: true, bar: None }];
+        let settings = resolve(store.look(), &config, &screen, crate::config::ThemeRules::UNCHECKED).settings;
+        (settings.dock, settings.is_locked(SettingKey::DockStart))
+    }
+
+    #[test]
+    fn the_dock_keys_layer_over_their_defaults_and_config_ini_locks_them() {
+        assert_eq!(resolved("", "").0, EffectiveDock::DEFAULT);
+        let (dock, locked) = resolved("[dock]\nstart = Corner\nmagnification = off\n", "");
+        assert_eq!((dock.start, dock.magnification, locked), (DockStart::Corner, false, false));
+        let (dock, locked) = resolved("[dock]\nstart = corner\n", "[dock]\nstart = dock\n");
+        assert_eq!((dock.start, locked), (DockStart::Dock, true));
+    }
+
+    #[test]
+    fn an_unknown_value_falls_back_to_the_next_layer() {
+        let (dock, locked) = resolved("[dock]\nstart = middle\nmagnification = big\n", "");
+        assert_eq!((dock, locked), (EffectiveDock::DEFAULT, false));
+        assert_eq!(resolved("[dock]\nstart = corner\n", "[dock]\nstart = left\n").0.start, DockStart::Corner);
+    }
+
+    #[test]
+    fn the_edits_write_the_section_and_read_back() {
+        for edit in [Edit::DockStart(DockStart::Corner), Edit::Magnification(false)] {
+            let key = edit.key();
+            let store = store_from_text("").with_operations(&edit.operations()).expect("applies").0;
+            assert!(store.line_texts().iter().any(|line| *line == "[dock]"), "{key:?}");
+            let layer = store.look().dock;
+            assert!(layer.start == Some(DockStart::Corner) || layer.magnification == Some(false), "{key:?}");
+        }
+    }
+}

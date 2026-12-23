@@ -78,6 +78,26 @@ mod tests {
     }
 
     #[test]
+    fn six_rows_fit_between_a_top_bar_and_a_dock_on_1366_x_768_at_every_scale() {
+        for (dpi, drawn_at) in [(96, 96), (120, 120), (144, 120), (168, 96), (192, 96)] {
+            let scale = DpiScale::from_dots_per_inch(dpi);
+            let (top, dock) = (scale.logical_to_physical(32.0), scale.logical_to_physical(88.0));
+            // The dock and top bar alone, then over a Windows taskbar of 48.
+            for taskbar in [0, scale.logical_to_physical(48.0)] {
+                let work_area = ScreenRectangle { left: 0, top, right: 1366, bottom: 768 - dock - taskbar };
+                let rows = main_rows(work_area, dpi);
+                let (at, shown) = drawn(work_area, dpi, rows);
+                // Past 175 percent a taskbar beside the dock leaves room for five.
+                let least = if dpi == 192 && taskbar != 0 { 5 } else { 6 };
+                assert!(rows >= 6 && shown >= least, "{dpi} dpi over {taskbar}: {shown} rows");
+                assert!(taskbar != 0 || at == drawn_at, "{dpi} dpi: drawn at {at}");
+                let height = DpiScale::from_dots_per_inch(at).logical_to_physical(crate::ui::start_size(shown).height);
+                assert!(height <= work_area.height(), "{dpi} dpi over {taskbar}: between the two bars");
+            }
+        }
+    }
+
+    #[test]
     fn each_screen_draws_start_at_the_largest_quarter_step_it_holds() {
         let main = screen(2560, 1440, 96, 48.0);
         assert_eq!(main_rows(main, 96), 12);

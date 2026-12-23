@@ -14,7 +14,7 @@ use crate::config::status::{
 };
 use crate::config::ini::IniDocument;
 use crate::config::look::{
-    LayerSource, LookLayer, read_clock_section, read_colors_section, read_look_section,
+    LayerSource, LookLayer, read_clock_section, read_colors_section, read_dock_section, read_look_section,
     read_monitoring_section, read_region_section, read_start_section,
 };
 use crate::config::screens::read_screens_section;
@@ -90,6 +90,7 @@ pub(super) fn read_view(document: &IniDocument, source: StoreSource, diagnostics
             SettingsSection::Keys => {
                 crate::config::keys::read_keys_section(section, LayerSource::SettingsFile, &mut look.keys, diagnostics);
             }
+            SettingsSection::Dock => read_dock_section(section, LayerSource::SettingsFile, &mut look, diagnostics),
             SettingsSection::Clock => {
                 read_clock_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
             }

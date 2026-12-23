@@ -8,6 +8,7 @@
 use super::super::bar_instance::BarInstance;
 use super::super::chip_place::chip_placement;
 use super::super::start_lifecycle::toward_bar;
+use crate::config::BarPart;
 use crate::error::Error;
 use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_chip_window};
 use crate::render::theme::Palette;
@@ -93,7 +94,9 @@ impl NoticeWindow {
             (bar_bounds.left + bar_bounds.right) / 2,
             (bar_bounds.top + bar_bounds.bottom) / 2,
         );
-        let center = bar.bar.start_button_anchor().map_or(middle, |anchor| {
+        // A dock's top bar holds notices at its middle, a Start in its corner or not.
+        let start = if bar.spec.part == BarPart::TopBar { None } else { bar.bar.start_button_anchor() };
+        let center = start.map_or(middle, |anchor| {
             let rect = anchor.rect;
             (
                 bar_bounds.left + scale.logical_to_physical((rect.left + rect.right) / 2.0),

@@ -1,5 +1,5 @@
 //! One key of a singleton section, named for locks and edits: the look and
-//! colours, `[start]`, `[window_list]`, `[hives]`, `[clock]`, `[monitoring]`,
+//! colours, `[start]`, `[window_list]`, `[hives]`, `[dock]`, `[clock]`, `[monitoring]`,
 //! `[region]`, `[calendar]`, `[quick_settings]`, `[media]`, `[personality]`,
 //! `[quiet]` and `[account]`. Where each lives is `setting_key_place`.
 
@@ -21,6 +21,10 @@ pub enum SettingKey {
     StartSideItems,
     /// The shell Terminal opens.
     StartTerminal,
+    /// Where Start sits on a screen in dock form, and whether the dock's
+    /// icons grow under the pointer.
+    DockStart,
+    Magnification,
     /// Where a top or bottom bar puts Start and its windows.
     WindowAlignment,
     WindowButtons,
@@ -114,7 +118,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 81] = [
+    pub const ALL: [SettingKey; 83] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -128,6 +132,8 @@ impl SettingKey {
         SettingKey::StartSide,
         SettingKey::StartSideItems,
         SettingKey::StartTerminal,
+        SettingKey::DockStart,
+        SettingKey::Magnification,
         SettingKey::WindowAlignment,
         SettingKey::WindowButtons,
         SettingKey::WindowGrouping,

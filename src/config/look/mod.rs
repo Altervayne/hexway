@@ -5,6 +5,7 @@
 mod accent;
 mod colors;
 mod details;
+mod dock_keys;
 mod light_colors;
 mod look_keys;
 mod look_readers;
@@ -44,5 +45,7 @@ pub(in crate::config) use status_keys::{
 
 pub use accent::{AccentSeed, CuratedAccent};
 pub use details::{Detail, Details};
+pub use dock_keys::{DockStart, EffectiveDock};
+pub(in crate::config) use dock_keys::{SECTION_DOCK, read_dock_section};
 pub use vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
 pub(in crate::config) use vocabulary::{parse_token, token_of};

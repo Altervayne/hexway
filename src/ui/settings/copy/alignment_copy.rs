@@ -63,6 +63,7 @@ pub const CENTRED_MEDIA_PLACE_CHOICES: &[TextKey] = &[
 // Why the rows wait, or what they cannot do here.
 pub const SIDE_BAR_START: TextKey = TextKey::new("settings.reason.side_bar_start");
 pub const NOT_USED_IN_DOCK: TextKey = TextKey::new("settings.reason.dock_form");
+pub const NEEDS_A_DOCK: TextKey = TextKey::new("settings.reason.needs_dock");
 pub const EVERY_BAR_CENTRED: TextKey = TextKey::new("settings.reason.every_bar_centred");
 pub const NO_BAR_CENTRED: TextKey = TextKey::new("settings.reason.no_bar_centred");
 pub const MEDIA_OFF: TextKey = TextKey::new("settings.reason.media_off");

@@ -25,6 +25,7 @@ impl EffectiveSettings {
             start_terminal,
             window_list,
             hives,
+            dock,
             calendar_files,
             calendar_next_event,
             calendar_agenda,
@@ -56,6 +57,7 @@ impl EffectiveSettings {
             && *start_terminal == other.start_terminal
             && *window_list == other.window_list
             && *hives == other.hives
+            && *dock == other.dock
             && *calendar_files == other.calendar_files
             && *calendar_next_event == other.calendar_next_event
             && *calendar_agenda == other.calendar_agenda

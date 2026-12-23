@@ -9,7 +9,7 @@ use crate::config::status::{
     SECTION_CALENDAR, SECTION_MEDIA, SECTION_PERSONALITY, SECTION_QUICK_SETTINGS, SECTION_QUIET,
 };
 use crate::config::look::{
-    SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
+    SECTION_CLOCK, SECTION_COLORS, SECTION_DOCK, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
 };
 use crate::config::records::is_record_name;
 use crate::config::screens::SECTION_SCREENS;
@@ -30,6 +30,7 @@ pub(super) enum SettingsSection {
     Start,
     WindowList,
     Hives,
+    Dock,
     Calendar,
     QuickSettings,
     Media,
@@ -63,6 +64,8 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::WindowList
     } else if name.eq_ignore_ascii_case(SECTION_HIVES) {
         SettingsSection::Hives
+    } else if name.eq_ignore_ascii_case(SECTION_DOCK) {
+        SettingsSection::Dock
     } else if name.eq_ignore_ascii_case(SECTION_CALENDAR) {
         SettingsSection::Calendar
     } else if name.eq_ignore_ascii_case(SECTION_QUICK_SETTINGS) {
@@ -116,6 +119,7 @@ mod tests {
             ("screens.a", SettingsSection::Unknown),
             ("launcher.Files", SettingsSection::Unknown),
             ("Start", SettingsSection::Start),
+            ("DOCK", SettingsSection::Dock),
             ("window_list", SettingsSection::WindowList),
             ("HIVES", SettingsSection::Hives),
             ("hive", SettingsSection::Unknown),

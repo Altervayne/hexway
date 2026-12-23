@@ -153,3 +153,31 @@ impl StartFrame {
         DpiScale::from_dots_per_inch(self.dpi).physical_to_logical(physical)
     }
 }
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::start_placement;
+    use crate::config::DockEdge;
+    use crate::platform::ScreenRectangle;
+    use crate::render::{LogicalRect, LogicalSize};
+
+    #[test]
+    fn start_from_a_top_bar_s_corner_opens_downward_8_under_it_on_every_screen() {
+        let anchor = LogicalRect { left: 0.0, top: 0.0, right: 48.0, bottom: 40.0 };
+        let size = LogicalSize { width: 600.0, height: 440.0 };
+        for (screen_left, dpi) in [(0, 96), (1920, 96), (-2560, 144), (1366, 192)] {
+            let pixels = |dips: i32| dips * dpi / 96;
+            let bar = ScreenRectangle { left: screen_left, top: 0, right: screen_left + 1920, bottom: pixels(32) };
+            let work_area = ScreenRectangle { top: bar.bottom, bottom: 1440 - pixels(88), ..bar };
+            let dpi = dpi as u32;
+            let placed = start_placement(anchor, bar, (dpi, dpi), DockEdge::Top, size, work_area);
+            let gap = pixels(8);
+            assert_eq!((placed.left, placed.top), (screen_left + gap, bar.bottom + gap), "{dpi} dpi");
+            assert!(placed.bottom <= work_area.bottom - gap, "{dpi} dpi: clear of the dock");
+        }
+    }
+}

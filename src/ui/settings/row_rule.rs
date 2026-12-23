@@ -142,7 +142,8 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
 /// the Screens page; `None` when it acts.
 pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id: RowId) -> Option<Reason> {
     if super::dock_rows::waits_on_dock(model, screen, id) {
-        return Some(Reason { text: copy::NOT_USED_IN_DOCK, link: None, holds: true });
+        let text = if id == RowId::DockStart { copy::NEEDS_A_DOCK } else { copy::NOT_USED_IN_DOCK };
+        return Some(Reason { text, link: None, holds: true });
     }
     if let Some(reason) = super::alignment_rows::alignment_reason(model, screen, id) {
         return Some(reason);

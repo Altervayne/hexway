@@ -11,7 +11,7 @@
 /// A gap this wide or narrower is split at its middle.
 const SPLIT_GAP: f32 = 16.0;
 /// How far an element reaches into a wider gap.
-const WIDE_GAP_REACH: f32 = 8.0;
+pub(super) const WIDE_GAP_REACH: f32 = 8.0;
 
 /// One element's drawn extent along the bar.
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -1,8 +1,9 @@
-//! The rows that wait while the Form is Dock. A dock and its top bar take
+//! The rows that wait on the Form. While it is Dock, a dock and its top bar take
 //! their edge, size, alignment and visibility from the form, so those rows
 //! write nothing and the saved values apply again under another form. A
 //! screen's own rows follow that screen; a row every bar shares waits once no
-//! shown bar is left to use it.
+//! shown bar is left to use it. Where Start sits on a dock waits the other way
+//! round, while no screen is one.
 
 // -- Crate Imports --
 use super::model::SettingsModel;
@@ -19,10 +20,21 @@ fn every_bar_docks(model: &SettingsModel) -> bool {
     }
 }
 
+/// Whether some shown bar is in dock form, or, with none shown, the general
+/// form is Dock.
+fn some_bar_docks(model: &SettingsModel) -> bool {
+    let mut shown = model.screens.iter().filter(|line| line.bar.enabled).peekable();
+    match shown.peek() {
+        Some(_) => shown.any(|line| line.bar.is_dock_form()),
+        None => model.settings.look.form == BarForm::Dock,
+    }
+}
+
 /// Whether row `id` waits on the dock form, the screen at `screen` selected
 /// on the Screens page.
 pub(super) fn waits_on_dock(model: &SettingsModel, screen: usize, id: RowId) -> bool {
     match id {
+        RowId::DockStart => !some_bar_docks(model),
         RowId::Thickness
         | RowId::Width
         | RowId::Detail(Detail::HexagonIsland)

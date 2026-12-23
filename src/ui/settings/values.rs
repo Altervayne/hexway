@@ -11,7 +11,7 @@ use super::dock_rows::waits_on_dock;
 use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
-    BarAlignment, BarForm, BarModule, BarWidth, CentredMediaPlace, ColourMode, Details, Edit, HiveMode, HotkeyScreen,
+    BarAlignment, BarForm, BarModule, BarWidth, CentredMediaPlace, ColourMode, Details, DockStart, Edit, HiveMode, HotkeyScreen,
     LookPreset, MediaLinger, MediaPlace, NewScreens, NotchSize, PanelSide, StartButtonMode, StartButtonSearch,
     WindowButtons, WindowExpand, WindowGrouping, WindowScope,
 };
@@ -55,6 +55,7 @@ const HOTKEY_SCREENS: [HotkeyScreen; 3] = [
 ];
 
 const FORMS: [BarForm; 3] = [BarForm::Docked, BarForm::Islands, BarForm::Dock];
+const DOCK_STARTS: [DockStart; 2] = [DockStart::Dock, DockStart::Corner];
 
 fn position<Value: PartialEq>(values: &[Value], value: &Value) -> Option<usize> {
     values.iter().position(|candidate| candidate == value)
@@ -68,6 +69,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
     match id {
         RowId::Preset => position(&LookPreset::ALL, &look.preset),
         RowId::Form => position(&FORMS, &look.form),
+        RowId::DockStart => position(&DOCK_STARTS, &settings.dock.start),
         RowId::BarStyle => position(&STYLES, &look.bar_style),
         RowId::StartStyle => position(&STYLES, &look.start_style),
         RowId::Thickness => match custom_thickness(model) {
@@ -144,6 +146,7 @@ pub(in crate::ui) fn option_edits(
     let edits = match id {
         RowId::Preset => vec![Edit::Preset(*LookPreset::ALL.get(index)?)],
         RowId::Form => vec![Edit::Form(*FORMS.get(index)?)],
+        RowId::DockStart => vec![Edit::DockStart(*DOCK_STARTS.get(index)?)],
         RowId::BarStyle => vec![Edit::BarStyle(*STYLES.get(index)?)],
         RowId::StartStyle => vec![Edit::StartStyle(*STYLES.get(index)?)],
         RowId::Thickness => vec![Edit::Thickness(*THICKNESSES.get(index)?)],

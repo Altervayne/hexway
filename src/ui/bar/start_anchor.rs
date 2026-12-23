@@ -3,7 +3,8 @@
 //! seam under the logo. On a centred bar Start opens centred on the bar
 //! instead, so its tiles stay in one place as windows come and go, and slides
 //! along just far enough to keep the logo a seam's length inside its edge. From a
-//! dock it begins at the plate's own start, standing off the plate.
+//! dock it begins at the plate's own start, standing off the plate, and from a
+//! top bar's corner it stands off the band at the bar's start.
 
 // -- Crate Imports --
 use super::Bar;
@@ -101,6 +102,13 @@ impl Bar {
             let plate = container.bounds;
             let left = if element.kind == ModuleKind::StartButton { plate.left } else { element.visual.left };
             let rect = LogicalRect { left, top: plate.top - START_ISLAND_GAP, right: element.visual.right, bottom: plate.bottom };
+            return Some(StartAnchor { rect, seam_center: None });
+        }
+        // In a top bar's corner Start stands off the band at the bar's own start,
+        // as it stands off the plate on a dock.
+        if self.spec.is_top_bar() && element.kind == ModuleKind::StartButton {
+            let bottom = self.bar_size.height + START_ISLAND_GAP;
+            let rect = LogicalRect { left: 0.0, top: 0.0, right: element.visual.right, bottom };
             return Some(StartAnchor { rect, seam_center: None });
         }
         let centred = |mut rect: LogicalRect| {

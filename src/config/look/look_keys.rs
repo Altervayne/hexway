@@ -6,6 +6,7 @@
 use super::region_keys::LanguageSetting;
 use super::accent::AccentSeed;
 use super::details::Details;
+use super::dock_keys::DockLayer;
 use super::vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
 use super::colors::{ColourSeeds, KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
 use super::light_colors::{ColourMode, KEY_LIGHT_SURFACES, KEY_LIGHT_TEXT, KEY_MODE};
@@ -115,6 +116,7 @@ pub struct LookLayer {
     /// The shell Terminal opens.
     pub start_terminal: Option<crate::config::start::TerminalChoice>,
     pub window_list: WindowListLayer,
+    pub dock: DockLayer,
     pub hives: HivesLayer,
     /// The calendar files, which stay on this PC.
     pub calendar: CalendarLayer,
@@ -179,6 +181,8 @@ impl LookLayer {
             SettingKey::StartSide => self.start_side.is_some(),
             SettingKey::StartSideItems => self.start_side_items.is_some(),
             SettingKey::StartTerminal => self.start_terminal.is_some(),
+            SettingKey::DockStart => self.dock.start.is_some(),
+            SettingKey::Magnification => self.dock.magnification.is_some(),
             SettingKey::WindowAlignment => self.window_list.alignment.is_some(),
             SettingKey::WindowButtons => self.window_list.buttons.is_some(),
             SettingKey::WindowGrouping => self.window_list.grouping.is_some(),
