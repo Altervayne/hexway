@@ -52,6 +52,7 @@ pub mod copy;
 mod copy_budget_tests;
 #[cfg(test)]
 mod dock_form_tests;
+mod dock_rows;
 pub mod editor;
 mod field_input;
 mod fields;

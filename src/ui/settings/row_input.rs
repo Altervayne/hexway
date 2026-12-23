@@ -227,8 +227,8 @@ impl SettingsView {
             RowId::ConfigFile => act(SettingsAction::OpenConfigFile),
             RowId::QuietWindows => act(SettingsAction::OpenWindowsPage("ms-settings:notifications")),
             RowId::EdgeEverywhere => match self.model.screens.get(self.selected_screen()) {
-                Some(line) => act(SettingsAction::EdgeEverywhere(line.bar.edge)),
-                None => SettingsOutcome::unchanged(),
+                Some(line) if !line.bar.is_dock_form() => act(SettingsAction::EdgeEverywhere(line.bar.edge)),
+                _ => SettingsOutcome::unchanged(),
             },
             RowId::Backups => match self
                 .model

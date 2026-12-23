@@ -39,6 +39,7 @@ pub const FORM: RowCopy = copy(
 pub const FORM_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.form.docked"),
     TextKey::new("settings.choice.form.islands"),
+    TextKey::new("settings.choice.form.dock"),
 ];
 
 pub const BAR_STYLE: RowCopy = copy(

@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::alignment_rows::cramped_on;
+use super::dock_rows::waits_on_dock;
 use super::copy;
 use super::model::SettingsModel;
 use super::page_words::{row_help, row_label};
@@ -136,6 +137,7 @@ pub(in crate::ui) fn row_text(
     let in_use = lock.is_none().then(|| record_reason(model, spec.id, catalog)).flatten();
     let help = in_use.clone().unwrap_or(help);
     let resettable = lock.is_none()
+        && !waits_on_dock(model, screen, spec.id)
         && (screen_words.resettable
             || (may_reset(spec)
                 && spec

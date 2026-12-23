@@ -18,7 +18,7 @@ use crate::locale::Catalog;
 use crate::platform::{ForeignWindow, WindowHandle};
 use crate::ui::copy::{
     ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
-    APP_ICON, NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase, UNPIN_FROM_BAR,
+    APP_ICON, NEW_WINDOW, PIN_TO_START, Phrase,
 };
 use crate::ui::{
     FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot,
@@ -123,15 +123,16 @@ impl AppState {
         };
         let catalog = self.catalog();
         let text = |key| catalog.text(key);
+        let (pin_word, unpin_word) = self.pin_words_on(bar);
         let mut rows = Vec::new();
         if self.can_launch_again(&slot) {
             rows.push(action(MenuAction::NewWindow, text(NEW_WINDOW), None, false, None));
         }
         rows.push(match self.slot_pin_id(&slot) {
-            Some(_) => action(MenuAction::UnpinFromBar, text(UNPIN_FROM_BAR), None, true, None),
+            Some(_) => action(MenuAction::UnpinFromBar, text(unpin_word), None, true, None),
             None => {
                 let note = self.slot_pin_target(&slot).err().map(|key| text(key).to_owned());
-                action(MenuAction::PinToBar, text(PIN_TO_BAR), note, true, None)
+                action(MenuAction::PinToBar, text(pin_word), note, true, None)
             }
         });
         rows.extend(self.update_pin_row(&slot));

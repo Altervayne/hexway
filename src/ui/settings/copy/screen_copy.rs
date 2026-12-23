@@ -142,6 +142,7 @@ pub const SCREEN_FORM_CHOICES: &[TextKey] = &[
     SAME_EVERYWHERE,
     TextKey::new("settings.choice.form.docked"),
     TextKey::new("settings.choice.form.islands"),
+    TextKey::new("settings.choice.form.dock"),
 ];
 pub const CONTENT_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.content.main"),

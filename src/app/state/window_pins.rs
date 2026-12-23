@@ -12,14 +12,30 @@ use super::AppState;
 use crate::app::windows::app_lookup::same_pin_target;
 use crate::app::windows::grouping::{ListSlot, order_after_edit, pin_insert_index};
 use crate::app::windows::pin_target::{PinRefusal, PinTarget, pin_target_of};
-use crate::config::{PinStep, pin_from_menu, pinned_id, unpin_from_bar};
+use crate::config::{BarPart, PinStep, pin_from_menu, pinned_id, unpin_from_bar};
 use crate::locale::TextKey;
 use crate::platform::WindowHandle;
 use crate::ui::copy::{
-    PIN_ALREADY, PIN_NO_PROGRAM, PIN_TO_BAR, PIN_WITH_OPTIONS, Phrase, UNPIN_FROM_BAR,
+    PIN_ALREADY, PIN_NO_PROGRAM, PIN_TO_BAR, PIN_TO_DOCK, PIN_WITH_OPTIONS, Phrase, UNPIN_FROM_BAR,
+    UNPIN_FROM_DOCK,
 };
 
+/// The words that pin and unpin an icon on a bar that is `part`: a dock's say
+/// the dock.
+fn pin_words(part: BarPart) -> (TextKey, TextKey) {
+    match part {
+        BarPart::Dock => (PIN_TO_DOCK, UNPIN_FROM_DOCK),
+        BarPart::Whole | BarPart::TopBar => (PIN_TO_BAR, UNPIN_FROM_BAR),
+    }
+}
+
 impl AppState {
+    /// The pin and unpin words of the icons on `bar`.
+    pub(super) fn pin_words_on(&self, bar: WindowHandle) -> (TextKey, TextKey) {
+        let part = self.bars.iter().find(|instance| instance.handle == bar).map(|instance| instance.spec.part);
+        pin_words(part.unwrap_or(BarPart::Whole))
+    }
+
     /// What pinning the slot's app pins, or the words for why it cannot be.
     pub(super) fn slot_pin_target(&self, slot: &ListSlot) -> Result<PinTarget, TextKey> {
         let entry = slot
@@ -65,7 +81,7 @@ impl AppState {
         };
         for step in steps {
             match step {
-                PinStep::Commit(operations) if !self.commit_bar_edit(PIN_TO_BAR, &operations) => return,
+                PinStep::Commit(operations) if !self.commit_bar_edit(self.pin_words_on(bar).0, &operations) => return,
                 PinStep::Commit(_) => {}
                 PinStep::Trust(entries) => self.trust_made_pin(entries),
             }
@@ -87,7 +103,7 @@ impl AppState {
         };
         let shown = self.shown_slots(bar);
         let operations = unpin_from_bar(self.settings.session.store(), &id);
-        self.commit_bar_edit(UNPIN_FROM_BAR, &operations);
+        self.commit_bar_edit(self.pin_words_on(bar).1, &operations);
         self.keep_slot_place(bar, slot, &shown);
     }
 
@@ -110,5 +126,27 @@ impl AppState {
         };
         self.keep_order(bar, order);
         self.refresh_window_lists();
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::pin_words;
+    use crate::config::BarPart;
+    use crate::locale::Catalog;
+
+    #[test]
+    fn an_icon_in_a_dock_is_pinned_to_the_dock_and_any_other_to_the_bar() {
+        let english = Catalog::english();
+        let said = |part| {
+            let (pin, unpin) = pin_words(part);
+            (english.text(pin), english.text(unpin))
+        };
+        assert_eq!(said(BarPart::Dock), ("Pin to dock", "Unpin from dock"));
+        assert_eq!(said(BarPart::Whole), ("Pin to bar", "Unpin from bar"));
     }
 }

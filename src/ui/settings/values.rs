@@ -7,6 +7,7 @@ mod look_values;
 // -- Crate Imports --
 use self::look_values::{MOTIONS, STYLES, THICKNESSES};
 use super::copy;
+use super::dock_rows::waits_on_dock;
 use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
@@ -53,6 +54,8 @@ const HOTKEY_SCREENS: [HotkeyScreen; 3] = [
     HotkeyScreen::Main,
 ];
 
+const FORMS: [BarForm; 3] = [BarForm::Docked, BarForm::Islands, BarForm::Dock];
+
 fn position<Value: PartialEq>(values: &[Value], value: &Value) -> Option<usize> {
     values.iter().position(|candidate| candidate == value)
 }
@@ -64,7 +67,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
     let window_list = &settings.window_list;
     match id {
         RowId::Preset => position(&LookPreset::ALL, &look.preset),
-        RowId::Form => position(&[BarForm::Docked, BarForm::Islands], &look.form),
+        RowId::Form => position(&FORMS, &look.form),
         RowId::BarStyle => position(&STYLES, &look.bar_style),
         RowId::StartStyle => position(&STYLES, &look.start_style),
         RowId::Thickness => match custom_thickness(model) {
@@ -129,7 +132,7 @@ pub(in crate::ui) fn option_edits(
     id: RowId,
     index: usize,
 ) -> Option<(Vec<Edit>, Phrase)> {
-    if chosen_option(model, id) == Some(index) {
+    if waits_on_dock(model, 0, id) || chosen_option(model, id) == Some(index) {
         return None;
     }
     let spec = spec_of(id)?;
@@ -140,7 +143,7 @@ pub(in crate::ui) fn option_edits(
     let previews = model.settings.window_list.previews;
     let edits = match id {
         RowId::Preset => vec![Edit::Preset(*LookPreset::ALL.get(index)?)],
-        RowId::Form => vec![Edit::Form(*[BarForm::Docked, BarForm::Islands].get(index)?)],
+        RowId::Form => vec![Edit::Form(*FORMS.get(index)?)],
         RowId::BarStyle => vec![Edit::BarStyle(*STYLES.get(index)?)],
         RowId::StartStyle => vec![Edit::StartStyle(*STYLES.get(index)?)],
         RowId::Thickness => vec![Edit::Thickness(*THICKNESSES.get(index)?)],
@@ -226,6 +229,9 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
 
 /// The edit flipping `id`'s switch or checkbox makes, and its words.
 pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Edit, Phrase)> {
+    if waits_on_dock(model, 0, id) {
+        return None;
+    }
     let on = !toggle_state(model, id);
     let spec = spec_of(id)?;
     let edit = match id {

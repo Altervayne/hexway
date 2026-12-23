@@ -7,6 +7,7 @@
 // -- Crate Imports --
 use super::SettingsView;
 use super::copy;
+use super::dock_rows::waits_on_dock;
 use super::model::ScreenLine;
 use super::outcome::{SettingsAction, StepRow};
 use super::rows::{Control, RowId, spec_of};
@@ -22,7 +23,7 @@ use crate::ui::copy::Phrase;
 
 const THICKNESSES: [u32; 3] = [32, 40, 48];
 const WIDTHS: [BarWidth; 2] = [BarWidth::Slim, BarWidth::Wide];
-const FORMS: [BarForm; 2] = [BarForm::Docked, BarForm::Islands];
+const FORMS: [BarForm; 3] = [BarForm::Docked, BarForm::Islands, BarForm::Dock];
 const PROFILES: [BarProfile; 5] = [
     BarProfile::Main,
     BarProfile::SameAsMain,
@@ -132,6 +133,9 @@ impl SettingsView {
             return None;
         }
         let screen = self.selected_screen();
+        if waits_on_dock(&self.model, screen, id) {
+            return Some(Err(Phrase::new(copy::NOT_USED_IN_DOCK)));
+        }
         let line = self.model.screens.get(screen)?;
         let own = |index: usize| index.checked_sub(1);
         let edit = match id {

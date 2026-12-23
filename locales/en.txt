@@ -203,6 +203,9 @@ hive_all_on_screen = Hive all windows on this screen
 close_window = Close window
 pin_to_bar = Pin to bar
 unpin_from_bar = Unpin from bar
+# The same two rows on an icon that sits in a dock.
+pin_to_dock = Pin to dock
+unpin_from_dock = Unpin from dock
 # Points a pin whose app is listed again under a new Start entry at that entry.
 # {app}: the app's name.
 update_pin = Update pin to {app}
@@ -492,11 +495,11 @@ hive_hotkeys.keywords = hive shortcuts hotkeys keyboard
 # sentence ("Undid Thickness to 40.").
 preset.label = Preset
 preset.help = A preset sets the accent and both modes' colours, never the mode.
-preset.keywords = theme preset corridor bridge dock night shift deep space mono look
+preset.keywords = theme preset corridor bridge hangar dock night shift deep space mono look
 preset.step = Preset
 form.label = Form
-form.help = A full-width docked strip, or islands off the screen edge.
-form.keywords = docked islands floating strip shape
+form.help = A full-width strip, islands, or a dock under a top bar.
+form.keywords = docked islands dock floating strip shape
 form.step = Form
 bar_style.label = Bar style
 bar_style.help = Restrained premium, or the all-in console.
@@ -679,7 +682,7 @@ screen_size.step = Size
 screen_form.label = Form on this screen
 # {page}: the Appearance page's name, where the general form is set.
 screen_form.help = General follows {page}, or pick this bar's own.
-screen_form.keywords = form docked islands this screen
+screen_form.keywords = form docked islands dock this screen
 screen_form.step = Form
 screen_alignment.label = Alignment on this screen
 # {page}: the Bar page's name, where the general alignment is set.
@@ -962,12 +965,13 @@ import_add = Add as new pages
 import_replace = Replace my pages
 preset.corridor = Corridor
 preset.bridge = Bridge
-preset.dock = Dock
+preset.dock = Hangar
 preset.night_shift = Night shift
 preset.deep_space = Deep space
 preset.mono = Mono
 form.docked = Docked
 form.islands = Islands
+form.dock = Dock
 style.premium = Premium
 style.console = Console
 thickness.small = 32
@@ -1520,6 +1524,8 @@ hive_hotkeys_empty = Make a hive and its shortcut shows here.
 print_screen_windows = Windows uses the Print Screen key to open its own screen capture.
 # A side bar's own alignment row: side bars never centre.
 side_bar_start = Side bars keep Start at the top.
+# A row whose value a dock and its top bar do not take.
+dock_form = Not used while Form is Dock.
 # The media rows when no bar uses the alignment they are for; still settable.
 every_bar_centred = Every bar is centered now.
 no_bar_centred = No bar is centered now.

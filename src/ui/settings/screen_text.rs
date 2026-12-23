@@ -10,6 +10,7 @@
 
 // -- Crate Imports --
 use super::copy;
+use super::dock_rows::waits_on_dock;
 use super::model::{ScreenLine, SettingsModel};
 use super::rows::RowId;
 use super::screen_rows::{bar_key_of, inherits, is_screen_row};
@@ -199,8 +200,8 @@ pub(super) fn modules_as(
 }
 
 /// Why `id` cannot change on `screen` now, if it cannot: a screen Hexway
-/// cannot tell apart keeps no setup of its own, the last bar stays on, and
-/// Start stays on at least one bar.
+/// cannot tell apart keeps no setup of its own, a dock keeps the rows its form
+/// decides, the last bar stays on, and Start stays on at least one bar.
 pub(in crate::ui) fn screen_hold(
     model: &SettingsModel,
     screen: usize,
@@ -209,6 +210,9 @@ pub(in crate::ui) fn screen_hold(
     let line = model.screens.get(screen)?;
     if !line.identifiable && is_screen_row(id) {
         return Some(copy::UNIDENTIFIABLE);
+    }
+    if waits_on_dock(model, screen, id) {
+        return Some(copy::NOT_USED_IN_DOCK);
     }
     let only_bar = line.bar.enabled
         && model

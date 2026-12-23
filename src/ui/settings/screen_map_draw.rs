@@ -1,6 +1,7 @@
 //! The Screens page's map: the connected screens as Windows arranges them,
 //! each with its number, its size and scaling where they fit, a Main tag,
-//! and its bar drawn as a plain band on its edge, never orange. The selected
+//! and its bar drawn as a plain band on its edge, or a dock's two, never
+//! orange. The selected
 //! screen wears the accent ring. Near an edge, a click moves that screen's
 //! bar there, and the strip it would go to shows under the pointer; anywhere
 //! else, a click selects the screen. Identify sits under the map.
@@ -28,6 +29,8 @@ const STAGE_PADDING: f32 = 12.0;
 /// A bar's band in the map, and a Wide one's.
 const BAND: f32 = 6.0;
 const WIDE_BAND: f32 = 14.0;
+/// A dock's top bar, the thinner of its two, clear of the Main tag.
+const TOP_BAND: f32 = 3.0;
 
 impl SettingsView {
     /// The map and Identify in `bounds`.
@@ -162,7 +165,9 @@ impl SettingsView {
         if bar.is_main {
             self.draw_main_tag(context, palette, rect)?;
         }
-        for edge in [DockEdge::Top, DockEdge::Bottom, DockEdge::Left, DockEdge::Right] {
+        // A dock's bars keep their edges, so a click there only selects.
+        let edges = [DockEdge::Top, DockEdge::Bottom, DockEdge::Left, DockEdge::Right];
+        for edge in edges.into_iter().filter(|_| !bar.is_dock_form()) {
             let target = Target::MapEdge(index, edge);
             let strip = edge_strip(rect, edge);
             if self.hover == Some(target) {
@@ -204,7 +209,8 @@ impl SettingsView {
 }
 
 /// A bar's band along `edge` of a screen, inset 4: one piece docked, its
-/// two islands' worth as islands.
+/// two islands' worth as islands, and as a
+/// dock its two bars, a thin strip along the top and a centred row below.
 fn bar_pieces(rect: LogicalRect, edge: DockEdge, band: f32, form: BarForm) -> Vec<LogicalRect> {
     let inner = LogicalRect {
         left: rect.left + 4.0,
@@ -212,6 +218,12 @@ fn bar_pieces(rect: LogicalRect, edge: DockEdge, band: f32, form: BarForm) -> Ve
         right: rect.right - 4.0,
         bottom: rect.bottom - 4.0,
     };
+    if form == BarForm::Dock {
+        let top = LogicalRect { bottom: inner.top + TOP_BAND, ..inner };
+        let inset = (inner.width() * 0.3).round();
+        let dock = LogicalRect { left: inner.left + inset, top: inner.bottom - band, right: inner.right - inset, ..inner };
+        return vec![top, dock];
+    }
     let strip = match edge {
         DockEdge::Bottom => LogicalRect {
             top: inner.bottom - band,
@@ -258,5 +270,28 @@ fn bar_pieces(rect: LogicalRect, edge: DockEdge, band: f32, form: BarForm) -> Ve
                 ..strip
             },
         ]
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{BAND, TOP_BAND, bar_pieces};
+    use crate::config::{BarForm, DockEdge};
+    use crate::render::LogicalRect;
+
+    #[test]
+    fn a_dock_screen_draws_a_thin_top_bar_and_a_centred_dock_below() {
+        let screen = LogicalRect { left: 0.0, top: 0.0, right: 208.0, bottom: 120.0 };
+        let pieces = bar_pieces(screen, DockEdge::Bottom, BAND, BarForm::Dock);
+        let [top, dock] = pieces.as_slice() else {
+            panic!("two bars, got {}", pieces.len());
+        };
+        assert_eq!((top.left, top.top, top.right, top.bottom), (4.0, 4.0, 204.0, 4.0 + TOP_BAND));
+        assert_eq!((dock.left, dock.top, dock.right, dock.bottom), (64.0, 116.0 - BAND, 144.0, 116.0));
+        assert_eq!(bar_pieces(screen, DockEdge::Bottom, BAND, BarForm::Docked).len(), 1);
     }
 }
