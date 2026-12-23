@@ -6,7 +6,8 @@
 //! proves nothing about who made it.
 
 // -- Crate Imports --
-use crate::config::{MODULE_PROGRAMS, ModuleProgram, sha256_hex};
+use crate::config::{MODULE_PROGRAMS, ModuleProgram};
+use crate::sha256::sha256_hex;
 
 /// One program the setup carries.
 pub(super) struct PayloadProgram {

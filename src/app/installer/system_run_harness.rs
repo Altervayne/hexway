@@ -29,7 +29,8 @@ use super::work::{SetupWork, WorkLink};
 use crate::app::install_folder::resolved_folder;
 use crate::app::start_with_windows::sign_in_harness::FakeSignIn;
 use crate::app::uninstall::scratch_harness::ScratchFolder;
-use crate::config::{VersionChange, sha256_hex};
+use crate::config::VersionChange;
+use crate::sha256::sha256_hex;
 use crate::platform::{ComApartment, WorkerPoster, remove_apps_entry};
 use crate::ui::{FinishProblem, FolderRefusal, ProgressStep, RunFailure};
 

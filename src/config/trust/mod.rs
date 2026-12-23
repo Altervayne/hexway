@@ -9,7 +9,6 @@
 
 // Submodules.
 mod fingerprint;
-mod sha256;
 #[cfg(test)]
 mod trust_tests;
 
@@ -24,7 +23,6 @@ use super::settings::{
     save_without_save_points,
 };
 
-pub(crate) use sha256::sha256_hex;
 pub(in crate::config) use fingerprint::{
     canonical_text, fingerprint_of, ran_fingerprint, resolved_open_text, resolved_step_text,
     resolved_text,

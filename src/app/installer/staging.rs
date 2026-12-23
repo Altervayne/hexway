@@ -24,7 +24,8 @@ use super::staging_error::{
 };
 use super::steps::{StageFailure, SwapFailure};
 use crate::app::uninstall::is_link;
-use crate::config::{HEXWAY_PROGRAM, MODULE_PROGRAMS, sha256_hex};
+use crate::config::{HEXWAY_PROGRAM, MODULE_PROGRAMS};
+use crate::sha256::sha256_hex;
 
 /// How much is written between two looks at a stop.
 const PIECE: usize = 1 << 20;
@@ -280,7 +281,7 @@ mod tests {
     use super::{Staging, StagingCause};
     use crate::app::installer::payload::PayloadProgram;
     use crate::app::installer::steps::{StageFailure, SwapFailure};
-    use crate::config::sha256_hex;
+    use crate::sha256::sha256_hex;
     use std::path::Path;
 
     /// A carried program `name` holding `bytes`, whole.

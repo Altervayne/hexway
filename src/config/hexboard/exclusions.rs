@@ -8,9 +8,9 @@
 use crate::config::StoreOperation;
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::{IniDocument, IniSection};
-use crate::config::sha256_hex;
 use crate::config::start::{StartProblem, StartRecordSink, is_record_id};
 use crate::config::values::{non_empty_value, read_value, report_unknown_keys};
+use crate::sha256::sha256_hex;
 
 const EXCLUDE_CLASS: &str = "exclude";
 const KEY_PROCESS: &str = "process";

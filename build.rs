@@ -22,7 +22,7 @@ mod manifest;
 mod payload;
 #[path = "build/resource_file.rs"]
 mod resource_file;
-#[path = "src/config/trust/sha256.rs"]
+#[path = "src/sha256.rs"]
 mod sha256;
 #[path = "build/version_info.rs"]
 mod version_info;

@@ -22,6 +22,7 @@ mod calendar;
 mod config;
 mod error;
 mod hex_text;
+mod hexboard;
 mod jump;
 #[cfg(test)]
 mod line_cap;
@@ -29,6 +30,7 @@ mod locale;
 mod platform;
 mod render;
 mod screen_tools;
+mod sha256;
 mod shortcuts;
 mod tray;
 mod ui;

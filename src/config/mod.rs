@@ -193,7 +193,6 @@ pub use status::{
 pub use tray::{TrayIconRecord, TrayIdentity, TrayPlace, TraySlot, parse_guid, tray_default_operations, tray_move_operations, tray_record_for};
 pub(crate) use tray::{reads_as_version, versions_apart};
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
-pub(crate) use trust::sha256_hex;
 pub use windows::{BarAlignment, PinRecord, PinStep, WindowButtons, WindowExpand, WindowGrouping, WindowScope};
 pub use windows::{made_pin_trust, pin_from_menu, pinned_id, retarget_record, same_target_text, unpin_from_bar, untrusted_pin};
 #[cfg(test)]

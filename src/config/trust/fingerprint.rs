@@ -12,9 +12,9 @@
 //! steps keeps the fingerprint, reordering them changes it.
 
 // -- Crate Imports --
-use super::sha256::sha256_hex;
 use crate::config::ini::IniSection;
 use crate::config::start::{RunWindow, Runnable, StepRun, TileTarget};
+use crate::sha256::sha256_hex;
 
 /// The keys that change how a record looks or where a window goes, or say
 /// where it came from, never what runs.

@@ -15,7 +15,7 @@ use std::path::Path;
 // -- Crate Imports --
 use super::super::ini::IniDocument;
 use super::super::settings::StoreOperation;
-use super::super::trust::sha256_hex;
+use crate::sha256::sha256_hex;
 
 const SECTION_SHELL: &str = "shell";
 const KEY_REPLACE: &str = "replace";
