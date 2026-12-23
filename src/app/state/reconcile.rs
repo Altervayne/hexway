@@ -7,13 +7,11 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::bar_instance::BarInstance;
-use super::bar_plan::{BarFate, ExistingBar, plan_bars};
+use super::bar_parts::carry_orders;
+use super::bar_plan::{BarFate, ExistingBar, plan_bars, screen_of};
 use super::bar_spec::BarSpec;
 use super::screens::KnownScreen;
 use super::settings_effects::{StartFate, bars_change, start_fate, start_look_of};
-use super::topology::is_render_failure;
-use crate::config::EffectiveBar;
 use crate::platform::enumerate_monitors;
 
 /// What asked for a reconcile.
@@ -78,17 +76,23 @@ impl AppState {
 // #############
 
 impl AppState {
-    /// Put every bar right: drop the bars whose screen lost its bar or its
-    /// monitor, re-style and re-dock the ones that stay, then build the bars a
-    /// screen gained. Dropping first frees the space the survivors' query then
-    /// sees. Every bar that changed draws at once, so a staged surface is never
-    /// left undrawn and hit-testing never lags the window. Start hides first
-    /// when its anchor bar may move or go or its look changes, and is placed
-    /// again last when the app it opened over left exclusive fullscreen. An
-    /// enumeration that fails or reports no monitor keeps every bar: sleeping
-    /// displays and a Remote Desktop switch can report nothing for a moment.
+    /// Put every bar right, and try again later when one could not be.
     pub(super) fn reconcile(&mut self, cause: ReconcileCause) {
-        self.reconcile_owed = false;
+        self.put_bars_right(cause);
+        self.follow_owed_reconcile();
+    }
+
+    /// Drop the bars whose screen lost its bar or its monitor, or went to or
+    /// from two bars, re-style and re-dock the ones that stay, then build the
+    /// bars a screen gained. Dropping first frees the space the survivors'
+    /// query then sees. Every bar that changed draws at once, so
+    /// a staged surface is never left undrawn and hit-testing never lags the
+    /// window. Start hides first when its anchor bar may move or go or its look
+    /// changes, and is placed again last when the app it opened over left
+    /// exclusive fullscreen. An enumeration that fails or reports no monitor
+    /// keeps every bar, and what was owed: sleeping displays and a Remote
+    /// Desktop switch can report nothing for a moment.
+    fn put_bars_right(&mut self, cause: ReconcileCause) {
         let (start_look, palette) = (start_look_of(&self.settings.effective), self.settings.palette);
         let monitors = match enumerate_monitors() {
             Ok(monitors) if !monitors.is_empty() => monitors,
@@ -101,6 +105,7 @@ impl AppState {
                 return;
             }
         };
+        self.reconcile_owed = false;
         let screens = self.known_screens(&monitors);
         let look_changed = self.refresh_settings(&screens);
 
@@ -111,6 +116,7 @@ impl AppState {
                 .map(|bar_instance| ExistingBar {
                     monitor_device_name: &bar_instance.monitor_device_name,
                     clues: &bar_instance.screen_clues,
+                    part: bar_instance.spec.part,
                 })
                 .collect();
             plan_bars(&existing, &screens, &self.settings.effective.bars)
@@ -124,13 +130,20 @@ impl AppState {
         self.follow_start_fate(start);
 
         let mut survivors = Vec::with_capacity(self.bars.len());
+        let mut replaced = Vec::new();
         for (bar_instance, fate) in std::mem::take(&mut self.bars).into_iter().zip(plan.existing) {
             match fate {
                 BarFate::Keep { monitor_index, bar } => {
                     survivors.push((bar_instance, monitor_index, bar));
                 }
                 // Dropping releases the reservation, then destroys the window.
-                BarFate::Remove => drop(bar_instance),
+                BarFate::Remove => {
+                    let device = &bar_instance.monitor_device_name;
+                    if screen_of(device, &bar_instance.screen_clues, &screens).is_some() {
+                        replaced.push((device.clone(), bar_instance.handle));
+                    }
+                    drop(bar_instance);
+                }
             }
         }
         let mut touched = Vec::with_capacity(survivors.len());
@@ -177,6 +190,7 @@ impl AppState {
             }
             self.add_bar(&screens[bar.screen_index], &bar);
         }
+        carry_orders(&replaced, &self.bars, &mut self.windows.order);
         self.follow_pop_outs();
         // New bars, and new window list settings, need their lists.
         self.refresh_window_lists();
@@ -193,58 +207,5 @@ impl AppState {
         // A re-dock re-fits a maximized settings window while the reconcile
         // waits on the shell, and that size change was dropped.
         self.sync_settings_window();
-    }
-
-    /// Build a bar a screen gained and draw it, a recording's red dot and
-    /// History's on it from that first frame, with which they show. A failure is reported and
-    /// skipped: the other bars stay up. A render failure goes to the
-    /// device-lost check, and the bar is owed to the reconcile after recovery.
-    fn add_bar(&mut self, screen: &KnownScreen, bar: &EffectiveBar) {
-        let spec = BarSpec::from_effective(bar, &self.settings.effective, self.status.power.battery_present());
-        match BarInstance::new(&self.render_device, screen, spec, self.catalog()) {
-            Ok(mut bar_instance) => {
-                bar_instance.bar.set_recording(self.screen_tool.shows_dot());
-                bar_instance.bar.set_history_unseen(self.history_unseen());
-                self.bars.push(bar_instance);
-                self.draw_bar_now(self.bars.len() - 1);
-            }
-            Err(error) if is_render_failure(&error) => {
-                self.reconcile_owed = true;
-                self.note_render_failure("bar surface creation failed", &error);
-            }
-            Err(error) => eprintln!("hexway: bar for {} could not be built: {error}", screen.monitor.device_name),
-        }
-    }
-
-    /// Draw one bar now, in the handler that changed it, instead of waiting for
-    /// a paint. A bar not yet on screen shows with the first frame that draws;
-    /// one whose frame fails stays hidden, and the clock tries it again.
-    pub(super) fn draw_bar_now(&mut self, index: usize) {
-        if self.render_device_lost {
-            return;
-        }
-        let bar_instance = &mut self.bars[index];
-        // A hidden popped-out bar draws when it next shows.
-        if bar_instance.pop.as_ref().is_some_and(|pop| pop.is_hidden()) {
-            bar_instance.repaint_owed = true;
-            self.follow_start_slice(index);
-            return;
-        }
-        match bar_instance.draw(&self.render_device, &self.settings.palette, self.motion_scale) {
-            Ok(()) if !bar_instance.shown => {
-                bar_instance.window.show();
-                bar_instance.shown = true;
-            }
-            // Islands that grew or shrank take the pointer where they now are,
-            // and an island that came or went hides as the others do.
-            Ok(()) if bar_instance.pop.is_some() => {
-                self.follow_island_layers(index);
-                self.apply_pop_region(index);
-            }
-            Ok(()) => {}
-            Err(error) => self.note_render_failure("frame draw failed", &error),
-        }
-        self.follow_bar_pictures(index);
-        self.follow_list_anchors(index);
     }
 }

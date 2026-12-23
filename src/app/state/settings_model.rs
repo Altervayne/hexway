@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_parts::bar_screens;
 use super::settings_window::Pane;
 use super::hive_words::SUGGESTED_NAME;
 use crate::app::theme_choice::colours_model;
@@ -65,11 +66,7 @@ impl AppState {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             routine_running: self.runs.runner.is_running(),
             installed: is_installed_copy(),
-            bar_screens: self
-                .bars
-                .iter()
-                .map(|bar| bar.monitor_device_name.clone())
-                .collect(),
+            bar_screens: bar_screens(&self.bars),
             windows_language: self.language.windows_choice_name(),
             screens,
             remembered,

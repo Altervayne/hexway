@@ -10,6 +10,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_parts::window_buttons;
 use super::hive_extras::narrowed;
 use super::own_window_keys::own_first;
 use super::tray::refresh_lists;
@@ -21,7 +22,7 @@ use crate::app::windows::identity::program_path;
 use crate::app::windows::launch_pending::shows_empty;
 use crate::app::windows::model::WindowEntry;
 use crate::app::windows::pin_identity::button_app;
-use crate::config::{BarModule, PinRecord, WindowButtons};
+use crate::config::{BarModule, PinRecord};
 use crate::platform::{Foreground, foreground};
 use crate::render::DpiScale;
 use crate::ui::{IconOf, SlotFace, WindowListView, WindowSlot, button_face};
@@ -102,13 +103,7 @@ impl AppState {
             let spec = bar.spec.ui_spec();
             // What the bar draws decides what can repaint it: a bar of icons
             // never repaints for a title.
-            let buttons = if spec.is_wide() {
-                WindowButtons::Labels
-            } else if spec.edge.is_horizontal() {
-                effective.buttons
-            } else {
-                WindowButtons::Icons
-            };
+            let buttons = window_buttons(&bar.spec, effective.buttons);
             let own = own_slots
                 .iter()
                 .filter(|(screen, _)| screen.eq_ignore_ascii_case(&bar.monitor_device_name))

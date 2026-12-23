@@ -15,6 +15,7 @@ mod bars;
 mod defaults;
 mod locks;
 mod look;
+mod parts;
 mod reach;
 mod sameness;
 #[cfg(test)]
@@ -42,6 +43,7 @@ pub use accent::{ClampedSeed, ThemeGround, ThemeRules};
 pub use test_support::{RefusedAccent, resolve};
 pub use bars::{EffectiveBar, ScreenFacts, profile_lineup};
 pub use look::EffectiveLook;
+pub use parts::BarPart;
 pub use reach::{BarContext, NetFacts, StartNet, StartReach, start_reach, status_reachable};
 
 // ##########
@@ -79,7 +81,8 @@ fn clamp_thickness(thickness: f32) -> f32 {
 #[derive(Clone, Debug, PartialEq)]
 pub struct EffectiveSettings {
     pub look: EffectiveLook,
-    /// The bars shown, in screen order.
+    /// The bars shown, in screen order: one per screen, two where its form is
+    /// a dock.
     pub bars: Vec<EffectiveBar>,
     /// Every connected screen's bar, shown or not, in screen order.
     pub screen_bars: Vec<EffectiveBar>,
@@ -182,6 +185,7 @@ pub fn resolve_with(
         main_away: context.main_away,
     };
     let (mut screen_bars, kept_screen) = bars::resolve_bars(&inputs, config_file, screens);
+    screen_bars.iter_mut().for_each(parts::settle_dock_form);
     let start_hotkey = layered(
         config_look.start_hotkey,
         settings_look.start_hotkey,
@@ -190,7 +194,7 @@ pub fn resolve_with(
     let net = context.net.map_or(StartNet::Clear, |facts| {
         reach::apply_net(&mut screen_bars, start_hotkey, &facts)
     });
-    let bars = screen_bars.iter().filter(|bar| bar.enabled).copied().collect();
+    let bars = parts::shown_bars(&screen_bars);
 
     Resolved {
         settings: EffectiveSettings {

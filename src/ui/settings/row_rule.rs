@@ -131,8 +131,8 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
             (RowId::ScreenContent, shows_when(label(copy::SCREEN_CONTENT), copy::CONTENT_NAMES[4]))
         }
         // The two are one setting, offered as the bar's edge calls for.
-        RowId::ScreenThickness if !bar.edge.is_horizontal() => (RowId::ScreenWidth, None),
-        RowId::ScreenWidth if bar.edge.is_horizontal() => (RowId::ScreenThickness, None),
+        RowId::ScreenThickness if !bar.shown_edge().is_horizontal() => (RowId::ScreenWidth, None),
+        RowId::ScreenWidth if bar.shown_edge().is_horizontal() => (RowId::ScreenThickness, None),
         _ => return None,
     };
     Some(Revealer { row, condition })

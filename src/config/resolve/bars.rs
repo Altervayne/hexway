@@ -10,6 +10,7 @@
 //! connected, so Start is always reachable.
 
 // -- Crate Imports --
+use super::parts::BarPart;
 use super::{EffectiveLook, clamp_thickness};
 use crate::config::config_file::{ConfigFile, ScreenSection};
 use crate::config::docking::DockEdge;
@@ -36,12 +37,14 @@ pub struct ScreenFacts<'a> {
     pub bar: Option<&'a BarRecord>,
 }
 
-/// One screen's bar, every key resolved and overrides applied.
+/// One screen's bar, or one part of it, every key resolved and overrides
+/// applied.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EffectiveBar {
-    /// Into the screens the bars were resolved against. The screen is the bar's
-    /// identity: an edge change keeps the bar.
+    /// Into the screens the bars were resolved against. The screen and the
+    /// part are the bar's identity: an edge change keeps the bar.
     pub screen_index: usize,
+    pub part: BarPart,
     /// Whether the screen shows its bar.
     pub enabled: bool,
     pub edge: DockEdge,
@@ -165,6 +168,7 @@ pub(super) fn resolve_bars(
             };
             EffectiveBar {
                 screen_index: index,
+                part: BarPart::Whole,
                 enabled,
                 edge,
                 form: section

@@ -4,13 +4,14 @@
 // -- Crate Imports --
 use super::{BarChange, BarSpec, classify_bar_change, shown_icons};
 use crate::config::{
-    BarAlignment, BarForm, BarLineup, BarModule, BarModules, BarStyle, BarWidth, CentredMediaPlace, Details,
+    BarAlignment, BarForm, BarLineup, BarModule, BarModules, BarPart, BarStyle, BarWidth, CentredMediaPlace, Details,
     DockEdge, MediaPlace, StatusIcon, StatusIcons, WindowScope,
 };
 use crate::render::SurfaceOpacity;
 
 fn spec(edge: DockEdge, form: BarForm, band: f32) -> BarSpec {
     BarSpec {
+        part: BarPart::Whole,
         edge,
         form,
         style: BarStyle::Premium,

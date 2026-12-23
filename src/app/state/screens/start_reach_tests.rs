@@ -16,6 +16,12 @@ use crate::platform::{Monitor, ScreenRectangle};
 
 pub(super) struct Counting(u64);
 
+impl Counting {
+    pub(super) fn new() -> Counting {
+        Counting(0)
+    }
+}
+
 impl IdSource for Counting {
     fn next_value(&mut self) -> u64 {
         self.0 += 1;
@@ -23,7 +29,7 @@ impl IdSource for Counting {
     }
 }
 
-fn screens() -> Vec<KnownScreen> {
+pub(super) fn screens() -> Vec<KnownScreen> {
     (0..2)
         .map(|index| {
             let bounds = ScreenRectangle {

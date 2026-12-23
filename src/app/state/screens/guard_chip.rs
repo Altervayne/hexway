@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_parts::{main_or_first, notice_part};
 use super::super::run_chip::chip_pointer_event;
 use super::notice_window::NoticeWindow;
 use crate::platform::{MouseEvent, WindowHandle};
@@ -27,7 +28,8 @@ impl AppState {
         let line = catalog.fill(copy::GUARD_CHIP, [&seconds.to_string()]);
         let style = self.settings.effective.look.bar_style;
         // By the bar of the screen the change concerns, else the main bar,
-        // else any bar: a countdown always has its chip.
+        // else any bar: a countdown always has its chip. Of two bars on a
+        // screen it is the top one.
         let Some(bar_index) = guard
             .device
             .as_ref()
@@ -36,8 +38,8 @@ impl AppState {
                     .iter()
                     .position(|item| item.monitor_device_name.eq_ignore_ascii_case(device))
             })
-            .or_else(|| self.bars.iter().position(|item| item.spec.is_main))
-            .or((!self.bars.is_empty()).then_some(0))
+            .or_else(|| main_or_first(&self.bars))
+            .map(|index| notice_part(&self.bars, index))
         else {
             return;
         };

@@ -1,10 +1,11 @@
 //! Where the run chip goes: by the Start button of the bar the run started
-//! from (or the first bar), or, with no bar, in the corner of the screen a
-//! line names, else of the screen the person works on; at that screen's
-//! scale, with the edge it comes in from.
+//! from (or the first bar, the top one of two), or, with no bar, in the
+//! corner of the screen a line names, else of the screen the person works on;
+//! at that screen's scale, with the edge it comes in from.
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_parts::notice_part;
 use super::super::chip_place::{chip_in_corner, chip_placement};
 use crate::config::DockEdge;
 use crate::platform::{ScreenRectangle, WindowHandle, active_monitor};
@@ -12,10 +13,10 @@ use crate::render::DpiScale;
 
 impl AppState {
     /// The bar the chip sits on: the one the run started from, else the
-    /// first.
-    pub(super) fn chip_bar(&self) -> Option<WindowHandle> {
+    /// first, or the top bar beside it.
+    pub(in crate::app::state) fn chip_bar(&self) -> Option<WindowHandle> {
         let started = self.runs.started_from.filter(|window| self.bars.iter().any(|bar| bar.handle == *window));
-        started.or_else(|| self.bars.first().map(|bar| bar.handle))
+        started.or_else(|| self.bars.get(notice_part(&self.bars, 0)).map(|bar| bar.handle))
     }
 
     /// A copied measurement's History link: the panel of the chip's bar when

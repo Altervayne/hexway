@@ -6,9 +6,10 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::KnownScreen;
+use super::move_bar::keeps_its_bars;
 use crate::config::{
     BarEdit, BarProfile, BarTarget, DockEdge, EffectiveBar, IdContext, ScreenBox, SeenScreen,
-    StartNet, StoreOperation, bar_edit_operations, forget_screen,
+    SettingsStore, StartNet, StoreOperation, bar_edit_operations, forget_screen,
 };
 use crate::platform::windows_taskbar_edges;
 use crate::ui::copy::Phrase;
@@ -100,14 +101,11 @@ impl AppState {
     }
 
     /// Put every connected screen's bar on `edge`, as one step; a bar whose
-    /// edge `config.ini` sets stays where it is.
+    /// edge `config.ini` sets stays where it is, and a screen with a dock keeps
+    /// the edge saved for its other forms.
     pub(in crate::app::state) fn put_edge_everywhere(&mut self, edge: DockEdge) {
-        let screens: Vec<usize> = (0..self.settings.screens.len())
-            .filter(|index| {
-                let screen = &self.settings.screens[*index];
-                screen.is_identifiable() && !self.edge_locked(&screen.monitor.device_name)
-            })
-            .collect();
+        let known = (self.settings.screens.as_slice(), self.settings.effective.screen_bars.as_slice());
+        let screens = edge_takers(known, |device| self.edge_locked(device));
         let operations = self.bar_operations(&screens, BarEdit::Edge(edge));
         let label =
             Phrase::new(copy::STEP_EDGE_EVERYWHERE).with_copy("choice", crate::ui::edge_name(edge));
@@ -144,28 +142,12 @@ impl AppState {
     /// each drawn against the file as the ones before it leave it.
     fn bar_operations(&mut self, indices: &[usize], edit: BarEdit) -> Vec<StoreOperation> {
         let held_ids = self.held_ids();
-        let mut store = None;
-        let mut operations: Vec<StoreOperation> = Vec::new();
-        for index in indices {
-            let (Some(screen), Some(bar)) = (
-                self.settings.screens.get(*index),
-                self.settings.effective.screen_bars.get(*index),
-            ) else {
-                continue;
-            };
-            let target = bar_target(screen, bar);
-            let current = store.as_ref().unwrap_or(self.settings.session.store());
-            let ids = IdContext {
-                source: &mut self.record_ids,
-                held_ids: &held_ids,
-            };
-            let mut screen_operations = bar_edit_operations(current, &target, edit, ids);
-            if let Ok((next, _)) = current.with_operations(&screen_operations) {
-                operations.append(&mut screen_operations);
-                store = Some(next);
-            }
-        }
-        operations
+        let screens = (self.settings.screens.as_slice(), self.settings.effective.screen_bars.as_slice());
+        let ids = IdContext {
+            source: &mut self.record_ids,
+            held_ids: &held_ids,
+        };
+        screens_edit_operations(self.settings.session.store(), screens, indices, edit, ids)
     }
 
     /// The connected screen `device_name`, by its place.
@@ -187,6 +169,47 @@ impl AppState {
         let device = &self.settings.screens.get(index)?.monitor.device_name;
         Some(screen_number(device, index + 1))
     }
+}
+
+/// The places of the `screens`, their bars resolving as `bars`, whose edge
+/// "This edge on all screens" sets: each that can hold a setup, whose edge is
+/// not `locked`, and that shows no dock.
+pub(super) fn edge_takers(
+    (screens, bars): (&[KnownScreen], &[EffectiveBar]),
+    locked: impl Fn(&str) -> bool,
+) -> Vec<usize> {
+    let takes = |index: usize, screen: &KnownScreen| {
+        screen.is_identifiable() && !keeps_its_bars(bars, index) && !locked(&screen.monitor.device_name)
+    };
+    screens.iter().enumerate().filter(|(index, screen)| takes(*index, screen)).map(|(index, _)| index).collect()
+}
+
+/// The operations that make `edit` on each of `screens` at `indices`, their
+/// bars resolving as `bars`, each drawn against `store` as the ones before it
+/// leave it.
+pub(super) fn screens_edit_operations(
+    store: &SettingsStore,
+    (screens, bars): (&[KnownScreen], &[EffectiveBar]),
+    indices: &[usize],
+    edit: BarEdit,
+    ids: IdContext<'_>,
+) -> Vec<StoreOperation> {
+    let IdContext { source, held_ids } = ids;
+    let mut edited = None;
+    let mut operations: Vec<StoreOperation> = Vec::new();
+    for index in indices {
+        let (Some(screen), Some(bar)) = (screens.get(*index), bars.get(*index)) else {
+            continue;
+        };
+        let current = edited.as_ref().unwrap_or(store);
+        let ids = IdContext { source: &mut *source, held_ids };
+        let mut screen_operations = bar_edit_operations(current, &bar_target(screen, bar), edit, ids);
+        if let Ok((next, _)) = current.with_operations(&screen_operations) {
+            operations.append(&mut screen_operations);
+            edited = Some(next);
+        }
+    }
+    operations
 }
 
 /// What an edit needs to know about the screen it is for.

@@ -218,7 +218,7 @@ pub(in crate::ui) fn screen_hold(
             .all(|(index, other)| index == screen || !other.bar.enabled);
     match id {
         RowId::ScreenBar if only_bar => Some(copy::LAST_BAR),
-        RowId::ScreenVisibility if line.taskbar_edges.contains(&line.bar.edge) => {
+        RowId::ScreenVisibility if line.taskbar_edges.contains(&line.bar.shown_edge()) => {
             Some(if line.pop_out_kept_by_taskbar { copy::POP_OUT_TASKBAR_SLOT } else { copy::TASKBAR_EDGE })
         }
         RowId::ScreenModule(BarModule::StartButton)

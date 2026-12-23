@@ -88,7 +88,7 @@ impl SettingsView {
             RowId::ScreenContent => PROFILES
                 .iter()
                 .position(|profile| *profile == line.bar.profile),
-            RowId::ScreenVisibility if line.taskbar_edges.contains(&line.bar.edge) => Some(0),
+            RowId::ScreenVisibility if line.taskbar_edges.contains(&line.bar.shown_edge()) => Some(0),
             RowId::ScreenVisibility => VISIBILITIES
                 .iter()
                 .position(|visibility| *visibility == line.bar.pop_out.visibility),

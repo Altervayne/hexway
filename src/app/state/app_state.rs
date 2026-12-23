@@ -7,7 +7,7 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 // -- Crate Imports --
-use super::{account, calendar, history_edit, hotkey_sync, language, screen_tool, screens, snap_editor, start_input, status, surface_exit};
+use super::{account, bar_retry, calendar, history_edit, hotkey_sync, language, screen_tool, screens, snap_editor, start_input, status, surface_exit};
 use super::{apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
 use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
 use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
@@ -40,8 +40,10 @@ pub struct AppState {
     /// The display change settling began soon after Start opened over an app in exclusive
     /// fullscreen: that app leaving exclusive mode, which places Start again rather than hiding it.
     pub(super) settle_keeps_start: bool,
-    /// A reconcile could not build a bar for a lost device: the next one builds it.
+    /// A reconcile could not put every bar right: the next one does.
     pub(super) reconcile_owed: bool,
+    /// The tries at the owed reconcile.
+    pub(super) bar_retry: bar_retry::BarRetry,
     /// From a failure that found the render device lost until a rebuilt one replaces it.
     pub(super) render_device_lost: bool,
     /// Whether Windows animates, and the caret's blink, as Windows last said.

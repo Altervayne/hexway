@@ -96,12 +96,13 @@ impl SettingsView {
         context.outline_shape(&self.plate(rect, 6.0), palette.stroke_strong)?;
         let bar = line.bar;
         if bar.enabled {
-            let band = if !bar.edge.is_horizontal() && bar.width == BarWidth::Wide {
+            let edge = bar.shown_edge();
+            let band = if !edge.is_horizontal() && bar.width == BarWidth::Wide {
                 WIDE_BAND
             } else {
                 BAND
             };
-            for piece in bar_pieces(rect, bar.edge, band, bar.form) {
+            for piece in bar_pieces(rect, edge, band, bar.form) {
                 context.fill_shape(&self.plate(piece, 1.0), Fill::Solid(palette.text_secondary))?;
             }
         } else {

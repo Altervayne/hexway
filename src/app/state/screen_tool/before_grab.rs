@@ -12,6 +12,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_parts::notice_part;
 use super::snap_delay::DelayEvent;
 use super::snap_start::{read_snap_start, with_state_kept};
 use super::{PickStart, RulerStart};
@@ -101,8 +102,8 @@ impl AppState {
             self.runs.chip.screen = Some(other.clone());
             return self.say_screen_tool_line(Phrase::new(NOT_OVER_FULLSCREEN));
         }
-        let elsewhere = self.bars.iter().find(|bar| !bar.monitor_device_name.eq_ignore_ascii_case(&front));
-        let Some(bar) = elsewhere.map(|bar| bar.handle) else {
+        let elsewhere = self.bars.iter().position(|bar| !bar.monitor_device_name.eq_ignore_ascii_case(&front));
+        let Some(bar) = elsewhere.map(|index| self.bars[notice_part(&self.bars, index)].handle) else {
             return;
         };
         let started_from = self.runs.started_from.replace(bar);

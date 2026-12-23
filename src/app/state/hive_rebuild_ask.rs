@@ -7,8 +7,9 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_parts::{main_or_first, part_showing};
 use super::start_close::StartClose;
-use crate::config::TileTarget;
+use crate::config::{BarModule, TileTarget};
 use crate::platform::WindowHandle;
 use crate::ui::{StartAnchor, StartRun};
 
@@ -69,22 +70,14 @@ impl AppState {
     }
 
     /// The bar Start opens from for an ask, and the anchor on it: `bar`, else
-    /// the main bar.
+    /// the main bar, or the one beside it that shows the Start button.
     pub(super) fn start_anchor(
         &self,
         bar: Option<WindowHandle>,
     ) -> Option<(WindowHandle, StartAnchor)> {
-        let main = self.main_bar_device();
-        let instance = self
-            .bars
-            .iter()
-            .find(|instance| Some(instance.handle) == bar)
-            .or_else(|| {
-                self.bars
-                    .iter()
-                    .find(|instance| Some(&instance.monitor_device_name) == main.as_ref())
-            })
-            .or_else(|| self.bars.first())?;
+        let named = self.bars.iter().position(|instance| Some(instance.handle) == bar);
+        let index = named.or_else(|| main_or_first(&self.bars))?;
+        let instance = &self.bars[part_showing(&self.bars, index, BarModule::StartButton)];
         Some((instance.handle, instance.bar.start_button_anchor()?))
     }
 }

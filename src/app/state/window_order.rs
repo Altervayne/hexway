@@ -1,15 +1,17 @@
 //! A window button dragged to a new place on its bar. The new order holds in
 //! memory for the session, for that bar alone (bars that list every screen's
-//! windows share one, `shared_order`); when a pinned button moved,
+//! windows share one, `shared_order`), and passes to the bar that takes its
+//! place when its screen goes to or from a dock; when a pinned button moved,
 //! the pins' order is saved too, as one undoable edit of the bar's own
 //! history. Among pins the saved order always wins (`in_dragged_order`), so
 //! undoing a pin reorder is never hidden by the order kept in memory.
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_parts::order_bars;
 use crate::app::windows::grouping::pins_in_order;
-use crate::app::windows::shared_order::{OrderBar, order_of, store_order};
-use crate::config::{StoreOperation, WindowScope};
+use crate::app::windows::shared_order::{order_of, store_order};
+use crate::config::StoreOperation;
 use crate::locale::TextKey;
 use crate::platform::WindowHandle;
 
@@ -20,24 +22,13 @@ impl AppState {
     /// The order the slots of `bar` were dragged into, if any: the shared one
     /// for a bar that lists every screen's windows.
     pub(super) fn dragged_order(&self, bar: WindowHandle) -> &[u64] {
-        order_of(bar, &self.order_bars(), &self.windows.order)
+        order_of(bar, &order_bars(&self.bars), &self.windows.order)
     }
 
     /// Keep `order` as `bar`'s, on every bar that shares it.
     pub(super) fn keep_order(&mut self, bar: WindowHandle, order: Vec<u64>) {
-        let bars = self.order_bars();
+        let bars = order_bars(&self.bars);
         store_order(bar, order, &bars, &mut self.windows.order);
-    }
-
-    fn order_bars(&self) -> Vec<OrderBar<WindowHandle>> {
-        self.bars
-            .iter()
-            .map(|bar| OrderBar {
-                handle: bar.handle,
-                shared: bar.spec.window_scope == WindowScope::AllScreens,
-                main: bar.spec.is_main,
-            })
-            .collect()
     }
 
     /// The slot `key` on `bar` was dropped at `index` of the order.

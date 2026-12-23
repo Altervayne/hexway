@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::move_bar::can_land;
 use super::move_steps::MoveTarget;
 use super::settings_screens::bar_target;
 use crate::config::{BarEdit, BarKey, DockEdge, IdContext, MoveBars, move_bar_operations};
@@ -14,11 +15,14 @@ use crate::ui::{edge_name, screen_number};
 
 impl AppState {
     /// Put `bar` at `target`: another edge of its own screen, or another
-    /// screen.
+    /// screen. A screen that took a dock during the drag keeps its bars.
     pub(super) fn put_bar_at(&mut self, bar: WindowHandle, target: MoveTarget) {
         let Some(from) = self.screen_of_bar(bar) else {
             return;
         };
+        if !can_land(&self.settings.effective.screen_bars, from, target.screen) {
+            return;
+        }
         if target.screen != from {
             self.commit_bar_move(from, target.screen, target.edge);
             return;

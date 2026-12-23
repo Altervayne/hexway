@@ -1,7 +1,8 @@
 //! Recovering the bars' reservations after Explorer restarts. A restarted shell
 //! knows no appbar, so every bar registers again and re-asserts its placement.
 //! A shell that is not ready yet refuses the registration: one retry follows on
-//! a host timer, and a second refusal is reported.
+//! a host timer, and a second refusal is reported. A bar that could not be
+//! built while the shell was away is built after them.
 
 // -- Crate Imports --
 use super::AppState;
@@ -18,17 +19,20 @@ use crate::platform::BandCause;
 enum Renewal {
     WindowTracking,
     Reservations,
+    /// A bar the shell's absence kept from being built.
+    OwedBars,
     /// The work area may have moved under the settings window.
     SettingsWindow,
 }
 
 /// What a renewal does, in order: after the restart, and again on the retry.
-const AFTER_RESTART: [Renewal; 3] = [
+const AFTER_RESTART: [Renewal; 4] = [
     Renewal::WindowTracking,
     Renewal::Reservations,
+    Renewal::OwedBars,
     Renewal::SettingsWindow,
 ];
-const ON_RETRY: [Renewal; 2] = [Renewal::Reservations, Renewal::SettingsWindow];
+const ON_RETRY: [Renewal; 3] = [Renewal::Reservations, Renewal::OwedBars, Renewal::SettingsWindow];
 
 impl AppState {
     /// Run `parts` in order. Returns the first refused registration.
@@ -38,6 +42,7 @@ impl AppState {
             match part {
                 Renewal::WindowTracking => self.renew_window_tracking(),
                 Renewal::Reservations => renewed = self.renew_every_reservation(),
+                Renewal::OwedBars => self.pay_owed_reconcile(),
                 Renewal::SettingsWindow => self.sync_settings_window(),
             }
         }
@@ -48,6 +53,7 @@ impl AppState {
     /// and bring each bar back into its band in the z-order.
     pub(super) fn renew_after_shell_restart(&mut self) {
         self.rehide_after_shell_restart();
+        self.bar_retry.begin_again();
         let renewed = self.renew(&AFTER_RESTART);
         self.follow_fullscreen(BandCause::ShellRestarted);
         if renewed.is_ok() {
@@ -114,6 +120,8 @@ mod tests {
                 reservations.is_some() && settings > reservations,
                 "{parts:?}"
             );
+            let owed = parts.iter().position(|part| *part == Renewal::OwedBars);
+            assert!(owed > reservations && owed < settings, "a bar left unbuilt is built then: {parts:?}");
         }
     }
 }

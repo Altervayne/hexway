@@ -85,24 +85,29 @@ impl LookPreset {
 // # Form #
 // ########
 
-/// How a bar sits on its band: one opaque strip, or islands floating on a
-/// transparent band. Both reserve the same band.
+/// How a screen's bar sits on its band: one opaque strip, or islands floating
+/// on a transparent band, both reserving the same band; or a dock, two bars:
+/// the apps in a centred row at the bottom, the rest in a strip on top.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BarForm {
     Docked,
     Islands,
+    Dock,
 }
 
 impl BarForm {
-    const TOKENS: [(BarForm, &'static str); 2] =
-        [(BarForm::Docked, "docked"), (BarForm::Islands, "islands")];
+    const TOKENS: [(BarForm, &'static str); 3] = [
+        (BarForm::Docked, "docked"),
+        (BarForm::Islands, "islands"),
+        (BarForm::Dock, "dock"),
+    ];
 
     pub fn token(self) -> &'static str {
         token_of(self, &Self::TOKENS)
     }
 
     pub(in crate::config) fn parse(raw_value: &str) -> Result<BarForm, &'static str> {
-        parse_token(raw_value, &Self::TOKENS, "docked or islands")
+        parse_token(raw_value, &Self::TOKENS, "docked, islands, or dock")
     }
 }
 
@@ -214,6 +219,8 @@ mod tests {
         assert_eq!(LookPreset::parse("Night_Shift"), Ok(LookPreset::NightShift));
         assert_eq!(BarForm::parse("ISLANDS"), Ok(BarForm::Islands));
         assert_eq!(BarForm::Docked.token(), "docked");
+        assert_eq!(BarForm::parse("Dock"), Ok(BarForm::Dock));
+        assert_eq!(BarForm::Dock.token(), "dock");
         assert_eq!(BarStyle::parse("Console"), Ok(BarStyle::Console));
         assert_eq!(BarWidth::parse("WIDE"), Ok(BarWidth::Wide));
         assert!(LookPreset::parse("night shift").is_err());

@@ -9,6 +9,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_parts::notice_part;
 use super::super::run_chip::chip_pointer_event;
 use super::super::settings_lifecycle::SettingsOpening;
 use super::super::timers::NOTICE_TIMER;
@@ -48,7 +49,7 @@ impl AppState {
                 !effective.is_main && !effective.recorded && section.is_none()
             })
         });
-        let Some(index) = new_bar else {
+        let Some(index) = new_bar.map(|index| notice_part(&self.bars, index)) else {
             return;
         };
         let catalog = self.catalog();

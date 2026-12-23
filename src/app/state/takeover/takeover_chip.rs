@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_parts::{main_or_first, notice_part};
 use super::super::run_chip::chip_pointer_event;
 use super::super::screens::NoticeWindow;
 use crate::app::takeover::{TakeoverPhase, TrialStep, WayBack};
@@ -30,7 +31,8 @@ impl AppState {
         }
     }
 
-    /// Show the trial's line on the chip by the main bar, else any bar.
+    /// Show the trial's line on the chip by the main bar, else any bar, by the
+    /// top bar of a screen that has two.
     pub(super) fn show_takeover_chip(&mut self) {
         let TakeoverPhase::Trial { until, updated } = self.takeover.phase else {
             self.close_takeover_chip();
@@ -40,7 +42,7 @@ impl AppState {
         let catalog = self.catalog();
         let key = if updated { copy::REPLACE_UPDATE_TRIAL } else { copy::REPLACE_TRIAL };
         let line = catalog.fill(key, [&seconds.to_string()]);
-        let Some(index) = self.bars.iter().position(|bar| bar.spec.is_main).or((!self.bars.is_empty()).then_some(0)) else {
+        let Some(index) = main_or_first(&self.bars).map(|index| notice_part(&self.bars, index)) else {
             return;
         };
         let bar = &self.bars[index];

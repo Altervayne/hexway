@@ -97,6 +97,7 @@ impl AppState {
             topology_settling: false,
             settle_keeps_start: false,
             reconcile_owed: false,
+            bar_retry: Default::default(),
             render_device_lost: false,
             motion_scale: MotionScale::Full,
             caret_blink: None,

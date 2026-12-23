@@ -1,16 +1,17 @@
 //! Which bars the connected screens should have: a pure plan from the bars that
 //! exist, the screens connected now, and the bars the settings resolve to. A
-//! bar is its screen, so a bar whose screen still wants one is kept with its
-//! new keys, whatever its edge was; only a screen that lost its bar or its
-//! monitor drops one. A bar never moves to another physical screen: when the
-//! device name it was built for now names another monitor (a dock renumbered
-//! them), it is removed and a new one is built on its own screen. Startup
-//! plans from no bars, so startup, a display change, and a settings change
-//! share one path.
+//! bar is its screen and its part of it, so a bar whose screen still wants
+//! that part is kept with its new keys, whatever its edge was; only a screen
+//! that lost its bar or its monitor, or went to or from two bars, drops one.
+//! A bar never moves to another physical screen: when the device name it was
+//! built for now names another monitor (a docking station renumbered them),
+//! it is removed and a new one is built on its own screen. Startup plans from
+//! no bars, so startup, a display change, and a settings change share one
+//! path.
 
 // -- Crate Imports --
 use super::screens::KnownScreen;
-use crate::config::{ConnectedScreen, EffectiveBar};
+use crate::config::{BarPart, ConnectedScreen, EffectiveBar};
 
 // ############
 // # Bar plan #
@@ -21,6 +22,7 @@ pub(super) struct ExistingBar<'bar> {
     pub(super) monitor_device_name: &'bar str,
     /// The clues of the screen it was built on.
     pub(super) clues: &'bar ConnectedScreen,
+    pub(super) part: BarPart,
 }
 
 /// What becomes of one existing bar.
@@ -32,8 +34,8 @@ pub(super) enum BarFate {
         monitor_index: usize,
         bar: EffectiveBar,
     },
-    /// The bar goes: its monitor is gone, its screen no longer has a bar, or
-    /// its device name now names another screen.
+    /// The bar goes: its monitor is gone, its screen no longer has a bar of
+    /// its part, or its device name now names another screen.
     Remove,
 }
 
@@ -48,29 +50,23 @@ pub(super) struct BarPlan {
 
 /// Plan the bars for `screens`, given `bars` resolved against those same
 /// screens. Existing bars match their screen by device name, ignoring case,
-/// and only while it is still the same screen; a second bar for one screen is
-/// removed.
+/// and only while it is still the same screen; a second bar for one part of a
+/// screen is removed.
 pub(super) fn plan_bars(
     existing: &[ExistingBar],
     screens: &[KnownScreen],
     bars: &[EffectiveBar],
 ) -> BarPlan {
     let mut plan = BarPlan::default();
-    let mut screen_has_bar = vec![false; screens.len()];
+    let mut kept: Vec<(usize, BarPart)> = Vec::with_capacity(existing.len());
     for existing_bar in existing {
-        let matched = screens.iter().position(|screen| {
-            screen
-                .monitor
-                .device_name
-                .eq_ignore_ascii_case(existing_bar.monitor_device_name)
-                && same_screen(&screen.clues, existing_bar.clues)
-        });
-        let wanted = matched
-            .filter(|index| !screen_has_bar[*index])
-            .and_then(|index| bars.iter().find(|bar| bar.screen_index == index));
+        let wanted = screen_of(existing_bar.monitor_device_name, existing_bar.clues, screens)
+            .map(|index| (index, existing_bar.part))
+            .filter(|key| !kept.contains(key))
+            .and_then(|key| bars.iter().find(|bar| (bar.screen_index, bar.part) == key));
         let fate = match wanted {
             Some(bar) => {
-                screen_has_bar[bar.screen_index] = true;
+                kept.push((bar.screen_index, bar.part));
                 BarFate::Keep {
                     monitor_index: bar.screen_index,
                     bar: *bar,
@@ -83,10 +79,18 @@ pub(super) fn plan_bars(
 
     plan.add = bars
         .iter()
-        .filter(|bar| !screen_has_bar.get(bar.screen_index).copied().unwrap_or(true))
+        .filter(|bar| bar.screen_index < screens.len() && !kept.contains(&(bar.screen_index, bar.part)))
         .copied()
         .collect();
     plan
+}
+
+/// The place among `screens` of the one a bar was built on: `device_name`,
+/// while it is still the screen of `clues`.
+pub(super) fn screen_of(device_name: &str, clues: &ConnectedScreen, screens: &[KnownScreen]) -> Option<usize> {
+    screens.iter().position(|screen| {
+        screen.monitor.device_name.eq_ignore_ascii_case(device_name) && same_screen(&screen.clues, clues)
+    })
 }
 
 /// Whether two sets of clues can be the same physical screen: the device

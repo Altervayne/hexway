@@ -132,7 +132,7 @@ pub use look::{
     rename_preset, save_preset, with_object_colour,
 };
 pub use resolve::{
-    BarContext, EffectiveBar, EffectiveLook, EffectiveSettings, NetFacts, Resolved, ScreenFacts,
+    BarContext, BarPart, EffectiveBar, EffectiveLook, EffectiveSettings, NetFacts, Resolved, ScreenFacts,
     StartNet, StartReach, kept_bar_message, profile_lineup, resolve_with, start_reach, status_reachable,
 };
 pub use resolve::{ClampedSeed, ThemeGround, ThemeRules};

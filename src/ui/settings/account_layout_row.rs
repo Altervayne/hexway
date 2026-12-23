@@ -117,7 +117,7 @@ pub(super) fn chosen(model: &SettingsModel) -> Option<usize> {
 /// draws the notch.
 pub(super) fn main_bar_on_top(model: &SettingsModel) -> bool {
     let main = model.screens.iter().find(|line| line.bar.is_main);
-    main.is_some_and(|line| line.bar.edge == DockEdge::Top)
+    main.is_some_and(|line| line.bar.shown_edge() == DockEdge::Top)
 }
 
 /// The room the grid takes in `room` of width.

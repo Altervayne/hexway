@@ -50,6 +50,8 @@ mod converter_window_tests;
 pub mod copy;
 #[cfg(test)]
 mod copy_budget_tests;
+#[cfg(test)]
+mod dock_form_tests;
 pub mod editor;
 mod field_input;
 mod fields;

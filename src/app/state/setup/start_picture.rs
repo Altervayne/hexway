@@ -8,11 +8,12 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_parts::main_showing;
 use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use super::super::picture_words::{NO_FOLDER, NOT_NOW};
 use super::super::settings_window::Pane;
-use crate::config::{Edit, StartButtonMode, TileIcon};
+use crate::config::{BarModule, Edit, StartButtonMode, TileIcon};
 use crate::render::DpiScale;
 use crate::ui::{StartPicture, StartSlice};
 use crate::ui::copy::Phrase;
@@ -68,7 +69,7 @@ impl AppState {
     /// The main bar's Start button as it last laid it out, or, while the bar
     /// is popped out and hidden, as it lays it out now without painting.
     pub(in crate::app::state) fn main_start_slice(&self) -> Option<StartSlice> {
-        let main = self.bars.iter().find(|bar_instance| bar_instance.spec.is_main)?;
+        let main = &self.bars[main_showing(&self.bars, BarModule::StartButton)?];
         if main.pop.as_ref().is_some_and(|pop| pop.is_hidden()) {
             main.bar.laid_out_start_slice()
         } else {
@@ -80,7 +81,7 @@ impl AppState {
     /// main bar, the Start button page's preview follows its Start button,
     /// and Settings draws again only when that changed.
     pub(in crate::app::state) fn follow_start_slice(&mut self, index: usize) {
-        if !self.bars.get(index).is_some_and(|bar_instance| bar_instance.spec.is_main) {
+        if main_showing(&self.bars, BarModule::StartButton) != Some(index) {
             return;
         }
         let slice = self.main_start_slice();

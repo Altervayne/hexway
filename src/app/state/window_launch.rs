@@ -15,6 +15,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_parts::{main_or_first, part_showing};
 use super::start_lifecycle::StartSource;
 use super::timers::STARTING_TIMER;
 use crate::app::windows::app_lookup::relaunch_of;
@@ -22,7 +23,7 @@ use crate::app::windows::click_trace::launch_line;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::launch_pending::PENDING_WAIT;
 use crate::app::windows::slot_launch::{SlotLaunch, slot_launch};
-use crate::config::{Step, StoreOperation, TileTarget};
+use crate::config::{BarModule, Step, StoreOperation, TileTarget};
 use crate::locale::TextKey;
 use crate::platform::{LaunchWindow, allow_foreground, trace_click};
 use crate::ui::copy::{NEW_WINDOW, Phrase};
@@ -161,12 +162,8 @@ impl AppState {
     /// main bar, when it is not trusted yet; otherwise it runs at once, with
     /// Start left shut.
     fn run_pin_through_trust(&mut self, run: StartRun) {
-        let bar = self
-            .bars
-            .iter()
-            .find(|bar| Some(&bar.monitor_device_name) == self.main_bar_device().as_ref())
-            .or_else(|| self.bars.first());
-        let Some(bar) = bar else {
+        let pins = main_or_first(&self.bars).map(|index| part_showing(&self.bars, index, BarModule::Windows));
+        let Some(bar) = pins.map(|index| &self.bars[part_showing(&self.bars, index, BarModule::StartButton)]) else {
             return;
         };
         let window = bar.handle;

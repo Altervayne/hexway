@@ -146,7 +146,7 @@ pub(super) fn apply_net(
 }
 
 /// Show the bar at `index` always visible with `modules`, on an edge that
-/// leads to no other screen.
+/// leads to no other screen. A dock's two bars keep their edges.
 fn show_net_bar(bars: &mut [EffectiveBar], index: usize, facts: &NetFacts, modules: &[BarModule]) {
     let open = |edge: DockEdge| touching_screen(facts.screens, index, edge).is_none();
     let bar = &mut bars[index];
@@ -155,7 +155,7 @@ fn show_net_bar(bars: &mut [EffectiveBar], index: usize, facts: &NetFacts, modul
     for module in modules {
         bar.lineup = bar.lineup.with(*module);
     }
-    if !open(bar.edge) {
+    if !bar.is_dock_form() && !open(bar.edge) {
         let edges = [
             DockEdge::DEFAULT,
             DockEdge::Top,

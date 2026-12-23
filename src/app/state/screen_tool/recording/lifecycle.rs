@@ -239,7 +239,7 @@ impl AppState {
         let dot = self.screen_tool.shows_dot();
         let mut changed = false;
         for bar in &mut self.bars {
-            if bar.bar.set_recording(dot) {
+            if bar.show_recording(dot) {
                 bar.handle.invalidate_all();
                 changed = true;
             }

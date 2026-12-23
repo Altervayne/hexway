@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_parts::notice_part;
 use super::super::run_chip::chip_pointer_event;
 use super::super::start_lifecycle::toward_bar;
 use super::super::timers::SNAP_CHIP_TIMER;
@@ -126,7 +127,7 @@ impl AppState {
         self.arm_snap_chip();
     }
 
-    /// Place the chip by its screen's bar and draw it.
+    /// Place the chip by its screen's bar, the top one of two, and draw it.
     pub(super) fn draw_snap_chip(&mut self) {
         let (Some(face), Some(wanted)) = (self.screen_tool.snap_chip.face.clone(), self.screen_tool.snap_chip.screen) else {
             return;
@@ -136,7 +137,11 @@ impl AppState {
         let Some(screen) = screen_now(wanted, &screens) else {
             return eprintln!("hexway: no screen is there for Hexsnap's chip");
         };
-        let bar = self.bars.iter().find(|bar| bar.monitor_bounds == screen && bar.shown);
+        let here = self.bars.iter().position(|bar| bar.monitor_bounds == screen && bar.shown);
+        // A top bar not on screen yet leaves the chip by the dock.
+        let bar = here.and_then(|index| {
+            [notice_part(&self.bars, index), index].into_iter().map(|index| &self.bars[index]).find(|bar| bar.shown)
+        });
         let docked = bar.map(|bar| (bar.spec.edge, bar.handle.screen_bounds()));
         let monitor = monitors.into_iter().find(|monitor| monitor.bounds == screen);
         let work_area = monitor.as_ref().map_or(screen, |monitor| monitor.work_area);

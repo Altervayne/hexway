@@ -8,6 +8,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_parts::{main_or_first, part_showing};
 use super::own_window_keys::own_window;
 use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
@@ -167,11 +168,7 @@ impl AppState {
         crate::platform::WindowHandle,
         Vec<crate::app::windows::grouping::ListSlot>,
     )> {
-        let bar = self
-            .bars
-            .iter()
-            .find(|bar| bar.spec.is_main)
-            .or_else(|| self.bars.first())?;
+        let bar = &self.bars[part_showing(&self.bars, main_or_first(&self.bars)?, BarModule::Windows)];
         let slots = self
             .windows
             .slots_by_bar

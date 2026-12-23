@@ -800,7 +800,7 @@ mod tests {
         assert_eq!(
             messages,
             vec![
-                format!("line 2: [{DISPLAY_ONE_DEVICE_NAME}] form 'isles' is not docked or islands; using [look]"),
+                format!("line 2: [{DISPLAY_ONE_DEVICE_NAME}] form 'isles' is not docked, islands, or dock; using [look]"),
                 format!("line 3: [{DISPLAY_ONE_DEVICE_NAME}] thickness 'thick' is not a number; using [look]"),
                 format!("line 4: [{DISPLAY_ONE_DEVICE_NAME}] width 'huge' is not slim or wide; using [look]"),
                 format!("line 5: [{DISPLAY_ONE_DEVICE_NAME}] has no setting 'opacity'; ignored"),
@@ -824,7 +824,7 @@ mod tests {
             vec![
                 "line 2: [look] preset 'fancy' is not corridor, bridge, dock, night_shift, \
                  deep_space, or mono; using settings.ini or corridor",
-                "line 3: [look] form 'isles' is not docked or islands; using settings.ini or the preset",
+                "line 3: [look] form 'isles' is not docked, islands, or dock; using settings.ini or the preset",
                 "line 4: [look] details 'hexagons' is not a known detail; ignored",
                 "line 6: [colors] accent '#3CC' is not corridor, signal, ion, verdant, nebula, mono, \
                  or a #RRGGBB colour; using settings.ini or the preset",

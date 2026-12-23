@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use crate::config::{
-    BarAlignment, BarForm, BarLineup, BarStyle, BarWidth, CentredMediaPlace, Details, DockEdge, EffectiveBar,
+    BarAlignment, BarForm, BarLineup, BarPart, BarStyle, BarWidth, CentredMediaPlace, Details, DockEdge, EffectiveBar,
     EffectiveSettings, MediaPlace, StartButtonSearch, StatusIcon, StatusIcons, WindowScope,
 };
 use crate::render::SurfaceOpacity;
@@ -20,6 +20,8 @@ use crate::ui::{BarSpec as UiBarSpec, band_thickness};
 /// One bar's shape.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct BarSpec {
+    /// Which bar of its screen it is.
+    pub(super) part: BarPart,
     pub(super) edge: DockEdge,
     pub(super) form: BarForm,
     pub(super) style: BarStyle,
@@ -60,10 +62,14 @@ pub(super) fn shown_icons(wanted: StatusIcons, battery: bool) -> StatusIcons {
 
 impl BarSpec {
     /// A bar's spec from its own keys and what every bar shares, on a
-    /// machine with a `battery` or not.
+    /// machine with a `battery` or not. On a screen with a dock and a top bar
+    /// neither has the search field or the Show desktop button, and the media
+    /// controls stand at the top bar's end.
     pub(super) fn from_effective(bar: &EffectiveBar, settings: &EffectiveSettings, battery: bool) -> BarSpec {
         let look = &settings.look;
+        let whole = bar.part == BarPart::Whole;
         BarSpec {
+            part: bar.part,
             edge: bar.edge,
             form: bar.form,
             style: look.bar_style,
@@ -82,10 +88,10 @@ impl BarSpec {
             media_titles: settings.media.titles,
             status_icons: shown_icons(settings.quick_settings.icons, battery),
             alignment: bar.alignment,
-            media_place: settings.media.place,
+            media_place: if whole { settings.media.place } else { MediaPlace::BarEnd },
             centred_media_place: settings.media.place_centred,
-            start_search: look.start_button.search,
-            show_desktop: look.show_desktop_button,
+            start_search: if whole { look.start_button.search } else { StartButtonSearch::Off },
+            show_desktop: whole && look.show_desktop_button,
         }
     }
 
@@ -114,7 +120,7 @@ impl BarSpec {
     pub(super) fn opacity(self) -> SurfaceOpacity {
         match self.form {
             BarForm::Docked => SurfaceOpacity::Opaque,
-            BarForm::Islands => SurfaceOpacity::Translucent,
+            BarForm::Islands | BarForm::Dock => SurfaceOpacity::Translucent,
         }
     }
 }

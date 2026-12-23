@@ -16,10 +16,11 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_spec::BarSpec;
 use super::super::timers::MOVE_BAR_TIMER;
 use super::move_steps::{MoveInput, MoveOutcome, MoveSession, MoveTarget};
 use super::notice_window::NoticeWindow;
-use crate::config::{BarKey, BarWidth};
+use crate::config::{BarKey, BarPart, BarWidth, EffectiveBar};
 use crate::platform::{EscapeHotkey, MouseButton, MouseEvent, WindowHandle};
 use crate::ui::settings_copy as copy;
 
@@ -38,9 +39,26 @@ pub(in crate::app::state) struct MoveBar {
     pub(super) chip: Option<NoticeWindow>,
 }
 
+/// Whether a bar of `spec` can be moved: a dock and its top bar cannot.
+pub(in crate::app::state) fn moves(spec: &BarSpec) -> bool {
+    spec.part == BarPart::Whole
+}
+
+/// Whether the screen at `index`, the screens' bars being `screen_bars`, has a
+/// dock and a top bar.
+pub(in crate::app::state) fn keeps_its_bars(screen_bars: &[EffectiveBar], index: usize) -> bool {
+    screen_bars.get(index).is_some_and(EffectiveBar::is_dock_form)
+}
+
+/// Whether a bar of the screen at `from` can be put down on the one at `to`.
+pub(in crate::app::state) fn can_land(screen_bars: &[EffectiveBar], from: usize, to: usize) -> bool {
+    ![from, to].into_iter().any(|index| keeps_its_bars(screen_bars, index))
+}
+
 impl AppState {
     /// Whether the bar's menu on `bar` offers Move bar: its screen can hold
-    /// a setup, and no line in `config.ini` sets its edge.
+    /// a setup, no line in `config.ini` sets its edge, and it is its screen's
+    /// only bar: a dock and its top bar stay where they are.
     pub(in crate::app::state) fn can_move_bar(&self, bar: WindowHandle) -> bool {
         let Some(instance) = self.bars.iter().find(|instance| instance.handle == bar) else {
             return false;
@@ -49,7 +67,13 @@ impl AppState {
         let identifiable = self.settings.screens.iter().any(|screen| {
             screen.monitor.device_name.eq_ignore_ascii_case(device) && screen.is_identifiable()
         });
-        identifiable && !self.edge_locked(device)
+        identifiable && moves(&instance.spec) && !self.edge_locked(device)
+    }
+
+    /// Whether the screen at `index` has a dock and a top bar, which no bar
+    /// moves from or onto.
+    pub(super) fn keeps_its_bars(&self, index: usize) -> bool {
+        keeps_its_bars(&self.settings.effective.screen_bars, index)
     }
 
     /// Whether a line in `config.ini` sets the edge of the bar on the screen

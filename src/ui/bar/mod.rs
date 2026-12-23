@@ -30,6 +30,8 @@ mod layout;
 #[cfg(test)]
 mod layout_centred_tests;
 #[cfg(test)]
+mod layout_dock_tests;
+#[cfg(test)]
 mod layout_grid_fit_tests;
 #[cfg(test)]
 mod layout_grid_pointer_tests;

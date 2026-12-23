@@ -109,6 +109,16 @@ impl BarLineup {
         BarLineup::of_zones(&self.zones().switched(module, true))
     }
 
+    /// Only the modules `keeps` takes, each where it is, in the same order.
+    pub fn only(&self, keeps: impl Fn(BarModule) -> bool) -> BarLineup {
+        let kept = |zone: &ZoneOrder| {
+            let mut order = ZoneOrder::default();
+            zone.iter().filter(|module| keeps(*module)).for_each(|module| order.push(module));
+            order
+        };
+        BarLineup { start: kept(&self.start), center: kept(&self.center), end: kept(&self.end) }
+    }
+
     /// The lists a custom bar writes to show this lineup.
     pub fn zones(&self) -> BarZones {
         BarZones {

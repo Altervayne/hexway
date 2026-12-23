@@ -105,8 +105,8 @@ impl AppState {
 
     /// The name of the screen the run chip goes to now, for the error stream.
     fn chip_screen_name(&self) -> Option<String> {
-        let started = self.runs.started_from.and_then(|window| self.bars.iter().find(|bar| bar.handle == window));
-        match started.or_else(|| self.bars.first()) {
+        let chip_bar = self.chip_bar();
+        match self.bars.iter().find(|bar| Some(bar.handle) == chip_bar) {
             Some(bar) => Some(bar.monitor_device_name.clone()),
             None => self.runs.chip.screen.clone().or_else(active_monitor).map(|monitor| monitor.device_name),
         }

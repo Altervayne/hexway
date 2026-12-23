@@ -6,10 +6,11 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_parts::bar_showing;
 use super::shortcut_registry::{LiveHotkeys, StartHost, sync_start};
 use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
-use crate::config::{HotkeyChord, HotkeyScreen};
+use crate::config::{BarModule, HotkeyChord, HotkeyScreen};
 use crate::platform::{HotkeyError, HotkeyRegistration, Monitor, active_monitor, cursor_position};
 use crate::ui::HotkeyTarget;
 
@@ -70,14 +71,11 @@ impl AppState {
         named.cloned().or_else(active_monitor)
     }
 
-    /// Where the hotkey opens Start: at the Start button of the bar on the
-    /// screen the settings name, or centred when that screen has no bar.
+    /// Where the hotkey opens Start: at the Start button on the screen the
+    /// settings name, or centred when no bar there shows one.
     pub(super) fn hotkey_source(&self) -> Option<StartSource> {
         let monitor = self.hotkey_monitor()?;
-        let bar = self.bars.iter().find(|bar| {
-            bar.monitor_device_name
-                .eq_ignore_ascii_case(&monitor.device_name)
-        })?;
+        let bar = &self.bars[bar_showing(&self.bars, &monitor.device_name, BarModule::StartButton)?];
         let anchor = bar.bar.start_button_anchor()?;
         Some(StartSource::Bar {
             window: bar.handle,

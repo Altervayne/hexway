@@ -18,7 +18,7 @@ use crate::ui::copy::list_text;
 
 /// Whether `bar` shows, on a top or bottom edge, aligned `alignment`.
 fn aligned(bar: &EffectiveBar, alignment: BarAlignment) -> bool {
-    bar.enabled && bar.edge.is_horizontal() && bar.alignment == alignment
+    bar.enabled && bar.shown_edge().is_horizontal() && bar.alignment == alignment
 }
 
 /// Why the alignment or media row `id` waits, or what it cannot do here, for
@@ -28,7 +28,7 @@ pub(in crate::ui) fn alignment_reason(model: &SettingsModel, screen: usize, id: 
     match id {
         RowId::ScreenAlignment => {
             let line = model.screens.get(screen)?;
-            if !line.bar.edge.is_horizontal() {
+            if !line.bar.shown_edge().is_horizontal() {
                 return Some(Reason { text: copy::SIDE_BAR_START, link: None, holds: true });
             }
             (aligned(&line.bar, BarAlignment::Centred) && line.cannot_centre).then_some(())?;
@@ -38,7 +38,7 @@ pub(in crate::ui) fn alignment_reason(model: &SettingsModel, screen: usize, id: 
             Some(Reason { text: copy::MEDIA_OFF, link: Some(Page::QuickSettings), holds: true })
         }
         RowId::MediaPlace => {
-            let bars = model.screens.iter().filter(|line| line.bar.enabled && line.bar.edge.is_horizontal());
+            let bars = model.screens.iter().filter(|line| line.bar.enabled && line.bar.shown_edge().is_horizontal());
             let mut alignments = bars.map(|line| line.bar.alignment).peekable();
             let every_centred = alignments.peek().is_some() && alignments.all(|alignment| alignment == BarAlignment::Centred);
             every_centred.then_some(())?;

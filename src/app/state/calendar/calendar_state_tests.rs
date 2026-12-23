@@ -182,8 +182,12 @@ fn a_held_file_waits_longer_each_time_up_to_half_a_minute() {
 #[test]
 fn only_a_bar_with_a_start_button_and_a_clock_shows_the_world_clocks() {
     let lineup = |modules: &[BarModule]| BarLineup::home(BarModules::of(modules));
-    assert!(shows_world_clocks(&lineup(&[BarModule::StartButton, BarModule::Clock])));
-    assert!(shows_world_clocks(&lineup(&[BarModule::StartButton, BarModule::Date])));
-    assert!(!shows_world_clocks(&lineup(&[BarModule::Clock])), "a minimal bar keeps to the time");
-    assert!(!shows_world_clocks(&lineup(&[BarModule::StartButton, BarModule::Windows])));
+    let alone = |modules: &[BarModule]| shows_world_clocks(&lineup(modules), &lineup(modules));
+    assert!(alone(&[BarModule::StartButton, BarModule::Clock]));
+    assert!(alone(&[BarModule::StartButton, BarModule::Date]));
+    assert!(!alone(&[BarModule::Clock]), "a minimal bar keeps to the time");
+    assert!(!alone(&[BarModule::StartButton, BarModule::Windows]));
+    let (dock, top_bar) = (lineup(&[BarModule::StartButton]), lineup(&[BarModule::Clock]));
+    assert!(shows_world_clocks(&top_bar, &dock), "Start is on the dock below");
+    assert!(!shows_world_clocks(&dock, &dock), "the dock has no clock");
 }

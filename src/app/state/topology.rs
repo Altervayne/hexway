@@ -5,7 +5,8 @@
 //! change that begins soon after Start opened over an app in exclusive
 //! fullscreen is that app leaving the mode, and its burst leaves Start open
 //! (`settle_keeps_start`). A reconcile a lost render device put off runs once
-//! the device is back.
+//! the device is back, and one that failed otherwise after a wait
+//! (`bar_retry`).
 
 // -- Crate Imports --
 use super::AppState;
@@ -61,10 +62,11 @@ impl AppState {
         self.reconcile_windows();
     }
 
-    /// Run the reconcile a lost device put off, once the device is back. A
-    /// display change still settling pays it with its own reconcile instead.
+    /// Run the reconcile a lost device or a failure put off, if one is owed. A
+    /// display change still settling, or a device still lost, pays it with its
+    /// own reconcile instead.
     pub(super) fn pay_owed_reconcile(&mut self) {
-        if owed_reconcile_due(self.reconcile_owed, self.topology_settling) {
+        if owed_reconcile_due(self.reconcile_owed, self.topology_settling || self.render_device_lost) {
             self.reconcile(ReconcileCause::DisplayChange);
             self.catch_up_settings();
         }
@@ -88,10 +90,10 @@ pub(super) fn is_render_failure(error: &Error) -> bool {
     matches!(error, Error::Render(_))
 }
 
-/// Whether a recovered device should run the reconcile it owes now: one is owed,
-/// and no display change is settling toward its own.
-fn owed_reconcile_due(reconcile_owed: bool, topology_settling: bool) -> bool {
-    reconcile_owed && !topology_settling
+/// Whether the owed reconcile runs now: one is owed, and `held` is false: no
+/// settling displays or lost device are about to run their own.
+fn owed_reconcile_due(reconcile_owed: bool, held: bool) -> bool {
+    reconcile_owed && !held
 }
 
 // #########
@@ -112,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn an_owed_reconcile_runs_unless_the_displays_are_settling() {
+    fn an_owed_reconcile_runs_unless_the_displays_or_the_device_run_their_own() {
         assert!(owed_reconcile_due(true, false));
         assert!(!owed_reconcile_due(true, true));
         assert!(!owed_reconcile_due(false, false));

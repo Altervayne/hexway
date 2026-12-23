@@ -4,13 +4,13 @@
 use super::bar_plan::{BarFate, ExistingBar, plan_bars};
 use super::screens::KnownScreen;
 use crate::config::{
-    ConfigFile, ConnectedScreen, DockEdge, EffectiveBar, LookLayer, ScreenFacts, ScreenSection,
+    BarPart, ConfigFile, ConnectedScreen, DockEdge, EffectiveBar, LookLayer, ScreenFacts, ScreenSection,
     resolve,
 };
 use crate::platform::{Monitor, ScreenRectangle};
 
-const FIRST: &str = r"\\.\DISPLAY1";
-const SECOND: &str = r"\\.\DISPLAY2";
+pub(super) const FIRST: &str = r"\\.\DISPLAY1";
+pub(super) const SECOND: &str = r"\\.\DISPLAY2";
 const THIRD: &str = r"\\.\DISPLAY3";
 
 const BOUNDS: ScreenRectangle = ScreenRectangle {
@@ -22,7 +22,7 @@ const BOUNDS: ScreenRectangle = ScreenRectangle {
 
 /// A screen whose device interface path is its own name, so a renumbered
 /// device name can be told from the screen it named before.
-fn screen(device_name: &str, is_primary: bool) -> KnownScreen {
+pub(super) fn screen(device_name: &str, is_primary: bool) -> KnownScreen {
     screen_with_path(device_name, is_primary, device_name)
 }
 
@@ -48,7 +48,7 @@ fn clues(path: &str) -> ConnectedScreen {
     }
 }
 
-fn config_with(sections: &[(&str, DockEdge, bool)]) -> ConfigFile {
+pub(super) fn config_with(sections: &[(&str, DockEdge, bool)]) -> ConfigFile {
     ConfigFile {
         screens: sections
             .iter()
@@ -65,7 +65,7 @@ fn config_with(sections: &[(&str, DockEdge, bool)]) -> ConfigFile {
 
 /// The bars the settings resolve to for `screens`, `main` being the screen
 /// that was primary at startup.
-fn bars_for(
+pub(super) fn bars_for(
     screens: &[KnownScreen],
     config_file: &ConfigFile,
     main: Option<&str>,
@@ -123,10 +123,11 @@ fn an_unchanged_topology_keeps_every_bar() {
     assert!(plan.add.is_empty());
 }
 
-fn bar_on(screen: &KnownScreen) -> ExistingBar<'_> {
+pub(super) fn bar_on(screen: &KnownScreen) -> ExistingBar<'_> {
     ExistingBar {
         monitor_device_name: &screen.monitor.device_name,
         clues: &screen.clues,
+        part: BarPart::Whole,
     }
 }
 
@@ -216,6 +217,7 @@ fn a_bar_matches_its_monitor_ignoring_case() {
     let lower = ExistingBar {
         monitor_device_name: r"\\.\display2",
         clues: &screens[1].clues,
+        part: BarPart::Whole,
     };
     let plan = plan_bars(&[lower], &screens, &bars);
     assert_eq!(kept_on(&plan.existing), [Some((1, DockEdge::Top))]);

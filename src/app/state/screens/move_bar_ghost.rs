@@ -1,7 +1,7 @@
 //! The ghost of a bar being moved: drawn in the drag window, the bar's
 //! thickness along the whole edge the pointer is nearest of the screen under
 //! it, and drawn again only when that place changes. A screen whose bar's
-//! edge `config.ini` sets takes no ghost.
+//! edge `config.ini` sets takes no ghost, nor does one with a dock.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -19,9 +19,10 @@ impl AppState {
     pub(super) fn move_target_under_pointer(&self) -> Option<MoveTarget> {
         let point = cursor_position()?;
         let screens: Vec<ScreenBox> = self.settings.screens.iter().map(screen_box).collect();
-        let screen = self.settings.screens.iter().position(|screen| {
+        let (screen, _) = self.settings.screens.iter().enumerate().find(|(index, screen)| {
             let bounds = screen.monitor.bounds;
             screen.is_identifiable()
+                && !self.keeps_its_bars(*index)
                 && !self.edge_locked(&screen.monitor.device_name)
                 && point.x >= bounds.left
                 && point.x < bounds.right

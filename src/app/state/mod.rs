@@ -12,12 +12,15 @@ mod arranger;
 mod arranger_notices;
 mod bar_history;
 mod bar_instance;
+mod bar_build;
+mod bar_parts;
 mod breath_timer;
 mod group_timer;
 mod builtin_runs;
 mod bar_menu;
 mod bar_other_buttons;
 mod bar_plan;
+mod bar_retry;
 #[cfg(test)]
 mod bar_plan_tests;
 mod bar_resize;

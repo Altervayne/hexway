@@ -156,8 +156,8 @@ fn every_bar_takes_the_red_dot_as_it_changes_as_bars_change_and_before_a_new_bar
     assert!(marks.contains("self.follow_recording_on_bars();"), "every change of the recording");
     let changed = body_of(include_str!("../../status/panel_window.rs"), "fn after_bars_changed(");
     assert!(changed.contains("self.follow_recording_on_bars();"), "bars built or rebuilt");
-    let added = body_of(include_str!("../../reconcile.rs"), "fn add_bar(");
-    let set = added.find("bar.set_recording(self.screen_tool.shows_dot());").expect("a new bar takes the dot");
+    let added = body_of(include_str!("../../bar_build.rs"), "fn add_bar(");
+    let set = added.find("bar_instance.show_recording(self.screen_tool.shows_dot());").expect("a new bar takes the dot");
     let drawn = added.find("self.draw_bar_now(").expect("its first frame");
     assert!(set < drawn, "before its first frame");
 }
