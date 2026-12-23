@@ -13,10 +13,17 @@ use crate::locale::folded_text;
 const RANK_KIND: u8 = 3;
 
 /// An item's text folded once, so a keystroke only compares.
-#[derive(Clone, Debug, Default)]
+/// Its `Debug` form gives sizes in place of anything copied.
+#[derive(Clone, Default)]
 pub struct Haystack {
     text: String,
     kinds: Vec<String>,
+}
+
+impl std::fmt::Debug for Haystack {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Haystack({} bytes, {} kinds)", self.text.len(), self.kinds.len())
+    }
 }
 
 impl Haystack {

@@ -3,13 +3,15 @@
 //! `state.ini` (the pause and the panel's filter). The settings file is a side
 //! file (`hexpick::side_file`): read, edited and saved by the same store under
 //! Hexboard's header, in Hexboard's folders. This module holds its key table,
-//! its tokens, the exclusion records, the state file and where the files sit.
+//! its tokens, the exclusion records, the state file, where the files sit, and
+//! the sealed history itself (`history`).
 //! Loading and naming a path create nothing.
 
 #![cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
 
 // Submodules.
 mod exclusions;
+mod history;
 mod keys;
 mod paths;
 mod state;
@@ -17,6 +19,10 @@ mod tokens;
 
 pub use exclusions::{Exclusion, ExclusionRefused, exclusion_operations};
 pub(in crate::config) use exclusions::read_exclusions;
+pub use history::{
+    BlobError, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
+    StoreError, StoredFile, StoredFormat, WatcherLock,
+};
 pub use keys::{HexboardKey, HexboardSettings};
 pub(in crate::config) use keys::read_settings as read_board_settings;
 pub use paths::{hexboard_state_path, hexboard_store_path};

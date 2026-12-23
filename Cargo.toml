@@ -171,6 +171,10 @@ windows = { version = "0.62", features = [
     # `CreateEventW` takes a `SECURITY_ATTRIBUTES` and is gated on this
     # feature: the consent store's change watch signals an event object.
     "Win32_Security",
+    # -- Hexboard: the sealed clipboard history --
+    # `CryptProtectData` wraps the key for this Windows account, and BCrypt
+    # (`BCryptGenRandom`, AES in GCM mode) seals each item with it.
+    "Win32_Security_Cryptography",
     # -- Screen recording --
     # `Windows.Graphics.Capture`: the capture item, its session (the cursor
     # and border flags) and the frame pool a recording reads frames from.

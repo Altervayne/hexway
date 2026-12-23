@@ -19,7 +19,8 @@ pub enum Kind {
     Colour,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Its `Debug` form gives sizes in place of anything copied.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Item {
     pub id: u64,
     pub kind: Kind,
@@ -41,6 +42,19 @@ pub struct Item {
     pub names: Vec<String>,
     /// The pixel width and height of an image.
     pub dimensions: Option<(u32, u32)>,
+}
+
+impl std::fmt::Debug for Item {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Item")
+            .field("id", &self.id)
+            .field("kind", &self.kind)
+            .field("bytes", &self.bytes)
+            .field("head_bytes", &self.head.len())
+            .field("names", &self.names.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// The first `HEAD_CHARS` characters of `text` on one line: each run of white
@@ -112,7 +126,40 @@ pub(super) fn sample(id: u64, used: u64) -> Item {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEAD_CHARS, head_of, names_of, source_name};
+    use super::{HEAD_CHARS, Item, head_of, names_of, sample, source_name};
+    use crate::hexboard::classify::Offered;
+    use crate::hexboard::dedupe::Markup;
+    use crate::hexboard::formats::dib::Image;
+    use crate::hexboard::formats::html_format::Document;
+    use crate::hexboard::search::Haystack;
+
+    #[test]
+    fn a_debug_line_gives_sizes_and_nothing_copied() {
+        let private = "zebra".to_owned();
+        let item = Item { source: Some(private.clone()), head: private.clone(), names: vec![private], ..sample(42, 1) };
+        let shown = format!("{item:?}");
+        assert!(!shown.contains("zebra"), "{shown}");
+        assert!(shown.contains("id: 42") && shown.contains("kind: Text") && shown.contains("head_bytes: 5"), "{shown}");
+    }
+
+    #[test]
+    fn nothing_that_holds_a_copy_shows_it_in_a_debug_line() {
+        const PRIVATE: &str = "zebra";
+        let bytes = PRIVATE.as_bytes();
+        let item = Item { head: PRIVATE.to_owned(), names: vec![PRIVATE.to_owned()], ..sample(42, 1) };
+        let shown = [
+            format!("{:?}", Document { html: PRIVATE, fragment: 0..5 }),
+            format!("{:?}", Offered { html: Some(PRIVATE), text: Some(PRIVATE), ..Offered::default() }),
+            format!("{:?} {:?}", Markup::Html(bytes), Markup::Rtf(bytes)),
+            format!("{:?}", Image { width: 1, height: 1, pixels: bytes.to_vec() }),
+            format!("{:?}", Haystack::of(&item, &[PRIVATE])),
+        ];
+        for (line, size) in shown.iter().zip(["5 bytes", "Some(5)", "5 bytes", "5 bytes", "11 bytes"]) {
+            // Bytes would show as numbers, the first one 122.
+            assert!(!line.contains(PRIVATE) && !line.contains("122"), "{line}");
+            assert!(line.contains(size), "{line}");
+        }
+    }
 
     #[test]
     fn a_head_is_one_line_of_at_most_512_characters() {

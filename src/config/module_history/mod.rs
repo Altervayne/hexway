@@ -59,6 +59,7 @@ pub use file_state::{FileSighting, FileState, SeenFile, file_state, is_other_vol
 pub use fold::fold;
 pub use history_read::read_history;
 pub use purge::{PURGE_PAUSE, Purge, PurgeScope, purge};
+pub(in crate::config) use spool::write_through;
 pub use spool::{FOLD_AT, spool_count, spool_folder, write_payload, write_record};
 pub use spool_record::{SpoolRecord, next_order};
 pub use store_save::StoreNotSaved;

@@ -19,12 +19,19 @@ const BI_RGB: u32 = 0;
 const BI_BITFIELDS: u32 = 3;
 
 /// A decoded image.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Its `Debug` form gives sizes in place of anything copied.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Image {
     pub width: u32,
     pub height: u32,
     /// Four bytes a pixel: blue, green, red, alpha.
     pub pixels: Vec<u8>,
+}
+
+impl std::fmt::Debug for Image {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Image({}x{}, {} bytes)", self.width, self.height, self.pixels.len())
+    }
 }
 
 /// What the header and what follows it say of the rows.

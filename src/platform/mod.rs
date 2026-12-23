@@ -85,6 +85,7 @@ mod reserved_messages;
 mod run_at_sign_in;
 mod save_dialog;
 mod screen_identity;
+mod seal;
 mod sent_rest;
 mod session;
 mod session_end;
@@ -254,8 +255,7 @@ pub use account::{
 pub use sent_rest::pause_answering_sent;
 pub use session_end::set_session_end_action;
 pub use session_watch::{SessionWatch, session_locked};
-pub use shell_change::ShellChangeRegistration;
-pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
+pub use {shell_change::ShellChangeRegistration, shell_icon::{IconPass, IconResult, IconSource, shell_icon}};
 pub use shell_wait::{ShellWaitEnd, wait_for_shell};
 pub use shells::{DetectedShells, WINDOWS_TERMINAL_APPS, control_panel_turned_off, detect_shells};
 pub use single_instance::{finish_starting, hand_over_launch, hand_over_to_running_hexway};

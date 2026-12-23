@@ -18,11 +18,18 @@ const END_FRAGMENT: &[u8] = b"EndFragment";
 const LARGEST_OFFSET: u64 = 9_999_999_999;
 
 /// An HTML document and the part of it that was copied.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Its `Debug` form gives sizes in place of anything copied.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Document<'a> {
     pub html: &'a str,
     /// The fragment's bytes in `html`.
     pub fragment: Range<usize>,
+}
+
+impl std::fmt::Debug for Document<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Document({} bytes, fragment {:?})", self.html.len(), self.fragment)
+    }
 }
 
 impl<'a> Document<'a> {

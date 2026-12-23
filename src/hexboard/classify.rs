@@ -16,7 +16,8 @@ const LONGEST_LINK: usize = 2048;
 const LONGEST_COLOUR: usize = 64;
 
 /// The formats one copy offers.
-#[derive(Clone, Copy, Debug, Default)]
+/// Its `Debug` form gives sizes in place of anything copied.
+#[derive(Clone, Copy, Default)]
 pub struct Offered<'a> {
     pub files: bool,
     /// The HTML fragment.
@@ -24,6 +25,19 @@ pub struct Offered<'a> {
     pub rtf: bool,
     pub text: Option<&'a str>,
     pub image: bool,
+}
+
+impl std::fmt::Debug for Offered<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Offered")
+            .field("files", &self.files)
+            .field("html_bytes", &self.html.map(str::len))
+            .field("rtf", &self.rtf)
+            .field("text_bytes", &self.text.map(str::len))
+            .field("image", &self.image)
+            .finish()
+    }
 }
 
 /// The kind of a copy offering `offered`; `None` when there is nothing to

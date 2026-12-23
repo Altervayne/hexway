@@ -14,10 +14,20 @@ const TAG_FILES: u8 = 4;
 
 /// The markup of a rich text item: its HTML fragment, or its RTF when it
 /// offered no HTML.
-#[derive(Clone, Copy, Debug)]
+/// Its `Debug` form gives sizes in place of anything copied.
+#[derive(Clone, Copy)]
 pub enum Markup<'a> {
     Html(&'a [u8]),
     Rtf(&'a [u8]),
+}
+
+impl std::fmt::Debug for Markup<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Markup::Html(bytes) => write!(formatter, "Html({} bytes)", bytes.len()),
+            Markup::Rtf(bytes) => write!(formatter, "Rtf({} bytes)", bytes.len()),
+        }
+    }
 }
 
 /// `text` with every line end a line feed, and without trailing white space or

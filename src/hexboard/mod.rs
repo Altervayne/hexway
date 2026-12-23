@@ -15,6 +15,8 @@ mod item;
 mod retention;
 mod search;
 
+pub use item::{Item, Kind};
+
 // ##########
 // # Guards #
 // ##########

@@ -123,10 +123,20 @@ pub fn write_payload(folder: &Path, id: &EntryId, kind: PayloadKind, bytes: &[u8
 /// Write `bytes` to `<path>.tmp`, then rename it over `path`; a write or
 /// rename that fails takes the temporary file away.
 pub(super) fn write_through_temporary(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let temporary = with_suffix(path, TEMPORARY_SUFFIX);
-    let written = write_temporary(&temporary, bytes).and_then(|()| std::fs::rename(&temporary, path));
+    write_through(&with_suffix(path, TEMPORARY_SUFFIX), path, bytes, |from, to| std::fs::rename(from, to))
+}
+
+/// Write `bytes` to `temporary`, then move it to `path` with `rename`; a
+/// write or a move that fails takes the temporary file away.
+pub(in crate::config) fn write_through(
+    temporary: &Path,
+    path: &Path,
+    bytes: &[u8],
+    rename: impl FnOnce(&Path, &Path) -> io::Result<()>,
+) -> io::Result<()> {
+    let written = write_temporary(temporary, bytes).and_then(|()| rename(temporary, path));
     if written.is_err() {
-        let _ = std::fs::remove_file(&temporary);
+        let _ = std::fs::remove_file(temporary);
     }
     written
 }

@@ -82,6 +82,11 @@ pub use hexboard::{
     HistoryOpens, PanelFilter, Pause, exclusion_operations, hexboard_state_path, hexboard_store_path,
     load_hexboard_state, save_hexboard_state,
 };
+#[expect(unused_imports, reason = "nothing records the clipboard yet")]
+pub use hexboard::{
+    BlobError, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
+    StoreError, StoredFile, StoredFormat, WatcherLock,
+};
 #[cfg_attr(not(test), expect(unused_imports, reason = "nothing records the clipboard yet"))]
 pub use hexpick::HEXBOARD_FILE;
 pub use hexsnap::{
