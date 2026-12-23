@@ -32,6 +32,7 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::foreign::grant_foreground;
+use super::input::OWN_INPUT_MARK;
 use super::taskbar::{end_tray_command_look, note_tray_command, tray_commands_on};
 use super::tray::{trace_click, watch_foreground_in_trace};
 use super::{Error, most_recent_error_code};
@@ -111,7 +112,7 @@ fn keyboard_input(key: u16, released: bool) -> INPUT {
                 wScan: 0,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: OWN_INPUT_MARK,
             },
         },
     }

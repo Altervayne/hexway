@@ -16,6 +16,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 
 // -- Crate Imports --
 use super::rules::{InjectedKey, VK_LWIN, VK_RWIN};
+use crate::platform::input::OWN_INPUT_MARK;
 
 const VK_LCONTROL: u32 = 0xA2;
 const VK_LMENU: u32 = 0xA4;
@@ -142,7 +143,7 @@ fn inject_key(vk: u32, down: bool) {
                 wScan: 0,
                 dwFlags: if down { Default::default() } else { KEYEVENTF_KEYUP },
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: OWN_INPUT_MARK,
             },
         },
     };

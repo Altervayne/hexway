@@ -16,6 +16,8 @@ mod rules;
 
 pub use hook::{WinKeyHook, set_config, start};
 pub use rules::{WinChord, WinChordMods, WinKeyConfig};
+#[cfg(test)]
+pub(super) use rules::{HookDirective, HookGate, HookKey, HookRules};
 
 /// The id the masking chord is registered under on the host: an injected
 /// Ctrl+Alt+F24 both masks the swallowed Windows key release and grants

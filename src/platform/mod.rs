@@ -81,7 +81,7 @@ mod reassert_budget;
 mod recording;
 mod region_calendar;
 mod registry_read;
-mod reserved_messages;
+mod reserved_messages; mod ring_input;
 mod run_at_sign_in;
 mod save_dialog;
 mod screen_identity;

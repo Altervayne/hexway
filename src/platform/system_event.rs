@@ -139,6 +139,9 @@ pub enum SystemEvent {
     /// The folder of the Windows taskbar's restore record changed or can no
     /// longer be watched, while the hold stands: a worker's signal.
     RecordFolderChanged,
+    /// A hook of the quick ring heard something: what it was waits in that
+    /// hook's queue.
+    RingInput,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,

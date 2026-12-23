@@ -1,0 +1,179 @@
+//! The keyboard hook of an open ring. It says when the shortcut's main key
+//! comes up, which ends a hold in whatever order the fingers lift, and takes
+//! the ring's own keys from the app in front. It is installed as a ring opens
+//! and gone once it closed; a key still held then is seen through first, so
+//! the app gets none of its repeats. The callback reads one word, asks Windows
+//! the state of a few keys at most, and leaves what it heard in a queue: it
+//! never allocates, never waits, and never says which key passed.
+
+// -- Std Imports --
+use std::cell::Cell;
+use std::sync::Arc;
+
+// -- Windows Imports --
+use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CallNextHookEx, KBDLLHOOKSTRUCT, LLKHF_INJECTED, WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
+};
+
+// -- Crate Imports --
+use super::hook_thread::{HookJob, HookThread, wake_own_thread};
+use super::rules::{KeyEvent, KeyRules, RingOrder, Shortcut};
+use super::shared::{Shared, say_unheard, with_shared};
+use super::RingHeard;
+use crate::config::HotkeyChord;
+use crate::platform::hotkey::virtual_key;
+use crate::platform::input::OWN_INPUT_MARK;
+use crate::platform::milliseconds_since_boot;
+use crate::platform::worker_wakeup::WorkerPoster;
+
+thread_local! {
+    static RULES: Cell<KeyRules> = Cell::new(KeyRules::default());
+}
+
+/// The ring's keyboard hook. Kept for the whole run, it costs nothing while
+/// no ring is open.
+pub struct RingKeysHook {
+    shared: Arc<Shared>,
+    order: RingOrder,
+    thread: Option<HookThread>,
+}
+
+impl RingKeysHook {
+    /// A hook that wakes `poster`'s window. Nothing is installed yet.
+    pub fn new(poster: WorkerPoster) -> RingKeysHook {
+        let shared = Shared::new(poster);
+        RingKeysHook { shared, order: RingOrder::default(), thread: None }
+    }
+
+    /// A ring opened, by `shortcut` or by the side button: hear its keys. A
+    /// shortcut already up again is said as released at once. Returns `false`
+    /// when no hook can run; one Windows refuses later says `Unheard`.
+    pub fn open(&mut self, shortcut: Option<HotkeyChord>) -> bool {
+        // What an earlier ring left unread is not this one's.
+        self.shared.take();
+        self.order = RingOrder { ring: self.order.ring.wrapping_add(1), open: true, shortcut: shortcut.map(Shortcut::from) };
+        self.shared.set_order(self.order.pack());
+        self.shared.keep_running(&mut self.thread, job())
+    }
+
+    /// The ring closed: take nothing more, and end the hook once no key it
+    /// took is held.
+    pub fn close(&mut self) {
+        self.order.open = false;
+        self.shared.set_order(self.order.pack());
+        if let Some(thread) = &self.thread {
+            thread.let_go();
+        }
+    }
+
+    /// What was heard since the last take, oldest first.
+    pub fn take(&self) -> Vec<RingHeard> {
+        self.shared.take()
+    }
+}
+
+impl From<HotkeyChord> for Shortcut {
+    fn from(chord: HotkeyChord) -> Shortcut {
+        // Every virtual key fits a byte.
+        Shortcut { key: virtual_key(chord.key) as u8, control: chord.control, alt: chord.alt, shift: chord.shift }
+    }
+}
+
+fn job() -> HookJob {
+    HookJob {
+        name: "ring-keys",
+        kind: WH_KEYBOARD_LL,
+        procedure: keyboard_hook,
+        look: look_at_shortcut,
+        holds: || RULES.get().holds(),
+        forget: || with_rules(|rules| rules.forget()),
+        lost: say_unheard,
+    }
+}
+
+fn with_rules<Answer>(run: impl FnOnce(&mut KeyRules) -> Answer) -> Answer {
+    let mut rules = RULES.get();
+    let answer = run(&mut rules);
+    RULES.set(rules);
+    answer
+}
+
+/// Whether Windows itself has `key` down, before the event being decided.
+fn is_down(key: u32) -> bool {
+    // SAFETY: reads the system's key state; no pointers.
+    unsafe { GetAsyncKeyState(key as i32) < 0 }
+}
+
+/// The shortcut's main key may have come up before the hook was in, or while
+/// Windows had removed it.
+fn look_at_shortcut() {
+    with_shared(|shared| {
+        let order = RingOrder::unpack(shared.order());
+        let gone_up = with_rules(|rules| rules.awaited(order)).is_some_and(|key| !is_down(key));
+        if let Some(input) = gone_up.then(|| with_rules(|rules| rules.release_shortcut(order))).flatten() {
+            shared.say(milliseconds_since_boot(), input);
+        }
+    });
+}
+
+/// The low-level keyboard hook: decides and returns at once.
+unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let mut swallow = false;
+    if code >= 0 {
+        // SAFETY: Windows hands a KBDLLHOOKSTRUCT with every keyboard event,
+        // valid for the call.
+        let event = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+        with_shared(|shared| {
+            let order = RingOrder::unpack(shared.order());
+            let now = milliseconds_since_boot();
+            let event = KeyEvent {
+                key: event.vkCode,
+                down: matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN),
+                ours: event.flags.0 & LLKHF_INJECTED.0 != 0 && event.dwExtraInfo == OWN_INPUT_MARK,
+                stalled: shared.stalled(now),
+            };
+            let directive = with_rules(|rules| rules.on_key(event, order, is_down));
+            if directive.swallow && !event.down {
+                wake_own_thread();
+            }
+            if let Some(input) = directive.say {
+                shared.say(now, input);
+            }
+            swallow = directive.swallow;
+        });
+        #[cfg(test)]
+        super::probes::note(event.vkCode, matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN), swallow, event.time);
+    }
+    if swallow {
+        return LRESULT(1);
+    }
+    // SAFETY: passes the event on as it came.
+    unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{RingKeysHook, Shortcut};
+    use crate::config::{HotkeyChord, HotkeyKey};
+    use crate::platform::worker_wakeup::WorkerPoster;
+
+    #[test]
+    fn a_hotkey_s_main_key_and_modifiers_become_the_shortcut_heard() {
+        let chord = HotkeyChord { control: true, alt: false, shift: true, key: HotkeyKey::Function(24) };
+        assert_eq!(Shortcut::from(chord), Shortcut { key: 0x87, control: true, alt: false, shift: true });
+    }
+
+    #[test]
+    fn no_thread_runs_before_a_ring_opens_or_when_one_that_never_opened_closes() {
+        let mut hook = RingKeysHook::new(WorkerPoster::nowhere());
+        assert!(hook.thread.is_none());
+        hook.close();
+        assert!(hook.thread.is_none() && hook.take().is_empty());
+    }
+}

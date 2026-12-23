@@ -239,7 +239,7 @@ impl Drop for HotkeyRegistration {
 }
 
 /// The virtual key a chord's key presses.
-fn virtual_key(key: HotkeyKey) -> u32 {
+pub(super) fn virtual_key(key: HotkeyKey) -> u32 {
     match key {
         // Letters and digits are their own upper-case ASCII codes.
         HotkeyKey::Letter(code) | HotkeyKey::Digit(code) => u32::from(code),

@@ -25,6 +25,14 @@ pub struct PhysicalPoint {
     pub y: i32,
 }
 
+// #############
+// # Own input #
+// #############
+
+/// The extra information on every key and button Hexway injects itself, so a
+/// hook of its own on another thread knows them.
+pub(super) const OWN_INPUT_MARK: usize = 0x4858_5759;
+
 // ################
 // # Mouse button #
 // ################

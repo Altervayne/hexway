@@ -214,6 +214,8 @@ impl AppState {
             SystemEvent::ModuleOpenRequested => self.on_module_verbs(),
             SystemEvent::ColourSetChanged => self.on_colour_set_changed(),
             SystemEvent::PlayerFrameReady => self.on_player_frame_ready(),
+            // Nothing opens a ring yet, so no hook runs to be read.
+            SystemEvent::RingInput => {}
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }

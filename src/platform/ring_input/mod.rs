@@ -1,0 +1,77 @@
+//! What the quick ring hears from outside its own window, which never has the
+//! focus: the release of its shortcut and the keys that steer it (`keys_hook`,
+//! a keyboard hook that lives only while a ring is open), and the mouse side
+//! button (`button_hook`, a mouse hook that lives only while that setting is
+//! on). The rules that decide what is taken are pure (`rules`,
+//! `button_rules`). What was heard waits in a queue the hook fills without a
+//! lock (`queue`), and the host is woken by `shared::HEARD`. Each hook runs on
+//! its own thread (`hook_thread`), decides in its callback and never says
+//! which key was pressed. An app picked by the shortcut's release, a taken key
+//! or a click comes to the front as it is; `button_hook` earns that right for
+//! the side button's release as it hands it over.
+
+#![cfg_attr(not(test), expect(dead_code, reason = "nothing opens a ring yet"))]
+
+// Submodules.
+mod button_hook;
+mod button_rules;
+mod hook_thread;
+mod keys_hook;
+#[cfg(test)]
+mod probes;
+mod queue;
+mod rules;
+mod shared;
+
+// -- Std Imports --
+use std::time::Duration;
+
+// -- Crate Imports --
+use super::input::PhysicalPoint;
+
+/// A key an open ring takes from the app in front.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RingKey {
+    Left,
+    Right,
+    Up,
+    Down,
+    Enter,
+    Escape,
+    Backspace,
+    /// 1 to 8, from the top row or the number pad.
+    Digit(u8),
+}
+
+/// The side button the setting gives the ring.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SideButton {
+    Back,
+    Forward,
+}
+
+/// Something heard for the ring. Positions are the pointer's on the virtual
+/// desktop, in physical pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RingInput {
+    /// The main key of the shortcut came up, or was up before the hook was in.
+    /// Over a window run as administrator Windows tells the hook nothing and
+    /// reads every key as up: there this comes as the ring opens, whatever is
+    /// held, and the true release is never heard.
+    ShortcutReleased,
+    /// A first press of a ring key; its repeats are taken and not said.
+    Key(RingKey),
+    /// A press the ring does not take reached the app: the ring closes.
+    OtherKey,
+    ButtonDown(PhysicalPoint),
+    ButtonUp(PhysicalPoint),
+    /// The hook could not be installed or put back: nothing more is heard.
+    Unheard,
+}
+
+/// What was heard and when, on the clock of `milliseconds_since_boot`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RingHeard {
+    pub at: Duration,
+    pub input: RingInput,
+}
