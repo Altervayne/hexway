@@ -128,16 +128,23 @@ impl ModuleHistoryWriter {
     /// Stop the writer and wait for it until `deadline`, as a drop does
     /// with the stop deadline.
     #[cfg(test)]
-    pub(super) fn stop_by(mut self, deadline: std::time::Instant) {
-        self.end_by(deadline);
+    pub(super) fn stop_by(mut self, deadline: std::time::Instant) -> bool {
+        self.end_by(deadline)
     }
 
     /// Stop the writer, waiting for it until `deadline`, and keep it: it
     /// then takes nothing more, as a writer that died.
     #[cfg(test)]
-    pub(in crate::app) fn end_by(&mut self, deadline: std::time::Instant) {
+    pub(in crate::app) fn end_by(&mut self, deadline: std::time::Instant) -> bool {
         self.signal_stop();
-        self.finish_by(deadline);
+        self.finish_by(deadline)
+    }
+
+    /// Stop the writer as a quit does, and fail when only a hang would
+    /// explain that it has not ended.
+    #[cfg(test)]
+    pub(in crate::app) fn quit(mut self) {
+        assert!(self.end_by(std::time::Instant::now() + std::time::Duration::from_secs(60)), "the writer did not stop");
     }
 
     /// Ask the writer to stop once it has written what it was handed,

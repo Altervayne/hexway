@@ -49,7 +49,7 @@ fn note(scratch: &ScratchDirectory, folders: &StoreFolders, settings_text: &str)
     let (entry, payload) = text_note(id.clone(), NOW as i64, WORDS, &settings_of(scratch, settings_text));
     let writer = ModuleHistoryWriter::spawn(folders.clone(), HANDS).expect("started");
     assert!(writer.send(WriterCommand::Add(entry, payload)));
-    drop(writer);
+    writer.quit();
     id
 }
 
@@ -60,7 +60,7 @@ fn purge(folders: &StoreFolders, ids: Vec<EntryId>, scope: PurgeScope) {
     let reply = Arc::new(move |done: PurgeDone| sink.lock().expect("not poisoned").push(done));
     let writer = ModuleHistoryWriter::spawn(folders.clone(), HANDS).expect("started");
     assert!(writer.send(WriterCommand::Purge(PurgeOrder { module: HistoryModule::Hexsnap, ids: ids.clone(), scope, reply: Some(reply) })));
-    drop(writer);
+    writer.quit();
     assert_eq!(*heard.lock().expect("not poisoned"), [PurgeDone { ids, gone: true }]);
 }
 

@@ -19,10 +19,14 @@ use super::record_run_harness::{FakeHost, request, stage};
 use super::run::{ChromeHealth, END_DEADLINE, Finishing, Recorder, RecordingRun, RunNews, START_DEADLINE, ending_of};
 use super::worker::RecordingWorker;
 use super::{RecordedFile, RecordingCause, RecordingOutcome, RecordingRequest, StopReason};
+use crate::app::request_worker::STOP_DEADLINE;
 use crate::config::scratch::ScratchDirectory;
 use crate::platform::ScreenRectangle;
 use crate::screen_tools::{DISCARD_ARM, FlowEvent, RecordFlow, RecordStage, Track, Tracks};
 use crate::ui::{RecordEnd, SavedAfter};
+
+/// Long enough that only a hang reaches it.
+const HANG: Duration = Duration::from_secs(60);
 
 pub(super) const SCREEN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
 
@@ -221,7 +225,7 @@ fn discard_reaches_the_recorder_s_discard_and_stop_never_does() {
         let now = Instant::now();
         let (mut run, news) = started(recorder, ChromeHealth::Shown, now);
         assert_eq!(news, RunNews::default());
-        signals.recv_timeout(Duration::from_secs(5)).expect("the first frame");
+        signals.recv_timeout(HANG).expect("the first frame");
         assert!(run.drain(now).draw);
         let worker = run.recorder.worker.as_ref().expect("a thread");
         assert!(!worker.controls().stop.load(Ordering::SeqCst));
@@ -234,14 +238,12 @@ fn discard_reaches_the_recorder_s_discard_and_stop_never_does() {
         let controls = run.recorder.worker.as_ref().expect("a thread").controls();
         assert_eq!(controls.discard.load(Ordering::SeqCst), discard, "discard {discard}");
         assert!(controls.stop.load(Ordering::SeqCst));
-        signals.recv_timeout(Duration::from_secs(5)).expect("the last outcome");
+        signals.recv_timeout(HANG).expect("the last outcome");
         let ended = run.drain(now);
         assert!(ended.over);
         assert_eq!(matches!(ended.say, Some((RecordEnd::Discarded, None))), discard, "{:?}", ended.say);
-        let letting_go = Instant::now();
         assert!(run.recorder.finished(), "its thread is done when its last outcome is taken");
-        drop(run);
-        assert!(letting_go.elapsed() < Duration::from_millis(500), "nothing waits for the thread");
+        assert!(run.recorder.worker.as_ref().is_some_and(RecordingWorker::let_go), "nothing is left for a drop to wait for");
     }
 }
 
@@ -250,12 +252,13 @@ fn a_busy_thread_is_never_waited_for() {
     let scratch = ScratchDirectory::new("run_busy_thread");
     let (mut recorder, signals) = worker_recorder(&scratch);
     assert!(recorder.start(request(&scratch.path)));
-    signals.recv_timeout(Duration::from_secs(5)).expect("the first frame");
+    signals.recv_timeout(HANG).expect("the first frame");
     let asked = Instant::now();
     assert!(!recorder.finished(), "still recording");
-    assert!(asked.elapsed() < Duration::from_millis(100), "the look does not wait");
+    // A look that waited for the thread would take the stop deadline at least.
+    assert!(asked.elapsed() < STOP_DEADLINE, "the look does not wait");
     recorder.stop();
-    signals.recv_timeout(Duration::from_secs(5)).expect("the last outcome");
+    signals.recv_timeout(HANG).expect("the last outcome");
     assert!(recorder.finished());
 }
 

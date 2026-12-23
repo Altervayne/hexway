@@ -74,7 +74,8 @@ fn two_processes_keep_each_other_s_adds_and_never_bring_back_what_the_other_remo
     for (writer, command) in [(&lone, &lone_one), (&hexway, &hexway_one), (&lone, &lone_two), (&hexway, &hexway_two)] {
         assert!(writer.send(command.clone()));
     }
-    drop((lone, hexway));
+    lone.quit();
+    hexway.quit();
     assert_eq!(listed(&folders.hexsnap), sorted(&[&lone_one, &lone_two, &hexway_one, &hexway_two]));
 
     // The lone window removes Hexway's first capture while Hexway writes back
@@ -84,9 +85,9 @@ fn two_processes_keep_each_other_s_adds_and_never_bring_back_what_the_other_remo
     assert!(hexway.send(WriterCommand::Moved(id_of(&hexway_one), moved.clone())));
     assert!(lone.send(purge(&[&hexway_one], PurgeScope::Entries)));
     assert!(hexway.send(hexway_three.clone()));
-    drop(lone);
+    lone.quit();
     assert!(hexway.send(WriterCommand::Moved(id_of(&hexway_one), moved)));
-    drop(hexway);
+    hexway.quit();
     assert_eq!(listed(&folders.hexsnap), sorted(&[&lone_one, &lone_two, &hexway_two, &hexway_three]), "removed stays removed");
 
     // Hexway clears what it listed while the lone program captures again.
@@ -94,7 +95,8 @@ fn two_processes_keep_each_other_s_adds_and_never_bring_back_what_the_other_remo
     let (lone, hexway) = both(&folders);
     assert!(hexway.send(purge(&[&lone_one, &lone_two, &hexway_two, &hexway_three], PurgeScope::Everything)));
     assert!(lone.send(lone_three.clone()));
-    drop((lone, hexway));
+    lone.quit();
+    hexway.quit();
     assert_eq!(listed(&folders.hexsnap), [id_of(&lone_three)], "the Clear spares the add it never read");
     let store = std::fs::read_to_string(store_path(&folders.hexsnap)).expect("folded");
     assert!(!store.contains(&id_of(&hexway_one).section()), "{store}");

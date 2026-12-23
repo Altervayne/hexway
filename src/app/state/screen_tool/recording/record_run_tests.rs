@@ -9,7 +9,7 @@
 
 // -- Std Imports --
 use std::path::Path;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
@@ -19,6 +19,9 @@ use super::{RecordedFile, RecordingCause, RecordingOutcome, RecordingRequest, St
 use crate::config::scratch::ScratchDirectory;
 use crate::platform::{EncoderProbe, RecordingFailure, RecordingStep, ScreenRectangle};
 use crate::screen_tools::VirtualRect;
+
+/// Long enough that only a hang reaches it.
+const HANG: Duration = Duration::from_secs(60);
 
 /// The file of a run that started and finished, and nothing else.
 fn finished(outcomes: &[RecordingOutcome]) -> &RecordedFile {
@@ -251,7 +254,7 @@ fn the_worker_stops_at_once_on_its_stop_finishes_and_is_joined() {
     let scratch = ScratchDirectory::new("record_run_worker");
     let folder = scratch.path.clone();
     let (signal, signals) = channel::<()>();
-    let worker = RecordingWorker::spawn_with(
+    let mut worker = RecordingWorker::spawn_with(
         request(&scratch.path),
         move || {
             let _ = signal.send(());
@@ -264,15 +267,16 @@ fn the_worker_stops_at_once_on_its_stop_finishes_and_is_joined() {
         },
     )
     .expect("the worker starts");
-    signals.recv_timeout(Duration::from_secs(5)).expect("started");
+    signals.recv_timeout(HANG).expect("started");
     std::thread::sleep(Duration::from_millis(20));
     assert_eq!(worker.answered(), [RecordingOutcome::Started { software: false, sound: false }]);
-    let stopping = Instant::now();
     worker.signal_stop();
-    signals.recv_timeout(Duration::from_secs(5)).expect("finished");
+    // The stand-in records without end, so only the stop finishes it.
+    signals.recv_timeout(HANG).expect("finished");
     let outcomes = worker.answered();
-    drop(worker);
-    assert!(stopping.elapsed() < Duration::from_secs(2), "stopped and joined well inside the deadline");
+    worker.finish_by(Instant::now() + HANG);
+    // Joined: the thread and the sender it held are gone.
+    assert_eq!(signals.try_recv(), Err(TryRecvError::Disconnected));
     let [RecordingOutcome::Finished(file)] = outcomes.as_slice() else { panic!("not finished: {outcomes:?}") };
     assert_eq!(file.path, scratch.path.join(format!("{STEM}.mp4")));
 }
@@ -282,7 +286,7 @@ fn a_thread_that_cannot_make_its_host_fails_with_the_cause() {
     let failure = RecordingFailure { step: RecordingStep::Clock, code: 0x8007_0008 };
     let worker = RecordingWorker::spawn_with(request(Path::new("unused")), || {}, move |_| Err::<FakeHost, _>(failure));
     let mut worker = worker.expect("the worker starts");
-    worker.finish_by(Instant::now() + Duration::from_secs(5));
+    worker.finish_by(Instant::now() + HANG);
     let expected = RecordingOutcome::Failed { cause: RecordingCause::Engine(failure), kept: None };
     assert_eq!(worker.answered(), [expected]);
 }

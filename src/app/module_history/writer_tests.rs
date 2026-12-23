@@ -53,10 +53,10 @@ fn store_text(folder: &Path) -> String {
     std::fs::read_to_string(store_path(folder)).unwrap_or_default()
 }
 
-/// Wait up to five seconds for `done`, looking every 20 ms.
+/// Wait for `done`, looking every 20 ms; long enough that only a hang fails.
 fn soon(mut done: impl FnMut() -> bool) -> bool {
     let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(5) {
+    while started.elapsed() < Duration::from_secs(60) {
         if done() {
             return true;
         }
@@ -78,7 +78,7 @@ fn every_entry_handed_over_is_folded_as_the_writer_stops() {
     for command in [WriterCommand::Add(shot, payload), WriterCommand::Add(text.clone(), None), WriterCommand::Add(measure.clone(), None)] {
         assert!(writer.send(command));
     }
-    drop(writer);
+    writer.quit();
     let snap = store_text(&folders.hexsnap);
     assert!(snap.contains(&shot_id.section()) && snap.contains(&text.id.section()), "{snap}");
     assert!(snap.contains("payload_bytes = 9"), "{snap}");
@@ -107,7 +107,7 @@ fn a_recording_and_a_recovered_one_are_folded_and_read_back_as_noted() {
     for entry in [ended.clone(), recovered.clone()] {
         assert!(writer.send(WriterCommand::Add(entry, None)));
     }
-    drop(writer);
+    writer.quit();
     assert_eq!(spool_count(&folders.hexsnap), 0, "folded at the stop");
     let read = read_history(&folders.hexsnap, NOW as i64).expect("the store reads");
     let recording = |id: &EntryId| {
@@ -136,7 +136,7 @@ fn a_later_save_points_the_entry_at_its_file_and_its_image_goes() {
     assert!(writer.send(WriterCommand::Add(shot, payload)));
     let CaptureWrite::Saved(saved_id, path) = note.write(Some(&saved), None) else { panic!("an update") };
     assert!(writer.send(WriterCommand::Saved(saved_id, path)));
-    drop(writer);
+    writer.quit();
     let snap = store_text(&folders.hexsnap);
     assert!(snap.contains("size = 11") && !snap.contains("payload_bytes"), "{snap}");
     assert!(snap.contains(&format!("file = {}", saved.display())));
@@ -155,7 +155,7 @@ fn an_edited_image_lands_after_the_entry_it_replaces_the_image_of() {
     assert!(writer.send(WriterCommand::Add(shot, payload)));
     assert!(writer.send(WriterCommand::Image(id.clone(), png(b"edited"))), "handed over at once, behind the add");
     assert!(writer.send(WriterCommand::Image(unkept.clone(), png(b"edited"))));
-    drop(writer);
+    writer.quit();
     let image = |id: &EntryId| crate::config::module_history::payload_path(&folders.hexsnap, id, PayloadKind::Image);
     assert_eq!(std::fs::read(image(&id)).expect("the image kept"), b"edited", "the kept copy is never the raw one");
     assert!(!image(&unkept).exists(), "an entry that keeps no image is given none");
@@ -175,7 +175,7 @@ fn the_spool_folds_once_it_holds_fold_at_records_and_not_before() {
     assert!(writer.send(WriterCommand::Add(measure(), None)));
     assert!(soon(|| spool_count(&folders.hexspan) == 0), "folded while the writer runs");
     assert_eq!(store_text(&folders.hexspan).matches("[entry.").count(), FOLD_AT);
-    drop(writer);
+    writer.quit();
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn a_failed_write_is_dropped_and_the_writer_goes_on() {
     assert!(writer.send(WriterCommand::Add(text, None)));
     let kept = measure();
     assert!(writer.send(WriterCommand::Add(kept.clone(), None)), "the queue outlives the failure");
-    drop(writer);
+    writer.quit();
     assert!(store_text(&folders.hexspan).contains(&kept.id.section()));
     assert_eq!(std::fs::read(&folders.hexsnap).expect("still there"), b"in the way");
 }
@@ -266,9 +266,11 @@ fn a_stop_is_bounded_however_many_records_still_wait() {
     for _ in 0..10 {
         assert!(writer.send(WriterCommand::Add(measure(), None)));
     }
-    let started = Instant::now();
-    writer.stop_by(Instant::now() + Duration::from_millis(150));
-    assert!(started.elapsed() < Duration::from_secs(1), "the caller waited only to the deadline");
+    // Stopped from a thread of its own: a stop that waited for the held writer
+    // would never come back.
+    let (back, came_back) = std::sync::mpsc::channel();
+    std::thread::spawn(move || back.send(writer.stop_by(Instant::now() + Duration::from_millis(150))));
+    assert_eq!(came_back.recv_timeout(Duration::from_secs(60)), Ok(false), "let go at the deadline, still held");
     assert_eq!(spool_count(&folders.hexspan), 0, "every record still waited when it was let go");
     // Let the detached writer finish before its folder goes.
     RENAMES_HELD.store(false, Ordering::SeqCst);

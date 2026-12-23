@@ -68,7 +68,7 @@ fn a_clear_takes_only_the_ids_it_gathered_and_keeps_the_capture_files() {
     assert!(writer.send(later));
     let heard = Arc::new(Mutex::new(Vec::new()));
     assert!(writer.send(purge_of(gathered.clone(), &heard)));
-    drop(writer);
+    writer.quit();
     assert_eq!(*heard.lock().expect("not poisoned"), [PurgeDone { ids: gathered.clone(), gone: true }]);
     let read = read_history(&folders.hexsnap, NOW as i64).expect("the store reads");
     let held: Vec<&EntryId> = read.entries.iter().map(|entry| &entry.id).collect();
@@ -86,14 +86,14 @@ fn a_store_another_writer_holds_keeps_every_entry_and_the_reply_says_so() {
     let id = id_of(&add);
     let writer = ModuleHistoryWriter::spawn(folders.clone(), HANDS).expect("started");
     assert!(writer.send(add));
-    drop(writer);
+    writer.quit();
     let mut lock_name = store_path(&folders.hexsnap).into_os_string();
     lock_name.push(".lock");
     let held = OpenOptions::new().write(true).create(true).truncate(false).share_mode(0).open(lock_name).expect("the lock opens");
     let heard = Arc::new(Mutex::new(Vec::new()));
     let writer = ModuleHistoryWriter::spawn(folders.clone(), HANDS).expect("started");
     assert!(writer.send(purge_of(vec![id.clone()], &heard)));
-    drop(writer);
+    writer.quit();
     drop(held);
     assert_eq!(*heard.lock().expect("not poisoned"), [PurgeDone { ids: vec![id.clone()], gone: false }]);
     let read = read_history(&folders.hexsnap, NOW as i64).expect("the store reads");

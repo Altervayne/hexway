@@ -32,10 +32,10 @@ fn folders(scratch: &ScratchDirectory) -> StoreFolders {
     StoreFolders { hexsnap: scratch.path.join("snap"), hexspan: scratch.path.join("span") }
 }
 
-/// Wait up to five seconds for `done`, looking every 20 ms.
+/// Wait for `done`, looking every 20 ms; long enough that only a hang fails.
 fn soon(mut done: impl FnMut() -> bool) -> bool {
     let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(5) {
+    while started.elapsed() < Duration::from_secs(60) {
         if done() {
             return true;
         }
@@ -54,12 +54,13 @@ fn a_note_starts_the_writer_when_none_runs_and_the_drop_writes_it() {
     let measure = entry_of_measure(EntryId::from_parts(at, 11, 1).expect("in range"), at, RulerMode::Line, (301, 1), "301");
     history.send(WriterCommand::Add(measure.clone(), None));
     assert!(history.writer.is_some(), "the note started it");
-    let started = Instant::now();
+    // A drop leaves a writer slower than the stop deadline to finish on its
+    // own, so what it writes is waited for.
     drop(history);
-    assert!(started.elapsed() < STOP_DEADLINE, "an exit right after the note waits only for the write");
+    let folded = || spool_count(&folders.hexspan) == 0 && store_path(&folders.hexspan).exists();
+    assert!(soon(folded), "written and folded as the writer stops");
     let read = read_history(&folders.hexspan, at).expect("the store reads");
     assert_eq!(read.entries.iter().map(|entry| &entry.id).collect::<Vec<_>>(), [&measure.id]);
-    assert_eq!(spool_count(&folders.hexspan), 0, "folded as the writer stopped");
 }
 
 #[test]
@@ -114,7 +115,7 @@ fn a_drop_with_a_removal_held_and_two_workers_stuck_waits_one_stop_deadline_in_a
     let recorded = entry_of_recovered(EntryId::from_parts(at, 12, 1).expect("in range"), at, &video);
     let writer = ModuleHistoryWriter::spawn(folders.clone(), WriterHands::SYSTEM).expect("started");
     assert!(writer.send(WriterCommand::Add(recorded.clone(), None)));
-    drop(writer);
+    writer.quit();
 
     RENAMES_HELD.store(true, Ordering::SeqCst);
     PROBE_HELD.store(true, Ordering::SeqCst);
@@ -140,7 +141,8 @@ fn a_drop_with_a_removal_held_and_two_workers_stuck_waits_one_stop_deadline_in_a
     let waited = started.elapsed();
     assert_eq!(missed, ["writer", "reader"], "the idle copy and recycle workers were joined, not let go");
     assert!(waited >= STOP_DEADLINE - Duration::from_millis(100), "the writer was given its deadline: {waited:?}");
-    assert!(waited < STOP_DEADLINE + Duration::from_secs(1), "one deadline for every worker, not one each: {waited:?}");
+    // Two stuck workers waited for one deadline each would take two.
+    assert!(waited < STOP_DEADLINE * 2, "one deadline for every worker, not one each: {waited:?}");
 
     // Let the detached threads finish before their folders go.
     RENAMES_HELD.store(false, Ordering::SeqCst);

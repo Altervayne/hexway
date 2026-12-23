@@ -291,7 +291,8 @@ mod tests {
         let folders = StoreFolders { hexsnap: scratch.path.join("snap"), hexspan: scratch.path.join("span") };
         let mut history = ModuleHistoryApp::new(Some(folders.clone()), WriterHands::SYSTEM);
         assert!(history.start_writer());
-        history.writer.as_mut().expect("started").end_by(Instant::now() + Duration::from_secs(5));
+        let dying = history.writer.as_mut().expect("started");
+        assert!(dying.end_by(Instant::now() + Duration::from_secs(60)), "it ended");
         let measure = |counter| {
             let id = EntryId::from_parts(1_794_560_400, 9, counter).expect("in range");
             WriterCommand::Add(entry_of_measure(id, 1_794_560_400, RulerMode::Box, (3, 4), "3 x 4"), None)
@@ -299,7 +300,7 @@ mod tests {
         history.send(measure(1));
         assert!(history.said.stopped && history.writer.is_some(), "said, and a new writer runs");
         history.send(measure(2));
-        drop(history);
+        history.writer.take().expect("the new writer").quit();
         let store = std::fs::read_to_string(store_path(&folders.hexspan)).expect("folded at the stop");
         assert_eq!(store.matches("[entry.").count(), 2, "the note the dead writer missed landed too: {store}");
     }

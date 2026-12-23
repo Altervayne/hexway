@@ -296,6 +296,7 @@ mod tests {
     use crate::platform::{ComApartment, FileIdentity, FileLook, ImagePixels, ReplaceRefused};
     use std::path::PathBuf;
     use std::sync::Arc;
+    use std::time::{Duration, Instant};
 
     const ID: [u8; 16] = [7; 16];
 
@@ -415,13 +416,14 @@ mod tests {
     #[test]
     fn every_job_handed_over_is_served_when_the_worker_stops() {
         let scratch = ScratchDirectory::new("snap_edit_stop");
-        let worker = EditWorker::start(|| {}).expect("a worker");
+        let mut worker = EditWorker::start(|| {}).expect("a worker");
         let outcomes = Arc::clone(&worker.outcomes);
         for editor in 0..4 {
             let to = WriteTo::Beside { folder: scratch.path.clone(), stem: "shot (edited)".to_owned() };
             assert!(worker.request(EditRequest { editor, job: EditJob::Write { image: image(), to }, entry: None }));
         }
-        drop(worker);
+        worker.signal_stop(false);
+        assert!(worker.finish_by(Instant::now() + Duration::from_secs(60)), "it stopped");
         let answers = std::mem::take(&mut *outcomes.lock().expect("answers"));
         assert_eq!(answers.iter().map(|outcome| outcome.editor).collect::<Vec<_>>(), [0, 1, 2, 3], "in order");
         assert!(answers.iter().all(|outcome| matches!(outcome.answer, EditAnswer::Written(Ok(Written { .. })))));

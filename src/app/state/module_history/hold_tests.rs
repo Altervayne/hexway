@@ -14,7 +14,7 @@ use super::ModuleHistoryApp;
 use super::hold::{HistoryHold, HoldKind};
 use crate::app::module_history::{FeedItem, ReadAnswer, StoreFolders, UNTIMED, WriterCommand, WriterHands, entry_of_measure, entry_of_text};
 use crate::config::{HexColour, RulerMode};
-use crate::config::module_history::{EntryId, FileState, read_history};
+use crate::config::module_history::{EntryId, FileState, read_history, spool_count};
 use crate::config::scratch::ScratchDirectory;
 
 const NOON: i64 = 1_794_560_400;
@@ -164,6 +164,16 @@ fn the_entries_still_held_as_the_history_drops_are_written_by_the_writer() {
     history.send(WriterCommand::Add(held.clone(), None));
     history.hold = Some(HistoryHold::new(vec![FeedItem::Entry(held)], HoldKind::Remove, Instant::now()));
     drop(history);
+    // A drop leaves a writer slower than the stop deadline to finish on its
+    // own, so what it writes is waited for; only a hang reaches the limit.
+    let written = || {
+        spool_count(&folders.hexspan) == 0
+            && read_history(&folders.hexspan, now).is_ok_and(|read| read.entries.iter().map(|entry| &entry.id).eq([&kept.id]))
+    };
+    let began = Instant::now();
+    while !written() && began.elapsed() < Duration::from_secs(60) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
     let read = read_history(&folders.hexspan, now).expect("the store reads");
     let ids: Vec<&EntryId> = read.entries.iter().map(|entry| &entry.id).collect();
     assert_eq!(ids, [&kept.id], "the held one was purged within the writer's stop");

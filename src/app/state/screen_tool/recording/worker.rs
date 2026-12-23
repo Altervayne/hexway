@@ -159,6 +159,12 @@ impl RecordingWorker {
         }
     }
 
+    /// Whether the thread was let go of, so nothing waits for it any more.
+    #[cfg(test)]
+    pub(super) fn let_go(&self) -> bool {
+        self.thread.is_none()
+    }
+
     /// The controls the thread reads.
     #[cfg(test)]
     pub(super) fn controls(&self) -> &RecordingControls {
