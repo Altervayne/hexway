@@ -224,18 +224,28 @@ mod tests {
     #[test]
     fn a_stuck_call_bounds_its_caller_refuses_reads_at_once_and_lets_the_newest_set_land_last() {
         static STUCK: AtomicBool = AtomicBool::new(true);
+        static BEGUN: AtomicBool = AtomicBool::new(false);
         static MADE: Mutex<Vec<StateCall>> = Mutex::new(Vec::new());
         static LINE: StateLine = StateLine::new(|call| {
+            BEGUN.store(true, Ordering::SeqCst);
             while STUCK.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(2));
             }
             MADE.lock().expect("no panic holds it").push(call);
             Some(0)
         });
-        assert_eq!(LINE.ask(StateCall::Set(3), SHORT), None, "Explorer holds the first");
-        let began = Instant::now();
-        assert_eq!(LINE.ask(StateCall::Read, LONG), None);
-        assert!(began.elapsed() < LONG / 2, "refused at once, not at its bound");
+        // Under way before anyone gives up on it: only then is it late. It
+        // ends only once every caller below has returned.
+        assert_eq!(LINE.ask_waking(StateCall::Set(3), SHORT, None), None);
+        while !BEGUN.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(LINE.ask(StateCall::Read, SHORT), None, "Explorer holds the first, and its caller is back");
+        // Refused at once: a read that waited here would have no bound to
+        // come back at.
+        let (back, came_back) = std::sync::mpsc::channel();
+        std::thread::spawn(move || back.send(LINE.ask(StateCall::Read, Duration::MAX)));
+        assert_eq!(came_back.recv_timeout(LONG), Ok(None), "refused, not queued behind the stuck call");
         assert_eq!(LINE.ask(StateCall::Set(1), SHORT), None);
         assert_eq!(LINE.ask(StateCall::Set(2), SHORT), None);
         STUCK.store(false, Ordering::SeqCst);
