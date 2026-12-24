@@ -40,6 +40,7 @@ impl Debug for CapturedFormat {
 #[derive(Debug, Default)]
 pub struct Capture {
     /// The file name of the program that owned the clipboard, when known.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing stores a capture yet"))]
     pub source: Option<String>,
     pub formats: Vec<CapturedFormat>,
     /// The formats left out for their size.

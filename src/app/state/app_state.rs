@@ -11,7 +11,7 @@ use super::{account, bar_retry, calendar, history_edit, hotkey_sync, language, s
 use super::{apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
 use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
 use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
-use super::{module_history, takeover, tray};
+use super::{hexboard, module_history, takeover, tray};
 use crate::app::{standalone::AppRole, workers::WorkerSupervisor};
 use crate::config::{EditLabel, History, SystemIdSource};
 use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, WinKeyMaskChord, Window, WindowWatch};
@@ -99,6 +99,8 @@ pub struct AppState {
     /// beside every other worker (`quit_stops`), so what it was handed is
     /// written within the budget they share.
     pub(super) module_history: module_history::ModuleHistoryApp,
+    /// The clipboard history: its watch, stopped beside the workers.
+    pub(super) hexboard: hexboard::HexboardSide,
     /// The background workers, every one stopped as the state drops, before
     /// any field (`quit_stops`): each is joined, or, still busy at its
     /// deadline, let go to the process exit. One let go may post to the host

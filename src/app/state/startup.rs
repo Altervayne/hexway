@@ -128,6 +128,7 @@ impl AppState {
             takeover: Default::default(),
             tray: Default::default(),
             module_history: ModuleHistoryApp::new(StoreFolders::local(), WriterHands::SYSTEM),
+            hexboard: Default::default(),
             workers: WorkerSupervisor::new(),
             hotkey: None,
             win_key: None,
@@ -185,6 +186,7 @@ impl AppState {
         self.say_start_net(crate::config::StartNet::Clear);
         self.start_module_history();
         self.start_history_pip();
+        self.begin_hexboard();
         self.recover_recordings();
         self.look_at_sound();
         super::setup::open_setup_and_takeover(self);

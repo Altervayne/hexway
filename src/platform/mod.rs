@@ -26,6 +26,7 @@ mod capture;
 mod capture_exclusion;
 mod click_through_windows;
 mod clipboard;
+mod clipboard_exports;
 mod clipboard_watch;
 mod com;
 mod consent;
@@ -135,11 +136,10 @@ pub use window_region::{cursor_position, mouse_button_held, set_cursor_position}
 pub use capture::{
     GrabFailure, default_screenshots_folder, encode_image, flush_composition, grab_screen, hdr_screens, scale_image,
 };
-pub use capture::{CopyFailure, copy_image, copy_image_unlisted};
 #[cfg_attr(test, expect(unused_imports, reason = "the recorder's tests save into a scratch folder of their own"))]
 pub use capture::default_recordings_folder;
 pub use capture::{existing_recordings_folder, shown_recordings_folder, shown_screenshots_folder};
-pub use clipboard::{clipboard_sequence, copy_file, copy_text, copy_text_local, paste_text};
+pub use clipboard_exports::*;
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use error::Error;
 pub use com::{ComApartment, OleSession};

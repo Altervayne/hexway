@@ -54,7 +54,7 @@ fn closes(clipboard: &FakeClipboard) -> Step<'_> {
 
 /// A watch that has no thread of its own, for its orders and rules.
 fn watch_over(shared: &Arc<Shared>) -> ClipboardWatch {
-    ClipboardWatch { shared: Arc::clone(shared), window: 0, thread: None }
+    ClipboardWatch { shared: Arc::clone(shared), thread: None }
 }
 
 #[test]

@@ -18,12 +18,13 @@ mod state;
 mod tokens;
 
 pub use exclusions::{Exclusion, ExclusionRefused, exclusion_operations};
-pub(in crate::config) use exclusions::read_exclusions;
+pub(in crate::config) use exclusions::{is_exclusion_record, read_exclusions};
 pub use history::{
     BlobError, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
     StoreError, StoredFile, StoredFormat, WatcherLock,
 };
 pub use keys::{HexboardKey, HexboardSettings};
+pub(in crate::config) use keys::is_hexboard_key;
 pub(in crate::config) use keys::read_settings as read_board_settings;
 pub use paths::{hexboard_state_path, hexboard_store_path};
 pub use state::{HexboardState, HexboardStateChange, load_hexboard_state, save_hexboard_state};

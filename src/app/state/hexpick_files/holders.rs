@@ -128,7 +128,7 @@ impl AppState {
             }
             // Routed by its key: the picker's to Hexpick's file, the ruler's to
             // Hexspan's, the capture's to Hexsnap's.
-            SettingsFile::Hexpick | SettingsFile::Hexspan | SettingsFile::Hexsnap => {
+            SettingsFile::Hexpick | SettingsFile::Hexspan | SettingsFile::Hexsnap | SettingsFile::Hexboard => {
                 self.commit_hexpick_change(label, operations, None);
             }
         }

@@ -87,7 +87,6 @@ pub use hexboard::{
     BlobError, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
     StoreError, StoredFile, StoredFormat, WatcherLock,
 };
-#[cfg_attr(not(test), expect(unused_imports, reason = "nothing records the clipboard yet"))]
 pub use hexpick::HEXBOARD_FILE;
 pub use hexsnap::{
     CaptureAfter, CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,

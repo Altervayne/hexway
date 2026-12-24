@@ -39,6 +39,7 @@ mod flyout_actions;
 mod flyout_choices;
 mod flyout_input;
 mod held_ids;
+mod hexboard;
 mod hexpick_files;
 mod history_edit;
 mod history_edit_run;

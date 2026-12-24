@@ -5000,6 +5000,9 @@ hexspan_in_use = Un autre programme utilise les paramètres de Hexspan : ce chan
 hexsnap_not_saved = Les paramètres de Hexsnap n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
 hexsnap_unreadable = Le fichier de paramètres de Hexsnap est illisible : il reste tel quel et rien n'est enregistré.
 hexsnap_in_use = Un autre programme utilise les paramètres de Hexsnap : ce changement n'a pas été enregistré.
+hexboard_not_saved = Les paramètres de Hexboard n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
+hexboard_unreadable = Le fichier de paramètres de Hexboard est illisible : il reste tel quel et rien n'est enregistré.
+hexboard_in_use = Un autre programme utilise les paramètres de Hexboard : ce changement n'a pas été enregistré.
 
 [settings.group]
 hexsnap = Hexsnap

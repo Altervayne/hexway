@@ -138,13 +138,11 @@ impl HexpickStore {
 
     /// Hexboard's settings, defaults filled in; the defaults for any other
     /// file.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
     pub fn board_settings(&self) -> &HexboardSettings {
         &self.board
     }
 
     /// The apps Hexboard's file never keeps, in order.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
     pub fn exclusions(&self) -> &[Exclusion] {
         &self.exclusions
     }

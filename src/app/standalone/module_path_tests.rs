@@ -12,7 +12,7 @@ fn method_body<'a>(source: &'a str, name: &str) -> &'a str {
 }
 
 /// Every call the module path must never make.
-const NEVER: [&str; 9] = [
+const NEVER: [&str; 10] = [
     "guard_taskbar",
     "follow_tray_role",
     "open_setup_and_takeover",
@@ -21,6 +21,7 @@ const NEVER: [&str; 9] = [
     "spawn_settings_workers",
     "spawn_workers",
     "after_started",
+    "begin_hexboard",
     "self.start()",
 ];
 

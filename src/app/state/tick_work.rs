@@ -37,6 +37,7 @@ impl AppState {
                 self.calendar_moment_ticked();
                 self.tick_status();
                 self.tick_takeover();
+                self.tick_hexboard();
                 self.click_net_tick();
                 self.mark_busy_for_setup();
                 self.release_overdue_app_icons();
@@ -198,6 +199,7 @@ impl AppState {
             SystemEvent::Resumed => {
                 self.on_resumed();
                 self.on_life_event(event);
+                self.on_hexboard_resumed();
             }
             SystemEvent::SessionLocked | SystemEvent::SessionUnlocked | SystemEvent::Suspending => {
                 self.on_life_event(event)
@@ -216,6 +218,7 @@ impl AppState {
             SystemEvent::PlayerFrameReady => self.on_player_frame_ready(),
             // Nothing opens a ring yet, so no hook runs to be read.
             SystemEvent::RingInput => {}
+            SystemEvent::ClipboardCaptured => self.on_clipboard_captured(),
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }

@@ -14,6 +14,7 @@ pub(in crate::app::state) enum SettingsFile {
     Hexpick,
     Hexspan,
     Hexsnap,
+    Hexboard,
 }
 
 /// The steps that can be undone and redone, by file and id, newest last.

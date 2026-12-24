@@ -38,6 +38,7 @@ fn a_stuck_part_is_killed() {
 /// Each runs in its own process, on its own window station.
 mod parts {
     // -- Std Imports --
+    use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
 
     // -- Crate Imports --
@@ -65,11 +66,16 @@ mod parts {
     fn start(rules: WatchRules) -> ClipboardWatch {
         assert_private();
         let deadline = Instant::now() + PATIENCE;
-        ClipboardWatch::start_by(deadline, rules, |shared, ready| {
+        let watch = ClipboardWatch::on_thread(rules, |shared| {
             enter_thread();
-            run_clipboard_thread(shared, &|| {}, ready);
+            run_clipboard_thread(&shared, &|| {});
         })
-        .expect("the watch starts")
+        .expect("the thread starts");
+        while watch.shared.window.load(Ordering::SeqCst) == 0 {
+            assert!(!watch.has_failed() && Instant::now() < deadline, "the watch listens");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        watch
     }
 
     fn wait_for_captures(watch: &ClipboardWatch) -> Captures {

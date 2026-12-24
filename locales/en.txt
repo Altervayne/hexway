@@ -6472,6 +6472,10 @@ hexspan_in_use = Another program is using Hexspan's settings, so this change was
 hexsnap_not_saved = Hexsnap's settings could not be saved, so this change lasts until Hexway quits.
 hexsnap_unreadable = Hexsnap's settings file cannot be read, so it is left as it is and nothing is saved.
 hexsnap_in_use = Another program is using Hexsnap's settings, so this change was not saved.
+# The status line's three messages, for Hexboard's file.
+hexboard_not_saved = Hexboard's settings could not be saved, so this change lasts until Hexway quits.
+hexboard_unreadable = Hexboard's settings file cannot be read, so it is left as it is and nothing is saved.
+hexboard_in_use = Another program is using Hexboard's settings, so this change was not saved.
 
 [settings.group]
 hexsnap = Hexsnap

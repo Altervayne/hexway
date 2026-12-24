@@ -112,6 +112,7 @@ impl AppState {
         let (asked, first) = exit_ask(self.screen_tool.lifecycle.exit_asked, Instant::now());
         self.screen_tool.lifecycle.exit_asked = Some(asked);
         if first {
+            self.hexboard.end_for_quit();
             self.stop_recording_for(SavedAfter::Asked);
         }
     }

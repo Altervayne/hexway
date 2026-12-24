@@ -5,7 +5,8 @@
 //! A ruler change made while the start's copy failed holds unsaved, and the
 //! copy is tried again before Hexspan's file is first written, so the old
 //! keys are never lost. A Hexsnap key lands in Hexsnap's file alone, and Undo
-//! takes the newest step of any of the four files.
+//! takes the newest step of any file. A Hexboard key and an exclusion land in
+//! Hexboard's file alone, and its rules are read back from it.
 
 // -- Crate Imports --
 use super::SettingsFile;
@@ -15,8 +16,8 @@ use super::sides::SIDES;
 use crate::app::state::settings_window::SettingsApp;
 use crate::config::scratch::ScratchDirectory;
 use crate::config::{
-    CopyFormat, HexpickKey, HexsnapKey, RulerCopy, RulerMode, RulerUnit, SettingsPaths, SnipOpens, StoreOperation,
-    countdown_operation, folder_operation, operations_by_file,
+    CopyFormat, HexboardKey, HexpickKey, HexsnapKey, RulerCopy, RulerMode, RulerUnit, SettingsPaths, SnipOpens,
+    StoreOperation, countdown_operation, exclusion_operations, folder_operation, operations_by_file,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
@@ -34,10 +35,11 @@ fn write(paths: &SettingsPaths, bytes: &[u8]) {
 }
 
 /// Every side read from scratch files, as the app reads them at startup;
-/// Hexsnap's file is a scratch one of its own, absent.
+/// Hexsnap's and Hexboard's files are scratch ones of their own, absent unless a
+/// test writes them.
 fn sides(scratch: &ScratchDirectory, hexpick: &SettingsPaths, hexspan: &SettingsPaths) -> SettingsApp {
     let mut app = SettingsApp::default();
-    app.load_sides([Some(hexpick.clone()), Some(hexspan.clone()), Some(paths(scratch, "Hexsnap"))]);
+    app.load_sides([hexpick.clone(), hexspan.clone(), paths(scratch, "Hexsnap"), paths(scratch, "Hexboard")].map(Some));
     app
 }
 
@@ -182,6 +184,27 @@ fn a_magnet_flip_is_remembered_in_its_own_tool_s_file_and_both_tools_read_it_bac
     assert!(!started.hexsnap_settings().capture.snap, "and Hexsnap's");
     let text = std::fs::read_to_string(&hexsnap.settings_file).unwrap();
     assert!(text.contains("[capture]") && text.contains("snap = false"), "{text}");
+}
+
+#[test]
+fn a_hexboard_change_lands_in_hexboard_s_scratch_file_alone() {
+    let scratch = ScratchDirectory::new("side_commit_hexboard");
+    let (hexpick, hexspan, hexboard) = (paths(&scratch, "Hexpick"), paths(&scratch, "Hexspan"), paths(&scratch, "Hexboard"));
+    let mut app = sides(&scratch, &hexpick, &hexspan);
+    assert!(!app.hexboard.board_settings().capture && app.hexboard.exclusions().is_empty(), "off until turned on");
+
+    let mut operations = exclusion_operations(&[], "keys.exe", None).unwrap();
+    operations.push(HexboardKey::Capture.operation("true"));
+    let parts = commit(&mut app, operations);
+    assert!(matches!(&parts[..], [SidePart { file: SettingsFile::Hexboard, recorded: Some(_), started: Some(_), .. }]), "{parts:?}");
+    assert!(app.hexpick.writer.is_none() && app.hexspan.writer.is_none() && app.hexsnap.writer.is_none());
+    assert!(app.hexboard.board_settings().capture);
+    assert_eq!(app.hexboard.exclusions()[0].process, "keys.exe");
+
+    app.hexboard.writer = None;
+    let text = std::fs::read_to_string(&hexboard.settings_file).unwrap();
+    assert!(text.contains("[hexboard]") && text.contains("capture = true") && text.contains("process = keys.exe"), "{text}");
+    assert!(!hexpick.settings_file.exists() && !hexspan.settings_file.exists(), "no other file is made");
 }
 
 #[test]

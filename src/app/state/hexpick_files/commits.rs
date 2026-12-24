@@ -1,5 +1,4 @@
-//! Changes to a side file made in the settings window, Hexpick's, Hexspan's
-//! or Hexsnap's, each part routed to the file its keys are in (`side_commit`):
+//! Changes to a side file made in the settings window, each part routed to the file its keys are in (`side_commit`):
 //! each a step of that file's own history, applied live to the store the
 //! screen tools read, saved by that file's writer, and followed by a new
 //! look at the hotkeys, so a shortcut edited here registers at once. A change
@@ -28,6 +27,7 @@ fn session_end_work(file: SettingsFile) -> SessionEndWork {
     match file {
         SettingsFile::Hexspan => SessionEndWork::SaveHexspan,
         SettingsFile::Hexsnap => SessionEndWork::SaveHexsnap,
+        SettingsFile::Hexboard => SessionEndWork::SaveHexboard,
         SettingsFile::Hexway | SettingsFile::Hexpick => SessionEndWork::SaveHexpick,
     }
 }
@@ -127,6 +127,7 @@ impl AppState {
         self.refresh_snap_start();
         // Use Print Screen, flipped or undone, takes or lets go of the key now.
         self.sync_print_screen_key();
+        self.sync_hexboard();
         self.refresh_settings_window();
     }
 
@@ -134,6 +135,7 @@ impl AppState {
     /// program saved, is read again before a screen tool opens.
     pub(in crate::app::state) fn refresh_hexpick_from_disk(&mut self) {
         SIDES.iter().for_each(|file| self.refresh_side_from_disk(*file));
+        self.reread_hexboard_pause();
     }
 
     /// `refresh_hexpick_from_disk` for the side `file`.
@@ -193,6 +195,7 @@ mod tests {
         assert_eq!(session_end_work(SettingsFile::Hexpick), SessionEndWork::SaveHexpick);
         assert_eq!(session_end_work(SettingsFile::Hexspan), SessionEndWork::SaveHexspan);
         assert_eq!(session_end_work(SettingsFile::Hexsnap), SessionEndWork::SaveHexsnap);
+        assert_eq!(session_end_work(SettingsFile::Hexboard), SessionEndWork::SaveHexboard);
         assert_ne!(SessionEndWork::SaveHexpick.rank(), SessionEndWork::SaveHexspan.rank());
         assert_ne!(SessionEndWork::SaveHexsnap.rank(), SessionEndWork::SaveHexspan.rank());
     }

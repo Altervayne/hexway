@@ -1,8 +1,8 @@
 //! The side modules' own files as the settings window edits them, one side
 //! per file: Hexpick's `settings.ini` (the picker's rows, the favourites),
 //! Hexspan's (the ruler's rows) and Hexsnap's (the capture and recording
-//! rows), each with its live store, a writer and a
-//! history of steps of its own, and Hexpick's pick history, which the colour
+//! rows) and Hexboard's (the clipboard history's keys and exclusions), each
+//! with its live store, a writer and a history of steps of its own, and Hexpick's pick history, which the colour
 //! history window lists and clears. Hexway's own `settings.ini` and its
 //! history are never touched from here, and no key of a side file enters
 //! them: one step touches one file, and Undo takes the newest step of any.
@@ -38,8 +38,8 @@ use crate::app::request_worker::{OutcomeQueue, outcome_queue};
 use crate::app::takeover::unix_now;
 use crate::app::settings_writer::WriterCommand;
 use crate::config::{
-    ColourBook, HexColour, HexpickSave, HexpickSession, HexpickSettings, HexsnapSettings, History, Palette, RulerCopy,
-    SaveSnapshot, SettingsPaths, SideFile, hexpick_history_path, load_side_settings,
+    ColourBook, Exclusion, HexColour, HexboardSettings, HexpickSave, HexpickSession, HexpickSettings, HexsnapSettings,
+    History, Palette, RulerCopy, SaveSnapshot, SettingsPaths, SideFile, hexpick_history_path, load_side_settings,
 };
 use crate::ui::copy::Phrase;
 
@@ -131,6 +131,17 @@ impl HexpickSide {
     /// other file.
     pub(in crate::app::state) fn snap_settings(&self) -> HexsnapSettings {
         self.session.as_ref().map(|session| session.snap_settings().clone()).unwrap_or_default()
+    }
+
+    /// Hexboard's settings; the defaults before they are read, and for any
+    /// other file.
+    pub(in crate::app::state) fn board_settings(&self) -> HexboardSettings {
+        self.session.as_ref().map(|session| *session.board_settings()).unwrap_or_default()
+    }
+
+    /// The apps Hexboard's file never keeps.
+    pub(in crate::app::state) fn exclusions(&self) -> &[Exclusion] {
+        self.session.as_ref().map(HexpickSession::exclusions).unwrap_or_default()
     }
 
     /// The favourites' palettes, in order.

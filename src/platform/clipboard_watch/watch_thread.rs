@@ -3,7 +3,7 @@
 //! lives and dies on this thread; it takes no broadcasts and is never shown.
 
 // -- Std Imports --
-use std::sync::mpsc::Sender;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 // -- Windows Imports --
@@ -19,7 +19,7 @@ use windows::core::{PCWSTR, w};
 // -- Crate Imports --
 use super::source::{ClipboardSource, WindowsClipboard};
 use super::watch_loop::{ChangeWait, Woken, watch_clipboard};
-use super::{ReadyAnswer, Shared, WatchOrder};
+use super::{Shared, WatchOrder, WatchRefused};
 use crate::platform::most_recent_error_code;
 
 /// A message-only window of the calling thread, destroyed when this drops.
@@ -79,9 +79,9 @@ impl Drop for Listener {
     }
 }
 
-/// The body of the watch's thread. `ready` hears of the window's bits, or of
-/// Windows' error code.
-pub(super) fn run_clipboard_thread(shared: &Shared, wake: &dyn Fn(), ready: &Sender<ReadyAnswer>) {
+/// The body of the watch's thread. `shared` takes the window's bits once it
+/// listens, or hears that it cannot.
+pub(super) fn run_clipboard_thread(shared: &Shared, wake: &dyn Fn()) {
     // The listener is the last made here, so it drops before its window.
     let made = MessageWindow::create().and_then(|window| {
         let clipboard = WindowsClipboard::new(window.0)?;
@@ -91,11 +91,13 @@ pub(super) fn run_clipboard_thread(shared: &Shared, wake: &dyn Fn(), ready: &Sen
     });
     match made {
         Ok((window, clipboard, seen, _listener)) => {
-            let _ = ready.send(Ok(window.0.0 as isize));
+            // Stored before the first wait looks for a stop and for orders.
+            shared.window.store(window.0.0 as isize, Ordering::SeqCst);
             watch_clipboard(shared, &clipboard, &QueueWait { shared }, wake, seen);
         }
         Err(code) => {
-            let _ = ready.send(Err(code));
+            shared.failed.store(true, Ordering::SeqCst);
+            eprintln!("hexway: the clipboard is not recorded: {}", WatchRefused::WindowsFailed(code));
         }
     }
 }

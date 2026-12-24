@@ -15,6 +15,7 @@ const MOST_CAPTURES: usize = 32;
 const MOST_WAITING_BYTES: usize = MOST_CAPTURE_BYTES;
 
 /// What the UI thread takes at once.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing stores a capture yet"))]
 #[derive(Debug, Default)]
 pub struct Captures {
     /// Oldest first.
@@ -47,6 +48,11 @@ impl CaptureQueue {
         }
         self.bytes += size;
         self.waiting.push_back((capture, origin));
+    }
+
+    #[cfg(test)]
+    pub(super) fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
     }
 
     /// Count a copy that could not be read.

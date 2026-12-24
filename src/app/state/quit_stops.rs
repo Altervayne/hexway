@@ -37,6 +37,7 @@ impl Drop for AppState {
         }
         self.settings_app.signal_side_writers();
         self.workers.signal_stops();
+        self.hexboard.signal_stop();
         self.hives.print_screen.signal_watch_stop();
         if let Some((hook, _)) = &self.win_key {
             hook.signal_stop();
@@ -50,6 +51,7 @@ impl Drop for AppState {
         self.settings_app.finish_side_writers(&mut budget);
         self.workers.finish_by(&mut budget);
         let deadline = budget.deadline();
+        self.hexboard.finish_by(deadline);
         if let Some(reader) = &mut self.entry_edits.reader {
             reader.finish_by(deadline);
         }

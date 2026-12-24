@@ -107,3 +107,7 @@ pub const HEXSPAN_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexspan_
 pub const HEXSNAP_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.hexsnap_not_saved");
 pub const HEXSNAP_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.hexsnap_unreadable");
 pub const HEXSNAP_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexsnap_in_use");
+/// The three, for Hexboard's file.
+pub const HEXBOARD_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.hexboard_not_saved");
+pub const HEXBOARD_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.hexboard_unreadable");
+pub const HEXBOARD_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexboard_in_use");

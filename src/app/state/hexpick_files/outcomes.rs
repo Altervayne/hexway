@@ -70,6 +70,11 @@ impl AppState {
         match disk {
             Some(HexpickDisk::Reloaded(commit)) => {
                 self.hand_to_side_writer(file, commit.snapshot, commit.refused);
+                // A hand edit of Hexboard's file rules the watch once the file
+                // is read again: nothing watches it.
+                if file == SettingsFile::Hexboard {
+                    self.sync_hexboard();
+                }
                 true
             }
             Some(HexpickDisk::Unchanged | HexpickDisk::OwnWrite) => {

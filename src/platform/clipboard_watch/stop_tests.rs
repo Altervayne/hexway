@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use super::fake_clipboard::{Call, FakeClipboard};
 use super::source::ClipboardFormat;
 use super::watch_loop::{ChangeWait, Woken, watch_clipboard};
-use super::{ClipboardWatch, STOP_WAIT, Shared, WatchOrder, WatchRefused, WatchRules};
+use super::{ClipboardWatch, Shared, WatchOrder, WatchRules};
 
 const PATIENCE: Duration = Duration::from_secs(120);
 
@@ -43,8 +43,9 @@ struct Held {
     began: Receiver<()>,
     /// Dropped to let every read end.
     release: Sender<()>,
-    /// The clipboard's calls, and the captures left, as the thread ends.
-    ended: Receiver<(Vec<Call>, usize)>,
+    /// The clipboard's calls, the captures left and the wakes, as the thread
+    /// ends.
+    ended: Receiver<(Vec<Call>, usize, usize)>,
 }
 
 /// A watch over a fake clipboard whose reads wait for the test.
@@ -61,9 +62,10 @@ fn watch_held_in_a_read() -> Held {
             let _ = released.recv();
         }));
         let changes = OneChange { shared: &shared, changed: false.into() };
-        watch_clipboard(&shared, &clipboard, &changes, &|| {}, 1);
+        let wakes = Cell::new(0);
+        watch_clipboard(&shared, &clipboard, &changes, &|| wakes.set(wakes.get() + 1), 1);
         let left = shared.queue.lock().unwrap().take().captures.len();
-        let _ = ended_sender.send((clipboard.calls(), left));
+        let _ = ended_sender.send((clipboard.calls(), left, wakes.get()));
     });
     Held { watch: watch.expect("the thread starts"), began, release, ended }
 }
@@ -83,7 +85,7 @@ fn a_drop_ends_while_a_read_is_still_held_and_the_read_leaves_nothing() {
     assert!(ended.try_recv().is_err(), "the thread is still in its read");
     dropping.join().unwrap();
     drop(release);
-    let (calls, left) = ended.recv_timeout(PATIENCE).expect("the thread ends on its own");
+    let (calls, left, _) = ended.recv_timeout(PATIENCE).expect("the thread ends on its own");
     assert_eq!(calls, [Call::Open, Call::Read(ClipboardFormat::Text, 2000), Call::Close], "closed, with no further read");
     assert_eq!(left, 0);
 }
@@ -120,24 +122,38 @@ fn an_order_waits_once_and_new_rules_replace_the_old() {
 }
 
 #[test]
-fn a_start_that_gets_no_answer_does_not_wait_again_for_its_thread() {
-    let (release, held) = channel::<()>();
-    let from = Instant::now();
-    let deadline = from + Duration::from_millis(50);
-    let started = ClipboardWatch::start_by(deadline, WatchRules::default(), move |_, _| {
-        let _ = held.recv();
-    });
-    // The thread is still held: a drop's own wait would add its two seconds.
-    assert_eq!(started.err(), Some(WatchRefused::ThreadFailed));
-    assert!(from.elapsed() < STOP_WAIT, "{:?}", from.elapsed());
-    drop(release);
+fn a_watch_let_go_waits_for_nothing_and_delivers_nothing_beside_a_new_one() {
+    let old = watch_held_in_a_read();
+    old.began.recv_timeout(PATIENCE).expect("the read begins");
+    // Nothing has released the read: a wait for the thread would last as long
+    // as a drop's, and it is still running after.
+    old.watch.let_go();
+    assert!(old.ended.try_recv().is_err(), "the thread is still in its read");
+    let new = watch_held_in_a_read();
+    new.began.recv_timeout(PATIENCE).expect("the new watch reads at once");
+    drop(old.release);
+    let (_, left, wakes) = old.ended.recv_timeout(PATIENCE).expect("the thread ends on its own");
+    assert_eq!((left, wakes), (0, 0), "nothing queued, nobody woken");
+    drop(new.release);
+    let deadline = Instant::now() + PATIENCE;
+    while new.watch.take_captures().captures.is_empty() {
+        assert!(Instant::now() < deadline, "the new watch has its own capture");
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 #[test]
-fn a_start_windows_refuses_says_why() {
+fn a_capture_waiting_as_the_watch_is_let_go_is_gone() {
+    let Held { watch, began, release, ended } = watch_held_in_a_read();
+    began.recv_timeout(PATIENCE).expect("the read begins");
+    drop(release);
+    let shared = Arc::clone(&watch.shared);
     let deadline = Instant::now() + PATIENCE;
-    let refused = ClipboardWatch::start_by(deadline, WatchRules::default(), |_, ready| {
-        let _ = ready.send(Err(5));
-    });
-    assert_eq!(refused.err(), Some(WatchRefused::WindowsFailed(5)));
+    while shared.queue.lock().unwrap().is_empty() {
+        assert!(Instant::now() < deadline, "the capture is queued");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    watch.let_go();
+    let (_, left, _) = ended.recv_timeout(PATIENCE).expect("the thread ends on its own");
+    assert_eq!(left, 0);
 }

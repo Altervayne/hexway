@@ -12,6 +12,7 @@ use super::favourites::Palette;
 use super::keys::HexpickSettings;
 use super::refused::HexpickRefused;
 use super::store::HexpickStore;
+use crate::config::hexboard::{Exclusion, HexboardSettings};
 use crate::config::hexsnap::HexsnapSettings;
 use crate::config::settings::{
     Change, EditRefused, SaveSnapshot, Step, StepDirection, StoreOperation, plan_step_on,
@@ -91,6 +92,16 @@ impl HexpickSession {
     /// Hexsnap's settings; the defaults for any other file.
     pub fn snap_settings(&self) -> &HexsnapSettings {
         self.store.snap_settings()
+    }
+
+    /// Hexboard's settings; the defaults for any other file.
+    pub fn board_settings(&self) -> &HexboardSettings {
+        self.store.board_settings()
+    }
+
+    /// The apps Hexboard's file never keeps.
+    pub fn exclusions(&self) -> &[Exclusion] {
+        self.store.exclusions()
     }
 
     pub fn palettes(&self) -> &[Palette] {

@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::keys::SECTION_RULER;
 use crate::config::SettingsPaths;
+use crate::config::hexboard::{is_exclusion_record, is_hexboard_key};
 use crate::config::hexsnap::is_hexsnap_key;
 use crate::config::paths::{SETTINGS_FILE_NAME, product_folder};
 use crate::config::settings::StoreOperation;
@@ -36,11 +37,12 @@ pub const HEXSNAP_FILE: SideFile = SideFile { header: "hexsnap", folder: "Hexsna
 pub const HEXBOARD_FILE: SideFile = SideFile { header: "hexboard", folder: "Hexboard", reported: r"Hexboard\settings.ini" };
 
 /// Every side file the settings window saves, in the order the settings window keeps them.
-pub const SIDE_FILES: [SideFile; 3] = [HEXPICK_FILE, HEXSPAN_FILE, HEXSNAP_FILE];
+pub const SIDE_FILES: [SideFile; 4] = [HEXPICK_FILE, HEXSPAN_FILE, HEXSNAP_FILE, HEXBOARD_FILE];
 
 /// The side file `operation` goes to: Hexspan's for a ruler key, Hexsnap's
-/// for a capture, save or record key, Hexpick's for everything else, the
-/// picker's keys and the favourites' records.
+/// for a capture, save or record key, Hexboard's for its keys and exclusion
+/// records, Hexpick's for everything else, the picker's keys and the
+/// favourites' records.
 fn file_of_operation(operation: &StoreOperation) -> SideFile {
     match operation {
         StoreOperation::SetKey { section, key, .. } | StoreOperation::RemoveKey { section, key } => {
@@ -48,11 +50,15 @@ fn file_of_operation(operation: &StoreOperation) -> SideFile {
                 HEXSPAN_FILE
             } else if is_hexsnap_key(section, key) {
                 HEXSNAP_FILE
+            } else if is_hexboard_key(section, key) {
+                HEXBOARD_FILE
             } else {
                 HEXPICK_FILE
             }
         }
-        StoreOperation::InsertRecord { .. } | StoreOperation::RemoveRecord { .. } => HEXPICK_FILE,
+        StoreOperation::InsertRecord { section, .. } | StoreOperation::RemoveRecord { section } => {
+            if is_exclusion_record(section) { HEXBOARD_FILE } else { HEXPICK_FILE }
+        }
     }
 }
 
@@ -86,7 +92,8 @@ pub fn side_settings_paths(file: SideFile) -> Option<SettingsPaths> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES, is_hexsnap_key, operations_by_file, side_settings_paths};
+    use super::{HEXBOARD_FILE, HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES, is_hexsnap_key, operations_by_file, side_settings_paths};
+    use crate::config::hexboard::{HexboardKey, exclusion_operations};
     use crate::config::hexpick::keys::HexpickKey;
     use crate::config::hexsnap::HexsnapKey;
     use crate::config::settings::StoreOperation;
@@ -135,6 +142,42 @@ mod tests {
         let (zoom, unit, save) = (HexpickKey::Zoom.operation("12"), HexpickKey::RulerUnit.operation("dip"), HexsnapKey::Save.operation("false"));
         let parts = operations_by_file(vec![save.clone(), unit.clone(), zoom.clone()]);
         assert_eq!(parts, [(HEXPICK_FILE, vec![zoom]), (HEXSPAN_FILE, vec![unit]), (HEXSNAP_FILE, vec![save])], "three files, one part each");
+    }
+
+    #[test]
+    fn hexboard_s_keys_and_exclusions_go_to_its_file_and_no_other_key_or_record_does() {
+        let exclusion = exclusion_operations(&[], "keys.exe", None).unwrap().remove(0);
+        let gone = StoreOperation::RemoveRecord { section: "EXCLUDE.a".to_owned() };
+        for operation in [exclusion.clone(), gone] {
+            assert_eq!(operations_by_file(vec![operation.clone()]), [(HEXBOARD_FILE, vec![operation])]);
+        }
+        let keys = [
+            HexboardKey::Capture,
+            HexboardKey::MaxItems,
+            HexboardKey::MaxAgeDays,
+            HexboardKey::MaxTotalMb,
+            HexboardKey::MaxItemMb,
+            HexboardKey::KeepRich,
+            HexboardKey::KeepImages,
+            HexboardKey::KeepFiles,
+            HexboardKey::BuiltinExclusions,
+            HexboardKey::HidePreviews,
+            HexboardKey::ClipboardHistory,
+            HexboardKey::Hotkey,
+            HexboardKey::WinV,
+        ];
+        for key in keys {
+            for operation in [key.operation("x"), key.removal()] {
+                assert_eq!(operations_by_file(vec![operation.clone()]), [(HEXBOARD_FILE, vec![operation])], "{key:?}");
+            }
+        }
+        let (zoom, unit) = (HexpickKey::Zoom.operation("12"), HexpickKey::RulerUnit.operation("dip"));
+        let (save, capture) = (HexsnapKey::Save.operation("false"), HexboardKey::Capture.operation("true"));
+        let parts = operations_by_file(vec![capture.clone(), save.clone(), unit.clone(), zoom.clone()]);
+        let expected = [(HEXPICK_FILE, vec![zoom]), (HEXSPAN_FILE, vec![unit]), (HEXSNAP_FILE, vec![save]), (HEXBOARD_FILE, vec![capture])];
+        assert_eq!(parts, expected, "split four ways");
+        let history = HexpickKey::HistorySize.operation("5");
+        assert_eq!(operations_by_file(vec![history.clone()]), [(HEXPICK_FILE, vec![history])]);
     }
 
     #[test]

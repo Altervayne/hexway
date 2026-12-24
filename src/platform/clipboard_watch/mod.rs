@@ -3,14 +3,13 @@
 //! rules allow it (`read`) and left in a bounded queue (`queue`) for the UI
 //! thread, which a posted signal wakes. A copy the rules leave out is decided
 //! on before any of its content is read, and leaves nothing behind.
-//! `ClipboardWatch` is the running watch, taken by `start` and ended by a
+//! `ClipboardWatch` is the running watch, taken by `start`, which waits for
+//! nothing, and ended by `let_go`, which waits for nothing either, or by a
 //! drop. Reading a format its program renders late waits on that program for
 //! as long as Windows does, some 30 seconds when it hangs, and keeps the
 //! clipboard from every other program meanwhile. `read` avoids most of that
 //! wait and cannot exclude it, so the drop waits 2 s at most and then lets the
 //! thread end on its own.
-
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
 
 // Submodules.
 #[cfg(test)]
@@ -45,8 +44,7 @@ pub use rules::WatchRules;
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
 use std::io;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -63,19 +61,13 @@ use super::worker_wakeup::WorkerPoster;
 use queue::CaptureQueue;
 
 const THREAD_NAME: &str = "clipboard";
-/// How long starting the watch may hold its caller, the end of a start that
-/// failed included.
-const START_WAIT: Duration = Duration::from_secs(2);
 /// How long a drop waits for the thread.
 const STOP_WAIT: Duration = Duration::from_secs(2);
-
-/// The thread's window as bits once it watches, or Windows' error code.
-type ReadyAnswer = Result<isize, u32>;
 
 /// Why the clipboard is not watched.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WatchRefused {
-    /// The thread did not start, or did not answer in time.
+    /// The thread did not start.
     ThreadFailed,
     /// Windows refused, with its error code.
     WindowsFailed(u32),
@@ -109,6 +101,10 @@ struct Shared {
     stopping: AtomicBool,
     /// New rules took captures out of the queue, which may be rendered again.
     cleared: AtomicBool,
+    /// The bits of the thread's window, zero until it listens.
+    window: AtomicIsize,
+    /// Windows refused the thread what it listens with.
+    failed: AtomicBool,
 }
 
 impl Shared {
@@ -136,52 +132,22 @@ impl Shared {
 /// The clipboard, watched.
 pub struct ClipboardWatch {
     shared: Arc<Shared>,
-    /// The bits of the watch's window, zero while it has none.
-    window: isize,
     thread: Option<JoinHandle<()>>,
 }
 
 impl ClipboardWatch {
     /// Watch the clipboard under `rules`, signalling `event` to `poster`'s
-    /// window after each capture left in the queue. What the clipboard holds
-    /// already is not read.
-    #[cfg_attr(test, expect(dead_code, reason = "the tests start the thread on a clipboard of their own"))]
+    /// window after each capture left in the queue. Returns before the thread
+    /// listens: what the clipboard holds by then is not read, and a thread
+    /// Windows refuses says so and leaves `has_failed` set.
     pub fn start(rules: WatchRules, poster: WorkerPoster, event: SystemEvent) -> Result<ClipboardWatch, WatchRefused> {
-        ClipboardWatch::start_by(Instant::now() + START_WAIT, rules, move |shared, ready| {
+        ClipboardWatch::on_thread(rules, move |shared| {
             let wake = || {
                 let _ = poster.post_signal(event);
             };
-            watch_thread::run_clipboard_thread(shared, &wake, ready);
+            watch_thread::run_clipboard_thread(&shared, &wake);
         })
-    }
-
-    /// A watch whose thread runs `body` and says it is ready by `deadline`.
-    /// One that does not is told to end and let go by then.
-    fn start_by(
-        deadline: Instant,
-        rules: WatchRules,
-        body: impl FnOnce(&Shared, &Sender<ReadyAnswer>) + Send + 'static,
-    ) -> Result<ClipboardWatch, WatchRefused> {
-        let (sender, ready) = channel();
-        let mut watch =
-            ClipboardWatch::on_thread(rules, move |shared| body(&shared, &sender)).map_err(|_| WatchRefused::ThreadFailed)?;
-        let refused = match ready.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            Ok(Ok(window)) => {
-                watch.window = window;
-                return Ok(watch);
-            }
-            Ok(Err(code)) => WatchRefused::WindowsFailed(code),
-            Err(_) => WatchRefused::ThreadFailed,
-        };
-        // Marked first: a thread that answers after the look below sees the
-        // mark before its first wait.
-        watch.signal_stop();
-        if let Ok(Ok(window)) = ready.try_recv() {
-            watch.window = window;
-            watch.signal_stop();
-        }
-        watch.finish_by(deadline);
-        Err(refused)
+        .map_err(|_| WatchRefused::ThreadFailed)
     }
 
     /// A watch whose thread runs `body`.
@@ -189,7 +155,21 @@ impl ClipboardWatch {
         let shared = Shared::with_rules(rules);
         let thread_shared = Arc::clone(&shared);
         let thread = thread::Builder::new().name(THREAD_NAME.to_owned()).spawn(move || body(thread_shared))?;
-        Ok(ClipboardWatch { shared, window: 0, thread: Some(thread) })
+        Ok(ClipboardWatch { shared, thread: Some(thread) })
+    }
+
+    /// Whether the thread found it cannot listen.
+    pub fn has_failed(&self) -> bool {
+        self.shared.failed.load(Ordering::SeqCst)
+    }
+
+    /// End the watch without waiting for its thread. The captures waiting are
+    /// gone when this returns, and a copy being read is dropped: nothing of
+    /// this watch is delivered after.
+    pub fn let_go(mut self) {
+        self.set_rules(WatchRules { paused: true, ..WatchRules::default() });
+        self.signal_stop();
+        self.thread = None;
     }
 
     /// Follow `rules` from now on: the captures waiting that they leave out
@@ -246,10 +226,11 @@ impl ClipboardWatch {
     }
 
     fn wake_thread(&self) {
-        if self.window == 0 {
+        let bits = self.shared.window.load(Ordering::SeqCst);
+        if bits == 0 {
             return;
         }
-        let window = HWND(self.window as *mut core::ffi::c_void);
+        let window = HWND(bits as *mut core::ffi::c_void);
         // SAFETY: only enqueues to the watch's window, by value; a window
         // gone fails the post.
         unsafe {

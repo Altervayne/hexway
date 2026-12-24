@@ -1,7 +1,8 @@
 //! Hexboard's state, `%LOCALAPPDATA%\Hexboard\state.ini`: under `[state]`,
 //! whether recording is paused and the filter the panel was last left on. It
 //! is state, not intent: it never roams and keeps no save point, and it is
-//! saved as Hexsnap's is. A value that does not read is its default.
+//! saved as Hexsnap's is. A value that does not read is its default; a file
+//! that cannot be read at all counts as paused, since it may say so.
 
 // -- Std Imports --
 use std::path::Path;
@@ -80,8 +81,8 @@ impl HexboardState {
     }
 }
 
-/// Read the state at `path`. A missing file holds nothing; one that cannot
-/// be read or decoded holds nothing too, said once.
+/// Read the state at `path`. A missing file holds nothing. One that cannot be
+/// read or decoded is paused until a later read succeeds, and said.
 pub fn load_hexboard_state(path: Option<&Path>) -> HexboardState {
     let read = match path.map(read_settings_bytes) {
         Some(Ok(Some(bytes))) => HexboardState::from_bytes(&bytes),
@@ -89,8 +90,8 @@ pub fn load_hexboard_state(path: Option<&Path>) -> HexboardState {
         Some(Ok(None)) | None => return HexboardState::default(),
     };
     read.unwrap_or_else(|| {
-        eprintln!("hexway: Hexboard's state.ini could not be read; the pause and the filter start as new");
-        HexboardState::default()
+        eprintln!("hexway: Hexboard's state.ini could not be read; recording stays paused until it can");
+        HexboardState { paused: Pause::On, ..HexboardState::default() }
     })
 }
 
@@ -139,12 +140,15 @@ mod tests {
     }
 
     #[test]
-    fn values_that_do_not_read_are_their_defaults() {
+    fn values_that_do_not_read_are_their_defaults_and_a_file_that_does_not_is_paused() {
         let scratch = ScratchDirectory::new("hexboard_state_odd");
         let odd = scratch.write("odd.ini", b"[state]\npaused = maybe\nfilter = colours\n");
         assert_eq!(load_hexboard_state(Some(&odd)), HexboardState::default());
         let broken = scratch.write("broken.ini", &[0xFF, 0xFE, 0x00, 0x00]);
-        assert_eq!(load_hexboard_state(Some(&broken)), HexboardState::default());
+        let paused = HexboardState { paused: Pause::On, ..HexboardState::default() };
+        assert_eq!(load_hexboard_state(Some(&broken)), paused);
+        // A folder where the file should be cannot be read either.
+        assert_eq!(load_hexboard_state(Some(&scratch.path)), paused);
         assert_eq!(load_hexboard_state(None), HexboardState::default());
     }
 }

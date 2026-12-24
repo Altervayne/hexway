@@ -1,5 +1,6 @@
 //! The clipboard history's logic, pure std: what an item is (`item`), what
-//! kind a copy is (`classify`), when two copies are one (`dedupe`), what a
+//! kind a copy is (`classify`), when two copies are one (`dedupe`), when a capture
+//! only repeats the last (`repeats`), what a
 //! query finds (`search`), what the limits remove (`retention`) and the
 //! clipboard formats read and written as bytes (`formats`). Those bytes come
 //! from any program, so every length and offset is checked before it is used.
@@ -12,6 +13,7 @@ mod classify;
 mod dedupe;
 mod formats;
 mod item;
+mod repeats;
 mod retention;
 mod search;
 

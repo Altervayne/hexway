@@ -1,12 +1,13 @@
 //! The apps Hexboard never keeps copies from: `[exclude.<id>]` records of its
-//! `settings.ini`, each a program's file name, a name to show and an order. A
+//! `settings.ini`, each a program's file name or full path, a name to show and
+//! an order. The program is personal, so no report repeats it. A
 //! record that does not read, repeats an earlier program or sits past the cap
 //! is kept in the file, not used, and reported; records without an order
 //! follow the ordered ones in file order.
 
 // -- Crate Imports --
 use crate::config::StoreOperation;
-use crate::config::diagnostic::Diagnostic;
+use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::start::{StartProblem, StartRecordSink, is_record_id};
 use crate::config::values::{non_empty_value, read_value, report_unknown_keys};
@@ -17,12 +18,14 @@ const KEY_PROCESS: &str = "process";
 const KEY_NAME: &str = "name";
 const KEY_ORDER: &str = "order";
 
-const EXPECTED_PROCESS: &str = "a program's file name, without a path or a wildcard";
+const EXPECTED_PROCESS: &str = "a program's file name or full path, without a wildcard";
 const EXPECTED_ORDER: &str = "a whole number, 0 or more";
 
 /// The most records used.
 const MOST_EXCLUSIONS: usize = 200;
 const LONGEST_PROCESS_NAME: usize = 260;
+/// The longest path Windows takes.
+const LONGEST_PROCESS_PATH: usize = 32767;
 /// The hex digits of a made record's id.
 const ID_DIGITS: usize = 8;
 
@@ -30,7 +33,8 @@ const ID_DIGITS: usize = 8;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Exclusion {
     pub id: String,
-    /// The program's file name as written, matched ignoring case.
+    /// The program's file name or full path, as written but with backslashes,
+    /// matched ignoring case.
     pub process: String,
     /// Absent when the file name is all there is to show.
     pub name: Option<String>,
@@ -44,18 +48,29 @@ pub enum ExclusionRefused {
 }
 
 /// Whether a section name is shaped like an exclusion, whatever its id.
-pub(super) fn is_exclusion_record(name: &str) -> bool {
+pub(in crate::config) fn is_exclusion_record(name: &str) -> bool {
     name.split_once('.').is_some_and(|(class, _)| class.eq_ignore_ascii_case(EXCLUDE_CLASS))
 }
 
-/// `value` as a program's file name, or what a valid one is.
+/// `value` as a program's file name or full path, or what a valid one is.
 fn program_name(value: &str) -> Result<String, &'static str> {
-    let refused = |character: char| character.is_control() || r#"\/:*?"<>|"#.contains(character);
-    let length = value.chars().count();
-    if length == 0 || length > LONGEST_PROCESS_NAME || value.contains(refused) {
+    let value = value.replace('/', "\\");
+    let unusable = |character: char| character.is_control() || r#":*?"<>|"#.contains(character);
+    let (folder, name) = value.rsplit_once('\\').map_or((None, value.as_str()), |(folder, name)| (Some(folder), name));
+    let named = !name.is_empty() && name.chars().count() <= LONGEST_PROCESS_NAME && !name.contains(unusable);
+    // A folder starts at a drive or at a share: one relative to another
+    // matches no program.
+    let rooted = folder.is_none_or(|folder| {
+        let below = match folder.as_bytes() {
+            [drive, b':', ..] if drive.is_ascii_alphabetic() => Some(&folder[2..]).filter(|rest| rest.is_empty() || rest.starts_with('\\')),
+            _ => folder.strip_prefix(r"\\"),
+        };
+        below.is_some_and(|below| !below.contains(unusable))
+    });
+    if !named || !rooted || value.chars().count() > LONGEST_PROCESS_PATH {
         return Err(EXPECTED_PROCESS);
     }
-    Ok(value.to_owned())
+    Ok(value)
 }
 
 /// Whether `exclusions` already name `process`.
@@ -104,11 +119,23 @@ fn read_record(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> Optio
         return None;
     }
     report_unknown_keys(section, &[KEY_PROCESS, KEY_NAME, KEY_ORDER], diagnostics);
-    if non_empty_value(section, KEY_PROCESS).is_none() {
+    let Some(entry) = section.entry(KEY_PROCESS).filter(|entry| !entry.value.is_empty()) else {
         StartRecordSink { diagnostics }.problem(section, StartProblem::MissingKey { key: KEY_PROCESS });
         return None;
-    }
-    let (process, _) = read_value(section, KEY_PROCESS, program_name, "no record", diagnostics)?;
+    };
+    let process = match program_name(&entry.value) {
+        Ok(process) => process,
+        Err(expected) => {
+            let kind = DiagnosticKind::UnusablePrivateValue {
+                section: section.name.clone(),
+                key: entry.key.clone(),
+                expected,
+                used: "no record",
+            };
+            diagnostics.push(Diagnostic::new(entry.line_number, kind));
+            return None;
+        }
+    };
     let parse = |value: &str| value.parse::<u32>().map_err(|_| EXPECTED_ORDER);
     let order = read_value(section, KEY_ORDER, parse, "the file's order", diagnostics).map(|(order, _)| order);
     let exclusion = Exclusion { id: id.to_ascii_lowercase(), process, name: non_empty_value(section, KEY_NAME) };
@@ -169,7 +196,9 @@ mod tests {
         diagnostics
             .iter()
             .map(|diagnostic| match &diagnostic.kind {
-                DiagnosticKind::InvalidValue { key, .. } => format!("invalid {key}"),
+                DiagnosticKind::InvalidValue { key, .. } | DiagnosticKind::UnusablePrivateValue { key, .. } => {
+                    format!("invalid {key}")
+                }
                 DiagnosticKind::StartRecord { problem: StartProblem::BadName, .. } => "bad name".to_owned(),
                 DiagnosticKind::StartRecord { problem: StartProblem::MissingKey { key }, .. } => format!("no {key}"),
                 DiagnosticKind::StartRecord { record, problem: StartProblem::DuplicateExclusion } => format!("twice {record}"),
@@ -204,7 +233,7 @@ mod tests {
     fn a_record_without_a_usable_program_is_left_out_and_reported() {
         let long = "a".repeat(261);
         let (exclusions, diagnostics) = read(&format!(
-            "[exclude.a]\nname = x\n[exclude.b]\nprocess = C:\\tools\\k.exe\n[exclude.c]\nprocess = *.exe\n\
+            "[exclude.a]\nname = x\n[exclude.b]\nprocess = tools\\k.exe\n[exclude.c]\nprocess = *.exe\n\
              [exclude.d]\nprocess = {long}\n[exclude.no id]\nprocess = a.exe\n\
              [exclude.e]\nprocess = ok.exe\norder = first\n",
         ));
@@ -213,6 +242,22 @@ mod tests {
             problems(&diagnostics),
             ["no process", "invalid process", "invalid process", "invalid process", "bad name", "invalid order"]
         );
+    }
+
+    #[test]
+    fn a_full_path_is_kept_as_one_and_no_report_repeats_a_program() {
+        let (exclusions, diagnostics) = read(
+            "[exclude.a]\nprocess = C:\\Tools\\KeePass.exe\n[exclude.b]\nprocess = d:/apps/Vault.exe\n\
+             [exclude.c]\nprocess = \\\\server\\share\\k.exe\n",
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert_eq!(processes(&exclusions), [r"C:\Tools\KeePass.exe", r"d:\apps\Vault.exe", r"\\server\share\k.exe"]);
+        for refused in [r"Secret\k.exe", r"C:Secret.exe", r"C:\Secret\", r"C:\Secret\*.exe", r"C:\Se:cret\k.exe", r"\Secret\k.exe"] {
+            let (exclusions, diagnostics) = read(&format!("[exclude.a]\nprocess = {refused}\n"));
+            assert!(exclusions.is_empty(), "{refused}");
+            let said: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+            assert!(said.len() == 1 && !said[0].contains("ecret") && !said[0].contains("Se:"), "{refused}: {said:?}");
+        }
     }
 
     #[test]
@@ -234,7 +279,7 @@ mod tests {
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert_eq!(format!("exclude.{}", exclusions[0].id), *section);
         assert_eq!(exclusion_operations(&exclusions, "KEYS.EXE", None), Ok(Vec::new()));
-        for process in ["", r"C:\k.exe", "a|b"] {
+        for process in ["", r"tools\k.exe", "a|b"] {
             assert_eq!(exclusion_operations(&[], process, None), Err(ExclusionRefused::NotAProgramName), "{process:?}");
         }
         let (full, _) = read(&many(200));
