@@ -3,8 +3,9 @@
 //! still lacks.
 
 /// Each bundled catalog's tag and text. English comes first: it is the one
-/// every other catalog is merged over.
-pub(super) const BUNDLED: [(&str, &str); 2] = [
+/// every other catalog is merged over. A `static`: a `const` puts the texts in
+/// the executable once for each part of the program that names it.
+pub(super) static BUNDLED: [(&str, &str); 2] = [
     ("en", include_str!("../../locales/en.txt")),
     ("fr", include_str!("../../locales/fr.txt")),
 ];
