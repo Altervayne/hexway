@@ -14,7 +14,7 @@ use std::time::Duration;
 use super::recovery::Settled;
 use super::way_back::ShellHands;
 
-/// The looks after a give-back left unchecked.
+/// The looks after a give-back left unchecked, a guardian's aside.
 const LOOKS: usize = 30;
 /// The settles those looks lead to, at most: an Explorer that answers and
 /// still ignores the set is not asked for ever.
@@ -32,8 +32,8 @@ struct Looks {
 }
 
 impl Looks {
-    fn over(&self) -> bool {
-        self.looks >= LOOKS || self.settles >= SETTLES
+    fn over(&self, most: usize) -> bool {
+        self.looks >= most || self.settles >= SETTLES
     }
 }
 
@@ -45,12 +45,23 @@ impl Looks {
 /// last settle went.
 pub(in crate::app) fn settle_again<Hands: ShellHands>(
     hands: &mut Hands,
+    settled: Settled,
+    left: impl FnMut() -> bool,
+    settle: impl FnMut(&mut Hands) -> Settled,
+) -> Settled {
+    settle_again_within(LOOKS, hands, settled, left, settle)
+}
+
+/// Settle as `settle_again` does, with `most` looks.
+pub(in crate::app) fn settle_again_within<Hands: ShellHands>(
+    most: usize,
+    hands: &mut Hands,
     mut settled: Settled,
     mut left: impl FnMut() -> bool,
     mut settle: impl FnMut(&mut Hands) -> Settled,
 ) -> Settled {
     let mut made = Looks::default();
-    while settled == (Settled::Restored { checked: false }) && !made.over() {
+    while settled == (Settled::Restored { checked: false }) && !made.over(most) {
         if left() {
             break;
         }
@@ -118,7 +129,7 @@ impl GiveBackDue {
         if now < self.next {
             return DueStep::Wait;
         }
-        if self.made.over() {
+        if self.made.over(LOOKS) {
             return DueStep::GiveUp;
         }
         self.made.looks += 1;

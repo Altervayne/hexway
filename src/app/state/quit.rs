@@ -24,6 +24,7 @@ use super::AppState;
 use super::settings_window::Pane;
 use super::setup::leave_first_run;
 use crate::app::takeover::WayBack;
+use crate::platform::explorer_answers_quit;
 use crate::ui::RunChipAction;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::QUITTING;
@@ -173,6 +174,8 @@ impl Quitting for AppState {
     }
 
     fn give_the_taskbar_back(&mut self, way: WayBack) {
+        // An Explorer that does not answer is asked nothing more from here on.
+        explorer_answers_quit();
         self.bring_taskbar_back(way);
     }
 

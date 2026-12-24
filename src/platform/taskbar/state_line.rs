@@ -93,7 +93,7 @@ impl StateLine {
             if let Some(end) = self.look(ticket, left.is_zero()) {
                 return end;
             }
-            rest_answering_sent_or(event.0, left);
+            event.rest(left);
         }
     }
 
@@ -154,7 +154,7 @@ fn say_late() {
 }
 
 /// An auto-reset event a caller rests on.
-struct CallEvent(HANDLE);
+pub(in crate::platform) struct CallEvent(HANDLE);
 
 // SAFETY: an event handle may be signalled from any thread; it is closed
 // once, with its last owner.
@@ -163,16 +163,22 @@ unsafe impl Send for CallEvent {}
 unsafe impl Sync for CallEvent {}
 
 impl CallEvent {
-    fn create() -> Option<CallEvent> {
+    pub(in crate::platform) fn create() -> Option<CallEvent> {
         // SAFETY: creates an unnamed event this value owns and closes.
         unsafe { CreateEventW(None, false, false, None) }.ok().map(CallEvent)
     }
 
-    fn signal(&self) {
+    pub(in crate::platform) fn signal(&self) {
         // SAFETY: the event this value keeps open.
         unsafe {
             let _ = SetEvent(self.0);
         }
+    }
+
+    /// Rest until the event is signalled or `limit` passes, answering what is
+    /// sent to this thread meanwhile.
+    pub(in crate::platform) fn rest(&self, limit: Duration) {
+        rest_answering_sent_or(self.0, limit);
     }
 }
 

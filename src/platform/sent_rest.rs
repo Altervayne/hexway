@@ -14,6 +14,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MSG, MWMO_NONE, MsgWaitForMultipleObjectsEx, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, QS_SENDMESSAGE,
 };
 
+// -- Crate Imports --
+use super::explorer_quit::QUIT;
+
 /// Rest until a message is sent to this thread or `limit` passes, servicing
 /// what was sent.
 pub(super) fn rest_answering_sent(limit: Duration) {
@@ -26,8 +29,12 @@ pub(super) fn rest_answering_sent_or(event: HANDLE, limit: Duration) {
     rest_on(Some(&[event]), limit);
 }
 
-/// Wait `wait`, answering what is sent to this thread throughout.
+/// Wait `wait` for Explorer, answering what is sent to this thread
+/// throughout; not at all once a quit found Explorer silent.
 pub fn pause_answering_sent(wait: Duration) {
+    if QUIT.silent() {
+        return;
+    }
     let began = Instant::now();
     while let Some(left) = wait.checked_sub(began.elapsed()).filter(|left| left.as_millis() > 0) {
         rest_answering_sent(left);

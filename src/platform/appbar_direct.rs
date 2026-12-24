@@ -7,8 +7,11 @@
 //! answers every copy alike, so a position is taken as set only once the
 //! work area stops at the band or Explorer tells the bars their positions
 //! changed. A copy that does not land goes through the shell after all,
-//! said once for each kind of message. A self-check asks a query both ways
-//! before Hexway's tray is first, so the two answers can be compared.
+//! said once for each kind of message. The shell waits on Explorer with no
+//! limit; during a quit it is waited for only so long, and not asked at all
+//! once Explorer did not answer (`explorer_quit.rs`). A self-check asks a
+//! query both ways before Hexway's tray is first, so the two answers can be
+//! compared.
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
@@ -24,6 +27,7 @@ use windows::Win32::UI::WindowsAndMessaging::{SMTO_ABORTIFHUNG, SMTO_NORMAL, Sen
 
 // -- Crate Imports --
 use super::appbar_landing::{band_took, forget_band, note_band, position_changes};
+use super::explorer_quit::{QUIT, QUIT_CALL_BOUND};
 use super::foreign::window_process;
 use super::tray::{ExplorerTray, tray_role_held};
 use crate::tray::{APPBAR_COPY_SIZE, APPBAR_DATA_SIZE, AppbarData, AppbarRoute, ExchangeHands, appbar_route, exchange};
@@ -52,6 +56,9 @@ pub(super) fn appbar_message(message: u32, data: &mut APPBARDATA) -> usize {
 }
 
 fn route_message(message: u32, data: &mut APPBARDATA) -> usize {
+    if QUIT.silent() {
+        return 0;
+    }
     let explorer = || EXPLORER_TRAY.with(|tray| tray.try_borrow_mut().ok()?.find());
     match appbar_route(tray_role_held(), explorer) {
         AppbarRoute::Direct(target) => match send_direct(target, message, data) {
@@ -61,8 +68,31 @@ fn route_message(message: u32, data: &mut APPBARDATA) -> usize {
         AppbarRoute::Fallback => say_fallback(message),
         AppbarRoute::Shell => {}
     }
-    // SAFETY: a correctly sized APPBARDATA the caller filled for `message`.
-    unsafe { SHAppBarMessage(message, data) }
+    shell_message(message, data)
+}
+
+/// An appbar message's data on its way to another thread and back.
+struct SentData(APPBARDATA);
+
+// SAFETY: plain values and a window's handle, which any thread may name.
+unsafe impl Send for SentData {}
+
+/// Send `message` through the shell; 0, with `data` as it was, when a quit
+/// got no answer.
+fn shell_message(message: u32, data: &mut APPBARDATA) -> usize {
+    let sent = SentData(*data);
+    let made = QUIT.make(QUIT_CALL_BOUND, move || {
+        let mut sent = sent;
+        // SAFETY: a correctly sized APPBARDATA the caller filled for
+        // `message`, kept by this call until it ends.
+        let answer = unsafe { SHAppBarMessage(message, &mut sent.0) };
+        (answer, sent)
+    });
+    let Some((answer, filled)) = made else {
+        return 0;
+    };
+    *data = filled.0;
+    answer
 }
 
 /// Ask `message`, which brings a rectangle back, of `data` both ways while

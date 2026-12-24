@@ -21,7 +21,8 @@
 //! inside the recording's `EXIT_CAP`; the stops end by `SETUP_SPAN` and the
 //! floors, a tray role still held at the drop given back beside them within
 //! the stop deadline; what is left of `QUIT_LIMIT` is the windows' and the
-//! process's own end, the bars' last appbar calls to Explorer among them.
+//! process's own end, the bars' last appbar calls to Explorer among them,
+//! which a frozen Explorer never holds up (`platform/explorer_quit.rs`).
 //! Every stop is over before the state's fields drop.
 
 // -- Std Imports --
@@ -110,7 +111,7 @@ mod tests {
     use crate::app::request_worker::{RequestWorker, STOP_DEADLINE, ServeOrder, outcome_queue};
     use crate::app::state::BLUETOOTH_QUIT_WAIT;
     use crate::app::takeover::RETRY_AFTER;
-    use crate::platform::TRAY_STOP_WAIT;
+    use crate::platform::{QUIT_PING_LIMIT, TRAY_STOP_WAIT};
     use std::sync::atomic::AtomicBool;
     use std::time::{Duration, Instant};
 
@@ -205,6 +206,14 @@ mod tests {
         // Generous: the suite runs in parallel under load.
         assert!(waited < Duration::from_millis(200) + STOP_FLOOR * 3 + Duration::from_secs(3), "{waited:?}");
         drop(gate);
+    }
+
+    #[test]
+    fn a_quit_an_explorer_never_answers_ends_within_five_seconds_with_nothing_to_write() {
+        // The ping, the tray's own stop, then the workers', the sets of
+        // auto-hide and the bars' calls not waited for.
+        let ends = QUIT_PING_LIMIT + TRAY_STOP_WAIT + STOP_DEADLINE;
+        assert!(ends <= Duration::from_secs(5), "{ends:?}");
     }
 
     #[test]

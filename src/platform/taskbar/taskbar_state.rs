@@ -25,6 +25,7 @@ use windows::core::{PCWSTR, w};
 use super::state_calls::{CallEnd, StateCall};
 use super::state_line::StateLine;
 use super::windows_taskbar::windows_taskbar_windows;
+use crate::platform::explorer_quit::QUIT;
 use crate::platform::tray::TRAY_THREAD_NAMES;
 
 /// The longest a caller waits for Explorer to answer a read or take a set.
@@ -55,24 +56,34 @@ pub(super) fn hexway_tray_first() -> bool {
 
 /// The Windows taskbar's `ABM_GETSTATE` bits (auto-hide, always on top), or
 /// `None` while Explorer shows no taskbar to ask, does not answer in time,
-/// or Hexway's own tray window would answer for it.
+/// or Hexway's own tray window would answer for it, or once a quit found
+/// Explorer silent.
 pub fn taskbar_state() -> Option<u32> {
-    if on_tray_thread() || !explorer_would_answer() {
+    if on_tray_thread() || QUIT.silent() || !explorer_would_answer() {
         return None;
     }
     match LINE.ask(StateCall::Read, TASKBAR_CALL_BOUND) {
         Some(CallEnd::Made(bits)) => bits,
-        Some(CallEnd::Replaced) | None => None,
+        Some(CallEnd::Replaced) => None,
+        None => {
+            QUIT.note_unanswered();
+            None
+        }
     }
 }
 
 /// Set the Windows taskbar's auto-hide bits to `bits`: the person's own
 /// "Automatically hide the taskbar", which Explorer keeps. Only a read tells
 /// whether it landed: one Explorer does not take in time lands later, unless
-/// a newer set takes its place first.
+/// a newer set takes its place first. Once a quit found Explorer silent, the
+/// set is left on its way and not waited for.
 pub fn set_taskbar_state(bits: u32) {
-    if !on_tray_thread() {
-        LINE.ask(StateCall::Set(bits), TASKBAR_CALL_BOUND);
+    if on_tray_thread() {
+        return;
+    }
+    let bound = if QUIT.silent() { Duration::ZERO } else { TASKBAR_CALL_BOUND };
+    if LINE.ask(StateCall::Set(bits), bound).is_none() {
+        QUIT.note_unanswered();
     }
 }
 

@@ -31,6 +31,7 @@ pub(in crate::platform) use badge_switch::reread_taskbar_badges;
 pub use machine::{machine_guid, windows_build};
 pub use holder::{own_process, process_runs};
 pub use settle_lock::SettleLock;
+pub(in crate::platform) use state_line::CallEvent;
 pub use taskbar_hide::{
     await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, show_windows_taskbars,
     windows_taskbar_hidden, windows_taskbar_process,

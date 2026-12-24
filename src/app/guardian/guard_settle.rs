@@ -1,5 +1,6 @@
 //! What a guardian does with the hold its Hexway ended with. Left alone, it
-//! settles it and looks again while Explorer is busy. A setup or the
+//! settles it and looks again while Explorer is busy, for as long as an hour:
+//! a Hexway that quit with Explorer frozen left the taskbar to it. A setup or the
 //! uninstaller that asked it to quit waits for it `QUIT_LIMIT` at most and
 //! settles the record itself next: such a guardian settles once when that
 //! still fits, and never looks again; when it does not fit, it only shows
@@ -12,7 +13,7 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::guard_judge::{GuardEvent, GuardStep, RecordView, judge, record_view};
 use crate::app::quit_bound::QUIT_LIMIT;
-use crate::app::takeover::{SETTLE_BOUND, SETTLE_LOOK_EVERY, SETTLE_WAIT, Settled, ShellHands, settle, settle_again};
+use crate::app::takeover::{SETTLE_BOUND, SETTLE_LOOK_EVERY, SETTLE_WAIT, Settled, ShellHands, settle, settle_again_within};
 use crate::config::{LastEnd, RecordRead};
 use crate::platform::TASKBAR_CALL_BOUND;
 
@@ -21,6 +22,9 @@ use crate::platform::TASKBAR_CALL_BOUND;
 const ASK_MARGIN: Duration = Duration::from_secs(1);
 /// How long after a request a settle may still begin.
 const SETTLE_ROOM: Duration = QUIT_LIMIT.saturating_sub(ASK_MARGIN).saturating_sub(SETTLE_BOUND);
+
+/// The looks of a guardian at an Explorer that does not answer, one a second.
+pub(super) const GUARD_LOOKS: usize = 3600;
 
 /// The most a guardian still does when a request comes just after it looked
 /// for one: a settle, or the wait and the read of one look, or the wait for
@@ -99,7 +103,7 @@ pub(super) fn end_hold<Hands: ShellHands, Lock>(
     if matches!(settled, Settled::Nothing | Settled::HolderRuns) {
         return HoldEnd::Gone;
     }
-    HoldEnd::Settled(settle_again(hands, settled, || asker_waits(asked()), |hands| match lock(Duration::ZERO) {
+    HoldEnd::Settled(settle_again_within(GUARD_LOOKS, hands, settled, || asker_waits(asked()), |hands| match lock(Duration::ZERO) {
         Some(_lock) => settle_own(hands),
         None => Settled::LockHeld,
     }))

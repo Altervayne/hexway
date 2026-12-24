@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Shell::{ABM_GETTASKBARPOS, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::{
-    MSG, PM_NOREMOVE, PeekMessageW, SMTO_ABORTIFHUNG, SMTO_BLOCK, SendMessageTimeoutW, WM_NULL,
+    MSG, PM_NOREMOVE, PeekMessageW, SEND_MESSAGE_TIMEOUT_FLAGS, SMTO_ABORTIFHUNG, SMTO_BLOCK, SendMessageTimeoutW, WM_NULL,
 };
 
 // -- Crate Imports --
@@ -137,6 +137,27 @@ pub fn wait_for_shell(bound: Duration) -> Result<ShellWaitEnd, Error> {
     }
 }
 
+/// Whether the window `window` answers a message with no data within
+/// `limit`; one that reads hung is not waited for. `waiting` says whether
+/// this thread answers what is sent to it meanwhile.
+pub(super) fn answers_ping(window: isize, limit: Duration, waiting: SEND_MESSAGE_TIMEOUT_FLAGS) -> bool {
+    let milliseconds = u32::try_from(limit.as_millis()).unwrap_or(u32::MAX);
+    // SAFETY: a message with no data to a window that may be gone; the call
+    // waits at most `milliseconds` and never on a hung window.
+    let answered = unsafe {
+        SendMessageTimeoutW(
+            HWND(window as *mut core::ffi::c_void),
+            WM_NULL,
+            WPARAM(0),
+            LPARAM(0),
+            SMTO_ABORTIFHUNG | waiting,
+            milliseconds,
+            None,
+        )
+    };
+    answered.0 != 0
+}
+
 /// The wait's hands on this thread's own queue and the real shell.
 struct SystemShellHands {
     began: Instant,
@@ -154,21 +175,7 @@ impl ShellWaitHands for SystemShellHands {
         };
         // `SHAppBarMessage` waits on the tray window with no limit; a ping
         // under one proves the window answers before the probe asks it.
-        let milliseconds = u32::try_from(limit.as_millis()).unwrap_or(u32::MAX);
-        // SAFETY: a message with no data to a window that may be gone; the
-        // call waits at most `milliseconds` and never on a hung window.
-        let answered = unsafe {
-            SendMessageTimeoutW(
-                HWND(tray as *mut core::ffi::c_void),
-                WM_NULL,
-                WPARAM(0),
-                LPARAM(0),
-                SMTO_ABORTIFHUNG | SMTO_BLOCK,
-                milliseconds,
-                None,
-            )
-        };
-        if answered.0 == 0 {
+        if !answers_ping(tray, limit, SMTO_BLOCK) {
             return false;
         }
         // The taskbar's position is answered only once Explorer's tray window

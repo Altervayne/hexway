@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::guard_settle::{HoldEnd, OwnHold, end_hold};
+use super::guard_settle::{GUARD_LOOKS, HoldEnd, OwnHold, end_hold};
 use crate::app::takeover::recorder_harness::{HERE, Recorder, steps};
 use crate::app::takeover::{SETTLE_WAIT, Settled, WayBack, settle};
 use crate::config::scratch::ScratchDirectory;
@@ -135,4 +135,27 @@ fn asked_while_it_waits_for_the_lock_it_counts_that_wait() {
     let (_, mut hands) = hidden(&folder, &HOLD);
     assert_eq!(end_hold(&mut hands, OWN, Recorder::read_record, || None, never, |_, _| false), HoldEnd::LockHeld);
     assert!(hands.steps.is_empty(), "whoever holds the lock has the record in hand");
+}
+
+#[test]
+fn a_hexway_that_quit_with_explorer_frozen_has_its_taskbar_back_once_explorer_answers_recorded_clean() {
+    let folder = ScratchDirectory::new("guard_settle_frozen");
+    let (path, hands) = hidden(&folder, &HOLD);
+    RestoreFile::new(path.clone()).write_intended_end(HERE, LastEnd::Clean).expect("noted by the quit");
+    // Frozen for ten minutes: no read is answered and no set lands.
+    let mut hands = Recorder { unanswered_reads: 600, sets_ignored: 2, ..hands };
+    assert_eq!(end_asked(&mut hands, None), HoldEnd::Settled(CHECKED));
+    assert_eq!((hands.hidden, hands.state), (false, Some(2)));
+    let read = RestoreFile::new(path).read(HERE);
+    assert!(matches!(read, RecordRead::Here(record) if record.hold.is_none() && record.last_end == Some(LastEnd::Clean)));
+}
+
+#[test]
+fn an_explorer_that_never_answers_ends_the_guardian_s_looks_and_leaves_the_record() {
+    let folder = ScratchDirectory::new("guard_settle_never");
+    let (path, hands) = hidden(&folder, &HOLD);
+    let mut hands = Recorder { state: None, sets_ignored: usize::MAX, ..hands };
+    assert_eq!(end_asked(&mut hands, None), HoldEnd::Settled(UNCHECKED));
+    assert_eq!(steps(&hands).iter().filter(|step| **step == "pause 1").count(), GUARD_LOOKS);
+    assert_eq!(next_start(&path), (CHECKED, Some(2)));
 }

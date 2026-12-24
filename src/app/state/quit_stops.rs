@@ -11,18 +11,35 @@
 //! Windows taskbar came back in the quit's steps, and a tray role still held
 //! (a quit that never ran them) is given back within the stop deadline. A
 //! field's own drop then finds its worker stopped or let go, and waits for
-//! nothing.
+//! nothing. With Explorer frozen, the fields and COM would wait on it as they
+//! go, so Hexway ends there instead, its writers done and the taskbar left
+//! to the guardian by the record.
 
 // -- Std Imports --
+use std::thread;
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
 use crate::app::quit_bound::StopBudget;
-use crate::platform::hide_own_windows;
+use crate::app::takeover::RestoreGuard;
+use crate::platform::{end_process_now, explorer_answers_quit, hide_own_windows};
+
+/// The exit code of a Rust program a panic ended.
+const PANICKED: u8 = 101;
+
+impl AppState {
+    /// Whether Hexway quits with Explorer frozen. A module's own program
+    /// docks nothing and never asks.
+    fn quits_without_explorer(&self) -> bool {
+        !self.role.is_module() && !explorer_answers_quit()
+    }
+}
 
 impl Drop for AppState {
     fn drop(&mut self) {
+        // Hiding a bar already reports to Explorer.
+        self.quits_without_explorer();
         // A window peeked from a preview's card comes back before anything.
         self.flyout.preview.peek.end();
         hide_own_windows();
@@ -58,6 +75,11 @@ impl Drop for AppState {
         self.hives.print_screen.finish_watch_by(deadline);
         if let Some((hook, _)) = &mut self.win_key {
             hook.finish_by(deadline);
+        }
+        if self.quits_without_explorer() {
+            // A hold no step gave back is given back here, its end noted.
+            drop(RestoreGuard);
+            end_process_now(if thread::panicking() { PANICKED } else { 0 });
         }
     }
 }

@@ -33,6 +33,7 @@ mod consent;
 mod deferred_operation;
 mod drop_target;
 mod error;
+mod explorer_quit;
 mod file_dialog;
 mod file_identity;
 mod file_move;
@@ -141,8 +142,7 @@ pub use capture::default_recordings_folder;
 pub use capture::{existing_recordings_folder, shown_recordings_folder, shown_screenshots_folder};
 pub use clipboard_exports::*;
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
-pub use error::Error;
-pub use com::{ComApartment, OleSession};
+pub use {com::{ComApartment, OleSession}, error::Error, explorer_quit::{end_process_now, explorer_answers_quit}};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
@@ -274,7 +274,7 @@ pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_
 pub use time_zone::WindowsZones;
 pub(crate) use {taskbar::{probe_tray_icon, trace_probe_detail}, tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button}};
 #[cfg(test)]
-pub(crate) use tray::STOP_WAIT as TRAY_STOP_WAIT;
+pub(crate) use {explorer_quit::QUIT_PING_LIMIT, tray::STOP_WAIT as TRAY_STOP_WAIT};
 pub(crate) use tray::{
     TRAY_THREAD_NAMES, process_at_start, resolved_program, say_hold_tally, take_unheard_shows, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
