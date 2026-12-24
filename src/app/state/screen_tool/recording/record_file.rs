@@ -56,9 +56,20 @@ pub(super) fn open_partial<Host: RecordingHost>(
 /// Rename the finished `partial` to the first free real name, trying names
 /// up to `highest`; it is never removed, whatever the rename says.
 pub(super) fn rename_finished(partial: &Path, folder: &Path, stem: &str, highest: u32) -> Result<PathBuf, RecordingCause> {
+    rename_finished_pausing(partial, folder, stem, highest, &mut || std::thread::sleep(RENAME_PAUSE))
+}
+
+/// `rename_finished`, with `pause` between two tries of a held file's rename.
+pub(super) fn rename_finished_pausing(
+    partial: &Path,
+    folder: &Path,
+    stem: &str,
+    highest: u32,
+    pause: &mut dyn FnMut(),
+) -> Result<PathBuf, RecordingCause> {
     for number in 1..=highest {
         let path = folder.join(numbered_name(stem, number, FileKind::Recording.extension()));
-        match rename_when_released(partial, &path) {
+        match rename_when_released(partial, &path, pause) {
             Ok(()) => return Ok(path),
             Err(MoveRefused::NameTaken) => {}
             Err(MoveRefused::Failed(code)) => return Err(RecordingCause::Rename(code)),
@@ -68,13 +79,13 @@ pub(super) fn rename_finished(partial: &Path, folder: &Path, stem: &str, highest
 }
 
 /// Rename `from` to `to`, trying again while another program holds `from`.
-fn rename_when_released(from: &Path, to: &Path) -> Result<(), MoveRefused> {
+fn rename_when_released(from: &Path, to: &Path, pause: &mut dyn FnMut()) -> Result<(), MoveRefused> {
     let mut tries = 1;
     loop {
         match rename_keeping_others(from, to) {
             Err(MoveRefused::Failed(SHARING_VIOLATION)) if tries < RENAME_TRIES => {
                 tries += 1;
-                std::thread::sleep(RENAME_PAUSE);
+                pause();
             }
             moved => return moved,
         }

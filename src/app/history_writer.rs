@@ -290,7 +290,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::{Arc, mpsc};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     const QUICK: Timing = Timing {
         quiet: Duration::from_millis(60),
@@ -514,7 +514,7 @@ mod tests {
         let stuck = hold_lock(&scratch.history());
         let announced = Arc::new(AtomicU32::new(0));
         let refused = outcome_queue();
-        let writer = {
+        let mut writer = {
             let announced = Arc::clone(&announced);
             HistoryWriter::spawn_timed(scratch.history(), QUICK, Arc::clone(&refused), move || {
                 announced.fetch_add(1, Ordering::SeqCst);
@@ -522,7 +522,8 @@ mod tests {
             .expect("spawned")
         };
         assert!(writer.pick(HexColour::parse("#123456").unwrap(), 50, AT));
-        drop(writer);
+        writer.signal_stop();
+        assert!(writer.finish_by(Instant::now() + Duration::from_secs(30)), "it ends with the lock still held");
         drop(stuck);
         assert_eq!(announced.load(Ordering::SeqCst), 1);
         let queued = refused.lock().unwrap();
