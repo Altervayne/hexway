@@ -5,7 +5,7 @@
 // -- Std Imports --
 use std::cell::OnceCell;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 // -- Crate Imports --
 use super::hook_thread::{HookJob, HookThread};
@@ -20,7 +20,7 @@ use crate::platform::worker_wakeup::WorkerPoster;
 pub(super) const HEARD: SystemEvent = SystemEvent::RingInput;
 
 pub(super) struct Shared {
-    order: AtomicU32,
+    order: AtomicU64,
     heard: HeardQueue,
     poster: WorkerPoster,
 }
@@ -32,14 +32,14 @@ thread_local! {
 
 impl Shared {
     pub(super) fn new(poster: WorkerPoster) -> Arc<Shared> {
-        Arc::new(Shared { order: AtomicU32::new(0), heard: HeardQueue::default(), poster })
+        Arc::new(Shared { order: AtomicU64::new(0), heard: HeardQueue::default(), poster })
     }
 
-    pub(super) fn set_order(&self, word: u32) {
+    pub(super) fn set_order(&self, word: u64) {
         self.order.store(word, Ordering::SeqCst);
     }
 
-    pub(super) fn order(&self) -> u32 {
+    pub(super) fn order(&self) -> u64 {
         self.order.load(Ordering::SeqCst)
     }
 

@@ -61,6 +61,7 @@ impl RingRecords {
 
     /// The items of the first ring, or of the second ring `parent` opens;
     /// `None` when `parent` opens none.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing edits a ring yet"))]
     pub fn ring(&self, parent: Option<&str>) -> Option<&[RingItem]> {
         let Some(parent) = parent else {
             return Some(&self.items);

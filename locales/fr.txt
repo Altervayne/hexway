@@ -4006,6 +4006,18 @@ history_hotkey.help = Ouvre les captures et mesures récentes.
 history_hotkey.keywords = historique raccourci clavier récent captures enregistrements mesures couleurs
 history_hotkey.step = raccourci de l'historique
 
+[settings.setup_file]
+holder_ring = Anneau rapide
+
+[settings.hotkey]
+held_by_ring = {chord} ouvre déjà l'anneau rapide.
+
+[settings.row]
+ring_hotkey.label = Raccourci de l'anneau rapide
+ring_hotkey.help = Maintenir et viser, ou taper : il reste ouvert.
+ring_hotkey.keywords = anneau rapide raccourci clavier menu radial roue pointeur viser maintenir
+ring_hotkey.step = raccourci de l'anneau rapide
+
 [run_chip]
 switch_to = Basculer
 history = Historique

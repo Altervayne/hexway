@@ -2,10 +2,11 @@
 //! operations alone. Start's own records (pages, folders, tiles, commands,
 //! routine steps) ask for nothing beyond Start's own refresh. The person's
 //! icons for apps ask the window lists to show their apps again. Start's own
-//! keys (the side panel, the layout lock and the account) and routines, whose
-//! shortcuts the hotkeys follow, ask for the settings to be resolved again, in
-//! place: no bar moves and nothing closes. Anything else may move or restyle a bar, so
-//! it asks for a reconcile.
+//! keys (the side panel, the layout lock and the account), the quick ring's,
+//! which its next opening reads, and routines, whose shortcuts the hotkeys
+//! follow, ask for the settings to be resolved again, in place: no bar moves and
+//! nothing closes. Anything else may move or restyle a bar, so it asks for a
+//! reconcile.
 
 // -- Crate Imports --
 use super::operation::StoreOperation;
@@ -25,8 +26,9 @@ pub enum SettingsEffect {
     Reconcile,
 }
 
-/// The keys only Start reads.
-const START_KEYS: [SettingKey; 10] = [
+/// The keys only Start or the quick ring reads, the ring's shortcut among
+/// them: no bar shows any of them.
+const UNSHOWN_KEYS: [SettingKey; 14] = [
     SettingKey::StartSide,
     SettingKey::StartSideItems,
     SettingKey::StartLockLayout,
@@ -37,6 +39,10 @@ const START_KEYS: [SettingKey; 10] = [
     SettingKey::AccountPictureZoom,
     SettingKey::AccountLayout,
     SettingKey::AccountNotchSize,
+    SettingKey::RingHotkey,
+    SettingKey::RingSideButton,
+    SettingKey::RingShape,
+    SettingKey::RingSize,
 ];
 
 /// What `operations` ask for: the most any one of them does.
@@ -75,12 +81,12 @@ fn operation_effect(operation: &StoreOperation) -> SettingsEffect {
         None => {
             // The retired `band` goes with every write of the side panel.
             let retired = section.eq_ignore_ascii_case("start") && key.is_some_and(|key| key.eq_ignore_ascii_case("band"));
-            let start_key = retired
-                || START_KEYS.iter().any(|start_key| {
-                    start_key.section().eq_ignore_ascii_case(section)
-                        && key.is_some_and(|key| start_key.name().eq_ignore_ascii_case(key))
+            let resolves = retired
+                || UNSHOWN_KEYS.iter().any(|own| {
+                    own.section().eq_ignore_ascii_case(section)
+                        && key.is_some_and(|key| own.name().eq_ignore_ascii_case(key))
                 });
-            if start_key {
+            if resolves {
                 SettingsEffect::Resolve
             } else {
                 SettingsEffect::Reconcile
@@ -139,6 +145,14 @@ mod tests {
         );
         assert_eq!(effect_of(&[insert("screen.s")]), SettingsEffect::Reconcile);
         assert_eq!(effect_of(&[insert("pin.p")]), SettingsEffect::Reconcile);
+    }
+
+    #[test]
+    fn the_quick_ring_s_keys_resolve_in_place_and_no_bar_moves() {
+        for key in ["hotkey", "side_button", "shape", "size"] {
+            assert_eq!(effect_of(&[set("quick_ring", key)]), SettingsEffect::Resolve, "{key}");
+        }
+        assert_eq!(effect_of(&[set("history", "hotkey")]), SettingsEffect::Reconcile, "the others stay as they were");
     }
 
     #[test]

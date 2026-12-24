@@ -184,6 +184,8 @@ pub(in crate::ui) enum RowId {
     TrayHotkey,
     /// The shortcut that opens the modules' history.
     HistoryHotkey,
+    /// The shortcut that opens the quick ring.
+    RingHotkey,
     /// The Screen tools page: Hexpick's shortcut and copy format, Hexspan's
     /// shortcut, unit and edge snapping.
     PickHotkey,

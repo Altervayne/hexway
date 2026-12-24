@@ -79,6 +79,7 @@ impl Edit {
             Edit::QuietHotkey(_) => SettingKey::QuietHotkey,
             Edit::TrayHotkey(_) => SettingKey::TrayHotkey,
             Edit::HistoryHotkey(_) => SettingKey::HistoryHotkey,
+            Edit::RingHotkey(_) => SettingKey::RingHotkey,
             Edit::LeaveWinKeyTo(_) => SettingKey::LeaveWinKeyTo,
             Edit::AccountAlias(_) => SettingKey::AccountAlias,
             Edit::AccountPicture(_) => SettingKey::AccountPicture,

@@ -115,7 +115,7 @@ fn named(target: &HotkeyTarget, name_of: &dyn Fn(&HotkeyTarget) -> String) -> Op
 fn group_of(target: &HotkeyTarget) -> ListGroup {
     match target {
         HotkeyTarget::Start => ListGroup::Start,
-        HotkeyTarget::Quiet | HotkeyTarget::Tray | HotkeyTarget::History => ListGroup::Hexway,
+        HotkeyTarget::Quiet | HotkeyTarget::Tray | HotkeyTarget::History | HotkeyTarget::QuickRing => ListGroup::Hexway,
         HotkeyTarget::PutBack | HotkeyTarget::Hive(_) => ListGroup::Hives,
         HotkeyTarget::Routine(_) => ListGroup::Routines,
         HotkeyTarget::Measure => ListGroup::Hexspan,

@@ -18,7 +18,6 @@ mod module_history;
 pub mod motion;
 mod overlays;
 mod popups;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing opens a ring yet"))]
 mod ring;
 mod run_chip;
 mod settings;
@@ -51,6 +50,7 @@ pub use popups::{
     MenuAction, OutlinePainter, ThumbButtonShown, ThumbPicture, VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter,
     VolumeChipView, WindowCard, WindowFlyout, thumb_image_key, thumb_picture_key,
 };
+pub(crate) use ring::{RingFace, RingStage, RingView, choose_ring_items, draw_quick_ring, ring_face, second_ring_face};
 pub use run_chip::{
     LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
 };

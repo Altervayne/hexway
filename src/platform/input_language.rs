@@ -10,7 +10,9 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Globalization::{
     GetLocaleInfoEx, LCIDToLocaleName, LOCALE_SISO639LANGNAME2, LOCALE_SLOCALIZEDDISPLAYNAME,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, HKL};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyboardLayout, GetKeyboardLayoutList, HKL, MAPVK_VK_TO_VSC_EX, MapVirtualKeyExW,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId,
 };
@@ -74,6 +76,16 @@ fn locale_text(locale: &[u16], kind: u32) -> Option<String> {
     let length = unsafe { GetLocaleInfoEx(PCWSTR(locale.as_ptr()), kind, Some(&mut text)) };
     let length = usize::try_from(length).ok().filter(|length| *length > 1)?;
     Some(String::from_utf16_lossy(&text[..length - 1]))
+}
+
+/// The scan code of `virtual_key` on the layout of the window in front, an
+/// extended key's after an 0xE0 byte; 0 when no key of it makes one.
+pub(super) fn foreground_scan_code(virtual_key: u32) -> u32 {
+    // SAFETY: plain queries; with nothing in front the layout is this thread's.
+    unsafe {
+        let layout = GetKeyboardLayout(input_thread(GetForegroundWindow()));
+        MapVirtualKeyExW(virtual_key, MAPVK_VK_TO_VSC_EX, Some(layout))
+    }
 }
 
 /// The input language of the window in front, or `None` with nothing in

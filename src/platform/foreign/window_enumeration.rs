@@ -127,6 +127,13 @@ pub fn foreground() -> Foreground {
     }
 }
 
+/// The window in front now, Hexway's own included, by its handle bits; 0 for
+/// none.
+pub fn front_window() -> isize {
+    // SAFETY: a parameterless query.
+    unsafe { GetForegroundWindow() }.0 as isize
+}
+
 /// Whether the window with `bits` is the desktop itself: the shell's window,
 /// or one of the desktop's own windows behind its icons (`Progman`,
 /// `WorkerW`). Read without sending the window anything.

@@ -225,7 +225,7 @@ mod tests {
         for (page, keys) in pinned {
             assert_eq!(page.keys(), keys, "{page:?}");
         }
-        assert_eq!(Page::Keyboard.keys(), [TrayHotkey, HistoryHotkey], "the shortcuts shown there belong to their own pages");
+        assert_eq!(Page::Keyboard.keys(), [TrayHotkey, HistoryHotkey, RingHotkey], "the shortcuts shown there belong to their own pages");
         assert_eq!(Page::Taskbar.keys(), [LeaveWinKeyTo], "the Windows key group's home");
     }
 

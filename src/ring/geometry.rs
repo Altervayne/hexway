@@ -76,6 +76,13 @@ pub(crate) struct Rect {
     pub(crate) bottom: f64,
 }
 
+impl Rect {
+    /// Whether `point` is inside, the right and bottom edges not included.
+    pub(super) fn contains(&self, point: Point) -> bool {
+        (self.left..self.right).contains(&point.x) && (self.top..self.bottom).contains(&point.y)
+    }
+}
+
 /// What the ring is made of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Shape {

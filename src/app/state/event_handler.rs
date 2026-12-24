@@ -34,7 +34,11 @@ impl WindowEventHandler for AppState {
             self.redraw_run_chip();
             return;
         }
-        if self.redraw_notice(window) || self.redraw_screen_tool(window) || self.redraw_snap_editor(window) {
+        if self.redraw_notice(window)
+            || self.redraw_ring(window)
+            || self.redraw_screen_tool(window)
+            || self.redraw_snap_editor(window)
+        {
             return;
         }
         if window == self.flyout.handle || window == self.flyout.submenu.handle() {
@@ -131,7 +135,9 @@ impl WindowEventHandler for AppState {
             self.on_screen_tool_mouse(window, event);
         } else if self.snap_editors.holds(window) {
             self.on_snap_editor_mouse(window, event);
-        } else {
+        } else if self.ring.owns(window) {
+            self.on_ring_mouse(event);
+        } else if !self.on_leaving_ring_mouse(window, event) {
             self.on_notice_mouse(window, event);
         }
     }
@@ -216,6 +222,9 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
+        if self.ring_resized(window, physical_size, dpi) {
+            return;
+        }
         if let Some(pane) = self.settings_app.pane_of(window) {
             self.on_settings_resize(pane, physical_size, dpi);
             return;

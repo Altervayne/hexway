@@ -10,18 +10,22 @@
 //! or a click comes to the front as it is; `button_hook` earns that right for
 //! the side button's release as it hands it over.
 
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing opens a ring yet"))]
-
 // Submodules.
+#[cfg_attr(not(test), expect(dead_code, reason = "the side button opens no ring yet"))]
 mod button_hook;
+#[cfg_attr(not(test), expect(dead_code, reason = "the side button opens no ring yet"))]
 mod button_rules;
 mod hook_thread;
+mod key_id;
 mod keys_hook;
+mod order;
 #[cfg(test)]
 mod probes;
 mod queue;
 mod rules;
 mod shared;
+
+pub use keys_hook::RingKeysHook;
 
 // -- Std Imports --
 use std::time::Duration;
@@ -45,6 +49,7 @@ pub enum RingKey {
 
 /// The side button the setting gives the ring.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), expect(dead_code, reason = "the side button opens no ring yet"))]
 pub enum SideButton {
     Back,
     Forward,
@@ -54,11 +59,14 @@ pub enum SideButton {
 /// desktop, in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RingInput {
-    /// The main key of the shortcut came up, or was up before the hook was in.
-    /// Over a window run as administrator Windows tells the hook nothing and
-    /// reads every key as up: there this comes as the ring opens, whatever is
-    /// held, and the true release is never heard.
-    ShortcutReleased,
+    /// The main key of the shortcut came up, the pointer being where it says;
+    /// `None` when that is not known.
+    ShortcutReleased(Option<PhysicalPoint>),
+    /// It was up before the hook was in: a tap, however late it is read. Over
+    /// a window run as administrator Windows tells the hook nothing and reads
+    /// every key as up: there this comes as the ring opens, whatever is held,
+    /// and the true release is never heard.
+    ShortcutWasUp,
     /// A first press of a ring key; its repeats are taken and not said.
     Key(RingKey),
     /// A press the ring does not take reached the app: the ring closes.

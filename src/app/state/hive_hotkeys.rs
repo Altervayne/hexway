@@ -1,11 +1,11 @@
 //! Hive hotkeys: one per hive that names a `hotkey`, and the `[hives]`
 //! "Put windows back" hotkey, none by default, registered on the host and
 //! kept in step with the settings; Quiet mode's, a routine's, Hexspan's, the
-//! history's, and the tray's panel's, that one only while Hexway holds the
-//! tray. A press grants Hexway the foreground as a
-//! click does, so a hive's hotkey brings it forward lead first, and pressing
-//! the active hive's own puts the windows back. A chord Start, another hive
-//! or another app holds is said once, naming which, and left unregistered.
+//! history's, the quick ring's, and the tray's panel's, that one only while
+//! Hexway holds the tray. A press grants Hexway the foreground as a click does, so
+//! a hive's hotkey brings it forward lead first, and pressing the active hive's
+//! own puts the windows back. A chord Start, another hive or another app holds
+//! is said once, naming which, and left unregistered.
 
 // -- Crate Imports --
 use super::AppState;
@@ -44,6 +44,7 @@ impl AppState {
             HotkeyUse::Quiet => self.catalog().text(copy::HOLDER_QUIET).to_owned(),
             HotkeyUse::Tray => self.catalog().text(copy::HOLDER_TRAY).to_owned(),
             HotkeyUse::History => self.catalog().text(copy::HOLDER_HISTORY).to_owned(),
+            HotkeyUse::QuickRing => self.catalog().text(copy::HOLDER_RING).to_owned(),
             HotkeyUse::Measure => builtin_name("measure").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
             HotkeyUse::Pick => builtin_name("pick_colour").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
             HotkeyUse::Snap => builtin_name("snip").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
@@ -74,12 +75,12 @@ impl AppState {
 
     /// Numbered hotkeys were pressed: do what each is for, in order.
     pub(super) fn on_numbered_hotkeys(&mut self) {
-        for number in take_pressed_hotkeys() {
+        for press in take_pressed_hotkeys() {
             let usage = self
                 .hives
                 .hotkeys
                 .iter()
-                .find(|hotkey| hotkey.number == number)
+                .find(|hotkey| hotkey.number == press.number)
                 .map(|hotkey| hotkey.usage.clone());
             if self.recording_shortcut() {
                 if let Some(usage) = &usage {
@@ -92,6 +93,7 @@ impl AppState {
                 Some(HotkeyUse::Quiet) => self.toggle_quiet(),
                 Some(HotkeyUse::Tray) => self.open_tray_panel_by_keyboard(),
                 Some(HotkeyUse::History) => self.open_history_panel_by_keyboard(),
+                Some(HotkeyUse::QuickRing) => self.on_ring_shortcut(press),
                 Some(HotkeyUse::Hive(id)) => {
                     if self.hives.active.as_deref() == Some(id.as_str()) {
                         self.put_windows_back();

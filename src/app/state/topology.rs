@@ -27,7 +27,8 @@ impl AppState {
     /// settle timer. Starting it again under the same id pushes the deadline
     /// back.
     pub(super) fn begin_topology_settle(&mut self) {
-        // A display change ends every exit at once.
+        // A display change ends every exit at once, an open ring's with it.
+        self.close_ring();
         self.finish_all_exits();
         let since_open = self.start.opened_at.map(|at| at.elapsed());
         let over_exclusive = self.start.visible && self.start.over_exclusive;

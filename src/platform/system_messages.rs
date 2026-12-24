@@ -14,7 +14,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::apps_theme::is_colour_set_change;
 use super::foreign::{is_shell_hook, receive_shell_hook};
 use super::held_chord::note_hotkey_chord;
-use super::hotkey::{ESCAPE_HOTKEY_ID, START_HOTKEY_ID, note_numbered_hotkey, numbered_hotkey};
+use super::hotkey::{ESCAPE_HOTKEY_ID, START_HOTKEY_ID, numbered_hotkey};
+use super::hotkey_presses::note_numbered_hotkey;
 use super::message_loop::with_current_handler;
 use super::module_hand_off::{is_module_open, note_module_verb};
 use super::motion_settings::is_animation_setting;

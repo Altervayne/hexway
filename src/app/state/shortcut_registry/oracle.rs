@@ -28,6 +28,9 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
     if let HotkeySetting::Chord(chord) = sources.history {
         wanted.push((HotkeyUse::History, chord));
     }
+    if let HotkeySetting::Chord(chord) = sources.ring {
+        wanted.push((HotkeyUse::QuickRing, chord));
+    }
     if let Some(chord) = sources.measure_registered {
         wanted.push((HotkeyUse::Measure, chord));
     }
@@ -65,6 +68,7 @@ fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting 
         HotkeyTarget::Quiet => sources.quiet,
         HotkeyTarget::Tray => sources.tray,
         HotkeyTarget::History => sources.history,
+        HotkeyTarget::QuickRing => sources.ring,
         HotkeyTarget::Measure => sources.measure_stored,
         HotkeyTarget::Pick => sources.pick_stored,
         HotkeyTarget::Snap => sources.snap.map_or(HotkeySetting::Off, HotkeySetting::Chord),
@@ -75,7 +79,7 @@ fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting 
 /// Which of Hexway's hotkeys holds `chord`, if one does.
 pub(super) fn owner_of(sources: &ShortcutSources, chord: HotkeyChord) -> Option<HotkeyTarget> {
     let held = HotkeySetting::Chord(chord);
-    let fixed = [HotkeyTarget::Start, HotkeyTarget::PutBack, HotkeyTarget::Quiet, HotkeyTarget::Tray, HotkeyTarget::History];
+    let fixed = [HotkeyTarget::Start, HotkeyTarget::PutBack, HotkeyTarget::Quiet, HotkeyTarget::Tray, HotkeyTarget::History, HotkeyTarget::QuickRing];
     let tools = [HotkeyTarget::Measure, HotkeyTarget::Pick, HotkeyTarget::Snap];
     if let Some(owner) = fixed.into_iter().chain(tools).find(|owner| hotkey_of(sources, owner) == held) {
         return Some(owner);
@@ -102,6 +106,7 @@ pub(super) fn recorded_target(usage: Option<HotkeyUse>) -> Option<HotkeyTarget> 
         Some(HotkeyUse::Quiet) => Some(HotkeyTarget::Quiet),
         Some(HotkeyUse::Tray) => Some(HotkeyTarget::Tray),
         Some(HotkeyUse::History) => Some(HotkeyTarget::History),
+        Some(HotkeyUse::QuickRing) => Some(HotkeyTarget::QuickRing),
         Some(HotkeyUse::Hive(id)) => Some(HotkeyTarget::Hive(id)),
         Some(HotkeyUse::Routine(id)) => Some(HotkeyTarget::Routine(id)),
         Some(HotkeyUse::Measure) => Some(HotkeyTarget::Measure),

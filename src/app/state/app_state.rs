@@ -7,7 +7,7 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 // -- Crate Imports --
-use super::{account, bar_retry, calendar, history_edit, hotkey_sync, language, screen_tool, screens, snap_editor, start_input, status, surface_exit};
+use super::{account, bar_retry, calendar, history_edit, hotkey_sync, language, ring, screen_tool, screens, snap_editor, start_input, status, surface_exit};
 use super::{apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
 use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
 use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
@@ -51,6 +51,8 @@ pub struct AppState {
     pub(super) caret_blink: Option<Duration>,
     /// The surfaces on their way out, and when each is gone.
     pub(super) exits: surface_exit::ExitBook,
+    /// The quick ring while it is open, and the hook that takes its keys, ended before the host.
+    pub(super) ring: ring::RingSide,
     /// Text a paste read outside a handler, waiting for the surface it is for.
     pub(super) pasted_text: Rc<RefCell<Option<(start_input::PasteTarget, String)>>>,
     /// The hotkeys' startup tries, and the failure last said.

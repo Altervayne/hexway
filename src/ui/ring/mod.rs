@@ -18,6 +18,9 @@ mod plate;
 mod tip;
 mod words;
 
+pub(crate) use draw::draw_ring as draw_quick_ring;
+pub(crate) use words::{choose_items as choose_ring_items, ring_face, second_ring_face};
+
 /// The side of an item's icon, in DIPs at every ring size, as its text is.
 const ICON_SIDE: f32 = 20.0;
 
@@ -63,6 +66,7 @@ pub(crate) struct RingStage {
 }
 
 /// The icons `faces` want at `scale`.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing asks for the pictures yet"))]
 pub(crate) fn icon_requests(faces: &[Option<RingFace>], scale: DpiScale) -> Vec<IconRequest> {
     let pixels = scale.logical_to_physical(ICON_SIDE).max(1) as u32;
     faces

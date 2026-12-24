@@ -11,7 +11,7 @@ use super::shortcut_registry::{LiveHotkeys, StartHost, sync_start};
 use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
 use crate::config::{BarModule, HotkeyChord, HotkeyScreen};
-use crate::platform::{HotkeyError, HotkeyRegistration, Monitor, active_monitor, cursor_position};
+use crate::platform::{HotkeyError, HotkeyRegistration, Monitor, PhysicalPoint, active_monitor, cursor_position};
 use crate::ui::HotkeyTarget;
 
 impl AppState {
@@ -44,6 +44,14 @@ impl AppState {
     }
 }
 
+/// The screen `point`, on the desktop, is on.
+pub(super) fn screen_under<'a>(mut monitors: impl Iterator<Item = &'a Monitor>, point: PhysicalPoint) -> Option<&'a Monitor> {
+    monitors.find(|monitor| {
+        let bounds = monitor.bounds;
+        (bounds.left..bounds.right).contains(&point.x) && (bounds.top..bounds.bottom).contains(&point.y)
+    })
+}
+
 impl AppState {
     /// The screen the hotkey opens Start on, as the settings name it; the
     /// active window's when the one named cannot be found.
@@ -51,15 +59,7 @@ impl AppState {
         let monitors = self.settings.screens.iter().map(|screen| &screen.monitor);
         let named = match self.settings.effective.hotkey_screen {
             HotkeyScreen::ActiveWindow => None,
-            HotkeyScreen::Pointer => cursor_position().and_then(|point| {
-                monitors.clone().find(|monitor| {
-                    let bounds = monitor.bounds;
-                    point.x >= bounds.left
-                        && point.x < bounds.right
-                        && point.y >= bounds.top
-                        && point.y < bounds.bottom
-                })
-            }),
+            HotkeyScreen::Pointer => cursor_position().and_then(|point| screen_under(monitors.clone(), point)),
             HotkeyScreen::Main => self
                 .settings
                 .effective

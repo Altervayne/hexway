@@ -132,12 +132,19 @@ impl Session {
         self.second.map_or(self.first, |second| second.centre)
     }
 
+    /// The pointer position that reads as the centre of the ring in use.
+    pub(crate) fn resting_point(&self) -> Point {
+        self.centre() - self.offset
+    }
+
     /// The first ring's centre, where its hub stays under a second ring.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no second ring opens yet"))]
     pub(crate) fn first_centre(&self) -> Point {
         self.first
     }
 
     /// The first ring's slot whose second ring is open.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no second ring opens yet"))]
     pub(crate) fn parent(&self) -> Option<usize> {
         self.second.map(|second| second.parent)
     }
@@ -156,6 +163,7 @@ impl Session {
     }
 
     /// Whether the number chips are drawn.
+    #[cfg_attr(not(test), expect(dead_code, reason = "the keys draw nothing yet"))]
     pub(crate) fn shows_numbers(&self) -> bool {
         self.numbers
     }
@@ -267,7 +275,8 @@ mod tests {
     fn a_tap_is_under_220_ms_and_under_the_hub_radius_of_movement() {
         let mut session = open();
         assert_eq!(session.handle(ms(1219), Event::Release(PRESS + Point::new(33.0, 0.0))), Answer::Redraw);
-        assert_eq!(session.focus(), Some(0));
+        assert_eq!(session.focus(), None);
+        assert_eq!(session.handle(ms(1300), Event::Key(Key::Enter)), Answer::Nothing, "nothing is focused yet");
         assert!(session.shows_numbers());
         assert_eq!(session.aim(), None);
 
@@ -346,6 +355,23 @@ mod tests {
     }
 
     #[test]
+    fn a_release_off_the_screen_closes_though_the_keys_had_the_focus() {
+        let away = Point::new(-300.0, 700.0);
+        for leaves in [true, false] {
+            let mut session = open();
+            send(&mut session, Event::Key(Key::Right));
+            if leaves {
+                send(&mut session, Event::Leave);
+            }
+            assert_eq!(send(&mut session, Event::Release(away)), Answer::Close, "told it left: {leaves}");
+        }
+        // Even one that reads as a tap, the pointer move having been refused.
+        let (mut session, shift) = open_at(slots(), Point::new(1.0, 700.0));
+        session.move_refused(shift);
+        assert_ne!(session.handle(ms(1100), Event::Release(Point::new(-1.0, 700.0))), Answer::Redraw);
+    }
+
+    #[test]
     fn a_hold_that_leaves_with_nothing_lit_is_decided_by_the_release_point() {
         let left_of = |session: &Session| Point::new(-300.0, session.centre().y);
         let mut session = open();
@@ -381,7 +407,7 @@ mod tests {
         assert_eq!(send(&mut session, Event::Move(press + shift)), Answer::Nothing);
         assert_eq!(session.handle(ms(1100), Event::Release(press + shift)), Answer::Redraw);
         assert_eq!(send(&mut session, Event::Move(press + shift)), Answer::Nothing);
-        assert_eq!(session.focus(), Some(0));
+        assert!(session.shows_numbers());
     }
 
     #[test]
@@ -465,8 +491,7 @@ mod tests {
     #[test]
     fn keys_step_past_empty_slots_both_ways() {
         let mut session = tapped();
-        assert_eq!(session.focus(), Some(0));
-        for (key, focus) in [(Key::Left, 7), (Key::Up, 6), (Key::Right, 7), (Key::Down, 0), (Key::Right, 1), (Key::Right, 2), (Key::Right, 4)] {
+        for (key, focus) in [(Key::Down, 0), (Key::Left, 7), (Key::Up, 6), (Key::Right, 7), (Key::Down, 0), (Key::Right, 1), (Key::Right, 2), (Key::Right, 4)] {
             assert_eq!(send(&mut session, Event::Key(key)), Answer::Redraw);
             assert_eq!(session.focus(), Some(focus), "{key:?}");
         }
@@ -490,6 +515,7 @@ mod tests {
     fn a_second_ring_opened_by_keys_sits_above_and_escape_goes_up_one() {
         let mut session = tapped();
         let first = session.centre();
+        send(&mut session, Event::Key(Key::Down));
         let Answer::Moved(shift) = send(&mut session, Event::Key(Key::Enter)) else { panic!("no second ring") };
         assert_eq!(shift, Point::new(0.0, -190.0));
         assert_eq!(session.centre(), first + shift);
@@ -592,6 +618,7 @@ mod tests {
 
         // A tapped ring closes.
         let mut session = tapped();
+        send(&mut session, Event::Key(Key::Down));
         send(&mut session, Event::Key(Key::Enter));
         assert_eq!(session.parent(), Some(0));
         assert_eq!(send(&mut session, Event::Leave), Answer::Close);

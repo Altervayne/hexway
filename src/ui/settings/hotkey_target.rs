@@ -11,6 +11,8 @@ pub enum HotkeyTarget {
     Tray,
     /// The modules' history's.
     History,
+    /// The quick ring's.
+    QuickRing,
     /// The two screen tools', kept in Hexpick's file: Hexspan's and Hexpick's.
     Measure,
     Pick,

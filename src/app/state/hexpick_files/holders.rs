@@ -1,6 +1,6 @@
 //! Who holds a hotkey, across the settings files. Start's, the hives', the
-//! put-back, Quiet mode's, the tray's, the history's and the routines' chords live in
-//! `settings.ini`; Hexpick's pick chord lives in its own file, Hexspan's
+//! put-back, Quiet mode's, the tray's, the history's, the quick ring's and the
+//! routines' chords live in `settings.ini`; Hexpick's pick chord lives in its own file, Hexspan's
 //! measure chord in its own, and Hexsnap's in its own. A chord recorded for
 //! one is checked against all of them, so a clash names its owner wherever
 //! it is kept, and a chord is only ever moved between two hotkeys of one
@@ -35,6 +35,7 @@ impl AppState {
             HotkeyTarget::Quiet => self.settings.effective.quiet.hotkey,
             HotkeyTarget::Tray => self.settings.effective.tray.hotkey,
             HotkeyTarget::History => self.settings.effective.history.hotkey,
+            HotkeyTarget::QuickRing => self.settings.effective.ring.hotkey,
             HotkeyTarget::Measure => self.hexpick_settings().ruler.hotkey,
             HotkeyTarget::Pick => self.hexpick_settings().picker.hotkey,
             HotkeyTarget::Snap => self.screen_tool.snap_hotkey().map_or(HotkeySetting::Off, HotkeySetting::Chord),
@@ -70,6 +71,7 @@ impl AppState {
             HotkeyTarget::Quiet => self.settings.effective.is_locked(SettingKey::QuietHotkey),
             HotkeyTarget::Tray => self.settings.effective.is_locked(SettingKey::TrayHotkey),
             HotkeyTarget::History => self.settings.effective.is_locked(SettingKey::HistoryHotkey),
+            HotkeyTarget::QuickRing => self.settings.effective.is_locked(SettingKey::RingHotkey),
             HotkeyTarget::Hive(_)
             | HotkeyTarget::Routine(_)
             | HotkeyTarget::Measure
@@ -100,6 +102,7 @@ impl AppState {
             HotkeyTarget::Quiet => phrase.with_copy("hotkey", copy::QUIET_HOTKEY_STEP),
             HotkeyTarget::Tray => phrase.with_copy("hotkey", copy::TRAY_HOTKEY_STEP),
             HotkeyTarget::History => phrase.with_copy("hotkey", copy::HISTORY_HOTKEY_STEP),
+            HotkeyTarget::QuickRing => phrase.with_copy("hotkey", copy::RING_HOTKEY_STEP),
             HotkeyTarget::Measure => phrase.with_copy("hotkey", copy::MEASURE_HOTKEY_STEP),
             HotkeyTarget::Pick => phrase.with_copy("hotkey", copy::PICK_HOTKEY_STEP),
             HotkeyTarget::Snap => phrase.with_copy("hotkey", copy::SNAP_HOTKEY_STEP),

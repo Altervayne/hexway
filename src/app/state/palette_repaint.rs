@@ -27,11 +27,12 @@ pub(super) enum SurfaceKind {
     SettingsPanes,
     ConverterTip,
     SnapEditors,
+    Ring,
 }
 
 impl SurfaceKind {
     /// Every kind, in the order a rebuilt device moves them.
-    pub(super) const ALL: [SurfaceKind; 14] = [
+    pub(super) const ALL: [SurfaceKind; 15] = [
         SurfaceKind::Bars,
         SurfaceKind::Start,
         SurfaceKind::DragWindow,
@@ -46,13 +47,14 @@ impl SurfaceKind {
         SurfaceKind::SettingsPanes,
         SurfaceKind::ConverterTip,
         SurfaceKind::SnapEditors,
+        SurfaceKind::Ring,
     ];
 }
 
 impl AppState {
     /// Move every surface of `kind` onto `device`. A kind that holds no
-    /// surface of its own (the edge lines are made again on the new device)
-    /// has nothing to move.
+    /// surface of its own (the edge lines are made again on the new device, a
+    /// ring closed as the old one was lost) has nothing to move.
     pub(super) fn rebind_surface(&mut self, kind: SurfaceKind, device: &RenderDevice) -> Result<(), Error> {
         let rebound: Result<(), RenderError> = match kind {
             SurfaceKind::Bars => self.bars.iter_mut().try_for_each(|bar| bar.surface.rebind(device)),
@@ -66,7 +68,7 @@ impl AppState {
             SurfaceKind::StatusFlyout => self.status_flyout.surface.rebind(device),
             SurfaceKind::HoverCard => self.status.card.rebind(device),
             SurfaceKind::Notices => self.rebind_notices(device),
-            SurfaceKind::EdgeLines => Ok(()),
+            SurfaceKind::EdgeLines | SurfaceKind::Ring => Ok(()),
             SurfaceKind::Banners => self.rebind_banners(device),
             SurfaceKind::ScreenTool => self.screen_tool.rebind(device),
             SurfaceKind::SettingsPanes => Pane::ALL.into_iter().try_for_each(|pane| {
@@ -107,6 +109,7 @@ impl AppState {
             SurfaceKind::ScreenTool => self.restore_screen_tool_frames(),
             SurfaceKind::SettingsPanes => Pane::ALL.into_iter().for_each(|pane| self.draw_pane(pane)),
             SurfaceKind::SnapEditors => self.draw_snap_editors(),
+            SurfaceKind::Ring => self.draw_ring(),
         }
     }
 
@@ -149,7 +152,7 @@ mod tests {
             assert!(named.iter().any(|name| name == moved), "{moved} is not in the walk");
         }
         let unmoved: Vec<&String> = named.iter().filter(|name| !MOVED_BY_THE_REBIND.contains(&name.as_str())).collect();
-        assert_eq!(unmoved, ["EdgeLines"], "only the kind made again on the new device");
+        assert_eq!(unmoved, ["EdgeLines", "Ring"], "only what is made again on the new device, and what closed with the old one");
         let distinct = SurfaceKind::ALL.iter().enumerate().all(|(index, kind)| !SurfaceKind::ALL[..index].contains(kind));
         assert!(distinct, "each kind once");
     }

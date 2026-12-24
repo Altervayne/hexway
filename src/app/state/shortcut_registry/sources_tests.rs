@@ -23,6 +23,7 @@ const SCREENS: [ScreenFacts<'static>; 1] = [ScreenFacts {
 
 const SETTINGS: &str = "[start]\nhotkey = ctrl+shift+s\n[hives]\nput_back_hotkey = ctrl+shift+p\n\
                         [quiet]\nhotkey = ctrl+shift+q\n[tray]\nhotkey = ctrl+shift+t\n[history]\nhotkey = ctrl+shift+h\n\
+                        [quick_ring]\nhotkey = ctrl+shift+j\n\
                         [hive.work]\nhotkey = ctrl+shift+w\n[hive_member.work.m]\nmatch_process = wt.exe\n\
                         [hive.music]\n[hive_member.music.m]\nmatch_process = spotify.exe\n\
                         [routine.ready]\nname = Ready\nhotkey = ctrl+shift+r\n\
@@ -60,6 +61,7 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
         tray: set(b'T'),
         tray_held: false,
         history: set(b'H'),
+        ring: set(b'J'),
         measure_registered: Some(chord(b'M')),
         pick_registered: Some(chord(b'K')),
         measure_stored: set(b'N'),
@@ -78,6 +80,8 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
     assert!(!asked.contains(&HotkeyUse::Tray), "the tray is not held");
     assert!(asked.contains(&HotkeyUse::History), "the history's has no gate");
     assert_eq!(holder_of(&sources, chord(b'H'), Gate::Live), Some(HotkeyTarget::History));
+    assert!(asked.contains(&HotkeyUse::QuickRing), "nor has the ring's");
+    assert_eq!(holder_of(&sources, chord(b'J'), Gate::Live), Some(HotkeyTarget::QuickRing));
     assert_eq!(holder_of(&sources, chord(b'T'), Gate::Bound), Some(HotkeyTarget::Tray));
     assert_eq!(holder_of(&sources, chord(b'M'), Gate::Live), Some(HotkeyTarget::Measure), "as the tool read it");
     assert_eq!(holder_of(&sources, chord(b'N'), Gate::Bound), Some(HotkeyTarget::Measure), "as the file holds it");

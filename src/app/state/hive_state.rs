@@ -51,6 +51,8 @@ pub(super) enum HotkeyUse {
     Tray,
     /// Open the modules' history in a panel on a bar, or in its window.
     History,
+    /// Open the quick ring, or close it while it is open.
+    QuickRing,
     /// Open Hexspan, or close it while it is open.
     Measure,
     /// Open Hexpick, or close it while it is open.

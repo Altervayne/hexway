@@ -4,8 +4,6 @@
 //! (`session`). It reads no clock and moves no pointer: events bring their
 //! time and position, and the answer says what the host is to do.
 
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing opens a ring yet"))]
-
 // Submodules.
 mod aim;
 mod geometry;
@@ -15,6 +13,11 @@ mod session;
 // What the drawing reads.
 pub(crate) use aim::Aim;
 pub(crate) use geometry::{CELL_CORNER, CELL_RADIUS, Cell, HUB_RADIUS, Layout, Point, Rect, Shape};
+// What the host drives.
+pub(crate) use place::Screen;
+#[cfg(test)]
+pub(crate) use session::Choice;
+pub(crate) use session::{Answer, Event, Key, Leaf, Session, Slot};
 
 // ##########
 // # Guards #

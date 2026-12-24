@@ -111,11 +111,11 @@ impl AppState {
         }
     }
 
-    /// End `id`'s exit now: it hides, or a notice chip or a banner is
-    /// destroyed. Nothing happens for a surface already hidden, or shown
+    /// End `id`'s exit now: it hides, or a notice chip, a banner or a
+    /// ring is destroyed. Nothing happens for a surface already hidden, or shown
     /// again.
     pub(in crate::app::state) fn finish_exit(&mut self, id: SurfaceId) {
-        // The notice chip or banner it held, destroyed here.
+        // The notice chip, banner or ring it held, destroyed here.
         drop(self.exits.finish(id));
         let leaving = match id {
             SurfaceId::Start => self.start.visible,
@@ -123,7 +123,7 @@ impl AppState {
             SurfaceId::Flyout => !self.flyout.visible,
             SurfaceId::Submenu => !self.flyout.submenu.visible,
             SurfaceId::RunChip => !self.runs.chip.shown,
-            SurfaceId::Notice(_) | SurfaceId::Balloon(_) => false,
+            SurfaceId::Notice(_) | SurfaceId::Balloon(_) | SurfaceId::Ring(_) => false,
         };
         match self.exit_handle(id) {
             _ if leaving => self.hide_left(id),
@@ -141,7 +141,7 @@ impl AppState {
     }
 
     /// End every exit under way at once: the surfaces hide, and the notice
-    /// chips and banners leaving are destroyed.
+    /// chips, banners and rings leaving are destroyed.
     pub(in crate::app::state) fn finish_all_exits(&mut self) {
         for id in self.exits.take_all() {
             self.finish_exit(id);
@@ -158,7 +158,7 @@ impl AppState {
     }
 
     /// Wake for the next exit to end, or not at all once none is under way.
-    fn arm_exit_timer(&mut self) {
+    pub(super) fn arm_exit_timer(&mut self) {
         let host = self.host.handle();
         match self.exits.next_wake(Instant::now()) {
             // With no timer to end them, the exits end now.
@@ -176,7 +176,7 @@ impl AppState {
         match id {
             SurfaceId::Start => return self.hide_start_now(),
             // Destroyed rather than hidden.
-            SurfaceId::Notice(_) | SurfaceId::Balloon(_) => return self.finish_exit(id),
+            SurfaceId::Notice(_) | SurfaceId::Balloon(_) | SurfaceId::Ring(_) => return self.finish_exit(id),
             SurfaceId::Status | SurfaceId::Flyout | SurfaceId::Submenu | SurfaceId::RunChip => {}
         }
         let mut hidden = Ok(());
@@ -217,6 +217,7 @@ impl AppState {
             SurfaceId::RunChip => Some(self.runs.chip.handle),
             SurfaceId::Notice(serial) => self.exits.notices.get(serial).map(|notice| notice.handle),
             SurfaceId::Balloon(serial) => self.exits.banners.get(serial).map(|banner| banner.handle),
+            SurfaceId::Ring(serial) => self.exits.rings.get(serial).map(|ring| ring.handle),
         }
     }
 
@@ -230,6 +231,7 @@ impl AppState {
             SurfaceId::RunChip => Some(&mut self.runs.chip.surface),
             SurfaceId::Notice(serial) => self.exits.notices.get_mut(serial).map(|notice| &mut notice.surface),
             SurfaceId::Balloon(serial) => self.exits.banners.get_mut(serial).map(|banner| &mut banner.surface),
+            SurfaceId::Ring(serial) => self.exits.rings.get_mut(serial).map(|ring| &mut ring.surface),
         }
     }
 }

@@ -102,6 +102,7 @@ impl AppState {
             motion_scale: MotionScale::Full,
             caret_blink: None,
             exits: Default::default(),
+            ring: Default::default(),
             pasted_text: Rc::new(RefCell::new(None)),
             hotkey_retry: Default::default(),
             start_history: History::new(),

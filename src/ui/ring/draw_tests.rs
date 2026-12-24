@@ -247,3 +247,18 @@ fn a_premium_corner_is_rounded_and_a_console_one_sharp() {
     assert!(pixel(&console, tip_of_point.0, tip_of_point.1)[3] > 0);
     assert_eq!(pixel(&premium, tip_of_point.0, tip_of_point.1)[3], 0);
 }
+
+#[test]
+fn an_item_shows_what_it_opens_and_a_second_ring_says_it_opens() {
+    use crate::config::{RingTarget, TileTarget};
+    let face = |target: Option<RingTarget>| super::ring_face("Item".to_owned(), target.as_ref(), None);
+    let app = face(Some(RingTarget::Tile(TileTarget::App("Contoso.Notes".to_owned()))));
+    assert!(matches!(app.icon, RingIcon::Picture(IconOf::App(name)) if name == "Contoso.Notes"));
+    let folder = face(Some(RingTarget::Tile(TileTarget::Path(r"C:\Work".to_owned()))));
+    assert!(matches!(folder.icon, RingIcon::Picture(IconOf::Path(_))));
+    for target in [Some(RingTarget::Hive("work".to_owned())), Some(RingTarget::Tile(TileTarget::Url("https://a.b".to_owned()))), None] {
+        let face = face(target);
+        assert!(matches!(face.icon, RingIcon::Glyph(_)) && !face.opens && face.why.is_none());
+    }
+    assert!(super::second_ring_face("More".to_owned()).opens);
+}

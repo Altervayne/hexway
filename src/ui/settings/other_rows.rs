@@ -119,6 +119,7 @@ pub(super) const KEYBOARD: &[RowSpec] = &[
     row(RowId::QuietHotkey, copy::KEYBOARD_QUIET_HOTKEY, Some(SettingKey::QuietHotkey), Control::Hotkey),
     row(RowId::TrayHotkey, copy::TRAY_HOTKEY, Some(SettingKey::TrayHotkey), Control::Hotkey),
     row(RowId::HistoryHotkey, copy::HISTORY_HOTKEY, Some(SettingKey::HistoryHotkey), Control::Hotkey),
+    row(RowId::RingHotkey, copy::RING_HOTKEY, Some(SettingKey::RingHotkey), Control::Hotkey),
     row(RowId::WinKeyStart, copy::WIN_KEY_START, None, ON_OFF),
     row(RowId::WinKeyShortcuts, copy::WIN_KEY_SHORTCUTS, None, ON_OFF),
     row(RowId::LeaveWinKeyTo, copy::LEAVE_WIN_KEY_TO, Some(SettingKey::LeaveWinKeyTo), Control::TextField),

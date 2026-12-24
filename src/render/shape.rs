@@ -36,7 +36,6 @@ pub enum Shape {
     },
     /// A `Hexagon` with each corner rounded: the outline leaves an edge
     /// `corner` short of the point and curves through it to the next edge.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing opens a ring yet"))]
     RoundedHexagon {
         bounds: LogicalRect,
         point_depth: f32,

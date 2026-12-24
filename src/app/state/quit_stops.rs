@@ -56,6 +56,7 @@ impl Drop for AppState {
         self.settings_app.signal_side_writers();
         self.workers.signal_stops();
         self.hexboard.signal_stop();
+        self.ring.let_keys_go();
         self.hives.print_screen.signal_watch_stop();
         if let Some((hook, _)) = &self.win_key {
             hook.signal_stop();

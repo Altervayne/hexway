@@ -1,9 +1,14 @@
-//! The ring's own words.
+//! The ring's own words, and the face of an item by what it opens.
 
 // -- Crate Imports --
 use super::{RingFace, RingIcon};
+use crate::config::{RingTarget, TileTarget};
 use crate::locale::{Catalog, TemplateKey, TextKey};
-use crate::ui::glyphs::glyph_edit::PLUS;
+use crate::render::Glyph;
+use crate::ui::glyphs::glyph_edit::{CLOSE, PLUS};
+use crate::ui::glyphs::{action_glyph, glyph_set, glyph_settings};
+use crate::ui::start::IconOf;
+use crate::ui::widget::QuickAction;
 
 const CANCEL: TextKey = TextKey::new("common.cancel");
 const EMPTY: TextKey = TextKey::new("ring.empty");
@@ -18,6 +23,32 @@ pub(crate) fn choose_items(catalog: &Catalog) -> RingFace {
         why: None,
         opens: false,
     }
+}
+
+/// The face of an item called `name` that opens `target`, or something this
+/// build does not know; `action` is a Hexway action's own.
+pub(crate) fn ring_face(name: String, target: Option<&RingTarget>, action: Option<QuickAction>) -> RingFace {
+    let glyph: &'static Glyph = match target {
+        Some(RingTarget::Tile(TileTarget::App(app))) => {
+            return RingFace { name, icon: RingIcon::Picture(IconOf::App(app.clone())), why: None, opens: false };
+        }
+        Some(RingTarget::Tile(TileTarget::Path(path))) => {
+            return RingFace { name, icon: RingIcon::Picture(IconOf::Path(path.clone())), why: None, opens: false };
+        }
+        Some(RingTarget::Tile(TileTarget::Url(_))) => &glyph_set::GLOBE,
+        Some(RingTarget::Tile(TileTarget::Command(_))) => &glyph_set::BOLT,
+        Some(RingTarget::Tile(TileTarget::Routine(_))) => &glyph_set::SEQUENCE,
+        Some(RingTarget::Tile(TileTarget::Builtin(_))) => action.map_or(&glyph_set::BOLT, action_glyph),
+        Some(RingTarget::Tile(TileTarget::Launcher(_))) => &glyph_set::PROMPT,
+        Some(RingTarget::Hive(_)) => &glyph_settings::HONEYCOMB,
+        None => &CLOSE,
+    };
+    RingFace { name, icon: RingIcon::Glyph(glyph), why: None, opens: false }
+}
+
+/// The face of the item called `name` that opens a second ring.
+pub(crate) fn second_ring_face(name: String) -> RingFace {
+    RingFace { name, icon: RingIcon::Glyph(&glyph_set::APPS), why: None, opens: true }
 }
 
 pub(super) fn cancel(catalog: &Catalog) -> &str {

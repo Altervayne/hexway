@@ -41,8 +41,10 @@ mod file_move;
 mod file_replace;
 mod folder_watch;
 mod foreign;
+mod foreign_exports;
 mod held_chord;
 mod hotkey;
+mod hotkey_presses;
 mod icon_ids;
 mod icon_recheck;
 mod image_codec;
@@ -61,6 +63,7 @@ mod last_error;
 mod launch;
 mod launch_environment;
 mod local_time;
+mod masking_key;
 mod media;
 mod message_loop;
 mod module_hand_off;
@@ -85,7 +88,9 @@ mod reassert_budget;
 mod recording;
 mod region_calendar;
 mod registry_read;
-mod reserved_messages; mod ring_input;
+mod reserved_messages;
+mod ring_input;
+mod ring_window;
 mod run_at_sign_in;
 mod save_dialog;
 mod screen_identity;
@@ -152,22 +157,11 @@ pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
 pub use file_replace::{ReplaceRefused, replace_file};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 pub use guardian::{GuardWake, GuardianHost, GuardianMutex, GuardianProcess, HangAnswer, HangQuestion, HangTestThread, QuestionWords, WatchedHexway, hang_ask_forced, hang_for_test, look_at_threads};
-#[cfg(test)]
-pub use foreign::WindowFlags;
-pub use foreign::{
-    Activation, Foreground, ForeignWindow, MenuWatch, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, PostAnswer,
-    PostedRequest, ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange, WindowIdentity, WindowOwner,
-    WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly, restore_quietly, snapshot_windows,
-    stack_behind, WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
-    foreign_window, has_owner_window,
-    is_desktop_window, is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
-    return_focus, switch_back, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
-    minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits, WindowHit, windows_at_freeze,
-    WindowPresence, switch_target_presence, window_presence, window_presence_bits,
-};
-pub use foreign::{LivePeek, ShellSurfaceKind, end_any_peek, traced_foreground, traced_window_of};
-pub use {held_chord::forget_hotkey_chord, mouse_activation::window_before_shell};
-pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};
+pub use foreign_exports::*;
+pub use mouse_activation::window_before_shell;
+pub use held_chord::forget_hotkey_chord;
+pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey};
+pub use hotkey_presses::{HotkeyPress, take_pressed_hotkeys};
 pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed_win_chords};
 pub use icon_recheck::{enter_background_mode, package_full_names};
 pub use image_codec::import_picture;
@@ -194,6 +188,7 @@ pub use media::ArtReading;
 pub use media::{
     MediaAction, MediaReading, MediaSessions, PlaybackState, SessionReading, TimelineReading, system_ticks,
 };
+pub use masking_key::mask_hotkey_modifiers;
 pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_message_loop};
 pub use metrics::{CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
@@ -292,6 +287,8 @@ pub use click_through_windows::{
     create_card_window, create_drag_window, create_outline_window, create_recording_mark_window, create_shadow_window,
     create_tip_window, create_volume_window,
 };
+pub use ring_input::{RingHeard, RingInput, RingKey, RingKeysHook};
+pub use ring_window::create_ring_window;
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 
 // ##############

@@ -24,7 +24,8 @@ use crate::platform::bounded_join::{WATCH_STOP_LIMIT, join_by};
 
 /// How often the hook is installed afresh, in case Windows removed it.
 const HEALTH_CHECK: Duration = Duration::from_secs(30);
-/// How long a press may be held on after the hook was let go.
+/// How long a press is taken as held after the hook was let go, unless Windows
+/// itself says it still is.
 const LONGEST_HOLD: Duration = Duration::from_secs(10);
 
 // What the owner asks of the thread, and the thread's own last word.
@@ -44,7 +45,9 @@ pub(super) struct HookJob {
     pub(super) look: fn(),
     /// Whether a swallowed press still waits for its release.
     pub(super) holds: fn() -> bool,
-    /// Windows had removed the hook: releases may have gone by.
+    /// Windows had removed the hook, or a press was held too long to believe:
+    /// releases may have gone by. A press Windows itself still shows down may
+    /// be kept.
     pub(super) forget: fn(),
     /// The hook could not be installed or put back; the thread then ends.
     pub(super) lost: fn(),
@@ -135,6 +138,25 @@ impl Drop for HookThread {
     }
 }
 
+/// How long the hook stays once its owner let it go.
+#[derive(Default)]
+struct LettingGo {
+    since: Option<Instant>,
+}
+
+impl LettingGo {
+    /// How long to wait at most for what the hook `holds`, or `None` when it
+    /// may end. A press held too long to believe is forgotten.
+    fn wait(&mut self, now: Instant, holds: impl Fn() -> bool, forget: impl Fn()) -> Option<Duration> {
+        let since = self.since.get_or_insert(now);
+        if now.saturating_duration_since(*since) >= LONGEST_HOLD {
+            forget();
+            *since = now;
+        }
+        holds().then(|| LONGEST_HOLD.saturating_sub(now.saturating_duration_since(*since)))
+    }
+}
+
 /// The thread: its queue made and its id published, the hook installed, then
 /// messages waited on until its owner lets it go.
 fn hook_main(job: &HookJob, word: &Word) {
@@ -147,25 +169,24 @@ fn hook_main(job: &HookJob, word: &Word) {
     let Some(mut hook) = install(job) else {
         return say_lost(job, word);
     };
-    let mut let_go_at = None;
+    let mut letting_go = LettingGo::default();
     let mut timer = 0;
     loop {
         (job.look)();
         let wait = match word.phase.load(Ordering::SeqCst) {
             RUNNING => {
-                let_go_at = None;
+                letting_go = LettingGo::default();
                 HEALTH_CHECK
             }
             LETTING_GO => {
-                let left = LONGEST_HOLD.saturating_sub(let_go_at.get_or_insert_with(Instant::now).elapsed());
-                if left.is_zero() || !(job.holds)() {
+                let Some(wait) = letting_go.wait(Instant::now(), job.holds, job.forget) else {
                     // Taken up again just now, it runs on.
                     if word.change(LETTING_GO, ENDED) {
                         break;
                     }
                     continue;
-                }
-                left
+                };
+                wait
             }
             _ => break,
         };
@@ -223,4 +244,44 @@ fn install(job: &HookJob) -> Option<HHOOK> {
         eprintln!("hexway: the {} hook could not be installed", job.name);
     }
     hook.ok()
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{LONGEST_HOLD, LettingGo};
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_hook_let_go_ends_once_nothing_is_held() {
+        let now = Instant::now();
+        let kept = || panic!("nothing is forgotten");
+        assert_eq!(LettingGo::default().wait(now, || false, kept), None, "at once");
+        let mut letting_go = LettingGo::default();
+        let second = Duration::from_secs(1);
+        assert_eq!(letting_go.wait(now, || true, kept), Some(LONGEST_HOLD));
+        assert_eq!(letting_go.wait(now + second, || true, kept), Some(LONGEST_HOLD - second), "a wake starts no new wait");
+        assert_eq!(letting_go.wait(now + second * 2, || false, kept), None);
+    }
+
+    #[test]
+    fn a_press_held_too_long_is_forgotten_and_one_windows_still_shows_down_waits_on() {
+        let now = Instant::now();
+        let held = Cell::new(true);
+        let mut letting_go = LettingGo::default();
+        assert!(letting_go.wait(now, || held.get(), || held.set(false)).is_some());
+        assert_eq!(letting_go.wait(now + LONGEST_HOLD, || held.get(), || held.set(false)), None);
+
+        let forgotten = Cell::new(0);
+        let mut letting_go = LettingGo::default();
+        for round in 0..3 {
+            let wait = letting_go.wait(now + LONGEST_HOLD * round, || true, || forgotten.set(forgotten.get() + 1));
+            assert_eq!(wait, Some(LONGEST_HOLD), "the shortcut's own key, round {round}");
+        }
+        assert_eq!(forgotten.get(), 2);
+    }
 }

@@ -41,6 +41,7 @@ pub(super) fn singleton_operations(
                     SettingKey::QuietHotkey => ChordHolder::Quiet,
                     SettingKey::TrayHotkey => ChordHolder::Tray,
                     SettingKey::HistoryHotkey => ChordHolder::History,
+                    SettingKey::RingHotkey => ChordHolder::QuickRing,
                     _ => ChordHolder::PutBack,
                 };
                 chords.take(holder, &value, &mut plan.left_out)

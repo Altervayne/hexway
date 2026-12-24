@@ -213,6 +213,7 @@ fn role_name(role: WindowRole) -> &'static str {
         WindowRole::Host => "host window",
         WindowRole::Settings => "settings window",
         WindowRole::Overlay => "screen tool overlay",
+        WindowRole::Ring => "quick ring",
     }
 }
 

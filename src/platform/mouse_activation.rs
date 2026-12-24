@@ -91,6 +91,7 @@ pub(super) fn never_activates(role: WindowRole, no_activate_style: bool) -> bool
         | WindowRole::Mark
         | WindowRole::Drag
         | WindowRole::Shadow
+        | WindowRole::Ring
         | WindowRole::Host => true,
         WindowRole::Flyout => no_activate_style,
         WindowRole::Popup | WindowRole::Settings | WindowRole::Overlay => false,
@@ -257,7 +258,7 @@ mod tests {
     use crate::platform::foreign::ShellSurfaceKind;
     use crate::platform::window_roles::WindowRole;
 
-    const ROLES: [WindowRole; 11] = [
+    const ROLES: [WindowRole; 12] = [
         WindowRole::Bar,
         WindowRole::Popup,
         WindowRole::Shadow,
@@ -269,6 +270,7 @@ mod tests {
         WindowRole::Host,
         WindowRole::Settings,
         WindowRole::Overlay,
+        WindowRole::Ring,
     ];
     const FRONTS: [Option<ShellSurfaceKind>; 5] = [
         None,
@@ -288,6 +290,7 @@ mod tests {
             WindowRole::Drag,
             WindowRole::Shadow,
             WindowRole::Host,
+            WindowRole::Ring,
         ] {
             assert!(never_activates(role, false), "{role:?}");
         }

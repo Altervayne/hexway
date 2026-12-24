@@ -203,6 +203,7 @@ impl AppState {
                 self.on_hexboard_resumed();
             }
             SystemEvent::SessionLocked | SystemEvent::SessionUnlocked | SystemEvent::Suspending => {
+                self.close_ring();
                 self.on_life_event(event)
             }
             SystemEvent::EscapePressed => {
@@ -217,8 +218,7 @@ impl AppState {
             SystemEvent::ModuleOpenRequested => self.on_module_verbs(),
             SystemEvent::ColourSetChanged => self.on_colour_set_changed(),
             SystemEvent::PlayerFrameReady => self.on_player_frame_ready(),
-            // Nothing opens a ring yet, so no hook runs to be read.
-            SystemEvent::RingInput => {}
+            SystemEvent::RingInput => self.on_ring_input(),
             SystemEvent::ClipboardCaptured => self.on_clipboard_captured(),
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }

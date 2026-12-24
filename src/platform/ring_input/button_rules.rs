@@ -19,16 +19,16 @@ pub(super) struct ButtonOrder {
 }
 
 impl ButtonOrder {
-    pub(super) fn pack(self) -> u32 {
+    pub(super) fn pack(self) -> u64 {
         let button = match self.button {
             None => 0,
             Some(SideButton::Back) => 1,
             Some(SideButton::Forward) => 2,
         };
-        button | u32::from(self.open) << 2
+        button | u64::from(self.open) << 2
     }
 
-    pub(super) fn unpack(word: u32) -> ButtonOrder {
+    pub(super) fn unpack(word: u64) -> ButtonOrder {
         let button = match word & 3 {
             1 => Some(SideButton::Back),
             2 => Some(SideButton::Forward),

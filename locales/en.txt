@@ -5036,6 +5036,19 @@ history_hotkey.help = Opens the recent captures and measures.
 history_hotkey.keywords = history shortcut hotkey keyboard recent captures screenshots recordings measures colours
 history_hotkey.step = History shortcut
 
+[settings.setup_file]
+holder_ring = Quick ring
+
+[settings.hotkey]
+# {chord}: the shortcut, as keys.
+held_by_ring = {chord} already opens the quick ring.
+
+[settings.row]
+ring_hotkey.label = Quick ring shortcut
+ring_hotkey.help = Hold it and flick, or tap it to leave the ring open.
+ring_hotkey.keywords = quick ring shortcut hotkey keyboard radial menu wheel pointer flick hold
+ring_hotkey.step = Quick ring shortcut
+
 [run_chip]
 # The button on a watch's line that brings the watched window forward.
 switch_to = Switch to

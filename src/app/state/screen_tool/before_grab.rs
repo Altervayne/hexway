@@ -163,6 +163,7 @@ impl AppState {
         self.hives.outlines.clear();
         self.drop_volume_chip();
         self.close_all_banners();
+        self.close_ring();
         self.finish_all_exits();
         if self.runs.chip.shown {
             self.runs.chip.window.hide();

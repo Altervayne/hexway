@@ -25,8 +25,9 @@ pub enum SettingKey {
     /// icons grow under the pointer.
     DockStart,
     Magnification,
-    /// The mouse side button that opens the quick ring, the shape of its
-    /// items and its size.
+    /// The shortcut and the mouse side button that open the quick ring, the
+    /// shape of its items and its size.
+    RingHotkey,
     RingSideButton,
     RingShape,
     RingSize,
@@ -123,7 +124,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 86] = [
+    pub const ALL: [SettingKey; 87] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -139,6 +140,7 @@ impl SettingKey {
         SettingKey::StartTerminal,
         SettingKey::DockStart,
         SettingKey::Magnification,
+        SettingKey::RingHotkey,
         SettingKey::RingSideButton,
         SettingKey::RingShape,
         SettingKey::RingSize,

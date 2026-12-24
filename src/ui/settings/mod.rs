@@ -121,6 +121,7 @@ mod start_rows;
 mod edge_cross;
 mod row_draw;
 mod row_extras;
+mod row_hotkeys;
 mod row_input;
 mod row_layout;
 mod row_rule;

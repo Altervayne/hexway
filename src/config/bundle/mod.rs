@@ -205,13 +205,11 @@ fn key_part(key: SettingKey) -> Option<BundlePart> {
         return None;
     }
     Some(match (key.section(), key.name()) {
-        ("look" | "colors" | "dock" | "quick_ring", _) => BundlePart::Look,
         ("window_list" | "clock" | "monitoring" | "calendar" | "quick_settings" | "media" | "personality", _) => {
             BundlePart::Bar
         }
-        ("start", "hotkey") | ("hives", "put_back_hotkey") | ("quiet" | "tray" | "history", "hotkey") => {
-            BundlePart::Keyboard
-        }
+        ("start" | "quiet" | "tray" | "history" | "quick_ring", "hotkey") | ("hives", "put_back_hotkey") => BundlePart::Keyboard,
+        ("look" | "colors" | "dock" | "quick_ring", _) => BundlePart::Look,
         ("keys", _) => BundlePart::Keyboard,
         ("quiet", _) => BundlePart::Bar,
         ("start", "hotkey_screen") | ("screens", _) => BundlePart::Screens,

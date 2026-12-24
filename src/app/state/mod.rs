@@ -101,6 +101,7 @@ mod previews;
 #[cfg(test)]
 mod previews_tests;
 mod reconcile;
+mod ring;
 mod routines;
 mod settings_effects;
 mod render_recovery;

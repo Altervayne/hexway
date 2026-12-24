@@ -1,14 +1,18 @@
-//! Notice chips and balloon banners leaving for good: each fades out in
-//! place, clicks passing through, held by the exit book until its fade has
-//! run, then destroyed; at once without motion.
+//! Notice chips, balloon banners and quick rings leaving for good: each fades
+//! out in place, clicks passing through, held by the exit book until its fade
+//! has run, then destroyed; at once without motion.
+
+// -- Std Imports --
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::ring::{RingWindow, gone_at};
 use super::super::screens::NoticeWindow;
 use super::super::tray::BannerWindow;
 use super::SurfaceId;
-use crate::render::{MotionScale, Presence};
-use crate::ui::motion::CHIP;
+use crate::render::{MotionScale, Presence, Timing};
+use crate::ui::motion::{CHIP, MENU};
 
 impl AppState {
     /// Let a notice chip go: it fades out in place, clicks passing through,
@@ -19,7 +23,7 @@ impl AppState {
         };
         let serial = self.exits.next_serial();
         self.exits.notices.hold(serial, notice);
-        self.leave_for_good(SurfaceId::Notice(serial));
+        self.leave_for_good(SurfaceId::Notice(serial), CHIP.exit);
     }
 
     /// Let a balloon banner go, as a notice chip does.
@@ -29,13 +33,44 @@ impl AppState {
         };
         let serial = self.exits.next_serial();
         self.exits.banners.hold(serial, banner);
-        self.leave_for_good(SurfaceId::Balloon(serial));
+        self.leave_for_good(SurfaceId::Balloon(serial), CHIP.exit);
     }
 
-    /// Fade the window held as `id` out in place; one that cannot fade is
-    /// destroyed at once.
-    fn leave_for_good(&mut self, id: SurfaceId) {
-        if !self.begin_exit(id, Presence::FadeOut(CHIP.exit), (false, None)) {
+    /// Let a closed ring go, as a menu leaves; one with a mouse button down
+    /// on it keeps taking the clicks, unseen, until that button is up.
+    pub(in crate::app::state) fn let_ring_go(&mut self, mut ring: RingWindow) {
+        let motion = self.exit_motion();
+        let still = motion == MotionScale::Off;
+        if still && !ring.button_down() {
+            return;
+        }
+        let leave = if still { Presence::Hidden } else { Presence::FadeOut(MENU.exit) };
+        if ring.surface.set_presence(leave, motion).and_then(|()| ring.surface.commit()).is_err() {
+            return;
+        }
+        let serial = self.exits.next_serial();
+        self.exits.rings.hold(serial, ring);
+        self.book_ring_exit(serial);
+    }
+
+    /// Book the end of the closed ring held as `serial`: clicks pass through
+    /// it unless a button is down on it.
+    pub(in crate::app::state) fn book_ring_exit(&mut self, serial: u64) {
+        let Some(ring) = self.exits.rings.get(serial) else {
+            return;
+        };
+        let button_down = ring.button_down();
+        ring.handle.set_click_through(!button_down);
+        let now = Instant::now();
+        let gone = gone_at(now, ring.surface.presence_remaining(now), button_down);
+        self.exits.begin(SurfaceId::Ring(serial), gone);
+        self.arm_exit_timer();
+    }
+
+    /// Fade the window held as `id` out in place over `exit`; one that cannot
+    /// fade is destroyed at once.
+    fn leave_for_good(&mut self, id: SurfaceId, exit: Timing) {
+        if !self.begin_exit(id, Presence::FadeOut(exit), (false, None)) {
             self.finish_exit(id);
         }
     }

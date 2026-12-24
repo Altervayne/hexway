@@ -64,6 +64,7 @@ fn holder_name(holder: &ChordHolder, catalog: &Catalog) -> String {
         ChordHolder::Quiet => catalog.text(copy::HOLDER_QUIET).to_owned(),
         ChordHolder::Tray => catalog.text(copy::HOLDER_TRAY).to_owned(),
         ChordHolder::History => catalog.text(copy::HOLDER_HISTORY).to_owned(),
+        ChordHolder::QuickRing => catalog.text(copy::HOLDER_RING).to_owned(),
         ChordHolder::Hive { name, .. } => name.clone(),
         ChordHolder::Routine { name, .. } => routine_name(name, catalog),
     }
@@ -140,6 +141,7 @@ impl AppState {
             (ChordHolder::Quiet, effective.quiet.hotkey),
             (ChordHolder::Tray, effective.tray.hotkey),
             (ChordHolder::History, effective.history.hotkey),
+            (ChordHolder::QuickRing, effective.ring.hotkey),
         ];
         held.extend(store.hives().iter().map(|hive| {
             let name = hive.name_or(catalog.text(SUGGESTED_NAME)).to_owned();

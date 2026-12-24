@@ -4,10 +4,10 @@
 //! settling back toward its bar, while nothing waits on it, and hides once
 //! the fade has run (`exits`). Every exit under way is booked on the one exit
 //! timer. Opened again mid-exit as the same kind, it turns back from where it
-//! is; as another kind, its exit ends first. Chips and banners fade out in
-//! place, letting clicks through (`for_good`), and a window that is destroyed
-//! rather than hidden is held until its fade has run (`book`). A display change, a lost
-//! render device, or a new scale on an exiting window ends every exit at
+//! is; as another kind, its exit ends first. Chips, banners and rings fade out
+//! in place, letting clicks through (`for_good`), and a window that is destroyed
+//! rather than hidden is held until its fade has run (`book`). A display change,
+//! a lost render device, or a new scale on an exiting window ends every exit at
 //! once.
 
 // Submodules.
@@ -38,6 +38,8 @@ pub(super) enum SurfaceId {
     /// destroyed once it has left.
     Notice(u64),
     Balloon(u64),
+    /// A quick ring that closed, by its serial, destroyed likewise.
+    Ring(u64),
 }
 
 /// Where the foreground goes as a surface closes.

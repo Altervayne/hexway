@@ -155,7 +155,7 @@ impl Ring {
                     continue;
                 }
                 RingInput::ButtonUp(_) => ("heard button up".to_owned(), "up"),
-                RingInput::ShortcutReleased => ("heard released".to_owned(), "released"),
+                RingInput::ShortcutReleased(_) | RingInput::ShortcutWasUp => ("heard released".to_owned(), "released"),
                 RingInput::Key(key @ RingKey::Digit(_)) => (format!("heard {key:?}"), "number"),
                 RingInput::Key(key) => (format!("heard {key:?}"), ""),
                 RingInput::OtherKey => ("heard another key".to_owned(), ""),

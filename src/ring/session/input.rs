@@ -49,37 +49,46 @@ impl Session {
             return Answer::Nothing;
         }
         self.pointer = point;
+        if self.left || !self.screen.bounds.contains(point) {
+            return self.release_outside(point);
+        }
         let still = self.first.distance_to(point + self.offset) < HUB_RADIUS * self.units();
         if still && at.saturating_sub(self.pressed) < TAP_TIME {
             self.numbers = true;
             self.aim = None;
-            self.focus = self.focus.or_else(|| self.first_focus());
+            // Q8, once it draws the focus and the numbers: focus the first slot here.
             return Answer::Redraw;
         }
         // Keys used during the hold leave the ring open for Enter.
         if self.focus.is_some() {
             return Answer::Redraw;
         }
-        // Off its screen the ring can only run: there is nowhere to open a ring.
-        if self.left {
-            let lit = match self.aim {
-                Some(Aim::Slot(index)) if self.kind(index) != Kind::Off => Some(index),
-                _ => None,
-            };
-            let index = lit.or(match self.aim_at(point) {
-                Some(Aim::Slot(index)) => Some(index),
-                _ => None,
-            });
-            return match index.filter(|&index| self.kind(index) == Kind::Ready) {
-                Some(index) => self.run(index),
-                None => self.close(),
-            };
-        }
         let picked = match self.aim_at(point) {
             Some(Aim::Slot(index)) => self.pick(index, point + self.offset),
             _ => None,
         };
         picked.unwrap_or_else(|| self.close())
+    }
+
+    /// The release off the ring's screen always closes: nothing would see the
+    /// pointer leave again. It runs what was lit, or what it points at, unless
+    /// the keys had the focus.
+    fn release_outside(&mut self, point: Point) -> Answer {
+        if self.focus.is_some() {
+            return self.close();
+        }
+        let lit = match self.aim {
+            Some(Aim::Slot(index)) if self.kind(index) != Kind::Off => Some(index),
+            _ => None,
+        };
+        let index = lit.or(match self.aim_at(point) {
+            Some(Aim::Slot(index)) => Some(index),
+            _ => None,
+        });
+        match index.filter(|&index| self.kind(index) == Kind::Ready) {
+            Some(index) => self.run(index),
+            None => self.close(),
+        }
     }
 
     pub(super) fn click(&mut self, point: Point) -> Answer {

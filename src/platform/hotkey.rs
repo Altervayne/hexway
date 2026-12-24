@@ -2,12 +2,11 @@
 //! whole run: Start's, numbered ones for hives and putting windows back, and
 //! plain Esc, held only while a bar is being moved.
 //! `WM_HOTKEY` on the host is noted as a pending event, so a press that lands
-//! inside a nested pump is delayed, never lost; a numbered press also queues
-//! its number. A registration is released when its guard drops, before the
-//! host goes.
+//! inside a nested pump is delayed, never lost; a numbered press is
+//! kept in `hotkey_presses`. A registration is released when its guard drops,
+//! before the host goes.
 
 // -- Std Imports --
-use std::cell::RefCell;
 use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
@@ -34,27 +33,12 @@ const NUMBERED_HOTKEY_BASE: i32 = 0x100;
 /// The most numbered hotkeys a run registers.
 pub const MOST_NUMBERED_HOTKEYS: u16 = 0x0EFF;
 
-thread_local! {
-    /// The numbered hotkeys pressed and not yet taken, oldest first.
-    static PRESSED: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
-}
-
 /// The number a `WM_HOTKEY` id stands for, if it is a numbered hotkey's.
 pub(super) fn numbered_hotkey(id: usize) -> Option<u16> {
     let number = id.checked_sub(NUMBERED_HOTKEY_BASE as usize)?;
     u16::try_from(number)
         .ok()
         .filter(|number| *number <= MOST_NUMBERED_HOTKEYS)
-}
-
-/// Note a numbered hotkey's press until the next handler call takes it.
-pub(super) fn note_numbered_hotkey(number: u16) {
-    PRESSED.with(|pressed| pressed.borrow_mut().push(number));
-}
-
-/// Every numbered hotkey pressed since the last call, oldest first.
-pub fn take_pressed_hotkeys() -> Vec<u16> {
-    PRESSED.with(|pressed| std::mem::take(&mut *pressed.borrow_mut()))
 }
 
 // ################

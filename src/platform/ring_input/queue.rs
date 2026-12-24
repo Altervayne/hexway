@@ -92,7 +92,7 @@ fn parts(word: u64) -> (u8, u64) {
 fn pack(input: RingInput) -> (u8, u64) {
     let place = |point: PhysicalPoint| u64::from(point.x as u32) << 32 | u64::from(point.y as u32);
     match input {
-        RingInput::ShortcutReleased => (0, 0),
+        RingInput::ShortcutReleased(None) => (0, 0),
         RingInput::OtherKey => (1, 0),
         RingInput::ButtonDown(point) => (2, place(point)),
         RingInput::ButtonUp(point) => (3, place(point)),
@@ -105,6 +105,8 @@ fn pack(input: RingInput) -> (u8, u64) {
         RingInput::Key(RingKey::Escape) => (10, 0),
         RingInput::Key(RingKey::Backspace) => (11, 0),
         RingInput::Key(RingKey::Digit(number)) => (12, u64::from(number)),
+        RingInput::ShortcutReleased(Some(point)) => (13, place(point)),
+        RingInput::ShortcutWasUp => (14, 0),
     }
 }
 
@@ -112,7 +114,7 @@ fn pack(input: RingInput) -> (u8, u64) {
 fn unpack(kind: u8, place: u64) -> Option<RingInput> {
     let point = PhysicalPoint { x: (place >> 32) as u32 as i32, y: place as u32 as i32 };
     Some(match kind {
-        0 => RingInput::ShortcutReleased,
+        0 => RingInput::ShortcutReleased(None),
         1 => RingInput::OtherKey,
         2 => RingInput::ButtonDown(point),
         3 => RingInput::ButtonUp(point),
@@ -125,6 +127,8 @@ fn unpack(kind: u8, place: u64) -> Option<RingInput> {
         10 => RingInput::Key(RingKey::Escape),
         11 => RingInput::Key(RingKey::Backspace),
         12 => RingInput::Key(RingKey::Digit(place as u8)),
+        13 => RingInput::ShortcutReleased(Some(point)),
+        14 => RingInput::ShortcutWasUp,
         _ => return None,
     })
 }
@@ -147,7 +151,8 @@ mod tests {
         [Left, Right, Up, Down, Enter, Escape, Backspace, Digit(1), Digit(8)]
             .map(RingInput::Key)
             .into_iter()
-            .chain([RingInput::ShortcutReleased, RingInput::OtherKey, RingInput::Unheard])
+            .chain([RingInput::ShortcutReleased(None), RingInput::ShortcutReleased(Some(point)), RingInput::ShortcutWasUp])
+            .chain([RingInput::OtherKey, RingInput::Unheard])
             .chain([RingInput::ButtonDown(point), RingInput::ButtonUp(PhysicalPoint { x: 4000, y: -7 })])
             .collect()
     }
@@ -183,9 +188,9 @@ mod tests {
             assert_eq!(queue.stalled(0), count >= CAPACITY - SPARE, "{count}");
             assert!(queue.note(0, RingInput::OtherKey));
         }
-        assert!(!queue.note(0, RingInput::ShortcutReleased));
+        assert!(!queue.note(0, RingInput::ShortcutReleased(None)));
         assert_eq!(queue.take().len(), CAPACITY);
-        assert!(queue.note(0, RingInput::ShortcutReleased));
+        assert!(queue.note(0, RingInput::ShortcutReleased(None)));
     }
 
     #[test]

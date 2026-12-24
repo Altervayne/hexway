@@ -1,12 +1,13 @@
 //! The exits under way, each by its surface and when its fade ends, and the
 //! windows that are destroyed rather than hidden (notice chips, balloon
-//! banners), each held by its serial until its fade has run.
+//! banners, a quick ring), each held by its serial until its fade has run.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::SurfaceId;
+use super::super::ring::RingWindow;
 use super::super::screens::NoticeWindow;
 use super::super::tray::BannerWindow;
 
@@ -36,6 +37,11 @@ impl<Held> Departing<Held> {
         self.windows.iter_mut().find(|(held, _)| *held == serial).map(|(_, window)| window)
     }
 
+    /// The serial of the window `wanted` holds for.
+    pub(in crate::app::state) fn find(&self, wanted: impl Fn(&Held) -> bool) -> Option<u64> {
+        self.windows.iter().find(|(_, window)| wanted(window)).map(|(serial, _)| *serial)
+    }
+
     /// Let `serial` go: it is handed back to be destroyed.
     pub(in crate::app::state) fn release(&mut self, serial: u64) -> Option<Held> {
         let index = self.windows.iter().position(|(held, _)| *held == serial)?;
@@ -45,28 +51,37 @@ impl<Held> Departing<Held> {
 
 /// The exits under way, and when each ends, with the windows that leave
 /// for good.
-pub(in crate::app::state) struct ExitBook<Notice = NoticeWindow, Banner = BannerWindow> {
+pub(in crate::app::state) struct ExitBook<Notice = NoticeWindow, Banner = BannerWindow, Ring = RingWindow> {
     exits: Vec<(SurfaceId, Instant)>,
-    /// Notice chips and balloon banners fading before they are destroyed.
+    /// Notice chips, balloon banners and quick rings, fading before they are
+    /// destroyed.
     pub(in crate::app::state) notices: Departing<Notice>,
     pub(in crate::app::state) banners: Departing<Banner>,
+    pub(in crate::app::state) rings: Departing<Ring>,
     serial: u64,
 }
 
-impl<Notice, Banner> Default for ExitBook<Notice, Banner> {
+impl<Notice, Banner, Ring> Default for ExitBook<Notice, Banner, Ring> {
     fn default() -> Self {
-        ExitBook { exits: Vec::new(), notices: Departing::default(), banners: Departing::default(), serial: 0 }
+        ExitBook {
+            exits: Vec::new(),
+            notices: Departing::default(),
+            banners: Departing::default(),
+            rings: Departing::default(),
+            serial: 0,
+        }
     }
 }
 
 /// A window an ended exit lets go of, to be destroyed.
 #[derive(Debug, PartialEq, Eq)]
-pub(in crate::app::state) enum Released<Notice, Banner> {
+pub(in crate::app::state) enum Released<Notice, Banner, Ring> {
     Notice(Notice),
     Banner(Banner),
+    Ring(Ring),
 }
 
-impl<Notice, Banner> ExitBook<Notice, Banner> {
+impl<Notice, Banner, Ring> ExitBook<Notice, Banner, Ring> {
     /// Book `id`'s exit to end at `due`, in place of one it had.
     pub(in crate::app::state) fn begin(&mut self, id: SurfaceId, due: Instant) {
         self.cancel(id);
@@ -102,13 +117,14 @@ impl<Notice, Banner> ExitBook<Notice, Banner> {
         std::mem::take(&mut self.exits).into_iter().map(|(id, _)| id).collect()
     }
 
-    /// End `id`'s exit in the book: its booking goes, and the notice chip or
-    /// banner held for it is handed back to be destroyed, once.
-    pub(in crate::app::state) fn finish(&mut self, id: SurfaceId) -> Option<Released<Notice, Banner>> {
+    /// End `id`'s exit in the book: its booking goes, and the notice chip,
+    /// banner or ring held for it is handed back to be destroyed, once.
+    pub(in crate::app::state) fn finish(&mut self, id: SurfaceId) -> Option<Released<Notice, Banner, Ring>> {
         self.cancel(id);
         match id {
             SurfaceId::Notice(serial) => self.notices.release(serial).map(Released::Notice),
             SurfaceId::Balloon(serial) => self.banners.release(serial).map(Released::Banner),
+            SurfaceId::Ring(serial) => self.rings.release(serial).map(Released::Ring),
             _ => None,
         }
     }
@@ -130,7 +146,7 @@ mod tests {
     use crate::app::state::surface_exit::SurfaceId;
     use std::time::{Duration, Instant};
 
-    fn book() -> ExitBook<&'static str, &'static str> {
+    fn book() -> ExitBook<&'static str, &'static str, &'static str> {
         ExitBook::default()
     }
 
@@ -179,6 +195,7 @@ mod tests {
         departing.hold(1, "update notice");
         departing.hold(2, "balloon");
         assert_eq!(departing.get_mut(1).copied(), Some("update notice"), "still showing its fade");
+        assert_eq!((departing.find(|held| *held == "balloon"), departing.find(|_| false)), (Some(2), None));
         assert_eq!(departing.release(1), Some("update notice"), "destroyed once its exit ends");
         assert_eq!(departing.release(1), None, "let go once");
         assert_eq!(departing.get(2).copied(), Some("balloon"), "the other still fades");
@@ -212,6 +229,10 @@ mod tests {
         assert_eq!(book.notices.get(notice), None, "nothing left held");
         let ended: Vec<_> = book.take_all().into_iter().map(|id| book.finish(id)).collect();
         assert_eq!(ended, [Some(Released::Banner("balloon"))], "every exit ended at once lets its window go");
+        let ring = book.next_serial();
+        book.rings.hold(ring, "ring");
+        book.begin(SurfaceId::Ring(ring), now + Duration::from_millis(83));
+        assert_eq!(book.finish(SurfaceId::Ring(ring)), Some(Released::Ring("ring")), "a ring goes the same way");
         assert_eq!(book.finish(SurfaceId::Balloon(banner)), None);
         book.begin(SurfaceId::RunChip, now + Duration::from_millis(120));
         assert_eq!(book.finish(SurfaceId::RunChip), None, "a chip that hides holds nothing");

@@ -87,6 +87,7 @@ fn the_globals_run_in_the_order_that_settles_a_clash() {
             GlobalShortcut::Quiet,
             GlobalShortcut::Tray,
             GlobalShortcut::History,
+            GlobalShortcut::QuickRing,
             GlobalShortcut::Measure,
             GlobalShortcut::Pick,
             GlobalShortcut::Capture,
@@ -126,6 +127,8 @@ fn each_default_is_the_one_the_settings_code_applies() {
     assert_eq!(global(GlobalShortcut::Tray).default, settings.tray.hotkey);
     assert_eq!(global(GlobalShortcut::History).default, settings.history.hotkey);
     assert_eq!(global(GlobalShortcut::History).default, HotkeySetting::Off, "no default binding");
+    assert_eq!(global(GlobalShortcut::QuickRing).default, settings.ring.hotkey);
+    assert_eq!(global(GlobalShortcut::QuickRing).default, HotkeySetting::Off, "no default binding");
     let hexpick = HexpickSettings::default();
     assert_eq!(global(GlobalShortcut::Measure).default, hexpick.ruler.hotkey);
     assert_eq!(global(GlobalShortcut::Pick).default, hexpick.picker.hotkey);
@@ -157,10 +160,11 @@ fn a_global_default_is_never_a_bare_key() {
 }
 
 #[test]
-fn only_the_five_config_ini_can_set_are_locked_and_each_by_its_own_key() {
+fn only_the_six_config_ini_can_set_are_locked_and_each_by_its_own_key() {
     let config_file = reload_config_file(Some(
         b"[start]\nhotkey = ctrl+alt+f1\n[hives]\nput_back_hotkey = ctrl+alt+f2\n\
-          [quiet]\nhotkey = ctrl+alt+f3\n[tray]\nhotkey = ctrl+alt+f4\n[history]\nhotkey = ctrl+alt+f5\n",
+          [quiet]\nhotkey = ctrl+alt+f3\n[tray]\nhotkey = ctrl+alt+f4\n[history]\nhotkey = ctrl+alt+f5\n\
+          [quick_ring]\nhotkey = ctrl+alt+f6\n",
     ))
     .expect("the file reads");
     let settings = settings_under(&config_file);
@@ -173,7 +177,8 @@ fn only_the_five_config_ini_can_set_are_locked_and_each_by_its_own_key() {
             SettingKey::HivePutBackHotkey,
             SettingKey::QuietHotkey,
             SettingKey::TrayHotkey,
-            SettingKey::HistoryHotkey
+            SettingKey::HistoryHotkey,
+            SettingKey::RingHotkey
         ]
     );
     for key in locks {

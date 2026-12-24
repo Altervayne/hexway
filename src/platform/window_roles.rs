@@ -2,7 +2,7 @@
 //! shares the one class and window procedure; only the extended styles differ.
 //! None of them has a redirection surface: each shows only what its
 //! composition visual holds. The click-through roles' creators are in
-//! `click_through_windows`.
+//! `click_through_windows`, the quick ring's in `ring_window`.
 
 // -- Windows Imports --
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -59,6 +59,8 @@ pub(super) enum WindowRole {
     /// A screen tool's overlay over one whole screen: activated by a click,
     /// a cross pointer over its client area.
     Overlay,
+    /// The open quick ring over one whole screen: clicked, never activated.
+    Ring,
 }
 
 impl WindowRole {
@@ -76,6 +78,7 @@ impl WindowRole {
                 | WindowRole::Chip
                 | WindowRole::Flyout
                 | WindowRole::Overlay
+                | WindowRole::Ring
         )
     }
 
@@ -336,7 +339,7 @@ mod tests {
     #[test]
     fn only_a_recording_s_mark_answers_its_hit_tests_transparent() {
         assert!(WindowRole::Mark.passes_hit_tests());
-        for role in [WindowRole::Outline, WindowRole::Chip, WindowRole::Overlay, WindowRole::Bar, WindowRole::Popup] {
+        for role in [WindowRole::Outline, WindowRole::Chip, WindowRole::Overlay, WindowRole::Ring, WindowRole::Bar, WindowRole::Popup] {
             assert!(!role.passes_hit_tests(), "{role:?} takes its own hit tests");
         }
     }

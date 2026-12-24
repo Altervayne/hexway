@@ -11,7 +11,7 @@ use super::import::LeftOut;
 use crate::config::start::{HotkeyChord, HotkeySetting};
 
 /// Whose a shortcut is: Start's, Put windows back, Quiet mode's, the
-/// tray's, the history's, or a hive's or a routine's, by its id and the name it shows
+/// tray's, the history's, the quick ring's, or a hive's or a routine's, by its id and the name it shows
 /// (empty for a routine with none).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChordHolder {
@@ -20,6 +20,7 @@ pub enum ChordHolder {
     Quiet,
     Tray,
     History,
+    QuickRing,
     Hive { id: String, name: String },
     Routine { id: String, name: String },
 }
