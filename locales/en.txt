@@ -6827,3 +6827,7 @@ choose_items = Choose items
 # The line under the ring for an item that cannot be picked. {name}: the item;
 # {why}: the reason, such as "Not installed".
 tip_why = {name} - {why}
+# An item whose kind this version does not know.
+unknown_item = Unknown item
+# The run chip, when an item was edited or removed while the ring was open.
+changed = It changed while the ring was open; nothing ran.

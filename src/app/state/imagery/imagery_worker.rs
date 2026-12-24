@@ -1,9 +1,9 @@
 //! The imagery workers as the UI thread holds them: two shell lanes for
 //! icons and pictures (`shell_lanes`), and one plain worker that reads the
-//! Windows account and the names programs give themselves, in order, so a
-//! read never waits behind a slow icon and never holds one up. An icon the
-//! icon pack keeps is looked up there before it is queued for the lanes
-//! (`pack_route`); the pack's worker is the supervisor's to stop. A third
+//! Windows account, the names programs give themselves and whether the quick
+//! ring's files are there, in order, so a read never waits behind a slow
+//! icon and never holds one up. An icon the icon pack keeps is looked up
+//! there before it is queued for the lanes (`pack_route`); the pack's worker is the supervisor's to stop. A third
 //! lane, opened late, checks icons drawn from the pack against their sources
 //! and serves the jobs of sources noted as slow (`recheck`). All of them
 //! wake the host, which outlives them, and stop with the others at quit.
@@ -286,10 +286,12 @@ impl Drop for ImageryWorker {
     }
 }
 
-/// Whether `work` is the reads worker's: the account, its picture, or the
-/// programs' own names. None of it asks the shell for an icon.
+/// Whether `work` is the reads worker's: the account, its picture, the
+/// programs' own names, or whether files are there. None of it asks the
+/// shell for an icon.
 fn is_read(work: &ImageryWork) -> bool {
-    matches!(work, ImageryWork::Account(_) | ImageryWork::AccountPicture { .. } | ImageryWork::ReadPrograms { .. })
+    use ImageryWork::{Account, AccountPicture, ProbePaths, ReadPrograms};
+    matches!(work, Account(_) | AccountPicture { .. } | ReadPrograms { .. } | ProbePaths { .. })
 }
 
 // #########
@@ -328,6 +330,7 @@ mod tests {
         let ask = AccountAsk { name: None, picture_side: Some(48) };
         assert!(is_read(&ImageryWork::Account(ask)));
         assert!(is_read(&ImageryWork::AccountPicture { size: (48, 48) }));
+        assert!(is_read(&ImageryWork::ProbePaths { paths: Vec::new() }));
         let icon = ImageryWork::Icon { source: IconSource::App("Contoso.App".to_owned()), pixels: 24, pass: IconPass::Cached, link_target: None };
         assert!(!is_read(&icon));
         assert!(!is_read(&ImageryWork::Art { bytes: std::sync::Arc::from(vec![0u8]), pixels: 16 }));

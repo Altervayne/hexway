@@ -34,14 +34,22 @@ pub(in crate::app) fn slot_launch(
     let Some(pin) = pin else {
         return SlotLaunch::Nothing;
     };
-    let running = match (&pin.target, &pin.target_path) {
-        (TileTarget::App(name), _) if installed(name) => pin.target.clone(),
-        (TileTarget::App(_), Some(path)) => TileTarget::Path(path.clone()),
-        (target, _) => target.clone(),
-    };
-    match running {
-        TileTarget::Path(_) => SlotLaunch::PinThroughTrust(running),
+    match running_target(&pin.target, pin.target_path.as_deref(), installed) {
+        running @ TileTarget::Path(_) => SlotLaunch::PinThroughTrust(running),
         running => SlotLaunch::Pin(running),
+    }
+}
+
+/// What launching `target` runs: an app while it is `installed`, else the
+/// program `target_path` it falls back to; anything else as itself.
+pub(in crate::app) fn running_target(
+    target: &TileTarget,
+    target_path: Option<&str>,
+    installed: &dyn Fn(&str) -> bool,
+) -> TileTarget {
+    match (target, target_path) {
+        (TileTarget::App(name), Some(path)) if !installed(name) => TileTarget::Path(path.to_owned()),
+        _ => target.clone(),
     }
 }
 

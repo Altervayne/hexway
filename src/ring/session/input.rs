@@ -56,7 +56,7 @@ impl Session {
         if still && at.saturating_sub(self.pressed) < TAP_TIME {
             self.numbers = true;
             self.aim = None;
-            // Q8, once it draws the focus and the numbers: focus the first slot here.
+            // No slot takes the focus: neither it nor the numbers are drawn.
             return Answer::Redraw;
         }
         // Keys used during the hold leave the ring open for Enter.

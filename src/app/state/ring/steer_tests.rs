@@ -14,7 +14,7 @@ use crate::platform::{
     MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, RingHeard, RingInput, RingKey,
     ScreenRectangle,
 };
-use crate::ring::{Aim, Answer, Shape};
+use crate::ring::{Aim, Answer, Leaf, Shape, Slot};
 use crate::ui::ring_face;
 
 const MAIN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
@@ -231,4 +231,25 @@ fn a_closed_ring_knows_the_buttons_still_down_on_it() {
     assert!(!ring.buttons_changed(released(MouseButton::Right)), "already up");
     assert!(!ring.buttons_changed(MouseEvent::Moved { position: MIDDLE }));
     assert!(ring.buttons_changed(released(MouseButton::Middle)) && !ring.button_down());
+}
+
+#[test]
+fn two_picks_in_one_breath_run_one_item() {
+    let mut ring = held();
+    let up = heard(RingInput::ShortcutReleased(Some(at(960, 440))), 600);
+    assert!(matches!(ring.hear(up, FRONT), Answer::Run(_)));
+    assert_eq!(ring.hear(up, FRONT), Answer::Nothing);
+    assert_eq!(click(&mut ring, MouseButton::Left, at(1060, 540)), Answer::Nothing);
+}
+
+#[test]
+fn an_item_found_gone_while_the_ring_is_open_is_no_longer_picked() {
+    let mut ring = held();
+    let mut items = four_items();
+    assert!(!ring.show(items.clone()), "nothing changed, so nothing is drawn");
+    items.slots[0] = Slot::Leaf(Leaf::Off);
+    assert!(ring.show(items.clone()));
+    items.faces[1] = Some(ring_face("Renamed".to_owned(), None, None));
+    assert!(ring.show(items));
+    assert_eq!(ring.hear(heard(RingInput::ShortcutReleased(Some(at(960, 440))), 600), FRONT), Answer::Close);
 }

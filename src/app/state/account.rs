@@ -168,6 +168,7 @@ impl AppState {
             ImageryResult::Imported(imported) => self.on_picture_imported(imported),
             ImageryResult::Account(reading) => self.on_account_read(reading),
             ImageryResult::ProgramsRead => self.on_programs_read(),
+            ImageryResult::PathsProbed(results) => self.ring_paths_probed(results),
             ImageryResult::Pixels(_) => {}
         }
     }

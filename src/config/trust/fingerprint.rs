@@ -42,6 +42,10 @@ const COSMETIC_KEYS: [&str; 18] = [
 /// A routine's shortcut decides how it is started, never what it runs.
 const ROUTINE_SHORTCUT: &str = "hotkey";
 
+/// A ring item's slot says where it shows, never what it opens.
+const RING_SLOT: &str = "slot";
+const RING_CLASSES: [&str; 2] = ["ring_item", "ring_inner"];
+
 /// The canonical text of one record of class `class`.
 pub(in crate::config) fn canonical_text(class: &str, section: &IniSection) -> String {
     let mut entries: Vec<(String, &str)> = section
@@ -50,6 +54,7 @@ pub(in crate::config) fn canonical_text(class: &str, section: &IniSection) -> St
         .map(|entry| (entry.key.to_ascii_lowercase(), entry.value.as_str()))
         .filter(|(key, _)| !COSMETIC_KEYS.contains(&key.as_str()))
         .filter(|(key, _)| !(class == "routine" && key == ROUTINE_SHORTCUT))
+        .filter(|(key, _)| !(RING_CLASSES.contains(&class) && key == RING_SLOT))
         .collect();
     entries.sort();
     let mut text = format!("[{class}]\n");

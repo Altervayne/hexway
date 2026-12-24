@@ -176,7 +176,7 @@ fn a_path_or_a_link_with_no_record_asks_every_time() {
         record: None,
     };
     for run in [path_run(None), link, elevated] {
-        let untrusted = untrusted_of(store.start(), &[], &run, &everything);
+        let untrusted = untrusted_of(&store, &run, &everything);
         assert_eq!(untrusted, [entry("", "")]);
         let ask = ask(&run, "it", false, untrusted).expect("it asks");
         assert!(!ask.offers_trust);
@@ -186,14 +186,14 @@ fn a_path_or_a_link_with_no_record_asks_every_time() {
         label: "Tool".to_owned(),
         record: None,
     };
-    assert!(untrusted_of(store.start(), &[], &app, &|_, _| false).is_empty());
+    assert!(untrusted_of(&store, &app, &|_, _| false).is_empty());
 }
 
 #[test]
 fn a_tile_gone_between_open_and_click_is_never_trusted() {
     let store = store_from_text("[page.p]\n");
     let run = path_run(Some("tile.gone"));
-    let untrusted = untrusted_of(store.start(), &[], &run, &|_, _| true);
+    let untrusted = untrusted_of(&store, &run, &|_, _| true);
     assert_eq!(untrusted, [entry("tile.gone", "")]);
     let ask = ask(&run, "winver", false, untrusted).expect("it asks");
     assert!(!ask.offers_trust);
@@ -208,21 +208,20 @@ fn a_path_pin_is_trusted_on_its_own_record_and_on_what_it_runs() {
                 [pin.app]\ntarget = app:Contoso.NotInstalled_0000000000000!App\n\
                 target_path = C:\\Windows\\System32\\winver.exe\n";
     let store = store_from_text(text);
-    let (start, pins) = (store.start(), store.pins());
-    let untrusted = untrusted_of(start, pins, &path_run(Some("pin.x")), &|_, _| false);
+    let untrusted = untrusted_of(&store, &path_run(Some("pin.x")), &|_, _| false);
     let [(record, pin)] = untrusted.as_slice() else {
         panic!("a path pin asks once: {untrusted:?}")
     };
     assert_eq!(record, "pin.x");
     assert!(!pin.is_empty());
     let trusted = |name: &str, fingerprint: &str| name == "pin.x" && fingerprint == pin;
-    assert!(untrusted_of(start, pins, &path_run(Some("pin.x")), &trusted).is_empty());
-    let tile = untrusted_of(start, pins, &path_run(Some("tile.x")), &|_, _| false);
+    assert!(untrusted_of(&store, &path_run(Some("pin.x")), &trusted).is_empty());
+    let tile = untrusted_of(&store, &path_run(Some("tile.x")), &|_, _| false);
     assert_ne!(
         &tile[0].1, pin,
         "a tile of the same program is another record"
     );
-    let fallback = untrusted_of(start, pins, &path_run(Some("pin.app")), &trusted);
+    let fallback = untrusted_of(&store, &path_run(Some("pin.app")), &trusted);
     assert_eq!(fallback[0].0, "pin.app");
     assert_ne!(&fallback[0].1, pin);
     let cmd = StartRun::Open {
@@ -231,9 +230,9 @@ fn a_path_pin_is_trusted_on_its_own_record_and_on_what_it_runs() {
         record: Some("pin.x".to_owned()),
     };
     assert!(
-        !untrusted_of(start, pins, &cmd, &trusted).is_empty(),
+        !untrusted_of(&store, &cmd, &trusted).is_empty(),
         "another program asks again"
     );
-    let gone = untrusted_of(start, pins, &path_run(Some("pin.gone")), &|_, _| true);
+    let gone = untrusted_of(&store, &path_run(Some("pin.gone")), &|_, _| true);
     assert_eq!(gone, [entry("pin.gone", "")]);
 }

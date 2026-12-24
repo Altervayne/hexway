@@ -11,7 +11,6 @@ pub(crate) enum Leaf {
     Empty,
     Ready,
     /// Gone or unavailable: aimed, never run.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no item is known to be gone yet"))]
     Off,
 }
 

@@ -5263,3 +5263,5 @@ hint_snap_on = Aimantation active
 empty = Vide
 choose_items = Choisir des éléments
 tip_why = {name} - {why}
+unknown_item = Élément inconnu
+changed = Modifié pendant que l'anneau était ouvert ; rien n'a été lancé.

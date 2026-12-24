@@ -1,16 +1,18 @@
-//! What the pins and Start's tiles of installed apps show, and the list as
-//! Start shows it. Each is derived from the list and the programs read
-//! (`pin_identity`) every time it is drawn, and nothing here writes: a pin
-//! or a tile whose stored app left the list shows the app now listed for its
-//! program, or the program itself, until the person updates it.
+//! What the pins, Start's tiles and the quick ring's items of installed apps
+//! show, and the list as Start shows it. Each is derived from the list and
+//! the programs read (`pin_identity`) every time it is drawn, and nothing
+//! here writes: a pin, a tile or an item whose stored app left the list shows
+//! the app now listed for its program, or the program itself, until the person
+//! updates it.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::module_apps::{module_of, own_folder};
 use crate::app::windows::app_lookup::start_app_jump_list_id;
-use crate::app::windows::pin_identity::{Shown, pin_shown, shown_identity, tile_identity};
+use crate::app::windows::bar_place::target_name;
+use crate::app::windows::pin_identity::{Shown, shown_identity, stored_shown, tile_identity};
 use crate::app::windows::program_cache::held;
-use crate::config::{AppIconTarget, PinRecord, TileTarget, app_icon_for, resolve_start_layout};
+use crate::config::{AppIconTarget, PinRecord, RingTarget, TileTarget, app_icon_for, resolve_start_layout};
 use crate::platform::ProgramStrings;
 use crate::ui::{AppList, IconOf, StartApp, TileIdentity};
 
@@ -37,9 +39,20 @@ impl AppState {
 
     /// The name and icon a pin shows on a button with no window.
     pub(in crate::app::state) fn pin_face(&self, pin: &PinRecord) -> (String, IconOf) {
-        let shown = self.shown_of(&pin.target, pin.target_path.as_deref());
+        self.stored_face((pin.label.as_deref(), &pin.target, pin.target_path.as_deref()), |_| target_name(&pin.target))
+    }
+
+    /// The name and icon a pin or a quick ring item of an app or a program
+    /// shows, its own `label` first; `derived` names what nothing else does,
+    /// given what it shows as.
+    pub(in crate::app::state) fn stored_face(
+        &self,
+        (label, target, target_path): (Option<&str>, &TileTarget, Option<&str>),
+        derived: impl FnOnce(&Shown<'_>) -> String,
+    ) -> (String, IconOf) {
+        let shown = self.shown_of(target, target_path);
         let strings = self.strings_of(&shown);
-        pin_shown(pin, &shown, strings.as_ref(), self.chose_icon_for(&pin.target))
+        stored_shown((label, target), &shown, strings.as_ref(), self.chose_icon_for(target), || derived(&shown))
     }
 
     /// What each Start tile whose app left the list shows in its place, once
@@ -67,16 +80,20 @@ impl AppState {
         identities
     }
 
-    /// The programs the pins and Start's tiles show as when their app left
-    /// the list and no listed app runs them, so their names are worth
-    /// reading.
+    /// The programs the pins, Start's tiles and the ring's items show as when
+    /// their app left the list and no listed app runs them, so their names
+    /// are worth reading.
     pub(in crate::app::state) fn wanted_programs(&self) -> Vec<String> {
         let store = self.settings.session.store();
         let layout = resolve_start_layout(store.start(), &self.settings.effective.launcher.entries);
         let pins = store.pins().iter().map(|pin| (&pin.target, &pin.target_path));
         let tiles = layout.tiles().filter_map(|tile| Some((tile.target.as_ref()?, &tile.target_path)));
+        let ring = store.ring().picks().filter_map(|(_, pick)| match &pick.target {
+            Some(RingTarget::Tile(target)) => Some((target, &pick.target_path)),
+            _ => None,
+        });
         let mut wanted: Vec<String> = Vec::new();
-        for (target, target_path) in pins.chain(tiles) {
+        for (target, target_path) in pins.chain(tiles).chain(ring) {
             let lookup = &self.windows.lookup;
             let shown = shown_identity(target, target_path.as_deref(), lookup, self.apps.is_known(), &|_| true);
             if let Shown::Program(path) = shown {

@@ -5,8 +5,8 @@
 //! for is marked so its row keeps its initial. Each surface that draws a
 //! settled key repaints once: the bars, the window list surface by the keys
 //! its own rows draw, the status window while it shows the tray's face, the
-//! balloon banners that show a tray picture that settled, Start and
-//! Settings.
+//! balloon banners that show a tray picture that settled, the open quick ring,
+//! Start and Settings.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -191,6 +191,7 @@ impl AppState {
         if !banners.is_empty() {
             self.redraw_banners(&banners);
         }
+        self.ring_pictures_settled(&settled_keys);
         let settled = !settled_keys.is_empty();
         if settled && self.start.visible {
             self.start.start.icons_arrived();

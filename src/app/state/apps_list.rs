@@ -17,7 +17,7 @@
 #[cfg(test)]
 mod apps_list_tests;
 pub(super) mod program_names;
-mod module_apps;
+pub(super) mod module_apps;
 mod pin_heal;
 mod shown_apps;
 mod slot_location;
@@ -217,6 +217,7 @@ impl AppState {
             self.request_program_names(true);
             self.refresh_window_lists();
             self.hand_apps_to_start();
+            self.refresh_ring();
             self.start_routine_waiting_for_apps(true);
             self.heal_pins_on_first_list();
             if first_list {

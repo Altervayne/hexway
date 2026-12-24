@@ -8,8 +8,8 @@ use super::model_tests::entry_of;
 use super::pin_heal::{PinHeal, carried_entries, plan_pin_heal};
 use super::pin_target::pin_target_of;
 use crate::config::{
-    AppIconTarget, SettingsStore, SystemIdSource, TileTarget, TrustFile, app_icon_for, resolve_start_layout, store_from_text,
-    untrusted_pin, untrusted_tile,
+    AppIconTarget, RingTarget, SettingsStore, SystemIdSource, TileTarget, TrustFile, app_icon_for, resolve_start_layout,
+    store_from_text, untrusted_pin, untrusted_ring_pick, untrusted_tile,
 };
 use crate::platform::{InstalledApp, expand_environment_variables};
 
@@ -231,4 +231,49 @@ fn a_healed_pin_is_what_pinning_its_program_pins() {
         let pin = &after.pins()[0];
         assert_eq!((&pin.target, pin.target_path.as_ref()), (&made.target, made.target_path.as_ref()), "{program}");
     }
+}
+
+#[test]
+fn a_ring_item_of_either_ring_heals_as_a_pin_does_with_the_trust_it_had() {
+    let store = store_from_text(&format!(
+        "[ring_item.y]\nslot = 1\ntarget = path:{VERSIONED}\nlabel = Chat\n[ring_item.m]\nslot = 3\nname = More\n\
+         [ring_inner.m.n]\nslot = 2\ntarget = path:{TOOL}\n"
+    ));
+    let written = TileTarget::Path(VERSIONED.to_owned());
+    let mut before = TrustFile::default();
+    let (record, print) = untrusted_ring_pick(store.ring(), "ring_item.y", &written, &|_, _| false).expect("asks");
+    before.trust(&record, &print);
+    let heal = plan(&store, &listed());
+    assert_eq!((heal.records, heal.trust.len()), (2, 2));
+    let after = healed(&store, &heal);
+    let picks: Vec<_> = after.ring().picks().collect();
+    let app = |name: &str| Some(RingTarget::Tile(TileTarget::App(name.to_owned())));
+    assert_eq!((&picks[0].1.target, picks[0].1.target_path.as_deref()), (&app(DISCORD), Some(STUB)));
+    assert_eq!((&picks[1].1.target, picks[1].1.target_path.as_deref()), (&app(TOOL_APP), Some(TOOL)));
+    assert_eq!(picks[0].1.label.as_deref(), Some("Chat"));
+    assert_eq!(after.ring().items().iter().map(|item| item.slot).collect::<Vec<_>>(), [1, 3]);
+    let mut trust = before.clone();
+    for (record, print) in carried_entries(&heal.trust, &|record, print| before.trusts(record, print)) {
+        trust.trust(&record, &print);
+    }
+    let asks = |section: &str, program: &str| {
+        let running = TileTarget::Path(program.to_owned());
+        untrusted_ring_pick(after.ring(), section, &running, &|record, print| trust.trusts(record, print)).is_some()
+    };
+    assert!(!asks("ring_item.y", STUB), "trusted, its fallback still runs");
+    assert!(asks("ring_inner.m.n", TOOL), "it asked: it still asks");
+}
+
+#[test]
+fn the_same_program_heals_in_each_ring_and_once_in_one() {
+    let store = store_from_text(&format!(
+        "[ring_item.a]\nslot = 1\ntarget = path:{TOOL}\n[ring_item.b]\nslot = 2\ntarget = path:{TOOL}\n\
+         [ring_item.m]\nslot = 3\nname = More\n[ring_inner.m.a]\nslot = 1\ntarget = path:{TOOL}\n\
+         [ring_item.n]\nslot = 4\nname = Others\n[ring_inner.n.a]\nslot = 1\ntarget = path:{TOOL}\n"
+    ));
+    let after = healed(&store, &plan(&store, &listed()));
+    let app = RingTarget::Tile(TileTarget::App(TOOL_APP.to_owned()));
+    let picks = after.ring().picks();
+    let apps: Vec<String> = picks.filter(|(_, pick)| pick.target.as_ref() == Some(&app)).map(|(record, _)| record).collect();
+    assert_eq!(apps, ["ring_item.a", "ring_inner.m.a", "ring_inner.n.a"]);
 }

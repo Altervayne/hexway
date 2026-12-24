@@ -1,11 +1,12 @@
 //! What decides an ask, apart from any window: the records a run needs
-//! trusted that are not (a tile's or a bar pin's path is checked on the record
-//! it comes from and on what it would actually open), whether an answer found
-//! what runs changed meanwhile, and the ask itself.
+//! trusted that are not (the path of a tile, a bar pin or a quick ring item
+//! is checked on the record it comes from and on what it would actually
+//! open), whether an answer found what runs changed meanwhile, and the ask
+//! itself.
 
 // -- Crate Imports --
 use crate::config::{
-    PinRecord, StartRecords, TileTarget, untrusted_pin, untrusted_records, untrusted_tile,
+    SettingsStore, TileTarget, untrusted_pin, untrusted_records, untrusted_ring_pick, untrusted_tile,
 };
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::ui::{AskLine, RunAsk, StartRun};
@@ -62,20 +63,20 @@ pub(super) fn changed_since_asked(untrusted: &[(String, String)]) -> bool {
 /// fingerprints now. An entry with no record or no fingerprint is a path
 /// nothing can trust: it asks every time.
 pub(super) fn untrusted_of(
-    records: &StartRecords,
-    pins: &[PinRecord],
+    store: &SettingsStore,
     run: &StartRun,
     trusted: &dyn Fn(&str, &str) -> bool,
 ) -> Vec<(String, String)> {
     match run {
-        StartRun::Command { target, .. } => untrusted_records(records, target, None, trusted),
+        StartRun::Command { target, .. } => untrusted_records(store.start(), target, None, trusted),
         StartRun::Open { target, record, .. } | StartRun::OpenElevated { target, record, .. }
             if matches!(target, TileTarget::Path(_) | TileTarget::Url(_)) =>
         {
             match record {
-                Some(record) => match record.strip_prefix("pin.") {
-                    Some(id) => untrusted_pin(pins, id, target, trusted),
-                    None => untrusted_tile(records, record, target, trusted),
+                Some(record) => match record.split_once('.') {
+                    Some(("pin", id)) => untrusted_pin(store.pins(), id, target, trusted),
+                    Some(("ring_item" | "ring_inner", _)) => untrusted_ring_pick(store.ring(), record, target, trusted),
+                    _ => untrusted_tile(store.start(), record, target, trusted),
                 }
                 .into_iter()
                 .collect(),
@@ -108,11 +109,11 @@ mod tests {
     fn a_trusted_pin_needs_no_ask_so_start_stays_shut() {
         let store = store_from_text("[pin.x]\ntarget = path:C:\\Windows\\System32\\winver.exe\n");
         for run in pin_runs() {
-            let new = untrusted_of(store.start(), store.pins(), &run, &|_, _| false);
+            let new = untrusted_of(&store, &run, &|_, _| false);
             assert_eq!(new.len(), 1, "a new pin asks");
             let fingerprint = new[0].1.clone();
             let trusted = |name: &str, seen: &str| name == "pin.x" && seen == fingerprint;
-            let untrusted = untrusted_of(store.start(), store.pins(), &run, &trusted);
+            let untrusted = untrusted_of(&store, &run, &trusted);
             assert!(untrusted.is_empty());
             assert!(ask_of(&run, "winver", Vec::new(), false, untrusted, Catalog::english()).is_none());
         }
@@ -122,7 +123,7 @@ mod tests {
     fn an_untrusted_pin_asks_so_start_opens_for_it() {
         let store = store_from_text("[pin.x]\ntarget = path:C:\\Windows\\System32\\winver.exe\n");
         for run in pin_runs() {
-            let untrusted = untrusted_of(store.start(), store.pins(), &run, &|_, _| false);
+            let untrusted = untrusted_of(&store, &run, &|_, _| false);
             let ask = ask_of(&run, "winver", Vec::new(), false, untrusted, Catalog::english());
             assert!(ask.expect("an untrusted pin asks").offers_trust);
         }

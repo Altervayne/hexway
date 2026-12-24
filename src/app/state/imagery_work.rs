@@ -6,7 +6,7 @@
 //! picture decoded for the exact box it fills, a media session's art decoded
 //! from memory for its box, the Windows account (its name, policies and
 //! power offer, and its picture for the avatar), the names programs give
-//! themselves, and a picked picture imported into the images folder (caps
+//! themselves, whether files are there, and a picked picture imported into the images folder (caps
 //! checked, shrunk, encoded as PNG, then written once under its content
 //! name). Only a stored picture's bare name is ever turned into a path, and
 //! only inside the images folder.
@@ -23,8 +23,8 @@ use crate::app::account::{AccountAsk, AccountReading, read_account};
 use crate::config::{expand_environment_variables, image_file, store_image};
 use crate::jump::JumpIcon;
 use crate::platform::{
-    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, decode_art, decode_picture, import_picture,
-    is_network_path, read_account_picture, shell_icon, window_icon,
+    ForeignWindow, IconPass, IconResult, IconSource, PathPresence, PictureFit, decode_art, decode_picture, import_picture,
+    is_network_path, probe_path, read_account_picture, shell_icon, window_icon,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::{IconOf, PictureFit as ShownFit};
@@ -89,6 +89,8 @@ pub(in crate::app) enum ImageryWork {
     AccountPicture { size: (u32, u32) },
     /// What each program says about itself, read into the shared cache.
     ReadPrograms { paths: Vec<String>, cache: SharedProgramCache },
+    /// Whether each path is there.
+    ProbePaths { paths: Vec<String> },
 }
 
 /// A job: its work and the key its pixels are kept under.
@@ -105,6 +107,7 @@ pub(in crate::app) enum ImageryResult {
     Imported(Result<String, Phrase>),
     Account(AccountReading),
     ProgramsRead,
+    PathsProbed(Vec<(String, PathPresence)>),
 }
 
 /// A job and what came of it.
@@ -134,6 +137,7 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
         }),
         ImageryWork::Account(ask) => ImageryResult::Account(read_account(*ask)),
         ImageryWork::ReadPrograms { paths, cache } => { read_programs(paths, cache); ImageryResult::ProgramsRead }
+        ImageryWork::ProbePaths { paths } => ImageryResult::PathsProbed(probe_all(paths)),
         ImageryWork::AccountPicture { size } => {
             ImageryResult::Pixels(read_account_picture(*size).map_or(IconResult::Unavailable, IconResult::Pixels))
         }
@@ -154,6 +158,10 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
         ),
     };
     ImageryOutcome { job, result }
+}
+
+fn probe_all(paths: &[String]) -> Vec<(String, PathPresence)> {
+    paths.iter().map(|path| (path.clone(), probe_path(path))).collect()
 }
 
 /// Whether a shortcut's `link_target` (`%VAR%` expanded) is on a network

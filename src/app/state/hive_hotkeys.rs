@@ -73,6 +73,19 @@ impl AppState {
         }
     }
 
+    /// Bring the hive `id` forward in its own mode, or put the windows back
+    /// when it is the active one: its hotkey's press, or its pick on the
+    /// quick ring. Call only while handling the input that gives Hexway the
+    /// foreground.
+    pub(super) fn toggle_hive(&mut self, id: &str) {
+        if self.hives.active.as_deref() == Some(id) {
+            self.put_windows_back();
+        } else if let Some(hive) = self.hive_named(id) {
+            let mode = hive.mode_or(self.settings.effective.hives.default_mode);
+            self.bring_hive_forward_from(None, &hive, mode);
+        }
+    }
+
     /// Numbered hotkeys were pressed: do what each is for, in order.
     pub(super) fn on_numbered_hotkeys(&mut self) {
         for press in take_pressed_hotkeys() {
@@ -94,14 +107,7 @@ impl AppState {
                 Some(HotkeyUse::Tray) => self.open_tray_panel_by_keyboard(),
                 Some(HotkeyUse::History) => self.open_history_panel_by_keyboard(),
                 Some(HotkeyUse::QuickRing) => self.on_ring_shortcut(press),
-                Some(HotkeyUse::Hive(id)) => {
-                    if self.hives.active.as_deref() == Some(id.as_str()) {
-                        self.put_windows_back();
-                    } else if let Some(hive) = self.hive_named(&id) {
-                        let mode = hive.mode_or(self.settings.effective.hives.default_mode);
-                        self.bring_hive_forward_from(None, &hive, mode);
-                    }
-                }
+                Some(HotkeyUse::Hive(id)) => self.toggle_hive(&id),
                 Some(HotkeyUse::Routine(id)) => self.run_record(&format!("routine.{id}")),
                 Some(HotkeyUse::Measure) => self.toggle_measure(),
                 Some(HotkeyUse::Pick) => self.toggle_pick(),

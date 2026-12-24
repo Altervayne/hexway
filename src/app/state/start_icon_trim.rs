@@ -1,7 +1,7 @@
 //! What Start lets go of when it hides. Start, the bars, the window list
-//! surface, the status panel and Settings draw from the device's one image
-//! cache, and an app's icon at a given pixel size has the same key wherever
-//! it shows. A hide drops only the keys Start's view asked for since it
+//! surface, the status panel, the quick ring and Settings draw from the
+//! device's one image cache, and an app's icon at a given pixel size has the
+//! same key wherever it shows. A hide drops only the keys Start's view asked for since it
 //! showed, and of those never one another surface still draws: an image
 //! evicted from under a bar draws as loading until the worker brings it back.
 
@@ -29,12 +29,14 @@ struct DrawnKeys {
     badges: Vec<u64>,
     /// The settings window's pictures.
     settings: Vec<u64>,
+    /// The open quick ring's pictures.
+    ring: Vec<u64>,
 }
 
 /// What a hide keeps: every key any surface draws.
 fn kept_keys(drawn: &DrawnKeys) -> Vec<u64> {
-    let DrawnKeys { start, bars, flyout, panel, badges, settings } = drawn;
-    [&start[..], &bars[..], &flyout[..], &panel[..], &badges[..], &settings[..]].concat()
+    let DrawnKeys { start, bars, flyout, panel, badges, settings, ring } = drawn;
+    [&start[..], &bars[..], &flyout[..], &panel[..], &badges[..], &settings[..], &ring[..]].concat()
 }
 
 fn status_image_key(image: &StatusImage) -> u64 {
@@ -59,7 +61,7 @@ impl AppState {
     }
 
     /// The image keys Start, the bars, the open window list surface, the open
-    /// status panel, the badges and Settings draw.
+    /// status panel, the badges, Settings and the open quick ring draw.
     fn drawn_keys(&self) -> DrawnKeys {
         let mut start = self.icons.first_page.clone();
         let start_scale = DpiScale::from_dots_per_inch(self.start.dpi);
@@ -89,6 +91,7 @@ impl AppState {
             panel,
             badges: held.held.iter().chain(&held.thumb_held).map(|(key, _)| *key).collect(),
             settings: settings.unwrap_or_default().iter().map(|request| request.key).collect(),
+            ring: self.ring.pictures().to_vec(),
         }
     }
 }
@@ -110,8 +113,9 @@ mod tests {
             panel: vec![5],
             badges: vec![6],
             settings: vec![7],
+            ring: vec![8],
         };
-        let asked = [1, 2, 3, 4, 5, 6, 7];
+        let asked = [1, 2, 3, 4, 5, 6, 7, 8];
         assert_eq!(start_leftovers(&asked, &kept_keys(&drawn)), [1], "only what Start alone drew goes");
     }
 

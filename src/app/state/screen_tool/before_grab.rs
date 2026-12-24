@@ -148,7 +148,7 @@ impl AppState {
     /// window list's surface with its previews, the status window, a hover
     /// card, the Settings converter's tip, the hives' outlines, the volume chip, the tray's banners and
     /// Hexsnap's chip, whose delay stops with it; every exit under way ends
-    /// now. The run chip and the notices by the bars hide and keep what they
+    /// now, a ring with a button still down on it staying unseen until it is up. The run chip and the notices by the bars hide and keep what they
     /// say, until the session ends.
     pub(in crate::app::state) fn hide_transients_now(&mut self) {
         if self.start.visible {
@@ -164,7 +164,7 @@ impl AppState {
         self.drop_volume_chip();
         self.close_all_banners();
         self.close_ring();
-        self.finish_all_exits();
+        self.finish_exits_for_picture();
         if self.runs.chip.shown {
             self.runs.chip.window.hide();
         }

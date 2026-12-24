@@ -68,7 +68,12 @@ pub(in crate::app) fn pin_name(pin: &PinRecord) -> String {
     if let Some(label) = &pin.label {
         return label.clone();
     }
-    match &pin.target {
+    target_name(&pin.target)
+}
+
+/// The name an app or a program has when nothing names it: its file's.
+pub(in crate::app) fn target_name(target: &TileTarget) -> String {
+    match target {
         TileTarget::App(name) | TileTarget::Path(name) => program_name(name),
         _ => String::new(),
     }
@@ -76,7 +81,12 @@ pub(in crate::app) fn pin_name(pin: &PinRecord) -> String {
 
 /// A pin's icon: its app's, or its program's.
 pub(in crate::app) fn pin_icon(pin: &PinRecord) -> IconOf {
-    match &pin.target {
+    target_icon(&pin.target)
+}
+
+/// The icon of an app or a program.
+pub(in crate::app) fn target_icon(target: &TileTarget) -> IconOf {
+    match target {
         TileTarget::App(name) => IconOf::App(name.clone()),
         TileTarget::Path(path) => IconOf::Path(path.clone()),
         _ => IconOf::Path(String::new()),

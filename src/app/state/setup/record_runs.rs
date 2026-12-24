@@ -1,7 +1,8 @@
-//! Running a routine or quick command from outside Start: its hotkey, or the
-//! editor's Test run. What runs is what is saved. One that needs trust or
-//! asks first opens Start and asks there, every step in full, as a tile's
-//! run does; one that needs nothing runs at once.
+//! Running from outside Start: a routine or quick command by its hotkey, the
+//! editor's Test run or the quick ring, and what else the ring opens. What
+//! runs is what is saved. One that needs trust or asks first opens Start and
+//! asks there, every step in full, as a tile's run does; one that needs
+//! nothing runs at once.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -27,7 +28,13 @@ impl AppState {
                 .map(|command| command.name.clone())
                 .unwrap_or_default(),
         };
-        let run = StartRun::Command { target, label };
+        self.run_or_ask_in_start(StartRun::Command { target, label });
+    }
+
+    /// Do `run` at once when it asks nothing; else open Start and ask there.
+    /// Nothing runs when Start cannot open to ask.
+    pub(in crate::app::state) fn run_or_ask_in_start(&mut self, run: StartRun) {
+        let run = self.terminal_command(run);
         if self.ask_before(&run).is_none() {
             self.run_from_start(run);
             return;

@@ -1,9 +1,10 @@
-//! Stored bar pins and Start tiles of a program an installed app runs, made
-//! what pinning that program pins now (`program_pin`): a `path:` record
-//! becomes an `app:` one falling back to the program, so a Squirrel app's
-//! pin survives its next update. Only from a complete list of the installed
-//! apps, and never onto an app a record of the same class opens already: of
-//! several records of one app, the first in effective order alone. A record
+//! Stored bar pins, Start tiles and quick ring items of a program an
+//! installed app runs, made what pinning that program pins now
+//! (`program_pin`): a `path:` record becomes an `app:` one falling back to
+//! the program, so a Squirrel app's pin survives its next update. Only from a
+//! complete list of the installed apps, and never onto an app a record of the
+//! same class, or of the same ring, opens already: of several records of one
+//! app, the first in effective order alone. A record
 //! keeps everything but its target keys, and the icon chosen for its program
 //! is copied to the app (`retarget_record`). A rewritten record is an `app:`
 //! one and never a candidate again, so a second pass plans nothing. Trust is
@@ -11,32 +12,35 @@
 //! and after, the new one trusted only where the old one was. A `config.ini`
 //! launcher is counted, never written.
 
+// -- Std Imports --
+use std::collections::BTreeMap;
+
 // -- Crate Imports --
 use super::app_lookup::{AppLookup, same_pin_target};
 use super::pin_target::{PinTarget, program_pin};
 use crate::config::{
-    SettingsStore, StartLayout, StoreOperation, SystemIdSource, TileTarget, made_pin_trust, retarget_record,
-    untrusted_pin, untrusted_tile,
+    RingTarget, SettingsStore, StartLayout, StoreOperation, SystemIdSource, TileTarget, made_pin_trust, retarget_record,
+    untrusted_pin, untrusted_ring_pick, untrusted_tile,
 };
 
 /// A record's section and the fingerprint its trust is checked at.
 pub(in crate::app) type TrustEntry = (String, String);
 
-/// What healing the stored pins and tiles does.
+/// What healing the stored pins, tiles and ring items does.
 #[derive(Debug, Default, PartialEq)]
 pub(in crate::app) struct PinHeal {
     /// One non-undoable step: every rewritten record and each icon copied.
     pub(in crate::app) operations: Vec<StoreOperation>,
     /// Each rewritten record's trust entry before and after it.
     pub(in crate::app) trust: Vec<(TrustEntry, TrustEntry)>,
-    /// How many pins and tiles are rewritten.
+    /// How many pins, tiles and ring items are rewritten.
     pub(in crate::app) records: usize,
     /// How many `config.ini` launchers run a program an installed app runs.
     pub(in crate::app) launchers: usize,
 }
 
-/// The healing of `store`'s pins and of the tiles `layout` shows, as
-/// `lookup` lists the installed apps; nothing while the list is not
+/// The healing of `store`'s pins and ring items and of the tiles `layout`
+/// shows, as `lookup` lists the installed apps; nothing while the list is not
 /// complete (`apps_known`). `source` and `held_ids` draw the ids of copied
 /// icons.
 pub(in crate::app) fn plan_pin_heal(
@@ -82,7 +86,42 @@ pub(in crate::app) fn plan_pin_heal(
             heal.trust.extend(before.zip(after));
         }
     }
+    heal_ring(store, &mut healed, lookup, (source, held_ids), &mut heal);
     heal
+}
+
+/// Heal the quick ring's items on `healed`, as pins are, each ring apart: the
+/// first and every second ring may hold the same app.
+fn heal_ring(
+    store: &SettingsStore,
+    healed: &mut SettingsStore,
+    lookup: &AppLookup,
+    (source, held_ids): (&mut SystemIdSource, &[String]),
+    heal: &mut PinHeal,
+) {
+    let picks = || {
+        store.ring().picks().filter_map(|(section, pick)| match &pick.target {
+            Some(RingTarget::Tile(target)) => Some((section, target)),
+            _ => None,
+        })
+    };
+    // An item's section is its ring's name and its own id.
+    let ring_of = |section: &str| section.rsplit_once('.').map(|(ring, _)| ring.to_owned()).unwrap_or_default();
+    let mut opened: BTreeMap<String, Vec<TileTarget>> = BTreeMap::new();
+    for (section, target) in picks() {
+        opened.entry(ring_of(&section)).or_default().push(target.clone());
+    }
+    for (section, target) in picks() {
+        let Some(pinned) = candidate(target, opened.entry(ring_of(&section)).or_default(), lookup) else {
+            continue;
+        };
+        if retarget(healed, (&section, target, &pinned), (&mut *source, held_ids), heal) {
+            let before = untrusted_ring_pick(store.ring(), &section, target, &|_, _| false);
+            let running = pinned.target_path.map(TileTarget::Path);
+            let after = running.and_then(|running| untrusted_ring_pick(healed.ring(), &section, &running, &|_, _| false));
+            heal.trust.extend(before.zip(after));
+        }
+    }
 }
 
 /// The new entries of `trust`'s records whose old entry `trusted` trusts.

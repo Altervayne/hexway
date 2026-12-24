@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::content::RingItems;
+use super::content::{RingItems, RingSubject};
 use super::gate::{GateDesk, OpenFacts, hears_keys, may_open};
 use super::opening::{OpeningDesk, open_in_order};
 use super::steer::{PointerJump, RingPlace, RingPress, Steering};
@@ -16,7 +16,8 @@ use crate::error::Error;
 use crate::platform::{
     Foreground, HotkeyPress, PhysicalPoint, PhysicalSize, RingKeysHook, ScreenRectangle, Window, WindowHandle,
     accepts_messages, create_ring_window, cursor_position, exclusive_fullscreen_front, foreground, foreign_window,
-    front_window, mask_hotkey_modifiers, milliseconds_since_boot, other_overlay_shows, set_cursor_position,
+    front_window, mask_hotkey_modifiers, milliseconds_since_boot, other_overlay_shows, set_capture_exclusion,
+    set_cursor_position,
 };
 use crate::ring::Shape;
 use crate::render::{LogicalPoint, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
@@ -28,29 +29,35 @@ pub(in crate::app::state) struct RingWindow {
     pub(in crate::app::state) handle: WindowHandle,
     pub(in crate::app::state) surface: WindowSurface,
     pub(super) steering: Steering,
+    pub(super) subject: RingSubject,
     /// The DPI the window was made at; another one closes the ring.
     pub(super) dpi: u32,
     pub(super) window: Window,
 }
 
 impl RingWindow {
-    /// A hidden ring of `items` over the screen at `bounds`, and how far the
-    /// pointer is to move onto its centre.
+    /// A hidden ring showing `subject` as `items` over the screen at `bounds`,
+    /// and how far the pointer is to move onto its centre. It is left out of
+    /// captures while the screen is `recorded`.
     fn new(
         render_device: &RenderDevice,
         bounds: ScreenRectangle,
         (shape, size): (Shape, f64),
-        items: RingItems,
+        (subject, items): (RingSubject, RingItems),
         press: RingPress,
+        recorded: bool,
     ) -> Result<(RingWindow, PhysicalPoint), Error> {
         let window = create_ring_window(bounds)?;
+        if recorded && !set_capture_exclusion(&window, true) {
+            eprintln!("hexway: Windows could not leave the quick ring out of screen captures");
+        }
         let handle = window.handle();
         let dpi = handle.dpi();
         let pixels = PhysicalSize { width: bounds.width().max(1) as u32, height: bounds.height().max(1) as u32 };
         let surface = render_device.create_window_surface(handle, pixels, dpi, SurfaceOpacity::Translucent)?;
         let place = RingPlace { bounds, scale: f64::from(dpi) / 96.0, shape, size };
         let (steering, shift) = Steering::new(items, place, press);
-        Ok((RingWindow { handle, surface, steering, dpi, window }, shift))
+        Ok((RingWindow { handle, surface, steering, subject, dpi, window }, shift))
     }
 
     /// Whether a mouse button that went down on it is still down.
@@ -107,6 +114,8 @@ impl AppState {
         let lets_keys = hears_keys(front, window, accepts_messages);
         let press = RingPress { at, pointer, front: front_window() };
         open_in_order(&mut Opening { app: self, bounds, press, shortcut }, lets_keys);
+        // Last: the ring already shows, and no answer is waited for.
+        self.look_up_ring_items();
     }
 
     /// Hear the ring's keys from now on. Returns whether they can be.
@@ -169,7 +178,10 @@ impl OpeningDesk for Opening<'_> {
         // It fades in where it is: nothing slides under a pointer aiming.
         let entry = Presence::ShowFrom { offset: LogicalPoint { x: 0.0, y: 0.0 }, timing: MENU.enter };
         let motion = self.app.exit_motion();
-        let made = RingWindow::new(&self.app.render_device, self.bounds, look, self.app.ring_items(), self.press)
+        let recorded = self.app.screen_tool.recording_runs();
+        let subject = RingSubject { records: self.app.settings.session.store().ring().clone(), ..RingSubject::default() };
+        let items = self.app.ring_items(&subject.records, &subject.probed);
+        let made = RingWindow::new(&self.app.render_device, self.bounds, look, (subject, items), self.press, recorded)
             .and_then(|(mut ring, shift)| {
                 ring.surface.set_presence(entry, motion)?;
                 Ok((ring, shift))

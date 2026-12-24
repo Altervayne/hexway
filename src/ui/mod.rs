@@ -50,7 +50,10 @@ pub use popups::{
     MenuAction, OutlinePainter, ThumbButtonShown, ThumbPicture, VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter,
     VolumeChipView, WindowCard, WindowFlyout, thumb_image_key, thumb_picture_key,
 };
-pub(crate) use ring::{RingFace, RingStage, RingView, choose_ring_items, draw_quick_ring, ring_face, second_ring_face};
+pub(crate) use ring::{
+    RingFace, RingIcon, RingStage, RingView, choose_ring_items, draw_quick_ring, icon_requests as ring_icon_requests,
+    ring_face, second_ring_face,
+};
 pub use run_chip::{
     LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
 };
@@ -69,7 +72,7 @@ pub use start::{AccountPickerEvent, AccountView, AvatarPicture, OffReason, Power
 pub use start::{JumpAsk, StartJumpList, jump_heading};
 pub use start::head_overhang;
 pub use widgets::{AVATAR_SIDE, BAR_CHIP_TEXT, BarChip, BarChips};
-pub use start::{AnswerSources, Prefill, button_face};
+pub use start::{AnswerSources, Prefill, TileGlyph, button_face};
 pub use status::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,
     PANEL_MARGIN, PanelAction, PanelFrame, PanelKey, PanelOutcome, PanelPointer, WindowsPage, WorldClockLine,

@@ -4,7 +4,7 @@
 //! removes the items of its second ring.
 
 // -- Crate Imports --
-use super::records::{INNER_SLOTS, RING_SLOTS, RingItem};
+use super::records::{INNER_SLOTS, RING_SLOTS, RingItem, ring_record};
 use super::target::RingTarget;
 use crate::config::records::{RecordClass, header_parent, record_class_of};
 use crate::config::settings::{SettingsStore, StoreOperation};
@@ -51,10 +51,7 @@ pub fn ring_edit(
 ) -> Result<(Vec<StoreOperation>, String), RingRefusal> {
     let items = store.ring().ring(parent).ok_or(RingRefusal::Unchanged)?;
     let slots = if parent.is_some() { INNER_SLOTS } else { RING_SLOTS };
-    let section = |id: &str| match parent {
-        Some(parent) => format!("ring_inner.{parent}.{id}"),
-        None => format!("ring_item.{id}"),
-    };
+    let section = |id: &str| ring_record(parent, id);
     let held = |id: &str| items.iter().find(|item| item.id == id).ok_or(RingRefusal::Unchanged);
     let keys = match edit {
         RingEdit::Add { target, label, target_path } => {

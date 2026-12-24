@@ -11,7 +11,7 @@ use crate::config::{MODULE_PROGRAMS, expand_environment_variables};
 use crate::ui::ModuleLogo;
 
 /// The folder the running program lives in, when it is known.
-pub(super) fn own_folder() -> Option<&'static Path> {
+pub(in crate::app::state) fn own_folder() -> Option<&'static Path> {
     static FOLDER: OnceLock<Option<PathBuf>> = OnceLock::new();
     FOLDER
         .get_or_init(|| std::env::current_exe().ok()?.parent().map(Path::to_path_buf))
@@ -21,7 +21,7 @@ pub(super) fn own_folder() -> Option<&'static Path> {
 /// The module whose program `link_target` names, when the file is one of the
 /// module programs in `own_folder`: a shortcut's `%VAR%` expanded, the folder
 /// and the file name compared without regard to case.
-pub(super) fn module_of(link_target: &str, own_folder: &Path) -> Option<ModuleLogo> {
+pub(in crate::app::state) fn module_of(link_target: &str, own_folder: &Path) -> Option<ModuleLogo> {
     let expanded = expand_environment_variables(link_target.trim());
     let path = Path::new(&expanded);
     let file = path.file_name()?.to_str()?;

@@ -148,6 +148,18 @@ impl AppState {
         }
     }
 
+    /// As `finish_all_exits`, before a picture of the screen: a ring with a
+    /// mouse button still down on it stays, unseen, so that button's release
+    /// reaches no app.
+    pub(in crate::app::state) fn finish_exits_for_picture(&mut self) {
+        for id in self.exits.take_all() {
+            match id {
+                SurfaceId::Ring(serial) if self.keep_ring_unseen(serial) => self.book_ring_exit(serial),
+                id => self.finish_exit(id),
+            }
+        }
+    }
+
     /// The exit timer fired: every exit that ran its course hides.
     pub(in crate::app::state) fn on_exit_timer(&mut self) {
         self.host.handle().stop_timer(EXIT_TIMER);

@@ -53,6 +53,16 @@ impl AppState {
         self.book_ring_exit(serial);
     }
 
+    /// Take the closed ring held as `serial` out of sight at once while a
+    /// button is down on it. Returns whether it is one, and unseen.
+    pub(super) fn keep_ring_unseen(&mut self, serial: u64) -> bool {
+        let held = self.exits.rings.get_mut(serial).filter(|ring| ring.button_down());
+        held.is_some_and(|ring| {
+            let hidden = ring.surface.set_presence(Presence::Hidden, MotionScale::Off);
+            hidden.and_then(|()| ring.surface.commit()).is_ok()
+        })
+    }
+
     /// Book the end of the closed ring held as `serial`: clicks pass through
     /// it unless a button is down on it.
     pub(in crate::app::state) fn book_ring_exit(&mut self, serial: u64) {

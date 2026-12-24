@@ -11,7 +11,7 @@ use crate::platform::{
     MouseEvent, PhysicalSize, WindowHandle, front_window, milliseconds_since_boot,
 };
 use crate::render::{Color, DpiScale, LogicalPoint, LogicalSize};
-use crate::ring::{Answer, Point};
+use crate::ring::{Answer, Choice, Point};
 use crate::ui::{RingStage, RingView, draw_quick_ring};
 
 /// What a session's answer asks of the open ring, faked in tests.
@@ -19,10 +19,12 @@ trait AnswerDesk {
     fn draw(&mut self);
     /// The ring in use changed and with it the centre: the pointer follows.
     fn jump(&mut self, shift: Point);
+    /// Close the ring and run what was picked.
+    fn run(&mut self, choice: Choice);
     fn close(&mut self);
 }
 
-/// Do what `answer` asks. A pick only closes the ring: nothing runs it yet.
+/// Do what `answer` asks.
 fn carry_out(desk: &mut impl AnswerDesk, answer: Answer) {
     match answer {
         Answer::Nothing => {}
@@ -31,7 +33,8 @@ fn carry_out(desk: &mut impl AnswerDesk, answer: Answer) {
             desk.jump(shift);
             desk.draw();
         }
-        Answer::Run(_) | Answer::Close => desk.close(),
+        Answer::Run(choice) => desk.run(choice),
+        Answer::Close => desk.close(),
     }
 }
 
@@ -44,6 +47,10 @@ impl AnswerDesk for AppState {
         if let Some(ring) = &mut self.ring.open {
             ring.jump_pointer(pixels(shift));
         }
+    }
+
+    fn run(&mut self, choice: Choice) {
+        self.pick_ring_item(choice);
     }
 
     fn close(&mut self) {
@@ -129,7 +136,13 @@ impl AppState {
             },
         };
         let layout = steering.layout();
-        let view = RingView { faces: &steering.faces, layout: &layout, aim: steering.aim(), centre_words: None, only: None };
+        let view = RingView {
+            faces: &steering.faces,
+            layout: &layout,
+            aim: steering.aim(),
+            centre_words: None,
+            only: ring.subject.picked,
+        };
         let drawn = ring.surface.draw(&self.render_device, Color::TRANSPARENT, |context| {
             draw_quick_ring(context, &palette, style, catalog, &view, stage)
         });
@@ -161,6 +174,10 @@ mod tests {
             self.0.push("jump");
         }
 
+        fn run(&mut self, _: Choice) {
+            self.0.push("run");
+        }
+
         fn close(&mut self) {
             self.0.push("close");
         }
@@ -172,7 +189,7 @@ mod tests {
             (Answer::Nothing, vec![]),
             (Answer::Redraw, vec!["draw"]),
             (Answer::Moved(Point::new(4.0, 0.0)), vec!["jump", "draw"]),
-            (Answer::Run(Choice { slot: 2, inner: None }), vec!["close"]),
+            (Answer::Run(Choice { slot: 2, inner: None }), vec!["run"]),
             (Answer::Close, vec!["close"]),
         ] {
             let mut desk = Desk::default();

@@ -83,6 +83,14 @@ impl Steering {
         (Steering { session, faces, place, press, hears_keys: true, buttons: Vec::new(), jump: None }, pixels(shift))
     }
 
+    /// Show the same slots as `items` has them now. Returns whether anything
+    /// changed.
+    pub(super) fn show(&mut self, items: RingItems) -> bool {
+        let changed = self.session.update(items.slots) | (self.faces != items.faces);
+        self.faces = items.faces;
+        changed
+    }
+
     /// The pointer was moved to the ring's centre: a release heard before that
     /// is judged as if it had been there already.
     pub(super) fn pointer_jumped(&mut self, jump: PointerJump) {
@@ -122,7 +130,7 @@ impl Steering {
                 Event::Release(point(settled))
             }),
             RingInput::ShortcutWasUp => return self.end_as_tap(),
-            // Q8, once it draws the number chips: send Key::Digit here.
+            // No number is drawn beside a slot, so a digit picks nothing.
             RingInput::Key(RingKey::Digit(_)) => return Answer::Nothing,
             RingInput::Key(key) => Event::Key(session_key(key)),
             RingInput::OtherKey => Event::Key(Key::Other),
@@ -205,7 +213,6 @@ impl Steering {
     }
 
     /// The slot or hub that shows as aimed: by the pointer, or by the keys.
-    /// Q8: the keys' focus gets a look of its own, and leaves here.
     pub(super) fn aim(&self) -> Option<Aim> {
         self.session.aim().or_else(|| self.session.focus().map(Aim::Slot))
     }

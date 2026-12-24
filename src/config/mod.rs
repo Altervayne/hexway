@@ -70,6 +70,7 @@ pub use ring::{
     EffectiveRing, INNER_SLOTS, RING_SLOTS, RingContent, RingEdit, RingItem, RingPick, RingRecords, RingRefusal, RingSize,
     RingTarget, SideButton, ring_edit, suggested_set,
 };
+pub use ring::{ring_record, untrusted_ring_pick};
 #[cfg(test)]
 pub use self::{config_file::ScreenSection, look::LookLayer, resolve::resolve, settings::store_from_text, start::IdSource};
 pub(crate) use decode::split_text_lines;

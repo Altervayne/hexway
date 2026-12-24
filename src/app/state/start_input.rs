@@ -158,7 +158,7 @@ pub(super) fn probed_folders(probed: &[(String, PathPresence)]) -> Vec<String> {
 }
 
 /// `results` over what `probed` held of the same paths; the rest kept.
-fn merge_probes(probed: &mut Vec<(String, PathPresence)>, results: Vec<(String, PathPresence)>) {
+pub(super) fn merge_probes(probed: &mut Vec<(String, PathPresence)>, results: Vec<(String, PathPresence)>) {
     for (path, presence) in results {
         match probed.iter_mut().find(|(known, _)| *known == path) {
             Some(known) => known.1 = presence,

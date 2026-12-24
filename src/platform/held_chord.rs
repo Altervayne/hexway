@@ -1,9 +1,10 @@
-//! The Start hotkey's modifiers, still held after the hotkey opened Start.
+//! The modifiers of the hotkey that opened Start, still held after it did.
 //! Until each comes up, a printable key pressed in Start types its plain
 //! character, as if that modifier were up: Ctrl+Shift+Space then N searches
 //! for "n" rather than pressing Ctrl+Shift+N. A modifier released and pressed
 //! again is a real modifier, so Ctrl+V pastes. AltGr is never stripped, so
-//! AltGr+E still types its euro sign. The chord is noted when the hotkey fires
+//! AltGr+E still types its euro sign. The chord is noted when the hotkey fires,
+//! or when a pick on the quick ring opens Start with its shortcut still held,
 //! and forgotten whenever Start hides, loses activation, or opens any other
 //! way.
 
@@ -12,7 +13,7 @@ use std::cell::Cell;
 
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, GetKeyboardState, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, ToUnicode,
+    GetAsyncKeyState, GetKeyState, GetKeyboardState, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, ToUnicode,
     VIRTUAL_KEY, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL,
     VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT,
 };
@@ -21,6 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOW
 // -- Crate Imports --
 use super::input::KeyModifiers;
 use super::input::key_decode::command_key;
+use crate::config::HotkeyChord;
 
 thread_local! {
     static HELD: Cell<ChordModifiers> = const { Cell::new(ChordModifiers::NONE) };
@@ -56,6 +58,10 @@ impl ChordModifiers {
             alt: has(MOD_ALT.0),
             windows: has(MOD_WIN.0),
         }
+    }
+
+    fn from_chord(chord: HotkeyChord) -> ChordModifiers {
+        ChordModifiers { control: chord.control, shift: chord.shift, alt: chord.alt, windows: false }
     }
 
     /// Without the modifier `virtual_key` names, which came up.
@@ -146,6 +152,14 @@ pub(super) fn note_hotkey_chord(flags: u32) {
     HELD.with(|held| held.set(ChordModifiers::from_hotkey(flags)));
 }
 
+/// A run made by `chord` may open Start, its modifiers perhaps still held:
+/// those down now are the hotkey's.
+pub fn note_held_chord(chord: HotkeyChord) {
+    // SAFETY: reads the system's key state; no pointers.
+    let held = ChordModifiers::from_chord(chord).still_down(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0);
+    HELD.with(|cell| cell.set(held));
+}
+
 /// Start hid, lost activation, or opened some other way: no key it sees from
 /// here on comes from the hotkey press.
 pub fn forget_hotkey_chord() {
@@ -230,6 +244,7 @@ mod tests {
         ChordModifiers, HELD, forget_hotkey_chord, is_modifier, note_hotkey_chord, plain_typing,
         with_chord_up,
     };
+    use crate::config::{HotkeyChord, HotkeyKey};
     use crate::platform::input::KeyModifiers;
     use crate::platform::input::key_decode::command_key;
     use std::cell::Cell;
@@ -251,6 +266,15 @@ mod tests {
         note_hotkey_chord(MOD_CONTROL.0);
         assert_eq!(plain_typing(WM_KEYUP, VK_CONTROL.0, 0), None);
         assert_eq!(HELD.with(Cell::get), ChordModifiers::NONE);
+    }
+
+    #[test]
+    fn a_ring_s_shortcut_leaves_only_the_modifiers_still_down_on_it() {
+        let chord = HotkeyChord { control: true, alt: true, shift: false, key: HotkeyKey::Space };
+        let held = ChordModifiers::from_chord(chord);
+        assert_eq!(held.still_down(|key| key == VK_MENU).keys(), [VK_MENU, VK_LMENU, VK_RMENU]);
+        assert!(!held.still_down(|key| key == VK_SHIFT).any(), "not one of its own");
+        assert!(!held.still_down(|_| false).any(), "let go before the pick");
     }
 
     #[test]

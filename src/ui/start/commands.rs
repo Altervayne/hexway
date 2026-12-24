@@ -239,7 +239,7 @@ impl Start {
     /// What activating a quick command or a routine does: a search types its
     /// query here and runs nothing; anything else is asked of the
     /// application.
-    pub(super) fn run_command(&mut self, target: &TileTarget) -> StartOutcome {
+    pub fn run_command(&mut self, target: &TileTarget) -> StartOutcome {
         let action = match self.runs.commands.find(target) {
             Some(command) => match &command.search {
                 Some(query) => {

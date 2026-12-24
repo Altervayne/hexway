@@ -109,6 +109,16 @@ impl Session {
         self.pointer = self.pointer - shift;
     }
 
+    /// The same slots, some of them ready or gone since. Returns whether any
+    /// is.
+    pub(crate) fn update(&mut self, slots: Vec<Slot>) -> bool {
+        let changed = slots.len() == self.slots.len() && slots != self.slots;
+        if changed {
+            self.slots = slots;
+        }
+        changed
+    }
+
     pub(crate) fn handle(&mut self, at: Duration, event: Event) -> Answer {
         if self.over {
             return Answer::Nothing;

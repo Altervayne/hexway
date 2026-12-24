@@ -101,7 +101,7 @@ impl AppState {
             return untrusted;
         }
         let store = self.settings.session.store();
-        untrusted_of(store.start(), store.pins(), run, &|record, fingerprint| {
+        untrusted_of(store, run, &|record, fingerprint| {
             self.runs.trusts(record, fingerprint)
         })
     }

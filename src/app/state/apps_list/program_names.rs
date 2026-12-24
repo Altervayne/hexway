@@ -22,7 +22,7 @@ use crate::platform::{PathPresence, ProgramStrings, probe_path, program_strings}
 const PROGRAM_READS: u64 = 3;
 
 impl AppState {
-    /// Ask the reads worker to look at the programs pins and tiles may
+    /// Ask the reads worker to look at the programs pins, tiles and ring items may
     /// show as: with `again`, every one not asked for already, so one written
     /// since is read again; else only those never looked at, or not since the
     /// installed apps changed.
@@ -39,11 +39,12 @@ impl AppState {
         }
     }
 
-    /// The worker read programs: the pins and Start's tiles show what it
-    /// found.
+    /// The worker read programs: the pins, Start's tiles and the open quick ring show
+    /// what it found.
     pub(in crate::app::state) fn on_programs_read(&mut self) {
         self.refresh_window_lists();
         self.hand_apps_to_start();
+        self.refresh_ring();
     }
 }
 

@@ -1,6 +1,6 @@
-//! What a bar pin or a Start tile of an installed app shows, derived each
-//! time it is drawn and never written. An updater can make its Start
-//! shortcut again under a new AppsFolder name or AppUserModelID while its
+//! What a bar pin, a Start tile or a quick ring item of an installed app
+//! shows, derived each time it is drawn and never written. An updater can
+//! make its Start shortcut again under a new AppsFolder name or AppUserModelID while its
 //! program stays where it was: the stored name then leaves the list, though
 //! the pin still launches through its program. It shows the stored app while
 //! the list holds it; else, from a complete list, the one listed app whose
@@ -12,7 +12,7 @@
 
 // -- Crate Imports --
 use super::app_lookup::{AppLookup, same_pin_target};
-use super::bar_place::{pin_icon, pin_name};
+use super::bar_place::target_icon;
 use crate::config::{PinRecord, StartLayout, StartTile, TileTarget};
 use crate::platform::{InstalledApp, ProgramStrings, expand_environment_variables};
 use crate::ui::{IconOf, TileIdentity};
@@ -108,16 +108,19 @@ pub(in crate::app) fn shown_icon(stored: IconOf, shown: &Shown<'_>, chosen: bool
     }
 }
 
-/// The name and icon a bar pin shows on a button with no window, as
-/// `shown`; `chosen` says the person chose an icon for its stored target.
-pub(in crate::app) fn pin_shown(
-    pin: &PinRecord,
+/// The name and icon a bar pin on a button with no window or a quick ring
+/// item shows, as `shown`, its own `label` first; `chosen` says the person
+/// chose an icon for its stored `target`; `derived` names it when nothing
+/// else does.
+pub(in crate::app) fn stored_shown(
+    (label, target): (Option<&str>, &TileTarget),
     shown: &Shown<'_>,
     strings: Option<&ProgramStrings>,
     chosen: bool,
+    derived: impl FnOnce() -> String,
 ) -> (String, IconOf) {
-    let name = shown_name(pin.label.as_deref(), shown, strings, || pin_name(pin));
-    (name, shown_icon(pin_icon(pin), shown, chosen))
+    let name = shown_name(label, shown, strings, derived);
+    (name, shown_icon(target_icon(target), shown, chosen))
 }
 
 /// What a button shows for its app, name and icon: the app of its windows;
@@ -295,7 +298,8 @@ mod tests {
 
     #[test]
     fn a_pin_with_no_window_shows_its_app_s_name_and_icon() {
-        use super::pin_shown;
+        use super::stored_shown;
+        use crate::app::windows::bar_place::target_name;
         use crate::config::store_from_text;
         const CALCULATOR: &str = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
         let store = store_from_text(&format!(
@@ -307,7 +311,7 @@ mod tests {
         let face = |at: usize| {
             let pin = &store.pins()[at];
             let shown = shown_identity(&pin.target, pin.target_path.as_deref(), &lookup, true, &gone);
-            pin_shown(pin, &shown, None, false)
+            stored_shown((pin.label.as_deref(), &pin.target), &shown, None, false, || target_name(&pin.target))
         };
         assert_eq!(face(0), ("Calculator".to_owned(), IconOf::App(CALCULATOR.to_owned())), "its app's, not its id's");
         assert_eq!(face(1), ("ArtCraft".to_owned(), IconOf::App(NEW.to_owned())), "the app now listed");
@@ -368,7 +372,8 @@ mod tests {
 
     #[test]
     fn a_new_list_landing_writes_nothing() {
-        use super::{pin_shown, tile_identity};
+        use super::{stored_shown, tile_identity};
+        use crate::app::windows::bar_place::target_name;
         use crate::config::{resolve_start_layout, store_from_text};
         let store = store_from_text(&format!(
             "[pin.a]\norder = 1\ntarget = app:{OLD}\ntarget_path = {PROGRAM}\n\
@@ -379,7 +384,7 @@ mod tests {
         let lookup = AppLookup::new(&[app("ArtCraft", NEW, Some(PROGRAM))]);
         let pin = &store.pins()[0];
         let shown = shown_identity(&pin.target, pin.target_path.as_deref(), &lookup, true, &there);
-        assert_eq!(pin_shown(pin, &shown, None, false).0, "ArtCraft");
+        assert_eq!(stored_shown((pin.label.as_deref(), &pin.target), &shown, None, false, || target_name(&pin.target)).0, "ArtCraft");
         let layout = resolve_start_layout(store.start(), &[]);
         let tile = layout.tiles().next().expect("the tile");
         let shown = shown_identity(tile.target.as_ref().expect("a target"), tile.target_path.as_deref(), &lookup, true, &there);

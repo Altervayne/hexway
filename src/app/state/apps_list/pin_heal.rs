@@ -1,5 +1,5 @@
-//! Healing the stored pins and tiles (`plan_pin_heal`) once a session, on the
-//! first complete list of the installed apps, and again once a setup import
+//! Healing the stored pins, tiles and ring items (`plan_pin_heal`) once a
+//! session, on the first complete list of the installed apps, and again once a setup import
 //! lands. Only a session that can save plans anything: a file that failed to
 //! load, holds undecodable lines or a newer schema, or is read-only is left as
 //! it is, and the next session tries again. A save point is pinned first
@@ -34,8 +34,8 @@ impl AppState {
         }
     }
 
-    /// Point every stored pin and tile of a program an installed app runs at
-    /// that app, as one non-undoable step.
+    /// Point every stored pin, tile and ring item of a program an installed
+    /// app runs at that app, as one non-undoable step.
     fn heal_stored_pins(&mut self) {
         let can_save = self.settings.session.save_refusal().is_none()
             && self.settings.writer_refusal.is_none()
@@ -70,7 +70,10 @@ impl AppState {
         self.carry_healed_trust(&heal.trust);
         self.refresh_window_lists();
         self.refresh_start_layout(Landing::default());
-        eprintln!("hexway: {} stored pins and tiles now open the installed app that runs their program", heal.records);
+        eprintln!(
+            "hexway: {} stored pins, tiles and ring items now open the installed app that runs their program",
+            heal.records
+        );
         let line = Phrase::counted(PINS_UPDATED, heal.records);
         self.runs.runner.note_line(line, None, LINE_SHOWN_FOR, Instant::now());
         self.after_runner_input(Vec::new());

@@ -24,7 +24,7 @@ pub(crate) use words::{choose_items as choose_ring_items, ring_face, second_ring
 /// The side of an item's icon, in DIPs at every ring size, as its text is.
 const ICON_SIDE: f32 = 20.0;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum RingIcon {
     Glyph(&'static Glyph),
     /// An app's or a file's own icon; the name's initial stands in until the
@@ -33,7 +33,7 @@ pub(crate) enum RingIcon {
 }
 
 /// What a filled slot shows.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RingFace {
     pub(crate) name: String,
     pub(crate) icon: RingIcon,
@@ -66,7 +66,6 @@ pub(crate) struct RingStage {
 }
 
 /// The icons `faces` want at `scale`.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing asks for the pictures yet"))]
 pub(crate) fn icon_requests(faces: &[Option<RingFace>], scale: DpiScale) -> Vec<IconRequest> {
     let pixels = scale.logical_to_physical(ICON_SIDE).max(1) as u32;
     faces

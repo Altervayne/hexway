@@ -11,6 +11,7 @@ use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::records::{RecordClass, header_parent, record_class_of};
 use crate::config::start::{StartProblem, StartRecordSink, is_record_id};
+use crate::config::trust::canonical_text;
 use crate::config::values::{non_empty_value, read_value, report_unknown_keys};
 
 /// How many slots the first ring has, and a second ring.
@@ -30,6 +31,8 @@ pub struct RingPick {
     pub label: Option<String>,
     /// The program an app's shortcut pointed at when it was added.
     pub target_path: Option<String>,
+    /// What the item's trust is fingerprinted on, besides what it opens.
+    pub(super) canonical: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +51,15 @@ pub struct RingItem {
     pub content: RingContent,
 }
 
+/// The section of the item `id`: of the first ring, or of the second ring
+/// `parent` opens.
+pub fn ring_record(parent: Option<&str>, id: &str) -> String {
+    match parent {
+        Some(parent) => format!("ring_inner.{parent}.{id}"),
+        None => format!("ring_item.{id}"),
+    }
+}
+
 /// The first ring's items, in slot order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RingRecords {
@@ -57,6 +69,22 @@ pub struct RingRecords {
 impl RingRecords {
     pub fn items(&self) -> &[RingItem] {
         &self.items
+    }
+
+    /// Every item of both rings that opens something, each with its section.
+    pub fn picks(&self) -> impl Iterator<Item = (String, &RingPick)> {
+        let first = self.items.iter().map(|item| (None, item));
+        let second = self.items.iter().flat_map(|item| {
+            let inner = match &item.content {
+                RingContent::Second { items, .. } => items.as_slice(),
+                RingContent::Pick(_) => &[],
+            };
+            inner.iter().map(|held| (Some(item.id.as_str()), held))
+        });
+        first.chain(second).filter_map(|(parent, item)| match &item.content {
+            RingContent::Pick(pick) => Some((ring_record(parent, &item.id), pick)),
+            RingContent::Second { .. } => None,
+        })
     }
 
     /// The items of the first ring, or of the second ring `parent` opens;
@@ -110,7 +138,7 @@ pub(in crate::config) fn read_ring(document: &IniDocument, diagnostics: &mut Vec
                     sink.problem(section, StartProblem::MissingKey { key: "target" });
                     continue;
                 }
-                if let Some(pick) = read_pick(section, &mut sink) {
+                if let Some(pick) = read_pick("ring_inner", section, &mut sink) {
                     let item = RingItem { id: id.to_ascii_lowercase(), slot, content: RingContent::Pick(pick) };
                     place(inner, item, section, &mut sink);
                 }
@@ -162,7 +190,7 @@ fn read_item(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<Rin
             if name.is_some() {
                 sink.problem(section, StartProblem::RingKeyIgnored { key: "name" });
             }
-            RingContent::Pick(read_pick(section, sink)?)
+            RingContent::Pick(read_pick("ring_item", section, sink)?)
         }
     };
     Some(RingItem { id: id.to_ascii_lowercase(), slot, content })
@@ -179,9 +207,9 @@ fn read_slot(section: &IniSection, last: u8, sink: &mut StartRecordSink<'_>) -> 
     read_value(section, "slot", parse, "no slot", sink.diagnostics).map(|(slot, _)| slot)
 }
 
-/// What a record with a target opens; `None` for a target that ends the
-/// session.
-fn read_pick(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<RingPick> {
+/// What a record of class `class` with a target opens; `None` for a target
+/// that ends the session.
+fn read_pick(class: &str, section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<RingPick> {
     let value = non_empty_value(section, "target").unwrap_or_default();
     let target = RingTarget::parse(&value).ok();
     if target.as_ref().is_some_and(RingTarget::ends_session) {
@@ -195,6 +223,7 @@ fn read_pick(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<Rin
         target,
         label: non_empty_value(section, "label"),
         target_path: non_empty_value(section, "target_path"),
+        canonical: canonical_text(class, section),
     })
 }
 

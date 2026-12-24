@@ -159,7 +159,7 @@ pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 pub use guardian::{GuardWake, GuardianHost, GuardianMutex, GuardianProcess, HangAnswer, HangQuestion, HangTestThread, QuestionWords, WatchedHexway, hang_ask_forced, hang_for_test, look_at_threads};
 pub use foreign_exports::*;
 pub use mouse_activation::window_before_shell;
-pub use held_chord::forget_hotkey_chord;
+pub use held_chord::{forget_hotkey_chord, note_held_chord};
 pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey};
 pub use hotkey_presses::{HotkeyPress, take_pressed_hotkeys};
 pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed_win_chords};

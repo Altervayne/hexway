@@ -15,9 +15,7 @@ pub(crate) use aim::Aim;
 pub(crate) use geometry::{CELL_CORNER, CELL_RADIUS, Cell, HUB_RADIUS, Layout, Point, Rect, Shape};
 // What the host drives.
 pub(crate) use place::Screen;
-#[cfg(test)]
-pub(crate) use session::Choice;
-pub(crate) use session::{Answer, Event, Key, Leaf, Session, Slot};
+pub(crate) use session::{Answer, Choice, Event, Key, Leaf, Session, Slot};
 
 // ##########
 // # Guards #

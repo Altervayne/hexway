@@ -1,9 +1,10 @@
 //! The quick ring in the application. Its shortcut opens it at the pointer,
 //! on the pointer's screen (`open`, in the order `opening` holds), unless
 //! something forbids it (`gate`); it shows the person's items (`content`),
-//! follows the pointer and the keys (`steer`, pure, and `events`, which carries
-//! out the answers), and goes on a pick or on anything that takes the person
-//! elsewhere (`close`). The app in front keeps the focus throughout. Its
+//! each as what it opens stands (`resolve`), follows the pointer and the keys
+//! (`steer`, pure, and `events`, which carries out the answers), and goes on a
+//! pick, which runs (`run`), or on anything that takes the person elsewhere
+//! (`close`). The app in front keeps the focus throughout. Its
 //! window, its surface and the hook that takes its keys live only while it is
 //! open.
 
@@ -14,6 +15,13 @@ mod events;
 mod gate;
 mod open;
 mod opening;
+mod resolve;
+#[cfg(test)]
+mod resolve_tests;
+mod run;
+#[cfg(test)]
+mod run_tests;
+mod screen_use;
 mod steer;
 #[cfg(test)]
 mod steer_tests;
@@ -38,6 +46,11 @@ impl RingSide {
     /// Whether `window` is the open ring's.
     pub(super) fn owns(&self, window: WindowHandle) -> bool {
         self.open.as_ref().is_some_and(|ring| ring.handle == window)
+    }
+
+    /// The keys of the pictures the open ring draws.
+    pub(super) fn pictures(&self) -> &[u64] {
+        self.open.as_ref().map_or(&[], |ring| ring.subject.pictures.as_slice())
     }
 
     /// Take no more keys from the app in front.
@@ -93,6 +106,83 @@ mod tests {
         ] {
             let read = body(open, fact).lines().nth(1).expect("one line").trim();
             assert_eq!(read, source, "{fact}");
+        }
+    }
+
+    /// What a pick does behind the desk its order is tested on.
+    #[test]
+    fn a_pick_leaves_the_screen_and_runs_by_the_paths_shared_with_the_rest() {
+        let in_order = |source: &str, name: &str, calls: &[&str]| {
+            let body = body(source, name);
+            let place = |call: &&str| body.find(call).unwrap_or_else(|| panic!("{name} calls {call}"));
+            let places: Vec<usize> = calls.iter().map(place).collect();
+            assert!(places.is_sorted(), "{name} calls {calls:?} in this order");
+        };
+        let run = include_str!("run.rs");
+        let desk = &run[run.find("impl RunDesk for Pick").expect("the desk")..];
+        in_order(desk, "hide", &["close_ring()", "finish_exits_for_picture()", "flush_composition()"]);
+        in_order(run, "pick_ring_item", &["self.terminal_command(run)", "tools.starts_one(run)", "run_in_order("]);
+        in_order(
+            run,
+            "run_ring_item",
+            &[
+                "note_held_chord(chord)",
+                "self.run_record(",
+                "self.start.visible",
+                "run_command(",
+                "self.toggle_hive(",
+                "self.run_or_ask_in_start(run)",
+                "forget_hotkey_chord()",
+            ],
+        );
+        let records = include_str!("../setup/record_runs.rs");
+        in_order(records, "run_record", &["self.run_or_ask_in_start("]);
+        in_order(
+            records,
+            "run_or_ask_in_start",
+            &[
+                "self.ask_before(&run).is_none()",
+                "self.run_from_start(run)",
+                "self.open_start(",
+                "self.start.visible",
+                "self.run_or_ask(run)",
+            ],
+        );
+        let hives = include_str!("../hive_hotkeys.rs");
+        in_order(
+            hives,
+            "toggle_hive",
+            &["self.hives.active.as_deref() == Some(id)", "self.put_windows_back()", "self.bring_hive_forward_from("],
+        );
+        assert!(body(hives, "on_numbered_hotkeys").contains("self.toggle_hive(&id)"), "as its hotkey does");
+    }
+
+    /// The ring in a picture or a film of the screen, and a button still down
+    /// on it: each read from the place that decides it.
+    #[test]
+    fn the_ring_is_in_no_picture_and_keeps_the_release_of_a_button_down_on_it() {
+        let open = include_str!("open.rs");
+        assert!(body(open, "make_ring").contains("let recorded = self.app.screen_tool.recording_runs();"));
+        assert!(body(open, "new").contains("if recorded && !set_capture_exclusion(&window, true)"));
+        let exits = body(include_str!("../surface_exit/exits.rs"), "finish_exits_for_picture");
+        assert!(exits.contains("if self.keep_ring_unseen(serial) => self.book_ring_exit(serial)"));
+        let grab = body(include_str!("../screen_tool/before_grab.rs"), "hide_transients_now");
+        assert!(grab.contains("self.finish_exits_for_picture();") && !grab.contains("finish_all_exits"));
+        let probe = body(include_str!("content.rs"), "request_ring_probe");
+        assert!(probe.contains("ImageryWork::ProbePaths") && !include_str!("content.rs").contains("request_probe("));
+    }
+
+    /// What the workers bring reaches the open ring.
+    #[test]
+    fn what_lands_while_a_ring_is_open_shows_on_it() {
+        for (source, name, call) in [
+            (include_str!("open.rs"), "open_ring", "self.look_up_ring_items();"),
+            (include_str!("../account.rs"), "on_imagery_answer", "self.ring_paths_probed(results)"),
+            (include_str!("../apps_list.rs"), "drain_app_lists", "self.refresh_ring();"),
+            (include_str!("../apps_list/program_names.rs"), "on_programs_read", "self.refresh_ring();"),
+            (include_str!("../imagery/imagery_drain.rs"), "drain_icons", "self.ring_pictures_settled(&settled_keys);"),
+        ] {
+            assert!(body(source, name).contains(call), "{name} calls {call}");
         }
     }
 
