@@ -31,6 +31,7 @@ pub(super) enum SettingsSection {
     WindowList,
     Hives,
     Dock,
+    QuickRing,
     Calendar,
     QuickSettings,
     Media,
@@ -66,6 +67,8 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::Hives
     } else if name.eq_ignore_ascii_case(SECTION_DOCK) {
         SettingsSection::Dock
+    } else if name.eq_ignore_ascii_case(crate::config::ring::SECTION_QUICK_RING) {
+        SettingsSection::QuickRing
     } else if name.eq_ignore_ascii_case(SECTION_CALENDAR) {
         SettingsSection::Calendar
     } else if name.eq_ignore_ascii_case(SECTION_QUICK_SETTINGS) {
@@ -120,6 +123,8 @@ mod tests {
             ("launcher.Files", SettingsSection::Unknown),
             ("Start", SettingsSection::Start),
             ("DOCK", SettingsSection::Dock),
+            ("Quick_Ring", SettingsSection::QuickRing),
+            ("quick_ring.x", SettingsSection::Unknown),
             ("window_list", SettingsSection::WindowList),
             ("HIVES", SettingsSection::Hives),
             ("hive", SettingsSection::Unknown),

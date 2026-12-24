@@ -42,6 +42,7 @@ mod paths;
 mod record_span;
 mod records;
 mod resolve;
+mod ring;
 #[cfg(test)]
 pub(crate) mod scratch;
 mod screens;
@@ -64,6 +65,11 @@ pub use account::{
     ALIAS_CAP, AccountLayout, AccountPicture, EffectiveAccount, NotchSize, Shown, drawn_layout, normalize_alias,
 };
 pub use config_file::{ConfigFile, LauncherEntry};
+#[expect(unused_imports, reason = "nothing opens or edits a ring yet")]
+pub use ring::{
+    EffectiveRing, INNER_SLOTS, RING_SLOTS, RingContent, RingEdit, RingItem, RingPick, RingRecords, RingRefusal, RingSize,
+    RingTarget, SideButton, ring_edit, suggested_set,
+};
 #[cfg(test)]
 pub use self::{config_file::ScreenSection, look::LookLayer, resolve::resolve, settings::store_from_text, start::IdSource};
 pub(crate) use decode::split_text_lines;

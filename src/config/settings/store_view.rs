@@ -91,6 +91,12 @@ pub(super) fn read_view(document: &IniDocument, source: StoreSource, diagnostics
                 crate::config::keys::read_keys_section(section, LayerSource::SettingsFile, &mut look.keys, diagnostics);
             }
             SettingsSection::Dock => read_dock_section(section, LayerSource::SettingsFile, &mut look, diagnostics),
+            SettingsSection::QuickRing => crate::config::ring::read_ring_section(
+                section,
+                LayerSource::SettingsFile,
+                &mut look.ring,
+                diagnostics,
+            ),
             SettingsSection::Clock => {
                 read_clock_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
             }

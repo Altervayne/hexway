@@ -111,6 +111,9 @@ pub(super) fn map_document(
                 diagnostics,
             ),
             SectionClass::Dock => read_dock_section(section, LayerSource::ConfigFile, &mut look, diagnostics),
+            SectionClass::QuickRing => {
+                super::ring::read_ring_section(section, LayerSource::ConfigFile, &mut look.ring, diagnostics);
+            }
             SectionClass::Clock => {
                 read_clock_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
             }

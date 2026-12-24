@@ -117,6 +117,7 @@ pub struct LookLayer {
     pub start_terminal: Option<crate::config::start::TerminalChoice>,
     pub window_list: WindowListLayer,
     pub dock: DockLayer,
+    pub ring: crate::config::ring::RingLayer,
     pub hives: HivesLayer,
     /// The calendar files, which stay on this PC.
     pub calendar: CalendarLayer,
@@ -183,6 +184,9 @@ impl LookLayer {
             SettingKey::StartTerminal => self.start_terminal.is_some(),
             SettingKey::DockStart => self.dock.start.is_some(),
             SettingKey::Magnification => self.dock.magnification.is_some(),
+            SettingKey::RingSideButton => self.ring.side_button.is_some(),
+            SettingKey::RingShape => self.ring.shape.is_some(),
+            SettingKey::RingSize => self.ring.size.is_some(),
             SettingKey::WindowAlignment => self.window_list.alignment.is_some(),
             SettingKey::WindowButtons => self.window_list.buttons.is_some(),
             SettingKey::WindowGrouping => self.window_list.grouping.is_some(),

@@ -7,6 +7,7 @@
 use super::{SettingsStore, StoreSource};
 use crate::config::hives::HiveRecord;
 use crate::config::look::LookLayer;
+use crate::config::ring::RingRecords;
 use crate::config::screens::{BarRecord, ScreenRecord};
 use crate::config::start::StartRecords;
 use crate::config::tray::TrayIconRecord;
@@ -50,6 +51,11 @@ impl SettingsStore {
     /// The hives, in the bar's order.
     pub fn hives(&self) -> &[HiveRecord] {
         &self.hives
+    }
+
+    /// The quick ring's items.
+    pub fn ring(&self) -> &RingRecords {
+        &self.ring
     }
 
     /// The schema the file declares, when this build does not support it.

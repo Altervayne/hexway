@@ -1,5 +1,5 @@
 //! One key of a singleton section, named for locks and edits: the look and
-//! colours, `[start]`, `[window_list]`, `[hives]`, `[dock]`, `[clock]`, `[monitoring]`,
+//! colours, `[start]`, `[window_list]`, `[hives]`, `[dock]`, `[quick_ring]`, `[clock]`, `[monitoring]`,
 //! `[region]`, `[calendar]`, `[quick_settings]`, `[media]`, `[personality]`,
 //! `[quiet]` and `[account]`. Where each lives is `setting_key_place`.
 
@@ -25,6 +25,11 @@ pub enum SettingKey {
     /// icons grow under the pointer.
     DockStart,
     Magnification,
+    /// The mouse side button that opens the quick ring, the shape of its
+    /// items and its size.
+    RingSideButton,
+    RingShape,
+    RingSize,
     /// Where a top or bottom bar puts Start and its windows.
     WindowAlignment,
     WindowButtons,
@@ -118,7 +123,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 83] = [
+    pub const ALL: [SettingKey; 86] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -134,6 +139,9 @@ impl SettingKey {
         SettingKey::StartTerminal,
         SettingKey::DockStart,
         SettingKey::Magnification,
+        SettingKey::RingSideButton,
+        SettingKey::RingShape,
+        SettingKey::RingSize,
         SettingKey::WindowAlignment,
         SettingKey::WindowButtons,
         SettingKey::WindowGrouping,

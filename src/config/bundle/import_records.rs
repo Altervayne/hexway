@@ -6,7 +6,8 @@
 //! holds takes what holds it out, and is never looked up in the person's
 //! own records. A picture the file carries whole comes along under its own
 //! content name; one that does not leaves its record its app's icon. A key
-//! its record's class does not know is left out and counted. Every
+//! its record's class does not know is left out and counted, as are the
+//! quick ring's items. Every
 //! command and routine imported is marked as imported, which its first ask
 //! says, and what it runs is listed for the preview.
 
@@ -143,7 +144,7 @@ pub(super) fn plan_records(
     for section in document.sections() {
         let name = section.name.to_ascii_lowercase();
         let carried = match record_class_of(&name) {
-            Some(RecordClass::HiddenApp) => false,
+            Some(RecordClass::HiddenApp | RecordClass::RingItem | RecordClass::RingInner) => false,
             Some(_) => record_part(&name).is_some_and(|part| {
                 takes(part)
                     && matches!(

@@ -26,6 +26,8 @@ mod bundle_older_name_tests;
 #[cfg(test)]
 mod bundle_panels_tests;
 #[cfg(test)]
+mod bundle_ring_tests;
+#[cfg(test)]
 mod bundle_side_tests;
 #[cfg(test)]
 mod bundle_terminal_tests;
@@ -160,9 +162,11 @@ fn record_part(name: &str) -> Option<BundlePart> {
         | RecordClass::Container
         | RecordClass::Tab
         | RecordClass::HiddenApp => BundlePart::Start,
-        RecordClass::Command | RecordClass::Routine | RecordClass::RoutineStep => {
-            BundlePart::Commands
-        }
+        RecordClass::Command
+        | RecordClass::Routine
+        | RecordClass::RoutineStep
+        | RecordClass::RingItem
+        | RecordClass::RingInner => BundlePart::Commands,
         RecordClass::Pin | RecordClass::TrayIcon => BundlePart::Bar,
         RecordClass::Screen | RecordClass::Bar => BundlePart::Screens,
         RecordClass::Hive | RecordClass::HiveMember | RecordClass::HiveArrangement => {
@@ -179,8 +183,8 @@ fn record_part(name: &str) -> Option<BundlePart> {
 /// exporting PC had none. The account's name and picture can identify the
 /// person as surely as their real name, and an import that lacked them would
 /// put the real name back on screen; its layout and notch size follow them,
-/// as part of how they are shown.
-pub(in crate::config) const STAYS_LOCAL: [SettingKey; 11] = [
+/// as part of how they are shown. The side button is this PC's mouse.
+pub(in crate::config) const STAYS_LOCAL: [SettingKey; 12] = [
     SettingKey::Language,
     SettingKey::CalendarFile(0),
     SettingKey::CalendarFile(1),
@@ -192,6 +196,7 @@ pub(in crate::config) const STAYS_LOCAL: [SettingKey; 11] = [
     SettingKey::AccountPictureZoom,
     SettingKey::AccountLayout,
     SettingKey::AccountNotchSize,
+    SettingKey::RingSideButton,
 ];
 
 /// The part a settings key belongs to, by its section and name.
@@ -200,7 +205,7 @@ fn key_part(key: SettingKey) -> Option<BundlePart> {
         return None;
     }
     Some(match (key.section(), key.name()) {
-        ("look" | "colors" | "dock", _) => BundlePart::Look,
+        ("look" | "colors" | "dock" | "quick_ring", _) => BundlePart::Look,
         ("window_list" | "clock" | "monitoring" | "calendar" | "quick_settings" | "media" | "personality", _) => {
             BundlePart::Bar
         }

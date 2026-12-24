@@ -35,6 +35,8 @@ pub(in crate::config) enum RecordClass {
     Preset,
     AppIcon,
     TrayIcon,
+    RingItem,
+    RingInner,
 }
 
 /// Which part of the file a class belongs to, for naming where it lives.
@@ -45,6 +47,7 @@ pub(in crate::config) enum RecordPart {
     Screens,
     Hives,
     Look,
+    Ring,
 }
 
 /// One row: the class, its token, the class its header names as parent, and
@@ -56,7 +59,7 @@ struct ClassRow {
     part: RecordPart,
 }
 
-const CLASSES: [ClassRow; 19] = [
+const CLASSES: [ClassRow; 21] = [
     row(RecordClass::Page, "page", None, RecordPart::Start),
     row(RecordClass::Folder, "folder", None, RecordPart::Start),
     row(RecordClass::Tile, "tile", None, RecordPart::Start),
@@ -96,6 +99,13 @@ const CLASSES: [ClassRow; 19] = [
     row(RecordClass::Preset, "preset", None, RecordPart::Look),
     row(RecordClass::AppIcon, "app_icon", None, RecordPart::Look),
     row(RecordClass::TrayIcon, "tray_icon", None, RecordPart::Bar),
+    row(RecordClass::RingItem, "ring_item", None, RecordPart::Ring),
+    row(
+        RecordClass::RingInner,
+        "ring_inner",
+        Some(RecordClass::RingItem),
+        RecordPart::Ring,
+    ),
 ];
 
 const fn row(
@@ -192,6 +202,8 @@ mod tests {
             ("BAR.7c21e0aa", RecordClass::Bar),
             ("hive.writing", RecordClass::Hive),
             ("hive_member.writing.notes", RecordClass::HiveMember),
+            ("Ring_Item.a1", RecordClass::RingItem),
+            ("ring_inner.a1.b1", RecordClass::RingInner),
             ("HIVE_ARRANGEMENT.writing.a0", RecordClass::HiveArrangement),
         ] {
             assert_eq!(record_class_of(name), Some(class), "{name}");
@@ -227,6 +239,7 @@ mod tests {
             header_parent("hive_arrangement.writing.a0").as_deref(),
             Some("hive.writing")
         );
+        assert_eq!(header_parent("ring_inner.A2.b1").as_deref(), Some("ring_item.a2"));
         for name in [
             "tile.a",
             "hive.writing",

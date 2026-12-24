@@ -1,0 +1,21 @@
+//! The quick ring as the files hold it: the `[quick_ring]` keys, the item
+//! records of `settings.ini`, the edits of them and the suggested set.
+
+#![cfg_attr(not(test), expect(dead_code, reason = "nothing opens or edits a ring yet"))]
+
+// Submodules.
+mod edits;
+mod keys;
+mod records;
+mod suggested;
+mod target;
+
+pub use edits::{RingEdit, RingRefusal, ring_edit};
+pub use keys::{EffectiveRing, RingSize, SideButton};
+pub(in crate::config) use keys::{
+    KEY_RING_SHAPE, KEY_RING_SIZE, KEY_SIDE_BUTTON, RingLayer, SECTION_QUICK_RING, read_ring_section, shape_token,
+};
+pub(in crate::config) use records::read_ring;
+pub use records::{INNER_SLOTS, RING_SLOTS, RingContent, RingItem, RingPick, RingRecords};
+pub use suggested::suggested_set;
+pub use target::RingTarget;

@@ -135,6 +135,7 @@ pub use runnable::{OnFailure, RoutineStep, RunWindow, Runnable, StepRun, ends_se
 pub use size::TileSize;
 pub use step_window::WindowPlace;
 pub(in crate::config) use step_window::read_matcher;
+pub(in crate::config) use target::TargetFault;
 pub use target::TileTarget;
 pub use terminal_choice::TerminalChoice;
 pub use trust_carry::{carried_trust, made_routine_trust, trust_fingerprints};

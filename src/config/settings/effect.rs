@@ -67,7 +67,9 @@ fn operation_effect(operation: &StoreOperation) -> SettingsEffect {
             | RecordClass::Container
             | RecordClass::Tab
             | RecordClass::Command
-            | RecordClass::RoutineStep,
+            | RecordClass::RoutineStep
+            | RecordClass::RingItem
+            | RecordClass::RingInner,
         ) => SettingsEffect::Nothing,
         Some(_) => SettingsEffect::Reconcile,
         None => {

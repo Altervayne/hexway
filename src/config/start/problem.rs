@@ -35,6 +35,14 @@ pub enum StartProblem {
     BadExecutableValue { key: String },
     /// A routine is not used because of one of its steps.
     RoutineStepUnusable { step: String },
+    /// A ring item on a slot an earlier one of its ring holds.
+    SlotTaken,
+    /// A key that does nothing on a ring item of its kind.
+    RingKeyIgnored { key: &'static str },
+    /// A ring item whose target ends the session.
+    RingEndsSession { value: String },
+    /// A ring item whose target is of no kind Hexway knows.
+    RingUnknownTarget { value: String },
     /// A step whose routine does not exist.
     OrphanStep { routine: String },
     /// Records whose page or folder is missing or not used.
@@ -161,6 +169,22 @@ impl Display for StartProblem {
             StartProblem::RoutineStepUnusable { step } => write!(
                 formatter,
                 "is not used: its step {step} cannot be read (kept in the file)"
+            ),
+            StartProblem::SlotTaken => {
+                write!(formatter, "is on a slot an earlier item holds; {KEPT}")
+            }
+            StartProblem::RingKeyIgnored { key: "name" } => formatter
+                .write_str("name is ignored: only an item with no target opens a second ring (kept in the file)"),
+            StartProblem::RingKeyIgnored { key } => {
+                write!(formatter, "{key} is ignored: a second ring shows its name (kept in the file)")
+            }
+            StartProblem::RingEndsSession { value } => write!(
+                formatter,
+                "target '{value}' ends the session, which the quick ring never does; {KEPT}"
+            ),
+            StartProblem::RingUnknownTarget { value } => write!(
+                formatter,
+                "target '{value}' is not a kind of target Hexway knows; the item shows as unavailable"
             ),
             StartProblem::OrphanStep { routine } => write!(
                 formatter,

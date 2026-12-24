@@ -24,6 +24,7 @@ pub(super) fn record_part_noun(name: &str) -> &'static str {
         Some(RecordPart::Screens) => "screens",
         Some(RecordPart::Hives) => "hives",
         Some(RecordPart::Look) => "presets",
+        Some(RecordPart::Ring) => "quick ring",
         Some(RecordPart::Start) | None => "Start tiles",
     }
 }

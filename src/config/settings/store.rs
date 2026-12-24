@@ -20,6 +20,7 @@ use crate::config::hives::{HiveRecord, read_hives};
 use crate::config::ini::{IniDocument, parse};
 use crate::config::look::{LookLayer, SettingKey, read_user_presets};
 use crate::config::record_span::RecordHealth;
+use crate::config::ring::{RingRecords, read_ring};
 use crate::config::screens::{BarRecord, ScreenRecord, read_bars, read_screens};
 use crate::config::start::{StartRecords, read_start_records};
 use crate::config::tray::{TrayIconRecord, read_tray_icons};
@@ -67,6 +68,7 @@ pub struct SettingsStore {
     screens: Vec<ScreenRecord>,
     bars: Vec<BarRecord>,
     hives: Vec<HiveRecord>,
+    ring: RingRecords,
     /// The schema the file declares when this build does not support it.
     unsupported_schema: Option<String>,
 }
@@ -118,6 +120,7 @@ impl SettingsStore {
         let screen_ids: Vec<String> = screens.iter().map(|screen| screen.id.clone()).collect();
         let bars = read_bars(&document, &screen_ids, diagnostics);
         let hives = read_hives(&document, start.routines(), &screen_ids, diagnostics);
+        let ring = read_ring(&document, diagnostics);
         let unsupported_schema = unsupported_schema(&document);
         SettingsStore {
             source,
@@ -130,6 +133,7 @@ impl SettingsStore {
             screens,
             bars,
             hives,
+            ring,
             unsupported_schema,
         }
     }

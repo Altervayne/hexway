@@ -42,7 +42,7 @@ pub enum LeftOut {
     /// Apps and paths the person's Start or bar already has.
     AlreadyThere(usize),
     /// Records and keys this build does not import: of a part the file does
-    /// not list, of an unknown class, hidden apps and hives.
+    /// not list, of an unknown class, hidden apps, hives and quick ring items.
     NotCarried(usize),
     /// Records whose picture is not a whole PNG within the cap, or is not
     /// in the file: they keep their app's icon.

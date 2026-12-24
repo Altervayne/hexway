@@ -26,6 +26,7 @@ use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::start::HotkeySetting;
 use super::look::{EffectiveDock, LanguageSetting, PanelSide, SideItem};
 use super::hives::EffectiveHives;
+use super::ring::EffectiveRing;
 use super::status::{
     CALENDAR_FILE_SLOTS, EffectiveMedia, EffectivePersonality, EffectiveQuickSettings, EffectiveQuiet, WORLD_CLOCK_SLOTS,
     WorldClock, WorldClockLayer,
@@ -104,6 +105,8 @@ pub struct EffectiveSettings {
     pub hives: EffectiveHives,
     /// Where Start sits on a dock, and the dock's magnification.
     pub dock: EffectiveDock,
+    /// The quick ring's button, shape and size.
+    pub ring: EffectiveRing,
     /// Each calendar file slot's path, `config.ini`'s over `settings.ini`'s.
     pub calendar_files: [Option<String>; CALENDAR_FILE_SLOTS],
     /// Whether the bar names the next event, and whether the calendar shows
@@ -260,6 +263,7 @@ pub fn resolve_with(
             personality: EffectivePersonality::layered(&config_look.personality, &settings_look.personality),
             quiet: EffectiveQuiet::layered(&config_look.quiet, &settings_look.quiet),
             tray: crate::config::tray::EffectiveTray::layered(&config_look.tray, &settings_look.tray),
+            ring: EffectiveRing::layered(&config_look.ring, &settings_look.ring),
             history: crate::config::history_hotkey::EffectiveHistory::layered(&config_look.history, &settings_look.history),
             keys: crate::config::keys::EffectiveKeys::layered(&config_look.keys, &settings_look.keys),
             account: crate::config::account::EffectiveAccount::layered(&config_look.account, &settings_look.account),

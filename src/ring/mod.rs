@@ -14,9 +14,7 @@ mod session;
 
 // What the drawing reads.
 pub(crate) use aim::Aim;
-#[cfg(test)]
-pub(crate) use geometry::Shape;
-pub(crate) use geometry::{CELL_CORNER, CELL_RADIUS, Cell, HUB_RADIUS, Layout, Point, Rect};
+pub(crate) use geometry::{CELL_CORNER, CELL_RADIUS, Cell, HUB_RADIUS, Layout, Point, Rect, Shape};
 
 // ##########
 // # Guards #

@@ -7,11 +7,13 @@
 
 // -- Crate Imports --
 use super::operation::StoreOperation;
+use super::reset::older_name_removal;
 use crate::config::account::{AccountLayout, NotchSize};
 use crate::config::hives::HiveMode;
+use crate::config::ring::{RingSize, SideButton, shape_token};
 use crate::config::look::{
     AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, DockStart, KEY_BAND, LanguageSetting, LightSurfaceSetting,
-    LookPreset, HexColour, MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem, StartButtonMode,
+    LookPreset, HexColour, MotionSetting, PanelSide, SECTION_START, SideItem, StartButtonMode,
     StartButtonSearch, SurfaceSetting, object_colours_text,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
@@ -46,6 +48,12 @@ pub enum Edit {
     DockStart(DockStart),
     #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it while nothing magnifies"))]
     Magnification(bool),
+    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
+    RingSideButton(SideButton),
+    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
+    RingShape(crate::ring::Shape),
+    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
+    RingSize(RingSize),
     /// The side Start's side panel runs down, and what it holds: every
     /// write of it takes the retired `band` out (`operations`).
     StartSide(PanelSide),
@@ -191,6 +199,9 @@ impl Edit {
             Edit::Motion(motion) => motion.token().to_owned(),
             Edit::StartTerminal(choice) => choice.token(),
             Edit::DockStart(start) => start.token().to_owned(),
+            Edit::RingSideButton(button) => button.token().to_owned(),
+            Edit::RingShape(shape) => shape_token(*shape).to_owned(),
+            Edit::RingSize(size) => size.token().to_owned(),
             Edit::StartSide(side) => side.token().to_owned(),
             Edit::SideItems(items) => SideItem::list_text(items),
             Edit::StartHotkey(hotkey)
@@ -260,38 +271,6 @@ impl Edit {
             | Edit::QuietPresenting(on) => flag(*on),
         }
     }
-}
-
-/// The operation that takes `key` out of `settings.ini`, so the next layer
-/// (the preset's row, or the default) applies again.
-pub fn reset_operation(key: SettingKey) -> StoreOperation {
-    StoreOperation::RemoveKey {
-        section: key.section().to_owned(),
-        key: key.name().to_owned(),
-    }
-}
-
-/// The operation that takes `key`'s older name out, when it has one.
-pub(in crate::config) fn older_name_removal(key: SettingKey) -> Option<StoreOperation> {
-    Some(StoreOperation::RemoveKey {
-        section: key.section().to_owned(),
-        key: key.older_name()?.to_owned(),
-    })
-}
-
-/// Every operation a reset of `key` takes: its older name goes too, and the
-/// side panel's items take the retired `band` with them, or it would come
-/// back as the panel.
-pub fn reset_operations(key: SettingKey) -> Vec<StoreOperation> {
-    let mut operations = vec![reset_operation(key)];
-    operations.extend(older_name_removal(key));
-    if key == SettingKey::StartSideItems {
-        operations.push(StoreOperation::RemoveKey {
-            section: SECTION_START.to_owned(),
-            key: KEY_BAND.to_owned(),
-        });
-    }
-    operations
 }
 
 // #########

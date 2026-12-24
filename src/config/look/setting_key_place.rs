@@ -18,6 +18,7 @@ use super::start_button::{
     KEY_START_BUTTON_UNDERLINE, KEY_START_BUTTON_ZOOM,
 };
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
+use crate::config::ring::{KEY_RING_SHAPE, KEY_RING_SIZE, KEY_SIDE_BUTTON, SECTION_QUICK_RING};
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
 use crate::config::status::{
     CentredMediaPlace, KEY_AGENDA, KEY_BLUETOOTH_GUARD, KEY_CALM_ON_SAVER, KEY_HIDDEN_APPS, KEY_ICONS, KEY_INDICATOR_APPS, KEY_LINGER,
@@ -70,6 +71,7 @@ impl SettingKey {
             SettingKey::SampleInterval => SECTION_MONITORING,
             SettingKey::DockStart | SettingKey::Magnification => SECTION_DOCK,
             SettingKey::Language => SECTION_REGION,
+            SettingKey::RingSideButton | SettingKey::RingShape | SettingKey::RingSize => SECTION_QUICK_RING,
             SettingKey::NewScreens => SECTION_SCREENS,
             SettingKey::HiveDefaultMode
             | SettingKey::HiveMemberTabs
@@ -123,6 +125,9 @@ impl SettingKey {
             SettingKey::StartTerminal => KEY_TERMINAL,
             SettingKey::DockStart => KEY_DOCK_START,
             SettingKey::Magnification => KEY_MAGNIFICATION,
+            SettingKey::RingSideButton => KEY_SIDE_BUTTON,
+            SettingKey::RingShape => KEY_RING_SHAPE,
+            SettingKey::RingSize => KEY_RING_SIZE,
             SettingKey::WindowAlignment => KEY_ALIGNMENT,
             SettingKey::WindowButtons => KEY_BUTTONS,
             SettingKey::WindowGrouping => KEY_GROUPING,

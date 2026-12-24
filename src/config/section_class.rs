@@ -1,6 +1,6 @@
 //! The `config.ini` section classifier. A section's class comes from its name
 //! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, `[monitoring]`,
-//! `[clock]`, `[start]`, `[window_list]`, `[hives]`, `[dock]`, `[calendar]`, `[quick_settings]`, `[media]`
+//! `[clock]`, `[start]`, `[window_list]`, `[hives]`, `[dock]`, `[quick_ring]`, `[calendar]`, `[quick_settings]`, `[media]`
 //! `[personality]`, `[quiet]`, `[tray]`, `[history]`, `[account]` and `[shell]` sections, the bare `[launcher]` and named `[launcher.<name>]`
 //! entries, and monitor sections shaped `\\.\DISPLAY<digits>`. Any other name
 //! is unknown, never a preference for a monitor that does not exist.
@@ -42,6 +42,7 @@ pub(super) enum SectionClass {
     WindowList,
     Hives,
     Dock,
+    QuickRing,
     Calendar,
     QuickSettings,
     Media,
@@ -83,6 +84,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::Hives
     } else if name.eq_ignore_ascii_case(SECTION_DOCK) {
         SectionClass::Dock
+    } else if name.eq_ignore_ascii_case(super::ring::SECTION_QUICK_RING) {
+        SectionClass::QuickRing
     } else if name.eq_ignore_ascii_case(SECTION_CALENDAR) {
         SectionClass::Calendar
     } else if name.eq_ignore_ascii_case(SECTION_QUICK_SETTINGS) {
@@ -151,6 +154,8 @@ mod tests {
             ("START", SectionClass::Start),
             ("Dock", SectionClass::Dock),
             ("dock.x", SectionClass::Unknown),
+            ("Quick_Ring", SectionClass::QuickRing),
+            ("quick_ring.x", SectionClass::Unknown),
             ("Personality", SectionClass::Personality),
             ("QUIET", SectionClass::Quiet),
             ("quiet.x", SectionClass::Unknown),
