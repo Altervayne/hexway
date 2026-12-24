@@ -1,7 +1,7 @@
 //! The glyphs arranging draws: the pencil, plus and close, the check, the
 //! pin, the folder, the open-elsewhere arrow, "more", a group and a label,
-//! undo and redo, the chevrons and the letters button, on the same 20-unit
-//! canvas as Start's other glyphs.
+//! undo and redo, the chevrons, the way back and the letters button, on the
+//! same 20-unit canvas as Start's other glyphs.
 
 // -- Crate Imports --
 use crate::render::{Glyph, GlyphStep};
@@ -167,6 +167,14 @@ pub(in crate::ui) const CHEVRON_LEFT: Glyph =
 
 pub(in crate::ui) const CHEVRON_RIGHT: Glyph =
     glyph(&[Move(7.5, 4.5), Line(13.0, 10.0), Line(7.5, 15.5)]);
+
+pub(in crate::ui) const BACK: Glyph = glyph(&[
+    Move(8.5, 5.0),
+    Line(3.5, 10.0),
+    Line(8.5, 15.0),
+    Move(3.5, 10.0),
+    Line(16.5, 10.0),
+]);
 
 pub(in crate::ui) const LETTERS: Glyph = glyph(&[
     Move(3.5, 15.0),

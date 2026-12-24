@@ -6,9 +6,11 @@
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::content::RingItems;
+use super::content::{RingFaces, RingItems, Shown};
+use super::pointer::{ClickPairs, PointerJump};
 use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, RingHeard, RingInput, RingKey, ScreenRectangle};
 use crate::ring::{Aim, Answer, Event, Key, Layout, Point, Rect, Screen, Session, Shape};
+use crate::screen_tools::DoubleClick;
 use crate::ui::RingFace;
 
 /// The screen a ring opens on, and how it is drawn there.
@@ -34,7 +36,7 @@ pub(super) struct RingPress {
 /// An open ring apart from its window.
 pub(super) struct Steering {
     session: Session,
-    pub(super) faces: Vec<Option<RingFace>>,
+    faces: RingFaces,
     pub(super) place: RingPlace,
     press: RingPress,
     /// The keys hook speaks for this ring.
@@ -43,34 +45,19 @@ pub(super) struct Steering {
     buttons: Vec<MouseButton>,
     /// The last move the ring made the pointer do.
     jump: Option<PointerJump>,
-}
-
-/// A pointer moved by the ring itself.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct PointerJump {
-    /// When, on the clock of what is heard.
-    pub(super) at: Duration,
-    pub(super) from: PhysicalPoint,
-    pub(super) shift: PhysicalPoint,
-}
-
-impl PointerJump {
-    /// Where a pointer seen at `place`, `at` a moment, is once this move is
-    /// counted in. The clock ticks slowly, so within the move's own tick the
-    /// nearer end of it decides.
-    fn settle(self, at: Duration, place: PhysicalPoint) -> PhysicalPoint {
-        let moved = PhysicalPoint { x: place.x + self.shift.x, y: place.y + self.shift.y };
-        let from = point(self.from);
-        let to = from + point(self.shift);
-        let nearer_from = point(place).distance_to(from) < point(place).distance_to(to);
-        if at < self.at || at == self.at && nearer_from { moved } else { place }
-    }
+    clicks: ClickPairs,
 }
 
 impl Steering {
     /// A ring of `items` held open by `press`, and how far the pointer is to
-    /// move to reach its centre, in physical pixels.
-    pub(super) fn new(items: RingItems, place: RingPlace, press: RingPress) -> (Steering, PhysicalPoint) {
+    /// move to reach its centre, in physical pixels. `double_click` is the
+    /// system's.
+    pub(super) fn new(
+        items: RingItems,
+        place: RingPlace,
+        press: RingPress,
+        double_click: DoubleClick,
+    ) -> (Steering, PhysicalPoint) {
         let bounds = Rect {
             left: f64::from(place.bounds.left),
             top: f64::from(place.bounds.top),
@@ -80,21 +67,37 @@ impl Steering {
         let screen = Screen { bounds, scale: place.scale };
         let RingItems { faces, slots, from } = items;
         let (session, shift) = Session::open(slots, place.shape, from, screen, place.size, press.at, point(press.pointer));
-        (Steering { session, faces, place, press, hears_keys: true, buttons: Vec::new(), jump: None }, pixels(shift))
+        let clicks = ClickPairs::new(double_click);
+        let steering = Steering { session, faces, place, press, hears_keys: true, buttons: Vec::new(), jump: None, clicks };
+        (steering, pixels(shift))
     }
 
-    /// Show the same slots as `items` has them now. Returns whether anything
-    /// changed.
-    pub(super) fn show(&mut self, items: RingItems) -> bool {
-        let changed = self.session.update(items.slots) | (self.faces != items.faces);
-        self.faces = items.faces;
-        changed
+    /// Take the same slots as `items` has them now. Returns what changed.
+    pub(super) fn show(&mut self, items: RingItems) -> Shown {
+        let slots = self.session.update(items.slots);
+        let before = std::mem::replace(&mut self.faces, items.faces);
+        let parent = self.session.parent();
+        if before.shown(parent) != self.faces.shown(parent) || before.name(parent) != self.faces.name(parent) {
+            Shown::InSight
+        } else if slots || before != self.faces {
+            Shown::OutOfSight
+        } else {
+            Shown::Same
+        }
     }
 
     /// The pointer was moved to the ring's centre: a release heard before that
     /// is judged as if it had been there already.
     pub(super) fn pointer_jumped(&mut self, jump: PointerJump) {
         self.jump = Some(jump);
+        self.clicks.jumped(jump.shift);
+    }
+
+    /// Whether the pointer, now at `place`, goes along when the ring in use
+    /// changes: not from another screen, where the hand took it.
+    pub(super) fn takes_along(&self, place: Option<PhysicalPoint>) -> bool {
+        let bounds = self.place.bounds;
+        place.is_none_or(|place| self.on_screen(PhysicalPoint { x: place.x - bounds.left, y: place.y - bounds.top }))
     }
 
     /// Windows refused to move the pointer by `shift`: the aim follows from
@@ -104,15 +107,10 @@ impl Steering {
     }
 
     /// No key is heard for this ring, its shortcut's release included: it
-    /// stands open as after a tap, picked by the mouse.
+    /// stands open, picked by the mouse, with no focus and no number drawn.
     pub(super) fn stand_open(&mut self) -> Answer {
         self.hears_keys = false;
-        self.end_as_tap()
-    }
-
-    fn end_as_tap(&mut self) -> Answer {
-        let centre = self.session.resting_point();
-        self.session.handle(self.press.at, Event::Release(centre))
+        self.session.stand_open(false)
     }
 
     /// What the keys hook `heard`, `front` being in front now. Whatever it
@@ -129,9 +127,7 @@ impl Steering {
                 let settled = self.jump.map_or(pointer, |jump| jump.settle(heard.at, pointer));
                 Event::Release(point(settled))
             }),
-            RingInput::ShortcutWasUp => return self.end_as_tap(),
-            // No number is drawn beside a slot, so a digit picks nothing.
-            RingInput::Key(RingKey::Digit(_)) => return Answer::Nothing,
+            RingInput::ShortcutWasUp => return self.session.stand_open(true),
             RingInput::Key(key) => Event::Key(session_key(key)),
             RingInput::OtherKey => Event::Key(Key::Other),
             RingInput::Unheard => return self.stand_open(),
@@ -152,12 +148,18 @@ impl Steering {
         let event = match event {
             MouseEvent::Moved { position } => Event::Move(self.on_desktop(position)),
             MouseEvent::Exited => Event::Leave,
-            MouseEvent::Pressed { button, .. } => {
+            MouseEvent::Pressed { button, position, .. } => {
                 self.button_went_down(button);
+                if button == MouseButton::Left {
+                    self.clicks.pressed(at, position);
+                }
                 return Answer::Nothing;
             }
             MouseEvent::Released { button, position, .. } if self.button_came_up(button) => match button {
-                MouseButton::Left if self.on_screen(position) => Event::Click(self.on_desktop(position)),
+                MouseButton::Left if self.on_screen(position) => {
+                    let place = self.on_desktop(position);
+                    if self.clicks.second() { Event::SecondClick(place) } else { Event::Click(place) }
+                }
                 MouseButton::Left | MouseButton::Right => Event::Dismiss,
                 MouseButton::Middle => return Answer::Nothing,
             },
@@ -212,9 +214,42 @@ impl Steering {
         self.session.layout()
     }
 
-    /// The slot or hub that shows as aimed: by the pointer, or by the keys.
+    /// The slot or hub the pointer aims at.
     pub(super) fn aim(&self) -> Option<Aim> {
-        self.session.aim().or_else(|| self.session.focus().map(Aim::Slot))
+        self.session.aim()
+    }
+
+    /// The slot the keys have the focus on.
+    pub(super) fn focus(&self) -> Option<usize> {
+        self.session.focus()
+    }
+
+    pub(super) fn shows_numbers(&self) -> bool {
+        self.session.shows_numbers()
+    }
+
+    /// The faces of the ring in use, one per cell of its layout.
+    pub(super) fn shown_faces(&self) -> &[Option<RingFace>] {
+        self.faces.shown(self.session.parent())
+    }
+
+    /// The faces of the first ring, then those of each second ring.
+    pub(super) fn every_ring(&self) -> impl Iterator<Item = &[Option<RingFace>]> {
+        std::iter::once(&self.faces.first).chain(&self.faces.second).map(Vec::as_slice)
+    }
+
+    /// What the hub of a second ring says: the item that opened it.
+    pub(super) fn hub_words(&self) -> Option<&str> {
+        self.faces.name(self.session.parent())
+    }
+
+    /// Under a second ring, where the first one's hub is from this ring's
+    /// centre, in ring units.
+    pub(super) fn first_hub(&self) -> Option<Point> {
+        self.session.parent()?;
+        let from = self.session.first_centre() - self.session.centre();
+        let units = self.place.scale * self.place.size;
+        Some(Point::new(from.x / units, from.y / units))
     }
 
     /// The ring's centre in its window, in physical pixels.
@@ -234,7 +269,7 @@ impl Steering {
     }
 }
 
-fn point(pixels: PhysicalPoint) -> Point {
+pub(super) fn point(pixels: PhysicalPoint) -> Point {
     Point::new(f64::from(pixels.x), f64::from(pixels.y))
 }
 

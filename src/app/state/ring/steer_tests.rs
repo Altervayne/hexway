@@ -6,8 +6,9 @@
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::content::RingItems;
-use super::steer::{PointerJump, RingPlace, RingPress, Steering, pixels};
+use super::content::{RingItems, Shown};
+use super::pointer::PointerJump;
+use super::steer::{RingPlace, RingPress, Steering, pixels};
 use crate::config::store_from_text;
 use crate::locale::Catalog;
 use crate::platform::{
@@ -15,14 +16,16 @@ use crate::platform::{
     ScreenRectangle,
 };
 use crate::ring::{Aim, Answer, Leaf, Shape, Slot};
+use crate::screen_tools::DoubleClick;
 use crate::ui::ring_face;
 
-const MAIN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
-const MIDDLE: PhysicalPoint = PhysicalPoint { x: 960, y: 540 };
-const PRESSED: u64 = 1_000;
-const FRONT: isize = 7;
+pub(super) const MAIN: ScreenRectangle = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1080 };
+pub(super) const MIDDLE: PhysicalPoint = PhysicalPoint { x: 960, y: 540 };
+pub(super) const PRESSED: u64 = 1_000;
+const DOUBLE_CLICK: DoubleClick = DoubleClick { within: Duration::from_millis(500), apart: (4, 4) };
+pub(super) const FRONT: isize = 7;
 
-fn at(x: i32, y: i32) -> PhysicalPoint {
+pub(super) fn at(x: i32, y: i32) -> PhysicalPoint {
     PhysicalPoint { x, y }
 }
 
@@ -32,16 +35,20 @@ fn four_items() -> RingItems {
 }
 
 fn opened(bounds: ScreenRectangle, scale: f64, pointer: PhysicalPoint) -> (Steering, PhysicalPoint) {
+    opened_on(four_items(), bounds, scale, pointer)
+}
+
+pub(super) fn opened_on(items: RingItems, bounds: ScreenRectangle, scale: f64, pointer: PhysicalPoint) -> (Steering, PhysicalPoint) {
     let place = RingPlace { bounds, scale, shape: Shape::Comb, size: 1.0 };
     let press = RingPress { at: Duration::from_millis(PRESSED), pointer, front: FRONT };
-    Steering::new(four_items(), place, press)
+    Steering::new(items, place, press, DOUBLE_CLICK)
 }
 
 fn held() -> Steering {
     opened(MAIN, 1.0, MIDDLE).0
 }
 
-fn heard(input: RingInput, after: u64) -> RingHeard {
+pub(super) fn heard(input: RingInput, after: u64) -> RingHeard {
     RingHeard { at: Duration::from_millis(PRESSED + after), input }
 }
 
@@ -51,7 +58,7 @@ fn tapped() -> Steering {
     ring
 }
 
-fn mouse(ring: &mut Steering, event: MouseEvent) -> Answer {
+pub(super) fn mouse(ring: &mut Steering, event: MouseEvent) -> Answer {
     ring.on_mouse(Duration::from_millis(PRESSED + 500), event)
 }
 
@@ -112,6 +119,7 @@ fn half_a_click_does_nothing() {
 fn over_an_administrator_s_window_the_ring_stands_open_and_only_the_mouse_picks() {
     let mut ring = held();
     assert_eq!(ring.stand_open(), Answer::Redraw);
+    assert!(ring.focus().is_none() && !ring.shows_numbers(), "no key would do what they say");
     assert_eq!(ring.hear(heard(RingInput::ShortcutReleased(Some(at(960, 200))), 1), FRONT), Answer::Nothing, "said though held");
     assert_eq!(ring.hear(heard(RingInput::Key(RingKey::Enter), 5), FRONT), Answer::Nothing);
     assert!(matches!(click(&mut ring, MouseButton::Left, at(960, 440)), Answer::Run(choice) if choice.slot == 0));
@@ -123,6 +131,10 @@ fn a_hook_windows_refuses_leaves_the_ring_to_the_mouse() {
     mouse(&mut ring, MouseEvent::Moved { position: at(960, 440) });
     assert_eq!(ring.hear(heard(RingInput::Unheard, 900), FRONT), Answer::Redraw, "open, not run");
     assert!(matches!(click(&mut ring, MouseButton::Left, at(860, 540)), Answer::Run(choice) if choice.slot == 3));
+    let mut ring = tapped();
+    assert!(ring.shows_numbers());
+    assert_eq!(ring.hear(heard(RingInput::Unheard, 900), FRONT), Answer::Redraw, "the numbers go");
+    assert!(ring.focus().is_none() && !ring.shows_numbers());
 }
 
 #[test]
@@ -190,17 +202,29 @@ fn over_another_window_than_at_the_press_a_release_picks_nothing() {
 }
 
 #[test]
-fn after_a_tap_an_arrow_shows_the_focus_and_enter_and_digits_do_nothing_before_it() {
+fn after_a_tap_the_top_item_has_the_focus_and_the_arrows_enter_and_digits_work() {
+    let press = |ring: &mut Steering, key| ring.hear(heard(RingInput::Key(key), 700), FRONT);
     let mut ring = tapped();
-    let mut key = |key| {
-        let answer = ring.hear(heard(RingInput::Key(key), 700), FRONT);
-        (answer, ring.aim())
-    };
-    assert_eq!(key(RingKey::Enter), (Answer::Nothing, None));
-    assert_eq!(key(RingKey::Digit(2)), (Answer::Nothing, None));
-    assert_eq!(key(RingKey::Right), (Answer::Redraw, Some(Aim::Slot(0))));
-    assert_eq!(key(RingKey::Right), (Answer::Redraw, Some(Aim::Slot(1))));
-    assert!(matches!(key(RingKey::Enter).0, Answer::Run(choice) if choice.slot == 1));
+    assert_eq!((ring.focus(), ring.shows_numbers(), ring.aim()), (Some(0), true, None));
+    assert_eq!(press(&mut ring, RingKey::Right), Answer::Redraw);
+    assert_eq!((ring.focus(), ring.aim()), (Some(1), None), "an outline, not an aim");
+    assert!(matches!(press(&mut ring, RingKey::Enter), Answer::Run(choice) if choice.slot == 1));
+    assert!(matches!(press(&mut tapped(), RingKey::Digit(3)), Answer::Run(choice) if choice.slot == 2));
+    // The hook was late for a quick tap: its keys work all the same.
+    let mut ring = held();
+    ring.hear(heard(RingInput::ShortcutWasUp, 40), FRONT);
+    assert_eq!((ring.focus(), ring.shows_numbers()), (Some(0), true));
+}
+
+#[test]
+fn a_digit_does_nothing_while_no_number_is_drawn() {
+    let digit = |ring: &mut Steering| ring.hear(heard(RingInput::Key(RingKey::Digit(2)), 700), FRONT);
+    assert_eq!(digit(&mut held()), Answer::Nothing, "held");
+    let mut ring = tapped();
+    mouse(&mut ring, MouseEvent::Moved { position: at(960, 440) });
+    assert_eq!(digit(&mut ring), Answer::Nothing, "the mouse took over");
+    ring.hear(heard(RingInput::Key(RingKey::Down), 710), FRONT);
+    assert!(matches!(digit(&mut ring), Answer::Run(choice) if choice.slot == 1), "the keys took over again");
 }
 
 #[test]
@@ -246,10 +270,10 @@ fn two_picks_in_one_breath_run_one_item() {
 fn an_item_found_gone_while_the_ring_is_open_is_no_longer_picked() {
     let mut ring = held();
     let mut items = four_items();
-    assert!(!ring.show(items.clone()), "nothing changed, so nothing is drawn");
+    assert_eq!(ring.show(items.clone()), Shown::Same, "nothing changed, so nothing is drawn");
     items.slots[0] = Slot::Leaf(Leaf::Off);
-    assert!(ring.show(items.clone()));
-    items.faces[1] = Some(ring_face("Renamed".to_owned(), None, None));
-    assert!(ring.show(items));
+    assert_eq!(ring.show(items.clone()), Shown::OutOfSight, "a slot's face says what shows");
+    items.faces.first[1] = Some(ring_face("Renamed".to_owned(), None, None));
+    assert_eq!(ring.show(items), Shown::InSight);
     assert_eq!(ring.hear(heard(RingInput::ShortcutReleased(Some(at(960, 440))), 600), FRONT), Answer::Close);
 }

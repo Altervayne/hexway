@@ -1,10 +1,13 @@
-//! Drawing a ring into its window: the shadow, a plate and its item per slot,
-//! the hub with the mark of the aim and its words, and the tip.
+//! Drawing a ring into its window: under a second ring the way back to the
+//! first, then the shadow, a plate and its item per slot with what the keys
+//! show on it, the hub with the mark of the aim and its words, and the tip.
 
 // -- Crate Imports --
+use super::keys::draw_number;
 use super::layout::{cell_bounds, content};
-use super::plate::{PlateState, cell_shape, draw_cell, draw_hub, faded, hub_shape};
+use super::plate::{PlateState, cell_shape, draw_cell, draw_focus, draw_hub, faded, hub_shape};
 use super::tip::draw_tip;
+use super::trail::draw_way_back;
 use super::words;
 use super::{RingFace, RingIcon, RingStage, RingView};
 use crate::config::BarStyle;
@@ -34,12 +37,17 @@ pub(super) fn state_of(view: &RingView<'_>, index: usize) -> PlateState {
     }
 }
 
-/// The slot the aim is on, when it holds an item.
-fn aimed<'a>(view: &RingView<'a>) -> Option<(usize, &'a RingFace)> {
-    let Some(Aim::Slot(index)) = view.aim else {
-        return None;
-    };
-    Some((index, view.faces.get(index)?.as_ref()?))
+/// The slot the aim is on.
+fn aimed(view: &RingView<'_>) -> Option<usize> {
+    match view.aim {
+        Some(Aim::Slot(index)) => Some(index),
+        Some(Aim::Hub) | None => None,
+    }
+}
+
+/// The item named under the ring: the aimed one, or the focused one.
+pub(super) fn named<'a>(view: &RingView<'a>) -> Option<&'a RingFace> {
+    view.faces.get(aimed(view).or(view.focus)?)?.as_ref()
 }
 
 pub(crate) fn draw_ring(
@@ -54,6 +62,9 @@ pub(crate) fn draw_ring(
         Some(only) if only != index => PASSED_OVER,
         _ => 1.0,
     };
+    if let Some(first) = view.first {
+        draw_way_back(context, palette, style, &stage, first)?;
+    }
     if style == BarStyle::Premium {
         let standing = view.layout.cells.iter().enumerate().filter(|&(index, _)| alpha(index) == 1.0);
         let mut shapes: Vec<Shape> =
@@ -77,19 +88,26 @@ pub(crate) fn draw_ring(
                 TextAlignment::Center,
             )?,
         }
+        if view.focus == Some(index) {
+            draw_focus(context, palette, style, (cell_bounds(&stage, cell), stage.size))?;
+        }
+        if view.numbers && state != PlateState::Empty {
+            draw_number(context, palette, style, &stage, (cell, index))?;
+        }
     }
     let cancel = view.aim == Some(Aim::Hub);
     draw_hub(context, palette, style, &stage, cancel)?;
-    if let Some((index, _)) = aimed(view)
+    if let Some(index) = aimed(view)
         && let Some(cell) = view.layout.cells.get(index)
+        && state_of(view, index) != PlateState::Empty
     {
         draw_aim_mark(context, palette, &stage, cell.angle)?;
     }
     draw_hub_words(context, palette, style, catalog, view, &stage, cancel)?;
-    if let Some((_, face)) = aimed(view)
+    if let Some(face) = named(view)
         && view.only.is_none()
     {
-        draw_tip(context, palette, style, &stage, view.layout, &words::tip_line(face, catalog))?;
+        draw_tip(context, palette, style, &stage, (view.layout, view.first), &words::tip_line(face, catalog))?;
     }
     Ok(())
 }

@@ -5,6 +5,7 @@
 
 mod events;
 mod input;
+mod second;
 
 // -- Std Imports --
 use std::time::Duration;
@@ -18,12 +19,19 @@ pub(crate) use events::{Answer, Choice, Event, Key, Leaf, Slot};
 /// A release sooner than this, with the pointer still inside the hub's radius,
 /// is a tap.
 const TAP_TIME: Duration = Duration::from_millis(220);
+/// A release this soon after a push into a second ring is the push's own end:
+/// it picks nothing.
+const PUSH_TIME: Duration = Duration::from_millis(250);
+/// How far, in DIPs, the pointer moves before it takes over from the keys.
+const NUDGE: f64 = 6.0;
 
 #[derive(Clone, Copy, Debug)]
 struct Second {
     centre: Point,
     from: f64,
     parent: usize,
+    /// When pushing past the first ring opened it, if that did.
+    pushed: Option<Duration>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,7 +71,11 @@ pub(crate) struct Session {
     left: bool,
     aim: Option<Aim>,
     focus: Option<usize>,
+    // Where the pointer stood when the keys took the focus.
+    rest: Point,
     numbers: bool,
+    // The last click opened or left a second ring.
+    turned_by_click: bool,
     over: bool,
 }
 
@@ -97,7 +109,9 @@ impl Session {
             left: false,
             aim: None,
             focus: None,
+            rest: first,
             numbers: false,
+            turned_by_click: false,
             over: false,
         };
         (session, shift)
@@ -107,6 +121,13 @@ impl Session {
     pub(crate) fn move_refused(&mut self, shift: Point) {
         self.offset = self.offset + shift;
         self.pointer = self.pointer - shift;
+        self.rest = self.rest - shift;
+    }
+
+    /// No key is heard from now on: nothing is drawn for the keys. Returns
+    /// whether anything was.
+    pub(crate) fn drop_keys(&mut self) -> bool {
+        self.focus.take().is_some() | std::mem::take(&mut self.numbers)
     }
 
     /// The same slots, some of them ready or gone since. Returns whether any
@@ -126,8 +147,10 @@ impl Session {
         match event {
             Event::Press | Event::Dismiss | Event::Key(Key::Other) => self.close(),
             Event::Release(point) => self.release(at, point),
-            Event::Move(point) => self.moved(point),
-            Event::Click(point) => self.click(point),
+            Event::Move(point) => self.moved(at, point),
+            // It would land on the hub of the ring the first one turned to.
+            Event::SecondClick(_) if std::mem::take(&mut self.turned_by_click) => Answer::Nothing,
+            Event::Click(point) | Event::SecondClick(point) => self.click(point),
             Event::Key(key) => self.key(key),
             Event::Leave => self.leave(),
         }
@@ -142,19 +165,12 @@ impl Session {
         self.second.map_or(self.first, |second| second.centre)
     }
 
-    /// The pointer position that reads as the centre of the ring in use.
-    pub(crate) fn resting_point(&self) -> Point {
-        self.centre() - self.offset
-    }
-
     /// The first ring's centre, where its hub stays under a second ring.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no second ring opens yet"))]
     pub(crate) fn first_centre(&self) -> Point {
         self.first
     }
 
     /// The first ring's slot whose second ring is open.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no second ring opens yet"))]
     pub(crate) fn parent(&self) -> Option<usize> {
         self.second.map(|second| second.parent)
     }
@@ -172,8 +188,7 @@ impl Session {
         self.focus
     }
 
-    /// Whether the number chips are drawn.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the keys draw nothing yet"))]
+    /// Whether the number chips are drawn. A digit picks only while they are.
     pub(crate) fn shows_numbers(&self) -> bool {
         self.numbers
     }
@@ -285,9 +300,7 @@ mod tests {
     fn a_tap_is_under_220_ms_and_under_the_hub_radius_of_movement() {
         let mut session = open();
         assert_eq!(session.handle(ms(1219), Event::Release(PRESS + Point::new(33.0, 0.0))), Answer::Redraw);
-        assert_eq!(session.focus(), None);
-        assert_eq!(session.handle(ms(1300), Event::Key(Key::Enter)), Answer::Nothing, "nothing is focused yet");
-        assert!(session.shows_numbers());
+        assert_eq!((session.focus(), session.shows_numbers()), (Some(0), true), "the top item, and the numbers");
         assert_eq!(session.aim(), None);
 
         let mut session = open();
@@ -469,7 +482,7 @@ mod tests {
         let far = towards(&session, 0, 200.0);
         send(&mut session, Event::Move(far));
         let at = towards(&session, 4, 90.0);
-        assert_eq!(send(&mut session, Event::Release(at)), run(0, Some(3)));
+        assert_eq!(session.handle(ms(6000), Event::Release(at)), run(0, Some(3)));
     }
 
     #[test]
@@ -501,7 +514,7 @@ mod tests {
     #[test]
     fn keys_step_past_empty_slots_both_ways() {
         let mut session = tapped();
-        for (key, focus) in [(Key::Down, 0), (Key::Left, 7), (Key::Up, 6), (Key::Right, 7), (Key::Down, 0), (Key::Right, 1), (Key::Right, 2), (Key::Right, 4)] {
+        for (key, focus) in [(Key::Left, 7), (Key::Up, 6), (Key::Right, 7), (Key::Down, 0), (Key::Right, 1), (Key::Right, 2), (Key::Right, 4)] {
             assert_eq!(send(&mut session, Event::Key(key)), Answer::Redraw);
             assert_eq!(session.focus(), Some(focus), "{key:?}");
         }
@@ -522,10 +535,266 @@ mod tests {
     }
 
     #[test]
+    fn a_number_that_is_not_drawn_picks_nothing() {
+        // While held, before any key.
+        let mut session = open();
+        assert!(!session.shows_numbers());
+        assert_eq!(send(&mut session, Event::Key(Key::Digit(2))), Answer::Nothing);
+        send(&mut session, Event::Key(Key::Right));
+        assert_eq!(send(&mut session, Event::Key(Key::Digit(2))), run(1, None), "an arrow drew them");
+
+        // Once the mouse took over, in either ring.
+        let mut session = tapped();
+        for parent in [None, Some(0)] {
+            assert_eq!(session.parent(), parent);
+            let aside = session.centre() + Point::new(10.0, 0.0);
+            send(&mut session, Event::Move(aside));
+            assert!(!session.shows_numbers());
+            assert_eq!(send(&mut session, Event::Key(Key::Digit(2))), Answer::Nothing);
+            if parent.is_none() {
+                send(&mut session, Event::Key(Key::Down));
+                send(&mut session, Event::Key(Key::Digit(1)));
+            }
+        }
+        // A second ring the pointer opened draws none either.
+        let mut session = tapped();
+        let at = towards(&session, 0, 90.0);
+        send(&mut session, Event::Click(at));
+        assert_eq!((session.parent(), session.shows_numbers()), (Some(0), false));
+        assert_eq!(send(&mut session, Event::Key(Key::Digit(2))), Answer::Nothing);
+    }
+
+    #[test]
+    fn a_ring_no_key_is_heard_for_draws_nothing_for_them() {
+        let mut session = tapped();
+        assert!(session.drop_keys());
+        assert_eq!((session.focus(), session.shows_numbers()), (None, false));
+        assert!(!session.drop_keys());
+    }
+
+    #[test]
+    fn what_runs_shows_lit_and_no_longer_focused() {
+        let mut session = tapped();
+        send(&mut session, Event::Key(Key::Digit(3)));
+        assert_eq!((session.aim(), session.focus()), (Some(Aim::Slot(2)), None));
+    }
+
+    /// The ring held in, pushed past its first slot at 5000 ms, and how far out.
+    fn pushed(radius: f64) -> (Session, Point) {
+        let mut session = open();
+        let far = towards(&session, 0, 191.0);
+        assert!(matches!(send(&mut session, Event::Move(far)), Answer::Moved(_)));
+        let end = session.first_centre() + Point::polar(0.0, radius);
+        send(&mut session, Event::Move(end));
+        (session, end)
+    }
+
+    #[test]
+    fn a_release_just_after_a_push_leaves_the_second_ring_open_wherever_it_is() {
+        for radius in [195.0, 210.0, 260.0, 500.0, 900.0] {
+            for after in [0, 100, 250] {
+                let (mut session, end) = pushed(radius);
+                assert_eq!(session.handle(ms(5000 + after), Event::Release(end)), Answer::Redraw, "{radius} {after}");
+                assert_eq!(session.parent(), Some(0));
+                // It is open for a click.
+                let at = towards(&session, 1, 90.0);
+                assert_eq!(session.handle(ms(6000), Event::Click(at)), run(0, Some(0)));
+            }
+        }
+        // Heard before the push was seen.
+        let (mut session, end) = pushed(300.0);
+        assert_eq!(session.handle(ms(4990), Event::Release(end)), Answer::Redraw);
+        // Off the screen, told of the pointer leaving before or after.
+        for told_first in [true, false] {
+            let (mut session, end) = pushed(900.0);
+            if told_first {
+                send(&mut session, Event::Leave);
+            }
+            assert_eq!(session.handle(ms(5100), Event::Release(end)), Answer::Redraw);
+            if !told_first {
+                assert_eq!(session.handle(ms(5110), Event::Leave), Answer::Nothing);
+            }
+            // Back on it, leaving again closes as after a tap.
+            let inside = session.centre() + Point::new(20.0, 0.0);
+            session.handle(ms(5500), Event::Move(inside));
+            assert_eq!(session.handle(ms(5600), Event::Leave), Answer::Close);
+        }
+    }
+
+    #[test]
+    fn a_later_release_after_a_push_picks_and_so_does_one_after_no_push() {
+        let (mut session, end) = pushed(200.0);
+        assert_eq!(session.handle(ms(5251), Event::Release(end)), Answer::Close, "on the hub");
+        let (mut session, _) = pushed(200.0);
+        let at = towards(&session, 1, 90.0);
+        send(&mut session, Event::Move(at));
+        assert_eq!(session.handle(ms(5251), Event::Release(at)), run(0, Some(0)));
+        // Back on the first ring the push no longer counts.
+        let (mut session, _) = pushed(200.0);
+        let back = towards(&session, 0, 191.0);
+        send(&mut session, Event::Move(back));
+        let at = towards(&session, 1, 90.0);
+        assert_eq!(session.handle(ms(5100), Event::Release(at)), run(1, None));
+    }
+
+    #[test]
+    fn a_shortcut_nobody_hears_come_up_leaves_either_ring_open_and_picks_nothing() {
+        for keys in [true, false] {
+            for in_second in [true, false] {
+                for (lit, left) in [(false, false), (true, false), (true, true), (false, true)] {
+                    let mut session = if in_second { pushed(191.0).0 } else { open() };
+                    if lit {
+                        let at = towards(&session, 1, 90.0);
+                        send(&mut session, Event::Move(at));
+                    }
+                    if left {
+                        send(&mut session, Event::Leave);
+                    }
+                    let parent = session.parent();
+                    assert_eq!(session.stand_open(keys), Answer::Redraw);
+                    assert_eq!((session.parent(), session.shows_numbers(), session.focus().is_some()), (parent, keys, keys));
+                    assert_eq!(session.handle(ms(9000), Event::Release(PRESS)), Answer::Nothing, "no longer held");
+                    assert_eq!(session.stand_open(keys), Answer::Nothing);
+                    let at = towards(&session, 1, 90.0);
+                    let slot = if in_second { run(0, Some(0)) } else { run(1, None) };
+                    assert_eq!(send(&mut session, Event::Click(at)), slot);
+                    assert_eq!(session.stand_open(keys), Answer::Nothing, "it is over");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_nudge_leaves_the_focus_and_slow_travel_adds_up() {
+        let mut session = tapped();
+        for x in 1..=6 {
+            assert_eq!(send(&mut session, Event::Move(PRESS + Point::new(f64::from(x), 0.0))), Answer::Nothing);
+        }
+        assert_eq!((session.focus(), session.shows_numbers()), (Some(0), true));
+        // An arrow does not start the measure again.
+        send(&mut session, Event::Key(Key::Right));
+        assert_eq!(send(&mut session, Event::Move(PRESS + Point::new(7.0, 0.0))), Answer::Redraw);
+        assert_eq!((session.focus(), session.shows_numbers()), (None, false));
+
+        // On a denser screen it is as far to the hand.
+        let dense = Screen { scale: 2.0, ..screen() };
+        let (mut session, _) = Session::open(slots(), Shape::Comb, 0.0, dense, 0.85, ms(0), PRESS);
+        send(&mut session, Event::Key(Key::Right));
+        assert_eq!(send(&mut session, Event::Move(PRESS + Point::new(12.0, 0.0))), Answer::Nothing);
+        assert_eq!(send(&mut session, Event::Move(PRESS + Point::new(13.0, 0.0))), Answer::Redraw);
+    }
+
+    #[test]
+    fn a_nudge_leaves_the_focus_in_a_ring_the_keys_turned_to_and_in_a_held_one() {
+        for refused in [false, true] {
+            let mut session = tapped();
+            let Answer::Moved(shift) = send(&mut session, Event::Key(Key::Enter)) else { panic!("no second ring") };
+            let mut pointer = PRESS + shift;
+            if refused {
+                session.move_refused(shift);
+                pointer = PRESS;
+            }
+            assert_eq!(send(&mut session, Event::Move(pointer + Point::new(1.0, 1.0))), Answer::Nothing);
+            assert_eq!(session.focus(), Some(1));
+            assert_eq!(send(&mut session, Event::Move(pointer + Point::new(5.0, 5.0))), Answer::Redraw);
+        }
+        let mut session = open();
+        send(&mut session, Event::Key(Key::Right));
+        let nudged = PRESS + Point::new(3.0, 0.0);
+        send(&mut session, Event::Move(nudged));
+        assert_eq!(send(&mut session, Event::Release(nudged)), Answer::Redraw, "it stays open");
+        assert_eq!(session.focus(), Some(0));
+    }
+
+    #[test]
+    fn the_second_click_of_a_double_click_does_nothing_after_a_ring_change() {
+        let mut session = tapped();
+        let at = towards(&session, 0, 90.0);
+        assert!(matches!(send(&mut session, Event::Click(at)), Answer::Moved(_)));
+        let hub = session.centre();
+        assert_eq!(send(&mut session, Event::SecondClick(hub)), Answer::Nothing);
+        assert_eq!(session.parent(), Some(0));
+        let back = towards(&session, 0, 90.0);
+        assert!(matches!(send(&mut session, Event::Click(back)), Answer::Moved(_)));
+        let hub = session.centre();
+        assert_eq!(send(&mut session, Event::SecondClick(hub)), Answer::Nothing);
+        assert_eq!(session.parent(), None);
+        // One alone, or after a click that changed nothing, is a click.
+        assert_eq!(send(&mut session, Event::Click(hub)), Answer::Close);
+        let mut session = tapped();
+        let empty = towards(&session, 3, 90.0);
+        send(&mut session, Event::Click(empty));
+        let at = towards(&session, 1, 90.0);
+        assert_eq!(send(&mut session, Event::SecondClick(at)), run(1, None));
+    }
+
+    #[test]
+    fn with_no_room_on_any_side_a_second_ring_by_keys_stands_as_far_as_it_can() {
+        let bounds = Rect { left: 0.0, top: 0.0, right: 1024.0, bottom: 768.0 };
+        let screen = Screen { bounds, scale: 1.5 };
+        let mut least = f64::MAX;
+        for x in (0..1024).step_by(31) {
+            for y in (0..768).step_by(31) {
+                let mut slots = vec![READY; 8];
+                slots[0] = Slot::Second(vec![Leaf::Ready; 7]);
+                let pointer = Point::new(f64::from(x), f64::from(y));
+                let mut session = Session::open(slots, Shape::Comb, 0.0, screen, 1.0, ms(0), pointer).0;
+                let first = session.centre();
+                session.stand_open(true);
+                send(&mut session, Event::Key(Key::Digit(1)));
+                let centre = session.centre();
+                let apart = centre.distance_to(first) / 1.5;
+                least = least.min(apart);
+                // Whole on the screen, and as far as the longer axis allows.
+                let extent = session.layout().extent();
+                assert!(centre.x + extent.left * 1.5 >= 11.0 && centre.x + extent.right * 1.5 <= 1013.0, "{x} {y}");
+                assert!(centre.y + extent.top * 1.5 >= 11.0 && centre.y + extent.bottom * 1.5 <= 757.0, "{x} {y}");
+                let room = (first.x - 282.0).max(1024.0 - 282.0 - first.x) / 1.5;
+                assert!(apart >= room.min(220.0) - 6.0, "{x} {y}: {apart} of {room}");
+            }
+        }
+        assert!(least > 145.0, "never on the first ring: {least}");
+    }
+
+    /// A second ring of `items` in slot 1 of a full ring, opened by its number
+    /// on a screen of the common size, at `scale`.
+    fn second_by_key(items: usize, pointer: Point, scale: f64) -> (Session, Point) {
+        let mut slots = vec![READY; 8];
+        slots[0] = Slot::Second(vec![Leaf::Ready; items]);
+        let bounds = Rect { left: 0.0, top: 0.0, right: 1920.0, bottom: 1080.0 };
+        let mut session = Session::open(slots, Shape::Comb, 0.0, Screen { bounds, scale }, 1.0, ms(0), pointer).0;
+        send(&mut session, Event::Key(Key::Down));
+        let first = session.centre();
+        assert!(matches!(send(&mut session, Event::Key(Key::Digit(1))), Answer::Moved(_)));
+        (session, first)
+    }
+
+    #[test]
+    fn a_second_ring_opened_by_keys_leaves_the_first_hub_clear_wherever_the_ring_is() {
+        for scale in [1.0, 1.25, 1.5] {
+            for items in 0..=7 {
+                for (x, y) in [(960.0, 540.0), (0.0, 0.0), (960.0, 0.0), (1919.0, 0.0), (1919.0, 540.0), (1919.0, 1079.0), (0.0, 1079.0)] {
+                    let (session, first) = second_by_key(items, Point::new(x, y), scale);
+                    for cell in session.layout().cells {
+                        let centre = session.centre() + Point::new(cell.centre.x * scale, cell.centre.y * scale);
+                        let gap = centre.distance_to(first) / scale - 49.0 - HUB_RADIUS;
+                        assert!(gap >= 0.0, "{items} items from {x} {y} at {scale}: {gap}");
+                    }
+                    let back = session.layout().cells[0].angle;
+                    let turn = (back - session.centre().angle_to(first)).abs();
+                    assert!(turn < 0.5 || turn > 359.5, "Back faces the first ring");
+                }
+            }
+        }
+        let (session, first) = second_by_key(7, Point::new(960.0, 540.0), 1.0);
+        let above = first - session.centre();
+        assert!(above.x.abs() < 1.0 && above.y > 190.0, "straight above, further than a push");
+    }
+
+    #[test]
     fn a_second_ring_opened_by_keys_sits_above_and_escape_goes_up_one() {
         let mut session = tapped();
         let first = session.centre();
-        send(&mut session, Event::Key(Key::Down));
         let Answer::Moved(shift) = send(&mut session, Event::Key(Key::Enter)) else { panic!("no second ring") };
         assert_eq!(shift, Point::new(0.0, -190.0));
         assert_eq!(session.centre(), first + shift);
@@ -534,8 +803,7 @@ mod tests {
         assert_eq!(send(&mut session, Event::Key(Key::Enter)), Answer::Moved(Point::new(0.0, 190.0)));
         send(&mut session, Event::Key(Key::Digit(1)));
         assert_eq!(send(&mut session, Event::Key(Key::Backspace)), Answer::Moved(Point::new(0.0, 190.0)));
-        assert_eq!((session.parent(), session.focus(), session.shows_numbers()), (None, None, true));
-        assert_eq!(send(&mut session, Event::Key(Key::Enter)), Answer::Nothing);
+        assert_eq!((session.parent(), session.focus(), session.shows_numbers()), (None, Some(0), true), "on the item it left");
         assert_eq!(send(&mut session, Event::Key(Key::Escape)), Answer::Close);
     }
 
@@ -543,9 +811,13 @@ mod tests {
     fn the_mouse_takes_over_from_the_keys() {
         let mut session = tapped();
         send(&mut session, Event::Key(Key::Down));
-        let at = session.centre() + Point::new(1.0, 0.0);
+        let at = session.centre() + Point::new(10.0, 0.0);
         assert_eq!(send(&mut session, Event::Move(at)), Answer::Redraw);
         assert_eq!((session.focus(), session.shows_numbers(), session.aim()), (None, false, Some(Aim::Hub)));
+        assert_eq!(send(&mut session, Event::Key(Key::Enter)), Answer::Nothing, "nothing has the focus");
+        // And the keys from the mouse.
+        assert_eq!(send(&mut session, Event::Key(Key::Down)), Answer::Redraw);
+        assert_eq!((session.focus(), session.shows_numbers(), session.aim()), (Some(0), true, None));
     }
 
     #[test]
@@ -611,24 +883,23 @@ mod tests {
         let item = towards(&session, 1, 90.0);
         send(&mut session, Event::Move(item));
         assert_eq!(send(&mut session, Event::Leave), Answer::Nothing);
-        assert_eq!(send(&mut session, Event::Release(Point::new(-300.0, 0.0))), run(0, Some(0)));
+        assert_eq!(session.handle(ms(6000), Event::Release(Point::new(-300.0, 0.0))), run(0, Some(0)));
 
         // Back cannot be taken from off the screen.
         let mut session = second();
         let back = towards(&session, 0, 90.0);
         send(&mut session, Event::Move(back));
         send(&mut session, Event::Leave);
-        assert_eq!(send(&mut session, Event::Release(Point::new(-300.0, 0.0))), Answer::Close);
+        assert_eq!(session.handle(ms(6000), Event::Release(Point::new(-300.0, 0.0))), Answer::Close);
 
         // With nothing lit the release point decides.
         let mut session = second();
         send(&mut session, Event::Leave);
         let release = session.centre() + Point::polar(session.layout().cells[4].angle, 3000.0);
-        assert_eq!(send(&mut session, Event::Release(release)), run(0, Some(3)));
+        assert_eq!(session.handle(ms(6000), Event::Release(release)), run(0, Some(3)));
 
         // A tapped ring closes.
         let mut session = tapped();
-        send(&mut session, Event::Key(Key::Down));
         send(&mut session, Event::Key(Key::Enter));
         assert_eq!(session.parent(), Some(0));
         assert_eq!(send(&mut session, Event::Leave), Answer::Close);

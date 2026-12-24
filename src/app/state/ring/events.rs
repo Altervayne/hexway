@@ -8,7 +8,7 @@ use std::time::Duration;
 use super::steer::pixels;
 use crate::app::state::AppState;
 use crate::platform::{
-    MouseEvent, PhysicalSize, WindowHandle, front_window, milliseconds_since_boot,
+    MouseEvent, PhysicalSize, WindowHandle, cursor_position, front_window, milliseconds_since_boot,
 };
 use crate::render::{Color, DpiScale, LogicalPoint, LogicalSize};
 use crate::ring::{Answer, Choice, Point};
@@ -44,7 +44,9 @@ impl AnswerDesk for AppState {
     }
 
     fn jump(&mut self, shift: Point) {
-        if let Some(ring) = &mut self.ring.open {
+        if let Some(ring) = &mut self.ring.open
+            && ring.steering.takes_along(cursor_position())
+        {
             ring.jump_pointer(pixels(shift));
         }
     }
@@ -137,10 +139,14 @@ impl AppState {
         };
         let layout = steering.layout();
         let view = RingView {
-            faces: &steering.faces,
+            faces: steering.shown_faces(),
             layout: &layout,
             aim: steering.aim(),
-            centre_words: None,
+            focus: steering.focus(),
+            numbers: steering.shows_numbers(),
+            // The way back goes with the items that did not run.
+            first: steering.first_hub().filter(|_| ring.subject.picked.is_none()),
+            centre_words: steering.hub_words(),
             only: ring.subject.picked,
         };
         let drawn = ring.surface.draw(&self.render_device, Color::TRANSPARENT, |context| {

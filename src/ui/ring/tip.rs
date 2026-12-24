@@ -1,15 +1,16 @@
-//! The aimed item's full name, on a small plate under the ring, or above it
-//! where the screen ends.
+//! The aimed or focused item's full name, on a small plate under the ring, or
+//! above it where the screen ends or the first ring's hub is.
 
 // -- Crate Imports --
 use super::RingStage;
+use super::layout::hub_bounds;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, TextAlignment,
     TextStyle,
 };
-use crate::ring::Layout;
+use crate::ring::{Layout, Point};
 
 const PADDING: f32 = 10.0;
 const HEIGHT: f32 = 30.0;
@@ -20,20 +21,22 @@ const GAP: f32 = 10.0;
 const SIDE_ROOM: f32 = 8.0;
 const BOTTOM_ROOM: f32 = 48.0;
 
-/// The tip's box for a line `text_width` DIPs wide.
-pub(super) fn tip_box(stage: &RingStage, layout: &Layout, text_width: f32) -> LogicalRect {
+/// The tip's box for a line `text_width` DIPs wide. Under a second ring,
+/// `first` is the first one's centre from this one's.
+pub(super) fn tip_box(stage: &RingStage, layout: &Layout, first: Option<Point>, text_width: f32) -> LogicalRect {
     let width = (text_width.ceil() + PADDING * 2.0).min(stage.screen.width - SIDE_ROOM * 2.0);
     let ring = stage.rect(layout.extent());
-    let below = ring.bottom + GAP;
-    let top = if below + HEIGHT + 6.0 < stage.screen.height - BOTTOM_ROOM {
-        below
-    } else {
-        (ring.top - GAP - HEIGHT).max(SIDE_ROOM)
-    };
+    let (below, above) = (ring.bottom + GAP, ring.top - GAP - HEIGHT);
     let left = (stage.centre.x - width / 2.0)
         .min(stage.screen.width - SIDE_ROOM - width)
         .max(SIDE_ROOM)
         .round();
+    let covers_first = first.is_some_and(|first| {
+        let hub = hub_bounds(&RingStage { centre: stage.point(first), ..*stage });
+        hub.left < left + width && left < hub.right && hub.top < below + HEIGHT && below < hub.bottom
+    });
+    let fits = below + HEIGHT + 6.0 < stage.screen.height - BOTTOM_ROOM;
+    let top = if fits && !(covers_first && above >= SIDE_ROOM) { below } else { above.max(SIDE_ROOM) };
     LogicalRect { left, top, right: left + width, bottom: top + HEIGHT }
 }
 
@@ -42,10 +45,10 @@ pub(super) fn draw_tip(
     palette: &Palette,
     style: BarStyle,
     stage: &RingStage,
-    layout: &Layout,
+    (layout, first): (&Layout, Option<Point>),
     line: &str,
 ) -> Result<(), RenderError> {
-    let bounds = tip_box(stage, layout, context.measure_text(line, TextStyle::Body).width);
+    let bounds = tip_box(stage, layout, first, context.measure_text(line, TextStyle::Body).width);
     let (shape, frame) = match style {
         BarStyle::Premium => (Shape::RoundedRect { bounds, radius: 8.0 }, palette.stroke_subtle),
         BarStyle::Console => (Shape::Rect(bounds), palette.stroke_strong),

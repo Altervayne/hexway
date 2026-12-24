@@ -16,6 +16,7 @@ use crate::ring::CELL_CORNER;
 const HUB_CORNER: f32 = 6.0;
 /// The length of an empty cell's dashes and gaps.
 const DASH: f32 = 4.0;
+const FOCUS_WIDTH: f32 = 2.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PlateState {
@@ -101,6 +102,30 @@ pub(super) fn draw_cell(
             Ok(())
         }
     }
+}
+
+/// The keyboard's focus: an outline in the text colour, so it never reads as
+/// the accent of an aim.
+pub(super) fn draw_focus(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    style: BarStyle,
+    (bounds, size): (LogicalRect, f32),
+) -> Result<(), RenderError> {
+    context.stroke_shape(&cell_shape(style, bounds, size), FOCUS_WIDTH, palette.text_primary)
+}
+
+/// The first ring's hub under a second ring, at `alpha` of a hub's colours.
+pub(super) fn draw_first_hub(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    style: BarStyle,
+    stage: &RingStage,
+    alpha: f32,
+) -> Result<(), RenderError> {
+    let shape = hub_shape(style, stage);
+    context.fill_shape(&shape, Fill::Solid(faded(palette.surface_base, alpha)))?;
+    context.outline_shape(&shape, faded(palette.stroke_strong, alpha))
 }
 
 /// The hub, the dead zone: framed in the text colour while it is aimed.

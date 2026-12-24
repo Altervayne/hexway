@@ -1,25 +1,31 @@
 //! The quick ring as drawn: a comb cell per slot round a hexagon hub, and under
-//! them the aimed item's full name. Where the cells sit and what is aimed come
-//! from `crate::ring`; here are the faces (`words`), the boxes inside each cell
-//! (`layout`), the plates (`plate`), the tip (`tip`) and the drawing of the
-//! whole (`draw`).
+//! them the full name of the item aimed by the pointer or focused by the keys.
+//! A second ring keeps the first one's hub in sight, with a trail to it. Where
+//! the cells sit and what is aimed come from `crate::ring`; here are the faces
+//! (`words`), the boxes inside each cell (`layout`), the plates (`plate`), the
+//! tip (`tip`), what the keys show (`keys`), the trail (`trail`) and the
+//! drawing of the whole (`draw`).
 
 // -- Crate Imports --
 use crate::render::{DpiScale, Glyph, LogicalPoint, LogicalSize};
-use crate::ring::{Aim, Layout};
+use crate::ring::{Aim, Layout, Point};
 use crate::ui::start::{IconOf, IconRequest, icon_key};
 
 // Submodules.
 mod draw;
 #[cfg(test)]
 mod draw_tests;
+mod keys;
+#[cfg(test)]
+mod keys_tests;
 mod layout;
 mod plate;
 mod tip;
+mod trail;
 mod words;
 
 pub(crate) use draw::draw_ring as draw_quick_ring;
-pub(crate) use words::{choose_items as choose_ring_items, ring_face, second_ring_face};
+pub(crate) use words::{choose_items as choose_ring_items, ring_back, ring_face, second_ring_face};
 
 /// The side of an item's icon, in DIPs at every ring size, as its text is.
 const ICON_SIDE: f32 = 20.0;
@@ -48,7 +54,14 @@ pub(crate) struct RingView<'a> {
     /// One per slot, in slot order; none is an empty slot.
     pub(crate) faces: &'a [Option<RingFace>],
     pub(crate) layout: &'a Layout,
+    /// What the pointer aims at.
     pub(crate) aim: Option<Aim>,
+    /// The slot the keys have the focus on.
+    pub(crate) focus: Option<usize>,
+    /// Draw the number that picks each item.
+    pub(crate) numbers: bool,
+    /// Under a second ring, the first one's centre from this one's.
+    pub(crate) first: Option<Point>,
     /// The words in the hub while it is not aimed.
     pub(crate) centre_words: Option<&'a str>,
     /// The picked slot while it runs: the others fade.

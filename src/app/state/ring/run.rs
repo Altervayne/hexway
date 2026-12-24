@@ -15,7 +15,7 @@ use crate::app::state::routines::plan::action_named;
 use crate::app::state::start_lifecycle::StartSource;
 use crate::app::windows::pin_target::program_pin;
 use crate::app::windows::slot_launch::running_target;
-use crate::config::{HotkeySetting, RingContent, RingPick, RingRecords, RingTarget, Runnable, TileTarget, ring_record};
+use crate::config::{HotkeySetting, RingContent, RingItem, RingPick, RingRecords, RingTarget, Runnable, TileTarget, ring_record};
 use crate::locale::TextKey;
 use crate::platform::{flush_composition, forget_hotkey_chord, note_held_chord};
 use crate::ring::Choice;
@@ -50,11 +50,7 @@ pub(super) enum Picked {
 /// What picking `choice` on a ring showing `shown` comes to, as things stand
 /// in `known`. `name_of` gives an item the name it shows.
 pub(super) fn picked(known: &Known<'_>, shown: &RingRecords, choice: Choice, name_of: &dyn Fn(&RingPick) -> String) -> Picked {
-    let item = shown.items().iter().find(|item| usize::from(item.slot) == choice.slot + 1);
-    let Some((section, seen)) = item.and_then(|item| match &item.content {
-        RingContent::Pick(pick) => Some((ring_record(None, &item.id), pick)),
-        RingContent::Second { .. } => None,
-    }) else {
+    let Some((section, seen)) = item_at(shown, choice) else {
         return Picked::Close;
     };
     let refused = |why: TextKey| Picked::Refused { name: name_of(seen), why };
@@ -68,6 +64,20 @@ pub(super) fn picked(known: &Known<'_>, shown: &RingRecords, choice: Choice, nam
     match &now.target {
         Some(target) => Picked::Run(run_of(known, target, (section, now.target_path.as_deref()), || name_of(seen))),
         None => Picked::Close,
+    }
+}
+
+/// The item `choice` names on `shown`, by the section it is written as.
+fn item_at(shown: &RingRecords, choice: Choice) -> Option<(String, &RingPick)> {
+    let at = |items: &[RingItem], slot: usize| items.iter().position(|item| usize::from(item.slot) == slot + 1);
+    let first = &shown.items()[at(shown.items(), choice.slot)?];
+    let (parent, item) = match (&first.content, choice.inner) {
+        (RingContent::Second { items, .. }, Some(inner)) => (Some(first.id.as_str()), &items[at(items, inner)?]),
+        _ => (None, first),
+    };
+    match &item.content {
+        RingContent::Pick(pick) => Some((ring_record(parent, &item.id), pick)),
+        RingContent::Second { .. } => None,
     }
 }
 
@@ -142,7 +152,7 @@ pub(super) fn run_in_order(desk: &mut impl RunDesk, picked: Picked, screen: bool
     }
 }
 
-/// The pick of the open ring's slot `slot`.
+/// The pick of the open ring's cell `slot`.
 struct Pick<'a> {
     app: &'a mut AppState,
     slot: usize,
@@ -193,7 +203,9 @@ impl AppState {
             own_folder: own_folder(),
         };
         let screen = matches!(&picked, Picked::Run(run) if tools.starts_one(run));
-        run_in_order(&mut Pick { app: self, slot: choice.slot }, picked, screen);
+        // A second ring's first cell goes back.
+        let slot = choice.inner.map_or(choice.slot, |inner| inner + 1);
+        run_in_order(&mut Pick { app: self, slot }, picked, screen);
     }
 
     fn run_ring_item(&mut self, run: RingRun) {

@@ -18,7 +18,6 @@ pub(crate) enum Leaf {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Slot {
     Leaf(Leaf),
-    #[cfg_attr(not(test), expect(dead_code, reason = "no second ring opens yet"))]
     Second(Vec<Leaf>),
 }
 
@@ -47,6 +46,8 @@ pub(crate) enum Event {
     Move(Point),
     /// A click of the main button.
     Click(Point),
+    /// The second click of a double click.
+    SecondClick(Point),
     Key(Key),
     /// The pointer left the ring's screen.
     Leave,

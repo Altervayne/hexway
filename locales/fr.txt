@@ -5270,6 +5270,7 @@ hint_snap_on = Aimantation active
 
 [ring]
 empty = Vide
+back = Retour
 choose_items = Choisir des éléments
 tip_why = {name} - {why}
 unknown_item = Élément inconnu

@@ -15,6 +15,7 @@ mod events;
 mod gate;
 mod open;
 mod opening;
+mod pointer;
 mod resolve;
 #[cfg(test)]
 mod resolve_tests;
@@ -22,6 +23,8 @@ mod run;
 #[cfg(test)]
 mod run_tests;
 mod screen_use;
+#[cfg(test)]
+mod second_ring_tests;
 mod steer;
 #[cfg(test)]
 mod steer_tests;
@@ -168,8 +171,14 @@ mod tests {
         assert!(exits.contains("if self.keep_ring_unseen(serial) => self.book_ring_exit(serial)"));
         let grab = body(include_str!("../screen_tool/before_grab.rs"), "hide_transients_now");
         assert!(grab.contains("self.finish_exits_for_picture();") && !grab.contains("finish_all_exits"));
-        let probe = body(include_str!("content.rs"), "request_ring_probe");
-        assert!(probe.contains("ImageryWork::ProbePaths") && !include_str!("content.rs").contains("request_probe("));
+        let content = include_str!("content.rs");
+        assert!(body(content, "look_up_ring_items").contains("records.picks()"), "both rings' items are looked up");
+        let jump = include_str!("events.rs").split("impl AnswerDesk for AppState").nth(1).expect("the desk");
+        let jump = body(jump, "jump");
+        assert!(jump.contains("takes_along(cursor_position())"), "no pointer is pulled from another screen");
+        assert!(body(content, "request_ring_pictures").contains("every_ring()"), "and their pictures fetched");
+        let probe = body(content, "request_ring_probe");
+        assert!(probe.contains("ImageryWork::ProbePaths") && !content.contains("request_probe("));
     }
 
     /// What the workers bring reaches the open ring.

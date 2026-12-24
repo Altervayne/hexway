@@ -8,19 +8,21 @@ use std::time::Duration;
 use super::content::{RingItems, RingSubject};
 use super::gate::{GateDesk, OpenFacts, hears_keys, may_open};
 use super::opening::{OpeningDesk, open_in_order};
-use super::steer::{PointerJump, RingPlace, RingPress, Steering};
+use super::pointer::PointerJump;
+use super::steer::{RingPlace, RingPress, Steering};
 use crate::app::state::AppState;
 use crate::app::state::start_hotkey::screen_under;
 use crate::config::{HotkeyChord, HotkeySetting};
 use crate::error::Error;
 use crate::platform::{
     Foreground, HotkeyPress, PhysicalPoint, PhysicalSize, RingKeysHook, ScreenRectangle, Window, WindowHandle,
-    accepts_messages, create_ring_window, cursor_position, exclusive_fullscreen_front, foreground, foreign_window,
+    accepts_messages, create_ring_window, cursor_position, double_click_rect, double_click_time, exclusive_fullscreen_front, foreground, foreign_window,
     front_window, mask_hotkey_modifiers, milliseconds_since_boot, other_overlay_shows, set_capture_exclusion,
     set_cursor_position,
 };
 use crate::ring::Shape;
 use crate::render::{LogicalPoint, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
+use crate::screen_tools::DoubleClick;
 use crate::ui::motion::MENU;
 
 /// A ring's window over one whole screen, its surface, and the ring in it.
@@ -56,7 +58,8 @@ impl RingWindow {
         let pixels = PhysicalSize { width: bounds.width().max(1) as u32, height: bounds.height().max(1) as u32 };
         let surface = render_device.create_window_surface(handle, pixels, dpi, SurfaceOpacity::Translucent)?;
         let place = RingPlace { bounds, scale: f64::from(dpi) / 96.0, shape, size };
-        let (steering, shift) = Steering::new(items, place, press);
+        let double_click = DoubleClick { within: double_click_time(), apart: double_click_rect() };
+        let (steering, shift) = Steering::new(items, place, press, double_click);
         Ok((RingWindow { handle, surface, steering, subject, dpi, window }, shift))
     }
 

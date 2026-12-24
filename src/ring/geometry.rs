@@ -160,6 +160,13 @@ fn orbit(count: usize) -> f64 {
     apart.max(ORBIT)
 }
 
+/// How far from the first ring's centre a second ring of `count` slots stands
+/// when no pointer says where: where pushing would open it, or further when a
+/// cell of its own would reach the first ring's hub.
+pub(super) fn clear_distance(count: usize) -> f64 {
+    PUSH_DISTANCE.max(orbit(count) + CELL_RADIUS + CELL_GAP + HUB_RADIUS)
+}
+
 /// The direction of slot `index` among `count`.
 pub(crate) fn slot_angle(index: usize, count: usize, from: f64) -> f64 {
     (from + index as f64 * 360.0 / count as f64).rem_euclid(360.0)
@@ -253,6 +260,19 @@ mod tests {
                 assert!(reach < PUSH_DISTANCE, "{count} slots: {reach}");
             }
         }
+    }
+
+    #[test]
+    fn a_second_ring_at_its_clear_distance_leaves_the_first_hub_whole() {
+        for count in 1..=8 {
+            let hub = Point::new(0.0, clear_distance(count));
+            for cell in Layout::new(Shape::Comb, count, 180.0).cells {
+                let gap = cell.centre.distance_to(hub) - CELL_RADIUS - HUB_RADIUS;
+                assert!(gap >= CELL_GAP - 1e-6, "{count} slots: {gap}");
+            }
+        }
+        assert_eq!(clear_distance(6), PUSH_DISTANCE, "no further than pushing where that is enough");
+        assert!(clear_distance(8) > 220.0);
     }
 
     #[test]

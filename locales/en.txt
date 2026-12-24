@@ -6832,6 +6832,8 @@ hint_snap_on = Snapping is on while held
 # The quick ring: the menu of items that opens round the pointer.
 # The word in a slot that holds nothing.
 empty = Empty
+# The item of a second ring that goes back to the first.
+back = Back
 # The one item of a ring with nothing in it: it opens the ring's settings.
 choose_items = Choose items
 # The line under the ring for an item that cannot be picked. {name}: the item;

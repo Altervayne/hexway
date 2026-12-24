@@ -1370,6 +1370,7 @@ preview.progress_error = Error
 preview.progress_paused = Paused at {value}%
 preview.progress_working = Working...
 preview.title_not_responding = {title} - Not responding
+ring.back = Back
 ring.changed = It changed while the ring was open; nothing ran.
 ring.choose_items = Choose items
 ring.empty = Empty

@@ -5,13 +5,14 @@ use super::{RingFace, RingIcon};
 use crate::config::{RingTarget, TileTarget};
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::render::Glyph;
-use crate::ui::glyphs::glyph_edit::{CLOSE, PLUS};
+use crate::ui::glyphs::glyph_edit::{BACK, CLOSE, PLUS};
 use crate::ui::glyphs::{action_glyph, glyph_set, glyph_settings};
 use crate::ui::start::IconOf;
 use crate::ui::widget::QuickAction;
 
 const CANCEL: TextKey = TextKey::new("common.cancel");
 const EMPTY: TextKey = TextKey::new("ring.empty");
+const BACK_WORD: TextKey = TextKey::new("ring.back");
 const CHOOSE_ITEMS: TextKey = TextKey::new("ring.choose_items");
 const TIP_WHY: TemplateKey<2> = TemplateKey::new("ring.tip_why", ["name", "why"]);
 
@@ -51,6 +52,16 @@ pub(crate) fn second_ring_face(name: String) -> RingFace {
     RingFace { name, icon: RingIcon::Glyph(&glyph_set::APPS), why: None, opens: true }
 }
 
+/// The face of a second ring's own item, which goes back to the first ring.
+pub(crate) fn ring_back(catalog: &Catalog) -> RingFace {
+    RingFace {
+        name: catalog.text(BACK_WORD).to_owned(),
+        icon: RingIcon::Glyph(&BACK),
+        why: None,
+        opens: false,
+    }
+}
+
 pub(super) fn cancel(catalog: &Catalog) -> &str {
     catalog.text(CANCEL)
 }
@@ -59,8 +70,8 @@ pub(super) fn empty(catalog: &Catalog) -> &str {
     catalog.text(EMPTY)
 }
 
-/// The line under the ring for an aimed item: its full name, and why it cannot
-/// be picked.
+/// The line under the ring for an aimed or focused item: its full name, and
+/// why it cannot be picked.
 pub(super) fn tip_line(face: &RingFace, catalog: &Catalog) -> String {
     match &face.why {
         Some(why) => catalog.fill(TIP_WHY, [&face.name, why]),

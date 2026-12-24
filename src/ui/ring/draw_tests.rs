@@ -11,9 +11,9 @@ use crate::render::{Color, LogicalRect, RenderDevice, TextStyle};
 use crate::ring::{CELL_RADIUS, Cell, Shape as RingShape};
 use crate::ui::glyphs::glyph_set::{LOCK, SEQUENCE};
 
-const SIZES: [f32; 3] = [0.85, 1.0, 1.2];
-const STYLES: [BarStyle; 2] = [BarStyle::Premium, BarStyle::Console];
-const LONG: [&str; 8] = [
+pub(super) const SIZES: [f32; 3] = [0.85, 1.0, 1.2];
+pub(super) const STYLES: [BarStyle; 2] = [BarStyle::Premium, BarStyle::Console];
+pub(super) const LONG: [&str; 8] = [
     "Open the quarterly client deliverables folder",
     "Morning setup for the client review calls",
     "Microsoft Teams (work) - Contoso tenant",
@@ -24,16 +24,16 @@ const LONG: [&str; 8] = [
     "Supercalifragilisticexpialidocious",
 ];
 
-fn face(name: &str, why: Option<&str>) -> RingFace {
+pub(super) fn face(name: &str, why: Option<&str>) -> RingFace {
     RingFace { name: name.to_owned(), icon: RingIcon::Glyph(&LOCK), why: why.map(str::to_owned), opens: false }
 }
 
-fn stage(x: f32, y: f32, size: f32) -> RingStage {
+pub(super) fn stage(x: f32, y: f32, size: f32) -> RingStage {
     RingStage { centre: LogicalPoint { x, y }, size, screen: LogicalSize { width: 1280.0, height: 800.0 } }
 }
 
 /// Whether `point` is inside the sharp cell, to a tenth of a DIP.
-fn inside(cell: &Cell, stage: &RingStage, x: f32, y: f32) -> bool {
+pub(super) fn inside(cell: &Cell, stage: &RingStage, x: f32, y: f32) -> bool {
     let centre = stage.point(cell.centre);
     let radius = CELL_RADIUS as f32 * stage.size;
     let (across, down) = ((x - centre.x).abs(), (y - centre.y).abs());
@@ -116,7 +116,7 @@ fn every_tip_stays_on_screen_and_clear_of_the_ring() {
             for (x, y) in [(200.0, 200.0), (1080.0, 200.0), (640.0, 600.0)] {
                 for size in SIZES {
                     let stage = stage(x, y, size);
-                    let tip = tip_box(&stage, &layout, width);
+                    let tip = tip_box(&stage, &layout, None, width);
                     let ring = stage.rect(layout.extent());
                     assert!(tip.left >= 8.0 && tip.right <= 1272.0 && tip.top >= 8.0 && tip.bottom <= 800.0, "{tag} {tip:?}");
                     assert!(tip.top >= ring.bottom || tip.bottom <= ring.top, "{tag} {name} {size} {x} {y}");
@@ -125,8 +125,13 @@ fn every_tip_stays_on_screen_and_clear_of_the_ring() {
             }
         }
     }
-    assert!(tip_box(&stage(640.0, 600.0, 1.0), &layout, 80.0).bottom < 600.0);
-    assert!(tip_box(&stage(640.0, 300.0, 1.0), &layout, 80.0).top > 300.0);
+    assert!(tip_box(&stage(640.0, 600.0, 1.0), &layout, None, 80.0).bottom < 600.0);
+    assert!(tip_box(&stage(640.0, 300.0, 1.0), &layout, None, 80.0).top > 300.0);
+    // The way back stays in sight where there is room above.
+    let under = Some(Point::new(0.0, 210.0));
+    assert!(tip_box(&stage(640.0, 300.0, 1.0), &layout, under, 80.0).bottom < 300.0);
+    assert!(tip_box(&stage(640.0, 190.0, 1.0), &layout, under, 80.0).top > 190.0);
+    assert!(tip_box(&stage(640.0, 300.0, 1.0), &layout, Some(Point::new(0.0, -210.0)), 80.0).top > 300.0);
 }
 
 #[test]
@@ -134,7 +139,7 @@ fn a_slot_s_plate_follows_the_aim_and_the_item() {
     let faces = [Some(face("Lock", None)), None, Some(face("Blender", Some("Not installed")))];
     let layout = Layout::new(RingShape::Comb, 3, 0.0);
     let state = |aim, index| {
-        state_of(&RingView { faces: &faces, layout: &layout, aim, centre_words: None, only: None }, index)
+        state_of(&RingView { aim, ..view(&faces, &layout) }, index)
     };
     assert_eq!(state(None, 0), PlateState::Rest);
     assert_eq!(state(Some(Aim::Slot(0)), 0), PlateState::Lit);
@@ -169,6 +174,11 @@ fn only_pictures_are_asked_for() {
     assert_eq!(requests.iter().map(|request| request.pixels).collect::<Vec<_>>(), [30]);
 }
 
+/// `faces` at rest.
+pub(super) fn view<'a>(faces: &'a [Option<RingFace>], layout: &'a Layout) -> RingView<'a> {
+    RingView { faces, layout, aim: None, focus: None, numbers: false, first: None, centre_words: None, only: None }
+}
+
 const SIDE: u32 = 400;
 
 /// The ring of `faces` drawn alone in a square, centred in it.
@@ -181,26 +191,29 @@ fn drawn(
     only: Option<usize>,
 ) -> Vec<u8> {
     let layout = Layout::new(RingShape::Comb, faces.len(), 0.0);
-    let view = RingView { faces, layout: &layout, aim, centre_words: Some("Capture"), only };
+    drawn_view(device, palette, style, &RingView { aim, centre_words: Some("Capture"), only, ..view(faces, &layout) })
+}
+
+pub(super) fn drawn_view(device: &RenderDevice, palette: &Palette, style: BarStyle, view: &RingView<'_>) -> Vec<u8> {
     let stage = RingStage {
         centre: LogicalPoint { x: 200.0, y: 200.0 },
         size: 1.0,
         screen: LogicalSize { width: 400.0, height: 800.0 },
     };
     device
-        .draw_pixels(SIDE, 96, |context| draw_ring(context, palette, style, Catalog::english(), &view, stage))
+        .draw_pixels(SIDE, 96, |context| draw_ring(context, palette, style, Catalog::english(), view, stage))
         .expect("drawn")
         .bytes()
         .to_vec()
 }
 
 /// The pixel at a point, as blue, green, red, alpha.
-fn pixel(bytes: &[u8], x: u32, y: u32) -> [u8; 4] {
+pub(super) fn pixel(bytes: &[u8], x: u32, y: u32) -> [u8; 4] {
     let at = ((y * SIDE + x) * 4) as usize;
     [bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]
 }
 
-fn solid(color: Color) -> [u8; 4] {
+pub(super) fn solid(color: Color) -> [u8; 4] {
     let byte = |channel: f32| (channel * 255.0).round() as u8;
     [byte(color.blue), byte(color.green), byte(color.red), 255]
 }

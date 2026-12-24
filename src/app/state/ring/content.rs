@@ -1,5 +1,6 @@
 //! What a ring shows: a face per slot up to the last one the person filled, an
-//! empty slot keeping its place, or the one item that asks for items. An item
+//! empty slot keeping its place, or the one item that asks for items. A second
+//! ring's items follow the same rules, after the one that goes back. An item
 //! that cannot run keeps its slot, with why. What the ring needs looked up is
 //! asked of the workers once it is open, and it shows what they answer as it
 //! lands.
@@ -17,7 +18,8 @@ use crate::platform::PathPresence;
 use crate::render::DpiScale;
 use crate::ring::{Leaf, Slot};
 use crate::ui::{
-    RingFace, RingIcon, TileGlyph, button_face, choose_ring_items, ring_face, ring_icon_requests, second_ring_face,
+    RingFace, RingIcon, TileGlyph, button_face, choose_ring_items, ring_back, ring_face, ring_icon_requests,
+    second_ring_face,
 };
 
 /// Where the one cell of an empty ring sits: to the right of the hub.
@@ -26,10 +28,49 @@ const EMPTY_FROM: f64 = 90.0;
 /// The imagery job key the ring's path probes travel under.
 const PATH_PROBES: u64 = 4;
 
+/// What each slot shows, an empty one nothing.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct RingFaces {
+    pub(super) first: Vec<Option<RingFace>>,
+    /// The second ring each slot of the first opens, the way back first;
+    /// empty for a slot that opens none.
+    pub(super) second: Vec<Vec<Option<RingFace>>>,
+}
+
+impl RingFaces {
+    /// The faces of the second ring `parent` opens, or of the first ring.
+    pub(super) fn shown(&self, parent: Option<usize>) -> &[Option<RingFace>] {
+        match parent {
+            Some(parent) => self.second.get(parent).map_or(&[], Vec::as_slice),
+            None => &self.first,
+        }
+    }
+
+    /// The name of the item `parent`.
+    pub(super) fn name(&self, parent: Option<usize>) -> Option<&str> {
+        self.first.get(parent?)?.as_ref().map(|face| face.name.as_str())
+    }
+}
+
+/// What changed when an open ring took its items afresh.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shown {
+    Same,
+    /// Only a ring that is not drawn now.
+    OutOfSight,
+    /// The ring in use.
+    InSight,
+}
+
+/// Whether `faces` draw one of the pictures `settled` at `scale`.
+fn draws_any(faces: &[Option<RingFace>], settled: &[u64], scale: DpiScale) -> bool {
+    ring_icon_requests(faces, scale).iter().any(|request| settled.contains(&request.key))
+}
+
 /// A ring's slots, and what each shows.
 #[derive(Clone, Debug)]
 pub(super) struct RingItems {
-    pub(super) faces: Vec<Option<RingFace>>,
+    pub(super) faces: RingFaces,
     pub(super) slots: Vec<Slot>,
     /// The first slot's angle, degrees clockwise from up.
     pub(super) from: f64,
@@ -44,7 +85,7 @@ pub(super) struct RingSubject {
     pub(super) probed: Vec<(String, PathPresence)>,
     /// The keys of the pictures it draws.
     pub(super) pictures: Vec<u64>,
-    /// The slot picked, while its item runs.
+    /// The slot picked, of the ring in use, while its item runs.
     pub(super) picked: Option<usize>,
 }
 
@@ -53,23 +94,42 @@ impl RingItems {
     /// says why it cannot run is never picked.
     pub(super) fn of(records: &RingRecords, catalog: &Catalog, face_of: impl Fn(&RingItem) -> RingFace) -> RingItems {
         let items = records.items();
-        let Some(last) = items.iter().map(|item| item.slot).max() else {
+        if items.is_empty() {
             return RingItems {
-                faces: vec![Some(choose_ring_items(catalog))],
+                faces: RingFaces { first: vec![Some(choose_ring_items(catalog))], second: vec![Vec::new()] },
                 slots: vec![Slot::Leaf(Leaf::Ready)],
                 from: EMPTY_FROM,
             };
-        };
-        let faces: Vec<Option<RingFace>> =
-            (1..=last).map(|slot| items.iter().find(|item| item.slot == slot).map(&face_of)).collect();
+        }
         let leaf_of = |face: &Option<RingFace>| match face {
             None => Leaf::Empty,
             Some(face) if face.why.is_some() => Leaf::Off,
             Some(_) => Leaf::Ready,
         };
-        let slots = faces.iter().map(|face| Slot::Leaf(leaf_of(face))).collect();
+        let mut faces = RingFaces { first: Vec::new(), second: Vec::new() };
+        let mut slots = Vec::new();
+        for item in by_slot(items) {
+            let face = item.map(&face_of);
+            let (slot, second) = match item.map(|item| &item.content) {
+                Some(RingContent::Second { items, .. }) => {
+                    let inner: Vec<Option<RingFace>> = by_slot(items).map(|item| item.map(&face_of)).collect();
+                    let leaves = inner.iter().map(leaf_of).collect();
+                    (Slot::Second(leaves), std::iter::once(Some(ring_back(catalog))).chain(inner).collect())
+                }
+                Some(RingContent::Pick(_)) | None => (Slot::Leaf(leaf_of(&face)), Vec::new()),
+            };
+            slots.push(slot);
+            faces.first.push(face);
+            faces.second.push(second);
+        }
         RingItems { faces, slots, from: 0.0 }
     }
+}
+
+/// The item of each slot of a ring, up to the last one filled.
+fn by_slot(items: &[RingItem]) -> impl Iterator<Item = Option<&RingItem>> {
+    let last = items.iter().map(|item| item.slot).max().unwrap_or(0);
+    (1..=last).map(|slot| items.iter().find(|item| item.slot == slot))
 }
 
 impl AppState {
@@ -132,11 +192,8 @@ impl AppState {
         let Some(ring) = &self.ring.open else {
             return;
         };
-        let picks = ring.subject.records.items().iter().filter_map(|item| match &item.content {
-            RingContent::Pick(pick) => Some((pick.target.as_ref(), pick.target_path.as_deref())),
-            RingContent::Second { .. } => None,
-        });
-        let paths = paths_to_probe(picks);
+        let picks = ring.subject.records.picks();
+        let paths = paths_to_probe(picks.map(|(_, pick)| (pick.target.as_ref(), pick.target_path.as_deref())));
         self.request_ring_pictures();
         self.refresh_stale_app_list();
         self.request_ring_probe(paths);
@@ -155,26 +212,30 @@ impl AppState {
         }
     }
 
+    /// Fetch the pictures of both rings, so a second one opens with its own.
     fn request_ring_pictures(&mut self) {
         let Some(ring) = &mut self.ring.open else {
             return;
         };
-        let wanted = ring_icon_requests(&ring.steering.faces, DpiScale::from_dots_per_inch(ring.dpi));
+        let scale = DpiScale::from_dots_per_inch(ring.dpi);
+        let wanted: Vec<_> = ring.steering.every_ring().flat_map(|faces| ring_icon_requests(faces, scale)).collect();
         ring.subject.pictures = wanted.iter().map(|request| request.key).collect();
         self.request_icons(wanted);
     }
 
     /// The apps, the programs' names or what a probe found changed: show the
     /// open ring's items as they stand now, in the same slots, drawing only
-    /// what changed anything.
+    /// when that shows.
     pub(in crate::app::state) fn refresh_ring(&mut self) {
         let Some(ring) = &self.ring.open else {
             return;
         };
         let items = self.ring_items(&ring.subject.records, &ring.subject.probed);
-        let changed = self.ring.open.as_mut().is_some_and(|ring| ring.steering.show(items));
-        if changed {
+        let changed = self.ring.open.as_mut().map_or(Shown::Same, |ring| ring.steering.show(items));
+        if changed != Shown::Same {
             self.request_ring_pictures();
+        }
+        if changed == Shown::InSight {
             self.draw_ring();
         }
     }
@@ -190,7 +251,10 @@ impl AppState {
     /// The pictures under `settled` landed, or never will: draw the open ring
     /// again when it shows one of them.
     pub(in crate::app::state) fn ring_pictures_settled(&mut self, settled: &[u64]) {
-        if self.ring.pictures().iter().any(|key| settled.contains(key)) {
+        let shown = self.ring.open.as_ref().is_some_and(|ring| {
+            draws_any(ring.steering.shown_faces(), settled, DpiScale::from_dots_per_inch(ring.dpi))
+        });
+        if shown {
             self.draw_ring();
         }
     }
@@ -202,7 +266,8 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::RingItems;
+    use super::{RingItems, draws_any};
+    use crate::render::DpiScale;
     use crate::config::store_from_text;
     use crate::locale::Catalog;
     use crate::ring::{Leaf, Slot};
@@ -217,7 +282,7 @@ mod tests {
     fn a_ring_with_nothing_in_it_asks_for_items_to_the_right_of_the_hub() {
         let empty = items("");
         assert_eq!((empty.slots.as_slice(), empty.from), ([Slot::Leaf(Leaf::Ready)].as_slice(), 90.0));
-        assert_eq!(empty.faces[0].as_ref().map(|face| face.name.as_str()), Some("Choose items"));
+        assert_eq!(empty.faces.first[0].as_ref().map(|face| face.name.as_str()), Some("Choose items"));
     }
 
     #[test]
@@ -226,11 +291,40 @@ mod tests {
             "[ring_item.b]\nslot = 4\ntarget = builtin:lock\n[ring_item.a]\nslot = 1\ntarget = builtin:snip\n\
              [ring_item.c]\nslot = 2\nname = More\n[ring_inner.c.d]\nslot = 1\ntarget = builtin:lock\n",
         );
-        let names: Vec<Option<&str>> = ring.faces.iter().map(|face| face.as_ref().map(|face| face.name.as_str())).collect();
+        let names: Vec<Option<&str>> = ring.faces.first.iter().map(|face| face.as_ref().map(|face| face.name.as_str())).collect();
         assert_eq!(names, [Some("a"), Some("c"), None, Some("b")]);
         let ready = Slot::Leaf(Leaf::Ready);
-        assert_eq!(ring.slots, [ready.clone(), ready.clone(), Slot::Leaf(Leaf::Empty), ready]);
+        assert_eq!(ring.slots, [ready.clone(), Slot::Second(vec![Leaf::Ready]), Slot::Leaf(Leaf::Empty), ready]);
         assert_eq!(ring.from, 0.0);
+    }
+
+    #[test]
+    fn a_second_ring_goes_back_first_and_keeps_its_slots_as_the_first_does() {
+        let store = store_from_text(
+            "[ring_item.a]\nslot = 1\nname = More\n[ring_inner.a.x]\nslot = 1\ntarget = builtin:lock\n\
+             [ring_inner.a.y]\nslot = 3\ntarget = builtin:lock\n[ring_item.b]\nslot = 2\nname = Bare\n",
+        );
+        let ring = RingItems::of(store.ring(), Catalog::english(), |item| {
+            let why = (item.id == "y").then(|| "Not found".to_owned());
+            crate::ui::RingFace { why, ..ring_face(item.id.clone(), None, None) }
+        });
+        assert_eq!(ring.slots, [Slot::Second(vec![Leaf::Ready, Leaf::Empty, Leaf::Off]), Slot::Second(Vec::new())]);
+        let names = |second: &[Option<crate::ui::RingFace>]| -> Vec<Option<String>> {
+            second.iter().map(|face| face.as_ref().map(|face| face.name.clone())).collect()
+        };
+        let text = |name: &str| Some(name.to_owned());
+        assert_eq!(names(&ring.faces.second[0]), [text("Back"), text("x"), None, text("y")]);
+        assert_eq!(names(&ring.faces.second[1]), [text("Back")], "with nothing in it, only the way back");
+    }
+
+    #[test]
+    fn a_picture_that_landed_counts_only_on_the_faces_that_draw_it() {
+        let target = crate::config::RingTarget::Tile(crate::config::TileTarget::App("Contoso.Notes".to_owned()));
+        let (app, plain) = ([Some(ring_face("Notes".to_owned(), Some(&target), None))], [Some(ring_face("x".to_owned(), None, None))]);
+        let scale = DpiScale::from_dots_per_inch(96);
+        let key = crate::ui::ring_icon_requests(&app, scale)[0].key;
+        assert!(draws_any(&app, &[1, key], scale));
+        assert!(!draws_any(&plain, &[1, key], scale) && !draws_any(&app, &[key.wrapping_add(1)], scale));
     }
 
     #[test]

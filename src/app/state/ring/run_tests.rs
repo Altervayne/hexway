@@ -37,10 +37,14 @@ fn notes() -> AppLookup {
 }
 
 fn pick(shown: &SettingsStore, now: &SettingsStore, slot: usize, probed: &[(String, PathPresence)]) -> Picked {
+    pick_in(shown, now, Choice { slot, inner: None }, probed)
+}
+
+fn pick_in(shown: &SettingsStore, now: &SettingsStore, choice: Choice, probed: &[(String, PathPresence)]) -> Picked {
     let lookup = notes();
     let known =
         Known { store: now, launchers: &[], lookup: &lookup, apps_known: true, probed, sessions: SessionRows::default() };
-    picked(&known, shown.ring(), Choice { slot, inner: None }, &|_| "Item".to_owned())
+    picked(&known, shown.ring(), choice, &|_| "Item".to_owned())
 }
 
 /// What the one item opening `target` runs.
@@ -104,13 +108,70 @@ fn a_file_a_probe_found_missing_runs_nothing_and_one_not_looked_at_runs() {
 }
 
 #[test]
-fn an_empty_ring_an_empty_slot_and_a_second_ring_only_close() {
+fn an_empty_ring_and_an_empty_slot_of_either_ring_only_close() {
     let empty = store_from_text(RECORDS);
     assert_eq!(pick(&empty, &empty, 0, &[]), Picked::Close);
     let second = "[ring_item.a]\nslot = 1\nname = More\n[ring_inner.a.b]\nslot = 1\ntarget = builtin:lock\n";
     let store = store_from_text(&format!("{RECORDS}{second}"));
     assert_eq!(pick(&store, &store, 0, &[]), Picked::Close);
     assert_eq!(pick(&store, &store, 5, &[]), Picked::Close);
+    assert_eq!(pick_in(&store, &store, Choice { slot: 0, inner: Some(4) }, &[]), Picked::Close);
+}
+
+/// A second ring in slot 2, its item opening `target` in slot 3.
+fn second_of(target: &str) -> SettingsStore {
+    store_from_text(&format!(
+        "{RECORDS}[ring_item.m]\nslot = 2\nname = More\n[ring_inner.m.a]\nslot = 3\ntarget = {target}\n"
+    ))
+}
+
+const INNER: Choice = Choice { slot: 1, inner: Some(2) };
+
+#[test]
+fn an_item_of_a_second_ring_runs_as_one_of_the_first_and_is_refused_as_one() {
+    let inner = |target: &str| pick_in(&second_of(target), &second_of(target), INNER, &[]);
+    for target in ["builtin:lock", "command.c", "command.find", "routine.r", "hive.h"] {
+        assert_eq!(inner(target), run(target), "{target}");
+    }
+    let tool = r"C:\Tools\tool.exe";
+    let target = TileTarget::Path(tool.to_owned());
+    let expected = StartRun::Open { target, label: "Item".to_owned(), record: Some("ring_inner.m.a".to_owned()) };
+    assert_eq!(inner(&format!("path:{tool}")), Picked::Run(RingRun::Start(expected)));
+
+    let shown = second_of(&format!("path:{tool}"));
+    let missing = [(tool.to_owned(), PathPresence::Missing)];
+    assert_eq!(refusal(pick_in(&shown, &shown, INNER, &missing)), Some("Not found"));
+    let changed = Some("It changed while the ring was open; nothing ran.");
+    assert_eq!(refusal(pick_in(&shown, &second_of("builtin:lock"), INNER, &[])), changed);
+    // The same id in the first ring is another item.
+    let elsewhere = store_from_text(&ring_of(&format!("path:{tool}")));
+    assert_eq!(refusal(pick_in(&shown, &elsewhere, INNER, &[])), changed);
+}
+
+#[test]
+fn an_untrusted_item_of_a_second_ring_asks_on_its_own_record() {
+    for target in [r"path:C:\Tools\tool.exe", "url:https://example.com", "app:Contoso.Gone\ntarget_path = C:\\Tools\\tool.exe"] {
+        let store = second_of(&format!("{target}\norigin = import"));
+        let Picked::Run(RingRun::Start(run)) = pick_in(&store, &store, INNER, &[]) else {
+            panic!("{target} runs through Start");
+        };
+        let untrusted = untrusted_of(&store, &run, &|_, _| false);
+        assert_eq!(untrusted.len(), 1, "{target}");
+        assert_eq!(untrusted[0].0, "ring_inner.m.a");
+        assert!(!untrusted[0].1.is_empty(), "it can be trusted");
+        // The same thing trusted in the first ring is not trusted here.
+        let first = |record: &str, _: &str| record.starts_with("ring_item.");
+        assert_eq!(untrusted_of(&store, &run, &first).len(), 1, "{target}");
+    }
+}
+
+#[test]
+fn an_item_of_a_second_ring_healed_while_the_ring_is_open_runs_as_the_app() {
+    let shown = second_of(&format!("path:{NOTES}"));
+    let healed = second_of(&format!("app:Contoso.Notes\ntarget_path = {NOTES}"));
+    let target = TileTarget::App("Contoso.Notes".to_owned());
+    let expected = StartRun::Open { target, label: "Item".to_owned(), record: Some("ring_inner.m.a".to_owned()) };
+    assert_eq!(pick_in(&shown, &healed, INNER, &[]), Picked::Run(RingRun::Start(expected)));
 }
 
 #[test]
