@@ -28,7 +28,7 @@ impl AppState {
         let dpi = instance.handle.dpi();
         if bar.pop_out.visibility == BarVisibility::Always {
             if instance.pop.take().is_some() {
-                instance.handle.clear_hit_region();
+                instance.leave_pop_region();
                 instance.handle.stop_timer(super::HIDE_TIMER);
                 instance.handle.stop_timer(super::REST_TIMER);
                 if let Err(error) = instance.stay_out_at(monitor, dpi) {
@@ -59,7 +59,7 @@ impl AppState {
             }
             Ok(Err(refusal)) => {
                 if instance.pop.take().is_some() {
-                    instance.handle.clear_hit_region();
+                    instance.leave_pop_region();
                     if let Err(error) = instance.stay_out_at(monitor, dpi) {
                         self.note_render_failure("bar resize failed", &error);
                     }
@@ -109,6 +109,10 @@ impl AppState {
             if pop.aside != aside {
                 pop.aside = aside;
                 self.apply_pop_region(index);
+                // An empty region loses the paints asked for while it holds.
+                if !aside {
+                    handle.invalidate_all();
+                }
             }
         }
         self.note_covered_bars(covered);

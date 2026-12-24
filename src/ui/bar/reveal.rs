@@ -4,6 +4,9 @@
 //! compositor. It rests invisible after, so nothing moves at rest; the bar
 //! itself fades in on its own surface. A vertical bar has no line.
 
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
 // -- Crate Imports --
 use super::Bar;
 use super::spec::Orientation;
@@ -14,11 +17,21 @@ use crate::render::{DpiScale, Easing, LayerKey, LayerMotion, LayerSpec, LogicalR
 const REVEAL_KEY: LayerKey = LayerKey(25);
 const GROW: Timing = Timing::new(300, Easing::Decelerate);
 const FADE: Timing = Timing::new(300, Easing::Accelerate);
+/// The most a first frame, which sets the line off, comes after it is asked for.
+const FIRST_FRAME: Duration = Duration::from_millis(400);
 
 impl Bar {
     /// Play the reveal's line from the next frame, once.
     pub fn start_reveal(&mut self) {
         self.reveal = 1;
+        self.reveal_from = Some(Instant::now());
+    }
+
+    /// How long the reveal's line may still run at `now`; `None` once it is
+    /// over.
+    pub(super) fn reveal_left(&self, now: Instant) -> Option<Duration> {
+        let end = self.reveal_from? + FIRST_FRAME + GROW.duration + FADE.duration;
+        Some(end.saturating_duration_since(now)).filter(|left| !left.is_zero())
     }
 
     /// The reveal's line, once asked for, on a horizontal bar.
@@ -29,7 +42,7 @@ impl Bar {
         let pixel = scale.device_pixel();
         let top = match self.spec.edge {
             DockEdge::Top => self.bar_size.height - pixel,
-            _ => 0.0,
+            _ => self.spec.overhang(),
         };
         let line = LogicalRect {
             left: 0.0,

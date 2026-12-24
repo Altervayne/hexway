@@ -55,6 +55,9 @@ pub(super) struct AppbarPlacement {
     /// The screen whose auto-hide slot on `edge` the bar holds while it pops
     /// out, reserving nothing.
     pub(super) auto_hide: Option<ScreenRectangle>,
+    /// How far the window reaches past its band, in pixels. The rectangles
+    /// above are bands, never the window.
+    pub(super) overhang: i32,
 }
 
 // ######################
@@ -82,16 +85,18 @@ impl Drop for AppbarReservation {
 impl AppbarReservation {
     /// Re-assert the reserved space with a new rectangle, for example after a
     /// per-monitor DPI change rescales the bar's thickness. Updates the stored
-    /// placement and re-runs the query/set/move negotiation, returning the final
-    /// reserved rectangle the system granted. A bar that hid on an edge gives
-    /// that edge's slot back first, so a reserved bar never holds one.
-    pub fn reassert(&self, edge: DockEdge, placement: ScreenRectangle) -> ScreenRectangle {
+    /// placement and re-runs the query/set/move negotiation, returning where the
+    /// window now stands: the band the system granted and `overhang` pixels past
+    /// it. A bar that hid on an edge gives that edge's slot back first, so a
+    /// reserved bar never holds one.
+    pub fn reassert(&self, edge: DockEdge, placement: ScreenRectangle, overhang: i32) -> ScreenRectangle {
         release_auto_hide(self.window);
         let stored = AppbarPlacement {
             edge,
             desired: placement,
             granted: None,
             auto_hide: None,
+            overhang,
         };
         if let Some(state) = window_state_mut(self.window) {
             state.appbar = Some(stored);
@@ -100,8 +105,8 @@ impl AppbarReservation {
     }
 
     /// Register the window again after the shell restarted and re-assert the
-    /// stored placement, returning the reserved rectangle. `TaskbarCreated` also
-    /// arrives without a restart, while this window is still registered, and
+    /// stored placement, returning where the window now stands. `TaskbarCreated`
+    /// also arrives without a restart, while this window is still registered, and
     /// `ABM_NEW` then refuses; removing the registration and asking again covers
     /// both cases, so only a second refusal is an error.
     pub fn renew(&self) -> Result<ScreenRectangle, Error> {
@@ -119,7 +124,7 @@ impl AppbarReservation {
         // its band.
         if let Some(monitor) = placement.auto_hide {
             if set_auto_hide(self.window, placement.edge, monitor, true) {
-                return Ok(placement.desired);
+                return Ok(placement.window_of(placement.desired));
             }
             let reserved = AppbarPlacement {
                 auto_hide: None,
@@ -139,11 +144,13 @@ impl AppbarReservation {
 }
 
 /// Register `window` as an appbar and reserve screen space on `edge`, sized to
-/// `placement`. The desired rectangle is negotiated against existing appbars.
+/// `placement`, the window reaching `overhang` pixels past it. The desired
+/// rectangle is negotiated against existing appbars.
 pub fn reserve_appbar_space(
     window: &Window,
     edge: DockEdge,
     placement: ScreenRectangle,
+    overhang: i32,
 ) -> Result<AppbarReservation, Error> {
     let raw = window.handle().hwnd();
 
@@ -164,6 +171,7 @@ pub fn reserve_appbar_space(
         desired: placement,
         granted: None,
         auto_hide: None,
+        overhang,
     };
     if let Some(state) = window_state_mut(raw) {
         state.appbar = Some(stored);
@@ -255,10 +263,11 @@ pub(super) fn handle_appbar_reassert(window: HWND) {
 }
 
 /// Tell the shell a registered appbar's window moved or changed z-order, as the
-/// appbar contract asks on every `WM_WINDOWPOSCHANGED`.
+/// appbar contract asks on every `WM_WINDOWPOSCHANGED`. A region change sends one
+/// too, though nothing moved: it is not told, so it never waits on the shell.
 pub(super) fn report_appbar_moved(window: HWND) {
-    let registered = window_state_mut(window).is_some_and(|state| state.appbar.is_some());
-    if !registered {
+    let tells = window_state_mut(window).is_some_and(|state| state.appbar.is_some() && !state.region_changing);
+    if !tells {
         return;
     }
     let mut data = APPBARDATA {

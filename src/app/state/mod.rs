@@ -14,6 +14,7 @@ mod bar_history;
 mod bar_instance;
 mod bar_build;
 mod bar_parts;
+mod bar_reservation;
 mod breath_timer;
 mod group_timer;
 mod builtin_runs;

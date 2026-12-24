@@ -7,17 +7,16 @@
 // -- Crate Imports --
 use super::AppState;
 use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
-use super::placement::docked_placement;
-use super::pop_out::{PopOut, pop_band};
+use super::bar_reservation::band_on;
+use super::pop_out::PopOut;
 use super::screens::KnownScreen;
 use super::calendar::clock_reading;
 use crate::config::ConnectedScreen;
 use crate::error::Error;
 use crate::locale::Catalog;
 use crate::platform::{
-    AppbarReservation, DropTargetRegistration, PhysicalSize, PopOutRefusal, ScreenRectangle,
-    Window,
-    WindowHandle, create_bar_window, reserve_appbar_space, trace_start,
+    AppbarReservation, DropTargetRegistration, PhysicalSize, ScreenRectangle, Window, WindowHandle,
+    create_bar_window, reserve_appbar_space, trace_start, window_over,
 };
 use crate::render::theme::Palette;
 use crate::render::{DpiScale, MotionScale, RenderDevice, WindowSurface};
@@ -57,6 +56,9 @@ pub(super) struct BarInstance {
     pub(super) repaint_owed: bool,
     /// How it pops out, while it does.
     pub(super) pop: Option<PopOut>,
+    /// What its window is cut to while it stays visible, in window pixels;
+    /// `None` is the whole window.
+    pub(super) rest_region: Option<Vec<ScreenRectangle>>,
 }
 
 impl BarInstance {
@@ -69,18 +71,17 @@ impl BarInstance {
     ) -> Result<BarInstance, Error> {
         let monitor = &screen.monitor;
         let dpi = monitor.dpi;
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let thickness = scale.logical_to_physical(spec.band_thickness_logical);
-        let placement = docked_placement(monitor.bounds, spec.edge, thickness);
+        let (placement, overhang) = band_on(&spec, monitor.bounds, dpi);
+        let bounds = window_over(spec.edge, placement, overhang);
 
-        let window = create_bar_window(placement)?;
-        let appbar_reservation = reserve_appbar_space(&window, spec.edge, placement)?;
+        let window = create_bar_window(bounds)?;
+        let appbar_reservation = reserve_appbar_space(&window, spec.edge, placement, overhang)?;
         // The monitor's device name stands for the bar's index, which is not
         // known here.
         trace_start(&format!("bar {} appbar", monitor.device_name), String::new);
         let physical_size = PhysicalSize {
-            width: placement.width() as u32,
-            height: placement.height() as u32,
+            width: bounds.width() as u32,
+            height: bounds.height() as u32,
         };
         let surface = render_device.create_window_surface(
             window.handle(),
@@ -108,77 +109,8 @@ impl BarInstance {
             shown: false,
             repaint_owed: false,
             pop: None,
+            rest_region: None,
         })
-    }
-
-    /// Re-derive the placement from `monitor_bounds` at `dpi`, re-assert the
-    /// reservation, and size the surface from the rectangle it returns. The
-    /// re-assert's `SetWindowPos` fires a nested `WM_SIZE` that the re-entrancy
-    /// guard drops, so the returned rectangle is the only size that arrives.
-    /// `dpi` is the window's own: the stored `dpi` is the scale the reservation
-    /// was negotiated at. The edge goes with every re-assert, so a new edge
-    /// moves the bar on the same registration.
-    pub(super) fn reassert_at(
-        &mut self,
-        monitor_bounds: ScreenRectangle,
-        dpi: u32,
-    ) -> Result<(), Error> {
-        let placement = self.placement_at(monitor_bounds, dpi);
-        let popped = self.pop_placement(placement, monitor_bounds);
-        self.monitor_bounds = monitor_bounds;
-        self.dpi = dpi;
-        if self.appbar_reservation.is_popped_out()
-            && self
-                .appbar_reservation
-                .pop_out(self.spec.edge, popped, monitor_bounds)
-                .is_ok()
-        {
-            return self.resize_surface_to(popped);
-        }
-        let reserved = self.appbar_reservation.reassert(self.spec.edge, placement);
-        self.resize_surface_to(reserved)
-    }
-
-    /// Hide on the edge of the screen `monitor_bounds` at `dpi`, reserving
-    /// nothing, or say why the bar stays visible.
-    pub(super) fn pop_out_at(
-        &mut self,
-        monitor_bounds: ScreenRectangle,
-        dpi: u32,
-    ) -> Result<Result<(), PopOutRefusal>, Error> {
-        let placement = self.pop_placement(self.placement_at(monitor_bounds, dpi), monitor_bounds);
-        self.monitor_bounds = monitor_bounds;
-        self.dpi = dpi;
-        if let Err(refusal) = self
-            .appbar_reservation
-            .pop_out(self.spec.edge, placement, monitor_bounds)
-        {
-            return Ok(Err(refusal));
-        }
-        self.resize_surface_to(placement)?;
-        Ok(Ok(()))
-    }
-
-    /// Reserve the band again on the screen `monitor_bounds` at `dpi`.
-    pub(super) fn stay_out_at(&mut self, monitor_bounds: ScreenRectangle, dpi: u32) -> Result<(), Error> {
-        let placement = self.placement_at(monitor_bounds, dpi);
-        let reserved = self.appbar_reservation.stay_out(self.spec.edge, placement);
-        self.monitor_bounds = monitor_bounds;
-        self.dpi = dpi;
-        self.resize_surface_to(reserved)
-    }
-
-    /// The band `placement` as a popped-out bar spans it, clear of the other
-    /// appbars along its edge.
-    fn pop_placement(&self, placement: ScreenRectangle, monitor_bounds: ScreenRectangle) -> ScreenRectangle {
-        pop_band(placement, self.spec.edge, monitor_bounds, self.handle.monitor_work_area())
-    }
-
-    /// The band on `monitor_bounds` at `dpi`, before any other bar moves it.
-    fn placement_at(&self, monitor_bounds: ScreenRectangle, dpi: u32) -> ScreenRectangle {
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let thickness = scale.logical_to_physical(self.spec.band_thickness_logical);
-        docked_placement(monitor_bounds, self.spec.edge, thickness)
     }
 
     /// Take a new spec without moving the reservation: the surface's alpha and
@@ -195,22 +127,6 @@ impl BarInstance {
             self.bar.apply(spec.ui_spec());
         }
         Ok(change)
-    }
-
-    /// Register the bar again with a restarted shell and size the surface from
-    /// the rectangle the re-assert returns, for the same reason as `reassert_at`.
-    pub(super) fn renew(&mut self) -> Result<(), Error> {
-        let reserved = self.appbar_reservation.renew()?;
-        self.resize_surface_to(reserved)
-    }
-
-    fn resize_surface_to(&mut self, reserved: ScreenRectangle) -> Result<(), Error> {
-        let physical_size = PhysicalSize {
-            width: reserved.width() as u32,
-            height: reserved.height() as u32,
-        };
-        self.surface.resize(physical_size, self.dpi)?;
-        Ok(())
     }
 
     pub(super) fn draw(
@@ -235,6 +151,7 @@ impl BarInstance {
         drawn?;
         self.arm_breath_end();
         self.arm_group_timer();
+        self.follow_rest_region();
         Ok(())
     }
 }

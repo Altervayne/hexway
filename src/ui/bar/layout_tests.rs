@@ -53,13 +53,14 @@ pub(in crate::ui) fn spec(
     }
 }
 
-/// The bar a spec docks to on a screen of `screen_width` by `screen_height`.
+/// The window of a bar of `spec` on a screen of `screen_width` by
+/// `screen_height`.
 pub(super) fn bar_size(spec: &BarSpec, screen_width: f32, screen_height: f32) -> LogicalSize {
     let band = super::band_thickness(spec.edge, spec.thickness, spec.vertical_width);
     if spec.edge.is_horizontal() {
         LogicalSize {
             width: screen_width,
-            height: band,
+            height: band + spec.overhang(),
         }
     } else {
         LogicalSize {

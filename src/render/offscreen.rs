@@ -34,13 +34,23 @@ impl RenderDevice {
         dpi: u32,
         paint: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
     ) -> Result<ImagePixels, Error> {
-        let (target, readable) = self.offscreen_bitmaps(side, side, dpi)?;
+        self.draw_pixels_at((side, side), dpi, paint)
+    }
+
+    /// The same, `width` by `height` pixels.
+    pub(crate) fn draw_pixels_at(
+        &self,
+        (width, height): (u32, u32),
+        dpi: u32,
+        paint: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
+    ) -> Result<ImagePixels, Error> {
+        let (target, readable) = self.offscreen_bitmaps(width, height, dpi)?;
         let origin = LogicalPoint { x: 0.0, y: 0.0 };
-        self.draw_offscreen(&target, dpi, origin, side, side, paint)?;
-        let row = side as usize * 4;
-        let mut bytes = vec![0; row * side as usize];
-        read_back(&readable, &target, side, side, &mut bytes, row)?;
-        ImagePixels::new(side, side, bytes).ok_or(Error::DrawFailed(0))
+        self.draw_offscreen(&target, dpi, origin, width, height, paint)?;
+        let row = width as usize * 4;
+        let mut bytes = vec![0; row * height as usize];
+        read_back(&readable, &target, width, height, &mut bytes, row)?;
+        ImagePixels::new(width, height, bytes).ok_or(Error::DrawFailed(0))
     }
 
     /// Two bitmaps `width` by `height` at `dpi`: one to draw into, one the

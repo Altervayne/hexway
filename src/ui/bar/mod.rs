@@ -24,6 +24,7 @@ mod group;
 #[cfg(test)]
 mod hive_gesture_tests;
 mod drag_return;
+mod drawn_reach;
 mod hives;
 mod hit_areas;
 mod island_layers;
@@ -98,7 +99,7 @@ mod window_list_tests;
 mod zones;
 
 // -- Std Imports --
-use std::{cell::{Cell, RefCell}, rc::Rc};
+use std::{cell::{Cell, RefCell}, rc::Rc, time::Instant};
 
 // -- Crate Imports --
 use crate::locale::Catalog;
@@ -179,6 +180,8 @@ pub struct Bar {
     loading: LoadingBoxes,
     /// The startup reveal's run, once it was asked for; none at 0.
     reveal: u64,
+    /// When it was asked for.
+    reveal_from: Option<Instant>,
     /// What the apps' badges draw with.
     badges: badge_state::BadgeState,
     /// What holds a centred group still, and its glide.
@@ -232,6 +235,7 @@ impl Bar {
             start_picture,
             loading: LoadingBoxes::default(),
             reveal: 0,
+            reveal_from: None,
             badges: badge_state::BadgeState::default(),
             group: group::GroupMotion::default(),
         }

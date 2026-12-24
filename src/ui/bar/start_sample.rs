@@ -32,7 +32,7 @@ pub struct StartSlice {
 
 impl StartSlice {
     /// The stretch of the bar a view shows, in the bar's own coordinates: the
-    /// bar's whole thickness, and along it the button, an island whole, with
+    /// bar's whole band, and along it the button, an island whole, with
     /// a margin each side, kept on the bar.
     pub fn view(&self) -> LogicalRect {
         let island = self.container.kind.floats();
@@ -41,7 +41,7 @@ impl StartSlice {
         match self.spec.orientation() {
             Orientation::Horizontal => LogicalRect {
                 left: (button.left - VIEW_MARGIN).max(0.0),
-                top: 0.0,
+                top: self.spec.overhang(),
                 right: (button.right + VIEW_MARGIN).min(size.width),
                 bottom: size.height,
             },

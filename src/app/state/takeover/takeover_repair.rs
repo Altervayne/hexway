@@ -150,7 +150,7 @@ impl AppState {
         let mut pushed = Vec::new();
         for (monitor, edge, members) in groups {
             let work_area = self.bars[members[0]].handle.monitor_work_area().unwrap_or(monitor);
-            let rects: Vec<ScreenRectangle> = members.iter().map(|index| self.bars[*index].handle.screen_bounds()).collect();
+            let rects: Vec<ScreenRectangle> = members.iter().map(|index| self.bars[*index].band()).collect();
             let shell_pushes = |outermost: usize| {
                 let reading = self.bars[members[outermost]].appbar_reservation.band_reading();
                 reading.is_some_and(|reading| reading.queried != reading.desired)
@@ -173,7 +173,7 @@ impl AppState {
             .iter()
             .map(|index| BarBand {
                 reading: self.bars[*index].appbar_reservation.band_reading(),
-                window: self.bars[*index].handle.screen_bounds(),
+                window: self.bars[*index].band(),
             })
             .collect();
         PushedEdge {

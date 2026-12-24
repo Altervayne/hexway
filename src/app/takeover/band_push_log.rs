@@ -23,7 +23,8 @@ pub(in crate::app) const LOG_FILE_NAME: &str = "shell-bands.log";
 /// The size past which the log starts over, in bytes.
 pub(in crate::app) const LOG_CAP: u64 = 64 * 1024;
 
-/// A bar on a pushed edge: its band as the shell sees it, and its window.
+/// A bar on a pushed edge: its band as the shell sees it, and where its window
+/// stands, without what reaches past the band.
 #[derive(Clone, Debug)]
 pub(in crate::app) struct BarBand {
     pub(in crate::app) reading: Option<BandReading>,

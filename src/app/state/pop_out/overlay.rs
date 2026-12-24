@@ -42,7 +42,7 @@ impl EdgeOverlay {
         })
     }
 
-    /// Show `line` along the screen edge of a bar whose window is `bar`.
+    /// Show `line` along the screen edge of a bar whose band is `bar`.
     pub(super) fn show(
         &mut self,
         render_device: &RenderDevice,

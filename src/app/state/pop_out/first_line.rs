@@ -171,7 +171,7 @@ impl AppState {
     /// the bar.
     fn pointer_near_edge(&self, index: usize) -> bool {
         let instance = &self.bars[index];
-        let bar = instance.handle.screen_bounds();
+        let bar = instance.band();
         let reach = DpiScale::from_dots_per_inch(instance.dpi).logical_to_physical(ATTENTION_REACH);
         let Some(point) = cursor_position() else {
             return false;

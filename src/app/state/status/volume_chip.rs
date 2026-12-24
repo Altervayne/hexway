@@ -254,7 +254,7 @@ impl AppState {
             right: bar_bounds.left + scale.logical_to_physical(anchor.right),
             bottom: bar_bounds.top + scale.logical_to_physical(anchor.bottom),
         };
-        let placed = volume_chip_placement(edge, bar_bounds, anchor_screen, size, scale.logical_to_physical(OFF_BAR));
+        let placed = volume_chip_placement(edge, bar.band(), anchor_screen, size, scale.logical_to_physical(OFF_BAR));
         chip.handle.move_to(placed);
         let presence = if chip.shown {
             Presence::Rest(1.0)

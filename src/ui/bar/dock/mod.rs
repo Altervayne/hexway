@@ -8,7 +8,7 @@ mod draw;
 mod icons;
 mod lay;
 #[cfg(test)]
-mod lay_tests;
+pub(super) mod lay_tests;
 mod marks;
 mod metrics;
 mod tile;
@@ -18,4 +18,4 @@ pub(in crate::ui) use metrics::dock_tile_shape;
 pub(super) use draw::{draw_dock_button, draw_dock_shadows, draw_dock_start};
 pub(super) use lay::{DockSlot, lay_out};
 pub(super) use marks::front_line_rect;
-pub(super) use metrics::{IconStep, back_plate, back_plate_rect, dock_shape};
+pub(super) use metrics::{DOCK_OVERHANG, IconStep, back_plate, back_plate_rect, dock_shape};

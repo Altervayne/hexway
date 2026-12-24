@@ -7,8 +7,9 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_reservation::never_empty;
 use super::overlay::EdgeOverlay;
-use super::rules::{islands_to_edge, trigger_row, trigger_span};
+use super::rules::{region_to_edge, trigger_row, trigger_span};
 use crate::config::HiddenLook;
 use crate::platform::ScreenRectangle;
 use crate::render::{DpiScale, LogicalRect};
@@ -24,16 +25,10 @@ impl AppState {
         let Some(pop) = instance.pop.as_ref() else {
             return;
         };
-        let bounds = instance.handle.screen_bounds();
-        let size = (bounds.width(), bounds.height());
-        let scale = DpiScale::from_dots_per_inch(instance.dpi);
+        let (dpi, frame) = instance.surface.scale_and_size();
+        let size = (frame.width as i32, frame.height as i32);
+        let scale = DpiScale::from_dots_per_inch(dpi);
         let edge = instance.spec.edge;
-        let physical = |rect: LogicalRect| ScreenRectangle {
-            left: scale.logical_to_physical(rect.left),
-            top: scale.logical_to_physical(rect.top),
-            right: scale.logical_to_physical(rect.right),
-            bottom: scale.logical_to_physical(rect.bottom),
-        };
         let parts: Vec<ScreenRectangle> = if pop.aside {
             Vec::new()
         } else {
@@ -42,10 +37,6 @@ impl AppState {
                 None => vec![trigger_row(edge, size)],
                 Some(islands) => {
                     let hiding = self.hiding_islands(index);
-                    let logical = (
-                        scale.physical_to_logical(size.0),
-                        scale.physical_to_logical(size.1),
-                    );
                     let shown: Vec<LogicalRect> = islands
                         .iter()
                         .enumerate()
@@ -53,10 +44,7 @@ impl AppState {
                         .map(|(_, rect)| *rect)
                         .collect();
                     let spans = instance.bar.island_spans();
-                    let mut parts: Vec<ScreenRectangle> = islands_to_edge(edge, &shown, logical)
-                        .into_iter()
-                        .map(physical)
-                        .collect();
+                    let mut parts = region_to_edge(edge, &shown, size, scale);
                     parts.extend(hiding.iter().filter_map(|island| {
                         let (start, end) = *spans.get(*island)?;
                         let span = (
@@ -65,7 +53,7 @@ impl AppState {
                         );
                         Some(trigger_span(edge, size, span))
                     }));
-                    parts
+                    never_empty(parts, size)
                 }
             }
         };
@@ -139,7 +127,7 @@ impl AppState {
                 .collect(),
             spans,
         };
-        let place = (instance.handle.screen_bounds(), instance.dpi);
+        let place = (instance.band(), instance.dpi);
         let silent = !rule && line.beads.is_empty();
         if pop.aside || !hides || silent {
             if let Some(overlay) = self.bars[index]

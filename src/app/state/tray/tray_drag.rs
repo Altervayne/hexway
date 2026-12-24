@@ -235,9 +235,10 @@ impl AppState {
         let reach = DpiScale::from_dots_per_inch(dpi).logical_to_physical(REACH);
         let parts: Vec<ScreenBox> = chevron.into_iter().chain(cells.iter().map(|(_, cell)| *cell)).collect();
         let tray = parts.iter().copied().reduce(|one, two| (one.0.min(two.0), one.1.min(two.1), one.2.max(two.2), one.3.max(two.3)));
+        let band = bar.band();
         let tray = tray.map(|(left, top, right, bottom)| match horizontal {
-            true => (left - reach, origin.top, right + reach, origin.bottom),
-            false => (origin.left, top - reach, origin.right, bottom + reach),
+            true => (left - reach, band.top, right + reach, band.bottom),
+            false => (band.left, top - reach, band.right, bottom + reach),
         });
         let mut ground = DragGround { horizontal, grid: bar.spec.ui_spec().has_tray_grid(), tray, cells, chevron, ..DragGround::default() };
         if let Some(StatusPanel::Tray(panel)) = self.status_flyout.panel.as_ref().filter(|_| self.tray_panel_open()) {

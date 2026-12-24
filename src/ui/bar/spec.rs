@@ -13,6 +13,7 @@ use crate::render::LogicalRect;
 use crate::render::theme::Palette;
 use crate::ui::status::{AttentionShown, IndicatorKind};
 use crate::ui::widget::WidgetState;
+use super::dock::DOCK_OVERHANG;
 use super::media_fit::MediaFit;
 
 // ############
@@ -124,6 +125,12 @@ impl BarSpec {
     /// islands bar's transparent surface.
     pub fn is_dock(&self) -> bool {
         self.part == BarPart::Dock
+    }
+
+    /// How far the bar's window reaches past its band toward the work area, in
+    /// DIPs: the room a dock's icons have to rise into; none on any other bar.
+    pub fn overhang(&self) -> f32 {
+        if self.is_dock() { DOCK_OVERHANG } else { 0.0 }
     }
 
     /// Whether the slim class applies: a vertical bar of the narrow width.

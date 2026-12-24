@@ -12,7 +12,7 @@ use std::time::Duration;
 // -- Crate Imports --
 use crate::config::DockEdge;
 use crate::platform::ScreenRectangle;
-use crate::render::{LogicalPoint, LogicalRect};
+use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 
 /// The rows of the screen edge that take the pointer while the bar hides,
 /// in device pixels.
@@ -123,7 +123,7 @@ pub(super) fn slide_offset(edge: DockEdge, thickness: f32) -> LogicalPoint {
 
 /// Each island of a bar on `edge` stretched to the screen edge, so a fling
 /// to the edge still lands on it: what takes the pointer while it shows.
-pub(super) fn islands_to_edge(
+fn islands_to_edge(
     edge: DockEdge,
     islands: &[LogicalRect],
     (width, height): (f32, f32),
@@ -147,6 +147,27 @@ pub(super) fn islands_to_edge(
                 right: width,
                 ..*island
             },
+        })
+        .collect()
+}
+
+/// What `islands`, in DIPs, take of the pointer on a bar window `size` wide
+/// and high at `scale` on `edge`, in window pixels: each stretched to the
+/// screen edge, never past itself toward the work area.
+pub(in crate::app::state) fn region_to_edge(
+    edge: DockEdge,
+    islands: &[LogicalRect],
+    size: (i32, i32),
+    scale: DpiScale,
+) -> Vec<ScreenRectangle> {
+    let logical = (scale.physical_to_logical(size.0), scale.physical_to_logical(size.1));
+    islands_to_edge(edge, islands, logical)
+        .into_iter()
+        .map(|rect| ScreenRectangle {
+            left: scale.logical_to_physical(rect.left),
+            top: scale.logical_to_physical(rect.top),
+            right: scale.logical_to_physical(rect.right),
+            bottom: scale.logical_to_physical(rect.bottom),
         })
         .collect()
 }

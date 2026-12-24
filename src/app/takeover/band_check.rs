@@ -125,7 +125,7 @@ pub(super) fn work_depth(edge: DockEdge, monitor: ScreenRectangle, work_area: Sc
 mod tests {
     use super::{BAND_LOOKS, BandCheck, BandLook, band_matches};
     use crate::config::DockEdge;
-    use crate::platform::ScreenRectangle;
+    use crate::platform::{ScreenRectangle, window_over};
     use std::time::Duration;
 
     fn at(milliseconds: u64) -> Duration {
@@ -212,5 +212,21 @@ mod tests {
         let over = |bar, held| band_matches(DockEdge::Bottom, (bar, &raised), (screen, rect(0, 0, 1280, 679)), held);
         assert!(!over(raised[0], true), "the outermost over Explorer's strip while held");
         assert!(over(raised[0], false) && over(raised[1], false), "both beside a shown taskbar");
+    }
+
+    #[test]
+    fn a_bar_whose_window_reaches_past_its_band_matches_by_the_band_on_every_edge() {
+        let screen = rect(1920, -200, 3840, 880);
+        let cases = [
+            (DockEdge::Bottom, ScreenRectangle { top: 792, ..screen }, ScreenRectangle { bottom: 792, ..screen }),
+            (DockEdge::Top, ScreenRectangle { bottom: -112, ..screen }, ScreenRectangle { top: -112, ..screen }),
+            (DockEdge::Left, ScreenRectangle { right: 2008, ..screen }, ScreenRectangle { left: 2008, ..screen }),
+            (DockEdge::Right, ScreenRectangle { left: 3752, ..screen }, ScreenRectangle { right: 3752, ..screen }),
+        ];
+        for (edge, band, work_area) in cases {
+            let window = window_over(edge, band, 40);
+            assert!(alone(edge, window_over(edge, window, -40), (screen, work_area), true), "{edge:?}");
+            assert!(!alone(edge, window, (screen, work_area), true), "{edge:?}: by its window it never matches");
+        }
     }
 }

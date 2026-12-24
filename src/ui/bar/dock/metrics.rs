@@ -1,14 +1,16 @@
 //! The dock's measures, in DIPs. The icon steps down when the row runs out of
 //! room, and the plate, its cells and its corners follow the icon; the band
-//! keeps one size at every step. Each button's element is its whole column of
-//! the plate, and what it draws sits at fixed distances from the plate's
-//! bottom.
+//! keeps one size at every step, and the window over it one overhang. Each
+//! button's element is its whole column of the plate, and what it draws sits at
+//! fixed distances from the plate's bottom.
 
 // -- Crate Imports --
 use crate::render::{LogicalRect, Shape};
 
 /// How far the plate stands off the screen's edge.
 pub(super) const EDGE_GAP: f32 = 8.0;
+/// How far the dock's window reaches past its band.
+pub(in crate::ui::bar) const DOCK_OVERHANG: f32 = 40.0;
 /// The least room between the plate and each side of the screen.
 pub(super) const SIDE_ROOM: f32 = 16.0;
 /// The plate's padding before the first cell and after the last.

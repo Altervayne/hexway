@@ -11,6 +11,7 @@ mod appbar_autohide;
 mod appbar_direct;
 mod appbar_landing;
 mod appbar_negotiation;
+mod appbar_overhang;
 mod apps_theme;
 mod bar_band;
 mod bar_band_reading;
@@ -129,7 +130,7 @@ mod worker_wakeup;
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::{PopOutRefusal, auto_hide_holders, say_auto_hide_holders};
-pub use appbar_negotiation::{BandReading, CopyReading};
+pub use {appbar_negotiation::{BandReading, CopyReading}, appbar_overhang::window_over};
 pub use apps_theme::{apps_use_light_theme, system_uses_light_theme};
 pub use bar_band::{BandCause, check_bar_band};
 pub use fullscreen::{exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen};
@@ -165,8 +166,7 @@ pub use foreign::{
     WindowPresence, switch_target_presence, window_presence, window_presence_bits,
 };
 pub use foreign::{LivePeek, ShellSurfaceKind, end_any_peek, traced_foreground, traced_window_of};
-pub use mouse_activation::window_before_shell;
-pub use held_chord::forget_hotkey_chord;
+pub use {held_chord::forget_hotkey_chord, mouse_activation::window_before_shell};
 pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};
 pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed_win_chords};
 pub use icon_recheck::{enter_background_mode, package_full_names};

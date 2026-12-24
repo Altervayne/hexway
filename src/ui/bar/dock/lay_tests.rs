@@ -78,7 +78,7 @@ fn the_plate_follows_the_icon_and_the_band_does_not() {
         let layout = lay(&closed(count), 1366.0);
         let (plate, shown) = layout.dock_plate().expect("a plate");
         assert_eq!((shown, plate.height(), step.plate_radius()), (step, height, radius));
-        assert_eq!(plate.bottom, 80.0, "8 off the screen's edge in a band of 88");
+        assert_eq!(plate.bottom, 120.0, "8 off the screen's edge under an overhang of 40 on a band of 88");
     }
 }
 
@@ -197,7 +197,7 @@ fn a_line_parts_start_the_hives_the_kept_apps_and_the_others() {
     let after = layout.elements.iter().find(|element| element.path.item == 2).expect("the last kept app").visual.right;
     let line = layout.separators[1];
     assert_eq!((line.center.x, line.length), (after + 8.5, 40.0), "after the last kept app, wherever a drag left it");
-    assert_eq!(line.center.y, 80.0 - 14.0 - 24.0, "level with the icons' middle");
+    assert_eq!(line.center.y, 120.0 - 14.0 - 24.0, "level with the icons' middle");
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn a_pointer_lands_in_the_cell_it_is_over_down_to_the_screen_s_edge() {
             for element in bar.layout.elements.clone() {
                 let visual = element.visual;
                 for x in [visual.left + 0.5, (visual.left + visual.right) / 2.0, visual.right - 0.5] {
-                    for y in [visual.top + 0.5, visual.bottom - 0.5, 87.5] {
+                    for y in [visual.top + 0.5, visual.bottom - 0.5, 127.5] {
                         bar.on_mouse(PointerEvent::Moved { position: LogicalPoint { x, y } });
                         assert_eq!(bar.interaction.hovered, Some(element.path), "{style:?} {length} at {x} {y}");
                     }
@@ -221,7 +221,7 @@ fn a_pointer_lands_in_the_cell_it_is_over_down_to_the_screen_s_edge() {
             }
             let (plate, _) = bar.layout.dock_plate().expect("a plate");
             let middle = (plate.left + plate.right) / 2.0;
-            for (x, y) in [(middle, plate.top - 1.0), (plate.left - 1.0, 40.0), (plate.right + 1.0, 40.0)] {
+            for (x, y) in [(middle, plate.top - 1.0), (plate.left - 1.0, 80.0), (plate.right + 1.0, 80.0), (middle, 20.0)] {
                 bar.on_mouse(PointerEvent::Moved { position: LogicalPoint { x, y } });
                 assert_eq!(bar.interaction.hovered, None, "{style:?} {length}: off the plate");
             }

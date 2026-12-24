@@ -39,7 +39,7 @@ impl NoticeWindow {
         bar: &BarInstance,
         motion: MotionScale,
     ) -> Result<NoticeWindow, Error> {
-        let bounds = bar.handle.screen_bounds();
+        let bounds = bar.band();
         let placement = ScreenRectangle {
             right: bounds.left + 64,
             bottom: bounds.top + 64,
@@ -90,9 +90,10 @@ impl NoticeWindow {
             scale.logical_to_physical(width),
             scale.logical_to_physical(height),
         );
+        let band = bar.band();
         let middle = (
-            (bar_bounds.left + bar_bounds.right) / 2,
-            (bar_bounds.top + bar_bounds.bottom) / 2,
+            (band.left + band.right) / 2,
+            (band.top + band.bottom) / 2,
         );
         // A dock's top bar holds notices at its middle, a Start in its corner or not.
         let start = if bar.spec.part == BarPart::TopBar { None } else { bar.bar.start_button_anchor() };

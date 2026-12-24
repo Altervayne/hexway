@@ -39,9 +39,10 @@ pub(super) enum RepositionMode {
 // ###############
 
 /// Run the query/set/move negotiation that reserves space and positions the
-/// window, returning the reserved rectangle. `placement` is a copy: no borrow of
-/// the window state is held across an appbar message or `SetWindowPos`, since
-/// both can dispatch nested messages that borrow the same state.
+/// window, returning where it stands: the reserved band and the placement's
+/// overhang past it. `placement` is a copy: no borrow of the window state is
+/// held across an appbar message or `SetWindowPos`, since both can dispatch
+/// nested messages that borrow the same state.
 pub(super) fn reposition_appbar(
     window: HWND,
     placement: AppbarPlacement,
@@ -62,9 +63,9 @@ pub(super) fn reposition_appbar(
     let candidate = granted_candidate(screen_rectangle_from(data.rc), placement.edge, thickness);
     let window_rectangle = WindowHandle::from_raw(window).screen_bounds();
     if mode == RepositionMode::IfChanged
-        && reservation_unchanged(candidate, placement.granted, window_rectangle)
+        && reservation_unchanged(candidate, placement.granted, (placement.window_of(candidate), window_rectangle))
     {
-        return candidate;
+        return window_rectangle;
     }
 
     data.rc = rect_from(candidate);
@@ -74,21 +75,22 @@ pub(super) fn reposition_appbar(
         stored.granted = Some(reserved);
     }
 
-    if window_rectangle != reserved {
-        // SAFETY: a valid window; move it to the reserved rectangle.
+    let wanted = placement.window_of(reserved);
+    if window_rectangle != wanted {
+        // SAFETY: a valid window; move it over the reserved band.
         unsafe {
             let _ = SetWindowPos(
                 window,
                 None,
-                reserved.left,
-                reserved.top,
-                reserved.width(),
-                reserved.height(),
+                wanted.left,
+                wanted.top,
+                wanted.width(),
+                wanted.height(),
                 SWP_NOACTIVATE | SWP_NOZORDER,
             );
         }
     }
-    reserved
+    wanted
 }
 
 /// The rectangle to ask the shell for: the queried rectangle, cut back to the
@@ -106,13 +108,13 @@ fn granted_candidate(queried: ScreenRectangle, edge: DockEdge, thickness: i32) -
 }
 
 /// Whether a re-assert can stop: the shell would grant exactly what it granted
-/// last time, and the window still sits there.
+/// last time, and the window still stands at `wanted`, its place over that band.
 fn reservation_unchanged(
     candidate: ScreenRectangle,
     granted: Option<ScreenRectangle>,
-    window_rectangle: ScreenRectangle,
+    (wanted, window_rectangle): (ScreenRectangle, ScreenRectangle),
 ) -> bool {
-    granted == Some(candidate) && window_rectangle == candidate
+    granted == Some(candidate) && window_rectangle == wanted
 }
 
 // ###########
@@ -256,6 +258,7 @@ fn screen_rectangle_from(rectangle: RECT) -> ScreenRectangle {
 mod tests {
     use super::{granted_candidate, reservation_unchanged};
     use crate::config::DockEdge;
+    use crate::platform::appbar_overhang::window_over;
     use crate::platform::ScreenRectangle;
 
     fn rectangle(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
@@ -299,26 +302,37 @@ mod tests {
     #[test]
     fn an_unchanged_reservation_skips_the_renegotiation() {
         let candidate = granted_candidate(QUERIED, DockEdge::Bottom, 40);
-        assert!(reservation_unchanged(candidate, Some(candidate), candidate));
+        assert!(reservation_unchanged(candidate, Some(candidate), (candidate, candidate)));
     }
 
     #[test]
     fn a_changed_candidate_renegotiates() {
         let granted = rectangle(0, 1040, 1920, 1080);
         let candidate = granted_candidate(QUERIED, DockEdge::Bottom, 40);
-        assert!(!reservation_unchanged(candidate, Some(granted), granted));
+        assert!(!reservation_unchanged(candidate, Some(granted), (candidate, granted)));
     }
 
     #[test]
     fn a_window_off_its_reservation_renegotiates() {
         let candidate = granted_candidate(QUERIED, DockEdge::Bottom, 40);
         let moved = rectangle(0, 0, 1920, 40);
-        assert!(!reservation_unchanged(candidate, Some(candidate), moved));
+        assert!(!reservation_unchanged(candidate, Some(candidate), (candidate, moved)));
     }
 
     #[test]
     fn a_reservation_never_granted_renegotiates() {
         let candidate = granted_candidate(QUERIED, DockEdge::Bottom, 40);
-        assert!(!reservation_unchanged(candidate, None, candidate));
+        assert!(!reservation_unchanged(candidate, None, (candidate, candidate)));
+    }
+
+    #[test]
+    fn a_window_past_its_band_stands_only_at_its_overhang_on_every_edge() {
+        for edge in [DockEdge::Top, DockEdge::Bottom, DockEdge::Left, DockEdge::Right] {
+            let band = granted_candidate(QUERIED, edge, 88);
+            let wanted = window_over(edge, band, 40);
+            assert!(reservation_unchanged(band, Some(band), (wanted, wanted)), "{edge:?}: over its band");
+            assert!(!reservation_unchanged(band, Some(band), (wanted, band)), "{edge:?}: a window the size of its band");
+            assert!(!reservation_unchanged(band, Some(wanted), (wanted, wanted)), "{edge:?}: the window is no grant");
+        }
     }
 }

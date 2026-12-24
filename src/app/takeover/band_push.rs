@@ -226,7 +226,7 @@ mod tests {
         steps_allowed,
     };
     use crate::config::{DockEdge, Hold};
-    use crate::platform::{ScreenRectangle, TaskbarWindowFacts};
+    use crate::platform::{ScreenRectangle, TaskbarWindowFacts, window_over};
     use std::time::Duration;
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
@@ -281,6 +281,15 @@ mod tests {
     }
 
     const EDGES: [DockEdge; 4] = [DockEdge::Bottom, DockEdge::Top, DockEdge::Left, DockEdge::Right];
+
+    #[test]
+    fn a_pushed_bar_whose_window_reaches_past_its_band_is_found_by_the_band_on_every_edge() {
+        for edge in EDGES {
+            let window = window_over(edge, band(edge, 96), 40);
+            assert_eq!(pushed(edge, &[window_over(edge, window, -40)], 96, true), Some(48), "{edge:?}");
+            assert_eq!(pushed(edge, &[window], 96, true), None, "{edge:?}: by its window the push is missed");
+        }
+    }
 
     #[test]
     fn a_bar_raised_by_a_strip_the_shell_agrees_with_is_pushed_on_every_edge() {

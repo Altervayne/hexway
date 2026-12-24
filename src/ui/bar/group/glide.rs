@@ -128,9 +128,14 @@ impl Bar {
 
     /// How long until the glide under way ends, so the bar draws again then
     /// and its parts rest in the base.
-    pub fn glide_left(&self, now: Instant) -> Option<Duration> {
+    pub(in crate::ui::bar) fn glide_left(&self, now: Instant) -> Option<Duration> {
         let started = self.group.glide.started?;
         Some((started + self.group.glide.length.get()).saturating_duration_since(now))
+    }
+
+    /// Whether the last frame left the group to its glide's layers.
+    pub(in crate::ui::bar) fn glides(&self) -> bool {
+        !self.group.glide.parts.is_empty()
     }
 
     /// Paint the glide layer `key`, if it is one. Returns whether it was.

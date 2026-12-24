@@ -48,6 +48,9 @@ pub(super) struct WindowState {
     /// While set, every key reaches the window as a raw chord and none
     /// types, opens a menu or closes it: a shortcut being recorded.
     pub(super) key_capture: bool,
+    /// While set, the window's region is changing, which moves nothing: the
+    /// shell is not told the window moved.
+    pub(super) region_changing: bool,
     /// Whether a bar sits below other windows for a fullscreen window on its
     /// screen.
     pub(super) stepped_aside: bool,
@@ -70,6 +73,7 @@ pub(super) fn attach_window_state(window: HWND, role: WindowRole) {
         minimum_size: None,
         fixed_size: false,
         key_capture: false,
+        region_changing: false,
         stepped_aside: false,
         band_buried_said: false,
     });

@@ -8,11 +8,12 @@ use super::button_drag::{ButtonDrag, DROP_REACH, Slide};
 use crate::render::{LogicalPoint, LogicalRect};
 
 impl Bar {
-    /// Whether a release at `position` drops on the bar.
+    /// Whether a release at `position` drops on the bar: on its band, or close
+    /// to it.
     pub(super) fn drops_on_bar(&self, position: LogicalPoint) -> bool {
         let size = self.bar_size;
         position.x >= -DROP_REACH
-            && position.y >= -DROP_REACH
+            && position.y >= self.spec.overhang() - DROP_REACH
             && position.x <= size.width + DROP_REACH
             && position.y <= size.height + DROP_REACH
     }

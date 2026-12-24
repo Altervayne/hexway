@@ -12,7 +12,7 @@ use super::hive_flyout_words::{EDIT_HIVE, NAMING_DONE, NAMING_ICON};
 use super::hive_state::hive_key;
 use super::hive_words::SUGGESTED_NAME;
 use crate::config::{HiveMode, HiveRecord};
-use crate::platform::WindowHandle;
+use crate::platform::{ScreenRectangle, WindowHandle};
 use crate::render::theme::OBJECT_COLOURS;
 use crate::render::{DpiScale, LogicalRect};
 use crate::ui::{FIRST_COLOURS, FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
@@ -84,9 +84,8 @@ impl AppState {
         };
         let hit = WindowButtonHit::Slot(hive_key(&hive.id));
         self.flyout.anchor = self.bars.iter().find(|instance| instance.handle == bar).and_then(|instance| {
-            let (bounds, scale) = (instance.handle.screen_bounds(), DpiScale::from_dots_per_inch(instance.dpi));
-            let size = (scale.physical_to_logical(bounds.width()), scale.physical_to_logical(bounds.height()));
-            standing_anchor(instance.bar.window_button_rect(hit), size)
+            let scale = DpiScale::from_dots_per_inch(instance.dpi);
+            standing_anchor(instance.bar.window_button_rect(hit), (instance.handle.screen_bounds(), instance.band()), scale)
         });
         self.open_flyout(bar, hit, flyout, return_to);
     }
@@ -117,11 +116,16 @@ impl AppState {
     }
 }
 
-/// Where the popover stands on a bar `width` by `height` that shows no
-/// `button` for the hive: at the bar's own middle, held there while it is up.
-/// `None` while the button shows, which it follows.
-fn standing_anchor(button: Option<LogicalRect>, (width, height): (f32, f32)) -> Option<LogicalRect> {
-    let (x, y) = (width / 2.0, height / 2.0);
+/// Where the popover stands on a bar that shows no `button` for the hive, in
+/// the DIPs of its `window` at `scale`: at the middle of its `band`, held
+/// there while it is up. `None` while the button shows, which it follows.
+fn standing_anchor(
+    button: Option<LogicalRect>,
+    (window, band): (ScreenRectangle, ScreenRectangle),
+    scale: DpiScale,
+) -> Option<LogicalRect> {
+    let middle = |start: i32, end: i32, origin: i32| scale.physical_to_logical(start + end - origin * 2) / 2.0;
+    let (x, y) = (middle(band.left, band.right, window.left), middle(band.top, band.bottom, window.top));
     button.is_none().then_some(LogicalRect { left: x, top: y, right: x, bottom: y })
 }
 
@@ -147,13 +151,20 @@ pub(super) fn chosen_mode(
 #[cfg(test)]
 mod tests {
     use super::standing_anchor;
-    use crate::render::LogicalRect;
+    use crate::platform::ScreenRectangle;
+    use crate::render::{DpiScale, LogicalRect};
 
     #[test]
     fn the_popover_follows_the_hives_button_and_stands_at_the_bars_middle_without_one() {
         let button = LogicalRect { left: 100.0, top: 0.0, right: 140.0, bottom: 40.0 };
-        assert_eq!(standing_anchor(Some(button), (1920.0, 48.0)), None);
+        let (window, scale) = (ScreenRectangle { left: 0, top: 1032, right: 1920, bottom: 1080 }, DpiScale::from_dots_per_inch(96));
+        assert_eq!(standing_anchor(Some(button), (window, window), scale), None);
         let middle = LogicalRect { left: 960.0, top: 24.0, right: 960.0, bottom: 24.0 };
-        assert_eq!(standing_anchor(None, (1920.0, 48.0)), Some(middle));
+        assert_eq!(standing_anchor(None, (window, window), scale), Some(middle));
+        // A window 40 DIP past its band of 88, at 150 percent.
+        let window = ScreenRectangle { left: 1920, top: 888, right: 4800, bottom: 1080 };
+        let band = ScreenRectangle { top: 948, ..window };
+        let middle = LogicalRect { left: 960.0, top: 84.0, right: 960.0, bottom: 84.0 };
+        assert_eq!(standing_anchor(None, (window, band), DpiScale::from_dots_per_inch(144)), Some(middle), "the band's, in the window's DIPs");
     }
 }

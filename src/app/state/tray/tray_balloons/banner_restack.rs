@@ -22,7 +22,7 @@ impl AppState {
         let Some(bar) = self.tray_bar().and_then(|index| self.bars.get(index)) else {
             return;
         };
-        let (edge, bounds, dpi) = (bar.spec.edge, bar.handle.screen_bounds(), bar.dpi);
+        let (edge, bounds, dpi) = (bar.spec.edge, bar.band(), bar.dpi);
         let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
         let scale = DpiScale::from_dots_per_inch(dpi);
         let gap = scale.logical_to_physical(GAP - SHADOW_ROOM);

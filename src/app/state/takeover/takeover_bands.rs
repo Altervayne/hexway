@@ -33,10 +33,10 @@ impl AppState {
             let stack: Vec<ScreenRectangle> = docked
                 .iter()
                 .filter(|other| other.spec.edge == bar.spec.edge && other.monitor_bounds == bar.monitor_bounds)
-                .map(|other| other.handle.screen_bounds())
+                .map(|other| other.band())
                 .collect();
             let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
-            band_matches(bar.spec.edge, (bar.handle.screen_bounds(), &stack), (bar.monitor_bounds, work_area), held)
+            band_matches(bar.spec.edge, (bar.band(), &stack), (bar.monitor_bounds, work_area), held)
         });
         let now = self.takeover.clock();
         match self.takeover.band_check.looked(now, matched) {
@@ -48,6 +48,28 @@ impl AppState {
                 eprintln!("hexway: a bar's reserved band still does not sit against the work area after the taskbar changed");
             }
             Some(BandLook::Settled) | None => {}
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_look_at_the_bands_reads_the_band_and_never_the_window_over_it() {
+        let own = include_str!("takeover_bands.rs").split("#[cfg(test)]").next().expect("the code above the tests");
+        let repair = include_str!("takeover_repair.rs");
+        for (name, source, bands) in [
+            ("takeover_bands.rs", own, ["(bar.band(), &stack)", ".map(|other| other.band())"]),
+            ("takeover_repair.rs", repair, ["self.bars[*index].band()).collect()", "window: self.bars[*index].band(),"]),
+        ] {
+            assert!(!source.contains("screen_bounds"), "{name} reads a window's rectangle");
+            for band in bands {
+                assert!(source.contains(band), "{name}: {band}");
+            }
         }
     }
 }

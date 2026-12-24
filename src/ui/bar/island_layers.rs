@@ -136,7 +136,7 @@ impl Bar {
             return Vec::new();
         };
         let thickness = match self.spec.orientation() {
-            Orientation::Horizontal => self.bar_size.height,
+            Orientation::Horizontal => self.bar_size.height - self.spec.overhang(),
             Orientation::Vertical => self.bar_size.width,
         };
         let offset = toward_screen_edge(self.spec.edge, thickness + SLIDE_PAST);

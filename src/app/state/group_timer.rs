@@ -1,6 +1,6 @@
 //! The draws a centred bar's group asks for: after each frame the bar's window
-//! arms a one-shot timer for when its glide ends, so the group comes to rest
-//! without anything polling.
+//! arms a one-shot timer for when its glide ends, or on a dock the startup
+//! reveal, so the bar comes to rest without anything polling.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -14,11 +14,11 @@ use crate::platform::{TimerId, WindowHandle};
 const GROUP_TIMER: TimerId = TimerId(46);
 
 impl BarInstance {
-    /// Draw again when the group's glide ends; no glide, no timer. A timer
+    /// Draw again when what runs along the bar ends; nothing, no timer. A timer
     /// that cannot be set leaves the rest to the next event that draws the
     /// bar.
     pub(super) fn arm_group_timer(&self) {
-        match self.bar.glide_left(Instant::now()) {
+        match self.bar.rest_left(Instant::now()) {
             Some(left) => {
                 let _ = self.handle.start_interval_timer(GROUP_TIMER, left.max(Duration::from_millis(1)));
             }

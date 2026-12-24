@@ -54,9 +54,10 @@ impl AppState {
         // A top bar holds it by the run's cell, or else at its end.
         let top_bar = bar.spec.part == BarPart::TopBar;
         let anchor = if top_bar { bar.bar.run_cell() } else { bar.bar.start_button_anchor().map(|anchor| anchor.rect) };
-        let resting = if top_bar { bar_bounds.right } else { bar_bounds.left };
+        let band = bar.band();
+        let resting = if top_bar { band.right } else { band.left };
         let size = self.chip_size(scale, work_area);
-        let center = anchor.map_or((resting, bar_bounds.top), |rect| {
+        let center = anchor.map_or((resting, band.top), |rect| {
             (
                 bar_bounds.left + scale.logical_to_physical((rect.left + rect.right) / 2.0),
                 bar_bounds.top + scale.logical_to_physical((rect.top + rect.bottom) / 2.0),

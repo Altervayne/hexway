@@ -52,19 +52,22 @@ pub enum PopOutRefusal {
 
 impl AppbarReservation {
     /// Release the band and hide on `edge` of the screen `monitor`, the window
-    /// placed at `placement` over the band. A bar already hiding there only
-    /// moves; one hiding on another edge or screen gives that slot back first.
+    /// placed over the band `placement` and `overhang` pixels past it, and return
+    /// where the window now stands. A bar already hiding there only moves; one
+    /// hiding on another edge or screen gives that slot back first.
     pub fn pop_out(
         &self,
         edge: DockEdge,
         placement: ScreenRectangle,
+        overhang: i32,
         monitor: ScreenRectangle,
-    ) -> Result<(), PopOutRefusal> {
+    ) -> Result<ScreenRectangle, PopOutRefusal> {
         let window = self.window;
         let stored = window_state_mut(window).and_then(|state| state.appbar);
         let Some(mut stored) = stored else {
             return Err(PopOutRefusal::Refused);
         };
+        stored.overhang = overhang;
         let same_slot = stored.auto_hide == Some(monitor) && stored.edge == edge;
         if !same_slot {
             if windows_taskbar_edges(monitor).contains(&edge) {
@@ -95,31 +98,32 @@ impl AppbarReservation {
         stored.granted = None;
         stored.auto_hide = Some(monitor);
         store(window, stored);
+        let wanted = stored.window_of(placement);
         // SAFETY: a valid window owned by this thread; it moves over its band.
         unsafe {
             let _ = SetWindowPos(
                 window,
                 None,
-                placement.left,
-                placement.top,
-                placement.width(),
-                placement.height(),
+                wanted.left,
+                wanted.top,
+                wanted.width(),
+                wanted.height(),
                 SWP_NOACTIVATE | SWP_NOZORDER,
             );
         }
-        Ok(())
+        Ok(wanted)
     }
 
     /// Stop hiding and reserve the band on `edge` again at `placement`,
-    /// returning the rectangle the shell granted.
-    pub fn stay_out(&self, edge: DockEdge, placement: ScreenRectangle) -> ScreenRectangle {
+    /// returning where the window now stands, as `reassert` does.
+    pub fn stay_out(&self, edge: DockEdge, placement: ScreenRectangle, overhang: i32) -> ScreenRectangle {
         if let Some(mut stored) = window_state_mut(self.window).and_then(|state| state.appbar) {
             if let Some(monitor) = stored.auto_hide.take() {
                 set_auto_hide(self.window, stored.edge, monitor, false);
             }
             store(self.window, stored);
         }
-        self.reassert(edge, placement)
+        self.reassert(edge, placement, overhang)
     }
 
     /// Whether the bar hides on its edge rather than reserving its band.
