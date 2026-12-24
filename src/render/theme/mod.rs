@@ -14,6 +14,7 @@ mod colour_tests;
 #[cfg(test)]
 mod dark_snapshot_tests;
 mod derive;
+mod glass;
 mod ground;
 mod guards;
 #[cfg(test)]
@@ -40,6 +41,7 @@ pub use color_math::{Hsl, Rgb8, contrast_ratio};
 pub use colour_formats::{Colour, ColourFormat, OPAQUE};
 pub use colour_parse::parse_colour;
 pub use derive::{AccentChoice, ThemeChoice};
+pub use glass::{GlassMaterial, GlassPalettes, glass_accent_verdict, glass_lens, glass_palettes};
 pub use ground::Ground;
 pub use instrument::InstrumentPalette;
 pub use logo_inks::LogoInks;

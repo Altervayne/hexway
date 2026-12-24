@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::setting_key::SettingKey;
 use super::dock_keys::{KEY_DOCK_START, KEY_MAGNIFICATION, SECTION_DOCK};
+use super::glass_keys::{KEY_LENS_COLOUR, KEY_MATERIAL, KEY_STYLE};
 use super::look_keys::{
     KEY_ACCENT, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_HOTKEY, KEY_LOCK_LAYOUT, KEY_MOTION,
     KEY_PRESET, KEY_SHOW_DESKTOP_BUTTON, KEY_SIDE, KEY_SIDE_ITEMS, KEY_START_STYLE, KEY_TERMINAL, KEY_THICKNESS, KEY_WIDTH,
@@ -115,6 +116,9 @@ impl SettingKey {
             SettingKey::Preset => KEY_PRESET,
             SettingKey::Form => KEY_FORM,
             SettingKey::BarStyle => KEY_BAR_STYLE,
+            SettingKey::Style => KEY_STYLE,
+            SettingKey::Material => KEY_MATERIAL,
+            SettingKey::LensColour => KEY_LENS_COLOUR,
             SettingKey::Details => KEY_DETAILS,
             SettingKey::Thickness => KEY_THICKNESS,
             SettingKey::Width => KEY_WIDTH,

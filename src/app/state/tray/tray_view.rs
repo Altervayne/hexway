@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::tray_pictures::tray_ink;
 use super::tray_windows_icons::icon_label;
 use crate::config::{AppIconTarget, TrayIdentity, TraySlot, tray_record_for};
 use crate::platform::{ScreenRectangle, TrayIconCopy, resolved_program};
@@ -96,12 +97,10 @@ impl AppState {
         let live = &self.tray.live;
         let arranged = self.tray_arranged();
         let cell = |index: &usize| self.tray_cell(&live.icons[*index]);
-        let ink = self.settings.palette.text_primary;
-        let packed = |channel: f32| u32::from((channel * 255.0).round().clamp(0.0, 255.0) as u8);
         let mut shown = TrayShown {
             on_bar: arranged.bar.iter().map(cell).collect(),
             hidden: arranged.hidden.iter().map(cell).collect(),
-            ink: (packed(ink.red) << 16) | (packed(ink.green) << 8) | packed(ink.blue),
+            ink: tray_ink(&self.settings.bar_palette),
             drop_at: None,
         };
         shown.drop_at = self.drop_markers(&shown).0;

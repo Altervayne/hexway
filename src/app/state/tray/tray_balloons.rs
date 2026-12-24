@@ -23,6 +23,7 @@ use super::super::AppState;
 use super::super::run_chip::chip_pointer_event;
 use super::super::timers::surface_timers::BALLOON_TIMER;
 use super::cell_id;
+use super::tray_pictures::tray_ink;
 use super::tray_windows_icons::icon_label;
 use crate::error::Error;
 use crate::locale::TextKey;
@@ -171,7 +172,7 @@ impl AppState {
         let (shown, _, _) = self.tray_shown();
         let cell = shown.on_bar.iter().chain(&shown.hidden).find(|cell| cell.id == icon);
         let dpi = self.tray_bar().map_or(96, |index| self.bars[index].dpi);
-        let picture = cell.and_then(|cell| cell.picture).map(|picture| (picture, shown.ink));
+        let picture = cell.and_then(|cell| cell.picture).map(|picture| (picture, tray_ink(&self.settings.palette)));
         let banner = BalloonBanner::new(words, flags, picture, self.settings.effective.look.start_style);
         let now = self.tray.balloons.now();
         let gone = self.tray.balloons.stack.push((icon, serial), now, message_duration());

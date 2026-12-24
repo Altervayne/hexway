@@ -14,7 +14,8 @@ pub(super) use self::refusals::accent_refusal_on;
 #[cfg(test)]
 pub use self::refusals::accent_verdict;
 pub use self::refusals::{
-    AccentRefusalKind, ThemeRefusal, accent_suggestions, accent_verdict_on, choice_verdict, verdicts_both,
+    AccentRefusalKind, ThemeRefusal, accent_suggestions, accent_verdict_on, choice_verdict, drawn_accent_verdict,
+    verdicts_both,
 };
 
 // The lowest contrasts on the raised surface.

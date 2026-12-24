@@ -129,9 +129,6 @@ const PARCHMENT_BASE: Color = Color::from_rgb8(0xEF, 0xEB, 0xE5);
 const PARCHMENT_RAISED: Color = Color::from_rgb8(0xF7, 0xF4, 0xEF);
 const CORRIDOR_LIGHT_ACCENT: Color = Color::from_rgb8(0xB0, 0x54, 0x0A);
 
-/// A base surface brighter than this in relative luminance is a light ground.
-const LIGHT_GROUND_LUMINANCE: f32 = 0.5;
-
 impl Palette {
     /// The brand palette.
     pub const CORRIDOR: Palette = Palette {
@@ -225,9 +222,10 @@ impl Palette {
         },
     };
 
-    /// Whether the palette sits on a light ground: its base surface's
-    /// relative luminance over one half.
+    /// Whether the palette sits on a light ground: its text is darker than its
+    /// base surface.
     pub fn is_light(&self) -> bool {
-        relative_luminance(Rgb8::from_color(self.surface_base)) > LIGHT_GROUND_LUMINANCE
+        let light = |color: Color| relative_luminance(Rgb8::from_color(color));
+        light(self.text_primary) < light(self.surface_base)
     }
 }

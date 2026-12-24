@@ -31,7 +31,6 @@ mod widgets;
 // its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
 pub use bar::{TrayCellShown, TrayHit, TrayShown, draw_lifted_tray_icon};
-#[cfg(test)]
 pub(crate) use bar::tray_picture_key;
 pub use bar::{
     CallKind, CallShown, LaneState, OverlayShown, ProgressShown, SlotBadge, overlay_picture_key, progress_percent,

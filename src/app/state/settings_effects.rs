@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn only_a_switch_between_grounds_crossfades_and_only_at_full_motion() {
         let dark = Palette::CORRIDOR;
-        let light = Palette { surface_base: Color::from_rgb8(240, 236, 228), ..Palette::CORRIDOR };
+        let light = Palette::CORRIDOR_LIGHT;
         let accent = Palette { accent: Color::from_rgb8(40, 120, 220), ..Palette::CORRIDOR };
         assert!(!dark.is_light() && light.is_light(), "the two grounds");
         let fade = ground_switch_fade(&dark, &light, MotionScale::Full).expect("dark to light fades");

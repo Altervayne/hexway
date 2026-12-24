@@ -13,6 +13,7 @@ use std::time::Duration;
 mod accent;
 mod bars;
 mod defaults;
+mod glass;
 mod locks;
 mod look;
 mod parts;

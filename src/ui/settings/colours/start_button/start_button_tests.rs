@@ -130,3 +130,28 @@ fn the_fill_shows_only_with_a_picture_the_position_only_while_it_fills_and_a_dra
     assert!(!matches!(lost.action, SettingsAction::Commit { .. }));
     assert_eq!(view.colours.start_button.draft, None);
 }
+
+#[test]
+fn the_preview_stands_on_the_bar_s_colours_and_not_the_window_s() {
+    use crate::render::theme::Palette;
+    use crate::render::{LogicalRect, RenderDevice};
+    let docked = crate::ui::bar::layout_tests::spec(
+        crate::config::DockEdge::Bottom,
+        crate::config::BarForm::Docked,
+        BarStyle::Premium,
+        48.0,
+        crate::config::BarWidth::Slim,
+    );
+    let device = RenderDevice::new().expect("a render device");
+    let drawn = |bar: Palette| {
+        let mut model = model();
+        model.colours.bar = bar;
+        let mut view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
+        view.set_start_slice(crate::ui::StartSlice::laid_out(docked, 1920.0));
+        let bounds = LogicalRect { left: 0.0, top: 0.0, right: 700.0, bottom: 60.0 };
+        let pixels = device.draw_pixels_sized(700, 60, |context| view.draw_bar_preview(context, &Palette::CORRIDOR, bounds));
+        let at = (4 * 700 + 60) * 4;
+        pixels.expect("a drawn preview").bytes()[at]
+    };
+    assert!(drawn(Palette::CORRIDOR_LIGHT) > 200 && drawn(Palette::CORRIDOR) < 60);
+}

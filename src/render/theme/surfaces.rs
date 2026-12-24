@@ -11,14 +11,14 @@ mod reach;
 
 // -- Crate Imports --
 use self::families::{DAYLIGHT, FOG, GRAPHITE, PARCHMENT, VOID, family};
-use self::reach::{critical_on, reaching_on};
+use self::reach::reaching_on;
 use super::color_math::{Hsl, Rgb8};
 use super::ground::Ground;
 use super::palette::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette, SCRIM_ALPHA};
 
 #[cfg(test)]
 pub(super) use self::reach::{LIGHTNESS_STEPS, paused_hue};
-pub(super) use self::reach::{PAUSED_ACCENT_DISTANCE, PAUSED_CONTRAST, paused_on, readable_shade};
+pub(super) use self::reach::{PAUSED_ACCENT_DISTANCE, PAUSED_CONTRAST, critical_on, paused_on, readable_shade};
 
 /// The darkest and lightest a surface seed may be, and how colourful, on
 /// each ground.

@@ -28,7 +28,7 @@ const CALL_LIGHTNESS: (f32, f32) = (0.30, 0.80);
 
 /// The alert colour for `raised` on `ground`: its hue and saturation, at the
 /// lightness from 0.30 to 0.80 nearest the ground that reaches its contrast.
-pub(super) fn critical_on(raised: Rgb8, ground: Ground) -> Color {
+pub(in crate::render::theme) fn critical_on(raised: Rgb8, ground: Ground) -> Color {
     let alert = Hsl {
         hue: CRITICAL_HUE,
         saturation: CRITICAL_SATURATION,

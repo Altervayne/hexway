@@ -10,13 +10,21 @@ use super::accent::{
     ClampedSeed, RefusedAccent, ThemeGround, ThemeRules, Written, drawn_seed, resolve_accent,
     written_accent,
 };
+use super::glass::resolve_glass;
 use super::{clamp_thickness, layered};
 use crate::config::diagnostic::FilePolicy;
 use crate::config::look::{
-    AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, ColourSeeds, Details, GroundToken, HexColour,
+    AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, ColourSeeds, Details, EffectiveGlass, GroundToken, HexColour,
     LightSurfaceSetting, LookLayer, LookPreset, PRESET_PREFIX, SECTION_COLORS, StartButtonLook, SurfaceSetting,
     UserPreset,
 };
+
+/// The styles chosen for the bar and for Start, whatever is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OwnStyles {
+    pub bar: BarStyle,
+    pub start: BarStyle,
+}
 
 /// The look every bar and Start draw from.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +37,10 @@ pub struct EffectiveLook {
     pub form: BarForm,
     pub bar_style: BarStyle,
     pub start_style: BarStyle,
+    /// The two styles as chosen, which wait under glass.
+    pub own_styles: OwnStyles,
+    /// The glass keys; under glass `bar_style` and `start_style` read premium.
+    pub glass: EffectiveGlass,
     pub details: Details,
     pub accent: AccentSeed,
     pub thickness_logical_pixels: f32,
@@ -120,10 +132,11 @@ pub(super) fn resolve_look(
         LightSurfaceSetting::Custom(colour) => Some(colour),
         LightSurfaceSetting::Family(_) => None,
     });
-    let mut reports = Vec::new();
+    let (glass, mut reports) = resolve_glass([config_look, settings_look, own], &own_section, rules);
     let mut drawn = |written: Option<&Written<HexColour>>, seed: ClampedSeed| {
         let (used, lines) = drawn_seed(written, seed, rules);
-        reports.extend(lines);
+        // Glass has surfaces and text of its own: the look shows none of these.
+        reports.extend(lines.into_iter().filter(|_| !glass.is_on()));
         used
     };
     let surfaces_used = drawn(custom_surfaces.as_ref(), ClampedSeed::Surfaces);
@@ -138,6 +151,7 @@ pub(super) fn resolve_look(
         text: text_written.as_ref().map(|written| written.value),
         light_surfaces,
         light_text: light_text_written.as_ref().map(|written| written.value),
+        glass,
     };
     let own_accent = own.accent.map(|setting| Written {
         policy: FilePolicy::SettingsFile,
@@ -159,20 +173,19 @@ pub(super) fn resolve_look(
     let seeds = |layer: &LookLayer| layer.colour_seeds.clone();
     let (config_seeds, settings_seeds, own_seeds) =
         (seeds(config_look), seeds(settings_look), seeds(own));
+    let own_styles = OwnStyles {
+        bar: layered(config_look.bar_style, settings_look.bar_style.or(own.bar_style), row.bar_style),
+        start: layered(config_look.start_style, settings_look.start_style.or(own.start_style), row.start_style),
+    };
+    let drawn_style = |own: BarStyle| if glass.is_on() { BarStyle::Premium } else { own };
     let look = EffectiveLook {
         preset,
         user_preset: user.map(|user| user.id.clone()),
         form: layered(config_look.form, settings_look.form.or(own.form), row.form),
-        bar_style: layered(
-            config_look.bar_style,
-            settings_look.bar_style.or(own.bar_style),
-            row.bar_style,
-        ),
-        start_style: layered(
-            config_look.start_style,
-            settings_look.start_style.or(own.start_style),
-            row.start_style,
-        ),
+        bar_style: drawn_style(own_styles.bar),
+        start_style: drawn_style(own_styles.start),
+        own_styles,
+        glass,
         details: layered(
             config_look.details,
             settings_look.details.or(own.details),

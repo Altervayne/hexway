@@ -9,7 +9,7 @@ use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::ring::EffectiveRing;
 use crate::config::look::{
-    BarWidth, ColourMode, EffectiveDock, LanguageSetting, LightSurfaceSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
+    BarWidth, ColourMode, EffectiveDock, EffectiveGlass, LanguageSetting, LightSurfaceSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
     StartButtonSearch,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
@@ -34,8 +34,12 @@ impl EffectiveSettings {
         match key {
             SettingKey::Preset => look.preset == LookPreset::DEFAULT,
             SettingKey::Form => look.form == row.form,
-            SettingKey::BarStyle => look.bar_style == row.bar_style,
-            SettingKey::StartStyle => look.start_style == row.start_style,
+            // Glass draws neither, whatever they are set to.
+            SettingKey::BarStyle => look.glass.is_on() || look.bar_style == row.bar_style,
+            SettingKey::StartStyle => look.glass.is_on() || look.start_style == row.start_style,
+            SettingKey::Style => look.glass.style == EffectiveGlass::DEFAULT.style,
+            SettingKey::Material => look.glass.material == EffectiveGlass::DEFAULT.material,
+            SettingKey::LensColour => look.glass.lens_colour == EffectiveGlass::DEFAULT.lens_colour,
             SettingKey::Details => look.details == row.details,
             SettingKey::Thickness => {
                 (look.thickness_logical_pixels - row.thickness_logical_pixels).abs() < 0.5

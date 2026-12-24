@@ -7,14 +7,15 @@ use super::region_keys::LanguageSetting;
 use super::accent::AccentSeed;
 use super::details::Details;
 use super::dock_keys::DockLayer;
+use super::glass_keys::{GlassLayer, KEY_LENS_COLOUR, KEY_MATERIAL, KEY_STYLE};
 use super::vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
 use super::colors::{ColourSeeds, KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
 use super::light_colors::{ColourMode, KEY_LIGHT_SURFACES, KEY_LIGHT_TEXT, KEY_MODE};
 use super::setting_key::SettingKey;
 use super::user_preset::UserPreset;
 use super::start_button::{
-    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_SEARCH,
-    KEY_START_BUTTON_UNDERLINE, KEY_START_BUTTON_ZOOM, StartButtonLayer,
+    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_SEARCH, KEY_START_BUTTON_UNDERLINE,
+    KEY_START_BUTTON_ZOOM, StartButtonLayer,
 };
 use super::side_items::{PanelSide, SideItem};
 use crate::config::hives::HivesLayer;
@@ -55,6 +56,9 @@ pub(in crate::config) const LOOK_KEYS: &[&str] = &[
     KEY_PRESET,
     KEY_FORM,
     KEY_BAR_STYLE,
+    KEY_STYLE,
+    KEY_MATERIAL,
+    KEY_LENS_COLOUR,
     KEY_DETAILS,
     KEY_THICKNESS,
     KEY_WIDTH,
@@ -98,6 +102,7 @@ pub struct LookLayer {
     pub preset: Option<LookPreset>,
     pub form: Option<BarForm>,
     pub bar_style: Option<BarStyle>,
+    pub glass: GlassLayer,
     pub details: Option<Details>,
     pub thickness_logical_pixels: Option<f32>,
     pub width: Option<BarWidth>,
@@ -172,6 +177,9 @@ impl LookLayer {
             SettingKey::Preset => self.preset.is_some() || self.user_preset.is_some(),
             SettingKey::Form => self.form.is_some(),
             SettingKey::BarStyle => self.bar_style.is_some(),
+            SettingKey::Style => self.glass.style.is_some(),
+            SettingKey::Material => self.glass.material.is_some(),
+            SettingKey::LensColour => self.glass.lens_colour.is_some(),
             SettingKey::Details => self.details.is_some(),
             SettingKey::Thickness => self.thickness_logical_pixels.is_some(),
             SettingKey::Width => self.width.is_some(),

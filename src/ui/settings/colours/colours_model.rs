@@ -26,6 +26,8 @@ pub struct GroundVerdict {
 pub struct ColoursModel {
     pub dark: Palette,
     pub light: Palette,
+    /// What the bar is drawn with on the live ground, for a sample of it.
+    pub bar: Palette,
     /// The accent on the dark ground, then on the light one.
     pub verdicts: [GroundVerdict; 2],
     /// Each curated accent as the live ground draws it.
@@ -89,6 +91,7 @@ impl Default for ColoursModel {
         ColoursModel {
             dark: Palette::CORRIDOR,
             light: Palette::CORRIDOR_LIGHT,
+            bar: Palette::CORRIDOR,
             verdicts,
             accents: Vec::new(),
             previewing: None,

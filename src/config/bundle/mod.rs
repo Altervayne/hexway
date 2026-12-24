@@ -18,6 +18,8 @@ mod bundle_export_tests;
 #[cfg(test)]
 mod bundle_garbage_tests;
 #[cfg(test)]
+mod bundle_glass_tests;
+#[cfg(test)]
 mod bundle_hostile_tests;
 #[cfg(test)]
 mod bundle_labels_tests;

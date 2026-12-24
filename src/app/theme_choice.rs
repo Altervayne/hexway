@@ -4,14 +4,19 @@
 //! written standing in for its key, and both grounds as the colours show
 //! them. `config` names no render type, so the mapping lives here.
 
+// Submodules.
+#[cfg(test)]
+mod glass_tests;
+
 // -- Crate Imports --
 use crate::config::{
-    AccentRefusal, AccentSeed, ClampedSeed, CuratedAccent, EffectiveLook, GroundToken, HexColour,
-    LightFamilyToken, LightSurfaceSetting, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules,
+    AccentRefusal, AccentSeed, ClampedSeed, CuratedAccent, EffectiveGlass, EffectiveLook, GroundToken, HexColour,
+    LightFamilyToken, LightSurfaceSetting, MaterialToken, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules,
 };
 use crate::render::theme::{
-    AccentChoice, AccentPreset, AccentRefusalKind, Ground, Palette, Rgb8, SurfaceChoice,
-    SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed, verdicts_both,
+    AccentChoice, AccentPreset, AccentRefusalKind, GlassMaterial, GlassPalettes, Ground, Palette, Rgb8, SurfaceChoice,
+    SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed, glass_accent_verdict, glass_lens,
+    glass_palettes, verdicts_both,
 };
 use crate::ui::{ColoursModel, GroundVerdict, SeedDraft};
 
@@ -31,9 +36,40 @@ pub(in crate::app) const THEME_RULES: ThemeRules = ThemeRules {
     seed: seed_drawn,
 };
 
-/// The palette a look resolves to, on the ground in effect.
+/// What a look is drawn with: the bar's palette, and everything else's. They
+/// differ only under glass, where a bar stands on its own tint.
+pub(in crate::app) struct DrawnPalettes {
+    pub(in crate::app) main: Palette,
+    pub(in crate::app) bar: Palette,
+}
+
+/// What a look is drawn with on the ground in effect, `draft` drawn in place
+/// of its seed. Glass has surfaces and text of its own, so of the seeds only
+/// the accent shows there, and on the lens, which marks in its ink and its
+/// colour, in the logo alone.
+pub(in crate::app) fn drawn_palettes(look: &EffectiveLook, draft: Option<SeedDraft>) -> DrawnPalettes {
+    let ground = live_ground(look);
+    let Some(material) = glass_material(&look.glass) else {
+        let palette = palette_with_draft(look, draft, ground);
+        return DrawnPalettes { main: palette, bar: palette };
+    };
+    let GlassPalettes { bar, panel } = glass_palettes(material, ground, drafted_choice(look, draft, ground).accent);
+    DrawnPalettes { main: panel, bar }
+}
+
+/// What the look's glass is made of, when it is glass.
+fn glass_material(glass: &EffectiveGlass) -> Option<GlassMaterial> {
+    glass.is_on().then(|| match glass.material {
+        MaterialToken::Frosted => GlassMaterial::Frosted,
+        MaterialToken::Smoked => GlassMaterial::Smoked,
+        MaterialToken::Lens => GlassMaterial::Lens(rgb(glass.lens_colour)),
+    })
+}
+
+/// The palette a look resolves to for everything but its bars, on the ground
+/// in effect.
 pub(in crate::app) fn palette_for(look: &EffectiveLook) -> Palette {
-    Palette::resolve(&theme_choice(look)).0
+    drawn_palettes(look, None).main
 }
 
 /// The palette a look resolves to on `ground`, whichever is in effect.
@@ -60,7 +96,7 @@ pub(in crate::app) fn live_ground(look: &EffectiveLook) -> Ground {
 }
 
 /// What the colours show of both grounds, with `draft` drawn in place of
-/// its seed: each ground's palette, the accent's verdict on each, and the
+/// its seed: each ground's palette, the bar's on the live one, the accent's verdict on each, and the
 /// curated accents as the live ground draws them.
 pub(in crate::app) fn colours_model(look: &EffectiveLook, draft: Option<SeedDraft>) -> ColoursModel {
     let [dark, light] = [Ground::Dark, Ground::Light].map(|ground| drafted_choice(look, draft, ground));
@@ -87,6 +123,7 @@ pub(in crate::app) fn colours_model(look: &EffectiveLook, draft: Option<SeedDraf
     ColoursModel {
         dark: dark_palette,
         light: light_palette,
+        bar: drawn_palettes(look, draft).bar,
         verdicts,
         accents,
         previewing: None,
@@ -112,6 +149,7 @@ fn drafted_choice(look: &EffectiveLook, draft: Option<SeedDraft>, ground: Ground
 
 /// What the renderer resolves a look's palette from, on the ground in
 /// effect.
+#[cfg(test)]
 pub(in crate::app) fn theme_choice(look: &EffectiveLook) -> ThemeChoice {
     choice_on(look, ground_of(look.ground))
 }
@@ -128,6 +166,7 @@ fn choice_on(look: &EffectiveLook, ground: Ground) -> ThemeChoice {
             text: look.text,
             light_surfaces: look.light_surfaces,
             light_text: look.light_text,
+            glass: look.glass,
         },
     )
 }
@@ -183,23 +222,29 @@ fn light_surface_choice(surfaces: LightSurfaceSetting) -> SurfaceChoice {
     }
 }
 
-/// The renderer's verdict on `accent` drawn on the ground in effect.
+/// The renderer's verdict on `accent` as drawn on the ground in effect, or on
+/// the glass standing there.
 fn accent_verdict(accent: AccentSeed, ground: &ThemeGround) -> Result<(), AccentRefusal> {
-    let choice = ground_choice(accent_choice(accent), ground_of(ground.ground), ground);
-    choice_verdict(&choice).map_err(|refusal| match refusal {
+    let (accent, live) = (accent_choice(accent), ground_of(ground.ground));
+    let verdict = match glass_material(&ground.glass) {
+        Some(material) => glass_accent_verdict(material, live, accent),
+        None => choice_verdict(&ground_choice(accent, live, ground)),
+    };
+    verdict.map_err(|refusal| match refusal {
         AccentRefusalKind::TooFaint => AccentRefusal::TooFaint,
         AccentRefusalKind::NoReadableText => AccentRefusal::NoReadableText,
         AccentRefusalKind::TooCloseToAlert => AccentRefusal::TooCloseToAlert,
     })
 }
 
-/// The colour the renderer draws a surface or text seed with.
+/// The colour the renderer draws a seed with.
 fn seed_drawn(seed: ClampedSeed, colour: HexColour) -> HexColour {
     let drawn = match seed {
         ClampedSeed::Surfaces => clamp_surface_seed(rgb(colour), Ground::Dark),
         ClampedSeed::Text => clamp_text_seed(rgb(colour), Ground::Dark),
         ClampedSeed::LightSurfaces => clamp_surface_seed(rgb(colour), Ground::Light),
         ClampedSeed::LightText => clamp_text_seed(rgb(colour), Ground::Light),
+        ClampedSeed::Lens => glass_lens(rgb(colour)),
     };
     HexColour {
         red: drawn.red,
@@ -233,7 +278,7 @@ fn accent_choice(accent: AccentSeed) -> AccentChoice {
 mod tests {
     use super::{THEME_RULES, colours_model, instrument_palette, palette_for, palette_with_draft, theme_choice};
     use crate::config::{
-        AccentRefusal, AccentSeed, ConfigFile, CuratedAccent, GroundToken, HexColour, LightSurfaceSetting,
+        AccentRefusal, AccentSeed, ConfigFile, CuratedAccent, EffectiveGlass, GroundToken, HexColour, LightSurfaceSetting,
         LookLayer, LookPreset, ScreenFacts, SurfaceSetting, ThemeGround, resolve, store_from_text,
     };
     use crate::render::theme::{Ground, Palette, Rgb8};
@@ -257,6 +302,7 @@ mod tests {
     #[test]
     fn the_guard_passes_a_readable_accent_and_names_why_it_refuses_one() {
         let warm = ThemeGround {
+            glass: EffectiveGlass::DEFAULT,
             ground: GroundToken::Dark,
             surfaces: SurfaceSetting::WARM,
             text: None,

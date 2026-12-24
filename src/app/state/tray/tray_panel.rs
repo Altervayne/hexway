@@ -11,6 +11,7 @@
 use super::super::AppState;
 use super::super::start_close::StartClose;
 use super::super::status::StatusKind;
+use super::tray_pictures::tray_ink;
 use crate::platform::{ForeignWindow, Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, WindowHandle, trace_click};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 use crate::tray::TrayGesture;
@@ -54,7 +55,7 @@ impl AppState {
         self.tray.seen_balloon = self.tray.live.icons.iter().filter_map(|icon| icon.balloon.as_ref().map(|note| note.serial)).max().unwrap_or(0).max(self.tray.seen_balloon);
         self.refresh_tray();
         let style = self.settings.effective.look.start_style;
-        let ink = self.tray_bar().and_then(|index| self.bars.get(index)).map_or(0, |bar| bar.bar.tray_shown().ink);
+        let ink = tray_ink(&self.settings.palette);
         let panel = TrayPanel::new(self.tray_face_cells(), keyboard, ink, self.catalog(), style);
         self.show_status_panel((bar, StatusKind::Tray), StatusPanel::Tray(Box::new(panel)), anchor, return_to, in_place);
         self.request_tray_face_pictures();
@@ -102,7 +103,7 @@ impl AppState {
         }
         let cells = self.tray_face_cells();
         let bar = self.tray_bar().and_then(|index| self.bars.get(index));
-        let (ink, folded) = bar.map_or((0, 0), |bar| (bar.bar.tray_shown().ink, bar.bar.tray_folded()));
+        let (ink, folded) = (tray_ink(&self.settings.palette), bar.map_or(0, |bar| bar.bar.tray_folded()));
         let (shown, _, _) = self.tray_shown();
         let marker = self.drop_markers(&shown).1.map(|at| folded.min(shown.on_bar.len()) + at);
         let changed = match self.status_flyout.panel.as_mut() {
@@ -131,7 +132,8 @@ impl AppState {
         };
         if let Some(StatusPanel::Tray(panel)) = self.status_flyout.panel.as_ref() {
             let wanted = panel.wanted_pictures(DpiScale::from_dots_per_inch(self.status_flyout.handle.dpi()));
-            self.request_pictures_of(index, wanted);
+            let palette = self.settings.palette;
+            self.request_pictures_of(index, wanted, &palette);
         }
     }
 

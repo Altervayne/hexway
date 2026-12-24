@@ -13,6 +13,7 @@
 use super::super::AppState;
 use super::super::timers::surface_timers::{TRAY_DRAG_REST, TRAY_DRAG_REST_TIMER};
 use super::ghost_place::{ghost_place, ghost_rise};
+use super::tray_pictures::tray_ink;
 use crate::platform::{EscapeHotkey, MouseButton, MouseEvent, PhysicalPoint, ScreenRectangle, WindowHandle};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 use crate::tray::{DragGround, DropAim, ScreenBox, aim, drop_move, lifts, marker_slot};
@@ -266,7 +267,8 @@ impl AppState {
         let placement = ghost_place(point, side, rise, area.unwrap_or(screen));
         let (shown, _, _) = self.tray_shown();
         let picture = shown.on_bar.iter().chain(&shown.hidden).find(|cell| cell.id == id).and_then(|cell| cell.picture);
-        let (palette, style, ink) = (self.settings.palette, self.settings.effective.look.start_style, shown.ink);
+        let (palette, style) = (self.settings.palette, self.settings.effective.look.start_style);
+        let ink = tray_ink(&palette);
         let device = &self.render_device;
         let drawn = self.drag_window.show_ghost(device, placement, dpi, |context| {
             draw_lifted_tray_icon(context, &palette, style, picture.map(|picture| (picture, ink)))

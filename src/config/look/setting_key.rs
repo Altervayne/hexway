@@ -9,6 +9,10 @@ pub enum SettingKey {
     Preset,
     Form,
     BarStyle,
+    /// Whether the look is glass, what it is made of, and the lens's colour.
+    Style,
+    Material,
+    LensColour,
     Details,
     Thickness,
     Width,
@@ -124,10 +128,13 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 87] = [
+    pub const ALL: [SettingKey; 90] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
+        SettingKey::Style,
+        SettingKey::Material,
+        SettingKey::LensColour,
         SettingKey::Details,
         SettingKey::Thickness,
         SettingKey::Width,

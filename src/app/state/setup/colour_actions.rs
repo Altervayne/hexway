@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use crate::app::theme_choice::{colours_model, live_ground, palette_with_draft};
+use crate::app::theme_choice::{colours_model, drawn_palettes};
 use crate::config::{
     SettingKey, SettingsStore, StoreOperation, delete_preset, preset_entries, rename_preset, reset_operation,
     save_preset,
@@ -73,8 +73,8 @@ impl AppState {
     /// now shows only in the Colours page's preview.
     fn preview_seed(&mut self, draft: Option<SeedDraft>) {
         let look = &self.settings.effective.look;
-        self.settings.palette = palette_with_draft(look, draft, live_ground(look));
-        let colours = colours_model(look, draft);
+        let (palettes, colours) = (drawn_palettes(look, draft), colours_model(look, draft));
+        self.settings.take_palettes(palettes);
         for bar_instance in &self.bars {
             bar_instance.handle.invalidate_all();
         }

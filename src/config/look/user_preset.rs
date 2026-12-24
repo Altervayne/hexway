@@ -89,12 +89,13 @@ fn read_user_preset(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> 
 
 /// The keys a preset saved from `look` holds: every look and colour value it
 /// shows, both grounds' surfaces and text among them, so the preset brings
-/// that look back whatever changes later. Never the mode.
+/// that look back whatever changes later, and the styles that wait under
+/// glass. Never the mode.
 pub fn preset_entries(look: &EffectiveLook) -> Vec<(SettingKey, String)> {
     let mut entries = vec![
         (SettingKey::Form, look.form.token().to_owned()),
-        (SettingKey::BarStyle, look.bar_style.token().to_owned()),
-        (SettingKey::StartStyle, look.start_style.token().to_owned()),
+        (SettingKey::BarStyle, look.own_styles.bar.token().to_owned()),
+        (SettingKey::StartStyle, look.own_styles.start.token().to_owned()),
         (SettingKey::Details, look.details.text(&[])),
         (
             SettingKey::Thickness,
@@ -103,6 +104,13 @@ pub fn preset_entries(look: &EffectiveLook) -> Vec<(SettingKey, String)> {
         (SettingKey::Accent, look.accent.canonical_text()),
         (SettingKey::Surfaces, look.surfaces.canonical_text()),
     ];
+    if look.glass.is_on() {
+        entries.push((SettingKey::Style, look.glass.style.token().to_owned()));
+        entries.push((SettingKey::Material, look.glass.material.token().to_owned()));
+    }
+    if look.glass.shows_lens() {
+        entries.push((SettingKey::LensColour, look.glass.lens_colour.canonical_text()));
+    }
     if let Some(text) = look.text {
         entries.push((SettingKey::Text, text.canonical_text()));
     }

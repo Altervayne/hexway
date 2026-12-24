@@ -11,7 +11,7 @@ use super::screens::{KnownScreen, MainScreen, main_away, screen_places};
 use super::watch_restart::WatchRestarts;
 use crate::app::settings_watch::WatchSlot;
 use crate::app::request_worker::OutcomeQueue;
-use crate::app::theme_choice::{THEME_RULES, instrument_palette, palette_for};
+use crate::app::theme_choice::{DrawnPalettes, THEME_RULES, drawn_palettes, instrument_palette};
 use crate::config::{
     BarRecord, ConfigFile, EffectiveSettings,
     BarContext, NetFacts, Resolved, SaveOutcome, SaveRefused, ScreenFacts, SettingsPaths,
@@ -49,6 +49,8 @@ pub(super) struct LiveSettings {
     /// bars' screen indices point into it.
     pub(super) screens: Vec<KnownScreen>,
     pub(super) palette: Palette,
+    /// What the bars draw with: `palette`, but for a look of glass.
+    pub(super) bar_palette: Palette,
     /// The dark-ground palette of the same look, for what lies over the
     /// screen's own content.
     pub(super) instrument_palette: InstrumentPalette,
@@ -91,12 +93,14 @@ impl LiveSettings {
         } = startup;
         let system_uses_light = system_uses_light_theme();
         let resolved = resolve_live(&config_file, session.store(), screens, main, (true, false, system_uses_light));
+        let DrawnPalettes { main: palette, bar: bar_palette } = drawn_palettes(&resolved.settings.look, None);
         let mut live = LiveSettings {
             config_file,
             config_file_bytes,
             session,
             paths,
-            palette: palette_for(&resolved.settings.look),
+            palette,
+            bar_palette,
             instrument_palette: InstrumentPalette::new(instrument_palette(&resolved.settings.look)),
             system_uses_light,
             effective: resolved.settings.clone(),
@@ -128,12 +132,18 @@ impl LiveSettings {
         let resolved = resolve_live(&self.config_file, store, screens, main, facts);
         self.net = resolved.net;
         let look_changed = resolved.settings.look != self.effective.look;
-        self.palette = palette_for(&resolved.settings.look);
+        self.take_palettes(drawn_palettes(&resolved.settings.look, None));
         self.instrument_palette = InstrumentPalette::new(instrument_palette(&resolved.settings.look));
         self.effective = resolved.settings;
         self.screens = screens.to_vec();
         self.show_reports(resolved.colour_reports, resolved.kept_bar_device_name);
         look_changed
+    }
+
+    /// Draw with `palettes` from the next frame on.
+    pub(super) fn take_palettes(&mut self, palettes: DrawnPalettes) {
+        let DrawnPalettes { main, bar } = palettes;
+        (self.palette, self.bar_palette) = (main, bar);
     }
 
     /// Print each resolver line that was not printed last time.

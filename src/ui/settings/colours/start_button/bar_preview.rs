@@ -1,6 +1,6 @@
 //! The Start button page's preview: the main bar's Start button in three
 //! still views, at rest, pointed at and with Start open, each painted by the
-//! bar's own painter on a sample of the button as that bar last laid it out,
+//! bar's own painter, in the bar's colours, on a sample of the button as that bar last laid it out,
 //! at true size, its name under it. The views sit side by side and wrap
 //! where the window is narrow. The button shows the look the page holds now,
 //! letters typed and not yet applied among it. Without a main bar that drew,
@@ -89,14 +89,15 @@ impl SettingsView {
         if let Some(request) = sample.wanted_picture(context.dpi_scale()) {
             self.want_picture(request);
         }
+        let bar_palette = self.model.colours.bar;
         let view = slice.view();
         let per_line = per_line(view.width(), bounds.width());
         let origin = LogicalPoint { x: view.left, y: view.top };
         for (index, shown) in VIEWS.into_iter().enumerate() {
             let cell = view_box(bounds, (view.width(), view.height()), per_line, index);
             let frame = self.plate(cell, 8.0);
-            context.fill_shape(&frame, Fill::Solid(palette.surface_base))?;
-            context.with_viewport(cell, origin, |context| sample.paint(context, palette, shown))?;
+            context.fill_shape(&frame, Fill::Solid(bar_palette.surface_base))?;
+            context.with_viewport(cell, origin, |context| sample.paint(context, &bar_palette, shown))?;
             context.outline_shape(&frame, palette.stroke_subtle)?;
             let name = LogicalRect {
                 top: cell.bottom + 2.0,

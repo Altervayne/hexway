@@ -138,9 +138,9 @@ use paths::hexway_folder;
 pub use paths::{default_config_path, default_settings_paths};
 pub use settings_reload::settings_changed_on_disk;
 pub use look::{
-    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, ColourMode, CuratedAccent, Detail, Details, GroundToken,
+    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, ColourMode, CuratedAccent, Detail, Details, EffectiveGlass, GroundToken,
     ICON_ROW_CAP, LightFamilyToken, LightSurfaceSetting, LookPreset,
-    DockStart, LanguageSetting, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonLook, StartButtonMode, StartButtonSearch,
+    DockStart, LanguageSetting, MaterialToken, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonLook, StartButtonMode, StartButtonSearch,
     HexColour, SurfaceFamilyToken, SurfaceSetting, UserPreset, delete_preset, preset_entries,
     rename_preset, save_preset, with_object_colour,
 };
@@ -149,6 +149,8 @@ pub use resolve::{
     StartNet, StartReach, kept_bar_message, profile_lineup, resolve_with, start_reach, status_reachable,
 };
 pub use resolve::{ClampedSeed, ThemeGround, ThemeRules};
+#[cfg(test)]
+pub use look::LookStyle;
 #[cfg(test)]
 pub use resolve::RefusedAccent;
 pub use screens::{

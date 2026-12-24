@@ -10,12 +10,13 @@
 // -- Crate Imports --
 use crate::config::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
 use crate::config::look::{
-    AccentSeed, AccentSetting, CuratedAccent, GroundToken, HexColour, LightSurfaceSetting, SECTION_COLORS,
+    AccentSeed, AccentSetting, CuratedAccent, EffectiveGlass, GroundToken, HexColour, LightSurfaceSetting, SECTION_COLORS,
     SettingKey, SurfaceSetting,
 };
 
 /// The surfaces and the text an accent is drawn on: both grounds' own, and
-/// the ground in effect, whose surfaces and text the accent is judged on.
+/// the ground in effect, whose surfaces and text the accent is judged on, or
+/// the glass, which has its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ThemeGround {
     pub ground: GroundToken,
@@ -23,6 +24,7 @@ pub struct ThemeGround {
     pub text: Option<HexColour>,
     pub light_surfaces: LightSurfaceSetting,
     pub light_text: Option<HexColour>,
+    pub glass: EffectiveGlass,
 }
 
 /// A seed the renderer holds in a range.
@@ -32,11 +34,13 @@ pub enum ClampedSeed {
     Text,
     LightSurfaces,
     LightText,
+    /// The lens's colour.
+    Lens,
 }
 
 /// The renderer's colour rules, injected by the app so `config` names no
 /// render type: its verdict on an accent over a ground, and the colour it
-/// draws a surface or text seed with.
+/// draws a seed with.
 #[derive(Clone, Copy, Debug)]
 pub struct ThemeRules {
     pub accent: fn(AccentSeed, &ThemeGround) -> Result<(), AccentRefusal>,
@@ -87,6 +91,7 @@ pub(super) fn drawn_seed(
         ClampedSeed::Text => SettingKey::Text,
         ClampedSeed::LightSurfaces => SettingKey::LightSurfaces,
         ClampedSeed::LightText => SettingKey::LightText,
+        ClampedSeed::Lens => SettingKey::LensColour,
     };
     let diagnostic = Diagnostic::new(
         written.line_number,

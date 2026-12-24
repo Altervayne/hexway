@@ -6,6 +6,7 @@
 use super::accent::AccentSeed;
 use super::colors::read_colour_seeds;
 use super::details::Details;
+use super::glass_keys::read_glass_keys;
 use super::light_colors::{ColourMode, KEY_MODE};
 use super::look_keys::{
     AccentSetting, COLORS_KEYS, KEY_ACCENT, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_MOTION,
@@ -109,6 +110,7 @@ pub(in crate::config) fn read_look_keys(
         diagnostics,
     )
     .map(|(style, _)| style);
+    read_glass_keys(section, fallback, &mut layer.glass, diagnostics);
     read_start_button_keys(section, &mut layer.start_button, diagnostics);
 }
 

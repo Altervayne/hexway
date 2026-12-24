@@ -15,7 +15,9 @@ use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use super::cell_id;
 use crate::render::DpiScale;
+use crate::render::theme::{Palette, Rgb8};
 use crate::tray::{TrayPicture, relative_luminance};
+use crate::ui::tray_picture_key;
 
 /// How many pictures that never read are remembered.
 const UNREADABLE_KEPT: usize = 64;
@@ -27,24 +29,36 @@ fn answered(asked: &mut Vec<u64>, key: u64) -> bool {
     before != asked.len()
 }
 
+/// The ink a dark tray glyph is drawn in on `palette`, as `0xRRGGBB`.
+pub(super) fn tray_ink(palette: &Palette) -> u32 {
+    let ink = Rgb8::from_color(palette.text_primary);
+    u32::from(ink.red) << 16 | u32::from(ink.green) << 8 | u32::from(ink.blue)
+}
+
 impl AppState {
     /// Ask for every tray picture the bar at `index` draws that the device
-    /// does not hold and no request is out for.
+    /// does not hold and no request is out for, and, where the bar has an ink
+    /// of its own, the same pictures for the face, the banners and a drag.
     pub(super) fn request_tray_pictures(&mut self, index: usize) {
         let Some(bar) = self.bars.get(index) else {
             return;
         };
         let wanted = bar.bar.wanted_tray_pictures(DpiScale::from_dots_per_inch(bar.dpi));
-        self.request_pictures_of(index, wanted);
+        let (palette, bar_palette) = (self.settings.palette, self.settings.bar_palette);
+        let ink = tray_ink(&palette);
+        if ink != tray_ink(&bar_palette) {
+            let inked = wanted.iter().map(|(serial, pixels, _)| (*serial, *pixels, tray_picture_key(*serial, *pixels, ink)));
+            self.request_pictures_of(index, inked.collect(), &palette);
+        }
+        self.request_pictures_of(index, wanted, &bar_palette);
     }
 
-    /// Ask for the tray pictures in `wanted`, as `(serial, pixels, key)`, for
-    /// the bar at `index`'s colours.
-    pub(super) fn request_pictures_of(&mut self, index: usize, wanted: Vec<(u64, u32, u64)>) {
+    /// Ask for the tray pictures in `wanted`, as `(serial, pixels, key)`, to
+    /// be drawn on `palette`; none without a bar at `index`.
+    pub(super) fn request_pictures_of(&mut self, index: usize, wanted: Vec<(u64, u32, u64)>, palette: &Palette) {
         if index >= self.bars.len() {
             return;
         }
-        let palette = self.settings.palette;
         let channel = |value: f32| (value * 255.0).round().clamp(0.0, 255.0) as u8;
         let ink = (channel(palette.text_primary.red), channel(palette.text_primary.green), channel(palette.text_primary.blue));
         let surface = relative_luminance(palette.surface_base.red, palette.surface_base.green, palette.surface_base.blue);

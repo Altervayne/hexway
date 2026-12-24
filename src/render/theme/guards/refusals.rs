@@ -81,11 +81,21 @@ pub fn accent_verdict_on(surfaces: &Palette, accent: Rgb8) -> Result<(), AccentR
     verdict_of(accent_refusal_on(surfaces, AccentChoice::Custom(accent)))
 }
 
+/// The accent half of the guards on `palette` as it is drawn.
+pub fn drawn_accent_verdict(palette: &Palette) -> Result<(), AccentRefusalKind> {
+    verdict_for(failed_accent_rule(palette))
+}
+
 /// A refusal as the reason it gives.
 fn verdict_of(refusal: Option<ThemeRefusal>) -> Result<(), AccentRefusalKind> {
-    match refusal {
+    verdict_for(refusal.map(|refusal| refusal.failed))
+}
+
+/// The accent rule broken, as the reason it gives.
+fn verdict_for(failed: Option<CheckKind>) -> Result<(), AccentRefusalKind> {
+    match failed {
         None => Ok(()),
-        Some(refusal) => Err(match refusal.failed {
+        Some(failed) => Err(match failed {
             CheckKind::TextOnAccent => AccentRefusalKind::NoReadableText,
             CheckKind::AccentVersusAlert => AccentRefusalKind::TooCloseToAlert,
             _ => AccentRefusalKind::TooFaint,
@@ -106,21 +116,22 @@ pub fn accent_suggestions(surfaces: &Palette, accent: Rgb8) -> Vec<Rgb8> {
     })
 }
 
+/// The accent rule `palette` breaks, a clash with the alert before the others:
+/// it is the one with suggestions.
+fn failed_accent_rule(palette: &Palette) -> Option<CheckKind> {
+    let checks = check_theme(palette);
+    [CheckKind::AccentVersusAlert, CheckKind::AccentOnPanels, CheckKind::TextOnAccent]
+        .into_iter()
+        .find(|kind| checks.check(*kind).is_some_and(|check| !check.passes))
+}
+
 /// The refusal of `accent`, if the palette it derives on `surfaces`, on
 /// their ground, breaks an accent rule.
 pub(in crate::render::theme) fn accent_refusal_on(
     surfaces: &Palette,
     accent: AccentChoice,
 ) -> Option<ThemeRefusal> {
-    let checks = check_theme(&palette_on(*surfaces, Ground::of(surfaces), accent));
-    // A clash with the alert is named first: it is the one with suggestions.
-    let failed = [
-        CheckKind::AccentVersusAlert,
-        CheckKind::AccentOnPanels,
-        CheckKind::TextOnAccent,
-    ]
-    .into_iter()
-    .find(|kind| checks.check(*kind).is_some_and(|check| !check.passes))?;
+    let failed = failed_accent_rule(&palette_on(*surfaces, Ground::of(surfaces), accent))?;
     let suggestions = if failed == CheckKind::AccentVersusAlert {
         let hsl = accent.ramp().base.to_hsl();
         [

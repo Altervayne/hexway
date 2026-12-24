@@ -13,7 +13,7 @@ use crate::config::hives::HiveMode;
 use crate::config::ring::{RingSize, SideButton, shape_token};
 use crate::config::look::{
     AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, DockStart, KEY_BAND, LanguageSetting, LightSurfaceSetting,
-    LookPreset, HexColour, MotionSetting, PanelSide, SECTION_START, SideItem, StartButtonMode,
+    LookPreset, LookStyle, HexColour, MaterialToken, MotionSetting, PanelSide, SECTION_START, SideItem, StartButtonMode,
     StartButtonSearch, SurfaceSetting, object_colours_text,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
@@ -29,6 +29,12 @@ pub enum Edit {
     Form(BarForm),
     BarStyle(BarStyle),
     StartStyle(BarStyle),
+    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
+    Style(LookStyle),
+    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
+    Material(MaterialToken),
+    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
+    LensColour(HexColour),
     /// The details chosen, and the tokens of the value written now that this
     /// build cannot read.
     Details {
@@ -192,6 +198,8 @@ impl Edit {
             Edit::Preset(preset) => preset.token().to_owned(),
             Edit::Form(form) => form.token().to_owned(),
             Edit::BarStyle(style) | Edit::StartStyle(style) => style.token().to_owned(),
+            Edit::Style(style) => style.token().to_owned(),
+            Edit::Material(material) => material.token().to_owned(),
             Edit::Details { details, unread } => details.text(unread),
             Edit::Thickness(thickness) => thickness.to_string(),
             Edit::Width(width) => width.token().to_owned(),
@@ -235,7 +243,7 @@ impl Edit {
             Edit::StartButtonZoom(zoom) | Edit::AccountPictureZoom(zoom) => fraction_text(*zoom),
             Edit::Surfaces(surfaces) => surfaces.canonical_text(),
             Edit::LightSurfaces(surfaces) => surfaces.canonical_text(),
-            Edit::Text(text) | Edit::LightText(text) => text.canonical_text(),
+            Edit::Text(text) | Edit::LightText(text) | Edit::LensColour(text) => text.canonical_text(),
             Edit::Mode(mode) => mode.token().to_owned(),
             Edit::ObjectColors(colours) => object_colours_text(colours),
             Edit::UserPreset(id) => format!("preset.{id}"),

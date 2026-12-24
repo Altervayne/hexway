@@ -1,0 +1,191 @@
+//! The palettes of a material: the bar's, which stands on the bar's own tint
+//! and ink, and the one every other surface takes. Both are built on the
+//! opaque colours that stand in for tint and blur, and their inks, accent and
+//! status colours are the ones that also hold on the tint over anything.
+
+// -- Crate Imports --
+use super::super::color_math::Rgb8;
+use super::super::derive::{AccentChoice, drawn_accent, palette_on};
+use super::super::ground::Ground;
+use super::super::guards::{AccentRefusalKind, drawn_accent_verdict};
+use super::super::logo_inks::LogoInks;
+use super::super::palette::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette, SCRIM_ALPHA};
+use super::super::presets::AccentPreset;
+use super::super::surfaces::critical_on;
+use super::colour::{BLACK, Levels, WHITE, contrast, levels, luminance, nudged, over, rounded};
+use super::solver::{GlassMaterial, GlassSurface, MARK, ON_PLATE, TILE, glass_tints, worst_kept};
+use crate::render::color::Color;
+
+/// How far a dark panel's base is deeper than the panel, and a light one's.
+const DARK_BASE: f64 = 0.2;
+const LIGHT_BASE: f64 = 0.04;
+
+/// How much ink each opaque role carries over the ground.
+const PRESSED: f64 = 0.12;
+const TILE_PRESSED: f64 = 0.10;
+const HAIRLINE: f64 = 0.14;
+const STRONG_LINE: f64 = 0.30;
+const TRACK: f64 = 0.10;
+const FILL: f64 = 0.60;
+const DISABLED: f64 = 0.42;
+
+/// How far an island's gradient runs either side of its ground.
+const GRADIENT: f64 = 0.02;
+
+/// The least contrast of the logo's inks on the opaque ground.
+const LOGO: f64 = 3.0;
+
+/// The palettes one material draws with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlassPalettes {
+    /// The bar and the dock.
+    pub bar: Palette,
+    /// Start, menus, panels, windows and everything else.
+    pub panel: Palette,
+}
+
+/// The palettes of `material` on `ground`. The person's accent stays; on the
+/// lens, whose colour is the accent, the bar marks in its ink and the panels
+/// in the lens's colour, moved until it reads. The logo follows the person's
+/// accent everywhere.
+pub fn glass_palettes(material: GlassMaterial, ground: Ground, accent: AccentChoice) -> GlassPalettes {
+    let tints = glass_tints(material, ground);
+    let (bar, panel) = match material {
+        GlassMaterial::Lens(_) => (AccentChoice::Custom(tints.bar.ink), AccentChoice::Custom(tints.bar.tint)),
+        GlassMaterial::Frosted | GlassMaterial::Smoked => (accent, accent),
+    };
+    // The lens's ink, and not the mode, says which way its bar runs.
+    let bar_ground = if luminance(levels(tints.bar.ink)) > luminance(levels(tints.bar.solid)) { Ground::Dark } else { Ground::Light };
+    GlassPalettes {
+        bar: palette(&tints.bar, levels(tints.bar.solid), bar_ground, (bar, accent)),
+        panel: palette(&tints.panel, panel_base(&tints.panel, ground), ground, (panel, accent)),
+    }
+}
+
+/// Whether `accent` is kept on `material`, judged as the bar and the panels
+/// draw it. The lens shows it in the logo alone, held readable there, so any
+/// is kept.
+pub fn glass_accent_verdict(material: GlassMaterial, ground: Ground, accent: AccentChoice) -> Result<(), AccentRefusalKind> {
+    if matches!(material, GlassMaterial::Lens(_)) {
+        return Ok(());
+    }
+    let GlassPalettes { bar, panel } = glass_palettes(material, ground, accent);
+    drawn_accent_verdict(&panel).and_then(|()| drawn_accent_verdict(&bar))
+}
+
+/// The ground under a panel's cards: a step deeper than the panel.
+fn panel_base(panel: &GlassSurface, ground: Ground) -> Levels {
+    match ground {
+        Ground::Dark => over(BLACK, DARK_BASE, levels(panel.solid)),
+        Ground::Light => over(levels(panel.ink), LIGHT_BASE, levels(panel.solid)),
+    }
+}
+
+fn palette(surface: &GlassSurface, base: Levels, ground: Ground, (accent, logo): (AccentChoice, AccentChoice)) -> Palette {
+    let accent = readable_accent(surface, ground, accent);
+    let drawn = palette_on(standing_on(surface, base, ground), ground, accent);
+    let status = |colour: Color| legible(Rgb8::from_color(colour), surface, ON_PLATE).to_color();
+    Palette {
+        accent_open: open_wash(&drawn),
+        status_critical: status(drawn.status_critical),
+        status_paused: status(drawn.status_paused),
+        logo: logo_inks(logo, ground, surface),
+        ..drawn
+    }
+}
+
+/// The accent's wash behind a button that calls or is open, as strong as the
+/// text over it allows: a lens marks in its ink, so its wash darkens or
+/// lightens the bar toward its own text.
+fn open_wash(palette: &Palette) -> Color {
+    let of = |color: Color| levels(Rgb8::from_color(color));
+    let inks = [palette.text_primary, palette.text_secondary].map(of);
+    let grounds = [palette.surface_base, palette.raised_top, palette.raised_bottom].map(of);
+    let reads = |share: f32| {
+        let washed = grounds.map(|ground| levels(rounded(over(of(palette.accent), f64::from(share), ground))));
+        washed.iter().all(|ground| inks.iter().all(|ink| contrast(*ink, *ground) >= ON_PLATE))
+    };
+    let full = (palette.accent_open.alpha * 100.0).round() as u8;
+    let share = (0..=full).rev().map(|percent| f32::from(percent) / 100.0).find(|share| reads(*share));
+    palette.accent_open.with_alpha(share.unwrap_or(0.0))
+}
+
+/// The surfaces and the text of `surface`, `base` under them; the accent's
+/// roles are still the ground's own.
+fn standing_on(surface: &GlassSurface, base: Levels, ground: Ground) -> Palette {
+    let (solid, ink) = (levels(surface.solid), levels(surface.ink));
+    let shade = |colour: Levels| rounded(colour).to_color();
+    let inked = |strength: f64| shade(over(ink, strength, solid));
+    let (primary, second) = (surface.ink.to_color(), surface.second_ink.to_color());
+    let tile = over(ink, TILE, solid);
+    let own = ground.base();
+    Palette {
+        surface_base: shade(base),
+        surface_raised: shade(solid),
+        surface_control: shade(over(ink, f64::from(HOVER_VEIL_ON_SURFACE), base)),
+        surface_pressed: shade(over(ink, PRESSED, base)),
+        raised_top: shade(over(WHITE, GRADIENT, solid)),
+        raised_bottom: shade(over(BLACK, GRADIENT, solid)),
+        meter_track: inked(TRACK),
+        meter_fill: inked(FILL),
+        stroke_subtle: inked(HAIRLINE),
+        stroke_strong: inked(STRONG_LINE),
+        text_primary: primary,
+        // A third ink would fall under the contrast text keeps over anything.
+        text_secondary: second,
+        text_tertiary: second,
+        text_disabled: inked(DISABLED),
+        status_critical: critical_on(surface.solid, ground),
+        texture_dot: primary.with_alpha(own.texture_dot.alpha),
+        hide_tint: primary.with_alpha(own.hide_tint.alpha),
+        plate_rest: shade(tile),
+        plate_hover: shade(over(ink, f64::from(HOVER_VEIL_ON_PLATE), tile)),
+        plate_pressed: inked(TILE_PRESSED),
+        hover_veil: primary,
+        scrim: shade(base).with_alpha(SCRIM_ALPHA),
+        ..own
+    }
+}
+
+/// The accent as chosen when it reads on `surface`, else its nearest shade
+/// that does.
+fn readable_accent(surface: &GlassSurface, ground: Ground, accent: AccentChoice) -> AccentChoice {
+    let drawn = drawn_accent(accent, ground, surface.solid);
+    let read = legible(drawn, surface, ON_PLATE);
+    if read == drawn { accent } else { AccentChoice::Custom(read) }
+}
+
+/// `colour`, its lightness moved toward the ink until it reaches `ratio` on
+/// the opaque ground and a mark's contrast on the tint over anything; the ink
+/// itself when no shade of it does.
+fn legible(colour: Rgb8, surface: &GlassSurface, ratio: f64) -> Rgb8 {
+    let reads = |shade: Rgb8| {
+        contrast(levels(shade), levels(surface.solid)) >= ratio && worst_kept(levels(shade), surface) >= MARK
+    };
+    shades(colour, surface).find(|shade| reads(*shade)).unwrap_or(surface.ink)
+}
+
+/// `colour` as it is, then its shades toward the ink of `surface`.
+fn shades(colour: Rgb8, surface: &GlassSurface) -> impl Iterator<Item = Rgb8> {
+    const FINEST: f64 = 0.01;
+    let toward = if luminance(levels(surface.ink)) > luminance(levels(surface.solid)) { FINEST } else { -FINEST };
+    std::iter::once(colour).chain((1..=100).map(move |step| rounded(nudged(levels(colour), toward * f64::from(step)))))
+}
+
+/// The logo's inks for `accent`, each moved until it reads on the opaque
+/// ground.
+fn logo_inks(accent: AccentChoice, ground: Ground, surface: &GlassSurface) -> LogoInks {
+    let corridor = accent == AccentChoice::Preset(AccentPreset::Corridor);
+    let inks = LogoInks::derive(accent.ramp().base, corridor, ground, surface.solid);
+    let read = |ink: Color| {
+        let reads = |shade: &Rgb8| contrast(levels(*shade), levels(surface.solid)) >= LOGO;
+        shades(Rgb8::from_color(ink), surface).find(reads).unwrap_or(surface.ink).to_color()
+    };
+    LogoInks {
+        brackets: read(inks.brackets),
+        bar: read(inks.bar),
+        motif: read(inks.motif),
+        petal_near: read(inks.petal_near),
+        petal_far: read(inks.petal_far),
+    }
+}

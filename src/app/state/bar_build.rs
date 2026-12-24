@@ -51,7 +51,7 @@ impl AppState {
             self.follow_start_slice(index);
             return;
         }
-        match bar_instance.draw(&self.render_device, &self.settings.palette, self.motion_scale) {
+        match bar_instance.draw(&self.render_device, &self.settings.bar_palette, self.motion_scale) {
             Ok(()) if !bar_instance.shown => {
                 bar_instance.window.show();
                 bar_instance.shown = true;
