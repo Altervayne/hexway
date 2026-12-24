@@ -1,16 +1,21 @@
 //! `index.hbx`: the letters `HXBX`, a 16-bit schema, the 8-bit classifier
 //! version, then one sealed body of tagged records: an item, a deleted item
-//! whose file is still there, or that the list was rebuilt and nobody was told
+//! whose file is still there, one set aside as damaged and when, the limits last
+//! applied, the clock's marks, or that the list was rebuilt and nobody was told
 //! yet. The bytes before the body are its context, so a change to them does
 //! not open. The schema rises only for a change an older build must not write
 //! over.
 
 // -- Crate Imports --
-use super::contents::{Contents, Entry, StoreCondition, TAG_DELETED, TAG_ITEM, TAG_REBUILT};
+use super::contents::{
+    ClockMarks, ClockMove, Contents, Entry, StoreCondition, TAG_APPLIED, TAG_ASIDE, TAG_CLOCK, TAG_CLOCK_RUN, TAG_DELETED,
+    TAG_ITEM, TAG_REBUILT,
+};
 use super::outcome::StoreError;
 use super::sealer::{SealError, Sealer};
 use super::stored_item::decode as decode_item;
 use super::tagged::{Malformed, Record, array, records};
+use crate::hexboard::Limits;
 
 const MAGIC: &[u8; 4] = b"HXBX";
 const SCHEMA: u16 = 1;
@@ -90,6 +95,30 @@ fn read_body(body: &[u8]) -> Result<Contents, Malformed> {
             (TAG_DELETED, _) => {
                 contents.deleted.insert(u64::from_le_bytes(array(value)?));
             }
+            (TAG_APPLIED, _) => {
+                let [a, b, c, d, e, f, g, h, bytes @ ..] = array::<16>(value)?;
+                contents.applied = Some(Limits {
+                    max_items: u32::from_le_bytes([a, b, c, d]),
+                    max_age_days: u32::from_le_bytes([e, f, g, h]),
+                    max_total_bytes: u64::from_le_bytes(bytes),
+                });
+            }
+            (TAG_CLOCK, _) => {
+                let (seen, before) = two(value)?;
+                let before = (before > 0).then_some(before);
+                contents.clock = Some(ClockMarks { seen, before, right_for: 0, moved: None });
+            }
+            (TAG_CLOCK_RUN, _) => {
+                let bytes = array::<24>(value)?;
+                let (at, ran) = two(&bytes[8..])?;
+                if let Some(clock) = &mut contents.clock {
+                    clock.right_for = u64::from_le_bytes(array(&bytes[..8])?);
+                    clock.moved = (at > 0).then_some(ClockMove { at, ran });
+                }
+            }
+            (TAG_ASIDE, _) => {
+                contents.aside.extend([two(value)?]);
+            }
             _ => match decode_item(value) {
                 Ok((item, unknown)) if tag == TAG_ITEM => contents.entries.push(Entry::new(item, unknown)),
                 _ => contents.others.push(Record { tag, value: value.to_vec() }),
@@ -97,4 +126,10 @@ fn read_body(body: &[u8]) -> Result<Contents, Malformed> {
         }
     }
     Ok(contents)
+}
+
+/// The two numbers `value` holds.
+fn two(value: &[u8]) -> Result<(u64, u64), Malformed> {
+    let [first @ .., _, _, _, _, _, _, _, _] = array::<16>(value)?;
+    Ok((u64::from_le_bytes(first), u64::from_le_bytes(array(&value[8..])?)))
 }

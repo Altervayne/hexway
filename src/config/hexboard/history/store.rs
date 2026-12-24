@@ -24,6 +24,10 @@ pub struct HistoryStore {
     pub(super) suspect: BTreeSet<u64>,
     /// Items whose file this store wrote and no save has listed yet.
     pub(super) added: BTreeSet<u64>,
+    /// Whether this process alone adds items now.
+    pub(super) alone: bool,
+    /// How the store read, and what did not, when it was last said.
+    said: Option<(StoreCondition, usize)>,
     /// Whether the last list handed out said that it was rebuilt.
     pub(super) told: bool,
 }
@@ -37,8 +41,16 @@ impl HistoryStore {
             key: HeldKey::new(keeper),
             suspect: BTreeSet::new(),
             added: BTreeSet::new(),
+            alone: false,
+            said: None,
             told: false,
         }
+    }
+
+    /// Say whether this process alone adds items, as the one that holds the
+    /// right to record does. A file nothing lists is then listed at once.
+    pub fn set_alone(&mut self, alone: bool) {
+        self.alone = alone;
     }
 
     /// Read the list, writing nothing. A store that does not read is empty,
@@ -49,24 +61,27 @@ impl HistoryStore {
             eprintln!("hexway: the clipboard history could not be read: {error}");
             Contents::holding_nothing(StoreCondition::Unavailable)
         });
+        self.told = contents.condition == StoreCondition::Rebuilt;
+        if self.said.replace((contents.condition, contents.unread)) == Some((contents.condition, contents.unread)) {
+            return contents;
+        }
         match contents.condition {
             StoreCondition::KeyLost => {
                 eprintln!("hexway: the clipboard history's key does not open for this account; its files are kept");
             }
             StoreCondition::Rebuilt => {
-                eprintln!("hexway: some of the clipboard history was listed again from its items, without their pins");
+                eprintln!("hexway: the clipboard history was listed again from its items, without their pins");
             }
             _ => {}
         }
         if contents.unread > 0 {
             eprintln!("hexway: {} clipboard history items could not be read now; they are kept", contents.unread);
         }
-        self.told = contents.condition == StoreCondition::Rebuilt;
         contents
     }
 
     pub(super) fn read(&mut self, now: u64) -> Result<Contents, StoreError> {
-        read_store(&self.files, &mut self.key, &Waiting { added: &self.added, now })
+        read_store(&self.files, &mut self.key, &Waiting { added: &self.added, alone: self.alone, now })
     }
 
     /// The thumbnail of `id`, if it has one. A damaged one is no damage to

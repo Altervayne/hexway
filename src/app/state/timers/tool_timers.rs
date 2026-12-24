@@ -1,7 +1,8 @@
 //! The host timers of the screen tools: the wait for a grab's frozen
 //! screens, the rest before a bar control's tip, the overlay's cues,
-//! Hexsnap's chip, a recording's run, and the step of the modules history
-//! window's Undo. They route through one tick of the app-wide table.
+//! Hexsnap's chip, a recording's run, the step of the modules history
+//! window's Undo, and the clipboard history's next write. They route through one
+//! tick of the app-wide table.
 
 // -- Crate Imports --
 use crate::platform::TimerId;
@@ -29,6 +30,8 @@ pub(in crate::app::state) const EDITOR_FOLLOW_TIMER: TimerId = TimerId(64);
 /// The repeating blink, on a Hexsnap editor's own window, of an open text
 /// box's caret; the editor routes it.
 pub(in crate::app::state) const EDITOR_CARET_TIMER: TimerId = TimerId(66);
+/// The end of the wait before the clipboard history's index is written.
+pub(in crate::app::state) const CLIPBOARD_SAVE_TIMER: TimerId = TimerId(73);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +48,8 @@ pub(in crate::app::state) enum ToolTick {
     Recording,
     /// A step of the history window's Undo, notice or confirm.
     HistoryUndo,
+    /// The clipboard history's index is due to be written.
+    ClipboardSave,
 }
 
 /// The work `timer` asks for, when it is one of these.
@@ -56,6 +61,7 @@ pub(in crate::app::state) fn tool_tick(timer: TimerId) -> Option<ToolTick> {
         SNAP_CHIP_TIMER => Some(ToolTick::SnapChip),
         RECORDING_TIMER => Some(ToolTick::Recording),
         HISTORY_UNDO_TIMER => Some(ToolTick::HistoryUndo),
+        CLIPBOARD_SAVE_TIMER => Some(ToolTick::ClipboardSave),
         _ => None,
     }
 }

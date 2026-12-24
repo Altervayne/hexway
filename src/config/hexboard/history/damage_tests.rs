@@ -103,6 +103,51 @@ fn a_damaged_item_is_marked_and_its_file_renamed_and_nothing_else_moves() {
 }
 
 #[test]
+fn a_damaged_item_goes_a_week_after_a_trusted_clock_first_saw_it_whatever_its_file_says() {
+    let scratch = ScratchDirectory::new("hexboard_damage_ages");
+    let mut store = store(&scratch);
+    let bad = ingest(&mut store, 1);
+    ingest(&mut store, 2);
+    let blob = blob_path(&folder(&scratch), bad);
+    damage(&blob, 1);
+    // An old file, which may not even let its date be set.
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1);
+    std::fs::File::options().write(true).open(&blob).unwrap().set_modified(old).unwrap();
+    assert!(store.read_body(bad).is_err());
+    let day = 24 * 60 * 60 * 1000;
+    let mut left = |now: u64, trusted: bool| {
+        store.save(now, |contents| contents.drop_damage = trusted).unwrap().entries.len()
+    };
+    assert_eq!(left(NOW, true), 2, "set aside");
+    assert_eq!(left(NOW + 900 * day, false), 2, "a clock not trusted counts for nothing");
+    assert_eq!(left(NOW + day, true), 2, "the wait begins");
+    assert_eq!(left(NOW + 8 * day, true), 2);
+    assert_eq!(left(NOW + 900 * day, false), 2);
+    assert_eq!(left(NOW + 8 * day + 1, true), 1);
+    assert!(!set_aside(&blob).exists());
+}
+
+#[test]
+fn an_index_set_aside_goes_after_a_week_and_nothing_damaged_does_while_the_list_is_rebuilt() {
+    let scratch = ScratchDirectory::new("hexboard_index_ages");
+    let mut store = store(&scratch);
+    ingest(&mut store, 1);
+    damage(&folder(&scratch).join("index.hbx"), 1);
+    // Its file is dated by the disk, so this starts there too.
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let day = 24 * 60 * 60 * 1000;
+    let aside = folder(&scratch).join("index.hbx.bad");
+    store.save(now, |contents| contents.drop_damage = true).unwrap();
+    store.save(now + 8 * day, |contents| contents.drop_damage = true).unwrap();
+    assert!(aside.exists(), "nobody was told yet");
+    store.acknowledge(now).unwrap();
+    store.save(now + 6 * day, |contents| contents.drop_damage = true).unwrap();
+    assert!(aside.exists());
+    store.save(now + 8 * day, |contents| contents.drop_damage = true).unwrap();
+    assert!(!aside.exists());
+}
+
+#[test]
 fn a_damaged_thumbnail_does_not_damage_its_item() {
     let scratch = ScratchDirectory::new("hexboard_thumbnail_damaged");
     let mut store = store(&scratch);

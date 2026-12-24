@@ -1,7 +1,7 @@
 //! What the limits remove: unpinned items past the age, then past the count,
 //! then past the total size, the longest unused first. Pinned items are never
-//! removed, and pins have limits of their own. A plan removing many items is
-//! held for the person to confirm.
+//! removed, and pins have limits of their own. Many items that only a lowered
+//! limit removes wait for the person to agree; ordinary expiry never asks.
 
 // -- Crate Imports --
 use super::item::Item;
@@ -13,7 +13,7 @@ pub const REMOVALS_UNASKED: usize = 20;
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 /// The limits of the unpinned items.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub max_items: u32,
     /// 0 keeps items whatever their age.
@@ -21,39 +21,52 @@ pub struct Limits {
     pub max_total_bytes: u64,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plan {
-    /// The ids to remove, longest unused first.
+    /// The ids to remove now, longest unused first.
     pub removals: Vec<u64>,
-    /// Whether the person confirms before anything is removed.
-    pub held: bool,
+    /// How many more items go once the person agrees; 0 when none wait.
+    pub held: usize,
+    /// The limits in force once `removals` are gone, the next plan's `applied`.
+    pub applied: Limits,
 }
 
-/// What `limits` remove from `items` at `now`. A `now` before the newest use
-/// means the clock was set back, and no item is removed for its age.
-pub fn plan_retention(items: &[Item], limits: Limits, now: u64) -> Plan {
-    let mut unpinned: Vec<&Item> = items.iter().filter(|item| !item.pinned).collect();
+/// What `limits` remove from `items`. What the limits in force so far,
+/// `applied`, would remove too goes unasked, however many; when lower limits
+/// add more than a few to that, those wait and `applied` stay in force. `now`
+/// is `None` while the clock is not trusted, and no item is then removed for
+/// its age.
+pub fn plan_retention<Held: AsRef<Item>>(items: &[Held], limits: Limits, applied: Limits, now: Option<u64>) -> Plan {
+    let mut unpinned: Vec<&Item> = items.iter().map(AsRef::as_ref).filter(|item| !item.pinned).collect();
     // The list runs newest first, so among equal times the later goes first.
     unpinned.reverse();
     unpinned.sort_by_key(|item| item.used);
 
-    let clock_set_back = items.iter().any(|item| item.used > now);
+    let wanted = past(&unpinned, limits, now);
+    let usual = wanted.min(past(&unpinned, applied, now));
+    let held = if wanted - usual > REMOVALS_UNASKED { wanted - usual } else { 0 };
+    // An age not judged now is judged against the one before, once it can be.
+    let max_age_days = if now.is_some() { limits.max_age_days } else { applied.max_age_days };
+    Plan {
+        removals: unpinned[..wanted - held].iter().map(|item| item.id).collect(),
+        held,
+        applied: if held > 0 { applied } else { Limits { max_age_days, ..limits } },
+    }
+}
+
+/// How many of `unpinned`, longest unused first, `limits` remove.
+fn past(unpinned: &[&Item], limits: Limits, now: Option<u64>) -> usize {
     let age = u64::from(limits.max_age_days) * DAY_MS;
-    let aged = if age == 0 || clock_set_back {
-        0
-    } else {
-        unpinned.partition_point(|item| now.saturating_sub(item.used) > age)
-    };
+    let aged = now
+        .filter(|_| age > 0)
+        .map_or(0, |now| unpinned.partition_point(|item| now.saturating_sub(item.used) > age));
     let mut removed = aged.max(unpinned.len().saturating_sub(limits.max_items as usize));
     let mut total = unpinned[removed..].iter().fold(0u64, |total, item| total.saturating_add(item.bytes));
     while total > limits.max_total_bytes && removed < unpinned.len() {
         total = total.saturating_sub(unpinned[removed].bytes);
         removed += 1;
     }
-    Plan {
-        removals: unpinned[..removed].iter().map(|item| item.id).collect(),
-        held: removed > REMOVALS_UNASKED,
-    }
+    removed
 }
 
 /// Why an item cannot be pinned.
@@ -88,6 +101,11 @@ mod tests {
     const NOW: u64 = 100 * DAY_MS;
     const OPEN: Limits = Limits { max_items: 1000, max_age_days: 0, max_total_bytes: u64::MAX };
 
+    /// What `limits` in force all along remove at `now`.
+    fn removed(items: &[Item], limits: Limits, now: u64) -> Vec<u64> {
+        plan_retention(items, limits, limits, Some(now)).removals
+    }
+
     /// Items 1 to `count`, newest first, item `n` unused for `n` days.
     fn daily(count: u64) -> Vec<Item> {
         (1..=count).map(|day| sample(day, NOW - day * DAY_MS)).collect()
@@ -96,11 +114,11 @@ mod tests {
     #[test]
     fn each_limit_removes_the_longest_unused() {
         let items = daily(5);
-        assert!(plan_retention(&items, OPEN, NOW).removals.is_empty());
+        assert!(removed(&items, OPEN, NOW).is_empty());
         let age = Limits { max_age_days: 3, ..OPEN };
-        assert_eq!(plan_retention(&items, age, NOW).removals, [5, 4]);
-        assert_eq!(plan_retention(&items, Limits { max_items: 2, ..OPEN }, NOW).removals, [5, 4, 3]);
-        assert_eq!(plan_retention(&items, Limits { max_total_bytes: 4, ..OPEN }, NOW).removals, [5]);
+        assert_eq!(removed(&items, age, NOW), [5, 4]);
+        assert_eq!(removed(&items, Limits { max_items: 2, ..OPEN }, NOW), [5, 4, 3]);
+        assert_eq!(removed(&items, Limits { max_total_bytes: 4, ..OPEN }, NOW), [5]);
     }
 
     #[test]
@@ -110,7 +128,7 @@ mod tests {
         items[1].bytes = 10;
         let limits = Limits { max_items: 4, max_age_days: 5, max_total_bytes: 12 };
         // Six goes by age, five by count, then four, three and two by size.
-        assert_eq!(plan_retention(&items, limits, NOW).removals, [6, 5, 4, 3, 2]);
+        assert_eq!(removed(&items, limits, NOW), [6, 5, 4, 3, 2]);
     }
 
     #[test]
@@ -119,24 +137,45 @@ mod tests {
         items[2].pinned = true;
         items[2].bytes = 1000;
         let limits = Limits { max_items: 1, max_age_days: 1, max_total_bytes: 1 };
-        assert_eq!(plan_retention(&items, limits, NOW).removals, [2]);
+        assert_eq!(removed(&items, limits, NOW), [2]);
     }
 
     #[test]
-    fn a_plan_of_more_than_twenty_is_held() {
-        let items = daily(30);
-        let keep = |max_items| plan_retention(&items, Limits { max_items, ..OPEN }, NOW);
-        assert_eq!((keep(10).removals.len(), keep(10).held), (20, false));
-        assert_eq!((keep(9).removals.len(), keep(9).held), (21, true));
+    fn ordinary_expiry_never_waits_however_many_go() {
+        let items = daily(60);
+        let age = Limits { max_age_days: 30, ..OPEN };
+        let plan = plan_retention(&items, age, age, Some(NOW));
+        assert_eq!((plan.removals.len(), plan.held, plan.applied), (30, 0, age));
+        let raised = Limits { max_age_days: 35, ..OPEN };
+        let plan = plan_retention(&items, raised, age, Some(NOW));
+        assert_eq!((plan.removals.len(), plan.held, plan.applied), (25, 0, raised));
     }
 
     #[test]
-    fn a_clock_set_back_skips_the_age_limit_only() {
-        let items = daily(5);
-        let limits = Limits { max_items: 4, max_age_days: 1, max_total_bytes: u64::MAX };
-        assert_eq!(plan_retention(&items, limits, NOW - 2 * DAY_MS).removals, [5]);
-        let zero = Limits { max_age_days: 0, ..limits };
-        assert_eq!(plan_retention(&items, zero, NOW + 1000 * DAY_MS).removals, [5]);
+    fn more_than_twenty_that_only_a_lowered_limit_removes_wait_and_the_rest_go() {
+        let items = daily(60);
+        let applied = Limits { max_age_days: 50, ..OPEN };
+        let lower = |max_items| {
+            let limits = Limits { max_items, ..applied };
+            let plan = plan_retention(&items, limits, applied, Some(NOW));
+            (plan.removals.len(), plan.held, plan.applied == limits)
+        };
+        assert_eq!(lower(30), (30, 0, true), "twenty more are few");
+        assert_eq!(lower(29), (10, 21, false), "ten are past the age in force");
+    }
+
+    #[test]
+    fn an_untrusted_clock_removes_nothing_for_its_age_and_leaves_that_limit_unjudged() {
+        let items = daily(60);
+        let applied = Limits { max_age_days: 90, ..OPEN };
+        let lowered = Limits { max_age_days: 1, max_items: 55, ..OPEN };
+        let plan = plan_retention(&items, lowered, applied, None);
+        assert_eq!((plan.removals.len(), plan.held), (5, 0));
+        assert_eq!(plan.applied, Limits { max_items: 55, ..applied });
+        let judged = plan_retention(&items[..55], lowered, plan.applied, Some(NOW));
+        assert_eq!((judged.removals.len(), judged.held), (0, 54));
+        let zero = Limits { max_age_days: 0, ..OPEN };
+        assert!(removed(&items, zero, NOW + 1000 * DAY_MS).is_empty());
     }
 
     #[test]

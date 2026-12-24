@@ -11,6 +11,7 @@
 // -- Std Imports --
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::io;
+use std::time::Duration;
 
 // -- Crate Imports --
 use super::blob_codec::{PlainParts, encode as encode_blob};
@@ -29,6 +30,8 @@ use crate::hexboard::Item;
 
 // The most ids tried for one item.
 const ID_TRIES: usize = 100;
+/// How long a file set aside as damaged is kept.
+const DAMAGED_KEPT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 impl HistoryStore {
     /// Seal an item into a file of its own under a new id, and return it with
@@ -76,7 +79,9 @@ impl HistoryStore {
 
     /// Apply `change` to the list and write it. An entry it takes out has its
     /// files deleted, and one it adds must have its file. Damaged files are
-    /// renamed here. Nothing is written when nothing changed.
+    /// renamed here, and deleted a week later by a change that sets
+    /// `drop_damage`, unless the list is `Rebuilt`. Nothing is written when
+    /// nothing changed.
     pub fn save(&mut self, now: u64, change: impl FnOnce(&mut Contents)) -> Result<Contents, StoreError> {
         self.apply(now, false, change)
     }
@@ -97,6 +102,9 @@ impl HistoryStore {
         change(&mut contents);
         let told = acknowledged && self.told && read_as == StoreCondition::Rebuilt;
         contents.condition = if told { StoreCondition::Read } else { read_as };
+        if contents.drop_damage && contents.condition != StoreCondition::Rebuilt {
+            self.drop_old_damage(&mut contents, now)?;
+        }
 
         let listed = contents.ids();
         contents.deleted.extend(ids.difference(&listed));
@@ -166,6 +174,26 @@ impl HistoryStore {
         delete(&self.files.blob(id)) & delete(&self.files.damaged_blob(id))
     }
 
+    /// Take out the items set aside as damaged more than `DAMAGED_KEPT` before
+    /// `now`, and delete the index and key files set aside as long ago. An item
+    /// with no time on record, or one yet to come, starts its wait here, where
+    /// the clock is trusted. While a record does not read, a damaged item
+    /// nothing lists may be another build's, and stays.
+    fn drop_old_damage(&self, contents: &mut Contents, now: u64) -> Result<(), StoreError> {
+        let listing = self.files.list().map_err(StoreError::Unreadable)?;
+        for id in &listing.damaged - &listing.blobs {
+            let since = contents.aside.entry(id).or_insert(now);
+            *since = now.min(*since);
+            let kept_for = Duration::from_millis(now - *since);
+            let ours = contents.others.is_empty() || contents.entries.iter().any(|entry| entry.item.id == id);
+            if ours && kept_for > DAMAGED_KEPT {
+                contents.delete(id);
+            }
+        }
+        self.files.delete_old_set_aside(DAMAGED_KEPT, now);
+        Ok(())
+    }
+
     /// Rename the files of damaged items: those nothing lists whose header
     /// does not open, and those a read found, which must fail again under the
     /// key held now.
@@ -183,7 +211,7 @@ impl HistoryStore {
         }
     }
 
-    /// Seal and write the index of `contents`, a damaged one renamed first.
+    /// Seal and write the index of `contents`, a damaged one copied aside first.
     pub(super) fn write_index(&mut self, contents: &mut Contents) -> Result<(), StoreError> {
         let path = self.files.index();
         let bytes = index_codec::encode(contents, self.sealer()?)?;

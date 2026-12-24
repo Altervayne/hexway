@@ -1,15 +1,18 @@
 //! The clipboard watch as Hexway hosts it: it runs only while Hexboard's file
 //! says to record and recording is not paused, never in a module's own
-//! program, and follows the file's rules while it runs. Nothing is kept of
-//! what it captures.
+//! program, and follows the file's rules while it runs. What it captures goes
+//! to the history's store (`store_host`).
 
 // -- Std Imports --
+use std::sync::Arc;
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::history_model::HistoryModel;
+use super::store_worker::StoreWorker;
 use crate::app::standalone::AppRole;
 use crate::config::{Exclusion, HexboardSettings, Pause};
-use crate::platform::{ClipboardWatch, WatchOrder, WatchRefused, WatchRules};
+use crate::platform::{Captures, ClipboardWatch, WatchOrder, WatchRefused, WatchRules};
 
 /// A running watch, as the host drives it.
 pub(super) trait Watching {
@@ -20,8 +23,8 @@ pub(super) trait Watching {
     fn let_go(self: Box<Self>);
     /// Read the clipboard if it changed since the watch last looked.
     fn look(&self);
-    /// Take the captures waiting and drop them.
-    fn drain(&self);
+    /// Take the captures waiting.
+    fn take_captures(&self) -> Captures;
     fn signal_stop(&self);
     fn finish_by(&mut self, deadline: Instant);
 }
@@ -43,8 +46,8 @@ impl Watching for ClipboardWatch {
         self.order(WatchOrder::Look);
     }
 
-    fn drain(&self) {
-        drop(self.take_captures());
+    fn take_captures(&self) -> Captures {
+        ClipboardWatch::take_captures(self)
     }
 
     fn signal_stop(&self) {
@@ -91,11 +94,22 @@ pub(super) fn wanted_rules(
 /// What Hexway keeps of the clipboard history.
 #[derive(Default)]
 pub(in crate::app::state) struct HexboardSide {
-    watch: Option<Box<dyn Watching>>,
+    pub(super) watch: Option<Box<dyn Watching>>,
+    /// The store's worker, while the file says to record or did.
+    pub(super) store: Option<StoreWorker>,
+    /// When a store that ended, or a right to record another Hexway has, is
+    /// tried again.
+    pub(super) retry_at: Option<Instant>,
+    /// Whether the timer of the index's next write runs.
+    pub(super) save_armed: bool,
+    /// The list as the store last gave it.
+    pub(super) model: Option<Arc<HistoryModel>>,
     /// `None` until read, and nothing is watched before.
     pub(super) pause: Option<Pause>,
+    /// A pause the file does not hold, since it could not be saved.
+    pub(super) unsaved_pause: Option<Pause>,
     /// A quit began: the watch is ending and no other starts.
-    quitting: bool,
+    pub(super) quitting: bool,
 }
 
 impl HexboardSide {
@@ -123,20 +137,33 @@ impl HexboardSide {
         }
     }
 
-    fn release(&mut self) {
+    pub(super) fn release(&mut self) {
         if let Some(watch) = self.watch.take() {
             watch.let_go();
         }
     }
 
-    /// A quit began: the watch stops reading, what waits is dropped, and it
-    /// is kept for `finish_by`.
-    pub(in crate::app::state) fn end_for_quit(&mut self) {
+    /// A quit began: the watch stops reading and is kept for `finish_by`.
+    pub(super) fn end_watch_for_quit(&mut self) {
         self.quitting = true;
         if let Some(watch) = &self.watch {
             watch.follow_rules(WatchRules { paused: true, ..WatchRules::default() });
             watch.signal_stop();
         }
+    }
+
+    /// Take the pause the file holds. One that could not be saved there still
+    /// holds when it is the stricter.
+    pub(super) fn take_read_pause(&mut self, read: Pause) {
+        self.pause = Some(self.unsaved_pause.map_or(read, |unsaved| unsaved.stricter(read)));
+    }
+
+    /// Pause as asked though the file could not be written. `Pause::Off` lets
+    /// an earlier one go, as a save that worked does.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app changes the pause yet"))]
+    pub(super) fn hold_unsaved_pause(&mut self, pause: Pause) {
+        self.unsaved_pause = Some(pause);
+        self.pause = Some(pause);
     }
 
     /// A timed pause ran out by `now`. Returns whether one did.
@@ -146,12 +173,6 @@ impl HexboardSide {
             self.pause = Some(Pause::Off);
         }
         ran_out
-    }
-
-    pub(super) fn drain(&self) {
-        if let Some(watch) = &self.watch {
-            watch.drain();
-        }
     }
 
     /// Have a running watch look at what changed unseen. Returns whether one
@@ -164,8 +185,10 @@ impl HexboardSide {
         running.is_some()
     }
 
-    /// Ask the watch to end, without waiting.
+    /// Ask the watch and the store to end, without waiting. A close that began
+    /// no quit gets the last writes here; after a quit this asks for nothing new.
     pub(in crate::app::state) fn signal_stop(&self) {
+        self.signal_store_stop(super::moment());
         if let Some(watch) = &self.watch {
             watch.signal_stop();
         }
@@ -188,7 +211,7 @@ mod tests {
     use super::{HexboardSide, Watching, wanted_rules};
     use crate::app::standalone::AppRole;
     use crate::config::{Exclusion, HexboardSettings, Pause};
-    use crate::platform::{GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, WatchRefused, WatchRules};
+    use crate::platform::{Captures, GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, WatchRefused, WatchRules};
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Instant;
@@ -222,8 +245,9 @@ mod tests {
         fn look(&self) {
             self.note("look");
         }
-        fn drain(&self) {
-            self.note("drain");
+        fn take_captures(&self) -> Captures {
+            self.note("take");
+            Captures::default()
         }
         fn signal_stop(&self) {
             self.note("signal");
@@ -295,12 +319,10 @@ mod tests {
         follow(&mut side, &calls, rules(recording()));
         follow(&mut side, &calls, rules(HexboardSettings { keep_images: false, ..recording() }));
         assert_eq!(taken(&calls), ["start", "rules without images"]);
-        side.drain();
         assert!(side.look());
-        assert_eq!(taken(&calls), ["drain", "look"]);
+        assert_eq!(taken(&calls), ["look"]);
         follow(&mut side, &calls, None);
         assert_eq!(taken(&calls), ["let go", "dropped"], "never waited for");
-        side.drain();
         assert!(!side.look() && taken(&calls).is_empty());
     }
 
@@ -321,7 +343,7 @@ mod tests {
         let mut side = HexboardSide::default();
         follow(&mut side, &calls, Some(WatchRules::default()));
         taken(&calls);
-        side.end_for_quit();
+        side.end_watch_for_quit();
         assert_eq!(taken(&calls), ["rules paused", "signal"]);
         follow(&mut side, &calls, Some(WatchRules::default()));
         follow(&mut side, &calls, None);
@@ -341,6 +363,27 @@ mod tests {
         assert!(!side.look(), "one that cannot listen does not run");
         follow(&mut side, &calls, Some(WatchRules::default()));
         assert_eq!(taken(&calls), ["let go", "dropped", "start"]);
+    }
+
+    #[test]
+    fn a_pause_the_file_does_not_hold_stays_when_it_is_the_stricter_and_a_read_one_is_replaced() {
+        let mut side = HexboardSide::default();
+        side.take_read_pause(Pause::On);
+        side.take_read_pause(Pause::Off);
+        assert_eq!(side.pause, Some(Pause::Off), "resumed by hand");
+        side.hold_unsaved_pause(Pause::Until(10));
+        for (read, holds) in [
+            (Pause::Off, Pause::Until(10)),
+            (Pause::Until(4), Pause::Until(10)),
+            (Pause::Until(20), Pause::Until(20)),
+            (Pause::On, Pause::On),
+        ] {
+            side.take_read_pause(read);
+            assert_eq!(side.pause, Some(holds), "{read:?}");
+        }
+        side.hold_unsaved_pause(Pause::Off);
+        side.take_read_pause(Pause::Until(4));
+        assert_eq!(side.pause, Some(Pause::Until(4)));
     }
 
     #[test]

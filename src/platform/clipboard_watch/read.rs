@@ -15,6 +15,7 @@ use std::fmt::{self, Debug, Formatter};
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::owner::Origin;
 use super::rules::ReadSet;
 use super::source::{ClipboardFormat, ClipboardSource, Taken};
 
@@ -40,11 +41,12 @@ impl Debug for CapturedFormat {
 #[derive(Debug, Default)]
 pub struct Capture {
     /// The file name of the program that owned the clipboard, when known.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing stores a capture yet"))]
     pub source: Option<String>,
     pub formats: Vec<CapturedFormat>,
     /// The formats left out for their size.
     pub too_large: Vec<ClipboardFormat>,
+    /// Where it comes from, noted as it leaves the queue.
+    pub(super) origin: Origin,
 }
 
 impl Capture {
@@ -362,7 +364,7 @@ mod tests {
     #[test]
     fn a_debug_line_gives_sizes_and_nothing_copied() {
         let formats = vec![CapturedFormat { format: Html, bytes: b"zebra".to_vec() }];
-        let capture = Capture { source: Some("app.exe".to_owned()), formats, too_large: vec![Png] };
+        let capture = Capture { source: Some("app.exe".to_owned()), formats, too_large: vec![Png], ..Capture::default() };
         let shown = format!("{:?}", Captures { captures: vec![capture], dropped: 1 });
         // Bytes would show as numbers, the first one 122.
         assert!(!shown.contains("zebra") && !shown.contains("122"), "{shown}");

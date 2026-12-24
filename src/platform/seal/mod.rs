@@ -5,8 +5,6 @@
 //! sealer. It protects against other accounts and a stolen disk, not against
 //! a program running as the same person.
 
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
-
 // Submodules.
 mod aes_gcm;
 mod wrap;

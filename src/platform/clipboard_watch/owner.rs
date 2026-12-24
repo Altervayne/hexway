@@ -35,6 +35,13 @@ pub(super) struct Origin {
     pub(super) remote_session: bool,
 }
 
+/// Counts in place of the programs, which are never said.
+impl std::fmt::Debug for Origin {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Origin({} owners, {} fronts)", self.owners.len(), self.fronts.len())
+    }
+}
+
 impl Owner {
     /// Whether both are one window, whatever is known of its program.
     pub(super) fn is_window_of(&self, other: &Owner) -> bool {

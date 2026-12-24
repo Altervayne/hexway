@@ -115,6 +115,7 @@ impl AppState {
             ToolTick::SnapChip => self.on_snap_chip_timer(),
             ToolTick::Recording => self.on_recording_timer(),
             ToolTick::HistoryUndo => self.on_history_undo_tick(),
+            ToolTick::ClipboardSave => self.on_clipboard_save_timer(),
         }
     }
 

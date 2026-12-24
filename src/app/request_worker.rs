@@ -170,6 +170,13 @@ impl<Request: Send + 'static> RequestWorker<Request> {
         self.commands.send(WorkerCommand::Serve(request)).is_ok()
     }
 
+    /// What hands the worker a request as `request` does, from wherever it is
+    /// held, such as an action at session end.
+    pub fn requester(&self) -> impl Fn(Request) -> bool + Send + 'static + use<Request> {
+        let commands = self.commands.clone();
+        move |request| commands.send(WorkerCommand::Serve(request)).is_ok()
+    }
+
     /// Ask the worker to stop at its next chance, without waiting.
     pub fn signal_stop(&self) {
         self.stop_flag.store(true, Ordering::SeqCst);

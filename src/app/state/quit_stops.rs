@@ -1,7 +1,8 @@
 //! Every worker and watch of the app stopped within one budget as the state
 //! drops, before any of its fields (`quit_bound`): every one is told first,
 //! then the modules' history writes a removal it still holds and stops, then
-//! the writers of what the person made, the editors' saves among them, are
+//! the writers of what the person made, the editors' saves and the clipboard
+//! history's store among them, are
 //! waited for until the writers' deadline, then the rest until the stop
 //! deadline. The editors' writer drops what it holds when the end was
 //! forced: a quit Setup asked for, or a close from outside that found an
@@ -66,6 +67,7 @@ impl Drop for AppState {
         self.screen_tool.finish_stops(&mut budget);
         self.snap_editors.finish_stop(&mut budget);
         self.settings_app.finish_side_writers(&mut budget);
+        self.hexboard.finish_store(&mut budget);
         self.workers.finish_by(&mut budget);
         let deadline = budget.deadline();
         self.hexboard.finish_by(deadline);

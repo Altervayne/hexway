@@ -2,20 +2,50 @@
 //! with Hexboard's file and its pause as Hexway starts, at each change made in
 //! the app, after a sleep and when a timed pause runs out. Nothing watches
 //! those files: an edit by hand is taken in when the side files are next read
-//! again.
+//! again. What the watch captures is kept by the store's worker. While the
+//! file says not to record, no worker starts and nothing of the history is
+//! read, not even the pause.
 
 // Submodules.
+mod copy_reader;
+mod history_clock;
+mod history_keeper;
+mod history_model;
+mod keeper_index;
+#[cfg(test)]
+mod keeper_tests;
+#[cfg(test)]
+mod limits_tests;
+mod owed_changes;
+#[cfg(test)]
+mod reader_tests;
+mod standing_rules;
+mod store_host;
+#[cfg(test)]
+mod store_tests;
+mod store_worker;
+#[cfg(test)]
+mod test_captures;
 mod watch_host;
 
 pub(super) use watch_host::HexboardSide;
 
 // -- Std Imports --
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
 use super::AppState;
-use crate::config::{hexboard_state_path, load_hexboard_state};
-use crate::platform::{ClipboardWatch, SystemEvent};
+use super::timers::tool_timers::CLIPBOARD_SAVE_TIMER;
+use crate::app::session_end::SessionEndWork;
+use crate::app::settings_writer::FLUSH_TIMEOUT;
+use crate::config::{HistoryStore, hexboard_state_path, hexboard_store_path, load_hexboard_state};
+use crate::platform::{
+    AccountKeys, ClipboardWatch, SystemEvent, free_space, rename_never_replacing, set_session_end_action,
+};
+use history_clock::Moment;
+use history_keeper::HistoryKeeper;
+use store_host::limits_of;
+use store_worker::StoreWorker;
 use watch_host::{Watching, wanted_rules};
 
 /// UTC milliseconds since 1970.
@@ -23,39 +53,107 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
 }
 
+fn moment() -> Moment {
+    Moment { utc: now(), run: Instant::now() }
+}
+
 impl AppState {
-    /// Read the pause and start the watch when the file asks for it.
+    /// Start the watch and its store when the file asks for them.
     pub(super) fn begin_hexboard(&mut self) {
-        self.hexboard.pause = Some(load_hexboard_state(hexboard_state_path().as_deref()).paused);
         self.sync_hexboard();
     }
 
     /// The side files were read again: so is the pause, once it has been read.
     pub(super) fn reread_hexboard_pause(&mut self) {
         if self.hexboard.pause.is_some() {
-            self.begin_hexboard();
+            self.read_hexboard_pause();
+            self.sync_hexboard();
         }
     }
 
-    /// Start, stop or re-rule the watch as things are now.
+    fn read_hexboard_pause(&mut self) {
+        self.hexboard.take_read_pause(load_hexboard_state(hexboard_state_path().as_deref()).paused);
+    }
+
+    /// Start, stop or re-rule the watch as things are now. It starts once the
+    /// store holds the right to record.
     pub(super) fn sync_hexboard(&mut self) {
+        let captures = self.settings_app.hexboard.board_settings().capture && !self.role.is_module();
+        if !captures {
+            // Read again once the file says to record.
+            self.hexboard.pause = None;
+        } else {
+            if self.hexboard.pause.is_none() {
+                self.read_hexboard_pause();
+            }
+            self.open_hexboard_store();
+        }
         let side = &self.settings_app.hexboard;
         let rules = wanted_rules(self.role, &side.board_settings(), side.exclusions(), self.hexboard.pause, now());
+        let may_record = self.hexboard.may_record(rules.as_ref(), moment());
         let poster = self.host.handle().worker_poster();
-        self.hexboard.follow(rules, |rules| {
+        self.hexboard.follow(rules.filter(|_| may_record), |rules| {
             let watch = ClipboardWatch::start(rules, poster, SystemEvent::ClipboardCaptured)?;
             Ok(Box::new(watch) as Box<dyn Watching>)
         });
     }
 
-    /// The watch left captures waiting: nothing stores them yet.
-    pub(super) fn on_clipboard_captured(&mut self) {
-        self.hexboard.drain();
+    /// Start the store's worker, which reads the list.
+    fn open_hexboard_store(&mut self) {
+        let Some(folder) = hexboard_store_path() else {
+            return;
+        };
+        let poster = self.host.handle().worker_poster();
+        let notify = move || {
+            let _ = poster.post_signal(SystemEvent::WorkResultsReady);
+        };
+        let open = move || {
+            let store = HistoryStore::new(folder.clone(), Box::new(AccountKeys), rename_never_replacing);
+            HistoryKeeper::open(folder, store, free_space, moment())
+        };
+        if self.hexboard.open_store(Instant::now(), || StoreWorker::spawn(open, notify)) {
+            if let Some(store) = &self.hexboard.store {
+                set_session_end_action(SessionEndWork::SaveClipboard.rank(), store.session_end_save(FLUSH_TIMEOUT, moment));
+            }
+        }
     }
 
-    /// On each clock tick: a timed pause that ran out ends.
+    /// The watch left captures waiting: the store keeps them.
+    pub(super) fn on_clipboard_captured(&mut self) {
+        self.hexboard.hand_over(limits_of(&self.settings_app.hexboard.board_settings()), moment());
+    }
+
+    /// Take what the store answered.
+    pub(super) fn drain_hexboard_store(&mut self) {
+        let asks = self.hexboard.take_news(Instant::now());
+        if asks.disarm {
+            self.host.handle().stop_timer(CLIPBOARD_SAVE_TIMER);
+        }
+        if let Some(delay) = asks.arm {
+            if let Err(error) = self.host.handle().start_interval_timer(CLIPBOARD_SAVE_TIMER, delay) {
+                eprintln!("hexway: the clipboard history is written at once, its timer refused: {error}");
+                self.hexboard.save_history(moment());
+            }
+        }
+        if asks.granted {
+            self.sync_hexboard();
+        }
+        if asks.free {
+            self.on_clipboard_captured();
+        }
+    }
+
+    /// The changes to the list rested long enough to be written in one go.
+    pub(super) fn on_clipboard_save_timer(&mut self) {
+        self.host.handle().stop_timer(CLIPBOARD_SAVE_TIMER);
+        self.hexboard.save_history(moment());
+    }
+
+    /// On each clock tick: a timed pause that ran out ends, and a store or a
+    /// right to record that failed is tried again.
     pub(super) fn tick_hexboard(&mut self) {
-        if self.hexboard.end_pause(now()) {
+        let resumed = self.hexboard.end_pause(now());
+        if self.hexboard.store_retry_due(Instant::now()) || resumed {
             self.sync_hexboard();
         }
     }
@@ -66,6 +164,12 @@ impl AppState {
         if !self.hexboard.look() {
             self.sync_hexboard();
         }
+    }
+
+    /// A quit began: nothing more is recorded, and the store writes what it
+    /// holds while the rest of the quit runs.
+    pub(super) fn end_hexboard_for_quit(&mut self) {
+        self.hexboard.end_for_quit(limits_of(&self.settings_app.hexboard.board_settings()), moment());
     }
 }
 
@@ -98,12 +202,23 @@ mod tests {
             (routing, "run_timer_tick", "self.tick_hexboard();"),
             (routing, "run_system_event", "self.on_hexboard_resumed();"),
             (routing, "run_system_event", "SystemEvent::ClipboardCaptured => self.on_clipboard_captured(),"),
-            (quit, "stop_recordings_for_exit", "self.hexboard.end_for_quit();"),
+            (quit, "stop_recordings_for_exit", "self.end_hexboard_for_quit();"),
             (stops, "drop", "self.hexboard.signal_stop();"),
             (stops, "drop", "self.hexboard.finish_by(deadline);"),
+            (stops, "drop", "self.hexboard.finish_store(&mut budget);"),
+            (routing, "run_tool_tick", "ToolTick::ClipboardSave => self.on_clipboard_save_timer(),"),
+            (include_str!("../work_drain.rs"), "drain_work_results", "self.drain_hexboard_store();"),
         ] {
             assert!(body(source, name).contains(call), "{name} calls {call}");
         }
+        let stopped = body(stops, "drop");
+        let at = |call: &str| stopped.find(call).unwrap_or_else(|| panic!("{call} is made"));
+        assert!(at("self.hexboard.finish_store(") < at("end_process_now("), "written before the process ends");
+        let sync = body(include_str!("mod.rs"), "sync_hexboard");
+        assert!(
+            sync.contains("board_settings().capture") && sync.contains("if !captures {"),
+            "nothing is read with capture off"
+        );
         let resumed = &routing[routing.find("SystemEvent::Resumed => {").expect("the wake's arm")..];
         assert!(resumed[..resumed.find("\n            }").expect("closed")].contains("self.on_hexboard_resumed();"));
     }

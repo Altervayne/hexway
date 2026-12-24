@@ -114,10 +114,11 @@ impl StoreFiles {
         (self.rename)(&self.blob(id), &self.damaged_blob(id)).is_ok()
     }
 
-    /// Give a damaged index the first free `.bad` name.
+    /// Keep the bytes of a damaged index under the first free `.bad` name. A
+    /// copy, so that its date is the day it was set aside.
     pub(super) fn set_index_aside(&self) -> io::Result<()> {
-        let index = self.index();
-        self.rename_free(&index, &format!("{INDEX_NAME}{DAMAGED_EXTENSION}"))
+        let bytes = std::fs::read(self.index())?;
+        free_name(&format!("{INDEX_NAME}{DAMAGED_EXTENSION}"), |name| self.write_new(&self.folder.join(name), &bytes))
     }
 
     /// Keep the bytes of a damaged key file under the first free `.bad` name.
@@ -141,9 +142,7 @@ impl StoreFiles {
     /// Whether the file of `id` was written more than `age` before `now`, in
     /// milliseconds since 1970.
     pub(super) fn is_older(&self, id: u64, age: Duration, now: u64) -> bool {
-        let written = std::fs::metadata(self.blob(id)).and_then(|metadata| metadata.modified()).ok();
-        let written = written.and_then(|time| time.duration_since(UNIX_EPOCH).ok());
-        written.is_some_and(|written| Duration::from_millis(now).saturating_sub(written) > age)
+        written_before(&self.blob(id), age, now)
     }
 }
 
@@ -157,6 +156,14 @@ fn free_name(name: &str, make: impl Fn(&str) -> io::Result<()>) -> io::Result<()
         }
     }
     Err(io::Error::new(io::ErrorKind::AlreadyExists, "every set-aside name is taken"))
+}
+
+/// Whether the file at `path` is dated more than `age` before `now`, in
+/// milliseconds since 1970.
+pub(super) fn written_before(path: &Path, age: Duration, now: u64) -> bool {
+    let written = std::fs::metadata(path).and_then(|metadata| metadata.modified()).ok();
+    let written = written.and_then(|time| time.duration_since(UNIX_EPOCH).ok());
+    written.is_some_and(|written| Duration::from_millis(now).saturating_sub(written) > age)
 }
 
 /// Delete the file at `path`; whether it is gone.

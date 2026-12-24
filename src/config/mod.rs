@@ -82,15 +82,17 @@ pub use hexpick::{
     SideFile, copy_ruler_once, favourite_operations, hexpick_history_path, load_side_settings,
     operations_by_file, save_hexpick_snapshot, save_history, side_settings_paths,
 };
-#[expect(unused_imports, reason = "nothing records the clipboard yet")]
+#[cfg(test)]
+pub(crate) use hexboard::test_store as hexboard_test_store;
+#[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
 pub use hexboard::{
     Exclusion, ExclusionRefused, HexboardKey, HexboardSettings, HexboardState, HexboardStateChange, HidePreviews,
     HistoryOpens, PanelFilter, Pause, exclusion_operations, hexboard_state_path, hexboard_store_path,
     load_hexboard_state, save_hexboard_state,
 };
-#[expect(unused_imports, reason = "nothing records the clipboard yet")]
+#[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
 pub use hexboard::{
-    BlobError, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
+    BlobError, ClockMarks, ClockMove, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
     StoreError, StoredFile, StoredFormat, WatcherLock,
 };
 pub use hexpick::HEXBOARD_FILE;

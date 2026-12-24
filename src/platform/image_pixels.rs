@@ -32,6 +32,12 @@ impl ImagePixels {
         })
     }
 
+    /// As `new`, from BGRA bytes whatever alpha they carry.
+    pub fn from_bgra(width: u32, height: u32, mut bytes: Vec<u8>) -> Option<ImagePixels> {
+        to_premultiplied(&mut bytes);
+        ImagePixels::new(width, height, bytes)
+    }
+
     pub fn width(&self) -> u32 {
         self.width
     }

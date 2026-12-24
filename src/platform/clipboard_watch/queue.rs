@@ -15,7 +15,6 @@ const MOST_CAPTURES: usize = 32;
 const MOST_WAITING_BYTES: usize = MOST_CAPTURE_BYTES;
 
 /// What the UI thread takes at once.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing stores a capture yet"))]
 #[derive(Debug, Default)]
 pub struct Captures {
     /// Oldest first.
@@ -75,7 +74,7 @@ impl CaptureQueue {
 
     pub(super) fn take(&mut self) -> Captures {
         let CaptureQueue { waiting, dropped, .. } = std::mem::take(self);
-        Captures { captures: waiting.into_iter().map(|(capture, _)| capture).collect(), dropped }
+        Captures { captures: waiting.into_iter().map(|(capture, origin)| Capture { origin, ..capture }).collect(), dropped }
     }
 }
 

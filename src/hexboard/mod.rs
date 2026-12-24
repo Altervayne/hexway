@@ -6,7 +6,7 @@
 //! from any program, so every length and offset is checked before it is used.
 //! Its only other dependencies are the search fold and the digest.
 
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
+#![cfg_attr(not(test), expect(dead_code, reason = "nothing lists, pins or pastes an item yet"))]
 
 // Submodules.
 mod classify;
@@ -17,7 +17,13 @@ mod repeats;
 mod retention;
 mod search;
 
-pub use item::{Item, Kind};
+pub use classify::{CLASSIFIER, Offered, classify, reclassify};
+pub use dedupe::{Markup, files_key, image_key, move_to_front, rich_key, text_key};
+pub use formats::{dib, drop_files, html_format};
+pub use item::{Item, Kind, head_of, names_of, source_name};
+pub use repeats::Repeats;
+pub use retention::{Limits, plan_retention};
+pub use search::Haystack;
 
 // ##########
 // # Guards #

@@ -18,15 +18,16 @@ mod tests {
         ACCOUNT_NAME_TIMER, BALLOON_TIMER, BAR_RETRY_TIMER, CARD_FADED_TIMER, HOVER_CARD_TIMER, ICON_PACK_TIMER, PEEK_TIMER, SurfaceTick, TRAY_BLINK_TIMER,
         TRAY_DRAG_REST_TIMER, SUBMENU_HOVER_TIMER, TRAY_MENU_TIMER,
     };
-    use crate::app::state::timers::tool_timers::{HISTORY_UNDO_TIMER, RECORDING_TIMER, ToolTick};
+    use crate::app::state::timers::tool_timers::{CLIPBOARD_SAVE_TIMER, HISTORY_UNDO_TIMER, RECORDING_TIMER, ToolTick};
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 60] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 61] = [
         (PEEK_TIMER, TimerTick::Surface(SurfaceTick::Peek)),
         (BAR_RETRY_TIMER, TimerTick::Surface(SurfaceTick::BarRetry)),
         (ICON_PACK_TIMER, TimerTick::Surface(SurfaceTick::IconPack)),
         (HISTORY_UNDO_TIMER, TimerTick::Tool(ToolTick::HistoryUndo)),
+        (CLIPBOARD_SAVE_TIMER, TimerTick::Tool(ToolTick::ClipboardSave)),
         (EDITOR_TIP_TIMER, TimerTick::EditorTip),
         (CONVERTER_TIP_TIMER, TimerTick::ConverterTip),
         (CONVERTER_JUMP_TIMER, TimerTick::ConverterJump),

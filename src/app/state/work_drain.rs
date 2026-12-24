@@ -37,6 +37,7 @@ impl AppState {
         self.drain_arranger();
         self.drain_agenda();
         self.drain_module_history();
+        self.drain_hexboard_store();
         self.deliver_pasted_text();
     }
 

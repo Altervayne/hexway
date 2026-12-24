@@ -8,10 +8,11 @@
 //! Two failures are told apart. A key that no longer unwraps reads as an empty
 //! history, and the next write moves the whole folder aside and starts
 //! another. A file that fails under a good key is that item's damage, or the
-//! index's, which is then rebuilt from the items; its file is renamed `.bad`.
+//! index's, which is then rebuilt from the items; its file is kept as `.bad`.
 //! Neither deletes anything: an item's file is deleted only when the list says
-//! its item was, or when the person clears everything (`store_clear`). A rebuilt list has lost its pins, and says so until the person
-//! has been told and `acknowledge` is called.
+//! its item was, or when the person clears everything (`store_clear`). A
+//! rebuilt list has lost its pins, and says so until the person has been told
+//! and `acknowledge` is called.
 
 // Submodules.
 mod blob_codec;
@@ -45,9 +46,11 @@ mod rebuild_tests;
 #[cfg(test)]
 mod store_tests;
 #[cfg(test)]
-mod test_store;
+pub(crate) mod test_store;
+#[cfg(test)]
+mod unlisted_tests;
 
-pub use contents::{Contents, Entry, StoreCondition};
+pub use contents::{ClockMarks, ClockMove, Contents, Entry, StoreCondition};
 pub use formats_codec::{StoredFile, StoredFormat};
 pub use outcome::{BlobError, StoreError};
 pub use sealer::{KeyKeeper, KeyRefused, MadeKey, SealError, Sealer};
@@ -64,7 +67,7 @@ enum CrashPoint {
     AfterStoreSetAside,
     /// The blobs of the items going deleted, the index not written.
     AfterBlobsDeleted,
-    /// A damaged index renamed, the new one not written.
+    /// A damaged index copied aside, the new one not written.
     AfterIndexSetAside,
 }
 

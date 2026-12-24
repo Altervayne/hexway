@@ -13,13 +13,13 @@ use std::sync::atomic::{AtomicU8, Ordering};
 /// 2026-12-20 at 12:26:40 UTC, in milliseconds.
 pub(super) const NOW: u64 = 1_797_769_600_000;
 /// Every private word the tests store holds this.
-pub(super) const SECRET: &str = "Zebra-Secret";
+pub(crate) const SECRET: &str = "Zebra-Secret";
 const CHECK_BYTES: usize = 16;
 
 /// Keys of one test account: a wrapped key is the account's number then the
 /// key, one byte each, and only that account unwraps it.
 #[derive(Clone, Copy)]
-pub(super) struct TestKeys {
+pub(crate) struct TestKeys {
     pub(super) account: u8,
     /// Whether a sealer hides what it seals. One that does not proves that
     /// the search for plain text finds it.
@@ -28,7 +28,7 @@ pub(super) struct TestKeys {
     pub(super) unavailable: Option<u32>,
 }
 
-pub(super) const KEYS: TestKeys = TestKeys { account: 1, hides: true, unavailable: None };
+pub(crate) const KEYS: TestKeys = TestKeys { account: 1, hides: true, unavailable: None };
 
 pub(super) struct TestSealer {
     key: u8,
@@ -97,7 +97,7 @@ pub(super) fn item(used: u64) -> Item {
     Item {
         id: 0,
         kind: Kind::Text,
-        key: [9; 32],
+        key: sha256(&used.to_le_bytes()),
         copied: used,
         used,
         copies: 1,
@@ -147,7 +147,7 @@ pub(super) fn damage(path: &Path, from_end: usize) {
 }
 
 /// Every file under `folder`, by its path from there, and its bytes.
-pub(super) fn files_under(folder: &Path) -> Vec<(String, Vec<u8>)> {
+pub(crate) fn files_under(folder: &Path) -> Vec<(String, Vec<u8>)> {
     let mut found = Vec::new();
     let mut folders = vec![folder.to_owned()];
     while let Some(next) = folders.pop() {
@@ -167,7 +167,7 @@ pub(super) fn files_under(folder: &Path) -> Vec<(String, Vec<u8>)> {
 
 /// The files under `folder` that hold the private words, in UTF-8 or UTF-16,
 /// or name them.
-pub(super) fn files_with_the_secret(folder: &Path) -> Vec<String> {
+pub(crate) fn files_with_the_secret(folder: &Path) -> Vec<String> {
     let wide: Vec<u8> = SECRET.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let holds = |bytes: &[u8], part: &[u8]| bytes.windows(part.len()).any(|window| window == part);
     let private = |(name, bytes): &(String, Vec<u8>)| {

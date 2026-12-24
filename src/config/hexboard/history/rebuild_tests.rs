@@ -1,6 +1,6 @@
 //! What is kept when the index, an item or a file cannot be trusted to tell
-//! the whole list: rebuilt lists and their lost pins, an old index put back,
-//! items that do not read now, deletions that fail, and newer items.
+//! the whole list: rebuilt lists and their lost pins, items that do not read
+//! now, deletions that fail, and newer items.
 
 use super::blob_codec::{PlainParts, encode as encode_blob};
 use super::index_codec;
@@ -20,17 +20,17 @@ const MINUTE: u64 = 60 * 1000;
 // Another program's handle that lets the file be read but not deleted.
 const SHARE_READ: u32 = 1;
 
-fn held(path: &Path, share: u32) -> File {
+pub(super) fn held(path: &Path, share: u32) -> File {
     std::fs::OpenOptions::new().read(true).share_mode(share).open(path).unwrap()
 }
 
 /// The time `minutes` after the files a test makes are written.
-fn after(minutes: u64) -> u64 {
+pub(super) fn after(minutes: u64) -> u64 {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
     now.as_millis() as u64 + minutes * MINUTE
 }
 
-fn pin(store: &mut HistoryStore, id: u64) {
+pub(super) fn pin(store: &mut HistoryStore, id: u64) {
     let pin = |contents: &mut super::Contents| {
         contents.entries.iter_mut().filter(|entry| entry.item.id == id).for_each(|entry| entry.item.pinned = true);
     };
@@ -65,49 +65,6 @@ fn a_rebuilt_list_says_so_until_acknowledged_and_is_not_cleared_before() {
     pin(&mut later, pinned);
     assert_eq!(later.clear_unpinned(NOW).unwrap().entries.len(), 1);
     assert_eq!(later.read_body(pinned).unwrap(), formats(1));
-}
-
-#[test]
-fn an_older_index_put_back_lists_the_newer_items_again_and_deletes_none() {
-    let scratch = ScratchDirectory::new("hexboard_index_older");
-    let mut first = store(&scratch);
-    ingest(&mut first, 1);
-    let gone = ingest(&mut first, 3);
-    let index = folder(&scratch).join("index.hbx");
-    let old = std::fs::read(&index).unwrap();
-    let newer = ingest(&mut first, 2);
-    pin(&mut first, newer);
-    first.save(NOW, |contents| contents.delete(gone)).unwrap();
-    std::fs::write(&index, old).unwrap();
-
-    let mut later = store(&scratch);
-    let before = files_under(&folder(&scratch));
-    // A file this new may be about to be listed by the process that wrote it.
-    let used = |contents: &super::Contents| contents.entries.iter().map(|entry| entry.item.used).collect::<Vec<_>>();
-    let early = later.load(after(5));
-    assert_eq!((used(&early), early.condition), (vec![1], StoreCondition::Read));
-    let contents = later.load(after(15));
-    assert_eq!((used(&contents), contents.condition), (vec![2, 1], StoreCondition::Rebuilt));
-    assert_eq!(files_under(&folder(&scratch)), before, "loading writes nothing");
-
-    let year = 365 * 24 * 60;
-    let saved = later.save(after(year), |_| {}).unwrap();
-    assert_eq!((used(&saved), saved.condition), (vec![2, 1], StoreCondition::Rebuilt));
-    assert_eq!(later.read_body(newer).unwrap(), formats(2));
-}
-
-#[test]
-fn an_item_added_and_not_listed_yet_is_not_listed_by_another_save() {
-    let scratch = ScratchDirectory::new("hexboard_added_waits");
-    let mut store = store(&scratch);
-    ingest(&mut store, 1);
-    let waiting = store.add_blob(item(2), None, &formats(2), NOW).unwrap();
-    let given_up = store.add_blob(item(3), None, &formats(3), NOW).unwrap();
-    let saved = store.save(after(60), |contents| contents.delete(given_up.id)).unwrap();
-    assert_eq!((saved.entries.len(), saved.condition), (1, StoreCondition::Read));
-    assert!(!blob_path(&folder(&scratch), given_up.id).exists());
-    store.save(after(60), |contents| contents.push_front(waiting)).unwrap();
-    assert_eq!(listed(&mut store), [2, 1]);
 }
 
 #[test]

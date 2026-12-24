@@ -88,6 +88,15 @@ impl PanelFilter {
 }
 
 impl Pause {
+    /// Whichever of the two keeps recording off the longer.
+    pub fn stricter(self, other: Pause) -> Pause {
+        match (self, other) {
+            (Pause::On, _) | (_, Pause::On) => Pause::On,
+            (Pause::Until(one), Pause::Until(two)) => Pause::Until(one.max(two)),
+            (Pause::Off, pause) | (pause, Pause::Off) => pause,
+        }
+    }
+
     pub fn text(self) -> String {
         match self {
             Pause::Off => PAUSE_OFF.to_owned(),

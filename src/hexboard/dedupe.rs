@@ -93,15 +93,16 @@ pub fn files_key(paths: &[Vec<u16>]) -> [u8; 32] {
     sha256(&bytes)
 }
 
-/// Count a copy of an item already held: the one with `key` moves to the
-/// front, used at `now`. Its pin, first copy time and content stay. False
-/// when no item has the key.
-pub fn move_to_front(items: &mut [Item], key: &[u8; 32], now: u64) -> bool {
-    let Some(at) = items.iter().position(|item| item.key == *key) else {
+/// Count a copy of an item already held: the first `is_it` accepts moves to
+/// the front, used at `now`. Its pin, first copy time and content stay. False
+/// when none is accepted.
+pub fn move_to_front<Held: AsMut<Item>>(items: &mut [Held], is_it: impl Fn(&Held) -> bool, now: u64) -> bool {
+    let Some(at) = items.iter().position(is_it) else {
         return false;
     };
-    items[at].used = now;
-    items[at].copies = items[at].copies.saturating_add(1);
+    let item = items[at].as_mut();
+    item.used = now;
+    item.copies = item.copies.saturating_add(1);
     items[..=at].rotate_right(1);
     true
 }
@@ -168,12 +169,12 @@ mod tests {
     fn a_repeated_copy_moves_to_the_front_and_keeps_its_pin() {
         let mut items = vec![sample(1, 30), sample(2, 20), sample(3, 10)];
         items[2].pinned = true;
-        assert!(move_to_front(&mut items, &[3; 32], 40));
+        assert!(move_to_front(&mut items, |item| item.key == [3; 32], 40));
         assert_eq!(items.iter().map(|item| item.id).collect::<Vec<_>>(), [3, 1, 2]);
         assert_eq!((items[0].used, items[0].copied, items[0].copies, items[0].pinned), (40, 10, 2, true));
         items[0].copies = u32::MAX;
-        assert!(move_to_front(&mut items, &[3; 32], 50));
+        assert!(move_to_front(&mut items, |item| item.key == [3; 32], 50));
         assert_eq!(items[0].copies, u32::MAX);
-        assert!(!move_to_front(&mut items, &[9; 32], 60));
+        assert!(!move_to_front(&mut items, |item| item.key == [9; 32], 60));
     }
 }

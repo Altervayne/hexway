@@ -7,11 +7,12 @@
 // -- Std Imports --
 use std::io;
 use std::path::Path;
+use std::time::Duration;
 
 // -- Crate Imports --
 use super::store_files::{
     BLOB_EXTENSION, DAMAGED_EXTENSION, INDEX_NAME, KEY_NAME, NAME_TRIES, STORE_ASIDE, StoreFiles, TEMPORARY_EXTENSION,
-    delete, files_in, id_of,
+    delete, files_in, id_of, written_before,
 };
 
 const DAY_DIGITS: usize = 8;
@@ -37,6 +38,16 @@ impl StoreFiles {
     /// Delete the indexes and key files set aside; how many are still there.
     pub(super) fn delete_set_aside(&self) -> usize {
         delete_named(&self.folder, is_file_aside)
+    }
+
+    /// Delete those of them dated more than `age` before `now`, in milliseconds.
+    /// One that stays is tried again at the next save.
+    pub(super) fn delete_old_set_aside(&self, age: Duration, now: u64) {
+        for path in files_in(&self.folder).unwrap_or_default() {
+            if is_file_aside(name_of(&path)) && written_before(&path, age, now) {
+                delete(&path);
+            }
+        }
     }
 
     /// Delete the stores moved aside beside this one; how many of their files

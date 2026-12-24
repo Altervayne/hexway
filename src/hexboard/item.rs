@@ -44,6 +44,19 @@ pub struct Item {
     pub dimensions: Option<(u32, u32)>,
 }
 
+// A list may hold its items inside entries of its own.
+impl AsRef<Item> for Item {
+    fn as_ref(&self) -> &Item {
+        self
+    }
+}
+
+impl AsMut<Item> for Item {
+    fn as_mut(&mut self) -> &mut Item {
+        self
+    }
+}
+
 impl std::fmt::Debug for Item {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter

@@ -7,7 +7,8 @@
 //! are Bluetooth needs them at the sign-in screen, then the Windows taskbar
 //! Hexway hides comes back with its auto-hide as it was, then the settings
 //! the debounce still holds are saved: Hexway's own, then Hexpick's, then
-//! Hexspan's, then Hexsnap's, then Hexboard's; last, the recording's file is waited for. Each is bounded,
+//! Hexspan's, then Hexsnap's, then Hexboard's; the recording's file is waited
+//! for next, and last the clipboard history's index is written. Each is bounded,
 //! together inside the time Windows gives. The order is the rank each
 //! registers at, never the order startup happens to register them in.
 
@@ -25,6 +26,7 @@ pub(in crate::app) enum SessionEndWork {
     SaveHexsnap,
     SaveHexboard,
     AwaitRecording,
+    SaveClipboard,
 }
 
 impl SessionEndWork {
@@ -42,6 +44,7 @@ impl SessionEndWork {
             SessionEndWork::SaveHexsnap => 8,
             SessionEndWork::SaveHexboard => 9,
             SessionEndWork::AwaitRecording => 10,
+            SessionEndWork::SaveClipboard => 11,
         }
     }
 }
@@ -61,7 +64,7 @@ mod tests {
     }
 
     #[test]
-    fn a_recording_is_asked_to_stop_before_anything_and_waited_for_after_everything() {
+    fn a_recording_is_asked_to_stop_before_anything_and_waited_for_after_the_settings_and_before_the_clipboard() {
         let every = [
             SessionEndWork::StopRecording,
             SessionEndWork::StopIconCache,
@@ -74,6 +77,7 @@ mod tests {
             SessionEndWork::SaveHexsnap,
             SessionEndWork::SaveHexboard,
             SessionEndWork::AwaitRecording,
+            SessionEndWork::SaveClipboard,
         ];
         let ranks: Vec<u32> = every.iter().map(|work| work.rank()).collect();
         assert!(ranks.windows(2).all(|pair| pair[0] < pair[1]), "{ranks:?}");

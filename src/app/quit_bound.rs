@@ -12,9 +12,9 @@
 //! still gets `STOP_FLOOR`, at most `STOP_FLOORS` times in one quit. A worker
 //! still busy at its end is left to the process exit and named on stderr;
 //! the settings, the side files, the pick history, the save points, the
-//! history's records, every capture and every edited image land by a
-//! rename, so a cut leaves the file as it was and never a half-written one
-//! under a real name.
+//! history's records, every capture and every edited image, and each file of
+//! the clipboard history, land by a rename, so a cut leaves the file as it was
+//! and never a half-written one under a real name.
 //!
 //! On a quit Setup asked for, from the ask: the quit's own steps (Bluetooth
 //! turned back on, the tray given back, auto-hide put back once more) run
@@ -55,9 +55,9 @@ const DATA_CAP: Duration = Duration::from_secs(30);
 const STOP_FLOOR: Duration = Duration::from_millis(100);
 
 /// How many floors one quit gives: one per such writer a program holds (the
-/// settings, three side files, the pick history, the capture saves, the
-/// modules' history, the editor's saves).
-const STOP_FLOORS: u32 = 8;
+/// settings, four side files, the pick history, the capture saves, the
+/// modules' history, the editor's saves, the clipboard history).
+const STOP_FLOORS: u32 = 10;
 
 /// The deadlines every stop of one quit shares, and the floors left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,14 +126,14 @@ mod tests {
     }
 
     #[test]
-    fn on_a_quit_of_its_own_a_writer_waited_for_past_the_data_cap_gets_only_its_floor_eight_times_at_most() {
+    fn on_a_quit_of_its_own_a_writer_waited_for_past_the_data_cap_gets_only_its_floor_ten_times_at_most() {
         let told = Instant::now();
         let mut budget = StopBudget::starting(told, None);
         let past = told + DATA_CAP + Duration::from_secs(1);
         let floored = (0..20).filter(|_| budget.writer_deadline(past) == past + STOP_FLOOR).count();
         assert_eq!(floored, STOP_FLOORS as usize);
         assert_eq!(budget.writer_deadline(past), told + DATA_CAP, "then no wait at all");
-        assert_eq!(STOP_FLOORS, 8, "the editor's saves have a floor of their own");
+        assert_eq!(STOP_FLOORS, 10, "the clipboard history has a floor of its own");
     }
 
     #[test]
@@ -224,7 +224,7 @@ mod tests {
         // The loop ends by the cap, the stops by the span and every floor.
         assert!(EXIT_CAP + STOP_DEADLINE <= SETUP_SPAN, "a stop after the cap keeps its whole deadline");
         let stops_end = SETUP_SPAN + STOP_FLOOR * STOP_FLOORS;
-        assert_eq!(stops_end, Duration::from_millis(13_800), "eight floors past the span");
+        assert_eq!(stops_end, Duration::from_secs(14), "ten floors past the span");
         assert!(stops_end < QUIT_LIMIT, "{stops_end:?}");
         assert!(QUIT_LIMIT - stops_end >= Duration::from_secs(1), "a second is left for the windows and the process");
         assert_eq!((QUIT_LIMIT, QUIT_MARGIN, EXIT_CAP), (Duration::from_secs(15), Duration::from_secs(2), Duration::from_secs(10)));

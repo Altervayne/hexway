@@ -4,9 +4,9 @@
 //! for one without a file.
 //!
 //! An item's file that the index neither lists nor records as deleted is
-//! listed again from its header: the index may be an older copy put back, or
-//! a crash came before the item was listed. Such a list has lost the pins it
-//! may have had, as a rebuilt one has.
+//! listed from its header, as an item just copied: a crash came before it was
+//! listed, or the index is an older copy put back. One whose content another
+//! listed item holds is recorded as deleted instead, once that item reads.
 
 // -- Std Imports --
 use std::cmp::Reverse;
@@ -31,6 +31,8 @@ const IN_FLIGHT: Duration = Duration::from_secs(10 * 60);
 pub(super) struct Waiting<'a> {
     /// Items this store wrote and has not listed yet.
     pub(super) added: &'a BTreeSet<u64>,
+    /// No other process adds items: whatever file nothing lists was left behind.
+    pub(super) alone: bool,
     /// In UTC milliseconds.
     pub(super) now: u64,
 }
@@ -92,21 +94,38 @@ pub(super) fn settle(contents: &mut Contents, listing: &Listing) {
         entry.damaged || listing.blobs.contains(&id)
     });
     contents.deleted.retain(|id| listing.blobs.contains(id) || listing.damaged.contains(id));
+    contents.aside.retain(|id, _| listing.damaged.contains(id));
     contents.files_left = contents.deleted.len();
     contents.corrected |= before != (contents.entries.len(), contents.deleted.len());
 }
 
-/// List again the items whose file the index does not know.
+/// List the items whose file the index does not know.
 fn relist(files: &StoreFiles, listing: &Listing, sealer: &dyn Sealer, waiting: &Waiting<'_>, contents: &mut Contents) {
     let listed = contents.ids();
     let unknown = |id: &&u64| !listed.contains(id) && !contents.deleted.contains(id) && !waiting.added.contains(id);
     let unknown: Vec<u64> = listing.blobs.iter().filter(unknown).copied().collect();
-    for id in unknown.into_iter().filter(|id| files.is_older(*id, IN_FLIGHT, waiting.now)) {
-        if let Some(entry) = read_unlisted(files, id, sealer, contents) {
-            contents.insert_by_use(entry);
-            contents.condition = StoreCondition::Rebuilt;
-            contents.corrected = true;
+    for id in unknown.into_iter().filter(|id| waiting.alone || files.is_older(*id, IN_FLIGHT, waiting.now)) {
+        let Some(mut entry) = read_unlisted(files, id, sealer, contents) else {
+            continue;
+        };
+        contents.corrected = true;
+        let twin = contents.entries.iter_mut().find(|held| !held.damaged && held.item.key == entry.item.key);
+        if let Some(twin) = twin {
+            let read = BlobFile::open(&files.blob(twin.item.id)).and_then(|mut file| file.content(twin.item.id, sealer));
+            match read {
+                Ok(_) => {
+                    contents.deleted.insert(id);
+                    continue;
+                }
+                Err(BlobError::Damaged) => {
+                    twin.damaged = true;
+                    contents.unlisted.insert(twin.item.id);
+                }
+                Err(_) => {}
+            }
+            entry.item.pinned |= twin.item.pinned;
         }
+        contents.insert_by_use(entry);
     }
     // A record that does not read may list a file, whose content may be whole.
     if !contents.others.is_empty() {

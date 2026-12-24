@@ -7,7 +7,7 @@
 //! the sealed history itself (`history`).
 //! Loading and naming a path create nothing.
 
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing records the clipboard yet"))]
+#![cfg_attr(not(test), expect(dead_code, reason = "nothing changes the pause, lists an item or clears the history yet"))]
 
 // Submodules.
 mod exclusions;
@@ -19,8 +19,10 @@ mod tokens;
 
 pub use exclusions::{Exclusion, ExclusionRefused, exclusion_operations};
 pub(in crate::config) use exclusions::{is_exclusion_record, read_exclusions};
+#[cfg(test)]
+pub(crate) use history::test_store;
 pub use history::{
-    BlobError, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
+    BlobError, ClockMarks, ClockMove, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
     StoreError, StoredFile, StoredFormat, WatcherLock,
 };
 pub use keys::{HexboardKey, HexboardSettings};

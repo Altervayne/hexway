@@ -25,6 +25,7 @@ mod owner;
 mod private_station;
 mod queue;
 mod read;
+mod recheck;
 mod rules;
 mod source;
 #[cfg(test)]
@@ -39,7 +40,9 @@ mod watch_thread;
 mod windows_tests;
 
 pub use queue::Captures;
+pub use read::{Capture, CapturedFormat};
 pub use rules::WatchRules;
+pub use source::ClipboardFormat;
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};

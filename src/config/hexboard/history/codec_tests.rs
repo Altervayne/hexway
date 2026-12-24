@@ -1,14 +1,14 @@
 //! The bytes of an item, its formats and the index: round trips, every cut and
 //! flipped byte, lengths that lie, and what a newer build wrote.
 
-use super::contents::{Contents, Entry, StoreCondition, TAG_ITEM};
+use super::contents::{ClockMarks, ClockMove, Contents, Entry, StoreCondition, TAG_ITEM};
 use super::formats_codec::{StoredFile, StoredFormat, decode as decode_formats, encode as encode_formats};
 use super::index_codec;
 use super::sealer::Sealer;
 use super::stored_item::{decode as decode_item, encode as encode_item};
 use super::tagged::{Malformed, Record, push, records};
 use super::test_store::{item, sealer};
-use crate::hexboard::{Item, Kind};
+use crate::hexboard::{Item, Kind, Limits};
 
 const ID: u64 = 0x0123_4567_89ab_cdef;
 
@@ -105,6 +105,19 @@ fn an_index_round_trips_and_any_changed_or_cut_byte_is_damage() {
         let read = index_codec::decode(&flipped, &sealer()).unwrap();
         // A flipped schema may state a newer one: read only, never damage.
         assert!(read.is_none_or(|read| read.condition == StoreCondition::Newer && read.entries.is_empty()), "flip at {at}");
+    }
+}
+
+#[test]
+fn an_index_keeps_the_limits_the_clock_and_the_items_set_aside() {
+    let mut written = index_with(Vec::new());
+    written.applied = Some(Limits { max_items: 1, max_age_days: 2, max_total_bytes: u64::MAX });
+    written.aside.extend([(7, 8), (9, 10)]);
+    let moved = Some(ClockMove { at: 5, ran: 6 });
+    for (before, right_for, moved) in [(None, 0, None), (Some(3), 7, None), (Some(3), 0, moved), (None, 0, moved)] {
+        written.clock = Some(ClockMarks { seen: 4, before, right_for, moved });
+        let read = index_codec::decode(&index_codec::encode(&written, &sealer()).unwrap(), &sealer()).unwrap().unwrap();
+        assert_eq!((read.applied, read.clock, &read.aside), (written.applied, written.clock, &written.aside));
     }
 }
 

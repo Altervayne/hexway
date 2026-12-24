@@ -1,0 +1,143 @@
+//! The keeper's list and its index: the changes made in memory, the limits
+//! applied after them, and the one write that follows. The clock's marks and
+//! the limits last applied are written beside the list.
+
+// -- Std Imports --
+use std::fmt::Display;
+use std::sync::Arc;
+use std::time::Duration;
+
+// -- Crate Imports --
+use super::history_clock::{HistoryClock, Moment};
+use super::history_keeper::HistoryKeeper;
+use super::history_model::HistoryModel;
+use super::owed_changes::{Change, refresh_kinds, unless_locked};
+use crate::config::{StoreCondition, StoreError};
+use crate::hexboard::{Item, Limits, plan_retention};
+
+/// The index follows a change by this long, so a run of copies writes it once.
+pub(super) const SAVE_DELAY: Duration = Duration::from_secs(2);
+/// The wait before an index that was not written is tried again.
+pub(super) const SAVE_RETRY: Duration = Duration::from_secs(30);
+
+impl HistoryKeeper {
+    /// Read the list again, with the changes it does not hold yet.
+    pub(super) fn reload(&mut self, at: Moment) {
+        let unread = self.contents.condition == StoreCondition::Unavailable;
+        self.contents = self.store.load(at.utc);
+        refresh_kinds(&mut self.contents);
+        // Another Hexway may have written its own meanwhile.
+        if unread || self.contents.clock != self.marked {
+            self.clock = HistoryClock::of(&self.contents, at);
+        }
+        self.applied = self.contents.applied;
+        self.marked = self.contents.clock;
+        self.owed.iter().for_each(|change| change.apply(&mut self.contents));
+    }
+
+    /// Whether the store can take a copy. One that could not be read is read
+    /// again first, or an item it holds would be kept twice.
+    pub(super) fn is_ready(&mut self, at: Moment) -> bool {
+        if self.contents.condition == StoreCondition::Unavailable {
+            self.reload(at);
+        }
+        if self.contents.condition == StoreCondition::Newer {
+            self.say_not_written(&StoreError::Newer);
+        }
+        !matches!(self.contents.condition, StoreCondition::Newer | StoreCondition::Unavailable)
+    }
+
+    /// When a copy made at `now` was used. A clock behind would make it the
+    /// longest unused, and the first to go.
+    pub(super) fn used(&self, now: u64) -> u64 {
+        self.contents.entries.iter().map(|entry| entry.item.used).fold(now, u64::max)
+    }
+
+    /// Bring the times noted under a clock that ran ahead back to `now`.
+    pub(super) fn bring_back(&mut self, now: u64) {
+        if self.contents.entries.iter().any(|entry| entry.item.used > now) {
+            self.change(Change::BroughtBack(now));
+        }
+    }
+
+    /// Take out what `limits` no longer allow. A rebuilt list has lost its
+    /// pins, so nothing goes until the person was told; and many items that
+    /// only a lowered limit removes wait for the person to agree. With no
+    /// limits on record, those of now are taken for the ones in force.
+    pub(super) fn apply_limits(&mut self, limits: Limits, now: u64) {
+        self.held = 0;
+        if self.contents.condition == StoreCondition::Rebuilt {
+            return;
+        }
+        // A damaged item keeps the time it is set aside for.
+        let whole: Vec<&Item> =
+            self.contents.entries.iter().filter(|entry| !entry.damaged).map(|entry| &entry.item).collect();
+        let trusted = self.clock.is_right().then_some(now);
+        let plan = plan_retention(&whole, limits, self.applied.unwrap_or(limits), trusted);
+        self.held = plan.held;
+        self.applied = Some(plan.applied);
+        plan.removals.into_iter().for_each(|id| self.change(Change::Removed(id)));
+    }
+
+    pub(super) fn change(&mut self, change: Change) {
+        change.apply(&mut self.contents);
+        self.owed.push(change);
+    }
+
+    /// Write what the index does not hold at `at`, the running time a moved
+    /// clock needs included.
+    pub(super) fn settle(&mut self, at: Moment) {
+        self.clock.note(at);
+        self.save(at.utc);
+    }
+
+    /// Write the changes the index does not hold. One that is refused is kept,
+    /// and tried again.
+    pub(super) fn save(&mut self, now: u64) {
+        let counted = self.right.is_some() && self.clock.is_counting() && self.marked != Some(self.clock.marks());
+        if self.owed.is_empty() && !counted {
+            return;
+        }
+        let (store, owed) = (&mut self.store, &self.owed);
+        let (applied, marks, trusted) = (self.applied, self.clock.marks(), self.clock.is_right());
+        let saved = unless_locked(|| {
+            store.save(now, |contents| {
+                owed.iter().for_each(|change| change.apply(contents));
+                refresh_kinds(contents);
+                contents.applied = applied;
+                contents.clock = Some(marks);
+                contents.drop_damage = trusted;
+            })
+        });
+        match saved {
+            Ok(contents) => {
+                self.contents = contents;
+                self.owed.clear();
+                self.marked = Some(marks);
+                self.troubled = false;
+                self.remodel();
+            }
+            Err(error) => self.say_not_written(&error),
+        }
+    }
+
+    /// When the index is due to be written, `None` when it holds everything.
+    pub(super) fn save_in(&self) -> Option<Duration> {
+        (!self.owed.is_empty()).then_some(if self.troubled { SAVE_RETRY } else { SAVE_DELAY })
+    }
+
+    pub(super) fn remodel(&mut self) {
+        self.model = Arc::new(HistoryModel::following(Some(&self.model), &self.contents, self.held));
+    }
+
+    pub(super) fn say_not_written(&mut self, reason: &dyn Display) {
+        self.say(&format!("hexway: the clipboard history is not written now: {reason}"));
+    }
+
+    /// Say `line`, why nothing is written, once until something is.
+    pub(super) fn say(&mut self, line: &str) {
+        if !std::mem::replace(&mut self.troubled, true) {
+            eprintln!("{line}");
+        }
+    }
+}
