@@ -14,10 +14,12 @@
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, POINT, RECT};
-use windows::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, HMONITOR, MONITORINFO};
+use windows::Win32::Graphics::Gdi::{
+    ClientToScreen, GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetWindowLongPtrW, IsIconic, IsWindowVisible, WS_CAPTION, WS_EX_LAYERED,
-    WS_EX_TRANSPARENT,
+    GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetForegroundWindow, GetWindowLongPtrW, IsIconic, IsWindowVisible, IsZoomed,
+    WS_CAPTION, WS_EX_LAYERED, WS_EX_TRANSPARENT,
 };
 
 // -- Crate Imports --
@@ -64,6 +66,14 @@ impl ZFacts {
     /// caption, by its outer rectangle otherwise.
     fn covers(&self, screen: ScreenRectangle) -> bool {
         covers(if self.captioned { self.client } else { self.outer }, screen)
+    }
+
+    /// Whether the window, in front on `screen`, may be an app in exclusive
+    /// fullscreen: another program's, over the whole screen, neither the
+    /// desktop nor a `maximized` window with its caption. A borderless one
+    /// cannot be told from it.
+    fn may_be_exclusive(&self, maximized: bool, screen: ScreenRectangle) -> bool {
+        self.shown && !self.ours && !self.shell && !(self.captioned && maximized) && self.covers(screen)
     }
 }
 
@@ -121,6 +131,19 @@ pub(super) fn read_screen_front(monitor: HMONITOR, marked: &[isize]) -> ScreenFr
     };
     let handles = top_level_handles();
     screen_front(handles.into_iter().map(|bits| read_z(bits, marked)), screen)
+}
+
+/// Whether the window in front may be an app in exclusive fullscreen, by its
+/// place and its frame alone: nothing is asked of the shell.
+pub(super) fn front_may_be_exclusive() -> bool {
+    // SAFETY: plain queries of the window in front; the nearest-monitor flag
+    // always yields a monitor, and no window reads as not maximized.
+    let (front, maximized, monitor) = unsafe {
+        let front = GetForegroundWindow();
+        (front, IsZoomed(front).as_bool(), MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST))
+    };
+    let screen = monitor_rectangle(monitor).filter(|_| !front.0.is_null());
+    screen.is_some_and(|screen| read_z(front.0 as isize, &[]).may_be_exclusive(maximized, screen))
 }
 
 /// The facts of the window with `bits`. One that does not show, or is gone,
@@ -287,6 +310,22 @@ mod tests {
         let overlay = ZFacts { click_through: true, topmost: true, listed: false, ..game() };
         assert_eq!(front(&[overlay, window(rect(100, 100, 900, 700))], screen_a()), ScreenFront::Open);
         assert_eq!(front(&[overlay, game()], screen_a()), ScreenFront::Covered);
+    }
+
+    #[test]
+    fn only_an_app_over_its_whole_screen_may_be_exclusive_and_no_desktop_or_maximized_window() {
+        let may_be = |window: ZFacts, maximized| window.may_be_exclusive(maximized, screen_a());
+        assert!(may_be(game(), false) && may_be(game(), true), "a game, or a borderless app");
+        assert!(!may_be(ZFacts { shell: true, ..game() }, false), "the desktop, behind its icons too");
+        // A screen with no bar: a caption drawn by the app leaves the whole
+        // window to its client area.
+        let browser = ZFacts { captioned: true, ..game() };
+        assert!(!may_be(browser, true), "maximized");
+        assert!(may_be(browser, false), "a game that keeps the style of a caption");
+        assert!(!may_be(captioned(screen_a()), false), "its caption shows");
+        assert!(!may_be(ZFacts { ours: true, ..game() }, false), "Hexway's overlay");
+        assert!(!may_be(ZFacts { shown: false, ..game() }, false));
+        assert!(!may_be(browser_on_b(), false));
     }
 
     #[test]

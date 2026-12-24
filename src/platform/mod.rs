@@ -156,7 +156,7 @@ pub use file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id, 
 pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
 pub use file_replace::{ReplaceRefused, replace_file};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
-pub use guardian::{GuardWake, GuardianHost, GuardianMutex, GuardianProcess, HangAnswer, HangQuestion, HangTestThread, QuestionWords, WatchedHexway, hang_ask_forced, hang_for_test, look_at_threads};
+pub use guardian::{GuardWake, GuardianHost, GuardianMutex, GuardianProcess, HangAnswer, HangQuestion, HangTestThread, QuestionWords, ShellWorkMark, WatchedHexway, hang_ask_forced, hang_for_test, look_at_threads};
 pub use foreign_exports::*;
 pub use mouse_activation::window_before_shell;
 pub use held_chord::{forget_hotkey_chord, note_held_chord};
@@ -206,7 +206,7 @@ pub use path_probe::{DriveKind, PathPresence, drive_kind, is_network_path, probe
 pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
 pub use picture_rules::{PictureFit, PictureRefusal};
-pub use presentation::{exclusive_fullscreen_now, exclusive_fullscreen_read, presenting_now};
+pub use presentation::{ask_presenting, exclusive_fullscreen_read, presenting_known, presenting_last, presenting_now};
 pub use {print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press}, print_screen_watch::PrintScreenWatch};
 pub use module_hand_off::{ModuleVerb, hand_off_verb, take_module_verbs};
 pub use program_identity::{GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ProgramIdentity, set_program_identity};
@@ -263,13 +263,13 @@ pub use taskbar::{TaskbarShowWatch, TrayCommandLook, announce_taskbar_to_apps, a
 pub use taskbar::{EXEMPT_LIMIT, TaskbarRelease, TaskbarWindowFacts, await_taskbar_release, end_taskbar_exemption};
 pub use taskbar::{hide_taskbar_window, show_taskbar_window, taskbar_windows_on};
 pub use taskbar::{SettleLock, TASKBAR_CALL_BOUND, await_taskbar_hidden, hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
-pub use taskbar::{ExplorerLook, look_at_explorer, taskbar_badges_shown, taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
+pub use taskbar::{look_at_explorer, taskbar_badges_shown, taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_text};
 pub use time_zone::WindowsZones;
 pub(crate) use {taskbar::{probe_tray_icon, trace_probe_detail}, tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button}};
 #[cfg(test)]
-pub(crate) use {explorer_quit::QUIT_PING_LIMIT, tray::STOP_WAIT as TRAY_STOP_WAIT};
+pub(crate) use {explorer_quit::QUIT_PING_LIMIT, presentation::hear_presenting, tray::STOP_WAIT as TRAY_STOP_WAIT};
 pub(crate) use tray::{
     TRAY_THREAD_NAMES, process_at_start, resolved_program, say_hold_tally, take_unheard_shows, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };

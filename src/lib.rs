@@ -55,7 +55,7 @@ use crate::app::{AppRole, AppState, StartupSettings, run_module};
 use crate::config::ConfigFile;
 use crate::platform::{
     ComApartment, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ModuleVerb, OleSession, ProgramIdentity, ShellWaitEnd,
-    create_host_window, enable_per_monitor_dpi_awareness, enumerate_monitors, finish_starting, hand_off_verb,
+    ShellWorkMark, create_host_window, enable_per_monitor_dpi_awareness, enumerate_monitors, finish_starting, hand_off_verb,
     hand_over_launch, hand_over_to_running_hexway, process_at_start, run_message_loop, set_program_identity,
     trace_start, wait_for_shell,
 };
@@ -123,6 +123,9 @@ pub fn run_hexway(sign_in: bool) -> Result<(), Error> {
     if wait_for_shell(SHELL_WAIT_LIMIT)? == ShellWaitEnd::SetupAsked {
         return Ok(());
     }
+    // Until the message loop runs, this thread waits on Explorer more than
+    // once with nothing read from its queue: a guardian is told so.
+    let starting = ShellWorkMark::starting(host.handle());
     // The UI thread enters its apartment before any worker exists, so it is the
     // process's main apartment. Every window, surface and worker is gone before
     // COM leaves this thread: they all drop with `AppState`, declared after it.
@@ -172,6 +175,7 @@ pub fn run_hexway(sign_in: bool) -> Result<(), Error> {
     app_state.spawn_workers()?;
     trace_start("workers spawned", String::new);
 
+    drop(starting);
     trace_start("message loop", String::new);
     run_message_loop(&mut app_state)?;
     Ok(())

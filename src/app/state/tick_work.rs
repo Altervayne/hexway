@@ -220,6 +220,7 @@ impl AppState {
             SystemEvent::PlayerFrameReady => self.on_player_frame_ready(),
             SystemEvent::RingInput => self.on_ring_input(),
             SystemEvent::ClipboardCaptured => self.on_clipboard_captured(),
+            SystemEvent::PresentingRead => self.on_presenting_read(),
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }

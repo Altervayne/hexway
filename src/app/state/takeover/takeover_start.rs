@@ -16,7 +16,7 @@ use crate::app::takeover::{
     settled_detail, this_installation,
 };
 use crate::config::{RecordRead, RestoreFile, default_restore_path};
-use crate::platform::{SettleLock, own_process, process_runs, set_session_end_action, trace_start, windows_build};
+use crate::platform::{SettleLock, ShellWorkMark, own_process, process_runs, set_session_end_action, trace_start, windows_build};
 use crate::ui::LineOffer;
 use crate::ui::settings_copy as copy;
 
@@ -90,6 +90,7 @@ impl AppState {
     /// unknown; `by` names the caller for the trace. The caller holds the
     /// settle lock.
     pub(super) fn settle_taskbar_record(&mut self, by: &'static str) -> Settled {
+        let _giving_back = ShellWorkMark::begin();
         let installation = self.takeover.installation.clone().unwrap_or_default();
         let Some(read) = self.takeover.record.as_mut().map(|record| record.read(&installation)) else {
             return Settled::Nothing;

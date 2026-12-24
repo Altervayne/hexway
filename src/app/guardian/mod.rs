@@ -13,7 +13,9 @@
 //! taskbar was given back, it ends once the record no longer names its
 //! Hexway. While it watches, it looks at Hexway's threads without waking
 //! them and, once Hexway stopped responding, asks the person whether to end
-//! it; a Hexway ended so is recorded as a hang. What it does leaves a line
+//! it; one waiting on Explorer as either starts, or as the taskbar changes
+//! hands, is spared that for a while; a Hexway ended so is recorded as a
+//! hang. What it does leaves a line
 //! on stderr and in `shell-bands.log`.
 
 // Submodules.
@@ -24,6 +26,9 @@ mod guard_settle_tests;
 mod hang_judge;
 #[cfg(test)]
 mod hang_judge_tests;
+mod hang_lines;
+#[cfg(test)]
+mod hang_spared_tests;
 mod hang_watch;
 mod question_words;
 

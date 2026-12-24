@@ -5,23 +5,27 @@
 //! one, so a thread idle in its message wait never reads hung. Hexway is
 //! hung once one thread read hung at every look for `HUNG_FOR`; a gap
 //! between looks over `GAP_LIMIT`, a sleep or a suspend, starts that count
-//! again. The person is then asked whether to end it, but not about the UI
-//! thread while Explorer has just started, since Hexway's calls into
-//! Explorer's taskbar wait on it then: it is asked once Explorer is older
-//! than `EXPLORER_STARTING` and the UI thread is still hung. Explorer's own
-//! taskbar window reading hung excuses nothing: a truly hung Hexway can
-//! hang it too.
+//! again. The person is then asked whether to end it, but a silence is
+//! spared for up to `SPARED_FOR` in two cases where Hexway may only be
+//! waiting on Explorer. One is a silence of the UI thread that began while
+//! Explorer had just started, which is judged once, by the first look of the
+//! silence that reads Explorer's age: Explorer growing older meanwhile
+//! changes nothing. The other is Hexway's own mark that it starts, takes the
+//! taskbar or gives it back, which spares nothing once it is `SPARED_FOR`
+//! old. A mark seen during a silence spares the rest of it until then, also
+//! once it is taken off: the thread has yet to come back to its messages.
+//! Explorer's own taskbar window reading hung excuses nothing: a truly hung
+//! Hexway can hang it too.
 //! Wait asks again after `ASK_AGAIN_AFTER` of the same hang, and the
 //! question closes once every thread responds again. A guardian that never
-//! asks only says the hang. Pure, on a clock the caller hands in, with the
-//! lines it leaves.
+//! asks only says the hang. Pure, on a clock the caller hands in; the lines
+//! it leaves are `hang_lines.rs`'s.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use crate::app::takeover::{WayBack, explorer_starting};
-use crate::platform::ExplorerLook;
 
 /// How often the guardian looks at Hexway's threads.
 pub(in crate::app) const LOOK_EVERY: Duration = Duration::from_secs(1);
@@ -34,6 +38,12 @@ pub(in crate::app) const HUNG_FOR: Duration = Duration::from_secs(2);
 pub(in crate::app) const GAP_LIMIT: Duration = Duration::from_secs(4);
 /// How long after Wait the same hang is asked about again.
 pub(in crate::app) const ASK_AGAIN_AFTER: Duration = Duration::from_secs(60);
+/// The silence a thread already has behind it when Windows first reads it
+/// hung.
+pub(in crate::app) const SILENT_BEFORE_HUNG: Duration = Duration::from_secs(5);
+/// The longest silence spared, and the age past which Hexway's mark spares
+/// none.
+pub(in crate::app) const SPARED_FOR: Duration = Duration::from_secs(60);
 
 /// A thread of Hexway's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,9 +58,21 @@ pub(in crate::app) enum HungThread {
 pub(in crate::app) struct ThreadLooks {
     pub(in crate::app) ui: Option<bool>,
     pub(in crate::app) tray: Option<bool>,
-    /// Explorer has just started: a UI thread hung meanwhile can be
-    /// waiting on Explorer's taskbar.
-    pub(in crate::app) explorer_busy: bool,
+    /// How long ago Explorer started, `None` when unread or no Explorer
+    /// shows a taskbar.
+    pub(in crate::app) explorer_age: Option<Duration>,
+    /// How long ago Hexway marked that it starts, takes the taskbar or gives
+    /// it back, `None` with no mark.
+    pub(in crate::app) work_age: Option<Duration>,
+}
+
+/// Why a hung Hexway is not asked about yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum Spared {
+    /// Explorer had just started as the UI thread's silence began.
+    ExplorerStarting,
+    /// Hexway's mark stood during the silence.
+    AtWork,
 }
 
 /// What the guardian does after a look.
@@ -63,10 +85,9 @@ pub(in crate::app) enum HangStep {
     Hung(HungThread),
     /// Every thread responds again: close the question when `asked`.
     Responds { asked: bool },
-    /// The UI thread is hung while Explorer has just started: not asked
-    /// about yet.
-    /// Once per hang.
-    ExplorerBusy,
+    /// Hexway is hung on `thread`, which is not asked about yet. Once per
+    /// hang.
+    Spared(HungThread, Spared),
 }
 
 /// What the person chose.
@@ -92,32 +113,68 @@ pub(in crate::app) struct HangJudge {
     asks: bool,
     phase: Phase,
     last_look: Option<Duration>,
-    ui_since: Option<Duration>,
-    tray_since: Option<Duration>,
-    /// This hang of the UI thread was excused as Explorer's.
-    excused: bool,
+    ui: Option<Silence>,
+    tray: Option<Silence>,
+    /// This hang was said to be spared.
+    spared_said: bool,
 }
 
-/// Whether Explorer is busy as `look` found it: it started within
-/// `EXPLORER_STARTING`. No Explorer, or an age unread, is not busy.
-pub(in crate::app) fn explorer_busy(look: Option<ExplorerLook>) -> bool {
-    look.is_some_and(|look| explorer_starting(look.age))
+/// A thread's silence, from the first look that read it hung.
+#[derive(Clone, Copy, Debug)]
+struct Silence {
+    since: Duration,
+    /// Whether Explorer had just started as it began, once a look of it read
+    /// Explorer's age.
+    explorer_busy: Option<bool>,
+    /// When the newest mark seen during it stops sparing.
+    marked_until: Option<Duration>,
 }
 
-/// Since when a thread reads hung after a look that read `hung`, from the
-/// count `since` before it; a `gap` starts the count again.
-fn hung_since(since: Option<Duration>, hung: Option<bool>, at: Duration, gap: bool) -> Option<Duration> {
-    match hung {
-        Some(true) if gap => Some(at),
-        Some(true) => since.or(Some(at)),
-        _ => None,
+impl Silence {
+    /// The silence after a look at `at` that read a thread `hung`, from the
+    /// one `before`; a `gap` starts it again.
+    fn after(before: Option<Silence>, hung: Option<bool>, at: Duration, gap: bool, looks: ThreadLooks) -> Option<Silence> {
+        if hung != Some(true) {
+            return None;
+        }
+        let began = Silence { since: at, explorer_busy: None, marked_until: None };
+        let mut silence = before.filter(|_| !gap).unwrap_or(began);
+        if silence.explorer_busy.is_none() {
+            let lasted = silence.lasted(at);
+            silence.explorer_busy = looks.explorer_age.map(|age| explorer_starting(Some(age.saturating_sub(lasted))));
+        }
+        if let Some(age) = looks.work_age {
+            silence.marked_until = Some(at + SPARED_FOR.saturating_sub(age));
+        }
+        Some(silence)
+    }
+
+    /// How long the thread has been silent at `at`.
+    fn lasted(&self, at: Duration) -> Duration {
+        at.saturating_sub(self.since) + SILENT_BEFORE_HUNG
+    }
+
+    /// Whether it makes Hexway count as hung at `at`.
+    fn counts(&self, at: Duration) -> bool {
+        at.saturating_sub(self.since) >= HUNG_FOR
+    }
+
+    /// Why `thread`, whose silence this is, is spared at `at`, if it is.
+    fn spared(&self, thread: HungThread, at: Duration) -> Option<Spared> {
+        if self.lasted(at) >= SPARED_FOR {
+            None
+        } else if thread == HungThread::Ui && self.explorer_busy == Some(true) {
+            Some(Spared::ExplorerStarting)
+        } else {
+            self.marked_until.is_some_and(|until| at < until).then_some(Spared::AtWork)
+        }
     }
 }
 
 impl HangJudge {
     /// A judge that asks the person when `asks`, else only says the hang.
     pub(in crate::app) fn new(asks: bool) -> HangJudge {
-        HangJudge { asks, phase: Phase::Watching, last_look: None, ui_since: None, tray_since: None, excused: false }
+        HangJudge { asks, phase: Phase::Watching, last_look: None, ui: None, tray: None, spared_said: false }
     }
 
     /// Take the look `looks` made at `at`.
@@ -127,19 +184,16 @@ impl HangJudge {
         }
         let gap = self.last_look.is_some_and(|last| at.saturating_sub(last) > GAP_LIMIT);
         self.last_look = Some(at);
-        self.ui_since = hung_since(self.ui_since, looks.ui, at, gap);
-        self.tray_since = hung_since(self.tray_since, looks.tray, at, gap);
-        let responds = self.ui_since.is_none() && self.tray_since.is_none();
-        self.excused &= self.ui_since.is_some();
-        let hung_for = |since: Option<Duration>| since.is_some_and(|since| at.saturating_sub(since) >= HUNG_FOR);
-        let ui_busy = hung_for(self.ui_since) && looks.explorer_busy;
-        let hung = if hung_for(self.ui_since) && !ui_busy {
-            Some(HungThread::Ui)
-        } else if hung_for(self.tray_since) {
-            Some(HungThread::Tray)
-        } else {
-            None
-        };
+        self.ui = Silence::after(self.ui, looks.ui, at, gap, looks);
+        self.tray = Silence::after(self.tray, looks.tray, at, gap, looks);
+        let responds = self.ui.is_none() && self.tray.is_none();
+        self.spared_said &= !responds;
+        let mut hung_threads = [(HungThread::Ui, self.ui), (HungThread::Tray, self.tray)]
+            .into_iter()
+            .filter_map(|(thread, silence)| Some((thread, silence.filter(|silence| silence.counts(at))?)))
+            .map(|(thread, silence)| (thread, silence.spared(thread, at)));
+        let hung = hung_threads.clone().find(|(_, spared)| spared.is_none()).map(|(thread, _)| thread);
+        let spared = hung_threads.find_map(|(thread, spared)| Some((thread, spared?)));
         match (self.phase, hung) {
             (Phase::Watching, Some(thread)) if self.asks => {
                 self.phase = Phase::Asking;
@@ -158,7 +212,10 @@ impl HangJudge {
                 self.phase = Phase::Asking;
                 HangStep::Ask(thread)
             }
-            (Phase::Watching, None) if ui_busy && !std::mem::replace(&mut self.excused, true) => HangStep::ExplorerBusy,
+            (Phase::Watching, None) => match spared {
+                Some((thread, why)) if !std::mem::replace(&mut self.spared_said, true) => HangStep::Spared(thread, why),
+                _ => HangStep::Nothing,
+            },
             _ => HangStep::Nothing,
         }
     }
@@ -198,53 +255,4 @@ impl HangJudge {
     pub(in crate::app) fn way_back(&self) -> WayBack {
         if self.phase == Phase::Ending { WayBack::Hang } else { WayBack::Guardian }
     }
-}
-
-/// The token a line names `thread` by.
-pub(in crate::app) fn thread_token(thread: HungThread) -> &'static str {
-    match thread {
-        HungThread::Ui => "ui",
-        HungThread::Tray => "tray",
-    }
-}
-
-/// The line left when Hexway is found hung on `thread` and asked about, at
-/// `at`, in seconds since 1970 UTC.
-pub(in crate::app) fn asked_line(thread: HungThread, at: i64) -> String {
-    let thread = thread_token(thread);
-    format!("hexway: guardian: Hexway is not responding (thread={thread}), so the person is asked whether to end it (unix time {at})")
-}
-
-/// The line left for the person's `choice`, at `at`.
-pub(in crate::app) fn choice_line(choice: Choice, at: i64) -> String {
-    match choice {
-        Choice::End => format!("hexway: guardian: the person chose End, so Hexway is ended (unix time {at})"),
-        Choice::Wait => format!(
-            "hexway: guardian: the person chose Wait; asked again in {} s if Hexway still does not respond (unix time {at})",
-            ASK_AGAIN_AFTER.as_secs()
-        ),
-    }
-}
-
-/// The line left when Hexway responds again while asked about, at `at`.
-pub(in crate::app) fn responds_line(at: i64) -> String {
-    format!("hexway: guardian: Hexway responds again, so the question is closed (unix time {at})")
-}
-
-/// The line left when Hexway could not be ended, at `at`.
-pub(in crate::app) fn end_failed_line(at: i64) -> String {
-    format!("hexway: guardian: Hexway could not be ended; it is asked about again if it still does not respond (unix time {at})")
-}
-
-/// The line left when the question could not be shown, at `at`.
-pub(in crate::app) fn unasked_line(at: i64) -> String {
-    format!("hexway: guardian: the question about Hexway not responding could not be shown (unix time {at})")
-}
-
-/// The line left when Hexway's UI thread is found hung while Explorer has
-/// just started, so the person is not asked yet, at `at`.
-pub(in crate::app) fn explorer_busy_line(at: i64) -> String {
-    format!(
-        "hexway: guardian: Hexway is not responding (thread=ui) while Explorer has just started, so the person is not asked yet (unix time {at})"
-    )
 }

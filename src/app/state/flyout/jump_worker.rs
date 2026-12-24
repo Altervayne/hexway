@@ -22,7 +22,7 @@ use crate::app::windows::app_lookup::{IdSource, jump_list_id};
 use crate::error::Error;
 use crate::jump::{CustomCategory, JumpCache, JumpItem, JumpList, JumpTarget, KeptFiles, SectionRules, jump_sections};
 use crate::platform::{
-    CustomStamp, RecentKind, SystemEvent, WindowHandle, custom_stamp, presenting_now, read_custom, read_recent,
+    CustomStamp, RecentKind, SystemEvent, WindowHandle, custom_stamp, presenting_known, read_custom, read_recent,
     remove_recent, trace_jump_list,
 };
 use crate::ui::StartJumpList;
@@ -194,12 +194,13 @@ impl AppState {
 
     /// Hand Start every list read, as its menus show them: by each app's
     /// ID, the presenting rule applied, with no "New window" of Hexway's to
-    /// give way to.
+    /// give way to. Start asked Windows as it opened, so nothing is waited for
+    /// a second time.
     pub(in crate::app::state) fn hand_jump_lists_to_start(&mut self) {
         let Some(jump) = &self.workers.jump_lists else {
             return;
         };
-        let rules = SectionRules { presenting: presenting_now(), new_window: None };
+        let rules = SectionRules { presenting: presenting_known(), new_window: None };
         let lists = jump
             .cache
             .lists()

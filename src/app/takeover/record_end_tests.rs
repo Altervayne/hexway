@@ -133,6 +133,22 @@ fn hexway_and_its_guardian_go_through_the_pure_steps() {
     assert!(due.contains("self.takeover.give_back_due = None;\n        self.release_guardian();"), "told once the record is released");
     let chip = include_str!("../state/takeover/takeover_chip.rs");
     assert!(chip.contains("self.finish_give_back();"));
+    let flow = include_str!("../state/takeover/takeover_flow.rs");
+    let guard = include_str!("restore_guard.rs");
+    // Each mark is kept by name for the whole of its function: `let _ =`
+    // would take it off at once.
+    let kept_in = |source: &str, function: &str, mark: &str| {
+        let body = source.split_once(function).unwrap_or_else(|| panic!("{function} is gone")).1;
+        let body = body.split_once("\n    }\n").map_or(body, |(body, _)| body);
+        assert!(body.contains(&format!("let {mark};\n")), "{function} is not marked");
+    };
+    kept_in(start, "fn settle_taskbar_record(", "_giving_back = ShellWorkMark::begin()");
+    kept_in(flow, "fn take_taskbar(", "_taking = ShellWorkMark::begin()");
+    kept_in(flow, "fn bring_taskbar_back(", "_giving_back = ShellWorkMark::begin()");
+    kept_in(guard, "fn restore_held(", "_giving_back = HELD.holds().then(ShellWorkMark::begin)");
+    let run = include_str!("../../lib.rs");
+    let at = |text: &str| run.find(text).unwrap_or_else(|| panic!("{text} is gone from lib.rs"));
+    assert!(at("let starting = ShellWorkMark::starting(") < at("app_state.after_started()") && at("drop(starting)") < at("run_message_loop(&mut"));
     let guardian = include_str!("../guardian/mod.rs");
     assert!(guardian.contains("act(event, owner, hang.way_back(), || host.quit_asked_ago())"));
     assert!(guardian.contains("end_hold(&mut hands, hold, |hands| hands.read_record(), asked, SettleLock::take_within, process_runs)"));

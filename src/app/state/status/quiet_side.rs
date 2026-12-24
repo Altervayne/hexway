@@ -2,10 +2,11 @@
 //! set, whether Windows says the person presents, the lines held back, and
 //! what the bars show of it. What calms the bar is worked out on the clock's
 //! tick, on each act, and when presenting may have changed (a fullscreen
-//! window, a display change, each new minute); a change only repaints what
-//! it touches. When the calm ends, the line saying what came in shows, then
-//! each held line as the run chip frees up. The state reaches `state.ini`
-//! only on the person's act, never when a time passes.
+//! window, a display change, each new minute): Windows is asked then without
+//! waiting, and what it last said stands until it answers. A change only
+//! repaints what it touches. When the calm ends, the line saying what came
+//! in shows, then each held line as the run chip frees up. The state reaches
+//! `state.ini` only on the person's act, never when a time passes.
 
 // -- Std Imports --
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -17,7 +18,7 @@ use crate::app::quiet::{Calm, HeldLines, LineKind, QuietState, minutes_left};
 use crate::app::settings_writer::WriterCommand;
 use crate::calendar::{WallTime, ZoneProvider, wall_of_instant};
 use crate::config::{QuietRecord, QuietUntil};
-use crate::platform::{ForeignWindow, WindowsZones, presenting_now};
+use crate::platform::{ForeignWindow, WindowsZones, ask_presenting, presenting_last};
 use crate::ui::copy::Phrase;
 use crate::ui::{AttentionShown, LineOffer, LogoState, QuietShown};
 
@@ -36,7 +37,7 @@ pub(in crate::app::state) struct QuietSide {
     /// Quiet mode's tile and Focus's in quick settings, as last shown.
     tiles: (QuietShown, QuietShown),
     pub(super) logo: LogoState,
-    /// The minute presenting was last read in.
+    /// The minute presenting was last asked about in.
     minute: i64,
     /// Lines to show once the chip is free, in order.
     waiting: Vec<Phrase>,
@@ -100,6 +101,12 @@ impl QuietSide {
         }
     }
 
+    /// What calms the bar at `now`; a presentation only when `follows` says
+    /// that the setting wants it.
+    fn calm_at(&self, now: i64, follows: bool) -> Calm {
+        self.state.calm(now, self.presenting && follows)
+    }
+
     /// Whether Quiet mode, and whether a focus session, runs at `now`.
     pub(in crate::app::state) fn running(&self, now: i64) -> (bool, bool) {
         (self.state.quiet_on(now), self.state.focus_on(now))
@@ -112,8 +119,7 @@ impl AppState {
     pub(in crate::app::state) fn follow_quiet(&mut self) {
         let now = now_utc();
         let side = &mut self.status.quiet;
-        let presenting = side.presenting && self.settings.effective.quiet.presenting;
-        let calm = side.state.calm(now, presenting);
+        let calm = side.calm_at(now, self.settings.effective.quiet.presenting);
         let previous = std::mem::replace(&mut side.calm, calm);
         if calm != previous || matches!(calm, Calm::Focus { .. }) {
             side.shown = quiet_shown(calm, now, &local_clock);
@@ -157,19 +163,32 @@ impl AppState {
         (quiet_shown(quiet, now, &local_clock), quiet_shown(focus, now, &local_clock))
     }
 
-    /// The clock's tick: presenting is read again each new minute.
+    /// The clock's tick: presenting is asked about again each new minute.
     pub(in crate::app::state) fn tick_quiet(&mut self) {
         let minute = now_utc().div_euclid(60);
         if minute != self.status.quiet.minute {
             self.status.quiet.minute = minute;
-            self.status.quiet.presenting = presenting_now();
+            self.ask_presenting();
         }
         self.follow_quiet();
     }
 
     /// A fullscreen window or the displays changed: read presenting again.
     pub(in crate::app::state) fn read_presenting(&mut self) {
-        self.status.quiet.presenting = presenting_now();
+        self.ask_presenting();
+        self.follow_quiet();
+    }
+
+    /// Ask Windows whether the person presents, its last answer standing
+    /// until `on_presenting_read`; a duplicated screen is seen at once.
+    fn ask_presenting(&mut self) {
+        ask_presenting(self.host.handle().worker_poster());
+        self.status.quiet.presenting = presenting_last();
+    }
+
+    /// Windows answered that the person began or stopped presenting.
+    pub(in crate::app::state) fn on_presenting_read(&mut self) {
+        self.status.quiet.presenting = presenting_last();
         self.follow_quiet();
     }
 
@@ -241,12 +260,37 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{attention_shown, logo_calm, quiet_shown};
+    use super::{QuietSide, attention_shown, logo_calm, quiet_shown};
     use crate::app::quiet::Calm;
-    use crate::config::QuietUntil;
+    use crate::config::{QuietRecord, QuietUntil};
+    use crate::platform::hear_presenting;
     use crate::ui::{AttentionShown, LogoState, QuietShown};
 
     const NOW: i64 = 1_791_812_400;
+
+    /// Windows' answers reach a real host window through its message loop;
+    /// the application around the state is read from its source.
+    #[test]
+    fn quiet_mode_follows_a_presentation_as_the_host_hears_it_begin_and_end() {
+        let mut side = QuietSide::new(&QuietRecord::default());
+        assert_eq!(side.calm_at(NOW, true), Calm::Off);
+        let mut calms = Vec::new();
+        hear_presenting(&[true, false, true], |presenting| {
+            side.presenting = presenting;
+            calms.push((side.calm_at(NOW, true), side.calm_at(NOW, false)));
+        });
+        let presenting = (Calm::Presenting, Calm::Off);
+        assert_eq!(calms, [presenting, (Calm::Off, Calm::Off), presenting], "only as the setting wants it");
+        let routes = include_str!("../tick_work.rs");
+        assert!(routes.contains("SystemEvent::PresentingRead => self.on_presenting_read(),"));
+        let source = include_str!("quiet_side.rs");
+        let heard = source.split_once("fn on_presenting_read(&mut self) {").expect("it is heard").1;
+        let heard = heard.split_once("\n    }\n").expect("closed").0;
+        assert_eq!(
+            heard.lines().map(str::trim).filter(|line| !line.is_empty()).collect::<Vec<_>>(),
+            ["self.status.quiet.presenting = presenting_last();", "self.follow_quiet();"]
+        );
+    }
 
     #[test]
     fn each_calm_shows_on_the_bell_the_window_list_and_the_logo() {

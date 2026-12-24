@@ -5,7 +5,8 @@
 //! the menu's own rows nearest the button, and the well's own order stays.
 //! Such a menu has 32 DIP rows and an icon column. A menu too tall for its screen
 //! moves items into "more", Recent's first; the menu's own rows are never
-//! cut. Recent and Frequent are left out while the person presents.
+//! cut. Recent and Frequent are left out while the person presents, or when
+//! Windows never said whether they do.
 //! Choosing an item hides the menu, then runs it on the launcher; one that
 //! cannot open says so on the run chip, as does one taken off its list.
 //! Start's menus ask the same of it: a fresh read, a run once Start closes,

@@ -20,7 +20,7 @@ use super::capture::{CaptureOutcome, CaptureWorker, GRAB_DEADLINE, GrabRequest, 
 use super::cues::Cues;
 use super::overlay::OverlayInstance;
 use super::pick_input::KeptPick;
-use super::before_grab::{OverFullscreen, read_over_fullscreen};
+use super::before_grab::OverFullscreen;
 use super::snap_boxes::SnapBoxes;
 use super::snap_cut::hit_windows_now;
 use super::snap_delay::Reopen;
@@ -129,11 +129,13 @@ impl AppState {
         let snap = kind == ToolKind::Snap;
         // A screen an earlier refusal named for the chip is forgotten.
         self.runs.chip.screen = None;
-        if self.drop_waiting_grab() || self.trigger_refused(snap) {
+        if self.drop_waiting_grab() {
             return;
         }
-        let whole = read_over_fullscreen(snap) == OverFullscreen::TakeWhole;
-        let fullscreen = whole.then(active_monitor).flatten();
+        let Some(outcome) = self.trigger_outcome(snap) else {
+            return;
+        };
+        let fullscreen = (outcome == OverFullscreen::TakeWhole).then(active_monitor).flatten();
         match kind {
             ToolKind::Snap => self.refresh_snap_start(),
             ToolKind::Span | ToolKind::Pick => self.read_tool_settings(),

@@ -137,9 +137,10 @@ pub(super) fn steps_aside(held: bool, hexway_here: bool) -> bool {
 
 /// Whether another process's app runs in exclusive fullscreen and is in
 /// front: Start opened over it stays open through the display change the app
-/// makes as it loses the focus. It asks the shell, so it runs on the UI
-/// thread only, never in the Windows key hook. A borderless fullscreen window
-/// is not exclusive, and a window of this process never counts.
+/// makes as it loses the focus. It asks the shell and waits a short bounded
+/// time, so it runs on the UI thread only, never in the Windows key hook. A
+/// borderless fullscreen window is not exclusive, unless no answer came and
+/// the two cannot be told apart. A window of this process never counts.
 pub fn exclusive_fullscreen_front() -> bool {
     // SAFETY: plain queries of the window in front and this process's id.
     let (foreground, own_process) = unsafe { (GetForegroundWindow(), GetCurrentProcessId()) };

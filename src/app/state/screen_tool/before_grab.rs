@@ -17,7 +17,7 @@ use super::snap_delay::DelayEvent;
 use super::snap_start::{read_snap_start, with_state_kept};
 use super::{PickStart, RulerStart};
 use crate::platform::{
-    Monitor, active_monitor, enumerate_monitors, exclusive_fullscreen_now, exclusive_fullscreen_read, other_overlay_shows,
+    Monitor, active_monitor, enumerate_monitors, exclusive_fullscreen_read, other_overlay_shows,
 };
 use crate::ui::copy::{NOT_OVER_FULLSCREEN, Phrase, RECORD_QUITTING};
 
@@ -42,8 +42,10 @@ pub(super) fn over_fullscreen(exclusive: bool, takes_whole: bool) -> OverFullscr
 }
 
 /// Read the shell's fullscreen state for a trigger and say, on the error
-/// stream only, what it read and what the trigger does with it.
-pub(super) fn read_over_fullscreen(takes_whole: bool) -> OverFullscreen {
+/// stream only, what it read and what the trigger does with it. When the
+/// shell does not answer in time, a window in front that may be such an app
+/// is taken for one.
+fn read_over_fullscreen(takes_whole: bool) -> OverFullscreen {
     let (exclusive, state) = exclusive_fullscreen_read();
     let outcome = over_fullscreen(exclusive, takes_whole);
     eprintln!(
@@ -59,32 +61,35 @@ pub(super) fn screen_beside<'a>(front: &str, monitors: &'a [Monitor]) -> Option<
 }
 
 impl AppState {
-    /// Whether the trigger stops here, before anything hides. A tool that
-    /// `takes_fullscreen` takes that screen whole instead of being refused.
-    pub(super) fn trigger_refused(&mut self, takes_fullscreen: bool) -> bool {
+    /// What the trigger does with an app in exclusive fullscreen, `None` when
+    /// it stops here, before anything hides. A tool that `takes_fullscreen`
+    /// takes that screen whole instead of being refused. The shell is asked
+    /// once, last.
+    pub(super) fn trigger_outcome(&mut self, takes_fullscreen: bool) -> Option<OverFullscreen> {
         if self.screen_tool.quitting() {
             eprintln!("hexway: Hexway is quitting once a recording's file is saved, so the screen tool stays closed");
             self.say_screen_tool_line(Phrase::new(RECORD_QUITTING));
-            return true;
+            return None;
         }
         if other_overlay_shows() {
             eprintln!("hexway: another program's screen tool shows, so the screen tool stays closed");
-            return true;
+            return None;
         }
         if self.render_device_lost {
             eprintln!("hexway: the render device is being rebuilt, so the screen tool stays closed");
-            return true;
+            return None;
         }
         if self.topology_settling {
             eprintln!("hexway: the screens are still settling, so the screen tool stays closed");
-            return true;
+            return None;
         }
-        if over_fullscreen(exclusive_fullscreen_now(), takes_fullscreen) == OverFullscreen::Refuse {
+        let outcome = read_over_fullscreen(takes_fullscreen);
+        if outcome == OverFullscreen::Refuse {
             eprintln!("hexway: an app runs in exclusive fullscreen, so the screen tool stays closed");
             self.say_beside_fullscreen();
-            return true;
+            return None;
         }
-        false
+        Some(outcome)
     }
 
     /// Say that nothing opens over a fullscreen app, on the run chip of a bar

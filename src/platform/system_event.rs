@@ -144,6 +144,9 @@ pub enum SystemEvent {
     RingInput,
     /// The clipboard watch left a capture in its queue: a worker's signal.
     ClipboardCaptured,
+    /// Windows said that the person began or stopped presenting: a worker's
+    /// signal. `presenting_last` says which.
+    PresentingRead,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,

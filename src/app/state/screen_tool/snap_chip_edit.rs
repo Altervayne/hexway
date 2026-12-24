@@ -11,6 +11,7 @@
 use super::super::AppState;
 use super::super::history_edit::{EditFailure, EditRequest};
 use super::super::snap_editor::VideoRequest;
+use crate::app::quiet::Calm;
 use crate::config::CaptureAfter;
 use crate::platform::{ImagePixels, ScreenRectangle, presenting_now};
 use crate::screen_tools::Refusal;
@@ -45,6 +46,13 @@ pub(super) fn opens_editor(after: CaptureAfter, calm: bool, offer: EditOffer) ->
     after == CaptureAfter::Editor && !calm && offer == EditOffer::Offered
 }
 
+/// Whether `calm`, as the bar last drew it, holds windows back, or a
+/// presentation does. One the bar still shows may be over: a module's own
+/// program reads it at its start alone, so it is always asked about.
+fn holds_windows_back(calm: Calm, presenting: impl FnOnce() -> bool) -> bool {
+    (calm.is_on() && calm != Calm::Presenting) || presenting()
+}
+
 impl AppState {
     /// Whether `image` can be edited with the editors open now.
     pub(super) fn edit_offer(&self, image: &ImagePixels) -> EditOffer {
@@ -53,9 +61,11 @@ impl AppState {
 
     /// Whether Quiet mode, Focus or a presentation holds windows back. Quiet
     /// mode and Focus are read from the state the bar last drew (cached, not
-    /// asked of the system); a presentation is asked of Windows now.
+    /// asked of the system); a presentation is asked of Windows now, and when
+    /// Windows does not answer in time its last answer stands. With none
+    /// ever, the person is taken to be presenting: the chip shows, with Edit.
     pub(super) fn calm_now(&self) -> bool {
-        self.status.quiet.calm.is_on() || presenting_now()
+        holds_windows_back(self.status.quiet.calm, presenting_now)
     }
 
     /// The chip's Edit: the saved capture opens in the editor, or the image
@@ -117,8 +127,9 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{EditOffer, opens_editor};
-    use crate::config::CaptureAfter;
+    use super::{EditOffer, holds_windows_back, opens_editor};
+    use crate::app::quiet::Calm;
+    use crate::config::{CaptureAfter, QuietUntil};
     use crate::screen_tools::{PixelLedger, Refusal};
 
     #[test]
@@ -135,6 +146,16 @@ mod tests {
         assert!(opens_editor(CaptureAfter::Editor, false, EditOffer::Offered));
         assert!(!opens_editor(CaptureAfter::Editor, true, EditOffer::Offered), "Quiet mode: the chip");
         assert!(!opens_editor(CaptureAfter::Chip, false, EditOffer::Offered), "Copy and save: the chip");
+    }
+
+    #[test]
+    fn a_presentation_that_ended_since_the_bar_drew_it_holds_nothing_back() {
+        assert!(!holds_windows_back(Calm::Presenting, || false), "over, whatever was drawn");
+        assert!(holds_windows_back(Calm::Presenting, || true));
+        assert!(holds_windows_back(Calm::Off, || true), "begun since");
+        assert!(!holds_windows_back(Calm::Off, || false));
+        let asked = || panic!("Quiet mode needs no second reason");
+        assert!(holds_windows_back(Calm::Quiet(QuietUntil::ByHand), asked));
     }
 
     #[test]

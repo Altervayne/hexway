@@ -19,7 +19,7 @@ use crate::app::takeover::{
 };
 use crate::config::{save_shell_kept, save_shell_off};
 use crate::locale::TextKey;
-use crate::platform::{SettleLock, own_process, say_hold_tally, taskbar_state, trace_start};
+use crate::platform::{SettleLock, ShellWorkMark, own_process, say_hold_tally, taskbar_state, trace_start};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 use crate::ui::{LineOffer, TaskbarAction};
@@ -100,6 +100,7 @@ impl AppState {
         if self.takeover.phase.holds() || self.takeover_barred() {
             return Err(TakeRefused::Barred);
         }
+        let _taking = ShellWorkMark::begin();
         // Held through the settle and the take, so no other process settles
         // the record between them or while the take changes Windows.
         let Some(lock) = SettleLock::take() else {
@@ -190,6 +191,7 @@ impl AppState {
         if way == WayBack::ResetAll {
             self.forget_win_keys();
         }
+        let _giving_back = ShellWorkMark::begin();
         let holds = self.takeover.phase.holds();
         let by_guard = !HELD.holds();
         let back = bring_back(self, &HELD, holds, taskbar_state, way);
