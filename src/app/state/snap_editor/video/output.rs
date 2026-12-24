@@ -246,6 +246,7 @@ mod tests {
     use crate::screen_tools::Document;
     use std::path::Path;
     use std::sync::atomic::AtomicBool;
+    use std::time::{Duration, Instant};
 
     const EXPORTED: Exported = Exported { duration_ms: 1_000, width: 640, height: 360, sound: false };
 
@@ -317,6 +318,11 @@ mod tests {
         let scratch = ScratchDirectory::new("video_output_release");
         let target = scratch.write("Clip.mp4", b"not a video the player can open");
         let player = Player::start(target.clone(), (64, 36), WorkerPoster::nowhere()).expect("a player");
+        // Finding that the file cannot be played takes seconds on a busy machine.
+        let opening = Instant::now();
+        while player.state().failure.is_none() && opening.elapsed() < Duration::from_secs(60) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let mut asked = request(&target, OutputTo::Replace { target: target.clone(), expected: look(&target) }, &document());
         asked.release = Some(player.release_handle());
         let partial = scratch.write("Clip.hexsnap-export", b"the edit");
