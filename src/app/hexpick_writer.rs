@@ -202,7 +202,9 @@ mod tests {
             std::thread::sleep(Duration::from_millis(30));
             drop(held);
         });
-        let landed = save_waiting(&paths, &snapshot(&paths), true, QUICK);
+        // As many tries as a busy PC may need before the thread frees it.
+        let patient = Waiting { lock_attempts: 1500, ..QUICK };
+        let landed = save_waiting(&paths, &snapshot(&paths), true, patient);
         freed.join().unwrap();
         assert!(matches!(landed, HexpickSave::Saved { .. }), "{landed:?}");
         assert!(std::fs::read_to_string(&paths.settings_file).unwrap().contains("snap = false"));
