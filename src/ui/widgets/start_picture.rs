@@ -10,9 +10,9 @@ use crate::config::{StartButtonLook, StartButtonMode, TileIcon};
 use crate::render::theme::Palette;
 use crate::render::{
     DpiScale, Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, RenderContext,
-    Shape, ShapeAxis, TextAlignment, TextStyle,
+    Shape, ShapeAxis, TextStyle,
 };
-use crate::ui::bar::{BarSpec, Density, Orientation, dock_tile_shape};
+use crate::ui::bar::{BarSpec, DOCK_GROWN, Density, Orientation, dock_tile_shape};
 use crate::ui::glyphs::glyph_tokens::glyph_for_token;
 use crate::ui::start::{IconRequest, PictureFit, picture_request};
 
@@ -55,13 +55,13 @@ impl StartPicture {
         self.fill && compact && matches!(self.icon, TileIcon::Image(_))
     }
 
-    /// The decoded picture the element at `bounds` draws at `scale`, if it
-    /// draws one.
+    /// The decoded picture the element at `bounds` draws at `scale`, `grown`
+    /// times as large as those say, if it draws one.
     pub(in crate::ui) fn request(
         &self,
         spec: &BarSpec,
         (bounds, compact): (LogicalRect, bool),
-        scale: DpiScale,
+        (scale, grown): (DpiScale, f32),
     ) -> Option<IconRequest> {
         let TileIcon::Image(name) = &self.icon else {
             return None;
@@ -71,12 +71,28 @@ impl StartPicture {
                 focus: self.focus,
                 zoom: self.zoom,
             };
-            picture_request(name, fit, (bounds.width(), bounds.height()), scale)
+            picture_request(name, fit, (bounds.width() * grown, bounds.height() * grown), scale)
         } else {
             let (side, _) = icon_metrics(spec);
-            picture_request(name, PictureFit::Contain, (side, side), scale)
+            picture_request(name, PictureFit::Contain, (side * grown, side * grown), scale)
         })
     }
+}
+
+/// The key of the image `picture` draws in `bounds`, which are `grown` times as
+/// large as at rest: its own size at rest, and while grown the largest it
+/// comes in, once that is here.
+fn image_key(
+    context: &RenderContext<'_>,
+    (spec, picture): (&BarSpec, &StartPicture),
+    (bounds, compact): (LogicalRect, bool),
+    grown: f32,
+) -> Option<u64> {
+    let rest = LogicalRect { left: 0.0, top: 0.0, right: bounds.width() / grown, bottom: bounds.height() / grown };
+    let sized = |times: f32| picture.request(spec, (rest, compact), (context.dpi_scale(), times)).map(|request| request.key);
+    let largest = || sized(DOCK_GROWN / rest.right).filter(|key| context.holds_image(*key));
+    let largest = if grown == 1.0 { None } else { largest() };
+    largest.or_else(|| sized(1.0)).filter(|key| context.holds_image(*key))
 }
 
 /// The icon's side and the gap above the line: 24 and 4 where the element
@@ -88,21 +104,19 @@ fn icon_metrics(spec: &BarSpec) -> (f32, f32) {
     if roomy { (24.0, 4.0) } else { (20.0, 2.0) }
 }
 
-/// Draw `picture` for the element at `bounds` whose logo centres on
-/// `center`, Start `open` or not. Returns false, drawing nothing, when the
-/// logo should show.
+/// Draw `picture` for the element at `bounds`, `grown` times as large as at
+/// rest, whose logo centres on `center`, Start `open` or not. Returns false,
+/// drawing nothing, when the logo should show.
 pub(in crate::ui) fn draw_start_picture(
     context: &mut RenderContext<'_>,
     (spec, palette): (&BarSpec, &Palette),
     picture: &StartPicture,
-    (bounds, compact, open): (LogicalRect, bool, bool),
+    ((bounds, grown), compact, open): ((LogicalRect, f32), bool, bool),
     center: LogicalPoint,
 ) -> Result<bool, RenderError> {
-    let scale = context.dpi_scale();
+    let image = image_key(context, (spec, picture), (bounds, compact), grown);
     let shown = match &picture.icon {
-        TileIcon::Image(_) => picture
-            .request(spec, (bounds, compact), scale)
-            .is_some_and(|request| context.image_size(request.key).is_some()),
+        TileIcon::Image(_) => image.is_some(),
         TileIcon::Glyph(token) => glyph_for_token(token).is_some(),
         TileIcon::Letters(_) => true,
     };
@@ -116,6 +130,7 @@ pub(in crate::ui) fn draw_start_picture(
         context.outline_shape(&shape, palette.accent)?;
     }
     let (side, gap) = icon_metrics(spec);
+    let (side, gap) = (side * grown, gap * grown);
     let stack = if picture.underline {
         side + gap + UNDERLINE_HEIGHT
     } else {
@@ -124,10 +139,10 @@ pub(in crate::ui) fn draw_start_picture(
     let top = center.y - stack / 2.0;
     let line_top = top + side + gap;
     if fills {
-        let key = picture.request(spec, (bounds, compact), scale).map(|request| request.key);
         let shape = container(spec, bounds);
-        let filled = match key {
-            Some(key) => context.fill_shape_with_image(&shape, key, 1.0)?,
+        let filled = match image {
+            Some(key) if grown == 1.0 => context.fill_shape_with_image(&shape, key, 1.0)?,
+            Some(key) => context.fill_shape_with_image_stretched(&shape, key, 1.0)?,
             None => false,
         };
         if filled && open && !spec.is_dock() {
@@ -151,8 +166,9 @@ pub(in crate::ui) fn draw_start_picture(
         bottom: top + side,
     };
     let drawn = match &picture.icon {
-        TileIcon::Image(_) => match picture.request(spec, (bounds, compact), scale) {
-            Some(request) => context.draw_image(request.key, icon_box, 1.0)?,
+        TileIcon::Image(_) => match image {
+            Some(key) if grown == 1.0 => context.draw_image(key, icon_box, 1.0)?,
+            Some(key) => context.draw_image_stretched(key, icon_box, 1.0)?,
             None => false,
         },
         TileIcon::Glyph(token) => match glyph_for_token(token) {
@@ -168,13 +184,7 @@ pub(in crate::ui) fn draw_start_picture(
             None => false,
         },
         TileIcon::Letters(letters) => {
-            context.draw_text(
-                letters,
-                TextStyle::BodyStrong,
-                icon_box,
-                palette.text_primary,
-                TextAlignment::Center,
-            )?;
+            context.draw_text_grown(letters, TextStyle::BodyStrong, (icon_box, grown), palette.text_primary)?;
             true
         }
     };
@@ -317,14 +327,14 @@ mod tests {
             right: 48.0,
             bottom: 44.0,
         };
-        let filled = fill.request(&bar, (plate, true), scale).expect("a request");
+        let filled = fill.request(&bar, (plate, true), (scale, 1.0)).expect("a request");
         assert_eq!(filled.pixels, 60);
-        let field = fill.request(&bar, (plate, false), scale).expect("a request");
+        let field = fill.request(&bar, (plate, false), (scale, 1.0)).expect("a request");
         assert_eq!(field.pixels, 36);
         let glyph = StartPicture {
             icon: TileIcon::Glyph("star".to_owned()),
             ..fill
         };
-        assert_eq!(glyph.request(&bar, (plate, true), scale), None);
+        assert_eq!(glyph.request(&bar, (plate, true), (scale, 1.0)), None);
     }
 }

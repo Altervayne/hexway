@@ -49,6 +49,8 @@ pub struct AppState {
     /// Whether Windows animates, and the caret's blink, as Windows last said.
     pub(super) motion_scale: MotionScale,
     pub(super) caret_blink: Option<Duration>,
+    /// What else keeps a dock's icons from growing, as last read with the motion.
+    pub(super) magnify_rest: Option<crate::ui::MagnifyRest>,
     /// The surfaces on their way out, and when each is gone.
     pub(super) exits: surface_exit::ExitBook,
     /// The quick ring while it is open, and the hook that takes its keys, ended before the host.

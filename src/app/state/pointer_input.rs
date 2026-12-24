@@ -76,6 +76,7 @@ impl AppState {
                 MouseEvent::Moved { position } => PointerEvent::Moved {
                     position: local(position),
                 },
+                // Answered below, with where the pointer is.
                 MouseEvent::Exited | MouseEvent::CaptureLost => PointerEvent::Exited,
                 MouseEvent::Pressed {
                     button: MouseButton::Left,
@@ -103,12 +104,18 @@ impl AppState {
                 }
                 MouseEvent::Pressed { .. } | MouseEvent::Released { .. } => return,
             };
-            bar_instance.bar.on_mouse(pointer_event)
+            match pointer_event {
+                PointerEvent::Exited => bar_instance.bar.on_leave(bar_instance.pointer_place(), event == MouseEvent::CaptureLost),
+                pointer_event => bar_instance.bar.on_mouse(pointer_event),
+            }
         };
 
-        // Repaint only on a visual transition, keeping idle input churn-free.
+        // Repaint only on a visual transition, keeping idle input churn-free; a
+        // dock grown under the pointer follows it at its own pace.
         if outcome.needs_redraw {
             window.invalidate_all();
+        } else if let (true, Some(bar)) = (outcome.magnified, self.bar_for(window)) {
+            bar.ask_magnified_frame();
         }
         let hovered = self
             .bar_for(window)

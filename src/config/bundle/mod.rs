@@ -12,6 +12,8 @@ mod bundle_calendar_tests;
 #[cfg(test)]
 mod bundle_cells_tests;
 #[cfg(test)]
+mod bundle_dock_tests;
+#[cfg(test)]
 mod bundle_export_tests;
 #[cfg(test)]
 mod bundle_garbage_tests;

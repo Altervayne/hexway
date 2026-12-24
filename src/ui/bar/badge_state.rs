@@ -109,7 +109,7 @@ impl Bar {
         let (Some(fresh), Some(old)) = (fresh, old) else {
             return fresh == old;
         };
-        let Some(element) = self.window_elements().find(|element| element.path.item == key) else {
+        let Some(element) = self.shown_window_elements().find(|element| element.path.item == key) else {
             return true;
         };
         let Some(scale) = self.badges.scale.get() else {

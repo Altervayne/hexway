@@ -3,7 +3,8 @@
 //! takes the pointer. At rest that is the dock's plate and its shadow; while
 //! something runs along the band past the plate (the row gliding, a button
 //! dragged or flying home, the startup reveal's line) it is the whole band.
-//! The overhang is never in it at rest.
+//! The overhang is never in it at rest; what icons grown under the pointer
+//! have above the band is, and nothing beside them.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -25,16 +26,17 @@ impl Bar {
         }
         let size = self.bar_size;
         let band = LogicalRect { left: 0.0, top: overhang, right: size.width, bottom: size.height };
+        let risen = self.risen_above(band.top);
         if self.glides() || self.drag.lifted || self.reveal_left(now).is_some() {
-            return Some(vec![band]);
+            return Some(std::iter::once(band).chain(risen).collect());
         }
-        let plate = self.layout.dock_plate().map(|(plate, _)| LogicalRect {
+        let plate = self.shown().dock_plate().map(|(plate, _)| LogicalRect {
             left: (plate.left - SHADOW_REACH).max(band.left),
             top: (plate.top - SHADOW_REACH).max(band.top),
             right: (plate.right + SHADOW_REACH).min(band.right),
             bottom: band.bottom,
         });
-        Some(plate.into_iter().collect())
+        Some(plate.into_iter().chain(risen).collect())
     }
 
     /// How long until something that runs along the bar ends, so the bar draws

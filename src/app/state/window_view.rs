@@ -39,8 +39,9 @@ impl AppState {
     }
 
     /// Make every bar's list again, the calls followed first, and repaint the
-    /// bars whose list changed.
+    /// bars whose list changed. What opens or closes over a bar ends here too.
     pub(super) fn refresh_window_lists(&mut self) {
+        self.follow_magnify();
         refresh_lists(self);
     }
 

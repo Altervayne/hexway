@@ -86,6 +86,7 @@ impl AppState {
             account: self.account_view(),
             terminal: self.terminal_model(),
             start_slice: self.main_start_slice(),
+            magnify_rest: self.magnify_rest,
         }
     }
 

@@ -1,21 +1,21 @@
 //! What Windows says about motion and timing: whether client-area animations
-//! are on, the caret's blink period, the double-click time and rectangle, how long a
+//! are on, whether a contrast theme is, the caret's blink period, the double-click time and rectangle, how long a
 //! notification stays, the menu delay before a submenu opens, whether access
 //! keys are underlined (both read as a menu opens), and how long a held key
 //! may wait before it repeats. A change to the
-//! animation setting arrives as a `WM_SETTINGCHANGE` broadcast, which the host
+//! animation setting or the contrast theme arrives as a `WM_SETTINGCHANGE` broadcast, which the host
 //! notes as a pending event.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Windows Imports --
-use windows::Win32::UI::Accessibility::FILTERKEYS;
+use windows::Win32::UI::Accessibility::{FILTERKEYS, HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::WindowsAndMessaging::{
     FKF_FILTERKEYSON, GetCaretBlinkTime, GetSystemMetrics, SM_CXDOUBLECLK, SM_CYDOUBLECLK, SPI_GETCLIENTAREAANIMATION,
-    SPI_GETFILTERKEYS, SPI_GETKEYBOARDCUES, SPI_GETMENUSHOWDELAY, SPI_GETMESSAGEDURATION, SPI_SETCLIENTAREAANIMATION,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    SPI_GETFILTERKEYS, SPI_GETHIGHCONTRAST, SPI_GETKEYBOARDCUES, SPI_GETMENUSHOWDELAY, SPI_GETMESSAGEDURATION,
+    SPI_SETCLIENTAREAANIMATION, SPI_SETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
 use windows::core::BOOL;
 
@@ -53,10 +53,26 @@ pub fn caret_blink_half_period() -> Option<Duration> {
         .then(|| Duration::from_millis(u64::from(milliseconds)))
 }
 
+/// Whether a contrast theme is on. A failed query reads as off.
+pub fn contrast_theme_on() -> bool {
+    let size = size_of::<HIGHCONTRASTW>() as u32;
+    let mut contrast = HIGHCONTRASTW { cbSize: size, ..Default::default() };
+    // SAFETY: the out-parameter is a `HIGHCONTRASTW` that says its own size.
+    let queried = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            size,
+            Some((&mut contrast as *mut HIGHCONTRASTW).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    queried.is_ok() && contrast.dwFlags.contains(HCF_HIGHCONTRASTON)
+}
+
 /// Whether a `WM_SETTINGCHANGE` with this `wParam` reports the animation
-/// setting.
-pub(super) fn is_animation_setting(setting: usize) -> bool {
-    setting == SPI_SETCLIENTAREAANIMATION.0 as usize
+/// setting, or a contrast theme coming or going.
+pub(super) fn is_motion_setting(setting: usize) -> bool {
+    [SPI_SETCLIENTAREAANIMATION, SPI_SETHIGHCONTRAST].iter().any(|action| action.0 as usize == setting)
 }
 
 /// How long Windows keeps a notification up ("Show notifications for"),

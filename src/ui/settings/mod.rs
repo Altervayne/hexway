@@ -177,7 +177,7 @@ pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SET
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
     ClipboardSpace, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
-    ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
+    MagnifyRest, ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
 };
 pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
 pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};

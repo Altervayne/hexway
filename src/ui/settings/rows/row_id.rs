@@ -172,8 +172,10 @@ pub(in crate::ui) enum RowId {
     LivingMark,
     CalmOnSaver,
     StartupReveal,
-    /// Where Start sits on a screen in dock form.
+    /// Where Start sits on a screen in dock form, and whether the dock's icons
+    /// grow under the pointer.
     DockStart,
+    Magnification,
     /// The indicators name the apps; Quiet mode while presenting, its
     /// shortcut, and the way to Windows' Do not disturb.
     IndicatorApps,

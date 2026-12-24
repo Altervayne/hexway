@@ -6,7 +6,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::SettingsView;
+use super::{MagnifyRest, SettingsView};
 use super::account_layout_row::main_bar_on_top;
 use super::copy;
 use super::outcome::SettingsAction;
@@ -141,4 +141,39 @@ fn start_in_the_corner_puts_the_main_bar_with_start_on_top() {
     assert_eq!(chosen_option(&view.model, RowId::DockStart), Some(1));
     assert!(main_bar_on_top(&view.model));
     assert!(!main_bar_on_top(&view_of("[dock]\nstart = corner\n").model), "a single bar stays where it is");
+}
+
+#[test]
+fn magnification_is_on_until_turned_off_and_waits_without_a_dock_or_without_motion() {
+    let waiting = |view: &SettingsView| {
+        assert!(row_shown(&view.model, Page::Appearance, 0, RowId::Magnification), "the row stays where it is");
+        reason(&view.model, Page::Appearance, 0, RowId::Magnification).map(|reason| (reason.text, reason.holds))
+    };
+    for none in ["", "[look]\nform = islands\n"] {
+        let view = view_of(none);
+        assert_eq!(waiting(&view), Some((copy::NEEDS_A_DOCK, true)), "{none}");
+        assert!(toggle_edit(&view.model, RowId::Magnification).is_none(), "{none}: writes nothing");
+    }
+    for (set, writes) in [("", false), ("[dock]\nmagnification = off\n", true)] {
+        let view = view_of(&format!("[look]\nform = dock\n{set}"));
+        assert_eq!(waiting(&view), None, "{set}");
+        assert_eq!(toggle_edit(&view.model, RowId::Magnification).map(|(edit, _)| edit), Some(Edit::Magnification(writes)), "{set}");
+    }
+    let mut docks = view_of("[look]\nform = dock\n");
+    for (rest, text) in [
+        (MagnifyRest::WindowsAnimations, copy::MAGNIFICATION_WINDOWS),
+        (MagnifyRest::EnergySaver, copy::MAGNIFICATION_SAVER),
+        (MagnifyRest::ContrastTheme, copy::MAGNIFICATION_CONTRAST),
+        (MagnifyRest::SoftwareRenderer, copy::MAGNIFICATION_SOFTWARE),
+    ] {
+        docks.model.magnify_rest = Some(rest);
+        assert_eq!(waiting(&docks), Some((text, true)), "{rest:?}");
+        let mut none = view_of("");
+        none.model.magnify_rest = Some(rest);
+        assert_eq!(waiting(&none), Some((copy::NEEDS_A_DOCK, true)), "{rest:?}: no dock comes first");
+    }
+    for motion in ["reduced", "off"] {
+        let still = view_of(&format!("[look]\nform = dock\nmotion = {motion}\n"));
+        assert_eq!(waiting(&still), Some((copy::MAGNIFICATION_MOTION, true)), "{motion}");
+    }
 }

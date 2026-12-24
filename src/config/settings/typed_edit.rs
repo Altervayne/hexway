@@ -46,7 +46,6 @@ pub enum Edit {
     StartTerminal(TerminalChoice),
     /// Where a dock screen's Start sits, and whether its icons grow.
     DockStart(DockStart),
-    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it while nothing magnifies"))]
     Magnification(bool),
     #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingSideButton(SideButton),

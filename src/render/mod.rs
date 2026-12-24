@@ -39,6 +39,7 @@ mod shape;
 mod shape_cache;
 mod shape_clip;
 mod sized_formats;
+mod stretch;
 mod surface;
 mod surface_origin;
 mod text;

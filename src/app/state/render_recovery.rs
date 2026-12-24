@@ -78,6 +78,7 @@ impl AppState {
             "hardware"
         };
         eprintln!("hexway: render device rebuilt ({renderer} renderer)");
+        self.read_motion_settings();
         self.restore_icons();
         self.request_pictures_again();
         // A rebound surface shows nothing until it draws, so every bar draws now.

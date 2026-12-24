@@ -18,7 +18,7 @@ use super::hotkey::{ESCAPE_HOTKEY_ID, START_HOTKEY_ID, numbered_hotkey};
 use super::hotkey_presses::note_numbered_hotkey;
 use super::message_loop::with_current_handler;
 use super::module_hand_off::{is_module_open, note_module_verb};
-use super::motion_settings::is_animation_setting;
+use super::motion_settings::is_motion_setting;
 use super::power_status::receive_power_broadcast;
 use super::print_screen::{PRINT_SCREEN_HOTKEY_ID, note_print_screen_press};
 use super::quit_for_setup::is_quit_for_setup;
@@ -62,7 +62,7 @@ pub(super) fn handle_system_message(window: HWND, message: u32, wparam: WPARAM, 
             }
             receive_system_broadcast(window, SystemEvent::HotkeyPressed, message, wparam, lparam)
         }
-        WM_SETTINGCHANGE if is_animation_setting(wparam.0) => {
+        WM_SETTINGCHANGE if is_motion_setting(wparam.0) => {
             receive_system_broadcast(window, SystemEvent::MotionSettingChanged, message, wparam, lparam)
         }
         WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETWORKAREA.0 => {

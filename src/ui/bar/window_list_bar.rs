@@ -95,12 +95,18 @@ impl Bar {
             }
         }
         wanted.extend(self.wanted_start_picture(scale));
+        wanted.extend(self.grown_start_picture(scale));
         wanted
     }
 
     /// The Start button's own picture as the last frame placed it, at
     /// `scale`; none before the first frame.
     pub fn wanted_start_picture(&self, scale: DpiScale) -> Option<IconRequest> {
+        self.start_picture_at(scale, 1.0)
+    }
+
+    /// The Start button's own picture `grown` times as large as at rest.
+    pub(super) fn start_picture_at(&self, scale: DpiScale, grown: f32) -> Option<IconRequest> {
         let picture = self.start_picture.borrow();
         let element = self
             .layout
@@ -109,7 +115,7 @@ impl Bar {
             .find(|element| element.kind == ModuleKind::StartButton)?;
         picture
             .as_ref()?
-            .request(&self.spec, (self.start_picture_box(element.visual), element.compact), scale)
+            .request(&self.spec, (self.start_picture_box(element.visual), element.compact), (scale, grown))
     }
 
     /// Whether the buttons draw their titles, as laid out last.
@@ -127,17 +133,24 @@ impl Bar {
 
     /// The window button whose hit area holds `position`, in bar-local DIPs.
     pub fn window_button_at(&self, position: LogicalPoint) -> Option<WindowButtonHit> {
-        let element = self
-            .window_elements()
-            .find(|element| element.hit.is_some_and(|hit| hit.contains(position)))?;
-        Some(self.hit_of(element.path.item))
+        let path = self.hit_test(position)?;
+        self.is_window_path(path).then(|| self.hit_of(path.item))
     }
 
-    /// Where a slot's button sits, or the overflow tile's, in bar-local DIPs.
+    /// Where a slot's button sits, or the overflow tile's, in bar-local DIPs,
+    /// a dock's row at rest.
     pub fn window_button_rect(&self, hit: WindowButtonHit) -> Option<LogicalRect> {
         self.window_elements()
             .find(|element| self.hit_of(element.path.item) == hit)
             .map(|element| element.visual)
+    }
+
+    /// Where that button stands as the last frame drew it: in a grown dock, with
+    /// its icon's own top.
+    pub fn shown_button_rect(&self, hit: WindowButtonHit) -> Option<LogicalRect> {
+        self.shown_window_elements()
+            .find(|element| self.hit_of(element.path.item) == hit)
+            .map(|element| self.stood_on(element))
     }
 
     /// The slots the overflow tile holds, in order.

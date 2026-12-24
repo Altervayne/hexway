@@ -1,17 +1,20 @@
 //! What a hover card belongs to and stands on: an element of a bar, a
 //! hidden icon's cell on the tray's open face, or a toolbar button on the
 //! window list's preview; what is up that holds a card off; where its
-//! element is now, and whether the card goes because it moved; and the bar
-//! edge, DPI, window and work area it is placed against. A face's or a
-//! preview's card stands off the bar the surface opened from.
+//! element is now, and whether the card goes because it moved, or slides along
+//! with a dock's icon growing under the pointer; and the bar edge, DPI, window
+//! and work area it is placed against. A face's or a preview's card stands off
+//! the bar the surface opened from.
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::placement::card_placement;
+use super::hover_card::OFF_BAR;
 use crate::app::status::CardBlockers;
-use crate::config::DockEdge;
+use crate::config::{BarPart, DockEdge};
 use crate::platform::{ScreenRectangle, WindowHandle};
-use crate::render::LogicalRect;
-use crate::ui::CardTarget;
+use crate::render::{DpiScale, LogicalRect};
+use crate::ui::{CARD_MARGIN, CardTarget};
 
 /// What a card belongs to: its bar, or the tray's face, and its element.
 pub(super) type CardOwner = (WindowHandle, CardTarget);
@@ -41,8 +44,28 @@ impl AppState {
             return;
         }
         let now = self.card_anchor(owner);
-        if card_moved(anchor, now, matches!(owner.1, CardTarget::PinnedApp(_))) {
-            self.hide_hover_card();
+        let on_dock = self.bars.iter().any(|bar| bar.handle == window && bar.spec.part == BarPart::Dock);
+        match card_follow(on_dock, anchor, now, matches!(owner.1, CardTarget::PinnedApp(_))) {
+            CardFollow::Stay => {}
+            CardFollow::Slide(now) => self.slide_card(owner, now),
+            CardFollow::Hide => self.hide_hover_card(),
+        }
+    }
+
+    /// Move the card over its element, now at `anchor`; nothing is drawn again.
+    fn slide_card(&mut self, owner: CardOwner, anchor: LogicalRect) {
+        let Some(card) = self.status.card.window.as_ref() else {
+            return;
+        };
+        let (handle, bounds) = (card.handle, card.handle.screen_bounds());
+        let Some((_, placed)) = self.card_place(owner, anchor, |_| (bounds.width(), bounds.height())) else {
+            return;
+        };
+        if placed != bounds {
+            handle.move_keeping_order(placed);
+        }
+        if let Some((_, at, _)) = self.status.card.showing.as_mut() {
+            *at = anchor;
         }
     }
 
@@ -87,7 +110,7 @@ impl AppState {
     /// what the card stands off: the bar's own ground, or `None` on a surface
     /// off the bar (the tray's face or the preview), whose card stands off its
     /// element over the rest.
-    pub(super) fn card_ground(&self, owner: CardOwner) -> Option<(DockEdge, u32, ScreenRectangle, ScreenRectangle, Option<ScreenRectangle>)> {
+    fn card_ground(&self, owner: CardOwner, anchor: LogicalRect) -> Option<(DockEdge, u32, ScreenRectangle, ScreenRectangle, Option<ScreenRectangle>)> {
         let surface = if self.on_face(owner) {
             Some((self.status_flyout.handle, self.status_flyout.opened_for?.0))
         } else if self.on_preview(owner) {
@@ -98,9 +121,50 @@ impl AppState {
         let bar_window = surface.map_or(owner.0, |(_, bar)| bar);
         let bar = self.bars.iter().find(|bar| bar.handle == bar_window)?;
         let (window, dpi) = surface.map_or((bar.handle, bar.dpi), |(window, _)| (window, window.dpi()));
-        let stand = bar.stand();
+        let stand = if surface.is_some() { bar.stand() } else { bar.stand_over(anchor) };
         let work_area = if surface.is_some() { window.monitor_work_area().unwrap_or(bar.monitor_bounds) } else { stand.work_area };
         Some((bar.spec.edge, dpi, window.screen_bounds(), work_area, surface.is_none().then_some(stand.bounds)))
+    }
+
+    /// Where `owner`'s card stands over its element at `anchor`, as large as
+    /// `size` says at the scale it is drawn at, and that DPI.
+    pub(super) fn card_place(
+        &self,
+        owner: CardOwner,
+        anchor: LogicalRect,
+        size: impl FnOnce(DpiScale) -> (i32, i32),
+    ) -> Option<(u32, ScreenRectangle)> {
+        let (edge, dpi, bounds, work_area, ground) = self.card_ground(owner, anchor)?;
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let physical = |value: f32| scale.logical_to_physical(value);
+        let anchor_screen = ScreenRectangle {
+            left: bounds.left + physical(anchor.left),
+            top: bounds.top + physical(anchor.top),
+            right: bounds.left + physical(anchor.right),
+            bottom: bounds.top + physical(anchor.bottom),
+        };
+        // A face's card stands off its cell, over the face's other cells.
+        let inner = ground.unwrap_or(anchor_screen);
+        Some((dpi, card_placement((edge, inner, anchor_screen), size(scale), (physical(OFF_BAR), physical(CARD_MARGIN)), work_area)))
+    }
+}
+
+/// What a card does after a frame of its bar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum CardFollow {
+    Stay,
+    /// Along with its icon, now there.
+    Slide(LogicalRect),
+    Hide,
+}
+
+/// A card standing on `anchor` slides along on a dock, whose icons grow under
+/// the pointer, and goes elsewhere once its element moved.
+fn card_follow(on_dock: bool, anchor: LogicalRect, now: Option<LogicalRect>, button: bool) -> CardFollow {
+    match now {
+        Some(now) if on_dock && now != anchor => CardFollow::Slide(now),
+        _ if card_moved(anchor, now, button) => CardFollow::Hide,
+        _ => CardFollow::Stay,
     }
 }
 
@@ -120,8 +184,26 @@ fn card_moved(anchor: LogicalRect, now: Option<LogicalRect>, button: bool) -> bo
 
 #[cfg(test)]
 mod tests {
-    use super::card_moved;
+    use super::{CardFollow, card_follow, card_moved};
     use crate::render::LogicalRect;
+    use crate::ui::Bar;
+
+    #[test]
+    fn a_card_slides_with_a_dock_s_icon_and_goes_with_any_other_bar_s() {
+        let mut bar = Bar::dock_for_test(9, 1920.0);
+        let first = bar.window_button_rect(crate::ui::WindowButtonHit::Slot(3)).expect("its button");
+        bar.point_for_test(first.left + 10.0);
+        let before = bar.hovered_card().expect("a card").1;
+        assert!(before.top < first.top, "over the grown icon");
+        assert_eq!(card_follow(true, before, Some(before), true), CardFollow::Stay);
+        bar.point_for_test(first.left + 40.0);
+        let after = bar.hovered_card().expect("the same icon's").1;
+        assert!(after != before);
+        assert_eq!(card_follow(true, before, Some(after), true), CardFollow::Slide(after));
+        assert_eq!(card_follow(false, before, Some(after), true), CardFollow::Hide);
+        assert_eq!(card_follow(true, before, None, true), CardFollow::Hide, "the pointer went off it");
+        assert_eq!(card_follow(true, before, None, false), CardFollow::Stay);
+    }
 
     #[test]
     fn a_card_goes_when_its_element_moves_and_a_button_s_when_it_lost_the_hover() {

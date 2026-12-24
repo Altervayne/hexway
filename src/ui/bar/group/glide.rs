@@ -4,7 +4,8 @@
 //! which leaves their places empty meanwhile and still casts the islands'
 //! shadows. A button that leaves draws as it was. With reduced motion (fades
 //! only) or motion off it lands at once, and so does a bar whose islands show
-//! one by one, or whose buttons are being dragged. Hit-testing always reads
+//! one by one, whose buttons are being dragged, or whose icons are grown under
+//! the pointer. Hit-testing always reads
 //! the landed layout, never a frame of the glide.
 
 // -- Std Imports --
@@ -77,7 +78,7 @@ impl Bar {
         let Some((_, _, from)) = last.filter(|_| same_bar) else {
             return;
         };
-        if self.group.glide.length.get().is_zero() || self.islands_layered() || self.drag.lifted {
+        if self.group.glide.length.get().is_zero() || self.islands_layered() || self.drag.lifted || self.magnifier.is_grown() {
             return;
         }
         if let Some(parts) = glide_parts(&from, layout, bar_size) {

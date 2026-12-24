@@ -1,13 +1,16 @@
 //! What stands in the dock's row: an app's icon filling the tile when it has
 //! a plate of its own, else standing smaller on a neutral plate, so a mixed
 //! row keeps one outline. Hexway's own windows, a hive's letters, the "+N"
-//! count and an app with no icon stand on the neutral plate too.
+//! count and an app with no icon stand on the neutral plate too. A tile grown
+//! under the pointer holds the same, as much larger: its icon from the largest
+//! size once that is here, else from the one it rests at.
 
 // -- Crate Imports --
-use super::metrics::{IconStep, dock_tile_shape};
+use super::magnify::GROWN;
+use super::metrics::{IconStep, dock_tile_shape, tile_growth};
 use crate::render::theme::{Palette, object_colour};
 use crate::render::{
-    Color, Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle,
+    Color, Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, ShapeAxis, TextStyle,
 };
 use crate::ui::bar::hives::HiveFace;
 use crate::ui::bar::window_list::{WindowSlot, draw_stand_in};
@@ -34,6 +37,12 @@ fn plated_icon(context: &RenderContext<'_>, slot: &WindowSlot, step: IconStep) -
 /// The key of `slot`'s icon as large as its tile.
 fn full_icon(context: &RenderContext<'_>, slot: &WindowSlot, step: IconStep) -> Option<u64> {
     slot.icon.as_ref().filter(|_| !slot.own).map(|of| icon_key(of, icon_pixels(context, step.icon())))
+}
+
+/// The key of `slot`'s icon at the largest size it grows to, once it is here.
+fn largest_icon(context: &RenderContext<'_>, slot: &WindowSlot) -> Option<u64> {
+    let key = icon_key(slot.icon.as_ref()?, icon_pixels(context, GROWN));
+    context.holds_image(key).then_some(key)
 }
 
 fn icon_pixels(context: &RenderContext<'_>, side: f32) -> u32 {
@@ -96,11 +105,16 @@ pub(super) fn draw_app(
     opacity: f32,
     (palette, console): (&Palette, bool),
 ) -> Result<(), RenderError> {
-    let key = full_icon(context, slot, step);
-    if let Some(key) = plated_icon(context, slot, step)
-        && context.fill_shape_with_image(&dock_tile_shape(tile, false), key, opacity)?
-    {
-        return Ok(());
+    let (key, grown) = (full_icon(context, slot, step), tile_growth(tile, step));
+    if let Some(key) = plated_icon(context, slot, step) {
+        let shape = dock_tile_shape(tile, false);
+        let filled = match grown {
+            1.0 => context.fill_shape_with_image(&shape, key, opacity)?,
+            _ => context.fill_shape_with_image_stretched(&shape, largest_icon(context, slot).unwrap_or(key), opacity)?,
+        };
+        if filled {
+            return Ok(());
+        }
     }
     draw_neutral(context, tile, opacity, (palette, console))?;
     if slot.own {
@@ -110,7 +124,7 @@ pub(super) fn draw_app(
             None => draw_own_logo(context, logo, &palette.logo, opacity),
         };
     }
-    let standing = inset_by(tile, (tile.width() - step.standing_icon()) / 2.0);
+    let standing = inset_by(tile, (tile.width() - step.standing_icon() * grown) / 2.0);
     if let (Some(of), Some(key)) = (&slot.icon, key) {
         // Which of the two sizes shows is known once the larger one is here.
         if !context.holds_image(key) {
@@ -119,12 +133,16 @@ pub(super) fn draw_app(
             }
         } else {
             let small = icon_key(of, icon_pixels(context, step.standing_icon()));
-            if context.draw_image(small, standing, opacity)? || waits_for(context, small, standing) {
+            let drawn = match grown {
+                1.0 => context.draw_image(small, standing, opacity)?,
+                _ => context.draw_image_stretched(largest_icon(context, slot).unwrap_or(small), standing, opacity)?,
+            };
+            if drawn || waits_for(context, small, standing) {
                 return Ok(());
             }
         }
     }
-    draw_stand_in(context, slot, standing, (TextStyle::BodyStrong, faded(palette.text_primary, opacity)))
+    draw_stand_in(context, slot, (standing, grown), (TextStyle::BodyStrong, faded(palette.text_primary, opacity)))
 }
 
 /// A hive in `tile`: its letters or its own glyph in an outline hexagon, in
@@ -161,5 +179,5 @@ pub(super) fn draw_hive(
         let finish = if console { GlyphFinish::Square } else { GlyphFinish::Round };
         return context.stroke_glyph(glyph, inset_by(tile, tile.width() / 3.0), palette.text_primary, finish);
     }
-    context.draw_text(&face.monogram, TextStyle::CaptionStrong, tile, palette.text_primary, TextAlignment::Center)
+    context.draw_text_grown(&face.monogram, TextStyle::CaptionStrong, (tile, tile_growth(tile, step)), palette.text_primary)
 }

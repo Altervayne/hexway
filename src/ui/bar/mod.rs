@@ -111,7 +111,8 @@ use crate::ui::widgets::{ClockReading, StartPicture, TelemetryCells};
 use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
 
-pub(in crate::ui) use dock::{dock_logo_side, dock_tile_shape};
+pub(in crate::ui) use dock::{DOCK_GROWN, dock_logo_side, dock_tile_shape};
+pub use dock::{Magnify, PointerPlace};
 pub use metrics::band_thickness;
 pub(in crate::ui) use metrics::TOP_CLOCK_ALONE;
 pub use drag_merge::{MergeDrop, MergeTarget};
@@ -186,6 +187,8 @@ pub struct Bar {
     badges: badge_state::BadgeState,
     /// What holds a centred group still, and its glide.
     group: group::GroupMotion,
+    /// How the dock's icons grow under the pointer; at rest on any other bar.
+    magnifier: dock::Magnifier,
 }
 
 fn zone_index(zone: Zone) -> usize {
@@ -238,6 +241,7 @@ impl Bar {
             reveal_from: None,
             badges: badge_state::BadgeState::default(),
             group: group::GroupMotion::default(),
+            magnifier: dock::Magnifier::default(),
         }
     }
 
@@ -251,6 +255,7 @@ impl Bar {
         self.spec = spec;
         self.interaction = InteractionState::default();
         self.layout = BarLayout::default();
+        self.magnifier.forget();
         self.follow_list_hold();
     }
 

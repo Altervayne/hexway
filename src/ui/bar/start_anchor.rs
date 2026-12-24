@@ -50,10 +50,8 @@ impl Bar {
 
     /// Whether `position` is on the Start button, from the last frame.
     pub fn start_button_at(&self, position: LogicalPoint) -> bool {
-        self.layout
-            .elements
-            .iter()
-            .any(|element| element.kind == ModuleKind::StartButton && element.hit.is_some_and(|hit| hit.contains(position)))
+        let path = self.hit_test(position);
+        self.layout.elements.iter().any(|element| element.kind == ModuleKind::StartButton && Some(element.path) == path)
     }
 
     /// What a menu opened from the Start button stands off, in the bar's

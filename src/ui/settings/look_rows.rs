@@ -103,6 +103,7 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
         Some(SettingKey::DockStart),
         Control::Segmented(copy::DOCK_START_CHOICES),
     ),
+    row(RowId::Magnification, copy::MAGNIFICATION, Some(SettingKey::Magnification), ON_OFF),
     row(
         RowId::Thickness,
         copy::THICKNESS,

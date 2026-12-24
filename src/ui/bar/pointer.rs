@@ -4,6 +4,9 @@
 //! so it always matches what is on screen. A click on the far corner's sliver
 //! shows the desktop, as Windows' own does.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::Bar;
 use super::layout::WidgetPath;
@@ -60,6 +63,8 @@ pub struct InputOutcome {
     /// Dragged buttons began flying home: `end_flight` lets them rest once
     /// the flight is over.
     pub flying_home: bool,
+    /// The dock's row shows otherwise than its last frame drew it.
+    pub magnified: bool,
     /// The dragged button began resting over another or a hive: the rest
     /// arms it after its time (`arm_merge`).
     pub merge_rest: bool,
@@ -87,7 +92,7 @@ impl Bar {
     /// Fold one pointer event into the interaction state. A repaint is asked
     /// for only when hover or press changed.
     pub fn on_mouse(&mut self, event: PointerEvent) -> InputOutcome {
-        let previous = self.interaction;
+        let (previous, now) = (self.interaction, Instant::now());
         let event_position = match event {
             PointerEvent::Moved { position } | PointerEvent::Pressed { position } | PointerEvent::Released { position } => {
                 Some(position)
@@ -106,14 +111,18 @@ impl Bar {
             window_click: None,
             reorder: None,
             flying_home: false,
+            magnified: false,
             merge_rest: false,
             merge: None,
         };
         let mut dragged = false;
         match event {
             PointerEvent::Moved { position } => {
-                self.interaction.hovered = self.hit_test(position);
                 dragged = self.interaction.pressed.is_some() && self.drag_move(position);
+                if self.drag.lifted {
+                    self.hold_magnify(false);
+                }
+                self.interaction.hovered = self.hover_at(position, now);
                 outcome.merge_rest = std::mem::take(&mut self.drag.merge_began);
             }
             // A capture-drag keeps delivering moves, so a leave means the
@@ -121,11 +130,13 @@ impl Bar {
             // the sliver's, and a drag goes back. A lost capture leaves too.
             PointerEvent::Exited => {
                 self.interaction.hovered = None;
+                self.magnify_left();
                 self.interaction.sliver_pressed = false;
                 dragged = self.drag_cancel();
             }
             PointerEvent::Pressed { position } => {
                 let hit = self.hit_test(position);
+                self.hold_magnify(true);
                 self.interaction.hovered = hit;
                 self.interaction.pressed = hit;
                 self.interaction.sliver_pressed = self.on_sliver(position);
@@ -155,10 +166,11 @@ impl Bar {
                     outcome.reorder = self.drag_release(position);
                 }
                 if was_dragging {
-                    self.interaction.hovered = self.hit_test(position);
+                    self.interaction.hovered = self.hover_at(position, now);
                     self.interaction.pressed = None;
                     outcome.needs_redraw = true;
                     outcome.flying_home = self.drag.returning;
+                    outcome.magnified = self.magnify_lags();
                     return outcome;
                 }
                 let hit = self.hit_test(position);
@@ -176,7 +188,8 @@ impl Bar {
                     }
                     outcome.window_click = self.window_hit(path).map(|hit| self.expand_hit(hit, position));
                 }
-                self.interaction.hovered = hit;
+                self.hold_magnify(false);
+                self.interaction.hovered = self.hover_at(position, now);
                 self.interaction.pressed = None;
             }
         }
@@ -193,6 +206,7 @@ impl Bar {
             _ => self.hover_media_part(None),
         };
         outcome.flying_home = self.drag.returning && !was_returning;
+        outcome.magnified = self.magnify_lags();
         outcome.needs_redraw = reflowed
             || media_hover
             || dragged
@@ -204,7 +218,7 @@ impl Bar {
     }
 
     /// Whether `path` names a window button.
-    fn is_window_path(&self, path: WidgetPath) -> bool {
+    pub(super) fn is_window_path(&self, path: WidgetPath) -> bool {
         self.window_elements().any(|element| element.path == path)
     }
 
@@ -222,13 +236,9 @@ impl Bar {
             .is_some_and(|sliver| sliver.contains(position))
     }
 
-    /// The element whose hit area holds `position`, from the last frame. The
-    /// half-open `contains` keeps a shared boundary unambiguous.
-    fn hit_test(&self, position: LogicalPoint) -> Option<WidgetPath> {
-        self.layout
-            .elements
-            .iter()
-            .find(|element| element.hit.is_some_and(|hit| hit.contains(position)))
-            .map(|element| element.path)
+    /// The element whose hit area holds `position`, as the last frame
+    /// drew it.
+    pub(super) fn hit_test(&self, position: LogicalPoint) -> Option<WidgetPath> {
+        self.hit_in(self.shown(), position)
     }
 }

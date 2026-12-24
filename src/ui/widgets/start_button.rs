@@ -128,7 +128,7 @@ impl Widget for StartButton {
                 context,
                 (spec, palette),
                 picture,
-                (bounds, frame.compact, frame.state.open),
+                ((bounds, frame.grown), frame.compact, frame.state.open),
                 center,
             )?,
             None => false,

@@ -237,6 +237,20 @@ pub struct SettingsModel {
     /// The main bar's Start button as it last laid it out, for the Start
     /// button page's preview; `None` before it drew or without a main bar.
     pub start_slice: Option<crate::ui::bar::StartSlice>,
+    /// What keeps a dock's icons from growing, beside the settings.
+    pub magnify_rest: Option<MagnifyRest>,
+}
+
+/// Why a dock's icons stay at their size while the settings let them grow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MagnifyRest {
+    /// Windows' own animation effects are off.
+    WindowsAnimations,
+    /// Energy saver is on, and calms Hexway.
+    EnergySaver,
+    ContrastTheme,
+    /// No graphics card draws Hexway.
+    SoftwareRenderer,
 }
 
 /// An export before its Save dialog: each part with whether the file takes

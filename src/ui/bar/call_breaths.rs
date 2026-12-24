@@ -31,6 +31,8 @@ pub(super) struct Breath {
     pub(super) since: Instant,
     /// The plate it covers, and the call whose colour it takes.
     pub(super) shape: Shape,
+    /// That plate as it is drawn: apart from `shape` while a dock grows.
+    pub(super) drawn: Shape,
     pub(super) kind: CallKind,
     /// Cut short: when it began to fade, and from what opacity.
     pub(super) fading: Option<(Instant, f32)>,
@@ -96,7 +98,7 @@ pub(super) fn breath_step(
     (key, shape, kind): (u64, Shape, CallKind),
     now: Instant,
 ) -> Option<Breath> {
-    let fresh = Breath { key, generation: 0, since: now, shape, kind, fading: None };
+    let fresh = Breath { key, generation: 0, since: now, shape, drawn: shape, kind, fading: None };
     let playing = match (playing, handed) {
         (Some(playing), Some(generation)) if playing.generation == generation => *playing,
         (_, Some(generation)) => return Some(Breath { generation, ..fresh }),

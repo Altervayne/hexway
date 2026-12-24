@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::Bar;
-use super::window_list::OVERFLOW_KEY;
+use super::layout::BarLayout;
 use crate::config::DockEdge;
 use crate::render::theme::Palette;
 use crate::render::{DpiScale, Easing, LayerKey, LayerMotion, LayerSpec, LogicalPoint, LogicalRect, Timing};
@@ -27,6 +27,8 @@ const END_INSET: f32 = 8.0;
 pub(super) struct MemberUnderline {
     slots: Vec<u64>,
     shown: Vec<(u64, LogicalRect)>,
+    /// Where they rest, the bar at rest.
+    rested: Vec<(u64, LogicalRect)>,
 }
 
 impl Bar {
@@ -40,28 +42,25 @@ impl Bar {
 
     /// The underline layers for this frame.
     pub(super) fn underline_scene(&mut self, palette: &Palette, scale: DpiScale) -> Vec<LayerSpec> {
-        let mut lines: Vec<(u64, LogicalRect)> = Vec::new();
-        for slot in &self.underline.slots {
-            let element = self
-                .window_elements()
-                .find(|element| element.path.item == *slot)
-                .or_else(|| self.window_elements().find(|element| element.path.item == OVERFLOW_KEY));
-            let Some(element) = element else {
-                continue;
-            };
-            let key = element.path.item;
-            if !lines.iter().any(|(seen, _)| *seen == key) {
-                lines.push((key, underline_rect(element.visual, self.spec.edge, scale)));
+        let lines_on = |layout: &BarLayout| {
+            let mut lines: Vec<(u64, LogicalRect)> = Vec::new();
+            for element in self.underline.slots.iter().filter_map(|slot| Bar::button_of(layout, *slot)) {
+                let key = element.path.item;
+                if !lines.iter().any(|(seen, _)| *seen == key) {
+                    lines.push((key, underline_rect(element.visual, self.spec.edge, scale)));
+                }
             }
-        }
+            lines
+        };
+        let (rested, lines) = (lines_on(&self.layout), lines_on(self.shown()));
         let arrive = LayerMotion::From {
             opacity: 0.0,
             offset: LogicalPoint { x: 0.0, y: 0.0 },
             timing: ARRIVE,
         };
         let mut layers: Vec<LayerSpec> = Vec::new();
-        for (key, rect) in &lines {
-            let fresh = !self.underline.shown.iter().any(|(seen, at)| seen == key && at == rect);
+        for ((key, rect), rest) in lines.iter().zip(&rested) {
+            let fresh = !self.underline.rested.contains(rest);
             let motion = if fresh { arrive } else { LayerMotion::None };
             layers.push(LayerSpec::solid(underline_key(*key), palette.text_secondary, *rect, 0.0).with_motion(motion));
         }
@@ -72,6 +71,7 @@ impl Bar {
             }
         }
         self.underline.shown = lines;
+        self.underline.rested = rested;
         layers
     }
 }

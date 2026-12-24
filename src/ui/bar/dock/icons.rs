@@ -1,13 +1,15 @@
 //! The sizes the dock asks its icons at. Whether an icon has a plate of its
 //! own shows only once it is here, so each is asked for twice: filling its
-//! tile, and at the size it stands at on the neutral plate.
+//! tile, and at the size it stands at on the neutral plate. Where icons grow
+//! under the pointer it is asked for a third time, as large as it gets.
 
 // -- Crate Imports --
 use super::lay::lay_out;
 use super::metrics::{IconStep, tile_rect};
-use crate::render::LogicalRect;
+use crate::render::{DpiScale, LogicalRect};
 use crate::ui::bar::Bar;
 use crate::ui::bar::layout::Zone;
+use crate::ui::start::IconRequest;
 
 impl Bar {
     /// The icons' sides the row needs for the list as it stands now, which
@@ -20,7 +22,14 @@ impl Bar {
         } else {
             IconStep::ALL.to_vec()
         };
-        steps.into_iter().flat_map(|step| [step.icon(), step.standing_icon()]).collect()
+        steps.into_iter().flat_map(|step| [step.icon(), step.standing_icon()]).chain(self.grown_side()).collect()
+    }
+
+    /// The Start button's own picture as large as it grows, at `scale`; none
+    /// where nothing grows.
+    pub fn grown_start_picture(&self, scale: DpiScale) -> Option<IconRequest> {
+        let (_, step) = self.layout.dock_plate()?;
+        self.start_picture_at(scale, self.grown_side()? / step.icon())
     }
 
     /// The box the Start button's picture is made for, its element drawn at

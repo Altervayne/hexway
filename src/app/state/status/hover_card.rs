@@ -18,7 +18,6 @@ use std::time::Instant;
 use super::super::AppState;
 use super::super::timers::surface_timers::{CARD_FADED_TIMER, HOVER_CARD_TIMER};
 use super::card_owners::CardOwner;
-use super::placement::card_placement;
 use crate::app::status::{CardStep, CardTiming, TimerAsk};
 use crate::error::Error;
 use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_card_window};
@@ -28,18 +27,18 @@ use crate::render::{
 };
 use super::history_card::history_action_content;
 use crate::ui::motion::HOVER;
-use crate::ui::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
+use crate::ui::{CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
 
 /// How the card arrives and fades.
 const ARRIVE: Timing = HOVER.enter;
 const FADE: Timing = HOVER.exit;
 /// How far off the bar the panel stands.
-const OFF_BAR: f32 = 8.0;
+pub(super) const OFF_BAR: f32 = 8.0;
 
 /// The card's window. Field order is drop order: the surface releases
 /// before the window is destroyed.
 pub(in crate::app::state) struct HoverCardWindow {
-    handle: WindowHandle,
+    pub(super) handle: WindowHandle,
     surface: WindowSurface,
     shown: bool,
     window: Window,
@@ -49,7 +48,7 @@ pub(in crate::app::state) struct HoverCardWindow {
 #[derive(Default)]
 pub(in crate::app::state) struct CardSide {
     timing: CardTiming<CardOwner>,
-    window: Option<HoverCardWindow>,
+    pub(super) window: Option<HoverCardWindow>,
     /// What shows, its element's rect in its bar's DIPs, and its width.
     pub(super) showing: Option<(CardOwner, LogicalRect, f32)>,
     /// Where the card's clock starts.
@@ -207,22 +206,11 @@ impl AppState {
     }
 
     fn place_card(&mut self, owner: CardOwner, anchor: LogicalRect, layout: &HoverCardLayout) {
-        let Some((edge, dpi, bounds, work_area, ground)) = self.card_ground(owner) else {
+        let window_size = layout.window_size();
+        let size = |scale: DpiScale| (scale.logical_to_physical(window_size.width), scale.logical_to_physical(window_size.height));
+        let Some((dpi, placed)) = self.card_place(owner, anchor, size) else {
             return;
         };
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let physical = |value: f32| scale.logical_to_physical(value);
-        let window_size = layout.window_size();
-        let size = (physical(window_size.width), physical(window_size.height));
-        let anchor_screen = ScreenRectangle {
-            left: bounds.left + physical(anchor.left),
-            top: bounds.top + physical(anchor.top),
-            right: bounds.left + physical(anchor.right),
-            bottom: bounds.top + physical(anchor.bottom),
-        };
-        // A face's card stands off its cell, over the face's other cells.
-        let inner = ground.unwrap_or(anchor_screen);
-        let placed = card_placement((edge, inner, anchor_screen), size, (physical(OFF_BAR), physical(CARD_MARGIN)), work_area);
         let style = self.settings.effective.look.start_style;
         let palette = self.settings.palette;
         let motion = self.motion_scale;
@@ -235,7 +223,7 @@ impl AppState {
         } else {
             Presence::ShowFrom { offset: LogicalPoint { x: 0.0, y: 0.0 }, timing: ARRIVE }
         };
-        let pixels = PhysicalSize { width: size.0.max(1) as u32, height: size.1.max(1) as u32 };
+        let pixels = PhysicalSize { width: placed.width().max(1) as u32, height: placed.height().max(1) as u32 };
         let mut painter = HoverCardPainter::new(layout, style, &palette);
         let drawn = card
             .surface

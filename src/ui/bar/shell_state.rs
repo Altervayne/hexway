@@ -102,7 +102,7 @@ impl Bar {
             return Some((CardTarget::ShowDesktop, sliver));
         }
         let hovered = self.interaction.hovered?;
-        let element = self.layout.elements.iter().find(|element| element.path == hovered)?;
+        let element = self.shown().elements.iter().find(|element| element.path == hovered)?;
         let target = match element.kind {
             ModuleKind::Clock | ModuleKind::WorldClocks(_) => CardTarget::Clock,
             ModuleKind::QuickSettings => CardTarget::QuickSettings,
@@ -121,7 +121,7 @@ impl Bar {
                 return None;
             }
         };
-        Some((target, element.visual))
+        Some((target, self.stood_on(element)))
     }
 
     /// Whether the window button `key` is a pinned app with no window whose

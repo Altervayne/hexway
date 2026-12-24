@@ -4,11 +4,12 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::magnify::magnify_rest;
 use super::start_frame::main_rows;
 use super::surface_exit::SurfaceId;
 use crate::app::status::effective_motion;
 use crate::platform::{
-    PhysicalSize, WindowHandle, animations_enabled, caret_blink_half_period, enumerate_monitors,
+    PhysicalSize, WindowHandle, animations_enabled, caret_blink_half_period, contrast_theme_on, enumerate_monitors,
 };
 
 impl AppState {
@@ -38,15 +39,26 @@ impl AppState {
         }
     }
 
-    /// Read what Windows says about motion, animations on or off, and the
-    /// caret's blink, under what the motion setting asks: Reduced keeps the
+    /// Read what Windows says about motion, animations on or off, the caret's
+    /// blink and a contrast theme, under what the motion setting asks: Reduced keeps the
     /// fades Windows allows and moves nothing, Off stops it, and so does
-    /// energy saver when the person wants Hexway calmer then.
+    /// energy saver when the person wants Hexway calmer then. An open Settings
+    /// window says what that does to a dock's icons.
     pub(super) fn read_motion_settings(&mut self) {
         let effective = &self.settings.effective;
         let calm = effective.personality.calm_on_saver && self.status.power.energy_saver();
-        self.motion_scale = effective_motion(effective.motion, animations_enabled(), calm);
+        let (animates, software) = (animations_enabled(), self.render_device.uses_software_renderer());
+        self.motion_scale = effective_motion(effective.motion, animates, calm);
         self.caret_blink = caret_blink_half_period();
+        let rest = magnify_rest(animates, calm, contrast_theme_on(), software);
+        let said = std::mem::replace(&mut self.magnify_rest, rest) == rest;
+        // The size a dock's icons grow to is asked for with the lists.
+        if self.follow_magnify() {
+            self.refresh_window_lists();
+        }
+        if !said {
+            self.refresh_settings_window();
+        }
     }
 
     /// A resize reached Start or its shadow outside an open: only the

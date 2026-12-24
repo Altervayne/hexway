@@ -135,6 +135,7 @@ impl BarInstance {
         palette: &Palette,
         motion_scale: MotionScale,
     ) -> Result<(), Error> {
+        let begun = std::time::Instant::now();
         self.bar.follow_motion(motion_scale);
         let mut painter = BarPainter {
             bar: &mut self.bar,
@@ -147,10 +148,12 @@ impl BarInstance {
             motion_scale,
             &mut painter,
         );
+        self.bar.magnify_framed(begun, std::time::Instant::now());
         self.repaint_owed = drawn.is_err();
         drawn?;
         self.arm_breath_end();
         self.arm_group_timer();
+        self.arm_magnify_timer();
         self.follow_rest_region();
         Ok(())
     }

@@ -64,7 +64,8 @@ impl Bar {
 
     pub(super) fn state_for(&self, element: &PlacedElement) -> WidgetState {
         WidgetState {
-            hovered: self.interaction.hovered == Some(element.path),
+            // An icon that grows needs no plate to say the pointer is on it.
+            hovered: self.interaction.hovered == Some(element.path) && !self.growth_shows(),
             pressed: self.interaction.pressed == Some(element.path),
             open: (self.start_open && element.kind == ModuleKind::StartButton)
                 || (self.calendar_open() && element.kind == ModuleKind::Clock)
@@ -94,14 +95,17 @@ impl Bar {
             &self.window_list_input(),
             tray,
         );
-        self.begin_glide(&layout, bar_size, std::time::Instant::now());
+        let now = std::time::Instant::now();
+        self.begin_glide(&layout, bar_size, now);
+        let shown = self.grown_layout(&layout, bar_size.width, now);
         if !self.islands_layered() {
             match self.glide_base(&layout) {
                 Some(base) => self.paint_layout_over(context, palette, &base, Some(&layout))?,
-                None => self.paint_layout(context, palette, &layout)?,
+                None => self.paint_layout(context, palette, shown.as_ref().unwrap_or(&layout))?,
             }
         }
         self.layout = layout;
+        self.keep_shown(shown);
         self.bar_size = bar_size;
         Ok(())
     }
@@ -195,8 +199,9 @@ impl Bar {
             return Ok(());
         };
         let state = self.state_for(element);
-        let frame = |bounds| WidgetFrame {
+        let frame = |bounds, grown| WidgetFrame {
             bounds,
+            grown,
             state,
             compact: element.compact,
             media_fit: layout.media_fit,
@@ -204,10 +209,10 @@ impl Bar {
         };
         if let Some((_, step)) = layout.dock_plate() {
             return context.with_clip(element.visual, |context| {
-                draw_dock_start(context, element, step, look, state, |context, tile| widget.draw(context, &frame(tile)))
+                draw_dock_start(context, element, step, look, state, |context, (tile, grown)| widget.draw(context, &frame(tile, grown)))
             });
         }
-        context.with_clip(element.visual, |context| widget.draw(context, &frame(element.visual)))
+        context.with_clip(element.visual, |context| widget.draw(context, &frame(element.visual, 1.0)))
     }
 
     /// One window button: a slot, its placeholder, or the overflow tile.

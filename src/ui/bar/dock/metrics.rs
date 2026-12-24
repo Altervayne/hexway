@@ -22,7 +22,7 @@ const HEAD: f32 = 9.0;
 pub(super) const FOOT: f32 = 14.0;
 /// How far the plate behind a hovered or open icon reaches past the icon,
 /// which is also the icon's margin in its cell.
-const BACK_REACH: f32 = 4.0;
+pub(super) const BACK_REACH: f32 = 4.0;
 const BACK_RADIUS: f32 = 14.0;
 /// The radius of a tile's corners, of its side.
 const TILE_ROUNDING: f32 = 0.25;
@@ -31,6 +31,9 @@ const STAND_INSET: f32 = 6.0;
 /// How deep the console's corner cuts are, of the shape's height: one ratio from
 /// the plate down to the tiles.
 const CONSOLE_CUT: f32 = 1.0 / 6.0;
+/// How far off its cell's length a column still holds its icon at rest size:
+/// what a ridden button's place loses in arithmetic.
+const AT_REST: f32 = 1e-3;
 
 /// The icon's size, from the largest.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,11 +76,23 @@ impl IconStep {
     }
 }
 
-/// The icon's box in its `column` of the plate.
+/// The growth `ratio`, a length over what it is at rest, stands for: exactly 1 at rest.
+pub(super) fn grown_by(ratio: f32) -> f32 {
+    if (ratio - 1.0).abs() > AT_REST { ratio } else { 1.0 }
+}
+
+/// How much larger than at rest the icon in `tile` of a plate of `step` stands.
+pub(super) fn tile_growth(tile: LogicalRect, step: IconStep) -> f32 {
+    grown_by(tile.width() / step.icon())
+}
+
+/// The icon's box in its `column` of the plate: as much larger than the step's
+/// as the column is longer than its cell, standing on the same foot.
 pub(in crate::ui::bar) fn tile_rect(column: LogicalRect, step: IconStep) -> LogicalRect {
-    let left = (column.left + column.right - step.icon()) / 2.0;
+    let side = step.icon() * grown_by(column.width() / step.cell());
+    let left = (column.left + column.right - side) / 2.0;
     let bottom = column.bottom - FOOT;
-    LogicalRect { left, top: bottom - step.icon(), right: left + step.icon(), bottom }
+    LogicalRect { left, top: bottom - side, right: left + side, bottom }
 }
 
 /// The plate behind a hovered or open icon, in the icon's `column`.

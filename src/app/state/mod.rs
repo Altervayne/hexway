@@ -78,6 +78,7 @@ mod launches;
 #[cfg(test)]
 mod line_guard;
 mod live_settings;
+mod magnify;
 mod metrics;
 mod module_history;
 mod own_window_entry;

@@ -32,8 +32,9 @@ pub enum SystemEvent {
     WorkResultsReady,
     /// The Start hotkey was pressed (`WM_HOTKEY` on the host).
     StartHotkeyPressed,
-    /// Windows turned its animations on or off (`WM_SETTINGCHANGE` with
-    /// `SPI_SETCLIENTAREAANIMATION`).
+    /// Windows turned its animations or a contrast theme on or off
+    /// (`WM_SETTINGCHANGE` with `SPI_SETCLIENTAREAANIMATION` or
+    /// `SPI_SETHIGHCONTRAST`).
     MotionSettingChanged,
     /// An activatable popup lost activation. Also delivered to the handler
     /// directly; kept here too so a loss that lands inside a handler call is

@@ -101,6 +101,7 @@ impl AppState {
             render_device_lost: false,
             motion_scale: MotionScale::Full,
             caret_blink: None,
+            magnify_rest: None,
             exits: Default::default(),
             ring: Default::default(),
             pasted_text: Rc::new(RefCell::new(None)),

@@ -506,6 +506,10 @@ dock_start.label = Where Start sits
 dock_start.help = Its shortcut opens it from the same place.
 dock_start.keywords = dock corner top bar start menu windows key place
 dock_start.step = Where Start sits
+magnification.label = Magnification
+magnification.help = Icons grow under the pointer.
+magnification.keywords = dock icons magnify magnification zoom grow bigger pointer hover mac
+magnification.step = Magnification
 bar_style.label = Bar style
 bar_style.help = Restrained premium, or the all-in console.
 bar_style.keywords = premium console aesthetic sci-fi bar look
@@ -1534,6 +1538,12 @@ side_bar_start = Side bars keep Start at the top.
 # A row whose value a dock and its top bar do not take.
 dock_form = Not used while Form is Dock.
 needs_dock = Used once a screen's Form is Dock.
+# The dock's magnification row, while something else keeps the icons still.
+magnification_motion = Off while Motion is Reduced or Off.
+magnification_windows = Off while Windows' animation effects are off.
+magnification_saver = Off while energy saver calms Hexway.
+magnification_contrast = Off while a contrast theme is on.
+magnification_software = Off while no graphics card draws Hexway.
 # The media rows when no bar uses the alignment they are for; still settable.
 every_bar_centred = Every bar is centered now.
 no_bar_centred = No bar is centered now.

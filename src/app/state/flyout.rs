@@ -18,6 +18,7 @@ mod jump_submenus;
 mod jump_worker;
 mod leading_place;
 mod menu_choices;
+mod preview_follow;
 mod quick_link;
 mod submenu;
 

@@ -6,12 +6,13 @@
 
 // -- Crate Imports --
 use super::marks::{call_colour, call_shape, draw_marks};
-use super::metrics::{IconStep, back_plate, back_plate_rect, tile_rect};
+use super::magnifier::around;
+use super::metrics::{IconStep, back_plate, tile_growth, tile_rect};
 use super::tile::{draw_app, draw_hive, draw_neutral, logo_box, tile_outline};
 use crate::config::DockEdge;
 use crate::render::theme::{object_colour, object_tint};
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis, TextAlignment, TextStyle,
+    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis, TextStyle,
 };
 use crate::ui::bar::hives::tab_rect;
 use crate::ui::bar::layout::PlacedElement;
@@ -98,7 +99,7 @@ pub(in crate::ui::bar) fn draw_dock_button(
             draw_back_plate(context, column, step, state, look)?;
             draw_neutral(context, tile, 1.0, style)?;
             let text = format!("+{}", count.min(99));
-            context.draw_text(&text, TextStyle::BodyStrong, tile, look.palette.text_primary, TextAlignment::Center)?;
+            context.draw_text_grown(&text, TextStyle::BodyStrong, (tile, tile_growth(tile, step)), look.palette.text_primary)?;
             draw_press(context, &outline, state)?;
             let scale = context.dpi_scale();
             if overlay && look.badges.overlays {
@@ -133,15 +134,16 @@ fn draw_corners(
     step: IconStep,
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
+    let around = around(tile_rect(column, step));
     if let Some(colour) = slot.hive_tab.as_deref().and_then(object_colour) {
-        context.fill_rect(tab_rect(back_plate_rect(column, step), EDGE), object_tint(colour))?;
+        context.fill_rect(tab_rect(around, EDGE), object_tint(colour))?;
     }
     if let Some(overlay) = look.badges.overlay_of(slot.badge) {
         let corner = corner_rect(column, EDGE, tile_rect(column, step), OVERLAY_SIDE, context.dpi_scale());
         draw_overlay(context, overlay, corner, overlay_opacity(slot.hung))?;
     }
     if slot.watched && !slot.attention {
-        let pip = pip_rect(back_plate_rect(column, step), EDGE);
+        let pip = pip_rect(around, EDGE);
         let mark = Shape::Hexagon { bounds: pip, point_depth: 2.5, axis: ShapeAxis::Horizontal };
         context.fill_shape(&mark, Fill::Solid(look.palette.surface_base))?;
         context.outline_shape(&mark, look.palette.text_primary)?;
@@ -150,19 +152,20 @@ fn draw_corners(
 }
 
 /// Draw the Start button in `element`'s column: `face` draws the logo or the
-/// person's picture in the tile, as the button itself does.
+/// person's picture in the tile, as much grown as it says, as the button itself
+/// does.
 pub(in crate::ui::bar) fn draw_dock_start(
     context: &mut RenderContext<'_>,
     element: &PlacedElement,
     step: IconStep,
     look: &BarLook<'_>,
     state: WidgetState,
-    face: impl FnOnce(&mut RenderContext<'_>, LogicalRect) -> Result<(), RenderError>,
+    face: impl FnOnce(&mut RenderContext<'_>, (LogicalRect, f32)) -> Result<(), RenderError>,
 ) -> Result<(), RenderError> {
     let tile = tile_rect(element.visual, step);
     draw_back_plate(context, element.visual, step, state, look)?;
     draw_neutral(context, tile, 1.0, (look.palette, look.spec.is_console()))?;
-    face(context, tile)?;
+    face(context, (tile, tile_growth(tile, step)))?;
     draw_press(context, &tile_outline(context, None, tile, step, look.spec.is_console()), state)
 }
 

@@ -4,7 +4,8 @@
 //! while it shows, so a click between islands reaches the window under them.
 //! The region cuts what the window shows too, composited content with it, so it
 //! must hold all that is drawn; it is no GPU state and repaints nothing. The
-//! pointer's place and buttons are read once at an event, never watched; a
+//! pointer's place and buttons are read once at an event, never watched, but
+//! for a pointer between two of a dock's grown icons, which no event tells of; a
 //! screen tool moves the pointer for a keyboard nudge.
 
 // -- Windows Imports --
@@ -13,13 +14,13 @@ use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, HGD
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos, WindowFromPoint};
 
 // -- Crate Imports --
 use super::input::PhysicalPoint;
 use super::monitor::ScreenRectangle;
 use super::window::WindowHandle;
-use super::window_state::window_state_mut;
+use super::window_state::{arm_mouse_leave_tracking, window_state_mut};
 
 impl WindowHandle {
     /// Let only `parts`, in window pixels from its top left, take the
@@ -76,6 +77,21 @@ pub fn cursor_position() -> Option<PhysicalPoint> {
     })
 }
 
+impl WindowHandle {
+    /// Whether this window is what the pointer meets at `point` of the
+    /// desktop: not where its region is cut away, nor under another window.
+    pub fn is_under(self, point: PhysicalPoint) -> bool {
+        // SAFETY: a query by value; the handle is only compared.
+        unsafe { WindowFromPoint(POINT { x: point.x, y: point.y }) == self.hwnd() }
+    }
+
+    /// Be told when the pointer leaves, though no move over the window came to
+    /// ask for it: the window's region grew under a still pointer.
+    pub fn hear_leave(self) {
+        arm_mouse_leave_tracking(self.hwnd());
+    }
+}
+
 /// Move the pointer to `point` on the desktop, in physical pixels. Returns
 /// false when Windows refuses, as it does while another desktop is in front.
 pub fn set_cursor_position(point: PhysicalPoint) -> bool {
@@ -97,6 +113,19 @@ pub fn mouse_button_held() -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::platform::{WindowHandle, cursor_position};
+
+    #[test]
+    fn a_window_is_under_a_point_only_when_windows_names_it_there() {
+        // No window of the desktop has this handle.
+        let none = WindowHandle::for_test(0x7FFF_FFF1);
+        assert!(cursor_position().is_none_or(|point| !none.is_under(point)));
+        let own = include_str!("window_region.rs").split("#[cfg(test)]").next().expect("the code above the tests");
+        let is_under = &own[own.find("pub fn is_under(").expect("the question")..];
+        let is_under = &is_under[..is_under.find("\n    }\n").expect("its end")];
+        assert!(is_under.contains("WindowFromPoint(POINT { x: point.x, y: point.y }) == self.hwnd()"), "{is_under}");
+    }
+
     #[test]
     fn every_region_change_is_marked_while_it_runs_and_the_shell_is_not_told_of_it() {
         let own = include_str!("window_region.rs").split("#[cfg(test)]").next().expect("the code above the tests");

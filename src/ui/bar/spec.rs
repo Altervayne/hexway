@@ -247,6 +247,9 @@ pub struct BarLook<'look> {
 /// and the look.
 pub struct WidgetFrame<'frame> {
     pub bounds: LogicalRect,
+    /// How much larger than at rest the bounds are, for what is drawn at a size
+    /// of its own in them.
+    pub grown: f32,
     pub state: WidgetState,
     /// The element sits at its compact footprint: always on a slim bar, and
     /// on any bar too short for the full one.

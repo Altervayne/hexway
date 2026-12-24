@@ -57,13 +57,17 @@ impl AppState {
             return;
         };
         let scale = DpiScale::from_dots_per_inch(bar_instance.dpi);
-        let Some(request) = bar_instance.bar.wanted_start_picture(scale) else {
+        let bar = &bar_instance.bar;
+        let requests: Vec<_> = [bar.wanted_start_picture(scale), bar.grown_start_picture(scale)].into_iter().flatten().collect();
+        if requests.is_empty() {
             return;
-        };
-        if !self.windows.bar_icon_keys.contains(&request.key) {
-            self.windows.bar_icon_keys.push(request.key);
         }
-        self.request_icons(vec![request]);
+        for request in &requests {
+            if !self.windows.bar_icon_keys.contains(&request.key) {
+                self.windows.bar_icon_keys.push(request.key);
+            }
+        }
+        self.request_icons(requests);
     }
 
     /// The main bar's Start button as it last laid it out, or, while the bar

@@ -35,8 +35,11 @@ fn rest_region(
     reach: Option<&[LogicalRect]>,
     (dpi, size): (u32, PhysicalSize),
 ) -> Option<Vec<ScreenRectangle>> {
-    let size = (size.width as i32, size.height as i32);
-    reach.map(|reach| never_empty(region_to_edge(edge, reach, size, DpiScale::from_dots_per_inch(dpi)), size))
+    let (size, scale) = ((size.width as i32, size.height as i32), DpiScale::from_dots_per_inch(dpi));
+    // On the pixels the parts are drawn on, whose size is rounded apart from
+    // their place.
+    let drawn = |reach: &[LogicalRect]| reach.iter().map(|part| scale.snap_rect(*part)).collect::<Vec<_>>();
+    reach.map(|reach| never_empty(region_to_edge(edge, &drawn(reach), size, scale), size))
 }
 
 /// `parts` of a bar's window `width` by `height`, or its middle pixel when they
@@ -195,6 +198,14 @@ mod tests {
             let band = ScreenRectangle { left: 0, top: pixels(40.0), right: width, bottom: height };
             assert_eq!(region(BAND), Some(vec![band]), "{dots}: the overhang stays out while something runs along the band");
         }
+    }
+
+    #[test]
+    fn a_part_between_two_pixels_keeps_every_pixel_it_is_drawn_on() {
+        // Drawn from 1477, 71 pixels wide, whichever way its right edge rounds.
+        let icon = LogicalRect { left: 1476.7, top: 35.3, right: 1547.44, bottom: 106.0 };
+        let kept = rest_region(DockEdge::Bottom, Some(&[icon]), frame(96, 1920, 128)).expect("a region");
+        assert_eq!((kept[0].left, kept[0].top, kept[0].right), (1477, 35, 1548));
     }
 
     #[test]

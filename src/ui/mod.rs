@@ -38,7 +38,7 @@ pub use bar::{
 };
 pub use bar::{
     Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, ModuleKind,
-    PointerEvent, StartAnchor, StartSlice, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
+    Magnify, PointerEvent, PointerPlace, StartAnchor, StartSlice, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
     SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
 #[cfg(test)]
@@ -102,7 +102,7 @@ pub use settings::{
     ExportReview, FolderKind, FolderLine, BandCascade, BandLine, BandOffer, band_lines,
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft, RECORD_MINIMUM_SIZE, RECORD_SIZE, RunAnswer,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
-    ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
+    MagnifyRest, ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
     SnapFacts, StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};

@@ -5,8 +5,9 @@
 
 // -- Crate Imports --
 use super::bar_instance::BarInstance;
+use crate::config::BarPart;
 use crate::platform::ScreenRectangle;
-use crate::render::DpiScale;
+use crate::render::{DpiScale, LogicalRect};
 
 /// A bar's outline and the work area beside it, for placing a surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +38,17 @@ impl BarInstance {
         let (window, band) = (self.handle.screen_bounds(), self.band());
         let ground = DpiScale::from_dots_per_inch(self.dpi).logical_to_physical(self.bar.ground_inset());
         stand_on(band, work_area, inset_in_band(window, band, ground))
+    }
+
+    /// The stand of a surface that opens over `element`, in the bar's DIPs, and
+    /// follows it as it shows: a dock's icon grown past the plate holds it off.
+    pub(super) fn stand_over(&self, element: LogicalRect) -> BarStand {
+        let stand = self.stand();
+        if self.spec.part != BarPart::Dock {
+            return stand;
+        }
+        let top = self.handle.screen_bounds().top + DpiScale::from_dots_per_inch(self.dpi).logical_to_physical(element.top);
+        BarStand { bounds: ScreenRectangle { top: top.min(stand.bounds.top), ..stand.bounds }, ..stand }
     }
 }
 

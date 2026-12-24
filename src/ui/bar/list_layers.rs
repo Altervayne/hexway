@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use super::Bar;
 use super::call_breaths::{BREATH_CYCLES, BREATH_FADE, BREATH_PERIOD, Breath, breath_step, still_due};
 use super::dock::front_line_rect;
-use super::layout::PlacedElement;
+use super::layout::BarLayout;
 use super::plates::plate_shape;
 use super::spec::BarLook;
 use super::window_list::{CallShown, OVERFLOW_KEY, active_line_rect, slot_call, worst_call};
@@ -40,6 +40,7 @@ const LINE_RADIUS: f32 = 1.5;
 /// What the list's layers showed last.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct ListLayers {
+    /// Where the active line rests, the bar at rest.
     active: Option<LogicalRect>,
     last_active: Option<LogicalRect>,
     /// The breaths playing.
@@ -77,21 +78,18 @@ impl Bar {
         // The active line: on the active slot's button, or on the overflow
         // tile when that slot is inside it. It stands down on a button whose
         // lane shows the app's progress.
-        let active = self.window_list.shown().slots.iter().find(|slot| slot.active);
-        let target = active.and_then(|slot| {
-            let element = self
-                .window_elements()
-                .find(|element| element.path.item == slot.key)
-                .or_else(|| {
-                    self.window_elements()
-                        .find(|element| element.path.item == OVERFLOW_KEY)
-                })?;
+        let line = |layout: &BarLayout| {
+            let slot = self.window_list.shown().slots.iter().find(|slot| slot.active)?;
+            let element = Bar::button_of(layout, slot.key)?;
             let lane_shown = element.path.item == slot.key && slot.badge.progress.is_some();
             (!lane_shown).then(|| match self.spec.is_dock() {
                 true => front_line_rect(element.visual, scale),
                 false => active_line_rect(element.visual, self.spec.edge, scale),
             })
-        });
+        };
+        // It glides when it changes places at rest, and otherwise stays with its
+        // button as the dock grows.
+        let (target, drawn) = (line(&self.layout), line(self.shown()));
         let previous = self.list_layers.active;
         let changed = target != previous;
         self.list_layers.active = target;
@@ -107,7 +105,7 @@ impl Bar {
             (true, false) => DOCK_LINE_RADIUS,
             (false, _) => LINE_RADIUS,
         };
-        match (target, hex_bars) {
+        match (drawn, hex_bars) {
             (Some(rect), false) => {
                 let motion = still(if previous.is_some() {
                     LayerMotion::Glide(GLIDE)
@@ -147,20 +145,22 @@ impl Bar {
         // once per call; a calm drops what was handed meanwhile.
         let handed = still_due(std::mem::take(&mut self.list_layers.handed), now);
         let mut breaths = Vec::new();
-        let elements: Vec<PlacedElement> = self.window_elements().copied().collect();
-        for element in elements.iter().filter(|_| look.attention.pulse()) {
+        let elements = self.window_elements().zip(self.shown_window_elements());
+        for (element, shown) in elements.filter(|_| look.attention.pulse()) {
             let key = element.path.item;
             let Some((call, handed)) = self.element_call(key, &handed) else {
                 continue;
             };
             let playing = self.list_layers.breaths.iter().find(|breath| breath.key == key);
-            let shape = plate_shape(element, self.layout.containers[element.container].kind, &look);
-            breaths.extend(breath_step(playing, handed, (key, shape, call.kind), now));
+            let plate = |element| plate_shape(element, self.layout.containers[element.container].kind, &look);
+            let step = breath_step(playing, handed, (key, plate(element), call.kind), now);
+            // A breath under way stays with its plate as the dock grows.
+            breaths.extend(step.map(|breath| if breath.fading.is_some() { breath } else { Breath { drawn: plate(shown), ..breath } }));
         }
         for breath in &breaths {
             let fresh = !self.list_layers.breaths.contains(breath);
             let key = pulse_key(breath.key);
-            let spec = match breath.shape {
+            let spec = match breath.drawn {
                 Shape::RoundedRect { bounds, radius } => LayerSpec::solid(key, breath.kind.color(palette), bounds, radius),
                 other => LayerSpec::painted(key, other.bounds(), fresh),
             };
@@ -236,7 +236,7 @@ impl Bar {
         }
         let breathing = self.list_layers.breaths.iter().find(|breath| pulse_key(breath.key) == key);
         if let Some(breath) = breathing {
-            context.fill_shape(&breath.shape, Fill::Solid(breath.kind.color(palette)))?;
+            context.fill_shape(&breath.drawn, Fill::Solid(breath.kind.color(palette)))?;
         }
         Ok(())
     }

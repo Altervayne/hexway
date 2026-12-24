@@ -36,8 +36,11 @@ impl AppState {
         let (mut gesture, mut on_start) = (None, false);
         let hit = self.bar_for(window).and_then(|bar_instance| {
             let local = bar_instance.surface.to_bar_local(position);
-            let hit = bar_instance.bar.window_button_at(local);
+            let hit = bar_instance.bar.on_other_button(local, pressed);
             on_start = hit.is_none() && bar_instance.bar.start_button_at(local);
+            if !pressed && bar_instance.bar.magnify_runs() {
+                bar_instance.handle.invalidate_all();
+            }
             if hit.is_none() && button == MouseButton::Middle {
                 gesture = bar_instance.bar.on_status_pointer(if pressed {
                     StatusPointer::MiddlePressed { position: local }

@@ -12,6 +12,8 @@ mod motion;
 mod painter;
 mod realized;
 mod reveal;
+#[cfg(test)]
+mod scale_cost_tests;
 mod spec;
 mod tree;
 

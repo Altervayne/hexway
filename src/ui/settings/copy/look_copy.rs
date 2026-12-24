@@ -126,6 +126,14 @@ pub const DOCK_START_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.dock_start.corner"),
 ];
 
+pub const MAGNIFICATION: RowCopy = copy(
+    GROUP_DOCK,
+    TextKey::new("settings.row.magnification.label"),
+    TextKey::new("settings.row.magnification.help"),
+    TextKey::new("settings.row.magnification.keywords"),
+)
+.with_step(TextKey::new("settings.row.magnification.step"));
+
 pub const THICKNESS: RowCopy = copy(
     GROUP_SIZE,
     TextKey::new("settings.row.thickness.label"),

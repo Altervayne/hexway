@@ -40,8 +40,9 @@ impl AppState {
         let stand = bar.stand();
         let work_area = stand.work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
-        let anchor = self.flyout.anchor.or_else(|| bar.bar.window_button_rect(hit));
+        let anchor = self.flyout.anchor.or_else(|| self.button_under_flyout(bar, hit));
         let button = anchor.unwrap_or_default();
+        let beside = if self.follows_drawn_icon(bar) { bar.stand_over(button).bounds } else { stand.bounds };
         self.flyout.placed_on = anchor;
         // The Quick Link menu keeps to its screen's room, scrolling past it.
         let quick_link = self.flyout.flyout.as_mut().filter(|flyout| flyout.kind() == FlyoutKind::QuickLink);
@@ -70,7 +71,7 @@ impl AppState {
                     bar_bounds.left + scale.logical_to_physical((button.left + button.right) / 2.0),
                     bar_bounds.top + scale.logical_to_physical((button.top + button.bottom) / 2.0),
                 );
-                let beside = chip_placement(edge, stand.bounds, center, work_area, (width, height));
+                let beside = chip_placement(edge, beside, center, work_area, (width, height));
                 clear_of_chip(edge, beside, self.runs.chip.bounds(), work_area)
             }
         };
@@ -113,7 +114,8 @@ impl AppState {
     /// After a frame of bar `index`, whose window list lands at once: a
     /// surface opened from one of its buttons follows the button to where it
     /// is now, or closes once the button is gone (closed, or folded into
-    /// "+N"); a card on one of its elements goes when the element moved.
+    /// "+N"); a card on one of its elements goes when the element moved, or on
+    /// a dock follows it.
     pub(in crate::app::state) fn follow_list_anchors(&mut self, index: usize) {
         let Some(bar) = self.bars.get(index) else {
             return;
@@ -122,8 +124,10 @@ impl AppState {
         let scale = DpiScale::from_dots_per_inch(bar.dpi);
         let opened = self.flyout.opened_for.filter(|(on, _)| self.flyout.visible && *on == handle && self.flyout.anchor.is_none());
         if let Some((_, hit)) = opened.filter(|(_, hit)| self.chip_menu_anchor(*hit, scale).is_none()) {
-            match follow_of(self.flyout.placed_on, bar.bar.window_button_rect(hit)) {
+            let slides = self.follows_drawn_icon(bar);
+            match follow_of(self.flyout.placed_on, self.button_under_flyout(bar, hit)) {
                 Follow::Stay => {}
+                Follow::Move if slides => self.slide_preview(),
                 Follow::Move => self.place_and_draw_flyout(),
                 // A menu that held the focus hands it back, as any close does.
                 Follow::Close => {

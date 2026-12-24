@@ -142,7 +142,7 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
 /// the Screens page; `None` when it acts.
 pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id: RowId) -> Option<Reason> {
     if super::dock_rows::waits_on_dock(model, screen, id) {
-        let text = if id == RowId::DockStart { copy::NEEDS_A_DOCK } else { copy::NOT_USED_IN_DOCK };
+        let text = if super::dock_rows::needs_a_dock(id) { copy::NEEDS_A_DOCK } else { copy::NOT_USED_IN_DOCK };
         return Some(Reason { text, link: None, holds: true });
     }
     if let Some(reason) = super::alignment_rows::alignment_reason(model, screen, id) {
@@ -170,6 +170,7 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
         (RowId::TrayIcons, _) if model.calendar.tray.is_empty() && !replaces(model) => {
             held(copy::TRAY_BESIDE, Some(Page::Taskbar))
         }
+        (RowId::Magnification, _) => super::dock_rows::magnification_rests(model).and_then(|text| held(text, None)),
         (RowId::StartButtonUnderline, _) if model.settings.look.start_button.mode == StartButtonMode::Logo => {
             held(copy::START_BUTTON_UNDERLINE_LOGO, None)
         }
