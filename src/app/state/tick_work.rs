@@ -116,6 +116,7 @@ impl AppState {
             ToolTick::Recording => self.on_recording_timer(),
             ToolTick::HistoryUndo => self.on_history_undo_tick(),
             ToolTick::ClipboardSave => self.on_clipboard_save_timer(),
+            ToolTick::ClipboardPaste => self.on_clipboard_paste_timer(),
         }
     }
 
@@ -221,6 +222,7 @@ impl AppState {
             SystemEvent::RingInput => self.on_ring_input(),
             SystemEvent::ClipboardCaptured => self.on_clipboard_captured(),
             SystemEvent::PresentingRead => self.on_presenting_read(),
+            SystemEvent::ClipboardWritten => self.on_clipboard_written(),
             SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }

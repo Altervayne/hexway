@@ -1,6 +1,6 @@
 //! A clipboard for the watch's tests, which never touch the real one: what it
 //! offers and who owns it are set by the test, and every call that opens,
-//! reads or closes it is recorded in order.
+//! reads, writes or closes it is recorded in order.
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
@@ -9,6 +9,8 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::owner::Owner;
 use super::source::{ClipboardFormat, ClipboardSource, Marker, Taken};
+use super::write::{ClipboardWriter, Part, ReadyPart};
+use crate::platform::clipboard::ClipboardBlock;
 
 /// The sequence number as a test's watch begins.
 pub(super) const AT_START: u32 = 1;
@@ -21,6 +23,8 @@ pub(super) enum Call {
     MarkerValue(Marker),
     /// A format, and the most bytes it may have.
     Read(ClipboardFormat, usize),
+    Empty,
+    Put(Part),
 }
 
 type During = Box<dyn Fn(&FakeClipboard) + Send>;
@@ -45,6 +49,16 @@ pub(super) struct FakeClipboard {
     pub(super) on_open: Option<During>,
     /// Runs inside each read of a format.
     pub(super) on_read: Option<During>,
+    /// The item it names; the inner `None` when its name does not read.
+    pub(super) item: Cell<Option<Option<u64>>>,
+    /// The error code of taking memory, of emptying, and of the put that many
+    /// puts from now.
+    pub(super) no_memory: Cell<Option<u32>>,
+    pub(super) not_emptied: Cell<Option<u32>>,
+    pub(super) not_put: Cell<Option<(usize, u32)>>,
+    /// Every part made ready, with its bytes; a part's number is its place.
+    pub(super) made: RefCell<Vec<(Part, Vec<u8>)>>,
+    emptied: Cell<bool>,
     formats: Vec<(ClipboardFormat, Option<Vec<u8>>)>,
     markers: RefCell<Vec<(Marker, Option<u32>)>>,
     calls: RefCell<Vec<Call>>,
@@ -87,6 +101,8 @@ impl FakeClipboard {
     /// The number moves as Windows moves it for a new copy: once as the
     /// clipboard is emptied, and once for each format listed.
     pub(super) fn copy_anew(&self) {
+        self.emptied.set(false);
+        self.item.set(None);
         self.sequence.set(self.sequence.get().max(AT_START) + 1 + self.listed.get());
     }
 
@@ -107,13 +123,60 @@ impl FakeClipboard {
     }
 }
 
+impl ClipboardWriter for FakeClipboard {
+    fn make_ready(&self, part: Part, bytes: &[u8]) -> Result<ReadyPart, u32> {
+        if let Some(code) = self.no_memory.get() {
+            return Err(code);
+        }
+        let mut made = self.made.borrow_mut();
+        made.push((part, bytes.to_vec()));
+        Ok(ReadyPart { number: made.len() as u32 - 1, block: ClipboardBlock::holding(bytes).map_err(|_| 0u32)? })
+    }
+
+    fn empty(&self) -> Result<(), u32> {
+        assert!(self.open.get(), "emptied while closed");
+        self.note(Call::Empty);
+        if let Some(code) = self.not_emptied.get() {
+            return Err(code);
+        }
+        self.emptied.set(true);
+        self.item.set(None);
+        self.sequence.set(self.sequence.get() + 1);
+        Ok(())
+    }
+
+    fn put(&self, ready: ReadyPart) -> Result<(), u32> {
+        assert!(self.open.get(), "put while closed");
+        let (part, bytes) = self.made.borrow()[ready.number as usize].clone();
+        match self.not_put.get() {
+            Some((0, code)) => return Err(code),
+            left => self.not_put.set(left.map(|(left, code)| (left - 1, code))),
+        }
+        self.note(Call::Put(part));
+        self.sequence.set(self.sequence.get() + 1);
+        if part == Part::Origin {
+            self.item.set(Some(Some(u64::from_le_bytes(bytes.try_into().unwrap()))));
+        }
+        Ok(())
+    }
+
+    fn names_item(&self) -> bool {
+        self.item.get().is_some()
+    }
+
+    fn named_item(&self) -> Option<u64> {
+        assert!(self.open.get(), "read while closed");
+        self.item.get()?
+    }
+}
+
 impl ClipboardSource for FakeClipboard {
     fn sequence(&self) -> u32 {
         self.sequence.get()
     }
 
     fn offers(&self, format: ClipboardFormat) -> bool {
-        self.formats.iter().any(|(offered, _)| *offered == format)
+        !self.emptied.get() && self.formats.iter().any(|(offered, _)| *offered == format)
     }
 
     fn carries(&self, marker: Marker) -> bool {

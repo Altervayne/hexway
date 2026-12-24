@@ -31,6 +31,11 @@ fn a_closing_program_records_nothing_left_out_however_it_renders() {
 }
 
 #[test]
+fn an_item_put_back_is_there_whole_and_is_no_copy() {
+    run_apart("an_item_is_written");
+}
+
+#[test]
 fn a_stuck_part_is_killed() {
     assert!(run_part("a_part_that_never_ends", Duration::from_millis(500)).is_none());
 }
@@ -38,62 +43,24 @@ fn a_stuck_part_is_killed() {
 /// Each runs in its own process, on its own window station.
 mod parts {
     // -- Std Imports --
-    use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
 
     // -- Crate Imports --
     use crate::platform::clipboard::{clipboard_sequence, keep_out_of_history};
-    use crate::platform::clipboard_watch::private_station::{assert_private, enter, enter_thread, is_part};
+    use crate::platform::clipboard_watch::loop_script::keeping_all;
+    use crate::platform::clipboard_watch::private_station::{enter, is_part};
     use crate::platform::clipboard_watch::station_programs::{
-        Closing, PATIENCE, copy, hung_program, late_program, paste, program_with_formats, pump, put_text, text,
+        Closing, PATIENCE, copy, held, hung_program, late_program, paste, program_with_formats, pump, put_text, read_all, text,
     };
-    use crate::platform::clipboard_watch::watch_thread::{MessageWindow, run_clipboard_thread};
-    use crate::platform::clipboard_watch::{Captures, ClipboardWatch, WatchRules};
-
-    /// Long enough for a burst to settle and its copy to be looked at.
-    const SETTLES: u64 = 1500;
-
-    fn keeping_all() -> WatchRules {
-        WatchRules { keep_rich: true, keep_images: true, keep_files: true, most_item_bytes: 1000, ..WatchRules::default() }
-    }
-
-    /// Rules that exclude this very program, which makes the copies.
-    fn excluding_itself() -> WatchRules {
-        let program = std::env::current_exe().unwrap();
-        WatchRules { excluded: vec![program.file_name().unwrap().to_string_lossy().into_owned()], ..keeping_all() }
-    }
-
-    fn start(rules: WatchRules) -> ClipboardWatch {
-        assert_private();
-        let deadline = Instant::now() + PATIENCE;
-        let watch = ClipboardWatch::on_thread(rules, |shared| {
-            enter_thread();
-            run_clipboard_thread(&shared, &|| {});
-        })
-        .expect("the thread starts");
-        while watch.shared.window.load(Ordering::SeqCst) == 0 {
-            assert!(!watch.has_failed() && Instant::now() < deadline, "the watch listens");
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        watch
-    }
-
-    fn wait_for_captures(watch: &ClipboardWatch) -> Captures {
-        let deadline = Instant::now() + PATIENCE;
-        loop {
-            let taken = watch.take_captures();
-            if !taken.captures.is_empty() || taken.dropped > 0 || Instant::now() > deadline {
-                return taken;
-            }
-            pump(10);
-        }
-    }
-
-    fn assert_nothing(watch: &ClipboardWatch, when: &str) {
-        pump(SETTLES);
-        let taken = watch.take_captures();
-        assert!(taken.captures.is_empty() && taken.dropped == 0, "{when}: {taken:?}");
-    }
+    use crate::platform::clipboard_watch::station_watch::{
+        SETTLES, assert_nothing, excluding_itself, start, wait_for_captures,
+    };
+    use crate::platform::clipboard_watch::watch_thread::MessageWindow;
+    use crate::platform::clipboard_watch::{
+        CapturedFormat, ClipboardFormat, WatchRules, WriteAnswer, WriteOrder,
+    };
+    use crate::platform::{ImagePixels, image_blocks};
+    use windows::core::w;
 
     #[test]
     #[ignore = "a part of a test above, which runs it in a process of its own"]
@@ -124,6 +91,50 @@ mod parts {
         assert_eq!((taken.captures.len(), taken.captures[0].formats.len()), (1, 1), "the text, not its picture");
         assert_nothing(&watch, "the copy it rendered");
         drop(late);
+    }
+
+    #[test]
+    #[ignore = "a part of a test above, which runs it in a process of its own"]
+    fn an_item_is_written() {
+        if !enter() {
+            return;
+        }
+        let window = MessageWindow::create().expect("a window");
+        // The second stands for another Hexway of the person.
+        let (watch, other) = (start(keeping_all()), start(excluding_itself()));
+        let mut item = text("an item");
+        item.truncate(item.len() - 2);
+        let mut formats = vec![
+            CapturedFormat { format: ClipboardFormat::Rtf, bytes: b"{\\rtf1 an item}".to_vec() },
+            CapturedFormat { format: ClipboardFormat::Text, bytes: item },
+        ];
+        formats.extend(image_blocks(&ImagePixels::new(1, 1, vec![1, 2, 3, 255]).unwrap()));
+        let (since, until) = (clipboard_sequence(), Instant::now() + PATIENCE);
+        watch.write(WriteOrder { serial: 4, item: 0x0102_0304_0506_0708, formats, since, until });
+        let deadline = Instant::now() + PATIENCE;
+        let written = loop {
+            let written = watch.take_written();
+            if !written.is_empty() || Instant::now() > deadline {
+                break written;
+            }
+            pump(10);
+        };
+        let on_it = WriteAnswer { serial: 4, item: 0x0102_0304_0506_0708, result: Ok(clipboard_sequence()) };
+        assert_eq!(written, [on_it]);
+        assert!(read_all(window.0) > 7, "with those Windows makes");
+        assert_eq!(on_it.result, Ok(clipboard_sequence()), "reading it is no change");
+        assert_eq!(held(window.0, None), Some(text("an item")));
+        let named = |name| held(window.0, Some(name)).expect("offered");
+        assert!(named(w!("Rich Text Format")).starts_with(b"{\\rtf1 an item}\0"));
+        assert!(named(w!("Hexway.Hexboard.Origin")).starts_with(&0x0102_0304_0506_0708u64.to_le_bytes()));
+        for mark in [w!("CanUploadToCloudClipboard"), w!("CanIncludeInClipboardHistory")] {
+            assert!(named(mark).starts_with(&[0; 4]));
+        }
+        assert_nothing(&watch, "an item it wrote");
+        assert_nothing(&other, "an item another wrote, its program excluded");
+        copy(window.0, || put_text("a new copy"));
+        let taken = wait_for_captures(&watch);
+        assert_eq!((taken.captures.len(), taken.captures[0].written_back), (1, None));
     }
 
     #[test]

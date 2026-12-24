@@ -8,6 +8,7 @@
 
 // Submodules.
 mod copy_reader;
+mod copy_writer;
 mod history_clock;
 mod history_keeper;
 mod history_model;
@@ -17,8 +18,16 @@ mod keeper_tests;
 #[cfg(test)]
 mod limits_tests;
 mod owed_changes;
+mod paste;
+mod paste_glue;
+#[cfg(test)]
+mod paste_harness;
+#[cfg(test)]
+mod paste_tests;
 #[cfg(test)]
 mod reader_tests;
+#[cfg(test)]
+mod put_back_tests;
 mod standing_rules;
 mod store_host;
 #[cfg(test)]
@@ -93,8 +102,7 @@ impl AppState {
         let may_record = self.hexboard.may_record(rules.as_ref(), moment());
         let poster = self.host.handle().worker_poster();
         self.hexboard.follow(rules.filter(|_| may_record), |rules| {
-            let watch = ClipboardWatch::start(rules, poster, SystemEvent::ClipboardCaptured)?;
-            Ok(Box::new(watch) as Box<dyn Watching>)
+            Ok(Box::new(ClipboardWatch::start(rules, poster)?) as Box<dyn Watching>)
         });
     }
 
@@ -141,6 +149,7 @@ impl AppState {
         if asks.free {
             self.on_clipboard_captured();
         }
+        self.write_unsealed();
     }
 
     /// The changes to the list rested long enough to be written in one go.
@@ -202,6 +211,9 @@ mod tests {
             (routing, "run_timer_tick", "self.tick_hexboard();"),
             (routing, "run_system_event", "self.on_hexboard_resumed();"),
             (routing, "run_system_event", "SystemEvent::ClipboardCaptured => self.on_clipboard_captured(),"),
+            (routing, "run_system_event", "SystemEvent::ClipboardWritten => self.on_clipboard_written(),"),
+            (routing, "run_tool_tick", "ToolTick::ClipboardPaste => self.on_clipboard_paste_timer(),"),
+            (include_str!("mod.rs"), "drain_hexboard_store", "self.write_unsealed();"),
             (quit, "stop_recordings_for_exit", "self.end_hexboard_for_quit();"),
             (stops, "drop", "self.hexboard.signal_stop();"),
             (stops, "drop", "self.hexboard.finish_by(deadline);"),

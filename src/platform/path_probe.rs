@@ -6,13 +6,19 @@
 //! it is unknown here too.
 
 // -- Std Imports --
+use std::ffi::OsString;
+use std::io::ErrorKind;
+use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 // -- Windows Imports --
 use windows::Win32::Storage::FileSystem::GetDriveTypeW;
 use windows::core::PCWSTR;
 
 // -- Crate Imports --
+use super::bounded_wait::finished_within;
 use crate::config::expand_environment_variables;
 
 // `GetDriveTypeW` results, defined locally: their bindings live behind a
@@ -84,6 +90,43 @@ pub fn probe_path(raw_path: &str) -> PathPresence {
     }
 }
 
+/// `paths`, in UTF-16, without those that are certainly gone. They are looked
+/// at on a thread of their own for `limit` at most, since a disk that sleeps or
+/// hangs holds a query far longer; that thread is then left to end by itself. A
+/// path not looked at in time stays, as one on a share does.
+pub fn drop_missing_paths(paths: Vec<Vec<u16>>, limit: Duration) -> Vec<Vec<u16>> {
+    keep_unless(paths, limit, is_gone)
+}
+
+fn keep_unless(paths: Vec<Vec<u16>>, limit: Duration, gone: impl Fn(&[u16]) -> bool + Send + 'static) -> Vec<Vec<u16>> {
+    let found = Arc::new(Mutex::new(Vec::new()));
+    let (looked_at, noted) = (paths.clone(), Arc::clone(&found));
+    finished_within(limit, |done| {
+        let look = move || {
+            for path in looked_at {
+                let gone = gone(&path);
+                noted.lock().unwrap_or_else(PoisonError::into_inner).push(gone);
+            }
+            let _ = done.send(());
+        };
+        let started = std::thread::Builder::new().name("path-look".to_owned()).spawn(look);
+        started.map(|_| ()).map_err(|_| windows::core::Error::empty())
+    });
+    let found = found.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut found = found.iter().copied();
+    paths.into_iter().filter(|_| !found.next().unwrap_or(false)).collect()
+}
+
+/// Whether nothing is at `path`, taken as it is: no variable is expanded.
+fn is_gone(path: &[u16]) -> bool {
+    let shown = String::from_utf16_lossy(path);
+    if is_network_path(&shown) {
+        return false;
+    }
+    let found = std::fs::symlink_metadata(OsString::from_wide(path));
+    drive_kind(&shown) == DriveKind::Missing || found.is_err_and(|error| error.kind() == ErrorKind::NotFound)
+}
+
 /// Whether a path (`%VAR%` expanded) is on a network share, which no query
 /// may touch: a share name, or a drive letter mapped to one. Forward slashes
 /// read as backslashes, and a verbatim (`\\?\`) or NT (`\??\`) prefix names
@@ -120,7 +163,42 @@ fn drive_type(path: &str) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DriveKind, PathPresence, drive_kind, is_network_path, probe_path};
+    use super::{DriveKind, PathPresence, drive_kind, drop_missing_paths, is_network_path, keep_unless, probe_path};
+    use crate::config::scratch::ScratchDirectory;
+    use std::sync::Mutex;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    fn wide(path: &str) -> Vec<u16> {
+        path.encode_utf16().collect()
+    }
+
+    #[test]
+    fn only_paths_certainly_gone_are_dropped_and_no_name_is_expanded() {
+        let scratch = ScratchDirectory::new("missing_paths");
+        let at = |name: &str| wide(&scratch.path.join(name).to_string_lossy());
+        std::fs::write(scratch.path.join("%TEMP% a.txt"), "").unwrap();
+        let (there, folder) = (at("%TEMP% a.txt"), wide(&scratch.path.to_string_lossy()));
+        let share = wide(r"\\server\share\a.txt");
+        let paths = vec![at("gone.txt"), there.clone(), at(r"gone\b.txt"), folder.clone(), share.clone()];
+        assert_eq!(drop_missing_paths(paths, Duration::from_secs(30)), [there, folder, share]);
+    }
+
+    #[test]
+    fn a_path_not_looked_at_in_time_stays() {
+        let (release, held) = channel::<()>();
+        let held = Mutex::new(held);
+        let gone = move |path: &[u16]| {
+            if path == [2] {
+                let _ = held.lock().unwrap().recv();
+            }
+            true
+        };
+        // The first is found gone, the second holds the look.
+        let kept = keep_unless(vec![vec![1], vec![2], vec![3]], Duration::from_secs(1), gone);
+        assert_eq!(kept, [vec![2], vec![3]]);
+        drop(release);
+    }
 
     #[test]
     fn a_share_is_network_however_it_is_spelled_and_a_prefixed_local_drive_is_not() {

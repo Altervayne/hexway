@@ -147,6 +147,9 @@ pub enum SystemEvent {
     /// Windows said that the person began or stopped presenting: a worker's
     /// signal. `presenting_last` says which.
     PresentingRead,
+    /// The clipboard's thread wrote an item of the history back, or could not:
+    /// a worker's signal.
+    ClipboardWritten,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,

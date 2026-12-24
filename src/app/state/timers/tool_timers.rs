@@ -1,8 +1,8 @@
 //! The host timers of the screen tools: the wait for a grab's frozen
 //! screens, the rest before a bar control's tip, the overlay's cues,
 //! Hexsnap's chip, a recording's run, the step of the modules history
-//! window's Undo, and the clipboard history's next write. They route through one
-//! tick of the app-wide table.
+//! window's Undo, the clipboard history's next write and its paste. They route
+//! through one tick of the app-wide table.
 
 // -- Crate Imports --
 use crate::platform::TimerId;
@@ -32,6 +32,9 @@ pub(in crate::app::state) const EDITOR_FOLLOW_TIMER: TimerId = TimerId(64);
 pub(in crate::app::state) const EDITOR_CARET_TIMER: TimerId = TimerId(66);
 /// The end of the wait before the clipboard history's index is written.
 pub(in crate::app::state) const CLIPBOARD_SAVE_TIMER: TimerId = TimerId(73);
+/// The repeating look, while an item of the clipboard history is being pasted,
+/// at whether its keys may go.
+pub(in crate::app::state) const CLIPBOARD_PASTE_TIMER: TimerId = TimerId(74);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +53,8 @@ pub(in crate::app::state) enum ToolTick {
     HistoryUndo,
     /// The clipboard history's index is due to be written.
     ClipboardSave,
+    /// A paste from the clipboard history is due a look.
+    ClipboardPaste,
 }
 
 /// The work `timer` asks for, when it is one of these.
@@ -62,6 +67,7 @@ pub(in crate::app::state) fn tool_tick(timer: TimerId) -> Option<ToolTick> {
         RECORDING_TIMER => Some(ToolTick::Recording),
         HISTORY_UNDO_TIMER => Some(ToolTick::HistoryUndo),
         CLIPBOARD_SAVE_TIMER => Some(ToolTick::ClipboardSave),
+        CLIPBOARD_PASTE_TIMER => Some(ToolTick::ClipboardPaste),
         _ => None,
     }
 }

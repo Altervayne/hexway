@@ -294,7 +294,7 @@ mod tests {
             PowerChanged, Resumed, InputLanguageChanged, TrayChanged, TaskbarShown, AppbarLayout, WinChordPressed,
             WinKeyHookBack, WinKeyHookGone, BarActivatedUnasked, PrintScreenOptionChanged, ModuleOpenRequested,
             SessionLocked, SessionUnlocked, Suspending, ColourSetChanged, PlayerFrameReady, GuardianEnded, HoldGivenBack,
-            RecordFolderChanged, RingInput, ClipboardCaptured, PresentingRead, QuitForSetup,
+            RecordFolderChanged, RingInput, ClipboardCaptured, PresentingRead, ClipboardWritten, QuitForSetup,
         ];
         for event in &every {
             match event {
@@ -306,7 +306,7 @@ mod tests {
                 | AppbarLayout | WinChordPressed | WinKeyHookBack | WinKeyHookGone | BarActivatedUnasked
                 | PrintScreenOptionChanged | ModuleOpenRequested | SessionLocked | SessionUnlocked | Suspending
                 | ColourSetChanged | PlayerFrameReady | GuardianEnded | HoldGivenBack
-                | RecordFolderChanged | RingInput | ClipboardCaptured | PresentingRead | QuitForSetup => {}
+                | RecordFolderChanged | RingInput | ClipboardCaptured | PresentingRead | ClipboardWritten | QuitForSetup => {}
             }
         }
         every
@@ -326,7 +326,7 @@ mod tests {
             SystemEvent::PresentingRead,
         ];
         let every = every_event();
-        assert_eq!(every.len(), 45, "every event, once");
+        assert_eq!(every.len(), 46, "every event, once");
         for event in every {
             let expected = match event {
                 SystemEvent::DisplayChanged => ModuleEvent::ScreensChanged,

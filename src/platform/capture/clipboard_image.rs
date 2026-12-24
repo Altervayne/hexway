@@ -27,7 +27,7 @@ use super::super::{Error, most_recent_error_code};
 const DIB_V5_FORMAT: u32 = 17;
 /// `ERROR_ACCESS_DENIED`: what opening the clipboard reports while another
 /// program holds it open.
-const CLIPBOARD_HELD: u32 = 5;
+pub(in crate::platform) const CLIPBOARD_HELD: u32 = 5;
 /// How many times opening the clipboard is tried, and the pause between.
 const OPEN_ATTEMPTS: u32 = 5;
 const OPEN_PAUSE: Duration = Duration::from_millis(30);
@@ -152,7 +152,7 @@ pub(in crate::platform) fn open_with_schedule(
 /// bottom first. The masks describe the pixels as they are, blue in the low
 /// byte and alpha in the high one. A captured pixel is opaque, or empty with
 /// no colour, so premultiplied and straight alpha agree.
-fn dib_v5(pixels: &ImagePixels) -> Vec<u8> {
+pub(super) fn dib_v5(pixels: &ImagePixels) -> Vec<u8> {
     let (width, height) = (pixels.width(), pixels.height());
     let image_bytes = pixels.bytes().len();
     let mut block = Vec::with_capacity(HEADER_BYTES + image_bytes);

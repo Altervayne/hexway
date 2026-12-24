@@ -17,7 +17,7 @@ use crate::config::HotkeyChord;
 
 /// A virtual key Windows leaves unassigned: no keyboard has it, no app reads
 /// it, and no hotkey of Hexway can name it.
-const MASKING_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
+pub(super) const MASKING_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
 
 /// Whether these modifiers, let go with no other key counted, do something of
 /// their own.

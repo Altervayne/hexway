@@ -48,7 +48,7 @@ pub enum SystemPanel {
 }
 
 /// The virtual keys `V`, `N`, `D` and `R`.
-const VK_V: u16 = 0x56;
+pub(super) const VK_V: u16 = 0x56;
 const VK_N: u16 = 0x4E;
 const VK_D: u16 = 0x44;
 const VK_R: u16 = 0x52;
@@ -87,7 +87,7 @@ fn chord_events(panel: SystemPanel, held: &[u16]) -> Vec<(u16, bool)> {
 }
 
 /// The modifiers down right now.
-fn held_modifiers() -> Vec<u16> {
+pub(super) fn held_modifiers() -> Vec<u16> {
     MODIFIERS
         .iter()
         // SAFETY: reads one key's state; no pointer is passed.
@@ -96,7 +96,7 @@ fn held_modifiers() -> Vec<u16> {
         .collect()
 }
 
-fn keyboard_input(key: u16, released: bool) -> INPUT {
+pub(super) fn keyboard_input(key: u16, released: bool) -> INPUT {
     let mut flags = KEYBD_EVENT_FLAGS(0);
     if [VK_LWIN.0, VK_RCONTROL.0, VK_RMENU.0].contains(&key) {
         flags |= KEYEVENTF_EXTENDEDKEY;

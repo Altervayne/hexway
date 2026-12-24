@@ -75,6 +75,7 @@ mod own_icon;
 mod own_windows_hide;
 mod network;
 mod nonclient_mouse;
+mod paste_keys;
 mod path_probe;
 mod power_status;
 mod picture_rules;

@@ -10,7 +10,7 @@ use crate::app::settings_writer::FLUSH_TIMEOUT;
 use crate::app::workers::WorkerSpawnError;
 use crate::config::StoreCondition;
 use crate::config::scratch::ScratchDirectory;
-use crate::platform::{Capture, Captures, WatchRules};
+use crate::platform::{Capture, Captures, WatchRules, WriteAnswer, WriteOrder};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -35,6 +35,10 @@ impl Watching for Holding {
     fn look(&self) {}
     fn take_captures(&self) -> Captures {
         Captures { captures: self.0.take(), dropped: 0 }
+    }
+    fn write(&self, _order: WriteOrder) {}
+    fn take_written(&self) -> Vec<WriteAnswer> {
+        Vec::new()
     }
     fn signal_stop(&self) {}
     fn finish_by(&mut self, _deadline: Instant) {}

@@ -12,6 +12,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use super::copy_writer::{NotReady, Unsealed};
 use super::history_clock::Moment;
 use super::history_keeper::{HistoryKeeper, Terms};
 use super::history_model::HistoryModel;
@@ -43,6 +44,19 @@ enum StoreRequest {
         limits: Limits,
         at: Moment,
     },
+    /// Read the content of `id`, or its text alone when `plain`, unless
+    /// `until` has passed; the answer names `serial`.
+    Unseal {
+        serial: u64,
+        id: u64,
+        plain: bool,
+        until: Instant,
+    },
+    /// The item `id` was put back on the clipboard.
+    Used {
+        id: u64,
+        at: Moment,
+    },
     /// Write what the index does not hold yet, then tell `done`.
     Save {
         at: Moment,
@@ -55,9 +69,13 @@ struct StoreAnswer {
     right: Option<(u64, bool)>,
     /// A batch of captures was taken in.
     ingested: bool,
+    unsealed: Option<UnsealAnswer>,
     model: Arc<HistoryModel>,
     save_in: Option<Duration>,
 }
+
+/// The content asked for by the ask of that number.
+pub(super) type UnsealAnswer = (u64, Result<Unsealed, NotReady>);
 
 /// What the answers since the last look came to.
 #[derive(Default)]
@@ -68,6 +86,8 @@ pub(super) struct StoreNews {
     pub(super) list: Option<(Arc<HistoryModel>, Option<Duration>)>,
     /// The worker is free for more captures.
     pub(super) free: bool,
+    /// The newest content read.
+    pub(super) unsealed: Option<UnsealAnswer>,
 }
 
 /// How the right to record stands.
@@ -152,6 +172,15 @@ impl StoreWorker {
         }
     }
 
+    /// Have the content of `id` read. Returns whether the worker takes it.
+    pub(super) fn unseal(&self, serial: u64, id: u64, plain: bool, until: Instant) -> bool {
+        self.worker.request(StoreRequest::Unseal { serial, id, plain, until })
+    }
+
+    pub(super) fn note_use(&self, id: u64, at: Moment) {
+        self.worker.request(StoreRequest::Used { id, at });
+    }
+
     pub(super) fn save(&self, at: Moment) {
         self.worker.request(StoreRequest::Save { at, done: None });
     }
@@ -170,6 +199,7 @@ impl StoreWorker {
                 self.busy = false;
                 news.free = true;
             }
+            news.unsealed = answer.unsealed.or(news.unsealed);
             news.list = Some((answer.model, answer.save_in));
         }
         news
@@ -210,7 +240,7 @@ impl StoreWorker {
 }
 
 fn serve(keeper: &mut HistoryKeeper, request: StoreRequest, rules: &StandingRules, hurry: &AtomicBool) -> StoreAnswer {
-    let (mut right, mut ingested) = (None, false);
+    let (mut right, mut ingested, mut unsealed) = (None, false, None);
     match request {
         StoreRequest::Load => {}
         StoreRequest::Record { serial, at } => right = Some((serial, keeper.take_right(at))),
@@ -219,6 +249,14 @@ fn serve(keeper: &mut HistoryKeeper, request: StoreRequest, rules: &StandingRule
             keeper.ingest(captures, &Terms { rules: &|| rules.of_span(span), limits, at, hurry });
             ingested = true;
         }
+        StoreRequest::Unseal { serial, id, plain, until } => {
+            let late = hurry.load(Ordering::SeqCst) || Instant::now() >= until;
+            unsealed = Some((serial, if late { Err(NotReady::Late) } else { keeper.unseal(id, plain) }));
+        }
+        StoreRequest::Used { id, at } => {
+            keeper.note_use(id, at.utc);
+            keeper.remodel();
+        }
         StoreRequest::Save { at, done } => {
             keeper.settle(at);
             if let Some(done) = done {
@@ -226,5 +264,5 @@ fn serve(keeper: &mut HistoryKeeper, request: StoreRequest, rules: &StandingRule
             }
         }
     }
-    StoreAnswer { right, ingested, model: keeper.model(), save_in: keeper.save_in() }
+    StoreAnswer { right, ingested, unsealed, model: keeper.model(), save_in: keeper.save_in() }
 }

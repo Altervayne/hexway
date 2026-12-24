@@ -21,7 +21,7 @@ use windows::Win32::System::Memory::{
 };
 use windows::Win32::System::Ole::CF_HDROP;
 use windows::Win32::UI::Shell::DROPFILES;
-use windows::core::w;
+use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::capture::{CopyFailure, open_with_retries};
@@ -128,31 +128,58 @@ fn fill_open_clipboard(text: &str, local_only: bool) -> Result<(), Error> {
     }
 }
 
-/// Hand `bytes` to the open clipboard as `format`, in a block the system
-/// owns after a successful call.
-pub(super) fn put_bytes(format: u32, bytes: &[u8]) -> Result<(), Error> {
-    let failed = || Error::ClipboardFailed(most_recent_error_code());
-    // SAFETY: the block is filled while locked and unlocked before it is
-    // handed over; after a successful `SetClipboardData` the system owns it,
-    // and on failure it is freed here. Without an open clipboard the call
-    // fails and nothing is handed over.
-    unsafe {
-        let block: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(|_| failed())?;
-        let destination = GlobalLock(block) as *mut u8;
-        if destination.is_null() {
-            let _ = GlobalFree(Some(block));
-            return Err(failed());
+/// A block of memory the clipboard can take, freed here unless it does.
+pub(super) struct ClipboardBlock(HGLOBAL);
+
+impl ClipboardBlock {
+    /// A block holding `bytes`, made whether or not the clipboard is open.
+    pub(super) fn holding(bytes: &[u8]) -> Result<ClipboardBlock, Error> {
+        let failed = || Error::ClipboardFailed(most_recent_error_code());
+        // SAFETY: the block is at least as long as `bytes`, is filled while
+        // locked, and is freed by `drop` when it cannot be locked.
+        unsafe {
+            let block = ClipboardBlock(GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(|_| failed())?);
+            let destination = GlobalLock(block.0) as *mut u8;
+            if destination.is_null() {
+                return Err(failed());
+            }
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), destination, bytes.len());
+            let _ = GlobalUnlock(block.0);
+            Ok(block)
         }
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), destination, bytes.len());
-        let _ = GlobalUnlock(block);
-        if SetClipboardData(format, Some(HANDLE(block.0))).is_err() {
-            let error = failed();
-            let _ = GlobalFree(Some(block));
-            return Err(error);
+    }
+
+    /// Hand the block to the open clipboard as `format`.
+    pub(super) fn put(self, format: u32) -> Result<(), Error> {
+        // SAFETY: a block of this value's own. After a successful call the
+        // system owns it, so it is not freed here; without an open clipboard
+        // the call fails and nothing is handed over.
+        if unsafe { SetClipboardData(format, Some(HANDLE(self.0.0))) }.is_err() {
+            return Err(Error::ClipboardFailed(most_recent_error_code()));
         }
+        std::mem::forget(self);
         Ok(())
     }
 }
+
+impl Drop for ClipboardBlock {
+    fn drop(&mut self) {
+        // SAFETY: made by `holding` and never handed over: `put` forgets the
+        // value once it is.
+        let _ = unsafe { GlobalFree(Some(self.0)) };
+    }
+}
+
+/// Hand `bytes` to the open clipboard as `format`, in a block the system
+/// owns after a successful call.
+pub(super) fn put_bytes(format: u32, bytes: &[u8]) -> Result<(), Error> {
+    ClipboardBlock::holding(bytes)?.put(format)
+}
+
+/// The formats that keep a copy off the cloud clipboard and out of the
+/// clipboard history, each a DWORD of 0.
+pub(super) const CLOUD_UPLOAD: PCWSTR = w!("CanUploadToCloudClipboard");
+pub(super) const HISTORY_ALLOWED: PCWSTR = w!("CanIncludeInClipboardHistory");
 
 /// On the open clipboard, ask Windows not to upload the content to the cloud
 /// clipboard: the `CanUploadToCloudClipboard` format, a DWORD of 0. Local
@@ -160,7 +187,7 @@ pub(super) fn put_bytes(format: u32, bytes: &[u8]) -> Result<(), Error> {
 pub(super) fn keep_local() -> Result<(), Error> {
     // SAFETY: registers a format by a null-terminated name that outlives the
     // call.
-    let format = unsafe { RegisterClipboardFormatW(w!("CanUploadToCloudClipboard")) };
+    let format = unsafe { RegisterClipboardFormatW(CLOUD_UPLOAD) };
     if format == 0 {
         return Err(Error::ClipboardFailed(most_recent_error_code()));
     }
@@ -173,7 +200,7 @@ pub(super) fn keep_local() -> Result<(), Error> {
 pub(super) fn keep_out_of_history() -> Result<(), Error> {
     // SAFETY: registers a format by a null-terminated name that outlives the
     // call.
-    let format = unsafe { RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")) };
+    let format = unsafe { RegisterClipboardFormatW(HISTORY_ALLOWED) };
     if format == 0 {
         return Err(Error::ClipboardFailed(most_recent_error_code()));
     }

@@ -18,7 +18,7 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::owner::{Owner, clipboard_owner, clipboard_owner_hung, front_program, in_remote_session, window_lives};
-use crate::platform::clipboard::clipboard_sequence;
+use crate::platform::clipboard::{HISTORY_ALLOWED, clipboard_sequence};
 use crate::platform::most_recent_error_code;
 
 /// The formats the history reads. Every one is a block of memory.
@@ -118,11 +118,11 @@ impl WindowsClipboard {
             png: registered(w!("PNG"))?,
             monitors_excluded: registered(w!("ExcludeClipboardContentFromMonitorProcessing"))?,
             viewers_ignored: registered(w!("Clipboard Viewer Ignore"))?,
-            history_allowed: registered(w!("CanIncludeInClipboardHistory"))?,
+            history_allowed: registered(HISTORY_ALLOWED)?,
         })
     }
 
-    fn number_of(&self, format: ClipboardFormat) -> u32 {
+    pub(super) fn number_of(&self, format: ClipboardFormat) -> u32 {
         match format {
             ClipboardFormat::Text => u32::from(CF_UNICODETEXT.0),
             ClipboardFormat::Html => self.html,
@@ -207,7 +207,7 @@ impl ClipboardSource for WindowsClipboard {
 }
 
 /// The number of the format named `name`.
-fn registered(name: PCWSTR) -> Result<u32, u32> {
+pub(super) fn registered(name: PCWSTR) -> Result<u32, u32> {
     // SAFETY: `name` is a null-terminated literal that outlives the call.
     match unsafe { RegisterClipboardFormatW(name) } {
         0 => Err(most_recent_error_code()),
@@ -215,7 +215,7 @@ fn registered(name: PCWSTR) -> Result<u32, u32> {
     }
 }
 
-fn is_offered(number: u32) -> bool {
+pub(super) fn is_offered(number: u32) -> bool {
     // SAFETY: asks whether a format is there, by its number; nothing is
     // opened, rendered or read.
     unsafe { IsClipboardFormatAvailable(number) }.is_ok()
@@ -234,7 +234,7 @@ impl Drop for LockedBlock {
 
 /// Lend `take` the bytes of format `number` of the open clipboard; `None`
 /// when they are not there, empty or not rendered.
-fn with_block<T>(number: u32, take: impl FnOnce(&[u8]) -> T) -> Option<T> {
+pub(super) fn with_block<T>(number: u32, take: impl FnOnce(&[u8]) -> T) -> Option<T> {
     // SAFETY: takes a number and gives a handle the clipboard owns; without
     // an open clipboard the call fails.
     let block = HGLOBAL(unsafe { GetClipboardData(number) }.ok()?.0);

@@ -92,9 +92,11 @@ impl HistoryKeeper {
     }
 
     /// Write the changes the index does not hold. One that is refused is kept,
-    /// and tried again.
+    /// and tried again. Without the right to record, only those are: another
+    /// Hexway may have it, and the limits and the clock's marks are then its.
     pub(super) fn save(&mut self, now: u64) {
-        let counted = self.right.is_some() && self.clock.is_counting() && self.marked != Some(self.clock.marks());
+        let recording = self.right.is_some();
+        let counted = recording && self.clock.is_counting() && self.marked != Some(self.clock.marks());
         if self.owed.is_empty() && !counted {
             return;
         }
@@ -104,16 +106,20 @@ impl HistoryKeeper {
             store.save(now, |contents| {
                 owed.iter().for_each(|change| change.apply(contents));
                 refresh_kinds(contents);
-                contents.applied = applied;
-                contents.clock = Some(marks);
-                contents.drop_damage = trusted;
+                if recording {
+                    contents.applied = applied;
+                    contents.clock = Some(marks);
+                    contents.drop_damage = trusted;
+                }
             })
         });
         match saved {
             Ok(contents) => {
                 self.contents = contents;
                 self.owed.clear();
-                self.marked = Some(marks);
+                if recording {
+                    self.marked = Some(marks);
+                }
                 self.troubled = false;
                 self.remodel();
             }

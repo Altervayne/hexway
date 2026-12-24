@@ -6,12 +6,14 @@
 //! and nothing here says what was copied.
 
 // -- Std Imports --
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 // -- Crate Imports --
 use super::copy_reader::{NewItem, is_image, is_markup, read_copy, tagged};
+use super::copy_writer::{NotReady, Unsealed, write_copy};
 use super::history_clock::{HistoryClock, Moment};
 use super::history_model::HistoryModel;
 use super::owed_changes::{Change, refresh_kinds, unless_locked};
@@ -53,6 +55,8 @@ pub(super) struct HistoryKeeper {
     repeats: Repeats,
     /// The item of the last capture; `None` when it was not kept.
     last: Option<u64>,
+    /// The items unsealed for the clipboard in this run.
+    given: HashSet<u64>,
     pub(super) held: usize,
     /// A store that does not write was said; it is once until it does.
     pub(super) troubled: bool,
@@ -82,6 +86,7 @@ impl HistoryKeeper {
             owed: Vec::new(),
             repeats: Repeats::default(),
             last: None,
+            given: HashSet::new(),
             held: 0,
             troubled: false,
         }
@@ -142,6 +147,13 @@ impl HistoryKeeper {
 
     /// Keep one copy. Returns whether the list changed.
     fn take(&mut self, capture: Capture, terms: &Terms<'_>) -> bool {
+        // An item of this history put back is no copy to keep, though it was
+        // deleted since. A name this history does not know says nothing.
+        let nothing_else = capture.formats.is_empty() && capture.too_large.is_empty();
+        let known = |id: &u64| nothing_else || self.is_listed(*id) || self.given.contains(id);
+        if let Some(id) = capture.written_back.filter(known) {
+            return self.note_use(id, terms.at.utc);
+        }
         // Left out before it counts as the last one seen: what the rest of it
         // holds may be the next copy, whole.
         let Some((capture, most_bytes)) = self.admitted(capture, terms) else {
@@ -149,7 +161,7 @@ impl HistoryKeeper {
             return false;
         };
         let repeats = self.repeats.repeats(capture.formats.iter().map(tagged));
-        let listed = self.last.filter(|last| self.contents.entries.iter().any(|entry| entry.item.id == *last));
+        let listed = self.last.filter(|last| self.is_listed(*last));
         if let (true, Some(id)) = (repeats, listed) {
             self.change(Change::Used { id, at: self.used(terms.at.utc) });
             return true;
@@ -224,6 +236,34 @@ impl HistoryKeeper {
                 None
             }
         }
+    }
+
+    /// The content of the listed item `id` for the clipboard, or its text
+    /// alone when `plain`.
+    pub(super) fn unseal(&mut self, id: u64, plain: bool) -> Result<Unsealed, NotReady> {
+        if !self.is_listed(id) {
+            return Err(NotReady::NotListed);
+        }
+        let unsealed = write_copy(self.store.read_body(id).map_err(NotReady::Sealed)?, plain)?;
+        self.given.insert(id);
+        Ok(unsealed)
+    }
+
+    /// The item `id` was put back on the clipboard: it moves to the front. One
+    /// deleted or trimmed meanwhile stays away. Returns whether the list
+    /// changed.
+    pub(super) fn note_use(&mut self, id: u64, now: u64) -> bool {
+        // The clipboard holds something else since the last copy.
+        self.forget();
+        let listed = self.is_listed(id);
+        if listed {
+            self.change(Change::Used { id, at: self.used(now) });
+        }
+        listed
+    }
+
+    fn is_listed(&self, id: u64) -> bool {
+        self.contents.entries.iter().any(|entry| entry.item.id == id)
     }
 
     fn forget(&mut self) {

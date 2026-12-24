@@ -2,7 +2,9 @@
 //! reports is judged (`rules`, over `markers` and `owner`), read when the
 //! rules allow it (`read`) and left in a bounded queue (`queue`) for the UI
 //! thread, which a posted signal wakes. A copy the rules leave out is decided
-//! on before any of its content is read, and leaves nothing behind.
+//! on before any of its content is read, and leaves nothing behind. The same
+//! thread puts an item of the history back (`write`), so its reads and its
+//! writes never meet.
 //! `ClipboardWatch` is the running watch, taken by `start`, which waits for
 //! nothing, and ended by `let_go`, which waits for nothing either, or by a
 //! drop. Reading a format its program renders late waits on that program for
@@ -31,6 +33,8 @@ mod source;
 #[cfg(test)]
 mod station_programs;
 #[cfg(test)]
+mod station_watch;
+#[cfg(test)]
 mod stop_tests;
 mod watch_loop;
 #[cfg(test)]
@@ -38,11 +42,18 @@ mod watch_loop_tests;
 mod watch_thread;
 #[cfg(test)]
 mod windows_tests;
+mod write;
+#[cfg(test)]
+mod write_race_tests;
+#[cfg(test)]
+mod write_tests;
+mod write_turn;
 
 pub use queue::Captures;
 pub use read::{Capture, CapturedFormat};
 pub use rules::WatchRules;
 pub use source::ClipboardFormat;
+pub use write::{WriteAnswer, WriteFailure, WriteOrder};
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
@@ -57,7 +68,6 @@ use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 // -- Crate Imports --
-use super::SystemEvent;
 use super::bounded_join::join_by;
 use super::reserved_messages::CLIPBOARD_ORDER_MESSAGE;
 use super::worker_wakeup::WorkerPoster;
@@ -100,6 +110,9 @@ struct Shared {
     /// only.
     rules: RwLock<Arc<WatchRules>>,
     orders: Mutex<Vec<WatchOrder>>,
+    /// The item to put on the clipboard, the newest asked for.
+    write: Mutex<Option<WriteOrder>>,
+    written: Mutex<Vec<WriteAnswer>>,
     queue: Mutex<CaptureQueue>,
     stopping: AtomicBool,
     /// New rules took captures out of the queue, which may be rendered again.
@@ -130,6 +143,14 @@ impl Shared {
         let mut orders = self.orders.lock().ok()?;
         (!orders.is_empty()).then(|| orders.remove(0))
     }
+
+    fn take_write(&self) -> Option<WriteOrder> {
+        self.write.lock().ok()?.take()
+    }
+
+    fn write_waits(&self) -> bool {
+        self.write.lock().is_ok_and(|write| write.is_some())
+    }
 }
 
 /// The clipboard, watched.
@@ -139,13 +160,14 @@ pub struct ClipboardWatch {
 }
 
 impl ClipboardWatch {
-    /// Watch the clipboard under `rules`, signalling `event` to `poster`'s
-    /// window after each capture left in the queue. Returns before the thread
-    /// listens: what the clipboard holds by then is not read, and a thread
-    /// Windows refuses says so and leaves `has_failed` set.
-    pub fn start(rules: WatchRules, poster: WorkerPoster, event: SystemEvent) -> Result<ClipboardWatch, WatchRefused> {
+    /// Watch the clipboard under `rules`, signalling to `poster`'s window each
+    /// capture left in the queue (`ClipboardCaptured`) and each answer to a
+    /// write (`ClipboardWritten`). Returns before the thread listens: what the
+    /// clipboard holds by then is not read, and a thread Windows refuses says
+    /// so and leaves `has_failed` set.
+    pub fn start(rules: WatchRules, poster: WorkerPoster) -> Result<ClipboardWatch, WatchRefused> {
         ClipboardWatch::on_thread(rules, move |shared| {
-            let wake = || {
+            let wake = |event| {
                 let _ = poster.post_signal(event);
             };
             watch_thread::run_clipboard_thread(&shared, &wake);
@@ -203,15 +225,32 @@ impl ClipboardWatch {
         self.wake_thread();
     }
 
+    /// Have an item put on the clipboard, in place of one still waiting for
+    /// it, whatever the rules. The answer waits in `take_written`; an item
+    /// replaced, or left as the watch ends, gets none.
+    pub fn write(&self, order: WriteOrder) {
+        let replaced = self.shared.write.lock().map(|mut write| write.replace(order));
+        // Freed outside the lock.
+        drop(replaced);
+        self.wake_thread();
+    }
+
+    /// How the writes since the last take ended.
+    pub fn take_written(&self) -> Vec<WriteAnswer> {
+        self.shared.written.lock().map(|mut written| std::mem::take(&mut *written)).unwrap_or_default()
+    }
+
     /// The captures waiting, oldest first, and how many copies were lost
     /// since the last take.
     pub fn take_captures(&self) -> Captures {
         self.shared.queue.lock().map(|mut queue| queue.take()).unwrap_or_default()
     }
 
-    /// Ask the thread to end, without waiting.
+    /// Ask the thread to end, without waiting. An item not being written yet
+    /// is let go, and the clipboard stays as it is.
     pub fn signal_stop(&self) {
         self.shared.stopping.store(true, Ordering::SeqCst);
+        drop(self.shared.take_write());
         self.wake_thread();
     }
 

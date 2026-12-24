@@ -20,7 +20,7 @@ use windows::core::{PCWSTR, w};
 use super::source::{ClipboardSource, WindowsClipboard};
 use super::watch_loop::{ChangeWait, Woken, watch_clipboard};
 use super::{Shared, WatchOrder, WatchRefused};
-use crate::platform::most_recent_error_code;
+use crate::platform::{SystemEvent, most_recent_error_code};
 
 /// A message-only window of the calling thread, destroyed when this drops.
 pub(super) struct MessageWindow(pub(super) HWND);
@@ -81,7 +81,7 @@ impl Drop for Listener {
 
 /// The body of the watch's thread. `shared` takes the window's bits once it
 /// listens, or hears that it cannot.
-pub(super) fn run_clipboard_thread(shared: &Shared, wake: &dyn Fn()) {
+pub(super) fn run_clipboard_thread(shared: &Shared, wake: &dyn Fn(SystemEvent)) {
     // The listener is the last made here, so it drops before its window.
     let made = MessageWindow::create().and_then(|window| {
         let clipboard = WindowsClipboard::new(window.0)?;
@@ -93,7 +93,7 @@ pub(super) fn run_clipboard_thread(shared: &Shared, wake: &dyn Fn()) {
         Ok((window, clipboard, seen, _listener)) => {
             // Stored before the first wait looks for a stop and for orders.
             shared.window.store(window.0.0 as isize, Ordering::SeqCst);
-            watch_clipboard(shared, &clipboard, &QueueWait { shared }, wake, seen);
+            watch_clipboard(shared, (&clipboard, &clipboard), &QueueWait { shared }, wake, seen);
         }
         Err(code) => {
             shared.failed.store(true, Ordering::SeqCst);
@@ -141,6 +141,9 @@ impl ChangeWait for QueueWait<'_> {
             }
             if let Some(WatchOrder::Look) = self.shared.take_order() {
                 return Woken::Changed;
+            }
+            if limit.is_none() && self.shared.write_waits() {
+                return Woken::Asked;
             }
             let left = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
             let milliseconds = match left {

@@ -63,7 +63,7 @@ fn watch_held_in_a_read() -> Held {
         }));
         let changes = OneChange { shared: &shared, changed: false.into() };
         let wakes = Cell::new(0);
-        watch_clipboard(&shared, &clipboard, &changes, &|| wakes.set(wakes.get() + 1), 1);
+        watch_clipboard(&shared, (&clipboard, &clipboard), &changes, &|_| wakes.set(wakes.get() + 1), 1);
         let left = shared.queue.lock().unwrap().take().captures.len();
         let _ = ended_sender.send((clipboard.calls(), left, wakes.get()));
     });

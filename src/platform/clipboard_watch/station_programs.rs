@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -21,6 +21,7 @@ use windows::core::PCWSTR;
 
 // -- Crate Imports --
 use super::private_station::{assert_private, enter_thread};
+use super::source::{registered, with_block};
 use super::watch_thread::MessageWindow;
 use crate::platform::clipboard::put_bytes;
 
@@ -64,6 +65,36 @@ fn open(window: HWND) {
         assert!(Instant::now() < deadline, "the clipboard stays held");
         std::thread::sleep(Duration::from_millis(5));
     }
+}
+
+/// What the clipboard holds as the format named `name`, or as text.
+pub(super) fn held(window: HWND, name: Option<PCWSTR>) -> Option<Vec<u8>> {
+    let number = name.map_or(Ok(TEXT), registered).expect("the name is registered");
+    open(window);
+    let bytes = with_block(number, <[u8]>::to_vec);
+    // SAFETY: closes the clipboard this thread opened.
+    unsafe { CloseClipboard().expect("the clipboard closes") };
+    bytes
+}
+
+/// Read every format the clipboard offers, those Windows makes of the others
+/// included, as a clipboard manager does. Returns how many there were.
+pub(super) fn read_all(window: HWND) -> usize {
+    open(window);
+    let (mut format, mut read) = (0, 0);
+    // SAFETY: the clipboard is open on this thread and closed here; the handles
+    // are only asked for.
+    unsafe {
+        loop {
+            format = EnumClipboardFormats(format);
+            if format == 0 {
+                break;
+            }
+            read += usize::from(GetClipboardData(format).is_ok());
+        }
+        CloseClipboard().expect("the clipboard closes");
+    }
+    read
 }
 
 pub(super) fn text(words: &str) -> Vec<u8> {

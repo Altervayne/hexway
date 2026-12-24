@@ -99,6 +99,9 @@ impl HexboardSide {
         let news = store.news();
         asks.granted = news.right == Some(true);
         asks.free = news.free;
+        if let Some((serial, content)) = news.unsealed {
+            self.take_unsealed(serial, content);
+        }
         if news.right == Some(false) {
             self.retry_at = Some(now + RETRY_AFTER);
         }

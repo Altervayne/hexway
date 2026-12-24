@@ -45,11 +45,18 @@ pub struct Capture {
     pub formats: Vec<CapturedFormat>,
     /// The formats left out for their size.
     pub too_large: Vec<ClipboardFormat>,
+    /// The number of a history's item it names. With no format, the rest of it
+    /// was to be left out.
+    pub written_back: Option<u64>,
     /// Where it comes from, noted as it leaves the queue.
     pub(super) origin: Origin,
 }
 
 impl Capture {
+    pub(super) fn of_item(item: u64) -> Capture {
+        Capture { written_back: Some(item), ..Capture::default() }
+    }
+
     pub(super) fn size(&self) -> usize {
         self.formats.iter().map(|format| format.bytes.len()).sum()
     }
@@ -62,7 +69,7 @@ impl Capture {
     }
 
     fn is_empty(&self) -> bool {
-        self.formats.is_empty() && self.too_large.is_empty()
+        self.formats.is_empty() && self.too_large.is_empty() && self.written_back.is_none()
     }
 }
 

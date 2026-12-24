@@ -9,10 +9,11 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::history_model::HistoryModel;
+use super::paste::{Paste, PasteTarget};
 use super::store_worker::StoreWorker;
 use crate::app::standalone::AppRole;
 use crate::config::{Exclusion, HexboardSettings, Pause};
-use crate::platform::{Captures, ClipboardWatch, WatchOrder, WatchRefused, WatchRules};
+use crate::platform::{Captures, ClipboardWatch, WatchOrder, WatchRefused, WatchRules, WriteAnswer, WriteOrder};
 
 /// A running watch, as the host drives it.
 pub(super) trait Watching {
@@ -25,6 +26,10 @@ pub(super) trait Watching {
     fn look(&self);
     /// Take the captures waiting.
     fn take_captures(&self) -> Captures;
+    /// Put an item on the clipboard, in place of one still waiting for it.
+    fn write(&self, order: WriteOrder);
+    /// How the writes since the last take ended.
+    fn take_written(&self) -> Vec<WriteAnswer>;
     fn signal_stop(&self);
     fn finish_by(&mut self, deadline: Instant);
 }
@@ -48,6 +53,14 @@ impl Watching for ClipboardWatch {
 
     fn take_captures(&self) -> Captures {
         ClipboardWatch::take_captures(self)
+    }
+
+    fn write(&self, order: WriteOrder) {
+        ClipboardWatch::write(self, order);
+    }
+
+    fn take_written(&self) -> Vec<WriteAnswer> {
+        ClipboardWatch::take_written(self)
     }
 
     fn signal_stop(&self) {
@@ -95,6 +108,13 @@ pub(super) fn wanted_rules(
 #[derive(Default)]
 pub(in crate::app::state) struct HexboardSide {
     pub(super) watch: Option<Box<dyn Watching>>,
+    /// Puts an item on the clipboard while no watch runs, and records nothing.
+    pub(super) writer: Option<Box<dyn Watching>>,
+    /// The window in front before Hexway took the focus.
+    pub(super) paste_target: Option<PasteTarget>,
+    pub(super) paste: Option<Paste>,
+    /// The last paste, so an answer to an older one is let go.
+    pub(super) paste_serial: u64,
     /// The store's worker, while the file says to record or did.
     pub(super) store: Option<StoreWorker>,
     /// When a store that ended, or a right to record another Hexway has, is
@@ -137,16 +157,26 @@ impl HexboardSide {
         }
     }
 
+    /// Let the watch go. One that is putting an item on the clipboard records
+    /// nothing more, and stays as the writer until that is answered for.
     pub(super) fn release(&mut self) {
-        if let Some(watch) = self.watch.take() {
+        let Some(watch) = self.watch.take() else {
+            return;
+        };
+        if self.is_writing() && self.writer.is_none() && !watch.has_failed() {
+            watch.follow_rules(WatchRules { paused: true, ..WatchRules::default() });
+            self.writer = Some(watch);
+        } else {
             watch.let_go();
         }
     }
 
-    /// A quit began: the watch stops reading and is kept for `finish_by`.
+    /// A quit began: nothing is pasted any more, and the watch stops reading
+    /// and is kept for `finish_by`.
     pub(super) fn end_watch_for_quit(&mut self) {
         self.quitting = true;
-        if let Some(watch) = &self.watch {
+        self.paste = None;
+        for watch in self.watch.iter().chain(&self.writer) {
             watch.follow_rules(WatchRules { paused: true, ..WatchRules::default() });
             watch.signal_stop();
         }
@@ -189,14 +219,12 @@ impl HexboardSide {
     /// no quit gets the last writes here; after a quit this asks for nothing new.
     pub(in crate::app::state) fn signal_stop(&self) {
         self.signal_store_stop(super::moment());
-        if let Some(watch) = &self.watch {
-            watch.signal_stop();
-        }
+        self.watch.iter().chain(&self.writer).for_each(|watch| watch.signal_stop());
     }
 
     /// Wait for the watch until `deadline`, and let it go.
     pub(in crate::app::state) fn finish_by(&mut self, deadline: Instant) {
-        if let Some(mut watch) = self.watch.take() {
+        for mut watch in self.watch.take().into_iter().chain(self.writer.take()) {
             watch.finish_by(deadline);
         }
     }
@@ -211,7 +239,7 @@ mod tests {
     use super::{HexboardSide, Watching, wanted_rules};
     use crate::app::standalone::AppRole;
     use crate::config::{Exclusion, HexboardSettings, Pause};
-    use crate::platform::{Captures, GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, WatchRefused, WatchRules};
+    use crate::platform::{Captures, GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, WatchRefused, WatchRules, WriteAnswer, WriteOrder};
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Instant;
@@ -248,6 +276,12 @@ mod tests {
         fn take_captures(&self) -> Captures {
             self.note("take");
             Captures::default()
+        }
+        fn write(&self, _order: WriteOrder) {
+            self.note("write");
+        }
+        fn take_written(&self) -> Vec<WriteAnswer> {
+            Vec::new()
         }
         fn signal_stop(&self) {
             self.note("signal");
@@ -335,6 +369,17 @@ mod tests {
         side.signal_stop();
         side.finish_by(Instant::now());
         assert_eq!(taken(&calls), ["signal", "finish", "dropped"]);
+    }
+
+    #[test]
+    fn a_writer_beside_no_watch_is_ended_with_the_quit_too() {
+        let calls = Calls::default();
+        let writer = || Some(Box::new(Noting(Rc::clone(&calls), false)) as Box<dyn Watching>);
+        let mut side = HexboardSide { writer: writer(), ..HexboardSide::default() };
+        side.end_watch_for_quit();
+        side.signal_stop();
+        side.finish_by(Instant::now());
+        assert_eq!(taken(&calls), ["rules paused", "signal", "signal", "finish", "dropped"]);
     }
 
     #[test]
