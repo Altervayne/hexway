@@ -9,6 +9,7 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 // -- Crate Imports --
 use super::{account, bar_retry, calendar, history_edit, hotkey_sync, language, ring, screen_tool, screens, snap_editor, start_input, status, surface_exit};
 use super::{apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
+use super::glass::GlassSide;
 use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
 use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
 use super::{hexboard, module_history, takeover, tray};
@@ -121,6 +122,8 @@ pub struct AppState {
     /// before the host they report to.
     pub(super) window_watch: Option<WindowWatch>,
     pub(super) bars: Vec<BarInstance>,
+    /// Whether windows may show glass, and what theirs shares: after every window's surface.
+    pub(super) glass: GlassSide,
     /// The never-shown host: the workers' wakeup target and the timers' owner, made
     /// first and declared last, so it outlives every final post and appbar release.
     pub(super) host: Window,

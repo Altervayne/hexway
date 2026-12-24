@@ -137,6 +137,7 @@ impl AppState {
             shell_change: None,
             window_watch: None,
             bars,
+            glass: Default::default(),
             host,
         })
     }

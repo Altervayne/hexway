@@ -16,6 +16,7 @@ mod apps_theme;
 mod bar_band;
 mod bar_band_reading;
 mod frame_handles;
+mod glass;
 mod guardian;
 mod fullscreen;
 mod fullscreen_front;
@@ -149,7 +150,7 @@ pub use capture::default_recordings_folder;
 pub use capture::{existing_recordings_folder, shown_recordings_folder, shown_screenshots_folder};
 pub use clipboard_exports::*;
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
-pub use {com::{ComApartment, OleSession}, error::Error, explorer_quit::{end_process_now, explorer_answers_quit}};
+pub use {com::{ComApartment, OleSession}, glass::{EffectsReading, EffectsWatch, FrameBeat, ThreadQueue}, error::Error, explorer_quit::{end_process_now, explorer_answers_quit}};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
@@ -194,7 +195,7 @@ pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_messag
 pub use metrics::{CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{
-    animations_enabled, caret_blink_half_period, contrast_theme_on, double_click_rect, double_click_time, keyboard_cues,
+    animations_enabled, caret_blink_half_period, contrast_theme, contrast_theme_on, double_click_rect, double_click_time, keyboard_cues,
     menu_show_delay, message_duration,
 };
 pub use own_icon::{OwnIcon, OwnIconKind, icon_sides};
@@ -205,7 +206,7 @@ pub use network::{
 pub use path_probe::{DriveKind, PathPresence, drive_kind, is_network_path, probe_path};
 #[cfg(test)]
 pub use power_status::BatteryReading;
-pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
+pub use power_status::{PowerMode, PowerNotifications, PowerReading, energy_saver_on, power_mode, read_power_status};
 pub use picture_rules::{PictureFit, PictureRefusal};
 pub use presentation::{ask_presenting, exclusive_fullscreen_read, presenting_known, presenting_last, presenting_now};
 pub use {print_screen::{PrintScreenHotkey, PrintScreenOwner, read_print_screen_owner, take_print_screen_press}, print_screen_watch::PrintScreenWatch};

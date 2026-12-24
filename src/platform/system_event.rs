@@ -151,6 +151,11 @@ pub enum SystemEvent {
     /// The clipboard's thread wrote an item of the history back, or could not:
     /// a worker's signal.
     ClipboardWritten,
+    /// Windows' "Transparency effects", or what the compositor says of its
+    /// effects, changed or was read for the first time: a worker's signal.
+    GlassSignalsChanged,
+    /// The desktop composed a frame while glass moves: a worker's signal.
+    FrameComposed,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,

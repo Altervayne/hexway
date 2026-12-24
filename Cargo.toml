@@ -207,6 +207,32 @@ windows = { version = "0.62", features = [
     # `ILogonTrigger`): the per-user logon task that starts Hexway as the
     # person signs in, rather than late in Explorer's startup-app queue.
     "Win32_System_TaskScheduler",
+    # -- Glass --
+    # `Windows.UI.Composition`: the compositor, its backdrop brush and the
+    # sprite and clip that carry a window's glass, and
+    # `CompositionCapabilities`, which says whether effects are supported and
+    # fast here.
+    "UI_Composition",
+    # `DesktopWindowTarget`: the compositor's tree under a window's content.
+    "UI_Composition_Desktop",
+    # `ICompositorDesktopInterop` and `ICompositionCapabilitiesInteropFactory`:
+    # both named by a window's handle.
+    "Win32_System_WinRT_Composition",
+    # The parents `UI_Composition` and `UI_ViewManagement` are gated on.
+    "UI",
+    # `DispatcherQueue`, which the compositor needs on its thread, and the
+    # options its controller is made with.
+    "System",
+    "Win32_System_WinRT",
+    # `IGraphicsEffect` and its Direct2D side `IGraphicsEffectD2D1Interop`:
+    # the blur and the saturation, described to the compositor.
+    "Graphics_Effects",
+    "Win32_System_WinRT_Graphics_Direct2D",
+    # `PropertyValue`, the values those effects are described with, and
+    # `TypedEventHandler`.
+    "Foundation",
+    # `UISettings`: Windows' "Transparency effects", read and followed.
+    "UI_ViewManagement",
     # -- Launch environment --
     # `CreateEnvironmentBlock`: the variables Windows holds for the person now,
     # so a program Hexway opens finds a tool installed after sign-in.

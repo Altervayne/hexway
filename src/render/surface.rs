@@ -22,6 +22,7 @@ use super::crossfade::SurfaceCrossfade;
 use super::device::RenderDevice;
 use super::frame::{FrameTarget, draw_frame};
 use super::geometry::LogicalPoint;
+use super::glass::WindowGlass;
 use super::layers::{LayerFrame, LayerPainter, LayerTree, MotionScale};
 use super::opacity::SurfaceOpacity;
 use super::presence::PresenceObjects;
@@ -55,6 +56,8 @@ pub struct WindowSurface {
     pub(super) staged: Option<IDCompositionSurface>,
     pub(super) opacity: SurfaceOpacity,
     pub(super) crossfade: SurfaceCrossfade,
+    /// The glass under the content; most windows have none.
+    pub(super) glass: WindowGlass,
     window: WindowHandle,
     physical_width: u32,
     physical_height: u32,
@@ -87,6 +90,7 @@ impl WindowSurface {
             staged: Some(staged),
             opacity,
             crossfade: SurfaceCrossfade::default(),
+            glass: WindowGlass::none(),
             window,
             physical_width: physical_size.width,
             physical_height: physical_size.height,
@@ -107,6 +111,7 @@ impl WindowSurface {
         // while the old one lives fails, so the old one is released first. The
         // release is committed on the old device like any other composition
         // change; a lost device refuses the commit, which changes nothing.
+        self.cloak_glass();
         self._target = None;
         // SAFETY: a commit on the composition device this surface was built on.
         unsafe {
@@ -239,6 +244,10 @@ impl WindowSurface {
         }
     }
 
+    pub(super) fn window(&self) -> WindowHandle {
+        self.window
+    }
+
     /// The DPI its frames draw at, and its size in physical pixels.
     pub fn scale_and_size(&self) -> (u32, PhysicalSize) {
         (self.dpi, PhysicalSize { width: self.physical_width, height: self.physical_height })
@@ -277,6 +286,7 @@ impl WindowSurface {
                 self.base.SetContent(&staged).map_err(draw_error)?;
             }
             self.shown = Some(staged);
+            self.follow_presence()?;
             self.crossfade.shown_size = Some(self.scale_and_size().1);
         }
         Ok(())

@@ -55,6 +55,11 @@ pub fn caret_blink_half_period() -> Option<Duration> {
 
 /// Whether a contrast theme is on. A failed query reads as off.
 pub fn contrast_theme_on() -> bool {
+    contrast_theme() == Some(true)
+}
+
+/// Whether a contrast theme is on, or `None` when Windows would not say.
+pub fn contrast_theme() -> Option<bool> {
     let size = size_of::<HIGHCONTRASTW>() as u32;
     let mut contrast = HIGHCONTRASTW { cbSize: size, ..Default::default() };
     // SAFETY: the out-parameter is a `HIGHCONTRASTW` that says its own size.
@@ -66,7 +71,7 @@ pub fn contrast_theme_on() -> bool {
             SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
         )
     };
-    queried.is_ok() && contrast.dwFlags.contains(HCF_HIGHCONTRASTON)
+    queried.is_ok().then(|| contrast.dwFlags.contains(HCF_HIGHCONTRASTON))
 }
 
 /// Whether a `WM_SETTINGCHANGE` with this `wParam` reports the animation

@@ -23,6 +23,7 @@ mod fill;
 mod frame;
 mod frame_image;
 mod geometry;
+mod glass;
 mod glyph;
 mod icon_plate;
 mod image;
@@ -53,6 +54,9 @@ pub mod theme;
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.
 
 pub use device::RenderDevice;
+pub use glass::{GlassFacts, GlassSignal, GlassState, GlassStudio, SolidReason};
+#[cfg_attr(not(test), expect(unused_imports, reason = "no window draws on glass yet"))]
+pub use glass::{GlassBlur, GlassCorners, GlassMotion, GlassPlate};
 pub use glyph::{Glyph, GlyphFinish, GlyphPart, GlyphStep};
 pub use layers::{
     Easing, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec, MotionScale, RevealEdge,
@@ -95,6 +99,7 @@ pub enum Error {
     TextInitializationFailed(u32),
     SurfaceCreationFailed(u32),
     DrawFailed(u32),
+    GlassFailed(u32),
 }
 
 impl Display for Error {
@@ -118,6 +123,9 @@ impl Display for Error {
             }
             Error::DrawFailed(code) => {
                 write!(formatter, "frame draw failed (hresult 0x{code:08X})")
+            }
+            Error::GlassFailed(code) => {
+                write!(formatter, "glass could not be made (hresult 0x{code:08X})")
             }
         }
     }

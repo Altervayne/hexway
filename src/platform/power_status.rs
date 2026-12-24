@@ -96,21 +96,30 @@ pub enum PowerMode {
 
 /// The power state now.
 pub fn read_power_status() -> PowerReading {
+    reading_now().0
+}
+
+/// Whether energy saver is on, or `None` when Windows would not say.
+pub fn energy_saver_on() -> Option<bool> {
+    let (reading, answered) = reading_now();
+    (answered || reading.energy_saver).then_some(reading.energy_saver)
+}
+
+/// The power state now, and whether Windows answered. Without an answer it
+/// reads as "no battery, not known".
+fn reading_now() -> (PowerReading, bool) {
     let mut status = SYSTEM_POWER_STATUS::default();
-    // SAFETY: fills a status of ours; a failure leaves the defaults, read as
-    // "no battery, not known".
-    let read = unsafe { GetSystemPowerStatus(&mut status) }.is_ok();
-    let status = if read {
-        status
-    } else {
-        SYSTEM_POWER_STATUS {
+    // SAFETY: fills a status of ours; a failure leaves the defaults.
+    let answered = unsafe { GetSystemPowerStatus(&mut status) }.is_ok();
+    if !answered {
+        status = SYSTEM_POWER_STATUS {
             ACLineStatus: UNKNOWN_FLAG,
             BatteryFlag: NO_SYSTEM_BATTERY,
             ..SYSTEM_POWER_STATUS::default()
-        }
-    };
+        };
+    }
     let mode = EFFECTIVE_POWER_MODE(POWER_MODE.load(Ordering::SeqCst));
-    reading_of(&status, ENERGY_SAVER.with(Cell::get), mode)
+    (reading_of(&status, ENERGY_SAVER.with(Cell::get), mode), answered)
 }
 
 /// The power mode Windows reported last, `None` until it reports one or for

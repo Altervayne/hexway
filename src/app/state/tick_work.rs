@@ -134,6 +134,7 @@ impl AppState {
             SurfaceTick::IconPack => self.drain_icons(),
             SurfaceTick::Peek => self.on_peek_timer(),
             SurfaceTick::BarRetry => self.on_bar_retry_timer(),
+            SurfaceTick::Glass => self.on_glass_timer(),
         }
     }
 
@@ -155,7 +156,9 @@ impl AppState {
                 ModuleEvent::Ignore => return,
             }
         }
+        self.hear_glass(event);
         match event {
+            SystemEvent::GlassSignalsChanged | SystemEvent::FrameComposed => {}
             SystemEvent::ShellRestarted => self.renew_after_shell_restart(),
             SystemEvent::DisplayChanged => {
                 self.screen_tool_screens_changed();

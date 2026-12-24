@@ -102,6 +102,43 @@ pub(super) struct PresenceObjects {
     visible: bool,
 }
 
+/// Where a slide set by hand comes to rest, for whoever ends it without the
+/// surface at hand.
+pub(super) struct Landing {
+    device: IDCompositionDevice,
+    effect: IDCompositionEffectGroup,
+    translate: IDCompositionTranslateTransform,
+    rest: (f32, (f32, f32)),
+}
+
+impl Landing {
+    /// The opacity, and the offset in device pixels.
+    pub(super) fn rest(&self) -> (f32, (f32, f32)) {
+        self.rest
+    }
+
+    /// Set the content there and commit. On a lost device nothing is set, and
+    /// nothing shows.
+    pub(super) fn land(&self) {
+        let _ = set_stand(&self.effect, &self.translate, self.rest);
+        // SAFETY: a commit on this thread's composition device.
+        let _ = unsafe { self.device.Commit() };
+    }
+}
+
+fn set_stand(
+    effect: &IDCompositionEffectGroup,
+    translate: &IDCompositionTranslateTransform,
+    (opacity, (across, down)): (f32, (f32, f32)),
+) -> Result<(), Error> {
+    // SAFETY: setters on live objects of this thread's composition device.
+    unsafe {
+        effect.SetOpacity2(opacity).map_err(draw_error)?;
+        translate.SetOffsetX2(across).map_err(draw_error)?;
+        translate.SetOffsetY2(down).map_err(draw_error)
+    }
+}
+
 impl PresenceObjects {
     /// Wire an opacity and an offset onto `root`, shown or hidden.
     pub(super) fn attach(
@@ -135,17 +172,34 @@ impl PresenceObjects {
         self.visible
     }
 
-    /// Move to `presence`; it lands with the next commit.
+    /// Move to `presence`; it lands with the next commit. The compositor
+    /// plays the motion, or nothing does when it goes `by_hand`: `place` then
+    /// sets each of its frames.
     pub(super) fn set(
         &mut self,
         device: &IDCompositionDevice,
         presence: Presence,
         dpi: u32,
         motion_scale: MotionScale,
+        by_hand: bool,
     ) -> Result<(), Error> {
         let now = Instant::now();
         let current = LogicalPoint { x: self.offset.0.value_at(now), y: self.offset.1.value_at(now) };
         let plan = presence_plan(self.opacity.value_at(now), current, presence, motion_scale);
+        if !by_hand {
+            self.play(device, &plan, dpi)?;
+        }
+        let timing = plan.timing;
+        let tween = |(from, to): (f32, f32)| Tween { from, to, start: now, timing };
+        let (from, to) = plan.offset;
+        self.opacity = tween(plan.opacity);
+        self.offset = (tween((from.x, to.x)), tween((from.y, to.y)));
+        self.visible = plan.opacity.1 > 0.0;
+        Ok(())
+    }
+
+    /// Have the compositor play `plan`.
+    fn play(&self, device: &IDCompositionDevice, plan: &PresencePlan, dpi: u32) -> Result<(), Error> {
         let ((start, target), (from, to), timing) = (plan.opacity, plan.offset, plan.timing);
         let (from, to) = (device_offset(from, dpi), device_offset(to, dpi));
         let effect = &self.effect;
@@ -175,14 +229,38 @@ impl PresenceObjects {
                 timing,
                 |value| translate.SetOffsetY2(value),
                 |animation| translate.SetOffsetY(animation),
-            )?;
+            )
         }
-        let tween = |from: f32, to: f32| Tween { from, to, start: now, timing };
-        self.opacity = tween(start, target);
-        let (logical_from, logical_to) = plan.offset;
-        self.offset = (tween(logical_from.x, logical_to.x), tween(logical_from.y, logical_to.y));
-        self.visible = target > 0.0;
-        Ok(())
+    }
+
+    /// The opacity at `now`, and the offset in whole device pixels at `dpi`.
+    pub(super) fn at(&self, now: Instant, dpi: u32) -> (f32, (f32, f32)) {
+        let offset = LogicalPoint { x: self.offset.0.value_at(now), y: self.offset.1.value_at(now) };
+        (self.opacity.value_at(now), device_offset(offset, dpi))
+    }
+
+    /// Set the opacity and the offset as they are at `now`, in place of
+    /// whatever the compositor was playing.
+    pub(super) fn place(&self, now: Instant, dpi: u32) -> Result<(), Error> {
+        set_stand(&self.effect, &self.translate, self.at(now, dpi))
+    }
+
+    /// Where the motion under way ends, as `at` gives it.
+    pub(super) fn rest(&self, dpi: u32) -> (f32, (f32, f32)) {
+        (self.opacity.to, device_offset(LogicalPoint { x: self.offset.0.to, y: self.offset.1.to }, dpi))
+    }
+
+    pub(super) fn landing(&self, device: &IDCompositionDevice, dpi: u32) -> Landing {
+        let (device, effect, translate) = (device.clone(), self.effect.clone(), self.translate.clone());
+        Landing { device, effect, translate, rest: self.rest(dpi) }
+    }
+
+    /// End the motion under way where it was going, set as `place` does.
+    pub(super) fn land(&mut self, dpi: u32) -> Result<(), Error> {
+        let now = Instant::now();
+        self.opacity = Tween::resting(self.opacity.to, now);
+        self.offset = (Tween::resting(self.offset.0.to, now), Tween::resting(self.offset.1.to, now));
+        self.place(now, dpi)
     }
 
     /// How long the motion under way still runs after `now`.
@@ -193,10 +271,16 @@ impl PresenceObjects {
 
 impl WindowSurface {
     /// Set how the window arrives or leaves; it lands with the next commit.
+    /// With glass under it, `step_presence` plays the motion.
     pub fn set_presence(&mut self, presence: Presence, motion_scale: MotionScale) -> Result<(), Error> {
         let was_visible = self.presence.is_visible();
+        self.forget_lost_glass()?;
+        let by_hand = self.has_glass();
         self.presence
-            .set(&self.composition_device, presence, self.dpi, motion_scale)?;
+            .set(&self.composition_device, presence, self.dpi, motion_scale, by_hand)?;
+        if by_hand {
+            self.follow_presence()?;
+        }
         if !was_visible && self.presence.is_visible() {
             self.crossfade.opened();
         }
@@ -215,8 +299,34 @@ impl WindowSurface {
 
 #[cfg(test)]
 mod tests {
-    use super::{Presence, device_offset, presence_plan};
-    use crate::render::{Easing, LogicalPoint, MotionScale, Timing};
+    use super::{Presence, PresenceObjects, device_offset, presence_plan};
+    use crate::render::{Easing, LogicalPoint, MotionScale, RenderDevice, Timing};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_motion_by_hand_is_the_one_the_compositor_would_play_and_lands_where_it_was_going() {
+        let device = RenderDevice::new().expect("a render device");
+        let device = device.composition_device();
+        // SAFETY: a visual of this thread's composition device, on no window.
+        let root = unsafe { device.CreateVisual() }.expect("a visual");
+        let motion = |by_hand| {
+            let mut presence = PresenceObjects::attach(device, &root, true).expect("a presence");
+            presence.set(device, leave(), 144, MotionScale::Full, by_hand).expect("leaving");
+            presence
+        };
+        let (mut by_hand, played) = (motion(true), motion(false));
+        assert!(!by_hand.is_visible() && !played.is_visible());
+        let begun = Instant::now();
+        assert!(by_hand.remaining(begun) > Duration::ZERO, "it still has to be stepped");
+        let half = by_hand.at(begun + EXIT.duration / 2, 144);
+        assert!(half.0 > 0.0 && half.0 < 1.0 && half.1.1.fract() == 0.0, "{half:?}");
+        for presence in [&by_hand, &played] {
+            assert_eq!(presence.at(begun + EXIT.duration, 144), (0.0, (0.0, 6.0)), "4 DIPs at 150%");
+        }
+        by_hand.land(144).expect("landed");
+        let now = Instant::now();
+        assert_eq!((by_hand.at(now, 144), by_hand.remaining(now)), ((0.0, (0.0, 6.0)), Duration::ZERO));
+    }
 
     #[test]
     fn every_offset_is_whole_device_pixels_and_every_arrival_rests_at_zero_and_full_opacity() {

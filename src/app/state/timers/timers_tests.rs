@@ -15,7 +15,7 @@ mod tests {
         route_timer_tick,
     };
     use crate::app::state::timers::surface_timers::{
-        ACCOUNT_NAME_TIMER, BALLOON_TIMER, BAR_RETRY_TIMER, CARD_FADED_TIMER, HOVER_CARD_TIMER, ICON_PACK_TIMER, PEEK_TIMER, SurfaceTick, TRAY_BLINK_TIMER,
+        ACCOUNT_NAME_TIMER, BALLOON_TIMER, BAR_RETRY_TIMER, CARD_FADED_TIMER, GLASS_TIMER, HOVER_CARD_TIMER, ICON_PACK_TIMER, PEEK_TIMER, SurfaceTick, TRAY_BLINK_TIMER,
         TRAY_DRAG_REST_TIMER, SUBMENU_HOVER_TIMER, TRAY_MENU_TIMER,
     };
     use crate::app::state::timers::tool_timers::{
@@ -24,7 +24,8 @@ mod tests {
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 62] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 63] = [
+        (GLASS_TIMER, TimerTick::Surface(SurfaceTick::Glass)),
         (PEEK_TIMER, TimerTick::Surface(SurfaceTick::Peek)),
         (BAR_RETRY_TIMER, TimerTick::Surface(SurfaceTick::BarRetry)),
         (ICON_PACK_TIMER, TimerTick::Surface(SurfaceTick::IconPack)),

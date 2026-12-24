@@ -57,6 +57,7 @@ impl Drop for AppState {
         self.workers.signal_stops();
         self.hexboard.signal_stop();
         self.ring.let_keys_go();
+        self.glass.signal_stop();
         self.hives.print_screen.signal_watch_stop();
         if let Some((hook, _)) = &self.win_key {
             hook.signal_stop();
@@ -76,6 +77,7 @@ impl Drop for AppState {
             reader.finish_by(deadline);
         }
         self.hives.print_screen.finish_watch_by(deadline);
+        self.glass.finish_by(deadline);
         if let Some((hook, _)) = &mut self.win_key {
             hook.finish_by(deadline);
         }
