@@ -2,9 +2,11 @@
 //! window must stay whole: a window's region cuts what shows as well as what
 //! takes the pointer. At rest that is the dock's plate and its shadow; while
 //! something runs along the band past the plate (the row gliding, a button
-//! dragged or flying home, the startup reveal's line) it is the whole band.
-//! The overhang is never in it at rest; what icons grown under the pointer
-//! have above the band is, and nothing beside them.
+//! dragged or flying home, the startup reveal's line, the plate on its way to
+//! the screen's sides) it is all of it but the headroom. The headroom is never
+//! in it at rest; what icons grown under the pointer have there is, and nothing
+//! beside them. A spread plate casts nothing, and none of the window above it
+//! is held from what stands on it.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -20,22 +22,22 @@ impl Bar {
     /// Where the last frame draws at `now`, in the window's DIPs: empty while
     /// it has no plate, `None` on a bar that fills its window.
     pub fn drawn_reach(&self, now: Instant) -> Option<Vec<LogicalRect>> {
-        let overhang = self.spec.overhang();
-        if overhang <= 0.0 {
+        if self.spec.overhang() <= 0.0 {
             return None;
         }
         let size = self.bar_size;
-        let band = LogicalRect { left: 0.0, top: overhang, right: size.width, bottom: size.height };
-        let risen = self.risen_above(band.top);
-        if self.glides() || self.drag.lifted || self.reveal_left(now).is_some() {
-            return Some(std::iter::once(band).chain(risen).collect());
+        let band = LogicalRect { left: 0.0, top: self.spec.headroom(), right: size.width, bottom: size.height };
+        if self.glides() || self.drag.lifted || self.spread_runs() || self.reveal_left(now).is_some() {
+            return Some(std::iter::once(band).chain(self.risen_above(band.top)).collect());
         }
+        let shadow = SHADOW_REACH * self.shown().dock_floats();
         let plate = self.shown().dock_plate().map(|(plate, _)| LogicalRect {
-            left: (plate.left - SHADOW_REACH).max(band.left),
-            top: (plate.top - SHADOW_REACH).max(band.top),
-            right: (plate.right + SHADOW_REACH).min(band.right),
+            left: (plate.left - shadow).max(band.left),
+            top: (plate.top - shadow).max(band.top),
+            right: (plate.right + shadow).min(band.right),
             bottom: band.bottom,
         });
+        let risen = self.risen_above(plate.map_or(band.top, |plate| plate.top));
         Some(plate.into_iter().chain(risen).collect())
     }
 

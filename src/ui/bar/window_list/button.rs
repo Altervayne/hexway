@@ -84,8 +84,8 @@ pub(in crate::ui::bar) fn draw_window_button(
     content: ButtonContent<'_>,
     state: WidgetState,
 ) -> Result<(), RenderError> {
-    if let ContainerKind::DockPlate(step) = container {
-        return draw_dock_button(context, element, step, look, content, state);
+    if let ContainerKind::DockPlate(dock) = container {
+        return draw_dock_button(context, element, dock.step, look, content, state);
     }
     let palette = look.palette;
     let plate = element.visual;

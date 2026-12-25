@@ -1,16 +1,19 @@
 //! The dock's measures, in DIPs. The icon steps down when the row runs out of
 //! room, and the plate, its cells and its corners follow the icon; the band
-//! keeps one size at every step, and the window over it one overhang. Each
-//! button's element is its whole column of the plate, and what it draws sits at
-//! fixed distances from the plate's bottom.
+//! keeps one size at every step, and the window one height whatever the band.
+//! Each button's element is its whole column of the plate, and what it draws
+//! sits at fixed distances from the column's bottom.
 
 // -- Crate Imports --
 use crate::render::{LogicalRect, Shape};
 
 /// How far the plate stands off the screen's edge.
 pub(super) const EDGE_GAP: f32 = 8.0;
-/// How far the dock's window reaches past its band.
-pub(in crate::ui::bar) const DOCK_OVERHANG: f32 = 40.0;
+/// The height of the dock's window, whatever part of it is its band.
+pub(in crate::ui::bar) const DOCK_WINDOW: f32 = 128.0;
+/// The room at the head of that window icons grow into; nothing of a dock at
+/// rest is drawn there.
+pub(in crate::ui::bar) const DOCK_HEADROOM: f32 = 40.0;
 /// The least room between the plate and each side of the screen.
 pub(super) const SIDE_ROOM: f32 = 16.0;
 /// The plate's padding before the first cell and after the last.
@@ -73,6 +76,38 @@ impl IconStep {
 
     pub(in crate::ui::bar) fn plate_radius(self) -> f32 {
         self.icon() * TILE_ROUNDING + HEAD
+    }
+}
+
+/// The dock's plate: the step of its icons, and how far it has gone from
+/// floating under its row, at 0, to a bar from side to side of the screen, at 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::ui::bar) struct DockPlate {
+    pub(in crate::ui::bar) step: IconStep,
+    pub(in crate::ui::bar) wide: f32,
+}
+
+impl DockPlate {
+    /// The floating plate of `step`.
+    pub(in crate::ui::bar) fn floating(step: IconStep) -> DockPlate {
+        DockPlate { step, wide: 0.0 }
+    }
+
+    /// How much it still floats: the share of its shadow and of its corners.
+    pub(in crate::ui::bar) fn floats(self) -> f32 {
+        1.0 - self.wide
+    }
+
+    pub(in crate::ui::bar) fn radius(self) -> f32 {
+        self.step.plate_radius() * self.floats()
+    }
+
+    /// Its outline over `bounds`, as `dock_shape` gives a floating one's.
+    pub(in crate::ui::bar) fn shape(self, bounds: LogicalRect, console: bool) -> Shape {
+        match console {
+            true => Shape::Chamfer { bounds, cut: bounds.height() * CONSOLE_CUT * self.floats() },
+            false => Shape::RoundedRect { bounds, radius: self.radius() },
+        }
     }
 }
 

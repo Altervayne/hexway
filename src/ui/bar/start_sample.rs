@@ -41,7 +41,7 @@ impl StartSlice {
         match self.spec.orientation() {
             Orientation::Horizontal => LogicalRect {
                 left: (button.left - VIEW_MARGIN).max(0.0),
-                top: self.spec.overhang(),
+                top: self.spec.headroom(),
                 right: (button.right + VIEW_MARGIN).min(size.width),
                 bottom: size.height,
             },
@@ -94,8 +94,12 @@ fn slice_of(layout: &BarLayout, bar_size: LogicalSize, spec: BarSpec) -> Option<
 
 impl Bar {
     /// The Start button as the last frame laid it out; `None` before the
-    /// first frame, or on a bar without one.
+    /// first frame, or on a bar without one. A spread dock's is the floating
+    /// one's, which a sample of its button is cut to.
     pub fn start_slice(&self) -> Option<StartSlice> {
+        if self.is_spread() {
+            return self.laid_out_start_slice();
+        }
         slice_of(&self.layout, self.bar_size, self.spec)
     }
 

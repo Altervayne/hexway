@@ -7,7 +7,7 @@
 //! them; the fringe toward the work area is cropped at the band.
 
 // -- Crate Imports --
-use super::dock::dock_shape;
+
 use super::ground::{GroundShape, draw_ground};
 use super::layout::{BarLayout, Container, ContainerKind, IslandShape};
 use super::metrics::{GROUP_PLATE_CUT, ISLAND_POINT_DEPTH, ISLAND_RADIUS};
@@ -16,7 +16,7 @@ use super::spec::BarLook;
 use crate::config::DockEdge;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis,
+    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis,
 };
 
 /// The console telemetry island's dot pitch, and how far the dots keep from
@@ -80,6 +80,10 @@ pub(super) fn draw_elevation(
     layout: &BarLayout,
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
+    let floats = layout.dock_floats();
+    if floats <= 0.0 {
+        return Ok(());
+    }
     let islands = |round: bool| -> Vec<Shape> {
         layout
             .containers
@@ -88,8 +92,8 @@ pub(super) fn draw_elevation(
                 ContainerKind::Island { shape, .. } if (shape == IslandShape::Round) == round => {
                     Some(island_shape(container.bounds, shape))
                 }
-                ContainerKind::DockPlate(step) if round != look.spec.is_console() => {
-                    Some(dock_shape(container.bounds, step.plate_radius(), look.spec.is_console()))
+                ContainerKind::DockPlate(dock) if round != look.spec.is_console() => {
+                    Some(dock.shape(container.bounds, look.spec.is_console()))
                 }
                 _ => None,
             })
@@ -97,10 +101,10 @@ pub(super) fn draw_elevation(
     };
     let palette = look.palette;
     let edge = look.spec.edge;
-    let shadow = |distance: f32, blur: f32, color| Shadow {
+    let shadow = |distance: f32, blur: f32, color: Color| Shadow {
         offset: toward_screen_edge(edge, distance),
         blur,
-        color,
+        color: color.with_alpha(color.alpha * floats),
     };
     let (round, pointed) = (islands(true), islands(false));
     if look.spec.is_console() {
@@ -109,7 +113,7 @@ pub(super) fn draw_elevation(
     // Round glass takes a soft key and a crisp ambient edge; a hexagon takes a
     // tighter key alone.
     match look.glass.filter(|_| look.spec.is_dock()) {
-        Some(glass) => draw_float(context, &round, glass)?,
+        Some(glass) => draw_float(context, &round, glass, floats)?,
         None => {
             context.draw_shadow_in_clips(&round, shadow(2.0, 8.0, palette.shadow_key))?;
             context.draw_shadow_in_clips(&round, shadow(0.0, 1.0, palette.shadow_ambient))?;
@@ -143,8 +147,8 @@ pub(super) fn draw_containers(
             ContainerKind::Island { shape, textured } => {
                 draw_island(context, container.bounds, shape, textured, look)?;
             }
-            ContainerKind::DockPlate(step) => {
-                draw_ground(context, container.bounds, GroundShape::Plate { radius: step.plate_radius() }, look)?;
+            ContainerKind::DockPlate(dock) => {
+                draw_ground(context, container.bounds, GroundShape::Plate(dock), look)?;
             }
         }
     }

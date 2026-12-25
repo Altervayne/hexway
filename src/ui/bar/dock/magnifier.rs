@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::magnify::{Ease, GROWN, Lens, Row};
-use super::metrics::{BACK_REACH, tile_rect};
+use super::marks::{call_shown, slot_call};
+use super::metrics::{BACK_REACH, back_plate_rect, tile_rect};
 use crate::config::DockEdge;
 use crate::render::LogicalRect;
 use crate::ui::bar::Bar;
@@ -74,7 +75,7 @@ impl Magnifier {
         *self = Magnifier { mode: self.mode, ..Magnifier::default() };
     }
 
-    /// Whether the last frame drew the row grown.
+    /// Whether the last frame drew the row grown, or its plate on its way.
     pub(in crate::ui::bar) fn is_grown(&self) -> bool {
         self.shown.is_some()
     }
@@ -92,7 +93,8 @@ impl Bar {
         (self.spec.is_dock() && self.magnifier.mode != Magnify::Off).then_some(GROWN)
     }
 
-    /// The layout as the last frame drew it: the row's at rest, or grown.
+    /// The layout as the last frame drew it: the row's at rest, or grown, or
+    /// with its plate between its two forms.
     pub(in crate::ui::bar) fn shown(&self) -> &BarLayout {
         self.magnifier.shown.as_ref().unwrap_or(&self.layout)
     }
@@ -147,11 +149,11 @@ impl Bar {
         self.magnifier.mode != Magnify::Off && !self.magnifier.pressed && shown != if self.grows() { 1.0 } else { 0.0 }
     }
 
-    /// Whether the row would show otherwise than the last frame drew it: the
-    /// growth runs, or the pointer went along a grown row.
+    /// Whether the dock would show otherwise than the last frame drew it: the
+    /// growth or the spread runs, or the pointer went along a grown row.
     pub fn magnify_lags(&self) -> bool {
         let moved = self.magnifier.drawn.is_some_and(|(at, _)| at != self.magnifier.at);
-        self.magnify_runs() || (moved && !self.magnifier.pressed && self.magnifier.mode != Magnify::Off)
+        self.magnify_runs() || self.spread_runs() || (moved && !self.magnifier.pressed && self.magnifier.mode != Magnify::Off)
     }
 
     /// A frame begun at `begun` was over at `now`.
@@ -182,16 +184,32 @@ impl Bar {
     // ====================================================
 
     /// The parts of `element`'s icon that stand above the plate of `layout`:
-    /// its tile, the tab of a hive one of its windows is in, and the mark of a
-    /// watched one.
+    /// its tile, the tab of a hive one of its windows is in, the mark of a
+    /// watched one, and the ring of one that calls over glass.
     pub(in crate::ui::bar) fn risen(&self, layout: &BarLayout, element: &PlacedElement) -> impl Iterator<Item = LogicalRect> + use<> {
         let plate = layout.dock_plate();
         let tile = plate.map(|(_, step)| tile_rect(element.visual, step));
         let slot = self.window_list.slot(element.path.item).filter(|_| element.kind == ModuleKind::WindowList);
         let tab = tile.filter(|_| slot.is_some_and(|slot| slot.hive_tab.is_some())).map(|tile| tab_rect(around(tile), DockEdge::Bottom));
         let mark = tile.filter(|_| slot.is_some_and(|slot| slot.watched)).map(|tile| pip_rect(around(tile), DockEdge::Bottom));
+        let ring = plate.filter(|_| self.has_ring(element)).map(|(_, step)| back_plate_rect(element.visual, step));
         let top = plate.map_or(f32::MAX, |(plate, _)| plate.top);
-        [tile, tab, mark].into_iter().flatten().filter(move |part| part.top < top)
+        [tile, tab, mark, ring].into_iter().flatten().filter(move |part| part.top < top)
+    }
+
+    /// Whether a ring stands behind `element`'s icon: over glass, while its app
+    /// calls, or one the "+N" tile holds.
+    fn has_ring(&self, element: &PlacedElement) -> bool {
+        let Some(glass) = self.glass.as_deref().filter(|_| element.kind == ModuleKind::WindowList) else {
+            return false;
+        };
+        let look = self.look(&glass.dock);
+        if element.path.item != OVERFLOW_KEY {
+            return self.window_list.slot(element.path.item).is_some_and(|slot| slot_call(slot, &look).is_some());
+        }
+        let held = self.overflow_slots();
+        let mut slots = held.iter().filter_map(|key| self.window_list.slot(*key));
+        slots.any(|slot| call_shown(slot.attention, slot.badge.call.map(|call| call.kind), &look).is_some())
     }
 
     /// The parts of every shown icon above `line`, for the window's region.

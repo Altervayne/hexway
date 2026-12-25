@@ -46,8 +46,8 @@ pub enum DockRoom {
     /// It leaves while a window covers its place, and comes back at the edge.
     #[default]
     MovesAside,
-    /// It becomes a bar of the screen's whole width under a maximized window.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no dock spreads out yet, so neither file reads it"))]
+    /// It becomes a bar of the screen's whole width under a window that stands
+    /// on its strip.
     SpreadsOut,
     /// Windows stop above it.
     Stays,
@@ -57,8 +57,9 @@ pub enum DockRoom {
 
 impl DockRoom {
     /// The ways the files name, in the order Settings lists them.
-    const TOKENS: [(DockRoom, &'static str); 3] = [
+    const TOKENS: [(DockRoom, &'static str); 4] = [
         (DockRoom::MovesAside, "moves_aside"),
+        (DockRoom::SpreadsOut, "spreads_out"),
         (DockRoom::Stays, "stays"),
         (DockRoom::AlwaysHides, "always_hides"),
     ];
@@ -68,7 +69,7 @@ impl DockRoom {
     }
 
     pub(in crate::config) fn parse(raw_value: &str) -> Result<DockRoom, &'static str> {
-        parse_token(raw_value, &Self::TOKENS, "moves_aside, stays or always_hides")
+        parse_token(raw_value, &Self::TOKENS, "moves_aside, spreads_out, stays or always_hides")
     }
 
     /// The strip windows leave free at the bottom of the screen, in DIPs: the
@@ -78,6 +79,15 @@ impl DockRoom {
             DockRoom::MovesAside | DockRoom::AlwaysHides => 0.0,
             DockRoom::SpreadsOut => 71.0,
             DockRoom::Stays => 88.0,
+        }
+    }
+
+    /// The thickness of the dock's band, in DIPs: the strip it keeps, or, for
+    /// one that hides, what it would keep if it stayed.
+    pub(in crate::config) const fn band(self) -> f32 {
+        match self {
+            DockRoom::SpreadsOut => self.strip(),
+            DockRoom::MovesAside | DockRoom::Stays | DockRoom::AlwaysHides => DockRoom::Stays.strip(),
         }
     }
 
@@ -183,12 +193,17 @@ mod tests {
 
     #[test]
     fn making_room_layers_locks_and_reads_only_the_ways_a_dock_can_do() {
-        for (token, room) in [("moves_aside", DockRoom::MovesAside), ("stays", DockRoom::Stays), ("always_hides", DockRoom::AlwaysHides)] {
+        for (token, room) in [
+            ("moves_aside", DockRoom::MovesAside),
+            ("spreads_out", DockRoom::SpreadsOut),
+            ("stays", DockRoom::Stays),
+            ("always_hides", DockRoom::AlwaysHides),
+        ] {
             assert_eq!(resolved(&format!("[dock]\nroom = {token}\n"), "").0.room, room);
             assert_eq!(resolved("[dock]\nroom = stays\n", &format!("[dock]\nroom = {token}\n")).0.room, room, "config.ini wins");
             assert_eq!(room.token(), token);
         }
-        for unread in ["spreads_out", "hide", ""] {
+        for unread in ["spreads", "hide", ""] {
             assert_eq!(resolved(&format!("[dock]\nroom = {unread}\n"), "").0.room, DockRoom::MovesAside, "{unread}");
         }
         let config = reload_config_file(Some(b"[dock]\nroom = stays\n")).expect("the file reads");
@@ -199,8 +214,9 @@ mod tests {
 
     #[test]
     fn each_way_keeps_one_strip_whatever_the_dock_does() {
-        let strips = [DockRoom::MovesAside, DockRoom::SpreadsOut, DockRoom::Stays, DockRoom::AlwaysHides].map(DockRoom::strip);
-        assert_eq!(strips, [0.0, 71.0, 88.0, 0.0]);
+        let rooms = [DockRoom::MovesAside, DockRoom::SpreadsOut, DockRoom::Stays, DockRoom::AlwaysHides];
+        assert_eq!(rooms.map(DockRoom::strip), [0.0, 71.0, 88.0, 0.0]);
+        assert_eq!(rooms.map(DockRoom::band), [88.0, 71.0, 88.0, 88.0]);
         assert!(DockRoom::MovesAside.hides() && DockRoom::AlwaysHides.hides());
         assert!(!DockRoom::SpreadsOut.hides() && !DockRoom::Stays.hides());
     }

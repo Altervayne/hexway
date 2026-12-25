@@ -217,6 +217,11 @@ impl SettingsView {
                 return outcome;
             }
         }
+        if let Some(Target::Segment(RowId::DockRoom, index)) = self.focus {
+            if let Some(outcome) = self.dock_room_arrow(index, down, Instant::now()) {
+                return outcome;
+            }
+        }
         match self.focus {
             Some(Target::StepRow(index)) => self.step_row_key(index, down, modifiers.alt),
             Some(Target::MapScreen(_)) => self.map_arrow(down),

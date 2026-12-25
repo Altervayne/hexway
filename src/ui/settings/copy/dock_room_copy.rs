@@ -15,15 +15,17 @@ pub const DOCK_ROOM: RowCopy = copy(
 pub const DOCK_ROOM_STEP: TextKey = TextKey::new("settings.row.dock_room.step");
 
 /// The ways' names, in the row's order.
-pub const DOCK_ROOM_CHOICES: [TextKey; 3] = [
+pub const DOCK_ROOM_CHOICES: [TextKey; 4] = [
     TextKey::new("settings.choice.dock_room.moves_aside"),
+    TextKey::new("settings.choice.dock_room.spreads_out"),
     TextKey::new("settings.choice.dock_room.stays"),
     TextKey::new("settings.choice.dock_room.always_hides"),
 ];
 
 /// What each way does, under its name.
-pub const DOCK_ROOM_WORDS: [TextKey; 3] = [
+pub const DOCK_ROOM_WORDS: [TextKey; 4] = [
     TextKey::new("settings.choice.dock_room.moves_aside_words"),
+    TextKey::new("settings.choice.dock_room.spreads_out_words"),
     TextKey::new("settings.choice.dock_room.stays_words"),
     TextKey::new("settings.choice.dock_room.always_hides_words"),
 ];

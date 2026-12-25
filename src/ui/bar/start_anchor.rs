@@ -61,13 +61,21 @@ impl Bar {
         let element = self.layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton)?;
         let container = self.layout.containers.get(element.container)?;
         if container.kind.floats() {
-            return Some(container.bounds);
+            let (left, right) = self.row_ends(container.bounds);
+            return Some(LogicalRect { left, right, ..container.bounds });
         }
         let visual = element.visual;
         Some(match self.spec.orientation() {
             Orientation::Horizontal => LogicalRect { top: 0.0, bottom: self.bar_size.height, ..visual },
             Orientation::Vertical => LogicalRect { left: 0.0, right: self.bar_size.width, ..visual },
         })
+    }
+
+    /// Where the ground `bounds` begins and ends as what opens from Start stands
+    /// on it: the row's own ends on a dock, whose spread plate has none.
+    fn row_ends(&self, bounds: LogicalRect) -> (f32, f32) {
+        let row = self.layout.group.filter(|_| self.spec.is_dock());
+        row.map_or((bounds.left, bounds.right), |row| (row.start, row.start + row.length))
     }
 
     /// How far under the top of its window the bar's ground begins, in the
@@ -94,11 +102,11 @@ impl Bar {
             .iter()
             .find(|element| element.path == path)?;
         let container = self.layout.containers.get(element.container)?;
-        // Along the dock Start begins where the plate does, whatever its row, and
+        // Along the dock Start begins where the floating plate does, and
         // any other surface stands over its own button.
         if let ContainerKind::DockPlate(_) = container.kind {
             let plate = container.bounds;
-            let left = if element.kind == ModuleKind::StartButton { plate.left } else { element.visual.left };
+            let left = if element.kind == ModuleKind::StartButton { self.row_ends(plate).0 } else { element.visual.left };
             let rect = LogicalRect { left, top: plate.top - START_ISLAND_GAP, right: element.visual.right, bottom: plate.bottom };
             return Some(StartAnchor { rect, seam_center: None });
         }

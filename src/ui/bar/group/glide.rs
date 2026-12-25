@@ -95,6 +95,14 @@ impl Bar {
         }
     }
 
+    /// Leave the group where it stands: the next frame glides from nothing.
+    pub(in crate::ui::bar) fn land_group(&mut self) {
+        let glide = &mut self.group.glide;
+        (glide.last, glide.started) = (None, None);
+        glide.parts.clear();
+        glide.steps.clear();
+    }
+
     /// The base to draw while the group glides: `layout` without the group's
     /// parts, which their layers draw; `None` at rest.
     pub(in crate::ui::bar) fn glide_base(&self, layout: &BarLayout) -> Option<BarLayout> {

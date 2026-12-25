@@ -97,6 +97,11 @@ impl Stillness {
 pub(super) struct Counted(Vec<(isize, ScreenRectangle)>);
 
 impl Counted {
+    /// The windows last read, each where it counted.
+    pub(super) fn standing(&self) -> &[(isize, ScreenRectangle)] {
+        &self.0
+    }
+
     /// Where `windows` count now: where `standing` says each is, and one still
     /// moving by itself where it counted before.
     pub(super) fn read(

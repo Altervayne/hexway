@@ -2,7 +2,8 @@
 //! and the apps as large icons, with their marks in the plate's foot. Its row
 //! is laid out here and returned as any bar's layout, so hit areas, drags,
 //! tips and breaths read it as they read every bar. Its icons grow under the
-//! pointer (`magnify`, `magnifier`), over that same layout.
+//! pointer (`magnify`, `magnifier`), and its plate spreads to the screen's
+//! sides (`spread`), over that same layout.
 
 // Submodules.
 mod draw;
@@ -23,6 +24,9 @@ mod magnify;
 mod magnify_cost_tests;
 mod marks;
 mod metrics;
+mod spread;
+#[cfg(test)]
+pub(super) mod spread_tests;
 mod tile;
 
 pub(in crate::ui) use draw::dock_logo_side;
@@ -33,4 +37,5 @@ pub use {magnifier::Magnify, magnifier_pointer::PointerPlace};
 pub(super) use magnifier::Magnifier;
 pub(super) use lay::{DockSlot, lay_out};
 pub(super) use marks::front_line_rect;
-pub(super) use metrics::{DOCK_OVERHANG, IconStep, back_plate, back_plate_rect, dock_shape};
+pub(super) use metrics::{DOCK_HEADROOM, DOCK_WINDOW, DockPlate, IconStep, back_plate, back_plate_rect, dock_shape};
+pub(super) use spread::Spread;

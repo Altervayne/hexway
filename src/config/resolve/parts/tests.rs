@@ -238,6 +238,7 @@ fn the_dock_alone_comes_and_goes_as_making_room_says() {
         ("", BarVisibility::PopOut),
         ("room = moves_aside\n", BarVisibility::PopOut),
         ("room = always_hides\n", BarVisibility::PopOut),
+        ("room = spreads_out\n", BarVisibility::Always),
         ("room = stays\n", BarVisibility::Always),
     ] {
         let settings = format!("[look]\nform = dock\n[dock]\n{room}");
@@ -246,6 +247,15 @@ fn the_dock_alone_comes_and_goes_as_making_room_says() {
     let bars = bars(&dock_with("visibility = always\nislands_reveal = each\nkeep_status_visible = on\nhide_delay_ms = 900"), 1);
     let pop_out = bars[0].pop_out;
     assert_eq!((pop_out.islands_reveal, pop_out.keep_status_visible, pop_out.hide_delay_ms), (IslandsReveal::Together, false, 900));
+}
+
+#[test]
+fn a_dock_that_spreads_out_keeps_the_strip_of_its_bar_and_any_other_that_of_its_plate() {
+    for (room, thickness) in [("moves_aside", 88.0), ("spreads_out", 71.0), ("stays", 88.0), ("always_hides", 88.0)] {
+        let bars = bars(&format!("[look]\nform = dock\n[dock]\nroom = {room}\n"), 1);
+        let of = |part| bars.iter().find(|bar| bar.part == part).map(|bar| bar.thickness_logical_pixels);
+        assert_eq!((of(BarPart::Dock), of(BarPart::TopBar)), (Some(thickness), Some(32.0)), "{room}");
+    }
 }
 
 #[test]

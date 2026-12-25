@@ -17,6 +17,8 @@ mod hidden_dock_tests;
 mod on_glass_tests;
 #[cfg(test)]
 mod picture_tests;
+#[cfg(test)]
+mod spread_tests;
 mod strip;
 
 // -- Std Imports --
@@ -98,7 +100,7 @@ fn glass_plate(container: &Container) -> Option<GlassPlate> {
     let corners = match container.kind {
         ContainerKind::Strip => GlassCorners::SQUARE,
         ContainerKind::Island { shape: IslandShape::Round, .. } => GlassCorners::rounded(ISLAND_RADIUS),
-        ContainerKind::DockPlate(step) => GlassCorners::rounded(step.plate_radius()),
+        ContainerKind::DockPlate(dock) => GlassCorners::rounded(dock.radius()),
         ContainerKind::Island { .. } | ContainerKind::GroupPlate => return None,
     };
     Some(GlassPlate { bounds: container.bounds, corners })
@@ -206,11 +208,11 @@ pub(super) fn glass_outlines(layout: &BarLayout) -> impl Iterator<Item = Shape> 
     layout.containers.iter().filter_map(glass_plate).map(|plate| Shape::RoundedRect { bounds: plate.bounds, radius: plate.corners.top_left })
 }
 
-/// The shadow a dock's `plates` float on. It has the room the window is cut
-/// to and no more, since the rest would take clicks: 12 DIPs beside the plate
-/// and 9 above.
-pub(super) fn draw_float(context: &mut RenderContext<'_>, plates: &[Shape], glass: &GlassBar) -> Result<(), RenderError> {
-    let [float, close] = glass.finish.shadows;
+/// The shadow a dock's `plates` float on, `share` of it. It has the room the
+/// window is cut to and no more, since the rest would take clicks: 12 DIPs
+/// beside the plate and 9 above.
+pub(super) fn draw_float(context: &mut RenderContext<'_>, plates: &[Shape], glass: &GlassBar, share: f32) -> Result<(), RenderError> {
+    let [float, close] = glass.finish.shadows.map(|color| color.with_alpha(color.alpha * share));
     let shadow = |distance: f32, blur: f32, color: Color| Shadow { offset: LogicalPoint { x: 0.0, y: distance }, blur, color };
     context.draw_shadow_in_clips(plates, shadow(5.0, 10.0, float))?;
     context.draw_shadow_in_clips(plates, shadow(2.0, 5.0, close))

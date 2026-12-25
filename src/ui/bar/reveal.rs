@@ -42,7 +42,7 @@ impl Bar {
         let pixel = scale.device_pixel();
         let top = match self.spec.edge {
             DockEdge::Top => self.bar_size.height - pixel,
-            _ => self.spec.overhang(),
+            _ => self.spec.headroom(),
         };
         let line = LogicalRect {
             left: 0.0,

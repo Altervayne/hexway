@@ -60,6 +60,24 @@ fn a_surface_opens_at_the_same_place_whatever_the_window_reaches_past_its_band()
 }
 
 #[test]
+fn what_opens_from_a_dock_that_spreads_stands_off_its_plate_over_the_strip_and_off_the_bar_on_it() {
+    for dpi in [96, 120, 144, 168, 192] {
+        let pixels = |logical: f32| DpiScale::from_dots_per_inch(dpi).logical_to_physical(logical);
+        let screen = rectangle(0, 0, 2560, 1440);
+        let band = ScreenRectangle { top: screen.bottom - pixels(71.0), ..screen };
+        let work_area = ScreenRectangle { top: pixels(32.0), bottom: band.top, ..screen };
+        let window = window_over(DockEdge::Bottom, band, pixels(57.0));
+        for (ground, over) in [(57.0, 0.0), (49.0, 8.0)] {
+            let stand = stand_on(band, work_area, inset_in_band(window, band, pixels(ground)));
+            assert!((stand.bounds.top - (band.top - pixels(over))).abs() <= 1, "{dpi} {ground}: {stand:?}");
+            assert_eq!(stand.work_area, work_area, "the strip stays where it is");
+            let chip = chip_placement(DockEdge::Bottom, stand.bounds, (1280, band.top + 30), stand.work_area, (300, 200));
+            assert!(chip.bottom <= stand.bounds.top, "{dpi} {ground}: {chip:?}");
+        }
+    }
+}
+
+#[test]
 fn what_opens_from_a_dock_that_hides_stands_where_it_would_if_the_dock_stayed() {
     for (dpi, screen) in [(96, rectangle(0, 0, 1024, 768)), (144, rectangle(0, 0, 1024, 768)), (144, rectangle(-1920, 0, 0, 1080))] {
         let scale = DpiScale::from_dots_per_inch(dpi);

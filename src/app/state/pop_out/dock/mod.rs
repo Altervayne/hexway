@@ -13,9 +13,13 @@ mod edge_watch;
 mod line_motion;
 mod place;
 mod pointer;
+mod spread;
 mod stand;
 #[cfg(test)]
 mod tests;
+mod turn;
+#[cfg(test)]
+mod turn_tests;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -29,6 +33,7 @@ use covers::{Counted, Stillness};
 use edge_watch::EdgeWatch;
 use line_motion::LineMotion;
 use stand::{Around, Cause, Move, next_move};
+pub(in crate::app::state) use turn::Turning;
 
 /// The line's next frame, the next look at the pointer, and the end of the
 /// first line's words: one-shot timers on the dock's window.
@@ -73,7 +78,7 @@ impl DockHiding {
 /// What follows other programs' windows for the docks.
 #[derive(Default)]
 pub(in crate::app::state) struct DockWatch {
-    /// The hooks that hear windows change place, while a dock moves aside.
+    /// The hooks that hear windows change place, while a dock follows them.
     placed: Option<PlacedWatch>,
     stillness: Stillness,
     counted: Counted,

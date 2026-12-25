@@ -8,7 +8,7 @@
 //! row holds still while a button is dragged along it.
 
 // -- Crate Imports --
-use super::metrics::{EDGE_GAP, FOOT, IconStep, PADDING, SEPARATOR_ROOM, SIDE_ROOM};
+use super::metrics::{DockPlate, EDGE_GAP, FOOT, IconStep, PADDING, SEPARATOR_ROOM, SIDE_ROOM};
 use crate::render::{LogicalPoint, LogicalSize, ShapeAxis};
 use crate::ui::bar::axis_rect::AxisRect;
 use crate::ui::bar::centred_group::{CentredRun, GRID, GroupPlace};
@@ -246,7 +246,7 @@ pub(in crate::ui::bar) fn lay_out(spec: &BarSpec, bar_size: LogicalSize, start: 
         })
         .collect();
     BarLayout {
-        containers: vec![Container { kind: ContainerKind::DockPlate(step), bounds: plate.to_rect(spec.edge, band) }],
+        containers: vec![Container { kind: ContainerKind::DockPlate(DockPlate::floating(step)), bounds: plate.to_rect(spec.edge, band) }],
         separators,
         elements,
         group: Some(GroupPlace {

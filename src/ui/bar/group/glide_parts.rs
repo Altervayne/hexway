@@ -28,7 +28,7 @@ const END_CAP: f32 = 12.0;
 
 fn end_cap(container: Container) -> f32 {
     match container.kind {
-        ContainerKind::DockPlate(step) => step.plate_radius(),
+        ContainerKind::DockPlate(dock) => dock.radius(),
         _ => END_CAP,
     }
 }
@@ -97,9 +97,11 @@ fn group_of(layout: &BarLayout) -> Group<'_> {
 
 /// A slide from `offset` to rest of a part whose content is `core`, never
 /// reaching past `run`, the stretch the group lives in: so no frame of the
-/// glide covers a side zone.
+/// glide covers a side zone. A plate spread past both its ends is on no such
+/// bar, and slides as it is asked.
 fn slide(offset: f32, core: LogicalRect, run: (f32, f32)) -> LayerMotion {
-    let offset = offset.min(run.1 - core.right).max(run.0 - core.left);
+    let spread = core.left < run.0 && core.right > run.1;
+    let offset = if spread { offset } else { offset.min(run.1 - core.right).max(run.0 - core.left) };
     LayerMotion::From { opacity: 1.0, offset: LogicalPoint { x: offset, y: 0.0 }, timing: GLIDE }
 }
 

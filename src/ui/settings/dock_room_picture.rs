@@ -24,8 +24,11 @@ const DOCK_HEIGHT: f32 = 18.0;
 const DOCK_REST: f32 = 4.0;
 const DOCK_ASIDE: f32 = -9.0;
 const DOCK_GONE: f32 = -20.0;
-/// How far above the screen's foot a window stops over a dock that stays.
+/// How far above the screen's foot a window stops over a dock that stays; over
+/// one that spreads out it stands on the dock.
 const STAYS_ROOM: f32 = 25.0;
+/// How far a dock spread out reaches past the screen, where its border goes.
+const PAST: f32 = 1.0;
 const LINE_WIDTH: f32 = 44.0;
 /// The shares of a play: the window grows, the dock is gone, it peeks again.
 const GROWS: f32 = 0.35;
@@ -50,9 +53,16 @@ fn eased(played: f32, start: f32, end: f32) -> f32 {
     Easing::Decelerate.progress((played - start) / (end - start))
 }
 
+/// How far the dock has gone at `played` from its plate to a bar from side to
+/// side.
+pub(super) fn dock_spread(way: DockRoom, played: f32) -> f32 {
+    if way == DockRoom::SpreadsOut { eased(played, GROWS, 1.0) } else { 0.0 }
+}
+
 /// How far the dock's foot stands above the screen's at `played`.
 pub(super) fn dock_foot(way: DockRoom, played: f32) -> f32 {
     match way {
+        DockRoom::SpreadsOut => between(DOCK_REST, 0.0, dock_spread(way, played)),
         DockRoom::MovesAside if played < GONE => between(DOCK_REST, DOCK_GONE, eased(played, GROWS, GONE)),
         DockRoom::MovesAside => between(DOCK_GONE, DOCK_ASIDE, eased(played, PEEKS, 1.0)),
         _ => DOCK_REST,
@@ -85,7 +95,7 @@ pub(super) fn draw_picture(
             context.fill_shape(&Shape::Rect(line), Fill::Solid(palette.accent))?;
         } else {
             draw_window(context, palette, view, (way, played))?;
-            draw_dock(context, palette, view, dock_foot(way, played), &plate)?;
+            draw_dock(context, palette, view, (dock_foot(way, played), dock_spread(way, played)), &plate)?;
         }
         let bar = LogicalRect { bottom: view.top + TOP_BAR, ..view };
         context.fill_shape(&Shape::Rect(bar), Fill::Solid(palette.surface_base))
@@ -99,7 +109,11 @@ fn draw_window(
     (way, played): (DockRoom, f32),
 ) -> Result<(), RenderError> {
     let grown = eased(played, GROWS, 1.0);
-    let foot = if way == DockRoom::Stays { STAYS_ROOM } else { 0.0 };
+    let foot = match way {
+        DockRoom::Stays => STAYS_ROOM,
+        DockRoom::SpreadsOut => DOCK_HEIGHT,
+        DockRoom::MovesAside | DockRoom::AlwaysHides => 0.0,
+    };
     let side = between(view.width() * 0.22, 0.0, grown);
     let window = LogicalRect {
         left: view.left + side,
@@ -126,14 +140,20 @@ fn draw_dock(
     context: &mut RenderContext<'_>,
     palette: &Palette,
     view: LogicalRect,
-    foot: f32,
+    (foot, spread): (f32, f32),
     plate: &dyn Fn(LogicalRect, f32) -> Shape,
 ) -> Result<(), RenderError> {
     let left = (view.left + view.right - DOCK_WIDTH) / 2.0;
     let bottom = view.bottom - foot;
-    let dock = LogicalRect { left, top: bottom - DOCK_HEIGHT, right: left + DOCK_WIDTH, bottom };
-    context.fill_shape(&plate(dock, 5.0), Fill::Solid(palette.surface_raised))?;
-    context.outline_shape(&plate(dock, 5.0), palette.stroke_strong)?;
+    let dock = LogicalRect {
+        left: between(left, view.left - PAST, spread),
+        top: bottom - DOCK_HEIGHT,
+        right: between(left + DOCK_WIDTH, view.right + PAST, spread),
+        bottom: bottom + PAST * spread,
+    };
+    let radius = between(5.0, 0.0, spread);
+    context.fill_shape(&plate(dock, radius), Fill::Solid(palette.surface_raised))?;
+    context.outline_shape(&plate(dock, radius), palette.stroke_strong)?;
     let first = left + (DOCK_WIDTH - 49.0) / 2.0;
     for (index, app) in APPS.into_iter().enumerate() {
         let left = first + index as f32 * 13.0;

@@ -36,9 +36,13 @@ pub(super) struct Row {
 }
 
 impl Row {
-    /// The row of `layout` on a bar `length` long; none without a plate.
+    /// The row of `layout` on a bar `length` long, whose ends stay its own
+    /// under a spread plate; none without a plate.
     pub(super) fn of(layout: &BarLayout, length: f32) -> Option<Row> {
-        layout.dock_plate().map(|(plate, step)| Row { plate, step, length })
+        layout.dock_plate().map(|(plate, step)| {
+            let (left, right) = layout.group.map_or((plate.left, plate.right), |row| (row.start, row.start + row.length));
+            Row { plate: LogicalRect { left, right, ..plate }, step, length }
+        })
     }
 
     /// The most an icon under a pointer at `at` grows, past its size at rest:
@@ -92,8 +96,8 @@ impl Lens {
         let stretched = |rect: LogicalRect| LogicalRect { left: self.place(rect.left), right: self.place(rect.right), ..rect };
         let column = |element: &PlacedElement| {
             let mut visual = stretched(element.visual);
-            if let Some(Container { kind: ContainerKind::DockPlate(step), .. }) = rest.containers.get(element.container) {
-                visual.top = visual.top.min(tile_rect(visual, *step).top - BACK_REACH);
+            if let Some(Container { kind: ContainerKind::DockPlate(dock), .. }) = rest.containers.get(element.container) {
+                visual.top = visual.top.min(tile_rect(visual, dock.step).top - BACK_REACH);
             }
             PlacedElement { visual, hit: element.hit.map(stretched), ..*element }
         };
@@ -114,19 +118,32 @@ impl Lens {
 // # Ease #
 // ########
 
-/// How far in the growth is, and which way it goes.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// How far in the growth is, or the spread, and which way it goes.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Ease {
     from: f32,
     /// When it left `from`; it stands there while there is none.
     since: Option<Instant>,
     grows: bool,
+    /// How long the whole way takes.
+    takes: Duration,
+}
+
+impl Default for Ease {
+    fn default() -> Ease {
+        Ease::standing(0.0)
+    }
 }
 
 impl Ease {
     /// Standing at `progress` until it is sent somewhere.
     pub(super) fn standing(progress: f32) -> Ease {
-        Ease { from: progress, since: None, grows: false }
+        Ease { from: progress, since: None, grows: false, takes: EASING }
+    }
+
+    /// The same, the whole way in `takes`.
+    pub(super) fn taking(self, takes: Duration) -> Ease {
+        Ease { takes, ..self }
     }
 
     /// From 0 at rest to 1 fully grown.
@@ -134,7 +151,7 @@ impl Ease {
         let Some(since) = self.since else {
             return self.from;
         };
-        let run = now.saturating_duration_since(since).as_secs_f32() / EASING.as_secs_f32();
+        let run = now.saturating_duration_since(since).as_secs_f32() / self.takes.as_secs_f32();
         (if self.grows { self.from + run } else { self.from - run }).clamp(0.0, 1.0)
     }
 
@@ -142,7 +159,7 @@ impl Ease {
     /// nothing.
     pub(super) fn head(&mut self, grows: bool, now: Instant) {
         if self.since.is_none() || self.grows != grows {
-            *self = Ease { from: self.progress(now), since: Some(now), grows };
+            *self = Ease { from: self.progress(now), since: Some(now), grows, ..*self };
         }
     }
 }

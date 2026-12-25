@@ -29,7 +29,7 @@ use crate::platform::{ScreenRectangle, TimerId};
 use crate::render::{Easing, LogicalPoint, Timing};
 use overlay::EdgeOverlay;
 
-pub(super) use dock::DockWatch;
+pub(super) use dock::{DockWatch, Turning};
 pub(super) use rules::{pop_band, region_to_edge};
 
 /// A rest on the edge before the bar shows, the linger after the pointer

@@ -42,8 +42,9 @@ impl Bar {
             return self.hit_test(position);
         };
         let hovered = self.hit_in(&grown, position);
-        let on_plate = self.layout.dock_plate().is_some_and(|(plate, _)| {
-            position.x >= plate.left && position.x < plate.right && position.y >= plate.top
+        // Beside the row a spread plate is bare.
+        let on_plate = Row::of(&self.layout, self.bar_size.width).is_some_and(|row| {
+            position.x >= row.plate.left && position.x < row.plate.right && position.y >= row.plate.top
         });
         self.magnifier.over = hovered.is_some() || on_plate || self.between_icons(&grown, position);
         if self.magnifier.over {

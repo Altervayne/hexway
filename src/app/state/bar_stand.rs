@@ -1,7 +1,9 @@
 //! What surfaces opened from a bar stand off, in screen pixels: the bar's
 //! band, or for a dock its plate, which begins below the band's top. The work
 //! area ends at the band, so for a dock it is given down to the plate,
-//! else a surface would be held off it. A dock that hides reserves nothing,
+//! else a surface would be held off it. The plate of a dock that spreads out
+//! floats a little over its band, and what opens stands off it there too. A
+//! dock that hides reserves nothing,
 //! so its work area is cut first to where its band would end it: what opens
 //! from it stands where it would if the dock stayed. What opens from another
 //! bar of its screen, or from a key, keeps off it the same way while it is out,
@@ -21,7 +23,8 @@ pub(super) struct BarStand {
 }
 
 /// The stand of a bar whose band is `bounds` and whose ground begins `inset`
-/// pixels under its top; a bar filling its band has none and keeps both.
+/// pixels under its top, or over it below zero; a bar filling its band has none
+/// and keeps both.
 pub(super) fn stand_on(bounds: ScreenRectangle, work_area: ScreenRectangle, inset: i32) -> BarStand {
     let top = bounds.top + inset;
     let bottom = if inset > 0 && work_area.bottom == bounds.top { top } else { work_area.bottom };
@@ -39,17 +42,21 @@ pub(super) fn above_docks(work_area: ScreenRectangle, docks: impl Iterator<Item 
 }
 
 /// `work_area`, the one of `screen`, less the band of a dock that hides and is
-/// out there now.
+/// out there now, and the plate of one that floats over its band.
 pub(super) fn clear_of_docks(bars: &[BarInstance], screen: ScreenRectangle, work_area: ScreenRectangle) -> ScreenRectangle {
-    let there = bars.iter().filter(|bar| bar.monitor_bounds == screen);
-    above_docks(work_area, there.filter_map(|bar| Some((bar.band(), bar.pop.as_ref()?.dock_is_out()?))))
+    let docks = bars.iter().filter(|bar| bar.monitor_bounds == screen && bar.spec.part == BarPart::Dock);
+    let taken = docks.filter_map(|bar| match &bar.pop {
+        Some(pop) => Some((bar.band(), pop.dock_is_out()?)),
+        None => Some((bar.on_ground(), true)),
+    });
+    above_docks(work_area, taken)
 }
 
 /// How far under the top of its `band` a bar's ground begins, `ground` pixels
-/// under the top of its `window`; never above the band, nor before the first
-/// frame, whose ground is at zero.
+/// under the top of its `window`; below zero where it begins over the band.
+/// None before the first frame, whose ground is at zero.
 pub(super) fn inset_in_band(window: ScreenRectangle, band: ScreenRectangle, ground: i32) -> i32 {
-    (window.top + ground - band.top).max(0)
+    if ground == 0 { 0 } else { window.top + ground - band.top }
 }
 
 impl BarInstance {
@@ -63,10 +70,19 @@ impl BarInstance {
 
     /// What a surface opened from this bar stands off, from its last frame.
     pub(super) fn stand(&self) -> BarStand {
-        let work_area = self.work_area_beside();
-        let (window, band) = (self.handle.screen_bounds(), self.band());
+        stand_on(self.band(), self.work_area_beside(), self.inset())
+    }
+
+    /// How far under its band's top the bar's ground begins, in pixels.
+    fn inset(&self) -> i32 {
         let ground = DpiScale::from_dots_per_inch(self.dpi).logical_to_physical(self.bar.ground_inset());
-        stand_on(band, work_area, inset_in_band(window, band, ground))
+        inset_in_band(self.handle.screen_bounds(), self.band(), ground)
+    }
+
+    /// The bar's band from the top of its ground.
+    fn on_ground(&self) -> ScreenRectangle {
+        let band = self.band();
+        ScreenRectangle { top: band.top + self.inset(), ..band }
     }
 
     /// The same among the `bars` of every screen, for a surface tall enough to

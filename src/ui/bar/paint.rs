@@ -90,7 +90,7 @@ impl Bar {
             let shown = self.status.tray.borrow();
             TrayFit { icons: shown.on_bar.len(), hidden: !shown.hidden.is_empty() }
         };
-        let layout = lay_out_zones(
+        let laid = lay_out_zones(
             &self.spec,
             bar_size,
             [&zones[0], &zones[1], &zones[2]],
@@ -98,9 +98,10 @@ impl Bar {
             tray,
         );
         let now = std::time::Instant::now();
+        let (layout, floating) = self.settled(laid, bar_size);
         self.begin_glide(&layout, bar_size, now);
         self.step_glide(&layout, now);
-        let shown = self.grown_layout(&layout, bar_size.width, now);
+        let shown = self.shown_layout(floating.as_ref().unwrap_or(&layout), bar_size, now);
         if !self.islands_layered() {
             match self.glide_base(&layout) {
                 Some(base) => self.paint_layout_over(context, palette, &base, Some(&layout))?,

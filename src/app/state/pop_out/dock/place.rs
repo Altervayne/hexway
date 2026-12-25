@@ -107,6 +107,11 @@ impl AppState {
         (0..self.bars.len()).filter(|index| aside(&self.bars[*index])).collect()
     }
 
+    /// Whether any dock follows where windows are.
+    fn docks_follow_windows(&self) -> bool {
+        !(self.docks_moving_aside().is_empty() && self.docks_spreading().is_empty())
+    }
+
     /// Where every window that counts stands: each one listed on this desktop,
     /// whichever screen it is on, and Hexway's own app windows, which no list
     /// holds.
@@ -140,11 +145,12 @@ impl AppState {
         covers(frames, place, clear, was)
     }
 
-    /// Look at the windows and have each dock leave or come back; nothing while
-    /// one is moved by hand, or while the displays settle.
+    /// Look at the windows and have each dock leave or come back, or spread or
+    /// float; nothing while one is moved by hand, or while the displays settle.
     pub(in crate::app::state) fn weigh_docks(&mut self) {
-        let docks = self.docks_moving_aside();
-        if docks.is_empty() || self.topology_settling {
+        self.end_spreading();
+        let (docks, spreading) = (self.docks_moving_aside(), self.docks_spreading());
+        if (docks.is_empty() && spreading.is_empty()) || self.topology_settling {
             return;
         }
         if self.window_in_hand() {
@@ -156,6 +162,7 @@ impl AppState {
             return;
         }
         let frames = self.standing_windows();
+        self.weigh_spread(&spreading);
         for index in docks {
             let Some(place) = self.bars[index].dock_place() else {
                 continue;
@@ -196,7 +203,7 @@ impl AppState {
         let placed: Vec<(isize, bool)> =
             take_placed_windows().into_iter().map(|window| (window, is_maximized(window))).collect();
         self.own_windows_placed(&placed);
-        if self.docks_moving_aside().is_empty() {
+        if !self.docks_follow_windows() {
             return;
         }
         let by_hand = self.window_in_hand();
@@ -230,10 +237,10 @@ impl AppState {
         true
     }
 
-    /// Hear the listed windows' programs move them while a dock leaves for
-    /// windows, and no program otherwise.
+    /// Hear the listed windows' programs move them while a dock leaves or
+    /// spreads for windows, and no program otherwise.
     pub(in crate::app::state) fn follow_dock_watch(&mut self) {
-        if self.docks_moving_aside().is_empty() {
+        if !self.docks_follow_windows() {
             self.dock_watch.placed = None;
             return;
         }

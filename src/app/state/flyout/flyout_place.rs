@@ -10,6 +10,7 @@
 use super::super::AppState;
 use super::super::chip_place::{chip_menu_placement, chip_placement, clear_of_chip};
 use super::leading_place::leading_placement;
+use crate::config::BarPart;
 use crate::platform::{PhysicalSize, ScreenRectangle};
 use crate::render::{Color, DpiScale, LogicalRect};
 use crate::tray::FaceOrder;
@@ -129,7 +130,8 @@ impl AppState {
         let opened = self.flyout.opened_for.filter(|(on, _)| self.flyout.visible && *on == handle && self.flyout.anchor.is_none());
         if let Some((_, hit)) = opened.filter(|(_, hit)| self.chip_menu_anchor(*hit, scale).is_none()) {
             let slides = self.follows_drawn_icon(bar);
-            match follow_of(self.flyout.placed_on, self.button_under_flyout(bar, hit)) {
+            let on_dock = bar.spec.part == BarPart::Dock;
+            match follow_of(self.flyout.placed_on, self.button_under_flyout(bar, hit), on_dock) {
                 Follow::Stay => {}
                 Follow::Move if slides => self.slide_preview(),
                 Follow::Move => self.place_and_draw_flyout(),
@@ -168,10 +170,15 @@ enum Follow {
 
 /// A surface placed beside `placed` follows its button, now at `now`: it
 /// stays where the button stayed, moves with it, and closes once it is gone.
-fn follow_of(placed: Option<LogicalRect>, now: Option<LogicalRect>) -> Follow {
+/// An icon `on_dock` goes along its row and nowhere else: one that only rose or
+/// sank did so with a plate that spreads, and what is open over it stays.
+fn follow_of(placed: Option<LogicalRect>, now: Option<LogicalRect>, on_dock: bool) -> Follow {
+    let stayed = |rect: LogicalRect| {
+        placed.is_some_and(|placed| rect == placed || (on_dock && (rect.left, rect.right) == (placed.left, placed.right)))
+    };
     match now {
         None => Follow::Close,
-        Some(rect) if Some(rect) == placed => Follow::Stay,
+        Some(rect) if stayed(rect) => Follow::Stay,
         Some(_) => Follow::Move,
     }
 }
@@ -191,8 +198,13 @@ mod tests {
 
     #[test]
     fn a_surface_follows_its_button_and_closes_when_the_button_is_gone() {
-        assert_eq!(follow_of(Some(at(100.0)), Some(at(100.0))), Follow::Stay);
-        assert_eq!(follow_of(Some(at(100.0)), Some(at(144.0))), Follow::Move, "a window opened before it");
-        assert_eq!(follow_of(Some(at(100.0)), None), Follow::Close, "its button closed or folded");
+        for on_dock in [false, true] {
+            assert_eq!(follow_of(Some(at(100.0)), Some(at(100.0)), on_dock), Follow::Stay);
+            assert_eq!(follow_of(Some(at(100.0)), Some(at(144.0)), on_dock), Follow::Move, "a window opened before it");
+            assert_eq!(follow_of(Some(at(100.0)), None, on_dock), Follow::Close, "its button closed or folded");
+        }
+        let sunk = LogicalRect { top: 8.0, bottom: 48.0, ..at(100.0) };
+        assert_eq!(follow_of(Some(at(100.0)), Some(sunk), true), Follow::Stay, "the dock spread under it");
+        assert_eq!(follow_of(Some(at(100.0)), Some(sunk), false), Follow::Move, "a side bar's buttons go up and down");
     }
 }

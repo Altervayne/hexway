@@ -9,7 +9,7 @@ use super::AppState;
 use super::bar_frame::BarGlass;
 use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
 use super::bar_reservation::band_on;
-use super::pop_out::PopOut;
+use super::pop_out::{PopOut, Turning};
 use super::screens::KnownScreen;
 use super::calendar::clock_reading;
 use crate::config::ConnectedScreen;
@@ -61,6 +61,8 @@ pub(super) struct BarInstance {
     pub(super) rest_region: Option<Vec<ScreenRectangle>>,
     /// How its window stands with its glass.
     pub(super) glass: BarGlass,
+    /// The form a dock fades out for, spread or not, while it does.
+    pub(super) turning: Turning,
 }
 
 impl BarInstance {
@@ -114,6 +116,7 @@ impl BarInstance {
             pop: None,
             rest_region: None,
             glass: BarGlass::default(),
+            turning: Turning::default(),
         })
     }
 

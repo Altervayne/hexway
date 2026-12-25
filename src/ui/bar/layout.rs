@@ -9,7 +9,7 @@
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
 use super::centred_group::GroupPlace;
-use super::dock::IconStep;
+use super::dock::{DockPlate, IconStep};
 use super::hit_areas::{Span, WIDE_GAP_REACH, leading_reach, partition};
 use super::media_fit::MediaFit;
 use super::plan::Plan;
@@ -73,7 +73,7 @@ pub(super) enum IslandShape {
     VerticalHexagon,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum ContainerKind {
     /// The whole band of a docked bar.
     Strip,
@@ -83,8 +83,8 @@ pub(super) enum ContainerKind {
         shape: IslandShape,
         textured: bool,
     },
-    /// The dock's plate, its icons at a step.
-    DockPlate(IconStep),
+    /// The dock's plate.
+    DockPlate(DockPlate),
 }
 
 impl ContainerKind {
@@ -145,9 +145,19 @@ impl BarLayout {
     /// The dock's plate and its icons' step, on a dock.
     pub(super) fn dock_plate(&self) -> Option<(LogicalRect, IconStep)> {
         self.containers.iter().find_map(|container| match container.kind {
-            ContainerKind::DockPlate(step) => Some((container.bounds, step)),
+            ContainerKind::DockPlate(dock) => Some((container.bounds, dock.step)),
             _ => None,
         })
+    }
+
+    /// How much the dock's plate floats: 1, down to none of it once it is a
+    /// bar from side to side.
+    pub(super) fn dock_floats(&self) -> f32 {
+        let floats = self.containers.iter().find_map(|container| match container.kind {
+            ContainerKind::DockPlate(dock) => Some(dock.floats()),
+            _ => None,
+        });
+        floats.unwrap_or(1.0)
     }
 }
 

@@ -40,8 +40,8 @@ pub(super) fn plate_shape(
     // A Wide tray cell is a 28 DIP square: a hexagon would read as a diamond,
     // so on console it takes the chamfer whatever its island.
     let grid_cell = is_grid(look.spec) && is_square_kind(element.kind);
-    if let ContainerKind::DockPlate(step) = container {
-        return back_plate(bounds, step, look.spec.is_console());
+    if let ContainerKind::DockPlate(dock) = container {
+        return back_plate(bounds, dock.step, look.spec.is_console());
     }
     match container {
         ContainerKind::Island {

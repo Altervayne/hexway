@@ -196,6 +196,7 @@ pub struct Bar {
     group: group::GroupMotion,
     /// How the dock's icons grow under the pointer; at rest on any other bar.
     magnifier: dock::Magnifier,
+    spread: dock::Spread,
     /// What it draws with while its window has glass.
     glass: Option<Rc<GlassBar>>,
 }
@@ -251,6 +252,7 @@ impl Bar {
             badges: badge_state::BadgeState::default(),
             group: group::GroupMotion::default(),
             magnifier: dock::Magnifier::default(),
+            spread: dock::Spread::default(),
             glass: None,
         }
     }

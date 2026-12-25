@@ -4,7 +4,7 @@
 //! Shadows and the lines that belong to one form are the form's own.
 
 // -- Crate Imports --
-use super::dock::dock_shape;
+use super::dock::DockPlate;
 use super::on_glass::draw_glass_dock;
 use super::spec::BarLook;
 use crate::config::BarStyle;
@@ -15,8 +15,8 @@ use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext};
 pub(super) enum GroundShape {
     /// The band's whole rectangle.
     Strip,
-    /// The dock's plate, `radius` being its corners' where they are round.
-    Plate { radius: f32 },
+    /// The dock's plate.
+    Plate(DockPlate),
 }
 
 /// Draw the ground over `bounds` in the bar's look.
@@ -27,15 +27,15 @@ pub(super) fn draw_ground(
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
     let palette = look.palette;
-    if let (Some(glass), GroundShape::Plate { radius }) = (look.glass, shape) {
-        return draw_glass_dock(context, (bounds, radius), glass);
+    if let (Some(glass), GroundShape::Plate(dock)) = (look.glass, shape) {
+        return draw_glass_dock(context, (bounds, dock.radius()), glass);
     }
-    let GroundShape::Plate { radius } = shape else {
+    let GroundShape::Plate(dock) = shape else {
         return match look.spec.aesthetic {
             BarStyle::Premium | BarStyle::Console => context.fill_rect(bounds, palette.surface_base),
         };
     };
-    let plate = dock_shape(bounds, radius, look.spec.is_console());
+    let (plate, radius) = (dock.shape(bounds, look.spec.is_console()), dock.radius());
     match look.spec.aesthetic {
         BarStyle::Premium => {
             context.fill_shape(&plate, Fill::VerticalGradient { top: palette.raised_top, bottom: palette.raised_bottom })?;

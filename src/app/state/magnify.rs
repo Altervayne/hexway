@@ -5,7 +5,8 @@
 //! old enough; the easing in and out runs on a one-shot timer set after each
 //! frame, only while there is further to go. The same timer looks for the
 //! pointer while it is between two icons, where the window is cut away. A dock
-//! at rest, or grown under a still pointer on an icon, sets none.
+//! at rest, or grown under a still pointer on an icon, sets none. A plate on
+//! its way between floating and spread takes its frames the same way.
 
 // -- Std Imports --
 use std::time::Instant;

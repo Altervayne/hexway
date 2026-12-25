@@ -12,9 +12,7 @@ use crate::config::look::{BarForm, BarWidth, DockRoom, DockStart, EffectiveDock}
 use crate::config::screens::{BarModule, BarVisibility, IslandsReveal};
 use crate::config::windows::BarAlignment;
 
-/// The dock's and the top bar's thickness, in DIPs: the dock's holds its
-/// plate at every size step, so an app opening never moves the desktop.
-const DOCK_THICKNESS: f32 = DockRoom::Stays.strip();
+/// The top bar's thickness, in DIPs.
 const TOP_BAR_THICKNESS: f32 = 32.0;
 
 /// Which bar of its screen a bar is.
@@ -30,17 +28,20 @@ pub enum BarPart {
 
 /// How the two parts of a screen in dock form stand, for what weighs the
 /// screen's one bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DockStand {
     /// Whether the dock leaves the screen at times. The top bar never does.
     pub hides: bool,
+    /// The dock's thickness, in DIPs: the same at every size step of its
+    /// icons, so an app opening never moves the desktop.
+    pub band: f32,
     /// The part Start sits on.
     pub start: DockStart,
 }
 
 impl DockStand {
     /// Any other form's: nothing to weigh.
-    pub(super) const NONE: DockStand = DockStand { hides: false, start: DockStart::Dock };
+    pub(super) const NONE: DockStand = DockStand { hides: false, band: DockRoom::Stays.band(), start: DockStart::Dock };
 }
 
 impl BarPart {
@@ -76,7 +77,7 @@ impl EffectiveBar {
     fn part_of(&self, part: BarPart, form: BarForm, start: DockStart) -> EffectiveBar {
         let (edge, thickness_logical_pixels, alignment) = match part {
             BarPart::TopBar => (DockEdge::Top, TOP_BAR_THICKNESS, BarAlignment::Left),
-            BarPart::Whole | BarPart::Dock => (DockEdge::Bottom, DOCK_THICKNESS, BarAlignment::Centred),
+            BarPart::Whole | BarPart::Dock => (DockEdge::Bottom, self.dock.band, BarAlignment::Centred),
         };
         // A dock comes and goes as one, and carries no status to keep out.
         let mut pop_out = self.pop_out;
@@ -105,7 +106,7 @@ impl EffectiveBar {
 pub(super) fn settle_dock_form(bar: &mut EffectiveBar, dock: &EffectiveDock) {
     if bar.is_dock_form() {
         bar.pop_out.visibility = BarVisibility::Always;
-        bar.dock = DockStand { hides: dock.room.hides(), start: dock.start };
+        bar.dock = DockStand { hides: dock.room.hides(), band: dock.room.band(), start: dock.start };
     }
 }
 
