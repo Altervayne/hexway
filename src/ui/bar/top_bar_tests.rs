@@ -17,11 +17,11 @@ use crate::ui::hover_card::CardTarget;
 use crate::ui::status::IndicatorKind;
 use crate::ui::widgets::{BarChip, BarChipKind, BarChips, ChipSize};
 
-const ON_BAR: usize = 8;
+pub(super) const ON_BAR: usize = 8;
 const RUN: ModuleKind = ModuleKind::Chip(BarChipKind::Run, ChipSize { full: 170, short: 46 });
 const WATCH: ModuleKind = ModuleKind::Chip(BarChipKind::Watch, ChipSize { full: 98, short: 0 });
 
-fn top_bar(style: BarStyle, reserved: bool) -> BarSpec {
+pub(super) fn top_bar(style: BarStyle, reserved: bool) -> BarSpec {
     let mut look = spec(DockEdge::Top, BarForm::Docked, style, 32.0, BarWidth::Slim);
     look.part = BarPart::TopBar;
     look.media_place = MediaPlace::BarEnd;
@@ -32,7 +32,7 @@ fn top_bar(style: BarStyle, reserved: bool) -> BarSpec {
 }
 
 /// Everything a top bar can hold at once, in the order it draws.
-fn everything() -> Vec<ModuleKind> {
+pub(super) fn everything() -> Vec<ModuleKind> {
     let mut kinds = vec![RUN, WATCH, ModuleKind::RecordingDot, ModuleKind::Telemetry, ModuleKind::TrayChevron];
     kinds.extend((0..ON_BAR as u8).map(ModuleKind::TrayIcon));
     kinds.extend(IndicatorKind::ALL.map(ModuleKind::Indicator));
@@ -46,7 +46,7 @@ fn everything() -> Vec<ModuleKind> {
     kinds
 }
 
-fn module(kind: ModuleKind) -> LayoutModule {
+pub(super) fn module(kind: ModuleKind) -> LayoutModule {
     LayoutModule { kind, interactive: true }
 }
 

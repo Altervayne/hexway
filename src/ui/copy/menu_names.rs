@@ -42,6 +42,15 @@ pub const PIN_ALREADY: TextKey = TextKey::new("window_menu.pin_already");
 /// app that runs their program.
 pub const PINS_UPDATED: PluralKey<0> = PluralKey::new("window_menu.pins_updated", []);
 
+/// The menu of the window a top bar names, from the name; it closes with
+/// `CLOSE_WINDOW`.
+pub const WINDOW_RESTORE: TextKey = TextKey::new("window_menu.restore");
+pub const WINDOW_MINIMIZE: TextKey = TextKey::new("window_menu.minimize");
+pub const WINDOW_MAXIMIZE: TextKey = TextKey::new("window_menu.maximize");
+pub const WINDOW_SNAP_LEFT: TextKey = TextKey::new("window_menu.snap_left");
+pub const WINDOW_SNAP_RIGHT: TextKey = TextKey::new("window_menu.snap_right");
+pub const MOVE_TO_SCREEN: TemplateKey<1> = TemplateKey::new("window_menu.move_to_screen", ["number"]);
+
 /// A window button menu's jump list: its headings over Windows' recent and
 /// frequent items and the app's tasks, a section's "more" row, a recent
 /// item's own menu row, and the run chip's lines when an item cannot open

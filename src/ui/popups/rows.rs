@@ -107,7 +107,8 @@ pub enum FlyoutRow {
     Action {
         action: MenuAction,
         label: String,
-        /// Why it is disabled, shown under it; a row with a note does nothing.
+        /// Why it is disabled, shown under it, or empty with nothing to show; a
+        /// row with a note does nothing.
         note: Option<String>,
         separated: bool,
         /// The question it asks before it acts, if it asks: a phrase, so a
@@ -229,7 +230,8 @@ impl FlyoutRow {
                 note, separated, ..
             } => {
                 let before = if *separated && !first { SEPARATOR } else { 0.0 };
-                let height = if note.is_some() { NOTE_ROW - ROW + row } else { row };
+                let noted = note.as_ref().is_some_and(|note| !note.is_empty());
+                let height = if noted { NOTE_ROW - ROW + row } else { row };
                 (
                     before,
                     height + if confirming { CONFIRM_EXTRA } else { 0.0 },

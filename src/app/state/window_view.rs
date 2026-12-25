@@ -43,6 +43,7 @@ impl AppState {
     pub(super) fn refresh_window_lists(&mut self) {
         self.follow_magnify();
         refresh_lists(self);
+        self.sync_app_names();
     }
 
     /// Make every bar's list and hand it over, repainting the bars whose list

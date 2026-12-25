@@ -29,7 +29,7 @@ use crate::app::windows::request_follow::{
     ArrangeAct, ArrangeRoute, PostedNext, arrange_route, posted_next,
 };
 use crate::error::Error;
-use crate::platform::{ForeignWindow, SystemEvent, accepts_messages, place_window};
+use crate::platform::{ForeignWindow, SystemEvent, accepts_messages, place_window, wait_for_a_front};
 use crate::ui::copy::Phrase;
 
 /// The arranger and what the UI thread keeps of it.
@@ -59,7 +59,7 @@ impl AppState {
                     eprintln!("hexway: a window request could not be reported: {error}");
                 }
             },
-            move |request: ArrangeRequest, _| serve_arrangement(request, place_window, &live),
+            move |request: ArrangeRequest, _| serve_arrangement(request, place_window, wait_for_a_front, &live),
         )
         .map_err(crate::app::Error::from)?;
         if let Some(mut stuck) = self.workers.arranger.take() {
@@ -178,6 +178,7 @@ impl AppState {
             eprintln!("hexway: the arranger could not be replaced: {error}");
         }
         // The steps the stuck worker held are gone with it.
+        self.drop_menu_placements();
         self.stop_switch(Phrase::new(STOP_NOT_RESPONDING));
     }
 }

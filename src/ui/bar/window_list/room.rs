@@ -105,6 +105,7 @@ mod tests {
                 tray_hidden: false,
                 compact_chips: false,
                 drop_date: false,
+                last_step: false,
             };
             assert_eq!(list_floor(&context), floor, "{form:?}");
             let input = WindowListInput {
@@ -145,6 +146,7 @@ mod tests {
                 tray_hidden: false,
                 compact_chips: false,
                 drop_date: false,
+                last_step: false,
             };
             let input = |hives| WindowListInput { keys: vec![1, 2, 3], children: Vec::new(), mode: Some(FitMode::Icons), hives, dock: Vec::new() };
             let parted = whole_list_run(&context, &input(1)) - whole_list_run(&context, &input(0));

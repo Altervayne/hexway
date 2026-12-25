@@ -27,6 +27,8 @@ pub(super) const NO_ARRANGER: TemplateKey<1> = TemplateKey::new("place.no_arrang
 pub(super) const NOT_MOVED: TemplateKey<1> = TemplateKey::new("place.not_moved", ["step"]);
 pub(super) const UNMOVED: TemplateKey<1> = TemplateKey::new("place.unmoved", ["step"]);
 pub(super) const SCREEN_GONE: TemplateKey<1> = TemplateKey::new("place.screen_gone", ["step"]);
+/// A window asked to close has a dialog up, which must be answered first.
+pub(super) const HELD_BY_DIALOG: TemplateKey<1> = TemplateKey::new("window_menu.held_by_dialog", ["window"]);
 
 /// Why a step's window was not placed, by the template that says it.
 pub(super) fn not_placed(key: TemplateKey<1>, label: &Phrase) -> Phrase {

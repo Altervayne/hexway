@@ -15,7 +15,7 @@ use crate::app::hives::lift::lift_quietly;
 use crate::app::routine::Ticket;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::platform::{
-    ForeignWindow, PlaceOutcome, PlaceTarget, PostAnswer, QuietOutcome, SavedPlacement,
+    ForeignWindow, PlaceOutcome, PlaceState, PlaceTarget, PostAnswer, QuietOutcome, SavedPlacement,
     maximize_in_front, request_close, request_minimize, restore_quietly,
 };
 
@@ -32,6 +32,13 @@ pub(in crate::app) enum ArrangeJob {
         /// The step it serves; `None` for a placement made again after the
         /// window moved itself back.
         ticket: Option<Ticket>,
+        generation: u32,
+        target: PlaceTarget,
+    },
+    /// Place a window the person chose in its menu and gave the front just
+    /// before: a maximize waits for the front to reach it. Only such a window
+    /// waits, so a long run of placements never holds the worker up.
+    PlaceInFront {
         generation: u32,
         target: PlaceTarget,
     },
@@ -90,11 +97,13 @@ pub(in crate::app) struct ArrangeOutcome {
     pub(in crate::app) result: ArrangeResult,
 }
 
-/// Serve one job, placing through `place`; a hive step runs only while its
-/// switch is the one `live_switch` holds.
+/// Serve one job, placing through `place` and waiting through
+/// `wait_for_front`; a hive step runs only while its switch is the one
+/// `live_switch` holds.
 pub(in crate::app) fn serve_arrangement(
     request: ArrangeRequest,
     place: impl Fn(ForeignWindow, &PlaceTarget) -> PlaceOutcome,
+    wait_for_front: impl Fn(),
     live_switch: &AtomicU64,
 ) -> ArrangeOutcome {
     let window = request.window;
@@ -117,6 +126,12 @@ pub(in crate::app) fn serve_arrangement(
             generation,
             target,
         },
+        ArrangeJob::PlaceInFront { generation, target } => {
+            if target.state == PlaceState::Maximized {
+                wait_for_front();
+            }
+            ArrangeResult::Placed { outcome: place(window, &target), ticket: None, generation, target }
+        }
         ArrangeJob::Hive { switch, step } => ArrangeResult::Hive {
             outcome: serve_hive_step(window, &step, switch, live_switch, &place),
             switch,
@@ -145,10 +160,12 @@ pub(in crate::app) fn serve_arrangement(
 mod tests {
     use super::{ArrangeJob, ArrangeRequest, ArrangeResult, serve_arrangement};
     use crate::app::arranger_watch::{ArrangerWatch, STUCK_AFTER};
+    use crate::app::hives::hive_steps::HiveStep;
     use crate::app::request_worker::{RequestWorker, ServeOrder, outcome_queue, take_outcomes};
     use crate::platform::{
         ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, ScreenRectangle,
     };
+    use std::cell::Cell;
     use std::sync::atomic::{AtomicBool, AtomicU64};
     use std::sync::mpsc::{Receiver, Sender, channel};
     use std::sync::{Arc, Mutex};
@@ -206,12 +223,48 @@ mod tests {
                         let _ = channels.1.recv();
                         PLACED
                     },
+                    || {},
                     &NO_SWITCH,
                 )
             },
         )
         .expect("the worker starts");
         (worker, outcomes)
+    }
+
+    /// Serve `jobs` in their order; how many placements and how many waits
+    /// for the front it took.
+    fn served(jobs: Vec<ArrangeJob>) -> (usize, usize) {
+        let (placed, waited) = (Cell::new(0), Cell::new(0));
+        for job in jobs {
+            let request = ArrangeRequest { worker_generation: 0, window: ForeignWindow::for_test(10, 7), job };
+            let place = |_: ForeignWindow, _: &PlaceTarget| {
+                placed.set(placed.get() + 1);
+                PLACED
+            };
+            serve_arrangement(request, place, || waited.set(waited.get() + 1), &NO_SWITCH);
+        }
+        (placed.get(), waited.get())
+    }
+
+    fn maximized() -> PlaceTarget {
+        PlaceTarget { screen: "\\\\.\\DISPLAY1".to_owned(), frame: PlaceFrame::Kept, state: PlaceState::Maximized }
+    }
+
+    #[test]
+    fn a_long_run_of_maximized_windows_with_nothing_in_front_never_waits() {
+        let hive = |_| ArrangeJob::Hive { switch: 0, step: HiveStep::Maximize { screen: maximized().screen, placement: None } };
+        assert_eq!(served((0..60).map(hive).collect()), (60, 0), "a hive");
+        let routine = |_| ArrangeJob::Place { ticket: None, generation: 1, target: maximized() };
+        assert_eq!(served((0..60).map(routine).collect()), (60, 0), "a routine");
+    }
+
+    #[test]
+    fn only_a_maximize_chosen_in_a_windows_menu_waits_for_the_front_and_once() {
+        let chosen = |target| ArrangeJob::PlaceInFront { generation: 1, target };
+        assert_eq!(served(vec![chosen(maximized())]), (1, 1));
+        let snapped = PlaceTarget { state: PlaceState::Normal, ..maximized() };
+        assert_eq!(served(vec![chosen(snapped)]), (1, 0));
     }
 
     #[test]
@@ -238,7 +291,7 @@ mod tests {
             Arc::clone(&fresh_outcomes),
             || {},
             |request: ArrangeRequest, _: &AtomicBool| {
-                serve_arrangement(request, |_, _| PLACED, &NO_SWITCH)
+                serve_arrangement(request, |_, _| PLACED, || {}, &NO_SWITCH)
             },
         )
         .expect("the fresh worker starts");

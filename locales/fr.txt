@@ -160,6 +160,13 @@ administrator_some[other] = {count} fenêtres s'exécutent en tant qu'administra
 pin_no_program = Hexway ne trouve pas le programme de cette fenêtre
 pin_with_options = Cette application se lance avec des options qu'une épingle ne garde pas
 pin_already = Une épingle existe déjà sur la barre
+restore = Restaurer
+minimize = Réduire
+maximize = Agrandir
+snap_left = Ancrer à la moitié gauche
+snap_right = Ancrer à la moitié droite
+move_to_screen = Déplacer vers l'écran {number}
+held_by_dialog = {window} ne peut pas encore se fermer : une réponse est attendue
 pins_updated[one] = {count} épingle mise à jour pour suivre les mises à jour de son application.
 pins_updated[other] = {count} épingles mises à jour pour suivre les mises à jour de leurs applications.
 

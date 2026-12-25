@@ -157,7 +157,7 @@ impl AppState {
                 .start_interval_timer(SETTLE_TIMER, SETTLE_WAIT);
         }
         let Some(ticket) = ticket else {
-            return;
+            return self.note_menu_placement(window, generation, outcome);
         };
         let placing = &mut self.runs.windows.placing;
         let Some(index) = placing.iter().position(|pending| pending.ticket == ticket) else {

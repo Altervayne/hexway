@@ -9,6 +9,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
+use super::rows::FlyoutRow;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
@@ -34,9 +35,17 @@ impl WindowFlyout {
     ) -> Result<(), RenderError> {
         let confirm = self.confirm.as_ref().filter(|confirm| confirm.row == index);
         let enabled = !noted;
+        let act = match &self.rows[index] {
+            FlyoutRow::Action { action, .. } => action.window_act(),
+            _ => None,
+        };
+        let label_end = match act {
+            Some(act) => self.draw_window_act(context, palette, (act, enabled, self.selected == Some(index)), head)?,
+            None => head.right - if opens { 8.0 + CHEVRON } else { 8.0 },
+        };
         let label_box = LogicalRect {
             left: head.left + self.label_inset(),
-            right: head.right - if opens { 8.0 + CHEVRON } else { 8.0 },
+            right: label_end,
             ..head
         };
         let ink = if enabled {

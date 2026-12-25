@@ -66,6 +66,9 @@ pub enum WidgetAction {
     CallRunChip,
     /// Bring the watched window forward, from a top bar's watch cell.
     ShowWatched,
+    /// The menu of the window a top bar names, from the name: it opens on the
+    /// press, and the click does nothing more.
+    OpenAppMenu,
 }
 
 // ################

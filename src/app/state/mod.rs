@@ -6,6 +6,7 @@
 mod account;
 mod account_edits;
 mod actions;
+mod app_menu;
 mod app_state;
 mod apps_list;
 mod arranger;
@@ -14,6 +15,7 @@ mod bar_history;
 mod bar_instance;
 mod bar_build;
 mod bar_parts;
+mod bar_press;
 mod bar_reservation;
 mod breath_timer;
 mod glass;

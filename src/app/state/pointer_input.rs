@@ -14,10 +14,10 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_press::in_press_order;
 use super::bar_other_buttons::click_input;
 use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
-use super::status::StatusKind;
 use super::timers::{DRAG_FLIGHT, DRAG_FLIGHT_TIMER};
 use crate::app::windows::clicks::ClickButton;
 use crate::app::status::hands_focus_back;
@@ -142,27 +142,9 @@ impl AppState {
         if button {
             trace_click(|| format!("bar {:?} {event:?} over {}: opens {:?}, acts {:?}, press {:?}, click {:?}", self.bar_index(window), traced_foreground(), outcome.pressed_opens, outcome.action, outcome.window_press, outcome.window_click));
         }
-        if outcome.pressed {
-            let kind = outcome.pressed_opens.and_then(StatusKind::of_action);
-            self.status_press(window, kind);
-        }
-        if let MouseEvent::Released {
-            button: MouseButton::Left,
-            ..
-        } = event
-        {
-            let clicked = StatusKind::of_action(outcome.action);
-            if self.status_release(window, clicked, outcome.anchor) {
-                return;
-            }
-        }
-        if let Some(hit) = outcome.window_press {
-            self.sample_window_press(window, hit);
-        } else if outcome.pressed && self.flyout.visible {
-            self.close_flyout(true);
-        }
-        if outcome.pressed && !outcome.pressed_start_toggle {
-            self.close_start(StartClose::GiveBack);
+        let read = |state: &Self| state.app_menu_press(window, outcome.pressed_opens);
+        if in_press_order(self, read, |state| state.close_for_press(window, event, &outcome), |state, press| state.open_app_menu(window, press)) {
+            return;
         }
         if outcome.flying_home {
             let _ = self

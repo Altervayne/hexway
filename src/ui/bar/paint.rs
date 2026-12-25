@@ -69,7 +69,8 @@ impl Bar {
             pressed: self.interaction.pressed == Some(element.path),
             open: (self.start_open && element.kind == ModuleKind::StartButton)
                 || (self.calendar_open() && element.kind == ModuleKind::Clock)
-                || self.status_panel_open(element.kind),
+                || self.status_panel_open(element.kind)
+                || (self.status.app_menu_open && matches!(element.kind, ModuleKind::AppName(_))),
         }
     }
 

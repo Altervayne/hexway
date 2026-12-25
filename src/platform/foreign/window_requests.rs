@@ -19,6 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // -- Crate Imports --
 use super::activation::is_refusal;
 use super::foreign_window::{ForeignWindow, is_cloaked};
+use super::window_dialogs::is_disabled;
 use crate::platform::tray::trace_window_request;
 
 // ############
@@ -44,7 +45,7 @@ pub enum PostedRequest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PostAnswer {
     pub request: PostedRequest,
-    /// The first call was refused, so the fallback was tried.
+    /// The fallback was tried: the first call was refused, or of no use.
     pub fallback: bool,
 }
 
@@ -61,12 +62,33 @@ fn post_chain(
 }
 
 /// Ask `window` to minimize: a posted `SC_MINIMIZE`, as its own minimize button
-/// does; when that is refused, a posted `ShowWindowAsync(SW_MINIMIZE)`.
+/// does; when that is refused, a posted `ShowWindowAsync(SW_MINIMIZE)`, which
+/// also goes first to a window a dialog holds, since such a window drops the
+/// command.
 pub fn request_minimize(window: ForeignWindow) -> PostAnswer {
-    post_chain(
+    minimize_chain(
+        is_disabled(window.handle()),
         || post_message(window, "PostMessage(WM_SYSCOMMAND, SC_MINIMIZE)", WM_SYSCOMMAND, SC_MINIMIZE),
         || minimize_async(window),
     )
+}
+
+/// The calls of a minimize: `command` then `show`, or `show` alone for a
+/// window `held` by a dialog. Alone, a refusal is only a failure: not every
+/// call was refused, so it says nothing of what the window takes.
+fn minimize_chain(
+    held: bool,
+    command: impl FnOnce() -> PostedRequest,
+    show: impl FnOnce() -> PostedRequest,
+) -> PostAnswer {
+    if held {
+        let request = match show() {
+            PostedRequest::Refused => PostedRequest::Failed,
+            request => request,
+        };
+        return PostAnswer { request, fallback: true };
+    }
+    post_chain(command, show)
 }
 
 /// Ask `window` to close: a posted `SC_CLOSE`, as its own close button does;
@@ -182,7 +204,7 @@ fn call_line(bits: isize, call: &str, request: PostedRequest, code: u32) -> Stri
 
 #[cfg(test)]
 mod tests {
-    use super::{PostAnswer, PostedRequest, call_line, classify, look_line, post_chain};
+    use super::{PostAnswer, PostedRequest, call_line, classify, look_line, minimize_chain, post_chain};
     use std::cell::Cell;
     use windows::Win32::Foundation::{
         ERROR_ACCESS_DENIED, ERROR_INVALID_WINDOW_HANDLE, ERROR_NOT_ENOUGH_QUOTA, WIN32_ERROR,
@@ -223,6 +245,18 @@ mod tests {
         let (answer, calls, taken) = run(PostedRequest::Refused, PostedRequest::Refused);
         assert_eq!(answer, PostAnswer { request: PostedRequest::Refused, fallback: true });
         assert_eq!((calls, taken), (2, 0));
+    }
+
+    #[test]
+    fn a_window_held_by_a_dialog_is_minimized_without_the_command_it_drops() {
+        let answer = minimize_chain(true, || panic!("dropped by the window"), || PostedRequest::Posted);
+        assert_eq!(answer, PostAnswer { request: PostedRequest::Posted, fallback: true });
+        let denied = minimize_chain(true, || panic!("dropped by the window"), || PostedRequest::Refused);
+        assert_eq!(denied, PostAnswer { request: PostedRequest::Failed, fallback: true }, "one call is not every call");
+        let both = minimize_chain(false, || PostedRequest::Refused, || PostedRequest::Refused);
+        assert_eq!(both.request, PostedRequest::Refused);
+        let answer = minimize_chain(false, || PostedRequest::Posted, || panic!("the command was taken"));
+        assert_eq!(answer, PostAnswer { request: PostedRequest::Posted, fallback: false });
     }
 
     #[test]

@@ -53,6 +53,7 @@ pub use history_words::*;
 pub use key_names::{
     KEY_ALT, KEY_CTRL, KEY_ENTER, KEY_ESCAPE, KEY_SHIFT, KEY_SPACE, KEY_UP_DOWN, KEY_WIN,
     KeyPart, chord_keys, combo_parts, install_legend, key_text, layout_legend, pointer_part, wheel_part,
+    windows_shortcut,
 };
 pub use magnet_words::{ctrl_hint_words, magnet_tip};
 pub use menu_names::{
@@ -60,7 +61,8 @@ pub use menu_names::{
     APP_ICON, HEXWAY_SETTINGS, HIVE_ALL_ON_SCREEN, JUMP_FREQUENT, JUMP_ITEM_GONE, JUMP_MORE, JUMP_OPEN, JUMP_RECENT, JUMP_REMOVE,
     JUMP_REMOVED, JUMP_TASKS, MOVE_BAR,
     PIN_ALREADY, PIN_NO_PROGRAM, PIN_TO_BAR, PIN_TO_DOCK, PIN_TO_START, PIN_WITH_OPTIONS, TASK_MANAGER, UNPIN_FROM_BAR, UNPIN_FROM_DOCK,
-    OPEN_FILE_LOCATION, PINS_UPDATED, UPDATE_PIN,
+    MOVE_TO_SCREEN, OPEN_FILE_LOCATION, PINS_UPDATED, UPDATE_PIN, WINDOW_MAXIMIZE, WINDOW_MINIMIZE, WINDOW_RESTORE, WINDOW_SNAP_LEFT,
+    WINDOW_SNAP_RIGHT,
 };
 pub use overlay_words::*;
 pub use panel_words::tab_name;

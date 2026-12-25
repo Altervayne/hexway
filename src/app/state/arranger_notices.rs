@@ -20,7 +20,7 @@ use crate::app::windows::request_follow::{ArrangeAct, Unanswered, mark_refused, 
 use crate::app::windows::restore_check::{CheckAct, CheckAction, LookFacts, check_action};
 use crate::locale::Catalog;
 use crate::platform::{
-    ForeignWindow, minimize_async, switch_back, trace_look, window_cloaked, window_hidden,
+    ForeignWindow, is_ghost, minimize_async, switch_back, trace_look, window_cloaked, window_hidden,
 };
 use crate::ui::copy::Phrase;
 
@@ -29,6 +29,10 @@ impl AppState {
     /// remembered as refusing here; that is for a request every call of which
     /// was refused (`remember_refused`).
     pub(super) fn say_refused(&mut self, window: ForeignWindow, act: ArrangeAct) {
+        // Windows' own picture of a hung window refuses, not its app.
+        if is_ghost(window) {
+            return self.say_hung(window, act);
+        }
         let name = self.arranged_name(window);
         let line = refused_line(name.clone(), act);
         self.say_on_chip(name, line);
@@ -116,7 +120,9 @@ impl AppState {
     /// Remember that `window` refuses Hexway, so the menus say why and its
     /// close row is withdrawn.
     pub(super) fn remember_refused(&mut self, window: ForeignWindow) {
-        mark_refused(&mut self.windows.refused, window);
+        if !is_ghost(window) {
+            mark_refused(&mut self.windows.refused, window);
+        }
     }
 
     /// Wait for the next request to run out of time, if any is out.

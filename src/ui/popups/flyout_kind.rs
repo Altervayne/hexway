@@ -8,6 +8,8 @@ use crate::ui::motion::{HOVER, MENU, MotionToken, PANEL};
 
 /// The Quick Link menu's rows, tighter than other menus', as Windows' own.
 const QUICK_LINK_ROW: f32 = 32.0;
+/// The rows of the menu of the window a top bar names, as an app's own menus.
+const APP_MENU_ROW: f32 = 28.0;
 /// A row of a menu that carries a jump list.
 pub(super) const JUMP_ROW: f32 = 32.0;
 
@@ -31,12 +33,14 @@ pub enum FlyoutKind {
     BarMenu,
     /// Windows' Quick Link menu, from a right-click on Start or Win+X.
     QuickLink,
+    /// The menu of the window a top bar names, from the name.
+    AppMenu,
 }
 
 impl FlyoutKind {
     pub(super) fn width(self) -> f32 {
         match self {
-            FlyoutKind::Menu | FlyoutKind::BarMenu | FlyoutKind::QuickLink => 240.0,
+            FlyoutKind::Menu | FlyoutKind::BarMenu | FlyoutKind::QuickLink | FlyoutKind::AppMenu => 240.0,
             FlyoutKind::Picker | FlyoutKind::Overflow => 280.0,
             FlyoutKind::Tip => super::preview_mode::TIP_WIDEST,
             FlyoutKind::Capture => 440.0,
@@ -49,13 +53,20 @@ impl FlyoutKind {
     pub(super) fn row_height(self) -> f32 {
         match self {
             FlyoutKind::QuickLink => QUICK_LINK_ROW,
+            FlyoutKind::AppMenu => APP_MENU_ROW,
             _ => ROW,
         }
     }
 
     /// Whether the surface sizes to its words, as a menu does.
     pub(super) fn fits_words(self) -> bool {
-        matches!(self, FlyoutKind::Menu | FlyoutKind::BarMenu | FlyoutKind::QuickLink)
+        matches!(self, FlyoutKind::Menu | FlyoutKind::BarMenu | FlyoutKind::QuickLink | FlyoutKind::AppMenu)
+    }
+
+    /// Whether it opens under the cell it opens from, its leading edge on the
+    /// cell's, and scrolls on a screen too short for it.
+    pub fn hangs_from_cell(self) -> bool {
+        matches!(self, FlyoutKind::QuickLink | FlyoutKind::AppMenu)
     }
 
     /// How the surface arrives and leaves: a panel for the picker, a hive's
@@ -64,7 +75,7 @@ impl FlyoutKind {
     pub fn motion(self) -> MotionToken {
         match self {
             FlyoutKind::Picker | FlyoutKind::Capture | FlyoutKind::Naming => PANEL,
-            FlyoutKind::Menu | FlyoutKind::BarMenu | FlyoutKind::QuickLink | FlyoutKind::Overflow | FlyoutKind::HiveCard => {
+            FlyoutKind::Menu | FlyoutKind::BarMenu | FlyoutKind::QuickLink | FlyoutKind::AppMenu | FlyoutKind::Overflow | FlyoutKind::HiveCard => {
                 MENU
             }
             FlyoutKind::Tip => HOVER,
@@ -73,11 +84,11 @@ impl FlyoutKind {
 }
 
 impl WindowFlyout {
-    /// How its rows sit: a Quick Link menu taller than its `room` scrolls its
-    /// rows, whole, as many at once as fit.
+    /// How its rows sit: a menu hanging from its cell, taller than its
+    /// `room`, scrolls its rows, whole, as many at once as fit.
     pub(super) fn row_look(&self) -> RowLook {
         let row = if self.jump_rows { JUMP_ROW } else { self.kind.row_height() };
-        let Some(room) = self.room.filter(|_| self.kind == FlyoutKind::QuickLink) else {
+        let Some(room) = self.room.filter(|_| self.kind.hangs_from_cell()) else {
             return RowLook { row, ..RowLook::LIST };
         };
         let all = RowLook { row, most_shown: usize::MAX, actions_scroll: false };
@@ -127,7 +138,7 @@ mod tests {
         for kind in [FlyoutKind::Picker, FlyoutKind::Capture, FlyoutKind::Naming] {
             assert_eq!(kind.motion(), PANEL, "{kind:?}");
         }
-        let menus = [FlyoutKind::Menu, FlyoutKind::BarMenu, FlyoutKind::QuickLink, FlyoutKind::Overflow, FlyoutKind::HiveCard];
+        let menus = [FlyoutKind::AppMenu, FlyoutKind::Menu, FlyoutKind::BarMenu, FlyoutKind::QuickLink, FlyoutKind::Overflow, FlyoutKind::HiveCard];
         for kind in menus {
             assert_eq!(kind.motion(), MENU, "{kind:?}");
         }

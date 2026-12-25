@@ -4,6 +4,11 @@
 //! partition the band, while Start anchors to what was drawn.
 
 // Submodules.
+mod app_name;
+#[cfg(test)]
+mod app_name_picture_tests;
+#[cfg(test)]
+mod app_name_tests;
 mod arrange;
 mod axis_rect;
 mod badge_state;
@@ -116,7 +121,7 @@ pub use dock::{Magnify, PointerPlace};
 pub use metrics::band_thickness;
 pub(in crate::ui) use metrics::TOP_CLOCK_ALONE;
 pub use drag_merge::{MergeDrop, MergeTarget};
-pub use pointer::{PointerEvent, StartAnchor};
+pub use pointer::{InputOutcome, PointerEvent, StartAnchor};
 pub use media_fit::MediaFit;
 pub(crate) use media_fit::{media_button, title_area};
 pub use status_input::{StatusGesture, StatusPointer};

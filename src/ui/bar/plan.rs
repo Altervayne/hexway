@@ -43,6 +43,8 @@ pub(super) struct PlanContext<'plan> {
     pub(super) compact_chips: bool,
     /// A top bar's clock shows its time alone.
     pub(super) drop_date: bool,
+    /// Nothing is left to give way: a top bar's app name is cut.
+    pub(super) last_step: bool,
 }
 
 impl PlanContext<'_> {
@@ -124,8 +126,9 @@ impl Plan {
                 .iter()
                 .enumerate()
                 .filter(|(_, module)| footprint(module.kind, spec, compact).is_some())
-                // The chips are placed once the media controls are.
-                .filter(|(_, module)| !matches!(module.kind, ModuleKind::Chip(..)))
+                // The chips are placed once the media controls are, and the
+                // app's name after them.
+                .filter(|(_, module)| !matches!(module.kind, ModuleKind::Chip(..) | ModuleKind::AppName(_)))
                 .filter(|(_, module)| !(drop_telemetry && module.kind == ModuleKind::Telemetry))
                 .filter(|(_, module)| !(drop_world && matches!(module.kind, ModuleKind::WorldClocks(_))))
                 .filter(|(_, module)| match module.kind {

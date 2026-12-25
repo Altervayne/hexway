@@ -222,6 +222,9 @@ pub enum ModuleKind {
     RecordingDot,
     /// A top bar's cell for the run under way, or for the watched windows.
     Chip(crate::ui::widgets::BarChipKind, crate::ui::widgets::ChipSize),
+    /// A top bar's name of the app in front on its screen, by the whole
+    /// name's room.
+    AppName(u16),
 }
 
 // ################

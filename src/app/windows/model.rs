@@ -231,8 +231,8 @@ impl WindowModel {
     }
 
     /// A hung window's ghost stands in for it, or the window for its ghost:
-    /// the newcomer takes the other's place in the list, its app and its
-    /// attention, so it keeps its button.
+    /// the newcomer takes the other's place in the list, its app, its
+    /// attention and when it was last in front, so it keeps its button.
     pub(in crate::app) fn replaced(&mut self, old: isize, new: isize) {
         let Some(old_entry) = self.entry(old).cloned() else {
             return;
@@ -240,6 +240,7 @@ impl WindowModel {
         if let Some(entry) = self.entries.iter_mut().find(|entry| entry.bits() == new) {
             entry.serial = old_entry.serial;
             entry.attention = old_entry.attention;
+            entry.last_active = entry.last_active.max(old_entry.last_active);
             if entry.identity.is_none() {
                 entry.identity = old_entry.identity;
             }

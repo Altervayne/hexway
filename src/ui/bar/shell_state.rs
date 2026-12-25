@@ -115,6 +115,7 @@ impl Bar {
             ModuleKind::RecordingDot => CardTarget::RecordingDot,
             ModuleKind::Chip(kind, _) => CardTarget::BarChip(kind),
             ModuleKind::StartButton
+            | ModuleKind::AppName(_)
             | ModuleKind::WindowList
             | ModuleKind::Media
             | ModuleKind::Telemetry => {

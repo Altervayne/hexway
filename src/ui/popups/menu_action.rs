@@ -1,8 +1,10 @@
 //! What a window list surface's action rows do: a window's, an app's or a
 //! hive's menu, the bar's own menu, the run chip's, the Quick Link menu's,
-//! and the capture panel's and the naming popover's buttons.
+//! the menu of the window a top bar names, and the capture panel's and the
+//! naming popover's buttons.
 
 // -- Crate Imports --
+use super::app_menu::WindowAct;
 use super::quick_link::QuickLinkItem;
 use crate::locale::TextKey;
 use crate::ui::RunChipAction;
@@ -125,6 +127,8 @@ pub enum MenuAction {
     JumpItem(u16),
     JumpMore(u8),
     JumpRemove(u16),
+    /// The menu of the window a top bar names: one of its rows.
+    Window(WindowAct),
 }
 
 impl MenuAction {

@@ -84,6 +84,8 @@ pub struct AppState {
     pub(super) runs: Runs,
     /// Other processes' windows, as the window list sees them.
     pub(super) windows: WindowTracking,
+    /// The app each top bar names, and its window's menu.
+    pub(super) app_menus: super::app_menu::AppMenus,
     /// Hives: bindings, put-back records, the switch under way, hotkeys.
     pub(super) hives: HiveState,
     /// The window list's picker, menus and overflow list: one window.

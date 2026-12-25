@@ -25,7 +25,8 @@ pub(super) const MENU_WIDEST: f32 = 336.0;
 const MENU_STEP: f32 = 4.0;
 /// A menu row's label inset, and the room after it.
 pub(super) const LABEL_INSET: f32 = 12.0;
-/// A label's inset after the icon column of a menu carrying a jump list:
+/// A label's inset after the icon column of a menu carrying a jump list, or
+/// of a window's own menu:
 /// a 16 DIP icon 8 in, then the label.
 const ICON_COLUMN_INSET: f32 = 36.0;
 pub(super) const LABEL_END: f32 = 8.0;
@@ -128,7 +129,7 @@ impl WindowFlyout {
 
     /// Where a row's label starts, from the row's left.
     pub(super) fn label_inset(&self) -> f32 {
-        if self.jump_rows { ICON_COLUMN_INSET } else { LABEL_INSET }
+        if self.jump_rows || self.kind == FlyoutKind::AppMenu { ICON_COLUMN_INSET } else { LABEL_INSET }
     }
 
     /// Fit the rows' words with `measure`, before the surface is sized.
@@ -154,7 +155,7 @@ impl WindowFlyout {
                     .filter_map(|row| match row {
                         FlyoutRow::Action { label, action, .. } => {
                             let opens = if action.opens_submenu() { OPENS_ROOM } else { 0.0 };
-                            Some(measure(label, TextStyle::Body) + opens)
+                            Some(measure(label, TextStyle::Body) + opens + self.shortcut_room(*action, measure))
                         }
                         FlyoutRow::Note { text } => Some(measure(text, TextStyle::Caption)),
                         FlyoutRow::JumpHeader { name, .. } => Some(measure(name, TextStyle::Body)),

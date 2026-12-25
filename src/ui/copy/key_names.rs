@@ -126,6 +126,13 @@ pub fn key_text(key: KeyRef, by_place: bool, catalog: &Catalog, legend: &dyn Fn(
     }
 }
 
+/// One of Windows' own shortcuts written out: the `held` keys, then `key`.
+pub fn windows_shortcut(held: &[TextKey], key: KeyRef, catalog: &Catalog) -> String {
+    let mut keys: Vec<String> = held.iter().map(|name| catalog.text(*name).to_owned()).collect();
+    keys.push(key_text(key, false, catalog, &|_| None));
+    keys.join(KEY_JOIN)
+}
+
 /// What the keyboard layout in use prints on the digit-row key at `place`,
 /// asked at each draw from the function the application installed.
 pub fn layout_legend(place: u8) -> Option<char> {

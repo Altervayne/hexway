@@ -49,8 +49,8 @@ pub struct InputOutcome {
     pub pressed: bool,
     /// The press landed on an element whose click opens Start.
     pub pressed_start_toggle: bool,
-    /// The press landed on an element whose click opens a status panel:
-    /// the action that opens it.
+    /// The press landed on an element whose click opens a status panel, or
+    /// whose press opens the app's menu: the action that opens it.
     pub pressed_opens: Option<WidgetAction>,
     /// A left press went down on a window button.
     pub window_press: Option<WindowButtonHit>,
@@ -149,7 +149,8 @@ impl Bar {
                         WidgetAction::OpenCalendar
                         | WidgetAction::OpenQuickSettings
                         | WidgetAction::OpenTray
-                        | WidgetAction::OpenHistory,
+                        | WidgetAction::OpenHistory
+                        | WidgetAction::OpenAppMenu,
                     ) => click,
                     Some(WidgetAction::OpenMedia) => (media_part == Some(MediaPart::Title)).then_some(WidgetAction::OpenMedia),
                     _ => None,

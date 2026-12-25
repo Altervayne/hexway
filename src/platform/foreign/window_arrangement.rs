@@ -34,6 +34,8 @@ use crate::platform::monitor::{ScreenRectangle, enumerate_monitors};
 /// How long a move across scales waits for the window's scale to follow.
 const SCALE_WAIT: Duration = Duration::from_millis(250);
 const SCALE_POLL: Duration = Duration::from_millis(10);
+/// The longest a maximize waits for the front to pass to a window.
+const FRONT_WAIT: Duration = Duration::from_millis(250);
 
 // ###########
 // # Request #
@@ -213,6 +215,23 @@ fn leave_minimized_or_maximized(handle: HWND) -> Option<Denied> {
     denied.then_some(Denied)
 }
 
+/// While the front passes from one process to another no window has it: wait
+/// for the one that takes it, 250 ms at most, so a window just brought forward
+/// counts as in front. Worker only, and only for a window given the front just
+/// before: a run of windows that wait one after another holds the worker up.
+pub fn wait_for_a_front() {
+    // SAFETY: reads which window is in front.
+    wait_while(|| unsafe { GetForegroundWindow() }.is_invalid(), FRONT_WAIT);
+}
+
+/// Wait while `none` holds, for `most` at most.
+fn wait_while(none: impl Fn() -> bool, most: Duration) {
+    let deadline = Instant::now() + most;
+    while none() && Instant::now() < deadline {
+        std::thread::sleep(SCALE_POLL);
+    }
+}
+
 /// Whether the window, or the window owning it, is in front.
 pub(super) fn is_in_front(handle: HWND) -> bool {
     // SAFETY: reads of the foreground and of the owner chain.
@@ -270,4 +289,37 @@ pub(in crate::platform) fn overlaps(first: ScreenRectangle, second: ScreenRectan
         && second.left < first.right
         && first.top < second.bottom
         && second.top < first.bottom
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{FRONT_WAIT, wait_while};
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn the_wait_for_a_front_ends_with_the_front_or_its_time_and_costs_nothing_with_one() {
+        let begun = Instant::now();
+        wait_while(|| true, Duration::from_millis(60));
+        assert!(begun.elapsed() >= Duration::from_millis(60), "no front at all");
+        let asked = Cell::new(0);
+        let none_for = |times: u32| {
+            asked.set(0);
+            wait_while(
+                || {
+                    asked.set(asked.get() + 1);
+                    asked.get() <= times
+                },
+                Duration::from_secs(60),
+            );
+            asked.get()
+        };
+        assert_eq!(none_for(0), 1, "a front is there: asked once, no wait");
+        assert_eq!(none_for(2), 3, "it came");
+        assert_eq!(FRONT_WAIT, Duration::from_millis(250));
+    }
 }

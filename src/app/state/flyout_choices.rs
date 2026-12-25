@@ -16,7 +16,8 @@ impl AppState {
     /// The open surface follows what it shows: the picker drops a window
     /// that closed and moves its mark on, closing with the last one (a
     /// member's pick also with its hive); the overflow list follows the bar;
-    /// a menu closes when its app's windows are no longer the ones it showed;
+    /// a menu closes when its app's windows are no longer the ones it showed,
+    /// and the menu a top bar's name opens follows its window;
     /// a pin's tip stays until the pin has a window; any surface closes with
     /// its bar.
     pub(super) fn refresh_open_flyout(&mut self) {
@@ -85,6 +86,7 @@ impl AppState {
                 }
                 rows
             }
+            Refresh::AppMenu => return self.refresh_app_menu(),
             Refresh::Keep => return,
             Refresh::Close => Vec::new(),
         };
@@ -177,7 +179,8 @@ impl AppState {
                 }
             }
             FlyoutChoice::Action(menu_action) => {
-                if self.run_hive_choice(menu_action, bar, hit)
+                if self.run_app_menu_choice(menu_action)
+                    || self.run_hive_choice(menu_action, bar, hit)
                     || self.run_bar_menu_choice(menu_action, bar, hit)
                 {
                     return;

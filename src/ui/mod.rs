@@ -36,13 +36,14 @@ pub use bar::{
     CallKind, CallShown, LaneState, OverlayShown, ProgressShown, SlotBadge, overlay_picture_key, progress_percent,
 };
 pub use bar::{
-    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, ModuleKind,
+    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, InputOutcome, MemberRow, MergeDrop, MergeTarget, ModuleKind,
     Magnify, PointerEvent, PointerPlace, StartAnchor, StartSlice, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
     SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
 #[cfg(test)]
 pub(crate) use popups::LINK_ROWS;
 pub use popups::JUMP_HEIGHTS;
+pub use popups::{AppMenuFacts, OtherScreen, Side, WindowAct, WindowBar, app_menu_rows};
 pub use popups::{HoverAt, HoverStep, QuickLinkFacts, QuickLinkItem, QuickLinkScope, hover_step, quick_link_rows};
 pub use popups::{
     CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,
@@ -70,7 +71,7 @@ pub use start::{
 pub use start::{AccountPickerEvent, AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
 pub use start::{JumpAsk, StartJumpList, jump_heading};
 pub use start::head_overhang;
-pub use widgets::{AVATAR_SIDE, BAR_CHIP_TEXT, BarChip, BarChips};
+pub use widgets::{APP_NAME_TEXT, AVATAR_SIDE, BAR_CHIP_TEXT, BarChip, BarChips};
 pub use start::{AnswerSources, Prefill, TileGlyph, button_face};
 pub use status::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,

@@ -64,6 +64,7 @@ impl Placing<'_> {
             media: media.filter(|_| !step.drop_media),
             compact_chips: step.compact_chips,
             drop_date: step.drop_date,
+            last_step: step.drop_media,
             floor: 0.0,
             tray_fold: step.tray_fold,
             tray_hidden: self.tray.hidden,
@@ -80,6 +81,7 @@ impl Placing<'_> {
             None => context.frame.end_margin,
         };
         plan.place_chips(context, end);
+        plan.place_app_name(context, start);
         let run = plan.centred_run(context, lo);
         let room = if self.spec.is_centred() {
             Plan::centred_list_room(context, run, !self.start_items.is_empty())

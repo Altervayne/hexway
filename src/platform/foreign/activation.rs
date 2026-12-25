@@ -17,13 +17,14 @@ use std::sync::OnceLock;
 // -- Windows Imports --
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, GetLastError, LPARAM, WIN32_ERROR, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, GetLastActivePopup, IsIconic, PostMessageW, RegisterWindowMessageW,
+    AllowSetForegroundWindow, GetForegroundWindow, IsIconic, PostMessageW, RegisterWindowMessageW,
     SW_RESTORE, SetForegroundWindow, ShowWindowAsync, SwitchToThisWindow,
 };
 use windows::core::w;
 
 // -- Crate Imports --
 use super::foreign_window::{ForeignWindow, is_cloaked};
+use super::window_dialogs::{dialog_of, window_to_front};
 use super::window_requests::{PostedRequest, trace_call};
 use crate::platform::tray::{trace_elevation_probe, trace_foreground_grant};
 
@@ -73,11 +74,7 @@ pub fn bring_forward(window: ForeignWindow) -> Activation {
         restore_minimized(posted, elevated, || switch_back(window))
     });
     // SAFETY: asks for the foreground; nothing waits on the window.
-    let taken = unsafe {
-        let popup = GetLastActivePopup(handle);
-        let target = if popup.0.is_null() { handle } else { popup };
-        SetForegroundWindow(target).as_bool()
-    };
+    let taken = unsafe { SetForegroundWindow(window_to_front(handle, minimized)).as_bool() };
     match restoration {
         Some(Restoration::Watch { switched }) => Activation::Elevated { taken, switched },
         _ if taken => Activation::Activated,
@@ -136,9 +133,10 @@ fn switch_unless_hung(hung: bool, switch: impl FnOnce()) {
     }
 }
 
-/// Give the focus back to `window` when it is still there, not minimized and
-/// on this desktop: a surface that took the focus closes without choosing a
-/// window. Otherwise the focus stays where Windows puts it.
+/// Give the focus back to `window`, or to the dialog it has up, when it is
+/// still there, not minimized and on this desktop: a surface that took the
+/// focus closes without choosing a window. Otherwise the focus stays where
+/// Windows puts it.
 pub fn return_focus(window: ForeignWindow) {
     if !window.is_alive() || is_cloaked(window.handle()) {
         return;
@@ -147,8 +145,18 @@ pub fn return_focus(window: ForeignWindow) {
     // waits on the window.
     unsafe {
         if !IsIconic(window.handle()).as_bool() {
-            let _ = SetForegroundWindow(window.handle());
+            let _ = SetForegroundWindow(window_to_front(window.handle(), false));
         }
+    }
+}
+
+/// Give the front back to the dialog that holds `window`, when a change of the
+/// window's own state put the window itself in front of it.
+pub fn refocus_dialog(window: ForeignWindow) {
+    // SAFETY: reads which window is in front.
+    let itself = unsafe { GetForegroundWindow() } == window.handle();
+    if itself && dialog_of(window.handle()).is_some() {
+        return_focus(window);
     }
 }
 

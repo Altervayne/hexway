@@ -31,6 +31,8 @@ pub(in crate::app) enum Refresh {
     CheckMenu(u64),
     /// Rebuild the card of the hive whose button has this key.
     CardRows(u64),
+    /// The menu of the window a top bar names follows that window.
+    AppMenu,
     /// Leave the surface as it is.
     Keep,
     Close,
@@ -74,6 +76,7 @@ pub(in crate::app) fn refresh_of(
             Some((key, _)) => Refresh::CardRows(key),
             None => Refresh::Close,
         },
+        FlyoutKind::AppMenu => Refresh::AppMenu,
         FlyoutKind::Capture | FlyoutKind::Naming | FlyoutKind::BarMenu | FlyoutKind::QuickLink => Refresh::Keep,
     }
 }
@@ -122,6 +125,7 @@ mod tests {
             FlyoutKind::Capture,
             FlyoutKind::Naming,
             FlyoutKind::BarMenu,
+            FlyoutKind::AppMenu,
             FlyoutKind::QuickLink,
         ];
         for kind in kinds {

@@ -16,9 +16,11 @@ mod taskbar_rule;
 mod thumbnail;
 mod window_arrangement;
 mod window_changes;
+mod window_dialogs;
 mod window_enumeration;
 mod window_hits;
 mod window_icon;
+mod window_menu_state;
 mod window_snapshot;
 mod window_stacking;
 mod window_identity;
@@ -27,7 +29,7 @@ mod window_requests;
 mod window_watch;
 
 pub use activation::{
-    Activation, accepts_messages, allow_foreground, bring_forward, return_focus, switch_back,
+    Activation, accepts_messages, allow_foreground, bring_forward, refocus_dialog, return_focus, switch_back,
 };
 pub(in crate::platform) use activation::grant_foreground;
 pub use window_requests::{
@@ -45,13 +47,14 @@ pub use peek::{LivePeek, end_any_peek};
 pub use shell_surface::{ShellSurfaceKind, traced_foreground, traced_window_of};
 pub(in crate::platform) use shell_surface::{front_shell_surface, traced_window};
 pub use thumbnail::ThumbnailLink;
-pub use window_arrangement::{PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, place_window};
+pub use window_arrangement::{PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, place_window, wait_for_a_front};
 pub use window_changes::{WindowChange, take_window_changes};
 pub use window_enumeration::{
     Foreground, WindowReading, enumerate_windows, foreground, front_window, is_desktop_window, is_hexway_window, read_window,
 };
 pub use window_hits::{WindowHit, windows_at_freeze};
 pub use window_icon::window_icon;
+pub use window_menu_state::{WindowMenuState, is_ghost, topmost_of, window_menu_state};
 pub(in crate::platform) use foreign_window::{class_of, is_cloaked, is_listed_program, process_of, process_start};
 pub(in crate::platform) use frame_bounds::{outer_rect, visible_rect};
 pub(in crate::platform) use taskbar_rule::{is_immersive_class, is_tracked, read_traits};

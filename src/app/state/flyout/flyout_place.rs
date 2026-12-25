@@ -1,9 +1,10 @@
 //! Where the window list surface sits, and drawing it there: beside the
 //! button it was opened from, off the bar, and past the run chip when the two
 //! would overlap; the chip's own menu sits off the chip instead, on its side
-//! away from the bar, and the Quick Link menu on Start's leading edge, within
-//! its screen's height. The icons its rows draw are asked for at its bar's
-//! scale, apart from the bars' own.
+//! away from the bar, and the Quick Link menu and the one under a top bar's
+//! app name on their cell's leading edge, within the screen's height. The
+//! icons its rows draw are asked for at its bar's scale, apart from the bars'
+//! own.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -17,6 +18,8 @@ use crate::ui::{FlyoutKind, WindowFlyout};
 /// How far a menu opened from Start stands off it, and what of its screen's
 /// height it leaves, past which it scrolls.
 const OFF_START: f32 = 8.0;
+/// How far the menu of the window a top bar names stands off its bar.
+const OFF_NAME: f32 = 4.0;
 const MENU_ROOM: f32 = 16.0;
 
 impl AppState {
@@ -44,9 +47,9 @@ impl AppState {
         let button = anchor.unwrap_or_default();
         let beside = if self.follows_drawn_icon(bar) { bar.stand_over(button).bounds } else { stand.bounds };
         self.flyout.placed_on = anchor;
-        // The Quick Link menu keeps to its screen's room, scrolling past it.
-        let quick_link = self.flyout.flyout.as_mut().filter(|flyout| flyout.kind() == FlyoutKind::QuickLink);
-        if let Some(flyout) = quick_link {
+        // A menu hanging from its cell keeps to its screen's room, scrolling past it.
+        let hanging = self.flyout.flyout.as_mut().filter(|flyout| flyout.kind().hangs_from_cell());
+        if let Some(flyout) = hanging {
             flyout.fit_room(Some(scale.physical_to_logical(work_area.bottom - work_area.top) - MENU_ROOM));
         }
         // Captured first: a card showing a minimized window grows the panel.
@@ -56,15 +59,16 @@ impl AppState {
         };
         let size = flyout.size();
         let (width, height) = (scale.logical_to_physical(size.width), scale.logical_to_physical(size.height));
-        let start = (flyout.kind() == FlyoutKind::QuickLink).then(|| ScreenRectangle {
+        let cell = flyout.kind().hangs_from_cell().then(|| ScreenRectangle {
             left: bar_bounds.left + scale.logical_to_physical(button.left),
             top: bar_bounds.top + scale.logical_to_physical(button.top),
             right: bar_bounds.left + scale.logical_to_physical(button.right),
             bottom: bar_bounds.top + scale.logical_to_physical(button.bottom),
         });
-        let spacing = (scale.logical_to_physical(WindowFlyout::shadow_margin()), scale.logical_to_physical(OFF_START));
-        let placement = match (start, self.chip_menu_anchor(hit, scale)) {
-            (Some(start), _) => leading_placement(edge, start, work_area, (width, height), spacing),
+        let gap = if flyout.kind() == FlyoutKind::AppMenu { OFF_NAME } else { OFF_START };
+        let spacing = (scale.logical_to_physical(WindowFlyout::shadow_margin()), scale.logical_to_physical(gap));
+        let placement = match (cell, self.chip_menu_anchor(hit, scale)) {
+            (Some(cell), _) => leading_placement(edge, cell, work_area, (width, height), spacing),
             (None, Some(plate)) => chip_menu_placement(edge, plate, work_area, (width, height)),
             (None, None) => {
                 let center = (
@@ -136,6 +140,7 @@ impl AppState {
                 }
             }
         }
+        self.follow_app_name(index);
         self.follow_card_anchor(handle);
     }
 

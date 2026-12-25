@@ -119,6 +119,7 @@ impl AppState {
             drag_window,
             runs,
             windows: WindowTracking::default(),
+            app_menus: Default::default(),
             hives: HiveState::default(),
             flyout,
             status_flyout,
