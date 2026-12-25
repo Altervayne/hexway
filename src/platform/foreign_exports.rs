@@ -14,5 +14,6 @@ pub use super::foreign::{
     wait_for_a_front, window_process,
     minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits, WindowHit, windows_at_freeze,
     WindowPresence, switch_target_presence, window_presence, window_presence_bits,
+    PlacedWatch, is_maximized, own_window_dragged, standing_frame, take_placed_windows,
 };
 pub use super::foreign::{LivePeek, ShellSurfaceKind, end_any_peek, traced_foreground, traced_window_of};

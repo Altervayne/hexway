@@ -137,6 +137,11 @@ fn pointer_kind() -> PointerKind {
     kind_from_extra_information(information)
 }
 
+/// Whether a finger made the mouse message being handled.
+pub fn input_is_touch() -> bool {
+    pointer_kind() == PointerKind::Touch
+}
+
 fn kind_from_extra_information(information: usize) -> PointerKind {
     if information & PEN_OR_TOUCH_MASK != PEN_OR_TOUCH_SIGNATURE {
         PointerKind::Mouse

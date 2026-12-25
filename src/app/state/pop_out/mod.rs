@@ -10,6 +10,7 @@
 //! bar the reconcile removes takes them with it.
 
 // Submodules.
+mod dock;
 mod edge_parts;
 mod first_line;
 mod follow;
@@ -28,6 +29,7 @@ use crate::platform::{ScreenRectangle, TimerId};
 use crate::render::{Easing, LogicalPoint, Timing};
 use overlay::EdgeOverlay;
 
+pub(super) use dock::DockWatch;
 pub(super) use rules::{pop_band, region_to_edge};
 
 /// A rest on the edge before the bar shows, the linger after the pointer
@@ -40,6 +42,8 @@ const SLID_TIMER: TimerId = TimerId(42);
 /// How a bar, or an island, slides in, and how it leaves.
 const SHOW: Timing = Timing::new(150, Easing::Decelerate);
 const LEAVE: Timing = Timing::new(200, Easing::Accelerate);
+/// How a dock leaves: as fast as it comes, with its line.
+const DOCK_LEAVE: Timing = Timing::new(150, Easing::Accelerate);
 
 /// What a popped-out bar keeps.
 pub(super) struct PopOut {
@@ -67,6 +71,8 @@ pub(super) struct PopOut {
     /// The parts of its window that take the pointer, in window pixels;
     /// `None` for the whole band.
     region: Option<Vec<ScreenRectangle>>,
+    /// What a dock keeps besides.
+    dock: Option<dock::DockHiding>,
 }
 
 impl PopOut {
@@ -83,7 +89,18 @@ impl PopOut {
             layered: false,
             out: None,
             region: None,
+            dock: None,
         }
+    }
+
+    /// Whether the bar is a dock that hides.
+    pub(super) fn is_dock(&self) -> bool {
+        self.dock.is_some()
+    }
+
+    /// How the bar leaves.
+    fn leave(&self) -> Timing {
+        if self.dock.is_some() { DOCK_LEAVE } else { LEAVE }
     }
 
     /// Whether the bar hides as a whole now, so it repaints nothing. A bar

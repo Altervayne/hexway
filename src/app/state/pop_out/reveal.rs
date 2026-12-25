@@ -11,14 +11,15 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::super::AppState;
 use super::rules::slide_offset;
-use super::{HIDE_TIMER, LEAVE, REST_TIMER, SHOW, SLID_TIMER};
+use super::{HIDE_TIMER, REST_TIMER, SHOW, SLID_TIMER};
 use crate::render::{MotionScale, Presence};
 
 impl AppState {
     /// Show the popped-out bar at `index`, from wherever it is; never under
-    /// a screen tool, which holds every bar as it stands.
+    /// a screen tool, which holds every bar as it stands, and never a dock
+    /// under an open Start, whose close asks for it again.
     pub(in crate::app::state) fn show_popped(&mut self, index: usize) {
-        let held = self.screen_tool.holds_bars();
+        let held = self.screen_tool.holds_bars() || self.start_over_dock(index);
         let Some(pop) = self.bars[index].pop.as_mut().filter(|_| !held) else {
             return;
         };
@@ -31,12 +32,14 @@ impl AppState {
         }
         pop.shown = true;
         pop.rest_from = None;
-        if let Some(overlay) = pop.overlay.as_mut() {
+        // A dock's line fades as it comes.
+        if let Some(overlay) = pop.overlay.as_mut().filter(|_| pop.dock.is_none()) {
             overlay.hide();
         }
         let handle = self.bars[index].handle;
         handle.stop_timer(SLID_TIMER);
         handle.stop_timer(REST_TIMER);
+        self.dock_slides(index);
         self.apply_pop_region(index);
         self.draw_bar_now(index);
         let instance = &mut self.bars[index];
@@ -52,7 +55,7 @@ impl AppState {
 
     /// Hide the popped-out bar at `index`: it slides out, and its edge takes
     /// the pointer again once the slide ends.
-    fn hide_popped(&mut self, index: usize) {
+    pub(super) fn hide_popped(&mut self, index: usize) {
         let instance = &mut self.bars[index];
         let Some(pop) = instance.pop.as_mut() else {
             return;
@@ -66,16 +69,18 @@ impl AppState {
         }
         pop.shown = false;
         pop.hide_armed = false;
+        let timing = pop.leave();
         let offset = slide_offset(instance.spec.edge, instance.spec.band_thickness_logical);
         let left = instance
             .surface
-            .set_presence(Presence::LeaveTo { offset, timing: LEAVE }, self.motion_scale)
+            .set_presence(Presence::LeaveTo { offset, timing }, self.motion_scale)
             .and_then(|()| instance.surface.commit());
         let handle = instance.handle;
         if let Err(error) = left {
             self.note_render_failure("bar slide failed", &error);
         }
-        let slide = self.motion_scale.apply(LEAVE).duration;
+        self.dock_slides(index);
+        let slide = self.motion_scale.apply(timing).duration;
         if slide.is_zero() || handle.start_interval_timer(SLID_TIMER, slide).is_err() {
             self.on_slid(index);
         }
@@ -92,10 +97,11 @@ impl AppState {
         if pop.layered {
             return;
         }
+        let timing = pop.leave();
         let offset = slide_offset(instance.spec.edge, instance.spec.band_thickness_logical);
         let hidden = instance
             .surface
-            .set_presence(Presence::LeaveTo { offset, timing: LEAVE }, MotionScale::Off)
+            .set_presence(Presence::LeaveTo { offset, timing }, MotionScale::Off)
             .and_then(|()| instance.surface.commit());
         if let Err(error) = hidden {
             self.note_render_failure("bar slide failed", &error);
@@ -107,6 +113,7 @@ impl AppState {
     pub(super) fn on_slid(&mut self, index: usize) {
         self.bars[index].handle.stop_timer(SLID_TIMER);
         if self.bars[index].pop.as_ref().is_some_and(|pop| !pop.shown) {
+            self.dock_slid(index);
             self.apply_pop_region(index);
             self.show_edge_line(index);
         }
@@ -138,8 +145,9 @@ impl AppState {
         pop.hide_armed = true;
         let linger = Duration::from_millis(u64::from(pop.settings.hide_delay_ms));
         if instance.handle.start_interval_timer(HIDE_TIMER, linger).is_err() {
-            self.on_hide_due(index);
+            return self.on_hide_due(index);
         }
+        self.dock_lingers(index);
     }
 
     /// The linger ended: the bar hides, unless something holds it or the
@@ -148,6 +156,9 @@ impl AppState {
         self.bars[index].handle.stop_timer(HIDE_TIMER);
         if let Some(pop) = self.bars[index].pop.as_mut() {
             pop.hide_armed = false;
+            if pop.dock.is_some() {
+                return self.dock_linger_ended(index);
+            }
         }
         if !self.pop_held(index) && !self.pointer_on_bar(index) {
             self.hide_popped(index);

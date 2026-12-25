@@ -8,13 +8,13 @@
 // -- Crate Imports --
 use super::bars::EffectiveBar;
 use crate::config::docking::DockEdge;
-use crate::config::look::{BarForm, BarWidth, DockStart};
-use crate::config::screens::{BarModule, BarVisibility};
+use crate::config::look::{BarForm, BarWidth, DockRoom, DockStart, EffectiveDock};
+use crate::config::screens::{BarModule, BarVisibility, IslandsReveal};
 use crate::config::windows::BarAlignment;
 
 /// The dock's and the top bar's thickness, in DIPs: the dock's holds its
 /// plate at every size step, so an app opening never moves the desktop.
-const DOCK_THICKNESS: f32 = 88.0;
+const DOCK_THICKNESS: f32 = DockRoom::Stays.strip();
 const TOP_BAR_THICKNESS: f32 = 32.0;
 
 /// Which bar of its screen a bar is.
@@ -26,6 +26,21 @@ pub enum BarPart {
     Dock,
     /// The strip along the top of a screen in dock form.
     TopBar,
+}
+
+/// How the two parts of a screen in dock form stand, for what weighs the
+/// screen's one bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DockStand {
+    /// Whether the dock leaves the screen at times. The top bar never does.
+    pub hides: bool,
+    /// The part Start sits on.
+    pub start: DockStart,
+}
+
+impl DockStand {
+    /// Any other form's: nothing to weigh.
+    pub(super) const NONE: DockStand = DockStand { hides: false, start: DockStart::Dock };
 }
 
 impl BarPart {
@@ -63,6 +78,13 @@ impl EffectiveBar {
             BarPart::TopBar => (DockEdge::Top, TOP_BAR_THICKNESS, BarAlignment::Left),
             BarPart::Whole | BarPart::Dock => (DockEdge::Bottom, DOCK_THICKNESS, BarAlignment::Centred),
         };
+        // A dock comes and goes as one, and carries no status to keep out.
+        let mut pop_out = self.pop_out;
+        if part == BarPart::Dock && self.dock.hides {
+            pop_out.visibility = BarVisibility::PopOut;
+            pop_out.islands_reveal = IslandsReveal::Together;
+            pop_out.keep_status_visible = false;
+        }
         EffectiveBar {
             part,
             edge,
@@ -71,17 +93,19 @@ impl EffectiveBar {
             width: BarWidth::DEFAULT,
             alignment,
             lineup: self.lineup.only(|module| part.holds(module, start)),
+            pop_out,
             ..*self
         }
     }
 }
 
-/// A screen in dock form shows its bars always, whatever its keys say, so
-/// Start counts as reachable. Its edge stays the one its keys give: the
+/// A screen in dock form takes how it comes and goes from `dock`, whatever
+/// its own visibility says. Its edge stays the one its keys give: the
 /// settings write that one back, and it applies again under another form.
-pub(super) fn settle_dock_form(bar: &mut EffectiveBar) {
+pub(super) fn settle_dock_form(bar: &mut EffectiveBar, dock: &EffectiveDock) {
     if bar.is_dock_form() {
         bar.pop_out.visibility = BarVisibility::Always;
+        bar.dock = DockStand { hides: dock.room.hides(), start: dock.start };
     }
 }
 

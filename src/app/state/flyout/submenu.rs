@@ -99,7 +99,7 @@ impl AppState {
             return;
         };
         let (dpi, edge) = (bar.dpi, bar.spec.edge);
-        let work_area = bar.stand().work_area;
+        let work_area = bar.stand_among(&self.bars).work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
         let measure = self.render_device.text_core().measure_context();
         let Some(child) = self.flyout.flyout.as_mut().and_then(WindowFlyout::child_mut) else {

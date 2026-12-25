@@ -149,7 +149,7 @@ impl AppState {
             Some(island) if layered => self.hiding_islands(index).contains(&island),
             _ => !shown,
         };
-        if !hidden || self.pointer_near_edge(index) {
+        if !hidden || self.start_over_dock(index) || self.pointer_near_edge(index) {
             return;
         }
         self.show_popped_at(index, island);

@@ -12,7 +12,7 @@ use crate::config::account::{AccountLayout, NotchSize};
 use crate::config::hives::HiveMode;
 use crate::config::ring::{RingSize, SideButton, shape_token};
 use crate::config::look::{
-    AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, DockStart, KEY_BAND, LanguageSetting, LightSurfaceSetting,
+    AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, DockRoom, DockStart, KEY_BAND, LanguageSetting, LightSurfaceSetting,
     LookPreset, LookStyle, HexColour, MaterialToken, MotionSetting, PanelSide, SECTION_START, SideItem, StartButtonMode,
     StartButtonSearch, SurfaceSetting, object_colours_text,
 };
@@ -50,9 +50,11 @@ pub enum Edit {
     LockLayout(bool),
     /// The shell Terminal opens, by name.
     StartTerminal(TerminalChoice),
-    /// Where a dock screen's Start sits, and whether its icons grow.
+    /// Where a dock screen's Start sits, whether its icons grow, and what it
+    /// does when a window needs its place.
     DockStart(DockStart),
     Magnification(bool),
+    DockRoom(DockRoom),
     #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingSideButton(SideButton),
     #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
@@ -206,6 +208,7 @@ impl Edit {
             Edit::Motion(motion) => motion.token().to_owned(),
             Edit::StartTerminal(choice) => choice.token(),
             Edit::DockStart(start) => start.token().to_owned(),
+            Edit::DockRoom(room) => room.token().to_owned(),
             Edit::RingSideButton(button) => button.token().to_owned(),
             Edit::RingShape(shape) => shape_token(*shape).to_owned(),
             Edit::RingSize(size) => size.token().to_owned(),

@@ -92,6 +92,12 @@ pub(in crate::app) fn still_moving(
     moving.iter().any(|(window, _)| *window == bits)
 }
 
+/// Whether any window of `moving` is being dragged at `now`: one whose drag is
+/// older than the limit only while a mouse button is `held`.
+pub(in crate::app) fn any_moving(moving: &[(isize, Instant)], now: Instant, held: bool) -> bool {
+    moving.iter().any(|(_, began)| held || now.saturating_duration_since(*began) < MOVING_LIMIT)
+}
+
 /// Whether `reading` differs from what `model` knows of its window by its
 /// title alone.
 pub(in crate::app) fn is_title_only_change(model: &WindowModel, reading: &WindowReading) -> bool {

@@ -9,7 +9,8 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::PopOut;
-use crate::config::BarVisibility;
+use super::dock::DockHiding;
+use crate::config::{BarPart, BarVisibility};
 use crate::platform::{BandCause, PopOutRefusal, WindowHandle, check_bar_band, follow_fullscreen};
 
 impl AppState {
@@ -22,12 +23,14 @@ impl AppState {
             .screens
             .iter()
             .position(|screen| screen.monitor.device_name.eq_ignore_ascii_case(&device))?;
-        let bar = *self.settings.effective.screen_bars.get(screen)?;
+        let part = self.bars[index].spec.part;
+        let shown = &self.settings.effective.bars;
+        let bar = *shown.iter().find(|bar| (bar.screen_index, bar.part) == (screen, part))?;
         let monitor = self.settings.screens[screen].monitor.bounds;
         let instance = &mut self.bars[index];
         let dpi = instance.handle.dpi();
         if bar.pop_out.visibility == BarVisibility::Always {
-            if instance.pop.take().is_some() {
+            if instance.pop.take().is_some() || instance.appbar_reservation.is_popped_out() {
                 instance.leave_pop_region();
                 instance.handle.stop_timer(super::HIDE_TIMER);
                 instance.handle.stop_timer(super::REST_TIMER);
@@ -46,6 +49,13 @@ impl AppState {
                     Some(pop) => pop.settings = bar.pop_out,
                     None => instance.pop = Some(PopOut::new(bar.pop_out)),
                 }
+                if bar.part == BarPart::Dock {
+                    if let Some(pop) = instance.pop.as_mut().filter(|_| first) {
+                        pop.dock = Some(DockHiding::new(self.settings.effective.dock.room));
+                    }
+                    self.follow_dock_room(index, first);
+                    return None;
+                }
                 if first && self.pop_out_seen(index) {
                     self.rest_hidden(index);
                 }
@@ -58,7 +68,7 @@ impl AppState {
                 None
             }
             Ok(Err(refusal)) => {
-                if instance.pop.take().is_some() {
+                if instance.pop.take().is_some() || instance.appbar_reservation.is_popped_out() {
                     instance.leave_pop_region();
                     if let Err(error) = instance.stay_out_at(monitor, dpi) {
                         self.note_render_failure("bar resize failed", &error);
@@ -108,10 +118,15 @@ impl AppState {
             };
             if pop.aside != aside {
                 pop.aside = aside;
+                let dock = pop.dock.is_some();
                 self.apply_pop_region(index);
                 // An empty region loses the paints asked for while it holds.
                 if !aside {
                     handle.invalidate_all();
+                }
+                if dock {
+                    self.show_edge_line(index);
+                    self.resettle_dock(index);
                 }
             }
         }
@@ -136,6 +151,8 @@ impl AppState {
         self.screens.pop_refusals = refusals;
         self.follow_fullscreen(BandCause::BarsLaidOut);
         self.follow_pop_out_line();
+        self.follow_dock_watch();
+        self.weigh_docks();
     }
 
     /// The window lists changed: a hidden bar's line follows its beads, and
@@ -146,11 +163,16 @@ impl AppState {
                 continue;
             }
             let called = self.bars[index].bar.newly_called();
+            if called {
+                self.dock_called(index);
+            }
             self.show_for_attention(index, called);
             if self.bars[index].pop.as_ref().is_some_and(|pop| pop.is_hidden() || pop.layered) {
                 self.show_edge_line(index);
             }
         }
         self.release_pop_holds();
+        self.follow_dock_watch();
+        self.weigh_docks();
     }
 }

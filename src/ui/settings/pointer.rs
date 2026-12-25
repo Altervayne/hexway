@@ -24,6 +24,12 @@ const NOTCH: f32 = 64.0;
 impl SettingsView {
     /// Fold one pointer event in.
     pub fn on_pointer(&mut self, event: StartPointerEvent, now: Instant) -> SettingsOutcome {
+        let outcome = self.take_pointer(event, now);
+        self.follow_dock_room_hover(now);
+        outcome
+    }
+
+    fn take_pointer(&mut self, event: StartPointerEvent, now: Instant) -> SettingsOutcome {
         match event {
             StartPointerEvent::Moved { position } => self.pointer_moved(position),
             StartPointerEvent::Exited => {

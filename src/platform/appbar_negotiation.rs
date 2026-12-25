@@ -159,7 +159,7 @@ impl AppbarReservation {
         let placement = window_state_mut(self.window).and_then(|state| state.appbar);
         let taskbar = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: self.window, ..Default::default() };
         let mut asked = vec![(ABM_GETTASKBARPOS, taskbar)];
-        let band = placement.filter(|placement| placement.auto_hide.is_none());
+        let band = placement.filter(AppbarPlacement::reserves);
         asked.extend(band.map(|placement| (ABM_QUERYPOS, query_of(self.window, placement))));
         asked
             .into_iter()

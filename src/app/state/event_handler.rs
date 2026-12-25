@@ -76,6 +76,8 @@ impl WindowEventHandler for AppState {
             || self.on_group_timer(window, timer)
             || self.on_magnify_timer(window, timer)
             || self.on_fullscreen_settle_timer(window, timer)
+            || self.on_dock_still_timer(window, timer)
+            || self.on_picture_timer(window, timer)
             || self.on_colour_settle_timer(window, timer)
             || self.on_touch_timer(window, timer)
             || self.on_start_retry_timer(window, timer)

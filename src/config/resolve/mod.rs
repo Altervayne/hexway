@@ -191,7 +191,8 @@ pub fn resolve_with(
         main_away: context.main_away,
     };
     let (mut screen_bars, kept_screen) = bars::resolve_bars(&inputs, config_file, screens);
-    screen_bars.iter_mut().for_each(parts::settle_dock_form);
+    let dock = EffectiveDock::layered(&config_look.dock, &settings_look.dock);
+    screen_bars.iter_mut().for_each(|bar| parts::settle_dock_form(bar, &dock));
     let start_hotkey = layered(
         config_look.start_hotkey,
         settings_look.start_hotkey,
@@ -200,7 +201,6 @@ pub fn resolve_with(
     let net = context.net.map_or(StartNet::Clear, |facts| {
         reach::apply_net(&mut screen_bars, start_hotkey, &facts)
     });
-    let dock = EffectiveDock::layered(&config_look.dock, &settings_look.dock);
     let bars = parts::shown_bars(&screen_bars, dock.start);
 
     Resolved {

@@ -1,0 +1,29 @@
+//! The words of the dock's Making room row: its ways, and what each does.
+
+// -- Crate Imports --
+use super::look_copy::GROUP_DOCK;
+use super::row_copy::{RowCopy, copy};
+use crate::locale::TextKey;
+
+pub const DOCK_ROOM: RowCopy = copy(
+    GROUP_DOCK,
+    TextKey::new("settings.row.dock_room.label"),
+    TextKey::new("settings.row.dock_room.help"),
+    TextKey::new("settings.row.dock_room.keywords"),
+)
+.with_step(DOCK_ROOM_STEP);
+pub const DOCK_ROOM_STEP: TextKey = TextKey::new("settings.row.dock_room.step");
+
+/// The ways' names, in the row's order.
+pub const DOCK_ROOM_CHOICES: [TextKey; 3] = [
+    TextKey::new("settings.choice.dock_room.moves_aside"),
+    TextKey::new("settings.choice.dock_room.stays"),
+    TextKey::new("settings.choice.dock_room.always_hides"),
+];
+
+/// What each way does, under its name.
+pub const DOCK_ROOM_WORDS: [TextKey; 3] = [
+    TextKey::new("settings.choice.dock_room.moves_aside_words"),
+    TextKey::new("settings.choice.dock_room.stays_words"),
+    TextKey::new("settings.choice.dock_room.always_hides_words"),
+];

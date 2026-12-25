@@ -62,11 +62,12 @@ pub(super) struct BarInstance {
 }
 
 impl BarInstance {
-    /// Build the bar hidden; it shows with its first frame that draws.
+    /// Build the bar hidden; it shows with its first frame that draws. A dock
+    /// about to hide (`hides`) reserves nothing from the start.
     pub(super) fn new(
         render_device: &RenderDevice,
         screen: &KnownScreen,
-        spec: BarSpec,
+        (spec, hides): (BarSpec, bool),
         catalog: &'static Catalog,
     ) -> Result<BarInstance, Error> {
         let monitor = &screen.monitor;
@@ -75,7 +76,7 @@ impl BarInstance {
         let bounds = window_over(spec.edge, placement, overhang);
 
         let window = create_bar_window(bounds)?;
-        let appbar_reservation = reserve_appbar_space(&window, spec.edge, placement, overhang)?;
+        let appbar_reservation = reserve_appbar_space(&window, spec.edge, (placement, overhang), hides)?;
         // The monitor's device name stands for the bar's index, which is not
         // known here.
         trace_start(&format!("bar {} appbar", monitor.device_name), String::new);

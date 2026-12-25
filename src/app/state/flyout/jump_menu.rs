@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_stand::clear_of_docks;
 use super::super::start_close::StartClose;
 use super::jump_worker::{OpenJumpMenu, ShownItem};
 use crate::app::windows::app_lookup::{IdSource, start_app_jump_list_id};
@@ -50,7 +51,7 @@ impl AppState {
         let instance = self.bars.iter().find(|instance| instance.handle == bar);
         let top = instance.is_some_and(|instance| instance.spec.edge == DockEdge::Top);
         let screen = instance.map_or(f32::MAX, |instance| {
-            let area = instance.handle.monitor_work_area().unwrap_or(instance.monitor_bounds);
+            let area = clear_of_docks(&self.bars, instance.monitor_bounds, instance.work_area_beside());
             DpiScale::from_dots_per_inch(instance.dpi).physical_to_logical(area.height())
         });
         let slot = self.slot_on(bar, key);

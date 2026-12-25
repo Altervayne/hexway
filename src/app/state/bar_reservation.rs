@@ -30,7 +30,7 @@ pub(super) fn band_on(spec: &BarSpec, monitor_bounds: ScreenRectangle, dpi: u32)
 
 /// What is left of a bar's window on `edge`, whose surface draws at a DPI and
 /// a size (`frame`) in `reach`; `None`, the whole of it, when it fills its band.
-fn rest_region(
+pub(super) fn rest_region(
     edge: DockEdge,
     reach: Option<&[LogicalRect]>,
     (dpi, size): (u32, PhysicalSize),
@@ -73,13 +73,10 @@ impl BarInstance {
         dpi: u32,
     ) -> Result<(), Error> {
         let (placement, overhang) = band_on(&self.spec, monitor_bounds, dpi);
-        let popped = self.pop_placement(placement, monitor_bounds);
         self.monitor_bounds = monitor_bounds;
         self.dpi = dpi;
         if self.appbar_reservation.is_popped_out()
-            && let Ok(window) = self
-                .appbar_reservation
-                .pop_out(self.spec.edge, popped, overhang, monitor_bounds)
+            && let Ok(window) = self.hide_over(placement, overhang)
         {
             return self.resize_surface_to(window);
         }
@@ -95,19 +92,16 @@ impl BarInstance {
         dpi: u32,
     ) -> Result<Result<(), PopOutRefusal>, Error> {
         let (placement, overhang) = band_on(&self.spec, monitor_bounds, dpi);
-        let popped = self.pop_placement(placement, monitor_bounds);
         self.monitor_bounds = monitor_bounds;
         self.dpi = dpi;
-        let window = match self
-            .appbar_reservation
-            .pop_out(self.spec.edge, popped, overhang, monitor_bounds)
-        {
+        let window = match self.hide_over(placement, overhang) {
             Ok(window) => window,
             Err(refusal) => return Ok(Err(refusal)),
         };
         self.resize_surface_to(window)?;
         Ok(Ok(()))
     }
+
 
     /// Reserve the band again on the screen `monitor_bounds` at `dpi`.
     pub(super) fn stay_out_at(&mut self, monitor_bounds: ScreenRectangle, dpi: u32) -> Result<(), Error> {
@@ -120,7 +114,7 @@ impl BarInstance {
 
     /// The band `placement` as a popped-out bar spans it, clear of the other
     /// appbars along its edge.
-    fn pop_placement(&self, placement: ScreenRectangle, monitor_bounds: ScreenRectangle) -> ScreenRectangle {
+    pub(super) fn pop_placement(&self, placement: ScreenRectangle, monitor_bounds: ScreenRectangle) -> ScreenRectangle {
         pop_band(placement, self.spec.edge, monitor_bounds, self.handle.monitor_work_area())
     }
 

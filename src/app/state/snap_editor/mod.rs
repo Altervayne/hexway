@@ -174,6 +174,11 @@ impl SnapEditors {
         self.open.iter().any(|editor| editor.handle == window)
     }
 
+    /// The window of each open editor.
+    pub(super) fn windows(&self) -> impl Iterator<Item = WindowHandle> + '_ {
+        self.open.iter().map(|editor| editor.handle)
+    }
+
     fn find(&self, window: WindowHandle) -> Option<&EditorInstance> {
         self.open.iter().find(|editor| editor.handle == window)
     }

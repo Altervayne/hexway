@@ -40,7 +40,7 @@ impl AppState {
             return;
         };
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
-        let stand = bar.stand();
+        let stand = bar.stand_among(&self.bars);
         let work_area = stand.work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
         let anchor = self.flyout.anchor.or_else(|| self.button_under_flyout(bar, hit));

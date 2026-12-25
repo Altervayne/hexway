@@ -55,6 +55,8 @@ pub(super) struct AppbarPlacement {
     /// The screen whose auto-hide slot on `edge` the bar holds while it pops
     /// out, reserving nothing.
     pub(super) auto_hide: Option<ScreenRectangle>,
+    /// Whether it hides with no slot at all, reserving nothing.
+    pub(super) slotless: bool,
     /// How far the window reaches past its band, in pixels. The rectangles
     /// above are bands, never the window.
     pub(super) overhang: i32,
@@ -96,6 +98,7 @@ impl AppbarReservation {
             desired: placement,
             granted: None,
             auto_hide: None,
+            slotless: false,
             overhang,
         };
         if let Some(state) = window_state_mut(self.window) {
@@ -120,6 +123,9 @@ impl AppbarReservation {
         let Some(placement) = placement else {
             return Err(Error::AppbarRegistrationFailed);
         };
+        if placement.slotless {
+            return Ok(placement.window_of(placement.desired));
+        }
         // A bar that hid on its edge claims its slot again, or falls back to
         // its band.
         if let Some(monitor) = placement.auto_hide {
@@ -145,12 +151,13 @@ impl AppbarReservation {
 
 /// Register `window` as an appbar and reserve screen space on `edge`, sized to
 /// `placement`, the window reaching `overhang` pixels past it. The desired
-/// rectangle is negotiated against existing appbars.
+/// rectangle is negotiated against existing appbars. With `hides`, a bar about
+/// to hide registers and reserves nothing, so no window moves for it and back.
 pub fn reserve_appbar_space(
     window: &Window,
     edge: DockEdge,
-    placement: ScreenRectangle,
-    overhang: i32,
+    (placement, overhang): (ScreenRectangle, i32),
+    hides: bool,
 ) -> Result<AppbarReservation, Error> {
     let raw = window.handle().hwnd();
 
@@ -171,12 +178,15 @@ pub fn reserve_appbar_space(
         desired: placement,
         granted: None,
         auto_hide: None,
+        slotless: hides,
         overhang,
     };
     if let Some(state) = window_state_mut(raw) {
         state.appbar = Some(stored);
     }
-    reposition_appbar(raw, stored, RepositionMode::Forced);
+    if !hides {
+        reposition_appbar(raw, stored, RepositionMode::Forced);
+    }
     // A bar built while a fullscreen window covers its screen starts aside.
     follow_fullscreen(window.handle(), false);
 
@@ -257,7 +267,7 @@ pub(super) fn handle_appbar_reassert(window: HWND) {
         return;
     }
     // A bar that pops out reserves nothing, so it has nothing to re-assert.
-    if let Some(placement) = placement.filter(|placement| placement.auto_hide.is_none()) {
+    if let Some(placement) = placement.filter(AppbarPlacement::reserves) {
         reposition_appbar(window, placement, RepositionMode::IfChanged);
     }
 }

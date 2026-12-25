@@ -15,6 +15,11 @@ use super::monitor::ScreenRectangle;
 use super::window::WindowHandle;
 
 impl WindowHandle {
+    /// The handle as a number, as the readers of any program's windows take it.
+    pub fn bits(self) -> isize {
+        self.hwnd().0 as isize
+    }
+
     /// Move and size the window to `bounds` (physical screen pixels) without
     /// activating it or changing its place in the z-order.
     pub fn move_keeping_order(self, bounds: ScreenRectangle) {

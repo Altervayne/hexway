@@ -2,8 +2,8 @@
 //! surface, a status panel opened from it, a drag on it, a file dragged over
 //! it, a change on its screen waiting to be kept, the bar being moved, a
 //! screen tool open, and the pointer on it. When the last of those goes, the
-//! linger before it hides starts. Also the timers a popped-out bar runs on
-//! its own window.
+//! linger before it hides starts. A dock whose place is free stays out for as
+//! long. Also the timers a popped-out bar runs on its own window.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -19,7 +19,10 @@ impl AppState {
                 && self.flyout.opened_for.is_some_and(|(bar, _)| bar == handle))
             || self.status_open_on(handle)
             || self.bars[index].bar.is_dragging()
-            || self.bars[index].pop.as_ref().is_some_and(|pop| pop.dragged_over)
+            || self.bars[index]
+                .pop
+                .as_ref()
+                .is_some_and(|pop| pop.dragged_over || pop.dock.as_ref().is_some_and(|dock| dock.is_free()))
             || self.screen_tool.holds_bars()
             || self
                 .screens
@@ -57,6 +60,8 @@ impl AppState {
             let free = self.bars[index].pop.as_ref().is_some_and(|pop| pop.shown);
             if free && !self.pop_held(index) && !self.pointer_on_bar(index) {
                 self.arm_pop_hide(index);
+            } else {
+                self.resettle_dock(index);
             }
         }
     }
@@ -75,7 +80,7 @@ impl AppState {
             REST_TIMER => self.on_rest_due(index),
             HIDE_TIMER => self.on_hide_due(index),
             SLID_TIMER => self.on_slid(index),
-            _ => return false,
+            _ => return self.on_dock_timer(index, timer),
         }
         true
     }

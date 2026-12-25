@@ -42,6 +42,8 @@ pub(in crate::app::state) fn leading_placement(
 #[cfg(test)]
 mod tests {
     use super::leading_placement;
+    use crate::app::state::bar_stand::{above_band, stand_on};
+    use crate::app::state::flyout::cascade_place::cascade_placement;
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -61,6 +63,25 @@ mod tests {
 
     const SIZE: (i32, i32) = (276, 626);
     const SPACING: (i32, i32) = (8, 8);
+
+    #[test]
+    fn over_a_dock_that_hides_a_menu_and_the_one_beside_it_end_above_its_plate() {
+        // At 100 and 150 percent on a screen 1024 by 768.
+        for (band_top, inset, margin) in [(680, 9, 8), (636, 14, 12)] {
+            let band = rect(0, band_top, 1024, 768);
+            let work = stand_on(band, above_band(rect(0, 48, 1024, 768), band), inset).work_area;
+            let plate = band_top + inset;
+            for left in [0, 480, 960] {
+                let button = rect(left, plate - 8, left + 56, 760);
+                let menu = leading_placement(DockEdge::Bottom, button, work, (276, 500), (margin, margin));
+                let shown = rect(menu.left + margin, menu.top + margin, menu.right - margin, menu.bottom - margin);
+                let beside = cascade_placement(DockEdge::Bottom, (shown, plate), work, (216, 200), (margin, 4, 16));
+                for placed in [menu, beside] {
+                    assert!(placed.bottom - margin <= plate, "{band_top} {left}: {placed:?}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_panel_s_leading_edge_meets_start_s_and_stands_off_the_band() {

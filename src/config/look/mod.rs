@@ -46,7 +46,7 @@ pub(in crate::config) use status_keys::{
 
 pub use accent::{AccentSeed, CuratedAccent};
 pub use details::{Detail, Details};
-pub use dock_keys::{DockStart, EffectiveDock};
+pub use dock_keys::{DockRoom, DockStart, EffectiveDock};
 pub use glass_keys::{EffectiveGlass, LookStyle, MaterialToken};
 pub(in crate::config) use dock_keys::{SECTION_DOCK, read_dock_section};
 pub use vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};

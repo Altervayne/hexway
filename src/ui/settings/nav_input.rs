@@ -110,7 +110,7 @@ impl SettingsView {
     fn first_stop(&self, row: RowId, control: Control) -> Option<Target> {
         Some(match control {
             Control::Switch | Control::Checkbox => Target::Toggle(row),
-            Control::Segmented(_) | Control::AccountLayouts => Target::Segment(row, self.chosen(row).unwrap_or(0)),
+            Control::Segmented(_) | Control::AccountLayouts | Control::DockRooms => Target::Segment(row, self.chosen(row).unwrap_or(0)),
             Control::Button(_) | Control::Confirm(_) | Control::Door(_) => Target::Button(row),
             Control::Hotkey => Target::HotkeyChange(row),
             Control::HexField | Control::TextField => Target::Field(row),

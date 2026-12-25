@@ -182,7 +182,7 @@ pub(in crate::app::state) fn banner_placement(
 #[cfg(test)]
 mod tests {
     use super::{Margins, banner_placement, card_placement, centred_panel_placement, panel_placement, volume_chip_placement};
-    use crate::app::state::bar_stand::stand_on;
+    use crate::app::state::bar_stand::{above_band, stand_on};
     use crate::app::state::chip_place::clear_of_chip;
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
@@ -229,6 +229,30 @@ mod tests {
         assert_eq!(past.bottom, chip.top, "off the plate past the chip");
         let tall = stand.work_area.height() - work.height();
         assert_eq!(tall, 9, "the room down to the plate is the panel's to fill");
+    }
+
+    #[test]
+    fn over_a_dock_that_hides_every_card_panel_and_banner_ends_above_its_plate() {
+        // At 100 and 150 percent on a screen 1024 by 768, the plate 9 DIPs in.
+        for (band_top, inset, margin) in [(680, 9, 8), (636, 14, 12)] {
+            let band = rectangle(0, band_top, 1024, 768);
+            let stand = stand_on(band, above_band(rectangle(0, 48, 1024, 768), band), inset);
+            let plate = band_top + inset;
+            let margins = Margins { left: margin, top: margin, right: margin, bottom: margin };
+            for left in [0, 480, 960] {
+                let icon = rectangle(left, plate - 8, left + 56, 760);
+                for height in [200, 2000] {
+                    let size = (300, height.min(stand.work_area.height()));
+                    let panel = panel_placement(DockEdge::Bottom, icon, icon, size, margins, stand.work_area).window;
+                    let centred = centred_panel_placement(DockEdge::Bottom, icon, icon, size, margins, stand.work_area).window;
+                    let card = card_placement((DockEdge::Bottom, stand.bounds, icon), size, (margin, margin), stand.work_area);
+                    let banner = banner_placement((DockEdge::Bottom, band, stand.work_area), size, (0, 0));
+                    for placed in [panel, centred, card, banner] {
+                        assert!(placed.bottom - margin <= plate, "{band_top} {left} {height}: {placed:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

@@ -30,6 +30,8 @@ mod bar_plan_tests;
 mod bar_resize;
 mod bar_spec;
 mod bar_stand;
+#[cfg(test)]
+mod bar_stand_tests;
 mod calendar;
 mod chip_place;
 mod close_routing;

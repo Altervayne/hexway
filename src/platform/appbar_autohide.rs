@@ -130,7 +130,7 @@ impl AppbarReservation {
     pub fn is_popped_out(&self) -> bool {
         window_state_mut(self.window)
             .and_then(|state| state.appbar)
-            .is_some_and(|placement| placement.auto_hide.is_some())
+            .is_some_and(|placement| !placement.reserves())
     }
 }
 

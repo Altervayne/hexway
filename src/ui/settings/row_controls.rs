@@ -231,6 +231,7 @@ impl SettingsView {
             | Control::Status => {}
             Control::EdgeCross => self.draw_edge_cross(context, palette, bounds, disabled)?,
             Control::AccountLayouts => self.draw_account_layouts(context, palette, bounds, disabled)?,
+            Control::DockRooms => self.draw_dock_rooms(context, palette, bounds, disabled)?,
         }
         Ok(())
     }

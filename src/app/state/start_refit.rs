@@ -10,6 +10,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_stand::clear_of_docks;
 use super::start_frame::StartFrame;
 use super::start_lifecycle::StartSource;
 use super::start_scale::start_width_on_bar;
@@ -65,7 +66,7 @@ impl AppState {
             Some(StartSource::Bar { window, anchor }) => {
                 let bar = self.bars.iter().find(|bar| bar.handle == window)?;
                 let (dpi, edge) = (bar.dpi, bar.spec.edge);
-                let work_area = bar.stand().work_area;
+                let work_area = bar.stand_among(&self.bars).work_area;
                 let bar_bounds = window.screen_bounds();
                 let rows = self.start.main_rows;
                 // Start drawn smaller than its bar is shorter on it, which moves
@@ -86,7 +87,8 @@ impl AppState {
             _ => {
                 let monitor = self.hotkey_monitor()?;
                 let rows = (self.start.main_rows, self.notch_overhang(None));
-                let frame = StartFrame::centred(monitor.work_area, monitor.dpi, rows);
+                let work_area = clear_of_docks(&self.bars, monitor.bounds, monitor.work_area);
+                let frame = StartFrame::centred(work_area, monitor.dpi, rows);
                 let account_layout = self.account_layout_in(None, &frame);
                 Some(StartSpot { frame, seam: None, flush_edge: None, opened_from: None, edge: None, account_layout })
             }

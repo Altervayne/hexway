@@ -45,6 +45,9 @@ pub enum SystemEvent {
     AppsFolderChanged,
     /// Other processes' windows changed: the window dirty set has entries.
     WindowsChanged,
+    /// Other processes' windows changed place while a dock follows them: which
+    /// waits in their queue (`take_placed_windows`).
+    WindowsPlaced,
     /// A window list surface lost activation. Kept as a pending event so a
     /// loss that lands inside a handler call is still heard.
     FlyoutDeactivated,

@@ -116,8 +116,14 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
         return Some(Revealer { row: RowId::AccountLayout, condition });
     }
     let bar = model.screens.get(screen).map(|line| &line.bar)?;
-    let pop_out = bar.pop_out.visibility == BarVisibility::PopOut;
+    let pop_out = if bar.is_dock_form() { bar.dock.hides } else { bar.pop_out.visibility == BarVisibility::PopOut };
     let (row, condition) = match id {
+        RowId::RevealDelay | RowId::HideDelay | RowId::HiddenLook | RowId::CorridorOnLine | RowId::AttentionReveal
+        | RowId::IslandsReveal | RowId::KeepStatusVisible
+            if !pop_out && bar.is_dock_form() =>
+        {
+            (RowId::DockRoom, None)
+        }
         RowId::RevealDelay | RowId::HideDelay | RowId::HiddenLook | RowId::CorridorOnLine | RowId::AttentionReveal
         | RowId::IslandsReveal | RowId::KeepStatusVisible
             if !pop_out =>
@@ -171,6 +177,7 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
             held(copy::TRAY_BESIDE, Some(Page::Taskbar))
         }
         (RowId::Magnification, _) => super::dock_rows::magnification_rests(model).and_then(|text| held(text, None)),
+        (RowId::DockRoom, _) => super::dock_rows::dock_cannot_hide(model).map(|text| Reason { text, link: None, holds: false }),
         (RowId::StartButtonUnderline, _) if model.settings.look.start_button.mode == StartButtonMode::Logo => {
             held(copy::START_BUTTON_UNDERLINE_LOGO, None)
         }

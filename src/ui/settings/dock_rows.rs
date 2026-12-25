@@ -2,8 +2,8 @@
 //! their edge, size, alignment and visibility from the form, so those rows
 //! write nothing and the saved values apply again under another form. A
 //! screen's own rows follow that screen; a row every bar shares waits once no
-//! shown bar is left to use it. Where Start sits on a dock, and its icons'
-//! growth, wait the other way round, while no screen is one.
+//! shown bar is left to use it. Where Start sits on a dock, its icons' growth
+//! and its way of making room wait the other way round, while no screen is one.
 
 // -- Crate Imports --
 use super::copy;
@@ -34,7 +34,14 @@ fn some_bar_docks(model: &SettingsModel) -> bool {
 
 /// Whether row `id` is a dock's own.
 pub(super) fn needs_a_dock(id: RowId) -> bool {
-    matches!(id, RowId::DockStart | RowId::Magnification)
+    matches!(id, RowId::DockStart | RowId::Magnification | RowId::DockRoom)
+}
+
+/// Why a dock stays out whatever its way of making room says: Windows' own
+/// taskbar hides on its edge.
+pub(super) fn dock_cannot_hide(model: &SettingsModel) -> Option<TextKey> {
+    let refused = model.screens.iter().any(|line| line.bar.dock.hides && line.bar.is_dock_form() && line.pop_out_refused);
+    refused.then_some(copy::POP_OUT_TASKBAR_SLOT)
 }
 
 /// Why a dock's icons do not grow now, whatever their own switch says: the
@@ -68,6 +75,7 @@ pub(super) fn waits_on_dock(model: &SettingsModel, screen: usize, id: RowId) -> 
         | RowId::ScreenWidth
         | RowId::ScreenAlignment
         | RowId::ScreenVisibility
+        | RowId::CorridorOnLine
         | RowId::EdgeEverywhere => model.screens.get(screen).is_some_and(|line| line.bar.is_dock_form()),
         _ => false,
     }

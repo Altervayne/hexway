@@ -202,7 +202,7 @@ mod tests {
                 Page::Appearance,
                 &[
                     Preset, Form, BarStyle, StartStyle, Details, Accent, Surfaces, LivingMark, CalmOnSaver,
-                    StartupReveal, DockStart, Magnification, Thickness, Width, Motion,
+                    StartupReveal, DockStart, Magnification, DockRoom, Thickness, Width, Motion,
                 ],
             ),
             (

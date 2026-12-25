@@ -12,7 +12,7 @@ use std::rc::Rc;
 // -- Crate Imports --
 use super::AppState;
 use super::apps_list::InstalledApps;
-use super::bar_instance::BarInstance;
+use super::{bar_build::dock_hides, bar_instance::BarInstance};
 use super::bar_plan::plan_bars;
 use super::bar_spec::BarSpec;
 use super::screens::MainScreen;
@@ -77,7 +77,7 @@ impl AppState {
             bars.push(BarInstance::new(
                 &render_device,
                 &known[bar.screen_index],
-                BarSpec::from_effective(bar, &settings.effective, power.battery.is_some()),
+                (BarSpec::from_effective(bar, &settings.effective, power.battery.is_some()), dock_hides(bar)),
                 language.catalog,
             )?);
         }
@@ -102,6 +102,7 @@ impl AppState {
             motion_scale: MotionScale::Full,
             caret_blink: None,
             magnify_rest: None,
+            dock_watch: Default::default(),
             exits: Default::default(),
             ring: Default::default(),
             pasted_text: Rc::new(RefCell::new(None)),

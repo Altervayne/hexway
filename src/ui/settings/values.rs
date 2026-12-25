@@ -114,6 +114,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         RowId::StartButtonSearch => position(&START_SEARCHES, &look.start_button.search),
         RowId::PanelSide => position(&PANEL_SIDES, &settings.start_side),
         RowId::AccountLayout => super::account_layout_row::chosen(model),
+        RowId::DockRoom => super::dock_room_row::chosen(model),
         RowId::NotchSize => position(&NOTCH_SIZES, &settings.account.notch_size),
         RowId::HiveOwnMode => super::editor::hive_editor::chosen_mode(model),
         RowId::Surfaces => super::colours::surfaces_chosen(model),

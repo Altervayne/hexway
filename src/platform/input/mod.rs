@@ -8,7 +8,7 @@ pub(super) mod click_trace;
 mod key_capture;
 pub(super) mod key_decode;
 pub(super) mod messages;
-mod mouse_decode;
+pub(super) mod mouse_decode;
 pub(super) mod navigation_buttons;
 mod pointer_shape;
 

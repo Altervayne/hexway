@@ -12,7 +12,7 @@
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, HGDIOBJ, HRGN, RGN_OR, SetWindowRgn};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos, WindowFromPoint};
 
@@ -105,6 +105,17 @@ pub fn mouse_button_held() -> bool {
         .into_iter()
         // SAFETY: a plain query of one key's state; the high bit says held.
         .any(|button| unsafe { GetAsyncKeyState(i32::from(button.0)) } < 0)
+}
+
+/// Whether any mouse button, the two on its side included, is held now, and
+/// whether one is or went down since the last call: a click shorter than the
+/// time between two looks still counts.
+pub fn buttons_since_look() -> (bool, bool) {
+    let states = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
+        // SAFETY: a plain query of one key's state; the high bit says held and
+        // the low one pressed since the last query.
+        .map(|button| unsafe { GetAsyncKeyState(i32::from(button.0)) });
+    (states.iter().any(|state| *state < 0), states.iter().any(|state| *state != 0))
 }
 
 // #########

@@ -92,6 +92,7 @@ pub use status::{
 pub use overlays::{
     BalloonBanner, BannerPart, EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton,
     NoticeChip, draw_bar_ghost, draw_edge_line, draw_identify,
+    DOCK_CALL_HOP, DOCK_LINE_AWAY, DOCK_LINE_BAND, DockLine, draw_dock_line,
 };
 pub use settings::editor::{
     ActionChoice, AppChoice, EditorItem, EditorModel, EditorRun, HiveAction, HiveChoice, HiveLine, HiveZone,

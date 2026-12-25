@@ -1,6 +1,6 @@
 //! The `[dock]` keys of the look layer: where Start sits on a screen in dock
-//! form, and whether the dock's icons grow under the pointer. Both files read
-//! them through here.
+//! form, whether the dock's icons grow under the pointer, and what the dock
+//! does when a window needs its place. Both files read them through here.
 
 // -- Crate Imports --
 use super::look_keys::{LayerSource, LookLayer};
@@ -12,6 +12,7 @@ use crate::config::values::{parse_bool, read_value, report_unknown_keys};
 pub(in crate::config) const SECTION_DOCK: &str = "dock";
 pub(in crate::config) const KEY_DOCK_START: &str = "start";
 pub(in crate::config) const KEY_MAGNIFICATION: &str = "magnification";
+pub(in crate::config) const KEY_DOCK_ROOM: &str = "room";
 
 // ##########
 // # Values #
@@ -39,11 +40,59 @@ impl DockStart {
     }
 }
 
+/// What the dock does when a window needs its place.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DockRoom {
+    /// It leaves while a window covers its place, and comes back at the edge.
+    #[default]
+    MovesAside,
+    /// It becomes a bar of the screen's whole width under a maximized window.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no dock spreads out yet, so neither file reads it"))]
+    SpreadsOut,
+    /// Windows stop above it.
+    Stays,
+    /// It shows at the edge alone.
+    AlwaysHides,
+}
+
+impl DockRoom {
+    /// The ways the files name, in the order Settings lists them.
+    const TOKENS: [(DockRoom, &'static str); 3] = [
+        (DockRoom::MovesAside, "moves_aside"),
+        (DockRoom::Stays, "stays"),
+        (DockRoom::AlwaysHides, "always_hides"),
+    ];
+
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
+    }
+
+    pub(in crate::config) fn parse(raw_value: &str) -> Result<DockRoom, &'static str> {
+        parse_token(raw_value, &Self::TOKENS, "moves_aside, stays or always_hides")
+    }
+
+    /// The strip windows leave free at the bottom of the screen, in DIPs: the
+    /// same whether the dock is out or away, so no window moves with it.
+    pub const fn strip(self) -> f32 {
+        match self {
+            DockRoom::MovesAside | DockRoom::AlwaysHides => 0.0,
+            DockRoom::SpreadsOut => 71.0,
+            DockRoom::Stays => 88.0,
+        }
+    }
+
+    /// Whether the dock leaves the screen at times, keeping no strip.
+    pub fn hides(self) -> bool {
+        self.strip() == 0.0
+    }
+}
+
 /// What one file says under `[dock]`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DockLayer {
     pub start: Option<DockStart>,
     pub magnification: Option<bool>,
+    pub room: Option<DockRoom>,
 }
 
 /// The `[dock]` keys as they apply.
@@ -51,16 +100,19 @@ pub struct DockLayer {
 pub struct EffectiveDock {
     pub start: DockStart,
     pub magnification: bool,
+    pub room: DockRoom,
 }
 
 impl EffectiveDock {
-    pub const DEFAULT: EffectiveDock = EffectiveDock { start: DockStart::Dock, magnification: true };
+    pub const DEFAULT: EffectiveDock =
+        EffectiveDock { start: DockStart::Dock, magnification: true, room: DockRoom::MovesAside };
 
     /// `config.ini`'s keys over `settings.ini`'s over the defaults.
     pub(in crate::config) fn layered(config: &DockLayer, settings: &DockLayer) -> EffectiveDock {
         EffectiveDock {
             start: config.start.or(settings.start).unwrap_or(Self::DEFAULT.start),
             magnification: config.magnification.or(settings.magnification).unwrap_or(Self::DEFAULT.magnification),
+            room: config.room.or(settings.room).unwrap_or(Self::DEFAULT.room),
         }
     }
 }
@@ -77,7 +129,7 @@ pub(in crate::config) fn read_dock_section(
     layer: &mut LookLayer,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    report_unknown_keys(section, &[KEY_DOCK_START, KEY_MAGNIFICATION], diagnostics);
+    report_unknown_keys(section, &[KEY_DOCK_START, KEY_MAGNIFICATION, KEY_DOCK_ROOM], diagnostics);
     let fallback = match source {
         LayerSource::ConfigFile => "settings.ini or dock",
         LayerSource::SettingsFile => "dock",
@@ -89,6 +141,11 @@ pub(in crate::config) fn read_dock_section(
     };
     layer.dock.magnification =
         read_value(section, KEY_MAGNIFICATION, parse_bool, fallback, diagnostics).map(|(on, _)| on);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or moves_aside",
+        LayerSource::SettingsFile => "moves_aside",
+    };
+    layer.dock.room = read_value(section, KEY_DOCK_ROOM, DockRoom::parse, fallback, diagnostics).map(|(room, _)| room);
 }
 
 // #########
@@ -97,7 +154,7 @@ pub(in crate::config) fn read_dock_section(
 
 #[cfg(test)]
 mod tests {
-    use super::{DockStart, EffectiveDock};
+    use super::{DockRoom, DockStart, EffectiveDock};
     use crate::config::{ConfigFile, Edit, ScreenFacts, SettingKey, reload_config_file, resolve, store_from_text};
 
     fn resolved(settings: &str, config: &str) -> (EffectiveDock, bool) {
@@ -125,13 +182,40 @@ mod tests {
     }
 
     #[test]
+    fn making_room_layers_locks_and_reads_only_the_ways_a_dock_can_do() {
+        for (token, room) in [("moves_aside", DockRoom::MovesAside), ("stays", DockRoom::Stays), ("always_hides", DockRoom::AlwaysHides)] {
+            assert_eq!(resolved(&format!("[dock]\nroom = {token}\n"), "").0.room, room);
+            assert_eq!(resolved("[dock]\nroom = stays\n", &format!("[dock]\nroom = {token}\n")).0.room, room, "config.ini wins");
+            assert_eq!(room.token(), token);
+        }
+        for unread in ["spreads_out", "hide", ""] {
+            assert_eq!(resolved(&format!("[dock]\nroom = {unread}\n"), "").0.room, DockRoom::MovesAside, "{unread}");
+        }
+        let config = reload_config_file(Some(b"[dock]\nroom = stays\n")).expect("the file reads");
+        let screen = [ScreenFacts { device_name: r"\\.\DISPLAY1", is_main: true, is_primary: true, bar: None }];
+        let settings = resolve(store_from_text("").look(), &config, &screen, crate::config::ThemeRules::UNCHECKED).settings;
+        assert!(settings.is_locked(SettingKey::DockRoom) && !settings.is_locked(SettingKey::DockStart));
+    }
+
+    #[test]
+    fn each_way_keeps_one_strip_whatever_the_dock_does() {
+        let strips = [DockRoom::MovesAside, DockRoom::SpreadsOut, DockRoom::Stays, DockRoom::AlwaysHides].map(DockRoom::strip);
+        assert_eq!(strips, [0.0, 71.0, 88.0, 0.0]);
+        assert!(DockRoom::MovesAside.hides() && DockRoom::AlwaysHides.hides());
+        assert!(!DockRoom::SpreadsOut.hides() && !DockRoom::Stays.hides());
+    }
+
+    #[test]
     fn the_edits_write_the_section_and_read_back() {
-        for edit in [Edit::DockStart(DockStart::Corner), Edit::Magnification(false)] {
+        for edit in [Edit::DockStart(DockStart::Corner), Edit::Magnification(false), Edit::DockRoom(DockRoom::AlwaysHides)] {
             let key = edit.key();
             let store = store_from_text("").with_operations(&edit.operations()).expect("applies").0;
             assert!(store.line_texts().iter().any(|line| *line == "[dock]"), "{key:?}");
             let layer = store.look().dock;
-            assert!(layer.start == Some(DockStart::Corner) || layer.magnification == Some(false), "{key:?}");
+            let read = layer.start == Some(DockStart::Corner)
+                || layer.magnification == Some(false)
+                || layer.room == Some(DockRoom::AlwaysHides);
+            assert!(read, "{key:?}");
         }
     }
 }

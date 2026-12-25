@@ -11,6 +11,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::settings_surface::PICTURE_TIMER;
 use super::settings_window::Pane;
 use super::start_close::StartClose;
 use crate::config::resolve_start_layout;
@@ -142,6 +143,9 @@ impl AppState {
         if let Err(error) = drawn {
             self.note_render_failure("settings draw failed", &error);
             return;
+        }
+        if let Some(wait) = instance.view.picture_frame(std::time::Instant::now()) {
+            let _ = instance.handle.start_interval_timer(PICTURE_TIMER, wait);
         }
         let scale = DpiScale::from_dots_per_inch(instance.dpi);
         let layout = instance.view.caption_layout();

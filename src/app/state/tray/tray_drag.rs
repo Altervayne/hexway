@@ -262,7 +262,7 @@ impl AppState {
         let side = DpiScale::from_dots_per_inch(dpi).logical_to_physical(GHOST);
         // On a grid the icon rides above the pointer, clear of the marker in the pointer's row.
         let rise = ghost_rise(bar.is_some_and(|bar| bar.spec.ui_spec().has_tray_grid()), dpi);
-        let area = bar.map(|bar| bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds));
+        let area = bar.map(|bar| bar.work_area_beside());
         let screen = ScreenRectangle { left: i32::MIN / 2, top: i32::MIN / 2, right: i32::MAX / 2, bottom: i32::MAX / 2 };
         let placement = ghost_place(point, side, rise, area.unwrap_or(screen));
         let (shown, _, _) = self.tray_shown();

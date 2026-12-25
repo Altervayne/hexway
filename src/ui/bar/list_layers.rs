@@ -193,7 +193,7 @@ impl Bar {
     /// The call whose plate the button or row `key` shows, and the breath
     /// handed to it: the overflow tile's is the first among the slots inside
     /// it, with the newest breath handed to any of them.
-    fn element_call(&self, key: u64, handed: &[(u64, u64)]) -> Option<(CallShown, Option<u64>)> {
+    pub(super) fn element_call(&self, key: u64, handed: &[(u64, u64)]) -> Option<(CallShown, Option<u64>)> {
         let handed_to = |key: u64| handed.iter().filter(|(to, _)| *to == key).map(|(_, generation)| *generation).max();
         if key == OVERFLOW_KEY {
             let inside = self.overflow_slots();

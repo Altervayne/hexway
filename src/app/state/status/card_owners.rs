@@ -8,6 +8,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_stand::clear_of_docks;
 use super::placement::card_placement;
 use super::hover_card::OFF_BAR;
 use crate::app::status::CardBlockers;
@@ -122,7 +123,10 @@ impl AppState {
         let bar = self.bars.iter().find(|bar| bar.handle == bar_window)?;
         let (window, dpi) = surface.map_or((bar.handle, bar.dpi), |(window, _)| (window, window.dpi()));
         let stand = if surface.is_some() { bar.stand() } else { bar.stand_over(anchor) };
-        let work_area = if surface.is_some() { window.monitor_work_area().unwrap_or(bar.monitor_bounds) } else { stand.work_area };
+        let work_area = match surface {
+            Some(_) => clear_of_docks(&self.bars, bar.monitor_bounds, bar.work_area_beside()),
+            None => bar.stand_among(&self.bars).work_area,
+        };
         Some((bar.spec.edge, dpi, window.screen_bounds(), work_area, surface.is_none().then_some(stand.bounds)))
     }
 

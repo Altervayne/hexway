@@ -17,10 +17,12 @@ use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, GetClientRect, HTBORDER, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTCLOSE, HTLEFT, HTMAXBUTTON,
     HTMINBUTTON, HTTOP, HTTOPLEFT, HTTOPRIGHT, IsZoomed, MINMAXINFO, NCCALCSIZE_PARAMS, SC_KEYMENU, SM_CXFRAME,
-    SM_CXPADDEDBORDER, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_NCCALCSIZE, WM_NCHITTEST, WM_SYSCOMMAND,
+    SM_CXPADDEDBORDER, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST,
+    WM_SYSCOMMAND, WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
+use super::foreign::{note_own_drag, note_own_window_placed};
 use super::monitor::ScreenRectangle;
 use super::input::navigation_buttons::handle_navigation_message;
 use super::nonclient_mouse::handle_nonclient_mouse;
@@ -134,8 +136,22 @@ pub(super) fn handle_settings_message(
             Some(LRESULT(0))
         }
         WM_NCHITTEST => Some(hit_test(window, message, wparam, lparam)),
+        WM_ENTERSIZEMOVE => {
+            note_own_drag(true);
+            None
+        }
         WM_EXITSIZEMOVE => {
+            note_own_drag(false);
             note_system_event(SystemEvent::SettingsMoved);
+            None
+        }
+        // Maximized, snapped, minimized, shown or gone, without a drag.
+        WM_WINDOWPOSCHANGED => {
+            note_own_window_placed(window);
+            None
+        }
+        WM_NCDESTROY => {
+            note_own_drag(false);
             None
         }
         WM_GETMINMAXINFO => {

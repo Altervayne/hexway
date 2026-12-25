@@ -12,7 +12,7 @@ use super::{apps_list::InstalledApps, bar_instance::BarInstance, drag_window::Dr
 use super::glass::GlassSide;
 use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
 use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
-use super::{hexboard, module_history, takeover, tray};
+use super::{hexboard, module_history, pop_out, takeover, tray};
 use crate::app::{standalone::AppRole, workers::WorkerSupervisor};
 use crate::config::{EditLabel, History, SystemIdSource};
 use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, WinKeyMaskChord, Window, WindowWatch};
@@ -123,6 +123,8 @@ pub struct AppState {
     /// The shell hook and the window event hooks: dropped on this thread,
     /// before the host they report to.
     pub(super) window_watch: Option<WindowWatch>,
+    /// What tells a dock that a window took or left its place.
+    pub(super) dock_watch: pop_out::DockWatch,
     pub(super) bars: Vec<BarInstance>,
     /// Whether windows may show glass, and what theirs shares: after every window's surface.
     pub(super) glass: GlassSide,

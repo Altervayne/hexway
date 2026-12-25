@@ -52,6 +52,10 @@ pub mod copy;
 mod copy_budget_tests;
 #[cfg(test)]
 mod dock_form_tests;
+mod dock_room_picture;
+mod dock_room_row;
+#[cfg(test)]
+mod dock_room_row_tests;
 mod dock_rows;
 pub mod editor;
 mod field_input;
@@ -226,6 +230,8 @@ pub struct SettingsView {
     /// The apps list as last drawn, by parsing name, which a pick goes by.
     listed_apps: Option<Vec<String>>,
     hover: Option<Target>,
+    /// The Making room picture that plays, since when.
+    room_play: Option<(usize, std::time::Instant)>,
     pressed: Option<Target>,
     /// How far below the scroll thumb's top it was grabbed.
     thumb_grab: f32,

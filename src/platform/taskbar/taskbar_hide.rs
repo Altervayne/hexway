@@ -27,7 +27,7 @@ const HIDDEN_POLL: Duration = Duration::from_millis(50);
 /// Hexway hid the Windows taskbar and has not shown it again.
 static HEXWAY_HIDES: AtomicBool = AtomicBool::new(false);
 
-pub(super) fn hexway_hides_taskbars() -> bool {
+pub(in crate::platform) fn hexway_hides_taskbars() -> bool {
     HEXWAY_HIDES.load(Ordering::Relaxed)
 }
 

@@ -10,7 +10,7 @@
 //! connected, so Start is always reachable.
 
 // -- Crate Imports --
-use super::parts::BarPart;
+use super::parts::{BarPart, DockStand};
 use super::{EffectiveLook, clamp_thickness};
 use crate::config::config_file::{ConfigFile, ScreenSection};
 use crate::config::docking::DockEdge;
@@ -68,6 +68,9 @@ pub struct EffectiveBar {
     pub recorded: bool,
     /// Whether it pops out, and how.
     pub pop_out: PopOutSettings,
+    /// How a dock form's two parts stand; as [`DockStand::NONE`] on any other
+    /// form.
+    pub dock: DockStand,
 }
 
 /// What every bar shares: the effective look, the window list's scope and
@@ -206,6 +209,7 @@ pub(super) fn resolve_bars(
                     .map(|keys| keys.pop_out)
                     .unwrap_or_default()
                     .over(record.map(|keys| keys.pop_out).unwrap_or_default()),
+                dock: DockStand::NONE,
             }
         })
         .collect();

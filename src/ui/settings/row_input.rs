@@ -66,6 +66,7 @@ impl SettingsView {
                 None => SettingsOutcome::unchanged(),
             },
             Target::Segment(RowId::AccountLayout, index) => self.choose_account_layout(index),
+            Target::Segment(RowId::DockRoom, index) => self.choose_dock_room(index),
             Target::Segment(RowId::Language, index) => {
                 match super::language_row::language_edit(&self.model, index, self.catalog) {
                     Some((edits, label)) => {

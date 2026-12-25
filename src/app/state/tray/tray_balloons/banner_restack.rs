@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use crate::app::state::AppState;
+use crate::app::state::bar_stand::clear_of_docks;
 use crate::app::state::start_lifecycle::toward_bar;
 use crate::app::state::status::banner_placement;
 use crate::platform::PhysicalSize;
@@ -23,7 +24,7 @@ impl AppState {
             return;
         };
         let (edge, bounds, dpi) = (bar.spec.edge, bar.band(), bar.dpi);
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
+        let work_area = clear_of_docks(&self.bars, bar.monitor_bounds, bar.work_area_beside());
         let scale = DpiScale::from_dots_per_inch(dpi);
         let gap = scale.logical_to_physical(GAP - SHADOW_ROOM);
         let order: Vec<u64> = self.tray.balloons.stack.shown().iter().rev().map(|banner| banner.icon).collect();

@@ -35,6 +35,7 @@ impl SettingsView {
             hits: Vec::new(),
             listed_apps: None,
             hover: None,
+            room_play: None,
             pressed: None,
             thumb_grab: 0.0,
             focus: Some(Target::Nav(Page::Appearance)),

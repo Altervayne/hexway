@@ -7,8 +7,11 @@
 // -- Crate Imports --
 use super::AppState;
 use super::settings_window::Pane;
-use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle};
+use crate::platform::{PhysicalSize, ScreenRectangle, TimerId, WindowHandle};
 use crate::render::DpiScale;
+
+/// The next frame of a row's picture that plays, on its settings window.
+pub(super) const PICTURE_TIMER: TimerId = TimerId(84);
 
 impl AppState {
     /// Give the settings window and the editor window their names in the
@@ -35,6 +38,17 @@ impl AppState {
     /// colour history window.
     pub(super) fn is_settings_window(&self, window: WindowHandle) -> bool {
         self.settings_app.pane_of(window).is_some()
+    }
+
+    /// The next frame of a picture that plays is due, when `timer` on `window`
+    /// is it. Returns whether it was.
+    pub(super) fn on_picture_timer(&mut self, window: WindowHandle, timer: TimerId) -> bool {
+        if timer != PICTURE_TIMER || !self.is_settings_window(window) {
+            return false;
+        }
+        window.stop_timer(PICTURE_TIMER);
+        window.invalidate_all();
+        true
     }
 
     /// `pane`'s window took a new client size or scale.

@@ -5,7 +5,7 @@ use super::BarPart;
 use crate::config::docking::DockEdge;
 use crate::config::look::BarForm;
 use crate::config::resolve::{BarContext, NetFacts, Resolved, ScreenFacts, StartNet, ThemeRules, resolve_with};
-use crate::config::screens::{BarModule, BarVisibility, ScreenBox};
+use crate::config::screens::{BarModule, BarVisibility, IslandsReveal, ScreenBox};
 use crate::config::windows::BarAlignment;
 use crate::config::{ConfigFile, EffectiveBar, reload_config_file, store_from_text};
 
@@ -205,6 +205,55 @@ fn the_net_shows_a_dock_form_main_bar_and_never_moves_it() {
 fn a_pop_out_asked_for_in_dock_form_leaves_start_and_the_tray_in_reach() {
     let settings = dock_with("edge = right\nvisibility = pop_out");
     assert_eq!(resolved(&settings, "", 2, true).net, StartNet::Clear);
+}
+
+/// The dock part's visibility and what the net did, for `settings` with a
+/// screen below when `below`.
+fn dock_visibility(settings: &str, below: bool, hotkey_held: bool) -> (Option<BarVisibility>, StartNet) {
+    let store = store_from_text(settings);
+    let facts = [FIRST, SECOND].map(|device_name| ScreenFacts {
+        device_name,
+        is_main: device_name == FIRST,
+        is_primary: device_name == FIRST,
+        bar: None,
+    });
+    let second = if below { ScreenBox { left: 0, top: 1080, right: 1920, bottom: 2160 } } else { side_by_side(1920) };
+    let screens = [side_by_side(0), second];
+    let taskbars = [Vec::new(), Vec::new()];
+    let context = BarContext {
+        net: Some(NetFacts { screens: &screens, taskbar_edges: &taskbars, hotkey_held, status_net: true }),
+        ..BarContext::default()
+    };
+    let config = reload_config_file(Some(format!("[{SECOND}]\nenabled = false\n").as_bytes())).expect("reads");
+    let resolved = resolve_with(store.look(), &config, &facts, context, ThemeRules::UNCHECKED);
+    let of = |part| resolved.settings.bars.iter().find(|bar| bar.part == part).map(|bar| bar.pop_out.visibility);
+    assert_eq!(of(BarPart::TopBar), Some(BarVisibility::Always), "the top bar never leaves");
+    assert_eq!(resolved.settings.screen_bars[0].pop_out.visibility, BarVisibility::Always);
+    (of(BarPart::Dock), resolved.net)
+}
+
+#[test]
+fn the_dock_alone_comes_and_goes_as_making_room_says() {
+    for (room, visibility) in [
+        ("", BarVisibility::PopOut),
+        ("room = moves_aside\n", BarVisibility::PopOut),
+        ("room = always_hides\n", BarVisibility::PopOut),
+        ("room = stays\n", BarVisibility::Always),
+    ] {
+        let settings = format!("[look]\nform = dock\n[dock]\n{room}");
+        assert_eq!(dock_visibility(&settings, false, false), (Some(visibility), StartNet::Clear), "{room}");
+    }
+    let bars = bars(&dock_with("visibility = always\nislands_reveal = each\nkeep_status_visible = on\nhide_delay_ms = 900"), 1);
+    let pop_out = bars[0].pop_out;
+    assert_eq!((pop_out.islands_reveal, pop_out.keep_status_visible, pop_out.hide_delay_ms), (IslandsReveal::Together, false, 900));
+}
+
+#[test]
+fn a_dock_that_alone_holds_start_stays_out_where_the_edge_leads_to_another_screen() {
+    let settings = |start: &str| format!("[look]\nform = dock\n[dock]\nstart = {start}\nroom = always_hides\n");
+    assert_eq!(dock_visibility(&settings("dock"), true, false), (Some(BarVisibility::Always), StartNet::ShowedMain(0)));
+    assert_eq!(dock_visibility(&settings("dock"), true, true), (Some(BarVisibility::PopOut), StartNet::HotkeyOnly));
+    assert_eq!(dock_visibility(&settings("corner"), true, false), (Some(BarVisibility::PopOut), StartNet::Clear), "the top bar has it");
 }
 
 #[test]

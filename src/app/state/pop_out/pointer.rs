@@ -41,6 +41,9 @@ impl AppState {
             self.on_shown_pop_mouse(index, window, event);
             return false;
         }
+        if pop.dock.is_some() {
+            return self.on_hidden_dock_mouse(index, event);
+        }
         match event {
             MouseEvent::Moved { position } => {
                 let local = self.bars[index].surface.to_bar_local(position);
@@ -116,11 +119,12 @@ impl AppState {
     }
 
     /// The pointer stopped resting on the edge.
-    fn end_rest(&mut self, index: usize) {
+    pub(super) fn end_rest(&mut self, index: usize) {
         self.bars[index].handle.stop_timer(REST_TIMER);
         if let Some(pop) = self.bars[index].pop.as_mut() {
             pop.rest_from = None;
         }
+        self.dock_rest_ended(index);
     }
 
     /// A rest on the edge lasted long enough: the bar shows, unless a button
@@ -134,6 +138,7 @@ impl AppState {
         if dragged || (resting && !mouse_button_held()) {
             let island = self.island_resting(index);
             self.show_popped_at(index, island);
+            self.dock_meets_pointer(index);
         } else {
             self.end_rest(index);
         }
@@ -143,6 +148,7 @@ impl AppState {
     /// a hidden popped-out bar under it shows after a short rest, and one it
     /// left lingers and hides.
     pub(in crate::app::state) fn follow_drag_on_pop(&mut self, over: Option<WindowHandle>) {
+        self.restart_wandering_drag(over);
         for index in 0..self.bars.len() {
             let handle = self.bars[index].handle;
             let Some(pop) = self.bars[index].pop.as_mut() else {
@@ -151,13 +157,19 @@ impl AppState {
             let here = over == Some(handle);
             if here && !pop.dragged_over {
                 pop.dragged_over = true;
-                if !pop.shown && handle.start_interval_timer(REST_TIMER, DRAG_REST).is_err() {
-                    self.show_popped(index);
+                if !pop.shown {
+                    self.dock_rest_began(index, DRAG_REST);
+                    if handle.start_interval_timer(REST_TIMER, DRAG_REST).is_err() {
+                        self.show_popped(index);
+                    }
                 }
             } else if !here && pop.dragged_over {
                 pop.dragged_over = false;
+                pop.rest_from = None;
+                let shown = pop.shown;
                 handle.stop_timer(REST_TIMER);
-                if pop.shown && !self.pop_held(index) {
+                self.dock_rest_ended(index);
+                if shown && !self.pop_held(index) {
                     self.arm_pop_hide(index);
                 }
             }

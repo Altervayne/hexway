@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::bar_stand::clear_of_docks;
 use super::super::bar_parts::notice_part;
 use super::super::chip_place::{chip_in_corner, chip_placement};
 use crate::config::{BarPart, DockEdge};
@@ -44,8 +45,9 @@ impl AppState {
         let chip_bar = self.chip_bar();
         let Some(bar) = self.bars.iter().find(|bar| Some(bar.handle) == chip_bar) else {
             let monitor = self.runs.chip.screen.clone().or_else(active_monitor)?;
-            let size = self.chip_size(DpiScale::from_dots_per_inch(monitor.dpi), monitor.work_area);
-            return Some((chip_in_corner(monitor.work_area, size), monitor.dpi, None));
+            let work_area = clear_of_docks(&self.bars, monitor.bounds, monitor.work_area);
+            let size = self.chip_size(DpiScale::from_dots_per_inch(monitor.dpi), work_area);
+            return Some((chip_in_corner(work_area, size), monitor.dpi, None));
         };
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
         let stand = bar.stand();

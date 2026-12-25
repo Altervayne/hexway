@@ -25,6 +25,9 @@ impl AppState {
         let Some(pop) = instance.pop.as_ref() else {
             return;
         };
+        if pop.dock.is_some() {
+            return self.apply_dock_region(index);
+        }
         let (dpi, frame) = instance.surface.scale_and_size();
         let size = (frame.width as i32, frame.height as i32);
         let scale = DpiScale::from_dots_per_inch(dpi);
@@ -91,6 +94,9 @@ impl AppState {
         let Some(pop) = instance.pop.as_ref() else {
             return;
         };
+        if pop.dock.is_some() {
+            return self.show_dock_line(index);
+        }
         let spans = instance.bar.island_rects().map(|_| {
             let all = instance.bar.island_spans();
             self.hiding_islands(index)

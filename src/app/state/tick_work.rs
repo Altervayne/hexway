@@ -172,7 +172,11 @@ impl AppState {
             SystemEvent::MotionSettingChanged => self.read_motion_settings(),
             SystemEvent::PopupDeactivated => self.on_start_deactivated(),
             SystemEvent::AppsFolderChanged => self.on_apps_folder_changed(),
-            SystemEvent::WindowsChanged => self.on_windows_changed(),
+            SystemEvent::WindowsChanged => {
+                self.on_windows_changed();
+                self.docks_saw_windows();
+            }
+            SystemEvent::WindowsPlaced => self.on_windows_placed(),
             SystemEvent::FlyoutDeactivated => {
                 self.on_flyout_deactivated();
                 self.on_status_deactivated();
@@ -185,7 +189,10 @@ impl AppState {
             SystemEvent::DragHovered => self.on_drag_hovered(),
             SystemEvent::SettingsRequested => self.open_settings(SettingsOpening::Requested),
             SystemEvent::SettingsActivationChanged => self.on_settings_activation_changed(),
-            SystemEvent::SettingsMoved => self.on_settings_moved(),
+            SystemEvent::SettingsMoved => {
+                self.on_settings_moved();
+                self.weigh_docks();
+            }
             SystemEvent::FullscreenChanged => {
                 self.follow_fullscreen(BandCause::FullscreenChanged);
                 self.read_presenting();
@@ -196,7 +203,10 @@ impl AppState {
             SystemEvent::GuardianEnded => self.on_guardian_ended(),
             SystemEvent::HoldGivenBack => self.on_hold_given_back(),
             SystemEvent::RecordFolderChanged => self.on_record_folder_changed(),
-            SystemEvent::AppbarLayout => self.on_appbar_layout(),
+            SystemEvent::AppbarLayout => {
+                self.on_appbar_layout();
+                self.follow_dock_ground();
+            }
             SystemEvent::TimeChanged => self.on_time_changed(),
             SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),
             SystemEvent::StatusChanged => self.on_status_changed(),
@@ -205,10 +215,12 @@ impl AppState {
                 self.on_resumed();
                 self.on_life_event(event);
                 self.on_hexboard_resumed();
+                self.weigh_docks();
             }
             SystemEvent::SessionLocked | SystemEvent::SessionUnlocked | SystemEvent::Suspending => {
                 self.close_ring();
-                self.on_life_event(event)
+                self.on_life_event(event);
+                self.weigh_docks();
             }
             SystemEvent::EscapePressed => {
                 if !self.escape_screen_tool() && !self.cancel_button_drag() && !self.cancel_tray_drag() {

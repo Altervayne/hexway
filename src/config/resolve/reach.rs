@@ -11,6 +11,7 @@
 // -- Crate Imports --
 use super::bars::EffectiveBar;
 use crate::config::docking::DockEdge;
+use crate::config::look::DockStart;
 use crate::config::screens::{BarModule, BarVisibility, ScreenBox, touching_screen};
 use crate::config::start::HotkeySetting;
 
@@ -72,18 +73,22 @@ pub const STATUS_MODULES: [BarModule; 4] = [BarModule::Tray, BarModule::QuickSet
 
 /// Whether the pointer can reach `bar`, laid on `screens` with `taskbar_edges`:
 /// shown and visible, or popping out on an edge the pointer can be flung to.
-/// A bar asked to pop out on the taskbar's edge stays visible.
+/// A bar asked to pop out on the taskbar's edge stays visible. Of a screen in
+/// dock form this weighs the dock; its top bar is always visible.
 fn pointer_reaches(bar: &EffectiveBar, screens: &[ScreenBox], taskbar_edges: &[Vec<DockEdge>]) -> bool {
+    let (edge, hides) = (bar.shown_edge(), bar.pop_out.visibility == BarVisibility::PopOut || bar.dock.hides);
     bar.enabled
-        && (bar.pop_out.visibility == BarVisibility::Always
-            || taskbar_edges.get(bar.screen_index).is_some_and(|edges| edges.contains(&bar.edge))
-            || touching_screen(screens, bar.screen_index, bar.edge).is_none())
+        && (!hides
+            || taskbar_edges.get(bar.screen_index).is_some_and(|edges| edges.contains(&edge))
+            || touching_screen(screens, bar.screen_index, edge).is_none())
 }
 
 /// Whether one bar the pointer can reach shows every status module.
 pub fn status_reachable(bars: &[EffectiveBar], screens: &[ScreenBox], taskbar_edges: &[Vec<DockEdge>]) -> bool {
     bars.iter().any(|bar| {
-        STATUS_MODULES.iter().all(|module| bar.lineup.contains(*module)) && pointer_reaches(bar, screens, taskbar_edges)
+        let on_top_bar = bar.enabled && bar.is_dock_form();
+        STATUS_MODULES.iter().all(|module| bar.lineup.contains(*module))
+            && (on_top_bar || pointer_reaches(bar, screens, taskbar_edges))
     })
 }
 
@@ -98,7 +103,10 @@ pub fn start_button_reachable(
 ) -> bool {
     bars.iter()
         .filter(|bar| bar.lineup.contains(BarModule::StartButton))
-        .any(|bar| pointer_reaches(bar, screens, taskbar_edges))
+        .any(|bar| {
+            let on_top_bar = bar.enabled && bar.is_dock_form() && bar.dock.start == DockStart::Corner;
+            on_top_bar || pointer_reaches(bar, screens, taskbar_edges)
+        })
 }
 
 /// How Start can be reached with `bars` and the hotkey setting `hotkey`.
@@ -146,12 +154,14 @@ pub(super) fn apply_net(
 }
 
 /// Show the bar at `index` always visible with `modules`, on an edge that
-/// leads to no other screen. A dock's two bars keep their edges.
+/// leads to no other screen. A dock's two bars keep their edges, and the dock
+/// stays out when it is what Start sits on.
 fn show_net_bar(bars: &mut [EffectiveBar], index: usize, facts: &NetFacts, modules: &[BarModule]) {
     let open = |edge: DockEdge| touching_screen(facts.screens, index, edge).is_none();
     let bar = &mut bars[index];
     bar.enabled = true;
     bar.pop_out.visibility = BarVisibility::Always;
+    bar.dock.hides &= bar.dock.start == DockStart::Corner || open(bar.shown_edge());
     for module in modules {
         bar.lineup = bar.lineup.with(*module);
     }

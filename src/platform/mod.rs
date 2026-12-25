@@ -12,6 +12,7 @@ mod appbar_direct;
 mod appbar_landing;
 mod appbar_negotiation;
 mod appbar_overhang;
+mod appbar_slotless;
 mod apps_theme;
 mod bar_band;
 mod bar_band_reading;
@@ -137,11 +138,11 @@ mod worker_wakeup;
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::{PopOutRefusal, auto_hide_holders, say_auto_hide_holders};
-pub use {appbar_negotiation::{BandReading, CopyReading}, appbar_overhang::window_over};
+pub use {appbar_negotiation::{BandReading, CopyReading}, appbar_overhang::window_over, appbar_slotless::dock_ground};
 pub use apps_theme::{apps_use_light_theme, system_uses_light_theme};
 pub use bar_band::{BandCause, check_bar_band};
 pub use fullscreen::{exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen};
-pub use window_region::{cursor_position, mouse_button_held, set_cursor_position};
+pub use {input::mouse_decode::input_is_touch, window_region::{buttons_since_look, cursor_position, mouse_button_held, set_cursor_position}};
 pub use capture::{
     GrabFailure, default_screenshots_folder, encode_image, flush_composition, grab_screen, hdr_screens, scale_image,
 };

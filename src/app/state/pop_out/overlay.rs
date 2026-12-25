@@ -9,7 +9,7 @@ use crate::error::Error;
 use crate::platform::{PhysicalSize, ScreenRectangle, Window, create_outline_window};
 use crate::render::theme::InstrumentPalette;
 use crate::render::{
-    Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
+    Color, DpiScale, Error as RenderError, MotionScale, Presence, RenderContext, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::{EDGE_LINE_BAND, EdgeLine, draw_edge_line};
 
@@ -47,11 +47,23 @@ impl EdgeOverlay {
         &mut self,
         render_device: &RenderDevice,
         palette: &InstrumentPalette,
-        (bar, dpi): (ScreenRectangle, u32),
+        place: (ScreenRectangle, u32),
         line: &EdgeLine,
     ) -> Result<(), Error> {
-        let band = DpiScale::from_dots_per_inch(dpi).logical_to_physical(EDGE_LINE_BAND);
-        let strip = strip_of(bar, line.edge, band);
+        self.show_drawn(render_device, place, (line.edge, EDGE_LINE_BAND), |context| draw_edge_line(context, palette, line))
+    }
+
+    /// Show what `paint` draws in a strip `thick` DIPs deep along `edge` of a
+    /// bar whose band is `bar`.
+    pub(super) fn show_drawn(
+        &mut self,
+        render_device: &RenderDevice,
+        (bar, dpi): (ScreenRectangle, u32),
+        (edge, thick): (DockEdge, f32),
+        paint: impl FnOnce(&mut RenderContext<'_>) -> Result<(), RenderError>,
+    ) -> Result<(), Error> {
+        let band = DpiScale::from_dots_per_inch(dpi).logical_to_physical(thick);
+        let strip = strip_of(bar, edge, band);
         self.window.handle().move_to(strip);
         self.surface.resize(
             PhysicalSize {
@@ -63,9 +75,7 @@ impl EdgeOverlay {
         self.surface
             .set_presence(Presence::Rest(1.0), MotionScale::Off)?;
         self.surface
-            .draw(render_device, Color::TRANSPARENT, |context| {
-                draw_edge_line(context, palette, line)
-            })?;
+            .draw(render_device, Color::TRANSPARENT, paint)?;
         if !self.shown {
             self.window.show();
             self.shown = true;

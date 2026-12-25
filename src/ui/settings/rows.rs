@@ -52,6 +52,8 @@ pub(in crate::ui) enum Control {
     EdgeCross,
     /// Start's account layouts as thumbnails, one chosen.
     AccountLayouts,
+    /// What a dock does for a window as pictures, one chosen.
+    DockRooms,
     /// Nothing: the label and help say it all.
     Note,
     /// A value shown at the row's end, as text: Hexway's version.

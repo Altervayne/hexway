@@ -22,9 +22,7 @@ use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowListLayer;
 use crate::config::start::HotkeySetting;
-use crate::config::status::{
-    CalendarLayer, MediaLayer, PersonalityLayer, QuickSettingsLayer, QuietLayer, WorldClockLayer,
-};
+use crate::config::status::{CalendarLayer, MediaLayer, PersonalityLayer, QuickSettingsLayer, QuietLayer, WorldClockLayer};
 
 // ########
 // # Keys #
@@ -192,6 +190,7 @@ impl LookLayer {
             SettingKey::StartTerminal => self.start_terminal.is_some(),
             SettingKey::DockStart => self.dock.start.is_some(),
             SettingKey::Magnification => self.dock.magnification.is_some(),
+            SettingKey::DockRoom => self.dock.room.is_some(),
             SettingKey::RingHotkey => self.ring.hotkey.is_some(),
             SettingKey::RingSideButton => self.ring.side_button.is_some(),
             SettingKey::RingShape => self.ring.shape.is_some(),

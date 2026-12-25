@@ -7,7 +7,7 @@ use crate::locale::TextKey;
 pub const GROUP_PRESETS: TextKey = TextKey::new("settings.group.presets");
 const GROUP_LOOK: TextKey = TextKey::new("settings.group.look");
 pub const GROUP_COLOUR: TextKey = TextKey::new("settings.group.colour");
-const GROUP_DOCK: TextKey = TextKey::new("settings.group.dock");
+pub const GROUP_DOCK: TextKey = TextKey::new("settings.group.dock");
 const GROUP_SIZE: TextKey = TextKey::new("settings.group.size");
 const GROUP_MOTION: TextKey = TextKey::new("settings.group.motion");
 pub(super) const GROUP_WINDOW_LIST: TextKey = TextKey::new("settings.group.window_list");
