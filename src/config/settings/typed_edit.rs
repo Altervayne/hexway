@@ -57,7 +57,6 @@ pub enum Edit {
     DockRoom(DockRoom),
     #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingSideButton(SideButton),
-    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingShape(crate::ring::Shape),
     RingSize(RingSize),
     /// The side Start's side panel runs down, and what it holds: every

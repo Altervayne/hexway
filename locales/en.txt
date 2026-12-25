@@ -6895,6 +6895,7 @@ quick_ring = Quick ring
 # The Quick ring page: the items' card, and the card of what opens the ring.
 ring_items = Items
 ring_opens = Open it with
+ring_shape = Shape
 
 [settings.row]
 # The Quick ring page. The items' label and help show in search's results.
@@ -6902,6 +6903,10 @@ ring_items.label = Items of the quick ring
 ring_items.help = Add up to 8 items. They sit clockwise from the top.
 ring_items.keywords = quick ring items add remove order move slot second ring radial menu wheel suggested set
 ring_page_hotkey.label = Shortcut
+ring_shape.label = Ring shape
+ring_shape.help = Hexagons, or plates with more room for names.
+ring_shape.keywords = quick ring shape comb hexagon signposts plate name style radial menu
+ring_shape.step = Ring shape
 ring_size.label = Ring size
 ring_size.help = Follows each screen's scaling.
 ring_size.keywords = quick ring size small medium large bigger smaller radial menu scale
@@ -6910,6 +6915,8 @@ reset_quick_ring.help = Your items stay.
 reset_quick_ring.keywords = reset quick ring defaults
 
 [settings.choice]
+ring_shape.comb = Comb
+ring_shape.signposts = Signposts
 ring_size.small = Small
 ring_size.medium = Medium
 ring_size.large = Large

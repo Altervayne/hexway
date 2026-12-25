@@ -215,7 +215,7 @@ mod tests {
             ),
             (Page::Start, &[StartLockLayout, StartSide, StartSideItems, StartTerminal, StartHotkey]),
             (Page::Hives, &[HiveDefaultMode, HiveOutlines, HiveMemberTabs, HivePutBackHotkey]),
-            (Page::QuickRing, &[RingHotkey, RingSize, RingSideButton, RingShape]),
+            (Page::QuickRing, &[RingHotkey, RingShape, RingSize, RingSideButton]),
             (
                 Page::Calendar,
                 &[CalendarAgenda, CalendarNextEvent, WorldZone(0), WorldZone(1), WorldLabel(0), WorldLabel(1)],

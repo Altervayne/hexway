@@ -86,6 +86,8 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     // Quick ring.
     ("second ring", "en", RowId::RingItems),
     ("bigger", "en", RowId::RingSize),
+    ("signposts", "en", RowId::RingShape),
+    ("panneaux", "fr", RowId::RingShape),
     ("second anneau", "fr", RowId::RingItems),
     ("anneau", "fr", RowId::RingHotkey),
     // Routines.

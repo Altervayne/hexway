@@ -1,19 +1,21 @@
 //! The ring's plates, the cells and the hub: hexagons, rounded on Premium and
-//! sharp on Console. Every plate is filled by `plate_fill`, so a look with
+//! sharp on Console, and signposts, rounded or cut. Every plate is filled by `plate_fill`, so a look with
 //! another material changes that one function.
 
 // -- Crate Imports --
 use super::RingStage;
-use super::layout::{dashes, hub_bounds, outline_points};
+use super::layout::{cell_bounds, dashes, hexagon_corners, hub_bounds, outline_points, plate_corners};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis,
+    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, ShapeAxis,
 };
-use crate::ring::CELL_CORNER;
+use crate::ring::{CELL_CORNER, Cell};
 
 /// The hub's corner, smaller than a cell's.
 const HUB_CORNER: f32 = 6.0;
+/// How far a signpost's corner is cut on Console.
+const PLATE_CUT: f32 = 6.0;
 /// The length of an empty cell's dashes and gaps.
 const DASH: f32 = 4.0;
 const FOCUS_WIDTH: f32 = 2.5;
@@ -44,8 +46,25 @@ fn hexagon(style: BarStyle, bounds: LogicalRect, axis: ShapeAxis, corner: f32) -
     }
 }
 
-pub(super) fn cell_shape(style: BarStyle, bounds: LogicalRect, size: f32) -> Shape {
-    hexagon(style, bounds, ShapeAxis::Vertical, CELL_CORNER as f32 * size)
+/// A comb cell, or a signpost's plate.
+pub(super) fn cell_shape(style: BarStyle, stage: &RingStage, cell: &Cell) -> Shape {
+    let (bounds, corner) = (cell_bounds(stage, cell), CELL_CORNER as f32 * stage.size);
+    match (cell.spoke, style) {
+        (None, _) => hexagon(style, bounds, ShapeAxis::Vertical, corner),
+        (Some(_), BarStyle::Premium) => Shape::RoundedRect { bounds, radius: corner },
+        (Some(_), BarStyle::Console) => Shape::Chamfer { bounds, cut: PLATE_CUT * stage.size },
+    }
+}
+
+/// The same outline as points, for its dashes.
+fn cell_outline(style: BarStyle, stage: &RingStage, cell: &Cell) -> Vec<LogicalPoint> {
+    let bounds = cell_bounds(stage, cell);
+    let (cut, corner) = match style {
+        BarStyle::Premium => (0.0, CELL_CORNER as f32 * stage.size),
+        BarStyle::Console => (PLATE_CUT * stage.size, 0.0),
+    };
+    let corners = if cell.spoke.is_some() { plate_corners(bounds, cut) } else { hexagon_corners(bounds) };
+    outline_points(&corners, corner)
 }
 
 pub(super) fn hub_shape(style: BarStyle, stage: &RingStage) -> Shape {
@@ -77,11 +96,11 @@ pub(super) fn draw_cell(
     context: &mut RenderContext<'_>,
     palette: &Palette,
     style: BarStyle,
-    (bounds, size): (LogicalRect, f32),
+    (stage, cell): (&RingStage, &Cell),
     state: PlateState,
     alpha: f32,
 ) -> Result<(), RenderError> {
-    let shape = cell_shape(style, bounds, size);
+    let shape = cell_shape(style, stage, cell);
     context.fill_shape(&shape, plate_fill(style, palette, state, alpha))?;
     match state {
         PlateState::Rest => context.outline_shape(&shape, faded(frame(style, palette), alpha)),
@@ -92,11 +111,7 @@ pub(super) fn draw_cell(
             context.stroke_shape(&shape, 1.5, faded(palette.text_secondary, alpha))
         }
         PlateState::Empty => {
-            let corner = match style {
-                BarStyle::Premium => CELL_CORNER as f32 * size,
-                BarStyle::Console => 0.0,
-            };
-            for (from, to) in dashes(&outline_points(bounds, corner), DASH) {
+            for (from, to) in dashes(&cell_outline(style, stage, cell), DASH) {
                 context.draw_line(from, to, 1.0, faded(palette.stroke_strong, alpha))?;
             }
             Ok(())
@@ -110,9 +125,9 @@ pub(super) fn draw_focus(
     context: &mut RenderContext<'_>,
     palette: &Palette,
     style: BarStyle,
-    (bounds, size): (LogicalRect, f32),
+    (stage, cell): (&RingStage, &Cell),
 ) -> Result<(), RenderError> {
-    context.stroke_shape(&cell_shape(style, bounds, size), FOCUS_WIDTH, palette.text_primary)
+    context.stroke_shape(&cell_shape(style, stage, cell), FOCUS_WIDTH, palette.text_primary)
 }
 
 /// The first ring's hub under a second ring, at `alpha` of a hub's colours.

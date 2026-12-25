@@ -44,12 +44,12 @@ pub(crate) fn place(extent: Rect, asked: Point, screen: Screen, size: f64) -> Po
 
 #[cfg(test)]
 mod tests {
-    use super::super::geometry::{Layout, Shape};
+    use super::super::geometry::Layout;
     use super::*;
 
     #[test]
     fn a_ring_moves_just_inside_every_edge_and_corner() {
-        let extent = Layout::new(Shape::Comb, 8, 0.0).extent();
+        let extent = Layout::comb(8, 0.0).extent();
         for (left, top) in [(0.0, 0.0), (-2560.0, -300.0), (1920.0, -1440.0)] {
             for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
                 for size in [0.85, 1.0, 1.2] {
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn a_screen_smaller_than_the_ring_still_places_it() {
-        let extent = Layout::new(Shape::Comb, 8, 0.0).extent();
+        let extent = Layout::comb(8, 0.0).extent();
         let screen = Screen { bounds: Rect { left: 0.0, top: 0.0, right: 100.0, bottom: 100.0 }, scale: 1.0 };
         let centre = place(extent, Point::new(50.0, 50.0), screen, 1.0);
         assert!(centre.x < 0.0 && centre.y < 0.0);

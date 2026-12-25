@@ -89,7 +89,7 @@ pub(crate) enum Shape {
     /// One hexagon per slot.
     #[default]
     Comb,
-    /// One name plate per slot. It lays out as a Comb.
+    /// One name plate per slot.
     Signposts,
 }
 
@@ -98,7 +98,10 @@ pub(crate) struct Cell {
     /// The direction that aims the slot, degrees clockwise from up.
     pub(crate) angle: f64,
     pub(crate) centre: Point,
+    /// The box of what it shows; a signpost's whole plate.
     pub(crate) content: Rect,
+    /// Where a signpost's spoke meets its plate. None on a comb cell.
+    pub(crate) spoke: Option<Point>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -107,13 +110,8 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
-    pub(crate) fn new(shape: Shape, count: usize, from: f64) -> Self {
-        match shape {
-            Shape::Comb | Shape::Signposts => Self::comb(count, from),
-        }
-    }
-
-    fn comb(count: usize, from: f64) -> Self {
+    /// The hexagons of a ring of `count` slots, the first one at `from`.
+    pub(crate) fn comb(count: usize, from: f64) -> Self {
         let orbit = orbit(count);
         let cells = (0..count)
             .map(|index| {
@@ -125,10 +123,27 @@ impl Layout {
                     right: centre.x + CONTENT_WIDTH / 2.0,
                     bottom: centre.y + CONTENT_HEIGHT / 2.0,
                 };
-                Cell { angle, centre, content }
+                Cell { angle, centre, content, spoke: None }
             })
             .collect();
         Self { cells }
+    }
+
+    /// The signpost whose plate `point`, in ring units, is on. A comb cell
+    /// needs no such question: all of it lies in its slot's direction.
+    pub(super) fn plate_at(&self, point: Point) -> Option<usize> {
+        self.cells.iter().position(|cell| cell.spoke.is_some() && cell.content.contains(point))
+    }
+
+    /// How far, in ring units, the signposts reach towards `angle`: nothing
+    /// between two of them lies further that way.
+    pub(super) fn reach(&self, angle: f64) -> f64 {
+        let towards = Point::polar(angle, 1.0);
+        let furthest = |low: f64, high: f64, along: f64| (low * along).max(high * along);
+        let plates = self.cells.iter().filter(|cell| cell.spoke.is_some()).map(|cell| cell.content);
+        plates.fold(0.0, |reach, plate| {
+            reach.max(furthest(plate.left, plate.right, towards.x) + furthest(plate.top, plate.bottom, towards.y))
+        })
     }
 
     /// The box around the hub and every cell's rounded outline.
@@ -138,11 +153,20 @@ impl Layout {
         let half_width = CELL_RADIUS * 60f64.to_radians().sin();
         let half_height = CELL_RADIUS - CELL_CORNER / 4.0;
         let hub = Rect { left: -HUB_REACH, top: -HUB_REACH, right: HUB_REACH, bottom: HUB_REACH };
-        self.cells.iter().fold(hub, |reach, cell| Rect {
-            left: reach.left.min(cell.centre.x - half_width),
-            top: reach.top.min(cell.centre.y - half_height),
-            right: reach.right.max(cell.centre.x + half_width),
-            bottom: reach.bottom.max(cell.centre.y + half_height),
+        let bounds = self.cells.iter().map(|cell| match cell.spoke {
+            Some(_) => cell.content,
+            None => Rect {
+                left: cell.centre.x - half_width,
+                top: cell.centre.y - half_height,
+                right: cell.centre.x + half_width,
+                bottom: cell.centre.y + half_height,
+            },
+        });
+        bounds.fold(hub, |reach, cell| Rect {
+            left: reach.left.min(cell.left),
+            top: reach.top.min(cell.top),
+            right: reach.right.max(cell.right),
+            bottom: reach.bottom.max(cell.bottom),
         })
     }
 }
@@ -218,14 +242,14 @@ mod tests {
 
     /// The least space between two cells of a ring started at `from`.
     fn least_gap(count: usize, from: f64) -> f64 {
-        let cells = Layout::new(Shape::Comb, count, from).cells;
+        let cells = Layout::comb(count, from).cells;
         let pairs = cells.iter().enumerate().flat_map(|(index, a)| cells[index + 1..].iter().map(move |b| (a, b)));
         pairs.map(|(a, b)| gap(a.centre, b.centre)).fold(f64::MAX, f64::min)
     }
 
     #[test]
     fn slots_spread_clockwise_from_the_top() {
-        let layout = Layout::new(Shape::Comb, 4, 0.0);
+        let layout = Layout::comb(4, 0.0);
         let angles: Vec<f64> = layout.cells.iter().map(|cell| cell.angle).collect();
         assert_eq!(angles, [0.0, 90.0, 180.0, 270.0]);
         let right = layout.cells[1].centre;
@@ -236,7 +260,7 @@ mod tests {
     #[test]
     fn a_ring_widens_only_as_far_as_its_cells_need() {
         for (count, orbit) in [(1, 94.0), (5, 94.0), (6, 102.0), (7, 117.54), (8, 133.27)] {
-            let layout = Layout::new(Shape::Comb, count, 0.0);
+            let layout = Layout::comb(count, 0.0);
             let from_centre = layout.cells[0].centre.distance_to(Point::default());
             assert!((from_centre - orbit).abs() < 0.01, "{count}: {from_centre}");
         }
@@ -255,7 +279,7 @@ mod tests {
     #[test]
     fn no_cell_reaches_the_distance_that_pushes_into_a_second_ring() {
         for count in 1..=8 {
-            for cell in Layout::new(Shape::Comb, count, 0.0).cells {
+            for cell in Layout::comb(count, 0.0).cells {
                 let reach = cell.centre.distance_to(Point::default()) + CELL_RADIUS;
                 assert!(reach < PUSH_DISTANCE, "{count} slots: {reach}");
             }
@@ -266,7 +290,7 @@ mod tests {
     fn a_second_ring_at_its_clear_distance_leaves_the_first_hub_whole() {
         for count in 1..=8 {
             let hub = Point::new(0.0, clear_distance(count));
-            for cell in Layout::new(Shape::Comb, count, 180.0).cells {
+            for cell in Layout::comb(count, 180.0).cells {
                 let gap = cell.centre.distance_to(hub) - CELL_RADIUS - HUB_RADIUS;
                 assert!(gap >= CELL_GAP - 1e-6, "{count} slots: {gap}");
             }
@@ -277,14 +301,25 @@ mod tests {
 
     #[test]
     fn the_extent_holds_the_rounded_cells_and_never_less_than_the_hub() {
-        let one = Layout::new(Shape::Comb, 1, 0.0).extent();
+        let one = Layout::comb(1, 0.0).extent();
         assert_eq!((one.top, one.bottom, one.right), (-(94.0 + 46.5), 44.0, 44.0));
-        let none = Layout::new(Shape::Comb, 0, 0.0).extent();
+        let none = Layout::comb(0, 0.0).extent();
         assert_eq!(none, Rect { left: -44.0, top: -44.0, right: 44.0, bottom: 44.0 });
     }
 
     #[test]
-    fn signposts_lay_out_as_a_comb() {
-        assert_eq!(Layout::new(Shape::Signposts, 8, 0.0), Layout::new(Shape::default(), 8, 0.0));
+    fn a_point_on_a_comb_cell_is_always_in_its_slot_s_direction() {
+        for count in 1..=8 {
+            let half = 180.0 / count as f64;
+            for from in [0.0, 17.0, 45.0] {
+                for cell in Layout::comb(count, from).cells {
+                    for corner in corners(cell.centre) {
+                        let off = (Point::default().angle_to(corner) - cell.angle + 180.0).rem_euclid(360.0) - 180.0;
+                        assert!(off.abs() <= half + 1e-6, "{count}: {off}");
+                    }
+                }
+            }
+        }
+        assert_eq!(Layout::comb(8, 0.0).plate_at(Point::new(0.0, -130.0)), None);
     }
 }

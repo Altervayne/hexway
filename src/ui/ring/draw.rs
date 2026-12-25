@@ -4,8 +4,9 @@
 
 // -- Crate Imports --
 use super::keys::draw_number;
-use super::layout::{cell_bounds, content};
+use super::layout::{Content, content};
 use super::plate::{PlateState, cell_shape, draw_cell, draw_focus, draw_hub, faded, hub_shape};
+use super::signposts::{draw_spoke, is_cut, words_box};
 use super::tip::draw_tip;
 use super::trail::draw_way_back;
 use super::words;
@@ -45,9 +46,31 @@ fn aimed(view: &RingView<'_>) -> Option<usize> {
     }
 }
 
-/// The item named under the ring: the aimed one, or the focused one.
-pub(super) fn named<'a>(view: &RingView<'a>) -> Option<&'a RingFace> {
-    view.faces.get(aimed(view).or(view.focus)?)?.as_ref()
+/// The item named under the ring and its cell: the aimed one, or the focused
+/// one.
+pub(super) fn named<'a>(view: &RingView<'a>) -> Option<(&'a RingFace, &'a Cell)> {
+    let index = aimed(view).or(view.focus)?;
+    Some((view.faces.get(index)?.as_ref()?, view.layout.cells.get(index)?))
+}
+
+/// The style of the name on `cell`, and where its lines start.
+fn name_style(cell: &Cell) -> (TextStyle, TextAlignment) {
+    match cell.spoke {
+        None => (TextStyle::Caption, TextAlignment::Center),
+        Some(_) => (TextStyle::PlateName, TextAlignment::Leading),
+    }
+}
+
+fn boxes_of(context: &RenderContext<'_>, face: &RingFace, stage: &RingStage, cell: &Cell) -> Content {
+    content(&|text| context.measure_text(text, name_style(cell).0).width, face, stage, cell)
+}
+
+/// Whether an item needs its tip: always on a comb cell, and on a signpost only
+/// when its plate cuts what it says.
+pub(super) fn wants_tip(context: &RenderContext<'_>, face: &RingFace, stage: &RingStage, cell: &Cell) -> bool {
+    let name = |text: &str| context.measure_text(text, TextStyle::PlateName).width;
+    let why = |text: &str| context.measure_text(text, TextStyle::Readout).width;
+    cell.spoke.is_none() || is_cut(&name, &why, &boxes_of(context, face, stage, cell))
 }
 
 pub(crate) fn draw_ring(
@@ -68,7 +91,7 @@ pub(crate) fn draw_ring(
     if style == BarStyle::Premium {
         let standing = view.layout.cells.iter().enumerate().filter(|&(index, _)| alpha(index) == 1.0);
         let mut shapes: Vec<Shape> =
-            standing.map(|(_, cell)| cell_shape(style, cell_bounds(&stage, cell), stage.size)).collect();
+            standing.map(|(_, cell)| cell_shape(style, &stage, cell)).collect();
         shapes.push(hub_shape(style, &stage));
         context.draw_shadow(
             &shapes,
@@ -77,19 +100,19 @@ pub(crate) fn draw_ring(
     }
     for (index, cell) in view.layout.cells.iter().enumerate() {
         let state = state_of(view, index);
-        draw_cell(context, palette, style, (cell_bounds(&stage, cell), stage.size), state, alpha(index))?;
+        draw_spoke(context, palette, &stage, cell, state, alpha(index))?;
+        draw_cell(context, palette, style, (&stage, cell), state, alpha(index))?;
         match view.faces.get(index).and_then(Option::as_ref) {
             Some(face) => draw_item(context, palette, style, (face, state), &stage, cell, alpha(index))?,
-            None => context.draw_text(
-                words::empty(catalog),
-                TextStyle::Readout,
-                stage.rect(cell.content),
-                faded(palette.text_secondary, alpha(index)),
-                TextAlignment::Center,
-            )?,
+            None => {
+                let area = stage.rect(cell.content);
+                let area = if cell.spoke.is_some() { words_box(area, false, false) } else { area };
+                let ink = faded(palette.text_secondary, alpha(index));
+                context.draw_text(words::empty(catalog), TextStyle::Readout, area, ink, name_style(cell).1)?;
+            }
         }
         if view.focus == Some(index) {
-            draw_focus(context, palette, style, (cell_bounds(&stage, cell), stage.size))?;
+            draw_focus(context, palette, style, (&stage, cell))?;
         }
         if view.numbers && state != PlateState::Empty {
             draw_number(context, palette, style, &stage, (cell, index))?;
@@ -104,8 +127,9 @@ pub(crate) fn draw_ring(
         draw_aim_mark(context, palette, &stage, cell.angle)?;
     }
     draw_hub_words(context, palette, style, catalog, view, &stage, cancel)?;
-    if let Some(face) = named(view)
+    if let Some((face, cell)) = named(view)
         && view.only.is_none()
+        && wants_tip(context, face, &stage, cell)
     {
         draw_tip(context, palette, style, &stage, (view.layout, view.first), &words::tip_line(face, catalog))?;
     }
@@ -140,22 +164,21 @@ fn draw_item(
         PlateState::Lit => ink,
         _ => faded(palette.text_secondary, alpha),
     };
-    let boxes = content(&|text| context.measure_text(text, TextStyle::Caption).width, face, stage, cell);
+    let (name_style, alignment) = name_style(cell);
+    let boxes = boxes_of(context, face, stage, cell);
     let icon_alpha = match state {
         PlateState::Off { .. } => alpha * UNAVAILABLE,
         _ => alpha,
     };
     draw_icon(context, palette, style, face, boxes.icon, (faded(ink, icon_alpha / alpha), icon_alpha))?;
     for (line, bounds) in &boxes.names {
-        context.draw_text(line, TextStyle::Caption, *bounds, ink, TextAlignment::Center)?;
+        context.draw_text(line, name_style, *bounds, ink, alignment)?;
     }
     if let Some((why, bounds)) = &boxes.why {
-        context.draw_text(why, TextStyle::Readout, *bounds, why_ink, TextAlignment::Center)?;
+        context.draw_text(why, TextStyle::Readout, *bounds, why_ink, alignment)?;
     }
     if face.opens {
-        let area = stage.rect(cell.content);
-        let chevron = LogicalRect { left: area.right - 10.0, top: area.top, right: area.right + 2.0, bottom: area.top + 12.0 };
-        context.stroke_glyph(&CHEVRON_RIGHT, chevron, ink, finish(style))?;
+        context.stroke_glyph(&CHEVRON_RIGHT, boxes.chevron, ink, finish(style))?;
     }
     Ok(())
 }

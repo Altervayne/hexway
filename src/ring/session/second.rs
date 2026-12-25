@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::super::geometry::{Layout, Point, clear_distance, slot_angle};
+use super::super::geometry::{Point, slot_angle};
 use super::super::place::place;
 use super::{Answer, Second, Session};
 
@@ -15,8 +15,9 @@ impl Session {
     /// where the screen ends too soon for that. With no room on any side, the
     /// one that keeps the two centres furthest apart.
     pub(super) fn beside_first(&self, parent: usize) -> Point {
-        let distance = clear_distance(self.leaves(parent).len() + 1) * self.units();
-        let sides = [0.0, 180.0, 90.0, 270.0].map(|angle| self.first + Point::polar(angle, distance));
+        let count = self.leaves(parent).len() + 1;
+        let distance = |angle| self.form.clear_distance(parent, count, angle) * self.units();
+        let sides = [0.0, 180.0, 90.0, 270.0].map(|angle| self.first + Point::polar(angle, distance(angle)));
         let lands = |side: Point| self.land(parent, side).0;
         let apart = |side: Point| lands(side).distance_to(self.first);
         let fits = sides.into_iter().find(|&side| lands(side).distance_to(side) < 1.0);
@@ -27,7 +28,7 @@ impl Session {
     /// angle of its first cell.
     fn land(&self, parent: usize, at: Point) -> (Point, f64) {
         let count = self.leaves(parent).len() + 1;
-        let extent = |from| Layout::new(self.shape, count, from).extent();
+        let extent = |from| self.form.layout(Some(parent), count, from).extent();
         // Back faces the first ring, and its direction depends on where this
         // ring lands: land it, turn it, then keep the turned ring on screen.
         let away = if at == self.first {

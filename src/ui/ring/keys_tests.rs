@@ -12,13 +12,12 @@ use super::*;
 use crate::locale::Catalog;
 use crate::render::RenderDevice;
 use crate::render::theme::Palette;
-use crate::ring::Shape as RingShape;
 
 #[test]
 fn the_focus_is_an_outline_in_the_text_colour_and_the_numbers_sit_on_the_filled_cells() {
     let device = RenderDevice::new().expect("a render device");
     let faces = [Some(face("Lock", None)), None, Some(face("Blender", Some("Not installed")))];
-    let layout = Layout::new(RingShape::Comb, 3, 0.0);
+    let layout = Layout::comb(3, 0.0);
     // On the top cell's left side, and inside it, clear of its content.
     let (side, inside) = ((200 - 42, 200 - 94), (200 - 34, 200 - 94));
     // Beside the digit on each cell's chip.
@@ -46,7 +45,7 @@ fn a_number_never_covers_its_cell_s_icon_nor_another_cell() {
     for size in SIZES {
         let stage = stage(640.0, 400.0, size);
         for count in 1..=8 {
-            let cells = Layout::new(RingShape::Comb, count, 0.0).cells;
+            let cells = Layout::comb(count, 0.0).cells;
             for (index, cell) in cells.iter().enumerate() {
                 let (centre, bounds) = (stage.point(cell.centre), cell_bounds(&stage, cell));
                 let middle = number_middle(centre.y, size);
@@ -66,8 +65,8 @@ fn a_number_never_covers_its_cell_s_icon_nor_another_cell() {
 #[test]
 fn the_item_named_under_the_ring_is_the_aimed_one_or_the_focused_one() {
     let faces = [Some(face("Lock", None)), None, Some(face("Blender", Some("Not installed")))];
-    let layout = Layout::new(RingShape::Comb, 3, 0.0);
-    let name = |aim, focus| named(&RingView { aim, focus, ..view(&faces, &layout) }).map(|face| face.name.as_str());
+    let layout = Layout::comb(3, 0.0);
+    let name = |aim, focus| named(&RingView { aim, focus, ..view(&faces, &layout) }).map(|(face, _)| face.name.as_str());
     assert_eq!(name(None, Some(2)), Some("Blender"));
     assert_eq!(name(Some(Aim::Slot(0)), None), Some("Lock"));
     assert_eq!(name(Some(Aim::Hub), None), None);
@@ -82,7 +81,7 @@ fn a_second_ring_keeps_the_first_hub_and_a_trail_in_sight() {
     assert_eq!((back.name.as_str(), back.opens), ("Back", false));
     let faces = [Some(back), Some(face("Lock", None))];
     // Back above, so the first ring is there too.
-    let layout = Layout::new(RingShape::Comb, 2, 0.0);
+    let layout = Layout::comb(2, 0.0);
     let palette = Palette::CORRIDOR;
     for style in STYLES {
         let alone = drawn_view(&device, &palette, style, &view(&faces, &layout));

@@ -1,9 +1,10 @@
-//! The quick ring as drawn: a comb cell per slot round a hexagon hub, and under
-//! them the full name of the item aimed by the pointer or focused by the keys.
+//! The quick ring as drawn: a comb cell or a name plate per slot round a
+//! hexagon hub, and under them the full name of the item aimed by the pointer
+//! or focused by the keys, unless its plate shows it whole.
 //! A second ring keeps the first one's hub in sight, with a trail to it. Where
 //! the cells sit and what is aimed come from `crate::ring`; here are the faces
-//! (`words`), the boxes inside each cell (`layout`), the plates (`plate`), the
-//! tip (`tip`), what the keys show (`keys`), the trail (`trail`) and the
+//! (`words`), the boxes inside each cell (`layout`), what is a signpost's own
+//! (`signposts`), the plates (`plate`), the tip (`tip`), what the keys show (`keys`), the trail (`trail`) and the
 //! drawing of the whole (`draw`).
 
 // -- Crate Imports --
@@ -20,11 +21,15 @@ mod keys;
 mod keys_tests;
 mod layout;
 mod plate;
+mod signposts;
+#[cfg(test)]
+mod signposts_tests;
 mod tip;
 mod trail;
 mod words;
 
 pub(crate) use draw::{draw_icon as draw_ring_icon, draw_ring as draw_quick_ring};
+pub(crate) use signposts::ring_form;
 pub(crate) use words::{choose_items as choose_ring_items, empty as ring_empty_word, ring_back, ring_face, second_ring_face};
 
 /// The side of an item's icon, in DIPs at every ring size, as its text is.

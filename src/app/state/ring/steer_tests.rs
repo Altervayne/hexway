@@ -39,7 +39,11 @@ fn opened(bounds: ScreenRectangle, scale: f64, pointer: PhysicalPoint) -> (Steer
 }
 
 pub(super) fn opened_on(items: RingItems, bounds: ScreenRectangle, scale: f64, pointer: PhysicalPoint) -> (Steering, PhysicalPoint) {
-    let place = RingPlace { bounds, scale, shape: Shape::Comb, size: 1.0 };
+    opened_as(Shape::Comb, items, (bounds, scale), pointer)
+}
+
+pub(super) fn opened_as(shape: Shape, items: RingItems, (bounds, scale): (ScreenRectangle, f64), pointer: PhysicalPoint) -> (Steering, PhysicalPoint) {
+    let place = RingPlace { bounds, scale, shape, size: 1.0 };
     let press = RingPress { at: Duration::from_millis(PRESSED), pointer, front: FRONT };
     Steering::new(items, place, press, DOUBLE_CLICK)
 }

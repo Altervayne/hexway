@@ -1,5 +1,5 @@
 //! The Quick ring page: the ring as it opens with a line per slot under it,
-//! the shortcut that opens it, and its size. An item is added from a sheet
+//! the shortcut that opens it, its shape and its size. An item is added from a sheet
 //! over the window, moves with Up and Down and leaves with its cross; a
 //! second ring is filled on the same card. Every change applies at once.
 
@@ -32,6 +32,7 @@ use super::pages::Page;
 use super::rows::{Control, RowId, RowSpec, row};
 use super::target::Target;
 use crate::config::{Edit, RingEdit, RingSize, SettingKey};
+use crate::ring::Shape;
 use crate::ui::copy::Phrase;
 use crate::ui::start::PathKind;
 
@@ -42,15 +43,17 @@ pub use model::{RingKind, RingLine, RingOffer, RingPageModel};
 pub(super) const QUICK_RING: &[RowSpec] = &[
     row(RowId::RingItems, copy::RING_ITEMS, None, Control::Ring),
     row(RowId::RingHotkey, copy::RING_PAGE_HOTKEY, Some(SettingKey::RingHotkey), Control::Hotkey),
+    row(RowId::RingShape, copy::RING_SHAPE, Some(SettingKey::RingShape), Control::Segmented(copy::RING_SHAPE_CHOICES)),
     row(RowId::RingSize, copy::RING_SIZE, Some(SettingKey::RingSize), Control::Segmented(copy::RING_SIZE_CHOICES)),
     row(RowId::ResetPage(Page::QuickRing), copy::RESET_QUICK_RING, None, RESET),
 ];
 
-/// The keys resetting the page takes out with the size: the ring's keys that
-/// no row shows.
-pub(super) const RESET_KEYS: [SettingKey; 3] = [SettingKey::RingSize, SettingKey::RingSideButton, SettingKey::RingShape];
+/// The keys resetting the page takes out with the size: the ring's key that no
+/// row shows.
+pub(super) const RESET_KEYS: [SettingKey; 2] = [SettingKey::RingSize, SettingKey::RingSideButton];
 
-/// The sizes, in the row's order.
+/// The shapes and the sizes, in their rows' order.
+const SHAPES: [Shape; 2] = [Shape::Comb, Shape::Signposts];
 const SIZES: [RingSize; 3] = [RingSize::Small, RingSize::Medium, RingSize::Large];
 
 /// What the page asks of the application.
@@ -108,6 +111,7 @@ pub(in crate::ui) fn in_sheet(target: Target) -> bool {
 /// The option chosen in `id`'s segmented control.
 pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
     match id {
+        RowId::RingShape => SHAPES.iter().position(|shape| *shape == model.settings.ring.shape),
         RowId::RingSize => SIZES.iter().position(|size| *size == model.settings.ring.size),
         RowId::RingFilter => model.ring.view.sheet.as_ref().map(|sheet| sheet.filter),
         _ => None,
@@ -115,6 +119,10 @@ pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
 }
 
 /// The edit choosing option `index` of `id` makes.
-pub(super) fn size_edit(id: RowId, index: usize) -> Option<Edit> {
-    SIZES.get(index).filter(|_| id == RowId::RingSize).map(|size| Edit::RingSize(*size))
+pub(super) fn look_edit(id: RowId, index: usize) -> Option<Edit> {
+    match id {
+        RowId::RingShape => SHAPES.get(index).map(|shape| Edit::RingShape(*shape)),
+        RowId::RingSize => SIZES.get(index).map(|size| Edit::RingSize(*size)),
+        _ => None,
+    }
 }

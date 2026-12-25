@@ -52,7 +52,7 @@ pub use popups::{
 };
 pub(crate) use ring::{
     RingFace, RingIcon, RingStage, RingView, choose_ring_items, draw_quick_ring, draw_ring_icon, icon_requests as ring_icon_requests,
-    ring_back, ring_empty_word, ring_face, second_ring_face,
+    ring_back, ring_empty_word, ring_face, ring_form, second_ring_face,
 };
 pub use run_chip::{
     LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,

@@ -28,6 +28,17 @@ pub const RING_PAGE_HOTKEY: RowCopy = copy(
     TextKey::new("settings.row.ring_hotkey.keywords"),
 )
 .with_step(RING_HOTKEY_STEP);
+pub const RING_SHAPE: RowCopy = copy(
+    TextKey::new("settings.group.ring_shape"),
+    TextKey::new("settings.row.ring_shape.label"),
+    TextKey::new("settings.row.ring_shape.help"),
+    TextKey::new("settings.row.ring_shape.keywords"),
+)
+.with_step(TextKey::new("settings.row.ring_shape.step"));
+pub const RING_SHAPE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.ring_shape.comb"),
+    TextKey::new("settings.choice.ring_shape.signposts"),
+];
 pub const RING_SIZE: RowCopy = copy(
     TextKey::new("settings.group.size"),
     TextKey::new("settings.row.ring_size.label"),

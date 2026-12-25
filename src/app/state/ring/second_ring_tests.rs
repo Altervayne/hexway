@@ -8,13 +8,13 @@ use std::time::Duration;
 use super::content::{RingItems, Shown};
 use super::pointer::PointerJump;
 use super::steer::{Steering, pixels};
-use super::steer_tests::{FRONT, MAIN, MIDDLE, PRESSED, at, heard, mouse, opened_on};
+use super::steer_tests::{FRONT, MAIN, MIDDLE, PRESSED, at, heard, mouse, opened_as, opened_on};
 use crate::config::store_from_text;
 use crate::locale::Catalog;
 use crate::platform::{
     MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, RingInput, RingKey,
 };
-use crate::ring::{Aim, Answer};
+use crate::ring::{Aim, Answer, Shape};
 use crate::ui::ring_face;
 
 /// Four items, the first opening a second ring of two.
@@ -49,6 +49,22 @@ fn a_second_ring_shows_its_own_faces_the_name_of_its_item_and_the_way_back() {
     let release = heard(RingInput::ShortcutReleased(Some(item)), 900);
     assert!(matches!(ring.hear(release, FRONT), Answer::Run(choice) if (choice.slot, choice.inner) == (0, Some(1))));
     assert_eq!(ring.aim(), Some(Aim::Slot(2)), "the cell that stands while it runs");
+}
+
+#[test]
+fn an_open_ring_of_signposts_keeps_its_plates_when_a_name_or_a_reason_lands() {
+    let (mut ring, _) = opened_as(Shape::Signposts, with_second(), (MAIN, 1.0), MIDDLE);
+    let before = ring.layout();
+    assert!(before.cells.iter().all(|cell| cell.spoke.is_some()));
+    let mut landed = with_second();
+    let face = landed.faces.first[3].as_mut().expect("an item");
+    face.name = "A longer name that came late".to_owned();
+    face.why = Some("Not installed".to_owned());
+    assert_eq!(ring.show(landed), Shown::InSight);
+    assert_eq!(ring.layout(), before, "nothing moves under the pointer");
+    assert!(matches!(mouse(&mut ring, MouseEvent::Moved { position: at(960, 340) }), Answer::Moved(_)));
+    assert_eq!(ring.layout().cells.len(), 3);
+    assert_eq!(ring.shown_faces().len(), 3);
 }
 
 #[test]

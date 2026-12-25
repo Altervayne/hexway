@@ -11,7 +11,7 @@ use super::pointer::{ClickPairs, PointerJump};
 use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, RingHeard, RingInput, RingKey, ScreenRectangle};
 use crate::ring::{Aim, Answer, Event, Key, Layout, Point, Rect, Screen, Session, Shape};
 use crate::screen_tools::DoubleClick;
-use crate::ui::RingFace;
+use crate::ui::{RingFace, ring_form};
 
 /// The screen a ring opens on, and how it is drawn there.
 #[derive(Clone, Copy, Debug)]
@@ -66,7 +66,9 @@ impl Steering {
         };
         let screen = Screen { bounds, scale: place.scale };
         let RingItems { faces, slots, from } = items;
-        let (session, shift) = Session::open(slots, place.shape, from, screen, place.size, press.at, point(press.pointer));
+        // As it opens: a shape chosen meanwhile is the next ring's.
+        let form = ring_form(place.shape, &faces.first, &faces.second);
+        let (session, shift) = Session::open(slots, form, from, screen, place.size, press.at, point(press.pointer));
         let clicks = ClickPairs::new(double_click);
         let steering = Steering { session, faces, place, press, hears_keys: true, buttons: Vec::new(), jump: None, clicks };
         (steering, pixels(shift))

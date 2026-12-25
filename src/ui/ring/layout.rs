@@ -1,16 +1,16 @@
-//! The boxes of a ring in the window's DIPs: each cell and the hub, and inside
-//! a cell the icon, the name's lines and the reason.
+//! The boxes of a ring in the window's DIPs: each cell and the hub, inside a
+//! cell the icon, the name's lines and the reason, and the outlines dashed.
 
 // -- Crate Imports --
-use super::{ICON_SIDE, RingFace, RingStage};
+use super::{ICON_SIDE, RingFace, RingStage, signposts};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ring::{CELL_RADIUS, Cell, HUB_RADIUS, Point, Rect};
 use crate::ui::controls::wrap;
 
 /// The pitch of a name's lines, and of the reason's line.
 const NAME_PITCH: f32 = 14.0;
-const WHY_PITCH: f32 = 13.0;
-const NAME_LINES: usize = 2;
+pub(super) const WHY_PITCH: f32 = 13.0;
+pub(super) const NAME_LINES: usize = 2;
 
 /// The half width of a unit hexagon standing on a point.
 const HALF_WIDTH: f32 = 0.866_025_4;
@@ -40,8 +40,11 @@ fn around(centre: LogicalPoint, width: f32, height: f32) -> LogicalRect {
     }
 }
 
-/// The box of a cell's hexagon, which stands on a point.
+/// The box of a cell's hexagon, which stands on a point, or a signpost's plate.
 pub(super) fn cell_bounds(stage: &RingStage, cell: &Cell) -> LogicalRect {
+    if cell.spoke.is_some() {
+        return stage.rect(cell.content);
+    }
     let radius = CELL_RADIUS as f32 * stage.size;
     around(stage.point(cell.centre), 2.0 * radius * HALF_WIDTH, 2.0 * radius)
 }
@@ -57,11 +60,13 @@ pub(super) struct Content {
     pub(super) icon: LogicalRect,
     pub(super) names: Vec<(String, LogicalRect)>,
     pub(super) why: Option<(String, LogicalRect)>,
+    /// The mark of an item that opens a second ring.
+    pub(super) chevron: LogicalRect,
 }
 
 /// The name in at most `lines` lines no wider than `width`, the last one
 /// holding all that is left, for the drawing to cut.
-fn name_lines(measure: &dyn Fn(&str) -> f32, name: &str, width: f32, lines: usize) -> Vec<String> {
+pub(super) fn name_lines(measure: &dyn Fn(&str) -> f32, name: &str, width: f32, lines: usize) -> Vec<String> {
     let mut wrapped = wrap(measure, name, width);
     if wrapped.len() > lines {
         let mut rest = name;
@@ -74,9 +79,12 @@ fn name_lines(measure: &dyn Fn(&str) -> f32, name: &str, width: f32, lines: usiz
     wrapped
 }
 
-/// An item's icon, name and reason, stacked and centred in its cell. A reason
-/// takes the name's second line.
+/// An item's icon, name and reason, stacked and centred in its cell, or side
+/// by side on its signpost. In a cell a reason takes the name's second line.
 pub(super) fn content(measure: &dyn Fn(&str) -> f32, face: &RingFace, stage: &RingStage, cell: &Cell) -> Content {
+    if cell.spoke.is_some() {
+        return signposts::content(measure, face, stage, cell);
+    }
     let area = stage.rect(cell.content);
     let centre = stage.point(cell.centre);
     // As wide as the content box, or as the hexagon is where the tallest stack
@@ -96,23 +104,41 @@ pub(super) fn content(measure: &dyn Fn(&str) -> f32, face: &RingFace, stage: &Ri
     let icon = row(ICON_SIDE, ICON_SIDE);
     let names = names.into_iter().map(|line| (line, row(width, NAME_PITCH))).collect();
     let why = face.why.clone().map(|why| (why, row(width, WHY_PITCH)));
-    Content { icon, names, why }
+    let chevron = LogicalRect { left: area.right - 10.0, top: area.top, right: area.right + 2.0, bottom: area.top + 12.0 };
+    Content { icon, names, why, chevron }
 }
 
-/// The outline of a cell as points, clockwise from the top, each corner rounded
-/// by `corner` DIPs, for a stroke no shape draws.
-pub(super) fn outline_points(bounds: LogicalRect, corner: f32) -> Vec<LogicalPoint> {
+/// The corners of a cell, clockwise from the top.
+pub(super) fn hexagon_corners(bounds: LogicalRect) -> Vec<LogicalPoint> {
     let (x, width) = ((bounds.left + bounds.right) / 2.0, bounds.width() / 2.0);
     let (top, bottom, quarter) = (bounds.top, bounds.bottom, bounds.height() / 4.0);
     let at = |x: f32, y: f32| LogicalPoint { x, y };
-    let corners = [
+    vec![
         at(x, top),
         at(x + width, top + quarter),
         at(x + width, bottom - quarter),
         at(x, bottom),
         at(x - width, bottom - quarter),
         at(x - width, top + quarter),
-    ];
+    ]
+}
+
+/// The corners of a signpost's plate, clockwise from its top left: the top left
+/// and the bottom right cut by `cut`.
+pub(super) fn plate_corners(bounds: LogicalRect, cut: f32) -> Vec<LogicalPoint> {
+    let LogicalRect { left, top, right, bottom } = bounds;
+    let at = |x: f32, y: f32| LogicalPoint { x, y };
+    if cut <= 0.0 {
+        return vec![at(left, top), at(right, top), at(right, bottom), at(left, bottom)];
+    }
+    vec![at(left + cut, top), at(right, top), at(right, bottom - cut), at(right - cut, bottom), at(left, bottom), at(left, top + cut)]
+}
+
+/// The outline through `corners` as points, each corner rounded by `corner`
+/// DIPs, for a stroke no shape draws.
+pub(super) fn outline_points(corners: &[LogicalPoint], corner: f32) -> Vec<LogicalPoint> {
+    let count = corners.len();
+    let at = |x: f32, y: f32| LogicalPoint { x, y };
     let mut points = Vec::new();
     for (index, &point) in corners.iter().enumerate() {
         let toward = |other: LogicalPoint| {
@@ -120,8 +146,8 @@ pub(super) fn outline_points(bounds: LogicalRect, corner: f32) -> Vec<LogicalPoi
             let share = corner.min(length / 2.0) / length;
             at(point.x + (other.x - point.x) * share, point.y + (other.y - point.y) * share)
         };
-        let start = toward(corners[(index + 5) % 6]);
-        let end = toward(corners[(index + 1) % 6]);
+        let start = toward(corners[(index + count - 1) % count]);
+        let end = toward(corners[(index + 1) % count]);
         if corner <= 0.0 {
             points.push(point);
             continue;

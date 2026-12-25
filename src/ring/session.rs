@@ -6,14 +6,17 @@
 mod events;
 mod input;
 mod second;
+#[cfg(test)]
+mod signpost_tests;
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use super::aim::{Aim, aim};
-use super::geometry::{HUB_RADIUS, Layout, Point, Shape};
+use super::geometry::{HUB_RADIUS, Layout, PUSH_DISTANCE, Point};
 use super::place::{Screen, place};
+use super::signposts::Form;
 pub(crate) use events::{Answer, Choice, Event, Key, Leaf, Slot};
 
 /// A release sooner than this, with the pointer still inside the hub's radius,
@@ -56,7 +59,7 @@ impl From<Leaf> for Kind {
 #[derive(Debug)]
 pub(crate) struct Session {
     slots: Vec<Slot>,
-    shape: Shape,
+    form: Form,
     first_from: f64,
     screen: Screen,
     size: f64,
@@ -85,18 +88,18 @@ impl Session {
     /// the pointer is to move to reach the ring's centre.
     pub(crate) fn open(
         slots: Vec<Slot>,
-        shape: Shape,
+        form: Form,
         from: f64,
         screen: Screen,
         size: f64,
         pressed: Duration,
         pointer: Point,
     ) -> (Self, Point) {
-        let first = place(Layout::new(shape, slots.len(), from).extent(), pointer, screen, size);
+        let first = place(form.layout(None, slots.len(), from).extent(), pointer, screen, size);
         let shift = first - pointer;
         let session = Self {
             slots,
-            shape,
+            form,
             first_from: from,
             screen,
             size,
@@ -177,7 +180,7 @@ impl Session {
 
     /// The cells of the ring in use. In a second ring the first cell is Back.
     pub(crate) fn layout(&self) -> Layout {
-        Layout::new(self.shape, self.count(), self.from())
+        self.form.layout(self.parent(), self.count(), self.from())
     }
 
     pub(crate) fn aim(&self) -> Option<Aim> {
@@ -228,13 +231,36 @@ impl Session {
         self.screen.scale * self.size
     }
 
-    /// The aim of a pointer position, none on an empty slot.
+    /// The aim of a pointer position, none on an empty slot. A plate under the
+    /// pointer comes before its direction.
     fn aim_at(&self, point: Point) -> Option<Aim> {
         let dead = HUB_RADIUS * self.units();
-        match aim(self.centre(), point + self.offset, self.count(), self.from(), dead) {
+        let aimed = match self.plate_under(point) {
+            Some(index) => Aim::Slot(index),
+            None => aim(self.centre(), point + self.offset, self.count(), self.from(), dead),
+        };
+        match aimed {
             Aim::Slot(index) if self.kind(index) == Kind::Empty => None,
             aimed => Some(aimed),
         }
+    }
+
+    /// The signpost under the pointer: a wide plate's end lies in its
+    /// neighbour's direction.
+    fn plate_under(&self, point: Point) -> Option<usize> {
+        if self.form == Form::Comb {
+            return None;
+        }
+        let (from, units) = (point + self.offset - self.centre(), self.units());
+        self.layout().plate_at(Point::new(from.x / units, from.y / units))
+    }
+
+    /// Whether `point` is pushed past the ring: far enough from its centre,
+    /// and past every signpost that way.
+    fn pushes(&self, point: Point) -> bool {
+        let (centre, at) = (self.centre(), point + self.offset);
+        let away = centre.distance_to(at) / self.units();
+        away > PUSH_DISTANCE && (self.form == Form::Comb || away > self.layout().reach(centre.angle_to(at)))
     }
 }
 
@@ -265,7 +291,7 @@ mod tests {
     }
 
     fn open_at(slots: Vec<Slot>, pointer: Point) -> (Session, Point) {
-        Session::open(slots, Shape::Comb, 0.0, screen(), 1.0, ms(1000), pointer)
+        Session::open(slots, Form::Comb, 0.0, screen(), 1.0, ms(1000), pointer)
     }
 
     fn open() -> Session {
@@ -678,7 +704,7 @@ mod tests {
 
         // On a denser screen it is as far to the hand.
         let dense = Screen { scale: 2.0, ..screen() };
-        let (mut session, _) = Session::open(slots(), Shape::Comb, 0.0, dense, 0.85, ms(0), PRESS);
+        let (mut session, _) = Session::open(slots(), Form::Comb, 0.0, dense, 0.85, ms(0), PRESS);
         send(&mut session, Event::Key(Key::Right));
         assert_eq!(send(&mut session, Event::Move(PRESS + Point::new(12.0, 0.0))), Answer::Nothing);
         assert_eq!(send(&mut session, Event::Move(PRESS + Point::new(13.0, 0.0))), Answer::Redraw);
@@ -738,7 +764,7 @@ mod tests {
                 let mut slots = vec![READY; 8];
                 slots[0] = Slot::Second(vec![Leaf::Ready; 7]);
                 let pointer = Point::new(f64::from(x), f64::from(y));
-                let mut session = Session::open(slots, Shape::Comb, 0.0, screen, 1.0, ms(0), pointer).0;
+                let mut session = Session::open(slots, Form::Comb, 0.0, screen, 1.0, ms(0), pointer).0;
                 let first = session.centre();
                 session.stand_open(true);
                 send(&mut session, Event::Key(Key::Digit(1)));
@@ -762,7 +788,7 @@ mod tests {
         let mut slots = vec![READY; 8];
         slots[0] = Slot::Second(vec![Leaf::Ready; items]);
         let bounds = Rect { left: 0.0, top: 0.0, right: 1920.0, bottom: 1080.0 };
-        let mut session = Session::open(slots, Shape::Comb, 0.0, Screen { bounds, scale }, 1.0, ms(0), pointer).0;
+        let mut session = Session::open(slots, Form::Comb, 0.0, Screen { bounds, scale }, 1.0, ms(0), pointer).0;
         send(&mut session, Event::Key(Key::Down));
         let first = session.centre();
         assert!(matches!(send(&mut session, Event::Key(Key::Digit(1))), Answer::Moved(_)));
@@ -831,7 +857,7 @@ mod tests {
     #[test]
     fn the_distances_follow_the_screen_and_the_ring_size() {
         let screen = Screen { scale: 2.0, ..screen() };
-        let (mut session, _) = Session::open(slots(), Shape::Comb, 0.0, screen, 0.5, ms(0), PRESS);
+        let (mut session, _) = Session::open(slots(), Form::Comb, 0.0, screen, 0.5, ms(0), PRESS);
         let near = towards(&session, 0, 190.0);
         send(&mut session, Event::Move(near));
         assert_eq!(session.parent(), None);
@@ -841,7 +867,7 @@ mod tests {
 
     #[test]
     fn a_ring_started_at_an_angle_aims_from_it() {
-        let (mut session, _) = Session::open(vec![READY], Shape::Comb, 90.0, screen(), 1.0, ms(0), PRESS);
+        let (mut session, _) = Session::open(vec![READY], Form::Comb, 90.0, screen(), 1.0, ms(0), PRESS);
         assert_eq!(session.layout().cells[0].angle, 90.0);
         let right = PRESS + Point::new(90.0, 0.0);
         assert_eq!(send(&mut session, Event::Release(right)), run(0, None));

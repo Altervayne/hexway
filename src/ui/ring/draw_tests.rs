@@ -1,5 +1,5 @@
 use super::draw::{draw_ring, state_of};
-use super::layout::{Content, cell_bounds, content, dashes, outline_points};
+use super::layout::{Content, cell_bounds, content, dashes, hexagon_corners, outline_points, plate_corners};
 use super::plate::PlateState;
 use super::tip::tip_box;
 use super::words::{choose_items, tip_line};
@@ -8,7 +8,7 @@ use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Color, LogicalRect, RenderDevice, TextStyle};
-use crate::ring::{CELL_RADIUS, Cell, Shape as RingShape};
+use crate::ring::{CELL_RADIUS, Cell};
 use crate::ui::glyphs::glyph_set::{LOCK, SEQUENCE};
 
 pub(super) const SIZES: [f32; 3] = [0.85, 1.0, 1.2];
@@ -58,7 +58,7 @@ fn every_two_line_name_and_reason_stays_in_its_cell() {
         for size in SIZES {
             let stage = stage(640.0, 400.0, size);
             for count in 1..=8 {
-                for cell in &Layout::new(RingShape::Comb, count, 0.0).cells {
+                for cell in &Layout::comb(count, 0.0).cells {
                     for item in &faces {
                         let boxes = content(&measure, item, &stage, cell);
                         assert!(boxes.names.len() <= if item.why.is_some() { 1 } else { 2 });
@@ -85,7 +85,7 @@ fn no_two_plates_overlap_for_1_to_8_items() {
     for size in SIZES {
         let stage = stage(640.0, 400.0, size);
         for count in 1..=8 {
-            let cells = Layout::new(RingShape::Comb, count, 0.0).cells;
+            let cells = Layout::comb(count, 0.0).cells;
             let boxes: Vec<LogicalRect> = cells.iter().map(|cell| cell_bounds(&stage, cell)).collect();
             for (index, a) in boxes.iter().enumerate() {
                 for b in &boxes[index + 1..] {
@@ -106,7 +106,7 @@ fn no_two_plates_overlap_for_1_to_8_items() {
 fn every_tip_stays_on_screen_and_clear_of_the_ring() {
     let device = RenderDevice::new().expect("a render device");
     let measurer = device.text_core().measure_context();
-    let layout = Layout::new(RingShape::Comb, 8, 0.0);
+    let layout = Layout::comb(8, 0.0);
     for tag in ["en", "fr"] {
         let catalog = Catalog::bundled(tag).expect("bundled");
         for name in LONG {
@@ -137,7 +137,7 @@ fn every_tip_stays_on_screen_and_clear_of_the_ring() {
 #[test]
 fn a_slot_s_plate_follows_the_aim_and_the_item() {
     let faces = [Some(face("Lock", None)), None, Some(face("Blender", Some("Not installed")))];
-    let layout = Layout::new(RingShape::Comb, 3, 0.0);
+    let layout = Layout::comb(3, 0.0);
     let state = |aim, index| {
         state_of(&RingView { aim, ..view(&faces, &layout) }, index)
     };
@@ -151,8 +151,9 @@ fn a_slot_s_plate_follows_the_aim_and_the_item() {
 #[test]
 fn an_empty_cell_s_outline_is_dashed_all_round() {
     let bounds = LogicalRect { left: 0.0, top: 0.0, right: 84.0, bottom: 98.0 };
-    for corner in [0.0, 10.0] {
-        let points = outline_points(bounds, corner);
+    let shapes = [(hexagon_corners(bounds), 0.0), (hexagon_corners(bounds), 10.0), (plate_corners(bounds, 6.0), 0.0), (plate_corners(bounds, 0.0), 10.0)];
+    for (corners, corner) in shapes {
+        let points = outline_points(&corners, corner);
         assert!(points.iter().all(|point| (-0.01..=84.01).contains(&point.x) && (-0.01..=98.01).contains(&point.y)));
         let around: f32 = (0..points.len())
             .map(|index| {
@@ -190,7 +191,7 @@ fn drawn(
     aim: Option<Aim>,
     only: Option<usize>,
 ) -> Vec<u8> {
-    let layout = Layout::new(RingShape::Comb, faces.len(), 0.0);
+    let layout = Layout::comb(faces.len(), 0.0);
     drawn_view(device, palette, style, &RingView { aim, centre_words: Some("Capture"), only, ..view(faces, &layout) })
 }
 

@@ -1,5 +1,5 @@
-//! The quick ring's logic, pure std: where its cells sit (`geometry`), which
-//! one a pointer aims at (`aim`), where a ring is drawn on its screen
+//! The quick ring's logic, pure std: where its cells sit (`geometry`, and
+//! `signposts` for its name plates), which one a pointer aims at (`aim`), where a ring is drawn on its screen
 //! (`place`) and what each press, move, key and release does while it is open
 //! (`session`). It reads no clock and moves no pointer: events bring their
 //! time and position, and the answer says what the host is to do.
@@ -9,12 +9,14 @@ mod aim;
 mod geometry;
 mod place;
 mod session;
+mod signposts;
 
 // What the drawing reads.
 pub(crate) use aim::Aim;
 pub(crate) use geometry::{CELL_CORNER, CELL_RADIUS, Cell, HUB_RADIUS, Layout, Point, Rect, Shape, slot_angle};
 // What the host drives.
 pub(crate) use place::Screen;
+pub(crate) use signposts::{Form, Plate, SPOKE_START};
 pub(crate) use session::{Answer, Choice, Event, Key, Leaf, Session, Slot};
 
 // ##########

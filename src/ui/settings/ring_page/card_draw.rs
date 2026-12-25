@@ -11,7 +11,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, RenderContext, TextAlignment, TextStyle,
 };
-use crate::ring::{Layout, slot_angle};
+use crate::ring::slot_angle;
 use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, SMALL_BUTTON_HEIGHT};
 use crate::ui::glyphs::glyph_edit::CLOSE;
 use crate::ui::settings::layout::{RowLayout, rect};
@@ -20,7 +20,7 @@ use crate::ui::settings::row_controls::RowButton;
 use crate::ui::settings::target::Target;
 use crate::ui::settings::{SettingsView, copy};
 use crate::ui::start::{IconRequest, icon_key};
-use crate::ui::{RingFace, RingIcon, RingStage, RingView, draw_quick_ring, draw_ring_icon, ring_back, ring_icon_requests};
+use crate::ui::{RingFace, RingIcon, RingStage, RingView, draw_quick_ring, draw_ring_icon, ring_back, ring_form, ring_icon_requests};
 
 /// The ring's size in its box, unless the box holds only a smaller one, and
 /// the room kept round it for its shadow.
@@ -119,7 +119,7 @@ impl SettingsView {
         for request in ring_icon_requests(&faces, context.dpi_scale()) {
             self.want_picture(request);
         }
-        let layout = Layout::new(self.model.settings.ring.shape, faces.len(), from);
+        let layout = ring_form(self.model.settings.ring.shape, &faces, &[]).layout(None, faces.len(), from);
         let reach = layout.extent();
         let (width, height) = ((reach.right - reach.left) as f32, (reach.bottom - reach.top) as f32);
         let room = |side: f32| side - PREVIEW_MARGIN * 2.0;

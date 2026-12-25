@@ -24,6 +24,8 @@ pub enum TextStyle {
     /// The date and small values.
     Caption,
     CaptionStrong,
+    /// An item's name on a quick ring's signpost.
+    PlateName,
     /// Telemetry labels and short date lines, tracked out.
     Label,
     /// The console network lines.
@@ -45,7 +47,7 @@ pub enum TextStyle {
 }
 
 impl TextStyle {
-    pub(super) const ALL: [TextStyle; 19] = [
+    pub(super) const ALL: [TextStyle; 20] = [
         TextStyle::Heading,
         TextStyle::Search,
         TextStyle::Body,
@@ -54,6 +56,7 @@ impl TextStyle {
         TextStyle::SlimBarValue,
         TextStyle::Caption,
         TextStyle::CaptionStrong,
+        TextStyle::PlateName,
         TextStyle::Label,
         TextStyle::Readout,
         TextStyle::NameRow,
@@ -98,6 +101,7 @@ impl TextStyle {
             TextStyle::SlimBarValue => row(FontFamily::Text, 13.0, 18.0, true, true),
             TextStyle::Caption => row(FontFamily::Text, 12.0, 16.0, false, true),
             TextStyle::CaptionStrong => row(FontFamily::Text, 12.0, 16.0, true, true),
+            TextStyle::PlateName => row(FontFamily::Text, 13.0, 16.0, false, false),
             // Six percent of the size, after every character.
             TextStyle::Label => StyleSpec {
                 tracking: 0.66,

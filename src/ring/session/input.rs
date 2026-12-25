@@ -5,7 +5,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::super::aim::Aim;
-use super::super::geometry::{HUB_RADIUS, PUSH_DISTANCE, Point};
+use super::super::geometry::{HUB_RADIUS, Point};
 use super::{Answer, Choice, Key, Kind, NUDGE, PUSH_TIME, Session, TAP_TIME};
 
 impl Session {
@@ -32,7 +32,7 @@ impl Session {
         let took_over = self.drop_keys();
         let aimed = self.aim_at(point);
         if let Some(Aim::Slot(index)) = aimed
-            && self.centre().distance_to(point + self.offset) > PUSH_DISTANCE * self.units()
+            && self.pushes(point)
         {
             match self.kind(index) {
                 Kind::Opens => return self.open_second(index, point + self.offset, Some(at)),
@@ -46,9 +46,11 @@ impl Session {
     }
 
     pub(super) fn release(&mut self, at: Duration, point: Point) -> Answer {
-        if !std::mem::take(&mut self.holding) {
+        if !self.holding {
             return Answer::Nothing;
         }
+        let aimed = self.aim_at(point);
+        self.holding = false;
         self.pointer = point;
         if self.second.and_then(|second| second.pushed).is_some_and(|pushed| at.saturating_sub(pushed) <= PUSH_TIME) {
             return self.end_push(point);
@@ -64,7 +66,7 @@ impl Session {
         if self.focus.is_some() {
             return Answer::Redraw;
         }
-        let picked = match self.aim_at(point) {
+        let picked = match aimed {
             Some(Aim::Slot(index)) => self.pick(index, point + self.offset),
             _ => None,
         };

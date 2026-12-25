@@ -241,7 +241,10 @@ fn one_undo_takes_the_whole_import_back() {
 fn the_ring_s_shortcut_travels_with_the_keyboard_and_never_takes_a_chord_in_use() {
     let theirs = store_from_text("[quick_ring]\nhotkey = ctrl+alt+space\nshape = signposts\n");
     let look = export_bundle(&theirs, &[BundlePart::Look], &[], None, "2026-01-01").text;
-    assert!(!look.contains("hotkey"), "{look}");
+    assert!(!look.contains("hotkey") && look.contains("shape = signposts"), "{look}");
+    let mine = store_from_text("");
+    let shape = applied(&mine, &planned(&mine, &look)).look().ring.shape;
+    assert_eq!(shape, Some(crate::ring::Shape::Signposts), "it comes with the look");
     let text = export_bundle(&theirs, &[BundlePart::Keyboard], &[], None, "2026-01-01").text;
     assert!(text.contains("hotkey = ctrl+alt+space") && !text.contains("shape"), "{text}");
     let mine = store_from_text("");

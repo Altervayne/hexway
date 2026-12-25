@@ -184,7 +184,7 @@ pub(in crate::ui) fn option_edits(
         RowId::PanelSide => vec![Edit::StartSide(*PANEL_SIDES.get(index)?)],
         RowId::NotchSize => vec![Edit::AccountNotchSize(*NOTCH_SIZES.get(index)?)],
         RowId::Mode => vec![Edit::Mode(*ColourMode::ALL.get(index)?)],
-        _ => vec![super::ring_page::size_edit(id, index)?],
+        _ => vec![super::ring_page::look_edit(id, index)?],
     };
     Some((edits, label))
 }

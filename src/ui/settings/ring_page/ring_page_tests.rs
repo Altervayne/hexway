@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::RingPart;
 use super::sample_tests::{Desk, FULL};
+use crate::ring::Shape;
 use crate::config::{HotkeyChord, HotkeyKey, RingSize, SettingKey, reload_config_file, reset_operations};
 use crate::render::LogicalSize;
 use crate::ui::settings::copy as settings_copy;
@@ -211,6 +212,33 @@ fn the_size_is_written_locked_by_config_and_reset_with_the_items_kept() {
     let items = desk.file();
     desk.press(RingPart::Remove(0));
     assert_ne!(desk.file(), items, "the items are not config.ini's");
+}
+
+#[test]
+fn the_shape_shows_at_once_is_written_locked_by_config_and_reset() {
+    let mut desk = Desk::new(FULL);
+    // Tall enough for the row to show under the items.
+    desk.view.set_size(LogicalSize { width: 960.0, height: 1400.0 });
+    desk.draw();
+    let signposts = Target::Segment(RowId::RingShape, 1);
+    assert!(desk.view.hits.iter().any(|(_, hit)| *hit == signposts));
+    let outcome = desk.view.activate(signposts, std::time::Instant::now());
+    desk.act(outcome);
+    assert_eq!(desk.view.model.settings.ring.shape, Shape::Signposts);
+    assert!(desk.file().contains(&"shape = signposts".to_owned()));
+    desk.draw();
+    let reset: Vec<_> = Page::QuickRing.keys().into_iter().flat_map(reset_operations).collect();
+    let after = desk.store.with_operations(&reset).expect("applies").0;
+    assert!(!after.line_texts().iter().any(|line| line.starts_with("shape")));
+    assert_eq!(after.ring(), desk.store.ring(), "the items stay");
+
+    let config = reload_config_file(Some(b"[quick_ring]\nshape = comb\n")).expect("read");
+    let mut desk = Desk::with_config(FULL, config);
+    assert!(desk.view.model.settings.is_locked(SettingKey::RingShape) && !desk.view.model.settings.is_locked(SettingKey::RingSize));
+    desk.view.pending_row = Some(RowId::RingShape);
+    desk.draw();
+    let answers = |target: Target| desk.view.hits.iter().any(|(_, hit)| *hit == target);
+    assert!(!answers(signposts) && answers(Target::LockOpen(RowId::RingShape)));
 }
 
 #[test]
