@@ -8,11 +8,9 @@
 //! Terminal choice is set when the file has one, in either way, and never
 //! taken away when it has none; the side panel likewise (`import_side`).
 
-// -- Std Imports --
-use std::collections::HashSet;
-
 // -- Crate Imports --
-use super::import::{ImportMode, ImportPlan, LeftOut};
+use super::held::Held;
+use super::import::{Healed, ImportMode, ImportPlan, LeftOut};
 use super::import_records::{Map, insert, lines_of};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::look::SettingKey;
@@ -23,7 +21,7 @@ use crate::config::start::{
 
 /// Plan the file's pages, then their folders and tiles, into `plan`.
 pub(super) fn plan_layout(
-    store: &SettingsStore,
+    (store, healed): (&SettingsStore, Option<Healed<'_>>),
     document: &IniDocument,
     mode: ImportMode,
     ids: &mut IdDrawer<'_>,
@@ -40,11 +38,13 @@ pub(super) fn plan_layout(
     }
     let shown = resolve_start_layout(store.start(), &[]);
     let replacing = mode == ImportMode::ReplacePages;
-    let pinned: HashSet<String> = if replacing {
-        HashSet::new()
-    } else {
-        shown_targets(&shown)
-    };
+    let mut pinned = Held::new(healed, document);
+    // What the person's Start shows, wherever a tile sits.
+    for tile in shown.tiles().filter(|_| !replacing) {
+        if let Some(target) = &tile.target {
+            pinned.add(target, tile.target_path.as_deref());
+        }
+    }
     // Each locked tile, and the cell keys it holds from the page it leaves.
     let mut locked: Vec<(String, Vec<String>)> = Vec::new();
     if replacing {
@@ -137,19 +137,6 @@ pub(super) fn plan_layout(
             }
         }
     }
-}
-
-/// What the person's Start shows, wherever a tile sits, by target in lower
-/// case.
-fn shown_targets(shown: &crate::config::StartLayout) -> HashSet<String> {
-    shown
-        .tiles()
-        .filter_map(|tile| {
-            tile.target
-                .as_ref()
-                .map(|target| target.to_text().to_ascii_lowercase())
-        })
-        .collect()
 }
 
 /// The file's Terminal choice, set only: a file that has none (one made

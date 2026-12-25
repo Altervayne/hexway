@@ -13,16 +13,15 @@ use std::path::PathBuf;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::routines::plan::ask_line_of;
 use super::PathUse;
 use super::setup_io::{ImportJob, PlanFailed, Planned, SetupIoJob};
-use super::setup_words::{import_counts, kept_mode_line, left_out_lines, refusal_line, removed_counts};
+use super::setup_words::{import_counts, import_run_lines, kept_mode_line, left_out_lines, refusal_line, removed_counts, ring_lines};
 use crate::config::{
-    BackupPin, ImportMode, ImportPlan, StoreOperation, image_reference, image_reference_text,
+    BackupPin, ImportMode, ImportPlan, StoreOperation, direction_marks_shown, image_reference, image_reference_text,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
-use crate::ui::{ImportPreview, PathKind};
+use crate::ui::{ImportPreview, PathKind, ReviewLine};
 
 /// An import planned and shown, waiting for the person.
 pub(in crate::app::state) struct ImportPreviewState {
@@ -73,6 +72,8 @@ impl AppState {
             store: self.settings.session.store().clone(),
             held_ids: self.held_ids(),
             chords: self.held_chords(),
+            // Until the list is complete nothing heals.
+            apps: self.apps.is_known().then(|| self.apps.list().to_vec()),
             mode,
             generation: self.settings.session.generation(),
         };
@@ -127,19 +128,18 @@ impl AppState {
         let catalog = self.catalog();
         let plan = &shown.plan;
         let can_import = !plan.operations.is_empty();
-        let mut lines = vec![if can_import {
+        let shown_whole = |line: String| ReviewLine::from(direction_marks_shown(&line));
+        let mut lines = vec![shown_whole(if can_import {
             catalog.fill(copy::IMPORT_ADDS, [&import_counts(plan, catalog)])
         } else {
             catalog.text(copy::IMPORT_NOTHING).to_owned()
-        }];
-        if !plan.runs.is_empty() {
-            lines.push(catalog.text(copy::IMPORT_RUNS).to_owned());
-            let app_name = |name: &str| self.apps.app_name(name);
-            lines.extend(plan.runs.iter().map(|run| ask_line_of(run, catalog, &app_name)));
-        }
-        lines.extend(left_out_lines(plan, catalog));
-        lines.extend(kept_mode_line(plan, self.settings.effective.look.mode, catalog));
-        lines.push(catalog.text(copy::IMPORT_TAKEOVER).to_owned());
+        })];
+        let app_name = |name: &str| self.apps.app_name(name);
+        lines.extend(import_run_lines(&plan.runs, catalog, &app_name));
+        lines.extend(ring_lines(&plan.ring, catalog, &app_name));
+        lines.extend(left_out_lines(plan, catalog).into_iter().map(shown_whole));
+        lines.extend(kept_mode_line(plan, self.settings.effective.look.mode, catalog).map(shown_whole));
+        lines.push(catalog.text(copy::IMPORT_TAKEOVER).to_owned().into());
         let replace = shown.mode == ImportMode::ReplacePages;
         let removes = if replace {
             removed_counts(plan, catalog)
@@ -147,11 +147,11 @@ impl AppState {
             String::new()
         };
         if !removes.is_empty() {
-            lines.insert(1, catalog.fill(copy::IMPORT_REMOVES, [&removes]));
+            lines.insert(1, shown_whole(catalog.fill(copy::IMPORT_REMOVES, [&removes])));
             if plan.removes.handed_over > 0 {
                 let handed_over = copy::IMPORT_REMOVES_HANDED_OVER;
                 let count = plan.removes.handed_over;
-                lines.insert(2, Phrase::counted(handed_over, count).render(catalog));
+                lines.insert(2, Phrase::counted(handed_over, count).render(catalog).into());
             }
         }
         Some(ImportPreview {
@@ -241,6 +241,7 @@ impl AppState {
         for operation in &mut plan.operations {
             rename_pictures(operation, &renamed);
         }
+        let healed_trust = self.heal_within(&mut plan.operations);
         let label = Phrase::new(copy::STEP_IMPORT);
         let pin = Some(BackupPin::BeforeImport);
         let what = import_counts(&plan, self.catalog());
@@ -248,7 +249,8 @@ impl AppState {
             self.refresh_settings_window();
             return;
         };
-        self.heal_pins_after_import();
+        self.carry_healed_trust(&healed_trust);
+        self.refresh_window_lists();
         self.refresh_start_layout(Default::default());
         let line = Phrase::new(copy::SETUP_IMPORTED).with("what", what);
         self.announce_with_undo(line, serial);

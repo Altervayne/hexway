@@ -15,7 +15,7 @@ use crate::app::state::routines::plan::action_named;
 use crate::app::state::start_lifecycle::StartSource;
 use crate::app::windows::pin_target::program_pin;
 use crate::app::windows::slot_launch::running_target;
-use crate::config::{HotkeySetting, RingContent, RingItem, RingPick, RingRecords, RingTarget, Runnable, TileTarget, ring_record};
+use crate::config::{HotkeySetting, RingContent, RingItem, RingPick, RingRecords, RingTarget, Runnable, TileTarget, came_from_import, ring_record, runs_elevated};
 use crate::locale::TextKey;
 use crate::platform::{flush_composition, forget_hotkey_chord, note_held_chord};
 use crate::ring::Choice;
@@ -101,6 +101,24 @@ fn still_opens(seen: &RingPick, now: &RingPick, known: &Known<'_>) -> bool {
     })
 }
 
+/// The Hexway action `tile` runs, itself or as its quick command, when that one
+/// opens something as administrator. A command marked "Ask first" asks every
+/// time on its own path.
+fn elevated_action(known: &Known<'_>, tile: &TileTarget) -> Option<TileTarget> {
+    let target = match tile {
+        TileTarget::Command(id) => {
+            let command = known.store.start().commands().iter().find(|command| command.id == *id && !command.ask_first)?;
+            match &command.run {
+                Runnable::Action(token) => TileTarget::Builtin(token.clone()),
+                Runnable::Open { target, .. } => target.clone(),
+                Runnable::Run { .. } | Runnable::Search(_) => return None,
+            }
+        }
+        _ => tile.clone(),
+    };
+    runs_elevated(&target).then_some(target)
+}
+
 /// How `target` runs, picked from the item written as `section`.
 fn run_of(known: &Known<'_>, target: &RingTarget, (section, target_path): (String, Option<&str>), name: impl Fn() -> String) -> RingRun {
     let tile = match target {
@@ -115,6 +133,12 @@ fn run_of(known: &Known<'_>, target: &RingTarget, (section, target_path): (Strin
         TileTarget::Builtin(token) => action_named(token),
         _ => None,
     };
+    // Someone else chose it: it asks before it first runs as administrator,
+    // whether it is the item's own action or its command's.
+    let elevated = elevated_action(known, tile).filter(|_| came_from_import(known.store, &section));
+    if let Some(target) = elevated {
+        return RingRun::Start(StartRun::OpenElevated { target, label: name(), record: Some(section) });
+    }
     match (tile, action) {
         (_, Some(action)) => RingRun::Start(StartRun::Quick(action)),
         (TileTarget::Command(id), _) if searches(id) => RingRun::Search(tile.clone()),

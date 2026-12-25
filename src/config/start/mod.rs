@@ -101,7 +101,8 @@ pub use command::{CommandLine, CommandRecord};
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
 pub use footprint::{Footprint, FootprintBounds, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, PANEL_FOOTPRINTS};
 pub use panel::{StartPanel, StartTab, TAB_NAME_CAP, normalize_tab_name, tab_grid};
-pub use label::{LABEL_TEXT_CAP, LabelAlign, StartLabel, normalize_label_text};
+pub use label::{LABEL_TEXT_CAP, LabelAlign, StartLabel, direction_marks_shown, normalize_label_text};
+pub(in crate::config) use label::without_direction_marks;
 pub use grid::{Anchor, GridBounds, PAGE_GRID, at as cell_at, first_free, make_room};
 #[cfg(test)]
 pub(in crate::config) use grid::on_grid;

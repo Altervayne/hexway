@@ -16,11 +16,11 @@
 use super::AppState;
 use super::routines::plan::{ask_line_of, hive_step_name, with_expansion, work_of};
 use super::routines::window_plan::window_work;
-use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
+use super::run_ask_rules::{ask_of, changed_since_asked, is_elevated_action, untrusted_of};
 use super::start_close::StartClose;
 use crate::config::{HiveRecord, Runnable, StepRun, TileTarget, came_from_import};
 use crate::locale::{TemplateKey, TextKey};
-use crate::ui::copy::{routine_name, seconds_text};
+use crate::ui::copy::{builtin_name, routine_name, seconds_text};
 use crate::ui::{AskAnswer, AskLine, Landing, RunAsk, StartRun};
 
 const CHANGED: TextKey = TextKey::new("trust.changed");
@@ -217,9 +217,11 @@ impl AppState {
             StartRun::Open { target, label, .. } | StartRun::OpenElevated { target, label, .. } => {
                 let opened = match target {
                     TileTarget::Path(path) | TileTarget::Url(path) => path,
+                    TileTarget::Builtin(token) if is_elevated_action(run) => catalog.text(builtin_name(token)?),
                     _ => return None,
                 };
-                let opens = if matches!(run, StartRun::OpenElevated { .. }) {
+                // The action's name says it is one run as administrator.
+                let opens = if matches!(run, StartRun::OpenElevated { .. }) && !is_elevated_action(run) {
                     OPENS_ELEVATED
                 } else {
                     OPENS

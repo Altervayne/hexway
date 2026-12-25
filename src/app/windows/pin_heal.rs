@@ -19,7 +19,8 @@ use std::collections::BTreeMap;
 use super::app_lookup::{AppLookup, same_pin_target};
 use super::pin_target::{PinTarget, program_pin};
 use crate::config::{
-    RingTarget, SettingsStore, StartLayout, StoreOperation, SystemIdSource, TileTarget, made_pin_trust, retarget_record,
+    LauncherEntry, RingTarget, SettingsStore, StartLayout, StoreOperation, SystemIdSource, TileTarget, made_pin_trust,
+    resolve_start_layout, retarget_record,
     untrusted_pin, untrusted_ring_pick, untrusted_tile,
 };
 
@@ -29,7 +30,7 @@ pub(in crate::app) type TrustEntry = (String, String);
 /// What healing the stored pins, tiles and ring items does.
 #[derive(Debug, Default, PartialEq)]
 pub(in crate::app) struct PinHeal {
-    /// One non-undoable step: every rewritten record and each icon copied.
+    /// One step: every rewritten record and each icon copied.
     pub(in crate::app) operations: Vec<StoreOperation>,
     /// Each rewritten record's trust entry before and after it.
     pub(in crate::app) trust: Vec<(TrustEntry, TrustEntry)>,
@@ -88,6 +89,42 @@ pub(in crate::app) fn plan_pin_heal(
     }
     heal_ring(store, &mut healed, lookup, (source, held_ids), &mut heal);
     heal
+}
+
+/// Heal what `operations` leave of `store` within them, and return the trust
+/// the healing carries. A record they insert is inserted healed: rewritten
+/// after, it would read as changed since, and an undo would keep what holds
+/// it. `launchers` are `config.ini`'s; the rest as `plan_pin_heal`.
+pub(in crate::app) fn heal_within(
+    (store, operations): (&SettingsStore, &mut Vec<StoreOperation>),
+    launchers: &[LauncherEntry],
+    known: (&AppLookup, bool),
+    ids: (&mut SystemIdSource, &[String]),
+) -> Vec<(TrustEntry, TrustEntry)> {
+    let Ok((after, _)) = store.with_operations(operations) else {
+        return Vec::new();
+    };
+    let heal = plan_pin_heal(&after, &resolve_start_layout(after.start(), launchers), known, ids);
+    for operation in heal.operations {
+        let StoreOperation::SetKey { section, key, value } = &operation else {
+            operations.push(operation);
+            continue;
+        };
+        let inserted = operations.iter_mut().find_map(|held| match held {
+            StoreOperation::InsertRecord { section: name, lines, .. } if name.eq_ignore_ascii_case(section) => Some(lines),
+            _ => None,
+        });
+        let Some(lines) = inserted else {
+            operations.push(operation);
+            continue;
+        };
+        let healed = format!("{key} = {value}");
+        match lines.iter_mut().find(|line| line.split('=').next().is_some_and(|held| held.trim().eq_ignore_ascii_case(key))) {
+            Some(line) => *line = healed,
+            None => lines.push(healed),
+        }
+    }
+    heal.trust
 }
 
 /// Heal the quick ring's items on `healed`, as pins are, each ring apart: the

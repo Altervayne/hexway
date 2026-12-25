@@ -17,6 +17,7 @@ use std::collections::{HashMap, HashSet};
 // -- Crate Imports --
 use super::base64::encode_base64;
 use super::paths::portable_value;
+use super::ring_opens::{RingOpens, ring_opens};
 use super::{BUNDLE_SCHEMA, BundlePart, key_part, record_part};
 use crate::config::config_file::LauncherEntry;
 use crate::config::images::{image_reference, names_image_kind};
@@ -36,6 +37,8 @@ pub struct ExportPlan {
     pub text: String,
     pub images: Vec<String>,
     pub runs: Vec<Runnable>,
+    /// What each quick ring item opens, as the file has it.
+    pub ring: Vec<RingOpens>,
     pub personal: Vec<Personal>,
     pub left_out: Vec<String>,
 }
@@ -264,10 +267,13 @@ pub fn export_bundle(
             }));
         }
     }
+    let written = SettingsStore::from_bytes(Some(text.as_bytes()), &mut Vec::new());
+    let ring = written.map_or_else(|_| Vec::new(), |written| ring_opens(&written, store.hives(), &|_| true));
     ExportPlan {
         text,
         images,
         runs,
+        ring,
         personal,
         left_out,
     }

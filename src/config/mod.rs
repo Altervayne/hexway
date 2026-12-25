@@ -67,7 +67,7 @@ pub use account::{
 pub use config_file::{ConfigFile, LauncherEntry};
 pub use ring::{
     INNER_SLOTS, RING_SLOTS, RingContent, RingEdit, RingItem, RingPick, RingRecords, RingRefusal, RingSize,
-    RingTarget, made_ring_trust, ring_edit, ring_record, suggested_set, untrusted_ring_pick,
+    RingTarget, made_ring_trust, ring_edit, ring_record, runs_elevated, suggested_set, untrusted_ring_pick,
 };
 #[expect(unused_imports, reason = "nothing sets the side button yet")]
 pub use ring::SideButton;
@@ -169,7 +169,7 @@ pub use settings::{
     StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation, reset_operations,
     save_snapshot, BackupPin, VersionChange, pin_before_version_change,
 };
-pub use start::SNAP_BUILTINS;
+pub use start::{SNAP_BUILTINS, direction_marks_shown};
 pub use start::{
     EditorRecords, RecordEdit, RecordKeys, RecordRefusal, RoutineEntries, StepEntries, carried_trust,
     editor_records, empty_start_page, join_arguments, made_routine_trust, record_operations,
@@ -189,8 +189,8 @@ pub use start::{
     path_name, resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile, untrusted_running,
 };
 pub use bundle::{BUNDLE_CAP, BundlePart, ChordHolder, ExportPlan, HeldChord, ImportContext};
-pub use bundle::{BundleSaveFailed, ImportMode, ImportPlan, ImportRefusal, LeftOut, PICTURE_CAP};
-pub use bundle::{Personal, RECORD_LIMITS, came_from_import};
+pub use bundle::{BundleSaveFailed, ImportMode, ImportPlan, ImportRefusal, ImportRun, LeftOut, PICTURE_CAP};
+pub use bundle::{Personal, RECORD_LIMITS, RingOpens, came_from_import};
 pub use bundle::{export_bundle, image_record, import_bundle, save_bundle};
 pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
 pub use handover::{left_behind, plan_handover, same_settings, same_start};

@@ -20,6 +20,7 @@ fn planned(store: &SettingsStore, body: &str) -> Result<ImportPlan, ImportRefusa
         held_ids: &[],
         chords: &[],
         mode: ImportMode::AddPages,
+        healed: None,
     };
     import_bundle(store, format!("{HEAD}{body}").as_bytes(), context)
 }

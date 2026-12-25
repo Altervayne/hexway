@@ -28,6 +28,8 @@ pub(super) mod peek_rules;
 pub(super) mod pin_heal;
 #[cfg(test)]
 mod pin_heal_tests;
+#[cfg(test)]
+mod pin_heal_import_tests;
 pub(super) mod pin_identity;
 pub(super) mod pin_target;
 #[cfg(test)]

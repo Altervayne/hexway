@@ -12,13 +12,13 @@ use std::rc::Rc;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::routines::plan::ask_line_of;
 use super::PathUse;
 use super::setup_io::{ExportFailed, SetupIoJob};
-use crate::config::{BundlePart, ExportPlan, Personal, export_bundle, image_file, utc_stamp};
+use super::setup_words::{ring_lines, run_line};
+use crate::config::{BundlePart, ExportPlan, Personal, direction_marks_shown, export_bundle, image_file, utc_stamp};
 use crate::locale::{TemplateKey, TextKey};
 use crate::platform::{SaveKind, SaveWords, SystemEvent, pick_save_path};
-use crate::ui::ExportReview;
+use crate::ui::{ExportReview, ReviewLine};
 use crate::ui::copy::{Phrase, routine_name};
 use crate::ui::settings_copy as copy;
 
@@ -76,24 +76,26 @@ impl AppState {
         let parts = self.settings_app.setup_files.export.as_ref()?;
         let plan = self.export_plan(parts);
         let catalog = self.catalog();
-        let mut lines = vec![Phrase::counted(copy::EXPORT_RUNS, plan.runs.len()).render(catalog)];
+        let shown_whole = |line: String| ReviewLine::from(direction_marks_shown(&line));
+        let mut lines = vec![ReviewLine::from(Phrase::counted(copy::EXPORT_RUNS, plan.runs.len()).render(catalog))];
         let app_name = |name: &str| self.apps.app_name(name);
-        lines.extend(plan.runs.iter().map(|run| ask_line_of(run, catalog, &app_name)));
+        lines.extend(plan.runs.iter().map(|run| run_line(run, catalog, &app_name)));
+        lines.extend(ring_lines(&plan.ring, catalog, &app_name));
         if !plan.images.is_empty() {
-            lines.push(Phrase::counted(copy::EXPORT_PICTURES, plan.images.len()).render(catalog));
+            lines.push(Phrase::counted(copy::EXPORT_PICTURES, plan.images.len()).render(catalog).into());
         }
         lines.extend(plan.left_out.iter().map(|name| {
             let name = routine_name(name, catalog);
-            catalog.fill(copy::EXPORT_HIVE_ROUTINE, [&name])
+            shown_whole(catalog.fill(copy::EXPORT_HIVE_ROUTINE, [&name]))
         }));
-        lines.extend(plan.personal.iter().map(|personal| match personal {
+        lines.extend(plan.personal.iter().map(|personal| shown_whole(match personal {
             Personal::Title(title) => catalog.fill(copy::EXPORT_TITLE, [title]),
             Personal::FileLink(link) => catalog.fill(copy::EXPORT_FILE_LINK, [link]),
             Personal::ProfileArgument(argument) => {
                 catalog.fill(copy::EXPORT_PROFILE_ARGUMENT, [argument])
             }
-        }));
-        lines.push(catalog.text(copy::EXPORT_PROFILE).to_owned());
+        })));
+        lines.push(catalog.text(copy::EXPORT_PROFILE).to_owned().into());
         Some(ExportReview {
             parts: BundlePart::ALL
                 .into_iter()

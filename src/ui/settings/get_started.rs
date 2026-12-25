@@ -81,37 +81,21 @@ impl SettingsView {
     }
 }
 
-/// The lines of an export review's or an import preview's list row, each
-/// with its word: a part's take or leave, else none.
-pub(in crate::ui) fn setup_file_lines<'a>(
-    model: &SettingsModel,
-    id: RowId,
-    catalog: &'a Catalog,
-) -> Vec<(String, String, &'a str)> {
-    let lines = |lines: &[String]| -> Vec<(String, String, &'a str)> {
-        lines
-            .iter()
-            .map(|line| (line.clone(), String::new(), ""))
-            .collect()
-    };
-    match (id, &model.export_review, &model.import_preview) {
-        (RowId::ExportParts, Some(review), _) => review
-            .parts
-            .iter()
-            .map(|(part, taken)| {
-                let (state, verb) = if *taken {
-                    (copy::PART_IN, copy::PART_LEAVE)
-                } else {
-                    (copy::PART_OUT, copy::PART_TAKE)
-                };
-                let name = catalog.text(copy::part_name(*part)).to_owned();
-                (name, catalog.text(state).to_owned(), catalog.text(verb))
-            })
-            .collect(),
-        (RowId::ExportLines, Some(review), _) => lines(&review.lines),
-        (RowId::ImportLines, _, Some(preview)) => lines(&preview.lines),
-        _ => Vec::new(),
-    }
+/// An export review's parts, each with the word that takes it or leaves it.
+pub(in crate::ui) fn export_part_lines<'a>(model: &SettingsModel, catalog: &'a Catalog) -> Vec<(String, String, &'a str)> {
+    let parts = model.export_review.as_ref().map_or(&[][..], |review| &review.parts);
+    parts
+        .iter()
+        .map(|(part, taken)| {
+            let (state, verb) = if *taken {
+                (copy::PART_IN, copy::PART_LEAVE)
+            } else {
+                (copy::PART_OUT, copy::PART_TAKE)
+            };
+            let name = catalog.text(copy::part_name(*part)).to_owned();
+            (name, catalog.text(state).to_owned(), catalog.text(verb))
+        })
+        .collect()
 }
 
 /// The handover row's help: what `config.ini` holds, or why it stays.
@@ -220,10 +204,10 @@ mod tests {
         let mut open = model();
         open.export_review = Some(ExportReview {
             parts: BundlePart::ALL.iter().map(|part| (*part, false)).collect(),
-            lines: vec!["notepad.exe".to_owned()],
+            lines: vec!["notepad.exe".to_owned().into()],
         });
         open.import_preview = Some(ImportPreview {
-            lines: vec!["Adds 1 page.".to_owned()],
+            lines: vec!["Adds 1 page.".to_owned().into()],
             has_pages: true,
             replace: false,
             removes: String::new(),
@@ -237,11 +221,9 @@ mod tests {
         ] {
             assert!(row_shown(&open, Page::Setup, 0, row), "{row:?}");
         }
-        let lines = super::setup_file_lines(&open, RowId::ExportParts, Catalog::english());
+        let lines = super::export_part_lines(&open, Catalog::english());
         assert_eq!(lines.len(), BundlePart::ALL.len());
         assert!(lines.iter().all(|(_, _, verb)| !verb.is_empty()));
-        let shown = super::setup_file_lines(&open, RowId::ExportLines, Catalog::english());
-        assert!(shown.iter().all(|(_, _, verb)| verb.is_empty()));
         let mut view = SettingsView::new(open, BarStyle::Premium, Catalog::english());
         let now = Instant::now();
         let asked = [
@@ -277,7 +259,7 @@ mod tests {
         let preview = |replace: bool, removes: &str| {
             let mut open = model();
             open.import_preview = Some(ImportPreview {
-                lines: vec!["Adds 1 page.".to_owned()],
+                lines: vec!["Adds 1 page.".to_owned().into()],
                 has_pages: true,
                 replace,
                 removes: removes.to_owned(),

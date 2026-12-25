@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::row_copy::{RowCopy, copy};
-use crate::config::BundlePart;
+use crate::config::{BundlePart, RECORD_LIMITS};
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 /// Setup's one group of files: `config.ini`, its locks, a setup file, the
@@ -122,12 +122,19 @@ pub const IMPORT_ADDS: TemplateKey<1> = TemplateKey::new("settings.setup_file.ad
 pub const LIST_AND: TemplateKey<2> = TemplateKey::new("settings.setup_file.and", ["first", "next"]);
 pub const IMPORT_NOTHING: TextKey = TextKey::new("settings.setup_file.nothing_to_add");
 pub const IMPORT_RUNS: TextKey = TextKey::new("settings.setup_file.runs");
+pub const IMPORT_RUNS_FREELY: TextKey = TextKey::new("settings.setup_file.runs_freely");
+/// Over the quick ring's items, then an item's own name with what it opens,
+/// and an app with the program it falls back to.
+pub const RING_OPENS_LINES: TextKey = TextKey::new("settings.setup_file.ring_opens");
+pub const RING_ITEM_OPENS: TemplateKey<2> = TemplateKey::new("settings.setup_file.ring_item", ["label", "target"]);
+pub const RING_FALLS_BACK: TemplateKey<2> = TemplateKey::new("settings.setup_file.ring_falls_back", ["app", "program"]);
 pub const SETUP_PAGES: PluralKey<0> = PluralKey::new("settings.setup_file.pages", []);
 pub const SETUP_TILES: PluralKey<0> = PluralKey::new("settings.setup_file.tiles", []);
 pub const SETUP_ROUTINES: PluralKey<0> = PluralKey::new("settings.setup_file.routines", []);
 pub const SETUP_COMMANDS: PluralKey<0> = PluralKey::new("settings.setup_file.commands", []);
 pub const SETUP_PINS: PluralKey<0> = PluralKey::new("settings.setup_file.pins", []);
 pub const SETUP_TRAY_ICONS: PluralKey<0> = PluralKey::new("settings.setup_file.tray_icons", []);
+pub const SETUP_RING_ITEMS: PluralKey<0> = PluralKey::new("settings.setup_file.ring_items", []);
 pub const SETUP_PRESETS: PluralKey<0> = PluralKey::new("settings.setup_file.presets", []);
 pub const SETUP_SETTINGS: PluralKey<0> = PluralKey::new("settings.setup_file.settings", []);
 pub const SETUP_PICTURES: PluralKey<0> = PluralKey::new("settings.setup_file.pictures", []);
@@ -135,6 +142,8 @@ pub const SETUP_LEFT_OUT: PluralKey<0> = PluralKey::new("settings.setup_file.lef
 pub const LEFT_OUT_THERE: PluralKey<0> = PluralKey::new("settings.setup_file.left_out_there", []);
 pub const LEFT_OUT_NOT_CARRIED: PluralKey<0> =
     PluralKey::new("settings.setup_file.left_out_not_carried", []);
+pub const LEFT_OUT_RING_FULL: PluralKey<0> =
+    PluralKey::new("settings.setup_file.left_out_ring_full", []);
 pub const LEFT_OUT_PICTURES: PluralKey<0> =
     PluralKey::new("settings.setup_file.left_out_pictures", []);
 /// A shortcut left out. Chord: as typed; for: whose it was meant to be.
@@ -183,7 +192,7 @@ pub const SETUP_TOO_MANY: TemplateKey<2> =
 
 /// The words each record limit counts its class in, in the order of the
 /// limits, then the words of the limit on every record.
-pub const LIMIT_CLASSES: [TextKey; 10] = [
+pub const LIMIT_CLASSES: [TextKey; RECORD_LIMITS.len() + 1] = [
     TextKey::new("settings.setup_file.class_pages"),
     TextKey::new("settings.setup_file.class_folders"),
     TextKey::new("settings.setup_file.class_tiles"),
@@ -193,5 +202,10 @@ pub const LIMIT_CLASSES: [TextKey; 10] = [
     TextKey::new("settings.setup_file.class_pins"),
     TextKey::new("settings.setup_file.class_pictures"),
     TextKey::new("settings.setup_file.class_tray_icons"),
+    TextKey::new("settings.setup_file.class_labels"),
+    TextKey::new("settings.setup_file.class_containers"),
+    TextKey::new("settings.setup_file.class_tabs"),
+    TextKey::new("settings.setup_file.class_ring_items"),
+    TextKey::new("settings.setup_file.class_ring_items"),
     TextKey::new("settings.setup_file.class_records"),
 ];

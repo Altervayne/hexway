@@ -23,7 +23,7 @@ const RECORDS: &str = "[page.p]\n[command.c]\nname = Build\nkind = open\ntarget 
 
 const NOTES: &str = r"C:\Notes\notes.exe";
 
-fn ring_of(target: &str) -> String {
+pub(super) fn ring_of(target: &str) -> String {
     format!("{RECORDS}[ring_item.a]\nslot = 1\ntarget = {target}\n")
 }
 
@@ -36,7 +36,7 @@ fn notes() -> AppLookup {
     }])
 }
 
-fn pick(shown: &SettingsStore, now: &SettingsStore, slot: usize, probed: &[(String, PathPresence)]) -> Picked {
+pub(super) fn pick(shown: &SettingsStore, now: &SettingsStore, slot: usize, probed: &[(String, PathPresence)]) -> Picked {
     pick_in(shown, now, Choice { slot, inner: None }, probed)
 }
 

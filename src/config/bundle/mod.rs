@@ -32,6 +32,8 @@ mod bundle_panels_tests;
 #[cfg(test)]
 mod bundle_ring_tests;
 #[cfg(test)]
+mod bundle_runs_tests;
+#[cfg(test)]
 mod bundle_side_tests;
 #[cfg(test)]
 mod bundle_terminal_tests;
@@ -42,6 +44,7 @@ mod bundle_tests;
 #[cfg(test)]
 mod bundle_tray_tests;
 mod export;
+mod held;
 mod import;
 mod import_chords;
 mod import_layout;
@@ -49,12 +52,14 @@ mod import_panels;
 mod import_pictures;
 mod import_look;
 mod import_records;
+mod import_ring;
 mod import_routines;
 mod import_settings;
 mod import_side;
 mod import_tiles;
 mod import_tray;
 mod paths;
+mod ring_opens;
 mod save;
 
 // -- Crate Imports --
@@ -63,8 +68,9 @@ use super::records::{RecordClass, record_class_of};
 use super::settings::SettingsStore;
 
 pub use export::{ExportPlan, Personal, export_bundle, image_record};
-pub use import::{ImportContext, ImportMode, ImportPlan, ImportRefusal, LeftOut, import_bundle};
+pub use import::{ImportContext, ImportMode, ImportPlan, ImportRefusal, ImportRun, LeftOut, import_bundle};
 pub use import_chords::{ChordHolder, HeldChord};
+pub use ring_opens::RingOpens;
 pub use save::{BundleSaveFailed, save_bundle};
 
 /// The bundle schema this build writes and reads.
@@ -77,7 +83,7 @@ pub const PICTURE_CAP: usize = 5 * 1024 * 1024;
 /// The most records of each class one bundle may hold, and of any class in
 /// all: a file past one is refused whole, saying which, before anything is
 /// planned.
-pub const RECORD_LIMITS: [(&str, usize); 12] = [
+pub const RECORD_LIMITS: [(&str, usize); 14] = [
     ("page", 100),
     ("folder", 500),
     ("tile", 2000),
@@ -90,6 +96,8 @@ pub const RECORD_LIMITS: [(&str, usize); 12] = [
     ("label", 500),
     ("container", 100),
     ("tab", 500),
+    ("ring_item", 100),
+    ("ring_inner", 500),
 ];
 pub const SECTION_LIMIT: usize = 10_000;
 

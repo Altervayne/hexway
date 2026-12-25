@@ -77,6 +77,7 @@ mod layers;
 mod layout;
 mod layout_parts;
 mod lines_draw;
+mod review_lines;
 mod look_rows;
 mod model;
 mod module_history_colours;
@@ -186,6 +187,7 @@ pub use model::{
     ClipboardSpace, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
     MagnifyRest, ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
 };
+pub use review_lines::ReviewLine;
 pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
 pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use {pages::Page, screen_values::edge_name, status_page::{CalendarFileLine, CalendarModel, TrayLine, WindowsTrayLine}};
@@ -265,6 +267,7 @@ pub struct SettingsView {
     motion_scale: MotionScale,
     /// A press placing the caret or selecting in the field being typed in.
     text_pointer: TextPointer,
+    review_rows: review_lines::ReviewRows,
     /// The field's right-click menu, while it is open, and where its rows
     /// were drawn.
     text_menu: Option<text_menu::TextMenu>,

@@ -11,11 +11,9 @@
 //! which its first ask says. A cell a child does not fit its page's or its
 //! tab's grid at stays out of the import.
 
-// -- Std Imports --
-use std::collections::HashSet;
-
 // -- Crate Imports --
-use super::import::{ImportPlan, LeftOut};
+use super::held::Held;
+use super::import::{Healed, ImportPlan, LeftOut};
 use super::import_panels::{cell_fits, grid_of, is_of, of_class, plan_panels};
 use super::import_records::{Map, insert, lines_of, marked};
 use crate::config::ini::{IniDocument, IniSection};
@@ -31,13 +29,19 @@ fn opens_path_or_link(target: &str) -> bool {
     target.starts_with("path:") || target.starts_with("url:")
 }
 
-/// Plan the file's folders, then its tiles, into `plan`. `pinned` holds the
-/// targets the person's Start already shows, in lower case.
+/// Whether `held` has the app or the program `section`, written with `target`,
+/// opens.
+fn is_held(section: &IniSection, target: &TileTarget, held: &Held<'_>) -> bool {
+    held.has(target, section.entry("target_path").map(|entry| entry.value.trim()))
+}
+
+/// Plan the file's folders, then its tiles, into `plan`. `pinned` holds
+/// what the person's Start already shows.
 pub(super) fn plan_children(
     document: &IniDocument,
     ids: &mut IdDrawer<'_>,
     map: &mut Map,
-    pinned: &HashSet<String>,
+    pinned: &Held<'_>,
     plan: &mut ImportPlan,
 ) {
     let grids = plan_panels(document, ids, map, plan);
@@ -87,8 +91,8 @@ pub(super) fn plan_children(
             .entry("target")
             .map(|entry| entry.value.trim().to_ascii_lowercase())
             .unwrap_or_default();
-        let shown_already =
-            (target.starts_with("app:") || target.starts_with("path:")) && pinned.contains(&target);
+        let shown_already = matches!(TileTarget::parse(&target), Ok(opened @ (TileTarget::App(_) | TileTarget::Path(_)))
+            if is_held(tile, &opened, pinned));
         if shown_already {
             plan.leave_out(LeftOut::AlreadyThere, 1);
             continue;
@@ -131,17 +135,16 @@ pub(super) fn plan_children(
 /// The file's bar pins after the person's, an app or path already pinned
 /// left out.
 pub(super) fn plan_pins(
-    store: &SettingsStore,
+    (store, healed): (&SettingsStore, Option<Healed<'_>>),
     document: &IniDocument,
     ids: &mut IdDrawer<'_>,
     map: &Map,
     plan: &mut ImportPlan,
 ) {
-    let held: HashSet<String> = store
-        .pins()
-        .iter()
-        .map(|pin| pin.target.to_text().to_ascii_lowercase())
-        .collect();
+    let mut held = Held::new(healed, document);
+    for pin in store.pins() {
+        held.add(&pin.target, pin.target_path.as_deref());
+    }
     let mut order = store.pins().len();
     for pin in document
         .sections()
@@ -152,15 +155,11 @@ pub(super) fn plan_pins(
             .entry("target")
             .map(|entry| entry.value.trim().to_ascii_lowercase())
             .unwrap_or_default();
-        let pinnable = matches!(
-            TileTarget::parse(&target),
-            Ok(TileTarget::App(_) | TileTarget::Path(_))
-        );
-        if !pinnable {
+        let Ok(opened @ (TileTarget::App(_) | TileTarget::Path(_))) = TileTarget::parse(&target) else {
             plan.leave_out(LeftOut::Unresolved, 1);
             continue;
-        }
-        if held.contains(&target) {
+        };
+        if is_held(pin, &opened, &held) {
             plan.leave_out(LeftOut::AlreadyThere, 1);
             continue;
         }

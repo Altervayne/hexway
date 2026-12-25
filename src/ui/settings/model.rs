@@ -261,7 +261,7 @@ pub enum MagnifyRest {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExportReview {
     pub parts: Vec<(crate::config::BundlePart, bool)>,
-    pub lines: Vec<String>,
+    pub lines: Vec<super::ReviewLine>,
 }
 
 /// An import before anything is written: what the file brings and leaves
@@ -269,7 +269,7 @@ pub struct ExportReview {
 /// whether they replace the person's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportPreview {
-    pub lines: Vec<String>,
+    pub lines: Vec<super::ReviewLine>,
     pub has_pages: bool,
     pub replace: bool,
     /// The person's pages and tiles replacing takes out, worded as a list;

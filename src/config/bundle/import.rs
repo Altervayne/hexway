@@ -13,11 +13,12 @@
 use super::import_chords::{ChordHolder, ChordScreen, HeldChord};
 use super::import_records::plan_records;
 use super::import_settings::singleton_operations;
+use super::ring_opens::RingOpens;
 use super::{BUNDLE_CAP, BUNDLE_SCHEMA, BundlePart, RECORD_LIMITS, SECTION_LIMIT};
 use crate::config::decode::decode;
 use crate::config::ini::{IniDocument, parse};
 use crate::config::settings::{SettingsStore, StoreOperation};
-use crate::config::start::{IdSource, Runnable};
+use crate::config::start::{IdSource, Runnable, TileTarget};
 
 /// How a setup's Start pages arrive: after the person's, or in place of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,11 +40,14 @@ pub enum LeftOut {
     /// Records naming what the file does not hold or a hive, or that cannot
     /// run as written, with what holds them.
     Unresolved(usize),
-    /// Apps and paths the person's Start or bar already has.
+    /// Apps and paths the person's Start or bar already has, and items their
+    /// quick ring has.
     AlreadyThere(usize),
     /// Records and keys this build does not import: of a part the file does
-    /// not list, of an unknown class, hidden apps, hives and quick ring items.
+    /// not list, of an unknown class, hidden apps and hives.
     NotCarried(usize),
+    /// Quick ring items no slot of the person's ring was left for.
+    RingFull(usize),
     /// Records whose picture is not a whole PNG within the cap, or is not
     /// in the file: they keep their app's icon.
     Pictures(usize),
@@ -62,6 +66,8 @@ pub struct ImportPlan {
     pub presets: usize,
     pub app_icons: usize,
     pub tray_icons: usize,
+    /// Quick ring items, a second ring's own among them.
+    pub ring_items: usize,
     /// Look, bar and shortcut keys set or taken out.
     pub settings: usize,
     /// The file sets no mode, so the person's is kept rather than taken out.
@@ -70,7 +76,9 @@ pub struct ImportPlan {
     /// bytes.
     pub pictures: Vec<(String, Vec<u8>)>,
     /// What each imported command and routine step runs, in full.
-    pub runs: Vec<Runnable>,
+    pub runs: Vec<ImportRun>,
+    /// What each quick ring item opens, as it is written.
+    pub ring: Vec<RingOpens>,
     pub left_out: Vec<LeftOut>,
     /// What of the person's Start goes when the file's pages replace theirs.
     pub removes: Removed,
@@ -96,6 +104,7 @@ impl ImportPlan {
                 LeftOut::Unresolved(count)
                 | LeftOut::AlreadyThere(count)
                 | LeftOut::NotCarried(count)
+                | LeftOut::RingFull(count)
                 | LeftOut::Pictures(count) => *count,
             })
             .sum()
@@ -108,6 +117,7 @@ impl ImportPlan {
                 LeftOut::Unresolved(count) => self.leave_out(LeftOut::Unresolved, count),
                 LeftOut::AlreadyThere(count) => self.leave_out(LeftOut::AlreadyThere, count),
                 LeftOut::NotCarried(count) => self.leave_out(LeftOut::NotCarried, count),
+                LeftOut::RingFull(count) => self.leave_out(LeftOut::RingFull, count),
                 LeftOut::Pictures(count) => self.leave_out(LeftOut::Pictures, count),
                 chord => self.left_out.push(chord),
             }
@@ -129,6 +139,7 @@ impl ImportPlan {
                 LeftOut::Unresolved(held)
                 | LeftOut::AlreadyThere(held)
                 | LeftOut::NotCarried(held)
+                | LeftOut::RingFull(held)
                 | LeftOut::Pictures(held),
             ) => *held += count,
             _ => self.left_out.push(kind(count)),
@@ -153,15 +164,30 @@ pub enum ImportRefusal {
     Empty,
 }
 
+/// What an imported command or routine step runs, and whether the command or
+/// the routine asks before it does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportRun {
+    pub run: Runnable,
+    pub asks: bool,
+}
+
 /// What an import is planned against besides the person's file: where fresh
 /// ids come from, the ids no record may take (`trust.ini`'s among them), the
-/// chords the person's shortcuts hold, and how Start's pages arrive.
+/// chords the person's shortcuts hold, how Start's pages arrive, and the app a
+/// stored program becomes once healed, with the program it falls back to; no
+/// healing at all while the installed apps are not known.
 pub struct ImportContext<'a> {
     pub source: &'a mut dyn IdSource,
     pub held_ids: &'a [String],
     pub chords: &'a [HeldChord],
     pub mode: ImportMode,
+    pub healed: Option<Healed<'a>>,
 }
+
+/// The app healing points a record of a program at, with the program it falls
+/// back to; none for a program no installed app runs.
+pub type Healed<'a> = &'a dyn Fn(&str) -> Option<(TileTarget, String)>;
 
 /// What importing `bytes` into `store` does.
 pub fn import_bundle(

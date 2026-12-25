@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::routines::plan::action_named;
 use crate::app::power_command::start_power;
 use crate::app::windows::grouping::text_key;
 use crate::config::{TileTarget, launcher_named};
@@ -57,6 +58,11 @@ impl AppState {
                     self.note_app_opened(&target);
                     self.runs.history.record(target.clone());
                     self.request_slot_launch(&label, request, pending);
+                }
+            }
+            StartRun::OpenElevated { target: TileTarget::Builtin(token), .. } => {
+                if let Some(action) = action_named(&token) {
+                    self.dispatch_action(WidgetAction::RunQuickAction(action));
                 }
             }
             StartRun::OpenElevated { target, label, .. } => {

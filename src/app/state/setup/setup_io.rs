@@ -15,12 +15,14 @@ use super::handover_files::{HandoverMove, rename_aside};
 use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
+use crate::app::windows::app_lookup::AppLookup;
+use crate::app::windows::pin_target::program_pin;
 use crate::config::{
     BUNDLE_CAP, BundleSaveFailed, HeldChord, ImageRestore, ImageSweep, ImportContext, ImportMode, KeepingRename,
     ImportPlan, ImportRefusal, PICTURE_CAP, SettingsStore, SystemIdSource, image_record,
     import_bundle, remove_unused_images, restore_images, save_bundle, store_image,
 };
-use crate::platform::{MoveRefused, SystemEvent, rename_keeping_others, rename_never_replacing};
+use crate::platform::{InstalledApp, MoveRefused, SystemEvent, rename_keeping_others, rename_never_replacing};
 
 /// A setup file to plan an import from, and what it is planned against.
 pub(in crate::app) struct ImportJob {
@@ -28,6 +30,8 @@ pub(in crate::app) struct ImportJob {
     pub(in crate::app) store: SettingsStore,
     pub(in crate::app) held_ids: Vec<String>,
     pub(in crate::app) chords: Vec<HeldChord>,
+    /// The installed apps, none while their list is not complete.
+    pub(in crate::app) apps: Option<Vec<InstalledApp>>,
     pub(in crate::app) mode: ImportMode,
     /// The settings generation the plan is made against: any commit or
     /// reload since makes it stale.
@@ -195,6 +199,7 @@ fn plan_import(job: ImportJob) -> Planned {
         store,
         held_ids,
         chords,
+        apps,
         mode,
         generation,
     } = job;
@@ -207,11 +212,14 @@ fn plan_import(job: ImportJob) -> Planned {
     };
     let plan = read.and_then(|bytes| {
         let mut source = SystemIdSource::new();
+        let lookup = AppLookup::new(apps.as_deref().unwrap_or_default());
+        let healed = |program: &str| program_pin(program, &lookup).and_then(|app| Some((app.target, app.target_path?)));
         let context = ImportContext {
             source: &mut source,
             held_ids: &held_ids,
             chords: &chords,
             mode,
+            healed: apps.is_some().then_some(&healed),
         };
         import_bundle(&store, &bytes, context).map_err(PlanFailed::Refused)
     });

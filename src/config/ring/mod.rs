@@ -19,4 +19,4 @@ pub(in crate::config) use records::read_ring;
 pub use records::{INNER_SLOTS, RING_SLOTS, RingContent, RingItem, RingPick, RingRecords, ring_record};
 pub use suggested::suggested_set;
 pub use target::RingTarget;
-pub use trust::{made_ring_trust, untrusted_ring_pick};
+pub use trust::{made_ring_trust, runs_elevated, untrusted_ring_pick};

@@ -1,8 +1,8 @@
 //! A list row's lines: every `config.ini` lock with the line that sets it,
 //! every folder Hexway uses, each with its Open, every screen remembered
 //! while it is not connected, each with its Forget, an export's parts, each
-//! with the word that takes it or leaves it, and what an export or an import
-//! carries, as lines alone.
+//! with the word that takes it or leaves it. What an export or an import
+//! carries is drawn by `review_lines`.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -10,6 +10,7 @@ use super::control_size::LINE_ROW;
 use super::copy;
 use super::layout::RowLayout;
 use super::model::RememberedScreen;
+use super::review_lines::review_lines;
 use super::row_controls::RowButton;
 use super::rows::RowId;
 use super::screen_values::profile_name;
@@ -30,6 +31,9 @@ impl SettingsView {
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
         let id = row.spec.id;
+        if review_lines(&self.model, id).is_some_and(|lines| !lines.is_empty()) {
+            return self.draw_review_lines(context, palette, id, bounds);
+        }
         let catalog = self.catalog;
         let open = catalog.text(copy::OPEN);
         let lines: Vec<(String, String, &str)> = match id {
@@ -42,9 +46,7 @@ impl SettingsView {
                     (remembered_line(screen, catalog), String::new(), forget)
                 })
                 .collect(),
-            RowId::ExportParts | RowId::ExportLines | RowId::ImportLines => {
-                super::get_started::setup_file_lines(&self.model, id, catalog)
-            }
+            RowId::ExportParts => super::get_started::export_part_lines(&self.model, catalog),
             RowId::Locks => self
                 .model
                 .settings

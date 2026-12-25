@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 
 // -- Crate Imports --
-use super::import::{ImportPlan, LeftOut};
+use super::import::{ImportPlan, ImportRun, LeftOut};
 use super::import_chords::{ChordHolder, ChordScreen};
 use super::import_records::{Map, insert, lines_of, marked, stub_position};
 use crate::config::ini::{IniDocument, IniSection};
@@ -115,7 +115,8 @@ pub(super) fn plan_routines(
         }
         plan.runs
             .extend(record.steps.iter().filter_map(|step| match &step.run {
-                StepRun::Do(run) => Some(run.clone()),
+                // A routine asks before it first runs, whatever its steps do.
+                StepRun::Do(run) => Some(ImportRun { run: run.clone(), asks: true }),
                 _ => None,
             }));
         map.put(&name, routine_section);

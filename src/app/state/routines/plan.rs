@@ -15,6 +15,7 @@ use super::super::hive_words::hive_phrase;
 use super::window_plan::{finish_index, window_work};
 use crate::app::routine::{PlannedStep, RunPlan, StepWork};
 use crate::config::{
+    direction_marks_shown,
     CommandRecord, HiveRecord, RoutineRecord, RunWindow, Runnable, StepRun, TileTarget,
 };
 use crate::locale::{Catalog, TemplateKey, TextKey};
@@ -186,13 +187,13 @@ pub(in crate::app::state) fn ask_line_of(
 }
 
 /// `line`, followed by what `expanding` expands to here when it holds a
-/// `%VAR%`.
+/// `%VAR%`. A character that turns the text's direction is spelled out.
 pub(in crate::app::state) fn with_expansion(line: String, expanding: &str, catalog: &Catalog) -> String {
     let expanded = expand_environment_variables(expanding);
     if expanded == expanding {
-        line
+        direction_marks_shown(&line)
     } else {
-        catalog.fill(EXPANDED, [&line, &expanded])
+        direction_marks_shown(&catalog.fill(EXPANDED, [&line, &expanded]))
     }
 }
 

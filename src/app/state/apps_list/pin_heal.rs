@@ -1,6 +1,6 @@
 //! Healing the stored pins, tiles and ring items (`plan_pin_heal`) once a
-//! session, on the first complete list of the installed apps, and again once a setup import
-//! lands. Only a session that can save plans anything: a file that failed to
+//! session, on the first complete list of the installed apps, and within a
+//! setup import, whose own step it joins (`heal_within`). Only a session that can save plans anything: a file that failed to
 //! load, holds undecodable lines or a newer schema, or is read-only is left as
 //! it is, and the next session tries again. A save point is pinned first
 //! (`before-migration`) and the step is on no history, the save point being
@@ -13,8 +13,8 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::run_chip::LINE_SHOWN_FOR;
-use crate::app::windows::pin_heal::plan_pin_heal;
-use crate::config::{BackupPin, resolve_start_layout};
+use crate::app::windows::pin_heal::{TrustEntry, heal_within, plan_pin_heal};
+use crate::config::{BackupPin, StoreOperation, resolve_start_layout};
 use crate::ui::Landing;
 use crate::ui::copy::{PINS_UPDATED, Phrase};
 
@@ -26,12 +26,17 @@ impl AppState {
         }
     }
 
-    /// An import committed: heal what it brought, once a complete list is
-    /// there; the first list heals it otherwise.
-    pub(in crate::app::state) fn heal_pins_after_import(&mut self) {
-        if self.apps.pins_healed {
-            self.heal_stored_pins();
-        }
+    /// Add the healing of what `operations` bring to them, so one undo takes
+    /// both back, once a complete list is there; the first list heals it
+    /// otherwise. Returns the trust the healing carries once they committed.
+    pub(in crate::app::state) fn heal_within(&mut self, operations: &mut Vec<StoreOperation>) -> Vec<(TrustEntry, TrustEntry)> {
+        let held = self.held_ids();
+        heal_within(
+            (self.settings.session.store(), operations),
+            &self.settings.effective.launcher.entries,
+            (&self.windows.lookup, self.apps.is_known()),
+            (&mut self.record_ids, &held),
+        )
     }
 
     /// Point every stored pin, tile and ring item of a program an installed

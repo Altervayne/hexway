@@ -12,7 +12,9 @@ use crate::config::trust::{fingerprint_of, resolved_open_text};
 /// What picking the item written as `section` needs trusted when it runs
 /// `running` (its own target, or the program an `app:` item falls back to),
 /// if `trusted` does not trust it yet: the item, fingerprinted on what it
-/// would actually run. Only a path or a URL needs trust. An item the file no
+/// would actually run. A path or a URL needs trust, and so does a Hexway
+/// action run as administrator, which only an imported item is checked for.
+/// An item the file no
 /// longer holds comes back with an empty fingerprint, which nothing can
 /// trust.
 pub fn untrusted_ring_pick(
@@ -21,7 +23,7 @@ pub fn untrusted_ring_pick(
     running: &TileTarget,
     trusted: &dyn Fn(&str, &str) -> bool,
 ) -> Option<(String, String)> {
-    if !matches!(running, TileTarget::Path(_) | TileTarget::Url(_)) {
+    if !matches!(running, TileTarget::Path(_) | TileTarget::Url(_)) && !runs_elevated(running) {
         return None;
     }
     let Some((record, pick)) = ring.picks().find(|(record, _)| record == section) else {
@@ -29,6 +31,11 @@ pub fn untrusted_ring_pick(
     };
     let fingerprint = fingerprint_of(&[pick.canonical.clone(), resolved_open_text(running)]);
     (!trusted(&record, &fingerprint)).then_some((record, fingerprint))
+}
+
+/// Whether `target` is a Hexway action that opens something as administrator.
+pub fn runs_elevated(target: &TileTarget) -> bool {
+    matches!(target, TileTarget::Builtin(token) if token == "terminal_admin")
 }
 
 /// The trust an item the person adds in Hexway is given as it is made: the

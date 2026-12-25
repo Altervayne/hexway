@@ -6,8 +6,7 @@
 //! holds takes what holds it out, and is never looked up in the person's
 //! own records. A picture the file carries whole comes along under its own
 //! content name; one that does not leaves its record its app's icon. A key
-//! its record's class does not know is left out and counted, as are the
-//! quick ring's items. Every
+//! its record's class does not know is left out and counted. Every
 //! command and routine imported is marked as imported, which its first ask
 //! says, and what it runs is listed for the preview.
 
@@ -15,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 
 // -- Crate Imports --
-use super::import::{ImportContext, ImportPlan, LeftOut};
+use super::import::{ImportContext, ImportPlan, ImportRun, LeftOut};
 use super::import_chords::ChordScreen;
 use super::import_pictures::plan_pictures;
 use super::{BundlePart, record_part};
@@ -24,7 +23,7 @@ use crate::config::images::{image_reference, image_reference_text, names_image_k
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::records::{RecordClass, record_class_of};
 use crate::config::settings::{SettingsStore, StoreOperation};
-use crate::config::start::IdDrawer;
+use crate::config::start::{IdDrawer, without_direction_marks};
 
 /// The look keys a picture brings, which stay behind when it does.
 const PICTURE_KEYS: [&str; 4] = ["icon", "icon_mode", "image_focus", "image_zoom"];
@@ -53,7 +52,7 @@ impl Map {
 }
 
 /// A section's keys as lines, its picture renamed or left behind with its
-/// look keys, `rewrite` applied to each value; `None` when `rewrite`
+/// look keys, its name, label or text without direction marks, `rewrite` applied to each value; `None` when `rewrite`
 /// refuses one.
 pub(super) fn lines_of(
     section: &IniSection,
@@ -86,6 +85,7 @@ pub(super) fn lines_of(
         }
         let value = match (key.as_str(), carried) {
             ("icon", Some(name)) => Some(image_reference_text(name)),
+            ("name" | "label" | "text", _) => rewrite(&key, &without_direction_marks(entry.value.trim()))?,
             _ => rewrite(&key, entry.value.trim())?,
         };
         if let Some(value) = value {
@@ -144,7 +144,7 @@ pub(super) fn plan_records(
     for section in document.sections() {
         let name = section.name.to_ascii_lowercase();
         let carried = match record_class_of(&name) {
-            Some(RecordClass::HiddenApp | RecordClass::RingItem | RecordClass::RingInner) => false,
+            Some(RecordClass::HiddenApp) => false,
             Some(_) => record_part(&name).is_some_and(|part| {
                 takes(part)
                     && matches!(
@@ -168,7 +168,7 @@ pub(super) fn plan_records(
         super::import_look::follow_start_button_picture(&map, plan);
     }
     if takes(BundlePart::Bar) {
-        super::import_tiles::plan_pins(store, document, &mut ids, &map, plan);
+        super::import_tiles::plan_pins((store, context.healed), document, &mut ids, &map, plan);
         super::import_tray::plan_tray_icons(store, (&bundle, document), &mut ids, &map, plan);
     }
     if takes(BundlePart::Look) {
@@ -187,8 +187,11 @@ pub(super) fn plan_records(
         &mut map,
         plan,
     );
+    if takes(BundlePart::Commands) {
+        super::import_ring::plan_ring((store, context.healed), (&bundle, document), &mut ids, &map, plan);
+    }
     if takes(BundlePart::Start) {
-        super::import_layout::plan_layout(store, document, context.mode, &mut ids, &mut map, plan);
+        super::import_layout::plan_layout((store, context.healed), document, context.mode, &mut ids, &mut map, plan);
         super::import_layout::plan_terminal(store, document, &map, plan);
         super::import_side::plan_side(store, document, (&map, context.mode), plan);
     }
@@ -228,7 +231,7 @@ fn plan_commands(
         };
         let same = existing
             .iter()
-            .find(|held| held.fingerprint == record.fingerprint && held.name == record.name);
+            .find(|held| held.fingerprint == record.fingerprint && held.name == without_direction_marks(&record.name));
         if let Some(same) = same {
             map.put(&lower, format!("command.{}", same.id));
             continue;
@@ -240,7 +243,8 @@ fn plan_commands(
             plan.operations.push(insert(&fresh, marked(lines)));
             map.put(&lower, fresh);
             plan.commands += 1;
-            plan.runs.push(record.run.clone());
+            let asks = record.run.needs_trust() || record.ask_first || record.run.is_destructive();
+            plan.runs.push(ImportRun { run: record.run.clone(), asks });
         }
     }
 }

@@ -25,6 +25,8 @@ mod ring_settings_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;
+#[cfg(test)]
+mod elevated_tests;
 mod screen_use;
 #[cfg(test)]
 mod second_ring_tests;

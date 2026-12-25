@@ -837,7 +837,7 @@ export_cancel.label = Not now
 export_cancel.help = Nothing is written.
 export_cancel.keywords = export cancel
 import_lines.label = What the file brings
-import_lines.help = Trust does not come with the file: whatever runs asks before its first run.
+import_lines.help = Trust does not come with the file: what needs it asks before its first run.
 import_lines.keywords = import preview pages tiles commands routines left out
 import_mode.label = Start pages
 import_mode.help = Replacing keeps tiles locked by config.ini.
@@ -4067,6 +4067,9 @@ routines[other] = {count} routines
 # {count}: how many quick commands came in.
 commands[one] = {count} quick command
 commands[other] = {count} quick commands
+# {count}: how many quick ring items came in.
+ring_items[one] = {count} quick ring item
+ring_items[other] = {count} quick ring items
 # {count}: how many bar pins came in.
 pins[one] = {count} bar pin
 pins[other] = {count} bar pins
@@ -4082,9 +4085,12 @@ pictures[other] = {count} pictures
 # {count}: how many records stayed out because what they point to was not in the file.
 left_out[one] = {count} left out: what it points to is not in the file, or it cannot run as written.
 left_out[other] = {count} left out: what they point to is not in the file, or they cannot run as written.
-# {count}: how many apps and paths stayed out because Start or the bar already has them.
-left_out_there[one] = {count} left out: your Start or bar already has it.
-left_out_there[other] = {count} left out: your Start or bar already has them.
+# {count}: how many apps, paths and quick ring items stayed out because Start, the bar or the ring already has them.
+left_out_there[one] = {count} left out: your Start, bar or quick ring already has it.
+left_out_there[other] = {count} left out: your Start, bar or quick ring already has them.
+# {count}: how many quick ring items stayed out because the ring has no free slot.
+left_out_ring_full[one] = {count} quick ring item left out: your ring is full.
+left_out_ring_full[other] = {count} quick ring items left out: your ring is full.
 # {count}: how many records stayed out because this Hexway does not import them.
 left_out_not_carried[one] = {count} left out: Hexway does not import it, or the file does not list its part.
 left_out_not_carried[other] = {count} left out: Hexway does not import them, or the file does not list their part.
@@ -4109,6 +4115,8 @@ export_file_link = Link to a file on this PC: {link}
 # An argument that names your own folder. {argument}: the argument as written.
 export_profile_argument = Names your own folder, as written: {argument}
 runs = It runs, once you allow it:
+# Over what an import brings that never asks: apps, searches and Hexway's own actions.
+runs_freely = It can run without asking:
 replanned = Your settings changed while this was open, so the preview was made again.
 # What a replacing import takes out, in its preview. {what}: the person's pages and tiles, joined.
 removes = Replacing removes {what} from your Start.
@@ -4127,12 +4135,16 @@ class_routines = routines
 class_steps = routine steps
 class_pins = bar pins
 class_pictures = pictures
+class_labels = labels
+class_containers = tab panels
+class_tabs = tabs
+class_ring_items = quick ring items
 class_records = records
 # The export review's parts, and what each shows and offers.
 part_look = Look and colours
 part_bar = Bar
 part_start = Start layout, with tile pictures
-part_commands = Quick commands and routines
+part_commands = Quick commands, routines and quick ring items
 part_keyboard = Keyboard shortcuts
 part_hives = Hives
 part_screens = Screens
@@ -5074,6 +5086,12 @@ history_hotkey.step = History shortcut
 
 [settings.setup_file]
 holder_ring = Quick ring
+# What an import or an export lists for the quick ring, a line for each item.
+ring_opens = The quick ring opens:
+# {label}: the item's own name; {target}: what it really opens.
+ring_item = {label}: {target}
+# {app}: an app; {program}: the program run in its place.
+ring_falls_back = {app}, or {program} when it is not installed
 
 [settings.hotkey]
 # {chord}: the shortcut, as keys.

@@ -26,7 +26,7 @@ impl RingTarget {
     }
 
     /// Parse a written target.
-    pub(super) fn parse(raw_value: &str) -> Result<RingTarget, TargetFault> {
+    pub(in crate::config) fn parse(raw_value: &str) -> Result<RingTarget, TargetFault> {
         match raw_value.trim().split_once('.') {
             Some((class, id)) if class.eq_ignore_ascii_case("hive") && is_record_id(id) => {
                 Ok(RingTarget::Hive(id.to_ascii_lowercase()))

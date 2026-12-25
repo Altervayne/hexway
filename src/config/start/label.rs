@@ -98,14 +98,40 @@ pub(in crate::config) fn read_label(
 }
 
 /// A label's text as an edit or an import writes it: every control
-/// character a space, the ends trimmed, at most `LABEL_TEXT_CAP` characters.
+/// character and direction mark a space, the ends trimmed, at most `LABEL_TEXT_CAP` characters.
 /// Empty means the label holds no text.
 pub fn normalize_label_text(text: &str) -> String {
     let spaced: String = text
         .chars()
-        .map(|character| if character.is_control() { ' ' } else { character })
+        .map(|character| if character.is_control() || turns_direction(character) { ' ' } else { character })
         .collect();
     spaced.trim().chars().take(LABEL_TEXT_CAP).collect::<String>().trim_end().to_owned()
+}
+
+/// Whether `character` changes the direction the text after it is shown in,
+/// which can make a name or a path read as another. No language needs one to
+/// display.
+fn turns_direction(character: char) -> bool {
+    matches!(character, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// `text` with every character that turns its direction a space.
+pub(in crate::config) fn without_direction_marks(text: &str) -> String {
+    text.replace(turns_direction, " ").trim().to_owned()
+}
+
+/// `text` with every character that turns its direction spelled out, for a
+/// place that shows what runs: such as `[U+202E]`.
+pub fn direction_marks_shown(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    for character in text.chars() {
+        if turns_direction(character) {
+            shown.push_str(&format!("[U+{:04X}]", u32::from(character)));
+        } else {
+            shown.push(character);
+        }
+    }
+    shown
 }
 
 // #########
@@ -114,7 +140,19 @@ pub fn normalize_label_text(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{LABEL_TEXT_CAP, LabelAlign, normalize_label_text};
+    use super::{LABEL_TEXT_CAP, LabelAlign, direction_marks_shown, normalize_label_text, without_direction_marks};
+
+    #[test]
+    fn a_direction_mark_never_stays_in_a_name_and_is_spelled_out_where_what_runs_is_shown() {
+        for mark in ['\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}'] {
+            let text = format!("a{mark}b");
+            assert_eq!((normalize_label_text(&text), without_direction_marks(&text)), ("a b".to_owned(), "a b".to_owned()));
+            assert_eq!(direction_marks_shown(&text), format!("a[U+{:04X}]b", u32::from(mark)));
+        }
+        // Hebrew and Arabic need none.
+        let plain = "\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{633}\u{644}\u{627}\u{645}";
+        assert_eq!((normalize_label_text(plain), direction_marks_shown(plain)), (plain.to_owned(), plain.to_owned()));
+    }
 
     #[test]
     fn label_text_loses_line_breaks_tabs_and_padding_and_stops_at_the_cap() {

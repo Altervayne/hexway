@@ -32,6 +32,7 @@ pub(super) fn import(
         held_ids: held,
         chords: &[],
         mode: ImportMode::AddPages,
+        healed: None,
     };
     import_bundle(store, bytes, context)
 }

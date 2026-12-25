@@ -100,6 +100,7 @@ fn export_and_import_carry_the_picture_whatever_the_case() {
             held_ids: &[],
             chords: &[],
             mode: ImportMode::AddPages,
+            healed: None,
         };
         let imported = import_bundle(&store_from_text(""), text.as_bytes(), context).expect("an import");
         assert_eq!(imported.left_out_count(), 0, "{kind}");

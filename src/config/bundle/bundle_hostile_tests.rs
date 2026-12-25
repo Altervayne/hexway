@@ -14,7 +14,7 @@ use super::{
 use crate::config::start::HotkeyChord;
 use crate::config::{SettingsStore, StoreOperation, store_from_text};
 
-const HEAD: &str = "[export]\nschema = 1\nparts = look, bar, start, commands, keyboard\n";
+pub(super) const HEAD: &str = "[export]\nschema = 1\nparts = look, bar, start, commands, keyboard\n";
 
 fn held_start() -> Vec<HeldChord> {
     vec![HeldChord {
@@ -34,6 +34,7 @@ pub(super) fn import_with(
         held_ids: &[],
         chords,
         mode,
+        healed: None,
     };
     import_bundle(store, text.as_bytes(), context).expect("a plan")
 }
@@ -268,6 +269,7 @@ fn an_import_never_takes_a_name_trust_has_held_nor_writes_trust() {
         held_ids: &held,
         chords: &[],
         mode: ImportMode::AddPages,
+        healed: None,
     };
     let plan = import_bundle(&store_from_text(""), text.as_bytes(), context).expect("a plan");
     let lines = written(&plan);

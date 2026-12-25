@@ -61,6 +61,7 @@ impl SettingsView {
             caret_blink: None,
             motion_scale: MotionScale::Full,
             text_pointer: TextPointer::default(),
+            review_rows: Default::default(),
             text_menu: None,
             ring_input: Default::default(),
             text_menu_hits: Vec::new(),
@@ -84,6 +85,9 @@ impl SettingsView {
         model.screen_tools.snap.countdown_field = editing_countdown || self.model.screen_tools.snap.countdown_field;
         // The ground the Colours page previews is the window's own choice.
         model.colours.previewing = self.model.colours.previewing;
+        if (&model.export_review, &model.import_preview) != (&self.model.export_review, &self.model.import_preview) {
+            self.review_rows.forget();
+        }
         self.model = model;
         self.follow_ring(&ring);
         if let Some(state) = self.history_state.as_mut() {

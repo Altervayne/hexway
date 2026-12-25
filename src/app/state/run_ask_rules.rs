@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use crate::config::{
-    SettingsStore, TileTarget, untrusted_pin, untrusted_records, untrusted_ring_pick, untrusted_tile,
+    SettingsStore, TileTarget, runs_elevated, untrusted_pin, untrusted_records, untrusted_ring_pick, untrusted_tile,
 };
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::ui::{AskLine, RunAsk, StartRun};
@@ -70,7 +70,7 @@ pub(super) fn untrusted_of(
     match run {
         StartRun::Command { target, .. } => untrusted_records(store.start(), target, None, trusted),
         StartRun::Open { target, record, .. } | StartRun::OpenElevated { target, record, .. }
-            if matches!(target, TileTarget::Path(_) | TileTarget::Url(_)) =>
+            if matches!(target, TileTarget::Path(_) | TileTarget::Url(_)) || is_elevated_action(run) =>
         {
             match record {
                 Some(record) => match record.split_once('.') {
@@ -85,6 +85,12 @@ pub(super) fn untrusted_of(
         }
         _ => Vec::new(),
     }
+}
+
+/// Whether `run` is an imported quick ring item's action that opens something
+/// as administrator, the one action that asks.
+pub(super) fn is_elevated_action(run: &StartRun) -> bool {
+    matches!(run, StartRun::OpenElevated { target, .. } if runs_elevated(target))
 }
 
 /// A pin that needs no ask runs with Start left shut; one that asks opens it.
