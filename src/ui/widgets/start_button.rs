@@ -120,7 +120,7 @@ impl Widget for StartButton {
                     radius: 8.0,
                 }
             };
-            context.fill_shape(&shape, Fill::Solid(palette.surface_raised))?;
+            context.fill_shape(&shape, Fill::Solid(frame.look.field_plate()))?;
             context.outline_shape(&shape, palette.stroke_subtle)?;
         }
         let pictured = match self.picture.borrow().as_ref() {

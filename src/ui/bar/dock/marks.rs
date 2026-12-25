@@ -7,8 +7,7 @@
 
 // -- Crate Imports --
 use crate::config::DockEdge;
-use crate::render::theme::Palette;
-use crate::render::{Color, DpiScale, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis};
+use crate::render::{DpiScale, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis};
 use crate::ui::bar::spec::BarLook;
 use crate::ui::bar::window_list::{CallKind, LANE_INSET, LaneLook, WindowSlot, button_lane, device_length, draw_lane, lane_rect, main_center};
 
@@ -50,14 +49,16 @@ pub(super) fn call_shape(column: LogicalRect, scale: DpiScale) -> Shape {
     Shape::Hexagon { bounds, point_depth: CALL_POINT, axis: ShapeAxis::Horizontal }
 }
 
-/// The colour an app or the "+N" tile calls in: attention's while its mark
-/// shows, else that of `call` while the bar shows calls at all.
-pub(super) fn call_colour(attention: bool, call: Option<CallKind>, look: &BarLook<'_>) -> Option<Color> {
-    let palette: &Palette = look.palette;
-    match call.filter(|_| look.attention.plate()) {
-        Some(kind) => Some(kind.color(palette)),
-        None => attention.then_some(palette.accent),
-    }
+/// What an app or the "+N" tile calls as: `call` while the bar shows calls at
+/// all, else attention while its mark shows.
+pub(super) fn call_shown(attention: bool, call: Option<CallKind>, look: &BarLook<'_>) -> Option<CallKind> {
+    call.filter(|_| look.attention.plate()).or(attention.then_some(CallKind::Attention))
+}
+
+/// What `slot` calls as; the app in front does not.
+pub(super) fn slot_call(slot: &WindowSlot, look: &BarLook<'_>) -> Option<CallKind> {
+    let call = slot.badge.call.map(|call| call.kind);
+    call_shown(slot.attention, call, look).filter(|_| !slot.active)
 }
 
 /// Draw `slot`'s marks in its `column`; the app in front has its line alone.
@@ -68,10 +69,9 @@ pub(super) fn draw_marks(
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
     let (palette, scale) = (look.palette, context.dpi_scale());
-    let call = slot.badge.call.map(|call| call.kind);
-    let calling = call_colour(slot.attention, call, look).filter(|_| !slot.active);
-    if let Some(colour) = calling.filter(|_| slot.attention || slot.badge.progress.is_none()) {
-        return context.fill_shape(&call_shape(column, scale), Fill::Solid(colour));
+    // Progress takes the marks' place, unless a window asks for attention.
+    if let Some(call) = slot_call(slot, look).filter(|_| slot.attention || slot.badge.progress.is_none()) {
+        return context.fill_shape(&call_shape(column, scale), Fill::Solid(look.dock_mark(call)));
     }
     if let Some(progress) = slot.badge.progress {
         // A lane keeps its own inset from the plate it is given.

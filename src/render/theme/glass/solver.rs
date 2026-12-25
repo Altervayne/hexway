@@ -157,7 +157,7 @@ pub(super) fn kept(ink: Levels, body: Levels) -> f64 {
 
 /// The lowest `measure` gives on `tint` at `strength` over anything, the sheen
 /// counted when it hurts.
-fn worst(measure: impl Fn(Levels) -> f64, tint: Levels, strength: f64, sheen: f64) -> f64 {
+pub(super) fn worst(measure: impl Fn(Levels) -> f64, tint: Levels, strength: f64, sheen: f64) -> f64 {
     ANYTHING.iter().fold(f64::MAX, |low, under| {
         let body = over(tint, strength, *under);
         low.min(measure(body)).min(measure(over(WHITE, sheen, body)))

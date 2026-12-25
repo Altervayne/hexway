@@ -11,7 +11,7 @@ use super::WindowChild;
 use super::badge_draw::{LaneLook, child_overlay, draw_lane, draw_overlay};
 use super::badges::{LaneTrack, row_end_overlay, wide_lane};
 use super::button::pressed_only;
-use super::call_plates::{CallShown, call_plate, draw_call_plate, glow_toward};
+use super::call_plates::{CallShown, call_plate_in, draw_call_plate, glow_toward};
 use super::progress_lane::ProgressShown;
 use crate::render::{
     DpiScale, Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
@@ -36,7 +36,7 @@ pub(super) fn draw_row_call(
     };
     let shape = plate_shape(element, container, look);
     let toward = glow_toward(look.spec.edge, true);
-    draw_call_plate(context, &shape, call_plate(call.kind, look.palette, look.spec.is_console(), toward))
+    draw_call_plate(context, &shape, call_plate_in(call.kind, look, toward))
 }
 
 /// The lane a window's row draws its own window's progress in, laid as the
@@ -66,7 +66,7 @@ pub(super) fn draw_child(
         open: child.active && child.badge.call.is_none(),
         ..pressed_only(state)
     };
-    draw_plates(context, element, container, held, look)?;
+    draw_plates(context, element, container, look.beside_call(held, child.badge.call.is_some()), look)?;
     draw_row_call(context, (element, container), look, child.badge.call)?;
     let pixel = context.dpi_scale().device_pixel();
     let guide = LogicalRect {

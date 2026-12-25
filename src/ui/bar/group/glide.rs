@@ -13,6 +13,7 @@ use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use super::glide_steps::GlideSteps;
 use super::glide_parts::{GLIDE, GlidePart, PartContent, glide_parts, holds_group, parts_group};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LayerKey, LayerMotion, LayerSpec, LogicalSize, MotionScale, RenderContext};
@@ -28,7 +29,7 @@ use crate::ui::widget::WidgetState;
 #[derive(Debug, Default)]
 pub(super) struct GroupGlide {
     /// How long a glide runs under the motion the bar plays with.
-    length: Cell<Duration>,
+    pub(super) length: Cell<Duration>,
     /// The buttons as they were before the last landing: one that leaves
     /// draws from here.
     leaving: Vec<WindowSlot>,
@@ -38,6 +39,8 @@ pub(super) struct GroupGlide {
     /// The last frame of a centred bar: its spec, its size and its layout,
     /// which a relayout for the media coming or going does not forget.
     last: Option<(BarSpec, LogicalSize, BarLayout)>,
+    /// The glide of a bar on glass, drawn in the base a step at a time.
+    pub(super) steps: GlideSteps,
 }
 
 impl Bar {
@@ -70,6 +73,7 @@ impl Bar {
             // A glide under way belongs to a look or a size that is gone.
             self.group.glide.parts.clear();
             self.group.glide.started = None;
+            self.group.glide.steps.clear();
         }
         if !self.spec.is_centred() {
             return;
@@ -82,6 +86,10 @@ impl Bar {
             return;
         }
         if let Some(parts) = glide_parts(&from, layout, bar_size) {
+            if self.glass.is_some() {
+                self.group.glide.steps.begin(from, now);
+                return;
+            }
             self.group.glide.parts = parts.into_iter().map(|part| (part, true)).collect();
             self.group.glide.started = Some(now);
         }
@@ -130,13 +138,13 @@ impl Bar {
     /// How long until the glide under way ends, so the bar draws again then
     /// and its parts rest in the base.
     pub(in crate::ui::bar) fn glide_left(&self, now: Instant) -> Option<Duration> {
-        let started = self.group.glide.started?;
+        let started = self.group.glide.started.or(self.group.glide.steps.started())?;
         Some((started + self.group.glide.length.get()).saturating_duration_since(now))
     }
 
     /// Whether the last frame left the group to its glide's layers.
     pub(in crate::ui::bar) fn glides(&self) -> bool {
-        !self.group.glide.parts.is_empty()
+        !self.group.glide.parts.is_empty() || self.steps_run()
     }
 
     /// Paint the glide layer `key`, if it is one. Returns whether it was.

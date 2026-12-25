@@ -69,6 +69,7 @@ mod media_pointer;
 mod member_underline;
 mod metrics;
 mod module_order;
+mod on_glass;
 mod paint;
 mod plan;
 mod plates;
@@ -109,6 +110,7 @@ use std::{cell::{Cell, RefCell}, rc::Rc, time::Instant};
 // -- Crate Imports --
 use crate::locale::Catalog;
 use crate::render::LogicalSize;
+use crate::render::theme::GlassBar;
 use crate::ui::glyphs::LoadingBoxes;
 use crate::ui::widget::Widget;
 use zones::build_zones;
@@ -194,6 +196,8 @@ pub struct Bar {
     group: group::GroupMotion,
     /// How the dock's icons grow under the pointer; at rest on any other bar.
     magnifier: dock::Magnifier,
+    /// What it draws with while its window has glass.
+    glass: Option<Rc<GlassBar>>,
 }
 
 fn zone_index(zone: Zone) -> usize {
@@ -247,6 +251,7 @@ impl Bar {
             badges: badge_state::BadgeState::default(),
             group: group::GroupMotion::default(),
             magnifier: dock::Magnifier::default(),
+            glass: None,
         }
     }
 

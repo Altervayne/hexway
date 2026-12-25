@@ -22,5 +22,7 @@ pub(in crate::render) use motion::Tween;
 pub use motion::{Easing, MotionScale, Timing};
 pub use painter::LayerPainter;
 pub use reveal::RevealEdge;
+#[cfg(test)]
+pub use spec::LayerContent;
 pub use spec::{LayerKey, LayerMotion, LayerScene, LayerSpec};
 pub(in crate::render) use tree::{LayerFrame, LayerTree};

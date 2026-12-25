@@ -98,6 +98,16 @@ pub(super) fn from_lch([lightness, chroma, hue]: [f64; 3]) -> Levels {
     finish(convert(0.0))
 }
 
+/// How far apart two colours look, in OKLAB: 0.02 is just seen side by side.
+pub(super) fn apart(first: Levels, second: Levels) -> f64 {
+    let point = |colour: Levels| {
+        let [lightness, chroma, hue] = to_lch(colour);
+        [lightness, chroma * hue.cos(), chroma * hue.sin()]
+    };
+    let (first, second) = (point(first), point(second));
+    (0..3).map(|index| (first[index] - second[index]).powi(2)).sum::<f64>().sqrt()
+}
+
 /// `colour` with its lightness moved by `step`, its hue kept.
 pub(super) fn nudged(colour: Levels, step: f64) -> Levels {
     let [lightness, chroma, hue] = to_lch(colour);

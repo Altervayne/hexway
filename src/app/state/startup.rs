@@ -160,6 +160,7 @@ impl AppState {
         self.follow_input_language();
         self.follow_tray_role();
         self.begin_startup_reveal();
+        self.follow_glass_look();
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);
         }

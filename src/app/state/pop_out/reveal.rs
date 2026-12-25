@@ -51,6 +51,7 @@ impl AppState {
         if let Err(error) = shown {
             self.note_render_failure("bar slide failed", &error);
         }
+        self.follow_bar_on_glass(index);
     }
 
     /// Hide the popped-out bar at `index`: it slides out, and its edge takes
@@ -80,6 +81,7 @@ impl AppState {
             self.note_render_failure("bar slide failed", &error);
         }
         self.dock_slides(index);
+        self.follow_bar_on_glass(index);
         let slide = self.motion_scale.apply(timing).duration;
         if slide.is_zero() || handle.start_interval_timer(SLID_TIMER, slide).is_err() {
             self.on_slid(index);
@@ -112,6 +114,7 @@ impl AppState {
     /// and its line shows.
     pub(super) fn on_slid(&mut self, index: usize) {
         self.bars[index].handle.stop_timer(SLID_TIMER);
+        self.end_slide_on_glass(index);
         if self.bars[index].pop.as_ref().is_some_and(|pop| !pop.shown) {
             self.dock_slid(index);
             self.apply_pop_region(index);

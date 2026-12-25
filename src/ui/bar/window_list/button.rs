@@ -11,7 +11,7 @@
 //! elsewhere.
 
 // -- Crate Imports --
-use super::call_plates::{CallKind, CallShown, call_plate, draw_call_plate, glow_toward, worst_call};
+use super::call_plates::{CallKind, CallShown, call_plate_in, draw_call_plate, glow_toward, worst_call};
 use super::icon_box::draw_icon_box;
 use super::marks::{indicator_rects, pip_rect, slot_icon_rect};
 use super::paint_order::{ButtonLayer, button_layers};
@@ -93,11 +93,12 @@ pub(in crate::ui::bar) fn draw_window_button(
     match content {
         ButtonContent::Placeholder => Ok(()),
         ButtonContent::Overflow { count, attention, overlay, call } => {
-            context.fill_shape(&shape, Fill::Solid(palette.plate_rest))?;
+            let held = look.beside_call(pressed_only(state), call.is_some());
+            look.draw_rest_plate(context, &shape, held)?;
             if look.spec.is_console() {
                 context.outline_shape(&shape, palette.stroke_subtle)?;
             }
-            draw_plates(context, element, container, pressed_only(state), look)?;
+            draw_plates(context, element, container, held, look)?;
             for layer in button_layers(call.is_some(), attention, false, false, overlay && look.badges.overlays) {
                 if layer == ButtonLayer::Overlay {
                     draw_overflow_disc(context, plate, look)?;
@@ -128,7 +129,7 @@ pub(in crate::ui::bar) fn draw_window_button(
                 open: slot.active && call.is_none() && slot.children.is_empty(),
                 ..pressed_only(state)
             };
-            draw_plates(context, element, container, held, look)?;
+            draw_plates(context, element, container, look.beside_call(held, call.is_some()), look)?;
             let open_ticks = slot.active && look.spec.is_console();
             let overlay = look.badges.overlay_of(slot.badge).is_some();
             for layer in button_layers(call.is_some(), slot.attention, slot.watched, open_ticks, overlay) {
@@ -173,7 +174,7 @@ fn draw_layer(
     match (layer, call.filter(|_| look.attention.plate())) {
         (ButtonLayer::CallPlate, Some(kind)) => {
             let toward = glow_toward(look.spec.edge, look.spec.is_wide());
-            draw_call_plate(context, shape, call_plate(kind, palette, look.spec.is_console(), toward))?;
+            draw_call_plate(context, shape, call_plate_in(kind, look, toward))?;
             if kind == CallKind::Attention && look.spec.is_console() {
                 draw_open_ticks(context, plate, palette)?;
             }

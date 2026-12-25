@@ -7,6 +7,8 @@
 //! runs and nothing is read.
 
 // Submodules.
+mod bar_steps;
+mod bars;
 mod news;
 mod retry;
 
@@ -77,7 +79,6 @@ impl Following {
 impl GlassSide {
     /// Have `FrameComposed` come with each composed frame until `end`, and
     /// once after it.
-    #[expect(dead_code, reason = "no window draws on glass yet")]
     pub(super) fn beat_until(&self, end: Instant) {
         if let Some(following) = &self.following {
             following.frames.beat_until(end);
@@ -190,11 +191,15 @@ fn glass_facts(effects: EffectsReading, software_renderer: bool) -> GlassFacts {
 }
 
 impl AppState {
+    /// Ask for glass while the look is glass and there are bars to show it.
+    pub(super) fn follow_glass_look(&mut self) {
+        self.want_glass(!self.role.is_module() && self.settings.effective.look.glass.is_on());
+    }
+
     /// Ask for glass, or no longer. Asked for, the signals are followed, and
     /// the state is solid until all have been read; no longer, both threads
     /// stop and every window's glass goes.
-    #[expect(dead_code, reason = "no setting asks for glass yet")]
-    pub(super) fn want_glass(&mut self, wanted: bool) {
+    fn want_glass(&mut self, wanted: bool) {
         let host = self.host.handle();
         if self.glass.want(wanted, || Following::start(host)) {
             let poster = host.worker_poster();
@@ -217,6 +222,7 @@ impl AppState {
         if before == state && !changed {
             return;
         }
+        self.cover_lost_bars();
         if before != state && before == Some(GlassState::Glass) {
             // Windows that do not draw now lose theirs too.
             self.glass.studio.clear();
@@ -282,7 +288,8 @@ impl AppState {
         match news {
             GlassNews::Anew => self.retry_glass(),
             GlassNews::Signals | GlassNews::Effects => self.follow_glass(),
-            GlassNews::Frame | GlassNews::Nothing => {}
+            GlassNews::Frame => self.step_bars(),
+            GlassNews::Nothing => {}
         }
     }
 }

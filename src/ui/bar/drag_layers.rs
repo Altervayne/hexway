@@ -105,6 +105,7 @@ impl Bar {
             floating: self.floating,
             attention: self.status.attention,
             badges: self.badge_look(),
+            glass: self.glass.as_deref(),
         };
         let content = ButtonContent::Slot {
             slot,

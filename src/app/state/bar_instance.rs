@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_frame::BarGlass;
 use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
 use super::bar_reservation::band_on;
 use super::pop_out::PopOut;
@@ -18,9 +19,8 @@ use crate::platform::{
     AppbarReservation, DropTargetRegistration, PhysicalSize, ScreenRectangle, Window, WindowHandle,
     create_bar_window, reserve_appbar_space, trace_start, window_over,
 };
-use crate::render::theme::Palette;
-use crate::render::{DpiScale, MotionScale, RenderDevice, WindowSurface};
-use crate::ui::{Bar, BarPainter};
+use crate::render::{RenderDevice, WindowSurface};
+use crate::ui::Bar;
 
 // ################
 // # Bar instance #
@@ -59,6 +59,8 @@ pub(super) struct BarInstance {
     /// What its window is cut to while it stays visible, in window pixels;
     /// `None` is the whole window.
     pub(super) rest_region: Option<Vec<ScreenRectangle>>,
+    /// How its window stands with its glass.
+    pub(super) glass: BarGlass,
 }
 
 impl BarInstance {
@@ -111,6 +113,7 @@ impl BarInstance {
             repaint_owed: false,
             pop: None,
             rest_region: None,
+            glass: BarGlass::default(),
         })
     }
 
@@ -128,35 +131,6 @@ impl BarInstance {
             self.bar.apply(spec.ui_spec());
         }
         Ok(change)
-    }
-
-    pub(super) fn draw(
-        &mut self,
-        render_device: &RenderDevice,
-        palette: &Palette,
-        motion_scale: MotionScale,
-    ) -> Result<(), Error> {
-        let begun = std::time::Instant::now();
-        self.bar.follow_motion(motion_scale);
-        let mut painter = BarPainter {
-            bar: &mut self.bar,
-            palette,
-            scale: DpiScale::from_dots_per_inch(self.dpi),
-        };
-        let drawn = self.surface.draw_with_layers(
-            render_device,
-            palette.surface_base,
-            motion_scale,
-            &mut painter,
-        );
-        self.bar.magnify_framed(begun, std::time::Instant::now());
-        self.repaint_owed = drawn.is_err();
-        drawn?;
-        self.arm_breath_end();
-        self.arm_group_timer();
-        self.arm_magnify_timer();
-        self.follow_rest_region();
-        Ok(())
     }
 }
 

@@ -5,7 +5,7 @@
 //! shadows fall in one pass, before any button.
 
 // -- Crate Imports --
-use super::marks::{call_colour, call_shape, draw_marks};
+use super::marks::{call_shape, call_shown, draw_marks, slot_call};
 use super::magnifier::around;
 use super::metrics::{IconStep, back_plate, tile_growth, tile_rect};
 use super::tile::{draw_app, draw_hive, draw_neutral, logo_box, tile_outline};
@@ -17,7 +17,7 @@ use crate::render::{
 use crate::ui::bar::hives::tab_rect;
 use crate::ui::bar::layout::PlacedElement;
 use crate::ui::bar::spec::BarLook;
-use crate::ui::bar::window_list::{ButtonContent, WindowSlot, corner_rect, draw_overlay, overflow_disc, overlay_opacity, pip_rect};
+use crate::ui::bar::window_list::{ButtonContent, CallKind, WindowSlot, corner_rect, draw_overlay, overflow_disc, overlay_opacity, pip_rect};
 use crate::ui::widget::WidgetState;
 
 /// The strength of the primary text on the plate behind a hovered icon, and
@@ -50,20 +50,27 @@ pub(in crate::ui::bar) fn draw_dock_shadows<'slot>(
     context.draw_shadow_in_clips(&tiles, shadow(1.0, 2.0, look.palette.shadow_ambient))
 }
 
-/// The plate behind the icon of `column` for its `state`.
+/// The plate behind the icon of `column` for its `state`, over that of its
+/// `call` where the glass takes one.
 fn draw_back_plate(
     context: &mut RenderContext<'_>,
     column: LogicalRect,
     step: IconStep,
-    state: WidgetState,
+    (state, call): (WidgetState, Option<CallKind>),
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
-    let alpha = match (state.open, state.hovered) {
-        (true, _) => OPEN_ALPHA,
-        (false, true) => HOVERED_ALPHA,
+    let shape = back_plate(column, step, look.spec.is_console());
+    if let Some(plate) = call.and_then(|kind| look.dock_ring(kind)) {
+        context.fill_shape(&shape, Fill::Solid(plate))?;
+    }
+    let ink = look.palette.text_primary;
+    let (open, hovered) = look.glass.map_or((ink.with_alpha(OPEN_ALPHA), ink.with_alpha(HOVERED_ALPHA)), |glass| (glass.open, glass.hovered));
+    let plate = match (state.open, state.hovered) {
+        (true, _) => open,
+        (false, true) => hovered,
         (false, false) => return Ok(()),
     };
-    context.fill_shape(&back_plate(column, step, look.spec.is_console()), Fill::Solid(look.palette.text_primary.with_alpha(alpha)))
+    context.fill_shape(&shape, Fill::Solid(plate))
 }
 
 /// The dim over a pressed tile of `outline`.
@@ -96,7 +103,8 @@ pub(in crate::ui::bar) fn draw_dock_button(
         // Rows under a button show on a Wide bar alone.
         ButtonContent::Placeholder | ButtonContent::Child(_) => Ok(()),
         ButtonContent::Overflow { count, attention, overlay, call } => {
-            draw_back_plate(context, column, step, state, look)?;
+            let calling = call_shown(attention, call, look);
+            draw_back_plate(context, column, step, (state, calling), look)?;
             draw_neutral(context, tile, 1.0, style)?;
             let text = format!("+{}", count.min(99));
             context.draw_text_grown(&text, TextStyle::BodyStrong, (tile, tile_growth(tile, step)), look.palette.text_primary)?;
@@ -107,13 +115,13 @@ pub(in crate::ui::bar) fn draw_dock_button(
                 let disc = Shape::RoundedRect { bounds, radius: bounds.width() / 2.0 };
                 context.fill_shape(&disc, Fill::Solid(look.palette.accent))?;
             }
-            match call_colour(attention, call, look) {
-                Some(colour) => context.fill_shape(&call_shape(column, scale), Fill::Solid(colour)),
+            match calling {
+                Some(kind) => context.fill_shape(&call_shape(column, scale), Fill::Solid(look.dock_mark(kind))),
                 None => Ok(()),
             }
         }
         ButtonContent::Slot { slot, .. } => {
-            draw_back_plate(context, column, step, state, look)?;
+            draw_back_plate(context, column, step, (state, slot_call(slot, look)), look)?;
             match &slot.hive {
                 Some(face) => draw_hive(context, (slot, face), tile, step, style)?,
                 None => draw_app(context, slot, tile, step, overlay_opacity(slot.hung), style)?,
@@ -163,7 +171,7 @@ pub(in crate::ui::bar) fn draw_dock_start(
     face: impl FnOnce(&mut RenderContext<'_>, (LogicalRect, f32)) -> Result<(), RenderError>,
 ) -> Result<(), RenderError> {
     let tile = tile_rect(element.visual, step);
-    draw_back_plate(context, element.visual, step, state, look)?;
+    draw_back_plate(context, element.visual, step, (state, None), look)?;
     draw_neutral(context, tile, 1.0, (look.palette, look.spec.is_console()))?;
     face(context, (tile, tile_growth(tile, step)))?;
     draw_press(context, &tile_outline(context, None, tile, step, look.spec.is_console()), state)

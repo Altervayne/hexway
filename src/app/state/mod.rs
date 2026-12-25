@@ -14,6 +14,7 @@ mod arranger_notices;
 mod bar_history;
 mod bar_instance;
 mod bar_build;
+mod bar_frame;
 mod bar_parts;
 mod bar_press;
 mod bar_reservation;

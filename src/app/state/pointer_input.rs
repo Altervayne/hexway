@@ -114,8 +114,8 @@ impl AppState {
         // dock grown under the pointer follows it at its own pace.
         if outcome.needs_redraw {
             window.invalidate_all();
-        } else if let (true, Some(bar)) = (outcome.magnified, self.bar_for(window)) {
-            bar.ask_magnified_frame();
+        } else if outcome.magnified {
+            self.follow_magnified_pointer(window);
         }
         let hovered = self
             .bar_for(window)

@@ -8,14 +8,17 @@
 #[cfg(test)]
 mod glass_tests;
 
+// -- Std Imports --
+use std::rc::Rc;
+
 // -- Crate Imports --
 use crate::config::{
     AccentRefusal, AccentSeed, ClampedSeed, CuratedAccent, EffectiveGlass, EffectiveLook, GroundToken, HexColour,
     LightFamilyToken, LightSurfaceSetting, MaterialToken, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules,
 };
 use crate::render::theme::{
-    AccentChoice, AccentPreset, AccentRefusalKind, GlassMaterial, GlassPalettes, Ground, Palette, Rgb8, SurfaceChoice,
-    SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed, glass_accent_verdict, glass_lens,
+    AccentChoice, AccentPreset, AccentRefusalKind, GlassBar, GlassMaterial, GlassPalettes, Ground, Palette, Rgb8, SurfaceChoice,
+    SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed, glass_accent_verdict, glass_bar, glass_lens,
     glass_palettes, verdicts_both,
 };
 use crate::ui::{ColoursModel, GroundVerdict, SeedDraft};
@@ -41,6 +44,9 @@ pub(in crate::app) const THEME_RULES: ThemeRules = ThemeRules {
 pub(in crate::app) struct DrawnPalettes {
     pub(in crate::app) main: Palette,
     pub(in crate::app) bar: Palette,
+    /// What a bar draws with where its window has glass; `None` when the
+    /// look is not glass.
+    pub(in crate::app) glass: Option<Rc<GlassBar>>,
 }
 
 /// What a look is drawn with on the ground in effect, `draft` drawn in place
@@ -51,10 +57,11 @@ pub(in crate::app) fn drawn_palettes(look: &EffectiveLook, draft: Option<SeedDra
     let ground = live_ground(look);
     let Some(material) = glass_material(&look.glass) else {
         let palette = palette_with_draft(look, draft, ground);
-        return DrawnPalettes { main: palette, bar: palette };
+        return DrawnPalettes { main: palette, bar: palette, glass: None };
     };
-    let GlassPalettes { bar, panel } = glass_palettes(material, ground, drafted_choice(look, draft, ground).accent);
-    DrawnPalettes { main: panel, bar }
+    let accent = drafted_choice(look, draft, ground).accent;
+    let GlassPalettes { bar, panel } = glass_palettes(material, ground, accent);
+    DrawnPalettes { main: panel, bar, glass: Some(Rc::new(glass_bar(material, ground, accent))) }
 }
 
 /// What the look's glass is made of, when it is glass.

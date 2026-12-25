@@ -36,15 +36,15 @@ pub(in crate::ui::bar) fn draw_hive_button(
     let palette = look.palette;
     let plate = element.visual;
     let shape = plate_shape(element, container, look);
-    context.fill_shape(&shape, Fill::Solid(palette.plate_rest))?;
-    if look.spec.is_console() {
-        context.outline_shape(&shape, palette.stroke_subtle)?;
-    }
     let held = WidgetState {
         hovered: false,
         pressed: state.pressed,
         open: slot.active,
     };
+    look.draw_rest_plate(context, &shape, held)?;
+    if look.spec.is_console() {
+        context.outline_shape(&shape, palette.stroke_subtle)?;
+    }
     draw_plates(context, element, container, held, look)?;
     if slot.active && look.spec.is_console() {
         draw_open_ticks(context, plate, palette)?;

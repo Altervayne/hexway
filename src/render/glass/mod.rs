@@ -42,6 +42,8 @@
 //!   anew.
 
 // Submodules.
+#[cfg(test)]
+mod bar_window_tests;
 mod compositor;
 #[cfg(test)]
 mod cost_tests;

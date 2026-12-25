@@ -48,7 +48,7 @@ pub(super) fn draw_member_row(
         open: child.active && child.badge.call.is_none(),
         ..pressed_only(state)
     };
-    draw_plates(context, element, container, held, look)?;
+    draw_plates(context, element, container, look.beside_call(held, child.badge.call.is_some()), look)?;
     draw_row_call(context, (element, container), look, child.badge.call)?;
     let rail = LogicalRect {
         left: row.right - RAIL,

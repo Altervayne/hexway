@@ -5,6 +5,7 @@
 // Submodules.
 mod glide;
 mod glide_parts;
+mod glide_steps;
 mod hold;
 #[cfg(test)]
 mod hold_tests;

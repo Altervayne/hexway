@@ -22,7 +22,7 @@ use crate::render::{MotionScale, Presence};
 impl AppState {
     /// Whether the bar at `index` shows its islands one by one or keeps its
     /// status island out.
-    pub(super) fn pop_layered(&self, index: usize) -> bool {
+    pub(in crate::app::state) fn pop_layered(&self, index: usize) -> bool {
         let instance = &self.bars[index];
         instance.spec.form == crate::config::BarForm::Islands
             && instance.pop.as_ref().is_some_and(|pop| {

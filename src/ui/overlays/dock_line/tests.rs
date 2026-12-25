@@ -17,6 +17,7 @@ fn away() -> DockLine {
         calls: Vec::new(),
         hop: 0.0,
         contrast: false,
+        on_glass: false,
     }
 }
 

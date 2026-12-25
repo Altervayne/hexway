@@ -60,7 +60,9 @@ impl BarInstance {
     /// See to the row again when it says so; when it does not, no timer. One
     /// that cannot be set leaves the rest to the next move.
     pub(super) fn arm_magnify_timer(&self) {
-        match self.bar.magnify_wait() {
+        // On glass the growth goes with the composed frames.
+        let wait = self.bar.magnify_wait().filter(|_| !(self.surface.has_glass() && self.bar.magnify_lags()));
+        match wait {
             Some(wait) => drop(self.handle.start_interval_timer(MAGNIFY_TIMER, wait)),
             None => self.handle.stop_timer(MAGNIFY_TIMER),
         }
@@ -166,9 +168,9 @@ mod tests {
 
     #[test]
     fn each_frame_is_stamped_once_over_and_arms_or_stops_the_timer_and_a_leave_says_where_the_pointer_is() {
-        let draw = body(include_str!("bar_instance.rs"), "pub(super) fn draw(");
+        let draw = body(include_str!("bar_frame.rs"), "pub(super) fn draw(");
         let place = |text: &str| draw.find(text).unwrap_or_else(|| panic!("{text}"));
-        assert!(place("draw_with_layers(") < place("magnify_framed(") && place("magnify_framed(") < place("arm_magnify_timer()"));
+        assert!(place("draw_on(") < place("magnify_framed(") && place("magnify_framed(") < place("arm_magnify_timer()"));
         let routed = body(include_str!("pointer_input.rs"), "pub(super) fn on_bar_mouse_input(");
         assert!(routed.contains("on_leave(bar_instance.pointer_place(), event == MouseEvent::CaptureLost)"));
         let other = body(include_str!("bar_other_buttons.rs"), "pub(super) fn on_bar_other_button(");

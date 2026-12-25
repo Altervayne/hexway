@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::dock::{DockSlot, draw_dock_shadows, draw_dock_start};
 use super::layout::{BarLayout, LayoutModule, PlacedElement, TrayFit, Zone, lay_out_zones};
+use super::on_glass::stands_on_plate;
 use super::sliver::{SliverTone, draw_sliver};
 use super::spec::Orientation;
 use super::spec::{BarLook, ModuleKind, WidgetFrame};
@@ -98,11 +99,15 @@ impl Bar {
         );
         let now = std::time::Instant::now();
         self.begin_glide(&layout, bar_size, now);
+        self.step_glide(&layout, now);
         let shown = self.grown_layout(&layout, bar_size.width, now);
         if !self.islands_layered() {
             match self.glide_base(&layout) {
                 Some(base) => self.paint_layout_over(context, palette, &base, Some(&layout))?,
-                None => self.paint_layout(context, palette, shown.as_ref().unwrap_or(&layout))?,
+                None => {
+                    let gliding = self.stepped().or(shown.as_ref()).unwrap_or(&layout);
+                    self.paint_layout(context, palette, gliding)?;
+                }
             }
         }
         self.layout = layout;
@@ -120,6 +125,7 @@ impl Bar {
             floating: self.floating,
             attention: self.status.attention,
             badges: self.badge_look(),
+            glass: self.glass.as_deref(),
         }
     }
 
@@ -200,6 +206,7 @@ impl Bar {
             return Ok(());
         };
         let state = self.state_for(element);
+        let look = &if state.open || state.hovered || state.pressed { look.on_plate() } else { *look };
         let frame = |bounds, grown| WidgetFrame {
             bounds,
             grown,
@@ -257,6 +264,7 @@ impl Bar {
         };
         let container = layout.containers[element.container].kind;
         let state = self.state_for(element);
+        let look = &if stands_on_plate(&content, state) { look.on_plate() } else { *look };
         context.with_clip(element.visual, |context| {
             draw_window_button(context, element, container, look, content, state)
         })

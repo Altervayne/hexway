@@ -20,6 +20,9 @@ const LINE: f32 = 3.0;
 /// How much of the line each end takes to fade out.
 const FADE: f32 = 0.2;
 const HALO: f32 = 0.5;
+/// How strong the halo is on glass, where the line stands on no bar's colours:
+/// the line or its halo stands at 2:1 or more on any grey.
+const HALO_ON_GLASS: f32 = 0.85;
 /// A call's hexagon, as the dock draws it, and how far it stands off the edge.
 const CALL_WIDTH: f32 = 12.0;
 const CALL_HEIGHT: f32 = 10.0;
@@ -40,6 +43,8 @@ pub struct DockLine {
     pub hop: f32,
     /// A contrast theme draws the line in its text's colour.
     pub contrast: bool,
+    /// The look is glass: the halo is a pixel wide at every scale, and stronger.
+    pub on_glass: bool,
 }
 
 /// The hairline that keeps a mark apart from what lies under it: dark on a
@@ -62,9 +67,14 @@ fn part_of(color: Color, share: f32) -> Color {
 pub fn draw_dock_line(context: &mut RenderContext<'_>, palette: &Palette, line: &DockLine) -> Result<(), RenderError> {
     let foot = context.bar_size().height;
     let halo = halo_of(palette);
+    let (reach_out, halo) = if line.on_glass {
+        (HALO.max(context.dpi_scale().device_pixel()), halo.with_alpha(HALO_ON_GLASS))
+    } else {
+        (HALO, halo)
+    };
     if let Some((middle, length)) = line.line {
         let ink = if line.contrast { palette.text_primary } else { palette.accent };
-        for (reach, color) in [(HALO, halo), (0.0, ink)] {
+        for (reach, color) in [(reach_out, halo), (0.0, ink)] {
             let bounds = LogicalRect {
                 left: middle - length / 2.0 - reach,
                 top: foot - LINE - reach,
@@ -84,12 +94,12 @@ pub fn draw_dock_line(context: &mut RenderContext<'_>, palette: &Palette, line: 
         };
         let hexagon = |bounds, point_depth| Shape::Hexagon { bounds, point_depth, axis: ShapeAxis::Horizontal };
         let around = LogicalRect {
-            left: bounds.left - HALO,
-            top: bounds.top - HALO,
-            right: bounds.right + HALO,
-            bottom: bounds.bottom + HALO,
+            left: bounds.left - reach_out,
+            top: bounds.top - reach_out,
+            right: bounds.right + reach_out,
+            bottom: bounds.bottom + reach_out,
         };
-        context.fill_shape(&hexagon(around, CALL_POINT + HALO), Fill::Solid(part_of(halo, line.call_opacity)))?;
+        context.fill_shape(&hexagon(around, CALL_POINT + reach_out), Fill::Solid(part_of(halo, line.call_opacity)))?;
         context.fill_shape(&hexagon(bounds, CALL_POINT), Fill::Solid(part_of(call.color(palette), line.call_opacity)))?;
     }
     Ok(())

@@ -55,7 +55,7 @@ pub fn glass_palettes(material: GlassMaterial, ground: Ground, accent: AccentCho
         GlassMaterial::Frosted | GlassMaterial::Smoked => (accent, accent),
     };
     // The lens's ink, and not the mode, says which way its bar runs.
-    let bar_ground = if luminance(levels(tints.bar.ink)) > luminance(levels(tints.bar.solid)) { Ground::Dark } else { Ground::Light };
+    let bar_ground = if runs_dark(&tints.bar) { Ground::Dark } else { Ground::Light };
     GlassPalettes {
         bar: palette(&tints.bar, levels(tints.bar.solid), bar_ground, (bar, accent)),
         panel: palette(&tints.panel, panel_base(&tints.panel, ground), ground, (panel, accent)),
@@ -165,10 +165,15 @@ fn legible(colour: Rgb8, surface: &GlassSurface, ratio: f64) -> Rgb8 {
     shades(colour, surface).find(|shade| reads(*shade)).unwrap_or(surface.ink)
 }
 
+/// Whether `surface` is the dark of the two: its ink is lighter.
+pub(super) fn runs_dark(surface: &GlassSurface) -> bool {
+    luminance(levels(surface.ink)) > luminance(levels(surface.solid))
+}
+
 /// `colour` as it is, then its shades toward the ink of `surface`.
-fn shades(colour: Rgb8, surface: &GlassSurface) -> impl Iterator<Item = Rgb8> {
+pub(super) fn shades(colour: Rgb8, surface: &GlassSurface) -> impl Iterator<Item = Rgb8> {
     const FINEST: f64 = 0.01;
-    let toward = if luminance(levels(surface.ink)) > luminance(levels(surface.solid)) { FINEST } else { -FINEST };
+    let toward = if runs_dark(surface) { FINEST } else { -FINEST };
     std::iter::once(colour).chain((1..=100).map(move |step| rounded(nudged(levels(colour), toward * f64::from(step)))))
 }
 

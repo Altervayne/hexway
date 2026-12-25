@@ -66,7 +66,7 @@ impl WindowEventHandler for AppState {
             return;
         }
         if let Some(index) = self.bars.iter().position(|bar| bar.handle == window) {
-            self.draw_bar_now(index);
+            self.paint_bar(index);
         }
     }
 

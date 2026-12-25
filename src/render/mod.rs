@@ -40,6 +40,7 @@ mod shape;
 mod shape_cache;
 mod shape_clip;
 mod sized_formats;
+mod stops;
 mod stretch;
 mod surface;
 mod surface_origin;
@@ -55,9 +56,10 @@ pub mod theme;
 
 pub use device::RenderDevice;
 pub use glass::{GlassFacts, GlassSignal, GlassState, GlassStudio, SolidReason};
-#[cfg_attr(not(test), expect(unused_imports, reason = "no window draws on glass yet"))]
 pub use glass::{GlassBlur, GlassCorners, GlassMotion, GlassPlate};
 pub use glyph::{Glyph, GlyphFinish, GlyphPart, GlyphStep};
+#[cfg(test)]
+pub use layers::LayerContent;
 pub use layers::{
     Easing, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec, MotionScale, RevealEdge,
     Timing,

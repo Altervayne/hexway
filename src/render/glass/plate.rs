@@ -28,11 +28,9 @@ pub struct GlassCorners {
 
 impl GlassCorners {
     /// Four square corners.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no window draws on glass yet"))]
     pub const SQUARE: GlassCorners = GlassCorners::rounded(0.0);
 
     /// Four corners of one `radius`.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no window draws on glass yet"))]
     pub const fn rounded(radius: f32) -> GlassCorners {
         GlassCorners { top_left: radius, top_right: radius, bottom_right: radius, bottom_left: radius }
     }
@@ -41,7 +39,6 @@ impl GlassCorners {
 /// The part of a window that is glass, in the coordinates its content draws
 /// in.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no window draws on glass yet"))]
 pub struct GlassPlate {
     pub bounds: LogicalRect,
     pub corners: GlassCorners,
@@ -50,7 +47,6 @@ pub struct GlassPlate {
 /// How the backdrop is blurred: the deviation in DIPs, and the saturation, 1
 /// leaving the colours as they are.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no window draws on glass yet"))]
 pub struct GlassBlur {
     pub deviation: f32,
     pub saturation: f32,

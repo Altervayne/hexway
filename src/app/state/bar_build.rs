@@ -54,11 +54,14 @@ impl AppState {
         // A hidden popped-out bar draws when it next shows.
         if bar_instance.pop.as_ref().is_some_and(|pop| pop.is_hidden()) {
             bar_instance.repaint_owed = true;
+            bar_instance.glass.owed = false;
             self.draw_hidden_dock(index);
             self.follow_start_slice(index);
             return;
         }
-        match bar_instance.draw(&self.render_device, &self.settings.bar_palette, self.motion_scale) {
+        let drawn = self.draw_bar_in_colours(index);
+        let bar_instance = &mut self.bars[index];
+        match drawn {
             Ok(()) if !bar_instance.shown => {
                 bar_instance.window.show();
                 bar_instance.shown = true;
@@ -76,5 +79,27 @@ impl AppState {
         }
         self.follow_bar_pictures(index);
         self.follow_list_anchors(index);
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    /// A dock under a film draws nothing, so nothing else would clear the
+    /// frame it owes, and its glass would ask for a beat until the film ends.
+    #[test]
+    fn a_hidden_bar_owes_its_glass_no_frame_whether_or_not_it_then_draws() {
+        let source = include_str!("bar_build.rs");
+        let draw = &source[source.find("fn draw_bar_now(").expect("the function")..];
+        let hidden = &draw[draw.find("pop.is_hidden()").expect("the hidden bars")..];
+        let hidden = &hidden[..hidden.find("return;").expect("their end")];
+        let place = |text: &str| hidden.find(text).unwrap_or_else(|| panic!("{text} in {hidden}"));
+        assert!(place("bar_instance.glass.owed = false;") < place("self.draw_hidden_dock(index);"));
+        let edge = include_str!("pop_out/dock/edge.rs");
+        let draw = &edge[edge.find("fn draw_hidden_dock(").expect("the function")..];
+        assert!(draw.find("PopOut::draws_nothing").expect("a film") < draw.find("self.draw_bar_in_colours").expect("its frame"));
     }
 }

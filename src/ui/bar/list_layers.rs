@@ -72,6 +72,7 @@ impl Bar {
             floating: self.floating,
             attention: self.status.attention,
             badges: self.badge_look(),
+            glass: self.glass.as_deref(),
         };
         let mut layers = Vec::new();
 
@@ -161,13 +162,13 @@ impl Bar {
             let fresh = !self.list_layers.breaths.contains(breath);
             let key = pulse_key(breath.key);
             let spec = match breath.drawn {
-                Shape::RoundedRect { bounds, radius } => LayerSpec::solid(key, breath.kind.color(palette), bounds, radius),
+                Shape::RoundedRect { bounds, radius } => LayerSpec::solid(key, look.breath_colour(breath.kind), bounds, radius),
                 other => LayerSpec::painted(key, other.bounds(), fresh),
             };
             let motion = match breath.fading {
                 Some((_, opacity)) => LayerMotion::From { opacity, offset: LogicalPoint { x: 0.0, y: 0.0 }, timing: BREATH_FADE },
                 None => LayerMotion::Pulse {
-                    peak: breath.kind.breath_peak(),
+                    peak: look.breath_peak(breath.kind),
                     cycles: BREATH_CYCLES,
                     period: BREATH_PERIOD,
                     generation: breath.generation,
@@ -236,7 +237,7 @@ impl Bar {
         }
         let breathing = self.list_layers.breaths.iter().find(|breath| pulse_key(breath.key) == key);
         if let Some(breath) = breathing {
-            context.fill_shape(&breath.drawn, Fill::Solid(breath.kind.color(palette)))?;
+            context.fill_shape(&breath.drawn, Fill::Solid(self.look(palette).breath_colour(breath.kind)))?;
         }
         Ok(())
     }

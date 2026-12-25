@@ -67,6 +67,7 @@ impl AppState {
             self.respawn_metrics_worker();
         }
         self.say_start_net(previous_net);
+        self.follow_glass_look();
         look_changed
     }
 }

@@ -109,4 +109,33 @@ impl PopOut {
     pub(super) fn is_hidden(&self) -> bool {
         !self.shown && !self.layered
     }
+
+    /// Whether it draws no frame at all now: a dock draws where nobody sees,
+    /// but not under a film.
+    pub(super) fn draws_nothing(&self) -> bool {
+        self.is_hidden() && (self.dock.is_none() || self.aside)
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{PopOut, dock::DockHiding};
+    use crate::config::{BarKeys, DockRoom};
+
+    #[test]
+    fn a_dock_that_is_away_draws_but_not_under_a_film_and_any_other_hidden_bar_draws_nothing() {
+        let settings = BarKeys::default().pop_out.over(BarKeys::default().pop_out);
+        let mut pop = PopOut::new(settings);
+        assert!(!pop.draws_nothing(), "out");
+        pop.shown = false;
+        assert!(pop.is_hidden() && pop.draws_nothing());
+        pop.dock = Some(DockHiding::new(DockRoom::MovesAside));
+        assert!(pop.is_hidden() && !pop.draws_nothing(), "its line and its place follow its icons");
+        pop.aside = true;
+        assert!(pop.draws_nothing());
+    }
 }

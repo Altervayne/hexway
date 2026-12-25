@@ -21,7 +21,6 @@ use crate::render::{Color, Error};
 
 /// What a step of a window's presence came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no window draws on glass yet"))]
 pub enum GlassMotion {
     /// It still moves: step again at the next composed frame.
     Moving,
@@ -73,6 +72,14 @@ impl<C: GlassCompositor> SurfaceGlass<C> {
         self.layer.as_ref().is_some_and(Layer::stands)
     }
 
+    /// Whether the last step set the window somewhere short of its rest.
+    fn owes_step(&self) -> bool {
+        self.layer.as_ref().is_some_and(|layer| layer.stands() && layer.rest().is_some())
+    }
+
+    /// Give the glass, or place it, and set the content with it. Returns
+    /// whether the content was still to be moved, if only to where a slide
+    /// that is over ends: it then shows there with the next commit alone.
     fn set(
         &mut self,
         content: Content<'_>,
@@ -80,11 +87,12 @@ impl<C: GlassCompositor> SurfaceGlass<C> {
         window: WindowHandle,
         blur: PixelBlur,
         frames: Vec<PlateFrame>,
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
         let now = Instant::now();
         let look = PaneLook { blur, frames, stand: content.stand_at(now) };
         let before = self.layer.take();
         let by_hand = before.is_some();
+        let moves = before.as_ref().is_some_and(|layer| layer.rest().is_some()) || !content.presence.remaining(now).is_zero();
         let set = match before.filter(Layer::stands) {
             Some(mut layer) => layer.follow(look).map(|()| layer),
             None => studio.layer(window, look),
@@ -93,7 +101,8 @@ impl<C: GlassCompositor> SurfaceGlass<C> {
             Ok(layer) => {
                 // The content at the same instant as the glass; a motion its
                 // own compositor was playing goes on by hand.
-                content.place_over(self.layer.insert(layer), now)
+                content.place_over(self.layer.insert(layer), now)?;
+                Ok(moves)
             }
             Err(error) => {
                 if by_hand {
@@ -153,10 +162,10 @@ impl WindowSurface {
     /// Give the window glass at `plates`, or place the glass it has there.
     /// They must not overlap: where two do, the blur shows twice. The surface
     /// must be translucent, or its ground hides the glass. Lands with the
-    /// frame drawn in the same handler. After an error the window has no
+    /// frame drawn in the same handler. Returns whether it moved the content
+    /// too, which shows with the next commit. After an error the window has no
     /// glass, and a motion it was under has landed.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no window draws on glass yet"))]
-    pub fn set_glass(&mut self, studio: &GlassStudio, plates: &[GlassPlate], blur: GlassBlur) -> Result<(), Error> {
+    pub fn set_glass(&mut self, studio: &GlassStudio, plates: &[GlassPlate], blur: GlassBlur) -> Result<bool, Error> {
         let (dpi, size) = self.scale_and_size();
         let (blur, origin, window) = (blur.at(dpi), self.content_origin(), self.window());
         let frames = plates.iter().map(|plate| plate.frame(blur, origin, dpi, size)).collect();
@@ -166,10 +175,14 @@ impl WindowSurface {
 
     /// Take the window's glass away. A motion under way lands at once. Lands
     /// with the next commit.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no window draws on glass yet"))]
     pub fn clear_glass(&mut self) -> Result<(), Error> {
         let (glass, content) = self.glass_and_content();
         glass.clear(content)
+    }
+
+    /// Whether anything of the window shows now: a frame, at any opacity.
+    pub fn is_seen(&self) -> bool {
+        self.shown.is_some() && self.presence.at(Instant::now(), self.dpi).0 > 0.0
     }
 
     /// Whether the window has glass under its content now.
@@ -177,8 +190,14 @@ impl WindowSurface {
         self.glass.stands()
     }
 
+    /// Whether the content and the glass still have a step to take: from the
+    /// start of a motion until the step that sets them where it ends.
+    pub fn slide_is_owed(&self) -> bool {
+        self.glass.owes_step()
+    }
+
     /// `tint` as this window draws it now: itself over glass, opaque without.
-    #[expect(dead_code, reason = "no window draws on glass yet")]
+    #[expect(dead_code, reason = "the bars bring a tint of their own, and no other window draws on glass yet")]
     pub fn glass_tint(&self, tint: Color) -> Color {
         tint_over(self.has_glass(), tint)
     }
@@ -186,7 +205,6 @@ impl WindowSurface {
     /// Set the window's presence as it is at `now` on the content and the
     /// glass alike, and commit. A window without glass moves by itself, so
     /// this does nothing there.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no window draws on glass yet"))]
     pub fn step_presence(&mut self, now: Instant) -> Result<GlassMotion, Error> {
         if self.glass.layer.is_none() {
             return Ok(GlassMotion::Rested);
@@ -274,7 +292,7 @@ mod tests {
             (&mut self.glass, Content { device, presence: &mut self.presence, dpi: 96, shown: self.shown })
         }
 
-        fn set(&mut self, left: i32) -> Result<(), Error> {
+        fn set(&mut self, left: i32) -> Result<bool, Error> {
             let (look, studio) = (look(left), self.studio.clone());
             let (glass, content) = self.parts();
             glass.set(content, &studio, window(1), look.blur, look.frames)
@@ -301,9 +319,62 @@ mod tests {
         stage.leave();
         let now = Instant::now();
         assert_eq!(stage.step(now), GlassMotion::Moving);
+        assert!(stage.glass.owes_step());
         record.forget();
         assert_eq!(stage.step(now + Duration::from_secs(120)), GlassMotion::Rested);
         assert_eq!(record.calls(), ["fade 0", "shift 0 40"]);
+        assert!(!stage.glass.owes_step(), "over once it is set where it ends, not once its time is");
+    }
+
+    #[test]
+    fn a_frame_drawn_once_a_slide_is_over_says_it_set_the_content_where_no_step_did() {
+        let (record, mut stage) = stage();
+        assert!(!stage.set(0).expect("glass"), "nothing moves");
+        let device = stage.device.composition_device();
+        let leave = Presence::LeaveTo { offset: LogicalPoint { x: 0.0, y: 40.0 }, timing: Timing::new(20, Easing::Accelerate) };
+        stage.presence.set(device, leave, 96, MotionScale::Full, true).expect("leaving");
+        let (glass, content) = stage.parts();
+        glass.follow(content, Instant::now()).expect("placed");
+        assert!(stage.set(1).expect("placed"), "in the middle of it");
+        // The handler runs on past the slide's end before any composed frame.
+        std::thread::sleep(Duration::from_millis(40));
+        assert!(stage.presence.remaining(Instant::now()).is_zero() && stage.glass.owes_step());
+        record.forget();
+        assert!(stage.set(2).expect("placed"), "its end is set, and shows with a commit only");
+        assert!(record.calls().iter().any(|call| call == "shift 0 40"), "{:?}", record.calls());
+        assert!(!stage.glass.owes_step(), "and no step comes to commit it");
+        assert!(!stage.set(3).expect("placed"), "at rest again");
+    }
+
+    #[test]
+    fn a_leave_cut_short_comes_back_from_where_it_is_with_its_glass_and_owes_steps_to_the_end() {
+        let (record, mut stage) = stage();
+        stage.set(0).expect("glass");
+        stage.leave();
+        let now = Instant::now();
+        assert_eq!(stage.step(now + Duration::from_secs(30)), GlassMotion::Moving);
+        record.forget();
+        let show = Presence::ShowFrom { offset: LogicalPoint { x: 0.0, y: 40.0 }, timing: Timing::new(60_000, Easing::Decelerate) };
+        stage.presence.set(stage.device.composition_device(), show, 96, MotionScale::Full, true).expect("back");
+        assert!(stage.glass.owes_step(), "still on its way");
+        assert_eq!(stage.step(Instant::now() + Duration::from_secs(120)), GlassMotion::Rested);
+        assert_eq!(record.calls(), ["fade 1", "shift 0 0"]);
+        assert!(!stage.glass.owes_step());
+    }
+
+    #[test]
+    fn a_window_put_away_at_once_takes_its_glass_along_and_a_frame_drawn_there_shows_none() {
+        let (record, mut stage) = stage();
+        stage.set(0).expect("glass");
+        record.forget();
+        stage.presence.set(stage.device.composition_device(), LEAVE, 96, MotionScale::Off, true).expect("away");
+        let (glass, content) = stage.parts();
+        glass.follow(content, Instant::now()).expect("placed");
+        assert_eq!(record.calls(), ["fade 0"], "it goes where it stands");
+        assert!(!stage.glass.owes_step(), "no step is left to take");
+        stage.set(5).expect("a new frame's plate");
+        assert!(!record.calls().iter().any(|call| call == "fade 1"), "{:?}", record.calls());
+        assert!(!stage.glass.owes_step());
     }
 
     #[test]

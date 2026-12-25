@@ -82,11 +82,7 @@ fn draw_plate(
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
     let palette = look.palette;
-    let fill = if tone == Tone::Pressed {
-        palette.surface_pressed
-    } else {
-        palette.surface_control
-    };
+    let fill = if tone == Tone::Pressed { look.pressed_plate() } else { look.held_plate() };
     context.fill_shape(shape, Fill::Solid(fill))?;
     if !look.spec.is_console() {
         return Ok(());
@@ -117,7 +113,8 @@ pub(super) fn draw_plates(
         return Ok(());
     }
     let shape = plate_shape(element, container, look);
-    if state.open {
+    // Over glass one plate lies on another only to take from the text.
+    if state.open && !(look.glass.is_some() && state.pressed) {
         draw_plate(context, &shape, Tone::Held, look)?;
     }
     if state.pressed {

@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use super::super::super::AppState;
 use super::super::super::bar_instance::BarInstance;
 use super::super::super::bar_reservation::{never_empty, rest_region};
+use super::super::PopOut;
 use super::super::overlay::EdgeOverlay;
 use super::super::rules::{TRIGGER_ROWS, trigger_span};
 use super::FRAME_TIMER;
@@ -135,8 +136,9 @@ impl AppState {
             }
         }
         let (opacity, call_opacity, hop) = (look.opacity, look.call_opacity, look.hop * DOCK_CALL_HOP);
-        let line = DockLine { line, opacity, call_opacity, calls, hop, contrast };
-        let (palette, edge) = (&self.settings.bar_palette, instance.spec.edge);
+        let line = DockLine { line, opacity, call_opacity, calls, hop, contrast, on_glass: self.settings.bar_glass.is_some() };
+        // It stands on no bar, so it draws as the panels do.
+        let (palette, edge) = (&self.settings.palette, instance.spec.edge);
         let drawn = pop.overlay.as_mut().map(|overlay| {
             overlay.show_drawn(&self.render_device, place, (edge, DOCK_LINE_BAND), |context| {
                 draw_dock_line(context, palette, &line)
@@ -159,11 +161,10 @@ impl AppState {
     /// nobody sees, since its line and its place follow its icons; under a film
     /// it waits.
     pub(in crate::app::state) fn draw_hidden_dock(&mut self, index: usize) {
-        let instance = &mut self.bars[index];
-        if instance.pop.as_ref().is_none_or(|pop| pop.dock.is_none() || pop.aside) {
+        if self.bars[index].pop.as_ref().is_none_or(PopOut::draws_nothing) {
             return;
         }
-        match instance.draw(&self.render_device, &self.settings.bar_palette, self.motion_scale) {
+        match self.draw_bar_in_colours(index) {
             Ok(()) => self.follow_dock_frame(index),
             Err(error) => self.note_render_failure("frame draw failed", &error),
         }

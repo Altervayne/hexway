@@ -165,6 +165,11 @@ impl Bar {
         self.magnifier.framed.is_none_or(|(over, took)| now.saturating_duration_since(over) >= FRAME.max(took))
     }
 
+    /// When the last frame was over and how long it took.
+    pub fn last_frame(&self) -> Option<(Instant, Duration)> {
+        self.magnifier.framed
+    }
+
     /// How long until the row has to be seen to again: soon while it shows
     /// otherwise than it was drawn, later while the pointer is between two icons, and never
     /// at rest or grown under a pointer on it.

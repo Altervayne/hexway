@@ -24,7 +24,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
 };
-use crate::ui::bar::{BarSpec, MediaFit, WidgetFrame};
+use crate::ui::bar::{BarLook, BarSpec, MediaFit, WidgetFrame};
 use crate::ui::glyphs::status_glyphs::{NEXT, PAUSE, PLAY, PREVIOUS};
 use crate::ui::status::{MediaShown, Playback};
 use crate::ui::widget::{Widget, WidgetAction};
@@ -107,7 +107,7 @@ impl Widget for MediaChip {
         } else if !spec.is_slim() && frame.media_fit == MediaFit::Full {
             draw_words(context, spec, &parts, &state, palette)?;
         }
-        draw_buttons(context, spec, &parts, &state, palette)?;
+        draw_buttons(context, frame.look, &parts, &state)?;
         if spec.is_slim() || spec.is_wide() {
             vertical::draw_inner_progress(context, spec, frame.bounds, frame.media_fit, &state, palette, state.moment())?;
         }
@@ -157,11 +157,11 @@ fn draw_words(
 /// the pressed part on the pressed plate, an unavailable button disabled.
 fn draw_buttons(
     context: &mut RenderContext<'_>,
-    spec: &BarSpec,
+    look: &BarLook<'_>,
     parts: &ChipParts,
     state: &MediaChipState,
-    palette: &Palette,
 ) -> Result<(), RenderError> {
+    let (spec, palette) = (look.spec, look.palette);
     let Some(shown) = &state.shown else {
         return Ok(());
     };
@@ -177,9 +177,9 @@ fn draw_buttons(
         };
         let enabled = state.allows(part);
         let plate = if enabled && state.pressed == Some(part) {
-            Some(palette.surface_pressed)
+            Some(look.pressed_plate())
         } else if part == MediaPart::PlayPause && playing {
-            Some(palette.surface_control)
+            Some(look.held_plate())
         } else {
             None
         };

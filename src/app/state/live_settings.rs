@@ -4,6 +4,7 @@
 //! injected into the resolver here, so `config` never names a render type.
 
 // -- Std Imports --
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 // -- Crate Imports --
@@ -18,7 +19,7 @@ use crate::config::{
     SettingsSession, SettingsStore, StartNet, kept_bar_message, resolve_with,
 };
 use crate::platform::{WatchedChanges, system_uses_light_theme};
-use crate::render::theme::{InstrumentPalette, Palette};
+use crate::render::theme::{GlassBar, InstrumentPalette, Palette};
 
 // ####################
 // # Startup settings #
@@ -51,6 +52,8 @@ pub(super) struct LiveSettings {
     pub(super) palette: Palette,
     /// What the bars draw with: `palette`, but for a look of glass.
     pub(super) bar_palette: Palette,
+    /// What they draw with on glass, when the look is glass.
+    pub(super) bar_glass: Option<Rc<GlassBar>>,
     /// The dark-ground palette of the same look, for what lies over the
     /// screen's own content.
     pub(super) instrument_palette: InstrumentPalette,
@@ -93,7 +96,7 @@ impl LiveSettings {
         } = startup;
         let system_uses_light = system_uses_light_theme();
         let resolved = resolve_live(&config_file, session.store(), screens, main, (true, false, system_uses_light));
-        let DrawnPalettes { main: palette, bar: bar_palette } = drawn_palettes(&resolved.settings.look, None);
+        let DrawnPalettes { main: palette, bar: bar_palette, glass: bar_glass } = drawn_palettes(&resolved.settings.look, None);
         let mut live = LiveSettings {
             config_file,
             config_file_bytes,
@@ -101,6 +104,7 @@ impl LiveSettings {
             paths,
             palette,
             bar_palette,
+            bar_glass,
             instrument_palette: InstrumentPalette::new(instrument_palette(&resolved.settings.look)),
             system_uses_light,
             effective: resolved.settings.clone(),
@@ -142,8 +146,8 @@ impl LiveSettings {
 
     /// Draw with `palettes` from the next frame on.
     pub(super) fn take_palettes(&mut self, palettes: DrawnPalettes) {
-        let DrawnPalettes { main, bar } = palettes;
-        (self.palette, self.bar_palette) = (main, bar);
+        let DrawnPalettes { main, bar, glass } = palettes;
+        (self.palette, self.bar_palette, self.bar_glass) = (main, bar, glass);
     }
 
     /// Print each resolver line that was not printed last time.

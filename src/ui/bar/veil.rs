@@ -17,7 +17,7 @@ use super::layout::PlacedElement;
 use super::plates::plate_shape;
 use super::spec::{BarLook, ModuleKind};
 use super::window_list::OVERFLOW_KEY;
-use crate::render::theme::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
+use crate::render::theme::{HOVER_VEIL_ON_SURFACE, Palette};
 use crate::ui::widgets::{MediaPart, button_plate};
 use crate::render::{
     DpiScale, Easing, Error as RenderError, Fill, GlyphFinish, LayerKey, LayerMotion, LayerPainter,
@@ -79,14 +79,11 @@ impl Bar {
             floating: self.floating,
             attention: self.status.attention,
             badges: self.badge_look(),
+            glass: self.glass.as_deref(),
         };
         let rests_on_plate =
             element.kind == ModuleKind::WindowList && element.path.item == OVERFLOW_KEY;
-        let strength = if rests_on_plate {
-            HOVER_VEIL_ON_PLATE
-        } else {
-            HOVER_VEIL_ON_SURFACE
-        };
+        let strength = self.veil_strength(element, rests_on_plate);
         if element.kind == ModuleKind::Media {
             let shape = match self.media_hover_target(element)? {
                 (MediaPart::Title, visual) => plate_shape(&PlacedElement { visual, ..*element }, container, &look),

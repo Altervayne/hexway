@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use super::dock::dock_shape;
+use super::on_glass::draw_glass_dock;
 use super::spec::BarLook;
 use crate::config::BarStyle;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext};
@@ -26,6 +27,9 @@ pub(super) fn draw_ground(
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
     let palette = look.palette;
+    if let (Some(glass), GroundShape::Plate { radius }) = (look.glass, shape) {
+        return draw_glass_dock(context, (bounds, radius), glass);
+    }
     let GroundShape::Plate { radius } = shape else {
         return match look.spec.aesthetic {
             BarStyle::Premium | BarStyle::Console => context.fill_rect(bounds, palette.surface_base),

@@ -11,6 +11,7 @@ use super::dock::dock_shape;
 use super::ground::{GroundShape, draw_ground};
 use super::layout::{BarLayout, Container, ContainerKind, IslandShape};
 use super::metrics::{GROUP_PLATE_CUT, ISLAND_POINT_DEPTH, ISLAND_RADIUS};
+use super::on_glass::{draw_glass_island, draw_glass_strip, draw_float, glass_outlines};
 use super::spec::BarLook;
 use crate::config::DockEdge;
 use crate::render::theme::Palette;
@@ -107,9 +108,17 @@ pub(super) fn draw_elevation(
     }
     // Round glass takes a soft key and a crisp ambient edge; a hexagon takes a
     // tighter key alone.
-    context.draw_shadow_in_clips(&round, shadow(2.0, 8.0, palette.shadow_key))?;
-    context.draw_shadow_in_clips(&round, shadow(0.0, 1.0, palette.shadow_ambient))?;
-    context.draw_shadow_in_clips(&pointed, shadow(2.0, 4.0, palette.shadow_key))
+    match look.glass.filter(|_| look.spec.is_dock()) {
+        Some(glass) => draw_float(context, &round, glass)?,
+        None => {
+            context.draw_shadow_in_clips(&round, shadow(2.0, 8.0, palette.shadow_key))?;
+            context.draw_shadow_in_clips(&round, shadow(0.0, 1.0, palette.shadow_ambient))?;
+        }
+    }
+    context.draw_shadow_in_clips(&pointed, shadow(2.0, 4.0, palette.shadow_key))?;
+    // Glass lets its own shadow through: it falls beside the plate alone.
+    let see_through = look.glass.into_iter().flat_map(|_| glass_outlines(layout));
+    see_through.into_iter().try_for_each(|outline| context.cut_out(&outline))
 }
 
 pub(super) fn draw_containers(
@@ -119,7 +128,10 @@ pub(super) fn draw_containers(
 ) -> Result<(), RenderError> {
     for container in &layout.containers {
         match container.kind {
-            ContainerKind::Strip => draw_strip(context, container, look)?,
+            ContainerKind::Strip => match look.glass {
+                Some(glass) => draw_glass_strip(context, container.bounds, layout, look, glass)?,
+                None => draw_strip(context, container, look)?,
+            },
             ContainerKind::GroupPlate => {
                 let plate = Shape::Chamfer {
                     bounds: container.bounds,
@@ -182,6 +194,9 @@ fn draw_island(
     textured: bool,
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
+    if let Some(glass) = look.glass.filter(|_| shape == IslandShape::Round) {
+        return draw_glass_island(context, bounds, glass);
+    }
     let palette = look.palette;
     let outline = island_shape(bounds, shape);
     if look.spec.is_console() {

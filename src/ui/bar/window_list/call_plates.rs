@@ -10,6 +10,7 @@
 // -- Crate Imports --
 use crate::config::DockEdge;
 use crate::render::theme::Palette;
+use crate::ui::bar::spec::BarLook;
 use crate::render::{Color, Error as RenderError, Fill, RenderContext, Shape};
 
 /// What calls for the person, in the order a plate shows them.
@@ -76,6 +77,29 @@ pub(in crate::ui) fn glow_toward(edge: DockEdge, row: bool) -> DockEdge {
     if row { DockEdge::Bottom } else { edge }
 }
 
+/// The plate of `kind` in `look`, held over glass to what its text allows.
+pub(in crate::ui::bar) fn call_plate_in(kind: CallKind, look: &BarLook<'_>, toward: DockEdge) -> CallPlate {
+    let plate = call_plate(kind, look.palette, look.spec.is_console(), toward);
+    let Some(shares) = look.call_shares(kind) else {
+        return plate;
+    };
+    let fill = match kind {
+        CallKind::Attention => Fill::Solid(shares.colour.with_alpha(shares.plate)),
+        CallKind::Error | CallKind::Paused => glow(toward, shares.colour.with_alpha(shares.plate), shares.colour.with_alpha(shares.weak)),
+    };
+    CallPlate { fill, ..plate }
+}
+
+/// A fill `strong` on the side `toward` and `weak` across from it.
+fn glow(toward: DockEdge, strong: Color, weak: Color) -> Fill {
+    match toward {
+        DockEdge::Bottom => Fill::VerticalGradient { top: weak, bottom: strong },
+        DockEdge::Top => Fill::VerticalGradient { top: strong, bottom: weak },
+        DockEdge::Left => Fill::HorizontalGradient { left: strong, right: weak },
+        DockEdge::Right => Fill::HorizontalGradient { left: weak, right: strong },
+    }
+}
+
 /// The plate of `kind` on a `console` bar or a premium one, its glow rising
 /// from `toward`. Attention keeps its flat wash either way.
 pub(in crate::ui) fn call_plate(kind: CallKind, palette: &Palette, console: bool, toward: DockEdge) -> CallPlate {
@@ -88,14 +112,7 @@ pub(in crate::ui) fn call_plate(kind: CallKind, palette: &Palette, console: bool
     if console {
         return CallPlate { fill: Fill::Solid(color.with_alpha(strengths.tint)), frame: Some(color.with_alpha(strengths.frame)) };
     }
-    let (strong, weak) = (color.with_alpha(strengths.strong), color.with_alpha(strengths.weak));
-    let fill = match toward {
-        DockEdge::Bottom => Fill::VerticalGradient { top: weak, bottom: strong },
-        DockEdge::Top => Fill::VerticalGradient { top: strong, bottom: weak },
-        DockEdge::Left => Fill::HorizontalGradient { left: strong, right: weak },
-        DockEdge::Right => Fill::HorizontalGradient { left: weak, right: strong },
-    };
-    CallPlate { fill, frame: None }
+    CallPlate { fill: glow(toward, color.with_alpha(strengths.strong), color.with_alpha(strengths.weak)), frame: None }
 }
 
 /// Fill `shape` with `plate`, framed when it has a frame.

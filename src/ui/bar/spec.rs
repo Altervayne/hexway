@@ -10,7 +10,7 @@ use crate::config::{
 };
 use crate::locale::Catalog;
 use crate::render::LogicalRect;
-use crate::render::theme::Palette;
+use crate::render::theme::{GlassBar, Palette};
 use crate::ui::status::{AttentionShown, IndicatorKind};
 use crate::ui::widget::WidgetState;
 use super::dock::DOCK_OVERHANG;
@@ -232,6 +232,7 @@ pub enum ModuleKind {
 // ################
 
 /// The look every element of one bar draws in.
+#[derive(Clone, Copy)]
 pub struct BarLook<'look> {
     pub palette: &'look Palette,
     pub spec: &'look BarSpec,
@@ -244,6 +245,9 @@ pub struct BarLook<'look> {
     pub attention: AttentionShown,
     /// What the apps' badges draw with.
     pub badges: super::window_list::BadgeLook,
+    /// What the bar's glass is drawn with, while it has some; `palette` is
+    /// then one of its own.
+    pub glass: Option<&'look GlassBar>,
 }
 
 /// What a widget receives at draw time: where it sits, its interaction state,
