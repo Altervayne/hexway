@@ -7,6 +7,7 @@
 //! only after a key.
 
 // -- Crate Imports --
+use super::draw_links::shifted;
 use super::geometry::Geometry;
 use super::{QuickSettingsPanel, Target};
 use crate::config::{BarStyle, DockEdge};
@@ -27,16 +28,6 @@ use crate::ui::start::{corner_strip, icon_key, panel_shape};
 use crate::ui::status::status_view::{MixerFeed, MixerLine, OutputKind, Playback, VolumeShown};
 use crate::ui::widgets::draw_art;
 
-/// A rect moved by `origin`.
-fn shifted(rect: LogicalRect, origin: LogicalPoint) -> LogicalRect {
-    LogicalRect {
-        left: rect.left + origin.x,
-        top: rect.top + origin.y,
-        right: rect.right + origin.x,
-        bottom: rect.bottom + origin.y,
-    }
-}
-
 /// Draws one frame of the quick settings panel.
 pub struct QuickSettingsPainter<'a> {
     panel: &'a QuickSettingsPanel,
@@ -46,7 +37,12 @@ pub struct QuickSettingsPainter<'a> {
 impl QuickSettingsPanel {
     /// The painter for a frame of the panel in `palette`.
     pub fn painter<'a>(&'a self, palette: &'a Palette) -> QuickSettingsPainter<'a> {
-        QuickSettingsPainter { panel: self, palette }
+        QuickSettingsPainter { panel: self, palette: self.frame.ground_palette(palette) }
+    }
+
+    /// Whether its outline is one glass can be cut to.
+    pub(in crate::ui::status) fn takes_glass(&self) -> bool {
+        self.style == BarStyle::Premium
     }
 
     pub(super) fn finish(&self) -> GlyphFinish {
@@ -112,7 +108,9 @@ impl QuickSettingsPanel {
             return Ok(());
         };
         let row = shifted(row, origin);
-        draw_press_plate(context, palette, self.style, row, self.look(Target::MediaRow, false))?;
+        let look = self.look(Target::MediaRow, false);
+        draw_press_plate(context, palette, self.style, row, look)?;
+        let palette = self.frame.plate_palette(palette, look.lit());
         draw_art(context, shifted(art, origin), Some(media), palette, self.style == BarStyle::Console)?;
         let words = |top: f32, height: f32| LogicalRect {
             left: origin.x + 56.0,
@@ -238,7 +236,9 @@ impl QuickSettingsPanel {
             _ => self.feed.device.as_str(),
         };
         let words = (label, self.catalog.text(OPENS_SOUND));
-        draw_link_row(context, palette, self.style, row, words, self.look(Target::Output, false))?;
+        let look = self.look(Target::Output, false);
+        let palette = self.frame.plate_palette(palette, look.lit());
+        draw_link_row(context, palette, self.style, row, words, look)?;
         let glyph = match self.feed.kind {
             OutputKind::Speakers => &SPEAKER,
             OutputKind::Headset => &HEADSET,
@@ -256,6 +256,9 @@ impl QuickSettingsPanel {
         let footer = shifted(geometry.footer, origin);
         let base = Fill::Solid(palette.surface_base);
         context.with_clip(footer, |context| {
+            if let Some((shape, wash)) = self.frame.glass_foot(panel) {
+                return context.fill_shape(&shape, Fill::Solid(wash));
+            }
             context.fill_shape(&panel_shape(self.style, panel), base)?;
             if self.frame.flush == Some(DockEdge::Bottom) {
                 context.fill_shape(&Shape::Rect(corner_strip(panel, DockEdge::Bottom)), base)?;

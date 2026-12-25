@@ -50,6 +50,8 @@ mod text_coverage;
 mod text_format;
 mod text_style;
 mod viewport;
+#[cfg(test)]
+mod written_text;
 pub mod theme;
 
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.
@@ -76,6 +78,8 @@ pub use shape::{Fill, Shadow, Shape, ShapeAxis};
 pub use surface::WindowSurface;
 pub use text::MeasureContext;
 pub use text_style::{TextAlignment, TextStyle};
+#[cfg(test)]
+pub use written_text::{WrittenText, texts_of, without_text};
 
 // Logical geometry the layers above lay out and draw in.
 pub use geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};

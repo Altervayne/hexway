@@ -3,8 +3,9 @@
 //! state. Shown and hidden, never rebuilt.
 
 // -- Crate Imports --
+use super::glass::GlassStand;
 use super::start_frame::main_rows;
-use crate::config::BarStyle;
+use super::start_glass::ShadowStand;
 use crate::error::Error;
 use crate::locale::Catalog;
 use crate::platform::{
@@ -12,11 +13,8 @@ use crate::platform::{
     create_shadow_window,
 };
 use crate::config::LayoutNotice;
-use crate::render::theme::Palette;
-use crate::render::{
-    Color, DpiScale, LogicalRect, MotionScale, RenderDevice, SurfaceOpacity, WindowSurface,
-};
-use crate::ui::{START_SIZE, Start, StartPainter, draw_start_shadow};
+use crate::render::{DpiScale, LogicalRect, MotionScale, RenderDevice, SurfaceOpacity, WindowSurface};
+use crate::ui::{START_SIZE, Start};
 
 // ##################
 // # Start instance #
@@ -29,6 +27,8 @@ pub(super) struct StartInstance {
     pub(super) surface: WindowSurface,
     pub(super) shadow_handle: WindowHandle,
     pub(super) shadow_surface: WindowSurface,
+    pub(super) glass: GlassStand,
+    pub(super) shadow: ShadowStand,
     pub(super) start: Start,
     /// Whether Start is on screen, closing or not.
     pub(super) visible: bool,
@@ -103,6 +103,8 @@ impl StartInstance {
             surface,
             shadow_handle: shadow_window.handle(),
             shadow_surface,
+            glass: GlassStand::default(),
+            shadow: ShadowStand::default(),
             start: Start::new(catalog),
             visible: false,
             closing: false,
@@ -125,26 +127,6 @@ impl StartInstance {
         })
     }
 
-    /// Draw Start and its layers.
-    pub(super) fn draw(
-        &mut self,
-        render_device: &RenderDevice,
-        palette: &Palette,
-        motion_scale: MotionScale,
-    ) -> Result<(), Error> {
-        let mut painter = StartPainter {
-            start: &mut self.start,
-            palette,
-        };
-        self.surface.draw_with_layers(
-            render_device,
-            palette.surface_base,
-            motion_scale,
-            &mut painter,
-        )?;
-        Ok(())
-    }
-
     /// Move both surfaces onto `render_device` at Start's own scale: a rebound
     /// surface takes its window's DPI, which is the screen's.
     pub(super) fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), Error> {
@@ -152,28 +134,6 @@ impl StartInstance {
         self.shadow_surface.rebind(render_device)?;
         self.surface.resize(self.handle.client_size(), self.dpi)?;
         self.shadow_surface.resize(self.shadow_handle.client_size(), self.dpi)?;
-        Ok(())
-    }
-
-    /// Draw the shadow beneath Start's panel, bitten where the notch bites
-    /// the panel.
-    pub(super) fn draw_shadow(
-        &mut self,
-        render_device: &RenderDevice,
-        palette: &Palette,
-        style: BarStyle,
-    ) -> Result<(), Error> {
-        let panel = self.shadow_panel;
-        let bite = self.start.notch_bite().map(|bite| LogicalRect {
-            left: panel.left + bite.left,
-            top: panel.top + bite.top,
-            right: panel.left + bite.right,
-            bottom: panel.top + bite.bottom,
-        });
-        self.shadow_surface
-            .draw(render_device, Color::TRANSPARENT, |context| {
-                draw_start_shadow(context, palette, style, panel, bite)
-            })?;
         Ok(())
     }
 }

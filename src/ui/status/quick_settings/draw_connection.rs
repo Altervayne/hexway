@@ -56,6 +56,7 @@ impl QuickSettingsPanel {
             };
             let name = self.catalog.text(if wifi { RADIO_WIFI } else { RADIO_BLUETOOTH });
             let state = self.tile_state(tile);
+            let palette = self.frame.plate_palette(palette, !look.on);
             let ink = draw_toggle_tile(context, (palette, self.style), rect, (name, &state), look)?;
             let glyph = LogicalRect {
                 left: rect.left + 12.0,
@@ -152,7 +153,12 @@ impl QuickSettingsPanel {
         } else {
             palette.surface_raised
         };
-        context.fill_shape(&Shape::RoundedRect { bounds: button, radius: 6.0 }, Fill::Solid(fill))?;
+        let plate = Shape::RoundedRect { bounds: button, radius: 6.0 };
+        if self.frame.glass.is_some() && look.lit() {
+            // Its hover is an ink of its own, and the strip lies under it.
+            context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
+        }
+        context.fill_shape(&plate, Fill::Solid(fill))?;
         context.draw_text(self.catalog.text(KEEP_OFF), TextStyle::Caption, button, palette.text_primary, TextAlignment::Center)?;
         self.focus_ring(context, palette, Target::KeepOff, button)
     }

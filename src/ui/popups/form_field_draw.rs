@@ -44,6 +44,8 @@ impl WindowFlyout {
         };
         let plate = self.plate(tick, 4.0);
         if *ticked && enabled {
+            // A mark, not text: one colour whether the row holds a plate or not.
+            let palette = self.panel_palette(palette);
             context.fill_shape(&plate, Fill::Solid(palette.accent))?;
             let glyph = LogicalRect {
                 left: tick.left + 3.0,

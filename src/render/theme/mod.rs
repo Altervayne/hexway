@@ -41,7 +41,10 @@ pub use color_math::{Hsl, Rgb8, contrast_ratio};
 pub use colour_formats::{Colour, ColourFormat, OPAQUE};
 pub use colour_parse::parse_colour;
 pub use derive::{AccentChoice, ThemeChoice};
-pub use glass::{CallShares, GlassBar, GlassMaterial, GlassPalettes, glass_bar, glass_accent_verdict, glass_lens, glass_palettes};
+pub use glass::{
+    CallShares, GlassBar, GlassCalls, GlassFinish, GlassMaterial, GlassPalettes, GlassPanel, glass_accent_verdict, glass_bar, glass_lens,
+    glass_palettes, glass_panel,
+};
 pub use ground::Ground;
 pub use instrument::InstrumentPalette;
 pub use logo_inks::LogoInks;

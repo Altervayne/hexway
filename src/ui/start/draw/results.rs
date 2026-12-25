@@ -56,6 +56,7 @@ impl Start {
                 match line {
                     ResultLine::Header(label) => self.draw_section_header(context, palette, self.text(*label), bounds)?,
                     ResultLine::Answer(answer) => {
+                        let palette = self.plate_palette(palette, true);
                         let card = LogicalRect { left: bounds.left + ROW_INSET, right: bounds.right - ROW_INSET, bottom: bounds.top + 72.0, ..bounds };
                         let shape = self.plate_shape(card, 8.0);
                         context.fill_shape(&shape, Fill::Solid(palette.surface_control))?;
@@ -174,6 +175,7 @@ impl Start {
         selected: bool,
         target: Target,
     ) -> Result<(), RenderError> {
+        let palette = self.plate_palette(palette, selected);
         let middle = (row.top + row.bottom) / 2.0;
         if selected {
             self.draw_row_selection(context, palette, row, target)?;

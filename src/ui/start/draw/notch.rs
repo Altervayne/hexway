@@ -36,7 +36,9 @@ impl Start {
         context.with_clip(LogicalRect { top: frame.top, ..rim }, |context| {
             context.outline_shape(&bite_shape(self.style, bite, pixel), ink)
         })?;
-        self.draw_head_avatar(context, palette, &head)?;
+        // Half of it stands over the screen itself.
+        let solid = *self.solid_palette(palette);
+        self.draw_head_avatar(context, &solid, &head)?;
         if !self.editing_account_name() {
             self.hits.push((head.avatar, Target::Account));
         }

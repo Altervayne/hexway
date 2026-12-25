@@ -1,13 +1,14 @@
 //! A preview held as the picker: the same window, the same cards and the
 //! same thumbnails, now taking the focus where it stands, so its keys arrive
 //! and a click away closes it. Held mid-rise, it comes to rest at once and
-//! its thumbnails show. How cards stand follows the bar they come from.
+//! its thumbnails show, or as soon as glass made with it is there. How cards stand follows the bar they come from.
 
 // -- Crate Imports --
 use super::AppState;
+use super::glass::swap_in;
 use crate::config::DockEdge;
 use crate::platform::{ForeignWindow, WindowHandle};
-use crate::render::{MotionScale, Presence};
+use crate::render::MotionScale;
 use crate::ui::CardLayout;
 
 impl AppState {
@@ -27,10 +28,9 @@ impl AppState {
         self.end_preview_motion();
         self.flyout.preview.refused.clear();
         if rising {
-            let _ = self
-                .flyout
-                .surface
-                .set_presence(Presence::Rest(1.0), MotionScale::Off);
+            let (presence, motion) = swap_in(&self.flyout.surface, MotionScale::Off);
+            let _ = self.flyout.surface.set_presence(presence, motion);
+            self.hold_thumbnails(presence);
         }
         if let Some(flyout) = &mut self.flyout.flyout {
             flyout.hold();

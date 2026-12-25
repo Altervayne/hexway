@@ -170,6 +170,9 @@ impl WindowFlyout {
 
     /// The plate of the call the row makes in `head`, under all it shows.
     pub(super) fn draw_row_call(&self, context: &mut RenderContext<'_>, palette: &Palette, index: usize, head: LogicalRect) -> Result<(), RenderError> {
+        if let (Some(glass), Some(call)) = (self.glass.as_deref(), row_badge(self.rows.get(index)).call) {
+            return self.draw_glass_call(context, (call.kind, self.selected == Some(index)), head, glass);
+        }
         let Some(plate) = row_call_plate(self.rows.get(index), palette, self.style == BarStyle::Console) else {
             return Ok(());
         };

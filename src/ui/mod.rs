@@ -7,6 +7,8 @@ mod bar;
 mod controls;
 mod converter;
 pub mod copy;
+#[cfg(test)]
+mod glass_frame_tests;
 mod glyphs;
 mod hexpick;
 mod hexsnap;

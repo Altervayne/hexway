@@ -16,11 +16,12 @@ pub struct FlyoutPainter<'a> {
 }
 
 impl WindowFlyout {
-    /// The painter for a frame of this surface in `palette`.
+    /// The painter for a frame of this surface, in `palette` or, on glass, in
+    /// the glass's own.
     pub fn painter<'a>(&'a self, palette: &'a Palette) -> FlyoutPainter<'a> {
         FlyoutPainter {
             flyout: self,
-            palette,
+            palette: self.panel_palette(palette),
             loading: LoadingBoxes::default(),
         }
     }

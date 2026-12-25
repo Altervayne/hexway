@@ -7,7 +7,7 @@
 use crate::config::{BarStyle, DockEdge};
 use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis,
+    Color, Error as RenderError, Fill, GlassCorners, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis,
 };
 use crate::ui::start::account_head::BITE_GAP;
 
@@ -57,6 +57,30 @@ pub(in crate::ui) fn corner_strip(bounds: LogicalRect, edge: DockEdge) -> Logica
     }
 }
 
+/// The rounded panel in `bounds`, run on past its side `flush` against a
+/// docked bar: square there where the window ends.
+pub(in crate::ui) fn flush_shape(mut bounds: LogicalRect, flush: Option<DockEdge>) -> Shape {
+    match flush {
+        Some(DockEdge::Left) => bounds.left -= PREMIUM_RADIUS,
+        Some(DockEdge::Top) => bounds.top -= PREMIUM_RADIUS,
+        Some(DockEdge::Right) => bounds.right += PREMIUM_RADIUS,
+        Some(DockEdge::Bottom) => bounds.bottom += PREMIUM_RADIUS,
+        None => {}
+    }
+    Shape::RoundedRect { bounds, radius: PREMIUM_RADIUS }
+}
+
+/// The corners of the glass under such a panel.
+pub(in crate::ui) fn flush_corners(flush: Option<DockEdge>) -> GlassCorners {
+    let round = |sides: [DockEdge; 2]| if sides.map(Some).contains(&flush) { 0.0 } else { PREMIUM_RADIUS };
+    GlassCorners {
+        top_left: round([DockEdge::Top, DockEdge::Left]),
+        top_right: round([DockEdge::Top, DockEdge::Right]),
+        bottom_right: round([DockEdge::Bottom, DockEdge::Right]),
+        bottom_left: round([DockEdge::Bottom, DockEdge::Left]),
+    }
+}
+
 /// The notch's bite out of the panel's top edge, centred in `bite`'s square
 /// (the avatar's side and `BITE_GAP` all round), grown by `outset` on every
 /// side: a circle filling the square on premium; on console a hexagon
@@ -94,13 +118,14 @@ fn grown(rect: LogicalRect, across: f32, down: f32) -> LogicalRect {
 
 /// Draw Start's elevation, the key and the ambient shadow of the panel at
 /// `panel` (window-local DIPs in the shadow's window), with the notch's
-/// `bite` (in the same DIPs) taken out of it when there is one.
+/// `bite` (in the same DIPs) taken out of it when there is one. For a panel on
+/// glass nothing of it stays `under` the panel, flush on that side or none.
 pub fn draw_start_shadow(
     context: &mut RenderContext<'_>,
     palette: &Palette,
     style: BarStyle,
     panel: LogicalRect,
-    bite: Option<LogicalRect>,
+    (bite, under): (Option<LogicalRect>, Option<Option<DockEdge>>),
 ) -> Result<(), RenderError> {
     let shapes = [panel_shape(style, panel)];
     let cuts: Vec<Shape> = bite.map(|bite| bite_shape(style, bite, 0.0)).into_iter().collect();
@@ -118,7 +143,14 @@ pub fn draw_start_shadow(
             },
         )?;
     }
-    Ok(())
+    let Some(flush) = under else {
+        return Ok(());
+    };
+    context.cut_out(&panel_shape(style, panel))?;
+    match flush {
+        Some(edge) => context.cut_out(&Shape::Rect(corner_strip(panel, edge))),
+        None => Ok(()),
+    }
 }
 
 /// Fill the part of the panel inside `part` with `color`, following the

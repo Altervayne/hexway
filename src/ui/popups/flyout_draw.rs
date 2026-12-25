@@ -50,24 +50,29 @@ impl WindowFlyout {
         }
     }
 
+    /// The panel in its window, past the room for its shadow.
+    pub(super) fn panel_rect(&self) -> LogicalRect {
+        let size = self.panel_size();
+        LogicalRect { left: MARGIN, top: MARGIN, right: MARGIN + size.width, bottom: MARGIN + size.height }
+    }
+
+    /// A round panel's corner.
+    pub(super) fn panel_radius(&self) -> f32 {
+        if self.kind == FlyoutKind::Tip { 8.0 } else { 12.0 }
+    }
+
     /// Draw the surface into a window of `size()`.
     pub fn draw(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
     ) -> Result<(), RenderError> {
-        let size = self.panel_size();
         let tip = self.kind == FlyoutKind::Tip;
-        let panel = LogicalRect {
-            left: MARGIN,
-            top: MARGIN,
-            right: MARGIN + size.width,
-            bottom: MARGIN + size.height,
-        };
+        let panel = self.panel_rect();
         let shape = match self.style {
             BarStyle::Premium => Shape::RoundedRect {
                 bounds: panel,
-                radius: if tip { 8.0 } else { 12.0 },
+                radius: self.panel_radius(),
             },
             BarStyle::Console => Shape::Chamfer {
                 bounds: panel,
@@ -82,8 +87,9 @@ impl WindowFlyout {
                 color: palette.shadow_key,
             },
         )?;
-        match self.style {
-            BarStyle::Premium => {
+        match (self.style, self.glass.as_deref()) {
+            (BarStyle::Premium, Some(glass)) => self.draw_glass_ground(context, &shape, glass)?,
+            (BarStyle::Premium, None) => {
                 context.fill_shape(
                     &shape,
                     Fill::VerticalGradient {
@@ -101,7 +107,7 @@ impl WindowFlyout {
                 };
                 context.fill_rect(lip, palette.glass_lip)?;
             }
-            BarStyle::Console => {
+            (BarStyle::Console, _) => {
                 context.fill_shape(&shape, Fill::Solid(palette.surface_raised))?;
                 context.outline_shape(&shape, palette.stroke_strong)?;
                 // Only the panel holding the keys: a submenu while one is open.
@@ -182,10 +188,11 @@ impl WindowFlyout {
             }
         }
         let card = self.cards.is_some() && matches!(row, FlyoutRow::Window { .. });
-        if marked && row.is_selectable() && !card {
+        if marked && row.is_selectable() && !card && !self.own_plate_takes_mark(index) {
             context.fill_shape(&self.plate(head, 6.0), Fill::Solid(palette.surface_control))?;
         }
         let middle = (head.top + head.bottom) / 2.0;
+        let palette = self.row_palette(palette, index);
         match row {
             FlyoutRow::Tip { text } => context.draw_text(
                 text,
@@ -216,7 +223,7 @@ impl WindowFlyout {
             }
             FlyoutRow::Miniature(miniature) => super::card_miniature::draw_miniature(
                 context,
-                (palette, self.style),
+                (self.opaque_palette(palette), self.style),
                 bounds,
                 miniature,
                 &self.zone_thumbnails(context.dpi_scale()),

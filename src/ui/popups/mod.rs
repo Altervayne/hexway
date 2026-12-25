@@ -24,6 +24,7 @@ mod flyout_choose;
 mod flyout_draw;
 mod flyout_events;
 mod flyout_fit;
+mod flyout_glass;
 mod flyout_icon_draw;
 mod flyout_input;
 mod flyout_kind;
@@ -35,6 +36,10 @@ mod form_draw;
 mod form_field_draw;
 mod form_input;
 mod form_sections;
+#[cfg(test)]
+mod glass_picture_tests;
+#[cfg(test)]
+mod glass_tests;
 mod jump_row_draw;
 mod menu_action;
 mod name_field;

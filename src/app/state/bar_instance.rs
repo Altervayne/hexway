@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::bar_frame::BarGlass;
+use super::glass::GlassStand;
 use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
 use super::bar_reservation::band_on;
 use super::pop_out::{PopOut, Turning};
@@ -60,7 +60,7 @@ pub(super) struct BarInstance {
     /// `None` is the whole window.
     pub(super) rest_region: Option<Vec<ScreenRectangle>>,
     /// How its window stands with its glass.
-    pub(super) glass: BarGlass,
+    pub(super) glass: GlassStand,
     /// The form a dock fades out for, spread or not, while it does.
     pub(super) turning: Turning,
 }
@@ -115,7 +115,7 @@ impl BarInstance {
             repaint_owed: false,
             pop: None,
             rest_region: None,
-            glass: BarGlass::default(),
+            glass: GlassStand::default(),
             turning: Turning::default(),
         })
     }

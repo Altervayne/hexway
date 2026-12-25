@@ -29,12 +29,7 @@ impl AppState {
         if !self.start.visible || self.render_device_lost {
             return;
         }
-        let drawn = self.start.draw(
-            &self.render_device,
-            &self.settings.palette,
-            self.motion_scale,
-        );
-        if let Err(error) = drawn {
+        if let Err(error) = self.draw_start_frame() {
             self.note_render_failure("Start draw failed", &error);
         }
     }

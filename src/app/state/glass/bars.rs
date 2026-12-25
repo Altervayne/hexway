@@ -30,10 +30,10 @@ impl AppState {
 
     /// The glass `stood` before this handler's last call. Lost since, it goes
     /// from every window only once the handler is done, so an opaque frame of
-    /// every other bar still comes before that.
-    fn cover_after_loss(&mut self, stood: bool) {
+    /// every other window still comes before that.
+    pub(super) fn cover_after_loss(&mut self, stood: bool) {
         if stood && self.glass.studio.has_failed() {
-            self.cover_lost_bars();
+            self.cover_lost_windows();
         }
     }
 
@@ -76,9 +76,16 @@ impl AppState {
         }
     }
 
+    /// Every window on glass that may have none now, or has lost it, covers
+    /// it.
+    pub(super) fn cover_lost_windows(&mut self) {
+        self.cover_lost_bars();
+        self.cover_lost_panels();
+    }
+
     /// Draw every bar on glass that may have none now, or has lost it, opaque
     /// at once: what it stands on goes with the handler this runs in.
-    pub(super) fn cover_lost_bars(&mut self) {
+    fn cover_lost_bars(&mut self) {
         for index in 0..self.bars.len() {
             let bar = &self.bars[index];
             if bar.bar.is_on_glass() && !(bar.surface.has_glass() && self.bar_may_have_glass(index)) {
@@ -87,13 +94,14 @@ impl AppState {
         }
     }
 
-    /// A frame was composed: every bar that moves takes its next step, and
-    /// one whose glass went is drawn opaque.
-    pub(super) fn step_bars(&mut self) {
-        // A lost device draws every bar again once it is replaced.
+    /// A frame was composed: every bar and panel that moves takes its next
+    /// step, and one whose glass went is drawn opaque.
+    pub(super) fn step_on_glass(&mut self) {
+        // A lost device draws every window again once it is replaced.
         if !self.render_device_lost {
             let stood = !self.glass.studio.has_failed();
             bar_steps::step_all(self, Instant::now);
+            self.step_panels();
             self.cover_after_loss(stood);
         }
     }
@@ -155,7 +163,7 @@ mod tests {
         let slides = reveal.matches("}, self.motion_scale)").count();
         assert_eq!((slides, reveal.matches("self.follow_bar_on_glass(index);").count()), (2, 2));
         assert!(include_str!("../event_handler.rs").contains("self.paint_bar(index);"));
-        assert!(include_str!("mod.rs").contains("GlassNews::Frame => self.step_bars(),"));
+        assert!(include_str!("mod.rs").contains("GlassNews::Frame => self.step_on_glass(),"));
     }
 
     /// A dock that is away draws in the same colours, on the same glass, as one
@@ -172,9 +180,9 @@ mod tests {
     }
 
     #[test]
-    fn bars_are_covered_before_the_glass_goes_from_under_them() {
+    fn bars_and_panels_are_covered_before_the_glass_goes_from_under_them() {
         let source = include_str!("mod.rs");
         let follow = &source[source.find("fn follow_glass(").expect("the function")..];
-        assert!(follow.find("self.cover_lost_bars();").expect("the cover") < follow.find("self.glass.studio.clear();").expect("the glass"));
+        assert!(follow.find("self.cover_lost_windows();").expect("the cover") < follow.find("self.glass.studio.clear();").expect("the glass"));
     }
 }

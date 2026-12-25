@@ -154,7 +154,7 @@ impl HistoryPanel {
             action_hovered: hovered_action,
             action_pressed: pressed_action,
         };
-        draw_history_row(context, (palette, self.style, self.catalog), row, (&boxes, &look))
+        draw_history_row(context, (self.frame.plate_palette(palette, hot || look.pressed), self.style, self.catalog), row, (&boxes, &look))
     }
 }
 

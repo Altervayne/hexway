@@ -73,6 +73,7 @@ impl Start {
                     right: bounds.left - 30.0,
                     bottom: middle + 10.0,
                 };
+                let palette = self.solid_palette(palette);
                 context.fill_shape(
                     &Shape::RoundedRect {
                         bounds: plate,

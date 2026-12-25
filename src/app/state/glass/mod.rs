@@ -10,7 +10,12 @@
 mod bar_steps;
 mod bars;
 mod news;
+mod panels;
 mod retry;
+mod stand;
+
+pub(super) use panels::{arrival, panel_glass, swap_in};
+pub(super) use stand::GlassStand;
 
 // -- Std Imports --
 use std::io;
@@ -19,11 +24,9 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::timers::surface_timers::GLASS_TIMER;
-use crate::platform::{
-    EffectsReading, EffectsWatch, FrameBeat, SystemEvent, WindowHandle, contrast_theme, energy_saver_on, read_session_place,
-};
+use crate::platform::{EffectsWatch, FrameBeat, SystemEvent, WindowHandle};
 use crate::render::{GlassFacts, GlassSignal, GlassState, GlassStudio, SolidReason};
-use news::{GlassNews, glass_news};
+use news::{GlassNews, glass_facts, glass_news};
 use retry::{GlassRetry, RetryStep};
 
 /// How long the compositor stays once no window may have glass: what it held
@@ -175,21 +178,6 @@ fn is_tried_again(state: Option<GlassState>) -> bool {
     )
 }
 
-/// The facts glass depends on, `effects` as their thread last read them,
-/// before any loss of the glass itself.
-fn glass_facts(effects: EffectsReading, software_renderer: bool) -> GlassFacts {
-    GlassFacts {
-        contrast_theme: contrast_theme(),
-        transparency: effects.transparency,
-        energy_saver: energy_saver_on(),
-        remote_session: Some(read_session_place().remote),
-        software_renderer,
-        effects_supported: effects.supported,
-        effects_fast: effects.fast,
-        failed: false,
-    }
-}
-
 impl AppState {
     /// Ask for glass while the look is glass and there are bars to show it.
     pub(super) fn follow_glass_look(&mut self) {
@@ -222,7 +210,7 @@ impl AppState {
         if before == state && !changed {
             return;
         }
-        self.cover_lost_bars();
+        self.cover_lost_windows();
         if before != state && before == Some(GlassState::Glass) {
             // Windows that do not draw now lose theirs too.
             self.glass.studio.clear();
@@ -288,7 +276,7 @@ impl AppState {
         match news {
             GlassNews::Anew => self.retry_glass(),
             GlassNews::Signals | GlassNews::Effects => self.follow_glass(),
-            GlassNews::Frame => self.step_bars(),
+            GlassNews::Frame => self.step_on_glass(),
             GlassNews::Nothing => {}
         }
     }

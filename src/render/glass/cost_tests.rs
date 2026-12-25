@@ -31,8 +31,12 @@ use crate::render::{
 const BLUR: GlassBlur = GlassBlur { deviation: 30.0, saturation: 1.0 };
 /// The picture, and the windows over it: left, top, width, height, radius.
 const PICTURE: (i32, i32) = (1000, 836);
-const PLATES: [(i32, i32, i32, i32, f32); 3] =
-    [(50, 16, 900, 32, 0.0), (72, 88, 856, 560, 12.0), (207, 696, 586, 72, 20.0)];
+type Place = (i32, i32, i32, i32, f32);
+const PLATES: [Place; 3] = [(50, 16, 900, 32, 0.0), (72, 88, 856, 560, 12.0), (207, 696, 586, 72, 20.0)];
+/// A dock, and over it an open menu with its submenu.
+const MENU: [Place; 3] = [(207, 696, 586, 72, 20.0), (300, 270, 280, 420, 12.0), (584, 420, 240, 200, 12.0)];
+/// Start at its most rows, the largest glass there is, over a bar and a dock.
+const START: [Place; 3] = [(50, 16, 900, 32, 0.0), (207, 744, 586, 72, 20.0), (72, 52, 856, 728, 12.0)];
 const TINT: Color = Color { red: 0.08, green: 0.085, blue: 0.1, alpha: 0.6 };
 const LENGTH: Duration = Duration::from_secs(10);
 const SETTLE: Duration = Duration::from_secs(2);
@@ -187,29 +191,31 @@ impl FrameCount {
 struct Scene {
     device: RenderDevice,
     picture: TestWindow,
+    places: [Place; 3],
     windows: Vec<TestWindow>,
     studio: GlassStudio,
 }
 
 impl Scene {
-    fn new(device: RenderDevice) -> Scene {
+    fn new(device: RenderDevice, places: [Place; 3]) -> Scene {
         let stage = area(PICTURE.0, PICTURE.1);
         let mut picture = TestWindow::over(&device, stage, SurfaceOpacity::Opaque);
         picture.draw_stripes(&device, None);
-        let windows = PLATES.map(|(left, top, width, height, _)| {
+        let windows = places.map(|(left, top, width, height, _)| {
             let (left, top) = (stage.left + left, stage.top + top);
             let place = ScreenRectangle { left, top, right: left + width, bottom: top + height };
             TestWindow::over(&device, place, SurfaceOpacity::Translucent)
         });
-        Scene { device, picture, windows: windows.into(), studio: GlassStudio::default() }
+        Scene { device, picture, places, windows: windows.into(), studio: GlassStudio::default() }
     }
 
-    /// Give every window glass, or none, under the same drawing.
-    fn dress(&mut self, glass: bool) {
-        for (window, (_, _, width, height, radius)) in self.windows.iter_mut().zip(PLATES) {
+    /// Give every window glass, or none past the first `kept`, under the same
+    /// drawing.
+    fn dress(&mut self, glass: bool, kept: usize) {
+        for (index, (window, (_, _, width, height, radius))) in self.windows.iter_mut().zip(self.places).enumerate() {
             let bounds = LogicalRect { left: 0.0, top: 0.0, right: width as f32, bottom: height as f32 };
-            if glass {
-                let plate = GlassPlate { bounds, corners: GlassCorners::rounded(radius) };
+            if glass || index < kept {
+                let plate = GlassPlate { bounds, corners: GlassCorners::rounded(radius), bite: None };
                 window.surface.set_glass(&self.studio, &[plate], BLUR).expect("glass");
             } else {
                 window.surface.clear_glass().expect("none");
@@ -241,10 +247,31 @@ impl Scene {
 #[test]
 #[ignore = "opens windows for about two minutes and measures the graphics card; run by hand"]
 fn measure_what_glass_costs_the_desktop() {
+    measure(PLATES, 0);
+}
+
+/// The dock keeps its glass: what is measured is the menu's own.
+#[test]
+#[ignore = "opens windows for about two minutes and measures the graphics card; run by hand"]
+fn measure_what_an_open_menu_s_glass_costs_over_a_dock_s() {
+    measure(MENU, 1);
+}
+
+/// The top bar and a dock keep theirs: what is measured is Start's own, over
+/// the dock's head, at its tallest.
+#[test]
+#[ignore = "opens windows for about two minutes and measures the graphics card; run by hand"]
+fn measure_what_start_s_glass_costs_over_a_bar_and_a_dock() {
+    measure(START, 2);
+}
+
+/// The windows at `places` without glass and with it in turns, the first
+/// `kept` on glass throughout.
+fn measure(places: [Place; 3], kept: usize) {
     let _ = enable_per_monitor_dpi_awareness();
     let _apartment = ComApartment::enter_single_threaded();
     let direct3d = create_d3d_device_of_type(D3D_DRIVER_TYPE_HARDWARE).expect("a graphics card");
-    let mut scene = Scene::new(RenderDevice::on(direct3d, D3D_DRIVER_TYPE_HARDWARE).expect("a render device"));
+    let mut scene = Scene::new(RenderDevice::on(direct3d, D3D_DRIVER_TYPE_HARDWARE).expect("a render device"), places);
     let share = GpuShare::open();
     if share.is_none() {
         println!("the GPU counters or dwm.exe cannot be read: frames alone");
@@ -252,7 +279,7 @@ fn measure_what_glass_costs_the_desktop() {
     println!("{:<8} {:<8} {:>10} {:>12}", "picture", "windows", "dwm GPU %", "frames / s");
     for moving in [false, true] {
         for glass in [false, true, false, true] {
-            scene.dress(glass);
+            scene.dress(glass, kept);
             scene.run(moving, SETTLE);
             let _ = share.as_ref().and_then(GpuShare::read);
             let frames = FrameCount::start();

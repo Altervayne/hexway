@@ -75,6 +75,8 @@ pub(in crate::app) fn hover_act(hover: Hover) -> HoverAct {
 pub(in crate::app) struct PreviewMotion {
     arrived: bool,
     closing: bool,
+    /// It arrives with a step of its glass, and no timer tells when.
+    stepped: bool,
 }
 
 impl PreviewMotion {
@@ -83,7 +85,18 @@ impl PreviewMotion {
         PreviewMotion {
             arrived: !rises,
             closing: false,
+            stepped: false,
         }
+    }
+
+    /// Rising until the step that ends its arrival.
+    pub(in crate::app) fn stepped() -> PreviewMotion {
+        PreviewMotion { stepped: true, ..PreviewMotion::opened(true) }
+    }
+
+    /// Whether a step of its glass has to end the rise.
+    pub(in crate::app) fn waits_for_step(self) -> bool {
+        self.stepped && self.is_rising()
     }
 
     /// The rise ended.
@@ -197,7 +210,12 @@ mod tests {
         );
         motion.fade();
         assert!(!motion.thumbnails_show());
+        let mut stepped = PreviewMotion::stepped();
+        assert!(stepped.waits_for_step() && !stepped.thumbnails_show());
+        stepped.arrive();
+        assert!(!stepped.waits_for_step() && stepped.thumbnails_show());
         let mut rising = PreviewMotion::opened(true);
+        assert!(!rising.waits_for_step(), "its timer ends it");
         rising.arrive();
         assert!(rising.thumbnails_show());
         assert!(PreviewMotion::opened(false).thumbnails_show());

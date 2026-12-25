@@ -7,6 +7,10 @@
 //! both, so one that turns back mid-way reverses from where the eye sees it.
 //! Under reduced motion nothing travels; the fades keep their length.
 
+// Submodules.
+mod hold;
+mod landing;
+
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
@@ -22,6 +26,8 @@ use super::geometry::{DpiScale, LogicalPoint};
 use super::layers::{Easing, MotionScale, Timing, Tween, animate_property};
 use super::render_context::draw_error;
 use super::surface::WindowSurface;
+
+pub(super) use landing::Landing;
 
 /// How a window arrives or leaves.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,30 +106,8 @@ pub(super) struct PresenceObjects {
     /// The offset, in DIPs, across and down.
     offset: (Tween, Tween),
     visible: bool,
-}
-
-/// Where a slide set by hand comes to rest, for whoever ends it without the
-/// surface at hand.
-pub(super) struct Landing {
-    device: IDCompositionDevice,
-    effect: IDCompositionEffectGroup,
-    translate: IDCompositionTranslateTransform,
-    rest: (f32, (f32, f32)),
-}
-
-impl Landing {
-    /// The opacity, and the offset in device pixels.
-    pub(super) fn rest(&self) -> (f32, (f32, f32)) {
-        self.rest
-    }
-
-    /// Set the content there and commit. On a lost device nothing is set, and
-    /// nothing shows.
-    pub(super) fn land(&self) {
-        let _ = set_stand(&self.effect, &self.translate, self.rest);
-        // SAFETY: a commit on this thread's composition device.
-        let _ = unsafe { self.device.Commit() };
-    }
+    /// An arrival waits where it starts, for its window's glass.
+    held: bool,
 }
 
 fn set_stand(
@@ -164,6 +148,7 @@ impl PresenceObjects {
             opacity: Tween::resting(opacity, now),
             offset: (Tween::resting(0.0, now), Tween::resting(0.0, now)),
             visible,
+            held: false,
         })
     }
 
@@ -184,8 +169,9 @@ impl PresenceObjects {
         by_hand: bool,
     ) -> Result<(), Error> {
         let now = Instant::now();
-        let current = LogicalPoint { x: self.offset.0.value_at(now), y: self.offset.1.value_at(now) };
-        let plan = presence_plan(self.opacity.value_at(now), current, presence, motion_scale);
+        let read = self.clock(now);
+        let current = LogicalPoint { x: self.offset.0.value_at(read), y: self.offset.1.value_at(read) };
+        let plan = presence_plan(self.opacity.value_at(read), current, presence, motion_scale);
         if !by_hand {
             self.play(device, &plan, dpi)?;
         }
@@ -195,6 +181,7 @@ impl PresenceObjects {
         self.opacity = tween(plan.opacity);
         self.offset = (tween((from.x, to.x)), tween((from.y, to.y)));
         self.visible = plan.opacity.1 > 0.0;
+        self.held &= by_hand && self.visible && !(timing.delay + timing.duration).is_zero();
         Ok(())
     }
 
@@ -235,6 +222,7 @@ impl PresenceObjects {
 
     /// The opacity at `now`, and the offset in whole device pixels at `dpi`.
     pub(super) fn at(&self, now: Instant, dpi: u32) -> (f32, (f32, f32)) {
+        let now = self.clock(now);
         let offset = LogicalPoint { x: self.offset.0.value_at(now), y: self.offset.1.value_at(now) };
         (self.opacity.value_at(now), device_offset(offset, dpi))
     }
@@ -258,6 +246,7 @@ impl PresenceObjects {
     /// End the motion under way where it was going, set as `place` does.
     pub(super) fn land(&mut self, dpi: u32) -> Result<(), Error> {
         let now = Instant::now();
+        self.held = false;
         self.opacity = Tween::resting(self.opacity.to, now);
         self.offset = (Tween::resting(self.offset.0.to, now), Tween::resting(self.offset.1.to, now));
         self.place(now, dpi)
@@ -265,7 +254,7 @@ impl PresenceObjects {
 
     /// How long the motion under way still runs after `now`.
     pub(super) fn remaining(&self, now: Instant) -> Duration {
-        self.opacity.remaining(now)
+        self.opacity.remaining(self.clock(now))
     }
 }
 

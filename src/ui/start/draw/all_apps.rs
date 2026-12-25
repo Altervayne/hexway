@@ -120,6 +120,7 @@ impl Start {
         let Some(app) = self.apps.apps.get(index) else {
             return Ok(());
         };
+        let palette = self.plate_palette(palette, selected);
         let middle = (bounds.top + bounds.bottom) / 2.0;
         if selected {
             let plate = LogicalRect {
@@ -198,7 +199,7 @@ impl Start {
                 &label,
                 TextStyle::Label,
                 chip,
-                palette.text_secondary,
+                self.plate_palette(palette, true).text_secondary,
                 TextAlignment::Center,
             )?;
             left = chip.right + 12.0;
@@ -220,6 +221,7 @@ impl Start {
         context: &mut RenderContext<'_>,
         palette: &Palette,
     ) -> Result<(), RenderError> {
+        let palette = &self.solid_palette(palette).to_owned();
         let (plate, cells) = self.letter_grid();
         let shape = self.plate_shape(plate, 8.0);
         context.draw_shadow(

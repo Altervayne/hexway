@@ -99,16 +99,17 @@ impl WindowFlyout {
             context.fill_shape(&plate, Fill::Solid(palette.surface_control))?;
         }
         let well = well_of(card);
+        let ground = self.opaque_palette(palette).surface_base;
         let scale = context.dpi_scale();
         match self.source_of(*id) {
             Some(source) => {
                 let hole = card_thumbnail(well, source, scale);
                 for band in bands_outside(well, &[hole]) {
-                    context.fill_rect(band, palette.surface_base)?;
+                    context.fill_rect(band, ground)?;
                 }
             }
             None => {
-                context.fill_rect(well, palette.surface_base)?;
+                context.fill_rect(well, ground)?;
                 let middle = (
                     (well.left + well.right) / 2.0,
                     (well.top + well.bottom) / 2.0,

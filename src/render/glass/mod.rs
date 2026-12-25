@@ -4,7 +4,7 @@
 //! DirectComposition target it always is, and draws the tint, the rim and
 //! everything on them. Under it a second target, of `Windows.UI.Composition`,
 //! holds one sprite for each plate: the backdrop blurred, cut to the plate's
-//! rounded shape. The two compositors commit apart, so nothing is animated on
+//! rounded shape, and to a circle taken out of its top edge when it has one. The two compositors commit apart, so nothing is animated on
 //! either: every place and every opacity is set by hand on both, in the same
 //! handler, once per composed frame. The same curve given to both parts them
 //! by pixels.
@@ -44,6 +44,7 @@
 // Submodules.
 #[cfg(test)]
 mod bar_window_tests;
+mod bite;
 mod compositor;
 #[cfg(test)]
 mod cost_tests;

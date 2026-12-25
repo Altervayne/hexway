@@ -50,6 +50,7 @@ impl QuickSettingsPanel {
                 split: None,
             };
             let state = calm_state(shown, self.catalog);
+            let palette = self.frame.plate_palette(palette, !look.on);
             let ink = draw_toggle_tile(context, (palette, self.style), rect, (self.catalog.text(name), &state), look)?;
             let glyph = LogicalRect { left: rect.left + 12.0, top: rect.top + 12.0, right: rect.left + 32.0, bottom: rect.top + 32.0 };
             context.stroke_glyph(&BELL, glyph, ink, self.finish())?;

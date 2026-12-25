@@ -130,7 +130,7 @@ impl MediaPanel {
     }
 
     pub fn frame(&self) -> PanelFrame {
-        self.frame
+        self.frame.clone()
     }
 
     /// Show as many other sessions' rows as fit a panel no taller than

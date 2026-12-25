@@ -33,7 +33,12 @@ pub struct HistoryPainter<'a> {
 impl HistoryPanel {
     /// The painter for a frame of the panel in `palette`.
     pub fn painter<'a>(&'a self, palette: &'a Palette) -> HistoryPainter<'a> {
-        HistoryPainter { panel: self, palette }
+        HistoryPainter { panel: self, palette: self.frame.ground_palette(palette) }
+    }
+
+    /// Whether its outline is one glass can be cut to.
+    pub(in crate::ui::status) fn takes_glass(&self) -> bool {
+        self.style == BarStyle::Premium
     }
 
     pub(super) fn finish(&self) -> GlyphFinish {

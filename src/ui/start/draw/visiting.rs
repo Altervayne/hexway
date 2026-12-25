@@ -49,6 +49,7 @@ impl Start {
         if self.visit_home(index).is_none() {
             return Ok(());
         }
+        let palette = self.solid_palette(palette);
         let mark = Self::visiting_mark_box(item, bounds);
         let plate = match self.style {
             BarStyle::Premium => Shape::RoundedRect { bounds: mark, radius: MARK / 2.0 },

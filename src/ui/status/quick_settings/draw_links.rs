@@ -24,7 +24,7 @@ use crate::ui::glyphs::network_glyphs::AIRPLANE;
 use crate::ui::status::connection_view::PowerModeShown;
 
 /// A rect moved by `origin`.
-fn shifted(rect: LogicalRect, origin: LogicalPoint) -> LogicalRect {
+pub(super) fn shifted(rect: LogicalRect, origin: LogicalPoint) -> LogicalRect {
     LogicalRect {
         left: rect.left + origin.x,
         top: rect.top + origin.y,
@@ -90,7 +90,9 @@ impl QuickSettingsPanel {
         (label, value): (&str, Option<&str>),
     ) -> Result<(), RenderError> {
         let note = self.catalog.text(OPENS_SETTINGS);
-        draw_settings_link(context, (palette, self.style), row, (label, value, note), self.look(target, false))?;
+        let look = self.look(target, false);
+        let palette = self.frame.plate_palette(palette, look.lit());
+        draw_settings_link(context, (palette, self.style), row, (label, value, note), look)?;
         let glyph_box = LogicalRect {
             left: row.left + 8.0,
             right: row.left + 8.0 + side,

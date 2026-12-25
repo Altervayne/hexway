@@ -62,6 +62,7 @@ pub(super) use status_side::StatusSide;
 
 // -- Crate Imports --
 use super::AppState;
+use super::glass::GlassStand;
 use super::start_lifecycle::toward_bar;
 use super::surface_exit::{CloseStep, ReturnTarget, SurfaceId, close_plan, close_steps};
 use crate::app::status::PanelToggle;
@@ -107,6 +108,7 @@ impl StatusKind {
 pub(super) struct StatusFlyoutInstance {
     pub(super) handle: WindowHandle,
     pub(super) surface: WindowSurface,
+    pub(super) glass: GlassStand,
     pub(super) panel: Option<StatusPanel>,
     /// The bar and the element it was opened from, and where on the bar.
     pub(super) opened_for: Option<(WindowHandle, StatusKind)>,
@@ -157,6 +159,7 @@ impl StatusFlyoutInstance {
         Ok(StatusFlyoutInstance {
             handle: window.handle(),
             surface,
+            glass: GlassStand::default(),
             panel: None,
             opened_for: None,
             anchor: None,

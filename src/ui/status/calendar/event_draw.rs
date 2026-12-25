@@ -34,6 +34,8 @@ impl CalendarPanel {
             bottom: head.bottom - 2.0,
         };
         self.draw_target_plate(context, palette, target, plate)?;
+        let details = palette.text_secondary;
+        let palette = self.frame.plate_palette(palette, self.hovered == Some(target) || self.pressed == Some(target));
         let past = event.tone == Tone::Past;
         let rail_colour = match event.tone {
             Tone::UnderWay => palette.accent,
@@ -99,7 +101,7 @@ impl CalendarPanel {
         }
         context.draw_text(&event.title, TextStyle::Body, title, title_colour, TextAlignment::Leading)?;
         if self.open == Some(index) {
-            self.draw_details(context, palette.text_secondary, head)?;
+            self.draw_details(context, details, head)?;
         }
         self.draw_focus(context, palette, target, plate)
     }

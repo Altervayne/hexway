@@ -84,10 +84,11 @@ impl Start {
         };
         let bounds = self.button_box(right, width);
         self.control_plate(context, palette, target, bounds, None, false)?;
+        let lit = self.pressed == Some(target);
         let color = if self.hover == Some(target) {
             palette.text_primary
         } else {
-            palette.text_secondary
+            self.plate_palette(palette, lit).text_secondary
         };
         let mut text_left = bounds.left + 8.0;
         let middle = (bounds.top + bounds.bottom) / 2.0;

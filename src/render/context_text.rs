@@ -50,6 +50,10 @@ impl RenderContext<'_> {
         color: Color,
         alignment: TextAlignment,
     ) -> Result<(), Error> {
+        #[cfg(test)]
+        if super::written_text::note(text, self.measure_text(text, style), bounds, color, alignment) {
+            return Ok(());
+        }
         let brush = self.solid_brush(color)?;
         let bounds_size = LogicalSize {
             width: bounds.width().max(0.0),

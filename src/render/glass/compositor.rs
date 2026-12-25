@@ -19,6 +19,7 @@ use windows::core::{Interface, h};
 use windows_numerics::{Vector2, Vector3};
 
 // -- Crate Imports --
+use super::bite::bitten_clip;
 use super::effect::blurred;
 use super::plate::{PixelBlur, PlateFrame};
 use super::studio::{GlassCompositor, GlassPane, GlassSprite};
@@ -71,6 +72,8 @@ pub struct WindowsPane {
 pub struct WindowsSprite {
     sprite: SpriteVisual,
     clip: RectangleClip,
+    /// Whether a bite's own clip stands in the place of `clip`.
+    bitten: Cell<bool>,
 }
 
 fn glass_error(error: windows::core::Error) -> Error {
@@ -112,6 +115,7 @@ impl WindowsCompositor {
         let sprite = WindowsSprite {
             sprite: self.compositor.CreateSpriteVisual()?,
             clip: self.compositor.CreateRectangleClip()?,
+            bitten: Cell::new(false),
         };
         sprite.sprite.SetClip(&sprite.clip)?;
         self.brush(&sprite, blur)?;
@@ -207,7 +211,14 @@ impl GlassSprite for WindowsSprite {
             clip.SetTopLeftRadius(radii.top_left)?;
             clip.SetTopRightRadius(radii.top_right)?;
             clip.SetBottomRightRadius(radii.bottom_right)?;
-            clip.SetBottomLeftRadius(radii.bottom_left)
+            clip.SetBottomLeftRadius(radii.bottom_left)?;
+            if let Some(bitten) = bitten_clip(&self.sprite.Compositor()?, frame)? {
+                self.bitten.set(true);
+                self.sprite.SetClip(&bitten)?;
+            } else if self.bitten.take() {
+                self.sprite.SetClip(clip)?;
+            }
+            Ok(())
         };
         cut().map_err(glass_error)
     }
@@ -244,7 +255,7 @@ mod tests {
         let bounds = LogicalRect { left: 0.0, top: 0.0, right: 200.0, bottom: 100.0 };
         let blur = GlassBlur { deviation: 30.0, saturation: 1.0 }.at(192);
         let (origin, size) = (LogicalPoint { x: 0.0, y: 0.0 }, PhysicalSize { width: 400, height: 200 });
-        let radii = clip_radii(&GlassPlate { bounds, corners }.frame(blur, origin, 192, size));
+        let radii = clip_radii(&GlassPlate { bounds, corners, bite: None }.frame(blur, origin, 192, size));
         let across = [radii.top_left.X, radii.top_right.X, radii.bottom_right.X, radii.bottom_left.X];
         let down = [radii.top_left.Y, radii.top_right.Y, radii.bottom_right.Y, radii.bottom_left.Y];
         assert_eq!((across, down), ([2.0, 4.0, 6.0, 8.0], [2.0, 4.0, 6.0, 8.0]));

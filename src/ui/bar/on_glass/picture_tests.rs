@@ -11,7 +11,7 @@ use crate::ui::bar::dock::lay_tests::dock_spec;
 use crate::ui::bar::{Bar, BarPainter};
 
 /// A wallpaper far out of focus: broad patches of colour, light and dark.
-pub(super) fn wallpaper(x: f32, y: f32) -> [f32; 3] {
+pub(in crate::ui) fn wallpaper(x: f32, y: f32) -> [f32; 3] {
     let patches = [
         (0.10, 0.2, [250.0, 206.0, 150.0]), (0.30, 0.8, [40.0, 60.0, 120.0]), (0.48, 0.3, [214.0, 90.0, 70.0]),
         (0.62, 0.7, [245.0, 240.0, 235.0]), (0.80, 0.4, [20.0, 26.0, 34.0]), (0.95, 0.6, [90.0, 170.0, 150.0]),
@@ -68,7 +68,7 @@ pub(super) fn picture(device: &RenderDevice, bar: &mut Bar, palette: &Palette, d
 }
 
 /// Red, green and blue rows as a PNG file, its data stored as it is.
-pub(super) fn png(rows: &[u8], width: u32, height: u32) -> Vec<u8> {
+pub(in crate::ui) fn png(rows: &[u8], width: u32, height: u32) -> Vec<u8> {
     let raw: Vec<u8> = rows.chunks_exact(width as usize * 3).flat_map(|row| std::iter::once(0).chain(row.iter().copied())).collect();
     let mut data = vec![0x78, 0x01];
     let blocks = raw.chunks(65535).count();

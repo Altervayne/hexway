@@ -67,7 +67,7 @@ impl Start {
                 let color = if current {
                     palette.text_primary
                 } else {
-                    palette.text_secondary
+                    self.plate_palette(palette, self.pressed == Some(target)).text_secondary
                 };
                 context.draw_text(
                     label,

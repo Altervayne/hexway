@@ -5,11 +5,15 @@
 //! no margin on that side, and a 24 DIP accent seam under the element it
 //! opened from; premium also squares its corners there and leaves out its
 //! outline, as Start does. Its shadow falls in
-//! an 8 DIP margin on the other sides.
+//! an 8 DIP margin on the other sides. Over glass `panel_glass` draws its
+//! ground and its edge.
+
+// -- Std Imports --
+use std::rc::Rc;
 
 // -- Crate Imports --
 use crate::config::{BarStyle, DockEdge};
-use crate::render::theme::Palette;
+use crate::render::theme::{GlassPanel, Palette};
 use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, LogicalSize, RenderContext, Shadow,
     Shape,
@@ -23,7 +27,7 @@ const BRACKET_ARM: f32 = 8.0;
 const BRACKET_INSET: f32 = 4.0;
 
 /// Where a panel sits against the bar it opened from.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PanelFrame {
     /// The side flush against a docked bar.
     pub flush: Option<DockEdge>,
@@ -31,6 +35,8 @@ pub struct PanelFrame {
     pub seam: Option<f32>,
     /// The panel holds the focus.
     pub focused: bool,
+    /// What it draws with while its window has glass, else opaque.
+    pub glass: Option<Rc<GlassPanel>>,
 }
 
 impl PanelFrame {
@@ -62,6 +68,17 @@ impl PanelFrame {
         }
     }
 
+    /// Where the panel sits in a window of `window`, as `window_size` gives
+    /// it.
+    pub(super) fn panel_inside(&self, window: LogicalSize) -> LogicalRect {
+        LogicalRect {
+            left: self.margin(DockEdge::Left),
+            top: self.margin(DockEdge::Top),
+            right: window.width - self.margin(DockEdge::Right),
+            bottom: window.height - self.margin(DockEdge::Bottom),
+        }
+    }
+
     /// The shadow, the fill and the lip, under the panel's content.
     pub(in crate::ui) fn draw_under(
         &self,
@@ -70,6 +87,9 @@ impl PanelFrame {
         style: BarStyle,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
+        if let Some(glass) = &self.glass {
+            return self.draw_glass_ground(context, bounds, glass);
+        }
         context.draw_shadow(
             &[panel_shape(style, bounds)],
             Shadow {
@@ -123,6 +143,9 @@ impl PanelFrame {
             BarStyle::Console => palette.stroke_strong,
         };
         match (style, self.flush) {
+            _ if self.glass.is_some() => {
+                self.glass.iter().try_for_each(|glass| self.draw_glass_edge(context, bounds, glass))?;
+            }
             (BarStyle::Console, _) | (BarStyle::Premium, None) => {
                 context.outline_shape(&panel_shape(style, bounds), edge_colour)?;
             }
@@ -262,36 +285,5 @@ fn seam(bounds: LogicalRect, edge: DockEdge, center: f32, pixel: f32) -> Logical
             right: bounds.right,
             bottom: bounds.top + end,
         },
-    }
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::PanelFrame;
-    use crate::config::DockEdge;
-    use crate::render::LogicalSize;
-
-    #[test]
-    fn a_flush_side_has_no_margin_and_the_others_keep_the_shadows() {
-        let panel = LogicalSize {
-            width: 336.0,
-            height: 404.0,
-        };
-        let docked = PanelFrame {
-            flush: Some(DockEdge::Bottom),
-            ..PanelFrame::default()
-        };
-        assert_eq!(docked.window_size(panel), LogicalSize { width: 352.0, height: 412.0 });
-        assert_eq!(docked.panel_rect(panel).top, 8.0);
-        let left = PanelFrame {
-            flush: Some(DockEdge::Left),
-            ..PanelFrame::default()
-        };
-        assert_eq!(left.panel_rect(panel).left, 0.0);
-        assert_eq!(PanelFrame::default().window_size(panel).height, 420.0);
     }
 }

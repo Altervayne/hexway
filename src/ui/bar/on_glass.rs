@@ -25,13 +25,15 @@ mod strip;
 use std::rc::Rc;
 
 // -- Crate Imports --
+#[cfg(test)]
+pub(in crate::ui) use picture_tests::{png, wallpaper};
 pub(super) use strip::draw_glass_strip;
 use super::Bar;
 use super::layout::{BarLayout, Container, ContainerKind, IslandShape, PlacedElement};
 use super::metrics::ISLAND_RADIUS;
 use super::spec::{BarLook, ModuleKind};
 use super::window_list::{ButtonContent, CallKind, OVERFLOW_KEY};
-use crate::render::theme::{CallShares, GlassBar, HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE};
+use crate::render::theme::{CallShares, GlassBar, GlassFinish, HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE};
 use crate::render::{Color, Error as RenderError, Fill, GlassCorners, GlassPlate, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis};
 use crate::ui::widget::WidgetState;
 
@@ -103,7 +105,7 @@ fn glass_plate(container: &Container) -> Option<GlassPlate> {
         ContainerKind::DockPlate(dock) => GlassCorners::rounded(dock.radius()),
         ContainerKind::Island { .. } | ContainerKind::GroupPlate => return None,
     };
-    Some(GlassPlate { bounds: container.bounds, corners })
+    Some(GlassPlate { bounds: container.bounds, corners, bite: None })
 }
 
 // ##########
@@ -151,11 +153,7 @@ impl<'look> BarLook<'look> {
     /// What `kind` lays under a button's text over glass; the dock has no
     /// text to spare.
     pub(super) fn call_shares(&self, kind: CallKind) -> Option<CallShares> {
-        self.glass.filter(|_| !self.spec.is_dock()).map(|glass| match kind {
-            CallKind::Error => glass.calls.error,
-            CallKind::Attention => glass.calls.attention,
-            CallKind::Paused => glass.calls.paused,
-        })
+        self.glass.filter(|_| !self.spec.is_dock()).map(|glass| kind.shares(&glass.calls))
     }
 
     /// The ring behind a dock's icon that calls as `kind` over glass, whose
@@ -230,8 +228,13 @@ pub(super) fn draw_glass_plate(
     let clear = sheen.with_alpha(0.0);
     context.fill_shape(&outline, Fill::Solid(tint))?;
     context.fill_shape_through(&outline, ShapeAxis::Vertical, &[(0.0, sheen), (PLATE_WASH, clear), (1.0, clear)])?;
-    let [top, side, foot] = glass.finish.rim;
-    context.rim_shape(&outline, &[(0.0, top), (RIM_SIDES.0, side), (RIM_SIDES.1, side), (1.0, foot)])
+    draw_glass_rim(context, &outline, &glass.finish)
+}
+
+/// The rim round `outline`: brightest at its head, faint along its sides.
+pub(in crate::ui) fn draw_glass_rim(context: &mut RenderContext<'_>, outline: &Shape, finish: &GlassFinish) -> Result<(), RenderError> {
+    let [top, side, foot] = finish.rim;
+    context.rim_shape(outline, &[(0.0, top), (RIM_SIDES.0, side), (RIM_SIDES.1, side), (1.0, foot)])
 }
 
 /// An island on glass.

@@ -27,6 +27,9 @@ mod rows;
 mod targets;
 mod words;
 
+#[cfg(test)]
+pub(super) use calendar_tests::sample_calendar;
+
 // -- Crate Imports --
 use super::chrome::PanelFrame;
 use crate::calendar::{CivilDate, GRID_DAYS, month_grid};
@@ -157,7 +160,7 @@ impl CalendarPanel {
     }
 
     pub fn frame(&self) -> PanelFrame {
-        self.frame
+        self.frame.clone()
     }
 
     /// Show as many agenda rows as fit a panel no taller than `most`.

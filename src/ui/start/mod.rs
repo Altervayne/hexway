@@ -79,12 +79,10 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use crate::config::{BarStyle, DockEdge, PanelSide, StartLayout};
 use crate::locale::Catalog;
-use crate::render::{LogicalRect, LogicalSize, MotionScale};
-pub(in crate::ui) use catalog::action_glyph;
-pub(in crate::ui) use answers::converter_core;
+use crate::render::{LogicalRect, LogicalSize};
+pub(in crate::ui) use self::{answers::converter_core, catalog::action_glyph, confirm::Arming};
 use catalog::ResultLine;
 use confirm::Confirm;
-pub(in crate::ui) use confirm::Arming;
 use edit::Arrange;
 use crate::ui::controls::TextEdit;
 use motion::Motion;
@@ -96,7 +94,7 @@ pub use commands::{AskAnswer, AskLine, CommandContent, CommandKind, RunAsk, Side
 pub use side::SideAction;
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
-pub(in crate::ui) use draw::{CHECKER_DARK, CHECKER_LIGHT, PREMIUM_RADIUS, corner_strip, panel_shape};
+pub(in crate::ui) use draw::{CHECKER_DARK, CHECKER_LIGHT, PREMIUM_RADIUS, corner_strip, flush_corners, flush_shape, panel_shape};
 pub use drag_page::Rendition;
 pub use edit::{Landing, layout_notice_words};
 pub use events::{
@@ -125,6 +123,8 @@ pub(in crate::ui) use tiles::tile_glyph;
 pub struct Start {
     catalog: &'static Catalog,
     style: BarStyle,
+    /// What it draws with while its window has glass.
+    glass: draw::Ground,
     layout: StartLayout,
     statuses: Vec<(String, TileStatus)>,
     actions: Vec<StartActionEntry>,
@@ -194,68 +194,6 @@ pub struct Start {
 }
 
 impl Start {
-    pub fn new(catalog: &'static Catalog) -> Start {
-        Start {
-            catalog,
-            style: BarStyle::Premium,
-            layout: StartLayout::default(),
-            statuses: Vec::new(),
-            actions: Vec::new(),
-            apps: AppList::default(),
-            jump_lists: Vec::new(),
-            windows: Vec::new(),
-            account: account::AccountState::default(),
-            seam: None,
-            flush_edge: None,
-            size: START_SIZE,
-            side: PanelSide::default(),
-            side_trimmed: Vec::new(),
-            page: 0,
-            focus: None,
-            arrange: Arrange::default(),
-            query: TextEdit::default(),
-            fields: field_input::FieldPointers::default(),
-            lines: Vec::new(),
-            selected: None,
-            scroll: 0.0,
-            windows_view: false,
-            hover: None,
-            pointer: None,
-            pressed: None,
-            press_began: None,
-            enter_down: false,
-            activation_shift: false,
-            menu_enter_held: false,
-            double_click: Duration::from_millis(500),
-            power_menu_open: false,
-            confirm: None,
-            hits: Vec::new(),
-            closing: false,
-            last_wheel: None,
-            motion: Motion::default(),
-            runs: run_dialog::RunState::default(),
-            picker: picker::PickerState::default(),
-            answer_sources: None,
-            tile_badges: tile_badges::TileBadges::default(),
-            panels: tab_panel::Panels::default(),
-        }
-    }
-
-    /// Start is closing: input is ignored until it hides.
-    pub fn begin_closing(&mut self) {
-        self.closing = true;
-        self.power_menu_open = false;
-        self.confirm = None;
-    }
-
-    /// Motion settings for the next frames, and Windows' double-click time.
-    pub fn set_motion(&mut self, scale: MotionScale, caret_blink: Option<Duration>, double_click: Duration) {
-        self.motion.scale = scale;
-        self.motion.caret_blink = caret_blink;
-        self.double_click = double_click;
-        self.fields.pointer.set_double_click(double_click);
-    }
-
     fn page_count(&self) -> usize {
         self.layout.pages.len() + usize::from(self.arrange.drag_added_page())
     }
@@ -277,6 +215,8 @@ mod converter_entry_tests;
 mod converter_words_tests;
 #[cfg(test)]
 mod field_input_tests;
+#[cfg(test)]
+mod glass_tests;
 #[cfg(test)]
 mod grid_keys_tests;
 #[cfg(test)]

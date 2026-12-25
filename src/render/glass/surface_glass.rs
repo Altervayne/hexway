@@ -139,6 +139,7 @@ impl<C: GlassCompositor> SurfaceGlass<C> {
         if self.layer.is_none() {
             return Ok(GlassMotion::Rested);
         }
+        content.presence.begin(now);
         let rested = content.presence.remaining(now).is_zero();
         if !self.follow(content, now)? {
             self.layer = None;
@@ -197,7 +198,7 @@ impl WindowSurface {
     }
 
     /// `tint` as this window draws it now: itself over glass, opaque without.
-    #[expect(dead_code, reason = "the bars bring a tint of their own, and no other window draws on glass yet")]
+    #[expect(dead_code, reason = "every window that draws on glass brings a tint of its own")]
     pub fn glass_tint(&self, tint: Color) -> Color {
         tint_over(self.has_glass(), tint)
     }

@@ -17,9 +17,9 @@ use crate::config::{
     LightFamilyToken, LightSurfaceSetting, MaterialToken, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules,
 };
 use crate::render::theme::{
-    AccentChoice, AccentPreset, AccentRefusalKind, GlassBar, GlassMaterial, GlassPalettes, Ground, Palette, Rgb8, SurfaceChoice,
+    AccentChoice, AccentPreset, AccentRefusalKind, GlassBar, GlassMaterial, GlassPalettes, GlassPanel, Ground, Palette, Rgb8, SurfaceChoice,
     SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed, glass_accent_verdict, glass_bar, glass_lens,
-    glass_palettes, verdicts_both,
+    glass_palettes, glass_panel, verdicts_both,
 };
 use crate::ui::{ColoursModel, GroundVerdict, SeedDraft};
 
@@ -47,6 +47,8 @@ pub(in crate::app) struct DrawnPalettes {
     /// What a bar draws with where its window has glass; `None` when the
     /// look is not glass.
     pub(in crate::app) glass: Option<Rc<GlassBar>>,
+    /// The same for a menu, a preview and a panel.
+    pub(in crate::app) panel_glass: Option<Rc<GlassPanel>>,
 }
 
 /// What a look is drawn with on the ground in effect, `draft` drawn in place
@@ -57,11 +59,16 @@ pub(in crate::app) fn drawn_palettes(look: &EffectiveLook, draft: Option<SeedDra
     let ground = live_ground(look);
     let Some(material) = glass_material(&look.glass) else {
         let palette = palette_with_draft(look, draft, ground);
-        return DrawnPalettes { main: palette, bar: palette, glass: None };
+        return DrawnPalettes { main: palette, bar: palette, glass: None, panel_glass: None };
     };
     let accent = drafted_choice(look, draft, ground).accent;
     let GlassPalettes { bar, panel } = glass_palettes(material, ground, accent);
-    DrawnPalettes { main: panel, bar, glass: Some(Rc::new(glass_bar(material, ground, accent))) }
+    DrawnPalettes {
+        main: panel,
+        bar,
+        glass: Some(Rc::new(glass_bar(material, ground, accent))),
+        panel_glass: Some(Rc::new(glass_panel(material, ground, accent))),
+    }
 }
 
 /// What the look's glass is made of, when it is glass.

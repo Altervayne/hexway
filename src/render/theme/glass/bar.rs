@@ -17,10 +17,10 @@ use super::solver::{GlassMaterial, GlassSurface, MARK, ON_PLATE, glass_tints, wo
 use crate::render::color::Color;
 
 /// How much ink lines, tracks and what is off carry over glass.
-const HAIRLINE: f32 = 0.14;
-const STRONG_LINE: f32 = 0.45;
-const TRACK: f32 = 0.18;
-const DISABLED: f32 = 0.45;
+pub(super) const HAIRLINE: f32 = 0.14;
+pub(super) const STRONG_LINE: f32 = 0.45;
+pub(super) const TRACK: f32 = 0.18;
+pub(super) const DISABLED: f32 = 0.45;
 /// The strength of a hovered and of an open plate on the lens. Its text has
 /// next to nothing to spare for ink, so a plate there leaves the ink instead:
 /// darker under light text, lighter under dark, and the text only gains.

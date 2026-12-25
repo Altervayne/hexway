@@ -7,19 +7,16 @@
 use std::time::{Duration, Instant};
 
 // -- Windows Imports --
-use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
     CompositionEffectSourceParameter, CompositionPath, CompositionPathGeometry, Compositor,
 };
-use windows::Win32::Foundation::E_NOTIMPL;
-use windows::Win32::Graphics::Direct2D::{ID2D1Factory, ID2D1Geometry};
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
-use windows::Win32::System::WinRT::Graphics::Direct2D::{IGeometrySource2DInterop, IGeometrySource2DInterop_Impl};
-use windows::core::{Interface, Ref, Result, h, implement};
+use windows::core::{Interface, Result, h};
 use windows_numerics::Vector2;
 
 // -- Crate Imports --
+use super::bite::composition_path;
 use super::effect::blurred;
 use super::plate::GlassBlur;
 use super::test_stage::{TestWindow, area, contrast, greens, passes, pump, pump_waiting};
@@ -40,21 +37,6 @@ fn bottom_at(frame: i32) -> i32 {
     100 + frame * 200 / FRAMES
 }
 
-#[implement(IGeometrySource2D, IGeometrySource2DInterop)]
-struct Outline(ID2D1Geometry);
-
-impl IGeometrySource2D_Impl for Outline_Impl {}
-
-impl IGeometrySource2DInterop_Impl for Outline_Impl {
-    fn GetGeometry(&self) -> Result<ID2D1Geometry> {
-        Ok(self.0.clone())
-    }
-
-    fn TryGetGeometryUsingFactory(&self, _factory: Ref<ID2D1Factory>) -> Result<ID2D1Geometry> {
-        Err(E_NOTIMPL.into())
-    }
-}
-
 /// The bar across the stage and the drawer down to `bottom`, one figure.
 fn outline(device: &RenderDevice, bottom: i32) -> CompositionPath {
     let point = |x: i32, y: i32| LogicalPoint { x: x as f32, y: y as f32 };
@@ -67,8 +49,7 @@ fn outline(device: &RenderDevice, bottom: i32) -> CompositionPath {
     path.line_to(point(left, BAR + RADIUS)).quad_to(point(left, BAR), point(left - RADIUS, BAR));
     path.line_to(point(0, BAR)).close();
     let geometry = path.geometry(device.factory()).expect("a geometry");
-    let source: IGeometrySource2D = Outline(geometry.cast().expect("a geometry")).into();
-    CompositionPath::Create(&source).expect("the compositor's path")
+    composition_path(geometry.cast().expect("a geometry")).expect("the compositor's path")
 }
 
 /// The blur over the whole window, cut to an outline.

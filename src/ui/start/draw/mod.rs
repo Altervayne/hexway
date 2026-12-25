@@ -32,6 +32,7 @@ mod menu_layout;
 mod menu_rows;
 mod name_field;
 mod notch;
+mod on_glass;
 mod open_in_converter;
 mod page;
 mod page_bar;
@@ -73,13 +74,14 @@ pub(super) use context_menu::CONTEXT_MARGIN;
 pub(super) use edit_marks::on_badge;
 pub(super) use group::requested_slots;
 pub(super) use jump_rows::wanted_well_icons;
+pub(super) use on_glass::Ground;
 pub(super) use menu_layout::{START_JUMP_HEIGHTS, well_room};
 pub use lifted::LIFT_MARGIN;
 pub(super) use menu::MENU_MARGIN;
 pub(super) use menu_fit::MenuFit;
 pub use panel_shape::draw_start_shadow;
 pub(in crate::ui) use answer_swatch::{CHECKER_DARK, CHECKER_LIGHT};
-pub(in crate::ui) use panel_shape::{PREMIUM_RADIUS, corner_strip, panel_shape};
+pub(in crate::ui) use panel_shape::{PREMIUM_RADIUS, corner_strip, flush_corners, flush_shape, panel_shape};
 
 /// Draws one frame of Start with its layers.
 pub struct StartPainter<'a> {
@@ -89,13 +91,15 @@ pub struct StartPainter<'a> {
 
 impl LayerPainter for StartPainter<'_> {
     fn paint_base(&mut self, context: &mut RenderContext<'_>) -> Result<(), RenderError> {
-        self.start.draw_base(context, self.palette)?;
+        let palette = self.start.ground_palette(self.palette);
+        self.start.draw_base(context, &palette)?;
         self.start.motion.loading.take_from(None, context);
         Ok(())
     }
 
     fn scene(&mut self) -> LayerScene {
-        self.start.build_scene(self.palette)
+        let palette = self.start.ground_palette(self.palette);
+        self.start.build_scene(&palette)
     }
 
     fn settled_scene(&mut self) -> Option<LayerScene> {
@@ -109,6 +113,8 @@ impl LayerPainter for StartPainter<'_> {
         context: &mut RenderContext<'_>,
     ) -> Result<(), RenderError> {
         let start = &mut *self.start;
+        // What opens over the page stands on an opaque ground of its own.
+        let ground = start.ground_palette(self.palette);
         let (ink, finish) = (self.palette.text_secondary, start.finish());
         if start.motion.loading.paint(key, context, ink, finish)? {
             return Ok(());
@@ -117,7 +123,7 @@ impl LayerPainter for StartPainter<'_> {
             if key == OVERLAY_KEY {
                 start.draw_folder_panel(context, self.palette)?;
             } else {
-                start.draw_page(context, self.palette)?;
+                start.draw_page(context, &ground)?;
             }
             start.motion.loading.take_from(Some(key), context);
             Ok(())
@@ -126,7 +132,9 @@ impl LayerPainter for StartPainter<'_> {
         } else if key == CONTEXT_KEY {
             start.draw_context_menu(context, self.palette)
         } else if key == FIELD_KEY {
-            start.draw_name_field(context, self.palette)
+            // In the search row the field has no plate of its own.
+            let own = if start.renaming_in_search() { &ground } else { self.palette };
+            start.draw_name_field(context, own)
         } else if key == super::layers::TIP_KEY {
             start.draw_tip(context, self.palette)
         } else if key == run_dialog::ASK_KEY {
@@ -134,13 +142,13 @@ impl LayerPainter for StartPainter<'_> {
         } else if key == super::picker::PICKER_KEY {
             start.draw_picker(context, self.palette)
         } else if key == FLIGHT_KEY {
-            start.draw_flight(context, self.palette)
+            start.draw_flight(context, &ground)
         } else if key == CUE_KEY {
             start.draw_cue_chip(context, self.palette)
         } else if TRACE_KEYS.iter().flatten().any(|trace| *trace == key) {
-            start.draw_trace(context, self.palette)
+            start.draw_trace(context, &ground)
         } else if let Some(slot) = REFLOW_KEYS.iter().position(|reflow| *reflow == key) {
-            start.draw_reflow_tile(context, self.palette, false, slot)
+            start.draw_reflow_tile(context, &ground, false, slot)
         } else if let Some(slot) = GROUP_REFLOW_KEYS.iter().position(|reflow| *reflow == key) {
             start.draw_reflow_tile(context, self.palette, true, slot)
         } else {

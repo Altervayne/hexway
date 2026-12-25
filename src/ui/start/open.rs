@@ -1,12 +1,87 @@
-//! Each open of Start: the content the application hands over, where Start
-//! sits, and a fresh state for the open; and where it sits again when a
-//! display change moves it while it is open.
+//! Start from its making to its closing: built once; at each open, the content
+//! the application hands over, where Start sits, and a fresh state for the
+//! open; and where it sits again when a display change moves it while it is
+//! open.
+
+// -- Std Imports --
+use std::time::Duration;
 
 // -- Crate Imports --
-use super::Start;
 use super::content::{StartContent, StartPlacement};
+use super::edit::Arrange;
+use super::motion::Motion;
+use super::{
+    AppList, START_SIZE, Start, account, field_input, picker, run_dialog, tab_panel, tile_badges,
+};
+use crate::config::{BarStyle, PanelSide, StartLayout};
+use crate::locale::Catalog;
+use crate::render::MotionScale;
+use crate::ui::controls::TextEdit;
 
 impl Start {
+    pub fn new(catalog: &'static Catalog) -> Start {
+        Start {
+            catalog,
+            style: BarStyle::Premium,
+            glass: None,
+            layout: StartLayout::default(),
+            statuses: Vec::new(),
+            actions: Vec::new(),
+            apps: AppList::default(),
+            jump_lists: Vec::new(),
+            windows: Vec::new(),
+            account: account::AccountState::default(),
+            seam: None,
+            flush_edge: None,
+            size: START_SIZE,
+            side: PanelSide::default(),
+            side_trimmed: Vec::new(),
+            page: 0,
+            focus: None,
+            arrange: Arrange::default(),
+            query: TextEdit::default(),
+            fields: field_input::FieldPointers::default(),
+            lines: Vec::new(),
+            selected: None,
+            scroll: 0.0,
+            windows_view: false,
+            hover: None,
+            pointer: None,
+            pressed: None,
+            press_began: None,
+            enter_down: false,
+            activation_shift: false,
+            menu_enter_held: false,
+            double_click: Duration::from_millis(500),
+            power_menu_open: false,
+            confirm: None,
+            hits: Vec::new(),
+            closing: false,
+            last_wheel: None,
+            motion: Motion::default(),
+            runs: run_dialog::RunState::default(),
+            picker: picker::PickerState::default(),
+            answer_sources: None,
+            tile_badges: tile_badges::TileBadges::default(),
+            panels: tab_panel::Panels::default(),
+        }
+    }
+
+    /// Start is closing: input is ignored until it hides.
+    pub fn begin_closing(&mut self) {
+        self.closing = true;
+        self.power_menu_open = false;
+        self.confirm = None;
+    }
+
+    /// Motion settings for the next frames, and Windows' double-click time.
+    pub fn set_motion(&mut self, scale: MotionScale, caret_blink: Option<Duration>, double_click: Duration) {
+        self.motion.scale = scale;
+        self.motion.caret_blink = caret_blink;
+        self.double_click = double_click;
+        self.fields.pointer.set_double_click(double_click);
+    }
+
     /// Prepare one open: the content, the look, where Start sits, and a fresh
     /// state (first page, no query, caret in search, out of edit mode). The
     /// sweep and the caret start again.

@@ -7,9 +7,14 @@
 //! with: every window loses its glass at once, and nothing is started or made
 //! until `try_again`. One that still answers and refuses a single window
 //! costs that window alone its glass, when others stand or it was refused
-//! before; the window too has to wait for `try_again`. A window holds one lower target at a time, and what is taken off it lands only once
-//! the message being handled is done, so the refused compositor is kept until
+//! before; the window too has to wait for `try_again`. A window holds one
+//! lower target at a time, and what is taken off it lands only once the
+//! message being handled is done, so the refused compositor is kept until
 //! then and the next one never meets a window it still holds.
+//!
+//! Only what a call answers is a refusal. Of what the compositor does with it
+//! later it tells the blur alone (`settled`): a clip it took and then cannot
+//! draw is told by nobody.
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
@@ -427,6 +432,33 @@ mod tests {
         record.refuse_window(0);
         record.break_running();
         assert!(layers[1].follow(look(5)).is_err() && studio.has_failed());
+    }
+
+    /// The one plate with a clip of its own.
+    #[test]
+    fn a_bite_refused_costs_its_window_the_glass_and_the_bars_none() {
+        let record = record();
+        let studio = FakeStudio::default();
+        let bitten = || {
+            let mut look = look(0);
+            look.frames[0].bite = Some([140, -30, 200, 30]);
+            look
+        };
+        let bars = [1, 2].map(|bits| studio.layer(window(bits), look(0)).expect("glass"));
+        record.refuse_bites();
+        for _ in 0..3 {
+            assert!(studio.layer(window(9), bitten()).is_err());
+            assert!(!studio.has_failed() && bars.iter().all(|bar| bar.stands()), "it is solid alone");
+            assert_eq!((record.started(), record.panes()), (1, 2), "nothing of it is left");
+            record.end_handler();
+            assert!(studio.try_again());
+        }
+        drop(bars);
+        studio.forget_refusals();
+        assert!(studio.layer(window(9), bitten()).is_err() && studio.has_failed(), "alone, the first time, the compositor may be at fault");
+        record.end_handler();
+        assert!(studio.try_again() && studio.layer(window(9), bitten()).is_err());
+        assert!(!studio.has_failed() && studio.layer(window(1), look(0)).is_ok(), "and the second time it is the window");
     }
 
     #[test]

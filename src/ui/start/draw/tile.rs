@@ -86,6 +86,7 @@ impl Start {
         if let StartItem::Panel(panel) = item {
             return self.draw_tab_panel(context, palette, panel, bounds, target);
         }
+        let palette = self.plate_palette(palette, true);
         let size = plate_of(item);
         let console = self.style == BarStyle::Console;
         let shape = self.tile_shape(bounds, size);

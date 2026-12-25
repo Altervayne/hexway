@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::glass::arrival;
 use super::start_refit::StartSpot;
 use super::surface_exit::{ReopenPlan, SurfaceId, reopen_plan};
 use crate::config::DockEdge;
@@ -147,24 +148,17 @@ impl AppState {
 
         // The shadow's frame commits while still invisible; the reveal of both
         // lands with Start's first frame, in one commit.
-        let style = self.settings.effective.look.start_style;
-        let palette = self.settings.palette;
-        let motion = self.motion_scale;
-        let offset = slide_offset(edge);
+        let presence = Presence::ShowFrom { offset: slide_offset(edge), timing: PANEL.enter };
+        let (presence, motion) = arrival(presence, self.motion_scale, self.start_may_have_glass());
         let revealed = self
-            .start
-            .draw_shadow(&self.render_device, &palette, style)
+            .draw_start_shadow()
             .and_then(|()| {
                 let instance = &mut self.start;
-                let presence = Presence::ShowFrom {
-                    offset,
-                    timing: PANEL.enter,
-                };
                 instance.shadow_surface.set_presence(presence, motion)?;
                 instance.surface.set_presence(presence, motion)?;
                 Ok(())
             })
-            .and_then(|()| self.start.draw(&self.render_device, &palette, motion));
+            .and_then(|()| self.draw_start_frame());
         if let Err(error) = revealed {
             self.note_render_failure("Start draw failed", &error);
             self.hide_start_now();

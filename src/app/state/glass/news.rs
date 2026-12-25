@@ -1,7 +1,8 @@
 //! What each system event means for glass.
 
 // -- Crate Imports --
-use crate::platform::SystemEvent;
+use crate::platform::{EffectsReading, SystemEvent, contrast_theme, energy_saver_on, read_session_place};
+use crate::render::GlassFacts;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GlassNews {
@@ -29,6 +30,21 @@ pub(super) fn glass_news(event: SystemEvent) -> GlassNews {
         SystemEvent::GlassSignalsChanged => GlassNews::Effects,
         SystemEvent::FrameComposed => GlassNews::Frame,
         _ => GlassNews::Nothing,
+    }
+}
+
+/// The facts glass depends on, `effects` as their thread last read them,
+/// before any loss of the glass itself.
+pub(super) fn glass_facts(effects: EffectsReading, software_renderer: bool) -> GlassFacts {
+    GlassFacts {
+        contrast_theme: contrast_theme(),
+        transparency: effects.transparency,
+        energy_saver: energy_saver_on(),
+        remote_session: Some(read_session_place().remote),
+        software_renderer,
+        effects_supported: effects.supported,
+        effects_fast: effects.fast,
+        failed: false,
     }
 }
 

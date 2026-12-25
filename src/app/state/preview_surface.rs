@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::glass::{panel_glass, swap_in};
 use super::start_lifecycle::slide_offset;
 use super::surface_exit::SurfaceId;
 use super::timers::FLYOUT_MOTION_TIMER;
@@ -64,7 +65,6 @@ impl AppState {
         self.flyout.handle.set_activatable(false);
         let motion = self.motion_scale;
         let rises = rise && !was_up && motion != MotionScale::Off;
-        self.flyout.preview.motion = PreviewMotion::opened(rises);
         let presence = if rises {
             Presence::ShowFrom {
                 offset: slide_offset(self.bar_edge(bar)),
@@ -73,6 +73,12 @@ impl AppState {
         } else {
             Presence::Rest(1.0)
         };
+        let (presence, motion) = if was_up { swap_in(&self.flyout.surface, motion) } else { self.panel_arrival(presence) };
+        let arrives = match presence {
+            Presence::ShowFrom { timing, .. } => Some(timing.delay + timing.duration),
+            _ => None,
+        };
+        self.flyout.preview.motion = PreviewMotion::opened(arrives.is_some());
         self.place_and_draw_flyout();
         if !self.flyout.visible {
             return;
@@ -86,16 +92,33 @@ impl AppState {
             self.close_flyout(false);
             return;
         }
+        self.follow_panels();
         self.flyout.window.show();
-        if rises {
-            let _ = self
-                .host
-                .handle()
-                .start_interval_timer(FLYOUT_MOTION_TIMER, OPEN_TIMING.duration);
+        if arrives.is_some() && self.flyout.surface.has_glass() {
+            self.flyout.preview.motion = PreviewMotion::stepped();
+        } else if let Some(wait) = arrives {
+            let _ = self.host.handle().start_interval_timer(FLYOUT_MOTION_TIMER, wait);
         }
     }
 
-    /// A preview's arrival or fade ended.
+    /// The surface opens, or takes other content, as `presence` says: on glass
+    /// its thumbnails wait for the step that ends that.
+    pub(super) fn hold_thumbnails(&mut self, presence: Presence) {
+        if matches!(presence, Presence::ShowFrom { .. }) && panel_glass(&self.settings, &self.glass).is_some() {
+            self.flyout.preview.motion = PreviewMotion::stepped();
+        }
+    }
+
+    /// Show the thumbnails that waited for the surface's arrival, once no
+    /// step of it is left: it is over, or its glass went and it stands.
+    pub(super) fn release_thumbnails(&mut self) {
+        if self.flyout.visible && self.flyout.preview.motion.waits_for_step() && !self.flyout.surface.slide_is_owed() {
+            self.flyout.preview.motion.arrive();
+            self.sync_thumbnails();
+        }
+    }
+
+    /// A preview's arrival or fade ended, where the compositor plays it.
     pub(super) fn on_flyout_motion_timer(&mut self) {
         self.host.handle().stop_timer(FLYOUT_MOTION_TIMER);
         if self.flyout.preview.motion.is_closing() {
@@ -131,6 +154,7 @@ impl AppState {
             .host
             .handle()
             .start_interval_timer(FLYOUT_MOTION_TIMER, CLOSE_TIMING.duration);
+        self.follow_panels();
         if faded.is_err() || armed.is_err() {
             self.close_flyout(false);
         }

@@ -9,7 +9,7 @@
 
 // -- Crate Imports --
 use crate::config::DockEdge;
-use crate::render::theme::Palette;
+use crate::render::theme::{CallShares, GlassCalls, Palette};
 use crate::ui::bar::spec::BarLook;
 use crate::render::{Color, Error as RenderError, Fill, RenderContext, Shape};
 
@@ -83,11 +83,27 @@ pub(in crate::ui::bar) fn call_plate_in(kind: CallKind, look: &BarLook<'_>, towa
     let Some(shares) = look.call_shares(kind) else {
         return plate;
     };
-    let fill = match kind {
+    CallPlate { fill: call_fill(kind, shares, toward), ..plate }
+}
+
+/// What the plate of `kind` is filled with over glass, `shares` being what its
+/// text allows.
+pub(in crate::ui) fn call_fill(kind: CallKind, shares: CallShares, toward: DockEdge) -> Fill {
+    match kind {
         CallKind::Attention => Fill::Solid(shares.colour.with_alpha(shares.plate)),
         CallKind::Error | CallKind::Paused => glow(toward, shares.colour.with_alpha(shares.plate), shares.colour.with_alpha(shares.weak)),
-    };
-    CallPlate { fill, ..plate }
+    }
+}
+
+impl CallKind {
+    /// What this call lays under a button's text, of `calls`.
+    pub(in crate::ui) fn shares(self, calls: &GlassCalls) -> CallShares {
+        match self {
+            CallKind::Error => calls.error,
+            CallKind::Attention => calls.attention,
+            CallKind::Paused => calls.paused,
+        }
+    }
 }
 
 /// A fill `strong` on the side `toward` and `weak` across from it.

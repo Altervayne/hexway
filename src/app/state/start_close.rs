@@ -146,6 +146,7 @@ impl AppState {
                     .set_presence(Presence::Hidden, self.motion_scale)
             })
             .and_then(|()| instance.surface.release_layers())
+            .and_then(|()| instance.put_glass_away())
             .and_then(|()| instance.surface.commit());
         if let Err(error) = hidden {
             self.note_render_failure("Start hide failed", &error);

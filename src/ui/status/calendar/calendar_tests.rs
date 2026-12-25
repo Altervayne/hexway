@@ -201,3 +201,14 @@ fn an_opened_event_shows_its_time_and_place_in_place() {
     panel.on_key(PanelKey::Enter);
     assert_eq!(panel.open, None);
 }
+
+/// A calendar on a day with events, one of them under way, or on its year.
+pub(in crate::ui::status) fn sample_calendar(year: bool) -> CalendarPanel {
+    let mut feed = feed(11, 20, Weekday::Monday, agenda());
+    (feed.week_numbers, feed.seconds) = (true, true);
+    let mut panel = panel(feed);
+    if year {
+        panel.view = View::Year(2026);
+    }
+    panel
+}

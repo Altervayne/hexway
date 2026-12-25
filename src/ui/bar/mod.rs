@@ -135,12 +135,15 @@ pub use veil::BarPainter;
 pub use start_sample::{StartSample, StartSlice, StartView};
 pub use hives::{HiveFace, HiveSegment, hive_monograms};
 pub(in crate::ui) use hives::draw_hive_mark;
+pub(in crate::ui) use on_glass::draw_glass_rim;
+#[cfg(test)]
+pub(in crate::ui) use on_glass::{png, wallpaper};
 pub use window_list::{
     CallKind, CallShown, LaneState, MemberRow, OverlayShown, ProgressShown, SlotBadge, SlotFace, WindowChild,
     WindowListView, WindowSlot, overlay_picture_key, progress_percent,
 };
 pub(in crate::ui) use window_list::{
-    CallPlate, LABEL_NARROWEST, LaneLook, LaneTrack, call_plate, corner_rect, draw_call_plate, draw_lane, draw_overlay, lane_matches, overlay_opacity,
+    CallPlate, LABEL_NARROWEST, LaneLook, LaneTrack, call_fill, call_plate, corner_rect, draw_call_plate, draw_lane, draw_overlay, lane_matches, overlay_opacity,
 };
 pub use window_list_bar::WindowButtonHit;
 

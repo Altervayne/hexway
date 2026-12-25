@@ -62,6 +62,7 @@ impl Start {
         {
             return draw_logo(context, bounds, &palette.logo, alpha);
         }
+        let palette = self.plate_palette(palette, true);
         let plate = self.icon_plate(bounds);
         let dim = |color: Color| color.with_alpha(color.alpha * alpha);
         context.fill_shape(&plate, Fill::Solid(dim(palette.surface_control)))?;

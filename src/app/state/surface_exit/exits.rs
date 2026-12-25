@@ -58,6 +58,7 @@ impl AppState {
                 surface.set_presence(leave, motion).and_then(|()| surface.commit())
             }
         };
+        self.follow_panels();
         if left.is_err() {
             return false;
         }
@@ -213,6 +214,7 @@ impl AppState {
                 }
             }
         }
+        let hidden = hidden.and_then(|()| self.put_panel_glass_away(id));
         let committed = hidden.and_then(|()| self.exit_surface(id).map_or(Ok(()), |surface| surface.commit()));
         if let Err(error) = committed {
             self.note_render_failure("a surface's hide failed", &error);

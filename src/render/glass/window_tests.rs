@@ -33,7 +33,7 @@ const SETTLE: Duration = Duration::from_millis(600);
 
 fn plate((left, right): (i32, i32), corners: GlassCorners) -> GlassPlate {
     let bounds = LogicalRect { left: left as f32, top: TOP as f32, right: right as f32, bottom: BOTTOM as f32 };
-    GlassPlate { bounds, corners }
+    GlassPlate { bounds, corners, bite: None }
 }
 
 fn round(columns: &[(i32, i32)]) -> Vec<GlassPlate> {
@@ -152,6 +152,26 @@ fn each_corner_alone(studio: &GlassStudio) {
     }
 }
 
+fn a_bite(studio: &GlassStudio) {
+    let mut scene = Scene::new(studio);
+    let whole = plate(REST[0], GlassCorners::rounded(RADIUS));
+    let middle = (REST[0].0 + REST[0].1) / 2;
+    let circle = |radius: i32| {
+        let [left, top, right, bottom] = [middle - radius, TOP - radius, middle + radius, TOP + radius].map(|edge| edge as f32);
+        LogicalRect { left, top, right, bottom }
+    };
+    for bite in [Some(circle(32)), None, Some(circle(40)), None] {
+        scene.try_plates(&[GlassPlate { bite, ..whole }]).expect("glass");
+        pump(SETTLE);
+        let inside = contrast(scene.stage, middle - 16, TOP + 8, 32);
+        assert_eq!(inside > 230, bite.is_some(), "{inside} in {bite:?}");
+        for (left, top) in [(middle - 80, TOP + 8), (middle + 48, TOP + 8), (middle - 16, TOP + 44)] {
+            let beside = contrast(scene.stage, left, top, 32);
+            assert!(beside < 60, "{beside} at {left}, {top}, beside {bite:?}");
+        }
+    }
+}
+
 fn a_new_render_device(studio: &GlassStudio) {
     let mut scene = Scene::new(studio);
     scene.show(REST);
@@ -234,9 +254,10 @@ fn every_case_of_glass_on_real_windows() {
     let _ = enable_per_monitor_dpi_awareness();
     let _apartment = ComApartment::enter_single_threaded();
     let studio = GlassStudio::default();
-    let cases: [(&str, Case); 7] = [
+    let cases: [(&str, Case); 8] = [
         ("one plate grows, slides away and comes back", growth_and_a_slide),
         ("each corner is rounded alone", each_corner_alone),
+        ("a circle is taken out of the top edge", a_bite),
         ("the render device is replaced 50 times", a_new_render_device),
         ("two windows, one losing its glass", two_windows),
         ("the last glass is cleared and given back in one handler", given_back_in_one_handler),

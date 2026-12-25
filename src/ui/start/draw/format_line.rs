@@ -56,6 +56,7 @@ impl Start {
         selected: bool,
         target: Target,
     ) -> Result<(), RenderError> {
+        let palette = self.plate_palette(palette, selected);
         let (answer, note) = line;
         let middle = (row.top + row.bottom) / 2.0;
         let mut right = row.right - SIDE_INSET;

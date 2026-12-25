@@ -10,6 +10,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::glass::{panel_glass, swap_in};
 use super::super::start_close::StartClose;
 use super::super::start_lifecycle::toward_bar;
 use super::super::surface_exit::SurfaceId;
@@ -58,11 +59,14 @@ impl AppState {
         self.show_bar_for_start(bar);
         // A panel up already swaps in place; one opening, or turning back
         // mid-exit, comes in from the bar.
-        let presence = match entering {
-            true => Presence::ShowFrom { offset: toward_bar(self.bar_edge(bar), PANEL.enter_distance()), timing: PANEL.enter },
-            false => Presence::Rest(1.0),
+        let (presence, motion) = match entering {
+            true => self.panel_arrival(Presence::ShowFrom {
+                offset: toward_bar(self.bar_edge(bar), PANEL.enter_distance()),
+                timing: PANEL.enter,
+            }),
+            false => swap_in(&self.status_flyout.surface, self.motion_scale),
         };
-        let _ = self.status_flyout.surface.set_presence(presence, self.motion_scale);
+        let _ = self.status_flyout.surface.set_presence(presence, motion);
         self.set_panel_focused(focused);
         self.place_and_draw_status();
         if !self.status_flyout.visible {
@@ -131,6 +135,7 @@ impl AppState {
             flush,
             seam: None,
             focused,
+            ..panel.frame()
         });
         let most = scale.physical_to_logical(work_area.height()) - 16.0;
         panel.fit_height(most);
@@ -155,13 +160,14 @@ impl AppState {
             panel_placement(edge, anchor_rect, anchor_rect, panel_size, margins, work_area)
         };
         let seam = placed.seam.filter(|_| docked).map(|seam| scale.physical_to_logical(seam));
-        panel.set_frame(PanelFrame { flush, seam, focused });
+        panel.set_frame(PanelFrame { flush, seam, focused, ..panel.frame() });
         let window = super::super::chip_place::clear_of_chip(edge, placed.window, self.runs.chip.bounds(), work_area);
         self.draw_status_at(window, dpi);
     }
 
     fn draw_status_at(&mut self, window: ScreenRectangle, dpi: u32) {
-        let palette = self.settings.palette;
+        let stood = !self.glass.studio.has_failed();
+        let (palette, glass) = (&self.settings.palette, panel_glass(&self.settings, &self.glass));
         // Held open for an app's menu, the face never rises above that menu;
         // once up, the window rises no more, so a card over it stays over it.
         let instance = &mut self.status_flyout;
@@ -178,18 +184,22 @@ impl AppState {
             width: window.width().max(1) as u32,
             height: window.height().max(1) as u32,
         };
-        let drawn = instance.surface.resize(physical, dpi).and_then(|()| {
-            let Some(panel) = &instance.panel else {
-                return Ok(());
-            };
-            let mut painter = panel.painter(&palette);
-            let (device, motion) = (&self.render_device, self.motion_scale);
-            instance.surface.draw_with_layers(device, Color::TRANSPARENT, motion, painter.as_mut())
+        let Some(panel) = &mut instance.panel else {
+            return;
+        };
+        let glass = glass.filter(|_| panel.takes_glass());
+        let (device, motion) = (&self.render_device, self.motion_scale);
+        let drawn = instance.glass.draw(&mut instance.surface, glass.map(|(_, studio)| studio), |surface, on| {
+            surface.resize(physical, dpi)?;
+            panel.set_glass(glass.filter(|_| on).map(|(look, _)| look.clone()));
+            surface.draw_with_layers(device, Color::TRANSPARENT, motion, panel.painter(palette).as_mut())?;
+            Ok(panel.glass_plate())
         });
         match drawn {
             Ok(()) => instance.visible = true,
             Err(error) => self.note_render_failure("status surface draw failed", &error),
         }
+        self.after_panel_frame(stood);
     }
 
     /// The bars changed: their world clocks and a recording's red dot follow,

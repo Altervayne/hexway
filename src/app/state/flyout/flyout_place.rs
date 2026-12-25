@@ -9,10 +9,11 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::chip_place::{chip_menu_placement, chip_placement, clear_of_chip};
+use super::flyout_frame::FlyoutFrame;
 use super::leading_place::leading_placement;
 use crate::config::BarPart;
 use crate::platform::{PhysicalSize, ScreenRectangle};
-use crate::render::{Color, DpiScale, LogicalRect};
+use crate::render::{DpiScale, LogicalRect};
 use crate::tray::FaceOrder;
 use crate::ui::{FlyoutKind, WindowFlyout};
 
@@ -82,7 +83,8 @@ impl AppState {
         };
         let wanted = flyout.wanted_icons(scale);
         self.request_icons(wanted);
-        let palette = self.settings.palette;
+        let stood = !self.glass.studio.has_failed();
+        let frame = FlyoutFrame::new((&self.render_device, self.motion_scale), &self.settings, &self.glass);
         let instance = &mut self.flyout;
         // Once up, the surface rises no more, so a card over it stays over it.
         match FaceOrder::Topmost.placed(instance.visible) {
@@ -93,19 +95,15 @@ impl AppState {
             width: width.max(1) as u32,
             height: height.max(1) as u32,
         };
-        let drawn = instance.surface.resize(physical, dpi).and_then(|()| {
-            let Some(flyout) = &instance.flyout else {
-                return Ok(());
-            };
-            let mut painter = flyout.painter(&palette);
-            let (device, motion) = (&self.render_device, self.motion_scale);
-            let surface = &mut instance.surface;
-            surface.draw_with_layers(device, Color::TRANSPARENT, motion, &mut painter)
-        });
+        let Some(flyout) = &mut instance.flyout else {
+            return;
+        };
+        let drawn = frame.draw(flyout, (&mut instance.surface, &mut instance.glass), (physical, dpi));
         match drawn {
             Ok(()) => instance.visible = true,
             Err(error) => self.note_render_failure("window list surface draw failed", &error),
         }
+        self.after_panel_frame(stood);
         self.place_and_draw_submenu();
         self.sync_thumbnails();
         // Shown, with every thumbnail registered or refused: the cards keep

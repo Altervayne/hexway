@@ -54,15 +54,7 @@ impl WindowEventHandler for AppState {
             return;
         }
         if window == self.start.shadow_handle {
-            if self.start.visible {
-                let style = self.settings.effective.look.start_style;
-                if let Err(error) =
-                    self.start
-                        .draw_shadow(&self.render_device, &self.settings.palette, style)
-                {
-                    self.note_render_failure("Start shadow draw failed", &error);
-                }
-            }
+            self.paint_start_shadow();
             return;
         }
         if let Some(index) = self.bars.iter().position(|bar| bar.handle == window) {
@@ -123,6 +115,9 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
+        if self.is_unseen_panel(window) {
+            return;
+        }
         if self.bars.iter().any(|bar_instance| bar_instance.handle == window) {
             self.on_bar_mouse_input(window, event);
         } else if window == self.start.handle && start_takes_input(self.start.visible, self.start.closing) {

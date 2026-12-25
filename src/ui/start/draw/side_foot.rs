@@ -116,7 +116,9 @@ impl Start {
             ..bounds
         };
         let text = self.styled(self.text(SIDE_ADD));
-        context.draw_text(&text, self.item_style(), label, palette.text_secondary, TextAlignment::Leading)?;
+        let lit = held || self.pressed == Some(Target::SideAdd);
+        let ink = self.plate_palette(palette, lit).text_secondary;
+        context.draw_text(&text, self.item_style(), label, ink, TextAlignment::Leading)?;
         self.hits.push((bounds, Target::SideAdd));
         Ok(())
     }

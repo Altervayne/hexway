@@ -21,6 +21,13 @@ pub(in crate::ui) struct PressLook {
     pub(in crate::ui) disabled: bool,
 }
 
+impl PressLook {
+    /// Whether it draws a plate.
+    pub(in crate::ui) fn lit(self) -> bool {
+        !self.disabled && (self.hovered || self.pressed)
+    }
+}
+
 /// A plate's shape: rounded, or chamfered on console.
 pub(in crate::ui) fn control_plate(style: BarStyle, bounds: LogicalRect, radius: f32) -> Shape {
     match style {

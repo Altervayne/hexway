@@ -146,6 +146,7 @@ impl Start {
         (columns, rows): (u32, u32),
         note: Option<&str>,
     ) -> Result<(), RenderError> {
+        let palette = self.solid_palette(palette);
         let words = self.catalog.fill(SIZE_READOUT, [&columns.to_string(), &rows.to_string()]);
         let measure = |text: &str, style: TextStyle| (context.measure_text(text, style).width + CHIP_PADDING * 2.0).ceil();
         let width = measure(&words, TextStyle::CaptionStrong).max(note.map_or(0.0, |note| measure(note, TextStyle::Caption)));

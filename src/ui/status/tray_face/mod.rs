@@ -153,7 +153,7 @@ impl TrayPanel {
     }
 
     pub fn frame(&self) -> PanelFrame {
-        self.frame
+        self.frame.clone()
     }
 
     pub fn set_frame(&mut self, frame: PanelFrame) {

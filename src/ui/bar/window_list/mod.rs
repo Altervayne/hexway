@@ -36,7 +36,7 @@ pub(in crate::ui) use badge_draw::{LaneLook, draw_lane, draw_overlay, overlay_op
 pub(in crate::ui) use badges::{LaneTrack, button_lane, corner_rect, member_lane, overflow_disc, wide_lane};
 pub(super) use button::{ButtonContent, draw_window_button, slot_call};
 pub use call_plates::{CallKind, CallShown};
-pub(in crate::ui) use call_plates::{CallPlate, call_plate, draw_call_plate, worst_call};
+pub(in crate::ui) use call_plates::{CallPlate, call_fill, call_plate, draw_call_plate, worst_call};
 pub(super) use fit::{Fit, FitMode};
 pub(in crate::ui) use fit::LABEL_NARROWEST;
 pub(super) use freeze::WindowListState;

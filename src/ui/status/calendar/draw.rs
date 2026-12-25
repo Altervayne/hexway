@@ -42,9 +42,14 @@ impl CalendarPanel {
     pub fn painter<'a>(&'a self, palette: &'a Palette) -> CalendarPainter<'a> {
         CalendarPainter {
             panel: self,
-            palette,
+            palette: self.frame.ground_palette(palette),
             loading: LoadingBoxes::default(),
         }
+    }
+
+    /// Whether its outline is one glass can be cut to.
+    pub(in crate::ui::status) fn takes_glass(&self) -> bool {
+        self.style == BarStyle::Premium
     }
 
     pub(super) fn finish(&self) -> GlyphFinish {

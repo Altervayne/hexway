@@ -122,7 +122,7 @@ impl Start {
                 &name,
                 TextStyle::Label,
                 text_box,
-                palette.text_secondary,
+                self.plate_palette(palette, true).text_secondary,
                 TextAlignment::Leading,
             )?;
             let middle = (name_box.top + name_box.bottom) / 2.0;

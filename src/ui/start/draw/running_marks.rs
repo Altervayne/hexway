@@ -11,7 +11,7 @@
 use crate::config::{StartTile, TileSize};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis};
-use crate::ui::bar::{LaneLook, call_plate, draw_call_plate, draw_lane, draw_overlay};
+use crate::ui::bar::{CallPlate, LaneLook, call_fill, call_plate, draw_call_plate, draw_lane, draw_overlay};
 use crate::ui::start::start_copy::RUNNING_WINDOWS;
 use crate::ui::start::tile_badges::{glow_side, mark_center, tile_corner, tile_lane};
 use crate::ui::start::{Start, StartWindow};
@@ -42,7 +42,13 @@ impl Start {
             return Ok(());
         };
         let console = self.style == crate::config::BarStyle::Console;
-        draw_call_plate(context, shape, call_plate(call.kind, palette, console, glow_side(tile.size, bounds)))
+        let toward = glow_side(tile.size, bounds);
+        let plate = call_plate(call.kind, palette, console, toward);
+        let plate = match self.glass_under(palette) {
+            Some(glass) => CallPlate { fill: call_fill(call.kind, call.kind.shares(&glass.calls), toward), ..plate },
+            None => plate,
+        };
+        draw_call_plate(context, shape, plate)
     }
 
     /// A tile's progress lane in the pill's place, when its app shows

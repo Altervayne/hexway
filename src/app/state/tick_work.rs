@@ -36,6 +36,7 @@ impl AppState {
                 let reading = clock_reading();
                 self.calendar_moment_ticked();
                 self.tick_status();
+                self.retry_failed_panels();
                 self.tick_takeover();
                 self.tick_hexboard();
                 self.click_net_tick();

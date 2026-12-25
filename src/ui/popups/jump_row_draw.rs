@@ -1,5 +1,5 @@
 //! A jump list in a window button's menu, in the app's well: a recessed
-//! plate of the base surface under the app's rows, the menu's own rows left
+//! plate of the base surface, or of ink on glass, under the app's rows, the menu's own rows left
 //! on the panel's glass. The header opens it with the app's icon, from its
 //! button, and its name as the app writes it. An item in the well shows its
 //! own icon in the icon column once decoded, an empty slot till then, never
@@ -111,7 +111,8 @@ impl WindowFlyout {
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
         let shape = self.plate(bounds, WELL_RADIUS);
-        context.fill_shape(&shape, Fill::Solid(palette.surface_base))?;
+        let ground = self.glass.as_deref().map_or(palette.surface_base, |glass| glass.well);
+        context.fill_shape(&shape, Fill::Solid(ground))?;
         context.outline_shape(&shape, palette.stroke_subtle)
     }
 

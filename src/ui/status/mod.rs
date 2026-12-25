@@ -8,10 +8,15 @@
 // Submodules.
 mod calendar;
 mod chrome;
+#[cfg(test)]
+mod chrome_tests;
 mod connection_view;
+#[cfg(test)]
+mod glass_tests;
 mod history_panel;
 mod media_panel;
 mod panel;
+mod panel_glass;
 mod panel_input;
 mod quick_settings;
 mod shell_shown;

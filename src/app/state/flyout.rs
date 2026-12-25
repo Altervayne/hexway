@@ -12,6 +12,7 @@
 
 // Submodules.
 mod cascade_place;
+mod flyout_frame;
 mod flyout_place;
 mod jump_menu;
 mod jump_submenus;
@@ -28,6 +29,7 @@ pub(in crate::app) use jump_worker::JumpLists;
 use submenu::SubmenuWindow;
 use super::AppState;
 use super::close_routing::flyout_close_steps;
+use super::glass::{GlassStand, swap_in};
 use super::previews::PreviewState;
 use super::start_lifecycle::toward_bar;
 use super::surface_exit::{ClosePlan, CloseStep, ReturnTarget, SurfaceId, close_plan};
@@ -50,6 +52,8 @@ pub(super) struct FlyoutInstance {
     /// The submenu's own window beside it.
     pub(super) submenu: SubmenuWindow,
     pub(super) surface: WindowSurface,
+    /// How its window stands with its glass.
+    pub(super) glass: GlassStand,
     pub(super) flyout: Option<WindowFlyout>,
     /// The bar and the button it was opened from.
     pub(super) opened_for: Option<(WindowHandle, WindowButtonHit)>,
@@ -107,6 +111,7 @@ impl FlyoutInstance {
             thumbnails: Vec::new(),
             submenu,
             surface,
+            glass: GlassStand::default(),
             flyout: None,
             opened_for: None,
             return_to: None,
@@ -148,14 +153,15 @@ impl AppState {
         // A surface already up swaps in place; one opening, or turning back
         // mid-exit, comes in from the bar.
         let token = kind.motion();
-        let presence = match self.flyout.visible {
-            true => Presence::Rest(1.0),
-            false => Presence::ShowFrom {
+        let (presence, motion) = match self.flyout.visible {
+            true => swap_in(&self.flyout.surface, self.motion_scale),
+            false => self.panel_arrival(Presence::ShowFrom {
                 offset: toward_bar(self.bar_edge(bar), token.enter_distance()),
                 timing: token.enter,
-            },
+            }),
         };
-        let _ = self.flyout.surface.set_presence(presence, self.motion_scale);
+        let _ = self.flyout.surface.set_presence(presence, motion);
+        self.hold_thumbnails(presence);
         self.place_and_draw_flyout();
         if !self.flyout.visible {
             return;
@@ -213,13 +219,7 @@ impl AppState {
                     }
                 }
                 CloseStep::Hide => self.flyout.window.hide(),
-                CloseStep::ClearPresence => {
-                    let surface = &mut self.flyout.surface;
-                    let cleared = surface.set_presence(Presence::Hidden, MotionScale::Off).and_then(|()| surface.commit());
-                    if let Err(error) = cleared {
-                        self.note_render_failure("window list surface hide failed", &error);
-                    }
-                }
+                CloseStep::ClearPresence => self.clear_flyout_presence(),
             }
         }
         self.flyout.flyout = None;

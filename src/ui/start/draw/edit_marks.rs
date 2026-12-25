@@ -175,6 +175,7 @@ impl Start {
             BarStyle::Premium => BADGE / 2.0,
             BarStyle::Console => 2.0,
         };
+        let palette = self.solid_palette(palette);
         let plate = Shape::RoundedRect { bounds: badge, radius };
         context.fill_shape(&plate, Fill::Solid(palette.surface_control))?;
         context.outline_shape(&plate, palette.stroke_strong)?;

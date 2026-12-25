@@ -165,6 +165,11 @@ impl Motion {
         }
     }
 
+    /// What every layer is drawn on changed.
+    pub(super) fn ground_changed(&mut self) {
+        (self.page_dirty, self.overlay_dirty, self.menu_dirty) = (true, true, true);
+    }
+
     pub(super) fn overlay_changed(&mut self, opened: bool) {
         self.overlay_dirty = true;
         self.overlay_opened |= opened;

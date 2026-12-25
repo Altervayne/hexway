@@ -14,13 +14,15 @@ use std::time::Duration;
 use super::super::AppState;
 use super::super::surface_exit::{SurfaceId, submenu_leave};
 use super::super::timers::surface_timers::SUBMENU_HOVER_TIMER;
+use super::super::glass::{GlassStand, arrival, panel_glass};
 use super::cascade_place::{SUBMENU_GAP, cascade_placement};
+use super::flyout_frame::FlyoutFrame;
 use crate::error::Error;
 use crate::platform::{
     MouseButton, MouseEvent, PhysicalPoint, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_flyout_window,
 };
 use crate::render::{
-    Color, DpiScale, LogicalPoint, MotionScale, Presence, RenderDevice, SurfaceOpacity, Timing, WindowSurface,
+    DpiScale, LogicalPoint, MotionScale, Presence, RenderDevice, SurfaceOpacity, Timing, WindowSurface,
 };
 use crate::ui::motion::SUBMENU;
 use crate::ui::{FlyoutPointer, FlyoutRow, HoverAt, HoverStep, WindowFlyout, hover_step};
@@ -29,6 +31,8 @@ use crate::ui::{FlyoutPointer, FlyoutRow, HoverAt, HoverStep, WindowFlyout, hove
 /// order is drop order: the surface releases before the window goes.
 pub(in crate::app::state) struct SubmenuWindow {
     pub(in crate::app::state) surface: WindowSurface,
+    /// How its window stands with its glass.
+    pub(in crate::app::state) glass: GlassStand,
     pub(in crate::app::state) visible: bool,
     /// The menu row the pointer last rested on, and what it rests on now.
     pub(in crate::app::state) hover: (Option<usize>, HoverAt),
@@ -56,6 +60,7 @@ impl SubmenuWindow {
         surface.set_presence(Presence::Rest(1.0), MotionScale::Off)?;
         Ok(SubmenuWindow {
             surface,
+            glass: GlassStand::default(),
             visible: false,
             hover: (None, HoverAt::Outside),
             pointer: None,
@@ -120,20 +125,24 @@ impl AppState {
         let spacing = (margin, px(SUBMENU_GAP), first_row);
         let (width, height) = (px(size.width), px(size.height));
         let placement = cascade_placement(edge, (panel, parent.top + px(opener.top)), work_area, (width, height), spacing);
-        let palette = self.settings.palette;
-        let (motion, submenu) = (self.motion_scale, &mut self.flyout.submenu);
+        let stood = !self.glass.studio.has_failed();
+        let Some(child) = self.flyout.flyout.as_mut().and_then(WindowFlyout::child_mut) else {
+            return;
+        };
+        let frame = FlyoutFrame::new((&self.render_device, self.motion_scale), &self.settings, &self.glass);
+        let submenu = &mut self.flyout.submenu;
         if !submenu.visible {
             // It slides out sideways from the menu, away from it.
             let outward = if placement.left + placement.right >= panel.left + panel.right { -1.0 } else { 1.0 };
             let offset = LogicalPoint { x: outward * SUBMENU.enter_distance(), y: 0.0 };
-            let _ = submenu.surface.set_presence(Presence::ShowFrom { offset, timing: SUBMENU.enter }, motion);
+            let presence = Presence::ShowFrom { offset, timing: SUBMENU.enter };
+            let (presence, motion) = arrival(presence, self.motion_scale, panel_glass(&self.settings, &self.glass).is_some());
+            let _ = submenu.surface.set_presence(presence, motion);
         }
         submenu.window.handle().move_to(placement);
         let physical = PhysicalSize { width: width.max(1) as u32, height: height.max(1) as u32 };
-        let drawn = submenu.surface.resize(physical, dpi).and_then(|()| {
-            let mut painter = child.painter(&palette);
-            submenu.surface.draw_with_layers(&self.render_device, Color::TRANSPARENT, self.motion_scale, &mut painter)
-        });
+        let drawn = frame.draw(child, (&mut submenu.surface, &mut submenu.glass), (physical, dpi));
+        self.after_panel_frame(stood);
         if let Err(error) = drawn {
             self.note_render_failure("submenu draw failed", &error);
             return;

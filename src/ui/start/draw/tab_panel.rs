@@ -102,14 +102,18 @@ impl Start {
         };
         let editing = self.arrange.editing;
         let well = self.well_shape(strip.well);
-        context.fill_shape(&well, Fill::Solid(palette.surface_base))?;
+        let tray = self.glass_under(palette).map_or(palette.surface_base, |glass| glass.aside);
+        context.fill_shape(&well, Fill::Solid(tray))?;
         let edge = if editing { palette.stroke_strong } else { palette.stroke_subtle };
         context.outline_shape(&well, edge)?;
+        let shown = self.shown_tab_of(panel);
+        let slots = panel.tabs.get(shown).map(|tab| self.tab_slots(index, tab, shown)).unwrap_or_default();
+        let place_of = |placed: Placed| Placed { row: placed.row + 1, ..placed }.bounds(bounds.left, bounds.top);
         if editing {
             let body = self.geometry().body;
-            context.with_clip(strip.well, |context| self.draw_edit_grid(context, palette, body, &[]))?;
+            let bare = self.seen_through(palette, slots.iter().map(|slot| place_of(slot.placed)));
+            context.with_clip(strip.well, |context| self.draw_edit_grid(context, palette, body, &bare))?;
         }
-        let shown = self.shown_tab_of(panel);
         for (tab, pill) in &strip.pills {
             self.draw_pill(context, palette, panel, (index, *tab), *pill, *tab == shown)?;
         }
@@ -121,6 +125,7 @@ impl Start {
             if held || self.pressed == index.map(Target::MoreTabs) {
                 context.fill_shape(&self.pill_shape(*more), Fill::Solid(palette.plate_hover))?;
             }
+            let palette = self.plate_palette(palette, held || self.pressed == index.map(Target::MoreTabs));
             let count = folded.len().to_string();
             let count_width = context.measure_text(&count, TextStyle::Caption).width;
             let words = LogicalRect {
@@ -150,14 +155,13 @@ impl Start {
         let Some(tab) = panel.tabs.get(shown) else {
             return Ok(());
         };
-        let slots = self.tab_slots(index, tab, shown);
         // A drop planned here takes the empty tab's place.
         if slots.is_empty() {
             self.draw_empty_tab(context, palette, strip.well)?;
         }
         let drag = self.arrange.drag.as_ref();
         for slot in slots {
-            let place = Placed { row: slot.placed.row + 1, ..slot.placed }.bounds(bounds.left, bounds.top);
+            let place = place_of(slot.placed);
             let (Some(inner), Some(index)) = (slot.item, index) else {
                 if slot.item.is_none() && drag.is_some_and(|drag| drag.target == DragTarget::Page) {
                     let fits = drag.and_then(|drag| drag.plan.as_ref()).is_none_or(|plan| plan.fits());
@@ -237,7 +241,8 @@ impl Start {
         if index.is_some_and(|index| self.pill_hold_done(index, tab)) {
             self.draw_ring(context, palette, pill_ring(pill), pill_ring_radius(self.style))?;
         }
-        let ink = if shown { palette.text_primary } else { palette.text_secondary };
+        let lit = target.is_some() && self.pressed == target;
+        let ink = if shown { palette.text_primary } else { self.plate_palette(palette, lit).text_secondary };
         let words = LogicalRect {
             left: pill.left + 12.0,
             right: pill.right - 12.0,

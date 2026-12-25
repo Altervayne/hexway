@@ -151,6 +151,7 @@ mod start_exit_flags;
 mod start_frame;
 #[cfg(test)]
 mod start_frame_tests;
+mod start_glass;
 mod start_hotkey;
 mod start_icon_trim;
 mod start_input;

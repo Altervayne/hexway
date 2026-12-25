@@ -37,7 +37,12 @@ pub struct MediaPainter<'a> {
 impl MediaPanel {
     /// The painter for a frame of the panel in `palette`.
     pub fn painter<'a>(&'a self, palette: &'a Palette) -> MediaPainter<'a> {
-        MediaPainter { panel: self, palette }
+        MediaPainter { panel: self, palette: self.frame.ground_palette(palette) }
+    }
+
+    /// Whether its outline is one glass can be cut to.
+    pub(in crate::ui::status) fn takes_glass(&self) -> bool {
+        self.style == BarStyle::Premium
     }
 
     fn look(&self, target: Target, disabled: bool) -> PressLook {
@@ -165,7 +170,9 @@ impl MediaPanel {
         for (slot, session) in others {
             let row = shifted(MediaPanel::row(slot), origin);
             let target = Target::Row(session.token);
-            draw_press_plate(context, palette, self.style, LogicalRect { left: row.left + 8.0, right: row.right - 8.0, ..row }, self.look(target, false))?;
+            let look = self.look(target, false);
+            draw_press_plate(context, palette, self.style, LogicalRect { left: row.left + 8.0, right: row.right - 8.0, ..row }, look)?;
+            let palette = self.frame.plate_palette(palette, look.lit());
             if let Some(icon) = &session.icon {
                 let icon_box = LogicalRect { left: row.left + 16.0, right: row.left + 40.0, ..centred_box(row, 24.0) };
                 context.draw_image(icon_key(icon, pixels), icon_box, 1.0)?;

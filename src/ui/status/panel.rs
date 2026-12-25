@@ -66,6 +66,17 @@ impl StatusPanel {
         }
     }
 
+    /// Whether its outline is one glass can be cut to.
+    pub fn takes_glass(&self) -> bool {
+        match self {
+            StatusPanel::Calendar(panel) => panel.takes_glass(),
+            StatusPanel::QuickSettings(panel) => panel.takes_glass(),
+            StatusPanel::Media(panel) => panel.takes_glass(),
+            StatusPanel::Tray(panel) => panel.takes_glass(),
+            StatusPanel::History(panel) => panel.takes_glass(),
+        }
+    }
+
     /// Fit a panel no taller than `most`.
     pub fn fit_height(&mut self, most: f32) {
         match self {

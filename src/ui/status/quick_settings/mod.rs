@@ -163,7 +163,7 @@ impl QuickSettingsPanel {
     }
 
     pub fn frame(&self) -> PanelFrame {
-        self.frame
+        self.frame.clone()
     }
 
     /// Show as many mixer rows as fit a panel no taller than `most`; past

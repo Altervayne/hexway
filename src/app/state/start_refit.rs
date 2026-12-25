@@ -122,11 +122,10 @@ impl AppState {
         let instance = &mut self.start;
         let resized = instance.place_on(&frame);
         instance.shadow_handle.place_beneath(instance.handle, frame.shadow);
-        let (palette, style) = (self.settings.palette, self.settings.effective.look.start_style);
         let drawn = resized
             .map_err(Error::from)
-            .and_then(|()| self.start.draw_shadow(&self.render_device, &palette, style))
-            .and_then(|()| self.start.draw(&self.render_device, &palette, self.motion_scale));
+            .and_then(|()| self.draw_start_shadow())
+            .and_then(|()| self.draw_start_frame());
         if let Err(error) = drawn {
             self.note_render_failure("Start draw failed", &error);
             self.hide_start_now();

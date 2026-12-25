@@ -92,7 +92,6 @@ impl OwnedPath {
     }
 
     /// An arc to `to` along an ellipse of `radii`, turned `rotation` degrees.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no mark is drawn with an arc"))]
     pub fn arc_to(
         &mut self,
         to: LogicalPoint,

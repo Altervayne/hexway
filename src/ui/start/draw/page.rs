@@ -36,8 +36,10 @@ impl Start {
         let slots = self.preview_slots();
         if self.arrange.editing {
             // A tab panel's well holds its own dots.
-            let wells: Vec<LogicalRect> = self.panels.strips.iter().map(|(_, strip)| strip.well).collect();
-            self.draw_edit_grid(context, palette, body, &wells)?;
+            let mut bare: Vec<LogicalRect> = self.panels.strips.iter().map(|(_, strip)| strip.well).collect();
+            bare.extend(self.seen_through(palette, slots.iter().map(|slot| slot.placed.bounds(body.left, body.top))));
+            bare.extend(self.seen_through(palette, self.add_tile_place().into_iter()));
+            self.draw_edit_grid(context, palette, body, &bare)?;
         }
         if let Some(bounds) = self.add_tile_place() {
             self.draw_add_tile(context, palette, bounds)?;

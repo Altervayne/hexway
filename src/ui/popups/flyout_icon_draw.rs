@@ -72,7 +72,7 @@ impl WindowFlyout {
             &initial.to_string(),
             style,
             bounds,
-            palette.text_secondary,
+            self.raised_palette(palette).text_secondary,
             TextAlignment::Center,
         )
     }

@@ -40,6 +40,11 @@ impl Start {
         Ok(())
     }
 
+    /// Whether the account stands on a plate: pressed, or its menu open.
+    fn account_is_lit(&self) -> bool {
+        self.pressed == Some(Target::Account) || self.arrange.menu.as_ref().is_some_and(|menu| menu.is_account())
+    }
+
     /// The avatar in the head's slot; records whether its picture is missing.
     pub(super) fn draw_head_avatar(&mut self, context: &mut RenderContext<'_>, palette: &Palette, head: &HeadGeometry) -> Result<(), RenderError> {
         let slot = head.avatar;
@@ -78,7 +83,7 @@ impl Start {
             BarStyle::Console => TextStyle::Label,
         };
         let sub_ink = match self.style {
-            BarStyle::Premium => palette.text_secondary,
+            BarStyle::Premium => self.plate_palette(palette, self.account_is_lit()).text_secondary,
             BarStyle::Console => palette.text_tertiary,
         };
         let lines = if rest.is_empty() { 1.0 } else { 2.0 };

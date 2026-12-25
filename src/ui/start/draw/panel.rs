@@ -31,8 +31,9 @@ impl Start {
     ) -> Result<(), RenderError> {
         let bounds = geometry.frame;
         let pixel = context.dpi_scale().device_pixel();
-        match self.style {
-            BarStyle::Premium => {
+        match (self.style, self.glass_under(palette)) {
+            (_, Some(glass)) => self.draw_glass_panel(context, geometry, glass)?,
+            (BarStyle::Premium, None) => {
                 let fill = Fill::VerticalGradient {
                     top: palette.raised_top,
                     bottom: palette.raised_bottom,
@@ -64,12 +65,14 @@ impl Start {
                     )?;
                 }
             }
-            BarStyle::Console => context.fill_shape(
+            (BarStyle::Console, None) => context.fill_shape(
                 &panel_shape(self.style, bounds),
                 Fill::Solid(palette.surface_raised),
             )?,
         }
-        fill_panel_part(context, self.style, self.flush_edge, bounds, geometry.side, palette.surface_base)?;
+        if self.glass_under(palette).is_none() {
+            fill_panel_part(context, self.style, self.flush_edge, bounds, geometry.side, palette.surface_base)?;
+        }
         let scale = context.dpi_scale();
         let divider = match geometry.side.left == bounds.left {
             true => scale.snap(geometry.side.right) - pixel,
@@ -99,6 +102,9 @@ impl Start {
     ) -> Result<(), RenderError> {
         let pixel = context.dpi_scale().device_pixel();
         match (self.style, self.flush_edge) {
+            _ if self.glass_under(palette).is_some() => {
+                self.glass_under(palette).map_or(Ok(()), |glass| self.draw_glass_edge(context, bounds, glass))?;
+            }
             (BarStyle::Console, _) => {
                 context.outline_shape(&panel_shape(self.style, bounds), palette.stroke_strong)?;
                 self.draw_brackets(context, palette, bounds, pixel)?;

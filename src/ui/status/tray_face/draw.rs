@@ -30,7 +30,12 @@ pub struct TrayFacePainter<'a> {
 impl TrayPanel {
     /// The painter for a frame of the face in `palette`.
     pub fn painter<'a>(&'a self, palette: &'a Palette) -> TrayFacePainter<'a> {
-        TrayFacePainter { panel: self, palette }
+        TrayFacePainter { panel: self, palette: self.frame.ground_palette(palette) }
+    }
+
+    /// Whether its outline is one glass can be cut to.
+    pub(in crate::ui::status) fn takes_glass(&self) -> bool {
+        self.style == BarStyle::Premium
     }
 
     fn draw(&self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {
