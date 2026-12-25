@@ -12,8 +12,8 @@
 use super::super::AppState;
 use crate::app::session_end::SessionEndWork;
 use crate::app::takeover::{
-    BY_START, HELD, Settled, WayBack, hold_stands, lock_held_detail, may_take, may_take_by_itself, restore_held, restore_on_panic, settle,
-    settled_detail, this_installation,
+    BY_START, HELD, Settled, WayBack, hold_stands, lock_held_detail, may_take, may_take_by_itself, note_session_end, restore_held,
+    restore_on_panic, settle, settled_detail, this_installation,
 };
 use crate::config::{RecordRead, RestoreFile, default_restore_path};
 use crate::platform::{SettleLock, ShellWorkMark, own_process, process_runs, set_session_end_action, trace_start, windows_build};
@@ -22,9 +22,10 @@ use crate::ui::settings_copy as copy;
 
 impl AppState {
     /// Give the taskbar back on a panic on this thread and at the session's
-    /// end, whenever Hexway holds it then.
+    /// end, whenever Hexway holds it then, the record told of that end first.
     pub(in crate::app::state) fn guard_taskbar(&self) {
         restore_on_panic();
+        set_session_end_action(SessionEndWork::NoteTaskbarEnd.rank(), note_session_end);
         set_session_end_action(SessionEndWork::RestoreTaskbar.rank(), || {
             if restore_held(WayBack::SessionEnd).is_some_and(|back| !back.put_back) {
                 eprintln!("hexway: the Windows taskbar's auto-hide could not be put back before the session ended");

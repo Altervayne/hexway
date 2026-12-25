@@ -100,6 +100,15 @@ impl HeldSlot {
         slot.is_some() || self.2.load(Ordering::SeqCst) > 0
     }
 
+    /// Note in the record, with the hands `hands_for` makes for the hold, that
+    /// the hold kept ends as `way`, and keep it: its give-back comes next.
+    /// Returns whether one is kept.
+    pub(in crate::app) fn note_end_with<Hands: ShellHands>(&self, way: WayBack, hands_for: impl FnOnce(&Held) -> Hands) -> bool {
+        // Not written under the slot's lock, which a panic there would ask for.
+        let held = self.slot().clone();
+        held.map(|held| hands_for(&held).note_end(way.last_end())).is_some()
+    }
+
     /// Give the taskbar back with the hands `hands_for` makes for the hold,
     /// as `way`, when a hold is kept.
     pub(in crate::app) fn give_back_with<Hands: ShellHands>(
@@ -123,12 +132,25 @@ pub(in crate::app) static HELD: HeldSlot = HeldSlot::new();
 /// The panic hook is set once.
 static HOOK: Once = Once::new();
 
+/// The guard's own hands for `held`.
+fn hands_of(held: &Held) -> ProcessHands {
+    ProcessHands::new(RestoreFile::new(held.record.clone()), held.installation.clone())
+}
+
+/// The session ends: the record says so before anything asks or waits for
+/// Explorer, so a Hexway Windows ends before the taskbar is back still counts
+/// as signed out, whoever settles the hold. Only once Windows says it ends for
+/// certain, and only right before the give-back, which writes the release: a
+/// Hexway that outlives this holds nothing the note could speak for.
+pub(in crate::app) fn note_session_end() {
+    HELD.note_end_with(WayBack::SessionEnd, hands_of);
+}
+
 /// Give the taskbar back as `way` with the guard's own hands, when a hold is
 /// kept: the record's file, and Explorer told to gather the tray's icons.
 pub(in crate::app) fn restore_held(way: WayBack) -> Option<GiveBack> {
     let _giving_back = HELD.holds().then(ShellWorkMark::begin);
-    let back =
-        HELD.give_back_with(way, |held| ProcessHands::new(RestoreFile::new(held.record.clone()), held.installation.clone()))?;
+    let back = HELD.give_back_with(way, hands_of)?;
     // A panic can come while its thread holds the trace's lock: a panicking
     // thread writes no line, and the app's follow-up says the give-back.
     if !thread::panicking() {

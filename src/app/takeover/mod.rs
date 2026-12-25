@@ -65,7 +65,7 @@ pub use recovery::Settled;
 pub(in crate::app) use record_watch::{EndStep, RecordWatch, RecordWatchSide, record_gone};
 pub(in crate::app) use probe_check::{ProbeVerdict, judge_icon_probes, probe_verdict_word, touch_inconclusive_line};
 pub(in crate::app) use recovery::{SETTLE_BOUND, may_take, may_take_by_itself, settle};
-pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
+pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, note_session_end, restore_held, restore_on_panic};
 pub(in crate::app) use settle_again::{DueStep, GiveBackDue, SETTLE_LOOK_EVERY, hold_stands, settle_again_within};
 pub(in crate::app) use start_retry::{RetryStep, StartRetry, explorer_starting};
 #[cfg(test)]

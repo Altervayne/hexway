@@ -11,7 +11,7 @@ use super::recorder_harness::{HERE, Recorder, steps};
 use super::recovery::{SETTLE_BOUND, Settled, may_take, may_take_by_itself, settle};
 use super::restore_guard::{Held, HeldSlot};
 use super::settle_again::{hold_stands, settle_again};
-use super::way_back::{RETRY_AFTER, WayBack, give_back};
+use super::way_back::{RETRY_AFTER, ShellHands, WayBack, give_back};
 use crate::config::scratch::ScratchDirectory;
 use crate::config::{Hold, LastEnd, RecordRead, RestoreFile};
 use crate::platform::TASKBAR_CALL_BOUND;
@@ -61,6 +61,98 @@ fn a_hexway_ended_with_no_give_back_is_recorded_as_its_settler_takes_it() {
     settle(&mut settling, &read, WayBack::Guardian.last_end(), |_, _| false);
     assert_eq!(last_end(&path), Some(LastEnd::Crash));
     assert!(!may_take_by_itself(last_end(&path)));
+}
+
+/// A hold in `slot`, on the record at `path`.
+fn hold_in(slot: &HeldSlot, path: &Path) {
+    RestoreFile::new(path.to_path_buf()).write_hold(HERE, &HOLD).expect("held");
+    slot.note(Held { hold: HOLD, record: path.to_path_buf(), installation: HERE.to_owned() });
+}
+
+/// `settler` settles what the record at `path` holds, its Hexway gone, and how
+/// the hold then reads as ended.
+fn settled_by(path: &Path, settler: WayBack) -> Option<LastEnd> {
+    let mut settling = hands_on(path, 0);
+    let read = settling.read_record();
+    assert_eq!(settle(&mut settling, &read, settler.last_end(), |_, _| false), Settled::Restored { checked: true });
+    last_end(path)
+}
+
+#[test]
+fn a_hexway_windows_ends_during_a_sign_out_leaves_a_clean_end_whoever_settles_it() {
+    let folder = ScratchDirectory::new("record_end_sign_out");
+    for settler in [WayBack::NextLaunch, WayBack::Guardian, WayBack::Hang] {
+        let path = folder.path.join(format!("{settler:?}.ini"));
+        let slot = HeldSlot::new();
+        hold_in(&slot, &path);
+        let noted = slot.note_end_with(WayBack::SessionEnd, |held| hands_on(&held.record, 0));
+        assert!(noted && slot.holds(), "the give-back is still to come");
+        let end = settled_by(&path, settler);
+        assert_eq!(end, Some(LastEnd::Clean), "ended before its give-back, settled by {settler:?}");
+        assert!(may_take_by_itself(end));
+    }
+}
+
+#[test]
+fn a_crash_a_hang_or_an_end_nobody_saw_with_no_sign_out_leaves_the_choice_to_the_person() {
+    let folder = ScratchDirectory::new("record_end_unclean");
+    for (settler, end) in [
+        (WayBack::NextLaunch, LastEnd::Unknown),
+        (WayBack::Guardian, LastEnd::Crash),
+        (WayBack::Hang, LastEnd::Hang),
+    ] {
+        let path = folder.path.join(format!("{settler:?}.ini"));
+        hold_in(&HeldSlot::new(), &path);
+        assert_eq!(settled_by(&path, settler), Some(end));
+        assert!(!may_take_by_itself(Some(end)));
+    }
+}
+
+#[test]
+fn a_noted_sign_out_says_nothing_of_a_later_hold_nor_of_a_panic_before_its_give_back() {
+    let folder = ScratchDirectory::new("record_end_cancelled");
+    // Another app keeps the session: Hexway lives on, its taskbar given back,
+    // whether Explorer confirmed it or not, and takes it again later.
+    for sets_ignored in [0, 2] {
+        let path = folder.path.join(format!("lives-on-{sets_ignored}.ini"));
+        let slot = HeldSlot::new();
+        hold_in(&slot, &path);
+        slot.note_end_with(WayBack::SessionEnd, |held| hands_on(&held.record, 0));
+        let back = slot.give_back_with(WayBack::SessionEnd, |held| hands_on(&held.record, sets_ignored));
+        assert_eq!(back.map(|back| back.recorded), Some(sets_ignored == 0));
+        assert!(!slot.holds());
+        hold_in(&slot, &path);
+        assert_eq!(settled_by(&path, WayBack::Guardian), Some(LastEnd::Crash), "a crash of the later hold");
+    }
+    for (sets_ignored, name) in [(0, "panic.ini"), (2, "panic-unconfirmed.ini")] {
+        let path = folder.path.join(name);
+        let slot = HeldSlot::new();
+        hold_in(&slot, &path);
+        slot.note_end_with(WayBack::SessionEnd, |held| hands_on(&held.record, 0));
+        let back = slot.give_back_with(WayBack::Panic, |held| hands_on(&held.record, sets_ignored));
+        let end = if back.is_some_and(|back| back.recorded) { last_end(&path) } else { settled_by(&path, WayBack::NextLaunch) };
+        assert_eq!(end, Some(LastEnd::Crash), "{name}");
+    }
+}
+
+#[test]
+fn the_session_s_end_is_noted_first_asks_nothing_of_explorer_and_only_once_it_is_certain() {
+    let slot = HeldSlot::new();
+    assert!(!slot.note_end_with(WayBack::SessionEnd, |_| -> Recorder { panic!("nothing held, nothing written") }));
+
+    let folder = ScratchDirectory::new("record_end_first");
+    let path = folder.path.join("shell-restore.ini");
+    hold_in(&slot, &path);
+    let mut hands = hands_on(&path, 0);
+    hands.note_end(WayBack::SessionEnd.last_end());
+    assert_eq!(steps(&hands), ["ended Clean"]);
+
+    let start = include_str!("../state/takeover/takeover_start.rs");
+    assert!(start.contains("set_session_end_action(SessionEndWork::NoteTaskbarEnd.rank(), note_session_end);"));
+    let messages = include_str!("../../platform/system_messages.rs");
+    assert!(messages.contains("WM_QUERYENDSESSION => LRESULT(1),"), "a question that may still be taken back writes nothing");
+    let ends = messages.split_once("WM_ENDSESSION => {").expect("the session's end").1;
+    assert!(ends.trim_start().starts_with("if wparam.0 != 0 && is_host_window(window) {\n                run_session_end_action();"));
 }
 
 #[test]

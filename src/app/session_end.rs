@@ -1,5 +1,7 @@
-//! What Hexway does when Windows ends the session, in order: a recording is
-//! asked to stop first, so its file finishes while the rest runs; the icon
+//! What Hexway does when Windows ends the session, in order: the record of the
+//! Windows taskbar Hexway hides says first that the session ended it, since the
+//! process may be gone before the taskbar is back; a recording is
+//! asked to stop next, so its file finishes while the rest runs; the icon
 //! cache is told to stop next, so it starts no save of a file it can
 //! rebuild while the session ends, and nothing waits on it; the icon
 //! recheck after it, so it asks the shell for nothing more; Bluetooth
@@ -15,6 +17,7 @@
 /// One piece of work at session end, in the order it runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum SessionEndWork {
+    NoteTaskbarEnd,
     StopRecording,
     StopIconCache,
     StopIconRecheck,
@@ -33,18 +36,19 @@ impl SessionEndWork {
     /// The rank it runs at: lower first.
     pub(in crate::app) fn rank(self) -> u32 {
         match self {
-            SessionEndWork::StopRecording => 0,
-            SessionEndWork::StopIconCache => 1,
-            SessionEndWork::StopIconRecheck => 2,
-            SessionEndWork::RestoreBluetooth => 3,
-            SessionEndWork::RestoreTaskbar => 4,
-            SessionEndWork::SaveSettings => 5,
-            SessionEndWork::SaveHexpick => 6,
-            SessionEndWork::SaveHexspan => 7,
-            SessionEndWork::SaveHexsnap => 8,
-            SessionEndWork::SaveHexboard => 9,
-            SessionEndWork::AwaitRecording => 10,
-            SessionEndWork::SaveClipboard => 11,
+            SessionEndWork::NoteTaskbarEnd => 0,
+            SessionEndWork::StopRecording => 1,
+            SessionEndWork::StopIconCache => 2,
+            SessionEndWork::StopIconRecheck => 3,
+            SessionEndWork::RestoreBluetooth => 4,
+            SessionEndWork::RestoreTaskbar => 5,
+            SessionEndWork::SaveSettings => 6,
+            SessionEndWork::SaveHexpick => 7,
+            SessionEndWork::SaveHexspan => 8,
+            SessionEndWork::SaveHexsnap => 9,
+            SessionEndWork::SaveHexboard => 10,
+            SessionEndWork::AwaitRecording => 11,
+            SessionEndWork::SaveClipboard => 12,
         }
     }
 }
@@ -64,8 +68,9 @@ mod tests {
     }
 
     #[test]
-    fn a_recording_is_asked_to_stop_before_anything_and_waited_for_after_the_settings_and_before_the_clipboard() {
+    fn the_taskbar_s_end_is_noted_before_anything_and_a_recording_stopped_next_and_waited_for_before_the_clipboard() {
         let every = [
+            SessionEndWork::NoteTaskbarEnd,
             SessionEndWork::StopRecording,
             SessionEndWork::StopIconCache,
             SessionEndWork::StopIconRecheck,
