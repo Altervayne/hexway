@@ -15,20 +15,29 @@
 
 // Submodules.
 #[cfg(test)]
+mod doubt_end_tests;
+#[cfg(test)]
+mod doubt_tests;
+#[cfg(test)]
 mod fake_clipboard;
 mod last_copy;
 #[cfg(test)]
 mod late_render_tests;
+mod look;
 #[cfg(test)]
 mod loop_script;
 mod markers;
 mod owner;
 #[cfg(test)]
 mod private_station;
+#[cfg(test)]
+mod race_tests;
 mod queue;
 mod read;
 mod recheck;
+mod rule_history;
 mod rules;
+mod shared;
 mod source;
 #[cfg(test)]
 mod station_programs;
@@ -58,8 +67,8 @@ pub use write::{WriteAnswer, WriteFailure, WriteOrder};
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -69,9 +78,10 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 // -- Crate Imports --
 use super::bounded_join::join_by;
+use super::clipboard::clipboard_sequence;
 use super::reserved_messages::CLIPBOARD_ORDER_MESSAGE;
 use super::worker_wakeup::WorkerPoster;
-use queue::CaptureQueue;
+use shared::Shared;
 
 const THREAD_NAME: &str = "clipboard";
 /// How long a drop waits for the thread.
@@ -101,56 +111,6 @@ pub enum WatchOrder {
     /// Read the clipboard if it changed since the watch last looked: a
     /// change made while the PC slept.
     Look,
-}
-
-/// What the owner of the watch and its thread share.
-#[derive(Default)]
-struct Shared {
-    /// Swapped whole on a change, so the thread holds the lock for a moment
-    /// only.
-    rules: RwLock<Arc<WatchRules>>,
-    orders: Mutex<Vec<WatchOrder>>,
-    /// The item to put on the clipboard, the newest asked for.
-    write: Mutex<Option<WriteOrder>>,
-    written: Mutex<Vec<WriteAnswer>>,
-    queue: Mutex<CaptureQueue>,
-    stopping: AtomicBool,
-    /// New rules took captures out of the queue, which may be rendered again.
-    cleared: AtomicBool,
-    /// The bits of the thread's window, zero until it listens.
-    window: AtomicIsize,
-    /// Windows refused the thread what it listens with.
-    failed: AtomicBool,
-}
-
-impl Shared {
-    fn with_rules(rules: WatchRules) -> Arc<Shared> {
-        Arc::new(Shared { rules: RwLock::new(Arc::new(rules)), ..Shared::default() })
-    }
-
-    /// The rules in force; none when they cannot be read, and then nothing is
-    /// recorded.
-    fn rules(&self) -> Option<Arc<WatchRules>> {
-        self.rules.read().ok().map(|rules| Arc::clone(&rules))
-    }
-
-    fn stopping(&self) -> bool {
-        self.stopping.load(Ordering::SeqCst)
-    }
-
-    /// The oldest order not carried out yet.
-    fn take_order(&self) -> Option<WatchOrder> {
-        let mut orders = self.orders.lock().ok()?;
-        (!orders.is_empty()).then(|| orders.remove(0))
-    }
-
-    fn take_write(&self) -> Option<WriteOrder> {
-        self.write.lock().ok()?.take()
-    }
-
-    fn write_waits(&self) -> bool {
-        self.write.lock().is_ok_and(|write| write.is_some())
-    }
 }
 
 /// The clipboard, watched.
@@ -198,13 +158,16 @@ impl ClipboardWatch {
     }
 
     /// Follow `rules` from now on: the captures waiting that they leave out
-    /// are gone when this returns, and a copy being read is judged by them.
+    /// are gone when this returns, and a copy being read is judged by them. One
+    /// not looked at yet answers to the rules it was made under too.
     pub fn set_rules(&self, rules: WatchRules) {
+        self.set_rules_at(rules, &clipboard_sequence);
+    }
+
+    /// `set_rules` over the clipboard whose number `sequence` reads.
+    fn set_rules_at(&self, rules: WatchRules, sequence: &dyn Fn() -> u32) {
         let rules = Arc::new(rules);
-        let now = Arc::clone(&rules);
-        let previous = self.shared.rules.write().map(|mut held| std::mem::replace(&mut *held, now));
-        // Freed outside the lock.
-        drop(previous);
+        self.shared.replace_rules(&rules, sequence);
         // After the rules: a capture handed over in between was judged by the
         // old ones and is in the queue by now.
         if let Ok(mut queue) = self.shared.queue.lock() {

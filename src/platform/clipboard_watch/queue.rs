@@ -59,17 +59,19 @@ impl CaptureQueue {
         self.dropped += 1;
     }
 
-    /// Remove what `rules` leave out, counted nowhere. Returns whether any
-    /// capture went whole.
+    /// Remove what `rules` leave out, counted nowhere. Returns whether
+    /// anything went.
     pub(super) fn keep_within(&mut self, rules: &WatchRules) -> bool {
-        let before = self.waiting.len();
+        let formats = |capture: &Capture| capture.formats.len() + capture.too_large.len();
+        let count = |waiting: &VecDeque<(Capture, Origin)>| waiting.iter().map(|(capture, _)| 1 + formats(capture)).sum::<usize>();
+        let before = count(&self.waiting);
         let waiting = std::mem::take(&mut self.waiting);
         self.waiting = waiting
             .into_iter()
             .filter_map(|(capture, origin)| Some((capture.within(decide(rules, false, &origin)?)?, origin)))
             .collect();
         self.bytes = self.waiting.iter().map(|(capture, _)| capture.size()).sum();
-        self.waiting.len() < before
+        count(&self.waiting) < before
     }
 
     pub(super) fn take(&mut self) -> Captures {

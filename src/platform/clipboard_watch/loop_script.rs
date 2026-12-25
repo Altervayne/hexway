@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::fake_clipboard::{AT_START, FakeClipboard};
+use super::owner::Origin;
 use super::read::{Capture, CapturedFormat};
 use super::source::ClipboardFormat;
 use super::watch_loop::{ChangeWait, Woken, watch_clipboard};
@@ -73,7 +74,8 @@ pub(super) fn excluding() -> WatchRules {
     WatchRules { excluded: vec!["vault.exe".to_owned()], ..keeping_all() }
 }
 
-/// The watch over `clipboard`, which held number `AT_START` as it began.
+/// The watch over `clipboard`, which held number `AT_START` as it began, of
+/// the program that owns it.
 pub(super) fn watch(shared: &Arc<Shared>, clipboard: &FakeClipboard, steps: Vec<Step<'_>>) -> Watched {
     let script = Script { clipboard, steps: RefCell::new(steps), limits: RefCell::default() };
     let wakes = Cell::new(0);
@@ -81,7 +83,9 @@ pub(super) fn watch(shared: &Arc<Shared>, clipboard: &FakeClipboard, steps: Vec<
         assert!(!clipboard.is_open(), "the clipboard closes before anyone hears of it");
         wakes.set(wakes.get() + 1);
     };
-    watch_clipboard(shared, (clipboard, clipboard), &script, &wake, AT_START);
+    let mut origin = Origin::default();
+    origin.note(clipboard);
+    watch_clipboard(shared, (clipboard, clipboard), &script, &wake, (AT_START, origin));
     assert!(!clipboard.is_open(), "an open is always closed");
     let taken = shared.queue.lock().unwrap().take();
     let written = std::mem::take(&mut *shared.written.lock().unwrap());

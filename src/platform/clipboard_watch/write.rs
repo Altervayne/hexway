@@ -190,8 +190,8 @@ pub(super) fn ready_write(writer: &dyn ClipboardWriter, order: WriteOrder) -> Re
 /// Why `write` did not write.
 pub(super) enum NotDone {
     Failed(WriteFailure),
-    /// The watch has not looked at what the clipboard held at the pick: it does
-    /// first, or that copy would be lost to the history.
+    /// The watch has not looked at what the clipboard holds: it does first, or
+    /// that copy would be lost to the history.
     Newer(ReadyWrite),
 }
 
@@ -228,11 +228,12 @@ pub(super) fn write(
         Err(CopyFailure::Failed(code)) => return failed(WriteFailure::Refused(code)),
     }
     let _open = Opened(clipboard);
-    if clipboard.sequence() != picked_over {
-        return failed(WriteFailure::Overtaken);
-    }
+    // Only a look tells a new copy from the one picked over, rendered.
     if ![0, seen].contains(&clipboard.sequence()) {
         return Err(NotDone::Newer(write));
+    }
+    if clipboard.sequence() != picked_over {
+        return failed(WriteFailure::Overtaken);
     }
     if let Err(code) = writer.empty() {
         return failed(WriteFailure::Refused(code));

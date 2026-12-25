@@ -17,7 +17,7 @@ use windows::Win32::System::Ole::{CF_DIB, CF_DIBV5, CF_HDROP, CF_UNICODETEXT};
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
-use super::owner::{Owner, clipboard_owner, clipboard_owner_hung, front_program, in_remote_session, window_lives};
+use super::owner::{Owner, clipboard_owner, clipboard_owner_hung, front_program, in_remote_session, window_answers};
 use crate::platform::clipboard::{HISTORY_ALLOWED, clipboard_sequence};
 use crate::platform::most_recent_error_code;
 
@@ -62,8 +62,9 @@ pub(super) trait ClipboardSource {
     /// Whether the program owning the clipboard is not responding, and would
     /// hold a read for as long as Windows waits.
     fn owner_hung(&self) -> bool;
-    /// Whether the window of `owner` is still there.
-    fn window_lives(&self, owner: &Owner) -> bool;
+    /// Whether the window of `owner` is still there and handles a message
+    /// soon, which one that is closing does not.
+    fn window_answers(&self, owner: &Owner) -> bool;
     /// How many formats the clipboard lists, the ones Windows derives from
     /// others included.
     fn listed(&self) -> u32;
@@ -164,8 +165,8 @@ impl ClipboardSource for WindowsClipboard {
         clipboard_owner_hung()
     }
 
-    fn window_lives(&self, owner: &Owner) -> bool {
-        window_lives(owner)
+    fn window_answers(&self, owner: &Owner) -> bool {
+        window_answers(owner)
     }
 
     fn listed(&self) -> u32 {

@@ -20,6 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::PCWSTR;
 
 // -- Crate Imports --
+use super::owner::{Owner, clipboard_owner};
 use super::private_station::{assert_private, enter_thread};
 use super::source::{registered, with_block};
 use super::watch_thread::MessageWindow;
@@ -160,6 +161,25 @@ fn program_promising(formats: Vec<u32>, closing: Closing) -> MessageWindow {
     copy(window.0, || formats.iter().copied().for_each(promise));
     PROMISED.set((formats, closing));
     window
+}
+
+/// A program that copies and closes `times` times on a thread of its own: it
+/// says who owns the clipboard, then closes that window once told to.
+pub(super) fn closing_program(times: usize) -> (JoinHandle<()>, Receiver<Owner>, Sender<()>) {
+    let (copied_sender, copied) = channel();
+    let (close, told) = channel();
+    let closing = std::thread::spawn(move || {
+        enter_thread();
+        for _ in 0..times {
+            let window = late_program();
+            copied_sender.send(clipboard_owner().expect("it owns its copy")).expect("the test listens");
+            while told.try_recv().is_err() {
+                pump(1);
+            }
+            drop(window);
+        }
+    });
+    (closing, copied, close)
 }
 
 /// Handle this thread's messages for `milliseconds`.

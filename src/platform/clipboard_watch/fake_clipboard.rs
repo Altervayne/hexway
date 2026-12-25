@@ -27,7 +27,7 @@ pub(super) enum Call {
     Put(Part),
 }
 
-type During = Box<dyn Fn(&FakeClipboard) + Send>;
+pub(super) type During = Box<dyn Fn(&FakeClipboard) + Send>;
 
 #[derive(Default)]
 pub(super) struct FakeClipboard {
@@ -38,6 +38,14 @@ pub(super) struct FakeClipboard {
     pub(super) hung: Cell<bool>,
     /// The last owner's window is gone.
     pub(super) gone: Cell<bool>,
+    /// The last owner's window handles no message.
+    pub(super) silent: Cell<bool>,
+    /// The one window that answers though the others are silent.
+    pub(super) answering: Cell<Option<isize>>,
+    /// How often a window was asked for an answer.
+    pub(super) pings: Cell<usize>,
+    /// Runs inside each of those, before the answer.
+    pub(super) on_ping: Option<During>,
     /// How many formats Windows lists.
     pub(super) listed: Cell<u32>,
     pub(super) remote: Cell<bool>,
@@ -47,6 +55,12 @@ pub(super) struct FakeClipboard {
     pub(super) refusals: RefCell<Vec<u32>>,
     /// Runs inside each open that succeeds.
     pub(super) on_open: Option<During>,
+    /// Runs as the number is asked for, before the answer.
+    pub(super) on_sequence: Option<During>,
+    /// Run as the owner, or the count of formats, is asked for, before the
+    /// answer.
+    pub(super) on_owner: Option<During>,
+    pub(super) on_listed: Option<During>,
     /// Runs inside each read of a format.
     pub(super) on_read: Option<During>,
     /// The item it names; the inner `None` when its name does not read.
@@ -108,6 +122,10 @@ impl FakeClipboard {
 
     pub(super) fn mark(&self, marker: Marker, value: Option<u32>) {
         self.markers.borrow_mut().push((marker, value));
+    }
+
+    pub(super) fn unmark(&self) {
+        self.markers.borrow_mut().clear();
     }
 
     pub(super) fn calls(&self) -> Vec<Call> {
@@ -172,6 +190,9 @@ impl ClipboardWriter for FakeClipboard {
 
 impl ClipboardSource for FakeClipboard {
     fn sequence(&self) -> u32 {
+        if let Some(during) = &self.on_sequence {
+            during(self);
+        }
         self.sequence.get()
     }
 
@@ -184,6 +205,9 @@ impl ClipboardSource for FakeClipboard {
     }
 
     fn owner(&self) -> Option<Owner> {
+        if let Some(during) = &self.on_owner {
+            during(self);
+        }
         self.owner.borrow().clone()
     }
 
@@ -191,11 +215,19 @@ impl ClipboardSource for FakeClipboard {
         self.hung.get()
     }
 
-    fn window_lives(&self, _owner: &Owner) -> bool {
-        !self.gone.get()
+    fn window_answers(&self, owner: &Owner) -> bool {
+        assert!(!self.open.get(), "nobody is waited for while it is open");
+        self.pings.set(self.pings.get() + 1);
+        if let Some(during) = &self.on_ping {
+            during(self);
+        }
+        !self.gone.get() && (!self.silent.get() || self.answering.get() == Some(owner.window))
     }
 
     fn listed(&self) -> u32 {
+        if let Some(during) = &self.on_listed {
+            during(self);
+        }
         self.listed.get()
     }
 

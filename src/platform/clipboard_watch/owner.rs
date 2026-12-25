@@ -4,14 +4,21 @@
 //! can hide or close as soon as it has copied, so both are noted at every
 //! change of a burst, and all of them count.
 
+// -- Std Imports --
+use std::time::Duration;
+
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::DataExchange::GetClipboardOwner;
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetSystemMetrics, IsHungAppWindow, SM_REMOTESESSION};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetSystemMetrics, IsHungAppWindow, SM_REMOTESESSION, SMTO_NORMAL};
 
 // -- Crate Imports --
 use super::source::ClipboardSource;
 use crate::platform::foreign::{app_process, process_facts, process_of};
+use crate::platform::shell_wait::answers_ping;
+
+/// How long one message waits for a window's answer.
+const ANSWER_WAIT: Duration = Duration::from_millis(250);
 
 /// The window that owns the clipboard.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,10 +57,12 @@ impl Owner {
 }
 
 impl Origin {
-    /// Note who owns the clipboard and what is in front now.
+    /// Note who owns the clipboard and what is in front now. The owner of now
+    /// is the last of `owners`, seen before or not.
     pub(super) fn note(&mut self, clipboard: &dyn ClipboardSource) {
         self.remote_session = clipboard.remote_session();
-        if let Some(owner) = clipboard.owner().filter(|owner| !self.owners.contains(owner)) {
+        if let Some(owner) = clipboard.owner() {
+            self.owners.retain(|seen| *seen != owner);
             self.owners.push(owner);
         }
         if let Some(front) = clipboard.front().filter(|front| !self.fronts.contains(front)) {
@@ -61,10 +70,21 @@ impl Origin {
         }
     }
 
-    /// Count what was seen of `other` too.
+    /// Count what was seen of `other`, an earlier origin, too.
     pub(super) fn join(&mut self, other: &Origin) {
-        self.owners.extend(other.owners.iter().filter(|owner| !self.owners.contains(owner)).cloned().collect::<Vec<_>>());
+        let older = other.owners.iter().filter(|owner| !self.owners.contains(owner)).cloned();
+        self.owners = older.chain(self.owners.iter().cloned()).collect();
         self.fronts.extend(other.fronts.iter().filter(|front| !self.fronts.contains(front)).cloned().collect::<Vec<_>>());
+    }
+
+    /// This, with all that is known of the window that owned `earlier` last.
+    pub(super) fn with_window_of(mut self, earlier: &Origin) -> Origin {
+        let Some(last) = earlier.owners.last() else {
+            return self;
+        };
+        let owners = earlier.owners.iter().filter(|owner| owner.is_window_of(last)).cloned().collect();
+        self.join(&Origin { owners, ..Origin::default() });
+        self
     }
 
     pub(super) fn owner_programs(&self) -> impl Iterator<Item = &String> {
@@ -87,6 +107,13 @@ pub(super) fn clipboard_owner() -> Option<Owner> {
 /// Whether the window of `owner` is still there.
 pub(super) fn window_lives(owner: &Owner) -> bool {
     process_of(HWND(owner.window as *mut _)) == Some(owner.process)
+}
+
+/// Whether the window of `owner` is there and handles a message soon. One
+/// being destroyed handles none, but Windows reports what still waits for it
+/// as answered once it is gone: only a window there afterwards has answered.
+pub(super) fn window_answers(owner: &Owner) -> bool {
+    window_lives(owner) && answers_ping(owner.window, ANSWER_WAIT, SMTO_NORMAL) && window_lives(owner)
 }
 
 /// Whether Windows calls the window owning the clipboard not responding.

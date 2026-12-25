@@ -40,7 +40,13 @@ pub(super) struct ReadSet {
 }
 
 impl ReadSet {
+    pub(super) const EVERYTHING: ReadSet = ReadSet { rich: true, images: true, files: true };
     pub(super) const TEXT_ONLY: ReadSet = ReadSet { rich: false, images: false, files: false };
+
+    /// What both allow.
+    pub(super) fn and(self, other: ReadSet) -> ReadSet {
+        ReadSet { rich: self.rich && other.rich, images: self.images && other.images, files: self.files && other.files }
+    }
 
     pub(super) fn allows(self, format: ClipboardFormat) -> bool {
         match format {

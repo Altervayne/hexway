@@ -8,15 +8,14 @@
 
 // -- Std Imports --
 use std::cell::Cell;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::last_copy::LastCopy;
+use super::last_copy::{LastCopy, Seen};
 use super::markers::{kept_out, kept_out_when_open};
 use super::owner::Origin;
 use super::read::{Capture, Reading, read_copy};
-use super::rules::decide;
+use super::rules::ReadSet;
 use super::source::{ClipboardSource, Marker, Opened};
 use super::write::{ClipboardWriter, ReadyWrite};
 use super::write_turn::SameCopy;
@@ -29,7 +28,7 @@ use crate::platform::capture::open_with_schedule;
 const QUIET: Duration = Duration::from_millis(30);
 /// How many changes one burst waits through, so a program that never pauses
 /// is still read.
-const MOST_CHANGES: usize = 16;
+pub(super) const MOST_CHANGES: usize = 16;
 /// The pauses between the tries to open a clipboard another program holds.
 pub(super) const OPEN_PAUSES: [Duration; 5] = [
     Duration::from_millis(15),
@@ -60,7 +59,7 @@ pub(super) trait ChangeWait {
 }
 
 /// How one look at the clipboard ended.
-enum Look {
+pub(super) enum Look {
     Read(Capture),
     /// The rules or a marker leave it out; why is said nowhere.
     LeftOut,
@@ -76,22 +75,20 @@ enum Look {
 /// Read each change until the stop, leaving the captures in `shared` and
 /// calling `wake` after each, after each copy lost and after each item to
 /// write. `seen` is the sequence number of what the clipboard held as the
-/// watch began, which is never read.
+/// watch began, which is never read, and `origin` where that comes from.
 pub(super) fn watch_clipboard(
     shared: &Shared,
     (clipboard, writer): (&dyn ClipboardSource, &dyn ClipboardWriter),
     changes: &dyn ChangeWait,
     wake: &dyn Fn(SystemEvent),
-    seen: u32,
+    (seen, origin): (u32, Origin),
 ) {
     // Its program may still render it, long after this.
-    let mut origin = Origin::default();
-    origin.note(clipboard);
-    let last = Some(LastCopy::now(clipboard, origin, true));
-    let mut watcher = Watcher { shared, clipboard, writer, changes, wake, seen, last, same: SameCopy::numbered(seen), write: None };
-    if watcher.is_settled() {
-        watcher.last = None;
-    }
+    let last = Some(LastCopy::new(Seen { origin, kinds: ReadSet::TEXT_ONLY }, true));
+    let same = SameCopy::numbered(seen);
+    let (made_after, kinds) = (seen, ReadSet::EVERYTHING);
+    let mut watcher = Watcher { shared, clipboard, writer, changes, wake, seen, last, same, made_after, kinds, write: None };
+    watcher.note_closing();
     watcher.run();
 }
 
@@ -107,6 +104,10 @@ pub(super) struct Watcher<'a> {
     pub(super) last: Option<LastCopy>,
     /// The numbers the clipboard had with that copy on it.
     pub(super) same: SameCopy,
+    /// That copy was made at some number after this one.
+    pub(super) made_after: u32,
+    /// The kinds it may be read for, whatever the rules allow by now.
+    pub(super) kinds: ReadSet,
     /// An item to write once a newer copy was looked at.
     pub(super) write: Option<ReadyWrite>,
 }
@@ -114,8 +115,12 @@ pub(super) struct Watcher<'a> {
 impl Watcher<'_> {
     fn run(mut self) {
         let mut newer = false;
+        // What was seen of a copy is kept while the next look is still at it:
+        // its program can be gone by then.
+        let mut origin = Origin::default();
         loop {
             if !std::mem::take(&mut newer) {
+                self.shared.looked_at(self.seen);
                 match self.changes.wait(None) {
                     Woken::Changed => {}
                     Woken::TimedOut => continue,
@@ -128,7 +133,6 @@ impl Watcher<'_> {
                     Woken::Stopped => return,
                 }
             }
-            let mut origin = Origin::default();
             origin.note(self.clipboard);
             for _ in 1..MOST_CHANGES {
                 match self.changes.wait(Some(QUIET)) {
@@ -137,12 +141,11 @@ impl Watcher<'_> {
                     Woken::Stopped => return,
                 }
             }
-            origin.note(self.clipboard);
             match self.look(&mut origin) {
                 Look::Newer => newer = true,
                 Look::Stopped => return,
                 look => {
-                    self.settle(look, origin);
+                    self.settle(look, std::mem::take(&mut origin));
                     newer = self.write_waiting();
                 }
             }
@@ -155,47 +158,11 @@ impl Watcher<'_> {
         [0, self.seen].contains(&self.clipboard.sequence())
     }
 
-    /// Look at what the clipboard holds when it changed since the last look.
-    /// What was seen of the last copy joins `origin` when this is still it.
-    fn look(&mut self, origin: &mut Origin) -> Look {
-        if self.is_up_to_date() {
-            return Look::Nothing;
-        }
-        let sequence = self.clipboard.sequence();
-        let before = std::mem::replace(&mut self.seen, sequence);
-        self.same = SameCopy::numbered(sequence);
-        let cleared = self.shared.cleared.swap(false, Ordering::SeqCst);
-        let previous = self.last.take();
-        let moved = sequence.wrapping_sub(before);
-        if let Some(last) = previous.as_ref().filter(|last| last.is_still_there(self.clipboard, origin, moved)) {
-            if last.left_out || cleared {
-                self.last = previous.filter(|_| !self.is_settled());
-                return Look::Nothing;
-            }
-            origin.join(&last.origin);
-        }
-        let look = self.judge_and_read(sequence, origin);
-        if let Look::Newer = look {
-            // The next look measures the whole change from the same place.
-            self.seen = before;
-            self.last = previous;
-        } else if !self.is_settled() {
-            let left_out = matches!(look, Look::LeftOut);
-            self.last = Some(LastCopy::now(self.clipboard, origin.clone(), left_out));
-        }
-        look
-    }
-
-    /// Whether the copy looked at can no longer be rendered: nobody owns the
-    /// clipboard, and all its owner did as it went was seen.
-    fn is_settled(&self) -> bool {
-        self.clipboard.owner().is_none() && self.clipboard.sequence() == self.seen
-    }
-
     /// Judge the copy numbered `sequence` and read it when the rules allow.
-    fn judge_and_read(&mut self, sequence: u32, origin: &Origin) -> Look {
+    pub(super) fn judge_and_read(&mut self, sequence: u32, origin: &Origin) -> Look {
         let (shared, clipboard) = (self.shared, self.clipboard);
-        let verdict = || decide(&*shared.rules()?, false, origin);
+        let (made_after, kinds) = (self.made_after, self.kinds);
+        let verdict = || Some(shared.allowed(made_after, origin)?.and(kinds));
         // One that names an item may be that item put back. Its name is read
         // whatever keeps the rest out; what it is, the history knows.
         let named = self.writer.names_item();
@@ -268,7 +235,8 @@ impl Watcher<'_> {
         };
         // Read under the queue's lock: rules set after this clear the queue
         // themselves, and wait for it.
-        let set = self.shared.rules().and_then(|rules| decide(&rules, false, &origin));
+        let set = self.allowed(&origin);
+        self.narrow_last();
         let kept = match (set, capture) {
             (Some(set), Some(capture)) => capture.within(set).map(Some),
             (set, None) => set.map(|_| None),

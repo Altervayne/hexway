@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::fake_clipboard::{Call, FakeClipboard};
+use super::owner::Origin;
 use super::source::ClipboardFormat;
 use super::watch_loop::{ChangeWait, Woken, watch_clipboard};
 use super::{ClipboardWatch, Shared, WatchOrder, WatchRules};
@@ -63,7 +64,7 @@ fn watch_held_in_a_read() -> Held {
         }));
         let changes = OneChange { shared: &shared, changed: false.into() };
         let wakes = Cell::new(0);
-        watch_clipboard(&shared, (&clipboard, &clipboard), &changes, &|_| wakes.set(wakes.get() + 1), 1);
+        watch_clipboard(&shared, (&clipboard, &clipboard), &changes, &|_| wakes.set(wakes.get() + 1), (1, Origin::default()));
         let left = shared.queue.lock().unwrap().take().captures.len();
         let _ = ended_sender.send((clipboard.calls(), left, wakes.get()));
     });

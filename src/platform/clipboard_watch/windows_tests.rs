@@ -31,6 +31,11 @@ fn a_closing_program_records_nothing_left_out_however_it_renders() {
 }
 
 #[test]
+fn a_window_that_closes_answers_nothing_once_the_clipboard_is_taken_from_it() {
+    run_apart("a_closing_window_gives_no_answer");
+}
+
+#[test]
 fn an_item_put_back_is_there_whole_and_is_no_copy() {
     run_apart("an_item_is_written");
 }
@@ -53,7 +58,7 @@ mod parts {
         Closing, PATIENCE, copy, held, hung_program, late_program, paste, program_with_formats, pump, put_text, read_all, text,
     };
     use crate::platform::clipboard_watch::station_watch::{
-        SETTLES, assert_nothing, excluding_itself, start, wait_for_captures,
+        SETTLES, assert_closing_windows_are_silent, assert_nothing, excluding_itself, start, wait_for_captures,
     };
     use crate::platform::clipboard_watch::watch_thread::MessageWindow;
     use crate::platform::clipboard_watch::{
@@ -161,23 +166,24 @@ mod parts {
         drop(watch);
 
         for pasted_first in [true, false] {
+            let case = |when: &str| format!("{when} (pasted first: {pasted_first})");
             let watch = start(WatchRules { paused: true, ..keeping_all() });
             let window = late_program();
-            assert_nothing(&watch, "a copy during a pause");
+            assert_nothing(&watch, &case("a copy during a pause"));
             watch.set_rules(keeping_all());
             if pasted_first {
                 assert!(paste());
-                assert_nothing(&watch, "it is pasted after the pause");
+                assert_nothing(&watch, &case("it is pasted after the pause"));
             }
             drop(window);
-            assert_nothing(&watch, "its program closes after the pause");
+            assert_nothing(&watch, &case("its program closes after the pause"));
             let window = MessageWindow::create().expect("a window");
             copy(window.0, || put_text("new"));
             assert_eq!(wait_for_captures(&watch).captures.len(), 1, "the next copy is read");
             // The same window again, after a pause: a new copy all the same.
             watch.set_rules(WatchRules { paused: true, ..keeping_all() });
             copy(window.0, || put_text("paused"));
-            assert_nothing(&watch, "another copy during a pause");
+            assert_nothing(&watch, &case("another copy during a pause"));
             watch.set_rules(keeping_all());
             copy(window.0, || put_text("after"));
             assert_eq!(wait_for_captures(&watch).captures.len(), 1, "the same window's next copy is read");
@@ -219,6 +225,15 @@ mod parts {
             assert_eq!(taken.captures.len(), 1, "{count} formats: {taken:?}");
             assert_eq!(taken.captures[0].formats[0].bytes.len(), 8, "the next copy's text");
         }
+    }
+
+    #[test]
+    #[ignore = "a part of a test above, which runs it in a process of its own"]
+    fn a_closing_window_gives_no_answer() {
+        if !enter() {
+            return;
+        }
+        assert_closing_windows_are_silent(200);
     }
 
     #[test]

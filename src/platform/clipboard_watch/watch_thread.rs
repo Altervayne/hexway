@@ -17,7 +17,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
-use super::source::{ClipboardSource, WindowsClipboard};
+use super::look::held_at_start;
+use super::source::WindowsClipboard;
 use super::watch_loop::{ChangeWait, Woken, watch_clipboard};
 use super::{Shared, WatchOrder, WatchRefused};
 use crate::platform::{SystemEvent, most_recent_error_code};
@@ -85,15 +86,16 @@ pub(super) fn run_clipboard_thread(shared: &Shared, wake: &dyn Fn(SystemEvent)) 
     // The listener is the last made here, so it drops before its window.
     let made = MessageWindow::create().and_then(|window| {
         let clipboard = WindowsClipboard::new(window.0)?;
-        let seen = clipboard.sequence();
         let listener = Listener::add(&window)?;
-        Ok((window, clipboard, seen, listener))
+        // Once every change is reported: a copy made from here on is heard of.
+        let held = held_at_start(&clipboard);
+        Ok((window, clipboard, held, listener))
     });
     match made {
-        Ok((window, clipboard, seen, _listener)) => {
+        Ok((window, clipboard, held, _listener)) => {
             // Stored before the first wait looks for a stop and for orders.
             shared.window.store(window.0.0 as isize, Ordering::SeqCst);
-            watch_clipboard(shared, (&clipboard, &clipboard), &QueueWait { shared }, wake, seen);
+            watch_clipboard(shared, (&clipboard, &clipboard), &QueueWait { shared }, wake, held);
         }
         Err(code) => {
             shared.failed.store(true, Ordering::SeqCst);

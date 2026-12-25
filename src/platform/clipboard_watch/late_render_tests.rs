@@ -6,16 +6,17 @@ use std::sync::Arc;
 
 // -- Crate Imports --
 use super::fake_clipboard::{Call, FakeClipboard};
-use super::last_copy::LastCopy;
+use super::last_copy::{Change, LastCopy, Seen};
 use super::loop_script::{HELD, NOTEPAD, Step, VAULT, changed, excluding, keeping_all, quiet, watch, watch_one};
 use super::owner::Origin;
+use super::rules::ReadSet;
 use super::source::{ClipboardFormat, Marker};
 use super::watch_loop::Woken;
 use super::{ClipboardWatch, Shared, WatchRules};
 
 /// A copy of one text by window 1 of `owner`, `front` in front: the
 /// clipboard emptied, then one format.
-fn copied(owner: &str, front: &str) -> FakeClipboard {
+pub(super) fn copied(owner: &str, front: &str) -> FakeClipboard {
     let clipboard = FakeClipboard::with_text("secret");
     clipboard.copy_anew();
     clipboard.own(1, owner);
@@ -24,12 +25,12 @@ fn copied(owner: &str, front: &str) -> FakeClipboard {
 }
 
 /// `during` happens, then Windows says the clipboard changed.
-fn then<'a>(during: impl Fn() + 'a) -> Step<'a> {
+pub(super) fn then<'a>(during: impl Fn() + 'a) -> Step<'a> {
     (Woken::Changed, Box::new(during))
 }
 
 /// The clipboard's number moves by `by` while `front` is in front.
-fn moves<'a>(clipboard: &'a FakeClipboard, by: u32, front: &'a str) -> Step<'a> {
+pub(super) fn moves<'a>(clipboard: &'a FakeClipboard, by: u32, front: &'a str) -> Step<'a> {
     then(move || {
         clipboard.sequence.set(clipboard.sequence.get() + by);
         *clipboard.front.borrow_mut() = Some(front.to_owned());
@@ -37,13 +38,13 @@ fn moves<'a>(clipboard: &'a FakeClipboard, by: u32, front: &'a str) -> Step<'a> 
 }
 
 /// The owner is gone, with nothing left to render.
-fn leaves(clipboard: &FakeClipboard) {
+pub(super) fn leaves(clipboard: &FakeClipboard) {
     *clipboard.owner.borrow_mut() = None;
     clipboard.gone.set(true);
 }
 
 /// The owner renders what it promised and is gone.
-fn closes(clipboard: &FakeClipboard) -> Step<'_> {
+pub(super) fn closes(clipboard: &FakeClipboard) -> Step<'_> {
     then(|| {
         clipboard.sequence.set(clipboard.sequence.get() + 1);
         *clipboard.owner.borrow_mut() = None;
@@ -53,7 +54,7 @@ fn closes(clipboard: &FakeClipboard) -> Step<'_> {
 }
 
 /// A watch that has no thread of its own, for its orders and rules.
-fn watch_over(shared: &Arc<Shared>) -> ClipboardWatch {
+pub(super) fn watch_over(shared: &Arc<Shared>) -> ClipboardWatch {
     ClipboardWatch { shared: Arc::clone(shared), thread: None }
 }
 
@@ -72,7 +73,7 @@ fn a_copy_made_during_a_pause_stays_out_after_it() {
         let clipboard = copied(NOTEPAD, NOTEPAD);
         let shared = Shared::with_rules(WatchRules { paused: true, ..keeping_all() });
         let owner = watch_over(&shared);
-        let resumed: Step = (Woken::TimedOut, Box::new(|| owner.set_rules(keeping_all())));
+        let resumed: Step = (Woken::TimedOut, Box::new(|| owner.set_rules_at(keeping_all(), &|| clipboard.sequence.get())));
         let steps = vec![changed(), quiet(), resumed, if closing { closes(&clipboard) } else { moves(&clipboard, 1, NOTEPAD) }, quiet()];
         assert!(watch(&shared, &clipboard, steps).captures.is_empty());
         assert_eq!(clipboard.calls(), []);
@@ -86,7 +87,7 @@ fn a_new_copy_after_one_left_out_is_read() {
     let clipboard = copied(NOTEPAD, NOTEPAD);
     let shared = Shared::with_rules(WatchRules { paused: true, ..keeping_all() });
     let owner = watch_over(&shared);
-    let resumed: Step = (Woken::TimedOut, Box::new(|| owner.set_rules(keeping_all())));
+    let resumed: Step = (Woken::TimedOut, Box::new(|| owner.set_rules_at(keeping_all(), &|| clipboard.sequence.get())));
     let steps = vec![changed(), quiet(), resumed, moves(&clipboard, 5, NOTEPAD), quiet()];
     assert_eq!(watch(&shared, &clipboard, steps).captures.len(), 1);
 
@@ -113,9 +114,10 @@ fn a_copy_seen_half_written_stays_out_and_the_next_ones_are_read() {
     let clipboard = copied(NOTEPAD, NOTEPAD);
     let shared = Shared::with_rules(WatchRules { paused: true, ..keeping_all() });
     let owner = watch_over(&shared);
-    let resumed: Step = (Woken::TimedOut, Box::new(|| owner.set_rules(keeping_all())));
+    let resumed: Step = (Woken::TimedOut, Box::new(|| owner.set_rules_at(keeping_all(), &|| clipboard.sequence.get())));
     let rest = moves(&clipboard, 1, NOTEPAD);
-    let steps = vec![changed(), quiet(), resumed, rest, quiet(), moves(&clipboard, 5, NOTEPAD), quiet(), moves(&clipboard, 5, NOTEPAD), quiet()];
+    let next = || moves(&clipboard, 5, NOTEPAD);
+    let steps = vec![changed(), quiet(), resumed, rest, quiet(), next(), quiet(), next(), quiet()];
     assert_eq!(watch(&shared, &clipboard, steps).captures.len(), 2, "both new copies, and not the rest of the first");
 }
 
@@ -154,8 +156,8 @@ fn a_change_is_the_same_copy_when_it_moves_the_number_no_further_than_rendering_
     clipboard.own(1, NOTEPAD);
     let mut origin = Origin::default();
     origin.note(&clipboard);
-    let last = LastCopy::now(&clipboard, origin.clone(), true);
-    let seen = origin;
+    let last = LastCopy::new(Seen { origin: origin.clone(), kinds: ReadSet::TEXT_ONLY }, true);
+    let change = |listed, moved| last.change(&origin, (moved, listed), &|_| !clipboard.gone.get());
     // Text, an image, HTML or files alone, text and HTML, text and an image,
     // text and three private formats, 5, 8 and 20 formats, 20 with a text and
     // an image, then OLE copies of 1, 3 and 8.
@@ -163,19 +165,16 @@ fn a_change_is_the_same_copy_when_it_moves_the_number_no_further_than_rendering_
     // The same rendered, and the OLE copies flushed.
     let renders = [(4, 1), (3, 1), (1, 1), (5, 2), (7, 2), (7, 4), (5, 5), (8, 8), (20, 20), (25, 20), (6, 2), (10, 2), (15, 2)];
     for (listed, moved) in copies {
-        clipboard.listed.set(listed);
-        assert!(!last.is_still_there(&clipboard, &seen, moved), "a new copy listing {listed}");
+        assert_eq!(change(listed, moved), Change::New, "a new copy listing {listed}");
     }
     for (listed, moved) in renders {
-        clipboard.listed.set(listed);
-        assert!(last.is_still_there(&clipboard, &seen, moved), "{moved} rendered of {listed} listed");
+        assert_eq!(change(listed, moved), Change::Rendered, "{moved} rendered of {listed} listed");
     }
     // As its window closes: everything rendered, the clipboard emptied first,
     // and one format rendered while Windows takes the others off.
     leaves(&clipboard);
     for (listed, moved) in [(20, 20), (20, 21), (1, 2), (0, 1)] {
-        clipboard.listed.set(listed);
-        assert!(last.is_still_there(&clipboard, &seen, moved), "closing, {moved} for {listed} listed");
+        assert_ne!(change(listed, moved), Change::New, "closing, {moved} for {listed} listed");
     }
 }
 
@@ -205,7 +204,7 @@ fn a_pause_during_the_tries_or_a_read_leaves_the_copy_out() {
     *clipboard.refusals.borrow_mut() = vec![HELD];
     let shared = Shared::with_rules(keeping_all());
     let owner = watch_over(&shared);
-    let pause: Step = (Woken::TimedOut, Box::new(|| owner.set_rules(paused())));
+    let pause: Step = (Woken::TimedOut, Box::new(|| owner.set_rules_at(paused(), &|| clipboard.sequence.get())));
     let watched = watch(&shared, &clipboard, vec![changed(), quiet(), pause]);
     assert_eq!(clipboard.calls(), [Call::Open, Call::Open, Call::Close], "nothing is read");
     assert_eq!((watched.captures.len(), watched.dropped, watched.wakes), (0, 0, 0));
@@ -214,7 +213,7 @@ fn a_pause_during_the_tries_or_a_read_leaves_the_copy_out() {
     let mut clipboard = copied(NOTEPAD, NOTEPAD);
     let shared = Shared::with_rules(keeping_all());
     let owner = watch_over(&shared);
-    clipboard.on_read = Some(Box::new(move |_| owner.set_rules(paused())));
+    clipboard.on_read = Some(Box::new(move |clipboard| owner.set_rules_at(paused(), &|| clipboard.sequence.get())));
     let watched = watch(&shared, &clipboard, vec![changed(), quiet()]);
     assert_eq!((watched.captures.len(), watched.dropped, watched.wakes), (0, 0, 0));
 }
@@ -227,8 +226,8 @@ fn a_capture_cleared_by_a_pause_does_not_come_back_as_its_program_closes() {
     let pause_and_resume: Step = (
         Woken::TimedOut,
         Box::new(|| {
-            owner.set_rules(WatchRules { paused: true, ..keeping_all() });
-            owner.set_rules(keeping_all());
+            owner.set_rules_at(WatchRules { paused: true, ..keeping_all() }, &|| clipboard.sequence.get());
+            owner.set_rules_at(keeping_all(), &|| clipboard.sequence.get());
         }),
     );
     let steps = vec![changed(), quiet(), pause_and_resume, closes(&clipboard), quiet()];
@@ -245,7 +244,7 @@ fn an_app_excluded_after_its_copy_was_read_is_not_read_again_as_it_closes() {
         Woken::TimedOut,
         Box::new(|| {
             taken.set(owner.take_captures().captures.len());
-            owner.set_rules(excluding());
+            owner.set_rules_at(excluding(), &|| clipboard.sequence.get());
         }),
     );
     let steps = vec![changed(), quiet(), exclude, closes(&clipboard), quiet()];
@@ -281,7 +280,7 @@ fn a_copy_read_again_as_its_program_closed_still_belongs_to_that_program() {
     let clipboard = copied(VAULT, VAULT);
     let shared = Shared::with_rules(keeping_all());
     let owner = watch_over(&shared);
-    let exclude: Step = (Woken::TimedOut, Box::new(|| owner.set_rules(excluding())));
+    let exclude: Step = (Woken::TimedOut, Box::new(|| owner.set_rules_at(excluding(), &|| clipboard.sequence.get())));
     let taken: Step = (Woken::TimedOut, Box::new(|| drop(owner.take_captures())));
     let steps = vec![changed(), quiet(), taken, closes(&clipboard), quiet(), exclude];
     assert!(watch(&shared, &clipboard, steps).captures.is_empty(), "the new rules find it in the queue");

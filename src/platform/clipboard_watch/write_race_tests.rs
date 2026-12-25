@@ -3,12 +3,13 @@
 
 // -- Std Imports --
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 // -- Crate Imports --
 use super::fake_clipboard::{Call, FakeClipboard};
 use super::loop_script::{HELD, Step, asked, changed, failed, keeping_all, ordering, quiet, text_order, texts, watch, written};
 use super::watch_loop::Woken;
-use super::{WatchRules, WriteFailure, WriteOrder};
+use super::{Shared, WatchRules, WriteFailure, WriteOrder};
 
 #[test]
 fn a_copy_made_before_the_pick_is_kept_before_the_item_takes_its_place() {
@@ -96,4 +97,56 @@ fn a_copy_made_after_the_item_is_captured() {
     let steps = vec![asked(), (Woken::Changed, Box::new(copies)), quiet()];
     let watched = watch(&ordering(text_order(1)), &clipboard, steps);
     assert_eq!((texts(&watched), written(&watched)), (vec![&b"b\0"[..]], vec![1]));
+}
+
+#[test]
+fn a_copy_rendered_since_the_pick_is_no_newer_copy() {
+    // Before the watch hears of it, and just before the clipboard opens.
+    for (paused, opening) in [(false, false), (false, true), (true, false), (true, true)] {
+        let mut clipboard = FakeClipboard::with_text("b");
+        clipboard.copy_anew();
+        let picked_at = clipboard.sequence.get();
+        let renders = move |clipboard: &FakeClipboard| clipboard.sequence.set(picked_at + 1);
+        if opening {
+            // The watch opens it first to read, unless recording is paused.
+            let first = AtomicBool::new(!paused);
+            clipboard.on_open = Some(Box::new(move |clipboard| {
+                if !first.swap(false, Ordering::SeqCst) && clipboard.sequence.get() == picked_at {
+                    renders(clipboard);
+                }
+            }));
+        }
+        let shared = Shared::with_rules(WatchRules { paused, ..keeping_all() });
+        let picks: Step<'_> = (
+            Woken::Asked,
+            Box::new(|| {
+                *shared.write.lock().unwrap() = Some(WriteOrder { since: picked_at, ..text_order(1) });
+                if !opening {
+                    renders(&clipboard);
+                }
+            }),
+        );
+        let watched = watch(&shared, &clipboard, vec![changed(), quiet(), picks, quiet(), quiet(), quiet()]);
+        assert_eq!(written(&watched), [1], "paused: {paused}, opening: {opening}");
+    }
+}
+
+#[test]
+fn a_change_that_may_be_a_new_copy_is_never_written_over() {
+    let clipboard = FakeClipboard::with_text("b");
+    clipboard.copy_anew();
+    clipboard.own(1, "app.exe");
+    let shared = Shared::with_rules(WatchRules { paused: true, ..keeping_all() });
+    let since = clipboard.sequence.get();
+    let picks: Step<'_> = (
+        Woken::Asked,
+        Box::new(|| {
+            *shared.write.lock().unwrap() = Some(WriteOrder { since, ..text_order(1) });
+            clipboard.silent.set(true);
+            clipboard.copy_anew();
+        }),
+    );
+    let watched = watch(&shared, &clipboard, vec![changed(), quiet(), picks, quiet()]);
+    assert_eq!(watched.written, failed(1, WriteFailure::Overtaken));
+    assert!(!clipboard.calls().contains(&Call::Empty));
 }
