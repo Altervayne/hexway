@@ -44,6 +44,9 @@ pub(in crate::ui) enum Target {
     /// keeps a click from the rows under it, and its action back to the map.
     Scope,
     ScopeChange,
+    /// Content out of view that may hold a stop, not looked at yet: the focus
+    /// waits before it.
+    Unseen,
     Button(RowId),
     HotkeyChange(RowId),
     HotkeyClear(RowId),
@@ -121,7 +124,7 @@ impl Target {
     pub(in crate::ui) fn takes_focus(self) -> bool {
         !matches!(
             self,
-            Target::Caption(_) | Target::Undo | Target::Redo | Target::Scrollbar | Target::Scope
+            Target::Caption(_) | Target::Undo | Target::Redo | Target::Scrollbar | Target::Scope | Target::Unseen
         )
     }
 }

@@ -1,10 +1,11 @@
 //! Drawing the content: the page (or the search's results) laid out for the
 //! window's width, the open sheet with it, scrolled, and clipped to the
-//! viewport, then the scroll thumb while it overflows. The layout drawn is
+//! viewport, with the next stops of the focus just out of it (`beyond`), then the scroll thumb while it overflows. The layout drawn is
 //! kept, so input and the keyboard read the same places. The scope band
 //! draws last, over the rows it pins above.
 
 // Submodules.
+mod beyond;
 mod group_draw;
 mod head_draw;
 mod scope_draw;
@@ -23,6 +24,8 @@ use crate::render::{
     TextStyle,
 };
 use crate::ui::glyphs::{glyph_edit, glyph_set};
+pub(in crate::ui) use beyond::Beyond;
+use beyond::on_screen;
 use scope_draw::ScopeBand;
 
 /// `rect` moved down by `by`.
@@ -61,7 +64,11 @@ impl SettingsView {
             measure,
             catalog: self.catalog,
         };
-        self.layout = lay_out(&input);
+        let layout = lay_out(&input);
+        if layout != self.layout {
+            self.beyond.forget();
+        }
+        self.layout = layout;
         // A sheet whose row or group no longer shows closes with it.
         if !self.layout.blocks.iter().any(|block| matches!(block, Block::Sheet(_))) {
             self.sheet = None;
@@ -103,8 +110,10 @@ impl SettingsView {
         let by = viewport.top - self.scroll;
         let blocks = std::mem::take(&mut self.layout.blocks);
         let drawn = context.with_clip(viewport, |context| {
+            self.draw_beyond(context, palette, &blocks, by)?;
             let mut scope = None;
-            for block in &blocks {
+            for (index, block) in blocks.iter().enumerate() {
+                let first = self.hits.len();
                 match block {
                     Block::Scope { bounds, lines } => {
                         scope = Some(ScopeBand {
@@ -121,10 +130,14 @@ impl SettingsView {
                         if let Some(band) = scope.as_mut() {
                             band.until = band.until.max(bounds.bottom);
                         }
-                        self.draw_block(context, palette, block, by)?;
+                        if on_screen(block, viewport, by) {
+                            self.draw_block(context, palette, block, by)?;
+                        }
                     }
-                    _ => self.draw_block(context, palette, block, by)?,
+                    _ if on_screen(block, viewport, by) => self.draw_block(context, palette, block, by)?,
+                    _ => self.place_beyond(index, block, by),
                 }
+                self.note_focus(index, first, blocks.len());
             }
             match scope {
                 Some(band) => self.draw_scope(context, palette, &band, by),
@@ -143,12 +156,8 @@ impl SettingsView {
         block: &Block,
         by: f32,
     ) -> Result<(), RenderError> {
-        let viewport = self.regions().viewport;
-        let on_screen = |bounds: LogicalRect| {
-            bounds.bottom + by >= viewport.top && bounds.top + by <= viewport.bottom
-        };
         match block {
-            Block::Banner { bounds, lines } if on_screen(*bounds) => {
+            Block::Banner { bounds, lines } => {
                 let bounds = shifted(*bounds, by);
                 context.fill_shape(
                     &self.plate(bounds, 6.0),
@@ -190,23 +199,23 @@ impl SettingsView {
                     )?;
                 }
             }
-            Block::Condition { bounds, row, reason, lines } if on_screen(*bounds) => {
+            Block::Condition { bounds, row, reason, lines } => {
                 self.draw_condition(context, palette, (shifted(*bounds, by), lines), (*row, *reason))?;
             }
-            Block::Group { bounds, title, sheet, logo } if on_screen(*bounds) => {
+            Block::Group { bounds, title, sheet, logo } => {
                 self.draw_group(context, palette, (shifted(*bounds, by), title), (*sheet, *logo))?;
             }
-            Block::Sheet(sheet) if on_screen(sheet.bounds) => self.draw_sheet(context, palette, sheet, by)?,
-            Block::Card { bounds, scope } if on_screen(*bounds) => {
+            Block::Sheet(sheet) => self.draw_sheet(context, palette, sheet, by)?,
+            Block::Card { bounds, scope } => {
                 self.draw_card(context, palette, shifted(*bounds, by), *scope)?;
             }
-            Block::Well { bounds } if on_screen(*bounds) => self.draw_well(context, palette, shifted(*bounds, by))?,
-            Block::Head { bounds, version } if on_screen(*bounds) => {
+            Block::Well { bounds } => self.draw_well(context, palette, shifted(*bounds, by))?,
+            Block::Head { bounds, version } => {
                 self.draw_head(context, palette, shifted(*bounds, by), version)?;
             }
-            Block::Row(row) if on_screen(row.bounds) => self.draw_row(context, palette, row, by)?,
-            Block::Shortcuts(part) if on_screen(part.bounds()) => self.draw_shortcut_block(context, palette, part, by)?,
-            Block::Result { bounds, index, hit } if on_screen(*bounds) => {
+            Block::Row(row) => self.draw_row(context, palette, row, by)?,
+            Block::Shortcuts(part) => self.draw_shortcut_block(context, palette, part, by)?,
+            Block::Result { bounds, index, hit } => {
                 let bounds = shifted(*bounds, by);
                 let target = Target::Result(*index);
                 if self.hover == Some(target) || self.shows_focus(target) {
@@ -265,7 +274,7 @@ impl SettingsView {
                 )?;
                 self.hits.push((bounds, target));
             }
-            Block::Nothing { bounds, text } if on_screen(*bounds) => {
+            Block::Nothing { bounds, text } => {
                 context.draw_text(
                     text,
                     TextStyle::Body,
@@ -274,7 +283,8 @@ impl SettingsView {
                     TextAlignment::Leading,
                 )?;
             }
-            _ => {}
+            // Pinned over the rows, so drawn after them.
+            Block::Scope { .. } => {}
         }
         Ok(())
     }

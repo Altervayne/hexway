@@ -112,12 +112,11 @@ impl SettingsView {
             bottom: top + height,
             ..band.bounds
         };
-        if bounds.bottom < viewport.top || bounds.top > viewport.bottom {
-            return Ok(());
-        }
+        // Out of view it is drawn all the same, for the focus to reach.
+        let shows = bounds.bottom >= viewport.top && bounds.top <= viewport.bottom;
         let first = self.hits.len();
         let mut blocking = bounds;
-        if top > natural {
+        if top > natural && shows {
             blocking = LogicalRect {
                 top: viewport.top,
                 bottom: bounds.bottom + PIN_GAP,

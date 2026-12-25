@@ -111,6 +111,25 @@ pub(in crate::ui) enum Block {
     },
 }
 
+impl Block {
+    pub(in crate::ui) fn bounds(&self) -> LogicalRect {
+        match self {
+            Block::Banner { bounds, .. }
+            | Block::Condition { bounds, .. }
+            | Block::Group { bounds, .. }
+            | Block::Scope { bounds, .. }
+            | Block::Card { bounds, .. }
+            | Block::Well { bounds }
+            | Block::Head { bounds, .. }
+            | Block::Result { bounds, .. }
+            | Block::Nothing { bounds, .. } => *bounds,
+            Block::Sheet(sheet) => sheet.bounds,
+            Block::Row(row) => row.bounds,
+            Block::Shortcuts(part) => part.bounds(),
+        }
+    }
+}
+
 /// What a page or a search lays out to.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::ui) struct ContentLayout {

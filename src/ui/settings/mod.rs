@@ -238,6 +238,7 @@ pub struct SettingsView {
     /// How far below the scroll thumb's top it was grabbed.
     thumb_grab: f32,
     focus: Option<Target>,
+    beyond: content_draw::Beyond,
     active: bool,
     maximized: bool,
     search: TextEdit,

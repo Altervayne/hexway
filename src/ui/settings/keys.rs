@@ -33,6 +33,7 @@ impl SettingsView {
             return self.modules_key(event);
         }
         self.fresh = false;
+        self.beyond.forget_answers();
         let held = matches!(event, StartKeyEvent::Character(_)) && self.typing_held();
         if self.field.is_none() {
             self.text_menu = None;

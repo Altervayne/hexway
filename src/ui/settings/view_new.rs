@@ -39,6 +39,7 @@ impl SettingsView {
             pressed: None,
             thumb_grab: 0.0,
             focus: Some(Target::Nav(Page::Appearance)),
+            beyond: Default::default(),
             active: true,
             maximized: false,
             search: TextEdit::default(),
@@ -88,6 +89,7 @@ impl SettingsView {
         if (&model.export_review, &model.import_preview) != (&self.model.export_review, &self.model.import_preview) {
             self.review_rows.forget();
         }
+        self.beyond.forget();
         self.model = model;
         self.follow_ring(&ring);
         if let Some(state) = self.history_state.as_mut() {

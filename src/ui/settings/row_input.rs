@@ -25,6 +25,7 @@ impl SettingsView {
     /// Activate `target`; `began` is when the input that activates it began.
     pub(in crate::ui) fn activate(&mut self, target: Target, began: Instant) -> SettingsOutcome {
         self.fresh = false;
+        self.beyond.forget_answers();
         if let Some(outcome) = self.navigation_activate(target) {
             return outcome;
         }
@@ -131,7 +132,7 @@ impl SettingsView {
             }
             Target::LockOpen(_) => act(SettingsAction::OpenConfigFile),
             Target::GoToScreens(row) => self.go_to_own_screen(row),
-            Target::Scope => SettingsOutcome::unchanged(),
+            Target::Scope | Target::Unseen => SettingsOutcome::unchanged(),
             Target::TextMenuRow(row) => self.run_text_menu_row(row),
             Target::TextMenuPlate => SettingsOutcome::unchanged(),
             Target::ScopeChange => self.change_screen(),
