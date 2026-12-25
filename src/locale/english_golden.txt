@@ -4696,6 +4696,7 @@ watch.until_title = Until its title changes
 window_list.not_responding = Not responding
 window_list.pinned_app = The pinned app
 window_list.wants_you = wants you
+window_menu.act_held_by_dialog = {window} cannot do that yet: it is waiting for an answer
 window_menu.administrator_only = Runs as administrator: close it from its own window
 window_menu.administrator_some[one] = One runs as administrator: close it from its own window
 window_menu.administrator_some[other] = {count} run as administrator: close them from their own windows

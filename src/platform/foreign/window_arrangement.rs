@@ -1,13 +1,14 @@
 //! Placing another process's window, for the arranger worker only: every call
 //! here sends to the window and waits for its thread, which a hung app can
-//! hold forever, so the UI thread never makes one. A placement aims at the
-//! visible frame on a work area read fresh. A minimized or maximized window
-//! first returns to its normal state through a round trip of its own
-//! placement, never one computed here. A window moving to a screen of another
-//! scale moves first, waits for its scale to follow, and only then is sized,
-//! with its borders measured on the new screen. Nothing here activates: only
-//! a window already in front may truly maximize; any other gets a frame that
-//! fills the work area.
+//! hold forever, so the UI thread never makes one. It places only Hexway's own
+//! windows, which it answers for itself, then reads their size back. A
+//! placement aims at the visible frame on a work area read fresh. A minimized
+//! or maximized window first returns to its normal state through a round trip
+//! of its own placement, never one computed here. A window moving to a screen
+//! of another scale moves first, waits for its scale to follow, and only then
+//! is sized, with its borders measured on the new screen. Nothing here
+//! activates: only a window already in front may truly maximize; any other
+//! gets a frame that fills the work area.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -28,11 +29,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // -- Crate Imports --
 use super::foreign_window::ForeignWindow;
 use super::frame_bounds::{outer_rect, visible_rect};
-use super::placement_geometry::{Borders, centered_in, frame_in, scale_move_origin};
+use super::own_window::{kept_size, scale_wait};
+use super::placement_geometry::{Borders, centered_in, frame_in, moved_frame, overlaps, scale_move_origin};
 use crate::platform::monitor::{ScreenRectangle, enumerate_monitors};
 
-/// How long a move across scales waits for the window's scale to follow.
-const SCALE_WAIT: Duration = Duration::from_millis(250);
+/// Between two looks at what a wait is for.
 const SCALE_POLL: Duration = Duration::from_millis(10);
 /// The longest a maximize waits for the front to pass to a window.
 const FRONT_WAIT: Duration = Duration::from_millis(250);
@@ -51,6 +52,9 @@ pub enum PlaceFrame {
     /// The window's own size where it is, or centred when it is on another
     /// screen.
     Kept,
+    /// The window's own size where it is once it is mostly on the screen, or
+    /// centred there: a window that only reaches over the edge moves too.
+    Moved,
     /// This visible frame, in physical screen pixels: where a window was.
     Visible(ScreenRectangle),
 }
@@ -97,7 +101,7 @@ pub enum PlaceOutcome {
 // # Placement #
 // #############
 
-/// Place `window` at `target`. Worker only.
+/// Place `window` at `target`. Worker only, but for the thread's own window.
 pub fn place_window(window: ForeignWindow, target: &PlaceTarget) -> PlaceOutcome {
     if !window.is_alive() {
         return PlaceOutcome::Gone;
@@ -128,9 +132,10 @@ pub fn place_window(window: ForeignWindow, target: &PlaceTarget) -> PlaceOutcome
     } else {
         match target.frame {
             PlaceFrame::Fractions(fractions) => frame_in(work, fractions),
-            PlaceFrame::Centered => centered_in(work, before.width(), before.height()),
+            PlaceFrame::Centered => centered_in(work, (before.width(), before.height())),
             PlaceFrame::Kept if overlaps(before, work) => before,
-            PlaceFrame::Kept => centered_in(work, before.width(), before.height()),
+            PlaceFrame::Kept => centered_in(work, kept_size(handle, before, monitor.dpi)),
+            PlaceFrame::Moved => moved_frame(before, kept_size(handle, before, monitor.dpi), monitor.bounds, work),
             PlaceFrame::Visible(frame) => frame,
         }
     };
@@ -276,19 +281,11 @@ fn follow_scale(handle: HWND, frame: ScreenRectangle, work: ScreenRectangle, dpi
     if moved.is_err() {
         return;
     }
-    let deadline = Instant::now() + SCALE_WAIT;
+    let deadline = Instant::now() + scale_wait(handle);
     // SAFETY: reads of the window's scale.
     while unsafe { GetDpiForWindow(handle) } != dpi && Instant::now() < deadline {
         std::thread::sleep(SCALE_POLL);
     }
-}
-
-/// Whether two rectangles share an area larger than zero.
-pub(in crate::platform) fn overlaps(first: ScreenRectangle, second: ScreenRectangle) -> bool {
-    first.left < second.right
-        && second.left < first.right
-        && first.top < second.bottom
-        && second.top < first.bottom
 }
 
 // #########

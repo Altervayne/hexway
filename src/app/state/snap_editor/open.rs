@@ -203,7 +203,7 @@ impl AppState {
 
     /// Follow the size and scale the editor `window` reports now, then draw:
     /// a show from inside a handler loses its own size message.
-    fn sync_snap_editor(&mut self, window: WindowHandle) {
+    pub(in crate::app::state) fn sync_snap_editor(&mut self, window: WindowHandle) {
         if window.is_minimized() {
             return;
         }

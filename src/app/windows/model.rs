@@ -15,6 +15,8 @@ pub(in crate::app) use super::window_entry::{FactsWanted, WindowEntry};
 /// The class of a Store app's frame window, and of a File Explorer window.
 const FRAME_CLASS: &str = "ApplicationFrameWindow";
 const EXPLORER_CLASS: &str = "CabinetWClass";
+/// How far up a dialog's owners are followed.
+const MOST_OWNERS: usize = 8;
 
 // #########
 // # Model #
@@ -55,6 +57,11 @@ impl WindowModel {
     /// The listed window in front, if any.
     pub(in crate::app) fn active(&self) -> Option<&WindowEntry> {
         self.active.and_then(|bits| self.entry(bits))
+    }
+
+    /// How many times a window came forward: what `last_active` is counted in.
+    pub(in crate::app) fn count(&self) -> u64 {
+        self.clock
     }
 
     /// Take a reading: a new window is added and returned for its facts; a
@@ -216,6 +223,25 @@ impl WindowModel {
             listed = entry.is_listed();
         }
         self.active = listed.then_some(bits);
+    }
+
+    /// A window of another process came forward that may be a dialog: one
+    /// that is not listed leaves no window active, and counts as its app's
+    /// window in front, the first of its owners listed, as `owner_of` tells
+    /// them.
+    pub(in crate::app) fn came_forward_owned(&mut self, bits: isize, owner_of: impl Fn(isize) -> Option<isize>) {
+        self.came_forward(bits);
+        let mut at = bits;
+        for _ in 0..MOST_OWNERS {
+            if let Some(entry) = self.entries.iter_mut().find(|entry| entry.bits() == at && entry.is_listed()) {
+                entry.last_active = self.clock;
+                return;
+            }
+            let Some(owner) = owner_of(at) else {
+                return;
+            };
+            at = owner;
+        }
     }
 
     /// A window asked for attention. The active window never shows it.

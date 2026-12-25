@@ -23,6 +23,7 @@ pub(super) mod menu_capture;
 pub(super) mod model;
 #[cfg(test)]
 mod model_tests;
+pub(super) mod own_fronts;
 pub(super) mod peek_rules;
 pub(super) mod pin_heal;
 #[cfg(test)]

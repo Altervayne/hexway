@@ -195,6 +195,7 @@ impl AppState {
     pub(in crate::app::state) fn on_windows_placed(&mut self) {
         let placed: Vec<(isize, bool)> =
             take_placed_windows().into_iter().map(|window| (window, is_maximized(window))).collect();
+        self.own_windows_placed(&placed);
         if self.docks_moving_aside().is_empty() {
             return;
         }

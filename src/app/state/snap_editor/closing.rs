@@ -93,6 +93,12 @@ impl SnapEditors {
         self.open.iter().any(|editor| loses_on_quit(editor.holds_edits(), editor.exports()))
     }
 
+    /// Whether a close of the editor `window` shows a question first.
+    pub(in crate::app::state) fn asks_before_closing(&self, window: WindowHandle) -> bool {
+        let asks = |editor: &EditorInstance| editor.view.is_typing() || loses_on_quit(editor.holds_edits(), editor.exports());
+        self.find(window).is_some_and(asks)
+    }
+
     /// Each open editor, as the walk reads it.
     fn standing(&self) -> Vec<Standing> {
         let stand = |editor: &EditorInstance| Standing {

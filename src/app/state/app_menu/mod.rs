@@ -1,12 +1,15 @@
 //! The app a top bar names, and what the bars keep of it: each top bar
 //! follows the window in front on its own screen as the window lists do, by
 //! the same changes and never by a timer, and a name is measured only when
-//! it changes. With no top bar there is nothing to follow. The menu the name
+//! it changes. An app window of Hexway's own is named as any other; its bars,
+//! Start, menus and notices are not, and leave the name of what they opened
+//! over. With no top bar there is nothing to follow. The menu the name
 //! opens is in `open_menu`, what its rows do in `window_acts`.
 
 // Submodules.
 mod menu_facts;
 mod open_menu;
+mod own_window;
 mod window_acts;
 
 // -- Crate Imports --
@@ -15,9 +18,11 @@ use crate::app::windows::app_name::{StandingOrder, named_window};
 use crate::app::windows::bar_place::program_name;
 use crate::app::windows::identity::program_path;
 use crate::app::windows::model::WindowEntry;
+use crate::app::windows::own_fronts::OwnFronts;
 use crate::config::BarPart;
 use crate::platform::{ForeignWindow, WindowHandle, topmost_of};
 use crate::ui::APP_NAME_TEXT;
+use own_window::OwnNamed;
 
 /// A window as it was when a bar named it: a handle used again is another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,15 +37,26 @@ impl NamedWindow {
     }
 }
 
+/// What a bar names.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Named {
+    /// Another program's window.
+    App(NamedWindow),
+    /// An app window of Hexway's own.
+    Own(OwnNamed),
+}
+
 /// What the top bars' names and their menu keep.
 #[derive(Default)]
 pub(in crate::app::state) struct AppMenus {
     /// The window each top bar names.
-    named: Vec<(WindowHandle, NamedWindow)>,
+    named: Vec<(WindowHandle, Named)>,
     open: Option<open_menu::OpenMenu>,
     /// The windows a menu sent to a place, until the arranger answers.
     placing: Vec<NamedWindow>,
     order: StandingOrder,
+    /// Hexway's own app windows as they came to the front.
+    fronts: OwnFronts<OwnNamed>,
 }
 
 impl AppState {
@@ -48,6 +64,8 @@ impl AppState {
     /// screen, and the cell with its menu, drawing the bars they change.
     pub(in crate::app::state) fn sync_app_names(&mut self) {
         self.app_menus.named.clear();
+        let mut fronts = std::mem::take(&mut self.app_menus.fronts);
+        fronts.follow(self.own_in_front(), self.windows.model.count(), |own| self.is_own_open(own));
         let mut order = std::mem::take(&mut self.app_menus.order);
         for index in 0..self.bars.len() {
             if self.bars[index].spec.part != BarPart::TopBar {
@@ -55,8 +73,14 @@ impl AppState {
             }
             let handle = self.bars[index].handle;
             let open = self.app_menu_open(handle);
-            let entry = self.named_on(&self.bars[index].monitor_device_name, &mut order);
-            let shown = entry.map(|entry| (NamedWindow::of(entry), self.window_app_name(entry)));
+            let screen = &self.bars[index].monitor_device_name;
+            let entry = self.named_on(screen, &mut order);
+            let own = fronts.named(|own| self.own_stands_on(own, screen), entry.map(|entry| entry.last_active));
+            let shown = match (own, entry) {
+                (Some(own), _) => Some((Named::Own(own), self.own_window_name(own.own))),
+                (None, Some(entry)) => Some((Named::App(NamedWindow::of(entry)), self.window_app_name(entry))),
+                (None, None) => None,
+            };
             let (named, name) = shown.unzip();
             self.app_menus.named.extend(named.map(|named| (handle, named)));
             let core = self.render_device.text_core();
@@ -67,9 +91,10 @@ impl AppState {
         }
         order.end_pass(self.hives.switch.is_none());
         self.app_menus.order = order;
+        self.app_menus.fronts = fronts;
     }
 
-    /// The window a top bar on `screen` names.
+    /// The window of another program a top bar on `screen` names.
     fn named_on(&self, screen: &str, order: &mut StandingOrder) -> Option<&WindowEntry> {
         let model = &self.windows.model;
         let active = model.active().map(WindowEntry::bits);

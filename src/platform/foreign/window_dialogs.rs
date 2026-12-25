@@ -5,7 +5,7 @@
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GW_ENABLEDPOPUP, GWL_STYLE, GetLastActivePopup, GetWindow, GetWindowLongPtrW, IsWindowVisible, WINDOW_STYLE, WS_DISABLED,
+    GW_ENABLEDPOPUP, GW_OWNER, GWL_STYLE, GetLastActivePopup, GetWindow, GetWindowLongPtrW, IsWindowVisible, WINDOW_STYLE, WS_DISABLED,
 };
 
 // -- Crate Imports --
@@ -20,6 +20,14 @@ pub(super) fn style_of(window: HWND) -> WINDOW_STYLE {
 /// Whether `window` takes no input, as while a modal dialog of its own is up.
 pub(super) fn is_disabled(window: HWND) -> bool {
     style_of(window).contains(WS_DISABLED)
+}
+
+/// The owner of the window with handle bits `bits`, by its own, or `None`
+/// when it has none: a dialog's is the window it was opened from.
+pub fn owner_window(bits: isize) -> Option<isize> {
+    // SAFETY: `GetWindow` takes any value and reads the window's owner.
+    let owner = unsafe { GetWindow(HWND(bits as *mut core::ffi::c_void), GW_OWNER) }.ok()?;
+    (!owner.0.is_null()).then_some(owner.0 as isize)
 }
 
 /// The dialog that holds `window`: `window` takes no input, and one of its
@@ -71,7 +79,7 @@ fn shows_with(window: HWND, popup: HWND) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{answering, dialog_of, front_of, window_to_front};
+    use super::{answering, dialog_of, front_of, owner_window, window_to_front};
     use windows::Win32::Foundation::HWND;
 
     fn window(bits: isize) -> HWND {
@@ -108,6 +116,7 @@ mod tests {
     #[test]
     fn a_handle_of_no_window_has_no_dialog_and_answers_for_itself() {
         assert_eq!(dialog_of(window(0)), None);
+        assert_eq!(owner_window(0), None);
         assert_eq!(window_to_front(window(0), false), window(0));
     }
 }

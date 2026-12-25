@@ -25,7 +25,7 @@ use crate::app::windows::tracking_rules::{
 use crate::config::History;
 use crate::platform::{
     BandCause, ForeignWindow, MouseButton, WindowChange, WindowHandle, WindowWatch, enumerate_windows,
-    is_hexway_window, process_facts, read_window, take_window_changes, window_hidden_bits, window_process,
+    is_hexway_window, owner_window, process_facts, read_window, take_window_changes, window_hidden_bits, window_process,
 };
 use crate::ui::WindowButtonHit;
 use crate::ui::copy::Phrase;
@@ -197,7 +197,7 @@ impl AppState {
         }
         let came_forward = foreign_foreground(changes.foreground, is_hexway_window);
         for bits in &came_forward {
-            self.windows.model.came_forward(*bits);
+            self.windows.model.came_forward_owned(*bits, owner_window);
             lists.note(true);
         }
         self.note_foreground_for_hives(&came_forward);

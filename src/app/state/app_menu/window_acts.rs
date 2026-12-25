@@ -5,13 +5,13 @@
 //! in front truly maximizes. A window with a dialog up keeps the dialog in
 //! front, and does not close until the dialog is answered: the dialog shows
 //! instead. That, and a placement that did not happen, is said on the run
-//! chip.
+//! chip. A window of Hexway's own is asked through `own_window` instead.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::hive_flyout_words::CAPTURE_ADMINISTRATOR;
 use super::super::run_words::{HELD_BY_DIALOG, NOT_MOVED, NOT_RESPONDING, NO_ARRANGER, SCREEN_GONE, UNMOVED, not_placed};
-use super::NamedWindow;
+use super::{Named, NamedWindow};
 use crate::app::arranger_jobs::ArrangeJob;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::platform::{
@@ -28,7 +28,7 @@ const RIGHT_HALF: [u16; 4] = [5_000, 0, 5_000, 10_000];
 /// `others` being the devices the menu offered; `None` for an act that is no
 /// placement, or a screen it did not offer. A maximized window stays so on
 /// the screen it moves to.
-fn target_of(act: WindowAct, screen: &str, maximized: bool, others: &[String]) -> Option<PlaceTarget> {
+pub(super) fn target_of(act: WindowAct, screen: &str, maximized: bool, others: &[String]) -> Option<PlaceTarget> {
     let (screen, frame, state) = match act {
         WindowAct::Restore => (screen, PlaceFrame::Kept, PlaceState::Normal),
         WindowAct::Maximize => (screen, PlaceFrame::Kept, PlaceState::Maximized),
@@ -36,7 +36,7 @@ fn target_of(act: WindowAct, screen: &str, maximized: bool, others: &[String]) -
         WindowAct::Snap(Side::Right) => (screen, PlaceFrame::Fractions(RIGHT_HALF), PlaceState::Normal),
         WindowAct::MoveTo { offered, .. } => {
             let state = if maximized { PlaceState::Maximized } else { PlaceState::Normal };
-            (others.get(usize::from(offered))?.as_str(), PlaceFrame::Kept, state)
+            (others.get(usize::from(offered))?.as_str(), PlaceFrame::Moved, state)
         }
         WindowAct::Minimize | WindowAct::Close => return None,
     };
@@ -45,9 +45,9 @@ fn target_of(act: WindowAct, screen: &str, maximized: bool, others: &[String]) -
 
 /// What takes the front as `act` closes the menu of `window`: a window to be
 /// placed does, since only a window in front truly maximizes, and so does one
-/// `held` by a dialog that is asked to close, to show the dialog; for the rest
+/// `held` by a question that is asked to close, to show the question; for the rest
 /// what had it before does, `before`.
-fn return_after(act: WindowAct, held: bool, window: ForeignWindow, before: Option<ForeignWindow>) -> Option<ForeignWindow> {
+pub(super) fn return_after(act: WindowAct, held: bool, window: ForeignWindow, before: Option<ForeignWindow>) -> Option<ForeignWindow> {
     match act {
         WindowAct::Minimize => before,
         WindowAct::Close if !held => before,
@@ -57,7 +57,7 @@ fn return_after(act: WindowAct, held: bool, window: ForeignWindow, before: Optio
 
 /// Why a window the menu placed did not go, as the run chip says it of the
 /// window `name`; nothing once it went, or is gone.
-fn unplaced_line(outcome: PlaceOutcome, name: &Phrase) -> Option<Phrase> {
+pub(super) fn unplaced_line(outcome: PlaceOutcome, name: &Phrase) -> Option<Phrase> {
     match outcome {
         PlaceOutcome::Placed(_) | PlaceOutcome::Clamped(_) | PlaceOutcome::Gone => None,
         PlaceOutcome::Refused => Some(Phrase::new(CAPTURE_ADMINISTRATOR)),
@@ -75,7 +75,14 @@ impl AppState {
         let MenuAction::Window(act) = action else {
             return false;
         };
-        let subject = self.app_menus.open.as_ref().map(|open| open.subject);
+        let subject = match self.app_menus.open.as_ref().map(|open| open.subject) {
+            Some(Named::Own(subject)) => {
+                self.run_own_choice(subject, act);
+                return true;
+            }
+            Some(Named::App(subject)) => Some(subject),
+            None => None,
+        };
         let entry = subject.and_then(|subject| {
             let entry = self.windows.model.entry_of(subject.window)?;
             (entry.generation == subject.generation && subject.window.is_alive()).then_some(entry)
@@ -176,7 +183,7 @@ mod tests {
         assert_eq!(sent(WindowAct::Snap(Side::Left), true), Some((own.clone(), PlaceFrame::Fractions(LEFT_HALF), PlaceState::Normal)));
         assert_eq!(sent(WindowAct::Snap(Side::Right), false), Some((own, PlaceFrame::Fractions(RIGHT_HALF), PlaceState::Normal)));
         let to = |offered| WindowAct::MoveTo { offered, toward: None };
-        assert_eq!(sent(to(1), false), Some(("\\\\.\\DISPLAY3".to_owned(), PlaceFrame::Kept, PlaceState::Normal)));
+        assert_eq!(sent(to(1), false), Some(("\\\\.\\DISPLAY3".to_owned(), PlaceFrame::Moved, PlaceState::Normal)));
         assert_eq!(sent(to(0), true).map(|target| target.2), Some(PlaceState::Maximized), "maximized there too");
         assert_eq!(sent(to(2), false), None, "a screen the menu never offered");
         assert_eq!(sent(WindowAct::Close, false), None);

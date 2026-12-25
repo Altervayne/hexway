@@ -8,7 +8,7 @@ pub use super::foreign::{
     PostedRequest, ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange, WindowIdentity, WindowOwner,
     WindowMenuState, WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly, restore_quietly, snapshot_windows,
     stack_behind, WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
-    foreign_window, front_window, has_owner_window,
+    foreign_window, front_window, has_owner_window, owner_window,
     is_desktop_window, is_ghost, is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     refocus_dialog, return_focus, switch_back, take_menu_signals, take_window_changes, topmost_of, window_icon, window_identity, window_menu_state, window_owner,
     wait_for_a_front, window_process,

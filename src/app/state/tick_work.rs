@@ -175,6 +175,7 @@ impl AppState {
             SystemEvent::WindowsChanged => {
                 self.on_windows_changed();
                 self.docks_saw_windows();
+                self.own_window_took_front();
             }
             SystemEvent::WindowsPlaced => self.on_windows_placed(),
             SystemEvent::FlyoutDeactivated => {

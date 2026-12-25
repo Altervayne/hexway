@@ -8,13 +8,13 @@
 // -- Crate Imports --
 use super::menu_facts::{ScreenAt, Standing, facts_of, other_screens};
 use super::super::AppState;
-use super::NamedWindow;
+use super::{Named, NamedWindow};
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::config::BarStyle;
 use crate::platform::{
     Foreground, ForeignWindow, WindowHandle, accepts_messages, foreground, foreign_window, has_owner_window, window_menu_state,
 };
-use crate::ui::{AppMenuFacts, FlyoutKind, FlyoutRow, WidgetAction, WindowButtonHit, WindowFlyout, app_menu_rows, screen_number};
+use crate::ui::{AppMenuFacts, FlyoutKind, FlyoutRow, OtherScreen, WidgetAction, WindowButtonHit, WindowFlyout, app_menu_rows, screen_number};
 
 /// What the menu opens for: no button, so every window button still answers
 /// as itself while it is open.
@@ -23,7 +23,7 @@ const APP_MENU_HIT: WindowButtonHit = WindowButtonHit::Slot(APP_MENU_KEY);
 
 /// The menu as it is open.
 pub(super) struct OpenMenu {
-    pub(super) subject: NamedWindow,
+    pub(super) subject: Named,
     /// The devices its move rows go to, in their order.
     pub(super) screens: Vec<String>,
     style: BarStyle,
@@ -67,13 +67,21 @@ impl AppState {
             Foreground::Hexway | Foreground::Nothing => None,
         };
         let dialog = || front.filter(|bits| has_owner_window(*bits)).and_then(foreign_window);
-        Some(AppMenuPress { return_to: front_before(surfaces, || self.return_window(front).or_else(dialog)) })
+        let own = || self.own_in_front().and_then(|own| own.handle.as_foreign());
+        Some(AppMenuPress { return_to: front_before(surfaces, || own().or_else(|| self.return_window(front)).or_else(dialog)) })
     }
 
     /// Open the menu of the window `bar` names, under its name.
     pub(in crate::app::state) fn open_app_menu(&mut self, bar: WindowHandle, press: AppMenuPress) {
+        let Some(index) = self.bars.iter().position(|instance| instance.handle == bar) else {
+            return;
+        };
+        // A name just changed has no place before the bar draws it.
+        if self.bars[index].bar.app_name_anchor().is_none() {
+            self.draw_bar_now(index);
+        }
         let named = self.app_menus.named.iter().find(|(named_on, _)| *named_on == bar).map(|(_, named)| *named);
-        let anchor = self.bars.iter().find(|instance| instance.handle == bar).and_then(|instance| instance.bar.app_name_anchor());
+        let anchor = self.bars[index].bar.app_name_anchor();
         let (Some(subject), Some(anchor)) = (named, anchor) else {
             return;
         };
@@ -91,11 +99,25 @@ impl AppState {
 
     /// What the menu of `subject` shows now, and the devices its move rows go
     /// to; `None` once the window is gone, minimized, or on another desktop.
-    fn app_menu_facts(&self, subject: NamedWindow) -> Option<(AppMenuFacts, Vec<String>)> {
+    fn app_menu_facts(&self, subject: Named) -> Option<(AppMenuFacts, Vec<String>)> {
+        match subject {
+            Named::App(subject) => self.foreign_menu_facts(subject),
+            Named::Own(subject) => self.own_menu_facts(subject),
+        }
+    }
+
+    fn foreign_menu_facts(&self, subject: NamedWindow) -> Option<(AppMenuFacts, Vec<String>)> {
         let window = subject.window;
         let entry = self.windows.model.entry_of(window).filter(|entry| entry.generation == subject.generation && entry.is_listed())?;
         let state = window_menu_state(window).filter(|state| !state.minimized)?;
         let standing = Standing { refused: self.windows.refused.contains(&window), accepts: accepts_messages(window) };
+        let (others, devices) = self.screens_beside(entry.reading.screen.as_deref());
+        Some((facts_of(state, standing, others), devices))
+    }
+
+    /// Every screen but the one named `own`, as the move rows show them, and
+    /// their devices in the same order.
+    pub(super) fn screens_beside(&self, own: Option<&str>) -> (Vec<OtherScreen>, Vec<String>) {
         let screens: Vec<ScreenAt> = self
             .settings
             .screens
@@ -107,8 +129,7 @@ impl AppState {
                 device: screen.monitor.device_name.clone(),
             })
             .collect();
-        let (others, devices) = other_screens(&screens, entry.reading.screen.as_deref());
-        Some((facts_of(state, standing, others), devices))
+        other_screens(&screens, own)
     }
 
     /// The windows changed while the menu is open: its rows follow, or it

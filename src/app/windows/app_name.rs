@@ -1,7 +1,8 @@
 //! Which window a top bar names: the one in front when it is on the bar's
 //! screen, else the one last in front there. Hexway's own windows never come
-//! forward in the model, so the name stays while one of them is in front, as
-//! it does while the desktop is.
+//! forward in the model, so the name stays while one of its surfaces is in
+//! front, as it does while the desktop is; its own app windows are kept beside
+//! the model (`own_fronts`).
 
 // -- Crate Imports --
 use super::model::WindowEntry;

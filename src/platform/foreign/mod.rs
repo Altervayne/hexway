@@ -8,6 +8,7 @@ mod foreign_window;
 mod frame_bounds;
 mod menu_watch;
 mod peek;
+mod own_window;
 mod placed_watch;
 mod placement_geometry;
 mod preview_source;
@@ -52,6 +53,7 @@ pub(in crate::platform) use shell_surface::{front_shell_surface, traced_window};
 pub use thumbnail::ThumbnailLink;
 pub use window_arrangement::{PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, place_window, wait_for_a_front};
 pub use window_changes::{WindowChange, take_window_changes};
+pub use window_dialogs::owner_window;
 pub use window_enumeration::{
     Foreground, WindowReading, enumerate_windows, foreground, front_window, is_desktop_window, is_hexway_window, read_window,
 };
@@ -61,7 +63,7 @@ pub use window_menu_state::{WindowMenuState, is_ghost, topmost_of, window_menu_s
 pub(in crate::platform) use foreign_window::{class_of, is_cloaked, is_listed_program, process_of, process_start};
 pub(in crate::platform) use frame_bounds::{outer_rect, visible_rect};
 pub(in crate::platform) use taskbar_rule::{is_immersive_class, is_tracked, read_traits};
-pub(in crate::platform) use window_arrangement::overlaps;
+pub(in crate::platform) use placement_geometry::overlaps;
 pub(in crate::platform) use window_identity::{app_process, read_text};
 pub(in crate::platform) use window_enumeration::{check_badge_window, screen_of, top_level_handles, tracked_handles};
 pub(in crate::platform) use window_icon::icon_pixels;

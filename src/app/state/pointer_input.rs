@@ -142,6 +142,9 @@ impl AppState {
         if button {
             trace_click(|| format!("bar {:?} {event:?} over {}: opens {:?}, acts {:?}, press {:?}, click {:?}", self.bar_index(window), traced_foreground(), outcome.pressed_opens, outcome.action, outcome.window_press, outcome.window_click));
         }
+        if outcome.pressed_opens == Some(WidgetAction::OpenAppMenu) {
+            self.own_window_took_front();
+        }
         let read = |state: &Self| state.app_menu_press(window, outcome.pressed_opens);
         if in_press_order(self, read, |state| state.close_for_press(window, event, &outcome), |state, press| state.open_app_menu(window, press)) {
             return;

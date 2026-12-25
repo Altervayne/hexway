@@ -211,3 +211,15 @@ fn only_a_top_bar_holds_a_name() {
     bar.set_app_name(Some(AppName::new("Notepad".to_owned(), 50.0)));
     assert!(!bar.modules_for(Zone::Start).iter().any(|module| matches!(module.kind, ModuleKind::AppName(_))));
 }
+
+#[test]
+fn a_name_of_another_width_has_its_place_again_as_soon_as_the_bar_draws() {
+    let device = RenderDevice::new().expect("a render device");
+    let mut bar = named_bar(&device, BarStyle::Premium, "Notepad", 1920.0);
+    let before = bar.app_name_anchor().expect("a name");
+    assert!(bar.follow_app(false, Some("Hexway settings".to_owned()), |_| 200.0));
+    assert!(bar.app_name_anchor().is_none(), "not laid out yet");
+    paint(&device, &mut bar, 1920.0);
+    let after = bar.app_name_anchor().expect("the menu's place, on the same press");
+    assert!(after.left == before.left && after.width() > before.width());
+}

@@ -32,21 +32,35 @@ impl AppState {
     pub(super) fn own_slots(&self, main: &str) -> Vec<(String, WindowSlot)> {
         let panes = Pane::ALL.into_iter().filter_map(|pane| {
             let instance = self.settings_app.pane(pane)?;
-            let label = match pane {
-                Pane::Settings => self.catalog().text(HEXWAY_SETTINGS).to_owned(),
-                Pane::Record => instance.view.window_title(),
-                Pane::ColourHistory => self.catalog().text(HISTORY_TITLE).to_owned(),
-                Pane::Converter => self.catalog().text(CONVERTER_TITLE).to_owned(),
-                Pane::ModulesHistory => self.catalog().text(MODULES_HISTORY_TITLE).to_owned(),
-            };
+            let label = self.own_window_name(OwnWindow::Pane(pane));
             Some(self.own_slot(main, (pane_slot_key(pane), pane_logo(pane)), instance.handle, label, false))
         });
-        let editor_label = self.catalog().text(SNAP_EDITOR_TITLE);
         let editors = self.snap_editors.buttons().map(|(serial, handle, attention)| {
             let key = (snap_editor_slot_key(serial), Some(ModuleLogo::Hexsnap));
-            self.own_slot(main, key, handle, editor_label.to_owned(), attention)
+            self.own_slot(main, key, handle, self.own_window_name(OwnWindow::SnapEditor(serial)), attention)
         });
         panes.chain(editors).collect()
+    }
+
+    /// What `own` is called, on its button and on the top bar.
+    pub(super) fn own_window_name(&self, own: OwnWindow) -> String {
+        let title = match own {
+            OwnWindow::Pane(Pane::Record) => {
+                return self.settings_app.record.as_ref().map(|instance| instance.view.window_title()).unwrap_or_default();
+            }
+            OwnWindow::Pane(Pane::Settings) => HEXWAY_SETTINGS,
+            OwnWindow::Pane(Pane::ColourHistory) => HISTORY_TITLE,
+            OwnWindow::Pane(Pane::Converter) => CONVERTER_TITLE,
+            OwnWindow::Pane(Pane::ModulesHistory) => MODULES_HISTORY_TITLE,
+            OwnWindow::SnapEditor(_) => SNAP_EDITOR_TITLE,
+        };
+        self.catalog().text(title).to_owned()
+    }
+
+    /// Every own app window that is open, and its window.
+    pub(super) fn own_app_windows(&self) -> impl Iterator<Item = (OwnWindow, WindowHandle)> + '_ {
+        let panes = Pane::ALL.into_iter().filter_map(|pane| Some((OwnWindow::Pane(pane), self.settings_app.pane(pane)?.handle)));
+        panes.chain(self.snap_editors.buttons().map(|(serial, handle, _)| (OwnWindow::SnapEditor(serial), handle)))
     }
 
     /// The button of the own window `handle` with `key`, drawing `logo` (a
@@ -89,10 +103,8 @@ impl AppState {
 
     /// The window of the own button with `key`, while it is open.
     fn own_handle(&self, key: u64) -> Option<WindowHandle> {
-        match own_window(key)? {
-            OwnWindow::Pane(pane) => self.settings_app.pane(pane).map(|instance| instance.handle),
-            OwnWindow::SnapEditor(serial) => self.snap_editors.handle_of(serial),
-        }
+        let own = own_window(key)?;
+        self.own_app_windows().find(|(open, _)| *open == own).map(|(_, handle)| handle)
     }
 
     /// Whether the own window with button `key` is in front now, as a press
