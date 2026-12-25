@@ -82,6 +82,7 @@ impl SettingsView {
         self.confirm = None;
         self.sheet = None;
         self.close_band_menu();
+        self.model.ring.view = Default::default();
         self.note = None;
         self.swap = None;
         self.pending_row = None;
@@ -95,7 +96,7 @@ impl SettingsView {
         if self.unopened_results() {
             return;
         }
-        let (scroll, focus, screen) = (self.scroll_without_sheet(), self.focus, self.selected.clone());
+        let (scroll, focus, screen) = (self.scroll_without_sheet(), self.focus_to_keep(), self.selected.clone());
         let current = self.history.current_mut();
         current.scroll = scroll;
         current.focus = focus;
@@ -127,6 +128,10 @@ impl SettingsView {
     }
 
     fn walk_history(&mut self, forward: bool) -> SettingsOutcome {
+        // The page holds still under the sheet that adds an item to the ring.
+        if self.ring_sheet_open() {
+            return SettingsOutcome::unchanged();
+        }
         let released = self.cancel_drags();
         let recording = self.capture.take().is_some();
         let typed = self.field.as_ref().and_then(|field| field.row);
@@ -165,6 +170,7 @@ impl SettingsView {
         }
         self.scroll = step.scroll;
         self.focus = step.focus;
+        self.settle_ring_focus(false);
         if step.screen.is_some() {
             self.selected = step.screen;
         }

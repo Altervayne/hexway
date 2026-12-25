@@ -11,6 +11,7 @@ use super::SettingsView;
 use super::editor::EditorRow;
 use super::outcome::SettingsOutcome;
 use super::pages::Page;
+use super::ring_page::{RingPart, in_sheet};
 use super::rows::RowId;
 use super::target::Target;
 use crate::render::LogicalRect;
@@ -54,7 +55,7 @@ impl SettingsView {
                 Target::Back | Target::Search | Target::Nav(_) | Target::Crumb(_)
                     | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::StatusAction
                     | Target::HeaderAction | Target::Done
-            );
+            ) || in_sheet(stops[next]);
             if !outside {
                 let content = bounds.top - viewport.top + self.scroll;
                 self.scroll_into_view(LogicalRect {
@@ -78,6 +79,8 @@ impl SettingsView {
             Target::MapEdge(..) => false,
             Target::Swatch(index) => index == self.chosen_swatch(),
             Target::StepRow(index) => index == self.step_list_stop(),
+            Target::Ring(RingPart::Sheet) => false,
+            Target::Ring(part @ RingPart::Offer(_)) => self.ring_offer_stop() == Some(part),
             other => other.takes_focus(),
         }
     }
@@ -98,6 +101,7 @@ impl SettingsView {
             (Target::Swatch(_), Target::Swatch(_)) => true,
             (Target::MapScreen(_), Target::MapScreen(_)) => true,
             (Target::StepRow(_), Target::StepRow(_)) => true,
+            (Target::Ring(RingPart::Offer(_)), Target::Ring(RingPart::Offer(_))) => true,
             _ => stop == focus,
         }
     }

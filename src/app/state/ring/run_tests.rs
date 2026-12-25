@@ -61,7 +61,7 @@ fn open(target: TileTarget) -> Picked {
 fn refusal(picked: Picked) -> Option<&'static str> {
     match picked {
         Picked::Refused { why, .. } => Some(Catalog::english().text(why)),
-        Picked::Close | Picked::Run(_) => None,
+        Picked::Close | Picked::ChooseItems | Picked::Run(_) => None,
     }
 }
 
@@ -108,9 +108,9 @@ fn a_file_a_probe_found_missing_runs_nothing_and_one_not_looked_at_runs() {
 }
 
 #[test]
-fn an_empty_ring_and_an_empty_slot_of_either_ring_only_close() {
+fn an_empty_ring_opens_its_settings_and_an_empty_slot_of_either_ring_only_closes() {
     let empty = store_from_text(RECORDS);
-    assert_eq!(pick(&empty, &empty, 0, &[]), Picked::Close);
+    assert_eq!(pick(&empty, &empty, 0, &[]), Picked::ChooseItems);
     let second = "[ring_item.a]\nslot = 1\nname = More\n[ring_inner.a.b]\nslot = 1\ntarget = builtin:lock\n";
     let store = store_from_text(&format!("{RECORDS}{second}"));
     assert_eq!(pick(&store, &store, 0, &[]), Picked::Close);
@@ -243,6 +243,10 @@ impl RunDesk for Desk {
         self.0.push("run");
     }
 
+    fn choose_items(&mut self) {
+        self.0.push("settings");
+    }
+
     fn say(&mut self, _: String, _: TextKey) {
         self.0.push("say");
     }
@@ -259,6 +263,7 @@ fn the_ring_goes_before_anything_runs_and_is_off_the_screen_before_a_screen_tool
     assert_eq!(steps(run("builtin:lock"), false), ["fade, item alone", "run"]);
     assert_eq!(steps(run("command.gone"), false), ["fade", "say"]);
     assert_eq!(steps(Picked::Close, false), ["fade"]);
+    assert_eq!(steps(Picked::ChooseItems, false), ["fade", "settings"]);
 }
 
 #[test]

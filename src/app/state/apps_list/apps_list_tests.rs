@@ -1,8 +1,9 @@
 //! All apps' order: an accented name sorts with its plain letter, and names
-//! that fold alike still sort the same way every time.
+//! that fold alike still sort the same way every time. A list is news only when
+//! it differs from the one held.
 
 // -- Crate Imports --
-use super::sort_apps;
+use super::{InstalledApps, sort_apps};
 use crate::platform::InstalledApp;
 
 fn app(display_name: &str, parsing_name: &str) -> InstalledApp {
@@ -35,4 +36,13 @@ fn accented_names_sort_with_their_letter_and_ties_break_by_name() {
             "Zoom"
         ]
     );
+}
+
+#[test]
+fn only_a_list_that_differs_from_the_one_held_says_something_new() {
+    let app = |name: &str| app(name, name);
+    let mut held = InstalledApps::default();
+    assert!(held.hold(Vec::new()), "the first says which apps are gone, even when it is empty");
+    assert!(held.hold(vec![app("Notes")]) && !held.hold(vec![app("Notes")]));
+    assert!(held.hold(vec![app("Notes"), app("Paint")]));
 }

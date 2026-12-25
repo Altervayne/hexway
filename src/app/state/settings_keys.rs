@@ -16,6 +16,12 @@ use crate::ui::{ChordKey, ChordKeyEvent};
 impl AppState {
     /// A key reached the settings window or the editor window.
     pub(super) fn on_settings_key(&mut self, window: WindowHandle, event: KeyEvent) {
+        // A held Space is told from a new one by the fresh typing heard ahead of it.
+        if matches!(event, KeyEvent::Pressed { key: Key::Typing, .. }) {
+            if let Some(instance) = self.settings_app.pane_of(window).and_then(|pane| self.settings_app.pane_mut(pane)) {
+                instance.view.typed_fresh();
+            }
+        }
         // Shift on its own and a fresh typing are heard for the Hexsnap editor; no pane takes them.
         if matches!(event, KeyEvent::Pressed { key: Key::Shift | Key::Typing, .. } | KeyEvent::Released { key: Key::Shift }) {
             return;

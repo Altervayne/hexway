@@ -61,6 +61,7 @@ impl SettingsView {
             motion_scale: MotionScale::Full,
             text_pointer: TextPointer::default(),
             text_menu: None,
+            ring_input: Default::default(),
             text_menu_hits: Vec::new(),
             history_state: None,
             converter: None,
@@ -74,6 +75,8 @@ impl SettingsView {
     pub fn set_model(&mut self, mut model: SettingsModel) {
         model.editor.keep_view(std::mem::take(&mut self.model.editor.view));
         model.shortcuts.keep_view(std::mem::take(&mut self.model.shortcuts.view));
+        let ring = std::mem::take(&mut self.model.ring);
+        model.ring.keep_view(ring.view.clone());
         // The countdown's field stays open while it holds the focus, whatever
         // the application tells of Hexsnap's file meanwhile.
         let editing_countdown = self.field.as_ref().is_some_and(|field| field.row == Some(rows::RowId::Countdown));
@@ -81,6 +84,7 @@ impl SettingsView {
         // The ground the Colours page previews is the window's own choice.
         model.colours.previewing = self.model.colours.previewing;
         self.model = model;
+        self.follow_ring(&ring);
         if let Some(state) = self.history_state.as_mut() {
             state.follow(&self.model.screen_tools);
         }

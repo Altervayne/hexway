@@ -3,11 +3,9 @@
 //! set.
 
 // Submodules.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing edits a ring yet"))]
 mod edits;
 mod keys;
 mod records;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing offers the set yet"))]
 mod suggested;
 mod target;
 mod trust;
@@ -21,4 +19,4 @@ pub(in crate::config) use records::read_ring;
 pub use records::{INNER_SLOTS, RING_SLOTS, RingContent, RingItem, RingPick, RingRecords, ring_record};
 pub use suggested::suggested_set;
 pub use target::RingTarget;
-pub use trust::untrusted_ring_pick;
+pub use trust::{made_ring_trust, untrusted_ring_pick};

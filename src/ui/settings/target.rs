@@ -110,6 +110,8 @@ pub(in crate::ui) enum Target {
     /// A control of the colour history window, of the converter window, and
     /// of the modules history window.
     History(crate::ui::hexpick::HistoryTarget),
+    /// A part of the quick ring's items, or of the sheet that adds one.
+    Ring(super::ring_page::RingPart),
     Converter(crate::ui::converter::ConverterTarget),
     ModulesHistory(crate::ui::module_history::WindowTarget),
 }

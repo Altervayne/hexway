@@ -92,6 +92,7 @@ impl AppState {
             SettingsAction::TrayUseDefault(id) => self.tray_use_default(id),
             SettingsAction::PickSnapFolder { recordings } => self.pick_snap_folder(recordings),
             SettingsAction::Taskbar(action) => self.act_on_taskbar_action(action),
+            SettingsAction::Ring(action) => self.act_on_ring_action(action),
             _ => {}
         }
     }

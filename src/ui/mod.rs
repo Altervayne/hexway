@@ -51,8 +51,8 @@ pub use popups::{
     VolumeChipView, WindowCard, WindowFlyout, thumb_image_key, thumb_picture_key,
 };
 pub(crate) use ring::{
-    RingFace, RingIcon, RingStage, RingView, choose_ring_items, draw_quick_ring, icon_requests as ring_icon_requests,
-    ring_back, ring_face, second_ring_face,
+    RingFace, RingIcon, RingStage, RingView, choose_ring_items, draw_quick_ring, draw_ring_icon, icon_requests as ring_icon_requests,
+    ring_back, ring_empty_word, ring_face, second_ring_face,
 };
 pub use run_chip::{
     LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
@@ -103,6 +103,7 @@ pub use settings::{
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft, RECORD_MINIMUM_SIZE, RECORD_SIZE, RunAnswer,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     MagnifyRest, ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
+    RingAction, RingKind, RingLine, RingOffer, RingPageModel,
     SnapFacts, StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
@@ -125,6 +126,8 @@ pub use hexsnap::{
     THUMBNAIL, chip_size, draw_countdown_face, draw_record_strip, file_size_words, length_words, pre_record_folded,
     record_bar_size, record_chip_face, size_words, snap_control, snap_shortcut,
 };
+#[cfg(test)]
+pub(crate) use settings::sample_settings;
 #[cfg(test)]
 pub use hexsnap::card_fits;
 pub use snap_editor::{

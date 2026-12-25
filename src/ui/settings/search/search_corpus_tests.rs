@@ -83,6 +83,11 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("premier plan", "fr", RowId::StartHotkey),
     ("bigger picture", "en", RowId::NotchSize),
     ("taille encoche", "fr", RowId::NotchSize),
+    // Quick ring.
+    ("second ring", "en", RowId::RingItems),
+    ("bigger", "en", RowId::RingSize),
+    ("second anneau", "fr", RowId::RingItems),
+    ("anneau", "fr", RowId::RingHotkey),
     // Routines.
     ("wait", "en", RowId::NewRoutine),
     ("search", "en", RowId::NewCommand),

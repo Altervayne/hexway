@@ -12,6 +12,7 @@ use super::SettingsView;
 use super::band_list::{BandDrag, LIFT_DISTANCE, drop_index};
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::rail_items::{list_scroll_limit, rail_items};
+use super::ring_page::in_sheet;
 use super::rows::RowId;
 use super::target::Target;
 use crate::render::{LogicalPoint, LogicalRect};
@@ -56,6 +57,10 @@ impl SettingsView {
                 modifiers,
                 ..
             } => {
+                if self.ring_second_click(position, now) {
+                    self.pressed = None;
+                    return SettingsOutcome::unchanged();
+                }
                 self.note_press_shift(modifiers.shift);
                 self.modules_note_press(modifiers, position);
                 if let Some(outcome) = self.modules_double_after_reflow(modifiers, now, position) {
@@ -87,6 +92,7 @@ impl SettingsView {
             } => self.pointer_released(position, now),
             StartPointerEvent::Wheel { delta, .. } if self.is_converter() => self.converter_wheel(delta as f32 / 120.0),
             StartPointerEvent::Wheel { delta, .. } if self.is_modules_history() => self.modules_wheel(delta as f32 / 120.0),
+            StartPointerEvent::Wheel { delta, .. } if self.ring_sheet_open() => self.scroll_ring_sheet(delta as f32 / 120.0),
             // The wheel scrolls the rail's list while the pointer is over it.
             StartPointerEvent::Wheel { delta, .. } if self.pointer_over(self.regions().rail) => {
                 // How far the list goes, on the device pixels it was drawn on.
@@ -132,6 +138,7 @@ impl SettingsView {
                 Target::History(history) if !history.in_list() => {
                     LogicalRect { left: 0.0, top: 0.0, right: self.size.width, bottom: self.size.height }
                 }
+                target if in_sheet(*target) => LogicalRect { left: 0.0, top: 0.0, right: self.size.width, bottom: self.size.height },
                 Target::Search | Target::Nav(_) => regions.rail,
                 Target::Crumb(_) | Target::HeaderAction => regions.header,
                 Target::StatusAction | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::Done => {
@@ -250,7 +257,12 @@ impl SettingsView {
         }
         let released = self.hit_at(position);
         match (pressed, released) {
-            (Some(pressed), Some(released)) if pressed == released => self.activate(pressed, now),
+            (Some(pressed), Some(released)) if pressed == released => {
+                let sheet = self.ring_sheet_open();
+                let outcome = self.activate(pressed, now);
+                self.note_ring_click(sheet, position, now);
+                outcome
+            }
             _ => SettingsOutcome::redraw(pressed.is_some()),
         }
     }

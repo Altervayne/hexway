@@ -24,8 +24,8 @@ mod tip;
 mod trail;
 mod words;
 
-pub(crate) use draw::draw_ring as draw_quick_ring;
-pub(crate) use words::{choose_items as choose_ring_items, ring_back, ring_face, second_ring_face};
+pub(crate) use draw::{draw_icon as draw_ring_icon, draw_ring as draw_quick_ring};
+pub(crate) use words::{choose_items as choose_ring_items, empty as ring_empty_word, ring_back, ring_face, second_ring_face};
 
 /// The side of an item's icon, in DIPs at every ring size, as its text is.
 const ICON_SIDE: f32 = 20.0;

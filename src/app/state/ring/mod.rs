@@ -4,9 +4,9 @@
 //! each as what it opens stands (`resolve`), follows the pointer and the keys
 //! (`steer`, pure, and `events`, which carries out the answers), and goes on a
 //! pick, which runs (`run`), or on anything that takes the person elsewhere
-//! (`close`). The app in front keeps the focus throughout. Its
-//! window, its surface and the hook that takes its keys live only while it is
-//! open.
+//! (`close`). The app in front keeps the focus throughout. Settings shows and
+//! changes the items (`ring_settings`). The ring's window, its surface and the
+//! hook that takes its keys live only while it is open.
 
 // Submodules.
 mod close;
@@ -19,6 +19,9 @@ mod pointer;
 mod resolve;
 #[cfg(test)]
 mod resolve_tests;
+mod ring_settings;
+#[cfg(test)]
+mod ring_settings_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;
@@ -31,6 +34,8 @@ mod steer_tests;
 
 pub(super) use close::gone_at;
 pub(super) use open::RingWindow;
+#[cfg(test)]
+pub(super) use ring_settings_tests::offered_app_names;
 
 // -- Crate Imports --
 use crate::platform::{RingKeysHook, WindowHandle};
@@ -184,10 +189,12 @@ mod tests {
     /// What the workers bring reaches the open ring.
     #[test]
     fn what_lands_while_a_ring_is_open_shows_on_it() {
+        let landing = include_str!("../apps_list/landing.rs").split("impl ListDesk for AppState").nth(1).expect("the desk");
         for (source, name, call) in [
             (include_str!("open.rs"), "open_ring", "self.look_up_ring_items();"),
             (include_str!("../account.rs"), "on_imagery_answer", "self.ring_paths_probed(results)"),
-            (include_str!("../apps_list.rs"), "drain_app_lists", "self.refresh_ring();"),
+            (include_str!("../apps_list.rs"), "drain_app_lists", "follow_lists(self, "),
+            (landing, "hand_out", "self.refresh_ring();"),
             (include_str!("../apps_list/program_names.rs"), "on_programs_read", "self.refresh_ring();"),
             (include_str!("../imagery/imagery_drain.rs"), "drain_icons", "self.ring_pictures_settled(&settled_keys);"),
         ] {

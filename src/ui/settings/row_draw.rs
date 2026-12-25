@@ -12,6 +12,7 @@ use super::content_draw::shifted;
 use super::copy;
 use super::layout::RowLayout;
 use super::row_layout::{HELP_GAP, NOTE_INSET, NOTE_LINE, keeps_note_room};
+use super::rows::Control;
 use super::sheet::{INFO_GAP, SheetOwner, info_cell};
 use super::target::Target;
 use crate::render::theme::Palette;
@@ -31,6 +32,9 @@ impl SettingsView {
     ) -> Result<(), RenderError> {
         if self.draw_subhead(context, palette, row, by)? {
             return Ok(());
+        }
+        if row.spec.control == Control::Ring {
+            return self.draw_ring_card(context, palette, row, shifted(row.bounds, by));
         }
         let bounds = shifted(row.bounds, by);
         let scale = context.dpi_scale();

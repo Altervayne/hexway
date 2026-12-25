@@ -79,6 +79,7 @@ impl SettingsView {
             self.scroll = row.bounds.top - shown;
         }
         self.reveal_band_line();
+        self.reveal_ring_line(measure);
         self.scroll = self.scroll.clamp(0.0, self.scroll_limit());
     }
 

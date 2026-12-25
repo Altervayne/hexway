@@ -57,7 +57,6 @@ mod step_window;
 mod target;
 mod terminal_choice;
 mod tile_resolve;
-#[cfg(test)]
 pub use tile_resolve::SNAP_BUILTINS;
 mod trust_carry;
 mod trust_verdict;

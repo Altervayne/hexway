@@ -65,12 +65,12 @@ pub use account::{
     ALIAS_CAP, AccountLayout, AccountPicture, EffectiveAccount, NotchSize, Shown, drawn_layout, normalize_alias,
 };
 pub use config_file::{ConfigFile, LauncherEntry};
-#[expect(unused_imports, reason = "nothing opens or edits a ring yet")]
 pub use ring::{
-    EffectiveRing, INNER_SLOTS, RING_SLOTS, RingContent, RingEdit, RingItem, RingPick, RingRecords, RingRefusal, RingSize,
-    RingTarget, SideButton, ring_edit, suggested_set,
+    INNER_SLOTS, RING_SLOTS, RingContent, RingEdit, RingItem, RingPick, RingRecords, RingRefusal, RingSize,
+    RingTarget, made_ring_trust, ring_edit, ring_record, suggested_set, untrusted_ring_pick,
 };
-pub use ring::{ring_record, untrusted_ring_pick};
+#[expect(unused_imports, reason = "nothing sets the side button yet")]
+pub use ring::SideButton;
 #[cfg(test)]
 pub use self::{config_file::ScreenSection, look::LookLayer, resolve::resolve, settings::store_from_text, start::IdSource};
 pub(crate) use decode::split_text_lines;
@@ -169,7 +169,6 @@ pub use settings::{
     StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation, reset_operations,
     save_snapshot, BackupPin, VersionChange, pin_before_version_change,
 };
-#[cfg(test)]
 pub use start::SNAP_BUILTINS;
 pub use start::{
     EditorRecords, RecordEdit, RecordKeys, RecordRefusal, RoutineEntries, StepEntries, carried_trust,

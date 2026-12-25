@@ -116,13 +116,14 @@ mod tests {
     use crate::ui::settings::geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
     use crate::ui::settings::pages::Page;
 
-    const PAGES: [Page; 10] = [
+    const PAGES: [Page; 11] = [
         Page::Appearance,
         Page::Screens,
         Page::Bar,
         Page::Start,
         Page::Commands,
         Page::Hives,
+        Page::QuickRing,
         Page::Keyboard,
         Page::Taskbar,
         Page::Setup,
@@ -147,11 +148,12 @@ mod tests {
     }
 
     #[test]
-    fn the_first_run_list_fills_the_default_height_and_scrolls_when_short() {
+    fn the_list_fits_the_default_height_once_set_up_and_scrolls_when_short() {
         let mut first_run = vec![Page::GetStarted];
         first_run.extend(PAGES);
         let items = rail_items(&first_run);
-        assert_eq!(list_scroll_limit(&items, SETTINGS_SIZE.height), 0.0, "exactly full, no scroll");
+        assert_eq!(list_scroll_limit(&rail_items(&PAGES), SETTINGS_SIZE.height), 0.0, "every page once set up, no scroll");
+        assert_eq!(list_scroll_limit(&items, SETTINGS_SIZE.height), 36.0, "Get started takes one line more");
         assert!(list_scroll_limit(&items, SETTINGS_MINIMUM_SIZE.height) > 0.0);
         let (_, bottom) = list_room(SETTINGS_MINIMUM_SIZE.height);
         assert!(bottom <= about_plate(SETTINGS_MINIMUM_SIZE.height).top, "the list never reaches About");

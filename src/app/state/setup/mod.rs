@@ -41,5 +41,5 @@ pub(in crate::app) use setup_io::SetupIoWorker;
 pub(in crate::app) use sign_in_switch::SignInWorker;
 
 pub(super) use path_picks::PathUse;
-pub(super) use side_builtins::{SIDE_PLACES, SIDE_TOOLS};
+pub(super) use side_builtins::{SIDE_BUILTINS, SIDE_PLACES, SIDE_TOOLS};
 pub(super) use start_picture::START_BUTTON_IMPORT;

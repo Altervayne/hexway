@@ -237,6 +237,9 @@ pub struct SettingsModel {
     /// The main bar's Start button as it last laid it out, for the Start
     /// button page's preview; `None` before it drew or without a main bar.
     pub start_slice: Option<crate::ui::bar::StartSlice>,
+    /// The quick ring's items, what one can be made of, and where the person
+    /// is among them.
+    pub ring: super::ring_page::RingPageModel,
     /// What keeps a dock's icons from growing, beside the settings.
     pub magnify_rest: Option<MagnifyRest>,
 }

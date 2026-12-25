@@ -24,6 +24,7 @@ pub enum Page {
     Start,
     Commands,
     Hives,
+    QuickRing,
     Keyboard,
     /// Hexpick's and Hexspan's settings, kept in Hexpick's own file.
     ScreenTools,
@@ -49,7 +50,7 @@ pub enum Page {
 impl Page {
     /// Every page, in rail order, each subpage after the page it belongs to;
     /// About last.
-    pub const ALL: [Page; 17] = [
+    pub const ALL: [Page; 18] = [
         Page::GetStarted,
         Page::Appearance,
         Page::Colours,
@@ -62,6 +63,7 @@ impl Page {
         Page::Start,
         Page::Commands,
         Page::Hives,
+        Page::QuickRing,
         Page::Keyboard,
         Page::ScreenTools,
         Page::Taskbar,
@@ -80,6 +82,7 @@ impl Page {
             Page::Start => copy::PAGE_START,
             Page::Commands | Page::Record => copy::PAGE_COMMANDS,
             Page::Hives => copy::PAGE_HIVES,
+            Page::QuickRing => copy::PAGE_QUICK_RING,
             Page::Keyboard => copy::PAGE_KEYBOARD,
             Page::ScreenTools => copy::PAGE_SCREEN_TOOLS,
             Page::Setup => copy::PAGE_SETUP,
@@ -105,6 +108,7 @@ impl Page {
             Page::Start => &glyph_set::APPS,
             Page::Commands | Page::Record => &glyph_set::SEQUENCE,
             Page::Hives => &glyph_settings::HONEYCOMB,
+            Page::QuickRing => &glyph_set::CAPTURE,
             Page::Keyboard => &glyph_settings::KEYBOARD,
             Page::ScreenTools | Page::ColourHistory => &glyph_instruments::EYEDROPPER,
             Page::Converter => &glyph_instruments::SWAP,
@@ -142,6 +146,7 @@ impl Page {
             let written = match spec.id {
                 RowId::PreviewDelay => vec![SettingKey::WindowPreviews, SettingKey::PreviewDelay],
                 RowId::WorldClocks => super::status_page::RESET_KEYS.to_vec(),
+                RowId::RingSize => super::ring_page::RESET_KEYS.to_vec(),
                 // The name, picture, layout and notch size Start shows are the
                 // person's cover: no page reset takes them, only their own
                 // rows' resets.
@@ -192,7 +197,7 @@ mod tests {
     /// Each page's reset, pinned: a row that moves shows here in review.
     #[test]
     fn each_page_resets_exactly_its_own_settings() {
-        let pinned: [(Page, &[SettingKey]); 6] = [
+        let pinned: [(Page, &[SettingKey]); 7] = [
             (
                 Page::Appearance,
                 &[
@@ -210,6 +215,7 @@ mod tests {
             ),
             (Page::Start, &[StartLockLayout, StartSide, StartSideItems, StartTerminal, StartHotkey]),
             (Page::Hives, &[HiveDefaultMode, HiveOutlines, HiveMemberTabs, HivePutBackHotkey]),
+            (Page::QuickRing, &[RingHotkey, RingSize, RingSideButton, RingShape]),
             (
                 Page::Calendar,
                 &[CalendarAgenda, CalendarNextEvent, WorldZone(0), WorldZone(1), WorldLabel(0), WorldLabel(1)],
@@ -225,7 +231,7 @@ mod tests {
         for (page, keys) in pinned {
             assert_eq!(page.keys(), keys, "{page:?}");
         }
-        assert_eq!(Page::Keyboard.keys(), [TrayHotkey, HistoryHotkey, RingHotkey], "the shortcuts shown there belong to their own pages");
+        assert_eq!(Page::Keyboard.keys(), [TrayHotkey, HistoryHotkey], "the shortcuts shown there belong to their own pages");
         assert_eq!(Page::Taskbar.keys(), [LeaveWinKeyTo], "the Windows key group's home");
     }
 

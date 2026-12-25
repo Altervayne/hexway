@@ -5282,3 +5282,62 @@ choose_items = Choisir des éléments
 tip_why = {name} - {why}
 unknown_item = Élément inconnu
 changed = Modifié pendant que l'anneau était ouvert ; rien n'a été lancé.
+
+[settings.page]
+quick_ring = Anneau rapide
+
+[settings.group]
+ring_items = Éléments
+ring_opens = Ouverture
+
+[settings.row]
+ring_items.label = Éléments de l'anneau rapide
+ring_items.help = Jusqu'à 8 éléments, dans le sens horaire depuis le haut.
+ring_items.keywords = anneau rapide éléments ajouter retirer ordre déplacer emplacement second anneau menu radial roue ensemble suggéré
+ring_page_hotkey.label = Raccourci
+ring_size.label = Taille de l'anneau
+ring_size.help = Suit la mise à l'échelle de chaque écran.
+ring_size.keywords = anneau rapide taille petite moyenne grande plus grand plus petit menu radial échelle
+ring_size.step = taille de l'anneau
+reset_quick_ring.help = Vos éléments sont conservés.
+reset_quick_ring.keywords = réinitialiser anneau rapide défaut
+
+[settings.choice]
+ring_size.small = Petite
+ring_size.medium = Moyenne
+ring_size.large = Grande
+
+[settings.step]
+ring_items = éléments de l'anneau rapide
+
+[settings.ring]
+empty_title = L'anneau est encore vide
+add = Ajouter un élément
+suggest = Partir d'un ensemble suggéré
+edit_second = Modifier son anneau
+up = Monter
+down = Descendre
+held = {held} sur {most}
+leaves_empty = Un élément retiré laisse un emplacement vide à remplir.
+back_to_first = Retour à l'anneau
+removed = {name} n'est plus dans l'anneau rapide.
+full = L'anneau est plein. Retirez d'abord un élément.
+gone = Ce second anneau n'existe plus. Rien n'a été ajouté.
+capture = Capture
+kind_file = Fichier ou dossier
+kind_website = Site web
+kind_action = Action
+kind_second = Second anneau
+kind_why = {kind} - {why}
+sheet_title = Ajouter à l'emplacement {slot}
+sheet_title_second = Ajouter à {ring}, emplacement {slot}
+filter_all = Tout
+filter_commands = Commandes
+filter_routines = Routines
+filter_apps = Applications
+filter_actions = Actions
+second = Un second anneau ici
+second_help = Nommez-le, puis remplissez-le
+second_name = Nom du second anneau
+second_add = Ajouter
+not_offered = Se déconnecter, Redémarrer et Arrêter ne sont pas proposés, comme dans le panneau latéral.

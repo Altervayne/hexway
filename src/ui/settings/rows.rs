@@ -78,6 +78,8 @@ pub(in crate::ui) enum Control {
     HiveEditor,
     /// The calendar files, the world clocks and the bar's order: own lines.
     Status,
+    /// The quick ring's items, on a card of their own.
+    Ring,
 }
 
 /// One row's description.
@@ -131,6 +133,7 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Start => START,
         Page::Commands => COMMANDS,
         Page::Hives => HIVES,
+        Page::QuickRing => super::ring_page::QUICK_RING,
         Page::Calendar => super::status_page::CALENDAR,
         Page::QuickSettings => super::status_page::QUICK_SETTINGS,
         Page::Tray => super::status_page::TRAY,
@@ -154,6 +157,7 @@ pub(in crate::ui) fn home_of(id: RowId) -> Option<Page> {
         RowId::Alignment => Page::Bar,
         RowId::StartHotkey | RowId::OpenStart => Page::Start,
         RowId::PutBackHotkey => Page::Hives,
+        RowId::RingHotkey => Page::QuickRing,
         RowId::QuietHotkey => Page::QuickSettings,
         RowId::StartWithWindows => Page::About,
         RowId::Handover => Page::Setup,

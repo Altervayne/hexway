@@ -3,8 +3,9 @@
 //! redo included) that alters what a trusted record runs keeps it trusted at
 //! its new fingerprint: on this machine when `trust.ini` trusted it, for the
 //! session when "Run once" did. A record no one trusted stays untrusted. A
-//! bar pin made from Hexway's own menu is trusted as it is made. A pin or a
-//! tile the healing pointed at its app keeps the trust it had, no more.
+//! bar pin made from Hexway's own menu, and an item added to the quick ring in
+//! Settings, are trusted as they are made. A pin or a tile the healing pointed
+//! at its app keeps the trust it had, no more.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -64,8 +65,9 @@ impl AppState {
         self.save_trusted(granted);
     }
 
-    /// Trust a bar pin just made from Hexway's own menu: `entries` as its
-    /// plan figured them (`pin_from_menu`).
+    /// Trust a bar pin just made from Hexway's own menu, or an item just added
+    /// to the quick ring: `entries` as made (`pin_from_menu`,
+    /// `made_ring_trust`).
     pub(in crate::app::state) fn trust_made_pin(&mut self, entries: Vec<(String, String)>) {
         self.save_trusted(entries);
     }

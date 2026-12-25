@@ -127,7 +127,7 @@ impl RingItems {
 }
 
 /// The item of each slot of a ring, up to the last one filled.
-fn by_slot(items: &[RingItem]) -> impl Iterator<Item = Option<&RingItem>> {
+pub(super) fn by_slot(items: &[RingItem]) -> impl Iterator<Item = Option<&RingItem>> {
     let last = items.iter().map(|item| item.slot).max().unwrap_or(0);
     (1..=last).map(|slot| items.iter().find(|item| item.slot == slot))
 }
@@ -159,12 +159,21 @@ impl AppState {
     /// How `pick` shows: an app as a pin of it does, anything else by its own
     /// name and its kind's glyph.
     pub(super) fn ring_pick_face(&self, pick: &RingPick, known: &Known<'_>) -> RingFace {
+        self.ring_target_face((pick.target.as_ref(), pick.label.as_deref(), pick.target_path.as_deref()), known)
+    }
+
+    /// How an item opening `target`, called `label` and falling back to
+    /// `target_path`, shows.
+    pub(super) fn ring_target_face(
+        &self,
+        (target, label, target_path): (Option<&RingTarget>, Option<&str>, Option<&str>),
+        known: &Known<'_>,
+    ) -> RingFace {
         let catalog = self.catalog();
-        let target = pick.target.as_ref();
-        let named = || pick.label.clone().unwrap_or_else(|| known.name_of(target, catalog));
+        let named = || label.map_or_else(|| known.name_of(target, catalog), str::to_owned);
         let mut face = match target {
             Some(RingTarget::Tile(tile @ (TileTarget::App(_) | TileTarget::Path(_)))) => {
-                let stored = (pick.label.as_deref(), tile, pick.target_path.as_deref());
+                let stored = (label, tile, target_path);
                 let (name, icon) = self.stored_face(stored, |shown| match tile {
                     TileTarget::App(_) => unnamed_app(shown, catalog),
                     _ => known.name_of(target, catalog),
@@ -180,7 +189,7 @@ impl AppState {
             Some(RingTarget::Tile(TileTarget::Builtin(token))) => ring_face(named(), target, action_named(token)),
             _ => ring_face(named(), target, None),
         };
-        if let ItemState::Off(why) = known.state_of(target, pick.target_path.as_deref()) {
+        if let ItemState::Off(why) = known.state_of(target, target_path) {
             face.why = Some(catalog.text(why).to_owned());
         }
         face

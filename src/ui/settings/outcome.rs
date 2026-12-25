@@ -255,6 +255,8 @@ pub enum SettingsAction {
     Hive(super::editor::HiveAction),
     /// What the Windows taskbar page asks for.
     Taskbar(super::taskbar_page::TaskbarAction),
+    /// What the Quick ring page asks for.
+    Ring(super::ring_page::RingAction),
     /// Put this text on the clipboard: a field's Copy or Cut.
     CopyText(String),
     /// Read the clipboard into the field being typed in.

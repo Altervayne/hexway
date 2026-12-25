@@ -122,7 +122,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
             .import_preview
             .as_ref()
             .map(|preview| usize::from(preview.replace)),
-        _ => super::screen_tools_rows::chosen(model, id).or_else(|| super::shortcut_list::chosen_filter(model, id)),
+        _ => super::screen_tools_rows::chosen(model, id).or_else(|| super::shortcut_list::chosen_filter(model, id)).or_else(|| super::ring_page::chosen(model, id)),
     }
 }
 
@@ -183,7 +183,7 @@ pub(in crate::ui) fn option_edits(
         RowId::PanelSide => vec![Edit::StartSide(*PANEL_SIDES.get(index)?)],
         RowId::NotchSize => vec![Edit::AccountNotchSize(*NOTCH_SIZES.get(index)?)],
         RowId::Mode => vec![Edit::Mode(*ColourMode::ALL.get(index)?)],
-        _ => return None,
+        _ => vec![super::ring_page::size_edit(id, index)?],
     };
     Some((edits, label))
 }

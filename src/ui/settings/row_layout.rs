@@ -52,6 +52,9 @@ pub(in crate::ui) fn lay_out_row(
     top: f32,
     separated: bool,
 ) -> RowLayout {
+    if spec.control == Control::Ring {
+        return super::ring_page::lay_out_card(input, spec, top);
+    }
     let measure = input.measure;
     let left = input.column_left;
     let right = left + input.column_width;

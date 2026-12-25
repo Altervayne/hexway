@@ -42,6 +42,9 @@ pub(super) enum RingRun {
 pub(super) enum Picked {
     /// The ring closes, and nothing else happens.
     Close,
+    /// The ring closes on an empty ring's one item: Settings opens on its
+    /// items.
+    ChooseItems,
     /// Nothing runs, and the run chip says why about the item named.
     Refused { name: String, why: TextKey },
     Run(RingRun),
@@ -50,6 +53,9 @@ pub(super) enum Picked {
 /// What picking `choice` on a ring showing `shown` comes to, as things stand
 /// in `known`. `name_of` gives an item the name it shows.
 pub(super) fn picked(known: &Known<'_>, shown: &RingRecords, choice: Choice, name_of: &dyn Fn(&RingPick) -> String) -> Picked {
+    if shown.items().is_empty() {
+        return Picked::ChooseItems;
+    }
     let Some((section, seen)) = item_at(shown, choice) else {
         return Picked::Close;
     };
@@ -130,6 +136,8 @@ pub(super) trait RunDesk {
     fn hide(&mut self);
     fn run(&mut self, run: RingRun);
     fn say(&mut self, name: String, why: TextKey);
+    /// Open Settings on the ring's items.
+    fn choose_items(&mut self);
 }
 
 /// Do what a pick comes to, the ring always first; `screen` says the run is
@@ -137,6 +145,10 @@ pub(super) trait RunDesk {
 pub(super) fn run_in_order(desk: &mut impl RunDesk, picked: Picked, screen: bool) {
     match picked {
         Picked::Close => desk.fade(false),
+        Picked::ChooseItems => {
+            desk.fade(false);
+            desk.choose_items();
+        }
         Picked::Refused { name, why } => {
             desk.fade(false);
             desk.say(name, why);
@@ -180,6 +192,10 @@ impl RunDesk for Pick<'_> {
 
     fn say(&mut self, name: String, why: TextKey) {
         self.app.say_on_chip(Phrase::verbatim(name), Phrase::new(why));
+    }
+
+    fn choose_items(&mut self) {
+        self.app.open_ring_settings();
     }
 }
 

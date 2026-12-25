@@ -145,15 +145,7 @@ fn draw_item(
         PlateState::Off { .. } => alpha * UNAVAILABLE,
         _ => alpha,
     };
-    match &face.icon {
-        RingIcon::Glyph(glyph) => context.stroke_glyph(glyph, boxes.icon, faded(ink, icon_alpha / alpha), finish(style))?,
-        RingIcon::Picture(of) => {
-            let pixels = context.dpi_scale().logical_to_physical(boxes.icon.width()).max(1) as u32;
-            if !context.draw_image(icon_key(of, pixels), boxes.icon, icon_alpha)? {
-                draw_initial(context, palette, style, &face.name, boxes.icon, icon_alpha)?;
-            }
-        }
-    }
+    draw_icon(context, palette, style, face, boxes.icon, (faded(ink, icon_alpha / alpha), icon_alpha))?;
     for (line, bounds) in &boxes.names {
         context.draw_text(line, TextStyle::Caption, *bounds, ink, TextAlignment::Center)?;
     }
@@ -166,6 +158,28 @@ fn draw_item(
         context.stroke_glyph(&CHEVRON_RIGHT, chevron, ink, finish(style))?;
     }
     Ok(())
+}
+
+/// The icon of `face` in `bounds`: its glyph in `ink`, or its picture at
+/// `alpha`, the name's initial while the device does not hold it.
+pub(crate) fn draw_icon(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    style: BarStyle,
+    face: &RingFace,
+    bounds: LogicalRect,
+    (ink, alpha): (Color, f32),
+) -> Result<(), RenderError> {
+    match &face.icon {
+        RingIcon::Glyph(glyph) => context.stroke_glyph(glyph, bounds, ink, finish(style)),
+        RingIcon::Picture(of) => {
+            let pixels = context.dpi_scale().logical_to_physical(bounds.width()).max(1) as u32;
+            if context.draw_image(icon_key(of, pixels), bounds, alpha)? {
+                return Ok(());
+            }
+            draw_initial(context, palette, style, &face.name, bounds, alpha)
+        }
+    }
 }
 
 /// The name's first letter on a small plate, for an icon not held.

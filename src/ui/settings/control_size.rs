@@ -233,6 +233,7 @@ pub(in crate::ui) fn control_size(
         | Control::Theme
         | Control::HiveEditor
         | Control::Keys
+        | Control::Ring
         | Control::Status => size(0.0, 0.0),
         Control::AccountLayouts => super::account_layout_row::control_size(model, room, measure, catalog),
         Control::EdgeCross => {

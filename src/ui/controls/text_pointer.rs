@@ -126,6 +126,15 @@ impl TextPointer {
         self.double_click = double_click;
     }
 
+    /// Whether `then` follows `first` closely enough to be the second click
+    /// of a double.
+    pub(in crate::ui) fn is_double(&self, first: (Instant, LogicalPoint), then: (Instant, LogicalPoint)) -> bool {
+        let ((at, place), (now, point)) = (first, then);
+        now.saturating_duration_since(at) <= self.double_click
+            && (place.x - point.x).abs() <= DOUBLE_CLICK_REACH
+            && (place.y - point.y).abs() <= DOUBLE_CLICK_REACH
+    }
+
     /// Whether a press on the field is being dragged across it.
     pub(in crate::ui) fn is_dragging(&self) -> bool {
         self.dragging
@@ -143,11 +152,7 @@ impl TextPointer {
         shift: bool,
         now: Instant,
     ) -> bool {
-        let second = self.last_press.is_some_and(|(at, place)| {
-            now.saturating_duration_since(at) <= self.double_click
-                && (place.x - point.x).abs() <= DOUBLE_CLICK_REACH
-                && (place.y - point.y).abs() <= DOUBLE_CLICK_REACH
-        });
+        let second = self.last_press.is_some_and(|last| self.is_double(last, (now, point)));
         let Some(layout) = layout else {
             self.last_press = Some((now, point));
             return edit.place_caret(edit.length(), shift);

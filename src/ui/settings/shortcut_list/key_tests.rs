@@ -192,6 +192,7 @@ fn the_pages_that_hold_a_shortcut_lead_to_the_list_and_the_list_scrolls_to_its_r
     let see_all = Some((Tone::Link, "See all shortcuts".to_owned()));
     assert_eq!(link(RowId::StartHotkey, Page::Start), see_all);
     assert_eq!(link(RowId::PutBackHotkey, Page::Hives), see_all);
+    assert_eq!(link(RowId::RingHotkey, Page::QuickRing), see_all);
     assert_eq!(link(RowId::PickHotkey, Page::ScreenTools), see_all);
     assert_eq!(link(RowId::MeasureHotkey, Page::ScreenTools), see_all);
     assert_eq!(link(RowId::QuietHotkey, Page::QuickSettings), None);

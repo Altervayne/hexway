@@ -127,12 +127,13 @@ impl SettingsView {
 }
 
 /// The most characters the field of `row` takes: the account's name the
-/// alias's length, a hive's name and a member's the hive name's; any other
+/// alias's length, a hive's name, a member's and a second ring's the hive
+/// name's; any other
 /// field no cap.
 fn field_cap(row: Option<RowId>) -> Option<usize> {
     match row? {
         RowId::AccountName => Some(ALIAS_CAP),
-        RowId::HiveName | RowId::HiveMember(_) => Some(LONGEST_HIVE_NAME),
+        RowId::HiveName | RowId::HiveMember(_) | RowId::RingName => Some(LONGEST_HIVE_NAME),
         _ => None,
     }
 }

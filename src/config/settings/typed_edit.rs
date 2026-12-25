@@ -57,7 +57,6 @@ pub enum Edit {
     RingSideButton(SideButton),
     #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingShape(crate::ring::Shape),
-    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingSize(RingSize),
     /// The side Start's side panel runs down, and what it holds: every
     /// write of it takes the retired `band` out (`operations`).

@@ -66,7 +66,7 @@ pub(super) fn cancel(catalog: &Catalog) -> &str {
     catalog.text(CANCEL)
 }
 
-pub(super) fn empty(catalog: &Catalog) -> &str {
+pub(crate) fn empty(catalog: &Catalog) -> &str {
     catalog.text(EMPTY)
 }
 

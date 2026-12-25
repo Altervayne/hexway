@@ -33,6 +33,7 @@ impl SettingsView {
             return self.modules_key(event);
         }
         self.fresh = false;
+        let held = matches!(event, StartKeyEvent::Character(_)) && self.typing_held();
         if self.field.is_none() {
             self.text_menu = None;
         }
@@ -49,6 +50,8 @@ impl SettingsView {
         }
         match event {
             StartKeyEvent::Character(' ') => match self.focus {
+                // A held Space acts once on what adds and takes out.
+                Some(Target::Ring(_)) if held => SettingsOutcome::unchanged(),
                 Some(target) => self.activate(target, now),
                 None => SettingsOutcome::unchanged(),
             },
@@ -74,6 +77,9 @@ impl SettingsView {
 
     /// A key for the field being typed in, or `None` to leave it to the rest.
     fn field_key(&mut self, event: StartKeyEvent) -> Option<SettingsOutcome> {
+        if let Some(outcome) = self.ring_name_key(event) {
+            return Some(outcome);
+        }
         let searching = self.field.as_ref().is_some_and(|field| field.row.is_none());
         Some(match event {
             StartKeyEvent::Character(character) => {
@@ -127,6 +133,9 @@ impl SettingsView {
         // Shift+Enter on a colour of the history window sets the colour it is
         // set against, as Shift+click does.
         self.note_press_shift(modifiers.shift);
+        if let Some(outcome) = self.ring_key(key, modifiers, repeat) {
+            return outcome;
+        }
         match key {
             StartKey::Find => self.begin_field(None),
             StartKey::Rename => self.rename_focused_member(),

@@ -9,7 +9,7 @@ use crate::config::{ConfigFile, LookLayer, ScreenBox, ScreenFacts, resolve};
 pub(in crate::ui) const SCREEN: &str = r"\\.\DISPLAY1";
 
 /// The model a fresh Hexway with no settings shows.
-pub(in crate::ui) fn model() -> SettingsModel {
+pub(crate) fn model() -> SettingsModel {
     model_with(&ConfigFile::default())
 }
 
@@ -67,6 +67,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         terminal: Default::default(),
         start_slice: None,
         magnify_rest: None,
+        ring: Default::default(),
     }
 }
 

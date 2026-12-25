@@ -49,7 +49,8 @@ pub(in crate::ui) const STATUS_LINE: f32 = 16.0;
 pub(in crate::ui) const STATUS_INSET: f32 = 20.0;
 
 /// What the row `id` on `page` says under its help: on the Keyboard page the
-/// state its shortcut is in; on the pages that hold Start's, the hives' and
+/// state its shortcut is in; on the pages that hold Start's, the hives', the
+/// ring's and
 /// the screen tools' shortcuts, the way to the list.
 pub(in crate::ui) fn row_status(model: &SettingsModel, id: RowId, page: Page, catalog: &Catalog) -> Option<RowStatus> {
     if page == Page::Keyboard {
@@ -59,6 +60,7 @@ pub(in crate::ui) fn row_status(model: &SettingsModel, id: RowId, page: Page, ca
         (page, id),
         (Page::Start, RowId::StartHotkey)
             | (Page::Hives, RowId::PutBackHotkey)
+            | (Page::QuickRing, RowId::RingHotkey)
             | (Page::ScreenTools, RowId::PickHotkey | RowId::MeasureHotkey)
     );
     leads.then(|| RowStatus {

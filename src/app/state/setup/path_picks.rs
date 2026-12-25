@@ -1,10 +1,11 @@
 //! Picking an app, file or folder for a Start tile or a side panel icon, a
-//! picture for the Start button, and a calendar file. The
-//! system's Open dialog is modal to the window that asked and pumps messages,
-//! so it runs outside every handler; while it is up that window stays. The
-//! pick then pins the path as a tile, or puts a quick command opening it in
-//! the side panel's first icon row. A path asks before its first run, as
-//! every path does.
+//! picture for the Start button, a calendar file, and an item of the quick
+//! ring. The system's Open dialog is modal to the window that asked and pumps
+//! messages, so it runs outside every handler; while it is up that window
+//! stays. The pick then pins the path as a tile, puts a quick command opening
+//! it in the side panel's first icon row, or adds it to the ring. A path asks
+//! before its first run, as every path does, but the ring's: that one is
+//! trusted as it is added.
 
 // -- Std Imports --
 use std::rc::Rc;
@@ -26,7 +27,7 @@ const CHOOSE_CALENDAR: TextKey = TextKey::new("settings.calendar.open_title");
 const DIALOG_CALENDARS: TextKey = TextKey::new("settings.calendar.filter");
 
 /// What a picked path is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app::state) enum PathUse {
     /// A tile at the end of this page of Start.
     Tile {
@@ -36,6 +37,11 @@ pub(in crate::app::state) enum PathUse {
     /// from Start.
     SettingsItem,
     SideItem,
+    /// An item of the quick ring, asked for from Settings: of its first ring,
+    /// or of the second ring the item `parent` opens.
+    RingItem {
+        parent: Option<String>,
+    },
     /// The editors' field of this row.
     EditorField(crate::ui::StepRow),
     /// Where a setup file is written, and the one read.
@@ -67,6 +73,7 @@ impl AppState {
                 None => return,
             },
             PathUse::SettingsItem
+            | PathUse::RingItem { .. }
             | PathUse::ExportSetup
             | PathUse::ImportSetup
             | PathUse::StartButtonPicture
@@ -82,7 +89,7 @@ impl AppState {
             _ => self.start.handle,
         };
         let catalog = self.catalog();
-        let (title, pick) = match (path_use, kind) {
+        let (title, pick) = match (&path_use, kind) {
             (PathUse::ImportSetup, _) => (CHOOSE_SETUP, PickKind::File),
             (PathUse::StartButtonPicture, _) => (DIALOG_TITLE, PickKind::Picture),
             (PathUse::CalendarFile(_), _) => (CHOOSE_CALENDAR, PickKind::Calendar),
@@ -155,6 +162,7 @@ impl AppState {
                 cell: None,
             }),
             PathUse::SettingsItem => self.add_path_from_settings(&path),
+            PathUse::RingItem { parent } => self.add_path_to_ring(parent.as_deref(), path),
             PathUse::SideItem => self.add_path_item(&path),
             PathUse::EditorField(row) => self.with_settings_view(|view| view.browsed(row, &path)),
             PathUse::ExportSetup => self.write_setup(path.into()),

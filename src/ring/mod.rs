@@ -12,7 +12,7 @@ mod session;
 
 // What the drawing reads.
 pub(crate) use aim::Aim;
-pub(crate) use geometry::{CELL_CORNER, CELL_RADIUS, Cell, HUB_RADIUS, Layout, Point, Rect, Shape};
+pub(crate) use geometry::{CELL_CORNER, CELL_RADIUS, Cell, HUB_RADIUS, Layout, Point, Rect, Shape, slot_angle};
 // What the host drives.
 pub(crate) use place::Screen;
 pub(crate) use session::{Answer, Choice, Event, Key, Leaf, Session, Slot};

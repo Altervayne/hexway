@@ -115,6 +115,7 @@ mod record;
 mod rail_items;
 mod result_label;
 mod results_layout;
+mod ring_page;
 mod row_confirm;
 mod row_controls;
 mod start_rows;
@@ -171,6 +172,8 @@ use crate::ui::start::Arming;
 use {band_list::BandEditing, capture::Capture, fields::FieldEdit, history::History};
 use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, target::Target};
 
+#[cfg(test)]
+pub(crate) use test_model::model as sample_settings;
 pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft, converter_mode::ConverterAction};
 pub use colours::{ColoursModel, GroundVerdict};
 pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
@@ -183,6 +186,7 @@ pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, Setting
 pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use {pages::Page, screen_values::edge_name, status_page::{CalendarFileLine, CalendarModel, TrayLine, WindowsTrayLine}};
 pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
+pub use ring_page::{RingAction, RingKind, RingLine, RingOffer, RingPageModel};
 pub use terminal_row::{ShellLine, TerminalModel};
 
 /// Where the caption's parts sit, for the window's hit test.
@@ -259,6 +263,7 @@ pub struct SettingsView {
     /// were drawn.
     text_menu: Option<text_menu::TextMenu>,
     text_menu_hits: Vec<(LogicalRect, Target)>,
+    ring_input: ring_page::RingInput,
     /// What the colour history window remembers, when this view is one.
     history_state: Option<crate::ui::hexpick::HistoryState>,
     /// What the converter window holds, when this view is one.

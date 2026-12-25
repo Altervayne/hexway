@@ -60,6 +60,7 @@ impl SettingsView {
             Some(row) if self.colours_field_text(row).is_some() => {
                 TextEdit::with_text(&self.colours_field_text(row).unwrap_or_default())
             }
+            Some(RowId::RingName) => TextEdit::with_text(&self.ring_name_text()),
             Some(RowId::ShortcutSearch) => TextEdit::with_text(&self.model.shortcuts.view.query),
             Some(RowId::LeaveWinKeyTo) => TextEdit::with_text(&self.leave_win_key_to_text()),
             Some(RowId::AccountName) => TextEdit::with_text(&self.alias_text()),
@@ -141,6 +142,9 @@ impl SettingsView {
         }
         if row == RowId::ShortcutSearch {
             return self.apply_shortcut_search(text);
+        }
+        if row == RowId::RingName {
+            return self.keep_ring_name(text);
         }
         if row == RowId::AccountName {
             return self.apply_account_name(text);

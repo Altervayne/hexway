@@ -16,6 +16,7 @@
 // Submodules.
 #[cfg(test)]
 mod apps_list_tests;
+mod landing;
 pub(super) mod program_names;
 pub(super) mod module_apps;
 mod pin_heal;
@@ -29,9 +30,9 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::AppState;
+use landing::{Lists, follow_lists};
 use super::timers::{APPS_SETTLE_DELAY, APPS_SETTLE_TIMER};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
-use crate::app::windows::app_lookup::AppLookup;
 use crate::app::windows::program_cache::{SharedProgramCache, held};
 use crate::config::{TileTarget, expand_environment_variables};
 use crate::error::Error;
@@ -77,6 +78,14 @@ impl InstalledApps {
     /// Every installed app, as last listed.
     pub(super) fn list(&self) -> &[InstalledApp] {
         &self.apps
+    }
+
+    /// Hold a complete, sorted list. Returns whether it says anything new.
+    fn hold(&mut self, list: Vec<InstalledApp>) -> bool {
+        let changed = !self.known || self.apps != list;
+        self.apps = list;
+        self.known = true;
+        changed
     }
 
     /// Whether a complete list has arrived.
@@ -181,6 +190,7 @@ impl AppState {
         }
         let mut landed = false;
         let mut failed = false;
+        let mut apps_changed = false;
         let mut shells_changed = false;
         for (outcome, shells) in outcomes {
             shells_changed |= self.apps.shells.as_ref() != Some(&shells);
@@ -191,8 +201,7 @@ impl AppState {
                     if self.apps.first.is_none() {
                         self.apps.first = Some(list.iter().map(|app| app.parsing_name.to_lowercase()).collect());
                     }
-                    self.apps.apps = list;
-                    self.apps.known = true;
+                    apps_changed |= self.apps.hold(list);
                     self.apps.refreshed_at = Some(Instant::now());
                     landed = true;
                 }
@@ -203,27 +212,7 @@ impl AppState {
                 Err(EnumerationEnd::Stopped) => {}
             }
         }
-        if shells_changed {
-            self.refresh_settings_window();
-        }
-        if failed && !landed {
-            self.release_awaiting_app_icons();
-        }
-        if landed {
-            let first_list = !self.icons.prefetched;
-            super::icon_trace::milestone(super::icon_trace::Milestone::AppsListLanded);
-            self.windows.lookup = AppLookup::new(&self.apps.apps);
-            self.ask_awaiting_app_icons();
-            self.request_program_names(true);
-            self.refresh_window_lists();
-            self.hand_apps_to_start();
-            self.refresh_ring();
-            self.start_routine_waiting_for_apps(true);
-            self.heal_pins_on_first_list();
-            if first_list {
-                self.prefetch_first_page_icons();
-            }
-        }
+        follow_lists(self, Lists { landed, failed, apps_changed, shells_changed });
     }
 
     /// An app opened from Start is no longer New.

@@ -119,7 +119,8 @@ fn the_windows_key_card_says_once_what_it_waits_on_and_links_home_from_keyboard(
 
 #[test]
 fn the_wheel_over_the_rail_draws_only_when_the_list_moves() {
-    use crate::render::LogicalPoint;
+    use crate::render::{LogicalPoint, LogicalSize};
+    use crate::ui::settings::SETTINGS_SIZE;
     use crate::ui::start::StartPointerEvent;
     let device = RenderDevice::new().expect("a render device");
     let mut view = view();
@@ -129,8 +130,9 @@ fn the_wheel_over_the_rail_draws_only_when_the_list_moves() {
         draw(&device, view);
         moved
     };
+    view.set_size(LogicalSize { width: SETTINGS_SIZE.width, height: SETTINGS_SIZE.height + 36.0 });
     draw(&device, &mut view);
-    assert!(!notch(&mut view), "the default height holds every page");
+    assert!(!notch(&mut view), "this height holds every page");
     assert_eq!(view.rail_scroll, 0.0);
     view.set_size(SETTINGS_MINIMUM_SIZE);
     draw(&device, &mut view);

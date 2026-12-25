@@ -1,9 +1,11 @@
 //! What a ring item needs trusted before it may run: the rule a bar pin has,
 //! on the item's own record. The Commands part of a setup file and a hand
-//! edit can both bring an item, so neither is trusted as it lands.
+//! edit can both bring an item, so neither is trusted as it lands; one the
+//! person adds in Hexway is trusted by that act (`made_ring_trust`).
 
 // -- Crate Imports --
 use super::records::RingRecords;
+use super::target::RingTarget;
 use crate::config::start::TileTarget;
 use crate::config::trust::{fingerprint_of, resolved_open_text};
 
@@ -29,13 +31,30 @@ pub fn untrusted_ring_pick(
     (!trusted(&record, &fingerprint)).then_some((record, fingerprint))
 }
 
+/// The trust an item the person adds in Hexway is given as it is made: the
+/// item written as `section`, fingerprinted on what it may run (its path or
+/// link, or the program an `app:` item falls back to). One that asks for no
+/// trust gets none.
+pub fn made_ring_trust(ring: &RingRecords, section: &str) -> Vec<(String, String)> {
+    let made = ring.picks().find(|(record, _)| record == section);
+    let running = made.and_then(|(_, pick)| match (&pick.target, &pick.target_path) {
+        (Some(RingTarget::Tile(tile @ (TileTarget::Path(_) | TileTarget::Url(_)))), _) => Some(tile.clone()),
+        (Some(RingTarget::Tile(TileTarget::App(_))), Some(path)) => Some(TileTarget::Path(path.clone())),
+        _ => None,
+    });
+    running
+        .and_then(|running| untrusted_ring_pick(ring, section, &running, &|_, _| false))
+        .into_iter()
+        .collect()
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::untrusted_ring_pick;
+    use super::{made_ring_trust, untrusted_ring_pick};
     use crate::config::start::TileTarget;
     use crate::config::{came_from_import, store_from_text};
 
@@ -120,6 +139,24 @@ mod tests {
         for section in ["ring_item.gone", "ring_item.b", "ring_inner.a.c"] {
             let untrusted = untrusted_ring_pick(store.ring(), section, &tool(), &|_, print| !print.is_empty());
             assert_eq!(untrusted, Some((section.to_owned(), String::new())));
+        }
+    }
+
+    #[test]
+    fn an_item_added_here_is_trusted_alone_on_what_it_runs() {
+        let text = "[ring_item.a]\nslot = 1\ntarget = path:C:\\Tools\\x.exe\n\
+            [ring_item.b]\nslot = 2\ntarget = path:C:\\Tools\\x.exe\n\
+            [ring_item.c]\nslot = 3\ntarget = app:Contoso.Notes\ntarget_path = C:\\Tools\\x.exe\n\
+            [ring_item.d]\nslot = 4\ntarget = app:Contoso.Notes\n[ring_item.e]\nslot = 5\ntarget = builtin:lock\n\
+            [ring_item.f]\nslot = 6\nname = More\n[ring_inner.f.g]\nslot = 1\ntarget = url:https://example.com\n";
+        let store = store_from_text(text);
+        let link = TileTarget::Url("https://example.com".to_owned());
+        for (section, running) in [("ring_item.a", tool()), ("ring_item.c", tool()), ("ring_inner.f.g", link)] {
+            let made = made_ring_trust(store.ring(), section);
+            assert_eq!(made, [(section.to_owned(), print(text, section, &running))], "{section} and no other");
+        }
+        for section in ["ring_item.d", "ring_item.e", "ring_item.f", "ring_item.gone"] {
+            assert!(made_ring_trust(store.ring(), section).is_empty(), "{section} asks for none");
         }
     }
 

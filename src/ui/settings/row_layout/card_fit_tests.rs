@@ -48,6 +48,8 @@ fn view(catalog: &'static Catalog, width: f32) -> SettingsView {
     };
     model.band = band_lines(&items, &chip);
     model.settings.start_side_items = items;
+    let ring = crate::config::store_from_text(crate::ui::settings::ring_page::sample_tests::FULL);
+    model.ring = crate::ui::settings::ring_page::sample_tests::ring_model(&ring);
     let mut view = SettingsView::new(model, BarStyle::Premium, catalog);
     view.set_size(LogicalSize { width, height: TALL });
     view
