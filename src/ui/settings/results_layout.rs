@@ -1,4 +1,4 @@
-//! A search's results, laid out: a group per page in page order, named as
+//! A search's results, laid out in their order: a group per run of one page, named as
 //! the header names it ("Bar > Tray"), a result row per setting found, or
 //! one line saying nothing matched.
 
@@ -9,7 +9,7 @@ use super::pages::Page;
 use super::row_layout::ROW_MINIMUM;
 use super::search::SearchHit;
 
-/// A search's results, grouped by page.
+/// A search's results, each run of one page under its name.
 pub(in crate::ui) fn lay_out_results(
     layout: &mut ContentLayout,
     input: &LayoutInput<'_>,

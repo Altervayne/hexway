@@ -4,13 +4,17 @@
 //! taskbar buttons"), in the active language, plus the English words, so
 //! "taskbar" still finds a row in any language. Case, accents and ligatures
 //! fold away. Every word of the query has to be found; the run of the label
-//! the whole query matches is bold. Results keep the page order, each row
-//! once, on its home page. Every row is found whatever the state; one
-//! revealed in place leads to what reveals it.
+//! the whole query matches is bold. A row found by its label comes before one
+//! found by its other words, and within each a word or its start before the
+//! middle of one; equal rows keep the page order. Each row shows once, on its
+//! home page. Every row is found whatever the state; one revealed in place
+//! leads to what reveals it.
 
 // Submodules.
 #[cfg(test)]
 mod search_corpus_tests;
+#[cfg(test)]
+mod search_order_tests;
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -31,8 +35,20 @@ pub(in crate::ui) struct SearchHit {
     pub(in crate::ui) matched: Option<(usize, usize)>,
 }
 
-/// The rows `query` finds in `catalog`'s words, by page. A blank query finds
-/// nothing.
+/// Where a query's word is found, the best first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Found {
+    /// The label has it, whole or as a word's start.
+    LabelWord,
+    /// The label has it inside a word.
+    LabelMiddle,
+    /// The row's other words have it, whole or as a word's start.
+    Word,
+    Middle,
+}
+
+/// The rows `query` finds in `catalog`'s words, the best match first, then by
+/// page. A blank query finds nothing.
 pub(in crate::ui) fn search_rows(query: &str, catalog: &Catalog) -> Vec<SearchHit> {
     let needle = folded_needle(query);
     if needle.is_empty() {
@@ -40,26 +56,26 @@ pub(in crate::ui) fn search_rows(query: &str, catalog: &Catalog) -> Vec<SearchHi
     }
     let folded_query: String = needle.iter().collect();
     let words: Vec<&str> = folded_query.split_whitespace().collect();
-    let mut hits: Vec<SearchHit> = Vec::new();
+    let mut hits: Vec<(Found, SearchHit)> = Vec::new();
     for page in Page::ALL.into_iter().filter(|page| *page != Page::GetStarted) {
         for spec in page_rows(page) {
-            if hits.iter().any(|hit| hit.spec.id == spec.id)
+            if hits.iter().any(|(_, hit)| hit.spec.id == spec.id)
                 || !searched(spec.id)
                 || home_of(spec.id).is_some_and(|home| home != page)
-                || !finds(spec, &words, catalog)
             {
                 continue;
             }
-            hits.push(SearchHit {
-                spec: *spec,
-                page,
-                matched: row_label(spec, catalog)
-                    .and_then(|label| locate(&label, &needle))
-                    .map(|(start, end, _)| (start, end)),
-            });
+            let Some(found) = finds(spec, &words, catalog) else {
+                continue;
+            };
+            let matched = row_label(spec, catalog)
+                .and_then(|label| locate(&label, &needle))
+                .map(|(start, end, _)| (start, end));
+            hits.push((found, SearchHit { spec: *spec, page, matched }));
         }
     }
-    hits
+    hits.sort_by_key(|(found, _)| *found);
+    hits.into_iter().map(|(_, hit)| hit).collect()
 }
 
 impl SettingsView {
@@ -84,29 +100,60 @@ pub(super) fn searched(id: RowId) -> bool {
     !matches!(id, RowId::TaskbarChanges | RowId::HiveHotkeysEmpty | RowId::ScreenWidth)
 }
 
-/// Whether every (folded) word is somewhere in the row's words.
-fn finds(spec: &RowSpec, words: &[&str], catalog: &Catalog) -> bool {
-    let haystack = folded_text(&format!(
-        "{} {} {} {} {} {}",
-        row_label(spec, catalog).unwrap_or_default(),
+/// Where the row has every (folded) word, as the one found the furthest from
+/// its label says; `None` when one is nowhere.
+fn finds(spec: &RowSpec, words: &[&str], catalog: &Catalog) -> Option<Found> {
+    let label = Words::of(&row_label(spec, catalog).unwrap_or_default());
+    let others = Words::of(&format!(
+        "{} {} {} {} {}",
         row_help(spec, catalog).unwrap_or_default(),
         catalog.text(spec.keywords),
         catalog.text(spec.group),
         row_sheet_words(spec, catalog),
         Catalog::english().text(spec.keywords),
     ));
-    // A hyphen, an apostrophe or a space between words matches either:
-    // "auto-hide" and "autohide" both find what says auto-hide, "lecran"
-    // finds "l'ecran".
-    let squeeze = |text: &str| -> String {
-        text.chars()
-            .filter(|character| !matches!(character, '-' | '\''))
-            .collect()
+    let place = |word: &&str| match (label.starts(word), others.starts(word)) {
+        (Some(true), _) => Some(Found::LabelWord),
+        (Some(false), _) => Some(Found::LabelMiddle),
+        (None, Some(true)) => Some(Found::Word),
+        (None, Some(false)) => Some(Found::Middle),
+        (None, None) => None,
     };
-    let squeezed = squeeze(&haystack);
-    words
-        .iter()
-        .all(|word| haystack.contains(word) || squeezed.contains(&squeeze(word)))
+    words.iter().map(place).try_fold(Found::LabelWord, |furthest, found| Some(furthest.max(found?)))
+}
+
+/// Folded text, and the same with its hyphens and apostrophes out: "auto-hide"
+/// and "autohide" both find what says auto-hide, "lecran" finds "l'ecran".
+struct Words {
+    folded: String,
+    squeezed: String,
+}
+
+impl Words {
+    fn of(text: &str) -> Words {
+        let folded = folded_text(text);
+        Words { squeezed: squeezed(&folded), folded }
+    }
+
+    /// Whether a word of the text starts with `word`, or only holds it
+    /// further in; `None` when none does.
+    fn starts(&self, word: &str) -> Option<bool> {
+        let squeezed_word = squeezed(word);
+        let mut held = false;
+        for (text, word) in [(self.folded.as_str(), word), (&self.squeezed, &squeezed_word)] {
+            for (at, _) in text.match_indices(word) {
+                held = true;
+                if !text[..at].ends_with(char::is_alphanumeric) {
+                    return Some(true);
+                }
+            }
+        }
+        held.then_some(false)
+    }
+}
+
+fn squeezed(text: &str) -> String {
+    text.chars().filter(|character| !matches!(character, '-' | '\'')).collect()
 }
 
 // #########
