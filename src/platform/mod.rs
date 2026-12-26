@@ -262,7 +262,7 @@ pub use sound::{
 };
 pub use system_event::SystemEvent;
 pub use system_panel::{SystemPanel, open_system_panel};
-pub use taskbar::{TaskbarShowWatch, TrayCommandLook, announce_taskbar_to_apps, await_tray_first, end_tray_command_look, explorer_names_taskband, hide_shown_taskbars, hidden_taskbar_front, look_at_tray_command, stop_tray_commands};
+pub use taskbar::{TaskbarShowWatch, TrayCommandLook, announce_taskbar_to_apps, await_tray_first, end_tray_command_look, explorer_names_taskband, forget_unheard_finds, hide_shown_taskbars, hidden_taskbar_front, look_at_tray_command, settle_unheard_shows, stop_tray_commands};
 pub use taskbar::{EXEMPT_LIMIT, TaskbarRelease, TaskbarWindowFacts, await_taskbar_release, end_taskbar_exemption};
 pub use taskbar::{hide_taskbar_window, show_taskbar_window, taskbar_windows_on};
 pub use taskbar::{SettleLock, TASKBAR_CALL_BOUND, await_taskbar_hidden, hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
@@ -274,7 +274,7 @@ pub(crate) use {taskbar::{probe_tray_icon, trace_probe_detail}, tray::{BadgeSnap
 #[cfg(test)]
 pub(crate) use {explorer_quit::QUIT_PING_LIMIT, presentation::hear_presenting, tray::STOP_WAIT as TRAY_STOP_WAIT};
 pub(crate) use tray::{
-    TRAY_THREAD_NAMES, process_at_start, resolved_program, say_hold_tally, take_unheard_shows, trace_click, trace_jump_list, trace_menu_hold, trace_start,
+    TRAY_THREAD_NAMES, process_at_start, resolved_program, say_hold_tally, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
 pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, VideoEditStep, VideoFacts, VideoSource, start_media};

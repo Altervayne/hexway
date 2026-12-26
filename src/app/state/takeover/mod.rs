@@ -182,9 +182,7 @@ impl ShellHands for AppState {
     }
 
     fn hide_shown_taskbars(&mut self, explorer: u32, by: &'static str) -> usize {
-        let hidden = hide_shown_taskbars(explorer, by);
-        self.note_unheard_shows();
-        hidden
+        hide_shown_taskbars(explorer, by)
     }
 
     fn watch_shows(&mut self) {

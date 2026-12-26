@@ -33,8 +33,9 @@ pub use holder::{own_process, process_runs};
 pub use settle_lock::SettleLock;
 pub(in crate::platform) use state_line::CallEvent;
 pub(in crate::platform) use taskbar_hide::hexway_hides_taskbars;
+pub use show_notes::forget_unheard_finds;
 pub use taskbar_hide::{
-    await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, show_windows_taskbars,
+    await_taskbar_hidden, hide_shown_taskbars, hide_windows_taskbars, settle_unheard_shows, show_windows_taskbars,
     windows_taskbar_hidden, windows_taskbar_process,
 };
 pub use taskbar_exemption::{EXEMPT_LIMIT, end_taskbar_exemption, hide_taskbar_window, show_taskbar_window};

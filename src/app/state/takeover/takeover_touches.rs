@@ -3,7 +3,7 @@
 //! Hexway's tray is first, then that its tray window comes first, the probe
 //! icon, and that Explorer's tray names a window for apps' badges, whose
 //! failure only routes badges off. While held, taskbar windows found shown
-//! with no show event heard count toward giving the taskbar back. A tray
+//! whose show event never came count toward giving the taskbar back. A tray
 //! command for the desktop or the Run dialog is looked at for a second after
 //! each use; one that opened nothing gives way to its chord for the session.
 //! The keyboard given back from the hidden taskbar is looked at once, best
@@ -24,7 +24,8 @@ use crate::app::takeover::{
 };
 use crate::platform::{
     CopyReading, TimerId, TrayOrder, WindowHandle, await_tray_first, end_tray_command_look, explorer_names_taskband,
-    hidden_taskbar_front, look_at_tray_command, probe_tray_icon, stop_tray_commands, take_unheard_shows, trace_probe_detail, trace_start,
+    forget_unheard_finds, hidden_taskbar_front, look_at_tray_command, probe_tray_icon, settle_unheard_shows, stop_tray_commands,
+    trace_probe_detail, trace_start,
 };
 
 /// The repeating look at a tray command just asked for, and how often.
@@ -91,24 +92,16 @@ impl AppState {
 
     /// A take stood: the hold's unheard shows count from nothing.
     pub(super) fn start_touch_watch(&mut self) {
-        take_unheard_shows();
+        forget_unheard_finds();
         self.takeover.touches.unheard = UnheardShows::default();
     }
 
-    /// Count the taskbar windows the last look found shown with no show
-    /// event heard.
-    pub(super) fn note_unheard_shows(&mut self) {
-        let found = take_unheard_shows();
-        if found > 0 {
-            let now = self.takeover.clock();
-            self.takeover.touches.unheard.note(found, now);
-        }
-    }
-
-    /// While held: Explorer showing its taskbar where Hexway no longer hears
-    /// it, too often, gives the taskbar back. Returns whether it did.
+    /// While held, on the tick: count the shows whose event never came;
+    /// Explorer showing its taskbar where Hexway no longer hears it, too
+    /// often, gives the taskbar back. Returns whether it did.
     pub(super) fn judge_show_events(&mut self) -> bool {
         let now = self.takeover.clock();
+        self.takeover.touches.unheard.note(settle_unheard_shows(now), now);
         let too_many = self.takeover.touches.unheard.too_many(now);
         if verdict(ShellTouch::ShowEvents, !too_many, forced_failure()).is_ok() {
             return false;

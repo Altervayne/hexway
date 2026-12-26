@@ -9,10 +9,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 // -- Windows Imports --
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{IsWindowVisible, SW_HIDE, SW_SHOWNA, ShowWindowAsync};
 
 // -- Crate Imports --
-use super::show_notes::{WindowLook, note_looked};
+use super::show_notes::{WindowLook, note_found_unheard, note_looked, settle_finds};
 use super::taskbar_exemption::exempt;
 use super::windows_taskbar::windows_taskbar_windows;
 use crate::platform::foreign::{class_of, screen_of};
@@ -56,9 +57,9 @@ fn hidden_by_level(owner: u32, process: u32, exempt: bool) -> bool {
 /// `process` that show again; another process's, such as a restarted
 /// Explorer's before its auto-hide is set back, are left alone, and so is a
 /// window shown on purpose. Returns how many there were. Each one shown with
-/// no show event heard and no hide in flight is traced and counted for the
-/// hold, with `by` naming the look that found it.
-pub fn hide_shown_taskbars(process: u32, by: &str) -> usize {
+/// no show event heard and no hide in flight waits for its event
+/// (`settle_unheard_shows`), with `by` naming the look that found it.
+pub fn hide_shown_taskbars(process: u32, by: &'static str) -> usize {
     let mut hidden = 0;
     let windows = windows_taskbar_windows().into_iter();
     for (window, _) in windows.filter(|(window, owner)| hidden_by_level(*owner, process, exempt(window.0 as isize))) {
@@ -73,13 +74,25 @@ pub fn hide_shown_taskbars(process: u32, by: &str) -> usize {
         }
         hidden += 1;
         if unheard {
-            note_unheard_show(by);
-            trace_start("taskbar window hidden with no show heard", || {
-                unheard_detail(&class_of(window), screen_of(window).as_deref(), by)
-            });
+            note_found_unheard(window.0 as isize, by);
         }
     }
     hidden
+}
+
+/// A tick at `now`: the windows a look hid whose show event had its time and
+/// never came are traced and counted for the hold. Returns how many.
+pub fn settle_unheard_shows(now: Duration) -> u32 {
+    let mut unheard = 0;
+    for (window, by) in settle_finds(now) {
+        note_unheard_show(by);
+        unheard += 1;
+        trace_start("taskbar window hidden with no show heard", || {
+            let window = HWND(window as *mut core::ffi::c_void);
+            unheard_detail(&class_of(window), screen_of(window).as_deref(), by)
+        });
+    }
+    unheard
 }
 
 /// The detail of the line for a taskbar window of the class `class` on the
