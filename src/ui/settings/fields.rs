@@ -13,7 +13,7 @@ use super::target::Target;
 use super::values::{choice_step, custom_thickness};
 use super::SettingsView;
 use crate::config::{AccentSeed, Edit};
-use crate::render::theme::{AccentRefusalKind, Rgb8, accent_verdict_on};
+use crate::render::theme::{AccentRefusalKind, Rgb8};
 use crate::ui::controls::TextEdit;
 use crate::ui::copy::Phrase;
 
@@ -126,7 +126,7 @@ impl SettingsView {
     }
 
     /// The change a row's field makes with `text`, or its refusal.
-    fn apply_field(&mut self, row: RowId, text: &str) -> Option<SettingsOutcome> {
+    pub(super) fn apply_field(&mut self, row: RowId, text: &str) -> Option<SettingsOutcome> {
         self.note = self.note.take().filter(|(noted, _)| *noted != row);
         if super::editor::is_editor_row(row) {
             return self.apply_editor_field(row, text);
@@ -184,8 +184,8 @@ impl SettingsView {
                     Some(seed @ AccentSeed::Custom { red, green, blue }) => {
                         let colour = Rgb8::new(red, green, blue);
                         self.colours.remedy =
-                            super::colours::accent_remedy(RowId::CustomAccent, colour, &self.colours.drawn);
-                        match accent_verdict_on(&self.colours.drawn, colour) {
+                            super::colours::accent_remedy(RowId::CustomAccent, colour, (&self.model.colours, &self.colours.drawn));
+                        match self.model.colours.accent_verdict(&self.colours.drawn, colour) {
                             Ok(()) => {
                                 let edit = Edit::Accent(seed);
                                 let label = choice_step(copy::ACCENT_STEP)

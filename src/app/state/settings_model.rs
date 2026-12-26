@@ -87,6 +87,7 @@ impl AppState {
             terminal: self.terminal_model(),
             start_slice: self.main_start_slice(),
             magnify_rest: self.magnify_rest,
+            glass_solid: self.glass.solid_said(),
             ring: self.ring_page_model(),
         }
     }

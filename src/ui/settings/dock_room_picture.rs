@@ -11,7 +11,6 @@ use crate::config::{BarStyle, DockRoom};
 use crate::render::theme::Palette;
 use crate::render::{Color, Easing, Error as RenderError, Fill, LogicalRect, RenderContext, Shape};
 
-pub(super) const PICTURE_HEIGHT: f32 = 92.0;
 /// How long a picture plays.
 pub(super) const PLAY: Duration = Duration::from_millis(1800);
 

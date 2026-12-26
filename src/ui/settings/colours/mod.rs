@@ -16,12 +16,17 @@ mod colours_model;
 mod colours_tests;
 #[cfg(test)]
 mod ground_tests;
+mod glass_rows;
+mod lens_draw;
+mod material_picture;
+mod material_row;
 mod notes;
 mod preset_rows;
 mod preview_draw;
 mod remedy;
 mod seed_draw;
 mod seed_input;
+mod seed_sliders;
 mod seed_values;
 mod start_button;
 mod surface_row;
@@ -38,11 +43,16 @@ use crate::config::SettingKey;
 use crate::render::TextStyle;
 use crate::render::theme::{Palette, Rgb8};
 
-pub use colours_model::{ColoursModel, GroundVerdict};
+pub use colours_model::{ColoursModel, GlassLook, GroundVerdict};
 pub(in crate::ui) use colours_model::{live_ground, preview_of, previewed_ground};
+pub(in crate::ui) use glass_rows::{glass_reason, glass_revealer, solid_condition};
+pub(in crate::ui) use lens_draw::lens_swatch_chosen;
+pub(in crate::ui) use material_row::{material_cells, material_chosen};
 pub(in crate::ui) use notes::colour_note;
 pub(in crate::ui) use remedy::{Remedy, accent_remedy, object_colour_remedy, refusals_of};
 pub(in crate::ui) use seed_values::Seed;
+#[cfg(test)]
+pub(in crate::ui) use seed_values::refused_spans;
 pub(in crate::ui) use start_button::{START_BUTTON_PAGE, filling, pictured, start_button_help};
 pub(in crate::ui) use surface_row::{entry_ground, surface_edits, surfaces_chosen};
 
@@ -123,6 +133,7 @@ pub enum SeedDraft {
     Text(Rgb8),
     LightSurfaces(Rgb8),
     LightText(Rgb8),
+    Lens(Rgb8),
 }
 
 /// A slider being held: its seed, its channel, and the three values it
@@ -144,6 +155,8 @@ pub(in crate::ui) struct ColoursState {
     pub(in crate::ui) shown: Vec<(Seed, Rgb8)>,
     pub(in crate::ui) drawn: crate::render::theme::Palette,
     pub(in crate::ui) remedy: Option<Remedy>,
+    /// What each slider's track refuses on glass, kept between frames.
+    pub(in crate::ui) refused: [Option<seed_sliders::KeptSpans>; 3],
     /// The Start button page's own state.
     pub(in crate::ui) start_button: start_button::StartButtonState,
     /// What a colour field held when it was refused, shown while the
@@ -158,6 +171,7 @@ impl Default for ColoursState {
             shown: Vec::new(),
             drawn: crate::render::theme::Palette::CORRIDOR,
             remedy: None,
+            refused: [const { None }; 3],
             start_button: start_button::StartButtonState::default(),
             typed: None,
         }
@@ -204,6 +218,8 @@ pub(in crate::ui) fn colours_control_size(
     };
     Some(match spec.id {
         RowId::ThemePreview => wide(preview_draw::PREVIEW_HEIGHT),
+        RowId::Material => wide(material_cells(live_ground(model), room, measure, catalog).height()),
+        RowId::Seed(Seed::Lens) => lens_draw::lens_size(model, room, measure, catalog),
         RowId::Seed(seed) => wide(seed_draw::seed_height(seed, room, measure, catalog)),
         RowId::Surfaces => surface_row::surface_row_size(room, measure, catalog),
         RowId::ThemeChecks => wide(checks_draw::CHECKS_HEIGHT),
@@ -233,6 +249,8 @@ impl super::SettingsView {
                 self.draw_preview(context, &previewed, bounds)?;
             }
             RowId::Surfaces => self.draw_surface_row(context, palette, row, bounds)?,
+            RowId::Material => self.draw_materials(context, palette, bounds, row.text.disabled())?,
+            RowId::Seed(Seed::Lens) => self.draw_lens(context, palette, bounds, row.text.disabled())?,
             RowId::Seed(seed) => self.draw_seed(context, palette, (seed, bounds), row.text.disabled())?,
             RowId::ThemeChecks => self.draw_checks(context, palette, bounds)?,
             RowId::ObjectColours => self.draw_object_colours(context, palette, bounds)?,

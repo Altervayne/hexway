@@ -13,7 +13,8 @@ use super::calls::{DockRings, call_shares, dock_rings, lens_call};
 use super::colour::{BLACK, WHITE, contrast, levels, rounded};
 use super::finish::{GlassFinish, glass_finish, thin_lens};
 use super::palettes::{glass_palettes, runs_dark, shades};
-use super::solver::{GlassMaterial, GlassSurface, MARK, ON_PLATE, glass_tints, worst_kept};
+use super::solved::{Last, glass_tints, place};
+use super::solver::{GlassMaterial, GlassSurface, MARK, ON_PLATE, worst_kept};
 use crate::render::color::Color;
 
 /// How much ink lines, tracks and what is off carry over glass.
@@ -80,6 +81,11 @@ pub struct CallShares {
 /// What a bar and a dock of `material` on `ground` draw with over glass, the
 /// person's accent being `accent`.
 pub fn glass_bar(material: GlassMaterial, ground: Ground, accent: AccentChoice) -> GlassBar {
+    static KEPT: [Last<(GlassMaterial, AccentChoice), GlassBar>; 6] = [const { Last::new() }; 6];
+    KEPT[place(material, ground)].of((material, accent), || worked_out(material, ground, accent))
+}
+
+fn worked_out(material: GlassMaterial, ground: Ground, accent: AccentChoice) -> GlassBar {
     let tints = glass_tints(material, ground);
     let surface = tints.bar;
     let under_dock = GlassSurface { strength: tints.dock_strength, sheen: 0.0, ..surface };

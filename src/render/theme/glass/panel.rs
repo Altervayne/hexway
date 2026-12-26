@@ -14,7 +14,8 @@ use super::calls::call_shares;
 use super::colour::{Levels, contrast, levels, over, rounded};
 use super::finish::{GlassFinish, glass_finish};
 use super::palettes::{glass_palettes, shades};
-use super::solver::{GlassMaterial, GlassSurface, ON_PLATE, TILE, glass_tints, kept, worst};
+use super::solved::glass_tints;
+use super::solver::{GlassMaterial, GlassSurface, ON_PLATE, TILE, kept, worst};
 use crate::render::color::Color;
 
 /// Everything a panel draws with while its window has glass.

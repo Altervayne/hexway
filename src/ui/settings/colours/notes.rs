@@ -9,6 +9,7 @@ use super::super::copy;
 use super::super::model::SettingsModel;
 use super::super::row_extras::ACCENTS;
 use super::super::rows::RowId;
+use super::super::style_rows::style_note;
 use super::Seed;
 use crate::config::{AccentRefusal, AccentSeed, LightSurfaceSetting, SettingKey};
 use crate::locale::Catalog;
@@ -57,7 +58,7 @@ pub(in crate::ui) fn colour_note(model: &SettingsModel, id: RowId, catalog: &Cat
             let line = model.settings.lock(SettingKey::LightSurfaces)?;
             Some(catalog.fill(copy::SET_IN_CONFIG_BY_LINE, [&line.text()]))
         }
-        _ => None,
+        _ => style_note(model, id, catalog),
     }
 }
 

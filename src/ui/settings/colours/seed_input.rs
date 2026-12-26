@@ -9,13 +9,14 @@ use super::super::SettingsView;
 use super::super::copy;
 use super::super::outcome::{SettingsAction, SettingsOutcome};
 use super::super::rows::RowId;
+use super::super::style_rows::preset_edits;
 use super::super::target::Target;
 use super::super::values::{choice_step, option_edits};
 use super::seed_draw::seed_text;
 use super::{Seed, SeedDrag, entry_ground, preview_of, surface_edits};
 use crate::config::{Edit, HexColour, with_object_colour};
 use crate::render::LogicalPoint;
-use crate::render::theme::{AccentRefusalKind, Palette, Rgb8, accent_verdict_on, label_colour_on};
+use crate::render::theme::{AccentRefusalKind, Palette, Rgb8, label_colour_on};
 use crate::ui::controls::{channel_values, colour_of, fraction_at};
 use crate::ui::copy::Phrase;
 
@@ -57,7 +58,7 @@ impl SettingsView {
         let mut values = drag.values;
         values[drag.channel] = channels[drag.channel].value_at(fraction_at(track, position.x));
         let colour = colour_of(values, &channels);
-        if !drag.seed.takes(colour, &self.colours.drawn) {
+        if !drag.seed.takes(colour, &self.model.colours, &self.colours.drawn) {
             return Some(SettingsOutcome::unchanged());
         }
         drag.values = values;
@@ -117,8 +118,8 @@ impl SettingsView {
                     return refuse(self, copy::ACCENT_NOT_A_COLOUR);
                 };
                 let colour = Rgb8::new(colour.red, colour.green, colour.blue);
-                if let (Seed::Accent, Err(refusal)) = (seed, accent_verdict_on(&self.colours.drawn, colour)) {
-                    self.colours.remedy = super::accent_remedy(row, colour, &self.colours.drawn);
+                if let (Seed::Accent, Err(refusal)) = (seed, self.model.colours.accent_verdict(&self.colours.drawn, colour)) {
+                    self.colours.remedy = super::accent_remedy(row, colour, (&self.model.colours, &self.colours.drawn));
                     return refuse(self, match refusal {
                         AccentRefusalKind::TooFaint => copy::ACCENT_TOO_DARK,
                         AccentRefusalKind::NoReadableText => copy::ACCENT_UNREADABLE,
@@ -174,13 +175,15 @@ impl SettingsView {
                     None => SettingsOutcome::redraw(true),
                 }
             }
+            Target::Segment(RowId::Material, index) => self.choose_material(index),
+            Target::Segment(RowId::Seed(Seed::Lens), index) => self.choose_lens_swatch(index),
             Target::Button(RowId::SavePreset) => act(SettingsAction::SavePreset),
             Target::Button(RowId::ResetColours) => act(SettingsAction::ResetColours),
             Target::Line(RowId::UserPreset(index), 0) => {
                 let preset = self.model.user_presets.get(index)?;
                 let label = choice_step(copy::PRESET_STEP).with("choice", self.preset_name(index));
-                let edit = Edit::UserPreset(preset.id.clone());
-                self.commit_edits((vec![edit], label), Some(RowId::Preset))
+                let edits = preset_edits(&self.model, preset);
+                self.commit_edits((edits, label), Some(RowId::Preset))
             }
             Target::Line(RowId::UserPreset(index), 1) => {
                 let preset = self.model.user_presets.get(index)?;

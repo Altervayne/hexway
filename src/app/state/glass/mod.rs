@@ -12,6 +12,7 @@ mod bars;
 mod news;
 mod panels;
 mod retry;
+mod said;
 mod stand;
 
 pub(super) use panels::{arrival, panel_glass, swap_in};
@@ -49,6 +50,8 @@ pub(super) struct GlassSide {
     following: Option<Following>,
     /// The signals as last read, a loss of the glass left out.
     read: Option<GlassFacts>,
+    /// What an open Settings window was last told of it.
+    told: Option<SolidReason>,
     retry: GlassRetry,
     /// What every window's glass shares. It holds nothing until a window has
     /// some.
@@ -201,6 +204,10 @@ impl AppState {
     pub(super) fn follow_glass(&mut self) {
         let state = self.glass.work_out(self.render_device.uses_software_renderer());
         let before = std::mem::replace(&mut self.glass.state, state);
+        let said = self.glass.solid_said();
+        if std::mem::replace(&mut self.glass.told, said) != said {
+            self.refresh_settings_window();
+        }
         match self.glass.retry.after(self.glass.is_due(state), Instant::now()) {
             RetryStep::Keep => {}
             RetryStep::Wait(wait) => self.start_glass_timer(wait),
@@ -217,9 +224,6 @@ impl AppState {
         }
         if may_hold(before) && !may_hold(state) && !is_tried_again(state) {
             self.start_glass_timer(LET_GO_WAIT);
-        }
-        if before != state {
-            self.refresh_settings_window();
         }
         // A lost render device draws everything again once it is replaced.
         if !self.render_device_lost {

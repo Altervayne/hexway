@@ -73,7 +73,7 @@ fn the_accent_slider_stops_where_the_accent_would_be_refused() {
     assert_eq!(pressed.action, SettingsAction::None);
     let held = view.colours.drag.expect("still held");
     let back = crate::ui::controls::colour_of(held.values, &Seed::Accent.channels());
-    assert!(Seed::Accent.takes(back, &crate::render::theme::Palette::CORRIDOR));
+    assert!(Seed::Accent.takes(back, &view.model.colours, &crate::render::theme::Palette::CORRIDOR));
 }
 
 #[test]

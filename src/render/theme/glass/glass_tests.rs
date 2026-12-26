@@ -2,7 +2,8 @@
 //! colours, and the figures it is meant to solve to.
 
 use super::colour::{BLACK, Levels, WHITE, contrast, levels, nudged, over, rounded};
-use super::solver::{GlassSurface, MARK, ON_PLATE, TEXT_MAIN, TEXT_SECOND, TILE, glass_tints, lens};
+use super::solver::{GlassSurface, MARK, ON_PLATE, TEXT_MAIN, TEXT_SECOND, TILE, lens};
+use super::solved::glass_tints;
 use super::{GlassMaterial, glass_palettes};
 use crate::render::color::Color;
 use crate::render::theme::color_math::relative_luminance;

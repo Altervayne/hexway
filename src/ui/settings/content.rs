@@ -16,6 +16,7 @@ use super::row_rule::{Reason, Waits, reason};
 use super::rows::{RowId, RowSpec};
 use super::screen_rows::inherits;
 use super::screen_text::screen_words;
+use super::style_rows::{locking_key, reset_of};
 use crate::config::{BarKey, SettingKey};
 use crate::locale::{Catalog, LanguageReason, choose_language};
 use crate::ui::copy::{Phrase, list_text};
@@ -80,9 +81,7 @@ pub(in crate::ui) fn row_text(
         _ => row_label(&spec, catalog).unwrap_or_default(),
     };
     let screen_words = screen_words(model, screen, spec.id, catalog);
-    let lock = spec
-        .key
-        .filter(|key| model.settings.is_locked(*key))
+    let lock = locking_key(model, &spec)
         .map(|key| match model.settings.lock(key) {
             Some(line) => catalog.fill(copy::SET_IN_CONFIG_BY_LINE, [&line.text()]),
             None => catalog.text(copy::SET_IN_CONFIG).to_owned(),
@@ -140,9 +139,7 @@ pub(in crate::ui) fn row_text(
         && !waits_on_dock(model, screen, spec.id)
         && (screen_words.resettable
             || (may_reset(spec)
-                && spec
-                    .key
-                    .is_some_and(|key| model.away_from_default.contains(&key))));
+                && reset_of(model, &spec).is_some_and(|(_, key)| model.away_from_default.contains(&key))));
     let lead = match lock {
         None => own_screens_note(model, spec, catalog),
         Some(_) => None,

@@ -145,6 +145,7 @@ impl Page {
         for spec in page_rows(self).iter().filter(|spec| home_of(spec.id).is_none_or(|home| home == self)) {
             let written = match spec.id {
                 RowId::PreviewDelay => vec![SettingKey::WindowPreviews, SettingKey::PreviewDelay],
+                RowId::BarStyle => vec![SettingKey::BarStyle, SettingKey::Style],
                 RowId::WorldClocks => super::status_page::RESET_KEYS.to_vec(),
                 RowId::RingSize => super::ring_page::RESET_KEYS.to_vec(),
                 // The name, picture, layout and notch size Start shows are the
@@ -201,7 +202,7 @@ mod tests {
             (
                 Page::Appearance,
                 &[
-                    Preset, Form, BarStyle, StartStyle, Details, Accent, Surfaces, LivingMark, CalmOnSaver,
+                    Preset, Form, BarStyle, Style, StartStyle, Details, Material, LensColour, Accent, Surfaces, LivingMark, CalmOnSaver,
                     StartupReveal, DockStart, Magnification, DockRoom, Thickness, Width, Motion,
                 ],
             ),

@@ -67,6 +67,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         terminal: Default::default(),
         start_slice: None,
         magnify_rest: None,
+        glass_solid: None,
         ring: Default::default(),
     }
 }

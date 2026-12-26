@@ -11,12 +11,14 @@ mod colour;
 mod finish;
 mod palettes;
 mod panel;
+mod solved;
 mod solver;
 #[cfg(test)]
 mod glass_tests;
 
 pub use bar::{CallShares, GlassBar, GlassCalls, glass_bar};
 pub use finish::GlassFinish;
-pub use palettes::{GlassPalettes, glass_accent_verdict, glass_palettes};
+pub use palettes::{GlassPalettes, glass_accent, glass_accent_verdict, glass_palettes};
 pub use panel::{GlassPanel, glass_panel};
-pub use solver::{GlassMaterial, glass_lens};
+pub use solved::glass_lens;
+pub use solver::GlassMaterial;

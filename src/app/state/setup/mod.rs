@@ -22,6 +22,7 @@ mod record_commits;
 mod record_runs;
 mod setup_actions;
 mod setup_export;
+mod setup_glass;
 mod setup_import;
 mod setup_io;
 mod setup_words;

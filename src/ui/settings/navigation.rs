@@ -86,6 +86,7 @@ impl SettingsView {
         self.note = None;
         self.swap = None;
         self.pending_row = None;
+        self.landing = None;
         self.anchor = None;
         self.rail_reveal = true;
     }

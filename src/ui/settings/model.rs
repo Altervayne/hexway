@@ -242,6 +242,8 @@ pub struct SettingsModel {
     pub ring: super::ring_page::RingPageModel,
     /// What keeps a dock's icons from growing, beside the settings.
     pub magnify_rest: Option<MagnifyRest>,
+    /// Why glass shows as solid colour now, while the style is glass.
+    pub glass_solid: Option<crate::render::SolidReason>,
 }
 
 /// Why a dock's icons stay at their size while the settings let them grow.

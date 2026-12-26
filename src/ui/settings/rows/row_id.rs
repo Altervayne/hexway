@@ -12,6 +12,7 @@ pub(in crate::ui) enum RowId {
     Form,
     BarStyle,
     StartStyle,
+    Material,
     Detail(Detail),
     Accent,
     CustomAccent,

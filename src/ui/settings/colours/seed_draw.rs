@@ -10,37 +10,23 @@ use super::super::SettingsView;
 use super::super::control_size::HEX_FIELD_WIDTH;
 use super::super::copy;
 use super::super::model::SettingsModel;
-use super::super::rows::RowId;
-use super::super::target::Target;
 use super::Seed;
-use super::seed_values::refused_spans;
+use super::seed_sliders::{NAME_WIDTH, SLIDERS_HEIGHT};
 use super::verdict_draw::VERDICTS_HEIGHT;
 use crate::config::{AccentSeed, HexColour, LightSurfaceSetting, SurfaceSetting};
-use crate::locale::{Catalog, TextKey};
+use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
-use crate::ui::controls::{
-    FIELD_HEIGHT, FieldLook, SeedChannel, TrackLook, channel_values, colour_of, draw_seed_track,
-    draw_text_field, track_stops, wrap,
-};
+use crate::ui::controls::{FIELD_HEIGHT, wrap};
 
-/// One slider's line, the gap under the head, and the stop line.
-const SLIDER_LINE: f32 = 28.0;
+/// The gap under the head.
 const HEAD_GAP: f32 = 8.0;
 /// The stop line's padding and each of its lines.
 const STOP_PADDING: f32 = 2.0;
 const STOP_LINE: f32 = 16.0;
-/// The channel's name before a track, and its value after.
-const NAME_WIDTH: f32 = 88.0;
-const VALUE_WIDTH: f32 = 48.0;
-/// How many samples each track's gradient is drawn from: the hue's turns
-/// through every colour, so it takes more.
-const HUE_STOPS: usize = 7;
-const OTHER_STOPS: usize = 5;
-
 /// The stop line's words in `catalog`, wrapped past the channel names in a
 /// row `room` wide.
 fn stop_lines(room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) -> Vec<String> {
@@ -49,7 +35,7 @@ fn stop_lines(room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Cat
 }
 
 /// Where the stop line starts under the head and the three sliders.
-const STOPS_TOP: f32 = FIELD_HEIGHT + HEAD_GAP + SLIDER_LINE * 3.0;
+const STOPS_TOP: f32 = FIELD_HEIGHT + HEAD_GAP + SLIDERS_HEIGHT;
 
 /// The stop line's whole height in a row `room` wide.
 fn stops_height(room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) -> f32 {
@@ -83,24 +69,7 @@ pub(in crate::ui) fn seed_text(model: &SettingsModel, seed: Seed) -> String {
             LightSurfaceSetting::Family(_) => String::new(),
         },
         Seed::LightText => colour(look.light_text),
-    }
-}
-
-fn channel_name(channel: SeedChannel) -> TextKey {
-    match channel {
-        SeedChannel::Hue => copy::CHANNEL_HUE,
-        SeedChannel::Saturation => copy::CHANNEL_SATURATION,
-        SeedChannel::Chroma => copy::CHANNEL_CHROMA,
-        SeedChannel::Lightness => copy::CHANNEL_LIGHTNESS,
-    }
-}
-
-/// A channel's value as its line shows it: a hue in degrees, the others in
-/// whole percent.
-fn value_text(channel: SeedChannel, value: f32) -> String {
-    match channel {
-        SeedChannel::Hue => format!("{}", value.round() as i32),
-        _ => format!("{}", (value * 100.0).round() as i32),
+        Seed::Lens => look.glass.lens_colour.canonical_text(),
     }
 }
 
@@ -113,16 +82,7 @@ impl SettingsView {
         (seed, bounds): (Seed, LogicalRect),
         disabled: bool,
     ) -> Result<(), RenderError> {
-        let id = RowId::Seed(seed);
-        let shown = seed.shown(&self.model);
-        self.colours.shown.retain(|(kept, _)| *kept != seed);
-        self.colours.shown.push((seed, shown));
-        let channels = seed.channels();
-        let values = match self.colours.drag {
-            Some(drag) if drag.seed == seed => drag.values,
-            _ => channel_values(shown, &channels),
-        };
-        let held = self.colours.drag.filter(|drag| drag.seed == seed).map(|_| colour_of(values, &channels));
+        let (values, colour) = self.seed_values(seed);
         let swatch = Shape::Hexagon {
             bounds: LogicalRect {
                 left: bounds.left,
@@ -133,7 +93,7 @@ impl SettingsView {
             point_depth: 7.0,
             axis: ShapeAxis::Horizontal,
         };
-        context.fill_shape(&swatch, Fill::Solid(held.unwrap_or(shown).to_color()))?;
+        context.fill_shape(&swatch, Fill::Solid(colour.to_color()))?;
         context.outline_shape(&swatch, palette.stroke_strong)?;
         let field = LogicalRect {
             left: bounds.left + 40.0,
@@ -141,80 +101,10 @@ impl SettingsView {
             right: bounds.left + 40.0 + HEX_FIELD_WIDTH,
             bottom: bounds.top + FIELD_HEIGHT,
         };
-        let editing = self
-            .field
-            .as_ref()
-            .filter(|field| field.row == Some(id))
-            .map(|field| &field.edit);
-        let text = self.typed_text(id).map_or_else(|| seed_text(&self.model, seed), str::to_owned);
-        let look = FieldLook {
-            text: &text,
-            placeholder: "#RRGGBB",
-            editing,
-            refused: self.note.as_ref().is_some_and(|(row, _)| *row == id),
-            disabled,
-            lead: 0.0,
-            scroll: self.text_pointer.scroll(),
-        };
-        let caret = draw_text_field(context, palette, self.style, field, &look)?;
-        if editing.is_some() {
-            self.caret = caret;
-        }
-        self.field_hit(context, palette, field, id, disabled)?;
-        let mut stopped = false;
-        for (index, range) in channels.iter().enumerate() {
-            let top = field.bottom + HEAD_GAP + index as f32 * SLIDER_LINE;
-            let line = LogicalRect {
-                top,
-                bottom: top + SLIDER_LINE,
-                ..bounds
-            };
-            let name = LogicalRect {
-                right: line.left + NAME_WIDTH,
-                ..line
-            };
-            context.draw_text(
-                self.catalog.text(channel_name(range.channel)),
-                TextStyle::Caption,
-                name,
-                palette.text_secondary,
-                TextAlignment::Leading,
-            )?;
-            let value = LogicalRect {
-                left: line.right - VALUE_WIDTH,
-                ..line
-            };
-            context.draw_text(
-                &value_text(range.channel, values[index]),
-                TextStyle::BarValue,
-                value,
-                palette.text_primary,
-                TextAlignment::Trailing,
-            )?;
-            let track = LogicalRect {
-                left: name.right,
-                right: value.left - 12.0,
-                ..line
-            };
-            let count = if range.channel == SeedChannel::Hue {
-                HUE_STOPS
-            } else {
-                OTHER_STOPS
-            };
-            let stops = track_stops(values, &channels, index, count);
-            let refused = refused_spans((seed, palette), values, index);
-            stopped |= !refused.is_empty();
-            let look = TrackLook {
-                stops: &stops,
-                refused: &refused,
-                fraction: range.fraction_of(values[index]),
-                style: self.style,
-            };
-            draw_seed_track(context, palette, track, &look)?;
-            if !disabled {
-                self.hits.push((track, Target::SeedTrack(seed, index)));
-            }
-        }
+        self.draw_seed_field(context, palette, (seed, field), disabled)?;
+        let sliders_top = field.bottom + HEAD_GAP;
+        let sliders = LogicalRect { top: sliders_top, bottom: sliders_top + SLIDERS_HEIGHT, ..bounds };
+        let stopped = self.draw_seed_sliders(context, palette, (seed, values), sliders, disabled)?;
         let measure = |text: &str, style| context.measure_text(text, style).width;
         let stops = stops_height(bounds.width(), &measure, self.catalog);
         if seed == Seed::Accent {
@@ -228,7 +118,7 @@ impl SettingsView {
         if stopped {
             let measure = |text: &str, style| context.measure_text(text, style).width;
             let lines = stop_lines(bounds.width(), &measure, self.catalog);
-            let top = field.bottom + HEAD_GAP + SLIDER_LINE * 3.0 + STOP_PADDING;
+            let top = sliders.bottom + STOP_PADDING;
             for (index, words) in lines.iter().enumerate() {
                 let line = LogicalRect {
                     left: bounds.left + NAME_WIDTH,

@@ -149,7 +149,6 @@ pub use resolve::{
     StartNet, StartReach, kept_bar_message, profile_lineup, resolve_with, start_reach, status_reachable,
 };
 pub use resolve::{ClampedSeed, ThemeGround, ThemeRules};
-#[cfg(test)]
 pub use look::LookStyle;
 #[cfg(test)]
 pub use resolve::RefusedAccent;

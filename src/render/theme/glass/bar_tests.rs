@@ -4,7 +4,8 @@
 
 use super::bar::{CallShares, GlassBar, glass_bar};
 use super::colour::{Levels, apart, contrast, levels};
-use super::solver::{GlassMaterial, glass_tints};
+use super::solved::glass_tints;
+use super::solver::GlassMaterial;
 use crate::render::color::Color;
 use crate::render::theme::{AccentChoice, AccentPreset, Ground, Palette, Rgb8};
 

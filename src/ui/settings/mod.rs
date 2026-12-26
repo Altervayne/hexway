@@ -113,6 +113,7 @@ mod other_rows;
 mod outcome;
 mod page_words;
 mod pages;
+mod picture_cells;
 mod pointer;
 mod radio_lines;
 mod rail_draw;
@@ -149,15 +150,25 @@ mod snap_rows_tests;
 mod screen_values;
 mod scroll_thumb;
 mod search;
+mod search_landing;
 mod sheet;
 mod shortcut_list;
 mod status;
 mod status_page;
+mod style_rows;
 mod target;
 mod taskbar_page;
 mod terminal_row;
 mod text_menu;
 mod trial_line;
+#[cfg(test)]
+mod glass_harness;
+#[cfg(test)]
+mod glass_preset_tests;
+#[cfg(test)]
+mod glass_rows_tests;
+#[cfg(test)]
+mod glass_words_tests;
 #[cfg(test)]
 mod test_model;
 mod values;
@@ -180,7 +191,7 @@ use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, targ
 #[cfg(test)]
 pub(crate) use test_model::model as sample_settings;
 pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft, converter_mode::ConverterAction};
-pub use colours::{ColoursModel, GroundVerdict};
+pub use colours::{ColoursModel, GlassLook, GroundVerdict};
 pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
@@ -255,6 +266,8 @@ pub struct SettingsView {
     colours: colours::ColoursState,
     /// The row a search result or a note leads to, scrolled to at the next layout.
     pending_row: Option<RowId>,
+    /// The row a search result opened, until a frame puts the focus on it.
+    landing: Option<RowId>,
     /// A row kept in place across the next layout: its id, its top less the scroll.
     anchor: Option<(RowId, f32)>,
     /// The row the last recording was for, where a refusal is said.

@@ -1,12 +1,12 @@
 //! The look page's option tables and the values read from them: the bar's
-//! thickness, motion and styles, and the preset names. The surface families
-//! are the surfaces row's own (`colours`).
+//! thickness and motion, and the preset names. The surface families are the
+//! surfaces row's own (`colours`), the styles the style rows' (`style_rows`).
 
 // -- Crate Imports --
 use super::super::copy;
 use super::super::model::SettingsModel;
 use super::position;
-use crate::config::{BarStyle, LookPreset, MotionSetting};
+use crate::config::{LookPreset, MotionSetting};
 use crate::locale::TextKey;
 
 pub(super) const THICKNESSES: [u32; 3] = [32, 40, 48];
@@ -15,7 +15,6 @@ pub(super) const MOTIONS: [MotionSetting; 3] = [
     MotionSetting::Reduced,
     MotionSetting::Off,
 ];
-pub(super) const STYLES: [BarStyle; 2] = [BarStyle::Premium, BarStyle::Console];
 
 /// The thickness, when it is none of the three the row offers.
 pub(in crate::ui) fn custom_thickness(model: &SettingsModel) -> Option<u32> {

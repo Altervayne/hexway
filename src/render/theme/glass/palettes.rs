@@ -13,7 +13,8 @@ use super::super::palette::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette,
 use super::super::presets::AccentPreset;
 use super::super::surfaces::critical_on;
 use super::colour::{BLACK, Levels, WHITE, contrast, levels, luminance, nudged, over, rounded};
-use super::solver::{GlassMaterial, GlassSurface, MARK, ON_PLATE, TILE, glass_tints, worst_kept};
+use super::solved::{Last, glass_tints, place};
+use super::solver::{GlassMaterial, GlassSurface, GlassTints, MARK, ON_PLATE, TILE, worst_kept};
 use crate::render::color::Color;
 
 /// How far a dark panel's base is deeper than the panel, and a light one's.
@@ -49,6 +50,11 @@ pub struct GlassPalettes {
 /// in the lens's colour, moved until it reads. The logo follows the person's
 /// accent everywhere.
 pub fn glass_palettes(material: GlassMaterial, ground: Ground, accent: AccentChoice) -> GlassPalettes {
+    static KEPT: [Last<(GlassMaterial, AccentChoice), GlassPalettes>; 6] = [const { Last::new() }; 6];
+    KEPT[place(material, ground)].of((material, accent), || worked_out(material, ground, accent))
+}
+
+fn worked_out(material: GlassMaterial, ground: Ground, accent: AccentChoice) -> GlassPalettes {
     let tints = glass_tints(material, ground);
     let (bar, panel) = match material {
         GlassMaterial::Lens(_) => (AccentChoice::Custom(tints.bar.ink), AccentChoice::Custom(tints.bar.tint)),
@@ -69,8 +75,17 @@ pub fn glass_accent_verdict(material: GlassMaterial, ground: Ground, accent: Acc
     if matches!(material, GlassMaterial::Lens(_)) {
         return Ok(());
     }
-    let GlassPalettes { bar, panel } = glass_palettes(material, ground, accent);
-    drawn_accent_verdict(&panel).and_then(|()| drawn_accent_verdict(&bar))
+    // The accent rules read no logo and no wash, and a slider asks often.
+    let GlassTints { bar, panel, .. } = glass_tints(material, ground);
+    let bar_ground = if runs_dark(&bar) { Ground::Dark } else { Ground::Light };
+    drawn_accent_verdict(&marked(&panel, panel_base(&panel, ground), ground, accent))
+        .and_then(|()| drawn_accent_verdict(&marked(&bar, levels(bar.solid), bar_ground, accent)))
+}
+
+/// `accent` as the panels of `material` draw it.
+pub fn glass_accent(material: GlassMaterial, ground: Ground, accent: AccentChoice) -> Rgb8 {
+    let panel = glass_tints(material, ground).panel;
+    Rgb8::from_color(marked(&panel, panel_base(&panel, ground), ground, accent).accent)
 }
 
 /// The ground under a panel's cards: a step deeper than the panel.
@@ -81,14 +96,23 @@ fn panel_base(panel: &GlassSurface, ground: Ground) -> Levels {
     }
 }
 
-fn palette(surface: &GlassSurface, base: Levels, ground: Ground, (accent, logo): (AccentChoice, AccentChoice)) -> Palette {
+/// The surfaces, the text, the accent and the alert of `surface`: all the
+/// accent's rules read.
+fn marked(surface: &GlassSurface, base: Levels, ground: Ground, accent: AccentChoice) -> Palette {
     let accent = readable_accent(surface, ground, accent);
     let drawn = palette_on(standing_on(surface, base, ground), ground, accent);
-    let status = |colour: Color| legible(Rgb8::from_color(colour), surface, ON_PLATE).to_color();
+    Palette { status_critical: legible_status(drawn.status_critical, surface), ..drawn }
+}
+
+fn legible_status(colour: Color, surface: &GlassSurface) -> Color {
+    legible(Rgb8::from_color(colour), surface, ON_PLATE).to_color()
+}
+
+fn palette(surface: &GlassSurface, base: Levels, ground: Ground, (accent, logo): (AccentChoice, AccentChoice)) -> Palette {
+    let drawn = marked(surface, base, ground, accent);
     Palette {
         accent_open: open_wash(&drawn),
-        status_critical: status(drawn.status_critical),
-        status_paused: status(drawn.status_paused),
+        status_paused: legible_status(drawn.status_paused, surface),
         logo: logo_inks(logo, ground, surface),
         ..drawn
     }
@@ -192,5 +216,33 @@ fn logo_inks(accent: AccentChoice, ground: Ground, surface: &GlassSurface) -> Lo
         motif: read(inks.motif),
         petal_near: read(inks.petal_near),
         petal_far: read(inks.petal_far),
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{AccentChoice, GlassMaterial, GlassPalettes, Ground, Rgb8, drawn_accent_verdict, glass_accent, glass_accent_verdict, glass_palettes};
+
+    #[test]
+    fn an_accent_is_judged_as_the_whole_palettes_would_judge_it() {
+        let step = |index: u32| (index * 51) as u8;
+        let (mut kept, mut refused) = (0, 0);
+        for material in [GlassMaterial::Frosted, GlassMaterial::Smoked] {
+            for ground in Ground::ALL {
+                for index in 0..216 {
+                    let accent = AccentChoice::Custom(Rgb8::new(step(index / 36), step(index / 6 % 6), step(index % 6)));
+                    let GlassPalettes { bar, panel } = glass_palettes(material, ground, accent);
+                    let whole = drawn_accent_verdict(&panel).and_then(|()| drawn_accent_verdict(&bar));
+                    assert_eq!(glass_accent_verdict(material, ground, accent), whole, "{material:?} {ground:?} {accent:?}");
+                    assert_eq!(glass_accent(material, ground, accent), Rgb8::from_color(panel.accent));
+                    if whole.is_ok() { kept += 1 } else { refused += 1 }
+                }
+            }
+        }
+        assert!(kept > 0 && refused > 0, "{kept} kept, {refused} refused");
     }
 }

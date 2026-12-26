@@ -10,10 +10,10 @@ use super::super::outcome::SettingsOutcome;
 use super::super::rows::RowId;
 use super::super::target::Target;
 use super::super::values::choice_step;
-use super::Seed;
+use super::{ColoursModel, Seed};
 use crate::config::{AccentSeed, Edit, HexColour, with_object_colour};
 use crate::render::theme::{
-    Hsl, Palette, Rgb8, accent_suggestions, accent_verdict_on, label_colour_on,
+    Hsl, Palette, Rgb8, accent_suggestions, label_colour_on,
 };
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle,
@@ -52,9 +52,11 @@ pub(in crate::ui) struct Remedy {
     pub(in crate::ui) nearest: bool,
 }
 
-/// What a refused accent offers on the surfaces of `drawn`.
-pub(in crate::ui) fn accent_remedy(row: RowId, colour: Rgb8, drawn: &Palette) -> Option<Remedy> {
-    let suggestions = accent_suggestions(drawn, colour);
+/// What a refused accent offers where `colours` are drawn, on the surfaces of
+/// `drawn`.
+pub(in crate::ui) fn accent_remedy(row: RowId, colour: Rgb8, (colours, drawn): (&ColoursModel, &Palette)) -> Option<Remedy> {
+    let passes = |candidate| colours.accent_verdict(drawn, candidate).is_ok();
+    let suggestions: Vec<Rgb8> = accent_suggestions(drawn, colour).into_iter().filter(|suggested| passes(*suggested)).collect();
     if !suggestions.is_empty() {
         return Some(Remedy {
             row,
@@ -62,7 +64,7 @@ pub(in crate::ui) fn accent_remedy(row: RowId, colour: Rgb8, drawn: &Palette) ->
             nearest: false,
         });
     }
-    let nearest = nearest_lightness(colour, |candidate| accent_verdict_on(drawn, candidate).is_ok())?;
+    let nearest = nearest_lightness(colour, passes)?;
     Some(Remedy {
         row,
         colours: vec![nearest],
@@ -198,7 +200,7 @@ fn hex_of(colour: Rgb8) -> HexColour {
 
 #[cfg(test)]
 mod tests {
-    use super::{accent_remedy, nearest_lightness, object_colour_remedy};
+    use super::{ColoursModel, accent_remedy, nearest_lightness, object_colour_remedy};
     use crate::render::theme::{Palette, Rgb8, accent_verdict_on};
     use crate::ui::settings::colours::Seed;
     use crate::ui::settings::rows::RowId;
@@ -207,7 +209,7 @@ mod tests {
     fn a_dark_accent_offers_the_nearest_readable_of_its_own_hue() {
         let dark = Rgb8::new(0x30, 0x20, 0x60);
         let row = RowId::Seed(Seed::Accent);
-        let remedy = accent_remedy(row, dark, &Palette::CORRIDOR).expect("a remedy");
+        let remedy = accent_remedy(row, dark, (&ColoursModel::default(), &Palette::CORRIDOR)).expect("a remedy");
         assert!(remedy.nearest);
         let offered = remedy.colours[0];
         assert!(accent_verdict_on(&Palette::CORRIDOR, offered).is_ok());
@@ -220,7 +222,7 @@ mod tests {
     fn an_accent_near_the_alert_offers_two_suggestions_that_pass() {
         let near_alert = Rgb8::new(0xE0, 0x53, 0x3B);
         let row = RowId::Seed(Seed::Accent);
-        let remedy = accent_remedy(row, near_alert, &Palette::CORRIDOR).expect("a remedy");
+        let remedy = accent_remedy(row, near_alert, (&ColoursModel::default(), &Palette::CORRIDOR)).expect("a remedy");
         assert!(!remedy.nearest);
         assert!(!remedy.colours.is_empty());
         for colour in remedy.colours {

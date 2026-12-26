@@ -54,6 +54,7 @@ impl SettingsView {
             band: BandEditing::default(),
             colours: colours::ColoursState::default(),
             pending_row: None,
+            landing: None,
             anchor: None,
             last_captured: None,
             focus_visible: false,

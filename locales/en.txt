@@ -454,6 +454,7 @@ hotkey = Hotkey
 defaults = Defaults
 presets = Presets
 look = Look
+glass = Glass
 colour = Colour
 size = Size
 dock = Dock
@@ -529,13 +530,23 @@ dock_room.help = What the dock does when a window is maximized or covers its pla
 dock_room.keywords = dock hide auto-hide autohide aside spread stretch full-width strip space maximized snapped cover window stay always room edge mac
 dock_room.step = Making room
 bar_style.label = Bar style
-bar_style.help = Restrained premium, or the all-in console.
-bar_style.keywords = premium console aesthetic sci-fi bar look
+bar_style.help = Restrained premium, the all-in console, or glass for all of Hexway.
+bar_style.keywords = premium console glass transparent transparency translucent aesthetic sci-fi bar look
 bar_style.step = Bar style
 start_style.label = Start style
-start_style.help = Start, menus and this window, apart from the bar.
-start_style.keywords = premium console start menu flyouts style
+start_style.help = Start, menus and this window. Glass is for the bar too.
+start_style.keywords = premium console glass transparent start menu flyouts style
 start_style.step = Start style
+# The glass switch, which either style row turns, as a step names it ("Undid Style to Glass.").
+glass_style.step = Style
+material.label = Material
+material.help = What the bar, the dock and the menus are made of.
+material.keywords = glass frosted smoked lens transparent transparency translucent blur acrylic mica see-through tint
+material.step = Material
+lens_colour.label = Lens colour
+lens_colour.help = Any colour. The text on it adapts.
+lens_colour.keywords = glass lens colour color tint hue transparent transparency hex
+lens_colour.step = Lens colour
 hexagon_island.label = Hexagon Start island
 hexagon_island.help = The Start button is a stretched hexagon.
 hexagon_island.keywords = console details hexagon island start button
@@ -1011,6 +1022,15 @@ dock_room.always_hides = Always hides
 dock_room.always_hides_words = Even on an empty desktop
 style.premium = Premium
 style.console = Console
+style.glass = Glass
+material.frosted = Frosted
+material.frosted_words = Clear and neutral
+material.smoked = Smoked corridor
+# Smoked glass in dark mode, then in light mode.
+material.smoked_words = Warm charcoal, one lit line
+material.smoked_light_words = Brown haze, one lit line
+material.lens = Lens
+material.lens_words = Glass in a colour you pick
 thickness.small = 32
 thickness.medium = 40
 thickness.large = 48
@@ -1570,6 +1590,29 @@ magnification_windows = Off while Windows' animation effects are off.
 magnification_saver = Off while energy saver calms Hexway.
 magnification_contrast = Off while a contrast theme is on.
 magnification_software = Off while no graphics card draws Hexway.
+# On the Bar style and Start style rows while the style is Glass.
+glass_covers_both = Glass is for all of Hexway. Any other style takes it off.
+# On those rows while config.ini keeps glass off.
+# {line}: the config.ini line, as written.
+glass_kept_off = No Glass, set in config.ini: {line}
+# On one of them while config.ini sets its own style and Glass is left to choose.
+# {line}: the config.ini line, as written.
+style_set_beside_glass = Apart from Glass, set in config.ini: {line}
+# On the surfaces and text rows, then on the accent rows with the lens.
+glass_own_surfaces = Not used under Glass, which has surfaces and text of its own.
+glass_lens_accent = On the lens, the accent colours only the logo.
+# On the lens's colour while another material is chosen.
+only_the_lens = Only Lens takes a colour.
+# Atop the glass card, while glass cannot show: why, and what brings it back.
+solid_contrast = Solid colour while a contrast theme is on.
+solid_transparency = Solid colour. Turn on Transparency effects in Windows.
+solid_saver = Solid colour while energy saver is on.
+solid_remote = Solid colour while you use this PC over a remote connection.
+solid_software = Solid colour until Windows has a working graphics driver.
+solid_unsupported = Windows cannot draw glass here. A newer driver may help.
+solid_slow = These graphics are too slow for glass. A newer driver may help.
+solid_unread = Windows gave no answer. Try another style, then Glass.
+solid_failed = Glass could not be drawn. Try another style, then Glass.
 # The media rows when no bar uses the alignment they are for; still settable.
 every_bar_centred = Every bar is centered now.
 no_bar_centred = No bar is centered now.
@@ -4103,6 +4146,8 @@ left_out_chord = {chord} for {for} left out: Windows or your apps rely on it.
 left_out_held = {chord} for {for} left out: {holder} already uses it.
 # The file sets no mode, so the person's stays. {mode}: the mode kept, as settings.choice.mode names it.
 kept_mode = Kept your mode: {mode}.
+# The file, or a preset it chooses, turns the glass style on.
+turns_glass_on = Turns on Glass, which changes how all of Hexway looks.
 holder_start = Start
 holder_put_back = Put windows back
 holder_quiet = Quiet mode
@@ -4225,6 +4270,11 @@ accent_refused_alert = {accent} is too close to the alert red with these colours
 # A surface or text colour held in the range that keeps text readable. {used}: the colour
 # drawn; {seed}: the colour written. Both #RRGGBB.
 seed_clamped = Drawn as {used}: {seed} is past the range that keeps text readable.
+# Under the lens's sliders.
+lens_lighter = Drawn a little lighter than you picked, so text stays readable.
+lens_darker = Drawn a little darker than you picked, so text stays readable.
+lens_dark_text = Dark text and marks, readable over any wallpaper.
+lens_light_text = Light text and marks, readable over any wallpaper.
 use_nearest = Use nearest readable
 nearest_hint = Keeps your hue, moves the lightness.
 check_text = Text on panels

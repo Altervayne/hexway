@@ -9,7 +9,9 @@
 use super::super::model::SettingsModel;
 use crate::config::{CuratedAccent, GroundToken};
 use crate::render::Color;
-use crate::render::theme::{Ground, Palette, Rgb8};
+use crate::render::theme::{
+    AccentChoice, AccentRefusalKind, GlassBar, GlassMaterial, Ground, Palette, Rgb8, accent_verdict_on, glass_accent_verdict,
+};
 
 /// The accent on one ground: as drawn there, the raised surface it is
 /// measured on, its contrast there, and whether the guards keep it.
@@ -35,14 +37,38 @@ pub struct ColoursModel {
     /// The ground previewed when it is not the live one; `None` follows the
     /// live ground.
     pub previewing: Option<Ground>,
+    /// The glass the look is made of; `None` while it is another style.
+    pub glass: Option<GlassLook>,
+}
+
+/// The glass a look is made of, and what it draws everything but the bars
+/// with on the dark ground, then on the light one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlassLook {
+    pub material: GlassMaterial,
+    pub live: Ground,
+    pub grounds: [Palette; 2],
+    /// What each material looks like on the live ground: frosted, smoked, and
+    /// the lens in its colour.
+    pub samples: [GlassBar; 3],
 }
 
 impl ColoursModel {
     /// The palette on `ground`.
     pub(in crate::ui) fn palette_on(&self, ground: Ground) -> &Palette {
+        let [dark, light] = self.glass.as_ref().map_or([&self.dark, &self.light], |glass| glass.grounds.each_ref());
         match ground {
-            Ground::Dark => &self.dark,
-            Ground::Light => &self.light,
+            Ground::Dark => dark,
+            Ground::Light => light,
+        }
+    }
+
+    /// Whether `colour` may be the accent where the look is drawn: on its
+    /// glass, which has a rule of its own, else on the surfaces of `drawn`.
+    pub(in crate::ui) fn accent_verdict(&self, drawn: &Palette, colour: Rgb8) -> Result<(), AccentRefusalKind> {
+        match &self.glass {
+            Some(glass) => glass_accent_verdict(glass.material, glass.live, AccentChoice::Custom(colour)),
+            None => accent_verdict_on(drawn, colour),
         }
     }
 
@@ -77,7 +103,7 @@ pub(in crate::ui) fn preview_of(model: &SettingsModel, ground: Ground) -> Option
 impl Default for ColoursModel {
     /// Corridor on both grounds, previewing the live one.
     fn default() -> ColoursModel {
-        use crate::render::theme::{AccentChoice, AccentPreset, SurfaceChoice, SurfaceFamily, ThemeChoice, verdicts_both};
+        use crate::render::theme::{AccentPreset, SurfaceChoice, SurfaceFamily, ThemeChoice, verdicts_both};
         let dark = ThemeChoice::with_accent(AccentChoice::Preset(AccentPreset::Corridor));
         let light = ThemeChoice {
             ground: Ground::Light,
@@ -95,6 +121,7 @@ impl Default for ColoursModel {
             verdicts,
             accents: Vec::new(),
             previewing: None,
+            glass: None,
         }
     }
 }

@@ -13,8 +13,8 @@ use crate::config::hives::HiveMode;
 use crate::config::ring::{RingSize, SideButton, shape_token};
 use crate::config::look::{
     AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, DockRoom, DockStart, KEY_BAND, LanguageSetting, LightSurfaceSetting,
-    LookPreset, LookStyle, HexColour, MaterialToken, MotionSetting, PanelSide, SECTION_START, SideItem, StartButtonMode,
-    StartButtonSearch, SurfaceSetting, object_colours_text,
+    LookPreset, LookStyle, HexColour, MaterialToken, MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem,
+    StartButtonMode, StartButtonSearch, SurfaceSetting, object_colours_text,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowScope;
@@ -25,15 +25,14 @@ use crate::config::windows::{BarAlignment, WindowButtons, WindowExpand, WindowGr
 /// One change to a singleton key, as a typed value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
+    /// Take this key out, so what stands under it applies again.
+    Unset(SettingKey),
     Preset(LookPreset),
     Form(BarForm),
     BarStyle(BarStyle),
     StartStyle(BarStyle),
-    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     Style(LookStyle),
-    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     Material(MaterialToken),
-    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     LensColour(HexColour),
     /// The details chosen, and the tokens of the value written now that this
     /// build cannot read.
@@ -161,6 +160,7 @@ impl Edit {
         let key = self.key();
         let (section, name) = (key.section().to_owned(), key.name().to_owned());
         match self {
+            Edit::Unset(_) => StoreOperation::RemoveKey { section, key: name },
             Edit::WorldZone { zone: text, .. }
             | Edit::WorldLabel { label: text, .. }
             | Edit::AccountAlias(text)
@@ -195,6 +195,7 @@ impl Edit {
     pub fn value_text(&self) -> String {
         let flag = |on: bool| if on { "true" } else { "false" }.to_owned();
         match self {
+            Edit::Unset(_) => String::new(),
             Edit::Preset(preset) => preset.token().to_owned(),
             Edit::Form(form) => form.token().to_owned(),
             Edit::BarStyle(style) | Edit::StartStyle(style) => style.token().to_owned(),

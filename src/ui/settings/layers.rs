@@ -52,7 +52,7 @@ impl LayerPainter for SettingsPainter<'_> {
         } else {
             view.draw_rail(context, palette, regions.rail)?;
             view.draw_header(context, palette)?;
-            view.draw_content(context, palette)?;
+            view.draw_content_landing(context, palette)?;
             view.draw_status(context, palette, regions.status)?;
             view.draw_ring_sheet(context, palette)?;
         }

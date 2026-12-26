@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use super::super::AppState;
 use super::PathUse;
 use super::setup_io::{ImportJob, PlanFailed, Planned, SetupIoJob};
+use super::setup_glass::glass_line;
 use super::setup_words::{import_counts, import_run_lines, kept_mode_line, left_out_lines, refusal_line, removed_counts, ring_lines};
 use crate::config::{
     BackupPin, ImportMode, ImportPlan, StoreOperation, direction_marks_shown, image_reference, image_reference_text,
@@ -139,6 +140,7 @@ impl AppState {
         lines.extend(ring_lines(&plan.ring, catalog, &app_name));
         lines.extend(left_out_lines(plan, catalog).into_iter().map(shown_whole));
         lines.extend(kept_mode_line(plan, self.settings.effective.look.mode, catalog).map(shown_whole));
+        lines.extend(glass_line(plan, self.settings.session.store(), &self.settings.config_file, catalog).map(shown_whole));
         lines.push(catalog.text(copy::IMPORT_TAKEOVER).to_owned().into());
         let replace = shown.mode == ImportMode::ReplacePages;
         let removes = if replace {

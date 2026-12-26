@@ -3,6 +3,7 @@
 // -- Crate Imports --
 use super::copy;
 use super::pages::Page;
+use super::colours::Seed;
 use super::rows::{Control, ON_OFF, RowId, RowSpec, STYLES, row};
 use crate::config::{Detail, SettingKey};
 
@@ -64,6 +65,8 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
         DETAIL,
         Control::Checkbox,
     ),
+    row(RowId::Material, copy::MATERIAL, Some(SettingKey::Material), Control::Theme),
+    row(RowId::Seed(Seed::Lens), copy::LENS_COLOUR, Some(SettingKey::LensColour), Control::Theme),
     row(
         RowId::Accent,
         copy::ACCENT,

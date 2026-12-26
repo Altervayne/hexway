@@ -122,7 +122,7 @@ impl SettingsView {
             }
             Target::Reset(RowId::AccountPicture) => act(self.account_picture_reset()),
             Target::Reset(row) => {
-                match spec_of(row).and_then(|spec| Some((spec.step?, spec.key?))) {
+                match spec_of(row).and_then(|spec| super::style_rows::reset_of(&self.model, &spec)) {
                     Some((step, key)) => act(SettingsAction::Reset {
                         label: Phrase::new(copy::STEP_RESET_SETTING).with_copy("setting", step),
                         key,

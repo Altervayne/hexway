@@ -272,21 +272,18 @@ impl SettingsView {
         let Some(Target::Segment(row, _)) = self.focus else {
             return SettingsOutcome::unchanged();
         };
-        let count = self
-            .hits
-            .iter()
-            .filter(
-                |(_, target)| matches!(target, Target::Segment(candidate, _) if *candidate == row),
-            )
-            .count();
-        let current = self.chosen(row).unwrap_or(0);
-        let next = if right {
-            (current + 1).min(count.saturating_sub(1))
-        } else {
-            current.saturating_sub(1)
+        let of_row = |target: &Target| matches!(target, Target::Segment(candidate, _) if *candidate == row);
+        let count = self.hits.iter().filter(|(_, target)| of_row(target)).count();
+        let chosen = self.chosen(row);
+        let next = match chosen {
+            Some(current) if right => (current + 1).min(count.saturating_sub(1)),
+            Some(current) => current.saturating_sub(1),
+            // None is chosen: Right starts at the first, Left has none before.
+            None if right && count > 0 => 0,
+            None => return SettingsOutcome::unchanged(),
         };
         // The choice that opens a field is taken by Enter, not by passing it.
-        if next == current || row == RowId::Thickness && next == 3 || row == RowId::Countdown && next == 4 {
+        if chosen == Some(next) || row == RowId::Thickness && next == 3 || row == RowId::Countdown && next == 4 {
             return SettingsOutcome::unchanged();
         }
         self.focus = Some(Target::Segment(row, next));

@@ -1,8 +1,9 @@
 //! The rule for rows that depend on a state. A row is absent only when the
-//! person's own choice on the same card reveals it in place, when it is an
-//! item of a list, when there is nothing to choose between, when it seeds the
-//! ground the Colours page does not preview, or on the first run alone. Every other row stays where it is: when it cannot act now it
-//! draws dimmed with one reason and, where that changes elsewhere, a link
+//! person's own choice reveals it in place (the glass card under the styles,
+//! else on the same card), when it is an item of a list, when there is nothing
+//! to choose between, when it seeds the ground the Colours page does not
+//! preview, or on the first run alone. Every other row stays where it is: when
+//! it cannot act now it draws dimmed with one reason and, where that changes elsewhere, a link
 //! there; a group that waits on one thing says so once, atop its card.
 //! Search finds a revealed row through the control that reveals it, with
 //! the condition said.
@@ -14,7 +15,7 @@ use super::pages::Page;
 use super::rows::RowId;
 use super::screen_rows::is_screen_row;
 use super::taskbar_page::{TaskbarState, replaces};
-use super::colours::{filling, pictured, previewed_ground};
+use super::colours::{filling, glass_reason, glass_revealer, pictured, previewed_ground, solid_condition};
 use crate::config::{AccountLayout, BarForm, BarProfile, BarVisibility, StartButtonMode};
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -76,6 +77,9 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
     let shows_when = |setting: TextKey, value: TextKey| {
         Some(Phrase::new(copy::SHOWS_WHEN).with_copy("setting", setting).with_copy("value", value))
     };
+    if let Some(revealer) = glass_revealer(model, id) {
+        return Some(revealer);
+    }
     let label = |words: copy::RowCopy| words.label.unwrap_or(words.group);
     let state = model.taskbar.state;
     let flow = matches!(id, RowId::TaskbarChecklist | RowId::ReplaceNow | RowId::NotNow);
@@ -154,6 +158,9 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
     if let Some(reason) = super::alignment_rows::alignment_reason(model, screen, id) {
         return Some(reason);
     }
+    if let Some(reason) = glass_reason(model, id) {
+        return Some(reason);
+    }
     if let Some(reason) = super::snap_rows::reason(model, id) {
         return Some(reason);
     }
@@ -188,7 +195,7 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
 /// The one thing the group that opens with row `id` waits on, said atop its
 /// card, with a link to its home when the card is shown elsewhere.
 pub(in crate::ui) fn group_condition(model: &SettingsModel, page: Page, id: RowId) -> Option<Reason> {
-    if let Some(note) = super::snap_rows::group_note(id) {
+    if let Some(note) = super::snap_rows::group_note(id).or_else(|| solid_condition(model, id)) {
         return Some(note);
     }
     if id != RowId::WinKeyStart || replaces(model) {

@@ -8,10 +8,11 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::copy;
 use super::dock_room_picture::{PLAY, dock_foot, dock_spread};
-use super::dock_room_row::{WAYS, Ways, chosen};
+use super::dock_room_row::{WAYS, chosen, ways};
 use super::geometry::{Regions, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
 use super::outcome::SettingsAction;
 use super::pages::Page;
+use super::picture_cells::PictureCells;
 use super::row_rule::{reason, revealer, row_shown};
 use super::rows::{Control, RowId, page_rows};
 use super::target::Target;
@@ -151,11 +152,11 @@ fn every_name_and_every_word_shows_whole_at_every_width_in_every_language() {
     let (least, usual) = (room(SETTINGS_MINIMUM_SIZE), room(SETTINGS_SIZE));
     for language in offered_languages() {
         let catalog = Catalog::bundled(language).expect("bundled");
-        let ways = |room: f32| Ways::of(room, &width, catalog);
+        let ways = |room: f32| ways(room, &width, catalog);
         assert_eq!((ways(least).columns, ways(usual).columns), (2, 4), "{language:?}");
         assert!(ways(least).words.iter().all(|lines| lines.len() <= 2), "{language:?}: {:?}", ways(least).words);
         for room in least as u32..=680 {
-            let Ways { columns, cell_width, words } = ways(room as f32);
+            let PictureCells { columns, cell_width, words } = ways(room as f32);
             assert!(columns as f32 * (cell_width + 12.0) - 12.0 <= room as f32, "{language:?} {room}");
             assert!(words.iter().all(|lines| lines.len() <= if columns == 4 { 3 } else { 2 }), "{language:?} {room}: {words:?}");
             let names = copy::DOCK_ROOM_CHOICES.map(|name| width(catalog.text(name), TextStyle::Body));

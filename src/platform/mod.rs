@@ -151,7 +151,7 @@ pub use capture::default_recordings_folder;
 pub use capture::{existing_recordings_folder, shown_recordings_folder, shown_screenshots_folder};
 pub use clipboard_exports::*;
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
-pub use {com::{ComApartment, OleSession}, glass::{EffectsReading, EffectsWatch, FrameBeat, ThreadQueue}, error::Error, explorer_quit::{end_process_now, explorer_answers_quit}};
+pub use {com::{ComApartment, OleSession}, glass::{EffectsReading, EffectsRefused, EffectsWatch, FrameBeat, ThreadQueue}, error::Error, explorer_quit::{end_process_now, explorer_answers_quit}};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};

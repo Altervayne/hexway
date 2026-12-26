@@ -60,6 +60,7 @@ pub const START_STYLE: RowCopy = copy(
 pub const STYLE_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.style.premium"),
     TextKey::new("settings.choice.style.console"),
+    TextKey::new("settings.choice.style.glass"),
 ];
 
 pub const HEXAGON_ISLAND: RowCopy = copy(

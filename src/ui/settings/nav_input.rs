@@ -92,6 +92,7 @@ impl SettingsView {
         let focus = spec_of(row).and_then(|spec| self.first_stop(row, spec.control));
         let _ = self.navigate(hit.page, focus);
         self.pending_row = Some(row);
+        self.landing = Some(row);
         self.focus_visible = focus.is_some();
         if let Some(condition) = revealed.and_then(|by| by.condition) {
             let label = row_label(&hit.spec, self.catalog).unwrap_or_default();
@@ -106,7 +107,8 @@ impl SettingsView {
         SettingsOutcome::redraw(true)
     }
 
-    /// The first place the focus rests on row `row`, by its control.
+    /// The first place the focus rests on row `row`, by its control; `None`
+    /// for one only the frame drawing it knows (`search_landing`).
     fn first_stop(&self, row: RowId, control: Control) -> Option<Target> {
         Some(match control {
             Control::Switch | Control::Checkbox => Target::Toggle(row),

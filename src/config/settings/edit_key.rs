@@ -9,6 +9,7 @@ impl Edit {
     /// The key the edit sets.
     pub fn key(&self) -> SettingKey {
         match self {
+            Edit::Unset(key) => *key,
             Edit::Preset(_) => SettingKey::Preset,
             Edit::Form(_) => SettingKey::Form,
             Edit::BarStyle(_) => SettingKey::BarStyle,

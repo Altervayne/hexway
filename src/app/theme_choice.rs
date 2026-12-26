@@ -5,6 +5,7 @@
 //! them. `config` names no render type, so the mapping lives here.
 
 // Submodules.
+mod glass_look;
 #[cfg(test)]
 mod glass_tests;
 
@@ -12,12 +13,13 @@ mod glass_tests;
 use std::rc::Rc;
 
 // -- Crate Imports --
+use self::glass_look::{glass_look, glass_material, glass_samples, glass_swatch, glass_verdicts};
 use crate::config::{
-    AccentRefusal, AccentSeed, ClampedSeed, CuratedAccent, EffectiveGlass, EffectiveLook, GroundToken, HexColour,
-    LightFamilyToken, LightSurfaceSetting, MaterialToken, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules,
+    AccentRefusal, AccentSeed, ClampedSeed, CuratedAccent, EffectiveLook, GroundToken, HexColour,
+    LightFamilyToken, LightSurfaceSetting, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules,
 };
 use crate::render::theme::{
-    AccentChoice, AccentPreset, AccentRefusalKind, GlassBar, GlassMaterial, GlassPalettes, GlassPanel, Ground, Palette, Rgb8, SurfaceChoice,
+    AccentChoice, AccentPreset, AccentRefusalKind, GlassBar, GlassPalettes, GlassPanel, Ground, Palette, Rgb8, SurfaceChoice,
     SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed, glass_accent_verdict, glass_bar, glass_lens,
     glass_palettes, glass_panel, verdicts_both,
 };
@@ -54,10 +56,10 @@ pub(in crate::app) struct DrawnPalettes {
 /// What a look is drawn with on the ground in effect, `draft` drawn in place
 /// of its seed. Glass has surfaces and text of its own, so of the seeds only
 /// the accent shows there, and on the lens, which marks in its ink and its
-/// colour, in the logo alone.
+/// own colour, in the logo alone.
 pub(in crate::app) fn drawn_palettes(look: &EffectiveLook, draft: Option<SeedDraft>) -> DrawnPalettes {
     let ground = live_ground(look);
-    let Some(material) = glass_material(&look.glass) else {
+    let Some(material) = glass_material(&look.glass, draft) else {
         let palette = palette_with_draft(look, draft, ground);
         return DrawnPalettes { main: palette, bar: palette, glass: None, panel_glass: None };
     };
@@ -69,15 +71,6 @@ pub(in crate::app) fn drawn_palettes(look: &EffectiveLook, draft: Option<SeedDra
         glass: Some(Rc::new(glass_bar(material, ground, accent))),
         panel_glass: Some(Rc::new(glass_panel(material, ground, accent))),
     }
-}
-
-/// What the look's glass is made of, when it is glass.
-fn glass_material(glass: &EffectiveGlass) -> Option<GlassMaterial> {
-    glass.is_on().then(|| match glass.material {
-        MaterialToken::Frosted => GlassMaterial::Frosted,
-        MaterialToken::Smoked => GlassMaterial::Smoked,
-        MaterialToken::Lens => GlassMaterial::Lens(rgb(glass.lens_colour)),
-    })
 }
 
 /// The palette a look resolves to for everything but its bars, on the ground
@@ -110,8 +103,8 @@ pub(in crate::app) fn live_ground(look: &EffectiveLook) -> Ground {
 }
 
 /// What the colours show of both grounds, with `draft` drawn in place of
-/// its seed: each ground's palette, the bar's on the live one, the accent's verdict on each, and the
-/// curated accents as the live ground draws them.
+/// its seed: each ground's palette, the bar's on the live one, the accent's verdict on each, the
+/// curated accents as the live ground draws them, and the glass.
 pub(in crate::app) fn colours_model(look: &EffectiveLook, draft: Option<SeedDraft>) -> ColoursModel {
     let [dark, light] = [Ground::Dark, Ground::Light].map(|ground| drafted_choice(look, draft, ground));
     let [dark_palette, light_palette] = [dark, light].map(|choice| Palette::resolve(&choice).0);
@@ -125,22 +118,30 @@ pub(in crate::app) fn colours_model(look: &EffectiveLook, draft: Option<SeedDraf
         ratio,
         passes: verdict.is_ok(),
     });
-    let live = live_ground(look) == Ground::Light;
+    let ground = live_ground(look);
+    let glass = glass_material(&look.glass, draft).map(|material| {
+        let samples = glass_samples(&look.glass, draft, ground, dark.accent);
+        glass_look(material, samples, ground, dark.accent)
+    });
     let accents = CURATED
         .into_iter()
         .map(|curated| {
             let accent = accent_choice(AccentSeed::Curated(curated));
+            if let Some(drawn) = glass.as_ref().and_then(|glass| glass_swatch(glass, accent)) {
+                return (curated, drawn);
+            }
             let measured = verdicts_both(&ThemeChoice { accent, ..dark }, &ThemeChoice { accent, ..light });
-            (curated, measured[usize::from(live)].1)
+            (curated, measured[usize::from(ground == Ground::Light)].1)
         })
         .collect();
     ColoursModel {
         dark: dark_palette,
         light: light_palette,
-        bar: drawn_palettes(look, draft).bar,
-        verdicts,
+        bar: glass.as_ref().map_or_else(|| drawn_palettes(look, draft).bar, |glass| glass_palettes(glass.material, ground, dark.accent).bar),
+        verdicts: glass.as_ref().map_or(verdicts, |glass| glass_verdicts(glass, dark.accent)),
         accents,
         previewing: None,
+        glass,
     }
 }
 
@@ -240,7 +241,7 @@ fn light_surface_choice(surfaces: LightSurfaceSetting) -> SurfaceChoice {
 /// the glass standing there.
 fn accent_verdict(accent: AccentSeed, ground: &ThemeGround) -> Result<(), AccentRefusal> {
     let (accent, live) = (accent_choice(accent), ground_of(ground.ground));
-    let verdict = match glass_material(&ground.glass) {
+    let verdict = match glass_material(&ground.glass, None) {
         Some(material) => glass_accent_verdict(material, live, accent),
         None => choice_verdict(&ground_choice(accent, live, ground)),
     };

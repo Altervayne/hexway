@@ -7,6 +7,7 @@
 // -- Crate Imports --
 use super::super::color_math::Rgb8;
 use super::super::ground::Ground;
+use super::solved::kept_lens;
 use super::colour::{BLACK, Levels, WHITE, contrast, levels, luminance, nudged, over, rounded};
 
 // ###########
@@ -204,22 +205,17 @@ pub(super) fn lens(picked: Rgb8) -> (Rgb8, Rgb8) {
     (rounded(tint), ink)
 }
 
-/// The colour a lens picked as `picked` is drawn in.
-pub fn glass_lens(picked: Rgb8) -> Rgb8 {
-    lens(picked).0
-}
-
 // #########
 // # Tints #
 // #########
 
 /// The tints and inks of `material` on `ground`.
-pub fn glass_tints(material: GlassMaterial, ground: Ground) -> GlassTints {
+pub(super) fn solved_tints(material: GlassMaterial, ground: Ground) -> GlassTints {
     let (neutral, core) = material.neutral(ground);
     let (least_bar, least_dock) = material.least(ground);
     let (bar, main, panel_tint) = match material {
         GlassMaterial::Lens(picked) => {
-            let (tint, ink) = lens(picked);
+            let (tint, ink) = kept_lens(picked);
             // One ink on the bar: a paler date would cost far more tint.
             let bar = Neutral { tint, solid: tint, ink, second_ink: ink };
             (bar, TEXT_SECOND, rounded(over(levels(tint), LENS_IN_PANELS, levels(neutral.tint))))

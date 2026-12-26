@@ -158,6 +158,8 @@ pub const LEFT_OUT_HELD: TemplateKey<3> = TemplateKey::new(
 /// The file sets no mode, so the person's stays. Mode: the mode kept.
 pub const IMPORT_KEPT_MODE: TemplateKey<1> =
     TemplateKey::new("settings.setup_file.kept_mode", ["mode"]);
+/// The file, or a preset it chooses, turns the glass style on.
+pub const IMPORT_TURNS_GLASS_ON: TextKey = TextKey::new("settings.setup_file.turns_glass_on");
 pub const HOLDER_START: TextKey = TextKey::new("settings.setup_file.holder_start");
 pub const HOLDER_PUT_BACK: TextKey = TextKey::new("settings.setup_file.holder_put_back");
 pub const HOLDER_QUIET: TextKey = TextKey::new("settings.setup_file.holder_quiet");

@@ -157,6 +157,9 @@ pub(in crate::ui) fn option_names(
     labels: &[TextKey],
     catalog: &Catalog,
 ) -> Vec<String> {
+    if let Some(styles) = super::style_rows::names(model, id, catalog) {
+        return styles;
+    }
     let general = inherits(id)
         .then(|| general_value(model, id, catalog))
         .flatten()

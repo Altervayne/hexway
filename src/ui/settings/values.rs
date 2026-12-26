@@ -5,7 +5,7 @@
 mod look_values;
 
 // -- Crate Imports --
-use self::look_values::{MOTIONS, STYLES, THICKNESSES};
+use self::look_values::{MOTIONS, THICKNESSES};
 use super::copy;
 use super::dock_rows::waits_on_dock;
 use super::model::SettingsModel;
@@ -70,8 +70,9 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         RowId::Preset => position(&LookPreset::ALL, &look.preset),
         RowId::Form => position(&FORMS, &look.form),
         RowId::DockStart => position(&DOCK_STARTS, &settings.dock.start),
-        RowId::BarStyle => position(&STYLES, &look.bar_style),
-        RowId::StartStyle => position(&STYLES, &look.start_style),
+        RowId::BarStyle | RowId::StartStyle => super::style_rows::chosen(model, id),
+        RowId::Material => super::colours::material_chosen(model),
+        RowId::Seed(super::colours::Seed::Lens) => super::colours::lens_swatch_chosen(model),
         RowId::Thickness => match custom_thickness(model) {
             Some(_) => Some(3),
             None => position(
@@ -138,6 +139,9 @@ pub(in crate::ui) fn option_edits(
     if waits_on_dock(model, 0, id) || chosen_option(model, id) == Some(index) {
         return None;
     }
+    if let RowId::BarStyle | RowId::StartStyle = id {
+        return super::style_rows::edits(model, id, index);
+    }
     let spec = spec_of(id)?;
     let (Control::Segmented(labels) | Control::Radio(labels)) = spec.control else {
         return None;
@@ -148,8 +152,6 @@ pub(in crate::ui) fn option_edits(
         RowId::Preset => vec![Edit::Preset(*LookPreset::ALL.get(index)?)],
         RowId::Form => vec![Edit::Form(*FORMS.get(index)?)],
         RowId::DockStart => vec![Edit::DockStart(*DOCK_STARTS.get(index)?)],
-        RowId::BarStyle => vec![Edit::BarStyle(*STYLES.get(index)?)],
-        RowId::StartStyle => vec![Edit::StartStyle(*STYLES.get(index)?)],
         RowId::Thickness => vec![Edit::Thickness(*THICKNESSES.get(index)?)],
         RowId::Width => vec![Edit::Width(*[BarWidth::Slim, BarWidth::Wide].get(index)?)],
         RowId::Motion => vec![Edit::Motion(*MOTIONS.get(index)?)],

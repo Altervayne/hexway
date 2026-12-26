@@ -63,7 +63,7 @@ fn locked(latest: &Mutex<EffectsReport>) -> MutexGuard<'_, EffectsReport> {
 }
 
 /// Read `source` into `latest` now and at each ask `next` gives, telling
-/// `tell` when it changed, until the stop. Asks that came while it read are
+/// `tell` when it changed or was refused, until the stop. Asks that came while it read are
 /// one. A reading with a signal missing is made again after each of `waits`,
 /// counted anew once a reading changed or an ask says that something did; an
 /// ask that finds nothing new moves none of them.
@@ -79,8 +79,11 @@ fn follow(
     loop {
         let report = source.read();
         let reading = report.reading;
-        if std::mem::replace(&mut *locked(latest), report).reading != reading {
+        let before = std::mem::replace(&mut *locked(latest), report);
+        if before != report {
             tell();
+        }
+        if before.reading != reading {
             (left, due) = (waits.iter(), None);
         }
         let now = Instant::now();
@@ -133,7 +136,6 @@ impl EffectsWatch {
     }
 
     /// Why Windows did not say what is missing from `latest`.
-    #[cfg_attr(not(test), expect(dead_code, reason = "only a test shows the codes"))]
     pub fn refused(&self) -> EffectsRefused {
         locked(&self.latest).refused
     }

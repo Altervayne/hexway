@@ -10,6 +10,6 @@ mod effects_watch;
 mod frame_beat;
 mod thread_queue;
 
-pub use effects_watch::{EffectsReading, EffectsWatch};
+pub use effects_watch::{EffectsReading, EffectsRefused, EffectsWatch};
 pub use frame_beat::FrameBeat;
 pub use thread_queue::ThreadQueue;
