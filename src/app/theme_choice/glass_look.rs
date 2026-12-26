@@ -3,9 +3,9 @@
 //! window shows of it.
 
 // -- Crate Imports --
-use crate::config::{EffectiveGlass, MaterialToken};
+use crate::config::{EffectiveGlass, EffectiveLook, MaterialToken};
 use crate::render::theme::{
-    AccentChoice, GlassBar, GlassMaterial, Ground, Rgb8, contrast_ratio, glass_accent, glass_accent_verdict, glass_bar, glass_palettes,
+    AccentChoice, GlassBar, GlassMaterial, Ground, Palette, Rgb8, contrast_ratio, glass_accent, glass_accent_verdict, glass_bar, glass_palettes,
 };
 use crate::ui::{GlassLook, GroundVerdict, SeedDraft};
 
@@ -24,6 +24,12 @@ pub(super) fn glass_material(glass: &EffectiveGlass, draft: Option<SeedDraft>) -
         MaterialToken::Smoked => GlassMaterial::Smoked,
         MaterialToken::Lens => lens(glass, draft),
     })
+}
+
+/// What the capture instruments draw with under glass: its dark ground.
+pub(super) fn glass_instruments(look: &EffectiveLook) -> Option<Palette> {
+    let accent = super::choice_on(look, Ground::Dark).accent;
+    glass_material(&look.glass, None).map(|material| glass_palettes(material, Ground::Dark, accent).panel)
 }
 
 /// Each material on `ground` with the look's own accent and lens.

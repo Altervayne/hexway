@@ -11,11 +11,12 @@ use super::super::ground::Ground;
 use super::super::palette::Palette;
 use super::bar::{DISABLED, GlassCalls, HAIRLINE, STRONG_LINE, TRACK};
 use super::calls::call_shares;
-use super::colour::{Levels, contrast, levels, over, rounded};
+use super::colour::{Levels, contrast, levels, over};
 use super::finish::{GlassFinish, glass_finish};
 use super::palettes::{glass_palettes, shades};
 use super::solved::glass_tints;
 use super::solver::{GlassMaterial, GlassSurface, ON_PLATE, TILE, kept, worst};
+use super::written::held_fill;
 use crate::render::color::Color;
 
 /// Everything a panel draws with while its window has glass.
@@ -122,12 +123,7 @@ fn with_accent(palette: Palette, accent: Color) -> Palette {
     let inks = [palette.on_accent, palette.text_primary, palette.surface_base];
     let read = inks.into_iter().max_by(|one, other| contrast(of(*one), of(accent)).total_cmp(&contrast(of(*other), of(accent))));
     let on_accent = if contrast(of(palette.on_accent), of(accent)) >= ON_PLATE { palette.on_accent } else { read.unwrap_or(palette.on_accent) };
-    // A fill under the pointer comes back toward the accent until it reads.
-    let held = |fill: Color| {
-        let back = |part: u8| over(of(accent), f64::from(part) / 20.0, of(fill));
-        let read = (0..=20).map(back).find(|shade| contrast(of(on_accent), *shade) >= ON_PLATE);
-        read.map_or(accent, |shade| rounded(shade).to_color())
-    };
+    let held = |fill: Color| held_fill(fill, accent, on_accent);
     Palette { accent, accent_hover: held(palette.accent_hover), accent_pressed: held(palette.accent_pressed), on_accent, ..palette }
 }
 

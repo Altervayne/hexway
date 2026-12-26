@@ -128,7 +128,7 @@ pub(in crate::ui) fn draw_bar_menu(
         let mut words = LogicalRect { left: tick.right + ITEM_PADDING, right: bounds.right - ITEM_PADDING, ..*bounds };
         if let Some(glyph) = item.glyph {
             let glyph_box = LogicalRect { right: words.left + GLYPH, ..words };
-            let glyph_ink = if item.chosen && !item.dim { palette.accent } else { ink };
+            let glyph_ink = if item.chosen && !item.dim { palette.written.accent } else { ink };
             context.stroke_glyph(glyph, centred_box(glyph_box, GLYPH), glyph_ink, finish)?;
             words.left = glyph_box.right + GLYPH_GAP;
         }

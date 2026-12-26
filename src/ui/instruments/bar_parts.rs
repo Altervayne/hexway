@@ -90,7 +90,7 @@ pub(super) fn draw_toggle(
         context.outline_shape(&plate, palette.accent)?;
     }
     let ink = match (on, ring) {
-        (true, _) => palette.accent,
+        (true, _) => palette.written.accent,
         (false, true) => palette.text_primary,
         (false, false) => palette.text_secondary,
     };

@@ -16,6 +16,7 @@ use super::palette::{
 };
 use super::presets::{AccentPreset, AccentRamp};
 use super::surfaces::{SurfaceChoice, paused_on, readable_shade, with_surfaces};
+use super::written_inks::WrittenInks;
 
 // Lightness steps of a derived accent ramp: brighter and darker on dark, and
 // both away from the ground on light.
@@ -158,6 +159,7 @@ pub(super) fn palette_on(base: Palette, ground: Ground, accent: AccentChoice) ->
         status_paused: paused_on(raised, accent_hsl, ground),
         active_line,
         logo: LogoInks::derive(ramp.base, corridor, ground, raised),
+        written: WrittenInks::plain(accent_color, &base),
         ..base
     }
 }

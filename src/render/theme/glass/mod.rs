@@ -13,8 +13,11 @@ mod palettes;
 mod panel;
 mod solved;
 mod solver;
+mod written;
 #[cfg(test)]
 mod glass_tests;
+#[cfg(test)]
+mod small_surface_tests;
 
 pub use bar::{CallShares, GlassBar, GlassCalls, glass_bar};
 pub use finish::GlassFinish;

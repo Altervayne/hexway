@@ -36,6 +36,7 @@ mod scrim_tests;
 mod surfaces;
 #[cfg(test)]
 mod theme_tests;
+mod written_inks;
 
 pub use color_math::{Hsl, Rgb8, contrast_ratio};
 pub use colour_formats::{Colour, ColourFormat, OPAQUE};

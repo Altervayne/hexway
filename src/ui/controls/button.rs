@@ -73,7 +73,7 @@ pub(in crate::ui) fn draw_button(
                     palette.surface_control
                 };
                 let (outline, ink) = if kind == ButtonKind::Critical {
-                    (palette.status_critical, palette.status_critical)
+                    (palette.written.critical, palette.written.critical)
                 } else {
                     (palette.stroke_strong, palette.text_primary)
                 };

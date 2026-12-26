@@ -181,7 +181,7 @@ impl EditorView {
                 BandChoice::Save => draw_button(context, palette, style, bounds, label, ButtonKind::Accent, state)?,
                 BandChoice::Discard => {
                     draw_button(context, palette, style, bounds, "", ButtonKind::Plain, state)?;
-                    context.draw_text(label, TextStyle::Caption, bounds, palette.status_critical, TextAlignment::Center)?;
+                    context.draw_text(label, TextStyle::Caption, bounds, palette.written.critical, TextAlignment::Center)?;
                 }
                 BandChoice::Cancel => draw_button(context, palette, style, bounds, label, ButtonKind::Plain, state)?,
             }

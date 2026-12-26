@@ -246,7 +246,7 @@ pub(super) fn draw_hint(
                 let ended = chip_joined(context, (palette, style), chips, (shown.left, middle), ChipLook::BAR)?;
                 let words = if shown.short { item.short.unwrap_or(item.label) } else { item.label };
                 let bounds = LogicalRect { left: ended + LABEL_GAP, top: rect.top, right: shown.right + 1.0, bottom: rect.bottom };
-                let ink = if item.lit { palette.accent } else { palette.text_secondary };
+                let ink = if item.lit { palette.written.accent } else { palette.text_secondary };
                 context.draw_text(words, TextStyle::Caption, bounds, ink, TextAlignment::Leading)?;
                 if place + 1 < laid.shown.len() || laid.link.is_some() {
                     context.fill_rect(divider(shown.right + DIVIDER_ROOM), palette.stroke_subtle)?;

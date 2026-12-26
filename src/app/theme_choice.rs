@@ -15,7 +15,7 @@ mod preset_tests;
 use std::rc::Rc;
 
 // -- Crate Imports --
-use self::glass_look::{glass_look, glass_material, glass_samples, glass_swatch, glass_verdicts};
+use self::glass_look::{glass_instruments, glass_look, glass_material, glass_samples, glass_swatch, glass_verdicts};
 use crate::config::{
     AccentRefusal, AccentSeed, ClampedSeed, CuratedAccent, EffectiveLook, GroundToken, HexColour,
     LightFamilyToken, LightSurfaceSetting, LookLayer, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules, preset_looks,
@@ -89,7 +89,7 @@ pub(in crate::app) fn palette_for_ground(look: &EffectiveLook, ground: Ground) -
 /// The palette the capture instruments draw with: the look's dark ground,
 /// whatever the mode, since they lie over the screen's own content.
 pub(in crate::app) fn instrument_palette(look: &EffectiveLook) -> Palette {
-    palette_for_ground(look, Ground::Dark)
+    glass_instruments(look).unwrap_or_else(|| palette_for_ground(look, Ground::Dark))
 }
 
 /// The palette a look resolves to on `ground` with `draft` drawn in place of

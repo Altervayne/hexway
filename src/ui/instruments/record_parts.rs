@@ -89,7 +89,7 @@ pub(in crate::ui) fn draw_switch(
     }
     let (ink, quiet) = match (look.disabled, on) {
         (true, _) => (palette.text_disabled, palette.text_disabled),
-        (false, true) => (palette.accent, palette.accent),
+        (false, true) => (palette.written.accent, palette.written.accent),
         (false, false) => (palette.text_secondary, palette.text_tertiary),
     };
     let left = bounds.left + OPTION_PADDING.1;

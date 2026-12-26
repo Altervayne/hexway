@@ -174,3 +174,15 @@ fn every_preset_under_glass_has_the_surfaces_of_the_material() {
         }
     }
 }
+
+#[test]
+fn the_capture_tools_take_the_material_on_its_dark_ground_whatever_the_mode() {
+    for material in MATERIALS {
+        let look = |mode: &str| look_of(&format!("[look]\nstyle = glass\n{material}\n[colors]\nmode = {mode}\n"));
+        let tools = instrument_palette(&look("light"));
+        assert_eq!(tools, instrument_palette(&look("dark")));
+        assert_eq!(tools, palette_for(&look("dark")), "{material}");
+        assert!(!tools.is_light());
+        assert_ne!(tools, instrument_palette(&look_of("")), "{material}");
+    }
+}

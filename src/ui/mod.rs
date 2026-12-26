@@ -24,6 +24,8 @@ mod ring;
 mod run_chip;
 mod settings;
 mod shelf;
+#[cfg(test)]
+mod small_on_glass_tests;
 mod snap_editor;
 mod start;
 mod status;

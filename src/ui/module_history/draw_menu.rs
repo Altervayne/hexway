@@ -73,7 +73,7 @@ pub(super) fn draw_menu(context: &mut RenderContext<'_>, scene: &Scene<'_>, draw
         }
         let ink = match (enabled, entry) {
             (false, _) => palette.text_disabled,
-            (true, MenuEntry::Delete) => palette.status_critical,
+            (true, MenuEntry::Delete) => palette.written.critical,
             (true, _) => palette.text_primary,
         };
         let (words, glyph) = face(*entry);

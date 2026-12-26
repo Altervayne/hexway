@@ -15,6 +15,7 @@ use super::super::surfaces::critical_on;
 use super::colour::{BLACK, Levels, WHITE, contrast, levels, luminance, nudged, over, rounded};
 use super::solved::{Last, glass_tints, place};
 use super::solver::{GlassMaterial, GlassSurface, GlassTints, MARK, ON_PLATE, TILE, worst_kept};
+use super::written::{held_fill, written_inks};
 use crate::render::color::Color;
 
 /// How far a dark panel's base is deeper than the panel, and a light one's.
@@ -110,10 +111,14 @@ fn legible_status(colour: Color, surface: &GlassSurface) -> Color {
 
 fn palette(surface: &GlassSurface, base: Levels, ground: Ground, (accent, logo): (AccentChoice, AccentChoice)) -> Palette {
     let drawn = marked(surface, base, ground, accent);
+    let held = |fill: Color| held_fill(fill, drawn.accent, drawn.on_accent);
     Palette {
+        accent_hover: held(drawn.accent_hover),
+        accent_pressed: held(drawn.accent_pressed),
         accent_open: open_wash(&drawn),
         status_paused: legible_status(drawn.status_paused, surface),
         logo: logo_inks(logo, ground, surface),
+        written: written_inks(&drawn, surface),
         ..drawn
     }
 }

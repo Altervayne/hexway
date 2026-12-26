@@ -59,7 +59,7 @@ pub(super) fn draw_piece(
             let colour = match ink {
                 Ink::Primary => palette.text_primary,
                 Ink::Secondary => palette.text_secondary,
-                Ink::Paused => palette.recording_paused,
+                Ink::Paused => palette.written.recording_paused,
             };
             let words = LogicalRect { right: bounds.right + 1.0, ..bounds };
             context.draw_text(text, *text_style, words, colour, TextAlignment::Leading)
@@ -72,10 +72,10 @@ pub(super) fn draw_piece(
         }
         Piece::Button { mark, label, tone, .. } => {
             let (fill, ink) = match (tone, pressed, lit) {
-                (Tone::Critical { armed: true }, ..) => (Some(palette.status_critical), palette.text_primary),
+                (Tone::Critical { armed: true }, ..) => (Some(palette.status_critical), palette.written.on_critical),
                 (Tone::Critical { armed: false }, ..) => (None, palette.status_critical.with_alpha(ARMING_OPACITY)),
                 (_, true, _) => (Some(palette.surface_pressed), palette.text_primary),
-                (Tone::Quiet, false, true) => (Some(palette.surface_control), palette.status_critical),
+                (Tone::Quiet, false, true) => (Some(palette.surface_control), palette.written.critical),
                 (Tone::Quiet, false, false) => (None, palette.text_tertiary),
                 (Tone::Firm, false, _) => (Some(palette.surface_pressed), palette.text_primary),
                 (Tone::Plain, false, true) => (Some(palette.plate_hover), palette.text_primary),
@@ -110,7 +110,7 @@ pub(super) fn draw_piece(
             let (plate, ink, slash) = match (recorded, muted) {
                 (false, _) => (None, palette.text_disabled, Some(palette.text_disabled)),
                 (true, true) => (Some(palette.surface_control), palette.text_secondary, Some(palette.status_critical)),
-                (true, false) => (Some(palette.accent_wash), palette.accent, None),
+                (true, false) => (Some(palette.accent_wash), palette.written.accent, None),
             };
             let plate = if lit && *recorded { Some(palette.surface_pressed) } else { plate };
             if let Some(plate) = plate {

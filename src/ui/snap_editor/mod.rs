@@ -110,6 +110,8 @@ use view::ZoomView;
 
 pub use canvas_input::ZoomKey;
 pub use caret_blink::CaretTimer;
+#[cfg(test)]
+pub(in crate::ui) use close_band::BandChoice;
 pub use close_band::BandKey;
 pub use draw::{EditorLook, draw_snap_editor};
 pub use draw_canvas::EditorScene;

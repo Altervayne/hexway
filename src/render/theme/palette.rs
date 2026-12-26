@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::color_math::{Rgb8, relative_luminance};
 use super::logo_inks::LogoInks;
+use super::written_inks::WrittenInks;
 use crate::render::color::Color;
 
 // ###########
@@ -82,11 +83,14 @@ pub struct Palette {
     pub scrim: Color,
     /// The logo's inks, derived from the accent as chosen.
     pub logo: LogoInks,
+    /// What is written in the accent, the alert and the paused colours.
+    pub written: WrittenInks,
 }
 
 const WARM_BASE: Color = Color::from_rgb8(0x15, 0x12, 0x0E);
 const TEXT_PRIMARY: Color = Color::from_rgb8(0xE8, 0xE6, 0xE2);
 const CORRIDOR_ORANGE: Color = Color::from_rgb8(0xF2, 0x8C, 0x28);
+const RECORDING_PAUSED: Color = Color::from_rgb8(0xF5, 0xC5, 0x18);
 const WHITE: Color = Color::from_rgb8(0xFF, 0xFF, 0xFF);
 const BLACK: Color = Color::from_rgb8(0x00, 0x00, 0x00);
 
@@ -156,7 +160,7 @@ impl Palette {
         accent_open: CORRIDOR_ORANGE.with_alpha(ACCENT_OPEN_ALPHA),
         status_critical: Color::from_rgb8(0xE0, 0x53, 0x3B),
         status_paused: Color::from_rgb8(0x50, 0x83, 0xBD),
-        recording_paused: Color::from_rgb8(0xF5, 0xC5, 0x18),
+        recording_paused: RECORDING_PAUSED,
         active_line: TEXT_PRIMARY,
         shadow_key: BLACK.with_alpha(0.40),
         shadow_ambient: BLACK.with_alpha(0.30),
@@ -172,6 +176,7 @@ impl Palette {
         hover_veil: Color::from_rgb8(0xF8, 0xCD, 0xA1),
         scrim: WARM_BASE.with_alpha(SCRIM_ALPHA),
         logo: LogoInks::CORRIDOR,
+        written: WrittenInks::of(CORRIDOR_ORANGE, Color::from_rgb8(0xE0, 0x53, 0x3B), TEXT_PRIMARY, RECORDING_PAUSED),
     };
 
     /// The brand palette on the light ground: Parchment, the light text, the
@@ -201,7 +206,7 @@ impl Palette {
         accent_open: CORRIDOR_LIGHT_ACCENT.with_alpha(ACCENT_OPEN_ALPHA),
         status_critical: Color::from_rgb8(0xCD, 0x3B, 0x21),
         status_paused: Color::from_rgb8(0x41, 0x72, 0xAB),
-        recording_paused: Color::from_rgb8(0xF5, 0xC5, 0x18),
+        recording_paused: RECORDING_PAUSED,
         active_line: LIGHT_TEXT_PRIMARY,
         shadow_key: BLACK.with_alpha(0.16),
         shadow_ambient: BLACK.with_alpha(0.10),
@@ -220,6 +225,7 @@ impl Palette {
             petal_near: Color::from_rgb8(0xA9, 0x59, 0x0A),
             petal_far: Color::from_rgb8(0x74, 0x3D, 0x07),
         },
+        written: WrittenInks::of(CORRIDOR_LIGHT_ACCENT, Color::from_rgb8(0xCD, 0x3B, 0x21), LIGHT_TEXT_PRIMARY, RECORDING_PAUSED),
     };
 
     /// Whether the palette sits on a light ground: its text is darker than its
