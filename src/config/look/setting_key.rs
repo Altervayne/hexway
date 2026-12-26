@@ -26,11 +26,13 @@ pub enum SettingKey {
     /// The shell Terminal opens.
     StartTerminal,
     /// Where Start sits on a screen in dock form, whether the dock's icons
-    /// grow under the pointer, how it makes room, and the top bar's shelf.
+    /// grow under the pointer, how it makes room, the top bar's shelf, and
+    /// the shortcut that steps the keyboard through them.
     DockStart,
     Magnification,
     DockRoom,
     Shelf,
+    StepHotkey,
     /// The shortcut and the mouse side button that open the quick ring, the
     /// shape of its items and its size.
     RingHotkey,
@@ -130,7 +132,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 92] = [
+    pub const ALL: [SettingKey; 93] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -151,6 +153,7 @@ impl SettingKey {
         SettingKey::Magnification,
         SettingKey::DockRoom,
         SettingKey::Shelf,
+        SettingKey::StepHotkey,
         SettingKey::RingHotkey,
         SettingKey::RingSideButton,
         SettingKey::RingShape,

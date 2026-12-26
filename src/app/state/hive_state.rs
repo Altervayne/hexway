@@ -49,6 +49,8 @@ pub(super) enum HotkeyUse {
     Quiet,
     /// Open the tray's icons in the panel the keyboard uses.
     Tray,
+    /// Step the keyboard through the top bar, the shelf and the dock.
+    DockStep,
     /// Open the modules' history in a panel on a bar, or in its window.
     History,
     /// Open the quick ring, or close it while it is open.

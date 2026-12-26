@@ -41,6 +41,7 @@ impl AppState {
             return;
         }
         self.hives.guard.arm(key, now);
+        self.note_front_asked();
         self.close_flyout(false);
         if self.hives.active.as_deref() == Some(hive.id.as_str()) && !shift {
             self.put_windows_back();

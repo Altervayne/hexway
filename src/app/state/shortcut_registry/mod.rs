@@ -31,6 +31,7 @@ mod sync_tests;
 
 // -- Crate Imports --
 use super::AppState;
+use crate::config::BarPart;
 
 // Re-exported for the hotkeys' sync, dispatch and clash checks.
 pub(super) use entries::{LiveFacts, ShortcutSources, target_of};
@@ -47,6 +48,7 @@ impl AppState {
     pub(super) fn shortcut_sources(&self) -> ShortcutSources<'_> {
         let live = LiveFacts {
             tray_held: self.tray.role.holds(),
+            docked: self.settings.effective.bars.iter().any(|bar| bar.part == BarPart::Dock),
             measure: self.screen_tool.hotkey(),
             pick: self.screen_tool.pick_hotkey(),
             snap: self.screen_tool.snap_hotkey(),

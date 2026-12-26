@@ -71,6 +71,9 @@ pub(super) struct ShelfSide {
     press: Option<Option<ForeignWindow>>,
     /// What gets the front back when the card closes.
     return_to: Option<ForeignWindow>,
+    /// The keyboard's step opened the card: the front goes back to that
+    /// window alone.
+    by_step: bool,
     notice: Option<Notice>,
     /// What an undo puts back.
     taken_off: Option<TakenOff>,

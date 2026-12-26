@@ -287,7 +287,7 @@ pub use window_roles::{
     create_fixed_window, create_overlay_window, create_record_bar_window, create_settings_window, create_status_window,
 };
 pub use click_through_windows::{
-    create_card_window, create_drag_window, create_outline_window, create_recording_mark_window, create_shadow_window,
+    create_card_window, create_drag_window, create_key_holder_window, create_outline_window, create_recording_mark_window, create_shadow_window,
     create_tip_window, create_volume_window,
 };
 pub use ring_input::{RingHeard, RingInput, RingKey, RingKeysHook};

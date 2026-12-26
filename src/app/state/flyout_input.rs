@@ -193,6 +193,7 @@ impl AppState {
     pub(super) fn on_surface_activation(&mut self, window: WindowHandle, becoming_active: bool) -> bool {
         match self.surface_of(window) {
             Surface::Shelf => self.on_shelf_activation(),
+            Surface::KeyHolder => self.on_key_holder_activation(),
             Surface::Flyout if !becoming_active => self.on_flyout_deactivated(),
             Surface::Status if !becoming_active => self.on_status_deactivated(),
             _ => return false,

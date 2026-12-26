@@ -133,6 +133,7 @@ impl AppState {
         self.keep_notch_under_its_bar();
         self.close_covered_shelf(&covered);
         self.note_covered_bars(covered);
+        self.end_lost_key_stop();
     }
 }
 

@@ -1300,6 +1300,8 @@ state_pending = Asking Windows for {chord}...
 # {chord}: the keys.
 state_waits_for_tray = Hexway does not hold the tray, so {chord} waits. No other shortcut can take it.
 # {chord}: the keys.
+state_waits_for_dock = No screen has a dock, so {chord} waits. No other shortcut can take it.
+# {chord}: the keys.
 state_waits_to_run = This routine cannot run yet: add a step. {chord} stays reserved.
 # {other}: the shortcut that has the keys; {chord}: the keys.
 state_shadowed_tool = Shadowed: {other} takes {chord} in every app, so this key never reaches the tool.
@@ -5130,6 +5132,21 @@ tray_hotkey.label = Tray icons shortcut
 tray_hotkey.help = The tray's icons in a panel the keyboard can use.
 tray_hotkey.keywords = tray icons shortcut hotkey keyboard systray notification area
 tray_hotkey.step = Tray icons shortcut
+
+[settings.setup_file]
+# The shortcut that steps the keyboard through the top bar, the shelf and the
+# dock.
+holder_dock_step = Top bar and dock
+
+[settings.hotkey]
+# {chord}: the shortcut, as keys.
+held_by_dock_step = {chord} already goes to the top bar and the dock.
+
+[settings.row]
+step_hotkey.label = Top bar and dock shortcut
+step_hotkey.help = Takes the keyboard to the top bar and the dock.
+step_hotkey.keywords = dock top bar shelf shortcut hotkey keyboard focus step navigate arrows
+step_hotkey.step = Top bar and dock shortcut
 
 [settings.setup_file]
 holder_history = History

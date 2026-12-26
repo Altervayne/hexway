@@ -34,6 +34,9 @@ mod hives;
 mod hit_areas;
 mod island_layers;
 mod island_plan;
+mod key_focus;
+#[cfg(test)]
+mod key_focus_tests;
 mod layout;
 #[cfg(test)]
 mod layout_centred_tests;
@@ -123,6 +126,7 @@ pub use dock::{Magnify, PointerPlace};
 pub use metrics::band_thickness;
 pub(in crate::ui) use metrics::TOP_CLOCK_ALONE;
 pub use drag_merge::{MergeDrop, MergeTarget};
+pub use key_focus::KeyMove;
 pub use pointer::{InputOutcome, PointerEvent, StartAnchor};
 pub use media_fit::MediaFit;
 pub(crate) use media_fit::{media_button, title_area};
@@ -158,6 +162,8 @@ pub struct Bar {
     /// Each zone's widgets, with the module each one draws.
     zones: [Vec<(ModuleKind, Box<dyn Widget>)>; 3],
     interaction: InteractionState,
+    /// The element the keyboard is on, while the bar holds it.
+    key_focus: Option<key_focus::KeyFocus>,
     veil: veil::BarVeil,
     start_open: bool,
     /// Whether it floats over windows, popped out.
@@ -234,6 +240,7 @@ impl Bar {
             catalog,
             zones,
             interaction: InteractionState::default(),
+            key_focus: None,
             veil: veil::BarVeil::default(),
             start_open: false,
             floating: false,

@@ -43,6 +43,17 @@ impl WindowSurface {
     pub fn to_bar_local(&self, point: PhysicalPoint) -> LogicalPoint {
         content_point(point, self.dpi, self.content_origin)
     }
+
+    /// The physical client pixel `point` of the content is on, the way back.
+    pub fn to_client(&self, point: LogicalPoint) -> PhysicalPoint {
+        client_point(point, self.dpi, self.content_origin)
+    }
+}
+
+/// `point` in DIPs from the content `origin` as client pixels at `dpi`.
+fn client_point(point: LogicalPoint, dpi: u32, origin: LogicalPoint) -> PhysicalPoint {
+    let scale = DpiScale::from_dots_per_inch(dpi);
+    PhysicalPoint { x: scale.logical_to_physical(point.x + origin.x), y: scale.logical_to_physical(point.y + origin.y) }
 }
 
 /// `point` in client pixels at `dpi` as DIPs from the content `origin`.
@@ -60,7 +71,7 @@ fn content_point(point: PhysicalPoint, dpi: u32, origin: LogicalPoint) -> Logica
 
 #[cfg(test)]
 mod tests {
-    use super::content_point;
+    use super::{client_point, content_point};
     use crate::platform::PhysicalPoint;
     use crate::render::{DpiScale, LogicalPoint};
 
@@ -75,6 +86,7 @@ mod tests {
                 y: scale.logical_to_physical(content.y + origin.y),
             };
             assert_eq!(content_point(on_window, dpi, origin), content, "{dpi}: a round trip lands where it started");
+            assert_eq!(client_point(content, dpi, origin), on_window, "{dpi}: and so does the way back");
             let top = content_point(PhysicalPoint { x: 0, y: 0 }, dpi, origin);
             assert_eq!(top.y, -origin.y, "{dpi}: the margin is above the content");
         }

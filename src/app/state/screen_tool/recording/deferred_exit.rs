@@ -113,6 +113,7 @@ impl AppState {
         self.screen_tool.lifecycle.exit_asked = Some(asked);
         if first {
             self.close_ring();
+            self.end_key_stop(true);
             self.end_hexboard_for_quit();
             self.stop_recording_for(SavedAfter::Asked);
         }

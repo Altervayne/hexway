@@ -94,6 +94,7 @@ fn the_globals_run_in_the_order_that_settles_a_clash() {
             GlobalShortcut::Snap,
             GlobalShortcut::Hive,
             GlobalShortcut::Routine,
+            GlobalShortcut::DockStep,
         ]
     );
 }
@@ -129,6 +130,7 @@ fn each_default_is_the_one_the_settings_code_applies() {
     assert_eq!(global(GlobalShortcut::History).default, HotkeySetting::Off, "no default binding");
     assert_eq!(global(GlobalShortcut::QuickRing).default, settings.ring.hotkey);
     assert_eq!(global(GlobalShortcut::QuickRing).default, HotkeySetting::Off, "no default binding");
+    assert_eq!(global(GlobalShortcut::DockStep).default, settings.dock.step_hotkey);
     let hexpick = HexpickSettings::default();
     assert_eq!(global(GlobalShortcut::Measure).default, hexpick.ruler.hotkey);
     assert_eq!(global(GlobalShortcut::Pick).default, hexpick.picker.hotkey);
@@ -160,11 +162,11 @@ fn a_global_default_is_never_a_bare_key() {
 }
 
 #[test]
-fn only_the_six_config_ini_can_set_are_locked_and_each_by_its_own_key() {
+fn only_the_seven_config_ini_can_set_are_locked_and_each_by_its_own_key() {
     let config_file = reload_config_file(Some(
         b"[start]\nhotkey = ctrl+alt+f1\n[hives]\nput_back_hotkey = ctrl+alt+f2\n\
           [quiet]\nhotkey = ctrl+alt+f3\n[tray]\nhotkey = ctrl+alt+f4\n[history]\nhotkey = ctrl+alt+f5\n\
-          [quick_ring]\nhotkey = ctrl+alt+f6\n",
+          [quick_ring]\nhotkey = ctrl+alt+f6\n[dock]\nstep_hotkey = ctrl+alt+f7\n",
     ))
     .expect("the file reads");
     let settings = settings_under(&config_file);
@@ -178,7 +180,8 @@ fn only_the_six_config_ini_can_set_are_locked_and_each_by_its_own_key() {
             SettingKey::QuietHotkey,
             SettingKey::TrayHotkey,
             SettingKey::HistoryHotkey,
-            SettingKey::RingHotkey
+            SettingKey::RingHotkey,
+            SettingKey::StepHotkey
         ]
     );
     for key in locks {

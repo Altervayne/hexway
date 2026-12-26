@@ -183,6 +183,7 @@ impl AppState {
                 self.on_flyout_deactivated();
                 self.on_status_deactivated();
                 self.on_shelf_activation();
+                self.on_key_holder_activation();
             }
             SystemEvent::BarActivatedUnasked => self.focus_back_to_app(),
             SystemEvent::HotkeyPressed => {
@@ -222,6 +223,7 @@ impl AppState {
             }
             SystemEvent::SessionLocked | SystemEvent::SessionUnlocked | SystemEvent::Suspending => {
                 self.close_ring();
+                self.end_key_stop(true);
                 self.stop_shelf_drag();
                 self.on_life_event(event);
                 self.weigh_docks();

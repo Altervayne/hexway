@@ -1,13 +1,15 @@
 //! The `[dock]` keys of the look layer: where Start sits on a screen in dock
 //! form, whether the dock's icons grow under the pointer, what the dock does
-//! when a window needs its place, and whether the top bar carries the file
-//! shelf. Both files read them through here.
+//! when a window needs its place, whether the top bar carries the file shelf,
+//! and the shortcut that steps the keyboard through them. Both files read them
+//! through here.
 
 // -- Crate Imports --
 use super::look_keys::{LayerSource, LookLayer};
 use super::vocabulary::{parse_token, token_of};
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::IniSection;
+use crate::config::start::{HotkeyChord, HotkeyKey, HotkeySetting};
 use crate::config::values::{parse_bool, read_value, report_unknown_keys};
 
 pub(in crate::config) const SECTION_DOCK: &str = "dock";
@@ -15,6 +17,12 @@ pub(in crate::config) const KEY_DOCK_START: &str = "start";
 pub(in crate::config) const KEY_MAGNIFICATION: &str = "magnification";
 pub(in crate::config) const KEY_DOCK_ROOM: &str = "room";
 pub(in crate::config) const KEY_SHELF: &str = "shelf";
+pub(in crate::config) const KEY_STEP_HOTKEY: &str = "step_hotkey";
+
+/// The shortcut that steps the keyboard through the top bar, the shelf and the
+/// dock, until the person sets another or none: Ctrl+Alt+Space.
+const STEP_HOTKEY: HotkeySetting =
+    HotkeySetting::Chord(HotkeyChord { control: true, alt: true, shift: false, key: HotkeyKey::Space });
 
 // ##########
 // # Values #
@@ -106,6 +114,7 @@ pub struct DockLayer {
     pub magnification: Option<bool>,
     pub room: Option<DockRoom>,
     pub shelf: Option<bool>,
+    pub step_hotkey: Option<HotkeySetting>,
 }
 
 /// The `[dock]` keys as they apply.
@@ -116,11 +125,17 @@ pub struct EffectiveDock {
     pub room: DockRoom,
     /// Whether the main screen's top bar carries the file shelf.
     pub shelf: bool,
+    pub step_hotkey: HotkeySetting,
 }
 
 impl EffectiveDock {
-    pub const DEFAULT: EffectiveDock =
-        EffectiveDock { start: DockStart::Dock, magnification: true, room: DockRoom::MovesAside, shelf: false };
+    pub const DEFAULT: EffectiveDock = EffectiveDock {
+        start: DockStart::Dock,
+        magnification: true,
+        room: DockRoom::MovesAside,
+        shelf: false,
+        step_hotkey: STEP_HOTKEY,
+    };
 
     /// `config.ini`'s keys over `settings.ini`'s over the defaults.
     pub(in crate::config) fn layered(config: &DockLayer, settings: &DockLayer) -> EffectiveDock {
@@ -129,6 +144,7 @@ impl EffectiveDock {
             magnification: config.magnification.or(settings.magnification).unwrap_or(Self::DEFAULT.magnification),
             room: config.room.or(settings.room).unwrap_or(Self::DEFAULT.room),
             shelf: config.shelf.or(settings.shelf).unwrap_or(Self::DEFAULT.shelf),
+            step_hotkey: config.step_hotkey.or(settings.step_hotkey).unwrap_or(Self::DEFAULT.step_hotkey),
         }
     }
 }
@@ -145,7 +161,7 @@ pub(in crate::config) fn read_dock_section(
     layer: &mut LookLayer,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    report_unknown_keys(section, &[KEY_DOCK_START, KEY_MAGNIFICATION, KEY_DOCK_ROOM, KEY_SHELF], diagnostics);
+    report_unknown_keys(section, &[KEY_DOCK_START, KEY_MAGNIFICATION, KEY_DOCK_ROOM, KEY_SHELF, KEY_STEP_HOTKEY], diagnostics);
     let fallback = match source {
         LayerSource::ConfigFile => "settings.ini or dock",
         LayerSource::SettingsFile => "dock",
@@ -167,6 +183,12 @@ pub(in crate::config) fn read_dock_section(
         LayerSource::SettingsFile => "off",
     };
     layer.dock.shelf = read_value(section, KEY_SHELF, parse_bool, fallback, diagnostics).map(|(on, _)| on);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or ctrl+alt+space",
+        LayerSource::SettingsFile => "ctrl+alt+space",
+    };
+    layer.dock.step_hotkey =
+        read_value(section, KEY_STEP_HOTKEY, HotkeySetting::parse, fallback, diagnostics).map(|(hotkey, _)| hotkey);
 }
 
 // #########
@@ -175,8 +197,8 @@ pub(in crate::config) fn read_dock_section(
 
 #[cfg(test)]
 mod tests {
-    use super::{DockRoom, DockStart, EffectiveDock};
-    use crate::config::{ConfigFile, Edit, ScreenFacts, SettingKey, reload_config_file, resolve, store_from_text};
+    use super::{DockRoom, DockStart, EffectiveDock, STEP_HOTKEY};
+    use crate::config::{ConfigFile, Edit, HotkeySetting, ScreenFacts, SettingKey, reload_config_file, resolve, store_from_text};
 
     fn resolved(settings: &str, config: &str) -> (EffectiveDock, bool) {
         let store = store_from_text(settings);
@@ -240,12 +262,25 @@ mod tests {
     }
 
     #[test]
+    fn the_step_shortcut_has_a_chord_until_a_file_gives_another_or_none() {
+        assert_eq!(resolved("", "").0.step_hotkey, STEP_HOTKEY);
+        assert_eq!(STEP_HOTKEY.canonical_text(), "ctrl+alt+space");
+        for off in ["off", "none"] {
+            assert_eq!(resolved(&format!("[dock]\nstep_hotkey = {off}\n"), "").0.step_hotkey, HotkeySetting::Off, "{off}");
+        }
+        let other = HotkeySetting::parse("ctrl+shift+d").expect("reads");
+        assert_eq!(resolved("[dock]\nstep_hotkey = off\n", "[dock]\nstep_hotkey = ctrl+shift+d\n").0.step_hotkey, other, "config.ini wins");
+        assert_eq!(resolved("[dock]\nstep_hotkey = win+d\n", "").0.step_hotkey, STEP_HOTKEY, "a chord that does not read");
+    }
+
+    #[test]
     fn the_edits_write_the_section_and_read_back() {
         for edit in [
             Edit::DockStart(DockStart::Corner),
             Edit::Magnification(false),
             Edit::DockRoom(DockRoom::AlwaysHides),
             Edit::Shelf(true),
+            Edit::StepHotkey(HotkeySetting::Off),
         ] {
             let key = edit.key();
             let store = store_from_text("").with_operations(&edit.operations()).expect("applies").0;
@@ -254,7 +289,8 @@ mod tests {
             let read = layer.start == Some(DockStart::Corner)
                 || layer.magnification == Some(false)
                 || layer.room == Some(DockRoom::AlwaysHides)
-                || layer.shelf == Some(true);
+                || layer.shelf == Some(true)
+                || layer.step_hotkey == Some(HotkeySetting::Off);
             assert!(read, "{key:?}");
         }
     }

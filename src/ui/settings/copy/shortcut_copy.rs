@@ -64,6 +64,8 @@ pub const STATE_REFUSED: TemplateKey<2> =
 pub const STATE_PENDING: TemplateKey<1> = TemplateKey::new("settings.shortcut_list.state_pending", ["chord"]);
 pub const STATE_WAITS_FOR_TRAY: TemplateKey<1> =
     TemplateKey::new("settings.shortcut_list.state_waits_for_tray", ["chord"]);
+pub const STATE_WAITS_FOR_DOCK: TemplateKey<1> =
+    TemplateKey::new("settings.shortcut_list.state_waits_for_dock", ["chord"]);
 pub const STATE_WAITS_TO_RUN: TemplateKey<1> = TemplateKey::new("settings.shortcut_list.state_waits_to_run", ["chord"]);
 pub const STATE_SHADOWED_TOOL: TemplateKey<2> =
     TemplateKey::new("settings.shortcut_list.state_shadowed_tool", ["other", "chord"]);

@@ -150,6 +150,10 @@ impl AppState {
         self.step_moving_bar(MoveInput::TimedOut);
     }
 
+    pub(in crate::app::state) fn is_moving_bar(&self) -> bool {
+        self.screens.moving.is_some()
+    }
+
     /// A pointer event on a bar while one is being moved. Returns whether it
     /// was for the bar being moved, which answers nothing else meanwhile.
     pub(in crate::app::state) fn on_move_bar_mouse(

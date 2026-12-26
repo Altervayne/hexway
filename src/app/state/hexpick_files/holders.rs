@@ -34,6 +34,7 @@ impl AppState {
             HotkeyTarget::PutBack => self.settings.effective.hives.put_back_hotkey,
             HotkeyTarget::Quiet => self.settings.effective.quiet.hotkey,
             HotkeyTarget::Tray => self.settings.effective.tray.hotkey,
+            HotkeyTarget::DockStep => self.settings.effective.dock.step_hotkey,
             HotkeyTarget::History => self.settings.effective.history.hotkey,
             HotkeyTarget::QuickRing => self.settings.effective.ring.hotkey,
             HotkeyTarget::Measure => self.hexpick_settings().ruler.hotkey,
@@ -70,6 +71,7 @@ impl AppState {
                 .is_locked(SettingKey::HivePutBackHotkey),
             HotkeyTarget::Quiet => self.settings.effective.is_locked(SettingKey::QuietHotkey),
             HotkeyTarget::Tray => self.settings.effective.is_locked(SettingKey::TrayHotkey),
+            HotkeyTarget::DockStep => self.settings.effective.is_locked(SettingKey::StepHotkey),
             HotkeyTarget::History => self.settings.effective.is_locked(SettingKey::HistoryHotkey),
             HotkeyTarget::QuickRing => self.settings.effective.is_locked(SettingKey::RingHotkey),
             HotkeyTarget::Hive(_)
@@ -101,6 +103,7 @@ impl AppState {
             HotkeyTarget::PutBack => phrase.with_copy("hotkey", copy::PUT_BACK_STEP),
             HotkeyTarget::Quiet => phrase.with_copy("hotkey", copy::QUIET_HOTKEY_STEP),
             HotkeyTarget::Tray => phrase.with_copy("hotkey", copy::TRAY_HOTKEY_STEP),
+            HotkeyTarget::DockStep => phrase.with_copy("hotkey", copy::STEP_HOTKEY_STEP),
             HotkeyTarget::History => phrase.with_copy("hotkey", copy::HISTORY_HOTKEY_STEP),
             HotkeyTarget::QuickRing => phrase.with_copy("hotkey", copy::RING_HOTKEY_STEP),
             HotkeyTarget::Measure => phrase.with_copy("hotkey", copy::MEASURE_HOTKEY_STEP),

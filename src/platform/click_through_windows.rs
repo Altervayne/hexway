@@ -1,7 +1,8 @@
 //! The creators of the click-through windows: layered and transparent, so the
 //! system passes every click through them to whatever lies below, and never
-//! activated. With no redirection surface each still shows its composition
-//! content without any layered attributes.
+//! activated, but for the one that holds the keyboard. With no redirection
+//! surface each still shows its composition content without any layered
+//! attributes.
 
 // -- Windows Imports --
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -36,6 +37,20 @@ pub fn create_shadow_window(placement: ScreenRectangle) -> Result<Window, Error>
             | WS_EX_LAYERED
             | WS_EX_TRANSPARENT,
         w!("Hexway Start Shadow"),
+        placement,
+    )
+}
+
+/// Create the window that holds the keyboard for a bar, which never takes it
+/// itself: it shows nothing and lets every click through, and is in front as
+/// long as its keys are the bar's. Its role reports the front it loses as the
+/// other surfaces' does. Never in Alt+Tab.
+pub fn create_key_holder_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Flyout,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+        w!("Hexway Keyboard"),
         placement,
     )
 }

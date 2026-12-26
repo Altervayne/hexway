@@ -13,10 +13,8 @@ use super::colors::{ColourSeeds, KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
 use super::light_colors::{ColourMode, KEY_LIGHT_SURFACES, KEY_LIGHT_TEXT, KEY_MODE};
 use super::setting_key::SettingKey;
 use super::user_preset::UserPreset;
-use super::start_button::{
-    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_SEARCH, KEY_START_BUTTON_UNDERLINE,
-    KEY_START_BUTTON_ZOOM, StartButtonLayer,
-};
+use super::start_button::{KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_SEARCH};
+use super::start_button::{KEY_START_BUTTON_UNDERLINE, KEY_START_BUTTON_ZOOM, StartButtonLayer};
 use super::side_items::{PanelSide, SideItem};
 use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
@@ -192,6 +190,7 @@ impl LookLayer {
             SettingKey::Magnification => self.dock.magnification.is_some(),
             SettingKey::DockRoom => self.dock.room.is_some(),
             SettingKey::Shelf => self.dock.shelf.is_some(),
+            SettingKey::StepHotkey => self.dock.step_hotkey.is_some(),
             SettingKey::RingHotkey => self.ring.hotkey.is_some(),
             SettingKey::RingSideButton => self.ring.side_button.is_some(),
             SettingKey::RingShape => self.ring.shape.is_some(),

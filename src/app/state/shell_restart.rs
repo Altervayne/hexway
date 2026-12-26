@@ -52,6 +52,7 @@ impl AppState {
     /// Renew every bar's reservation, scheduling the one retry if any refused,
     /// and bring each bar back into its band in the z-order.
     pub(super) fn renew_after_shell_restart(&mut self) {
+        self.end_key_stop(true);
         self.rehide_after_shell_restart();
         self.bar_retry.begin_again();
         let renewed = self.renew(&AFTER_RESTART);

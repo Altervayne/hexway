@@ -9,6 +9,8 @@ pub enum HotkeyTarget {
     Quiet,
     /// The tray's keyboard panel's.
     Tray,
+    /// The step through the top bar, the shelf and the dock.
+    DockStep,
     /// The modules' history's.
     History,
     /// The quick ring's.

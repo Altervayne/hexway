@@ -14,6 +14,8 @@ mod dock_reads_tests;
 #[cfg(test)]
 mod hidden_dock_tests;
 #[cfg(test)]
+mod key_focus_picture_tests;
+#[cfg(test)]
 mod notch_picture_tests;
 #[cfg(test)]
 mod notch_tests;

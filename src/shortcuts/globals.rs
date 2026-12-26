@@ -2,13 +2,14 @@
 //! order that settles a chord two of them name: the earlier keeps it. Start
 //! comes first and keeps its own registration; each hive's and each
 //! routine's row stands for one shortcut per hive or routine, in the order
-//! their store keeps them. Hexsnap's Print Screen is a switch: no chord names
+//! their store keeps them. The dock's step comes last: it has a chord nobody
+//! chose, which takes none a person did. Hexsnap's Print Screen is a switch: no chord names
 //! Print Screen alone, so it never settles a clash, and it keeps its own
 //! registration.
 
 // -- Crate Imports --
 use super::def::{Binding, Combo, KeyFile, KeyRef, Owner, Rebindable, Scope, ShortcutDef, Switch};
-use crate::config::{HotkeySetting, SettingKey};
+use crate::config::{EffectiveDock, HotkeySetting, SettingKey};
 
 /// Which global shortcut a row of `GLOBALS` is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +38,9 @@ pub(crate) enum GlobalShortcut {
     Hive,
     /// Each routine's: registered only while the routine can run.
     Routine,
+    /// The step through the top bar, the shelf and the dock: registered only
+    /// while a screen is in dock form.
+    DockStep,
 }
 
 /// A global shortcut and what it is.
@@ -49,7 +53,7 @@ pub(crate) struct GlobalDef {
 /// Every global shortcut: the chords in the order that settles a clash, and
 /// Print Screen's switch after Hexsnap's chord, which registers on its own
 /// after the chords and settles nothing.
-pub(crate) const GLOBALS: [GlobalDef; 12] = [
+pub(crate) const GLOBALS: [GlobalDef; 13] = [
     global(GlobalShortcut::Start, "hexway.start", Owner::Hexway, KeyFile::Hexway, HotkeySetting::DEFAULT, Some(SettingKey::StartHotkey)),
     global(GlobalShortcut::PutBack, "hexway.put_back", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::HivePutBackHotkey)),
     global(GlobalShortcut::Quiet, "hexway.quiet", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::QuietHotkey)),
@@ -62,6 +66,7 @@ pub(crate) const GLOBALS: [GlobalDef; 12] = [
     switch(GlobalShortcut::Snap, "hexsnap.print_screen", Owner::Hexsnap, KeyFile::Hexsnap, false, &PRINT_SCREEN),
     global(GlobalShortcut::Hive, "hive", Owner::Hives, KeyFile::Hexway, HotkeySetting::Off, None),
     global(GlobalShortcut::Routine, "routine", Owner::Routines, KeyFile::Hexway, HotkeySetting::Off, None),
+    global(GlobalShortcut::DockStep, "dock.step", Owner::Hexway, KeyFile::Hexway, EffectiveDock::DEFAULT.step_hotkey, Some(SettingKey::StepHotkey)),
 ];
 
 const fn global(

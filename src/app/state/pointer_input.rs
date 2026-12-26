@@ -43,6 +43,7 @@ impl AppState {
     pub(super) fn on_bar_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
         let front = self.follow_press_front(event);
         if matches!(event, MouseEvent::Pressed { .. }) {
+            self.end_key_stop(true);
             self.click_check_saw_press(window);
         }
         let taken = if self.on_move_bar_mouse(window, event) {

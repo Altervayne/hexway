@@ -37,5 +37,5 @@ pub use {magnifier::Magnify, magnifier_pointer::PointerPlace};
 pub(super) use magnifier::Magnifier;
 pub(super) use lay::{DockSlot, lay_out};
 pub(super) use marks::front_line_rect;
-pub(super) use metrics::{DOCK_HEADROOM, DOCK_WINDOW, DockPlate, IconStep, back_plate, back_plate_rect, dock_shape};
+pub(super) use metrics::{DOCK_HEADROOM, DOCK_WINDOW, DockPlate, IconStep, back_plate, back_plate_rect, dock_shape, tile_rect};
 pub(super) use spread::Spread;

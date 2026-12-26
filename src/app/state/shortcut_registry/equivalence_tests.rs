@@ -13,7 +13,7 @@ use super::switch::print_screen_entry;
 use super::sync::sync_numbered;
 use super::sync_tests::FakeHost;
 use crate::app::state::hive_state::HotkeyUse;
-use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting};
+use crate::config::{EffectiveDock, HotkeyChord, HotkeyKey, HotkeySetting};
 use crate::platform::PrintScreenOwner;
 use crate::ui::HotkeyTarget;
 
@@ -66,11 +66,11 @@ fn chord_of(setting: HotkeySetting) -> Option<HotkeyChord> {
 
 fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
     let mut any = || setting(noise.below(POOL.len() + 1));
-    let (start, put_back, quiet, tray, history, ring) = (any(), any(), any(), any(), any(), any());
+    let (start, put_back, quiet, tray, history, ring, dock_step) = (any(), any(), any(), any(), any(), any(), any());
     let (measure_stored, pick_stored) = (any(), any());
     let (measure_read, pick_read) = (any(), any());
     let snap = chord_of(any());
-    let tray_held = noise.below(2) == 0;
+    let (tray_held, docked) = (noise.below(2) == 0, noise.below(2) == 0);
     // Half the time the screen tools read what the file holds.
     let agree = noise.below(2) == 0;
     let hives = HIVE_IDS[..noise.below(HIVE_IDS.len() + 1)]
@@ -89,6 +89,8 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
         tray_held,
         history,
         ring,
+        dock_step,
+        docked,
         measure_registered: chord_of(if agree { measure_stored } else { measure_read }),
         pick_registered: chord_of(if agree { pick_stored } else { pick_read }),
         measure_stored,
@@ -104,7 +106,8 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
 /// Start at its default, every other kind bound, Print Screen's switch on
 /// and the key free, three hives and two routines, one of which cannot run;
 /// Quiet, a hive and the unusable routine share one chord, Pick shares
-/// Start's, and Hexsnap shares the evening routine's.
+/// Start's, and Hexsnap shares the evening routine's. A dock shows while the
+/// tray is held.
 fn fixture(tray_held: bool) -> ShortcutSources<'static> {
     let shared = HotkeySetting::Chord(chord(b'Q'));
     ShortcutSources {
@@ -115,6 +118,8 @@ fn fixture(tray_held: bool) -> ShortcutSources<'static> {
         tray_held,
         history: HotkeySetting::Chord(chord(b'H')),
         ring: HotkeySetting::Chord(chord(b'J')),
+        dock_step: EffectiveDock::DEFAULT.step_hotkey,
+        docked: tray_held,
         measure_registered: Some(chord(b'M')),
         pick_registered: Some(HotkeyChord::DEFAULT),
         measure_stored: HotkeySetting::Chord(chord(b'M')),
@@ -179,10 +184,11 @@ fn the_fixture_registers_in_order_behind_both_gates() {
         (HotkeyUse::Hive("work".to_owned()), chord(b'W')),
         (HotkeyUse::Hive("music".to_owned()), shared),
         (HotkeyUse::Routine("evening".to_owned()), chord(b'E')),
+        (HotkeyUse::DockStep, HotkeyChord { key: HotkeyKey::Space, ..chord(b'Z') }),
     ];
     assert_eq!(registrable(&fixture(true)), held, "the unusable routine and the unbound hive ask for nothing");
-    let without_tray: Vec<_> = held.iter().filter(|(usage, _)| *usage != HotkeyUse::Tray).cloned().collect();
-    assert_eq!(registrable(&fixture(false)), without_tray, "no tray, no panel; the history's and the ring's chords have no gate");
+    let ungated: Vec<_> = held.iter().filter(|(usage, _)| !matches!(usage, HotkeyUse::Tray | HotkeyUse::DockStep)).cloned().collect();
+    assert_eq!(registrable(&fixture(false)), ungated, "no tray, no panel, no dock, no step; the history's and the ring's chords have no gate");
 }
 
 #[test]
@@ -221,6 +227,8 @@ fn every_mix_of_hexways_own_chords_and_both_gates_agrees_with_the_old_lookups() 
             history: setting((index / options.pow(3) + index / options.pow(4)) % options),
             // And put back's and the routine's.
             ring: setting((index / options + index / options.pow(5)) % options),
+            dock_step: setting((index / options.pow(2) + index / options.pow(5)) % options),
+            docked: flags & 2 != 0,
             measure_registered: chord_of(tools),
             pick_registered: chord_of(digit(1)),
             measure_stored: tools,
@@ -275,6 +283,7 @@ fn a_hotkey_heard_while_recording_is_for_the_row_the_old_dispatch_named() {
         HotkeyUse::PutBack,
         HotkeyUse::Quiet,
         HotkeyUse::Tray,
+        HotkeyUse::DockStep,
         HotkeyUse::History,
         HotkeyUse::QuickRing,
         HotkeyUse::Measure,

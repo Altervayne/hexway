@@ -25,9 +25,13 @@ use crate::ui::{
 };
 
 impl AppState {
-    /// The window the focus returns to: Hexway's settings or editor window
-    /// when one is in front, else the one active at the press.
+    /// The window the focus returns to: what a bar with the keyboard would
+    /// give it back to, Hexway's settings or editor window when one is in
+    /// front, else the one active at the press.
     pub(super) fn return_window(&self, active: Option<isize>) -> Option<ForeignWindow> {
+        if let (true, return_to) = self.key_stop_front() {
+            return return_to;
+        }
         let mut handles = Pane::ALL.into_iter().filter_map(|pane| self.settings_app.pane(pane)).map(|instance| instance.handle);
         let own = handles.find(|handle| handle.is_foreground()).and_then(|handle| handle.as_foreign());
         own.or_else(|| active.and_then(|bits| self.windows.model.entry(bits)).map(|entry| entry.window()))

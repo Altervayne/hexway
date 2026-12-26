@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::setting_key::SettingKey;
-use super::dock_keys::{KEY_DOCK_ROOM, KEY_DOCK_START, KEY_MAGNIFICATION, KEY_SHELF, SECTION_DOCK};
+use super::dock_keys::{KEY_DOCK_ROOM, KEY_DOCK_START, KEY_MAGNIFICATION, KEY_SHELF, KEY_STEP_HOTKEY, SECTION_DOCK};
 use super::glass_keys::{KEY_LENS_COLOUR, KEY_MATERIAL, KEY_STYLE};
 use super::look_keys::{
     KEY_ACCENT, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_HOTKEY, KEY_LOCK_LAYOUT, KEY_MOTION,
@@ -70,7 +70,11 @@ impl SettingKey {
                 SECTION_CLOCK
             }
             SettingKey::SampleInterval => SECTION_MONITORING,
-            SettingKey::DockStart | SettingKey::Magnification | SettingKey::DockRoom | SettingKey::Shelf => SECTION_DOCK,
+            SettingKey::DockStart
+            | SettingKey::Magnification
+            | SettingKey::DockRoom
+            | SettingKey::Shelf
+            | SettingKey::StepHotkey => SECTION_DOCK,
             SettingKey::Language => SECTION_REGION,
             SettingKey::RingHotkey | SettingKey::RingSideButton | SettingKey::RingShape | SettingKey::RingSize => {
                 SECTION_QUICK_RING
@@ -133,6 +137,7 @@ impl SettingKey {
             SettingKey::Magnification => KEY_MAGNIFICATION,
             SettingKey::DockRoom => KEY_DOCK_ROOM,
             SettingKey::Shelf => KEY_SHELF,
+            SettingKey::StepHotkey => KEY_STEP_HOTKEY,
             SettingKey::RingHotkey => KEY_RING_HOTKEY,
             SettingKey::RingSideButton => KEY_SIDE_BUTTON,
             SettingKey::RingShape => KEY_RING_SHAPE,

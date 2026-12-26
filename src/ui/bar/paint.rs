@@ -112,6 +112,7 @@ impl Bar {
             }
         }
         self.layout = layout;
+        self.settle_key_focus();
         self.keep_shown(shown);
         self.bar_size = bar_size;
         Ok(())
@@ -189,7 +190,7 @@ impl Bar {
                 }
             }
         }
-        Ok(())
+        self.draw_key_focus(context, (layout, elevated.unwrap_or(layout)), palette)
     }
 
     /// One element's content, clipped to its rect: a window button, or a

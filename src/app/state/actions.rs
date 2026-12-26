@@ -157,6 +157,9 @@ impl AppState {
     /// the foreground back first, and the chord goes out from a posted
     /// message, once that has happened.
     pub(super) fn open_panel(&mut self, panel: SystemPanel) {
+        if matches!(panel, SystemPanel::Desktop) {
+            self.note_front_asked();
+        }
         self.close_start(StartClose::GiveBack);
         let scheduled = self.host.handle().run_outside_handler(move || {
             if let Err(error) = open_system_panel(panel) {

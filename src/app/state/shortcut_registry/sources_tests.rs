@@ -23,7 +23,7 @@ const SCREENS: [ScreenFacts<'static>; 1] = [ScreenFacts {
 
 const SETTINGS: &str = "[start]\nhotkey = ctrl+shift+s\n[hives]\nput_back_hotkey = ctrl+shift+p\n\
                         [quiet]\nhotkey = ctrl+shift+q\n[tray]\nhotkey = ctrl+shift+t\n[history]\nhotkey = ctrl+shift+h\n\
-                        [quick_ring]\nhotkey = ctrl+shift+j\n\
+                        [quick_ring]\nhotkey = ctrl+shift+j\n[dock]\nstep_hotkey = ctrl+shift+d\n\
                         [hive.work]\nhotkey = ctrl+shift+w\n[hive_member.work.m]\nmatch_process = wt.exe\n\
                         [hive.music]\n[hive_member.music.m]\nmatch_process = spotify.exe\n\
                         [routine.ready]\nname = Ready\nhotkey = ctrl+shift+r\n\
@@ -47,6 +47,7 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
     hexpick.ruler.hotkey = set(b'N');
     let live = LiveFacts {
         tray_held: false,
+        docked: false,
         measure: Some(chord(b'M')),
         pick: Some(chord(b'K')),
         snap: Some(chord(b'X')),
@@ -62,6 +63,8 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
         tray_held: false,
         history: set(b'H'),
         ring: set(b'J'),
+        dock_step: set(b'D'),
+        docked: false,
         measure_registered: Some(chord(b'M')),
         pick_registered: Some(chord(b'K')),
         measure_stored: set(b'N'),
@@ -88,6 +91,33 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
     let held = ShortcutSources::gather(&effective, &store, LiveFacts { tray_held: true, ..live }, &hexpick);
     assert!(held.tray_held);
     assert!(registrable(&held).contains(&(HotkeyUse::Tray, chord(b'T'))));
+    assert!(!asked.contains(&HotkeyUse::DockStep), "no screen has a dock");
+    let docked = ShortcutSources::gather(&effective, &store, LiveFacts { docked: true, ..live }, &hexpick);
+    assert!(registrable(&docked).contains(&(HotkeyUse::DockStep, chord(b'D'))));
+}
+
+#[test]
+fn the_step_s_chord_takes_none_the_person_gave_and_is_off_when_they_say_so() {
+    let at = |settings: &str| {
+        let store = store_from_text(settings);
+        let effective = resolve(store.look(), &ConfigFile::default(), &SCREENS, ThemeRules::UNCHECKED).settings;
+        let live = LiveFacts {
+            tray_held: false,
+            docked: true,
+            measure: None,
+            pick: None,
+            snap: None,
+            print_screen: false,
+            print_screen_owner: PrintScreenOwner::Free,
+        };
+        registrable(&ShortcutSources::gather(&effective, &store, live, &HexpickSettings::default()))
+    };
+    let step = |wanted: &[(HotkeyUse, HotkeyChord)]| wanted.iter().position(|(usage, _)| *usage == HotkeyUse::DockStep);
+    let shared = at("[hive.work]\nhotkey = ctrl+alt+space\n[hive_member.work.m]\nmatch_process = wt.exe\n");
+    assert_eq!(shared.len(), 2);
+    assert_eq!(shared[0].1, shared[1].1);
+    assert_eq!(step(&shared), Some(1), "the first to ask keeps it");
+    assert_eq!(step(&at("[dock]\nstep_hotkey = off\n")), None);
 }
 
 #[test]
@@ -96,6 +126,7 @@ fn hexsnap_s_chord_is_held_against_every_other_hotkey_and_its_refusal_names_it()
     let effective = resolve(store.look(), &ConfigFile::default(), &SCREENS, ThemeRules::UNCHECKED).settings;
     let live = LiveFacts {
         tray_held: false,
+        docked: false,
         measure: None,
         pick: None,
         snap: Some(chord(b'X')),

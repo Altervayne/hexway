@@ -164,6 +164,7 @@ pub const HOLDER_START: TextKey = TextKey::new("settings.setup_file.holder_start
 pub const HOLDER_PUT_BACK: TextKey = TextKey::new("settings.setup_file.holder_put_back");
 pub const HOLDER_QUIET: TextKey = TextKey::new("settings.setup_file.holder_quiet");
 pub const HOLDER_TRAY: TextKey = TextKey::new("settings.setup_file.holder_tray");
+pub const HOLDER_DOCK_STEP: TextKey = TextKey::new("settings.setup_file.holder_dock_step");
 pub const HOLDER_HISTORY: TextKey = TextKey::new("settings.setup_file.holder_history");
 pub const HOLDER_RING: TextKey = TextKey::new("settings.setup_file.holder_ring");
 /// What a replacing import takes out of Start. What: the counts, joined.

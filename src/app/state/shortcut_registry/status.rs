@@ -16,6 +16,8 @@ use crate::platform::HotkeyError;
 pub(in crate::app::state) enum Inactive {
     /// The tray's panel exists only while Hexway holds the tray.
     TrayNotHeld,
+    /// No screen has a dock to step to.
+    NoDock,
     /// The routine cannot run.
     NotUsable,
     /// Windows' own screen capture holds Print Screen.

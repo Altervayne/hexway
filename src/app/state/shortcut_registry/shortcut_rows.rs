@@ -115,7 +115,7 @@ fn named(target: &HotkeyTarget, name_of: &dyn Fn(&HotkeyTarget) -> String) -> Op
 fn group_of(target: &HotkeyTarget) -> ListGroup {
     match target {
         HotkeyTarget::Start => ListGroup::Start,
-        HotkeyTarget::Quiet | HotkeyTarget::Tray | HotkeyTarget::History | HotkeyTarget::QuickRing => ListGroup::Hexway,
+        HotkeyTarget::Quiet | HotkeyTarget::Tray | HotkeyTarget::DockStep | HotkeyTarget::History | HotkeyTarget::QuickRing => ListGroup::Hexway,
         HotkeyTarget::PutBack | HotkeyTarget::Hive(_) => ListGroup::Hives,
         HotkeyTarget::Routine(_) => ListGroup::Routines,
         HotkeyTarget::Measure => ListGroup::Hexspan,
@@ -152,6 +152,7 @@ fn state_of(
     let Some(chord) = entry.live else {
         return match (status, entry.bound) {
             (ShortcutStatus::Inactive(Inactive::TrayNotHeld), Some(bound)) => LineState::WaitsForTray(bound),
+            (ShortcutStatus::Inactive(Inactive::NoDock), Some(bound)) => LineState::WaitsForDock(bound),
             (ShortcutStatus::Inactive(Inactive::NotUsable), Some(bound)) => LineState::WaitsToRun(bound),
             _ => LineState::Working,
         };

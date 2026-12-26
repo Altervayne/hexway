@@ -30,6 +30,7 @@ pub(in crate::app) enum SessionEndWork {
     SaveHexboard,
     AwaitRecording,
     SaveClipboard,
+    ReturnKeyboard,
 }
 
 impl SessionEndWork {
@@ -49,6 +50,7 @@ impl SessionEndWork {
             SessionEndWork::SaveHexboard => 10,
             SessionEndWork::AwaitRecording => 11,
             SessionEndWork::SaveClipboard => 12,
+            SessionEndWork::ReturnKeyboard => 13,
         }
     }
 }

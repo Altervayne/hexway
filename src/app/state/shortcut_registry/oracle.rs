@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::entries::ShortcutSources;
-use crate::app::state::hive_hotkeys::tray_chord;
+use crate::app::state::hive_hotkeys::gated_chord;
 use crate::app::state::hive_state::HotkeyUse;
 use crate::config::{HotkeyChord, HotkeySetting};
 use crate::platform::PrintScreenOwner;
@@ -22,7 +22,7 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
     if let HotkeySetting::Chord(chord) = sources.quiet {
         wanted.push((HotkeyUse::Quiet, chord));
     }
-    if let Some(chord) = tray_chord(sources.tray, sources.tray_held) {
+    if let Some(chord) = gated_chord(sources.tray, sources.tray_held) {
         wanted.push((HotkeyUse::Tray, chord));
     }
     if let HotkeySetting::Chord(chord) = sources.history {
@@ -51,6 +51,9 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
             wanted.push((HotkeyUse::Routine(routine.id.to_owned()), chord));
         }
     }
+    if let Some(chord) = gated_chord(sources.dock_step, sources.docked) {
+        wanted.push((HotkeyUse::DockStep, chord));
+    }
     wanted
 }
 
@@ -67,6 +70,7 @@ fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting 
         HotkeyTarget::PutBack => sources.put_back,
         HotkeyTarget::Quiet => sources.quiet,
         HotkeyTarget::Tray => sources.tray,
+        HotkeyTarget::DockStep => sources.dock_step,
         HotkeyTarget::History => sources.history,
         HotkeyTarget::QuickRing => sources.ring,
         HotkeyTarget::Measure => sources.measure_stored,
@@ -89,13 +93,14 @@ pub(super) fn owner_of(sources: &ShortcutSources, chord: HotkeyChord) -> Option<
         .iter()
         .find(|(_, hotkey)| *hotkey == held)
         .map(|(id, _)| HotkeyTarget::Hive((*id).to_owned()));
-    hive.or_else(|| {
+    let routine = hive.or_else(|| {
         sources
             .routines
             .iter()
             .find(|routine| routine.hotkey == held)
             .map(|routine| HotkeyTarget::Routine(routine.id.to_owned()))
-    })
+    });
+    routine.or_else(|| (sources.dock_step == held).then_some(HotkeyTarget::DockStep))
 }
 
 /// The row a numbered hotkey heard while recording is for, as the recording
@@ -105,6 +110,7 @@ pub(super) fn recorded_target(usage: Option<HotkeyUse>) -> Option<HotkeyTarget> 
         Some(HotkeyUse::PutBack) => Some(HotkeyTarget::PutBack),
         Some(HotkeyUse::Quiet) => Some(HotkeyTarget::Quiet),
         Some(HotkeyUse::Tray) => Some(HotkeyTarget::Tray),
+        Some(HotkeyUse::DockStep) => Some(HotkeyTarget::DockStep),
         Some(HotkeyUse::History) => Some(HotkeyTarget::History),
         Some(HotkeyUse::QuickRing) => Some(HotkeyTarget::QuickRing),
         Some(HotkeyUse::Hive(id)) => Some(HotkeyTarget::Hive(id)),

@@ -1,8 +1,9 @@
 //! Hive hotkeys: one per hive that names a `hotkey`, and the `[hives]`
 //! "Put windows back" hotkey, none by default, registered on the host and
 //! kept in step with the settings; Quiet mode's, a routine's, Hexspan's, the
-//! history's, the quick ring's, and the tray's panel's, that one only while
-//! Hexway holds the tray. A press grants Hexway the foreground as a click does, so
+//! history's, the quick ring's, the tray's panel's, only while Hexway holds the
+//! tray, and the dock's step, only while a screen has a dock.
+//! A press grants Hexway the foreground as a click does, so
 //! a hive's hotkey brings it forward lead first, and pressing the active hive's
 //! own puts the windows back. A chord Start, another hive or another app holds
 //! is said once, naming which, and left unregistered.
@@ -43,6 +44,7 @@ impl AppState {
             HotkeyUse::PutBack => self.catalog().text(copy::HOLDER_PUT_BACK).to_owned(),
             HotkeyUse::Quiet => self.catalog().text(copy::HOLDER_QUIET).to_owned(),
             HotkeyUse::Tray => self.catalog().text(copy::HOLDER_TRAY).to_owned(),
+            HotkeyUse::DockStep => self.catalog().text(copy::HOLDER_DOCK_STEP).to_owned(),
             HotkeyUse::History => self.catalog().text(copy::HOLDER_HISTORY).to_owned(),
             HotkeyUse::QuickRing => self.catalog().text(copy::HOLDER_RING).to_owned(),
             HotkeyUse::Measure => builtin_name("measure").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
@@ -105,6 +107,7 @@ impl AppState {
                 Some(HotkeyUse::PutBack) => self.put_windows_back(),
                 Some(HotkeyUse::Quiet) => self.toggle_quiet(),
                 Some(HotkeyUse::Tray) => self.open_tray_panel_by_keyboard(),
+                Some(HotkeyUse::DockStep) => self.on_dock_step(),
                 Some(HotkeyUse::History) => self.open_history_panel_by_keyboard(),
                 Some(HotkeyUse::QuickRing) => self.on_ring_shortcut(press),
                 Some(HotkeyUse::Hive(id)) => self.toggle_hive(&id),
@@ -189,11 +192,11 @@ pub(super) fn clash_of(
         .map(|(owner, _)| format!("the hotkey for {owner} already uses it"))
 }
 
-/// The tray panel's chord, wanted only while Hexway holds the tray: until
-/// then there is no panel, and the chord stays other apps'.
-pub(super) fn tray_chord(setting: HotkeySetting, tray_held: bool) -> Option<HotkeyChord> {
+/// The chord of what is there only while `open`, the tray's panel or a dock:
+/// until then there is nothing to open, and the chord stays other apps'.
+pub(super) fn gated_chord(setting: HotkeySetting, open: bool) -> Option<HotkeyChord> {
     match setting {
-        HotkeySetting::Chord(chord) if tray_held => Some(chord),
+        HotkeySetting::Chord(chord) if open => Some(chord),
         _ => None,
     }
 }

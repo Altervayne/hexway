@@ -94,6 +94,8 @@ pub enum LineState {
     Pending(HotkeyChord),
     /// Bound, and waiting for Hexway to hold the tray.
     WaitsForTray(HotkeyChord),
+    /// Bound, and waiting for a screen in dock form.
+    WaitsForDock(HotkeyChord),
     /// Bound, and waiting for the routine to be able to run.
     WaitsToRun(HotkeyChord),
     /// The Windows key is left to Windows, so the chord waits.
@@ -110,6 +112,7 @@ impl LineState {
             LineState::Working
                 | LineState::Pending(_)
                 | LineState::WaitsForTray(_)
+                | LineState::WaitsForDock(_)
                 | LineState::WaitsToRun(_)
                 | LineState::WaitsForWindows
         )

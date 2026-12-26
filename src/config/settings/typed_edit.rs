@@ -50,11 +50,13 @@ pub enum Edit {
     /// The shell Terminal opens, by name.
     StartTerminal(TerminalChoice),
     /// Where a dock screen's Start sits, whether its icons grow, what it does
-    /// when a window needs its place, and whether its top bar has the shelf.
+    /// when a window needs its place, whether its top bar has the shelf, and
+    /// the shortcut that steps the keyboard through them.
     DockStart(DockStart),
     Magnification(bool),
     DockRoom(DockRoom),
     Shelf(bool),
+    StepHotkey(HotkeySetting),
     #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingSideButton(SideButton),
     RingShape(crate::ring::Shape),
@@ -219,6 +221,7 @@ impl Edit {
             | Edit::PutBackHotkey(hotkey)
             | Edit::QuietHotkey(hotkey)
             | Edit::TrayHotkey(hotkey)
+            | Edit::StepHotkey(hotkey)
             | Edit::HistoryHotkey(hotkey)
             | Edit::RingHotkey(hotkey) => hotkey.canonical_text(),
             Edit::WindowButtons(buttons) => buttons.token().to_owned(),

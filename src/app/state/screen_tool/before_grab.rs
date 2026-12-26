@@ -164,6 +164,7 @@ impl AppState {
         self.close_flyout(false);
         self.close_status_flyout(false);
         self.close_shelf_card(true);
+        self.end_key_stop(true);
         self.drop_hover_card();
         self.drop_converter_tip();
         self.hives.outlines.clear();

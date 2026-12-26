@@ -1,6 +1,6 @@
 //! What keeps a popped-out bar out: Start opened from it, its window list
-//! surface, a status panel opened from it, a drag on it, a file dragged over
-//! it, a change on its screen waiting to be kept, the bar being moved, a
+//! surface, a status panel opened from it, the keyboard on it, a drag on it, a
+//! file dragged over it, a change on its screen waiting to be kept, the bar being moved, a
 //! screen tool open, and the pointer on it. When the last of those goes, the
 //! linger before it hides starts. A dock whose place is free stays out for as
 //! long. Also the timers a popped-out bar runs on its own window.
@@ -18,6 +18,7 @@ impl AppState {
             || (self.flyout.visible
                 && self.flyout.opened_for.is_some_and(|(bar, _)| bar == handle))
             || self.status_open_on(handle)
+            || self.key_stop_on(handle)
             || self.bars[index].bar.is_dragging()
             || self.bars[index]
                 .pop

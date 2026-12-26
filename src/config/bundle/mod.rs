@@ -220,7 +220,9 @@ fn key_part(key: SettingKey) -> Option<BundlePart> {
         ("window_list" | "clock" | "monitoring" | "calendar" | "quick_settings" | "media" | "personality", _) => {
             BundlePart::Bar
         }
-        ("start" | "quiet" | "tray" | "history" | "quick_ring", "hotkey") | ("hives", "put_back_hotkey") => BundlePart::Keyboard,
+        ("start" | "quiet" | "tray" | "history" | "quick_ring", "hotkey") | ("hives", "put_back_hotkey") | ("dock", "step_hotkey") => {
+            BundlePart::Keyboard
+        }
         ("look" | "colors" | "dock" | "quick_ring", _) => BundlePart::Look,
         ("keys", _) => BundlePart::Keyboard,
         ("quiet", _) => BundlePart::Bar,

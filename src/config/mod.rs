@@ -141,7 +141,7 @@ pub use settings_reload::settings_changed_on_disk;
 pub use look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, ColourMode, CuratedAccent, Detail, Details, EffectiveGlass, GroundToken,
     ICON_ROW_CAP, LightFamilyToken, LightSurfaceSetting, LookPreset,
-    DockRoom, DockStart, LanguageSetting, MaterialToken, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonLook, StartButtonMode, StartButtonSearch,
+    DockRoom, DockStart, EffectiveDock, LanguageSetting, MaterialToken, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonLook, StartButtonMode, StartButtonSearch,
     HexColour, SurfaceFamilyToken, SurfaceSetting, UserPreset, delete_preset, preset_entries,
     rename_preset, save_preset, with_object_colour,
 };

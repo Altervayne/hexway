@@ -40,6 +40,7 @@ pub(super) fn singleton_operations(
                     SettingKey::StartHotkey => ChordHolder::Start,
                     SettingKey::QuietHotkey => ChordHolder::Quiet,
                     SettingKey::TrayHotkey => ChordHolder::Tray,
+                    SettingKey::StepHotkey => ChordHolder::DockStep,
                     SettingKey::HistoryHotkey => ChordHolder::History,
                     SettingKey::RingHotkey => ChordHolder::QuickRing,
                     _ => ChordHolder::PutBack,

@@ -93,6 +93,9 @@ fn state_status(model: &SettingsModel, id: RowId, catalog: &Catalog) -> Option<R
         LineState::WaitsForTray(held) => {
             (Tone::Reason, catalog.fill(copy::STATE_WAITS_FOR_TRAY, [&chord(held)]), Some(inactive(catalog)))
         }
+        LineState::WaitsForDock(held) => {
+            (Tone::Reason, catalog.fill(copy::STATE_WAITS_FOR_DOCK, [&chord(held)]), Some(inactive(catalog)))
+        }
         LineState::WaitsToRun(held) => {
             (Tone::Reason, catalog.fill(copy::STATE_WAITS_TO_RUN, [&chord(held)]), Some(inactive(catalog)))
         }
@@ -128,6 +131,7 @@ fn holder_name(holder: &Holder, catalog: &Catalog) -> String {
         HotkeyTarget::PutBack => catalog.text(copy::HOLDER_PUT_BACK).to_owned(),
         HotkeyTarget::Quiet => catalog.text(copy::HOLDER_QUIET).to_owned(),
         HotkeyTarget::Tray => catalog.text(copy::HOLDER_TRAY).to_owned(),
+        HotkeyTarget::DockStep => catalog.text(copy::HOLDER_DOCK_STEP).to_owned(),
         HotkeyTarget::History => catalog.text(copy::HOLDER_HISTORY).to_owned(),
         HotkeyTarget::QuickRing => catalog.text(copy::HOLDER_RING).to_owned(),
         HotkeyTarget::Measure => catalog.text(copy::HOLDER_MEASURE).to_owned(),

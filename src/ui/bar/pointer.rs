@@ -89,6 +89,12 @@ pub(super) struct InteractionState {
 }
 
 impl Bar {
+    /// Whether a left press on one of its elements has not been let go; one
+    /// whose release another window took still counts.
+    pub fn is_pressed(&self) -> bool {
+        self.interaction.pressed.is_some()
+    }
+
     /// Fold one pointer event into the interaction state. A repaint is asked
     /// for only when hover or press changed.
     pub fn on_mouse(&mut self, event: PointerEvent) -> InputOutcome {

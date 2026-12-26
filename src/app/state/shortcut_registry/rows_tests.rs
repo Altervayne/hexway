@@ -24,10 +24,11 @@ fn row_of(target: &HotkeyTarget) -> GlobalShortcut {
         HotkeyTarget::Snap => GlobalShortcut::Capture,
         HotkeyTarget::Hive(_) => GlobalShortcut::Hive,
         HotkeyTarget::Routine(_) => GlobalShortcut::Routine,
+        HotkeyTarget::DockStep => GlobalShortcut::DockStep,
     }
 }
 
-fn every_target() -> [HotkeyTarget; 11] {
+fn every_target() -> [HotkeyTarget; 12] {
     [
         HotkeyTarget::Start,
         HotkeyTarget::PutBack,
@@ -40,6 +41,7 @@ fn every_target() -> [HotkeyTarget; 11] {
         HotkeyTarget::Snap,
         HotkeyTarget::Hive("work".to_owned()),
         HotkeyTarget::Routine("morning".to_owned()),
+        HotkeyTarget::DockStep,
     ]
 }
 

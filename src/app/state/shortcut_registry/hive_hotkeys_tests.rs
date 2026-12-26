@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::app::state::hive_hotkeys::{clash_of, free_number, tray_chord};
+    use crate::app::state::hive_hotkeys::{clash_of, free_number, gated_chord};
     use crate::app::state::hive_state::HotkeyUse;
     use crate::config::{HotkeyChord, HotkeySetting};
 
@@ -55,8 +55,8 @@ mod tests {
     #[test]
     fn the_tray_panels_chord_is_registered_only_while_hexway_holds_the_tray() {
         let chord = HotkeySetting::Chord(other());
-        assert_eq!(tray_chord(chord, true), Some(other()));
-        assert_eq!(tray_chord(chord, false), None, "no tray, no panel: the chord stays other apps'");
-        assert_eq!(tray_chord(HotkeySetting::Off, true), None);
+        assert_eq!(gated_chord(chord, true), Some(other()));
+        assert_eq!(gated_chord(chord, false), None, "no tray, no panel: the chord stays other apps'");
+        assert_eq!(gated_chord(HotkeySetting::Off, true), None);
     }
 }

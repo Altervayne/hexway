@@ -37,6 +37,7 @@ const HELD_BY_PUT_BACK: TemplateKey<1> =
     TemplateKey::new("settings.hotkey.held_by_put_back", ["chord"]);
 const HELD_BY_QUIET: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_quiet", ["chord"]);
 const HELD_BY_TRAY: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_tray", ["chord"]);
+const HELD_BY_DOCK_STEP: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_dock_step", ["chord"]);
 const HELD_BY_HISTORY: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_history", ["chord"]);
 const HELD_BY_RING: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_ring", ["chord"]);
 const HELD_BY_MEASURE: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_measure", ["chord"]);
@@ -57,6 +58,7 @@ pub fn held_by(owner: &HotkeyTarget, chord: HotkeyChord, hive_name: &str) -> Phr
         HotkeyTarget::PutBack => Phrase::new(HELD_BY_PUT_BACK),
         HotkeyTarget::Quiet => Phrase::new(HELD_BY_QUIET),
         HotkeyTarget::Tray => Phrase::new(HELD_BY_TRAY),
+        HotkeyTarget::DockStep => Phrase::new(HELD_BY_DOCK_STEP),
         HotkeyTarget::History => Phrase::new(HELD_BY_HISTORY),
         HotkeyTarget::QuickRing => Phrase::new(HELD_BY_RING),
         HotkeyTarget::Measure => Phrase::new(HELD_BY_MEASURE),

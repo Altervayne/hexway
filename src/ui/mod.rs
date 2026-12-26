@@ -41,7 +41,7 @@ pub use bar::{
     CallKind, CallShown, LaneState, OverlayShown, ProgressShown, SlotBadge, overlay_picture_key, progress_percent,
 };
 pub use bar::{
-    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, InputOutcome, MemberRow, MergeDrop, MergeTarget, ModuleKind,
+    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, InputOutcome, KeyMove, MemberRow, MergeDrop, MergeTarget, ModuleKind,
     Magnify, PointerEvent, PointerPlace, StartAnchor, StartSlice, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
     SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };

@@ -38,6 +38,7 @@ mod chip_place;
 mod close_routing;
 mod colour_follow;
 mod command_content;
+mod dock_step;
 mod drag_hover;
 mod drag_window;
 mod event_handler;

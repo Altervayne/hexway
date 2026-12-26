@@ -9,6 +9,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::dock_step::give_front_exactly;
 use super::content::Notice;
 use crate::platform::{
     Foreground, ForeignWindow, Key, KeyEvent, MouseButton, MouseEvent, WindowHandle, foreground, return_focus, typed_key_is_held,
@@ -52,7 +53,7 @@ impl AppState {
 
     /// Whether the card's own file dialog is up, or closed with its answer
     /// still to come: the card and its window stay until then.
-    pub(super) fn shelf_dialog_up(&self) -> bool {
+    pub(in crate::app::state) fn shelf_dialog_up(&self) -> bool {
         self.shelf.asking
     }
 
@@ -60,6 +61,32 @@ impl AppState {
     pub(in crate::app::state) fn shelf_card_front(&self) -> (bool, Option<ForeignWindow>) {
         let in_front = self.shelf.notch.as_ref().is_some_and(|instance| instance.notch.is_open() && instance.handle.is_foreground());
         (in_front, self.shelf.return_to)
+    }
+
+    /// Whether the notch shows on the bar `bar`, for the keyboard to go to.
+    pub(in crate::app::state) fn shelf_shows_on(&self, bar: WindowHandle) -> bool {
+        self.shelf.notch.as_ref().is_some_and(|instance| instance.shown && instance.bar == bar)
+    }
+
+    /// The bar the open card hangs from, while the card is in front.
+    pub(in crate::app::state) fn shelf_card_bar(&self) -> Option<WindowHandle> {
+        self.shelf.notch.as_ref().filter(|instance| instance.notch.is_open() && instance.handle.is_foreground()).map(|instance| instance.bar)
+    }
+
+    /// Open the card for the keyboard, the front to go back to `return_to`,
+    /// with its first part focused.
+    pub(in crate::app::state) fn open_shelf_card_by_keyboard(&mut self, return_to: Option<ForeignWindow>) {
+        // One a drop opened has no keyboard: it opens again with it.
+        if self.shelf.unfocused {
+            self.close_shelf_card(false);
+        }
+        self.shelf.by_step = true;
+        self.open_shelf_card(return_to);
+        self.shelf.by_step = self.shelf_card_open();
+        if let Some(instance) = self.shelf.notch.as_mut().filter(|instance| instance.notch.is_open()) {
+            let outcome = instance.notch.card_key(CardKey::First);
+            self.act_on_card_outcome(outcome);
+        }
     }
 
     /// Open the card, the front to go back to `return_to`.
@@ -75,11 +102,12 @@ impl AppState {
         let measure = self.render_device.text_core().measure_context();
         instance.notch.open(&content, (catalog, &measure), Instant::now());
         if !self.bring_card_to_front(return_to) {
+            let by_step = self.shelf.by_step;
             self.close_shelf_card(false);
             // What took the front meanwhile keeps it; where nothing has it,
             // the app that had it does again.
             if !matches!(foreground(), Foreground::Window(_)) {
-                self.give_front_back(return_to);
+                if by_step { give_front_exactly(return_to) } else { self.give_front_back(return_to); }
             }
             eprintln!("hexway: the shelf could not take the focus, so it stays closed");
             return;
@@ -119,11 +147,12 @@ impl AppState {
         instance.notch.fold(Instant::now());
         let handle = instance.handle;
         let return_to = self.shelf.return_to.take();
+        let by_step = std::mem::take(&mut self.shelf.by_step);
         self.shelf.unfocused = false;
         self.shelf.endings.forget();
         self.shelf.close_notice();
         if give_back && handle.is_foreground() {
-            self.give_front_back(return_to);
+            if by_step { give_front_exactly(return_to) } else { self.give_front_back(return_to); }
         }
         handle.set_activatable(false);
         self.draw_notch_now();

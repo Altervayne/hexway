@@ -150,8 +150,8 @@ impl WindowEventHandler for AppState {
 
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
         // Only Start (never while it leaves), the window list surface, the status
-        // window, the settings window, an overlay and a Hexsnap editor take
-        // focus; a stray key is ignored.
+        // window, the settings window, an overlay, a Hexsnap editor, the notch
+        // and the bars' key holder take focus; a stray key is ignored.
         if window == self.start.handle && start_takes_input(self.start.visible, self.start.closing) {
             self.on_start_key(event);
         } else if window == self.flyout.handle && self.flyout.visible {
@@ -164,8 +164,8 @@ impl WindowEventHandler for AppState {
             self.on_overlay_key(event);
         } else if self.snap_editors.holds(window) {
             self.on_snap_editor_key(window, event);
-        } else {
-            self.on_shelf_key(window, event);
+        } else if !self.on_shelf_key(window, event) {
+            self.on_bar_key(window, event);
         }
     }
 
@@ -210,6 +210,7 @@ impl WindowEventHandler for AppState {
             CloseAction::CloseFlyout => self.close_flyout(true),
             CloseAction::CloseStatus => self.close_status_flyout(true),
             CloseAction::CloseShelf => self.close_shelf_card(true),
+            CloseAction::LeaveBar => self.end_key_stop(true),
             CloseAction::CloseSettings => self.close_settings(),
             CloseAction::CloseRecord => self.close_editor_window(window),
             CloseAction::CloseSnapEditor => self.close_snap_editor(window),

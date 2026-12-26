@@ -29,6 +29,8 @@ pub(super) enum Surface {
     Status,
     /// The notch's window, the shelf's card open on it or not.
     Shelf,
+    /// The window that holds the keyboard for a bar.
+    KeyHolder,
     /// The never-shown host.
     Host,
     /// The settings window.
@@ -52,6 +54,8 @@ pub(super) enum CloseAction {
     CloseStatus,
     /// Close the shelf's card, the focus going back, as Escape does.
     CloseShelf,
+    /// Take the keyboard off the bar, the focus going back, as Escape does.
+    LeaveBar,
     /// Close the settings window, and only it.
     CloseSettings,
     /// Close the editor window, and only it.
@@ -77,6 +81,7 @@ pub(super) fn route_close_request(surface: Surface, source: CloseSource) -> Clos
         (Surface::Flyout, CloseSource::User) => CloseAction::CloseFlyout,
         (Surface::Status, CloseSource::User) => CloseAction::CloseStatus,
         (Surface::Shelf, CloseSource::User) => CloseAction::CloseShelf,
+        (Surface::KeyHolder, CloseSource::User) => CloseAction::LeaveBar,
         (Surface::Host | Surface::Other, CloseSource::User) => CloseAction::Ignore,
     }
 }
@@ -111,6 +116,9 @@ impl AppState {
         }
         if self.shelf.notch.as_ref().is_some_and(|instance| instance.handle == window) {
             return Surface::Shelf;
+        }
+        if self.is_key_holder(window) {
+            return Surface::KeyHolder;
         }
         if self.snap_editors.holds(window) {
             return Surface::SnapEditor;

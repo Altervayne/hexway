@@ -185,9 +185,9 @@ pub(in crate::ui) enum RowId {
     QuietPresenting,
     QuietHotkey,
     QuietWindows,
-    /// The shortcut to the tray's keyboard panel.
+    /// The shortcuts to the tray's panel, through a dock's screen, and to the modules' history.
     TrayHotkey,
-    /// The shortcut that opens the modules' history.
+    StepHotkey,
     HistoryHotkey,
     /// The shortcut that opens the quick ring; its page's items, shape, size, and
     /// the filter and name field of its sheet.

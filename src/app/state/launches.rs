@@ -98,6 +98,9 @@ impl AppState {
     /// Hand `request` to the worker, started first when it does not run: a
     /// module's own program starts none until it opens something.
     fn send_to_launcher(&mut self, request: LauncherRequest) {
+        if !matches!(request, LauncherRequest::Probe(_)) {
+            self.note_front_asked();
+        }
         if self.workers.launcher.is_none() {
             if let Err(error) = self.spawn_launcher() {
                 eprintln!("hexway: {error}");

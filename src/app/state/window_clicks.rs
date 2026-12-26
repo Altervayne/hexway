@@ -181,6 +181,7 @@ impl AppState {
             self.windows.guard.arm(key, now);
         }
         self.windows.last_attempt = Some(SwitchAttempt::new(bits, now));
+        self.note_front_asked();
         let activation = bring_forward(window);
         trace_click(|| format!("activation of {bits:x}: {activation:?}"));
         let taken = match activation {

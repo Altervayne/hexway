@@ -1066,6 +1066,7 @@ state_taken_by_app = Ne fonctionne pas : une autre application utilise {chord}.
 state_refused = Ne fonctionne pas : Windows a refusé {chord} ({reason}).
 state_pending = Demande de {chord} à Windows...
 state_waits_for_tray = Hexway ne tient pas la zone de notification : {chord} attend. Aucun autre raccourci ne peut le prendre.
+state_waits_for_dock = Aucun écran n'a de dock : {chord} attend. Aucun autre raccourci ne peut le prendre.
 state_waits_to_run = Cette routine ne peut pas encore s'exécuter : ajoutez une étape. {chord} reste réservé.
 state_shadowed_tool = Masqué : {other} prend {chord} dans toutes les applications, donc cette touche n'arrive jamais à l'outil.
 state_shadowed_window = Masqué : {other} prend {chord} dans toutes les applications, donc cette touche n'arrive jamais à la fenêtre.
@@ -4076,6 +4077,18 @@ tray_hotkey.label = Raccourci de la zone de notification
 tray_hotkey.help = Les icônes de la zone de notification, au clavier.
 tray_hotkey.keywords = icônes zone de notification raccourci clavier panneau
 tray_hotkey.step = raccourci des icônes de la zone de notification
+
+[settings.setup_file]
+holder_dock_step = Barre du haut et dock
+
+[settings.hotkey]
+held_by_dock_step = {chord} mène déjà à la barre du haut et au dock.
+
+[settings.row]
+step_hotkey.label = Raccourci de la barre du haut et du dock
+step_hotkey.help = Mène le clavier à la barre, puis au dock.
+step_hotkey.keywords = dock barre du haut étagère raccourci clavier focus parcourir flèches
+step_hotkey.step = raccourci de la barre du haut et du dock
 
 [settings.setup_file]
 holder_history = Historique

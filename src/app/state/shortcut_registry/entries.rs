@@ -2,13 +2,13 @@
 //! one per row of the global table and one per hive and per routine, in the
 //! table's order. Each carries the chord its setting holds and the chord
 //! registration asks for, which differ where a gate holds a bound chord back:
-//! the tray's while Hexway does not hold the tray, a routine's while it
-//! cannot run. Print Screen's switch binds no chord and has no entry here
+//! the tray's while Hexway does not hold the tray, the dock's step while no
+//! screen has a dock, a routine's while it cannot run. Print Screen's switch binds no chord and has no entry here
 //! (`switch`).
 
 // -- Crate Imports --
 use super::status::Inactive;
-use crate::app::state::hive_hotkeys::tray_chord;
+use crate::app::state::hive_hotkeys::gated_chord;
 use crate::app::state::hive_state::HotkeyUse;
 use crate::config::{EffectiveSettings, HexpickSettings, HotkeyChord, HotkeySetting, SettingsStore};
 use crate::platform::PrintScreenOwner;
@@ -25,6 +25,9 @@ pub(in crate::app::state) struct ShortcutSources<'state> {
     pub(in crate::app::state) tray_held: bool,
     pub(in crate::app::state) history: HotkeySetting,
     pub(in crate::app::state) ring: HotkeySetting,
+    pub(in crate::app::state) dock_step: HotkeySetting,
+    /// Whether some screen is in dock form.
+    pub(in crate::app::state) docked: bool,
     /// Hexspan's and Hexpick's chords as the screen tools last read Hexpick's
     /// file: what registers.
     pub(in crate::app::state) measure_registered: Option<HotkeyChord>,
@@ -45,11 +48,13 @@ pub(in crate::app::state) struct ShortcutSources<'state> {
 }
 
 /// What registration reads beyond the settings files: whether Hexway holds
-/// the tray, Hexspan's and Hexpick's chords as the screen tools last read
-/// them, and Print Screen's switch and Windows' option as last read.
+/// the tray, whether some screen has a dock, Hexspan's and Hexpick's chords as
+/// the screen tools last read them, and Print Screen's switch and Windows'
+/// option as last read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app::state) struct LiveFacts {
     pub(in crate::app::state) tray_held: bool,
+    pub(in crate::app::state) docked: bool,
     pub(in crate::app::state) measure: Option<HotkeyChord>,
     pub(in crate::app::state) pick: Option<HotkeyChord>,
     pub(in crate::app::state) snap: Option<HotkeyChord>,
@@ -74,6 +79,8 @@ impl<'state> ShortcutSources<'state> {
             tray_held: live.tray_held,
             history: effective.history.hotkey,
             ring: effective.ring.hotkey,
+            dock_step: effective.dock.step_hotkey,
+            docked: live.docked,
             measure_registered: live.measure,
             pick_registered: live.pick,
             measure_stored: hexpick.ruler.hotkey,
@@ -123,8 +130,14 @@ pub(in crate::app::state) fn entries(sources: &ShortcutSources) -> Vec<ShortcutE
             GlobalShortcut::Tray => entries.push(ShortcutEntry {
                 target: HotkeyTarget::Tray,
                 bound: chord_of(sources.tray),
-                live: tray_chord(sources.tray, sources.tray_held),
+                live: gated_chord(sources.tray, sources.tray_held),
                 inactive: (!sources.tray_held).then_some(Inactive::TrayNotHeld),
+            }),
+            GlobalShortcut::DockStep => entries.push(ShortcutEntry {
+                target: HotkeyTarget::DockStep,
+                bound: chord_of(sources.dock_step),
+                live: gated_chord(sources.dock_step, sources.docked),
+                inactive: (!sources.docked).then_some(Inactive::NoDock),
             }),
             GlobalShortcut::History => entries.push(plain(HotkeyTarget::History, sources.history)),
             GlobalShortcut::QuickRing => entries.push(plain(HotkeyTarget::QuickRing, sources.ring)),
@@ -160,6 +173,7 @@ pub(in crate::app::state) fn usage_of(target: HotkeyTarget) -> Option<HotkeyUse>
         HotkeyTarget::PutBack => Some(HotkeyUse::PutBack),
         HotkeyTarget::Quiet => Some(HotkeyUse::Quiet),
         HotkeyTarget::Tray => Some(HotkeyUse::Tray),
+        HotkeyTarget::DockStep => Some(HotkeyUse::DockStep),
         HotkeyTarget::History => Some(HotkeyUse::History),
         HotkeyTarget::QuickRing => Some(HotkeyUse::QuickRing),
         HotkeyTarget::Measure => Some(HotkeyUse::Measure),
@@ -176,6 +190,7 @@ pub(in crate::app::state) fn target_of(usage: &HotkeyUse) -> HotkeyTarget {
         HotkeyUse::PutBack => HotkeyTarget::PutBack,
         HotkeyUse::Quiet => HotkeyTarget::Quiet,
         HotkeyUse::Tray => HotkeyTarget::Tray,
+        HotkeyUse::DockStep => HotkeyTarget::DockStep,
         HotkeyUse::History => HotkeyTarget::History,
         HotkeyUse::QuickRing => HotkeyTarget::QuickRing,
         HotkeyUse::Measure => HotkeyTarget::Measure,
