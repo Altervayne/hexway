@@ -12,9 +12,9 @@ use std::sync::mpsc::channel;
 use super::driver::{SetupDriver, progress};
 use super::facts::read_running;
 use super::link_plan::{commit_step, link_plan};
-use super::module_run::{ModuleRun, RunPrograms, module_wish};
+use super::module_run::{ModuleRun, RunPrograms, module_wish, on_page};
 use super::outside_places::OutsidePlaces;
-use super::payload::{PayloadProgram, carried_modules};
+use super::payload::{CarriedModule, PayloadProgram, carried_modules};
 use super::sign_in::sign_in_for;
 use super::steps::{InstallJob, run_install};
 use super::system_hands::SystemHands;
@@ -32,16 +32,26 @@ pub(super) struct Boxes {
     pub(super) desktop: bool,
     /// Each carried module's box, bit by bit in the facts' order.
     pub(super) modules: u32,
+    /// Delete the clipboard history as Hexboard goes.
+    pub(super) delete_history: bool,
 }
 
-/// The programs a run of `hexway` places, each carried module as its box,
-/// `ticked`, and its install say.
-fn run_programs(hexway: &'static PayloadProgram, record: Option<&InstallRecord>, ticked: u32) -> RunPrograms {
-    let modules = carried_modules().into_iter().enumerate().map(|(index, (module, program))| {
+/// The programs a run of `hexway` places, each module of `carried` as its box
+/// and its install say. A module the page has no row for has no box, and stays
+/// as the install has it.
+fn run_programs(
+    hexway: &'static PayloadProgram,
+    carried: Vec<CarriedModule>,
+    record: Option<&InstallRecord>,
+    boxes: Boxes,
+) -> RunPrograms {
+    let mut ticks = (0..u32::BITS).map(|index| boxes.modules & (1 << index) != 0);
+    let modules = carried.into_iter().map(|(module, program)| {
         let installed = record.is_some_and(|record| record.lists(module));
-        ModuleRun { module, program, installed, wish: module_wish(installed, ticked & (1 << index) != 0) }
+        let ticked = if on_page(module) { ticks.next().unwrap_or(false) } else { installed };
+        ModuleRun { module, program, installed, wish: module_wish(installed, ticked) }
     });
-    RunPrograms { hexway, modules: modules.collect() }
+    RunPrograms { hexway, modules: modules.collect(), delete_history: boxes.delete_history }
 }
 
 impl SetupDriver {
@@ -85,7 +95,7 @@ impl SetupDriver {
         };
         let outside = OutsidePlaces::this_pc();
         let report = self.report.clone();
-        let programs = run_programs(payload, self.facts.record.as_ref(), boxes.modules);
+        let programs = run_programs(payload, carried_modules(), self.facts.record.as_ref(), boxes);
         let mut hands = SystemHands::new(programs, self.facts.clone(), link, self.language.clone(), links, outside, report);
         let worker_job = job.clone();
         let spawned = std::thread::Builder::new().name("setup-work".to_owned()).spawn(move || {
@@ -114,14 +124,16 @@ impl SetupDriver {
 
 #[cfg(test)]
 mod tests {
-    use super::Boxes;
+    use super::{Boxes, run_programs};
     use crate::app::installer::driver::SetupDriver;
     use crate::app::installer::facts::{SetupPlaces, damaged};
     use crate::app::installer::folder_rules::FolderPlaces;
-    use crate::app::installer::payload::PayloadProgram;
+    use crate::app::installer::module_run::ModuleWish;
+    use crate::app::installer::payload::{PayloadProgram, modules_in};
     use crate::app::installer::setup_report::{REPORT_FILE_NAME, SetupReport};
     use crate::app::installer_window::Reply;
     use crate::app::uninstall::scratch_harness::ScratchFolder;
+    use crate::config::{InstallRecord, MODULE_PROGRAMS, ProgramRecord};
     use crate::platform::WorkerPoster;
     use crate::ui::{InstallerModel, InstallerPage, InstallerProgram};
 
@@ -137,9 +149,34 @@ mod tests {
         let payload: &'static PayloadProgram = Box::leak(Box::new(program));
         let report = SetupReport::new(&scratch.path, "hexway: Setup".to_owned());
         let mut driver = SetupDriver::new(Some(payload), facts, model, WorkerPoster::nowhere(), "en", report);
-        let reply = driver.begin(Boxes { start_with_windows: false, start_menu: true, desktop: false, modules: 0 });
+        let reply = driver.begin(Boxes { start_with_windows: false, start_menu: true, desktop: false, modules: 0, delete_history: false });
         assert!(matches!(reply, Reply::Nothing) && driver.worker.is_none() && driver.job.is_none());
         let said = std::fs::read_to_string(scratch.path.join(REPORT_FILE_NAME)).expect("the report");
         assert!(said.contains("hexway: Setup refuses to begin: it runs as administrator"), "{said}");
+    }
+
+    #[test]
+    fn each_box_is_its_own_module_s_and_hexboard_with_no_row_stays_as_installed() {
+        let program = |name| PayloadProgram { name, bytes: b"x", sha256: "", version: "1.4.0" };
+        let names = ["hexway.exe", "hexpick.exe", "hexsnap.exe", "hexspan.exe"];
+        let payload: &'static [PayloadProgram] = Box::leak(Box::new(names.map(program)));
+        let listed = |tokens: &[&str]| {
+            let program = |token: &&str| ProgramRecord { token: (*token).to_owned(), ..ProgramRecord::default() };
+            InstallRecord { programs: tokens.iter().map(program).collect(), ..InstallRecord::default() }
+        };
+        let wishes = |record: Option<&InstallRecord>, modules| -> Vec<ModuleWish> {
+            let boxes = Boxes { start_with_windows: false, start_menu: true, desktop: false, modules, delete_history: false };
+            let run = run_programs(&payload[0], modules_in(payload), record, boxes);
+            assert!(run.modules.iter().map(|run| run.module.token).eq(MODULE_PROGRAMS.iter().map(|module| module.token)));
+            run.modules.iter().map(|run| run.wish).collect()
+        };
+        use ModuleWish::{Leave, Place, Remove};
+        for (index, wish) in [[Place, Leave, Leave, Leave], [Leave, Place, Leave, Leave], [Leave, Leave, Place, Leave]].into_iter().enumerate() {
+            assert_eq!(wishes(None, 1 << index), wish, "box {index}");
+        }
+        let both = listed(&["hexway", "hexsnap", "hexboard"]);
+        assert_eq!(wishes(Some(&both), 0), [Leave, Remove, Leave, Place], "no box takes Hexboard away");
+        assert_eq!(wishes(Some(&both), 0b1111), [Place; 4]);
+        assert_eq!(wishes(None, 0b1111)[3], Leave, "nor adds it");
     }
 }

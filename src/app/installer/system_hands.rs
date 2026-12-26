@@ -17,9 +17,11 @@ use super::facts::SetupFacts;
 use super::folder_checks::{clear_probe, prepare_folder};
 use super::link_plan::LinkPlan;
 use super::module_run::RunPrograms;
+use super::module_settle::settle_modules;
 use super::outside_places::OutsidePlaces;
 use super::payload::download_page;
 use super::quitting::{any_running, quit_running};
+use super::record_before::{put_back, record_bytes};
 use super::run_links::RunLinks;
 use super::run_record::run_record;
 use super::setup_report::SetupReport;
@@ -35,7 +37,7 @@ use crate::config::{
     pin_before_version_change, save_install_record,
 };
 use crate::platform::{AppsEntrySnapshot, restore_apps_entry, snapshot_apps_entry, start_program, write_apps_entry};
-use crate::ui::{FinishProblem, FolderRefusal, InstallerFacts, ProgressStep, RunFailure};
+use crate::ui::{FinishProblem, FolderRefusal, InstallerFacts, ModulesUndone, ProgressStep, RunFailure};
 
 /// Setup's hands, with what each undo needs.
 pub(super) struct SystemHands {
@@ -47,7 +49,7 @@ pub(super) struct SystemHands {
     pub(super) report: SetupReport,
     /// Start with Windows' entries.
     pub(super) sign_in: Box<dyn SignInHands + Send>,
-    outside: OutsidePlaces,
+    pub(super) outside: OutsidePlaces,
     staging: Staging,
     links: RunLinks,
     /// The run made the install folder.
@@ -206,7 +208,7 @@ impl SetupHands for SystemHands {
 
     fn mark_installing(&mut self) -> Result<(), String> {
         let path = self.record_path();
-        self.record_before = Some(std::fs::read(&path).ok());
+        self.record_before = Some(self.report.checked("hexway: reading install.ini", record_bytes(&path))?);
         let saved = save_install_record(&path, &self.record(true));
         self.report.checked("hexway: writing install.ini as under way", saved)
     }
@@ -218,12 +220,7 @@ impl SetupHands for SystemHands {
             self.report.note("hexway: install.ini stays under way: the new program is still in place".to_owned());
             return;
         }
-        let path = self.record_path();
-        let restored = match self.record_before.take() {
-            Some(Some(bytes)) => std::fs::write(&path, bytes),
-            Some(None) => std::fs::remove_file(&path),
-            None => Ok(()),
-        };
+        let restored = self.record_before.take().map_or(Ok(()), |before| put_back(&self.record_path(), before));
         if let Err(error) = restored {
             self.report.note(format!("hexway: install.ini was not put back: {error}"));
         }
@@ -274,6 +271,11 @@ impl SetupHands for SystemHands {
         if let Err(error) = restore_apps_entry(&self.outside.apps_entry_key, &before) {
             self.report.note(format!("hexway: the Installed apps entry was not put back: {error}"));
         }
+    }
+
+    fn settle_modules(&mut self, hexway_runs: bool) -> ModulesUndone {
+        let record = (self.record_path(), self.record(false));
+        settle_modules(&self.programs, &self.outside.hexboard, record, hexway_runs, &self.report)
     }
 
     fn set_sign_in(&mut self, sign_in: SignIn) {

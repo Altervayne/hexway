@@ -7,7 +7,7 @@ use super::link_plan::link_plan;
 use super::sign_in::SignIn;
 use super::steps::{Answer, InstallJob, LinksWritten, QuitAnswer, Running, SetupHands, StageFailure, SwapFailure};
 use crate::config::VersionChange;
-use crate::ui::{FinishProblem, FolderRefusal, InstallerFlow, LinkMissing, LinksMissing, ProgressStep, RunFailure};
+use crate::ui::{FinishProblem, FolderRefusal, InstallerFlow, LinkMissing, LinksMissing, ModulesUndone, ProgressStep, RunFailure};
 
 /// Hands that record each call and answer as told.
 #[derive(Default)]
@@ -32,6 +32,8 @@ pub(super) struct Recorder {
     pub(super) late_hexway: bool,
     /// A module's program is open as the run begins.
     pub(super) module_open: bool,
+    /// What settling the modules could not do.
+    pub(super) modules_undone: ModulesUndone,
 }
 
 impl Recorder {
@@ -140,6 +142,10 @@ impl SetupHands for Recorder {
     }
     fn unwrite_apps_entry(&mut self) {
         self.note("unapps entry");
+    }
+    fn settle_modules(&mut self, hexway_runs: bool) -> ModulesUndone {
+        self.note(if hexway_runs { "settle modules, Hexway runs" } else { "settle modules" });
+        self.modules_undone
     }
     fn set_sign_in(&mut self, sign_in: SignIn) {
         self.note(format!("sign in {sign_in:?}"));

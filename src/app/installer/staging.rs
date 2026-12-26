@@ -58,7 +58,7 @@ fn rolls_back(under_way: bool, staged: bool) -> bool {
 
 /// Every program file a setup may stage, keep or take away.
 fn program_names() -> impl Iterator<Item = &'static str> {
-    std::iter::once(HEXWAY_PROGRAM).chain(MODULE_PROGRAMS.iter().map(|module| module.file))
+    std::iter::once(HEXWAY_PROGRAM).chain(MODULE_PROGRAMS.iter().filter_map(|module| module.file))
 }
 
 impl Staging {

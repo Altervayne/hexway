@@ -17,6 +17,7 @@ use super::folder_rules::FolderPlaces;
 use super::job::InstallJob;
 use super::link_plan::{commit_step, link_plan};
 use super::module_run::RunPrograms;
+use super::module_settle::HexboardPlaces;
 use super::outside_places::OutsidePlaces;
 use super::payload::PayloadProgram;
 use super::setup_report::{REPORT_FILE_NAME, SetupReport};
@@ -32,7 +33,7 @@ use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::config::VersionChange;
 use crate::sha256::sha256_hex;
 use crate::platform::{ComApartment, WorkerPoster, remove_apps_entry};
-use crate::ui::{FinishProblem, FolderRefusal, ProgressStep, RunFailure};
+use crate::ui::{FinishProblem, FolderRefusal, ModulesUndone, ProgressStep, RunFailure};
 
 /// Keys no one else uses.
 pub(super) const SCRATCH_ROOT: &str = r"Software\HexwayTestScratchSetupRun";
@@ -136,6 +137,9 @@ impl SetupHands for ScratchHands {
     fn unwrite_apps_entry(&mut self) {
         self.0.unwrite_apps_entry();
     }
+    fn settle_modules(&mut self, hexway_runs: bool) -> ModulesUndone {
+        self.0.settle_modules(hexway_runs)
+    }
     fn set_sign_in(&mut self, sign_in: SignIn) {
         self.0.set_sign_in(sign_in);
     }
@@ -171,11 +175,20 @@ pub(super) fn outside(scratch: &ScratchFolder, apps_entry_key: &str) -> OutsideP
         apps_entry_key: apps_entry_key.to_owned(),
         links: ["Start menu", "Desktop"].map(|name| Some(scratch.path.join(name))),
         temp: scratch.path.join("Temp"),
+        hexboard: hexboard_places(scratch),
     };
     for place in [&outside.temp].into_iter().chain(outside.links.iter().flatten()) {
         std::fs::create_dir_all(place).expect("scratch");
     }
     outside
+}
+
+/// Hexboard's settings and store in the scratch folder, not made.
+pub(super) fn hexboard_places(scratch: &ScratchFolder) -> HexboardPlaces {
+    HexboardPlaces {
+        settings: Some(scratch.path.join("Roaming").join("Hexboard").join("settings.ini")),
+        store: Some(scratch.path.join("Local").join("Hexboard").join("store")),
+    }
 }
 
 /// The job a first page starts for `facts`, both shortcut boxes ticked and

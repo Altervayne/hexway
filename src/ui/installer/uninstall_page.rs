@@ -35,9 +35,10 @@ pub(in crate::ui) fn uninstall_page(facts: &InstallerFacts, choices: Choices, ca
     if !choices.remove_settings {
         card.push(line(text(copy::KEEPS), LineLook::Plain));
     }
+    let help = if facts.history_there { copy::REMOVE_SETTINGS_HELP_HISTORY } else { copy::REMOVE_SETTINGS_HELP };
     card.push(Part::Row {
         label: text(copy::REMOVE_SETTINGS),
-        help: if choices.remove_settings { vec![text(copy::REMOVE_SETTINGS_HELP)] } else { Vec::new() },
+        help: if choices.remove_settings { vec![text(help)] } else { Vec::new() },
         check: CheckId::RemoveSettings,
         on: choices.remove_settings,
         disabled: false,

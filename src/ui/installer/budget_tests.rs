@@ -78,6 +78,7 @@ fn every_model() -> Vec<InstallerModel> {
         other_folder: Some(r"F:\Dev\hexway\target\release".to_owned()),
         run_other: true,
         sign_in_this: true,
+        history_there: true,
         busy: Some(Busy::KeepOrRevert),
         bluetooth_guard: true,
         download_page: true,
@@ -167,9 +168,9 @@ fn every_choice() -> Choices {
 
 /// A first page of `flow` over facts that carry every module, installed.
 fn with_hexpick(flow: InstallerFlow) -> InstallerModel {
-    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: 1_468_006, installed: true };
-    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: 3_145_728, installed: true };
-    let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: 943_718, installed: true };
+    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed: true, offered: true, used_here: false };
+    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: Some(3_145_728), installed: true, offered: true, used_here: false };
+    let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: Some(943_718), installed: true, offered: true, used_here: false };
     let modules = vec![hexpick, hexsnap, hexspan];
     let facts = InstallerFacts { version: "1.1.0".to_owned(), modules, ..InstallerFacts::default() };
     InstallerModel { program: InstallerProgram::Setup, flow, page: InstallerPage::First, facts }

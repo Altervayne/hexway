@@ -16,10 +16,10 @@
 //! folder it made.
 
 // -- Crate Imports --
-pub(super) use super::job::{InstallJob, LinksWritten};
+pub(super) use super::job::{InstallJob, LinksWritten, RunEnd};
 use super::sign_in::SignIn;
 use crate::config::VersionChange;
-use crate::ui::{FinishCase, FinishProblem, FolderRefusal, ProgressStep, RunFailure};
+use crate::ui::{FinishCase, FinishProblem, FolderRefusal, ModulesUndone, ProgressStep, RunFailure};
 
 /// What the person answered a failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,20 +29,6 @@ pub(super) enum Answer {
     End,
     /// Give up: everything stays as it was.
     Stop,
-}
-
-/// How a run ended.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) enum RunEnd {
-    Finished(FinishCase),
-    /// The person stopped it; everything was put back.
-    Cancelled,
-    /// The person gave up after a failure; everything was put back.
-    Stopped,
-    /// A failure Try again cannot help; everything was put back.
-    Failed(RunFailure),
-    /// The folder cannot hold Hexway; nothing was written in it.
-    Refused(FolderRefusal),
 }
 
 /// What asking the running Hexways to quit came to.
@@ -130,6 +116,10 @@ pub(super) trait SetupHands {
     fn write_apps_entry(&mut self) -> Result<(), String>;
     /// Put the entry back as it was before the run wrote it.
     fn unwrite_apps_entry(&mut self);
+    /// List the modules the run adds with no file, and delete what the person
+    /// asked to delete unless `hexway_runs` again: what of it was not done; never
+    /// fails the run.
+    fn settle_modules(&mut self, hexway_runs: bool) -> ModulesUndone;
     fn set_sign_in(&mut self, sign_in: SignIn);
     fn start_new(&mut self) -> Result<(), FinishProblem>;
     /// Remove what the run kept aside, best effort.
@@ -228,12 +218,17 @@ fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
         undo_before_swap(hands, running, true);
         return Attempt::Done(RunEnd::Failed(RunFailure::Other));
     }
+    // The install stands: nothing below is put back, so what cannot be undone
+    // happens only here, before Hexway opens.
+    let hexway_runs = hands.finds_running() == Running::Hexway;
+    let modules = hands.settle_modules(hexway_runs);
     hands.set_sign_in(job.sign_in);
     let mut case = FinishCase {
         ended,
         settings_found: job.settings_found,
         missing: links.missing,
         no_start_entry: !links.start_entry,
+        modules,
         ..FinishCase::default()
     };
     if running {

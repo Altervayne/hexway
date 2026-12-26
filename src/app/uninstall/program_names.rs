@@ -23,7 +23,7 @@ fn with_known<'a>(known: impl IntoIterator<Item = &'a str>, listed: impl IntoIte
 /// The names to remove for the record's `programs`, with the names it
 /// `refused`.
 pub(super) fn program_names(programs: &[ProgramRecord], refused: Vec<String>) -> ProgramNames {
-    let known_files = std::iter::once(HEXWAY_PROGRAM).chain(MODULE_PROGRAMS.iter().map(|module| module.file));
+    let known_files = std::iter::once(HEXWAY_PROGRAM).chain(MODULE_PROGRAMS.iter().filter_map(|module| module.file));
     let mut files = with_known(known_files, programs.iter().flat_map(|program| program.files.clone()));
     files.extend(PROBE_NAMES.map(str::to_owned));
     let entries = MODULE_PROGRAMS.iter().flat_map(|module| module.entries.iter().map(|entry| entry.shortcut));
@@ -65,6 +65,9 @@ mod tests {
         assert_eq!(&none.files[..2], ["hexway.exe", "hexpick.exe"]);
         assert_eq!(start_menu(&none), ["Hexway.lnk", "Hexpick.lnk", "Hexsnap.lnk", "Hexspan.lnk"]);
         assert!(none.files.iter().any(|name| name == "hexsnap.exe"), "hexsnap.exe goes too");
+        let board = ProgramRecord { token: "hexboard".to_owned(), files: vec!["hexway.exe".to_owned()], ..ProgramRecord::default() };
+        let with_board = program_names(&[board], Vec::new());
+        assert_eq!((&with_board.files, &with_board.shortcuts), (&none.files, &none.shortcuts), "Hexboard has none");
         let desktop = none.shortcuts.iter().filter(|(place, _)| *place == LinkPlace::Desktop).count();
         assert_eq!(desktop, 1, "a module has no desktop shortcut");
         let renamed = ProgramRecord { shortcuts: vec!["Mine.lnk".to_owned()], ..ProgramRecord::default() };

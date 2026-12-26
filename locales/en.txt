@@ -5635,15 +5635,17 @@ keeps = Your settings stay on this PC, so a later install finds them.
 remove_settings = Also remove my settings
 # Under the box once it is ticked. Hexpick is a name, never translated.
 remove_settings_help_tools = Your bars, Start pages, routines, hives, pictures and Hexpick's colours go to the Recycle Bin.
+# The same when Hexboard's clipboard history is on this PC.
+remove_settings_help_history = Your bars, Start pages, routines, hives, pictures, Hexpick's colours and clipboard history go to the Recycle Bin.
 sheet_title = What "remove my settings" removes
 # The first words of the sheet's first paragraph, in bold.
 sheet_goes_lead = Goes to the Recycle Bin:
 sheet_goes = your bars, screens, Start pages and tiles, routines, quick commands, hives, colours and pictures, your config.ini, the backups of these, which apps you trusted, and the name and picture Start shows for your account.
 # Hexway writes the screen tools' settings too, so their folders go with
-# Hexway's, installed or not. Hexpick, Hexsnap and Hexspan are names.
-sheet_folders_eight = The eight folders go whole, the %APPDATA% and %LOCALAPPDATA% folders of Hexway, Hexpick, Hexsnap and Hexspan, so the Recycle Bin can put them back.
+# Hexway's, installed or not. Hexpick, Hexsnap, Hexspan and Hexboard are names.
+sheet_folders_whole = These folders go whole, the %APPDATA% and %LOCALAPPDATA% folders of Hexway, Hexpick, Hexsnap, Hexspan and Hexboard, so the Recycle Bin can put them back. Hexboard's clipboard history goes to the Recycle Bin with the settings.
 sheet_exports = Files you exported and your calendar files stay where they are.
-sheet_never_eight = Nothing outside these eight folders is touched: your screenshots and screen recordings, the original pictures you chose, the Windows taskbar settings.
+sheet_never = Nothing outside these folders is touched: your screenshots and screen recordings, the original pictures you chose, the Windows taskbar settings.
 done = Hexway is uninstalled
 done_kept = Your settings stay on this PC.
 done_recycled = Your settings are in the Recycle Bin.

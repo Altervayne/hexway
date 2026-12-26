@@ -87,7 +87,8 @@ pub(crate) use hexboard::test_store as hexboard_test_store;
 #[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
 pub use hexboard::{
     Exclusion, ExclusionRefused, HexboardKey, HexboardSettings, HexboardState, HexboardStateChange, HidePreviews,
-    HistoryOpens, PanelFilter, Pause, exclusion_operations, exclusion_record, hexboard_state_path, hexboard_store_path,
+    HistoryOpens, PanelFilter, Pause, delete_history, exclusion_operations, exclusion_record, forget_consent, hexboard_state_path,
+    hexboard_store_path,
     load_hexboard_state, save_hexboard_state,
 };
 #[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
@@ -98,7 +99,7 @@ pub use hexboard::{
 pub use hexpick::HEXBOARD_FILE;
 pub use hexsnap::{
     CaptureAfter, CaptureKind, CaptureMode, HexsnapKey, HexsnapSettings, SnapState, SnipOpens, StateChange, configured_folder,
-    configured_record_folder, countdown_operation, folder_operation, hexsnap_state_path, load_state as load_snap_state,
+    configured_record_folder, past_record_folder, countdown_operation, folder_operation, hexsnap_state_path, load_state as load_snap_state,
     picked_folder, record_folder_operation, save_state as save_snap_state,
 };
 pub use hexsnap::{
@@ -121,12 +122,12 @@ pub use icon_cache::{
 pub use image_users::{image_places, used_image_names};
 pub use install_record::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, INSTALL_RECORD_SCHEMA, InstallRecord,
-    InstallRecordRead, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, ProgramRecord, QUIET_ARGUMENT,
-    SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record, save_install_record,
+    InstallRecordRead, MODULE_PROGRAMS, Module, ModuleEntry, ModuleProgram, ProgramRecord, QUIET_ARGUMENT,
+    SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record, product_folder_names, save_install_record,
 };
 pub use install_record::HEXPICK_PROGRAM;
 #[cfg(test)]
-pub use install_record::HEXSPAN_PROGRAM;
+pub use install_record::{HEXBOARD_PROGRAM, HEXSPAN_PROGRAM};
 pub use keys::parse_leave_win_key_to;
 pub use images::{
     default_images_folder, image_file, image_names_in, image_reference, image_reference_text,

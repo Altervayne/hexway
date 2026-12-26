@@ -1,12 +1,12 @@
 //! The programs this Setup carries: the release `hexway.exe` and each
-//! module's program, built into the setup's own data with their SHA-256 and
+//! module's own program, built into the setup's own data with their SHA-256 and
 //! their version, as the build wrote them. Before the first page every one
 //! is hashed again: one damaged program is a damaged download, which shows
 //! as damaged and installs nothing. That checks each file is whole; it
 //! proves nothing about who made it.
 
 // -- Crate Imports --
-use crate::config::{MODULE_PROGRAMS, ModuleProgram};
+use crate::config::{HEXWAY_PROGRAM, MODULE_PROGRAMS, ModuleProgram};
 use crate::sha256::sha256_hex;
 
 /// One program the setup carries.
@@ -32,19 +32,26 @@ fn checked(payload: &'static [PayloadProgram]) -> Option<&'static PayloadProgram
     if !payload.iter().all(is_whole) {
         return None;
     }
-    payload.iter().find(|program| program.name == crate::config::HEXWAY_PROGRAM)
+    payload.iter().find(|program| program.name == HEXWAY_PROGRAM)
 }
 
-/// Each module this setup carries, with its program.
-pub(super) fn carried_modules() -> Vec<(&'static ModuleProgram, &'static PayloadProgram)> {
+/// A module this setup carries: with its own program, or with none when it is
+/// part of Hexway's.
+pub(super) type CarriedModule = (&'static ModuleProgram, Option<&'static PayloadProgram>);
+
+/// Each module this setup carries.
+pub(super) fn carried_modules() -> Vec<CarriedModule> {
     modules_in(PAYLOAD)
 }
 
-fn modules_in(payload: &'static [PayloadProgram]) -> Vec<(&'static ModuleProgram, &'static PayloadProgram)> {
-    MODULE_PROGRAMS
-        .iter()
-        .filter_map(|module| Some((module, payload.iter().find(|program| program.name == module.file)?)))
-        .collect()
+pub(super) fn modules_in(payload: &'static [PayloadProgram]) -> Vec<CarriedModule> {
+    let carried = |file: &str| payload.iter().find(|program| program.name == file);
+    let of = |module: &'static ModuleProgram| match module.file {
+        Some(file) => carried(file).map(|program| (module, Some(program))),
+        // Part of Hexway's program, so carried with it.
+        None => carried(HEXWAY_PROGRAM).map(|_| (module, None)),
+    };
+    MODULE_PROGRAMS.iter().filter_map(of).collect()
 }
 
 /// Whether `program`'s bytes still hash to what the build wrote.
@@ -64,6 +71,7 @@ pub(super) fn download_page() -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::{PayloadProgram, checked, is_whole, modules_in};
+    use crate::config::{HEXWAY_PROGRAM, MODULE_PROGRAMS};
 
     const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -73,14 +81,18 @@ mod tests {
         let hexpick = PayloadProgram { name: "hexpick.exe", bytes: b"abc", sha256: ABC, version: "1.1.0" };
         let whole: &'static [PayloadProgram] = Box::leak(Box::new([hexway, hexpick]));
         assert_eq!(checked(whole).map(|program| program.name), Some("hexway.exe"));
-        let modules: Vec<_> = modules_in(whole).iter().map(|(module, program)| (module.token, program.name)).collect();
-        assert_eq!(modules, [("hexpick", "hexpick.exe")]);
+        let named = |payload| -> Vec<_> {
+            modules_in(payload).iter().map(|(module, program)| (module.token, program.map(|program| program.name))).collect()
+        };
+        assert_eq!(named(whole), [("hexpick", Some("hexpick.exe")), ("hexboard", None)]);
         let damaged = PayloadProgram { name: "hexpick.exe", bytes: b"abd", sha256: ABC, version: "1.1.0" };
         let hexway = PayloadProgram { name: "hexway.exe", bytes: b"abc", sha256: ABC, version: "1.1.0" };
         let one_damaged: &'static [PayloadProgram] = Box::leak(Box::new([hexway, damaged]));
         assert!(checked(one_damaged).is_none(), "Hexway's own is whole, the download is not");
         let alone: &'static [PayloadProgram] = &one_damaged[..1];
-        assert!(checked(alone).is_some() && modules_in(alone).is_empty(), "a setup with no module carries none");
+        assert!(checked(alone).is_some());
+        assert_eq!(named(alone), [("hexboard", None)], "part of Hexway's own program");
+        assert!(named(&[]).is_empty(), "a setup that carries nothing carries no module");
     }
 
     #[test]
@@ -90,7 +102,7 @@ mod tests {
         let source = include_str!("../../../build/payload.rs");
         let start = source.find("const PROGRAMS").expect("the build's program list");
         let list = &source[start..start + source[start..].find("];").expect("its end")];
-        for name in std::iter::once(crate::config::HEXWAY_PROGRAM).chain(crate::config::MODULE_PROGRAMS.iter().map(|module| module.file)) {
+        for name in std::iter::once(HEXWAY_PROGRAM).chain(MODULE_PROGRAMS.iter().filter_map(|module| module.file)) {
             assert!(list.contains(&format!("{name:?}")), "{name} is missing from build/payload.rs PROGRAMS");
         }
     }

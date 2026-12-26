@@ -1,11 +1,11 @@
 //! One run of Setup as the first page and the facts decide it, the steps its
-//! progress line names, and what writing its shortcuts came to.
+//! progress line names, what writing its shortcuts came to, and how it ended.
 
 // -- Crate Imports --
 use super::link_plan::LinkPlan;
 use super::sign_in::SignIn;
 use crate::config::VersionChange;
-use crate::ui::{InstallerFlow, LinksMissing, ProgressStep};
+use crate::ui::{FinishCase, FolderRefusal, InstallerFlow, LinksMissing, ProgressStep, RunFailure};
 
 /// One run of Setup.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,4 +39,18 @@ pub(super) struct LinksWritten {
     pub(super) missing: LinksMissing,
     /// A Start menu entry of Hexway's is there now.
     pub(super) start_entry: bool,
+}
+
+/// How a run ended.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum RunEnd {
+    Finished(FinishCase),
+    /// The person stopped it; everything was put back.
+    Cancelled,
+    /// The person gave up after a failure; everything was put back.
+    Stopped,
+    /// A failure Try again cannot help; everything was put back.
+    Failed(RunFailure),
+    /// The folder cannot hold Hexway; nothing was written in it.
+    Refused(FolderRefusal),
 }

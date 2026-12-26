@@ -110,7 +110,7 @@ mod tests {
         let hexway = pixels(&|context| draw_own_logo(context, BOX, &palette.logo, 1.0));
         assert!(pixels(&|context| draw_icon_box(context, &own(None), BOX, 1.0, &palette)) == hexway, "Hexway's logo with none");
         let mut seen = vec![hexway];
-        for logo in [ModuleLogo::Hexsnap, ModuleLogo::Hexpick, ModuleLogo::Hexspan] {
+        for logo in [ModuleLogo::Hexsnap, ModuleLogo::Hexpick, ModuleLogo::Hexspan, ModuleLogo::Hexboard] {
             let drawn = pixels(&|context| draw_icon_box(context, &own(Some(logo)), BOX, 1.0, &palette));
             assert!(drawn == pixels(&|context| draw_module_logo(context, BOX, logo, &palette.logo, 1.0)), "{logo:?}");
             assert!(!seen.contains(&drawn), "{logo:?} differs from the others");

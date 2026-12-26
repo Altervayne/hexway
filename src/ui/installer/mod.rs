@@ -17,6 +17,7 @@ mod copy;
 mod finish_page;
 mod first_pages;
 mod focus;
+mod folder_refusal;
 mod footer;
 mod input;
 #[cfg(test)]
@@ -36,12 +37,14 @@ mod tools_page;
 #[cfg(test)]
 mod tools_page_tests;
 mod uninstall_page;
+#[cfg(test)]
+mod uninstall_words_tests;
 mod where_line;
 
 pub use input::InstallerOutcome;
 pub use model::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, InstallerFacts, InstallerFlow, InstallerModel,
-    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, NotOpened, RunProgress,
+    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, ModulesUndone, NotOpened, RunProgress,
     ProgressStep, RunFailure, SettingsEnd, TaskbarEnd,
 };
 pub use target::InstallerAction;

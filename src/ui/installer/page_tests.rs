@@ -13,7 +13,7 @@ use super::page::{Choices, FooterStart, LineLook, PageSpec, Part, page_spec};
 use super::target::{ButtonId, CheckId};
 use crate::locale::Catalog;
 
-fn facts() -> InstallerFacts {
+pub(super) fn facts() -> InstallerFacts {
     InstallerFacts {
         version: "1.1.0".to_owned(),
         installed: Some("1.0.0".to_owned()),
@@ -25,15 +25,15 @@ fn facts() -> InstallerFacts {
     }
 }
 
-fn setup(flow: InstallerFlow, page: InstallerPage, facts: InstallerFacts) -> InstallerModel {
+pub(super) fn setup(flow: InstallerFlow, page: InstallerPage, facts: InstallerFacts) -> InstallerModel {
     InstallerModel { program: InstallerProgram::Setup, flow, page, facts }
 }
 
-fn spec(model: &InstallerModel, choices: Choices) -> PageSpec {
+pub(super) fn spec(model: &InstallerModel, choices: Choices) -> PageSpec {
     page_spec(model, choices, Catalog::english())
 }
 
-fn lines(spec: &PageSpec) -> Vec<(String, LineLook)> {
+pub(super) fn lines(spec: &PageSpec) -> Vec<(String, LineLook)> {
     spec.card
         .iter()
         .chain(&spec.failure)
@@ -244,6 +244,15 @@ fn the_uninstaller_keeps_settings_unless_asked_and_ends_honestly() {
     let remove = spec(&model, Choices { remove_settings: true, sheet: true, ..Choices::default() });
     assert!(!lines(&remove).iter().any(|(text, _)| text.starts_with("Your settings stay")));
     assert!(matches!(remove.card.last(), Some(Part::Row { info: true, sheet: true, .. })));
+    let help = |facts: InstallerFacts| {
+        let model = InstallerModel { facts, ..model.clone() };
+        match spec(&model, Choices { remove_settings: true, ..Choices::default() }).card.pop() {
+            Some(Part::Row { help, .. }) => help.concat(),
+            _ => panic!("the box is last"),
+        }
+    };
+    assert!(!help(model.facts.clone()).contains("history"), "none on this PC");
+    assert!(help(InstallerFacts { history_there: true, ..model.facts.clone() }).contains("clipboard history"));
     let refused = SettingsEnd::NotRecycled(vec![r"C:\Users\Me\AppData\Roaming\Hexway".to_owned()]);
     model.page = InstallerPage::Done { settings: refused, taskbar: TaskbarEnd::Unchanged, left: LeftBehind::default() };
     let done = spec(&model, Choices::default());
@@ -274,25 +283,4 @@ fn a_confirm_s_button_that_acts_names_its_verb_alone_and_the_safe_one_keeps_esc(
             assert!(!words.yes.contains(':'), "{} {id:?}: {}", catalog.tag(), words.yes);
         }
     }
-}
-
-#[test]
-fn the_end_names_quietly_what_else_stays() {
-    let mut model = setup(InstallerFlow::Uninstall, InstallerPage::First, facts());
-    model.program = InstallerProgram::Uninstaller;
-    let folder = r"C:\Users\Me\AppData\Local\Programs\Hexway".to_owned();
-    let left = LeftBehind { folder: Some(folder.clone()), other_sign_in: true };
-    model.page = InstallerPage::Done { settings: SettingsEnd::Kept, taskbar: TaskbarEnd::Unchanged, left: left.clone() };
-    let done = spec(&model, Choices::default());
-    let words = lines(&done);
-    assert_eq!(words.len(), 3);
-    assert!(words.iter().all(|(_, look)| *look == LineLook::Plain), "nothing went wrong");
-    assert!(matches!(&done.card[1], Part::Line { paths, .. } if *paths == [folder.clone()]));
-    assert_eq!(words[2].0, "Start with Windows opens another program, so it was left as it is.");
-    assert_eq!(done.buttons.iter().map(|button| button.id).collect::<Vec<_>>(), [ButtonId::OpenFolder, ButtonId::Close]);
-    let refused = SettingsEnd::NotRecycled(vec![folder.clone()]);
-    model.page = InstallerPage::Done { settings: refused, taskbar: TaskbarEnd::Unchanged, left };
-    let both = spec(&model, Choices::default());
-    let opens = both.buttons.iter().filter(|button| button.id == ButtonId::OpenFolder).count();
-    assert_eq!(opens, 1, "one Open folder for both");
 }

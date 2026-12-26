@@ -159,7 +159,7 @@ pub use instruments::loupe::LoupeShown;
 pub use installer::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE,
     InstallerAction, InstallerFacts, InstallerFlow, InstallerModel, InstallerOutcome, InstallerPage, InstallerProgram,
-    InstallerView, LeftBehind, LinkMissing, LinksMissing, NotOpened, ProgressStep, RunProgress, RunFailure, SettingsEnd, TaskbarEnd,
+    InstallerView, LeftBehind, LinkMissing, LinksMissing, ModulesUndone, NotOpened, ProgressStep, RunProgress, RunFailure, SettingsEnd, TaskbarEnd,
     installer_caption_buttons, installer_height,
 };
 pub use installer::ModuleOffer;

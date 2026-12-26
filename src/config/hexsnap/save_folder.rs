@@ -19,11 +19,8 @@ use std::path::{Component, Path, PathBuf};
 // -- Crate Imports --
 use super::keys::HexsnapSettings;
 use crate::config::environment::expand_environment_variables;
+use crate::config::install_record::product_folder_names;
 use crate::config::paths::product_folder;
-
-/// The folder names the products keep their files in, under `%APPDATA%` and
-/// `%LOCALAPPDATA%`.
-const PRODUCT_FOLDERS: [&str; 4] = ["Hexway", "Hexpick", "Hexsnap", "Hexspan"];
 
 /// Why a chosen folder is not used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +46,7 @@ impl fmt::Display for FolderRefusal {
 pub fn product_folders() -> Vec<PathBuf> {
     ["APPDATA", "LOCALAPPDATA"]
         .into_iter()
-        .flat_map(|variable| PRODUCT_FOLDERS.into_iter().filter_map(move |product| product_folder(variable, product)))
+        .flat_map(|variable| product_folder_names().filter_map(move |product| product_folder(variable, product)))
         .collect()
 }
 
@@ -91,6 +88,13 @@ pub fn configured_folder(settings: &HexsnapSettings) -> Result<Option<PathBuf>, 
 /// Recordings, refused by the same rules as the save folder.
 pub fn configured_record_folder(settings: &HexsnapSettings) -> Result<Option<PathBuf>, FolderRefusal> {
     configured(settings.record.folder.as_deref())
+}
+
+/// The folder of `settings` that may hold recordings cut short: the one they
+/// name, though it is refused now. Nothing new is ever saved in it by this.
+pub fn past_record_folder(settings: &HexsnapSettings) -> Option<PathBuf> {
+    let folder = settings.record.folder.as_deref()?;
+    chosen_folder(folder, expand_environment_variables, &[]).ok()
 }
 
 fn configured(text: Option<&str>) -> Result<Option<PathBuf>, FolderRefusal> {
@@ -143,7 +147,7 @@ fn resolved_parts(path: &Path) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{FolderRefusal, chosen_folder, configured_folder, configured_record_folder, product_folders};
+    use super::{FolderRefusal, chosen_folder, configured_folder, configured_record_folder, past_record_folder, product_folders};
     use crate::config::hexsnap::keys::HexsnapSettings;
     use std::path::PathBuf;
 
@@ -241,8 +245,13 @@ mod tests {
         let found = product_folders();
         // Read only: the variables are this session's own.
         let roaming = PathBuf::from(std::env::var_os("APPDATA").expect("APPDATA is set"));
-        assert!(found.contains(&roaming.join("Hexsnap")) && found.contains(&roaming.join("Hexpick")));
-        assert!(found.contains(&roaming.join("Hexway")) && found.contains(&roaming.join("Hexspan")));
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA is set"));
+        for product in ["Hexway", "Hexpick", "Hexsnap", "Hexspan", "Hexboard"] {
+            assert!(found.contains(&roaming.join(product)) && found.contains(&local.join(product)), "{product}");
+            let inside = local.join(product).join("Shots").display().to_string();
+            let settings = HexsnapSettings { save_folder: Some(inside), ..HexsnapSettings::default() };
+            assert_eq!(configured_folder(&settings), Err(FolderRefusal::InsideProductFolder), "{product}");
+        }
         let settings = HexsnapSettings { save_folder: Some(roaming.join("Hexsnap").join("Shots").display().to_string()), ..HexsnapSettings::default() };
         assert_eq!(configured_folder(&settings), Err(FolderRefusal::InsideProductFolder));
         let settings = HexsnapSettings { save_folder: Some("%HEXSNAP_TEST_NEVER_SET%\\Shots".to_owned()), ..HexsnapSettings::default() };
@@ -251,9 +260,11 @@ mod tests {
         let mut record = HexsnapSettings::default();
         record.record.folder = Some(roaming.join("Hexsnap").join("Clips").display().to_string());
         assert_eq!(configured_record_folder(&record), Err(FolderRefusal::InsideProductFolder));
+        assert_eq!(past_record_folder(&record), Some(roaming.join("Hexsnap").join("Clips")), "still looked in");
         assert_eq!(configured_folder(&record), Ok(None), "the save folder is its own key");
         record.record.folder = Some(r"%HEXSNAP_TEST_NEVER_SET%\Clips".to_owned());
         assert_eq!(configured_record_folder(&record), Err(FolderRefusal::NotAbsolute));
+        assert_eq!(past_record_folder(&record), None);
         record.record.folder = Some(r"D:\Clips".to_owned());
         assert_eq!(configured_record_folder(&record), Ok(Some(PathBuf::from(r"D:\Clips"))));
         assert!(FolderRefusal::InsideProductFolder.to_string().contains("keep their own files"));

@@ -1,18 +1,19 @@
 //! Writing `install.ini` through the shipped sequence with no save point, as
 //! `state.ini` is written: each key the record names is set or removed in
-//! place, a module's section goes once the record no longer lists its
-//! program, and every other line, an unknown section or key included, stays
-//! as it was. A record holding a name that is not bare, or a value that
-//! would break a line, is refused whole before anything is written.
+//! place, a module's section goes once the record no longer lists it, and
+//! every other line, an unknown section or key included, stays as it was. A
+//! record holding a name that is not bare, or a value that would break a
+//! line, is refused whole before anything is written.
 
 // -- Std Imports --
 use std::path::Path;
 
 // -- Crate Imports --
 use super::{
-    InstallRecord, KEY_DESKTOP, KEY_FILES, KEY_FOLDER, KEY_INSTALLED_AT, KEY_INSTALLING, KEY_LANGUAGE, KEY_SCHEMA,
-    KEY_SETTINGS_SCHEMA, KEY_SHA256, KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION, PROGRAM_PREFIX, SECTION_INSTALL,
-    MODULE_PROGRAMS, is_bare_file_name, is_bare_shortcut_name, is_program_token,
+    InstallRecord, KEY_DESKTOP, KEY_FILES, KEY_FOLDER, KEY_INSTALLED_AT, KEY_INSTALLING, KEY_LANGUAGE,
+    KEY_MODULES_OFFERED, KEY_SCHEMA, KEY_SETTINGS_SCHEMA, KEY_SHA256, KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION,
+    MODULE_PROGRAMS, ModuleProgram, PROGRAM_PREFIX, SECTION_INSTALL, is_bare_file_name, is_bare_shortcut_name,
+    is_program_token,
 };
 use crate::config::settings::{
     SaveOutcome, SettingsPaths, StoreOperation, read_settings_bytes, save_without_save_points,
@@ -25,14 +26,19 @@ const HEADER: &str = "; Hexway's installer keeps here what it installed in this 
 /// Write `record` into the `install.ini` at `path`, keeping every line it
 /// does not name. A file another writer changed meanwhile is read again once.
 pub fn save_install_record(path: &Path, record: &InstallRecord) -> Result<(), String> {
-    let operations = record_operations(record)?;
+    write_operations(path, &record_operations(record, &MODULE_PROGRAMS)?)
+}
+
+/// Apply `operations` to the `install.ini` at `path`, as `save_install_record`
+/// does.
+pub(super) fn write_operations(path: &Path, operations: &[StoreOperation]) -> Result<(), String> {
     let paths = SettingsPaths {
         settings_file: path.to_path_buf(),
         backup_directory: None,
     };
     for _ in 0..2 {
         let current = read_settings_bytes(path).map_err(|error| error.to_string())?;
-        let snapshot = snapshot_with(current, &operations, HEADER)?;
+        let snapshot = snapshot_with(current, operations, HEADER)?;
         match save_without_save_points(&paths, &snapshot) {
             SaveOutcome::Saved { .. } => return Ok(()),
             SaveOutcome::ChangedOnDisk { .. } => continue,
@@ -43,8 +49,13 @@ pub fn save_install_record(path: &Path, record: &InstallRecord) -> Result<(), St
     Err("install.ini kept changing while it was saved".to_owned())
 }
 
-/// The operations that write `record`, or why it cannot be written.
-fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, String> {
+/// The operations that write `record`, or why it cannot be written, from a
+/// writer that knows `modules`: the section of any other is left alone.
+pub(super) fn record_operations(record: &InstallRecord, modules: &[ModuleProgram]) -> Result<Vec<StoreOperation>, String> {
+    if let Some(token) = record.modules_offered.iter().find(|token| !is_program_token(token)) {
+        return Err(format!("{token} cannot name a module"));
+    }
+    let offered = record.modules_offered.join(", ");
     let mut operations = vec![
         set(SECTION_INSTALL, KEY_SCHEMA, record.schema.to_string()),
         optional(SECTION_INSTALL, KEY_FOLDER, record.folder.as_ref()),
@@ -56,6 +67,7 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
             None => remove(SECTION_INSTALL, KEY_INSTALLING),
         },
         optional(SECTION_INSTALL, KEY_LANGUAGE, record.language.as_ref()),
+        optional(SECTION_INSTALL, KEY_MODULES_OFFERED, Some(&offered).filter(|tokens| !tokens.is_empty())),
     ];
     for program in &record.programs {
         if !is_program_token(&program.token) {
@@ -69,19 +81,21 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
             return Err(format!("{name} is not a bare shortcut name"));
         }
         let section = format!("{PROGRAM_PREFIX}{}", program.token);
+        // No blank value can be written: a key with none is left out.
+        let filled = |key: &str, value: String| optional(&section, key, Some(&value).filter(|value| !value.is_empty()));
         operations.extend([
-            set(&section, KEY_VERSION, program.version.clone()),
+            filled(KEY_VERSION, program.version.clone()),
             set(&section, KEY_SETTINGS_SCHEMA, program.settings_schema.to_string()),
-            set(&section, KEY_FILES, program.files.join(", ")),
-            optional(&section, KEY_SHORTCUT, Some(program.shortcuts.join(", ")).filter(|names| !names.is_empty()).as_ref()),
+            filled(KEY_FILES, program.files.join(", ")),
+            filled(KEY_SHORTCUT, program.shortcuts.join(", ")),
             optional(&section, KEY_DESKTOP, program.desktop.as_ref()),
-            set(&section, KEY_SHA256, program.sha256.clone()),
+            filled(KEY_SHA256, program.sha256.clone()),
         ]);
     }
-    // A module's program the record no longer lists was taken away: its
-    // section goes with it.
+    // A module the record no longer lists was taken away: its section goes
+    // with it.
     let listed = |token: &str| record.programs.iter().any(|program| program.token == token);
-    for module in MODULE_PROGRAMS.iter().filter(|module| !listed(module.token)) {
+    for module in modules.iter().filter(|module| !listed(module.token)) {
         operations.push(StoreOperation::RemoveRecord { section: format!("{PROGRAM_PREFIX}{}", module.token) });
     }
     let broken = operations.iter().find_map(|operation| match operation {

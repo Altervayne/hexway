@@ -249,7 +249,7 @@ mod tests {
     fn every_module_s_data_folders_count_as_settings_a_folder_is_refused_under() {
         // Only the known folders' paths are read; nothing is made or written.
         let settings = super::places_now().settings;
-        for product in ["Hexway", "Hexpick", "Hexsnap", "Hexspan"] {
+        for product in ["Hexway", "Hexpick", "Hexsnap", "Hexspan", "Hexboard"] {
             let found = settings.iter().filter(|folder| folder.ends_with(product)).count();
             assert_eq!(found, 2, "{product}: its local and its roaming folder");
         }

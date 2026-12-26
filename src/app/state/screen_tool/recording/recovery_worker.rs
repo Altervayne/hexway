@@ -1,8 +1,9 @@
 //! Saving the recordings a crash cut short, off the UI thread: once the app
 //! has started, one worker looks in the Videos folder's recordings folder,
 //! by its name in every language Hexway speaks (a recording made in another
-//! language left its partial there), and in the chosen folder, sweeping the
-//! export partials an edit left there too, then wakes the UI thread. A folder that hangs, on a network drive, holds up only the
+//! language left its partial there), and in the chosen folder, one that is refused now
+//! included, sweeping the export partials an edit left there too, then wakes
+//! the UI thread. A folder that hangs, on a network drive, holds up only the
 //! worker. The chip names the newest file saved; the worker goes once it
 //! answered.
 
@@ -17,6 +18,7 @@ use super::super::super::AppState;
 use super::super::snap_output::recordings_folder_name;
 use super::recovery::recover_folders;
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
+use crate::config::past_record_folder;
 use crate::locale::{Catalog, offered_languages};
 use crate::platform::{SystemEvent, enumerate_monitors, existing_recordings_folder};
 use crate::ui::RecordEnd;
@@ -69,7 +71,7 @@ impl AppState {
                 names.push(name.to_owned());
             }
         }
-        let chosen = self.screen_tool.snap.record.folder.clone();
+        let chosen = past_record_folder(&self.settings_app.hexsnap_settings());
         let outcomes = outcome_queue();
         let poster = self.host.handle().worker_poster();
         let notify = move || {

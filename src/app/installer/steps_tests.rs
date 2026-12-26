@@ -8,7 +8,9 @@
 // -- Crate Imports --
 use super::steps::{Answer, QuitAnswer, RunEnd, StageFailure, SwapFailure, run_install};
 use super::steps_harness::{Recorder, fresh, update};
-use crate::ui::{FinishCase, FinishProblem, FolderRefusal, LinkMissing, LinksMissing, NotOpened, ProgressStep, RunFailure};
+use crate::ui::{
+    FinishCase, FinishProblem, FolderRefusal, LinkMissing, LinksMissing, ModulesUndone, NotOpened, ProgressStep, RunFailure,
+};
 
 #[test]
 fn an_update_stages_while_hexway_runs_pins_after_it_quits_and_writes_the_entry_last() {
@@ -25,7 +27,8 @@ fn an_update_stages_while_hexway_runs_pins_after_it_quits_and_writes_the_entry_l
         ("swap", "shortcut"),
         ("shortcut", "record"),
         ("record", "apps entry"),
-        ("apps entry", "sign in Leave"),
+        ("apps entry", "settle modules"),
+        ("settle modules", "sign in Leave"),
         ("sign in Leave", "start new"),
         ("start new", "clean up"),
     ] {
@@ -94,6 +97,30 @@ fn a_failure_past_the_commit_puts_the_old_program_back() {
     }
     assert!(hands.before("unswap", "reopen old"));
     assert!(!hands.had("apps entry") && !hands.had("start new"));
+}
+
+#[test]
+fn only_a_run_that_stands_settles_the_modules_and_it_says_when_hexway_runs_again() {
+    let runs = [
+        Recorder { record_fails: true, ..Recorder::default() },
+        Recorder { pin_fails: true, answers: vec![Answer::Stop], ..Recorder::default() },
+        Recorder { swaps: vec![Err(SwapFailure::InUse)], answers: vec![Answer::Stop], ..Recorder::default() },
+        Recorder { swaps: vec![Err(SwapFailure::Other)], ..Recorder::default() },
+        Recorder { stop_while_quitting: true, ..Recorder::default() },
+    ];
+    for mut hands in runs {
+        let end = run_install(&mut hands, &update());
+        assert!(!matches!(end, RunEnd::Finished(_)), "{end:?}");
+        assert!(!hands.calls.iter().any(|call| call.starts_with("settle modules")), "{:?}", hands.calls);
+    }
+    let mut late = Recorder { late_hexway: true, ..Recorder::default() };
+    assert!(matches!(run_install(&mut late, &update()), RunEnd::Finished(_)));
+    assert!(late.had("settle modules, Hexway runs"), "{:?}", late.calls);
+    // What it could not do ends in the finish, the install standing.
+    let undone = ModulesUndone { not_added: true, history_left: true };
+    let mut short = Recorder { modules_undone: undone, ..Recorder::default() };
+    let RunEnd::Finished(case) = run_install(&mut short, &update()) else { panic!("it stands") };
+    assert_eq!((case.modules, case.reopened), (undone, true));
 }
 
 #[test]

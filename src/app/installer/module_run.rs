@@ -1,12 +1,13 @@
-//! What one run does with each module's program, from its box on the tools
-//! page and whether it is installed: a ticked module is placed, the new
-//! version over the old; an installed one unticked goes, with its Start menu
-//! entries, its settings kept; one neither ticked nor installed is left
-//! alone. Its Start menu entries follow Hexway's entry: written or taken
-//! away as the Start menu box says on a fresh install and a repair; on an
-//! update, kept when still there and never put back once the person deleted
-//! one, and given to a module the update adds only when Hexway's own entry
-//! is recorded.
+//! What one run does with each module, from its box on the tools page and
+//! whether it is installed: a ticked module is placed, the new version over
+//! the old; an installed one unticked goes, with its Start menu entries, its
+//! settings kept; one neither ticked nor installed is left alone. A module
+//! that is part of Hexway's own program places and removes no file: only the
+//! record tells it apart. A module's Start menu entries follow Hexway's entry:
+//! written or taken away as the Start menu box says on a fresh install and a
+//! repair; on an update, kept when still there and never put back once the
+//! person deleted one, and given to a module the update adds only when
+//! Hexway's own entry is recorded.
 
 // -- Std Imports --
 use std::path::Path;
@@ -14,26 +15,36 @@ use std::path::Path;
 // -- Crate Imports --
 use super::link_plan::LinkWish;
 use super::payload::PayloadProgram;
-use crate::config::ModuleProgram;
+use crate::config::{Module, ModuleProgram};
 use crate::ui::InstallerFlow;
 
 /// What a run does with one module's program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ModuleWish {
     Place,
-    /// Installed and unticked: the program and its entries go.
+    /// Installed and unticked: its program and its entries go, its own data
+    /// stays.
     Remove,
     Leave,
 }
 
-/// One module of a run: the program Setup carries for it, whether it was
-/// installed before, and what the run does with it.
+/// One module of a run: the program Setup carries for it, none for a module
+/// that is part of Hexway's own, whether it was installed before, and what
+/// the run does with it.
 #[derive(Clone, Copy)]
 pub(super) struct ModuleRun {
     pub(super) module: &'static ModuleProgram,
-    pub(super) program: &'static PayloadProgram,
+    pub(super) program: Option<&'static PayloadProgram>,
     pub(super) installed: bool,
     pub(super) wish: ModuleWish,
+}
+
+impl ModuleRun {
+    /// Whether the run adds a module with no file to place, which the record
+    /// lists only once the install stands.
+    pub(super) fn awaits(&self) -> bool {
+        self.wish == ModuleWish::Place && !self.installed && self.module.file.is_none()
+    }
 }
 
 /// The programs of one run: Hexway's, and each module Setup carries.
@@ -41,24 +52,37 @@ pub(super) struct ModuleRun {
 pub(super) struct RunPrograms {
     pub(super) hexway: &'static PayloadProgram,
     pub(super) modules: Vec<ModuleRun>,
+    /// The person asked for the clipboard history to go with Hexboard; off
+    /// unless they did, and nothing when Hexboard stays.
+    pub(super) delete_history: bool,
 }
 
 impl RunPrograms {
     /// Hexway alone, with no module carried.
     #[cfg(test)]
     pub(super) fn hexway_alone(hexway: &'static PayloadProgram) -> RunPrograms {
-        RunPrograms { hexway, modules: Vec::new() }
+        RunPrograms { hexway, modules: Vec::new(), delete_history: false }
     }
 
     /// The programs the run places, Hexway's first.
     pub(super) fn placed(&self) -> impl Iterator<Item = &'static PayloadProgram> + '_ {
-        let modules = self.modules.iter().filter(|run| run.wish == ModuleWish::Place).map(|run| run.program);
+        let modules = self.modules.iter().filter(|run| run.wish == ModuleWish::Place).filter_map(|run| run.program);
         std::iter::once(self.hexway).chain(modules)
     }
 
-    /// The modules whose program the run takes away.
+    /// The modules the run takes away.
     pub(super) fn removed(&self) -> impl Iterator<Item = &'static ModuleProgram> + '_ {
         self.modules.iter().filter(|run| run.wish == ModuleWish::Remove).map(|run| run.module)
+    }
+
+    /// The modules listed only once the install stands.
+    pub(super) fn awaiting(&self) -> impl Iterator<Item = &ModuleRun> + '_ {
+        self.modules.iter().filter(|run| run.awaits())
+    }
+
+    /// Whether the clipboard history goes: only with Hexboard taken away.
+    pub(super) fn deletes_history(&self) -> bool {
+        self.delete_history && self.removed().any(|module| module.module == Module::Hexboard)
     }
 
     /// What the programs the run places take, in bytes: the room staging
@@ -69,7 +93,7 @@ impl RunPrograms {
 
     /// The files the swap places and the files it takes away.
     pub(super) fn swap_names(&self) -> (Vec<&'static str>, Vec<&'static str>) {
-        (self.placed().map(|program| program.name).collect(), self.removed().map(|module| module.file).collect())
+        (self.placed().map(|program| program.name).collect(), self.removed().filter_map(|module| module.file).collect())
     }
 
     /// What Setup's report says of the run of `flow` into `folder`: the
@@ -79,6 +103,12 @@ impl RunPrograms {
         let modules = self.modules.iter().map(|run| format!("hexway: {}: {:?}", run.module.name, run.wish));
         std::iter::once(run).chain(modules).collect()
     }
+}
+
+/// Whether the modules page has a row for `module`. One without is left by a
+/// run as the install has it.
+pub(super) fn on_page(module: &ModuleProgram) -> bool {
+    module.file.is_some()
 }
 
 /// What a run does with a module `installed` or not, its box `ticked`.
@@ -111,14 +141,14 @@ mod tests {
     use super::{ModuleRun, ModuleWish, RunPrograms, module_link_wish, module_wish};
     use crate::app::installer::link_plan::{LinkWish, link_plan};
     use crate::app::installer::payload::PayloadProgram;
-    use crate::config::MODULE_PROGRAMS;
+    use crate::config::{HEXBOARD_PROGRAM, MODULE_PROGRAMS};
     use crate::ui::InstallerFlow;
 
     const HEXWAY: PayloadProgram = PayloadProgram { name: "hexway.exe", bytes: b"w", sha256: "", version: "1.1.0" };
     const HEXPICK: PayloadProgram = PayloadProgram { name: "hexpick.exe", bytes: b"p", sha256: "", version: "1.1.0" };
 
     fn run(installed: bool, wish: ModuleWish) -> ModuleRun {
-        ModuleRun { module: &MODULE_PROGRAMS[0], program: &HEXPICK, installed, wish }
+        ModuleRun { module: &MODULE_PROGRAMS[0], program: Some(&HEXPICK), installed, wish }
     }
 
     #[test]
@@ -131,14 +161,29 @@ mod tests {
 
     #[test]
     fn the_run_places_hexway_first_then_each_ticked_module_and_names_the_ones_that_go() {
-        let placed = RunPrograms { hexway: &HEXWAY, modules: vec![run(false, ModuleWish::Place)] };
+        let placed = RunPrograms { hexway: &HEXWAY, modules: vec![run(false, ModuleWish::Place)], delete_history: false };
         let names: Vec<&str> = placed.placed().map(|program| program.name).collect();
         assert_eq!(names, ["hexway.exe", "hexpick.exe"]);
         assert_eq!(placed.removed().count(), 0);
-        let removed = RunPrograms { hexway: &HEXWAY, modules: vec![run(true, ModuleWish::Remove)] };
+        let removed = RunPrograms { hexway: &HEXWAY, modules: vec![run(true, ModuleWish::Remove)], delete_history: false };
         assert_eq!(removed.placed().count(), 1);
-        assert_eq!(removed.removed().map(|module| module.file).collect::<Vec<_>>(), ["hexpick.exe"]);
+        assert_eq!(removed.removed().map(|module| module.token).collect::<Vec<_>>(), ["hexpick"]);
         assert_eq!(RunPrograms::hexway_alone(&HEXWAY).placed().count(), 1);
+    }
+
+    #[test]
+    fn a_module_with_no_program_places_nothing_and_takes_no_file_away() {
+        let board = |installed, wish| ModuleRun { module: &HEXBOARD_PROGRAM, program: None, installed, wish };
+        for (installed, wish) in [(false, ModuleWish::Place), (true, ModuleWish::Place), (true, ModuleWish::Remove), (false, ModuleWish::Leave)] {
+            let modules = vec![run(false, ModuleWish::Place), board(installed, wish)];
+            let programs = RunPrograms { hexway: &HEXWAY, modules, delete_history: true };
+            assert_eq!(programs.swap_names(), (vec!["hexway.exe", "hexpick.exe"], Vec::new()), "{wish:?}");
+            assert_eq!(programs.size(), 2, "Hexway and Hexpick, a byte each");
+            assert_eq!(programs.awaiting().count(), usize::from(!installed && wish == ModuleWish::Place));
+            assert_eq!(programs.deletes_history(), wish == ModuleWish::Remove, "{wish:?}: only as it goes");
+            let unasked = RunPrograms { delete_history: false, ..programs };
+            assert!(!unasked.deletes_history(), "off unless asked");
+        }
     }
 
     #[test]

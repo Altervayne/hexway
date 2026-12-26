@@ -1,6 +1,6 @@
-//! The module logos: Hexsnap, Hexpick and Hexspan, each Hexway's brackets
-//! around a motif of its own, with the corridor bar cut back to its two end
-//! tabs. The brackets are the logo's own and draw from its hinted rows; the
+//! The module logos: Hexsnap, Hexpick, Hexspan and Hexboard, each Hexway's
+//! brackets around a motif of its own, with the corridor bar cut back to its
+//! two end tabs. The brackets are the logo's own and draw from its hinted rows; the
 //! tabs and the motifs here are vector figures on the logo's canvas, drawn at
 //! every size as they are, only scaled.
 
@@ -11,7 +11,7 @@ use crate::render::{Color, Glyph, GlyphStep};
 
 use GlyphStep::{Close, Line, Move};
 
-/// A module program's logo.
+/// A module's logo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModuleLogo {
     /// A hexagonal aperture of six blades.
@@ -20,6 +20,9 @@ pub enum ModuleLogo {
     Hexpick,
     /// A double arrow through the opening.
     Hexspan,
+    /// Two hexagons, one in front of the other.
+    #[cfg_attr(not(test), expect(dead_code, reason = "drawn once Setup and Settings show Hexboard as a module"))]
+    Hexboard,
 }
 
 /// The ink a motif figure takes from the logo's inks.
@@ -54,6 +57,7 @@ impl ModuleLogo {
                 (HEXPICK_FAR, MotifInk::PetalFar),
             ],
             ModuleLogo::Hexspan => &[(HEXSPAN_ARROW, MotifInk::Bar)],
+            ModuleLogo::Hexboard => &[(HEXBOARD_BACK, MotifInk::Bar), (HEXBOARD_FRONT, MotifInk::Motif)],
         }
     }
 }
@@ -214,6 +218,36 @@ pub(super) const HEXSPAN_ARROW: Glyph = Glyph {
         Line(200.845, 340.777),
         Line(148.649, 340.777),
         Line(96.031, 250.0),
+        Close,
+    ],
+    parts: &[],
+};
+
+/// Hexboard's back hexagon, cut where the front one covers it.
+pub(super) const HEXBOARD_BACK: Glyph = Glyph {
+    canvas: CANVAS,
+    steps: &[
+        Move(152.633, 283.237),
+        Line(113.031, 214.645),
+        Line(163.838, 126.645),
+        Line(265.451, 126.645),
+        Line(290.111, 169.355),
+        Line(218.383, 169.355),
+        Close,
+    ],
+    parts: &[],
+};
+
+/// Hexboard's front hexagon.
+pub(super) const HEXBOARD_FRONT: Glyph = Glyph {
+    canvas: CANVAS,
+    steps: &[
+        Move(386.969, 285.355),
+        Line(336.162, 373.355),
+        Line(234.549, 373.355),
+        Line(183.742, 285.355),
+        Line(234.549, 197.355),
+        Line(336.162, 197.355),
         Close,
     ],
     parts: &[],

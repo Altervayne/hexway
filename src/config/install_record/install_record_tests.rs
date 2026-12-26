@@ -24,6 +24,7 @@ fn record() -> InstallRecord {
         updated_at: Some(INSTALLED + 60),
         installing: None,
         language: Some("fr".to_owned()),
+        modules_offered: vec!["hexpick".to_owned()],
         programs: vec![ProgramRecord {
             token: "hexway".to_owned(),
             version: "1.0.0".to_owned(),
@@ -58,7 +59,7 @@ fn a_module_s_two_start_entries_are_one_key_and_hexway_s_one_entry_is_written_as
     // Unticked: the record no longer lists it, and its section goes.
     save_install_record(&path, &record()).expect("saved");
     let text = std::fs::read_to_string(&path).expect("text");
-    assert!(!text.contains("hexpick"), "{text}");
+    assert!(!text.contains("[program.hexpick]") && !text.contains("hexpick.exe"), "{text}");
     assert_eq!(read(&path).0, record());
 }
 

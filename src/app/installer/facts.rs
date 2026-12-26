@@ -15,12 +15,14 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::folder_rules::FolderPlaces;
-use super::payload::{PayloadProgram, carried_modules, download_page};
+use super::module_evidence::used_here;
+use super::module_run::on_page;
+use super::payload::{CarriedModule, PayloadProgram, carried_modules, download_page};
 use super::versions::{dotted, flow_over, is_other_build, version_numbers};
 use crate::app::busy_marks::BusyMarks;
 use crate::app::install_folder::{resolved_plan, same_path_text};
 use crate::config::{
-    HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, InstallRecordRead, ModuleProgram, VersionChange,
+    HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, InstallRecordRead, Module, VersionChange,
     default_settings_paths, load_install_record,
 };
 use crate::app::start_with_windows::SignInReadings;
@@ -112,7 +114,7 @@ pub(super) fn gather(
         unfinished,
         run_other,
         download_page: download_page().is_some(),
-        modules: offers(record.as_ref()),
+        modules: offers(carried_modules(), record.as_ref(), used_here),
         ..InstallerFacts::default()
     };
     let mut facts = SetupFacts {
@@ -133,15 +135,20 @@ pub(super) fn gather(
     facts
 }
 
-/// The modules this Setup carries, each installed when `record` lists it.
-fn offers(record: Option<&InstallRecord>) -> Vec<ModuleOffer> {
-    let offer = |(module, program): (&'static ModuleProgram, &'static PayloadProgram)| ModuleOffer {
+/// The modules of `carried` the modules page has a row for, in its order: each
+/// installed when `record` lists it, offered when it says so, and used here
+/// when `used` finds a file of its own.
+fn offers(carried: Vec<CarriedModule>, record: Option<&InstallRecord>, used: fn(Module) -> bool) -> Vec<ModuleOffer> {
+    let rows = carried.into_iter().filter(|(module, _)| on_page(module));
+    let offer = |(module, program): CarriedModule| ModuleOffer {
         token: module.token,
         name: module.name,
-        size: program.bytes.len() as u64,
+        size: program.map(|program| program.bytes.len() as u64),
         installed: record.is_some_and(|record| record.lists(module)),
+        offered: record.is_some_and(|record| record.modules_offered.iter().any(|token| token == module.token)),
+        used_here: used(module.module),
     };
-    carried_modules().into_iter().map(offer).collect()
+    rows.map(offer).collect()
 }
 
 /// Read the running Hexways into `facts`: where they run from, whether one
@@ -219,12 +226,13 @@ fn drive_of(folder: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{SetupPlaces, drive_of, gather, same_folder};
+    use super::{SetupPlaces, drive_of, gather, offers, same_folder};
     use crate::app::install_folder::{resolved_folder, trusted_record_against};
     use crate::app::installer::folder_rules::FolderPlaces;
-    use crate::app::installer::payload::PayloadProgram;
+    use crate::app::installer::payload::{PayloadProgram, modules_in};
     use crate::app::start_with_windows::{SignInReadings, run_command};
     use crate::app::uninstall::scratch_harness::ScratchFolder;
+    use crate::config::{InstallRecord, Module, ProgramRecord};
     use crate::platform::program_command;
     use std::path::Path;
 
@@ -262,6 +270,24 @@ mod tests {
         let other = r#""D:\Old\Hexway\hexway.exe""#.to_owned();
         assert!(run_other(other.clone(), false), "another copy's: pointed here");
         assert!(!run_other(other, true), "turned off: left as it is");
+    }
+
+    #[test]
+    fn the_page_offers_each_module_with_its_own_program_as_the_record_and_its_files_say() {
+        let program = |name| PayloadProgram { name, bytes: b"abc", sha256: "", version: "1.4.0" };
+        let names = ["hexway.exe", "hexpick.exe", "hexsnap.exe", "hexspan.exe"];
+        let payload: &'static [PayloadProgram] = Box::leak(Box::new(names.map(program)));
+        let shown = |record: Option<&InstallRecord>| -> Vec<_> {
+            let rows = offers(modules_in(payload), record, |module| module == Module::Hexsnap);
+            rows.iter().map(|row| (row.token, row.size, row.installed, row.offered, row.used_here)).collect()
+        };
+        let none = [("hexpick", Some(3), false, false, false), ("hexsnap", Some(3), false, false, true), ("hexspan", Some(3), false, false, false)];
+        assert_eq!(shown(None), none, "Hexboard is carried, and has no row");
+        let hexpick = ProgramRecord { token: "hexpick".to_owned(), ..ProgramRecord::default() };
+        let mut record = InstallRecord { programs: vec![hexpick], ..InstallRecord::default() };
+        assert_eq!(shown(Some(&record))[0], ("hexpick", Some(3), true, false, false), "an older Setup offered nothing");
+        record.modules_offered = vec!["hexspan".to_owned()];
+        assert_eq!(shown(Some(&record))[2], ("hexspan", Some(3), false, true, false), "offered, and left out");
     }
 
     #[test]

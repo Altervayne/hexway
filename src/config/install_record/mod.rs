@@ -2,15 +2,19 @@
 //! install placed in that folder. `[install]` holds the record's schema, the
 //! folder it was written for, the installed version, when it was installed
 //! and last updated, the language Setup showed when the person chose another
-//! than Windows', and, while an install is under way, `installing` with the
-//! version it places; `[program.<token>]` holds each program's version, the
-//! settings schema it writes, its files, its Start menu entries and desktop
-//! shortcut (each absent when there is none) and its SHA-256. It is the
-//! truth; the Installed apps entry is only its projection. Every name it holds
-//! is a bare name checked before use. The folder counts only for the record
-//! that sits in it: a record naming another folder was copied or moved, and
-//! one without a folder, as the first installs wrote it, belongs to the
-//! default folder alone. Unknown sections and keys survive every write.
+//! than Windows', the modules a finished Setup put before the person, and,
+//! while an install is under way, `installing` with the version it places;
+//! `[program.<token>]` holds each program's version, the settings schema it
+//! writes, its files, its Start menu entries and desktop shortcut (each
+//! absent when there is none) and its SHA-256. A module that is part of
+//! Hexway's own program has its section too, which names that program and its
+//! SHA-256: a Setup too old to know the module writes them back as it read
+//! them, and would fail on a blank one. The record is the truth; the Installed
+//! apps entry is only its projection. Every name it holds is a bare name
+//! checked before use. The folder counts only for the record that sits in it: a
+//! record naming another folder was copied or moved, and one without a folder,
+//! as the first installs wrote it, belongs to the default folder alone. Unknown
+//! sections and keys survive every write.
 
 // Submodules.
 mod apps_entry_values;
@@ -18,15 +22,19 @@ mod bare_name;
 #[cfg(test)]
 mod install_record_tests;
 mod module_programs;
+mod module_set;
+#[cfg(test)]
+mod older_setup_tests;
 mod record_write;
 
 pub use apps_entry_values::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, QUIET_ARGUMENT, UNINSTALL_ARGUMENT, apps_entry_values,
 };
 pub use bare_name::{is_bare_file_name, is_bare_shortcut_name};
-pub use module_programs::{HEXPICK_PROGRAM, MODULE_PROGRAMS, ModuleEntry, ModuleProgram};
+pub use module_programs::{HEXPICK_PROGRAM, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, product_folder_names};
 #[cfg(test)]
-pub use module_programs::HEXSPAN_PROGRAM;
+pub use module_programs::{HEXBOARD_PROGRAM, HEXSPAN_PROGRAM};
+pub use module_set::Module;
 pub use record_write::save_install_record;
 
 // -- Std Imports --
@@ -56,6 +64,7 @@ const KEY_INSTALLED_AT: &str = "installed_at";
 const KEY_UPDATED_AT: &str = "updated_at";
 const KEY_INSTALLING: &str = "installing";
 const KEY_LANGUAGE: &str = "language";
+const KEY_MODULES_OFFERED: &str = "modules_offered";
 const KEY_FOLDER: &str = "folder";
 const KEY_SETTINGS_SCHEMA: &str = "settings_schema";
 const KEY_FILES: &str = "files";
@@ -85,6 +94,9 @@ pub struct InstallRecord {
     /// shows: Hexway takes it on its first run, and writes it with the
     /// first settings it saves.
     pub language: Option<String>,
+    /// The tokens of the modules a finished Setup put before the person to add
+    /// or leave out; a record of an older Setup has none.
+    pub modules_offered: Vec<String>,
     pub programs: Vec<ProgramRecord>,
 }
 
@@ -96,7 +108,8 @@ pub struct ProgramRecord {
     pub version: String,
     /// The `settings.ini` schema this program writes.
     pub settings_schema: u32,
-    /// Bare file names inside the install folder.
+    /// Bare file names inside the install folder; Hexway's own program for a
+    /// module that is part of it.
     pub files: Vec<String>,
     /// Bare `.lnk` names inside the Start menu's Programs folder, one per
     /// entry the program has there; none when the person declined them.
@@ -124,7 +137,7 @@ impl InstallRecord {
         self.installing.is_some()
     }
 
-    /// Whether the record lists `module`'s program in the install.
+    /// Whether the record lists `module` in the install.
     pub fn lists(&self, module: &ModuleProgram) -> bool {
         self.programs.iter().any(|program| program.token == module.token)
     }
@@ -140,6 +153,12 @@ fn program_token(section_name: &str) -> Option<String> {
     let prefix = section_name.get(..PROGRAM_PREFIX.len())?;
     let token = section_name[PROGRAM_PREFIX.len()..].to_ascii_lowercase();
     (prefix.eq_ignore_ascii_case(PROGRAM_PREFIX) && is_program_token(&token)).then_some(token)
+}
+
+/// The program tokens `text` lists, any other word left out.
+fn tokens_in(text: &str) -> Vec<String> {
+    let words = text.split(',').map(|word| word.trim().to_ascii_lowercase());
+    words.filter(|word| is_program_token(word)).collect()
 }
 
 /// Read the `install.ini` at `path`.
@@ -206,6 +225,7 @@ fn record_of(document: &IniDocument) -> (InstallRecord, Vec<String>) {
         updated_at: install(KEY_UPDATED_AT).and_then(|text| parse_instant(&text)),
         installing: install(KEY_INSTALLING).filter(|text| !text.is_empty()),
         language: install(KEY_LANGUAGE).filter(|text| !text.is_empty()),
+        modules_offered: install(KEY_MODULES_OFFERED).map(|text| tokens_in(&text)).unwrap_or_default(),
         programs,
     };
     (record, refused_names)

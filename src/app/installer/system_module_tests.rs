@@ -38,26 +38,26 @@ const UNINSTALL_KEY: &str = r"Software\HexwayTestScratchSetupRunModuleUninstall\
 const ADDED_KEY: &str = r"Software\HexwayTestScratchSetupRunModuleAdded\Hexway";
 const STALE_KEY: &str = r"Software\HexwayTestScratchSetupRunModuleStale\Hexway";
 
-/// The boxes of Hexpick, Hexsnap and Hexspan, in Setup's order.
-const ALL: [bool; 3] = [true, true, true];
-const PICK_ONLY: [bool; 3] = [true, false, false];
-const SNAP_ONLY: [bool; 3] = [false, true, false];
-const SPAN_ONLY: [bool; 3] = [false, false, true];
-const NEITHER: [bool; 3] = [false, false, false];
+/// The boxes of Hexpick, Hexsnap, Hexspan and Hexboard, in Setup's order.
+const ALL: [bool; 4] = [true, true, true, true];
+const PICK_ONLY: [bool; 4] = [true, false, false, false];
+const SNAP_ONLY: [bool; 4] = [false, true, false, false];
+const SPAN_ONLY: [bool; 4] = [false, false, true, false];
+pub(super) const NEITHER: [bool; 4] = [false, false, false, false];
 
 /// A folder picked under the scratch folder, and Setup's own default.
-fn setting_and_folder(scratch: &ScratchFolder) -> (SetupPlaces, PathBuf) {
+pub(super) fn setting_and_folder(scratch: &ScratchFolder) -> (SetupPlaces, PathBuf) {
     let setting = SetupPlaces::new(&scratch.path.join("Unused").join("Hexway"), places(scratch));
     (setting, resolved_folder(&made(scratch, "Apps")).expect("scratch").join("Hexway"))
 }
 
 /// Run Setup at `version` over `folder`, each module as `ticked` says and
 /// the Start menu box ticked: what it found, and the record it left.
-fn install(
+pub(super) fn install(
     scratch: &ScratchFolder,
     key: &str,
     places: (&SetupPlaces, &Path),
-    version_and_ticks: (&'static str, [bool; 3]),
+    version_and_ticks: (&'static str, [bool; 4]),
 ) -> (SetupFacts, InstallRecord) {
     install_with_start(scratch, key, places, version_and_ticks, true)
 }
@@ -67,17 +67,17 @@ fn install_with_start(
     scratch: &ScratchFolder,
     key: &str,
     (setting, folder): (&SetupPlaces, &Path),
-    (version, ticked): (&'static str, [bool; 3]),
+    (version, ticked): (&'static str, [bool; 4]),
     start_menu: bool,
 ) -> (SetupFacts, InstallRecord) {
     let hexway = payload(version, version.as_bytes());
     let facts = gather(hexway, folder.to_path_buf(), setting, &SignInReadings::default());
     let modules = MODULE_PROGRAMS.iter().zip(ticked).map(|(module, ticked)| {
         let installed = facts.record.as_ref().is_some_and(|record| record.lists(module));
-        let program = program_named(module.file, version, format!("{} {version}", module.token).as_bytes());
+        let program = module.file.map(|file| program_named(file, version, format!("{} {version}", module.token).as_bytes()));
         ModuleRun { module, program, installed, wish: module_wish(installed, ticked) }
     });
-    let programs = RunPrograms { hexway, modules: modules.collect() };
+    let programs = RunPrograms { hexway, modules: modules.collect(), delete_history: false };
     let mut job = job_for(&facts);
     job.links = link_plan(facts.flow, start_menu, true);
     let (end, _) = run_programs(programs, facts.clone(), outside(scratch, key), &job);
@@ -86,11 +86,11 @@ fn install_with_start(
 }
 
 /// The Start menu entries in the scratch Start menu.
-fn entries(scratch: &ScratchFolder) -> Vec<String> {
+pub(super) fn entries(scratch: &ScratchFolder) -> Vec<String> {
     names_in(&scratch.path.join("Start menu"))
 }
 
-fn record_of<'a>(record: &'a InstallRecord, token: &str) -> Option<&'a ProgramRecord> {
+pub(super) fn record_of<'a>(record: &'a InstallRecord, token: &str) -> Option<&'a ProgramRecord> {
     record.programs.iter().find(|program| program.token == token)
 }
 
@@ -237,7 +237,7 @@ fn unticking_an_installed_module_removes_its_program_and_entry_and_leaves_the_ot
     // A file of the person's beside the programs, standing for what Setup
     // never touches; the modules' settings live outside the install folder.
     std::fs::write(folder.join("notes.txt"), b"mine").expect("the person's file");
-    let (_, record) = install(&scratch, UNTICK_KEY, (&setting, &folder), ("1.2.0", [true, false, true]));
+    let (_, record) = install(&scratch, UNTICK_KEY, (&setting, &folder), ("1.2.0", [true, false, true, false]));
     let names = names_in(&folder);
     assert_eq!(names, ["hexpick.exe", "hexspan.exe", "hexway.exe", "install.ini", "notes.txt"], "hexsnap.exe went");
     assert_eq!(entries(&scratch), ["Hexpick.lnk", "Hexspan.lnk", "Hexway.lnk"], "Hexsnap's entry went alone");

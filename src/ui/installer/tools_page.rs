@@ -21,10 +21,15 @@ pub struct ModuleOffer {
     /// Its record token, which picks its help line.
     pub token: &'static str,
     pub name: &'static str,
-    /// What its program takes, in bytes.
-    pub size: u64,
+    /// What its program takes, in bytes; none for a module that is part of
+    /// Hexway's own.
+    pub size: Option<u64>,
     /// It is installed in the folder now.
     pub installed: bool,
+    /// A Setup before put it before the person.
+    pub offered: bool,
+    /// It left a file of its own on this PC.
+    pub used_here: bool,
 }
 
 /// Each module's help line, by its record token.
@@ -53,7 +58,7 @@ pub(in crate::ui) fn tools_page(
                 disabled: facts.elevated,
                 info: false,
                 sheet: false,
-                size: Some(megabytes(module.size, catalog)),
+                size: module.size.map(|bytes| megabytes(bytes, catalog)),
                 state: (module.installed && !ticked).then(|| catalog.fill(copy::TOOLS_REMOVES, [module.name])),
             }
         })

@@ -25,6 +25,7 @@ mod own_files;
 mod sealer;
 mod store;
 mod store_clear;
+mod store_delete;
 mod store_files;
 mod store_read;
 mod store_write;
@@ -55,6 +56,7 @@ pub use formats_codec::{StoredFile, StoredFormat};
 pub use outcome::{BlobError, ClearLeft, StoreError};
 pub use sealer::{KeyKeeper, KeyRefused, MadeKey, SealError, Sealer};
 pub use store::HistoryStore;
+pub use store_delete::delete_history;
 pub use watcher_lock::WatcherLock;
 
 /// Where a test makes a write stop dead, as a crash would.

@@ -17,6 +17,7 @@ mod run;
 pub(in crate::app) mod scratch_harness;
 #[cfg(test)]
 pub(in crate::app) mod scratch_uninstall;
+mod spared_captures;
 mod steps;
 #[cfg(test)]
 mod steps_tests;

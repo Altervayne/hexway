@@ -40,11 +40,13 @@ impl LinkTarget {
         LinkTarget { program, folder, name: HEXWAY_SHORTCUT, description: "Hexway", arguments: "", icon: 0 }
     }
 
-    /// The link of `module`'s `entry`, to its program in `folder`.
-    pub(super) fn module_entry(module: &ModuleProgram, entry: &'static ModuleEntry, folder: PathBuf) -> LinkTarget {
+    /// The link of `module`'s `entry`, to its program in `folder`; none when
+    /// the module has no program of its own to open.
+    pub(super) fn module_entry(module: &ModuleProgram, entry: &'static ModuleEntry, folder: PathBuf) -> Option<LinkTarget> {
+        let program = folder.join(module.file?);
         let description = entry.shortcut.strip_suffix(".lnk").unwrap_or(entry.shortcut);
-        let program = folder.join(module.file);
-        LinkTarget { program, folder, name: entry.shortcut, description, arguments: entry.arguments, icon: entry.icon }
+        let (name, arguments, icon) = (entry.shortcut, entry.arguments, entry.icon);
+        Some(LinkTarget { program, folder, name, description, arguments, icon })
     }
 }
 
@@ -215,7 +217,7 @@ mod tests {
         std::fs::create_dir_all(&place).expect("scratch");
         let report = SetupReport::new(&scratch.path, "hexway: Setup".to_owned());
         let plan = LinkPlan { start_menu: LinkWish::Write, desktop: LinkWish::Keep };
-        let hexspan = LinkTarget::module_entry(&HEXSPAN_PROGRAM, &HEXSPAN_PROGRAM.entries[0], folder.clone());
+        let hexspan = LinkTarget::module_entry(&HEXSPAN_PROGRAM, &HEXSPAN_PROGRAM.entries[0], folder.clone()).expect("Hexspan has a program");
         assert_eq!((hexspan.name, hexspan.description, hexspan.arguments, hexspan.icon), ("Hexspan.lnk", "Hexspan", "", 0));
         let places = [Some(place.clone()), None];
         let mut fresh = LinkHands::new(hexspan.clone(), plan, places.clone(), [None, None], report.clone());

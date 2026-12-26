@@ -28,7 +28,7 @@ pub(in crate::app::state) fn module_of(link_target: &str, own_folder: &Path) -> 
     if folded(path.parent()?) != folded(own_folder) {
         return None;
     }
-    let module = MODULE_PROGRAMS.iter().find(|module| module.file.eq_ignore_ascii_case(file))?;
+    let module = MODULE_PROGRAMS.iter().find(|module| module.file.is_some_and(|own| own.eq_ignore_ascii_case(file)))?;
     match module.token {
         "hexpick" => Some(ModuleLogo::Hexpick),
         "hexsnap" => Some(ModuleLogo::Hexsnap),

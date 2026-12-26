@@ -19,8 +19,7 @@ use std::path::PathBuf;
 // -- Crate Imports --
 use super::taskbar_stops::TaskbarNotBack;
 use crate::app::takeover::Settled;
-use crate::config::MODULE_PROGRAMS;
-use crate::platform::HEXWAY_FOLDER_NAME;
+use crate::config::product_folder_names;
 
 /// What happens to the person's settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -261,11 +260,9 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
         return report.failed(UninstallStep::Shortcut, reason);
     }
     if choice == UninstallChoice::RemoveSettings {
-        // Hexway's two folders, then each module's, which Hexway writes too.
-        let products = std::iter::once(HEXWAY_FOLDER_NAME).chain(MODULE_PROGRAMS.iter().map(|module| module.data_folder));
         let places = |product| [DataFolder::Local, DataFolder::Roaming].map(|place| (place, product));
         let refused: Vec<PathBuf> =
-            products.flat_map(places).filter_map(|(place, product)| hands.recycle(place, product).err()).collect();
+            product_folder_names().flat_map(places).filter_map(|(place, product)| hands.recycle(place, product).err()).collect();
         report.settings = if refused.is_empty() { SettingsLeft::Recycled } else { SettingsLeft::NotRecycled(refused) };
     }
     if let Err(reason) = hands.remove_record() {

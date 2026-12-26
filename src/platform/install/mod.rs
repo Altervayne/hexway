@@ -27,7 +27,7 @@ pub use apps_locations::{apps_entry_location, apps_entry_uninstall_command, inst
 pub use elevation::runs_elevated;
 pub use free_space::free_space;
 pub use known_folders::{
-    HEXWAY_FOLDER_NAME, KnownPlace, data_folders, data_folders_of, default_install_folder, desktop_folder, known_place,
+    KnownPlace, data_folders, data_folders_of, default_install_folder, desktop_folder, known_place,
     start_menu_programs_folder,
 };
 pub(in crate::platform) use known_folders::known_folder_with;

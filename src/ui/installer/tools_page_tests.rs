@@ -19,7 +19,7 @@ use crate::locale::Catalog;
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 
 fn facts(installed: bool) -> InstallerFacts {
-    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: 1_468_006, installed };
+    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed, offered: true, used_here: false };
     InstallerFacts { version: "1.1.0".to_owned(), modules: vec![hexpick], ..InstallerFacts::default() }
 }
 
@@ -107,9 +107,9 @@ fn next_opens_the_page_back_returns_and_the_run_begins_with_the_module_s_box() {
 
 #[test]
 fn each_module_has_a_row_with_its_own_help_size_and_removal_line() {
-    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: 1_468_006, installed: true };
-    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: 3_145_728, installed: true };
-    let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: 943_718, installed: true };
+    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed: true, offered: true, used_here: false };
+    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: Some(3_145_728), installed: true, offered: true, used_here: false };
+    let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: Some(943_718), installed: true, offered: true, used_here: false };
     let all = InstallerFacts { version: "1.1.0".to_owned(), modules: vec![hexpick, hexsnap, hexspan], ..InstallerFacts::default() };
     let update = model(InstallerFlow::Update, all);
     assert_eq!(installed_modules(&update.facts), 0b111);

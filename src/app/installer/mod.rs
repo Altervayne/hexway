@@ -23,10 +23,13 @@ mod install_search;
 mod job;
 mod link_hands;
 mod link_plan;
+mod module_evidence;
 mod module_run;
+mod module_settle;
 mod outside_places;
 mod payload;
 mod quitting;
+mod record_before;
 mod run_links;
 mod run_record;
 mod run_start;
@@ -40,6 +43,8 @@ mod steps_harness;
 #[cfg(test)]
 mod steps_tests;
 mod system_hands;
+#[cfg(test)]
+mod system_hexboard_tests;
 #[cfg(test)]
 mod system_module_tests;
 #[cfg(test)]

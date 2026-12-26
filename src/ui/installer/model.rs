@@ -35,56 +35,7 @@ pub enum Busy {
     Bluetooth,
 }
 
-/// Why a folder cannot hold Hexway, the first reason that applies.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FolderRefusal {
-    Network,
-    /// A removable, optical or missing drive, or one Windows does not count
-    /// as fixed.
-    Removable,
-    /// The drive cannot keep a second name of a file, which an update needs.
-    HardLinks,
-    /// Program Files or Windows.
-    Administrator,
-    /// A folder every account shares.
-    Shared,
-    /// An empty folder outside the person's profile that Setup did not
-    /// make: its access list may let other accounts in.
-    MadeElsewhere,
-    /// A name the record cannot keep, or a link could read as a variable.
-    BadName,
-    /// A folder whose place cannot be read.
-    CannotReach,
-    /// Hexway's own data folders.
-    Settings,
-    /// The roaming application data, which follows the account.
-    Roams,
-    /// Where programs running at low integrity write.
-    LowRights,
-    Temp,
-    OneDrive,
-    /// The profile itself, or its desktop, documents or downloads.
-    OwnFiles,
-    OtherProgram,
-    /// Another account's profile.
-    OtherAccount,
-    NotWritable,
-    /// The folder Hexway would go in holds files already.
-    NotEmpty,
-    Link,
-    TooLong,
-}
-
-/// A refusal under the line that says where Hexway goes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FolderRefused {
-    pub refusal: FolderRefusal,
-    /// The folder Hexway would have gone in, in full.
-    pub folder: String,
-    /// The refused folder is the one shown: Install waits for another.
-    pub shown: bool,
-}
-
+pub use super::folder_refusal::{FolderRefusal, FolderRefused};
 pub use super::tools_page::ModuleOffer;
 
 /// What the pages say, found before the first one shows.
@@ -134,6 +85,8 @@ pub struct InstallerFacts {
     pub run_other: bool,
     /// Start with Windows is on and names this install.
     pub sign_in_this: bool,
+    /// Hexboard's clipboard history is on this PC, for the uninstaller.
+    pub history_there: bool,
     pub busy: Option<Busy>,
     /// A running Hexway's Bluetooth guard counts down: ending it may leave
     /// Bluetooth off, whatever line `busy` says.
@@ -231,6 +184,17 @@ pub struct LinksMissing {
     pub desktop: Option<LinkMissing>,
 }
 
+/// What the person asked of a module that is part of Hexway's own program and
+/// that the run could not do; the install stands without it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ModulesUndone {
+    /// A module they ticked is not added.
+    pub not_added: bool,
+    /// The clipboard history they asked to delete is still there, whole or in
+    /// part.
+    pub history_left: bool,
+}
+
 /// How a Setup run ended.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FinishCase {
@@ -245,6 +209,7 @@ pub struct FinishCase {
     /// Hexway has no Start menu entry: a start Setup could not make points
     /// to its folder instead.
     pub no_start_entry: bool,
+    pub modules: ModulesUndone,
 }
 
 /// Where the person's settings are after an uninstall.

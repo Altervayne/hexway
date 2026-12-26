@@ -63,8 +63,9 @@ impl StoreFiles {
         aside.map(|folder| StoreFiles { folder, rename: self.rename }.delete_whole()).sum()
     }
 
-    /// Delete this store, one moved aside.
-    fn delete_whole(&self) -> usize {
+    /// Delete this store whole, its own folder included once it is empty; how
+    /// many of its files are still there.
+    pub(super) fn delete_whole(&self) -> usize {
         match kind_of(&self.folder) {
             Ok(Some(FolderKind::Own)) => {}
             // No store is a file.
@@ -83,7 +84,7 @@ impl StoreFiles {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum FolderKind {
+pub(super) enum FolderKind {
     Own,
     /// A junction or a symbolic link.
     Linked,
@@ -91,7 +92,7 @@ enum FolderKind {
 }
 
 /// What is at `folder` itself; `None` when nothing is.
-fn kind_of(folder: &Path) -> io::Result<Option<FolderKind>> {
+pub(super) fn kind_of(folder: &Path) -> io::Result<Option<FolderKind>> {
     match std::fs::symlink_metadata(folder) {
         Ok(metadata) if metadata.file_type().is_symlink() => Ok(Some(FolderKind::Linked)),
         Ok(metadata) if metadata.is_dir() => Ok(Some(FolderKind::Own)),

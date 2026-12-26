@@ -14,7 +14,7 @@ use crate::render::theme::{
 };
 use crate::render::{Color, DpiScale, Glyph, GlyphStep, LogicalPoint, LogicalRect, RenderDevice};
 
-const LOGOS: [ModuleLogo; 3] = [ModuleLogo::Hexsnap, ModuleLogo::Hexpick, ModuleLogo::Hexspan];
+const LOGOS: [ModuleLogo; 4] = [ModuleLogo::Hexsnap, ModuleLogo::Hexpick, ModuleLogo::Hexspan, ModuleLogo::Hexboard];
 
 /// A figure's points and its fill, eight-bit red, green and blue.
 type Filled = (Vec<(f32, f32)>, [u8; 3]);
@@ -25,6 +25,7 @@ fn source(logo: ModuleLogo) -> &'static str {
         ModuleLogo::Hexsnap => include_str!("../../../assets/hexsnap.svg"),
         ModuleLogo::Hexpick => include_str!("../../../assets/hexpick.svg"),
         ModuleLogo::Hexspan => include_str!("../../../assets/hexspan.svg"),
+        ModuleLogo::Hexboard => include_str!("../../../assets/hexboard.svg"),
     }
 }
 

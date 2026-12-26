@@ -15,12 +15,13 @@ use std::path::{Path, PathBuf};
 use super::finisher::{holds_only_own, start_finisher};
 use super::install_links::{link_folder, link_names_install, remove_entry_if_ours};
 use super::program_names::program_names;
+use super::spared_captures::recycle_sparing_captures;
 use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
 use crate::app::quit_bound::QUIT_LIMIT;
 use crate::app::start_with_windows::{Removal, SignInHands, SystemSignIn, remove_for_install};
 use crate::app::takeover::{BY_UNINSTALL, Settled, settle_record_locked, settle_record_once};
 use crate::config::{
-    HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecordRead, MODULE_PROGRAMS, default_state_path,
+    HEXBOARD_FILE, HEXSPAN_FILE, HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecordRead, MODULE_PROGRAMS, default_state_path,
     load_install_record, load_state, save_shell_off,
 };
 use crate::platform::{APPS_ENTRY_KEY, Recycling, data_folders_of, recycle_folder, running_hexways, wait_for_exit};
@@ -34,6 +35,9 @@ const STAGING_FOLDERS: [&str; 2] = [".incoming", ".previous"];
 /// The name the uninstaller takes in the install folder when it cannot
 /// leave it.
 const LEFT_BEHIND_NAME: &str = "hexway-uninstalled.exe";
+
+/// The products whose folders were once accepted for captures.
+const SPARING_FOLDERS: [&str; 2] = [HEXSPAN_FILE.folder, HEXBOARD_FILE.folder];
 
 /// The attribute Windows sets on a link or a junction.
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -87,9 +91,10 @@ impl SystemHands {
     }
 
     /// The programs a shortcut of this install names: Hexway's in the folder
-    /// as resolved, and as this uninstaller was started, and each module's.
+    /// as resolved, and as this uninstaller was started, and each module's
+    /// that has its own.
     pub(super) fn programs(&self) -> Vec<PathBuf> {
-        let modules = MODULE_PROGRAMS.iter().map(|module| self.folder.join(module.file));
+        let modules = MODULE_PROGRAMS.iter().filter_map(|module| Some(self.folder.join(module.file?)));
         self.hexway_programs().into_iter().chain(modules).collect()
     }
 
@@ -230,7 +235,11 @@ impl UninstallHands for SystemHands {
         if std::fs::symlink_metadata(&path).is_ok_and(|metadata| is_link(&metadata)) {
             return Err(path);
         }
-        match recycle_folder(&path) {
+        let recycling = match SPARING_FOLDERS.contains(&product) {
+            true => recycle_sparing_captures(&path, &mut recycle_folder),
+            false => recycle_folder(&path),
+        };
+        match recycling {
             Recycling::Absent | Recycling::Recycled => Ok(()),
             Recycling::Refused => Err(path),
         }

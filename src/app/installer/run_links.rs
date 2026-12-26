@@ -59,10 +59,10 @@ impl RunLinks {
                 let module_plan = LinkPlan { start_menu: wish, desktop: LinkWish::Keep };
                 let listed = recorded(run.module.token).map(|program| program.shortcuts.clone()).unwrap_or_default();
                 stale.extend(stale_links(run.module, &listed, places[0].as_deref(), folder));
-                let entries = run.module.entries.iter().map(|entry| {
+                let entries = run.module.entries.iter().filter_map(|entry| {
                     let name = listed.iter().find(|name| name.eq_ignore_ascii_case(entry.shortcut)).cloned();
-                    let target = LinkTarget::module_entry(run.module, entry, folder.to_path_buf());
-                    LinkHands::new(target, module_plan, [places[0].clone(), None], [name, None], report.clone())
+                    let target = LinkTarget::module_entry(run.module, entry, folder.to_path_buf())?;
+                    Some(LinkHands::new(target, module_plan, [places[0].clone(), None], [name, None], report.clone()))
                 });
                 (run.module.token, entries.collect())
             })
@@ -103,12 +103,13 @@ impl RunLinks {
 }
 
 /// The entries `listed` for `module` that none of its entries carries now,
-/// in the Start menu's `place`, each with `module`'s program in `folder`.
+/// in the Start menu's `place`, each with `module`'s program in `folder`; none
+/// for a module with no program of its own.
 fn stale_links(module: &ModuleProgram, listed: &[String], place: Option<&Path>, folder: &Path) -> Vec<(PathBuf, PathBuf)> {
-    let Some(place) = place else {
+    let (Some(place), Some(file)) = (place, module.file) else {
         return Vec::new();
     };
     let carried = |name: &String| module.entries.iter().any(|entry| name.eq_ignore_ascii_case(entry.shortcut));
     let gone = listed.iter().filter(|name| !carried(name));
-    gone.map(|name| (place.join(name), folder.join(module.file))).collect()
+    gone.map(|name| (place.join(name), folder.join(file))).collect()
 }
