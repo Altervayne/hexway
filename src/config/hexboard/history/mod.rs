@@ -52,7 +52,7 @@ mod unlisted_tests;
 
 pub use contents::{ClockMarks, ClockMove, Contents, Entry, StoreCondition};
 pub use formats_codec::{StoredFile, StoredFormat};
-pub use outcome::{BlobError, StoreError};
+pub use outcome::{BlobError, ClearLeft, StoreError};
 pub use sealer::{KeyKeeper, KeyRefused, MadeKey, SealError, Sealer};
 pub use store::HistoryStore;
 pub use watcher_lock::WatcherLock;

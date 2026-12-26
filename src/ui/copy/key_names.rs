@@ -19,6 +19,7 @@ pub const KEY_WIN: TextKey = TextKey::new("key.win");
 pub const KEY_SPACE: TextKey = TextKey::new("key.space");
 pub const KEY_ESCAPE: TextKey = TextKey::new("key.escape");
 pub const KEY_ENTER: TextKey = TextKey::new("key.enter");
+pub const KEY_DELETE: TextKey = TextKey::new("key.delete");
 pub const KEY_UP_DOWN: TextKey = TextKey::new("key.up_down");
 const KEY_PRINT_SCREEN: TextKey = TextKey::new("key.print_screen");
 const KEY_TAB: TextKey = TextKey::new("key.tab");
@@ -130,6 +131,13 @@ pub fn key_text(key: KeyRef, by_place: bool, catalog: &Catalog, legend: &dyn Fn(
 pub fn windows_shortcut(held: &[TextKey], key: KeyRef, catalog: &Catalog) -> String {
     let mut keys: Vec<String> = held.iter().map(|name| catalog.text(*name).to_owned()).collect();
     keys.push(key_text(key, false, catalog, &|_| None));
+    keys.join(KEY_JOIN)
+}
+
+/// A panel's own chord written out: the words of `keys`, then `letter`.
+pub fn key_line(keys: &[TextKey], letter: Option<char>, catalog: &Catalog) -> String {
+    let mut keys: Vec<String> = keys.iter().map(|name| catalog.text(*name).to_owned()).collect();
+    keys.extend(letter.map(String::from));
     keys.join(KEY_JOIN)
 }
 

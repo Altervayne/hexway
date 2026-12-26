@@ -21,6 +21,7 @@ use crate::render::{LogicalPoint, RenderDevice};
 use crate::ui::bar::TrayCellShown;
 use crate::ui::copy::ShownText;
 use crate::ui::glass_frame_tests::{Frame, every_glass, faint_texts};
+use crate::ui::hexboard::act_states_harness::act_states;
 use crate::ui::hexboard::{BoardPhase, board_harness};
 
 // ##############
@@ -114,12 +115,14 @@ fn board(phase: BoardPhase, hidden: bool) -> StatusPanel {
 
 /// One of each, and those that show other lines when they have less to show.
 pub(super) fn panels() -> Vec<(&'static str, StatusPanel)> {
+    // What lies over the clipboard history is opaque: its lines alone are on glass.
+    let lines = act_states(BarStyle::Premium, Catalog::english()).into_iter().filter(|(state, _)| state.starts_with("line-"));
     let sessions = vec![session(1, "Evening song", Playback::Playing), session(2, "Morning show", Playback::Paused)];
     let media = |sessions: Vec<MediaShown>| {
         let current = sessions.first().map(|session| session.token);
         StatusPanel::Media(MediaPanel::new(MediaFeed { current, sessions }, Catalog::english(), BarStyle::Premium, Instant::now()))
     };
-    vec![
+    let mut panels = vec![
         ("calendar", StatusPanel::Calendar(Box::new(sample_calendar(false)))),
         ("year", StatusPanel::Calendar(Box::new(sample_calendar(true)))),
         ("quick settings", quick_settings(RadioStrip::KeepOff)),
@@ -133,7 +136,9 @@ pub(super) fn panels() -> Vec<(&'static str, StatusPanel)> {
         ("clipboard history", board(BoardPhase::List, false)),
         ("no clipboard history", board(BoardPhase::Welcome, false)),
         ("no previews", board(BoardPhase::List, true)),
-    ]
+    ];
+    panels.extend(lines.map(|(state, panel)| (state, StatusPanel::Hexboard(Box::new(panel)))));
+    panels
 }
 
 /// `panel` with its words measured, against a bar on `flush`.

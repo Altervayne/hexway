@@ -58,6 +58,8 @@ pub(super) struct Watched {
     pub(super) wakes: usize,
     pub(super) written: Vec<WriteAnswer>,
     pub(super) limits: Vec<Option<Duration>>,
+    /// A copy was kept out by its own program.
+    pub(super) withheld: bool,
 }
 
 pub(super) fn keeping_all() -> WatchRules {
@@ -90,7 +92,7 @@ pub(super) fn watch(shared: &Arc<Shared>, clipboard: &FakeClipboard, steps: Vec<
     let taken = shared.queue.lock().unwrap().take();
     let written = std::mem::take(&mut *shared.written.lock().unwrap());
     let (wakes, limits) = (wakes.get(), script.limits.into_inner());
-    Watched { captures: taken.captures, dropped: taken.dropped, wakes, written, limits }
+    Watched { captures: taken.captures, dropped: taken.dropped, wakes, written, limits, withheld: taken.withheld.is_some() }
 }
 
 pub(super) fn watch_one(rules: WatchRules, clipboard: &FakeClipboard) -> Watched {

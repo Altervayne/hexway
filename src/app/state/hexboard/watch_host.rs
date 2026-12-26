@@ -8,9 +8,13 @@ use std::sync::Arc;
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::delete_hold::Removals;
 use super::history_model::HistoryModel;
+use super::leave_out::Leaving;
 use super::panel_feed::BoardSide;
 use super::paste::{Paste, PasteTarget};
+use super::pause_run::TimedPause;
+use super::person_acts::{ActOutcome, LeftCopy};
 use super::store_worker::StoreWorker;
 use crate::app::standalone::AppRole;
 use crate::config::{Exclusion, HexboardSettings, Pause};
@@ -73,25 +77,13 @@ impl Watching for ClipboardWatch {
     }
 }
 
-/// Whether `pause` holds at `now`, in UTC milliseconds since 1970.
-fn pauses(pause: Pause, now: u64) -> bool {
-    match pause {
-        Pause::Off => false,
-        Pause::On => true,
-        Pause::Until(moment) => now < moment,
-    }
-}
-
-/// The rules the watch runs under, `None` when it must not run. `pause` is
-/// `None` until it has been read.
+/// The rules the watch runs under, `None` when it must not run.
 pub(super) fn wanted_rules(
     role: AppRole,
     settings: &HexboardSettings,
     exclusions: &[Exclusion],
-    pause: Option<Pause>,
-    now: u64,
+    paused: bool,
 ) -> Option<WatchRules> {
-    let paused = pause.is_none_or(|pause| pauses(pause, now));
     if role.is_module() || !settings.capture || paused {
         return None;
     }
@@ -123,12 +115,24 @@ pub(in crate::app::state) struct HexboardSide {
     pub(super) retry_at: Option<Instant>,
     /// Whether the timer of the index's next write runs.
     pub(super) save_armed: bool,
+    /// The apps left out whose exclusion is not known to be saved yet.
+    pub(super) leaving: Vec<Leaving>,
+    /// What the panel's removals wait for.
+    pub(super) removals: Removals,
+    /// What became of the person's acts and is not said yet.
+    pub(super) acted: Vec<ActOutcome>,
+    /// The clipboard's sequence number at the last copy its program kept out.
+    pub(super) withheld: Option<u32>,
+    /// The last copy left out for its size.
+    pub(super) too_large: Option<LeftCopy>,
     /// What the panel keeps of its own.
     pub(super) board: BoardSide,
     /// The list as the store last gave it.
     pub(super) model: Option<Arc<HistoryModel>>,
     /// `None` until read, and nothing is watched before.
     pub(super) pause: Option<Pause>,
+    /// The timed pause last looked at, as this run times it.
+    pub(super) timed_pause: Option<TimedPause>,
     /// A pause the file does not hold, since it could not be saved.
     pub(super) unsaved_pause: Option<Pause>,
     /// A quit began: the watch is ending and no other starts.
@@ -185,29 +189,6 @@ impl HexboardSide {
         }
     }
 
-    /// Take the pause the file holds. One that could not be saved there still
-    /// holds when it is the stricter.
-    pub(super) fn take_read_pause(&mut self, read: Pause) {
-        self.pause = Some(self.unsaved_pause.map_or(read, |unsaved| unsaved.stricter(read)));
-    }
-
-    /// Pause as asked though the file could not be written. `Pause::Off` lets
-    /// an earlier one go, as a save that worked does.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app changes the pause yet"))]
-    pub(super) fn hold_unsaved_pause(&mut self, pause: Pause) {
-        self.unsaved_pause = Some(pause);
-        self.pause = Some(pause);
-    }
-
-    /// A timed pause ran out by `now`. Returns whether one did.
-    pub(super) fn end_pause(&mut self, now: u64) -> bool {
-        let ran_out = matches!(self.pause, Some(pause @ Pause::Until(_)) if !pauses(pause, now));
-        if ran_out {
-            self.pause = Some(Pause::Off);
-        }
-        ran_out
-    }
-
     /// Have a running watch look at what changed unseen. Returns whether one
     /// runs.
     pub(super) fn look(&self) -> bool {
@@ -241,7 +222,7 @@ impl HexboardSide {
 mod tests {
     use super::{HexboardSide, Watching, wanted_rules};
     use crate::app::standalone::AppRole;
-    use crate::config::{Exclusion, HexboardSettings, Pause};
+    use crate::config::{Exclusion, HexboardSettings};
     use crate::platform::{Captures, GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, WatchRefused, WatchRules, WriteAnswer, WriteOrder};
     use std::cell::RefCell;
     use std::rc::Rc;
@@ -316,19 +297,18 @@ mod tests {
     }
 
     #[test]
-    fn a_module_s_process_capture_off_a_pause_and_an_unread_pause_each_start_no_watch() {
-        let on = Some(Pause::Off);
-        assert!(wanted_rules(AppRole::Hexway, &recording(), &[], on, 0).is_some());
+    fn a_module_s_process_capture_off_and_a_pause_each_start_no_watch() {
+        assert!(wanted_rules(AppRole::Hexway, &recording(), &[], false).is_some());
         for identity in [HEXPICK, HEXSNAP, HEXSPAN, GUARDIAN] {
-            assert!(wanted_rules(AppRole::Module(identity), &recording(), &[], on, 0).is_none(), "{identity:?}");
+            assert!(wanted_rules(AppRole::Module(identity), &recording(), &[], false).is_none(), "{identity:?}");
         }
         let off = HexboardSettings::default();
         assert!(!off.capture, "off until turned on");
-        for (settings, pause) in [(off, on), (recording(), None), (recording(), Some(Pause::On)), (recording(), Some(Pause::Until(5)))] {
-            let rules = wanted_rules(AppRole::Hexway, &settings, &[], pause, 4);
+        for (settings, paused) in [(off, false), (recording(), true)] {
+            let rules = wanted_rules(AppRole::Hexway, &settings, &[], paused);
             let calls = Calls::default();
             follow(&mut HexboardSide::default(), &calls, rules);
-            assert!(taken(&calls).is_empty(), "{pause:?}");
+            assert!(taken(&calls).is_empty(), "paused: {paused}");
         }
     }
 
@@ -337,12 +317,12 @@ mod tests {
         for kinds in [(true, false, false), (false, true, false), (false, false, true)] {
             let (keep_rich, keep_images, keep_files) = kinds;
             let settings = HexboardSettings { keep_rich, keep_images, keep_files, ..recording() };
-            let rules = wanted_rules(AppRole::Hexway, &settings, &[], Some(Pause::Off), 0).expect("runs");
+            let rules = wanted_rules(AppRole::Hexway, &settings, &[], false).expect("runs");
             assert_eq!((rules.keep_rich, rules.keep_images, rules.keep_files), kinds);
         }
         let settings = HexboardSettings { max_total_mb: 16, max_item_mb: 256, ..recording() };
         let vault = Exclusion { id: "a".to_owned(), process: "Vault.exe".to_owned(), name: None };
-        let rules = wanted_rules(AppRole::Hexway, &settings, &[vault], Some(Pause::Off), 0).expect("runs");
+        let rules = wanted_rules(AppRole::Hexway, &settings, &[vault], false).expect("runs");
         assert!(!rules.paused);
         assert_eq!(rules.most_item_bytes, 8 << 20, "half the total");
         assert_eq!(rules.excluded, ["Vault.exe"]);
@@ -352,7 +332,7 @@ mod tests {
     fn one_watch_follows_the_rules_and_is_let_go_when_there_are_none() {
         let calls = Calls::default();
         let mut side = HexboardSide::default();
-        let rules = |settings: HexboardSettings| wanted_rules(AppRole::Hexway, &settings, &[], Some(Pause::Off), 0);
+        let rules = |settings: HexboardSettings| wanted_rules(AppRole::Hexway, &settings, &[], false);
         follow(&mut side, &calls, rules(recording()));
         follow(&mut side, &calls, rules(HexboardSettings { keep_images: false, ..recording() }));
         assert_eq!(taken(&calls), ["start", "rules without images"]);
@@ -411,36 +391,5 @@ mod tests {
         assert!(!side.look(), "one that cannot listen does not run");
         follow(&mut side, &calls, Some(WatchRules::default()));
         assert_eq!(taken(&calls), ["let go", "dropped", "start"]);
-    }
-
-    #[test]
-    fn a_pause_the_file_does_not_hold_stays_when_it_is_the_stricter_and_a_read_one_is_replaced() {
-        let mut side = HexboardSide::default();
-        side.take_read_pause(Pause::On);
-        side.take_read_pause(Pause::Off);
-        assert_eq!(side.pause, Some(Pause::Off), "resumed by hand");
-        side.hold_unsaved_pause(Pause::Until(10));
-        for (read, holds) in [
-            (Pause::Off, Pause::Until(10)),
-            (Pause::Until(4), Pause::Until(10)),
-            (Pause::Until(20), Pause::Until(20)),
-            (Pause::On, Pause::On),
-        ] {
-            side.take_read_pause(read);
-            assert_eq!(side.pause, Some(holds), "{read:?}");
-        }
-        side.hold_unsaved_pause(Pause::Off);
-        side.take_read_pause(Pause::Until(4));
-        assert_eq!(side.pause, Some(Pause::Until(4)));
-    }
-
-    #[test]
-    fn a_timed_pause_ends_at_its_moment_and_an_open_one_never() {
-        let mut side = HexboardSide { pause: Some(Pause::Until(10)), ..HexboardSide::default() };
-        assert!(!side.end_pause(9));
-        assert!(side.end_pause(10));
-        assert_eq!(side.pause, Some(Pause::Off));
-        side.pause = Some(Pause::On);
-        assert!(!side.end_pause(u64::MAX));
     }
 }

@@ -7,13 +7,25 @@
 
 // Submodules.
 #[cfg(test)]
+pub(in crate::ui) mod act_states_harness;
+mod acts;
+#[cfg(test)]
+mod acts_tests;
+#[cfg(test)]
+mod ask_tests;
+#[cfg(test)]
 pub(in crate::ui) mod board_harness;
+mod confirms;
 #[cfg(test)]
 mod copy_budget_tests;
 mod draw;
+mod draw_over;
 mod feed;
+mod fitted;
+mod head_lines;
 #[cfg(test)]
 mod hidden_tests;
+mod item_menu;
 mod keys;
 mod layout;
 mod lines;
@@ -23,50 +35,48 @@ mod pane;
 #[cfg(test)]
 mod picture_tests;
 mod pointer;
+#[cfg(test)]
+mod press_tests;
 mod rows;
 mod sheets;
+mod toast;
 mod words;
 
+pub use acts::{BoardAct, BoardPause};
 pub use feed::{BoardClock, BoardFile, BoardPhase, BoardPreview, board_preview_key, board_thumb_key};
+pub use head_lines::{BoardNotes, BoardPaused};
 pub use layout::{BOARD_SIZE, PREVIEW_WELL, THUMB_SIDES};
 
 // -- Std Imports --
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::time::Instant;
 
 // -- Crate Imports --
 use crate::config::{BarStyle, PanelFilter};
 use crate::hexboard::{Item, Listed};
-use crate::locale::{Catalog, TextKey};
-use crate::render::{LogicalPoint, LogicalSize, TextStyle};
-use crate::ui::controls::{FieldLayout, TextEdit, TextPointer, wrap};
-use crate::ui::copy::{BOARD_FILE_GONE, BOARD_NOT_NOW, BOARD_START_KEEPING, BOARD_WELCOME};
+use crate::locale::Catalog;
+use crate::render::{LogicalPoint, LogicalSize};
+use crate::ui::controls::{FieldLayout, TextEdit, TextPointer};
 use crate::ui::status::PanelFrame;
-use layout::{Layout, WELCOME_TEXT_WIDTH};
-use lines::{FILTERS, Line, lines_of};
+use acts::Acts;
+use fitted::Fitted;
+use head_lines::HeadLine;
+use layout::Layout;
+use lines::{Line, lines_of};
 use pointer::Target;
 
-/// How many ticks of the clock the list says why an item was not pasted.
-const SAID_TICKS: u8 = 2;
+/// How many ticks of the clock, seconds, the list says something was not done.
+const SAID_TICKS: u8 = 4;
 
-/// An Enter that is down: whether the text alone is wanted, and the item that
-/// was chosen as it went down.
+/// An Enter that is down: whether the text alone is wanted, the item that was
+/// chosen as it went down, and when it did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Armed {
     plain: bool,
     item: Option<u64>,
-}
-
-/// The widths of the words that size their own boxes.
-#[derive(Clone, Debug, Default)]
-struct Fitted {
-    filters: Vec<f32>,
-    not_now: f32,
-    start_keeping: f32,
-    welcome: Vec<String>,
-    /// The preview's text in lines; `None` until it is broken again.
-    preview: Option<Vec<String>>,
+    at: Instant,
 }
 
 /// The panel's state.
@@ -106,7 +116,9 @@ pub struct BoardPanel {
     /// Where the field's text fell at the last frame.
     field_drawn: RefCell<Option<FieldLayout>>,
     /// What the list says at its foot, and the ticks it has left.
-    said: Option<(TextKey, u8)>,
+    said: Option<(String, u8)>,
+    notes: BoardNotes,
+    acts: Acts,
     fitted: Fitted,
     size: LogicalSize,
     catalog: &'static Catalog,
@@ -143,6 +155,8 @@ impl BoardPanel {
             field: TextPointer::default(),
             field_drawn: RefCell::new(None),
             said: None,
+            notes: BoardNotes::default(),
+            acts: Acts::default(),
             fitted: Fitted::default(),
             size: BOARD_SIZE,
             catalog,
@@ -179,21 +193,6 @@ impl BoardPanel {
         self.fit_within(LogicalSize { width: f32::MAX, height: most });
     }
 
-    /// Measure the words that size their own boxes.
-    pub fn fit_text(&mut self, measure: &dyn Fn(&str, TextStyle) -> f32) {
-        let caption = |key: TextKey| measure(self.catalog.text(key), TextStyle::Caption);
-        if self.fitted.filters.is_empty() {
-            self.fitted.filters = FILTERS.iter().map(|(_, key)| caption(*key)).collect();
-            self.fitted.not_now = caption(BOARD_NOT_NOW);
-            self.fitted.start_keeping = measure(self.catalog.text(BOARD_START_KEEPING), TextStyle::CaptionStrong);
-            let body = |text: &str| measure(text, TextStyle::Body);
-            self.fitted.welcome = wrap(&body, self.catalog.text(BOARD_WELCOME), WELCOME_TEXT_WIDTH.min(self.size.width - 56.0));
-        }
-        if self.fitted.preview.is_none() {
-            self.fitted.preview = Some(self.preview_lines(&|text| measure(text, TextStyle::Body)));
-        }
-    }
-
     /// The window's size.
     pub fn size(&self) -> LogicalSize {
         self.frame.window_size(self.size)
@@ -202,6 +201,7 @@ impl BoardPanel {
     /// Follow Windows' double-click time in the search field.
     pub fn set_double_click(&mut self, double_click: std::time::Duration) {
         self.field.set_double_click(double_click);
+        self.acts.double_click = double_click;
     }
 
     /// The filter the person chose, for the next opening.
@@ -210,7 +210,7 @@ impl BoardPanel {
     }
 
     fn layout(&self) -> Layout {
-        Layout { size: self.size, notice: self.presenting }
+        Layout { size: self.size, notice: self.head_lines().into_iter().map(HeadLine::height).sum() }
     }
 
     /// Where the panel starts in its window.
@@ -219,9 +219,19 @@ impl BoardPanel {
         LogicalPoint { x: panel.left, y: panel.top }
     }
 
+    /// Whether a presentation is why the previews are hidden.
+    pub fn is_presenting(&self) -> bool {
+        self.presenting
+    }
+
     /// The item chosen, while it is listed.
     fn chosen(&self) -> Option<&Item> {
         self.selected.and_then(|id| self.listed.get(id))
+    }
+
+    /// Whether `item` was deleted here, and not copied again since.
+    fn is_out(&self, item: &Item) -> bool {
+        self.acts.out.get(&item.id) == Some(&item.copies)
     }
 
     /// Whether `id` shows what it is in place of what it holds.
@@ -233,7 +243,7 @@ impl BoardPanel {
     /// The selection stays on its item, or starts over with `afresh` or once
     /// that item is gone.
     fn relist(&mut self, afresh: bool) {
-        self.lines = lines_of(&self.listed, self.query.text(), self.filter, self.catalog);
+        self.lines = lines_of(&self.listed, self.query.text(), self.filter, self.catalog, |item| self.is_out(item));
         self.moved &= !afresh;
         let still_there = self.selected.is_some_and(|id| self.lines.contains(&Line::Item(id)));
         if !self.moved || !still_there {
@@ -271,10 +281,5 @@ impl BoardPanel {
 
     fn keep_scroll_in_bounds(&mut self) {
         self.scroll = self.scroll.clamp(0.0, self.layout().most_scroll(&self.lines));
-    }
-
-    /// Say that the files of the item picked are gone.
-    fn say_gone(&mut self) {
-        self.said = Some((BOARD_FILE_GONE, SAID_TICKS));
     }
 }

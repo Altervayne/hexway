@@ -1,6 +1,7 @@
 //! The words of Hexboard's panel: its search and filters, what a row says of
 //! an item and in place of a hidden one, its buttons, the welcome, and how a
-//! paste that did not go as asked ended. What was copied, an app's name and a
+//! paste that did not go as asked ended, its menus, the questions before an
+//! app is left out or the history cleared, and the lines under its head. What was copied, an app's name and a
 //! file's are values, never words here.
 
 // -- Crate Imports --
@@ -64,3 +65,64 @@ pub const BOARD_WELCOME: TextKey = TextKey::new("hexboard.welcome");
 pub const BOARD_START_KEEPING: TextKey = TextKey::new("hexboard.start_keeping");
 pub const BOARD_NOT_NOW: TextKey = TextKey::new("hexboard.not_now");
 pub const BOARD_FIRST_COPY: TextKey = TextKey::new("hexboard.first_copy");
+/// What can be done with an item.
+pub const BOARD_COPY: TextKey = TextKey::new("hexboard.copy");
+pub const BOARD_PIN: TextKey = TextKey::new("hexboard.pin");
+pub const BOARD_UNPIN: TextKey = TextKey::new("hexboard.unpin");
+pub const BOARD_DELETE: TextKey = TextKey::new("hexboard.delete");
+pub const BOARD_OPEN: TextKey = TextKey::new("hexboard.open");
+pub const BOARD_OPEN_RUNS: TextKey = TextKey::new("hexboard.open_runs");
+pub const BOARD_FOLDER: TextKey = TextKey::new("hexboard.folder");
+pub const BOARD_PASTE_PLAIN: TextKey = TextKey::new("hexboard.paste_plain");
+pub const BOARD_TEXT_ONLY: TextKey = TextKey::new("hexboard.text_only");
+pub const BOARD_NEVER_FROM: TemplateKey<1> = TemplateKey::new("hexboard.never_from", ["app"]);
+pub const BOARD_DELETED: TextKey = TextKey::new("hexboard.deleted");
+pub const BOARD_UNDO: TextKey = TextKey::new("hexboard.undo");
+/// The menus of the head.
+pub const BOARD_CLEAR_MENU: TextKey = TextKey::new("hexboard.clear_menu");
+pub const BOARD_EVERYTHING_MENU: TextKey = TextKey::new("hexboard.everything_menu");
+pub const BOARD_PAUSE_HALF_HOUR: TextKey = TextKey::new("hexboard.pause_half_hour");
+pub const BOARD_PAUSE_HOUR: TextKey = TextKey::new("hexboard.pause_hour");
+pub const BOARD_PAUSE_ON: TextKey = TextKey::new("hexboard.pause_on");
+/// What is asked before an app is left out, and what came of it.
+pub const BOARD_NEVER_ASK: TemplateKey<1> = TemplateKey::new("hexboard.never_ask", ["app"]);
+pub const BOARD_NEVER_REMOVE: PluralKey<0> = PluralKey::new("hexboard.never_remove", []);
+pub const BOARD_NEVER: TextKey = TextKey::new("hexboard.never");
+pub const BOARD_NEVER_DONE: TemplateKey<1> = TemplateKey::new("hexboard.never_done", ["app"]);
+pub const BOARD_NEVER_FAILED: TextKey = TextKey::new("hexboard.never_failed");
+pub const BOARD_NEVER_UNSAVED: TextKey = TextKey::new("hexboard.never_unsaved");
+/// What is asked before the history is cleared, and what came of it.
+pub const BOARD_CLEAR_ASK: TextKey = TextKey::new("hexboard.clear_ask");
+pub const BOARD_CLEAR_ASK_ALL: TextKey = TextKey::new("hexboard.clear_ask_all");
+pub const BOARD_CLEAR_PINS: TextKey = TextKey::new("hexboard.clear_pins");
+pub const BOARD_CLEAR: TextKey = TextKey::new("hexboard.clear");
+pub const BOARD_CLEARED: TextKey = TextKey::new("hexboard.cleared");
+pub const BOARD_CLEARED_LEFT: TextKey = TextKey::new("hexboard.cleared_left");
+pub const BOARD_NOT_CLEARED: TextKey = TextKey::new("hexboard.not_cleared");
+pub const BOARD_LEFT_ITEMS: TextKey = TextKey::new("hexboard.left_items");
+pub const BOARD_LEFT_LIST: TextKey = TextKey::new("hexboard.left_list");
+pub const BOARD_LEFT_LIST_AND_KEY: TextKey = TextKey::new("hexboard.left_list_and_key");
+pub const BOARD_LEFT_KEY: TextKey = TextKey::new("hexboard.left_key");
+pub const BOARD_ANSWER_FIRST: TextKey = TextKey::new("hexboard.answer_first");
+pub const BOARD_EVERYTHING_ASK: TextKey = TextKey::new("hexboard.everything_ask");
+pub const BOARD_EVERYTHING_WHAT: TextKey = TextKey::new("hexboard.everything_what");
+pub const BOARD_EVERYTHING: TextKey = TextKey::new("hexboard.everything");
+/// The lines under the head, and their buttons.
+pub const BOARD_PAUSED_UNTIL: TemplateKey<1> = TemplateKey::new("hexboard.paused_until", ["time"]);
+pub const BOARD_PAUSED: TextKey = TextKey::new("hexboard.paused");
+pub const BOARD_RESUME: TextKey = TextKey::new("hexboard.resume");
+pub const BOARD_WITHHELD: TextKey = TextKey::new("hexboard.withheld");
+pub const BOARD_TOO_LARGE: TemplateKey<1> = TemplateKey::new("hexboard.too_large", ["size"]);
+pub const BOARD_IN_USE: TextKey = TextKey::new("hexboard.in_use");
+pub const BOARD_UNSAVED: TextKey = TextKey::new("hexboard.unsaved");
+pub const BOARD_KEY_LOST: TextKey = TextKey::new("hexboard.key_lost");
+pub const BOARD_REBUILT: TextKey = TextKey::new("hexboard.rebuilt");
+pub const BOARD_TOLD: TextKey = TextKey::new("hexboard.told");
+pub const BOARD_HELD: PluralKey<0> = PluralKey::new("hexboard.held", []);
+pub const BOARD_HELD_REMOVE: TemplateKey<1> = TemplateKey::new("hexboard.held_remove", ["value"]);
+pub const BOARD_HELD_KEEP: TextKey = TextKey::new("hexboard.held_keep");
+/// The settings' steps the panel makes.
+pub const BOARD_KEEP_LIMITS: TextKey = TextKey::new("hexboard.keep_limits");
+pub const BOARD_HIDE_PREVIEWS: TextKey = TextKey::new("hexboard.hide_previews");
+/// The pins hold as many as they may.
+pub const BOARD_PIN_FULL: TextKey = TextKey::new("hexboard.pin_full");

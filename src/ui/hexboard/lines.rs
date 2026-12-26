@@ -58,12 +58,12 @@ fn kind_asked(query: &str, catalog: &Catalog) -> Option<PanelFilter> {
     kinds.into_iter().find(|(key, _)| names(*key)).map(|(_, filter)| filter)
 }
 
-/// The lines of `listed` under `query` and `filter`. The groups are named
+/// The lines of `listed` under `query` and `filter`, less what is `out`. The groups are named
 /// only when something is pinned.
-pub(super) fn lines_of(listed: &Listed, query: &str, filter: PanelFilter, catalog: &Catalog) -> Vec<Line> {
+pub(super) fn lines_of(listed: &Listed, query: &str, filter: PanelFilter, catalog: &Catalog, out: impl Fn(&Item) -> bool) -> Vec<Line> {
     let kind = kind_asked(query, catalog);
     let query = if kind.is_some() { "" } else { query };
-    let found = listed.find(query, |item| lets_through(filter, item) && kind.is_none_or(|kind| lets_through(kind, item)));
+    let found = listed.find(query, |item| !out(item) && lets_through(filter, item) && kind.is_none_or(|kind| lets_through(kind, item)));
     let (pinned, recent): (Vec<&Item>, Vec<&Item>) = found.into_iter().partition(|item| item.pinned);
     let group = |name: TextKey, items: &[&Item]| {
         let heading = (!pinned.is_empty() && !items.is_empty()).then_some(Line::Group(name));
@@ -92,17 +92,17 @@ mod tests {
     use crate::ui::hexboard::board_harness::{COLOUR, FILE, FILES, IMAGE, LINK, MISSING, RICH, SIGNATURE, TEXT, sample_list};
 
     fn ids(query: &str, filter: PanelFilter) -> Vec<u64> {
-        lines_of(&sample_list(), query, filter, Catalog::bundled("fr").expect("bundled")).iter().filter_map(super::item_of).collect()
+        lines_of(&sample_list(), query, filter, Catalog::bundled("fr").expect("bundled"), |_| false).iter().filter_map(super::item_of).collect()
     }
 
     #[test]
     fn the_pinned_come_first_under_their_name_and_the_newest_other_is_chosen() {
-        let lines = lines_of(&sample_list(), "", PanelFilter::All, Catalog::english());
+        let lines = lines_of(&sample_list(), "", PanelFilter::All, Catalog::english(), |_| false);
         assert_eq!(lines[0], Line::Group(BOARD_PINNED));
         assert_eq!((lines[1], lines[2], lines[3]), (Line::Item(SIGNATURE), Line::Group(BOARD_RECENT), Line::Item(TEXT)));
         assert_eq!(first_choice(&lines, true), Some(TEXT));
         assert_eq!(first_choice(&lines, false), Some(SIGNATURE), "a search chooses its first match");
-        let files = lines_of(&sample_list(), "", PanelFilter::Files, Catalog::english());
+        let files = lines_of(&sample_list(), "", PanelFilter::Files, Catalog::english(), |_| false);
         assert_eq!(files[0], Line::Item(FILE), "no name over the only group");
         assert_eq!(first_choice(&files, true), Some(FILE));
         assert_eq!(first_choice(&[], true), None);

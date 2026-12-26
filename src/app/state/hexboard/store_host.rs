@@ -86,6 +86,7 @@ impl HexboardSide {
                     taken.dropped
                 );
             }
+            self.withheld = taken.withheld.or(self.withheld);
             store.ingest(taken.captures, limits, at);
         }
     }
@@ -103,6 +104,8 @@ impl HexboardSide {
             self.take_unsealed(serial, content);
         }
         self.board.looks.extend(news.looks);
+        self.acted.extend(news.acted);
+        self.too_large = news.too_large.or(self.too_large);
         if news.right == Some(false) {
             self.retry_at = Some(now + RETRY_AFTER);
         }
@@ -147,6 +150,7 @@ impl HexboardSide {
         if !self.quitting {
             self.hand_over_all(limits, at);
         }
+        self.end_hold(at);
         self.end_watch_for_quit();
         self.signal_store_stop(at);
     }

@@ -8,7 +8,19 @@ use std::io;
 use super::sealer::SealError;
 use crate::config::write_lock::LockRefused;
 
-/// Why a write changed nothing the store lists.
+/// What a clear that stopped half way could not take, the rest being gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClearLeft {
+    /// Files of some items, and the list.
+    Items,
+    /// The list as it was; its key was to stay.
+    List,
+    ListAndKey,
+    Key,
+}
+
+/// Why a write changed nothing the store lists, but for a clear that stopped
+/// half way.
 #[derive(Debug)]
 pub enum StoreError {
     Locked(LockRefused),
@@ -28,6 +40,7 @@ pub enum StoreError {
     /// A store whose key is lost could not be moved aside, so it is kept.
     NotSetAside(io::Error),
     NotWritten(io::Error),
+    ClearedInPart(ClearLeft),
     /// The system did not seal, with its error code.
     NotSealed(u32),
     /// More than one item's file holds.
@@ -47,6 +60,7 @@ impl std::fmt::Display for StoreError {
             StoreError::Unreadable(error) => write!(formatter, "a file could not be read ({error}); it is kept as it is"),
             StoreError::NotSetAside(error) => write!(formatter, "the unreadable history could not be moved aside ({error})"),
             StoreError::NotWritten(error) => write!(formatter, "a file could not be written ({error})"),
+            StoreError::ClearedInPart(_) => formatter.write_str("only a part of it was erased"),
             StoreError::NotSealed(code) => write!(formatter, "it could not be encrypted (error 0x{code:08X})"),
             StoreError::TooLarge => formatter.write_str("the item is too large"),
             StoreError::Unfit => formatter.write_str("a format of the item does not hold what it states"),

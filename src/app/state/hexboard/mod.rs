@@ -10,14 +10,20 @@
 mod content_reader;
 mod copy_reader;
 mod copy_writer;
+mod delete_hold;
+#[cfg(test)]
+mod delete_hold_tests;
 mod history_clock;
 mod history_keeper;
 mod history_model;
+mod item_acts;
 mod keeper_index;
 #[cfg(test)]
 mod keeper_tests;
+mod leave_out;
 #[cfg(test)]
 mod limits_tests;
+mod locate;
 #[cfg(test)]
 mod look_tests;
 mod look_worker;
@@ -32,13 +38,19 @@ mod paste_harness;
 #[cfg(test)]
 mod paste_tests;
 mod paste_words;
+mod pause_run;
+mod person_acts;
+#[cfg(test)]
+mod person_acts_tests;
 mod pick_first;
+mod privacy_acts;
 #[cfg(test)]
 mod reader_tests;
 #[cfg(test)]
 mod put_back_tests;
 mod standing_rules;
 mod store_host;
+mod store_requests;
 #[cfg(test)]
 mod store_tests;
 mod store_worker;
@@ -90,7 +102,7 @@ impl AppState {
     }
 
     fn read_hexboard_pause(&mut self) {
-        self.hexboard.take_read_pause(load_hexboard_state(hexboard_state_path().as_deref()).paused);
+        self.hexboard.take_read_pause(load_hexboard_state(hexboard_state_path().as_deref()).paused, moment());
     }
 
     /// Start, stop or re-rule the watch as things are now. It starts once the
@@ -107,7 +119,8 @@ impl AppState {
             self.open_hexboard_store();
         }
         let side = &self.settings_app.hexboard;
-        let rules = wanted_rules(self.role, &side.board_settings(), side.exclusions(), self.hexboard.pause, now());
+        let paused = self.hexboard.is_paused(moment());
+        let rules = wanted_rules(self.role, &side.board_settings(), side.exclusions(), paused);
         let may_record = self.hexboard.may_record(rules.as_ref(), moment());
         let poster = self.host.handle().worker_poster();
         self.hexboard.follow(rules.filter(|_| may_record), |rules| {
@@ -129,6 +142,7 @@ impl AppState {
             HistoryKeeper::open(folder, store, free_space, moment())
         };
         if self.hexboard.open_store(Instant::now(), || StoreWorker::spawn(open, notify)) {
+            self.hexboard.send_unsent(moment());
             if let Some(store) = &self.hexboard.store {
                 set_session_end_action(SessionEndWork::SaveClipboard.rank(), store.session_end_save(FLUSH_TIMEOUT, moment));
             }
@@ -138,6 +152,7 @@ impl AppState {
     /// The watch left captures waiting: the store keeps them.
     pub(super) fn on_clipboard_captured(&mut self) {
         self.hexboard.hand_over(limits_of(&self.settings_app.hexboard.board_settings()), moment());
+        self.refresh_board(false);
     }
 
     /// Take what the store answered.
@@ -160,6 +175,7 @@ impl AppState {
         }
         self.write_unsealed();
         self.say_first_copy();
+        self.take_act_outcomes();
         self.take_board_news();
     }
 
@@ -172,7 +188,7 @@ impl AppState {
     /// On each clock tick: a timed pause that ran out ends, and a store or a
     /// right to record that failed is tried again.
     pub(super) fn tick_hexboard(&mut self) {
-        let resumed = self.hexboard.end_pause(now());
+        let resumed = self.hexboard.end_pause(moment());
         if self.hexboard.store_retry_due(Instant::now()) || resumed {
             self.sync_hexboard();
         }
@@ -232,6 +248,9 @@ mod tests {
             (routing, "run_tool_tick", "ToolTick::ClipboardSave => self.on_clipboard_save_timer(),"),
             (include_str!("../work_drain.rs"), "drain_work_results", "self.drain_hexboard_store();"),
             (include_str!("mod.rs"), "drain_hexboard_store", "self.take_board_news();"),
+            (include_str!("mod.rs"), "drain_hexboard_store", "self.take_act_outcomes();"),
+            (routing, "run_tool_tick", "ToolTick::ClipboardBoard => self.on_board_step(),"),
+            (include_str!("panel_feed.rs"), "board_closed", "self.end_board_acts();"),
             (include_str!("../actions.rs"), "dispatch_action", "QuickAction::ClipboardHistory => self.open_clipboard_history(),"),
             (include_str!("../topology.rs"), "begin_topology_settle", "self.close_board(true);"),
             (include_str!("../status/quiet_side.rs"), "follow_quiet", "self.follow_board_hiding();"),
@@ -259,7 +278,7 @@ mod tests {
         for (name, steps) in [
             ("open_board", &["self.hexboard.board.start.take()", "self.remember_paste_target(", "self.show_status_panel("][..]),
             ("paste_from_board", &["self.paste_history_item(id, plain);", "self.close_status_flyout(!given);"]),
-            ("on_board_key", &["if outcome.dismiss {", "escape_down = true;", "self.leave_keeping_focus();"]),
+            ("on_board_key", &["typed_key_is_held()", "return;", "start_key_event(event)", "if outcome.dismiss {", "escape_down = true;", "self.leave_keeping_focus();"]),
             ("start_keeping", &["vec![HexboardKey::Capture.operation(\"true\")], None);", "self.refresh_board(true);"]),
         ] {
             let mut rest = body(open, name);

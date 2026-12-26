@@ -129,7 +129,7 @@ pub use module_history::{
 };
 pub use glyphs::{LogoState, ModuleLogo, paint_own_icon};
 pub use hexboard::{
-    BOARD_SIZE, BoardClock, BoardFile, BoardPanel, BoardPhase, BoardPreview, PREVIEW_WELL, THUMB_SIDES, board_preview_key,
+    BOARD_SIZE, BoardAct, BoardClock, BoardFile, BoardNotes, BoardPanel, BoardPause, BoardPaused, BoardPhase, BoardPreview, PREVIEW_WELL, THUMB_SIDES, board_preview_key,
     board_thumb_key,
 };
 pub use hexpick::{

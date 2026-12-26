@@ -15,18 +15,17 @@ mod item;
 mod listed;
 mod paste_plan;
 mod repeats;
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing pins an item yet"))]
 mod retention;
 mod search;
 
-pub use classify::{CLASSIFIER, Offered, classify, reclassify};
+pub use classify::{CLASSIFIER, Offered, classify, is_link, reclassify};
 pub use dedupe::{Markup, files_key, image_key, move_to_front, rich_key, text_key};
 pub use formats::{dib, drop_files, html_format};
 pub use item::{FILE_NAMES_KEPT, Item, Kind, app_name, head_of, names_of, source_name};
 pub use listed::Listed;
 pub use paste_plan::{Front, NotPasted, PasteFacts, PasteStep, plan_paste};
 pub use repeats::Repeats;
-pub use retention::{Limits, plan_retention};
+pub use retention::{AskedLimits, Limits, Plan, check_pin, plan_retention};
 
 // ##########
 // # Guards #

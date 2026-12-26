@@ -43,6 +43,16 @@ use crate::config::{
 };
 use crate::ui::copy::Phrase;
 
+/// Whether a side file holds a change made to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app::state) enum SideSaved {
+    Saved,
+    /// The writer has not answered yet.
+    OnItsWay,
+    /// Nothing is to be written: the change holds until Hexway ends.
+    Unsaved,
+}
+
 /// What the settings app keeps for one side module's files.
 pub(in crate::app::state) struct HexpickSide {
     /// Whose file it is.
@@ -120,6 +130,19 @@ impl HexpickSide {
             writer.save(snapshot);
         }
         started
+    }
+
+    /// How the file stands to the last change of `subject`, a setting's key or
+    /// a record. `given_up` is the newest save its writer just gave up.
+    pub(in crate::app::state) fn saved(&self, subject: &str, given_up: Option<u64>) -> SideSaved {
+        let Some(session) = &self.session else {
+            return SideSaved::Unsaved;
+        };
+        match session.unsaved_revision(subject) {
+            None => SideSaved::Saved,
+            Some(revision) if self.writer.is_some() && session.awaits_writer(revision, given_up) => SideSaved::OnItsWay,
+            Some(_) => SideSaved::Unsaved,
+        }
     }
 
     /// Every setting of the file, the defaults before it is read.

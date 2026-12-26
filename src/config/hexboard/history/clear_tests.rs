@@ -2,7 +2,7 @@
 //! key says, and nothing else does, neither beside them nor behind a link.
 
 use super::test_store::{KEYS, NOW, TestKeys, damage, files_under, folder, formats, ingest, item, listed, store, store_with};
-use super::{HistoryStore, StoreCondition, StoreError};
+use super::{ClearLeft, HistoryStore, StoreCondition, StoreError};
 use crate::config::scratch::ScratchDirectory;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
@@ -129,6 +129,43 @@ fn what_another_program_holds_is_counted_and_goes_the_next_time() {
     drop(held);
     assert_eq!(last.clear_everything().unwrap().files_left, 0);
     assert_eq!(left(&scratch), ["store", "store.lock"]);
+}
+
+/// The file at `path` held open, so that it is neither deleted nor replaced.
+fn hold(path: &Path) -> std::fs::File {
+    std::fs::OpenOptions::new().read(true).share_mode(SHARE_READ).open(path).unwrap()
+}
+
+#[test]
+fn a_clear_that_stops_half_way_says_what_is_left() {
+    let scratch = ScratchDirectory::new("hexboard_clear_in_part");
+    let mut last = store(&scratch);
+    let left = |cleared: Result<super::Contents, StoreError>| match cleared {
+        Err(StoreError::ClearedInPart(left)) => left,
+        other => panic!("{:?}", other.map(|contents| contents.files_left)),
+    };
+    let files = |scratch: &ScratchDirectory| files_under(&folder(scratch)).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+    let (index, key) = (folder(&scratch).join("index.hbx"), folder(&scratch).join("key.hbk"));
+    ingest(&mut last, 1);
+    let held = hold(&index);
+    assert_eq!(left(last.clear_items(NOW)), ClearLeft::List);
+    drop(held);
+    assert_eq!((files(&scratch), listed(&mut last)), (vec!["index.hbx".to_owned(), "key.hbk".to_owned()], vec![]));
+
+    ingest(&mut last, 2);
+    let held = hold(&index);
+    assert_eq!(left(last.clear_everything()), ClearLeft::ListAndKey);
+    drop(held);
+    ingest(&mut last, 3);
+    let blob = files_under(&folder(&scratch)).into_iter().map(|(name, _)| name).find(|name| name.ends_with(".hbi")).unwrap();
+    let held = [hold(&index), hold(&beside(&scratch, &format!("store/{blob}")))];
+    assert_eq!(left(last.clear_everything()), ClearLeft::Items);
+    drop(held);
+    let held = hold(&key);
+    assert_eq!(left(last.clear_everything()), ClearLeft::Key);
+    drop(held);
+    assert_eq!(files(&scratch), ["key.hbk"]);
+    assert_eq!(last.clear_everything().unwrap().files_left, 0);
 }
 
 #[test]

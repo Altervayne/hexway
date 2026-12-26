@@ -51,7 +51,8 @@ mod parts {
     use std::time::{Duration, Instant};
 
     // -- Crate Imports --
-    use crate::platform::clipboard::{clipboard_sequence, keep_out_of_history};
+    use crate::platform::clipboard::clipboard_sequence;
+    use crate::platform::clipboard::reach::keep_out_of_history;
     use crate::platform::clipboard_watch::loop_script::keeping_all;
     use crate::platform::clipboard_watch::private_station::{enter, is_part};
     use crate::platform::clipboard_watch::station_programs::{

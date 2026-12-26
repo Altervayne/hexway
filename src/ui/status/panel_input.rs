@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::connection_view::RadioName;
 use crate::render::LogicalPoint;
+use crate::ui::hexboard::BoardAct;
 
 /// A pointer event in the panel window's DIPs; the wheel's `delta` is
 /// positive away from the person.
@@ -14,6 +15,8 @@ pub enum PanelPointer {
     Exited,
     Pressed(LogicalPoint),
     Released(LogicalPoint),
+    /// The right button came up.
+    Menu(LogicalPoint),
     Wheel { position: LogicalPoint, delta: i32 },
 }
 
@@ -122,6 +125,8 @@ pub enum PanelAction {
     PasteHistoryItem { id: u64, plain: bool },
     /// Start keeping what is copied; the panel stays, for its list.
     StartKeeping,
+    /// Do something with an item of the clipboard history, or with all of it.
+    Board(BoardAct),
 }
 
 /// The result of one input.

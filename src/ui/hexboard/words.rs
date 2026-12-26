@@ -66,7 +66,7 @@ pub(super) fn hidden_words(item: &Item, catalog: &Catalog) -> String {
 }
 
 /// A size, to a tenth while it is a few megabytes.
-fn size_words(bytes: u64, catalog: &Catalog) -> String {
+pub(super) fn size_words(bytes: u64, catalog: &Catalog) -> String {
     if !(MEGABYTE..10 * MEGABYTE).contains(&bytes) {
         return file_size_words(bytes, catalog);
     }

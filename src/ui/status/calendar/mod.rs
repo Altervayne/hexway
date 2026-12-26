@@ -41,7 +41,7 @@ use rows::{DayRows, EventKey};
 
 pub use feed::{AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, WorldClockLine};
 pub use words::event_title;
-pub(in crate::ui) use words::{header_date, short_date, world_place};
+pub(in crate::ui) use words::{header_date, short_date, time_text, world_place};
 
 /// The month view or the year's twelve months.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

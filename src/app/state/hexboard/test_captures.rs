@@ -14,7 +14,7 @@ use super::history_keeper::{HistoryKeeper, Terms};
 use crate::config::HistoryStore;
 use crate::config::hexboard_test_store::{KEYS, files_under};
 use crate::config::scratch::ScratchDirectory;
-use crate::hexboard::{Item, Limits, html_format};
+use crate::hexboard::{Item, Limits, drop_files, html_format};
 use crate::platform::{Capture, CapturedFormat, ClipboardFormat, WatchRules, rename_never_replacing};
 
 /// 2026-12-20 at 12:26:40 UTC, in milliseconds.
@@ -79,6 +79,12 @@ pub(super) fn too_large(mut capture: Capture, format: ClipboardFormat) -> Captur
 
 pub(super) fn text(text: &str) -> Capture {
     of(&[(ClipboardFormat::Text, &wide(text))])
+}
+
+/// The files at `paths`, as Explorer copies them.
+pub(super) fn files(paths: &[&str]) -> Capture {
+    let paths: Vec<Vec<u16>> = paths.iter().map(|path| path.encode_utf16().collect()).collect();
+    of(&[(ClipboardFormat::Files, &drop_files::build(&paths).expect("a block"))])
 }
 
 /// An "HTML Format" block whose copied part is `fragment`.

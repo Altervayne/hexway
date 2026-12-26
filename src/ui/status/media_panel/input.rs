@@ -59,6 +59,7 @@ impl MediaPanel {
                     return self.activate(target);
                 }
             }
+            PanelPointer::Menu(_) => return PanelOutcome::redraw(false),
             PanelPointer::Wheel { delta, .. } => return self.on_wheel(delta),
         }
         PanelOutcome::redraw((self.hovered, self.pressed) != before)

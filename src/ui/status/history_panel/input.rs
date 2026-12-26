@@ -42,6 +42,7 @@ impl HistoryPanel {
                     _ => PanelOutcome::redraw(true),
                 };
             }
+            PanelPointer::Menu(_) => return PanelOutcome::redraw(false),
             PanelPointer::Wheel { position, delta } => {
                 let scrolled = self.scroll_by_wheel(delta);
                 self.hover(position);

@@ -21,12 +21,23 @@ pub struct Limits {
     pub max_total_bytes: u64,
 }
 
+/// The limits a question is about: each alone removes more than the limits in
+/// force do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AskedLimits {
+    pub items: bool,
+    pub age: bool,
+    pub total: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plan {
     /// The ids to remove now, longest unused first.
     pub removals: Vec<u64>,
     /// How many more items go once the person agrees; 0 when none wait.
     pub held: usize,
+    /// The limits that ask, while some wait.
+    pub asked: AskedLimits,
     /// The limits in force once `removals` are gone, the next plan's `applied`.
     pub applied: Limits,
 }
@@ -43,14 +54,26 @@ pub fn plan_retention<Held: AsRef<Item>>(items: &[Held], limits: Limits, applied
     unpinned.sort_by_key(|item| item.used);
 
     let wanted = past(&unpinned, limits, now);
-    let usual = wanted.min(past(&unpinned, applied, now));
+    let before = past(&unpinned, applied, now);
+    let usual = wanted.min(before);
     let held = if wanted - usual > REMOVALS_UNASKED { wanted - usual } else { 0 };
     // An age not judged now is judged against the one before, once it can be.
     let max_age_days = if now.is_some() { limits.max_age_days } else { applied.max_age_days };
     Plan {
         removals: unpinned[..wanted - held].iter().map(|item| item.id).collect(),
         held,
+        asked: if held > 0 { asked(|limits| past(&unpinned, limits, now) > before, limits, applied) } else { AskedLimits::default() },
         applied: if held > 0 { applied } else { Limits { max_age_days, ..limits } },
+    }
+}
+
+/// Which of `limits` alone, beside the others `applied`, `removes` more. What
+/// all of them remove is what one of them does, so there is one.
+fn asked(removes: impl Fn(Limits) -> bool, limits: Limits, applied: Limits) -> AskedLimits {
+    AskedLimits {
+        items: removes(Limits { max_items: limits.max_items, ..applied }),
+        age: removes(Limits { max_age_days: limits.max_age_days, ..applied }),
+        total: removes(Limits { max_total_bytes: limits.max_total_bytes, ..applied }),
     }
 }
 
@@ -77,8 +100,8 @@ pub enum PinRefused {
 }
 
 /// Whether `item`, not pinned yet, can be pinned beside those of `items`.
-pub fn check_pin(items: &[Item], item: &Item) -> Result<(), PinRefused> {
-    let pinned = || items.iter().filter(|held| held.pinned && held.id != item.id);
+pub fn check_pin<Held: AsRef<Item>>(items: &[Held], item: &Item) -> Result<(), PinRefused> {
+    let pinned = || items.iter().map(AsRef::as_ref).filter(|held| held.pinned && held.id != item.id);
     if pinned().count() >= PINNED_ITEMS {
         return Err(PinRefused::TooMany);
     }
@@ -95,7 +118,7 @@ pub fn check_pin(items: &[Item], item: &Item) -> Result<(), PinRefused> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DAY_MS, Limits, PINNED_BYTES, PinRefused, check_pin, plan_retention};
+    use super::{AskedLimits, DAY_MS, Limits, PINNED_BYTES, PinRefused, check_pin, plan_retention};
     use crate::hexboard::item::{Item, sample};
 
     const NOW: u64 = 100 * DAY_MS;
@@ -165,6 +188,18 @@ mod tests {
     }
 
     #[test]
+    fn a_question_is_about_the_limits_that_remove_more_by_themselves() {
+        let items = daily(60);
+        let applied = Limits { max_age_days: 90, ..OPEN };
+        let asked = |limits: Limits| plan_retention(&items, limits, applied, Some(NOW)).asked;
+        let none = AskedLimits::default();
+        assert_eq!(asked(Limits { max_items: 10, max_age_days: 80, ..applied }), AskedLimits { items: true, ..none });
+        assert_eq!(asked(Limits { max_items: 900, max_age_days: 5, ..applied }), AskedLimits { age: true, ..none });
+        assert_eq!(asked(Limits { max_items: 50, max_total_bytes: 10, ..applied }), AskedLimits { items: true, total: true, ..none });
+        assert_eq!(asked(Limits { max_items: 50, ..applied }), none, "few go unasked");
+    }
+
+    #[test]
     fn an_untrusted_clock_removes_nothing_for_its_age_and_leaves_that_limit_unjudged() {
         let items = daily(60);
         let applied = Limits { max_age_days: 90, ..OPEN };
@@ -186,7 +221,7 @@ mod tests {
         assert_eq!(check_pin(&items, &new), Err(PinRefused::TooMany));
         assert_eq!(check_pin(&items[1..], &new), Ok(()));
         let large = Item { bytes: PINNED_BYTES, ..new };
-        assert_eq!(check_pin(&[], &large), Ok(()));
+        assert_eq!(check_pin::<Item>(&[], &large), Ok(()));
         assert_eq!(check_pin(&items[..1], &large), Err(PinRefused::TooLarge));
     }
 }

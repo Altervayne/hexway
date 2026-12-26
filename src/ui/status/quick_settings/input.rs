@@ -65,6 +65,7 @@ impl QuickSettingsPanel {
                     return self.activate(target);
                 }
             }
+            PanelPointer::Menu(_) => return PanelOutcome::redraw(false),
             PanelPointer::Wheel { position, delta } => return self.on_wheel(local(position), delta),
         }
         PanelOutcome::redraw((self.hovered, self.pressed) != before)

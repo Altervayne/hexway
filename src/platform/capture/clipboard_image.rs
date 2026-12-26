@@ -18,7 +18,8 @@ use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenC
 use windows::core::w;
 
 // -- Crate Imports --
-use super::super::clipboard::{keep_local, keep_out_of_history, put_bytes};
+use super::super::clipboard::put_bytes;
+use super::super::clipboard::reach::{keep_local, keep_out_of_history};
 use super::super::image_pixels::ImagePixels;
 use super::super::window::WindowHandle;
 use super::super::{Error, most_recent_error_code};

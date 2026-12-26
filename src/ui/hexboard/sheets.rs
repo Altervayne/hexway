@@ -2,8 +2,12 @@
 //! means and asks before anything is kept, and the empty panel, which says
 //! why it is.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::draw::Scene;
+use super::draw_over::draw_arming;
 use super::layout::{WELCOME_SIDE, WELCOME_TOP, rect};
 use super::pointer::Target;
 use super::{BoardPanel, BoardPhase};
@@ -14,7 +18,8 @@ use crate::ui::copy::{BOARD_LATE, BOARD_NO_MATCH, BOARD_NOT_NOW, BOARD_NOTHING, 
 use crate::ui::glyphs::board_glyphs::HEX_CLIP;
 use crate::ui::glyphs::glyph_set::SEARCH;
 use crate::ui::glyphs::glyph_tools::CLIPBOARD;
-use crate::ui::status::glyph_finish;
+use crate::ui::start::Arming;
+use crate::ui::status::{PanelAction, PanelOutcome, glyph_finish};
 
 const LINE: f32 = 20.0;
 const TITLE: f32 = 28.0;
@@ -45,7 +50,20 @@ impl BoardPanel {
         let [not_now, start] = self.welcome_buttons().map(|place| scene.at(place));
         let state = self.button_state(Target::NotNow);
         draw_button(context, scene.lit, self.style, not_now, self.catalog.text(BOARD_NOT_NOW), ButtonKind::Plain, state)?;
-        self.draw_keyed(context, scene, start, (self.catalog.text(BOARD_START_KEEPING), Target::StartKeeping))
+        let arming = self.welcome_arming();
+        self.draw_keyed(context, scene, start, (self.catalog.text(BOARD_START_KEEPING), Target::StartKeeping), arming.is_some())?;
+        arming.map_or(Ok(()), |arming| draw_arming(context, scene.palette, start, arming))
+    }
+
+    /// How the welcome's button arms, while it has not.
+    pub(super) fn welcome_arming(&self) -> Option<&Arming> {
+        self.acts.welcome.as_ref().filter(|arming| arming.arms_at().is_some())
+    }
+
+    /// The person said yes by an input that began at `began`.
+    pub(super) fn agree(&self, began: Option<Instant>) -> PanelOutcome {
+        let armed = self.acts.welcome.as_ref().is_none_or(|arming| began.is_some_and(|began| arming.is_armed(began)));
+        if armed { PanelOutcome::asking(PanelAction::StartKeeping) } else { PanelOutcome::redraw(true) }
     }
 
     /// Nothing to list: the list is late, nothing was kept yet, or nothing
@@ -53,7 +71,7 @@ impl BoardPanel {
     pub(super) fn draw_nothing(&self, context: &mut RenderContext<'_>, scene: Scene<'_>) -> Result<(), RenderError> {
         let (glyph, words): (&Glyph, TextKey) = match () {
             () if self.phase == BoardPhase::Waiting => (&CLIPBOARD, BOARD_LATE),
-            () if self.listed.items().is_empty() => (&CLIPBOARD, BOARD_NOTHING),
+            () if self.listed.items().iter().all(|item| self.is_out(item)) => (&CLIPBOARD, BOARD_NOTHING),
             () => (&SEARCH, BOARD_NO_MATCH),
         };
         let body = scene.at(self.layout().body());

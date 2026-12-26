@@ -9,16 +9,14 @@
 //! so a pick of it made since stays.
 
 // -- Std Imports --
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::ModuleHistoryApp;
+use super::super::undo_clock::UndoClock;
 use crate::app::module_history::{FeedItem, PurgeOrder, WriterCommand};
 use crate::config::HexColour;
 use crate::config::module_history::{EntryBody, EntryId, FileState, HistoryModule, PurgeScope};
-
-/// How long a removal waits for Undo.
-pub(super) const UNDO_TIME: Duration = Duration::from_secs(10);
 
 /// How a removal was asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,29 +34,23 @@ pub(super) struct HistoryHold {
     /// What was taken, in the list's order.
     pub(super) items: Vec<FeedItem>,
     kind: HoldKind,
-    left: Duration,
-    /// When `left` was last counted down.
-    since: Instant,
+    clock: UndoClock,
 }
 
 impl HistoryHold {
     pub(super) fn new(items: Vec<FeedItem>, kind: HoldKind, now: Instant) -> HistoryHold {
-        HistoryHold { items, kind, left: UNDO_TIME, since: now }
+        HistoryHold { items, kind, clock: UndoClock::new(now) }
     }
 
     /// Count down to `now`, unless the pointer is `resting` on the toast.
     /// Whether its time is up.
     pub(super) fn count(&mut self, now: Instant, resting: bool) -> bool {
-        if !resting {
-            self.left = self.left.saturating_sub(now.saturating_duration_since(self.since));
-        }
-        self.since = now;
-        self.left.is_zero()
+        self.clock.count(now, resting)
     }
 
     /// The share of its time left, from 1 down to 0.
     pub(super) fn share(&self) -> f32 {
-        self.left.as_secs_f32() / UNDO_TIME.as_secs_f32()
+        self.clock.share()
     }
 }
 
@@ -188,11 +180,10 @@ impl ModuleHistoryApp {
 
 #[cfg(test)]
 mod tests {
-    use super::{Commit, HistoryHold, HoldKind, UNDO_TIME, removal_plan, still_missing};
+    use super::{Commit, removal_plan, still_missing};
     use crate::app::module_history::{FeedItem, entry_of_measure, entry_of_text};
     use crate::config::module_history::{EntryId, FileState, HistoryModule, PurgeScope};
     use crate::config::{HexColour, RulerMode};
-    use std::time::{Duration, Instant};
 
     const NOON: i64 = 1_794_560_400;
 
@@ -206,18 +197,6 @@ mod tests {
 
     fn colour() -> FeedItem {
         FeedItem::Colour { colour: HexColour { red: 1, green: 2, blue: 3 }, picked: NOON }
-    }
-
-    #[test]
-    fn the_hold_counts_ten_seconds_and_holds_its_count_while_the_pointer_rests_on_the_toast() {
-        let start = Instant::now();
-        let mut hold = HistoryHold::new(vec![measure(1)], HoldKind::Remove, start);
-        assert!(!hold.count(start + Duration::from_secs(4), false));
-        assert!(!hold.count(start + Duration::from_secs(30), true), "rested on: the count holds");
-        assert!((hold.share() - 0.6).abs() < 0.01, "six of ten seconds left: {}", hold.share());
-        assert!(!hold.count(start + Duration::from_secs(35), false), "five more counted");
-        assert!(hold.count(start + Duration::from_secs(36), false), "the last one: its time is up");
-        assert_eq!((hold.left, UNDO_TIME), (Duration::ZERO, Duration::from_secs(10)));
     }
 
     #[test]

@@ -5,7 +5,7 @@
 //! mode, Do not disturb, Night light), Hexway's own settings on a page, the
 //! media panel in place of quick settings, the player's window brought
 //! forward, or an entry of the History panel opened, shown in its folder,
-//! copied or starred, or an item of the clipboard history pasted. Windows'
+//! copied or starred, or an item of the clipboard history pasted or acted on. Windows'
 //! pages open through the launcher, so a slow Settings never holds the bar.
 
 // -- Crate Imports --
@@ -71,6 +71,7 @@ impl AppState {
             PanelAction::OpenHistoryWindow => self.open_modules_history(),
             PanelAction::PasteHistoryItem { id, plain } => self.paste_from_board(id, plain),
             PanelAction::StartKeeping => self.start_keeping(),
+            PanelAction::Board(act) => self.run_board_act(act),
         }
     }
 

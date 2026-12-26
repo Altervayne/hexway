@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 // -- Crate Imports --
+use super::act_states_harness::act_states;
 use super::board_harness::{CLOCK, COLOUR, FILES, IMAGE, LINK, MISSING, RICH, TEXT, sample_panel};
 use super::{BOARD_SIZE, BoardFile, BoardPanel, BoardPhase, BoardPreview, board_preview_key, board_thumb_key};
 use crate::config::{BarStyle, DockEdge, PanelFilter};
@@ -73,7 +74,7 @@ fn states(style: BarStyle, catalog: &'static Catalog) -> Vec<(&'static str, Boar
     let lines = corner.lines.len();
     let last = corner.layout().line_rects(&corner.lines, 0.0).nth(lines - 1).expect("placed");
     corner.scroll = last.top - corner.layout().list().0.bottom + 26.0;
-    vec![
+    let mut all = vec![
         ("welcome", welcome),
         ("waiting", bare()),
         ("late", late),
@@ -91,7 +92,9 @@ fn states(style: BarStyle, catalog: &'static Catalog) -> Vec<(&'static str, Boar
         ("empty", empty),
         ("presenting", hidden),
         ("presenting-one", shown),
-    ]
+    ];
+    all.extend(act_states(style, catalog));
+    all
 }
 
 fn write(folder: &Path, name: &str, frame: &Frame, behind: fn(f32, f32) -> [f32; 3]) {

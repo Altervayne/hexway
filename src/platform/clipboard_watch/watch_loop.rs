@@ -87,7 +87,7 @@ pub(super) fn watch_clipboard(
     let last = Some(LastCopy::new(Seen { origin, kinds: ReadSet::TEXT_ONLY }, true));
     let same = SameCopy::numbered(seen);
     let (made_after, kinds) = (seen, ReadSet::EVERYTHING);
-    let mut watcher = Watcher { shared, clipboard, writer, changes, wake, seen, last, same, made_after, kinds, write: None };
+    let mut watcher = Watcher { shared, clipboard, writer, changes, wake, seen, last, same, made_after, kinds, write: None, withheld: false };
     watcher.note_closing();
     watcher.run();
 }
@@ -110,6 +110,9 @@ pub(super) struct Watcher<'a> {
     pub(super) kinds: ReadSet,
     /// An item to write once a newer copy was looked at.
     pub(super) write: Option<ReadyWrite>,
+    /// The copy just looked at was kept out by its own program, and is not
+    /// one of Hexway's.
+    withheld: bool,
 }
 
 impl Watcher<'_> {
@@ -166,8 +169,11 @@ impl Watcher<'_> {
         // One that names an item may be that item put back. Its name is read
         // whatever keeps the rest out; what it is, the history knows.
         let named = self.writer.names_item();
-        let barred = kept_out(clipboard) || verdict().is_none();
+        let allowed = verdict().is_some();
+        let marked = kept_out(clipboard);
+        let barred = marked || !allowed;
         if barred && !named {
+            self.withheld = marked && allowed && !self.is_own();
             return Look::LeftOut;
         }
         // What was judged may be gone by the time the clipboard opens.
@@ -201,6 +207,7 @@ impl Watcher<'_> {
         // Asked again: a program still writing as the copy was judged may have
         // marked it since without the sequence number moving.
         if barred || kept_out_when_open(clipboard) {
+            self.withheld = item.is_none() && allowed && !self.is_own();
             return left_out();
         }
         let Some(rules) = shared.rules() else {
@@ -223,10 +230,24 @@ impl Watcher<'_> {
         }
     }
 
-    /// Hand over what a look gave, when the rules still allow it.
+    /// Whether the clipboard belongs to this process: text copied from one of
+    /// its fields is kept out too, and nobody is told.
+    fn is_own(&self) -> bool {
+        self.clipboard.owner().is_some_and(|owner| owner.process == std::process::id())
+    }
+
+    /// Hand over what a look gave, when the rules still allow it, and that a
+    /// copy was kept out by its own program.
     fn settle(&mut self, look: Look, origin: Origin) {
+        let withheld = std::mem::take(&mut self.withheld);
         let capture = match look {
-            Look::Read(capture) => Some(Capture { source: origin.source(), ..capture }),
+            Look::LeftOut if withheld => {
+                if let Ok(mut queue) = self.shared.queue.lock() {
+                    queue.withhold(self.seen);
+                }
+                return (self.wake)(SystemEvent::ClipboardCaptured);
+            }
+            Look::Read(capture) => Some(Capture { source: origin.source(), sequence: self.seen, ..capture }),
             Look::Lost => None,
             _ => return,
         };

@@ -38,7 +38,7 @@ pub fn name_ending(path: &Path) -> Option<String> {
 }
 
 /// Whether opening `path` runs something, by the endings listed here.
-fn runs_something(path: &Path) -> bool {
+pub fn runs_something(path: &Path) -> bool {
     name_ending(path).is_some_and(|ending| RUNS.contains(&ending.as_str()))
 }
 

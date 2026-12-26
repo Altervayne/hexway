@@ -274,7 +274,7 @@ impl ClipboardSource for FakeClipboard {
             during(self);
         }
         match self.formats.iter().find(|(offered, _)| *offered == format) {
-            Some((_, Some(bytes))) if bytes.len() > most => Taken::TooLarge,
+            Some((_, Some(bytes))) if bytes.len() > most => Taken::TooLarge(bytes.len()),
             Some((_, Some(bytes))) => Taken::Bytes(bytes.clone()),
             _ => Taken::Unreadable,
         }

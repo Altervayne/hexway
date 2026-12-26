@@ -23,18 +23,18 @@ fn the_limits_remove_the_longest_unused_with_their_files_and_many_that_a_lowered
     (0..25).for_each(|number| copy(&mut keeper, number, at_most(25)));
     keeper.save(NOW + 30);
     copy(&mut keeper, 25, at_most(25));
-    assert_eq!((items(&keeper).len(), keeper.model().held), (25, 0));
+    assert_eq!((items(&keeper).len(), keeper.model().standing.held), (25, 0));
     assert!(!heads(&keeper).contains(&"copy 0".to_owned()));
     keeper.save(NOW + 30);
     assert_eq!(blobs(&scratch), 25);
     copy(&mut keeper, 26, at_most(4));
-    assert_eq!((items(&keeper).len(), keeper.model().held), (25, 21), "one goes as before, the others wait");
+    assert_eq!((items(&keeper).len(), keeper.model().standing.held), (25, 21), "one goes as before, the others wait");
     keeper.rest(at(NOW + 30));
     let mut keeper = recording(&folder);
     copy(&mut keeper, 27, at_most(4));
-    assert_eq!((items(&keeper).len(), keeper.model().held), (25, 21), "and still do in the next run");
+    assert_eq!((items(&keeper).len(), keeper.model().standing.held), (25, 21), "and still do in the next run");
     copy(&mut keeper, 28, at_most(6));
-    assert_eq!((items(&keeper).len(), keeper.model().held), (6, 0), "twenty more are few");
+    assert_eq!((items(&keeper).len(), keeper.model().standing.held), (6, 0), "twenty more are few");
     keeper.save(NOW + 40);
     assert_eq!(blobs(&scratch), 6);
 }
@@ -57,7 +57,7 @@ fn thirty_items_past_their_age_after_weeks_away_go_once_the_clock_is_trusted() {
     ingest(&mut again, vec![text("new")], LIMITS, after(23 * 60));
     assert_eq!(items(&again).len(), 31, "longer away than the age limit");
     ingest(&mut again, vec![text("newer")], LIMITS, after(24 * 60 + 1));
-    assert_eq!((heads(&again), again.model().held), (vec!["newer".to_owned(), "new".to_owned()], 0));
+    assert_eq!((heads(&again), again.model().standing.held), (vec!["newer".to_owned(), "new".to_owned()], 0));
 }
 
 #[test]

@@ -34,7 +34,7 @@ impl Watching for Holding {
     fn let_go(self: Box<Self>) {}
     fn look(&self) {}
     fn take_captures(&self) -> Captures {
-        Captures { captures: self.0.take(), dropped: 0 }
+        Captures { captures: self.0.take(), ..Captures::default() }
     }
     fn write(&self, _order: WriteOrder) {}
     fn take_written(&self) -> Vec<WriteAnswer> {
@@ -45,14 +45,14 @@ impl Watching for Holding {
 }
 
 /// A side with its store's worker on `folder`, and the worker's signals.
-struct Host {
-    side: HexboardSide,
+pub(super) struct Host {
+    pub(super) side: HexboardSide,
     signals: Receiver<()>,
     waiting: Waiting,
 }
 
 impl Host {
-    fn new(folder: &Path) -> Host {
+    pub(super) fn new(folder: &Path) -> Host {
         let (notify, signals) = channel();
         let mut side = HexboardSide::default();
         let folder = folder.to_owned();
@@ -63,7 +63,7 @@ impl Host {
     }
 
     /// Take the store's answers until one is `wanted`.
-    fn until(&mut self, wanted: impl Fn(&StoreAsks) -> bool) -> StoreAsks {
+    pub(super) fn until(&mut self, wanted: impl Fn(&StoreAsks) -> bool) -> StoreAsks {
         loop {
             self.signals.recv_timeout(Duration::from_secs(30)).expect("the worker answers");
             let asks = self.side.take_news(Instant::now());
@@ -73,7 +73,7 @@ impl Host {
         }
     }
 
-    fn start_recording(&mut self) {
+    pub(super) fn start_recording(&mut self) {
         assert!(!self.side.may_record(Some(&rules()), at(NOW)), "asked first");
         self.until(|asks| asks.granted);
         assert!(self.side.may_record(Some(&rules()), at(NOW)));
@@ -81,11 +81,11 @@ impl Host {
         self.side.follow(Some(WatchRules::default()), |_| Ok(Box::new(Holding(waiting))));
     }
 
-    fn copy(&self, copied: &str) {
+    pub(super) fn copy(&self, copied: &str) {
         self.waiting.borrow_mut().push(text(copied));
     }
 
-    fn quit(&mut self) {
+    pub(super) fn quit(&mut self) {
         self.side.end_for_quit(LIMITS, at(NOW));
         self.side.finish_store(&mut StopBudget::starting(Instant::now(), None));
     }

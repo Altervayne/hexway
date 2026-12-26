@@ -14,6 +14,6 @@ mod shelf_file;
 mod shelf_file_tests;
 
 pub use change::{MOST_SHELF_FILES, ShelfChange, Taken};
-pub use kinds::{is_shelf_record, name_ending, shelf_record, untrusted_shelf_file};
+pub use kinds::{is_shelf_record, name_ending, runs_something, shelf_record, untrusted_shelf_file};
 pub use record::{ShelfFile, ShelfRecord, TakenOff};
 pub use shelf_file::{ShelfStore, default_shelf_path};

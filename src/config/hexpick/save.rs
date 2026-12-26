@@ -18,19 +18,28 @@ pub enum HexpickSave {
     Saved { revision: u64, bytes: Vec<u8> },
     /// The file changed since the baseline; nothing was written.
     ChangedOnDisk { bytes: Option<Vec<u8>> },
-    Refused(SaveRefused),
-    Failed(SaveFailed),
+    /// The three that wrote nothing name the revision they were to save.
+    Refused(u64, SaveRefused),
+    Failed(u64, SaveFailed),
     /// The writer lock was not taken; nothing was read or written.
-    Locked(LockRefused),
+    Locked(u64, LockRefused),
 }
 
-impl From<SaveOutcome> for HexpickSave {
-    fn from(outcome: SaveOutcome) -> HexpickSave {
+impl HexpickSave {
+    /// The revision whose save was given up, `None` for any other outcome.
+    pub fn given_up(&self) -> Option<u64> {
+        match self {
+            HexpickSave::Refused(revision, _) | HexpickSave::Failed(revision, _) | HexpickSave::Locked(revision, _) => Some(*revision),
+            HexpickSave::Saved { .. } | HexpickSave::ChangedOnDisk { .. } => None,
+        }
+    }
+
+    fn of(attempted: u64, outcome: SaveOutcome) -> HexpickSave {
         match outcome {
             SaveOutcome::Saved { revision, bytes } => HexpickSave::Saved { revision, bytes },
             SaveOutcome::ChangedOnDisk { bytes } => HexpickSave::ChangedOnDisk { bytes },
-            SaveOutcome::Refused(refused) => HexpickSave::Refused(refused),
-            SaveOutcome::Failed(failed) => HexpickSave::Failed(failed),
+            SaveOutcome::Refused(refused) => HexpickSave::Refused(attempted, refused),
+            SaveOutcome::Failed(failed) => HexpickSave::Failed(attempted, failed),
         }
     }
 }
@@ -45,8 +54,8 @@ pub fn save_hexpick_snapshot(
     first_save_of_session: bool,
 ) -> HexpickSave {
     match WriteLock::take(&paths.settings_file) {
-        Ok(_lock) => save_snapshot(paths, snapshot, now, first_save_of_session).into(),
-        Err(refused) => HexpickSave::Locked(refused),
+        Ok(_lock) => HexpickSave::of(snapshot.revision, save_snapshot(paths, snapshot, now, first_save_of_session)),
+        Err(refused) => HexpickSave::Locked(snapshot.revision, refused),
     }
 }
 

@@ -117,6 +117,7 @@ impl AppState {
             ToolTick::HistoryUndo => self.on_history_undo_tick(),
             ToolTick::ClipboardSave => self.on_clipboard_save_timer(),
             ToolTick::ClipboardPaste => self.on_clipboard_paste_timer(),
+            ToolTick::ClipboardBoard => self.on_board_step(),
         }
     }
 
@@ -138,8 +139,7 @@ impl AppState {
         }
     }
 
-    /// Do what a system event asks; a module's own program does only what
-    /// its allow-list keeps.
+    /// Do what a system event asks; a module's own program does only what its allow-list keeps.
     pub(super) fn run_system_event(&mut self, event: SystemEvent) {
         // Quitting once a recording's file is saved, only the recorders and
         // Setup's ask are heard; the rest is let go.

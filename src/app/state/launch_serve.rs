@@ -16,6 +16,7 @@ use crate::app::request_worker::{OutcomeQueue, RequestWorker};
 use crate::app::routine::Ticket;
 use crate::app::terminal::{StoodIn, terminal_launch};
 use crate::config::TerminalChoice;
+use crate::hexboard::is_link;
 use crate::jump::{JumpItem, JumpTarget};
 use crate::platform::{
     JumpRun, LaunchOutcome, LaunchRequest, PathPresence, WorkerPoster, control_panel_turned_off, detect_shells, launch,
@@ -206,11 +207,16 @@ pub(super) fn serve(
     }
 }
 
-/// Launch `request`. A path meant as it is has to be there first: Windows may
-/// start `name.exe` in place of a `name` that is gone.
+/// Launch `request`, unless its file is gone.
 fn launch_there(request: &LaunchRequest) -> LaunchOutcome {
-    let gone = request.literal.then(|| not_found_code(&request.target)).flatten();
-    gone.map_or_else(|| launch(request), |code| LaunchOutcome::Failed { code })
+    gone_code(request).map_or_else(|| launch(request), |code| LaunchOutcome::Failed { code })
+}
+
+/// The error of a path meant as it is that is not there: Windows may start
+/// `name.exe` in place of a `name` that is gone. A link is looked for nowhere.
+pub(super) fn gone_code(request: &LaunchRequest) -> Option<u32> {
+    let is_path = request.literal && !is_link(&request.target);
+    is_path.then(|| not_found_code(&request.target)).flatten()
 }
 
 /// Decide and run a Hexway action: the shells are looked for again, so one

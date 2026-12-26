@@ -9,15 +9,16 @@
 //! Hexboard's file alone, and its rules are read back from it.
 
 // -- Crate Imports --
-use super::SettingsFile;
+use super::{SettingsFile, SideSaved};
 use super::order::Held;
 use super::side_commit::SidePart;
 use super::sides::SIDES;
+use crate::app::request_worker::take_outcomes;
 use crate::app::state::settings_window::SettingsApp;
 use crate::config::scratch::ScratchDirectory;
 use crate::config::{
-    CopyFormat, HexboardKey, HexpickKey, HexsnapKey, RulerCopy, RulerMode, RulerUnit, SettingsPaths, SnipOpens,
-    StoreOperation, countdown_operation, exclusion_operations, folder_operation, operations_by_file,
+    CopyFormat, HexboardKey, HexpickKey, HexpickSave, HexsnapKey, RulerCopy, RulerMode, RulerUnit, SettingsPaths, SnipOpens,
+    StoreOperation, countdown_operation, exclusion_operations, exclusion_record, folder_operation, operations_by_file,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
@@ -53,6 +54,49 @@ fn commit(app: &mut SettingsApp, operations: Vec<StoreOperation>) -> Vec<SidePar
 fn saved(app: &mut SettingsApp, (hexpick, hexspan): (&SettingsPaths, &SettingsPaths)) -> [String; 2] {
     (app.hexpick.writer, app.hexspan.writer, app.hexsnap.writer) = (None, None, None);
     [hexpick, hexspan].map(|paths| std::fs::read_to_string(&paths.settings_file).unwrap_or_default())
+}
+
+#[test]
+fn a_side_says_whether_its_file_holds_what_was_changed() {
+    let record = exclusion_record("vault.exe").expect("a program");
+    let scratch = ScratchDirectory::new("side_saved");
+    let mut app = sides(&scratch, &paths(&scratch, "Hexpick"), &paths(&scratch, "Hexspan"));
+    assert_eq!(app.hexboard.saved(&record, None), SideSaved::Saved);
+    commit(&mut app, exclusion_operations(&[], "vault.exe", None).expect("a program"));
+    assert_eq!(app.hexboard.saved(&record, None), SideSaved::OnItsWay);
+    // Stopped, the writer has saved and reported it.
+    app.hexboard.writer = None;
+    for outcome in take_outcomes(&app.hexboard.outcomes) {
+        let HexpickSave::Saved { revision, bytes } = outcome else { panic!("{outcome:?}") };
+        app.hexboard.session.as_mut().expect("read").saved(revision, bytes);
+    }
+    assert_eq!(app.hexboard.saved(&record, None), SideSaved::Saved);
+
+    let scratch = ScratchDirectory::new("side_newer");
+    write(&paths(&scratch, "Hexboard"), b"[hexboard]\r\nschema = 9999\r\n");
+    let mut app = sides(&scratch, &paths(&scratch, "Hexpick"), &paths(&scratch, "Hexspan"));
+    let part = commit(&mut app, exclusion_operations(&[], "vault.exe", None).expect("a program"));
+    assert!(part[0].not_saved.is_some() && app.hexboard.exclusions().len() == 1, "it holds all the same");
+    assert_eq!(app.hexboard.saved(&record, None), SideSaved::Unsaved);
+}
+
+#[test]
+fn a_save_given_up_is_told_only_of_the_changes_it_held() {
+    let scratch = ScratchDirectory::new("side_given_up");
+    let mut app = sides(&scratch, &paths(&scratch, "Hexpick"), &paths(&scratch, "Hexspan"));
+    let vault = exclusion_record("vault.exe").expect("a program");
+    let setting = HexboardKey::MaxItems.operation("40");
+    // Revision 1 sets another setting, 2 leaves the app out, 3 is another again.
+    commit(&mut app, vec![setting.clone()]);
+    commit(&mut app, exclusion_operations(&[], "vault.exe", None).expect("a program"));
+    let told = |app: &SettingsApp, given_up| (app.hexboard.saved(setting.subject(), given_up), app.hexboard.saved(&vault, given_up));
+    assert_eq!(told(&app, Some(1)), (SideSaved::OnItsWay, SideSaved::OnItsWay), "the next save holds both");
+    assert_eq!(told(&app, Some(2)), (SideSaved::Unsaved, SideSaved::Unsaved));
+
+    let bytes = app.hexboard.session.as_mut().expect("read").snapshot_unsaved().snapshot.expect("owed").bytes;
+    app.hexboard.session.as_mut().expect("read").saved(2, bytes);
+    commit(&mut app, vec![HexboardKey::MaxItems.operation("50")]);
+    assert_eq!(told(&app, Some(3)), (SideSaved::Unsaved, SideSaved::Saved), "the app was saved before");
 }
 
 #[test]

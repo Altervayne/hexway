@@ -6395,6 +6395,8 @@ read_text = Read text
 # The Page Up and Page Down keys, as their keycaps name them.
 page_up = Page Up
 page_down = Page Down
+# The Delete key.
+delete = Del
 
 [settings.shortcut_list]
 group_hexsnap = Hexsnap
@@ -7008,6 +7010,87 @@ start_keeping = Start keeping
 not_now = Not now
 # Said once, at the first copy kept.
 first_copy = Hexboard is keeping what you copy. Open it from Start.
+# What can be done with an item, on the preview's buttons and in its menu.
+copy = Copy
+pin = Pin
+unpin = Unpin
+delete = Delete
+open = Open
+# Open on a file that may start a program or a script: it stays closed.
+open_runs = Not opened: that file can run a program.
+folder = Show in folder
+paste_plain = Paste as plain text
+# In place of the key of the line above, on an image or files.
+text_only = Text only
+# {app}: the name of the app the item was copied from.
+never_from = Never keep from {app}
+# After a delete, for a few seconds, with the button beside it.
+deleted = Deleted.
+undo = Undo
+# The menu of the head's last button. The dots: a question follows.
+clear_menu = Clear history...
+everything_menu = Clear everything...
+# The menu of the head's first button.
+pause_half_hour = Pause for 30 minutes
+pause_hour = Pause for an hour
+pause_on = Pause until I turn it on
+# The question before an app is left out. {app}: its name.
+never_ask = Never keep copies from {app}?
+# The choice under it, for what the app gave already. {count}: how many items.
+never_remove[one] = Also remove its {count} item
+never_remove[other] = Also remove its {count} items
+# The button that does it, then the word that it was done. {app}: the app's name.
+never = Never keep
+# {app}: the app's name.
+never_done = No more copies kept from {app}.
+never_failed = That could not be saved. Nothing changed.
+# The settings file could not be written; nothing already kept was removed.
+never_unsaved = Not saved: it holds until Hexway closes.
+# The question before the history is cleared, its choice and its button.
+clear_ask = Clear the history? Pinned items stay.
+# The same question once the choice below is ticked.
+clear_ask_all = Clear the history, pinned items too?
+clear_pins = Also remove pinned items
+clear = Clear
+cleared = History cleared.
+# Another program holds some files of the items removed; they are tried again.
+cleared_left = Cleared. Files in use will follow soon.
+not_cleared = The history could not be cleared.
+# A clear that stopped half way: what is gone and what is not. The list names
+# the items, the key opens them.
+left_items = Only some items were erased. Try again.
+left_list = Items erased, but not the old list yet.
+left_list_and_key = Items erased, but not the list or the key.
+left_key = Items erased, but not the old key.
+# Clearing waits: a line at the top, with an OK button, says pins may be lost.
+answer_first = Answer the note at the top first.
+# The question before everything goes, what that means, and its button.
+everything_ask = Clear everything?
+everything_what = Every item, pinned ones too, is removed and Hexboard starts a new encryption key. This cannot be undone.
+everything = Clear everything
+# The lines under the head, some with a button after them. {time}: as 15:30.
+paused_until = Paused until {time}
+paused = Paused until you turn it on
+resume = Resume
+withheld = Not kept: copied from a password manager.
+# {size}: as 48 MB.
+too_large = Last copy not kept: too large ({size}).
+# Tried again until it goes.
+in_use = Not erased yet: another program is using a removed item's file.
+unsaved = Hexboard can't save right now.
+key_lost = The old history can't be opened on this account. It was set aside and a new one started.
+rebuilt = The history was damaged and put back together. Some pins may be gone.
+told = OK
+# After the limits were lowered. {count}: how many items.
+held[one] = {count} item is past your limits. Remove it?
+held[other] = {count} items are past your limits. Remove them?
+# {value}: how many items.
+held_remove = Remove {value}
+held_keep = Keep them
+# The steps the settings' Undo names after the two answers above and the eye.
+keep_limits = Keep the history limits as they were
+hide_previews = Hide previews
+pin_full = Pinned is full: 100 items or 128 MB. Unpin one first.
 
 [settings.group]
 history = History

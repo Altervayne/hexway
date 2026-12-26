@@ -87,12 +87,12 @@ pub(crate) use hexboard::test_store as hexboard_test_store;
 #[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
 pub use hexboard::{
     Exclusion, ExclusionRefused, HexboardKey, HexboardSettings, HexboardState, HexboardStateChange, HidePreviews,
-    HistoryOpens, PanelFilter, Pause, exclusion_operations, hexboard_state_path, hexboard_store_path,
+    HistoryOpens, PanelFilter, Pause, exclusion_operations, exclusion_record, hexboard_state_path, hexboard_store_path,
     load_hexboard_state, save_hexboard_state,
 };
 #[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
 pub use hexboard::{
-    BlobError, ClockMarks, ClockMove, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
+    BlobError, ClearLeft, ClockMarks, ClockMove, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
     StoreError, StoredFile, StoredFormat, WatcherLock,
 };
 pub use hexpick::HEXBOARD_FILE;
@@ -199,7 +199,7 @@ pub use state_file::{
 };
 pub use shelf::{
     MOST_SHELF_FILES, ShelfChange, ShelfFile, ShelfRecord, ShelfStore, Taken, TakenOff, default_shelf_path, is_shelf_record, name_ending,
-    shelf_record, untrusted_shelf_file,
+    runs_something, shelf_record, untrusted_shelf_file,
 };
 pub use shell_restore::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, RestoreRecord, SetAside, default_restore_path};
 pub use status::{

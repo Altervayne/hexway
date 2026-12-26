@@ -1,5 +1,5 @@
 //! The glyphs of the clipboard history: a clip holding a hexagon, a link, a
-//! palette, a covered eye and text without its formatting, on the same
+//! palette, an eye, open or covered, a shield and text without its formatting, on the same
 //! 20-unit canvas as the other tool glyphs.
 
 // -- Crate Imports --
@@ -61,6 +61,29 @@ pub(in crate::ui) const PALETTE: Glyph = glyph(&[
     Line(14.0, 12.0),
     arc(17.0, 9.0, 3.0, false),
     arc(10.0, 3.0, 7.0, false),
+    Close,
+]);
+
+/// An open eye.
+pub(in crate::ui) const EYE: Glyph = glyph(&[
+    Move(2.0, 10.0),
+    arc(18.0, 10.0, 8.9, true),
+    arc(2.0, 10.0, 8.9, true),
+    Close,
+    Move(10.0, 8.0),
+    arc(10.0, 12.0, 2.0, true),
+    arc(10.0, 8.0, 2.0, true),
+    Close,
+]);
+
+/// A shield.
+pub(in crate::ui) const SHIELD: Glyph = glyph(&[
+    Move(10.0, 2.5),
+    Line(16.0, 5.0),
+    Line(16.0, 10.0),
+    arc(10.0, 17.5, 9.0, true),
+    arc(4.0, 10.0, 9.0, true),
+    Line(4.0, 5.0),
     Close,
 ]);
 

@@ -1,16 +1,20 @@
 //! The panel's keyboard: letters go to the search and never act; the arrows,
 //! PgUp and PgDn move over the items, Home and End too while nothing is
 //! typed; Tab goes through the filters; Ctrl+Space shows one hidden item; Esc
-//! clears the search, then closes. Enter acts as it comes up, and only when
+//! clears the search, then closes. What acts on an item is in `acts`, and an
+//! open menu or ask takes every key. Enter acts as it comes up, and only when
 //! it went down here: the Enter that opened the panel from Start is let go,
 //! and nothing is pasted with it still held.
+
+// -- Std Imports --
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::lines::{FILTERS, Line, item_of};
 use super::{Armed, BoardPanel, BoardPhase};
 use crate::config::PanelFilter;
 use crate::hexboard::Kind;
-use crate::ui::controls::{TextCommand, TextEdit, text_command};
+use crate::ui::controls::TextEdit;
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 use crate::ui::status::{PanelAction, PanelOutcome};
 
@@ -21,12 +25,18 @@ impl BoardPanel {
     /// Take one key.
     pub fn on_board_key(&mut self, event: StartKeyEvent) -> PanelOutcome {
         let spent = std::mem::take(&mut self.space_spent);
+        if self.acts.ask.is_some() {
+            return self.ask_key(event);
+        }
+        if self.acts.menu.is_some() {
+            return self.menu_key(event);
+        }
         match event {
             StartKeyEvent::Character(' ') if spent => PanelOutcome::redraw(false),
             StartKeyEvent::Character(character) => self.type_character(character),
             StartKeyEvent::Pressed { key: StartKey::Enter, modifiers, repeat } => {
                 if !repeat && !modifiers.control && !modifiers.alt {
-                    self.armed = Some(Armed { plain: modifiers.shift, item: self.selected });
+                    self.armed = Some(Armed { plain: modifiers.shift, item: self.selected, at: Instant::now() });
                 }
                 PanelOutcome::redraw(false)
             }
@@ -35,7 +45,9 @@ impl BoardPanel {
                 None => PanelOutcome::redraw(false),
             },
             StartKeyEvent::Pressed { key: StartKey::Escape, repeat, .. } => self.escape(repeat),
-            StartKeyEvent::Pressed { key, modifiers, .. } if self.phase != BoardPhase::Welcome => self.command(key, modifiers),
+            StartKeyEvent::Pressed { key, modifiers, repeat } if self.phase != BoardPhase::Welcome => {
+                self.act_key(key, modifiers, repeat).unwrap_or_else(|| self.command(key, modifiers))
+            }
             StartKeyEvent::Pressed { .. } | StartKeyEvent::Released(_) => PanelOutcome::redraw(false),
         }
     }
@@ -43,7 +55,7 @@ impl BoardPanel {
     fn enter(&mut self, armed: Armed) -> PanelOutcome {
         match self.phase {
             BoardPhase::Welcome if armed.plain => PanelOutcome::redraw(false),
-            BoardPhase::Welcome => PanelOutcome::asking(PanelAction::StartKeeping),
+            BoardPhase::Welcome => self.agree(Some(armed.at)),
             BoardPhase::Waiting => {
                 self.waiting = Some(armed.plain);
                 PanelOutcome::redraw(false)
@@ -55,7 +67,7 @@ impl BoardPanel {
     /// Paste the item `id`, or its text alone when `plain`, which only a text
     /// has.
     pub(super) fn pick(&mut self, id: Option<u64>, plain: bool) -> PanelOutcome {
-        let Some(item) = id.and_then(|id| self.listed.get(id)) else {
+        let Some(item) = self.item(id) else {
             return PanelOutcome::redraw(true);
         };
         let (id, kind) = (item.id, item.kind);
@@ -101,16 +113,7 @@ impl BoardPanel {
                 self.space_spent = true;
                 self.reveal()
             }
-            _ => match text_command(key, modifiers) {
-                None | Some(TextCommand::Copy | TextCommand::Cut | TextCommand::Paste) => false,
-                Some(command) => {
-                    let applied = self.query.apply(command);
-                    if applied.text_changed {
-                        self.relist(true);
-                    }
-                    applied.changed
-                }
-            },
+            _ => return self.field_key(key, modifiers),
         })
     }
 

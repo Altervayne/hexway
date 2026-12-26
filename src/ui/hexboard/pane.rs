@@ -3,6 +3,7 @@
 //! can be done with it.
 
 // -- Crate Imports --
+use super::acts::can_open;
 use super::draw::Scene;
 use super::layout::{PREVIEW_WELL, rect};
 use super::pointer::{Target, takes_plain};
@@ -12,9 +13,14 @@ use super::{BoardFile, BoardPanel, BoardPreview, board_preview_key};
 use crate::hexboard::{Item, Kind};
 use crate::render::{Error as RenderError, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{ButtonKind, ButtonState, centred_box, control_plate, draw_button, keycap_width, wrap};
-use crate::ui::copy::{BOARD_MISSING, BOARD_NO_PREVIEW, BOARD_PASTE, BOARD_PLAIN_TEXT, KEY_ENTER};
+use crate::ui::copy::{
+    BOARD_COPY, BOARD_DELETE, BOARD_FOLDER, BOARD_MISSING, BOARD_NO_PREVIEW, BOARD_OPEN, BOARD_PASTE, BOARD_PIN, BOARD_PLAIN_TEXT, BOARD_UNPIN,
+    KEY_ENTER,
+};
 use crate::ui::glyphs::board_glyphs::PLAIN_TEXT;
+use crate::ui::glyphs::glyph_edit::{EXTERNAL, FOLDER, PIN};
 use crate::ui::glyphs::glyph_set::PAGE;
+use crate::ui::glyphs::glyph_tools::{BIN, DUPLICATE};
 use crate::ui::status::glyph_finish;
 
 const BADGE: f32 = 14.0;
@@ -142,13 +148,31 @@ impl BoardPanel {
 
     fn draw_foot(&self, context: &mut RenderContext<'_>, scene: Scene<'_>, item: &Item) -> Result<(), RenderError> {
         let layout = self.layout();
-        self.draw_keyed(context, scene, scene.at(layout.paste()), (self.catalog.text(BOARD_PASTE), Target::Paste))?;
-        // A link opens and files are shown in their folder there instead.
-        if matches!(item.kind, Kind::Link | Kind::Files) {
-            return Ok(());
+        self.draw_keyed(context, scene, scene.at(layout.paste()), (self.catalog.text(BOARD_PASTE), Target::Paste), false)?;
+        for ((target, enabled), place) in self.cell_targets(item).into_iter().zip(layout.cells()) {
+            let (glyph, words) = match target {
+                Target::Open => (&EXTERNAL, BOARD_OPEN),
+                Target::Folder => (&FOLDER, BOARD_FOLDER),
+                Target::Copy => (&DUPLICATE, BOARD_COPY),
+                Target::Pin => (&PIN, if item.pinned { BOARD_UNPIN } else { BOARD_PIN }),
+                Target::Delete => (&BIN, BOARD_DELETE),
+                _ => (&PLAIN_TEXT, BOARD_PLAIN_TEXT),
+            };
+            self.draw_cell(context, scene, scene.at(place), (glyph, self.catalog.text(words), target), !enabled)?;
         }
-        let (words, disabled) = (self.catalog.text(BOARD_PLAIN_TEXT), !takes_plain(item.kind));
-        self.draw_cell(context, scene, scene.at(layout.plain()), (&PLAIN_TEXT, words, Target::Plain), disabled)
+        Ok(())
+    }
+
+    /// The cells under the paste button for `item`, and whether each can be
+    /// used: a link opens and files are shown in their folder in the place of
+    /// the button for the text alone.
+    pub(super) fn cell_targets(&self, item: &Item) -> [(Target, bool); 4] {
+        let first = match item.kind {
+            Kind::Link => (Target::Open, can_open(item)),
+            Kind::Files => (Target::Folder, !self.missing.contains(&item.id)),
+            kind => (Target::Plain, takes_plain(kind)),
+        };
+        [first, (Target::Copy, true), (Target::Pin, true), (Target::Delete, true)]
     }
 
     /// The accent button with the Enter key at its end.
@@ -158,18 +182,20 @@ impl BoardPanel {
         scene: Scene<'_>,
         place: LogicalRect,
         (words, target): (&str, Target),
+        disabled: bool,
     ) -> Result<(), RenderError> {
-        let state = self.button_state(target);
+        let state = ButtonState { disabled, ..self.button_state(target) };
+        let ink = if disabled { scene.palette.text_disabled } else { scene.palette.on_accent };
         draw_button(context, scene.palette, self.style, place, "", ButtonKind::Accent, state)?;
         let key = self.catalog.text(KEY_ENTER);
         let (width, key_width) = (context.measure_text(words, TextStyle::CaptionStrong).width.ceil(), self.key_width(context));
         let left = (place.left + place.right - width - 8.0 - key_width) / 2.0;
         let text = LogicalRect { left, right: left + width + 1.0, ..place };
-        context.draw_text(words, TextStyle::CaptionStrong, text, scene.palette.on_accent, TextAlignment::Leading)?;
+        context.draw_text(words, TextStyle::CaptionStrong, text, ink, TextAlignment::Leading)?;
         // A chip in the button's own ink: a raised one would leave a hole in it.
         let cap = LogicalRect { left: left + width + 8.0, right: left + width + 8.0 + key_width, ..centred_box(place, 16.0) };
-        context.outline_shape(&control_plate(self.style, cap, 3.0), scene.palette.on_accent)?;
-        context.draw_text(key, TextStyle::Label, cap, scene.palette.on_accent, TextAlignment::Center)
+        context.outline_shape(&control_plate(self.style, cap, 3.0), ink)?;
+        context.draw_text(key, TextStyle::Label, cap, ink, TextAlignment::Center)
     }
 
     /// A smaller button with a glyph before its words.

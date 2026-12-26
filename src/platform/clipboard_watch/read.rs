@@ -45,6 +45,10 @@ pub struct Capture {
     pub formats: Vec<CapturedFormat>,
     /// The formats left out for their size.
     pub too_large: Vec<ClipboardFormat>,
+    /// The bytes of the largest of those, as a history would keep it.
+    pub largest_left: usize,
+    /// The clipboard's sequence number with this copy on it.
+    pub sequence: u32,
     /// The number of a history's item it names. With no format, the rest of it
     /// was to be left out.
     pub written_back: Option<u64>,
@@ -128,7 +132,10 @@ impl Reader<'_> {
                 self.capture.formats.push(CapturedFormat { format, bytes });
                 Step::Read
             }
-            Taken::TooLarge => {
+            Taken::TooLarge(bytes) => {
+                // Two bytes to a unit here, and one to most characters once kept.
+                let kept = if format == ClipboardFormat::Text { bytes / 2 } else { bytes };
+                self.capture.largest_left = self.capture.largest_left.max(kept);
                 self.capture.too_large.push(format);
                 Step::TooLarge
             }
@@ -286,6 +293,7 @@ mod tests {
         let long = "a".repeat(MOST + 1);
         let (asked, capture) = read(&offering(&long, &[Html, Rtf, Png]), EVERYTHING);
         assert_eq!((asked, capture.too_large.clone(), capture.size()), (vec![Text], vec![Text], 0));
+        assert_eq!(capture.largest_left, MOST + 1, "as many bytes as it has letters");
         assert!(!capture.is_empty());
         let heavy = FakeClipboard::with_text("a b").offering(Html, &[1; MOST + 1]).offering(Rtf, b"rtf");
         let (_, capture) = read(&heavy, EVERYTHING);
@@ -372,7 +380,7 @@ mod tests {
     fn a_debug_line_gives_sizes_and_nothing_copied() {
         let formats = vec![CapturedFormat { format: Html, bytes: b"zebra".to_vec() }];
         let capture = Capture { source: Some("app.exe".to_owned()), formats, too_large: vec![Png], ..Capture::default() };
-        let shown = format!("{:?}", Captures { captures: vec![capture], dropped: 1 });
+        let shown = format!("{:?}", Captures { captures: vec![capture], dropped: 1, withheld: None });
         // Bytes would show as numbers, the first one 122.
         assert!(!shown.contains("zebra") && !shown.contains("122"), "{shown}");
         assert!(shown.contains("Html (5 bytes)"), "{shown}");

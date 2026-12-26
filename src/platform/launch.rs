@@ -66,8 +66,8 @@ pub struct LaunchRequest {
     pub verbatim_arguments: bool,
     pub directory: Option<String>,
     pub window: LaunchWindow,
-    /// The target is one file by its path as it is: it has to be there, and
-    /// nothing in it is a variable.
+    /// The target is a link or a file's path as it is: nothing in it is a
+    /// variable, and the file has to be there.
     pub literal: bool,
 }
 

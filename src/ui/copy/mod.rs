@@ -54,8 +54,8 @@ pub use hexboard_words::*;
 pub use history_window_words::*;
 pub use history_words::*;
 pub use key_names::{
-    KEY_ALT, KEY_CTRL, KEY_ENTER, KEY_ESCAPE, KEY_SHIFT, KEY_SPACE, KEY_UP_DOWN, KEY_WIN,
-    KeyPart, chord_keys, combo_parts, install_legend, key_text, layout_legend, pointer_part, wheel_part,
+    KEY_ALT, KEY_CTRL, KEY_DELETE, KEY_ENTER, KEY_ESCAPE, KEY_SHIFT, KEY_SPACE, KEY_UP_DOWN, KEY_WIN,
+    KeyPart, chord_keys, combo_parts, install_legend, key_line, key_text, layout_legend, pointer_part, wheel_part,
     windows_shortcut,
 };
 pub use magnet_words::{ctrl_hint_words, magnet_tip};

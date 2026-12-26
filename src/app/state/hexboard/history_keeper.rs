@@ -15,10 +15,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::copy_reader::{NewItem, is_image, is_markup, read_copy, tagged};
 use super::copy_writer::{NotReady, Unsealed, write_copy};
 use super::history_clock::{HistoryClock, Moment};
-use super::history_model::HistoryModel;
+use super::history_model::{HistoryModel, Standing};
+use super::keeper_index::Erasing;
 use super::owed_changes::{Change, refresh_kinds, unless_locked};
-use crate::config::{ClockMarks, Contents, HistoryStore, WatcherLock};
-use crate::hexboard::{Item, Limits, Repeats};
+use super::person_acts::LeftCopy;
+use crate::config::{ClockMarks, Contents, HistoryStore, StoreCondition, WatcherLock};
+use crate::hexboard::{AskedLimits, Item, Limits, Repeats};
 use crate::platform::{Capture, CapturedFormat, WatchRules};
 
 /// What stays free on the disk past the item written.
@@ -58,8 +60,20 @@ pub(super) struct HistoryKeeper {
     /// The items unsealed for the clipboard in this run.
     given: HashSet<u64>,
     pub(super) held: usize,
+    /// The limits those held wait for.
+    pub(super) about: AskedLimits,
+    /// The limits the person is asked about, while some wait.
+    pub(super) asked: Option<Limits>,
     /// A store that does not write was said; it is once until it does.
     pub(super) troubled: bool,
+    /// The last write did not go, and the person is to know.
+    pub(super) unsaved: bool,
+    pub(super) erasing: Erasing,
+    /// The history before this one could not be opened, and the person was not
+    /// told yet.
+    pub(super) key_lost: bool,
+    /// The last copy left out for its size.
+    pub(super) too_large: Option<LeftCopy>,
     pub(super) model: Arc<HistoryModel>,
 }
 
@@ -73,6 +87,9 @@ impl HistoryKeeper {
     ) -> HistoryKeeper {
         let mut contents = store.load(at.utc);
         refresh_kinds(&mut contents);
+        let key_lost = contents.condition == StoreCondition::KeyLost;
+        let in_use = contents.files_left > 0;
+        let standing = Standing { in_force: contents.applied, key_lost, in_use, ..Standing::default() };
         HistoryKeeper {
             folder,
             store,
@@ -81,14 +98,20 @@ impl HistoryKeeper {
             clock: HistoryClock::of(&contents, at),
             applied: contents.applied,
             marked: contents.clock,
-            model: Arc::new(HistoryModel::following(None, &contents, 0)),
+            model: Arc::new(HistoryModel::following(None, &contents, standing)),
             contents,
             owed: Vec::new(),
             repeats: Repeats::default(),
             last: None,
             given: HashSet::new(),
             held: 0,
+            about: AskedLimits::default(),
+            asked: None,
             troubled: false,
+            unsaved: false,
+            erasing: Erasing::default(),
+            key_lost,
+            too_large: None,
         }
     }
 
@@ -104,7 +127,7 @@ impl HistoryKeeper {
             match WatcherLock::take(&self.folder) {
                 Ok(right) => {
                     self.right = Some(right);
-                    self.troubled = false;
+                    (self.troubled, self.unsaved) = (false, false);
                     self.store.set_alone(true);
                     self.reload(at);
                     self.remodel();
@@ -183,6 +206,7 @@ impl HistoryKeeper {
         let rules = (terms.rules)()?;
         let mut capture = capture.allowed_by(&rules)?;
         if !capture.too_large.iter().all(|format| is_markup(*format)) {
+            self.too_large = Some(LeftCopy { bytes: capture.largest_left as u64, sequence: capture.sequence });
             return None;
         }
         if !capture.too_large.is_empty() {
@@ -209,11 +233,13 @@ impl HistoryKeeper {
         }
         let NewItem { item, thumbnail, formats } = copy.into_item(capture.source.as_deref(), now)?;
         if item.bytes > most_bytes {
+            self.too_large = Some(LeftCopy { bytes: item.bytes, sequence: capture.sequence });
             return None;
         }
         let needed = item.bytes + thumbnail.as_ref().map_or(0, |bytes| bytes.len() as u64) + FREE_RESERVE;
         if (self.free_space)(&self.folder).is_some_and(|free| free < needed) {
             self.say("hexway: a copy is not kept in the clipboard history: the disk is almost full");
+            self.unsaved = true;
             return None;
         }
         let item = Item { used, ..item };
@@ -227,7 +253,7 @@ impl HistoryKeeper {
             }
             // A pause or an exclusion came while it was written.
             Ok(Some(item)) => {
-                self.change(Change::Withdrawn(item.id));
+                self.change(Change::Deleted(item.id));
                 self.save(now);
                 None
             }
@@ -262,11 +288,11 @@ impl HistoryKeeper {
         listed
     }
 
-    fn is_listed(&self, id: u64) -> bool {
+    pub(super) fn is_listed(&self, id: u64) -> bool {
         self.contents.entries.iter().any(|entry| entry.item.id == id)
     }
 
-    fn forget(&mut self) {
+    pub(super) fn forget(&mut self) {
         self.repeats.forget();
         self.last = None;
     }

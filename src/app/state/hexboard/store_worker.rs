@@ -6,19 +6,21 @@
 //! else and after each copy it was already given.
 
 // -- Std Imports --
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::content_reader::{Look, LookAsk, LookRead};
 use super::history_clock::Moment;
-use super::history_keeper::{HistoryKeeper, Terms};
+use super::history_keeper::HistoryKeeper;
 use super::history_model::HistoryModel;
-use super::look_worker::{LookOrder, Looks};
+use super::look_worker::Looks;
+use super::person_acts::{ActOutcome, LeftCopy, PersonAct};
 use super::pick_first::{Pick, Picks, Turns, UnsealAnswer};
 use super::standing_rules::StandingRules;
+use super::store_requests::{StoreAnswer, StoreRequest, serve};
 use crate::app::quit_bound::StopBudget;
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::workers::WorkerSpawnError;
@@ -26,51 +28,6 @@ use crate::hexboard::Limits;
 use crate::platform::{Capture, WatchRules};
 
 const WORKER_NAME: &str = "hexboard-store";
-
-enum StoreRequest {
-    /// Read the list.
-    Load,
-    /// Take the right to record; the answer names `serial`.
-    Record {
-        serial: u64,
-        at: Moment,
-    },
-    /// Recording stopped.
-    Rest {
-        at: Moment,
-    },
-    Ingest {
-        captures: Vec<Capture>,
-        /// The span of recording they were made in.
-        span: u64,
-        limits: Limits,
-        at: Moment,
-    },
-    /// Serve the pick waiting.
-    Pick,
-    /// Read what the panel shows of an item.
-    Look(LookOrder),
-    /// The item `id` was put back on the clipboard.
-    Used {
-        id: u64,
-        at: Moment,
-    },
-    /// Write what the index does not hold yet, then tell `done`.
-    Save {
-        at: Moment,
-        done: Option<Sender<()>>,
-    },
-}
-
-struct StoreAnswer {
-    /// Whether the right to record is held, and for which ask.
-    right: Option<(u64, bool)>,
-    /// A batch of captures was taken in.
-    ingested: bool,
-    unsealed: Option<UnsealAnswer>,
-    model: Arc<HistoryModel>,
-    save_in: Option<Duration>,
-}
 
 /// What the answers since the last look came to.
 #[derive(Default)]
@@ -85,6 +42,10 @@ pub(super) struct StoreNews {
     pub(super) unsealed: Option<UnsealAnswer>,
     /// What the panel asked to see.
     pub(super) looks: Vec<Look>,
+    /// What the person is to hear of their acts, oldest first.
+    pub(super) acted: Vec<ActOutcome>,
+    /// The newest copy left out for its size.
+    pub(super) too_large: Option<LeftCopy>,
 }
 
 /// How the right to record stands.
@@ -107,6 +68,8 @@ pub(super) struct StoreWorker {
     serial: u64,
     busy: bool,
     picks: Picks<Pick>,
+    /// A removal the person may still undo: the end of Hexway does it.
+    held: Arc<Mutex<Option<PersonAct>>>,
     /// What the panel asked to see.
     pub(super) looks: Looks,
 }
@@ -139,7 +102,7 @@ impl StoreWorker {
             },
         )?;
         worker.request(StoreRequest::Load);
-        Ok(StoreWorker { worker, answers, hurry, rules, right: Right::None, serial: 0, busy: false, picks, looks })
+        Ok(StoreWorker { worker, answers, hurry, rules, right: Right::None, serial: 0, busy: false, picks, held: Arc::default(), looks })
     }
 
     /// Follow `rules`, asking for the right to record under them, or giving it
@@ -194,6 +157,16 @@ impl StoreWorker {
         self.worker.request(StoreRequest::Used { id, at });
     }
 
+    /// Do `act`. Returns whether the worker takes it.
+    pub(super) fn act(&self, act: PersonAct, at: Moment) -> bool {
+        self.worker.request(StoreRequest::Act { act, at })
+    }
+
+    /// Keep `act` to be done should Hexway end now; `None` lets it go.
+    pub(super) fn hold(&self, act: Option<PersonAct>) {
+        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = act;
+    }
+
     pub(super) fn save(&self, at: Moment) {
         self.worker.request(StoreRequest::Save { at, done: None });
     }
@@ -213,6 +186,8 @@ impl StoreWorker {
                 news.free = true;
             }
             news.unsealed = answer.unsealed.or(news.unsealed);
+            news.acted.extend(answer.acted);
+            news.too_large = answer.too_large.or(news.too_large);
             news.list = Some((answer.model, answer.save_in));
         }
         news
@@ -224,13 +199,17 @@ impl StoreWorker {
     }
 
     /// What writes the index as the session ends, waiting `limit` at most: the
-    /// copies handed over before are kept first.
+    /// copies handed over before are kept first, and a removal held is done.
     pub(super) fn session_end_save(&self, limit: Duration, clock: fn() -> Moment) -> impl Fn() + 'static + use<> {
-        let (hurry, request) = (Arc::clone(&self.hurry), self.worker.requester());
+        let (hurry, held, request) = (Arc::clone(&self.hurry), Arc::clone(&self.held), self.worker.requester());
         move || {
             hurry.store(true, Ordering::SeqCst);
+            let at = clock();
+            if let Some(act) = held.lock().unwrap_or_else(PoisonError::into_inner).take() {
+                request(StoreRequest::Act { act, at });
+            }
             let (done, written) = channel();
-            if request(StoreRequest::Save { at: clock(), done: Some(done) }) {
+            if request(StoreRequest::Save { at, done: Some(done) }) {
                 let _ = written.recv_timeout(limit);
             }
         }
@@ -240,6 +219,9 @@ impl StoreWorker {
     /// written, without waiting.
     pub(super) fn signal_stop(&self, at: Moment) {
         self.hurry.store(true, Ordering::SeqCst);
+        if let Some(act) = self.held.lock().unwrap_or_else(PoisonError::into_inner).take() {
+            self.act(act, at);
+        }
         self.save(at);
         self.worker.signal_stop_after_queue();
         self.looks.signal_stop();
@@ -251,36 +233,4 @@ impl StoreWorker {
     pub(super) fn finish(&mut self, budget: &mut StopBudget) {
         self.worker.finish_by(budget.writer_deadline(Instant::now()));
     }
-}
-
-fn serve(
-    keeper: &mut HistoryKeeper,
-    request: StoreRequest,
-    turns: &mut Turns,
-    (rules, hurry): (&StandingRules, &AtomicBool),
-) -> StoreAnswer {
-    let (mut right, mut ingested, mut turn) = (None, false, None);
-    match request {
-        StoreRequest::Load => {}
-        StoreRequest::Record { serial, at } => right = Some((serial, keeper.take_right(at))),
-        StoreRequest::Rest { at } => keeper.rest(at),
-        StoreRequest::Ingest { captures, span, limits, at } => {
-            keeper.ingest(captures, &Terms { rules: &|| rules.of_span(span), limits, at, hurry });
-            ingested = true;
-        }
-        StoreRequest::Pick => turn = turns.at_pick(),
-        StoreRequest::Look(order) => turn = Some(turns.at_look(order)),
-        StoreRequest::Used { id, at } => {
-            keeper.note_use(id, at.utc);
-            keeper.remodel();
-        }
-        StoreRequest::Save { at, done } => {
-            keeper.settle(at);
-            if let Some(done) = done {
-                let _ = done.send(());
-            }
-        }
-    }
-    let unsealed = turn.and_then(|turn| turn.serve(keeper, hurry));
-    StoreAnswer { right, ingested, unsealed, model: keeper.model(), save_in: keeper.save_in() }
 }

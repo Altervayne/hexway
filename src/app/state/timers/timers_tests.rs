@@ -19,12 +19,12 @@ mod tests {
         TRAY_DRAG_REST_TIMER, SUBMENU_HOVER_TIMER, TRAY_MENU_TIMER,
     };
     use crate::app::state::timers::tool_timers::{
-        CLIPBOARD_PASTE_TIMER, CLIPBOARD_SAVE_TIMER, HISTORY_UNDO_TIMER, RECORDING_TIMER, ToolTick,
+        CLIPBOARD_BOARD_TIMER, CLIPBOARD_PASTE_TIMER, CLIPBOARD_SAVE_TIMER, HISTORY_UNDO_TIMER, RECORDING_TIMER, ToolTick,
     };
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 63] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 64] = [
         (GLASS_TIMER, TimerTick::Surface(SurfaceTick::Glass)),
         (PEEK_TIMER, TimerTick::Surface(SurfaceTick::Peek)),
         (BAR_RETRY_TIMER, TimerTick::Surface(SurfaceTick::BarRetry)),
@@ -32,6 +32,7 @@ mod tests {
         (HISTORY_UNDO_TIMER, TimerTick::Tool(ToolTick::HistoryUndo)),
         (CLIPBOARD_SAVE_TIMER, TimerTick::Tool(ToolTick::ClipboardSave)),
         (CLIPBOARD_PASTE_TIMER, TimerTick::Tool(ToolTick::ClipboardPaste)),
+        (CLIPBOARD_BOARD_TIMER, TimerTick::Tool(ToolTick::ClipboardBoard)),
         (EDITOR_TIP_TIMER, TimerTick::EditorTip),
         (CONVERTER_TIP_TIMER, TimerTick::ConverterTip),
         (CONVERTER_JUMP_TIMER, TimerTick::ConverterJump),

@@ -93,6 +93,7 @@ impl HexboardKey {
 
     /// The operation that takes this key out of the file, so its default
     /// applies again.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing sets a value back to its default yet"))]
     pub fn removal(self) -> StoreOperation {
         StoreOperation::RemoveKey { section: self.section().to_owned(), key: self.name().to_owned() }
     }

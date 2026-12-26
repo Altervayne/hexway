@@ -10,7 +10,7 @@
 use super::item::{HEAD_CHARS, Kind};
 
 /// The version of the rules that derive a kind from text.
-pub const CLASSIFIER: u8 = 1;
+pub const CLASSIFIER: u8 = 2;
 const LONGEST_LINK: usize = 2048;
 /// Longer text is never handed to the colour recognizer.
 const LONGEST_COLOUR: usize = 64;
@@ -98,10 +98,11 @@ fn after_scheme<'a>(text: &'a str, scheme: &str) -> Option<&'a str> {
     start.eq_ignore_ascii_case(scheme).then(|| &text[scheme.len()..])
 }
 
-/// Whether the trimmed `text` is one web, mail or file address.
-fn is_link(text: &str) -> bool {
+/// Whether the trimmed `text` is one web or mail address. One of a file, or of
+/// any program's own scheme, is text: opening it could run something.
+pub fn is_link(text: &str) -> bool {
     text.chars().take(LONGEST_LINK + 1).count() <= LONGEST_LINK
-        && ["http://", "https://", "mailto:", "file:"]
+        && ["http://", "https://", "mailto:"]
             .iter()
             .any(|scheme| after_scheme(text, scheme).is_some_and(|rest| !rest.is_empty()))
 }
@@ -217,12 +218,12 @@ mod tests {
 
     #[test]
     fn one_address_is_a_link() {
-        for text in ["http://a.example", " HTTPS://a.example/x?y=1\r\n", "mailto:a@b.c", "file:///C:/x"] {
+        for text in ["http://a.example", " HTTPS://a.example/x?y=1\r\n", "mailto:a@b.c"] {
             assert_eq!(of_text(text), Some(Kind::Link), "{text:?}");
         }
         let longest = format!("https://{}", "a".repeat(2040));
         assert_eq!(of_text(&longest), Some(Kind::Link));
-        for text in ["http://", "see http://a.b", "http://a.b\nmore", "ftp://a.b", "www.a.b", &format!("{longest}a")] {
+        for text in ["http://", "see http://a.b", "http://a.b\nmore", "ftp://a.b", "file:///C:/x", "ms-settings:about", "www.a.b", &format!("{longest}a")] {
             assert_eq!(of_text(text), Some(Kind::Text), "{text:?}");
         }
     }
@@ -305,7 +306,8 @@ mod tests {
 
     #[test]
     fn a_new_rule_reads_the_kept_text_again() {
-        assert_eq!(CLASSIFIER, 1, "a changed rule raises it");
+        assert_eq!(CLASSIFIER, 2, "a changed rule raises it");
+        assert_eq!(reclassify(Kind::Link, "file:///C:/x", colour), Kind::Text);
         assert_eq!(reclassify(Kind::Text, "http://a.b", colour), Kind::Link);
         assert_eq!(reclassify(Kind::Link, "#F28C28", colour), Kind::Colour);
         assert_eq!(reclassify(Kind::Colour, "words", colour), Kind::Text);

@@ -171,6 +171,13 @@ impl Contents {
         }
     }
 
+    /// Pin the listed item `id`, or take its pin away.
+    pub fn pin(&mut self, id: u64, pinned: bool) {
+        for entry in self.entries.iter_mut().filter(|entry| entry.item.id == id) {
+            entry.item.pinned = pinned;
+        }
+    }
+
     /// Bring the times past `now`, noted under a clock that ran ahead, back to
     /// it.
     pub fn bring_back(&mut self, now: u64) {

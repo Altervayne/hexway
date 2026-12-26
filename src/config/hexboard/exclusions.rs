@@ -161,8 +161,7 @@ pub fn exclusion_operations(
     if exclusions.len() >= MOST_EXCLUSIONS {
         return Err(ExclusionRefused::Full);
     }
-    let id = sha256_hex(process.to_lowercase().as_bytes())[..ID_DIGITS].to_ascii_lowercase();
-    let section = format!("{EXCLUDE_CLASS}.{id}");
+    let section = record_of(&process);
     let mut lines = vec![format!("[{section}]"), format!("{KEY_PROCESS} = {process}")];
     let shown: String = name.unwrap_or_default().chars().filter(|character| !character.is_control()).collect();
     if !shown.trim().is_empty() {
@@ -170,6 +169,16 @@ pub fn exclusion_operations(
     }
     lines.push(format!("{KEY_ORDER} = {}", exclusions.len() + 1));
     Ok(vec![StoreOperation::InsertRecord { section, lines, after: None }])
+}
+
+/// The record that leaves `process` out, `None` when it names no program.
+pub fn exclusion_record(process: &str) -> Option<String> {
+    program_name(process.trim()).ok().map(|process| record_of(&process))
+}
+
+fn record_of(process: &str) -> String {
+    let id = sha256_hex(process.to_lowercase().as_bytes())[..ID_DIGITS].to_ascii_lowercase();
+    format!("{EXCLUDE_CLASS}.{id}")
 }
 
 // #########

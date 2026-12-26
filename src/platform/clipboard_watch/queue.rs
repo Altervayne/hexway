@@ -22,6 +22,9 @@ pub struct Captures {
     /// How many copies the rules allow were lost since the last take: too many
     /// waited, another program kept the clipboard, or theirs did not answer.
     pub dropped: u64,
+    /// The sequence number of the last copy its own program asked to keep out,
+    /// when one came since the last take.
+    pub withheld: Option<u32>,
 }
 
 #[derive(Default)]
@@ -29,6 +32,7 @@ pub(super) struct CaptureQueue {
     waiting: VecDeque<(Capture, Origin)>,
     bytes: usize,
     dropped: u64,
+    withheld: Option<u32>,
 }
 
 impl CaptureQueue {
@@ -59,6 +63,11 @@ impl CaptureQueue {
         self.dropped += 1;
     }
 
+    /// Note that the copy numbered `sequence` was kept out by its own program.
+    pub(super) fn withhold(&mut self, sequence: u32) {
+        self.withheld = Some(sequence);
+    }
+
     /// Remove what `rules` leave out, counted nowhere. Returns whether
     /// anything went.
     pub(super) fn keep_within(&mut self, rules: &WatchRules) -> bool {
@@ -75,8 +84,8 @@ impl CaptureQueue {
     }
 
     pub(super) fn take(&mut self) -> Captures {
-        let CaptureQueue { waiting, dropped, .. } = std::mem::take(self);
-        Captures { captures: waiting.into_iter().map(|(capture, origin)| Capture { origin, ..capture }).collect(), dropped }
+        let CaptureQueue { waiting, dropped, withheld, .. } = std::mem::take(self);
+        Captures { captures: waiting.into_iter().map(|(capture, origin)| Capture { origin, ..capture }).collect(), dropped, withheld }
     }
 }
 

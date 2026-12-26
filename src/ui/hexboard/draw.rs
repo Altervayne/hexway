@@ -1,5 +1,5 @@
-//! Drawing the panel: the chrome, the head with its field and filters, the
-//! line of a presentation, then the list and the preview side by side, or the
+//! Drawing the panel: the chrome, the head with its field, buttons and
+//! filters, the lines under it, then the list and the preview side by side, or the
 //! sheet that stands in their place.
 
 // -- Crate Imports --
@@ -11,10 +11,12 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LayerKey, LayerPainter, LayerScene, LogicalPoint, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
 };
-use crate::ui::controls::{ChipLook, FieldLayout, FieldLook, centred_box, chip_chord, draw_text_field};
-use crate::ui::copy::{BOARD_PRESENTING, BOARD_PRESENTING_KEY, BOARD_SEARCH, KEY_CTRL, KEY_SPACE, KeyPart};
-use crate::ui::glyphs::board_glyphs::EYE_OFF;
+use crate::ui::controls::{FieldLayout, FieldLook, centred_box, control_plate, draw_text_field};
+use crate::ui::copy::BOARD_SEARCH;
+use crate::ui::glyphs::board_glyphs::{EYE, EYE_OFF};
+use crate::ui::glyphs::glyph_edit::MORE;
 use crate::ui::glyphs::glyph_set::SEARCH;
+use crate::ui::glyphs::status_glyphs::{PAUSE, PLAY};
 use crate::ui::status::glyph_finish;
 
 /// How far before the placeholder the caret of an empty field stands.
@@ -59,10 +61,13 @@ impl BoardPanel {
         self.frame.draw_under(context, palette, self.style, panel)?;
         if self.phase == BoardPhase::Welcome {
             self.draw_welcome(context, scene)?;
+            self.draw_toasts(context, scene)?;
         } else {
             self.draw_head(context, scene)?;
-            self.draw_notice(context, scene)?;
+            self.draw_head_lines(context, scene)?;
             self.draw_body(context, scene)?;
+            self.draw_toasts(context, scene)?;
+            self.draw_over_all(context, scene)?;
         }
         self.frame.draw_over(context, palette, self.style, panel)
     }
@@ -71,8 +76,8 @@ impl BoardPanel {
         if self.lines.is_empty() {
             return if self.phase == BoardPhase::Waiting && !self.is_late() { Ok(()) } else { self.draw_nothing(context, scene) };
         }
-        let (list, line) = self.layout().list();
-        self.draw_list(context, scene, list)?;
+        let (_, line) = self.layout().list();
+        self.draw_list(context, scene)?;
         context.fill_rect(scene.at(line), scene.palette.stroke_subtle)?;
         self.draw_pane(context, scene)
     }
@@ -100,6 +105,7 @@ impl BoardPanel {
             context.fill_rect(caret, palette.accent)?;
             self.field_drawn.replace(Some(shown.layout));
         }
+        self.draw_head_icons(context, scene)?;
         self.draw_filters(context, scene)?;
         context.fill_rect(scene.at(self.layout().head_line()), palette.stroke_subtle)
     }
@@ -131,29 +137,29 @@ impl BoardPanel {
         Ok(())
     }
 
-    /// The line that says why nothing shows, and the key that shows one.
-    fn draw_notice(&self, context: &mut RenderContext<'_>, scene: Scene<'_>) -> Result<(), RenderError> {
-        let Some(line) = self.layout().notice_line().map(|line| scene.at(line)) else {
-            return Ok(());
-        };
-        let ink = scene.lit;
-        context.fill_rect(line, scene.palette.surface_control)?;
-        context.fill_rect(LogicalRect { top: line.bottom - 1.0, ..line }, scene.palette.stroke_subtle)?;
-        let glyph = LogicalRect { left: line.left + 12.0, right: line.left + 26.0, ..centred_box(line, 14.0) };
-        context.stroke_glyph(&EYE_OFF, glyph, ink.text_secondary, glyph_finish(self.style))?;
-        let mut left = glyph.right + 8.0;
-        let mut say = |context: &mut RenderContext<'_>, text: &str, color| {
-            let width = context.measure_text(text, TextStyle::Caption).width.ceil() + 1.0;
-            let place = LogicalRect { left, right: left + width, ..line };
-            left = place.right;
-            context.draw_text(text, TextStyle::Caption, place, color, TextAlignment::Leading).map(|()| place.right)
-        };
-        say(context, self.catalog.text(BOARD_PRESENTING), ink.text_primary)?;
-        let dash = say(context, " - ", ink.text_tertiary)?;
-        let keys = [KEY_CTRL, KEY_SPACE].map(|key| KeyPart { text: self.catalog.text(key).to_owned(), pointer: None });
-        let chord = chip_chord(context, (ink, self.style), &keys, (dash + 4.0, (line.top + line.bottom) / 2.0), ChipLook::LIST)?;
-        let rest = LogicalRect { left: chord + 6.0, right: line.right - 12.0, ..line };
-        context.draw_text(self.catalog.text(BOARD_PRESENTING_KEY), TextStyle::Caption, rest, ink.text_tertiary, TextAlignment::Leading)
+    /// The pause, the previews and the menu, at the field's right. The first
+    /// two are lit while they are on.
+    fn draw_head_icons(&self, context: &mut RenderContext<'_>, scene: Scene<'_>) -> Result<(), RenderError> {
+        let paused = self.notes.paused.is_some();
+        let icons = [
+            (if paused { &PLAY } else { &PAUSE }, Target::Pause, paused, self.notes.off),
+            (if self.hidden { &EYE_OFF } else { &EYE }, Target::Eye, self.hidden, false),
+            (&MORE, Target::More, false, false),
+        ];
+        for ((glyph, target, on, off), place) in icons.into_iter().zip(self.layout().head_icons()) {
+            let (place, hovered) = (scene.at(place), self.hovered == Some(target) && !off);
+            let (plate, ink) = match () {
+                () if off => (None, scene.palette.text_disabled),
+                () if on => (Some(scene.palette.accent_wash), scene.palette.written.accent),
+                () if hovered => (Some(scene.palette.surface_pressed), scene.lit.text_primary),
+                () => (None, scene.palette.text_secondary),
+            };
+            if let Some(plate) = plate {
+                context.fill_shape(&control_plate(self.style, place, 6.0), Fill::Solid(plate))?;
+            }
+            context.stroke_glyph(glyph, centred_box(place, 16.0), ink, glyph_finish(self.style))?;
+        }
+        Ok(())
     }
 }
 

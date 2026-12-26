@@ -18,7 +18,8 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::owner::{Owner, clipboard_owner, clipboard_owner_hung, front_program, in_remote_session, window_answers};
-use crate::platform::clipboard::{HISTORY_ALLOWED, clipboard_sequence};
+use crate::platform::clipboard::clipboard_sequence;
+use crate::platform::clipboard::reach::{HISTORY_ALLOWED, MONITORS_EXCLUDED};
 use crate::platform::most_recent_error_code;
 
 /// The formats the history reads. Every one is a block of memory.
@@ -47,7 +48,8 @@ pub(super) enum Marker {
 /// What came of reading one format.
 pub(super) enum Taken {
     Bytes(Vec<u8>),
-    TooLarge,
+    /// How many bytes it has.
+    TooLarge(usize),
     Unreadable,
 }
 
@@ -117,7 +119,7 @@ impl WindowsClipboard {
             html: registered(w!("HTML Format"))?,
             rtf: registered(w!("Rich Text Format"))?,
             png: registered(w!("PNG"))?,
-            monitors_excluded: registered(w!("ExcludeClipboardContentFromMonitorProcessing"))?,
+            monitors_excluded: registered(MONITORS_EXCLUDED)?,
             viewers_ignored: registered(w!("Clipboard Viewer Ignore"))?,
             history_allowed: registered(HISTORY_ALLOWED)?,
         })
@@ -279,7 +281,7 @@ fn content_of(format: ClipboardFormat, bytes: &[u8]) -> &[u8] {
 fn taken(format: ClipboardFormat, block: &[u8], most: usize) -> Taken {
     let content = content_of(format, block);
     if content.len() > most {
-        return Taken::TooLarge;
+        return Taken::TooLarge(content.len());
     }
     let mut copy = Vec::new();
     if copy.try_reserve_exact(content.len()).is_err() {

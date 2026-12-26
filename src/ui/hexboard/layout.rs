@@ -30,7 +30,6 @@ const TRACK_INSET: f32 = 3.0;
 const CELL_PADDING: f32 = 8.0;
 const CELL_GAP: f32 = 2.0;
 const HEAD: f32 = 81.0;
-const NOTICE: f32 = 29.0;
 
 pub(super) const ROW: f32 = 40.0;
 pub(super) const GROUP: f32 = 24.0;
@@ -48,6 +47,8 @@ const CELL: f32 = 28.0;
 const FOOT_GAP: f32 = 6.0;
 /// The paste button over two rows of two cells.
 const FOOT: f32 = PASTE + (FOOT_GAP + CELL) * 2.0;
+const ICON: f32 = 28.0;
+const ICON_GAP: f32 = 4.0;
 
 /// The welcome: its padding, and the widest its words run.
 pub(super) const WELCOME_SIDE: f32 = 28.0;
@@ -60,12 +61,11 @@ const BUTTON_GAP: f32 = 8.0;
 const THUMB_WIDTH: f32 = 4.0;
 const THUMB_LEAST: f32 = 24.0;
 
-/// A panel of `size`, with the line of a presentation under its head when
-/// `notice`.
+/// A panel of `size`, with lines `notice` high under its head.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Layout {
     pub(super) size: LogicalSize,
-    pub(super) notice: bool,
+    pub(super) notice: f32,
 }
 
 pub(super) fn rect(left: f32, top: f32, width: f32, height: f32) -> LogicalRect {
@@ -104,15 +104,21 @@ impl Layout {
         rect(0.0, HEAD - 1.0, self.size.width, 1.0)
     }
 
-    /// The line of a presentation, when there is one.
-    pub(super) fn notice_line(&self) -> Option<LogicalRect> {
-        self.notice.then(|| rect(0.0, HEAD, self.size.width, NOTICE))
+    /// Where the lines under the head lie.
+    pub(super) fn notice_area(&self) -> LogicalRect {
+        rect(0.0, HEAD, self.size.width, self.notice)
+    }
+
+    /// The head's three buttons, from the left.
+    pub(super) fn head_icons(&self) -> [LogicalRect; 3] {
+        let top = HEAD_PADDING + (FIELD_HEIGHT - ICON) / 2.0;
+        let left = self.size.width - HEAD_PADDING - ICON * 3.0 - ICON_GAP * 2.0;
+        [0.0, 1.0, 2.0].map(|index| rect(left + (ICON + ICON_GAP) * index, top, ICON, ICON))
     }
 
     /// What lies under the head and its line.
     pub(super) fn body(&self) -> LogicalRect {
-        let top = if self.notice { HEAD + NOTICE } else { HEAD };
-        LogicalRect { left: 0.0, top, right: self.size.width, bottom: self.size.height }
+        LogicalRect { left: 0.0, top: HEAD + self.notice, right: self.size.width, bottom: self.size.height }
     }
 
     /// The list, and the line at its right.
@@ -152,11 +158,12 @@ impl Layout {
         rect(pane.left, pane.bottom - FOOT, pane.width(), PASTE)
     }
 
-    /// The cell under it at the left, where a text is pasted without its
-    /// formatting. Three more cells of its size have their place around it.
-    pub(super) fn plain(&self) -> LogicalRect {
+    /// The four cells under it, two by two.
+    pub(super) fn cells(&self) -> [LogicalRect; 4] {
         let paste = self.paste();
-        rect(paste.left, paste.bottom + FOOT_GAP, (paste.width() - FOOT_GAP) / 2.0, CELL)
+        let width = (paste.width() - FOOT_GAP) / 2.0;
+        [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+            .map(|(across, down)| rect(paste.left + (width + FOOT_GAP) * across, paste.bottom + FOOT_GAP + (CELL + FOOT_GAP) * down, width, CELL))
     }
 
     /// The welcome's two buttons, whose words are `not_now` and `start` wide,
@@ -237,7 +244,7 @@ mod tests {
     use crate::ui::copy::{BOARD_PINNED, BOARD_RECENT};
     use crate::ui::hexboard::lines::Line;
 
-    const LAYOUT: Layout = Layout { size: BOARD_SIZE, notice: false };
+    const LAYOUT: Layout = Layout { size: BOARD_SIZE, notice: 0.0 };
 
     fn lines(count: u64) -> Vec<Line> {
         let mut lines = vec![Line::Group(BOARD_PINNED), Line::Item(1), Line::Group(BOARD_RECENT)];
@@ -250,16 +257,16 @@ mod tests {
         let ((list, line), pane, (facts, view)) = (LAYOUT.list(), LAYOUT.pane(), LAYOUT.facts_and_view());
         assert_eq!((list.left, line.right, pane.left, pane.right), (0.0, 348.0, 360.0, 688.0));
         assert_eq!((list.top, list.bottom), (81.0, 500.0));
-        assert!(facts.bottom < view.top && view.bottom < LAYOUT.paste().top && LAYOUT.plain().bottom < pane.bottom);
-        assert!(LAYOUT.field().right <= BOARD_SIZE.width - 96.0 - 8.0);
-        let noticed = Layout { notice: true, ..LAYOUT };
+        assert!(facts.bottom < view.top && view.bottom < LAYOUT.paste().top && LAYOUT.cells()[3].bottom <= pane.bottom);
+        assert!(LAYOUT.field().right <= LAYOUT.head_icons()[0].left - 4.0 && LAYOUT.head_icons()[2].right == 692.0);
+        let noticed = Layout { notice: 29.0, ..LAYOUT };
         assert_eq!(noticed.body().top - LAYOUT.body().top, 29.0);
         assert_eq!(noticed.paste(), LAYOUT.paste());
     }
 
     #[test]
     fn a_narrow_screen_keeps_both_halves() {
-        let narrow = Layout { size: crate::render::LogicalSize { width: 480.0, height: 300.0 }, notice: true };
+        let narrow = Layout { size: crate::render::LogicalSize { width: 480.0, height: 300.0 }, notice: 41.0 };
         assert!(narrow.list().0.width() > 200.0 && narrow.pane().width() > 200.0);
     }
 

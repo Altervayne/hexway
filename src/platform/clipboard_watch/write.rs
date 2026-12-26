@@ -23,7 +23,8 @@ use super::read::CapturedFormat;
 use super::source::{ClipboardFormat, ClipboardSource, Opened, WindowsClipboard, is_offered, registered, with_block};
 use super::watch_loop::{GIVEN_UP, OPEN_PAUSES, Woken};
 use crate::platform::capture::{CLIPBOARD_HELD, CopyFailure, open_with_schedule};
-use crate::platform::clipboard::{CLOUD_UPLOAD, ClipboardBlock, HISTORY_ALLOWED};
+use crate::platform::clipboard::ClipboardBlock;
+use crate::platform::clipboard::reach::{CLOUD_UPLOAD, HISTORY_ALLOWED};
 use crate::platform::{Error, most_recent_error_code};
 
 /// Holds the number of the item, eight bytes.

@@ -18,14 +18,14 @@ pub(super) const BARE: StartModifiers = StartModifiers { shift: false, control: 
 const SHIFT: StartModifiers = StartModifiers { shift: true, ..BARE };
 pub(super) const CONTROL: StartModifiers = StartModifiers { control: true, ..BARE };
 
-fn panel() -> BoardPanel {
+pub(super) fn panel() -> BoardPanel {
     let mut panel = sample_panel(BarStyle::Premium, Catalog::english());
     fit(&mut panel);
     panel
 }
 
 /// Every letter eight DIPs wide.
-fn fit(panel: &mut BoardPanel) {
+pub(super) fn fit(panel: &mut BoardPanel) {
     panel.fit_within(LogicalSize { width: 2000.0, height: 2000.0 });
     panel.fit_text(&|text, _| text.chars().count() as f32 * 8.0);
 }
@@ -50,7 +50,7 @@ pub(super) fn pasted(id: u64, plain: bool) -> Option<PanelAction> {
 }
 
 /// The middle of the row of `id`, in the window.
-fn row(panel: &BoardPanel, id: u64) -> LogicalPoint {
+pub(super) fn row(panel: &BoardPanel, id: u64) -> LogicalPoint {
     let line = panel.lines.iter().position(|line| *line == super::lines::Line::Item(id)).expect("listed");
     let place = panel.layout().line_rects(&panel.lines, panel.scroll).nth(line).expect("placed");
     LogicalPoint { x: panel.origin().x + 100.0, y: panel.origin().y + (place.top + place.bottom) / 2.0 }
@@ -147,8 +147,8 @@ fn an_image_or_files_have_no_text_alone_and_files_that_are_gone_are_said_to_be()
     }
     panel.select(Some(MISSING));
     assert_eq!(enter(&mut panel, BARE), None);
-    assert_eq!(panel.said.map(|(words, _)| words), Some(BOARD_FILE_GONE));
-    assert!(!panel.tick(CLOCK) && panel.tick(CLOCK) && panel.said.is_none(), "for a moment");
+    assert_eq!(panel.said.as_ref().map(|(words, _)| words.as_str()), Some(Catalog::english().text(BOARD_FILE_GONE)));
+    assert!((0..3).all(|_| !panel.tick(CLOCK)) && panel.tick(CLOCK) && panel.said.is_none(), "for a moment");
 }
 
 // ###############

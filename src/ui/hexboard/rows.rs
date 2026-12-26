@@ -32,7 +32,7 @@ const SWATCH: f32 = 20.0;
 const TAG_HEIGHT: f32 = 16.0;
 
 impl BoardPanel {
-    pub(super) fn draw_list(&self, context: &mut RenderContext<'_>, scene: Scene<'_>, list: LogicalRect) -> Result<(), RenderError> {
+    pub(super) fn draw_list(&self, context: &mut RenderContext<'_>, scene: Scene<'_>) -> Result<(), RenderError> {
         let layout = self.layout();
         let in_view = layout.lines_in_view(&self.lines, self.scroll);
         context.with_clip(scene.at(layout.rows_seen()), |context| {
@@ -55,7 +55,7 @@ impl BoardPanel {
             };
             context.fill_shape(&shape, Fill::Solid(scene.palette.stroke_strong))?;
         }
-        self.draw_said(context, scene, scene.at(list))
+        Ok(())
     }
 
     fn draw_group(&self, context: &mut RenderContext<'_>, scene: Scene<'_>, name: TextKey, place: LogicalRect) -> Result<(), RenderError> {
@@ -156,23 +156,6 @@ impl BoardPanel {
         context.fill_rect(LogicalRect { top: wash.bottom - pixel, ..wash }, palette.accent)?;
         context.draw_text(&text[start..end], TextStyle::BodyStrong, LogicalRect { right: hit.right + 1.0, ..hit }, ink, TextAlignment::Leading)?;
         context.draw_text(&text[end..], TextStyle::Body, LogicalRect { left: hit.right, ..line }, ink, TextAlignment::Leading)
-    }
-
-    /// Why an item was not pasted, over the list's foot.
-    fn draw_said(&self, context: &mut RenderContext<'_>, scene: Scene<'_>, list: LogicalRect) -> Result<(), RenderError> {
-        let Some((words, _)) = self.said else {
-            return Ok(());
-        };
-        let opaque = self.frame.glass.as_deref().map_or(scene.palette, |glass| &glass.opaque);
-        let words = self.catalog.text(words);
-        let room = list.width() - ROW_PADDING * 2.0;
-        let width = (context.measure_text(words, TextStyle::Caption).width.ceil() + 21.0).min(room);
-        let chip = rect(list.left + (list.width() - width) / 2.0, list.bottom - 44.0, width, 32.0);
-        let shape = control_plate(self.style, chip, 6.0);
-        context.fill_shape(&shape, Fill::Solid(opaque.surface_raised))?;
-        context.outline_shape(&shape, opaque.stroke_strong)?;
-        let text = LogicalRect { left: chip.left + 10.0, right: chip.right - 10.0, ..chip };
-        context.draw_text(words, TextStyle::Caption, text, opaque.text_primary, TextAlignment::Leading)
     }
 }
 

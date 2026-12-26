@@ -173,6 +173,7 @@ mod tick_work;
 mod timers;
 mod topology;
 mod tray;
+mod undo_clock;
 mod unmatched_monitors;
 mod watch_menu;
 mod watch_restart;

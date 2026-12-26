@@ -22,9 +22,12 @@ pub(super) enum Change {
     Used { id: u64, at: u64 },
     /// The clock is right again: no time is past this one.
     BroughtBack(u64),
+    /// Taken out by a limit.
     Removed(u64),
-    /// Written though it was not to be kept.
-    Withdrawn(u64),
+    /// Gone whatever the list reads as: the person deleted it, or it was
+    /// written though it was not to be kept.
+    Deleted(u64),
+    Pinned { id: u64, on: bool },
 }
 
 impl Change {
@@ -37,7 +40,8 @@ impl Change {
             // The list may read as rebuilt since the limits were applied, and
             // then the item may have been a pinned one.
             Change::Removed(_) if contents.condition == StoreCondition::Rebuilt => {}
-            Change::Removed(id) | Change::Withdrawn(id) => contents.delete(*id),
+            Change::Pinned { id, on } => contents.pin(*id, *on),
+            Change::Removed(id) | Change::Deleted(id) => contents.delete(*id),
         }
     }
 }

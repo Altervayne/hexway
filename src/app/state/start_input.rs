@@ -23,6 +23,8 @@ pub(super) enum PasteTarget {
     Flyout,
     /// The text box of the Hexsnap editor with this serial.
     Editor(u32),
+    /// The search field of the clipboard history.
+    Board,
 }
 
 impl AppState {
@@ -101,6 +103,7 @@ impl AppState {
                 }
             }
             Some((PasteTarget::Editor(serial), text)) => self.paste_in_snap_editor(serial, &text),
+            Some((PasteTarget::Board, text)) => self.paste_in_board(&text),
             _ => {}
         }
     }

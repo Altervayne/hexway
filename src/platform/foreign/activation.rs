@@ -189,9 +189,15 @@ fn win32_code(hresult: u32) -> u32 {
 }
 
 /// The trace line for one grant: the process, whose it is, the file it runs,
-/// and whether Windows took the grant.
+/// and whether Windows took the grant. An address opened is not written,
+/// whatever its scheme; one of the shell's own places names an app.
 fn grant_line(process_id: u32, role: &str, program: &str, error: Option<u32>) -> String {
-    let file = program.rsplit(['\\', '/']).next().unwrap_or(program);
+    let is_scheme = |scheme: &str| {
+        let named = scheme.chars().all(|character| character.is_ascii_alphanumeric() || "+-.".contains(character));
+        named && scheme.len() > 1 && !scheme.eq_ignore_ascii_case("shell")
+    };
+    let is_address = program.contains("://") || program.trim_start().split_once(':').is_some_and(|(scheme, _)| is_scheme(scheme));
+    let file = if is_address { "address" } else { program.rsplit(['\\', '/']).next().unwrap_or(program) };
     match error {
         None => format!("{role} pid {process_id} ({file}): allowed"),
         Some(code) => format!("{role} pid {process_id} ({file}): refused, error {code}"),
@@ -280,6 +286,15 @@ mod tests {
             grant_line(42, "launched process", path, Some(5)),
             "launched process pid 42 (Discord.exe): refused, error 5"
         );
+        for address in [
+            "https://a.example/reset/secret", "HTTPS://a.example/secret", "mailto:a@b.example", "MAILTO:a@b.example", " MailTo:a@b.example?subject=x/y",
+            "tel:+1555", "ms-settings:about", "FILE:///C:/secret.txt", "data:text/plain,secret",
+        ] {
+            assert_eq!(grant_line(42, "launched process", address, None), "launched process pid 42 (address): allowed", "{address}");
+        }
+        for (place, named) in [(r"shell:AppsFolder\Maker.App_1!App", "Maker.App_1!App"), (r"c:notes.txt", "c:notes.txt")] {
+            assert_eq!(grant_line(42, "launched process", place, None), format!("launched process pid 42 ({named}): allowed"));
+        }
     }
 
     #[test]

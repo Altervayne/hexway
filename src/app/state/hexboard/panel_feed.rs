@@ -14,6 +14,7 @@ use super::panel_open::StartStand;
 use crate::app::module_history::ThumbBook;
 use crate::calendar::{ZoneProvider, wall_of_instant};
 use crate::config::{HidePreviews, PanelFilter};
+use crate::locale::TextKey;
 use crate::platform::{ImagePixels, Monitor, WindowsZones, escape_key_held, presenting_known, presenting_now};
 use crate::render::{DpiScale, LogicalSize};
 use crate::ui::{
@@ -24,6 +25,12 @@ use crate::ui::{
 pub(super) struct BoardSide {
     /// The filter chosen last.
     pub(super) filter: PanelFilter,
+    /// The filter the state's file holds, once it was read.
+    pub(super) saved_filter: Option<PanelFilter>,
+    /// What hid the previews before the panel hid them all.
+    pub(super) shown_before: Option<HidePreviews>,
+    /// Whether the panel's own timer runs.
+    pub(super) stepping: bool,
     /// The screen it is centred on, when it opened from no bar.
     pub(super) screen: Option<Monitor>,
     /// Where Start stood as it closed for the run under way.
@@ -34,6 +41,8 @@ pub(super) struct BoardSide {
     pub(super) dpi: u32,
     /// The person agreed to keep copies, and none has come since.
     pub(super) first_copy_due: bool,
+    /// What was not done as the panel had closed, to be said as it opens.
+    pub(super) unsaid: Option<TextKey>,
     /// What the store read for it and is not taken yet.
     pub(super) looks: Vec<Look>,
     thumbs: ThumbBook,
@@ -45,11 +54,15 @@ impl Default for BoardSide {
     fn default() -> BoardSide {
         BoardSide {
             filter: PanelFilter::All,
+            saved_filter: None,
+            shown_before: None,
+            stepping: false,
             screen: None,
             start: None,
             escape_down: false,
             dpi: 96,
             first_copy_due: false,
+            unsaid: None,
             looks: Vec::new(),
             thumbs: ThumbBook::default(),
             preview: None,
@@ -137,6 +150,7 @@ impl AppState {
             return;
         };
         let mut outcome = self.fill_board(&mut panel);
+        outcome.redraw |= panel.set_notes(self.board_notes()) | self.follow_board_steps(&mut panel);
         if panel.take_covered() {
             self.drop_board_pictures();
         }
@@ -247,10 +261,12 @@ impl AppState {
     /// The panel closed: its pictures leave the device.
     pub(in crate::app::state) fn board_closed(&mut self) {
         self.hexboard.board.escape_down = false;
+        self.end_board_acts();
+        self.save_board_filter();
         self.drop_board_pictures();
     }
 
-    fn drop_board_pictures(&mut self) {
+    pub(super) fn drop_board_pictures(&mut self) {
         let dropped = self.hexboard.board.put_away();
         if !self.render_device_lost {
             self.render_device.drop_images(&dropped);

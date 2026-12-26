@@ -10,21 +10,34 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::history_clock::{HistoryClock, Moment};
 use super::history_keeper::HistoryKeeper;
-use super::history_model::HistoryModel;
+use super::history_model::{HistoryModel, Standing};
 use super::owed_changes::{Change, refresh_kinds, unless_locked};
-use crate::config::{StoreCondition, StoreError};
-use crate::hexboard::{Item, Limits, plan_retention};
+use crate::config::{ClearLeft, StoreCondition, StoreError};
+use crate::hexboard::{Item, Limits, Plan, plan_retention};
 
 /// The index follows a change by this long, so a run of copies writes it once.
 pub(super) const SAVE_DELAY: Duration = Duration::from_secs(2);
 /// The wait before an index that was not written is tried again.
 pub(super) const SAVE_RETRY: Duration = Duration::from_secs(30);
+/// How many saves in a row are made for a deleted item's file alone, which
+/// another program holds. Each later save still tries it.
+const ERASE_TRIES: u32 = 10;
+
+/// What a clear or a delete left on the disk, tried again with each save.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Erasing {
+    /// The saves in a row that left files of deleted items behind.
+    pub(super) saves: u32,
+    /// What a clear left with the old list, until that is written over.
+    pub(super) list: Option<ClearLeft>,
+}
 
 impl HistoryKeeper {
     /// Read the list again, with the changes it does not hold yet.
     pub(super) fn reload(&mut self, at: Moment) {
         let unread = self.contents.condition == StoreCondition::Unavailable;
         self.contents = self.store.load(at.utc);
+        self.key_lost |= self.contents.condition == StoreCondition::KeyLost;
         refresh_kinds(&mut self.contents);
         // Another Hexway may have written its own meanwhile.
         if unread || self.contents.clock != self.marked {
@@ -65,18 +78,32 @@ impl HistoryKeeper {
     /// only a lowered limit removes wait for the person to agree. With no
     /// limits on record, those of now are taken for the ones in force.
     pub(super) fn apply_limits(&mut self, limits: Limits, now: u64) {
-        self.held = 0;
+        (self.held, self.asked) = (0, None);
         if self.contents.condition == StoreCondition::Rebuilt {
             return;
         }
+        let plan = self.plan(limits, now);
+        (self.held, self.about) = (plan.held, plan.asked);
+        self.asked = (plan.held > 0).then_some(limits);
+        self.applied = Some(plan.applied);
+        plan.removals.into_iter().for_each(|id| self.change(Change::Removed(id)));
+    }
+
+    /// What `limits` would remove from the list as it is.
+    fn plan(&self, limits: Limits, now: u64) -> Plan {
         // A damaged item keeps the time it is set aside for.
         let whole: Vec<&Item> =
             self.contents.entries.iter().filter(|entry| !entry.damaged).map(|entry| &entry.item).collect();
-        let trusted = self.clock.is_right().then_some(now);
-        let plan = plan_retention(&whole, limits, self.applied.unwrap_or(limits), trusted);
-        self.held = plan.held;
-        self.applied = Some(plan.applied);
-        plan.removals.into_iter().for_each(|id| self.change(Change::Removed(id)));
+        plan_retention(&whole, limits, self.applied.unwrap_or(limits), self.clock.is_right().then_some(now))
+    }
+
+    /// The person changed the list while some items wait for an answer: count
+    /// them again.
+    pub(super) fn recount(&mut self, now: u64) {
+        if let Some(limits) = self.asked {
+            let plan = self.plan(limits, now);
+            (self.held, self.about) = (plan.held, plan.asked);
+        }
     }
 
     pub(super) fn change(&mut self, change: Change) {
@@ -97,7 +124,7 @@ impl HistoryKeeper {
     pub(super) fn save(&mut self, now: u64) {
         let recording = self.right.is_some();
         let counted = recording && self.clock.is_counting() && self.marked != Some(self.clock.marks());
-        if self.owed.is_empty() && !counted {
+        if self.owed.is_empty() && !counted && !self.is_erasing() {
             return;
         }
         let (store, owed) = (&mut self.store, &self.owed);
@@ -115,12 +142,13 @@ impl HistoryKeeper {
         });
         match saved {
             Ok(contents) => {
+                self.erasing = Erasing { saves: if contents.files_left > 0 { self.erasing.saves + 1 } else { 0 }, list: None };
                 self.contents = contents;
                 self.owed.clear();
                 if recording {
                     self.marked = Some(marks);
                 }
-                self.troubled = false;
+                (self.troubled, self.unsaved) = (false, false);
                 self.remodel();
             }
             Err(error) => self.say_not_written(&error),
@@ -129,15 +157,37 @@ impl HistoryKeeper {
 
     /// When the index is due to be written, `None` when it holds everything.
     pub(super) fn save_in(&self) -> Option<Duration> {
-        (!self.owed.is_empty()).then_some(if self.troubled { SAVE_RETRY } else { SAVE_DELAY })
+        match self.owed.is_empty() {
+            false if self.troubled => Some(SAVE_RETRY),
+            false => Some(SAVE_DELAY),
+            true => self.is_erasing().then_some(SAVE_RETRY),
+        }
+    }
+
+    /// Whether a deleted item's file or a cleared list is still there and
+    /// tried again.
+    fn is_erasing(&self) -> bool {
+        self.erasing.list.is_some() || self.contents.files_left > 0 && self.erasing.saves < ERASE_TRIES
     }
 
     pub(super) fn remodel(&mut self) {
-        self.model = Arc::new(HistoryModel::following(Some(&self.model), &self.contents, self.held));
+        let standing = Standing {
+            held: self.held,
+            about: self.about,
+            in_force: self.applied,
+            in_use: self.contents.files_left > 0,
+            list_left: matches!(self.erasing.list, Some(ClearLeft::List | ClearLeft::ListAndKey)),
+            unsaved: self.unsaved,
+            key_lost: self.key_lost,
+        };
+        self.model = Arc::new(HistoryModel::following(Some(&self.model), &self.contents, standing));
     }
 
     pub(super) fn say_not_written(&mut self, reason: &dyn Display) {
         self.say(&format!("hexway: the clipboard history is not written now: {reason}"));
+        if !std::mem::replace(&mut self.unsaved, true) {
+            self.remodel();
+        }
     }
 
     /// Say `line`, why nothing is written, once until something is.

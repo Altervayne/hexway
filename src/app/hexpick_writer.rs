@@ -133,11 +133,11 @@ pub(super) fn save_waiting(
     loop {
         let outcome = save_hexpick_snapshot(paths, snapshot, SystemTime::now(), first_save_of_session);
         match &outcome {
-            HexpickSave::Locked(refused) if refused.is_held() && lock_tries < waiting.lock_attempts => {
+            HexpickSave::Locked(_, refused) if refused.is_held() && lock_tries < waiting.lock_attempts => {
                 lock_tries += 1;
                 thread::sleep(waiting.pause);
             }
-            HexpickSave::Failed(SaveFailed::Io { .. }) if io_tries < waiting.io_attempts => {
+            HexpickSave::Failed(_, SaveFailed::Io { .. }) if io_tries < waiting.io_attempts => {
                 io_tries += 1;
                 thread::sleep(waiting.io_pause);
             }
@@ -196,7 +196,7 @@ mod tests {
         let paths = paths(&scratch);
         let held = hold_lock(&paths);
         let refused = save_waiting(&paths, &snapshot(&paths), true, QUICK);
-        assert!(matches!(&refused, HexpickSave::Locked(reason) if reason.is_held()), "{refused:?}");
+        assert!(matches!(&refused, HexpickSave::Locked(1, reason) if reason.is_held()), "{refused:?}");
         assert!(!paths.settings_file.exists(), "nothing was written");
         let freed = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(30));
@@ -271,7 +271,7 @@ mod tests {
         assert!(again.elapsed() < Duration::from_secs(5));
         heard.recv_timeout(Duration::from_secs(10)).expect("the save gives up on the lock and says so");
         let refused = take_outcomes(&outcomes);
-        assert!(matches!(refused[..], [HexpickSave::Locked(_)]), "{refused:?}");
+        assert!(matches!(refused[..], [HexpickSave::Locked(..)]), "{refused:?}");
         assert!(!paths.settings_file.exists(), "nothing was written");
         drop(held);
     }

@@ -4,13 +4,16 @@
 
 // -- Std Imports --
 use std::sync::Arc;
+use std::time::Instant;
 
 // -- Crate Imports --
+use super::acts::Acts;
 use super::lines::item_of;
 use super::{BoardPanel, Fitted};
 use crate::calendar::CivilDate;
 use crate::hexboard::{Kind, Listed};
-use crate::ui::status::PanelOutcome;
+use crate::ui::start::Arming;
+use crate::ui::status::{PanelOutcome, time_text};
 
 /// How many ticks the list may be on its way before the panel says so.
 const WAIT_TICKS: u8 = 2;
@@ -38,6 +41,13 @@ impl BoardClock {
     /// The minute it is, for what is written to the minute.
     pub(super) fn minute(self) -> u64 {
         self.now / 60_000
+    }
+
+    /// The local time of day at `utc`, in milliseconds.
+    pub(super) fn time_of(self, utc: u64) -> String {
+        let seconds = i64::try_from(utc / 1000).unwrap_or(0) + self.offset;
+        let minutes = seconds.rem_euclid(86_400) as u32 / 60;
+        time_text(minutes / 60, minutes % 60)
     }
 
     /// The local day `utc`, in milliseconds, falls on.
@@ -109,7 +119,12 @@ impl BoardPanel {
             return PanelOutcome::redraw(false);
         }
         self.listed = listed;
+        let listed = &self.listed;
+        self.acts.out.retain(|id, copies| listed.get(*id).is_some_and(|item| item.copies == *copies));
         self.phase = BoardPhase::List;
+        if self.preview.as_ref().is_some_and(|(id, _)| self.listed.get(*id).is_none()) {
+            (self.preview, self.fitted.preview) = (None, None);
+        }
         self.relist(false);
         match self.waiting.take() {
             Some(plain) => self.pick(self.selected, plain),
@@ -117,10 +132,17 @@ impl BoardPanel {
         }
     }
 
-    /// Ask before anything is kept.
+    /// Ask before anything is kept. Where a list was shown, or an Enter meant
+    /// for one came, the button arms as a confirm's does: neither that key nor
+    /// a click on what stood there agrees.
     pub fn show_welcome(&mut self) {
+        let is_new = self.phase == BoardPhase::List || self.armed.is_some() || self.waiting.is_some();
         self.phase = BoardPhase::Welcome;
-        (self.armed, self.waiting) = (None, None);
+        (self.armed, self.waiting, self.pressed, self.hovered) = (None, None, None, None);
+        let double_click = self.acts.double_click;
+        self.acts = Acts::default();
+        self.acts.double_click = double_click;
+        self.acts.welcome = is_new.then(|| Arming::begin_under_pointer(Instant::now(), double_click));
         self.fitted = Fitted::default();
     }
 
@@ -140,7 +162,7 @@ impl BoardPanel {
             if hidden {
                 self.cover();
             }
-            self.keep_scroll_in_bounds();
+            self.lines_changed();
         }
         changed
     }
@@ -186,13 +208,18 @@ impl BoardPanel {
     pub fn tick(&mut self, clock: BoardClock) -> bool {
         let older = clock.minute() != self.clock.minute() && self.phase == BoardPhase::List;
         self.clock = clock;
-        let spent = matches!(self.said, Some((_, ticks)) if ticks <= 1);
-        self.said = self.said.filter(|_| !spent).map(|(line, ticks)| (line, ticks - 1));
+        let spent = matches!(&self.said, Some((_, ticks)) if *ticks <= 1);
+        self.said = self.said.take().filter(|_| !spent).map(|(line, ticks)| (line, ticks - 1));
         let late = self.phase == BoardPhase::Waiting && self.waited < WAIT_TICKS && {
             self.waited += 1;
             self.is_late()
         };
-        older || spent || late
+        let let_go = self.acts.pin_full == 1;
+        self.acts.pin_full = self.acts.pin_full.saturating_sub(1);
+        if let_go {
+            self.lines_changed();
+        }
+        older || spent || late || let_go
     }
 
     /// Whether the list has been on its way for long enough to say so.

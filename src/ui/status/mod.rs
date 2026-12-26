@@ -50,4 +50,4 @@ pub use status_view::{
     MediaFeed, MediaShown, MixerFeed, MixerLine, OutputKind, Playback, QuickSettingsFeed, TimelineAnchor,
     Transport, VolumeShown,
 };
-pub(in crate::ui) use calendar::{header_date as long_date, short_date, world_place};
+pub(in crate::ui) use calendar::{header_date as long_date, short_date, time_text, world_place};

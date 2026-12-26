@@ -114,6 +114,17 @@ impl HexpickSession {
         !self.unsaved.is_empty()
     }
 
+    /// The revision of the last change to `subject` not known to be on disk.
+    pub fn unsaved_revision(&self, subject: &str) -> Option<u64> {
+        self.unsaved.iter().rev().find(|(_, operation)| operation.subject() == subject).map(|(revision, _)| *revision)
+    }
+
+    /// Whether a snapshot that holds `revision` was handed over and has no
+    /// answer yet, once the saves up to `given_up` were given up.
+    pub fn awaits_writer(&self, revision: u64, given_up: Option<u64>) -> bool {
+        self.in_flight.iter().any(|(handed, _)| *handed >= revision && Some(*handed) > given_up)
+    }
+
     /// Apply one step, all of its operations or none. A step that changes
     /// nothing saves nothing.
     pub fn commit(&mut self, operations: &[StoreOperation]) -> Result<HexpickCommit, EditRefused> {

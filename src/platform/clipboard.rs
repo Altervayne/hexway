@@ -6,6 +6,8 @@
 //! serve the image copy too (`capture::clipboard_image`). A file goes on it
 //! as Explorer copies one: a file drop list, never the file's bytes.
 
+pub(super) mod reach;
+
 // -- Std Imports --
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
@@ -14,20 +16,20 @@ use std::path::Path;
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
-    OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    OpenClipboard, SetClipboardData,
 };
 use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
 use windows::Win32::System::Ole::CF_HDROP;
 use windows::Win32::UI::Shell::DROPFILES;
-use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::capture::{CopyFailure, open_with_retries};
 use super::file_drag::block_bytes;
 use super::window::WindowHandle;
 use super::{Error, most_recent_error_code};
+use reach::Reach;
 
 /// `CF_UNICODETEXT`, defined locally: its binding lives behind the OLE
 /// feature, which nothing else here needs.
@@ -46,7 +48,7 @@ pub fn clipboard_sequence() -> u32 {
 
 /// Put `text` on the clipboard as Unicode text, owned by `owner`.
 pub fn copy_text(owner: WindowHandle, text: &str) -> Result<(), Error> {
-    copy_unicode(owner, text, false)
+    copy_unicode(owner, text, Reach::Everywhere)
 }
 
 /// Put `text` on the clipboard as Unicode text, marked not to upload to
@@ -61,10 +63,17 @@ pub fn copy_text_local(owner: WindowHandle, text: &str) -> Result<(), CopyFailur
         },
         std::thread::sleep,
     )?;
-    fill_open_clipboard(text, true).map_err(|error| match error {
+    fill_open_clipboard(text, Reach::ThisPc).map_err(|error| match error {
         Error::ClipboardFailed(code) => CopyFailure::Failed(code),
         _ => CopyFailure::Failed(0),
     })
+}
+
+/// Put `text` on the clipboard as Unicode text, marked to stay off the cloud
+/// clipboard and out of every clipboard history, Hexboard's too. For what is
+/// copied out of a history's own field.
+pub fn copy_text_unkept(owner: WindowHandle, text: &str) -> Result<(), Error> {
+    copy_unicode(owner, text, Reach::Unkept)
 }
 
 /// Put the file at `path` on the clipboard, owned by `owner`, as a file drop
@@ -107,23 +116,23 @@ fn file_drop_list(path: &Path) -> Vec<u8> {
     bytes
 }
 
-fn copy_unicode(owner: WindowHandle, text: &str, local_only: bool) -> Result<(), Error> {
+fn copy_unicode(owner: WindowHandle, text: &str, reach: Reach) -> Result<(), Error> {
     // SAFETY: the clipboard is opened for this thread's window, and closed by
     // `fill_open_clipboard`.
     unsafe { OpenClipboard(Some(owner.hwnd())) }.map_err(|_| Error::ClipboardFailed(most_recent_error_code()))?;
-    fill_open_clipboard(text, local_only)
+    fill_open_clipboard(text, reach)
 }
 
 /// Empty the clipboard this thread opened, put `text` on it, and close it.
-fn fill_open_clipboard(text: &str, local_only: bool) -> Result<(), Error> {
+fn fill_open_clipboard(text: &str, reach: Reach) -> Result<(), Error> {
     let bytes: Vec<u8> = text.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect();
     // SAFETY: the clipboard is open on this thread and closed on every path
     // below.
     unsafe {
         let result = EmptyClipboard()
             .map_err(|_| Error::ClipboardFailed(most_recent_error_code()))
-            .and_then(|()| put_bytes(UNICODE_TEXT_FORMAT, &bytes))
-            .and_then(|()| if local_only { keep_local() } else { Ok(()) });
+            .and_then(|()| reach.mark())
+            .and_then(|()| put_bytes(UNICODE_TEXT_FORMAT, &bytes));
         let _ = CloseClipboard();
         result
     }
@@ -182,37 +191,6 @@ impl Drop for ClipboardBlock {
 /// owns after a successful call.
 pub(super) fn put_bytes(format: u32, bytes: &[u8]) -> Result<(), Error> {
     ClipboardBlock::holding(bytes)?.put(format)
-}
-
-/// The formats that keep a copy off the cloud clipboard and out of the
-/// clipboard history, each a DWORD of 0.
-pub(super) const CLOUD_UPLOAD: PCWSTR = w!("CanUploadToCloudClipboard");
-pub(super) const HISTORY_ALLOWED: PCWSTR = w!("CanIncludeInClipboardHistory");
-
-/// On the open clipboard, ask Windows not to upload the content to the cloud
-/// clipboard: the `CanUploadToCloudClipboard` format, a DWORD of 0. Local
-/// clipboard history is not affected.
-pub(super) fn keep_local() -> Result<(), Error> {
-    // SAFETY: registers a format by a null-terminated name that outlives the
-    // call.
-    let format = unsafe { RegisterClipboardFormatW(CLOUD_UPLOAD) };
-    if format == 0 {
-        return Err(Error::ClipboardFailed(most_recent_error_code()));
-    }
-    put_bytes(format, &0u32.to_le_bytes())
-}
-
-/// On the open clipboard, ask Windows to keep the content out of the
-/// clipboard history (Win+V): the `CanIncludeInClipboardHistory` format, a
-/// DWORD of 0.
-pub(super) fn keep_out_of_history() -> Result<(), Error> {
-    // SAFETY: registers a format by a null-terminated name that outlives the
-    // call.
-    let format = unsafe { RegisterClipboardFormatW(HISTORY_ALLOWED) };
-    if format == 0 {
-        return Err(Error::ClipboardFailed(most_recent_error_code()));
-    }
-    put_bytes(format, &0u32.to_le_bytes())
 }
 
 /// The clipboard's text, or `None` when it holds none or only spaces. The

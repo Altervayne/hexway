@@ -17,11 +17,14 @@ use super::paste_glue::LINE_SHOWN;
 use super::panel_feed::board_clock;
 use crate::app::input_words::start_key_event;
 use crate::config::{BarModule, HexboardKey, HistoryOpens, hexboard_store_path};
-use crate::platform::{ForeignWindow, KeyEvent, PhysicalPoint, SystemPanel, WindowHandle, double_click_time};
+use crate::platform::{ForeignWindow, Key, KeyEvent, PhysicalPoint, SystemPanel, WindowHandle, double_click_time, typed_key_is_held};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::copy::{BOARD_FIRST_COPY, BOARD_TITLE, Phrase};
 use crate::ui::settings_copy::STEP_ON;
 use crate::ui::{BoardPanel, BoardPhase, StartAnchor, StartKey, StartKeyEvent, StatusPanel};
+
+/// The seconds the panel says, as it opens, what was not done before.
+const UNSAID_SHOWN: u8 = 8;
 
 /// Where Start stands and over which window, for a panel that opens in its
 /// place once it closed.
@@ -85,11 +88,16 @@ impl AppState {
         self.open_hexboard_store();
 
         let style = self.settings.effective.look.start_style;
-        let mut panel = BoardPanel::new(BoardPhase::Waiting, self.hexboard.board.filter, board_clock(), self.catalog(), style);
+        let filter = self.board_filter();
+        let mut panel = BoardPanel::new(BoardPhase::Waiting, filter, board_clock(), self.catalog(), style);
         panel.set_double_click(double_click_time());
         self.hide_as_set(&mut panel, true);
         self.hexboard.board.renew();
         self.fill_board(&mut panel);
+        panel.set_notes(self.board_notes());
+        if let Some(line) = self.hexboard.board.unsaid.take() {
+            panel.say(self.catalog().text(line).to_owned(), UNSAID_SHOWN);
+        }
         self.show_status_panel((handle, StatusKind::Hexboard), StatusPanel::Hexboard(Box::new(panel)), anchor, return_to, false);
         self.refresh_board(false);
     }
@@ -119,6 +127,13 @@ impl AppState {
     /// A key reached the panel. Esc closes it as it goes down, and the window
     /// behind gets the focus once it is up, so a held Esc repeats into nothing.
     pub(in crate::app::state) fn on_board_key(&mut self, event: KeyEvent) {
+        if matches!(event, KeyEvent::Pressed { key: Key::Letter('P'), modifiers, repeat } if !repeat && modifiers.control && !modifiers.alt && !modifiers.shift) {
+            return self.pin_on_board();
+        }
+        // A choice turns once for each press of the space bar.
+        if event == KeyEvent::Character(' ') && typed_key_is_held() && self.open_board_panel().is_some_and(|panel| panel.is_asking()) {
+            return;
+        }
         let Some(event) = start_key_event(event) else {
             return;
         };
@@ -138,6 +153,17 @@ impl AppState {
         }
         self.act_on_panel_outcome(outcome);
         self.refresh_board(false);
+    }
+
+    /// Ctrl+P, which no other field answers.
+    fn pin_on_board(&mut self) {
+        if !self.board_open() {
+            return;
+        }
+        if let Some(outcome) = self.open_board_panel().map(BoardPanel::pin_chosen) {
+            self.act_on_panel_outcome(outcome);
+            self.refresh_board(false);
+        }
     }
 
     /// Close the panel at once where it waits for Esc to come up: another

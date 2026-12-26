@@ -48,6 +48,11 @@ impl AppState {
                 position,
                 ..
             } => PanelPointer::Released(local(position)),
+            MouseEvent::Released {
+                button: MouseButton::Right,
+                position,
+                ..
+            } => PanelPointer::Menu(local(position)),
             MouseEvent::Wheel { position, delta, .. } => PanelPointer::Wheel {
                 position: local(position),
                 delta,

@@ -34,12 +34,13 @@ fn a_copy_left_out_reaches_no_open_no_read_and_nobody() {
     owned.own(1, VAULT);
     let in_front = FakeClipboard::with_text("secret");
     *in_front.front.borrow_mut() = Some(VAULT.to_owned());
+    let marked_vault = FakeClipboard::with_text("secret").marked(Marker::MonitorsExcluded, None);
+    marked_vault.own(1, VAULT);
     for (rules, clipboard) in [
         (excluding(), owned),
         (excluding(), in_front),
         (WatchRules { paused: true, ..keeping_all() }, FakeClipboard::with_text("secret")),
-        (keeping_all(), FakeClipboard::with_text("secret").marked(Marker::MonitorsExcluded, None)),
-        (keeping_all(), FakeClipboard::with_text("secret").marked(Marker::ViewersIgnored, Some(1))),
+        (excluding(), marked_vault),
     ] {
         let watched = watch_one(rules, &clipboard);
         assert_eq!(clipboard.calls(), []);
@@ -48,12 +49,29 @@ fn a_copy_left_out_reaches_no_open_no_read_and_nobody() {
 }
 
 #[test]
+fn a_copy_its_own_program_keeps_out_is_said_to_be_without_a_look_inside() {
+    for marker in [Marker::MonitorsExcluded, Marker::ViewersIgnored] {
+        let clipboard = FakeClipboard::with_text("secret").marked(marker, Some(1));
+        let watched = watch_one(keeping_all(), &clipboard);
+        assert_eq!(clipboard.calls(), []);
+        assert_eq!((watched.captures.len(), watched.wakes, watched.withheld), (0, 1, true));
+    }
+    let own = FakeClipboard::with_text("a search").marked(Marker::MonitorsExcluded, None);
+    own.own(1, NOTEPAD);
+    if let Some(owner) = own.owner.borrow_mut().as_mut() {
+        owner.process = std::process::id();
+    }
+    let watched = watch_one(keeping_all(), &own);
+    assert_eq!((watched.captures.len(), watched.wakes, watched.withheld), (0, 0, false), "copied from a field of Hexway's");
+}
+
+#[test]
 fn a_history_marker_is_the_only_thing_read_of_a_copy_it_keeps_out() {
     for value in [Some(0), None] {
         let clipboard = FakeClipboard::with_text("secret").marked(Marker::HistoryAllowed, value);
         let watched = watch_one(keeping_all(), &clipboard);
         assert_eq!(clipboard.calls(), [Call::Open, Call::MarkerValue(Marker::HistoryAllowed), Call::Close]);
-        assert_eq!((watched.captures.len(), watched.wakes), (0, 0));
+        assert_eq!((watched.captures.len(), watched.wakes, watched.withheld), (0, 1, true));
     }
     let clipboard = FakeClipboard::with_text("a").marked(Marker::HistoryAllowed, Some(1));
     assert_eq!(watch_one(keeping_all(), &clipboard).captures.len(), 1);

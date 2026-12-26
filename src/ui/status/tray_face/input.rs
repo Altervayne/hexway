@@ -34,6 +34,7 @@ impl TrayPanel {
                     _ => PanelOutcome::redraw(true),
                 };
             }
+            PanelPointer::Menu(_) => return PanelOutcome::redraw(false),
             PanelPointer::Wheel { delta, .. } => return PanelOutcome::redraw(self.scroll_by_wheel(delta)),
         }
         PanelOutcome::redraw((self.hovered, self.pressed) != before)
