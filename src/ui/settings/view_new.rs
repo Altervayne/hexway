@@ -36,6 +36,7 @@ impl SettingsView {
             listed_apps: None,
             hover: None,
             room_play: None,
+            pictures: Default::default(),
             pressed: None,
             thumb_grab: 0.0,
             focus: Some(Target::Nav(Page::Appearance)),

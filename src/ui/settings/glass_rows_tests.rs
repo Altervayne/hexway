@@ -71,7 +71,8 @@ fn a_style_row_offers_what_config_ini_leaves_and_names_its_line() {
     let english = Catalog::english();
     let row = |model: &super::SettingsModel, id| {
         let spec = spec_of(id).expect("a row");
-        let names = super::style_rows::names(model, id, english).expect("a style row");
+        let names = super::copy::STYLE_CHOICES.iter().enumerate().filter(|(index, _)| super::style_rows::is_offered(model, id, *index));
+        let names: Vec<_> = names.map(|(_, name)| english.text(*name)).collect();
         (row_text(model, spec, None, (false, Page::Appearance, 0), english), names)
     };
     let on = model_with(&config("[look]\nstyle = glass\n"));
@@ -88,8 +89,9 @@ fn a_style_row_offers_what_config_ini_leaves_and_names_its_line() {
     let (text, names) = row(&bar, RowId::BarStyle);
     assert!(!text.locked() && text.help.contains("bar_style = console"), "{}", text.help);
     assert_eq!(names, ["Console", "Glass"]);
-    assert_eq!(chosen_option(&bar, RowId::BarStyle), Some(0));
-    assert_eq!(option_edits(&bar, RowId::BarStyle, 1).expect("glass").0, [Edit::Style(LookStyle::Glass)]);
+    assert_eq!(chosen_option(&bar, RowId::BarStyle), Some(1));
+    assert_eq!(option_edits(&bar, RowId::BarStyle, 0), None, "config.ini keeps the style");
+    assert_eq!(option_edits(&bar, RowId::BarStyle, 2).expect("glass").0, [Edit::Style(LookStyle::Glass)]);
     assert_eq!(row(&bar, RowId::StartStyle).1.len(), 3, "the other row is as it was");
     assert!(row(&both, RowId::BarStyle).0.locked() && !row(&both, RowId::StartStyle).0.locked());
 }

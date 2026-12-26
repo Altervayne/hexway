@@ -34,8 +34,8 @@ pub(super) fn glass_samples(glass: &EffectiveGlass, draft: Option<SeedDraft>, gr
 /// The look's glass on both grounds, `live` being the one in effect, with the
 /// `samples` of every material.
 pub(super) fn glass_look(material: GlassMaterial, samples: [GlassBar; 3], live: Ground, accent: AccentChoice) -> GlassLook {
-    let grounds = [Ground::Dark, Ground::Light].map(|ground| glass_palettes(material, ground, accent).panel);
-    GlassLook { material, live, grounds, samples }
+    let [dark, light] = [Ground::Dark, Ground::Light].map(|ground| glass_palettes(material, ground, accent));
+    GlassLook { material, live, grounds: [dark.panel, light.panel], bars: [dark.bar, light.bar], samples }
 }
 
 /// `accent` as the look's glass draws it on the live ground; `None` on the

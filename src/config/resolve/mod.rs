@@ -17,6 +17,7 @@ mod glass;
 mod locks;
 mod look;
 mod parts;
+mod preset_looks;
 mod reach;
 mod sameness;
 #[cfg(test)]
@@ -41,6 +42,7 @@ use super::look::{
 };
 
 pub use accent::{ClampedSeed, ThemeGround, ThemeRules};
+pub use preset_looks::{preset_looks, set_by_hand};
 #[cfg(test)]
 pub use test_support::{RefusedAccent, resolve};
 pub use bars::{EffectiveBar, ScreenFacts, profile_lineup};

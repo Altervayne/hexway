@@ -28,9 +28,9 @@ pub(super) fn chosen_view(text: &str, ground: Ground) -> SettingsView {
     let materials = [GlassMaterial::Frosted, GlassMaterial::Smoked, lens];
     model.colours.glass = look.glass.is_on().then(|| {
         let material = materials[MATERIALS.iter().position(|token| *token == look.glass.material).expect("a material")];
-        let grounds = [Ground::Dark, Ground::Light].map(|ground| glass_palettes(material, ground, accent).panel);
+        let [dark, light] = [Ground::Dark, Ground::Light].map(|ground| glass_palettes(material, ground, accent));
         let samples = materials.map(|material| glass_bar(material, ground, accent));
-        GlassLook { material, live: ground, grounds, samples }
+        GlassLook { material, live: ground, grounds: [dark.panel, light.panel], bars: [dark.bar, light.bar], samples }
     });
     if ground == Ground::Light {
         model.settings.look.ground = crate::config::GroundToken::Light;

@@ -110,7 +110,7 @@ pub use settings::{
     ExportReview, FolderKind, FolderLine, BandCascade, BandLine, BandOffer, band_lines,
     HandoverFacts, HiveHotkey, ImportPreview, ReviewLine, SeedDraft, RECORD_MINIMUM_SIZE, RECORD_SIZE, RunAnswer,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
-    MagnifyRest, ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
+    MagnifyRest, PresetLook, ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
     RingAction, RingKind, RingLine, RingOffer, RingPageModel,
     SnapFacts, StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };

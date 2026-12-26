@@ -10,7 +10,7 @@ use super::copy;
 use super::dock_rows::waits_on_dock;
 use super::model::ScreenLine;
 use super::outcome::{SettingsAction, StepRow};
-use super::rows::{Control, RowId, spec_of};
+use super::rows::{RowId, spec_of};
 use super::screen_rows::inherits;
 use super::screen_text::{modules_as, others_show_start, screen_hold};
 use super::values::ALIGNMENTS;
@@ -182,8 +182,7 @@ impl SettingsView {
         let spec = spec_of(id)?;
         let choice = match (id, spec.control) {
             (RowId::ScreenContent, _) => profile_name(*PROFILES.get(index)?),
-            (_, Control::Segmented(labels) | Control::Radio(labels)) => *labels.get(index)?,
-            _ => return None,
+            (_, control) => *control.labels()?.get(index)?,
         };
         let label = match own(index) {
             None if inherits(id) => Phrase::new(copy::STEP_SCREEN_GENERAL),

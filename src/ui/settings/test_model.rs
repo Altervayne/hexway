@@ -37,6 +37,8 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         start_seed: true,
         handover: None,
         user_presets: Vec::new(),
+        preset_looks: Vec::new(),
+        set_by_hand: Vec::new(),
         colours: Default::default(),
         hives: Vec::new(),
         export_review: None,

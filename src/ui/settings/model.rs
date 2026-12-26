@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::band_model::{BandLine, BandOffer};
 use super::copy;
+use super::pictures::PresetLook;
 use crate::config::{
     BarKeys, BarProfile, DockEdge, EffectiveBar, EffectiveSettings, HexColour, HexpickSettings, HexsnapSettings, HotkeySetting,
     ScreenBox, SettingKey,
@@ -221,6 +222,11 @@ pub struct SettingsModel {
     pub hives: Vec<super::editor::HiveLine>,
     /// The person's own presets, in file order.
     pub user_presets: Vec<crate::config::UserPreset>,
+    /// The look choosing each preset gives: the built-in ones, then these.
+    pub preset_looks: Vec<PresetLook>,
+    /// What a preset sets that was set by hand, in `settings.ini` or
+    /// `config.ini`, and stays when another is chosen.
+    pub set_by_hand: Vec<SettingKey>,
     /// Both grounds of the look, and the one the Colours page previews.
     pub colours: super::colours::ColoursModel,
     /// The export being reviewed, and the import being previewed.

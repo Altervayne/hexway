@@ -12,6 +12,7 @@ use super::copy;
 use super::model::SettingsModel;
 use super::page_words::{row_help, row_label};
 use super::pages::Page;
+use super::pictures::kept_by_hand;
 use super::row_rule::{Reason, Waits, reason};
 use super::rows::{RowId, RowSpec};
 use super::screen_rows::inherits;
@@ -113,11 +114,12 @@ pub(in crate::ui) fn row_text(
         (None, _) if editor_words.is_some() => editor_words.map(|words| words.1).unwrap_or_default(),
         (None, _) => row_help(&spec, catalog).unwrap_or_default(),
     };
-    // A centred bar too short to centre names its screens; said as a state.
-    let cramped = lock.is_none().then(|| cramped_on(model, spec.id, catalog)).flatten();
-    let stated = cramped.as_ref().map(|_| Reason { text: copy::CRAMPED_HERE, link: None, holds: false });
+    // A centred bar too short to centre names its screens, and the Preset row
+    // what was set by hand and stays; said as a state.
+    let named = lock.is_none().then(|| cramped_on(model, spec.id, catalog).or_else(|| kept_by_hand(model, spec.id, catalog))).flatten();
+    let stated = named.as_ref().map(|_| Reason { text: copy::CRAMPED_HERE, link: None, holds: false });
     let reason = lock.is_none().then(|| reason(model, page, screen, spec.id)).flatten().or(stated);
-    let help = match (cramped, reason) {
+    let help = match (named, reason) {
         (Some(words), _) => words,
         (None, Some(reason)) => text(reason.text),
         (None, None) => help,
@@ -173,7 +175,7 @@ fn record_reason(model: &SettingsModel, id: RowId, catalog: &Catalog) -> Option<
 }
 
 /// A user preset's name: its own, else a numbered one.
-fn user_preset_name(model: &SettingsModel, index: usize, catalog: &Catalog) -> String {
+pub(super) fn user_preset_name(model: &SettingsModel, index: usize, catalog: &Catalog) -> String {
     model
         .user_presets
         .get(index)
@@ -217,7 +219,13 @@ fn own_screens_note(model: &SettingsModel, spec: RowSpec, catalog: &Catalog) -> 
         SettingKey::Form => copy::NOTE_OWN_FORM,
         _ => return None,
     };
-    let key = BarKey::inheriting(spec.key?)?;
+    let names = own_screens(model, BarKey::inheriting(spec.key?)?, catalog);
+    (!names.is_empty()).then(|| catalog.count(note, names.len(), [&list_text(&names, catalog)]))
+}
+
+/// The screens whose bars keep a value of their own for `key`, by name, the
+/// connected ones first.
+pub(super) fn own_screens(model: &SettingsModel, key: BarKey, catalog: &Catalog) -> Vec<String> {
     let connected = model
         .screens
         .iter()
@@ -233,8 +241,7 @@ fn own_screens_note(model: &SettingsModel, spec: RowSpec, catalog: &Catalog) -> 
                 .clone()
                 .unwrap_or_else(|| catalog.text(copy::SOME_SCREEN).to_owned())
         });
-    let names: Vec<String> = connected.chain(remembered).collect();
-    (!names.is_empty()).then(|| catalog.count(note, names.len(), [&list_text(&names, catalog)]))
+    connected.chain(remembered).collect()
 }
 
 /// Whether `spec`'s row can ever offer a reset: it writes a key of its own,

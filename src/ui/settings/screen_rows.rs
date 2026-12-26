@@ -89,7 +89,7 @@ pub(super) const SCREENS: &[RowSpec] = &[
         RowId::HiddenLook,
         copy::HIDDEN_LOOK,
         None,
-        Control::Segmented(copy::HIDDEN_LOOK_CHOICES),
+        Control::Pictures(copy::HIDDEN_LOOK_CHOICES),
     ),
     row(RowId::CorridorOnLine, copy::CORRIDOR_ON_LINE, None, Control::Switch),
     row(RowId::AttentionReveal, copy::ATTENTION_REVEAL, None, Control::Switch),

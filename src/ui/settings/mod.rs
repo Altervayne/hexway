@@ -114,6 +114,7 @@ mod outcome;
 mod page_words;
 mod pages;
 mod picture_cells;
+mod pictures;
 mod pointer;
 mod radio_lines;
 mod rail_draw;
@@ -190,31 +191,26 @@ use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, targ
 
 #[cfg(test)]
 pub(crate) use test_model::model as sample_settings;
-pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft, converter_mode::ConverterAction};
-pub use colours::{ColoursModel, GlassLook, GroundVerdict};
-pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
+pub use capture::{ChordKey, ChordKeyEvent};
+pub use colours::{ColoursModel, GlassLook, GroundVerdict, SeedDraft};
+pub use converter_mode::ConverterAction;
+pub use geometry::{CaptionLayout, RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
+pub use layers::SettingsPainter;
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
     ClipboardSpace, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
     MagnifyRest, ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
 };
-pub use review_lines::ReviewLine;
 pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
-pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
-pub use {pages::Page, screen_values::edge_name, status_page::{CalendarFileLine, CalendarModel, TrayLine, WindowsTrayLine}};
-pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
+pub use pages::Page;
+pub use pictures::PresetLook;
+pub use review_lines::ReviewLine;
 pub use ring_page::{RingAction, RingKind, RingLine, RingOffer, RingPageModel};
+pub use screen_values::edge_name;
+pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
+pub use status_page::{CalendarFileLine, CalendarModel, TrayLine, WindowsTrayLine};
+pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
 pub use terminal_row::{ShellLine, TerminalModel};
-
-/// Where the caption's parts sit, for the window's hit test.
-#[derive(Clone, Debug, PartialEq)]
-pub struct CaptionLayout {
-    pub height: f32,
-    /// Minimize, maximize or restore, close.
-    pub buttons: [LogicalRect; 3],
-    /// Controls drawn in the caption, which take clicks rather than drag.
-    pub controls: Vec<LogicalRect>,
-}
 
 /// The settings window's state.
 pub struct SettingsView {
@@ -245,6 +241,8 @@ pub struct SettingsView {
     hover: Option<Target>,
     /// The Making room picture that plays, since when.
     room_play: Option<(usize, std::time::Instant)>,
+    /// The pictures of its choices, as painted.
+    pictures: pictures::KeptPictures,
     pressed: Option<Target>,
     /// How far below the scroll thumb's top it was grabbed.
     thumb_grab: f32,

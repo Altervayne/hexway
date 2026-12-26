@@ -87,6 +87,7 @@ impl AppState {
         self.leave_settings_window();
         if let Some(instance) = &self.settings_app.instance {
             instance.handle.place_system_caret(None);
+            self.render_device.drop_images(&instance.view.picture_keys());
         }
         self.settings_app.instance = None;
         self.follow_history_space_page();

@@ -15,6 +15,7 @@ use super::history::Step;
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::page_words::row_label;
 use super::pages::Page;
+use super::pictures::preset_stop;
 use super::row_rule::revealer;
 use super::rows::{Control, RowId, spec_of};
 use super::shortcut_list::ListGroup;
@@ -112,7 +113,8 @@ impl SettingsView {
     fn first_stop(&self, row: RowId, control: Control) -> Option<Target> {
         Some(match control {
             Control::Switch | Control::Checkbox => Target::Toggle(row),
-            Control::Segmented(_) | Control::AccountLayouts | Control::DockRooms => Target::Segment(row, self.chosen(row).unwrap_or(0)),
+            Control::Pictures(_) if row == RowId::Preset => Target::Segment(row, preset_stop(&self.model)),
+            Control::Pictures(_) | Control::PictureKeys(_) | Control::Segmented(_) | Control::AccountLayouts | Control::DockRooms => Target::Segment(row, self.chosen(row).unwrap_or(0)),
             Control::Button(_) | Control::Confirm(_) | Control::Door(_) => Target::Button(row),
             Control::Hotkey => Target::HotkeyChange(row),
             Control::HexField | Control::TextField => Target::Field(row),

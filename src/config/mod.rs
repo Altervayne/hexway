@@ -73,7 +73,7 @@ pub use ring::{
 #[expect(unused_imports, reason = "nothing sets the side button yet")]
 pub use ring::SideButton;
 #[cfg(test)]
-pub use self::{config_file::ScreenSection, look::LookLayer, resolve::resolve, settings::store_from_text, start::IdSource};
+pub use self::{config_file::ScreenSection, resolve::resolve, settings::store_from_text, start::IdSource};
 pub(crate) use decode::split_text_lines;
 pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
@@ -149,8 +149,8 @@ pub use resolve::{
     BarContext, BarPart, EffectiveBar, EffectiveLook, EffectiveSettings, NetFacts, Resolved, ScreenFacts,
     StartNet, StartReach, kept_bar_message, profile_lineup, resolve_with, start_reach, status_reachable,
 };
-pub use resolve::{ClampedSeed, ThemeGround, ThemeRules};
-pub use look::LookStyle;
+pub use resolve::{ClampedSeed, ThemeGround, ThemeRules, preset_looks, set_by_hand};
+pub use look::{LookLayer, LookStyle};
 #[cfg(test)]
 pub use resolve::RefusedAccent;
 pub use screens::{

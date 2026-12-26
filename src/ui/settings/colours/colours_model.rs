@@ -48,6 +48,8 @@ pub struct GlassLook {
     pub material: GlassMaterial,
     pub live: Ground,
     pub grounds: [Palette; 2],
+    /// The same for the bars.
+    pub bars: [Palette; 2],
     /// What each material looks like on the live ground: frosted, smoked, and
     /// the lens in its colour.
     pub samples: [GlassBar; 3],
@@ -57,6 +59,15 @@ impl ColoursModel {
     /// The palette on `ground`.
     pub(in crate::ui) fn palette_on(&self, ground: Ground) -> &Palette {
         let [dark, light] = self.glass.as_ref().map_or([&self.dark, &self.light], |glass| glass.grounds.each_ref());
+        match ground {
+            Ground::Dark => dark,
+            Ground::Light => light,
+        }
+    }
+
+    /// The palette the bars are drawn with on `ground`.
+    pub(in crate::ui) fn bar_on(&self, ground: Ground) -> &Palette {
+        let [dark, light] = self.glass.as_ref().map_or([&self.dark, &self.light], |glass| glass.bars.each_ref());
         match ground {
             Ground::Dark => dark,
             Ground::Light => light,

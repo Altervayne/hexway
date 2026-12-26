@@ -8,10 +8,10 @@
 use super::super::SettingsView;
 use super::super::copy;
 use super::super::outcome::{SettingsAction, SettingsOutcome};
+use super::super::pictures::saved_preset_edits;
 use super::super::rows::RowId;
-use super::super::style_rows::preset_edits;
 use super::super::target::Target;
-use super::super::values::{choice_step, option_edits};
+use super::super::values::option_edits;
 use super::seed_draw::seed_text;
 use super::{Seed, SeedDrag, entry_ground, preview_of, surface_edits};
 use crate::config::{Edit, HexColour, with_object_colour};
@@ -180,10 +180,8 @@ impl SettingsView {
             Target::Button(RowId::SavePreset) => act(SettingsAction::SavePreset),
             Target::Button(RowId::ResetColours) => act(SettingsAction::ResetColours),
             Target::Line(RowId::UserPreset(index), 0) => {
-                let preset = self.model.user_presets.get(index)?;
-                let label = choice_step(copy::PRESET_STEP).with("choice", self.preset_name(index));
-                let edits = preset_edits(&self.model, preset);
-                self.commit_edits((edits, label), Some(RowId::Preset))
+                let change = saved_preset_edits(&self.model, index, self.catalog)?;
+                self.commit_edits(change, Some(RowId::Preset))
             }
             Target::Line(RowId::UserPreset(index), 1) => {
                 let preset = self.model.user_presets.get(index)?;

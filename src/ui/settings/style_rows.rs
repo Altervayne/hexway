@@ -2,12 +2,14 @@
 //! Glass is one style for all of Hexway, so choosing it in either row gives it
 //! to both, and choosing another style in either takes it off both, the row
 //! not touched going back to the style it held. A row offers what
-//! `config.ini` leaves to choose: with the row's own style set there, that
-//! one and Glass; with the glass switch set to standard, no Glass.
+//! `config.ini` leaves to choose, and dims the rest: with the row's own style
+//! set there, that one and Glass; with the glass switch set to standard, no
+//! Glass.
 
 // -- Crate Imports --
 use super::copy;
 use super::model::SettingsModel;
+use super::pictures::Style;
 use super::rows::{RowId, RowSpec};
 use super::values::choice_step;
 use crate::config::{BarStyle, Edit, LookStyle, SettingKey, UserPreset};
@@ -40,21 +42,28 @@ fn own(model: &SettingsModel, id: RowId) -> Option<(BarStyle, SettingKey)> {
     }
 }
 
-/// What the row `id` offers, in order.
-fn offered(model: &SettingsModel, id: RowId) -> Vec<StyleChoice> {
+/// Whether choice `index` of the row `id` can be had; one that cannot shows
+/// dimmed. Any row that is not a style's offers all it has.
+pub(super) fn is_offered(model: &SettingsModel, id: RowId, index: usize) -> bool {
     let Some((style, key)) = own(model, id) else {
-        return Vec::new();
+        return true;
     };
     let settings = &model.settings;
     let glass_off = settings.is_locked(SettingKey::Style) && !settings.look.glass.is_on();
     let own_alone = settings.is_locked(key) && !settings.is_locked(SettingKey::Style);
-    CHOICES
-        .into_iter()
-        .filter(|choice| match choice {
-            StyleChoice::Own(offered) => !own_alone || *offered == style,
-            StyleChoice::Glass => !glass_off,
-        })
-        .collect()
+    CHOICES.get(index).is_some_and(|choice| match choice {
+        StyleChoice::Own(offered) => !own_alone || *offered == style,
+        StyleChoice::Glass => !glass_off,
+    })
+}
+
+/// What a picture of choice `index` is made of.
+pub(super) fn piece_of(index: usize) -> Option<Style> {
+    CHOICES.get(index).map(|choice| match choice {
+        StyleChoice::Own(BarStyle::Premium) => Style::Premium,
+        StyleChoice::Own(BarStyle::Console) => Style::Console,
+        StyleChoice::Glass => Style::Glass,
+    })
 }
 
 /// Whether the person's preset in use asks for glass itself.
@@ -77,17 +86,11 @@ pub(super) fn preset_edits(model: &SettingsModel, preset: &UserPreset) -> Vec<Ed
     edits
 }
 
-/// The names of what the row `id` offers; `None` for any other row.
-pub(super) fn names(model: &SettingsModel, id: RowId, catalog: &Catalog) -> Option<Vec<String>> {
-    own(model, id)?;
-    Some(offered(model, id).into_iter().map(|choice| catalog.text(choice.name()).to_owned()).collect())
-}
-
-/// Where the style in use is among what the row `id` offers.
+/// Where the style in use is in the row `id`.
 pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
     let (style, _) = own(model, id)?;
     let used = if model.settings.look.glass.is_on() { StyleChoice::Glass } else { StyleChoice::Own(style) };
-    offered(model, id).iter().position(|choice| *choice == used)
+    CHOICES.iter().position(|choice| *choice == used)
 }
 
 /// The edits choosing option `index` of the row `id` makes, as one step.
@@ -96,7 +99,7 @@ pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
 /// only when it changes.
 pub(super) fn edits(model: &SettingsModel, id: RowId, index: usize) -> Option<(Vec<Edit>, Phrase)> {
     let (held, _) = own(model, id)?;
-    let choice = *offered(model, id).get(index)?;
+    let choice = *CHOICES.get(index).filter(|_| is_offered(model, id, index))?;
     let StyleChoice::Own(style) = choice else {
         let label = choice_step(copy::GLASS_STYLE_STEP).with_copy("choice", choice.name());
         return Some((vec![Edit::Style(LookStyle::Glass)], label));

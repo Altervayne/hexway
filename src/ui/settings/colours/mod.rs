@@ -47,6 +47,7 @@ pub use colours_model::{ColoursModel, GlassLook, GroundVerdict};
 pub(in crate::ui) use colours_model::{live_ground, preview_of, previewed_ground};
 pub(in crate::ui) use glass_rows::{glass_reason, glass_revealer, solid_condition};
 pub(in crate::ui) use lens_draw::lens_swatch_chosen;
+pub(super) use material_picture::draw_material;
 pub(in crate::ui) use material_row::{material_cells, material_chosen};
 pub(in crate::ui) use notes::colour_note;
 pub(in crate::ui) use remedy::{Remedy, accent_remedy, object_colour_remedy, refusals_of};
@@ -59,7 +60,7 @@ pub(in crate::ui) use surface_row::{entry_ground, surface_edits, surfaces_chosen
 /// The rows of the Colours page. The seed rows of the ground not previewed
 /// are left out (`row_rule`).
 pub(in crate::ui) const COLOURS: &[RowSpec] = &[
-    row(RowId::Mode, copy::MODE, Some(SettingKey::Mode), Control::Segmented(copy::MODE_CHOICES)),
+    row(RowId::Mode, copy::MODE, Some(SettingKey::Mode), Control::Pictures(copy::MODE_CHOICES)),
     row(RowId::ThemePreview, copy::THEME_PREVIEW, None, Control::Theme),
     row(
         RowId::Seed(Seed::Accent),

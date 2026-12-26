@@ -237,6 +237,8 @@ pub(in crate::ui) fn control_size(
         | Control::Status => size(0.0, 0.0),
         Control::AccountLayouts => super::account_layout_row::control_size(model, room, measure, catalog),
         Control::DockRooms => super::dock_room_row::control_size(room, measure, catalog),
+        Control::Pictures(labels) => super::pictures::cards_size(model, (spec.id, labels), room, measure, catalog),
+        Control::PictureKeys(labels) => super::pictures::keys_size((spec.id, labels), measure, catalog),
         Control::EdgeCross => {
             let measure = |text: &str| measure(text, TextStyle::Caption);
             let side = |edge| catalog.text(edge_name(edge));

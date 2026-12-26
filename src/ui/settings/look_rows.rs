@@ -15,13 +15,13 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
         RowId::Preset,
         copy::PRESET,
         Some(SettingKey::Preset),
-        Control::Segmented(copy::PRESET_CHOICES),
+        Control::Pictures(copy::PRESET_CHOICES),
     ),
     row(
         RowId::Form,
         copy::FORM,
         Some(SettingKey::Form),
-        Control::Segmented(copy::FORM_CHOICES),
+        Control::Pictures(copy::FORM_CHOICES),
     ),
     row(
         RowId::BarStyle,
@@ -104,7 +104,7 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
         RowId::DockStart,
         copy::DOCK_START,
         Some(SettingKey::DockStart),
-        Control::Segmented(copy::DOCK_START_CHOICES),
+        Control::PictureKeys(copy::DOCK_START_CHOICES),
     ),
     row(RowId::Magnification, copy::MAGNIFICATION, Some(SettingKey::Magnification), ON_OFF),
     row(RowId::DockRoom, copy::DOCK_ROOM, Some(SettingKey::DockRoom), Control::DockRooms),
@@ -157,7 +157,7 @@ pub(super) const BAR: &[RowSpec] = &[
         RowId::Alignment,
         copy::ALIGNMENT,
         Some(SettingKey::WindowAlignment),
-        Control::Segmented(copy::ALIGNMENT_CHOICES),
+        Control::Pictures(copy::ALIGNMENT_CHOICES),
     ),
     row(
         RowId::WindowButtons,
@@ -169,7 +169,7 @@ pub(super) const BAR: &[RowSpec] = &[
         RowId::Grouping,
         copy::GROUPING,
         Some(SettingKey::WindowGrouping),
-        Control::Segmented(copy::GROUPING_CHOICES),
+        Control::Pictures(copy::GROUPING_CHOICES),
     ),
     row(
         RowId::ShowPins,

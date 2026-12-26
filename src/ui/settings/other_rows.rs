@@ -16,7 +16,7 @@ pub(super) const GET_STARTED: &[RowSpec] = &[
         RowId::Preset,
         copy::PRESET,
         Some(SettingKey::Preset),
-        Control::Segmented(copy::PRESET_CHOICES),
+        Control::Pictures(copy::PRESET_CHOICES),
     ),
     row(
         RowId::StartEmpty,
@@ -42,7 +42,7 @@ pub(super) const GET_STARTED: &[RowSpec] = &[
         RowId::Alignment,
         copy::GET_STARTED_ALIGNMENT,
         Some(SettingKey::WindowAlignment),
-        Control::Segmented(copy::ALIGNMENT_CHOICES),
+        Control::Pictures(copy::ALIGNMENT_CHOICES),
     ),
     row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
     row(RowId::WayBack, copy::WAY_BACK, None, Control::Note),

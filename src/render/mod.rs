@@ -29,6 +29,7 @@ mod hanging;
 mod icon_plate;
 mod image;
 mod image_cache;
+mod kept_picture;
 mod laid_lines;
 mod layers;
 mod offscreen;

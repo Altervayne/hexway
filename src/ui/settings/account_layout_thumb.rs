@@ -3,8 +3,9 @@
 //! chosen layout takes the accent as a whole.
 
 // -- Crate Imports --
+use super::pictures::Sketch;
 use crate::config::AccountLayout;
-use crate::render::{Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape};
+use crate::render::{Color, Error as RenderError, LogicalPoint, LogicalRect, RenderContext};
 
 /// The room a thumbnail takes.
 pub(super) const THUMB_WIDTH: f32 = 64.0;
@@ -19,46 +20,23 @@ const STROKE_WIDTH: f32 = 1.2;
 const TEXT_PITCH: f32 = 5.0;
 const TEXT_LENGTH: f32 = 16.0;
 
-/// A thumbnail's drawing, in the thumbnail's own coordinates from its corner.
-struct Sketch<'context, 'frame> {
-    context: &'context mut RenderContext<'frame>,
-    corner: LogicalPoint,
+/// A thumbnail's drawing, in one ink.
+struct Thumb<'context, 'frame> {
+    sketch: Sketch<'context, 'frame>,
     ink: Color,
 }
 
-impl Sketch<'_, '_> {
-    fn point(&self, (x, y): (f32, f32)) -> LogicalPoint {
-        LogicalPoint {
-            x: self.corner.x + x,
-            y: self.corner.y + y,
-        }
+impl Thumb<'_, '_> {
+    fn outline(&mut self, area: (f32, f32, f32, f32), radius: f32) -> Result<(), RenderError> {
+        self.sketch.frame(area, radius, self.ink.with_alpha(OUTLINE_OPACITY))
     }
 
-    fn outline(&mut self, (x, y, width, height): (f32, f32, f32, f32), radius: f32) -> Result<(), RenderError> {
-        let bounds = LogicalRect {
-            left: self.corner.x + x,
-            top: self.corner.y + y,
-            right: self.corner.x + x + width,
-            bottom: self.corner.y + y + height,
-        };
-        self.context
-            .outline_shape(&Shape::RoundedRect { bounds, radius }, self.ink.with_alpha(OUTLINE_OPACITY))
-    }
-
-    fn dot(&mut self, (x, y): (f32, f32), radius: f32) -> Result<(), RenderError> {
-        let bounds = LogicalRect {
-            left: self.corner.x + x - radius,
-            top: self.corner.y + y - radius,
-            right: self.corner.x + x + radius,
-            bottom: self.corner.y + y + radius,
-        };
-        self.context
-            .fill_shape(&Shape::RoundedRect { bounds, radius }, Fill::Solid(self.ink))
+    fn dot(&mut self, center: (f32, f32), radius: f32) -> Result<(), RenderError> {
+        self.sketch.disc(center, radius, self.ink)
     }
 
     fn line(&mut self, from: (f32, f32), to: (f32, f32), opacity: f32) -> Result<(), RenderError> {
-        let (from, to) = (self.point(from), self.point(to));
-        self.context.draw_line(from, to, STROKE_WIDTH, self.ink.with_alpha(opacity))
+        self.sketch.line(from, to, STROKE_WIDTH, self.ink.with_alpha(opacity))
     }
 
     /// Lines standing for text, from `first` down to `last`.
@@ -139,8 +117,8 @@ pub(super) fn draw_thumb(
         bottom: corner.y + THUMB_HEIGHT,
     };
     context.with_clip(clip, |context| {
-        let mut sketch = Sketch { context, corner, ink };
-        sketch.frame()?;
-        sketch.account(layout)
+        let mut thumb = Thumb { sketch: Sketch { context, corner, scale: 1.0 }, ink };
+        thumb.frame()?;
+        thumb.account(layout)
     })
 }

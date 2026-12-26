@@ -35,3 +35,5 @@ pub const STEP_SCREEN_GENERAL: TemplateKey<2> =
 // its action names the Screens page.
 pub const NOTE_OWN_SIZE: PluralKey<1> = PluralKey::new("settings.note.own_size", ["screens"]);
 pub const NOTE_OWN_FORM: PluralKey<1> = PluralKey::new("settings.note.own_form", ["screens"]);
+/// That form among what stays over a preset, in the Preset row's list.
+pub const PRESET_FORM_ON: TemplateKey<1> = TemplateKey::new("settings.row.preset.form_on", ["screens"]);

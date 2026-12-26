@@ -54,6 +54,10 @@ pub(in crate::ui) enum Control {
     AccountLayouts,
     /// What a dock does for a window as pictures, one chosen.
     DockRooms,
+    /// One of these, each as a picture on a card.
+    Pictures(&'static [TextKey]),
+    /// The same as small pictures.
+    PictureKeys(&'static [TextKey]),
     /// Nothing: the label and help say it all.
     Note,
     /// A value shown at the row's end, as text: Hexway's version.
@@ -82,6 +86,21 @@ pub(in crate::ui) enum Control {
     Status,
     /// The quick ring's items, on a card of their own.
     Ring,
+}
+
+impl Control {
+    /// The words of its choices, for a control whose choices the table names.
+    pub(in crate::ui) fn labels(self) -> Option<&'static [TextKey]> {
+        match self {
+            Control::Segmented(labels) | Control::Radio(labels) | Control::Pictures(labels) | Control::PictureKeys(labels) => Some(labels),
+            _ => None,
+        }
+    }
+
+    /// Whether its choices are cards or keys of the shared kind.
+    pub(super) fn is_pictures(self) -> bool {
+        matches!(self, Control::Pictures(_) | Control::PictureKeys(_))
+    }
 }
 
 /// One row's description.
@@ -122,7 +141,7 @@ pub(super) const fn row(
 }
 
 pub(in crate::ui) const ON_OFF: Control = Control::Switch;
-pub(super) const STYLES: Control = Control::Segmented(copy::STYLE_CHOICES);
+pub(super) const STYLES: Control = Control::PictureKeys(copy::STYLE_CHOICES);
 
 /// The rows of `page`, in order. The Keyboard page's hive rows come from the
 /// model, after these.
@@ -200,7 +219,7 @@ pub(in crate::ui) fn spec_of(id: RowId) -> Option<RowSpec> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Control, page_rows};
+    use super::page_rows;
     use crate::ui::settings::pages::Page;
 
     #[test]
@@ -213,7 +232,7 @@ mod tests {
                     "{page:?} {:?}",
                     spec.id
                 );
-                if let Control::Segmented(options) = spec.control {
+                if let Some(options) = spec.control.labels() {
                     assert!(options.len() >= 2, "{:?}", spec.id);
                 }
                 let label = super::super::page_words::row_label(spec, crate::locale::Catalog::english());

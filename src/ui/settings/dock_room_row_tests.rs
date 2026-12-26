@@ -135,7 +135,7 @@ fn a_picture_plays_once_under_the_pointer_and_only_at_full_motion() {
     assert_eq!(view.picture_frame(now), None);
 
     let foot = |played| dock_foot(DockRoom::MovesAside, played);
-    assert_eq!((foot(0.0), foot(0.35), foot(0.7), foot(1.0)), (4.0, 4.0, -20.0, -9.0), "out, gone, a rim left");
+    assert_eq!((foot(0.0), foot(0.35), foot(0.7), foot(1.0)), (4.0, 4.0, -22.0, -11.0), "out, gone, a rim left");
     assert_eq!(dock_foot(DockRoom::Stays, 1.0), 4.0);
     let spreads = |played| (dock_foot(DockRoom::SpreadsOut, played), dock_spread(DockRoom::SpreadsOut, played));
     assert_eq!((spreads(0.0), spreads(0.35), spreads(1.0)), ((4.0, 0.0), (4.0, 0.0), (0.0, 1.0)), "floating, then from side to side");

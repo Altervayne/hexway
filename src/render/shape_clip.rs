@@ -1,8 +1,8 @@
-//! Drawing clipped to a shape. A rectangular clip cannot cut a hexagon, so
-//! the body draws inside a layer masked by the shape's cached geometry,
-//! edges antialiased. A run that goes on past an edge fades out there: its
-//! layer is masked by stops across it, whatever it stands on. The layer is
-//! popped even when the body fails.
+//! Drawing clipped to a shape or a path. A rectangular clip cannot cut a
+//! hexagon, so the body draws inside a layer masked by the geometry, edges
+//! antialiased. A run that goes on past an edge fades out there: its layer is
+//! masked by stops across it, whatever it stands on. The layer is popped even
+//! when the body fails.
 
 // -- Std Imports --
 use std::mem::ManuallyDrop;
@@ -13,12 +13,14 @@ use windows::Win32::Graphics::Direct2D::{
     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_LAYER_OPTIONS1_NONE, D2D1_LAYER_PARAMETERS1, ID2D1Brush, ID2D1Geometry,
     ID2D1Layer,
 };
+use windows::core::Interface;
 use windows_numerics::{Matrix3x2, Vector2};
 
 // -- Crate Imports --
 use super::Error;
+use super::canvas_path::OwnedPath;
 use super::geometry::LogicalRect;
-use super::render_context::RenderContext;
+use super::render_context::{RenderContext, draw_error};
 use super::shape::Shape;
 use super::stops::Stop;
 
@@ -33,7 +35,7 @@ impl RenderContext<'_> {
     ) -> Result<(), Error> {
         let placed = shape.with_bounds(self.scale.snap_rect(shape.bounds()));
         let (geometry, transform) = self.place(&placed)?;
-        self.in_layer(placed.bounds(), (Some(geometry), transform), None, body)
+        self.in_layer(self.on_surface(placed.bounds()), (Some(geometry), transform), None, body)
     }
 
     /// Run `body` with drawing clipped to `bounds` and as strong, across them,
@@ -47,23 +49,42 @@ impl RenderContext<'_> {
         let bounds = self.scale.snap_rect(bounds);
         let at = |x: f32| Vector2 { X: self.bar_origin.x + x, Y: 0.0 };
         let brush = self.stops_brush(stops, (at(bounds.left), at(bounds.right)))?;
-        self.in_layer(bounds, (None, Matrix3x2::identity()), Some(brush), body)
+        self.in_layer(self.on_surface(bounds), (None, Matrix3x2::identity()), Some(brush), body)
+    }
+
+    /// Run `body` with drawing clipped to `path`'s figures (bar-local DIPs,
+    /// unsnapped).
+    pub fn with_path_clip(
+        &mut self,
+        path: &OwnedPath,
+        body: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let geometry = path.geometry(self.device.factory())?.cast().map_err(draw_error)?;
+        let transform = Matrix3x2::translation(self.bar_origin.x, self.bar_origin.y);
+        // The mask alone says where the clip ends.
+        let everywhere = D2D_RECT_F { left: f32::MIN, top: f32::MIN, right: f32::MAX, bottom: f32::MAX };
+        self.in_layer(everywhere, (Some(geometry), transform), None, body)
+    }
+
+    /// `bounds` where the bar stands on the surface.
+    fn on_surface(&self, bounds: LogicalRect) -> D2D_RECT_F {
+        D2D_RECT_F {
+            left: self.bar_origin.x + bounds.left,
+            top: self.bar_origin.y + bounds.top,
+            right: self.bar_origin.x + bounds.right,
+            bottom: self.bar_origin.y + bounds.bottom,
+        }
     }
 
     fn in_layer(
         &mut self,
-        bounds: LogicalRect,
+        inside: D2D_RECT_F,
         (mask, transform): (Option<ID2D1Geometry>, Matrix3x2),
         brush: Option<ID2D1Brush>,
         body: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
         let parameters = D2D1_LAYER_PARAMETERS1 {
-            contentBounds: D2D_RECT_F {
-                left: self.bar_origin.x + bounds.left,
-                top: self.bar_origin.y + bounds.top,
-                right: self.bar_origin.x + bounds.right,
-                bottom: self.bar_origin.y + bounds.bottom,
-            },
+            contentBounds: inside,
             geometricMask: ManuallyDrop::new(mask),
             maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
             maskTransform: transform,

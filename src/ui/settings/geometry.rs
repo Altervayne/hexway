@@ -7,6 +7,16 @@
 // -- Crate Imports --
 use crate::render::{LogicalRect, LogicalSize};
 
+/// Where the caption's parts sit, for the window's hit test.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CaptionLayout {
+    pub height: f32,
+    /// Minimize, maximize or restore, close.
+    pub buttons: [LogicalRect; 3],
+    /// Controls drawn in the caption, which take clicks rather than drag.
+    pub controls: Vec<LogicalRect>,
+}
+
 pub(in crate::ui) const TITLE_HEIGHT: f32 = 40.0;
 /// The header that names the page shown, pinned over the content.
 pub(in crate::ui) const HEADER_HEIGHT: f32 = 56.0;

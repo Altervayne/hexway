@@ -2,7 +2,7 @@
 //! if there were no glass at all.
 
 // -- Crate Imports --
-use super::{THEME_RULES, colours_model, drawn_palettes, instrument_palette, palette_for, theme_choice};
+use super::{THEME_RULES, colours_model, drawn_palettes, instrument_palette, palette_for, preset_samples, theme_choice};
 use crate::config::{AccentRefusal, AccentSeed, ConfigFile, EffectiveLook, Resolved, resolve, store_from_text};
 use crate::render::Color;
 use crate::render::theme::{Palette, Rgb8, contrast_ratio};
@@ -150,4 +150,27 @@ fn a_sample_of_the_bar_takes_the_bar_s_palette() {
     let teal = Some(SeedDraft::Accent(Rgb8::new(0x3C, 0xC4, 0xD8)));
     let look = look_of("");
     assert_eq!(colours_model(&look, teal).bar, drawn_palettes(&look, teal).main, "without glass, the window's own");
+}
+
+/// What the cards show of glass is what the bars and the menus are drawn in,
+/// the same surfaces under every preset.
+#[test]
+fn every_preset_under_glass_has_the_surfaces_of_the_material() {
+    for material in MATERIALS {
+        for (on, mode) in ["dark", "light"].into_iter().enumerate() {
+            let text = format!("[look]\nstyle = glass\n{material}\n[colors]\nmode = {mode}\n");
+            let drawn = drawn_palettes(&look_of(&text), None);
+            let samples = preset_samples(&Default::default(), store_from_text(&text).look(), false);
+            assert_eq!(samples.len(), 6);
+            for sample in samples {
+                let own = drawn_palettes(&sample.look, None);
+                assert_eq!((sample.bar, sample.palette), (own.bar, own.main), "{material} {mode}");
+                let surfaces = |palette: &Palette| [palette.surface_base, palette.surface_raised, palette.stroke_strong, palette.text_primary];
+                assert_eq!(surfaces(&sample.bar), surfaces(&drawn.bar), "{material} {mode}");
+                assert_eq!(surfaces(&sample.palette), surfaces(&drawn.main), "{material} {mode}");
+            }
+            let glass = colours_model(&look_of(&text), None).glass.expect("glass");
+            assert_eq!((glass.bars[on], glass.grounds[on]), (drawn.bar, drawn.main), "{material} {mode}");
+        }
+    }
 }

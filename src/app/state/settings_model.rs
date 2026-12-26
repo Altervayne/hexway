@@ -9,9 +9,9 @@ use super::AppState;
 use super::bar_parts::bar_screens;
 use super::settings_window::Pane;
 use super::hive_words::SUGGESTED_NAME;
-use crate::app::theme_choice::colours_model;
+use crate::app::theme_choice::{colours_model, preset_samples};
 use crate::app::uninstall::is_installed_copy;
-use crate::config::{Details, SettingKey, StatusIcons, default_config_path, default_trust_path};
+use crate::config::{Details, SettingKey, StatusIcons, default_config_path, default_trust_path, set_by_hand};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{CANNOT_SAVE, save_refusal_reason};
 use crate::ui::{FolderKind, FolderLine, HiveHotkey, RecordOpen, SettingsModel, ShortcutsModel};
@@ -77,6 +77,8 @@ impl AppState {
             start_seed: store.start().shows_seed(),
             handover: self.handover_facts(),
             user_presets: store.look().user_presets.clone(),
+            preset_looks: preset_samples(&self.settings.config_file.look, store.look(), self.settings.system_uses_light),
+            set_by_hand: set_by_hand(&self.settings.config_file.look, store.look(), &effective.look),
             colours: colours_model(&effective.look, None),
             hives: self.hive_lines(),
             export_review: self.export_review(),

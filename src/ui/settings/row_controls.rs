@@ -84,13 +84,7 @@ impl SettingsView {
                 if countdown_field {
                     self.draw_countdown_field(context, palette, track.right + 8.0, (bounds, disabled))?;
                 } else if track.right < bounds.right {
-                    self.draw_thickness_field(
-                        context,
-                        palette,
-                        track.right + 8.0,
-                        bounds,
-                        disabled,
-                    )?;
+                    self.draw_thickness_field(context, palette, track.right + 8.0, bounds, disabled)?;
                 }
             }
             Control::Switch | Control::Checkbox => {
@@ -232,6 +226,7 @@ impl SettingsView {
             Control::EdgeCross => self.draw_edge_cross(context, palette, bounds, disabled)?,
             Control::AccountLayouts => self.draw_account_layouts(context, palette, bounds, disabled)?,
             Control::DockRooms => self.draw_dock_rooms(context, palette, bounds, disabled)?,
+            Control::Pictures(_) | Control::PictureKeys(_) => self.draw_picture_row(context, palette, row, bounds)?,
         }
         Ok(())
     }

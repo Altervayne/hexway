@@ -9,10 +9,10 @@ use self::look_values::{MOTIONS, THICKNESSES};
 use super::copy;
 use super::dock_rows::waits_on_dock;
 use super::model::SettingsModel;
-use super::rows::{Control, RowId, spec_of};
+use super::rows::{RowId, spec_of};
 use crate::config::{
     BarAlignment, BarForm, BarModule, BarWidth, CentredMediaPlace, ColourMode, Details, DockStart, Edit, HiveMode, HotkeyScreen,
-    LookPreset, MediaLinger, MediaPlace, NewScreens, NotchSize, PanelSide, StartButtonMode, StartButtonSearch,
+    MediaLinger, MediaPlace, NewScreens, NotchSize, PanelSide, StartButtonMode, StartButtonSearch,
     WindowButtons, WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
@@ -67,7 +67,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
     let look = &settings.look;
     let window_list = &settings.window_list;
     match id {
-        RowId::Preset => position(&LookPreset::ALL, &look.preset),
+        RowId::Preset => super::pictures::chosen_preset(model),
         RowId::Form => position(&FORMS, &look.form),
         RowId::DockStart => position(&DOCK_STARTS, &settings.dock.start),
         RowId::BarStyle | RowId::StartStyle => super::style_rows::chosen(model, id),
@@ -143,13 +143,9 @@ pub(in crate::ui) fn option_edits(
         return super::style_rows::edits(model, id, index);
     }
     let spec = spec_of(id)?;
-    let (Control::Segmented(labels) | Control::Radio(labels)) = spec.control else {
-        return None;
-    };
-    let label = choice_step(spec.step?).with_copy("choice", *labels.get(index)?);
+    let label = choice_step(spec.step?).with_copy("choice", *spec.control.labels()?.get(index)?);
     let previews = model.settings.window_list.previews;
     let edits = match id {
-        RowId::Preset => vec![Edit::Preset(*LookPreset::ALL.get(index)?)],
         RowId::Form => vec![Edit::Form(*FORMS.get(index)?)],
         RowId::DockStart => vec![Edit::DockStart(*DOCK_STARTS.get(index)?)],
         RowId::Thickness => vec![Edit::Thickness(*THICKNESSES.get(index)?)],

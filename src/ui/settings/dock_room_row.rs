@@ -12,10 +12,11 @@ use std::time::{Duration, Instant};
 use super::SettingsView;
 use super::control_size::ControlSize;
 use super::copy;
-use super::dock_room_picture::{PLAY, draw_picture};
+use super::dock_room_picture::PLAY;
 use super::model::SettingsModel;
 use super::outcome::SettingsOutcome;
-use super::picture_cells::{PictureCell, PictureCells};
+use super::picture_cells::{PICTURE_HEIGHT, PictureCell, PictureCells};
+use super::pictures::{Picture, look_now};
 use super::rows::RowId;
 use super::target::Target;
 use super::values::choice_step;
@@ -58,18 +59,6 @@ impl SettingsView {
         self.commit_edits((vec![Edit::DockRoom(way)], label), Some(RowId::DockRoom))
     }
 
-    /// Up or Down on the way at `index`: the one above or below, chosen at
-    /// once. `None` where there is none, and the key scrolls the page.
-    pub(super) fn dock_room_arrow(&mut self, index: usize, down: bool, now: Instant) -> Option<SettingsOutcome> {
-        let at = |wanted: usize| self.hits.iter().find(|(_, target)| *target == Target::Segment(RowId::DockRoom, wanted)).map(|(cell, _)| *cell);
-        let from = at(index)?;
-        let beyond = |cell: LogicalRect| cell.left == from.left && if down { cell.top > from.top } else { cell.top < from.top };
-        let next = (0..WAYS.len()).find(|other| at(*other).is_some_and(beyond))?;
-        let target = Target::Segment(RowId::DockRoom, next);
-        self.focus = Some(target);
-        Some(self.activate(target, now))
-    }
-
     /// The pointer went to `hover`: a picture it newly reached starts to play.
     pub(super) fn follow_dock_room_hover(&mut self, now: Instant) {
         let over = match self.hover {
@@ -97,20 +86,23 @@ impl SettingsView {
         disabled: bool,
     ) -> Result<(), RenderError> {
         let ways = ways(bounds.width(), &|text, style| context.measure_text(text, style).width, self.catalog);
-        let (picked, now, style) = (chosen(&self.model), Instant::now(), self.style);
+        let (picked, now, look) = (chosen(&self.model), Instant::now(), look_now(&self.model));
         for (index, way) in WAYS.into_iter().enumerate() {
             let played = self.room_play.filter(|(playing, _)| *playing == index).map_or(1.0, |(_, since)| {
                 (now.saturating_duration_since(since).as_secs_f32() / PLAY.as_secs_f32()).min(1.0)
             });
             let cell = PictureCell {
                 bounds: ways.cell(index, bounds.left, bounds.top),
-                target: Target::Segment(RowId::DockRoom, index),
-                name: copy::DOCK_ROOM_CHOICES[index],
+                height: PICTURE_HEIGHT,
+                place: (RowId::DockRoom, index),
+                picture: Picture::Room { look, way, played },
+                name: self.catalog.text(copy::DOCK_ROOM_CHOICES[index]),
                 words: &ways.words[index],
                 chosen: picked == Some(index),
                 disabled,
+                answers: !disabled,
             };
-            self.draw_picture_cell(context, palette, cell, |context, view| draw_picture(context, palette, (view, style), way, played))?;
+            self.draw_picture_cell(context, palette, cell)?;
         }
         Ok(())
     }

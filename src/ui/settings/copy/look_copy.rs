@@ -2,7 +2,7 @@
 
 // -- Crate Imports --
 use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy, page_help, page_label};
-use crate::locale::TextKey;
+use crate::locale::{TemplateKey, TextKey};
 
 pub const GROUP_PRESETS: TextKey = TextKey::new("settings.group.presets");
 const GROUP_LOOK: TextKey = TextKey::new("settings.group.look");
@@ -21,6 +21,11 @@ pub const PRESET: RowCopy = copy(
     TextKey::new("settings.row.preset.keywords"),
 )
 .with_step(TextKey::new("settings.row.preset.step"));
+/// The row's line while hand-set choices stay. Its names: their labels, as a
+/// list.
+pub const PRESET_KEEPS: TemplateKey<1> = TemplateKey::new("settings.row.preset.keeps", ["names"]);
+/// What that line calls the console details.
+pub const DETAILS_NAME: TextKey = TextKey::new("settings.row.preset.details");
 pub const PRESET_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.preset.corridor"),
     TextKey::new("settings.choice.preset.bridge"),

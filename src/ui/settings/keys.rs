@@ -18,7 +18,7 @@ use std::time::Instant;
 use super::SettingsView;
 use super::band_tools::BandTool;
 use super::outcome::{SettingsAction, SettingsOutcome};
-use super::rows::RowId;
+use super::rows::{RowId, spec_of};
 use super::target::Target;
 use crate::ui::controls::text_command;
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
@@ -218,8 +218,8 @@ impl SettingsView {
                 return outcome;
             }
         }
-        if let Some(Target::Segment(RowId::DockRoom, index)) = self.focus {
-            if let Some(outcome) = self.dock_room_arrow(index, down, Instant::now()) {
+        if let Some(Target::Segment(row, index)) = self.focus.filter(|_| self.focus_on_pictures()) {
+            if let Some(outcome) = self.picture_above_or_below((row, index), down, Instant::now()) {
                 return outcome;
             }
         }
@@ -269,9 +269,12 @@ impl SettingsView {
             Some(target) if !right && self.cascade_of(target).is_some() => return self.escape(),
             _ => {}
         }
-        let Some(Target::Segment(row, _)) = self.focus else {
+        let Some(Target::Segment(row, index)) = self.focus else {
             return SettingsOutcome::unchanged();
         };
+        if spec_of(row).is_some_and(|spec| spec.control.is_pictures()) {
+            return self.picture_beside((row, index), right, now);
+        }
         let of_row = |target: &Target| matches!(target, Target::Segment(candidate, _) if *candidate == row);
         let count = self.hits.iter().filter(|(_, target)| of_row(target)).count();
         let chosen = self.chosen(row);

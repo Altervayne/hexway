@@ -16,14 +16,14 @@ use std::rc::Rc;
 use self::glass_look::{glass_look, glass_material, glass_samples, glass_swatch, glass_verdicts};
 use crate::config::{
     AccentRefusal, AccentSeed, ClampedSeed, CuratedAccent, EffectiveLook, GroundToken, HexColour,
-    LightFamilyToken, LightSurfaceSetting, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules,
+    LightFamilyToken, LightSurfaceSetting, LookLayer, SurfaceFamilyToken, SurfaceSetting, ThemeGround, ThemeRules, preset_looks,
 };
 use crate::render::theme::{
     AccentChoice, AccentPreset, AccentRefusalKind, GlassBar, GlassPalettes, GlassPanel, Ground, Palette, Rgb8, SurfaceChoice,
     SurfaceFamily, ThemeChoice, choice_verdict, clamp_surface_seed, clamp_text_seed, glass_accent_verdict, glass_bar, glass_lens,
     glass_palettes, glass_panel, verdicts_both,
 };
-use crate::ui::{ColoursModel, GroundVerdict, SeedDraft};
+use crate::ui::{ColoursModel, GroundVerdict, PresetLook, SeedDraft};
 
 /// The curated accents, each shown as the live ground draws it.
 const CURATED: [CuratedAccent; 6] = [
@@ -145,6 +145,16 @@ pub(in crate::app) fn colours_model(look: &EffectiveLook, draft: Option<SeedDraf
     }
 }
 
+/// The look choosing each preset gives, with what it is drawn in on the
+/// ground in effect.
+pub(in crate::app) fn preset_samples(config_look: &LookLayer, settings_look: &LookLayer, system_uses_light: bool) -> Vec<PresetLook> {
+    let sample = |look: EffectiveLook| {
+        let DrawnPalettes { main: palette, bar, .. } = drawn_palettes(&look, None);
+        PresetLook { palette, bar, look }
+    };
+    preset_looks(config_look, settings_look, THEME_RULES, system_uses_light).into_iter().map(sample).collect()
+}
+
 /// `look`'s choice on `ground` with `draft` in place of its seed, when the
 /// draft is that ground's or the accent.
 fn drafted_choice(look: &EffectiveLook, draft: Option<SeedDraft>, ground: Ground) -> ThemeChoice {
@@ -215,9 +225,7 @@ fn rgb(colour: HexColour) -> Rgb8 {
 fn surface_choice(surfaces: SurfaceSetting) -> SurfaceChoice {
     match surfaces {
         SurfaceSetting::Family(SurfaceFamilyToken::Warm) => SurfaceChoice::Family(SurfaceFamily::Warm),
-        SurfaceSetting::Family(SurfaceFamilyToken::Graphite) => {
-            SurfaceChoice::Family(SurfaceFamily::Graphite)
-        }
+        SurfaceSetting::Family(SurfaceFamilyToken::Graphite) => SurfaceChoice::Family(SurfaceFamily::Graphite),
         SurfaceSetting::Family(SurfaceFamilyToken::Void) => SurfaceChoice::Family(SurfaceFamily::Void),
         SurfaceSetting::Custom(colour) => SurfaceChoice::Seed(rgb(colour)),
     }
@@ -279,9 +287,7 @@ fn accent_choice(accent: AccentSeed) -> AccentChoice {
             CuratedAccent::Nebula => AccentPreset::Nebula,
             CuratedAccent::Mono => AccentPreset::Mono,
         }),
-        AccentSeed::Custom { red, green, blue } => {
-            AccentChoice::Custom(Rgb8::new(red, green, blue))
-        }
+        AccentSeed::Custom { red, green, blue } => AccentChoice::Custom(Rgb8::new(red, green, blue)),
     }
 }
 

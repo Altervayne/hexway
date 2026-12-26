@@ -8,12 +8,11 @@ use super::super::SettingsView;
 use super::super::copy;
 use super::super::model::SettingsModel;
 use super::super::outcome::SettingsOutcome;
-use super::super::picture_cells::{PictureCell, PictureCells};
+use super::super::picture_cells::{PICTURE_HEIGHT, PictureCell, PictureCells};
+use super::super::pictures::Picture;
 use super::super::rows::RowId;
-use super::super::target::Target;
 use super::super::values::choice_step;
 use super::live_ground;
-use super::material_picture::draw_material;
 use crate::config::{Edit, MaterialToken, SettingKey};
 use crate::locale::{Catalog, TextKey};
 use crate::render::theme::{Ground, Palette};
@@ -70,13 +69,16 @@ impl SettingsView {
         for (index, sample) in glass.samples.iter().enumerate() {
             let cell = PictureCell {
                 bounds: cells.cell(index, bounds.left, bounds.top),
-                target: Target::Segment(RowId::Material, index),
-                name: copy::MATERIAL_CHOICES[index],
+                height: PICTURE_HEIGHT,
+                place: (RowId::Material, index),
+                picture: Picture::Material(Box::new(*sample)),
+                name: self.catalog.text(copy::MATERIAL_CHOICES[index]),
                 words: &cells.words[index],
                 chosen: material_chosen(&self.model) == Some(index),
                 disabled,
+                answers: !disabled,
             };
-            self.draw_picture_cell(context, palette, cell, |context, view| draw_material(context, view, sample))?;
+            self.draw_picture_cell(context, palette, cell)?;
         }
         Ok(())
     }

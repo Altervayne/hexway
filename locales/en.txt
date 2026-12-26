@@ -511,6 +511,12 @@ hive_hotkeys.keywords = hive shortcuts hotkeys keyboard
 # sentence ("Undid Thickness to 40.").
 preset.label = Preset
 preset.help = A preset sets the accent and both modes' colours, never the mode.
+# Stands in for the help while hand-set choices stay whichever preset is
+# chosen. {names}: their labels, as a list; details is one of them.
+preset.keeps = Your own choices stay: {names}.
+preset.details = Details
+# In that list, a form some screens keep. {screens}: their names, as a list.
+preset.form_on = Form on {screens}
 preset.keywords = theme preset corridor bridge hangar dock night shift deep space mono look
 preset.step = Preset
 form.label = Form
@@ -534,7 +540,7 @@ shelf.help = A notch in the middle of the main screen's top bar keeps links to y
 shelf.keywords = shelf notch files links drop keep top bar dock stash tray mac
 shelf.step = File shelf
 bar_style.label = Bar style
-bar_style.help = Restrained premium, the all-in console, or glass for all of Hexway.
+bar_style.help = Premium, the all-in console, or glass for all of Hexway.
 bar_style.keywords = premium console glass transparent transparency translucent aesthetic sci-fi bar look
 bar_style.step = Bar style
 start_style.label = Start style

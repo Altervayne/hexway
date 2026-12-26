@@ -43,7 +43,7 @@ pub use model::{RingKind, RingLine, RingOffer, RingPageModel};
 pub(super) const QUICK_RING: &[RowSpec] = &[
     row(RowId::RingItems, copy::RING_ITEMS, None, Control::Ring),
     row(RowId::RingHotkey, copy::RING_PAGE_HOTKEY, Some(SettingKey::RingHotkey), Control::Hotkey),
-    row(RowId::RingShape, copy::RING_SHAPE, Some(SettingKey::RingShape), Control::Segmented(copy::RING_SHAPE_CHOICES)),
+    row(RowId::RingShape, copy::RING_SHAPE, Some(SettingKey::RingShape), Control::Pictures(copy::RING_SHAPE_CHOICES)),
     row(RowId::RingSize, copy::RING_SIZE, Some(SettingKey::RingSize), Control::Segmented(copy::RING_SIZE_CHOICES)),
     row(RowId::ResetPage(Page::QuickRing), copy::RESET_QUICK_RING, None, RESET),
 ];

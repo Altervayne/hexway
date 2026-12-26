@@ -15,6 +15,7 @@ use super::content_draw::shifted;
 use super::editor::EditorRow;
 use super::outcome::SettingsOutcome;
 use super::pages::Page;
+use super::pictures::preset_stop;
 use super::ring_page::{RingPart, in_sheet};
 use super::rows::RowId;
 use super::target::Target;
@@ -86,6 +87,7 @@ impl SettingsView {
         match target {
             Target::Nav(page) => page == self.page,
             Target::Back => self.can_go_back(),
+            Target::Segment(RowId::Preset, index) => preset_stop(&self.model) == index,
             Target::Segment(row, index) => self.chosen(row).unwrap_or(0) == index,
             Target::MapScreen(index) => index == self.selected_screen(),
             Target::MapEdge(..) => false,
