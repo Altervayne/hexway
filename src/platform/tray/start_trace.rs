@@ -2,13 +2,14 @@
 //! each step from the process's creation to the tray take, with the
 //! milliseconds since the operating system created the process (the loader and
 //! any scan before `main` included), so a sign-in reads against any other
-//! process's start time. These lines sit outside the limiter, about two dozen
-//! in all, and keep their order with the other trace lines. While Hexway
-//! holds the taskbar, each way the hold fails adds one on the same clock: a
-//! refused take, a settle, a give-back with the hold's counts, a sustained
-//! fight, a re-hide after Explorer restarts, a taskbar window shown with no
-//! show event heard, and the tray demoted, which alone goes through the
-//! limiter since it can come again and again. The `process`
+//! process's start time. The same steps are timed without the trace, for the
+//! line a slow start leaves (`start_steps`). These lines sit outside the
+//! limiter, about four dozen in all, and keep their order with the other
+//! trace lines. While Hexway holds the taskbar, each way the hold fails adds
+//! one on the same clock: a refused take, a settle, a give-back with the
+//! hold's counts, a sustained fight, a re-hide after Explorer restarts, a
+//! taskbar window shown with no show event heard, and the tray demoted, which
+//! alone goes through the limiter since it can come again and again. The `process`
 //! line also says whether Explorer's taskbar window exists, how long before
 //! this process Explorer started, the window its tray names as
 //! `TaskbandHWND`, and whether the launch came from sign-in.
@@ -24,6 +25,7 @@ use windows::Win32::Foundation::HWND;
 // -- Crate Imports --
 use super::shell_trace::{shell_trace_enabled, trace_state, write_admitted};
 use super::shell_trays::ExplorerTray;
+use super::start_steps::note_start_step;
 use super::taskband_forward::explorer_taskband;
 use crate::platform::foreign::{class_of, process_start, window_process};
 use crate::platform::own_process;
@@ -43,8 +45,11 @@ pub(super) fn own_start() -> u64 {
 
 /// Trace one step of the start: `name`, the time since the process was
 /// created, and `detail` (asked only while the trace is on, and empty for
-/// none). A detail never carries a title or a path.
-pub(crate) fn trace_start(name: &str, detail: impl FnOnce() -> String) {
+/// none). A detail never carries a title or a path. The step is timed too,
+/// traced or not, while this thread times a start; its name is fixed text, so
+/// what tells two steps of one name apart goes in the detail.
+pub(crate) fn trace_start(name: &'static str, detail: impl FnOnce() -> String) {
+    note_start_step(name);
     if !shell_trace_enabled() {
         return;
     }
@@ -175,8 +180,8 @@ mod tests {
             "hexway: trace: start: monitors: 0 ms after process start (2 monitors)"
         );
         assert_eq!(
-            start_line("bar \\\\.\\DISPLAY1 appbar", None, ""),
-            "hexway: trace: start: bar \\\\.\\DISPLAY1 appbar: unknown ms after process start"
+            start_line("bar appbar", None, "(\\\\.\\DISPLAY1)"),
+            "hexway: trace: start: bar appbar: unknown ms after process start (\\\\.\\DISPLAY1)"
         );
     }
 

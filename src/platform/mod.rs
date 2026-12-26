@@ -268,13 +268,13 @@ pub use taskbar::{hide_taskbar_window, show_taskbar_window, taskbar_windows_on};
 pub use taskbar::{SettleLock, TASKBAR_CALL_BOUND, await_taskbar_hidden, hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
 pub use taskbar::{look_at_explorer, taskbar_badges_shown, taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
-pub use text_recognition::{RecognitionError, largest_recognized_side, recognize_text};
-pub use time_zone::WindowsZones;
+pub use {text_recognition::{RecognitionError, largest_recognized_side, recognize_text}, time_zone::WindowsZones};
 pub(crate) use {taskbar::{probe_tray_icon, trace_probe_detail}, tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, grant_icon_owner, press_thumb_button}};
 #[cfg(test)]
 pub(crate) use {explorer_quit::QUIT_PING_LIMIT, presentation::hear_presenting, tray::STOP_WAIT as TRAY_STOP_WAIT};
 pub(crate) use tray::{
-    TRAY_THREAD_NAMES, process_at_start, resolved_program, say_hold_tally, trace_click, trace_jump_list, trace_menu_hold, trace_start,
+    StartSteps, TRAY_THREAD_NAMES, begin_start_timing, end_start_timing, process_at_start, resolved_program, say_hold_tally, trace_click,
+    trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
 pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, VideoEditStep, VideoFacts, VideoSource, start_media};

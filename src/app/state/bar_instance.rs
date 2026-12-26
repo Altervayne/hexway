@@ -86,7 +86,7 @@ impl BarInstance {
         let appbar_reservation = reserve_appbar_space(&window, spec.edge, (placement, overhang), hides)?;
         // The monitor's device name stands for the bar's index, which is not
         // known here.
-        trace_start(&format!("bar {} appbar", monitor.device_name), String::new);
+        trace_start("bar appbar", || format!("({})", monitor.device_name));
         let physical_size = PhysicalSize {
             width: bounds.width() as u32,
             height: bounds.height() as u32,
@@ -97,7 +97,7 @@ impl BarInstance {
             dpi,
             spec.opacity(),
         )?;
-        trace_start(&format!("bar {} surface", monitor.device_name), String::new);
+        trace_start("bar surface", || format!("({})", monitor.device_name));
         let handle = window.handle();
         let bar = Bar::new(spec.ui_spec(), catalog);
         bar.on_clock_tick(clock_reading());

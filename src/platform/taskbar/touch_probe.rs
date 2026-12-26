@@ -26,7 +26,7 @@ use super::taskbar_state::hexway_tray_first;
 use crate::platform::foreign::{class_of, is_desktop_window, window_process};
 use crate::platform::most_recent_error_code;
 use crate::platform::sent_rest::rest_answering_sent;
-use crate::platform::tray::{ExplorerTray, clear_probe_look, explorer_taskband, noted_probe_look, own_probe_guid};
+use crate::platform::tray::{ExplorerTray, clear_probe_look, explorer_taskband, noted_probe_look, own_probe_guid, trace_start};
 use crate::platform::{SystemPanel, WindowHandle};
 use crate::tray::{IconProbe, PROBE_STATE, PROBE_UID, ProbeCalls, ProbeLook, ProbePlace, ProbeReading, REQUEST_WAIT};
 
@@ -100,6 +100,7 @@ pub(crate) fn probe_tray_icon(owner: WindowHandle) -> IconProbe {
     if !await_settled_first() {
         return unsent(ProbePlace::Unsettled);
     }
+    trace_start("probe place settled", String::new);
     let data = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: window,
@@ -120,16 +121,20 @@ pub(crate) fn probe_tray_icon(owner: WindowHandle) -> IconProbe {
     // during each call only. Shell32 copies it into its message to the tray.
     let replied = unsafe {
         calls.cleanup = failed(Shell_NotifyIconW(NIM_DELETE, &data).as_bool());
+        trace_start("old probe icon deleted", String::new);
         clear_probe_look();
         calls.first_at_add = first_tray_window();
         watch.look();
         let added = Shell_NotifyIconW(NIM_ADD, &data).as_bool();
         calls.add = failed(added);
+        trace_start("probe icon added", String::new);
         watch.look();
         calls.rect = Shell_NotifyIconGetRect(&identifier).err().map(|error| error.code().0 as u32);
+        trace_start("probe place read", String::new);
         watch.look();
         let deleted = Shell_NotifyIconW(NIM_DELETE, &data).as_bool();
         calls.delete = failed(deleted);
+        trace_start("probe icon deleted", String::new);
         [added, deleted]
     };
     let began = Instant::now();
@@ -142,6 +147,7 @@ pub(crate) fn probe_tray_icon(owner: WindowHandle) -> IconProbe {
         rest_answering_sent(NOTES_POLL.min(NOTES_BOUND - waited));
     };
     probe.place = watch.end(probe.reading() != ProbeReading::AsSent);
+    trace_start("probe answered", String::new);
     probe
 }
 

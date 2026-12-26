@@ -33,6 +33,7 @@ mod routine;
 mod session_end;
 mod settings_watch;
 mod settings_writer;
+mod slow_start;
 mod standalone;
 mod start_with_windows;
 mod state;

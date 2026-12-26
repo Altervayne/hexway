@@ -149,9 +149,12 @@ impl AppState {
             None => TakeoverPhase::Kept,
         };
         self.follow_status_net();
+        trace_start("status net followed", String::new);
         self.after_taskbar_changed();
+        trace_start("bands after take", String::new);
         self.show_takeover_chip();
         self.sync_win_key_hook();
+        trace_start("take followed", String::new);
         Ok(())
     }
 

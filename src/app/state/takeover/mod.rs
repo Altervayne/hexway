@@ -169,12 +169,15 @@ impl ShellHands for AppState {
         if hidden && !self.takeover.phase.holds() {
             trace_start("hidden", String::new);
             say_auto_hide_holders();
+            trace_start("holders under the take read", String::new);
         }
         hidden
     }
 
     fn await_hidden(&mut self) -> bool {
-        await_taskbar_hidden()
+        let hidden = await_taskbar_hidden();
+        trace_start("hidden checked", String::new);
+        hidden
     }
 
     fn show_taskbars(&mut self) {

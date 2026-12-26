@@ -8,7 +8,7 @@ use crate::app::workers::Worker;
 use crate::error::Error;
 use crate::platform::{
     CpuLoadSampler, NetworkRate, NetworkThroughputSampler, WakeupPostError, WorkerMessage,
-    WorkerPoster, sample_system_memory_load,
+    WorkerPoster, sample_system_memory_load, trace_start,
 };
 
 // ###############
@@ -83,7 +83,9 @@ impl AppState {
         self.spawn_jump_lists_worker()?;
         self.spawn_arranger()?;
         self.spawn_settings_workers()?;
+        trace_start("workers started", String::new);
         self.start_window_tracking();
+        trace_start("windows read", String::new);
         self.follow_status_modules();
         Ok(())
     }

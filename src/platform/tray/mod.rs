@@ -19,6 +19,7 @@ mod promoted_read;
 mod shared_section;
 mod shell_trace;
 mod shell_trays;
+mod start_steps;
 mod start_trace;
 mod taskband;
 mod taskband_forward;
@@ -53,6 +54,7 @@ pub(in crate::platform) use probe_seen::{clear_probe_look, noted_probe_look, own
 pub(in crate::platform) use taskband_forward::explorer_taskband;
 pub(in crate::platform) use hold_tally::demotions_so_far;
 pub(crate) use hold_tally::say_hold_tally;
+pub(crate) use start_steps::{StartSteps, begin_start_timing, end_start_timing};
 pub(crate) use start_trace::{process_at_start, trace_start};
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 

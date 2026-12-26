@@ -7,6 +7,7 @@ use super::close_routing::{CloseAction, route_close_request};
 use super::metrics::{MetricKind, unpack_network_rate};
 use super::{start_close::StartClose, start_exit_flags::start_takes_input};
 use super::timers::route_timer_tick;
+use crate::app::slow_start::say_slow_start;
 use crate::platform::{
     CloseSource, KeyEvent, MouseEvent, PhysicalPoint, PhysicalSize, PointerShape, SystemEvent, TimerId,
     WindowEventHandler, WindowHandle, WorkerMessage,
@@ -17,6 +18,10 @@ use crate::platform::{
 // #################
 
 impl WindowEventHandler for AppState {
+    fn on_first_message_answered(&mut self) {
+        say_slow_start();
+    }
+
     fn on_redraw(&mut self, window: WindowHandle) {
         // A lost device draws nothing until the recovery timer replaces it.
         if self.render_device_lost {

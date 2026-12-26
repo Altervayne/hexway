@@ -53,9 +53,12 @@ impl AppState {
         let forced = forced_failure();
         if stage == TakeStage::BeforeTray {
             let readings: Vec<CopyReading> = self.bars.iter().flat_map(|bar| bar.appbar_reservation.copy_readings()).collect();
+            trace_start("appbar copy checked", String::new);
             return judge_appbar_copy(&readings, forced);
         }
-        verdict(ShellTouch::FirstTray, await_tray_first(), forced)?;
+        let tray_first = await_tray_first();
+        trace_start("tray first checked", String::new);
+        verdict(ShellTouch::FirstTray, tray_first, forced)?;
         let owner = self.host.handle();
         let held_said = &mut self.takeover.touches.held_probe_said;
         // Each probe that did not hold is traced, and the first that held.
@@ -78,6 +81,7 @@ impl AppState {
             }
             self.say_touch_failed(ShellTouch::Taskband, TouchOutcome::BadgesOff);
         }
+        trace_start("taskband checked", String::new);
         Ok(())
     }
 

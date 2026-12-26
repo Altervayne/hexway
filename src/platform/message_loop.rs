@@ -16,6 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::held_chord::plain_typing;
 use super::input::{KeyEvent, MouseEvent, PhysicalPoint, PointerShape};
 use super::system_event::{SystemEvent, deliver_pending_system_events};
+use super::tray::trace_start;
 use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_roles::WindowRole;
 use super::window_state::window_role;
@@ -86,6 +87,8 @@ pub trait WindowEventHandler {
     /// call, never nested inside one, so a broadcast that arrives while a handler
     /// runs is delayed rather than lost.
     fn on_system_event(&mut self, event: SystemEvent);
+    /// The run loop took its first message and answered it. Called once a loop.
+    fn on_first_message_answered(&mut self) {}
 }
 
 type HandlerPointer = *mut (dyn WindowEventHandler + 'static);
@@ -147,6 +150,8 @@ pub fn run_message_loop(handler: &mut dyn WindowEventHandler) -> Result<(), Erro
     CURRENT_HANDLER.with(|cell| cell.set(Some(pointer)));
 
     let mut message = MSG::default();
+    let mut first_taken = false;
+    let mut first_answered = false;
     let outcome = loop {
         // SAFETY: standard message retrieval into a valid `MSG`.
         let result = unsafe { GetMessageW(&mut message, None, 0, 0) };
@@ -155,6 +160,9 @@ pub fn run_message_loop(handler: &mut dyn WindowEventHandler) -> Result<(), Erro
         }
         if result.0 == 0 {
             break Ok(()); // WM_QUIT
+        }
+        if !std::mem::replace(&mut first_taken, true) {
+            trace_start("first message taken", String::new);
         }
         // A key typed through the hotkey's still-held modifiers arrives as its
         // plain characters in place of the keystroke.
@@ -173,6 +181,10 @@ pub fn run_message_loop(handler: &mut dyn WindowEventHandler) -> Result<(), Erro
         unsafe {
             let _ = TranslateMessage(&message);
             DispatchMessageW(&message);
+        }
+        if !std::mem::replace(&mut first_answered, true) {
+            trace_start("first message answered", String::new);
+            with_current_handler(|handler| handler.on_first_message_answered());
         }
     };
 

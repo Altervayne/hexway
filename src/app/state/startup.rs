@@ -163,6 +163,7 @@ impl AppState {
         self.follow_tray_role();
         self.begin_startup_reveal();
         self.follow_glass_look();
+        trace_start("bars prepared", String::new);
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);
         }
@@ -178,6 +179,7 @@ impl AppState {
         if self.shell_change.is_none() {
             eprintln!("hexway: installs and removals reach All apps when Start next opens");
         }
+        trace_start("shell changes followed", String::new);
         Ok(())
     }
 
@@ -189,7 +191,9 @@ impl AppState {
         self.sync_hotkeys();
         self.follow_retry();
         self.follow_pop_outs();
+        trace_start("hotkeys registered", String::new);
         say_auto_hide_holders();
+        trace_start("auto-hide holders read", String::new);
         self.offer_new_screen_notice();
         self.say_start_net(crate::config::StartNet::Clear);
         self.start_module_history();

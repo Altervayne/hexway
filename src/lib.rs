@@ -55,9 +55,9 @@ use crate::app::{AppRole, AppState, StartupSettings, run_module};
 use crate::config::ConfigFile;
 use crate::platform::{
     ComApartment, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ModuleVerb, OleSession, ProgramIdentity, ShellWaitEnd,
-    ShellWorkMark, create_host_window, enable_per_monitor_dpi_awareness, enumerate_monitors, finish_starting, hand_off_verb,
-    hand_over_launch, hand_over_to_running_hexway, process_at_start, run_message_loop, set_program_identity,
-    trace_start, wait_for_shell,
+    ShellWorkMark, begin_start_timing, create_host_window, enable_per_monitor_dpi_awareness, enumerate_monitors, finish_starting,
+    hand_off_verb, hand_over_launch, hand_over_to_running_hexway, process_at_start, run_message_loop,
+    set_program_identity, trace_start, wait_for_shell,
 };
 
 /// How long a launch waits for Explorer's taskbar to answer before it ends.
@@ -103,6 +103,8 @@ pub fn run_hexway(sign_in: bool) -> Result<(), Error> {
     // Every Win32 name the host and its marks carry is Hexway's, set before
     // the host exists.
     set_program_identity(HEXWAY);
+    // A start with a slow step says which, once the loop answers.
+    begin_start_timing();
     trace_start("process", || process_at_start(sign_in));
     enable_per_monitor_dpi_awareness()?;
     // The host comes first, before COM and OLE, so a Hexway launched in the
@@ -170,6 +172,7 @@ pub fn run_hexway(sign_in: bool) -> Result<(), Error> {
     }
     trace_start("started", String::new);
     app_state.after_started();
+    trace_start("features started", String::new);
     // Start the background workers now that the host window exists, so each has
     // a live target to wake before the loop begins draining messages.
     app_state.spawn_workers()?;
