@@ -134,6 +134,7 @@ impl AppState {
             }
         }
         self.refresh_start_badges();
+        self.follow_board_hiding();
         if logo_moved {
             self.refresh_bar_connection();
         }

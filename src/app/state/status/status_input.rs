@@ -59,6 +59,7 @@ impl AppState {
         };
         let outcome = panel.on_pointer(pointer);
         self.act_on_panel_outcome(outcome);
+        self.refresh_board(false);
         if self.tray_panel_open() || self.history_panel_open() {
             self.follow_face_card_hover(matches!(pointer, PanelPointer::Pressed(_)));
         }
@@ -69,6 +70,9 @@ impl AppState {
         if let Some(outcome) = self.tray_face_key(event) {
             self.act_on_panel_outcome(outcome);
             return;
+        }
+        if self.board_shown() {
+            return self.on_board_key(event);
         }
         let KeyEvent::Pressed { key, modifiers, repeat } = event else {
             return;
@@ -104,7 +108,7 @@ impl AppState {
     /// Act on what the panel did with an input: repaint, close, or close and
     /// open what it asked for, so the window that opens gets the foreground;
     /// a month browsed past the agenda asks for its range.
-    fn act_on_panel_outcome(&mut self, outcome: PanelOutcome) {
+    pub(in crate::app::state) fn act_on_panel_outcome(&mut self, outcome: PanelOutcome) {
         if outcome.dismiss {
             // What opens a window of its own keeps the focus the click gave it.
             let opens = outcome.action.is_some();

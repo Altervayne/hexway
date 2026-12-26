@@ -248,5 +248,6 @@ impl AppState {
             self.place_and_draw_status();
         }
         self.tick_history_panel();
+        self.tick_board();
     }
 }

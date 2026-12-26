@@ -6,16 +6,18 @@
 //! else and after each copy it was already given.
 
 // -- Std Imports --
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::copy_writer::{NotReady, Unsealed};
+use super::content_reader::{Look, LookAsk, LookRead};
 use super::history_clock::Moment;
 use super::history_keeper::{HistoryKeeper, Terms};
 use super::history_model::HistoryModel;
+use super::look_worker::{LookOrder, Looks};
+use super::pick_first::{Pick, Picks, Turns, UnsealAnswer};
 use super::standing_rules::StandingRules;
 use crate::app::quit_bound::StopBudget;
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
@@ -44,14 +46,10 @@ enum StoreRequest {
         limits: Limits,
         at: Moment,
     },
-    /// Read the content of `id`, or its text alone when `plain`, unless
-    /// `until` has passed; the answer names `serial`.
-    Unseal {
-        serial: u64,
-        id: u64,
-        plain: bool,
-        until: Instant,
-    },
+    /// Serve the pick waiting.
+    Pick,
+    /// Read what the panel shows of an item.
+    Look(LookOrder),
     /// The item `id` was put back on the clipboard.
     Used {
         id: u64,
@@ -74,9 +72,6 @@ struct StoreAnswer {
     save_in: Option<Duration>,
 }
 
-/// The content asked for by the ask of that number.
-pub(super) type UnsealAnswer = (u64, Result<Unsealed, NotReady>);
-
 /// What the answers since the last look came to.
 #[derive(Default)]
 pub(super) struct StoreNews {
@@ -88,6 +83,8 @@ pub(super) struct StoreNews {
     pub(super) free: bool,
     /// The newest content read.
     pub(super) unsealed: Option<UnsealAnswer>,
+    /// What the panel asked to see.
+    pub(super) looks: Vec<Look>,
 }
 
 /// How the right to record stands.
@@ -109,6 +106,9 @@ pub(super) struct StoreWorker {
     /// The last ask for the right, so an answer to an older one is let go.
     serial: u64,
     busy: bool,
+    picks: Picks<Pick>,
+    /// What the panel asked to see.
+    pub(super) looks: Looks,
 }
 
 impl StoreWorker {
@@ -116,9 +116,13 @@ impl StoreWorker {
     /// list. Each answer calls `notify`.
     pub(super) fn spawn(
         open: impl FnOnce() -> HistoryKeeper + Send + 'static,
-        notify: impl Fn() + Send + 'static,
+        notify: impl Fn() + Send + Sync + 'static,
     ) -> Result<StoreWorker, WorkerSpawnError> {
         let answers = outcome_queue();
+        let notify = Arc::new(notify);
+        let looks = Looks::new(notify.clone(), Arc::new(LookRead::made));
+        let picks = Picks::default();
+        let mut turns = Turns::new(Arc::clone(&picks));
         let hurry = Arc::new(AtomicBool::new(false));
         let hurried = Arc::clone(&hurry);
         let rules = Arc::new(StandingRules::default());
@@ -128,14 +132,14 @@ impl StoreWorker {
             WORKER_NAME,
             ServeOrder::InOrderPromptly,
             Arc::clone(&answers),
-            notify,
+            move || notify(),
             move || {
                 let mut keeper = open();
-                move |request, _: &AtomicBool| serve(&mut keeper, request, &standing, &hurried)
+                move |request, _: &AtomicBool| serve(&mut keeper, request, &mut turns, (&standing, &hurried))
             },
         )?;
         worker.request(StoreRequest::Load);
-        Ok(StoreWorker { worker, answers, hurry, rules, right: Right::None, serial: 0, busy: false })
+        Ok(StoreWorker { worker, answers, hurry, rules, right: Right::None, serial: 0, busy: false, picks, looks })
     }
 
     /// Follow `rules`, asking for the right to record under them, or giving it
@@ -172,9 +176,18 @@ impl StoreWorker {
         }
     }
 
-    /// Have the content of `id` read. Returns whether the worker takes it.
+    /// Have the content of `id` read ahead of every look. Returns whether the
+    /// worker takes it.
     pub(super) fn unseal(&self, serial: u64, id: u64, plain: bool, until: Instant) -> bool {
-        self.worker.request(StoreRequest::Unseal { serial, id, plain, until })
+        self.picks.lock().unwrap_or_else(PoisonError::into_inner).push_back(Pick { serial, id, plain, until });
+        self.worker.request(StoreRequest::Pick)
+    }
+
+    /// Have `ask` read for the panel, unless one of its sort is on its way.
+    pub(super) fn look(&mut self, ask: LookAsk) {
+        if let Some(order) = self.looks.order(ask) {
+            self.worker.request(StoreRequest::Look(order));
+        }
     }
 
     pub(super) fn note_use(&self, id: u64, at: Moment) {
@@ -186,7 +199,7 @@ impl StoreWorker {
     }
 
     pub(super) fn news(&mut self) -> StoreNews {
-        let mut news = StoreNews::default();
+        let mut news = StoreNews { looks: self.looks.take(), ..StoreNews::default() };
         for answer in take_outcomes(&self.answers) {
             match answer.right {
                 Some((serial, held)) if serial == self.serial && self.right == Right::Asked => {
@@ -229,6 +242,7 @@ impl StoreWorker {
         self.hurry.store(true, Ordering::SeqCst);
         self.save(at);
         self.worker.signal_stop_after_queue();
+        self.looks.signal_stop();
     }
 
     /// Wait for it as a writer of what the person made. One still busy then is
@@ -239,8 +253,13 @@ impl StoreWorker {
     }
 }
 
-fn serve(keeper: &mut HistoryKeeper, request: StoreRequest, rules: &StandingRules, hurry: &AtomicBool) -> StoreAnswer {
-    let (mut right, mut ingested, mut unsealed) = (None, false, None);
+fn serve(
+    keeper: &mut HistoryKeeper,
+    request: StoreRequest,
+    turns: &mut Turns,
+    (rules, hurry): (&StandingRules, &AtomicBool),
+) -> StoreAnswer {
+    let (mut right, mut ingested, mut turn) = (None, false, None);
     match request {
         StoreRequest::Load => {}
         StoreRequest::Record { serial, at } => right = Some((serial, keeper.take_right(at))),
@@ -249,10 +268,8 @@ fn serve(keeper: &mut HistoryKeeper, request: StoreRequest, rules: &StandingRule
             keeper.ingest(captures, &Terms { rules: &|| rules.of_span(span), limits, at, hurry });
             ingested = true;
         }
-        StoreRequest::Unseal { serial, id, plain, until } => {
-            let late = hurry.load(Ordering::SeqCst) || Instant::now() >= until;
-            unsealed = Some((serial, if late { Err(NotReady::Late) } else { keeper.unseal(id, plain) }));
-        }
+        StoreRequest::Pick => turn = turns.at_pick(),
+        StoreRequest::Look(order) => turn = Some(turns.at_look(order)),
         StoreRequest::Used { id, at } => {
             keeper.note_use(id, at.utc);
             keeper.remodel();
@@ -264,5 +281,6 @@ fn serve(keeper: &mut HistoryKeeper, request: StoreRequest, rules: &StandingRule
             }
         }
     }
+    let unsealed = turn.and_then(|turn| turn.serve(keeper, hurry));
     StoreAnswer { right, ingested, unsealed, model: keeper.model(), save_in: keeper.save_in() }
 }

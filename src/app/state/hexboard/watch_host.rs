@@ -9,6 +9,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::history_model::HistoryModel;
+use super::panel_feed::BoardSide;
 use super::paste::{Paste, PasteTarget};
 use super::store_worker::StoreWorker;
 use crate::app::standalone::AppRole;
@@ -122,6 +123,8 @@ pub(in crate::app::state) struct HexboardSide {
     pub(super) retry_at: Option<Instant>,
     /// Whether the timer of the index's next write runs.
     pub(super) save_armed: bool,
+    /// What the panel keeps of its own.
+    pub(super) board: BoardSide,
     /// The list as the store last gave it.
     pub(super) model: Option<Arc<HistoryModel>>,
     /// `None` until read, and nothing is watched before.

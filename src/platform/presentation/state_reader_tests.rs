@@ -262,7 +262,7 @@ fn the_minute_the_start_and_the_screens_wait_for_nothing() {
     let mut waiting = files_with("presenting_now");
     waiting.retain(|file| file.starts_with("app"));
     waiting.sort();
-    let expected = ["flyout/jump_menu.rs", "screen_tool/snap_chip_edit.rs"];
+    let expected = ["flyout/jump_menu.rs", "hexboard/panel_feed.rs", "screen_tool/snap_chip_edit.rs"];
     assert_eq!(waiting, expected.map(|file| Path::new("app/state").join(file)));
     let quiet = include_str!("../../app/state/status/quiet_side.rs");
     let quiet = quiet.split("#[cfg(test)]").next().expect("its code");

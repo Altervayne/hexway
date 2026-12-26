@@ -116,7 +116,7 @@ pub(super) fn take(keeper: &mut HistoryKeeper, capture: Capture, now: u64) {
 }
 
 pub(super) fn items(keeper: &HistoryKeeper) -> Vec<Item> {
-    keeper.model().items.clone()
+    keeper.model().listed.items().to_vec()
 }
 
 pub(super) fn heads(keeper: &HistoryKeeper) -> Vec<String> {

@@ -3,10 +3,11 @@
 //! the app, after a sleep and when a timed pause runs out. Nothing watches
 //! those files: an edit by hand is taken in when the side files are next read
 //! again. What the watch captures is kept by the store's worker. While the
-//! file says not to record, no worker starts and nothing of the history is
-//! read, not even the pause.
+//! file says not to record, no worker starts before the panel opens, and the
+//! pause is not read.
 
 // Submodules.
+mod content_reader;
 mod copy_reader;
 mod copy_writer;
 mod history_clock;
@@ -17,13 +18,21 @@ mod keeper_index;
 mod keeper_tests;
 #[cfg(test)]
 mod limits_tests;
+#[cfg(test)]
+mod look_tests;
+mod look_worker;
 mod owed_changes;
+mod panel_feed;
+mod panel_open;
+mod panel_place;
 mod paste;
 mod paste_glue;
 #[cfg(test)]
 mod paste_harness;
 #[cfg(test)]
 mod paste_tests;
+mod paste_words;
+mod pick_first;
 #[cfg(test)]
 mod reader_tests;
 #[cfg(test)]
@@ -107,7 +116,7 @@ impl AppState {
     }
 
     /// Start the store's worker, which reads the list.
-    fn open_hexboard_store(&mut self) {
+    pub(super) fn open_hexboard_store(&mut self) {
         let Some(folder) = hexboard_store_path() else {
             return;
         };
@@ -150,6 +159,8 @@ impl AppState {
             self.on_clipboard_captured();
         }
         self.write_unsealed();
+        self.say_first_copy();
+        self.take_board_news();
     }
 
     /// The changes to the list rested long enough to be written in one go.
@@ -220,6 +231,10 @@ mod tests {
             (stops, "drop", "self.hexboard.finish_store(&mut budget);"),
             (routing, "run_tool_tick", "ToolTick::ClipboardSave => self.on_clipboard_save_timer(),"),
             (include_str!("../work_drain.rs"), "drain_work_results", "self.drain_hexboard_store();"),
+            (include_str!("mod.rs"), "drain_hexboard_store", "self.take_board_news();"),
+            (include_str!("../actions.rs"), "dispatch_action", "QuickAction::ClipboardHistory => self.open_clipboard_history(),"),
+            (include_str!("../topology.rs"), "begin_topology_settle", "self.close_board(true);"),
+            (include_str!("../status/quiet_side.rs"), "follow_quiet", "self.follow_board_hiding();"),
         ] {
             assert!(body(source, name).contains(call), "{name} calls {call}");
         }
@@ -233,5 +248,33 @@ mod tests {
         );
         let resumed = &routing[routing.find("SystemEvent::Resumed => {").expect("the wake's arm")..];
         assert!(resumed[..resumed.find("\n            }").expect("closed")].contains("self.on_hexboard_resumed();"));
+    }
+
+    /// The panel remembers the window in front before it takes the focus,
+    /// pastes while it still has the focus to give, says yes in one key, and
+    /// a lock closes it.
+    #[test]
+    fn the_panel_s_steps_come_in_their_order() {
+        let open = include_str!("panel_open.rs");
+        for (name, steps) in [
+            ("open_board", &["self.hexboard.board.start.take()", "self.remember_paste_target(", "self.show_status_panel("][..]),
+            ("paste_from_board", &["self.paste_history_item(id, plain);", "self.close_status_flyout(!given);"]),
+            ("on_board_key", &["if outcome.dismiss {", "escape_down = true;", "self.leave_keeping_focus();"]),
+            ("start_keeping", &["vec![HexboardKey::Capture.operation(\"true\")], None);", "self.refresh_board(true);"]),
+        ] {
+            let mut rest = body(open, name);
+            for step in steps {
+                rest = rest.split_once(step).unwrap_or_else(|| panic!("{name}: {step} in its place")).1;
+            }
+        }
+        let mut run = body(include_str!("../run_asks.rs"), "close_start_and_run");
+        for step in ["self.note_start_stand();", "self.close_start(", "self.run_from_start(run);", "self.forget_start_stand();"] {
+            run = run.split_once(step).unwrap_or_else(|| panic!("{step} in its place")).1;
+        }
+        assert_eq!(include_str!("../run_asks.rs").matches("self.run_from_start(").count(), 1, "every run Start closes for");
+        let shown = body(include_str!("../status/panel_window.rs"), "show_status_panel");
+        assert!(shown.find("self.end_board_leave();") < shown.find("self.settle_exit("));
+        let locked = include_str!("../tick_work.rs").split_once("SystemEvent::SessionLocked | ").expect("the lock's arm").1;
+        assert!(locked.split_once("\n            }").expect("closed").0.contains("self.close_board(true);"));
     }
 }

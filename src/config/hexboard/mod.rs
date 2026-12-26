@@ -7,7 +7,7 @@
 //! the sealed history itself (`history`).
 //! Loading and naming a path create nothing.
 
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing changes the pause, lists an item or clears the history yet"))]
+#![cfg_attr(not(test), expect(dead_code, reason = "nothing changes the pause or an exclusion, or clears the history yet"))]
 
 // Submodules.
 mod exclusions;

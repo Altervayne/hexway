@@ -10,6 +10,7 @@ pub mod copy;
 #[cfg(test)]
 mod glass_frame_tests;
 mod glyphs;
+mod hexboard;
 mod hexpick;
 mod hexsnap;
 mod hexspan;
@@ -127,6 +128,10 @@ pub use module_history::{
     MODULES_HISTORY_MINIMUM_SIZE, Strip, ThumbBox, WindowItem, thumb_pixels,
 };
 pub use glyphs::{LogoState, ModuleLogo, paint_own_icon};
+pub use hexboard::{
+    BOARD_SIZE, BoardClock, BoardFile, BoardPanel, BoardPhase, BoardPreview, PREVIEW_WELL, THUMB_SIDES, board_preview_key,
+    board_thumb_key,
+};
 pub use hexpick::{
     HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control, pick_shortcut,
 };

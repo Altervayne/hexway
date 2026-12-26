@@ -102,6 +102,7 @@ impl HexboardSide {
         if let Some((serial, content)) = news.unsealed {
             self.take_unsealed(serial, content);
         }
+        self.board.looks.extend(news.looks);
         if news.right == Some(false) {
             self.retry_at = Some(now + RETRY_AFTER);
         }

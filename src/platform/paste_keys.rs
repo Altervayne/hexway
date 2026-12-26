@@ -10,7 +10,7 @@
 
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, SendInput, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN,
+    GetAsyncKeyState, INPUT, SendInput, VK_ESCAPE, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN,
 };
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
@@ -40,6 +40,12 @@ type Stroke = (u16, bool);
 pub fn win_key_held() -> bool {
     // SAFETY: reads one key's state; no pointer is passed.
     [VK_LWIN, VK_RWIN].into_iter().any(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0)
+}
+
+/// Whether Esc is down.
+pub fn escape_key_held() -> bool {
+    // SAFETY: reads one key's state; no pointer is passed.
+    unsafe { GetAsyncKeyState(i32::from(VK_ESCAPE.0)) < 0 }
 }
 
 /// Press Ctrl+V for `window`, which must be in front. A window run as

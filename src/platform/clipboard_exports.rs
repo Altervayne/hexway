@@ -9,6 +9,6 @@ pub use super::clipboard_watch::{
     Capture, CapturedFormat, Captures, ClipboardFormat, ClipboardWatch, WatchOrder, WatchRefused, WatchRules, WriteAnswer,
     WriteFailure, WriteOrder,
 };
-pub use super::paste_keys::{PasteRefused, press_paste, win_key_held};
+pub use super::paste_keys::{PasteRefused, escape_key_held, press_paste, win_key_held};
 pub use super::path_probe::drop_missing_paths;
 pub use super::seal::AccountKeys;

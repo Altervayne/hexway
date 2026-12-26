@@ -39,6 +39,13 @@ impl RenderContext<'_> {
         self.device.text_core().line_metrics(style)
     }
 
+    /// From where to where, in bar-local DIPs, the clips open let show.
+    #[cfg(test)]
+    fn seen_rows(&self) -> (f32, f32) {
+        let own = self.clips.iter().map(|clip| (clip.top - self.bar_origin.y, clip.bottom - self.bar_origin.y));
+        own.fold((f32::MIN, f32::MAX), |seen, clip| (seen.0.max(clip.0), seen.1.min(clip.1)))
+    }
+
     /// Draw `text` in `style`, aligned within `bounds` (bar-local DIPs) and
     /// centred on its height, filled with `color`. Text too long for the bounds
     /// ends in an ellipsis.
@@ -51,7 +58,7 @@ impl RenderContext<'_> {
         alignment: TextAlignment,
     ) -> Result<(), Error> {
         #[cfg(test)]
-        if super::written_text::note(text, self.measure_text(text, style), bounds, color, alignment) {
+        if super::written_text::note(text, self.measure_text(text, style), bounds, (color, alignment), self.seen_rows()) {
             return Ok(());
         }
         let brush = self.solid_brush(color)?;

@@ -208,7 +208,7 @@ impl AppState {
     /// The pointer's shape at `position` over `window`: a screen tool's
     /// overlay and a Hexsnap editor say their own (`overlay_shape_at`,
     /// `snap_editor_shape_at`), the text cursor shows over a field that takes
-    /// typing in Start, the hive naming popover, Settings and the windows on
+    /// typing in Start, the hive naming popover, the clipboard history, Settings and the windows on
     /// its frame; the arrow everywhere else, the bars included.
     pub(super) fn pointer_shape_at(&self, window: WindowHandle, position: PhysicalPoint) -> PointerShape {
         if let Some(shape) = self.overlay_shape_at(window, position).or_else(|| self.snap_editor_shape_at(window, position)) { return shape; }
@@ -218,6 +218,9 @@ impl AppState {
             let scale = DpiScale::from_dots_per_inch(window.dpi());
             let point = LogicalPoint { x: scale.physical_to_logical(position.x), y: scale.physical_to_logical(position.y) };
             self.flyout.visible && self.flyout.flyout.as_ref().is_some_and(|flyout| flyout.takes_text_at(point))
+        } else if window == self.status_flyout.handle {
+            let scale = DpiScale::from_dots_per_inch(window.dpi());
+            self.board_takes_text_at(LogicalPoint { x: scale.physical_to_logical(position.x), y: scale.physical_to_logical(position.y) })
         } else if let Some(instance) = self.settings_app.pane_of(window).and_then(|pane| self.settings_app.pane(pane)) {
             instance.view.takes_text_at(instance.surface.to_bar_local(position))
         } else {

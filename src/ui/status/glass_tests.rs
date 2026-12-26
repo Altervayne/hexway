@@ -21,6 +21,7 @@ use crate::render::{LogicalPoint, RenderDevice};
 use crate::ui::bar::TrayCellShown;
 use crate::ui::copy::ShownText;
 use crate::ui::glass_frame_tests::{Frame, every_glass, faint_texts};
+use crate::ui::hexboard::{BoardPhase, board_harness};
 
 // ##############
 // # The panels #
@@ -102,6 +103,15 @@ fn tray(hidden: u64) -> StatusPanel {
     StatusPanel::Tray(Box::new(TrayPanel::new(cells, true, 0, Catalog::english(), BarStyle::Premium)))
 }
 
+fn board(phase: BoardPhase, hidden: bool) -> StatusPanel {
+    let mut panel = board_harness::sample_panel(BarStyle::Premium, Catalog::english());
+    if phase == BoardPhase::Welcome {
+        panel.show_welcome();
+    }
+    panel.set_hidden(hidden, hidden);
+    StatusPanel::Hexboard(Box::new(panel))
+}
+
 /// One of each, and those that show other lines when they have less to show.
 pub(super) fn panels() -> Vec<(&'static str, StatusPanel)> {
     let sessions = vec![session(1, "Evening song", Playback::Playing), session(2, "Morning show", Playback::Paused)];
@@ -120,6 +130,9 @@ pub(super) fn panels() -> Vec<(&'static str, StatusPanel)> {
         ("no icons", tray(0)),
         ("history", history(history_rows())),
         ("no history", history(Vec::new())),
+        ("clipboard history", board(BoardPhase::List, false)),
+        ("no clipboard history", board(BoardPhase::Welcome, false)),
+        ("no previews", board(BoardPhase::List, true)),
     ]
 }
 

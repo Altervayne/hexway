@@ -91,7 +91,7 @@ impl Host {
     }
 }
 
-fn spawn(folder: PathBuf, notify: impl Fn() + Send + 'static) -> Result<StoreWorker, WorkerSpawnError> {
+fn spawn(folder: PathBuf, notify: impl Fn() + Send + Sync + 'static) -> Result<StoreWorker, WorkerSpawnError> {
     StoreWorker::spawn(move || keeper(&folder), notify)
 }
 
@@ -116,7 +116,7 @@ fn captures_are_handed_over_one_batch_at_a_time_and_the_index_is_due_after_them(
     assert_eq!((asks.arm, asks.disarm), (Some(Duration::from_secs(2)), false));
     host.side.hand_over(LIMITS, at(NOW));
     assert_eq!(host.until(|asks| asks.free).arm, None, "the timer runs already");
-    assert_eq!(host.side.model.as_ref().map(|model| model.items.len()), Some(2));
+    assert_eq!(host.side.model.as_ref().map(|model| model.listed.items().len()), Some(2));
     host.side.save_history(at(NOW));
     host.until(|_| true);
     assert_eq!(listed(&folder), ["two", "one"]);
@@ -135,7 +135,7 @@ fn a_quit_keeps_the_copies_still_waiting_writes_the_index_and_records_no_more() 
     host.quit();
     assert_eq!(listed(&folder), ["two", "one"]);
     assert!(!host.side.may_record(Some(&rules()), at(NOW)) && !host.side.store_retry_due(Instant::now()));
-    assert!(recording(&folder).model().items.len() == 2, "the right to record is free again");
+    assert!(recording(&folder).model().listed.items().len() == 2, "the right to record is free again");
 }
 
 #[test]

@@ -6902,6 +6902,89 @@ not_deleted[other] = {count} files kept: they could not go to the Recycle Bin.
 # At the window's foot when the history could not write a removal.
 not_removed = The history could not be changed: the entries are back.
 
+[hexboard]
+# The clipboard history's search field, while it is empty.
+search = Search your clipboard
+# The filters under it, side by side: each stays a word.
+all = All
+text = Text
+links = Links
+images = Images
+files = Files
+pinned = Pinned
+# The two groups of the list; the first is "Pinned" above.
+recent = Recent
+# Words that, typed alone in the search, show one kind of item. Several are
+# separated by commas; each is matched whole, whatever its accents and case.
+image_words = image, images
+link_words = link, links
+file_words = file, files
+# The whole panel while nothing was kept yet, and when a search finds nothing.
+nothing = Nothing here yet. Copy something and it will show up.
+no_match = Nothing matches. Esc clears the search.
+# In place of the list while it has not come after a moment.
+late = Your clipboard history is taking a while to open.
+# The line while a presentation runs, and what the key chip after it does.
+presenting = Previews hidden while presenting
+presenting_key = shows one
+# What an item is, in place of what it holds.
+kind_text = Text
+kind_link = Link
+kind_colour = Colour
+kind_image = Image
+kind_file = File
+# {count}: 2 or more.
+kind_files[one] = {count} file
+kind_files[other] = {count} files
+# For more files than the list knows of. {value}: how many it knows of.
+kind_files_least = {value} files or more
+# An image's row. {width} and {height}: pixels.
+image_size = Image {width} x {height}
+# What an item is and how large. {kind}: one of the words above; {size}: as 1.4 MB.
+kind_size = {kind}, {size}
+# A row of several files. {name}: the first one; {more}: how many others.
+more_files = {name} +{more}
+# For more than the list knows of. {name}: the first one; {more}: how many others
+# it knows of.
+more_files_least = {name} +{more} or more
+# Under an image or a file that cannot be shown.
+no_preview = No preview
+# Tags on a row: every file of it is gone, and text copied with its formatting.
+missing = Missing
+formatted = formatted
+# How long ago an item was copied, in a narrow column. {value}: how many.
+age_minutes = {value} min
+# {value}: how many hours.
+age_hours = {value} h
+# The preview's buttons. The second pastes the words without their formatting.
+paste = Paste
+plain_text = Plain text
+# Enter on files that are all gone; the panel stays open.
+file_gone = That file is gone.
+# What the chip by the taskbar says when a pick was not pasted. The item is on
+# the clipboard, for the person to paste.
+copied = Copied. Press Ctrl+V.
+copied_admin = Copied. That app runs as administrator, so Hexboard can't paste into it. Press Ctrl+V.
+copied_window_gone = Copied. The window is gone.
+# Another program copied something first, and that copy was kept.
+overtaken = Not pasted: something else was copied meanwhile.
+# The item could not be read or written.
+not_copied = Hexboard could not copy that item.
+# After files were pasted, some of them gone. {count}: how many were pasted;
+# {gone}: the next line.
+pasted_files[one] = Pasted {count} file. {gone}
+pasted_files[other] = Pasted {count} files. {gone}
+# {count}: how many files.
+skipped_files[one] = {count} is gone and was skipped.
+skipped_files[other] = {count} are gone and were skipped.
+# The first opening, before anything is kept: what it does, then the two
+# answers.
+welcome = Hexboard keeps what you copy so you can paste it again. It stays on this PC, encrypted for your Windows account. Copies your password manager marks as private are not kept.
+start_keeping = Start keeping
+not_now = Not now
+# Said once, at the first copy kept.
+first_copy = Hexboard is keeping what you copy. Open it from Start.
+
 [settings.group]
 history = History
 

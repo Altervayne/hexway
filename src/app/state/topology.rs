@@ -29,6 +29,7 @@ impl AppState {
     pub(super) fn begin_topology_settle(&mut self) {
         // A display change ends every exit at once, an open ring's with it.
         self.close_ring();
+        self.close_board(true);
         self.close_shelf_card(true);
         self.end_key_stop(true);
         self.stop_shelf_drag();

@@ -1,47 +1,45 @@
 //! What a query finds: every word of it, folded as Start folds, somewhere in
-//! an item's head, its file names or the words for its kind. An item ranks by
-//! its best word: at the start of the text, at the start of a word, anywhere,
-//! then by kind alone; within a rank the last used comes first.
+//! an item's head, its file names or the app it came from. An item ranks by its
+//! best word: at the start of the text, at the start of a word, then anywhere;
+//! within a rank the last used comes first.
 
 // -- Std Imports --
 use std::cmp::Reverse;
 
 // -- Crate Imports --
-use super::item::Item;
+use super::item::{Item, app_name};
 use crate::locale::folded_text;
 
-const RANK_KIND: u8 = 3;
+/// The rank below which an item is found by no word at all.
+const RANK_NONE: u8 = 3;
 
 /// An item's text folded once, so a keystroke only compares.
 /// Its `Debug` form gives sizes in place of anything copied.
 #[derive(Clone, Default)]
 pub struct Haystack {
     text: String,
-    kinds: Vec<String>,
 }
 
 impl std::fmt::Debug for Haystack {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "Haystack({} bytes, {} kinds)", self.text.len(), self.kinds.len())
+        write!(formatter, "Haystack({} bytes)", self.text.len())
     }
 }
 
 impl Haystack {
-    /// The haystack of `item`; `kind_words` are the words of the person's
-    /// language for its kind.
-    pub fn of(item: &Item, kind_words: &[&str]) -> Haystack {
+    pub fn of(item: &Item) -> Haystack {
         let mut text = folded_text(&item.head);
-        for name in &item.names {
+        let app = item.source.as_deref().map(app_name);
+        for name in item.names.iter().map(String::as_str).chain(app) {
             if !text.is_empty() {
                 text.push('\n');
             }
             text.push_str(&folded_text(name));
         }
-        Haystack { text, kinds: kind_words.iter().map(|word| folded_text(word)).collect() }
+        Haystack { text }
     }
 
-    /// The best rank `word` (folded) has here. A kind is found by the start of
-    /// one of its words.
+    /// The best rank `word` (folded) has here.
     fn rank(&self, word: &str) -> Option<u8> {
         let mut best = None;
         let mut before: Option<char> = None;
@@ -59,7 +57,7 @@ impl Haystack {
             }
             before = Some(character);
         }
-        best.or_else(|| self.kinds.iter().any(|kind| kind.starts_with(word)).then_some(RANK_KIND))
+        best
     }
 }
 
@@ -74,7 +72,7 @@ pub fn search(items: &[Item], haystacks: &[Haystack], query: &str, keep: impl Fn
         .enumerate()
         .filter(|(_, (item, _))| keep(item))
         .filter_map(|(at, (item, haystack))| {
-            let mut best = RANK_KIND;
+            let mut best = RANK_NONE;
             for word in &words {
                 best = best.min(haystack.rank(word)?);
             }
@@ -99,8 +97,7 @@ mod tests {
     }
 
     fn ids(items: &[Item], query: &str) -> Vec<u64> {
-        let words = |item: &Item| if item.kind == Kind::Image { vec!["Image", "Picture"] } else { vec!["Text"] };
-        let haystacks: Vec<Haystack> = items.iter().map(|item| Haystack::of(item, &words(item))).collect();
+        let haystacks: Vec<Haystack> = items.iter().map(Haystack::of).collect();
         search(items, &haystacks, query, |_| true).into_iter().map(|at| items[at].id).collect()
     }
 
@@ -127,19 +124,20 @@ mod tests {
     }
 
     #[test]
-    fn file_names_and_kind_words_are_searched() {
+    fn file_names_and_the_app_an_item_came_from_are_searched() {
         let files = Item { kind: Kind::Files, names: vec!["a.txt".into(), "R\u{e9}sum\u{e9}.pdf".into()], ..sample(1, 1) };
-        let image = Item { kind: Kind::Image, ..sample(2, 2) };
-        let items = [files, image, text(3, 3, "a picture frame"), text(4, 0, "pic")];
+        let copied = Item { source: Some("Quill.exe".into()), ..text(2, 2, "a page") };
+        let items = [files, copied, text(3, 3, "quilts")];
         assert_eq!(ids(&items, "resume"), [1]);
-        assert_eq!(ids(&items, "pic"), [4, 3, 2]);
-        assert_eq!(ids(&items, "ture"), [3], "a kind is not found by its middle");
+        assert_eq!(ids(&items, "quill"), [2]);
+        assert_eq!(ids(&items, "quil"), [3, 2]);
+        assert!(ids(&items, "exe").is_empty(), "a program is known by its name alone");
     }
 
     #[test]
     fn the_filter_applies_before_the_words() {
         let items = [text(1, 1, "a"), Item { pinned: true, ..text(2, 2, "a") }];
-        let haystacks: Vec<Haystack> = items.iter().map(|item| Haystack::of(item, &[])).collect();
+        let haystacks: Vec<Haystack> = items.iter().map(Haystack::of).collect();
         assert_eq!(search(&items, &haystacks, "a", |item| item.pinned), [1]);
     }
 }

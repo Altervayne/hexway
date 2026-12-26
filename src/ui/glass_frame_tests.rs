@@ -71,8 +71,9 @@ fn laid(ink: Color, ground: Rgb8) -> Rgb8 {
 }
 
 /// Every text of the frame `painter` draws that is not read over white or over
-/// black: against each pixel it stands on, and as it came out. What is written
-/// in `dimmed` is out of use, and not meant to be.
+/// black: against each pixel it stands on, and as it came out. One a clip cuts
+/// through, at the end of a list, is not judged. What is
+/// written in `dimmed` is out of use, and not meant to be.
 pub(in crate::ui) fn faint_texts(device: &RenderDevice, painter: &mut dyn LayerPainter, size: LogicalSize, dpi: u32, dimmed: Color) -> Vec<String> {
     faint_beyond(device, painter, size, dpi, (dimmed, &[]))
 }
@@ -90,7 +91,7 @@ pub(in crate::ui) fn faint_beyond(
     let ground = without_text(|| Frame::of(device, painter, size, dpi));
     assert!(texts.iter().any(|text| !written.contains(text)), "nothing is written");
     let faint = |text: &WrittenText| [255.0, 0.0].into_iter().find_map(|behind| faint(text, &frame, &ground, behind));
-    texts.iter().filter(|text| !written.contains(text) && text.color != dimmed && !text.text.trim().is_empty()).filter_map(faint).collect()
+    texts.iter().filter(|text| !text.cut && !written.contains(text) && text.color != dimmed && !text.text.trim().is_empty()).filter_map(faint).collect()
 }
 
 fn faint(text: &WrittenText, frame: &Frame, ground: &Frame, behind: f32) -> Option<String> {

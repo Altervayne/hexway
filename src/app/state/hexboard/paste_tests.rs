@@ -27,7 +27,7 @@ fn an_item_is_written_then_pasted_once_its_window_is_back_and_moves_to_the_front
     host.desk.front.set(Foreground::Hexway);
     assert!(host.step(20).is_none() && host.pressed() == 0, "never before the window is back");
     host.desk.front.set(Foreground::Window(TARGET));
-    assert!(matches!(host.step(30), Some(PasteReport { end: PasteEnd::Pasted, skipped: 0 })));
+    assert!(matches!(host.step(30), Some(PasteReport { end: PasteEnd::Pasted, skipped: 0, .. })));
     assert_eq!(*host.desk.pressed.borrow(), [TARGET]);
     assert!(host.step(40).is_none() && host.pressed() == 1, "once");
     host.answered();
@@ -139,12 +139,12 @@ fn a_newer_pick_takes_over_and_the_older_one_s_answers_press_nothing() {
     host.pick(host.ids[0], false);
     // The older write ended meanwhile, and its content came again.
     host.write_ends(Ok(WRITTEN));
-    host.side.take_unsealed(1, Ok(Unsealed { formats: Vec::new(), skipped: 3 }));
+    host.side.take_unsealed(1, Ok(Unsealed { formats: Vec::new(), skipped: 3, files: 1 }));
     host.side.order_write(|| panic!("nothing is ready"));
     assert!(host.step(10).is_none() && host.pressed() == 0);
     host.order();
     host.write_ends(Ok(WRITTEN));
-    assert!(matches!(host.step(20), Some(PasteReport { end: PasteEnd::Pasted, skipped: 0 })));
+    assert!(matches!(host.step(20), Some(PasteReport { end: PasteEnd::Pasted, skipped: 0, .. })));
     assert_eq!(host.thread.orders.borrow().last().map(|order| order.item), Some(host.ids[0]));
 }
 

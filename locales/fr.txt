@@ -5317,6 +5317,57 @@ not_deleted[one] = {count} fichier conservé : il n'a pas pu aller dans la Corbe
 not_deleted[other] = {count} fichiers conservés : ils n'ont pas pu aller dans la Corbeille.
 not_removed = L'historique n'a pas pu être modifié : les entrées sont revenues.
 
+[hexboard]
+search = Rechercher dans le presse-papiers
+all = Tout
+text = Texte
+links = Liens
+images = Images
+files = Fichiers
+pinned = Épinglés
+recent = Récents
+image_words = image, images
+link_words = lien, liens
+file_words = fichier, fichiers
+nothing = Rien pour l'instant. Copiez quelque chose et cela apparaîtra ici.
+no_match = Aucun résultat. Échap efface la recherche.
+late = L'historique du presse-papiers met du temps à s'ouvrir.
+presenting = Aperçus masqués pendant la présentation
+presenting_key = en montre un
+kind_text = Texte
+kind_link = Lien
+kind_colour = Couleur
+kind_image = Image
+kind_file = Fichier
+kind_files[one] = {count} fichier
+kind_files[other] = {count} fichiers
+kind_files_least = {value} fichiers ou plus
+image_size = Image {width} x {height}
+kind_size = {kind}, {size}
+more_files = {name} +{more}
+more_files_least = {name} +{more} ou plus
+no_preview = Pas d'aperçu
+missing = Introuvable
+formatted = mis en forme
+age_minutes = {value} min
+age_hours = {value} h
+paste = Coller
+plain_text = Texte brut
+file_gone = Ce fichier n'existe plus.
+copied = Copié. Appuyez sur Ctrl+V.
+copied_admin = Copié. Cette application s'exécute en administrateur : Hexboard ne peut pas y coller. Appuyez sur Ctrl+V.
+copied_window_gone = Copié. La fenêtre n'existe plus.
+overtaken = Non collé : autre chose a été copié entre-temps.
+not_copied = Hexboard n'a pas pu copier cet élément.
+pasted_files[one] = {count} fichier collé. {gone}
+pasted_files[other] = {count} fichiers collés. {gone}
+skipped_files[one] = {count} n'existe plus et a été ignoré.
+skipped_files[other] = {count} n'existent plus et ont été ignorés.
+welcome = Hexboard garde ce que vous copiez pour le recoller. Tout reste sur ce PC, chiffré pour votre compte Windows. Les copies que votre gestionnaire de mots de passe marque comme privées ne sont pas gardées.
+start_keeping = Commencer
+not_now = Plus tard
+first_copy = Hexboard garde ce que vous copiez. Ouvrez-le depuis Démarrer.
+
 [settings.group]
 history = Historique
 

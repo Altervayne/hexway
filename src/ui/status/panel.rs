@@ -1,5 +1,6 @@
 //! The panel the status window shows: the calendar, quick settings, the
-//! media panel, the hidden icons' face or the History panel, one at a time.
+//! media panel, the hidden icons' face, the History panel or the clipboard
+//! history, one at a time.
 //! Each answers the same calls, so the window places, sizes, feeds input to
 //! and draws whichever it holds the same way.
 
@@ -13,6 +14,7 @@ use super::quick_settings::QuickSettingsPanel;
 use super::tray_face::TrayPanel;
 use crate::render::theme::Palette;
 use crate::render::{LayerPainter, LogicalSize, TextStyle};
+use crate::ui::hexboard::BoardPanel;
 
 /// The panel the status window holds.
 pub enum StatusPanel {
@@ -23,6 +25,8 @@ pub enum StatusPanel {
     Tray(Box<TrayPanel>),
     /// The latest entries of the modules' history.
     History(Box<HistoryPanel>),
+    /// The clipboard history, opened from Start.
+    Hexboard(Box<BoardPanel>),
 }
 
 impl StatusPanel {
@@ -33,6 +37,7 @@ impl StatusPanel {
             StatusPanel::Media(panel) => panel.on_pointer(event),
             StatusPanel::Tray(panel) => panel.on_pointer(event),
             StatusPanel::History(panel) => panel.on_pointer(event),
+            StatusPanel::Hexboard(panel) => panel.on_pointer(event),
         }
     }
 
@@ -43,6 +48,8 @@ impl StatusPanel {
             StatusPanel::Media(panel) => panel.on_key(key),
             StatusPanel::Tray(panel) => panel.on_key(key),
             StatusPanel::History(panel) => panel.on_key(key),
+            // Its keys come whole, letters among them: `on_board_key`.
+            StatusPanel::Hexboard(_) => PanelOutcome::redraw(false),
         }
     }
 
@@ -53,6 +60,7 @@ impl StatusPanel {
             StatusPanel::Media(panel) => panel.frame(),
             StatusPanel::Tray(panel) => panel.frame(),
             StatusPanel::History(panel) => panel.frame(),
+            StatusPanel::Hexboard(panel) => panel.frame(),
         }
     }
 
@@ -63,6 +71,7 @@ impl StatusPanel {
             StatusPanel::Media(panel) => panel.set_frame(frame),
             StatusPanel::Tray(panel) => panel.set_frame(frame),
             StatusPanel::History(panel) => panel.set_frame(frame),
+            StatusPanel::Hexboard(panel) => panel.set_frame(frame),
         }
     }
 
@@ -74,6 +83,7 @@ impl StatusPanel {
             StatusPanel::Media(panel) => panel.takes_glass(),
             StatusPanel::Tray(panel) => panel.takes_glass(),
             StatusPanel::History(panel) => panel.takes_glass(),
+            StatusPanel::Hexboard(panel) => panel.takes_glass(),
         }
     }
 
@@ -85,6 +95,7 @@ impl StatusPanel {
             StatusPanel::Media(panel) => panel.fit_height(most),
             StatusPanel::Tray(panel) => panel.fit_height(most),
             StatusPanel::History(panel) => panel.fit_height(most),
+            StatusPanel::Hexboard(panel) => panel.fit_height(most),
         }
     }
 
@@ -96,6 +107,7 @@ impl StatusPanel {
             StatusPanel::Media(panel) => panel.fit_text(measure),
             StatusPanel::Tray(panel) => panel.fit_text(measure),
             StatusPanel::History(panel) => panel.fit_text(measure),
+            StatusPanel::Hexboard(panel) => panel.fit_text(measure),
         }
     }
 
@@ -107,6 +119,7 @@ impl StatusPanel {
             StatusPanel::Media(panel) => panel.size(),
             StatusPanel::Tray(panel) => panel.size(),
             StatusPanel::History(panel) => panel.size(),
+            StatusPanel::Hexboard(panel) => panel.size(),
         }
     }
 
@@ -118,6 +131,7 @@ impl StatusPanel {
             StatusPanel::Media(panel) => Box::new(panel.painter(palette)),
             StatusPanel::Tray(panel) => Box::new(panel.painter(palette)),
             StatusPanel::History(panel) => Box::new(panel.painter(palette)),
+            StatusPanel::Hexboard(panel) => Box::new(panel.painter(palette)),
         }
     }
 }

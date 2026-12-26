@@ -143,8 +143,7 @@ impl AppState {
     /// its allow-list keeps.
     pub(super) fn run_system_event(&mut self, event: SystemEvent) {
         // Quitting once a recording's file is saved, only the recorders and
-        // Setup's ask are heard: a second launch's Settings, the hotkeys and
-        // the taskbar's comings and goings are let go.
+        // Setup's ask are heard; the rest is let go.
         if !self.screen_tool.hears_event(event) {
             return;
         }
@@ -223,6 +222,7 @@ impl AppState {
             }
             SystemEvent::SessionLocked | SystemEvent::SessionUnlocked | SystemEvent::Suspending => {
                 self.close_ring();
+                self.close_board(true);
                 self.end_key_stop(true);
                 self.stop_shelf_drag();
                 self.on_life_event(event);

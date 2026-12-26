@@ -19,6 +19,8 @@ pub(super) struct Unsealed {
     pub(super) formats: Vec<CapturedFormat>,
     /// How many of its files are gone, and left out.
     pub(super) skipped: usize,
+    /// How many of them are there; 0 for anything but files.
+    pub(super) files: usize,
 }
 
 /// Why an item gives nothing to put on the clipboard.
@@ -41,7 +43,7 @@ pub(super) enum NotReady {
 /// formats that say the most come first, as programs that take the first one
 /// they know expect.
 pub(super) fn write_copy(stored: Vec<StoredFormat>, plain: bool) -> Result<Unsealed, NotReady> {
-    let (mut formats, mut skipped) = (Vec::new(), 0);
+    let (mut formats, mut skipped, mut given) = (Vec::new(), 0, 0);
     for format in stored {
         match format {
             StoredFormat::Text(text) => {
@@ -62,7 +64,7 @@ pub(super) fn write_copy(stored: Vec<StoredFormat>, plain: bool) -> Result<Unsea
             StoredFormat::Files(files) => {
                 let named = files.len();
                 let there = drop_missing_paths(files.into_iter().map(|file| file.path).collect(), FILES_LIMIT);
-                skipped = named - there.len();
+                (skipped, given) = (named - there.len(), there.len());
                 if there.is_empty() {
                     return Err(NotReady::FilesGone);
                 }
@@ -83,7 +85,7 @@ pub(super) fn write_copy(stored: Vec<StoredFormat>, plain: bool) -> Result<Unsea
         ClipboardFormat::Html => 5,
         ClipboardFormat::Text => 6,
     });
-    Ok(Unsealed { formats, skipped })
+    Ok(Unsealed { formats, skipped, files: given })
 }
 
 // #########
@@ -98,7 +100,7 @@ mod tests {
     use crate::config::scratch::ScratchDirectory;
     use crate::config::{StoredFile, StoredFormat};
     use crate::hexboard::{drop_files, html_format};
-    use crate::platform::{CapturedFormat, ClipboardFormat};
+    use crate::platform::{CapturedFormat, ClipboardFormat, ComApartment};
 
     const MOST: u64 = 1 << 24;
 
@@ -149,6 +151,7 @@ mod tests {
 
     #[test]
     fn an_image_goes_back_as_a_png_and_both_bitmaps_of_the_same_pixels() {
+        let _apartment = ComApartment::enter_multithreaded();
         let copied = of(&[(ClipboardFormat::DibV5, &bitmap(3, 2, [10, 20, 30, 255]))]);
         let (content, key) = stored(copied.formats);
         let unsealed = write_copy(content, false).unwrap();

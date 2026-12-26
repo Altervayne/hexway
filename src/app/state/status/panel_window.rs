@@ -35,6 +35,7 @@ impl AppState {
         return_to: Option<ForeignWindow>,
         in_place: bool,
     ) {
+        self.end_board_leave();
         trace_click(|| format!("status panel {kind:?} opens on bar {:?}, in place {in_place}", self.bar_index(bar)));
         self.close_start(StartClose::HandOver);
         self.close_flyout(false);
@@ -44,9 +45,7 @@ impl AppState {
         let previous = self.status_flyout.opened_for.replace((bar, kind));
         if let Some((previous_bar, previous_kind)) = previous.filter(|opened| *opened != (bar, kind)) {
             self.mark_panel_open_on(previous_bar, previous_kind, false);
-            if previous_kind == StatusKind::History {
-                self.history_view_closed();
-            }
+            self.view_closed(previous_kind);
         }
         let instance = &mut self.status_flyout;
         let focused = in_place && instance.panel.as_ref().is_some_and(|held| held.frame().focused);
@@ -104,6 +103,9 @@ impl AppState {
     /// Place the status window beside its element and draw it; close it
     /// when its bar is gone.
     pub(in crate::app::state) fn place_and_draw_status(&mut self) {
+        if matches!(self.status_flyout.opened_for, Some((_, StatusKind::Hexboard))) {
+            return self.place_and_draw_board();
+        }
         let (Some((bar_window, _)), Some(anchor)) = (self.status_flyout.opened_for, self.status_flyout.anchor) else {
             return;
         };
@@ -165,7 +167,7 @@ impl AppState {
         self.draw_status_at(window, dpi);
     }
 
-    fn draw_status_at(&mut self, window: ScreenRectangle, dpi: u32) {
+    pub(in crate::app::state) fn draw_status_at(&mut self, window: ScreenRectangle, dpi: u32) {
         let stood = !self.glass.studio.has_failed();
         let (palette, glass) = (&self.settings.palette, panel_glass(&self.settings, &self.glass));
         // Held open for an app's menu, the face never rises above that menu;

@@ -104,6 +104,12 @@ pub fn source_name(path: &str) -> Option<String> {
     usable.then(|| name.to_owned())
 }
 
+/// The name an app is shown by: its program file name without the ending.
+pub fn app_name(source: &str) -> &str {
+    let ending = source.len().checked_sub(4).filter(|at| source.is_char_boundary(*at) && source[*at..].eq_ignore_ascii_case(".exe"));
+    ending.filter(|at| *at > 0).map_or(source, |at| &source[..at])
+}
+
 /// The names of the first files of `paths`, each path in UTF-16.
 pub fn names_of(paths: &[Vec<u16>]) -> Vec<String> {
     let name = |path: &Vec<u16>| {
@@ -139,7 +145,7 @@ pub(super) fn sample(id: u64, used: u64) -> Item {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEAD_CHARS, Item, head_of, names_of, sample, source_name};
+    use super::{HEAD_CHARS, Item, app_name, head_of, names_of, sample, source_name};
     use crate::hexboard::classify::Offered;
     use crate::hexboard::dedupe::Markup;
     use crate::hexboard::formats::dib::Image;
@@ -165,7 +171,7 @@ mod tests {
             format!("{:?}", Offered { html: Some(PRIVATE), text: Some(PRIVATE), ..Offered::default() }),
             format!("{:?} {:?}", Markup::Html(bytes), Markup::Rtf(bytes)),
             format!("{:?}", Image { width: 1, height: 1, pixels: bytes.to_vec() }),
-            format!("{:?}", Haystack::of(&item, &[PRIVATE])),
+            format!("{:?}", Haystack::of(&item)),
         ];
         for (line, size) in shown.iter().zip(["5 bytes", "Some(5)", "5 bytes", "5 bytes", "11 bytes"]) {
             // Bytes would show as numbers, the first one 122.
@@ -189,6 +195,13 @@ mod tests {
         assert_eq!(source_name("chrome.exe").as_deref(), Some("chrome.exe"));
         for path in ["", r"C:\tools\", "a\u{1}.exe", &"a".repeat(261)] {
             assert_eq!(source_name(path), None, "{path:?}");
+        }
+    }
+
+    #[test]
+    fn an_app_is_named_without_its_ending() {
+        for (source, name) in [("Quill.EXE", "Quill"), ("notepad.exe", "notepad"), ("exe", "exe"), (".exe", ".exe"), ("caf\u{e9}s", "caf\u{e9}s")] {
+            assert_eq!(app_name(source), name);
         }
     }
 

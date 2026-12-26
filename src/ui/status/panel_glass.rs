@@ -19,13 +19,13 @@ use crate::ui::start::{flush_corners, flush_shape};
 
 impl PanelFrame {
     /// The colours of what is drawn on the panel's own ground.
-    pub(super) fn ground_palette<'a>(&'a self, palette: &'a Palette) -> &'a Palette {
+    pub(in crate::ui) fn ground_palette<'a>(&'a self, palette: &'a Palette) -> &'a Palette {
         self.glass.as_deref().map_or(palette, |glass| &glass.palette)
     }
 
     /// The colours of what stands on a plate of the panel while that is `lit`,
     /// `palette` being the ground's.
-    pub(super) fn plate_palette<'a>(&'a self, palette: &'a Palette, lit: bool) -> &'a Palette {
+    pub(in crate::ui) fn plate_palette<'a>(&'a self, palette: &'a Palette, lit: bool) -> &'a Palette {
         self.glass.as_deref().filter(|_| lit).map_or(palette, |glass| &glass.raised)
     }
 

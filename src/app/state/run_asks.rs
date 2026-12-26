@@ -40,11 +40,7 @@ impl AppState {
         let run = self.terminal_command(run);
         match self.ask_before(&run) {
             Some(ask) => self.show_run_ask(ask),
-            None => {
-                self.note_run_origin();
-                self.close_start(StartClose::HandOver);
-                self.run_from_start(run);
-            }
+            None => self.close_start_and_run(run),
         }
     }
 
@@ -81,9 +77,17 @@ impl AppState {
         if self.rebuild_answered(&ask.run) {
             return;
         }
+        self.close_start_and_run(ask.run);
+    }
+
+    /// Close Start and do `run`. What opens where Start stood reads that
+    /// first: closing forgets it, at once with animations off.
+    fn close_start_and_run(&mut self, run: StartRun) {
         self.note_run_origin();
+        self.note_start_stand();
         self.close_start(StartClose::HandOver);
-        self.run_from_start(ask.run);
+        self.run_from_start(run);
+        self.forget_start_stand();
     }
 
     /// The chip of a run started now sits by the bar Start opened from.

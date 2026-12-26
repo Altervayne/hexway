@@ -6,6 +6,7 @@
 // Submodules.
 pub(super) mod account_glyphs;
 pub(super) mod battery_glyph;
+pub(super) mod board_glyphs;
 pub(super) mod editor_glyphs;
 pub(super) mod glyph_edit;
 pub(super) mod glyph_instruments;

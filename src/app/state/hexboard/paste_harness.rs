@@ -174,7 +174,7 @@ impl Host {
     }
 
     pub(super) fn listed(&self) -> Vec<u64> {
-        self.side.model.as_ref().expect("read").items.iter().map(|item| item.id).collect()
+        self.side.model.as_ref().expect("read").listed.items().iter().map(|item| item.id).collect()
     }
 }
 

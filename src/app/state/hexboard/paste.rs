@@ -63,8 +63,9 @@ pub(super) struct Paste {
     /// The clipboard's sequence number at the pick.
     since: u32,
     stage: Stage,
-    /// How many of the item's files are gone.
+    /// How many of the item's files are gone, and how many are there.
     skipped: usize,
+    files: usize,
     /// Another program's window came in front since the pick.
     strayed: bool,
 }
@@ -94,7 +95,9 @@ pub(super) enum PasteEnd {
 #[derive(Debug)]
 pub(super) struct PasteReport {
     pub(super) end: PasteEnd,
+    /// How many of the item's files are gone, and how many were there.
     pub(super) skipped: usize,
+    pub(super) files: usize,
 }
 
 impl Display for NotWritten {
@@ -126,10 +129,10 @@ impl HexboardSide {
         let asked = self.store.as_ref().is_some_and(|store| store.unseal(serial, id, plain, now + WRITE_LIMIT));
         if self.quitting || !asked {
             self.release_writer(None);
-            return Err(PasteReport { end: PasteEnd::NotWritten(NotWritten::NoStore), skipped: 0 });
+            return Err(PasteReport { end: PasteEnd::NotWritten(NotWritten::NoStore), skipped: 0, files: 0 });
         }
         let stage = Stage::Unsealing;
-        self.paste = Some(Paste { serial, item: id, target, asked: now, since, stage, skipped: 0, strayed: false });
+        self.paste = Some(Paste { serial, item: id, target, asked: now, since, stage, skipped: 0, files: 0, strayed: false });
         Ok(())
     }
 
@@ -139,8 +142,8 @@ impl HexboardSide {
             return;
         };
         match content {
-            Ok(Unsealed { formats, skipped }) => {
-                paste.skipped = skipped;
+            Ok(Unsealed { formats, skipped, files }) => {
+                (paste.skipped, paste.files) = (skipped, files);
                 paste.stage = Stage::Ready(formats);
             }
             Err(reason) => paste.stage = Stage::Refused(NotWritten::NotReady(reason)),
@@ -198,9 +201,9 @@ impl HexboardSide {
     /// did.
     pub(super) fn step_paste(&mut self, desk: &dyn Desk, now: Instant) -> Option<PasteReport> {
         let end = self.paste.as_mut()?.step(desk, now)?;
-        let skipped = self.paste.take()?.skipped;
+        let Paste { skipped, files, .. } = self.paste.take()?;
         self.release_writer(None);
-        Some(PasteReport { end, skipped })
+        Some(PasteReport { end, skipped, files })
     }
 
     /// Whether an item handed to the clipboard's thread is still to be

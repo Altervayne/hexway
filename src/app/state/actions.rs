@@ -135,7 +135,7 @@ impl AppState {
             QuickAction::FocusSession => self.toggle_focus(),
             QuickAction::ReplaceTaskbar => self.open_taskbar_flow(),
             QuickAction::BringBackTaskbar => self.bring_taskbar_back(crate::app::takeover::WayBack::TurnedOff),
-            QuickAction::ClipboardHistory => self.open_panel(SystemPanel::ClipboardHistory),
+            QuickAction::ClipboardHistory => self.open_clipboard_history(),
             QuickAction::EmojiPanel => self.open_panel(SystemPanel::Emoji),
             QuickAction::PersonalFolder => self.open_place(PERSONAL_FOLDER),
             QuickAction::Downloads => self.open_place(DOWNLOADS),

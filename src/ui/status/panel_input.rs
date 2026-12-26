@@ -117,6 +117,11 @@ pub enum PanelAction {
     StarHistoryEntry(u64),
     /// Close, and open the history window.
     OpenHistoryWindow,
+    /// Paste an item of the clipboard history, or its text alone when `plain`,
+    /// then close.
+    PasteHistoryItem { id: u64, plain: bool },
+    /// Start keeping what is copied; the panel stays, for its list.
+    StartKeeping,
 }
 
 /// The result of one input.

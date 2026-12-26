@@ -88,6 +88,8 @@ pub(in crate::app) enum StatusKind {
     Tray,
     /// The History element's recent entries.
     History,
+    /// The clipboard history, opened from Start, and no element's.
+    Hexboard,
 }
 
 impl StatusKind {
@@ -192,8 +194,7 @@ impl AppState {
             (true, None) => ReturnTarget::Nowhere,
         };
         let plan = close_plan(self.exit_motion(), self.status_flyout.handle.is_foreground(), target);
-        let edge = self.status_flyout.opened_for.and_then(|(bar, _)| self.bar_edge(bar));
-        let leave = Presence::LeaveTo { offset: toward_bar(edge, PANEL.exit_distance()), timing: PANEL.exit };
+        let leave = self.panel_leave();
         let instance = &mut self.status_flyout;
         instance.visible = false;
         instance.leaving = instance.opened_for.map(|(_, kind)| kind);
@@ -214,14 +215,40 @@ impl AppState {
         instance.handle.set_activatable(false);
         if let Some((bar, kind)) = instance.opened_for.take() {
             self.mark_panel_open_on(bar, kind, false);
-            if kind == StatusKind::History {
-                self.history_view_closed();
-            }
+            self.view_closed(kind);
         }
         self.status_panel_closed();
         self.want_browse(None);
         self.release_pop_holds();
         self.refresh_window_lists();
+    }
+
+    /// How the panel leaves: toward its bar.
+    fn panel_leave(&self) -> Presence {
+        let edge = self.status_flyout.opened_for.and_then(|(bar, _)| self.bar_edge(bar));
+        Presence::LeaveTo { offset: toward_bar(edge, PANEL.exit_distance()), timing: PANEL.exit }
+    }
+
+    /// Have the panel leave as it does when it closes, its window keeping the
+    /// focus, unseen, until it is closed.
+    pub(super) fn leave_keeping_focus(&mut self) {
+        let (leave, motion) = (self.panel_leave(), self.exit_motion());
+        let instance = &mut self.status_flyout;
+        instance.handle.set_click_through(true);
+        if let Err(error) = instance.surface.set_presence(leave, motion).and_then(|()| instance.surface.commit()) {
+            self.note_render_failure("status surface leave failed", &error);
+        }
+        self.follow_panels();
+    }
+
+    /// The panel of `kind` closed, or another took its window: what it held for
+    /// its pictures goes.
+    fn view_closed(&mut self, kind: StatusKind) {
+        match kind {
+            StatusKind::History => self.history_view_closed(),
+            StatusKind::Hexboard => self.board_closed(),
+            StatusKind::Calendar | StatusKind::QuickSettings | StatusKind::Media | StatusKind::Tray => {}
+        }
     }
 
     /// Show on a bar's element whether the panel of `kind` is open.
@@ -234,6 +261,7 @@ impl AppState {
                 StatusKind::Media => bar.set_status_panel_open(open.then_some(ModuleKind::Media)),
                 StatusKind::Tray => bar.set_status_panel_open(open.then_some(ModuleKind::TrayChevron)),
                 StatusKind::History => bar.set_status_panel_open(open.then_some(ModuleKind::History)),
+                StatusKind::Hexboard => false,
             };
             if changed {
                 bar_instance.handle.invalidate_all();

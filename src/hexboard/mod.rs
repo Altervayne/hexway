@@ -1,32 +1,32 @@
 //! The clipboard history's logic, pure std: what an item is (`item`), what
 //! kind a copy is (`classify`), when two copies are one (`dedupe`), when a capture
 //! only repeats the last (`repeats`), what a
-//! query finds (`search`), what the limits remove (`retention`), when an item
-//! may be pasted (`paste_plan`) and the clipboard formats read and written as
-//! bytes (`formats`). Those bytes come
+//! query finds (`search`, over the list of `listed`), what the limits remove
+//! (`retention`), when an item may be pasted (`paste_plan`) and the clipboard
+//! formats read and written as bytes (`formats`). Those bytes come
 //! from any program, so every length and offset is checked before it is used.
 //! Its only other dependencies are the search fold and the digest.
-
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing lists, pins or pastes an item yet"))]
 
 // Submodules.
 mod classify;
 mod dedupe;
 mod formats;
 mod item;
+mod listed;
 mod paste_plan;
 mod repeats;
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing pins an item yet"))]
 mod retention;
 mod search;
 
 pub use classify::{CLASSIFIER, Offered, classify, reclassify};
 pub use dedupe::{Markup, files_key, image_key, move_to_front, rich_key, text_key};
 pub use formats::{dib, drop_files, html_format};
-pub use item::{Item, Kind, head_of, names_of, source_name};
+pub use item::{FILE_NAMES_KEPT, Item, Kind, app_name, head_of, names_of, source_name};
+pub use listed::Listed;
 pub use paste_plan::{Front, NotPasted, PasteFacts, PasteStep, plan_paste};
 pub use repeats::Repeats;
 pub use retention::{Limits, plan_retention};
-pub use search::Haystack;
 
 // ##########
 // # Guards #

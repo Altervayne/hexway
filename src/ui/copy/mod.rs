@@ -16,6 +16,7 @@ mod fit;
 mod french_wrap_tests;
 #[cfg(test)]
 mod glyph_tests;
+mod hexboard_words;
 mod history_window_words;
 mod history_words;
 mod key_names;
@@ -49,6 +50,7 @@ pub use connection_words::*;
 pub use console_case::{console_upper, upper_letter};
 pub use editor_words::*;
 pub use fit::fit_value;
+pub use hexboard_words::*;
 pub use history_window_words::*;
 pub use history_words::*;
 pub use key_names::{

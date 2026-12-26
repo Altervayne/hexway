@@ -79,7 +79,7 @@ impl AppState {
                     Some(StatusKind::Media) => self.open_media_panel(bar, anchor, return_to, in_place),
                     Some(StatusKind::Tray) => self.open_tray_panel(bar, anchor, return_to, (in_place, false)),
                     Some(StatusKind::History) => self.open_history_panel(bar, anchor, return_to, (in_place, false)),
-                    None => self.close_status_flyout(true),
+                    Some(StatusKind::Hexboard) | None => self.close_status_flyout(true),
                 }
                 true
             }
