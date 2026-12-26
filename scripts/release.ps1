@@ -1,7 +1,7 @@
 # Builds a Hexway release in its two steps: the release hexway.exe,
 # hexpick.exe, hexsnap.exe and hexspan.exe first, then hexway-setup.exe
 # carrying all four (Cargo cannot make one program another's input). All build in their
-# own target folder, target\bundle-build, so a Hexway running from
+# own target folder, target\testing\bundle-build, so a Hexway running from
 # target\release never blocks the build. The release lands in
 # target\release\bundle\<version>\: Setup under its download name, the
 # standalone hexway.exe, hexpick.exe, hexsnap.exe and hexspan.exe it carries,
@@ -57,7 +57,7 @@ try {
         Remove-Item Env:HEXWAY_DOWNLOAD_PAGE -ErrorAction SilentlyContinue
     }
 
-    $targetDir = Join-Path $root 'target\bundle-build'
+    $targetDir = Join-Path $root 'target\testing\bundle-build'
     $built = Join-Path $targetDir 'release'
 
     cargo build --release --bin hexway --bin hexpick --bin hexsnap --bin hexspan --target-dir $targetDir
