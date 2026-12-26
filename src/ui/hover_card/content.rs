@@ -1,11 +1,10 @@
 //! What each card says, from what the bar and the application already show:
-//! the clock's long date with the year, its week while week numbers are on
-//! and each world clock; the status cluster's three states in words; the
+//! the clock's long date with the year, its week and each world clock; the status cluster's three states in words; the
 //! Notifications element's state; an indicator's use.
 
 // -- Crate Imports --
 use super::CardContent;
-use crate::calendar::CivilDate;
+use crate::calendar::{CivilDate, WeekRule};
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::ui::copy::{
     LINK_AIRPLANE, NETWORK_ETHERNET, NETWORK_INTERNET, NETWORK_NOT_CONNECTED, NETWORK_NO_INTERNET, NETWORK_WIFI,
@@ -27,10 +26,10 @@ const VOLUME: TemplateKey<2> = TemplateKey::new("shell.card_volume", ["device", 
 const MUTED: TemplateKey<1> = TemplateKey::new("shell.card_muted", ["device"]);
 const VOLUME_WORD: TextKey = TextKey::new("shell.volume");
 
-/// The clock's card for `date`: its week when `week` is given, then the
+/// The clock's card for `date`: its week as `weeks` counts it, then the
 /// world clocks.
-pub fn clock_card(date: CivilDate, week: Option<u8>, world: &[WorldClockLine], catalog: &Catalog) -> CardContent {
-    let mut lines: Vec<String> = week.map(|week| catalog.fill(WEEK, [&week.to_string()])).into_iter().collect();
+pub fn clock_card(date: CivilDate, weeks: WeekRule, world: &[WorldClockLine], catalog: &Catalog) -> CardContent {
+    let mut lines = vec![catalog.fill(WEEK, [&weeks.week_of(date).week.to_string()])];
     for clock in world {
         let wall = clock.time.wall;
         let time = format!("{:02}:{:02}", wall.hour(), wall.minute());
@@ -104,19 +103,30 @@ pub fn indicator_card(kind: IndicatorKind, shown: &IndicatorsShown, catalog: &Ca
 #[cfg(test)]
 mod tests {
     use super::{clock_card, cluster_card};
-    use crate::calendar::CivilDate;
+    use crate::calendar::{CivilDate, FirstWeek, WeekRule, Weekday};
     use crate::locale::Catalog;
     use crate::ui::copy::ShownText;
     use crate::ui::status::{BatteryShown, LinkShown, NetworkShown, VolumeShown};
 
     #[test]
-    fn the_clock_card_names_the_date_with_its_year_and_the_week_only_when_asked() {
-        let english = Catalog::english();
+    fn the_clock_card_names_the_date_with_its_year_and_the_week_in_the_person_s_language() {
         let date = CivilDate::new(2026, 9, 30).expect("a date");
-        let card = clock_card(date, Some(40), &[], english);
+        let card = clock_card(date, WeekRule::ISO, &[], Catalog::english());
         assert_eq!(card.title.as_deref(), Some("Wednesday, 30 September 2026"));
         assert_eq!(card.lines, ["Week 40"]);
-        assert!(clock_card(date, None, &[], english).lines.is_empty());
+        let card = clock_card(date, WeekRule::ISO, &[], Catalog::bundled("fr").expect("bundled"));
+        assert_eq!(card.title.as_deref(), Some("mercredi 30 septembre 2026"));
+        assert_eq!(card.lines, ["Semaine 40"]);
+    }
+
+    #[test]
+    fn the_clock_card_s_week_turns_on_the_region_s_first_day() {
+        let sundays = WeekRule { first_day: Weekday::Sunday, first_week: FirstWeek::HoldsFirstDay };
+        let week = |day: u8, weeks: WeekRule| {
+            clock_card(CivilDate::new(2026, 10, day).expect("a date"), weeks, &[], Catalog::english()).lines
+        };
+        assert_eq!([week(3, WeekRule::ISO), week(4, WeekRule::ISO), week(5, WeekRule::ISO)], [["Week 40"], ["Week 40"], ["Week 41"]]);
+        assert_eq!([week(3, sundays), week(4, sundays), week(5, sundays)], [["Week 40"], ["Week 41"], ["Week 41"]]);
     }
 
     #[test]

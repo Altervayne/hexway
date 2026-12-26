@@ -170,16 +170,20 @@ impl AppState {
             return instance.and_then(|instance| instance.bar.card_content(target));
         }
         let (now, _) = super::super::calendar::local_moment()?;
-        let look = &self.settings.effective.look;
-        let weeks = look.start_style == crate::config::BarStyle::Console;
-        let week = weeks.then(|| self.calendar.region().weeks.week_of(now.today).week);
-        Some(clock_card(now.today, week, &self.world_clock_lines(), self.catalog()))
+        Some(clock_card(now.today, self.calendar.region().weeks, &self.world_clock_lines(), self.catalog()))
     }
 
     /// The card's words changed while it shows: draw them, never narrower.
     pub(in crate::app::state) fn refresh_hover_card(&mut self) {
         if self.status.card.timing.shown().is_some() && self.status.card.showing.is_some() {
             self.draw_hover_card();
+        }
+    }
+
+    /// The day or the minute turned: the clock's card follows while it shows.
+    pub(in crate::app::state) fn refresh_clock_card(&mut self) {
+        if self.status.card.showing.is_some_and(|((_, target), ..)| target == CardTarget::Clock) {
+            self.refresh_hover_card();
         }
     }
 

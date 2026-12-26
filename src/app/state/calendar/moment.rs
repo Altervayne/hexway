@@ -43,6 +43,14 @@ pub(super) struct MomentChange {
     pub(super) minute_moved: bool,
 }
 
+impl MomentChange {
+    /// Whether the clock's card, its date, its week and its world clocks, may
+    /// say something else now.
+    pub(super) fn moves_clock_card(self) -> bool {
+        self.day_turned || self.minute_moved || self.zone_moved
+    }
+}
+
 impl CalendarState {
     /// Take the tick at `now`: what moved since the last one, a moved offset
     /// counting as a new zone.

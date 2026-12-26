@@ -47,6 +47,17 @@ fn a_tick_says_what_moved_and_a_moved_offset_is_a_new_zone() {
 }
 
 #[test]
+fn the_clock_s_card_follows_midnight_and_each_minute_and_rests_between() {
+    let mut calendar = CalendarState::new();
+    let mut ticked = |today, minute| calendar.moment_ticked(Moment { today, minute, offset: 0 }).moves_clock_card();
+    ticked(day(10, 4), 1439);
+    assert!(!ticked(day(10, 4), 1439), "a second alone redraws nothing");
+    assert!(ticked(day(10, 5), 0), "midnight");
+    assert!(ticked(day(10, 6), 0), "the same minute of another day, after a sleep");
+    assert!(ticked(day(10, 6), 1), "the world clocks' times");
+}
+
+#[test]
 fn the_panel_shows_seconds_in_console_or_when_the_clock_does() {
     use super::calendar_feed::{feed_of, panel_shows_seconds};
     use crate::calendar::WeekRule;

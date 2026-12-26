@@ -195,7 +195,8 @@ impl AppState {
 
     /// The clock ticked: a new day or a new offset reads the agenda for it
     /// again where it shows; a new minute moves the countdowns, the next
-    /// event and the world clocks.
+    /// event and the world clocks; either moves the clock's card while it
+    /// shows.
     pub(super) fn calendar_moment_ticked(&mut self) {
         let Some((now, offset)) = local_moment() else {
             return;
@@ -213,6 +214,9 @@ impl AppState {
         }
         if change.minute_moved {
             self.refresh_world_clocks();
+        }
+        if change.moves_clock_card() {
+            self.refresh_clock_card();
         }
         if change.day_turned || change.zone_moved {
             self.calendar_changed();
