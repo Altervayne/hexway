@@ -182,6 +182,7 @@ impl AppState {
             SystemEvent::FlyoutDeactivated => {
                 self.on_flyout_deactivated();
                 self.on_status_deactivated();
+                self.on_shelf_activation();
             }
             SystemEvent::BarActivatedUnasked => self.focus_back_to_app(),
             SystemEvent::HotkeyPressed => {

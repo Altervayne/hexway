@@ -4,7 +4,7 @@
 //! (`paste_keys`), and the keys that history is sealed with (`seal`).
 
 pub use super::capture::{CopyFailure, copy_image, copy_image_unlisted, image_blocks};
-pub use super::clipboard::{clipboard_sequence, copy_file, copy_text, copy_text_local, paste_text};
+pub use super::clipboard::{PastedFiles, clipboard_sequence, copy_file, copy_text, copy_text_local, paste_files, paste_text};
 pub use super::clipboard_watch::{
     Capture, CapturedFormat, Captures, ClipboardFormat, ClipboardWatch, WatchOrder, WatchRefused, WatchRules, WriteAnswer,
     WriteFailure, WriteOrder,

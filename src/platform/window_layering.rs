@@ -7,7 +7,7 @@
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    GW_HWNDNEXT, GetWindow, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
 };
 
 // -- Crate Imports --
@@ -35,6 +35,15 @@ impl WindowHandle {
                 SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE,
             );
         }
+    }
+
+    /// Whether the window stands right under the window whose handle has
+    /// `bits`.
+    pub fn is_right_below(self, bits: isize) -> bool {
+        // SAFETY: a plain query of the order; a handle that names no window
+        // answers none.
+        let next = unsafe { GetWindow(HWND(bits as *mut core::ffi::c_void), GW_HWNDNEXT) };
+        next.is_ok_and(|next| next == self.hwnd())
     }
 
     /// Stand the window just under the window whose handle has `bits`, of

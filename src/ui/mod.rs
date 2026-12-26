@@ -23,6 +23,7 @@ mod popups;
 mod ring;
 mod run_chip;
 mod settings;
+mod shelf;
 mod snap_editor;
 mod start;
 mod status;
@@ -58,6 +59,10 @@ pub(crate) use ring::{
 };
 pub use run_chip::{
     LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
+};
+pub use shelf::{
+    CardAct, ShelfContent, CardKey, CardNotice, CardOutcome, CardPointer, NOTCH_REST_WIDTH, NotchFrame, ShelfFacts, ShelfNotch, ShelfSlot,
+    ShelfSummary, shelf_detail,
 };
 pub use start::{
     AppList, HeldRevision, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,

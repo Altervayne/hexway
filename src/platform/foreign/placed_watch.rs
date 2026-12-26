@@ -34,6 +34,9 @@ thread_local! {
     /// Whether a person drags or sizes an app window of Hexway's own: a thread
     /// runs one such loop at a time.
     static OWN_DRAG: Cell<bool> = const { Cell::new(false) };
+    /// Each maximized window with its screen, where nothing but a change of
+    /// that is noted; `None` where every move is.
+    static MAXIMIZED: RefCell<Option<Vec<(isize, isize)>>> = const { RefCell::new(None) };
 }
 
 /// The hooks, by the process each listens to. Dropped on the UI thread, which
@@ -55,6 +58,19 @@ impl PlacedWatch {
             }
         }
     }
+
+    /// Note every move of what is listened to.
+    pub fn heed_all(&self) {
+        MAXIMIZED.with(|known| *known.borrow_mut() = None);
+    }
+
+    /// Note a window only when it is maximized, no longer is, or is so on
+    /// another screen, from how `windows` stand now: no other move does any
+    /// work.
+    pub fn heed_maximized(&self, windows: &[isize]) {
+        let maximized = windows.iter().filter_map(|window| Some((*window, maximized_on(*window)?))).collect();
+        MAXIMIZED.with(|known| *known.borrow_mut() = Some(maximized));
+    }
 }
 
 impl Drop for PlacedWatch {
@@ -63,7 +79,27 @@ impl Drop for PlacedWatch {
             unhook(hook);
         }
         PLACED.with(|placed| placed.borrow_mut().clear());
+        self.heed_all();
     }
+}
+
+/// The screen the window with `bits` is maximized on, if it is.
+fn maximized_on(bits: isize) -> Option<isize> {
+    // SAFETY: reads which monitor a window is on; any handle value is
+    // accepted.
+    is_maximized(bits).then(|| unsafe { MonitorFromWindow(HWND(bits as *mut _), MONITOR_DEFAULTTONEAREST) }.0 as isize)
+}
+
+/// Whether `window`, maximized on the screen `now` if it is, was otherwise in
+/// `known`, which then holds it as it is.
+fn took_other_form(known: &mut Vec<(isize, isize)>, window: isize, now: Option<isize>) -> bool {
+    let before = known.iter().find(|(held, _)| *held == window).map(|(_, screen)| *screen);
+    if before == now {
+        return false;
+    }
+    known.retain(|(held, _)| *held != window);
+    known.extend(now.map(|screen| (window, screen)));
+    true
 }
 
 /// Take a hook out. Always false: it is kept no longer.
@@ -115,7 +151,14 @@ unsafe extern "system" fn receive_placed(
         if unsafe { GetAncestor(window, GA_ROOT) } != window {
             return;
         }
-        PLACED.with(|placed| note(&mut placed.borrow_mut(), window.0 as isize));
+        let bits = window.0 as isize;
+        let heeded = MAXIMIZED.with(|known| {
+            known.borrow_mut().as_mut().is_none_or(|known| took_other_form(known, bits, maximized_on(bits)))
+        });
+        if !heeded {
+            return;
+        }
+        PLACED.with(|placed| note(&mut placed.borrow_mut(), bits));
         note_system_event(SystemEvent::WindowsPlaced);
         with_current_handler(|_| {});
     });
@@ -199,7 +242,7 @@ fn cut_to(frame: ScreenRectangle, screen: ScreenRectangle) -> ScreenRectangle {
 
 #[cfg(test)]
 mod tests {
-    use super::{MOST_PLACED, cut_to, note, note_own_drag, own_window_dragged, standing_frame};
+    use super::{MOST_PLACED, cut_to, note, note_own_drag, own_window_dragged, standing_frame, took_other_form};
     use crate::platform::ScreenRectangle;
 
     #[test]
@@ -217,6 +260,17 @@ mod tests {
             note(&mut placed, window);
         }
         assert_eq!(placed.len(), MOST_PLACED);
+    }
+
+    #[test]
+    fn a_window_is_noted_by_its_form_and_screen_alone_where_nothing_else_matters() {
+        let mut known = vec![(7, 1)];
+        assert!(!took_other_form(&mut known, 7, Some(1)), "drawn again where it is");
+        assert!(!took_other_form(&mut known, 8, None), "one that is moved about");
+        assert!(took_other_form(&mut known, 7, Some(2)) && !took_other_form(&mut known, 7, Some(2)), "sent to another screen");
+        assert!(took_other_form(&mut known, 7, None) && !took_other_form(&mut known, 7, None), "restored");
+        assert!(took_other_form(&mut known, 8, Some(1)), "maximized");
+        assert_eq!(known, [(8, 1)]);
     }
 
     #[test]

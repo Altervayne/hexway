@@ -202,6 +202,8 @@ pub struct Bar {
     spread: dock::Spread,
     /// What it draws with while its window has glass.
     glass: Option<Rc<GlassBar>>,
+    /// Another window draws the ground under it.
+    ground_lent: bool,
 }
 
 fn zone_index(zone: Zone) -> usize {
@@ -257,6 +259,7 @@ impl Bar {
             magnifier: dock::Magnifier::default(),
             spread: dock::Spread::default(),
             glass: None,
+            ground_lent: false,
         }
     }
 

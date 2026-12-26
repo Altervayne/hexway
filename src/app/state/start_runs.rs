@@ -10,7 +10,7 @@ use super::AppState;
 use super::routines::plan::action_named;
 use crate::app::power_command::start_power;
 use crate::app::windows::grouping::text_key;
-use crate::config::{TileTarget, launcher_named};
+use crate::config::{TileTarget, is_shelf_record, launcher_named};
 use crate::platform::{LaunchRequest, LaunchWindow, trace_click};
 use crate::ui::{StartRun, WidgetAction};
 
@@ -51,7 +51,8 @@ impl AppState {
                 label,
                 record,
             } => {
-                if let Some(request) = self.request_for(&target) {
+                if let Some(mut request) = self.request_for(&target) {
+                    request.literal = record.as_deref().is_some_and(is_shelf_record);
                     let pin = record.as_deref().and_then(|record| record.strip_prefix("pin."));
                     let key = pin.map(|pin| text_key(&format!("pin:{pin}")));
                     let pending = key.map(|key| (key, self.note_starting(key)));
@@ -119,6 +120,7 @@ pub(in crate::app::state) fn folder_request(path: String) -> LaunchRequest {
         verbatim_arguments: true,
         directory: None,
         window: LaunchWindow::Normal,
+        literal: false,
     }
 }
 

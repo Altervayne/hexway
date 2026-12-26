@@ -33,6 +33,8 @@ thread_local! {
     /// The first half of a character past the basic plane, until its second
     /// half arrives.
     static PENDING_HIGH_SURROGATE: Cell<Option<u32>> = const { Cell::new(None) };
+    /// Whether the key of the last typed character was down already.
+    static TYPED_KEY_HELD: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Whether `wparam` is Shift going down or up in a window of the settings
@@ -126,7 +128,9 @@ fn deliver_typed_character(window: HWND, (wparam, lparam): (WPARAM, LPARAM)) {
         return;
     }
     // Bit 30 of `lparam` is the key's previous state: clear, it is a fresh press.
-    if lparam.0 & (1 << 30) == 0 && window_role(window) == Some(WindowRole::Settings) {
+    let held = lparam.0 & (1 << 30) != 0;
+    TYPED_KEY_HELD.with(|typed| typed.set(held));
+    if !held && window_role(window) == Some(WindowRole::Settings) {
         with_current_handler(|handler| {
             let event = KeyEvent::Pressed { key: Key::Typing, modifiers: KeyModifiers::default(), repeat: false };
             handler.on_key_input(WindowHandle::from_raw(window), event);
@@ -143,6 +147,12 @@ fn deliver_typed_character(window: HWND, (wparam, lparam): (WPARAM, LPARAM)) {
             );
         });
     }
+}
+
+/// Whether the key of the character being handled was down already: the
+/// keyboard repeats it.
+pub fn typed_key_is_held() -> bool {
+    TYPED_KEY_HELD.with(Cell::get)
 }
 
 /// The character `code_unit` completes, given the high surrogate `pending`

@@ -23,8 +23,8 @@ use crate::app::account::{AccountAsk, AccountReading, read_account};
 use crate::config::{expand_environment_variables, image_file, store_image};
 use crate::jump::JumpIcon;
 use crate::platform::{
-    ForeignWindow, IconPass, IconResult, IconSource, PathPresence, PictureFit, decode_art, decode_picture, import_picture,
-    is_network_path, probe_path, read_account_picture, shell_icon, window_icon,
+    ForeignWindow, IconPass, IconResult, IconSource, PathPresence, PictureFit, SeenFile, decode_art, decode_picture,
+    import_picture, is_dangerous_ending, is_network_path, look_at_files, probe_path, read_account_picture, shell_icon, window_icon,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::{IconOf, PictureFit as ShownFit};
@@ -89,8 +89,11 @@ pub(in crate::app) enum ImageryWork {
     AccountPicture { size: (u32, u32) },
     /// What each program says about itself, read into the shared cache.
     ReadPrograms { paths: Vec<String>, cache: SharedProgramCache },
-    /// Whether each path is there.
+    /// Whether each path is there, and what each file on the shelf is now.
     ProbePaths { paths: Vec<String> },
+    LookAtFiles { paths: Vec<PathBuf> },
+    /// Whether Windows calls each file name ending dangerous to open.
+    RateEndings { endings: Vec<String> },
 }
 
 /// A job: its work and the key its pixels are kept under.
@@ -108,6 +111,8 @@ pub(in crate::app) enum ImageryResult {
     Account(AccountReading),
     ProgramsRead,
     PathsProbed(Vec<(String, PathPresence)>),
+    FilesSeen(Vec<(PathBuf, SeenFile)>),
+    EndingsRated(Vec<(String, bool)>),
 }
 
 /// A job and what came of it.
@@ -122,9 +127,7 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             Some(target) if behind_network(target) => IconResult::Unavailable,
             _ => shell_icon(source, *pixels, *pass),
         }),
-        ImageryWork::WindowIcon { window, pixels } => {
-            ImageryResult::Pixels(window_icon(*window, *pixels))
-        }
+        ImageryWork::WindowIcon { window, pixels } => ImageryResult::Pixels(window_icon(*window, *pixels)),
         ImageryWork::Picture { path, size, fit } => {
             ImageryResult::Pixels(match decode_picture(path, *size, *fit) {
                 Ok(pixels) => IconResult::Pixels(pixels),
@@ -138,6 +141,7 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
         ImageryWork::Account(ask) => ImageryResult::Account(read_account(*ask)),
         ImageryWork::ReadPrograms { paths, cache } => { read_programs(paths, cache); ImageryResult::ProgramsRead }
         ImageryWork::ProbePaths { paths } => ImageryResult::PathsProbed(probe_all(paths)),
+        ImageryWork::LookAtFiles { paths } => ImageryResult::FilesSeen(look_at_files(paths.clone())),
         ImageryWork::AccountPicture { size } => {
             ImageryResult::Pixels(read_account_picture(*size).map_or(IconResult::Unavailable, IconResult::Pixels))
         }
@@ -145,11 +149,10 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
         ImageryWork::OverlayPicture { copy, pixels, .. } | ImageryWork::ThumbPicture { copy, pixels } => {
             ImageryResult::Pixels(copy.pixels(*pixels).map_or(IconResult::Unavailable, IconResult::Pixels))
         }
-        ImageryWork::Import {
-            path,
-            folder,
-            longest_side,
-        } => ImageryResult::Imported(
+        ImageryWork::RateEndings { endings } => {
+            ImageryResult::EndingsRated(endings.iter().map(|ending| (ending.clone(), is_dangerous_ending(ending))).collect())
+        }
+        ImageryWork::Import { path, folder, longest_side } => ImageryResult::Imported(
             import_picture(path, *longest_side)
                 .map_err(refusal_phrase)
                 .and_then(|png| {
@@ -211,12 +214,7 @@ pub(in crate::app) fn work_of(
             pass: IconPass::Cached,
             link_target: None,
         },
-        IconOf::Picture {
-            name,
-            width,
-            height,
-            fit,
-        } => ImageryWork::Picture {
+        IconOf::Picture { name, width, height, fit } => ImageryWork::Picture {
             path: image_file(images_folder?, name)?,
             size: (*width, *height),
             fit: picture_fit(*fit),

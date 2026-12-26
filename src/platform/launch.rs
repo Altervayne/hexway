@@ -54,7 +54,8 @@ pub enum LaunchWindow {
 }
 
 /// One launch: what to open, its arguments, the folder it starts in, and how
-/// it shows. The target and the folder may hold `%VAR%` references.
+/// it shows. The target, unless `literal`, and the folder may hold `%VAR%`
+/// references.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchRequest {
     pub target: String,
@@ -65,6 +66,9 @@ pub struct LaunchRequest {
     pub verbatim_arguments: bool,
     pub directory: Option<String>,
     pub window: LaunchWindow,
+    /// The target is one file by its path as it is: it has to be there, and
+    /// nothing in it is a variable.
+    pub literal: bool,
 }
 
 impl LaunchRequest {
@@ -76,6 +80,7 @@ impl LaunchRequest {
             verbatim_arguments: false,
             directory: None,
             window: LaunchWindow::Normal,
+            literal: false,
         }
     }
 }
@@ -104,18 +109,10 @@ pub fn launch(request: &LaunchRequest) -> LaunchOutcome {
         };
     }
     match request.window {
-        LaunchWindow::Normal => launch_through_shell(
-            &target,
-            &shell_parameters(request),
-            directory.as_deref(),
-            w!("open"),
-        ),
-        LaunchWindow::Elevated => launch_through_shell(
-            &target,
-            &shell_parameters(request),
-            directory.as_deref(),
-            w!("runas"),
-        ),
+        LaunchWindow::Normal | LaunchWindow::Elevated => {
+            let verb = if request.window == LaunchWindow::Elevated { w!("runas") } else { w!("open") };
+            launch_through_shell(&target, &shell_parameters(request), directory.as_deref(), verb)
+        }
         LaunchWindow::Hidden => {
             match hidden_command(&target, &request.arguments, directory.as_deref()).spawn() {
                 Ok(child) => LaunchOutcome::Launched {
@@ -194,7 +191,8 @@ pub fn launch_hidden_watched(request: &LaunchRequest) -> Result<HiddenProcess, u
 fn resolve(request: &LaunchRequest) -> (String, Option<String>) {
     refresh_launch_environment();
     let directory = request.directory.as_deref().map(expand_environment_variables).filter(|directory| !directory.trim().is_empty());
-    (expand_environment_variables(request.target.trim()), directory)
+    let target = if request.literal { request.target.clone() } else { expand_environment_variables(request.target.trim()) };
+    (target, directory)
 }
 
 fn spawn_failure(error: &std::io::Error) -> LaunchOutcome {

@@ -39,7 +39,7 @@ impl Start {
     /// Where Start wants glass under it, in its frame's DIPs: the panel, less
     /// the notch's bite.
     pub fn glass_plate(&self) -> GlassPlate {
-        GlassPlate { bounds: self.geometry().frame, corners: flush_corners(self.flush_edge), bite: self.notch_bite() }
+        GlassPlate { bite: self.notch_bite(), ..GlassPlate::over(self.geometry().frame, flush_corners(self.flush_edge)) }
     }
 
     /// The side the panel sits flush on against a docked bar, if any.

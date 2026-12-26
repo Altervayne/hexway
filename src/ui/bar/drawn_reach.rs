@@ -13,15 +13,22 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::Bar;
-use crate::render::LogicalRect;
+use crate::render::{LogicalRect, LogicalSize};
+use crate::ui::NOTCH_REST_WIDTH;
 
 /// How far the plate's shadow falls to its sides, and at most above it.
 const SHADOW_REACH: f32 = 12.0;
 
 impl Bar {
     /// Where the last frame draws at `now`, in the window's DIPs: empty while
-    /// it has no plate, `None` on a bar that fills its window.
+    /// it has no plate, `None` on a bar that fills its window. One on another
+    /// window's ground leaves its free middle to that window.
     pub fn drawn_reach(&self, now: Instant) -> Option<Vec<LogicalRect>> {
+        if self.ground_lent {
+            let LogicalSize { width, height } = self.bar_size;
+            let [left, right] = [-0.5, 0.5].map(|side| width / 2.0 + side * NOTCH_REST_WIDTH);
+            return Some([(0.0, left), (right, width)].map(|(left, right)| LogicalRect { left, top: 0.0, right, bottom: height }).to_vec());
+        }
         if self.spec.overhang() <= 0.0 {
             return None;
         }

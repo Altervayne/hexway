@@ -11,6 +11,7 @@ mod edge;
 mod edge_tests;
 mod edge_watch;
 mod line_motion;
+mod notch;
 mod place;
 mod pointer;
 mod spread;
@@ -78,8 +79,12 @@ impl DockHiding {
 /// What follows other programs' windows for the docks.
 #[derive(Default)]
 pub(in crate::app::state) struct DockWatch {
-    /// The hooks that hear windows change place, while a dock follows them.
+    /// The hooks that hear windows change place, while a dock or the notch
+    /// follows them.
     placed: Option<PlacedWatch>,
+    /// The windows being dragged when the hooks were last set for the notch
+    /// alone.
+    dragged: Vec<isize>,
     stillness: Stillness,
     counted: Counted,
     /// The window in front as last seen.

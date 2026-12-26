@@ -86,7 +86,6 @@ impl OwnedPath {
         self.push(PathStep::Quad { control, to })
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "no mark is drawn with a cubic curve"))]
     pub fn cubic_to(&mut self, first: LogicalPoint, second: LogicalPoint, to: LogicalPoint) -> &mut OwnedPath {
         self.push(PathStep::Cubic { first, second, to })
     }

@@ -81,6 +81,12 @@ pub(in crate::app::state) struct GlassStand {
 }
 
 impl GlassStand {
+    /// That of a window which comes in where something of ours shows already:
+    /// it draws opaque until the glass under it has been composed.
+    pub(in crate::app::state) fn over_something_shown() -> GlassStand {
+        GlassStand { up: true, ..GlassStand::default() }
+    }
+
     /// Whether a frame begun at `now` is drawn on glass, which `stands` under
     /// a window that is `seen`: only glass that has been composed, but at once
     /// where nothing shows.
@@ -256,7 +262,7 @@ mod tests {
     }
 
     const PLATE: GlassPlate =
-        GlassPlate { bounds: LogicalRect { left: 8.0, top: 8.0, right: 90.0, bottom: 40.0 }, corners: GlassCorners::SQUARE, bite: None };
+        GlassPlate::over(LogicalRect { left: 8.0, top: 8.0, right: 90.0, bottom: 40.0 }, GlassCorners::SQUARE);
 
     /// A frame of `stand`, and what was asked of `pane` for it.
     fn framed(stand: &mut GlassStand, pane: &mut Pane, may: bool) -> Vec<&'static str> {

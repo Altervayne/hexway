@@ -30,7 +30,7 @@ impl WindowFlyout {
 
     /// Where it wants glass under it, in the window's DIPs.
     pub fn glass_plate(&self) -> GlassPlate {
-        GlassPlate { bounds: self.panel_rect(), corners: GlassCorners::rounded(self.panel_radius()), bite: None }
+        GlassPlate::over(self.panel_rect(), GlassCorners::rounded(self.panel_radius()))
     }
 
     /// The colours of what is drawn on the panel's own ground.

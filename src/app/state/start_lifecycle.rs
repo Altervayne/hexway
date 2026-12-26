@@ -69,6 +69,7 @@ impl AppState {
         // Over a fullscreen app the bar Start opens from rejoins the topmost
         // band now, so it sits beneath Start's shadow, not above it.
         self.follow_fullscreen_for_hexway(source_bar);
+        self.fold_notch();
         if let Some(window) = source_bar {
             self.show_bar_for_start(window);
         }

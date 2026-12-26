@@ -54,6 +54,7 @@ impl EffectiveSettings {
             SettingKey::DockStart => self.dock.start == EffectiveDock::DEFAULT.start,
             SettingKey::Magnification => self.dock.magnification == EffectiveDock::DEFAULT.magnification,
             SettingKey::DockRoom => self.dock.room == EffectiveDock::DEFAULT.room,
+            SettingKey::Shelf => self.dock.shelf == EffectiveDock::DEFAULT.shelf,
             SettingKey::RingHotkey => self.ring.hotkey == EffectiveRing::default().hotkey,
             SettingKey::RingSideButton => self.ring.side_button == EffectiveRing::default().side_button,
             SettingKey::RingShape => self.ring.shape == EffectiveRing::default().shape,

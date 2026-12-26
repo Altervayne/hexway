@@ -22,7 +22,7 @@ thread_local! {
     static BLUR: Cell<FakeBlur> = const { Cell::new(FakeBlur::Drawn) };
     /// The window every pane and step of which is refused, or none.
     static BAD_WINDOW: Cell<isize> = const { Cell::new(0) };
-    /// Whether a plate with a bite is refused its cut.
+    /// Whether a plate with an outline of its own is refused its cut.
     static NO_BITES: Cell<bool> = const { Cell::new(false) };
     /// Every compositor up to this number no longer answers.
     static BROKEN: Cell<usize> = const { Cell::new(0) };
@@ -112,7 +112,7 @@ impl Record {
     pub(super) fn refuse_window(&self, window: isize) {
         BAD_WINDOW.set(window);
     }
-    /// Refuse to cut a bite out of any plate from now on.
+    /// Refuse to cut any plate to an outline of its own from now on.
     pub(super) fn refuse_bites(&self) {
         NO_BITES.set(true);
     }
@@ -138,6 +138,7 @@ pub(super) fn plates(lefts: &[i32]) -> PaneLook {
         clip: [90, 90, 210, 110],
         radii: GlassCorners::rounded(8.0),
         bite: None,
+        hanging: None,
         shows: true,
     };
     PaneLook {
@@ -246,7 +247,7 @@ impl GlassPane for FakePane {
 impl GlassSprite for FakeSprite {
     fn cut(&self, frame: &PlateFrame) -> Result<(), Error> {
         write(format!("cut {}", frame.offset.0));
-        if frame.bite.is_some() && NO_BITES.get() {
+        if (frame.bite.is_some() || frame.hanging.is_some()) && NO_BITES.get() {
             return Err(Error::GlassFailed(5));
         }
         answer(self.number, self.window)

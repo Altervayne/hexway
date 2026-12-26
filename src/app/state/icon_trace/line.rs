@@ -78,7 +78,8 @@ pub(super) fn describe(work: &ImageryWork) -> Described {
         ImageryWork::ThumbPicture { pixels, .. } => (Kind::ThumbButton, None, *pixels, None),
         ImageryWork::Import { .. } => (Kind::Import, None, 0, None),
         ImageryWork::Account(_) => (Kind::Account, None, 0, None),
-        ImageryWork::ReadPrograms { .. } | ImageryWork::ProbePaths { .. } => (Kind::Programs, None, 0, None),
+        ImageryWork::ReadPrograms { .. } | ImageryWork::ProbePaths { .. } | ImageryWork::LookAtFiles { .. }
+        | ImageryWork::RateEndings { .. } => (Kind::Programs, None, 0, None),
     };
     Described { kind, pass, pixels, source }
 }
@@ -100,7 +101,9 @@ pub(super) fn pass_token(pass: Option<IconPass>, rekey: bool) -> &'static str {
 pub(super) fn result_token(result: &ImageryResult) -> &'static str {
     match result {
         ImageryResult::Pixels(IconResult::Pixels(_)) | ImageryResult::Account(_) | ImageryResult::ProgramsRead
-        | ImageryResult::PathsProbed(_) => "ok",
+        | ImageryResult::PathsProbed(_)
+        | ImageryResult::FilesSeen(_)
+        | ImageryResult::EndingsRated(_) => "ok",
         ImageryResult::Imported(Ok(_)) => "ok",
         ImageryResult::Pixels(IconResult::NotCached) => "miss",
         ImageryResult::Pixels(IconResult::Unavailable) | ImageryResult::Imported(Err(_)) => "failed",

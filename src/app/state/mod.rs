@@ -137,6 +137,7 @@ mod settings_walk;
 mod settings_window;
 mod settings_windows;
 mod setup;
+mod shelf;
 mod shell_restart;
 mod shortcut_registry;
 mod snap_editor;

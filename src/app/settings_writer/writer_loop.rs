@@ -10,15 +10,16 @@ use std::time::{Duration, Instant, SystemTime};
 
 // -- Crate Imports --
 use super::WriterCommand;
+use super::shelf_save::save_last;
 use crate::config::{
-    KeptContent, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, save_dismissed, save_history_seen,
-    save_open_tabs, save_quiet, save_snapshot, save_trust,
+    KeptContent, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, save_dismissed, save_history_seen, save_open_tabs,
+    save_quiet, save_snapshot, save_trust,
 };
 
 /// How many times a save is attempted when it fails on I/O, and the pause
 /// between attempts.
-const SAVE_ATTEMPTS: u32 = 3;
-const SAVE_RETRY_PAUSE: Duration = Duration::from_millis(400);
+pub(super) const SAVE_ATTEMPTS: u32 = 3;
+pub(super) const SAVE_RETRY_PAUSE: Duration = Duration::from_millis(400);
 
 /// The debounce: quiet time before a save, and the longest a snapshot waits.
 pub(in crate::app) const DEBOUNCE: Debounce = Debounce {
@@ -58,6 +59,8 @@ pub(in crate::app) fn write_until_stopped(
     keep: impl Fn(&KeptContent),
 ) {
     let mut held: Option<(SaveSnapshot, Instant, Instant)> = None;
+    // The shelf, while a change of it is still to be saved.
+    let mut unsaved = None;
     loop {
         let command = match &held {
             None => commands.recv().map_err(|_| RecvTimeoutError::Disconnected),
@@ -92,6 +95,9 @@ pub(in crate::app) fn write_until_stopped(
             Ok(WriterCommand::Trust { path, trusted }) => save_trust(&path, &trusted).unwrap_or_else(|error| {
                 eprintln!("hexway: trust.ini was not saved ({error}); what you trusted holds until Hexway restarts");
             }),
+            Ok(WriterCommand::Shelf(save)) => {
+                unsaved = save.run();
+            }
             Ok(WriterCommand::FlushNow(reply)) => {
                 if let Some((snapshot, _, _)) = held.take() {
                     save(snapshot);
@@ -106,6 +112,9 @@ pub(in crate::app) fn write_until_stopped(
             Ok(WriterCommand::Stop) | Err(RecvTimeoutError::Disconnected) => {
                 if let Some((snapshot, _, _)) = held.take() {
                     save(snapshot);
+                }
+                if let Some(shelf) = unsaved {
+                    save_last(&shelf);
                 }
                 return;
             }

@@ -24,6 +24,7 @@ impl AppState {
         let bar = &mut self.bars[index];
         let drawn = bar.draw(&self.render_device, colours, self.motion_scale);
         self.follow_bar_on_glass(index);
+        self.follow_bar_ground(index);
         self.cover_after_loss(stood);
         drawn
     }
@@ -31,7 +32,7 @@ impl AppState {
     /// The glass `stood` before this handler's last call. Lost since, it goes
     /// from every window only once the handler is done, so an opaque frame of
     /// every other window still comes before that.
-    pub(super) fn cover_after_loss(&mut self, stood: bool) {
+    pub(in crate::app::state) fn cover_after_loss(&mut self, stood: bool) {
         if stood && self.glass.studio.has_failed() {
             self.cover_lost_windows();
         }
@@ -80,6 +81,7 @@ impl AppState {
     /// it.
     pub(super) fn cover_lost_windows(&mut self) {
         self.cover_lost_bars();
+        self.cover_lost_notch();
         self.cover_lost_panels();
     }
 
@@ -88,7 +90,8 @@ impl AppState {
     fn cover_lost_bars(&mut self) {
         for index in 0..self.bars.len() {
             let bar = &self.bars[index];
-            if bar.bar.is_on_glass() && !(bar.surface.has_glass() && self.bar_may_have_glass(index)) {
+            // One that stands on the notch's glass is covered with it.
+            if bar.lent.is_none() && bar.bar.is_on_glass() && !(bar.surface.has_glass() && self.bar_may_have_glass(index)) {
                 self.draw_bar_now(index);
             }
         }
@@ -101,6 +104,7 @@ impl AppState {
         if !self.render_device_lost {
             let stood = !self.glass.studio.has_failed();
             bar_steps::step_all(self, Instant::now);
+            self.step_notch();
             self.step_panels();
             self.cover_after_loss(stood);
         }

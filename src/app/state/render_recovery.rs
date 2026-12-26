@@ -87,6 +87,7 @@ impl AppState {
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);
         }
+        self.follow_notch();
         if self.start.visible {
             self.draw_start_now();
             self.start.shadow_handle.invalidate_all();

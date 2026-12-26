@@ -125,6 +125,8 @@ pub struct AppState {
     pub(super) window_watch: Option<WindowWatch>,
     /// What tells a dock that a window took or left its place.
     pub(super) dock_watch: pop_out::DockWatch,
+    /// The notch on the main screen's top bar, and the shelf it carries.
+    pub(super) shelf: super::shelf::ShelfSide,
     pub(super) bars: Vec<BarInstance>,
     /// Whether windows may show glass, and what theirs shares: after every window's surface.
     pub(super) glass: GlassSide,

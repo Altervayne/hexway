@@ -14,6 +14,15 @@ pub const DOCK_ROOM: RowCopy = copy(
 .with_step(DOCK_ROOM_STEP);
 pub const DOCK_ROOM_STEP: TextKey = TextKey::new("settings.row.dock_room.step");
 
+/// The shelf in the top bar's middle.
+pub const SHELF: RowCopy = copy(
+    GROUP_DOCK,
+    TextKey::new("settings.row.shelf.label"),
+    TextKey::new("settings.row.shelf.help"),
+    TextKey::new("settings.row.shelf.keywords"),
+)
+.with_step(TextKey::new("settings.row.shelf.step"));
+
 /// The ways' names, in the row's order.
 pub const DOCK_ROOM_CHOICES: [TextKey; 4] = [
     TextKey::new("settings.choice.dock_room.moves_aside"),

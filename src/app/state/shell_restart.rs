@@ -97,6 +97,7 @@ impl AppState {
                 }
             }
         }
+        self.follow_notch();
         outcome
     }
 }

@@ -135,7 +135,7 @@ impl RenderContext<'_> {
     /// Run `draw` with the frame's origin folded into the transform, so a
     /// document primitive drawn outside a scope lands where one inside an
     /// identity scope would. Inside a scope the origin is already folded in.
-    fn at_origin(&self, draw: impl FnOnce(&ID2D1DeviceContext)) {
+    pub(super) fn at_origin(&self, draw: impl FnOnce(&ID2D1DeviceContext)) {
         if self.bar_origin == ZERO {
             draw(self.context);
             return;

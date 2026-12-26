@@ -11,7 +11,7 @@ use super::super::logo_inks::LogoInks;
 use super::super::palette::Palette;
 use super::calls::{DockRings, call_shares, dock_rings, lens_call};
 use super::colour::{BLACK, WHITE, contrast, levels, rounded};
-use super::finish::{GlassFinish, glass_finish, thin_lens};
+use super::finish::{GlassFinish, glass_finish, lens_core, thin_lens};
 use super::palettes::{glass_palettes, runs_dark, shades};
 use super::solved::{Last, glass_tints, place};
 use super::solver::{GlassMaterial, GlassSurface, MARK, ON_PLATE, worst_kept};
@@ -43,6 +43,8 @@ pub struct GlassBar {
     /// The bar's tint at its strength, and the dock's at its own.
     pub tint: Color,
     pub dock_tint: Color,
+    /// The opaque ground of what opens out of the bar.
+    pub core: Color,
     /// The lens's tint where nothing is written on it.
     pub thin: Option<Color>,
     /// The wash of light along a bar's head.
@@ -121,6 +123,7 @@ fn worked_out(material: GlassMaterial, ground: Ground, accent: AccentChoice) -> 
         dock: on_dock(&drawn, &under_dock),
         tint: surface.tint.to_color().with_alpha(surface.strength),
         dock_tint: surface.tint.to_color().with_alpha(tints.dock_strength),
+        core: if lens { lens_core(&surface) } else { tints.core.to_color() },
         thin: thin_lens(material, &surface),
         sheen: Color::from_rgb8(255, 255, 255).with_alpha(surface.sheen),
         rest: plate.with_alpha(hovered / 2.0),

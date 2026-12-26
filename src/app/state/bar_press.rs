@@ -33,6 +33,7 @@ impl AppState {
     /// there.
     pub(super) fn close_for_press(&mut self, window: WindowHandle, event: MouseEvent, outcome: &InputOutcome) -> bool {
         if outcome.pressed {
+            self.close_shelf_card(true);
             let kind = outcome.pressed_opens.and_then(StatusKind::of_action);
             self.status_press(window, kind);
         }

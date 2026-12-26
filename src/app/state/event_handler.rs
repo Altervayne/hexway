@@ -59,6 +59,8 @@ impl WindowEventHandler for AppState {
         }
         if let Some(index) = self.bars.iter().position(|bar| bar.handle == window) {
             self.paint_bar(index);
+        } else if self.shelf.notch.as_ref().is_some_and(|notch| notch.handle == window) {
+            self.draw_notch_now();
         }
     }
 
@@ -76,6 +78,7 @@ impl WindowEventHandler for AppState {
             || self.on_start_retry_timer(window, timer)
             || self.on_editor_follow_timer(window, timer)
             || self.on_editor_caret_timer(window, timer)
+            || self.on_notch_timer(window, timer)
         {
             return;
         }
@@ -136,7 +139,7 @@ impl WindowEventHandler for AppState {
             self.on_snap_editor_mouse(window, event);
         } else if self.ring.owns(window) {
             self.on_ring_mouse(event);
-        } else if !self.on_leaving_ring_mouse(window, event) {
+        } else if !self.on_leaving_ring_mouse(window, event) && !self.on_notch_mouse(window, event) {
             self.on_notice_mouse(window, event);
         }
     }
@@ -161,6 +164,8 @@ impl WindowEventHandler for AppState {
             self.on_overlay_key(event);
         } else if self.snap_editors.holds(window) {
             self.on_snap_editor_key(window, event);
+        } else {
+            self.on_shelf_key(window, event);
         }
     }
 
@@ -174,15 +179,7 @@ impl WindowEventHandler for AppState {
         // in front, and a fade over it would catch its clicks. Activation
         // handed to one of our own bars leaves Start to that bar's pointer
         // routing, which hides, toggles, or moves it.
-        if self.on_overlay_activation(window, becoming_active, other) {
-            return;
-        }
-        if window == self.flyout.handle && !becoming_active {
-            self.on_flyout_deactivated();
-            return;
-        }
-        if window == self.status_flyout.handle && !becoming_active {
-            self.on_status_deactivated();
+        if self.on_overlay_activation(window, becoming_active, other) || self.on_surface_activation(window, becoming_active) {
             return;
         }
         if window != self.start.handle || becoming_active || self.runs.dialog_open.get() {
@@ -212,6 +209,7 @@ impl WindowEventHandler for AppState {
             }
             CloseAction::CloseFlyout => self.close_flyout(true),
             CloseAction::CloseStatus => self.close_status_flyout(true),
+            CloseAction::CloseShelf => self.close_shelf_card(true),
             CloseAction::CloseSettings => self.close_settings(),
             CloseAction::CloseRecord => self.close_editor_window(window),
             CloseAction::CloseSnapEditor => self.close_snap_editor(window),

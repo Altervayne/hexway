@@ -28,11 +28,12 @@ pub(super) enum SurfaceKind {
     ConverterTip,
     SnapEditors,
     Ring,
+    Notch,
 }
 
 impl SurfaceKind {
     /// Every kind, in the order a rebuilt device moves them.
-    pub(super) const ALL: [SurfaceKind; 15] = [
+    pub(super) const ALL: [SurfaceKind; 16] = [
         SurfaceKind::Bars,
         SurfaceKind::Start,
         SurfaceKind::DragWindow,
@@ -48,6 +49,7 @@ impl SurfaceKind {
         SurfaceKind::ConverterTip,
         SurfaceKind::SnapEditors,
         SurfaceKind::Ring,
+        SurfaceKind::Notch,
     ];
 }
 
@@ -76,6 +78,7 @@ impl AppState {
             }),
             SurfaceKind::ConverterTip => self.settings_app.converter_tip.rebind(device),
             SurfaceKind::SnapEditors => self.snap_editors.rebind(device),
+            SurfaceKind::Notch => self.shelf.notch.as_mut().map_or(Ok(()), |notch| notch.surface.rebind(device)),
         };
         rebound.map_err(Error::from)
     }
@@ -110,6 +113,7 @@ impl AppState {
             SurfaceKind::SettingsPanes => Pane::ALL.into_iter().for_each(|pane| self.draw_pane(pane)),
             SurfaceKind::SnapEditors => self.draw_snap_editors(),
             SurfaceKind::Ring => self.draw_ring(),
+            SurfaceKind::Notch => self.draw_notch_now(),
         }
     }
 
@@ -127,9 +131,8 @@ impl AppState {
 mod tests {
     use super::SurfaceKind;
 
-    /// What the device-loss path moved onto a new device before the walk
-    /// named them, one name per kind.
-    const MOVED_BY_THE_REBIND: [&str; 13] = [
+    /// What the device-loss path moves onto a new device, one name per kind.
+    const MOVED_BY_THE_REBIND: [&str; 14] = [
         "Bars",
         "Start",
         "DragWindow",
@@ -143,6 +146,7 @@ mod tests {
         "SettingsPanes",
         "ConverterTip",
         "SnapEditors",
+        "Notch",
     ];
 
     #[test]

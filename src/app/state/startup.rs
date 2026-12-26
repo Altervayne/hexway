@@ -105,6 +105,7 @@ impl AppState {
             dock_watch: Default::default(),
             exits: Default::default(),
             ring: Default::default(),
+            shelf: Default::default(),
             pasted_text: Rc::new(RefCell::new(None)),
             hotkey_retry: Default::default(),
             start_history: History::new(),

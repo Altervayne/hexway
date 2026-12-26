@@ -14,6 +14,10 @@ mod dock_reads_tests;
 #[cfg(test)]
 mod hidden_dock_tests;
 #[cfg(test)]
+mod notch_picture_tests;
+#[cfg(test)]
+mod notch_tests;
+#[cfg(test)]
 mod on_glass_tests;
 #[cfg(test)]
 mod picture_tests;
@@ -28,13 +32,14 @@ use std::rc::Rc;
 #[cfg(test)]
 pub(in crate::ui) use picture_tests::{png, wallpaper};
 pub(super) use strip::draw_glass_strip;
+use strip::{clear_runs, thinned};
 use super::Bar;
 use super::layout::{BarLayout, Container, ContainerKind, IslandShape, PlacedElement};
 use super::metrics::ISLAND_RADIUS;
 use super::spec::{BarLook, ModuleKind};
 use super::window_list::{ButtonContent, CallKind, OVERFLOW_KEY};
 use crate::render::theme::{CallShares, GlassBar, GlassFinish, HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE};
-use crate::render::{Color, Error as RenderError, Fill, GlassCorners, GlassPlate, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis};
+use crate::render::{Color, Error as RenderError, Fill, GlassCorners, GlassPlate, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape, ShapeAxis, Stop};
 use crate::ui::widget::WidgetState;
 
 /// Where the light at the head of a plate has gone, of its height.
@@ -58,6 +63,21 @@ impl Bar {
         self.glass = glass;
     }
 
+    /// Whether another window draws the ground this bar stands on, and what
+    /// hangs from it: the bar then draws none, wants no glass, and leaves its
+    /// free middle to that window.
+    pub fn set_ground_lent(&mut self, lent: bool) {
+        self.ground_lent = lent;
+    }
+
+    /// The tint along the bar's ground on `glass`: a lens thins where nothing
+    /// is written. Empty where it is one tint throughout.
+    pub fn glass_tint(&self, glass: &GlassBar) -> Vec<Stop> {
+        let bounds = LogicalRect { left: 0.0, top: 0.0, right: self.bar_size.width, bottom: self.bar_size.height };
+        let runs = || clear_runs(&self.layout, bounds, self.spec.reserved_middle);
+        glass.thin.map(|thin| thinned(&runs(), bounds, glass.tint, thin)).unwrap_or_default()
+    }
+
     /// Whether the last frame was drawn on glass.
     pub fn is_on_glass(&self) -> bool {
         self.glass.is_some()
@@ -65,6 +85,9 @@ impl Bar {
 
     /// Where the last frame wants glass under it, in the window's DIPs.
     pub fn glass_plates(&self) -> Vec<GlassPlate> {
+        if self.ground_lent {
+            return Vec::new();
+        }
         let layout = self.stepped().unwrap_or(self.shown());
         layout.containers.iter().filter_map(glass_plate).collect()
     }
@@ -105,7 +128,7 @@ fn glass_plate(container: &Container) -> Option<GlassPlate> {
         ContainerKind::DockPlate(dock) => GlassCorners::rounded(dock.radius()),
         ContainerKind::Island { .. } | ContainerKind::GroupPlate => return None,
     };
-    Some(GlassPlate { bounds: container.bounds, corners, bite: None })
+    Some(GlassPlate::over(container.bounds, corners))
 }
 
 // ##########

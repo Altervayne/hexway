@@ -192,6 +192,7 @@ impl AppState {
             self.redraw_banners(&banners);
         }
         self.ring_pictures_settled(&settled_keys);
+        self.shelf_pictures_settled(&settled_keys);
         let settled = !settled_keys.is_empty();
         if settled && self.start.visible {
             self.start.start.icons_arrived();

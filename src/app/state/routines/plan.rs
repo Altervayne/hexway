@@ -92,6 +92,7 @@ pub(in crate::app::state) fn work_of(run: &Runnable) -> StepWork {
                     verbatim_arguments: false,
                     directory: None,
                     window: LaunchWindow::Normal,
+                    literal: false,
                 },
                 watch_exit: false,
             }
@@ -126,6 +127,7 @@ pub(in crate::app::state) fn work_of(run: &Runnable) -> StepWork {
                     verbatim_arguments: false,
                     directory,
                     window,
+                    literal: false,
                 },
                 watch_exit: window == LaunchWindow::Hidden,
             }

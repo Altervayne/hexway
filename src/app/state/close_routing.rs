@@ -27,6 +27,8 @@ pub(super) enum Surface {
     Flyout,
     /// The status window: the calendar.
     Status,
+    /// The notch's window, the shelf's card open on it or not.
+    Shelf,
     /// The never-shown host.
     Host,
     /// The settings window.
@@ -48,6 +50,8 @@ pub(super) enum CloseAction {
     CloseFlyout,
     /// Close the status window, the focus going back, as Escape does.
     CloseStatus,
+    /// Close the shelf's card, the focus going back, as Escape does.
+    CloseShelf,
     /// Close the settings window, and only it.
     CloseSettings,
     /// Close the editor window, and only it.
@@ -72,6 +76,7 @@ pub(super) fn route_close_request(surface: Surface, source: CloseSource) -> Clos
         (Surface::Start, CloseSource::User) => CloseAction::HideStart,
         (Surface::Flyout, CloseSource::User) => CloseAction::CloseFlyout,
         (Surface::Status, CloseSource::User) => CloseAction::CloseStatus,
+        (Surface::Shelf, CloseSource::User) => CloseAction::CloseShelf,
         (Surface::Host | Surface::Other, CloseSource::User) => CloseAction::Ignore,
     }
 }
@@ -103,6 +108,9 @@ impl AppState {
     pub(super) fn surface_of(&self, window: WindowHandle) -> Surface {
         if window == self.status_flyout.handle {
             return Surface::Status;
+        }
+        if self.shelf.notch.as_ref().is_some_and(|instance| instance.handle == window) {
+            return Surface::Shelf;
         }
         if self.snap_editors.holds(window) {
             return Surface::SnapEditor;

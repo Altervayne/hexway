@@ -178,6 +178,7 @@ pub(in crate::ui) enum RowId {
     DockStart,
     Magnification,
     DockRoom,
+    Shelf,
     /// The indicators name the apps; Quiet mode while presenting, its
     /// shortcut, and the way to Windows' Do not disturb.
     IndicatorApps,

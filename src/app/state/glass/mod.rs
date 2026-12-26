@@ -10,6 +10,7 @@
 mod bar_steps;
 mod bars;
 mod news;
+mod notch;
 mod panels;
 mod retry;
 mod said;

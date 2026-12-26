@@ -237,6 +237,55 @@ pub fn paste_text(owner: WindowHandle) -> Option<String> {
     }
 }
 
+/// What a paste of files found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PastedFiles {
+    /// The clipboard's file drop list, as its bytes.
+    List(Vec<u8>),
+    /// Anything but files, or nothing.
+    NoFiles,
+    /// The clipboard or its list could not be read.
+    Unread,
+}
+
+/// The files on the clipboard. Nothing else on it is read. A clipboard another
+/// program holds is tried again as a copy is.
+pub fn paste_files(owner: WindowHandle) -> PastedFiles {
+    let format = u32::from(CF_HDROP.0);
+    // SAFETY: asks whether the clipboard offers a format; nothing is opened.
+    if unsafe { IsClipboardFormatAvailable(format) }.is_err() {
+        return PastedFiles::NoFiles;
+    }
+    let opened = open_with_retries(
+        || {
+            // SAFETY: opens the clipboard for this thread's window; closed
+            // below on every path.
+            unsafe { OpenClipboard(Some(owner.hwnd())) }.map_err(|_| most_recent_error_code())
+        },
+        std::thread::sleep,
+    );
+    if opened.is_err() {
+        return PastedFiles::Unread;
+    }
+    // SAFETY: the clipboard is open on this thread and closed before the
+    // return. The block is the clipboard's own: read while locked, up to the
+    // size it has, and never freed.
+    unsafe {
+        let bytes = GetClipboardData(format).ok().and_then(|handle| {
+            let block = HGLOBAL(handle.0);
+            let source = GlobalLock(block) as *const u8;
+            if source.is_null() {
+                return None;
+            }
+            let bytes = std::slice::from_raw_parts(source, GlobalSize(block)).to_vec();
+            let _ = GlobalUnlock(block);
+            Some(bytes)
+        });
+        let _ = CloseClipboard();
+        bytes.map_or(PastedFiles::Unread, PastedFiles::List)
+    }
+}
+
 // #########
 // # Tests #
 // #########

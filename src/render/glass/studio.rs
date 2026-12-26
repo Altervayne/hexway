@@ -462,6 +462,19 @@ mod tests {
     }
 
     #[test]
+    fn the_outline_of_what_hangs_from_a_bar_refused_costs_its_window_alone() {
+        let record = record();
+        let studio = FakeStudio::default();
+        let mut hanging = look(0);
+        let corner = crate::render::LogicalPoint { x: 0.0, y: 0.0 };
+        hanging.frames[0].hanging = Some(crate::render::Hanging { line: 0.0, middle: 0.0, left: [corner; 8] });
+        let panel = studio.layer(window(1), look(0)).expect("glass");
+        record.refuse_bites();
+        assert!(studio.layer(window(9), hanging).is_err());
+        assert!(!studio.has_failed() && panel.stands());
+    }
+
+    #[test]
     fn a_window_waits_no_longer_once_something_changed() {
         let record = record();
         let studio = FakeStudio::default();

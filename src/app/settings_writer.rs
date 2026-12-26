@@ -13,11 +13,14 @@
 //! snapshots is `writer_loop`'s.
 
 // Submodules.
+pub(super) mod shelf_save;
 pub(super) mod writer_loop;
 
 // -- Std Imports --
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, SendError, Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -25,9 +28,11 @@ use std::time::{Duration, Instant, SystemTime};
 use super::request_worker::{OutcomeQueue, STOP_DEADLINE, finish_thread_by};
 use super::workers::WorkerSpawnError;
 use crate::config::{
-    BackupPin, HistorySeen, KeptContent, OpenTabs, QuietRecord, SaveOutcome, SaveSnapshot, SettingsPaths, keep_copy,
+    BackupPin, HistorySeen, KeptContent, OpenTabs, QuietRecord, SaveOutcome, SaveSnapshot, SettingsPaths, ShelfChange, ShelfStore,
+    keep_copy,
 };
 use crate::platform::{SystemEvent, WorkerPoster};
+use shelf_save::{ShelfSave, TellShelf};
 use writer_loop::{DEBOUNCE, save_with_retries, write_until_stopped};
 
 /// How long a flush waits for its answer.
@@ -61,6 +66,8 @@ pub enum WriterCommand {
     /// Write when the history was last opened as `[history]` in the
     /// `state.ini` at the path.
     HistorySeen(PathBuf, HistorySeen),
+    /// Make a change to the shelf, if there is one, and save what waits.
+    Shelf(ShelfSave),
     Stop,
 }
 
@@ -72,6 +79,8 @@ pub enum WriterCommand {
 /// joins the thread, or leaves it once the stop deadline passed.
 pub struct SettingsWriter {
     commands: Sender<WriterCommand>,
+    /// Set by a stop: what is still queued waits for no file any more.
+    stopping: Arc<AtomicBool>,
     /// Receives one message as the thread's last act.
     done: Receiver<()>,
     thread: Option<JoinHandle<()>>,
@@ -130,6 +139,7 @@ impl SettingsWriter {
             })?;
         Ok(SettingsWriter {
             commands,
+            stopping: Arc::default(),
             done,
             thread: Some(thread),
         })
@@ -138,6 +148,7 @@ impl SettingsWriter {
     /// Ask the writer to save what it holds and stop, without waiting. An
     /// explicit stop: a sender clone held elsewhere keeps the channel open.
     pub fn signal_stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
         let _ = self.commands.send(WriterCommand::Stop);
     }
 
@@ -196,6 +207,20 @@ pub fn flush_writer(commands: &Sender<WriterCommand>, timeout: Duration) {
     let (reply, answer) = channel();
     if commands.send(WriterCommand::FlushNow(reply)).is_ok() {
         let _ = answer.recv_timeout(timeout);
+    }
+}
+
+/// Make `change`, if there is one, to the shelf kept in `store` and save what
+/// waits at once, by `writer` where one runs, and tell `told` what came of it.
+pub fn change_shelf(writer: Option<&SettingsWriter>, store: Arc<Mutex<ShelfStore>>, change: Option<ShelfChange>, told: TellShelf) {
+    let stopping = writer.map_or_else(Arc::default, |writer| Arc::clone(&writer.stopping));
+    let command = WriterCommand::Shelf(ShelfSave { store, change, stopping, told });
+    let unsent = match writer {
+        Some(writer) => writer.commands.send(command).err().map(|SendError(command)| command),
+        None => Some(command),
+    };
+    if let Some(WriterCommand::Shelf(save)) = unsent {
+        save.run_alone();
     }
 }
 

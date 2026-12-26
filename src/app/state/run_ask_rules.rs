@@ -6,7 +6,8 @@
 
 // -- Crate Imports --
 use crate::config::{
-    SettingsStore, TileTarget, runs_elevated, untrusted_pin, untrusted_records, untrusted_ring_pick, untrusted_tile,
+    SettingsStore, TileTarget, is_shelf_record, runs_elevated, untrusted_pin, untrusted_records, untrusted_ring_pick,
+    untrusted_shelf_file, untrusted_tile,
 };
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::ui::{AskLine, RunAsk, StartRun};
@@ -75,6 +76,7 @@ pub(super) fn untrusted_of(
             match record {
                 Some(record) => match record.split_once('.') {
                     Some(("pin", id)) => untrusted_pin(store.pins(), id, target, trusted),
+                    _ if is_shelf_record(record) => untrusted_shelf_file(record, target, trusted),
                     Some(("ring_item" | "ring_inner", _)) => untrusted_ring_pick(store.ring(), record, target, trusted),
                     _ => untrusted_tile(store.start(), record, target, trusted),
                 }
@@ -122,6 +124,26 @@ mod tests {
             let untrusted = untrusted_of(&store, &run, &trusted);
             assert!(untrusted.is_empty());
             assert!(ask_of(&run, "winver", Vec::new(), false, untrusted, Catalog::english()).is_none());
+        }
+    }
+
+    #[test]
+    fn a_program_on_the_shelf_asks_until_it_is_trusted_and_a_document_or_a_folder_never_does() {
+        let store = store_from_text("");
+        let run = |path: &str| StartRun::Open {
+            target: TileTarget::Path(path.to_owned()),
+            label: "x".to_owned(),
+            record: Some(crate::config::shelf_record(std::path::Path::new(path), false)),
+        };
+        for path in ["C:\\a\\Plan.pdf", "C:\\a", "C:\\a\\notes.txt"] {
+            assert!(untrusted_of(&store, &run(path), &|_, _| false).is_empty(), "{path}");
+        }
+        for path in ["C:\\a\\setup.exe", "C:\\a\\Plan.pdf.lnk", "C:\\a\\go.PS1"] {
+            let asked = untrusted_of(&store, &run(path), &|_, _| false);
+            assert!(ask_of(&run(path), "x", Vec::new(), false, asked.clone(), Catalog::english()).is_some_and(|ask| ask.offers_trust), "{path}");
+            let trusts = |name: &str, seen: &str| (name, seen) == (asked[0].0.as_str(), asked[0].1.as_str());
+            assert!(untrusted_of(&store, &run(path), &trusts).is_empty(), "{path}: once is enough");
+            assert_eq!(untrusted_of(&store, &run("C:\\b\\other.exe"), &trusts).len(), 1, "and only for that one");
         }
     }
 

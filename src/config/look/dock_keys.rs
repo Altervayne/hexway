@@ -1,6 +1,7 @@
 //! The `[dock]` keys of the look layer: where Start sits on a screen in dock
-//! form, whether the dock's icons grow under the pointer, and what the dock
-//! does when a window needs its place. Both files read them through here.
+//! form, whether the dock's icons grow under the pointer, what the dock does
+//! when a window needs its place, and whether the top bar carries the file
+//! shelf. Both files read them through here.
 
 // -- Crate Imports --
 use super::look_keys::{LayerSource, LookLayer};
@@ -13,6 +14,7 @@ pub(in crate::config) const SECTION_DOCK: &str = "dock";
 pub(in crate::config) const KEY_DOCK_START: &str = "start";
 pub(in crate::config) const KEY_MAGNIFICATION: &str = "magnification";
 pub(in crate::config) const KEY_DOCK_ROOM: &str = "room";
+pub(in crate::config) const KEY_SHELF: &str = "shelf";
 
 // ##########
 // # Values #
@@ -103,6 +105,7 @@ pub struct DockLayer {
     pub start: Option<DockStart>,
     pub magnification: Option<bool>,
     pub room: Option<DockRoom>,
+    pub shelf: Option<bool>,
 }
 
 /// The `[dock]` keys as they apply.
@@ -111,11 +114,13 @@ pub struct EffectiveDock {
     pub start: DockStart,
     pub magnification: bool,
     pub room: DockRoom,
+    /// Whether the main screen's top bar carries the file shelf.
+    pub shelf: bool,
 }
 
 impl EffectiveDock {
     pub const DEFAULT: EffectiveDock =
-        EffectiveDock { start: DockStart::Dock, magnification: true, room: DockRoom::MovesAside };
+        EffectiveDock { start: DockStart::Dock, magnification: true, room: DockRoom::MovesAside, shelf: false };
 
     /// `config.ini`'s keys over `settings.ini`'s over the defaults.
     pub(in crate::config) fn layered(config: &DockLayer, settings: &DockLayer) -> EffectiveDock {
@@ -123,6 +128,7 @@ impl EffectiveDock {
             start: config.start.or(settings.start).unwrap_or(Self::DEFAULT.start),
             magnification: config.magnification.or(settings.magnification).unwrap_or(Self::DEFAULT.magnification),
             room: config.room.or(settings.room).unwrap_or(Self::DEFAULT.room),
+            shelf: config.shelf.or(settings.shelf).unwrap_or(Self::DEFAULT.shelf),
         }
     }
 }
@@ -139,7 +145,7 @@ pub(in crate::config) fn read_dock_section(
     layer: &mut LookLayer,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    report_unknown_keys(section, &[KEY_DOCK_START, KEY_MAGNIFICATION, KEY_DOCK_ROOM], diagnostics);
+    report_unknown_keys(section, &[KEY_DOCK_START, KEY_MAGNIFICATION, KEY_DOCK_ROOM, KEY_SHELF], diagnostics);
     let fallback = match source {
         LayerSource::ConfigFile => "settings.ini or dock",
         LayerSource::SettingsFile => "dock",
@@ -156,6 +162,11 @@ pub(in crate::config) fn read_dock_section(
         LayerSource::SettingsFile => "moves_aside",
     };
     layer.dock.room = read_value(section, KEY_DOCK_ROOM, DockRoom::parse, fallback, diagnostics).map(|(room, _)| room);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or off",
+        LayerSource::SettingsFile => "off",
+    };
+    layer.dock.shelf = read_value(section, KEY_SHELF, parse_bool, fallback, diagnostics).map(|(on, _)| on);
 }
 
 // #########
@@ -222,15 +233,28 @@ mod tests {
     }
 
     #[test]
+    fn the_shelf_is_off_until_a_file_turns_it_on() {
+        assert!(!resolved("", "").0.shelf && !resolved("[dock]\nshelf = maybe\n", "").0.shelf);
+        assert!(resolved("[dock]\nshelf = on\n", "").0.shelf);
+        assert!(!resolved("[dock]\nshelf = on\n", "[dock]\nshelf = off\n").0.shelf, "config.ini wins");
+    }
+
+    #[test]
     fn the_edits_write_the_section_and_read_back() {
-        for edit in [Edit::DockStart(DockStart::Corner), Edit::Magnification(false), Edit::DockRoom(DockRoom::AlwaysHides)] {
+        for edit in [
+            Edit::DockStart(DockStart::Corner),
+            Edit::Magnification(false),
+            Edit::DockRoom(DockRoom::AlwaysHides),
+            Edit::Shelf(true),
+        ] {
             let key = edit.key();
             let store = store_from_text("").with_operations(&edit.operations()).expect("applies").0;
             assert!(store.line_texts().iter().any(|line| *line == "[dock]"), "{key:?}");
             let layer = store.look().dock;
             let read = layer.start == Some(DockStart::Corner)
                 || layer.magnification == Some(false)
-                || layer.room == Some(DockRoom::AlwaysHides);
+                || layer.room == Some(DockRoom::AlwaysHides)
+                || layer.shelf == Some(true);
             assert!(read, "{key:?}");
         }
     }

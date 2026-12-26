@@ -63,6 +63,6 @@ impl StatusPanel {
     /// Where it wants glass under it, in the window's DIPs.
     pub fn glass_plate(&self) -> GlassPlate {
         let (frame, size) = (self.frame(), self.size());
-        GlassPlate { bounds: frame.panel_inside(size), corners: flush_corners(frame.flush), bite: None }
+        GlassPlate::over(frame.panel_inside(size), flush_corners(frame.flush))
     }
 }

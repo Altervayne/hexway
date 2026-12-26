@@ -130,6 +130,8 @@ impl AppState {
                 }
             }
         }
+        self.keep_notch_under_its_bar();
+        self.close_covered_shelf(&covered);
         self.note_covered_bars(covered);
     }
 }
@@ -149,6 +151,7 @@ impl AppState {
             }
         }
         self.screens.pop_refusals = refusals;
+        self.follow_notch();
         self.follow_fullscreen(BandCause::BarsLaidOut);
         self.follow_pop_out_line();
         self.follow_dock_watch();

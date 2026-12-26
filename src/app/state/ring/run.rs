@@ -277,7 +277,7 @@ impl AppState {
 
     /// Let the app `target` opens come to the front when it already runs with
     /// no window of its own.
-    fn allow_program_forward(&self, target: &TileTarget) {
+    pub(in crate::app::state) fn allow_program_forward(&self, target: &TileTarget) {
         let program = match target {
             TileTarget::App(name) => self.windows.lookup.app_named(name).and_then(|app| app.link_target.clone()),
             TileTarget::Path(path) => Some(path.clone()),

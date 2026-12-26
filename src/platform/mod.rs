@@ -154,7 +154,7 @@ pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use {com::{ComApartment, OleSession}, glass::{EffectsReading, EffectsRefused, EffectsWatch, FrameBeat, ThreadQueue}, error::Error, explorer_quit::{end_process_now, explorer_answers_quit}};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
-pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
+pub use file_dialog::{PickKind, PickerWords, pick_files, pick_path, pick_path_in, pick_picture};
 pub use file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id, volume_serial};
 pub use file_move::{MoveRefused, rename_keeping_others, rename_never_replacing};
 pub use file_replace::{ReplaceRefused, replace_file};
@@ -175,7 +175,7 @@ pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,
 };
-pub use input::key_decode::{modifiers_held, shift_held, space_held};
+pub use input::{key_decode::{modifiers_held, shift_held, space_held}, messages::typed_key_is_held};
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use key_legend::digit_key_legend;
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
@@ -204,7 +204,7 @@ pub use own_windows_hide::hide_own_windows;
 pub use network::{
     Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
 };
-pub use path_probe::{DriveKind, PathPresence, drive_kind, is_network_path, probe_path};
+pub use path_probe::{DriveKind, PathPresence, SeenFile, drive_kind, is_dangerous_ending, is_network_path, look_at_files, not_found_code, probe_path};
 #[cfg(test)]
 pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, energy_saver_on, power_mode, read_power_status};
@@ -283,7 +283,7 @@ pub use capture_exclusion::{other_overlay_shows, set_capture_exclusion};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use {window_commands::SystemCommand, window_frame::{CaptionButton, CaptionHitMap}};
 pub use window_roles::{
-    create_bar_window, create_chip_window, create_flyout_window, create_host_window, create_popup_window,
+    create_bar_window, create_chip_window, create_flyout_window, create_host_window, create_notch_window, create_popup_window,
     create_fixed_window, create_overlay_window, create_record_bar_window, create_settings_window, create_status_window,
 };
 pub use click_through_windows::{

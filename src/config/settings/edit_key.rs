@@ -27,6 +27,7 @@ impl Edit {
             Edit::DockStart(_) => SettingKey::DockStart,
             Edit::Magnification(_) => SettingKey::Magnification,
             Edit::DockRoom(_) => SettingKey::DockRoom,
+            Edit::Shelf(_) => SettingKey::Shelf,
             Edit::RingSideButton(_) => SettingKey::RingSideButton,
             Edit::RingShape(_) => SettingKey::RingShape,
             Edit::RingSize(_) => SettingKey::RingSize,

@@ -27,6 +27,7 @@ impl AppState {
         self.drain_icons();
         self.drain_picked();
         self.drain_picked_path();
+        self.drain_shelf_files();
         self.drain_setup_workers();
         self.drain_screen_grabs();
         self.drain_snap_edits();

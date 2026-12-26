@@ -49,11 +49,12 @@ pub enum Edit {
     LockLayout(bool),
     /// The shell Terminal opens, by name.
     StartTerminal(TerminalChoice),
-    /// Where a dock screen's Start sits, whether its icons grow, and what it
-    /// does when a window needs its place.
+    /// Where a dock screen's Start sits, whether its icons grow, what it does
+    /// when a window needs its place, and whether its top bar has the shelf.
     DockStart(DockStart),
     Magnification(bool),
     DockRoom(DockRoom),
+    Shelf(bool),
     #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingSideButton(SideButton),
     RingShape(crate::ring::Shape),
@@ -259,6 +260,7 @@ impl Edit {
             | Edit::AccountAlias(text) => text.clone(),
             Edit::LockLayout(on)
             | Edit::Magnification(on)
+            | Edit::Shelf(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)
             | Edit::MinimizedPreviews(on)

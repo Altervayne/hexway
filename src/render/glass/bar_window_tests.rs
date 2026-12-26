@@ -78,7 +78,7 @@ impl Dock {
     }
 
     fn place(&mut self) {
-        let plates = [GlassPlate { bounds: plate(self.half), corners: GlassCorners::rounded(RADIUS), bite: None }];
+        let plates = [GlassPlate::over(plate(self.half), GlassCorners::rounded(RADIUS))];
         self.window.surface.set_glass(&self.studio, &plates, BLUR).expect("glass");
     }
 

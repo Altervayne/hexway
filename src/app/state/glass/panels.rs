@@ -125,6 +125,7 @@ impl AppState {
         self.follow_panels();
         self.cover_after_loss(stood);
         self.release_thumbnails();
+        self.quiet_notch();
     }
 
     /// The window of `id` hid: its glass, if it had any, goes. Lands with the

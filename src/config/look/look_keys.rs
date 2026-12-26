@@ -191,6 +191,7 @@ impl LookLayer {
             SettingKey::DockStart => self.dock.start.is_some(),
             SettingKey::Magnification => self.dock.magnification.is_some(),
             SettingKey::DockRoom => self.dock.room.is_some(),
+            SettingKey::Shelf => self.dock.shelf.is_some(),
             SettingKey::RingHotkey => self.ring.hotkey.is_some(),
             SettingKey::RingSideButton => self.ring.side_button.is_some(),
             SettingKey::RingShape => self.ring.shape.is_some(),

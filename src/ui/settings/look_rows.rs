@@ -108,6 +108,7 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
     ),
     row(RowId::Magnification, copy::MAGNIFICATION, Some(SettingKey::Magnification), ON_OFF),
     row(RowId::DockRoom, copy::DOCK_ROOM, Some(SettingKey::DockRoom), Control::DockRooms),
+    row(RowId::Shelf, copy::SHELF, Some(SettingKey::Shelf), ON_OFF),
     row(
         RowId::Thickness,
         copy::THICKNESS,

@@ -80,6 +80,7 @@ impl Bar {
             attention: self.status.attention,
             badges: self.badge_look(),
             glass: self.glass.as_deref(),
+            ground_lent: self.ground_lent,
         };
         let rests_on_plate =
             element.kind == ModuleKind::WindowList && element.path.item == OVERFLOW_KEY;

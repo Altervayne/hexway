@@ -49,6 +49,7 @@ mod screens;
 mod section_class;
 mod settings;
 mod settings_reload;
+mod shelf;
 mod shell_lock;
 mod shell_restore;
 mod start;
@@ -197,6 +198,10 @@ pub use state_file::{
     FOCUS_LENGTHS, HistorySeen, NOTICE_NEW_SCREEN, OpenTabs, QuietRecord, QuietUntil, ShellChoice, ShellWinKeys, StateFile,
     WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_history_seen, save_open_tabs,
     save_quiet, save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys,
+};
+pub use shelf::{
+    MOST_SHELF_FILES, ShelfChange, ShelfFile, ShelfRecord, ShelfStore, Taken, TakenOff, default_shelf_path, is_shelf_record, name_ending,
+    shelf_record, untrusted_shelf_file,
 };
 pub use shell_restore::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, RestoreRecord, SetAside, default_restore_path};
 pub use status::{

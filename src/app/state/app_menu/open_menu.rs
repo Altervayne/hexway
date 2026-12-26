@@ -38,7 +38,7 @@ pub(in crate::app::state) struct AppMenuPress {
 /// What gets the front back when the menu closes. One of Hexway's `surfaces`
 /// in front closes with the press, so it is what that surface would have given
 /// it to; else the window in `front`, a dialog as itself.
-fn front_before(surfaces: [(bool, Option<ForeignWindow>); 3], front: impl FnOnce() -> Option<ForeignWindow>) -> Option<ForeignWindow> {
+fn front_before(surfaces: [(bool, Option<ForeignWindow>); 4], front: impl FnOnce() -> Option<ForeignWindow>) -> Option<ForeignWindow> {
     match surfaces.into_iter().find(|(in_front, _)| *in_front) {
         Some((_, return_to)) => return_to,
         None => front(),
@@ -57,10 +57,17 @@ impl AppState {
         if opens != Some(WidgetAction::OpenAppMenu) || self.app_menu_open(bar) {
             return None;
         }
+        Some(AppMenuPress { return_to: self.front_at_press() })
+    }
+
+    /// The window in front before a press that opens a surface of Hexway's,
+    /// which gives the front back to it when it closes.
+    pub(in crate::app::state) fn front_at_press(&self) -> Option<ForeignWindow> {
         let surfaces = [
             (self.start.visible, self.start.return_to),
             (self.flyout.visible && self.flyout.handle.is_foreground(), self.flyout.return_to),
             (self.status_flyout.visible && self.status_flyout.handle.is_foreground(), self.status_flyout.return_to),
+            self.shelf_card_front(),
         ];
         let front = match foreground() {
             Foreground::Window(bits) => Some(bits),
@@ -68,7 +75,7 @@ impl AppState {
         };
         let dialog = || front.filter(|bits| has_owner_window(*bits)).and_then(foreign_window);
         let own = || self.own_in_front().and_then(|own| own.handle.as_foreign());
-        Some(AppMenuPress { return_to: front_before(surfaces, || own().or_else(|| self.return_window(front)).or_else(dialog)) })
+        front_before(surfaces, || own().or_else(|| self.return_window(front)).or_else(dialog))
     }
 
     /// Open the menu of the window `bar` names, under its name.
@@ -177,12 +184,14 @@ mod tests {
 
     #[test]
     fn the_front_goes_back_past_a_surface_that_closes_with_the_press() {
-        let [app, start, flyout, status] = [1, 2, 3, 4].map(|bits| Some(ForeignWindow::for_test(bits, 9)));
-        let before = |shown: [bool; 3]| front_before([(shown[0], start), (shown[1], flyout), (shown[2], status)], || app);
-        assert_eq!(before([false; 3]), app);
-        assert_eq!(before([true, false, false]), start);
-        assert_eq!(before([false, true, false]), flyout);
-        assert_eq!(before([false, false, true]), status);
-        assert_eq!(front_before([(true, None), (false, flyout), (false, status)], || app), None, "it had none to give back to");
+        let [app, start, flyout, status, shelf] = [1, 2, 3, 4, 5].map(|bits| Some(ForeignWindow::for_test(bits, 9)));
+        let surfaces = [start, flyout, status, shelf];
+        let before = |shown: Option<usize>| front_before(std::array::from_fn(|index| (shown == Some(index), surfaces[index])), || app);
+        assert_eq!(before(None), app);
+        for (index, surface) in surfaces.into_iter().enumerate() {
+            assert_eq!(before(Some(index)), surface);
+        }
+        let start_alone = [(true, None), (false, flyout), (false, status), (false, shelf)];
+        assert_eq!(front_before(start_alone, || app), None, "it had none to give back to");
     }
 }

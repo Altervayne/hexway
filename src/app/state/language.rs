@@ -120,6 +120,7 @@ impl AppState {
             bar_instance.bar.set_catalog(catalog);
             bar_instance.handle.invalidate_all();
         }
+        self.follow_notch();
         self.refresh_world_clocks();
         self.refresh_next_events();
         self.sync_run_chip();

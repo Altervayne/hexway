@@ -132,6 +132,7 @@ pub(super) fn draw_containers(
 ) -> Result<(), RenderError> {
     for container in &layout.containers {
         match container.kind {
+            ContainerKind::Strip if look.ground_lent => {}
             ContainerKind::Strip => match look.glass {
                 Some(glass) => draw_glass_strip(context, container.bounds, layout, look, glass)?,
                 None => draw_strip(context, container, look)?,

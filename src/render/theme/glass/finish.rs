@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::super::ground::Ground;
 use super::colour::{WHITE, levels, nudged, over, rounded};
+use super::palettes::runs_dark;
 use super::solver::{GlassMaterial, GlassSurface};
 use crate::render::color::Color;
 
@@ -76,6 +77,14 @@ pub(super) fn glass_finish(material: GlassMaterial, ground: Ground, bar: &GlassS
             }
         }
     }
+}
+
+/// The opaque ground of what opens out of a lens: its own tint, a shade
+/// away from its ink.
+pub(super) fn lens_core(bar: &GlassSurface) -> Color {
+    const LIGHTER: f64 = 0.02;
+    const DEEPER: f64 = -0.09;
+    rounded(nudged(levels(bar.tint), if runs_dark(bar) { DEEPER } else { LIGHTER })).to_color()
 }
 
 /// The lens where nothing is written on it: a shade deeper and far clearer.

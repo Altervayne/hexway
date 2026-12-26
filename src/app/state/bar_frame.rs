@@ -8,6 +8,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::bar_instance::BarInstance;
+use super::shelf::LentGround;
 use crate::error::Error;
 use crate::render::theme::{GlassBar, Palette};
 use crate::render::{DpiScale, GlassStudio, MotionScale, RenderDevice, SurfaceOpacity};
@@ -35,10 +36,14 @@ impl BarInstance {
         let begun = Instant::now();
         self.bar.follow_motion(motion_scale);
         self.glass.owed = false;
-        let on = colours.glass.is_some() && self.shows_glass(begun);
+        let on = match self.lent {
+            Some(ground) => ground == LentGround::Glass,
+            None => colours.glass.is_some() && self.shows_glass(begun),
+        };
         let mut drawn = self.draw_on(on, render_device, colours, motion_scale);
         if drawn.is_ok() {
-            drawn = match colours.glass {
+            // On a ground lent to it, its own window has no glass.
+            drawn = match colours.glass.filter(|_| self.lent.is_none()) {
                 Some((_, studio)) if self.glass.place(&mut self.surface, studio, &self.bar.glass_plates(), (on, begun)) => Ok(()),
                 Some(_) if on => self.draw_on(false, render_device, colours, motion_scale),
                 Some(_) => Ok(()),
@@ -57,6 +62,12 @@ impl BarInstance {
         Ok(())
     }
 
+    /// Stand on the ground `lent`, or on its own. Returns whether that is new.
+    pub(super) fn lend_ground(&mut self, lent: Option<LentGround>) -> bool {
+        self.bar.set_ground_lent(lent.is_some());
+        std::mem::replace(&mut self.lent, lent) != lent
+    }
+
     fn shows_glass(&self, now: Instant) -> bool {
         self.glass.shows(now, self.surface.has_glass(), self.surface.is_seen())
     }
@@ -71,7 +82,7 @@ impl BarInstance {
     ) -> Result<(), Error> {
         let look = colours.glass.map(|(look, _)| look).filter(|_| on);
         let palette = look.map_or(colours.palette, |look| if self.spec.ui_spec().is_dock() { &look.dock } else { &look.bar });
-        self.surface.set_opacity(if on { SurfaceOpacity::Translucent } else { self.spec.opacity() })?;
+        self.surface.set_opacity(if on || self.lent.is_some() { SurfaceOpacity::Translucent } else { self.spec.opacity() })?;
         self.bar.set_glass(look.cloned());
         let mut painter = BarPainter { bar: &mut self.bar, palette, scale: DpiScale::from_dots_per_inch(self.dpi) };
         self.surface.draw_with_layers(render_device, palette.surface_base, motion_scale, &mut painter)?;

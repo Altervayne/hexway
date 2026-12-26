@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::close_routing::Surface;
 use super::start_input::PasteTarget;
 use super::timers::FLYOUT_DEADLINE_TIMER;
 use crate::app::input_words::{key_modifiers, start_key};
@@ -184,6 +185,19 @@ impl AppState {
         if self.flyout.visible {
             self.place_and_draw_flyout();
         }
+    }
+
+    /// `window` came to the front, or lost it when not `becoming_active`:
+    /// what the window list's surface, the status window and the shelf's card
+    /// do of it. Returns whether that was all there is to do.
+    pub(super) fn on_surface_activation(&mut self, window: WindowHandle, becoming_active: bool) -> bool {
+        match self.surface_of(window) {
+            Surface::Shelf => self.on_shelf_activation(),
+            Surface::Flyout if !becoming_active => self.on_flyout_deactivated(),
+            Surface::Status if !becoming_active => self.on_status_deactivated(),
+            _ => return false,
+        }
+        true
     }
 
     /// The surface lost activation to something else: it closes and the

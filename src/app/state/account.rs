@@ -169,6 +169,8 @@ impl AppState {
             ImageryResult::Account(reading) => self.on_account_read(reading),
             ImageryResult::ProgramsRead => self.on_programs_read(),
             ImageryResult::PathsProbed(results) => self.ring_paths_probed(results),
+            ImageryResult::FilesSeen(seen) => self.shelf_looked_at(seen),
+            ImageryResult::EndingsRated(answers) => self.shelf_endings_rated(answers),
             ImageryResult::Pixels(_) => {}
         }
     }

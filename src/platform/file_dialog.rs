@@ -13,7 +13,7 @@ use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_NODEREFERENCELINKS,
+    FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_NODEREFERENCELINKS,
     FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
 };
 use windows::core::{HRESULT, HSTRING, PCWSTR, w};
@@ -94,7 +94,55 @@ pub fn pick_path_in(
     kind: PickKind,
     start: Option<&Path>,
 ) -> Result<Option<PathBuf>, PickFailed> {
-    let failed = |error: windows::core::Error| PickFailed::Dialog(error.code().0 as u32);
+    let Some(dialog) = shown_dialog(owner, words, (kind, false), start)? else {
+        return Ok(None);
+    };
+    // SAFETY: the dialog closed on a pick, on the thread that made it.
+    let item = unsafe { dialog.GetResult() }.map_err(failed)?;
+    file_path(&item)
+}
+
+/// Ask for any number of files, as `pick_picture` asks for one: a shortcut is
+/// picked as itself. `Ok(None)` when the person cancels.
+pub fn pick_files(owner: WindowHandle, words: &PickerWords) -> Result<Option<Vec<PathBuf>>, PickFailed> {
+    let Some(dialog) = shown_dialog(owner, words, (PickKind::File, true), None)? else {
+        return Ok(None);
+    };
+    // SAFETY: the dialog closed on a pick, on the thread that made it, and its
+    // items are asked for by the count it gives.
+    let items: Vec<IShellItem> = unsafe {
+        let picked = dialog.GetResults().map_err(failed)?;
+        let count = picked.GetCount().map_err(failed)?;
+        (0..count).map(|index| picked.GetItemAt(index)).collect::<Result<_, _>>().map_err(failed)?
+    };
+    let paths: Vec<Option<PathBuf>> = items.iter().map(file_path).collect::<Result<_, _>>()?;
+    Ok(Some(paths.into_iter().flatten().collect()))
+}
+
+fn failed(error: windows::core::Error) -> PickFailed {
+    PickFailed::Dialog(error.code().0 as u32)
+}
+
+/// The path of `item`, when it is text.
+fn file_path(item: &IShellItem) -> Result<Option<PathBuf>, PickFailed> {
+    // SAFETY: the name is copied, then freed with the COM allocator that made
+    // it.
+    unsafe {
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(failed)?;
+        let path = name.to_string();
+        CoTaskMemFree(Some(name.0 as *const core::ffi::c_void));
+        Ok(path.ok().map(PathBuf::from))
+    }
+}
+
+/// The dialog closed on a pick of `kind`, of one path or `several`; `None` when
+/// the person cancelled.
+fn shown_dialog(
+    owner: WindowHandle,
+    words: &PickerWords,
+    (kind, several): (PickKind, bool),
+    start: Option<&Path>,
+) -> Result<Option<IFileOpenDialog>, PickFailed> {
     let (title, pictures, all_files, calendars) = (
         wide(&words.title),
         wide(&words.pictures),
@@ -125,10 +173,9 @@ pub fn pick_path_in(
         PickKind::File => (&picture_filters[1..], FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS),
         PickKind::Folder => (&[], FOS_PICKFOLDERS),
     };
-    // SAFETY: the dialog lives in this thread's apartment and is released on
-    // return; the filter and title strings outlive every call that reads
-    // them; the path the result hands over is copied, then freed with the COM
-    // allocator that made it.
+    let extra = if several { extra | FOS_ALLOWMULTISELECT } else { extra };
+    // SAFETY: the dialog lives in this thread's apartment and stays on it; the
+    // filter and title strings outlive every call that reads them.
     unsafe {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).map_err(failed)?;
@@ -154,10 +201,6 @@ pub fn pick_path_in(
             }
             return Err(failed(error));
         }
-        let item = dialog.GetResult().map_err(failed)?;
-        let name = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(failed)?;
-        let path = name.to_string();
-        CoTaskMemFree(Some(name.0 as *const core::ffi::c_void));
-        Ok(path.ok().map(PathBuf::from))
+        Ok(Some(dialog))
     }
 }

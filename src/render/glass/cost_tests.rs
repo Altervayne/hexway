@@ -215,7 +215,7 @@ impl Scene {
         for (index, (window, (_, _, width, height, radius))) in self.windows.iter_mut().zip(self.places).enumerate() {
             let bounds = LogicalRect { left: 0.0, top: 0.0, right: width as f32, bottom: height as f32 };
             if glass || index < kept {
-                let plate = GlassPlate { bounds, corners: GlassCorners::rounded(radius), bite: None };
+                let plate = GlassPlate::over(bounds, GlassCorners::rounded(radius));
                 window.surface.set_glass(&self.studio, &[plate], BLUR).expect("glass");
             } else {
                 window.surface.clear_glass().expect("none");

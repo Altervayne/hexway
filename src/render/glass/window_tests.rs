@@ -33,7 +33,7 @@ const SETTLE: Duration = Duration::from_millis(600);
 
 fn plate((left, right): (i32, i32), corners: GlassCorners) -> GlassPlate {
     let bounds = LogicalRect { left: left as f32, top: TOP as f32, right: right as f32, bottom: BOTTOM as f32 };
-    GlassPlate { bounds, corners, bite: None }
+    GlassPlate::over(bounds, corners)
 }
 
 fn round(columns: &[(i32, i32)]) -> Vec<GlassPlate> {

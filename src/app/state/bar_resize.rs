@@ -40,6 +40,7 @@ impl AppState {
             self.note_render_failure("surface resize failed", &error);
         }
         self.draw_bar_now(index);
+        self.follow_notch();
         // A hidden popped-out bar draws nothing, so its rows and its line
         // follow the new size here.
         if self.bars[index].pop.is_some() {

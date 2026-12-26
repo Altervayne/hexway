@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use crate::platform::PhysicalSize;
 use crate::render::geometry::{DpiScale, LogicalPoint, LogicalRect};
+use crate::render::hanging::Hanging;
 
 /// How far past the plate the sprite reaches, in deviations of its blur, so
 /// the blur near an edge draws on what is really beside it.
@@ -44,6 +45,16 @@ pub struct GlassPlate {
     pub corners: GlassCorners,
     /// A circle over the top edge that is no glass, by its bounds.
     pub bite: Option<LogicalRect>,
+    /// The outline the glass is cut to instead, on a plate from its window's
+    /// top left corner.
+    pub hanging: Option<Hanging>,
+}
+
+impl GlassPlate {
+    /// Glass over `bounds`, with `corners` and nothing out of it.
+    pub const fn over(bounds: LogicalRect, corners: GlassCorners) -> GlassPlate {
+        GlassPlate { bounds, corners, bite: None, hanging: None }
+    }
 }
 
 /// How the backdrop is blurred: the deviation in DIPs, and the saturation, 1
@@ -73,6 +84,8 @@ pub struct PlateFrame {
     pub(super) radii: GlassCorners,
     /// The bounds of the circle taken out of it, as the clip's are given.
     pub(super) bite: Option<[i32; 4]>,
+    /// The outline it is cut to instead, from the sprite's top left.
+    pub(super) hanging: Option<Hanging>,
     /// Whether anything of the plate is on the window.
     pub(super) shows: bool,
 }
@@ -123,12 +136,15 @@ impl GlassPlate {
             let top = scale.logical_to_physical(origin.y) + scale.logical_to_physical(bite.top) - offset.1;
             [left, top, left + side, top + side]
         });
+        let from = (scale.logical_to_physical(origin.x) - offset.0, scale.logical_to_physical(origin.y) - offset.1);
+        let hanging = self.hanging.map(|hanging| hanging.placed(1.0 / scale.device_pixel(), (from.0 as f32, from.1 as f32)));
         PlateFrame {
             offset,
             size: sprite,
             clip: [left - offset.0, top - offset.1, right - offset.0, bottom - offset.1],
             radii,
             bite,
+            hanging,
             shows: width > 0 && height > 0 && left < window_width && top < window_height && right > 0 && bottom > 0,
         }
     }
@@ -149,7 +165,7 @@ mod tests {
     const HOME: LogicalPoint = LogicalPoint { x: 0.0, y: 0.0 };
 
     fn plate(left: f32, top: f32, right: f32, bottom: f32, radius: f32) -> GlassPlate {
-        GlassPlate { bounds: LogicalRect { left, top, right, bottom }, corners: GlassCorners::rounded(radius), bite: None }
+        GlassPlate::over(LogicalRect { left, top, right, bottom }, GlassCorners::rounded(radius))
     }
 
     /// The plate's edges in the window's own pixels.
@@ -186,7 +202,7 @@ mod tests {
                 for (width, height) in [(586.0, 72.0), (586.4, 71.7), (33.35, 33.35)] {
                     let bounds = LogicalRect { left: start, top: start, right: start + width, bottom: start + height };
                     let origin = LogicalPoint { x: scale.snap(12.0), y: scale.snap(28.0) };
-                    let glass = GlassPlate { bounds, corners: GlassCorners::SQUARE, bite: None };
+                    let glass = GlassPlate::over(bounds, GlassCorners::SQUARE);
                     let frame = glass.frame(BLUR.at(dpi), origin, dpi, size);
                     let drawn = scale.snap_rect(bounds);
                     let pixel = |logical: f32| scale.logical_to_physical(logical);
@@ -221,7 +237,7 @@ mod tests {
         let size = PhysicalSize { width: 2000, height: 800 };
         let corners = GlassCorners { bottom_right: 12.0, bottom_left: 12.0, ..GlassCorners::SQUARE };
         let bounds = LogicalRect { left: 0.0, top: 0.0, right: 400.0, bottom: 200.0 };
-        let drawer = GlassPlate { bounds, corners, bite: None }.frame(BLUR.at(144), HOME, 144, size);
+        let drawer = GlassPlate::over(bounds, corners).frame(BLUR.at(144), HOME, 144, size);
         let hanging = GlassCorners { bottom_right: 18.0, bottom_left: 18.0, ..GlassCorners::SQUARE };
         assert_eq!(drawer.radii, hanging, "square where it hangs from the bar");
         let thin = plate(0.0, 0.0, 400.0, 10.0, 20.0).frame(BLUR.at(96), HOME, 96, size);

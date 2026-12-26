@@ -108,22 +108,26 @@ impl AppState {
     }
 
     /// Whether any dock follows where windows are.
-    fn docks_follow_windows(&self) -> bool {
+    pub(super) fn docks_follow_windows(&self) -> bool {
         !(self.docks_moving_aside().is_empty() && self.docks_spreading().is_empty())
     }
 
-    /// Where every window that counts stands: each one listed on this desktop,
-    /// whichever screen it is on, and Hexway's own app windows, which no list
-    /// holds.
-    fn standing_windows(&mut self) -> Vec<ScreenRectangle> {
+    /// Every window that counts: each one listed on this desktop, whichever
+    /// screen it is on, and Hexway's own app windows, which no list holds.
+    pub(super) fn windows_that_count(&self) -> Vec<isize> {
         let listed = self.windows.model.entries().iter().filter(|entry| entry.is_listed()).map(|entry| entry.bits());
         let panes = Pane::ALL.into_iter().filter_map(|pane| self.settings_app.pane(pane)).map(|pane| pane.handle);
-        let own = panes.chain(self.snap_editors.windows()).map(WindowHandle::bits);
-        self.dock_watch.counted.read(listed.chain(own), &self.dock_watch.stillness, standing_frame)
+        listed.chain(panes.chain(self.snap_editors.windows()).map(WindowHandle::bits)).collect()
+    }
+
+    /// Where each of them stands.
+    fn standing_windows(&mut self) -> Vec<ScreenRectangle> {
+        let windows = self.windows_that_count();
+        self.dock_watch.counted.read(windows, &self.dock_watch.stillness, standing_frame)
     }
 
     /// Whether a person drags or sizes a window now.
-    fn window_in_hand(&self) -> bool {
+    pub(super) fn window_in_hand(&self) -> bool {
         in_hand(&self.windows.moving, Instant::now(), own_window_dragged(), mouse_button_held)
     }
 
@@ -150,8 +154,11 @@ impl AppState {
     pub(in crate::app::state) fn weigh_docks(&mut self) {
         self.end_spreading();
         let (docks, spreading) = (self.docks_moving_aside(), self.docks_spreading());
-        if (docks.is_empty() && spreading.is_empty()) || self.topology_settling {
+        if self.topology_settling {
             return;
+        }
+        if !self.docks_follow_windows() {
+            return self.weigh_notch_alone();
         }
         if self.window_in_hand() {
             // The drop asks again; this does for a drop nobody hears of.
@@ -162,6 +169,7 @@ impl AppState {
             return;
         }
         let frames = self.standing_windows();
+        self.weigh_notch();
         self.weigh_spread(&spreading);
         for index in docks {
             let Some(place) = self.bars[index].dock_place() else {
@@ -204,7 +212,7 @@ impl AppState {
             take_placed_windows().into_iter().map(|window| (window, is_maximized(window))).collect();
         self.own_windows_placed(&placed);
         if !self.docks_follow_windows() {
-            return;
+            return self.weigh_notch_alone();
         }
         let by_hand = self.window_in_hand();
         let verdict = self.dock_watch.stillness.moved(Instant::now(), by_hand, &placed);
@@ -241,14 +249,15 @@ impl AppState {
     /// spreads for windows, and no program otherwise.
     pub(in crate::app::state) fn follow_dock_watch(&mut self) {
         if !self.docks_follow_windows() {
-            self.dock_watch.placed = None;
-            return;
+            return self.follow_notch_watch();
         }
         let mut processes: Vec<u32> =
             self.windows.model.entries().iter().map(|entry| entry.window().process_id()).collect();
         processes.sort_unstable();
         processes.dedup();
-        self.dock_watch.placed.get_or_insert_with(PlacedWatch::default).follow(&processes);
+        let watch = self.dock_watch.placed.get_or_insert_with(PlacedWatch::default);
+        watch.heed_all();
+        watch.follow(&processes);
     }
 
     /// A layout pass: the Windows taskbar may have come, gone or grown under a

@@ -127,13 +127,21 @@ pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> 
 /// step just opened. Notice chips and balloons share it. Layered only while
 /// its exit lets clicks through, as Start's popup is.
 pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(
-        WindowRole::Chip,
-        WS_POPUP,
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
-        w!("Hexway Run"),
-        placement,
-    )
+    never_activated_window(w!("Hexway Run"), placement)
+}
+
+/// Create the window of the notch under a top bar: a surface as the window
+/// list's, which takes the activation only while its card is open
+/// (`set_activatable`), and leaves it alone as a bar does until then.
+pub fn create_notch_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    let style = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP;
+    create_hexway_window(WindowRole::Flyout, WS_POPUP, style, w!("Hexway Shelf"), placement)
+}
+
+/// A chip's window, named `caption`.
+fn never_activated_window(caption: PCWSTR, placement: ScreenRectangle) -> Result<Window, Error> {
+    let style = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP;
+    create_hexway_window(WindowRole::Chip, WS_POPUP, style, caption, placement)
 }
 
 /// Create a recording's control bar: a chip window, so it takes clicks and
@@ -141,13 +149,7 @@ pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
 /// of screen captures so it is never in the video. The flag returned says
 /// whether Windows took that: without it the bar must stay outside the area.
 pub fn create_record_bar_window(placement: ScreenRectangle) -> Result<(Window, bool), Error> {
-    let window = create_hexway_window(
-        WindowRole::Chip,
-        WS_POPUP,
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
-        w!("Hexway Recording"),
-        placement,
-    )?;
+    let window = never_activated_window(w!("Hexway Recording"), placement)?;
     // SAFETY: a window this thread just created; the affinity is a plain
     // flag on it.
     let excluded = unsafe { SetWindowDisplayAffinity(window.handle().hwnd(), WDA_EXCLUDEFROMCAPTURE) }.is_ok();

@@ -287,11 +287,11 @@ impl Drop for ImageryWorker {
 }
 
 /// Whether `work` is the reads worker's: the account, its picture, the
-/// programs' own names, or whether files are there. None of it asks the
-/// shell for an icon.
+/// programs' own names, whether files are there, or what Windows says of
+/// their endings. None of it asks the shell for an icon.
 fn is_read(work: &ImageryWork) -> bool {
-    use ImageryWork::{Account, AccountPicture, ProbePaths, ReadPrograms};
-    matches!(work, Account(_) | AccountPicture { .. } | ReadPrograms { .. } | ProbePaths { .. })
+    use ImageryWork::{Account, AccountPicture, LookAtFiles, ProbePaths, RateEndings, ReadPrograms};
+    matches!(work, Account(_) | AccountPicture { .. } | ReadPrograms { .. } | ProbePaths { .. } | LookAtFiles { .. } | RateEndings { .. })
 }
 
 // #########
@@ -331,6 +331,8 @@ mod tests {
         assert!(is_read(&ImageryWork::Account(ask)));
         assert!(is_read(&ImageryWork::AccountPicture { size: (48, 48) }));
         assert!(is_read(&ImageryWork::ProbePaths { paths: Vec::new() }));
+        assert!(is_read(&ImageryWork::LookAtFiles { paths: Vec::new() }));
+        assert!(is_read(&ImageryWork::RateEndings { endings: Vec::new() }));
         let icon = ImageryWork::Icon { source: IconSource::App("Contoso.App".to_owned()), pixels: 24, pass: IconPass::Cached, link_target: None };
         assert!(!is_read(&icon));
         assert!(!is_read(&ImageryWork::Art { bytes: std::sync::Arc::from(vec![0u8]), pixels: 16 }));

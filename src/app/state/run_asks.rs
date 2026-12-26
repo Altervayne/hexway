@@ -18,9 +18,9 @@ use super::routines::plan::{ask_line_of, hive_step_name, with_expansion, work_of
 use super::routines::window_plan::window_work;
 use super::run_ask_rules::{ask_of, changed_since_asked, is_elevated_action, untrusted_of};
 use super::start_close::StartClose;
-use crate::config::{HiveRecord, Runnable, StepRun, TileTarget, came_from_import};
+use crate::config::{HiveRecord, Runnable, StepRun, TileTarget, came_from_import, is_shelf_record};
 use crate::locale::{TemplateKey, TextKey};
-use crate::ui::copy::{builtin_name, routine_name, seconds_text};
+use crate::ui::copy::{builtin_name, routine_name, seconds_text, without_marks};
 use crate::ui::{AskAnswer, AskLine, Landing, RunAsk, StartRun};
 
 const CHANGED: TextKey = TextKey::new("trust.changed");
@@ -226,7 +226,9 @@ impl AppState {
                 } else {
                     OPENS
                 };
-                let text = with_expansion(catalog.fill(opens, [opened]), opened, catalog);
+                // A shelf's file opens by its path as it is.
+                let shelf = matches!(run, StartRun::Open { record: Some(record), .. } if is_shelf_record(record));
+                let text = with_expansion(catalog.fill(opens, [&without_marks(opened)]), if shelf { "" } else { opened }, catalog);
                 Some((
                     label.clone(),
                     vec![AskLine {

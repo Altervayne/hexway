@@ -25,6 +25,7 @@ mod frame_image;
 mod geometry;
 mod glass;
 mod glyph;
+mod hanging;
 mod icon_plate;
 mod image;
 mod image_cache;
@@ -59,6 +60,8 @@ pub mod theme;
 pub use device::RenderDevice;
 pub use glass::{GlassFacts, GlassSignal, GlassState, GlassStudio, SolidReason};
 pub use glass::{GlassBlur, GlassCorners, GlassMotion, GlassPlate};
+pub use hanging::Hanging;
+pub use stops::Stop;
 pub use glyph::{Glyph, GlyphFinish, GlyphPart, GlyphStep};
 #[cfg(test)]
 pub use layers::LayerContent;

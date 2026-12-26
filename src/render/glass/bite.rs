@@ -1,6 +1,6 @@
-//! A plate with a circle taken out of its top edge: the one outline a clip of
-//! four rounded corners cannot give, drawn as a path and handed to the
-//! compositor. Only such a plate pays for it.
+//! The outlines a clip of four rounded corners cannot give, drawn as a path
+//! and handed to the compositor: a plate with a circle taken out of its top
+//! edge, and a bar with what hangs from it. Only such a plate pays for it.
 
 // -- Windows Imports --
 use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
@@ -37,9 +37,15 @@ pub(super) fn composition_path(geometry: ID2D1Geometry) -> Result<CompositionPat
     CompositionPath::Create(&source)
 }
 
-/// The clip of `frame` with its bite taken out; `None` when it has none.
-pub(super) fn bitten_clip(compositor: &Compositor, frame: &PlateFrame) -> Result<Option<CompositionClip>> {
-    let Some(path) = bitten_outline(frame) else {
+/// A bar's own row and what hangs from it, as wide as the plate.
+fn hanging_outline(frame: &PlateFrame) -> Option<OwnedPath> {
+    frame.hanging.map(|hanging| hanging.ground_path(frame.clip[2] as f32))
+}
+
+/// The clip of `frame` along an outline of its own, or with its bite taken
+/// out; `None` when it has neither.
+pub(super) fn outline_clip(compositor: &Compositor, frame: &PlateFrame) -> Result<Option<CompositionClip>> {
+    let Some(path) = hanging_outline(frame).or_else(|| bitten_outline(frame)) else {
         return Ok(None);
     };
     let geometry = compositor.CreatePathGeometryWithPath(&composition_path(geometry_of(&path)?)?)?;
@@ -83,10 +89,10 @@ fn bitten_outline(frame: &PlateFrame) -> Option<OwnedPath> {
 
 #[cfg(test)]
 mod tests {
-    use super::{bitten_outline, geometry_of};
+    use super::{bitten_outline, geometry_of, hanging_outline};
     use crate::platform::PhysicalSize;
     use crate::render::glass::plate::{GlassBlur, GlassCorners, GlassPlate, PlateFrame};
-    use crate::render::{LogicalPoint, LogicalRect};
+    use crate::render::{Hanging, LogicalPoint, LogicalRect};
     use windows_numerics::{Matrix3x2, Vector2};
 
     /// Start as its notch bites it, over `overhang` DIPs of margin.
@@ -96,6 +102,7 @@ mod tests {
             bounds: LogicalRect { left: 0.0, top: 0.0, right: 856.0, bottom: 440.0 },
             corners: GlassCorners { top_left: 12.0, top_right: 12.0, bottom_right: if flush { 0.0 } else { 12.0 }, bottom_left: 12.0 },
             bite: Some(LogicalRect { left: 728.0 - radius, top: -radius, right: 728.0 + radius, bottom: radius }),
+            hanging: None,
         };
         let blur = GlassBlur { deviation: 30.0, saturation: 1.0 }.at(dpi);
         plate.frame(blur, LogicalPoint { x: 0.0, y: overhang }, dpi, PhysicalSize { width: 4000, height: 3000 })
@@ -126,9 +133,36 @@ mod tests {
     }
 
     #[test]
+    fn what_hangs_from_a_bar_is_glass_at_every_scale_and_nothing_beside_it_is() {
+        let at = |x: f32, y: f32| LogicalPoint { x, y };
+        let (top, foot) = (at(446.0, 31.0), at(446.0, 39.0));
+        let hanging = Hanging { line: 31.0, middle: 512.0, left: [top, top, top, top, foot, foot, foot, foot] };
+        let bounds = LogicalRect { left: 0.0, top: 0.0, right: 1024.0, bottom: 72.0 };
+        let plate = GlassPlate { hanging: Some(hanging), ..GlassPlate::over(bounds, GlassCorners::SQUARE) };
+        for dpi in [96, 120, 144, 168, 192] {
+            let blur = GlassBlur { deviation: 30.0, saturation: 1.0 }.at(dpi);
+            let frame = plate.frame(blur, at(0.0, 0.0), dpi, PhysicalSize { width: 4000, height: 300 });
+            let geometry = geometry_of(&hanging_outline(&frame).expect("an outline")).expect("a geometry");
+            let scale = dpi as f32 / 96.0;
+            let holds = |x: f32, y: f32| {
+                // From the sprite's own corner, which the blur stands off.
+                let at = Vector2 { X: x * scale - frame.offset.0 as f32, Y: y * scale - frame.offset.1 as f32 };
+                // SAFETY: a closed geometry and plain values.
+                unsafe { geometry.FillContainsPoint(at, Some(&Matrix3x2::identity()), 0.1) }.expect("an answer").as_bool()
+            };
+            for (x, y) in [(1.0, 1.0), (1023.0, 30.0), (512.0, 38.0), (447.0, 37.0), (577.0, 37.0)] {
+                assert!(holds(x, y), "{dpi}: {x}, {y} is glass");
+            }
+            for (x, y) in [(445.0, 33.0), (579.0, 33.0), (512.0, 40.0), (10.0, 32.0)] {
+                assert!(!holds(x, y), "{dpi}: {x}, {y} is not");
+            }
+        }
+    }
+
+    #[test]
     fn a_plate_nothing_bites_keeps_its_four_corners() {
         let whole = PlateFrame { bite: None, ..bitten(96, 28.0, false) };
-        assert!(bitten_outline(&whole).is_none());
+        assert!(bitten_outline(&whole).is_none() && hanging_outline(&whole).is_none());
         for beside in [[700, -200, 760, -140], [-20, 0, 40, 60], [840, 0, 900, 60], [700, 300, 760, 360], [700, 0, 700, 0]] {
             assert!(bitten_outline(&PlateFrame { bite: Some(beside), ..whole }).is_none(), "{beside:?}");
         }

@@ -73,6 +73,7 @@ impl Bar {
             attention: self.status.attention,
             badges: self.badge_look(),
             glass: self.glass.as_deref(),
+            ground_lent: self.ground_lent,
         };
         let mut layers = Vec::new();
 

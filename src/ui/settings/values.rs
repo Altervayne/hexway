@@ -229,6 +229,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::CalmOnSaver => settings.personality.calm_on_saver,
         RowId::StartupReveal => settings.personality.startup_reveal,
         RowId::Magnification => settings.dock.magnification,
+        RowId::Shelf => settings.dock.shelf,
         RowId::MediaControls => super::status_page::main_shows(model, BarModule::Media),
         _ => super::screen_tools_rows::toggled(model, id),
     }
@@ -285,6 +286,7 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         RowId::CalmOnSaver => Edit::CalmOnSaver(on),
         RowId::StartupReveal => Edit::StartupReveal(on),
         RowId::Magnification => Edit::Magnification(on),
+        RowId::Shelf => Edit::Shelf(on),
         _ => return None,
     };
     let step = if on { copy::STEP_ON } else { copy::STEP_OFF };

@@ -19,7 +19,7 @@ use crate::config::TerminalChoice;
 use crate::jump::{JumpItem, JumpTarget};
 use crate::platform::{
     JumpRun, LaunchOutcome, LaunchRequest, PathPresence, WorkerPoster, control_panel_turned_off, detect_shells, launch,
-    probe_path, run_jump_item,
+    not_found_code, probe_path, run_jump_item,
 };
 
 /// Control Panel, by its full path: a bare name is searched for.
@@ -179,7 +179,7 @@ pub(super) fn serve(
                     return launch_watched(label, &request, step, outcomes, poster);
                 }
             }
-            let outcome = launch(&request);
+            let outcome = launch_there(&request);
             if let Some(launch) = pending {
                 watch_pending(launch, outcome, outcomes, poster);
             }
@@ -204,6 +204,13 @@ pub(super) fn serve(
         },
         LauncherRequest::JumpItem(item) => LauncherOutcome::JumpItem { run: run_jump_item(&item.target), target: item.target },
     }
+}
+
+/// Launch `request`. A path meant as it is has to be there first: Windows may
+/// start `name.exe` in place of a `name` that is gone.
+fn launch_there(request: &LaunchRequest) -> LaunchOutcome {
+    let gone = request.literal.then(|| not_found_code(&request.target)).flatten();
+    gone.map_or_else(|| launch(request), |code| LaunchOutcome::Failed { code })
 }
 
 /// Decide and run a Hexway action: the shells are looked for again, so one

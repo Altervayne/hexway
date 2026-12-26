@@ -211,6 +211,7 @@ fn shutdown(arguments: &[&str]) -> LaunchRequest {
         verbatim_arguments: false,
         directory: None,
         window: LaunchWindow::Hidden,
+        literal: false,
     }
 }
 

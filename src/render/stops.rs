@@ -1,6 +1,7 @@
 //! Light that runs through more than two colours along a shape: a wash at
 //! the head of a plate, a line brightest in its middle, and the rim round a
-//! plate, one stroke that changes from its top to its foot.
+//! plate, one stroke that changes from its top to its foot. A path takes them
+//! between two places of the window, whatever its own box.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::Common::D2D1_GRADIENT_STOP;
@@ -12,6 +13,7 @@ use windows_numerics::{Matrix3x2, Vector2};
 
 // -- Crate Imports --
 use super::Error;
+use super::canvas_path::OwnedPath;
 use super::color::Color;
 use super::render_context::{RenderContext, draw_error, to_direct2d_color};
 use super::shape::{Shape, ShapeAxis};
@@ -19,6 +21,17 @@ use super::shape::{Shape, ShapeAxis};
 /// A colour and where along the shape it is, 0 at its top or left and 1 at
 /// its foot or right.
 pub type Stop = (f32, Color);
+
+/// A shape's own corner, the units its brush is in.
+const ORIGIN: Vector2 = Vector2 { X: 0.0, Y: 0.0 };
+
+fn ends(axis: ShapeAxis, (from, to): (f32, f32)) -> (Vector2, Vector2) {
+    let at = |along: f32| match axis {
+        ShapeAxis::Horizontal => Vector2 { X: along, Y: 0.0 },
+        ShapeAxis::Vertical => Vector2 { X: 0.0, Y: along },
+    };
+    (at(from), at(to))
+}
 
 impl RenderContext<'_> {
     /// Fill `shape`, its box snapped to device pixels, through `stops` along
@@ -31,7 +44,7 @@ impl RenderContext<'_> {
             ShapeAxis::Horizontal => Vector2 { X: bounds.width(), Y: 0.0 },
             ShapeAxis::Vertical => Vector2 { X: 0.0, Y: bounds.height() },
         };
-        let brush = self.stops_brush(stops, end)?;
+        let brush = self.stops_brush(stops, (ORIGIN, end))?;
         // SAFETY: a fill under the placing transform, reset to identity after.
         unsafe {
             self.context.SetTransform(&transform);
@@ -46,7 +59,7 @@ impl RenderContext<'_> {
     pub fn rim_shape(&mut self, shape: &Shape, stops: &[Stop]) -> Result<(), Error> {
         let placed = shape.with_bounds(self.scale.snap_rect(shape.bounds())).inset(self.scale.device_pixel() / 2.0);
         let (geometry, transform) = self.place(&placed)?;
-        let brush = self.stops_brush(stops, Vector2 { X: 0.0, Y: placed.bounds().height() })?;
+        let brush = self.stops_brush(stops, (ORIGIN, Vector2 { X: 0.0, Y: placed.bounds().height() }))?;
         // SAFETY: a stroke under the placing transform, reset to identity
         // after.
         unsafe {
@@ -57,11 +70,36 @@ impl RenderContext<'_> {
         Ok(())
     }
 
-    /// A brush through `stops` from the shape's own corner to `end`.
-    fn stops_brush(&self, stops: &[Stop], end: Vector2) -> Result<ID2D1Brush, Error> {
+    /// Fill `path`, unsnapped, through `stops` along `axis`, from the first of
+    /// `between` to the second, in the path's own units.
+    pub fn fill_path_through(&mut self, path: &OwnedPath, axis: ShapeAxis, between: (f32, f32), stops: &[Stop]) -> Result<(), Error> {
+        let geometry = path.geometry(self.device.factory())?;
+        let brush = self.stops_brush(stops, ends(axis, between))?;
+        self.at_origin(|context| {
+            // SAFETY: a fill of a closed geometry on the bound device context.
+            unsafe { context.FillGeometry(&geometry, &brush, None) }
+        });
+        Ok(())
+    }
+
+    /// Stroke `path`, `width` wide and centred on it, through `stops` from the
+    /// first of `between` to the second across the window.
+    pub fn stroke_path_through(&mut self, path: &OwnedPath, width: f32, between: (f32, f32), stops: &[Stop]) -> Result<(), Error> {
+        let geometry = path.geometry(self.device.factory())?;
+        let brush = self.stops_brush(stops, ends(ShapeAxis::Horizontal, between))?;
+        let style = self.device.glyph_style().clone();
+        self.at_origin(|context| {
+            // SAFETY: a stroke of a closed geometry on the bound device context.
+            unsafe { context.DrawGeometry(&geometry, &brush, width, &style) }
+        });
+        Ok(())
+    }
+
+    /// A brush through `stops` from `start` to `end`.
+    pub(super) fn stops_brush(&self, stops: &[Stop], (start, end): (Vector2, Vector2)) -> Result<ID2D1Brush, Error> {
         let stops: Vec<D2D1_GRADIENT_STOP> =
             stops.iter().map(|(position, color)| D2D1_GRADIENT_STOP { position: *position, color: to_direct2d_color(*color) }).collect();
-        let properties = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: Vector2 { X: 0.0, Y: 0.0 }, endPoint: end };
+        let properties = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: start, endPoint: end };
         // SAFETY: a stop collection and a brush over it, both on the bound
         // device context.
         unsafe {

@@ -254,6 +254,8 @@ pub struct BarLook<'look> {
     /// What the bar's glass is drawn with, while it has some; `palette` is
     /// then one of its own.
     pub glass: Option<&'look GlassBar>,
+    /// Whether another window draws the ground under the bar.
+    pub ground_lent: bool,
 }
 
 /// What a widget receives at draw time: where it sits, its interaction state,

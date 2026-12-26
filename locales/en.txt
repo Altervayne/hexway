@@ -529,6 +529,10 @@ dock_room.label = Making room
 dock_room.help = What the dock does when a window is maximized or covers its place.
 dock_room.keywords = dock hide auto-hide autohide aside spread stretch full-width strip space maximized snapped cover window stay always room edge mac
 dock_room.step = Making room
+shelf.label = File shelf
+shelf.help = A notch in the middle of the main screen's top bar keeps links to your files.
+shelf.keywords = shelf notch files links drop keep top bar dock stash tray mac
+shelf.step = File shelf
 bar_style.label = Bar style
 bar_style.help = Restrained premium, the all-in console, or glass for all of Hexway.
 bar_style.keywords = premium console glass transparent transparency translucent aesthetic sci-fi bar look
@@ -7018,3 +7022,45 @@ second_help = Name it, then fill it
 second_name = Name of the second ring
 second_add = Add
 not_offered = Sign out, Restart and Shut down are not offered, as in the side panel.
+
+[shelf]
+# The notch in the middle of the top bar, resting the pointer on it: its name,
+# then what it holds.
+name = Shelf
+empty = No files yet
+# {count}: how many files; {name}: the one put on it last.
+files[one] = {count} file, {name}
+files[other] = {count} files, latest {name}
+# The open card's buttons, side by side: they must stay short. The last title is
+# that of the window that picks files.
+add = Add files
+paste = Paste
+clear = Clear
+undo = Undo
+add_title = Add files to the shelf
+# What just happened, where the name stood, beside those buttons: short too.
+# files_only answers a paste of text or of a picture.
+cleared = Shelf cleared
+removed = Taken off the shelf
+files_only = Files and folders only
+not_kept = It cannot be kept here
+not_read = Could not read the clipboard
+not_saved = Could not save the shelf
+# The shelf's own list could not be read; also said on the notch at rest.
+unread = Could not read the shelf
+# {limit}: the most files the shelf holds.
+full = Full: {limit} files at most
+# Under the name of a file that is gone, and of one on a drive that is not there.
+# A slot is narrow: each must stay short.
+missing = Moved or deleted
+drive_absent = Drive missing
+# Under a file's name: {size} is how large it is, {age} when it was put on the
+# shelf, one of the lines after this. A slot is narrow: when both do not fit, the
+# age stands alone.
+detail = {size}, {age}
+now = just now
+# {value}: how many minutes.
+minutes = {value} min ago
+# {value}: how many hours.
+hours = {value} h ago
+yesterday = yesterday
