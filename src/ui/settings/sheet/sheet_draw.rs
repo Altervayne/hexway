@@ -51,7 +51,7 @@ impl SettingsView {
         let open = self.sheet == Some(owner);
         let hovered = self.hover == Some(target);
         let (plate, ink) = match (open, hovered) {
-            (true, _) => (Some(palette.accent_wash), palette.accent),
+            (true, _) => (Some(palette.accent_wash), palette.written.accent),
             (false, true) => (Some(palette.surface_control), palette.text_primary),
             (false, false) => (None, palette.text_tertiary),
         };

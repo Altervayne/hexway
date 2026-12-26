@@ -32,7 +32,7 @@ impl InstallerView {
         let cell = LogicalRect { left, top: center - INFO_SIDE / 2.0, right: left + INFO_SIDE, bottom: center + INFO_SIDE / 2.0 };
         let hovered = self.hover == Some(Target::Info);
         let (plate, ink) = match (open, hovered) {
-            (true, _) => (Some(palette.accent_wash), palette.accent),
+            (true, _) => (Some(palette.accent_wash), palette.written.accent),
             (false, true) => (Some(palette.surface_control), palette.text_primary),
             (false, false) => (None, palette.text_tertiary),
         };

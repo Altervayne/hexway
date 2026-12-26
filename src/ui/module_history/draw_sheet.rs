@@ -166,7 +166,7 @@ fn draw_removal(
         let plate = if pressed { palette.surface_pressed } else { palette.surface_control };
         context.fill_shape(&control_plate(scene.style, link, 4.0), Fill::Solid(plate))?;
     }
-    draw_glyph_words(context, scene, (link, false), (&BIN, words), palette.status_critical)?;
+    draw_glyph_words(context, scene, (link, false), (&BIN, words), palette.written.critical)?;
     hits.push((link, WindowTarget::SheetDelete));
     Ok(())
 }

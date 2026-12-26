@@ -176,7 +176,7 @@ impl Palette {
         hover_veil: Color::from_rgb8(0xF8, 0xCD, 0xA1),
         scrim: WARM_BASE.with_alpha(SCRIM_ALPHA),
         logo: LogoInks::CORRIDOR,
-        written: WrittenInks::of(CORRIDOR_ORANGE, Color::from_rgb8(0xE0, 0x53, 0x3B), TEXT_PRIMARY, RECORDING_PAUSED),
+        written: WrittenInks::of(CORRIDOR_ORANGE, Color::from_rgb8(0xF2, 0x63, 0x4B), WARM_BASE, RECORDING_PAUSED),
     };
 
     /// The brand palette on the light ground: Parchment, the light text, the
@@ -225,7 +225,12 @@ impl Palette {
             petal_near: Color::from_rgb8(0xA9, 0x59, 0x0A),
             petal_far: Color::from_rgb8(0x74, 0x3D, 0x07),
         },
-        written: WrittenInks::of(CORRIDOR_LIGHT_ACCENT, Color::from_rgb8(0xCD, 0x3B, 0x21), LIGHT_TEXT_PRIMARY, RECORDING_PAUSED),
+        written: WrittenInks::of(
+            Color::from_rgb8(0x9B, 0x49, 0x06),
+            Color::from_rgb8(0xAF, 0x1E, 0x00),
+            WHITE,
+            Color::from_rgb8(0x84, 0x69, 0x01),
+        ),
     };
 
     /// Whether the palette sits on a light ground: its text is darker than its

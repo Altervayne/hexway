@@ -104,7 +104,7 @@ impl EditorView {
             let plate = control_plate(style, cell, 6.0);
             let (fill, ink) = match (armed, pressed, hovered) {
                 (true, _, _) if style == BarStyle::Console => (Some(palette.surface_pressed), palette.accent),
-                (true, _, _) => (Some(palette.accent_wash), palette.accent),
+                (true, _, _) => (Some(palette.accent_wash), palette.written.accent),
                 (false, true, _) => (Some(palette.surface_pressed), palette.text_primary),
                 (false, false, true) => (Some(palette.surface_control), palette.text_primary),
                 _ => (None, palette.text_secondary),

@@ -201,8 +201,13 @@ pub(super) fn runs_dark(surface: &GlassSurface) -> bool {
 
 /// `colour` as it is, then its shades toward the ink of `surface`.
 pub(super) fn shades(colour: Rgb8, surface: &GlassSurface) -> impl Iterator<Item = Rgb8> {
+    shades_toward(colour, runs_dark(surface))
+}
+
+/// `colour` as it is, then its shades up in lightness, or down.
+pub(super) fn shades_toward(colour: Rgb8, lighter: bool) -> impl Iterator<Item = Rgb8> {
     const FINEST: f64 = 0.01;
-    let toward = if runs_dark(surface) { FINEST } else { -FINEST };
+    let toward = if lighter { FINEST } else { -FINEST };
     std::iter::once(colour).chain((1..=100).map(move |step| rounded(nudged(levels(colour), toward * f64::from(step)))))
 }
 

@@ -25,3 +25,4 @@ pub use palettes::{GlassPalettes, glass_accent, glass_accent_verdict, glass_pale
 pub use panel::{GlassPanel, glass_panel};
 pub use solved::glass_lens;
 pub use solver::GlassMaterial;
+pub(super) use written::{on_critical, read_on_grounds, washed};

@@ -73,6 +73,31 @@ fn every_text_of_every_preset_reads_on_every_surface_in_both_modes() {
 }
 
 #[test]
+fn every_written_ink_reads_in_every_preset_in_both_modes() {
+    for preset in LookPreset::ALL.into_iter().chain([LookPreset::Dock]) {
+        let look = look_of(&format!("[look]\npreset = {}\n", preset.token()));
+        for ground in Ground::ALL {
+            let palette = palette_for_ground(&look, ground);
+            let least = |ink: Color, grounds: [Color; 3]| grounds.map(|surface| ratio(ink, surface));
+            let buttons = [palette.surface_control, palette.plate_hover, palette.surface_pressed];
+            let bar = [palette.surface_raised, palette.raised_top, palette.raised_bottom];
+            let washed = bar.map(|surface| over(palette.accent_wash, surface));
+            for (what, ink, grounds) in [
+                ("an alert", palette.written.critical, buttons),
+                ("a pause", palette.written.recording_paused, bar),
+                ("the accent on its wash", palette.written.accent, washed),
+                ("words on an alert", palette.written.on_critical, [palette.status_critical; 3]),
+            ] {
+                let read = least(ink, grounds);
+                assert!(read.iter().all(|read| *read >= 4.5), "{preset:?} {ground:?}: {what} {read:.2?}");
+            }
+            let [role, written] = [palette.accent, palette.written.accent].map(|ink| Rgb8::from_color(ink).to_hsl().hue);
+            assert!((role - written).abs() < 2.0, "{preset:?} {ground:?}: the accent keeps its hue, {role:.1} to {written:.1}");
+        }
+    }
+}
+
+#[test]
 fn a_preset_alone_leaves_none_of_its_keys_away_from_their_default() {
     for preset in LookPreset::ALL.into_iter().chain([LookPreset::Dock]).skip(1) {
         let settings = resolved(&format!("[look]\npreset = {}\n", preset.token()), "").settings;
