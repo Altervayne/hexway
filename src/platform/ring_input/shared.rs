@@ -87,7 +87,7 @@ pub(super) fn with_shared(run: impl FnOnce(&Shared)) {
     });
 }
 
-/// Say that the hook on this thread could not be installed or put back.
-pub(super) fn say_unheard() {
-    with_shared(|shared| shared.say(milliseconds_since_boot(), RingInput::Unheard));
+/// Say `input` from outside the callback, on the hook's own thread.
+pub(super) fn say_now(input: RingInput) {
+    with_shared(|shared| shared.say(milliseconds_since_boot(), input));
 }

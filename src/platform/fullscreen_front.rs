@@ -133,8 +133,9 @@ pub(super) fn read_screen_front(monitor: HMONITOR, marked: &[isize]) -> ScreenFr
     screen_front(handles.into_iter().map(|bits| read_z(bits, marked)), screen)
 }
 
-/// Whether the window in front may be an app in exclusive fullscreen, by its
-/// place and its frame alone: nothing is asked of the shell.
+/// Whether the window in front is a fullscreen app's, so may be one in
+/// exclusive fullscreen, by its place and its frame alone: nothing is asked of
+/// the shell.
 pub(super) fn front_may_be_exclusive() -> bool {
     // SAFETY: plain queries of the window in front; the nearest-monitor flag
     // always yields a monitor, and no window reads as not maximized.

@@ -118,7 +118,7 @@ fn with_ring(run: impl FnOnce(&mut Ring)) {
 impl Ring {
     fn show(&mut self, shortcut: Option<HotkeyChord>) {
         self.open = true;
-        assert!(self.keys.open(shortcut), "the ring's keyboard hook");
+        assert!(self.keys.open(shortcut, shortcut.is_some()), "the ring's keyboard hook");
         // SAFETY: shows this thread's own window without activating it.
         let _ = unsafe { ShowWindow(self.window, SW_SHOWNA) };
         say("opened");
@@ -159,7 +159,7 @@ impl Ring {
                 RingInput::Key(key @ RingKey::Digit(_)) => (format!("heard {key:?}"), "number"),
                 RingInput::Key(key) => (format!("heard {key:?}"), ""),
                 RingInput::OtherKey => ("heard another key".to_owned(), ""),
-                RingInput::Unheard => ("heard nothing: no hook".to_owned(), ""),
+                RingInput::Unheard | RingInput::ButtonUnheard => ("heard nothing: no hook".to_owned(), ""),
             };
             say(&picks.0);
             let enter_closes = setting("RING_ENTER_CLOSES") == "1" && heard.input == RingInput::Key(RingKey::Enter);

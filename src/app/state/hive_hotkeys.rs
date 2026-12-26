@@ -24,7 +24,8 @@ impl AppState {
         registrable(&self.shortcut_sources())
     }
 
-    /// Register the hotkeys the settings ask for; one held already stays.
+    /// Register the hotkeys the settings ask for; one held already stays. The
+    /// quick ring's mouse side button follows with them.
     pub(super) fn sync_hive_hotkeys(&mut self) {
         // A module's own program registers no hotkey.
         if self.role.is_module() {
@@ -36,6 +37,7 @@ impl AppState {
             HotkeySetting::Off => None,
         };
         sync_numbered(&mut LiveHotkeys(self), wanted, start);
+        self.sync_side_button();
     }
 
     /// What a hotkey is for, as its refusal names it.

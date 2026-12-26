@@ -107,6 +107,7 @@ fn pack(input: RingInput) -> (u8, u64) {
         RingInput::Key(RingKey::Digit(number)) => (12, u64::from(number)),
         RingInput::ShortcutReleased(Some(point)) => (13, place(point)),
         RingInput::ShortcutWasUp => (14, 0),
+        RingInput::ButtonUnheard => (15, 0),
     }
 }
 
@@ -129,6 +130,7 @@ fn unpack(kind: u8, place: u64) -> Option<RingInput> {
         12 => RingInput::Key(RingKey::Digit(place as u8)),
         13 => RingInput::ShortcutReleased(Some(point)),
         14 => RingInput::ShortcutWasUp,
+        15 => RingInput::ButtonUnheard,
         _ => return None,
     })
 }
@@ -152,7 +154,7 @@ mod tests {
             .map(RingInput::Key)
             .into_iter()
             .chain([RingInput::ShortcutReleased(None), RingInput::ShortcutReleased(Some(point)), RingInput::ShortcutWasUp])
-            .chain([RingInput::OtherKey, RingInput::Unheard])
+            .chain([RingInput::OtherKey, RingInput::Unheard, RingInput::ButtonUnheard])
             .chain([RingInput::ButtonDown(point), RingInput::ButtonUp(PhysicalPoint { x: 4000, y: -7 })])
             .collect()
     }

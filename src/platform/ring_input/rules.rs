@@ -190,7 +190,7 @@ impl KeyRules {
 
     /// `release`, said once per ring.
     fn say_release(&mut self, order: RingOrder, release: RingInput) -> Option<RingInput> {
-        let first = order.open && order.shortcut.is_some() && !self.released;
+        let first = order.open && order.by_shortcut && order.shortcut.is_some() && !self.released;
         self.released |= first;
         first.then_some(release)
     }
@@ -216,7 +216,7 @@ impl KeyRules {
         let mut fresh = KeyRules { ring: order.ring, last: self.last, ..KeyRules::default() };
         (fresh.held, fresh.owed) = (self.held, self.owed);
         (fresh.main, fresh.main_down) = (self.main, self.main_down);
-        if let Some(shortcut) = order.shortcut {
+        if let Some(shortcut) = order.shortcut.filter(|_| order.by_shortcut) {
             self.held.iter().for_each(|key| {
                 fresh.owed.add(key);
             });
@@ -307,7 +307,7 @@ mod tests {
     }
 
     fn open() -> RingOrder {
-        RingOrder { ring: 1, open: true, shortcut: Some(shortcut()), repeat_gap: 1200 }
+        RingOrder { ring: 1, open: true, shortcut: Some(shortcut()), by_shortcut: true, repeat_gap: 1200 }
     }
 
     fn closed() -> RingOrder {
@@ -444,7 +444,7 @@ mod tests {
         let modifiers = [VK_SHIFT, VK_CONTROL, VK_MENU, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5];
         for key in EVERY_KEY.filter(|key| ring_key(*key).is_none()) {
             // The ring a side button opened has no shortcut.
-            let order = RingOrder { shortcut: None, ..open() };
+            let order = RingOrder { by_shortcut: false, ..open() };
             let mut desk = Desk::default();
             desk.tap(key, order);
             assert_eq!(desk.app, [(key, true), (key, false)], "{key:#x}");
@@ -662,6 +662,20 @@ mod tests {
     }
 
     #[test]
+    fn the_shortcut_over_a_ring_the_side_button_opened_is_its_hotkey_s_and_its_release_is_not_said() {
+        let button = RingOrder { by_shortcut: false, ..open() };
+        let mut desk = Desk::default();
+        assert_eq!(desk.rules.look(button, |_| false), None, "no key opened it");
+        for (key, down) in [(VK_CONTROL, true), (VK_MENU, true), (Q, true), (Q, false), (VK_MENU, false), (VK_CONTROL, false)] {
+            desk.event(key, down, button);
+        }
+        assert_eq!(desk.said, [], "neither another key nor a release");
+        assert_eq!(desk.app.len(), 6, "the hotkey sees the whole chord");
+        desk.tap(Q, button);
+        assert_eq!(desk.said, [RingInput::OtherKey], "its bare key is any other");
+    }
+
+    #[test]
     fn a_shortcut_on_a_ring_key_is_the_shortcut_while_held_and_a_ring_key_after() {
         let order = RingOrder { shortcut: Some(Shortcut { key: THREE as u8, ..shortcut() }), ..open() };
         let mut desk = Desk::with_down(&[VK_CONTROL, VK_MENU, THREE]);
@@ -736,7 +750,7 @@ mod tests {
         // The side button's ring is opened with the key still repeating.
         let mut desk = Desk::tapped();
         desk.press(THREE, open());
-        let button = RingOrder { ring: 2, shortcut: None, ..open() };
+        let button = RingOrder { ring: 2, by_shortcut: false, ..open() };
         desk.press(THREE, button);
         desk.release(THREE, button);
         assert_eq!(desk.said.len(), 1);

@@ -2,13 +2,15 @@
 //! out, and its drawing.
 
 // -- Std Imports --
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::steer::pixels;
+use super::heard::in_order;
+use super::open::Opener;
+use super::pointer::pixels;
 use crate::app::state::AppState;
 use crate::platform::{
-    MouseEvent, PhysicalSize, WindowHandle, cursor_position, front_window, milliseconds_since_boot,
+    MouseEvent, PhysicalSize, RingInput, WindowHandle, cursor_position, front_window, milliseconds_since_boot,
 };
 use crate::render::{Color, DpiScale, LogicalPoint, LogicalSize};
 use crate::ring::{Answer, Choice, Point};
@@ -61,13 +63,22 @@ impl AnswerDesk for AppState {
 }
 
 impl AppState {
-    /// The keys hook heard something. A note left by a ring closed since is
-    /// dropped as the next one opens.
+    /// A hook heard something: the side button opens a ring or closes the one
+    /// open, and the rest is the open ring's. A note left by a ring closed
+    /// since is dropped.
     pub(in crate::app::state) fn on_ring_input(&mut self) {
-        let heard = self.ring.keys.as_ref().map(|keys| keys.take()).unwrap_or_default();
-        for heard in heard {
+        let keys = self.ring.keys.as_ref().map(|keys| keys.take()).unwrap_or_default();
+        for heard in in_order(keys, self.ring.side_button.take()) {
+            match heard.input {
+                RingInput::ButtonDown(pointer) => {
+                    self.ring_pressed((heard.at, pointer), Opener::SideButton);
+                    continue;
+                }
+                RingInput::ButtonUnheard => self.ring.side_button.went_unheard(Instant::now()),
+                _ => {}
+            }
             let Some(ring) = &mut self.ring.open else {
-                return;
+                continue;
             };
             let answer = ring.steering.hear(heard, front_window());
             self.carry_out_ring(answer);

@@ -23,7 +23,7 @@ use super::hook_thread::{HookJob, HookThread, wake_own_thread};
 use super::key_id::KeyId;
 use super::order::{RingOrder, Shortcut};
 use super::rules::{KeyEvent, KeyRules};
-use super::shared::{Shared, say_unheard, with_shared};
+use super::shared::{Shared, say_now, with_shared};
 use super::{RingHeard, RingInput};
 use crate::config::HotkeyChord;
 use crate::platform::hotkey::virtual_key;
@@ -53,16 +53,18 @@ impl RingKeysHook {
         RingKeysHook { shared, order: RingOrder::default(), thread: None }
     }
 
-    /// A ring opened, by `shortcut` or by the side button: hear its keys. A
-    /// shortcut already up again is said as released at once. Returns `false`
-    /// when no hook can run; one Windows refuses later says `Unheard`.
-    pub fn open(&mut self, shortcut: Option<HotkeyChord>) -> bool {
+    /// A ring opened, by its `shortcut` when `by_shortcut`, else by the side
+    /// button: hear its keys. Only a shortcut that opened it has its release
+    /// said, at once when it is up already. Returns `false` when no hook can
+    /// run; one Windows refuses later says `Unheard`.
+    pub fn open(&mut self, shortcut: Option<HotkeyChord>, by_shortcut: bool) -> bool {
         // What an earlier ring left unread is not this one's.
         self.shared.take();
         self.order = RingOrder {
             ring: self.order.ring.wrapping_add(1),
             open: true,
             shortcut: shortcut.map(Shortcut::from),
+            by_shortcut,
             repeat_gap: longest_repeat_wait(),
         };
         self.shared.set_order(self.order.pack());
@@ -99,10 +101,12 @@ fn job() -> HookJob {
         name: "ring-keys",
         kind: WH_KEYBOARD_LL,
         procedure: keyboard_hook,
+        beside: || None,
         look: look_at_shortcut,
         holds: || RULES.get().holds(),
+        put_back: || with_rules(|rules| rules.forget()),
         forget: || with_rules(|rules| rules.forget()),
-        lost: say_unheard,
+        lost: || say_now(RingInput::Unheard),
     }
 }
 

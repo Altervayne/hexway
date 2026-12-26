@@ -168,8 +168,7 @@ pub(in crate::ui) enum RowId {
     StatusIcon(crate::config::StatusIcon),
     NetworkName,
     BluetoothGuard,
-    /// The personality: the living mark, the calm on energy saver, and the
-    /// startup reveal.
+    /// The personality: the living mark, the calm on energy saver, and the startup reveal.
     LivingMark,
     CalmOnSaver,
     StartupReveal,
@@ -179,8 +178,7 @@ pub(in crate::ui) enum RowId {
     Magnification,
     DockRoom,
     Shelf,
-    /// The indicators name the apps; Quiet mode while presenting, its
-    /// shortcut, and the way to Windows' Do not disturb.
+    /// The indicators name the apps; Quiet mode while presenting, its shortcut, and the way to Windows' Do not disturb.
     IndicatorApps,
     QuietPresenting,
     QuietHotkey,
@@ -189,9 +187,11 @@ pub(in crate::ui) enum RowId {
     TrayHotkey,
     StepHotkey,
     HistoryHotkey,
-    /// The shortcut that opens the quick ring; its page's items, shape, size, and
-    /// the filter and name field of its sheet.
+    /// The shortcut that opens the quick ring; its page's side button and which one,
+    /// items, shape, size, and the filter and name field of its sheet.
     RingHotkey,
+    RingSideButton,
+    RingSideChoice,
     RingItems,
     RingShape,
     RingSize,

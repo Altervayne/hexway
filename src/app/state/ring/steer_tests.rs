@@ -7,8 +7,8 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::content::{RingItems, Shown};
-use super::pointer::PointerJump;
-use super::steer::{RingPlace, RingPress, Steering, pixels};
+use super::pointer::{PointerJump, pixels};
+use super::steer::{RingPlace, RingPress, Steering};
 use crate::config::store_from_text;
 use crate::locale::Catalog;
 use crate::platform::{
@@ -29,7 +29,7 @@ pub(super) fn at(x: i32, y: i32) -> PhysicalPoint {
     PhysicalPoint { x, y }
 }
 
-fn four_items() -> RingItems {
+pub(super) fn four_items() -> RingItems {
     let text: String = (1..=4).map(|slot| format!("[ring_item.i{slot}]\nslot = {slot}\ntarget = builtin:lock\n")).collect();
     RingItems::of(store_from_text(&text).ring(), Catalog::english(), |item| ring_face(item.id.clone(), None, None))
 }
@@ -42,9 +42,16 @@ pub(super) fn opened_on(items: RingItems, bounds: ScreenRectangle, scale: f64, p
     opened_as(Shape::Comb, items, (bounds, scale), pointer)
 }
 
+/// A ring in the middle of the main screen, held by the side button.
+pub(super) fn held_by_button(items: RingItems) -> Steering {
+    let place = RingPlace { bounds: MAIN, scale: 1.0, shape: Shape::Comb, size: 1.0 };
+    let press = RingPress { at: Duration::from_millis(PRESSED), pointer: MIDDLE, front: FRONT, by_button: true };
+    Steering::new(items, place, press, DOUBLE_CLICK).0
+}
+
 pub(super) fn opened_as(shape: Shape, items: RingItems, (bounds, scale): (ScreenRectangle, f64), pointer: PhysicalPoint) -> (Steering, PhysicalPoint) {
     let place = RingPlace { bounds, scale, shape, size: 1.0 };
-    let press = RingPress { at: Duration::from_millis(PRESSED), pointer, front: FRONT };
+    let press = RingPress { at: Duration::from_millis(PRESSED), pointer, front: FRONT, by_button: false };
     Steering::new(items, place, press, DOUBLE_CLICK)
 }
 
@@ -66,7 +73,7 @@ pub(super) fn mouse(ring: &mut Steering, event: MouseEvent) -> Answer {
     ring.on_mouse(Duration::from_millis(PRESSED + 500), event)
 }
 
-fn click(ring: &mut Steering, button: MouseButton, position: PhysicalPoint) -> Answer {
+pub(super) fn click(ring: &mut Steering, button: MouseButton, position: PhysicalPoint) -> Answer {
     let modifiers = PointerModifiers::default();
     let pressed = MouseEvent::Pressed { button, position, modifiers, kind: PointerKind::Mouse, front: None };
     assert_eq!(mouse(ring, pressed), Answer::Nothing, "nothing happens before the button comes up");

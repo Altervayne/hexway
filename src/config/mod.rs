@@ -68,10 +68,8 @@ pub use account::{
 pub use config_file::{ConfigFile, LauncherEntry};
 pub use ring::{
     INNER_SLOTS, RING_SLOTS, RingContent, RingEdit, RingItem, RingPick, RingRecords, RingRefusal, RingSize,
-    RingTarget, made_ring_trust, ring_edit, ring_record, runs_elevated, suggested_set, untrusted_ring_pick,
+    RingTarget, SideButton, made_ring_trust, ring_edit, ring_record, runs_elevated, suggested_set, untrusted_ring_pick,
 };
-#[expect(unused_imports, reason = "nothing sets the side button yet")]
-pub use ring::SideButton;
 #[cfg(test)]
 pub use self::{config_file::ScreenSection, resolve::resolve, settings::store_from_text, start::IdSource};
 pub(crate) use decode::split_text_lines;

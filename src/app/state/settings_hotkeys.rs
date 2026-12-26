@@ -38,6 +38,7 @@ impl AppState {
             .host
             .handle()
             .start_interval_timer(SHORTCUT_CAPTURE_TIMER, SHORTCUT_CAPTURE);
+        self.follow_side_gate();
     }
 
     /// Recording ended: keys type and close windows again.
@@ -48,6 +49,7 @@ impl AppState {
                 instance.handle.set_key_capture(false);
             }
         }
+        self.follow_side_gate();
     }
 
     /// No key came in time.
@@ -57,6 +59,7 @@ impl AppState {
             self.settings_app.acting = pane;
         }
         self.with_settings_view(|view| view.end_capture());
+        self.follow_side_gate();
     }
 
     /// One of Hexway's hotkeys fired while a shortcut records: say whose it

@@ -77,9 +77,22 @@ impl ButtonRules {
         self.held.contains(&true)
     }
 
-    /// Forget the held buttons, as `KeyRules::forget`.
-    pub(super) fn forget(&mut self) {
-        self.held = [false; 2];
+    /// Forget the held buttons, as `KeyRules::forget`. Returns whether one
+    /// was held.
+    pub(super) fn forget(&mut self) -> bool {
+        std::mem::take(&mut self.held).contains(&true)
+    }
+
+    /// Windows had removed the hook, now put back. A swallowed press never
+    /// shows in Windows' own state, so a button it shows `down` went down
+    /// unheard and comes up by itself. Any other may still be held: it stays
+    /// taken, and its next press starts afresh. Returns whether a taken press
+    /// may have ended unheard.
+    pub(super) fn hook_put_back(&mut self, down: impl Fn(SideButton) -> bool) -> bool {
+        let held = self.holds();
+        self.held[0] &= !down(SideButton::Back);
+        self.held[1] &= !down(SideButton::Forward);
+        held
     }
 }
 
@@ -182,7 +195,27 @@ mod tests {
         let closed = ButtonOrder { open: false, ..BACK };
         assert_eq!(run(&mut rules, &[(event(Back, true), closed), (event(Back, false), closed)]), [false, false]);
         rules.on_button(event(Back, true), BACK);
-        rules.forget();
+        assert!(rules.forget() && !rules.forget());
         assert_eq!(run(&mut rules, &[(event(Back, false), BACK)]), [false]);
+    }
+
+    #[test]
+    fn a_hook_put_back_keeps_a_press_still_held_and_passes_the_release_of_one_it_missed() {
+        let held = || {
+            let mut rules = ButtonRules::default();
+            rules.on_button(event(Back, true), BACK);
+            rules
+        };
+        let mut rules = held();
+        assert!(rules.hook_put_back(|_| false), "its release may have gone by");
+        assert_eq!(run(&mut rules, &[(event(Back, false), BACK)]), [true], "still held, it is seen through");
+        let mut rules = held();
+        rules.hook_put_back(|_| false);
+        let closed = ButtonOrder { open: false, ..BACK };
+        assert_eq!(run(&mut rules, &[(event(Back, true), closed), (event(Back, false), closed)]), [false, false]);
+        let mut rules = held();
+        assert!(rules.hook_put_back(|button| button == Back), "pressed again meanwhile");
+        assert_eq!(run(&mut rules, &[(event(Back, false), BACK)]), [false], "that press went to the app");
+        assert!(!ButtonRules::default().hook_put_back(|_| false), "nothing was held");
     }
 }

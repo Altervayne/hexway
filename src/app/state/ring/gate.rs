@@ -8,9 +8,10 @@ use crate::platform::{Foreground, ForeignWindow};
 pub(super) struct OpenFacts {
     /// A module's own program.
     pub(super) module: bool,
-    /// An app in exclusive fullscreen is in front: a top-most window would
-    /// knock it out of that mode.
-    pub(super) exclusive_fullscreen: bool,
+    /// A fullscreen app in front keeps the press: one in exclusive fullscreen,
+    /// which a top-most window would knock out of that mode, or any one when
+    /// it is the side button's.
+    pub(super) fullscreen: bool,
     /// A screen tool's overlay shows or is about to, this program's or
     /// another's.
     pub(super) screen_tool: bool,
@@ -24,7 +25,6 @@ pub(super) struct OpenFacts {
 /// Where each fact is read, faked in tests.
 pub(super) trait GateDesk {
     fn is_module(&self) -> bool;
-    fn exclusive_fullscreen(&self) -> bool;
     fn own_screen_tool(&self) -> bool;
     fn other_screen_tool(&self) -> bool;
     fn recording_shortcut(&self) -> bool;
@@ -34,11 +34,12 @@ pub(super) trait GateDesk {
 }
 
 impl OpenFacts {
-    /// The facts as `desk` has them now.
-    pub(super) fn at(desk: &impl GateDesk) -> OpenFacts {
+    /// The facts as `desk` has them now, with `fullscreen` as the caller read
+    /// it for its press.
+    pub(super) fn at(desk: &impl GateDesk, fullscreen: bool) -> OpenFacts {
         OpenFacts {
             module: desk.is_module(),
-            exclusive_fullscreen: desk.exclusive_fullscreen(),
+            fullscreen,
             screen_tool: desk.own_screen_tool() || desk.other_screen_tool(),
             recording_shortcut: desk.recording_shortcut(),
             device_lost: desk.device_lost(),
@@ -48,8 +49,8 @@ impl OpenFacts {
     }
 }
 
-/// Whether a ring opens. Presenting and a borderless fullscreen app forbid
-/// nothing: the person asked for it.
+/// Whether a ring opens. Presenting forbids nothing, nor does a borderless
+/// fullscreen app to the shortcut: the person asked for it.
 pub(super) fn may_open(facts: OpenFacts) -> bool {
     facts == OpenFacts::default()
 }
@@ -81,10 +82,6 @@ mod tests {
             self.0 == "module"
         }
 
-        fn exclusive_fullscreen(&self) -> bool {
-            self.0 == "exclusive fullscreen"
-        }
-
         fn own_screen_tool(&self) -> bool {
             self.0 == "own tool"
         }
@@ -113,11 +110,11 @@ mod tests {
     #[test]
     fn each_thing_the_desk_says_is_a_fact_of_its_own_and_forbids_a_ring() {
         let free = OpenFacts::default();
-        assert_eq!(OpenFacts::at(&Desk("nothing")), free);
+        assert_eq!(OpenFacts::at(&Desk("nothing"), false), free);
+        assert!(!may_open(OpenFacts::at(&Desk("nothing"), true)), "a fullscreen app");
         assert!(may_open(free));
         for (thing, facts) in [
             ("module", OpenFacts { module: true, ..free }),
-            ("exclusive fullscreen", OpenFacts { exclusive_fullscreen: true, ..free }),
             ("own tool", OpenFacts { screen_tool: true, ..free }),
             ("other tool", OpenFacts { screen_tool: true, ..free }),
             ("recording", OpenFacts { recording_shortcut: true, ..free }),
@@ -125,7 +122,7 @@ mod tests {
             ("displays", OpenFacts { displays_settling: true, ..free }),
             ("quitting", OpenFacts { quitting: true, ..free }),
         ] {
-            assert_eq!(OpenFacts::at(&Desk(thing)), facts, "{thing}");
+            assert_eq!(OpenFacts::at(&Desk(thing), false), facts, "{thing}");
             assert!(!may_open(facts), "{thing}");
         }
     }

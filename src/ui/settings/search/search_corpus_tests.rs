@@ -85,6 +85,10 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("taille encoche", "fr", RowId::NotchSize),
     // Quick ring.
     ("second ring", "en", RowId::RingItems),
+    ("thumb", "en", RowId::RingSideButton),
+    ("side button", "en", RowId::RingSideButton),
+    ("bouton lateral", "fr", RowId::RingSideButton),
+    ("pouce", "fr", RowId::RingSideButton),
     ("bigger", "en", RowId::RingSize),
     ("signposts", "en", RowId::RingShape),
     ("panneaux", "fr", RowId::RingShape),

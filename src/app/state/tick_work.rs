@@ -29,10 +29,9 @@ impl AppState {
                 self.end_module_when_idle();
             }
             TimerTick::Clock => {
-                // A bar repaints when the time it shows changed, or when its
-                // last frame failed and it still shows an older one. A bar
-                // whose first frame failed is hidden and gets no paints: it
-                // draws here instead, and shows once a frame succeeds.
+                // A bar repaints when the time it shows changed, or when its last frame failed
+                // and it still shows an older one. A bar whose first frame failed is hidden and
+                // gets no paints: it draws here instead, and shows once a frame succeeds.
                 let reading = clock_reading();
                 self.calendar_moment_ticked();
                 self.tick_status();
@@ -40,6 +39,7 @@ impl AppState {
                 self.tick_takeover();
                 self.tick_hexboard();
                 self.click_net_tick();
+                self.tick_side_button();
                 self.mark_busy_for_setup();
                 self.release_overdue_app_icons();
                 self.tick_icon_rechecks();

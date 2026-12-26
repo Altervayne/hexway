@@ -174,6 +174,7 @@ impl AppState {
         let held_at_open = mouse_button_held();
         let reopen = if snap { self.screen_tool.snap_reopen.take() } else { None };
         self.screen_tool.waiting = Some(Waiting { ticket, monitors, return_to, held_at_open, kind, windows, fullscreen, reopen });
+        self.follow_side_gate();
         if self.host.handle().start_interval_timer(GRAB_DEADLINE_TIMER, GRAB_DEADLINE).is_err() {
             eprintln!("hexway: the wait for the frozen screens has no deadline");
         }

@@ -11,10 +11,9 @@
 //! the side button's release as it hands it over.
 
 // Submodules.
-#[cfg_attr(not(test), expect(dead_code, reason = "the side button opens no ring yet"))]
 mod button_hook;
-#[cfg_attr(not(test), expect(dead_code, reason = "the side button opens no ring yet"))]
 mod button_rules;
+mod desktop_watch;
 mod hook_thread;
 mod key_id;
 mod keys_hook;
@@ -25,6 +24,7 @@ mod queue;
 mod rules;
 mod shared;
 
+pub use button_hook::RingButtonHook;
 pub use keys_hook::RingKeysHook;
 
 // -- Std Imports --
@@ -49,7 +49,6 @@ pub enum RingKey {
 
 /// The side button the setting gives the ring.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the side button opens no ring yet"))]
 pub enum SideButton {
     Back,
     Forward,
@@ -73,8 +72,12 @@ pub enum RingInput {
     OtherKey,
     ButtonDown(PhysicalPoint),
     ButtonUp(PhysicalPoint),
-    /// The hook could not be installed or put back: nothing more is heard.
+    /// The keys hook could not be installed or put back: no key is heard.
     Unheard,
+    /// The mouse hook could not be installed or put back, or it was gone or
+    /// another desktop was shown while a press it took was held: that press's
+    /// release may have gone by unheard.
+    ButtonUnheard,
 }
 
 /// What was heard and when, on the clock of `milliseconds_since_boot`.

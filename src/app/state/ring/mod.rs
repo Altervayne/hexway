@@ -2,17 +2,20 @@
 //! on the pointer's screen (`open`, in the order `opening` holds), unless
 //! something forbids it (`gate`); it shows the person's items (`content`),
 //! each as what it opens stands (`resolve`), follows the pointer and the keys
-//! (`steer`, pure, and `events`, which carries out the answers), and goes on a
+//! (`steer`, pure, and `events`, which carries out the answers, `heard` bringing
+//! the two hooks together), and goes on a
 //! pick, which runs (`run`), or on anything that takes the person elsewhere
 //! (`close`). The app in front keeps the focus throughout. Settings shows and
 //! changes the items (`ring_settings`). The ring's window, its surface and the
-//! hook that takes its keys live only while it is open.
+//! hook that takes its keys live only while it is open. A mouse side button
+//! opens it too, once the settings name one (`side_button`).
 
 // Submodules.
 mod close;
 mod content;
 mod events;
 mod gate;
+mod heard;
 mod open;
 mod opening;
 mod pointer;
@@ -30,6 +33,9 @@ mod elevated_tests;
 mod screen_use;
 #[cfg(test)]
 mod second_ring_tests;
+mod side_button;
+#[cfg(test)]
+mod side_button_tests;
 mod steer;
 #[cfg(test)]
 mod steer_tests;
@@ -50,6 +56,7 @@ pub(super) struct RingSide {
     /// Made at the first opening. It runs no thread and hooks nothing while
     /// no ring is open.
     keys: Option<RingKeysHook>,
+    side_button: side_button::ButtonWatch,
 }
 
 impl RingSide {
@@ -68,6 +75,11 @@ impl RingSide {
         if let Some(keys) = &mut self.keys {
             keys.close();
         }
+    }
+
+    /// Take no new press of the side button; one held is seen through.
+    pub(super) fn let_side_button_go(&mut self) {
+        self.side_button.let_go();
     }
 }
 
@@ -97,16 +109,21 @@ mod tests {
     #[test]
     fn the_shortcut_asks_the_gate_and_each_fact_reads_its_own_source() {
         let open = include_str!("open.rs");
+        let pressed = body(open, "ring_pressed");
+        let asks = pressed.find("if self.ring_may_open(opener) {").expect("the gate is asked");
+        assert!(asks < pressed.find("self.open_ring(").expect("a ring opens"));
+        let may = body(open, "ring_may_open");
+        assert!(may.contains("may_open(OpenFacts::at(self, fullscreen))"));
+        assert!(may.contains("Opener::Shortcut(_) => exclusive_fullscreen_front(),"));
+        assert!(may.contains("Opener::SideButton => fullscreen_app_front(),"));
         let shortcut = body(open, "on_ring_shortcut");
-        let asks = shortcut.find("if may_open(facts) {").expect("the gate is asked");
-        assert!(shortcut.contains("let facts = OpenFacts::at(self);"));
-        assert!(asks < shortcut.find("self.open_ring(").expect("a ring opens"));
         let masks = shortcut.find("for_each(mask_hotkey_modifiers)").expect("the modifiers are masked");
-        assert!(masks < shortcut.find("OpenFacts::at(self)").expect("the facts"), "before anything slower");
+        assert!(body(open, "open_ring").contains("Opener::SideButton => (self.ring_shortcut(), true),"), "it closes that ring too");
+        assert!(body(open, "hook_keys").contains("hook_ring_keys(self.shortcut, !self.press.by_button)"));
+        assert!(masks < shortcut.find("self.ring_pressed(").expect("the press"), "before anything slower");
         assert_eq!(open.matches("self.open_ring(").count(), 1, "nothing else opens one");
         for (fact, source) in [
             ("is_module", "self.role.is_module()"),
-            ("exclusive_fullscreen", "exclusive_fullscreen_front()"),
             ("own_screen_tool", "self.screen_tool.holds_bars()"),
             ("other_screen_tool", "other_overlay_shows()"),
             ("recording_shortcut", "AppState::recording_shortcut(self)"),
@@ -165,6 +182,43 @@ mod tests {
             &["self.hives.active.as_deref() == Some(id)", "self.put_windows_back()", "self.bring_hive_forward_from("],
         );
         assert!(body(hives, "on_numbered_hotkeys").contains("self.toggle_hive(&id)"), "as its hotkey does");
+    }
+
+    /// The side button's hook follows the setting and the quit, and its gate is
+    /// told by each thing it depends on.
+    #[test]
+    fn the_side_button_follows_the_settings_and_its_gate_what_it_depends_on() {
+        let hives = include_str!("../hive_hotkeys.rs");
+        let quit = include_str!("../screen_tool/recording/deferred_exit.rs");
+        let capture = include_str!("../settings_hotkeys.rs");
+        for (source, name, call) in [
+            (hives, "sync_hive_hotkeys", "self.sync_side_button();"),
+            (quit, "stop_recordings_for_exit", "self.sync_side_button();"),
+            (include_str!("../quit_stops.rs"), "drop", "self.ring.let_side_button_go();"),
+            (include_str!("../pop_out/follow.rs"), "follow_fullscreen_with", "self.follow_side_gate();"),
+            (include_str!("../topology.rs"), "begin_topology_settle", "self.follow_side_gate();"),
+            (include_str!("../render_recovery.rs"), "note_render_failure", "self.follow_side_gate();"),
+            (capture, "begin_shortcut_capture", "self.follow_side_gate();"),
+            (capture, "stop_shortcut_capture", "self.follow_side_gate();"),
+            (capture, "on_shortcut_capture_timeout", "self.follow_side_gate();"),
+            (include_str!("../tick_work.rs"), "run_timer_tick", "self.tick_side_button();"),
+            (include_str!("../screen_tool/session_host.rs"), "toggle_tool", "self.follow_side_gate();"),
+            (include_str!("../screen_tool/holds.rs"), "release_screen_tool_holds", "self.follow_fullscreen("),
+        ] {
+            assert!(body(source, name).contains(call), "{name} calls {call}");
+        }
+        let follow = body(include_str!("../pop_out/follow.rs"), "follow_fullscreen_with");
+        assert!(follow.find("self.follow_side_gate();") < follow.find("holds_bars()"), "a screen tool open or not");
+        let after = |source: &str, name: &str, set: &str, call: &str| {
+            let body = body(source, name);
+            assert!(body.find(set).expect("set") < body.find(call).expect("told"), "{name} tells it after {set}");
+        };
+        after(include_str!("../topology.rs"), "begin_topology_settle", "self.topology_settling = true;", "self.follow_side_gate();");
+        after(include_str!("../render_recovery.rs"), "note_render_failure", "self.render_device_lost = true;", "self.follow_side_gate();");
+        after(include_str!("../screen_tool/session_host.rs"), "toggle_tool", "self.screen_tool.waiting = Some(", "self.follow_side_gate();");
+        after(include_str!("../screen_tool/session_host.rs"), "end_screen_tool", "session.take()", "self.release_screen_tool_holds(");
+        after(include_str!("../screen_tool/cancel.rs"), "drop_waiting_grab", "waiting.take()", "self.release_screen_tool_holds(");
+        after(quit, "stop_recordings_for_exit", "exit_asked = Some(asked);", "self.sync_side_button();");
     }
 
     /// The ring in a picture or a film of the screen, and a button still down

@@ -142,7 +142,7 @@ pub use appbar_autohide::{PopOutRefusal, auto_hide_holders, say_auto_hide_holder
 pub use {appbar_negotiation::{BandReading, CopyReading}, appbar_overhang::window_over, appbar_slotless::dock_ground};
 pub use apps_theme::{apps_use_light_theme, system_uses_light_theme};
 pub use bar_band::{BandCause, check_bar_band};
-pub use fullscreen::{exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen};
+pub use fullscreen::{exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, fullscreen_app_front, set_marked_fullscreen};
 pub use {input::mouse_decode::input_is_touch, window_region::{buttons_since_look, cursor_position, mouse_button_held, set_cursor_position}};
 pub use capture::{
     GrabFailure, default_screenshots_folder, encode_image, flush_composition, grab_screen, hdr_screens, scale_image,
@@ -290,7 +290,7 @@ pub use click_through_windows::{
     create_card_window, create_drag_window, create_key_holder_window, create_outline_window, create_recording_mark_window, create_shadow_window,
     create_tip_window, create_volume_window,
 };
-pub use ring_input::{RingHeard, RingInput, RingKey, RingKeysHook};
+pub use ring_input::{RingButtonHook, RingHeard, RingInput, RingKey, RingKeysHook, SideButton};
 pub use ring_window::create_ring_window;
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 

@@ -1,5 +1,5 @@
 //! The Quick ring page: the ring as it opens with a line per slot under it,
-//! the shortcut that opens it, its shape and its size. An item is added from a sheet
+//! the shortcut and the mouse side button that open it, its shape and its size. An item is added from a sheet
 //! over the window, moves with Up and Down and leaves with its cross; a
 //! second ring is filled on the same card. Every change applies at once.
 
@@ -21,6 +21,8 @@ mod ring_page_tests;
 pub(in crate::ui) mod sample_tests;
 #[cfg(test)]
 mod sheet_tests;
+#[cfg(test)]
+mod side_button_row_tests;
 mod sheet_draw;
 mod sheet_input;
 
@@ -29,9 +31,9 @@ use super::copy;
 use super::model::SettingsModel;
 use super::other_rows::RESET;
 use super::pages::Page;
-use super::rows::{Control, RowId, RowSpec, row};
+use super::rows::{Control, ON_OFF, RowId, RowSpec, row};
 use super::target::Target;
-use crate::config::{Edit, RingEdit, RingSize, SettingKey};
+use crate::config::{Edit, RingEdit, RingSize, SettingKey, SideButton};
 use crate::ring::Shape;
 use crate::ui::copy::Phrase;
 use crate::ui::start::PathKind;
@@ -43,16 +45,16 @@ pub use model::{RingKind, RingLine, RingOffer, RingPageModel};
 pub(super) const QUICK_RING: &[RowSpec] = &[
     row(RowId::RingItems, copy::RING_ITEMS, None, Control::Ring),
     row(RowId::RingHotkey, copy::RING_PAGE_HOTKEY, Some(SettingKey::RingHotkey), Control::Hotkey),
+    row(RowId::RingSideButton, copy::RING_SIDE_BUTTON, Some(SettingKey::RingSideButton), ON_OFF),
+    row(RowId::RingSideChoice, copy::RING_SIDE_CHOICE, Some(SettingKey::RingSideButton), Control::Segmented(copy::RING_SIDE_CHOICES)),
     row(RowId::RingShape, copy::RING_SHAPE, Some(SettingKey::RingShape), Control::Pictures(copy::RING_SHAPE_CHOICES)),
     row(RowId::RingSize, copy::RING_SIZE, Some(SettingKey::RingSize), Control::Segmented(copy::RING_SIZE_CHOICES)),
     row(RowId::ResetPage(Page::QuickRing), copy::RESET_QUICK_RING, None, RESET),
 ];
 
-/// The keys resetting the page takes out with the size: the ring's key that no
-/// row shows.
-pub(super) const RESET_KEYS: [SettingKey; 2] = [SettingKey::RingSize, SettingKey::RingSideButton];
-
-/// The shapes and the sizes, in their rows' order.
+/// The side buttons, the shapes and the sizes, in their rows' order. Switched
+/// on, the ring takes the first button.
+const SIDES: [SideButton; 2] = [SideButton::Back, SideButton::Forward];
 const SHAPES: [Shape; 2] = [Shape::Comb, Shape::Signposts];
 const SIZES: [RingSize; 3] = [RingSize::Small, RingSize::Medium, RingSize::Large];
 
@@ -108,9 +110,20 @@ pub(in crate::ui) fn in_sheet(target: Target) -> bool {
     }
 }
 
+/// Whether a side button opens the ring.
+pub(super) fn side_button_on(model: &SettingsModel) -> bool {
+    model.settings.ring.side_button != SideButton::Off
+}
+
+/// The edit switching the side button `on` or off makes.
+pub(super) fn side_button_edit(on: bool) -> Edit {
+    Edit::RingSideButton(if on { SIDES[0] } else { SideButton::Off })
+}
+
 /// The option chosen in `id`'s segmented control.
 pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
     match id {
+        RowId::RingSideChoice => SIDES.iter().position(|side| *side == model.settings.ring.side_button),
         RowId::RingShape => SHAPES.iter().position(|shape| *shape == model.settings.ring.shape),
         RowId::RingSize => SIZES.iter().position(|size| *size == model.settings.ring.size),
         RowId::RingFilter => model.ring.view.sheet.as_ref().map(|sheet| sheet.filter),
@@ -121,6 +134,7 @@ pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
 /// The edit choosing option `index` of `id` makes.
 pub(super) fn look_edit(id: RowId, index: usize) -> Option<Edit> {
     match id {
+        RowId::RingSideChoice => SIDES.get(index).map(|side| Edit::RingSideButton(*side)),
         RowId::RingShape => SHAPES.get(index).map(|shape| Edit::RingShape(*shape)),
         RowId::RingSize => SIZES.get(index).map(|size| Edit::RingSize(*size)),
         _ => None,

@@ -7,8 +7,9 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::content::{RingFaces, RingItems, Shown};
-use super::pointer::{ClickPairs, PointerJump};
-use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, RingHeard, RingInput, RingKey, ScreenRectangle};
+use super::heard::session_key;
+use super::pointer::{ClickPairs, PointerJump, pixels, point};
+use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, RingHeard, RingInput, ScreenRectangle};
 use crate::ring::{Aim, Answer, Event, Key, Layout, Point, Rect, Screen, Session, Shape};
 use crate::screen_tools::DoubleClick;
 use crate::ui::{RingFace, ring_form};
@@ -31,6 +32,8 @@ pub(super) struct RingPress {
     pub(super) pointer: PhysicalPoint,
     /// The window in front, by its handle bits.
     pub(super) front: isize,
+    /// The mouse side button's, not the shortcut's.
+    pub(super) by_button: bool,
 }
 
 /// An open ring apart from its window.
@@ -108,37 +111,57 @@ impl Steering {
         self.session.move_refused(point(shift));
     }
 
-    /// No key is heard for this ring, its shortcut's release included: it
-    /// stands open, picked by the mouse, with no focus and no number drawn.
+    /// No key is heard for this ring: no focus and no number is drawn, and it
+    /// is picked by the mouse. Its shortcut's release is not heard either, so
+    /// it stands open; a side button's still is.
     pub(super) fn stand_open(&mut self) -> Answer {
         self.hears_keys = false;
+        if self.press.by_button {
+            return if self.session.drop_keys() { Answer::Redraw } else { Answer::Nothing };
+        }
         self.session.stand_open(false)
     }
 
-    /// What the keys hook `heard`, `front` being in front now. Whatever it
-    /// was, over another window than at the press it only closes the ring.
+    /// What the hooks `heard`, `front` being in front now. Whatever it was,
+    /// over another window than at the press it only closes the ring. The side
+    /// button's release is only for a ring its own press opened.
     pub(super) fn hear(&mut self, heard: RingHeard, front: isize) -> Answer {
-        if !self.hears_keys {
+        let wanted = match heard.input {
+            RingInput::ButtonUp(_) | RingInput::ButtonUnheard => self.press.by_button,
+            RingInput::ButtonDown(_) => false,
+            _ => self.hears_keys,
+        };
+        if !wanted {
             return Answer::Nothing;
         }
         if self.left_behind(front) {
             return self.session.handle(heard.at, Event::Dismiss);
         }
         let event = match heard.input {
-            RingInput::ShortcutReleased(pointer) => pointer.map_or(Event::Dismiss, |pointer| {
-                let settled = self.jump.map_or(pointer, |jump| jump.settle(heard.at, pointer));
-                Event::Release(point(settled))
-            }),
+            RingInput::ShortcutReleased(Some(pointer)) => return self.release(heard.at, pointer),
+            RingInput::ShortcutReleased(None) => Event::Dismiss,
+            RingInput::ButtonUp(pointer) => return self.release(heard.at, pointer),
+            RingInput::ButtonUnheard => return self.session.stand_open(self.hears_keys),
             RingInput::ShortcutWasUp => return self.session.stand_open(true),
             RingInput::Key(key) => Event::Key(session_key(key)),
             RingInput::OtherKey => Event::Key(Key::Other),
             RingInput::Unheard => return self.stand_open(),
-            RingInput::ButtonDown(_) | RingInput::ButtonUp(_) => return Answer::Nothing,
+            RingInput::ButtonDown(_) => return Answer::Nothing,
         };
         self.session.handle(heard.at, event)
     }
 
-    /// The shortcut again.
+    /// What held the ring came up `at` a moment, with the pointer at `pointer`.
+    fn release(&mut self, at: Duration, pointer: PhysicalPoint) -> Answer {
+        let settled = self.jump.map_or(pointer, |jump| jump.settle(at, pointer));
+        let answer = self.session.handle(at, Event::Release(point(settled)));
+        if !self.hears_keys {
+            self.session.drop_keys();
+        }
+        answer
+    }
+
+    /// The shortcut or the side button again.
     pub(super) fn press_again(&mut self, at: Duration) -> Answer {
         self.session.handle(at, Event::Press)
     }
@@ -268,27 +291,5 @@ impl Steering {
 
     fn on_desktop(&self, position: PhysicalPoint) -> Point {
         point(PhysicalPoint { x: self.place.bounds.left + position.x, y: self.place.bounds.top + position.y })
-    }
-}
-
-pub(super) fn point(pixels: PhysicalPoint) -> Point {
-    Point::new(f64::from(pixels.x), f64::from(pixels.y))
-}
-
-/// A shift as whole pixels: the session places every centre on one.
-pub(super) fn pixels(point: Point) -> PhysicalPoint {
-    PhysicalPoint { x: point.x.round() as i32, y: point.y.round() as i32 }
-}
-
-fn session_key(key: RingKey) -> Key {
-    match key {
-        RingKey::Left => Key::Left,
-        RingKey::Right => Key::Right,
-        RingKey::Up => Key::Up,
-        RingKey::Down => Key::Down,
-        RingKey::Enter => Key::Enter,
-        RingKey::Escape => Key::Escape,
-        RingKey::Backspace => Key::Backspace,
-        RingKey::Digit(number) => Key::Digit(number),
     }
 }

@@ -13,13 +13,14 @@ use std::time::{Duration, Instant};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
-use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_HIGHEST};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetMessageW, HHOOK, KillTimer, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, SetTimer, SetWindowsHookExW,
     UnhookWindowsHookEx, WINDOWS_HOOK_ID, WM_NULL, WM_TIMER,
 };
 
 // -- Crate Imports --
+use super::desktop_watch::DesktopWatch;
 use crate::platform::bounded_join::{WATCH_STOP_LIMIT, join_by};
 
 /// How often the hook is installed afresh, in case Windows removed it.
@@ -40,14 +41,18 @@ pub(super) struct HookJob {
     pub(super) name: &'static str,
     pub(super) kind: WINDOWS_HOOK_ID,
     pub(super) procedure: unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT,
+    /// What the thread watches beside its hook, for as long as it runs.
+    pub(super) beside: fn() -> Option<DesktopWatch>,
     /// Run once the hook is in, and again whenever the owner wakes the thread
     /// or the hook is installed afresh.
     pub(super) look: fn(),
     /// Whether a swallowed press still waits for its release.
     pub(super) holds: fn() -> bool,
-    /// Windows had removed the hook, or a press was held too long to believe:
-    /// releases may have gone by. A press Windows itself still shows down may
-    /// be kept.
+    /// Windows had removed the hook, now put back: presses and releases may
+    /// have gone by.
+    pub(super) put_back: fn(),
+    /// A press was held too long to believe: its release may have gone by. A
+    /// press Windows itself still shows down may be kept.
     pub(super) forget: fn(),
     /// The hook could not be installed or put back; the thread then ends.
     pub(super) lost: fn(),
@@ -166,9 +171,11 @@ fn hook_main(job: &HookJob, word: &Word) {
     let _ = unsafe { PeekMessageW(&mut message, None, 0, 0, PM_NOREMOVE) };
     // SAFETY: reads this thread's own id.
     word.thread_id.store(unsafe { GetCurrentThreadId() }, Ordering::SeqCst);
+    raise_priority(job.name);
     let Some(mut hook) = install(job) else {
         return say_lost(job, word);
     };
+    let _beside = (job.beside)();
     let mut letting_go = LettingGo::default();
     let mut timer = 0;
     loop {
@@ -211,7 +218,7 @@ fn hook_main(job: &HookJob, word: &Word) {
         };
         // SAFETY: as above.
         if unsafe { UnhookWindowsHookEx(hook) }.is_err() {
-            (job.forget)();
+            (job.put_back)();
         }
         hook = fresh;
     }
@@ -219,6 +226,16 @@ fn hook_main(job: &HookJob, word: &Word) {
     let _ = unsafe { KillTimer(None, timer) };
     // SAFETY: the handle is this thread's own hook.
     let _ = unsafe { UnhookWindowsHookEx(hook) };
+}
+
+/// Run the calling thread ahead of ordinary work: Windows holds each event of
+/// the session back until the callback answers, so a busy PC would make the
+/// pointer stutter. The callback is brief and the thread waits otherwise.
+fn raise_priority(name: &str) {
+    // SAFETY: the current thread's pseudo handle, which needs no closing.
+    if unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) }.is_err() {
+        eprintln!("hexway: the {name} thread keeps its priority");
+    }
 }
 
 /// Have this hook's thread look again at what it holds: called by a callback

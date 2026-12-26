@@ -57,6 +57,7 @@ fn a_module_never_registers_a_hotkey_or_opens_the_settings() {
     let guarded = [
         ("start_hotkey.rs", include_str!("../state/start_hotkey.rs"), "sync_start_hotkey"),
         ("hive_hotkeys.rs", include_str!("../state/hive_hotkeys.rs"), "sync_hive_hotkeys"),
+        ("side_button.rs", include_str!("../state/ring/side_button.rs"), "sync_side_button"),
         ("print_screen_key.rs", include_str!("../state/print_screen_key.rs"), "sync_print_screen_key"),
         ("win_key.rs", include_str!("../state/win_key.rs"), "sync_win_key_hook"),
         ("settings_lifecycle.rs", include_str!("../state/settings_lifecycle.rs"), "open_settings"),

@@ -38,6 +38,7 @@ impl AppState {
         let kept = self.settle_keeps_start;
         self.settle_keeps_start = settle_keeps_start(over_exclusive, since_open, self.topology_settling, kept);
         self.topology_settling = true;
+        self.follow_side_gate();
         self.stop_switch(Phrase::new(STOP_SCREENS));
         self.end_move_for_displays();
         self.hives.outlines.clear();

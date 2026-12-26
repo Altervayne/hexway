@@ -114,6 +114,10 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
     if let Some(row) = start_button {
         return Some(Revealer { row, condition: None });
     }
+    // The side button's switch reveals which one it is.
+    if id == RowId::RingSideChoice && !super::ring_page::side_button_on(model) {
+        return Some(Revealer { row: RowId::RingSideButton, condition: None });
+    }
     // The notch reveals its picture's size.
     if id == RowId::NotchSize && model.settings.account.layout != AccountLayout::Notch {
         let condition = shows_when(label(copy::ACCOUNT_LAYOUT), copy::ACCOUNT_LAYOUT_CHOICES[4]);

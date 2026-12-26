@@ -1,11 +1,11 @@
 //! What the keyboard hook works for, packed in one word it reads per event:
-//! which ring is open, by which shortcut, and how long a held key may take to
+//! which ring is open, which shortcut closes it, and how long a held key may take to
 //! repeat.
 
 // -- Crate Imports --
 use super::key_id::KeyId;
 
-/// The shortcut that opened the ring: its main key, and which of Ctrl, Alt
+/// The ring's shortcut: its main key, and which of Ctrl, Alt
 /// and Shift it takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Shortcut {
@@ -24,8 +24,12 @@ pub(super) struct RingOrder {
     pub(super) ring: u16,
     /// A ring is open. Closed, the hook only sees a held key through.
     pub(super) open: bool,
-    /// `None` for a ring the side button opened.
+    /// The shortcut as it is set: pressed again, it is left to its hotkey,
+    /// which closes the ring.
     pub(super) shortcut: Option<Shortcut>,
+    /// The shortcut opened the ring, so its release is said. Not so for a ring
+    /// the side button opened.
+    pub(super) by_shortcut: bool,
     /// The longest a held key waits before it repeats, in milliseconds: a
     /// press of it later than this is a fresh one.
     pub(super) repeat_gap: u16,
@@ -40,7 +44,7 @@ impl RingOrder {
                 | u64::from(shortcut.shift) << 10
                 | u64::from(shortcut.id.pack()) << 12
         });
-        shortcut | u64::from(self.open) << 11 | u64::from(self.ring) << 32 | u64::from(self.repeat_gap) << 48
+        shortcut | u64::from(self.open) << 11 | u64::from(self.by_shortcut) << 30 | u64::from(self.ring) << 32 | u64::from(self.repeat_gap) << 48
     }
 
     pub(super) fn unpack(word: u64) -> RingOrder {
@@ -56,6 +60,7 @@ impl RingOrder {
                 alt: bit(9),
                 shift: bit(10),
             }),
+            by_shortcut: bit(30),
             repeat_gap: (word >> 48) as u16,
         }
     }
@@ -76,7 +81,7 @@ mod tests {
         for (control, alt, shift) in either.into_iter().flat_map(|c| either.into_iter().flat_map(move |a| either.map(|s| (c, a, s)))) {
             for (ring, id) in [(0, KeyId::of(0x87, 0, false)), (1, KeyId::of(0x87, 0x76, false)), (u16::MAX, KeyId::of(0x28, 0x50, true))] {
                 let shortcut = Some(Shortcut { key: 0x87, id, control, alt, shift });
-                let order = RingOrder { ring, open: control, shortcut, repeat_gap: 1200 + ring / 2 };
+                let order = RingOrder { ring, open: control, shortcut, by_shortcut: shift, repeat_gap: 1200 + ring / 2 };
                 assert_eq!(RingOrder::unpack(order.pack()), order);
                 let bare = RingOrder { shortcut: None, ..order };
                 assert_eq!(RingOrder::unpack(bare.pack()), bare);

@@ -1,13 +1,23 @@
 //! What a ring makes of the pointer besides its aim: the moves the ring itself
-//! makes it do, and which clicks are the second of a double click.
+//! makes it do, which clicks are the second of a double click, and its place
+//! in the session's points.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::steer::point;
 use crate::platform::PhysicalPoint;
+use crate::ring::Point;
 use crate::screen_tools::DoubleClick;
+
+pub(super) fn point(pixels: PhysicalPoint) -> Point {
+    Point::new(f64::from(pixels.x), f64::from(pixels.y))
+}
+
+/// A shift as whole pixels: the session places every centre on one.
+pub(super) fn pixels(point: Point) -> PhysicalPoint {
+    PhysicalPoint { x: point.x.round() as i32, y: point.y.round() as i32 }
+}
 
 /// A pointer moved by the ring itself.
 #[derive(Clone, Copy, Debug)]

@@ -5379,6 +5379,14 @@ ring_items.label = Éléments de l'anneau rapide
 ring_items.help = Jusqu'à 8 éléments, dans le sens horaire depuis le haut.
 ring_items.keywords = anneau rapide éléments ajouter retirer ordre déplacer emplacement second anneau menu radial roue ensemble suggéré
 ring_page_hotkey.label = Raccourci
+ring_side_button.label = Bouton latéral de la souris
+ring_side_button.help = Comme le raccourci, sauf sur une application en plein écran.
+ring_side_button.keywords = anneau rapide souris bouton latéral côté pouce précédent suivant x1 x2 4 5 menu radial
+ring_side_button.step = bouton latéral pour l'anneau
+ring_side_choice.label = Quel bouton
+ring_side_choice.help = Ouvre aussi l'anneau dans les fenêtres de Hexway.
+ring_side_choice.keywords = anneau rapide souris bouton latéral précédent suivant pouce
+ring_side_choice.step = bouton latéral de l'anneau
 ring_shape.label = Forme de l'anneau
 ring_shape.help = Des hexagones, ou des panneaux avec plus de place pour les noms.
 ring_shape.keywords = anneau rapide forme alvéoles hexagone panneaux plaque nom style menu radial
@@ -5391,6 +5399,8 @@ reset_quick_ring.help = Vos éléments sont conservés.
 reset_quick_ring.keywords = réinitialiser anneau rapide défaut
 
 [settings.choice]
+ring_side_choice.back = Précédent
+ring_side_choice.forward = Suivant
 ring_shape.comb = Alvéoles
 ring_shape.signposts = Panneaux
 ring_size.small = Petite

@@ -17,13 +17,21 @@ use crate::error::Error;
 use crate::platform::{
     Foreground, HotkeyPress, PhysicalPoint, PhysicalSize, RingKeysHook, ScreenRectangle, Window, WindowHandle,
     accepts_messages, create_ring_window, cursor_position, double_click_rect, double_click_time, exclusive_fullscreen_front, foreground, foreign_window,
-    front_window, mask_hotkey_modifiers, milliseconds_since_boot, other_overlay_shows, set_capture_exclusion,
+    front_window, fullscreen_app_front, mask_hotkey_modifiers, milliseconds_since_boot, other_overlay_shows, set_capture_exclusion,
     set_cursor_position,
 };
 use crate::ring::Shape;
 use crate::render::{LogicalPoint, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::screen_tools::DoubleClick;
 use crate::ui::motion::MENU;
+
+/// What was pressed to open a ring.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Opener {
+    /// The shortcut, as it is set now.
+    Shortcut(Option<HotkeyChord>),
+    SideButton,
+}
 
 /// A ring's window over one whole screen, its surface, and the ring in it.
 /// Field order is drop order: the surface goes before the window.
@@ -85,26 +93,46 @@ impl AppState {
     /// The ring's shortcut was pressed: a ring opens, held until the shortcut
     /// comes up, or the one open closes.
     pub(in crate::app::state) fn on_ring_shortcut(&mut self, press: HotkeyPress) {
-        let shortcut = match self.settings.effective.ring.hotkey {
-            HotkeySetting::Chord(chord) => Some(chord),
-            HotkeySetting::Off => None,
-        };
+        let shortcut = self.ring_shortcut();
         // Before anything that takes time, as the modifiers may be let go any
         // moment. An open ring's hook did it already, unless it is not in yet.
         shortcut.into_iter().for_each(mask_hotkey_modifiers);
-        if let Some(ring) = &mut self.ring.open {
-            let answer = ring.steering.press_again(press.at);
-            return self.carry_out_ring(answer);
-        }
-        let facts = OpenFacts::at(self);
-        if may_open(facts) {
-            self.open_ring((press.at, press.pointer), shortcut);
+        self.ring_pressed((press.at, press.pointer), Opener::Shortcut(shortcut));
+    }
+
+    /// The ring's shortcut as it is set now.
+    fn ring_shortcut(&self) -> Option<HotkeyChord> {
+        match self.settings.effective.ring.hotkey {
+            HotkeySetting::Chord(chord) => Some(chord),
+            HotkeySetting::Off => None,
         }
     }
 
-    /// Open a ring for a press made `at` a moment with the pointer at
-    /// `pointer`.
-    fn open_ring(&mut self, (at, pointer): (Duration, PhysicalPoint), shortcut: Option<HotkeyChord>) {
+    /// `opener` went down `at` a moment with the pointer at `pointer`: the
+    /// ring open closes, or one opens when it may.
+    pub(super) fn ring_pressed(&mut self, (at, pointer): (Duration, PhysicalPoint), opener: Opener) {
+        if let Some(ring) = &mut self.ring.open {
+            let answer = ring.steering.press_again(at);
+            return self.carry_out_ring(answer);
+        }
+        if self.ring_may_open(opener) {
+            self.open_ring((at, pointer), opener);
+        }
+    }
+
+    /// Whether `opener` may open a ring now. The side button is the app's
+    /// while any fullscreen app is in front.
+    fn ring_may_open(&self, opener: Opener) -> bool {
+        let fullscreen = match opener {
+            Opener::Shortcut(_) => exclusive_fullscreen_front(),
+            Opener::SideButton => fullscreen_app_front(),
+        };
+        may_open(OpenFacts::at(self, fullscreen))
+    }
+
+    /// Open a ring for a press of `opener` made `at` a moment with the pointer
+    /// at `pointer`.
+    fn open_ring(&mut self, (at, pointer): (Duration, PhysicalPoint), opener: Opener) {
         let monitors = self.settings.screens.iter().map(|screen| &screen.monitor);
         let Some(bounds) = screen_under(monitors, pointer).map(|monitor| monitor.bounds) else {
             return;
@@ -115,26 +143,28 @@ impl AppState {
             _ => None,
         };
         let lets_keys = hears_keys(front, window, accepts_messages);
-        let press = RingPress { at, pointer, front: front_window() };
+        let (shortcut, by_button) = match opener {
+            Opener::Shortcut(shortcut) => (shortcut, false),
+            // It closes the ring all the same.
+            Opener::SideButton => (self.ring_shortcut(), true),
+        };
+        let press = RingPress { at, pointer, front: front_window(), by_button };
         open_in_order(&mut Opening { app: self, bounds, press, shortcut }, lets_keys);
         // Last: the ring already shows, and no answer is waited for.
         self.look_up_ring_items();
     }
 
-    /// Hear the ring's keys from now on. Returns whether they can be.
-    fn hook_ring_keys(&mut self, shortcut: Option<HotkeyChord>) -> bool {
+    /// Hear the ring's keys from now on, `by_shortcut` when `shortcut` opened
+    /// it. Returns whether they can be.
+    fn hook_ring_keys(&mut self, shortcut: Option<HotkeyChord>, by_shortcut: bool) -> bool {
         let host = self.host.handle();
-        self.ring.keys.get_or_insert_with(|| RingKeysHook::new(host.worker_poster())).open(shortcut)
+        self.ring.keys.get_or_insert_with(|| RingKeysHook::new(host.worker_poster())).open(shortcut, by_shortcut)
     }
 }
 
 impl GateDesk for AppState {
     fn is_module(&self) -> bool {
         self.role.is_module()
-    }
-
-    fn exclusive_fullscreen(&self) -> bool {
-        exclusive_fullscreen_front()
     }
 
     fn own_screen_tool(&self) -> bool {
@@ -172,7 +202,7 @@ struct Opening<'a> {
 
 impl OpeningDesk for Opening<'_> {
     fn hook_keys(&mut self) -> bool {
-        self.app.hook_ring_keys(self.shortcut)
+        self.app.hook_ring_keys(self.shortcut, !self.press.by_button)
     }
 
     fn make_ring(&mut self) -> Option<PhysicalPoint> {

@@ -27,7 +27,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // -- Crate Imports --
 use super::bar_band_reading::has_topmost_style;
 use super::foreign::{is_hexway_window, process_of};
-use super::fullscreen_front::read_screen_front;
+use super::fullscreen_front::{front_may_be_exclusive, read_screen_front};
 use super::most_recent_error_code;
 use super::monitor::ScreenRectangle;
 use super::window::WindowHandle;
@@ -145,6 +145,15 @@ pub fn exclusive_fullscreen_front() -> bool {
     // SAFETY: plain queries of the window in front and this process's id.
     let (foreground, own_process) = unsafe { (GetForegroundWindow(), GetCurrentProcessId()) };
     counts_as_fullscreen(process_of(foreground), own_process, super::presentation::exclusive_fullscreen_now())
+}
+
+/// Whether another process's app in front is fullscreen, borderless or
+/// exclusive, or marked itself so: by its place and its frame alone, as the
+/// bars judge it, so a maximized window is none. Plain queries only.
+pub fn fullscreen_app_front() -> bool {
+    // SAFETY: a plain query of the window in front.
+    let front = unsafe { GetForegroundWindow() }.0 as isize;
+    MARKED.with(|marked| marked.borrow().contains(&front)) || front_may_be_exclusive()
 }
 
 fn rectangle(rect: RECT) -> ScreenRectangle {

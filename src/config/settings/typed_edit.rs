@@ -57,7 +57,6 @@ pub enum Edit {
     DockRoom(DockRoom),
     Shelf(bool),
     StepHotkey(HotkeySetting),
-    #[cfg_attr(not(test), expect(dead_code, reason = "no settings row writes it yet"))]
     RingSideButton(SideButton),
     RingShape(crate::ring::Shape),
     RingSize(RingSize),

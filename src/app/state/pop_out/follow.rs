@@ -101,6 +101,7 @@ impl AppState {
     }
 
     fn follow_fullscreen_with(&mut self, hexway_bar: Option<WindowHandle>, cause: BandCause) {
+        self.follow_side_gate();
         // A screen tool's overlay in front holds the bars where they stand.
         if self.screen_tool.holds_bars() {
             return self.keep_overlays_on_top();

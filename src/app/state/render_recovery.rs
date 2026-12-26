@@ -41,6 +41,7 @@ impl AppState {
                         // ring and the keyboard on a bar at once.
                         self.end_peek();
                         self.close_ring();
+                        self.follow_side_gate();
                         self.end_key_stop(true);
                         self.finish_all_exits();
                     }

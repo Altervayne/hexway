@@ -21,6 +21,8 @@ pub(super) fn start() -> HookThread {
         procedure: burning_hook,
         look: || {},
         holds: || false,
+        beside: || None,
+        put_back: || {},
         forget: || {},
         lost: || {},
     };

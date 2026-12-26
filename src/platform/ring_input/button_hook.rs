@@ -16,9 +16,10 @@ use std::cell::Cell;
 use std::sync::Arc;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::UI::Accessibility::HWINEVENTHOOK;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput, VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, LLMHF_INJECTED, MSLLHOOKSTRUCT, WH_MOUSE_LL, WM_XBUTTONDOWN, WM_XBUTTONUP, XBUTTON1, XBUTTON2,
@@ -26,8 +27,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::button_rules::{ButtonEvent, ButtonOrder, ButtonRules};
+use super::desktop_watch::DesktopWatch;
 use super::hook_thread::{HookJob, HookThread, wake_own_thread};
-use super::shared::{Shared, say_unheard, with_shared};
+use super::shared::{Shared, say_now, with_shared};
 use super::{RingHeard, RingInput, SideButton};
 use crate::platform::input::{OWN_INPUT_MARK, PhysicalPoint};
 use crate::platform::milliseconds_since_boot;
@@ -55,7 +57,8 @@ impl RingButtonHook {
 
     /// Follow the setting: hear `button`, or with `None` end the hook, once a
     /// press it took is released. Returns `false` when no hook can run; one
-    /// Windows refuses later says `Unheard`.
+    /// Windows refuses later says `ButtonUnheard`: choosing it again tries
+    /// anew.
     pub fn choose(&mut self, button: Option<SideButton>) -> bool {
         self.order.button = button;
         self.publish();
@@ -116,15 +119,42 @@ fn job() -> HookJob {
         name: "ring-button",
         kind: WH_MOUSE_LL,
         procedure: mouse_hook,
+        beside: || DesktopWatch::start(desktop_switched),
         look: || {},
         holds: || RULES.get().holds(),
-        forget: || {
-            let mut rules = RULES.get();
-            rules.forget();
-            RULES.set(rules);
-        },
-        lost: say_unheard,
+        put_back: || say_ended(|rules| rules.hook_put_back(is_down)),
+        forget: || say_ended(ButtonRules::forget),
+        lost: || say_now(RingInput::ButtonUnheard),
     }
+}
+
+/// Change the rules by `change`, and say so when it answers that a press the
+/// hook took may have ended unheard.
+fn say_ended(change: impl FnOnce(&mut ButtonRules) -> bool) {
+    let mut rules = RULES.get();
+    let ended = change(&mut rules);
+    RULES.set(rules);
+    if ended {
+        say_now(RingInput::ButtonUnheard);
+    }
+}
+
+/// Another desktop is shown, or this one again: a press held meanwhile may end
+/// where no hook hears it. It stays taken, so that a release still to come is
+/// not the app's.
+unsafe extern "system" fn desktop_switched(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {
+    say_ended(|rules| rules.holds());
+}
+
+/// Whether Windows itself has `button` down: never for a press this hook
+/// swallowed.
+fn is_down(button: SideButton) -> bool {
+    let key = match button {
+        SideButton::Back => VK_XBUTTON1,
+        SideButton::Forward => VK_XBUTTON2,
+    };
+    // SAFETY: reads the system's key state; no pointers.
+    unsafe { GetAsyncKeyState(i32::from(key.0)) < 0 }
 }
 
 /// The low-level mouse hook: passes everything but a side button's messages

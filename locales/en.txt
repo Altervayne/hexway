@@ -6980,6 +6980,18 @@ ring_items.label = Items of the quick ring
 ring_items.help = Add up to 8 items. They sit clockwise from the top.
 ring_items.keywords = quick ring items add remove order move slot second ring radial menu wheel suggested set
 ring_page_hotkey.label = Shortcut
+# The switch for the mouse button beside the thumb, under the shortcut: hold
+# and tap do the same, but a fullscreen app in front gets the button instead.
+ring_side_button.label = Mouse side button
+ring_side_button.help = Works like the shortcut, except over a fullscreen app.
+ring_side_button.keywords = quick ring mouse side button thumb extra back forward x1 x2 4 5 radial menu
+ring_side_button.step = Mouse side button for the ring
+# Shows while the switch is on. Hexway's own windows use the button to go back
+# or forward otherwise.
+ring_side_choice.label = Which button
+ring_side_choice.help = Opens the ring in Hexway's windows too.
+ring_side_choice.keywords = quick ring mouse side button back forward thumb
+ring_side_choice.step = Side button of the ring
 ring_shape.label = Ring shape
 ring_shape.help = Hexagons, or plates with more room for names.
 ring_shape.keywords = quick ring shape comb hexagon signposts plate name style radial menu
@@ -6992,6 +7004,9 @@ reset_quick_ring.help = Your items stay.
 reset_quick_ring.keywords = reset quick ring defaults
 
 [settings.choice]
+# The two side buttons, named as in a browser.
+ring_side_choice.back = Back
+ring_side_choice.forward = Forward
 ring_shape.comb = Comb
 ring_shape.signposts = Signposts
 ring_size.small = Small

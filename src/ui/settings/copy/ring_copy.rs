@@ -28,6 +28,25 @@ pub const RING_PAGE_HOTKEY: RowCopy = copy(
     TextKey::new("settings.row.ring_hotkey.keywords"),
 )
 .with_step(RING_HOTKEY_STEP);
+pub const RING_SIDE_BUTTON: RowCopy = copy(
+    TextKey::new("settings.group.ring_opens"),
+    TextKey::new("settings.row.ring_side_button.label"),
+    TextKey::new("settings.row.ring_side_button.help"),
+    TextKey::new("settings.row.ring_side_button.keywords"),
+)
+.with_step(TextKey::new("settings.row.ring_side_button.step"));
+/// Which side button it is, shown while one opens the ring.
+pub const RING_SIDE_CHOICE: RowCopy = copy(
+    TextKey::new("settings.group.ring_opens"),
+    TextKey::new("settings.row.ring_side_choice.label"),
+    TextKey::new("settings.row.ring_side_choice.help"),
+    TextKey::new("settings.row.ring_side_choice.keywords"),
+)
+.with_step(TextKey::new("settings.row.ring_side_choice.step"));
+pub const RING_SIDE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.ring_side_choice.back"),
+    TextKey::new("settings.choice.ring_side_choice.forward"),
+];
 pub const RING_SHAPE: RowCopy = copy(
     TextKey::new("settings.group.ring_shape"),
     TextKey::new("settings.row.ring_shape.label"),

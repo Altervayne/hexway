@@ -6,8 +6,8 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::content::{RingItems, Shown};
-use super::pointer::PointerJump;
-use super::steer::{Steering, pixels};
+use super::pointer::{PointerJump, pixels};
+use super::steer::Steering;
 use super::steer_tests::{FRONT, MAIN, MIDDLE, PRESSED, at, heard, mouse, opened_as, opened_on};
 use crate::config::store_from_text;
 use crate::locale::Catalog;
@@ -18,7 +18,7 @@ use crate::ring::{Aim, Answer, Shape};
 use crate::ui::ring_face;
 
 /// Four items, the first opening a second ring of two.
-fn with_second() -> RingItems {
+pub(super) fn with_second() -> RingItems {
     let text = "[ring_item.i1]\nslot = 1\nname = Capture\n[ring_inner.i1.a]\nslot = 1\ntarget = builtin:lock\n\
         [ring_inner.i1.b]\nslot = 2\ntarget = builtin:lock\n[ring_item.i4]\nslot = 4\ntarget = builtin:lock\n";
     RingItems::of(store_from_text(text).ring(), Catalog::english(), |item| ring_face(item.id.clone(), None, None))
