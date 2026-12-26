@@ -3,6 +3,7 @@ name = "hexway"
 version = "1.3.2"
 edition = "2024"
 rust-version = "1.85"
+license = "AGPL-3.0-or-later"
 publish = false
 # Writes each program's resources and the payload `hexway-setup.exe` carries.
 build = "build.rs"

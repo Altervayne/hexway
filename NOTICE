@@ -1,0 +1,43 @@
+Hexway
+Copyright (C) 2026 Florian Douay
+
+This covers Hexway and every module that comes with it: Hexpick, Hexsnap,
+Hexspan and Hexboard.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See the LICENSE file for the full text.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+
+================================================================================
+NAMES AND LOGOS - ALL RIGHTS RESERVED
+================================================================================
+
+The names "Hexway", "Hexpick", "Hexsnap", "Hexspan" and "Hexboard", the name of
+any module added later, and the logo of each one are Copyright (C) 2026 Florian
+Douay. All rights reserved. The logos are the files in "assets" and the same
+marks drawn by the source code.
+
+They are NOT licensed under the AGPL-3.0 and are NOT part of the free-software
+grant above. The AGPL gives you freedom over the SOURCE CODE; it grants no right
+to use these names or logos to brand, endorse, or promote other works.
+
+If you distribute a modified version of this software, you must give it and its
+modules different names and remove or replace the logos, so that users are not
+misled as to its origin. (This mirrors AGPL-3.0 sections 7(c) and 7(e), which
+let an author require modified versions to be marked as different and decline to
+grant rights under trademark law.)
+
+
+================================================================================
+THIRD-PARTY COMPONENTS
+================================================================================
+
+Hexway is built with third-party open-source components (Rust crates) that are
+licensed under their own terms. See THIRD_PARTY_LICENSES.md for the list and
+the licenses.
