@@ -8,11 +8,16 @@
 //! window's app is launched again only by its own AppUserModelID or its own
 //! program, never by a shortcut found by target. A Squirrel program in its
 //! versioned folder belongs to the app whose shortcut runs the folder's stub.
+//! What a window is called is told here too, in Windows' language: File
+//! Explorer's entry in Start leads to a shell folder and its windows carry no
+//! AppUserModelID, so it only gives them its name; nothing else takes them for
+//! that entry's.
 
 // -- Std Imports --
 use std::collections::HashMap;
 
 // -- Crate Imports --
+use super::bar_place;
 use super::identity::{
     EXPLORER, EXPLORER_ID, app_user_model_id, is_program_window, normalized_path, program_path,
     relaunch_program, runs_as_program,
@@ -124,6 +129,32 @@ impl AppLookup {
             .copied()
             .flatten()
             .map(|index| &self.apps[index])
+    }
+
+    /// The name the list of apps gives a window: its app's, or File
+    /// Explorer's for a window of its own.
+    pub(in crate::app) fn listed_name(&self, entry: &WindowEntry) -> Option<&str> {
+        let path = program_path(entry);
+        let explorer = || self.explorer_at(path).filter(|_| runs_as_program(entry, &normalized_path(path)));
+        self.app_of(entry).or_else(explorer).map(|app| app.display_name.as_str())
+    }
+
+    /// What a window's app is called: its name in the list, else its program's
+    /// file name; empty when its program is not known.
+    pub(in crate::app) fn window_name(&self, entry: &WindowEntry) -> String {
+        self.listed_name(entry).map_or_else(|| bar_place::program_name(program_path(entry)), str::to_owned)
+    }
+
+    /// What the program at `path` is called when no app is known to run it:
+    /// File Explorer's name in the list for its program, else the file's.
+    pub(in crate::app) fn program_name(&self, path: &str) -> String {
+        let path = expand_environment_variables(path);
+        self.explorer_at(&path).map_or_else(|| bar_place::program_name(&path), |app| app.display_name.clone())
+    }
+
+    /// File Explorer's entry, when the program at `path` is File Explorer.
+    fn explorer_at(&self, path: &str) -> Option<&InstalledApp> {
+        normalized_path(path).ends_with(EXPLORER).then(|| self.app_named(EXPLORER_ID)).flatten()
     }
 
     /// Whether a Start target opens the app or program a window is of.
@@ -520,5 +551,49 @@ mod tests {
         assert_eq!(found("pythonw.exe"), None, "the one shortcut is not named for its program");
         assert_eq!(found("code.exe"), None, "two shortcuts run that file name");
         assert_eq!(found("missing.exe"), None);
+    }
+
+    const EXPLORER_EXE: &str = r"C:\Windows\explorer.exe";
+
+    /// The list as Windows gives it in French: File Explorer's entry leads to
+    /// a shell folder, and another app's shortcut runs its program.
+    fn french_list() -> AppLookup {
+        let explorer = InstalledApp {
+            app_user_model_id: Some("Microsoft.Windows.Explorer".to_owned()),
+            ..app("Explorateur de fichiers", "Microsoft.Windows.Explorer", Some("::{52205FD8-5DFB-447D-801A-D0B52F2E83E1}"))
+        };
+        AppLookup::new(&[explorer, app("Kit", "Kit.Docs", Some(EXPLORER_EXE)), app("Code", r"{B}\Code.lnk", Some(r"C:\Code\Code.exe"))])
+    }
+
+    #[test]
+    fn file_explorer_goes_by_the_name_windows_gives_it_wherever_it_is_named() {
+        let lookup = french_list();
+        let folder = entry_of(1, r"C:\WINDOWS\Explorer.EXE");
+        assert_eq!(lookup.window_name(&folder), "Explorateur de fichiers");
+        assert_eq!(lookup.listed_name(&folder), Some("Explorateur de fichiers"));
+        assert_eq!(lookup.program_name(EXPLORER_EXE), "Explorateur de fichiers");
+        assert_eq!(lookup.program_name(r"%SystemRoot%\explorer.exe"), "Explorateur de fichiers", "as a pin writes it");
+        assert_eq!(AppLookup::new(&[]).window_name(&folder), "Explorer", "until the list arrives");
+    }
+
+    #[test]
+    fn only_file_explorer_s_own_windows_take_its_name() {
+        let lookup = french_list();
+        let mut panel = entry_of(2, EXPLORER_EXE);
+        panel.identity = Some(WindowIdentity { app_user_model_id: Some("Some.Panel".to_owned()), ..WindowIdentity::default() });
+        assert_eq!((lookup.listed_name(&panel), lookup.window_name(&panel).as_str()), (None, "explorer"));
+        assert_eq!(lookup.window_name(&entry_of(3, r"D:\Tools\explorer.exe")), "explorer", "another program of that name");
+        assert_eq!(lookup.window_name(&entry_of(4, r"C:\Code\Code.exe")), "Code");
+        assert_eq!(lookup.window_name(&entry_of(5, r"C:\Tools\Paint.NET.exe")), "Paint.NET");
+    }
+
+    #[test]
+    fn its_name_changes_nothing_of_what_file_explorer_s_windows_open_or_match() {
+        let lookup = french_list();
+        let folder = entry_of(6, EXPLORER_EXE);
+        assert!(lookup.app_of(&folder).is_none(), "its icon, pins and tiles go by its program");
+        assert_eq!(relaunch_of(&folder, &lookup), Some((TileTarget::Path(EXPLORER_EXE.to_owned()), false)));
+        assert!(lookup.opens(&TileTarget::Path(r"%SystemRoot%\explorer.exe".to_owned()), &folder));
+        assert!(!lookup.opens(&TileTarget::App("Microsoft.Windows.Explorer".to_owned()), &folder));
     }
 }

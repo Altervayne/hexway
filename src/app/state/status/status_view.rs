@@ -15,7 +15,6 @@ use super::super::AppState;
 use crate::app::status::{
     BarShows, MixerSession, bar_session, bar_status, media_shown, newer_than, player_matches, player_name,
 };
-use crate::app::windows::bar_place::program_name;
 use crate::app::windows::identity::program_path;
 use crate::config::{BarModule, BarWidth};
 use crate::render::DpiScale;
@@ -182,7 +181,7 @@ impl AppState {
                 Some(app) => (ShownText::clean(&app.display_name), Some(IconOf::App(app.parsing_name.clone()))),
                 None => {
                     let program = program_path(entry);
-                    (ShownText::clean(&program_name(program)), Some(IconOf::Path(program.to_owned())))
+                    (ShownText::clean(&self.windows.lookup.window_name(entry)), Some(IconOf::Path(program.to_owned())))
                 }
             },
             None => (ShownText::clean(&player_name(app_id)), None),
@@ -202,7 +201,7 @@ impl AppState {
         let (name, icon) = match app {
             Some(app) => (app.display_name.clone(), Some(IconOf::App(app.parsing_name.clone()))),
             None if !session.program.is_empty() => {
-                (program_name(&session.program), Some(IconOf::Path(session.program.clone())))
+                (self.windows.lookup.program_name(&session.program), Some(IconOf::Path(session.program.clone())))
             }
             None => (String::new(), None),
         };

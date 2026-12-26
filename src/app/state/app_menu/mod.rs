@@ -26,8 +26,6 @@ pub(in crate::app) use menu_worker::AppMenusWorker;
 // -- Crate Imports --
 use super::AppState;
 use crate::app::windows::app_name::{StandingOrder, named_window};
-use crate::app::windows::bar_place::program_name;
-use crate::app::windows::identity::program_path;
 use crate::app::windows::model::WindowEntry;
 use crate::app::windows::own_fronts::OwnFronts;
 use crate::config::BarPart;
@@ -123,10 +121,7 @@ impl AppState {
     /// The name of the app a window is of: the installed app's, the
     /// program's, else the window's own title.
     fn window_app_name(&self, entry: &WindowEntry) -> String {
-        let name = match self.windows.lookup.app_of(entry) {
-            Some(app) => app.display_name.clone(),
-            None => program_name(program_path(entry)),
-        };
+        let name = self.windows.lookup.window_name(entry);
         if name.is_empty() { entry.reading.title.clone() } else { name }
     }
 }

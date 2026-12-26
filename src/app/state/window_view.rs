@@ -15,7 +15,7 @@ use super::hive_extras::narrowed;
 use super::own_window_keys::own_first;
 use super::tray::refresh_lists;
 use crate::app::windows::app_lookup::pin_holds;
-use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, program_name};
+use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name};
 use crate::app::windows::calls::unseen_without_button;
 use crate::app::windows::grouping::{ListRules, ListSlot, in_dragged_order, list_slots};
 use crate::app::windows::identity::program_path;
@@ -156,7 +156,7 @@ impl AppState {
     }
 
     /// The name of a slot's app: the installed app's, the pin's, else the
-    /// program's file name.
+    /// one its window goes by.
     pub(super) fn slot_app_name(&self, slot: &ListSlot) -> String {
         let pins = self.settings.session.store().pins();
         let entry = slot
@@ -167,7 +167,7 @@ impl AppState {
             .and_then(|entry| self.windows.lookup.app_of(entry))
             .map(|app| app.display_name.clone())
             .or_else(|| slot.pin.and_then(|index| pins.get(index)).map(|pin| self.pin_face(pin).0))
-            .or_else(|| entry.map(|entry| program_name(program_path(entry))))
+            .or_else(|| entry.map(|entry| self.windows.lookup.window_name(entry)))
             .unwrap_or_default()
     }
 
@@ -200,7 +200,8 @@ impl AppState {
         let app_name = app
             .as_ref()
             .map(|(name, _)| name.clone())
-            .or_else(|| pin.and_then(|pin| pin.label.clone()));
+            .or_else(|| pin.and_then(|pin| pin.label.clone()))
+            .or_else(|| self.windows.lookup.listed_name(entries.first()?).map(str::to_owned));
         let label = match shown {
             Some(entry) if wide && entries.len() > 1 => app_name
                 .clone()

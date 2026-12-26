@@ -39,7 +39,10 @@ impl AppState {
 
     /// The name and icon a pin shows on a button with no window.
     pub(in crate::app::state) fn pin_face(&self, pin: &PinRecord) -> (String, IconOf) {
-        self.stored_face((pin.label.as_deref(), &pin.target, pin.target_path.as_deref()), |_| target_name(&pin.target))
+        self.stored_face((pin.label.as_deref(), &pin.target, pin.target_path.as_deref()), |_| match &pin.target {
+            TileTarget::Path(path) => self.windows.lookup.program_name(path),
+            target => target_name(target),
+        })
     }
 
     /// The name and icon a pin or a quick ring item of an app or a program

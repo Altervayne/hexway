@@ -9,7 +9,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use crate::app::windows::bar_place::{initial_of, program_name};
+use crate::app::windows::bar_place::initial_of;
 use crate::app::windows::grouping::{ListRules, ListSlot, list_slots};
 use crate::app::windows::identity::program_path;
 use crate::config::{TileTarget, WindowGrouping, resolve_start_layout};
@@ -59,8 +59,7 @@ impl AppState {
             {
                 let app = lookup.app_of(entry);
                 let path = program_path(entry);
-                let app_name =
-                    app.map_or_else(|| program_name(path), |app| app.display_name.clone());
+                let app_name = lookup.window_name(entry);
                 let mut targets: Vec<TileTarget> = tiles
                     .iter()
                     .filter(|target| lookup.opens(target, entry))

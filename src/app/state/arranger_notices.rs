@@ -14,8 +14,6 @@ use std::time::Instant;
 use super::AppState;
 use super::hive_words::{NO_RESPONSE, THE_WINDOW, hung_line, refused_line, refused_restore_line};
 use super::timers::{REQUEST_ANSWER_TIMER, RESTORE_CHECK_TIMER};
-use crate::app::windows::bar_place::program_name;
-use crate::app::windows::identity::program_path;
 use crate::app::windows::request_follow::{ArrangeAct, Unanswered, mark_refused, unanswered_notice};
 use crate::app::windows::restore_check::{CheckAct, CheckAction, LookFacts, check_action};
 use crate::locale::Catalog;
@@ -171,12 +169,7 @@ impl AppState {
         self.windows
             .model
             .entry_of(window)
-            .map(|entry| {
-                self.windows.lookup.app_of(entry).map_or_else(
-                    || program_name(program_path(entry)),
-                    |app| app.display_name.clone(),
-                )
-            })
+            .map(|entry| self.windows.lookup.window_name(entry))
             .filter(|name| !name.is_empty())
             .map_or_else(|| Phrase::new(THE_WINDOW), Phrase::verbatim)
     }
