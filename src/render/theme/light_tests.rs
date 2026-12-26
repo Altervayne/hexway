@@ -1,12 +1,13 @@
 //! The tests of the light ground: the brand palette on Parchment, the nine
 //! checks on every light family, the derived text tiers, the light accent,
-//! the seed ranges and ramp, the recessed plates, and the guards per ground.
+//! the seed ranges and ramp, the recessed plates, the guards per ground, and
+//! the dim text on every surface of either ground.
 
 use super::color_math::{Hsl, contrast_ratio};
 use super::guards::{check_theme, verdicts_both};
 use super::surfaces::{
     LIGHTNESS_STEPS, SURFACE_LIGHTNESS_LIGHT, TEXT_LIGHTNESS_LIGHT, clamp_surface_seed,
-    clamp_text_seed,
+    clamp_text_seed, surfaces_under_text,
 };
 use super::{
     AccentChoice, AccentPreset, AccentRefusalKind, Ground, Palette, Rgb8, SurfaceChoice,
@@ -68,25 +69,27 @@ fn the_light_text_tiers_reach_their_contrast_and_are_the_lightest_that_do() {
     let mut warm_text = light(CORRIDOR, SurfaceChoice::Seed(Rgb8::new(0xF0, 0xE8, 0xD8)));
     warm_text.text = Some(Rgb8::new(0x30, 0x24, 0x18));
     palettes.push(Palette::resolve(&warm_text).0);
-    for palette in palettes {
+    for (index, palette) in palettes.into_iter().enumerate() {
         let raised = rgb(palette.surface_raised);
         let text = rgb(palette.text_primary).to_hsl();
         let at_step = |step: u32| {
             let span = 1.0 - text.lightness;
             Hsl { lightness: 1.0 - span * step as f32 / LIGHTNESS_STEPS as f32, ..text }.to_rgb8()
         };
-        for (tier, contrast) in [
-            (palette.text_secondary, 7.0),
-            (palette.text_tertiary, 4.5),
-            (palette.text_disabled, 2.5),
-            (palette.meter_fill, 3.7),
+        let pressed = rgb(palette.surface_pressed);
+        for (tier, contrast, surface) in [
+            // A seed's ramp steps further, so its secondary text is held there.
+            if index == SurfaceFamily::LIGHT.len() { (palette.text_secondary, 6.0, pressed) } else { (palette.text_secondary, 7.0, raised) },
+            (palette.text_tertiary, 4.5, pressed),
+            (palette.text_disabled, 2.5, raised),
+            (palette.meter_fill, 3.7, raised),
         ] {
             let tier = rgb(tier);
-            assert!(contrast_ratio(tier, raised) >= contrast, "{tier:?} at {contrast}");
+            assert!(contrast_ratio(tier, surface) >= contrast, "{tier:?} at {contrast}");
             assert!(tier.to_hsl().lightness > text.lightness, "{tier:?} runs past the primary");
             let step = (0..=LIGHTNESS_STEPS).find(|step| at_step(*step) == tier).expect("a searched step");
             assert!(step > 0, "{tier:?}");
-            assert!(contrast_ratio(at_step(step - 1), raised) < contrast, "{tier:?} at {contrast}");
+            assert!(contrast_ratio(at_step(step - 1), surface) < contrast, "{tier:?} at {contrast}");
         }
     }
 }
@@ -155,19 +158,23 @@ fn a_light_family_s_base_as_a_seed_lands_near_its_table() {
             palette.surface_raised,
             palette.surface_control,
             palette.surface_pressed,
-            palette.stroke_subtle,
-            palette.stroke_strong,
         ]
     };
     for family in SurfaceFamily::LIGHT {
         let table = on_family(family, CORRIDOR);
         let seed = rgb(table.surface_base);
         let seeded = Palette::resolve(&light(CORRIDOR, SurfaceChoice::Seed(seed))).0;
-        // Every role of the default family; the base and raised of the others.
-        let checked = if family == SurfaceFamily::Parchment { 6 } else { 2 };
+        // Every surface of the default family; the base and raised of the others.
+        let checked = if family == SurfaceFamily::Parchment { 4 } else { 2 };
         for (index, (made, wanted)) in roles(&seeded).into_iter().zip(roles(&table)).enumerate().take(checked) {
             let apart = (lightness(made) - lightness(wanted)).abs();
             assert!(apart <= 0.01, "{family:?} role {index}: {apart}");
+        }
+        // A seed's lines are softer than the table's, and about as easy to see:
+        // the steps leave its strong line a little lighter.
+        for (made, wanted) in [(seeded.stroke_subtle, table.stroke_subtle), (seeded.stroke_strong, table.stroke_strong)] {
+            let apart = contrast_ratio(rgb(made), seed) - contrast_ratio(rgb(wanted), seed);
+            assert!(family != SurfaceFamily::Parchment || apart.abs() <= 0.15, "{made:?}: {apart}");
         }
     }
 }
@@ -241,4 +248,30 @@ fn an_accent_is_judged_on_the_ground_in_effect() {
     assert!(corridor[1].2 >= 4.5, "{corridor:?}");
     let light_grey = light(AccentChoice::Custom(Rgb8::new(0x20, 0x20, 0x20)), SurfaceChoice::Family(SurfaceFamily::Fog));
     assert_eq!(choice_verdict(&light_grey), Ok(()));
+}
+
+#[test]
+fn dim_text_reads_on_every_surface_of_any_family_and_any_seed() {
+    let seeds = (0..24).flat_map(|hue| {
+        [(0.0, 0.0), (0.05, 0.9), (0.12, 1.0), (0.88, 1.0), (0.93, 0.6), (1.0, 0.0)].map(|(lightness, saturation)| {
+            SurfaceChoice::Seed(Hsl { hue: hue as f32 * 15.0, saturation, lightness }.to_rgb8())
+        })
+    });
+    let families = |ground: Ground| {
+        let all = SurfaceFamily::LIGHT.into_iter().chain([SurfaceFamily::Warm, SurfaceFamily::Graphite, SurfaceFamily::Void]);
+        all.filter(move |family| family.ground() == ground).map(SurfaceChoice::Family)
+    };
+    for ground in Ground::ALL {
+        for surfaces in seeds.clone().chain(families(ground)) {
+            for text in [None, Some(Rgb8::new(0x30, 0x24, 0x18)), Some(Rgb8::new(0xE0, 0xE4, 0xE8)), Some(Rgb8::new(0x80, 0x20, 0x20))] {
+                let palette = Palette::resolve(&ThemeChoice { accent: CORRIDOR, ground, surfaces, text }).0;
+                let name = format!("{ground:?} {surfaces:?} {text:?}");
+                let on = |ink: Color, surface: Rgb8| contrast_ratio(rgb(ink), surface);
+                for surface in surfaces_under_text(&palette) {
+                    assert!(on(palette.text_tertiary, surface) >= 4.5, "{name}: {surface:?}");
+                    assert!(on(palette.text_secondary, surface) > on(palette.text_tertiary, surface), "{name}: the tiers keep their order");
+                }
+            }
+        }
+    }
 }

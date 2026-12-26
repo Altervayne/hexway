@@ -15,7 +15,7 @@ use super::{clamp_thickness, layered};
 use crate::config::diagnostic::FilePolicy;
 use crate::config::look::{
     AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, ColourSeeds, Details, EffectiveGlass, GroundToken, HexColour,
-    LightSurfaceSetting, LookLayer, LookPreset, PRESET_PREFIX, SECTION_COLORS, StartButtonLook, SurfaceSetting,
+    LightSurfaceSetting, LookLayer, LookPreset, PRESET_PREFIX, PresetRow, SECTION_COLORS, StartButtonLook, SurfaceSetting,
     UserPreset,
 };
 
@@ -62,7 +62,7 @@ pub struct EffectiveLook {
     /// The primary text's seed as written; `None` keeps the kept text.
     pub text: Option<HexColour>,
     /// The light ground's surfaces and text seed, as `surfaces` and `text`;
-    /// Parchment when nothing names light surfaces.
+    /// the preset's when nothing names light surfaces.
     pub light_surfaces: LightSurfaceSetting,
     pub light_text: Option<HexColour>,
     /// The person's own object colours, oldest first.
@@ -76,6 +76,30 @@ pub struct EffectiveLook {
     pub text_used: Option<HexColour>,
     pub light_surfaces_used: Option<HexColour>,
     pub light_text_used: Option<HexColour>,
+}
+
+impl EffectiveLook {
+    /// What fills the keys nothing sets.
+    pub(super) fn preset_row(&self) -> PresetRow {
+        preset_row(self.preset, self.user_preset.is_some())
+    }
+
+    /// The surfaces the preset in use brings, over which nothing is set by
+    /// hand, the dark ground's then the light one's; the person's own is one
+    /// of `presets`.
+    pub fn preset_surfaces(&self, presets: &[UserPreset]) -> (SurfaceSetting, LightSurfaceSetting) {
+        let row = self.preset_row();
+        let own = self.user_preset.as_ref().and_then(|id| presets.iter().find(|preset| preset.id == *id));
+        let seeds = own.map(|own| &own.look.colour_seeds);
+        (
+            seeds.and_then(|seeds| seeds.surfaces).unwrap_or(row.surfaces),
+            seeds.and_then(|seeds| seeds.light_surfaces).unwrap_or(row.light_surfaces),
+        )
+    }
+}
+
+fn preset_row(preset: LookPreset, saved: bool) -> PresetRow {
+    if saved { preset.row_under_saved() } else { preset.row() }
 }
 
 /// Resolve the look, with a line for each accent the guard refused and
@@ -102,7 +126,7 @@ pub(super) fn resolve_look(
         .map(|user| user.base)
         .or(built_in)
         .unwrap_or(LookPreset::DEFAULT);
-    let row = preset.row();
+    let row = preset_row(preset, user.is_some());
     let empty = LookLayer::default();
     let own = user.map_or(&empty, |user| &user.look);
     let own_section = user.map_or_else(String::new, |user| format!("{PRESET_PREFIX}{}", user.id));
@@ -123,7 +147,7 @@ pub(super) fn resolve_look(
     let surfaces = surfaces_written.as_ref().map_or(row.surfaces, |written| written.value);
     let light_surfaces = light_surfaces_written
         .as_ref()
-        .map_or(LightSurfaceSetting::PARCHMENT, |written| written.value);
+        .map_or(row.light_surfaces, |written| written.value);
     let custom_surfaces = custom_seed(surfaces_written, |surfaces| match surfaces {
         SurfaceSetting::Custom(colour) => Some(colour),
         SurfaceSetting::Family(_) => None,

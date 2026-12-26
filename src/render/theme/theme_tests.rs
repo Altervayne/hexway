@@ -27,7 +27,7 @@ fn the_corridor_palette_holds_its_reference_contrasts() {
     let on_raised = |color| contrast_ratio(rgb(color), raised);
     assert_near(on_raised(palette.text_primary), 14.3, "text_primary");
     assert_near(on_raised(palette.text_secondary), 8.0, "text_secondary");
-    assert_near(on_raised(palette.text_tertiary), 5.1, "text_tertiary");
+    assert_near(on_raised(palette.text_tertiary), 5.8, "text_tertiary");
     assert_near(on_raised(palette.accent), 7.3, "accent");
     assert_near(on_raised(palette.meter_fill), 3.7, "meter_fill");
     assert_near(on_raised(palette.status_critical), 4.6, "status_critical");

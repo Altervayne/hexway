@@ -187,9 +187,9 @@ pub fn delete_preset(store: &SettingsStore, id: &str) -> Vec<StoreOperation> {
 
 #[cfg(test)]
 mod tests {
-    use super::{chosen_user_preset, delete_preset, rename_preset};
+    use super::{chosen_user_preset, delete_preset, preset_entries, rename_preset};
     use crate::config::look::{BarForm, LookPreset};
-    use crate::config::{StoreOperation, store_from_text};
+    use crate::config::{ConfigFile, EffectiveLook, StoreOperation, ThemeRules, resolve, store_from_text};
 
     #[test]
     fn a_preset_record_reads_its_name_base_and_look_keys() {
@@ -260,5 +260,17 @@ mod tests {
             &rename_preset("0a1b2c3d", " Desk ")[0],
             StoreOperation::SetKey { value, .. } if value == "Desk"
         ));
+    }
+
+    #[test]
+    fn a_preset_saved_from_each_built_in_one_brings_all_of_it_back() {
+        let look = |text: &str| resolve(store_from_text(text).look(), &ConfigFile::default(), &[], ThemeRules::UNCHECKED).settings.look;
+        for preset in LookPreset::ALL {
+            let chosen = look(&format!("[look]\npreset = {}\n", preset.token()));
+            let lines: String = preset_entries(&chosen).iter().map(|(key, value)| format!("{} = {value}\n", key.name())).collect();
+            let base = preset.token();
+            let again = look(&format!("[look]\npreset = preset.0a1b2c3d\n[preset.0a1b2c3d]\nbase = {base}\n{lines}"));
+            assert_eq!(EffectiveLook { user_preset: None, ..again }, chosen, "{preset:?}");
+        }
     }
 }

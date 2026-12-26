@@ -4,8 +4,9 @@
 
 // -- Crate Imports --
 use super::accent::{AccentSeed, CuratedAccent};
-use super::colors::{SurfaceFamilyToken, SurfaceSetting};
+use super::colors::{HexColour, SurfaceFamilyToken, SurfaceSetting};
 use super::details::{Detail, Details};
+use super::light_colors::LightSurfaceSetting;
 use super::vocabulary::{BarForm, BarStyle, LookPreset};
 
 // ##############
@@ -24,6 +25,16 @@ pub struct PresetRow {
     /// The cross-axis size of a top or bottom bar, in DIPs.
     pub thickness_logical_pixels: f32,
     pub surfaces: SurfaceSetting,
+    /// The light ground's, tinted for each preset but Corridor.
+    pub light_surfaces: LightSurfaceSetting,
+}
+
+const fn dark(red: u8, green: u8, blue: u8) -> SurfaceSetting {
+    SurfaceSetting::Custom(HexColour { red, green, blue })
+}
+
+const fn light(red: u8, green: u8, blue: u8) -> LightSurfaceSetting {
+    LightSurfaceSetting::Custom(HexColour { red, green, blue })
 }
 
 const VOID: SurfaceSetting = SurfaceSetting::Family(SurfaceFamilyToken::Void);
@@ -39,6 +50,7 @@ const CORRIDOR: PresetRow = PresetRow {
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 48.0,
     surfaces: SurfaceSetting::WARM,
+    light_surfaces: LightSurfaceSetting::PARCHMENT,
 };
 
 const BRIDGE: PresetRow = PresetRow {
@@ -48,7 +60,8 @@ const BRIDGE: PresetRow = PresetRow {
     details: Details::ALL,
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 48.0,
-    surfaces: SurfaceSetting::WARM,
+    surfaces: dark(0x0D, 0x13, 0x1E),
+    light_surfaces: light(0xDC, 0xE6, 0xF5),
 };
 
 const DOCK: PresetRow = PresetRow {
@@ -58,9 +71,13 @@ const DOCK: PresetRow = PresetRow {
     details: Details::NONE,
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 40.0,
-    surfaces: SurfaceSetting::WARM,
+    surfaces: dark(0x14, 0x17, 0x0F),
+    light_surfaces: light(0xE3, 0xEA, 0xD7),
 };
 
+const HANGAR: PresetRow = PresetRow { form: BarForm::Dock, ..DOCK };
+
+// Its dark surfaces stay true black, which an OLED screen leaves unlit.
 const NIGHT_SHIFT: PresetRow = PresetRow {
     form: BarForm::Docked,
     bar_style: BarStyle::Premium,
@@ -69,6 +86,7 @@ const NIGHT_SHIFT: PresetRow = PresetRow {
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 40.0,
     surfaces: VOID,
+    light_surfaces: light(0xEB, 0xE2, 0xF3),
 };
 
 const DEEP_SPACE: PresetRow = PresetRow {
@@ -79,6 +97,7 @@ const DEEP_SPACE: PresetRow = PresetRow {
     accent: AccentSeed::Curated(CuratedAccent::Ion),
     thickness_logical_pixels: 48.0,
     surfaces: GRAPHITE,
+    light_surfaces: light(0xD9, 0xEF, 0xEE),
 };
 
 const MONO: PresetRow = PresetRow {
@@ -89,6 +108,7 @@ const MONO: PresetRow = PresetRow {
     accent: AccentSeed::Curated(CuratedAccent::Mono),
     thickness_logical_pixels: 32.0,
     surfaces: VOID,
+    light_surfaces: light(0xF4, 0xF4, 0xF4),
 };
 
 impl LookPreset {
@@ -101,9 +121,23 @@ impl LookPreset {
             LookPreset::Corridor => CORRIDOR,
             LookPreset::Bridge => BRIDGE,
             LookPreset::Dock => DOCK,
+            LookPreset::Hangar => HANGAR,
             LookPreset::NightShift => NIGHT_SHIFT,
             LookPreset::DeepSpace => DEEP_SPACE,
             LookPreset::Mono => MONO,
+        }
+    }
+
+    /// The row under a person's preset that starts from this one: the
+    /// surfaces the preset had before it brought any of its own, so one saved
+    /// without a colour looks as it was saved.
+    pub fn row_under_saved(self) -> PresetRow {
+        let row = self.row();
+        let own = matches!(self, LookPreset::Bridge | LookPreset::Dock);
+        PresetRow {
+            surfaces: if own { SurfaceSetting::WARM } else { row.surfaces },
+            light_surfaces: if self == LookPreset::Hangar { row.light_surfaces } else { LightSurfaceSetting::PARCHMENT },
+            ..row
         }
     }
 }

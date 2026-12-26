@@ -24,6 +24,6 @@ pub(in crate::ui) fn custom_thickness(model: &SettingsModel) -> Option<u32> {
 
 /// A built-in preset's name, as the preset row offers it.
 pub(in crate::ui) fn preset_choice_name(preset: LookPreset) -> TextKey {
-    let index = position(&LookPreset::ALL, &preset).unwrap_or(0);
+    let index = position(&LookPreset::ALL, &preset.offered()).unwrap_or(0);
     copy::PRESET_CHOICES[index]
 }

@@ -27,6 +27,7 @@ pub(in crate::config) use look_keys::{
     KEY_BAND, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, SECTION_COLORS, SECTION_LOOK, SECTION_START,
 };
 pub(in crate::config) use look_readers::{read_colors_section, read_look_section, read_thickness};
+pub(in crate::config) use preset::PresetRow;
 pub(in crate::config) use user_preset::{PRESET_PREFIX, read_user_presets};
 pub use region_keys::LanguageSetting;
 pub(in crate::config) use region_keys::{SECTION_REGION, read_region_section};

@@ -16,7 +16,7 @@ fn look_of(text: &str) -> EffectiveLook {
     resolved_of(text).settings.look
 }
 
-const PRESETS: [&str; 6] = ["corridor", "bridge", "dock", "night_shift", "deep_space", "mono"];
+const PRESETS: [&str; 7] = ["corridor", "bridge", "dock", "hangar", "night_shift", "deep_space", "mono"];
 const COLOURS: [&str; 5] = [
     "",
     "mode = light",

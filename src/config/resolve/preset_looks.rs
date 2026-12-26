@@ -100,6 +100,15 @@ mod tests {
     }
 
     #[test]
+    fn hangar_shows_the_dock_choosing_it_brings_also_over_the_older_one() {
+        let form = |text: &str| preset_looks(&Default::default(), store_from_text(text).look(), RULES, false)[2].form;
+        for used in ["dock", "hangar", "mono"] {
+            assert_eq!(form(&format!("[look]\npreset = {used}\n")), BarForm::Dock, "{used} in use");
+        }
+        assert_eq!(form("[look]\npreset = dock\nform = docked\n"), BarForm::Docked, "set by hand it stays");
+    }
+
+    #[test]
     fn a_glass_preset_shows_glass_over_a_standard_style_written_before_it() {
         let text = "[look]\nstyle = standard\n[preset.0a1b2c3d]\nstyle = glass\n";
         let samples = preset_looks(&Default::default(), store_from_text(text).look(), RULES, false);

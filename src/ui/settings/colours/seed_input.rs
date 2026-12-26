@@ -162,8 +162,8 @@ impl SettingsView {
         Some(match target {
             // A family previews its ground; the mode previews the one it draws.
             Target::Segment(RowId::Surfaces, index) => {
-                self.model.colours.previewing = preview_of(&self.model, entry_ground(index));
-                match surface_edits(&self.model, index) {
+                self.model.colours.previewing = preview_of(&self.model, entry_ground(&self.model, index));
+                match surface_edits(&self.model, index, self.catalog) {
                     Some(change) => self.commit_edits(change, Some(RowId::Surfaces)),
                     None => SettingsOutcome::redraw(true),
                 }

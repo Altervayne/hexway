@@ -9,7 +9,7 @@ use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::ring::EffectiveRing;
 use crate::config::look::{
-    BarWidth, ColourMode, EffectiveDock, EffectiveGlass, LanguageSetting, LightSurfaceSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
+    BarWidth, ColourMode, EffectiveDock, EffectiveGlass, LanguageSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
     StartButtonSearch,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
@@ -28,7 +28,7 @@ impl EffectiveSettings {
 
     fn is_default(&self, key: SettingKey) -> bool {
         let look = &self.look;
-        let row = look.preset.row();
+        let row = look.preset_row();
         let window_list = EffectiveWindowList::DEFAULT;
         let hives = EffectiveHives::DEFAULT;
         match key {
@@ -95,7 +95,7 @@ impl EffectiveSettings {
             SettingKey::Text => look.text.is_none(),
             SettingKey::ObjectColors => look.object_colors.is_empty(),
             SettingKey::Mode => look.mode == ColourMode::DEFAULT,
-            SettingKey::LightSurfaces => look.light_surfaces == LightSurfaceSetting::PARCHMENT,
+            SettingKey::LightSurfaces => look.light_surfaces == row.light_surfaces,
             SettingKey::LightText => look.light_text.is_none(),
             SettingKey::CalendarFile(slot) => self
                 .calendar_files

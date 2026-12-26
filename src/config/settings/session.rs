@@ -454,14 +454,14 @@ mod tests {
             .unwrap()
             .snapshot
             .unwrap();
-        session.commit(&[Edit::Preset(LookPreset::Dock)]).unwrap();
+        session.commit(&[Edit::Preset(LookPreset::Hangar)]).unwrap();
         session.saved(first.revision, first.bytes.clone());
         let (committed, _) = reloaded(session.changed_on_disk(
             Some(b"[look]\r\nform = islands\r\n; hand\r\n".to_vec()),
             &mut Vec::new(),
         ));
         let lines = committed.snapshot.unwrap().lines;
-        assert!(lines.contains(&"preset = dock".to_owned()));
+        assert!(lines.contains(&"preset = hangar".to_owned()));
     }
 
     #[test]

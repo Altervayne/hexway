@@ -39,7 +39,7 @@ pub(in crate::ui::settings) use parts::{Look, Style, TOP};
 use parts::Placed;
 pub(in crate::ui::settings) use piece::Piece;
 pub use preset_cards::PresetLook;
-pub(in crate::ui::settings) use preset_cards::{chosen_preset, kept_by_hand, preset_stop, saved_preset_edits};
+pub(in crate::ui::settings) use preset_cards::{chosen_preset, kept_by_hand, preset_in_use, preset_stop, saved_preset_edits};
 pub(in crate::ui::settings) use scene::{draw_app, draw_scene};
 pub(in crate::ui::settings) use sketch::Sketch;
 

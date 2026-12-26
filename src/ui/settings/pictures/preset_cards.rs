@@ -40,7 +40,7 @@ pub(super) fn save_place(model: &SettingsModel) -> usize {
 pub(in crate::ui::settings) fn chosen_preset(model: &SettingsModel) -> Option<usize> {
     let look = &model.settings.look;
     let saved = look.user_preset.as_ref().and_then(|id| model.user_presets.iter().position(|preset| preset.id == *id));
-    saved.map(|at| SAVED_FROM + at).or_else(|| PRESETS.iter().position(|preset| *preset == look.preset))
+    saved.map(|at| SAVED_FROM + at).or_else(|| PRESETS.iter().position(|preset| *preset == look.preset.offered()))
 }
 
 /// Where the row's one stop rests: the preset in use, or, while `config.ini`
@@ -54,6 +54,11 @@ pub(super) fn preset_names(model: &SettingsModel, catalog: &Catalog) -> Vec<Stri
     let built_in = copy::PRESET_CHOICES.iter().map(|name| catalog.text(*name).to_owned());
     let saved = (0..model.user_presets.len()).map(|at| user_preset_name(model, at, catalog));
     built_in.chain(saved).chain([catalog.text(copy::SAVE_PRESET_BUTTON).to_owned()]).collect()
+}
+
+/// The name of the preset in use.
+pub(in crate::ui::settings) fn preset_in_use(model: &SettingsModel, catalog: &Catalog) -> String {
+    chosen_preset(model).and_then(|at| preset_names(model, catalog).into_iter().nth(at)).unwrap_or_default()
 }
 
 /// The card at `index`: the look choosing it gives, its bars and Start placed
@@ -109,7 +114,8 @@ fn hand_set_name(key: SettingKey) -> Option<TextKey> {
 }
 
 impl SettingsView {
-    /// Choose the card at `index` of the row, or save the look in use.
+    /// Choose the card at `index` of the row, or save the look in use. The
+    /// older Hangar, whose card is Hangar's, changes to it when pressed.
     pub(in crate::ui) fn choose_preset(&mut self, index: usize) -> SettingsOutcome {
         if index == save_place(&self.model) {
             return SettingsOutcome::action(SettingsAction::SavePreset);
@@ -117,7 +123,9 @@ impl SettingsView {
         if self.model.settings.is_locked(SettingKey::Preset) {
             return SettingsOutcome::unchanged();
         }
-        if chosen_preset(&self.model) == Some(index) {
+        let look = &self.model.settings.look;
+        let as_offered = look.user_preset.is_some() || look.preset == look.preset.offered();
+        if as_offered && chosen_preset(&self.model) == Some(index) {
             return SettingsOutcome::redraw(true);
         }
         let change = match (PRESETS.get(index), copy::PRESET_CHOICES.get(index)) {

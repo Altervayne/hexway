@@ -1,23 +1,22 @@
 //! The surfaces and the text a palette is drawn on: a curated family of its
 //! ground, or a surface seed and a text seed, each clamped into the range of
 //! its ground that keeps every rule readable. A seed derives its ramp by fixed
-//! lightness steps, keeping its hue and saturation; the text tokens under the
-//! primary text take the lightness nearest the ground that still reaches
-//! their contrast on the raised surface. Clamping happens here, at use: the
+//! lightness steps, keeping its hue and saturation. Clamping happens here, at use: the
 //! value a file holds is never changed.
 
 mod families;
 mod reach;
+mod text_tokens;
 
 // -- Crate Imports --
 use self::families::{DAYLIGHT, FOG, GRAPHITE, PARCHMENT, VOID, family};
-use self::reach::reaching_on;
+use self::text_tokens::{derive_text_tokens, kept_dim};
 use super::color_math::{Hsl, Rgb8};
 use super::ground::Ground;
 use super::palette::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette, SCRIM_ALPHA};
 
 #[cfg(test)]
-pub(super) use self::reach::{LIGHTNESS_STEPS, paused_hue};
+pub(super) use self::{reach::{LIGHTNESS_STEPS, paused_hue}, text_tokens::surfaces_under_text};
 pub(super) use self::reach::{PAUSED_ACCENT_DISTANCE, PAUSED_CONTRAST, critical_on, paused_on, readable_shade};
 
 /// The darkest and lightest a surface seed may be, and how colourful, on
@@ -29,12 +28,6 @@ pub const SURFACE_CHROMA: f32 = 0.12;
 pub const TEXT_LIGHTNESS: (f32, f32) = (0.86, 0.94);
 pub const TEXT_LIGHTNESS_LIGHT: (f32, f32) = (0.06, 0.16);
 pub const TEXT_CHROMA: f32 = 0.06;
-
-/// The contrasts on the raised surface the derived text tokens reach.
-const SECONDARY_CONTRAST: f32 = 7.0;
-const TERTIARY_CONTRAST: f32 = 4.5;
-const DISABLED_CONTRAST: f32 = 2.5;
-const METER_FILL_CONTRAST: f32 = 3.7;
 
 /// A curated set of surfaces. Warm, Graphite and Void are dark; Parchment,
 /// Fog and Daylight are light.
@@ -152,7 +145,9 @@ pub(super) fn with_surfaces(ground: Ground, surfaces: SurfaceChoice, text: Optio
         palette.text_primary = clamp_text_seed(seed, ground).to_color();
     }
     if derive_text {
-        derive_text_tokens(&mut palette, ground);
+        derive_text_tokens(&mut palette, ground, matches!(surfaces, SurfaceChoice::Seed(_)));
+    } else {
+        palette.text_tertiary = kept_dim(&palette);
     }
     if light || surfaces != SurfaceChoice::Family(SurfaceFamily::Warm) {
         palette.status_critical = critical_on(Rgb8::from_color(palette.surface_raised), ground);
@@ -176,7 +171,7 @@ struct SeedSteps {
 }
 
 /// On dark every surface climbs from the seed. On light raised climbs and
-/// the rest step down, set so Parchment's base as a seed lands on Parchment.
+/// the rest step down, set so Parchment's base as a seed lands on Parchment's surfaces.
 const DARK_SEED_STEPS: SeedSteps = SeedSteps {
     raised: 0.025,
     control: 0.06,
@@ -198,6 +193,10 @@ const LIGHT_SEED_STEPS: SeedSteps = SeedSteps {
     stroke_strong: -0.31,
 };
 
+/// How much of its colourfulness a line keeps on a light seed's surfaces,
+/// where the steps down from the seed would make it vivid.
+const LIGHT_LINE_COLOURFULNESS: f32 = 0.3;
+
 /// The palette on surfaces derived from `seed`, already clamped.
 fn seeded(base: Palette, seed: Rgb8, ground: Ground) -> Palette {
     let steps = match ground {
@@ -206,6 +205,10 @@ fn seeded(base: Palette, seed: Rgb8, ground: Ground) -> Palette {
     };
     let hsl = seed.to_hsl();
     let at = |by: f32| hsl.shifted_lightness(by).to_rgb8().to_color();
+    let line = |by: f32| match ground {
+        Ground::Dark => at(by),
+        Ground::Light => hsl.shifted_lightness(by).to_rgb8().faded(LIGHT_LINE_COLOURFULNESS).to_color(),
+    };
     let mut palette = Palette {
         surface_base: seed.to_color(),
         surface_raised: at(steps.raised),
@@ -214,8 +217,8 @@ fn seeded(base: Palette, seed: Rgb8, ground: Ground) -> Palette {
         raised_top: at(steps.raised_top),
         raised_bottom: at(steps.raised_bottom),
         meter_track: at(steps.meter_track),
-        stroke_subtle: at(steps.stroke_subtle),
-        stroke_strong: at(steps.stroke_strong),
+        stroke_subtle: line(steps.stroke_subtle),
+        stroke_strong: line(steps.stroke_strong),
         ..base
     };
     plates(&mut palette, seed, ground);
@@ -256,22 +259,4 @@ fn plates(palette: &mut Palette, surface: Rgb8, ground: Ground) {
     .to_color();
     palette.plate_pressed = hsl.shifted_lightness(pressed_step).to_rgb8().to_color();
     palette.hover_veil = veil.to_color();
-}
-
-/// The secondary, tertiary and disabled text and the meter fill, each the
-/// shade of the primary text's hue nearest the ground that reaches its
-/// contrast on raised: from black up to the primary on dark, from white down
-/// to it on light.
-fn derive_text_tokens(palette: &mut Palette, ground: Ground) {
-    let raised = Rgb8::from_color(palette.surface_raised);
-    let text = Rgb8::from_color(palette.text_primary).to_hsl();
-    let range = match ground {
-        Ground::Dark => (0.0, text.lightness),
-        Ground::Light => (text.lightness, 1.0),
-    };
-    let reaching = |contrast: f32| reaching_on(ground, text, raised, contrast, range);
-    palette.text_secondary = reaching(SECONDARY_CONTRAST);
-    palette.text_tertiary = reaching(TERTIARY_CONTRAST);
-    palette.text_disabled = reaching(DISABLED_CONTRAST);
-    palette.meter_fill = reaching(METER_FILL_CONTRAST);
 }

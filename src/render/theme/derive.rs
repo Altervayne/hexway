@@ -98,15 +98,13 @@ pub(super) fn preset_palette(preset: AccentPreset) -> Palette {
 }
 
 /// The accent drawn on `ground` over `raised`: the accent itself on dark; on
-/// light its exact light value, or the accent kept when it already reads on
+/// light its exact light value, or the accent, kept when it already reads on
 /// raised, else the lightest shade of it that does.
 pub(super) fn drawn_accent(accent: AccentChoice, ground: Ground, raised: Rgb8) -> Rgb8 {
     let ramp = accent.ramp();
     match ground {
         Ground::Dark => ramp.base,
-        Ground::Light => ramp
-            .exact_light
-            .unwrap_or_else(|| readable_shade(ramp.base, raised, LIGHT_ACCENT_CONTRAST)),
+        Ground::Light => readable_shade(ramp.exact_light.unwrap_or(ramp.base), raised, LIGHT_ACCENT_CONTRAST),
     }
 }
 

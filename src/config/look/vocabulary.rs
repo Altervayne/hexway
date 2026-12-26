@@ -43,26 +43,31 @@ pub(in crate::config) fn token_of<Value: Copy + PartialEq>(
 pub enum LookPreset {
     Corridor,
     Bridge,
+    /// Hangar as files name it from before it turned the dock on: the same
+    /// look on the bar it had. Read, and never offered.
     Dock,
+    Hangar,
     NightShift,
     DeepSpace,
     Mono,
 }
 
 impl LookPreset {
+    /// Those offered, in order.
     pub const ALL: [LookPreset; 6] = [
         LookPreset::Corridor,
         LookPreset::Bridge,
-        LookPreset::Dock,
+        LookPreset::Hangar,
         LookPreset::NightShift,
         LookPreset::DeepSpace,
         LookPreset::Mono,
     ];
 
-    const TOKENS: [(LookPreset, &'static str); 6] = [
+    const TOKENS: [(LookPreset, &'static str); 7] = [
         (LookPreset::Corridor, "corridor"),
         (LookPreset::Bridge, "bridge"),
         (LookPreset::Dock, "dock"),
+        (LookPreset::Hangar, "hangar"),
         (LookPreset::NightShift, "night_shift"),
         (LookPreset::DeepSpace, "deep_space"),
         (LookPreset::Mono, "mono"),
@@ -72,11 +77,17 @@ impl LookPreset {
         token_of(self, &Self::TOKENS)
     }
 
+    /// The preset offered in this one's place: itself, but for the older
+    /// Hangar.
+    pub fn offered(self) -> LookPreset {
+        if self == LookPreset::Dock { LookPreset::Hangar } else { self }
+    }
+
     pub(in crate::config) fn parse(raw_value: &str) -> Result<LookPreset, &'static str> {
         parse_token(
             raw_value,
             &Self::TOKENS,
-            "corridor, bridge, dock, night_shift, deep_space, or mono",
+            "corridor, bridge, hangar, night_shift, deep_space, or mono",
         )
     }
 }

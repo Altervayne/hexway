@@ -8,6 +8,8 @@
 mod glass_look;
 #[cfg(test)]
 mod glass_tests;
+#[cfg(test)]
+mod preset_tests;
 
 // -- Std Imports --
 use std::rc::Rc;

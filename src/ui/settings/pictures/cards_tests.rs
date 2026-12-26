@@ -74,6 +74,11 @@ fn a_preset_card_chooses_its_preset_and_the_last_place_saves_the_look() {
     assert_eq!(change, (vec![Edit::UserPreset("0a1b2c3d".to_owned())], "Preset to Night desk".to_owned()));
     assert_eq!(window.activate(preset(SAVE), now).action, SettingsAction::SavePreset);
     assert_eq!(window.activate(preset(SAVE + 1), now).action, SettingsAction::None);
+    assert_eq!(committed(window.activate(preset(2), now).action).0, [Edit::Preset(LookPreset::Hangar)]);
+    let mut older = view("[look]\npreset = dock\n", "");
+    assert_eq!(chosen_preset(&older.model), Some(2), "the older Hangar is its card");
+    let change = committed(older.activate(preset(2), now).action);
+    assert_eq!(change, (vec![Edit::Preset(LookPreset::Hangar)], "Preset to Hangar".to_owned()), "pressed, it becomes the new one");
     let mine = view(&format!("[look]\npreset = preset.1a1b2c3d\n{SAVED}"), "");
     assert_eq!(chosen_preset(&mine.model), Some(7), "the person's own, not the one it starts from");
 }

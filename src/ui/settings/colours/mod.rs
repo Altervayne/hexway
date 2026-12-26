@@ -30,6 +30,8 @@ mod seed_sliders;
 mod seed_values;
 mod start_button;
 mod surface_row;
+#[cfg(test)]
+mod surface_row_tests;
 mod swatch_draw;
 mod verdict_draw;
 
@@ -222,7 +224,7 @@ pub(in crate::ui) fn colours_control_size(
         RowId::Material => wide(material_cells(live_ground(model), room, measure, catalog).height()),
         RowId::Seed(Seed::Lens) => lens_draw::lens_size(model, room, measure, catalog),
         RowId::Seed(seed) => wide(seed_draw::seed_height(seed, room, measure, catalog)),
-        RowId::Surfaces => surface_row::surface_row_size(room, measure, catalog),
+        RowId::Surfaces => surface_row::surface_row_size(model, room, measure, catalog),
         RowId::ThemeChecks => wide(checks_draw::CHECKS_HEIGHT),
         RowId::ObjectColours => wide(swatch_draw::swatches_height(model, room)),
         RowId::UserPreset(_) => preset_rows::preset_row_size(room, measure, catalog),

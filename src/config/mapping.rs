@@ -826,7 +826,7 @@ mod tests {
         assert_eq!(
             messages,
             vec![
-                "line 2: [look] preset 'fancy' is not corridor, bridge, dock, night_shift, \
+                "line 2: [look] preset 'fancy' is not corridor, bridge, hangar, night_shift, \
                  deep_space, or mono; using settings.ini or corridor",
                 "line 3: [look] form 'isles' is not docked, islands, or dock; using settings.ini or the preset",
                 "line 4: [look] details 'hexagons' is not a known detail; ignored",

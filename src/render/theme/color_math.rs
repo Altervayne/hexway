@@ -125,6 +125,18 @@ impl Rgb8 {
         (ink(red), ink(green), ink(blue), rounded(100 * (255 - high), 255))
     }
 
+    /// The colour with the share `kept` of its colourfulness and the
+    /// luminance it has, so its contrast with any other stays.
+    pub(super) fn faded(self, kept: f32) -> Rgb8 {
+        let grey = relative_luminance(self);
+        let [red, green, blue] = [self.red, self.green, self.blue].map(|channel| {
+            let value = grey + (linear(channel) - grey) * kept;
+            let coded = if value <= 0.003_130_8 { value * 12.92 } else { 1.055 * value.powf(1.0 / 2.4) - 0.055 };
+            (coded * 255.0).round() as u8
+        });
+        Rgb8::new(red, green, blue)
+    }
+
     pub fn to_hsl(self) -> Hsl {
         let red = f32::from(self.red) / 255.0;
         let green = f32::from(self.green) / 255.0;
@@ -199,16 +211,14 @@ impl Hsl {
 // # Contrast #
 // ############
 
+/// An sRGB channel's light, linear from 0 to 1.
+fn linear(channel: u8) -> f32 {
+    let value = f32::from(channel) / 255.0;
+    if value <= 0.040_45 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+}
+
 /// WCAG relative luminance of an sRGB colour.
 pub fn relative_luminance(color: Rgb8) -> f32 {
-    let linear = |channel: u8| {
-        let value = f32::from(channel) / 255.0;
-        if value <= 0.040_45 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        }
-    };
     0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
 }
 
