@@ -4,6 +4,7 @@
 
 // Submodules.
 mod activation;
+mod app_menu;
 mod foreign_window;
 mod frame_bounds;
 mod menu_watch;
@@ -34,6 +35,7 @@ pub use activation::{
     Activation, accepts_messages, allow_foreground, bring_forward, refocus_dialog, return_focus, switch_back,
 };
 pub(in crate::platform) use activation::grant_foreground;
+pub use app_menu::{MenuChoice, MenuEntry, MenuHeld, MenuSession, MenuStep, MenuTrouble, read_app_menu};
 pub use window_requests::{
     PostAnswer, PostedRequest, minimize_async, request_close, request_minimize, trace_look, window_cloaked,
     window_hidden, window_hidden_bits,

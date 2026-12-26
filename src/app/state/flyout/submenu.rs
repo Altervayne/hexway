@@ -106,6 +106,8 @@ impl AppState {
         let (dpi, edge) = (bar.dpi, bar.spec.edge);
         let work_area = bar.stand_among(&self.bars).work_area;
         let scale = DpiScale::from_dots_per_inch(dpi);
+        let left = bar.handle.screen_bounds().left;
+        let notch = bar.bar.notch_span().map(|span| span.map(|x| left + scale.logical_to_physical(x)).into());
         let measure = self.render_device.text_core().measure_context();
         let Some(child) = self.flyout.flyout.as_mut().and_then(WindowFlyout::child_mut) else {
             return;
@@ -124,7 +126,7 @@ impl AppState {
         let first_row = px(child.first_row_top().unwrap_or_default());
         let spacing = (margin, px(SUBMENU_GAP), first_row);
         let (width, height) = (px(size.width), px(size.height));
-        let placement = cascade_placement(edge, (panel, parent.top + px(opener.top)), work_area, (width, height), spacing);
+        let placement = cascade_placement((edge, notch), (panel, parent.top + px(opener.top)), work_area, (width, height), spacing);
         let stood = !self.glass.studio.has_failed();
         let Some(child) = self.flyout.flyout.as_mut().and_then(WindowFlyout::child_mut) else {
             return;

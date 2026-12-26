@@ -52,9 +52,11 @@ pub(super) struct StatusState {
     /// The red dot while a recording runs.
     pub(super) record_dot: super::record_dot::RecordDot,
     pub(super) chips: Rc<RefCell<crate::ui::widgets::BarChips>>,
-    /// The app a top bar names, and whether its menu is open on this bar.
+    /// The app a top bar names, the entries of its own menu bar, and which of
+    /// them has its menu open on this bar.
     pub(super) app_name: Rc<RefCell<Option<crate::ui::widgets::AppName>>>,
-    pub(super) app_menu_open: bool,
+    pub(super) app_entries: Rc<RefCell<crate::ui::widgets::AppEntries>>,
+    pub(super) app_menu_open: Option<crate::ui::AppMenuPart>,
 }
 
 /// A picture a bar's status element wants, at its exact pixel size.

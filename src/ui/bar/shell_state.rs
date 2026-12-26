@@ -116,6 +116,8 @@ impl Bar {
             ModuleKind::Chip(kind, _) => CardTarget::BarChip(kind),
             ModuleKind::StartButton
             | ModuleKind::AppName(_)
+            | ModuleKind::AppEntry(..)
+            | ModuleKind::AppRest(_)
             | ModuleKind::WindowList
             | ModuleKind::Media
             | ModuleKind::Telemetry => {

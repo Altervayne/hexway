@@ -2,17 +2,20 @@
 //! when Start is on the dock. It is as wide as its words, up to the middle a
 //! main screen keeps empty, on every screen alike; when nothing else toward
 //! the bar's end is left to give way, the name is cut too, down to its
-//! chevron alone, which still opens the menu. With no name there is no cell
-//! and no gap.
+//! chevron alone, which still opens the menu. A whole name is followed by the
+//! app's own menus when it has any (`app_entries`). With no name there is no
+//! cell and no gap.
 
 // -- Crate Imports --
 use super::Bar;
+use super::app_entries::cells_within;
 use super::axis_rect::AxisRect;
 use super::layout::{BarLayout, LayoutModule, WidgetPath, Zone};
 use super::metrics::{GROUP_GAP, GROUP_PLATE_REACH, RESERVE_HALF, indicator_gap};
 use super::plan::{Item, Plan, PlanContext};
 use super::spec::ModuleKind;
 use crate::render::LogicalRect;
+use crate::ui::widget::AppMenuPart;
 use crate::ui::widgets::{AppName, CHEVRON_ALONE, LEAST_NAME};
 
 /// The gap between what stands at a top bar's start and its middle.
@@ -51,6 +54,22 @@ impl Plan {
             end = end.min(self.end_start - GROUP_GAP);
         }
         let room = (end - main).floor();
+        let cross = context.element_cross();
+        let rect = |main, main_length| AxisRect { main, main_length, cross, cross_length: context.frame.element_cross };
+        let column = (cross, context.frame.element_cross);
+        let plain = AppName::without_chevron(full);
+        let cells = cells_within(start, room - plain);
+        if !cells.is_empty() {
+            let mut placed = vec![(item, rect(main, plain))];
+            let mut next = main + plain;
+            for (item, length) in cells {
+                placed.push((item, rect(next, length)));
+                next += length;
+            }
+            self.push_docked_group(spec, &placed, column, GROUP_PLATE_REACH, true);
+            self.start_end = next;
+            return;
+        }
         let main_length = if room >= LEAST_NAME.min(full) {
             full.min(room)
         } else if room >= CHEVRON_ALONE {
@@ -58,17 +77,16 @@ impl Plan {
         } else {
             return;
         };
-        let cross = context.element_cross();
-        let rect = AxisRect { main, main_length, cross, cross_length: context.frame.element_cross };
-        self.push_docked_group(spec, &[(item, rect)], (cross, context.frame.element_cross), GROUP_PLATE_REACH, false);
-        self.start_end = rect.main_end();
+        self.push_docked_group(spec, &[(item, rect(main, main_length))], column, GROUP_PLATE_REACH, false);
+        self.start_end = main + main_length;
     }
 }
 
 impl Bar {
-    /// Show `name`, and its menu `open` or not: a name is measured only when
-    /// it is another. Reports whether the bar draws otherwise.
-    pub fn follow_app(&mut self, open: bool, name: Option<String>, measure: impl FnOnce(&str) -> f32) -> bool {
+    /// Show `name`, and which part of the app has its menu `open`:
+    /// a name is measured only when it is another. Reports whether the bar draws
+    /// otherwise.
+    pub fn follow_app(&mut self, open: Option<AppMenuPart>, name: Option<String>, measure: impl FnOnce(&str) -> f32) -> bool {
         let opened = self.set_app_menu_open(open);
         if self.app_name() == name {
             return opened;
@@ -104,10 +122,10 @@ impl Bar {
         self.status.app_name.borrow().as_ref().map(|name| name.text().to_owned())
     }
 
-    /// Whether the name's menu is open on this bar. Reports a change.
-    pub(super) fn set_app_menu_open(&mut self, open: bool) -> bool {
+    /// Which part of the app has its menu open on this bar. Reports a change.
+    pub(super) fn set_app_menu_open(&mut self, open: Option<AppMenuPart>) -> bool {
         let changed = std::mem::replace(&mut self.status.app_menu_open, open) != open;
-        if changed && !open && self.interaction.pressed == self.app_name_path() {
+        if changed && open.is_none() && self.app_part_pressed() {
             // The menu took the pointer: the press it opened on has no release.
             self.interaction.pressed = None;
         }
@@ -117,8 +135,7 @@ impl Bar {
     /// What the name's menu stands off, in the bar's DIPs, from the last
     /// frame: the name's cell across the whole band.
     pub fn app_name_anchor(&self) -> Option<LogicalRect> {
-        let element = self.layout.elements.iter().find(|element| matches!(element.kind, ModuleKind::AppName(_)))?;
-        Some(LogicalRect { top: 0.0, bottom: self.bar_size.height, ..element.visual })
+        self.app_part_anchor(AppMenuPart::Name)
     }
 
     /// The name's place among the Start zone's widgets.

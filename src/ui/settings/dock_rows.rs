@@ -3,12 +3,14 @@
 //! write nothing and the saved values apply again under another form. A
 //! screen's own rows follow that screen; a row every bar shares waits once no
 //! shown bar is left to use it. Where Start sits on a dock, its icons' growth,
-//! its way of making room and the shelf wait the other way round, while no
-//! screen is one.
+//! its way of making room, the shelf and the app's menus wait the other way
+//! round, while no screen is one.
 
 // Submodules.
 #[cfg(test)]
 mod shelf_row_tests;
+#[cfg(test)]
+mod app_menus_row_tests;
 
 // -- Crate Imports --
 use super::copy;
@@ -39,7 +41,7 @@ fn some_bar_docks(model: &SettingsModel) -> bool {
 
 /// Whether row `id` is a dock's own.
 pub(super) fn needs_a_dock(id: RowId) -> bool {
-    matches!(id, RowId::DockStart | RowId::Magnification | RowId::DockRoom | RowId::Shelf)
+    matches!(id, RowId::DockStart | RowId::Magnification | RowId::DockRoom | RowId::Shelf | RowId::AppMenus)
 }
 
 /// Why a dock stays out whatever its way of making room says: Windows' own

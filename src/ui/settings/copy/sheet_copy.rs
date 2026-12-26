@@ -110,6 +110,17 @@ pub const POP_OUT_SHEET: Sheet = Sheet {
     ],
 };
 
+/// Which apps show their menus in the top bar, and which cannot.
+pub const APP_MENUS_SHEET: Sheet = Sheet {
+    title: TextKey::new("settings.sheet.app_menus.title"),
+    lines: &[
+        SheetLine::Text(TextKey::new("settings.sheet.app_menus.classic")),
+        SheetLine::Text(TextKey::new("settings.sheet.app_menus.none")),
+        SheetLine::Text(TextKey::new("settings.sheet.app_menus.elevated")),
+        SheetLine::Text(TextKey::new("settings.sheet.app_menus.name")),
+    ],
+};
+
 /// The sheets a group's heading opens, by the heading's key.
 pub const GROUP_SHEETS: &[(TextKey, &Sheet)] = &[(GROUP_WINDOWS_KEY, &WATCHES_SHEET)];
 

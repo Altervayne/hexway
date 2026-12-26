@@ -143,7 +143,7 @@ pub use {appbar_negotiation::{BandReading, CopyReading}, appbar_overhang::window
 pub use apps_theme::{apps_use_light_theme, system_uses_light_theme};
 pub use bar_band::{BandCause, check_bar_band};
 pub use fullscreen::{exclusive_fullscreen_front, follow_fullscreen, foreground_covers_any_screen, fullscreen_app_front, set_marked_fullscreen};
-pub use {input::mouse_decode::input_is_touch, window_region::{buttons_since_look, cursor_position, mouse_button_held, set_cursor_position}};
+pub use {input::mouse_decode::input_is_touch, window_region::{button_presses, buttons_since_look, cursor_position, mouse_button_held, set_cursor_position}};
 pub use capture::{
     GrabFailure, default_screenshots_folder, encode_image, flush_composition, grab_screen, hdr_screens, scale_image,
 };

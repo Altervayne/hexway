@@ -4,6 +4,7 @@
 //! partition the band, while Start anchors to what was drawn.
 
 // Submodules.
+mod app_entries;
 mod app_name;
 #[cfg(test)]
 mod app_name_picture_tests;

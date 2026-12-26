@@ -32,6 +32,7 @@ pub enum SettingKey {
     Magnification,
     DockRoom,
     Shelf,
+    AppMenus,
     StepHotkey,
     /// The shortcut and the mouse side button that open the quick ring, the
     /// shape of its items and its size.
@@ -132,7 +133,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 93] = [
+    pub const ALL: [SettingKey; 94] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -153,6 +154,7 @@ impl SettingKey {
         SettingKey::Magnification,
         SettingKey::DockRoom,
         SettingKey::Shelf,
+        SettingKey::AppMenus,
         SettingKey::StepHotkey,
         SettingKey::RingHotkey,
         SettingKey::RingSideButton,

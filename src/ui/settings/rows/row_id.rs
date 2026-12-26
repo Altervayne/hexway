@@ -1,5 +1,4 @@
-//! The name of every row of the settings app: what the row table, the
-//! targets, the values and the drawing all refer to a row by.
+//! The name of every row of the settings app, which all else refers to it by.
 
 // -- Crate Imports --
 use super::super::pages::Page;
@@ -178,6 +177,7 @@ pub(in crate::ui) enum RowId {
     Magnification,
     DockRoom,
     Shelf,
+    AppMenus,
     /// The indicators name the apps; Quiet mode while presenting, its shortcut, and the way to Windows' Do not disturb.
     IndicatorApps,
     QuietPresenting,

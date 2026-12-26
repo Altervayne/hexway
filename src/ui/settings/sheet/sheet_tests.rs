@@ -60,7 +60,7 @@ fn keys_of(sheet: &Sheet) -> Vec<TextKey> {
 #[test]
 fn every_sheet_s_words_are_in_every_catalog_and_none_is_left_over() {
     let sheets = every_sheet();
-    assert_eq!(sheets.len(), 7, "the seven sheets");
+    assert_eq!(sheets.len(), 8, "the eight sheets");
     let reached: Vec<&str> = sheets.iter().flat_map(|sheet| keys_of(sheet)).map(TextKey::key).collect();
     for tag in crate::locale::offered_languages() {
         let catalog = Catalog::bundled(tag).expect("bundled");

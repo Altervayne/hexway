@@ -1,9 +1,10 @@
 //! The widget set: the Start button, telemetry, Hexway's indicators, the
 //! status cluster, the media controls, the world clocks, the clock, the
 //! Notifications and History elements, a top bar's run and watch chips and
-//! the name of the app in front, and the person's avatar.
+//! the name and the menus of the app in front, and the person's avatar.
 
 // Submodules.
+mod app_entry;
 mod app_name;
 mod avatar;
 mod bar_chip;
@@ -27,6 +28,8 @@ mod world_clock;
 mod text_budget_tests;
 
 pub(in crate::ui) use app_name::{AppNameCell, CHEVRON_ALONE, LEAST_NAME};
+pub(in crate::ui) use app_entry::AppEntryCell;
+pub use app_entry::AppEntries;
 pub use app_name::{APP_NAME_TEXT, AppName};
 pub use avatar::AVATAR_SIDE;
 pub(in crate::ui) use bar_chip::BarChipCell;

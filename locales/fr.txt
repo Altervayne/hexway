@@ -168,6 +168,11 @@ snap_right = Ancrer à la moitié droite
 move_to_screen = Déplacer vers l'écran {number}
 held_by_dialog = {window} ne peut pas encore se fermer : une réponse est attendue
 act_held_by_dialog = {window} ne peut pas encore faire cela : une réponse est attendue
+nothing_here = Rien ici
+not_answering = Ne répond pas
+entry_gone = {window} ne peut pas faire cela : son menu a changé
+entry_refused = {window} n'accepte aucune commande de Hexway
+entry_behind = {window} n'est pas au premier plan : rien n'a été choisi
 pins_updated[one] = {count} épingle mise à jour pour suivre les mises à jour de son application.
 pins_updated[other] = {count} épingles mises à jour pour suivre les mises à jour de leurs applications.
 
@@ -388,6 +393,10 @@ shelf.label = Étagère à fichiers
 shelf.help = Une encoche en haut de l'écran principal garde des liens vers vos fichiers.
 shelf.keywords = étagère encoche fichiers liens déposer garder barre haut dock mac
 shelf.step = Étagère à fichiers
+app_menus.label = Menus des applications en haut
+app_menus.help = Navigateurs et logiciels modernes n'en ont pas : menu de fenêtre.
+app_menus.keywords = menus menu applications barre de menus fichier édition affichage aide barre du haut dock nom fenêtre classique mac
+app_menus.step = Menus des applications en haut
 bar_style.label = Style de barre
 bar_style.help = Premium, console, ou du verre pour tout Hexway.
 bar_style.keywords = premium console verre transparent transparence translucide style barre apparence science-fiction
@@ -4172,6 +4181,11 @@ bluetooth.ending = Une fin de tâche depuis le Gestionnaire des tâches, ou un p
 pop_out.title = Rétractable
 pop_out.hides = La barre se masque et revient quand le pointeur se pose sur le bord, ou avec le raccourci de Démarrer.
 pop_out.delays = Délai d'apparition et Délai de masquage règlent son attente.
+app_menus.title = Menus des applications en haut
+app_menus.classic = Une application qui a sa barre de menus (Fichier, Édition, Affichage) la montre après son nom.
+app_menus.none = Beaucoup d'applications, comme les navigateurs et la plupart des plus récentes, n'ont aucun menu que Hexway puisse lire. Elles gardent le menu de la fenêtre.
+app_menus.elevated = De même pour une application exécutée en tant qu'administrateur.
+app_menus.name = Le nom ouvre le menu de la fenêtre pour toutes les applications.
 
 [start.account]
 change_name = Changer le nom affiché

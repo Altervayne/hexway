@@ -17,7 +17,7 @@ use super::quit_bound::StopBudget;
 use super::request_worker::{STOP_DEADLINE, finish_thread_by};
 use super::settings_writer::SettingsWriter;
 use super::state::{
-    AgendaWorker, AppsWorker, Arranger, IconCacheWorker, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
+    AgendaWorker, AppMenusWorker, AppsWorker, Arranger, IconCacheWorker, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
     NetworkWorker, SetupIoWorker, SignInWorker, SoundWorker, WindowFactsWorker,
 };
 use crate::platform::FolderWatcher;
@@ -141,6 +141,9 @@ pub struct WorkerSupervisor {
     pub window_facts: Option<WindowFactsWorker>,
     /// Other apps' jump lists, read off the UI thread, and the last of each.
     pub jump_lists: Option<JumpLists>,
+    /// The menus of the program in front, from the first time a top bar shows
+    /// them.
+    pub app_menus: Option<AppMenusWorker>,
     /// Every request that acts on another process's window but activation.
     pub arranger: Option<Arranger>,
     /// A setup file being written or read, while the job runs.
@@ -172,6 +175,7 @@ impl WorkerSupervisor {
             icon_cache: None,
             window_facts: None,
             jump_lists: None,
+            app_menus: None,
             arranger: None,
             setup_io: None,
             sign_in: None,

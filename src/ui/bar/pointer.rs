@@ -156,7 +156,7 @@ impl Bar {
                         | WidgetAction::OpenQuickSettings
                         | WidgetAction::OpenTray
                         | WidgetAction::OpenHistory
-                        | WidgetAction::OpenAppMenu,
+                        | WidgetAction::OpenAppMenu(_),
                     ) => click,
                     Some(WidgetAction::OpenMedia) => (media_part == Some(MediaPart::Title)).then_some(WidgetAction::OpenMedia),
                     _ => None,

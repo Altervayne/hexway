@@ -52,6 +52,7 @@ fn same_module(one: ModuleKind, other: ModuleKind) -> bool {
     match (one, other) {
         (ModuleKind::Chip(one, _), ModuleKind::Chip(other, _)) => one == other,
         (ModuleKind::Indicator(one), ModuleKind::Indicator(other)) => one == other,
+        (ModuleKind::AppEntry(one, _), ModuleKind::AppEntry(other, _)) => one == other,
         _ => discriminant(&one) == discriminant(&other),
     }
 }

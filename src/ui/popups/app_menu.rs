@@ -23,10 +23,10 @@ use crate::ui::glyphs::window_glyphs::{MAXIMIZE, MINIMIZE, OTHER_SCREEN, RESTORE
 
 /// A row's glyph and how far in it stands, and what parts its label from
 /// its shortcut.
-const GLYPH: f32 = 16.0;
-const GLYPH_INSET: f32 = 8.0;
-const SHORTCUT_GAP: f32 = 24.0;
-const ROW_END: f32 = 8.0;
+pub(super) const GLYPH: f32 = 16.0;
+pub(super) const GLYPH_INSET: f32 = 8.0;
+pub(super) const SHORTCUT_GAP: f32 = 24.0;
+pub(super) const ROW_END: f32 = 8.0;
 
 /// A side of a screen, or the way from one to another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,10 +202,17 @@ impl WindowFlyout {
     }
 
     /// The same menu with its `rows` as they read now: a menu with no row
-    /// marked keeps none.
+    /// marked keeps none, and a submenu closes once its row is gone.
     pub fn renew_rows(&mut self, rows: Vec<FlyoutRow>) {
         let marked = self.selected.is_some();
+        let opener = self.opener().and_then(|opener| self.rows.get(opener)).cloned();
         self.set_rows(rows);
         self.selected = self.selected.filter(|_| marked);
+        if let Some(opener) = opener {
+            self.opener = self.rows.iter().position(|row| row.is_same_row(&opener));
+            if self.opener.is_none() {
+                self.close_child();
+            }
+        }
     }
 }

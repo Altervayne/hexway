@@ -11,13 +11,13 @@
 //! surface releases, then the window goes.
 
 // Submodules.
-mod cascade_place;
+pub(super) mod cascade_place;
 mod flyout_frame;
 mod flyout_place;
 mod jump_menu;
 mod jump_submenus;
 mod jump_worker;
-mod leading_place;
+pub(super) mod leading_place;
 mod menu_choices;
 mod preview_follow;
 mod quick_link;

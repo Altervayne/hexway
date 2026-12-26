@@ -6,15 +6,17 @@
 //! back to the window that had it before the press.
 
 // -- Crate Imports --
+use super::entry_menu::OpenEntry;
 use super::menu_facts::{ScreenAt, Standing, facts_of, other_screens};
 use super::super::AppState;
 use super::{Named, NamedWindow};
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::config::BarStyle;
 use crate::platform::{
-    Foreground, ForeignWindow, WindowHandle, accepts_messages, foreground, foreign_window, has_owner_window, window_menu_state,
+    Foreground, ForeignWindow, WindowHandle, accepts_messages, foreground, foreign_window, has_owner_window, keyboard_cues, menu_show_delay,
+    window_menu_state,
 };
-use crate::ui::{AppMenuFacts, FlyoutKind, FlyoutRow, OtherScreen, WidgetAction, WindowButtonHit, WindowFlyout, app_menu_rows, screen_number};
+use crate::ui::{AppMenuFacts, AppMenuPart, FlyoutKind, FlyoutRow, OtherScreen, WidgetAction, WindowButtonHit, WindowFlyout, app_menu_rows, screen_number};
 
 /// What the menu opens for: no button, so every window button still answers
 /// as itself while it is open.
@@ -23,16 +25,21 @@ const APP_MENU_HIT: WindowButtonHit = WindowButtonHit::Slot(APP_MENU_KEY);
 
 /// The menu as it is open.
 pub(super) struct OpenMenu {
+    /// What of the bar it opened from.
+    pub(super) part: AppMenuPart,
     pub(super) subject: Named,
     /// The devices its move rows go to, in their order.
     pub(super) screens: Vec<String>,
-    style: BarStyle,
+    pub(super) style: BarStyle,
+    /// What it knows as one of the app's own menus.
+    pub(super) entry: OpenEntry,
 }
 
-/// A press that opens the menu, and the window that had the front before it.
+/// A press that opens a menu, of what, and the window that had the front before it.
 #[derive(Clone, Copy)]
 pub(in crate::app::state) struct AppMenuPress {
-    return_to: Option<ForeignWindow>,
+    pub(super) part: AppMenuPart,
+    pub(super) return_to: Option<ForeignWindow>,
 }
 
 /// What gets the front back when the menu closes. One of Hexway's `surfaces`
@@ -46,18 +53,22 @@ fn front_before(surfaces: [(bool, Option<ForeignWindow>); 4], front: impl FnOnce
 }
 
 impl AppState {
-    /// Whether the name's menu is open on `bar`.
+    /// Whether a menu of the app is open on `bar`.
     pub(super) fn app_menu_open(&self, bar: WindowHandle) -> bool {
         self.flyout_open_for(bar, APP_MENU_HIT)
     }
 
     /// Read a press on `bar` that `opens` something, before it closes what is
-    /// open: one on the name opens its menu, unless the menu is open there.
+    /// open: one on the name or an entry opens its menu, unless that menu is open
+    /// there.
     pub(in crate::app::state) fn app_menu_press(&self, bar: WindowHandle, opens: Option<WidgetAction>) -> Option<AppMenuPress> {
-        if opens != Some(WidgetAction::OpenAppMenu) || self.app_menu_open(bar) {
+        let Some(WidgetAction::OpenAppMenu(part)) = opens else {
+            return None;
+        };
+        if self.open_part(bar) == Some(part) {
             return None;
         }
-        Some(AppMenuPress { return_to: self.front_at_press() })
+        Some(AppMenuPress { part, return_to: self.front_at_press() })
     }
 
     /// The window in front before a press that opens a surface of Hexway's,
@@ -78,8 +89,9 @@ impl AppState {
         front_before(surfaces, || own().or_else(|| self.return_window(front)).or_else(dialog))
     }
 
-    /// Open the menu of the window `bar` names, under its name.
-    pub(in crate::app::state) fn open_app_menu(&mut self, bar: WindowHandle, press: AppMenuPress) {
+    /// Show the menu of the window `bar` names, under its name; opened
+    /// `by_keyboard`, its first row is marked.
+    pub(super) fn show_name_menu(&mut self, bar: WindowHandle, press: AppMenuPress, by_keyboard: bool) {
         let Some(index) = self.bars.iter().position(|instance| instance.handle == bar) else {
             return;
         };
@@ -97,8 +109,37 @@ impl AppState {
         };
         let style = self.settings.effective.look.start_style;
         let rows = app_menu_rows(&facts, self.catalog());
-        let flyout = WindowFlyout::new(FlyoutKind::AppMenu, rows, style, None, self.catalog()).without_mark();
-        self.app_menus.open = Some(OpenMenu { subject, screens, style });
+        let flyout = WindowFlyout::new(FlyoutKind::AppMenu, rows, style, None, self.catalog());
+        let flyout = if by_keyboard { flyout } else { flyout.without_mark() };
+        self.hide_submenu();
+        self.app_menus.open = Some(OpenMenu { part: press.part, subject, screens, style, entry: OpenEntry::default() });
+        self.flyout.captured = MenuCapture::default();
+        self.flyout.anchor = Some(anchor);
+        self.open_flyout(bar, APP_MENU_HIT, flyout, press.return_to);
+    }
+
+    /// Show `rows` as the menu of the part `press` names on `bar`, for the
+    /// window of `named`.
+    pub(super) fn show_entry_menu(
+        &mut self,
+        (bar, press): (WindowHandle, AppMenuPress),
+        named: NamedWindow,
+        (rows, entry, by_keyboard): (Vec<FlyoutRow>, OpenEntry, bool),
+    ) {
+        let Some(index) = self.bars.iter().position(|instance| instance.handle == bar) else {
+            return;
+        };
+        let Some(anchor) = self.bars[index].bar.app_part_anchor(press.part) else {
+            return;
+        };
+        let style = self.settings.effective.look.start_style;
+        let flyout = WindowFlyout::new(FlyoutKind::AppMenu, rows, style, None, self.catalog()).with_access_cues(keyboard_cues());
+        let mut flyout = if by_keyboard { flyout } else { flyout.without_mark() };
+        flyout.set_app_lines(entry.lines.shown());
+        // Nothing of an earlier submenu's pointer rest carries over.
+        self.hide_submenu();
+        self.flyout.submenu.delay = menu_show_delay();
+        self.app_menus.open = Some(OpenMenu { part: press.part, subject: Named::App(named), screens: Vec::new(), style, entry });
         self.flyout.captured = MenuCapture::default();
         self.flyout.anchor = Some(anchor);
         self.open_flyout(bar, APP_MENU_HIT, flyout, press.return_to);
@@ -142,6 +183,9 @@ impl AppState {
     /// The windows changed while the menu is open: its rows follow, or it
     /// closes.
     pub(in crate::app::state) fn refresh_app_menu(&mut self) {
+        if self.entry_menu_open() {
+            return self.refresh_entry_menu();
+        }
         let style = self.settings.effective.look.start_style;
         let open = self.app_menus.open.as_ref().filter(|open| open.style == style).map(|open| open.subject);
         let Some((facts, screens)) = open.and_then(|subject| self.app_menu_facts(subject)) else {
@@ -159,13 +203,13 @@ impl AppState {
         self.place_and_draw_flyout();
     }
 
-    /// After a frame of bar `index`: the menu follows the name where it was
-    /// drawn, and stays where it is while the bar has no name to show.
+    /// After a frame of bar `index`: the menu follows the name or the entry
+    /// where it was drawn, and stays where it is while the bar has none to show.
     pub(in crate::app::state) fn follow_app_name(&mut self, index: usize) {
         let Some(bar) = self.bars.get(index).filter(|bar| self.app_menu_open(bar.handle)) else {
             return;
         };
-        let anchor = bar.bar.app_name_anchor();
+        let anchor = self.open_part(bar.handle).and_then(|part| bar.bar.app_part_anchor(part));
         if anchor.is_some() && anchor != self.flyout.anchor {
             self.flyout.anchor = anchor;
             self.place_and_draw_flyout();

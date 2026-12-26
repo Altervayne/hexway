@@ -71,7 +71,7 @@ impl Bar {
             open: (self.start_open && element.kind == ModuleKind::StartButton)
                 || (self.calendar_open() && element.kind == ModuleKind::Clock)
                 || self.status_panel_open(element.kind)
-                || (self.status.app_menu_open && matches!(element.kind, ModuleKind::AppName(_))),
+                || super::app_entries::part_of(element.kind).is_some_and(|part| self.status.app_menu_open == Some(part)),
         }
     }
 

@@ -35,6 +35,7 @@ impl AppState {
         self.drain_entry_edits();
         self.drain_window_facts();
         self.drain_jump_lists();
+        self.drain_app_menus();
         self.drain_arranger();
         self.drain_agenda();
         self.drain_module_history();

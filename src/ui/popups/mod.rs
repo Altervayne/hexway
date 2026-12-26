@@ -8,6 +8,9 @@
 mod access_keys;
 mod action_row_draw;
 mod app_menu;
+mod app_menu_lines;
+#[cfg(test)]
+mod app_menu_lines_tests;
 #[cfg(test)]
 mod app_menu_tests;
 #[cfg(test)]
@@ -58,6 +61,7 @@ mod volume_chip;
 mod watch_budget_tests;
 
 pub use app_menu::{AppMenuFacts, OtherScreen, Side, WindowAct, WindowBar, app_menu_rows};
+pub use app_menu_lines::{AppLine, MenuWalk};
 pub use card_miniature::{CardMiniature, CardZone};
 pub use card_toolbar::{ThumbButtonShown, ThumbPicture, WindowCard, thumb_image_key, thumb_picture_key};
 pub use cards::{CardLayout, PreviewSource};

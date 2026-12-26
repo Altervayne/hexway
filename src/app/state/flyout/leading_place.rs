@@ -11,7 +11,7 @@ use crate::platform::ScreenRectangle;
 /// The menu's window, `size` its width and height with its shadow `margin`
 /// on every side, for Start's outline `anchor` on a bar docked on `edge`,
 /// inside `work_area`; all in physical pixels.
-pub(in crate::app::state) fn leading_placement(
+pub(crate) fn leading_placement(
     edge: DockEdge,
     anchor: ScreenRectangle,
     work_area: ScreenRectangle,
@@ -75,7 +75,7 @@ mod tests {
                 let button = rect(left, plate - 8, left + 56, 760);
                 let menu = leading_placement(DockEdge::Bottom, button, work, (276, 500), (margin, margin));
                 let shown = rect(menu.left + margin, menu.top + margin, menu.right - margin, menu.bottom - margin);
-                let beside = cascade_placement(DockEdge::Bottom, (shown, plate), work, (216, 200), (margin, 4, 16));
+                let beside = cascade_placement((DockEdge::Bottom, None), (shown, plate), work, (216, 200), (margin, 4, 16));
                 for placed in [menu, beside] {
                     assert!(placed.bottom - margin <= plate, "{band_top} {left}: {placed:?}");
                 }

@@ -8,6 +8,10 @@
 
 // Submodules.
 #[cfg(test)]
+mod app_entries_picture_tests;
+#[cfg(test)]
+mod app_entries_words_tests;
+#[cfg(test)]
 mod app_name_reads_tests;
 #[cfg(test)]
 mod dock_reads_tests;

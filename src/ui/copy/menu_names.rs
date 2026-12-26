@@ -49,6 +49,10 @@ pub const WINDOW_MINIMIZE: TextKey = TextKey::new("window_menu.minimize");
 pub const WINDOW_MAXIMIZE: TextKey = TextKey::new("window_menu.maximize");
 pub const WINDOW_SNAP_LEFT: TextKey = TextKey::new("window_menu.snap_left");
 pub const WINDOW_SNAP_RIGHT: TextKey = TextKey::new("window_menu.snap_right");
+/// The one line of an app's own menu that holds nothing.
+pub const NOTHING_HERE: TextKey = TextKey::new("window_menu.nothing_here");
+/// Under the lines of one that did not answer as it opened.
+pub const NOT_ANSWERING: TextKey = TextKey::new("window_menu.not_answering");
 pub const MOVE_TO_SCREEN: TemplateKey<1> = TemplateKey::new("window_menu.move_to_screen", ["number"]);
 
 /// A window button menu's jump list: its headings over Windows' recent and

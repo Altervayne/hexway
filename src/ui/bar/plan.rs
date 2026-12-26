@@ -127,8 +127,8 @@ impl Plan {
                 .enumerate()
                 .filter(|(_, module)| footprint(module.kind, spec, compact).is_some())
                 // The chips are placed once the media controls are, and the
-                // app's name after them.
-                .filter(|(_, module)| !matches!(module.kind, ModuleKind::Chip(..) | ModuleKind::AppName(_)))
+                // app's name and menus after them.
+                .filter(|(_, module)| !matches!(module.kind, ModuleKind::Chip(..) | ModuleKind::AppName(_) | ModuleKind::AppEntry(..) | ModuleKind::AppRest(_)))
                 .filter(|(_, module)| !(drop_telemetry && module.kind == ModuleKind::Telemetry))
                 .filter(|(_, module)| !(drop_world && matches!(module.kind, ModuleKind::WorldClocks(_))))
                 .filter(|(_, module)| match module.kind {

@@ -95,6 +95,7 @@ pub(super) fn surfaces() -> Vec<(&'static str, WindowFlyout)> {
         ("hive", WindowFlyout::hive_card(hive, BarStyle::Premium, "work", Catalog::english())),
         ("form", new(FlyoutKind::Capture, form, Some(1))),
         ("name", new(FlyoutKind::Naming, name, Some(1))),
+        ("entries", super::app_menu_lines_tests::menu()),
     ]
 }
 

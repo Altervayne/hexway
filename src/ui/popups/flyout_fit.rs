@@ -155,7 +155,7 @@ impl WindowFlyout {
                     .filter_map(|row| match row {
                         FlyoutRow::Action { label, action, .. } => {
                             let opens = if action.opens_submenu() { OPENS_ROOM } else { 0.0 };
-                            Some(measure(label, TextStyle::Body) + opens + self.shortcut_room(*action, measure))
+                            Some(measure(label, TextStyle::Body) + opens + self.shortcut_room(*action, measure) + self.line_room(*action, measure))
                         }
                         FlyoutRow::Note { text } => Some(measure(text, TextStyle::Caption)),
                         FlyoutRow::JumpHeader { name, .. } => Some(measure(name, TextStyle::Body)),

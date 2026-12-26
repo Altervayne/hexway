@@ -4,13 +4,24 @@
 //! it changes. An app window of Hexway's own is named as any other; its bars,
 //! Start, menus and notices are not, and leave the name of what they opened
 //! over. With no top bar there is nothing to follow. The menu the name
-//! opens is in `open_menu`, what its rows do in `window_acts`.
+//! opens is in `open_menu`, what its rows do in `window_acts`; the app's own
+//! menus after the name are read by `menu_follow` and open in `entry_menu`.
 
 // Submodules.
+mod entry_choice;
+mod entry_lines;
+mod entry_menu;
+mod entry_use;
 mod menu_facts;
+mod menu_follow;
+mod menu_reads;
+mod menu_use;
+mod menu_worker;
 mod open_menu;
 mod own_window;
 mod window_acts;
+
+pub(in crate::app) use menu_worker::AppMenusWorker;
 
 // -- Crate Imports --
 use super::AppState;
@@ -26,7 +37,7 @@ use own_window::OwnNamed;
 
 /// A window as it was when a bar named it: a handle used again is another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct NamedWindow {
+pub(in crate::app) struct NamedWindow {
     window: ForeignWindow,
     generation: u32,
 }
@@ -52,6 +63,9 @@ pub(in crate::app::state) struct AppMenus {
     /// The window each top bar names.
     named: Vec<(WindowHandle, Named)>,
     open: Option<open_menu::OpenMenu>,
+    /// The menu bars of the windows named, and the use of one under way.
+    reads: menu_reads::MenuReads,
+    used: menu_use::MenuUse,
     /// The windows a menu sent to a place, until the arranger answers.
     placing: Vec<NamedWindow>,
     order: StandingOrder,
@@ -72,7 +86,7 @@ impl AppState {
                 continue;
             }
             let handle = self.bars[index].handle;
-            let open = self.app_menu_open(handle);
+            let open = self.open_part(handle);
             let screen = &self.bars[index].monitor_device_name;
             let entry = self.named_on(screen, &mut order);
             let own = fronts.named(|own| self.own_stands_on(own, screen), entry.map(|entry| entry.last_active));
@@ -83,15 +97,18 @@ impl AppState {
             };
             let (named, name) = shown.unzip();
             self.app_menus.named.extend(named.map(|named| (handle, named)));
+            let entries = self.menu_words_of(named);
             let core = self.render_device.text_core();
-            let measure = |name: &str| core.measure_context().measure_text(name, APP_NAME_TEXT).width;
-            if self.bars[index].bar.follow_app(open, name, measure) {
+            let width = |words: &str, style| core.measure_context().measure_text(words, style).width;
+            let followed = self.bars[index].bar.follow_app_entries(entries, width);
+            if self.bars[index].bar.follow_app(open, name, |name| width(name, APP_NAME_TEXT)) || followed {
                 handle.invalidate_all();
             }
         }
         order.end_pass(self.hives.switch.is_none());
         self.app_menus.order = order;
         self.app_menus.fronts = fronts;
+        self.follow_menu_reads();
     }
 
     /// The window of another program a top bar on `screen` names.

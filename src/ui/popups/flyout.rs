@@ -12,6 +12,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::app_menu_lines::AppLine;
 use super::card_toolbar::ToolbarPointer;
 use super::cards::{CardLayout, CardRows, PreviewSource, close_of};
 use super::flyout_fit::FittedText;
@@ -102,6 +103,9 @@ pub struct WindowFlyout {
     pub(super) well: bool,
     /// Each jump list item's own icon, by the place its rows name it by.
     pub(super) jump_icons: Vec<Option<IconOf>>,
+    /// What the lines of an app's own menus carry, by the place their rows
+    /// name them by.
+    pub(super) app_lines: Rc<Vec<AppLine>>,
     /// What its last frame drew with on glass, `None` on an opaque ground.
     pub(super) glass: Option<Rc<GlassPanel>>,
 }
@@ -148,6 +152,7 @@ impl WindowFlyout {
             jump_rows: false,
             well: false,
             jump_icons: Vec::new(),
+            app_lines: Rc::default(),
             glass: None,
         };
         flyout.selected = start_on

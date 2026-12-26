@@ -8,7 +8,7 @@ use crate::config::{HotkeyChord, SettingKey, store_from_text};
 
 #[test]
 fn the_dock_s_settings_travel_with_the_look() {
-    let theirs = store_from_text("[dock]\nstart = corner\nmagnification = off\nroom = stays\nshelf = on\n");
+    let theirs = store_from_text("[dock]\nstart = corner\nmagnification = off\nroom = stays\nshelf = on\napp_menus = on\n");
     let text = export_bundle(&theirs, &[BundlePart::Look], &[], None, "2026-01-01").text;
     assert!(text.contains("start = corner") && text.contains("magnification = off") && text.contains("room = stays"), "{text}");
     let mine = store_from_text("");
@@ -17,6 +17,7 @@ fn the_dock_s_settings_travel_with_the_look() {
     assert_eq!(after.setting_text(SettingKey::Magnification).as_deref(), Some("off"));
     assert_eq!(after.setting_text(SettingKey::DockRoom).as_deref(), Some("stays"));
     assert_eq!(after.setting_text(SettingKey::Shelf).as_deref(), Some("on"));
+    assert_eq!(after.setting_text(SettingKey::AppMenus).as_deref(), Some("on"));
 }
 
 #[test]

@@ -42,6 +42,9 @@ impl WorkerSupervisor {
         if let Some(jump_lists) = &self.jump_lists {
             jump_lists.worker.signal_stop();
         }
+        if let Some(app_menus) = &self.app_menus {
+            app_menus.worker.signal_stop();
+        }
         if let Some(arranger) = &self.arranger {
             arranger.worker.signal_stop();
         }
@@ -100,6 +103,9 @@ impl WorkerSupervisor {
         }
         if let Some(jump_lists) = &mut self.jump_lists {
             jump_lists.worker.finish_by(deadline);
+        }
+        if let Some(app_menus) = &mut self.app_menus {
+            app_menus.worker.finish_by(deadline);
         }
         if let Some(arranger) = &mut self.arranger {
             arranger.worker.finish_by(deadline);

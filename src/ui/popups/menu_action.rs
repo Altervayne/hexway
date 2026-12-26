@@ -129,6 +129,10 @@ pub enum MenuAction {
     JumpRemove(u16),
     /// The menu of the window a top bar names: one of its rows.
     Window(WindowAct),
+    /// A line of one of the app's own menus, by its place among the lines the
+    /// menu knows: one that does something, and one that opens a submenu.
+    AppLine(u16),
+    AppSubmenu(u16),
 }
 
 impl MenuAction {
@@ -152,6 +156,6 @@ impl MenuAction {
 
     /// Whether the row opens a submenu beside the menu.
     pub fn opens_submenu(self) -> bool {
-        matches!(self, MenuAction::QuickLink(QuickLinkItem::ShutDownOrSignOut) | MenuAction::JumpMore(_))
+        matches!(self, MenuAction::QuickLink(QuickLinkItem::ShutDownOrSignOut) | MenuAction::JumpMore(_) | MenuAction::AppSubmenu(_))
     }
 }

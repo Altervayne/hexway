@@ -1,7 +1,8 @@
 //! The name of the app in front on a top bar's screen, in semibold with a
 //! chevron after it: the whole of it opens the menu of that app's window, on
 //! the press. As wide as its words; a name longer than its room is cut, the
-//! chevron staying, alone when no letters fit.
+//! chevron staying, alone when no letters fit. Before the app's own menus it
+//! is whole and has no chevron, and opens the same menu.
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -11,7 +12,7 @@ use std::rc::Rc;
 use crate::render::{Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::bar::WidgetFrame;
 use crate::ui::glyphs::glyph_tools::CHEVRON_DOWN;
-use crate::ui::widget::{Widget, WidgetAction};
+use crate::ui::widget::{AppMenuPart, Widget, WidgetAction};
 
 /// The style the name is drawn in.
 pub const APP_NAME_TEXT: TextStyle = TextStyle::BarValue;
@@ -45,6 +46,11 @@ impl AppName {
     pub fn text(&self) -> &str {
         &self.text
     }
+
+    /// The room of a whole name `full` wide without its chevron.
+    pub(in crate::ui) fn without_chevron(full: f32) -> f32 {
+        full - CHEVRON_GAP - CHEVRON
+    }
 }
 
 pub(in crate::ui) struct AppNameCell {
@@ -63,7 +69,7 @@ impl Widget for AppNameCell {
     }
 
     fn on_click(&self) -> WidgetAction {
-        WidgetAction::OpenAppMenu
+        WidgetAction::OpenAppMenu(AppMenuPart::Name)
     }
 
     fn draw(&self, context: &mut RenderContext<'_>, frame: &WidgetFrame<'_>) -> Result<(), RenderError> {
@@ -75,6 +81,11 @@ impl Widget for AppNameCell {
         let finish = if frame.look.spec.is_console() { GlyphFinish::Square } else { GlyphFinish::Round };
         let bounds = frame.bounds;
         let middle = (bounds.top + bounds.bottom) / 2.0;
+        // Its compact footprint: the app's own menus follow it.
+        if frame.compact {
+            let room = LogicalRect { left: bounds.left + INSET, top: middle - LINE / 2.0, right: bounds.right - INSET, bottom: middle + LINE / 2.0 };
+            return context.draw_text(&name.text, APP_NAME_TEXT, room, ink, TextAlignment::Leading);
+        }
         let chevron = LogicalRect {
             left: bounds.right - INSET - CHEVRON,
             top: middle - CHEVRON / 2.0,

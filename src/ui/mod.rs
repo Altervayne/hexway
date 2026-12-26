@@ -49,7 +49,7 @@ pub use bar::{
 #[cfg(test)]
 pub(crate) use popups::LINK_ROWS;
 pub use popups::JUMP_HEIGHTS;
-pub use popups::{AppMenuFacts, OtherScreen, Side, WindowAct, WindowBar, app_menu_rows};
+pub use popups::{AppLine, AppMenuFacts, MenuWalk, OtherScreen, Side, WindowAct, WindowBar, app_menu_rows};
 pub use popups::{HoverAt, HoverStep, QuickLinkFacts, QuickLinkItem, QuickLinkScope, hover_step, quick_link_rows};
 pub use popups::{
     CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,
@@ -169,7 +169,7 @@ pub use hover_card::{
 pub use status::{AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS, PreviewSource};
 pub use settings::copy as settings_copy;
-pub use widget::{QuickAction, WidgetAction};
+pub use widget::{AppMenuPart, QuickAction, WidgetAction};
 pub use widgets::MediaPart;
 pub use widgets::{ClockReading, StartPicture, WorldReading};
 

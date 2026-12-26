@@ -13,7 +13,7 @@ use super::tray::{TrayCell, TrayChevron};
 use super::{clock_state, module_order, status_state};
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
-    AppNameCell, BarChipCell, Bell, Clock, ClockReading, HistoryButton, Indicator, MediaChip, StartButton, StartPicture, StatusCluster,
+    AppEntryCell, AppNameCell, BarChipCell, Bell, Clock, ClockReading, HistoryButton, Indicator, MediaChip, StartButton, StartPicture, StatusCluster,
     Telemetry, TelemetryCells, WorldClocks,
 };
 
@@ -41,7 +41,8 @@ pub(super) fn build_zones(
     if spec.is_top_bar() {
         super::top_bar::clock_last(&mut drawn[2].1);
         let named = status.app_name.borrow().as_ref().map(|name| ModuleKind::AppName(name.full));
-        drawn[0].1.extend(named);
+        let entries = named.is_some().then(|| super::app_entries::entry_kinds(&status.app_entries.borrow()));
+        drawn[0].1.extend(named.into_iter().chain(entries.into_iter().flatten()));
     }
     drawn.map(|(_, kinds)| {
         kinds
@@ -66,6 +67,9 @@ pub(super) fn build_zones(
                     ModuleKind::RecordingDot => Box::new(RecordDotCell),
                     ModuleKind::Chip(kind, _) => Box::new(BarChipCell::new(kind, Rc::clone(&status.chips))),
                     ModuleKind::AppName(_) => Box::new(AppNameCell::new(Rc::clone(&status.app_name))),
+                    ModuleKind::AppEntry(..) | ModuleKind::AppRest(_) => {
+                        Box::new(AppEntryCell::new(super::app_entries::part_of(kind)?, Rc::clone(&status.app_entries)))
+                    }
                     _ => return None,
                 };
                 Some((kind, widget))

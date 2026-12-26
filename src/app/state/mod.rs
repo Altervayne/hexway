@@ -200,4 +200,6 @@ pub use live_settings::StartupSettings;
 pub(in crate::app) use icon_trace::{Milestone, milestone};
 #[cfg(test)]
 pub(in crate::app) use status::BLUETOOTH_QUIT_WAIT;
-pub(super) use {calendar::AgendaWorker, setup::{SetupIoWorker, SignInWorker}, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}, window_facts::WindowFactsWorker, flyout::JumpLists};
+#[cfg(test)]
+pub(crate) use flyout::{cascade_place::cascade_placement, leading_place::leading_placement};
+pub(super) use {calendar::AgendaWorker, setup::{SetupIoWorker, SignInWorker}, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}, window_facts::WindowFactsWorker, flyout::JumpLists, app_menu::AppMenusWorker};

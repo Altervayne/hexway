@@ -160,7 +160,7 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
             indicator_main(spec, IndicatorKind::Microphone)
         }
         ModuleKind::Chip(_, size) => f32::from(size.full),
-        ModuleKind::AppName(full) => f32::from(full),
+        ModuleKind::AppName(full) | ModuleKind::AppEntry(_, full) | ModuleKind::AppRest(full) => f32::from(full),
         // The media controls sit in the centre zone, at the ladder's length.
         ModuleKind::WindowList | ModuleKind::Media => return None,
     };

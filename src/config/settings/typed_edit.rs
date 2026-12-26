@@ -56,6 +56,7 @@ pub enum Edit {
     Magnification(bool),
     DockRoom(DockRoom),
     Shelf(bool),
+    AppMenus(bool),
     StepHotkey(HotkeySetting),
     RingSideButton(SideButton),
     RingShape(crate::ring::Shape),
@@ -263,6 +264,7 @@ impl Edit {
             Edit::LockLayout(on)
             | Edit::Magnification(on)
             | Edit::Shelf(on)
+            | Edit::AppMenus(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)
             | Edit::MinimizedPreviews(on)

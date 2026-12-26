@@ -66,9 +66,20 @@ pub enum WidgetAction {
     CallRunChip,
     /// Bring the watched window forward, from a top bar's watch cell.
     ShowWatched,
-    /// The menu of the window a top bar names, from the name: it opens on the
-    /// press, and the click does nothing more.
-    OpenAppMenu,
+    /// A menu of the window a top bar names, from its name or one of its own
+    /// entries: it opens on the press, and the click does nothing more.
+    OpenAppMenu(AppMenuPart),
+}
+
+/// What of a top bar opens a menu of the window it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppMenuPart {
+    /// The name: the window's menu.
+    Name,
+    /// The entry of the app's own menu bar shown at this place.
+    Entry(u8),
+    /// The double arrow: the entries with no room of their own.
+    Rest,
 }
 
 // ################

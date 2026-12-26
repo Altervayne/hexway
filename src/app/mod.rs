@@ -49,6 +49,8 @@ mod workers;
 // Re-exported for the programs built on the library.
 pub use standalone::{AppRole, run_module};
 pub use state::{AppState, StartupSettings};
+#[cfg(test)]
+pub(crate) use state::{cascade_placement, leading_placement};
 pub use guardian::guard_hexway;
 pub use installer::run_setup;
 pub use launch_mode::{LaunchMode, launch_mode};

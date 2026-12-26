@@ -16,4 +16,5 @@ pub use super::foreign::{
     WindowPresence, switch_target_presence, window_presence, window_presence_bits,
     PlacedWatch, is_maximized, own_window_dragged, standing_frame, take_placed_windows,
 };
+pub use super::foreign::{MenuChoice, MenuEntry, MenuHeld, MenuSession, MenuStep, MenuTrouble, read_app_menu};
 pub use super::foreign::{LivePeek, ShellSurfaceKind, end_any_peek, traced_foreground, traced_window_of};

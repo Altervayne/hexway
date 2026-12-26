@@ -138,6 +138,9 @@ impl AppState {
         if matches!(key, FlyoutKey::Field { key: StartKey::ContextMenu, .. }) && self.open_jump_cascade(None, false) {
             return;
         }
+        if self.walk_app_menu(key) {
+            return;
+        }
         let Some(flyout) = &mut self.flyout.flyout else {
             return;
         };

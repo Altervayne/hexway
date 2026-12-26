@@ -39,9 +39,15 @@ impl WindowFlyout {
             FlyoutRow::Action { action, .. } => action.window_act(),
             _ => None,
         };
-        let label_end = match act {
-            Some(act) => self.draw_window_act(context, palette, (act, enabled, self.selected == Some(index)), head)?,
-            None => head.right - if opens { 8.0 + CHEVRON } else { 8.0 },
+        let marked = self.selected == Some(index);
+        let line = match &self.rows[index] {
+            FlyoutRow::Action { action, .. } => self.app_line(*action).filter(|_| !opens),
+            _ => None,
+        };
+        let label_end = match (act, line) {
+            (Some(act), _) => self.draw_window_act(context, palette, (act, enabled, marked), head)?,
+            (None, Some(line)) => self.draw_app_line(context, palette, (line, enabled, marked), head)?,
+            (None, None) => head.right - if opens { 8.0 + CHEVRON } else { 8.0 },
         };
         let label_box = LogicalRect {
             left: head.left + self.label_inset(),

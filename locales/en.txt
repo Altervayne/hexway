@@ -246,6 +246,18 @@ move_to_screen = Move to screen {number}
 held_by_dialog = {window} cannot close yet: it is waiting for an answer
 # The same, after any other row of that menu. {window}: the window's name.
 act_held_by_dialog = {window} cannot do that yet: it is waiting for an answer
+# The one line of a menu of an app that holds nothing.
+nothing_here = Nothing here
+# Under the lines of an app's menu that did not answer as it opened: they are
+# the ones read before.
+not_answering = Not answering
+# On the run chip, after a line of an app's own menu was chosen and not run.
+# {window}: the app's name. Its menu changed, or the line is out of use now.
+entry_gone = {window} cannot do that now: its menu changed
+# {window}: the app's name. Windows lets nothing of Hexway's through to it.
+entry_refused = {window} takes no commands from Hexway
+# {window}: the app's name. Another window kept the front.
+entry_behind = {window} did not come to the front, so nothing was chosen
 # On the run chip: stored bar pins and Start tiles of a program an installed app
 # runs now open that app, so they keep working after it updates. {count}: how
 # many, one or more.
@@ -539,6 +551,10 @@ shelf.label = File shelf
 shelf.help = A notch in the middle of the main screen's top bar keeps links to your files.
 shelf.keywords = shelf notch files links drop keep top bar dock stash tray mac
 shelf.step = File shelf
+app_menus.label = App menus in the top bar
+app_menus.help = Browsers and most modern apps have none: the window menu stays.
+app_menus.keywords = app menus menu bar file edit view help top bar dock name window classic program mac
+app_menus.step = App menus in the top bar
 bar_style.label = Bar style
 bar_style.help = Premium, the all-in console, or glass for all of Hexway.
 bar_style.keywords = premium console glass transparent transparency translucent aesthetic sci-fi bar look
@@ -5254,6 +5270,12 @@ bluetooth.ending = Ending Hexway from Task Manager, or a crash, cannot.
 pop_out.title = Pop out
 pop_out.hides = The bar hides until you rest the pointer on the edge, or press Start's hotkey.
 pop_out.delays = Reveal delay and Hide delay set how long it waits.
+# The App menus sheet, under its switch on Appearance.
+app_menus.title = App menus in the top bar
+app_menus.classic = An app with a menu bar of its own, such as File, Edit and View, shows it after its name.
+app_menus.none = Many apps, such as browsers and most modern ones, have no menu Hexway can read. They keep the window menu.
+app_menus.elevated = So does an app that runs as administrator.
+app_menus.name = The name opens the window menu for every app.
 
 [start.account]
 # The rows of the menu the person in Start's footer opens. None ever names a

@@ -231,6 +231,10 @@ pub enum ModuleKind {
     /// A top bar's name of the app in front on its screen, by the whole
     /// name's room.
     AppName(u16),
+    /// An entry of that app's own menu bar after the name, by its place, and the
+    /// double arrow for the ones that do not fit, each by its room.
+    AppEntry(u8, u16),
+    AppRest(u16),
 }
 
 // ################

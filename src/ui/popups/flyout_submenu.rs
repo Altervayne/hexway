@@ -9,11 +9,13 @@
 //! decides the rest, by `hover_step`.
 
 // -- Std Imports --
+use std::rc::Rc;
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
 use super::flyout_events::{FlyoutKey, FlyoutOutcome, FlyoutPointer};
+use super::flyout_kind::FlyoutKind;
 use super::menu_action::MenuAction;
 use super::rows::FlyoutRow;
 use crate::render::{LogicalPoint, LogicalRect};
@@ -24,6 +26,8 @@ use crate::ui::start::StartKey;
 pub enum HoverAt {
     /// The menu's row that opens the submenu.
     Opener,
+    /// Another row of an app's own menu that opens one, while one is open.
+    OtherOpener,
     /// Any other of the menu's rows.
     OtherRow,
     Child,
@@ -41,11 +45,12 @@ pub enum HoverStep {
 
 /// What the pointer resting at `at` for the menu delay does, with a submenu
 /// `open` or not: on the opener it opens one, on another of the menu's rows
-/// it closes the open one; on the submenu itself or off both it changes
+/// it closes the open one, and another opener opens its own in its place; on
+/// the submenu itself or off both it changes
 /// nothing, so a slanted trip to the submenu across other rows keeps it.
 pub fn hover_step(open: bool, at: HoverAt) -> HoverStep {
     match (open, at) {
-        (false, HoverAt::Opener) => HoverStep::Open,
+        (false, HoverAt::Opener) | (true, HoverAt::OtherOpener) => HoverStep::Open,
         (true, HoverAt::OtherRow) => HoverStep::Close,
         _ => HoverStep::Keep,
     }
@@ -63,6 +68,10 @@ impl WindowFlyout {
             }
             return self.own_key(key);
         };
+        // Right on a row of the submenu that opens another level goes to it.
+        if let (FlyoutKey::Field { key: StartKey::Right, .. }, Some(index)) = (key, child.selected.filter(|index| child.opens_submenu_at(*index))) {
+            return child.choose(index, false, Instant::now(), false);
+        }
         let closes = match key {
             FlyoutKey::Escape => child.confirm.is_none(),
             FlyoutKey::Field { key: StartKey::Left, .. } => true,
@@ -118,6 +127,7 @@ impl WindowFlyout {
         child.access_cues = self.access_cues;
         child.jump_rows = self.jump_rows;
         child.jump_icons = self.jump_icons.clone();
+        child.app_lines = Rc::clone(&self.app_lines);
         child.room = self.room;
         child.shift = self.shift;
         self.selected = Some(opener);
@@ -179,7 +189,10 @@ impl WindowFlyout {
 
     /// What the pointer at `position` on the surface rests on.
     pub fn hover_at(&self, position: LogicalPoint) -> HoverAt {
-        match self.hovered_row(position) {
+        let row = self.hovered_row(position);
+        let another = |index| self.kind == FlyoutKind::AppMenu && self.opener().is_some_and(|opener| opener != index);
+        match row {
+            Some(index) if self.opens_submenu_at(index) && another(index) => HoverAt::OtherOpener,
             // An item's own cascade counts its item as its opener.
             Some(index) if self.opens_submenu_at(index) || self.opener() == Some(index) => HoverAt::Opener,
             Some(_) => HoverAt::OtherRow,
@@ -188,7 +201,7 @@ impl WindowFlyout {
     }
 
     /// Whether the row at `index` opens a submenu and can.
-    fn opens_submenu_at(&self, index: usize) -> bool {
+    pub(super) fn opens_submenu_at(&self, index: usize) -> bool {
         matches!(self.rows.get(index), Some(FlyoutRow::Action { action, note: None, .. }) if action.opens_submenu())
     }
 }

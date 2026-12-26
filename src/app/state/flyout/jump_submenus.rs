@@ -26,7 +26,7 @@ impl AppState {
 
     /// Whether the open menu has rows that open a submenu beside it.
     pub(in crate::app::state) fn menu_has_submenus(&self) -> bool {
-        self.quick_link_open() || self.jump_menu_open()
+        self.quick_link_open() || self.jump_menu_open() || self.entry_menu_open()
     }
 
     /// The pointer rested on a row that opens a submenu: open it.
@@ -36,8 +36,10 @@ impl AppState {
         }
         let rows = self.flyout.flyout.as_ref().map(|flyout| flyout.rows());
         let rested = self.flyout.submenu.hover.0.and_then(|row| rows?.get(row));
-        if let Some(FlyoutRow::Action { action: MenuAction::JumpMore(index), .. }) = rested {
-            self.open_jump_more(*index, false);
+        match rested {
+            Some(FlyoutRow::Action { action: MenuAction::JumpMore(index), .. }) => self.open_jump_more(*index, false),
+            Some(FlyoutRow::Action { action: MenuAction::AppSubmenu(line), .. }) => self.open_entry_submenu(*line, false),
+            _ => {}
         }
     }
 

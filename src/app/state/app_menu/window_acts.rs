@@ -69,11 +69,11 @@ pub(super) fn unplaced_line(outcome: PlaceOutcome, name: &Phrase) -> Option<Phra
 }
 
 impl AppState {
-    /// Run `action` chosen in the menu of the window a top bar names. Returns
+    /// Run `action` chosen in a menu of the window a top bar names. Returns
     /// whether it was the menu's.
     pub(in crate::app::state) fn run_app_menu_choice(&mut self, action: MenuAction) -> bool {
         let MenuAction::Window(act) = action else {
-            return false;
+            return self.run_entry_choice(action);
         };
         let subject = match self.app_menus.open.as_ref().map(|open| open.subject) {
             Some(Named::Own(subject)) => {

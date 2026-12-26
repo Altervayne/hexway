@@ -14,7 +14,7 @@ use crate::platform::{ComApartment, ImagePixels, encode_image};
 use crate::render::theme::Palette;
 use crate::render::{DpiScale, RenderDevice};
 use crate::ui::widgets::AppName;
-use crate::ui::{APP_NAME_TEXT, AppMenuFacts, FlyoutKey, FlyoutKind, OtherScreen, Side, WindowBar, WindowFlyout, app_menu_rows};
+use crate::ui::{APP_NAME_TEXT, AppMenuFacts, AppMenuPart, FlyoutKey, FlyoutKind, OtherScreen, Side, WindowBar, WindowFlyout, app_menu_rows};
 
 /// The usual bar's length and the picture's height, in DIPs.
 const LENGTH: f32 = 1280.0;
@@ -50,7 +50,7 @@ fn scenes() -> Vec<Scene> {
 }
 
 /// Lay `over`, premultiplied, on `under` with its corner at `(left, top)`.
-fn lay_over(under: &mut [u8], width: usize, over: &ImagePixels, (left, top): (i32, i32)) {
+pub(super) fn lay_over(under: &mut [u8], width: usize, over: &ImagePixels, (left, top): (i32, i32)) {
     let row = over.width() as usize * 4;
     for (y, line) in over.bytes().chunks(row).enumerate() {
         for (x, pixel) in line.chunks(4).enumerate() {
@@ -77,7 +77,7 @@ fn draw(device: &RenderDevice, scene: &Scene, (style, palette, dpi): (BarStyle, 
     look.lineup = BarLineup::home(BarModules::of(shown));
     let mut bar = Bar::new(look, Catalog::english());
     bar.set_app_name(scene.app.map(|app| AppName::new(app.to_owned(), measure.measure_text(app, APP_NAME_TEXT).width)));
-    bar.set_app_menu_open(scene.menu.is_some());
+    bar.set_app_menu_open(scene.menu.is_some().then_some(AppMenuPart::Name));
     let band = device
         .draw_pixels_at((pixels(scene.length) as u32, pixels(BAND) as u32), dpi, |context| bar.draw(context, palette))
         .expect("a drawn bar");

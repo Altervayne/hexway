@@ -8,6 +8,9 @@
 //! for a pointer between two of a dock's grown icons, which no event tells of; a
 //! screen tool moves the pointer for a keyboard nudge.
 
+// -- Std Imports --
+use std::cell::Cell;
+
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, HGDIOBJ, HRGN, RGN_OR, SetWindowRgn};
@@ -99,23 +102,50 @@ pub fn set_cursor_position(point: PhysicalPoint) -> bool {
     unsafe { SetCursorPos(point.x, point.y) }.is_ok()
 }
 
+thread_local! {
+    /// The presses of any button that looks on this thread found, and how many
+    /// `buttons_since_look` had told of. Windows tells each press to one look
+    /// alone, so every look counts it for the others.
+    static PRESSES: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
+}
+
+/// Every mouse button now, the two on its side last, with a press since the
+/// last look counted.
+fn look_at_buttons() -> [i16; 5] {
+    let states = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
+        // SAFETY: a plain query of one key's state; the high bit says held and
+        // the low one pressed since the last query.
+        .map(|button| unsafe { GetAsyncKeyState(i32::from(button.0)) });
+    let (counted, told) = PRESSES.get();
+    PRESSES.set((counted.wrapping_add(new_presses(states)), told));
+    states
+}
+
+/// How many buttons went down since the look before the one that read `states`.
+fn new_presses(states: [i16; 5]) -> u32 {
+    states.iter().filter(|state| **state & 1 != 0).count() as u32
+}
+
 /// Whether a mouse button is held down now, whichever hand it is set for.
 pub fn mouse_button_held() -> bool {
-    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON]
-        .into_iter()
-        // SAFETY: a plain query of one key's state; the high bit says held.
-        .any(|button| unsafe { GetAsyncKeyState(i32::from(button.0)) } < 0)
+    look_at_buttons()[..3].iter().any(|state| *state < 0)
 }
 
 /// Whether any mouse button, the two on its side included, is held now, and
 /// whether one is or went down since the last call: a click shorter than the
 /// time between two looks still counts.
 pub fn buttons_since_look() -> (bool, bool) {
-    let states = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
-        // SAFETY: a plain query of one key's state; the high bit says held and
-        // the low one pressed since the last query.
-        .map(|button| unsafe { GetAsyncKeyState(i32::from(button.0)) });
-    (states.iter().any(|state| *state < 0), states.iter().any(|state| *state != 0))
+    let held = look_at_buttons().iter().any(|state| *state < 0);
+    let (counted, told) = PRESSES.get();
+    PRESSES.set((counted, counted));
+    (held, held || counted != told)
+}
+
+/// A number that grows with every press of a mouse button, wherever it lands:
+/// one read later that differs says a button went down in between.
+pub fn button_presses() -> u32 {
+    look_at_buttons();
+    PRESSES.get().0
 }
 
 // #########
@@ -124,7 +154,14 @@ pub fn buttons_since_look() -> (bool, bool) {
 
 #[cfg(test)]
 mod tests {
+    use super::new_presses;
     use crate::platform::{WindowHandle, cursor_position};
+
+    #[test]
+    fn a_press_counts_once_and_a_button_held_since_before_does_not() {
+        assert_eq!(new_presses([0, i16::MIN, 0, 0, 0]), 0, "held");
+        assert_eq!(new_presses([1, i16::MIN | 1, 0, 0, 1]), 3, "gone up again, still down, one on the side");
+    }
 
     #[test]
     fn a_window_is_under_a_point_only_when_windows_names_it_there() {

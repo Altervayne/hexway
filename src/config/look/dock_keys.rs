@@ -1,8 +1,8 @@
 //! The `[dock]` keys of the look layer: where Start sits on a screen in dock
 //! form, whether the dock's icons grow under the pointer, what the dock does
 //! when a window needs its place, whether the top bar carries the file shelf,
-//! and the shortcut that steps the keyboard through them. Both files read them
-//! through here.
+//! whether it shows the menus of the app in front, and the shortcut that steps
+//! the keyboard through them. Both files read them through here.
 
 // -- Crate Imports --
 use super::look_keys::{LayerSource, LookLayer};
@@ -17,6 +17,7 @@ pub(in crate::config) const KEY_DOCK_START: &str = "start";
 pub(in crate::config) const KEY_MAGNIFICATION: &str = "magnification";
 pub(in crate::config) const KEY_DOCK_ROOM: &str = "room";
 pub(in crate::config) const KEY_SHELF: &str = "shelf";
+pub(in crate::config) const KEY_APP_MENUS: &str = "app_menus";
 pub(in crate::config) const KEY_STEP_HOTKEY: &str = "step_hotkey";
 
 /// The shortcut that steps the keyboard through the top bar, the shelf and the
@@ -114,6 +115,7 @@ pub struct DockLayer {
     pub magnification: Option<bool>,
     pub room: Option<DockRoom>,
     pub shelf: Option<bool>,
+    pub app_menus: Option<bool>,
     pub step_hotkey: Option<HotkeySetting>,
 }
 
@@ -125,6 +127,8 @@ pub struct EffectiveDock {
     pub room: DockRoom,
     /// Whether the main screen's top bar carries the file shelf.
     pub shelf: bool,
+    /// Whether a top bar shows the menus of the app in front after its name.
+    pub app_menus: bool,
     pub step_hotkey: HotkeySetting,
 }
 
@@ -134,6 +138,7 @@ impl EffectiveDock {
         magnification: true,
         room: DockRoom::MovesAside,
         shelf: false,
+        app_menus: false,
         step_hotkey: STEP_HOTKEY,
     };
 
@@ -144,6 +149,7 @@ impl EffectiveDock {
             magnification: config.magnification.or(settings.magnification).unwrap_or(Self::DEFAULT.magnification),
             room: config.room.or(settings.room).unwrap_or(Self::DEFAULT.room),
             shelf: config.shelf.or(settings.shelf).unwrap_or(Self::DEFAULT.shelf),
+            app_menus: config.app_menus.or(settings.app_menus).unwrap_or(Self::DEFAULT.app_menus),
             step_hotkey: config.step_hotkey.or(settings.step_hotkey).unwrap_or(Self::DEFAULT.step_hotkey),
         }
     }
@@ -161,7 +167,8 @@ pub(in crate::config) fn read_dock_section(
     layer: &mut LookLayer,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    report_unknown_keys(section, &[KEY_DOCK_START, KEY_MAGNIFICATION, KEY_DOCK_ROOM, KEY_SHELF, KEY_STEP_HOTKEY], diagnostics);
+    let known = [KEY_DOCK_START, KEY_MAGNIFICATION, KEY_DOCK_ROOM, KEY_SHELF, KEY_APP_MENUS, KEY_STEP_HOTKEY];
+    report_unknown_keys(section, &known, diagnostics);
     let fallback = match source {
         LayerSource::ConfigFile => "settings.ini or dock",
         LayerSource::SettingsFile => "dock",
@@ -183,6 +190,7 @@ pub(in crate::config) fn read_dock_section(
         LayerSource::SettingsFile => "off",
     };
     layer.dock.shelf = read_value(section, KEY_SHELF, parse_bool, fallback, diagnostics).map(|(on, _)| on);
+    layer.dock.app_menus = read_value(section, KEY_APP_MENUS, parse_bool, fallback, diagnostics).map(|(on, _)| on);
     let fallback = match source {
         LayerSource::ConfigFile => "settings.ini or ctrl+alt+space",
         LayerSource::SettingsFile => "ctrl+alt+space",
@@ -262,6 +270,13 @@ mod tests {
     }
 
     #[test]
+    fn the_app_s_menus_are_off_until_a_file_turns_them_on() {
+        assert!(!resolved("", "").0.app_menus && !resolved("[dock]\napp_menus = maybe\n", "").0.app_menus);
+        assert!(resolved("[dock]\napp_menus = on\n", "").0.app_menus);
+        assert!(!resolved("[dock]\napp_menus = on\n", "[dock]\napp_menus = off\n").0.app_menus, "config.ini wins");
+    }
+
+    #[test]
     fn the_step_shortcut_has_a_chord_until_a_file_gives_another_or_none() {
         assert_eq!(resolved("", "").0.step_hotkey, STEP_HOTKEY);
         assert_eq!(STEP_HOTKEY.canonical_text(), "ctrl+alt+space");
@@ -280,6 +295,7 @@ mod tests {
             Edit::Magnification(false),
             Edit::DockRoom(DockRoom::AlwaysHides),
             Edit::Shelf(true),
+            Edit::AppMenus(true),
             Edit::StepHotkey(HotkeySetting::Off),
         ] {
             let key = edit.key();
@@ -290,6 +306,7 @@ mod tests {
                 || layer.magnification == Some(false)
                 || layer.room == Some(DockRoom::AlwaysHides)
                 || layer.shelf == Some(true)
+                || layer.app_menus == Some(true)
                 || layer.step_hotkey == Some(HotkeySetting::Off);
             assert!(read, "{key:?}");
         }

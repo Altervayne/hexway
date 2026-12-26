@@ -23,6 +23,16 @@ pub const SHELF: RowCopy = copy(
 )
 .with_step(TextKey::new("settings.row.shelf.step"));
 
+/// The menus of the app in front, after its name in the top bar.
+pub const APP_MENUS: RowCopy = copy(
+    GROUP_DOCK,
+    TextKey::new("settings.row.app_menus.label"),
+    TextKey::new("settings.row.app_menus.help"),
+    TextKey::new("settings.row.app_menus.keywords"),
+)
+.with_step(TextKey::new("settings.row.app_menus.step"))
+.with_detail(&super::sheet_copy::APP_MENUS_SHEET);
+
 /// The ways' names, in the row's order.
 pub const DOCK_ROOM_CHOICES: [TextKey; 4] = [
     TextKey::new("settings.choice.dock_room.moves_aside"),

@@ -15,7 +15,7 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{LogicalPoint, RenderDevice};
 use crate::ui::bar::BarSpec;
-use crate::ui::widget::WidgetAction;
+use crate::ui::widget::{AppMenuPart, WidgetAction};
 use crate::ui::widgets::{AppName, BarChipKind, ChipSize};
 
 const WIDTHS: [f32; 5] = [1024.0, 1280.0, 1366.0, 1920.0, 2560.0];
@@ -133,14 +133,14 @@ fn following_the_app_in_front_measures_and_draws_only_what_changed() {
     let mut bar = Bar::new(top_bar(BarStyle::Premium, true), Catalog::english());
     let never = |_: &str| -> f32 { panic!("measured for nothing") };
     let name = |text: &str| Some(text.to_owned());
-    assert!(!bar.follow_app(false, None, never), "no window, as before");
-    assert!(bar.follow_app(false, name("Notepad"), |_| 50.0));
-    assert!(!bar.follow_app(false, name("Notepad"), never), "the same app");
-    assert!(bar.follow_app(true, name("Notepad"), never), "its menu opened");
-    assert!(!bar.follow_app(true, name("Notepad"), never));
-    assert!(bar.follow_app(true, name("Paint"), |_| 50.0), "as wide, another word");
+    assert!(!bar.follow_app(None, None, never), "no window, as before");
+    assert!(bar.follow_app(None, name("Notepad"), |_| 50.0));
+    assert!(!bar.follow_app(None, name("Notepad"), never), "the same app");
+    assert!(bar.follow_app(Some(AppMenuPart::Name), name("Notepad"), never), "its menu opened");
+    assert!(!bar.follow_app(Some(AppMenuPart::Name), name("Notepad"), never));
+    assert!(bar.follow_app(Some(AppMenuPart::Name), name("Paint"), |_| 50.0), "as wide, another word");
     assert_eq!(bar.app_name().as_deref(), Some("Paint"));
-    assert!(bar.follow_app(false, None, never));
+    assert!(bar.follow_app(None, None, never));
     assert_eq!(bar.app_name(), None);
 }
 
@@ -175,17 +175,17 @@ fn a_press_on_the_name_asks_for_its_menu_and_the_release_does_not() {
         let rect = bar.app_name_anchor().expect("a name");
         let on = LogicalPoint { x: (rect.left + rect.right) / 2.0, y: 1.0 };
         let pressed = bar.on_mouse(PointerEvent::Pressed { position: on });
-        assert_eq!(pressed.pressed_opens, Some(WidgetAction::OpenAppMenu), "{style:?}");
-        assert!(bar.set_app_menu_open(true) && !bar.set_app_menu_open(true));
+        assert_eq!(pressed.pressed_opens, Some(WidgetAction::OpenAppMenu(AppMenuPart::Name)), "{style:?}");
+        assert!(bar.set_app_menu_open(Some(AppMenuPart::Name)) && !bar.set_app_menu_open(Some(AppMenuPart::Name)));
         let name = cell(&bar.layout).expect("a name");
         assert!(bar.state_for(&name).open && bar.state_for(&name).pressed);
         let released = bar.on_mouse(PointerEvent::Released { position: on });
-        assert_eq!((released.action, released.pressed_opens), (WidgetAction::OpenAppMenu, None));
+        assert_eq!((released.action, released.pressed_opens), (WidgetAction::OpenAppMenu(AppMenuPart::Name), None));
         assert!(bar.state_for(&name).open, "open once the button is up");
 
         // The menu took the pointer: its close ends a press with no release.
         bar.on_mouse(PointerEvent::Pressed { position: on });
-        assert!(bar.set_app_menu_open(false));
+        assert!(bar.set_app_menu_open(None));
         assert!(!bar.state_for(&name).pressed && !bar.state_for(&name).open);
         let beside = LogicalPoint { x: rect.right + 60.0, y: 16.0 };
         assert_eq!(bar.on_mouse(PointerEvent::Pressed { position: beside }).pressed_opens, None);
@@ -217,7 +217,7 @@ fn a_name_of_another_width_has_its_place_again_as_soon_as_the_bar_draws() {
     let device = RenderDevice::new().expect("a render device");
     let mut bar = named_bar(&device, BarStyle::Premium, "Notepad", 1920.0);
     let before = bar.app_name_anchor().expect("a name");
-    assert!(bar.follow_app(false, Some("Hexway settings".to_owned()), |_| 200.0));
+    assert!(bar.follow_app(None, Some("Hexway settings".to_owned()), |_| 200.0));
     assert!(bar.app_name_anchor().is_none(), "not laid out yet");
     paint(&device, &mut bar, 1920.0);
     let after = bar.app_name_anchor().expect("the menu's place, on the same press");

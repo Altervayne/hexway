@@ -35,8 +35,8 @@ use crate::platform::monitor::{ScreenRectangle, enumerate_monitors};
 
 /// Between two looks at what a wait is for.
 const SCALE_POLL: Duration = Duration::from_millis(10);
-/// The longest a maximize waits for the front to pass to a window.
-const FRONT_WAIT: Duration = Duration::from_millis(250);
+/// The longest a wait for the front to pass to a window lasts.
+pub(super) const FRONT_WAIT: Duration = Duration::from_millis(250);
 
 // ###########
 // # Request #
@@ -230,7 +230,7 @@ pub fn wait_for_a_front() {
 }
 
 /// Wait while `none` holds, for `most` at most.
-fn wait_while(none: impl Fn() -> bool, most: Duration) {
+pub(super) fn wait_while(none: impl Fn() -> bool, most: Duration) {
     let deadline = Instant::now() + most;
     while none() && Instant::now() < deadline {
         std::thread::sleep(SCALE_POLL);

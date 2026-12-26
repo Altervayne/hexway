@@ -67,6 +67,9 @@ impl AppState {
             right: bar_bounds.left + scale.logical_to_physical(button.right),
             bottom: bar_bounds.top + scale.logical_to_physical(button.bottom),
         });
+        // The double arrow's menu ends at its cell.
+        let panel = width - 2 * scale.logical_to_physical(WindowFlyout::shadow_margin());
+        let cell = cell.map(|cell| if self.rest_menu_open() { ScreenRectangle { left: cell.right - panel, ..cell } } else { cell });
         let gap = if flyout.kind() == FlyoutKind::AppMenu { OFF_NAME } else { OFF_START };
         let spacing = (scale.logical_to_physical(WindowFlyout::shadow_margin()), scale.logical_to_physical(gap));
         let placement = match (cell, self.chip_menu_anchor(hit, scale)) {

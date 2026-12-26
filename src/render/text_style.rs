@@ -21,6 +21,8 @@ pub enum TextStyle {
     BarValue,
     /// The clock time on a slim vertical bar.
     SlimBarValue,
+    /// The menus of the app a top bar names.
+    BarMenu,
     /// The date and small values.
     Caption,
     CaptionStrong,
@@ -47,13 +49,14 @@ pub enum TextStyle {
 }
 
 impl TextStyle {
-    pub(super) const ALL: [TextStyle; 20] = [
+    pub(super) const ALL: [TextStyle; 21] = [
         TextStyle::Heading,
         TextStyle::Search,
         TextStyle::Body,
         TextStyle::BodyStrong,
         TextStyle::BarValue,
         TextStyle::SlimBarValue,
+        TextStyle::BarMenu,
         TextStyle::Caption,
         TextStyle::CaptionStrong,
         TextStyle::PlateName,
@@ -99,6 +102,7 @@ impl TextStyle {
             TextStyle::BodyStrong => row(FontFamily::Text, 14.0, 20.0, true, false),
             TextStyle::BarValue => row(FontFamily::Text, 14.0, 18.0, true, true),
             TextStyle::SlimBarValue => row(FontFamily::Text, 13.0, 18.0, true, true),
+            TextStyle::BarMenu => row(FontFamily::Text, 13.0, 18.0, false, false),
             TextStyle::Caption => row(FontFamily::Text, 12.0, 16.0, false, true),
             TextStyle::CaptionStrong => row(FontFamily::Text, 12.0, 16.0, true, true),
             TextStyle::PlateName => row(FontFamily::Text, 13.0, 16.0, false, false),

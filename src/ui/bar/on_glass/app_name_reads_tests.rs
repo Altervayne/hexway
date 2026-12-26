@@ -11,7 +11,7 @@ use super::on_glass_tests::{WIDTH, bar_on, every_glass, top_bar};
 use super::picture_tests::{composed, picture, png, wallpaper};
 use crate::render::theme::{GlassBar, contrast_ratio};
 use crate::render::{LogicalPoint, LogicalRect, RenderDevice};
-use crate::ui::APP_NAME_TEXT;
+use crate::ui::{APP_NAME_TEXT, AppMenuPart};
 use crate::ui::bar::Bar;
 use crate::ui::bar::pointer::PointerEvent;
 use crate::ui::widgets::AppName;
@@ -31,7 +31,7 @@ fn named(device: &RenderDevice, glass: &Rc<GlassBar>, state: &str) -> Bar {
     match state {
         "hovered" => drop(bar.on_mouse(PointerEvent::Moved { position })),
         "pressed" => drop(bar.on_mouse(PointerEvent::Pressed { position })),
-        "open" => drop(bar.set_app_menu_open(true)),
+        "open" => drop(bar.set_app_menu_open(Some(AppMenuPart::Name))),
         _ => {}
     }
     bar

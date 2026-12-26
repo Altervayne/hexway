@@ -44,6 +44,7 @@ impl AppState {
         let front = self.follow_press_front(event);
         if matches!(event, MouseEvent::Pressed { .. }) {
             self.end_key_stop(true);
+            self.forget_waiting_menu();
             self.click_check_saw_press(window);
         }
         let taken = if self.on_move_bar_mouse(window, event) {
@@ -64,10 +65,11 @@ impl AppState {
         }
         // Fold the event into the bar in a tight scope, so the bar's borrow ends
         // before Start or an action needs `self`.
-        let outcome = {
+        let (outcome, app_part) = {
             let Some(bar_instance) = self.bar_for(window) else {
                 return;
             };
+            let app_part = bar_instance.bar.hovered_app_part();
             // Convert the physical client point to bar-local DIPs with the surface's
             // stored DPI (not a fresh query), so the hit-test space matches the
             // drawn frame across any brief DPI-change/repaint gap. The wheel goes
@@ -105,10 +107,11 @@ impl AppState {
                 }
                 MouseEvent::Pressed { .. } | MouseEvent::Released { .. } => return,
             };
-            match pointer_event {
+            let outcome = match pointer_event {
                 PointerEvent::Exited => bar_instance.bar.on_leave(bar_instance.pointer_place(), event == MouseEvent::CaptureLost),
                 pointer_event => bar_instance.bar.on_mouse(pointer_event),
-            }
+            };
+            (outcome, app_part)
         };
 
         // Repaint only on a visual transition, keeping idle input churn-free; a
@@ -127,6 +130,11 @@ impl AppState {
             _ => {}
         }
         self.follow_card_hover(window, matches!(event, MouseEvent::Pressed { .. }));
+        if let MouseEvent::Moved { .. } = event {
+            self.slide_app_menu(window, app_part);
+        } else if let MouseEvent::Released { button: MouseButton::Left, .. } = event {
+            self.release_waiting_menu(window);
+        }
         let (dragging, aimed) = self.bar_for(window).map_or((false, false), |instance| {
             (instance.bar.is_dragging(), instance.bar.merge_aim().is_some())
         });
@@ -143,7 +151,7 @@ impl AppState {
         if button {
             trace_click(|| format!("bar {:?} {event:?} over {}: opens {:?}, acts {:?}, press {:?}, click {:?}", self.bar_index(window), traced_foreground(), outcome.pressed_opens, outcome.action, outcome.window_press, outcome.window_click));
         }
-        if outcome.pressed_opens == Some(WidgetAction::OpenAppMenu) {
+        if matches!(outcome.pressed_opens, Some(WidgetAction::OpenAppMenu(_))) {
             self.own_window_took_front();
         }
         let read = |state: &Self| state.app_menu_press(window, outcome.pressed_opens);
@@ -194,6 +202,7 @@ impl AppState {
                 }
             }
             WidgetAction::OpenNotifications => self.click_bell(front),
+            WidgetAction::OpenAppMenu(part) => self.run_bar_command(window, part),
             WidgetAction::None if hands_focus_back(front, false) => self.focus_back_to_app(),
             action => self.dispatch_action(action),
         }

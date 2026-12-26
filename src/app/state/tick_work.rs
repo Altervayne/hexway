@@ -1,7 +1,6 @@
-//! What a host timer's tick and a system event do: each is routed to the
-//! work it names. The message loop's handler hands both here, so adding a
-//! timer or an event never grows the routing by window. A module's own
-//! program reads its allow-list first (`standalone::module_event`).
+//! What a host timer's tick and a system event do. The message loop's handler
+//! hands both here, so a new one never grows the routing by window. A module's
+//! own program reads its allow-list first (`standalone::module_event`).
 
 // -- Crate Imports --
 use super::AppState;
@@ -223,6 +222,7 @@ impl AppState {
             SystemEvent::SessionLocked | SystemEvent::SessionUnlocked | SystemEvent::Suspending => {
                 self.close_ring();
                 self.close_board(true);
+                self.forget_waiting_menu();
                 self.end_key_stop(true);
                 self.stop_shelf_drag();
                 self.on_life_event(event);

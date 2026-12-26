@@ -45,7 +45,7 @@ impl AppState {
         let quick = match action {
             WidgetAction::None
             | WidgetAction::OpenStart
-            | WidgetAction::OpenAppMenu
+            | WidgetAction::OpenAppMenu(_)
             | WidgetAction::OpenCalendar
             | WidgetAction::OpenQuickSettings
             | WidgetAction::OpenMedia
