@@ -4877,6 +4877,7 @@ window_menu.close_all_question[other] = Close all {count} {name} windows? Apps m
 window_menu.close_window = Close window
 window_menu.entry_behind = {window} did not come to the front, so nothing was chosen
 window_menu.entry_gone = {window} cannot do that now: its menu changed
+window_menu.entry_no_answer = {window} cannot do that now: it is not responding
 window_menu.entry_refused = {window} takes no commands from Hexway
 window_menu.held_by_dialog = {window} cannot close yet: it is waiting for an answer
 window_menu.maximize = Maximize

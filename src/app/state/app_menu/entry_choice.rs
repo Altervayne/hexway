@@ -5,8 +5,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::hive_flyout_words::CAPTURE_HUNG;
-use super::super::run_words::{ACT_HELD_BY_DIALOG, ENTRY_BEHIND, ENTRY_GONE, ENTRY_REFUSED};
+use super::super::run_words::{ACT_HELD_BY_DIALOG, ENTRY_BEHIND, ENTRY_GONE, ENTRY_NO_ANSWER, ENTRY_REFUSED};
 use super::entry_menu::OpenEntry;
 use super::menu_worker::MenuRequest;
 use super::{Named, NamedWindow};
@@ -161,7 +160,7 @@ impl AppState {
         let of_window = |key| Phrase::new(key).with_phrase("window", name.clone());
         let line = match trouble {
             MenuTrouble::Held => of_window(ACT_HELD_BY_DIALOG),
-            MenuTrouble::Hung | MenuTrouble::Slow => Phrase::new(CAPTURE_HUNG),
+            MenuTrouble::Hung | MenuTrouble::Slow => of_window(ENTRY_NO_ANSWER),
             MenuTrouble::Gone => of_window(ENTRY_GONE),
             MenuTrouble::Refused => of_window(ENTRY_REFUSED),
             MenuTrouble::Behind => of_window(ENTRY_BEHIND),

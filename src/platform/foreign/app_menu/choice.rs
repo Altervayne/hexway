@@ -4,9 +4,17 @@
 //! looked at again after, and once more right before the entry is sent. Pure:
 //! the steps are the session's.
 
+// -- Std Imports --
+use std::time::Duration;
+
 // -- Crate Imports --
 use super::session::MenuTrouble;
 use super::tree::MenuEntry;
+
+/// The longest a program has, in all, to open the submenus on the way to an
+/// entry a person chose: they wait for that one, so a slow program gets longer
+/// than for a menu merely shown.
+const CHOICE_LIMIT: Duration = Duration::from_secs(2);
 
 /// The entry a person chose, as they saw it.
 #[derive(Clone, PartialEq, Eq)]
@@ -31,7 +39,8 @@ pub(super) trait ChoiceSteps {
     fn has_front(&self) -> bool;
     /// Open the submenus on the way to `choice` anew, while each entry on it
     /// says what it did, and read the entry there, with the menu it is in.
-    fn read_anew(&mut self, choice: &MenuChoice) -> Result<(isize, MenuEntry), MenuTrouble>;
+    /// The program has `within` to answer all of it.
+    fn read_anew(&mut self, choice: &MenuChoice, within: Duration) -> Result<(isize, MenuEntry), MenuTrouble>;
     fn post(&mut self, entry: &MenuEntry, at: (isize, usize)) -> Result<(), MenuTrouble>;
 }
 
@@ -45,7 +54,7 @@ pub(super) fn send(steps: &mut impl ChoiceSteps, choice: &MenuChoice) -> Result<
         return Err(MenuTrouble::Behind);
     }
     steps.check()?;
-    let read = steps.read_anew(choice);
+    let read = steps.read_anew(choice, CHOICE_LIMIT);
     steps.close();
     let (menu, entry) = read?;
     if !still_the(&entry, choice) {
@@ -70,7 +79,7 @@ fn still_the(entry: &MenuEntry, choice: &MenuChoice) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{ChoiceSteps, MenuChoice, MenuEntry, MenuTrouble, send, still_the};
+    use super::{CHOICE_LIMIT, ChoiceSteps, Duration, MenuChoice, MenuEntry, MenuTrouble, send, still_the};
 
     fn entry() -> MenuEntry {
         MenuEntry { words: "&Open".to_owned(), command: 7, ..MenuEntry::default() }
@@ -88,12 +97,14 @@ mod tests {
         looked: std::cell::Cell<usize>,
         comes: bool,
         stays: bool,
+        /// How long it takes to open the way to the entry.
+        takes: Duration,
         entry: Result<MenuEntry, MenuTrouble>,
     }
 
     impl Made {
         fn sound() -> Made {
-            Made { taken: Vec::new(), checks: Vec::new(), looked: std::cell::Cell::new(0), comes: true, stays: true, entry: Ok(entry()) }
+            Made { taken: Vec::new(), checks: Vec::new(), looked: std::cell::Cell::new(0), comes: true, stays: true, takes: Duration::ZERO, entry: Ok(entry()) }
         }
 
         fn sent(mut self) -> (Result<(), MenuTrouble>, Vec<&'static str>) {
@@ -120,9 +131,12 @@ mod tests {
             self.stays
         }
 
-        fn read_anew(&mut self, choice: &MenuChoice) -> Result<(isize, MenuEntry), MenuTrouble> {
+        fn read_anew(&mut self, choice: &MenuChoice, within: Duration) -> Result<(isize, MenuEntry), MenuTrouble> {
             assert!(*choice == self::choice());
             self.taken.push("read");
+            if self.takes > within {
+                return Err(MenuTrouble::Slow);
+            }
             self.entry.clone().map(|entry| (30, entry))
         }
 
@@ -163,6 +177,32 @@ mod tests {
             let (sent, taken) = Made { entry: now, ..Made::sound() }.sent();
             assert!(sent == Err(trouble) && !taken.contains(&"post"));
         }
+    }
+
+    #[test]
+    fn a_slow_answer_that_arrives_runs_the_entry_once_and_one_past_the_limit_nothing() {
+        for takes in [Duration::from_millis(400), CHOICE_LIMIT] {
+            let (sent, taken) = Made { takes, ..Made::sound() }.sent();
+            assert_eq!((sent, taken), (Ok(()), vec!["close", "front", "read", "close", "post"]), "{takes:?}");
+        }
+        let (sent, taken) = Made { takes: CHOICE_LIMIT + Duration::from_millis(1), ..Made::sound() }.sent();
+        assert_eq!((sent, taken), (Err(MenuTrouble::Slow), vec!["close", "front", "read", "close"]));
+    }
+
+    #[test]
+    fn a_person_who_moved_on_during_a_slow_answer_runs_nothing() {
+        let slow = || Made { takes: Duration::from_millis(1500), ..Made::sound() };
+        let gone = vec![Ok(()), Ok(()), Err(MenuTrouble::Gone)];
+        for (made, trouble) in [(Made { stays: false, ..slow() }, MenuTrouble::Behind), (Made { checks: gone, ..slow() }, MenuTrouble::Gone)] {
+            let (sent, taken) = made.sent();
+            assert_eq!((sent, taken), (Err(trouble), vec!["close", "front", "read", "close"]));
+        }
+    }
+
+    #[test]
+    fn a_window_windows_calls_hung_is_refused_before_anything_is_sent() {
+        let (sent, taken) = Made { checks: vec![Err(MenuTrouble::Hung)], ..Made::sound() }.sent();
+        assert_eq!((sent, taken), (Err(MenuTrouble::Hung), Vec::new()));
     }
 
     #[test]

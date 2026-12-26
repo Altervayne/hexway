@@ -3,9 +3,9 @@
 //! `WM_INITMENUPOPUP` as each submenu opens, `WM_UNINITMENUPOPUP` as each
 //! closes), so its ticks and disabled entries are fresh, and a chosen entry
 //! goes back as the message its menu asks for. Off the UI thread only: an
-//! opening waits for its answer, a moment at most. A program too busy to
-//! answer in time is asked again the next time; one Windows calls hung, or
-//! that refuses, is sent nothing more.
+//! opening waits for its answer, a moment at most, and a choice longer. A
+//! program too busy to answer in time is asked again the next time; one Windows
+//! calls hung, or that refuses, is sent nothing more.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -26,8 +26,8 @@ use super::front::{has_front, wait_to_be_in_front};
 use super::handles::{ForeignMenus, menu_bar, wants_places};
 use super::tree::{MenuEntry, Menus, read};
 
-/// The longest one message waits for its answer.
-const MESSAGE_LIMIT: u32 = 250;
+/// The longest one message waits for its answer while menus are shown.
+const MESSAGE_LIMIT: Duration = Duration::from_millis(250);
 /// How long opening the menu bar's submenus ahead goes on; the ones left over
 /// are asked as they open.
 const AHEAD_LIMIT: Duration = Duration::from_millis(100);
@@ -66,13 +66,15 @@ pub struct MenuSession {
     told: bool,
     /// Why it is sent nothing more.
     lost: Option<MenuTrouble>,
+    /// When the messages of a choice, all together, are waited for no longer.
+    until: Option<Instant>,
 }
 
 impl MenuSession {
     /// The menu bar of `window` as it stands, told nothing yet.
     pub fn new(window: ForeignWindow) -> Option<MenuSession> {
         let bar = window.is_alive().then(|| menu_bar(window)).flatten()?;
-        Some(MenuSession { window, bar, opened: Vec::new(), told: false, lost: None })
+        Some(MenuSession { window, bar, opened: Vec::new(), told: false, lost: None, until: None })
     }
 
     pub fn window(&self) -> ForeignWindow {
@@ -167,15 +169,16 @@ impl MenuSession {
         }
     }
 
-    /// Send a message of numbers alone and wait for its answer, a moment at
-    /// most.
+    /// Send a message of numbers alone and wait for its answer, as long as
+    /// `time_left` says.
     fn send(&mut self, message: u32, first: isize, second: isize) -> Result<(), MenuTrouble> {
+        let limit = time_left(self.until, Instant::now()).ok_or(MenuTrouble::Slow)?;
         // SAFETY: a message with numbers alone, given up at the time said or
         // when the program does not answer; the last error is this thread's.
         let answer = unsafe {
             SetLastError(WIN32_ERROR(0));
             let flags = SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT;
-            let sent = SendMessageTimeoutW(self.window.handle(), message, WPARAM(first as usize), LPARAM(second), flags, MESSAGE_LIMIT, None);
+            let sent = SendMessageTimeoutW(self.window.handle(), message, WPARAM(first as usize), LPARAM(second), flags, limit, None);
             (sent.0 != 0).then_some(()).ok_or_else(|| GetLastError())
         };
         answer.map_err(|code| {
@@ -215,11 +218,12 @@ impl ChoiceSteps for MenuSession {
         has_front(self.window)
     }
 
-    fn read_anew(&mut self, choice: &MenuChoice) -> Result<(isize, MenuEntry), MenuTrouble> {
+    fn read_anew(&mut self, choice: &MenuChoice, within: Duration) -> Result<(isize, MenuEntry), MenuTrouble> {
         let (last, on_the_way) = choice.path.split_last().ok_or(MenuTrouble::Gone)?;
         if on_the_way.len() != choice.parents.len() {
             return Err(MenuTrouble::Gone);
         }
+        self.until = Some(Instant::now() + within);
         self.tell()?;
         for (place, words) in on_the_way.iter().zip(&choice.parents) {
             let submenu = way_down(&ForeignMenus, self.innermost(), *place, words).ok_or(MenuTrouble::Gone)?;
@@ -242,6 +246,13 @@ impl Drop for MenuSession {
     fn drop(&mut self) {
         self.close_past(0);
     }
+}
+
+/// How long the next message waits, in milliseconds: what is left `until` the
+/// end of a choice, or a message's own limit. None once nothing is left.
+fn time_left(until: Option<Instant>, now: Instant) -> Option<u32> {
+    let left = until.map_or(MESSAGE_LIMIT, |until| until.saturating_duration_since(now));
+    u32::try_from(left.as_millis()).ok().filter(|left| *left > 0)
 }
 
 /// What a message not answered means, by its error and by what Windows says of
@@ -278,7 +289,8 @@ fn message_for(entry: &MenuEntry, (menu, place): (isize, usize), by_place: bool)
 
 #[cfg(test)]
 mod tests {
-    use super::{ERROR_ACCESS_DENIED, MenuEntry, MenuSession, MenuTrouble, Menus, WIN32_ERROR, WM_COMMAND, WM_MENUCOMMAND, message_for, submenu_saying, trouble_of, way_down};
+    use super::{ERROR_ACCESS_DENIED, MenuEntry, MenuSession, MenuTrouble, Menus, WIN32_ERROR, WM_COMMAND, WM_MENUCOMMAND, message_for, submenu_saying, time_left, trouble_of, way_down};
+    use std::time::{Duration, Instant};
     use crate::platform::ForeignWindow;
 
     #[test]
@@ -286,6 +298,15 @@ mod tests {
         let high = MenuEntry { command: 0x1_0007, ..MenuEntry::default() };
         assert_eq!(message_for(&high, (30, 2), false), (WM_COMMAND, 7, 0));
         assert_eq!(message_for(&high, (30, 2), true), (WM_MENUCOMMAND, 2, 30));
+    }
+
+    #[test]
+    fn the_messages_of_a_choice_share_one_limit_and_others_have_their_own() {
+        let now = Instant::now();
+        let until = Some(now + Duration::from_secs(2));
+        let after = |ms| time_left(until, now + Duration::from_millis(ms));
+        assert_eq!([0, 1500, 2000, 2500].map(after), [Some(2000), Some(500), None, None]);
+        assert_eq!(time_left(None, now), Some(250));
     }
 
     #[test]

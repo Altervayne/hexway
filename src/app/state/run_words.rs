@@ -32,9 +32,10 @@ pub(super) const HELD_BY_DIALOG: TemplateKey<1> = TemplateKey::new("window_menu.
 /// The same, asked for anything but to close.
 pub(super) const ACT_HELD_BY_DIALOG: TemplateKey<1> = TemplateKey::new("window_menu.act_held_by_dialog", ["window"]);
 /// A line of an app's own menu that was not sent: another stands in its place or
-/// it is dimmed, the app takes nothing from Hexway, or it did not come to the
-/// front.
+/// it is dimmed, the app did not answer in time, it takes nothing from Hexway,
+/// or it did not come to the front.
 pub(super) const ENTRY_GONE: TemplateKey<1> = TemplateKey::new("window_menu.entry_gone", ["window"]);
+pub(super) const ENTRY_NO_ANSWER: TemplateKey<1> = TemplateKey::new("window_menu.entry_no_answer", ["window"]);
 pub(super) const ENTRY_REFUSED: TemplateKey<1> = TemplateKey::new("window_menu.entry_refused", ["window"]);
 pub(super) const ENTRY_BEHIND: TemplateKey<1> = TemplateKey::new("window_menu.entry_behind", ["window"]);
 

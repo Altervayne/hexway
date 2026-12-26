@@ -254,6 +254,8 @@ not_answering = Not answering
 # On the run chip, after a line of an app's own menu was chosen and not run.
 # {window}: the app's name. Its menu changed, or the line is out of use now.
 entry_gone = {window} cannot do that now: its menu changed
+# {window}: the app's name. It did not answer in time, so nothing was sent to it.
+entry_no_answer = {window} cannot do that now: it is not responding
 # {window}: the app's name. Windows lets nothing of Hexway's through to it.
 entry_refused = {window} takes no commands from Hexway
 # {window}: the app's name. Another window kept the front.
