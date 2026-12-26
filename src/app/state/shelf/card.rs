@@ -74,14 +74,7 @@ impl AppState {
         };
         let measure = self.render_device.text_core().measure_context();
         instance.notch.open(&content, (catalog, &measure), Instant::now());
-        self.shelf.return_to = return_to;
-        instance.handle.set_activatable(true);
-        instance.window.show_activated();
-        instance.handle.take_keyboard_focus();
-        let in_front = instance.handle.is_foreground();
-        // Coming to the front put it over its bar.
-        self.keep_notch_under_its_bar();
-        if !in_front {
+        if !self.bring_card_to_front(return_to) {
             self.close_shelf_card(false);
             // What took the front meanwhile keeps it; where nothing has it,
             // the app that had it does again.
@@ -98,6 +91,22 @@ impl AppState {
         self.refresh_window_lists();
     }
 
+    /// Give the open card's window the front and the keyboard, the front to go
+    /// back to `return_to`. Returns whether it has them.
+    pub(super) fn bring_card_to_front(&mut self, return_to: Option<ForeignWindow>) -> bool {
+        let Some(instance) = self.shelf.notch.as_ref() else {
+            return false;
+        };
+        self.shelf.return_to = return_to;
+        instance.handle.set_activatable(true);
+        instance.window.show_activated();
+        instance.handle.take_keyboard_focus();
+        let in_front = instance.handle.is_foreground();
+        // Coming to the front put it over its bar.
+        self.keep_notch_under_its_bar();
+        in_front
+    }
+
     /// Close the card. With `give_back`, the front goes back to the app that
     /// had it, when the card still has it.
     pub(in crate::app::state) fn close_shelf_card(&mut self, give_back: bool) {
@@ -110,6 +119,7 @@ impl AppState {
         instance.notch.fold(Instant::now());
         let handle = instance.handle;
         let return_to = self.shelf.return_to.take();
+        self.shelf.unfocused = false;
         self.shelf.endings.forget();
         self.shelf.close_notice();
         if give_back && handle.is_foreground() {
@@ -130,12 +140,12 @@ impl AppState {
 
     /// The notch's window came to the front, or something else did: a card
     /// that is no longer in front closes, and one that came back stands under
-    /// its bar again.
+    /// its bar again. One a drop opened never was in front.
     pub(in crate::app::state) fn on_shelf_activation(&mut self) {
         let in_front = self.shelf.notch.as_ref().is_some_and(|instance| instance.handle.is_foreground());
         if in_front {
             self.keep_notch_under_its_bar();
-        } else {
+        } else if !self.shelf.unfocused {
             self.close_shelf_card(false);
         }
     }
@@ -153,6 +163,9 @@ impl AppState {
         let Some(instance) = self.shelf.notch.as_mut() else {
             return;
         };
+        if let MouseEvent::Pressed { button: MouseButton::Left, .. } = event {
+            instance.notch.follow_drag_distance(instance.drag_distance());
+        }
         let local = |position| instance.surface.to_bar_local(position);
         let pointer = match event {
             MouseEvent::Moved { position } => CardPointer::Moved(local(position)),
@@ -163,6 +176,10 @@ impl AppState {
             MouseEvent::Pressed { .. } | MouseEvent::Released { .. } => return,
         };
         let outcome = instance.notch.card_pointer(pointer);
+        self.follow_unfocused_card(event);
+        if matches!(pointer, CardPointer::Released(_) | CardPointer::Left) {
+            self.forget_shelf_drag();
+        }
         self.act_on_card_outcome(outcome);
     }
 
@@ -202,6 +219,7 @@ impl AppState {
                 self.take_off_shelf(shown, Notice::Cleared);
             }
             CardAct::Undo => self.undo_on_shelf(),
+            CardAct::Drag(index) => self.ask_to_drag(index),
         }
     }
 }

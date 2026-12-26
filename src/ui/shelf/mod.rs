@@ -12,6 +12,8 @@ mod card;
 mod card_draw;
 mod card_ink;
 #[cfg(test)]
+mod card_drag_tests;
+#[cfg(test)]
 mod card_tests;
 mod cells;
 mod detail;
@@ -22,6 +24,9 @@ mod notch_draw;
 mod notch_tests;
 mod open;
 mod outline;
+mod receive;
+#[cfg(test)]
+mod receive_tests;
 mod skin;
 mod slots;
 mod spring;

@@ -11,12 +11,12 @@ use crate::render::{DpiScale, LogicalRect, LogicalSize};
 use crate::ui::{NotchFrame, ShelfNotch};
 
 /// The function that begins with `name` in `source`.
-fn body<'a>(source: &'a str, name: &str) -> &'a str {
+pub(super) fn body<'a>(source: &'a str, name: &str) -> &'a str {
     let from = &source[source.find(name).unwrap_or_else(|| panic!("{name}"))..];
     &from[..from.find("\n    }\n").expect("its end")]
 }
 
-fn in_order(body: &str, calls: &[&str]) {
+pub(super) fn in_order(body: &str, calls: &[&str]) {
     let mut from = 0;
     for call in calls {
         let at = body[from..].find(call).unwrap_or_else(|| panic!("{call} after {from} in {body}"));

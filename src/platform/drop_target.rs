@@ -142,7 +142,7 @@ impl IDropTarget_Impl for DropTarget_Impl {
 // # Registration #
 // ################
 
-/// A bar registered as a drop target, revoked on drop.
+/// A window registered as a drop target, revoked on drop.
 pub struct DropTargetRegistration {
     window: HWND,
     /// Our own reference to the object; OLE holds another while registered.
@@ -153,13 +153,8 @@ impl DropTargetRegistration {
     /// Register `bar` as a drop target. `None` when OLE refuses it: the bar
     /// works as before, without the drag rest.
     pub fn register(bar: WindowHandle) -> Option<DropTargetRegistration> {
-        let target: IDropTarget = DropTarget { bar }.into();
-        // SAFETY: the bar is a live window of this thread, which OLE serves.
-        match unsafe { RegisterDragDrop(bar.hwnd(), &target) } {
-            Ok(()) => Some(DropTargetRegistration {
-                window: bar.hwnd(),
-                _target: target,
-            }),
+        match DropTargetRegistration::of(bar, DropTarget { bar }.into()) {
+            Ok(registration) => Some(registration),
             Err(error) => {
                 eprintln!(
                     "hexway: a bar could not take drags (hresult 0x{:08X}); dragging a file over \
@@ -169,6 +164,13 @@ impl DropTargetRegistration {
                 None
             }
         }
+    }
+
+    /// Register `target` for `window`, a live window of this thread.
+    pub(super) fn of(window: WindowHandle, target: IDropTarget) -> windows::core::Result<DropTargetRegistration> {
+        // SAFETY: a live window of this thread, which OLE serves.
+        unsafe { RegisterDragDrop(window.hwnd(), &target) }?;
+        Ok(DropTargetRegistration { window: window.hwnd(), _target: target })
     }
 }
 

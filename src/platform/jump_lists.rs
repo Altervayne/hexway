@@ -17,6 +17,7 @@ mod run;
 
 pub use custom::{CustomStamp, custom_stamp, read_custom};
 pub(in crate::platform) use icon::jump_icon;
+pub(in crate::platform) use recent::{id_list_bytes, shell_item};
 pub use recent::{RecentKind, read_recent, remove_recent};
 pub use run::{JumpRun, run_jump_item};
 

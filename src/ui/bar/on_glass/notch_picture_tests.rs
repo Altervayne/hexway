@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::notch_tests::{drawn, lent_bar, looks, notch, opened, visited};
+use super::notch_tests::{drawn, lent_bar, looks, notch, opened, receiving, visited};
 use super::picture_tests::{composed, png, wallpaper};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
@@ -16,8 +16,8 @@ use crate::ui::copy::{SHELF_CLEARED, SHELF_FILES_ONLY};
 use crate::ui::{CardKey, CardNotice, CardPointer, IconOf, NotchFrame, ShelfContent, ShelfFacts, ShelfNotch, ShelfSlot, shelf_detail};
 
 /// What a sheet shows, and how much of the window's height it needs.
-const STAGES: [(&str, f32); 7] =
-    [("rest", 44.0), ("flat", 44.0), ("hover", 74.0), ("card", 222.0), ("keyboard", 222.0), ("cleared", 100.0), ("empty", 100.0)];
+const STAGES: [(&str, f32); 9] =
+    [("receive", 164.0), ("dragged", 222.0), ("rest", 44.0), ("flat", 44.0), ("hover", 74.0), ("card", 222.0), ("keyboard", 222.0), ("cleared", 100.0), ("empty", 100.0)];
 
 /// An icon as a shell gives one: a coloured disc on nothing.
 fn icon(side: u32, key: u64) -> ImagePixels {
@@ -38,6 +38,7 @@ fn files(catalog: &Catalog) -> Vec<ShelfSlot> {
             name: name.to_owned(),
             detail: shelf_detail(facts, (NOW, 0), catalog),
             gone,
+            away: false,
             folder,
             icon: icon.then(|| IconOf::Path(name.to_owned())),
         }
@@ -71,6 +72,12 @@ fn staged(device: &RenderDevice, (style, catalog): (BarStyle, &Catalog), stage: 
             notch
         }
         "hover" => visited(own(3), Duration::from_millis(2000)),
+        "receive" => receiving(device, own(3), catalog),
+        "dragged" => {
+            let mut slots = files(catalog);
+            slots[1].away = true;
+            opened(device, own(3), catalog, &ShelfContent { slots, notice: None })
+        }
         "cleared" => opened(device, own(0), catalog, &ShelfContent { slots: Vec::new(), notice: said(SHELF_CLEARED, true) }),
         "empty" => opened(device, own(0), catalog, &ShelfContent::default()),
         "keyboard" => {

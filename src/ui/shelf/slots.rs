@@ -29,6 +29,8 @@ pub(super) const SLOT_ROUND: f32 = 10.0;
 const REMOVE_ROUND: f32 = 6.0;
 /// How strong the picture of a file that is gone is drawn.
 const GONE: f32 = 0.45;
+/// And how strong all of a slot is while its file is dragged away.
+const AWAY: f32 = 0.4;
 const NAME: TextStyle = TextStyle::CaptionStrong;
 const DETAIL: TextStyle = TextStyle::Caption;
 
@@ -41,6 +43,8 @@ pub struct ShelfSlot {
     pub detail: Vec<String>,
     /// It is not where the link points: dimmed, and it does not open.
     pub gone: bool,
+    /// It is being dragged off the shelf: faint until that ends.
+    pub away: bool,
     pub folder: bool,
     /// Its icon, once something answers there.
     pub icon: Option<IconOf>,
@@ -73,6 +77,8 @@ impl Slot {
     /// Draw it in `bounds`, `lit` with the pointer or the keyboard on it,
     /// `remove` with the pointer on its button.
     pub(super) fn draw(&self, context: &mut RenderContext<'_>, bounds: LogicalRect, ink: &CardInk<'_>, (lit, pressed, remove): (bool, bool, bool)) -> Result<(), RenderError> {
+        let faint = ink.fainter(AWAY);
+        let ink = if self.shown.away { &faint } else { ink };
         if lit {
             ink.fill_plate(context, bounds, SLOT_ROUND, pressed)?;
         }

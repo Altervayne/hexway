@@ -30,6 +30,7 @@ impl AppState {
         // A display change ends every exit at once, an open ring's with it.
         self.close_ring();
         self.close_shelf_card(true);
+        self.stop_shelf_drag();
         self.finish_all_exits();
         let since_open = self.start.opened_at.map(|at| at.elapsed());
         let over_exclusive = self.start.visible && self.start.over_exclusive;

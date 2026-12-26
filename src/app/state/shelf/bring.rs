@@ -82,17 +82,27 @@ impl AppState {
         }
     }
 
-    /// Take what the dialog, the clipboard and the writer left for the shelf.
-    pub(in crate::app::state) fn drain_shelf_files(&mut self) {
-        self.drain_shelf_saves();
-        let pasted = self.shelf.pasted.borrow_mut().take();
-        match pasted.map(pasted_paths) {
-            Some(Ok(paths)) => self.put_on_shelf(paths),
-            Some(Err(notice)) => {
+    /// Put on the shelf what was pasted or dropped, or say why nothing was.
+    /// Returns how many files the shelf keeps of it.
+    pub(super) fn bring_to_shelf(&mut self, brought: Result<Vec<PathBuf>, Notice>) -> usize {
+        match brought {
+            Ok(paths) => self.put_on_shelf(paths),
+            Err(notice) => {
                 (self.shelf.taken_off, self.shelf.notice) = (None, Some(notice));
                 self.show_shelf();
+                0
             }
-            None => {}
+        }
+    }
+
+    /// Take what the dialog, the clipboard, the writer and a drag left for the
+    /// shelf.
+    pub(in crate::app::state) fn drain_shelf_files(&mut self) {
+        self.drain_shelf_saves();
+        self.drain_shelf_drag();
+        let pasted = self.shelf.pasted.borrow_mut().take();
+        if let Some(pasted) = pasted {
+            self.bring_to_shelf(pasted_paths(pasted));
         }
         let picked = self.shelf.picked.borrow_mut().take();
         let Some(picked) = picked else {
@@ -100,7 +110,9 @@ impl AppState {
         };
         self.shelf.asking = false;
         match picked {
-            Ok(paths) => self.put_on_shelf(paths.unwrap_or_default()),
+            Ok(paths) => {
+                self.put_on_shelf(paths.unwrap_or_default());
+            }
             Err(error) => eprintln!("hexway: {error}"),
         }
         // What the dialog held back: a card that lost the front, and a bar

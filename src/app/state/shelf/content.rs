@@ -19,8 +19,8 @@ use crate::locale::Catalog;
 use crate::platform::{PathPresence, SeenFile};
 use crate::render::DpiScale;
 use crate::ui::copy::{
-    SHELF_CLEARED, SHELF_FILES_ONLY, SHELF_FULL, SHELF_NOT_KEPT, SHELF_NOT_READ, SHELF_NOT_SAVED, SHELF_REMOVED,
-    SHELF_UNREAD, without_marks,
+    SHELF_CLEARED, SHELF_FILES_ONLY, SHELF_FULL, SHELF_NOT_DROPPED, SHELF_NOT_KEPT, SHELF_NOT_READ, SHELF_NOT_SAVED, SHELF_REMOVED,
+    SHELF_TEMPORARY, SHELF_UNREAD, without_marks,
 };
 use crate::ui::{CardNotice, IconOf, ShelfContent, ShelfFacts, ShelfSlot, ShelfSummary, shelf_detail};
 
@@ -35,8 +35,11 @@ pub(super) enum Notice {
     FilesOnly,
     Full,
     NotKept,
+    NotDropped,
     NotRead,
     NotSaved,
+    /// A file that was dropped lies where files are deleted later.
+    Temporary,
     /// The shelf's file could not be read yet.
     Unread,
 }
@@ -57,8 +60,10 @@ impl Notice {
             Notice::Removed => catalog.text(SHELF_REMOVED),
             Notice::FilesOnly => catalog.text(SHELF_FILES_ONLY),
             Notice::NotKept => catalog.text(SHELF_NOT_KEPT),
+            Notice::NotDropped => catalog.text(SHELF_NOT_DROPPED),
             Notice::NotRead => catalog.text(SHELF_NOT_READ),
             Notice::NotSaved => catalog.text(SHELF_NOT_SAVED),
+            Notice::Temporary => catalog.text(SHELF_TEMPORARY),
             Notice::Unread => catalog.text(SHELF_UNREAD),
             Notice::Full => return CardNotice { text: catalog.fill(SHELF_FULL, [&MOST_SHELF_FILES.to_string()]), undo: false },
         };
@@ -85,6 +90,7 @@ pub(super) fn slot_of(file: &ShelfFile, seen: Option<SeenFile>, clock: (i64, i64
         name: shown_name(&file.path),
         detail: shelf_detail(facts, clock, catalog),
         gone: facts.missing || facts.drive_absent,
+        away: false,
         folder: presence == PathPresence::Folder,
         icon: answers.then(|| IconOf::Path(file.path.to_string_lossy().into_owned())),
     }
@@ -108,6 +114,11 @@ impl super::ShelfSide {
         self.kept().record.files().nth(index).map(|file| file.path.clone())
     }
 
+    /// The paths of the first `count` files, the latest first.
+    pub(super) fn first_paths(&mut self, count: usize) -> Vec<PathBuf> {
+        self.kept().record.files().take(count).map(|file| file.path.clone()).collect()
+    }
+
     /// The path of every file, the latest first.
     pub(super) fn paths(&mut self) -> Vec<PathBuf> {
         self.kept().record.files().map(|file| file.path.clone()).collect()
@@ -119,7 +130,8 @@ impl super::ShelfSide {
         let record = &self.kept().record;
         let files: Vec<ShelfFile> = record.files().cloned().collect();
         let seen = |path: &Path| self.seen.iter().find(|(looked, _)| looked == path).map(|(_, seen)| *seen);
-        ShelfContent { slots: files.iter().map(|file| slot_of(file, seen(&file.path), clock, catalog)).collect(), notice }
+        let slot = |file: &ShelfFile| ShelfSlot { away: self.dragged.is(&file.path), ..slot_of(file, seen(&file.path), clock, catalog) };
+        ShelfContent { slots: files.iter().map(slot).collect(), notice }
     }
 
     /// The card closed: what it said is over. An undo goes with it, unless the

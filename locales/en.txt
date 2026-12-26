@@ -7038,14 +7038,20 @@ paste = Paste
 clear = Clear
 undo = Undo
 add_title = Add files to the shelf
+# While files are dragged over the notch, on the one tile they land on: two short
+# lines at most.
+keep = Keep on the shelf
 # What just happened, where the name stood, beside those buttons: short too.
-# files_only answers a paste of text or of a picture.
+# files_only answers a paste of text or of a picture, not_dropped a drop.
 cleared = Shelf cleared
 removed = Taken off the shelf
 files_only = Files and folders only
 not_kept = It cannot be kept here
+not_dropped = Could not read the files
 not_read = Could not read the clipboard
 not_saved = Could not save the shelf
+# A dropped file lies in the temp folder, where programs delete their files later.
+temporary = Temporary file: it may disappear
 # The shelf's own list could not be read; also said on the notch at rest.
 unread = Could not read the shelf
 # {limit}: the most files the shelf holds.

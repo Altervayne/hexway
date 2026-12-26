@@ -15,22 +15,22 @@ use crate::locale::{Catalog, offered_languages};
 use crate::render::theme::Palette;
 use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize, MotionScale, RenderDevice, TextStyle};
 use crate::ui::IconOf;
-use crate::ui::copy::{SHELF_CLEARED, SHELF_FILES_ONLY, SHELF_FULL, SHELF_NOT_KEPT, SHELF_NOT_READ, SHELF_NOT_SAVED, SHELF_REMOVED, SHELF_UNREAD};
+use crate::ui::copy::{SHELF_CLEARED, SHELF_FILES_ONLY, SHELF_FULL, SHELF_NOT_KEPT, SHELF_NOT_READ, SHELF_NOT_SAVED, SHELF_NOT_DROPPED, SHELF_REMOVED, SHELF_TEMPORARY, SHELF_UNREAD};
 
 const FRAME: NotchFrame<'static> = NotchFrame { palette: &Palette::CORRIDOR, glass: None, tint: &[] };
 
 fn slot(name: &str) -> ShelfSlot {
     let detail = vec!["1.2 MB, 4 min ago".to_owned(), "4 min ago".to_owned()];
-    ShelfSlot { name: name.to_owned(), detail, gone: false, folder: false, icon: Some(IconOf::Path(format!("C:\\{name}"))) }
+    ShelfSlot { name: name.to_owned(), detail, gone: false, away: false, folder: false, icon: Some(IconOf::Path(format!("C:\\{name}"))) }
 }
 
-fn holding(files: usize) -> ShelfContent {
+pub(super) fn holding(files: usize) -> ShelfContent {
     ShelfContent { slots: (0..files).map(|index| slot(&format!("file {index}.txt"))).collect(), notice: None }
 }
 
 /// An open notch of `content` on a screen `width` wide, and the instant it
 /// rests.
-fn opened(content: &ShelfContent, width: f32, motion: MotionScale) -> (ShelfNotch, Instant) {
+pub(super) fn opened(content: &ShelfContent, width: f32, motion: MotionScale) -> (ShelfNotch, Instant) {
     let device = RenderDevice::new().expect("a render device");
     let mut notch = ShelfNotch::new(false, LogicalSize { width, height: 32.0 });
     notch.follow_motion(motion);
@@ -46,16 +46,16 @@ fn opened(content: &ShelfContent, width: f32, motion: MotionScale) -> (ShelfNotc
     panic!("it never rests");
 }
 
-fn show(notch: &mut ShelfNotch, content: &ShelfContent) {
+pub(super) fn show(notch: &mut ShelfNotch, content: &ShelfContent) {
     let device = RenderDevice::new().expect("a render device");
     assert!(notch.show(content, (Catalog::english(), &device.text_core().measure_context()), Instant::now()));
 }
 
-fn card(notch: &ShelfNotch) -> &ShelfCard {
+pub(super) fn card(notch: &ShelfNotch) -> &ShelfCard {
     notch.card.as_ref().expect("a card")
 }
 
-fn middle(bounds: LogicalRect) -> LogicalPoint {
+pub(super) fn middle(bounds: LogicalRect) -> LogicalPoint {
     LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 }
 }
 
@@ -64,7 +64,7 @@ fn click(notch: &mut ShelfNotch, at: LogicalPoint) -> Option<CardAct> {
     notch.card_pointer(CardPointer::Released(at)).act
 }
 
-fn button(notch: &ShelfNotch, part: CardPart) -> LogicalPoint {
+pub(super) fn button(notch: &ShelfNotch, part: CardPart) -> LogicalPoint {
     middle(card(notch).buttons.iter().find(|button| button.part == part).unwrap_or_else(|| panic!("{part:?}")).bounds)
 }
 
@@ -76,7 +76,7 @@ fn add_files_and_paste_stand_whole_in_every_language_whatever_the_card_says() {
         let catalog = Catalog::bundled(language).expect("bundled");
         let said = |key| catalog.text(key).to_owned();
         let full = catalog.fill(SHELF_FULL, ["50"]);
-        let notices = [said(SHELF_FILES_ONLY), full, said(SHELF_NOT_KEPT), said(SHELF_NOT_READ), said(SHELF_NOT_SAVED), said(SHELF_UNREAD)].map(|text| CardNotice { text, undo: false });
+        let notices = [said(SHELF_FILES_ONLY), full, said(SHELF_NOT_KEPT), said(SHELF_NOT_READ), said(SHELF_NOT_SAVED), said(SHELF_UNREAD), said(SHELF_NOT_DROPPED), said(SHELF_TEMPORARY)].map(|text| CardNotice { text, undo: false });
         let undone = [said(SHELF_CLEARED), said(SHELF_REMOVED), said(SHELF_NOT_SAVED)].map(|text| CardNotice { text, undo: true });
         let all: Vec<_> = std::iter::once(None).chain(notices.into_iter().chain(undone).map(Some)).collect();
         for (width, files) in [(1024.0, 0), (1024.0, 1), (1024.0, 50), (1365.0, 5), (2560.0, 50)] {

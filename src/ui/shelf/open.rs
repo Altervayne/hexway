@@ -66,8 +66,9 @@ impl CardOutcome {
 }
 
 impl ShelfNotch {
+    /// Whether it is open on its card, files dragged over that or not.
     pub fn is_open(&self) -> bool {
-        self.stage == Stage::Open
+        matches!(self.stage, Stage::Open | Stage::Receives { on_card: true })
     }
 
     /// Open at `now` on `content`.
@@ -89,6 +90,12 @@ impl ShelfNotch {
         true
     }
 
+    /// Take how far across and down the pointer goes with a file's slot
+    /// pressed before that drags the file.
+    pub fn follow_drag_distance(&mut self, distance: (f32, f32)) {
+        self.drag_distance = distance;
+    }
+
     /// Bring the first of its files into sight.
     pub fn show_first(&mut self) {
         if let Some(card) = &mut self.card {
@@ -108,24 +115,35 @@ impl ShelfNotch {
 
     /// The pointer did `event` on the open card.
     pub fn card_pointer(&mut self, event: CardPointer) -> CardOutcome {
-        let band = self.band.height;
+        let (band, distance) = (self.band.height, self.drag_distance);
         let Some(card) = self.card.as_mut().filter(|_| self.stage == Stage::Open) else {
             return CardOutcome::NOTHING;
         };
         match event {
             CardPointer::Moved(point) => {
+                if let Some(index) = card.drag_to(point, distance) {
+                    return CardOutcome::asks(Some(CardAct::Drag(index)));
+                }
                 let on = card.part_at(point);
                 let changed = std::mem::replace(&mut card.hovered, on) != on;
                 CardOutcome { redraw: changed, act: None }
             }
-            CardPointer::Left => CardOutcome { redraw: card.hovered.take().is_some() | card.pressed.take().is_some(), act: None },
+            CardPointer::Left => {
+                (card.pressed_at, card.dragged) = (None, false);
+                CardOutcome { redraw: card.hovered.take().is_some() | card.pressed.take().is_some(), act: None }
+            }
             CardPointer::Pressed(point) => {
                 card.pressed = card.part_at(point);
                 (card.hovered, card.focused) = (card.pressed, None);
+                (card.pressed_at, card.dragged) = (Some(point), false);
                 CardOutcome::REDRAW
             }
             CardPointer::Released(point) => {
                 let (on, pressed) = (card.part_at(point), card.pressed.take());
+                card.pressed_at = None;
+                if std::mem::take(&mut card.dragged) {
+                    return CardOutcome::NOTHING;
+                }
                 // On the bar's own row there is only the notch's cell.
                 if pressed.is_none() && on.is_none() && point.y < band {
                     return CardOutcome::asks(Some(CardAct::Close));

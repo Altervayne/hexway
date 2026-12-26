@@ -25,6 +25,7 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::capture::{CopyFailure, open_with_retries};
+use super::file_drag::block_bytes;
 use super::window::WindowHandle;
 use super::{Error, most_recent_error_code};
 
@@ -149,6 +150,13 @@ impl ClipboardBlock {
         }
     }
 
+    /// The block itself, for a data object that frees it.
+    pub(super) fn into_raw(self) -> HGLOBAL {
+        let block = self.0;
+        std::mem::forget(self);
+        block
+    }
+
     /// Hand the block to the open clipboard as `format`.
     pub(super) fn put(self, format: u32) -> Result<(), Error> {
         // SAFETY: a block of this value's own. After a successful call the
@@ -271,16 +279,7 @@ pub fn paste_files(owner: WindowHandle) -> PastedFiles {
     // return. The block is the clipboard's own: read while locked, up to the
     // size it has, and never freed.
     unsafe {
-        let bytes = GetClipboardData(format).ok().and_then(|handle| {
-            let block = HGLOBAL(handle.0);
-            let source = GlobalLock(block) as *const u8;
-            if source.is_null() {
-                return None;
-            }
-            let bytes = std::slice::from_raw_parts(source, GlobalSize(block)).to_vec();
-            let _ = GlobalUnlock(block);
-            Some(bytes)
-        });
+        let bytes = GetClipboardData(format).ok().and_then(|handle| block_bytes(HGLOBAL(handle.0)));
         let _ = CloseClipboard();
         bytes.map_or(PastedFiles::Unread, PastedFiles::List)
     }

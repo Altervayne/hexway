@@ -54,18 +54,22 @@ impl ShelfChange {
     }
 }
 
+/// Put `paths` first. The first new one a full shelf turns away ends the look
+/// at them: that one and all after it count as over, whatever they are, so a
+/// long list is not compared to its end.
 fn put_all(record: &mut ShelfRecord, paths: &[PathBuf], now: i64) -> Taken {
     let (mut taken, mut going) = (Taken::default(), Vec::<&Path>::new());
     let mut held = record.files().count();
-    for path in paths {
+    for (index, path) in paths.iter().enumerate() {
         if !ShelfRecord::holds(path) {
             taken.refused += 1;
-        } else if record.has(path) {
-            going.push(path);
         } else if going.iter().any(|other| super::record::same_path(other, path)) {
             // Named twice in one go.
+        } else if record.has(path) {
+            going.push(path);
         } else if held >= MOST_SHELF_FILES {
-            taken.over += 1;
+            taken.over = paths.len() - index;
+            break;
         } else {
             held += 1;
             going.push(path);
@@ -113,9 +117,9 @@ mod tests {
         let mut record = ShelfRecord::default();
         let all: Vec<String> = (0..MOST_SHELF_FILES - 1).map(|number| format!("{number}")).collect();
         put(&all.iter().map(String::as_str).collect::<Vec<_>>()).apply(&mut record);
-        assert_eq!(put(&["x", "y", "z", "5"]).apply(&mut record), Taken { kept: 2, over: 2, refused: 0 });
+        assert_eq!(put(&["5", "x", "5", "y", "z", "6"]).apply(&mut record), Taken { kept: 2, over: 3, refused: 0 }, "all from the first turned away");
         assert_eq!(record.files().count(), MOST_SHELF_FILES);
-        assert_eq!(names(&record)[..3], ["x", "5", "0"], "nothing that was there went for it");
+        assert_eq!(names(&record)[..3], ["5", "x", "0"], "nothing that was there went for it");
     }
 
     #[test]
@@ -146,7 +150,7 @@ mod tests {
         let text = crate::config::decode::decode(sections.collect::<String>().as_bytes()).expect("text");
         let (mut record, whole) = ShelfRecord::read(&text);
         assert_eq!((record.files().count(), whole), (MOST_SHELF_FILES + 3, true));
-        assert_eq!(put(&["new", "7"]).apply(&mut record), Taken { kept: 1, over: 1, refused: 0 });
+        assert_eq!(put(&["7", "new"]).apply(&mut record), Taken { kept: 1, over: 1, refused: 0 });
         assert_eq!((record.files().count(), names(&record)[0].as_str()), (MOST_SHELF_FILES + 3, "7"));
     }
 }

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::card::{CARD_FOOT, ShelfCard};
 use super::outline::{NOTCH_REST_WIDTH, REST_HEIGHT};
+use super::receive::Tile;
 use super::spring::Spring;
 use super::words::{ShelfSummary, WIDEST, WORDS_FOOT, Words};
 use crate::locale::Catalog;
@@ -18,8 +19,8 @@ use crate::render::{LogicalSize, MeasureContext, MotionScale, Stop};
 
 /// How long the pointer rests on the notch before it says what it holds, and
 /// how long it may leave it for before it folds again.
-const RESTS: Duration = Duration::from_millis(120);
-const LEAVES: Duration = Duration::from_millis(220);
+pub(super) const RESTS: Duration = Duration::from_millis(120);
+pub(super) const LEAVES: Duration = Duration::from_millis(220);
 /// How long the words take to come and to go, and to come where nothing moves
 /// but fades are kept.
 const WORDS_COME: Duration = Duration::from_millis(150);
@@ -51,6 +52,14 @@ pub(super) enum Stage {
     Rest,
     Says,
     Open,
+    /// Files are dragged over it, on the card it is open on or on none.
+    Receives { on_card: bool },
+}
+
+impl Stage {
+    pub(super) fn receives(self) -> bool {
+        matches!(self, Stage::Receives { .. })
+    }
 }
 
 /// The notch and how far it has got.
@@ -63,6 +72,8 @@ pub struct ShelfNotch {
     pub(super) words: Words,
     /// What it opens into, kept while that goes out of sight.
     pub(super) card: Option<ShelfCard>,
+    /// Where files dragged over it land.
+    pub(super) tile: Tile,
     pub(super) stage: Stage,
     /// A maximized window lies under it.
     flat: bool,
@@ -74,9 +85,12 @@ pub struct ShelfNotch {
     pub(super) height: Spring,
     /// The sizes it set out from, which its window holds until it is there.
     pub(super) from: (f32, f32),
-    /// How far the words and the card have come into sight, to 1.
+    /// How far the words, the card and the tile have come into sight, to 1.
     pub(super) said: f32,
     pub(super) opened: f32,
+    pub(super) received: f32,
+    /// How far the pointer goes before a pressed file is dragged.
+    pub(super) drag_distance: (f32, f32),
     motion: MotionScale,
     stepped: Option<Instant>,
 }
@@ -89,6 +103,7 @@ impl ShelfNotch {
             files: 0,
             words: Words::default(),
             card: None,
+            tile: Tile::default(),
             stage: Stage::Rest,
             flat: false,
             turns: None,
@@ -98,6 +113,8 @@ impl ShelfNotch {
             from: (NOTCH_REST_WIDTH, REST_HEIGHT),
             said: 0.0,
             opened: 0.0,
+            received: 0.0,
+            drag_distance: (4.0, 4.0),
             motion: MotionScale::Full,
             stepped: None,
         }
@@ -148,7 +165,7 @@ impl ShelfNotch {
     /// The pointer is on the notch at `now`, or no longer. Returns whether it
     /// draws otherwise.
     pub fn point(&mut self, on: bool, now: Instant) -> bool {
-        if self.pointed == on || self.stage == Stage::Open {
+        if self.pointed == on || self.is_open() || self.stage.receives() {
             return false;
         }
         self.pointed = on;
@@ -169,6 +186,7 @@ impl ShelfNotch {
     pub(super) fn size_of(&self, stage: Stage) -> (f32, f32) {
         match (stage, &self.card) {
             (Stage::Open, Some(card)) => card.hangs(),
+            (Stage::Receives { .. }, _) => Tile::hangs(),
             (Stage::Rest | Stage::Open, _) => (NOTCH_REST_WIDTH, if self.flat { FLAT_HEIGHT } else { REST_HEIGHT }),
             (Stage::Says, _) => {
                 let widest = WIDEST.min(self.band.width - SCREEN_SIDES);
@@ -189,7 +207,7 @@ impl ShelfNotch {
             self.height.land();
         }
         if self.motion == MotionScale::Off {
-            (self.said, self.opened) = self.shown_at_last();
+            (self.said, self.opened, self.received) = self.shown_at_last();
         }
         if self.moves() {
             self.stepped.get_or_insert(now);
@@ -198,19 +216,21 @@ impl ShelfNotch {
         }
     }
 
-    /// How much of the words and of the card shows once it is there.
-    fn shown_at_last(&self) -> (f32, f32) {
-        let shown = |stage| if self.stage == stage { 1.0 } else { 0.0 };
-        (shown(Stage::Says), shown(Stage::Open))
+    /// How much of the words, the card and the tile shows once it is there.
+    fn shown_at_last(&self) -> (f32, f32, f32) {
+        let shown = |shows| if shows { 1.0 } else { 0.0 };
+        (shown(self.stage == Stage::Says), shown(self.stage == Stage::Open), shown(self.stage.receives()))
     }
 
     fn forget_hidden_card(&mut self) {
-        self.card.take_if(|_| self.stage != Stage::Open && self.opened == 0.0);
+        if !self.is_open() && self.opened == 0.0 {
+            self.card = None;
+        }
     }
 
     /// Whether a frame drawn later shows otherwise than the last.
     pub fn moves(&self) -> bool {
-        self.width.moves() || self.height.moves() || (self.said, self.opened) != self.shown_at_last()
+        self.width.moves() || self.height.moves() || (self.said, self.opened, self.received) != self.shown_at_last()
     }
 
     /// Move on to `now`. Returns whether anything changed.
@@ -230,8 +250,8 @@ impl ShelfNotch {
         let comes = if self.motion.travels() { WORDS_COME } else { WORDS_FADE };
         let shift = |over: Duration| time.as_secs_f32() / over.as_secs_f32();
         let toward = |shown: f32, last: f32| if last > 0.0 { (shown + shift(comes)).min(1.0) } else { (shown - shift(WORDS_GO)).max(0.0) };
-        let (said, opened) = self.shown_at_last();
-        (self.said, self.opened) = (toward(self.said, said), toward(self.opened, opened));
+        let (said, opened, received) = self.shown_at_last();
+        (self.said, self.opened, self.received) = (toward(self.said, said), toward(self.opened, opened), toward(self.received, received));
         if !self.moves() {
             self.stepped = None;
             self.forget_hidden_card();

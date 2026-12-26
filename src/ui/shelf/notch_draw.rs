@@ -69,13 +69,18 @@ impl ShelfNotch {
         let outline = self.outline((self.width.value, self.height.value), &skin);
         skin.draw(context, &outline)?;
         let mark = if self.files == 0 { CellMark::Nothing } else { CellMark::Count(self.files) };
-        draw_cells(context, (&[mark], (self.pointed || self.is_open()).then_some(0)), outline.middle, &skin.cells())?;
+        if !self.stage.receives() {
+            draw_cells(context, (&[mark], (self.pointed || self.is_open()).then_some(0)), outline.middle, &skin.cells())?;
+        }
         // Shown only as far down as the notch has come.
         let (middle, half) = (outline.middle, self.width.value / 2.0);
         let shown = LogicalRect { left: middle - half, top: 0.0, right: middle + half, bottom: self.height.value - 2.0 };
         if self.said > 0.0 {
             let width = self.size_of(Stage::Says).0;
             context.with_clip(shown, |context| self.words.draw(context, (middle, width), skin.words(), self.said))?;
+        }
+        if self.received > 0.0 {
+            context.with_clip(shown, |context| self.tile.draw(context, middle, &CardInk::of(&skin, self.received)))?;
         }
         match &self.card {
             Some(card) if self.opened > 0.0 => context.with_clip(shown, |context| card.draw(context, &CardInk::of(&skin, self.opened))),

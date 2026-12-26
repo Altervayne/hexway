@@ -26,6 +26,11 @@ impl<'a> CardInk<'a> {
         CardInk { skin, shown, main: main.with_alpha(main.alpha * shown), quiet: quiet.with_alpha(quiet.alpha * shown) }
     }
 
+    /// The same inks at `share` of their strength.
+    pub(super) fn fainter(&self, share: f32) -> CardInk<'a> {
+        CardInk::of(self.skin, self.shown * share)
+    }
+
     pub(super) fn finish(&self) -> GlyphFinish {
         if self.skin.console { GlyphFinish::Square } else { GlyphFinish::Round }
     }
@@ -37,6 +42,13 @@ impl<'a> CardInk<'a> {
     pub(super) fn fill_plate(&self, context: &mut RenderContext<'_>, bounds: LogicalRect, radius: f32, deep: bool) -> Result<(), RenderError> {
         let veil = if deep { OPEN_VEIL } else { VEIL };
         context.fill_shape(&self.shape(bounds, radius), Fill::Solid(self.main.with_alpha(self.main.alpha * veil)))
+    }
+
+    /// Fill a tile with the accent. Returns the ink of what stands on it.
+    pub(super) fn fill_accent(&self, context: &mut RenderContext<'_>, bounds: LogicalRect, radius: f32) -> Result<Color, RenderError> {
+        let [accent, on] = [self.skin.accent(), self.skin.on_accent()].map(|colour| colour.with_alpha(colour.alpha * self.shown));
+        context.fill_shape(&self.shape(bounds, radius), Fill::Solid(accent))?;
+        Ok(on)
     }
 
     pub(super) fn fill_ground(&self, context: &mut RenderContext<'_>, bounds: LogicalRect, radius: f32) -> Result<(), RenderError> {

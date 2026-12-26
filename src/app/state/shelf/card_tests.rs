@@ -100,7 +100,7 @@ fn a_list_that_could_not_be_read_is_read_again_as_the_card_opens_and_shows_once_
     kept.send(None);
     assert_eq!(kept.hear(answer(&file, false)), Some(Heard { found: true, turned: true, saved: true, notice: None }));
     assert!(!kept.unread && kept.record == file);
-    in_order(body(CARD, "fn open_shelf_card("), &["if !in_front {", "self.look_at_shelf();", "self.read_shelf_again();"]);
+    in_order(body(CARD, "fn open_shelf_card("), &["if !self.bring_card_to_front(return_to) {", "return;", "self.look_at_shelf();", "self.read_shelf_again();"]);
     assert!(body(include_str!("content.rs"), "fn content(").contains("self.notice.or(unread)"));
 }
 
@@ -153,7 +153,8 @@ fn a_window_is_over_the_notch_by_the_screen_its_middle_is_on() {
 fn the_front_is_read_before_the_press_closes_anything_and_given_back_only_by_a_card_that_has_it() {
     let pointer = include_str!("pointer.rs");
     in_order(body(pointer, "fn on_notch_mouse("), &["self.shelf.press = Some(self.front_at_press());", "self.on_bar_mouse_input(bar, event);", "self.open_shelf_card(return_to);"]);
-    in_order(body(CARD, "fn open_shelf_card("), &["set_activatable(true)", "show_activated()", "take_keyboard_focus()", "self.keep_notch_under_its_bar();", "if !in_front {", "self.close_shelf_card(false);", "if !matches!(foreground(), Foreground::Window(_)) {", "self.give_front_back(return_to);", "return;"]);
+    in_order(body(CARD, "fn bring_card_to_front("), &["set_activatable(true)", "show_activated()", "take_keyboard_focus()", "is_foreground()", "self.keep_notch_under_its_bar();"]);
+    in_order(body(CARD, "fn open_shelf_card("), &["if !self.bring_card_to_front(return_to) {", "self.close_shelf_card(false);", "if !matches!(foreground(), Foreground::Window(_)) {", "self.give_front_back(return_to);", "return;"]);
     in_order(body(CARD, "fn close_shelf_card("), &["self.shelf_dialog_up()", ".fold(", "if give_back && handle.is_foreground() {", "self.give_front_back(return_to);", "set_activatable(false)"]);
     assert!(!pointer.contains("set_activatable") && !include_str!("stand.rs").contains("set_activatable"), "closed, it never may");
 }

@@ -14,7 +14,7 @@ use crate::ui::IconRequest;
 use crate::ui::copy::{SHELF_ADD, SHELF_CLEAR, SHELF_EMPTY, SHELF_NAME, SHELF_PASTE, SHELF_UNDO};
 
 /// Where the card starts under the screen's top, its content under the line.
-const TOP: f32 = 43.0;
+pub(super) const TOP: f32 = 43.0;
 /// How high it is with files on the shelf, and with none.
 const HIGH: f32 = 172.0;
 const LINE_HIGH: f32 = 52.0;
@@ -71,6 +71,8 @@ pub enum CardAct {
     Clear,
     Open(usize),
     Remove(usize),
+    /// The file is dragged off the shelf.
+    Drag(usize),
     Close,
 }
 
@@ -92,6 +94,10 @@ pub(super) struct ShelfCard {
     pub(super) scroll: f32,
     pub(super) hovered: Option<CardPart>,
     pub(super) pressed: Option<CardPart>,
+    /// Where the button went down, until it comes up or a drag begins.
+    pub(super) pressed_at: Option<LogicalPoint>,
+    /// A drag began since the button went down: its release is no click.
+    pub(super) dragged: bool,
     /// Where the keyboard is, once a key was used.
     pub(super) focused: Option<CardPart>,
 }
@@ -117,6 +123,8 @@ impl ShelfCard {
             scroll: 0.0,
             hovered: None,
             pressed: None,
+            pressed_at: None,
+            dragged: false,
             focused: None,
         };
         let widest = across - SCREEN_SIDES;
@@ -173,6 +181,7 @@ impl ShelfCard {
     pub(super) fn follow(&mut self, before: &ShelfCard) {
         self.scroll = before.scroll.min(self.longest_scroll());
         (self.hovered, self.focused) = (None, before.focused.and_then(|part| self.nearest(part)));
+        self.dragged = before.dragged;
     }
 
     /// `part`, or what stands in its place once it is gone.
@@ -238,6 +247,21 @@ impl ShelfCard {
         }
         let index = self.in_sight().find(|index| self.run().contains(point) && self.slot_bounds(*index).contains(point))?;
         Some(if remove_button(self.slot_bounds(index)).contains(point) { CardPart::Remove(index) } else { CardPart::Slot(index) })
+    }
+
+    /// The file a move of the pointer to `point` begins to drag: its slot was
+    /// pressed, and the pointer went farther than `distance` across or down. A
+    /// file that is gone is not dragged.
+    pub(super) fn drag_to(&mut self, point: LogicalPoint, distance: (f32, f32)) -> Option<usize> {
+        let (Some(CardPart::Slot(index)), Some(from)) = (self.pressed, self.pressed_at) else {
+            return None;
+        };
+        let went = (point.x - from.x).abs() > distance.0 || (point.y - from.y).abs() > distance.1;
+        if !went || self.slots.get(index).is_none_or(|slot| slot.shown.gone) {
+            return None;
+        }
+        (self.hovered, self.pressed, self.pressed_at, self.dragged) = (None, None, None, true);
+        Some(index)
     }
 
     pub(super) fn act_of(&self, part: CardPart) -> Option<CardAct> {

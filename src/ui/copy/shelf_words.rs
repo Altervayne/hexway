@@ -19,13 +19,19 @@ pub const SHELF_UNDO: TextKey = TextKey::new("shelf.undo");
 /// The caption of the dialog "Add files" opens.
 pub const SHELF_ADD_TITLE: TextKey = TextKey::new("shelf.add_title");
 
+/// What the tile under a drag of files says.
+pub const SHELF_KEEP: TextKey = TextKey::new("shelf.keep");
+
 /// What just happened, said in the place of the name.
 pub const SHELF_CLEARED: TextKey = TextKey::new("shelf.cleared");
 pub const SHELF_REMOVED: TextKey = TextKey::new("shelf.removed");
 pub const SHELF_FILES_ONLY: TextKey = TextKey::new("shelf.files_only");
 pub const SHELF_NOT_KEPT: TextKey = TextKey::new("shelf.not_kept");
+pub const SHELF_NOT_DROPPED: TextKey = TextKey::new("shelf.not_dropped");
 pub const SHELF_NOT_READ: TextKey = TextKey::new("shelf.not_read");
 pub const SHELF_NOT_SAVED: TextKey = TextKey::new("shelf.not_saved");
+/// A dropped file lies in the temp folder.
+pub const SHELF_TEMPORARY: TextKey = TextKey::new("shelf.temporary");
 /// In the place of what the shelf holds while its own list cannot be read.
 pub const SHELF_UNREAD: TextKey = TextKey::new("shelf.unread");
 /// {limit}: the most files the shelf holds.

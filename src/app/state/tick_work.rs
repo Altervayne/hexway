@@ -222,6 +222,7 @@ impl AppState {
             }
             SystemEvent::SessionLocked | SystemEvent::SessionUnlocked | SystemEvent::Suspending => {
                 self.close_ring();
+                self.stop_shelf_drag();
                 self.on_life_event(event);
                 self.weigh_docks();
             }

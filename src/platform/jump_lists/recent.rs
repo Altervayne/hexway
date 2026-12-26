@@ -105,7 +105,7 @@ unsafe fn item_of(object: &IUnknown) -> Option<JumpItem> {
         if list.is_null() {
             return None;
         }
-        let bytes = std::slice::from_raw_parts(list as *const u8, ILGetSize(Some(list)) as usize).to_vec();
+        let bytes = id_list_bytes(list);
         let name = SHGetNameFromIDList(list, SIGDN_NORMALDISPLAY);
         CoTaskMemFree(Some(list as *const core::ffi::c_void));
         let name = name.ok()?;
@@ -115,6 +115,15 @@ unsafe fn item_of(object: &IUnknown) -> Option<JumpItem> {
         id_list_len(&bytes)?;
         Some(JumpItem { title, icon: Some(JumpIcon::Item(bytes.clone())), target: JumpTarget::Item(bytes) })
     }
+}
+
+/// The absolute ID list at `list` as the bytes it is kept in.
+///
+/// # Safety
+/// `list` is a whole list the shell made, live for the call.
+pub(in crate::platform) unsafe fn id_list_bytes(list: *const ITEMIDLIST) -> Vec<u8> {
+    // SAFETY: the caller's contract; the shell measures the list it made.
+    unsafe { std::slice::from_raw_parts(list as *const u8, ILGetSize(Some(list)) as usize).to_vec() }
 }
 
 /// The shell item an absolute ID list kept as `bytes` stands for, when the

@@ -47,6 +47,7 @@ pub(super) enum DwellChange {
 impl AppState {
     /// A drag moved over a bar, left it or was dropped.
     pub(super) fn on_drag_hovered(&mut self) {
+        self.follow_drag_on_notch();
         let Some(hover) = take_drag_hover() else {
             return;
         };

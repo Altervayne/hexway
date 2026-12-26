@@ -98,10 +98,11 @@ impl AppState {
         taken
     }
 
-    /// Put `paths` first on the shelf, as the person asked.
-    pub(super) fn put_on_shelf(&mut self, paths: Vec<PathBuf>) {
+    /// Put `paths` first on the shelf, as the person asked. Returns how many it
+    /// keeps.
+    pub(super) fn put_on_shelf(&mut self, paths: Vec<PathBuf>) -> usize {
         if paths.is_empty() {
-            return;
+            return 0;
         }
         let taken = self.change_shelf(ShelfChange::Put { paths, now: clock_now().0 });
         (self.shelf.taken_off, self.shelf.notice) = (None, Notice::of(taken));
@@ -110,6 +111,7 @@ impl AppState {
         }
         self.show_shelf();
         self.look_at_shelf();
+        taken.kept
     }
 
     /// Take the links to `paths` off the shelf, and offer to undo it.

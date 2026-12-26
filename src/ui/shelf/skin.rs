@@ -190,6 +190,11 @@ impl Skin<'_> {
         self.glass.map_or(self.palette, |glass| &glass.bar).accent
     }
 
+    /// The ink of what stands on the accent.
+    pub(super) fn on_accent(&self) -> Color {
+        self.glass.map_or(self.palette, |glass| &glass.bar).on_accent
+    }
+
     /// The main and the quieter ink of words under the line.
     pub(super) fn words(&self) -> (Color, Color) {
         let palette = self.glass.map_or(self.palette, |glass| &glass.bar);

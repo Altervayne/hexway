@@ -13,9 +13,13 @@ mod card;
 #[cfg(test)]
 mod card_tests;
 mod content;
+mod dragging;
+#[cfg(test)]
+mod drag_tests;
 mod frame;
 mod opening;
 mod pointer;
+mod receiving;
 mod saving;
 mod stand;
 #[cfg(test)]
@@ -32,10 +36,12 @@ use crate::config::TakenOff;
 use crate::error::Error;
 use crate::platform::{
     DropTargetRegistration, ForeignWindow, PastedFiles, PhysicalSize, ScreenRectangle, SeenFile, Window, WindowHandle, create_notch_window,
+    register_file_drop_target,
 };
 use crate::render::{LogicalRect, LogicalSize, RenderDevice, Stop, SurfaceOpacity, WindowSurface};
 use crate::ui::ShelfNotch;
 use content::Notice;
+use dragging::DraggedFile;
 use opening::Endings;
 use saving::Kept;
 
@@ -72,13 +78,16 @@ pub(super) struct ShelfSide {
     asking: bool,
     picked: PickedFiles,
     pasted: Rc<RefCell<Option<PastedFiles>>>,
+    /// The card shows what was dropped, and has not taken the front.
+    unfocused: bool,
+    dragged: DraggedFile,
 }
 
 /// The notch's window and what it draws. Field order is drop order: the
 /// surface releases before its window is destroyed.
 pub(super) struct NotchInstance {
     pub(super) handle: WindowHandle,
-    /// It accepts nothing yet, as the bar under the pointer before it did not.
+    /// It takes files dragged onto it (`receiving`).
     _drop_target: Option<DropTargetRegistration>,
     pub(super) surface: WindowSurface,
     pub(super) glass: GlassStand,
@@ -105,7 +114,7 @@ impl NotchInstance {
         let surface = render_device.create_window_surface(handle, size, dpi, SurfaceOpacity::Translucent)?;
         Ok(NotchInstance {
             handle,
-            _drop_target: DropTargetRegistration::register(handle),
+            _drop_target: register_file_drop_target(handle),
             surface,
             // The bar shows where it comes, on glass of its own or not.
             glass: GlassStand::over_something_shown(),

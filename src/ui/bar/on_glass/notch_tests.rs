@@ -64,9 +64,20 @@ pub(super) fn opened(device: &RenderDevice, mut notch: ShelfNotch, catalog: &Cat
     notch
 }
 
+/// `notch` once files dragged over it have rested there, still.
+pub(super) fn receiving(device: &RenderDevice, mut notch: ShelfNotch, catalog: &Catalog) -> ShelfNotch {
+    let mut now = Instant::now();
+    notch.drag(true, (catalog, &device.text_core().measure_context()), now);
+    while let Some(wait) = notch.wait(now, false) {
+        now += wait;
+        notch.step(now);
+    }
+    notch
+}
+
 /// Four files, one of them gone.
 fn four() -> ShelfContent {
-    let slot = |index| ShelfSlot { name: format!("file {index}.txt"), detail: vec!["12 KB".to_owned()], gone: index == 2, folder: false, icon: None };
+    let slot = |index| ShelfSlot { name: format!("file {index}.txt"), detail: vec!["12 KB".to_owned()], gone: index == 2, away: false, folder: false, icon: None };
     ShelfContent { slots: (0..4).map(slot).collect(), notice: None }
 }
 
@@ -233,5 +244,28 @@ fn a_bar_on_the_notch_s_ground_keeps_every_place_and_leaves_the_notch_its_middle
         for (kind, visual, _) in places(&lent) {
             assert!(visual.right <= 446.0 || visual.left >= 578.0, "{style:?}: {kind:?} stands under the notch's clicks");
         }
+    }
+}
+
+#[test]
+fn the_tile_under_a_drag_reads_and_stays_in_the_window_s_region_in_every_look() {
+    let device = RenderDevice::new().expect("a render device");
+    for (name, style, palette, glass) in looks() {
+        let notch = receiving(&device, notch(&device, style, Catalog::english(), 4), Catalog::english());
+        let frame = NotchFrame { palette: &palette, glass: glass.as_deref(), tint: &[] };
+        let (pixels, [width, _]) = drawn(&device, &notch, &frame, 96);
+        let look = glass.as_ref().map_or(palette, |glass| glass.bar);
+        // In the tile, clear of its glyph and its words.
+        let pixel = &pixels[(50 * width as usize + width as usize / 2 + 30) * 4..][..4];
+        assert_eq!(pixel[3], 255, "{name}: the tile is whole");
+        let shown = |ink: Color| {
+            let [red, green, blue] = [ink.red, ink.green, ink.blue].map(|part| (part * 255.0).round() as u8);
+            contrast_ratio(Rgb8::new(red, green, blue), Rgb8::new(pixel[2], pixel[1], pixel[0]))
+        };
+        assert!(shown(look.on_accent) >= 4.5, "{name}: {:.2}", shown(look.on_accent));
+        let foot = notch.reach(DpiScale::from_dots_per_inch(96), &frame).iter().map(|part| part.bottom).fold(0.0, f32::max);
+        let below = pixels[(foot.ceil() as usize * width as usize) * 4..].chunks_exact(4).map(|pixel| pixel[3]).max();
+        let faint = if glass.as_ref().is_some_and(|glass| glass.finish.beam.is_some()) { 110 } else { 26 };
+        assert!(below.is_some_and(|alpha| alpha <= faint), "{name}: {below:?} under {foot}");
     }
 }

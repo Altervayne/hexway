@@ -87,6 +87,7 @@ impl AppState {
             return;
         }
         self.close_shelf_card(true);
+        self.stop_shelf_drag();
         self.lend_ground(None);
         self.shelf.notch = None;
     }

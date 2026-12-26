@@ -214,6 +214,7 @@ impl Quitting for AppState {
     }
 
     fn end_the_loop(&mut self) {
+        self.stop_shelf_drag();
         self.runs.quit_asked = true;
         self.exit_after_recordings();
     }

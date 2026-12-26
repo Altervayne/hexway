@@ -133,7 +133,7 @@ impl AppState {
     /// whether it was.
     pub(super) fn on_answer_timer(&mut self, window: WindowHandle, timer: TimerId) -> bool {
         if timer != ANSWER_TIMER {
-            return false;
+            return self.on_shelf_drag_timer(window, timer);
         }
         window.stop_timer(ANSWER_TIMER);
         self.open_waiting_file(true);
