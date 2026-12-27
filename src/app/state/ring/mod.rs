@@ -21,6 +21,8 @@ mod opening;
 mod pointer;
 mod resolve;
 #[cfg(test)]
+mod not_added_tests;
+#[cfg(test)]
 mod resolve_tests;
 mod ring_settings;
 #[cfg(test)]

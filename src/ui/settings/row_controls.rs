@@ -87,6 +87,7 @@ impl SettingsView {
                     self.draw_thickness_field(context, palette, track.right + 8.0, bounds, disabled)?;
                 }
             }
+            Control::Switch if self.confirms(id) => self.draw_inline_confirm(context, palette, id, bounds)?,
             Control::Switch | Control::Checkbox => {
                 let on = self.toggled(id);
                 if row.spec.control == Control::Switch {
@@ -155,24 +156,20 @@ impl SettingsView {
             Control::Lines => self.draw_lines(context, palette, row, bounds)?,
             Control::Note | Control::Door(_) => {}
             Control::Value => self.draw_row_value(context, palette, id, bounds)?,
-            Control::Confirm(label) => match self.confirm.as_ref().map(|(row, _)| *row) {
-                Some(confirming) if confirming == id => {
-                    self.draw_inline_confirm(context, palette, id, bounds)?;
-                }
-                _ => {
-                    self.draw_row_button(
-                        context,
-                        palette,
-                        bounds,
-                        RowButton {
-                            label: self.catalog.text(label),
-                            target: Target::Button(id),
-                            kind: ButtonKind::Plain,
-                            disabled,
-                        },
-                    )?;
-                }
-            },
+            Control::Confirm(_) if self.confirms(id) => self.draw_inline_confirm(context, palette, id, bounds)?,
+            Control::Confirm(label) => {
+                self.draw_row_button(
+                    context,
+                    palette,
+                    bounds,
+                    RowButton {
+                        label: self.catalog.text(label),
+                        target: Target::Button(id),
+                        kind: ButtonKind::Plain,
+                        disabled,
+                    },
+                )?;
+            }
             Control::Languages => self.draw_languages(context, palette, bounds, disabled)?,
             Control::Shells => self.draw_shells(context, palette, bounds, disabled)?,
             Control::Radio(labels) => {
@@ -222,6 +219,7 @@ impl SettingsView {
             | Control::HiveEditor
             | Control::Keys
             | Control::Ring
+            | Control::ModuleCards
             | Control::Status => {}
             Control::EdgeCross => self.draw_edge_cross(context, palette, bounds, disabled)?,
             Control::AccountLayouts => self.draw_account_layouts(context, palette, bounds, disabled)?,

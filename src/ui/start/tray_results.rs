@@ -68,6 +68,7 @@ mod tests {
             action: QuickAction::TrayIcon(9),
             confirm: None,
             keywords: String::new(),
+            note: None,
         });
         let lines = find("lock", &start.searched());
         let at = |wanted: &dyn Fn(&ResultLine) -> bool| lines.iter().position(wanted).expect("listed");

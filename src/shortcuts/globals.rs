@@ -34,6 +34,8 @@ pub(crate) enum GlobalShortcut {
     /// Hexsnap's Print Screen: taken while its switch is on and Windows'
     /// own screen capture does not hold the key.
     Snap,
+    /// Hexboard's: opens the clipboard history's panel.
+    Clipboard,
     /// Each hive's.
     Hive,
     /// Each routine's: registered only while the routine can run.
@@ -53,7 +55,7 @@ pub(crate) struct GlobalDef {
 /// Every global shortcut: the chords in the order that settles a clash, and
 /// Print Screen's switch after Hexsnap's chord, which registers on its own
 /// after the chords and settles nothing.
-pub(crate) const GLOBALS: [GlobalDef; 13] = [
+pub(crate) const GLOBALS: [GlobalDef; 14] = [
     global(GlobalShortcut::Start, "hexway.start", Owner::Hexway, KeyFile::Hexway, HotkeySetting::DEFAULT, Some(SettingKey::StartHotkey)),
     global(GlobalShortcut::PutBack, "hexway.put_back", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::HivePutBackHotkey)),
     global(GlobalShortcut::Quiet, "hexway.quiet", Owner::Hexway, KeyFile::Hexway, HotkeySetting::Off, Some(SettingKey::QuietHotkey)),
@@ -64,6 +66,7 @@ pub(crate) const GLOBALS: [GlobalDef; 13] = [
     global(GlobalShortcut::Pick, "hexpick.pick", Owner::Hexpick, KeyFile::Hexpick, HotkeySetting::Off, None),
     global(GlobalShortcut::Capture, "hexsnap.capture", Owner::Hexsnap, KeyFile::Hexsnap, HotkeySetting::Off, None),
     switch(GlobalShortcut::Snap, "hexsnap.print_screen", Owner::Hexsnap, KeyFile::Hexsnap, false, &PRINT_SCREEN),
+    global(GlobalShortcut::Clipboard, "hexboard.open", Owner::Hexboard, KeyFile::Hexboard, HotkeySetting::Off, None),
     global(GlobalShortcut::Hive, "hive", Owner::Hives, KeyFile::Hexway, HotkeySetting::Off, None),
     global(GlobalShortcut::Routine, "routine", Owner::Routines, KeyFile::Hexway, HotkeySetting::Off, None),
     global(GlobalShortcut::DockStep, "dock.step", Owner::Hexway, KeyFile::Hexway, EffectiveDock::DEFAULT.step_hotkey, Some(SettingKey::StepHotkey)),

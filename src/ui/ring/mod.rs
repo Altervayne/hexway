@@ -20,6 +20,8 @@ mod keys;
 #[cfg(test)]
 mod keys_tests;
 mod layout;
+#[cfg(test)]
+mod not_added_picture_tests;
 mod plate;
 mod signposts;
 #[cfg(test)]
@@ -29,6 +31,7 @@ mod trail;
 mod words;
 
 pub(crate) use draw::{draw_icon as draw_ring_icon, draw_ring as draw_quick_ring};
+pub(in crate::ui) use layout::dashes;
 pub(crate) use signposts::ring_form;
 pub(crate) use words::{choose_items as choose_ring_items, empty as ring_empty_word, ring_back, ring_face, second_ring_face};
 
@@ -50,6 +53,9 @@ pub(crate) struct RingFace {
     pub(crate) icon: RingIcon,
     /// Why the item cannot be picked; its cell is dimmed.
     pub(crate) why: Option<String>,
+    /// The same in more words, for the line under the ring, where `why` is cut
+    /// short for its cell.
+    pub(crate) tip_why: Option<String>,
     /// It opens a second ring.
     pub(crate) opens: bool,
 }

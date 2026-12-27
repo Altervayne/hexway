@@ -87,6 +87,22 @@ pub(in crate::ui) const TASKBAR: Glyph = glyph(&[
     Line(6.5, 16.5),
 ]);
 
+/// A block standing on a corner, its three near faces: the modules.
+pub(in crate::ui) const MODULES: Glyph = glyph(&[
+    Move(10.0, 2.5),
+    Line(16.5, 6.25),
+    Line(16.5, 13.75),
+    Line(10.0, 17.5),
+    Line(3.5, 13.75),
+    Line(3.5, 6.25),
+    Close,
+    Move(3.5, 6.25),
+    Line(10.0, 10.0),
+    Line(16.5, 6.25),
+    Move(10.0, 10.0),
+    Line(10.0, 17.5),
+]);
+
 /// A ring from two arcs, a stem and its dot: what an info button opens.
 pub(in crate::ui) const INFO: Glyph = glyph(&[
     Move(3.0, 10.0),

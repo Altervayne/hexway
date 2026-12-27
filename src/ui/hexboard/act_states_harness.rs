@@ -73,6 +73,11 @@ pub(in crate::ui) fn act_states(style: BarStyle, catalog: &'static Catalog) -> V
         *arming = arming.aged(Duration::from_secs(60));
     }
     replaced.say(catalog.text(BOARD_CLEARED).to_owned(), 4);
+    let mut empty_off = noted(BoardNotes { off: true, ..none() });
+    empty_off.set_listed(Arc::default());
+    let mut refusing = panel();
+    refusing.show_welcome();
+    (refusing.acts.welcome, refusing.acts.refusing) = (None, true);
     let mut tool = panel();
     let named = |item: Item| if item.id == FILE { Item { names: vec!["setup.exe".to_owned()], ..item } } else { item };
     tool.set_listed(Arc::new(Listed::following(&Listed::default(), sample_items().into_iter().map(named).collect())));
@@ -106,6 +111,9 @@ pub(in crate::ui) fn act_states(style: BarStyle, catalog: &'static Catalog) -> V
         ("line-in-use", noted(BoardNotes { in_use: true, ..none() })),
         ("line-list-left", noted(BoardNotes { list_left: true, ..none() })),
         ("line-setup-unfinished", noted(BoardNotes { off: true, setup_unfinished: true, ..none() })),
+        ("line-off", noted(BoardNotes { off: true, ..none() })),
+        ("line-off-empty", empty_off),
+        ("welcome-not-now", refusing),
         ("line-unsaved", noted(BoardNotes { unsaved: true, ..none() })),
         ("line-key-lost", noted(BoardNotes { key_lost: true, ..none() })),
         ("line-rebuilt", noted(BoardNotes { rebuilt: true, ..none() })),

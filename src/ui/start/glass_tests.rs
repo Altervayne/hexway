@@ -5,7 +5,7 @@
 //! glass left as it was.
 
 // Submodules.
-mod sample_tests;
+pub(super) mod sample_tests;
 
 // -- Std Imports --
 use std::rc::Rc;

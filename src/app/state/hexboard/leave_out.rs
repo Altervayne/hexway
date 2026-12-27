@@ -38,7 +38,7 @@ impl AppState {
     }
 
     /// Whether `program` is left out now, added to the exclusions if needed.
-    fn leave_out(&mut self, program: &str, app: &str) -> bool {
+    pub(super) fn leave_out(&mut self, program: &str, app: &str) -> bool {
         match exclusion_operations(self.settings_app.hexboard.exclusions(), program, Some(app)) {
             // An earlier save may have failed.
             Ok(operations) if operations.is_empty() => self.save_owed(SettingsFile::Hexboard),

@@ -87,8 +87,8 @@ pub(crate) use hexboard::test_store as hexboard_test_store;
 #[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
 pub use hexboard::{
     Exclusion, ExclusionRefused, HexboardKey, HexboardSettings, HexboardState, HexboardStateChange, HidePreviews,
-    HeldConsent, HistoryOpens, PanelFilter, Pause, delete_history, exclusion_operations, exclusion_record, forget_consent,
-    give_consent_back, hexboard_state_path, hexboard_store_path, history_left, hold_consent,
+    HeldConsent, HistoryOpens, PanelFilter, Pause, delete_history, exclusion_operations, exclusion_record, exclusion_removal,
+    forget_consent, give_consent_back, hexboard_state_path, hexboard_store_path, history_left, hold_consent, is_answer,
     load_hexboard_state, save_hexboard_state,
 };
 #[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
@@ -195,7 +195,7 @@ pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
 pub use handover::{left_behind, plan_handover, same_settings, same_start};
 pub use state_file::{
     FOCUS_LENGTHS, HistorySeen, NOTICE_NEW_SCREEN, OpenTabs, QuietRecord, QuietUntil, ShellChoice, ShellWinKeys, StateFile,
-    WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_history_seen, save_open_tabs,
+    WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_history_seen, save_modules_fold, save_modules_seen, save_open_tabs,
     save_quiet, save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys,
 };
 pub use shelf::{

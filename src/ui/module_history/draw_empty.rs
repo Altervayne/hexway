@@ -9,6 +9,7 @@ use super::draw::{Drawn, Scene};
 use super::layout::rect;
 use super::model::HistoryFilter;
 use super::state::Empty;
+use crate::config::Module;
 use crate::locale::TextKey;
 use crate::render::{
     Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle,
@@ -79,7 +80,9 @@ pub(super) fn draw_empty(context: &mut RenderContext<'_>, scene: &Scene<'_>, lis
 /// capture, which names the capture key.
 fn draw_nothing(context: &mut RenderContext<'_>, scene: &Scene<'_>, list: LogicalRect) -> Result<(), RenderError> {
     let palette = scene.palette;
+    // Without Hexsnap there is no key to press.
     let hint = match scene.state.capture_key() {
+        _ if scene.state.not_added.has(Module::Hexsnap) => String::new(),
         Some(key) => scene.catalog.fill(HISTORY_PRESS_CHORD, [key]),
         None => scene.catalog.text(HISTORY_PRESS_KEY).to_owned(),
     };

@@ -69,7 +69,7 @@ pub(super) fn ring_lines(items: &[RingItem], face_of: &dyn Fn(&RingPick) -> Ring
 /// Whether this PC runs the Hexway action `token`.
 pub(super) fn runs_here(known: &Known<'_>, token: &str) -> bool {
     let target = RingTarget::Tile(TileTarget::Builtin(token.to_owned()));
-    !matches!(known.state_of(Some(&target), None), ItemState::Off(_))
+    !matches!(known.state_of(Some(&target), None), ItemState::Off(_) | ItemState::NotAdded(_))
 }
 
 /// What an item opens, its label and its program.

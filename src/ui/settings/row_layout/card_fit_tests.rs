@@ -13,7 +13,6 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{LayerPainter, LogicalRect, LogicalSize, RenderDevice};
 use crate::ui::settings::band_model::{BandChoice, band_lines};
-use crate::ui::ModuleLogo;
 use crate::ui::settings::layout::{Block, GROUP_HEIGHT};
 use crate::ui::settings::model::ClipboardSpace;
 use crate::ui::settings::pages::Page;
@@ -73,6 +72,7 @@ fn in_content(target: Target) -> bool {
             | Target::Redo
             | Target::Search
             | Target::Nav(_)
+            | Target::Fold(_)
             | Target::Crumb(_)
             | Target::TrialKeep
             | Target::StatusAction
@@ -94,6 +94,7 @@ fn strays(view: &SettingsView) -> Vec<(Target, LogicalRect)> {
         .iter()
         .filter_map(|block| match block {
             Block::Card { bounds, .. } => Some(*bounds),
+            Block::Modules(part) => Some(part.bounds()),
             _ => None,
         })
         .collect();
@@ -105,7 +106,8 @@ fn strays(view: &SettingsView) -> Vec<(Target, LogicalRect)> {
             let middle = (part.top + part.bottom) / 2.0 - by;
             let (left, right) = cards
                 .iter()
-                .find(|card| card.top <= middle && middle <= card.bottom)
+                .filter(|card| card.top <= middle && middle <= card.bottom)
+                .rfind(|card| card.left <= part.left || card.left == column.0)
                 .map_or(column, |card| (card.left, card.right));
             part.left < left || part.right > right
         })
@@ -175,15 +177,15 @@ fn the_history_group_and_the_bar_page_stay_in_their_cards_in_every_state_of_the_
         let catalog = Catalog::bundled(tag).expect("a bundled catalog");
         for width in [SETTINGS_MINIMUM_SIZE.width, SETTINGS_SIZE.width, 1900.0] {
             for space in states {
-                for page in [Page::Bar, Page::ScreenTools] {
+                for page in [Page::Bar, Page::Modules, Page::Hexpick, Page::Hexsnap, Page::Hexspan] {
                     let mut view = view(catalog, width);
                     view.model.screen_tools.snap.clipboard_space = space;
                     view.activate(Target::Nav(page), Instant::now());
                     draw(&device, &mut view);
                     assert_eq!(strays(&view), [], "{page:?} with {space:?} in {tag} at {width}");
                     let hit = |target: Target| view.hits.iter().any(|(_, drawn)| *drawn == target);
-                    assert_eq!(hit(Target::Toggle(RowId::KeepHistoryText)), page == Page::ScreenTools, "the switch");
-                    assert_eq!(hit(Target::Button(RowId::ManageHistory)), page == Page::ScreenTools, "the way to the window");
+                    assert_eq!(hit(Target::Toggle(RowId::KeepHistoryText)), page == Page::Hexsnap, "the switch");
+                    assert_eq!(hit(Target::Button(RowId::ManageHistory)), page == Page::Modules, "the way to the window");
                 }
             }
         }
@@ -191,28 +193,33 @@ fn the_history_group_and_the_bar_page_stay_in_their_cards_in_every_state_of_the_
 }
 
 #[test]
-fn the_screen_tools_page_heads_the_three_modules_with_their_logo_and_no_other_group() {
+fn each_module_s_page_holds_its_own_groups_in_their_cards() {
     let device = RenderDevice::new().expect("a render device");
+    let pages: [(Page, &[&str]); 4] = [
+        (Page::Modules, &["History"]),
+        (Page::Hexpick, &["Hexpick"]),
+        (Page::Hexsnap, &["Hexsnap", "Recording", "History"]),
+        (Page::Hexspan, &["Hexspan"]),
+    ];
     for tag in ["en", "fr"] {
         let catalog = Catalog::bundled(tag).expect("a bundled catalog");
         for width in [SETTINGS_MINIMUM_SIZE.width, SETTINGS_SIZE.width, 1900.0] {
-            let mut view = view(catalog, width);
-            view.activate(Target::Nav(Page::ScreenTools), Instant::now());
-            draw(&device, &mut view);
-            let heads: Vec<_> = view
-                .layout
-                .blocks
-                .iter()
-                .filter_map(|block| match block {
-                    Block::Group { bounds, logo, .. } => Some((*logo, bounds.height())),
+            for (page, groups) in pages {
+                let mut view = view(catalog, width);
+                view.activate(Target::Nav(page), Instant::now());
+                draw(&device, &mut view);
+                let heads = view.layout.blocks.iter().filter_map(|block| match block {
+                    Block::Group { bounds, title, .. } => Some((title.clone(), bounds.height())),
                     _ => None,
-                })
-                .collect();
-            let logos: Vec<_> = heads.iter().filter_map(|(logo, _)| *logo).collect();
-            assert_eq!(logos, [ModuleLogo::Hexpick, ModuleLogo::Hexspan, ModuleLogo::Hexsnap], "{tag} at {width}");
-            assert!(heads.iter().all(|(_, height)| *height == GROUP_HEIGHT), "the head keeps its height");
-            assert!(heads.len() > logos.len(), "a group of Hexsnap's recording has none");
-            assert_eq!(strays(&view), [], "the head's info button and the rows stay in their cards");
+                });
+                let heads: Vec<_> = heads.collect();
+                assert_eq!(heads.len(), groups.len(), "{page:?} in {tag} at {width}");
+                assert!(heads.iter().all(|(_, height)| *height == GROUP_HEIGHT), "the head keeps its height");
+                if tag == "en" {
+                    assert_eq!(heads.iter().map(|(title, _)| title.as_str()).collect::<Vec<_>>(), groups);
+                }
+                assert_eq!(strays(&view), [], "the head's info button and the rows stay in their cards");
+            }
         }
     }
 }
@@ -223,9 +230,11 @@ fn the_way_to_the_history_window_is_not_drawn_where_a_program_has_none() {
     let catalog = Catalog::bundled("en").expect("a bundled catalog");
     let mut view = view(catalog, SETTINGS_SIZE.width);
     view.model.screen_tools.snap.history_link_hidden = true;
-    view.activate(Target::Nav(Page::ScreenTools), Instant::now());
+    view.activate(Target::Nav(Page::Modules), Instant::now());
     draw(&device, &mut view);
     assert!(view.hits.iter().all(|(_, target)| *target != Target::Button(RowId::ManageHistory)));
+    view.activate(Target::Nav(Page::Hexsnap), Instant::now());
+    draw(&device, &mut view);
     assert!(view.hits.iter().any(|(_, target)| *target == Target::Toggle(RowId::KeepHistoryText)), "the switch is drawn");
 }
 

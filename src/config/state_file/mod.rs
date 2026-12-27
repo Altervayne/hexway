@@ -1,24 +1,30 @@
 //! `%LOCALAPPDATA%\Hexway\state.ini`: the one-time notices the person has
-//! dismissed, each `name = shown` under `[notices]`, when Quiet mode and
-//! Focus end, under `[quiet]`, whether Hexway was kept as the taskbar on
-//! this PC, under `[shell]`, and the tab each tab panel last showed, under
+//! dismissed, each `name = shown` under `[notices]`, when Quiet mode and Focus
+//! end, under `[quiet]`, whether Hexway was kept as the taskbar on this PC,
+//! under `[shell]`, and the tab each tab panel last showed, under
 //! `[open_tabs]`, and when the modules' history was last opened, under
-//! `[history]`. It is state, not intent: it never roams, keeps no save
-//! point, and is written only on the person's act (dismissing a notice,
-//! turning Quiet mode or Focus on or off, keeping the takeover or turning it
-//! off, switching a tab, opening the history), never when a screen is plugged in or a time passes. Each
-//! writer touches only its own section. A file that cannot be read counts as
-//! empty and is replaced by the next write; losing it costs a notice shown
-//! once more, turns Quiet mode and Focus off, and brings the Windows taskbar
-//! back.
+//! `[history]`, and which modules were added at the last start and how their
+//! list in Settings was left, under `[modules]`. It is state, not intent: it
+//! never roams, keeps no save point, and is written only on the person's act
+//! (dismissing a notice, turning Quiet mode or Focus on or off, keeping the
+//! takeover or turning it off, switching a tab, opening the history, opening or
+//! closing the modules' list) or the first start after a module was added or
+//! removed, never when a screen is plugged in or a time passes. Each writer
+//! touches only its own section. A file that cannot be read counts as empty and
+//! is replaced by the next write; losing it costs a notice shown once more,
+//! turns Quiet mode and Focus off, and brings the Windows taskbar back.
 
 // Submodules.
 mod history_seen;
+mod modules_fold;
+mod modules_seen;
 mod open_tabs;
 mod quiet_record;
 mod shell_choice;
 
 pub use history_seen::{HistorySeen, save_history_seen};
+pub use modules_fold::save_modules_fold;
+pub use modules_seen::save_modules_seen;
 pub use open_tabs::{OpenTabs, save_open_tabs};
 pub use quiet_record::{FOCUS_LENGTHS, QuietRecord, QuietUntil, save_quiet};
 pub(in crate::config) use quiet_record::{format_instant, parse_instant};
@@ -32,6 +38,7 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::decode::{DecodedLine, TextEncoding, decode};
+use super::install_record::ModuleSet;
 use super::ini::parse;
 use super::settings::{
     LineEditor, SaveOutcome, SaveSnapshot, SettingsPaths, StoreOperation, read_settings_bytes,
@@ -62,6 +69,11 @@ pub struct StateFile {
     pub shell: ShellChoice,
     pub open_tabs: OpenTabs,
     pub history_seen: HistorySeen,
+    /// The modules added at the last start; none before the first one that
+    /// kept them.
+    pub modules_seen: Option<ModuleSet>,
+    /// The modules' list in the Settings rail was left closed.
+    pub modules_list_closed: bool,
 }
 
 impl StateFile {
@@ -99,12 +111,16 @@ impl StateFile {
         let shell = ShellChoice::from_document(&document);
         let open_tabs = OpenTabs::from_document(&document);
         let history_seen = HistorySeen::from_document(&document);
+        let modules_seen = modules_seen::from_document(&document);
+        let modules_list_closed = modules_fold::from_document(&document);
         StateFile {
             dismissed,
             quiet,
             shell,
             open_tabs,
             history_seen,
+            modules_seen,
+            modules_list_closed,
         }
     }
 }

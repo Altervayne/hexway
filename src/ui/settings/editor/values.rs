@@ -3,7 +3,7 @@
 //! default when its key is not written), and the text a field holds.
 
 // -- Crate Imports --
-use super::model::{DraftKind, EditorModel};
+use super::model::{ActionChoice, DraftKind, EditorModel};
 use super::rows::{EditorRow, Field};
 use super::step_kind::{bare_target, step_kind};
 use super::zones::template_of;
@@ -33,6 +33,13 @@ pub(in crate::ui) fn keys_of(model: &EditorModel, id: RowId) -> Option<&RecordKe
         RowId::Editor(_) => model.open_command(),
         _ => None,
     }
+}
+
+/// The actions row `id` offers: not one whose module is not added, but the
+/// one held already stays, so opening or saving a step changes nothing of it.
+pub(in crate::ui) fn offered_actions(model: &EditorModel, id: RowId) -> Vec<&ActionChoice> {
+    let held = keys_of(model, id).and_then(|keys| keys.value("action")).unwrap_or_default();
+    model.actions.iter().filter(|action| action.not_added.is_none() || action.token.eq_ignore_ascii_case(held)).collect()
 }
 
 fn place_of<Value: PartialEq>(values: &[Value], value: &Value) -> Option<usize> {

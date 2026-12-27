@@ -25,7 +25,7 @@ pub(super) const LONG: [&str; 8] = [
 ];
 
 pub(super) fn face(name: &str, why: Option<&str>) -> RingFace {
-    RingFace { name: name.to_owned(), icon: RingIcon::Glyph(&LOCK), why: why.map(str::to_owned), opens: false }
+    RingFace { name: name.to_owned(), icon: RingIcon::Glyph(&LOCK), why: why.map(str::to_owned), tip_why: None, opens: false }
 }
 
 pub(super) fn stage(x: f32, y: f32, size: f32) -> RingStage {

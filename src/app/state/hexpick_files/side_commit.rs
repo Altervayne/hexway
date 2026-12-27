@@ -17,7 +17,7 @@ use super::sides::settings_file_of;
 use crate::app::settings_writer::WriterCommand;
 use crate::app::state::settings_window::{LastStep, SettingsApp, joins};
 use crate::config::{
-    Amended, EditRefused, HexpickRefused, RulerCopy, SideFile, Step, StoreOperation, copy_ruler_once, read_settings_bytes,
+    Amended, EditRefused, HexpickRefused, RulerCopy, SideFile, Step, StoreOperation, copy_ruler_once, is_answer, read_settings_bytes,
 };
 use crate::ui::StepRow;
 use crate::ui::copy::Phrase;
@@ -79,7 +79,8 @@ impl SettingsApp {
             }
             None => return part,
         };
-        let step = Step { label, changes: committed.changes };
+        let changes = committed.changes.into_iter().filter(|change| !is_answer(change)).collect();
+        let step = Step { label, changes };
         if !step.changes.is_empty() {
             let mut order_entry = None;
             match joined {

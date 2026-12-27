@@ -75,6 +75,7 @@ impl Chord {
             WinKey::Tray => Some(Key::Letter(b'B')),
             WinKey::Taskbar => Some(Key::Letter(b'T')),
             WinKey::QuickLink => Some(Key::Letter(b'X')),
+            WinKey::ClipboardHistory => Some(Key::Letter(b'V')),
         };
         Chord { control: false, alt: false, shift: false, windows: true, key }
     }

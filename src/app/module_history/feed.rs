@@ -11,8 +11,8 @@ use std::cmp::Reverse;
 use std::sync::Arc;
 
 // -- Crate Imports --
-use crate::config::HexColour;
 use crate::config::module_history::{HistoryEntry, HistoryModule};
+use crate::config::{HexColour, Module};
 
 /// The `picked` of a colour Hexpick lists without a time: it has no place in
 /// time, and follows every other item of the list.
@@ -32,6 +32,17 @@ impl FeedItem {
     /// (the bar's panel, the window's All) leaves out.
     pub(in crate::app) fn is_untimed(&self) -> bool {
         matches!(self, FeedItem::Colour { picked: UNTIMED, .. })
+    }
+
+    /// The module that made it.
+    pub(in crate::app) fn module(&self) -> Module {
+        match self {
+            FeedItem::Entry(entry) => match entry.kind().module() {
+                HistoryModule::Hexsnap => Module::Hexsnap,
+                HistoryModule::Hexspan => Module::Hexspan,
+            },
+            FeedItem::Colour { .. } => Module::Hexpick,
+        }
     }
 
     /// When it was made, in seconds since 1970 UTC.

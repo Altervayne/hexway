@@ -17,6 +17,8 @@ mod editor_app_tests;
 mod editor_view;
 #[cfg(test)]
 mod editor_view_tests;
+#[cfg(test)]
+mod offered_actions_tests;
 mod edits;
 mod field;
 pub(in crate::ui) mod hive_editor;

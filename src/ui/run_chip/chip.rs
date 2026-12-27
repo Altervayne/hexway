@@ -9,7 +9,7 @@ use crate::config::BarStyle;
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalPoint, LogicalRect, MeasureContext, TextStyle};
 use crate::ui::PointerEvent;
-use crate::ui::copy::{JUMP_REMOVE, seconds_text};
+use crate::ui::copy::{JUMP_REMOVE, SHOW_ITS_CARD, seconds_text};
 
 /// The chip's height, its width while a step runs, and the margin around it
 /// its elevation is drawn in.
@@ -37,6 +37,7 @@ const HIDE_AGAIN: TextKey = TextKey::new("taskbar.hide_again");
 const TRY_AGAIN: TextKey = TextKey::new("taskbar.try_again");
 const SWITCH_TO: TextKey = TextKey::new("run_chip.switch_to");
 const HISTORY: TextKey = TextKey::new("run_chip.history");
+const KEYBOARD: TextKey = TextKey::new("run_chip.keyboard");
 
 /// The word on the button a line offers.
 pub(super) fn offer_label(offer: LineOffer) -> TextKey {
@@ -49,6 +50,8 @@ pub(super) fn offer_label(offer: LineOffer) -> TextKey {
         LineOffer::SwitchTo => SWITCH_TO,
         LineOffer::RemoveFromList => JUMP_REMOVE,
         LineOffer::ColourHistory | LineOffer::History => HISTORY,
+        LineOffer::Keyboard => KEYBOARD,
+        LineOffer::ModuleCard(_) => SHOW_ITS_CARD,
     }
 }
 

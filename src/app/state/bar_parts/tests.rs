@@ -9,7 +9,7 @@ use super::{
 };
 use crate::app::windows::shared_order::{order_of, store_order};
 use crate::config::{
-    BarForm, BarModule, BarPart, ConfigFile, DockEdge, MediaPlace, ScreenFacts, StartButtonSearch, ThemeRules, WindowButtons,
+    BarForm, BarModule, BarPart, ConfigFile, DockEdge, MediaPlace, ModuleSet, ScreenFacts, StartButtonSearch, ThemeRules, WindowButtons,
     reload_config_file, resolve, store_from_text,
 };
 use crate::platform::WindowHandle;
@@ -58,7 +58,7 @@ fn seen(config: &str) -> Vec<Seen> {
         .map(|(index, bar)| Seen {
             handle: WindowHandle::for_test(100 + index as isize),
             device: [FIRST, SECOND][bar.screen_index],
-            spec: BarSpec::from_effective(bar, &settings, true),
+            spec: BarSpec::from_effective(bar, &settings, (true, ModuleSet::ALL)),
         })
         .collect()
 }

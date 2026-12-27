@@ -10,7 +10,7 @@ use crate::screen_tools::{SnapKind, SnapMode};
 use super::settings_lifecycle::SettingsOpening;
 use super::start_close::StartClose;
 use crate::app::status::privacy_page;
-use crate::ui::{QuickAction, WidgetAction};
+use crate::ui::{BoardPause, QuickAction, WidgetAction};
 
 /// The shell's Recycle Bin.
 const RECYCLE_BIN_TARGET: &str = "shell:RecycleBinFolder";
@@ -139,6 +139,8 @@ impl AppState {
             QuickAction::ReplaceTaskbar => self.open_taskbar_flow(),
             QuickAction::BringBackTaskbar => self.bring_taskbar_back(crate::app::takeover::WayBack::TurnedOff),
             QuickAction::ClipboardHistory => self.open_clipboard_history(),
+            QuickAction::PauseClipboard => self.pause_board(BoardPause::UntilResumed),
+            QuickAction::ResumeClipboard => self.resume_board(),
             QuickAction::EmojiPanel => self.open_panel(SystemPanel::Emoji),
             QuickAction::PersonalFolder => self.open_place(PERSONAL_FOLDER),
             QuickAction::Downloads => self.open_place(DOWNLOADS),

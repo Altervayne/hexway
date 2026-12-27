@@ -1,7 +1,7 @@
-//! The words of the History group on the Screen tools page: whether text read
-//! from the screen is kept, the space the clipboard-only images take, the way
-//! to the history window where it is cleared, and the sheet that says what
-//! the history leaves on this PC.
+//! The words of the History groups on Hexsnap's page and on Modules: whether
+//! text read from the screen is kept, the space the clipboard-only images take,
+//! the way to the history window where it is cleared, and the sheet that says
+//! what the history leaves on this PC.
 
 // -- Crate Imports --
 use super::row_copy::{RowCopy, copy};

@@ -54,6 +54,7 @@ fn tab_walks_back_search_rail_crumb_rows_and_the_trial_s_keep() {
     assert_eq!(tab(&device, &mut view), Some(Target::Back), "Back first, while it can go back");
     assert_eq!(tab(&device, &mut view), Some(Target::Search));
     assert_eq!(tab(&device, &mut view), Some(Target::Nav(Page::QuickSettings)), "the rail once, on the page shown");
+    assert_eq!(tab(&device, &mut view), Some(Target::Fold(Page::Modules)));
     assert_eq!(tab(&device, &mut view), Some(Target::Crumb(Page::Bar)));
     assert_eq!(tab(&device, &mut view), Some(Target::Toggle(RowId::StatusIcon(crate::config::StatusIcon::Network))));
     let mut fresh = self::view();
@@ -89,6 +90,7 @@ fn the_rail_shows_every_subpage_and_keeps_the_page_shown_in_view() {
     view.go_to(Page::Appearance);
     draw(&device, &mut view);
     assert_eq!(view.rail_scroll, 0.0);
+    view.model.modules.list_closed = true;
     view.set_size(SETTINGS_SIZE);
     draw(&device, &mut view);
     for page in [Page::Colours, Page::StartButton, Page::Calendar, Page::QuickSettings, Page::Tray, Page::Taskbar] {
@@ -130,7 +132,7 @@ fn the_wheel_over_the_rail_draws_only_when_the_list_moves() {
         draw(&device, view);
         moved
     };
-    view.set_size(LogicalSize { width: SETTINGS_SIZE.width, height: SETTINGS_SIZE.height + 36.0 });
+    view.set_size(LogicalSize { width: SETTINGS_SIZE.width, height: SETTINGS_SIZE.height + 132.0 });
     draw(&device, &mut view);
     assert!(!notch(&mut view), "this height holds every page");
     assert_eq!(view.rail_scroll, 0.0);

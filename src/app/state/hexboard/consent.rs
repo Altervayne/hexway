@@ -1,15 +1,18 @@
 //! Whether the clipboard may be recorded here, besides what Hexboard's file
 //! says. The file is the account's, so any copy of Hexway finds it: a yes
 //! given to the install counts in the install alone. A copy that is no
-//! install asks again, in its panel, and that yes holds until it closes and is
-//! written nowhere. While Setup has not finished with the install nothing is
+//! install asks again, in its panel, and that answer holds until it closes and
+//! is written nowhere. While Setup has not finished with the install nothing is
 //! recorded. Without Hexboard nothing of it runs, whatever the file says.
+//! Until the person has answered since Hexboard was added the panel asks, with
+//! a history kept from before too; after a no it lists what is kept.
 //! A yes counts only when the file was read after the record that lists
 //! Hexboard, as Setup takes an old one back before it finishes the record:
 //! where Hexway starts the file is read after, and a record read later is
 //! followed only through `SettledRecord`, which reads the file itself.
 
 // -- Crate Imports --
+use super::answer_save::OwedAnswer;
 use super::record_retry::RecordRetry;
 use super::watch_host::HexboardSide;
 use crate::app::module_presence::{InstalledModules, RecordHealth};
@@ -25,10 +28,10 @@ enum Standing {
     /// What the file says is what the person said here.
     #[default]
     File,
-    /// The file's yes was given to another copy, and none was given here yet.
+    /// The file's answer was given to another copy, and none was given here yet.
     NotAsked,
-    /// The person said yes in this copy.
-    Here,
+    /// The person answered in this copy.
+    Here { yes: bool },
     /// Setup has not finished with the install.
     SetupUnfinished,
     /// Hexboard is not added.
@@ -93,7 +96,7 @@ impl HexboardSide {
         self.consent != before
     }
 
-    pub(super) fn is_added(&self) -> bool {
+    pub(in crate::app::state) fn is_added(&self) -> bool {
         self.consent.0 != Standing::NotAdded
     }
 
@@ -101,8 +104,8 @@ impl HexboardSide {
     /// its yes counts, or the person did in this copy.
     pub(super) fn records(&self, settings: &HexboardSettings) -> bool {
         match self.consent.0 {
-            Standing::File => settings.capture,
-            Standing::Here => true,
+            Standing::File => settings.says_yes(),
+            Standing::Here { yes } => yes,
             Standing::NotAsked | Standing::SetupUnfinished | Standing::NotAdded => false,
         }
     }
@@ -118,28 +121,40 @@ impl HexboardSide {
     }
 
     /// Whether the panel shows its ask under `settings`: nothing is recorded,
-    /// and nothing is kept or this copy was given no yes.
+    /// and the person has not answered yet or asked for it again.
     pub(super) fn shows_ask(&self, settings: &HexboardSettings) -> bool {
-        if self.records(settings) || self.waits_for_setup() {
-            return false;
-        }
-        let nothing_kept = match &self.model {
-            Some(model) => model.listed.items().is_empty(),
-            None => self.store.is_none(),
+        let answered = match self.consent.0 {
+            Standing::File => settings.answered,
+            Standing::Here { .. } => true,
+            Standing::NotAsked => false,
+            Standing::SetupUnfinished | Standing::NotAdded => return false,
         };
-        self.asks_first() || nothing_kept
+        !self.records(settings) && (!answered || self.board.asking)
     }
 
-    /// The person said yes in the panel. Returns what the file is to say: the
-    /// install's yes, and nothing in a copy, whose own is only remembered.
-    pub(super) fn agree(&mut self) -> Vec<StoreOperation> {
+    /// Whether there is nothing to list, as far as is known.
+    pub(super) fn keeps_nothing(&self) -> bool {
+        match &self.model {
+            Some(model) => model.listed.items().is_empty(),
+            None => self.store.is_none(),
+        }
+    }
+
+    /// The person answered whether copies are kept. Returns what the file is
+    /// to say: the install's answer, and nothing in a copy, whose own is only
+    /// remembered.
+    pub(super) fn answer(&mut self, yes: bool) -> Vec<StoreOperation> {
+        self.board.asking = false;
         match self.consent.0 {
-            Standing::File => vec![HexboardKey::Capture.operation("true")],
-            Standing::NotAsked => {
-                self.consent = Consent(Standing::Here);
+            Standing::File => {
+                self.answer_owed = Some(OwedAnswer::new(yes));
+                vec![HexboardKey::Capture.operation(if yes { "true" } else { "false" }), HexboardKey::Answered.operation("true")]
+            }
+            Standing::NotAsked | Standing::Here { .. } => {
+                self.consent = Consent(Standing::Here { yes });
                 Vec::new()
             }
-            Standing::Here | Standing::SetupUnfinished | Standing::NotAdded => Vec::new(),
+            Standing::SetupUnfinished | Standing::NotAdded => Vec::new(),
         }
     }
 

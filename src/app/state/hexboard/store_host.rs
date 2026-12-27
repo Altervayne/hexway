@@ -70,6 +70,14 @@ impl HexboardSide {
         !self.quitting && self.store.as_mut().is_some_and(|store| store.may_record(rules, at))
     }
 
+    /// The limits set are `limits`: the question about them follows, also
+    /// while nothing is recorded.
+    pub(super) fn follow_limits(&mut self, limits: Limits, at: Moment) {
+        if let Some(store) = self.store.as_mut().filter(|_| !self.quitting) {
+            store.follow_limits(limits, at);
+        }
+    }
+
     /// Hand the captures waiting to the store, unless it is still busy with
     /// others: they wait in the watch, whose queue is bounded.
     pub(super) fn hand_over(&mut self, limits: Limits, at: Moment) {

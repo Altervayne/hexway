@@ -3,7 +3,7 @@
 //! notification stays, the menu delay before a submenu opens, whether access
 //! keys are underlined (both read as a menu opens), and how long a held key
 //! may wait before it repeats. A change to the
-//! animation setting or the contrast theme arrives as a `WM_SETTINGCHANGE` broadcast, which the host
+//! animation setting, the contrast theme or Filter Keys arrives as a `WM_SETTINGCHANGE` broadcast, which the host
 //! notes as a pending event.
 
 // -- Std Imports --
@@ -15,7 +15,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::WindowsAndMessaging::{
     FKF_FILTERKEYSON, GetCaretBlinkTime, GetSystemMetrics, SM_CXDOUBLECLK, SM_CYDOUBLECLK, SPI_GETCLIENTAREAANIMATION,
     SPI_GETFILTERKEYS, SPI_GETHIGHCONTRAST, SPI_GETKEYBOARDCUES, SPI_GETMENUSHOWDELAY, SPI_GETMESSAGEDURATION,
-    SPI_SETCLIENTAREAANIMATION, SPI_SETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    SPI_SETCLIENTAREAANIMATION, SPI_SETFILTERKEYS, SPI_SETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
 use windows::core::BOOL;
 
@@ -75,9 +75,9 @@ pub fn contrast_theme() -> Option<bool> {
 }
 
 /// Whether a `WM_SETTINGCHANGE` with this `wParam` reports the animation
-/// setting, or a contrast theme coming or going.
+/// setting, a contrast theme coming or going, or a change to Filter Keys.
 pub(super) fn is_motion_setting(setting: usize) -> bool {
-    [SPI_SETCLIENTAREAANIMATION, SPI_SETHIGHCONTRAST].iter().any(|action| action.0 as usize == setting)
+    [SPI_SETCLIENTAREAANIMATION, SPI_SETHIGHCONTRAST, SPI_SETFILTERKEYS].iter().any(|action| action.0 as usize == setting)
 }
 
 /// How long Windows keeps a notification up ("Show notifications for"),
@@ -116,7 +116,7 @@ pub fn double_click_rect() -> (i32, i32) {
 
 /// The longest a held key waits before it repeats, in milliseconds, Filter
 /// Keys counted in.
-pub(super) fn longest_repeat_wait() -> u16 {
+pub fn longest_repeat_wait() -> u16 {
     let size = size_of::<FILTERKEYS>() as u32;
     let mut filter = FILTERKEYS { cbSize: size, ..Default::default() };
     // SAFETY: the out-parameter is a `FILTERKEYS` that says its own size.
@@ -181,7 +181,7 @@ fn menu_delay(milliseconds: Option<u32>) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::{menu_delay, repeat_wait};
+    use super::{is_motion_setting, menu_delay, repeat_wait};
     use std::time::Duration;
 
     #[test]
@@ -191,6 +191,12 @@ mod tests {
         assert_eq!(menu_delay(Some(2000)), Duration::from_millis(2000));
         assert_eq!(menu_delay(Some(60_000)), Duration::from_millis(2000), "a registry value past reason");
         assert_eq!(menu_delay(None), Duration::from_millis(400), "unreadable");
+    }
+
+    #[test]
+    fn a_change_to_filter_keys_is_heard() {
+        assert!(is_motion_setting(0x33), "SPI_SETFILTERKEYS");
+        assert!(!is_motion_setting(0));
     }
 
     #[test]

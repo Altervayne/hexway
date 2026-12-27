@@ -54,6 +54,7 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
         snap: Some(chord(b'X')),
         print_screen: true,
         print_screen_owner: PrintScreenOwner::Free,
+        clipboard: set(b'V'),
     };
     let sources = ShortcutSources::gather(&effective, &store, live, &hexpick);
     let expected = ShortcutSources {
@@ -74,6 +75,7 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
         snap: Some(chord(b'X')),
         print_screen: true,
         print_screen_owner: PrintScreenOwner::Free,
+        clipboard: set(b'V'),
         hives: vec![("work", set(b'W')), ("music", HotkeySetting::Off)],
         routines: vec![
             RoutineSource { id: "ready", hotkey: set(b'R'), usable: true },
@@ -112,6 +114,7 @@ fn the_step_s_chord_takes_none_the_person_gave_and_is_off_when_they_say_so() {
             snap: None,
             print_screen: false,
             print_screen_owner: PrintScreenOwner::Free,
+            clipboard: HotkeySetting::Off,
         };
         registrable(&ShortcutSources::gather(&effective, &store, live, &HexpickSettings::default()))
     };
@@ -136,6 +139,7 @@ fn hexsnap_s_chord_is_held_against_every_other_hotkey_and_its_refusal_names_it()
         snap: Some(chord(b'X')),
         print_screen: false,
         print_screen_owner: PrintScreenOwner::Free,
+        clipboard: set(b'V'),
     };
     let sources = ShortcutSources::gather(&effective, &store, live, &HexpickSettings::default());
     let owner = holder_of(&sources, chord(b'X'), Gate::Bound);
@@ -143,5 +147,8 @@ fn hexsnap_s_chord_is_held_against_every_other_hotkey_and_its_refusal_names_it()
     let refusal = crate::ui::settings_copy::held_by(&HotkeyTarget::Snap, chord(b'X'), "");
     let words = refusal.render(crate::locale::Catalog::english());
     assert!(words.contains("Ctrl+Shift+X") && words.contains("Hexsnap"), "{words}");
+    assert_eq!(holder_of(&sources, chord(b'V'), Gate::Bound), Some(HotkeyTarget::Clipboard), "and Hexboard's finds Hexboard");
+    let refusal = crate::ui::settings_copy::held_by(&HotkeyTarget::Clipboard, chord(b'V'), "");
+    assert_eq!(refusal.render(crate::locale::Catalog::english()), "Ctrl+Shift+V already opens the clipboard history.");
     assert_eq!(holder_of(&sources, chord(b'Y'), Gate::Bound), None, "a free chord is no one's");
 }

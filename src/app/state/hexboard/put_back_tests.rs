@@ -1,6 +1,7 @@
 //! Items put back on the clipboard, as the history's list sees them.
 
 use super::copy_writer::NotReady;
+use super::person_acts::PersonAct;
 use super::test_captures::{LIMITS, NOW, at, folder, heads, ingest, items, recording, store, take, text};
 use crate::config::scratch::ScratchDirectory;
 use crate::hexboard::Limits;
@@ -28,6 +29,7 @@ fn an_item_put_back_moves_to_the_front_and_one_deleted_or_trimmed_meanwhile_stay
     assert!(keeper.unseal(two, false).is_ok());
     let one_kept = Limits { max_items: 1, ..LIMITS };
     ingest(&mut keeper, vec![text("three")], one_kept, at(NOW + 3));
+    keeper.act(PersonAct::Agree(one_kept), NOW + 3);
     assert!(matches!(keeper.unseal(two, false), Err(NotReady::NotListed)));
     let owed = keeper.owed.len();
     assert!(!keeper.note_use(two, NOW + 4) && keeper.owed.len() == owed);
@@ -52,6 +54,7 @@ fn a_name_this_history_does_not_know_is_an_ordinary_copy_and_one_it_gave_never_c
     assert!(keeper.unseal(one, false).is_ok());
     let one_kept = Limits { max_items: 1, ..LIMITS };
     ingest(&mut keeper, vec![text("two")], one_kept, at(NOW + 3));
+    keeper.act(PersonAct::Agree(one_kept), NOW + 3);
     take(&mut keeper, naming(one, text("one")), NOW + 4);
     assert_eq!(heads(&keeper), ["two"]);
 }

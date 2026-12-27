@@ -11,7 +11,7 @@ use std::time::Instant;
 use super::SettingsView;
 use super::band_list::{BandDrag, LIFT_DISTANCE, drop_index};
 use super::outcome::{SettingsAction, SettingsOutcome};
-use super::rail_items::{list_scroll_limit, rail_items};
+use super::rail_items::list_scroll_limit;
 use super::ring_page::in_sheet;
 use super::rows::RowId;
 use super::target::Target;
@@ -103,7 +103,7 @@ impl SettingsView {
             StartPointerEvent::Wheel { delta, .. } if self.pointer_over(self.regions().rail) => {
                 // How far the list goes, on the device pixels it was drawn on.
                 let before = self.rail_scroll;
-                let limit = list_scroll_limit(&rail_items(&self.rail_pages()), self.size.height).min(self.rail_limit);
+                let limit = list_scroll_limit(&self.listed_pages(), self.size.height).min(self.rail_limit);
                 self.rail_scroll = (self.rail_scroll - delta as f32 / 120.0 * NOTCH).clamp(0.0, limit);
                 SettingsOutcome::redraw(self.rail_scroll != before)
             }
@@ -145,7 +145,7 @@ impl SettingsView {
                     LogicalRect { left: 0.0, top: 0.0, right: self.size.width, bottom: self.size.height }
                 }
                 target if in_sheet(*target) => LogicalRect { left: 0.0, top: 0.0, right: self.size.width, bottom: self.size.height },
-                Target::Search | Target::Nav(_) => regions.rail,
+                Target::Search | Target::Nav(_) | Target::Fold(_) => regions.rail,
                 Target::Crumb(_) | Target::HeaderAction => regions.header,
                 Target::StatusAction | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::Done => {
                     regions.status

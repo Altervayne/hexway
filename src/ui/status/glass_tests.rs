@@ -14,7 +14,7 @@ use super::{
     NetworkShown, PanelFrame, Playback, PowerModeShown, PowerShown, QuickSettingsFeed, QuickSettingsPanel, QuietShown, RadioName, RadioShown,
     RadioStateShown, RadioStrip, RowAct, RowAction, RowDetail, RowThumb, StatusPanel, TimelineAnchor, Transport, TrayPanel, VolumeShown, Well,
 };
-use crate::config::{BarStyle, DockEdge};
+use crate::config::{BarStyle, DockEdge, ModuleSet};
 use crate::locale::Catalog;
 use crate::render::theme::{GlassPanel, Palette};
 use crate::render::{LogicalPoint, RenderDevice};
@@ -77,7 +77,7 @@ fn quick_settings(strip: RadioStrip) -> StatusPanel {
 }
 
 fn history(rows: Vec<HistoryRow>) -> StatusPanel {
-    StatusPanel::History(Box::new(HistoryPanel::new(HistoryFeed { rows, capture_key: None }, Catalog::english(), BarStyle::Premium)))
+    StatusPanel::History(Box::new(HistoryPanel::new(HistoryFeed { rows, capture_key: None, not_added: ModuleSet::NONE }, Catalog::english(), BarStyle::Premium)))
 }
 
 fn history_rows() -> Vec<HistoryRow> {
@@ -105,10 +105,8 @@ fn tray(hidden: u64) -> StatusPanel {
 }
 
 fn board(phase: BoardPhase, hidden: bool) -> StatusPanel {
-    let mut panel = board_harness::sample_panel(BarStyle::Premium, Catalog::english());
-    if phase == BoardPhase::Welcome {
-        panel.show_welcome();
-    }
+    let sample = if phase == BoardPhase::Welcome { board_harness::sample_welcome } else { board_harness::sample_panel };
+    let mut panel = sample(BarStyle::Premium, Catalog::english());
     panel.set_hidden(hidden, hidden);
     StatusPanel::Hexboard(Box::new(panel))
 }

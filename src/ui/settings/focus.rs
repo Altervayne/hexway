@@ -1,13 +1,13 @@
 //! Where Tab and Shift+Tab take the focus: every control that answers in the
 //! order it is drawn (Back while it can go back, the search, the rail, the
-//! header's parent page, the rows, the status line), a segmented choice and
-//! the swatches once each (on what is chosen), the rail once (on the page
-//! shown), scrolling a stop in the content into view, one past the viewport's edge
-//! too, and waiting for a frame where what follows is not known yet. Coming
-//! to the content from elsewhere, Tab takes what is in view, else the stop
-//! nearest to it. In the editor window
-//! the step list is one stop, its rows walked with Up and Down, and the
-//! first Tab with nothing focused lands on the name.
+//! header's parent page, the rows, the status line), a segmented choice and the
+//! swatches once each (on what is chosen), the rail once (on the page shown)
+//! and its chevron, scrolling a stop in the content into view, one past the
+//! viewport's edge too, and waiting for a frame where what follows is not known
+//! yet. Coming to the content from elsewhere, Tab takes what is in view, else
+//! the stop nearest to it. In the editor window the step list is one stop, its
+//! rows walked with Up and Down, and the first Tab with nothing focused lands
+//! on the name.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -64,7 +64,7 @@ impl SettingsView {
         self.focus = Some(stops[next]);
         self.beyond.focus_block = None;
         // Only a stop in the content scrolls it; the rail scrolls its own.
-        self.rail_reveal = matches!(stops[next], Target::Nav(_));
+        self.rail_reveal = matches!(stops[next], Target::Nav(_) | Target::Fold(_));
         if in_content(stops[next]) {
             // As the last frame drew it, which a second Tab may outrun.
             let content = shifted(places[next], self.beyond.drawn_scroll - self.regions().viewport.top);
@@ -85,7 +85,7 @@ impl SettingsView {
     /// chosen option; the rail once, on the page shown.
     pub(super) fn is_focus_stop(&self, target: Target) -> bool {
         match target {
-            Target::Nav(page) => page == self.page,
+            Target::Nav(page) => page == self.rail_place(&self.listed_pages()),
             Target::Back => self.can_go_back(),
             Target::Segment(RowId::Preset, index) => preset_stop(&self.model) == index,
             Target::Segment(row, index) => self.chosen(row).unwrap_or(0) == index,
@@ -128,7 +128,7 @@ impl SettingsView {
 pub(super) fn in_content(target: Target) -> bool {
     let around = matches!(
         target,
-        Target::Back | Target::Search | Target::Nav(_) | Target::Crumb(_)
+        Target::Back | Target::Search | Target::Nav(_) | Target::Fold(_) | Target::Crumb(_)
             | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::StatusAction
             | Target::HeaderAction | Target::Done
     );

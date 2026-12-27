@@ -129,7 +129,7 @@ fn lay_out_shortcuts(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y:
         }
         let title = catalog.text(heading_of(group)).to_owned();
         let bounds = rect(left, y, right, y + GROUP_HEIGHT);
-        layout.blocks.push(Block::Group { bounds, title, sheet: None, logo: None });
+        layout.blocks.push(Block::Group { bounds, title, sheet: None });
         y += GROUP_HEIGHT;
         let card_top = y;
         let mut first = true;

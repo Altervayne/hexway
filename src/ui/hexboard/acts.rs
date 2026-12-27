@@ -54,6 +54,10 @@ pub enum BoardAct {
     ClearEverything,
     Pause(BoardPause),
     Resume,
+    /// Ask whether copies are kept, from the list of a history turned off.
+    AskToKeep,
+    /// The person was asked and wants nothing kept.
+    NotNow,
     /// Hide the previews, or show them again.
     ToggleHidden,
     /// Whether the items past the limits go.
@@ -89,6 +93,8 @@ pub(super) struct Acts {
     pub(super) passing: Option<Instant>,
     /// The welcome that took a list's place says yes only once this armed.
     pub(super) welcome: Option<Arming>,
+    /// The keyboard is on the welcome's "Not now".
+    pub(super) refusing: bool,
     pub(super) double_click: Duration,
     copied: Option<String>,
     /// The program to keep nothing more from, and the app's name.

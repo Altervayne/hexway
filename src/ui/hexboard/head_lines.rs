@@ -13,8 +13,8 @@ use crate::locale::TextKey;
 use crate::render::{Error as RenderError, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{ButtonKind, ChipLook, centred_box, chip_chord, draw_button};
 use crate::ui::copy::{
-    BOARD_HELD, BOARD_HELD_KEEP, BOARD_HELD_REMOVE, BOARD_IN_USE, BOARD_LEFT_LIST, BOARD_KEY_LOST, BOARD_PAUSED, BOARD_PAUSED_UNTIL, BOARD_PIN_FULL, BOARD_PRESENTING,
-    BOARD_PRESENTING_KEY, BOARD_REBUILT, BOARD_RESUME, BOARD_SETUP_UNFINISHED, BOARD_TOLD, BOARD_TOO_LARGE, BOARD_UNSAVED, BOARD_WITHHELD, KEY_CTRL, KEY_SPACE,
+    BOARD_HELD, BOARD_HELD_KEEP, BOARD_HELD_REMOVE, BOARD_IN_USE, BOARD_LEFT_LIST, BOARD_KEY_LOST, BOARD_OFF, BOARD_PIN_FULL, BOARD_PRESENTING,
+    BOARD_PRESENTING_KEY, BOARD_REBUILT, BOARD_RESUME, BOARD_SETUP_UNFINISHED, BOARD_TOLD, BOARD_TOO_LARGE, BOARD_TURN_ON, BOARD_UNSAVED, BOARD_WITHHELD, KEY_CTRL, KEY_SPACE,
 };
 use crate::ui::glyphs::board_glyphs::{EYE_OFF, SHIELD};
 use crate::ui::glyphs::editor_glyphs::WARNING;
@@ -33,7 +33,7 @@ const GAP: f32 = 8.0;
 const MOST: usize = 3;
 
 /// Until when nothing is kept.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BoardPaused {
     /// Until this moment, in UTC milliseconds since 1970.
     Until(u64),
@@ -43,7 +43,8 @@ pub enum BoardPaused {
 /// How the history stands, as the application knows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BoardNotes {
-    /// Nothing is kept: it was turned off, so there is nothing to pause.
+    /// Nothing is kept, so there is nothing to pause: a line says so, with the
+    /// way to turn it on, unless Setup is why.
     pub off: bool,
     /// Nothing is kept until Setup has finished with the install.
     pub setup_unfinished: bool,
@@ -70,6 +71,7 @@ pub struct BoardNotes {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum HeadLine {
     SetupUnfinished,
+    Off,
     Paused,
     Presenting,
     Withheld,
@@ -104,6 +106,7 @@ const GIVING_WAY: [HeadLine; 7] = [
 impl HeadLine {
     fn buttons(self) -> &'static [Target] {
         match self {
+            HeadLine::Off => &[Target::TurnOn],
             HeadLine::Paused => &[Target::Resume],
             HeadLine::KeyLost | HeadLine::Rebuilt => &[Target::Told],
             HeadLine::Held => &[Target::Held { remove: true }, Target::Held { remove: false }],
@@ -117,7 +120,7 @@ impl HeadLine {
 
     fn glyph(self) -> &'static Glyph {
         match self {
-            HeadLine::Paused => &PAUSE,
+            HeadLine::Off | HeadLine::Paused => &PAUSE,
             HeadLine::Presenting => &EYE_OFF,
             HeadLine::Withheld => &SHIELD,
             HeadLine::SetupUnfinished | HeadLine::TooLarge | HeadLine::ListLeft | HeadLine::InUse | HeadLine::Unsaved | HeadLine::Rebuilt | HeadLine::Held => &WARNING,
@@ -153,6 +156,7 @@ impl BoardPanel {
         let notes = &self.notes;
         let mut lines: Vec<HeadLine> = [
             (notes.setup_unfinished, HeadLine::SetupUnfinished),
+            (notes.off && !notes.setup_unfinished, HeadLine::Off),
             (notes.paused.is_some(), HeadLine::Paused),
             (self.presenting, HeadLine::Presenting),
             (notes.withheld, HeadLine::Withheld),
@@ -181,10 +185,8 @@ impl BoardPanel {
         let text = |key: TextKey| catalog.text(key).to_owned();
         match line {
             HeadLine::SetupUnfinished => text(BOARD_SETUP_UNFINISHED),
-            HeadLine::Paused => match &self.notes.paused {
-                Some(BoardPaused::Until(moment)) => catalog.fill(BOARD_PAUSED_UNTIL, [&self.clock.time_of(*moment)]),
-                _ => text(BOARD_PAUSED),
-            },
+            HeadLine::Off => text(BOARD_OFF),
+            HeadLine::Paused => self.clock.paused_words(self.notes.paused.unwrap_or(BoardPaused::UntilResumed), catalog),
             HeadLine::Presenting => text(BOARD_PRESENTING),
             HeadLine::Withheld => text(BOARD_WITHHELD),
             HeadLine::TooLarge => catalog.fill(BOARD_TOO_LARGE, [&size_words(self.notes.too_large.unwrap_or(0), catalog)]),
@@ -201,6 +203,7 @@ impl BoardPanel {
     pub(super) fn line_button_words(&self, target: Target) -> String {
         match target {
             Target::Resume => self.catalog.text(BOARD_RESUME).to_owned(),
+            Target::TurnOn => self.catalog.text(BOARD_TURN_ON).to_owned(),
             Target::Told => self.catalog.text(BOARD_TOLD).to_owned(),
             Target::Held { remove: true } => self.catalog.fill(BOARD_HELD_REMOVE, [&self.notes.held.to_string()]),
             _ => self.catalog.text(BOARD_HELD_KEEP).to_owned(),
@@ -243,6 +246,7 @@ impl BoardPanel {
     pub(super) fn answer_line(&mut self, target: Target) -> PanelOutcome {
         match target {
             Target::Resume => asking(BoardAct::Resume),
+            Target::TurnOn => asking(BoardAct::AskToKeep),
             Target::Told => asking(BoardAct::Told),
             Target::Held { remove } => asking(BoardAct::AnswerHeld { remove }),
             _ => PanelOutcome::redraw(false),

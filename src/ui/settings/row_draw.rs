@@ -90,8 +90,8 @@ impl SettingsView {
                     self.finish(),
                 )?;
                 line_box.left += 20.0;
-            } else if waits.is_some() && index == 0 {
-                self.draw_reason_mark(context, palette, line_box)?;
+            } else if let Some(waits) = waits.filter(|_| index == 0) {
+                self.draw_wait_mark(context, palette, line_box, waits)?;
                 line_box.left += 20.0;
             }
             context.draw_text(

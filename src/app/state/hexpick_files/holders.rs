@@ -1,7 +1,7 @@
 //! Who holds a hotkey, across the settings files. Start's, the hives', the
 //! put-back, Quiet mode's, the tray's, the history's, the quick ring's and the
 //! routines' chords live in `settings.ini`; Hexpick's pick chord lives in its own file, Hexspan's
-//! measure chord in its own, and Hexsnap's in its own. A chord recorded for
+//! measure chord in its own, and Hexsnap's and Hexboard's each in its own. A chord recorded for
 //! one is checked against all of them, so a clash names its owner wherever
 //! it is kept, and a chord is only ever moved between two hotkeys of one
 //! file: one step touches one file.
@@ -22,6 +22,7 @@ pub(in crate::app::state) fn file_of(target: &HotkeyTarget) -> SettingsFile {
         HotkeyTarget::Pick => SettingsFile::Hexpick,
         HotkeyTarget::Measure => SettingsFile::Hexspan,
         HotkeyTarget::Snap => SettingsFile::Hexsnap,
+        HotkeyTarget::Clipboard => SettingsFile::Hexboard,
         _ => SettingsFile::Hexway,
     }
 }
@@ -40,6 +41,7 @@ impl AppState {
             HotkeyTarget::Measure => self.hexpick_settings().ruler.hotkey,
             HotkeyTarget::Pick => self.hexpick_settings().picker.hotkey,
             HotkeyTarget::Snap => self.screen_tool.snap_hotkey().map_or(HotkeySetting::Off, HotkeySetting::Chord),
+            HotkeyTarget::Clipboard => self.settings_app.hexboard.board_settings().hotkey,
             HotkeyTarget::Hive(id) => self
                 .hive_named(id)
                 .map_or(HotkeySetting::Off, |hive| hive.hotkey),
@@ -78,7 +80,8 @@ impl AppState {
             | HotkeyTarget::Routine(_)
             | HotkeyTarget::Measure
             | HotkeyTarget::Pick
-            | HotkeyTarget::Snap => false,
+            | HotkeyTarget::Snap
+            | HotkeyTarget::Clipboard => false,
         }
     }
 
@@ -109,6 +112,7 @@ impl AppState {
             HotkeyTarget::Measure => phrase.with_copy("hotkey", copy::MEASURE_HOTKEY_STEP),
             HotkeyTarget::Pick => phrase.with_copy("hotkey", copy::PICK_HOTKEY_STEP),
             HotkeyTarget::Snap => phrase.with_copy("hotkey", copy::SNAP_HOTKEY_STEP),
+            HotkeyTarget::Clipboard => phrase.with_copy("hotkey", copy::BOARD_HOTKEY_STEP),
             HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => {
                 phrase.with("hotkey", self.hive_name(target))
             }
@@ -169,6 +173,8 @@ mod tests {
         assert_eq!(file_of(&HotkeyTarget::Measure), SettingsFile::Hexspan, "the ruler's key is in Hexspan's file");
         assert_eq!(file_of(&HotkeyTarget::Start), SettingsFile::Hexway);
         assert_eq!(file_of(&HotkeyTarget::Snap), SettingsFile::Hexsnap, "Hexsnap's key is in its own file");
+        assert_eq!(file_of(&HotkeyTarget::Clipboard), SettingsFile::Hexboard, "and Hexboard's in its own");
+        assert!(!chord_can_move(false, &HotkeyTarget::Clipboard, &HotkeyTarget::Snap), "two files: named, not moved");
         assert!(chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Snap));
         assert!(!chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Start), "two files: named, not moved");
         assert!(!chord_can_move(false, &HotkeyTarget::Snap, &HotkeyTarget::Pick));

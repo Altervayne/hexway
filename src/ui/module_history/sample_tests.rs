@@ -6,7 +6,7 @@
 use super::model::{Fact, FactLabel, HistoryKind, WindowItem};
 use super::state::HistoryWindowFeed;
 use crate::calendar::CivilDate;
-use crate::config::CopyFormat;
+use crate::config::{CopyFormat, ModuleSet};
 use crate::ui::{DetailInk, HistoryRow, RowAct, RowAction, RowDetail, RowThumb, Well};
 
 /// The day the sample list is seen on, a Monday.
@@ -174,5 +174,5 @@ pub(in crate::ui) fn many_shots(count: u64) -> Vec<WindowItem> {
 
 /// A feed of `items`, seen on `TODAY`, with a capture key.
 pub(in crate::ui) fn feed(items: Vec<WindowItem>) -> HistoryWindowFeed {
-    HistoryWindowFeed { items, today: TODAY, capture_key: Some("Ctrl+Shift+S".to_owned()), cut: None, read: true, format: CopyFormat::Hex }
+    HistoryWindowFeed { items, today: TODAY, capture_key: Some("Ctrl+Shift+S".to_owned()), cut: None, read: true, format: CopyFormat::Hex, not_added: ModuleSet::NONE }
 }

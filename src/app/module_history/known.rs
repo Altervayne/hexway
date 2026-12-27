@@ -6,7 +6,8 @@
 //! deleted. What the person removed is hidden from the list every view
 //! shows: while it is held for Undo, whatever the stores still say, and once
 //! handed to be written, until a list read without it comes, so a re-read
-//! that races the write never brings it back.
+//! that races the write never brings it back. The entries of a module that is
+//! not added are left out of it too, and of the dot that goes by it.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -14,8 +15,8 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::feed::{FeedItem, with_picks};
 use super::reader::ReadAnswer;
-use crate::config::HexColour;
 use crate::config::module_history::{EntryBody, EntryId, FileState, HistoryEntry};
+use crate::config::{HexColour, ModuleSet};
 
 /// How many picks made here wait for the list to hold them.
 const PICKS_KEPT: usize = 16;
@@ -28,6 +29,9 @@ pub(in crate::app) struct KnownHistory {
     feed: Option<Arc<[FeedItem]>>,
     /// The list as the reader last gave it, before any pick made here.
     answered: Option<Arc<[FeedItem]>>,
+    /// The modules not added: their entries are in no view, and stay in
+    /// their stores.
+    not_added: ModuleSet,
     /// Removed and held for Undo.
     held: Vec<FeedItem>,
     /// Removed and handed to be written, until a list no longer holds them.
@@ -51,6 +55,17 @@ pub(in crate::app) struct KnownHistory {
 }
 
 impl KnownHistory {
+    /// List nothing of the modules `not_added`.
+    pub(in crate::app) fn leave_out(&mut self, not_added: ModuleSet) {
+        self.not_added = not_added;
+        self.show_again();
+    }
+
+    /// The modules left out.
+    pub(in crate::app) fn not_added(&self) -> ModuleSet {
+        self.not_added
+    }
+
     /// How many answers changed what the rows show: the list, or the state
     /// of a file.
     pub(in crate::app) fn revision(&self) -> u64 {
@@ -173,15 +188,17 @@ impl KnownHistory {
         self.show_again();
     }
 
-    /// The list without what is hidden, and a new revision for the views.
+    /// The list without what is hidden or left out, and a new revision for
+    /// the views.
     fn show_again(&mut self) {
         self.show();
         self.revision += 1;
     }
 
     fn show(&mut self) {
-        let hidden = |item: &FeedItem| self.held.iter().chain(&self.gone).any(|hidden| hidden.is_same(item));
-        self.feed = self.read.as_ref().map(|read| match self.held.is_empty() && self.gone.is_empty() {
+        let left_out = |item: &FeedItem| self.not_added.has(item.module());
+        let hidden = |item: &FeedItem| left_out(item) || self.held.iter().chain(&self.gone).any(|hidden| hidden.is_same(item));
+        self.feed = self.read.as_ref().map(|read| match self.held.is_empty() && self.gone.is_empty() && !read.iter().any(left_out) {
             true => Arc::clone(read),
             false => read.iter().filter(|item| !hidden(item)).cloned().collect(),
         });
@@ -251,8 +268,8 @@ mod tests {
     use crate::app::module_history::entries::entry_of_measure;
     use crate::app::module_history::feed::FeedItem;
     use crate::app::module_history::reader::ReadAnswer;
-    use crate::config::RulerMode;
     use crate::config::module_history::{EntryId, FileState};
+    use crate::config::{HexColour, Module, ModuleSet, RulerMode};
     use std::path::PathBuf;
     use std::sync::Arc;
 
@@ -267,6 +284,24 @@ mod tests {
             ids.into_iter().map(|id| FeedItem::Entry(entry_of_measure(id, NOON, RulerMode::Box, (1, 1), "1"))).collect::<Arc<[FeedItem]>>()
         });
         ReadAnswer { feed, states, fixed: Vec::new(), payload_bytes, moved: Vec::new() }
+    }
+
+    #[test]
+    fn a_module_not_added_has_no_entry_listed_and_every_one_again_once_it_is_back() {
+        let mut known = KnownHistory::default();
+        let colour = FeedItem::Colour { colour: HexColour::parse("#F28C28").expect("a colour"), picked: NOON };
+        let measure = FeedItem::Entry(entry_of_measure(id(1), NOON, RulerMode::Box, (1, 1), "1"));
+        let feed: Arc<[FeedItem]> = vec![colour.clone(), measure.clone()].into();
+        known.take(ReadAnswer { feed: Some(feed.clone()), ..answer(None, Vec::new(), 0) });
+        let revision = known.revision();
+        for (missing, left) in [(Module::Hexpick, vec![measure.clone()]), (Module::Hexspan, vec![colour.clone()])] {
+            known.leave_out(ModuleSet::NONE.with(missing));
+            assert_eq!(known.feed().map(|feed| feed.to_vec()), Some(left), "{missing:?}");
+        }
+        assert!(known.revision() > revision, "the views draw again");
+        assert!(known.entry(&id(1)).is_some(), "left out, not forgotten");
+        known.leave_out(ModuleSet::NONE);
+        assert_eq!(known.feed().map(|feed| feed.to_vec()), Some(feed.to_vec()));
     }
 
     #[test]

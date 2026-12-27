@@ -193,14 +193,10 @@ fn the_pages_that_hold_a_shortcut_lead_to_the_list_and_the_list_scrolls_to_its_r
     assert_eq!(link(RowId::StartHotkey, Page::Start), see_all);
     assert_eq!(link(RowId::PutBackHotkey, Page::Hives), see_all);
     assert_eq!(link(RowId::RingHotkey, Page::QuickRing), see_all);
-    assert_eq!(link(RowId::PickHotkey, Page::ScreenTools), see_all);
-    assert_eq!(link(RowId::MeasureHotkey, Page::ScreenTools), see_all);
+    assert_eq!(link(RowId::PickHotkey, Page::Hexpick), see_all);
+    assert_eq!(link(RowId::MeasureHotkey, Page::Hexspan), see_all);
     assert_eq!(link(RowId::QuietHotkey, Page::QuickSettings), None);
     assert_eq!(link(RowId::StartHotkey, Page::Keyboard), None, "on the list itself it says the shortcut's state");
-    let mut without = model.clone();
-    without.shortcuts.lines.retain(|line| line.target() != Some(&HotkeyTarget::Measure));
-    let missing = row_status(&without, RowId::MeasureHotkey, Page::ScreenTools, english);
-    assert!(missing.is_none(), "a module not added has no line to lead to");
     let mut view = SettingsView::new(model, BarStyle::Premium, english);
     view.go_to(Page::Start);
     view.model.shortcuts.view.query = "zzz".to_owned();

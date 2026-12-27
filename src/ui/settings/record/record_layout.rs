@@ -77,7 +77,7 @@ pub(in crate::ui) fn lay_out_record(layout: &mut ContentLayout, input: &LayoutIn
             if !headless {
                 let bounds = rect(input.column_left, y, input.column_left + input.column_width, y + GROUP_HEIGHT);
                 let title = input.catalog.text(spec.group).to_owned();
-                layout.blocks.push(Block::Group { bounds, title, sheet: None, logo: None });
+                layout.blocks.push(Block::Group { bounds, title, sheet: None });
                 y += GROUP_HEIGHT;
             }
             (card_top, card_at) = (y, layout.blocks.len());

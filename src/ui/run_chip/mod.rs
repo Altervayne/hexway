@@ -16,6 +16,7 @@ pub use chip::RunChip;
 pub(in crate::ui) use marks::{draw_critical_pip, draw_stations};
 
 // -- Crate Imports --
+use crate::config::Module;
 use crate::locale::Catalog;
 use crate::ui::copy::Phrase;
 
@@ -116,6 +117,10 @@ pub enum RunChipAction {
     ColourHistory,
     /// Open the modules' history, from a copied measurement's line.
     History,
+    /// Open Settings on its Keyboard page, from a line about a shortcut.
+    Keyboard,
+    /// Open Settings at the card of the module the line says is not added.
+    ModuleCard(Module),
 }
 
 /// The one button a line may offer.
@@ -136,6 +141,10 @@ pub enum LineOffer {
     ColourHistory,
     /// A measurement was copied: the modules' history opens.
     History,
+    /// A shortcut changed hands: the Keyboard page opens.
+    Keyboard,
+    /// A module is not added: its card opens in Settings.
+    ModuleCard(Module),
 }
 
 impl LineOffer {
@@ -144,6 +153,8 @@ impl LineOffer {
         match self {
             LineOffer::ColourHistory => RunChipAction::ColourHistory,
             LineOffer::History => RunChipAction::History,
+            LineOffer::Keyboard => RunChipAction::Keyboard,
+            LineOffer::ModuleCard(module) => RunChipAction::ModuleCard(module),
             LineOffer::Undo => RunChipAction::Undo,
             LineOffer::KeepOff => RunChipAction::KeepOff,
             LineOffer::RetryBluetooth => RunChipAction::RetryBluetooth,

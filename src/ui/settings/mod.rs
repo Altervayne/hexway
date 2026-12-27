@@ -64,7 +64,6 @@ mod focus;
 mod frame_draw;
 mod get_started;
 mod geometry;
-mod group_logo;
 mod head_layout;
 mod header_draw;
 mod history;
@@ -80,6 +79,7 @@ mod lines_draw;
 mod review_lines;
 mod look_rows;
 mod model;
+mod module_rows;
 mod module_history_colours;
 #[cfg(test)]
 mod module_history_colours_tests;
@@ -106,6 +106,7 @@ mod module_history_list_tests;
 #[cfg(test)]
 mod module_history_window_tests;
 mod nav_input;
+mod modules_page;
 mod navigation;
 #[cfg(test)]
 mod notch_size_row_tests;
@@ -141,7 +142,6 @@ mod screen_map_draw;
 mod screen_rows;
 mod screen_select;
 mod screen_text;
-mod screen_tools_rows;
 mod snap_field;
 #[cfg(test)]
 mod history_rows_tests;
@@ -193,14 +193,15 @@ use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, targ
 pub(crate) use test_model::model as sample_settings;
 pub use capture::{ChordKey, ChordKeyEvent};
 pub use colours::{ColoursModel, GlassLook, GroundVerdict, SeedDraft};
-pub use converter_mode::ConverterAction;
+pub use {converter_mode::ConverterAction, dock_rows::MagnifyRest, module_rows::{BoardAction, BoardFacts}};
 pub use geometry::{CaptionLayout, RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
 pub use layers::SettingsPainter;
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
     ClipboardSpace, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
-    MagnifyRest, ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
+    ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
 };
+pub use navigation::ModulesModel;
 pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
 pub use pages::Page;
 pub use pictures::PresetLook;
@@ -229,6 +230,8 @@ pub struct SettingsView {
     rail_scroll: f32,
     rail_limit: f32,
     rail_reveal: bool,
+    /// The modules' list was closed on the page shown, whose visit opens it.
+    list_closed_here: bool,
     /// Where the pointer last moved, so the wheel scrolls what it is over.
     pointer_at: Option<LogicalPoint>,
     /// The screen the Screens page sets up, by device name.

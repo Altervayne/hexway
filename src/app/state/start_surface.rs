@@ -54,6 +54,10 @@ impl AppState {
         if !said {
             self.refresh_settings_window();
         }
+        // Filter Keys says how long a chord key may be held in silence.
+        if self.win_key.is_some() {
+            self.sync_win_key_hook();
+        }
     }
 
     /// A resize reached Start or its shadow outside an open: only the

@@ -26,13 +26,14 @@ fn row_of(target: &HotkeyTarget) -> GlobalShortcut {
         HotkeyTarget::Measure => GlobalShortcut::Measure,
         HotkeyTarget::Pick => GlobalShortcut::Pick,
         HotkeyTarget::Snap => GlobalShortcut::Capture,
+        HotkeyTarget::Clipboard => GlobalShortcut::Clipboard,
         HotkeyTarget::Hive(_) => GlobalShortcut::Hive,
         HotkeyTarget::Routine(_) => GlobalShortcut::Routine,
         HotkeyTarget::DockStep => GlobalShortcut::DockStep,
     }
 }
 
-fn every_target() -> [HotkeyTarget; 12] {
+fn every_target() -> [HotkeyTarget; 13] {
     [
         HotkeyTarget::Start,
         HotkeyTarget::PutBack,
@@ -43,6 +44,7 @@ fn every_target() -> [HotkeyTarget; 12] {
         HotkeyTarget::Measure,
         HotkeyTarget::Pick,
         HotkeyTarget::Snap,
+        HotkeyTarget::Clipboard,
         HotkeyTarget::Hive("work".to_owned()),
         HotkeyTarget::Routine("morning".to_owned()),
         HotkeyTarget::DockStep,
@@ -89,6 +91,7 @@ fn each_global_rows_file_is_the_one_its_chord_is_committed_to() {
             KeyFile::Hexpick => SettingsFile::Hexpick,
             KeyFile::Hexspan => SettingsFile::Hexspan,
             KeyFile::Hexsnap => SettingsFile::Hexsnap,
+            KeyFile::Hexboard => SettingsFile::Hexboard,
         };
         assert_eq!(file, file_of(&target), "{}", row.def.id);
     }
@@ -111,6 +114,7 @@ fn a_hotkey_heard_while_recording_is_for_the_row_the_old_dispatch_named() {
         HotkeyUse::Measure,
         HotkeyUse::Pick,
         HotkeyUse::Snap,
+        HotkeyUse::Clipboard,
         HotkeyUse::Hive("work".to_owned()),
         HotkeyUse::Routine("morning".to_owned()),
     ];

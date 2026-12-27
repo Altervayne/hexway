@@ -15,6 +15,8 @@
 mod chip_text;
 mod notice;
 #[cfg(test)]
+mod module_lines_tests;
+#[cfg(test)]
 mod runner_tests;
 mod starting;
 mod step_app;
@@ -110,6 +112,8 @@ pub(super) struct Run {
     pub(super) found: Vec<Option<FoundWindow>>,
     /// A window of the waiting step's app was open before it started.
     pub(super) open_existed: bool,
+    /// What the end line says of modules steps needed.
+    pub(super) not_added: Vec<Phrase>,
     /// What the end line says of windows that went elsewhere or stayed.
     pub(super) not_placed: Vec<Phrase>,
     /// The screens placements fell back from, one entry per window.
@@ -125,6 +129,8 @@ pub(super) struct RoutineRunner {
     /// The routine whose last run stopped on a failure.
     pub(super) last_failed: Option<String>,
     pub(super) notice: Option<Notice>,
+    /// A line that waits for the one on the chip to go.
+    next_notice: Option<Notice>,
 }
 
 impl RoutineRunner {
@@ -181,6 +187,7 @@ impl RoutineRunner {
             early_window: None,
             found,
             open_existed: false,
+            not_added: Vec::new(),
             not_placed: Vec::new(),
             on_main_screen: Vec::new(),
         });
@@ -277,8 +284,10 @@ impl RoutineRunner {
     /// The chip's close button: the last line or the notice goes.
     pub(super) fn close(&mut self) {
         if !self.is_running() {
-            self.run = None;
-            self.notice = None;
+            // A line that waited behind the run just closed shows now.
+            if self.run.take().is_none() || !self.notice.as_ref().is_some_and(Notice::waits) {
+                self.drop_notice();
+            }
         }
     }
 }

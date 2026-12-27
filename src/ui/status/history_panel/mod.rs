@@ -36,7 +36,7 @@ use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize, TextStyle};
 use crate::ui::controls::wrap;
-use crate::ui::copy::{HISTORY_OPEN_WINDOW, HISTORY_PRESS_CHORD, HISTORY_PRESS_KEY};
+use crate::ui::copy::HISTORY_OPEN_WINDOW;
 use layout::{MOST_ROWS, TEXT_LEFT, panel_size, rows_that_fit, text_right};
 
 /// How many ticks of the clock a row says "Copied".
@@ -216,12 +216,9 @@ impl HistoryPanel {
             })
             .collect();
         self.link_words = measure(self.catalog.text(HISTORY_OPEN_WINDOW), TextStyle::Caption);
-        let hint = match &self.feed.capture_key {
-            Some(key) => self.catalog.fill(HISTORY_PRESS_CHORD, [key.as_str()]),
-            None => self.catalog.text(HISTORY_PRESS_KEY).to_owned(),
-        };
         let caption = |text: &str| measure(text, TextStyle::Caption);
-        self.hint = wrap(&caption, &hint, HINT_WIDTH).into_iter().take(HINT_LINES).collect();
+        let hint = self.feed.hint(self.catalog).map(|hint| wrap(&caption, &hint, HINT_WIDTH));
+        self.hint = hint.into_iter().flatten().take(HINT_LINES).collect();
     }
 
     /// The window's size.

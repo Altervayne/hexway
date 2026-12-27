@@ -270,7 +270,7 @@ fn red_buttons(palette: Palette, tools: InstrumentPalette, style: BarStyle) -> V
 
 fn rings(palette: Palette, style: BarStyle) -> Vec<Surface> {
     let face = |name: &str, why: Option<&str>, opens| {
-        Some(RingFace { name: name.to_owned(), icon: RingIcon::Glyph(if opens { &SEQUENCE } else { &LOCK }), why: why.map(str::to_owned), opens })
+        Some(RingFace { name: name.to_owned(), icon: RingIcon::Glyph(if opens { &SEQUENCE } else { &LOCK }), why: why.map(str::to_owned), tip_why: None, opens })
     };
     let mut all = Vec::new();
     for (shape, wide) in [(RingShape::Comb, 460.0), (RingShape::Signposts, 760.0)] {

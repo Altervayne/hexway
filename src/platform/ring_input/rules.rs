@@ -886,7 +886,7 @@ mod tests {
     fn the_windows_key_under_an_open_ring_leaves_win_and_a_number_to_the_bar() {
         // The ring's hook is the newer one, so it decides first; what it
         // passes reaches the Windows key's.
-        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
+        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, clipboard: false, repeat_wait: 1_200, exclusions: Vec::new() };
         let mut bar = HookRules::default();
         let mut desk = Desk::default();
         let mut taken = Vec::new();
@@ -902,6 +902,7 @@ mod tests {
                 win_held: true,
                 already_down: false,
                 modifiers_down: WinChordMods::default(),
+                time: 0,
             };
             if let HookDirective::TakeChord(chords) = bar.on_key(key, &config, HookGate { take: true }) {
                 taken.extend(chords);

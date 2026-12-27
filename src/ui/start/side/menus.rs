@@ -15,8 +15,6 @@
 // -- Crate Imports --
 use super::edit::SideLanding;
 use crate::config::{BandEntry, PanelSide, SideEdit, SideItem, TileTarget};
-use crate::ui::start::account::OffReason;
-use crate::ui::start::account::account_words::off_note;
 use crate::ui::start::commands::{SideList, SideSlot, SideTarget};
 use crate::ui::start::edit::{MenuAction, MenuRow, NameSubject};
 use crate::ui::start::start_copy::{
@@ -41,12 +39,12 @@ impl Start {
         let target = self.side_target(control);
         let face = target.as_ref().and_then(|target| self.side_face(target));
         let mut rows = match (&target, &face) {
-            (Some(side @ SideTarget::Command(command)), Some(face)) if !face.off => {
+            (Some(side @ SideTarget::Command(command)), Some(_)) => {
                 let mut rows = self.record_rows(command, MenuAction::Activate(control));
                 rows.splice(1..1, self.side_location_row(side));
                 rows
             }
-            (Some(SideTarget::Action { action, .. }), Some(face)) if !face.off => {
+            (Some(SideTarget::Action { action, .. }), Some(face)) if face.off.is_none() => {
                 let mut rows = vec![MenuRow::new(self.text(OPEN), Some(&glyph_edit::EXTERNAL), MenuAction::Activate(control))];
                 if *action == QuickAction::Terminal {
                     let admin = QuickAction::TerminalAdmin;
@@ -60,10 +58,9 @@ impl Start {
         };
         rows.iter_mut().for_each(|row| row.separated = false);
         let first_own = rows.len();
-        if let (Some(SideTarget::Command(command)), Some(face)) = (&target, &face) {
+        if let (Some(SideTarget::Command(command)), Some(_)) = (&target, &face) {
             let subject = NameSubject::Side { target: command.clone(), control };
-            let rename = (!face.off).then_some(MenuAction::Rename(subject));
-            rows.push(MenuRow::maybe(self.text(RENAME), Some(&glyph_edit::PENCIL), rename));
+            rows.push(MenuRow::new(self.text(RENAME), Some(&glyph_edit::PENCIL), MenuAction::Rename(subject)));
         }
         if target.is_some() {
             let (index, entry) = side_place(control);
@@ -180,8 +177,8 @@ impl Start {
                 let landing = Some(SideLanding::Place(at));
                 let row = MenuRow::new(&face.label, Some(face.glyph), MenuAction::Side { edit, landing });
                 Some(match face.off {
-                    true => MenuRow { note: Some(self.text(off_note(OffReason::TurnedOff)).to_owned()), ..row.off() },
-                    false => row,
+                    Some(off) => MenuRow { note: Some(self.off_words(off)), ..row.off() },
+                    None => row,
                 })
             })
             .collect()

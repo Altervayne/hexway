@@ -12,7 +12,7 @@ use super::AppState;
 use super::bar_plan::{BarFate, BarPlan};
 use super::bar_spec::BarSpec;
 use super::reconcile::ReconcileCause;
-use crate::config::{BarStyle, EffectiveSettings, LanguageSetting};
+use crate::config::{BarStyle, EffectiveSettings, LanguageSetting, ModuleSet};
 use crate::render::theme::Palette;
 use crate::render::{MotionScale, Timing};
 use crate::ui::motion::palette_crossfade;
@@ -85,11 +85,11 @@ pub(super) fn start_look_of(effective: &EffectiveSettings) -> (BarStyle, Languag
 /// Whether carrying out `plan` changes a bar: one goes, one comes, or one
 /// that stays takes another look or place than `current`, the specs the
 /// bars have now in plan order, under `settings` on a machine with a battery
-/// or not.
+/// or not and with these modules added.
 pub(super) fn bars_change(
     current: &[BarSpec],
     plan: &BarPlan,
-    (settings, battery): (&EffectiveSettings, bool),
+    (settings, machine): (&EffectiveSettings, (bool, ModuleSet)),
 ) -> bool {
     !plan.add.is_empty()
         || plan
@@ -97,7 +97,7 @@ pub(super) fn bars_change(
             .iter()
             .zip(current)
             .any(|(fate, spec)| match fate {
-                BarFate::Keep { bar, .. } => BarSpec::from_effective(bar, settings, battery) != *spec,
+                BarFate::Keep { bar, .. } => BarSpec::from_effective(bar, settings, machine) != *spec,
                 BarFate::Remove => true,
             })
 }

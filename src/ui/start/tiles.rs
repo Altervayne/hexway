@@ -10,13 +10,13 @@ use super::start_copy::{
     CONTROL_PANEL_OFF, DRIVE_UNAVAILABLE, LINE_ACTION, LINE_COMMAND, LINE_LAUNCHER, LINE_ROUTINE,
     NOT_FOUND, NOT_INSTALLED, OPENS, TURNED_OFF_SHORT, UNAVAILABLE,
 };
+use super::tile_action::builtin_action;
 use super::{Start, StartAction, StartOutcome, StartRun, TileStatus};
 use crate::config::{StartItem, StartLayout, StartPage, StartTile, TileTarget};
 use crate::locale::{Catalog, TextKey};
 use crate::render::{Glyph, LogicalRect};
 use crate::ui::copy::{default_name, folder_name, upper_letter};
 use crate::ui::glyphs::{glyph_instruments, glyph_set, glyph_tools};
-use crate::ui::widget::QuickAction;
 
 /// What stands in a tile's icon box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -143,7 +143,8 @@ impl Start {
     /// typing its query here; an app that is gone opens the program its tile
     /// was pinned from, when the tile knows it; an action a policy turns off
     /// says so in the footer and runs nothing; anything else opens or runs
-    /// as the tile says. Every tile is activated here, so no container can
+    /// as the tile says, one whose module is not added to where the run chip
+    /// says so. Every tile is activated here, so no container can
     /// treat one differently.
     pub(super) fn activate_tile(&mut self, tile: &StartTile) -> StartOutcome {
         if self.turned_off(tile).is_some() {
@@ -177,27 +178,6 @@ impl Start {
             }),
         };
         StartOutcome::action(action)
-    }
-}
-
-/// The action a builtin tile names.
-fn builtin_action(name: &str) -> Option<QuickAction> {
-    match name {
-        "lock" => Some(QuickAction::Lock),
-        "show_desktop" => Some(QuickAction::ShowDesktop),
-        "snip" => Some(QuickAction::Snip),
-        "snip_region" => Some(QuickAction::SnipRegion), "snip_window" => Some(QuickAction::SnipWindow),
-        "snip_screen" => Some(QuickAction::SnipScreen), "snip_all_screens" => Some(QuickAction::SnipAllScreens),
-        "snip_text" => Some(QuickAction::SnipText), "snip_video" => Some(QuickAction::SnipVideo),
-        "measure" => Some(QuickAction::Measure),
-        "pick_colour" => Some(QuickAction::PickColour),
-        "settings" => Some(QuickAction::OpenSettings),
-        "hexway_config" => Some(QuickAction::OpenHexwayConfig),
-        "hexway_settings" => Some(QuickAction::OpenHexwaySettings),
-        "terminal" => Some(QuickAction::Terminal),
-        "terminal_admin" => Some(QuickAction::TerminalAdmin),
-        "control_panel" => Some(QuickAction::ControlPanel),
-        _ => None,
     }
 }
 
@@ -273,27 +253,4 @@ pub(super) fn placements(page: &StartPage) -> Vec<Placed> {
 /// tile below the last row is not on screen.
 pub(super) fn is_shown(placed: Placed, body: LogicalRect) -> bool {
     placed.bounds(body.left, body.top).top < body.bottom
-}
-
-#[cfg(test)]
-mod snap_token_tests {
-    use super::builtin_action;
-    use crate::config::SNAP_BUILTINS;
-    use crate::ui::QuickAction;
-
-    #[test]
-    fn every_hexsnap_token_a_tile_may_name_runs_its_own_action() {
-        let actions = [
-            QuickAction::SnipRegion,
-            QuickAction::SnipWindow,
-            QuickAction::SnipScreen,
-            QuickAction::SnipAllScreens,
-            QuickAction::SnipText,
-            QuickAction::SnipVideo,
-        ];
-        for (token, action) in SNAP_BUILTINS.iter().zip(actions) {
-            assert_eq!(builtin_action(token), Some(action), "{token}");
-        }
-        assert_eq!(builtin_action("snip_everything"), None);
-    }
 }

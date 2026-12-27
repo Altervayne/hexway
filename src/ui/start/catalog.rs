@@ -23,6 +23,7 @@ use super::tray_results::{is_tray_icon, tray_lines};
 use super::window_results::window_entries;
 use crate::config::{StartLayout, TileTarget};
 use crate::locale::{Catalog, TextKey, folded_needle};
+use crate::ui::copy::not_added_reason;
 use crate::ui::widget::QuickAction;
 
 pub(super) const ANSWER_HEIGHT: f32 = 80.0;
@@ -120,7 +121,7 @@ impl Start {
             windows: &self.windows,
             catalog: self.catalog,
             moment: self.answer_sources.as_ref().map(Moment::now),
-            control_panel_off: self.action_off(QuickAction::ControlPanel),
+            control_panel_off: self.action_off(QuickAction::ControlPanel).is_some(),
         }
     }
 }
@@ -186,10 +187,10 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
     }
     let command_entries = commands.commands.iter().map(|command| Entry {
         title: command.name.clone(),
-        subtitle: if command.usable {
-            command.line.clone()
-        } else {
-            catalog.text(UNREADABLE_STEP).to_owned()
+        subtitle: match commands.lacks(command) {
+            Some(module) => not_added_reason(module).render(catalog),
+            None if command.usable => command.line.clone(),
+            None => catalog.text(UNREADABLE_STEP).to_owned(),
         },
         hint: HINT_RUN,
         glyph: TileGlyph::Glyph(commands.glyph(command)),
@@ -199,7 +200,7 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         app: None,
         record: None,
         keywords: String::new(),
-        off: false,
+        off: commands.lacks(command).is_some(),
     });
     let found_commands = rank(command_entries.collect(), &needle, recent);
     if !found_commands.is_empty() {
@@ -218,7 +219,10 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         let off = control_panel_off && action.action == QuickAction::ControlPanel;
         Entry {
             title: action.label.clone(),
-            subtitle: catalog.text(if off { TURNED_OFF } else { KIND_ACTION }).to_owned(),
+            subtitle: match &action.note {
+                Some(note) if !off => note.clone(),
+                _ => catalog.text(if off { TURNED_OFF } else { KIND_ACTION }).to_owned(),
+            },
             hint: HINT_RUN,
             glyph: TileGlyph::Glyph(action_glyph(action.action)),
             matched: (0, 0),

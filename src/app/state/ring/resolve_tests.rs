@@ -5,7 +5,7 @@
 use super::resolve::{ItemState, Known, paths_to_probe, unnamed_app};
 use crate::app::windows::app_lookup::AppLookup;
 use crate::app::windows::pin_identity::{shown_identity, stored_shown};
-use crate::config::{LauncherEntry, RingTarget, SettingsStore, TileTarget, store_from_text};
+use crate::config::{LauncherEntry, ModuleSet, RingTarget, SettingsStore, TileTarget, store_from_text};
 use crate::locale::Catalog;
 use crate::platform::{InstalledApp, PathPresence};
 use crate::ui::{OffReason, SessionRows};
@@ -25,7 +25,7 @@ fn app(name: &str, program: &str) -> InstalledApp {
 }
 
 fn known<'a>(store: &'a SettingsStore, lookup: &'a AppLookup, probed: &'a [(String, PathPresence)]) -> Known<'a> {
-    Known { store, launchers: &[], lookup, apps_known: true, probed, sessions: SessionRows::default() }
+    Known { store, launchers: &[], lookup, apps_known: true, probed, sessions: SessionRows::default(), not_added: ModuleSet::NONE }
 }
 
 /// `text` as the settings read it.
@@ -38,7 +38,7 @@ fn tile(text: &str) -> RingTarget {
 fn why(state: ItemState) -> Option<&'static str> {
     match state {
         ItemState::Off(why) => Some(Catalog::english().text(why)),
-        ItemState::Ready | ItemState::NotKnown => None,
+        ItemState::Ready | ItemState::NotKnown | ItemState::NotAdded(_) => None,
     }
 }
 

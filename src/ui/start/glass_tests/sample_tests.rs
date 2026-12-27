@@ -82,6 +82,7 @@ fn furnished(mut start: Start) -> Start {
         action,
         confirm: confirm.map(str::to_owned),
         keywords: String::new(),
+        note: None,
     };
     start.actions = vec![entry("Lock", QuickAction::Lock, None), entry("Restart", QuickAction::Restart, Some("Restart?"))];
     start.windows = vec![window(1, "Notes - Wide", "Wide", false), window(2, "Letter", "Mail", true)];
@@ -249,7 +250,7 @@ impl LayerPainter for Whole<'_> {
 }
 
 /// `start` drawn as `palette` has it, on `glass` or not.
-pub(super) fn whole(device: &RenderDevice, start: &mut Start, palette: &Palette, glass: Option<&Rc<GlassPanel>>, dpi: u32) -> Frame {
+pub(in crate::ui::start) fn whole(device: &RenderDevice, start: &mut Start, palette: &Palette, glass: Option<&Rc<GlassPanel>>, dpi: u32) -> Frame {
     start.set_glass(glass.cloned());
     let size = start.size;
     Frame::of(device, &mut Whole(StartPainter { start, palette }), size, dpi)

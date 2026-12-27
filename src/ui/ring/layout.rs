@@ -165,7 +165,7 @@ pub(super) fn outline_points(corners: &[LogicalPoint], corner: f32) -> Vec<Logic
 }
 
 /// The closed outline through `points` cut into dashes and gaps of `length`.
-pub(super) fn dashes(points: &[LogicalPoint], length: f32) -> Vec<(LogicalPoint, LogicalPoint)> {
+pub(in crate::ui) fn dashes(points: &[LogicalPoint], length: f32) -> Vec<(LogicalPoint, LogicalPoint)> {
     let mut drawn = Vec::new();
     // What is left of the dash or the gap under way.
     let (mut left, mut inked) = (length, true);

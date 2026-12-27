@@ -109,13 +109,13 @@ pub use settings::editor::{
     MemberLine, RecordOpen, RecordRequest, RematchedStep, WindowChoice,
 };
 pub use settings::{
-    ClipboardSpace, BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, ColourAction, ColoursModel, GlassLook, GroundVerdict, TrayLine, WindowsTrayLine, ChordKey, ChordKeyEvent,
+    BoardAction, BoardFacts, ClipboardSpace, BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, ColourAction, ColoursModel, GlassLook, GroundVerdict, TrayLine, WindowsTrayLine, ChordKey, ChordKeyEvent,
     ExportReview, FolderKind, FolderLine, BandCascade, BandLine, BandOffer, band_lines,
     HandoverFacts, HiveHotkey, ImportPreview, ReviewLine, SeedDraft, RECORD_MINIMUM_SIZE, RECORD_SIZE, RunAnswer,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     MagnifyRest, PresetLook, ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
     RingAction, RingKind, RingLine, RingOffer, RingPageModel,
-    SnapFacts, StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
+    ModulesModel, SnapFacts, StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use converter::{

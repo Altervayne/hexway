@@ -87,6 +87,8 @@ impl AppState {
         self.start_window_tracking();
         trace_start("windows read", String::new);
         self.follow_status_modules();
+        // It keeps what it said through the settings writer started above.
+        self.say_shortcuts_taken();
         Ok(())
     }
 

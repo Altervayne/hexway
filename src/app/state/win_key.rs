@@ -3,7 +3,7 @@
 //! toggling Start with the keyboard; Win+number driving the main bar's buttons
 //! as Windows' own taskbar does; Win+T opening Start's Windows section; Win+B
 //! the tray's keyboard panel; Win+X the Quick Link menu, while a bar shows a
-//! Start button; and the keyboard handed back when Explorer's hidden taskbar
+//! Start button; Win+V Hexboard, while its switch is on; and the keyboard handed back when Explorer's hidden taskbar
 //! took it (WK-6).
 
 // -- Crate Imports --
@@ -16,7 +16,7 @@ use crate::app::windows::request_follow::ArrangeAct;
 use crate::app::windows::win_number::{WinNumberAct, WinNumberInput, win_number_plan};
 use crate::config::{BarLineup, BarModule, ShellWinKeys, WinKeyOwner};
 use crate::platform::{
-    WinChord, WinChordMods, WinKeyConfig, WinKeyMaskChord, hidden_taskbar_front, set_win_key_config,
+    WinChord, WinChordMods, WinKeyConfig, WinKeyMaskChord, hidden_taskbar_front, longest_repeat_wait, set_win_key_config,
     start_win_key_hook, take_pressed_win_chords,
 };
 use crate::ui::settings_copy as copy;
@@ -51,6 +51,8 @@ impl AppState {
             open_start: keys.win_key == WinKeyOwner::Hexway,
             shortcuts,
             quick_link: quick_link_gate(shortcuts, self.bars.iter().map(|bar| &bar.spec.lineup)),
+            clipboard: shortcuts && self.board_wants_win_v(),
+            repeat_wait: longest_repeat_wait(),
             exclusions: self.settings.effective.keys.win_key_exclusions.clone(),
         };
         if !self.takeover.phase.holds() || !config.takes_anything() {
@@ -92,6 +94,7 @@ impl AppState {
                 WinChord::Tray => self.open_tray_panel_by_keyboard(),
                 WinChord::Taskbar => self.open_start_windows_view(),
                 WinChord::QuickLink => self.toggle_quick_link_by_keyboard(),
+                WinChord::ClipboardHistory => self.toggle_board(),
             }
         }
     }

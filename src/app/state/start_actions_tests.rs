@@ -2,7 +2,7 @@
 //! Windows', the actions that cannot be undone ask first, and the actions
 //! bound to a state show and are named as that state says.
 
-use super::start_actions::{StartOffers, build_start_actions};
+use super::start_actions::{BoardOffer, StartOffers, build_start_actions};
 use crate::locale::Catalog;
 use crate::ui::{QuickAction, StartActionEntry};
 
@@ -30,6 +30,22 @@ fn signing_out_restarting_and_shutting_down_ask_first() {
         .map(|entry| entry.label)
         .collect();
     assert_eq!(asks, ["Sign out", "Restart", "Shut down"]);
+}
+
+#[test]
+fn the_clipboard_history_says_how_it_stands_and_offers_its_pause_or_its_resume() {
+    let bare = StartOffers::default();
+    let note = |offers: &StartOffers| actions(offers).into_iter().find(|entry| entry.action == QuickAction::ClipboardHistory).expect("offered").note;
+    assert_eq!(note(&bare), None);
+    let offers = |note: Option<&str>, act| StartOffers { board: BoardOffer { note: note.map(str::to_owned), act }, ..StartOffers::default() };
+    let paused = offers(Some("Paused until 15:30"), Some(QuickAction::ResumeClipboard));
+    assert_eq!(note(&paused).as_deref(), Some("Paused until 15:30"));
+    assert_eq!(actions(&paused).iter().filter(|entry| entry.note.is_some()).count(), 1, "under its name alone");
+    let recording = offers(None, Some(QuickAction::PauseClipboard));
+    for (offers, pause, resume) in [(&bare, None, None), (&recording, Some("Pause clipboard history"), None), (&paused, None, Some("Resume clipboard history"))] {
+        assert_eq!(label_of(offers, QuickAction::PauseClipboard).as_deref(), pause);
+        assert_eq!(label_of(offers, QuickAction::ResumeClipboard).as_deref(), resume);
+    }
 }
 
 #[test]

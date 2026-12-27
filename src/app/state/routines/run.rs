@@ -61,7 +61,7 @@ impl AppState {
         let list = apps.list();
         let hives = self.settings.session.store().hives();
         let own = self.own_runs_of(routine, None);
-        let Some(plan) = plan_of(routine, records.commands(), hives, &own, list, &|name| {
+        let Some(plan) = plan_of(routine, records.commands(), hives, &own, (list, self.modules.others()), &|name| {
             apps.app_name(name)
         }) else {
             eprintln!("hexway: {} did not run: {UNUSABLE_STEP}", routine.name);
@@ -115,6 +115,10 @@ impl AppState {
             return;
         };
         let work = work_of(&command.run);
+        // Refused before it counts as one of the last things run.
+        if matches!(&work, StepWork::Action(action) if self.refuses(action.needs())) {
+            return;
+        }
         self.runs.history.record(target.clone());
         match work {
             StepWork::Launch {
@@ -130,7 +134,7 @@ impl AppState {
             }
             StepWork::Action(action) => self.dispatch_action(WidgetAction::RunQuickAction(action)),
             StepWork::Wait(_) | StepWork::Hive(_) => {}
-            StepWork::Unavailable(reason) => {
+            StepWork::Unavailable(reason) | StepWork::NotAdded(reason) => {
                 let reason = reason.render(crate::locale::Catalog::english());
                 eprintln!("hexway: {label} did not run: {reason}");
             }
@@ -169,7 +173,9 @@ impl AppState {
             | RunChipAction::SwitchTo
             | RunChipAction::RemoveFromList
             | RunChipAction::ColourHistory
-            | RunChipAction::History => return,
+            | RunChipAction::History
+            | RunChipAction::Keyboard
+            | RunChipAction::ModuleCard(_) => return,
         };
         let effects = self.runs.runner.on_answer(answer, Instant::now());
         self.after_runner_input(effects);

@@ -5,19 +5,20 @@
 //! and Focus are named by whether they run, the tray's panel and each of its
 //! icons show only while Hexway holds the tray, and "Bring back the Windows
 //! taskbar" only while Hexway holds its place, where "Replace the Windows
-//! taskbar" opens the settings page otherwise.
+//! taskbar" opens the settings page otherwise. The clipboard history says how
+//! it stands, and is paused or resumed while it records.
 
 // -- Std Imports --
 use std::rc::Rc;
 
 // -- Crate Imports --
 use super::AppState;
-use crate::config::{SettingKey, resolve_start_layout};
+use crate::config::{ModuleSet, SettingKey, resolve_start_layout};
 use crate::locale::Catalog;
 use crate::platform::{WindowsZones, enumerate_monitors, regional_format};
 use crate::ui::copy::{
-    BRING_BACK_TASKBAR_ACTION, FOCUS_END_ACTION, FOCUS_START_ACTION, QUICK_ACTIONS, QUIET_TURN_OFF_ACTION,
-    QUIET_TURN_ON_ACTION, REPLACE_TASKBAR_ACTION, found_by_words,
+    BRING_BACK_TASKBAR_ACTION, FOCUS_END_ACTION, FOCUS_START_ACTION, PAUSE_CLIPBOARD_ACTION, QUICK_ACTIONS, QUIET_TURN_OFF_ACTION,
+    QUIET_TURN_ON_ACTION, REPLACE_TASKBAR_ACTION, RESUME_CLIPBOARD_ACTION, found_by_words,
 };
 use crate::ui::{AnswerSources, QuickAction, StartActionEntry, StartContent};
 
@@ -56,6 +57,15 @@ impl AppState {
     }
 }
 
+/// What Start says of the clipboard history.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct BoardOffer {
+    /// How it stands, under "Clipboard history" when that opens Hexboard.
+    pub(super) note: Option<String>,
+    /// Its pause or its resume, while it records.
+    pub(super) act: Option<QuickAction>,
+}
+
 /// What the state-bound actions in Start's results follow.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct StartOffers {
@@ -66,9 +76,12 @@ pub(super) struct StartOffers {
     pub(super) focus_on: bool,
     /// Each tray icon's id and its tooltip's first line.
     pub(super) tray_icons: Vec<(u64, String)>,
+    /// The modules not added: nothing of theirs is offered.
+    pub(super) not_added: ModuleSet,
     /// How many screens are connected: capturing all of them together is
     /// offered with two or more.
     pub(super) screens: usize,
+    pub(super) board: BoardOffer,
 }
 
 impl AppState {
@@ -81,6 +94,8 @@ impl AppState {
             quiet_on,
             focus_on,
             tray_icons: self.tray_icon_names(),
+            board: if self.hexboard.is_added() { self.board_offer() } else { BoardOffer::default() },
+            not_added: self.modules.others(),
             screens: enumerate_monitors().map_or(1, |monitors| monitors.len()),
         }
     }
@@ -94,9 +109,11 @@ pub(super) fn build_start_actions(catalog: &Catalog, offers: &StartOffers) -> Ve
         action,
         confirm: None,
         keywords: String::new(),
+        note: None,
     };
     let mut actions: Vec<StartActionEntry> = QUICK_ACTIONS
         .iter()
+        .filter(|copy| copy.action.needs().met(offers.not_added))
         .filter(|copy| offers.tray_held || copy.action != QuickAction::TrayIcons)
         .filter(|copy| offers.screens > 1 || copy.action != QuickAction::SnipAllScreens)
         .map(|copy| StartActionEntry {
@@ -106,6 +123,7 @@ pub(super) fn build_start_actions(catalog: &Catalog, offers: &StartOffers) -> Ve
                 .question
                 .map(|question| catalog.text(question).to_owned()),
             keywords: found_by_words(copy, catalog),
+            note: offers.board.note.clone().filter(|_| copy.action == QuickAction::ClipboardHistory),
         })
         .collect();
     let quiet = if offers.quiet_on { QUIET_TURN_OFF_ACTION } else { QUIET_TURN_ON_ACTION };
@@ -118,6 +136,10 @@ pub(super) fn build_start_actions(catalog: &Catalog, offers: &StartOffers) -> Ve
     actions.push(entry(catalog.text(quiet).to_owned(), QuickAction::QuietMode));
     actions.push(entry(catalog.text(focus).to_owned(), QuickAction::FocusSession));
     actions.push(entry(catalog.text(taskbar).to_owned(), taskbar_action));
+    if let Some(act) = offers.board.act {
+        let name = if act == QuickAction::PauseClipboard { PAUSE_CLIPBOARD_ACTION } else { RESUME_CLIPBOARD_ACTION };
+        actions.push(entry(catalog.text(name).to_owned(), act));
+    }
     if offers.tray_held {
         let icons = offers.tray_icons.iter().filter(|(_, name)| !name.trim().is_empty());
         actions.extend(icons.map(|(id, name)| entry(name.clone(), QuickAction::TrayIcon(*id))));

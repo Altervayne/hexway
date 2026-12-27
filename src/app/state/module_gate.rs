@@ -8,9 +8,10 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use super::run_chip::LINE_SHOWN_FOR;
+use super::settings_lifecycle::SettingsOpening;
 use crate::config::{Module, ModuleSet};
 use crate::platform::ProgramIdentity;
-use crate::ui::Needs;
+use crate::ui::{LineOffer, Needs};
 use crate::ui::copy::{HISTORY_NEEDS_A_MODULE, Phrase, not_added};
 
 /// What the history's ways in need.
@@ -22,6 +23,15 @@ fn missing(added: ModuleSet, needs: Needs) -> Option<Phrase> {
         Needs::One(module) if !added.has(module) => Some(not_added(module)),
         Needs::Any(modules) if !added.shares(modules) => Some(Phrase::new(HISTORY_NEEDS_A_MODULE)),
         Needs::Nothing | Needs::One(_) | Needs::Any(_) => None,
+    }
+}
+
+/// What the line for `needs` offers: the card of the one module it is about.
+/// A module's own program opens no Settings.
+fn way_to_add(needs: Needs, in_module: bool) -> Option<LineOffer> {
+    match needs {
+        Needs::One(module) if !in_module => Some(LineOffer::ModuleCard(module)),
+        _ => None,
     }
 }
 
@@ -62,9 +72,19 @@ impl AppState {
         let Some(line) = missing(added, needs) else {
             return false;
         };
-        self.runs.runner.note_line(line, None, LINE_SHOWN_FOR, Instant::now());
+        self.runs.runner.note_seen_line(line, way_to_add(needs, self.role.is_module()), LINE_SHOWN_FOR, Instant::now());
         self.after_runner_input(Vec::new());
         true
+    }
+
+    /// Open Settings at `module`'s card, as the line that it is not added
+    /// offers.
+    pub(super) fn open_module_card(&mut self, module: Module) {
+        self.open_settings(SettingsOpening::Requested);
+        if let Some(instance) = self.settings_app.instance.as_mut() {
+            let _ = instance.view.show_module_card(module);
+            instance.handle.invalidate_all();
+        }
     }
 
     /// The programs whose verbs this process takes.
@@ -79,10 +99,10 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{HISTORY, StartedParts, missing, started_parts};
+    use super::{HISTORY, StartedParts, missing, started_parts, way_to_add};
     use crate::config::{Module, ModuleSet};
     use crate::locale::Catalog;
-    use crate::ui::{Needs, QuickAction};
+    use crate::ui::{LineOffer, Needs, QuickAction};
 
     const MODULES: [Module; 4] = [Module::Hexpick, Module::Hexsnap, Module::Hexspan, Module::Hexboard];
 
@@ -102,12 +122,23 @@ mod tests {
             (QuickAction::SnipAllScreens, Module::Hexsnap),
             (QuickAction::SnipText, Module::Hexsnap),
             (QuickAction::SnipVideo, Module::Hexsnap),
+            (QuickAction::PauseClipboard, Module::Hexboard),
+            (QuickAction::ResumeClipboard, Module::Hexboard),
         ] {
             assert_eq!(action.needs(), Needs::One(module), "{action:?}");
             assert_eq!(line(ModuleSet::NONE.with(module), action.needs()), None, "{action:?}");
             let others = MODULES.iter().filter(|other| **other != module).fold(ModuleSet::NONE, |set, other| set.with(*other));
             assert_eq!(line(others, action.needs()), Some(format!("{} is not added.", module.name())), "{action:?}");
         }
+    }
+
+    #[test]
+    fn the_line_about_one_module_leads_to_its_card_from_hexway_alone() {
+        for module in MODULES {
+            assert_eq!(way_to_add(Needs::One(module), false), Some(LineOffer::ModuleCard(module)));
+            assert_eq!(way_to_add(Needs::One(module), true), None, "its own program has no Settings");
+        }
+        assert_eq!(way_to_add(HISTORY, false), None, "no one card to show");
     }
 
     #[test]
@@ -178,7 +209,8 @@ mod tests {
             (window, "show_colour_history", "if self.refuses(Needs::One(Module::Hexpick)) {", "self.open_colour_history()"),
             (include_str!("module_history/panel.rs"), "open_history_panel", "if self.refuses(HISTORY) {", "self.note_history_opened("),
             (board, "open_clipboard_history", "!self.hexboard.answers_history(", "self.open_board();"),
-            (board, "start_keeping", "self.hexboard.agree();", "self.commit_hexpick_change("),
+            (board, "toggle_board", "&& self.hexboard.is_added()", "self.open_board();"),
+            (board, "answer_keeping", "= self.hexboard.answer(yes);\n        if !said.is_empty() {", "self.commit_hexpick_change("),
             (host, "sync_hexboard", "self.hexboard.records(", "self.open_hexboard_store();"),
             (include_str!("hexboard/store_host.rs"), "open_store", "|| !self.is_added()", "start()"),
             (startup, "after_started", "if parts.history {", "self.start_module_history();"),
@@ -203,7 +235,14 @@ mod tests {
         assert_eq!(calls(session, "self.open_or_close_tool("), 2, "the gate's, and the editor's pick");
         assert_eq!(calls(include_str!("snap_editor/pick.rs"), "self.toggle_editor_pick("), 1);
         assert_eq!(calls(delay, "self.open_snap("), 2, "the trigger, and the end of a delay it began");
-        assert_eq!(calls(include_str!("hexboard/panel_open.rs"), "self.open_board();"), 1);
+        let board = include_str!("hexboard/panel_open.rs");
+        for (opener, gated) in [("open_board", ["open_clipboard_history", "toggle_board"]), ("answer_keeping", ["start_keeping", "stop_keeping"])] {
+            assert!(board.contains(&format!("\n    fn {opener}(")), "{opener} is private to the panel's file");
+            assert_eq!(calls(board, &format!("self.{opener}(")), 2, "{opener}: {gated:?} alone");
+            assert!(gated.iter().all(|name| calls(body(board, name), &format!("self.{opener}(")) == 1), "{opener}");
+        }
+        let shown = [body(board, "open_board"), board].map(|source| calls(source, "StatusPanel::Hexboard(Box::new("));
+        assert_eq!(shown, [1, 1], "nothing else shows the panel");
         assert_eq!(calls(include_str!("history_edit_run.rs"), "self.open_video_editor("), 1);
     }
 }

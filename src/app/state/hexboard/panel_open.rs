@@ -1,9 +1,9 @@
 //! The clipboard history's panel in the application: it opens from Start's
-//! item where Start stands, over the window that was in front, which is
-//! remembered before Hexway takes the focus and gets the paste. With nothing
-//! kept and recording off it asks first, and nothing is recorded until the
-//! person says so there. Another surface, a click elsewhere, a lock or a
-//! change of the displays closes it.
+//! item where Start stands, or by its shortcut, over the window that was in front, which is
+//! remembered before Hexway takes the focus and gets the paste. Until the
+//! person has answered it asks first, and nothing is recorded before a yes.
+//! Another surface, a click elsewhere, a lock or a change of the displays
+//! closes it.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -16,15 +16,15 @@ use super::super::status::StatusKind;
 use super::paste_glue::LINE_SHOWN;
 use super::panel_feed::board_clock;
 use crate::app::input_words::start_key_event;
-use crate::config::{BarModule, hexboard_store_path};
+use crate::config::{BarModule, HotkeySetting, hexboard_store_path};
 use crate::platform::{ForeignWindow, Key, KeyEvent, PhysicalPoint, SystemPanel, WindowHandle, double_click_time, typed_key_is_held};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::copy::{BOARD_FIRST_COPY, BOARD_TITLE, Phrase};
-use crate::ui::settings_copy::STEP_ON;
+use crate::ui::settings_copy::{STEP_OFF, STEP_ON};
 use crate::ui::{BoardPanel, BoardPhase, StartAnchor, StartKey, StartKeyEvent, StatusPanel};
 
 /// The seconds the panel says, as it opens, what was not done before.
-const UNSAID_SHOWN: u8 = 8;
+pub(super) const UNSAID_SHOWN: u8 = 8;
 
 /// Where Start stands and over which window, for a panel that opens in its
 /// place once it closed.
@@ -75,6 +75,25 @@ impl AppState {
             return self.open_panel(SystemPanel::ClipboardHistory);
         }
         self.open_board();
+    }
+
+    /// Hexboard's own shortcut: its panel whatever opens the clipboard
+    /// history elsewhere, or its end while it is open.
+    pub(in crate::app::state) fn toggle_board(&mut self) {
+        if self.board_shown() {
+            return self.close_status_flyout(true);
+        }
+        if !self.role.is_module() && self.hexboard.is_added() && hexboard_store_path().is_some() {
+            self.open_board();
+        }
+    }
+
+    /// Register Hexboard's shortcut anew when its file has another.
+    pub(super) fn follow_board_hotkey(&mut self) {
+        let wanted = self.settings_app.hexboard.board_settings().hotkey;
+        if self.hexboard.hotkey.replace(wanted).unwrap_or(HotkeySetting::Off) != wanted {
+            self.sync_hive_hotkeys();
+        }
     }
 
     fn open_board(&mut self) {
@@ -186,15 +205,40 @@ impl AppState {
     /// The person agreed: what is copied is kept from now on, in a copy that is
     /// no install until it closes.
     pub(in crate::app::state) fn start_keeping(&mut self) {
-        let said = self.hexboard.agree();
-        if !said.is_empty() {
-            let label = Phrase::new(STEP_ON).with_copy("setting", BOARD_TITLE);
-            self.commit_hexpick_change(label, said, None);
-        }
+        self.answer_keeping(true);
         self.hexboard.board.first_copy_due = self.hexboard.records(&self.settings_app.hexboard.board_settings());
+        self.refresh_board(true);
+    }
+
+    /// The person wants nothing kept, in a copy that is no install until it
+    /// closes: what is kept already stays.
+    pub(in crate::app::state) fn stop_keeping(&mut self) {
+        self.answer_keeping(false);
+        self.hexboard.board.first_copy_due = false;
+        self.refresh_board(true);
+    }
+
+    fn answer_keeping(&mut self, yes: bool) {
+        let said = self.hexboard.answer(yes);
+        if !said.is_empty() {
+            let label = Phrase::new(if yes { STEP_ON } else { STEP_OFF }).with_copy("setting", BOARD_TITLE);
+            self.commit_hexpick_change(label, said, None);
+            self.settle_new_answer();
+        }
         // The file may have said so already: then its write changed nothing.
         self.sync_hexboard();
-        self.refresh_board(true);
+        self.refresh_settings_window();
+    }
+
+    /// "Not now" in the panel's ask: the list shows. With nothing to list the
+    /// panel closes, unless the ask was opened from the list.
+    pub(super) fn decline_keeping(&mut self) {
+        let closes = !self.hexboard.board.asking && self.hexboard.keeps_nothing();
+        // Closed first, so an answer that is not saved is not said in there.
+        if closes {
+            self.close_status_flyout(true);
+        }
+        self.stop_keeping();
     }
 
     /// Say once, at the first copy kept after the person agreed, that Hexway

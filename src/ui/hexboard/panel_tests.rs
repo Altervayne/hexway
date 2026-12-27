@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 // -- Crate Imports --
 use super::board_harness::{CLOCK, COLOUR, FILES, IMAGE, LINK, MISSING, RICH, SIGNATURE, TEXT, item, sample_items, sample_list, sample_panel};
-use super::{BoardClock, BoardPanel, BoardPhase, BoardPreview, board_preview_key};
+use super::{BoardAct, BoardClock, BoardPanel, BoardPhase, BoardPreview, board_preview_key};
 use crate::config::{BarStyle, PanelFilter};
 use crate::hexboard::{Kind, Listed};
 use crate::locale::Catalog;
@@ -174,7 +174,7 @@ fn the_welcome_starts_nothing_by_itself() {
         panel.on_pointer(PanelPointer::Pressed(at));
         panel.on_pointer(PanelPointer::Released(at))
     };
-    assert!(click(not_now).dismiss);
+    assert_eq!(click(not_now).action, Some(PanelAction::Board(BoardAct::NotNow)));
     assert_eq!(click(start).action, Some(PanelAction::StartKeeping));
 }
 

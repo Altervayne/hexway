@@ -189,8 +189,52 @@ fn the_items_past_lowered_limits_wait_for_the_answer() {
     keeper.act(PersonAct::Refuse, NOW);
     assert_eq!(held(&keeper), (0, 30));
     ingest(&mut keeper, vec![text("copy 31")], at_most(4), at(NOW));
-    keeper.act(PersonAct::Agree, NOW);
+    keeper.act(PersonAct::Agree(at_most(4)), NOW);
     assert_eq!((held(&keeper), blobs(&scratch)), ((0, 4), 4));
+}
+
+#[test]
+fn an_answer_applies_the_limits_as_they_are_by_then() {
+    let scratch = ScratchDirectory::new("acts_limits_since");
+    let mut keeper = recording(&folder(&scratch));
+    let at_most = |max_items| Limits { max_items, ..LIMITS };
+    let held = |keeper: &HistoryKeeper| (keeper.model().standing.held, items(keeper).len());
+    let copies = |from: usize, to: usize| (from..to).map(|number| text(&format!("copy {number}"))).collect::<Vec<_>>();
+    ingest(&mut keeper, copies(0, 30), LIMITS, at(NOW));
+    ingest(&mut keeper, copies(30, 31), at_most(20), at(NOW));
+    assert_eq!(held(&keeper), (11, 31));
+    // Raised again, and answered before the store heard of it.
+    keeper.act(PersonAct::Agree(LIMITS), NOW);
+    assert_eq!((held(&keeper), blobs(&scratch)), ((0, 31), 31), "nothing goes");
+    // Heard of it, nothing is asked; an answer on its way then finds nothing.
+    ingest(&mut keeper, copies(31, 32), at_most(20), at(NOW));
+    keeper.follow_limits(LIMITS, at(NOW));
+    assert_eq!(held(&keeper), (0, 32));
+    keeper.act(PersonAct::Agree(LIMITS), NOW);
+    assert_eq!((held(&keeper), blobs(&scratch)), ((0, 32), 32));
+}
+
+#[test]
+fn a_lowered_limit_is_asked_about_at_once_recording_or_not_and_takes_nothing_by_itself() {
+    let scratch = ScratchDirectory::new("acts_limits_follow");
+    let folder = folder(&scratch);
+    let mut keeper = recording(&folder);
+    let at_most = |max_items| Limits { max_items, ..LIMITS };
+    let held = |keeper: &HistoryKeeper| (keeper.model().standing.held, items(keeper).len());
+    ingest(&mut keeper, (0..30).map(|number| text(&format!("copy {number}"))).collect(), LIMITS, at(NOW));
+    // Off or paused, the store has no right to record.
+    keeper.rest(at(NOW));
+    for (limit, asks) in [(29, 1), (10, 20), (20, 10), (30, 0), (12, 18)] {
+        keeper.follow_limits(at_most(limit), at(NOW));
+        assert_eq!(held(&keeper), (asks, 30), "{limit}");
+    }
+    drop(keeper);
+    // The next run asks as well: the limits in force are the store's.
+    let mut keeper = recording(&folder);
+    ingest(&mut keeper, vec![text("copy 30")], at_most(12), at(NOW));
+    assert_eq!(held(&keeper), (19, 31), "a copy takes none either");
+    keeper.act(PersonAct::Agree(at_most(12)), NOW);
+    assert_eq!((held(&keeper), blobs(&scratch)), ((0, 12), 12));
 }
 
 #[test]

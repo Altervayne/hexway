@@ -37,6 +37,11 @@ pub(super) enum StoreRequest {
         limits: Limits,
         at: Moment,
     },
+    /// The limits set changed, or the right to record did.
+    Limits {
+        limits: Limits,
+        at: Moment,
+    },
     /// Serve the pick waiting.
     Pick,
     /// Read what the panel shows of an item.
@@ -86,6 +91,7 @@ pub(super) fn serve(
             keeper.ingest(captures, &Terms { rules: &|| rules.of_span(span), limits, at, hurry });
             ingested = true;
         }
+        StoreRequest::Limits { limits, at } => keeper.follow_limits(limits, at),
         StoreRequest::Pick => turn = turns.at_pick(),
         StoreRequest::Look(order) => turn = Some(turns.at_look(order)),
         StoreRequest::Used { id, at } => {

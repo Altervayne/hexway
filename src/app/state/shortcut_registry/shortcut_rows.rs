@@ -1,10 +1,11 @@
 //! The registry as the Keyboard page reads it: one line for each global
 //! shortcut as the settings stand and for each fixed key of the tool and
 //! surface tables, each in the group of who owns it and in the state the
-//! registry found it in; a module not added has no line. Of two shortcuts asking for one chord, the earlier
-//! in the registration order keeps it and the later does not work; a fixed
-//! key behind a chord some shortcut holds never arrives. A pure read of the
-//! sources and the refusals; nothing is registered.
+//! registry found it in; of a module not added, only the shortcut that opens
+//! it, which says so. Of two shortcuts asking for one chord, the earlier in the
+//! registration order keeps it and the later does not work; a fixed key behind
+//! a chord some shortcut holds never arrives. A pure read of the sources and
+//! the refusals; nothing is registered.
 
 // -- Crate Imports --
 use super::AppState;
@@ -16,11 +17,13 @@ use crate::platform::{WinChord, WinChordMods};
 use crate::shortcuts::{Combo, KeyRef, POINTER_KEYS, SURFACE_KEYS, Scope, ShortcutDef, Surface, TOOL_KEYS, ToolScope};
 use crate::ui::{Holder, HotkeyTarget, LineSource, LineState, ListGroup, ShortcutLine, WinKey};
 
-/// Whether the Windows key hook takes the key alone, and the chords with it.
+/// Whether the Windows key hook takes the key alone, the chords with it, and
+/// Win+V, which has a switch of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app::state) struct WinTaken {
     pub(in crate::app::state) tap: bool,
     pub(in crate::app::state) chords: bool,
+    pub(in crate::app::state) clipboard: bool,
 }
 
 impl AppState {
@@ -29,19 +32,22 @@ impl AppState {
         let name_of = |target: &HotkeyTarget| self.hive_name(target);
         let keys = self.effective_win_keys();
         let holds = self.takeover.phase.holds();
-        let taken = WinTaken { tap: holds && keys.win_key == WinKeyOwner::Hexway, chords: holds && keys.shortcuts == WinKeyOwner::Hexway };
+        let chords = holds && keys.shortcuts == WinKeyOwner::Hexway;
+        let clipboard = chords && self.board_wants_win_v();
+        let taken = WinTaken { tap: holds && keys.win_key == WinKeyOwner::Hexway, chords, clipboard };
         shortcut_lines(&self.shortcut_sources(), &self.hives.refusals, (self.hotkey_failures_quiet(), taken), &name_of)
     }
 }
 
 /// The Windows key chords the hook takes, as the hook names them. The match
 /// below has no wildcard: a chord the hook learns must be given a line here.
-const WIN_CHORDS: [WinChord; 5] = [
+const WIN_CHORDS: [WinChord; 6] = [
     WinChord::Start,
     WinChord::Number(1, WinChordMods { shift: false, control: false, alt: false }),
     WinChord::Tray,
     WinChord::Taskbar,
     WinChord::QuickLink,
+    WinChord::ClipboardHistory,
 ];
 
 fn win_key_of(chord: WinChord) -> WinKey {
@@ -51,6 +57,7 @@ fn win_key_of(chord: WinChord) -> WinKey {
         WinChord::Tray => WinKey::Tray,
         WinChord::Taskbar => WinKey::Taskbar,
         WinChord::QuickLink => WinKey::QuickLink,
+        WinChord::ClipboardHistory => WinKey::ClipboardHistory,
     }
 }
 
@@ -78,10 +85,16 @@ pub(in crate::app::state) fn shortcut_lines(
             state: state_of(&all, index, status_of(entry, refusals, quiet), &holder),
         })
         .collect();
+    lines.extend(missing_lines(sources));
     for win in WIN_CHORDS.map(win_key_of) {
-        let held = if win == WinKey::Tap { taken.tap } else { taken.chords };
+        let (group, held) = match win {
+            WinKey::ClipboardHistory if !sources.modules.has(Module::Hexboard) => continue,
+            WinKey::ClipboardHistory => (ListGroup::Hexboard, taken.clipboard),
+            WinKey::Tap => (ListGroup::Hexway, taken.tap),
+            _ => (ListGroup::Hexway, taken.chords),
+        };
         let state = if held { LineState::Working } else { LineState::WaitsForWindows };
-        lines.push(ShortcutLine { group: ListGroup::Hexway, source: LineSource::Win(win), state });
+        lines.push(ShortcutLine { group, source: LineSource::Win(win), state });
     }
     let taken: Vec<(HotkeyChord, &ShortcutEntry)> =
         all.iter().filter_map(|entry| entry.live.map(|chord| (chord, entry))).collect();
@@ -100,6 +113,23 @@ pub(in crate::app::state) fn shortcut_lines(
     lines
 }
 
+/// The shortcut that opens each module that is not added: it keeps its keys
+/// and registers nothing.
+fn missing_lines(sources: &ShortcutSources) -> impl Iterator<Item = ShortcutLine> {
+    let tools = [
+        (Module::Hexspan, HotkeyTarget::Measure, sources.measure_stored),
+        (Module::Hexpick, HotkeyTarget::Pick, sources.pick_stored),
+        (Module::Hexsnap, HotkeyTarget::Snap, sources.snap.map_or(HotkeySetting::Off, HotkeySetting::Chord)),
+        (Module::Hexboard, HotkeyTarget::Clipboard, sources.clipboard),
+    ];
+    let added = sources.modules;
+    tools.into_iter().filter(move |(module, ..)| !added.has(*module)).map(|(module, target, hotkey)| ShortcutLine {
+        group: group_of(&target),
+        source: LineSource::Hotkey { target, name: None, hotkey },
+        state: LineState::NotAdded(module),
+    })
+}
+
 /// A hive's or a routine's name; other shortcuts have none.
 fn named(target: &HotkeyTarget, name_of: &dyn Fn(&HotkeyTarget) -> String) -> Option<String> {
     matches!(target, HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_)).then(|| name_of(target))
@@ -115,6 +145,7 @@ fn group_of(target: &HotkeyTarget) -> ListGroup {
         HotkeyTarget::Measure => ListGroup::Hexspan,
         HotkeyTarget::Pick => ListGroup::Hexpick,
         HotkeyTarget::Snap => ListGroup::Hexsnap,
+        HotkeyTarget::Clipboard => ListGroup::Hexboard,
     }
 }
 

@@ -4,6 +4,7 @@
 
 pub(super) const VK_B: u32 = 0x42;
 pub(super) const VK_T: u32 = 0x54;
+pub(super) const VK_V: u32 = 0x56;
 pub(super) const VK_X: u32 = 0x58;
 pub(super) const DIGIT_BASE: u32 = 0x31;
 
@@ -28,6 +29,8 @@ pub enum WinChord {
     Taskbar,
     /// Win+X, alone: the Quick Link menu on Start.
     QuickLink,
+    /// Win+V, alone: the clipboard history's panel.
+    ClipboardHistory,
 }
 
 /// A chord key swallowed while Win is held.
@@ -37,6 +40,7 @@ pub(super) enum PendingKey {
     Tray,
     Taskbar,
     QuickLink,
+    ClipboardHistory,
 }
 
 impl PendingKey {
@@ -46,6 +50,7 @@ impl PendingKey {
             PendingKey::Tray => VK_B,
             PendingKey::Taskbar => VK_T,
             PendingKey::QuickLink => VK_X,
+            PendingKey::ClipboardHistory => VK_V,
         }
     }
 }

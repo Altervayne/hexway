@@ -1,9 +1,9 @@
-//! Hexsnap's rows on the Screen tools page, read from and written to its own
-//! file: what each shows from the model's Hexsnap facts, why Print Screen and
-//! a sound switch wait, where the folder rows say they save now, and the
-//! countdown, whose last choice opens a field for a value of the person's own.
-//! A choice here makes a change to Hexsnap's file through its key table; its
-//! Undo walks that file's history alone.
+//! Hexsnap's page: its rows, read from and written to its own file, what each
+//! shows from the model's Hexsnap facts, why Print Screen and a sound switch
+//! wait, where the folder rows say they save now, and the countdown, whose last
+//! choice opens a field for a value of the person's own. A choice here makes a
+//! change to Hexsnap's file through its key table; its Undo walks that file's
+//! history alone.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -11,12 +11,33 @@ use super::copy;
 use super::model::SettingsModel;
 use super::outcome::{SettingsAction, SettingsOutcome, StepRow};
 use super::row_rule::Reason;
-use super::rows::{RowId, spec_of};
+use super::rows::{Control, ON_OFF, RowId, RowSpec, row, spec_of};
 use super::values::choice_step;
 use crate::config::{CaptureAfter, HexsnapKey, SnipOpens, StoreOperation, countdown_operation};
 use crate::locale::Catalog;
 use crate::screen_tools::{MicrophoneAccess, Track};
 use crate::ui::copy::Phrase;
+
+/// Hexsnap's own rows, its recordings', and its two about the history.
+pub(super) const HEXSNAP: &[RowSpec] = &[
+    row(RowId::SnapHotkey, copy::SNAP_HOTKEY, None, Control::Hotkey),
+    row(RowId::PrintScreen, copy::SNAP_PRINT_SCREEN, None, ON_OFF),
+    row(RowId::PrintScreenWindows, copy::SNAP_PRINT_SCREEN_WINDOWS, None, Control::Button(copy::OPEN_WINDOWS_SETTINGS)),
+    row(RowId::SnipOpens, copy::SNAP_SNIP_OPENS, None, Control::Segmented(copy::SNIP_OPENS_CHOICES)),
+    row(RowId::SaveCaptures, copy::SNAP_SAVE_CAPTURES, None, ON_OFF),
+    row(RowId::SaveFolder, copy::SNAP_SAVE_FOLDER, None, Control::Button(copy::CHANGE_FOLDER_BUTTON)),
+    row(RowId::AfterCapture, copy::SNAP_AFTER_CAPTURE, None, Control::Segmented(copy::AFTER_CAPTURE_CHOICES)),
+    row(RowId::FindControls, copy::SNAP_FIND_CONTROLS, None, ON_OFF),
+    row(RowId::HexsnapSnapToEdges, copy::SNAP_SNAP_TO_EDGES, None, ON_OFF),
+    row(RowId::RecordFolder, copy::SNAP_RECORD_FOLDER, None, Control::Button(copy::CHANGE_FOLDER_BUTTON)),
+    row(RowId::Countdown, copy::SNAP_COUNTDOWN, None, Control::Segmented(copy::COUNTDOWN_CHOICES)),
+    row(RowId::Microphone, copy::SNAP_MICROPHONE, None, ON_OFF),
+    row(RowId::SystemSound, copy::SNAP_SYSTEM_SOUND, None, ON_OFF),
+    row(RowId::Pointer, copy::SNAP_POINTER, None, ON_OFF),
+    row(RowId::Clicks, copy::SNAP_CLICKS, None, ON_OFF),
+    row(RowId::KeepHistoryText, copy::KEEP_TEXT, None, ON_OFF),
+    row(RowId::ClipboardImages, copy::CLIPBOARD_IMAGES, None, Control::Value),
+];
 
 /// What Snip opens, in the row's order.
 const SNIPS: [SnipOpens; 2] = [SnipOpens::Hexsnap, SnipOpens::Windows];
@@ -150,7 +171,7 @@ impl SettingsView {
     /// The change choosing option `index` of Hexsnap's `row` makes.
     pub(super) fn snap_choice_change(&self, row: RowId, index: usize) -> Option<Change> {
         let spec = spec_of(row)?;
-        let super::rows::Control::Segmented(labels) = spec.control else {
+        let Control::Segmented(labels) = spec.control else {
             return None;
         };
         let operation = match row {

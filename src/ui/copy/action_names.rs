@@ -197,6 +197,13 @@ pub const QUIET_TURN_OFF_ACTION: TextKey = TextKey::new("action.quiet_off");
 pub const FOCUS_START_ACTION: TextKey = TextKey::new("action.focus_start");
 pub const FOCUS_END_ACTION: TextKey = TextKey::new("action.focus_end");
 pub const REPLACE_TASKBAR_ACTION: TextKey = TextKey::new("action.replace_taskbar");
+/// The clipboard history while it records and while it is paused, and what
+/// the line under "Clipboard history" says while nothing is kept: until the
+/// person has answered its welcome, and after a no.
+pub const PAUSE_CLIPBOARD_ACTION: TextKey = TextKey::new("action.pause_clipboard");
+pub const RESUME_CLIPBOARD_ACTION: TextKey = TextKey::new("action.resume_clipboard");
+pub const CLIPBOARD_WELCOME_NOTE: TextKey = TextKey::new("action.clipboard_welcome_note");
+pub const CLIPBOARD_OFF_NOTE: TextKey = TextKey::new("action.clipboard_off_note");
 pub const BRING_BACK_TASKBAR_ACTION: TextKey = TextKey::new("action.bring_back_taskbar");
 
 /// A built-in action's name on the side panel or a tile, by its `builtin:`

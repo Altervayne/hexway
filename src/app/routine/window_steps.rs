@@ -185,7 +185,8 @@ pub(super) fn launch_effects(step: &PlannedStep, ticket: Ticket) -> Vec<Effect> 
 /// How a run that went through ends: its line, and the window to bring
 /// forward.
 pub(super) fn done(run: &Run) -> (Phrase, Option<FoundWindow>) {
-    let mut notes = run.not_placed.clone();
+    let mut notes = run.not_added.clone();
+    notes.extend(run.not_placed.iter().cloned());
     if let Some(screen) = run.on_main_screen.first() {
         let count = run.on_main_screen.len();
         notes.push(Phrase::counted(MAIN_SCREEN, count).with_phrase("screen", screen.clone()));

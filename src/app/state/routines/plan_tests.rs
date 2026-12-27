@@ -8,7 +8,7 @@ mod tests {
     use crate::app::state::routines::plan::{action_named, ask_line_of, plan_of, work_of};
     use crate::app::windows::app_lookup::AppLookup;
     use crate::config::{
-        RunWindow, Runnable, SettingsStore, TileTarget, store_from_text, untrusted_records,
+        ModuleSet, RunWindow, Runnable, SettingsStore, TileTarget, store_from_text, untrusted_records,
         untrusted_running,
     };
     use crate::locale::Catalog;
@@ -105,7 +105,7 @@ mod tests {
             let app = apps.iter().find(|app| app.parsing_name == name);
             app.map(|app| app.display_name.clone())
         };
-        let plan = plan_of(routine, &[], &[], &own, &apps, &app_name).expect("a usable routine");
+        let plan = plan_of(routine, &[], &[], &own, (&apps, ModuleSet::NONE), &app_name).expect("a usable routine");
         let step = &plan.steps[0];
         assert_eq!(step.label, Phrase::verbatim("ArtCraft"));
         let StepWork::Launch { request, .. } = &step.work else {

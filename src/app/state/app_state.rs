@@ -35,6 +35,9 @@ pub struct AppState {
     /// that one. Read once, as the program starts; only Hexboard may follow a
     /// record that settles within the first minute.
     pub(super) modules: ModuleSet,
+    /// The install's record was not read, so `modules` goes by the programs
+    /// there.
+    pub(super) record_unread: bool,
     /// The language everything draws in, and why it is that one.
     pub(super) language: language::Language,
     /// The screen that was primary at startup, by its identity, unless the settings

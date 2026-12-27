@@ -75,6 +75,12 @@ impl AppState {
         let Some(read) = installed_modules_again() else {
             return;
         };
+        // The others go by the start's guess until Hexway starts again.
+        let others_right = read.set.with(Module::Hexboard) == self.modules.with(Module::Hexboard);
+        if self.record_unread && read.health != RecordHealth::Unreadable && others_right {
+            self.record_unread = false;
+            self.refresh_settings_window();
+        }
         let read = SettledRecord::after(read, || self.refresh_side_from_disk(SettingsFile::Hexboard));
         if !self.hexboard.settle_record(&read) {
             return;
@@ -123,7 +129,7 @@ mod tests {
     }
 
     fn records(side: &HexboardSide) -> bool {
-        side.records(&HexboardSettings { capture: true, ..HexboardSettings::default() })
+        side.records(&HexboardSettings { capture: true, answered: true, ..HexboardSettings::default() })
     }
 
     #[test]
@@ -175,7 +181,7 @@ mod tests {
     fn a_yes_read_before_the_record_settled_does_not_count_after() {
         let scratch = ScratchDirectory::new("record_old_yes");
         let path = scratch.path.join("settings.ini");
-        let write = |capture: &str| std::fs::write(&path, format!("[history]\r\ncapture = {capture}\r\n")).expect("written");
+        let write = |said: &str| std::fs::write(&path, format!("[history]\r\ncapture = {said}\r\nanswered = {said}\r\n")).expect("written");
         for before in [found(ModuleSet::NONE, RecordHealth::Unreadable), found(HEXBOARD, RecordHealth::UnderWay)] {
             write("true");
             let mut file = HexpickSide::new(HEXBOARD_FILE);

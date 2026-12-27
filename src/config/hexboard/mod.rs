@@ -16,8 +16,8 @@ mod paths;
 mod state;
 mod tokens;
 
-pub use consent::{HeldConsent, forget_consent, give_consent_back, hold_consent};
-pub use exclusions::{Exclusion, ExclusionRefused, exclusion_operations, exclusion_record};
+pub use consent::{HeldConsent, forget_consent, give_consent_back, hold_consent, is_answer};
+pub use exclusions::{Exclusion, ExclusionRefused, exclusion_operations, exclusion_record, exclusion_removal};
 pub(in crate::config) use exclusions::{is_exclusion_record, read_exclusions};
 #[cfg(test)]
 pub(crate) use history::test_store;

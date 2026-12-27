@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn the_window_opens_centred_at_its_size_or_the_area_less_a_margin_each_side() {
         let roomy = centred_client(&monitor(1920, 1040, 96), SETTINGS_SIZE);
-        assert_eq!((roomy.width(), roomy.height()), (960, 680));
+        assert_eq!((roomy.width(), roomy.height()), (960, 720));
         assert_eq!(roomy.left - 100, (1920 - 960) / 2);
         let small = centred_client(&monitor(800, 600, 96), SETTINGS_SIZE);
         let margin = MARGIN as i32;
@@ -98,7 +98,9 @@ mod tests {
         );
         assert_eq!((small.left - 100, small.top), (margin, margin));
         let scaled = centred_client(&monitor(3840, 2080, 192), SETTINGS_SIZE);
-        assert_eq!((scaled.width(), scaled.height()), (1920, 1360));
+        assert_eq!((scaled.width(), scaled.height()), (1920, 1440));
+        let laptop = centred_client(&monitor(1366, 720, 144), SETTINGS_SIZE);
+        assert!(laptop.width() <= 1366 && laptop.height() <= 720 && laptop.top >= 0, "{laptop:?}");
         let editor = centred_client(&monitor(1920, 1040, 96), RECORD_SIZE);
         assert_eq!((editor.width(), editor.height()), (720, 680));
     }

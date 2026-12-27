@@ -40,11 +40,16 @@ pub(super) fn used_before(scratch: &ScratchFolder) -> (PathBuf, PathBuf) {
     let (settings, store) = (places.settings.expect("scratch"), places.store.expect("scratch"));
     std::fs::create_dir_all(settings.parent().expect("a folder")).expect("scratch");
     std::fs::create_dir_all(store.join("items")).expect("scratch");
-    std::fs::write(&settings, "[hexboard]\r\nschema = 1\r\n\r\n[history]\r\ncapture = true\r\nmax_items = 40\r\n").expect("scratch");
+    std::fs::write(&settings, "[hexboard]\r\nschema = 1\r\n\r\n[history]\r\ncapture = true\r\nanswered = true\r\nmax_items = 40\r\n").expect("scratch");
     std::fs::write(store.join("key.hbk"), b"sealed").expect("scratch");
     std::fs::write(store.join("index.hbx"), b"sealed").expect("scratch");
     std::fs::write(store.join("items").join("00000000000000aa.hbi"), b"sealed").expect("scratch");
     (settings, store)
+}
+
+/// `settings.ini` as `said`, with the answer in it forgotten.
+pub(super) fn unanswered(said: &str) -> String {
+    said.replace("capture = true", "capture = false").replace("answered = true", "answered = false")
 }
 
 /// The hands of a run of `version` over `folder` with Hexboard as `ticked`,
@@ -104,7 +109,7 @@ fn adding_it_again_asks_before_it_records_and_keeping_it_changes_nothing() {
     // An install before left its settings: the yes in them is not this one.
     install(&scratch, CONSENT_KEY, (&setting, &folder), ("1.4.0", BOARD_ONLY));
     let asked_again = std::fs::read_to_string(&settings).expect("kept");
-    assert_eq!(asked_again, said_yes.replace("capture = true", "capture = false"), "that line alone");
+    assert_eq!(asked_again, unanswered(&said_yes), "those lines alone");
     std::fs::write(&settings, &said_yes).expect("the person says yes");
     install(&scratch, CONSENT_KEY, (&setting, &folder), ("1.4.1", BOARD_ONLY));
     assert_eq!(std::fs::read_to_string(&settings).expect("kept"), said_yes, "an update keeps the yes");

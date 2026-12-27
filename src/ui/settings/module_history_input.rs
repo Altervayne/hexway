@@ -21,6 +21,7 @@ use super::SettingsView;
 use super::outcome::{CaptionCommand, SettingsAction, SettingsOutcome};
 use super::target::Target;
 use crate::ui::controls::{ClipboardWish, TextEdit, text_command};
+use crate::ui::module_history::rail::rail_without;
 use crate::ui::module_history::{HistoryFilter, HistoryWindowState, WindowTarget};
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 
@@ -194,8 +195,8 @@ impl SettingsView {
         let Some(state) = self.modules.as_mut() else {
             return SettingsOutcome::unchanged();
         };
-        let rail = HistoryFilter::RAIL;
-        let at = state.filter.place();
+        let rail: Vec<HistoryFilter> = rail_without(state.not_added).collect();
+        let at = rail.iter().position(|filter| *filter == state.filter).unwrap_or(0);
         let next = match key {
             StartKey::Down => (at + 1).min(rail.len() - 1),
             StartKey::Up => at.saturating_sub(1),

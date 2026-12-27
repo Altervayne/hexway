@@ -14,10 +14,22 @@ mod app_menus_row_tests;
 
 // -- Crate Imports --
 use super::copy;
-use super::model::{MagnifyRest, SettingsModel};
+use super::model::SettingsModel;
 use super::rows::RowId;
 use crate::config::{BarForm, Detail, MotionSetting};
 use crate::locale::TextKey;
+
+/// Why a dock's icons stay at their size while the settings let them grow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MagnifyRest {
+    /// Windows' own animation effects are off.
+    WindowsAnimations,
+    /// Energy saver is on, and calms Hexway.
+    EnergySaver,
+    ContrastTheme,
+    /// No graphics card draws Hexway.
+    SoftwareRenderer,
+}
 
 /// Whether no shown bar takes what the general rows set: every one is in
 /// dock form, or, with none shown, the general form is Dock.

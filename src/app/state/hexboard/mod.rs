@@ -7,6 +7,10 @@
 //! pause is not read. Without Hexboard nothing of it starts at all (`consent`).
 
 // Submodules.
+mod answer_save;
+#[cfg(test)]
+mod answer_save_tests;
+mod board_page;
 mod consent;
 #[cfg(test)]
 mod consent_tests;
@@ -61,6 +65,7 @@ mod store_worker;
 #[cfg(test)]
 mod test_captures;
 mod watch_host;
+mod win_v;
 
 pub(super) use watch_host::HexboardSide;
 
@@ -112,6 +117,8 @@ impl AppState {
     /// Start, stop or re-rule the watch as things are now. It starts once the
     /// store holds the right to record.
     pub(super) fn sync_hexboard(&mut self) {
+        self.follow_board_hotkey();
+        self.follow_win_v();
         let captures = self.hexboard.records(&self.settings_app.hexboard.board_settings()) && !self.role.is_module();
         if !captures {
             // Read again once the file says to record.
@@ -126,13 +133,15 @@ impl AppState {
         let paused = self.hexboard.is_paused(moment());
         let rules = wanted_rules(self.role, &self.hexboard, &side.board_settings(), side.exclusions(), paused);
         let may_record = self.hexboard.may_record(rules.as_ref(), moment());
+        self.hexboard.follow_limits(limits_of(&self.settings_app.hexboard.board_settings()), moment());
         let poster = self.host.handle().worker_poster();
         self.hexboard.follow(rules.filter(|_| may_record), |rules| {
             Ok(Box::new(ClipboardWatch::start(rules, poster)?) as Box<dyn Watching>)
         });
+        self.refresh_board_page();
     }
 
-    /// Start the store's worker, which reads the list.
+    /// Start the store's worker, which reads the list and hears the limits.
     pub(super) fn open_hexboard_store(&mut self) {
         let Some(folder) = hexboard_store_path() else {
             return;
@@ -146,6 +155,7 @@ impl AppState {
             HistoryKeeper::open(folder, store, free_space, moment())
         };
         if self.hexboard.open_store(Instant::now(), || StoreWorker::spawn(open, notify)) {
+            self.hexboard.follow_limits(limits_of(&self.settings_app.hexboard.board_settings()), moment());
             self.hexboard.send_unsent(moment());
             if let Some(store) = &self.hexboard.store {
                 set_session_end_action(SessionEndWork::SaveClipboard.rank(), store.session_end_save(FLUSH_TIMEOUT, moment));
@@ -191,12 +201,14 @@ impl AppState {
 
     /// On each clock tick: a timed pause that ran out ends, and a store or a
     /// right to record that failed is tried again, as is an install's record.
+    /// Hexboard's page follows Windows' own option too.
     pub(super) fn tick_hexboard(&mut self) {
         self.retry_install_record();
         let resumed = self.hexboard.end_pause(moment());
         if self.hexboard.store_retry_due(Instant::now()) || resumed {
             self.sync_hexboard();
         }
+        self.refresh_board_page();
     }
 
     /// The machine woke: a change made while it slept is read once.
@@ -210,6 +222,7 @@ impl AppState {
     /// A quit began: nothing more is recorded, and the store writes what it
     /// holds while the rest of the quit runs.
     pub(super) fn end_hexboard_for_quit(&mut self) {
+        self.save_owed_answer();
         self.hexboard.end_for_quit(limits_of(&self.settings_app.hexboard.board_settings()), moment());
     }
 }
@@ -286,7 +299,9 @@ mod tests {
             ("open_board", &["self.hexboard.board.start.take()", "self.remember_paste_target(", "self.show_status_panel("][..]),
             ("paste_from_board", &["self.paste_history_item(id, plain);", "self.close_status_flyout(!given);"]),
             ("on_board_key", &["typed_key_is_held()", "return;", "start_key_event(event)", "if outcome.dismiss {", "escape_down = true;", "self.leave_keeping_focus();"]),
-            ("start_keeping", &["self.hexboard.agree();", "self.commit_hexpick_change(", "self.sync_hexboard();", "self.refresh_board(true);"]),
+            ("start_keeping", &["self.answer_keeping(true);", "self.refresh_board(true);"]),
+            ("stop_keeping", &["self.answer_keeping(false);", "self.refresh_board(true);"]),
+            ("answer_keeping", &["self.hexboard.answer(yes);", "self.commit_hexpick_change(", "self.sync_hexboard();"]),
         ] {
             let mut rest = body(open, name);
             for step in steps {

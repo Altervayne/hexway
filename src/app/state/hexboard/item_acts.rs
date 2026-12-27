@@ -72,6 +72,8 @@ impl AppState {
             BoardAct::ClearEverything => self.clear_board(PersonAct::ClearEverything),
             BoardAct::Pause(pause) => self.pause_board(pause),
             BoardAct::Resume => self.resume_board(),
+            BoardAct::AskToKeep => self.hexboard.board.asking = true,
+            BoardAct::NotNow => self.decline_keeping(),
             BoardAct::ToggleHidden => self.toggle_board_hiding(),
             BoardAct::AnswerHeld { remove } => self.answer_held(remove),
             BoardAct::Told => {
@@ -116,19 +118,19 @@ impl AppState {
         }
     }
 
-    fn clear_board(&mut self, act: PersonAct) {
+    pub(super) fn clear_board(&mut self, act: PersonAct) {
         self.hexboard.end_hold(moment());
         if !self.hexboard.act(act, moment()) {
             self.say_or_keep(BOARD_NOT_CLEARED);
         }
     }
 
-    /// Say `line`, that something was not done, now, or as the panel next opens
-    /// where it closed first.
+    /// Say `line`, that something was not done, now, in the panel or on its
+    /// page in Settings, or as the panel next opens where it closed first.
     pub(super) fn say_or_keep(&mut self, line: TextKey) {
         if self.board_open() {
             self.say_on_board(self.catalog().text(line).to_owned(), CLEARED_SHOWN);
-        } else {
+        } else if !self.say_on_page(line) {
             self.hexboard.board.unsaid = Some(line);
         }
     }
@@ -155,6 +157,10 @@ impl AppState {
                 }
                 ActOutcome::NotTold => {
                     self.say_or_keep(BOARD_ANSWER_FIRST);
+                    continue;
+                }
+                ActOutcome::Cleared { left } if !self.board_open() => {
+                    self.say_on_page(if left { BOARD_CLEARED_LEFT } else { BOARD_CLEARED });
                     continue;
                 }
                 _ if !self.board_open() => continue,

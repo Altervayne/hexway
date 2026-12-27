@@ -134,8 +134,11 @@ pub enum QuickAction {
     TaskManager,
     FileExplorer,
     Calculator,
-    /// Windows' clipboard history, as Win+V opens it.
+    /// Hexboard's clipboard history, or Windows' as Win+V opens it.
     ClipboardHistory,
+    /// Hexboard keeps nothing until it is resumed, and it resumes.
+    PauseClipboard,
+    ResumeClipboard,
     /// Windows' emoji panel, as Win+. opens it.
     EmojiPanel,
     RecycleBin,
@@ -188,6 +191,24 @@ pub enum Needs {
     Any(ModuleSet),
 }
 
+impl Needs {
+    /// The one module this waits for, `not_added` being those not added.
+    pub fn lacks(self, not_added: ModuleSet) -> Option<Module> {
+        match self {
+            Needs::One(module) if not_added.has(module) => Some(module),
+            Needs::Nothing | Needs::One(_) | Needs::Any(_) => None,
+        }
+    }
+
+    /// Whether this runs while `not_added` are not added.
+    pub fn met(self, not_added: ModuleSet) -> bool {
+        match self {
+            Needs::Any(modules) => not_added.others().shares(modules),
+            Needs::Nothing | Needs::One(_) => self.lacks(not_added).is_none(),
+        }
+    }
+}
+
 impl QuickAction {
     /// The modules without which this action does not run. Every action is
     /// named, so a new one does not build without its answer. A snip and the
@@ -202,6 +223,7 @@ impl QuickAction {
             | QuickAction::SnipAllScreens
             | QuickAction::SnipText
             | QuickAction::SnipVideo => Needs::One(Module::Hexsnap),
+            QuickAction::PauseClipboard | QuickAction::ResumeClipboard => Needs::One(Module::Hexboard),
             QuickAction::ModuleHistory => Needs::Any(ModuleSet::WITH_HISTORY),
             QuickAction::Snip
             | QuickAction::ClipboardHistory

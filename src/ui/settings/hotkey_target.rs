@@ -20,6 +20,8 @@ pub enum HotkeyTarget {
     Pick,
     /// Hexsnap's, kept in its own file.
     Snap,
+    /// Hexboard's, kept in its own file.
+    Clipboard,
     /// A hive's, by its id.
     Hive(String),
     /// A routine's, by its id.

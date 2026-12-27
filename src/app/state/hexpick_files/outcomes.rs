@@ -62,6 +62,7 @@ impl AppState {
         }
         if heard && file == SettingsFile::Hexboard {
             self.settle_leaving(given_up);
+            self.settle_answer(given_up);
         }
         changed
     }

@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::steps::{RunEnd, SetupHands, run_install};
-use super::system_hexboard_tests::{BOARD_ONLY, hands, record_bytes, recorded, used_before};
+use super::system_hexboard_tests::{BOARD_ONLY, hands, record_bytes, recorded, unanswered, used_before};
 use super::system_module_tests::{NEITHER, install, setting_and_folder};
 use super::system_run_harness::{SCRATCH_ROOT, ScratchKey, hexboard_places, job_for, names_in};
 use crate::app::uninstall::scratch_harness::ScratchFolder;
@@ -76,7 +76,7 @@ fn a_run_that_dies_with_the_record_exact_and_the_modules_not_settled_records_and
         assert!(!record.interrupted() && record.version == "1.4.1", "{name}");
         assert!(!record.lists(&HEXBOARD_PROGRAM), "{name}: a yes in its settings serves no one");
         let kept = std::fs::read_to_string(&settings).expect("kept");
-        let taken_away = said_yes.replace("capture = true", "capture = false");
+        let taken_away = unanswered(&said_yes);
         assert_eq!(kept, if ticked { said_yes } else { taken_away }, "{name}: off from before the one it takes away goes");
         assert_eq!(names_in(&store), ["index.hbx", "items", "key.hbk"], "{name}");
         // The next run that adds it still turns the old yes off first.
@@ -95,6 +95,7 @@ fn a_removal_cut_short_and_finished_by_an_older_setup_never_brings_the_old_yes_b
         let (setting, folder) = setting_and_folder(&scratch);
         install(&scratch, CUT_KEY, (&setting, &folder), ("1.4.0", BOARD_ONLY));
         let (settings, _) = used_before(&scratch);
+        let said_yes = std::fs::read_to_string(&settings).expect("scratch");
         if unwritable {
             std::fs::write(&settings, damaged).expect("a file no writer makes sure of");
         }
@@ -102,6 +103,8 @@ fn a_removal_cut_short_and_finished_by_an_older_setup_never_brings_the_old_yes_b
         dies.0.stage().expect("staged");
         dies.0.mark_installing().expect("under way");
         drop(dies);
+        let left = if unwritable { damaged.to_owned() } else { unanswered(&said_yes) };
+        assert_eq!(std::fs::read_to_string(&settings).expect("kept"), left, "{name}: no yes and no answer stays");
         let mut record = recorded(&folder);
         assert!(record.interrupted());
         assert_eq!(record.lists(&HEXBOARD_PROGRAM), !unwritable, "{name}: never listed while it may record");

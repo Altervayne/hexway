@@ -49,6 +49,7 @@ fn editor_model() -> EditorModel {
         actions: vec![ActionChoice {
             token: "lock",
             name: builtin_name("lock").expect("a name"),
+            not_added: None,
         }],
         ..EditorModel::default()
     }

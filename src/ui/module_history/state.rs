@@ -21,7 +21,7 @@ use super::model::{HistoryFilter, HistoryModel, HistorySort, Section, WindowItem
 use super::state_picks::Picks;
 use super::toast::HistoryToast;
 use crate::calendar::CivilDate;
-use crate::config::{CopyFormat, HexColour};
+use crate::config::{CopyFormat, HexColour, ModuleSet};
 use crate::ui::RowThumb;
 use crate::ui::controls::{FieldLayout, TextEdit};
 use crate::ui::status::middle_trimmed;
@@ -44,6 +44,8 @@ pub struct HistoryWindowFeed {
     /// The format a colour is copied in, the one setting the colour history
     /// window and the Colours view share.
     pub format: CopyFormat,
+    /// The modules not added, whose filters the rail leaves out.
+    pub not_added: ModuleSet,
 }
 
 /// Why the list shows no row.
@@ -64,6 +66,7 @@ pub(in crate::ui) struct HistoryWindowState {
     cut: Option<usize>,
     read: bool,
     pub(super) format: CopyFormat,
+    pub(in crate::ui) not_added: ModuleSet,
     pub(in crate::ui) filter: HistoryFilter,
     pub(in crate::ui) sort: HistorySort,
     /// How Screenshots and Recordings are laid out, and the width of the
@@ -123,6 +126,7 @@ impl HistoryWindowState {
             cut: None,
             read: false,
             format: CopyFormat::Hex,
+            not_added: ModuleSet::NONE,
             filter: HistoryFilter::All,
             sort: HistorySort::Newest,
             view: HistoryView::default(),
@@ -165,7 +169,8 @@ impl HistoryWindowState {
     /// Take a new feed. Whether anything the window shows changed.
     pub(in crate::ui) fn set_feed(&mut self, feed: HistoryWindowFeed) -> bool {
         let model = HistoryModel::new(feed.items, feed.today);
-        let same = feed.capture_key == self.capture_key && feed.cut == self.cut && feed.read == self.read && feed.format == self.format;
+        let same = feed.capture_key == self.capture_key && feed.cut == self.cut && feed.read == self.read;
+        let same = same && feed.format == self.format && feed.not_added == self.not_added;
         if model == self.model && same {
             return false;
         }
@@ -175,6 +180,7 @@ impl HistoryWindowState {
         self.cut = feed.cut;
         self.read = feed.read;
         self.format = feed.format;
+        self.not_added = feed.not_added;
         self.rebuild();
         true
     }

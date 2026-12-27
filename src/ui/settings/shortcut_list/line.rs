@@ -4,7 +4,7 @@
 //! decides nothing about registration.
 
 // -- Crate Imports --
-use crate::config::{HotkeyChord, HotkeySetting};
+use crate::config::{HotkeyChord, HotkeySetting, Module};
 use crate::ui::settings::outcome::HotkeyTarget;
 
 /// The groups of the list, in the order the page shows them.
@@ -17,6 +17,7 @@ pub enum ListGroup {
     Hexspan,
     Hexpick,
     Hexsnap,
+    Hexboard,
     /// Hexway's own windows other than Start and the converter: Settings and
     /// the editors.
     Windows,
@@ -25,7 +26,7 @@ pub enum ListGroup {
 }
 
 impl ListGroup {
-    pub(in crate::ui) const ALL: [ListGroup; 9] = [
+    pub(in crate::ui) const ALL: [ListGroup; 10] = [
         ListGroup::Hexway,
         ListGroup::Start,
         ListGroup::Hives,
@@ -33,6 +34,7 @@ impl ListGroup {
         ListGroup::Hexspan,
         ListGroup::Hexpick,
         ListGroup::Hexsnap,
+        ListGroup::Hexboard,
         ListGroup::Windows,
         ListGroup::Converter,
     ];
@@ -68,6 +70,8 @@ pub enum WinKey {
     Tray,
     Taskbar,
     QuickLink,
+    /// Win+V, Hexboard's by a switch of its own.
+    ClipboardHistory,
 }
 
 /// A shortcut another line points at, by what the person calls it.
@@ -98,6 +102,8 @@ pub enum LineState {
     WaitsForDock(HotkeyChord),
     /// Bound, and waiting for the routine to be able to run.
     WaitsToRun(HotkeyChord),
+    /// What it opens belongs to a module that is not added.
+    NotAdded(Module),
     /// The Windows key is left to Windows, so the chord waits.
     WaitsForWindows,
     /// A global chord takes the line's key before the window or tool hears it.
@@ -115,6 +121,7 @@ impl LineState {
                 | LineState::WaitsForDock(_)
                 | LineState::WaitsToRun(_)
                 | LineState::WaitsForWindows
+                | LineState::NotAdded(_)
         )
     }
 }

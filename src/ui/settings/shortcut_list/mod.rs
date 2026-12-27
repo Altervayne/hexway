@@ -45,7 +45,7 @@ pub use line::{Holder, LineSource, LineState, ListGroup, ShortcutLine, WinKey};
 pub(in crate::ui) use row_marks::keys_control_size;
 pub use state::ShortcutsModel;
 pub(in crate::ui) use state::{Filter, Find};
-pub(in crate::ui) use status::{RowStatus, row_status, wrap_status};
+pub(in crate::ui) use status::{RowStatus, missing_module, row_status, wrap_status};
 
 /// The chord setting the list's own row `id` holds; `None` for any other row.
 pub(in crate::ui) fn hotkey_of(model: &SettingsModel, id: RowId) -> Option<HotkeySetting> {

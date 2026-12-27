@@ -20,7 +20,7 @@ use super::screen_text::screen_words;
 use super::style_rows::{locking_key, reset_of};
 use crate::config::{BarKey, SettingKey};
 use crate::locale::{Catalog, LanguageReason, choose_language};
-use crate::ui::copy::{Phrase, list_text};
+use crate::ui::copy::{Phrase, list_text, not_added};
 
 /// A row's words.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -106,8 +106,8 @@ pub(in crate::ui) fn row_text(
         (None, RowId::StartWithWindows) if model.start_with_windows_other => text(copy::START_WITH_WINDOWS_OTHER),
         (None, RowId::Handover) => super::get_started::handover_help(model, catalog),
         (None, _) if taskbar_words.is_some() => taskbar_words.unwrap_or_default(),
-        (None, RowId::SaveFolder | RowId::RecordFolder) if super::snap_rows::help(model, spec.id, catalog).is_some() => {
-            super::snap_rows::help(model, spec.id, catalog).unwrap_or_default()
+        (None, _) if super::module_rows::help(model, spec.id, catalog).is_some() => {
+            super::module_rows::help(model, spec.id, catalog).unwrap_or_default()
         }
         (None, RowId::UserPreset(index)) => user_preset_help(model, index, catalog),
         (None, _) if start_button_words.is_some() => start_button_words.unwrap_or_default(),
@@ -116,8 +116,13 @@ pub(in crate::ui) fn row_text(
     };
     // A centred bar too short to centre names its screens, and the Preset row
     // what was set by hand and stays; said as a state.
-    let named = lock.is_none().then(|| cramped_on(model, spec.id, catalog).or_else(|| kept_by_hand(model, spec.id, catalog))).flatten();
-    let stated = named.as_ref().map(|_| Reason { text: copy::CRAMPED_HERE, link: None, holds: false });
+    // So is the module a shortcut in the list needs, when it is not added.
+    let missing = (page == Page::Keyboard).then(|| super::shortcut_list::missing_module(model, spec.id)).flatten();
+    let absent = missing.map(|module| not_added(module).render(catalog));
+    let named = || absent.or_else(|| cramped_on(model, spec.id, catalog)).or_else(|| kept_by_hand(model, spec.id, catalog));
+    let named = lock.is_none().then(named).flatten();
+    let link = missing.and_then(Page::of_module);
+    let stated = named.as_ref().map(|_| Reason { text: copy::CRAMPED_HERE, link, holds: missing.is_some() });
     let reason = lock.is_none().then(|| reason(model, page, screen, spec.id)).flatten().or(stated);
     let help = match (named, reason) {
         (Some(words), _) => words,

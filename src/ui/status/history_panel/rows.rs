@@ -5,9 +5,10 @@
 //! handle for the entry, handed back with an action.
 
 // -- Crate Imports --
-use crate::locale::TextKey;
+use crate::config::{Module, ModuleSet};
+use crate::locale::{Catalog, TextKey};
 use crate::ui::copy::{
-    HISTORY_EDIT, HISTORY_OPEN, HISTORY_TIP_COPY, HISTORY_TIP_COPY_FILE, HISTORY_TIP_SHOW_FOLDER, HISTORY_TIP_STAR, HISTORY_TIP_STARRED,
+    HISTORY_EDIT, HISTORY_OPEN, HISTORY_PRESS_CHORD, HISTORY_PRESS_KEY, HISTORY_TIP_COPY, HISTORY_TIP_COPY_FILE, HISTORY_TIP_SHOW_FOLDER, HISTORY_TIP_STAR, HISTORY_TIP_STARRED,
 };
 
 /// What a row's well shows when it has no picture to show.
@@ -139,12 +140,27 @@ pub struct HistoryRow {
     pub open: Option<RowAction>,
 }
 
-/// What the panel lists, newest first, and the capture key the empty panel
-/// names.
+/// What the panel lists, newest first, the capture key the empty panel
+/// names, and the modules not added.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HistoryFeed {
     pub rows: Vec<HistoryRow>,
     pub capture_key: Option<String>,
+    pub not_added: ModuleSet,
+}
+
+impl HistoryFeed {
+    /// How to capture, as the empty panel says it; nothing without Hexsnap,
+    /// which has no key to press.
+    pub(super) fn hint(&self, catalog: &Catalog) -> Option<String> {
+        if self.not_added.has(Module::Hexsnap) {
+            return None;
+        }
+        Some(match &self.capture_key {
+            Some(key) => catalog.fill(HISTORY_PRESS_CHORD, [key.as_str()]),
+            None => catalog.text(HISTORY_PRESS_KEY).to_owned(),
+        })
+    }
 }
 
 /// `text` cut in the middle, its start and its end kept around an ellipsis,

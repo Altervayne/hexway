@@ -51,6 +51,7 @@ pub(in crate::ui) fn sample_lines() -> Vec<ShortcutLine> {
         hotkey(ListGroup::Hexway, HotkeyTarget::Tray, None, Some(b'T'), LineState::WaitsForTray(chord(b'T'))),
         hotkey(ListGroup::Hexspan, HotkeyTarget::Measure, None, Some(b'K'), LineState::ClashKept(music)),
         hotkey(ListGroup::Hexpick, HotkeyTarget::Pick, None, Some(b'P'), LineState::Working),
+        hotkey(ListGroup::Hexboard, HotkeyTarget::Clipboard, None, None, LineState::Working),
         hotkey(ListGroup::Routines, HotkeyTarget::Routine("work".to_owned()), Some("Work"), Some(b'W'), LineState::Working),
         hotkey(
             ListGroup::Routines,
@@ -95,6 +96,8 @@ pub(in crate::ui) fn sample_lines() -> Vec<ShortcutLine> {
     ] {
         lines.push(ShortcutLine { group: ListGroup::Hexway, source: LineSource::Win(win), state });
     }
+    let clipboard = LineSource::Win(WinKey::ClipboardHistory);
+    lines.push(ShortcutLine { group: ListGroup::Hexboard, source: clipboard, state: LineState::WaitsForWindows });
     for def in TOOL_KEYS.iter().chain(SURFACE_KEYS.iter()) {
         let shadowed = def.id == "span.copy";
         let state = if shadowed {

@@ -16,6 +16,7 @@ use crate::render::{
 use super::group::GroupExtras;
 use crate::ui::controls::wrap;
 use crate::ui::glyphs::glyph_set;
+use crate::ui::copy::NOT_ADDED_SHORT;
 use crate::ui::start::tile_badges::face_box;
 use crate::ui::start::tiles::{plate_of, tile_line, tile_problem};
 use crate::ui::start::{Start, Target};
@@ -140,7 +141,9 @@ impl Start {
         tile: &StartTile,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let problem = tile_problem(tile, &self.statuses, &self.apps).or_else(|| self.turned_off(tile));
+        let problem = tile_problem(tile, &self.statuses, &self.apps)
+            .or_else(|| self.turned_off(tile))
+            .or_else(|| self.tile_lacks(tile).map(|_| NOT_ADDED_SHORT));
         let name_color = match (problem, coloured_plate(tile, palette)) {
             (Some(_), _) => palette.text_disabled,
             (None, Some((_, ink))) => ink,

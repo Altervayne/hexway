@@ -1,63 +1,59 @@
-//! The Screen tools page: Hexpick's shortcut and copy format, Hexspan's
-//! shortcut, unit and edge snapping, and Hexsnap's rows and its recording
-//! rows (`snap_rows`). Ordinary rows on the settings frame whose keys live in
-//! each tool's own file: a choice here makes a change to that file through its
-//! key table and never a key of Hexway's `settings.ini`, and its Undo walks
-//! the history of that file alone.
+//! The rows of the Modules page and of each module's own page: Hexpick's
+//! (`hexpick_rows`), Hexsnap's (`snap_rows`), Hexspan's (`hexspan_rows`) and
+//! Hexboard's (`board_rows`).
+//! Ordinary rows on the settings frame whose keys live in each module's own
+//! file: a choice here makes a change to that file through its key table and
+//! never a key of Hexway's `settings.ini`, and its Undo walks the history of
+//! that file alone.
+
+// Submodules.
+mod board_facts;
+mod board_rows;
+#[cfg(test)]
+mod board_rows_tests;
+mod hexpick_rows;
+mod hexspan_rows;
+
+pub(in crate::ui) use board_facts::BoardRow;
+pub use board_facts::{BoardAction, BoardFacts};
+pub(super) use board_rows::{HEXBOARD, line_count, lines};
+pub(super) use hexpick_rows::HEXPICK;
+pub(super) use hexspan_rows::HEXSPAN;
 
 // -- Crate Imports --
 use super::SettingsView;
 use super::copy;
 use super::model::SettingsModel;
 use super::outcome::{HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
-use super::rows::{Control, ON_OFF, RowId, RowSpec, row, spec_of};
+use super::row_rule::Reason;
+use super::rows::{Control, RowId, RowSpec, row, spec_of};
+use super::snap_rows::HEXSNAP;
 use super::target::Target;
 use super::values::choice_step;
-use crate::config::{CopyFormat, HexpickKey, HotkeySetting, RulerUnit};
+use crate::config::{HexboardKey, HexpickKey, HotkeySetting, Module};
+use crate::locale::Catalog;
 use crate::ui::copy::Phrase;
 
-/// The copy formats, in the row's order.
-const FORMATS: [CopyFormat; 3] = [CopyFormat::Hex, CopyFormat::Rgb, CopyFormat::Hsl];
-/// The units, in the row's order.
-const UNITS: [RulerUnit; 2] = [RulerUnit::Px, RulerUnit::Dip];
-
-pub(super) const SCREEN_TOOLS: &[RowSpec] = &[
-    row(RowId::PickHotkey, copy::PICK_HOTKEY, None, Control::Hotkey),
-    row(RowId::CopyFormat, copy::COPY_FORMAT, None, Control::Segmented(copy::COPY_FORMAT_CHOICES)),
-    row(RowId::MeasureHotkey, copy::MEASURE_HOTKEY, None, Control::Hotkey),
-    row(RowId::RulerUnit, copy::RULER_UNIT, None, Control::Segmented(copy::RULER_UNIT_CHOICES)),
-    row(RowId::SnapToEdges, copy::SNAP_TO_EDGES, None, ON_OFF),
-    row(RowId::SnapHotkey, copy::SNAP_HOTKEY, None, Control::Hotkey),
-    row(RowId::PrintScreen, copy::SNAP_PRINT_SCREEN, None, ON_OFF),
-    row(RowId::PrintScreenWindows, copy::SNAP_PRINT_SCREEN_WINDOWS, None, Control::Button(copy::OPEN_WINDOWS_SETTINGS)),
-    row(RowId::SnipOpens, copy::SNAP_SNIP_OPENS, None, Control::Segmented(copy::SNIP_OPENS_CHOICES)),
-    row(RowId::SaveCaptures, copy::SNAP_SAVE_CAPTURES, None, ON_OFF),
-    row(RowId::SaveFolder, copy::SNAP_SAVE_FOLDER, None, Control::Button(copy::CHANGE_FOLDER_BUTTON)),
-    row(RowId::AfterCapture, copy::SNAP_AFTER_CAPTURE, None, Control::Segmented(copy::AFTER_CAPTURE_CHOICES)),
-    row(RowId::FindControls, copy::SNAP_FIND_CONTROLS, None, ON_OFF),
-    row(RowId::HexsnapSnapToEdges, copy::SNAP_SNAP_TO_EDGES, None, ON_OFF),
-    row(RowId::RecordFolder, copy::SNAP_RECORD_FOLDER, None, Control::Button(copy::CHANGE_FOLDER_BUTTON)),
-    row(RowId::Countdown, copy::SNAP_COUNTDOWN, None, Control::Segmented(copy::COUNTDOWN_CHOICES)),
-    row(RowId::Microphone, copy::SNAP_MICROPHONE, None, ON_OFF),
-    row(RowId::SystemSound, copy::SNAP_SYSTEM_SOUND, None, ON_OFF),
-    row(RowId::Pointer, copy::SNAP_POINTER, None, ON_OFF),
-    row(RowId::Clicks, copy::SNAP_CLICKS, None, ON_OFF),
-    row(RowId::KeepHistoryText, copy::KEEP_TEXT, None, ON_OFF),
-    row(RowId::ClipboardImages, copy::CLIPBOARD_IMAGES, None, Control::Value),
+/// The Modules page's cards, and its row for the history of every module.
+pub(super) const MODULES: &[RowSpec] = &[
+    row(RowId::ModuleCards, copy::MODULE_CARDS, None, Control::ModuleCards),
     row(RowId::ManageHistory, copy::CLEAR_HISTORY, None, Control::Button(copy::MANAGE_HISTORY_BUTTON)),
 ];
 
-/// Whether `id` is a row of this page.
-pub(in crate::ui) fn is_screen_tools_row(id: RowId) -> bool {
-    SCREEN_TOOLS.iter().any(|spec| spec.id == id)
+/// Hexboard's row on the Windows taskbar page.
+const WIN_V: RowId = RowId::Board(BoardRow::WinV);
+
+/// Whether `id` is a row whose key is in a module's own file.
+fn is_module_row(id: RowId) -> bool {
+    id == WIN_V || [MODULES, HEXPICK, HEXSNAP, HEXSPAN, HEXBOARD].into_iter().flatten().any(|spec| spec.id == id)
 }
 
 /// The option chosen in `id`'s segmented control.
 pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
-    let settings = &model.screen_tools.settings;
     match id {
-        RowId::CopyFormat => FORMATS.iter().position(|format| *format == settings.picker.copy_format),
-        RowId::RulerUnit => UNITS.iter().position(|unit| *unit == settings.ruler.unit),
+        RowId::CopyFormat => hexpick_rows::chosen_format(model),
+        RowId::RulerUnit => hexspan_rows::chosen_unit(model),
+        RowId::Board(row) => board_rows::chosen(model, row),
         _ => super::snap_rows::chosen(model, id),
     }
 }
@@ -66,6 +62,8 @@ pub(super) fn chosen(model: &SettingsModel, id: RowId) -> Option<usize> {
 pub(super) fn toggled(model: &SettingsModel, id: RowId) -> bool {
     match id {
         RowId::SnapToEdges => model.screen_tools.settings.ruler.snap,
+        WIN_V => model.screen_tools.board.settings.win_v,
+        RowId::Board(row) => board_rows::toggled(model, row),
         _ => super::snap_rows::toggled(model, id),
     }
 }
@@ -76,6 +74,7 @@ pub(super) fn hotkey_of(model: &SettingsModel, id: RowId) -> HotkeySetting {
     match id {
         RowId::PickHotkey => settings.picker.hotkey,
         RowId::MeasureHotkey => settings.ruler.hotkey,
+        RowId::Board(BoardRow::Hotkey) => model.screen_tools.board.settings.hotkey,
         _ => super::snap_rows::hotkey_of(model, id).unwrap_or(HotkeySetting::Off),
     }
 }
@@ -86,19 +85,59 @@ pub(super) fn hotkey_target(id: RowId) -> Option<HotkeyTarget> {
         RowId::PickHotkey => Some(HotkeyTarget::Pick),
         RowId::MeasureHotkey => Some(HotkeyTarget::Measure),
         RowId::SnapHotkey => Some(HotkeyTarget::Snap),
+        RowId::Board(BoardRow::Hotkey) => Some(HotkeyTarget::Clipboard),
         _ => None,
     }
 }
 
+/// Whether `id` shows, of the rows that follow what Windows or the program
+/// is.
+pub(super) fn shown(model: &SettingsModel, id: RowId) -> bool {
+    match id {
+        WIN_V => model.modules.added.has(Module::Hexboard),
+        RowId::Board(row) => board_rows::shown(model, row),
+        _ => super::snap_rows::shown(model, id),
+    }
+}
+
+/// The row that reveals `id` while it is hidden in place.
+pub(super) fn revealed_by(model: &SettingsModel, id: RowId) -> Option<RowId> {
+    match id {
+        RowId::Board(row) => board_rows::revealed_by(model, row),
+        _ => None,
+    }
+}
+
+/// Why `id` waits.
+pub(super) fn reason(model: &SettingsModel, id: RowId) -> Option<Reason> {
+    match id {
+        WIN_V => super::taskbar_page::win_v_waits(model),
+        RowId::Board(row) => board_rows::reason(model, row),
+        _ => super::snap_rows::reason(model, id),
+    }
+}
+
+/// The help of a row whose words follow what the module holds.
+pub(super) fn help(model: &SettingsModel, id: RowId, catalog: &Catalog) -> Option<String> {
+    match id {
+        RowId::Board(row) => board_rows::help(model, row, catalog),
+        _ => super::snap_rows::help(model, id, catalog),
+    }
+}
+
 impl SettingsView {
-    /// What activating a control of this page does: a change to a tool's own
-    /// file, named for its history. `None` for a target of another page.
-    pub(super) fn screen_tools_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
+    /// What activating a control of these pages does: a change to a module's
+    /// own file, named for its history. `None` for a target of another page.
+    pub(super) fn module_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
+        if let Some(outcome) = self.board_activate(target) {
+            return Some(outcome);
+        }
         let (row, change) = match target {
+            Target::ModuleButton(module) => return Some(self.module_button(module)),
             Target::History(history) => return Some(self.history_activate(history)),
             Target::Segment(RowId::Countdown, 4) => return Some(self.open_countdown_field()),
-            Target::Segment(row, index) if is_screen_tools_row(row) => (row, self.choice_change(row, index)),
-            Target::Toggle(row) if is_screen_tools_row(row) => (row, self.toggle_change(row)),
+            Target::Segment(row, index) if is_module_row(row) => (row, self.choice_change(row, index)),
+            Target::Toggle(row) if is_module_row(row) => (row, self.toggle_change(row)),
             Target::Button(RowId::PrintScreenWindows) => {
                 return Some(SettingsOutcome::action(SettingsAction::OpenWindowsPage("ms-settings:easeofaccess-keyboard")));
             }
@@ -132,8 +171,9 @@ impl SettingsView {
             return None;
         };
         let operation = match row {
-            RowId::CopyFormat => HexpickKey::CopyFormat.operation(FORMATS.get(index)?.token()),
-            RowId::RulerUnit => HexpickKey::RulerUnit.operation(UNITS.get(index)?.token()),
+            RowId::CopyFormat => hexpick_rows::format_operation(index)?,
+            RowId::RulerUnit => hexspan_rows::unit_operation(index)?,
+            RowId::Board(row) => board_rows::choice_operation(row, index)?,
             _ => return self.snap_choice_change(row, index),
         };
         Some((choice_step(spec.step?).with_copy("choice", *labels.get(index)?), operation))
@@ -143,8 +183,11 @@ impl SettingsView {
     fn toggle_change(&self, row: RowId) -> Option<(Phrase, crate::config::StoreOperation)> {
         let on = !toggled(&self.model, row);
         let spec = spec_of(row)?;
+        let written = if on { "true" } else { "false" };
         let operation = match row {
-            RowId::SnapToEdges => HexpickKey::Snap.operation(if on { "true" } else { "false" }),
+            RowId::SnapToEdges => HexpickKey::Snap.operation(written),
+            WIN_V => HexboardKey::WinV.operation(written),
+            RowId::Board(row) => board_rows::switch_key(row)?.operation(written),
             _ => return self.snap_toggle_change(row),
         };
         let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
@@ -158,7 +201,7 @@ impl SettingsView {
 
 #[cfg(test)]
 mod tests {
-    use super::{SCREEN_TOOLS, is_screen_tools_row};
+    use super::{HEXBOARD, HEXPICK, HEXSNAP, HEXSPAN, MODULES, is_module_row};
     use crate::config::{BarStyle, CopyFormat, HotkeySetting, RulerUnit, StoreOperation};
     use crate::locale::Catalog;
     use crate::ui::settings::outcome::{HotkeyTarget, SettingsAction};
@@ -180,15 +223,21 @@ mod tests {
     }
 
     #[test]
-    fn the_page_holds_the_rows_of_the_three_tools_after_keyboard_and_none_writes_hexways_file() {
-        assert_eq!(page_rows(Page::ScreenTools), SCREEN_TOOLS);
-        assert_eq!(SCREEN_TOOLS.len(), 23);
-        assert!(SCREEN_TOOLS.iter().all(|spec| spec.key.is_none()), "no key of Hexway's own");
-        assert!(Page::ScreenTools.keys().is_empty(), "no reset of the page takes a Hexway key");
+    fn each_module_s_rows_are_on_its_own_page_after_modules_none_twice_and_none_writes_hexways_file() {
+        const PAGES: [Page; 5] = [Page::Modules, Page::Hexpick, Page::Hexsnap, Page::Hexspan, Page::Hexboard];
+        let rows = [MODULES, HEXPICK, HEXSNAP, HEXSPAN, HEXBOARD];
+        assert_eq!(PAGES.map(page_rows), rows);
+        assert_eq!(rows.map(<[_]>::len), [2, 2, 17, 3, 18], "each on one page");
+        let ids: Vec<RowId> = rows.into_iter().flatten().map(|spec| spec.id).collect();
+        for (index, id) in ids.iter().enumerate() {
+            assert!(!ids[..index].contains(id), "{id:?} once");
+            assert!(is_module_row(*id));
+        }
+        assert!(!is_module_row(RowId::StartHotkey));
+        assert!(rows.into_iter().flatten().all(|spec| spec.key.is_none()), "no key of Hexway's own");
+        assert!(PAGES.iter().all(|page| page.keys().is_empty()), "no reset of a page takes a Hexway key");
         let keyboard = Page::ALL.iter().position(|page| *page == Page::Keyboard).unwrap();
-        assert_eq!(Page::ALL[keyboard + 1], Page::ScreenTools);
-        assert!(is_screen_tools_row(RowId::SnapToEdges) && !is_screen_tools_row(RowId::StartHotkey));
-        assert!(is_screen_tools_row(RowId::SnapHotkey) && is_screen_tools_row(RowId::Countdown));
+        assert_eq!(Page::ALL[keyboard + 1..keyboard + 6], PAGES, "in Setup's order, after Keyboard");
     }
 
     #[test]

@@ -5,7 +5,7 @@
 use super::chrome::PAGE_HIVES;
 use super::ring_hotkey_copy::RING_HOTKEY_STEP;
 use super::row_copy::{GROUP_RESET, RowCopy, copy, page_label};
-use super::screen_tools_copy::PAGE_SCREEN_TOOLS;
+use super::screen_tools_copy::PAGE_MODULES;
 use crate::locale::{TemplateKey, TextKey};
 
 pub const PAGE_QUICK_RING: TextKey = TextKey::new("settings.page.quick_ring");
@@ -123,7 +123,7 @@ pub const RING_FILTERS: &[TextKey] = &[
     TextKey::new("settings.ring.filter_commands"),
     TextKey::new("settings.ring.filter_routines"),
     PAGE_HIVES,
-    PAGE_SCREEN_TOOLS,
+    PAGE_MODULES,
     TextKey::new("settings.ring.filter_apps"),
     TextKey::new("settings.ring.filter_actions"),
 ];

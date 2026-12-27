@@ -10,7 +10,7 @@ use super::start_reach_tests::{Counting, applied, screens};
 use crate::app::state::bar_spec::BarSpec;
 use crate::app::state::live_settings::screen_facts;
 use crate::config::{
-    BarEdit, BarForm, ConfigFile, DockEdge, EffectiveBar, EffectiveSettings, IdContext, SettingsStore, ThemeRules, resolve,
+    BarEdit, BarForm, BarModule, ConfigFile, DockEdge, EffectiveBar, EffectiveSettings, IdContext, Module, ModuleSet, SettingsStore, ThemeRules, resolve,
     store_from_text,
 };
 
@@ -70,6 +70,20 @@ fn this_edge_on_all_screens_leaves_the_edge_saved_for_a_dock_form_screen() {
 }
 
 #[test]
+fn the_history_element_shows_with_any_module_that_keeps_one_and_the_settings_keep_its_place() {
+    let (_, settings) = settings_of(&store_from_text(""));
+    let bar = &settings.bars[0];
+    assert!(bar.lineup.contains(BarModule::History), "on by default");
+    let shown = |modules| BarSpec::from_effective(bar, &settings, (false, modules)).lineup;
+    for module in [Module::Hexpick, Module::Hexsnap, Module::Hexspan] {
+        assert_eq!(shown(ModuleSet::NONE.with(module)), bar.lineup, "{module:?}");
+    }
+    for without in [ModuleSet::NONE, ModuleSet::NONE.with(Module::Hexboard)] {
+        assert_eq!(shown(without), bar.lineup.only(|module| module != BarModule::History));
+    }
+}
+
+#[test]
 fn no_bar_moves_from_or_onto_a_screen_with_a_dock() {
     let (_, settings) = settings_of(&store_from_text(DOCK_BESIDE_DOCKED));
     let bars = &settings.screen_bars;
@@ -79,7 +93,7 @@ fn no_bar_moves_from_or_onto_a_screen_with_a_dock() {
     for (from, to) in [(0, 1), (1, 0), (1, 1)] {
         assert!(!can_land(bars, from, to), "{from} to {to}");
     }
-    let offered = |bar: &EffectiveBar| (bar.screen_index, moves(&BarSpec::from_effective(bar, &settings, false)));
+    let offered = |bar: &EffectiveBar| (bar.screen_index, moves(&BarSpec::from_effective(bar, &settings, (false, ModuleSet::ALL))));
     let offers: Vec<(usize, bool)> = settings.bars.iter().map(offered).collect();
     assert_eq!(offers, [(0, true), (1, false), (1, false)], "neither the dock nor its top bar");
 }

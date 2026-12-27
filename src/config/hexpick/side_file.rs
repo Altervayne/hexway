@@ -153,6 +153,7 @@ mod tests {
         }
         let keys = [
             HexboardKey::Capture,
+            HexboardKey::Answered,
             HexboardKey::MaxItems,
             HexboardKey::MaxAgeDays,
             HexboardKey::MaxTotalMb,

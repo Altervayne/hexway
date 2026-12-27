@@ -14,15 +14,16 @@ use super::{Effect, PAUSE_LIMIT, Phase, RoutineRunner, WAIT_SHOWN_AFTER};
 use crate::ui::copy::Phrase;
 
 impl RoutineRunner {
-    /// The timer woke the runner at `now`: whatever is due happens.
+    /// The timer woke the runner at `now`: whatever is due happens, and a
+    /// line that waited for a run that ends here starts its time.
     pub(in crate::app) fn tick(&mut self, now: Instant) -> Vec<Effect> {
-        if self
-            .notice
-            .as_ref()
-            .is_some_and(|notice| now >= notice.until)
-        {
-            self.notice = None;
-        }
+        let effects = self.tick_run(now);
+        self.tick_notice(now);
+        effects
+    }
+
+    /// What is due in the run at `now`.
+    fn tick_run(&mut self, now: Instant) -> Vec<Effect> {
         let Some(run) = self.run.as_mut() else {
             return Vec::new();
         };
@@ -76,7 +77,7 @@ impl RoutineRunner {
     /// When the runner next wants waking: a deadline, or the next second the
     /// chip counts.
     pub(in crate::app) fn next_wake(&self, now: Instant) -> Option<Instant> {
-        let notice = self.notice.as_ref().map(|notice| notice.until);
+        let notice = self.notice_wake(now);
         let Some(run) = self.run.as_ref() else {
             return notice;
         };

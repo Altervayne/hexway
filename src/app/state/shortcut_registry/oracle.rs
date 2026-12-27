@@ -47,6 +47,9 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
         wanted.push((HotkeyUse::Snap, chord));
     }
     // Print Screen comes here, as `wants_print_screen` says: no chord.
+    if let (HotkeySetting::Chord(chord), true) = (sources.clipboard, sources.modules.has(Module::Hexboard)) {
+        wanted.push((HotkeyUse::Clipboard, chord));
+    }
     for (id, hotkey) in &sources.hives {
         if let HotkeySetting::Chord(chord) = *hotkey {
             wanted.push((HotkeyUse::Hive((*id).to_owned()), chord));
@@ -82,6 +85,8 @@ fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting 
         HotkeyTarget::Measure if !sources.modules.has(Module::Hexspan) => HotkeySetting::Off,
         HotkeyTarget::Pick if !sources.modules.has(Module::Hexpick) => HotkeySetting::Off,
         HotkeyTarget::Snap if !sources.modules.has(Module::Hexsnap) => HotkeySetting::Off,
+        HotkeyTarget::Clipboard if !sources.modules.has(Module::Hexboard) => HotkeySetting::Off,
+        HotkeyTarget::Clipboard => sources.clipboard,
         HotkeyTarget::History => sources.history,
         HotkeyTarget::QuickRing => sources.ring,
         HotkeyTarget::Measure => sources.measure_stored,
@@ -95,7 +100,7 @@ fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting 
 pub(super) fn owner_of(sources: &ShortcutSources, chord: HotkeyChord) -> Option<HotkeyTarget> {
     let held = HotkeySetting::Chord(chord);
     let fixed = [HotkeyTarget::Start, HotkeyTarget::PutBack, HotkeyTarget::Quiet, HotkeyTarget::Tray, HotkeyTarget::History, HotkeyTarget::QuickRing];
-    let tools = [HotkeyTarget::Measure, HotkeyTarget::Pick, HotkeyTarget::Snap];
+    let tools = [HotkeyTarget::Measure, HotkeyTarget::Pick, HotkeyTarget::Snap, HotkeyTarget::Clipboard];
     if let Some(owner) = fixed.into_iter().chain(tools).find(|owner| hotkey_of(sources, owner) == held) {
         return Some(owner);
     }
@@ -129,6 +134,7 @@ pub(super) fn recorded_target(usage: Option<HotkeyUse>) -> Option<HotkeyTarget> 
         Some(HotkeyUse::Measure) => Some(HotkeyTarget::Measure),
         Some(HotkeyUse::Pick) => Some(HotkeyTarget::Pick),
         Some(HotkeyUse::Snap) => Some(HotkeyTarget::Snap),
+        Some(HotkeyUse::Clipboard) => Some(HotkeyTarget::Clipboard),
         None => None,
     }
 }

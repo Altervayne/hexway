@@ -86,6 +86,8 @@ pub(in crate::ui) enum Control {
     Status,
     /// The quick ring's items, on a card of their own.
     Ring,
+    /// A card for every module, on no card of their own.
+    ModuleCards,
 }
 
 impl Control {
@@ -160,7 +162,11 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Tray => super::status_page::TRAY,
         Page::Taskbar => super::taskbar_page::TASKBAR,
         Page::Keyboard => KEYBOARD,
-        Page::ScreenTools => super::screen_tools_rows::SCREEN_TOOLS,
+        Page::Modules => super::module_rows::MODULES,
+        Page::Hexpick => super::module_rows::HEXPICK,
+        Page::Hexsnap => super::snap_rows::HEXSNAP,
+        Page::Hexspan => super::module_rows::HEXSPAN,
+        Page::Hexboard => super::module_rows::HEXBOARD,
         Page::Setup => SETUP,
         Page::About => ABOUT,
         Page::Colours => super::colours::COLOURS,

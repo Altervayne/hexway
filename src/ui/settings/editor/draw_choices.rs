@@ -6,13 +6,13 @@
 // -- Crate Imports --
 use super::model::{AppChoice, DraftKind, EditorModel};
 use super::rows::{EditorRow, Field};
-use super::values::keys_of;
+use super::values::{keys_of, offered_actions};
 use crate::locale::{Catalog, folded_text};
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
-use crate::ui::copy::builtin_name;
+use crate::ui::copy::{builtin_name, not_added_reason};
 use crate::ui::glyphs::glyph_edit;
 use crate::ui::settings::SettingsView;
 use crate::ui::settings::control_size::LINE_ROW;
@@ -48,14 +48,12 @@ pub(in crate::ui) fn choice_lines(
     filter: &str,
     catalog: &Catalog,
 ) -> Vec<ChoiceLine> {
-    let lines = named_lines(model, id, filter, catalog);
-    let said = |name: (String, bool)| (name.0, name.1, String::new());
     match id {
         RowId::Editor(EditorRow::StepField(_, Field::Command)) => command_lines(model, id),
         RowId::Editor(EditorRow::Draft) if model.view.draft == Some(DraftKind::StepCommand) => {
             command_lines(model, id)
         }
-        _ => lines.into_iter().map(said).collect(),
+        _ => named_lines(model, id, filter, catalog),
     }
 }
 
@@ -70,27 +68,28 @@ fn command_lines(model: &EditorModel, id: RowId) -> Vec<ChoiceLine> {
         .collect()
 }
 
-/// A list row's lines, each a name and whether it is the one chosen.
+/// A list row's lines by name; an action held whose module is not added says
+/// so after it.
 fn named_lines(
     model: &EditorModel,
     id: RowId,
     filter: &str,
     catalog: &Catalog,
-) -> Vec<(String, bool)> {
+) -> Vec<ChoiceLine> {
     let chosen = |key: &str, value: &str| {
         keys_of(model, id)
             .and_then(|keys| keys.value(key))
             .is_some_and(|held| held.eq_ignore_ascii_case(value))
     };
     let actions = || {
-        model
-            .actions
-            .iter()
+        offered_actions(model, id)
+            .into_iter()
             .map(|action| {
                 let name = builtin_name(action.token).unwrap_or(action.name);
                 (
                     catalog.text(name).to_owned(),
                     chosen("action", action.token),
+                    action.not_added.map(|module| not_added_reason(module).render(catalog)).unwrap_or_default(),
                 )
             })
             .collect()
@@ -103,6 +102,7 @@ fn named_lines(
                 (
                     hive.name.clone(),
                     chosen("target", &format!("hive.{}", hive.id)),
+                    String::new(),
                 )
             })
             .collect()
@@ -115,17 +115,17 @@ fn named_lines(
         RowId::Editor(EditorRow::Windows(_)) => model
             .windows
             .iter()
-            .map(|window| (format!("{} - {}", window.app_name, window.title), false))
+            .map(|window| (format!("{} - {}", window.app_name, window.title), false, String::new()))
             .collect(),
         RowId::Editor(EditorRow::DraftApps) => matching_apps(model, filter)
             .into_iter()
-            .map(|app| (app.name.clone(), false))
+            .map(|app| (app.name.clone(), false, String::new()))
             .collect(),
         RowId::Editor(EditorRow::Apps(_)) => matching_apps(model, filter)
             .into_iter()
             .map(|app| {
                 let target = format!("app:{}", app.parsing_name);
-                (app.name.clone(), chosen("target", &target))
+                (app.name.clone(), chosen("target", &target), String::new())
             })
             .collect(),
         RowId::Editor(EditorRow::Draft) => {

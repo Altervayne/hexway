@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::copy;
 use super::rows::{RowId, home_of, page_rows};
-use crate::config::SettingKey;
+use crate::config::{Module, SettingKey};
 use crate::locale::TextKey;
 use crate::render::Glyph;
 use crate::ui::glyphs::{LOGO, glyph_edit, glyph_instruments, glyph_set, glyph_settings};
@@ -26,8 +26,14 @@ pub enum Page {
     Hives,
     QuickRing,
     Keyboard,
-    /// Hexpick's and Hexspan's settings, kept in Hexpick's own file.
-    ScreenTools,
+    /// The modules, and the history of what they make.
+    Modules,
+    /// A module's own settings, kept in its own file, under Modules. A module
+    /// not added has no page.
+    Hexpick,
+    Hexsnap,
+    Hexspan,
+    Hexboard,
     /// Replacing the Windows taskbar.
     Taskbar,
     Setup,
@@ -50,7 +56,7 @@ pub enum Page {
 impl Page {
     /// Every page, in rail order, each subpage after the page it belongs to;
     /// About last.
-    pub const ALL: [Page; 18] = [
+    pub const ALL: [Page; 22] = [
         Page::GetStarted,
         Page::Appearance,
         Page::Colours,
@@ -65,7 +71,11 @@ impl Page {
         Page::Hives,
         Page::QuickRing,
         Page::Keyboard,
-        Page::ScreenTools,
+        Page::Modules,
+        Page::Hexpick,
+        Page::Hexsnap,
+        Page::Hexspan,
+        Page::Hexboard,
         Page::Taskbar,
         Page::Setup,
         Page::About,
@@ -84,7 +94,11 @@ impl Page {
             Page::Hives => copy::PAGE_HIVES,
             Page::QuickRing => copy::PAGE_QUICK_RING,
             Page::Keyboard => copy::PAGE_KEYBOARD,
-            Page::ScreenTools => copy::PAGE_SCREEN_TOOLS,
+            Page::Modules => copy::PAGE_MODULES,
+            Page::Hexpick => copy::GROUP_HEXPICK,
+            Page::Hexsnap => copy::GROUP_HEXSNAP,
+            Page::Hexspan => copy::GROUP_HEXSPAN,
+            Page::Hexboard => copy::GROUP_HEXBOARD,
             Page::Setup => copy::PAGE_SETUP,
             Page::About => copy::PAGE_ABOUT,
             Page::Colours => copy::PAGE_COLOURS,
@@ -110,7 +124,9 @@ impl Page {
             Page::Hives => &glyph_settings::HONEYCOMB,
             Page::QuickRing => &glyph_set::CAPTURE,
             Page::Keyboard => &glyph_settings::KEYBOARD,
-            Page::ScreenTools | Page::ColourHistory => &glyph_instruments::EYEDROPPER,
+            // The modules' own pages wear their logos.
+            Page::Modules | Page::Hexpick | Page::Hexsnap | Page::Hexspan | Page::Hexboard => &glyph_settings::MODULES,
+            Page::ColourHistory => &glyph_instruments::EYEDROPPER,
             Page::Converter => &glyph_instruments::SWAP,
             Page::ModulesHistory => &crate::ui::glyphs::history_glyphs::HISTORY,
             Page::Setup => &glyph_set::PAGE,
@@ -125,8 +141,25 @@ impl Page {
         match self {
             Page::Colours | Page::StartButton => Some(Page::Appearance),
             Page::Calendar | Page::QuickSettings | Page::Tray => Some(Page::Bar),
+            Page::Hexpick | Page::Hexsnap | Page::Hexspan | Page::Hexboard => Some(Page::Modules),
             _ => None,
         }
+    }
+
+    /// The module whose own page this is; `None` for every other page.
+    pub(in crate::ui) fn module(self) -> Option<Module> {
+        match self {
+            Page::Hexpick => Some(Module::Hexpick),
+            Page::Hexsnap => Some(Module::Hexsnap),
+            Page::Hexspan => Some(Module::Hexspan),
+            Page::Hexboard => Some(Module::Hexboard),
+            _ => None,
+        }
+    }
+
+    /// `module`'s own page, where it has one.
+    pub(in crate::ui) fn of_module(module: Module) -> Option<Page> {
+        Page::ALL.into_iter().find(|page| page.module() == Some(module))
     }
 
     /// The subpages listed under the page, in order.
@@ -134,6 +167,7 @@ impl Page {
         match self {
             Page::Appearance => &[Page::Colours, Page::StartButton],
             Page::Bar => &[Page::Calendar, Page::QuickSettings, Page::Tray],
+            Page::Modules => &[Page::Hexpick, Page::Hexsnap, Page::Hexspan, Page::Hexboard],
             _ => &[],
         }
     }

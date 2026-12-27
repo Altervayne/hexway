@@ -28,6 +28,7 @@ impl SettingsView {
             rail_scroll: 0.0,
             rail_limit: 0.0,
             rail_reveal: true,
+            list_closed_here: false,
             pointer_at: None,
             selected: None,
             scroll: 0.0,
@@ -80,12 +81,14 @@ impl SettingsView {
     pub fn set_model(&mut self, mut model: SettingsModel) {
         model.editor.keep_view(std::mem::take(&mut self.model.editor.view));
         model.shortcuts.keep_view(std::mem::take(&mut self.model.shortcuts.view));
+        model.modules.view = self.model.modules.view;
         let ring = std::mem::take(&mut self.model.ring);
         model.ring.keep_view(ring.view.clone());
         // The countdown's field stays open while it holds the focus, whatever
         // the application tells of Hexsnap's file meanwhile.
         let editing_countdown = self.field.as_ref().is_some_and(|field| field.row == Some(rows::RowId::Countdown));
         model.screen_tools.snap.countdown_field = editing_countdown || self.model.screen_tools.snap.countdown_field;
+        model.screen_tools.board.adding = self.model.screen_tools.board.adding;
         // The ground the Colours page previews is the window's own choice.
         model.colours.previewing = self.model.colours.previewing;
         if (&model.export_review, &model.import_preview) != (&self.model.export_review, &self.model.import_preview) {

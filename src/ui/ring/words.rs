@@ -22,6 +22,7 @@ pub(crate) fn choose_items(catalog: &Catalog) -> RingFace {
         name: catalog.text(CHOOSE_ITEMS).to_owned(),
         icon: RingIcon::Glyph(&PLUS),
         why: None,
+        tip_why: None,
         opens: false,
     }
 }
@@ -31,10 +32,10 @@ pub(crate) fn choose_items(catalog: &Catalog) -> RingFace {
 pub(crate) fn ring_face(name: String, target: Option<&RingTarget>, action: Option<QuickAction>) -> RingFace {
     let glyph: &'static Glyph = match target {
         Some(RingTarget::Tile(TileTarget::App(app))) => {
-            return RingFace { name, icon: RingIcon::Picture(IconOf::App(app.clone())), why: None, opens: false };
+            return RingFace { name, icon: RingIcon::Picture(IconOf::App(app.clone())), why: None, tip_why: None, opens: false };
         }
         Some(RingTarget::Tile(TileTarget::Path(path))) => {
-            return RingFace { name, icon: RingIcon::Picture(IconOf::Path(path.clone())), why: None, opens: false };
+            return RingFace { name, icon: RingIcon::Picture(IconOf::Path(path.clone())), why: None, tip_why: None, opens: false };
         }
         Some(RingTarget::Tile(TileTarget::Url(_))) => &glyph_set::GLOBE,
         Some(RingTarget::Tile(TileTarget::Command(_))) => &glyph_set::BOLT,
@@ -44,12 +45,12 @@ pub(crate) fn ring_face(name: String, target: Option<&RingTarget>, action: Optio
         Some(RingTarget::Hive(_)) => &glyph_settings::HONEYCOMB,
         None => &CLOSE,
     };
-    RingFace { name, icon: RingIcon::Glyph(glyph), why: None, opens: false }
+    RingFace { name, icon: RingIcon::Glyph(glyph), why: None, tip_why: None, opens: false }
 }
 
 /// The face of the item called `name` that opens a second ring.
 pub(crate) fn second_ring_face(name: String) -> RingFace {
-    RingFace { name, icon: RingIcon::Glyph(&glyph_set::APPS), why: None, opens: true }
+    RingFace { name, icon: RingIcon::Glyph(&glyph_set::APPS), why: None, tip_why: None, opens: true }
 }
 
 /// The face of a second ring's own item, which goes back to the first ring.
@@ -58,6 +59,7 @@ pub(crate) fn ring_back(catalog: &Catalog) -> RingFace {
         name: catalog.text(BACK_WORD).to_owned(),
         icon: RingIcon::Glyph(&BACK),
         why: None,
+        tip_why: None,
         opens: false,
     }
 }
@@ -73,7 +75,7 @@ pub(crate) fn empty(catalog: &Catalog) -> &str {
 /// The line under the ring for an aimed or focused item: its full name, and
 /// why it cannot be picked.
 pub(super) fn tip_line(face: &RingFace, catalog: &Catalog) -> String {
-    match &face.why {
+    match face.tip_why.as_ref().or(face.why.as_ref()) {
         Some(why) => catalog.fill(TIP_WHY, [&face.name, why]),
         None => face.name.clone(),
     }

@@ -112,6 +112,7 @@ impl AppState {
             recent: self.runs.history.recent(),
             folders: super::start_input::probed_folders(&self.start.probed),
             launchers: effective.launcher.entries.clone(),
+            not_added: self.modules.others(),
         }
     }
 
@@ -150,16 +151,25 @@ impl AppState {
     }
 
     /// The places and tools "+ Add" offers the side panel, less those it
-    /// holds already.
+    /// holds already and those whose module is not added.
     fn side_offers(&self) -> Vec<SideOffer> {
         let held = &self.settings.effective.start_side_items;
         let lists = [(SideList::Places, &SIDE_PLACES[..]), (SideList::Tools, &SIDE_TOOLS[..])];
         lists
             .into_iter()
             .flat_map(|(list, tokens)| tokens.iter().map(move |token| (list, BandEntry::Builtin((*token).to_owned()))))
-            .filter(|(_, entry)| !held.iter().any(|item| item.entries().contains(entry)))
+            .filter(|(_, entry)| self.is_offered(entry) && !held.iter().any(|item| item.entries().contains(entry)))
             .filter_map(|(list, entry)| Some(SideOffer { target: self.side_target(&entry)?, entry, list }))
             .collect()
+    }
+
+    /// Whether "+ Add" offers `entry`: not an action whose module is not
+    /// added. One the panel holds already stays.
+    pub(super) fn is_offered(&self, entry: &BandEntry) -> bool {
+        match entry {
+            BandEntry::Builtin(token) => action_named(token).is_none_or(|action| action.needs().met(self.modules.others())),
+            _ => true,
+        }
     }
 
     /// What a side panel entry runs, or `None` for one Start leaves off: a

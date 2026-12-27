@@ -1,4 +1,4 @@
-//! Hexsnap's rows on the Screen tools page: Print Screen while Windows holds
+//! Hexsnap's page: Print Screen while Windows holds
 //! the key and while it is free, the switch writing its key in Hexsnap's file,
 //! the microphone's row live or saying why it waits, the folder rows, the
 //! countdown with its field for
@@ -35,7 +35,7 @@ fn view_of(model: SettingsModel) -> SettingsView {
 }
 
 fn words(model: &SettingsModel, id: RowId, catalog: &Catalog) -> RowText {
-    row_text(model, spec_of(id).expect("a row"), None, (false, Page::ScreenTools, 0), catalog)
+    row_text(model, spec_of(id).expect("a row"), None, (false, Page::Hexsnap, 0), catalog)
 }
 
 fn change(action: SettingsAction) -> (String, StoreOperation) {
@@ -52,7 +52,7 @@ fn print_screen_waits_with_its_reason_while_windows_holds_the_key_and_the_window
         let text = words(&held, RowId::PrintScreen, catalog);
         assert_eq!(text.help, catalog.text(copy::PRINT_SCREEN_HELD), "the reason stands in for the help");
         assert!(text.disabled() && text.waits.is_some_and(|waits| waits.holds), "the switch waits");
-        assert!(row_shown(&held, Page::ScreenTools, 0, RowId::PrintScreenWindows), "Windows' page is offered");
+        assert!(row_shown(&held, Page::Hexsnap, 0, RowId::PrintScreenWindows), "Windows' page is offered");
     }
     let mut view = view_of(held);
     let opened = view.activate(Target::Button(RowId::PrintScreenWindows), Instant::now());
@@ -66,7 +66,7 @@ fn print_screen_is_a_plain_switch_while_the_key_is_free_and_writes_its_key_eithe
     let text = words(&free, RowId::PrintScreen, Catalog::english());
     assert_eq!(text.help, "Print Screen opens Hexsnap.");
     assert!(!text.disabled() && text.waits.is_none());
-    assert!(!row_shown(&free, Page::ScreenTools, 0, RowId::PrintScreenWindows), "nothing to open while it is free");
+    assert!(!row_shown(&free, Page::Hexsnap, 0, RowId::PrintScreenWindows), "nothing to open while it is free");
 
     let mut view = view_of(free);
     let (words_on, on) = change(view.activate(Target::Toggle(RowId::PrintScreen), Instant::now()).action);
@@ -275,9 +275,9 @@ fn the_shortcut_row_is_recorded_here_and_reads_hexsnap_s_chord() {
 #[test]
 fn the_recording_group_opens_with_its_note_and_the_hexsnap_group_with_none() {
     let model = test_model::model();
-    let note = super::row_rule::group_condition(&model, Page::ScreenTools, RowId::RecordFolder).expect("a note");
+    let note = super::row_rule::group_condition(&model, Page::Hexsnap, RowId::RecordFolder).expect("a note");
     assert_eq!(note.text, copy::RECORD_GROUP_NOTE);
     for row in [RowId::SnapHotkey, RowId::PrintScreen, RowId::Countdown] {
-        assert_eq!(super::row_rule::group_condition(&model, Page::ScreenTools, row), None, "{row:?}");
+        assert_eq!(super::row_rule::group_condition(&model, Page::Hexsnap, row), None, "{row:?}");
     }
 }

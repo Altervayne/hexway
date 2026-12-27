@@ -66,7 +66,7 @@ impl RingKind {
             RingKind::Routine => copy::RING_KIND_ROUTINE,
             RingKind::Launcher => copy::RING_KIND_LAUNCHER,
             RingKind::Hive => copy::RING_KIND_HIVE,
-            RingKind::ScreenTool => copy::PAGE_SCREEN_TOOLS,
+            RingKind::ScreenTool => copy::PAGE_MODULES,
             RingKind::Action => copy::RING_KIND_ACTION,
             RingKind::Second => copy::RING_KIND_SECOND,
             RingKind::Unknown => return None,
@@ -223,7 +223,7 @@ mod tests {
         assert_eq!(FILTER_KINDS.len() + 1, copy::RING_FILTERS.len());
         assert_eq!(copy::RING_FILTERS[3], copy::PAGE_HIVES);
         assert_eq!(FILTER_KINDS[2], RingKind::Hive);
-        assert_eq!((copy::RING_FILTERS[4], FILTER_KINDS[3]), (copy::PAGE_SCREEN_TOOLS, RingKind::ScreenTool));
+        assert_eq!((copy::RING_FILTERS[4], FILTER_KINDS[3]), (copy::PAGE_MODULES, RingKind::ScreenTool));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! What a ring item is right now, read from what Hexway already holds: whether
 //! it can run, is not known yet or is gone and why, and its name when it has
-//! none of its own. Nothing here looks at the disk. An app is gone only once a
+//! none of its own. An action whose module is not added is off, and names it.
+//! Nothing here looks at the disk. An app is gone only once a
 //! complete list of the apps says so, and a file only once a probe did.
 
 // -- Crate Imports --
@@ -10,12 +11,12 @@ use crate::app::windows::app_lookup::AppLookup;
 use crate::app::windows::bar_place::program_name;
 use crate::app::windows::pin_identity::Shown;
 use crate::config::{
-    LauncherEntry, RingTarget, Runnable, SettingsStore, TileTarget, expand_environment_variables, launcher_named,
+    LauncherEntry, Module, ModuleSet, RingTarget, Runnable, SettingsStore, TileTarget, expand_environment_variables, launcher_named,
 };
 use crate::locale::{Catalog, TextKey};
 use crate::platform::PathPresence;
 use crate::ui::SessionRows;
-use crate::ui::copy::{builtin_name, routine_name};
+use crate::ui::copy::{Phrase, builtin_name, not_added_reason, routine_name};
 
 const NOT_INSTALLED: TextKey = TextKey::new("start.tile.not_installed");
 const NOT_FOUND: TextKey = TextKey::new("start.tile.not_found");
@@ -39,6 +40,8 @@ pub(super) enum ItemState {
     NotKnown,
     /// It runs nothing, for the reason given.
     Off(TextKey),
+    /// It needs this module, which is not added.
+    NotAdded(Module),
 }
 
 /// What Hexway holds about the things items open.
@@ -52,6 +55,19 @@ pub(super) struct Known<'a> {
     pub(super) probed: &'a [(String, PathPresence)],
     /// What a policy turns off.
     pub(super) sessions: SessionRows,
+    /// The modules not added: an item that needs one shows, and runs nothing.
+    pub(super) not_added: ModuleSet,
+}
+
+impl ItemState {
+    /// Why it cannot run, in words; none for one that can, or may.
+    pub(super) fn reason(self) -> Option<Phrase> {
+        match self {
+            ItemState::Off(why) => Some(Phrase::new(why)),
+            ItemState::NotAdded(module) => Some(not_added_reason(module)),
+            ItemState::Ready | ItemState::NotKnown => None,
+        }
+    }
 }
 
 impl Known<'_> {
@@ -74,7 +90,10 @@ impl Known<'_> {
                 Some(PathPresence::Present | PathPresence::Folder | PathPresence::Unknown) => ItemState::Ready,
             },
             TileTarget::Url(_) => ItemState::Ready,
-            TileTarget::Command(id) => found(start.commands().iter().any(|command| command.id == *id)),
+            TileTarget::Command(id) => match start.commands().iter().find(|command| command.id == *id).map(|command| &command.run) {
+                Some(Runnable::Action(token)) => self.lacking(token).unwrap_or(ItemState::Ready),
+                command => found(command.is_some()),
+            },
             TileTarget::Routine(id) => match start.routines().iter().find(|routine| routine.id == *id) {
                 Some(routine) if !routine.usable => ItemState::Off(UNAVAILABLE),
                 routine => found(routine.is_some()),
@@ -115,8 +134,13 @@ impl Known<'_> {
         match action_named(token) {
             None => ItemState::Off(UNAVAILABLE),
             Some(_) if turned_off => ItemState::Off(TURNED_OFF),
-            Some(_) => ItemState::Ready,
+            Some(_) => self.lacking(token).unwrap_or(ItemState::Ready),
         }
+    }
+
+    /// The state of the action `token` while the module it needs is not added.
+    fn lacking(&self, token: &str) -> Option<ItemState> {
+        action_named(token)?.needs().lacks(self.not_added).map(ItemState::NotAdded)
     }
 
     fn presence(&self, path: &str) -> Option<PathPresence> {

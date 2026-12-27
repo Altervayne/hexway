@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::routines::plan::action_named;
 use super::side_builtins::SIDE_BUILTINS;
 use crate::app::routine::rematched_targets;
 use crate::config::{TileTarget, editor_records};
@@ -87,6 +88,7 @@ impl AppState {
                 name: hive.name_or(unnamed).to_owned(),
             })
             .collect();
+        let not_added = self.modules.others();
         let actions = SIDE_BUILTINS
             .iter()
             .chain(ASKING_ACTIONS.iter())
@@ -94,6 +96,7 @@ impl AppState {
                 Some(ActionChoice {
                     token,
                     name: builtin_name(token)?,
+                    not_added: action_named(token).and_then(|action| action.needs().lacks(not_added)),
                 })
             })
             .collect();

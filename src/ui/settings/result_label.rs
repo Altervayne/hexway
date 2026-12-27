@@ -5,16 +5,16 @@
 use super::SettingsView;
 use super::copy;
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::render::{Color, Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 
 impl SettingsView {
-    /// A result's label with the matched run in bold, and its path.
+    /// A result's label in `ink` with the matched run in bold, and its path.
     pub(in crate::ui) fn draw_matched_label(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         bounds: LogicalRect,
-        label: &str,
+        (label, ink): (&str, Color),
         matched: Option<(usize, usize)>,
         path: &str,
     ) -> Result<(), RenderError> {
@@ -27,17 +27,17 @@ impl SettingsView {
             (
                 &whole[at..at + start],
                 TextStyle::Body,
-                palette.text_primary,
+                ink,
             ),
             (
                 &whole[at + start..at + end],
                 TextStyle::BodyStrong,
-                palette.text_primary,
+                ink,
             ),
             (
                 &whole[at + end..label_end],
                 TextStyle::Body,
-                palette.text_primary,
+                ink,
             ),
             (&whole[label_end..], TextStyle::Body, palette.text_tertiary),
         ];

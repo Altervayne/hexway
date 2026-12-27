@@ -92,6 +92,7 @@ fn the_globals_run_in_the_order_that_settles_a_clash() {
             GlobalShortcut::Pick,
             GlobalShortcut::Capture,
             GlobalShortcut::Snap,
+            GlobalShortcut::Clipboard,
             GlobalShortcut::Hive,
             GlobalShortcut::Routine,
             GlobalShortcut::DockStep,
@@ -201,6 +202,7 @@ fn each_screen_tool_s_chord_is_kept_in_its_module_s_file_and_the_rest_in_hexways
             GlobalShortcut::Pick => (KeyFile::Hexpick, rebindable(&row.def).file),
             GlobalShortcut::Capture => (KeyFile::Hexsnap, rebindable(&row.def).file),
             GlobalShortcut::Snap => (KeyFile::Hexsnap, switch(row.shortcut).file),
+            GlobalShortcut::Clipboard => (KeyFile::Hexboard, rebindable(&row.def).file),
             _ => (KeyFile::Hexway, rebindable(&row.def).file),
         };
         assert_eq!(file, expected, "{}", row.def.id);

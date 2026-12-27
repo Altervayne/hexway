@@ -21,7 +21,7 @@ use super::window_facts::{sheet_facts, strip_of, time_of};
 use crate::app::module_history::FeedItem;
 use crate::calendar::{CivilDate, WallTime, ZoneProvider, wall_of_instant};
 use crate::config::module_history::{EntryBody, EntryId, FileReference, FileState, HistoryModule};
-use crate::config::{CopyFormat, HexColour};
+use crate::config::{CopyFormat, HexColour, Module};
 use crate::platform::WindowsZones;
 use crate::ui::{HistoryKind, HistoryWindowFeed, RowThumb, Strip, WindowItem};
 
@@ -168,7 +168,10 @@ impl AppState {
                 made
             })
             .collect();
-        items.extend(favourites.iter().map(|colour| favourite_item(*colour, &facts)));
+        let not_added = known.not_added();
+        if !not_added.has(Module::Hexpick) {
+            items.extend(favourites.iter().map(|colour| favourite_item(*colour, &facts)));
+        }
         let snapped = listed.iter().filter(|item| matches!(item, FeedItem::Entry(entry) if entry.kind().module() == HistoryModule::Hexsnap)).count();
         let cap = HistoryModule::Hexsnap.count_cap();
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0));
@@ -179,6 +182,7 @@ impl AppState {
             cut: (snapped >= cap).then_some(cap),
             read: feed.is_some(),
             format,
+            not_added,
         }
     }
 

@@ -1,9 +1,9 @@
-//! Where the window is and the way back: the title bar's Back at its far
-//! left, always in its place and drawn disabled at the start of history, and
-//! the header pinned over the content that names the page shown ("Bar >
-//! Quick settings", the parent a link), or the search, with a hairline under
-//! it while the content is scrolled. When both names do not fit the column,
-//! the parent's goes: the rail and Back still say it.
+//! Where the window is and the way back: the title bar's Back at its far left,
+//! always in its place and drawn disabled at the start of history, and the
+//! header pinned over the content that names the page shown ("Bar > Quick
+//! settings", the parent a link), a module's after its logo, or the search,
+//! with a hairline under it while the content is scrolled. When both names do
+//! not fit the column, the parent's goes: the rail and Back still say it.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -11,8 +11,9 @@ use super::copy;
 use super::target::Target;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::ui::ModuleLogo;
 use crate::ui::controls::draw_focus_ring;
-use crate::ui::glyphs::glyph_edit;
+use crate::ui::glyphs::{draw_module_logo, glyph_edit};
 
 /// The Back cell across the title bar's left end, and its plate.
 pub(in crate::ui) const BACK_CELL_WIDTH: f32 = 44.0;
@@ -26,6 +27,9 @@ const BACK_PLATE: LogicalRect = LogicalRect {
 /// its gaps.
 const CRUMB_PAD: f32 = 6.0;
 const CHEVRON_ROOM: f32 = 8.0 + 12.0 + 8.0;
+/// A module's logo before its page's name, and the gap after it.
+const LOGO_SIDE: f32 = 24.0;
+const LOGO_GAP: f32 = 8.0;
 
 impl SettingsView {
     /// The title bar's Back, answering nothing at the start of history.
@@ -93,7 +97,9 @@ impl SettingsView {
         };
         let measure = |text: &str| context.measure_text(text, TextStyle::Heading).width.ceil();
         let parent = self.page.parent().filter(|_| !searching).map(|parent| (parent, catalog.text(parent.name())));
-        let parent = parent.filter(|(_, name)| measure(name) + CHEVRON_ROOM + measure(current) <= line.width());
+        let logo = self.page.module().filter(|_| !searching);
+        let logo_room = logo.map_or(0.0, |_| LOGO_SIDE + LOGO_GAP);
+        let parent = parent.filter(|(_, name)| measure(name) + CHEVRON_ROOM + logo_room + measure(current) <= line.width());
         let mut left = line.left;
         if let Some((page, name)) = parent {
             let target = Target::Crumb(page);
@@ -123,6 +129,12 @@ impl SettingsView {
             };
             context.stroke_glyph(&glyph_edit::CHEVRON_RIGHT, chevron, palette.text_tertiary, self.finish())?;
             left += width + CHEVRON_ROOM;
+        }
+        if let Some(module) = logo {
+            let top = (line.top + line.bottom - LOGO_SIDE) / 2.0;
+            let mark = LogicalRect { left, top, right: left + LOGO_SIDE, bottom: top + LOGO_SIDE };
+            draw_module_logo(context, mark, ModuleLogo::of(module), &palette.logo, 1.0)?;
+            left += logo_room;
         }
         let current_box = LogicalRect { left, ..line };
         context.draw_text(current, TextStyle::Heading, current_box, palette.text_primary, TextAlignment::Leading)?;

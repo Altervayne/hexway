@@ -58,6 +58,8 @@ pub(in crate::app::state) enum PathUse {
     SnapFolder {
         recordings: bool,
     },
+    /// The program the clipboard history leaves out.
+    ProgramLeftOut,
 }
 
 impl AppState {
@@ -78,6 +80,7 @@ impl AppState {
             | PathUse::ImportSetup
             | PathUse::StartButtonPicture
             | PathUse::SnapFolder { .. }
+            | PathUse::ProgramLeftOut
             | PathUse::CalendarFile(_) => match self.settings_app.instance.as_ref() {
                 Some(instance) => instance.handle,
                 None => return,
@@ -171,6 +174,7 @@ impl AppState {
             PathUse::CalendarFile(slot) => self.commit_calendar_file(slot, path),
             PathUse::CaptureFolder => self.save_kept_capture_in(path.into()),
             PathUse::SnapFolder { recordings } => self.commit_snap_folder(recordings, path.into()),
+            PathUse::ProgramLeftOut => self.leave_out_file(&path),
         }
     }
 }

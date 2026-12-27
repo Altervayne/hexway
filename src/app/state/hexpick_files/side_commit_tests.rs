@@ -8,6 +8,9 @@
 //! takes the newest step of any file. A Hexboard key and an exclusion land in
 //! Hexboard's file alone, and its rules are read back from it.
 
+// Submodules.
+mod answer_tests;
+
 // -- Crate Imports --
 use super::{SettingsFile, SideSaved};
 use super::order::Held;

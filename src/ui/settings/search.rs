@@ -12,6 +12,8 @@
 
 // Submodules.
 #[cfg(test)]
+mod board_corpus_tests;
+#[cfg(test)]
 mod search_corpus_tests;
 #[cfg(test)]
 mod search_order_tests;
@@ -82,7 +84,7 @@ impl SettingsView {
     /// The rows `query` finds that lead somewhere now: each shown where it
     /// lives, or revealed in place by a row that is. A row with nothing to
     /// choose between, or one only a preview holds, is left out while it is
-    /// absent.
+    /// absent. A row of a module not added leads to the module's card.
     pub(in crate::ui) fn find(&self, query: &str) -> Vec<SearchHit> {
         let screen = self.selected_screen();
         let lands = |hit: &SearchHit| {

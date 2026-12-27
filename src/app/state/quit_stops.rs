@@ -70,6 +70,7 @@ impl Drop for AppState {
         self.screen_tool.finish_stops(&mut budget);
         self.snap_editors.finish_stop(&mut budget);
         self.settings_app.finish_side_writers(&mut budget);
+        self.pause_unsaved_off();
         self.hexboard.finish_store(&mut budget);
         self.workers.finish_by(&mut budget);
         let deadline = budget.deadline();

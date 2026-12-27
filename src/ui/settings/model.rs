@@ -110,16 +110,17 @@ pub struct RememberedScreen {
     pub written: BarKeys,
 }
 
-/// What Hexpick's files hold, for the Screen tools page and the colour
+/// What Hexpick's files hold, for the modules' pages and the colour
 /// history window: its settings, the colours picked (newest first) and the
-/// colours starred (in order); and what Hexsnap's file holds for the same
-/// page.
+/// colours starred (in order); what Hexsnap's file holds, and how the
+/// clipboard history stands.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ScreenToolsFacts {
     pub settings: HexpickSettings,
     pub history: Vec<HexColour>,
     pub favourites: Vec<HexColour>,
     pub snap: SnapFacts,
+    pub board: super::module_rows::BoardFacts,
 }
 
 /// The space the history's clipboard-only images take, as the history was
@@ -191,6 +192,8 @@ pub struct SettingsModel {
     pub redo_label: Option<Phrase>,
     /// Hexpick's settings, its history and its favourites: a file of its own.
     pub screen_tools: ScreenToolsFacts,
+    /// Which modules are added, and how their list in the rail was left.
+    pub modules: super::ModulesModel,
     /// Hexway's version, as About's version row says it.
     pub version: String,
     /// This copy is the one Setup installed: About's uninstall row acts.
@@ -247,21 +250,9 @@ pub struct SettingsModel {
     /// is among them.
     pub ring: super::ring_page::RingPageModel,
     /// What keeps a dock's icons from growing, beside the settings.
-    pub magnify_rest: Option<MagnifyRest>,
+    pub magnify_rest: Option<super::MagnifyRest>,
     /// Why glass shows as solid colour now, while the style is glass.
     pub glass_solid: Option<crate::render::SolidReason>,
-}
-
-/// Why a dock's icons stay at their size while the settings let them grow.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MagnifyRest {
-    /// Windows' own animation effects are off.
-    WindowsAnimations,
-    /// Energy saver is on, and calms Hexway.
-    EnergySaver,
-    ContrastTheme,
-    /// No graphics card draws Hexway.
-    SoftwareRenderer,
 }
 
 /// An export before its Save dialog: each part with whether the file takes

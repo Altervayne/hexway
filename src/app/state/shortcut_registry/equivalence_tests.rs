@@ -106,6 +106,7 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
         snap,
         print_screen: noise.below(2) == 0,
         print_screen_owner: owner(noise.below(2)),
+        clipboard: setting(noise.below(POOL.len() + 1)),
         hives,
         routines,
     }
@@ -136,6 +137,7 @@ pub(super) fn fixture(tray_held: bool) -> ShortcutSources<'static> {
         snap: Some(chord(b'E')),
         print_screen: true,
         print_screen_owner: PrintScreenOwner::Free,
+        clipboard: HotkeySetting::Chord(chord(b'V')),
         hives: vec![("work", HotkeySetting::Chord(chord(b'W'))), ("music", shared), ("mail", HotkeySetting::Off)],
         routines: vec![
             RoutineSource { id: "morning", hotkey: shared, usable: false },
@@ -190,6 +192,7 @@ fn the_fixture_registers_in_order_behind_both_gates() {
         (HotkeyUse::Measure, chord(b'M')),
         (HotkeyUse::Pick, HotkeyChord::DEFAULT),
         (HotkeyUse::Snap, chord(b'E')),
+        (HotkeyUse::Clipboard, chord(b'V')),
         (HotkeyUse::Hive("work".to_owned()), chord(b'W')),
         (HotkeyUse::Hive("music".to_owned()), shared),
         (HotkeyUse::Routine("evening".to_owned()), chord(b'E')),
@@ -246,6 +249,8 @@ fn every_mix_of_hexways_own_chords_and_both_gates_agrees_with_the_old_lookups() 
             snap: chord_of(digit(3)),
             print_screen: flags & 4 == 0,
             print_screen_owner: owner(flags & 8),
+            // Follows the hive's and the routine's digits.
+            clipboard: setting((index / options.pow(4) + index / options.pow(5)) % options),
             hives: vec![("work", digit(4))],
             routines: vec![RoutineSource { id: "morning", hotkey: digit(5), usable: flags & 2 == 0 }],
         };

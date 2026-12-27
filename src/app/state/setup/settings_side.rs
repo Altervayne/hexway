@@ -31,7 +31,7 @@ impl AppState {
             .flat_map(|(cascade, tokens)| {
                 tokens.iter().map(move |token| (cascade, BandEntry::Builtin((*token).to_owned())))
             })
-            .filter(|(_, entry)| self.side_target(entry).is_some());
+            .filter(|(_, entry)| self.is_offered(entry) && self.side_target(entry).is_some());
         let commands = records
             .commands()
             .iter()

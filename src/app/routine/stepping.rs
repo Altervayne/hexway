@@ -43,10 +43,12 @@ impl RoutineRunner {
         };
         let Some(step) = run.plan.steps.get(run.index).cloned() else {
             let (line, finish) = done(run);
+            // A step skipped for want of its module is said here alone.
+            let shown_for = if run.not_added.is_empty() { DONE_SHOWN_FOR } else { ENDED_SHOWN_FOR };
             run.phase = Phase::Ended {
                 line,
                 failed: false,
-                until: now + DONE_SHOWN_FOR,
+                until: now + shown_for,
             };
             return finish.map(Effect::FinishOn).into_iter().collect();
         };
@@ -98,6 +100,12 @@ impl RoutineRunner {
                 Vec::new()
             }
             StepWork::Unavailable(reason) => self.fail(reason.clone(), now),
+            StepWork::NotAdded(reason) => {
+                if !run.not_added.contains(reason) {
+                    run.not_added.push(reason.clone());
+                }
+                self.fail(reason.clone(), now)
+            }
         }
     }
 

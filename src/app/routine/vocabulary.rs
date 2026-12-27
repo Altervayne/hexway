@@ -33,6 +33,9 @@ pub(in crate::app) enum StepWork {
     Wait(Duration),
     /// A step this build cannot run, and why.
     Unavailable(Phrase),
+    /// An action whose module is not added, and the words that name it: the
+    /// run says them whatever the step does on a failure.
+    NotAdded(Phrase),
 }
 
 /// The window a step waits for, and where it goes.

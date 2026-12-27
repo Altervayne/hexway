@@ -7,8 +7,8 @@
 
 // -- Crate Imports --
 use crate::config::{
-    BarAlignment, BarForm, BarLineup, BarPart, BarStyle, BarWidth, CentredMediaPlace, Details, DockEdge, EffectiveBar,
-    EffectiveSettings, MediaPlace, StartButtonSearch, StatusIcon, StatusIcons, WindowScope,
+    BarAlignment, BarForm, BarLineup, BarModule, BarPart, BarStyle, BarWidth, CentredMediaPlace, Details, DockEdge, EffectiveBar,
+    EffectiveSettings, MediaPlace, ModuleSet, StartButtonSearch, StatusIcon, StatusIcons, WindowScope,
 };
 use crate::render::SurfaceOpacity;
 use crate::ui::{BarSpec as UiBarSpec, band_thickness};
@@ -64,9 +64,11 @@ impl BarSpec {
     /// A bar's spec from its own keys and what every bar shares, on a
     /// machine with a `battery` or not. On a screen with a dock and a top bar
     /// neither has the search field or the Show desktop button, and the media
-    /// controls stand at the top bar's end.
-    pub(super) fn from_effective(bar: &EffectiveBar, settings: &EffectiveSettings, battery: bool) -> BarSpec {
+    /// controls stand at the top bar's end. The History element is there with
+    /// any of the `modules` added that keep one; the settings keep its place.
+    pub(super) fn from_effective(bar: &EffectiveBar, settings: &EffectiveSettings, (battery, modules): (bool, ModuleSet)) -> BarSpec {
         let look = &settings.look;
+        let history = modules.shares(ModuleSet::WITH_HISTORY);
         let whole = bar.part == BarPart::Whole;
         BarSpec {
             part: bar.part,
@@ -82,7 +84,7 @@ impl BarSpec {
                 bar.thickness_logical_pixels,
                 bar.width,
             ),
-            lineup: bar.lineup,
+            lineup: bar.lineup.only(|module| history || module != BarModule::History),
             window_scope: bar.window_scope,
             is_main: bar.is_main,
             media_titles: settings.media.titles,

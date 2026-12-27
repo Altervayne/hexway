@@ -39,6 +39,9 @@ pub(super) struct BoardSide {
     pub(super) escape_down: bool,
     /// The scale it was last drawn at.
     pub(super) dpi: u32,
+    /// The person asked for the ask from the list, to turn recording on, and
+    /// the panel is still open.
+    pub(super) asking: bool,
     /// The person agreed to keep copies, and none has come since.
     pub(super) first_copy_due: bool,
     /// What was not done as the panel had closed, to be said as it opens.
@@ -61,6 +64,7 @@ impl Default for BoardSide {
             start: None,
             escape_down: false,
             dpi: 96,
+            asking: false,
             first_copy_due: false,
             unsaid: None,
             looks: Vec::new(),
@@ -73,6 +77,7 @@ impl Default for BoardSide {
 impl BoardSide {
     /// Another opening: an answer to the one before is let go.
     pub(super) fn renew(&mut self) {
+        self.asking = false;
         self.thumbs.new_epoch();
     }
 
@@ -120,8 +125,8 @@ impl AppState {
         panel.set_hidden(hidden, presenting)
     }
 
-    /// Give `panel` the list, or the ask while recording is off and nothing is
-    /// kept, or this copy was given no yes; it waits while the store has not read the list yet.
+    /// Give `panel` the list, or the ask until the person has answered it; it
+    /// waits while the store has not read the list yet.
     pub(super) fn fill_board(&self, panel: &mut BoardPanel) -> PanelOutcome {
         if !self.hexboard.shows_ask(&self.settings_app.hexboard.board_settings()) {
             let listed = self.hexboard.model.as_ref().map(|model| Arc::clone(&model.listed));
@@ -203,6 +208,7 @@ impl AppState {
     /// Take what the store read for the panel, and refresh it.
     pub(super) fn take_board_news(&mut self) {
         let looks = std::mem::take(&mut self.hexboard.board.looks);
+        self.refresh_board_page();
         if !self.board_open() {
             return;
         }
@@ -258,7 +264,7 @@ impl AppState {
 
     /// The panel closed: its pictures leave the device.
     pub(in crate::app::state) fn board_closed(&mut self) {
-        self.hexboard.board.escape_down = false;
+        (self.hexboard.board.escape_down, self.hexboard.board.asking) = (false, false);
         self.end_board_acts();
         self.save_board_filter();
         self.drop_board_pictures();

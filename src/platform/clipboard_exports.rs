@@ -5,6 +5,7 @@
 
 pub use super::capture::{CopyFailure, copy_image, copy_image_unlisted, image_blocks};
 pub use super::clipboard::{PastedFiles, clipboard_sequence, copy_file, copy_text, copy_text_local, copy_text_unkept, paste_files, paste_text};
+pub use super::clipboard::windows_history::windows_history_is_on;
 pub use super::clipboard_watch::{
     Capture, CapturedFormat, Captures, ClipboardFormat, ClipboardWatch, WatchOrder, WatchRefused, WatchRules, WriteAnswer,
     WriteFailure, WriteOrder,

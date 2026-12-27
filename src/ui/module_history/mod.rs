@@ -50,6 +50,7 @@ mod menu;
 mod model;
 #[cfg(test)]
 mod model_tests;
+pub(in crate::ui) mod rail;
 mod selection;
 mod sheet;
 mod state;

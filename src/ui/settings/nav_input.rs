@@ -3,7 +3,8 @@
 //! ends with, the trial's Keep on the status line, and a search result. A
 //! result is a step after the results themselves, so Back returns to the
 //! query with that result focused; it lands on its row's first control, or
-//! on what reveals the row, the status line saying what that takes.
+//! on what reveals the row, the status line saying what that takes. What leads
+//! to the page of a module not added leads to the module's card.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -12,6 +13,7 @@ use std::time::Instant;
 use super::SettingsView;
 use super::copy;
 use super::history::Step;
+use super::modules_page::MODULES;
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::page_words::row_label;
 use super::pages::Page;
@@ -31,6 +33,7 @@ impl SettingsView {
             Target::Back => return Some(self.go_back()),
             Target::TrialKeep => return Some(SettingsOutcome::action(SettingsAction::Taskbar(TaskbarAction::Keep))),
             Target::Result(index) => return Some(self.open_result(index)),
+            Target::Fold(_) => return Some(self.toggle_modules_list()),
             Target::Nav(page) | Target::Crumb(page) | Target::Link(_, page) => page,
             Target::Button(row) => match spec_of(row)?.control {
                 // A record's door opens its own window, never a page here.
@@ -40,6 +43,9 @@ impl SettingsView {
             },
             _ => return None,
         };
+        if let Some(module) = self.model.modules.missing(page) {
+            return Some(self.show_module_card(module));
+        }
         let focus = match target {
             Target::Nav(_) => Some(Target::Nav(page)),
             _ => None,
@@ -88,6 +94,9 @@ impl SettingsView {
             self.keep_step();
             self.history.push(at_results);
         }
+        if let Some(module) = self.model.modules.missing(hit.page) {
+            return self.show_module_card(module);
+        }
         let revealed = revealer(&self.model, self.selected_screen(), hit.spec.id);
         let row = revealed.as_ref().map_or(hit.spec.id, |by| by.row);
         let focus = spec_of(row).and_then(|spec| self.first_stop(row, spec.control));
@@ -118,6 +127,7 @@ impl SettingsView {
             Control::Button(_) | Control::Confirm(_) | Control::Door(_) => Target::Button(row),
             Control::Hotkey => Target::HotkeyChange(row),
             Control::HexField | Control::TextField => Target::Field(row),
+            Control::ModuleCards => Target::ModuleButton(MODULES[0]),
             _ => return None,
         })
     }

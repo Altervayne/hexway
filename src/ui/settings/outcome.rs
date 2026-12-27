@@ -124,6 +124,8 @@ pub enum SettingsAction {
     OpenPath(String),
     /// Open the modules history window.
     OpenModulesHistory,
+    /// The modules' list in the rail was opened or closed, to be kept.
+    KeepModulesList { closed: bool },
     /// Open the page of Windows' settings this URI names.
     OpenWindowsPage(&'static str),
     /// Quit Hexway, after its confirm.
@@ -255,6 +257,8 @@ pub enum SettingsAction {
     Hive(super::editor::HiveAction),
     /// What the Windows taskbar page asks for.
     Taskbar(super::taskbar_page::TaskbarAction),
+    /// What Hexboard's page asks for.
+    Board(super::module_rows::BoardAction),
     /// What the Quick ring page asks for.
     Ring(super::ring_page::RingAction),
     /// Put this text on the clipboard: a field's Copy or Cut.

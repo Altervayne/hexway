@@ -65,6 +65,14 @@ pub(in crate::ui) fn sample_list() -> Listed {
     Listed::following(&Listed::default(), sample_items())
 }
 
+/// The welcome over it, its button past its wait.
+pub(in crate::ui) fn sample_welcome(style: BarStyle, catalog: &'static Catalog) -> BoardPanel {
+    let mut panel = sample_panel(style, catalog);
+    panel.show_welcome();
+    panel.acts.welcome = None;
+    panel
+}
+
 /// A panel over the sample history, with the content of what is chosen.
 pub(in crate::ui) fn sample_panel(style: BarStyle, catalog: &'static Catalog) -> BoardPanel {
     let mut panel = BoardPanel::new(BoardPhase::Waiting, PanelFilter::All, CLOCK, catalog, style);

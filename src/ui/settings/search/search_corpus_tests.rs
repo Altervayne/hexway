@@ -210,7 +210,11 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("restaurer", "fr", RowId::RemoveUnusedPictures),
     ("hive", "en", RowId::ResetColours),
     ("ruches", "fr", RowId::ResetColours),
-    // Screen tools.
+    // Modules and each module's page.
+    ("erase", "en", RowId::ManageHistory),
+    ("extra tools", "en", RowId::ModuleCards),
+    ("effacer", "fr", RowId::ManageHistory),
+    ("ajouter un module", "fr", RowId::ModuleCards),
     ("eyedropper", "en", RowId::PickHotkey),
     ("css", "en", RowId::CopyFormat),
     ("ruler", "en", RowId::MeasureHotkey),
@@ -256,16 +260,14 @@ const CORPUS: &[(&str, &str, RowId)] = &[
 #[test]
 fn each_word_a_person_types_finds_its_row_in_its_language() {
     let lost: Vec<String> = CORPUS
-        .iter()
+        .iter().chain(super::board_corpus_tests::BOARD_CORPUS)
         .filter(|(query, tag, row)| {
             let catalog = Catalog::bundled(tag).expect("bundled");
             !search_rows(query, catalog).iter().any(|hit| hit.spec.id == *row)
         })
         .map(|(query, tag, row)| format!("{tag} {query:?} -> {row:?}"))
         .collect();
-    assert!(lost.is_empty(), "no longer found:
-{}", lost.join("
-"));
+    assert!(lost.is_empty(), "no longer found:\n{}", lost.join("\n"));
 }
 
 #[test]
@@ -277,7 +279,7 @@ fn the_corpus_holds_words_for_every_searched_page_in_both_languages() {
     };
     for page in Page::ALL.into_iter().filter(|page| *page != Page::GetStarted) {
         for tag in ["en", "fr"] {
-            let count = CORPUS.iter().filter(|(_, language, row)| *language == tag && page_of(*row) == Some(page)).count();
+            let count = CORPUS.iter().chain(super::board_corpus_tests::BOARD_CORPUS).filter(|(_, language, row)| *language == tag && page_of(*row) == Some(page)).count();
             let own = page_rows(page).iter().filter(|spec| searched(spec.id) && page_of(spec.id) == Some(page)).count();
             let least = own.min(2);
             assert!(count >= least, "{tag} {page:?}: {count} words");

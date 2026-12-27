@@ -33,6 +33,7 @@ pub(super) fn start_with(tag: &str, apps: &[&str]) -> Start {
             action,
             confirm: None,
             keywords: found_by_words(copy, catalog),
+            note: None,
         });
     }
     start.apps = AppList {

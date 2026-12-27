@@ -36,7 +36,7 @@ pub const SHORTCUT_NOTHING_ATTENTION_NOTE: TextKey = TextKey::new("settings.shor
 pub const SHORTCUT_OR: TextKey = TextKey::new("settings.shortcut_list.or");
 
 /// The groups' headings, in the order the page lists them.
-pub const GROUP_HEADINGS: [TextKey; 9] = [
+pub const GROUP_HEADINGS: [TextKey; 10] = [
     TextKey::new("settings.shortcut_list.group_hexway"),
     TextKey::new("settings.shortcut_list.group_start"),
     TextKey::new("settings.shortcut_list.group_hives"),
@@ -44,12 +44,16 @@ pub const GROUP_HEADINGS: [TextKey; 9] = [
     TextKey::new("settings.shortcut_list.group_hexspan"),
     TextKey::new("settings.shortcut_list.group_hexpick"),
     TextKey::new("settings.shortcut_list.group_hexsnap"),
+    TextKey::new("settings.shortcut_list.group_hexboard"),
     TextKey::new("settings.shortcut_list.group_windows"),
     TextKey::new("settings.shortcut_list.group_converter"),
 ];
 /// Hexsnap's hotkey line: what it does, and why it is not changed here.
 pub const SNAP_HOTKEY_LABEL: TextKey = TextKey::new("settings.shortcut_list.snap_hotkey");
 pub const SNAP_HOTKEY_HELP: TextKey = TextKey::new("settings.shortcut_list.snap_hotkey_help");
+/// Hexboard's hotkey line.
+pub const BOARD_HOTKEY_LABEL: TextKey = TextKey::new("settings.shortcut_list.board_hotkey");
+pub const BOARD_HOTKEY_HELP: TextKey = TextKey::new("settings.shortcut_list.board_hotkey_help");
 pub const WHILE_START_IS_OPEN: TextKey = TextKey::new("settings.shortcut_list.while_start");
 pub const WHILE_THE_CONVERTER_IS_OPEN: TextKey = TextKey::new("settings.shortcut_list.while_converter");
 pub const WHILE_THE_TOOL_IS_OPEN: TextKey = TextKey::new("settings.shortcut_list.while_tool");
@@ -79,6 +83,7 @@ pub const BADGE_NOT_WORKING: TextKey = TextKey::new("settings.shortcut_list.badg
 pub const HOLDER_MEASURE: TextKey = TextKey::new("settings.shortcut_list.holder_measure");
 pub const HOLDER_PICK: TextKey = TextKey::new("settings.shortcut_list.holder_pick");
 pub const HOLDER_SNAP: TextKey = TextKey::new("settings.shortcut_list.holder_snap");
+pub const HOLDER_BOARD: TextKey = TextKey::new("settings.shortcut_list.holder_board");
 pub const HOLDER_HIVE: TemplateKey<1> = TemplateKey::new("settings.shortcut_list.holder_hive", ["name"]);
 pub const HOLDER_ROUTINE: TemplateKey<1> = TemplateKey::new("settings.shortcut_list.holder_routine", ["name"]);
 

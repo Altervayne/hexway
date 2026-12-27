@@ -197,7 +197,7 @@ pub use metrics::{CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{
     animations_enabled, caret_blink_half_period, contrast_theme, contrast_theme_on, double_click_rect, double_click_time, keyboard_cues,
-    menu_show_delay, message_duration,
+    longest_repeat_wait, menu_show_delay, message_duration,
 };
 pub use own_icon::{OwnIcon, OwnIconKind, icon_sides};
 pub use own_windows_hide::hide_own_windows;

@@ -174,6 +174,8 @@ pub(in crate::ui) fn control_size(
             let (width, height) = segmented_size(&widths, room - field);
             size(width + field, height)
         }
+        // Turning Hexboard on asks in place of its switch.
+        Control::Switch if confirming => wide(20.0 + 8.0 + BUTTON_HEIGHT),
         Control::Switch => size(SWITCH_WIDTH, SWITCH_HEIGHT),
         Control::Checkbox => size(CHECKBOX_SIDE, CHECKBOX_SIDE),
         Control::Swatches => {
@@ -234,6 +236,7 @@ pub(in crate::ui) fn control_size(
         | Control::HiveEditor
         | Control::Keys
         | Control::Ring
+        | Control::ModuleCards
         | Control::Status => size(0.0, 0.0),
         Control::AccountLayouts => super::account_layout_row::control_size(model, room, measure, catalog),
         Control::DockRooms => super::dock_room_row::control_size(room, measure, catalog),
@@ -262,6 +265,6 @@ pub(in crate::ui) fn line_count(model: &SettingsModel, id: RowId) -> usize {
         RowId::ExportParts => model.export_review.as_ref().map_or(0, |review| review.parts.len()),
         RowId::ExportLines => model.export_review.as_ref().map_or(0, |review| review.lines.len()),
         RowId::ImportLines => model.import_preview.as_ref().map_or(0, |preview| preview.lines.len()),
-        _ => 0,
+        _ => super::module_rows::line_count(model, id),
     }
 }

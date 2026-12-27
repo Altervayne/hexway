@@ -1,15 +1,16 @@
-//! The keyboard in the settings window. A field's open menu takes every key;
-//! a field being typed in takes the text keys first, and Shift+F10 or the
-//! menu key open its menu. Otherwise Tab and Shift+Tab move the focus, Enter and
-//! Space activate it, the arrows walk the rail, a choice's options, the
-//! results and the side panel's list (Alt moves a line, Delete removes it,
-//! Right and Left open and close a cascade of its "+ Add"), Alt+Left and Alt+Right go Back
-//! and Forward, Ctrl+F and F3 go to the search, and Ctrl+Z and Ctrl+Y walk
-//! the history; in the editor window, which has no search, Up and Down walk
-//! the step rows (Alt moves the step) and Delete removes the one focused. Esc cancels the
-//! innermost thing open and never closes the window or navigates. The
-//! converter window and the history window answer their own keys
-//! (`converter_input`, `module_history_input`).
+//! The keyboard in the settings window. A field's open menu takes every key; a
+//! field being typed in takes the text keys first, and Shift+F10 or the menu
+//! key open its menu. Otherwise Tab and Shift+Tab move the focus, Enter and
+//! Space activate it, the arrows walk the rail (Right and Left open and close
+//! the modules' list there), a choice's options, the results and the side
+//! panel's list (Alt moves a line, Delete removes it, Right and Left open and
+//! close a cascade of its "+ Add"), Alt+Left and Alt+Right go Back and Forward,
+//! Ctrl+F and F3 go to the search, and Ctrl+Z and Ctrl+Y walk the history; in
+//! the editor window, which has no search, Up and Down walk the step rows (Alt
+//! moves the step) and Delete removes the one focused. Esc cancels the
+//! innermost thing open and never closes the window or navigates. The converter
+//! window and the history window answer their own keys (`converter_input`,
+//! `module_history_input`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -165,11 +166,7 @@ impl SettingsView {
             StartKey::Left | StartKey::Right => self.horizontal_key(key == StartKey::Right, now),
             StartKey::PageUp | StartKey::PageDown => {
                 let page = self.regions().viewport.height() - 40.0;
-                let step = if key == StartKey::PageDown {
-                    page
-                } else {
-                    -page
-                };
+                let step = if key == StartKey::PageDown { page } else { -page };
                 self.scroll = (self.scroll + step).clamp(0.0, self.scroll_limit()).round();
                 SettingsOutcome::redraw(true)
             }
@@ -226,7 +223,7 @@ impl SettingsView {
         match self.focus {
             Some(Target::StepRow(index)) => self.step_row_key(index, down, modifiers.alt),
             Some(Target::MapScreen(_)) => self.map_arrow(down),
-            Some(Target::Nav(_)) => self.walk_rail(down),
+            Some(Target::Nav(_) | Target::Fold(_)) => self.walk_rail(down),
             Some(Target::Result(index)) => {
                 let next = if down {
                     (index + 1).min(self.search_hits.len().saturating_sub(1))
@@ -263,6 +260,7 @@ impl SettingsView {
     fn horizontal_key(&mut self, right: bool, now: Instant) -> SettingsOutcome {
         match self.focus {
             Some(Target::MapScreen(_)) => return self.map_arrow(right),
+            Some(Target::Nav(_) | Target::Fold(_)) => return self.rail_side_key(right),
             Some(Target::BandCascade(cascade)) if right && self.band.cascade != Some(cascade) => {
                 return self.toggle_band_cascade(cascade);
             }

@@ -1,5 +1,5 @@
-//! The words of the Screen tools page, and what the settings window says when
-//! Hexpick's or Hexspan's file cannot be saved. The copy formats are code and read the
+//! The words of Hexpick's and Hexspan's pages, and what the settings window
+//! says when their file cannot be saved. The copy formats are code and read the
 //! same in every language; the unit's two names and every other line are
 //! words.
 
@@ -7,7 +7,7 @@
 use super::row_copy::{RowCopy, copy};
 use crate::locale::{TemplateKey, TextKey};
 
-pub const PAGE_SCREEN_TOOLS: TextKey = TextKey::new("settings.page.screen_tools");
+pub const PAGE_MODULES: TextKey = TextKey::new("settings.page.modules");
 
 pub const GROUP_HEXPICK: TextKey = TextKey::new("settings.group.hexpick");
 pub const GROUP_HEXSPAN: TextKey = TextKey::new("settings.group.hexspan");

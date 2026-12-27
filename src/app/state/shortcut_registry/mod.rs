@@ -4,7 +4,8 @@
 //! registration or for a chord being recorded (`holder`); where each stands,
 //! refusals included (`status`); the hotkeys' sync over a host the state
 //! lends it (`sync`); and Print Screen's switch, its rule and its sync
-//! (`switch`). Registration numbers and dispatch stay with the hotkeys' own
+//! (`switch`); and what a module that came back took from a hive or a
+//! routine, said once (`taken`). Registration numbers and dispatch stay with the hotkeys' own
 //! files.
 
 // Submodules.
@@ -28,6 +29,7 @@ mod sources_tests;
 mod status;
 mod switch;
 mod sync;
+mod taken;
 #[cfg(test)]
 mod sync_tests;
 
@@ -59,6 +61,7 @@ impl AppState {
             snap: self.screen_tool.snap_hotkey(),
             print_screen: self.hives.print_screen.switch(),
             print_screen_owner: self.hives.print_screen.owner(),
+            clipboard: self.settings_app.hexboard.board_settings().hotkey,
         };
         ShortcutSources::gather(&self.settings.effective, self.settings.session.store(), live, &self.hexpick_settings())
     }

@@ -22,6 +22,7 @@ fn start_offering_history(tag: &str) -> Start {
             action,
             confirm: None,
             keywords: found_by_words(copy, catalog),
+            note: None,
         });
     }
     start

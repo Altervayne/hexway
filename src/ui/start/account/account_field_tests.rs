@@ -150,7 +150,7 @@ fn the_side_panels_lock_turned_off_is_dimmed_inert_and_says_why() {
         label: "Lock".to_owned(),
         action: QuickAction::Lock,
     })];
-    assert!(start.action_off(QuickAction::Lock));
+    assert!(start.action_off(QuickAction::Lock).is_some());
     assert_eq!(start.activate_side(Target::SideItem(0)).action, StartAction::None);
     assert!(start.arrange.footer.is_some(), "a click says why");
     start.focus = Some(Target::SideItem(0));

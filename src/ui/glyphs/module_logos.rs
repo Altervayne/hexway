@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::logo::CANVAS;
+use crate::config::Module;
 use crate::render::theme::LogoInks;
 use crate::render::{Color, Glyph, GlyphStep};
 
@@ -46,6 +47,16 @@ impl MotifInk {
 }
 
 impl ModuleLogo {
+    /// The logo `module` wears.
+    pub(in crate::ui) fn of(module: Module) -> ModuleLogo {
+        match module {
+            Module::Hexpick => ModuleLogo::Hexpick,
+            Module::Hexsnap => ModuleLogo::Hexsnap,
+            Module::Hexspan => ModuleLogo::Hexspan,
+            Module::Hexboard => ModuleLogo::Hexboard,
+        }
+    }
+
     /// The motif's figures and the ink each takes, drawn in this order.
     pub(super) fn motif(self) -> &'static [(Glyph, MotifInk)] {
         match self {

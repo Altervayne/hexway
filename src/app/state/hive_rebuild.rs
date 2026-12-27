@@ -118,7 +118,7 @@ impl AppState {
         let apps = &self.apps;
         let hives = self.settings.session.store().hives();
         let own = self.own_runs_of(record, Some(hive));
-        let mut plan = plan_of(record, records.commands(), hives, &own, apps.list(), &|name| {
+        let mut plan = plan_of(record, records.commands(), hives, &own, (apps.list(), self.modules.others()), &|name| {
             apps.app_name(name)
         })?;
         let step_members: Vec<Option<&str>> = record.steps.iter().map(|step| step.member.as_deref()).collect();

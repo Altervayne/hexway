@@ -13,7 +13,7 @@ use super::shipped;
 use crate::locale::TextKey;
 use crate::render::{RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
-use crate::ui::copy::Phrase;
+use crate::ui::copy::{HISTORY_NEEDS_A_MODULE, Phrase};
 
 /// The widest a line under a row may run, and a switch row's text room at
 /// the least width.
@@ -25,15 +25,17 @@ fn reasons_and_conditions_hold_one_line_at_the_default_width_and_two_at_the_leas
     let device = RenderDevice::new().expect("a render device");
     let measure_context = device.text_core().measure_context();
     let caption = |text: &str| measure_context.measure_text(text, TextStyle::Caption).width;
-    let keys: [TextKey; 8] = [
+    let keys: [TextKey; 10] = [
         copy::SHOWS_BEFORE_REPLACING,
         copy::SHOWS_DURING_TRIAL,
         copy::WORKS_WHILE_REPLACING,
+        copy::WORKS_WITH_WIN_SHORTCUTS,
         copy::KEYS_NOT_KEPT,
         copy::NOTHING_TO_MOVE,
         copy::TRAY_BESIDE,
         copy::HIVE_HOTKEYS_EMPTY,
         copy::SHOWS_WHILE_REPLACING,
+        HISTORY_NEEDS_A_MODULE,
     ];
     for (catalog, _) in shipped() {
         let mut lines: Vec<String> = keys.iter().map(|key| catalog.text(*key).to_owned()).collect();
@@ -60,7 +62,8 @@ fn a_subpage_s_header_keeps_its_parent_at_the_least_width() {
     for (catalog, _) in shipped() {
         for page in Page::ALL {
             if let Some(parent) = page.parent() {
-                let needed = heading(catalog.text(parent.name())) + 28.0 + heading(catalog.text(page.name()));
+                let logo = page.module().map_or(0.0, |_| 32.0);
+                let needed = heading(catalog.text(parent.name())) + 28.0 + logo + heading(catalog.text(page.name()));
                 assert!(needed <= column, "{} {page:?} needs {needed}, has {column}", catalog.tag());
                 assert!(crumbs(page, catalog).contains(catalog.text(parent.name())));
             }

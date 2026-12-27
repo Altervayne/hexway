@@ -38,6 +38,7 @@ pub(crate) enum Owner {
     /// Each routine's own, one per routine.
     Routines,
     Hexsnap,
+    Hexboard,
 }
 
 /// Where a shortcut works.
@@ -113,6 +114,8 @@ pub(crate) enum KeyFile {
     Hexspan,
     /// Hexsnap's own `settings.ini`.
     Hexsnap,
+    /// Hexboard's own `settings.ini`.
+    Hexboard,
 }
 
 /// A key with its modifiers, as a fixed shortcut answers it.

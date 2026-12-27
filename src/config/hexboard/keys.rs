@@ -30,6 +30,9 @@ const SECTION_HOTKEY: &str = "hotkey";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HexboardKey {
     Capture,
+    /// Whether the person answered Hexboard's question about recording since
+    /// it was added.
+    Answered,
     MaxItems,
     MaxAgeDays,
     MaxTotalMb,
@@ -45,8 +48,9 @@ pub enum HexboardKey {
 }
 
 /// One row: the key, its section, its name, and its default as written.
-const KEYS: [(HexboardKey, &str, &str, &str); 13] = [
+const KEYS: [(HexboardKey, &str, &str, &str); 14] = [
     (HexboardKey::Capture, SECTION_HISTORY, "capture", "false"),
+    (HexboardKey::Answered, SECTION_HISTORY, "answered", "false"),
     (HexboardKey::MaxItems, SECTION_HISTORY, "max_items", "500"),
     (HexboardKey::MaxAgeDays, SECTION_HISTORY, "max_age_days", "30"),
     (HexboardKey::MaxTotalMb, SECTION_HISTORY, "max_total_mb", "512"),
@@ -119,8 +123,9 @@ fn names_in(section: &str) -> Vec<&'static str> {
 /// Every setting of Hexboard's file, defaults filled in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HexboardSettings {
-    /// Whether copies are recorded at all.
+    /// Whether copies are recorded, once `answered` says the person was asked.
     pub capture: bool,
+    pub answered: bool,
     pub max_items: u32,
     /// 0 keeps items whatever their age.
     pub max_age_days: u32,
@@ -138,6 +143,12 @@ pub struct HexboardSettings {
 }
 
 impl HexboardSettings {
+    /// Whether the person said yes to recording. `capture` without an answer,
+    /// as an older file or a hand's edit leaves it, is no yes.
+    pub fn says_yes(&self) -> bool {
+        self.capture && self.answered
+    }
+
     /// The largest item kept: the written limit, at most half the total.
     pub fn item_limit_mb(&self) -> u32 {
         self.max_item_mb.min(self.max_total_mb / 2)
@@ -148,6 +159,7 @@ impl Default for HexboardSettings {
     fn default() -> HexboardSettings {
         HexboardSettings {
             capture: false,
+            answered: false,
             max_items: 500,
             max_age_days: 30,
             max_total_mb: 512,
@@ -209,6 +221,7 @@ pub(in crate::config) fn read_settings(document: &IniDocument, diagnostics: &mut
 fn read_history(section: &IniSection, settings: &mut HexboardSettings, diagnostics: &mut Vec<Diagnostic>) {
     report_unknown_keys(section, &names_in(SECTION_HISTORY), diagnostics);
     read_switch(section, "capture", &mut settings.capture, diagnostics);
+    read_switch(section, "answered", &mut settings.answered, diagnostics);
     let numbers = [
         ("max_items", MAX_ITEMS_RANGE, &mut settings.max_items),
         ("max_age_days", MAX_AGE_DAYS_RANGE, &mut settings.max_age_days),
@@ -265,6 +278,7 @@ mod tests {
         }
         let texts = [
             (HexboardKey::Capture, defaults.capture.to_string()),
+            (HexboardKey::Answered, defaults.answered.to_string()),
             (HexboardKey::MaxItems, defaults.max_items.to_string()),
             (HexboardKey::MaxAgeDays, defaults.max_age_days.to_string()),
             (HexboardKey::MaxTotalMb, defaults.max_total_mb.to_string()),
@@ -287,7 +301,7 @@ mod tests {
     #[test]
     fn every_valid_value_reads_in_any_case() {
         let (settings, diagnostics) = read(
-            "[hexboard]\nschema = 1\n[history]\ncapture = YES\nmax_items = 10\nmax_age_days = 0\nmax_total_mb = 8192\n\
+            "[hexboard]\nschema = 1\n[history]\ncapture = YES\nanswered = On\nmax_items = 10\nmax_age_days = 0\nmax_total_mb = 8192\n\
              max_item_mb = 256\n[kinds]\nkeep_rich = off\nkeep_images = no\nkeep_files = 0\n[privacy]\n\
              builtin_exclusions = False\nhide_previews = ALWAYS\n[open]\nclipboard_history = Windows\n[hotkey]\n\
              open = ctrl+alt+f9\nwin_v = on\n",
@@ -296,6 +310,7 @@ mod tests {
         let chord = HotkeyChord { control: true, alt: true, shift: false, key: HotkeyKey::Function(9) };
         let expected = HexboardSettings {
             capture: true,
+            answered: true,
             max_items: 10,
             max_age_days: 0,
             max_total_mb: 8192,
@@ -310,6 +325,19 @@ mod tests {
             win_v: true,
         };
         assert_eq!(settings, expected);
+    }
+
+    #[test]
+    fn only_a_yes_the_person_was_asked_for_is_one() {
+        for (text, yes) in [
+            ("[history]\ncapture = true\nanswered = true\n", true),
+            ("[history]\ncapture = true\n", false),
+            ("[history]\ncapture = true\nanswered = perhaps\n", false),
+            ("[history]\nanswered = true\n", false),
+            ("", false),
+        ] {
+            assert_eq!(read(text).0.says_yes(), yes, "{text:?}");
+        }
     }
 
     #[test]

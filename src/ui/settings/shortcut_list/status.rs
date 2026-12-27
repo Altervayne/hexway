@@ -7,7 +7,7 @@
 use super::entry::{is_window_key, line_of};
 use super::keys::{Chord, chord_text};
 use super::line::{Holder, LineState};
-use crate::config::HotkeyChord;
+use crate::config::{HotkeyChord, Module};
 use crate::locale::Catalog;
 use crate::ui::controls::wrap;
 use crate::ui::settings::copy;
@@ -50,8 +50,7 @@ pub(in crate::ui) const STATUS_INSET: f32 = 20.0;
 
 /// What the row `id` on `page` says under its help: on the Keyboard page the
 /// state its shortcut is in; on the pages that hold Start's, the hives', the
-/// ring's and
-/// the screen tools' shortcuts, the way to the list.
+/// ring's, Hexpick's and Hexspan's shortcuts, the way to the list.
 pub(in crate::ui) fn row_status(model: &SettingsModel, id: RowId, page: Page, catalog: &Catalog) -> Option<RowStatus> {
     if page == Page::Keyboard {
         return state_status(model, id, catalog);
@@ -61,10 +60,9 @@ pub(in crate::ui) fn row_status(model: &SettingsModel, id: RowId, page: Page, ca
         (Page::Start, RowId::StartHotkey)
             | (Page::Hives, RowId::PutBackHotkey)
             | (Page::QuickRing, RowId::RingHotkey)
-            | (Page::ScreenTools, RowId::PickHotkey | RowId::MeasureHotkey)
+            | (Page::Hexpick, RowId::PickHotkey)
+            | (Page::Hexspan, RowId::MeasureHotkey)
     );
-    // A module not added has no line to lead to.
-    let leads = leads && (page != Page::ScreenTools || line_of(model, id).is_some());
     leads.then(|| RowStatus {
         tone: Tone::Link,
         text: catalog.text(copy::SHORTCUT_SEE_ALL).to_owned(),
@@ -73,11 +71,20 @@ pub(in crate::ui) fn row_status(model: &SettingsModel, id: RowId, page: Page, ca
     })
 }
 
+/// The module row `id`'s shortcut needs, when it is not added.
+pub(in crate::ui) fn missing_module(model: &SettingsModel, id: RowId) -> Option<Module> {
+    match line_of(model, id)?.1.state {
+        LineState::NotAdded(module) => Some(module),
+        _ => None,
+    }
+}
+
 fn state_status(model: &SettingsModel, id: RowId, catalog: &Catalog) -> Option<RowStatus> {
     let (_, line) = line_of(model, id)?;
     let chord = |chord: &HotkeyChord| chord_text(&Chord::of_hotkey(*chord), catalog);
     let (tone, text, badge) = match &line.state {
-        LineState::Working => return None,
+        // A module not added is said in the help's place, with its card's link.
+        LineState::Working | LineState::NotAdded(_) => return None,
         LineState::ClashKept(other) => {
             (Tone::Warning, catalog.fill(copy::STATE_CLASH_KEPT, [&holder_name(other, catalog)]), None)
         }
@@ -139,6 +146,7 @@ fn holder_name(holder: &Holder, catalog: &Catalog) -> String {
         HotkeyTarget::Measure => catalog.text(copy::HOLDER_MEASURE).to_owned(),
         HotkeyTarget::Pick => catalog.text(copy::HOLDER_PICK).to_owned(),
         HotkeyTarget::Snap => catalog.text(copy::HOLDER_SNAP).to_owned(),
+        HotkeyTarget::Clipboard => catalog.text(copy::HOLDER_BOARD).to_owned(),
         HotkeyTarget::Hive(_) => catalog.fill(copy::HOLDER_HIVE, [name]),
         HotkeyTarget::Routine(_) => catalog.fill(copy::HOLDER_ROUTINE, [name]),
     }

@@ -178,6 +178,14 @@ pub const WIN_KEY_SHORTCUTS: RowCopy = copy(
     TextKey::new("settings.row.win_key_shortcuts.keywords"),
 )
 .with_detail(&super::sheet_copy::SHORTCUTS_SHEET);
+/// Win+V's own switch, on the Windows taskbar page alone.
+pub const WIN_KEY_CLIPBOARD: RowCopy = copy(
+    GROUP_WINDOWS_KEY,
+    TextKey::new("settings.row.win_key_clipboard.label"),
+    TextKey::new("settings.row.win_key_clipboard.help"),
+    TextKey::new("settings.row.win_key_clipboard.keywords"),
+)
+.with_step(TextKey::new("settings.row.win_key_clipboard.label"));
 pub const LEAVE_WIN_KEY_TO_STEP: TextKey = TextKey::new("settings.row.leave_win_key_to.step");
 pub const LEAVE_WIN_KEY_TO: RowCopy = copy(
     GROUP_WINDOWS_KEY,

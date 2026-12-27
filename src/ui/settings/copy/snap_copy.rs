@@ -1,8 +1,8 @@
-//! The words of Hexsnap's rows on the Screen tools page: its group and the
-//! recording group under it, each row's label, help and search words, what
-//! the Print Screen row says while Windows holds the key, what the folder
-//! rows say of where they save now, and the countdown's choices. The
-//! countdown's two names, Off and Other, are words; its seconds are numbers.
+//! The words of Hexsnap's page: its group and the recording group under it,
+//! each row's label, help and search words, what the Print Screen row says
+//! while Windows holds the key, what the folder rows say of where they save
+//! now, and the countdown's choices. The countdown's two names, Off and Other,
+//! are words; its seconds are numbers.
 
 // -- Crate Imports --
 use super::row_copy::{RowCopy, copy};

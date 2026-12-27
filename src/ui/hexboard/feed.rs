@@ -8,10 +8,13 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::acts::Acts;
+use super::head_lines::BoardPaused;
 use super::lines::item_of;
 use super::{BoardPanel, Fitted};
 use crate::calendar::CivilDate;
 use crate::hexboard::{Kind, Listed};
+use crate::locale::Catalog;
+use crate::ui::copy::{BOARD_PAUSED, BOARD_PAUSED_UNTIL};
 use crate::ui::start::Arming;
 use crate::ui::status::{PanelOutcome, time_text};
 
@@ -23,7 +26,7 @@ const WAIT_TICKS: u8 = 2;
 pub enum BoardPhase {
     /// The list is on its way: the head alone.
     Waiting,
-    /// Nothing is kept yet: what keeping means, and the ask.
+    /// The person is asked: what keeping means, and the two answers.
     Welcome,
     List,
 }
@@ -48,6 +51,14 @@ impl BoardClock {
         let seconds = i64::try_from(utc / 1000).unwrap_or(0) + self.offset;
         let minutes = seconds.rem_euclid(86_400) as u32 / 60;
         time_text(minutes / 60, minutes % 60)
+    }
+
+    /// How long recording stays paused, as a line says it.
+    pub fn paused_words(self, paused: BoardPaused, catalog: &Catalog) -> String {
+        match paused {
+            BoardPaused::Until(moment) => catalog.fill(BOARD_PAUSED_UNTIL, [&self.time_of(moment)]),
+            BoardPaused::UntilResumed => catalog.text(BOARD_PAUSED).to_owned(),
+        }
     }
 
     /// The local day `utc`, in milliseconds, falls on.

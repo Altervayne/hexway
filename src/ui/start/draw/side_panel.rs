@@ -113,12 +113,12 @@ impl Start {
             right: left + INNER_RIGHT,
             bottom: place.top + ACTION_HEIGHT,
         };
-        if !face.off {
+        if face.off.is_none() {
             self.control_plate(context, palette, control, row, None, false)?;
         } else if self.focus == Some(control) {
             self.draw_focus(context, palette, row, 6.0)?;
         }
-        let (glyph_ink, label_ink) = match (face.off, self.hover == Some(control)) {
+        let (glyph_ink, label_ink) = match (face.off.is_some(), self.hover == Some(control)) {
             (true, _) => (palette.text_disabled, palette.text_disabled),
             (false, true) => (palette.text_primary, palette.text_primary),
             (false, false) => (palette.text_secondary, palette.text_primary),
@@ -166,12 +166,12 @@ impl Start {
                 right: left + cell.right,
                 ..cell
             };
-            if !face.off {
+            if face.off.is_none() {
                 self.control_plate(context, palette, control, cell, None, false)?;
             } else if self.focus == Some(control) {
                 self.draw_focus(context, palette, cell, 6.0)?;
             }
-            let ink = match (face.off, self.hover == Some(control)) {
+            let ink = match (face.off.is_some(), self.hover == Some(control)) {
                 (true, _) => palette.text_disabled,
                 (false, true) => palette.text_primary,
                 (false, false) => palette.text_secondary,

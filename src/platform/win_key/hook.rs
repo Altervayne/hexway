@@ -8,6 +8,8 @@
 //! silently removes it (WK-12). Its stop is in `stop`.
 
 // Submodules.
+#[cfg(test)]
+mod callback_tests;
 mod pressed;
 mod stop;
 
@@ -201,8 +203,20 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     // SAFETY: the caller guarantees a KBDLLHOOKSTRUCT for keyboard events.
     let event = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
     let is_win = event.vkCode == VK_LWIN || event.vkCode == VK_RWIN;
-    let tracked = RULES.with(|rules| rules.borrow().win_down());
+    let down = wparam_is_down(wparam);
+    let injected = event.flags.0 & LLKHF_INJECTED.0 != 0;
+    let ours = || injected && inject::is_own_key(event.vkCode, event.dwExtraInfo);
+    let (tracked, held_over) = RULES.with(|rules| {
+        let rules = rules.borrow();
+        (rules.win_down(), rules.holds_over())
+    });
     if !is_win && !tracked {
+        let swallow = held_over
+            && !ours()
+            && RULES.with(|rules| rules.borrow_mut().swallows_held_over(event.vkCode, down, injected, event.time));
+        if swallow {
+            return LRESULT(1);
+        }
         return unsafe { CallNextHookEx(None, code, wparam, lparam) };
     }
     // A short read that takes a reference, never a copy.
@@ -215,8 +229,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     let Some(config) = config else {
         return unsafe { CallNextHookEx(None, code, wparam, lparam) };
     };
-    let ours = event.flags.0 & LLKHF_INJECTED.0 != 0 && inject::is_own_injection(event.vkCode);
-    let down = wparam_is_down(wparam);
+    let ours = ours();
     // Windows' own key state is read only for a tracked hold, where it proves
     // the hold is real: a Win release lost to the lock screen never clears it,
     // and a Win press another hook swallowed is never taken. A Win press and
@@ -232,7 +245,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     // Shift, Ctrl and Alt pressed before Win were never seen: a Win press that
     // starts a hold reads them once from Windows' state.
     let modifiers_down = modifiers_down_from(ours, is_win, tracked, down, inject::key_down);
-    let key = HookKey { vk: event.vkCode, down, ours, win_held, already_down, modifiers_down };
+    let key = HookKey { vk: event.vkCode, down, ours, win_held, already_down, modifiers_down, time: event.time };
     let gate = HookGate { take: gate_open(&config) };
     let directive = RULES.with(|rules| rules.borrow_mut().on_key(key, &config, gate));
     match directive {

@@ -37,7 +37,8 @@ impl HistoryWindowState {
     /// The window's regions, with the column docked: the Colours view's, or
     /// the sheet's.
     pub(in crate::ui) fn frame(&self, size: LogicalSize, title: f32) -> Frame {
-        let frame = Frame::of(size, title, self.cut().is_some());
+        let mut frame = Frame::of(size, title, self.cut().is_some());
+        frame.not_added = self.not_added;
         let width = if self.colours_view() { Some(dock_width(frame.main.width())) } else { self.docked(size.width).then_some(SHEET_WIDTH) };
         frame.docked(width)
     }

@@ -24,6 +24,10 @@ pub const BOARD_LINK_WORDS: TextKey = TextKey::new("hexboard.link_words");
 pub const BOARD_FILE_WORDS: TextKey = TextKey::new("hexboard.file_words");
 /// The empty panel, and a search that finds nothing.
 pub const BOARD_NOTHING: TextKey = TextKey::new("hexboard.nothing");
+/// The same while copies are not kept, the line that says so, and its button.
+pub const BOARD_NOTHING_OFF: TextKey = TextKey::new("hexboard.nothing_off");
+pub const BOARD_OFF: TextKey = TextKey::new("hexboard.off");
+pub const BOARD_TURN_ON: TextKey = TextKey::new("hexboard.turn_on");
 pub const BOARD_NO_MATCH: TextKey = TextKey::new("hexboard.no_match");
 pub const BOARD_LATE: TextKey = TextKey::new("hexboard.late");
 /// The line of a presentation, and what the key beside it does.
@@ -91,6 +95,10 @@ pub const BOARD_NEVER: TextKey = TextKey::new("hexboard.never");
 pub const BOARD_NEVER_DONE: TemplateKey<1> = TemplateKey::new("hexboard.never_done", ["app"]);
 pub const BOARD_NEVER_FAILED: TextKey = TextKey::new("hexboard.never_failed");
 pub const BOARD_NEVER_UNSAVED: TextKey = TextKey::new("hexboard.never_unsaved");
+/// An answer about recording that the file does not hold, said on the status
+/// line once the panel closed.
+pub const BOARD_OFF_UNSAVED: TextKey = TextKey::new("hexboard.off_unsaved");
+pub const BOARD_ON_UNSAVED: TextKey = TextKey::new("hexboard.on_unsaved");
 /// What is asked before the history is cleared, and what came of it.
 pub const BOARD_CLEAR_ASK: TextKey = TextKey::new("hexboard.clear_ask");
 pub const BOARD_CLEAR_ASK_ALL: TextKey = TextKey::new("hexboard.clear_ask_all");

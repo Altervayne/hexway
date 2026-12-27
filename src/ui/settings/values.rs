@@ -124,7 +124,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
             .import_preview
             .as_ref()
             .map(|preview| usize::from(preview.replace)),
-        _ => super::screen_tools_rows::chosen(model, id).or_else(|| super::shortcut_list::chosen_filter(model, id)).or_else(|| super::ring_page::chosen(model, id)),
+        _ => super::module_rows::chosen(model, id).or_else(|| super::shortcut_list::chosen_filter(model, id)).or_else(|| super::ring_page::chosen(model, id)),
     }
 }
 
@@ -229,7 +229,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::RingSideButton => super::ring_page::side_button_on(model),
         RowId::AppMenus => settings.dock.app_menus,
         RowId::MediaControls => super::status_page::main_shows(model, BarModule::Media),
-        _ => super::screen_tools_rows::toggled(model, id),
+        _ => super::module_rows::toggled(model, id),
     }
 }
 

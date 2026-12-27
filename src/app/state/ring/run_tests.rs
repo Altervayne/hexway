@@ -8,10 +8,11 @@ use super::run::{Picked, RingRun, RunDesk, picked, run_in_order};
 use super::screen_use::ScreenTools;
 use crate::app::state::run_ask_rules::untrusted_of;
 use crate::app::windows::app_lookup::AppLookup;
-use crate::config::{LauncherEntry, SettingsStore, TileTarget, store_from_text};
-use crate::locale::{Catalog, TextKey};
+use crate::config::{LauncherEntry, ModuleSet, SettingsStore, TileTarget, store_from_text};
+use crate::locale::Catalog;
 use crate::platform::{InstalledApp, PathPresence};
 use crate::ring::Choice;
+use crate::ui::copy::Phrase;
 use crate::ui::{QuickAction, SessionRows, StartRun};
 
 const RECORDS: &str = "[page.p]\n[command.c]\nname = Build\nkind = open\ntarget = url:https://example.com\n\
@@ -43,7 +44,7 @@ pub(super) fn pick(shown: &SettingsStore, now: &SettingsStore, slot: usize, prob
 fn pick_in(shown: &SettingsStore, now: &SettingsStore, choice: Choice, probed: &[(String, PathPresence)]) -> Picked {
     let lookup = notes();
     let known =
-        Known { store: now, launchers: &[], lookup: &lookup, apps_known: true, probed, sessions: SessionRows::default() };
+        Known { store: now, launchers: &[], lookup: &lookup, apps_known: true, probed, sessions: SessionRows::default(), not_added: ModuleSet::NONE };
     picked(&known, shown.ring(), choice, &|_| "Item".to_owned())
 }
 
@@ -58,9 +59,9 @@ fn open(target: TileTarget) -> Picked {
     Picked::Run(RingRun::Start(run))
 }
 
-fn refusal(picked: Picked) -> Option<&'static str> {
+fn refusal(picked: Picked) -> Option<String> {
     match picked {
-        Picked::Refused { why, .. } => Some(Catalog::english().text(why)),
+        Picked::Refused { why, .. } => Some(why.render(Catalog::english())),
         Picked::Close | Picked::ChooseItems | Picked::Run(_) => None,
     }
 }
@@ -91,10 +92,10 @@ fn an_item_whose_target_or_record_went_since_the_ring_opened_runs_nothing() {
     let shown = store_from_text(&ring_of("command.c"));
     let changed = "It changed while the ring was open; nothing ran.";
     let without_command = store_from_text(&ring_of("command.c").replace("[command.c]", "[command.other]"));
-    assert_eq!(refusal(pick(&shown, &without_command, 0, &[])), Some("Not found"));
-    assert_eq!(refusal(pick(&shown, &store_from_text(RECORDS), 0, &[])), Some(changed), "removed");
+    assert_eq!(refusal(pick(&shown, &without_command, 0, &[])).as_deref(), Some("Not found"));
+    assert_eq!(refusal(pick(&shown, &store_from_text(RECORDS), 0, &[])).as_deref(), Some(changed), "removed");
     let other = store_from_text(&ring_of("command.shot"));
-    assert_eq!(refusal(pick(&shown, &other, 0, &[])), Some(changed), "edited to open something else");
+    assert_eq!(refusal(pick(&shown, &other, 0, &[])).as_deref(), Some(changed), "edited to open something else");
     let moved = store_from_text(&ring_of("command.c").replace("slot = 1", "slot = 4\nlabel = Mine"));
     assert!(matches!(pick(&shown, &moved, 0, &[]), Picked::Run(_)), "moved or renamed, it is the same item");
 }
@@ -103,7 +104,7 @@ fn an_item_whose_target_or_record_went_since_the_ring_opened_runs_nothing() {
 fn a_file_a_probe_found_missing_runs_nothing_and_one_not_looked_at_runs() {
     let store = store_from_text(&ring_of(r"path:C:\Tools\tool.exe"));
     let missing = [(r"C:\Tools\tool.exe".to_owned(), PathPresence::Missing)];
-    assert_eq!(refusal(pick(&store, &store, 0, &missing)), Some("Not found"));
+    assert_eq!(refusal(pick(&store, &store, 0, &missing)).as_deref(), Some("Not found"));
     assert!(matches!(pick(&store, &store, 0, &[]), Picked::Run(_)));
 }
 
@@ -140,12 +141,12 @@ fn an_item_of_a_second_ring_runs_as_one_of_the_first_and_is_refused_as_one() {
 
     let shown = second_of(&format!("path:{tool}"));
     let missing = [(tool.to_owned(), PathPresence::Missing)];
-    assert_eq!(refusal(pick_in(&shown, &shown, INNER, &missing)), Some("Not found"));
+    assert_eq!(refusal(pick_in(&shown, &shown, INNER, &missing)).as_deref(), Some("Not found"));
     let changed = Some("It changed while the ring was open; nothing ran.");
-    assert_eq!(refusal(pick_in(&shown, &second_of("builtin:lock"), INNER, &[])), changed);
+    assert_eq!(refusal(pick_in(&shown, &second_of("builtin:lock"), INNER, &[])).as_deref(), changed);
     // The same id in the first ring is another item.
     let elsewhere = store_from_text(&ring_of(&format!("path:{tool}")));
-    assert_eq!(refusal(pick_in(&shown, &elsewhere, INNER, &[])), changed);
+    assert_eq!(refusal(pick_in(&shown, &elsewhere, INNER, &[])).as_deref(), changed);
 }
 
 #[test]
@@ -198,7 +199,7 @@ fn every_screen_tool_is_known_as_one_through_a_command_and_a_routine_too() {
         target: "ms-screenclip:".to_owned(),
     }];
     let store = store_from_text(RECORDS);
-    let tools = ScreenTools { records: store.start(), launchers: &launchers, lookup: &lookup, own_folder };
+    let tools = ScreenTools { records: store.start(), launchers: &launchers, lookup: &lookup, own_folder, not_added: ModuleSet::NONE };
     let does = |run: Picked| matches!(&run, Picked::Run(run) if tools.starts_one(run));
     for token in [
         "snip", "snip_region", "snip_window", "snip_screen", "snip_all_screens", "snip_text", "snip_video", "measure",
@@ -247,7 +248,7 @@ impl RunDesk for Desk {
         self.0.push("settings");
     }
 
-    fn say(&mut self, _: String, _: TextKey) {
+    fn say(&mut self, _: String, _: Phrase) {
         self.0.push("say");
     }
 }
@@ -274,6 +275,6 @@ fn an_item_healed_while_the_ring_is_open_runs_as_the_app_and_another_program_doe
     let changed = Some("It changed while the ring was open; nothing ran.");
     for target in ["app:Contoso.Notes\ntarget_path = C:\\Other\\notes.exe", "app:Contoso.Other", r"path:C:\Other\notes.exe"] {
         let now = store_from_text(&ring_of(target));
-        assert_eq!(refusal(pick(&shown, &now, 0, &[])), changed, "{target}");
+        assert_eq!(refusal(pick(&shown, &now, 0, &[])).as_deref(), changed, "{target}");
     }
 }

@@ -197,17 +197,18 @@ pub(in crate::ui) enum RowId {
     RingSize,
     RingFilter,
     RingName,
-    /// The Screen tools page: Hexpick's shortcut and copy format, Hexspan's
-    /// shortcut, unit and edge snapping.
+    /// The Modules page's cards.
+    ModuleCards,
+    /// Hexpick's shortcut and copy format; Hexspan's, its unit and snapping.
     PickHotkey,
     CopyFormat,
     MeasureHotkey,
     RulerUnit,
     SnapToEdges,
-    /// Hexsnap's rows: its shortcut, Print Screen and the Windows page that
-    /// holds it, what Snip opens, whether captures are saved and where, what
-    /// a capture opens after it, smart selection's controls, edge snapping; and the recording rows: the folder, the
-    /// countdown, the two sound switches and the pointer.
+    /// Hexboard's.
+    Board(super::super::module_rows::BoardRow),
+    /// Hexsnap's rows, in its page's order: its captures', then from
+    /// `RecordFolder` its recordings'.
     SnapHotkey,
     PrintScreen,
     PrintScreenWindows,
@@ -254,8 +255,7 @@ pub(in crate::ui) enum RowId {
     StartButtonFill,
     StartButtonCrop,
     /// The colours: Appearance's surfaces and its way to the Colours page,
-    /// that page's mode and other rows, and the person's presets by their
-    /// place.
+    /// that page's mode and other rows, and the person's presets by place.
     Surfaces,
     Mode,
     CustomizeColours,

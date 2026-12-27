@@ -183,7 +183,7 @@ fn the_filters_keep_what_can_be_changed_and_what_needs_attention() {
     let model = model();
     let english = Catalog::english();
     let changeable = shown(&model, &ListState { filter: Filter::CanChange, ..ListState::default() }, english);
-    assert_eq!(changeable.len(), 13, "the thirteen shortcuts a setting holds: {changeable:?}");
+    assert_eq!(changeable.len(), 14, "the fourteen shortcuts a setting holds: {changeable:?}");
     assert!(changeable.contains(&"Morning".to_owned()) && !changeable.contains(&"Back".to_owned()));
     let attention = shown(&model, &ListState { filter: Filter::NeedsAttention, ..ListState::default() }, english);
     let expected = ["Quiet mode shortcut", "Measure shortcut", "Music", "Share screen setup", "Copy the measurement"];

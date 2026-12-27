@@ -1,11 +1,11 @@
 //! The store operation giving one of Hexway's hotkeys a chord, or none:
 //! Start's and put back's are settings keys, a hive's and a routine's a key
 //! of their record, removed when it holds none. The pick and measure
-//! hotkeys are keys of Hexpick's file, not Hexway's, and Hexsnap's a key of
-//! its own file.
+//! hotkeys are keys of Hexpick's file, not Hexway's, and Hexsnap's and
+//! Hexboard's each a key of its own file.
 
 // -- Crate Imports --
-use crate::config::{Edit, HexpickKey, HexsnapKey, HotkeySetting, StoreOperation};
+use crate::config::{Edit, HexboardKey, HexpickKey, HexsnapKey, HotkeySetting, StoreOperation};
 use crate::ui::HotkeyTarget;
 
 /// The operation that gives `target` the hotkey `setting`. A hive or a
@@ -26,6 +26,8 @@ pub(in crate::app::state) fn hotkey_operation(
         (HotkeyTarget::Pick, _) => hexpick_operation(HexpickKey::PickerHotkey, setting),
         (HotkeyTarget::Snap, HotkeySetting::Off) => HexsnapKey::Hotkey.removal(),
         (HotkeyTarget::Snap, HotkeySetting::Chord(_)) => HexsnapKey::Hotkey.operation(&setting.canonical_text()),
+        (HotkeyTarget::Clipboard, HotkeySetting::Off) => HexboardKey::Hotkey.removal(),
+        (HotkeyTarget::Clipboard, HotkeySetting::Chord(_)) => HexboardKey::Hotkey.operation(&setting.canonical_text()),
         (HotkeyTarget::Hive(id), HotkeySetting::Off) => StoreOperation::RemoveKey {
             section: format!("hive.{id}"),
             key: "hotkey".to_owned(),
@@ -63,7 +65,7 @@ fn hexpick_operation(key: HexpickKey, setting: HotkeySetting) -> StoreOperation 
 #[cfg(test)]
 mod tests {
     use super::hotkey_operation;
-    use crate::config::{HexsnapKey, HotkeyChord, HotkeySetting, StoreOperation};
+    use crate::config::{HexboardKey, HexsnapKey, HotkeyChord, HotkeySetting, StoreOperation};
     use crate::ui::HotkeyTarget;
 
     #[test]
@@ -74,5 +76,7 @@ mod tests {
         let chord = HotkeySetting::Chord(HotkeyChord::DEFAULT);
         assert_eq!(hotkey_operation(&HotkeyTarget::Snap, chord), HexsnapKey::Hotkey.operation(&chord.canonical_text()));
         assert!(matches!(hotkey_operation(&HotkeyTarget::Pick, HotkeySetting::Off), StoreOperation::RemoveKey { .. }));
+        assert_eq!(hotkey_operation(&HotkeyTarget::Clipboard, chord), HexboardKey::Hotkey.operation(&chord.canonical_text()));
+        assert_eq!(hotkey_operation(&HotkeyTarget::Clipboard, HotkeySetting::Off), HexboardKey::Hotkey.removal());
     }
 }

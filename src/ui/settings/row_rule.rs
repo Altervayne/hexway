@@ -4,7 +4,9 @@
 //! to choose between, when it seeds the ground the Colours page does not
 //! preview, or on the first run alone. Every other row stays where it is: when
 //! it cannot act now it draws dimmed with one reason and, where that changes elsewhere, a link
-//! there; a group that waits on one thing says so once, atop its card.
+//! there; a group that waits on one thing says so once, atop its card. The
+//! rows of a module not added are the exception: they go with its page, and
+//! only a row about several modules stays, waiting for one of them.
 //! Search finds a revealed row through the control that reveals it, with
 //! the condition said.
 
@@ -16,9 +18,9 @@ use super::rows::RowId;
 use super::screen_rows::is_screen_row;
 use super::taskbar_page::{TaskbarState, replaces};
 use super::colours::{filling, glass_reason, glass_revealer, pictured, previewed_ground, solid_condition};
-use crate::config::{AccountLayout, BarForm, BarProfile, BarVisibility, StartButtonMode};
+use crate::config::{AccountLayout, BarForm, BarModule, BarProfile, BarVisibility, ModuleSet, StartButtonMode};
 use crate::locale::TextKey;
-use crate::ui::copy::Phrase;
+use crate::ui::copy::{HISTORY_NEEDS_A_MODULE, Phrase};
 
 /// Why a row or a group waits, the page where that changes, and whether its
 /// control waits too: a refused write leaves it live, to try again.
@@ -64,7 +66,7 @@ pub(in crate::ui) fn row_shown(model: &SettingsModel, page: Page, screen: usize,
         RowId::TaskbarChanges => model.taskbar.state == TaskbarState::Flow,
         RowId::HiveHotkeysEmpty => model.hive_hotkeys.is_empty(),
         // Windows' page for the key shows while Windows holds the key.
-        RowId::PrintScreenWindows | RowId::ManageHistory => super::snap_rows::shown(model, id),
+        RowId::PrintScreenWindows | RowId::ManageHistory | RowId::Board(_) => super::module_rows::shown(model, id),
         // A ground's own seeds show while the Colours page previews it.
         RowId::Seed(seed) => seed.ground().is_none_or(|ground| ground == previewed_ground(model)),
         id if is_screen_row(id) => bar.is_some(),
@@ -79,6 +81,9 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
     };
     if let Some(revealer) = glass_revealer(model, id) {
         return Some(revealer);
+    }
+    if let Some(row) = super::module_rows::revealed_by(model, id) {
+        return Some(Revealer { row, condition: None });
     }
     let label = |words: copy::RowCopy| words.label.unwrap_or(words.group);
     let state = model.taskbar.state;
@@ -165,8 +170,15 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
     if let Some(reason) = glass_reason(model, id) {
         return Some(reason);
     }
-    if let Some(reason) = super::snap_rows::reason(model, id) {
+    if let Some(reason) = super::module_rows::reason(model, id) {
         return Some(reason);
+    }
+    // The history is kept for the modules that make something.
+    if matches!(id, RowId::ScreenModule(BarModule::History) | RowId::ManageHistory)
+        && !model.modules.added.shares(ModuleSet::WITH_HISTORY)
+    {
+        let link = (page != Page::Modules).then_some(Page::Modules);
+        return Some(Reason { text: HISTORY_NEEDS_A_MODULE, link, holds: true });
     }
     let facts = &model.taskbar;
     let switch = match id {
@@ -279,6 +291,25 @@ mod tests {
         assert_eq!(empty.link, Some(Page::Hives));
         assert!(!row_shown(&model, Page::Screens, 0, RowId::EdgeEverywhere), "nothing to choose between with one screen");
         assert!(!row_shown(&model, Page::Screens, 0, RowId::RevealDelay), "revealed in place by Visibility");
+    }
+
+    #[test]
+    fn a_row_about_several_modules_waits_while_none_of_them_is_added_and_leads_to_modules() {
+        use crate::config::{BarModule, Module, ModuleSet};
+        let mut model = model();
+        let said = |model: &SettingsModel, page, row| reason(model, page, 0, row).map(|reason| (reason.link, reason.holds));
+        let element = RowId::ScreenModule(BarModule::History);
+        for module in [Module::Hexpick, Module::Hexsnap, Module::Hexspan] {
+            model.modules.added = ModuleSet::NONE.with(module);
+            assert_eq!(said(&model, Page::Screens, element), None, "{module:?} makes something to keep");
+            assert_eq!(said(&model, Page::Modules, RowId::ManageHistory), None);
+        }
+        for added in [ModuleSet::NONE, ModuleSet::NONE.with(Module::Hexboard)] {
+            model.modules.added = added;
+            assert_eq!(said(&model, Page::Screens, element), Some((Some(Page::Modules), true)));
+            assert_eq!(said(&model, Page::Modules, RowId::ManageHistory), Some((None, true)), "on Modules itself, no link");
+            assert_eq!(said(&model, Page::Screens, RowId::ScreenModule(BarModule::Clock)), None);
+        }
     }
 
     #[test]

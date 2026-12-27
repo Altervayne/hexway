@@ -171,6 +171,11 @@ pub fn exclusion_operations(
     Ok(vec![StoreOperation::InsertRecord { section, lines, after: None }])
 }
 
+/// The operation that lets copies from `exclusion` be kept again.
+pub fn exclusion_removal(exclusion: &Exclusion) -> StoreOperation {
+    StoreOperation::RemoveRecord { section: format!("{EXCLUDE_CLASS}.{}", exclusion.id) }
+}
+
 /// The record that leaves `process` out, `None` when it names no program.
 pub fn exclusion_record(process: &str) -> Option<String> {
     program_name(process.trim()).ok().map(|process| record_of(&process))

@@ -27,6 +27,7 @@ pub const SECONDS: TemplateKey<1> = TemplateKey::new("common.seconds", ["value"]
 
 // Why a row or a group waits.
 pub const WORKS_WHILE_REPLACING: TextKey = TextKey::new("settings.reason.works_while_replacing");
+pub const WORKS_WITH_WIN_SHORTCUTS: TextKey = TextKey::new("settings.reason.works_with_win_shortcuts");
 pub const KEYS_NOT_KEPT: TextKey = TextKey::new("settings.reason.keys_not_kept");
 pub const NOTHING_TO_MOVE: TextKey = TextKey::new("settings.reason.nothing_to_move");
 pub const TRAY_BESIDE: TextKey = TextKey::new("settings.reason.tray_beside");

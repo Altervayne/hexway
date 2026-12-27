@@ -1,6 +1,6 @@
 //! Hive hotkeys: one per hive that names a `hotkey`, and the `[hives]`
 //! "Put windows back" hotkey, none by default, registered on the host and
-//! kept in step with the settings; Quiet mode's, a routine's, Hexspan's, the
+//! kept in step with the settings; Quiet mode's, a routine's, a module's, the
 //! history's, the quick ring's, the tray's panel's, only while Hexway holds the
 //! tray, and the dock's step, only while a screen has a dock.
 //! A press grants Hexway the foreground as a click does, so
@@ -41,7 +41,7 @@ impl AppState {
     }
 
     /// What a hotkey is for, as its refusal names it.
-    fn hotkey_owner(&self, usage: &HotkeyUse) -> String {
+    pub(super) fn hotkey_owner(&self, usage: &HotkeyUse) -> String {
         match usage {
             HotkeyUse::PutBack => self.catalog().text(copy::HOLDER_PUT_BACK).to_owned(),
             HotkeyUse::Quiet => self.catalog().text(copy::HOLDER_QUIET).to_owned(),
@@ -52,6 +52,7 @@ impl AppState {
             HotkeyUse::Measure => builtin_name("measure").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
             HotkeyUse::Pick => builtin_name("pick_colour").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
             HotkeyUse::Snap => builtin_name("snip").map_or_else(String::new, |name| self.catalog().text(name).to_owned()),
+            HotkeyUse::Clipboard => self.catalog().text(copy::BOARD_HOTKEY_STEP).to_owned(),
             HotkeyUse::Hive(id) => self.hive_named(id).map_or_else(
                 || format!("hive.{id}"),
                 |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
@@ -120,6 +121,7 @@ impl AppState {
                     eprintln!("hexway: Hexsnap's own hotkey arrived, so Hexsnap is asked to open or close");
                     self.toggle_snap();
                 }
+                Some(HotkeyUse::Clipboard) => self.toggle_board(),
                 None => {}
             }
         }

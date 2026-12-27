@@ -64,6 +64,8 @@ pub(super) struct StoreWorker {
     /// The rules in force, which reach the captures already handed over.
     rules: Arc<StandingRules>,
     right: Right,
+    /// The limits it was last told, and whether the right was held then.
+    told: Option<(Limits, bool)>,
     /// The last ask for the right, so an answer to an older one is let go.
     serial: u64,
     busy: bool,
@@ -102,7 +104,7 @@ impl StoreWorker {
             },
         )?;
         worker.request(StoreRequest::Load);
-        Ok(StoreWorker { worker, answers, hurry, rules, right: Right::None, serial: 0, busy: false, picks, held: Arc::default(), looks })
+        Ok(StoreWorker { worker, answers, hurry, rules, right: Right::None, told: None, serial: 0, busy: false, picks, held: Arc::default(), looks })
     }
 
     /// Follow `rules`, asking for the right to record under them, or giving it
@@ -123,6 +125,15 @@ impl StoreWorker {
             _ => {}
         }
         self.right == Right::Held
+    }
+
+    /// Have what `limits` would take out put to the person, when they changed.
+    /// The list is read again as the right is given, so it is told then too.
+    pub(super) fn follow_limits(&mut self, limits: Limits, at: Moment) {
+        let now = Some((limits, self.right == Right::Held));
+        if self.told != now && self.worker.request(StoreRequest::Limits { limits, at }) {
+            self.told = now;
+        }
     }
 
     /// Whether a batch of captures is still being taken in.

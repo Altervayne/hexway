@@ -1,5 +1,5 @@
-//! The History group on the Screen tools page: its three rows after the
-//! recording rows, the switch that keeps text read from the screen writing
+//! The History groups: two rows after Hexsnap's recording rows and the way to
+//! clear it on Modules, the switch that keeps text read from the screen writing
 //! Hexsnap's key, the space the clipboard-only images take said in words (a
 //! quiet placeholder first, then none, kilobytes and megabytes) and as a
 //! meter, search finding the rows by English and French words, and the way to
@@ -39,14 +39,14 @@ fn space(bytes: u64, images: usize) -> Option<ClipboardSpace> {
 }
 
 #[test]
-fn the_history_group_closes_the_screen_tools_page_with_its_three_rows() {
-    let ids: Vec<RowId> = page_rows(Page::ScreenTools).iter().map(|spec| spec.id).collect();
-    assert_eq!(
-        ids[ids.len() - 5..],
-        [RowId::Pointer, RowId::Clicks, RowId::KeepHistoryText, RowId::ClipboardImages, RowId::ManageHistory]
-    );
-    let group = page_rows(Page::ScreenTools)[ids.len() - 3].group;
-    assert!(page_rows(Page::ScreenTools)[ids.len() - 3..].iter().all(|spec| spec.group == group), "one group");
+fn the_history_group_closes_hexsnap_s_page_and_modules_keeps_the_way_to_clear_it() {
+    let rows = page_rows(Page::Hexsnap);
+    let ids: Vec<RowId> = rows.iter().map(|spec| spec.id).collect();
+    assert_eq!(ids[ids.len() - 4..], [RowId::Pointer, RowId::Clicks, RowId::KeepHistoryText, RowId::ClipboardImages]);
+    let modules = page_rows(Page::Modules);
+    assert_eq!(modules.iter().map(|spec| spec.id).collect::<Vec<_>>(), [RowId::ModuleCards, RowId::ManageHistory]);
+    let group = modules[1].group;
+    assert!(rows[ids.len() - 2..].iter().all(|spec| spec.group == group), "both under the same heading");
     assert_eq!(Catalog::english().text(group), "History");
     assert_eq!(french().text(group), "Historique");
 }
@@ -118,13 +118,13 @@ fn search_finds_the_rows_by_english_and_french_words() {
 #[test]
 fn the_way_to_the_history_window_opens_it_and_is_left_out_where_the_program_has_none() {
     let model = test_model::model();
-    assert!(row_shown(&model, Page::ScreenTools, 0, RowId::ManageHistory), "Hexway's own settings offer it");
+    assert!(row_shown(&model, Page::Modules, 0, RowId::ManageHistory), "Hexway's own settings offer it");
     let mut view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
     assert_eq!(view.activate(Target::Button(RowId::ManageHistory), Instant::now()).action, SettingsAction::OpenModulesHistory);
     let mut module = test_model::model();
     module.screen_tools.snap.history_link_hidden = true;
-    assert!(!row_shown(&module, Page::ScreenTools, 0, RowId::ManageHistory), "no way into the window in a module's own program");
-    assert!(row_shown(&module, Page::ScreenTools, 0, RowId::KeepHistoryText), "the other rows stay");
+    assert!(!row_shown(&module, Page::Modules, 0, RowId::ManageHistory), "no way into the window in a module's own program");
+    assert!(row_shown(&module, Page::Hexsnap, 0, RowId::KeepHistoryText), "the other rows stay");
     let hidden = SettingsView::new(module, BarStyle::Premium, Catalog::english());
     assert!(hidden.find("clear history").iter().all(|hit| hit.spec.id != RowId::ManageHistory), "search does not lead to it");
 }

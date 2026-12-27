@@ -28,7 +28,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::request_worker::{OutcomeQueue, STOP_DEADLINE, finish_thread_by};
 use super::workers::WorkerSpawnError;
 use crate::config::{
-    BackupPin, HistorySeen, KeptContent, OpenTabs, QuietRecord, SaveOutcome, SaveSnapshot, SettingsPaths, ShelfChange, ShelfStore,
+    BackupPin, HistorySeen, KeptContent, ModuleSet, OpenTabs, QuietRecord, SaveOutcome, SaveSnapshot, SettingsPaths, ShelfChange, ShelfStore,
     keep_copy,
 };
 use crate::platform::{SystemEvent, WorkerPoster};
@@ -66,6 +66,12 @@ pub enum WriterCommand {
     /// Write when the history was last opened as `[history]` in the
     /// `state.ini` at the path.
     HistorySeen(PathBuf, HistorySeen),
+    /// Write which modules are added as `[modules]` in the `state.ini` at
+    /// the path.
+    ModulesSeen(PathBuf, ModuleSet),
+    /// Write whether the modules' list in Settings was left closed into the
+    /// `state.ini` at the path.
+    ModulesFold(PathBuf, bool),
     /// Make a change to the shelf, if there is one, and save what waits.
     Shelf(ShelfSave),
     Stop,

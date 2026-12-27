@@ -3,7 +3,7 @@
 
 // -- Crate Imports --
 use super::outcome::CaptionCommand;
-use crate::config::DockEdge;
+use crate::config::{DockEdge, Module};
 use super::pages::Page;
 use super::rows::RowId;
 
@@ -17,8 +17,12 @@ pub(in crate::ui) enum Target {
     Redo,
     Search,
     Nav(Page),
+    /// The chevron that opens and closes a page's list in the rail.
+    Fold(Page),
     /// The header's parent page.
     Crumb(Page),
+    /// The button on a module's card: its settings, or how to add it.
+    ModuleButton(Module),
     /// The page a row's reason, or its card's condition, leads to.
     Link(RowId, Page),
     /// Keep on the status line while the taskbar's trial counts down.

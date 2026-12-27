@@ -10,13 +10,13 @@
 // -- Crate Imports --
 use super::content::RowText;
 use super::geometry::PAGE_PADDING;
-use super::group_logo::group_logo;
 use super::head_layout::lay_out_head;
 use super::model::SettingsModel;
+use super::modules_page::{ModulesBlock, lay_out_cards};
 use super::pages::Page;
 use super::results_layout::lay_out_results;
 use super::row_layout::lay_out_row;
-use super::rows::{RowId, RowSpec, page_rows};
+use super::rows::{Control, RowId, RowSpec, page_rows};
 use super::row_rule::{Reason, group_condition, row_shown};
 use super::screen_rows::is_screen_row;
 use super::search::SearchHit;
@@ -25,7 +25,6 @@ use super::sheet::{SHEET_GAP, SheetLayout, SheetOwner, group_owner};
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalRect, TextStyle};
 use crate::ui::controls::wrap;
-use crate::ui::ModuleLogo;
 use crate::ui::copy::Phrase;
 
 pub(in crate::ui) const GROUP_HEIGHT: f32 = 32.0;
@@ -70,13 +69,12 @@ pub(in crate::ui) enum Block {
         reason: Reason,
         lines: Vec<String>,
     },
-    /// A group's heading, with its module's logo before the name and its
-    /// info button after it when the group has a sheet.
+    /// A group's heading, with its info button after it when the group has a
+    /// sheet.
     Group {
         bounds: LogicalRect,
         title: String,
         sheet: Option<SheetOwner>,
-        logo: Option<ModuleLogo>,
     },
     /// The sheet open under its row, or atop its group's card.
     Sheet(SheetLayout),
@@ -96,6 +94,8 @@ pub(in crate::ui) enum Block {
     /// About's head: the logo, then the version.
     Head { bounds: LogicalRect, version: String },
     Row(RowLayout),
+    /// A piece of the Modules page that is not a row.
+    Modules(ModulesBlock),
     /// A piece of the Keyboard page's list that is not a row.
     Shortcuts(super::shortcut_list::ListBlock),
     /// A search result: the row it leads to.
@@ -126,6 +126,7 @@ impl Block {
             Block::Sheet(sheet) => sheet.bounds,
             Block::Row(row) => row.bounds,
             Block::Shortcuts(part) => part.bounds(),
+            Block::Modules(part) => part.bounds(),
         }
     }
 }
@@ -224,6 +225,10 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
     let mut first = true;
     let mut scoped = false;
     for spec in specs {
+        if spec.control == Control::ModuleCards {
+            y = lay_out_cards(layout, input, y) + GROUP_GAP;
+            continue;
+        }
         if group != Some(spec.group) {
             if group.is_some() {
                 close_card(layout, input, card_top, y);
@@ -236,8 +241,7 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
             group = Some(spec.group);
             let bounds = rect(input.column_left, y, input.column_left + input.column_width, y + GROUP_HEIGHT);
             let title = input.catalog.text(spec.group).to_owned();
-            let (sheet, logo) = (group_owner(spec.group), group_logo(spec.group));
-            layout.blocks.push(Block::Group { bounds, title, sheet, logo });
+            layout.blocks.push(Block::Group { bounds, title, sheet: group_owner(spec.group) });
             y += GROUP_HEIGHT;
             card_top = y;
             first = true;

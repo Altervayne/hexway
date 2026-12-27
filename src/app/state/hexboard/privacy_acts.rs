@@ -8,19 +8,22 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::start_actions::BoardOffer;
+use super::panel_feed::board_clock;
 use super::history_model::Standing;
 use super::person_acts::PersonAct;
 use super::store_host::limits_of;
 use super::{moment, now};
 use crate::config::{
     HexboardKey, HexboardStateChange, HidePreviews, PanelFilter, Pause, StoreCondition, StoreOperation, hexboard_state_path,
-    load_hexboard_state, save_hexboard_state,
+    hexboard_store_path, load_hexboard_state, save_hexboard_state,
 };
 use crate::hexboard::Limits;
+use crate::locale::Catalog;
 use crate::platform::clipboard_sequence;
-use crate::ui::copy::{BOARD_HIDE_PREVIEWS, BOARD_KEEP_LIMITS, Phrase};
+use crate::ui::copy::{BOARD_HIDE_PREVIEWS, BOARD_KEEP_LIMITS, CLIPBOARD_OFF_NOTE, CLIPBOARD_WELCOME_NOTE, Phrase};
 use crate::ui::settings_copy::{STEP_OFF, STEP_ON};
-use crate::ui::{BoardNotes, BoardPause};
+use crate::ui::{BoardNotes, BoardPause, QuickAction};
 
 const HALF_HOUR: Duration = Duration::from_secs(30 * 60);
 
@@ -64,11 +67,13 @@ fn limits_back(standing: &Standing, set: Limits) -> Vec<StoreOperation> {
 }
 
 impl AppState {
-    pub(super) fn pause_board(&mut self, pause: BoardPause) {
+    pub(in crate::app::state) fn pause_board(&mut self, pause: BoardPause) {
+        self.hexboard.asked_pause = Some(pause);
         self.set_board_pause(pause_from(pause, now()));
     }
 
-    pub(super) fn resume_board(&mut self) {
+    pub(in crate::app::state) fn resume_board(&mut self) {
+        self.hexboard.asked_pause = None;
         self.set_board_pause(Pause::Off);
     }
 
@@ -79,6 +84,14 @@ impl AppState {
             self.hexboard.take_read_pause(pause, moment());
         }
         self.sync_hexboard();
+    }
+
+    /// What Start's results say of the clipboard history.
+    pub(in crate::app::state) fn board_offer(&self) -> BoardOffer {
+        let (side, settings) = (&self.hexboard, self.settings_app.hexboard.board_settings());
+        let opens_here = !self.role.is_module() && side.answers_history(settings.clipboard_history, hexboard_store_path().is_some());
+        let paused = side.paused_words(moment()).map(|paused| board_clock().paused_words(paused, self.catalog()));
+        board_offer(self.catalog(), opens_here, side.shows_ask(&settings), side.records(&settings), paused)
     }
 
     /// Hide every preview, or show them as they were set before. While a
@@ -99,11 +112,12 @@ impl AppState {
     /// The items past the lowered limits go, or the limits before come back.
     pub(super) fn answer_held(&mut self, remove: bool) {
         let standing = self.hexboard.model.as_ref().map(|model| model.standing).filter(|_| !remove).unwrap_or_default();
-        let operations = limits_back(&standing, limits_of(&self.settings_app.hexboard.board_settings()));
+        let set = limits_of(&self.settings_app.hexboard.board_settings());
+        let operations = limits_back(&standing, set);
         if !operations.is_empty() {
             self.commit_hexpick_change(Phrase::new(BOARD_KEEP_LIMITS), operations, None);
         }
-        self.hexboard.act(if remove { PersonAct::Agree } else { PersonAct::Refuse }, moment());
+        self.hexboard.act(if remove { PersonAct::Agree(set) } else { PersonAct::Refuse }, moment());
     }
 
     /// How the history stands, for the lines under the panel's head.
@@ -150,8 +164,23 @@ impl AppState {
     }
 }
 
+/// What Start says of a clipboard history that `records` or not, that `asks`
+/// first, and that is `paused` in these words; `opens_here` when "Clipboard
+/// history" opens Hexboard and not Windows' own.
+fn board_offer(catalog: &Catalog, opens_here: bool, asks: bool, records: bool, paused: Option<String>) -> BoardOffer {
+    let paused = paused.filter(|_| records);
+    let act = match (records, &paused) {
+        (false, _) => None,
+        (true, None) => Some(QuickAction::PauseClipboard),
+        (true, Some(_)) => Some(QuickAction::ResumeClipboard),
+    };
+    let off = if asks { CLIPBOARD_WELCOME_NOTE } else { CLIPBOARD_OFF_NOTE };
+    let note = if records { paused } else { Some(catalog.text(off).to_owned()) };
+    BoardOffer { note: note.filter(|_| opens_here), act }
+}
+
 /// Write `change` to the state's file. Returns whether it was written.
-fn save_state(change: HexboardStateChange) -> bool {
+pub(super) fn save_state(change: HexboardStateChange) -> bool {
     let saved = hexboard_state_path().map(|path| save_hexboard_state(&path, change));
     match saved {
         Some(Ok(_)) => true,

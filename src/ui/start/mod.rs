@@ -67,6 +67,7 @@ mod start_copy;
 mod start_menu_copy;
 mod tab_panel;
 mod target;
+mod tile_action;
 mod tile_badges;
 mod tile_face;
 mod tiles;
@@ -225,6 +226,10 @@ mod history_entry_tests;
 mod hover_veil_tests;
 #[cfg(test)]
 mod label_size_tests;
+#[cfg(test)]
+mod board_results_picture_tests;
+#[cfg(test)]
+mod not_added_picture_tests;
 #[cfg(test)]
 mod page_bleed_tests;
 #[cfg(test)]

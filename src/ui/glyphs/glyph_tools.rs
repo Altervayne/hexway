@@ -223,6 +223,8 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::FileExplorer => &glyph_edit::FOLDER,
         QuickAction::Calculator => &CALCULATOR,
         QuickAction::ClipboardHistory => &CLIPBOARD,
+        QuickAction::PauseClipboard => &super::status_glyphs::PAUSE,
+        QuickAction::ResumeClipboard => &super::status_glyphs::PLAY,
         QuickAction::EmojiPanel => &EMOJI,
         QuickAction::RecycleBin => &BIN,
         QuickAction::RunDialog => &RUN,

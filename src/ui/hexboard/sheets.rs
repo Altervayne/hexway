@@ -13,8 +13,8 @@ use super::pointer::Target;
 use super::{BoardPanel, BoardPhase};
 use crate::locale::TextKey;
 use crate::render::{Error as RenderError, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::controls::{ButtonKind, centred_box, draw_button, wrap};
-use crate::ui::copy::{BOARD_LATE, BOARD_NO_MATCH, BOARD_NOT_NOW, BOARD_NOTHING, BOARD_START_KEEPING, BOARD_TITLE};
+use crate::ui::controls::{ButtonKind, ButtonState, centred_box, draw_button, draw_focus_ring, wrap};
+use crate::ui::copy::{BOARD_LATE, BOARD_NO_MATCH, BOARD_NOT_NOW, BOARD_NOTHING, BOARD_NOTHING_OFF, BOARD_START_KEEPING, BOARD_TITLE};
 use crate::ui::glyphs::board_glyphs::HEX_CLIP;
 use crate::ui::glyphs::glyph_set::SEARCH;
 use crate::ui::glyphs::glyph_tools::CLIPBOARD;
@@ -51,6 +51,12 @@ impl BoardPanel {
         let state = self.button_state(Target::NotNow);
         draw_button(context, scene.lit, self.style, not_now, self.catalog.text(BOARD_NOT_NOW), ButtonKind::Plain, state)?;
         let arming = self.welcome_arming();
+        // Enter answers "Not now" here, so the other button shows no key.
+        if self.acts.refusing {
+            draw_focus_ring(context, scene.palette, self.style, not_now, 4.0)?;
+            let state = ButtonState { disabled: arming.is_some(), ..self.button_state(Target::StartKeeping) };
+            return draw_button(context, scene.palette, self.style, start, self.catalog.text(BOARD_START_KEEPING), ButtonKind::Accent, state);
+        }
         self.draw_keyed(context, scene, start, (self.catalog.text(BOARD_START_KEEPING), Target::StartKeeping), arming.is_some())?;
         arming.map_or(Ok(()), |arming| draw_arming(context, scene.palette, start, arming))
     }
@@ -74,6 +80,7 @@ impl BoardPanel {
         let (glyph, words): (&Glyph, TextKey) = match () {
             () if self.phase == BoardPhase::Waiting => (&CLIPBOARD, BOARD_LATE),
             () if empty && self.notes.setup_unfinished => return Ok(()),
+            () if empty && self.notes.off => (&CLIPBOARD, BOARD_NOTHING_OFF),
             () if empty => (&CLIPBOARD, BOARD_NOTHING),
             () => (&SEARCH, BOARD_NO_MATCH),
         };

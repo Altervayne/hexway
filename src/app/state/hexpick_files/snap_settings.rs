@@ -1,4 +1,4 @@
-//! Hexsnap's rows as the application backs them: what the Screen tools page
+//! Hexsnap's rows as the application backs them: what Hexsnap's page
 //! is told of Hexsnap's file and of Windows' Print Screen option, a folder
 //! picked for captures or recordings written to Hexsnap's file, and the
 //! countdown, pointer and click rings chosen on the pre-record bar
@@ -38,9 +38,9 @@ fn folder_change(recordings: bool, path: Option<&str>) -> StoreOperation {
 }
 
 impl AppState {
-    /// What the Screen tools page needs of Hexsnap: its settings, whether
-    /// Windows holds Print Screen, where captures and recordings go now, and
-    /// whether a recording can take the microphone, as last read.
+    /// What Hexsnap's page needs: its settings, whether Windows holds Print
+    /// Screen, where captures and recordings go now, and whether a recording
+    /// can take the microphone, as last read.
     pub(in crate::app::state) fn snap_facts(&self) -> SnapFacts {
         let settings: HexsnapSettings = self.settings_app.hexsnap_settings();
         let recordings = recordings_folder_name(self.catalog());

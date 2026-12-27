@@ -7,7 +7,7 @@
 //! lets a window come to the front.
 
 // -- Crate Imports --
-use super::resolve::{ItemState, Known};
+use super::resolve::Known;
 use super::screen_use::ScreenTools;
 use crate::app::state::AppState;
 use crate::app::state::apps_list::module_apps::own_folder;
@@ -46,7 +46,7 @@ pub(super) enum Picked {
     /// items.
     ChooseItems,
     /// Nothing runs, and the run chip says why about the item named.
-    Refused { name: String, why: TextKey },
+    Refused { name: String, why: Phrase },
     Run(RingRun),
 }
 
@@ -59,12 +59,12 @@ pub(super) fn picked(known: &Known<'_>, shown: &RingRecords, choice: Choice, nam
     let Some((section, seen)) = item_at(shown, choice) else {
         return Picked::Close;
     };
-    let refused = |why: TextKey| Picked::Refused { name: name_of(seen), why };
+    let refused = |why: Phrase| Picked::Refused { name: name_of(seen), why };
     let now = known.store.ring().picks().find(|(record, _)| *record == section);
     let Some((_, now)) = now.filter(|(_, now)| still_opens(seen, now, known)) else {
-        return refused(CHANGED);
+        return refused(Phrase::new(CHANGED));
     };
-    if let ItemState::Off(why) = known.state_of(now.target.as_ref(), now.target_path.as_deref()) {
+    if let Some(why) = known.state_of(now.target.as_ref(), now.target_path.as_deref()).reason() {
         return refused(why);
     }
     match &now.target {
@@ -159,7 +159,7 @@ pub(super) trait RunDesk {
     /// Take the ring off the screen, and wait until the screen shows none.
     fn hide(&mut self);
     fn run(&mut self, run: RingRun);
-    fn say(&mut self, name: String, why: TextKey);
+    fn say(&mut self, name: String, why: Phrase);
     /// Open Settings on the ring's items.
     fn choose_items(&mut self);
 }
@@ -214,8 +214,8 @@ impl RunDesk for Pick<'_> {
         self.app.run_ring_item(run);
     }
 
-    fn say(&mut self, name: String, why: TextKey) {
-        self.app.say_on_chip(Phrase::verbatim(name), Phrase::new(why));
+    fn say(&mut self, name: String, why: Phrase) {
+        self.app.say_on_chip(Phrase::verbatim(name), why);
     }
 
     fn choose_items(&mut self) {
@@ -241,6 +241,7 @@ impl AppState {
             launchers: known.launchers,
             lookup: known.lookup,
             own_folder: own_folder(),
+            not_added: known.not_added,
         };
         let screen = matches!(&picked, Picked::Run(run) if tools.starts_one(run));
         // A second ring's first cell goes back.

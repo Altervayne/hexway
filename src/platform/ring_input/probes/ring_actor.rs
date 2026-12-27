@@ -77,7 +77,7 @@ pub(super) fn run() {
     register(window, REMEDY_ID, MOD_CONTROL | MOD_ALT, VK_F24);
     // The Windows key's hook is there first, as in Hexway.
     let _win_key = (!win.is_empty()).then(|| {
-        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: false, exclusions: Vec::new() };
+        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: false, clipboard: false, repeat_wait: 1_200, exclusions: Vec::new() };
         start_win_key_hook(config, poster).expect("the Windows key's hook")
     });
     let clicks = (setting("RING_CLICKS") == "1").then(|| ClickSource::start().expect("the click hook"));

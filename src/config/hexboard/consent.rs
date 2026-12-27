@@ -1,9 +1,10 @@
-//! Forgetting that the person said yes to recording: `capture` turned off in
-//! Hexboard's `settings.ini`, however often its section says it, every other
-//! line kept, so the next open of the panel asks again. Setup does it before
-//! it lists Hexboard as added and before it takes Hexboard away, while no Hexway
-//! runs, and gives the yes back when that removal is undone. It answers yes only once
-//! nothing in the file, read again, says to record; a file it cannot make
+//! Forgetting what the person answered about recording: `capture` and
+//! `answered` turned off in Hexboard's `settings.ini`, however often its
+//! section says them, every other line kept, so the next open of the panel
+//! asks again. Setup does it before it lists Hexboard as added and before it
+//! takes Hexboard away, while no Hexway runs, and gives the answer back when
+//! that removal is undone. It answers yes only once nothing in the file, read
+//! again, says to record or that the person was asked; a file it cannot make
 //! sure of is an error and is left as it was.
 
 // -- Std Imports --
@@ -13,7 +14,7 @@ use std::path::Path;
 use super::keys::{HexboardKey, read_settings};
 use crate::config::decode::{DecodedText, decode};
 use crate::config::ini::parse;
-use crate::config::settings::{SaveOutcome, SaveSnapshot, SettingsPaths, read_settings_bytes, save_without_save_points};
+use crate::config::settings::{Change, SaveOutcome, SaveSnapshot, SettingsPaths, StoreOperation, read_settings_bytes, save_without_save_points};
 use crate::config::state_file::snapshot_with;
 use crate::config::values::parse_bool;
 use crate::config::write_lock::WriteLock;
@@ -43,8 +44,20 @@ pub fn give_consent_back(path: &Path, held: HeldConsent) -> Result<(), String> {
     save(path, &SaveSnapshot { revision: 0, bytes: held.before, lines, baseline: Some(held.since), pins: Vec::new() })
 }
 
-/// Turn recording off in the `settings.ini` at `path`. No file, or one that
-/// does not record, needs nothing and is not touched.
+/// What an answer is written with.
+const ANSWER: [HexboardKey; 2] = [HexboardKey::Capture, HexboardKey::Answered];
+
+/// Whether `change` gives or takes the person's answer. It is no step of any
+/// history: an Undo or a Redo never turns recording on.
+pub fn is_answer(change: &Change) -> bool {
+    let Change::Key { section, key, .. } = change else {
+        return false;
+    };
+    ANSWER.iter().any(|part| section.eq_ignore_ascii_case(part.section()) && key.eq_ignore_ascii_case(part.name()))
+}
+
+/// Turn recording off and forget the answer in the `settings.ini` at `path`.
+/// No file, or one that holds neither, needs nothing and is not touched.
 pub fn forget_consent(path: &Path) -> Result<(), String> {
     if is_off(path)? {
         return Ok(());
@@ -54,11 +67,12 @@ pub fn forget_consent(path: &Path) -> Result<(), String> {
         return Ok(());
     };
     // Saving a file that does not read would start it afresh.
-    readable(&current)?;
-    let off = HexboardKey::Capture.operation("false");
-    // The key in its place, or, written twice, once at its section's end.
-    let once = [HexboardKey::Capture.removal(), off.clone()];
-    let mut snapshot = snapshot_with(Some(current.clone()), &[off], "")?;
+    let text = readable(&current)?;
+    let said: Vec<HexboardKey> = ANSWER.into_iter().filter(|key| !is_key_off(&text, *key)).collect();
+    // Each key in its place, or, written twice, once at its section's end.
+    let off: Vec<StoreOperation> = said.iter().map(|key| key.operation("false")).collect();
+    let once: Vec<StoreOperation> = said.iter().flat_map(|key| [key.removal(), key.operation("false")]).collect();
+    let mut snapshot = snapshot_with(Some(current.clone()), &off, "")?;
     if !says_off(&readable(&snapshot.bytes)?) {
         snapshot = snapshot_with(Some(current), &once, "")?;
     }
@@ -100,18 +114,24 @@ fn readable(bytes: &[u8]) -> Result<DecodedText, String> {
     }
 }
 
-/// Whether `text` does not say to record, nor would once the person mends a
-/// part of it that is not read, as a section with a faulty line.
+/// Whether `text` neither says to record nor that the person was asked.
 fn says_off(text: &DecodedText) -> bool {
-    let mut faults = Vec::new();
-    let settings = read_settings(&parse(text, &mut faults), &mut Vec::new());
-    !settings.capture && (faults.is_empty() || !text.lines.iter().any(|line| says_yes(&line.text)))
+    ANSWER.into_iter().all(|key| is_key_off(text, key))
 }
 
-/// Whether `line`, taken alone, sets `capture` to anything but off.
-fn says_yes(line: &str) -> bool {
-    line.split_once('=').is_some_and(|(key, value)| {
-        key.trim().eq_ignore_ascii_case(HexboardKey::Capture.name()) && parse_bool(value.trim()) != Ok(false)
+/// Whether `text` does not turn `key` on, nor would once the person mends a
+/// part of it that is not read, as a section with a faulty line.
+fn is_key_off(text: &DecodedText, key: HexboardKey) -> bool {
+    let mut faults = Vec::new();
+    let settings = read_settings(&parse(text, &mut faults), &mut Vec::new());
+    let on = if key == HexboardKey::Answered { settings.answered } else { settings.capture };
+    !on && (faults.is_empty() || !text.lines.iter().any(|line| turns_on(&line.text, key)))
+}
+
+/// Whether `line`, taken alone, sets `key` to anything but off.
+fn turns_on(line: &str, key: HexboardKey) -> bool {
+    line.split_once('=').is_some_and(|(name, value)| {
+        name.trim().eq_ignore_ascii_case(key.name()) && parse_bool(value.trim()) != Ok(false)
     })
 }
 
@@ -137,10 +157,11 @@ mod tests {
     #[test]
     fn a_yes_held_comes_back_byte_for_byte_and_never_over_a_later_change() {
         let scratch = ScratchDirectory::new("hexboard_consent_held");
-        let said_yes = "\u{feff}; mine\r\n[history]\ncapture = yes\nmax_items = 40".as_bytes();
+        let said_yes = "\u{feff}; mine\r\n[history]\ncapture = yes\nanswered = true\nmax_items = 40".as_bytes();
         let path = scratch.write("settings.ini", said_yes);
         let held = hold_consent(&path).expect("off").expect("it recorded");
-        assert_ne!(std::fs::read(&path).unwrap(), said_yes);
+        let off = std::fs::read_to_string(&path).unwrap();
+        assert!(off.contains("capture = false") && off.contains("answered = false"), "both: {off:?}");
         give_consent_back(&path, held.clone()).expect("back");
         assert_eq!(std::fs::read(&path).unwrap(), said_yes);
         scratch.write("settings.ini", b"[history]\ncapture = false\n");
@@ -148,6 +169,22 @@ mod tests {
         assert!(give_consent_back(&path, held).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), b"[history]\ncapture = false\n");
         assert_eq!(hold_consent(&scratch.path.join("none.ini")), Ok(None));
+    }
+
+    #[test]
+    fn an_answer_is_forgotten_whether_it_was_yes_or_no() {
+        let scratch = ScratchDirectory::new("hexboard_consent_answer");
+        for (said, left) in [
+            ("capture = true\r\nanswered = true\r\n", "capture = false\r\nanswered = false\r\n"),
+            ("capture = false\r\nanswered = true\r\n", "capture = false\r\nanswered = false\r\n"),
+            ("answered = yes\r\n", "answered = false\r\n"),
+        ] {
+            let path = scratch.write("settings.ini", format!("[history]\r\n{said}max_items = 40\r\n").as_bytes());
+            forget_consent(&path).expect("forgotten");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), format!("[history]\r\n{left}max_items = 40\r\n"), "{said:?}");
+        }
+        let path = scratch.write("settings.ini", b"[history]\nanswered = true\nnonsense\n");
+        assert!(forget_consent(&path).is_err(), "an answer in a section that is not read");
     }
 
     #[test]

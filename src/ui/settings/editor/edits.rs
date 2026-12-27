@@ -8,7 +8,7 @@
 use super::model::EditorModel;
 use super::rows::{EditorRow, Field, field_label};
 use super::step_kind::{StepKind, names_a_path, step_kind, typed_target};
-use super::values::{FAILURES, SHOWS, STATES, TIMEOUTS, WAITS, editor_toggled, keys_of};
+use super::values::{FAILURES, SHOWS, STATES, TIMEOUTS, WAITS, editor_toggled, keys_of, offered_actions};
 use super::words::open_name;
 use crate::config::{RecordEdit, split_arguments};
 use crate::locale::{Catalog, TextKey};
@@ -189,7 +189,7 @@ pub(in crate::ui) fn choice_change(
     let changed = match field {
         Field::Action => vec![set(
             "action",
-            Some(model.actions.get(index)?.token.to_owned()),
+            Some(offered_actions(model, id).get(index)?.token.to_owned()),
         )],
         Field::Command => vec![set(
             "target",

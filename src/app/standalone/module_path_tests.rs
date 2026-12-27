@@ -110,7 +110,7 @@ fn a_module_notes_its_history_through_the_same_seam_and_starts_its_writer_itself
     assert!(method_body(notes, "note_history").contains("self.module_history.send("));
     let startup = include_str!("../state/startup.rs");
     let built = &startup[startup.find("Ok(AppState {").expect("the one construction")..];
-    assert!(built.contains("module_history: ModuleHistoryApp::new(StoreFolders::local(), WriterHands::SYSTEM),"), "every role holds it");
+    assert!(built.contains("module_history: ModuleHistoryApp::new(StoreFolders::local(), WriterHands::SYSTEM).listing("), "every role holds it");
     assert!(method_body(startup, "start_module").contains("self.start_module_history();"), "a module starts its writer");
     assert!(method_body(startup, "after_started").contains("self.start_module_history();"), "so does Hexway, once started");
     let fields = include_str!("../state/app_state.rs");

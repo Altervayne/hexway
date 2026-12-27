@@ -12,6 +12,8 @@
 use super::draw_format::FORMAT_WIDTH;
 use super::grid::{LAST_LINE, LINE};
 use super::model::{HistoryFilter, Section};
+use super::rail::rail_without;
+use crate::config::ModuleSet;
 use crate::render::{LogicalRect, LogicalSize};
 use crate::ui::converter::thumb_span;
 use crate::ui::status::RowBoxes;
@@ -83,6 +85,8 @@ pub(in crate::ui) struct Frame {
     pub(in crate::ui) dock: Option<LogicalRect>,
     /// The least the search box takes of the strip.
     search_least: f32,
+    /// The modules not added, whose filters the rail leaves out.
+    pub(super) not_added: ModuleSet,
 }
 
 /// Whether a list `list_width` wide holds the strip's controls whole beside
@@ -103,7 +107,7 @@ impl Frame {
         let foot_top = (size.height - FOOT).max(strip.bottom + 1.0);
         let list = LogicalRect { top: strip.bottom + 1.0, bottom: if cut { foot_top } else { size.height }, ..main };
         let foot = cut.then_some(LogicalRect { top: foot_top, ..main });
-        Frame { rail, main, strip, list, foot, dock: None, search_least: SEARCH_LEAST }
+        Frame { rail, main, strip, list, foot, dock: None, search_least: SEARCH_LEAST, not_added: ModuleSet::NONE }
     }
 
     /// This frame with a column `width` wide (the Colours view's, or the
@@ -138,13 +142,12 @@ impl Frame {
     /// inside its padding.
     pub(in crate::ui) fn rail_items(&self) -> Vec<(HistoryFilter, LogicalRect)> {
         let mut top = self.rail.top + RAIL_PADDING;
-        HistoryFilter::RAIL
-            .iter()
+        rail_without(self.not_added)
             .map(|filter| {
-                let height = if *filter == HistoryFilter::Favourites { RAIL_CHILD } else { RAIL_ITEM };
+                let height = if filter == HistoryFilter::Favourites { RAIL_CHILD } else { RAIL_ITEM };
                 let place = rect(RAIL_PADDING, top, RAIL_WIDTH - RAIL_PADDING, top + height);
                 top += height;
-                (*filter, place)
+                (filter, place)
             })
             .collect()
     }

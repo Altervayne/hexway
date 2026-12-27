@@ -10,12 +10,19 @@
 // Submodules.
 #[cfg(test)]
 mod history_steps_tests;
+mod modules_list;
+#[cfg(test)]
+mod modules_list_tests;
+#[cfg(test)]
+mod modules_picture_tests;
 #[cfg(test)]
 mod navigation_draw_tests;
 #[cfg(test)]
 mod navigation_tests;
 #[cfg(test)]
 mod search_landing_tests;
+
+pub use modules_list::ModulesModel;
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -83,12 +90,14 @@ impl SettingsView {
         self.sheet = None;
         self.close_band_menu();
         self.model.ring.view = Default::default();
+        self.model.modules.view = Default::default();
         self.note = None;
         self.swap = None;
         self.pending_row = None;
         self.landing = None;
         self.anchor = None;
         self.rail_reveal = true;
+        self.list_closed_here = false;
     }
 
     /// Keep how the step shown is left: its scroll, its focus and screen.
@@ -170,7 +179,12 @@ impl SettingsView {
             self.search_hits = self.find(&step.query);
         }
         self.scroll = step.scroll;
-        self.focus = step.focus;
+        // Left closed on that page, the list is open again, and the page has
+        // its own row.
+        self.focus = match step.focus {
+            Some(Target::Nav(_)) => Some(Target::Nav(step.page)),
+            focus => focus,
+        };
         self.settle_ring_focus(false);
         if step.screen.is_some() {
             self.selected = step.screen;
@@ -180,8 +194,9 @@ impl SettingsView {
     /// Up or Down on the rail: the next page or subpage, one step however
     /// far the walk goes.
     pub(in crate::ui) fn walk_rail(&mut self, down: bool) -> SettingsOutcome {
-        let order = walk_order(&self.rail_pages());
-        let Some(at) = order.iter().position(|page| *page == self.page) else {
+        let items = self.listed_pages();
+        let (order, place) = (walk_order(&items), self.rail_place(&items));
+        let Some(at) = order.iter().position(|page| *page == place) else {
             return SettingsOutcome::unchanged();
         };
         let next = if down {
@@ -189,9 +204,14 @@ impl SettingsView {
         } else {
             order[at.saturating_sub(1)]
         };
-        if next == self.page && !self.unopened_results() {
+        if next == place && !self.unopened_results() {
             return SettingsOutcome::unchanged();
         }
+        self.walk_to(next)
+    }
+
+    /// Walk the rail to `next`, a part of the step the walk is.
+    fn walk_to(&mut self, next: Page) -> SettingsOutcome {
         let released = self.cancel_drags();
         self.keep_step();
         self.show_page(next);
@@ -199,10 +219,10 @@ impl SettingsView {
         self.history.walk(Step::page(next, self.focus));
         released.unwrap_or(SettingsOutcome::redraw(true))
     }
-
 }
 
-/// Whether `step`'s place no longer exists: Get started once done.
+/// Whether `step`'s place no longer exists: Get started once done, the page
+/// of a module not added.
 fn gone(model: &SettingsModel, step: &Step) -> bool {
-    step.page == Page::GetStarted && !model.get_started
+    model.modules.missing(step.page).is_some() || step.page == Page::GetStarted && !model.get_started
 }

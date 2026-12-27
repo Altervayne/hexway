@@ -39,7 +39,7 @@ pub(in crate::ui) const CAPTION_CELL_WIDTH: f32 = 46.0;
 /// The window's size when it opens, and the smallest it can be made.
 pub const SETTINGS_SIZE: LogicalSize = LogicalSize {
     width: 960.0,
-    height: 680.0,
+    height: 720.0,
 };
 pub const SETTINGS_MINIMUM_SIZE: LogicalSize = LogicalSize {
     width: 720.0,

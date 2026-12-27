@@ -9,7 +9,7 @@ use super::history_keeper::HistoryKeeper;
 use super::keeper_index::Erasing;
 use super::owed_changes::{Change, refresh_kinds, unless_locked};
 use crate::config::{ClearLeft, Contents, HistoryStore, StoreCondition, StoreError};
-use crate::hexboard::check_pin;
+use crate::hexboard::{Limits, check_pin};
 
 /// A copy left out for its size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,8 +33,9 @@ pub(super) enum PersonAct {
     ClearEverything,
     /// The person was told how the store read.
     Told,
-    /// The limits take out the items that waited for the person.
-    Agree,
+    /// The limits, as set by now, take out the items that waited for the
+    /// person.
+    Agree(Limits),
     /// They stay: the limits before are in force again.
     Refuse,
     /// Find what the item opens, or the folder it is shown in.
@@ -91,8 +92,9 @@ impl HistoryKeeper {
                 self.note_told(now);
                 None
             }
-            PersonAct::Agree => {
-                if let Some(limits) = self.asked {
+            PersonAct::Agree(limits) => {
+                self.judge(limits, now);
+                if self.held > 0 {
                     self.applied = Some(limits);
                     self.apply_limits(limits, now);
                     self.save(now);

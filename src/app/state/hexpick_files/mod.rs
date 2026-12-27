@@ -34,7 +34,7 @@ use std::time::Instant;
 use super::settings_window::LastStep;
 use crate::app::hexpick_writer::HexpickWriter;
 use crate::app::quit_bound::StopBudget;
-use crate::app::request_worker::{OutcomeQueue, outcome_queue};
+use crate::app::request_worker::{OutcomeQueue, outcome_queue, take_outcomes};
 use crate::app::takeover::unix_now;
 use crate::app::settings_writer::WriterCommand;
 use crate::config::{
@@ -143,6 +143,15 @@ impl HexpickSide {
             writer.save(snapshot);
         }
         started
+    }
+
+    /// Its writer ended: count what it saved last as saved.
+    pub(in crate::app::state) fn take_last_saves(&mut self) {
+        for outcome in take_outcomes(&self.outcomes) {
+            if let (HexpickSave::Saved { revision, bytes }, Some(session)) = (outcome, &mut self.session) {
+                session.saved(revision, bytes);
+            }
+        }
     }
 
     /// How the file stands to the last change of `subject`, a setting's key or

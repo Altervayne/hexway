@@ -111,7 +111,7 @@ pub(super) struct ModuleHistoryApp {
     panel_pixels: Option<(u32, u32)>,
     /// What the history window last asked of the reader and the thumbnails.
     window: WindowAsk,
-    /// The Screen tools page showed at the last look, so it asks the reader
+    /// A page with history rows showed at the last look, so it asks the reader
     /// once as it comes into view.
     space_page_shown: bool,
     /// The worker that reads a still for the clipboard, started on the first

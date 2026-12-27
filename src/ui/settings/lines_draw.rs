@@ -1,6 +1,7 @@
 //! A list row's lines: every `config.ini` lock with the line that sets it,
 //! every folder Hexway uses, each with its Open, every screen remembered
-//! while it is not connected, each with its Forget, an export's parts, each
+//! while it is not connected, each with its Forget, the apps left out of the
+//! clipboard history and those open now, an export's parts, each
 //! with the word that takes it or leaves it. What an export or an import
 //! carries is drawn by `review_lines`.
 
@@ -36,7 +37,12 @@ impl SettingsView {
         }
         let catalog = self.catalog;
         let open = catalog.text(copy::OPEN);
+        let (listed, none) = match super::module_rows::lines(&self.model, id, catalog) {
+            Some((lines, none)) => (Some(lines), none),
+            None => (None, catalog.text(copy::NO_LOCKS)),
+        };
         let lines: Vec<(String, String, &str)> = match id {
+            _ if listed.is_some() => listed.unwrap_or_default(),
             RowId::NotConnected => self
                 .model
                 .remembered
@@ -80,7 +86,7 @@ impl SettingsView {
                 ..bounds
             };
             return context.draw_text(
-                catalog.text(copy::NO_LOCKS),
+                none,
                 TextStyle::Caption,
                 line,
                 palette.text_tertiary,

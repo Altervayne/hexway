@@ -33,11 +33,17 @@ fn session_end_work(file: SettingsFile) -> SessionEndWork {
 }
 
 impl AppState {
-    /// What the Screen tools page and the colour history window show.
+    /// What the modules' pages and the colour history window show.
     pub(in crate::app::state) fn screen_tools_facts(&self) -> ScreenToolsFacts {
         let side = &self.settings_app.hexpick;
         let history = side.colours.colours().to_vec();
-        ScreenToolsFacts { settings: self.hexpick_settings(), history, favourites: side.favourites(), snap: self.snap_facts() }
+        ScreenToolsFacts {
+            settings: self.hexpick_settings(),
+            history,
+            favourites: side.favourites(),
+            snap: self.snap_facts(),
+            board: self.board_facts(),
+        }
     }
 
     /// Commit a change named `label` to the side files its keys are in, one

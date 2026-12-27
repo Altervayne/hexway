@@ -51,7 +51,7 @@ pub(in crate::ui) fn row_id_of(model: &SettingsModel, index: usize) -> RowId {
         Some(HotkeyTarget::Hive(id)) => {
             model.hive_hotkeys.iter().position(|hive| hive.id == *id).map_or(own, RowId::HiveHotkey)
         }
-        Some(HotkeyTarget::Routine(_) | HotkeyTarget::Snap) | None => own,
+        Some(HotkeyTarget::Routine(_) | HotkeyTarget::Snap | HotkeyTarget::Clipboard) | None => own,
     }
 }
 
@@ -70,6 +70,7 @@ pub(in crate::ui) fn line_of(model: &SettingsModel, id: RowId) -> Option<(usize,
         RowId::MeasureHotkey => HotkeyTarget::Measure,
         RowId::PickHotkey => HotkeyTarget::Pick,
         RowId::SnapHotkey => HotkeyTarget::Snap,
+        RowId::Board(super::super::module_rows::BoardRow::Hotkey) => HotkeyTarget::Clipboard,
         RowId::HiveHotkey(index) => HotkeyTarget::Hive(model.hive_hotkeys.get(index)?.id.clone()),
         _ => return None,
     };
@@ -113,11 +114,15 @@ pub(in crate::ui) fn row_words(model: &SettingsModel, id: RowId, catalog: &Catal
                 WinKey::Tray => copy::WIN_TRAY,
                 WinKey::Taskbar => copy::WIN_TASKBAR,
                 WinKey::QuickLink => copy::WIN_QUICK_LINK,
+                WinKey::ClipboardHistory => copy::BOARD_HOTKEY_LABEL,
             };
             Some((catalog.text(label).to_owned(), catalog.text(copy::WIN_HELP).to_owned()))
         }
         LineSource::Hotkey { target: HotkeyTarget::Snap, .. } => {
             Some((catalog.text(copy::SNAP_HOTKEY_LABEL).to_owned(), catalog.text(copy::SNAP_HOTKEY_HELP).to_owned()))
+        }
+        LineSource::Hotkey { target: HotkeyTarget::Clipboard, .. } => {
+            Some((catalog.text(copy::BOARD_HOTKEY_LABEL).to_owned(), catalog.text(copy::BOARD_HOTKEY_HELP).to_owned()))
         }
         LineSource::Hotkey { target, name, .. } => {
             let help = match target {

@@ -11,6 +11,7 @@ use super::holder::{Gate, holder_of, registrable};
 use super::shortcut_rows::{WinTaken, shortcut_lines};
 use super::status::RefusalBook;
 use super::switch::{SwitchEntry, print_screen_entry};
+use super::taken::{Taken, taken};
 use crate::app::state::hive_state::HotkeyUse;
 use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting, Module, ModuleSet};
 use crate::platform::PrintScreenOwner;
@@ -21,12 +22,13 @@ const fn chord(letter: u8) -> HotkeyChord {
     HotkeyChord { control: true, alt: true, shift: false, key: HotkeyKey::Letter(letter) }
 }
 
-/// The three modules with a shortcut of their own, and the letter each one's
+/// The modules with a shortcut of their own, and the letter each one's
 /// chord has here.
-const TOOLS: [(Module, HotkeyTarget, HotkeyUse, ListGroup, u8); 3] = [
+const TOOLS: [(Module, HotkeyTarget, HotkeyUse, ListGroup, u8); 4] = [
     (Module::Hexspan, HotkeyTarget::Measure, HotkeyUse::Measure, ListGroup::Hexspan, b'M'),
     (Module::Hexpick, HotkeyTarget::Pick, HotkeyUse::Pick, ListGroup::Hexpick, b'K'),
     (Module::Hexsnap, HotkeyTarget::Snap, HotkeyUse::Snap, ListGroup::Hexsnap, b'X'),
+    (Module::Hexboard, HotkeyTarget::Clipboard, HotkeyUse::Clipboard, ListGroup::Hexboard, b'V'),
 ];
 
 /// Every module's shortcut set to a chord of its own, and `modules` added.
@@ -50,7 +52,7 @@ fn given_to_the_hive(modules: ModuleSet, letter: u8) -> ShortcutSources<'static>
 }
 
 fn lines(sources: &ShortcutSources) -> Vec<ShortcutLine> {
-    let taken = WinTaken { tap: true, chords: true };
+    let taken = WinTaken { tap: true, chords: true, clipboard: true };
     shortcut_lines(sources, &RefusalBook::default(), (false, taken), &|_| "Work".to_owned())
 }
 
@@ -119,6 +121,28 @@ fn a_chord_given_to_quiet_meanwhile_stays_with_it_and_the_module_back_says_so() 
 }
 
 #[test]
+fn the_first_start_with_a_module_back_names_the_one_that_lost_its_chord() {
+    for (module, _, _, _, letter) in TOOLS {
+        let before = ModuleSet::ALL.without(module);
+        let back = given_to_the_hive(ModuleSet::ALL, letter);
+        assert_eq!(taken(&back, before), [Taken { module, chord: chord(letter), loser: work() }]);
+        assert_eq!(taken(&back, ModuleSet::ALL), [], "{module:?}: said, and there since");
+        assert_eq!(taken(&given_to_the_hive(before, letter), before), [], "{module:?}: still not added");
+        assert_eq!(taken(&sources(ModuleSet::ALL), before), [], "{module:?}: no one had its chord");
+        let quiet = ShortcutSources { quiet: HotkeySetting::Chord(chord(letter)), ..given_to_the_hive(ModuleSet::ALL, letter) };
+        assert_eq!(taken(&quiet, before), [], "{module:?}: an earlier one keeps it, and nothing was taken");
+    }
+}
+
+#[test]
+fn the_history_s_chord_comes_back_with_the_first_module_that_keeps_one() {
+    let given = |modules| given_to_the_hive(modules, b'H');
+    let one = ModuleSet::NONE.with(Module::Hexsnap);
+    assert_eq!(taken(&given(one), ModuleSet::NONE), [Taken { module: Module::Hexsnap, chord: chord(b'H'), loser: work() }]);
+    assert_eq!(taken(&given(ModuleSet::ALL), one), [], "it was there already");
+}
+
+#[test]
 fn print_screen_is_neither_asked_for_nor_watched_without_hexsnap() {
     let without = ModuleSet::ALL.without(Module::Hexsnap);
     for print_screen_owner in [PrintScreenOwner::Free, PrintScreenOwner::Windows] {
@@ -151,17 +175,31 @@ fn the_print_screen_key_follows_its_entry_and_leaves_its_setting_alone() {
 }
 
 #[test]
-fn a_module_not_added_has_no_line_on_the_keyboard_page() {
+fn a_module_not_added_keeps_one_line_on_the_keyboard_page_which_says_so() {
     let every = lines(&sources(ModuleSet::ALL));
     let videos = SURFACE_KEYS.iter().filter(|def| def.scope == Scope::Surface(Surface::Video)).count();
     for (module, _, _, group, _) in TOOLS {
         let shown = lines(&sources(ModuleSet::ALL.without(module)));
-        assert!(every.iter().any(|line| line.group == group) && shown.iter().all(|line| line.group != group), "{module:?}");
-        let own = every.iter().filter(|line| line.group == group).count();
+        let left: Vec<&ShortcutLine> = shown.iter().filter(|line| line.group == group).collect();
+        assert_eq!(left.len(), 1, "{module:?}: the shortcut that opens it");
+        assert!(left[0].target().is_some() && left[0].hotkey().is_some());
+        assert_eq!(left[0].state, LineState::NotAdded(module));
+        assert!(every.iter().all(|line| !matches!(line.state, LineState::NotAdded(_))));
+        let own = every.iter().filter(|line| line.group == group).count() - 1;
         let editor = if module == Module::Hexsnap { videos } else { 0 };
         assert_eq!(every.len() - shown.len(), own + editor, "{module:?}: its own lines and no other");
     }
     let bare = lines(&sources(ModuleSet::NONE));
     let video = |line: &ShortcutLine| matches!(line.source, LineSource::Table(id) if id.starts_with("video."));
     assert!(bare.iter().all(|line| !video(line) && line.target() != Some(&HotkeyTarget::History)));
+}
+
+#[test]
+fn the_shortcuts_taken_are_said_once_the_writer_that_keeps_it_runs() {
+    let workers = include_str!("../metrics.rs");
+    let start = workers.find("pub fn spawn_workers(").expect("defined");
+    let body = &workers[start..start + workers[start..].find("\n    }\n").expect("closed")];
+    let writer = body.find("self.spawn_settings_workers()?;").expect("the writer");
+    assert!(writer < body.find("self.say_shortcuts_taken();").expect("said"));
+    assert!(!include_str!("../startup.rs").contains("say_shortcuts_taken"), "no writer runs yet there");
 }

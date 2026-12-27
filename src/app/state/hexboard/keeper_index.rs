@@ -73,20 +73,34 @@ impl HistoryKeeper {
         }
     }
 
-    /// Take out what `limits` no longer allow. A rebuilt list has lost its
-    /// pins, so nothing goes until the person was told; and many items that
-    /// only a lowered limit removes wait for the person to agree. With no
-    /// limits on record, those of now are taken for the ones in force.
+    /// Take out what `limits` no longer allow, but for what waits.
     pub(super) fn apply_limits(&mut self, limits: Limits, now: u64) {
+        let gone = self.judge(limits, now);
+        gone.into_iter().for_each(|id| self.change(Change::Removed(id)));
+    }
+
+    /// The limits set are `limits` by now: the question follows them, whether
+    /// anything is recorded or not, and nothing goes.
+    pub(super) fn follow_limits(&mut self, limits: Limits, at: Moment) {
+        self.clock.look(at, limits.max_age_days);
+        self.judge(limits, at.utc);
+        self.remodel();
+    }
+
+    /// Put to the person what only `limits` remove, and return what goes
+    /// unasked. A rebuilt list has lost its pins, so nothing goes until the
+    /// person was told. With no limits on record, those of now are taken for
+    /// the ones in force.
+    pub(super) fn judge(&mut self, limits: Limits, now: u64) -> Vec<u64> {
         (self.held, self.asked) = (0, None);
         if self.contents.condition == StoreCondition::Rebuilt {
-            return;
+            return Vec::new();
         }
         let plan = self.plan(limits, now);
         (self.held, self.about) = (plan.held, plan.asked);
         self.asked = (plan.held > 0).then_some(limits);
         self.applied = Some(plan.applied);
-        plan.removals.into_iter().for_each(|id| self.change(Change::Removed(id)));
+        plan.removals
     }
 
     /// What `limits` would remove from the list as it is.

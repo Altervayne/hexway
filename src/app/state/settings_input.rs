@@ -12,6 +12,7 @@ use super::settings_lifecycle::SettingsOpening;
 use super::settings_window::offered_undo;
 use super::start_lifecycle::StartSource;
 use crate::app::input_words::start_pointer_event;
+use crate::app::settings_writer::WriterCommand;
 use crate::app::uninstall::installed_program;
 use crate::config::{BackupPin, SettingKey, StoreOperation, UNINSTALL_ARGUMENT, reset_operations};
 use crate::platform::{LaunchRequest, MouseEvent, SystemCommand, WindowHandle};
@@ -102,6 +103,8 @@ impl AppState {
             SettingsAction::Undo => self.walk_newest_step(true),
             SettingsAction::Redo => self.walk_newest_step(false),
             SettingsAction::ScreenTool { label, operation, coalesce } => {
+                // Before the change, whose own refusal is the one to stay said.
+                self.note_win_v_operation(&operation);
                 self.commit_hexpick_change(label, vec![operation], coalesce);
             }
             SettingsAction::Colour(action) => self.act_on_colour(action),
@@ -131,6 +134,7 @@ impl AppState {
             }
             SettingsAction::OpenWindowsPage(page) => self.request_launch(page, LaunchRequest::open(page)),
             SettingsAction::OpenModulesHistory => self.open_modules_history(),
+            SettingsAction::KeepModulesList { closed } => self.keep_modules_list(closed),
             SettingsAction::Quit => self.quit_hexway(),
             SettingsAction::CaptureStarted => self.begin_shortcut_capture(),
             SettingsAction::CaptureEnded => self.stop_shortcut_capture(),
@@ -163,6 +167,17 @@ impl AppState {
                 }
             }
             other => self.act_on_setup_action(other),
+        }
+    }
+
+    /// Keep in `state.ini` how the person left the modules' list in the rail.
+    fn keep_modules_list(&mut self, closed: bool) {
+        self.screens.state.modules_list_closed = closed;
+        match (&self.workers.settings_writer, &self.screens.state_path) {
+            (Some(writer), Some(path)) => {
+                let _ = writer.command_sender().send(WriterCommand::ModulesFold(path.clone(), closed));
+            }
+            _ => eprintln!("hexway: state.ini is not saved; the modules' list in Settings opens as before next time"),
         }
     }
 

@@ -15,6 +15,7 @@ use super::ModuleHistoryApp;
 use super::pip::newest_entry;
 use crate::app::module_history::{ModuleHistoryReader, ReadRequest, ReadSources, WriterCommand};
 use crate::app::workers::WorkerSpawnError;
+use crate::config::ModuleSet;
 use crate::config::module_history::{BurnEvent, EntryId};
 use crate::platform::{SystemEvent, WorkerPoster};
 use crate::ui::Page;
@@ -35,10 +36,11 @@ impl AppState {
     }
 
     /// Ask the reader for the space the clipboard-only images take as the
-    /// Screen tools page, whose History group says it, comes into view.
+    /// Modules page or Hexsnap's, whose History group says it, comes into
+    /// view.
     pub(in crate::app::state) fn follow_history_space_page(&mut self) {
         let page = self.settings_app.instance.as_ref().map(|instance| instance.view.page_shown());
-        if self.module_history.page_came_into_view(page == Some(Page::ScreenTools)) {
+        if self.module_history.page_came_into_view(matches!(page, Some(Page::Modules | Page::Hexsnap))) {
             self.read_module_history(Vec::new());
         }
     }
@@ -82,7 +84,14 @@ impl AppState {
 }
 
 impl ModuleHistoryApp {
-    /// Whether the Screen tools page just came into view (`shown` now,
+    /// This history, listing what the modules `added` made and nothing of
+    /// the others, whose stores stay as they are.
+    pub(in crate::app::state) fn listing(mut self, added: ModuleSet) -> ModuleHistoryApp {
+        self.known.leave_out(added.others());
+        self
+    }
+
+    /// Whether a page with history rows just came into view (`shown` now,
     /// not at the last look).
     fn page_came_into_view(&mut self, shown: bool) -> bool {
         let came = shown && !self.space_page_shown;

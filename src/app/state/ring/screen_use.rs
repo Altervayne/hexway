@@ -11,7 +11,7 @@ use super::run::RingRun;
 use crate::app::state::apps_list::module_apps::module_of;
 use crate::app::state::routines::plan::action_named;
 use crate::app::windows::app_lookup::AppLookup;
-use crate::config::{LauncherEntry, Runnable, StartRecords, StepRun, TileTarget, launcher_named};
+use crate::config::{LauncherEntry, ModuleSet, Runnable, StartRecords, StepRun, TileTarget, launcher_named};
 use crate::ui::{QuickAction, StartRun};
 
 /// Windows' Snipping Tool: its package, its program, and the links it opens.
@@ -26,13 +26,15 @@ pub(super) struct ScreenTools<'a> {
     pub(super) lookup: &'a AppLookup,
     /// The folder Hexway and its modules' programs are in.
     pub(super) own_folder: Option<&'a Path>,
+    /// The modules not added: their actions open nothing over the screen.
+    pub(super) not_added: ModuleSet,
 }
 
 impl ScreenTools<'_> {
     /// Whether `run` starts a screen tool, now or in one of its steps.
     pub(super) fn starts_one(&self, run: &RingRun) -> bool {
         match run {
-            RingRun::Start(StartRun::Quick(action)) => action_uses_screen(*action),
+            RingRun::Start(StartRun::Quick(action)) => self.action_is_one(*action),
             RingRun::Start(StartRun::Command { target, .. } | StartRun::Open { target, .. }) => self.target_is_one(target),
             RingRun::Record(target) => self.target_is_one(target),
             RingRun::Start(_) | RingRun::Search(_) | RingRun::Hive(_) => false,
@@ -49,7 +51,7 @@ impl ScreenTools<'_> {
             TileTarget::Launcher(section) => {
                 launcher_named(self.launchers, section).is_some_and(|launcher| self.program_is_one(&launcher.target))
             }
-            TileTarget::Builtin(token) => action_named(token).is_some_and(action_uses_screen),
+            TileTarget::Builtin(token) => action_named(token).is_some_and(|action| self.action_is_one(action)),
             TileTarget::Command(id) => {
                 let command = self.records.commands().iter().find(|command| command.id == *id);
                 command.is_some_and(|command| self.runnable_is_one(&command.run))
@@ -71,9 +73,13 @@ impl ScreenTools<'_> {
         match run {
             Runnable::Open { target, .. } => self.target_is_one(target),
             Runnable::Run { program, .. } => self.program_is_one(program),
-            Runnable::Action(token) => action_named(token).is_some_and(action_uses_screen),
+            Runnable::Action(token) => action_named(token).is_some_and(|action| self.action_is_one(action)),
             Runnable::Search(_) => false,
         }
+    }
+
+    fn action_is_one(&self, action: QuickAction) -> bool {
+        action_uses_screen(action) && action.needs().met(self.not_added)
     }
 
     /// Whether the program or link `text` is a screen tool's.
@@ -112,6 +118,8 @@ fn action_uses_screen(action: QuickAction) -> bool {
         | QuickAction::FileExplorer
         | QuickAction::Calculator
         | QuickAction::ClipboardHistory
+        | QuickAction::PauseClipboard
+        | QuickAction::ResumeClipboard
         | QuickAction::EmojiPanel
         | QuickAction::RecycleBin
         | QuickAction::RunDialog

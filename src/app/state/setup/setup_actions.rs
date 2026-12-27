@@ -93,6 +93,7 @@ impl AppState {
             SettingsAction::PickSnapFolder { recordings } => self.pick_snap_folder(recordings),
             SettingsAction::Taskbar(action) => self.act_on_taskbar_action(action),
             SettingsAction::Ring(action) => self.act_on_ring_action(action),
+            SettingsAction::Board(action) => self.act_on_board_action(action),
             _ => {}
         }
     }

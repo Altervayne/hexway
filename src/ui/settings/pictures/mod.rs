@@ -28,7 +28,8 @@ mod drawn_tests;
 // -- Crate Imports --
 use super::colours::draw_material;
 use super::dock_room_picture::draw_room;
-use crate::config::{ColourMode, DockRoom};
+use super::modules_page::draw_module_picture;
+use crate::config::{ColourMode, DockRoom, Module};
 use crate::render::theme::{GlassBar, Palette};
 use crate::render::{Color, Error as RenderError, LogicalPoint, LogicalRect, OwnedPath, RenderContext};
 use crate::ring::Shape as RingShape;
@@ -66,6 +67,8 @@ pub(in crate::ui::settings) enum Picture {
     Material(Box<GlassBar>),
     /// What a look's dock does for a window, that far through its play.
     Room { look: Look, way: DockRoom, played: f32 },
+    /// What a module does.
+    Module(Palette, Module),
     /// Nothing yet: the place of a preset to be saved.
     Save,
 }
@@ -97,6 +100,7 @@ impl Picture {
             Picture::Ring(palette, shape) => on_scene(context, view, |sketch| sketch.ring(palette, *shape, size)),
             Picture::Material(glass) => draw_material(context, view, glass),
             Picture::Room { look, way, played } => on_scene(context, view, |sketch| draw_room(sketch, look, size, (*way, *played))),
+            Picture::Module(palette, module) => draw_module_picture(context, view, palette, *module),
             Picture::Save => Ok(()),
         }
     }

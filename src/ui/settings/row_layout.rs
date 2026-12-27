@@ -101,7 +101,7 @@ pub(in crate::ui) fn lay_out_row(
         (true, _) => text_width - LOCK_GLYPH_ROOM - LOCK_OPEN_ROOM,
         // A reason starts after its hexagon and ends with its link.
         (false, Some(waits)) => {
-            let link = waits.link.map_or(0.0, |page| caption(input.catalog.text(page.name())).ceil() + 20.0);
+            let link = waits.link.map_or(0.0, |page| caption(input.catalog.text(input.model.modules.link_name(page))).ceil() + 20.0);
             (text_width - LOCK_GLYPH_ROOM - link).min(HELP_WIDEST)
         }
         (false, None) => text_width.min(HELP_WIDEST),

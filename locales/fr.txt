@@ -1268,6 +1268,7 @@ chip_unavailable = {chip} (indisponible ici)
 
 [settings.reason]
 works_while_replacing = Fonctionne quand Hexway remplace la barre des tâches Windows.
+works_with_win_shortcuts = Demande les raccourcis Windows par la barre de Hexway.
 keys_not_kept = Impossible à enregistrer : Hexway ne peut pas écrire state.ini sur ce PC.
 nothing_to_move = config.ini ne contient rien à transférer.
 tray_beside = Elles s'affichent ici quand Hexway remplace la barre des tâches Windows.
@@ -4031,6 +4032,9 @@ win_key_start.keywords = touche windows démarrer ouvrir sécurité élevé croc
 win_key_shortcuts.label = Raccourcis Windows par la barre de Hexway
 win_key_shortcuts.help = Win+1 à 9, Win+T et Win+B passent par la barre de Hexway.
 win_key_shortcuts.keywords = win+1 touche windows raccourcis chiffre barre zone de notification défiler
+win_key_clipboard.label = Win+V ouvre Hexboard
+win_key_clipboard.help = À la place de l'historique du presse-papiers de Windows.
+win_key_clipboard.keywords = win+v touche windows presse-papiers historique copies coller hexboard
 leave_win_key_to.label = Laisser la touche Windows à ces applications
 leave_win_key_to.help = Ces programmes gardent la touche Windows au premier plan.
 leave_win_key_to.keywords = laisser touche windows bureau à distance machine virtuelle mstsc vmconnect exclusions liste noms chemins virgules none machines virtuelles
@@ -4060,6 +4064,7 @@ win_key_hook_back = Windows a interrompu un instant les raccourcis avec la touch
 # Windows l'a retiré une seconde fois en une minute : il reste désactivé jusqu'au
 # prochain lancement de Hexway (WK-12).
 win_key_hook_gone = Windows a de nouveau interrompu les raccourcis avec la touche Windows de Hexway : ils restent désactivés jusqu'au prochain lancement de Hexway.
+win_v_windows_history = Windows garde aussi son propre historique du presse-papiers et peut le synchroniser. Hexboard n'y change rien.
 # {line} : la ligne de config.ini qui verrouille un bouton de la touche Windows.
 win_key_locked = Défini dans config.ini : {line}.
 # Démarrer est resté fermé plutôt que d'ouvrir sans le clavier (WK-3).
@@ -4130,6 +4135,7 @@ ring_hotkey.step = raccourci de l'anneau rapide
 [run_chip]
 switch_to = Basculer
 history = Historique
+keyboard = Voir les raccourcis
 
 [watch]
 gone = Cette fenêtre a été fermée.
@@ -5089,7 +5095,20 @@ units = Unités
 no_match = Aucun résultat
 
 [settings.page]
-screen_tools = Modules
+modules = Modules
+
+[settings.modules]
+hexboard = Garde ce que vous copiez, chiffré sur ce PC.
+added = Ajouté
+settings = Réglages
+how = Comment l'ajouter
+steps = Relancez le programme d'installation de Hexway et cochez {module}. Vos réglages et fichiers restent.
+unread = Hexway n'a pas pu lire quels modules vous avez ajoutés : certains peuvent sembler absents. Relancez le programme d'installation de Hexway pour corriger cela.
+
+[settings.row]
+module_cards.label = Ajouter un module
+module_cards.help = Ajoutez-les maintenant ou plus tard, et ne gardez que ceux que vous utilisez.
+module_cards.keywords = modules ajouter installer retirer outils en plus hexpick hexsnap hexspan hexboard
 
 [settings.group]
 hexpick = Hexpick
@@ -5363,6 +5382,9 @@ image_words = image, images
 link_words = lien, liens
 file_words = fichier, fichiers
 nothing = Rien pour l'instant. Copiez quelque chose et cela apparaîtra ici.
+nothing_off = Rien ici.
+off = Les copies ne sont pas gardées.
+turn_on = Activer
 no_match = Aucun résultat. Échap efface la recherche.
 late = L'historique du presse-papiers met du temps à s'ouvrir.
 presenting = Aperçus masqués pendant la présentation
@@ -5424,6 +5446,8 @@ never = Ne jamais garder
 never_done = Hexboard ne gardera plus les copies de {app}.
 never_failed = Impossible d'enregistrer ce choix : rien n'a changé.
 never_unsaved = Non enregistré : valable jusqu'à la fermeture de Hexway.
+off_unsaved = Hexboard reste arrêté jusqu'à la fermeture de Hexway : votre réponse n'a pas pu être enregistrée.
+on_unsaved = Hexboard garde les copies jusqu'à la fermeture de Hexway : votre réponse n'a pas pu être enregistrée.
 clear_ask = Effacer l'historique ? Les éléments épinglés restent.
 clear_ask_all = Effacer l'historique, éléments épinglés compris ?
 clear_pins = Retirer aussi les éléments épinglés
@@ -5615,3 +5639,131 @@ yesterday = hier
 [modules]
 not_added = {module} n'est pas ajouté.
 history_needs = L'historique a besoin de Hexpick, Hexsnap ou Hexspan.
+not_added_reason = {module} n'est pas ajouté
+not_added_short = Non ajouté
+show_card = Voir sa carte
+took_shortcut = {module} est ajouté et utilise {chord}, qui ne marche plus pour {name}.
+took_shortcuts = Les modules ajoutés ont repris plusieurs de vos raccourcis.
+
+[settings.hotkey]
+held_by_board = {chord} ouvre déjà l'historique du presse-papiers.
+board_step = Historique du presse-papiers
+
+[settings.shortcut_list]
+group_hexboard = Hexboard
+holder_board = Hexboard : Historique du presse-papiers
+board_hotkey = Ouvrir l'historique du presse-papiers
+board_hotkey_help = Ouvre et ferme le panneau de Hexboard.
+
+[action]
+pause_clipboard = Suspendre l'historique
+resume_clipboard = Reprendre l'historique
+clipboard_welcome_note = Désactivé. Ouvre l'accueil.
+clipboard_off_note = Désactivé. Les copies ne sont pas gardées.
+
+[settings.group]
+hexboard = Hexboard
+board_keeping = Conservation
+board_length = Durée
+board_privacy = Confidentialité
+board_apps = Applications jamais gardées
+board_storage = Stockage
+
+[settings.row]
+board_keep.label = Garder l'historique du presse-papiers
+board_keep.help = Reste sur ce PC. Chiffré pour votre compte Windows.
+board_keep.off = Désactivé. Les nouvelles copies ne sont pas gardées.
+board_keep.keywords = presse-papiers historique enregistrer copies copier coller hexboard windows v activer désactiver garder
+board_shortcut.label = Raccourci
+board_shortcut.help = Ouvre le panneau depuis partout.
+board_shortcut.keywords = presse-papiers historique hexboard raccourci clavier touches ouvrir panneau windows v
+board_opens.label = L'historique s'ouvre dans
+board_opens.help = Pour le panneau latéral et Démarrer.
+board_opens.keywords = presse-papiers historique ouvre windows hexboard panneau latéral démarrer action
+board_opens.step = L'historique s'ouvre dans
+board_images.label = Garder les images
+board_images.help = Images et captures que vous copiez.
+board_images.keywords = presse-papiers historique images photos captures copier types
+board_images.step = Garder les images
+board_files.label = Garder les fichiers
+board_files.help = L'emplacement des fichiers copiés, pas leur contenu.
+board_files.keywords = presse-papiers historique fichiers dossiers chemins copier types explorateur
+board_files.step = Garder les fichiers
+board_formatting.label = Garder la mise en forme
+board_formatting.help = Désactivé, seul le texte est gardé.
+board_formatting.keywords = presse-papiers historique mise en forme texte enrichi polices gras tableaux brut copier types
+board_formatting.step = Garder la mise en forme
+board_items.label = Garder les derniers
+board_items.help = Nombre d'éléments. Les plus anciens partent d'abord.
+board_items.keywords = presse-papiers historique limite nombre éléments maximum anciens taille
+board_items.step = Éléments gardés
+board_age.label = Garder pendant
+board_age.help = Les épinglés ne sont jamais retirés par ces limites.
+board_age.keywords = presse-papiers historique âge jours expirer supprimer automatique durée épinglés
+board_age.step = Durée de conservation
+board_past_limits[one] = Hexboard attend votre accord pour en retirer {count}.
+board_past_limits[other] = Hexboard attend votre accord pour en retirer {count}.
+board_pause.label = Suspendre
+board_pause.help = Rien n'est gardé pendant la suspension.
+board_pause.waits = Rien à suspendre, rien n'est gardé.
+board_pause.keywords = presse-papiers historique pause suspendre reprendre arrêter privé
+board_previews.label = Masquer les aperçus
+board_previews.help = Le type de chaque élément, pas son contenu.
+board_previews.keywords = presse-papiers historique aperçus masquer présentation partage écran privé
+board_previews.step = Masquer les aperçus
+board_windows_on.label = Windows garde son propre historique
+board_windows_on.help = Il peut se synchroniser. Effacer Hexboard ne l'efface pas.
+board_windows_on.keywords = windows presse-papiers historique windows v synchroniser cloud appareils
+board_windows_off.label = L'historique de Windows est désactivé
+board_windows_off.help = Hexboard n'en a pas besoin.
+board_windows_off.keywords = windows presse-papiers historique windows v synchroniser cloud appareils
+board_running.label = Hexboard ne garde rien quand Hexway est fermé.
+board_running.keywords = presse-papiers historique exécution fermé quitter manqué
+board_apps.label = Applications exclues
+board_apps.keywords = presse-papiers historique exclure applications jamais garder gestionnaire mots de passe ignorer bloquer liste
+board_apps.remove = Retirer
+board_apps.none = Aucune application exclue.
+board_apps.removed = Garder à nouveau les copies de {app}
+board_add_app.label = Exclure une application
+board_add_app.help = En entier : les fenêtres privées d'un navigateur ne s'excluent pas seules.
+board_add_app.keywords = presse-papiers historique exclure ajouter application jamais garder navigateur fenêtre privée gestionnaire mots de passe
+board_open_apps.label = Ouvertes en ce moment
+board_open_apps.keywords = presse-papiers historique exclure en cours ouvertes applications fenêtres
+board_open_apps.add = Ajouter
+board_open_apps.none = Aucune autre application ouverte.
+board_browse.label = Une autre application
+board_browse.help = Choisissez son programme, un fichier en .exe.
+board_browse.keywords = presse-papiers historique exclure parcourir programme exe fichier
+board_browse.refused = Ce fichier n'est pas un programme : rien n'a été ajouté.
+board_stored.label = Contenu enregistré
+board_stored.keywords = presse-papiers historique stockage espace utilisé taille effacer supprimer éléments
+board_stored.now[one] = {count} élément, {size}.
+board_stored.now[other] = {count} éléments, {size}.
+board_stored.none = Rien d'enregistré.
+board_stored.not_read = Pas encore lu.
+
+[settings.choice]
+board_opens.hexboard = Hexboard
+board_opens.windows = Windows
+board_items.twenty = 20
+board_items.fifty = 50
+board_items.hundred = 100
+board_items.two_hundred = 200
+board_items.five_hundred = 500
+board_age.day = 1 jour
+board_age.week = 7 jours
+board_age.month = 30 jours
+board_age.quarter = 90 jours
+board_age.always = Toujours
+board_pause.off = Non
+board_pause.half_hour = 30 min
+board_pause.hour = 1 heure
+board_pause.resumed = Jusqu'à la reprise
+board_previews.presenting = En présentation
+board_previews.always = Toujours
+board_previews.never = Jamais
+
+[settings.button]
+board_add_app = Ajouter une application...
+board_browse = Parcourir...
+board_clear = Effacer l'historique...

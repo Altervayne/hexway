@@ -16,10 +16,11 @@ use super::super::page_words::row_help;
 use super::super::pages::Page;
 use super::super::row_layout::{HELP_WIDEST, lay_out_row};
 use super::super::sheet::{INFO_GAP, info_cell};
-use super::super::rows::{RowSpec, page_rows};
+use super::super::rows::{Control, RowSpec, page_rows};
 use super::super::taskbar_page::{TaskbarFacts, TaskbarState};
 use super::super::test_model;
 use super::{TRANSLATION_ROOM, every_catalog, lay_out_every_page, rows, shipped};
+use crate::hexboard::AskedLimits;
 use crate::locale::{Catalog, PSEUDO_TAG};
 use crate::render::{LogicalSize, RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
@@ -60,7 +61,9 @@ fn every_row(
             measure,
             catalog,
         };
-        for spec in with_model_rows(page, model, page_rows(page).to_vec()) {
+        // The modules' cards are no row, and their line has the column's width.
+        let rows = with_model_rows(page, model, page_rows(page).to_vec());
+        for spec in rows.into_iter().filter(|spec| spec.control != Control::ModuleCards) {
             laid.push((page, lay_out_row(&input, spec, 0.0, false)));
         }
     }
@@ -68,14 +71,17 @@ fn every_row(
 }
 
 /// The test model; the same while Hexway replaces the Windows taskbar with
-/// its Main bar ready, so the rows whose label follows the state show both;
+/// its Main bar ready and lowered clipboard limits wait for an answer, so the
+/// rows whose words follow the state show both;
 /// and the same with a picture filling the Start button, so the rows only a
 /// picture reveals show too.
 fn models() -> [SettingsModel; 3] {
-    let replacing = SettingsModel {
+    let mut replacing = SettingsModel {
         taskbar: TaskbarFacts { state: TaskbarState::Kept, checklist_met: true, ..TaskbarFacts::default() },
         ..test_model::model()
     };
+    let about = AskedLimits { items: true, age: true, total: true };
+    replacing.screen_tools.board.past_limits = Some((280, about));
     let mut pictured = test_model::model();
     let button = &mut pictured.settings.look.start_button;
     button.icon = Some(crate::config::TileIcon::Image("9f3c0a17e2b4d861.png".to_owned()));

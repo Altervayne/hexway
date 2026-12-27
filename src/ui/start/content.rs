@@ -98,6 +98,9 @@ pub struct StartActionEntry {
     pub confirm: Option<String>,
     /// More words results find it by, after a match of its name.
     pub keywords: String,
+    /// What the line under its name says instead of "Hexway action": how what
+    /// it opens stands.
+    pub note: Option<String>,
 }
 
 /// Whether a path tile's target was found.

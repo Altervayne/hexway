@@ -21,6 +21,7 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
         action,
         confirm: confirm.map(str::to_owned),
         keywords: String::new(),
+        note: None,
     };
     let mut start = Start::new(crate::locale::Catalog::english());
     start.prepare_open(

@@ -8,7 +8,8 @@
 use super::SettingsView;
 use super::layout::{CONDITION_TEXT_LEFT, RowLayout};
 use super::pages::Page;
-use super::row_rule::Reason;
+use super::modules_page::draw_missing_mark;
+use super::row_rule::{Reason, Waits};
 use super::rows::{Control, RowId};
 use super::target::Target;
 use crate::render::theme::Palette;
@@ -79,6 +80,21 @@ impl SettingsView {
         context.outline_shape(&hexagon, palette.text_tertiary)
     }
 
+    /// The mark of a row that waits: the dashed one while what it needs is a
+    /// module not added.
+    pub(in crate::ui) fn draw_wait_mark(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        line: LogicalRect,
+        waits: Waits,
+    ) -> Result<(), RenderError> {
+        match waits.link.and_then(|page| self.model.modules.missing(page)) {
+            Some(_) => draw_missing_mark(context, LogicalRect { right: line.left + 16.0, ..line }, palette.text_secondary),
+            None => self.draw_reason_mark(context, palette, line),
+        }
+    }
+
     /// The link to `page` that ends a reason, after its last line's words
     /// `words` in `line`.
     pub(in crate::ui) fn draw_reason_link(
@@ -95,7 +111,7 @@ impl SettingsView {
             right: line.left + width + 8.0,
             bottom: line.top + 18.0,
         };
-        let name = self.catalog.text(page.name());
+        let name = self.catalog.text(self.model.modules.link_name(page));
         self.draw_text_action(context, palette, action, name, Target::Link(row, page))
     }
 

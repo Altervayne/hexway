@@ -27,6 +27,7 @@ use super::monitor::ScreenRectangle;
 use super::input::navigation_buttons::handle_navigation_message;
 use super::nonclient_mouse::handle_nonclient_mouse;
 use super::system_event::{SystemEvent, note_system_event};
+use super::window::WindowHandle;
 use super::window_state::window_state_mut;
 
 // ###############
@@ -163,8 +164,9 @@ pub(super) fn handle_settings_message(
             let dpi = unsafe { GetDpiForWindow(window) };
             let scaled = |dips: u32| (u64::from(dips) * u64::from(dpi) / 96) as i32;
             let frame = frame_thickness(window);
-            information.ptMinTrackSize.x = scaled(minimum.0) + frame * 2;
-            information.ptMinTrackSize.y = scaled(minimum.1) + frame;
+            let smallest = (scaled(minimum.0) + frame * 2, scaled(minimum.1) + frame);
+            let area = WindowHandle::from_raw(window).monitor_work_area().filter(|_| !fixed);
+            (information.ptMinTrackSize.x, information.ptMinTrackSize.y) = smallest_on(smallest, area);
             if fixed {
                 information.ptMaxTrackSize = information.ptMinTrackSize;
                 information.ptMaxSize = information.ptMinTrackSize;
@@ -179,6 +181,12 @@ pub(super) fn handle_settings_message(
         }
         _ => None,
     }
+}
+
+/// The smallest a window may be sized to: `smallest`, or what a smaller work
+/// area `area` leaves, which no window is forced past.
+fn smallest_on(smallest: (i32, i32), area: Option<ScreenRectangle>) -> (i32, i32) {
+    area.map_or(smallest, |area| (smallest.0.min(area.width()), smallest.1.min(area.height())))
 }
 
 /// Whether a system command is Alt+Space's window menu: the key menu with
@@ -241,12 +249,23 @@ pub(super) fn frame_thickness_at(dpi: u32) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{CaptionButton, CaptionHitMap, caption_hit, is_sizing_border, opens_window_menu};
+    use super::{CaptionButton, CaptionHitMap, caption_hit, is_sizing_border, opens_window_menu, smallest_on};
     use crate::platform::monitor::ScreenRectangle;
     use windows::Win32::UI::WindowsAndMessaging::{
         HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, HTTOPLEFT, HTTOPRIGHT,
         SC_CLOSE, SC_KEYMENU,
     };
+
+    #[test]
+    fn a_window_s_smallest_size_gives_way_to_a_smaller_work_area() {
+        // 720 by 520 at 150 % on a screen of 1366 by 768.
+        let smallest = (1080, 780);
+        let area = |width, height| Some(ScreenRectangle { left: -100, top: 40, right: width - 100, bottom: height + 40 });
+        assert_eq!(smallest_on(smallest, area(1366, 720)), (1080, 720));
+        assert_eq!(smallest_on(smallest, area(1024, 720)), (1024, 720));
+        assert_eq!(smallest_on(smallest, area(1920, 1040)), smallest);
+        assert_eq!(smallest_on(smallest, None), smallest);
+    }
 
     fn map() -> CaptionHitMap {
         let cell = |left| ScreenRectangle {

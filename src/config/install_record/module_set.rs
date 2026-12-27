@@ -52,6 +52,16 @@ impl ModuleSet {
         ModuleSet(self.0 & !(1 << module as u8))
     }
 
+    /// Every module but these.
+    pub const fn others(self) -> ModuleSet {
+        ModuleSet(ModuleSet::ALL.0 & !self.0)
+    }
+
+    /// This set but every module of `other`.
+    pub const fn without_all(self, other: ModuleSet) -> ModuleSet {
+        ModuleSet(self.0 & !other.0)
+    }
+
     pub const fn has(self, module: Module) -> bool {
         self.0 & 1 << module as u8 != 0
     }

@@ -68,7 +68,6 @@ impl HidePreviews {
 }
 
 impl HistoryOpens {
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app chooses what opens yet"))]
     pub fn token(self) -> &'static str {
         token_of(&HISTORY_OPENS, &self)
     }

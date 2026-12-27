@@ -1,7 +1,9 @@
 //! The inline confirm a few rows ask through: resetting a page or
-//! everything, the handover, a replacing import, and quitting Hexway. It
+//! everything, the handover, a replacing import, clearing the clipboard
+//! history, turning it on, and quitting Hexway. It
 //! replaces the row's button with the question and two buttons, the one that
-//! acts in the critical colour, named by its verb alone: the focus opens on
+//! acts in the critical colour, or the accent's where it removes nothing,
+//! named by its verb alone: the focus opens on
 //! the one that backs out, and Enter acts on the focus. It accepts only an
 //! input that began after it armed. Quitting also says a running routine
 //! stops, and that the Windows taskbar comes back while Hexway holds its
@@ -11,6 +13,7 @@
 use super::SettingsView;
 use super::copy;
 use super::model::SettingsModel;
+use super::module_rows::BoardRow;
 use super::row_controls::RowButton;
 use super::rows::RowId;
 use super::target::Target;
@@ -19,7 +22,7 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, button_width, wrap};
-use crate::ui::copy::Phrase;
+use crate::ui::copy::{BOARD_CLEAR, BOARD_CLEAR_ASK, BOARD_NOT_NOW, BOARD_START_KEEPING, BOARD_WELCOME, Phrase};
 
 /// A line of the question, and the gap under it before the buttons.
 const QUESTION_LINE: f32 = 20.0;
@@ -84,6 +87,9 @@ pub(in crate::ui) fn question_of<'catalog>(
             text(copy::DELETE_COMMAND_QUESTION),
             catalog.text(copy::DELETE_VERB),
         ),
+        // The panel's own two questions.
+        RowId::Board(BoardRow::Keep) => (text(BOARD_WELCOME), catalog.text(BOARD_START_KEEPING)),
+        RowId::Board(_) => (text(BOARD_CLEAR_ASK), catalog.text(BOARD_CLEAR)),
         RowId::HiveDelete => (text(copy::HIVE_DELETE_QUESTION), catalog.text(copy::DELETE_VERB)),
         _ => {
             let question = text(if model.routine_running { copy::CONFIRM_QUIT_ROUTINE_RUNNING } else { copy::CONFIRM_QUIT });
@@ -97,6 +103,11 @@ pub(in crate::ui) fn question_of<'catalog>(
 }
 
 impl SettingsView {
+    /// Whether the confirm is open on `id`.
+    pub(in crate::ui) fn confirms(&self, id: RowId) -> bool {
+        self.confirm.as_ref().is_some_and(|(row, _)| *row == id)
+    }
+
     /// Draw the confirm open on `id` in `bounds`.
     pub(in crate::ui) fn draw_inline_confirm(
         &mut self,
@@ -124,6 +135,10 @@ impl SettingsView {
                 TextAlignment::Leading,
             )?;
         }
+        let (kind, refusal) = match id {
+            RowId::Board(BoardRow::Keep) => (ButtonKind::Accent, BOARD_NOT_NOW),
+            _ => (ButtonKind::Critical, copy::CONFIRM_NO),
+        };
         let top = bounds.top + lines.len() as f32 * QUESTION_LINE + BUTTONS_GAP;
         // Focus opens on the safe answer and Enter acts on the focus, so the
         // button that acts names only its verb.
@@ -142,11 +157,11 @@ impl SettingsView {
             RowButton {
                 label: yes_label,
                 target: Target::ConfirmYes(id),
-                kind: ButtonKind::Critical,
+                kind,
                 disabled: false,
             },
         )?;
-        let no_label = catalog.text(copy::CONFIRM_NO);
+        let no_label = catalog.text(refusal);
         let no_width = button_width(context, no_label, false);
         let no = LogicalRect {
             left: yes.right + 8.0,

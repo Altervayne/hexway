@@ -123,7 +123,7 @@ impl AppState {
             plan_bars(&existing, &screens, &self.settings.effective.bars)
         };
         let specs: Vec<BarSpec> = self.bars.iter().map(|bar| bar.spec).collect();
-        let bars_change = bars_change(&specs, &plan, (&self.settings.effective, self.status.power.battery_present()));
+        let bars_change = bars_change(&specs, &plan, (&self.settings.effective, (self.status.power.battery_present(), self.modules)));
         let restyles_start = start_look != start_look_of(&self.settings.effective);
         let displays = self.displays_for(cause);
         let recolours = palette != self.settings.palette;
@@ -149,7 +149,7 @@ impl AppState {
         }
         let mut touched = Vec::with_capacity(survivors.len());
         for (bar_instance, monitor_index, bar) in &mut survivors {
-            let spec = BarSpec::from_effective(bar, &self.settings.effective, self.status.power.battery_present());
+            let spec = BarSpec::from_effective(bar, &self.settings.effective, (self.status.power.battery_present(), self.modules));
             let change = match bar_instance.restyle(spec) {
                 Ok(change) => change,
                 Err(error) => {

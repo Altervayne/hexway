@@ -7,10 +7,13 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::SettingsView;
+use super::module_rows::{BoardAction, BoardRow};
 use super::outcome::{SettingsAction, SettingsOutcome, StepRow};
 use super::rows::RowId;
+use super::target::Target;
 use crate::config::Edit;
 use crate::ui::copy::Phrase;
+use crate::ui::start::Arming;
 
 impl SettingsView {
     /// A screen row's change handed back, or its refusal said under the row.
@@ -32,6 +35,15 @@ impl SettingsView {
         }
     }
 
+    /// Ask on `row`. The focus, and its ring, open on the safe answer: Enter
+    /// acts on the focus.
+    pub(super) fn open_confirm(&mut self, row: RowId) -> SettingsOutcome {
+        self.confirm = Some((row, Arming::begin(Instant::now(), false)));
+        self.focus = Some(Target::ConfirmNo(row));
+        self.focus_visible = true;
+        SettingsOutcome::redraw(true)
+    }
+
     /// The confirm on `row` accepted, when it was armed for an input that
     /// began at `began`.
     pub(super) fn accept_confirm(&mut self, row: RowId, began: Instant) -> SettingsOutcome {
@@ -49,6 +61,8 @@ impl SettingsView {
             RowId::Quit => SettingsAction::Quit,
             RowId::Handover => SettingsAction::Handover,
             RowId::ImportConfirm => SettingsAction::ConfirmImport,
+            RowId::Board(BoardRow::Keep) => SettingsAction::Board(BoardAction::Keep(true)),
+            RowId::Board(BoardRow::Clear) => SettingsAction::Board(BoardAction::Clear),
             _ => return SettingsOutcome::redraw(true),
         };
         SettingsOutcome::action(action)

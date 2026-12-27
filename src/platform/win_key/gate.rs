@@ -79,10 +79,10 @@ mod tests {
 
     #[test]
     fn with_the_gate_open_a_win_press_windows_never_registered_is_still_not_taken() {
-        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
+        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, clipboard: false, repeat_wait: 1_200, exclusions: Vec::new() };
         let gate = HookGate { take: gate_allows(config.takes_anything(), false, || unreachable!("nothing is excluded")) };
         let key = |down, win_held| HookKey {
-            vk: VK_LWIN, down, ours: false, win_held, already_down: false, modifiers_down: WinChordMods::default(),
+            vk: VK_LWIN, down, ours: false, win_held, already_down: false, modifiers_down: WinChordMods::default(), time: 0,
         };
         let mut rules = HookRules::default();
         assert_eq!(rules.on_key(key(true, true), &config, gate), HookDirective::Pass);
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn a_key_held_from_before_win_reaches_the_system_both_ways() {
-        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
+        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, clipboard: false, repeat_wait: 1_200, exclusions: Vec::new() };
         let gate = HookGate { take: true };
         let mut rules = HookRules::default();
         let win = HookKey {
@@ -144,6 +144,7 @@ mod tests {
             win_held: true,
             already_down: false,
             modifiers_down: WinChordMods::default(),
+            time: 0,
         };
         rules.on_key(win, &config, gate);
         // Windows still holds the B pressed before Win: its repeat and release pass.
@@ -177,11 +178,11 @@ mod tests {
 
     #[test]
     fn shift_held_from_before_win_reaches_a_taken_number() {
-        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() };
+        let config = WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, clipboard: false, repeat_wait: 1_200, exclusions: Vec::new() };
         let gate = HookGate { take: true };
         let mut rules = HookRules::default();
         let modifiers_down = modifiers_down_from(false, true, rules.win_down(), true, |vk| vk == VK_SHIFT);
-        let win = HookKey { vk: VK_LWIN, down: true, ours: false, win_held: true, already_down: false, modifiers_down };
+        let win = HookKey { vk: VK_LWIN, down: true, ours: false, win_held: true, already_down: false, modifiers_down, time: 0 };
         rules.on_key(win, &config, gate);
         let three = HookKey { vk: 0x33, modifiers_down: WinChordMods::default(), ..win };
         assert_eq!(rules.on_key(three, &config, gate), HookDirective::Swallow);

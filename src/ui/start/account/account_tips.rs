@@ -1,7 +1,8 @@
 //! Start's tips, in the bar's hover card look and drawn in Start's own
 //! layer, so no window of its own ever shows or takes the focus: the whole
 //! name under a name the side panel's head trims, an icon's name, a trimmed
-//! item's whole name, a quick command's line, the reason an item is off,
+//! item's whole name, a quick command's line, the reason an item is off, the
+//! module a tile waits for,
 //! and what Gear and Power are. A tip shows after the hover card's rest
 //! while the pointer stays, at once while a side panel control has the
 //! keyboard's focus, and goes with any press, menu or field.
@@ -71,6 +72,7 @@ impl Start {
                 Some(vec![name])
             }
             Target::SideItem(_) | Target::SideIcon(..) => self.side_tip_lines(target),
+            Target::Tile(_) | Target::Inner(..) | Target::FolderItem(_) => self.tile_tip(target),
             Target::Visiting(index) => Some(vec![self.visiting_tip(index)?]),
             Target::Gear => Some(vec![self.text(HEXWAY_SETTINGS).to_owned()]),
             Target::Power => Some(vec![self.text(POWER_TIP).to_owned()]),

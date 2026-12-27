@@ -1599,6 +1599,8 @@ chip_unavailable = {chip} (unavailable here)
 # Why a row or a card waits, said in place of its help: a whole sentence.
 # Atop the Windows key card before Hexway replaces the Windows taskbar.
 works_while_replacing = Works while Hexway replaces the Windows taskbar.
+# Win+V opens Hexboard, while the switch above it is off.
+works_with_win_shortcuts = Works while Windows key shortcuts follow Hexway's bar.
 # A Windows key switch state.ini cannot keep on this PC.
 keys_not_kept = Can't be saved: Hexway cannot write state.ini on this PC.
 # Setup's handover while config.ini holds nothing to hand over.
@@ -5089,6 +5091,10 @@ win_key_start.keywords = windows key start open security warn elevated hook priv
 win_key_shortcuts.label = Windows key shortcuts follow Hexway's bar
 win_key_shortcuts.help = Win+1 to 9, Win+T and Win+B use Hexway's bar.
 win_key_shortcuts.keywords = win+1 windows key shortcuts number taskbar tray cycles
+# On the Windows taskbar page alone, while Hexboard is added.
+win_key_clipboard.label = Win+V opens Hexboard
+win_key_clipboard.help = Instead of Windows' own clipboard history.
+win_key_clipboard.keywords = win+v windows key clipboard history copies paste hexboard
 leave_win_key_to.label = Leave the Windows key to these apps
 leave_win_key_to.help = These programs keep the Windows key while in front.
 leave_win_key_to.keywords = leave windows key remote desktop virtual machine mstsc vmconnect exclusions comma separated list names paths none machines
@@ -5119,6 +5125,8 @@ win_key_hook_back = Windows stopped Hexway's Windows key shortcuts for a moment.
 # Windows removed the hook a second time within a minute: it stays off until
 # Hexway restarts (WK-12).
 win_key_hook_gone = Windows stopped Hexway's Windows key shortcuts again, so they stay off until Hexway restarts.
+# Win+V was just turned on for Hexboard, and Windows' own history is on.
+win_v_windows_history = Windows keeps its own clipboard history too, and may sync it. Hexboard does not change that.
 # {line}: the config.ini line that locks a Windows key switch off.
 win_key_locked = Set in config.ini: {line}.
 # Start stayed closed rather than open without the keyboard (WK-3).
@@ -5204,6 +5212,9 @@ switch_to = Switch to
 # The button on a picked colour's "Copied" line that opens the colour history
 # window.
 history = History
+# The button on the line about a shortcut a module took, which opens Settings
+# on its Keyboard page.
+keyboard = See shortcuts
 
 [watch]
 # Said when the watched window closed before its line's Switch to.
@@ -6604,7 +6615,27 @@ units = Units
 no_match = No match
 
 [settings.page]
-screen_tools = Modules
+modules = Modules
+
+[settings.modules]
+# The Modules page: a card per module. Hexpick, Hexsnap, Hexspan and Hexboard
+# are names, never translated.
+hexboard = Keeps what you copy, encrypted on this PC.
+# On a module's card: it is there; its button opens its page.
+added = Added
+settings = Settings
+# On the card of a module that is not added: the button, and what it shows.
+how = How to add it
+# {module}: the module's name. "Hexway Setup" is the file that installs Hexway.
+steps = Run the Hexway Setup file again and tick {module}. Your settings and saved files stay.
+# Atop the page when the file that lists the modules cannot be read.
+unread = Hexway could not read which modules you added, so some may show as not added. Running the Hexway Setup file again fixes this.
+
+[settings.row]
+# The cards, as search shows them; the help is also the page's first line.
+module_cards.label = Add a module
+module_cards.help = Add them now or later, and keep only the ones you use.
+module_cards.keywords = modules add install remove extra tools hexpick hexsnap hexspan hexboard
 
 [settings.group]
 hexpick = Hexpick
@@ -6982,6 +7013,12 @@ link_words = link, links
 file_words = file, files
 # The whole panel while nothing was kept yet, and when a search finds nothing.
 nothing = Nothing here yet. Copy something and it will show up.
+# The same while recording is off.
+nothing_off = Nothing here.
+# The line over the list while recording is off, and its button, which asks
+# first.
+off = Copies are not kept.
+turn_on = Turn on
 no_match = Nothing matches. Esc clears the search.
 # In place of the list while it has not come after a moment.
 late = Your clipboard history is taking a while to open.
@@ -7081,6 +7118,10 @@ never_done = No more copies kept from {app}.
 never_failed = That could not be saved. Nothing changed.
 # The settings file could not be written; nothing already kept was removed.
 never_unsaved = Not saved: it holds until Hexway closes.
+# On the status line: the answer about keeping copies did not reach the file.
+off_unsaved = Hexboard stays off until Hexway closes: your answer could not be saved.
+# The same after a yes.
+on_unsaved = Hexboard keeps copies until Hexway closes: your answer could not be saved.
 # The question before the history is cleared, its choice and its button.
 clear_ask = Clear the history? Pinned items stay.
 # The same question once the choice below is ticked.
@@ -7341,3 +7382,158 @@ yesterday = yesterday
 # be translated: Hexpick, Hexsnap, Hexspan. {module}: one such name.
 not_added = {module} is not added.
 history_needs = The history needs Hexpick, Hexsnap or Hexspan.
+# The same as a reason among other words: no full stop. {module}: one such name.
+not_added_reason = {module} is not added
+# The same on a tile and on the quick ring's plates: room for few words.
+not_added_short = Not added
+# The link to a module's card in Settings, after "Hexsnap is not added.".
+show_card = Show its card
+# Said once when a module added again takes a shortcut a hive or a routine
+# had. {module}: its name; {chord}: the keys, such as Ctrl+Shift+S; {name}: the
+# hive's or the routine's name.
+took_shortcut = {module} is added and uses {chord}, so it no longer works for {name}.
+# The same for more than one shortcut.
+took_shortcuts = The modules you added took several of your shortcuts.
+
+[settings.hotkey]
+# {chord}: the shortcut pressed.
+held_by_board = {chord} already opens the clipboard history.
+# Hexboard's shortcut, as a refusal and the history name it.
+board_step = Clipboard history
+
+[settings.shortcut_list]
+group_hexboard = Hexboard
+holder_board = Hexboard: Clipboard history
+# Hexboard's shortcut in the list, and what it does.
+board_hotkey = Open the clipboard history
+board_hotkey_help = Opens and closes Hexboard's panel.
+
+[action]
+# Start's results, while Hexboard records and while it is paused.
+pause_clipboard = Pause clipboard history
+resume_clipboard = Resume clipboard history
+# The line under "Clipboard history" in Start's results while nothing is kept:
+# before the person has answered whether to keep it, and once they said no.
+clipboard_welcome_note = Off. Opens the welcome.
+clipboard_off_note = Off. Copies are not kept.
+
+[settings.group]
+# Hexboard is a name, not translated. Then the groups of its page.
+hexboard = Hexboard
+board_keeping = Keeping
+board_length = How long
+board_privacy = Privacy
+board_apps = Apps never kept
+board_storage = Storage
+
+[settings.row]
+# Hexboard's page. Hexboard is the module that keeps the clipboard history.
+board_keep.label = Keep clipboard history
+board_keep.help = Stays on this PC. Encrypted for your Windows account.
+board_keep.off = Off. New copies are not kept.
+board_keep.keywords = clipboard history record copies copy paste hexboard win v turn on off keep start stop
+board_shortcut.label = Shortcut
+board_shortcut.help = Opens the panel from anywhere.
+board_shortcut.keywords = clipboard history hexboard hotkey keyboard keys chord open panel win v
+board_opens.label = Clipboard history opens
+board_opens.help = For the side panel and Start.
+board_opens.keywords = clipboard history opens windows hexboard panel start side action win v
+board_opens.step = Clipboard history opens
+board_images.label = Keep images
+board_images.help = Pictures and screenshots you copy.
+board_images.keywords = clipboard history images pictures screenshots copy kinds
+board_images.step = Keep images
+board_files.label = Keep files
+board_files.help = Where copied files are, not a copy of them.
+board_files.keywords = clipboard history files folders paths copy kinds explorer
+board_files.step = Keep files
+board_formatting.label = Keep formatting
+board_formatting.help = Off keeps the words alone.
+board_formatting.keywords = clipboard history formatting rich text fonts bold tables plain copy kinds
+board_formatting.step = Keep formatting
+board_items.label = Keep the last
+board_items.help = How many items. The oldest go first.
+board_items.keywords = clipboard history limit number items most oldest size
+board_items.step = Items kept
+board_age.label = Keep for
+board_age.help = Pinned items are never removed by these.
+board_age.keywords = clipboard history age days expire delete automatic retention pinned
+board_age.step = Time kept
+# Under the limit that was lowered. {count}: how many items.
+board_past_limits[one] = {count} item goes once you agree in Hexboard.
+board_past_limits[other] = {count} items go once you agree in Hexboard.
+board_pause.label = Pause
+board_pause.help = Nothing is kept while paused.
+board_pause.waits = Nothing to pause: copies are not kept.
+board_pause.keywords = clipboard history pause resume suspend stop private incognito
+board_previews.label = Hide previews
+board_previews.help = Items show what they are, not what they hold.
+board_previews.keywords = clipboard history previews hide presenting presentation screen sharing private
+board_previews.step = Hide previews
+board_windows_on.label = Windows keeps its own history
+board_windows_on.help = It may sync to other devices. Clearing Hexboard leaves it.
+board_windows_on.keywords = windows clipboard history win v sync cloud devices
+board_windows_off.label = Windows' clipboard history is off
+board_windows_off.help = Hexboard needs nothing from it.
+board_windows_off.keywords = windows clipboard history win v sync cloud devices
+board_running.label = Hexboard keeps nothing while Hexway is closed.
+board_running.keywords = clipboard history running closed quit missed
+board_apps.label = Apps left out
+board_apps.keywords = clipboard history exclude apps never keep password manager ignore block list
+# An app's button in the list, and what the list says while it is empty.
+board_apps.remove = Remove
+board_apps.none = No app is left out.
+# The step Undo names. {app}: the app's name.
+board_apps.removed = Keep copies from {app} again
+board_add_app.label = Leave out an app
+board_add_app.help = The whole app: a browser's private windows cannot be left out alone.
+board_add_app.keywords = clipboard history exclude add app never keep browser private window password manager
+# The apps with a window open, each with its button, or the line with none.
+board_open_apps.label = Open now
+board_open_apps.keywords = clipboard history exclude running open apps windows
+board_open_apps.add = Add
+board_open_apps.none = No other app is open.
+board_browse.label = Another app
+board_browse.help = Pick its program, a file ending in .exe.
+board_browse.keywords = clipboard history exclude browse program exe file
+# The file picked is not one.
+board_browse.refused = That file is not a program, so nothing was added.
+board_stored.label = What is stored
+board_stored.keywords = clipboard history storage space used size clear erase delete items
+# {count}: how many items; {size}: as 38 MB.
+board_stored.now[one] = {count} item, {size}.
+board_stored.now[other] = {count} items, {size}.
+board_stored.none = Nothing stored.
+# Until the list was read.
+board_stored.not_read = Not read yet.
+
+[settings.choice]
+# What the clipboard history opens in.
+board_opens.hexboard = Hexboard
+board_opens.windows = Windows
+# How many items are kept.
+board_items.twenty = 20
+board_items.fifty = 50
+board_items.hundred = 100
+board_items.two_hundred = 200
+board_items.five_hundred = 500
+# How long an item is kept.
+board_age.day = 1 day
+board_age.week = 7 days
+board_age.month = 30 days
+board_age.quarter = 90 days
+board_age.always = Always
+# How long recording pauses: not, for a time, or until it is resumed.
+board_pause.off = Off
+board_pause.half_hour = 30 min
+board_pause.hour = 1 hour
+board_pause.resumed = Until resumed
+# When previews hide.
+board_previews.presenting = While presenting
+board_previews.always = Always
+board_previews.never = Never
+
+[settings.button]
+board_add_app = Add an app...
+board_browse = Browse...
+board_clear = Clear history...

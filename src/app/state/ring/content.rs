@@ -17,6 +17,7 @@ use crate::locale::Catalog;
 use crate::platform::PathPresence;
 use crate::render::DpiScale;
 use crate::ring::{Leaf, Slot};
+use crate::ui::copy::{NOT_ADDED_SHORT, not_added_reason};
 use crate::ui::{
     RingFace, RingIcon, TileGlyph, button_face, choose_ring_items, ring_back, ring_face, ring_icon_requests,
     second_ring_face,
@@ -143,6 +144,7 @@ impl AppState {
             apps_known: self.apps.is_known(),
             probed,
             sessions: self.account_view().sessions,
+            not_added: self.modules.others(),
         }
     }
 
@@ -189,8 +191,13 @@ impl AppState {
             Some(RingTarget::Tile(TileTarget::Builtin(token))) => ring_face(named(), target, action_named(token)),
             _ => ring_face(named(), target, None),
         };
-        if let ItemState::Off(why) = known.state_of(target, target_path) {
-            face.why = Some(catalog.text(why).to_owned());
+        match known.state_of(target, target_path) {
+            ItemState::Off(why) => face.why = Some(catalog.text(why).to_owned()),
+            ItemState::NotAdded(module) => {
+                face.why = Some(catalog.text(NOT_ADDED_SHORT).to_owned());
+                face.tip_why = Some(not_added_reason(module).render(catalog));
+            }
+            ItemState::Ready | ItemState::NotKnown => {}
         }
         face
     }

@@ -31,7 +31,7 @@ use crate::render::{
     Color, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::motion::CHIP;
-use crate::ui::{LineOffer, RunChip, RunChipAction};
+use crate::ui::{LineOffer, Page, RunChip, RunChipAction};
 
 /// How long a line stays on the run chip.
 pub(super) const LINE_SHOWN_FOR: std::time::Duration = std::time::Duration::from_secs(5);
@@ -227,6 +227,16 @@ impl AppState {
                 self.runs.runner.close();
                 self.after_runner_input(Vec::new());
                 self.open_history_from_run_chip();
+            }
+            Some(RunChipAction::Keyboard) => {
+                self.runs.runner.close();
+                self.after_runner_input(Vec::new());
+                self.open_settings_on(Page::Keyboard);
+            }
+            Some(RunChipAction::ModuleCard(module)) => {
+                self.runs.runner.close();
+                self.after_runner_input(Vec::new());
+                self.open_module_card(module);
             }
             Some(action) => self.answer_run(action),
             None if redraw => self.redraw_run_chip(),

@@ -46,6 +46,7 @@ pub(super) enum Target {
     More,
     /// The buttons of the lines under the head.
     Resume,
+    TurnOn,
     Told,
     Held { remove: bool },
     /// The line with the Undo, and its button.
@@ -223,14 +224,14 @@ impl BoardPanel {
             Target::Pause => self.toggle_head_menu(MenuOf::Pause),
             Target::Eye => asking(BoardAct::ToggleHidden),
             Target::More => self.toggle_head_menu(MenuOf::More),
-            Target::Resume | Target::Told | Target::Held { .. } => self.answer_line(target),
+            Target::Resume | Target::TurnOn | Target::Told | Target::Held { .. } => self.answer_line(target),
             Target::Toast => PanelOutcome::redraw(false),
             Target::Undo => asking(BoardAct::Undo),
             Target::Entry(index) => self.do_line(index),
             Target::Tick => self.tick_ask(),
             Target::Cancel => self.cancel_ask(),
             Target::Accept => self.click_ask(self.acts.pressed_at),
-            Target::NotNow => PanelOutcome::closing(None),
+            Target::NotNow => asking(BoardAct::NotNow),
             Target::StartKeeping => self.agree(self.acts.pressed_at),
         }
     }

@@ -61,6 +61,8 @@ pub(super) enum HotkeyUse {
     Pick,
     /// Open Hexsnap; close it while it is open, or stop its delay.
     Snap,
+    /// Open the clipboard history's panel, or close it while it is open.
+    Clipboard,
 }
 
 /// A registered hive or put-back hotkey.

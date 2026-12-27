@@ -7,6 +7,7 @@
 //! as Explorer copies one: a file drop list, never the file's bytes.
 
 pub(super) mod reach;
+pub(super) mod windows_history;
 
 // -- Std Imports --
 use std::os::windows::ffi::OsStrExt;

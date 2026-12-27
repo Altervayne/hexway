@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::input_tests::{action, action_at, centre, click, panel_of, row, rows};
 use super::{HistoryFeed, HistoryPanel, RowAct, layout};
+use crate::config::ModuleSet;
 use crate::render::DpiScale;
 use crate::ui::status::panel_input::{PanelAction, PanelKey, PanelPointer};
 
@@ -89,12 +90,12 @@ fn a_panel_opened_from_the_keyboard_has_its_first_row_ringed_at_once_or_when_the
     let mut empty = panel_of(Vec::new());
     empty.focus_first_row();
     assert_eq!(empty.focus, None, "nothing to ring yet");
-    assert!(empty.set_feed(HistoryFeed { rows: rows(), capture_key: None }));
+    assert!(empty.set_feed(HistoryFeed { rows: rows(), capture_key: None, not_added: ModuleSet::NONE }));
     assert_eq!((empty.focus, empty.ring), (Some(0), true), "the first row takes it once there is one");
     let mut touched = panel_of(Vec::new());
     touched.focus_first_row();
     touched.on_key(PanelKey::Down);
-    touched.set_feed(HistoryFeed { rows: rows(), capture_key: None });
+    touched.set_feed(HistoryFeed { rows: rows(), capture_key: None, not_added: ModuleSet::NONE });
     assert_eq!(touched.focus, None, "a key pressed since cancels the wait");
 }
 

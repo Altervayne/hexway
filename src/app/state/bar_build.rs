@@ -23,7 +23,7 @@ impl AppState {
     /// later reconcile, since the one it replaces is gone. A render failure goes
     /// to the device-lost check.
     pub(super) fn add_bar(&mut self, screen: &KnownScreen, bar: &EffectiveBar) {
-        let spec = BarSpec::from_effective(bar, &self.settings.effective, self.status.power.battery_present());
+        let spec = BarSpec::from_effective(bar, &self.settings.effective, (self.status.power.battery_present(), self.modules));
         match BarInstance::new(&self.render_device, screen, (spec, dock_hides(bar)), self.catalog()) {
             Ok(mut bar_instance) => {
                 bar_instance.show_recording(self.screen_tool.shows_dot());

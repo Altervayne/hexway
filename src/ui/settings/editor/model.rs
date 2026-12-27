@@ -6,7 +6,7 @@
 //! carried across each new model.
 
 // -- Crate Imports --
-use crate::config::{EditorRecords, RecordKeys, RoutineEntries};
+use crate::config::{EditorRecords, Module, RecordKeys, RoutineEntries};
 use crate::locale::TextKey;
 
 pub use super::editor_view::{DraftKind, EditorView, HiveListing};
@@ -80,6 +80,8 @@ pub struct HiveChoice {
 pub struct ActionChoice {
     pub token: &'static str,
     pub name: TextKey,
+    /// The module it needs, while that is not added.
+    pub not_added: Option<Module>,
 }
 
 /// Everything the editors show.

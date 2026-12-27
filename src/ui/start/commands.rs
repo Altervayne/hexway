@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::{Start, StartAction, StartOutcome, StartRun};
-use crate::config::{LauncherEntry, TileTarget};
+use crate::config::{LauncherEntry, Module, ModuleSet, TileTarget};
 use crate::render::Glyph;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 use crate::ui::run_chip::RoutineProgress;
@@ -124,6 +124,8 @@ pub struct CommandContent {
     pub recent: Vec<TileTarget>,
     /// The paths the commands open that were last found to be folders.
     pub folders: Vec<String>,
+    /// The modules not added: what needs one shows dimmed, and says so.
+    pub not_added: ModuleSet,
     /// The `config.ini` launchers, for what a launcher's tile opens.
     pub launchers: Vec<LauncherEntry>,
 }
@@ -134,6 +136,14 @@ impl CommandContent {
         self.commands
             .iter()
             .find(|command| command.target == *target)
+    }
+
+    /// The module `command`'s action waits for, not added.
+    pub(super) fn lacks(&self, command: &StartCommand) -> Option<Module> {
+        match command.kind {
+            CommandKind::Action(Some(action)) => action.needs().lacks(self.not_added),
+            _ => None,
+        }
     }
 
     /// The glyph `command` shows: a folder for one that opens a folder.
@@ -237,10 +247,16 @@ impl Start {
     }
 
     /// What activating a quick command or a routine does: a search types its
-    /// query here and runs nothing; anything else is asked of the
-    /// application.
+    /// query here and runs nothing; an action whose module is not added goes
+    /// straight to where that is said, asking and remembering nothing;
+    /// anything else is asked of the application.
     pub fn run_command(&mut self, target: &TileTarget) -> StartOutcome {
         let action = match self.runs.commands.find(target) {
+            Some(StartCommand { kind: CommandKind::Action(Some(action)), .. })
+                if action.needs().lacks(self.runs.commands.not_added).is_some() =>
+            {
+                StartAction::Run(StartRun::Quick(*action))
+            }
             Some(command) => match &command.search {
                 Some(query) => {
                     let query = query.clone();

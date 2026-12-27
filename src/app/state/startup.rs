@@ -33,7 +33,7 @@ use super::unmatched_monitors::unmatched_monitor_report;
 use super::window_tracking::WindowTracking;
 use crate::app::carried_language::carried_language;
 use crate::app::module_history::{StoreFolders, WriterHands};
-use crate::app::module_presence::InstalledModules;
+use crate::app::module_presence::{InstalledModules, RecordHealth};
 use crate::app::standalone::AppRole;
 use crate::app::workers::WorkerSupervisor;
 use crate::config::{History, StoreSource, SystemIdSource};
@@ -80,7 +80,7 @@ impl AppState {
             bars.push(BarInstance::new(
                 &render_device,
                 &known[bar.screen_index],
-                (BarSpec::from_effective(bar, &settings.effective, power.battery.is_some()), dock_hides(bar)),
+                (BarSpec::from_effective(bar, &settings.effective, (power.battery.is_some(), role.modules(installed.set))), dock_hides(bar)),
                 language.catalog,
             )?);
         }
@@ -97,6 +97,7 @@ impl AppState {
             settings,
             role,
             modules: role.modules(installed.set),
+            record_unread: installed.health == RecordHealth::Unreadable,
             main_screen,
             topology_settling: false,
             settle_keeps_start: false,
@@ -137,7 +138,8 @@ impl AppState {
             screens,
             takeover: Default::default(),
             tray: Default::default(),
-            module_history: ModuleHistoryApp::new(StoreFolders::local(), WriterHands::SYSTEM),
+            // A module's own program lists its own whatever the record says.
+            module_history: ModuleHistoryApp::new(StoreFolders::local(), WriterHands::SYSTEM).listing(installed.set.and(role.modules(installed.set))),
             hexboard: super::hexboard::HexboardSide::starting(role, installed),
             workers: WorkerSupervisor::new(),
             hotkey: None,

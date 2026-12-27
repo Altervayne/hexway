@@ -44,6 +44,7 @@ fn sources() -> ShortcutSources<'static> {
         measure_stored: HotkeySetting::Off,
         pick_stored: HotkeySetting::Off,
         snap: None,
+        clipboard: HotkeySetting::Off,
         print_screen: false,
         print_screen_owner: PrintScreenOwner::Free,
         hives: Vec::new(),
@@ -58,7 +59,7 @@ fn name_of(target: &HotkeyTarget) -> String {
     }
 }
 
-const WIN_HELD: WinTaken = WinTaken { tap: true, chords: true };
+const WIN_HELD: WinTaken = WinTaken { tap: true, chords: true, clipboard: true };
 
 fn lines(sources: &ShortcutSources, refusals: &RefusalBook, quiet: bool) -> Vec<ShortcutLine> {
     shortcut_lines(sources, refusals, (quiet, WIN_HELD), &name_of)
@@ -75,16 +76,30 @@ fn the_windows_key_chords_the_hook_takes_are_listed_under_hexway_and_wait_when_l
             .collect()
     };
     let held = win(&lines(&sources(), &RefusalBook::default(), false));
-    let keys = [WinKey::Tap, WinKey::Number, WinKey::Tray, WinKey::Taskbar, WinKey::QuickLink];
+    let keys = [WinKey::Tap, WinKey::Number, WinKey::Tray, WinKey::Taskbar, WinKey::QuickLink, WinKey::ClipboardHistory];
     assert_eq!(held.iter().map(|(key, _)| *key).collect::<Vec<_>>(), keys, "one line for each chord the hook names");
     assert!(held.iter().all(|(_, state)| *state == LineState::Working));
-    let tap_only = WinTaken { tap: true, chords: false };
+    let tap_only = WinTaken { tap: true, chords: false, clipboard: false };
     let partly = win(&shortcut_lines(&sources(), &RefusalBook::default(), (false, tap_only), &name_of));
     assert_eq!(partly[0].1, LineState::Working, "the key alone follows its own switch");
     assert!(partly[1..].iter().all(|(_, state)| *state == LineState::WaitsForWindows));
     let all = lines(&sources(), &RefusalBook::default(), false);
-    let hexway = all.iter().filter(|line| matches!(line.source, LineSource::Win(_)));
-    assert!(hexway.clone().all(|line| line.group == ListGroup::Hexway) && hexway.count() == 5);
+    let groups = |group| all.iter().filter(|line| line.group == group && matches!(line.source, LineSource::Win(_))).count();
+    assert_eq!((groups(ListGroup::Hexway), groups(ListGroup::Hexboard)), (5, 1));
+}
+
+#[test]
+fn win_v_follows_its_own_switch_and_has_no_line_without_hexboard() {
+    let line = |sources: &ShortcutSources, clipboard| {
+        let taken = WinTaken { clipboard, ..WIN_HELD };
+        let all = shortcut_lines(sources, &RefusalBook::default(), (false, taken), &name_of);
+        all.into_iter().find(|line| line.source == LineSource::Win(WinKey::ClipboardHistory)).map(|line| line.state)
+    };
+    assert_eq!(line(&sources(), true), Some(LineState::Working));
+    assert_eq!(line(&sources(), false), Some(LineState::WaitsForWindows), "the other chords taken all the same");
+    let mut without = sources();
+    without.modules = without.modules.without(crate::config::Module::Hexboard);
+    assert_eq!(line(&without, false), None);
 }
 
 fn of(lines: &[ShortcutLine], target: &HotkeyTarget) -> ShortcutLine {
@@ -202,13 +217,14 @@ fn every_shortcut_is_listed_once_in_the_group_of_its_owner() {
     assert_eq!(group(HotkeyTarget::Measure), ListGroup::Hexspan);
     assert_eq!(group(HotkeyTarget::Pick), ListGroup::Hexpick);
     assert_eq!(group(HotkeyTarget::Snap), ListGroup::Hexsnap);
+    assert_eq!(group(HotkeyTarget::Clipboard), ListGroup::Hexboard);
     assert_eq!(of(&all, &HotkeyTarget::Hive("work".to_owned())).source.clone(), LineSource::Hotkey {
         target: HotkeyTarget::Hive("work".to_owned()),
         name: Some("WORK".to_owned()),
         hotkey: HotkeySetting::Off,
     });
     let hotkeys = all.iter().filter(|line| line.target().is_some()).count();
-    assert_eq!(hotkeys, 12, "ten globals, a hive and a routine; Print Screen's switch is no chord");
+    assert_eq!(hotkeys, 13, "eleven globals, a hive and a routine; Print Screen's switch is no chord");
     let win = all.iter().filter(|line| matches!(line.source, LineSource::Win(_))).count();
     let fixed = all.len() - hotkeys - win;
     let tool = |scope: ToolScope| TOOL_KEYS.iter().filter(|def| def.scope == Scope::Tool(scope)).count();

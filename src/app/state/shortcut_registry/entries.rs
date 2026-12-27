@@ -46,6 +46,8 @@ pub(in crate::app::state) struct ShortcutSources<'state> {
     /// Hexsnap's Print Screen switch, and who Windows' option gives the key.
     pub(in crate::app::state) print_screen: bool,
     pub(in crate::app::state) print_screen_owner: PrintScreenOwner,
+    /// Hexboard's chord as its open settings hold it.
+    pub(in crate::app::state) clipboard: HotkeySetting,
     /// Each hive's id and chord, in store order.
     pub(in crate::app::state) hives: Vec<(&'state str, HotkeySetting)>,
     pub(in crate::app::state) routines: Vec<RoutineSource<'state>>,
@@ -54,8 +56,8 @@ pub(in crate::app::state) struct ShortcutSources<'state> {
 /// What registration reads beyond the settings files: the modules added,
 /// whether Hexway holds
 /// the tray, whether some screen has a dock, Hexspan's and Hexpick's chords as
-/// the screen tools last read them, and Print Screen's switch and Windows'
-/// option as last read.
+/// the screen tools last read them, Print Screen's switch and Windows'
+/// option as last read, and Hexboard's chord.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app::state) struct LiveFacts {
     pub(in crate::app::state) modules: ModuleSet,
@@ -66,6 +68,7 @@ pub(in crate::app::state) struct LiveFacts {
     pub(in crate::app::state) snap: Option<HotkeyChord>,
     pub(in crate::app::state) print_screen: bool,
     pub(in crate::app::state) print_screen_owner: PrintScreenOwner,
+    pub(in crate::app::state) clipboard: HotkeySetting,
 }
 
 impl<'state> ShortcutSources<'state> {
@@ -95,6 +98,7 @@ impl<'state> ShortcutSources<'state> {
             snap: live.snap,
             print_screen: live.print_screen,
             print_screen_owner: live.print_screen_owner,
+            clipboard: live.clipboard,
             hives: store.hives().iter().map(|hive| (hive.id.as_str(), hive.hotkey)).collect(),
             routines: store
                 .start()
@@ -133,6 +137,7 @@ pub(super) fn is_added(shortcut: GlobalShortcut, modules: ModuleSet) -> bool {
         GlobalShortcut::Measure => modules.has(Module::Hexspan),
         GlobalShortcut::Pick => modules.has(Module::Hexpick),
         GlobalShortcut::Capture | GlobalShortcut::Snap => modules.has(Module::Hexsnap),
+        GlobalShortcut::Clipboard => modules.has(Module::Hexboard),
         GlobalShortcut::History => modules.shares(ModuleSet::WITH_HISTORY),
         GlobalShortcut::Start
         | GlobalShortcut::PutBack
@@ -177,6 +182,7 @@ pub(in crate::app::state) fn entries(sources: &ShortcutSources) -> Vec<ShortcutE
             }
             // Print Screen alone is no chord: it neither holds nor takes one.
             GlobalShortcut::Snap => {}
+            GlobalShortcut::Clipboard => entries.push(plain(HotkeyTarget::Clipboard, sources.clipboard)),
             GlobalShortcut::Hive => entries.extend(
                 sources.hives.iter().map(|(id, hotkey)| plain(HotkeyTarget::Hive((*id).to_owned()), *hotkey)),
             ),
@@ -205,6 +211,7 @@ pub(in crate::app::state) fn usage_of(target: HotkeyTarget) -> Option<HotkeyUse>
         HotkeyTarget::Measure => Some(HotkeyUse::Measure),
         HotkeyTarget::Pick => Some(HotkeyUse::Pick),
         HotkeyTarget::Snap => Some(HotkeyUse::Snap),
+        HotkeyTarget::Clipboard => Some(HotkeyUse::Clipboard),
         HotkeyTarget::Hive(id) => Some(HotkeyUse::Hive(id)),
         HotkeyTarget::Routine(id) => Some(HotkeyUse::Routine(id)),
     }
@@ -222,6 +229,7 @@ pub(in crate::app::state) fn target_of(usage: &HotkeyUse) -> HotkeyTarget {
         HotkeyUse::Measure => HotkeyTarget::Measure,
         HotkeyUse::Pick => HotkeyTarget::Pick,
         HotkeyUse::Snap => HotkeyTarget::Snap,
+        HotkeyUse::Clipboard => HotkeyTarget::Clipboard,
         HotkeyUse::Hive(id) => HotkeyTarget::Hive(id.clone()),
         HotkeyUse::Routine(id) => HotkeyTarget::Routine(id.clone()),
     }

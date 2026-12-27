@@ -8,6 +8,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::answer_save::OwedAnswer;
+use super::board_page::BoardPage;
 use super::consent::Consent;
 use super::delete_hold::Removals;
 use super::history_model::HistoryModel;
@@ -19,7 +21,8 @@ use super::person_acts::{ActOutcome, LeftCopy};
 use super::record_retry::RecordRetry;
 use super::store_worker::StoreWorker;
 use crate::app::standalone::AppRole;
-use crate::config::{Exclusion, HexboardSettings, Pause};
+use crate::config::{Exclusion, HexboardSettings, HotkeySetting, Pause};
+use crate::ui::BoardPause;
 use crate::platform::{Captures, ClipboardWatch, WatchOrder, WatchRefused, WatchRules, WriteAnswer, WriteOrder};
 
 /// A running watch, as the host drives it.
@@ -123,6 +126,8 @@ pub(in crate::app::state) struct HexboardSide {
     pub(super) save_armed: bool,
     /// The apps left out whose exclusion is not known to be saved yet.
     pub(super) leaving: Vec<Leaving>,
+    /// The person's last answer about recording, until the file holds it.
+    pub(super) answer_owed: Option<OwedAnswer>,
     /// What the panel's removals wait for.
     pub(super) removals: Removals,
     /// What became of the person's acts and is not said yet.
@@ -131,6 +136,12 @@ pub(in crate::app::state) struct HexboardSide {
     pub(super) withheld: Option<u32>,
     /// The last copy left out for its size.
     pub(super) too_large: Option<LeftCopy>,
+    /// The shortcut last registered for.
+    pub(super) hotkey: Option<HotkeySetting>,
+    /// Whether the Windows key's hook was last told Win+V is Hexboard's.
+    pub(super) win_v: bool,
+    /// What Hexboard's page in Settings last showed.
+    pub(super) page: BoardPage,
     /// What the panel keeps of its own.
     pub(super) board: BoardSide,
     /// The list as the store last gave it.
@@ -139,6 +150,8 @@ pub(in crate::app::state) struct HexboardSide {
     pub(super) pause: Option<Pause>,
     /// The timed pause last looked at, as this run times it.
     pub(super) timed_pause: Option<TimedPause>,
+    /// The length last asked for in this run.
+    pub(super) asked_pause: Option<BoardPause>,
     /// A pause the file does not hold, since it could not be saved.
     pub(super) unsaved_pause: Option<Pause>,
     /// A quit began: the watch is ending and no other starts.
@@ -288,7 +301,7 @@ mod tests {
     }
 
     fn recording() -> HexboardSettings {
-        HexboardSettings { capture: true, ..HexboardSettings::default() }
+        HexboardSettings { capture: true, answered: true, ..HexboardSettings::default() }
     }
 
     fn follow(side: &mut HexboardSide, calls: &Calls, rules: Option<WatchRules>) {

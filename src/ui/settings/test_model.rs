@@ -56,6 +56,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         undo_label: None,
         redo_label: None,
         screen_tools: Default::default(),
+        modules: crate::ui::settings::ModulesModel::new(crate::config::ModuleSet::ALL, false, false),
         version: "1.0.0".to_owned(),
         routine_running: false,
         installed: false,

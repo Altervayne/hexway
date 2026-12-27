@@ -175,7 +175,7 @@ impl AppState {
                 panel_row(history_row(item, entry.and_then(|entry| known.state_of(&entry.id)), thumb, &facts))
             })
             .collect();
-        HistoryFeed { rows, capture_key: self.capture_key_text() }
+        HistoryFeed { rows, capture_key: self.capture_key_text(), not_added: self.module_history.known.not_added() }
     }
 
     /// The device pixels a picture is decoded for at the status window's

@@ -19,7 +19,6 @@ use super::target::Target;
 use super::values::{choice_step, option_edits, toggle_edit};
 use crate::config::{AccentSeed, Edit};
 use crate::ui::copy::Phrase;
-use crate::ui::start::Arming;
 
 impl SettingsView {
     /// Activate `target`; `began` is when the input that activates it began.
@@ -38,7 +37,7 @@ impl SettingsView {
         let hooked = self.editor_activate(target, began).or_else(|| self.setup_activate(target));
         let hooked = hooked.or_else(|| self.status_activate(target)).or_else(|| self.taskbar_activate(target));
         let hooked = hooked.or_else(|| self.shortcut_list_activate(target)).or_else(|| self.ring_activate(target));
-        if let Some(outcome) = hooked.or_else(|| self.screen_tools_activate(target)) {
+        if let Some(outcome) = hooked.or_else(|| self.module_activate(target)) {
             return outcome;
         }
         let act = SettingsOutcome::action;
@@ -195,6 +194,7 @@ impl SettingsView {
             // The ways around answer in `navigation_activate` above.
             Target::Back
             | Target::Nav(_)
+            | Target::Fold(_)
             | Target::Crumb(_)
             | Target::Link(..)
             | Target::TrialKeep
@@ -214,6 +214,7 @@ impl SettingsView {
             | Target::SeedTrack(..)
             | Target::History(_)
             | Target::Ring(_)
+            | Target::ModuleButton(_)
             | Target::Converter(_)
             | Target::ModulesHistory(_) => SettingsOutcome::unchanged(),
             Target::UseColour(row, colour) => self.use_colour(row, colour),
@@ -244,12 +245,7 @@ impl SettingsView {
                 None => SettingsOutcome::unchanged(),
             },
             _ if spec_of(row).is_some_and(|spec| matches!(spec.control, Control::Confirm(_))) => {
-                // The focus, and its ring, open on the safe answer: Enter
-                // acts on the focus.
-                self.confirm = Some((row, Arming::begin(Instant::now(), false)));
-                self.focus = Some(Target::ConfirmNo(row));
-                self.focus_visible = true;
-                SettingsOutcome::redraw(true)
+                self.open_confirm(row)
             }
             _ => SettingsOutcome::unchanged(),
         }

@@ -8,22 +8,19 @@
 mod beyond;
 mod group_draw;
 mod head_draw;
+mod result_draw;
 mod scope_draw;
 
 // -- Crate Imports --
 use super::SettingsView;
-use super::copy;
 use super::layout::{Block, LayoutInput, lay_out};
-use super::page_words::{row_help, row_label};
-use super::row_rule::revealer;
-use super::target::Target;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment,
+    Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment,
     TextStyle,
 };
-use crate::ui::glyphs::{glyph_edit, glyph_set};
+use crate::ui::glyphs::glyph_set;
 pub(in crate::ui) use beyond::Beyond;
 use beyond::on_screen;
 use scope_draw::ScopeBand;
@@ -85,6 +82,7 @@ impl SettingsView {
         {
             self.scroll = row.bounds.top - shown;
         }
+        self.reveal_module_card();
         self.reveal_band_line();
         self.reveal_ring_line(measure);
         self.scroll = self.scroll.clamp(0.0, self.scroll_limit());
@@ -202,8 +200,8 @@ impl SettingsView {
             Block::Condition { bounds, row, reason, lines } => {
                 self.draw_condition(context, palette, (shifted(*bounds, by), lines), (*row, *reason))?;
             }
-            Block::Group { bounds, title, sheet, logo } => {
-                self.draw_group(context, palette, (shifted(*bounds, by), title), (*sheet, *logo))?;
+            Block::Group { bounds, title, sheet } => {
+                self.draw_group(context, palette, (shifted(*bounds, by), title), *sheet)?;
             }
             Block::Sheet(sheet) => self.draw_sheet(context, palette, sheet, by)?,
             Block::Card { bounds, scope } => {
@@ -215,65 +213,8 @@ impl SettingsView {
             }
             Block::Row(row) => self.draw_row(context, palette, row, by)?,
             Block::Shortcuts(part) => self.draw_shortcut_block(context, palette, part, by)?,
-            Block::Result { bounds, index, hit } => {
-                let bounds = shifted(*bounds, by);
-                let target = Target::Result(*index);
-                if self.hover == Some(target) || self.shows_focus(target) {
-                    let plate = LogicalRect {
-                        left: bounds.left + 4.0,
-                        top: bounds.top + 4.0,
-                        right: bounds.right - 4.0,
-                        bottom: bounds.bottom - 4.0,
-                    };
-                    context.fill_shape(
-                        &self.plate(plate, 6.0),
-                        Fill::Solid(palette.surface_control),
-                    )?;
-                }
-                let label = LogicalRect {
-                    left: bounds.left + 16.0,
-                    top: bounds.top + 8.0,
-                    right: bounds.right - 40.0,
-                    bottom: bounds.top + 28.0,
-                };
-                let catalog = self.catalog;
-                let path = catalog.fill(
-                    copy::RESULT_PATH,
-                    [catalog.text(hit.page.name()), catalog.text(hit.spec.group)],
-                );
-                let label_text = row_label(&hit.spec, catalog).unwrap_or_default();
-                self.draw_matched_label(context, palette, label, &label_text, hit.matched, &path)?;
-                let mut help = LogicalRect {
-                    top: bounds.top + 30.0,
-                    bottom: bounds.top + 46.0,
-                    ..label
-                };
-                // A row revealed in place says what reveals it.
-                let revealed = revealer(&self.model, self.selected_screen(), hit.spec.id).and_then(|by| by.condition);
-                let words = match revealed {
-                    Some(condition) => {
-                        self.draw_reason_mark(context, palette, help)?;
-                        help.left += 20.0;
-                        condition.render(catalog)
-                    }
-                    None => row_help(&hit.spec, catalog).unwrap_or_default(),
-                };
-                context.draw_text(&words, TextStyle::Caption, help, palette.text_secondary, TextAlignment::Leading)?;
-                let center = (bounds.top + bounds.bottom) / 2.0;
-                let chevron = LogicalRect {
-                    left: bounds.right - 28.0,
-                    top: center - 6.0,
-                    right: bounds.right - 16.0,
-                    bottom: center + 6.0,
-                };
-                context.stroke_glyph(
-                    &glyph_edit::CHEVRON_RIGHT,
-                    chevron,
-                    palette.text_secondary,
-                    GlyphFinish::Round,
-                )?;
-                self.hits.push((bounds, target));
-            }
+            Block::Result { bounds, index, hit } => self.draw_result(context, palette, shifted(*bounds, by), (*index, hit))?,
+            Block::Modules(part) => self.draw_modules_block(context, palette, part, by)?,
             Block::Nothing { bounds, text } => {
                 context.draw_text(
                     text,

@@ -6,7 +6,7 @@ use super::resolve::{ItemState, Known};
 use super::ring_settings::{ENDS_SESSION, RingDesk, add_path_to_ring, edit_ring, offered_adds, offers_of, ring_lines, runs_here};
 use crate::app::windows::app_lookup::AppLookup;
 use crate::config::{
-    BarStyle, IdSource, RingEdit, RingRefusal, RingTarget, SettingsStore, StoreOperation, TileTarget, ends_session, made_ring_trust,
+    BarStyle, IdSource, ModuleSet, RingEdit, RingRefusal, RingTarget, SettingsStore, StoreOperation, TileTarget, ends_session, made_ring_trust,
     ring_edit, ring_record, store_from_text, untrusted_ring_pick,
 };
 use crate::locale::Catalog;
@@ -80,7 +80,7 @@ fn the_lines_follow_the_slots_of_both_rings() {
 fn the_suggested_set_leaves_out_what_a_policy_turns_off() {
     let store = store_from_text("");
     let lookup = AppLookup::new(&[]);
-    let known = |sessions| Known { store: &store, launchers: &[], lookup: &lookup, apps_known: true, probed: &[], sessions };
+    let known = |sessions| Known { store: &store, launchers: &[], lookup: &lookup, apps_known: true, probed: &[], sessions, not_added: ModuleSet::NONE };
     assert!(runs_here(&known(SessionRows::default()), "lock"));
     let off = SessionRows { lock: Some(crate::ui::OffReason::TurnedOff), ..SessionRows::default() };
     assert!(!runs_here(&known(off), "lock") && runs_here(&known(off), "terminal"));
@@ -256,7 +256,7 @@ fn the_action_names_come_in_the_language_shown() {
     let store = store_from_text("");
     let lookup = AppLookup::new(&[]);
     let known =
-        Known { store: &store, launchers: &[], lookup: &lookup, apps_known: true, probed: &[], sessions: SessionRows::default() };
+        Known { store: &store, launchers: &[], lookup: &lookup, apps_known: true, probed: &[], sessions: SessionRows::default(), not_added: ModuleSet::NONE };
     let french = Catalog::bundled("fr").expect("bundled");
     let mut differ = 0;
     for add in offered_adds(&store, &[]) {
@@ -275,7 +275,7 @@ fn the_action_names_come_in_the_language_shown() {
 /// apps are there.
 pub(in crate::app::state) fn offered_app_names(apps: &[InstalledApp], lookup: &AppLookup) -> Vec<String> {
     let store = store_from_text("");
-    let known = Known { store: &store, launchers: &[], lookup, apps_known: true, probed: &[], sessions: SessionRows::default() };
+    let known = Known { store: &store, launchers: &[], lookup, apps_known: true, probed: &[], sessions: SessionRows::default(), not_added: ModuleSet::NONE };
     let offers = offers_of(offered_adds(&store, apps), &|(target, label, path)| {
         let mut face = ring_face(label.unwrap_or_default().to_owned(), Some(target), None);
         if let ItemState::Off(why) = known.state_of(Some(target), path) {

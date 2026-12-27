@@ -11,12 +11,16 @@
 // Submodules.
 #[cfg(test)]
 mod taskbar_harness;
+#[cfg(test)]
+mod win_v_row_tests;
 
 // -- Crate Imports --
 use super::SettingsView;
 use super::copy;
 use super::model::SettingsModel;
+use super::module_rows::BoardRow;
 use super::outcome::{SettingsAction, SettingsOutcome};
+use super::row_rule::Reason;
 use super::rows::{Control, ON_OFF, RowId, RowSpec, row};
 use super::target::Target;
 use crate::config::SettingKey;
@@ -103,6 +107,7 @@ pub(in crate::ui) const TASKBAR: &[RowSpec] = &[
     row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
     row(RowId::WinKeyStart, copy::WIN_KEY_START, None, ON_OFF),
     row(RowId::WinKeyShortcuts, copy::WIN_KEY_SHORTCUTS, None, ON_OFF),
+    row(RowId::Board(BoardRow::WinV), copy::WIN_KEY_CLIPBOARD, None, ON_OFF),
     row(RowId::LeaveWinKeyTo, copy::LEAVE_WIN_KEY_TO, Some(SettingKey::LeaveWinKeyTo), Control::TextField),
     row(RowId::ReplaceNow, copy::REPLACE_NOW, None, Control::Button(copy::REPLACE_NOW_BUTTON)),
     row(RowId::NotNow, copy::NOT_NOW, None, Control::Button(copy::NOT_NOW_BUTTON)),
@@ -131,6 +136,17 @@ pub(in crate::ui) fn taskbar_held(model: &SettingsModel, id: RowId) -> bool {
         RowId::WinKeyShortcuts => matches!(facts.shortcuts, WinKeySwitch::Locked(_)),
         _ => false,
     }
+}
+
+/// Why Win+V cannot open Hexboard now: it goes with the Windows key shortcuts,
+/// while Hexway holds the taskbar's place.
+pub(in crate::ui) fn win_v_waits(model: &SettingsModel) -> Option<Reason> {
+    let text = match (replaces(model), model.taskbar.shortcuts.is_on()) {
+        (false, _) => copy::WORKS_WHILE_REPLACING,
+        (true, false) => copy::WORKS_WITH_WIN_SHORTCUTS,
+        (true, true) => return None,
+    };
+    Some(Reason { text, link: None, holds: true })
 }
 
 /// The help the page's row `id` says now, over its own; `None` to keep it.

@@ -2,12 +2,14 @@
 //! events it sees, tested without Windows (WK-1, WK-2, WK-4, WK-5, WK-9,
 //! WK-14): a solo Win tap is Hexway's Start when the person chose it; a Win
 //! chord is swallowed only when Hexway takes it; every other key passes
-//! untouched, Ctrl+Esc first. Only the hook's own injected keys are ignored;
+//! untouched, Ctrl+Esc first. Only Hexway's own injected keys are ignored;
 //! an on-screen keyboard's keys count like real ones.
 
 // -- Crate Imports --
 pub use super::chords::{WinChord, WinChordMods};
-use super::chords::{DIGIT_BASE, PendingKey, VK_B, VK_T, VK_X};
+pub use super::key_config::WinKeyConfig;
+use super::chords::{DIGIT_BASE, PendingKey, VK_B, VK_T, VK_V, VK_X};
+use super::held_over::{HeldOver, swallows};
 
 /// `VK_LWIN` / `VK_RWIN`.
 pub const VK_LWIN: u32 = 0x5B;
@@ -16,37 +18,15 @@ pub(super) const VK_SHIFT: u32 = 0x10;
 pub(super) const VK_CONTROL: u32 = 0x11;
 pub(super) const VK_MENU: u32 = 0x12;
 
-/// Which of the two switches takes what, and the apps that keep the key.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct WinKeyConfig {
-    /// The Windows key alone opens Hexway's Start (`win_key = hexway`).
-    pub open_start: bool,
-    /// Win+1 to 9 (and Shift, Ctrl, Alt with them), Win+T and Win+B follow
-    /// Hexway (`shortcuts = hexway`).
-    pub shortcuts: bool,
-    /// Win+X, alone, opens Hexway's Quick Link menu: with `shortcuts`, while
-    /// a bar shows a Start button.
-    pub quick_link: bool,
-    /// The programs that keep the Windows key while they are in front,
-    /// lower-cased: a full path or a file name.
-    pub exclusions: Vec<String>,
-}
-
-impl WinKeyConfig {
-    /// Whether either switch takes anything: when false the hook is passive.
-    pub fn takes_anything(&self) -> bool {
-        self.open_start || self.shortcuts
-    }
-}
-
 /// One key event, as the hook decodes it. `ours` marks Hexway's own injected
-/// keys (matched by virtual key and a short window, so an on-screen
-/// keyboard's injected keys still count). `win_held` is whether Windows itself
-/// reports a Windows key down at this event. `already_down` is whether Windows
-/// already had this key down before a press: the repeat of a key held from
-/// before the hold, whose press the system saw and whose release it must see.
+/// keys, whichever thread sent them; an on-screen keyboard's still count.
+/// `win_held` is whether Windows itself reports a Windows key down at this
+/// event. `already_down` is whether Windows already had this key down before a
+/// press: the repeat of a key held from before the hold, whose press the system
+/// saw and whose release it must see.
 /// `modifiers_down` is which of Shift, Ctrl and Alt Windows already had down
 /// at a Win press that starts a hold: held from before, they count as held.
+/// `time` is the event's own, in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HookKey {
     pub vk: u32,
@@ -55,6 +35,7 @@ pub struct HookKey {
     pub win_held: bool,
     pub already_down: bool,
     pub modifiers_down: WinChordMods,
+    pub time: u32,
 }
 
 /// Whether the hook takes anything right now: false while an excluded app is
@@ -89,13 +70,18 @@ pub struct InjectedKey {
 pub struct HookRules {
     /// The Windows key is down and was taken on its way down.
     win_down: bool,
-    /// Which Windows key is down.
+    /// Which Windows key came up last: the one a taken chord releases, the
+    /// other may still be down.
     win_vk: u32,
     /// A key other than the swallowed chord key went down while Win was held:
     /// the hold is a Windows chord and its release must pass unmasked.
     chord_used: bool,
     /// A chord key swallowed, waiting for Win's release or a flush.
     pending: Option<PendingKey>,
+    /// That key came up again while Win was still held.
+    pending_up: bool,
+    /// A chord's key that was still down as Win came up.
+    held_over: Option<HeldOver>,
     /// The modifiers held now, as the chord keys read them.
     modifiers: WinChordMods,
     /// A flushed chord key whose release still has to be swallowed, so the
@@ -130,6 +116,7 @@ impl HookRules {
 
     fn on_win(&mut self, key: HookKey, config: &WinKeyConfig, gate: HookGate) -> HookDirective {
         if key.down {
+            self.held_over = None;
             if !gate.take {
                 return HookDirective::Pass;
             }
@@ -141,20 +128,20 @@ impl HookRules {
                 self.flushed_up = None;
             }
             self.win_down = true;
-            self.win_vk = key.vk;
             self.chord_used = false;
             self.pending = None;
+            self.pending_up = false;
             return HookDirective::Pass;
         }
         if !self.win_down {
             return HookDirective::Pass;
         }
-        self.win_down = false;
+        (self.win_down, self.win_vk) = (false, key.vk);
         // Windows never registered this press (another hook swallowed it), so
         // its release is no tap and no chord of Hexway's.
         if !gate.take || !key.win_held {
             return match self.pending.take() {
-                Some(pending) => HookDirective::FlushInject(InjectedKey { vk: pending.vk() }),
+                Some(pending) => self.give_back(pending, key.time, config),
                 None => HookDirective::Pass,
             };
         }
@@ -162,21 +149,35 @@ impl HookRules {
             return HookDirective::Pass;
         }
         if let Some(pending) = self.pending.take() {
-            if !config.shortcuts {
-                return HookDirective::FlushInject(InjectedKey { vk: pending.vk() });
+            if !config.shortcuts || (pending == PendingKey::ClipboardHistory && !config.clipboard) {
+                return self.give_back(pending, key.time, config);
             }
             let chord = match pending {
                 PendingKey::Digit(number) => WinChord::Number(number, self.modifiers),
                 PendingKey::Tray => WinChord::Tray,
                 PendingKey::Taskbar => WinChord::Taskbar,
                 PendingKey::QuickLink => WinChord::QuickLink,
+                PendingKey::ClipboardHistory => WinChord::ClipboardHistory,
             };
+            self.hold_over(pending, key.time, config);
             return HookDirective::TakeChord(vec![chord]);
         }
         if config.open_start {
             return HookDirective::TakeChord(vec![WinChord::Start]);
         }
         HookDirective::Pass
+    }
+
+    /// Put a chord key back into the system as Win comes up. Windows gets a
+    /// whole press of it, so what is left of the real one types nothing.
+    fn give_back(&mut self, pending: PendingKey, now: u32, config: &WinKeyConfig) -> HookDirective {
+        self.hold_over(pending, now, config);
+        HookDirective::FlushInject(InjectedKey { vk: pending.vk() })
+    }
+
+    /// Follow a chord key still down as Win comes up.
+    fn hold_over(&mut self, pending: PendingKey, now: u32, config: &WinKeyConfig) {
+        self.held_over = (!self.pending_up).then(|| HeldOver::new(pending.vk(), now, config.repeat_wait));
     }
 
     fn on_other(&mut self, key: HookKey, config: &WinKeyConfig, gate: HookGate) -> HookDirective {
@@ -191,12 +192,14 @@ impl HookRules {
         }
         if let Some(pending) = self.pending {
             if key.vk == pending.vk() {
+                self.pending_up = !key.down;
                 return HookDirective::Swallow;
             }
             if !key.down {
                 return HookDirective::Pass;
             }
             self.pending = None;
+            self.pending_up = false;
             self.chord_used = true;
             self.flushed_up = Some(pending.vk());
             return HookDirective::FlushInject(InjectedKey { vk: pending.vk() });
@@ -219,9 +222,14 @@ impl HookRules {
                 self.pending = Some(PendingKey::Taskbar);
                 return HookDirective::Swallow;
             }
-            // Win+X with a modifier stays Windows'.
-            if key.vk == VK_X && config.quick_link && self.modifiers == WinChordMods::default() {
+            // Win+X and Win+V with a modifier stay Windows'.
+            let alone = self.modifiers == WinChordMods::default();
+            if key.vk == VK_X && config.quick_link && alone {
                 self.pending = Some(PendingKey::QuickLink);
+                return HookDirective::Swallow;
+            }
+            if key.vk == VK_V && config.clipboard && alone {
+                self.pending = Some(PendingKey::ClipboardHistory);
                 return HookDirective::Swallow;
             }
         }
@@ -261,6 +269,17 @@ impl HookRules {
     pub fn win_down(&self) -> bool {
         self.win_down
     }
+
+    /// Whether a chord's key may still be down.
+    pub(super) fn holds_over(&self) -> bool {
+        self.held_over.is_some()
+    }
+
+    /// Whether an event of `vk`, with Win up, is the chord key's: nothing
+    /// else may see it. `injected`: a program sent it.
+    pub(super) fn swallows_held_over(&mut self, vk: u32, down: bool, injected: bool, time: u32) -> bool {
+        swallows(&mut self.held_over, vk, down, injected, time)
+    }
 }
 
 fn is_win(vk: u32) -> bool {
@@ -292,27 +311,27 @@ mod tests {
     const NO_MODS: WinChordMods = WinChordMods { shift: false, control: false, alt: false };
 
     fn down(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false, win_held: true, already_down: false, modifiers_down: NO_MODS }
+        HookKey { vk, down: true, ours: false, win_held: true, already_down: false, modifiers_down: NO_MODS, time: 0 }
     }
 
     fn up(vk: u32) -> HookKey {
-        HookKey { vk, down: false, ours: false, win_held: true, already_down: false, modifiers_down: NO_MODS }
+        HookKey { vk, down: false, ours: false, win_held: true, already_down: false, modifiers_down: NO_MODS, time: 0 }
     }
 
     /// A key event after Windows' own state lost the Windows key (its release
     /// went to the lock screen).
     fn after_release(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false, win_held: false, already_down: false, modifiers_down: NO_MODS }
+        HookKey { vk, down: true, ours: false, win_held: false, already_down: false, modifiers_down: NO_MODS, time: 0 }
     }
 
     fn after_release_up(vk: u32) -> HookKey {
-        HookKey { vk, down: false, ours: false, win_held: false, already_down: false, modifiers_down: NO_MODS }
+        HookKey { vk, down: false, ours: false, win_held: false, already_down: false, modifiers_down: NO_MODS, time: 0 }
     }
 
     /// The auto-repeat of a key pressed before the Windows key: its press
     /// already reached the system.
     fn repeat(vk: u32) -> HookKey {
-        HookKey { vk, down: true, ours: false, win_held: true, already_down: true, modifiers_down: NO_MODS }
+        HookKey { vk, down: true, ours: false, win_held: true, already_down: true, modifiers_down: NO_MODS, time: 0 }
     }
 
     /// A Win press that starts a hold while Windows already has `held` down.
@@ -325,7 +344,7 @@ mod tests {
     }
 
     fn both() -> WinKeyConfig {
-        WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() }
+        WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, clipboard: false, repeat_wait: 1_200, exclusions: Vec::new() }
     }
 
     #[test]
@@ -337,6 +356,24 @@ mod tests {
             HookDirective::TakeChord(vec![WinChord::Start])
         );
         assert_eq!(rules.win_vk(), VK_LWIN);
+    }
+
+    #[test]
+    fn with_both_win_keys_down_the_one_that_came_up_is_the_one_released() {
+        for (first, second) in [(VK_LWIN, VK_RWIN), (VK_RWIN, VK_LWIN)] {
+            for vk in [None, Some(VK_B), Some(VK_T), Some(VK_X), Some(0x33)] {
+                let mut rules = fresh();
+                rules.on_key(down(first), &both(), HookGate { take: TAKE });
+                rules.on_key(down(second), &both(), HookGate { take: TAKE });
+                if let Some(vk) = vk {
+                    assert_eq!(rules.on_key(down(vk), &both(), HookGate { take: TAKE }), SWALLOW);
+                }
+                let taken = rules.on_key(up(first), &both(), HookGate { take: TAKE });
+                assert!(matches!(taken, HookDirective::TakeChord(_)), "{vk:?}: {taken:?}");
+                assert_eq!(rules.win_vk(), first, "{vk:?}");
+                assert_eq!(rules.on_key(up(second), &both(), HookGate { take: TAKE }), PASS, "its own release arrives");
+            }
+        }
     }
 
     #[test]
@@ -441,7 +478,7 @@ mod tests {
     #[test]
     fn with_only_start_on_the_numbers_are_windows_and_still_block_start() {
         let mut rules = fresh();
-        let start_only = WinKeyConfig { open_start: true, shortcuts: false, quick_link: false, exclusions: Vec::new() };
+        let start_only = WinKeyConfig { open_start: true, shortcuts: false, quick_link: false, clipboard: false, repeat_wait: 1_200, exclusions: Vec::new() };
         rules.on_key(down(VK_LWIN), &start_only, HookGate { take: TAKE });
         assert_eq!(rules.on_key(down(0x33), &start_only, HookGate { take: TAKE }), PASS, "Win+3 passes");
         assert_eq!(
@@ -454,7 +491,7 @@ mod tests {
     #[test]
     fn with_only_shortcuts_on_a_solo_tap_is_windows_start() {
         let mut rules = fresh();
-        let shortcuts_only = WinKeyConfig { open_start: false, shortcuts: true, quick_link: true, exclusions: Vec::new() };
+        let shortcuts_only = WinKeyConfig { open_start: false, shortcuts: true, quick_link: true, clipboard: false, repeat_wait: 1_200, exclusions: Vec::new() };
         rules.on_key(down(VK_LWIN), &shortcuts_only, HookGate { take: TAKE });
         assert_eq!(
             rules.on_key(up(VK_LWIN), &shortcuts_only, HookGate { take: TAKE }),

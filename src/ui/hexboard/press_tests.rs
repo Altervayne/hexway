@@ -1,13 +1,14 @@
 //! What a press acts on: the item shown as it went down, whatever the list
-//! became before it came up, and a welcome only once its button has armed.
+//! became before it came up, a welcome only once its button has armed, and
+//! the line over a history that was turned off.
 
 // -- Std Imports --
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::BoardPanel;
 use super::acts::{BoardAct, can_open};
+use super::{BoardNotes, BoardPanel};
 use super::acts_tests::{arm, asked, middle};
 use super::board_harness::{COLOUR, FILE, FILES, IMAGE, LINK, TEXT, item, sample_items};
 use super::confirms::AskWhat;
@@ -168,4 +169,33 @@ fn a_welcome_in_place_of_a_list_wants_a_new_press_once_it_armed() {
     assert_eq!(panel.on_board_key(StartKeyEvent::Released(StartKey::Enter)).action, None, "that Enter began too early");
     assert_eq!(enter(&mut panel, BARE), Some(PanelAction::StartKeeping));
     assert_eq!(press_across(&mut panel, start, |_| {}).action, Some(PanelAction::StartKeeping));
+}
+
+#[test]
+fn the_keyboard_reaches_not_now_and_enter_answers_what_it_is_on() {
+    let mut panel = panel();
+    let welcome = |panel: &mut BoardPanel| {
+        panel.show_welcome();
+        panel.acts.welcome = None;
+    };
+    welcome(&mut panel);
+    press(&mut panel, StartKey::Tab, BARE);
+    assert_eq!(enter(&mut panel, BARE), Some(PanelAction::Board(BoardAct::NotNow)));
+    press(&mut panel, StartKey::Left, BARE);
+    assert_eq!(enter(&mut panel, BARE), Some(PanelAction::StartKeeping));
+}
+
+#[test]
+fn a_history_turned_off_says_so_over_its_list_with_the_way_to_the_ask() {
+    let mut panel = panel();
+    let told = |panel: &BoardPanel| panel.head_lines().into_iter().map(|line| panel.line_words(line)).collect::<Vec<_>>();
+    assert!(told(&panel).is_empty());
+    panel.set_notes(BoardNotes { off: true, ..BoardNotes::default() });
+    fit(&mut panel);
+    assert_eq!(told(&panel), ["Copies are not kept."]);
+    let (target, place) = panel.line_boxes()[0].buttons[0];
+    assert_eq!(panel.line_button_words(target), "Turn on");
+    assert_eq!(press_across(&mut panel, place, |_| {}).action, Some(PanelAction::Board(BoardAct::AskToKeep)));
+    panel.set_notes(BoardNotes { off: true, setup_unfinished: true, ..BoardNotes::default() });
+    assert!(!told(&panel).contains(&"Copies are not kept.".to_owned()), "Setup's line says why");
 }

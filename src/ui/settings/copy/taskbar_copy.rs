@@ -130,6 +130,8 @@ pub const WIN_KEY_HOOK_BACK: TextKey = TextKey::new("taskbar.win_key_hook_back")
 /// Windows removed it a second time within a minute: it stays off until the
 /// next start (WK-12).
 pub const WIN_KEY_HOOK_GONE: TextKey = TextKey::new("taskbar.win_key_hook_gone");
+/// Win+V was turned on for Hexboard while Windows keeps a history of its own.
+pub const WIN_V_WINDOWS_HISTORY: TextKey = TextKey::new("taskbar.win_v_windows_history");
 /// `{line}`: the config.ini line that locks a Windows key switch off.
 pub const WIN_KEY_LOCKED: TemplateKey<1> = TemplateKey::new("taskbar.win_key_locked", ["line"]);
 /// Start stayed closed rather than open without the keyboard (WK-3).

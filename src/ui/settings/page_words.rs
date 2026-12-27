@@ -162,11 +162,11 @@ mod tests {
         for (tag, source, around, settings_path) in shipped {
             let catalog = Catalog::bundled(tag).expect("bundled");
             // Start, the bar, the tray, the Start button and the Windows taskbar
-            // are things as well as pages ("Start pages", "pinned on the bar",
-            // "Open Windows taskbar settings"): only a path marks them.
+            // and the modules are things as well as pages ("Start pages",
+            // "pinned on the bar", "Open Hexsnap"): only a path marks them.
             let things = [Page::Start, Page::Bar, Page::Tray, Page::StartButton, Page::Taskbar];
-            let names: Vec<(&str, bool)> =
-                Page::ALL.into_iter().map(|page| (catalog.text(page.name()), things.contains(&page))).collect();
+            let a_thing = |page: Page| things.contains(&page) || page.module().is_some();
+            let names: Vec<(&str, bool)> = Page::ALL.into_iter().map(|page| (catalog.text(page.name()), a_thing(page))).collect();
             // The Windows Settings app is named, never a path through it.
             let windows_settings = catalog.text(crate::locale::TextKey::new("action.windows_settings"));
             let types_a_page = |text: &str| {

@@ -16,12 +16,12 @@ use super::window_plan::{finish_index, window_work};
 use crate::app::routine::{PlannedStep, RunPlan, StepWork};
 use crate::config::{
     direction_marks_shown,
-    CommandRecord, HiveRecord, RoutineRecord, RunWindow, Runnable, StepRun, TileTarget,
+    CommandRecord, HiveRecord, ModuleSet, RoutineRecord, RunWindow, Runnable, StepRun, TileTarget,
 };
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::platform::{InstalledApp, LaunchRequest, LaunchWindow, expand_environment_variables};
 use crate::ui::QuickAction;
-use crate::ui::copy::{Phrase, builtin_name, describe_run, routine_phrase, seconds_phrase};
+use crate::ui::copy::{Phrase, builtin_name, describe_run, not_added_reason, routine_phrase, seconds_phrase};
 
 const CANNOT_OPEN: TemplateKey<1> = TemplateKey::new("run.cannot_open", ["target"]);
 const NO_ACTION: TemplateKey<1> = TemplateKey::new("run.no_action", ["action"]);
@@ -140,6 +140,18 @@ pub(in crate::app::state) fn work_of(run: &Runnable) -> StepWork {
     }
 }
 
+/// What a step running `run` does while `not_added` are not: an action
+/// whose module is missing cannot run, and names it.
+fn step_work(run: &Runnable, not_added: ModuleSet) -> StepWork {
+    match work_of(run) {
+        StepWork::Action(action) => match action.needs().lacks(not_added) {
+            Some(module) => StepWork::NotAdded(not_added_reason(module)),
+            None => StepWork::Action(action),
+        },
+        work => work,
+    }
+}
+
 /// A short name for what `run` does: the app, the file or the program.
 pub(in crate::app::state) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>) -> Phrase {
     let last_part = |text: &str| {
@@ -211,13 +223,14 @@ pub(in crate::app::state) fn hive_step_name(hives: &[HiveRecord], id: &str) -> P
 /// The plan of a usable routine. A command step runs the command it names; a
 /// hive step shows the name of one of `hives`; a step running something of
 /// its own runs what `own` (`own_runs`) holds for it, its app target
-/// re-matched when the stored entry is gone.
+/// re-matched among `apps` when the stored entry is gone; an action of a
+/// module of `not_added` does not run.
 pub(in crate::app::state) fn plan_of(
     routine: &RoutineRecord,
     commands: &[CommandRecord],
     hives: &[HiveRecord],
     own: &[Option<Cow<'_, Runnable>>],
-    apps: &[InstalledApp],
+    (apps, not_added): (&[InstalledApp], ModuleSet),
     app_name: &dyn Fn(&str) -> Option<String>,
 ) -> Option<RunPlan> {
     if !routine.usable {
@@ -239,10 +252,10 @@ pub(in crate::app::state) fn plan_of(
             let (label, work) = match &step.run {
                 StepRun::Do(stored) => {
                     let run = run.unwrap_or(stored);
-                    (label_of(run, app_name), work_of(run))
+                    (label_of(run, app_name), step_work(run, not_added))
                 }
                 StepRun::Command(id) => match command(id) {
-                    Some(command) => (Phrase::verbatim(&command.name), work_of(&command.run)),
+                    Some(command) => (Phrase::verbatim(&command.name), step_work(&command.run, not_added)),
                     None => (
                         Phrase::verbatim(format!("command.{id}")),
                         StepWork::Unavailable(

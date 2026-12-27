@@ -14,7 +14,7 @@ use crate::app::uninstall::is_installed_copy;
 use crate::config::{Details, SettingKey, StatusIcons, default_config_path, default_trust_path, set_by_hand};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{CANNOT_SAVE, save_refusal_reason};
-use crate::ui::{FolderKind, FolderLine, HiveHotkey, RecordOpen, SettingsModel, ShortcutsModel};
+use crate::ui::{FolderKind, FolderLine, HiveHotkey, ModulesModel, RecordOpen, SettingsModel, ShortcutsModel};
 
 impl AppState {
     /// The settings window's model now.
@@ -63,6 +63,7 @@ impl AppState {
             undo_label,
             redo_label,
             screen_tools: self.screen_tools_facts(),
+            modules: ModulesModel::new(self.modules, self.screens.state.modules_list_closed, self.record_unread),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             routine_running: self.runs.runner.is_running(),
             installed: is_installed_copy(),

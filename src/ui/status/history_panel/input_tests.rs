@@ -7,7 +7,7 @@
 // -- Crate Imports --
 use super::layout::{self, HEADER, ROW};
 use super::{HistoryFeed, HistoryPanel, HistoryRow, RowAct, RowAction, RowDetail, RowThumb, Well};
-use crate::config::BarStyle;
+use crate::config::{BarStyle, ModuleSet};
 use crate::locale::Catalog;
 use crate::render::LogicalPoint;
 use crate::ui::status::panel_input::{PanelAction, PanelKey, PanelOutcome, PanelPointer};
@@ -49,7 +49,7 @@ pub(super) fn rows() -> Vec<HistoryRow> {
 }
 
 pub(super) fn panel_of(rows: Vec<HistoryRow>) -> HistoryPanel {
-    let mut panel = HistoryPanel::new(HistoryFeed { rows, capture_key: None }, Catalog::english(), BarStyle::Premium);
+    let mut panel = HistoryPanel::new(HistoryFeed { rows, capture_key: None, not_added: ModuleSet::NONE }, Catalog::english(), BarStyle::Premium);
     panel.fit_text(&|text, _| text.len() as f32 * 6.0);
     panel
 }
@@ -226,11 +226,11 @@ fn a_new_list_keeps_the_focus_on_its_row_and_drops_a_copied_row_that_left() {
     assert_eq!((panel.focus, panel.says_copied(1)), (Some(1), true));
     let mut newer = many(3);
     newer.insert(0, row(9, None, &[]));
-    assert!(panel.set_feed(HistoryFeed { rows: newer, capture_key: None }));
+    assert!(panel.set_feed(HistoryFeed { rows: newer, capture_key: None, not_added: ModuleSet::NONE }));
     assert_eq!(panel.focus, Some(2), "a new entry above does not move the selection to another entry");
     assert!(panel.says_copied(2));
-    let same = HistoryFeed { rows: panel.feed.rows.clone(), capture_key: None };
+    let same = HistoryFeed { rows: panel.feed.rows.clone(), capture_key: None, not_added: ModuleSet::NONE };
     assert!(!panel.set_feed(same), "the same list changes nothing");
-    assert!(panel.set_feed(HistoryFeed { rows: many(1), capture_key: None }));
+    assert!(panel.set_feed(HistoryFeed { rows: many(1), capture_key: None, not_added: ModuleSet::NONE }));
     assert_eq!((panel.focus, panel.copied), (None, None));
 }

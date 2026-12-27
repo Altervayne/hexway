@@ -32,7 +32,7 @@ thread_local! {
 }
 
 /// Whether `vk` was injected by Hexway within the last second and a half.
-pub(super) fn is_own_injection(vk: u32) -> bool {
+fn is_own_injection(vk: u32) -> bool {
     OWN_INJECTIONS.with(|injections| {
         let mut injections = injections.borrow_mut();
         while injections
@@ -49,6 +49,13 @@ pub(super) fn is_own_injection(vk: u32) -> bool {
             None => false,
         }
     })
+}
+
+/// Whether an injected key is Hexway's own: one this thread sent, or one any
+/// other part of Hexway did, which carries its mark. Asked once for each event,
+/// as it forgets the injection it finds.
+pub(super) fn is_own_key(vk: u32, extra_information: usize) -> bool {
+    is_own_injection(vk) || extra_information == OWN_INPUT_MARK
 }
 
 /// Whether Windows itself reports a Windows key down. In the hook it reflects
@@ -148,5 +155,23 @@ fn inject_key(vk: u32, down: bool) {
     // SAFETY: one keyboard event; SendInput enqueues it and returns.
     unsafe {
         let _ = SendInput(&[input], size_of::<INPUT>() as i32);
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{OWN_INPUT_MARK, is_own_key, note_injection};
+
+    #[test]
+    fn a_marked_key_is_hexway_s_from_any_thread_and_an_on_screen_keyboard_s_is_not() {
+        assert!(is_own_key(0x56, OWN_INPUT_MARK));
+        assert!(!is_own_key(0x56, 0) && !is_own_key(0x56, 7));
+        note_injection(0x56);
+        assert!(is_own_key(0x56, OWN_INPUT_MARK), "this thread's own, forgotten with its event");
+        assert!(!is_own_key(0x56, 0));
     }
 }

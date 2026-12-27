@@ -7,12 +7,15 @@
 // -- Crate Imports --
 use super::edits::{Change, Keys, field_step, set};
 use super::model::{DraftKind, EditorModel};
+use super::rows::EditorRow;
 use super::step_kind::typed_target;
+use super::values::offered_actions;
 use super::words::open_name;
 use crate::config::{RecordEdit, RecordKeys};
 use crate::locale::Catalog;
 use crate::ui::copy::Phrase;
 use crate::ui::settings::copy;
+use crate::ui::settings::rows::RowId;
 
 /// The keys of what a command of the kind at `kind` runs, which a change of
 /// kind takes out. "Ask first" is the person's, whatever the kind: it stays.
@@ -120,8 +123,7 @@ pub(in crate::ui) fn draft_pick(
     match draft {
         DraftKind::OpenApp => listed_app,
         DraftKind::StepCommand => model.runnable_commands().get(index).map(|item| item.section.clone()),
-        DraftKind::StepAction | DraftKind::Command(2) => model
-            .actions
+        DraftKind::StepAction | DraftKind::Command(2) => offered_actions(model, RowId::Editor(EditorRow::Draft))
             .get(index)
             .map(|action| action.token.to_owned()),
         DraftKind::StepHive => model
